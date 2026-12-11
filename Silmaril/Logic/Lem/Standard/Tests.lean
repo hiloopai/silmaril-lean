@@ -1,6 +1,9 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Standard
+import all Silmaril.Logic.Lem.Standard.Carriers
+import Silmaril.Logic.Lem.Library.Numbers.Fields.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Complete Lem developments on the shared runtime -/
@@ -10,6 +13,133 @@ open Elaboration (Check Sources Claim)
 
 private def run (target : Surface.Target) (ss : Sources) : Check (List Bool) :=
   (linkSources target ss).map fun d => d.development.claims.map Claim.run
+
+namespace Inactive
+
+private def inactive := "val f [`alt`] : bool -> bool let {coq} f x = x"
+
+private def checked (t : Surface.Target) : Bool := Id.run do
+  let ss := [("a.lem", "module M = struct " ++ inactive ++
+    " module N = struct let f = true end end")]
+  let .ok d := linkSources t ss | return false
+  let .ok b := linkAfter d [("b.lem", "include import A assert nested : M.N.f")] | return false
+  let ns := Elaboration.publicNames b.development.exports
+  let k := ["A", "M", "f"]
+  return b.development.claims.map Claim.run == [true] &&
+    ((ns.resolve default ["B", "M", "alt"]).toOption.map Subtype.val) == some k &&
+    decide (ns.unavailableAt k = some ⟨[], .arr .bool .bool⟩) && b.development.world.vacant k &&
+    !(linkAfter b [("c.lem", "open import B assert bad : M.alt true")]).isOk
+
+#guard checked .hol && checked .isabelle
+
+private def selectedLater (t : Surface.Target) (decl : String) : Bool :=
+  (run t [("m.lem", inactive ++ " " ++ decl ++ " assert ok : alt true")]).toOption == some [true]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["let f a = a", "let alt a = a",
+    "declare ascii_rep function alt = `later` let later a = a"].all (selectedLater t)
+
+private def rejects (t : Surface.Target) (message text : String) : Bool :=
+  match linkSources t [("m.lem", text)] with
+  | .error e => e.message.contains message
+  | .ok _ => false
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["val f : bool", "val f : bool let {coq} g = true",
+    "val f : bool module M = struct let {coq} f = true end",
+    "val f : bool let {} f = true"].all (rejects t "no active definition") &&
+  rejects t "unknown type" "val f : absent let {coq} f = true" &&
+  rejects t "publication" "val f [`a.b`] : bool let {coq} f = true" &&
+  rejects t "publication" ("let alt = true " ++ inactive) &&
+  rejects t "unavailable" (inactive ++ " assert use : alt true") &&
+  rejects t "no preceding" (inactive ++ " assert early : f true let f a = a")
+
+private def printer := "val f [`alt`] : bool
+  declare coq target_rep function f = `XXXX`"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t [("m.lem", printer ++ " let {hol;isabelle} alt = true assert ok : f")]).toOption == some [true] &&
+  rejects t "unavailable" (printer ++ " assert bad : alt") &&
+  [printer.replace "function f" "function g", printer.replace "function f" "function M.f",
+    printer.replace "`XXXX`" "", printer.replace "`XXXX`" "` `",
+    printer ++ " declare coq target_rep function f = `other`"].all (rejects t "no active definition") &&
+  !(linkSources t [("m.lem", printer.replace "coq" (if t == .hol then "hol" else "isabelle"))]).isOk
+
+end Inactive
+
+namespace Records
+
+-- The first operand leaves the type of the second undetermined.
+-- Both the ordinary and qualified head need the later selector's type.
+private def operands := "
+type data = <| enabled : bool; payload : list bool |>
+class (Tag 'a) val tag : 'a -> bool end
+instance (Tag bool) let tag b = b end
+val ordinary : forall 'a. bool -> 'a -> bool
+let ordinary b x = b
+val qualified : forall 'a 'b. Tag 'a => 'a -> 'b -> bool
+let qualified b x = tag b
+val run : data -> bool
+let run r = FN r.enabled r.payload
+assert yes : run <| enabled = true; payload = [] |>
+assert no : run <| enabled = false; payload = [] |>"
+
+#guard [Surface.Target.hol, .isabelle].all fun t => ["ordinary", "qualified"].all fun fn =>
+  let src := operands.replace "FN" fn
+  let check := fun text => run t [("sample.lem", text)]
+  (check src).toOption == some [true, false] &&
+    !(check (src.replace "r.payload" "r.unknown")).isOk &&
+    !(check (src.replace "r.enabled" "r.payload")).isOk
+
+private def moduleText := "type box 'a = <| item : 'a; saved : bool |>
+type event = <| payload : box bool; flag : bool |>"
+
+private def files (s : String) : Sources :=
+  [("client.lem", "import Row module Q = Row " ++ s), ("row.lem", moduleText)]
+
+private def body := "
+let pack x b = <| Q.item = x; Q.saved = b |>
+let get r = (r).Q.item
+let save r = <| r with Q.saved = true |>
+let make x b =
+  let inner = <| Q.item = x; Q.saved = b |> in
+  <| Q.payload = inner; Q.flag = b |>
+let select r = r.Q.payload.Q.item
+let both r s = (r.Q.item,s.Q.item)
+let masked r = if (fun r -> r.Q.flag) (make true true) then r.Q.saved else false
+let a = pack true false
+let b = save a
+assert before : a.Q.saved
+assert after : masked b
+assert kept : get b
+assert chosen : select (make true false)
+"
+
+private def test (t : Surface.Target) := (linkSources t (files body)).map fun d =>
+  (d.development.claims.map Claim.run,
+    ["pack", "get", "save", "make", "select", "both", "masked"].map fun x =>
+      (d.development.world.lookup ["Client", x]).map (·.1.arity))
+
+-- The same label in `both` has two independent instances. The intermediate
+-- box in `make` must specialize to the nominal payload in the result.
+private def expected := some ([false, true, true, true], [1, 1, 1, 0, 0, 2, 1].map some)
+
+#guard (test .hol).toOption == expected
+#guard (test .isabelle).toOption == expected
+
+private def accepts (s : String) := (linkSources .isabelle (files s)).isOk
+
+#guard !accepts "let bad x = x.item"
+#guard !accepts "let bad (x : bool) = x.Q.item"
+#guard !accepts "let bad x = (x.Q.item, x.Q.flag)"
+#guard !accepts "let bad x x = x.Q.item"
+#guard !accepts "let bad x = <| Q.item = x |>"
+#guard !accepts "let bad r = <| r with Q.saved = true; Q.saved = false |>"
+#guard !accepts "let bad r = <| r with Q.saved = (true,false) |>"
+#guard !accepts "let bad r = <| r with Q.item = r |>"
+#guard !accepts "type sized ''n = <| mode : bool |> let bad r = r.mode"
+
+end Records
 
 private def library : Sources := [
   ("string.lem", "val stringLength : string -> nat"),
@@ -193,6 +323,46 @@ private def imports (t : Surface.Target) : Bool :=
   assert ok : (echo [|true|]).[0]")]).toOption == some [true]
 #guard !(run .hol (family ++ [("bad.lem", "open import Families
   let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
+
+-- The two aliases reverse the type slots. The val precedes the shadowing
+-- open, and both assignments erase to the very same closed function type.
+private def frozen : Sources := [("offset.lem", "
+  module A = struct
+    type slot ''i 'tag ''n 'x = 'tag -> vector 'x (''i + ''n) -> 'x
+  end
+  module B = struct
+    type slot ''i 'tag ''n 'x = 'x -> vector 'tag (''i + ''n) -> 'tag
+  end
+  open A
+  val atIndex [`get`] : forall 'x ''i 'tag ''n. ''n >= 1 => slot ''i 'tag ''n 'x
+  open B
+  let atIndex label v = v.[''i]")]
+
+private def readFrozen (t : Surface.Target) : Check Bool := do
+  let more := [("copy.lem", "include import Offset let flags = [|true; false|]")]
+  (linkSources t frozen).bind fun d => (linkAfter d more).bind fun b => do
+    let dev := b.development
+    let k := ["Offset", "atIndex"]
+    let some (ns, _) := dev.familySpec k | return false
+    let path := fun x => (⟨⟨default, "Copy"⟩, [⟨default, x⟩]⟩ : Surface.Path)
+    let vec := Numeric.Vector.vec (.bool : Core.Ty 0) 2
+    let flags ← dev.exported (path "flags") vec
+    let lookup := fun widths args => b.specialize (path "get") widths args (.arr .nat (.arr vec .bool))
+    let read := fun widths => do
+      let f ← lookup widths [.bool, .nat]
+      letI := dev.world.types
+      return (show Bool from f.term.value dev.world.runtime Fin.elim0 (42 : Nat)
+        (flags.term.value dev.world.runtime Fin.elim0))
+    let l ← read [0, 2]
+    let r ← read [1, 1]
+    return l && !r && (dev.world.lookup k).isNone && (dev.world.familyAt k).isSome &&
+      (ns.typeAt ["slot"]).isNone && (ns.typeBindingAt ["slot"]).isSome &&
+      ns.typeBindingAt ["slot"] == ns.typeBindingAt ["A", "slot"] &&
+      ns.typeBindingAt ["slot"] != ns.typeBindingAt ["B", "slot"] &&
+      !(lookup [2, 0] [.bool, .nat]).isOk && !(lookup [2] [.bool, .nat]).isOk &&
+      !(lookup [1, 1] [.nat, .bool]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (readFrozen t).toOption == some true
 
 -- Calls through a re-export use the final class inventory. Both
 -- dictionaries have the same type, so their order is observable.
@@ -463,7 +633,388 @@ private def badPrinter (t : Surface.Target) (old new : String) : Bool :=
 #guard badPrinter .hol "infix `IN`" "infix `UNION`"
 #guard badPrinter .isabelle "infix `\\<in>`" "infix `\\<union>`"
 
+-- The selected empty representation may be typechecked in an inactive
+-- method. It must never become an ordinary value, even through an alias.
+private def defaults : Sources := [
+  ("basic_classes.lem", "type ordering = LT | EQ | GT
+    val defaultCompare [`cmp`] : forall 'a. 'a -> 'a -> ordering
+    declare hol target_rep function defaultCompare =
+    declare isabelle target_rep function defaultCompare =
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end
+    default_instance forall 'a. (SetType 'a) let setElemCompare = cmp end"),
+  ("set.lem", "include import Basic_classes
+    val emptyBy : forall 'a. ('a -> 'a -> ordering) -> set 'a
+    val empty : forall 'a. SetType 'a => set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool
+    assert present : member true empty")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t defaults).toOption.any fun d =>
+    d.development.claims.map Claim.run == [false] && d.foreignSites.isEmpty &&
+    d.development.world.vacant ["Basic_classes", "defaultCompare"] &&
+    d.development.world.vacant ["Set", "emptyBy"] &&
+    ["Set.cmp", "Set.emptyBy"].all fun x =>
+      !(linkAfter d [("use.lem", "import Set let escape = " ++ x)]).isOk
+
+#guard !(run .hol (defaults.map fun (k, s) => (k, s.replace "{ocaml;coq}" ""))).isOk
+#guard !(run .isabelle (defaults.map fun (k, s) => (k, s.replace "ordering) -> set" "bool) -> set"))).isOk
+#guard !(run .hol [("bad.lem", "let f = true declare hol target_rep function f =")]).isOk
+#guard !(run .hol [("bad.lem", "val f : bool declare hol target_rep function f = let f = true")]).isOk
+
 #guard rejects "basic_classes" "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool"
   "full predicate interpretation"
 
+-- An empty representation does not relax an interpreted key's signature.
+#guard !(run .hol [("basic_classes.lem", "val unsafe_structural_equality : bool
+  declare hol target_rep function unsafe_structural_equality =")]).isOk
+#guard !(run .hol [("num.lem", "val natLess : bool declare hol target_rep function natLess =")]).isOk
+
+-- Link under an arbitrary certified interpretation. The source uses both
+-- unbounded quantification and Leibniz equality after re-export.
+namespace Logical
+open scoped Shallow
+
+example (D T : Core.TypeModel) (s : Core.Scheme)
+    (c : (predicateBasis (D := D) none T).frag.Const s) : False := by
+  cases c.val.property
+
+example (D : Core.TypeModel) (q : Predicates D) :
+    let b := predicateBasis (some q) D
+    let c : b.frag.Const ⟨1, .arr (.arr (.param 0) .bool) .bool⟩ := ⟨⟨.all, rfl⟩, rfl⟩
+    (b.symbolEq _ c c).isSome = true := by lem_rfl
+
+private def fs := lem_files% [
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+    declare hol target_rep function unsafe_structural_equality = infix `=`
+    declare isabelle target_rep function unsafe_structural_equality = infix `=`",
+  "check.lem" => "include import Basic_classes
+    assert same : forall f. unsafe_structural_equality (f : bool -> bool) f"]
+
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .hol fs.val (some q)).isOk = true := by lem_rfl
+example (q : (D : Core.TypeModel) → Predicates D) :
+    (linkFiles .isabelle fs.val (some q)).isOk = true := by lem_rfl
+
+private noncomputable def batch :=
+  Shallow.success (linkFiles .hol fs.val (some fullPredicates)) (by decide +kernel)
+
+private noncomputable def d := Linked.mk batch.val.1 ⟨fs.val, fs.property, batch.val.2⟩
+
+example : linkSources .hol _ (some fullPredicates) = .ok d :=
+  linkSources_of_files fs.property batch.property
+
+private noncomputable def ref :=
+  lem_export% d.development ["Check", "unsafe_structural_equality"] Library.Basic.Op.structural.scheme
+
+example (f g : Nat → Bool) :
+    ref.apply (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g = true ↔ f = g :=
+  ((ToIsabelle.Basic.structural? d ["Check", "unsafe_structural_equality"]).get (by lem_rfl)).property.1.shallow
+    ref (by lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
+
+end Logical
+
+namespace Profiles
+open scoped Shallow
+open Library
+open Elaboration (Job)
+
+private def base := lem_files% [
+  "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
+  "function_extra.lem" => "open import Maybe
+    val THE : forall 'a. ('a -> bool) -> maybe 'a
+    declare hol target_rep function THE = `$THE`
+    declare isabelle target_rep function THE = `The_opt`",
+  "basic_classes.lem" => "type ordering = LT | EQ | GT",
+  "map.lem" => "open import Basic_classes
+    type map 'k 'v
+    class (MapKeyType 'k) val {ocaml;coq} mapKeyCompare : 'k -> 'k -> ordering end"]
+
+private def more := lem_files% [
+  "map_extra.lem" => "open import Map
+    val toList : forall 'k 'v. MapKeyType 'k => map 'k 'v -> list ('k * 'v)"]
+
+variable (t : Surface.Target) (on : t = .hol ∨ t = .isabelle)
+
+example (p : Prepared t) : p.collections .lookup = p.results?.map p.carriers.lookup := rfl
+example (p : Prepared t) : p.collections .mapUnion = some (p.carriers.mapUnion t) := rfl
+
+private def wrong := lem_files% ["maybe.lem" => "type maybe 'a = Just of 'a | Nothing",
+  "function_extra.lem" => "open import Maybe val THE : forall 'a. ('a -> bool) -> maybe 'a"]
+private def invalid := lem_files% ["function_extra.lem" => "val THE : bool let THE = true"]
+
+example (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t wrong.val (profile := mathematical t)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t invalid.val (profile := mathematical t)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (ok : t = .hol ∨ t = .isabelle) : (linkFiles t base.val).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+example (op : Structural.Description.Operator) (ok : t = .hol ∨ t = .isabelle) :
+    (linkFiles t base.val (profile := { description? := some op })).isOk := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private noncomputable def batch :=
+  Shallow.success (linkFiles t base.val (profile := mathematical t)) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private noncomputable def start := Linked.mk (batch t on).val.1 ⟨base.val, base.property, (batch t on).val.2⟩
+
+example : linkSources t _ (profile := mathematical t) = .ok (start t on) :=
+  linkSources_of_files base.property (batch t on).property
+
+private noncomputable def linked :=
+  more.resume (start t on) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private def theJob : Job → Bool
+  | .install s ⟨_, .spec _ none _⟩ p =>
+    decide (s.path = ["Function_extra"] ∧ p = Structural.Description.publication)
+  | _ => false
+
+private theorem exportKey :
+    (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).map (·.key) =
+      some Structural.Description.key := by
+  rw [← Structural.Description.sourceScheme_eq]
+  rcases on with rfl | rfl <;> lem_rfl
+
+private noncomputable def exported :=
+  (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).get
+    (by simpa using congrArg Option.isSome (exportKey t on))
+
+example : ∃ (old : List Core.TypeCtor) (h : (Structural.Maybe.group old).Realizes (linked t on).prepared.types),
+    DescriptionEquation h (exported t on) := by
+  have hit : (linked t on).development.files.jobs.any theJob := by rcases on with rfl | rfl <;> lem_rfl
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold theJob at h
+  split at h <;> simp at h
+  obtain ⟨path, rfl⟩ := h
+  have key := exportKey t on
+  rw [show Shallow.value? _ _ _ = some (exported t on) from (Option.some_get _).symm] at key
+  exact (linked t on).description_value mem path (exported t on) (Option.some.inj key)
+
+private def entriesJob : Job → Bool
+  | .install s ⟨_, .spec x ..⟩ p =>
+    decide (s.key x.val = Collections.Op.entries.slot.key ∧ p = Collections.Op.entries.publication)
+  | _ => false
+
+example : Collections.Realized .entries
+    ((linked t on).prepared.carriers.entries (fun _ _ => [])) (linked t on).development.world.frame := by
+  let d := linked t on
+  have hit : d.development.files.jobs.any entriesJob := by rcases on with rfl | rfl <;> lem_rfl
+  have lib : d.prepared.collections? = some (fullCollections t) :=
+    (prepare_profile (linkFiles_prepared (batch t on).property)).1
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold entriesJob at h
+  split at h <;> simp at h
+  obtain ⟨path, rfl⟩ := h
+  obtain ⟨_, _, _, eq, law⟩ := d.collection (o := .entries) mem path
+  rw [d.prepared.collections_eq lib] at eq
+  cases Option.some.inj eq
+  exact law
+end Profiles
+
+namespace Verifiers
+open scoped Shallow
+
+private def eqSpec := lem_files% ["basic_classes.lem" => "
+  class (Eq 'a)
+    val (=) [`isEqual`] : 'a -> 'a -> bool
+    val (<>) [`isInequal`] : 'a -> 'a -> bool
+  end
+  val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+  default_instance forall 'a. (Eq 'a)
+    let (=) = unsafe_structural_equality
+    let (<>) x y = false
+  end"]
+
+private def list := lem_files% ["list.lem" => "
+  open import Basic_classes
+  val null : forall 'a. list 'a -> bool
+  let null xs = match xs with [] -> true | _ -> false end
+  let inline {isabelle} null xs = (xs = [])"]
+
+private def wrongMethod := lem_files% ["list.lem" => "
+  open import Basic_classes
+  val null : forall 'a. list 'a -> bool
+  let null xs = match xs with [] -> true | _ -> false end
+  let inline {isabelle} null xs = (xs <> [])"]
+
+private def replaced (files : List Surface.File) (q : (D : Core.TypeModel) → Predicates D) : Check Bool :=
+  (linkFiles .isabelle (eqSpec.val ++ files) (some q)).map fun b =>
+    b.2.files.extension.replaced.contains ["List", "null"]
+
+example (q) : replaced list.val q = .ok true := by lem_rfl
+example (q) : (replaced wrongMethod.val q).isOk = false := by lem_rfl
+
+private def usesMaybe (body : String) : Sources := [
+  ("maybe.lem", "open import Function
+    type maybe 'a = Nothing | Just of 'a
+    val maybe : forall 'a 'b. 'b -> ('a -> 'b) -> maybe 'a -> 'b
+    let maybe d f x = match x with Just a -> " ++ body ++ " | Nothing -> d end
+    val fromMaybe : forall 'a. 'a -> maybe 'a -> 'a
+    let fromMaybe d x = match x with Just v -> v | Nothing -> d end
+    let inline {isabelle;hol} fromMaybe d = maybe d id"),
+  ("function.lem", "let id x = x")]
+
+private def resumeMaybe (t : Surface.Target) (body : String) : Check (List Bool) :=
+  (linkSources t (usesMaybe body)).bind fun d =>
+    (linkAfter d [("observe.lem", "import Maybe
+      assert present : Maybe.fromMaybe false (Maybe.Just true)
+      assert absent : Maybe.fromMaybe false Maybe.Nothing")]).map fun v =>
+      v.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (resumeMaybe t "f a").toOption == some [true, false] &&
+    match resumeMaybe t "d" with
+    | .error e => e.message == "no checked equation for target representation"
+    | .ok _ => false
+
+open Elaboration Directives.Linker
+
+private noncomputable def basic :=
+  Shallow.success (Standard.linkFiles .isabelle eqSpec.val (some fullPredicates)) (by decide +kernel)
+
+private noncomputable def eqWorld := Linked.mk basic.val.1 ⟨eqSpec.val, eqSpec.property, basic.val.2⟩
+private noncomputable def linked := lem_resume% eqWorld list
+
+private def nullJob : Job → Bool
+  | .install s ⟨_, .value (.inline (.only ts) b)⟩ p =>
+    decide (s.path = ["List"] ∧ p = annotateKey ["List", "null"]) &&
+      (Classes.Adapter.replacement s (.value (.inline (.only ts) b))).isNone
+  | _ => false
+
+-- The continued link gives a lowering and agreement at every assignment,
+-- even though the structural equality primitive is noncomputable.
+example : ∃ s l ts b,
+    Job.install s ⟨l, .value (.inline (.only ts) b)⟩ (annotateKey ["List", "null"]) ∈ linked.development.files.jobs ∧
+    Realized .isabelle s (.value (.inline (.only ts) b)) (annotateKey ["List", "null"]) linked.development.world := by
+  have hit : linked.development.files.jobs.any nullJob := by lem_rfl
+  obtain ⟨j, mem, h⟩ := List.any_eq_true.mp hit
+  unfold nullJob at h
+  split at h <;> simp at h
+  obtain ⟨⟨path, rfl⟩, plain⟩ := h
+  exact ⟨_, _, _, _, mem, linked.inlineBinding mem ⟨by simp [path], rfl, plain⟩ rfl⟩
+
+end Verifiers
+
+namespace Overrides
+open scoped Shallow
+
+private def dep := lem_files% ["fallback.lem" =>
+  "val missing : forall 'a. 'a -> 'a -> 'a
+   declare ascii_rep function missing = `defaultValue`
+   declare hol target_rep function missing =
+   declare isabelle target_rep function defaultValue ="]
+private def more := lem_files% [
+  "client.lem" => "import Pick
+    assert head : Pick.N.choose true false
+    assert tail : Pick.N.choose false true",
+  "pick.lem" => "import Fallback
+    module N = struct
+      val choose : forall 'b. 'b -> 'b -> 'b
+      let inline choose = Fallback.defaultValue
+      let inline {hol;isabelle} choose x y = x
+    end"]
+
+private def h := lem_resume% (lem_standard% dep .hol) more
+private def i := lem_resume% (lem_standard% dep .isabelle) more
+private def scheme : Core.Scheme := ⟨1, .arr (.param 0) (.arr (.param 0) (.param 0))⟩
+private def hol := lem_export% h.development ["Pick", "N", "choose"] scheme
+private def isa := lem_export% i.development ["Pick", "N", "choose"] scheme
+
+example (A : HOL.Pointed) (x y : A.carrier) : (lem_at% hol [A]) x y = x := by lem_rfl
+example (A : HOL.Pointed) (x y : A.carrier) : (lem_at% isa [A]) x y = x := by lem_rfl
+example : h.development.claims.map Claim.run = [true, false] := by lem_rfl
+example : i.development.claims.map Claim.run = [true, false] := by lem_rfl
+example : h.development.world.vacant ["Fallback", "missing"] = true := by lem_rfl
+
+-- The prepass sees a valid pair. It cannot authorize a default at the
+-- same span when the actual input lacks the selected adjacent sibling.
+private def stale (t : Surface.Target) (override : String) : Check Bool := do
+  let src := "val x : bool val y : bool
+    declare hol target_rep function x =
+    declare isabelle target_rep function x = ;;
+    let inline y = x\n"
+  let file := fun suffix => [("a.lem", src ++ suffix)]
+  let fs ← Elaboration.parseSources (file "let inline {hol;isabelle} y = true")
+  (prepare t fs).map fun p => (p.start (file "let inline {hol;isabelle} y = true")).isOk &&
+    !(p.start (file override)).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["", "let intermediate = true let inline {hol;isabelle} y = true",
+    "let inline {hol;isabelle} y = [true]", "let inline {hol;isabelle} y = x"].all fun text =>
+    (stale t text).toOption == some true
+
+#guard !(run .hol [("a.lem", "val x : bool declare hol target_rep function x =
+  val y : list bool let inline y = x let inline {hol} y = [true]")]).isOk
+#guard !(run .isabelle [("a.lem", "let x = false val y : bool
+  let inline y = x let inline {isabelle} y = true")]).isOk
+
+end Overrides
+
+namespace Nested
+open scoped Shallow
+
+-- The outer x ranges over the parameter, while the inner x is Boolean.
+private noncomputable def domains {ss} (fs : Shallow.Parsed ss) : Option (List Nat) :=
+  (linkFiles .hol fs.val (some fullPredicates)).toOption.map
+    fun d => d.2.obligations.map (·.body.params.length)
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall x. both x true))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (exists y. p y))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. both (p y) missing))"]) = none := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. p))"]) = none := by lem_rfl
+
+end Nested
+
+namespace Mathematical
+open scoped Shallow
+open Library.Numbers
+
+private def fs := lem_files% [
+  "use.lem" => "include import Num let lower x = realFloor (realSqrt x)",
+  "num.lem" => "type real
+    type integer
+    val realSqrt : real -> real
+    declare hol target_rep function realSqrt = `sqrt`
+    declare isabelle target_rep function realSqrt = `sqrt`
+    val realFloor : real -> integer
+    declare hol target_rep function realFloor = `flr`
+    declare isabelle target_rep function realFloor = `floor`"]
+
+#guard !(linkFiles .hol fs.val).isOk
+
+#guard !(linkSources .hol [("num.lem", "val realFloor : bool declare hol target_rep function realFloor =")]).isOk
+#guard !(linkSources .hol [("num.lem", "type real = bool")]).isOk
+#guard !(linkSources .isabelle [("num.lem", "type float64 declare isabelle target_rep type float64 = `int`")]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (linkSources t [("num.lem", "type float32
+    declare hol target_rep type float32 = `XXX`
+    declare isabelle target_rep type float32 = `???`")]).toOption.any fun d =>
+    d.foreignSites.length == 1
+
+private noncomputable def client (t : Surface.Target) (on : t = .hol ∨ t = .isabelle) :=
+  Shallow.success (linkFiles t fs.val none (some (fullReals t))) (by rcases on with rfl | rfl <;> lem_rfl)
+
+private abbrev scheme : Core.Scheme := ⟨0, .arr Fields.ty Library.Scalar.integer⟩
+private noncomputable def lower (t : Surface.Target) (on : t = .hol ∨ t = .isabelle) : ℝ → Int :=
+  let batch := (client t on).val
+  let x := (Shallow.value? batch.2 ["Use", "lower"] scheme).get (by rcases on with rfl | rfl <;> lem_rfl)
+  let lift := fun D => @Core.Val 0 D Fin.elim0 scheme.body
+  cast (congrArg lift batch.1.realTypes.symm) (x.apply Fin.elim0)
+
+example (x : ℝ) : lower .hol (.inl rfl) x = ⌊Fields.sqrt holNumbers (0 : ℝ) x⌋ := by lem_rfl
+example (x : ℝ) : lower .isabelle (.inr rfl) x = ⌊Fields.sqrt .isabelle () x⌋ := by lem_rfl
+
+end Mathematical
 end Silmaril.Logic.Lem.Standard.Tests

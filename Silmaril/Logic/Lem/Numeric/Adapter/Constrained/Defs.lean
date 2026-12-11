@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Call
+import Silmaril.Proofs.Logic.Lem.Numeric.Numeral
 
 /-! # Composing the numeric and class file adapters -/
 
@@ -15,8 +16,8 @@ def site (cls : Component (Classes.Adapter.rules t) r D) (mix : Component (rules
     (hr : w.rules = some r) : Site w := ⟨r, hr, cls.notes, mix.notes⟩
 
 def install (i : Site w) (inc : (rules t T).Included i.policy)
-    (ops : Operations T w i.policy) (s : Elaboration.Scope) (d : Surface.Decl) (p : Publication) :
-    Option (Check (Installation w s d p)) :=
+    (ops : Operations T w i.policy) (s : Elaboration.Scope) (d : Surface.Decl) (p : Publication)
+    (nums : Numerals w.frame s.visible := .absent) : Option (Check (Installation w s d p)) :=
   let fuel := 4 * d.span.stop.offset + 1
   match node : d.val with
   | .spec x ascii ty =>
@@ -37,7 +38,7 @@ def install (i : Site w) (inc : (rules t T).Included i.policy)
         let key := s.key x.val
         if ok : selected t ts = true ∧ p = {families := [x.val]} ∧
             s.visible.constructorAt [x.val] = none ∧ w.lookup key = none ∧ w.familyAt key = none then
-          (checkBody i s x.val rhs fuel).bind fun b => do
+          (checkBody i s x.val rhs fuel nums).bind fun b => do
             let hd := ops.types
             let data := w.dataIncludes i.enabled hd
             let symbols := batch hd data ops.vec b.sig.lower.scheme b.term key
@@ -53,15 +54,40 @@ def install (i : Site w) (inc : (rules t T).Included i.policy)
       else none
   | _ => none
 
+/-- Supply the same scalar inclusion as the ordinary numeral hook. -/
+structure Payload (t : Surface.Target) (r : Rules) (D : TypeModel) where
+  base : TypeModel
+  scalar : Component (Library.Adapter.rules t base) r D
+  types : D = Library.Scalar.types base
+
+def Payload.read (i : Payload t r D) (cls : Component (Classes.Adapter.rules t) r D)
+    (hr : w.rules = some r) (hd : w.types = D) {ns} (go : (ps : List String) → Elaboration.Recur w ns ps)
+    (fuel : Nat) : Numerals w.frame ns := fun ps sp raw k a =>
+  match h : (Classes.Adapter.numerals cls i.scalar i.types fuel).expression w hr hd ns ps (go ps)
+      [] Fin.elim0 ⟨sp, .lit (.num raw k)⟩ (some a) with
+  | none => reject sp "no numeral hook"
+  | some (.error d) => .error d
+  | some (.ok v) =>
+    have ok : v.1 = a ∧ Numeral w.frame ns ps raw k v.1 v.2.term := by
+      exact Adapter.Proofs.certified cls i.scalar i.types hr hd (go ps) h
+    let u : {b // Numeral w.frame ns ps raw k v.1 b} := ⟨v.2.term, ok.2⟩
+    .ok (ok.1 ▸ u)
+
 /-- Place before both adapters. All three projections must belong to
 the same carrier interpretation and policy. -/
 def hooks (num : Component (Adapter.rules t T) r D)
     (cls : Component (Classes.Adapter.rules t) r D) (mix : Component (rules t T) r D)
-    (hd : D = Vector.types T) (fuel := 512) : Hooks (some r) D where
+    (hd : D = Vector.types T) (fuel := 512) (payload : Option (Payload t r D) := none) : Hooks (some r) D where
   plan := plan
-  install _ hr h s d p _ :=
-    install (site cls mix hr) mix.rules (operations (hd ▸ num) hr (h.trans hd)) s d p
+  install _ hr h s d p go :=
+    let nums := payload.map fun i => i.read cls hr h go fuel
+    let owner : Component (Adapter.rules t T) r (Vector.types T) := {num with primitives := hd ▸ num.primitives}
+    let ops := operations owner hr (h.trans hd)
+    install (site cls mix hr) mix.rules ops s d p (nums.getD .absent) <|>
+      if p.families.isEmpty then none else
+        nums.bind fun read => Adapter.install owner hr (h.trans hd) s d p read
   expression _ hr _ := expression (site cls mix hr) mix.rules fuel
+  expressionKeys _ hr _ := expressionKeys (site cls mix hr) mix.rules fuel
 
 /-- Extend an existing adapter, preserving its component order. -/
 def extend (a : Elaboration.Adapter r D) (num : Component (Adapter.rules t T) r D)

@@ -10,6 +10,13 @@ open Core Pattern
 
 variable {T : TypeModel} [O : @Observations T] {F : Fragment} {M : Model F} {n : Nat}
 
+/-- The caller fixes one polymorphic unspecified value before checking
+incomplete cases. There is no distinguished monadic failure operation. -/
+abbrev arbitraryScheme : Scheme := ⟨1, .param 0⟩
+
+def arbitrary {d} {Γ : Ctx n d} (c : F.Const arbitraryScheme) (r : Ty n) : Term F Γ r :=
+  .global ⟨arbitraryScheme, c, fun _ => r⟩
+
 /-- One result segment per input occurrence, including empty segments. -/
 inductive Segments {α β : Type} (step : α → List β → Prop) : List α → List β → Prop where
   | nil : Segments step [] []
@@ -34,6 +41,9 @@ inductive Expr (M : Model F) : Locals n → Ty n → Type where
       (rest : Expr M (p.scope l) .bool) : Expr M l .bool
   | bind {l a m r} (op : Term F l.ctx (.arr m (.arr (.arr a r) r)))
       (action : Term F l.ctx m) (p : Pat M a) (total : p.irrefutable = true)
+      (rest : Expr M (p.scope l) r) : Expr M l r
+  | bindCase {l a m r} (op : Term F l.ctx (.arr m (.arr (.arr a r) r)))
+      (action : Term F l.ctx m) (p : Pat M a) (miss : F.Const arbitraryScheme)
       (rest : Expr M (p.scope l) r) : Expr M l r
 
 def Sets.Representation.pack {l : Locals n} {a : Ty n} :
@@ -60,6 +70,8 @@ def lower (L : Library M) : {l : Locals n} → {b : Ty n} → Expr M l b → Ter
     .app (if u then dom.every L else dom.someWhere L)
       (L.matching p (lower L rest) (some (.bool u)))
   | _, _, .bind op action p _ rest => lem_app% op [action, L.matching p (lower L rest) none]
+  | _, r, .bindCase op action p miss rest =>
+    lem_app% op [action, L.matching p (lower L rest) (some (arbitrary miss r))]
 
 /-- Meaning before macro expansion, relative to Core children and the resolved
 bind operation. A refutable comprehension pattern contributes no values on a miss. -/
@@ -85,6 +97,10 @@ def Denotes (δ : TyEnv n) :
     else ∃ x σ, dom.mem δ ρ x ∧ p.Matches δ x l ρ σ ∧ Denotes δ rest σ true
   | l, _, .bind op action p _ rest, ρ, v =>
     ∃ k, (∀ x σ, p.Matches δ x l ρ σ → Denotes δ rest σ (k x)) ∧
+      op.eval M δ ρ (action.eval M δ ρ) k = v
+  | l, r, .bindCase op action p miss rest, ρ, v =>
+    ∃ k, (∀ x σ, p.Matches δ x l ρ σ → Denotes δ rest σ (k x)) ∧
+      (∀ x, (¬ ∃ σ, p.Matches δ x l ρ σ) → k x = M arbitraryScheme miss (fun _ => r.denote δ)) ∧
       op.eval M δ ρ (action.eval M δ ρ) k = v
 
 end Expr

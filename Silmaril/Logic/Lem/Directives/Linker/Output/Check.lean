@@ -13,6 +13,14 @@ abbrev Rows (t : Surface.Target) (fs : List Surface.File) (js : List Job) := {h 
 
 def add (t : Surface.Target) {fs : List Surface.File} {js : List Job} (old : Rows t fs js) :
     (j : Job) → Check (Rows t fs (j :: js))
+  -- The ordinary admin proposal would publish a value alias. Field
+  -- presentations use the separate field namespace at the installation.
+  | .install s ⟨l, .directive (.asciiRep ts .field p name)⟩ pub =>
+    if on : installs t (.asciiRep ts .field p name) ∧ simpleAscii name then
+      match hk : s.visible.fieldAt (components p) with
+      | some _ => .ok ⟨_, .directive (pub := pub) on.1 (.fieldAscii hk on.2) (fun no => nomatch no) old.property⟩
+      | none => reject l "unknown field presentation subject"
+    else reject l "invalid field presentation"
   | .install s ⟨l, .directive d⟩ pub => do
     if on : installs t d then
       let some plan := propose t s l (.directive d) | reject l "unsupported presentation component"

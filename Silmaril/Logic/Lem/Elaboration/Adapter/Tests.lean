@@ -150,6 +150,52 @@ private def refuse : Hooks (some policy) TypeModel.unit where
 #guard (linkSourcesWith policy TypeModel.unit refuse
   [("test.lem", "let {ocaml} x = true assert {ocaml} y : x")]).isOk
 
+-- A proposal can supply the domains of a polymorphic match, but no
+-- term or lowering rule. The separate Boolean case hook must check it.
+private def choose : Scheme := ⟨1, .arr .bool (.arr (.param 0) (.arr (.param 0) (.param 0)))⟩
+
+private def choice := "let pick b x y = match b with true -> x | false -> y end"
+
+private def suggest (s : Scheme) : Hooks (some policy) TypeModel.unit where
+  propose _ _ _ _ _ := some s
+
+-- The proposer observes both the preceding typed world and the lexical
+-- import. The singleton declaration also forwards the hooks within B.
+private def fromImport : Adapter booleans TypeModel.unit := fun _ i =>
+  { caseAdapter _ i with
+    propose w _ _ ns _ := do
+      let k ← (ns.resolve default ["id"]).toOption
+      guard (k.val == ["Base", "id"] && (w.lookup k.val).isSome)
+      return choose }
+
+private def proposed : Bool := Id.run do
+  let combined := (typeAdapter.combine fromImport rfl).hooks
+  let sources := [("b.lem", "open import Base type t = | Other " ++ choice),
+    ("c.lem", "open import B let other = pick false Other Other
+      assert first : pick true true false assert second : pick false true false"), base]
+  let .ok result := linkSourcesWith _ _ combined sources | return false
+  let some c := result.development.world.lookup ["B", "pick"] | return false
+  return decide (c.1 = choose) && result.development.claims.map Claim.run == [true, true, false]
+
+#guard proposed
+#guard fails choice "annotated parameter" hooks
+#guard fails choice "pattern match" (suggest choose)
+#guard fails (choice.replace "-> y" "-> true") "type mismatch" (hooks.orElse (suggest choose))
+#guard fails (choice.replace "-> y" "-> absent") "unbound" (hooks.orElse (suggest choose))
+
+-- An invalid first proposal cannot be hidden by another proposer or
+-- monomorphic synthesis. Signed, resolved and annotated jobs bypass it.
+private def phantom := (suggest ⟨1, .bool⟩).orElse (hooks.orElse (suggest choose))
+
+#guard fails choice "unused type parameters" phantom
+#guard fails "let b = match true with true -> true | false -> false end" "unused type parameters" phantom
+#guard fails "let bad x = x x" "inconsistent type constraints" phantom
+#guard (linkSourcesWith policy TypeModel.unit phantom [("test.lem",
+  "let id x = x
+   let rigid (x : 'a) = match true with true -> x | false -> x end
+   let closed = match true with true -> (true : bool) | false -> false end
+   val pick : forall 'a. bool -> 'a -> 'a -> 'a " ++ choice)]).isOk
+
 -- A policy can reserve overlapping forms under joint inference. The
 -- inner identifier must then reach the hook with the surrounding scope.
 private def guardedRules : Rules where
@@ -166,6 +212,21 @@ private def guarded : Hooks (some guardedRules) TypeModel.unit where
     [("test.lem", "let id x = x let protected = true assert p : id protected")] with
   | .ok _ => false
   | .error e => e.message == "reserved name"
+
+-- Generalizing a registered scheme must still visit the original
+-- occurrence. A rejected explicit proposal has priority over it.
+private def forwarding : Sources := [
+  ("use.lem", "open import Base let forward x = protected x"),
+  ("base.lem", "let protected x = x")]
+
+#guard match linkSourcesWith guardedRules TypeModel.unit guarded forwarding with
+  | .ok _ => false
+  | .error e => e.span.start.file == "use.lem" && e.message == "reserved name"
+
+#guard match linkSourcesWith guardedRules TypeModel.unit
+    { guarded with propose := fun _ _ _ _ _ => some ⟨1, .bool⟩ } forwarding with
+  | .ok _ => false
+  | .error e => e.message.contains "unused type parameters"
 
 -- A synthetic pair on the right spine cannot intercept a real component
 -- or block principal inference. An actual nested pair still reaches the hook.

@@ -21,11 +21,40 @@ theorem Selection.excludesGlobal {p} (h : Selection ns ls (.ident p)) :
       (∀ k, ¬ns.Resolves (components p) k) ∧ ctorKey ns p = none) :=
   Proofs.unqualified h
 
+theorem Projects.resolved {p k} (free : ls.finIdxOf? p.root.val = none)
+    (path : ns.Resolves (components p) k) : Projects.Terminal ns ls (.ident p) := by
+  intro _ split
+  cases split with
+  | value h => exact ((Selection.path h).excludesGlobal.2 free).1 _ path
+
+/-- Discharge the ordinary-name premise of `Shape.Grouping.global_iff`
+and `Shape.Of.global_instance` at any resolved ordinary symbol. -/
+theorem IndexedName.excluded {p key entry} (path : ns.Resolves (components p) key)
+    (found : v.lookup key = some entry) : ∀ id, ¬IndexedName v ns p id :=
+  Proofs.ordinary path found
+
+/-- For a free, sized constructor, expression grouping and the ordered
+pattern domains are equivalent. This includes partially applied arrows. -/
+theorem IndexedName.grouping_iff {p id} {δ : Shape.Locals Γ} {k : Ty ps.length}
+    (idx : IndexedName v ns p id) (free : ls.finIdxOf? p.root.val = none) (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ (.ident p) k ↔
+      Pattern.Linker.Keys.Domains v ns p (resultType k) (argumentTypes k) :=
+  Proofs.indexed_key idx free amb
+
 /-- Any two complete decompositions end at the same operand and field. -/
 theorem Projects.unique_terminal {ns ls e x y}
     (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)
     (r : Relation.ReflTransGen (Projects ns ls) e y) (ry : Projects.Terminal ns ls y) : x = y :=
   Proofs.unique_terminal l lx r ry
+
+/-- At the same terminal operand and label used by field evaluation,
+an ambiguous key comes exactly from the original grouped selector. -/
+theorem Projects.grouping_iff {src p} {δ : Shape.Locals Γ} {k : Ty ps.length}
+    (splits : Relation.ReflTransGen (Projects ns ls) e (.field src p))
+    (last : Projects.Terminal ns ls (.field src p)) (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ e k ↔
+      ∃ u, Shape.Grouping v ns ps ls Γ δ src.val u ∧ Pattern.Linker.Keys.Selects ns p u k :=
+  Proofs.projection_iff splits last amb
 
 theorem Prepared.governsRecords (P : Prepared) (target : Surface.Target) :
     GovernsRecords P (P.rules target) :=

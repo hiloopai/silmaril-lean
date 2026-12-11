@@ -58,4 +58,18 @@ public theorem exclusive {manual specs ss} (a : Audit manual specs ss) (t : Surf
   rw [hy.2.2] at off
   cases off
 
+public theorem locked {manual specs ss} (a : Audit manual specs ss) (t : Surface.Target) :
+    (ss.filter fun s => s.on t && (s.writes || decide (s.kind = .ordinary))).Pairwise
+      (fun x y => x.writes → x.tagged → x.key ≠ y.key) := by
+  have mem : t ∈ Directives.targets := by cases t <;> simp [Directives.targets]
+  apply List.Pairwise.imp_of_mem _ (List.Pairwise.filter _ a.separate)
+  intro x y hx hy sep writes tagged eq
+  simp only [List.mem_filter, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hx hy
+  have notSpec : x.kind ≠ .spec := by intro spec; simp [Site.writes, spec] at writes
+  have sameSlot : y.kind = .ordinary ∨ (x.writes ∧ x.tagged ∧ y.writes) :=
+    hy.2.2.elim (fun w => Or.inr ⟨writes, tagged, w⟩) Or.inl
+  have off := (sep eq notSpec sameSlot t mem hx.2.1).2
+  rw [hy.2.1] at off
+  cases off
+
 end Silmaril.Logic.Lem.CrossTarget.Proofs

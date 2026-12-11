@@ -46,21 +46,39 @@ def checkCompatible (k : Key) (sp : Surface.Span) (a b : Option Profile) :
   if h : Compatible a b then .ok ⟨h⟩
   else reject sp s!"incompatible HOL4 and Isabelle/HOL signatures for {repr k}"
 
-structure Typed (s : Site) (a b : Option Profile) : Prop where
+/-- Ambiguous ordinary schemes require independent grouping evidence
+when the targets use different declarations. -/
+def Site.SameArity (s : Site) (a b plain : Option Profile) (grouped : Unit → Bool) : Prop :=
+  s.on .hol ≠ s.on .isabelle → s.body → a.isSome → b.isSome →
+    (plain <|> a).any Profile.ambiguous → s.kind = .ordinary ∧ plain = none ∧ grouped ()
+
+instance (s a b plain grouped) : Decidable (Site.SameArity s a b plain grouped) := by
+  unfold Site.SameArity
+  infer_instance
+
+/-- Use the source scheme for tuple checks when the class adapters retain it.
+The joint checker separately verifies its lowering on both selections.
+If both installations are absent, `unused` must recover a paired
+typing of the original row. A selected body always needs its own
+runtime profile, regardless of that callback. -/
+structure Typed (s : Site) (a b : Option Profile) (plain : Option Profile := none)
+    (grouped : Unit → Bool := fun _ => false) (unused : Unit → Bool := fun _ => false) : Prop where
   compatible : Compatible a b
-  known : s.body → a.isSome ∨ b.isSome
+  known : s.body → a.isSome ∨ b.isSome ∨ unused ()
   hol : s.body → s.on .hol → a.isSome
   isa : s.body → s.on .isabelle → b.isSome
-  tuples : s.tagged → s.body → a.isSome → b.isSome → a.any Profile.ambiguous = false
+  tuples : s.SameArity a b plain grouped
 
-def checkTyped (s : Site) (a b : Option Profile) : Check (PLift (Typed s a b)) := do
+def checkTyped (s : Site) (a b : Option Profile) (plain : Option Profile := none)
+    (grouped : Unit → Bool := fun _ => false) (unused : Unit → Bool := fun _ => false) :
+    Check (PLift (Typed s a b plain grouped unused)) := do
   let compatible ← checkCompatible s.key s.span a b
-  let known : PLift (s.body → a.isSome ∨ b.isSome) ←
-    if h : s.body → a.isSome ∨ b.isSome then .ok ⟨h⟩
+  let known : PLift (s.body → a.isSome ∨ b.isSome ∨ unused ()) ←
+    if h : s.body → a.isSome ∨ b.isSome ∨ unused () then .ok ⟨h⟩
     else reject s.span s!"neither target installs {repr s.key}"
   if h : s.body → s.on .hol → a.isSome then
     if i : s.body → s.on .isabelle → b.isSome then
-      if t : s.tagged → s.body → a.isSome → b.isSome → a.any Profile.ambiguous = false then
+      if t : s.SameArity a b plain grouped then
         return ⟨⟨compatible.down, known.down, h, i, t⟩⟩
       else reject s.span s!"ambiguous source tuple arity for {repr s.key}"
     else reject s.span s!"Isabelle/HOL did not install {repr s.key}"

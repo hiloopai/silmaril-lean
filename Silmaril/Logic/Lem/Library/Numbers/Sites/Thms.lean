@@ -32,6 +32,11 @@ theorem Records.body_after {dst x xs rhs}
 
 theorem Records.absent {x ty} (h : Records C w.frame s (.spec x none ty) pub) :
     w.lookup (s.key x.val) = none ∧ pub.values = [] := by
-  cases h with | missing _ _ _ _ absent => exact ⟨absent, rfl⟩
+  cases h with | missing _ _ _ absent => exact ⟨absent, rfl⟩
+
+theorem Records.signature {x ty} (h : Records C w.frame s (.spec x none ty) pub) :
+    ∃ a, unavailable C.target (s.key x.val) = some a ∧
+      SpecifiesIn s.visible ty ⟨[], a⟩ ∧ pub = Unavailable.specPub x.val none ⟨[], a⟩ := by
+  cases h with | missing found _ typed _ => exact ⟨_, found, typed, rfl⟩
 
 end Silmaril.Logic.Lem.Library.Numbers.Sites

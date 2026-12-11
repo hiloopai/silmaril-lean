@@ -56,10 +56,13 @@ theorem Shift.bit (op : Shift) (x : BitVec w) (k i : Nat) (hi : i < w) :
     (op.run x k).getLsbD i = match op with
       | .left => !decide (i < k) && x.getLsbD (i-k)
       | .right => x.getLsbD (k+i)
-      | .arithmetic => if k+i < w then x.getLsbD (k+i) else x.msb := by
-  cases op <;> simp only [run, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight,
-    BitVec.getLsbD_sshiftRight, hi, show ¬ w ≤ i by omega, decide_true, decide_false,
-    Bool.not_false, Bool.true_and]
+      | .arithmetic => if k+i < w then x.getLsbD (k+i) else x.msb :=
+  Proofs.shift_bit op x k i hi
+
+/-- The comparison includes zero width and counts at or above the width. -/
+theorem Shift.right_eq_iff (x : BitVec w) (k : Nat) :
+    Shift.arithmetic.run x k = Shift.right.run x k ↔ k = 0 ∨ x.msb = false :=
+  Proofs.right_shifts x k
 
 theorem length_toBl (x : BitVec w) : (toBl x).length = w := by simp [toBl]
 
@@ -118,9 +121,22 @@ theorem hol_update_bit (c : HolIndex) (x : BitVec w) (lo hi : Nat) (y : BitVec v
       if lo ≤ i ∧ i ≤ hi then c.read y (i-lo) else x.getLsbD i :=
   tabulate_bit w _ lt
 
+/-- Lem.word_update splices the whole replacement into the bit list. -/
+theorem isabelle_update_bit (x : BitVec w) (lo hi : Nat) (y : BitVec v) (i : Nat) (lt : i < w) :
+    (Backend.isabelle.update x lo hi y).getLsbD i =
+      if i < lo then x.getLsbD i
+      else if i < lo+v then y.getLsbD (i-lo) else x.getLsbD (hi+1+(i-lo-v)) :=
+  Proofs.isabelle_update_bit x lo hi y i lt
+
+/-- Agreement whenever the same number of field and replacement bits are visible. -/
+theorem update_visible (c : HolIndex) (lo hi : Nat) (pos : 0 < v)
+    (matchWidth : min v (w-lo) = min (hi+1-lo) (w-lo)) (x : BitVec w) (y : BitVec v) :
+    (Backend.hol c).update x lo hi y = Backend.isabelle.update x lo hi y :=
+  Proofs.update_visible c lo hi pos matchWidth x y
+
 theorem update_same (c : HolIndex) (x : BitVec w) (lo hi : Nat) (y : BitVec v)
     (order : lo ≤ hi) (upper : hi < w) (size : v = hi-lo+1) :
     (Backend.hol c).update x lo hi y = Backend.isabelle.update x lo hi y :=
-  Proofs.update_same c x lo hi y order upper size
+  update_visible c lo hi (by omega) (by omega) x y
 
 end Silmaril.Logic.Lem.Library.Word

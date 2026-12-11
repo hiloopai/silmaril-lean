@@ -8,11 +8,12 @@ public import Silmaril.Logic.Lem.Directives.Linker.Declaration
 namespace Silmaril.Logic.Lem.Directives.Linker
 open Elaboration
 
-/-- Administrative settings may precede the definition of a specified
-local value. The canonical key must match that pending signature. -/
+/-- A local promise or a visible unavailable signature at the canonical
+key suffices for presentation. Neither supplies a runtime value. -/
 def known (w : Frame) (s : Scope) (sym : Subject) : Bool :=
   match sym.kind with
-  | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome || localPromise s sym.key
+  | .function => (w.lookup sym.key).isSome || (w.familyAt sym.key).isSome ||
+      localPromise s sym.key || (s.visible.unavailableAt sym.key).isSome
   | .ty | .mod => true
   | .field => false
 
@@ -30,7 +31,7 @@ def renameFree (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (sym : Su
 /-- Administrative jobs and checked type representations must preserve the frame. -/
 inductive Preserves (t : Surface.Target) (w : Frame) (s : Scope) (d : Surface.Decl) :
     Publication → Frame → Prop where
-  | spec {x y sig} : Plans t s d.val (.spec x y sig) → Preserves t w s d (specPub x y sig) w
+  | spec {x y sig shape} : Plans t s d.val (.spec x y sig shape) → Preserves t w s d (specPub x y sig shape) w
   | typeRep {k} : Plans t s d.val (.typeRep k) → Preserves t w s d (annotateKey k) w
   | ignore : Plans t s d.val .ignore → Preserves t w s d {} w
   | metadata {sym op} : Plans t s d.val (.admin sym op) → known w s sym →
@@ -49,6 +50,16 @@ def LinkedAlias (v : World) (owner : Key) (p : Surface.Path) (name : String) : P
      (∃ x sig c, k = s.key x ∧ s.pending.lookup x = some sig ∧ v.lookup k = some ⟨sig.scheme, c⟩) ∨
      (∃ x sig f, k = s.key x ∧ s.pendingFamilies.lookup x = some sig ∧
        v.familyAt k = some f ∧ sig.profile = f.profile))
+
+/-- A source spelling for a type-only signature. In a separated build
+neither ordinary nor numeric calls can obtain an implementation. -/
+def UnavailableAlias (v : World) (owner : Key) (p : Surface.Path) (name : String) : Prop :=
+  ∃ (s : Scope) (k : Key) (sig : Signature), s.path = owner ∧
+    Address s.visible .function p k ∧ simpleAscii name ∧ s.visible.unavailableAt k = some sig ∧
+    let pub := Unavailable.aliasPub k name
+    let out := s.install pub (.directive (.asciiRep .all .function p name))
+    pub.valid s ∧ out.visible.values.lookup name = some k ∧ out.exports.values.lookup name = some k ∧
+      v.lookup k = none ∧ v.familyAt k = none
 
 /-- A stored symbol in the resulting frame must mean the value of the
 original closed, typed RHS in the preceding frame at every assignment. -/
@@ -82,6 +93,17 @@ def Realized (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (p : Public
     ∃ (sig : Signature) (b : Body v.frag sig.scheme),
       count ≤ arity sig.result ∧ Lowers v s.visible sig.params [] Fin.elim0 rhs.val sig.result b.erase ∧
       Denotes v.frame v.frame k sig b
+
+/-- The originally selected expression defines the promised scheme.
+No equality with the other selection or foreign token is required. -/
+def DefinesPromise (t dst : Surface.Target) (s : Scope) (x : String) (id : Surface.Path)
+    (xs : List Surface.Name) (e : Surface.Expr) (v : World) : Prop :=
+  (t == dst) ∧ Address s.visible .function id (s.key x) ∧
+    formalsOK s.visible (xs.map variablePattern) ∧ locked t s.visible id (s.key x) = false ∧
+    Inactive.Replacement.quoted e = false ∧ ∃ sig, PlainPromise s x sig ∧ xs.length ≤ arity sig.result ∧
+      ∃ b : Body v.frag sig.scheme,
+        Lowers v s.visible sig.params [] Fin.elim0 (curry (xs.map variablePattern) e).val sig.result b.erase ∧
+        Denotes v.frame v.frame (s.key x) sig b
 
 def rules (t : Surface.Target) : Rules where
   target := t

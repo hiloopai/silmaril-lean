@@ -137,6 +137,7 @@ inductive Sym : Scheme → Type where
   | unit : Sym ⟨0, Scalar.unit⟩
   | bit (b : Bool) : Sym ⟨0, Scalar.bit⟩
   | char (c : UInt8) : Sym ⟨0, Scalar.char⟩
+  | charCode : Sym ⟨0, .arr Scalar.char .nat⟩
   | string (bytes : List UInt8) : Sym ⟨0, Scalar.string⟩
   | numeral (k : Nat) : Sym ⟨0, Scalar.numeral⟩
 
@@ -148,6 +149,7 @@ def model (base : TypeModel) : @Model (types base) fragment
   | _, .unit, _ => ()
   | _, .bit b, _ => b
   | _, .char c, _ => c
+  | _, .charCode, _ => UInt8.toNat
   | _, .string bytes, _ => bytes
   | _, .numeral k, _ => k
 
@@ -171,6 +173,7 @@ def External.term (e : External) : Term fragment Γ e.ty :=
 def litUnit : Term fragment Γ unit := .global ⟨_, Sym.unit, Fin.elim0⟩
 def litBit (b : Bool) : Term fragment Γ bit := .global ⟨_, Sym.bit b, Fin.elim0⟩
 def litChar (c : UInt8) : Term fragment Γ char := .global ⟨_, Sym.char c, Fin.elim0⟩
+def charCode : Term fragment Γ (.arr char .nat) := .global ⟨_, Sym.charCode, Fin.elim0⟩
 def litString (bs : List UInt8) : Term fragment Γ string := .global ⟨_, Sym.string bs, Fin.elim0⟩
 def payload (k : Nat) : Term fragment Γ numeral := .global ⟨_, Sym.numeral k, Fin.elim0⟩
 

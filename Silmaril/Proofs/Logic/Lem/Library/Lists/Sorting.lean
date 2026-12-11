@@ -42,6 +42,34 @@ theorem insert_sorted [Std.Total (R p)] [IsTrans α (R p)] (e : α) (xs : List �
       · exact hex
       · exact trans_of (R p) hex (hx y hy)
 
+private theorem insert_first [Std.Antisymm (R p)] (e : α) (xs : List α)
+    (h : ∀ y ∈ xs, R p e y) : insertBy p e xs = e :: xs := by
+  induction xs with
+  | nil => simp [insertBy]
+  | cons x xs ih =>
+    rw [insert_cons]
+    split
+    next hxe =>
+      have eq : x = e := antisymm_of (R p) hxe (h x (by simp))
+      rw [ih (fun y hy => h y (List.mem_cons_of_mem x hy)), eq]
+    next => rfl
+
+theorem insert_eq [Std.Total (R p)] [Std.Antisymm (R p)] (e : α) (xs : List α)
+    (h : xs.Pairwise (R p)) : insertBy p e xs = List.orderedInsert (R p) e xs := by
+  induction xs with
+  | nil => simp [insertBy]
+  | cons x xs ih =>
+    obtain ⟨hx, ht⟩ := List.pairwise_cons.mp h
+    rw [insert_cons, List.orderedInsert_cons]
+    by_cases hxe : R p x e
+    · rw [ite_eq_left hxe]
+      by_cases hex : R p e x
+      · have eq : x = e := antisymm_of (R p) hxe hex
+        subst x
+        rw [ite_eq_left hex, insert_first p e xs hx]
+      · rw [ite_eq_right hex, ih ht]
+    · rw [ite_eq_right hxe, ite_eq_left ((total_of (R p) e x).resolve_right hxe)]
+
 theorem insertSort_perm (l : List α) : (insertSortBy p l).Perm l := by
   suffices h : ∀ a, (l.foldl (fun acc e => insertBy p e acc) a).Perm (a ++ l) from h []
   induction l with
@@ -96,5 +124,34 @@ theorem trans_iff :
     let _ := h
     rw [sorted_hol]
     exact ⟨List.IsChain.pairwise, List.Pairwise.isChain⟩
+
+theorem insert_preserves_iff :
+    (∀ e xs, isSortedBy p xs = true → isSortedBy p (insertBy p e xs) = true) ↔ Std.Total (R p) := by
+  constructor
+  · intro h
+    refine ⟨fun x y => ?_⟩
+    by_cases c : p x y = true
+    · exact .inl c
+    · have sorted := h y [x] (by simp [isSortedBy])
+      rw [insert_cons, ite_eq_right c] at sorted
+      exact .inr (by simpa [isSortedBy, R] using sorted)
+  · intro ht e xs hs
+    let _ := ht
+    induction xs with
+    | nil => simp [insertBy, isSortedBy]
+    | cons x xs ih =>
+      rw [insert_cons]
+      split
+      next hxe =>
+        cases xs with
+        | nil => simp [insertBy, isSortedBy, hxe]
+        | cons y ys =>
+          simp only [isSortedBy, Bool.and_eq_true] at hs
+          have tail := ih hs.2
+          rw [insert_cons] at tail ⊢
+          cases c : p y e <;> simp_all [isSortedBy]
+      next hxe =>
+        have hex : p e x = true := (total_of (R p) e x).resolve_right hxe
+        simp [isSortedBy, hs, hex]
 
 end Silmaril.Logic.Lem.Library.Lists.Sorting.Proofs

@@ -34,11 +34,12 @@ def sizeExpression (w : World) (ctx : Classes.Adapter.Context) (ns : Namespace)
   guard (key.val == Symbol.nativeSize.key || key.val == ["Machine_word", "size"])
   let u ← resolveExpr (Classes.Link.view w (ctx.names w)) ns 2 ls e
   let t ← sizeReference i Γ a u.val
+  let ⟨clear⟩ ← (Classes.Adapter.requireClear e.span (Classes.Adapter.clearUses t.val)).toOption
   let ⟨rs, hr⟩ ← Classes.Adapter.load w ctx.factories
   let backend : Classes.Backend w.frag := ⟨w.data, rs, 1⟩
   match h : backend.translate (Classes.Adapter.keep Γ) dicts t.val with
   | none => none
   | some out =>
-    some ⟨a, out, rs, t.val, hr, t.property.symm ▸ u.property, backend.translate_sound h⟩
+    some ⟨a, out, rs, t.val, hr, t.property.symm ▸ u.property, clear, backend.translate_sound h⟩
 
 end Silmaril.Logic.Lem.Library.Word

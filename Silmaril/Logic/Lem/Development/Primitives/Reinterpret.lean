@@ -27,6 +27,22 @@ theorem CoversInstances.of_slots (p : Sentence F) {T : TypeModel} (M N : Model F
   rw [slots δ r (List.mem_of_getElem? hr)]
   exact (ToHOL.binding p.body).eval_global N δ ρ hr
 
+/-- Fix the nominal carriers and only the primitive instances in this
+sentence, including every assignment to its type parameters. -/
+def matchingSlots (M : Interpretation F) (p : Sentence F) : Contract F :=
+  ⟨{N | ∃ K : @Model M.types F, N = ⟨M.types, K⟩ ∧
+      letI := M.types
+      ∀ δ r, r ∈ (ToHOL.binding p.body).refs → r.eval M.terms δ = r.eval K δ}, ∅⟩
+
+theorem matchingSlots_self (M : Interpretation F) (p : Sentence F) :
+    M ∈ (matchingSlots M p).admitted :=
+  ⟨⟨M.terms, rfl, fun _ _ _ => rfl⟩, fun _ h => h.elim⟩
+
+theorem CoversInstances.of_matchingSlots {M N : Interpretation F} {p : Sentence F}
+    (h : N ∈ (matchingSlots M p).admitted) : CoversInstances p M N := by
+  obtain ⟨K, rfl, slots⟩ := h.1
+  exact .of_slots p M.terms K slots
+
 theorem CoversInstances.holds {p : Sentence F} {M N : Interpretation F}
     (h : CoversInstances p M N) (hp : p.holds M) : p.holds N := by
   intro ε

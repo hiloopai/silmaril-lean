@@ -1,5 +1,6 @@
 module
 
+import all Init.Data.Repr
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
 import Silmaril.Logic.Lem.Elaboration.Defs
 meta import Silmaril.Logic.Lem.Classes.Adapter.Defs
@@ -7,6 +8,16 @@ meta import Silmaril.Logic.Lem.Elaboration.Defs
 
 namespace Silmaril.Logic.Lem.Classes.Adapter.Tests
 open Core
+
+-- The shallow file replay exposes Nat.repr for decimal indices and byte lengths.
+private def nameReq (path : List String) (i : Fin 2) : Requirement 2 :=
+  ⟨⟨path, [("compare", .arr (.param 0) .bool)], false⟩, i⟩
+
+example : dictionaryName (nameReq ["Basic_classes", "Eq"] 0) = "#dictionary:13:Basic_classes2:Eq:0" := by
+  decide +kernel
+example : dictionaryName (nameReq ["é:", ""] 1) = "#dictionary:3:é:0::1" := by decide +kernel
+example : dictionaryName (nameReq ["A.B"] 0) ≠ dictionaryName (nameReq ["A", "B"] 0) := by decide +kernel
+example : dictionaryName (nameReq ["Eq"] 0) ≠ dictionaryName (nameReq ["Eq"] 1) := by decide +kernel
 
 private def policy := rules .ocaml
 private def hs := (adapter .ocaml TypeModel.unit).hooks
@@ -78,12 +89,12 @@ assert b : pick false
 
 #guard (values [twins]).toOption == some [false, true]
 
-/-- A checked file that was never imported cannot supply an instance. -/
+/-- An unimported earlier file supplies an instance without opening its names. -/
 private def hidden := ("hidden.lem", "open import Basic
 instance (Eq bool) let (=) = isInequal let (<>) = isEqual end")
 
 #guard (values [basic, hidden, ("use.lem", "import Basic assert a : Basic.isEqual true true")]).toOption ==
-  some [true, true]
+  some [true, false]
 #guard (values [basic, hidden, ("use.lem", "import Hidden assert a : Basic.isEqual true true")]).toOption ==
   some [true, false]
 

@@ -10,12 +10,12 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core
 
-variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
+variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding} {ps : List String}
 
 /-- Resolution and expression formation do not inspect the table of values. -/
-private theorem revalue (q : Accepted w s bs) {ns ps ls Γ e a l}
-    (h : Elaboration.Lowers q.header.declarations ns ps ls Γ e a l) :
-    Elaboration.Lowers q.world ns ps ls Γ e a l := by
+private theorem revalue (q : Accepted w s bs ps) {ns qs ls Γ e a l}
+    (h : Elaboration.Lowers q.header.declarations ns qs ls Γ e a l) :
+    Elaboration.Lowers q.world ns qs ls Γ e a l := by
   induction h with
   | adapter _ f _ _ active rule | step _ f _ _ _ active rule _ _ =>
     rw [← f.rules_eq] at active
@@ -29,7 +29,7 @@ private theorem revalue (q : Accepted w s bs) {ns ps ls Γ e a l}
     exact .global (w := q.world) r x y (by rw [same]; exact z)
   | _ => constructor <;> assumption
 
-variable (h : Header w s bs)
+variable (h : Header w s bs ps)
 
 private def which : Elaboration.Entry h.sig.fragment → Fin h.names.length
   | ⟨_, .fn i⟩ => i
@@ -47,11 +47,11 @@ theorem fresh (k c) (hc : h.lookup k = some c) : w.lookup k = none := by
 theorem unique_key (k l c) (hc : h.lookup k = some c) (hd : h.lookup l = some c) : k = l :=
   (key_eq h hc).trans (key_eq h hd).symm
 
-theorem equation {I : TypeModel} {h : Header w s bs} {g : Group w.frag h.sig}
+theorem equation {I : TypeModel} {h : Header w s bs ps} {g : Group w.frag h.sig}
     {M : Model (w.frag.sum h.sig.fragment)} {i : Fin h.names.length} {src : Binding}
     {p : Pattern (h.sig.dom i)} (r : Row h src p (h.sig.cod i))
     (std : (M.reduct Hom.left).reduct w.data = Data.model) (valid : g.Valid M)
-    (hc : r.clause ∈ (g.rules i).clauses) (δ : TyEnv 0) (ρ : Env δ p.ctx) :
+    (hc : r.clause ∈ (g.rules i).clauses) (δ : TyEnv ps.length) (ρ : Env δ p.ctx) :
     M _ (.inr (.fn i)) δ (p.term.eval builtinModel δ ρ) = r.rhs.term.eval M δ ρ := by
   let f := h.sig.table (M.reduct Hom.right) δ
   let x : Key h.sig δ := ⟨i, r.clause.pattern.eval builtinModel δ ρ⟩
@@ -61,7 +61,7 @@ theorem equation {I : TypeModel} {h : Header w s bs} {g : Group w.frag h.sig}
   rw [(g.rules i).select_pattern δ r.clause hc ρ] at eq
   exact eq.symm.trans (r.demand.eval M std δ ρ).symm
 
-variable (q : Accepted w s bs)
+variable (q : Accepted w s bs ps)
 
 theorem lookup (i : Fin q.header.names.length) :
     q.world.lookup (s.key (q.header.names.get i)) = some (q.header.entry i) := by
@@ -80,7 +80,8 @@ theorem defines {src : Binding} (hs : src ∈ bs) : q.Defines src := by
   have lk : q.world.lookup (s.key (name src)) = some (q.header.entry i) := by
     rw [← hi]; exact lookup q i
   rcases q.source i with rows | ⟨t, a, e, c, single, hr⟩
-  · obtain ⟨_, hc, p, r, rfl⟩ := mem_right rows hb
+  · obtain ⟨_, hc, p, r, rfl⟩ := rows.elim (fun h => mem_right h hb)
+      (fun h => mem_right h (List.mem_reverse.mpr hb))
     refine .inl ⟨i, p, r, hi.symm, lk, hc, revalue q r.rhs.lowers, ?_⟩
     intro I δ old std ρ
     let _ := I

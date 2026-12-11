@@ -7,6 +7,8 @@ fun checked name th =
   then th
   else raise Fail ("hypothesis or oracle in " ^ name)
 
+fun law name goal tac = save_thm (name, checked name (prove (goal, tac)))
+
 (* The generated signed power equations still have termination hypotheses. *)
 fun power th = let
   val eqn = Q.INST [`R` |-> `measure (\(b,e). Num (ABS (e:int)))`] th
@@ -15,8 +17,16 @@ fun power th = let
                           intLib.ARITH_TAC)) result
 in checked "power" (foldl discharge eqn (hyp eqn)) end
 
-val _ = computeLib.add_funs
-  (map power [lem_numTheory.rationalPowInteger_def, lem_numTheory.realPowInteger_def])
+val rational_eq = power lem_numTheory.rationalPowInteger_def
+val real_eq = power lem_numTheory.realPowInteger_def
+val _ = computeLib.add_funs [rational_eq, real_eq]
+
+(* Coordinate laws of the constants used to instantiate both open terms. *)
+val _ = law "rational_projections"
+  ``!r. RATD r <> 0 /\ gcd (Num (RATN r)) (RATD r) = 1 /\
+        rat_of_int (RATN r) / rat_of_int (int_of_num (RATD r)) = r``
+  (simp[ratTheory.RATD_NZERO, ratTheory.gcd_RATND,
+        ratTheory.rat_of_int_of_num, ratTheory.RATN_DIV_RATD])
 
 (* These names are free variables in the printed statements. Report the
    instantiated results separately and reject all other free variables. *)
@@ -72,10 +82,3 @@ fun lem_assertion name raw = let
   val _ = if null vars then () else refute name vars raw
   val _ = save_thm (name, checked name th)
 in print ("PROVED " ^ name ^ " " ^ String.concatWith "," (map (fst o dest_var) vars) ^ "\n") end
-
-val _ = save_thm ("signed_word", checked "signed_word" (prove (
-  ``!w : 'a word. lem$w2int w = integer_word$w2i w``,
-  rw[lemTheory.w2int_def, integer_wordTheory.w2i_eq_w2n, wordsTheory.INT_MAX_def,
-     wordsTheory.UINT_MAX_def] >>
-  mp_tac wordsTheory.ZERO_LT_INT_MIN >> mp_tac wordsTheory.ZERO_LT_dimword >>
-  intLib.ARITH_TAC)))

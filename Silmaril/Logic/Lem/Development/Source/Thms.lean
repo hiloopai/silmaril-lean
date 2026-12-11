@@ -146,19 +146,26 @@ theorem assertion_iff (p : Claim v) (N : Interpretation v.frag) :
     (assertion p).holds N ↔ @Term.value _ N.types _ _ N.terms p.term Fin.elim0 = true :=
   Proofs.assertion_iff p N
 
+/-- In the stock development, validity also quantifies over nominal interpretations. -/
+theorem closed_sentence (a : Elaboration.Development t fs) (p : Sentence a.world.frag) :
+    (plain.room (closed a)).Entails ∅ p ↔ ∀ D, p.holds (generic a.world D) :=
+  ⟨fun h D => h (closedModel a D) (fun _ hp => hp.elim),
+   fun h M _ => show p.holds M.val from
+     (((Set.ext_iff.mp (closed_models a) M.val).mp M.property).elim fun D eq => eq ▸ h D)⟩
+
+theorem adapted_sentence (a : Elaboration.DevelopmentWith r I fs) (p : Sentence a.world.frag) :
+    (plain.room (adapted a)).Entails ∅ p ↔ p.holds (runtime a.world) :=
+  ⟨fun h => h (adaptedModel a) (fun _ hp => hp.elim),
+   fun h M _ => show p.holds M.val from
+     (Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models a) M.val).mp M.property)).symm ▸ h⟩
+
 theorem closed_valid (a : Elaboration.Development t fs) (p : Claim a.world) :
     (plain.room (closed a)).Entails ∅ (assertion p) ↔ ∀ I, @Claim.value _ I p = true :=
-  ⟨fun h I => (assertion_iff p _).mp (h (closedModel a I) (fun _ hp => hp.elim)),
-   fun h M _ => show (assertion p).holds M.val from
-     (((Set.ext_iff.mp (closed_models a) M.val).mp M.property).elim fun I eq =>
-     eq ▸ (assertion_iff p (generic a.world I)).mpr (h I))⟩
+  (closed_sentence a _).trans (forall_congr' fun D => assertion_iff p (generic a.world D))
 
 theorem adapted_valid (a : Elaboration.DevelopmentWith r I fs) (p : Claim a.world) :
     (plain.room (adapted a)).Entails ∅ (assertion p) ↔ p.run = true :=
-  ⟨fun h => (assertion_iff p _).mp (h (adaptedModel a) (fun _ hp => hp.elim)),
-   fun h M _ => show (assertion p).holds M.val from
-     (Set.mem_singleton_iff.mp ((Set.ext_iff.mp (adapted_models a) M.val).mp M.property)).symm ▸
-     (assertion_iff p (runtime a.world)).mpr h⟩
+  (adapted_sentence a _).trans (assertion_iff p (runtime a.world))
 
 /-- A goal stated by the native Lem notation is exactly a named
 institutional assertion in the pinned model. -/
@@ -173,6 +180,25 @@ theorem native_target_iff {d : Elaboration.DevelopmentWith r I fs} {k : Key}
     (c : Institution.Corridor (plain.room (adapted d)) R) (cover : c.ModelExpansive) :
     n.Holds ↔ R.Entails ∅ (c.sen (assertion n.claim)) := by
   have h := ((native_iff n).2).trans (c.entails_map_iff cover ∅ _)
+  rw [Set.image_empty] at h
+  exact h
+
+/-- Later definitions and installations preserve universal truth in the designated runtime. -/
+theorem obligation_origin (q : Elaboration.Obligation v) :
+    q.sentence.holds (runtime v) ↔ q.body.sentence.holds (runtime q.origin) := by
+  rw [Elaboration.Obligation.sentence, Sentence.holds_map, runtime_reduct]
+
+theorem concrete_iff (q : Claim v) :
+    q.obligation.sentence.holds (runtime v) ↔ q.run = true :=
+  assertion_iff q (runtime v)
+
+/-- Coverage is needed for reflection. Pinning fixes the nominal interpretation
+and imported primitives, while all type and term assignments still vary. -/
+theorem obligation_target_iff {d : Elaboration.DevelopmentWith r I fs} {k : Key}
+    (q : Shallow.NamedObligation d k) {R : Institution.Room}
+    (c : Institution.Corridor (plain.room (adapted d)) R) (cover : c.ModelExpansive) :
+    q.Holds ↔ R.Entails ∅ (c.sen q.claim.sentence) := by
+  have h := (adapted_sentence d q.claim.sentence).symm.trans (c.entails_map_iff cover ∅ _)
   rw [Set.image_empty] at h
   exact h
 

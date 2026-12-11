@@ -154,12 +154,16 @@ def check (q : Qualified) (e : Inference.Expr (source F) 0) : Option (Body F q.l
 
 abbrev Declaration (F : Fragment) := (q : Qualified) × Body F q.lower
 
-def infer (e : Inference.Expr (source F) 0) : Option (Declaration F) := do
-  let ⟨s, t⟩ ← Inference.generalize e
+/-- Insert the residual constraint prefix of a generalized plain body. -/
+def qualify (s : Core.Scheme) (t : Body (source F) s) : Option (Declaration F) := do
   let ps ← B.requirements t
   let q := Qualified.mk s ps.eraseDups
   let out ← B.close q t
   return ⟨q, out⟩
+
+def infer (e : Inference.Expr (source F) 0) : Option (Declaration F) := do
+  let ⟨s, t⟩ ← Inference.generalize e
+  B.qualify s t
 
 /-- Check all methods at their specialized types under just the declared
 dictionary parameters. The new instance is not yet in the table. -/

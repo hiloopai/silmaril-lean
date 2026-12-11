@@ -56,6 +56,9 @@ specify values and arithmetic independently of any instruction set.
 
 ### Numeric values and arithmetic
 
+- [Arm and RISC-V vector math](arm-rvv-math.md) describes logical lanes,
+  predicates and permitted inactive results for AdvSIMD, SVE and RVV.
+
 - [Exact values](exact-values.md) provide arbitrary-precision dyadics and
   finite decimals. Each type's `ofRat?` succeeds exactly on the rationals
   it can represent. [`Dyadic.toDecimal`][exact] embeds dyadics in finite

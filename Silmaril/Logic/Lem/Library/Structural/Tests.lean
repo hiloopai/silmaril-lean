@@ -62,6 +62,30 @@ private def inputs := [("client.lem", client), ("either.lem", either), ("maybe.l
 #guard !(run .hol [("lookalike.lem", maybe)]).isOk
 #guard !(run .hol [("maybe.lem", maybe ++ "\ndeclare hol target_rep function Nothing = `NONE`")]).isOk
 
+private def names : Namespace :=
+  .table ["Maybe"] [("not", ["Bool", "not"]), ("unsafe_structural_equality", Basic.Op.structural.key),
+    ("Nothing", ["Maybe", "Nothing"]), ("isJust", ["Maybe", "isJust"]), ("isNothing", ["Maybe", "isNothing"])]
+    [] {constructors := [["Maybe", "Nothing"]]}
+
+private def tagSite (ns : Namespace) (rhs : String) : Option String := do
+  let src := "declare isabelle target_rep function " ++ rhs
+  let file ← (Surface.parseFileNamed "maybe.lem" src).toOption
+  let .comparison r ← identify .isabelle {path := ["Maybe"], visible := ns} (← file.decls[0]?).val | none
+  return r.name
+
+private def just := "isJust x = not (unsafe_structural_equality x Nothing)"
+private def nothing := "isNothing x = (unsafe_structural_equality x Nothing)"
+
+#guard tagSite names just == some "isJust"
+#guard tagSite names nothing == some "isNothing"
+#guard (tagSite names (nothing.replace "isNothing" "isJust")).isNone
+#guard (tagSite names (just.replace "x Nothing" "Nothing x")).isNone
+#guard (tagSite names (just.replace "x" "not")).isNone
+#guard (tagSite names (nothing.replace "x" "unsafe_structural_equality")).isNone
+#guard (tagSite (names.overlay (.mk [] [("not", ["Other", "not"])] [])) just).isNone
+#guard (tagSite (names.overlay (.mk [] [("unsafe_structural_equality", ["Other", "eq"])] [])) nothing).isNone
+#guard (tagSite (names.overlay (.mk [] [("Nothing", ["Other", "Nothing"])] [])) just).isNone
+
 example : Description.unique (fun x : Bool => x) = some true :=
   (Description.some_iff _ _).2 ⟨rfl, fun _ h => h.symm⟩
 

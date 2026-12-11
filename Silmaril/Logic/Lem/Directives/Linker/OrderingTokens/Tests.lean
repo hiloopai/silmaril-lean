@@ -12,6 +12,12 @@ meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 namespace Silmaril.Logic.Lem.Directives.Linker.OrderingTokens.Tests
 open Core Elaboration
 
+-- The empty argument vectors are extensionally equal to Fin.elim0.
+private abbrev ctorScheme : Scheme := ⟨0, .named head (fun _ => 0) Ty.param⟩
+
+example (w : World) (o : Ordering) (b : Body w.frag ctorScheme) :
+    (symbol (w.extend (constructorKey o) ctorScheme b) o).isSome = true := by cases o <;> rfl
+
 private def run (text : String) (file := "basic_classes.lem") (t := Surface.Target.hol) :
     Check (List Bool) := do
   let fs ← parseSources [(file, text)]
@@ -32,6 +38,21 @@ public def checkBlock (text : String) : Check Bool := do
     let a := (OrderingTokens.adapter .hol P.types).combine (P.adapter .hol) rfl
     (linkFilesWith _ P.types a.hooks fs).map fun b =>
       b.files.extension.replaced == [Ordering.lt, .eq, .gt].map constructorKey
+
+/-- The five absent defaults refer to the preceding ordering type. -/
+public def checkDefaults (t : Surface.Target) (text : String) : Check Bool := do
+  let fs ← parseSources [("basic_classes.lem", text)]
+  (Datatype.Adapter.prepare t .unit fs).bind fun P =>
+    let sites := (OrderingTokens.adapter t P.types).combine (P.adapter t) rfl
+    let terms := (Unavailable.adapter t P.types).combine (Linker.adapter t P.types) rfl
+    let hooks := (sites.combine terms rfl).hooks
+    (linkFilesWith _ P.types hooks fs).map fun b =>
+      let ns := publicNames b.exports
+      ["defaultCompare", "defaultLess", "defaultLessEq", "defaultGreater", "defaultGreaterEq"].all fun x =>
+        let k := ["Basic_classes", x]
+        let p : Surface.Path := ⟨⟨default, "Basic_classes"⟩, [⟨default, x⟩]⟩
+        (ns.unavailableAt k).isSome && b.world.vacant k && (b.world.inlineAt k).isNone &&
+          locked t ns p k && !marked t ns p k
 
 private def decl := "type ordering = LT | EQ | GT "
 private def sites := "declare hol target_rep type ordering = `ordering`

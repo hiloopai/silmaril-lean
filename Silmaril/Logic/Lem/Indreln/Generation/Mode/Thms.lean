@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Generation.Mode.Defs
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Thms
 import Silmaril.Proofs.Logic.Lem.Indreln.Generation.Mode
 
 /-! # Output and witness correctness for generated modes -/
@@ -22,9 +22,29 @@ theorem fits_iff (ys : mode.Tuple T δ true) (xs : Args T σ δ i) :
 
 variable {fuel : Nat} {ys : mode.Tuple T δ true} {rows : List (mode.Payload T δ B)}
 
+/-- Head-covered modes retain their original operational and declarative order. -/
+theorem search_covered (h : mode.Covered B) :
+    mode.search M eqs B fuel ys = run M eqs B fuel i (mode.inputs ys) :=
+  ite_eq_left h
+
+theorem forest_covered (h : mode.Covered B) :
+    mode.forest M B fuel ys = derivations M B fuel i (mode.inputs ys) :=
+  ite_eq_left h
+
 theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payload T δ B) :
     a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a :=
   Proofs.answers_iff mode M eqs h a
+
+/-- Project a custom plan with the same input, output and optional witness
+positions. The plan determines the ordering. -/
+theorem outputsWith_iff {plan : Schedule.Planner T δ B} (complete : Schedule.Complete M plan)
+    {ws} (h : Schedule.runWith M eqs plan fuel i (mode.inputs ys) = .ok ws)
+    (a : mode.Payload T δ B) :
+    a ∈ mode.outputs M eqs ws ↔ ∃ xs w, mode.project true xs = ys ∧
+      check M eqs w = some xs ∧ mode.pack xs w = a := by
+  apply Proofs.mem_outputs mode M eqs _ a
+  intro w
+  simpa only [check_valid] using Schedule.runWith_iff M eqs complete h w
 
 theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
     mode.rowsAt M B d ys = rows :=
@@ -43,10 +63,8 @@ theorem execute_of_answers (h : mode.answers M eqs B fuel ys = .ok rows) :
   rfl
 
 theorem answers_terminate (R : Ranking (δ := δ) M B) (hq : R.domain i (mode.inputs ys))
-    (hf : R.rank i (mode.inputs ys) < fuel) : ∃ rows, mode.answers M eqs B fuel ys = .ok rows := by
-  obtain ⟨ws, hw⟩ := terminates M eqs R fuel _ hq hf
-  rw [answers, hw]
-  exact ⟨_, rfl⟩
+    (hf : R.rank i (mode.inputs ys) < fuel) : ∃ rows, mode.answers M eqs B fuel ys = .ok rows :=
+  Proofs.answers_terminate mode M eqs R hq hf
 
 theorem selection {α : Type} (b : Bool) (xs : List α) (c : Choice) {v : Result α c}
     (h : select b xs c = .ok v) :
@@ -82,5 +100,10 @@ theorem execute_ordered (level : Fin m → Nat)
     (hs : mode.choice = .list ∨ mode.choice = .option) (hf : level i < fuel)
     (xs : mode.Tuple T δ true) : ∃ v, mode.execute M eqs B fuel xs = .ok v :=
   Proofs.execute_ordered mode M eqs level hc hb hd hs hf xs
+
+theorem execute_scheduled (hb : ¬mode.Covered B) (h : Schedule.bounded B fuel i mode.input = true)
+    (hs : mode.choice = .list ∨ mode.choice = .option)
+    (xs : mode.Tuple T δ true) : ∃ v, mode.execute M eqs B fuel xs = .ok v :=
+  Proofs.execute_scheduled mode M eqs hb h hs xs
 
 end Silmaril.Logic.Lem.Indreln.Generation.Mode

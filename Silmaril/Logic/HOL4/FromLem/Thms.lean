@@ -40,6 +40,23 @@ theorem Agrees.uses (globals : Agrees L M N) (σ : Fin n → Ty O 0) (t : Core.T
   induction t <;> simp only [OnUses, *] <;> try trivial
   exact globals _ _ _
 
+theorem OnUses.mono {P Q : Core.Ref F n → Prop} (h : ∀ r, P r → Q r) (t : Core.Term F Γ a) :
+    OnUses P t → OnUses Q t := by
+  induction t <;> simp only [OnUses] <;> aesop
+
+theorem AgreesAt.globals (std : Standard B N.families) (σ : Fin n → Ty O 0) (r : Core.Ref F n)
+    (h : AgreesAt L M N σ r) : Globals.AgreesAt L.globals M N σ r :=
+  Proofs.Logic.HOL4.FromLem.eval_global std σ r h
+
+/-- Compose named or inline replacements through arbitrary applications and binders. -/
+theorem eval_with {g : Globals B F S n} (std : Standard B N.families)
+    (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (ok : OnUses (Globals.AgreesAt g M N σ) t)
+    (v : Slots B Γ Δ) (ρ : Core.Env (params N.families σ) Γ)
+    (η : Env N.families (Δ.map (Fam.subst σ)))
+    (vars : ∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) :
+    HEq (((translateWith g t v).subst σ).denote N η) (t.eval M (params N.families σ) ρ) :=
+  Proofs.Logic.HOL4.FromLem.eval_with std σ t ok v ρ η vars
+
 /-- No unused global or unused instance needs to agree. -/
 theorem eval_uses (std : Standard B N.families)
     (σ : Fin n → Ty O 0) (t : Core.Term F Γ a) (ok : OnUses (AgreesAt L M N σ) t)
@@ -47,7 +64,7 @@ theorem eval_uses (std : Standard B N.families)
     (η : Env N.families (Δ.map (Fam.subst σ)))
     (vars : ∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) :
     HEq (((translate L t v).subst σ).denote N η) (t.eval M (params N.families σ) ρ) :=
-  Proofs.Logic.HOL4.FromLem.eval_uses std σ t ok v ρ η vars
+  eval_with std σ t (OnUses.mono (AgreesAt.globals std σ) t ok) v ρ η vars
 
 /-- Pointwise agreement on the variables and imported declarations suffices.
 The term is translated once, before its parameters are instantiated. -/

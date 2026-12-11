@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Development.Coverage.Defs
 public import Silmaril.Logic.Lem.Development.Source.Thms
+public import Silmaril.Logic.Lem.Development.Primitives.Thms
 
 public section
 
@@ -70,6 +71,21 @@ theorem bijective_iff : Function.Bijective (inclusion P e C).reduct ↔
     obtain ⟨L, he, rfl⟩ := (canExtend_iff P e C {N} M).mp hn
     exact ⟨L, he, fun K hk =>
       Subtype.ext (uniq K.val ((canExtend_iff P e C _ M).mpr ⟨K, hk, rfl⟩))⟩
+
+theorem fresh_bijective (types : ∀ M ∈ C.admitted, u.types = M.types) :
+    Function.Bijective (inclusion freshReference e C).reduct := by
+  induction e with
+  | id | note | replace | add => exact no_install_bijective _ _ _ rfl
+  | install w p h =>
+    apply (inclusion freshReference (.install w p h) C).bijective_of_unique
+    intro M hm
+    have same := types M hm
+    exact primitives_unique C _ M hm ⟨same ▸ p.reference, ⟨same, rfl⟩, fun _ ⟨_, eq⟩ => eq.symm⟩
+  | comp a b ia ib =>
+    refine (ia C types).comp (ib (follow freshReference a C) ?_)
+    intro N hn
+    have hm := ((inclusion freshReference a C).reduct ⟨N, hn⟩).property
+    exact a.types_eq.trans (types _ hm)
 
 theorem disjoint_canExtend :
     Disjoint C.admitted (canExtend P e Q) ↔ Disjoint (follow P e C).admitted Q := by

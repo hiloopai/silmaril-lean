@@ -27,6 +27,26 @@ private def fails (text why : String) : Bool :=
   | .ok _ => false
   | .error e => e.message.contains why
 
+-- The primary and its pending aliases carry the same written grouping.
+private def grouped (defn value : String) :=
+  "val f [`foo`] : bool * bool * bool " ++ defn ++ " = " ++ value
+
+#guard ["let f", "let foo", "let inline f", "let inline foo"].all fun defn =>
+  results (grouped defn "(true, false, true)") == some [] &&
+    fails (grouped defn "(true, (false, true))") "tuple grouping"
+
+private def groupedUse (arg : String) := link [
+  ("base.lem", "val f [`foo`] : bool * (bool * bool) -> bool
+    declare ascii_rep function foo = `keep`
+    let inline keep x = true"),
+  ("use.lem", "import Base assert call : Base.foo " ++ arg)]
+
+#guard ((groupedUse "(true, (true, false))").toOption.map fun b => b.development.claims.map (·.run)) == some [true]
+#guard !(groupedUse "(true, true, false)").isOk
+
+#guard fails "val f [`foo`] : bool * bool * bool let foo = (true, true, false)
+  declare hol target_rep function foo = (true, (true, false))" "tuple grouping"
+
 private def base := ("base.lem", "declare rename module = renamed
   module N = struct
     val const : forall 'a 'b. 'a -> 'b -> 'a
@@ -225,7 +245,12 @@ public def checkFunction (t : Surface.Target) (block : String) : Check Bool := d
     assert d : apply id false
     assert e : rev_apply true id
     assert f : uncurry const (true, false)
-    assert g : curry (uncurry const) false true")
+    assert g : curry (uncurry const) false true
+    val wrap : forall 'a 'b 'c. (('a * 'b) -> 'c) -> 'a -> 'b -> 'c
+    let wrap f a b = curry f a b
+    declare hol target_rep function wrap = Function.curry
+    declare isabelle target_rep function wrap f = Function.curry f
+    assert h : wrap (uncurry const) true false")
   let ss := [use, ("function.lem", block)]
   let withPatterns := ((adapter t .unit).combine (Examples.quotations t .unit) rfl).combine
     (Pattern.Linker.adapter t .unit) rfl
@@ -234,7 +259,8 @@ public def checkFunction (t : Surface.Target) (block : String) : Check Bool := d
     let expanded := ((d.development.claims.drop 1).take 4).all fun c => (ToHOL.refs c.term).isEmpty
     let plain := (adapter t .unit).combine (Pattern.Linker.adapter t .unit) rfl
     let .error e := linkSourcesWith _ _ plain.hooks ss | return false
-    return values == [true, false, true, false, true, true, false] && expanded &&
+    return values == [true, false, true, false, true, true, false, true] && expanded &&
+      d.development.files.extension.replaced.getLast? == some ["Client", "wrap"] &&
       e.message.contains "backend expression"
 
 private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
@@ -260,5 +286,88 @@ private def combinatorBlock := "val const : forall 'a 'b. 'a -> 'b -> 'a
 
 #guard (checkFunction .hol combinatorBlock).toOption == some true
 #guard (checkFunction .isabelle combinatorBlock).toOption == some true
+
+-- The declaration and the replacement use different spellings of
+-- the same polymorphic source symbol.
+private def dependency := ("base.lem", "val first : forall 'a. 'a -> 'a -> 'a
+  let first x y = x
+  declare ascii_rep function first = `keep`
+  val second : forall 'a. 'a -> 'a -> 'a
+  let second x y = y")
+
+private def replaceGlobal (ref : String) : Check (List Bool) :=
+  let src := "import Base
+    val f : forall 'a. 'a -> 'a -> 'a
+    let f a b = Base.first a b
+    let other = true
+    declare hol target_rep function f " ++ ref
+  let client := "import Mid
+    val call : bool -> bool -> bool
+    let call first x = Mid.f x first
+    assert one : call false true
+    assert two : call true false"
+  (link [("client.lem", client), ("mid.lem", src), dependency]).map fun b =>
+    if b.development.files.extension.replaced == [["Mid", "f"]] then
+      b.development.claims.map (·.run)
+    else []
+
+#guard (replaceGlobal "x y = Base.keep x y").toOption == some [true, false]
+#guard (replaceGlobal "x = Base.keep x").toOption == some [true, false]
+#guard (replaceGlobal "= Base.keep").toOption == some [true, false]
+#guard match replaceGlobal "= Base.second" with
+  | .error e => e.message.contains "no checked equation"
+  | .ok _ => false
+#guard match replaceGlobal "x y = Base.keep y x" with
+  | .error e => e.message.contains "no checked equation"
+  | .ok _ => false
+
+-- The function itself can be bound locally. Introducing the omitted
+-- argument must shift the function past the new binder.
+#guard results "val f : forall 'a. ('a -> 'a) -> 'a -> 'a
+  let f g x = g x
+  declare hol target_rep function f h = h
+  assert p : f (fun y -> y) true" == some [true]
+
+private abbrev flags : Fragment := ⟨fun _ => Bool⟩
+private def tags : SymbolEq ⟨fun _ => Bool⟩ := .ofDecidable (fun _ => inferInstance)
+
+private abbrev flag : Scheme := ⟨1, .bool⟩
+private def bit (x : Bool) (a : Ty 1) : Body flags flag :=
+  .global ⟨flag, x, fun _ => a⟩
+
+private def mono : Body flags flag := .global ⟨⟨0, .bool⟩, true, Fin.elim0⟩
+
+#guard (compareBodiesWith tags (bit true .bool) (.app (.lam (.var 0)) (bit true .bool))).isSome
+#guard (compareBodiesWith tags (bit true .bool) (bit false .bool)).isNone
+#guard (compareBodiesWith tags (bit true .bool) (bit true (.param 0))).isNone
+#guard (compareBodiesWith tags (bit true .bool) mono).isNone
+#guard (compareBodies (bit true .bool) (bit true .bool)).isNone
+
+private abbrev nominal {n} : Ty n := .named ⟨["M"], "t", 0, 0⟩ Fin.elim0 Fin.elim0
+private def call (s : Scheme) : Inference.Expr flags 0 := .app (.global (s := s) true) (.bool true)
+
+-- The instantiated result contains substituted empty argument vectors.
+-- Looking through a cast of the application to nominal would get stuck.
+example : (applicationTypes (n := 0) Fin.elim0 (call ⟨1, .arr (.param 0) nominal⟩)
+    (some nominal)).map Prod.fst = some .bool := by decide +kernel
+
+-- The domain and result alone cannot fix the unused type argument.
+example : applicationTypes (n := 0) Fin.elim0 (call ⟨1, .arr .bool nominal⟩)
+    (some nominal) = none := by decide +kernel
+
+-- The symbol and result type coincide, but the unused parameter can
+-- distinguish the instances in a model without parametricity.
+local instance : TypeModel := .unit
+
+private noncomputable def sizeFlag : @Model TypeModel.unit flags
+  | ⟨1, .bool⟩, _, δ => @decide (Subsingleton (δ 0).carrier) (Classical.propDecidable _)
+  | s, _, δ => (@Ty.denote _ .unit δ s.body).point
+
+example : (bit true .bool).value sizeFlag ≠ (bit true (.param 0)).value sizeFlag := by
+  classical
+  intro h
+  have bad : decide (Subsingleton Bool) = decide (Subsingleton Unit) := congrFun h (fun _ => ⟨Unit, ()⟩)
+  have := of_decide_eq_true (bad.trans (decide_eq_true inferInstance))
+  exact Bool.false_ne_true (Subsingleton.elim false true)
 
 end Silmaril.Logic.Lem.Directives.Linker.Tests

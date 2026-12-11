@@ -22,9 +22,10 @@ private def value : P ValueDef := do
   expect "let"
   if ← accept "rec" then
     return .recursive (← targets) (← sepBy1 "and" (binding true expr))
-  let make ← if ← accept "inline" then pure ValueDef.inline
-    else if ← accept "lem_transform" then pure ValueDef.transform
-    else pure ValueDef.plain
+  let make ← match ← peek with
+    | .sym "inline" => next; pure ValueDef.inline
+    | .sym "lem_transform" => next; pure ValueDef.transform
+    | _ => pure ValueDef.plain
   return make (← targets) (← binding false expr)
 
 private def classDef : P DeclNode := do

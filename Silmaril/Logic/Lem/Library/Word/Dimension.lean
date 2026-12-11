@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Word.Defs
 public import Mathlib.SetTheory.Cardinal.Finite
+import Silmaril.Proofs.Logic.Lem.Library.Word.Dimension
 
 @[expose] public section
 
@@ -24,10 +25,22 @@ theorem dimindex_finite (a : HOL.Pointed) [Finite a.carrier] :
 theorem dimindex_infinite (a : HOL.Pointed) [Infinite a.carrier] : dimindex.width a = 1 := by
   simp [dimindex]
 
+theorem mem_widths (n : Nat) : n ∈ widths ↔ 0 < n ∧ (n ≤ 257 ∨ n ∈ extraWidths) :=
+  Proofs.in_widths n
+
+/-- Exact recognition of a release name, with no assumptions about
+the length, contents or decimal formatting of the input string. -/
+theorem Profile.lookup_iff (P : Profile) (name : String) (n : Nat) :
+    P.lookup name = some n ↔ name = "ty" ++ toString n ∧ n ∈ widths ∧ P.admits n = true :=
+  Proofs.lookup_iff P name n
+
+theorem dimindex_lookup {n} (h : n ∈ widths) : dimindex.lookup ("ty" ++ toString n) = some n :=
+  (dimindex.lookup_iff _ _).2 ⟨rfl, h, rfl⟩
+
 theorem Profile.lookup_some {P : Profile} {name : String} {n : Nat} (h : P.lookup name = some n) :
     name = "ty" ++ toString n ∧ 0 < n ∧ P.admits n = true := by
-  simp [Profile.lookup, Option.bind_eq_some_iff] at h
-  grind
+  obtain ⟨e, hw, ha⟩ := (P.lookup_iff _ _).mp h
+  exact ⟨e, ((mem_widths n).mp hw).1, ha⟩
 
 theorem Profile.index_width {P : Profile} {name : String} {n : Nat} (h : P.lookup name = some n) :
     P.width (index n) = n := P.size n (P.lookup_some h).2.1 (P.lookup_some h).2.2
@@ -47,5 +60,10 @@ theorem Profile.word_width {P : Profile} (D : TypeModel) {name : String} {n k : 
     (h : P.lookup name = some n) (δ : TyEnv k) :
     @Val _ (P.types D) δ (mword (indexTy name)) = BitVec n := by
   rw [mword_carrier, P.index_denote D h, P.index_width h]
+
+/-- All 312 named types have the indicated width in the same model. -/
+theorem dimindex_word_width (D : TypeModel) {n k} (h : n ∈ widths) (δ : TyEnv k) :
+    @Val _ (dimindex.types D) δ (mword (indexTy ("ty" ++ toString n))) = BitVec n :=
+  dimindex.word_width D (dimindex_lookup h) δ
 
 end Silmaril.Logic.Lem.Library.Word

@@ -4,6 +4,11 @@
 [Theorems](../../../../Silmaril/Numeric/Expansion/Thms.lean) ·
 [Kernel examples](../../../../Silmaril/Numeric/Expansion/Tests.lean)
 
+This guide covers the generic repeated-grow algorithms. For other schedules
+and for binary64, see the [linear algorithms](expansion-linear.md),
+[packed transforms](expansion-packed.md) and
+[composition of linear passes](expansion-packed.md#chaining-without-shape-scans).
+
 ## Components and transforms
 
 In `Silmaril.Numeric.Expansion`, an expansion is a `List α` in increasing
@@ -59,9 +64,14 @@ the high word. The upward pass starts with the remaining carry.
 
 These reference variants can take quadratic work for scale and compression.
 They use unrestricted two-sum, avoid the magnitude precondition of
-fast-two-sum, and need no separation law for two-product. The linear
-algorithms of Theorems 13, 19 and 23, nonadjacency, minimal length, and
-uniqueness of a compressed representation are outside these proofs.
+fast-two-sum, and need no separation law for two-product. The [linear
+schedules](expansion-linear.md) have different preconditions.
+For binary64, [raw fast sum](expansion-fast-sum.md) on strong inputs
+preserves ordinary nonoverlap. [Linear scale](expansion-linear-scale.md)
+preserves ordinary nonoverlap and nonadjacency. Both operations have
+counterexamples to general strong preservation. Successful linear
+compression turns a normal list into a nonadjacent one. Neither family
+of algorithms promises minimal length or a unique representation.
 
 ## Bit separation and sign
 
@@ -107,17 +117,17 @@ $$r ≤ ((1+u)^{\max(m-1,0)}-1)\left(\sum_i |x_i| + t\right).$$
 For a high word equal to the signed nearest-even grid round,
 `nearest_sumBound` instantiates this hypothesis with $u=2^{-p}$ and
 $t=2^{e_{\min}}$ using the [IEEE precision bounds](rounding-precision.md).
-The absolute allowance $ut$ covers gradual underflow. The estimate may
-lose the sign under cancellation.
+The absolute allowance $ut$ covers gradual underflow. For sums of two
+binary64 grid values, [Packed.estimate_error](expansion-packed.md#proofs)
+uses $u=2^{-53}$ with $t=0$. The estimate may lose the sign under cancellation.
 
-For an exact `orient2d` fallback, build coordinate differences by growing
-a scalar by a negated coordinate. Form the two products and use
-`sum? o left (right.map neg)` to subtract them. `map_neg_value` needs
-only `o.val (neg x) = -o.val x`. The right list needs no order proof.
-Use `product_normal`, `sum_normal` and `leading_sign` to read the
-determinant sign. A caller must handle `none` separately from collinearity.
-Packed transforms, the determinant identity and adaptive filters belong
-to the consuming developments.
+The [adaptive orientation predicate](adaptive-orient2d.md) combines a
+filter with a full integer-grid fallback. The [expansion refinement](expansion-orient2d.md)
+uses coordinate differences and successive groups of signed products.
+The [related geometric predicates](expansion-geometry.md) include
+orientation, in-circle and in-sphere tests. Each consumer proves its
+determinant and sign contracts separately. A rejected expansion carries
+no sign information and cannot establish degeneracy.
 
 ## Check
 

@@ -1,0 +1,56 @@
+open import Caml_typedef
+
+let vx = VN_id "x"
+let label = F_name (FN_id "f")
+let ta = TE_var (TV_ident "a")
+let tb = TE_var (TV_ident "b")
+let pat = P_record [(label,P_typed (P_var vx) ta)]
+let item = Expr_typed (Expr_location 17) tb
+let obj = Expr_record [(label,item);(label,item)]
+let arm = PE_inj pat obj
+let defs = LRBs_inj [LRB_simple vx (PM_pm [arm])]
+let body = Expr_letrec defs (Expr_let (LB_simple pat item) (Expr_ident vx))
+let freeTypes = ftv_expr body
+let locations = fl_definitions (Ds_cons (D_letrec defs) (Ds_cons (D_let (LB_simple pat body)) Ds_nil))
+
+let vy = VN_id "y"
+let ex = Expr_ident vx
+let ey = Expr_ident vy
+let binds = Expr_let (LB_simple (P_var vx) ex) (Expr_record [(label,ex); (label,ey)])
+let recursive = Expr_letrec (LRBs_inj [LRB_simple vx (PM_pm [PE_inj P_any ex])]) ex
+let table = [(vx, Expr_location 7); (vx, Expr_location 9); (vy, Expr_location 8)]
+let changed = substs_value_name_expr table binds
+let once = subst_value_name_expr (Expr_location 6) vx binds
+let renamed = substs_typevar_expr [(TV_ident "a", tb); (TV_ident "a", TE_any)] body
+let definitions = Ds_cons (D_let (LB_simple (P_var vx) ex))
+                    (Ds_cons (D_let (LB_simple P_any ex)) Ds_nil)
+
+let inspect = [
+  (match freeTypes with [TV_ident "a"; TV_ident "b"; TV_ident "b"; TV_ident "a"; TV_ident "b"] -> true | _ -> false end);
+  (match locations with [17;17;17;17;17] -> true | _ -> false end);
+  (match ftv_pattern_matching (PM_pm [arm;arm]) with [_;_;_;_;_;_] -> true | _ -> false end);
+  (match fl_let_binding (LB_simple pat (Expr_tuple [])) with [] -> true | _ -> false end);
+  (match fv_expr (Expr_record [(label,ey);(label,ex);(label,ey)]) with
+     [VN_id "y"; VN_id "x"; VN_id "y"] -> true | _ -> false end);
+  (match ftv_expr (substs_typevar_expr [] body) with
+     [TV_ident "a"; TV_ident "b"; TV_ident "b"; TV_ident "a"; TV_ident "b"] -> true | _ -> false end);
+  (match substs_value_name_expr [] binds with
+   | Expr_let (LB_simple (P_var (VN_id "x")) (Expr_ident (VN_id "x")))
+       (Expr_record [(F_name (FN_id "f"), Expr_ident (VN_id "x")); (F_name (FN_id "f"), Expr_ident (VN_id "y"))]) -> true
+   | _ -> false end);
+  (match fl_expr (subst_value_name_expr ex vx (Expr_override item [(label,item)])) with
+     [17;17] -> true | _ -> false end)]
+
+(* Evaluating these tests requires executable equality on nominal names. *)
+let bound = [
+  (match fv_expr binds with [VN_id "x"; VN_id "y"] -> true | _ -> false end);
+  (match ftv_expr renamed with [TV_ident "b"; TV_ident "b"; TV_ident "b"; TV_ident "b"; TV_ident "b"] -> true | _ -> false end);
+  (match changed with
+   | Expr_let (LB_simple (P_var (VN_id "x")) (Expr_location 7))
+       (Expr_record [(F_name (FN_id "f"), Expr_ident (VN_id "x")); (F_name (FN_id "f"), Expr_location 8)]) -> true
+   | _ -> false end);
+  (match fl_expr once with [6] -> true | _ -> false end);
+  (match fv_expr once with [VN_id "y"] -> true | _ -> false end);
+  (match fl_expr (substs_value_name_expr table recursive) with [] -> true | _ -> false end);
+  (match substs_value_name_expr table (Expr_ident (VN_id "z")) with Expr_ident (VN_id "z") -> true | _ -> false end);
+  (match fl_definitions (substs_value_name_definitions table definitions) with [7] -> true | _ -> false end)]

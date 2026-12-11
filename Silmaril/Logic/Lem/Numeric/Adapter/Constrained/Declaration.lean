@@ -34,13 +34,6 @@ def Site.read (i : Site w) (ns : Namespace) (sp : Surface.Span) :
   let some ⟨rs, hr⟩ := Classes.Adapter.load w ctx.factories | reject sp "invalid class instance table"
   return ⟨⟨ns, ctx, i.table, rs, hr⟩, rfl, rfl, rfl⟩
 
-/-- Separate from ordinary method metadata. A family has no single
-Core scheme in the ordinary overload view. -/
-def tag (x : String) := "#numeric-qualified:" ++ x
-
-def marked (ns : Namespace) (x : Key) : Bool :=
-  Classes.Adapter.hasMetadata (x.dropLast ++ [tag (x.getLastD "")]) ns
-
 def names (x : String) (ascii : Option String) (q : Signature) : Publication :=
   { pendingFamily := some (x, ascii, q.lower), metadata := [tag x] }
 
@@ -62,10 +55,13 @@ def uses (ns : Namespace) : Nat → List String → Surface.ExprNode → Bool
     | .vector xs | .tuple xs => xs.any fun x => go x.val
     | .ite c x y => go c.val || go x.val || go y.val
     | .lambda ps body =>
-      let xs := ps.filterMap fun pat => (Elaboration.simple pat).map (fun x => x.1.val)
-      uses ns fuel (xs ++ ls) body.val
-    | .letIn b body => (Elaboration.bindingRhs b).any fun (x, rhs) =>
-      go rhs.val || uses ns fuel (x.val :: ls) body.val
+      uses ns fuel (ps.flatMap (Pattern.Linker.names ns) ++ ls) body.val
+    | .cases x arms => x.any (fun u => go u.val) || arms.any fun (p, e) =>
+      uses ns fuel (Pattern.Linker.names ns p ++ ls) e.val
+    | .letIn b body =>
+      match b.head with
+      | .value p => go b.body.val || uses ns fuel (Pattern.Linker.names ns p ++ ls) body.val
+      | .function x ps => go (Elaboration.curry ps b.body).val || uses ns fuel (x.val :: ls) body.val
     | _ => false
 
 def handles (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat) : Bool :=
@@ -100,8 +96,8 @@ structure Body (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.
 def Body.term {i : Site w} {s x rhs} (b : Body i s x rhs) : b.sig.lower.scheme.Body w.frag :=
   abstract [] _ b.sig.needs b.checked.term
 
-def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat) :
-    Check (Body i s x rhs) :=
+def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat)
+    (nums : Numerals w.frame s.visible := .absent) : Check (Body i s x rhs) :=
   match h : s.familySpecs.lookup x with
   | none => reject rhs.span "symbolic overload needs an explicit numeric signature"
   | some (ns, ty) => do
@@ -111,7 +107,9 @@ def checkBody (i : Site w) (s : Elaboration.Scope) (x : String) (rhs : Surface.E
         let some ⟨ν, ok⟩ := witness? q.plain.scheme.ranges | reject rhs.span "no witness for numeric constraints"
         let ⟨b, hb⟩ ← i.read s.visible rhs.span
         let a := q.plain.scheme.body
-        let t ← Source.synthWith (identifier b (s := q.plain) q.needs ν fuel) fuel
+        let numbers : Numerals w.frame b.visible := hb.1.symm ▸ nums
+        let hints : Source.Hints (resolution b (s := q.plain) q.needs) := {numeral := numbers.lift ν}
+        let t ← Source.synthUsing hints (identifier b q.needs ν fuel) fuel
           (locals [] q.needs) rhs { result := some a }
         let term ← Source.requireType rhs.span a t
         return ⟨q, ⟨ns, ty, h, hq⟩, frozen, pending, ⟨ν, ok⟩, b, hb, term⟩

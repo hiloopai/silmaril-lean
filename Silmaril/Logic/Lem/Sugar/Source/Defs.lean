@@ -26,6 +26,7 @@ structure Config (M : Model F) (n : Nat) where
   sets : Sets.Representation M := .predicate
   full? : Option (Full M) := none
   monad? : Surface.Path → Option (MonadInfo F) := fun _ => none
+  arbitrary? : Option (F.Const arbitraryScheme) := none
 
 def Config.library (R : Config M n) : Library M := ⟨R.patterns.data, R.lists⟩
 
@@ -115,6 +116,10 @@ inductive DoOf (m : MonadInfo F) (b : Ty n) (result : Surface.Expr) :
       C l e (applyT m.t a) action → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
       DoOf m b result (p.scope l) bs rest →
       DoOf m b result l ((src, e) :: bs) (.bind (m.op a b) action p total rest)
+  | bindCase {l src e bs a action p hp miss rest} :
+      C l e (applyT m.t a) action → R.patterns.resolve l src a = .ok ⟨p, hp⟩ →
+      R.arbitrary? = some miss → DoOf m b result (p.scope l) bs rest →
+      DoOf m b result l ((src, e) :: bs) (.bindCase (m.op a b) action p miss rest)
 
 /-- Source correspondence at the boundary of one higher expression. -/
 inductive From (l : Locals n) : Surface.ExprNode → {a : Ty n} → Expr M l a → Prop where

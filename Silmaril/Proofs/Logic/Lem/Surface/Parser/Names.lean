@@ -73,6 +73,27 @@ theorem accept_separator (op : String) (i b u) (h : (accept op).run ⟨ts,i⟩ =
 
 end Many
 
+theorem some_series {α} {test : P Bool} {p : P α} {item : Nat → α → Nat → Prop}
+    (ht : ∀ i, ∃ b, test.run ⟨ts,i⟩ = .ok (b,⟨ts,i⟩))
+    (hp : ∀ i x u, p.run ⟨ts,i⟩ = .ok (x,u) → u.tokens = ts ∧ item i x u.index)
+    {xs} (h : (someItems test p).run ⟨ts,i⟩ = .ok (xs,u)) :
+    u.tokens = ts ∧ xs ≠ [] ∧ Series Eq item i xs u.index := by
+  unfold someItems at h
+  obtain ⟨x,⟨tt,j⟩,hx,h⟩ := bind_inv h
+  obtain ⟨he,hg⟩ := hp _ _ _ hx
+  change tt = ts at he
+  subst tt
+  obtain ⟨ys,w,hw,h⟩ := bind_inv h
+  have hr i b u (h : test.run ⟨ts,i⟩ = .ok (b,u)) :
+      u.tokens = ts ∧ (if b then i = u.index else i = u.index) := by
+    obtain ⟨_,he⟩ := ht i
+    rw [he] at h
+    cases h
+    simp
+  obtain ⟨he,hs,_⟩ := many_series (sep := Eq) hr hp hw
+  cases h
+  exact ⟨he,by simp,.cons rfl hg hs⟩
+
 theorem covers_one {k s} (h : At ts i k s) (hk : k ≠ .eof) : Covers ts i (i+1) s :=
   ⟨by omega, _,_,_,_, h, h, hk, hk, rfl⟩
 

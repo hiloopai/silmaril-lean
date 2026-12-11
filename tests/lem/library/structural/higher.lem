@@ -1,0 +1,31 @@
+open import Bool
+import Maybe Maybe_extra Either Tuple Function
+let yes (x : bool) = true
+let no (x : bool) = false
+let coarse (x : bool) (y : bool) = true
+let both (x : bool) (y : bool) = x && y
+let probe (f : bool -> bool) = f false
+let agrees (f : bool -> bool) (g : bool -> bool) = probe f <-> probe g
+assert some : Maybe.isJust (Maybe.Just no)
+assert none : Maybe.isNothing (Maybe.Nothing : Maybe.maybe (bool -> bool))
+assert mapped : Maybe.fromMaybe false (Maybe.map probe (Maybe.Just yes))
+assert defaulted : Maybe.fromMaybe true (Maybe.map probe Maybe.Nothing)
+assert binds : Maybe.fromMaybe false (Maybe.bind (Maybe.Just yes) (fun f -> Maybe.Just (probe f)))
+assert value : Maybe_extra.fromJust (Maybe.Just true)
+assert missing : Maybe_extra.fromJust (Maybe.Nothing : Maybe.maybe bool)
+assert meq : Maybe.maybeEqualBy coarse (Maybe.Just false) (Maybe.Just true)
+assert empty : Maybe.maybeEqualBy both Maybe.Nothing Maybe.Nothing
+assert observed : Maybe.maybeEqualBy agrees (Maybe.Just Function.id) (Maybe.Just no)
+assert different : not (Maybe.maybeEqualBy agrees (Maybe.Just yes) (Maybe.Just no))
+assert mne : Maybe.maybeEqualBy coarse Maybe.Nothing (Maybe.Just true)
+assert eeq : Either.eitherEqualBy coarse both (Either.Left false) (Either.Left true)
+assert eqr : not (Either.eitherEqualBy coarse both (Either.Right false) (Either.Right true))
+assert ene : Either.eitherEqualBy coarse both (Either.Left true) (Either.Right true)
+assert left : Either.either probe Function.id (Either.Left yes)
+assert right : Either.either probe Function.id (Either.Right false)
+assert swap : Function.uncurry Function.apply (Tuple.swap (false,yes))
+assert curry : Tuple.curry (Function.uncurry both) true false
+assert uncur : Tuple.uncurry (Function.curry Tuple.fst) (true, no)
+assert composition : Function.comb not no true
+assert rev : Function.rev_apply false not
+assert flip : Function.flip Function.const false true

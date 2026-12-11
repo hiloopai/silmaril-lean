@@ -27,6 +27,14 @@ theorem canExtend_iff (M : (Signature.mk u C).Model) :
       ∃ N, (inclusion P e C).reduct N = M ∧ N.val ∈ Q :=
   Proofs.canExtend_iff P e C Q M
 
+theorem admitted_reachable :
+    (reachable P e C).admitted = Interpretation.reduct e.hom '' (follow P e C).admitted := by
+  rw [← Set.inter_univ (follow P e C).admitted, canExtend_image]
+  exact Set.inter_right_comm _ _ _
+
+theorem reachable_subset : (reachable P e C).admitted ⊆ C.admitted :=
+  fun _ h => ⟨h.1.1, h.2⟩
+
 theorem surjective_iff : Function.Surjective (inclusion P e C).reduct ↔
     C.admitted ⊆ canExtend P e Set.univ :=
   ⟨fun h M hm => (canExtend_iff P e C _ ⟨M, hm⟩).mpr ((h _).imp fun _ eq => ⟨eq, Set.mem_univ _⟩),
@@ -36,6 +44,13 @@ theorem surjective_iff : Function.Surjective (inclusion P e C).reduct ↔
 theorem bijective_iff : Function.Bijective (inclusion P e C).reduct ↔
     ∀ M ∈ C.admitted, ∃! N, M ∈ canExtend P e {N} :=
   Proofs.bijective_iff P e C
+
+/-- With the fresh-reference specification, every interpretation on
+the prepared carriers extends uniquely. The initial contract may vary
+the earlier symbols on those carriers. -/
+theorem fresh_bijective (types : ∀ M ∈ C.admitted, u.types = M.types) :
+    Function.Bijective (inclusion freshReference e C).reduct :=
+  Proofs.fresh_bijective e C types
 
 /-- Check all final premise models, including every allowed choice of
 implementation. For borrowing, take `Q` to be the reduct image of the

@@ -18,6 +18,13 @@ theorem model_laws {T : Lem.Core.TypeModel} {H : Families O} (std : Standard L H
     Laws (model std) A B :=
   Proofs.Logic.HOL4.FromLem.Basic.model_laws A B std
 
+/-- The canonical constructor uses the ordinary Lean coordinates.
+This is stronger than injectivity of pairs. -/
+theorem model_coordinates {T : Lem.Core.TypeModel} {H : Families O} (std : Standard L H)
+    (A B : Ty O 0) (x : Value H A) (y : Value H B) :
+    HEq ((mkT L A B).closed (model std) x y) (x, y) :=
+  cast_heq (carrier A B std).symm (x, y)
+
 theorem equations_iff (N : Model (sig L)) (A B : Ty O 0) :
     (equations L A B).closed N = true ↔ Laws N A B :=
   Proofs.Logic.HOL4.FromLem.Basic.equations_iff A B N

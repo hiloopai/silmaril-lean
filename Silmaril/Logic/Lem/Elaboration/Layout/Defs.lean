@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 
 /-! # File and module declaration rules -/
@@ -13,6 +14,17 @@ inductive Job where
   | install (scope : Scope) (decl : Surface.Decl) (publication : Publication)
   | definition (key : Key) (ns : Namespace) (spec : Option Signature) (rhs : Surface.Expr)
   | claim (key : Key) (ns : Namespace) (kind : Surface.ClaimKind) (body : Surface.Expr)
+
+/-- A type-only entry originates at a checked `val`. Re-exports and
+directives that merely add spellings cannot witness this relation. -/
+inductive Unavailable.Issued (jobs : List Job) : Key → Signature → Prop where
+  | plain {s span n ascii ty sig await} : SpecifiesIn s.visible ty sig →
+      Job.install s ⟨span, .spec n ascii ty⟩ (Unavailable.specPub n.val ascii sig await) ∈ jobs →
+      Issued jobs (s.key n.val) sig
+  | qualified {s span n ty sig} : Classes.Source.predicates ty ≠ [] →
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig →
+      Job.install s ⟨span, .spec n none ty⟩ (Unavailable.qualifiedPub n.val sig) ∈ jobs →
+      Issued jobs (s.key n.val) sig
 
 def directiveTargets : Surface.Directive → Surface.Targets
   | .compileMessage ts .. | .renameModule ts .. | .rename ts .. | .asciiRep ts ..
@@ -46,14 +58,20 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
+/-- An inactive plain definition can use the ASCII spelling of a local
+promise or type-only signature. Both tables must still name that key. -/
+def Scope.specAlias (s : Scope) (y : String) : Bool :=
+  s.aliases.contains y && (s.visible.values.lookup y).any fun k =>
+    let x := k.getLast?.getD ""
+    k == s.key x && s.exports.values.lookup y == some k &&
+      (s.promised x || (s.visible.unavailableAt k).isSome)
+
 /-- Inactive inlines such as Bool.imp and other-target definitions
-at a local type-only val's ASCII spelling leave the identity intact. -/
+at a local signature's ASCII spelling leave the identity intact. -/
 def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
   match d with
   | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
-  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter fun x =>
-    !(s.aliases.contains x && (s.visible.values.lookup x).any (fun k =>
-      k.dropLast == s.path && (s.visible.unavailableAt k).isSome))
+  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter (!s.specAlias ·)
   | _ => inactiveBindings d
 
 /-- All module paths in one action resolve in the same pre-action environment. -/
@@ -77,35 +95,59 @@ def requiresAdapter : Surface.DeclNode → Bool
 source val must retain its primary and ASCII spellings. -/
 def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
   | .spec n ascii _ =>
+    p.forwardSpec.all (fun (x, y) => x == n.val && y == ascii) &&
     p.pending.all (fun (x, y, _) => x == n.val && y == ascii) &&
     p.pendingFamily.all (fun (x, y, _) => x == n.val && y == ascii)
-  | _ => true
+  | _ => p.forwardSpec.isNone
+
+/-- Parentheses and blocks preserve a whole-definition ascription.
+A curried function result or an annotation inside its body does not
+specify the type of the enclosing definition. -/
+def Shape.ascription : Surface.ExprNode → Option Surface.Ty
+  | .typed _ t => some t
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => ascription e
+  | _ => none
+
+/-- Evidence in the namespace *before* the definition. A consumer
+also checks the complete scheme against the installed symbol. -/
+def Shape.Ascribed (ns : Namespace) (e : Surface.ExprNode) (b : Shape.Binding) : Prop :=
+  ∃ t a, Shape.ascription e = some t ∧
+    ∃ k : TupleShape.Key a, Shape.TypeOf ns (annotationParams e) t.val k.val ∧
+      b = ⟨⟨(annotationParams e).length, a⟩, k⟩
 
 /-- Atomic changes to the namespace, with at most one expression obligation. -/
 inductive Action (target : Surface.Target) (s : Scope) : Surface.DeclNode → Scope → List Job → Prop where
   | install {d span p} : s.adapted = true → active target d = true → adaptable d = true →
       p.valid s = true → p.matchesSpec d = true →
       (Unavailable.required p d → Unavailable.Effect target s d p) →
+      (s.remaining.head?.map (·.span)).getD span = span →
       Action target s d (s.install p d) [.install s ⟨span, d⟩ p]
   | scopedSpec {x ascii ty sig} : s.adapted = true → s.available x.val = true →
       s.validAlias x.val ascii = true → SpecifiesIn s.visible ty sig →
-      Action target s (.spec x ascii ty) (s.specify x.val ascii sig (some ty.body)) []
+      (shape : Option {z : Shape.Scheme sig.scheme // Shape.TypeOf s.visible sig.params ty.body.val z.val}) →
+      Action target s (.spec x ascii ty)
+        (s.specify x.val ascii sig (some ty.body) (shape.map fun z => ⟨sig.scheme, z.val⟩)) []
   | inactive {d xs} : active target d = false → reservations s d = some xs →
-      (xs.any s.aliases.contains) = false → Action target s d (xs.foldl Scope.reserve s) []
+      (xs.any s.aliases.contains) = false → Action target s d (s.advance (xs.foldl Scope.reserve s)) []
   | inactiveClaim {k ts x e} : selected target (claimTargets k ts) = false → x.val ∉ s.labels →
-      Action target s (.claim k ts x e) {s with labels := x.val :: s.labels} []
+      Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels}) []
   | modules {a ps ms} : ModuleGroup s.visible ps ms →
       Action target s (.modules a ps) (s.useModules a ms) []
   | alias {x p m} : x.val ∉ s.modules → s.visible.ContainsModule (components p) m →
       Action target s (.moduleAlias x p) (s.putModule x.val m) []
   | spec {x ascii ty sig} : s.available x.val = true → s.validAlias x.val ascii = true →
-      Specifies ty sig → Action target s (.spec x ascii ty) (s.specify x.val ascii sig (some ty.body)) []
+      Specifies ty sig →
+      (shape : Option {z : Shape.Scheme sig.scheme // Shape.TypeOf (.mk [] [] []) sig.params ty.body.val z.val}) →
+      Action target s (.spec x ascii ty)
+        (s.specify x.val ascii sig (some ty.body) (shape.map fun z => ⟨sig.scheme, z.val⟩)) []
   | value {ts b x e} : selected target ts = true → bindingRhs b = some (x, e) →
       x.val ∉ s.defined → x.val ∉ s.aliases →
-      Action target s (.value (.plain ts b)) (s.bind x.val)
+      (shape : Option {k // s.pending.lookup x.val = none ∧ Shape.Ascribed s.visible e.val k}) →
+      Action target s (.value (.plain ts b))
+        (s.bindKey x.val (shape.map Subtype.val <|> s.promisedKey x.val))
         [.definition (s.key x.val) s.visible (s.pending.lookup x.val) e]
   | claim {k ts x e} : selected target (claimTargets k ts) = true → x.val ∉ s.labels →
-      Action target s (.claim k ts x e) {s with labels := x.val :: s.labels}
+      Action target s (.claim k ts x e) (s.advance {s with labels := x.val :: s.labels})
         [.claim (s.key x.val) s.visible k e]
 
 /-- Lexical occurrence in the original AST. Paths include enclosing module
@@ -116,6 +158,13 @@ inductive Occurs (d : Surface.DeclNode) : Key → List Surface.Decl → Key → 
   | nest {path span x body ds k} : Occurs d (path ++ [x.val]) body k →
       Occurs d path (⟨span, .moduleDef x body⟩ :: ds) k
 
+/-- An entire original declaration block. Only syntactic module definitions
+introduce child blocks. Imports and aliases do not change this path. -/
+inductive BlockIn (root : Key) (decls : List Surface.Decl) : Key → List Surface.Decl → Prop where
+  | root : BlockIn root decls root decls
+  | child {path ds span x body} : BlockIn root decls path ds →
+      ⟨span, .moduleDef x body⟩ ∈ ds → BlockIn root decls (path ++ [x.val]) body
+
 /-- A complete block discharges every pending specification in its own scope.
 A nested module publishes only its exports. Labels are unique throughout a file. -/
 inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Scope → List Job → Prop where
@@ -123,7 +172,7 @@ inductive Layout (target : Surface.Target) : Scope → List Surface.Decl → Sco
   | step {s d ds mid out xs ys} : Action target s d.val mid xs →
       Layout target mid ds out ys → Layout target s (d :: ds) out (xs ++ ys)
   | nest {s span x body ds inner out xs ys} : x.val ∉ s.modules →
-      Layout target (s.enter x.val) body inner xs → Layout target (s.leave x.val inner) ds out ys →
+      Layout target (s.enter x.val body) body inner xs → Layout target (s.leave x.val inner) ds out ys →
       Layout target s (⟨span, .moduleDef x body⟩ :: ds) out (xs ++ ys)
 
 end Silmaril.Logic.Lem.Elaboration

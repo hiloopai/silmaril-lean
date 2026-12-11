@@ -1,5 +1,6 @@
 module
 
+import Silmaril.Logic.Lem.Core.Notation
 public import Silmaril.Logic.Lem.Library.Adapter.Literals
 
 /-! # Installing a resolved library symbol by a conservative definition extension -/
@@ -58,13 +59,46 @@ private theorem runtime_extend (w : World) {D : TypeModel} (h : w.types = D)
     (w.extend k s t).runtimeAt h = @Definitions.extend D _ _ (define t) (w.runtimeAt h) := by
   cases h; rfl
 
+private theorem realizeBody {w : World} {base : TypeModel} (hd : w.types = Scalar.types base)
+    (e : Symbol) (u : Body w.frag e.scheme)
+    (law : ∀ δ, @Term.value _ (Scalar.types base) _ _ (w.runtimeAt hd) u δ = e.meaning base δ) :
+    e.Realized base (w.extend e.key e.scheme u).frame := by
+  refine ⟨hd, Sum.inr Single.fresh, ite_eq_left rfl, fun δ => ?_⟩
+  exact (congrFun (congrFun (congrFun (runtime_extend w hd e.key e.scheme u) _) _) δ).trans (law δ)
+
 theorem realize {w : World} {base : TypeModel} {hd : w.types = Scalar.types base} (i : Imports base w hd) (e : Symbol) :
     letI := Scalar.types base
     e.Realized base (w.extend e.key e.scheme (e.body.map i.hom)).frame := by
   let _ := Scalar.types base
-  refine ⟨hd, Sum.inr Single.fresh, ite_eq_left rfl, fun δ => ?_⟩
-  exact (congrFun (congrFun (congrFun (runtime_extend w hd e.key e.scheme (e.body.map i.hom)) _) _) δ).trans
-    ((i.eval δ e.body _).trans (e.eval base δ))
+  exact realizeBody hd e _ fun δ => (i.eval δ e.body _).trans (e.eval base δ)
+
+/-- Boolean equations only need the world's conditional. No scalar-carrier
+transport occurs when reducing the body of a previous Bool definition. -/
+def booleanBody : (o : Boolean.Op) → Body Data.fragment (boolean o).scheme
+  | .neg => .lam (lem_app% (Data.cond .bool) [.var 0, .bool false, .bool true])
+  | .bin b =>
+    let f := (Boolean.Op.bin b).result
+    .lam (.lam (lem_app% (Data.cond .bool) [.var 1,
+      lem_app% (Data.cond .bool) [.var 0, .bool (f true true), .bool (f true false)],
+      lem_app% (Data.cond .bool) [.var 0, .bool (f false true), .bool (f false false)]]))
+
+theorem booleanBody_eval (o : Boolean.Op) (base : TypeModel) (δ : TyEnv 0) :
+    letI := Scalar.types base
+    (booleanBody o).value Data.model δ = (boolean o).meaning base δ := by
+  cases o with
+  | neg => funext x; cases x <;> rfl
+  | bin b => funext x y; cases x <;> cases y <;> rfl
+
+private theorem data_hom (w : World) {r D} (hr : w.rules = some r) (h : w.types = D) :
+    letI := D; (w.dataIncludes hr h).hom = w.data := by cases h; rfl
+
+theorem realizeBoolean (w : World) {r base} (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (o : Boolean.Op) :
+    (boolean o).Realized base (w.extend o.key _ ((booleanBody o).map w.data)).frame := by
+  let _ := Scalar.types base
+  rw [← data_hom w hr hd]
+  exact realizeBody hd (.boolean o) _ fun δ =>
+    ((w.dataIncludes hr hd).eval δ (booleanBody o) _).trans (booleanBody_eval o base δ)
 
 /-- The declared operation instantiated at the types of an actual use. -/
 def instanceValue {n : Nat} (e : Symbol) (base : TypeModel)

@@ -84,4 +84,67 @@ private def readBox : Expr ⟨Single unbox⟩ 1 := .app (.global Single.sym) (.v
 #guard (check (n := 0) (fun _ => sized "A" 4 .nat) readBox .bool).isNone
 #guard (generalize (.lam readBox)).map Sigma.fst == some unbox
 
+-- The declaration and erased scheme for Maybe can use different empty
+-- size functions. Read the transported index to test both kernel reductions.
+private abbrev maybeHead : Core.TypeCtor := ⟨["Maybe"], "maybe", 1, 0⟩
+
+example :
+    Unify.decompose (.con (.named maybeHead (fun _ => 0)) (fun _ => .var 2) : Pattern 0)
+      (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) = some [(2, .var 0)] := rfl
+
+-- A constructor and its inferred operand must agree under the nominal
+-- binder. Compare the functions themselves, with the argument still open.
+private def optionScheme : Core.Scheme := ⟨1, .named maybeHead Fin.elim0 Core.Ty.param⟩
+
+example {m : Nat} (ρ : Nat → Core.Ty m) (k : Nat) :
+    (generate (n := 0) Fin.elim0 k (.global (.sym : Single optionScheme _) : Expr ⟨Single optionScheme⟩ 0)).link ρ =
+      .global ⟨optionScheme, .sym, fun _ => ρ k⟩ := rfl
+
+example {m : Nat} (ρ : Nat → Core.Ty m) :
+    Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named maybeHead Fin.elim0) (fun i => .var i.val)) =
+      .named maybeHead Fin.elim0 (fun _ => ρ 0) := rfl
+
+-- Specialize a global at a rigid parameter of an open context.
+private def nothing : Expr ⟨Single optionScheme⟩ 0 := .global .sym
+private def openOpt : Core.Ty 2 := .named maybeHead Fin.elim0 (fun _ => .param 1)
+
+example : (check Fin.elim0 nothing openOpt).map Core.Term.erase =
+    some (.global ⟨optionScheme, .sym, fun _ => .param 1⟩) := by rfl'
+
+-- A nullary constructor such as LT can appear in an open Ord instance.
+private abbrev ordering : Core.TypeCtor := ⟨["Basic_classes"], "ordering", 0, 0⟩
+private def tag : Core.Scheme := ⟨0, .named ordering (fun _ => 0) Core.Ty.param⟩
+private def lt : Expr ⟨Single tag⟩ 0 := .global .sym
+
+example {n m} (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
+    Pattern.decode δ ρ (instantiate tag 0) = .named ordering (fun _ => 0) (fun _ => .bool) := rfl
+
+example : (check (n := 1) Fin.elim0 lt (.named ordering (fun _ => 0) (fun _ => .bool))).map
+    Core.Term.erase = some (.global ⟨tag, .sym, fun _ => .bool⟩) := by rfl'
+
+-- The larger functions need only agree extensionally at an unspecified
+-- arity. At a concrete arity the whole function reduces, including
+-- under substitution and with unevaluated, distinct arguments.
+example {n k} (f : Fin (k + 2) → Core.Ty n) : Core.nominalArgs .bool f = f :=
+  Core.nominalArgs_eq _ f
+
+private abbrev sumHead : Core.TypeCtor := ⟨["Either"], "either", 2, 0⟩
+private def sumScheme : Core.Scheme := ⟨2, .named sumHead (fun _ => 0) Core.Ty.param⟩
+private def sumValue : Expr ⟨Single sumScheme⟩ 0 := .global .sym
+private def swapped : Core.Ty 2 := .named sumHead (fun _ => 0) (Core.args₂ (.param 1) (.param 0))
+
+example : (check Fin.elim0 sumValue swapped).map Core.Term.erase =
+    some (.global ⟨sumScheme, .sym, Core.args₂ (.param 1) (.param 0)⟩) := by rfl'
+
+private abbrev three : Core.TypeCtor := ⟨["Test"], "three", 3, 0⟩
+
+example {m : Nat} (ρ : Nat → Core.Ty m) :
+    Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named three Fin.elim0) (fun i => .var i.val)) =
+      .named three Fin.elim0 (Fin.cases (ρ 0) (Core.args₂ (ρ 1) (ρ 2))) := rfl
+
+private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
+
+example : decide ((.named sizedHead (fun _ => 0) : Head 0) =
+    .named sizedHead (fun _ => 1)) = false := rfl
+
 end Silmaril.Logic.Lem.Inference

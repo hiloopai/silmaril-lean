@@ -15,6 +15,7 @@ def operation : Surface.Directive → Option (Surface.Component × Admin)
   | .termination _ _ auto => some (.function, .termination auto)
   | .renameModule _ x => some (.mod, .rename x.val)
   | .rename _ kind _ x => some (kind, .rename x.val)
+  | .asciiRep ts .field _ x => some (.field, .ascii x (ts == .all))
   | .asciiRep ts .function _ x => some (.function, .ascii x (ts == .all))
   | _ => none
 

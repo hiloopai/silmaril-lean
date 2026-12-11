@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.File.Defs
+public import Silmaril.Logic.Lem.Scheduling.Priority.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Check
+public import Silmaril.Logic.Lem.NameRestriction.Inspect
 public import Silmaril.Logic.Lem.Elaboration.Layout.Check
 public import Silmaril.Logic.Lem.Surface.Defs
 
@@ -25,27 +26,13 @@ def elaborateFileWith (t : Surface.Target) (reg : Registry) (w : World)
     | none =>
       let fuel := 4 * f.source.utf8ByteSize + 1
       let start := fileScope reg w f name
-      (layoutWith hooks.plan t (origin f) fuel start f.decls).bind fun ⟨(s, jobs), h⟩ => do
+      (traceLayout hooks.plan t (origin f) fuel start f.decls).bind fun ⟨⟨(s, jobs), h⟩, _, trace⟩ => do
         let ⟨v, code⟩ ← compileWith fuel w hooks jobs
-        return ⟨v, name, named, fresh, ready, s, jobs, h, code⟩
+        (NameRestriction.inspect (nameRules reg f jobs) fuel hooks code trace).map fun names =>
+          ⟨v, name, named, fresh, ready, s, jobs, h, code, names.down⟩
 
 def elaborateFile (t : Surface.Target) (reg : Registry) (w : World) :=
   elaborateFileWith t reg w {}
-
-/-- Take the first ready file, keeping the relative order of those left. -/
-structure Pick (reg : Registry) (fs : List Surface.File) where
-  file : Surface.File
-  rest : List Surface.File
-  ready : Ready reg file
-  perm : fs.Perm (file :: rest)
-
-def pick (reg : Registry) : (fs : List Surface.File) → Option (Pick reg fs)
-  | [] => none
-  | f :: fs =>
-    if h : Ready reg f then some ⟨f, fs, h, .refl _⟩
-    else do
-      let p ← pick reg fs
-      return ⟨p.file, f :: p.rest, p.ready, (p.perm.cons f).trans (.swap ..)⟩
 
 def buildChain (t : Surface.Target) (reg : Registry) (w : World)
     (hooks : Hooks w.rules w.types) :

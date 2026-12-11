@@ -53,6 +53,8 @@ def view (w : World) (names : Globals w.frag) : World where
   data := fun _ c => .plain (w.data _ c)
   lists := fun _ c => .plain (w.lists _ c)
   lookup := names
+  -- References still resolve lexically and must match the full scheme.
+  inferred := w.inferred
   model := fun [_] => plainModel w.model
   types := w.types
   runtime := plainModel w.runtime

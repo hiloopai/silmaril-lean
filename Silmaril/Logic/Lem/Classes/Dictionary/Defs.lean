@@ -53,7 +53,13 @@ structure Class where
   path : List String
   methods : List (String × Ty 1)
   isInline : Bool := false
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Nominal arguments are functions on finite indices. Their equality
+proof can use function extensionality. Construct the decision without
+casting its data along that proof. -/
+instance : DecidableEq Class
+  | ⟨p, ms, i⟩, ⟨q, ns, j⟩ => decidable_of_iff (p = q ∧ ms = ns ∧ i = j) (by simp only [Class.mk.injEq])
 
 abbrev Class.Field (c : Class) := Fin c.methods.length
 
@@ -76,7 +82,12 @@ structure Requirement (n : Nat) where
 structure Goal (n : Nat) where
   cls : Class
   arg : Ty n
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Keep the decision computational when the instance head and the
+wanted type contain pointwise equal nominal argument vectors. -/
+instance : DecidableEq (Goal n)
+  | ⟨c, a⟩, ⟨e, b⟩ => decidable_of_iff (c = e ∧ a = b) (by simp only [Goal.mk.injEq])
 
 def Goal.dict (g : Goal n) : Ty n := g.cls.dict g.arg
 

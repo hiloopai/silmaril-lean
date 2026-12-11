@@ -22,6 +22,17 @@ def resolveTuple {w : World} {ns : Namespace} {ls : List String}
     let ⟨_, hr⟩ ← resolveTuple go r x rest
     return ⟨_, .tuple hl hr⟩
 
+/-- Suffixes of a literal are intrinsic list constructors. Only the
+original elements can contain occurrences reserved by the policy. -/
+def resolveList {w : World} {ns : Namespace} {ls : List String}
+    (go : (e : Surface.Expr) → Option {u // Resolved w ns ls e.val u}) :
+    (xs : List Surface.Expr) → Option {u // Resolved w ns ls (.list xs) u}
+  | [] => some ⟨_, .nil⟩
+  | h :: ts => do
+    let ⟨_, hh⟩ ← go h
+    let ⟨_, ht⟩ ← resolveList go ts
+    return ⟨_, .list hh ht⟩
+
 /-- Decline syntax requiring annotations, a specialized adapter, or a
 diagnostic from the ordinary checker. This pass never guesses a symbol. -/
 def resolveExpr (w : World) (ns : Namespace) :
@@ -81,11 +92,7 @@ def resolveExpr (w : World) (ns : Namespace) :
       let ⟨_, hf⟩ ← go f
       return ⟨_, .ite hc ht hf⟩
     | .tuple (l :: r :: xs) => resolveTuple go l r xs
-    | .list [] => some ⟨_, .nil⟩
-    | .list (h :: ts) => do
-      let ⟨_, hh⟩ ← go h
-      let ⟨_, ht⟩ ← go ⟨span, .list ts⟩
-      return ⟨_, .list hh ht⟩
+    | .list xs => resolveList go xs
     | _ => none
 
 variable {w : World} {ns : Namespace} {ps ls : List String} {e : Surface.ExprNode}
@@ -109,10 +116,18 @@ even when a hook owns its elaboration. Consult only declared types for
 this proposal. No lowering from the temporary world can escape. -/
 def parameterHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
     {n} (Γ : Ctx n ls.length) (e : Surface.Expr) : Option (Ty n) := do
-  let signatures : World :=
-    {frag := w.frag, data := w.data, lists := w.lists,
-     lookup := w.lookup, model := w.model}
-  inferredMono Γ (← resolveExpr signatures ns fuel ls e).val
+  inferredMono Γ (← resolveExpr w.signatures ns fuel ls e).val
+
+/-- A local let shares one type across the RHS and every use in the
+continuation. Read that domain from the jointly solved constraints.
+Neither the temporary symbols nor the reconstructed term can escape. -/
+def localHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
+    {n} (Γ : Ctx n ls.length) (e : Surface.Expr) (hint : Option (Ty n)) : Option (Ty n) := do
+  let u ← resolveExpr w.signatures ns fuel ls e
+  let r ← Inference.infer Γ u.val hint
+  guard r.residuals.isEmpty
+  let .app (.lam a _) _ := r.link Ty.param (fun _ => .bool) | none
+  return a
 
 /-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
 def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})
@@ -144,10 +159,6 @@ def argumentType {F : Fragment} {n d} (Γ : Ctx n d) (f : Inference.Expr F d)
   let μ ← Inference.solve ((g.type, Inference.Pattern.arrow (.var 0) (rigid b)) :: g.constraints)
   guard (μ 0).vars.isEmpty
   return Inference.Pattern.decode Ty.param (fun _ => .bool) (μ 0)
-
-/-- The synthetic names cannot occur in source type annotations. The
-indices and their order are those of the solver's result scheme. -/
-def inferredNames (n : Nat) : List String := (List.range n).map fun i => "#" ++ toString i
 
 def asSignature (ps : List String) (s : Scheme) (h : s.arity = ps.length) :
     {sig : Signature // sig.scheme = s} :=

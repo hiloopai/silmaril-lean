@@ -2,7 +2,10 @@ module
 
 public import Silmaril.Logic.Lem.Recursion.Source
 public import Silmaril.Logic.Lem.Development.Recursive.Source
-public import Silmaril.Logic.Lem.Recursion.Spine.Targets
+public import Silmaril.Logic.Lem.Recursion.NatMatch.Targets
+public import Silmaril.Logic.Lem.Recursion.Iteration.Targets
+public import Silmaril.Logic.Lem.Recursion.Ranked.Accumulator.Targets
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Thms
 public import Silmaril.Logic.Lem.Recursion.Targets.Thms
 public import Silmaril.Logic.Lem.ToHOL.Recursive.Thms
 
@@ -30,16 +33,27 @@ def GroupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
 and the designated interpretation. HOL4 needs a separated type library
 and distinct names for the constants of the enlarged fragment. -/
 def GroupRealized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
-  ∃ (w : World) (h : Header w s bs) (g : Group w.frag h.sig),
-    Standard w.frame ∧
+  ∃ (w : World) (env : Scope) (ps : List String) (h : Header w env bs ps) (g : Group w.frag h.sig),
+    Standard w.frame ∧ Inputs w s bs h ∧
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ N : Model (w.frag.sum h.sig.fragment),
       after = h.interpreted N ∧ N.reduct Hom.left = w.runtime ∧ GroupTargets g N
 
+/-- A checked tail call, with the original curried equation in the
+unique least expansion and its three target interpretations. -/
+def RankedRealizedAt (w : World) (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
+  letI := w.types
+  ∃ (b : Binding) (o : Ranked.Origin w s b) (total : ∀ δ, o.arms.group.Total w.runtime δ),
+    let N := o.arms.group.extend w.runtime total
+    bs = [b] ∧ after = o.output N ∧ o.arms.Equations N ∧ GroupTargets o.arms.group N
+
 /-- The same source declaration, with witnesses in all three targets.
-Curried definitions retain their portable Core body. -/
+List folds retain their portable Core body. -/
 def Realized (s : Scope) (bs : List Binding) (after : Elaboration.Frame) : Prop :=
-  GroupRealized s bs after ∨ Spine.Realized s bs after
+  GroupRealized s bs after ∨ Spine.Realized s bs after ∨ (∃ w, Spine.Ordered.RealizedAt w s bs after) ∨
+    (∃ w, RankedRealizedAt w s bs after) ∨ (∃ w, NatMatch.RealizedAt w s bs after) ∨
+    (∃ w, Signed.RealizedAt w s bs after) ∨ (∃ w, Ranked.Accumulator.RealizedAt w s bs after) ∨
+    ∃ w, Iteration.RealizedAt w s bs after
 
 end Silmaril.Logic.Lem.Recursion.Source

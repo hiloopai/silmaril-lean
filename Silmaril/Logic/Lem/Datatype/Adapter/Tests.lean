@@ -48,6 +48,18 @@ private def records := "type r 'a = <| tag : bool; value : 'a |>
 #guard (evaluate [("test.lem", records ++ "assert ok : a.value assert no : a.tag")]).toOption ==
   some [true, false]
 
+-- Exercise the last slot of a wide record, including reordered construction
+-- and an update that preserves the first field.
+private def wideRecord : String :=
+  let ns := List.range 32
+  let fields := ns.map fun i => s!"f{i} : bool"
+  let values := ns.reverse.map fun i => s!"f{i} = {i == 0}"
+  "type row = <| " ++ String.intercalate "; " fields ++ " |>\n" ++
+  "let a = <| " ++ String.intercalate "; " values ++ " |>\n" ++
+  "let b = <| a with f31 = true |>\nassert old : a.f31 assert new : b.f31 assert kept : b.f0"
+
+#guard (evaluate [("test.lem", wideRecord)]).toOption == some [false, true, true]
+
 private def sized := "
 type pair ''n 'a = 'a * bool
 type node 'a ''w = Stop | Push of pair ''w 'a * node 'a ''w
@@ -162,7 +174,7 @@ private def mixedFamily : Bool := Id.run do
   let dev := file.development
   let ns := publicNames dev.exports
   let e := dev.files.extension
-  let inc := dev.world.includes e.rules_eq e.types_eq
+  let inc := includeThrough (dev.world.includes e.rules_eq e.types_eq) (ordinaryOps P.nested _)
   let name := {root := ⟨default, "Test"⟩, rest := [⟨default, "Push"⟩] : Surface.Path}
   let some f := P.family? ns inc name | return false
   let node : Ty 1 := .named ⟨["Test"], "node", 1, 1⟩ (fun _ => 5) Ty.param
@@ -262,5 +274,42 @@ private def builtin (ty : String) : Check Bool := do
 #guard !(initialEnv scalarTypes (Source.Env.initial.external ["Other"] "bit" ⟨[], [], []⟩)).isOk
 #guard !(initialEnv [⟨[], "seq", 1, 1⟩]
   (Source.Env.initial.external [] "seq" ⟨[.ty, .ty], ["a"], ["w"]⟩)).isOk
+
+-- Tag tests, packed selectors and individual Boolean getters all have
+-- the same scheme here. A verifier must still distinguish their identities.
+private abbrev flag : Header := ⟨["Sensor"], ["flag"], 0, 0, []⟩
+private abbrev flags : Group flag := ⟨fun _ => .variant ["Single", "Pair"] fun c =>
+  ⟨c.val + 1, fun _ => .atom ⟨.bool, trivial⟩⟩⟩
+
+example : flags.check?.isSome = true := rfl
+
+private def sym {a : Ty 0} (c : Fin 2) (o : flags.Op anchor 0 c a) : flags.Sym ⟨0, a⟩ :=
+  .op (G := flags) anchor 0 c o
+
+private abbrev observer : Scheme := ⟨0, .arr (flag.self anchor 0) .bool⟩
+
+private def getter (c : Fin 2) (j : Fin (c.val + 1)) : flags.Sym observer :=
+  sym c (.get (G := flags) (i := 0) (c := c) j)
+
+private def observers : List (flags.Sym observer) :=
+  [sym 0 .test, sym 1 .test, sym 0 .select,
+   getter 0 0, getter 1 0, getter 1 1]
+
+private def compared {D : TypeModel} (h : flags.Realizes D) (x y : flags.Sym observer) : Bool :=
+  let emb := (inclusion h).hom
+  ((basis D).symbolEq observer (emb _ x) (emb _ y)).isSome
+
+-- Check the matrix in the kernel for any realization of the two tags.
+example {D : TypeModel} (h : flags.Realizes D) :
+    observers.zipIdx.all (fun (x, i) => observers.zipIdx.all fun (y, j) =>
+      compared h x y == (i == j)) = true := rfl
+
+private abbrev introType : Scheme := ⟨0, .arr .bool (flag.self anchor 0)⟩
+private def single : flags.Sym introType := sym 0 .ctor
+
+example : (namedSymbolEq flags introType (["A"], single) (["A"], single)).isSome = true := rfl
+example : (namedSymbolEq flags introType (["A"], single) (["B"], single)).isSome = false := rfl
+example : (namedSymbolEq flags introType (["A"], single) (["A"], sym 0 .make)).isSome =
+    false := rfl
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Tests

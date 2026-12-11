@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Numeric.Link.Thms
 import Silmaril.Logic.Lem.Numeric.Word.Thms
+import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
+meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
 import Silmaril.Logic.Lem.Numeric.Source.Check
 import Silmaril.Logic.Lem.Inference.Thms
 import Silmaril.Logic.Lem.Surface.Defs
@@ -161,6 +163,78 @@ private def target : Core.NumExpr 1 := .add (.lit 3) (.mul (.var 0) (.lit 4))
 #guard (Solver.solve? (l := 1) (k := 0) [] [(.mul (.var 0) (.var 0), .lit 4)]).isNone
 #guard (Solver.solve? (l := 1) (k := 0) [] [(.mul (.var 0) (.var 0), .lit 4), (.var 0, .lit 2)]).isSome
 
+namespace Combined
+open Solver
+
+private def i : Core.NumExpr 3 := .var 0
+private def n : Core.NumExpr 3 := .var 1
+private def w : Core.NumExpr 3 := .var 2
+private def double (a : Core.NumExpr 3) := Core.NumExpr.mul (.lit 2) a
+private def splitWith (tail : Core.NumExpr 3) : List (Constraint 3) :=
+  [.eq (double w) (.add (double i) tail), .le (.lit 1) n]
+private def ranges := splitWith (double n)
+
+#guard (remainder? ranges (.add i (.lit 1)) w).map (·.scale) == some 2
+#guard (remainder? ranges (.add i (.lit 1)) w true).isNone
+#guard (remainder? ranges (.add i (.lit 1)) w false 1).isNone
+#guard ((width? ranges i w).map fun s => s.eval (fun j => [2,3,5].get j)) == some 3
+#guard (width? ranges i w (some (.lit 3))).isNone
+-- The width would be half of n. Dropping a fractional coefficient
+-- must fail the check of the original equation.
+#guard (width? (splitWith n) i w).isNone
+#guard !(proves ranges (.le w i))
+#guard !(proves [.le w i, .le i w] (.le (.add i (.lit 1)) w))
+#guard proves [.le (.add (.mul i n) (.lit 1)) w] (.le (double (.add (.mul i n) (.lit 1))) (double w))
+
+set_option maxRecDepth 6000 in
+example : Satisfies ranges (fun j => [2,3,5].get j) ∧ Entails ranges (.le (.add i (.lit 1)) w) :=
+  ⟨by decide +kernel, sound (by decide +kernel)⟩
+
+end Combined
+
+namespace Stride
+open Solver
+
+private def s : Core.NumExpr 4 := .var 0
+private def w : Core.NumExpr 4 := .var 1
+private def i : Core.NumExpr 4 := .var 2
+private def j : Core.NumExpr 4 := .var 3
+private def ranges : List (Constraint 4) := [.le (.add i (.lit 1)) w, .le (.add j (.lit 1)) s]
+private def bound : Constraint 4 := .le (.add (.add (.mul s i) j) (.lit 1)) (.mul s w)
+
+set_option maxRecDepth 9000 in
+example : Satisfies ranges (fun p => [2,3,2,1].get p) ∧ Entails ranges bound :=
+  ⟨by decide +kernel, sound (by decide +kernel)⟩
+
+-- Either missing range admits bad indices. Multiplying by a possibly
+-- zero stride preserves a weak bound but cannot make it strict.
+#guard !(proves (ranges.take 1) bound)
+#guard !(proves (ranges.drop 1) bound)
+#guard proves (ranges.take 1) (.le (.mul s (.add i (.lit 1))) (.mul s w))
+#guard !(proves (ranges.take 1) (.le (.add (.mul s i) (.lit 1)) (.mul s w)))
+#guard !(proves [.le (.mul s i) (.mul s w)] (.le i w))
+#guard (width? [.eq w (.add i j)] (.mul s i) (.mul s w)).any fun q =>
+  proves [] (.eq q (.mul s j))
+
+-- Require an exact product and a positive divisor, even when the
+-- total is zero. A caller equation can name a distributed product.
+#guard (factor? [] s (.mul s w)).isNone
+#guard (factor? ranges s (.lit 0)).any fun q => proves [] (.eq q (.lit 0))
+#guard (factor? ranges (.mul (.lit 2) s) (.mul s w)).isNone
+#guard (factor? ranges s (.add (.mul s w) (.lit 1))).isNone
+#guard (factor? [] (.add s (.lit 1)) (.mul (.add s (.lit 1)) (.add w i))).any fun q =>
+  proves [] (.eq q (.add w i))
+
+set_option maxRecDepth 9000 in
+example : ∃ q, factor? [.eq j (.add (.mul s w) w)] (.add s (.lit 1)) j = some q ∧
+    Entails [] (.eq q w) := by
+  have h : (factor? [.eq j (.add (.mul s w) w)] (.add s (.lit 1)) j).any (fun q => proves [] (.eq q w)) :=
+    by decide +kernel
+  obtain ⟨q, e, same⟩ := (Option.any_eq_true _ _).mp h
+  exact ⟨q, e, sound same⟩
+
+end Stride
+
 -- Ordinary Core identities can also be instantiated at open sizes.
 private def cond : Global F 0 ([] : List (Constraint 1)) :=
   Global.ofEntry ⟨_, .inl Core.Data.Sym.cond⟩ (fun _ => .vector .bit (.var 0))
@@ -178,6 +252,34 @@ private def middle := "val f : vector bool 1 let f = [|true;false;true|].[1 .. 2
 private def endEmpty := "val f : vector bool 0 let f = [|true;false;true|].[3 .. 3]"
 #guard (show Option (List Bool) from (value middle [] [] (Vector.vec .bool 1)).map List.ofFn) == some [false]
 #guard (show Option (List Bool) from (value endEmpty [] [] (Vector.vec .bool 0)).map List.ofFn) == some []
+
+-- Recheck the entire substituted term, including the higher-order type
+-- and the three bit constructors. The middle segment may be empty.
+private def via := "val via : forall ''n.
+  vector bool (''n + 2) -> (vector bool ''n -> bool) -> vector bit 3
+let via [| [|x|] middle [|y|] |] f =
+  [| if x then #1 else #0; if f middle then #1 else #0; if y then #1 else #0 |]"
+
+private def roundTrip (canonical : Bool) (w : Nat) : Option (List Bool) := do
+  let ⟨s, e⟩ ← (closed via).toOption
+  let ⟨sch, t⟩ ← s.scheme.body? Core.Hom.left Core.Hom.right e (fun _ => w)
+  let raw := Vector.Church.Inline.closed Vector.Church.data.withVectors t
+  let program := raw.map (Core.Hom.left (G := Core.Lists.fragment))
+  let program :=
+    if canonical then .app (Vector.Church.normalize Core.Hom.left Core.Hom.right sch.body) program
+    else program
+  let vec := fun k => Vector.Church.code .bool k
+  let ty := Core.Ty.arr (vec (w+2)) (.arr (.arr (vec w) .bool) (vec 3))
+  let term ← program.erase.check Fin.elim0 ty
+  letI := Core.TypeModel.unit
+  let δ : Core.TyEnv sch.arity := fun _ => ⟨Unit, ()⟩
+  let f := term.value (Core.Data.model.sum Core.Lists.model) δ
+  let xs := Vector.Church.encode .bool (w+2) δ (fun i => i.val == 0 || i.val == 2)
+  let predicate := fun v => (show List Bool from List.ofFn (Vector.Church.decode .bool w δ v)).contains true
+  return List.ofFn (Vector.Church.decode .bool 3 δ (f xs predicate))
+
+#guard [false, true].all fun canonical => [0, 1, 2, 4].map (roundTrip canonical) ==
+  [some [true, false, false], some [true, false, true], some [true, true, false], some [true, true, false]]
 
 /-- Exact inputs and expected acceptance by the pinned identity backend.
 Lean's observed acceptance is reported separately for the differential replay. -/

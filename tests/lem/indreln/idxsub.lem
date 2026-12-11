@@ -1,0 +1,12 @@
+open import Pervasives
+open import Caml_typedef
+
+val tuple_result : JTidxsub_witness -> bool
+let tuple_result w = match JTidxsub_check w with
+  Just ([TE_any], TE_tuple [], TE_tuple []) -> true | _ -> false end
+val application_result : JTidxsub_witness -> bool
+let application_result w = match JTidxsub_check w with
+  Just ([TE_any], TE_constr [] TC_int, TE_constr [] TC_int) -> true | _ -> false end
+val free_result : JTidxsub_witness -> bool
+let free_result w = match JTidxsub_check w with
+  Just ([TE_any], TE_any, TE_any) -> true | _ -> false end

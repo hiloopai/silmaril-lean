@@ -22,7 +22,46 @@ theorem Arms.targets_iff (e : Arms F a t) (l : Hom Lists.fragment F) (N : Model 
     e.Targets l N ↔ e.Valid N :=
   Proofs.targets_iff e l N std
 
+/-- For nonempty input, separating the empty row preserves the first
+successful result, even for overlapping head patterns. -/
+theorem Split.scan_cons {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val = .cases (some e) rs)
+    {α : Type} (test : Row → Option α)
+    (miss : ∀ p, rowPattern p.val = .list [] → test (p, d.base) = none) :
+    rs.findSome? test = (d.rows.map ConsArm.row).findSome? test :=
+  Proofs.scan_cons d shape test miss
+
+/-- The first empty pattern in the literal source supplies the base. -/
+theorem Split.scan_nil {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val = .cases (some e) rs) :
+    (rs.findSome? fun r => if rowPattern r.1.val matches .list [] then some r.2 else none) = some d.base :=
+  Proofs.scan_nil d shape
+
 variable {w v : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding} (o : Origin w s b)
+
+theorem Focus.restore_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) (shadow : Bool)
+    {d : Nat} {Γ : Ctx n d} (z : Term F Γ (p.stepType shadow)) (ρ : Env δ Γ) :
+    (p.restore shadow z).eval M δ ρ = p.restoreValue shadow (z.eval M δ ρ) :=
+  Proofs.restore_eval M δ p shadow z ρ
+
+theorem bindSelf_eval {d : Nat} {Γ : Ctx n d} (z : Term F (Γ.push t) t)
+    (N : Model (F.sum (decl t))) (δ : TyEnv n) (ρ : Env δ Γ) :
+    (bindSelf z).eval N δ ρ = z.eval (N.reduct Hom.left) δ (ρ.push (N _ (.inr .fresh) δ)) :=
+  Proofs.bindSelf_eval z N δ ρ
+
+/-- Transport any certified spine through later definitions and primitive imports. -/
+theorem Arms.portable {k : Elaboration.Key} (e : Arms w.frag a t)
+    (u : Elaboration.Body w.frag ⟨n, t⟩) (ok : e.Implements w.data w.lists u)
+    (P : Development.InstallPolicy) (C : Development.Contract w.frag)
+    (tail : Elaboration.Extension (w.extend k ⟨n, t⟩ u) v)
+    (A : (Development.Signature.mk v (Development.follow P tail
+      (C.define (Elaboration.define (s := ⟨n, t⟩) u)))).Model)
+    (hd : @Model.reduct A.val.types _ _ v.data A.val.terms = @Data.model A.val.types)
+    (hl : @Model.reduct A.val.types _ _ v.lists A.val.terms = @Lists.model A.val.types) :
+    v.lookup k = some ⟨⟨n, t⟩, tail.hom _ (.inr .fresh)⟩ ∧
+    letI := A.val.types
+    (A.val.terms.reduct tail.hom).reduct (w.data.comp Hom.left) = Data.model ∧
+    (A.val.terms.reduct tail.hom).reduct (w.lists.comp Hom.left) = Lists.model ∧
+    e.Valid (A.val.terms.reduct tail.hom) ∧ e.Targets w.lists (A.val.terms.reduct tail.hom) :=
+  Proofs.portable e u ok P C tail A hd hl
 
 theorem Origin.forms (u : Elaboration.Body w.frag o.sig.scheme) : o.Forms u :=
   let a := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
@@ -58,7 +97,7 @@ theorem Origin.portable_of_implements (u : Elaboration.Body w.frag o.sig.scheme)
     letI := A.val.types
     o.Equations (A.val.terms.reduct tail.hom) ∧ o.arms.Targets w.lists (A.val.terms.reduct tail.hom) := by
   let _ := A.val.types
-  obtain ⟨lookup, valid, targets⟩ := Proofs.portable o u ok P C tail A hd hl
+  obtain ⟨lookup, _, _, valid, targets⟩ := o.arms.portable u ok P C tail A hd hl
   exact ⟨lookup, (o.valid_iff _).mp valid, targets⟩
 
 /-- Follow any subsequent linker history. Every final interpretation
@@ -75,7 +114,7 @@ theorem Origin.portable (q : Compiled o.arms)
     letI := A.val.types
     o.arms.Valid (A.val.terms.reduct tail.hom) ∧
       o.arms.Targets w.lists (A.val.terms.reduct tail.hom) :=
-  Proofs.portable o _ (q.implements _ _) P C tail A hd hl
+  (o.arms.portable _ (q.implements _ _) P C tail A hd hl).imp_right fun h => h.2.2
 
 theorem Origin.head_matches {P : Lem.Pattern.Linker.Profile}
     (h : Lem.Pattern.Linker.Origin P w s.visible o.sig.params [Source.name b, o.split.tl]

@@ -1,7 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Passing.Defs
+public import Silmaril.Logic.Lem.Classes.Source.Prefix
+public import Silmaril.Logic.Lem.Directives.Process
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 
 /-! # Located Lem class declarations and constrained signatures
 
@@ -63,11 +66,6 @@ def constraints (lookup : Lookup) (ps : List String) :
         return ⟨⟨c, ⟨ps.idxOf x.val, hi⟩⟩ :: qs, .cons h (List.getElem_idxOf hi) hq⟩
       else reject x.span "unbound class parameter"
 
-def predicates (s : Surface.Scheme) := (s.quant.map (·.classes)).getD []
-
-def withoutClasses (s : Surface.Scheme) : Surface.Scheme :=
-  { s with quant := s.quant.map fun q => { q with classes := [] } }
-
 /-- The underlying type and class prefix refer to exactly the same parameter order. -/
 structure SignatureIn (ns : Namespace) (lookup : Lookup) (s : Surface.Scheme) where
   sig : Elaboration.Signature
@@ -75,6 +73,7 @@ structure SignatureIn (ns : Namespace) (lookup : Lookup) (s : Surface.Scheme) wh
   needs : List (Requirement sig.params.length)
   classes : Constraints lookup sig.params (predicates s) needs
   valid : Qualified.Valid ⟨sig.scheme, needs⟩
+  shape : Option {k : Elaboration.Shape.Scheme sig.scheme // Elaboration.Shape.TypeOf ns sig.params s.body.val k.val}
 
 def SignatureIn.qualified {ns lookup s} (v : SignatureIn ns lookup s) : Qualified := ⟨v.sig.scheme, v.needs⟩
 
@@ -82,23 +81,49 @@ def signatureIn (ns : Namespace) (lookup : Lookup) (fuel : Nat) (s : Surface.Sch
     Check (SignatureIn ns lookup s) := do
   let ⟨sig, hs⟩ ← Elaboration.signatureIn ns fuel (withoutClasses s)
   let ⟨qs, hq⟩ ← constraints lookup sig.params (predicates s)
-  if h : Qualified.Valid ⟨sig.scheme, qs⟩ then return ⟨sig, hs, qs, hq, h⟩
+  if h : Qualified.Valid ⟨sig.scheme, qs⟩ then
+    return ⟨sig, hs, qs, hq, h, Elaboration.Shape.specification (s := withoutClasses s) fuel hs⟩
   else reject s.body.span "duplicate constraint or explicit use of an inline class"
 
-inductive Methods : List Surface.ValueDef → List (String × Surface.Expr) → Prop where
-  | nil : Methods [] []
-  | cons {b x e ds es} : Elaboration.bindingRhs b = some (x, e) → Methods ds es →
-      Methods (.plain .all b :: ds) ((x.val, e) :: es)
+/-- Lem implicitly inlines instance methods. Only variables can appear
+in the argument list of the declaration. Patterns inside the RHS retain
+their usual meaning, even when the entire RHS is a lambda. -/
+inductive Argument (ns : Namespace) : Surface.PatternNode → String → Prop where
+  | name (n : Surface.Name) : ns.constructorAt [n.val] = none → Argument ns (.app ⟨n, []⟩ []) n.val
+  | typed {p : Surface.Pattern} {t x} : Argument ns p.val x → Argument ns (.typed p t) x
+  | paren {p : Surface.Pattern} {x} : Argument ns p.val x → Argument ns (.paren p) x
 
-def methods (span : Surface.Span) :
-    (ds : List Surface.ValueDef) → Check {es // Methods ds es}
+def Arguments (ns : Namespace) (ps : List Surface.Pattern) (xs : List String) : Prop :=
+  List.Forall₂ (fun p x => Argument ns p.val x) ps xs
+
+def argumentName (ns : Namespace) (p : Surface.PatternNode) : Option String := do
+  let x ← Directives.formal p
+  guard (ns.constructorAt [x.val]).isNone
+  return x.val
+
+def argumentNames (ns : Namespace) (ps : List Surface.Pattern) : Option (List String) :=
+  ps.mapM fun p => argumentName ns p.val
+
+def validFormals (ns : Namespace) : Surface.BindingHead → Bool
+  | .value _ => true
+  | .function _ ps => (argumentNames ns ps).any fun names => decide names.Nodup
+
+inductive MethodsIn (ns : Namespace) : List Surface.ValueDef → List (String × Surface.Expr) → Prop where
+  | nil : MethodsIn ns [] []
+  | cons {b x e ds es} : validFormals ns b.head → Elaboration.bindingRhs b = some (x, e) →
+      MethodsIn ns ds es → MethodsIn ns (.plain .all b :: ds) ((x.val, e) :: es)
+
+def methodsIn (ns : Namespace) (span : Surface.Span) :
+    (ds : List Surface.ValueDef) → Check {es // MethodsIn ns ds es}
   | [] => .ok ⟨[], .nil⟩
   | .plain .all b :: ds =>
-    match h : Elaboration.bindingRhs b with
-    | none => reject span "unsupported instance binding"
-    | some (x, e) => do
-      let ⟨es, he⟩ ← methods span ds
-      return ⟨(x.val, e) :: es, .cons h he⟩
+    if valid : validFormals ns b.head then
+      match h : Elaboration.bindingRhs b with
+      | none => reject span "unsupported instance binding"
+      | some (x, e) => do
+        let ⟨es, he⟩ ← methodsIn ns span ds
+        return ⟨(x.val, e) :: es, .cons valid h he⟩
+    else reject span "instance method arguments must be distinct variables"
   | _ => reject span "expected plain, untargeted instance methods"
 
 structure ParsedInstance where
@@ -124,7 +149,7 @@ right-hand sides all come from the indicated declaration. -/
 inductive InstanceUsing (ns : Namespace) (heads lookup : Lookup) : Surface.DeclNode → ParsedInstance → Prop where
   | mk {flag quant path arg defs c} (s : SignatureIn ns lookup ⟨quant, arg⟩) (es) (bs : c.Field → Surface.Expr)
       (valid : Profile.Valid ⟨c, s.qualified, flag⟩) :
-      heads path = some c → headShape ns arg.val → Methods defs es →
+      heads path = some c → headShape ns arg.val → MethodsIn ns defs es →
       (c.methods.map Prod.fst).Nodup → (es.map Prod.fst).Perm (c.methods.map Prod.fst) →
       (∀ i, es.lookup (c.methods.get i).1 = some (bs i)) →
       InstanceUsing ns heads lookup (.instanceDef flag quant path arg defs) ⟨s.sig.params, _, valid, bs⟩
@@ -139,7 +164,7 @@ def readInstanceUsing (ns : Namespace) (heads lookup : Lookup) (fuel : Nat) (d :
       let s ← signatureIn ns lookup fuel ⟨quant, arg⟩
       let r : Profile := ⟨c, s.qualified, flag⟩
       if hv : r.Valid ∧ headShape ns arg.val then
-        let ⟨es, he⟩ ← methods span defs
+        let ⟨es, he⟩ ← methodsIn ns span defs
         if hn : (c.methods.map Prod.fst).Nodup ∧ (es.map Prod.fst).Perm (c.methods.map Prod.fst) then
           let pick := fun i : c.Field => es.lookup (c.methods.get i).1
           if h : ∀ i, (pick i).isSome then
@@ -158,6 +183,8 @@ abbrev InstanceIn (ns : Namespace) (lookup : Lookup) := InstanceUsing ns lookup 
 abbrev readInstanceIn (ns : Namespace) (lookup : Lookup) := readInstanceUsing ns lookup lookup
 
 -- Entry points in the initial type namespace.
+abbrev Methods := MethodsIn (.mk [] [] [])
+abbrev methods := methodsIn (.mk [] [] [])
 abbrev Fields := FieldsIn (.mk [] [] [])
 abbrev fields := fieldsIn (.mk [] [] [])
 abbrev ClassOf := ClassIn (.mk [] [] [])

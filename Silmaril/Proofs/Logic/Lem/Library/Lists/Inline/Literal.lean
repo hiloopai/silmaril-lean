@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Lists.Inline.Literal.Defs
+import Silmaril.Logic.Lem.Library.Lists.Inline.Spine.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Library.Lists.Inline.Literal.Proofs
@@ -32,18 +33,8 @@ private def ref {F : Fragment} {l} {Γ : Ctx 1 l} (t : Ty 1) (c : F.Const ⟨1, 
     Term F Γ t :=
   (Ref.mk ⟨1, t⟩ c u.val).term (by change t.subst u.val = t; rw [u.property, Ty.subst_id])
 
-private abbrev G := world.frag.sum (decl ty)
-private abbrev ctx := ((stepCtx elt).push elt.list).push elt.list
-
-private def branch (d : Op) (u v : Args) : Term G (stepCtx elt) ty :=
-  let recCall : Term G ctx ty := ref ty (.inr .fresh) u
-  let cons : Term G ctx Cons.scheme.body := ref Cons.scheme.body (.inl (.inr .fresh)) v
-  .lam (.lam (match d with
-    | .append => .app (.app cons (.var 3)) (.app (.app recCall (.var 2)) (.var 0))
-    | .reverse => .app (.app recCall (.var 2)) (.app (.app cons (.var 3)) (.var 0))))
-
 private def template (d : Op) (u v : Args) : Arms world.frag elt ty :=
-  ⟨.here _, .lam (.lam (.var 0)), branch d u v⟩
+  binaryArms d (ref ty (.inr .fresh) u) (ref Cons.scheme.body (.inl (.inr .fresh)) v)
 
 private theorem arms_eq (d : Op) : arms d = template d canonical canonical := by
   have h : arms d = template d (actual d true) (actual d false) := by cases d <;> lem_rfl
@@ -56,31 +47,13 @@ theorem compiles (d : Op) : (compile (arms d)).isSome = true := by
 
 local instance : TypeModel := world.types
 
-private theorem valid (d : Op) : (arms d).Valid (world.runtime.sum (model d)) := by
-  rw [arms_eq]
-  intro δ xs
-  have impl : world.runtime _ (.inr .fresh) δ = List.cons :=
-    Cons.value initial initial.runtime (initial.listsLaw rfl) δ
-  cases xs with
-  | nil => cases d <;> rfl
-  | cons x xs =>
-    cases d <;> simp only [template, Focus.At, Arms.value, branch, Term.eval]
-    · funext ys
-      change expected .append (x :: xs) ys = world.runtime _ (.inr .fresh) δ x (expected .append xs ys)
-      rw [impl]
-      rfl
-    · funext ys
-      change expected .reverse (x :: xs) ys = expected .reverse xs (world.runtime _ (.inr .fresh) δ x ys)
-      rw [impl]
-      unfold expected
-      erw [List.reverse_cons, List.append_assoc]
-      rfl
-
 theorem value {d : Op} (q : Compiled (arms d)) (δ : TyEnv 1) :
     (body q).value world.runtime δ = expected d := by
-  have h := (q.implements world.data world.lists _ world.runtime
-    (world.dataLaw rfl) (world.listsLaw rfl) _).mp (valid d)
-  exact congrFun (congrFun (congrFun h.symm _) .fresh) δ
+  have shape : arms d = armsIn (F := world.frag) d (.inr .fresh) := by
+    rw [arms_eq]
+    cases d <;> rfl
+  exact valueIn world.runtime world.data world.lists (world.dataLaw rfl) (world.listsLaw rfl)
+    (c := .inr .fresh) (Cons.value initial initial.runtime (initial.listsLaw rfl)) shape q δ
 
 private inductive Site where
   | original | empty | append | reverse

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
 public import Silmaril.Logic.Lem.Elaboration.World.Thms
 import Silmaril.Logic.Lem.Core.Thms
 
@@ -20,6 +20,34 @@ abbrev ExpressionHook (w : World) :=
   (ns : Namespace) → (ps : List String) → Recur w ns ps →
     (ls : List String) → (Γ : Ctx ps.length ls.length) →
     (e : Surface.Expr) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
+
+/-- Optional tuple grouping of local variables, indexed by the same
+context as the original expression interface. -/
+abbrev KeyExpressionHook (w : World) :=
+  (ns : Namespace) → (ps : List String) → Recur w ns ps →
+    (ls : List String) → (Γ : Ctx ps.length ls.length) → Shape.Locals Γ →
+    (e : Surface.Expr) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
+
+/-- The two hints are the ordinary carrier and the expected source
+grouping. A supplied grouping must lower to the synthesized carrier. -/
+abbrev RecurKeys (w : World) (ns : Namespace) (ps : List String) :=
+  (ls : List String) → (Γ : Ctx ps.length ls.length) → Shape.Locals Γ →
+    (e : Surface.Expr) → Option (Ty ps.length) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ e.val)
+
+abbrev GroupExpressionHook (w : World) :=
+  (ns : Namespace) → (ps : List String) → RecurKeys w ns ps →
+    (ls : List String) → (Γ : Ctx ps.length ls.length) → Shape.Locals Γ →
+    (e : Surface.Expr) → Option (Ty ps.length) → Option (Ty ps.length) → Option (Check (Synth w ns ps ls Γ e.val))
+
+def RecurKeys.plain {w ns ps} (go : RecurKeys w ns ps) : Recur w ns ps :=
+  fun ls Γ e hint => go ls Γ (.empty Γ) e hint none
+
+def KeyExpressionHook.withoutGroup {w} (h : KeyExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint _ =>
+    h ns ps (fun xs ctx t a => go xs ctx (δ.forward (ls := ls) xs ctx) t a none) ls Γ δ e hint
+
+def ExpressionHook.withoutKeys {w} (hook : ExpressionHook w) : KeyExpressionHook w :=
+  fun ns ps go ls Γ _ => hook ns ps go ls Γ
 
 /-- Extend the independent lowering rules using the policy fixed at startup.
 An ordinary derivation of `Lowers` needs no policy entry. -/
@@ -57,8 +85,23 @@ structure Hooks (policy : Option Rules) (types : TypeModel) where
     (s : Scope) → (d : Surface.Decl) → (p : Publication) →
     ((ps : List String) → Recur w s.visible ps) → Option (Check (CheckedInstallation w s d p)) :=
     fun _ _ _ _ _ _ _ => none
+  installKeys : (w : World) → w.rules = policy → w.types = types →
+    (s : Scope) → (d : Surface.Decl) → (p : Publication) →
+    ((ps : List String) → RecurKeys w s.visible ps) → Option (Check (CheckedInstallation w s d p)) :=
+    fun _ _ _ _ _ _ _ => none
   expression : (w : World) → w.rules = policy → w.types = types → ExpressionHook w :=
     fun _ _ _ _ _ _ _ _ _ _ => none
+  /-- Try the context-sensitive route first within this component. -/
+  expressionKeys : (w : World) → w.rules = policy → w.types = types → KeyExpressionHook w :=
+    fun _ _ _ _ _ _ _ _ _ _ _ => none
+  /-- Binding forms may pass extended locals and a grouped result to children. -/
+  expressionGroup : (w : World) → w.rules = policy → w.types = types → GroupExpressionHook w :=
+    fun _ _ _ _ _ _ _ _ _ _ _ _ => none
+  /-- Suggest a scheme for an unsigned, unresolved body. With ground
+  annotations on a do block or quantifier, monomorphic synthesis comes first.
+  A proposal commits to checking the entire original body at that scheme. -/
+  propose : (w : World) → w.rules = policy → w.types = types →
+    Namespace → Surface.Expr → Option Scheme := fun _ _ _ _ _ => none
 
 /-- Recover the direct rule for a job for which the policy has no step rule. -/
 theorem CheckedInstallation.direct {w s d p r} (i : CheckedInstallation w s d p)
@@ -75,12 +118,29 @@ def Hooks.runInstall {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : 
     Option (Check (CheckedInstallation w s d p)) :=
   h.installStep w hr hd s d p go <|> (h.install w hr hd s d p go).map (·.map Installation.checked)
 
+def Hooks.runExpression {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D) :
+    KeyExpressionHook w := fun ns ps go ls Γ δ e hint =>
+  h.expressionKeys w hr hd ns ps go ls Γ δ e hint <|> h.expression w hr hd ns ps go ls Γ e hint
+
+def Hooks.runGroup {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D) :
+    GroupExpressionHook w := fun ns ps go ls Γ δ e hint group =>
+  h.expressionGroup w hr hd ns ps go ls Γ δ e hint group <|>
+    (h.runExpression w hr hd).withoutGroup ns ps go ls Γ δ e hint group
+
+def Hooks.runInstallKeys {r D} (h : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D)
+    (s : Scope) (d : Surface.Decl) (p : Publication) (go : (ps : List String) → RecurKeys w s.visible ps) :=
+  h.installKeys w hr hd s d p go <|> h.runInstall w hr hd s d p (fun ps => (go ps).plain)
+
 def Hooks.forward {w v : World} (h : Hooks w.rules w.types) (f : Extension w v) :
     Hooks v.rules v.types where
   plan := h.plan
   install a hr hd := h.install a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   installStep a hr hd := h.installStep a (hr.trans f.rules_eq) (hd.trans f.types_eq)
   expression a hr hd := h.expression a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  expressionKeys a hr hd := h.expressionKeys a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  installKeys a hr hd := h.installKeys a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  expressionGroup a hr hd := h.expressionGroup a (hr.trans f.rules_eq) (hd.trans f.types_eq)
+  propose a hr hd := h.propose a (hr.trans f.rules_eq) (hd.trans f.types_eq)
 
 def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
   plan t s d := a.plan t s d <|> b.plan t s d
@@ -89,6 +149,19 @@ def Hooks.orElse {r D} (a b : Hooks r D) : Hooks r D where
     a.runInstall w hr hd s d p go <|> b.runInstall w hr hd s d p go
   expression w hr hd ns ps go ls Γ e hint :=
     a.expression w hr hd ns ps go ls Γ e hint <|> b.expression w hr hd ns ps go ls Γ e hint
+  -- If neither supplies a keyed result, leave ordinary dispatch to
+  -- runExpression. An earlier ordinary answer still beats a later keyed one.
+  expressionKeys w hr hd ns ps go ls Γ δ e hint :=
+    a.expressionKeys w hr hd ns ps go ls Γ δ e hint <|>
+      (b.expressionKeys w hr hd ns ps go ls Γ δ e hint).map fun x =>
+        (a.expression w hr hd ns ps go ls Γ e hint).getD x
+  installKeys w hr hd s d p go :=
+    a.runInstallKeys w hr hd s d p go <|> b.installKeys w hr hd s d p go
+  expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
+    a.expressionGroup w hr hd ns ps go ls Γ δ e hint group <|>
+      (b.expressionGroup w hr hd ns ps go ls Γ δ e hint group).map fun x =>
+        ((a.runExpression w hr hd).withoutGroup ns ps go ls Γ δ e hint group).getD x
+  propose w hr hd ns e := a.propose w hr hd ns e <|> b.propose w hr hd ns e
 
 /-- A combined policy admits independent derivations from either adapter.
 Targets must coincide. Hooks for a component can take its inclusion as a
@@ -99,6 +172,11 @@ def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
   builtins := (a.builtins ++ b.builtins).eraseDups
   typeBindings := (a.typeBindings ++ b.typeBindings).eraseDups
   basis D := (a.basis D).sum (b.basis D)
+  sourceScheme ns k s := a.sourceScheme ns k s <|> b.sourceScheme ns k s
+  claimScheme notes w ns k s :=
+    a.claimScheme (notes.filterMap (Sum.elim some (fun _ => none))) w ns k s <|>
+    b.claimScheme (notes.filterMap (Sum.elim (fun _ => none) some)) w ns k s
+  familyInputs := Sum.elim a.familyInputs b.familyInputs
   reserved ns e := a.reserved ns e || b.reserved ns e
   expression w ns ps ls Γ e t term :=
     a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term

@@ -7,6 +7,33 @@ import Silmaril.Proofs.Logic.Lem.Library.Collections.Catalog
 /-! # Decoded equations of the prover collection interpretations -/
 
 public section
+namespace Silmaril.Logic.Lem.Library.Collections.Supply
+
+variable {D : Core.TypeModel} (base extra : Supply D) {o : Op}
+
+@[simp] theorem supplement_lookup : supplement base extra .lookup = base .lookup := rfl
+
+theorem supplement_preserves {f : o.Value D} (given : base o = some f) :
+    supplement base extra o = some f := by simp [supplement, given]
+
+theorem supplement_missing (missing : base o = none) (other : o ≠ .lookup) :
+    supplement base extra o = extra o := by simp [supplement, missing, other]
+
+@[simp] theorem supplement_none : supplement base (fun _ => none) = base := by
+  funext o
+  simp [supplement]
+
+/-- Agreement requires equality of the actual optional interpretations
+at every open slot. Matching source identities alone is insufficient. -/
+theorem supplement_eq_iff (rhs : Supply D) :
+    supplement base extra = supplement base rhs ↔
+      ∀ o, o ≠ .lookup → base o = none → extra o = rhs o := by
+  rw [funext_iff]
+  apply forall_congr'; intro o
+  by_cases key : o = .lookup <;> cases h : base o <;> simp [supplement, key, h]
+
+end Silmaril.Logic.Lem.Library.Collections.Supply
+
 namespace Silmaril.Logic.Lem.Library.Collections.Carriers
 open Core
 
@@ -15,6 +42,11 @@ variable {D : TypeModel} (h : Carriers D) (t : Surface.Target) (r : Option (Indr
 theorem extends_exec {o : Op} {v : o.Value D} (imports : Supply D)
     (found : h.executable t r o = some v) : h.mathematical t r imports o = some v :=
   Proofs.extends_exec h t r imports found
+
+/-- Full and executable modes can share one installer and codec. -/
+theorem supplement_mathematical (imports : Supply D) :
+    Supply.supplement (h.executable t r) (h.mathematical t r imports) = h.mathematical t r imports :=
+  Proofs.supplement_mathematical h t r imports
 
 theorem available (o : Op) (imports : Supply D) :
     (h.mathematical t r imports o).isSome =

@@ -51,7 +51,7 @@ theorem interpret {g : Goal n} {p : Evidence F g} {t : Term F Γ g.dict} {env : 
     erw [eval_cast, eval_invoke]
     rfl
 
-private theorem values_env (b : Bindings Δ) (ρ : Env δ Δ) :
+theorem values_env (b : Bindings Δ) (ρ : Env δ Δ) :
     (fun p => (b.env p).map fun t => t.eval M δ ρ) = b.values ρ := by
   funext p
   unfold Bindings.env Bindings.values
@@ -59,7 +59,18 @@ private theorem values_env (b : Bindings Δ) (ρ : Env δ Δ) :
   | none => rfl
   | some i => exact congrArg some (eval_cast i.2 (.var i.1) ρ)
 
-private theorem values_push (b : Bindings Δ) (ρ : Env δ Δ) (x : Val δ a) :
+private theorem slot_trans {a b c : Ty n} (e : a = b) (h : b = c) (v : Val δ a) :
+    (e.trans h ▸ v : Val δ c) = h ▸ (e ▸ v : Val δ b) := by cases e; cases h; rfl
+
+theorem values_rename (b : Bindings Γ) (r : Ren Γ Δ) (ρ : Env δ Δ) :
+    (b.rename r).values ρ = b.values (r.pull ρ) := by
+  funext p
+  unfold Bindings.values Bindings.rename
+  cases b p with
+  | none => rfl
+  | some i => exact congrArg some (slot_trans (r i.1).2 i.2 (ρ (r i.1).1))
+
+theorem values_push (b : Bindings Δ) (ρ : Env δ Δ) (x : Val δ a) :
     (b.push a).values (ρ.push x) = b.values ρ := by
   funext p
   unfold Bindings.values Bindings.push

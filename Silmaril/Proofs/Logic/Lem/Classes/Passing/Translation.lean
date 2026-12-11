@@ -72,7 +72,7 @@ theorem infer_sound {v : Backend.Declaration F} (h : B.infer e = some v) :
     Implements B v.1 e v.2 ∧ ∀ m (a : Ty m),
       (∃ t : Term (source F) Fin.elim0 a, Inference.forget t.erase = e) ↔
         ∃ σ, v.1.plain.body.subst σ = a := by
-  unfold Backend.infer at h
+  unfold Backend.infer Backend.qualify at h
   obtain ⟨⟨s, t⟩, ht, hu⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨ps, _, hc⟩ := Option.bind_eq_some_iff.mp hu
   obtain ⟨w, hw, eq⟩ := Option.bind_eq_some_iff.mp hc

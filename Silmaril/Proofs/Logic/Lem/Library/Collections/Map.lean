@@ -25,12 +25,13 @@ theorem prefer_comm_iff : prefer m n = prefer n m ↔ ∀ k ∈ domain m ∩ dom
 theorem domain_eq : Prod.fst '' graph m = domain m := by
   ext k; simp [graph, domain, Option.isSome_iff_exists]
 
+theorem graph_injOn : Set.InjOn Prod.fst (graph m) := by
+  rintro ⟨k, v⟩ hv ⟨j, w⟩ hw rfl
+  exact congrArg (Prod.mk k) (Option.some.inj (hv.symm.trans hw))
+
 theorem finite_graph_iff : (graph m).Finite ↔ (domain m).Finite := by
-  have inj : Set.InjOn Prod.fst (graph m) := by
-    rintro ⟨k,v⟩ hv ⟨j,w⟩ hw rfl
-    exact congrArg (Prod.mk k) (Option.some.inj (hv.symm.trans hw))
   rw [← domain_eq]
-  exact ⟨fun h => h.image _, fun h => h.of_finite_image inj⟩
+  exact ⟨fun h => h.image _, fun h => h.of_finite_image (graph_injOn m)⟩
 
 variable [DecidableEq K] (s t : Finmap (fun _ : K => V)) (k : K) (v : V)
 

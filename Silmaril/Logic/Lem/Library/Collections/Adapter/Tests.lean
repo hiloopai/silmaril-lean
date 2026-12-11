@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.CrossTarget.Defs
 import Silmaril.Logic.Lem.Shallow.Defs
-meta import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.CrossTarget.Defs
 meta import Silmaril.Logic.Lem.Shallow.Defs
 
 /-! # Imported set and map operations in a typed Lem client -/
@@ -108,7 +108,9 @@ assert universe : Set.member false (difference universal Set.empty)")
 
 private def files : Sources := [client, relations, find, failure, maybe, extra, maps, sets, classes]
 
-private def observe {r D fs} (h : Carriers D) (d : DevelopmentWith r D fs) : Check (List Bool) := do
+private def observe {t ss} (linked : Standard.Linked t ss) : Check (List Bool) := do
+  let d := linked.development
+  let h : Carriers linked.prepared.types := ⟨linked.prepared.sets, linked.prepared.maps⟩
   let u : Ty 0 := mapTy .bool .bool
   let q : Ty 0 := rel .bool
   let some merge := Shallow.value? d ["Client", "merge"] ⟨0, .arr u (.arr u u)⟩
@@ -125,14 +127,14 @@ private def observe {r D fs} (h : Carriers D) (d : DevelopmentWith r D fs) : Che
   let v := get.apply Fin.elim0 (merge.apply Fin.elim0 m n)
   return v :: edge (true, false) :: edge (false, true) :: d.claims.map Claim.run
 
-private def run (t : Surface.Target) (ss : Sources) : Check (List Bool) :=
-  (Standard.linkSources t ss).bind fun d => observe ⟨d.prepared.sets, d.prepared.maps⟩ d.development
-
-#guard (run .hol files).toOption == some [true, true, false, true, false, true]
-#guard (run .isabelle files).toOption == some [false, true, false, true, false, true]
+-- Check both selections and their shared source identities before
+-- comparing the outcomes of the ordinary client definitions.
+#guard (CrossTarget.linkSources files).toOption.any fun d =>
+  (observe d.hol).toOption == some [true, true, false, true, false, true] &&
+  (observe d.isa).toOption == some [false, true, false, true, false, true]
 
 private def rejects (old new : String) : Bool :=
-  ! (run .hol (files.map fun (path, text) => (path, text.replace old new))).isOk
+  !(Standard.linkSources .hol (files.map fun (path, text) => (path, text.replace old new))).isOk
 
 #guard rejects "[`member`]" "[`other`]"
 #guard rejects "{ocaml;coq} setElemCompare" "setElemCompare"

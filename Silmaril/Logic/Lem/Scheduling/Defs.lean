@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
-/-! # File dependencies and first-ready scheduling -/
+/-! # File dependencies and priority scheduling -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration.Scheduling
@@ -31,11 +31,26 @@ inductive First (seen : List String) : List File → File → List File → Prop
   | skip {g fs f rest} : ¬dependencies g ⊆ seen → First seen fs f rest →
       First seen (g :: fs) f (g :: rest)
 
+/-- Missing roots are ordered by name. Equal roots at separate source
+locations refer to the same prerequisite. -/
+def Least (seen : List String) (f : File) (x : String) : Prop :=
+  x ∈ dependencies f ∧ x ∉ seen ∧ ∀ y ∈ dependencies f, y ∉ seen → x ≤ y
+
+/-- Promote the least missing prerequisite before the current head and
+keep the relative order of its siblings. Each visit consumes one unit. -/
+inductive Pull (seen : List String) : Nat → List File → File → List File → Prop where
+  | here {n f fs} : dependencies f ⊆ seen → Pull seen (n+1) (f :: fs) f fs
+  | promote {n x f fs g tail a rest} : Least seen f x → Located x fs g tail →
+      Pull seen n (g :: f :: tail) a rest → Pull seen (n+1) (f :: fs) a rest
+
+def Next (seen : List String) (fs : List File) (f : File) (rest : List File) : Prop :=
+  Pull seen fs.length fs f rest
+
 /-- A topological order with the common linker's tie-breaking rule.
 Interfaces, carrier tables and targets play no role in this judgment. -/
 inductive Schedule : List String → List File → List File → Prop where
   | nil {seen} : Schedule seen [] []
-  | cons {seen inputs f rest name order} : First seen inputs f rest →
+  | cons {seen inputs f rest name order} : Next seen inputs f rest →
       moduleName f = some name → name ∉ seen → Schedule (name :: seen) rest order →
       Schedule seen inputs (f :: order)
 

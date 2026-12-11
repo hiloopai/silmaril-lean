@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Expression.Defs
+public import Silmaril.Logic.Lem.Pattern.Expression.Source
 public import Silmaril.Logic.Lem.Inference.Thms
 
 /-! # Bidirectional checking of parsed Lem expressions with covered patterns -/
@@ -99,16 +100,16 @@ def domains (R : Resolver M n) : (ps : List Surface.Pattern) → Option (Ty n) �
     let (ts, result) ← domains R ps rest
     return (Fin.cases a ts, result)
 
-/-- A single product pattern enforces linearity across all parameters. -/
-def params (p : Surface.Pattern) (ps : List Surface.Pattern) : Surface.Pattern :=
-  if ps.isEmpty then p else ⟨p.span, .tuple (p :: ps)⟩
-
-def resultType (R : Resolver M n) (go : Lower F n) (l : Locals n) (a : Ty n)
+def resultTypeWith (R : Resolver M n) (go : Surface.Pattern → Lower F n) (l : Locals n) (a : Ty n)
     (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) : Result (Ty n) := do
   if let some r := hint then return r
   let (src, rhs) :: _ := rows | reject span "expected a nonempty match"
   let ⟨p, _⟩ ← R.resolve l src a
-  return (← go (p.scope l) rhs none).1
+  return (← go src (p.scope l) rhs none).1
+
+def resultType (R : Resolver M n) (go : Lower F n) (l : Locals n) (a : Ty n)
+    (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) : Result (Ty n) :=
+  resultTypeWith R (fun _ => go) l a rows span hint
 
 def matchInput (R : Resolver M n) (go : Lower F n) (l : Locals n)
     (u : Typed F l) (rows : Rows) (span : Surface.Span) (hint : Option (Ty n)) :
@@ -139,13 +140,7 @@ def application (go : Lower F n) (l : Locals n) (f x : Surface.Expr)
 /-- A local pattern encloses only the continuation. A local function
 annotation belongs on the result, under the parameters. -/
 def localBinding (R : Resolver M n) (b : Surface.Binding Surface.Expr) : Surface.Pattern × Surface.Expr :=
-  let rhs := Elaboration.annotate b.annotation b.body
-  match b.head with
-  | .value p => (p, rhs)
-  | .function name ps =>
-    let id : Surface.Path := ⟨name, []⟩
-    if (R.head? id).isSome then (⟨name.span, .app id ps⟩, rhs)
-    else (⟨name.span, .app id []⟩, Elaboration.curry ps rhs)
+  localBindingWith (fun id => (R.head? id).isSome) b
 
 def Context.synth (C : Context (O := O) M n) : Nat → Lower F n
   | 0, _, e, _ => reject e.span "expression depth exhausted"

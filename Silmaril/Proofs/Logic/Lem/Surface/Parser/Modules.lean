@@ -27,27 +27,6 @@ private theorem allowed {op} (hf : moduleFragment ts = true) (h : SymbolAt ts i 
   obtain ⟨s,g,ht⟩ := h
   exact List.all_eq_true.mp hf _ (by simpa using Array.mem_of_getElem? ht)
 
-private theorem some_series {α} {test : P Bool} {p : P α} {item : Nat → α → Nat → Prop}
-    (ht : ∀ i, ∃ b, test.run ⟨ts,i⟩ = .ok (b,⟨ts,i⟩))
-    (hp : ∀ i x u, p.run ⟨ts,i⟩ = .ok (x,u) → u.tokens = ts ∧ item i x u.index)
-    {xs} (h : (someItems test p).run ⟨ts,i⟩ = .ok (xs,u)) :
-    u.tokens = ts ∧ xs ≠ [] ∧ Series Eq item i xs u.index := by
-  unfold someItems at h
-  obtain ⟨x,⟨tt,j⟩,hx,h⟩ := bind_inv h
-  obtain ⟨he,hg⟩ := hp _ _ _ hx
-  change tt = ts at he
-  subst tt
-  obtain ⟨ys,w,hw,h⟩ := bind_inv h
-  have hr i b u (h : test.run ⟨ts,i⟩ = .ok (b,u)) :
-      u.tokens = ts ∧ (if b then i = u.index else i = u.index) := by
-    obtain ⟨_,he⟩ := ht i
-    rw [he] at h
-    cases h
-    simp
-  obtain ⟨he,hs,_⟩ := many_series (sep := Eq) hr hp hw
-  cases h
-  exact ⟨he,by simp,.cons rfl hg hs⟩
-
 private theorem series_covers {α} {item : Nat → α → Nat → Prop}
     (hc : ∀ i x j, item i x j → ∃ s, Covers ts i j s)
     {xs} (h : Series Eq item i xs j) (hne : xs ≠ []) : ∃ s, Covers ts i j s := by
@@ -73,6 +52,10 @@ private theorem backend_sound {x} (h : backend.run ⟨ts,i⟩ = .ok (x,u)) :
     simp only [he,Option.getD_some] at h
     split at h <;> cases h
     exact ⟨rfl,⟨s,g,he⟩,rfl⟩
+
+private theorem backend_read {x} (h : BackendSyntax ts i x j) : Reads backend ts i x j := by
+  obtain ⟨⟨_,_,ht⟩,rfl⟩ := h
+  simp only [Reads,backend,run_bind_ok peek_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
 
 private theorem specName_sound {x a} (h : specName.run ⟨ts,i⟩ = .ok ((x,a),u)) :
     u.tokens = ts ∧ ∃ j k, NameSyntax ts i x j ∧ AsciiSyntax ts j a k ∧
@@ -145,10 +128,13 @@ private theorem modules_sound {act d} (hf : moduleFragment ts = true)
 theorem item_range {d} (h : ModuleItem ts i d j) : ∃ k, DeclRange ts i k j d.span := by
   cases h <;> exact ⟨_,‹DeclRange ..›⟩
 
-private theorem item_covers {d} (h : ModuleItem ts i d j) : ∃ s, Covers ts i j s := by
-  obtain ⟨k,hr,rfl | ⟨hs,rfl⟩⟩ := item_range h
+private theorem decl_covers {t} (h : ∃ k, DeclRange ts i k j t) : ∃ s, Covers ts i j s := by
+  obtain ⟨k,hr,rfl | ⟨hs,rfl⟩⟩ := h
   · exact ⟨_,hr⟩
   · exact ⟨_,covers_join hr (covers_one hs.choose_spec (by simp)) (Nat.le_refl _)⟩
+
+private theorem item_covers {d} (h : ModuleItem ts i d j) : ∃ s, Covers ts i j s :=
+  decl_covers (item_range h)
 
 private theorem ascii_le {x} (h : AsciiSyntax ts i x j) : i ≤ j := by
   cases h <;> omega
@@ -272,16 +258,19 @@ theorem eof_index {source : String} {s} (hs : Lexer.Stream 0 source.toList ts.to
 private theorem eof_test (k : Kind) (h : (k == .eof) = true) : k = .eof := by
   cases k <;> first | rfl | contradiction
 
-theorem file_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
-    (hf : moduleFragment ts = true) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
-    u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ModuleItem ts) i ds (ts.size-1) := by
+private theorem file_interval {item : Nat → Decl → Nat → Prop} {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (hc : ∀ i d j, item i d j → ∃ s, Covers ts i j s)
+    (hd : ∀ n i ds u, (declarations n).run ⟨ts,i⟩ = .ok (ds,u) →
+      u.tokens = ts ∧ ds ≠ [] ∧ Series Eq item i ds u.index)
+    (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq item i ds (ts.size-1) := by
   unfold file at h
   rw [run_bind_ok (show Reads remaining ts i (ts.size-i) i from rfl)] at h
   obtain ⟨xs,⟨tt,j⟩,hx,h⟩ := bind_inv h
-  obtain ⟨he,hne,hg⟩ := declarations_sound hf _ hx
+  obtain ⟨he,hne,hg⟩ := hd _ _ _ _ hx
   change tt = ts at he
   subst tt
-  obtain ⟨s,hc⟩ := series_covers (fun _ _ _ => item_covers) hg hne
+  obtain ⟨s,hc⟩ := series_covers hc hg hne
   have hj : j < ts.size := (hc.bounds hs).1
   simp only [run_bind_ok peek_run, Array.getElem?_eq_getElem hj, Option.getD_some] at h
   split at h <;> cases h
@@ -292,6 +281,12 @@ theorem file_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.
   have eq := eof_index hs ht
   subst j
   exact ⟨rfl,hne,hg⟩
+
+theorem file_sound {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (hf : moduleFragment ts = true) (h : file.run ⟨ts,i⟩ = .ok (ds,u)) :
+    u = ⟨ts,ts.size-1⟩ ∧ ds ≠ [] ∧ Series Eq (ModuleItem ts) i ds (ts.size-1) :=
+  file_interval hs (fun _ _ _ => item_covers)
+    (fun n _ _ _ => declarations_sound hf n) h
 
 private theorem file_nonempty {ds} (h : file.run ⟨ts,i⟩ = .ok (ds,u)) : ds ≠ [] := by
   unfold file at h
@@ -347,34 +342,50 @@ theorem covers_before {source : String} {s t k l} (hs : Lexer.Stream 0 source.to
 private theorem range_le {k s} (h : DeclRange ts i j k s) : j ≤ k := by
   rcases h.2 with rfl | ⟨_,rfl⟩ <;> omega
 
-private theorem block_le {ds} (h : Series Eq (ModuleItem ts) i ds j) : i ≤ j := by
+section SourceOrder
+variable {item : Nat → Decl → Nat → Prop}
+variable (range : ∀ i d j, item i d j → ∃ k, DeclRange ts i k j d.span)
+include range
+
+private theorem range_block_le {ds} (h : Series Eq item i ds j) : i ≤ j := by
   induction h with
   | nil => exact Nat.le_refl _
-  | cons he hd _ ih => have := (item_covers hd).choose_spec.1; omega
+  | cons he hd _ ih => have := (decl_covers (range _ _ _ hd)).choose_spec.1; omega
 
-theorem block_member {ds d} (h : Series Eq (ModuleItem ts) i ds j) (hm : d ∈ ds) :
-    ∃ a b, i ≤ a ∧ b ≤ j ∧ ModuleItem ts a d b := by
+private theorem range_member {ds d} (h : Series Eq item i ds j) (hm : d ∈ ds) :
+    ∃ a b, i ≤ a ∧ b ≤ j ∧ item a d b := by
   induction h with
   | nil => simp at hm
   | cons he hd h ih =>
     cases he
     rcases List.mem_cons.mp hm with rfl | hm
-    · exact ⟨_,_,Nat.le_refl _,block_le h,hd⟩
+    · exact ⟨_,_,Nat.le_refl _,range_block_le range h,hd⟩
     · obtain ⟨a,b,ha,hb,hg⟩ := ih hm
-      have hi := (item_covers hd).choose_spec.1
+      have hi := (decl_covers (range _ _ _ hd)).choose_spec.1
       exact ⟨a,b,by omega,hb,hg⟩
 
-theorem block_ordered {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
-    (h : Series Eq (ModuleItem ts) i ds j) :
+private theorem range_ordered {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : Series Eq item i ds j) :
     ds.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) := by
   induction h with
   | nil => simp
   | cons _ hd h ih =>
     refine .cons ?_ ih
     intro e he
-    obtain ⟨a,b,ha,_,he'⟩ := block_member h he
-    obtain ⟨_,hd⟩ := item_range hd
-    obtain ⟨_,he'⟩ := item_range he'
+    obtain ⟨a,b,ha,_,he'⟩ := range_member range h he
+    obtain ⟨_,hd⟩ := range _ _ _ hd
+    obtain ⟨_,he'⟩ := range _ _ _ he'
     exact covers_before hs hd.1 he'.1 (Nat.le_trans (range_le hd) ha)
+
+end SourceOrder
+
+theorem block_member {ds d} (h : Series Eq (ModuleItem ts) i ds j) (hm : d ∈ ds) :
+    ∃ a b, i ≤ a ∧ b ≤ j ∧ ModuleItem ts a d b :=
+  range_member (fun _ _ _ => item_range) h hm
+
+theorem block_ordered {source : String} {ds} (hs : Lexer.Stream 0 source.toList ts.toList)
+    (h : Series Eq (ModuleItem ts) i ds j) :
+    ds.Pairwise (fun d e => d.span.stop.offset ≤ e.span.start.offset) :=
+  range_ordered (fun _ _ _ => item_range) hs h
 
 end Silmaril.Proofs.Logic.Lem.Surface.Parser

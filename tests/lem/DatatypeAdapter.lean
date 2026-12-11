@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Standard.Defs
+meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Numeric.Vector.Defs
 import Silmaril.Logic.Lem.Datatype.Adapter.Patterns
 import Silmaril.Logic.Lem.Core.Library.Thms
@@ -96,6 +98,49 @@ let plain (s : C.capitalized_ident) = names (C.CD_nullary (C.CN_id s))
 let multiple (s : C.capitalized_ident) = names (C.CD_nary (C.CN_id s) [C.TE_any])
 "
 
+/-- Exercise the two edges of the unequal-arity group and then call the
+function from the stored payload. The injected numeral has type nat. -/
+private def indexed (input : String) : Check (List Bool) := do
+  let fs ← parseSources [("schema.lem", input), ("use.lem", "
+    open import Schema
+    val tree : v bool bool bool
+    let tree = L (M (fun b -> b) (J 7))
+    assert test : match tree with
+      | J _ -> false
+      | K _ -> false
+      | L (M f (J _)) -> f true
+      | L _ -> false
+    end")]
+  (Datatype.Adapter.prepare .hol .unit fs).bind fun p =>
+    let hooks := ((p.withPatterns .hol).combine (numbers p.types) rfl).hooks
+    (linkFilesWith _ p.types hooks fs).map fun b => b.claims.map Claim.run
+
+/-- Link the pinned Maybe declaration and representation directives, and
+the binary tree from the class tests. Only the recursive client is new. -/
+private def wrapped (root : String) : IO Unit := do
+  let range (name : String) (start count : Nat) := do
+    let src ← IO.FS.readFile (root ++ "/" ++ name)
+    pure (String.intercalate "\n" (((src.splitOn "\n").drop (start - 1)).take count))
+  let maybe ← range "library/maybe.lem" 15 18
+  let tree ← range "tests/ident_backend/classes.lem" 15 3
+  let deps := [("maybe.lem", maybe), ("classes.lem", tree)]
+  let body := "open import Maybe Classes
+    type expr = Roll of maybe (bintree expr)
+    let empty = Roll Nothing
+    let one = Roll (Just (Leaf empty))
+    let two = Roll (Just (Node (Leaf empty) (Leaf one)))
+    assert ordered : match two with
+    | Roll (Just (Node (Leaf (Roll Nothing)) (Leaf (Roll (Just _))))) -> true
+    | _ -> false end
+    assert reverse : match two with
+    | Roll (Just (Node (Leaf (Roll (Just _))) (Leaf (Roll Nothing)))) -> true
+    | _ -> false end"
+  for t in [Surface.Target.hol, .isabelle] do
+    let flags ← IO.ofExcept ((Standard.linkSources t (("expr.lem", body) :: deps)).map
+      (fun d => d.development.claims.map Claim.run))
+    unless flags == [true, false] do throw (IO.userError "incorrect nested wrapper order")
+  IO.println "Pinned Maybe and bintree with a nested recursive client on both profiles"
+
 public def main (args : List String) : IO Unit := do
   let [root] := args | throw (IO.userError "expected a pinned Lem source tree")
   let basic ← IO.FS.readFile (root ++ "/tests/ident_backend/basic_typedefs.lem")
@@ -111,3 +156,9 @@ public def main (args : List String) : IO Unit := do
   unless data == (81, [true, false, true, false, true], [4, 5, 2, 2, 2, 2], [["plain"], ["multiple"]]) do
     throw (IO.userError s!"unexpected adapter observations {repr data}")
   IO.println "81 linked groups, 11 record observations, 2 OCaml Light match branches"
+  let coq ← IO.FS.readFile (root ++ "/tests/backends/coq_test.lem")
+  let group := String.intercalate "\n" (((coq.splitOn "\n").drop 53).take 6)
+  let xs ← IO.ofExcept (indexed group)
+  unless xs == [true] do throw (IO.userError "wrong constructor or payload in mutual v/w")
+  IO.println "1 additional indexed group, nested match and function payload"
+  wrapped root

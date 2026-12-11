@@ -14,11 +14,11 @@ open Surface (File)
 variable {t : Surface.Target} {xs ys order : List File}
 
 /-- The actual checking order, including the tie-breaker, follows from a successful run. -/
-theorem linkFiles_schedule {d : Σ p : Prepared t, DevelopmentWith p.rules p.types xs}
-    (ok : Standard.linkFiles t xs = .ok d) : Schedule [] xs d.2.order :=
+theorem linkFiles_schedule {full rr profile} {d : Σ p : Prepared t, DevelopmentWith p.rules p.types xs}
+    (ok : Standard.linkFiles t xs full rr profile = .ok d) : Schedule [] xs d.2.order :=
   Scheduling.Proofs.standard_order ok
 
-theorem linkSources_schedule {ss} {d : Linked t ss} (ok : Standard.linkSources t ss = .ok d) :
+theorem linkSources_schedule {full rr profile} {ss} {d : Linked t ss} (ok : Standard.linkSources t ss full rr profile = .ok d) :
     Schedule [] d.source.inputs d.development.order :=
   Scheduling.Proofs.sources_order ok
 
@@ -36,17 +36,21 @@ theorem linkFiles_classify {plan : Prepared t} (s : Schedule [] xs order)
 theorem wordSize_perm (names : (xs.map moduleName).Nodup) (p : xs.Perm ys) :
     wordSize xs = wordSize ys := Scheduling.Proofs.wordSize_perm names p
 
-/-- Witness layouts are collected in input order. The datatype pass uses
-the same scheduler as the value linker. -/
+/-- The witness pass sees the same lexical prefixes in the same checking order. -/
+theorem layouts_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order) :
+    Layouts.prepare t xs = Layouts.prepare t ys :=
+  Scheduling.Proofs.layouts_eq s s'
+
+/-- The common schedule determines the complete preparation result. -/
 theorem prepare_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order)
-    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) :
+    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys := layouts_eq_of_schedule s s') :
     Standard.prepare t xs = Standard.prepare t ys :=
   Scheduling.Proofs.prepare_eq s s' witnesses
 
 /-- Equality includes the carrier plan, global symbols, jobs, claims and
 runtime, even for policies with overlapping instances. -/
 theorem linkFiles_eq_of_schedule (s : Schedule [] xs order) (s' : Schedule [] ys order)
-    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) :
+    (witnesses : Layouts.prepare t xs = Layouts.prepare t ys := layouts_eq_of_schedule s s') :
     Standard.linkFiles t xs = (Standard.linkFiles t ys).map
       (fun d => ⟨d.1, Build.reindex (s.perm.trans s'.perm.symm) d.2⟩) :=
   Scheduling.Proofs.standard_eq s s' witnesses (s.perm.trans s'.perm.symm)

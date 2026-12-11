@@ -39,14 +39,18 @@ theorem helper_mono (a b : Int) (h : a < b) (xs : List UInt8) :
     · rw [ofChar, ofChar, ite_eq_left hd, ite_eq_left hd]; omega
     · rw [ofChar, ofChar, ite_eq_right hd, ite_eq_right hd]; omega
 
-theorem helper_zero (xs : List UInt8) :
-    helper 0 xs ≤ (toNum xs.reverse : Int) ∧
-      (helper 0 xs = (toNum xs.reverse : Int) ↔ ∀ c ∈ xs, Digit c ∨ unhex c % 10 = 0) := by
+/-- Outside the digit range all discrepancies have the same sign. Inside
+the range equality forces equality of the units digits modulo ten. -/
+theorem helper_agrees (z : Int) (xs : List UInt8) :
+    (z < 0 → helper z xs ≤ (toNum xs.reverse : Int)) ∧
+    (9 < z → (toNum xs.reverse : Int) ≤ helper z xs) ∧
+    (helper z xs = (toNum xs.reverse : Int) ↔
+      ∀ c ∈ xs, Digit c ∨ ((unhex c % 10 : Nat) : Int) = z) := by
   induction xs with
   | nil => simp [helper, toNum]
   | cons c xs ih =>
-    simp only [List.forall_mem_cons, ← ih.2]
-    rw [append_digit, show helper 0 (c :: xs) = ofChar 0 c + 10 * helper 0 xs from rfl]
+    simp only [List.forall_mem_cons, ← ih.2.2]
+    rw [append_digit, show helper z (c :: xs) = ofChar z c + 10 * helper z xs from rfl]
     by_cases hd : Digit c
     · rw [digit_value _ hd]; omega
     · rw [ofChar, ite_eq_right hd]; omega
@@ -64,5 +68,28 @@ theorem decimal_iff (s : List UInt8) :
   · intro h z
     unfold Decimal.isabelle Decimal.hol
     rw [helper_digits z (by simpa only [List.mem_reverse] using h), List.reverse_reverse]
+
+theorem fixed_iff (z : Int) (s : List UInt8) :
+    Decimal.isabelle z s = Decimal.hol s ↔ ∀ c ∈ magnitude s, Digit c ∨ ((unhex c % 10 : Nat) : Int) = z := by
+  unfold Decimal.isabelle Decimal.hol
+  rw [signed_inj]
+  simpa only [List.reverse_reverse, List.mem_reverse] using (helper_agrees z (magnitude s).reverse).2.2
+
+theorem possible_iff (s : List UInt8) :
+    (∃ z, Decimal.isabelle z s = Decimal.hol s) ↔ ∀ a ∈ magnitude s, ∀ b ∈ magnitude s,
+      ¬ Digit a → ¬ Digit b → unhex a % 10 = unhex b % 10 := by
+  constructor
+  · rintro ⟨z, h⟩ a ha b hb na nb
+    have hf := (fixed_iff z s).mp h
+    exact Int.ofNat.inj (((hf a ha).resolve_left na).trans ((hf b hb).resolve_left nb).symm)
+  · intro h
+    by_cases hd : ∀ c ∈ magnitude s, Digit c
+    · exact ⟨0, (decimal_iff s).mpr hd 0⟩
+    · simp only [Classical.not_forall] at hd
+      obtain ⟨c, hc, hn⟩ := hd
+      refine ⟨(unhex c % 10 : Nat), (fixed_iff _ s).mpr fun a ha => ?_⟩
+      by_cases valid : Digit a
+      · exact .inl valid
+      · exact .inr (congrArg Int.ofNat (h a ha c hc valid hn))
 
 end Silmaril.Logic.Lem.Library.Numbers.Proofs

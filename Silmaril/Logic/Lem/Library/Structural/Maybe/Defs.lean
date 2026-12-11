@@ -48,14 +48,15 @@ def allocated : Datatype.Group (header old) := header_eq ▸ family.schema.group
 
 theorem profile : allocated = group old := shape_injective (by lem_rfl)
 
-def check : Checked base (header old) (group old) := ⟨family, family_eq, header_eq, profile⟩
+def check : Checked base (header old) (group old) :=
+  ⟨family, family_eq, by lem_rfl, header_eq, profile⟩
 
 variable {D : TypeModel} (h : (group old).Realizes D)
 
 def dev := files.link _ D ((check.plan h).withPatterns .hol).hooks (by lem_rfl)
 
 def args (k : Nat) (i : Fin 1) : Ty (k+1) :=
-  (([.param 0] : List (Numeric.Ty (k+1) 0)).get i).erase Fin.elim0
+  (Datatype.Template.arguments ([.param 0] : List (Numeric.Ty (k+1) 0)) i).erase Fin.elim0
 
 def nominal (k : Nat) : Ty (k+1) := .named Maybe.head sizes (args k)
 

@@ -25,12 +25,22 @@ theorem agrees_iff (s : List UInt8) :
     (∀ z, isabelle z s = hol s) ↔ ∀ c ∈ magnitude s, Digit c :=
   Proofs.decimal_iff s
 
+/-- Exact agreement at any specified failure value. All invalid bytes
+must contribute that same decimal residue. -/
+theorem fixed_iff (z : Int) (s : List UInt8) :
+    isabelle z s = hol s ↔ ∀ c ∈ magnitude s, Digit c ∨ ((unhex c % 10 : Nat) : Int) = z :=
+  Proofs.fixed_iff z s
+
+/-- Some choice works exactly when all invalid bytes have the same residue. -/
+theorem possible_iff (s : List UInt8) :
+    (∃ z, isabelle z s = hol s) ↔ ∀ a ∈ magnitude s, ∀ b ∈ magnitude s,
+      ¬ Digit a → ¬ Digit b → unhex a % 10 = unhex b % 10 :=
+  Proofs.possible_iff s
+
 /-- The scalar interpretation uses the integer point at a failed match.
 Some malformed strings agree accidentally, for example "a" and "?". -/
 theorem scalar_iff (s : List UInt8) :
     isabelle 0 s = hol s ↔ ∀ c ∈ magnitude s, Digit c ∨ unhex c % 10 = 0 := by
-  unfold isabelle hol
-  rw [Proofs.signed_inj]
-  simpa only [List.reverse_reverse, List.mem_reverse] using (Proofs.helper_zero (magnitude s).reverse).2
+  simpa only [Int.natCast_eq_zero] using fixed_iff 0 s
 
 end Silmaril.Logic.Lem.Library.Numbers.Decimal

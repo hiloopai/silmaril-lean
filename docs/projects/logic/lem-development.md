@@ -1,7 +1,9 @@
 # Defined Lem developments
 
 Use [`Silmaril.Logic.Lem.Development`](../../../Silmaril/Logic/Lem/Development.lean)
-to reason about assertions in a linked environment. In [Core](lem-core.md), a
+to reason about assertions in a linked environment. The [whole-link tutorial](lem-link-equations.md)
+compiles defining equations and all selected claims and gives the exact input
+test for an independently supplied target model. In [Core](lem-core.md), a
 model can assign independent meanings to all the declared symbols. In a
 development, the equation of each ordinary definition constrains that
 assignment. For example, over an open import the following file has a
@@ -138,6 +140,17 @@ apply to the actual `d.development.files.extension` of a standard client.
   a final model satisfying all premises and falsifying the goal.
   Separate successful expansions for different premises do not suffice.
 
+For batches specified independently of the old symbol values,
+`freshReference` fixes the new tables and the preceding carriers
+at each installation. By `fresh_bijective`, a starting contract on
+the prepared carriers gives unique expansion even if the old symbols
+vary. This is an opt-in contract for **lowered** interpretations.
+If a reference was computed from a particular preceding runtime,
+using it at another interpretation requires separate validation of the
+source rule. For example, a recursive group can require a different
+solution when an imported function changes. Use its clause relation
+to express that dependency.
+
 In the [mixed example](../../../Silmaril/Logic/Lem/Development/Examples/Mixed/Thms.lean),
 the first installation admits any Boolean function for `A.input`.
 An ordinary definition makes `B.f` call it. The last installation
@@ -208,6 +221,41 @@ this instance occurs twice and there are no opaque types to represent.
 For the refutation of `Client.no`, `native_of_valid` needs only admission
 of the designated runtime. This weaker check works even with pinned batches.
 
+### When a sentence avoids an installed batch
+
+Try [`eliminate? e p`](../../../Silmaril/Logic/Lem/Development/Elimination/Defs.lean)
+on each final assertion. At an ordinary definition it uses the same
+substitution as `eliminate`. At a primitive batch it invokes
+[`Recursion.Reify.oldTerm`](../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean).
+By `eliminate?_install`, that step succeeds exactly when the term,
+including its binders and type arguments, comes from the old fragment.
+Failure is syntactic. For instance, the mixed example's valid
+assertion about `B.f` still mentions `A.input` after substitution.
+
+The [transfer theorems](../../../Silmaril/Logic/Lem/Development/Elimination/Thms.lean)
+give the following guarantees.
+
+* `eliminate?_iff` identifies truth in each admitted final model
+  with truth of the residual in its reduct. By `eliminate?_append`,
+  project through the suffix first, then through the prefix.
+* `entails_eliminate?` applies when the goal and **all** premises
+  successfully project. The resulting consequence is equivalent in
+  the initial room with contract `reachable P e C`. This retains
+  the original laws and admits exactly the reduct image. A proof
+  over all initial models also suffices. In the reverse direction
+  the initial models lost during linking may falsify the consequence.
+* For a named claim, `native_eliminate?` identifies its runtime result
+  with truth of the residual at the initial runtime.
+  `valid_of_eliminate?` lifts a native proof given representation
+  of the residual instances at each reachable import.
+  `native_of_eliminate?` reflects validity if the initial runtime
+  has some admitted continuation, even if the final runtime is excluded.
+
+Projection is partial, so the reverse graph corridor still requires a
+history with no installations. In that case `eliminate?_eq` identifies
+the two operations. For other sentences use the full model criterion
+`entails_iff_no_countermodel`.
+
 ## Recursive installations
 
 For an [accepted source group](lem-recursion.md), `q.checked` checks
@@ -223,6 +271,29 @@ the unique solution over each admitted import with the executable
 `q.expand`. By `accepted_bijective`, this **relational** step reflects
 old consequences even for open imports. The default pinned policy
 still requires the designated preceding runtime.
+
+The [ranked tail-call checker](lem-recursion.md#a-changing-accumulator-and-a-quotient)
+uses the designated division and guard. Changing an import can invalidate
+that rank. For any group, the opt-in primitive relation
+[`totalSolutions`](../../../Silmaril/Logic/Lem/Development/Recursive/Total.lean)
+requires totality of the least partial graph at every type assignment
+and satisfaction of the equations by the actual table.
+`totalSolutions_image` gives the exact reduct image. Each admitted old
+interpretation with total evaluation has one expansion, given by
+`Group.extend`. Every other interpretation has none.
+
+For a checked tail call,
+[`Origin.totalEmbedding`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Coverage.lean)
+applies this relation at the named installation.
+`Origin.total_surjective_iff` tests coverage by existence of a natural
+rank at every assignment in each admitted old interpretation.
+Under that condition `total_bijective` gives unique expansion and
+`Embedding.conservative` reflects consequences over the old vocabulary.
+When the old contract admits the preceding runtime, `total_runtime`
+supplies a model witnessing consistency even without full coverage.
+`total_portable` recovers the least solution and three target witnesses
+from any admitted later model. This uses the existing development rooms.
+Further installation obligations can narrow the composite reduct image.
 
 The reified clause equations use the generated builtins. To recover
 the equations of the [original source bodies](../../../Silmaril/Logic/Lem/Recursion/Source/Defs.lean)
@@ -313,6 +384,13 @@ reuse the named files from the [shallow client](../../../Silmaril/Logic/Lem/Shal
   `flags_models` gives the exact final model class for any initial
   contract with this pinned batch. A native proof of `Flags.ready`
   validates the translated assertion in the restricted HOL room.
+  `ready_projects` shows that the definitions in this claim reduce
+  to 17 polymorphic import occurrences. The fresh flag operations
+  are absent. `flagsContract` uses `matchingSlots` at these occurrences
+  on the prepared carriers. `open_ready` proves validity under **any**
+  installation policy on this contract. For `freshReference`,
+  `flags_expansion` gives unique expansion of every admitted import,
+  including the initial runtime by `matchingSlots_self`.
   `Linked.named_targets` takes a proved lookup in the runtime results
   and covers the HOL4 and Isabelle/HOL rooms at `Linked.signature`.
 

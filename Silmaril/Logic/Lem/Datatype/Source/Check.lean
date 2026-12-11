@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Defs
+public import Silmaril.Logic.Lem.Datatype.Source.FullSet.Defs
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
 public import Silmaril.Logic.Lem.Datatype.Thms
 
@@ -20,16 +21,19 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     | reject span s!"duplicate type {x}"
   let .isTrue ps := (inferInstance : Decidable (p.types.Nodup ∧ p.lengths.Nodup))
     | reject span s!"duplicate parameter in {x}"
-  let fresh : Fresh path E d := ⟨unused, ps.1, ps.2⟩
-  if let some (key, _) := d.nameSection then
-    if key.val != "name" then reject key.span "expected a name restriction"
+  let .isTrue names := (inferInstance : Decidable (SupportedSection d)) | do
+    if let some (key, _) := d.nameSection then
+      if key.val != "name" then reject key.span "expected a name restriction"
+    if d.body matches .abbrev _ then reject span "name restriction on a type abbreviation"
+    reject span "unsupported variable name restriction"
+  let fresh : Fresh path E d := ⟨unused, ps.1, ps.2, names⟩
   let nominal := E.bind path x (p.nominal path x)
   match e : d.body with
   | .opaque => return ⟨E.external path x p, .opaque fresh e⟩
   | .abbrev rhs =>
-    if d.nameSection.isSome then reject span "name restriction on a type abbreviation"
     let ⟨t, ht⟩ ← lowerType E p rhs
-    return ⟨E.bind path x ⟨p, t⟩, .abbrev fresh e ht⟩
+    let ⟨k, hk⟩ ← freeze rhs t ht
+    return ⟨E.bind path x ⟨p, t, k⟩, .abbrev fresh e ht hk⟩
   | .record fs =>
     let all := keys path fs ++ E.fields
     if fs.isEmpty then reject span s!"empty fields in {x}"
@@ -41,7 +45,8 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     if unique : all.Nodup then return ⟨{ nominal with ctors := all }, .variant fresh e unique⟩
     else reject span s!"duplicate constructors in {x}"
 
-private def declareAll (path : Key) (E : Env) :
+/-- Check the shared lexical declarations before inspecting any inductive fields. -/
+def declareAll (path : Key) (E : Env) :
     (ds : List Surface.TypeDef) → Check {F // DeclaresAll path E ds F}
   | [] => .ok ⟨E, .nil⟩
   | d :: ds => do
@@ -55,7 +60,9 @@ def lowerField (E : Env) (h : Aligned H p) (x : Surface.Ty) :
     Check {s // FieldOf E h x s} := do
   let ⟨t, ht⟩ ← lowerType E p x
   let some ⟨s, hs⟩ := Field.classify H (h.cast t)
-    | reject x.span "unsupported recursive occurrence or undeclared external operator"
+    | reject x.span (if one : H.names.length = 1 then
+        FullSet.diagnostic (H.self Adapter.anchor ⟨0, by omega⟩) ((h.cast t).erase Adapter.anchor)
+      else FullSet.unsupported)
   return ⟨s, t, ht, hs⟩
 
 private def layout (E : Env) (h : Aligned H p) (xs : List Surface.Ty) :

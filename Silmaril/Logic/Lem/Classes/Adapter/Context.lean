@@ -15,17 +15,50 @@ or shadowing. Factories are ordered by registration, newest first. -/
 structure Context where
   methods : List (Key × (Σ c : Class, c.Field)) := []
   qualified : List (Key × Qualified) := []
+  typeOnly : List (Key × Qualified) := []
+  inferred : List (Key × Elaboration.Shape.Binding) := []
   factories : List (Key × Profile) := []
   inactive : List (Key × (Σ c : Class, c.Field)) := []
   erased : List Class := []
+  selections : List (Σ c : Class, List c.Field) := []
   replacements : List (Key × Key) := []
 
 /-- A class with no methods on the target still identifies a distinct
 constraint. Its dictionary has only the ordinary empty Boolean tail. -/
 def emptyClass (c : Class) : Class := { c with methods := [] }
 
+/-- The source class retains every field. Dictionary slots list only
+the selected original indices, in declaration order. -/
+def restrictClass (c : Class) (is : List c.Field) : Class :=
+  {c with methods := is.map c.methods.get}
+
+def sourceField (c : Class) (is : List c.Field) (j : (restrictClass c is).Field) : c.Field :=
+  is[j.val]'(by simpa [restrictClass] using j.isLt)
+
+theorem restrictClass_get (c : Class) (is : List c.Field) (j : (restrictClass c is).Field) :
+    (restrictClass c is).methods.get j = c.methods.get (sourceField c is j) := by
+  change (is.map c.methods.get)[j.val]'j.isLt = _
+  exact List.getElem_map _
+
+/-- Keep the original descriptor in the common case where every
+method is active. A proper nonempty selection needs reindexing. -/
+def properSelection (c : Class) (is : List c.Field) : Bool :=
+  !is.isEmpty && is.length < c.methods.length
+
+def targetClass (c : Class) (is : List c.Field) : Class :=
+  if is.isEmpty then emptyClass c else if properSelection c is then restrictClass c is else c
+
+def otherFields (c : Class) (is : List c.Field) := (List.finRange c.methods.length).filter (!is.contains ·)
+
+def Context.selection? (ctx : Context) (c : Class) : Option (List c.Field) :=
+  ctx.selections.findSome? fun ⟨d, is⟩ =>
+    if h : d = c then some (is.map (Fin.cast (congrArg (fun k => k.methods.length) h))) else none
+
 def Context.carrierClass (ctx : Context) (c : Class) : Class :=
-  if ctx.erased.contains c then emptyClass c else c
+  if ctx.erased.contains c then emptyClass c else
+  match ctx.selection? c with
+  | some is => restrictClass c is
+  | none => c
 
 def Context.preferred (ctx : Context) (k : Key) : Key :=
   (ctx.replacements.lookup k).getD k

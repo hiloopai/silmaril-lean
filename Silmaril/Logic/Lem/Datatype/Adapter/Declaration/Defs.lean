@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Scope
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Indexed
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Nested
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Family
 
 /-! # Independent obligations at a datatype declaration -/
@@ -22,9 +23,6 @@ variable {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
 theorem Allocation.realizes (a : Allocation P s ds) : a.batch.group.Realizes P.types := by
   change (schema a.batch).group.Realizes P.types
   rw [a.same]; exact P.realizes _ a.allocated
-
-/-- An ordinary entry has no length slots and hence only one instance. -/
-def anchor {k : Nat} : Sizes k := fun _ => 0
 
 variable {H : Header} {G : Group H}
 
@@ -50,12 +48,41 @@ def ExposesFamily (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag 
 def Exports (v : Frame) (h : G.Realizes v.types) (i : H.Index) (c : G.Tag i) (x : String) : Prop :=
   if H.lengths = 0 then Exposes v h i c x else ExposesFamily v h i c x
 
+/-- The lexical part of either elaboration, including aliases and opaque heads. -/
+structure Lexical (s : Scope) (ds : List Surface.TypeDef) where
+  before : Source.Env
+  scope : Source.Env
+  declared : Source.DeclaresAll s.path (environment before s.visible ds) ds scope
+
+inductive Assigned (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) where
+  | regular (a : Allocation P s ds)
+  | indexed (a : IndexedAllocation P s ds)
+  | nested (a : NestedAllocation P s ds)
+
+def Assigned.batch : Assigned P s ds → Lexical s ds
+  | .regular a => ⟨a.family.before, a.batch.scope, a.batch.declared⟩
+  | .indexed a => ⟨a.family.before, a.batch.scope, a.batch.declared⟩
+  | .nested a => ⟨a.family.before, a.original.scope, by
+      have h := a.original.declared
+      exact Eq.mp (congrArg (fun ds => Source.DeclaresAll s.path
+        (environment a.family.before s.visible ds) ds a.original.scope) a.one.symm) h⟩
+
+def Assigned.pub : Assigned P s ds → Publication
+  | .regular a => publication a.batch
+  | .indexed a => indexedPublication a.batch
+  | .nested a => typePublication s.path a.original.scope ds (constructorNames ds) []
+
+def Assigned.Meaning (v : Frame) : Assigned P s ds → Prop
+  | .regular a => ∃ h : a.batch.group.Realizes v.types,
+      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v h i c x
+  | .indexed a => ∃ h : a.batch.labels.Realizes v.types,
+      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Mixed.Exports v h i c x
+  | .nested a => Nested.Link.Exposes v a.original
+
 def Declaration (P : Prepared) (w : Frame) (s : Scope) (d : Surface.Decl)
     (pub : Publication) (v : Frame) : Prop :=
   w.types = P.types ∧ v.types = w.types ∧
-  ∃ ds, d.val = .types ds ∧ ∃ a : Allocation P s ds,
-    pub = publication a.batch ∧ ∃ h : a.batch.group.Realizes v.types,
-      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v h i c x
+  ∃ ds, d.val = .types ds ∧ ∃ a : Assigned P s ds, pub = a.pub ∧ a.Meaning v
 
 /-- For this type group, a shared policy must imply the datatype
 rule on both channels. Other jobs may use completely different rules. -/
@@ -67,9 +94,7 @@ def Governed (P : Prepared) (r : Rules) (ds : List Surface.TypeDef) : Prop :=
 /-- A checked allocation in the lexical block and the advertised meanings
 of every constructor in the final runtime. -/
 def Declared (P : Prepared) (v : World) (path : Key) (ds : List Surface.TypeDef) : Prop :=
-  ∃ s, s.path = path ∧ ∃ a : Allocation P s ds, (publication a.batch).valid s ∧
-    ∃ h : a.batch.group.Realizes v.types,
-      ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v.frame h i c x
+  ∃ s, s.path = path ∧ ∃ a : Assigned P s ds, a.pub.valid s ∧ a.Meaning v.frame
 
 /-- Distinct exported identities also stay distinct as Core symbols. -/
 def named (G : Group H) : Fragment := ⟨fun t => Key × G.Sym t⟩

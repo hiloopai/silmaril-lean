@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Structural.Printers
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # Retain selected library representations as checked foreign sites -/
 
@@ -19,9 +20,11 @@ def allocated? (p : Datatype.Adapter.Prepared) (v : Option Variant) : Option (PL
 
 def Site.Typed (w : Frame) : Site → Prop
   | .term k p => (w.lookup k).map Sigma.fst = some p.scheme
+  | .comparison r => r.typed w
   | _ => True
 
 instance (w : Frame) (site : Site) : Decidable (site.Typed w) := by
+  letI := Library.Adapter.sameScheme
   cases site <;> unfold Site.Typed <;> infer_instance
 
 def siteKind : Surface.DeclNode → Bool

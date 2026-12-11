@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Generated.Meaning
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Keys.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Check
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
 /-! # Standard file compiler policy for inductive declarations -/
@@ -17,20 +20,103 @@ def Types.inScope (ns : Elaboration.Namespace) : Types :=
 
 namespace Adapter
 
+mutual
+
 /-- Include canonical keys below qualified imports and aliases too. -/
-def earlier : Elaboration.Namespace → List Key
+def relationKeys (withWitness : Bool) : Elaboration.Namespace → List Key
   | .table _ _ ms info =>
     (info.sources.filterMap fun (k, d) =>
       match d with
-      | .relations _ rs _ => if rs.any (fun r => k.getLast? == some r.name.val) then some k else none
+      | .relations _ rs _ => if rs.any (fun r =>
+          k.getLast? == some r.name.val && (!withWitness || r.witness.isSome)) then some k else none
       | _ => none) ++
-      ms.flatMap fun m => earlier m.2
-decreasing_by
-  have h := List.sizeOf_lt_of_mem ‹m ∈ ms›
-  rcases m with ⟨x, ns⟩; change 1 + sizeOf x + sizeOf ns < sizeOf ms at h; simp_wf; omega
+      moduleKeys withWitness ms
+
+def moduleKeys (withWitness : Bool) : List (String × Elaboration.Namespace) → List Key
+  | [] => []
+  | (_, ns) :: ms => relationKeys withWitness ns ++ moduleKeys withWitness ms
+
+end
+
+abbrev earlier := relationKeys false
+abbrev earlierModules := moduleKeys false
+
+theorem earlierModules_eq (ms : List (String × Elaboration.Namespace)) :
+    earlierModules ms = ms.flatMap (fun m => earlier m.2) := by
+  induction ms with
+  | nil => rfl
+  | cons x xs ih => cases x; simp [earlierModules, moduleKeys, earlier] at *; assumption
 
 def environment (s : Scope) : Environment :=
-  {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible}
+  {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible,
+   witnessed := relationKeys true s.visible}
+
+/-- A result key is justified by the original header in the declaring
+scope. Its erasure must equal the ordered checker carrier. -/
+structure CheckerKey (s : Scope) (r : Surface.Relation) where
+  name : Surface.Name
+  check : r.check = some name
+  wit : Surface.Name
+  witness : r.witness = some wit
+  args : Telescope 0
+  header : Header (environment s) [] r args
+  pred : TupleShape.Key (Binders.predTy args.types)
+  source : Elaboration.Shape.TypeOf s.visible [] r.scheme.body.val pred.val
+  key : TupleShape.Key ((named s.path wit.val).arr (maybeTy (bundleTy args.types)))
+  result : key.val = (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
+
+def CheckerKey.binding {s r} (k : CheckerKey s r) : String × Elaboration.Shape.Binding :=
+  (k.name.val, ⟨⟨0, _⟩, k.key⟩)
+
+def checkerKey? (s : Scope) (r : Surface.Relation) : Option (CheckerKey s r) :=
+  match hc : r.check, hw : r.witness with
+  | some name, some wit => do
+    let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 [] r).toOption
+    let a := (named s.path wit.val).arr (maybeTy (bundleTy t.types))
+    if TupleShape.clear a then none else do
+      let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible [] 256 r.scheme.body (Binders.predTy t.types)
+      let b := (named s.path wit.val).arr (maybeTy (checkerPayload (domains pred.val)))
+      let ⟨key, eq⟩ ← Elaboration.Shape.pack (R := (· = b)) a b rfl
+      return ⟨name, hc, wit, hw, t, h, pred, src, key, eq⟩
+  | _, _ => none
+
+/-- The source key of a requested function. The original mode selects
+input and output positions in the original relation header. -/
+structure FunctionKey (s : Scope) (r : Surface.Relation) (j : Fin r.functions.length) where
+  args : Telescope 0
+  header : Header (environment s) [] r args
+  pred : TupleShape.Key (Binders.predTy args.types)
+  source : Elaboration.Shape.TypeOf s.visible [] r.scheme.body.val pred.val
+  arity : args.arity = (domains pred.val).length
+  mode : Generation.Mode args.arity
+  request : SpecifiesMode (r.witness.map (·.val)) (r.functions.get j).2.val mode
+  witness : mode.witness = true → r.witness.isSome
+  key : TupleShape.Key (modeCarrier mode args.types (named s.path (r.witness.map (·.val) |>.getD "")))
+  shape : key.val = modeShape mode (fun i => (domains pred.val).get (i.cast arity))
+    (named s.path (r.witness.map (·.val) |>.getD ""))
+
+def FunctionKey.binding {s r j} (k : FunctionKey s r j) : String × Elaboration.Shape.Binding :=
+  ((r.functions.get j).1.val, ⟨⟨0, _⟩, k.key⟩)
+
+def functionKey? (s : Scope) (r : Surface.Relation) (j : Fin r.functions.length) :
+    Option (FunctionKey s r j) := do
+  let ⟨t, h⟩ ← (linkHeader {types := .inScope s.visible} 256 [] r).toOption
+  let wit := r.witness.map (·.val)
+  let ⟨m, spec⟩ ← (readMode wit t.arity (r.functions.get j).2).toOption
+  let w := named s.path (wit.getD "")
+  let a := modeCarrier m t.types w
+  if TupleShape.clear a then none else do
+    let ⟨pred, src⟩ ← Elaboration.Shape.annotation s.visible [] 256 r.scheme.body (Binders.predTy t.types)
+    if arity : t.arity = (domains pred.val).length then
+      if hw : m.witness = true → r.witness.isSome then
+        let b := modeShape m (fun i => (domains pred.val).get (i.cast arity)) w
+        let ⟨key, eq⟩ ← Elaboration.Shape.pack (R := (· = b)) a b rfl
+        return ⟨t, h, pred, src, arity, m, spec, hw, key, eq⟩
+      else none
+    else none
+
+def functionKeys (s : Scope) (r : Surface.Relation) : List (String × Elaboration.Shape.Binding) :=
+  (List.finRange r.functions.length).filterMap fun j => (functionKey? s r j).map FunctionKey.binding
 
 def publication (s : Scope) (rs : List Surface.Relation) (rules : List Surface.Rule) : Publication :=
   let ctors := rules.filterMap fun r =>
@@ -38,6 +124,7 @@ def publication (s : Scope) (rs : List Surface.Relation) (rules : List Surface.R
     then some (r.name.val ++ "_witness") else none
   let aux := rs.flatMap fun r => r.check.toList.map (·.val) ++ r.functions.map (·.1.val)
   {values := rs.map (·.name.val) ++ aux ++ ctors
+   schemeKeys := (rs.filterMap fun r => (checkerKey? s r).map CheckerKey.binding) ++ rs.flatMap (functionKeys s)
    types := (witnessNames rs).map (nullary s.path)
    constructors := ctors}
 

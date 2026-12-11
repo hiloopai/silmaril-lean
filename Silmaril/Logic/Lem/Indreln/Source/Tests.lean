@@ -92,9 +92,9 @@ private def runSource (src name : String) (fuel : Nat) (input : Bool) :
 
 -- Flipping b invalidates entry's child tuple even though the child still
 -- checks against the right relation. The other rule has no child.
-#guard (runSource group "results" 4 false).toOption == some [([true], some false), ([false], some true)]
-#guard (runSource group "results" 4 true).toOption == some [([true], some false), ([true], some true)]
-#guard (runSource group "first" 4 false).toOption == some [([true], none)]
+#guard (runSource group "results" 4 false).toOption == some [([false], some true), ([true], some false)]
+#guard (runSource group "results" 4 true).toOption == some [([true], some true), ([true], some false)]
+#guard (runSource group "first" 4 false).toOption == some [([false], none)]
 
 private def errorIs {α} (x : Except String α) (e : Failure) : Bool :=
   match x with | .error s => s == reprStr e | .ok _ => false
@@ -103,13 +103,22 @@ private def errorIs {α} (x : Except String α) (e : Failure) : Bool :=
 #guard errorIs (runSource group "unsafe_pure" 4 true) .unsupportedMode
 #guard errorIs (runSource group "uniq" 4 true) .unsupportedMode
 
+private def fromChild := "indreln
+  [P : bool -> bool -> bool] and [Q : bool -> bool -> bool; f : input -> output -> list]
+  p : forall x. x ==> P x true
+  and q : forall x y. P x y ==> Q x y"
+
+#guard errorIs (runSource fromChild "f" 1 true) .depth
+#guard (runSource fromChild "f" 2 true).toOption == some [([true], none)]
+#guard (runSource fromChild "f" 2 false).toOption == some []
+
 private def partialId := "indreln [R : bool -> bool -> bool; f : input -> output;
   g : input -> output -> option] c : forall x. x ==> R x x"
 #guard (runSource partialId "f" 1 true).toOption == some [([true], none)]
 #guard (runSource partialId "g" 1 false).toOption == some []
 #guard errorIs (runSource partialId "f" 1 false) .unsupportedMode
-#guard errorIs (runSource "indreln [R : bool -> bool; f : output -> list]
-  c : forall x. true ==> R x" "f" 5 true) (.undetermined "c")
+#guard (runSource "indreln [R : bool -> bool; f : output -> list]
+  c : forall x. true ==> R x" "f" 5 true).toOption == some [([false], none), ([true], none)]
 #guard errorIs (runSource "indreln [R : bool -> bool; f : input -> list]
   c : forall x. R x ==> R x" "f" 5 true) .depth
 
@@ -130,7 +139,7 @@ private def partialId := "indreln [R : bool -> bool -> bool; f : input -> output
 #guard fails (group.replace "input -> output -> list" "input -> list") "mode token"
 
 -- Two successive blocks. The second calls the first as an earlier
--- Core symbol. Generation must instead reject this external dependency.
+-- Core guard. The witness has no recursive child for that guard.
 private def successive (v : Bool) (generate : Bool) : Except String Bool := do
   let ⟨_, first⟩ ← (link "indreln [P : bool -> bool] pos : forall x. x ==> P x").mapError toString
   let b := first.linked
@@ -148,8 +157,7 @@ private def successive (v : Bool) (generate : Bool) : Except String Bool := do
 
 #guard (successive true false).toOption == some true
 #guard (successive false false).toOption == some false
-#guard match successive true true with
-  | .error e => e.contains "external relation"
-  | .ok _ => false
+#guard (successive true true).toOption == some true
+#guard (successive false true).toOption == some false
 
 end Silmaril.Logic.Lem.Indreln.Source.Tests

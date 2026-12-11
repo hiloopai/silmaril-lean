@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Classes.Adapter.Thms
+import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
+meta import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 import Silmaril.Logic.Lem.Pattern.Linker.Defs
 import Silmaril.Logic.Lem.Directives.Linker.Hooks
@@ -43,6 +45,56 @@ private def mixedRun (target : Surface.Target) (src : String) : Elaboration.Chec
   (Elaboration.linkSourcesWith _ D a.hooks [("client.lem", src)]).map fun b =>
     b.development.claims.map Elaboration.Claim.run
 
+-- The Core carriers coincide, but the factory keys and results differ.
+private def pairTag := "
+class (Tag 'a) val tag [`alias`] : 'a -> bool end
+instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
+"
+private def tripleTag := "
+instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
+"
+private def tags := pairTag ++ tripleTag ++ "
+instance forall 'a. Tag 'a => (Tag (list 'a))
+  let tag xs = match xs with [] -> false | x :: _ -> tag x end
+end
+class (Right 'a) val right : 'a -> bool end
+instance forall 'a 'b. Tag 'a => (Right ('b * 'a))
+  let right xy = match xy with (_,y) -> tag y end
+end
+val both : forall 'a. Tag 'a => 'a -> 'a -> bool
+let both x y = tag x
+val other : forall 'a. Tag 'a => 'a -> list 'a -> bool
+let other x y = tag x
+val boxed : forall 'a. Tag 'a => (bool * 'a) -> bool
+let boxed (decision, x) = tag x
+"
+
+private def tagUses := "
+let flat = tag (true,true,true)
+let nested = alias (true,(true,true))
+assert p : flat
+assert q : nested
+assert l : tag [(true,true,true)]
+assert r : tag [(true,(true,true))]
+assert a : right (false,(true,true,true))
+assert b : right (false,(true,(true,true)))
+assert c : both (true,true,true) (false,true,false)
+assert direct : other (true,true,true) [(true,true,true)]
+assert indirect : other (true,(true,true)) [(true,(true,true))]
+assert pair : boxed (true,(true,true))
+assert more : boxed (true,(true,true,true))
+"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (mixedRun t (tags ++ tagUses)).toOption == some [true,false,true,false,true,false,true,true,false,false,true] &&
+  !(mixedRun t (pairTag ++ "assert bad : tag (true,true,true)")).isOk &&
+  (mixedRun t (tags ++ "let x = (true,true,true) assert inferred : tag x")).toOption == some [true] &&
+  (mixedRun t (tags ++ "let x = (true,(true,true)) assert inferred : tag x")).toOption == some [false] &&
+  !(mixedRun t (tags ++ "assert bad : boxed (true,true,true)")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : both (true,true,true) (true,(true,true))")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : other (true,true,true) [(true,(true,true))]")).isOk &&
+  !(mixedRun t (tags ++ "assert bad : tag [(true,true,true);(true,(true,true))]")).isOk
+
 private def pairs := "
 class (Ord 'a)
   val (<) : 'a -> 'a -> bool
@@ -69,8 +121,10 @@ let inline via f = f
 let indirect = via (<)
 assert partial : indirect false true
 let tripleLess (x1, x2, x3) (y1, y2, y3) = (x1, (x2, x3)) < (y1, (y2, y3))
-assert last : tripleLess (true, (true, false)) (true, (true, true))
-assert tie : tripleLess (true, (true, false)) (true, (true, false))
+assert last : tripleLess (true, true, false) (true, true, true)
+assert tie : tripleLess (true, true, false) (true, true, false)
+let tripleGreater x y = tripleLess y x
+assert swapped : tripleGreater (true, true, true) (true, true, false)
 "
 
 private def inactive := "
@@ -91,13 +145,15 @@ assert second : both false
 "
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false] &&
+  (mixedRun t pairs).toOption == some [true, true, true, false, true, true, false, true] &&
+  !(mixedRun t (pairs ++ "assert bad : tripleGreater (true, (true, true)) (true, (true, false))")).isOk &&
   (mixedRun t twins).toOption == some [false, true] &&
   (mixedRun t inactive).isOk &&
   !(mixedRun t (inactive ++ "assert no : hidden true")).isOk &&
   !(mixedRun t (inactive ++ "class (D 'a) val active : 'a -> bool end
       instance (D bool) let active x = hidden x end")).isOk
 
+#guard !(mixedRun .hol (pairs ++ "assert bad : tripleLess (true, (true, false)) (true, (true, true))")).isOk
 #guard !(mixedRun .hol (twins.replace "R 'x, L 'x =>" "L 'x =>")).isOk
 #guard !(mixedRun .hol (pairs.replace "false -> y end" "false -> (y : nat) end")).isOk
 #guard !(mixedRun .hol (pairs.replace "Ord ('a * 'b)" "Ord ('b * 'b)")).isOk
@@ -146,6 +202,43 @@ assert present : accepts false
 
 -- On a target retaining the fields, the same declaration computes.
 #guard (mixedRun .ocaml (forwarding ++ "assert observes : mapKeyCompare true")).toOption == some [true, false]
+
+-- The default SetType instance refers to a comparison with an
+-- explicitly empty representation on both prover targets.
+private def unimplemented := "
+val defaultCompare [`cmp`] : forall 'a. 'a -> 'a -> bool
+declare hol target_rep function defaultCompare =
+declare isabelle target_rep function defaultCompare =
+declare ascii_rep function cmp = `another`
+"
+
+private def selectedDefault := "
+import Missing
+class (SetType 'a)
+  val {ocaml;coq} setElemCompare : 'a -> 'a -> bool
+end
+default_instance forall 'a. (SetType 'a)
+  let setElemCompare = Missing.another
+end
+val accepts : forall 'a. SetType 'a => 'a -> bool
+let accepts x = true
+assert has_default : accepts false
+"
+
+private def typeOnly (t : Surface.Target) (lib client : String) : Bool :=
+  let D := TypeModel.unit
+  let a := (Elaboration.Unavailable.adapter t D).combine (adapter t D) rfl
+  let ss := [("missing.lem", lib), ("client.lem", client)]
+  ((Elaboration.linkSourcesWith _ D a.hooks ss).toOption).any fun b =>
+    (b.development.world.lookup ["Missing", "defaultCompare"]).isNone &&
+      b.development.claims.map Elaboration.Claim.run == [true]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  typeOnly t unimplemented selectedDefault &&
+  typeOnly t unimplemented (selectedDefault.replace "Missing.another" "Missing.cmp") &&
+  !typeOnly t (unimplemented.replace "'a -> 'a" "bool -> 'a") selectedDefault &&
+  !typeOnly t unimplemented (selectedDefault.replace "{ocaml;coq} " "") &&
+  !typeOnly t unimplemented (selectedDefault ++ "let escape = Missing.defaultCompare")
 
 private def numbers (target : Surface.Target) (num client : String) : Elaboration.Check (List Bool) :=
   let D := Library.Scalar.types .unit

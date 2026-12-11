@@ -226,8 +226,36 @@ private theorem loop_spec [DecidableEq H] {vs : List Nat} (k : Nat) (cs : Equati
           · obtain ⟨he, hr⟩ := fromSol σ h
             rw [seq_assoc, recSpec.2 σ hr, he]
 
+theorem substituteOne_eq (x : Nat) (t u : Mono ar) :
+    substituteOne x t u = u.subst (Subst.single x t) := by
+  unfold substituteOne
+  split
+  · rfl
+  · rename_i absent
+    symm
+    apply Eq.trans (subst_congr u (τ := Mono.var) ?_) (subst_id u)
+    intro y hy
+    have : y ≠ x := fun e => absent (e ▸ hy)
+    simp [Subst.single, this]
+
+theorem composeOne_eq (x : Nat) (t : Mono ar) (μ : Subst ar) :
+    composeOne x t μ = (Subst.single x t).seq μ := by
+  funext y
+  by_cases h : y = x <;> simp [composeOne, Subst.seq, Subst.single, Mono.subst, h]
+
+theorem sharedLoop_eq [DecidableEq H] (budget : Nat) (cs : Equations ar) :
+    sharedLoop budget cs = loop budget cs := by
+  induction budget generalizing cs with
+  | zero => rw [sharedLoop, loop]
+  | succ n ih =>
+    rw [sharedLoop, loop]
+    generalize gather _ cs = bs
+    rcases bs with _ | (_ | ⟨⟨x, t⟩, rest⟩) <;> try rfl
+    simp only [bind, Option.bind, substituteOne_eq, composeOne_eq, ih, rewriteRest]
+
 private theorem solve_spec [DecidableEq H] (cs : Equations ar) : Correct cs (solve cs) := by
   unfold solve
+  simp only [sharedLoop_eq]
   apply loop_spec _ _ (Nat.le_refl _)
   intro e he
   constructor <;> intro x hx <;>

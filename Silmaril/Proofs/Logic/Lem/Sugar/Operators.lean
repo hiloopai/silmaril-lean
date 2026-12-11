@@ -178,11 +178,11 @@ theorem eval_setLiteral (Q : EqualityAt M a) (ts : List (Term F Γ a)) (y : Val 
 variable [O : @Observations T]
 
 /-- The curried closure crosses contexts when used under the auxiliary lambdas. -/
-private theorem apply_closure (p : Pat M a) (u : Term F Γ a) (f : Term F Γ (p.arrows b))
+theorem apply_closure {N : Model F} (p : Pat M a) (u : Term F Γ a) (f : Term F Γ (p.arrows b))
     (t : Term F (p.scope l).ctx b) (γ : Env δ l.ctx) (σ : Env δ (p.scope l).ctx)
     (hm : p.Matches δ (u.eval M δ ρ) l γ σ)
-    (hf : f.eval M δ ρ = (p.close l t).eval M δ γ) :
-    (p.feed u f).eval M δ ρ = t.eval M δ σ := by
+    (hf : f.eval M δ ρ = (p.close l t).eval N δ γ) :
+    (p.feed u f).eval M δ ρ = t.eval N δ σ := by
   induction p generalizing l b with
   | wild => subst σ; exact hf
   | bind => subst σ; exact congrFun hf (u.eval M δ ρ)

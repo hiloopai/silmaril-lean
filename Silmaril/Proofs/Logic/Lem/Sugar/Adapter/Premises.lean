@@ -124,6 +124,7 @@ private theorem action {m : MonadInfo w.frag} {bs : List (Surface.Pattern × Sur
   induction h with
   | done x => exact (one x).map fun _ hx => .done hx
   | bind x hp _ ih => exact (one x).both ih fun _ hx hr => .bind hx hp hr
+  | bindCase x hp hc _ ih => exact (one x).both ih fun _ hx hr => .bindCase hx hp hc hr
 
 theorem premises {node : Surface.ExprNode} (h : From R (linkedChild w ns ps) l node e) :
     ∃ cs, Valid w ns ps cs ∧ From R (Used cs) l node e := by

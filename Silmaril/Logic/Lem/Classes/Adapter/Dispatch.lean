@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Context
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Restriction.Defs
 
 /-! # Class names, active methods and overload dispatch in a Lem scope -/
 
@@ -12,10 +13,7 @@ open Elaboration (Namespace Key)
 introduced as a Core type constructor. -/
 def classKey (ns : Namespace) : Key → Option Key
   | [] => none
-  | [x] => ns.symbols.sources.findSome? fun (key, d) => do
-      let .classDef _ name _ _ := d | none
-      guard (name.val == x && key.getLast? == some x)
-      return key
+  | [x] => ns.symbols.typeReservations.lookup x
   | x :: y :: xs => (ns.modules.lookup x).bind (fun m => classKey m (y :: xs))
 
 mutual
@@ -105,6 +103,12 @@ def reserved (ns : Namespace) : Surface.ExprNode → Bool
   | .ident p => overloaded ns (Elaboration.components p)
   | _ => false
 
+/-- For a scheme proposal, a single function arm exposes a formal just
+like a lambda. The original arm still goes through the pattern checker. -/
+def proposalHead : Surface.Expr → Surface.Expr
+  | ⟨span, .cases none [(p, body)]⟩ => ⟨span, .lambda [p] body⟩
+  | e => e
+
 /-- Split flat tuple formals for the ordinary inference engine. The
 mixed rule checks the original patterns using the shared checker. -/
 def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
@@ -115,29 +119,91 @@ def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
   guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
   return xs
 
-/-- Plan implicit generalization only for annotation-free definitions that
+/-- A partial domain constrains the joint problem even without a method
+use. Leave ordinary annotations and non-variable patterns alone. -/
+def partialFormal (p : Surface.Pattern) : Bool :=
+  ((Elaboration.simple p).bind Prod.snd).any Elaboration.PartialDomain.hasHoles
+
+/-- Leave record, vector, numeric and rigidly annotated patterns to the
+policies that read their fields, lengths or type parameters. -/
+def patternProposal : Nat → Surface.Pattern → Bool
+  | 0, _ => false
+  | k+1, p =>
+    match p.val with
+    | .wild | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => true
+    | .paren p | .alias p _ => patternProposal k p
+    | .tuple ps | .list ps | .app _ ps => ps.all (patternProposal k)
+    | .typed .. => partialFormal p || (formalGroup p).isSome
+    | .cons p q => patternProposal k p && patternProposal k q
+    | _ => false
+
+/-- The fixed class label of set construction in the Lem typechecker. -/
+def setTypeKey : Key := ["Basic_classes", "SetType"]
+
+/-- The selected carrier may have no fields. Use its registered descriptor
+even if the local spelling of the class has since been shadowed. -/
+def Context.setType? (ctx : Context) : Option Class :=
+  (ctx.erased.find? (·.path == setTypeKey)).map emptyClass <|>
+    ctx.methods.findSome? fun (_, ⟨c, _⟩) => if c.path == setTypeKey then some c else none
+
+/-- Plan implicit generalization of partial formals or definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
-def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool
+def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Option Bool
   | 0, _ => none
   | n+1, t =>
-    let go := implicitUse ns n
+    let go := implicitUseIn ns true n
     let group := fun (es : List Surface.Expr) => (es.mapM go).map (·.any id)
     match t.val with
-    | .ident _ => some (reserved ns t.val)
-    | .lit (.bool _) => some false
-    | .paren e | .block e => go e
+    | .ident path =>
+      -- A projection such as r.f is checked using the receiver's type.
+      -- A signature-only proposal cannot consume an unresolved dotted path.
+      if !path.rest.isEmpty && (ns.resolve t.span (Elaboration.components path)).toOption.isNone then none
+      else some (reserved ns t.val)
+    | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => some false
+    | .paren e | .block e => implicitUseIn ns nested n e
     | .app f x => group [f, x]
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
-      guard (ps.all fun p => (formalGroup p).isSome)
-      go body
+      if ps.all fun p => (formalGroup p).isSome then
+        implicitUseIn ns (nested || !ps.isEmpty) n body
+      else
+        -- Only a leading parameter group can be generalized this way.
+        -- Leave ordinary pattern proposals and nested scopes unchanged.
+        guard (!nested && ps.all (patternProposal n))
+        let overloaded ← implicitUseIn ns true n body
+        guard (overloaded || ps.any partialFormal)
+        return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
+    | .set es => do
+      guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+      let used ← group es
+      return used || hasMetadata setTypeKey ns
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
+    | .comprehension false elem bs pred => do
+      let constrained := hasMetadata setTypeKey ns
+      guard (nested || constrained)
+      -- Reserve a guarded payload image before either case expression
+      -- could send a qualified definition to an ordinary scheme guide.
+      if nested && constrained && (elem.val matches .cases ..) && (pred.val matches .cases ..) then
+        return true
+      let gs ← Elaboration.Restriction.PairImage.read ns bs
+      let used ← group (gs.filterMap (·.domain?) ++ [pred, elem])
+      return used || constrained
+    | .quant _ bs body => do
+      guard (nested && !bs.isEmpty)
+      let args ← bs.mapM (Elaboration.Restriction.read ns)
+      guard (args.map (·.2.1.val)).Nodup
+      group (args.map (·.2.2) ++ [body])
     | _ => none
+
+/-- A bare quantifier stays with the ordinary binder checker. A nonempty
+lambda puts its body in a nested position, including a restricted quantifier. -/
+def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool :=
+  fun fuel e => implicitUseIn ns false fuel (proposalHead e)
 
 end Silmaril.Logic.Lem.Classes.Adapter

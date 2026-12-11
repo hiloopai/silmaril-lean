@@ -10,6 +10,14 @@ meta import Silmaril.Logic.Lem.Library.Adapter.Defs
 namespace Silmaril.Logic.Lem.Library.Adapter.Tests
 open Core Elaboration
 
+-- Kernel reduction must not inspect the carrier equality or the scalar
+-- inclusion when a later equation evaluates an earlier Bool symbol.
+example {D base : TypeModel} {r : Rules} (basis : BasisIn base r) (hd : D = Scalar.types base)
+    (o : Boolean.Op) (x y : Bool) :
+    let w := World.start r D
+    applyIn w o (symbolDefinition basis w rfl hd (.boolean o)).val x y = o.result x y := by
+  cases o <;> cases x <;> cases y <;> rfl
+
 private def run (t : Surface.Target) (sources : Sources) : Check (List Bool) :=
   (linkSourcesWith (rules t .unit) (Scalar.types .unit) (standard t .unit) sources).map
     fun b => b.development.claims.map Claim.run
@@ -70,6 +78,16 @@ assert at_bool : failwith \"y\"")
 #guard rejects "test" "open import {hol} `ternaryComparisonsTheory`" "unsupported active backend"
 #guard rejects "basic_classes" "open import {hol} `ternaryComparisonsTheory` assert x : LESS"
   "unbound value"
+
+-- Clients may request only the exact manual imports. Never let the
+-- client rule take over another adapter’s library or a nested scope.
+#guard rejects "use" "open import {hol} `$LIB_DIR/Lem`" "unsupported active backend"
+#guard rejects "use" "open import {hol} `set_relationTheory` `otherTheory`" "unsupported active backend"
+#guard rejects "num" "open import {hol} `set_relationTheory`" "unsupported active backend"
+#guard rejects "use" "open import {hol} `set_relationTheory` assert x : LESS" "unbound value"
+#guard rejects "use" "open import {hol} `set_relationTheory` open import {hol} `set_relationTheory`" "duplicate"
+#guard (theoryImports .isabelle ["Sorting"]).isNone
+#guard (theoryImports .isabelle ["Use", "Inner"]).isNone
 
 private def basicImport := ("basic_classes.lem", "open import {hol} `ternaryComparisonsTheory`")
 

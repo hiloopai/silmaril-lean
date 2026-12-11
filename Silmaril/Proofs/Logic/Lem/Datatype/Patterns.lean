@@ -7,7 +7,7 @@ public section
 namespace Silmaril.Logic.Lem.Datatype.Group.Proofs
 open Core
 
-private theorem transfer {A B C D : Type} (a : A = C) (b : B = D)
+theorem transfer {A B C D : Type} (a : A = C) (b : B = D)
     {mk : B → A} {test : A → Bool} {get : A → B}
     {mk' : D → C} {test' : C → Bool} {get' : C → D}
     (m : HEq mk mk') (t : HEq test test') (g : HEq get get')
@@ -16,7 +16,7 @@ private theorem transfer {A B C D : Type} (a : A = C) (b : B = D)
   cases a; cases b; cases m; cases t; cases g
   exact inv
 
-private theorem transferZero {A C : Type} (a : A = C)
+theorem transferZero {A C : Type} (a : A = C)
     {mk : A} {test : A → Bool} {mk' : C} {test' : C → Bool}
     (m : HEq mk mk') (t : HEq test test') (inv : ∀ x, test' x = true ↔ x = mk') :
     ∀ x, test x = true ↔ x = mk := by

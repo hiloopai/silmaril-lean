@@ -91,4 +91,15 @@ theorem closure_least (r t : Set (α × α)) (sub : r ⊆ t)
     closure r ⊆ t :=
   Proofs.closure_least r t sub trans
 
+theorem closure_fixed (r : Set (α × α)) :
+    closure r = r ↔ ∀ x y z, edges r x y → edges r y z → edges r x z :=
+  ⟨fun eq => eq ▸ fun _ _ _ => closure_trans r,
+    fun tr => Set.Subset.antisymm (closure_least r r (fun _ a => a) tr) (closure_contains r)⟩
+
+/-- If the endpoints coincide a return edge at the middle point
+can also belong to the closure. -/
+theorem closure_two (x y z : α) (h : x ≠ z) :
+    closure {(x, y), (y, z)} = {(x, y), (x, z), (y, z)} :=
+  Proofs.closure_two x y z h
+
 end Silmaril.Logic.Lem.Library.Collections.Sets

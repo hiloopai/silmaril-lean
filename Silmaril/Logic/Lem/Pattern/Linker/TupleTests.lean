@@ -121,8 +121,6 @@ private def rejects (src reason : String) : Bool :=
 #guard rejects "let f x = let x = true in match x with true -> true | _ -> false end" "parameter"
 #guard rejects "type a = A | B type b = C | D
   let f x = match x with A -> true | C -> false | _ -> false end" "mismatch"
-#guard rejects "type t 'a = None | Some of 'a
-  let f x = match x with None -> true | _ -> false end" "parameter"
 -- These arities all survive in source, even when their Core types agree.
 #guard rejects "val f : ((bool * bool) * bool) -> bool let f (x,y,z) = y" "arity"
 #guard rejects "val f : (bool * (bool * bool)) -> bool let f (x,y,z) = y" "arity"

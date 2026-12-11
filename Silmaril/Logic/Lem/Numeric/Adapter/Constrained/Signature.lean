@@ -18,7 +18,7 @@ def arrows : List (Requirement n) → Ty n k → Ty n k
 
 theorem erase_rigid (a : Core.Ty n) (ν : Assignment k) :
     (Ty.ofCore .param a).erase ν = a :=
-  (Ty.erase_ofCore a .param ν).trans (Core.Ty.subst_id a)
+  Ty.erase_rigid a ν
 
 theorem erase_arrows (ps : List (Requirement n)) (a : Ty n k) (ν : Assignment k) :
     (arrows ps a).erase ν = Core.Ty.arrows (fun i => (ps.get i).goal.dict) (a.erase ν) := by
@@ -35,6 +35,18 @@ namespace Signature
 
 def lower (q : Signature) : Source.Signature :=
   ⟨q.plain.params, q.plain.scheme.ranges, arrows q.needs q.plain.scheme.body⟩
+
+def inputs (q : Signature) : Elaboration.FamilyInputs :=
+  ⟨q.plain.profile, q.needs.map fun p => Ty.ofCore .param p.goal.dict⟩
+
+private theorem prefix_arrows (ps : List (Requirement n)) (a : Ty n k) :
+    (ps.map fun p => Ty.ofCore .param p.goal.dict).foldr Ty.arr a = arrows ps a := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => exact congrArg (Ty.arr (Ty.ofCore .param p.goal.dict)) ih
+
+theorem inputs_lower (q : Signature) : q.inputs.lower = q.lower.profile :=
+  congrArg (fun body => FamilyProfile.mk _ _ ⟨q.plain.scheme.ranges, body⟩) (prefix_arrows q.needs _)
 
 def instanceAt (q : Signature) (ν : Assignment q.plain.params.sizes.length) : Qualified :=
   ⟨⟨_, q.plain.scheme.body.erase ν⟩, q.needs⟩
@@ -69,11 +81,23 @@ def symbol (q : Signature) (f : Core.Hom q.lower.scheme.fragment F)
     F.Const (q.instanceAt ν).lower :=
   q.erase_lower ν ▸ f _ (.mk ν ok)
 
+private theorem cast_symbol {D : Core.TypeModel} (M : @Core.Model D F) {a b : Core.Ty n}
+    (h : a = b) (c : F.Const ⟨n, a⟩) (δ : Core.TyEnv n) :
+    M ⟨n, b⟩ (congrArg (Core.Scheme.mk n) h ▸ c) δ = (h ▸ M _ c δ : Core.Val δ b) := by
+  cases h; rfl
+
+/-- Viewing the lowered family symbol at a qualified scheme changes
+only the type of its dictionary prefix. -/
+theorem symbol_eval {D : Core.TypeModel} (M : @Core.Model D F) (q : Signature)
+    (f : Core.Hom q.lower.scheme.fragment F) (ν : Assignment q.plain.params.sizes.length)
+    (ok : Satisfies q.plain.scheme.ranges ν) (δ : Core.TyEnv q.plain.params.types.length) :
+    letI := D
+    M _ (symbol q f ν ok) δ =
+      Eq.ndrec (motive := Core.Val δ) (M _ (f _ (.mk ν ok)) δ) (erase_arrows q.needs q.plain.scheme.body ν) :=
+  cast_symbol M (erase_arrows q.needs q.plain.scheme.body ν) (f _ (.mk ν ok)) δ
+
 def recover (q : Signature) (a : Family F) :
     Option {f : Core.Hom q.lower.scheme.fragment F // a = family q f} :=
-  if h : a.profile = q.lower.profile then
-    let f := cast (congrArg (fun p : FamilyProfile => Core.Hom p.scheme.fragment F) h) a.hom
-    some ⟨f, by cases a; cases h; rfl⟩
-  else none
+  a.atProfile q.lower.profile
 
 end Silmaril.Logic.Lem.Numeric.Adapter.Constrained

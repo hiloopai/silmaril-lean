@@ -8,6 +8,9 @@ instantiates the [finite expansion algorithms](expansion.md). Components are
 ordered from least to most significant. The empty list represents exact zero.
 A rejected operation returns `none`, which conveys no sign information.
 
+For repeated operations, [Packed.Linear.Compose](#chaining-without-shape-scans)
+maintains a vacant bit between words without intermediate shape scans.
+
 ## Input and rounding contracts
 
 The value and finiteness definitions coincide with `Expansion.Filter.value`
@@ -33,7 +36,9 @@ selection, exception flags, zero signs or performance.
 
 The Dekker product window is sufficient and conservative. It excludes nonzero
 subnormal operands and some exact products, including the largest finite
-word times one. A subnormal residual is allowed. The default backend never contracts operations or switches algorithms. Addition can reject a finite head if the virtual addend overflows.
+word times one. A subnormal residual is allowed. The default backend
+never contracts operations or switches algorithms. Addition can reject a
+finite head if the virtual addend overflows.
 
 ## Proofs
 
@@ -72,8 +77,9 @@ $$
 $$
 
 There is no additive underflow term for a rounded sum of two grid values.
-A predicate can reuse these laws after its own input validation and fall
-back on rejection. Predicate correctness is outside this backend.
+The [packed orientation](expansion-orient2d.md#packed-binary64)
+and [geometry](expansion-geometry.md#binary64-products-and-leading-sign)
+consumers prove their predicate contracts and handle range failures.
 
 ## Optional fused multiplication
 
@@ -99,8 +105,10 @@ sign reader applies. Intermediate additions can still reject.
 and [Packed.Linear.Thms](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Thms.lean)
 specialize the [linear schedules](expansion-linear.md) in
 `Silmaril.Numeric.Expansion.Integration.Packed.Linear`.
-They follow [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/papers/robustr.pdf),
-Theorems 13, 19 and 23 and Corollary 22. All three schedules eliminate zeros.
+The schedules follow [Shewchuk (1997)](https://people.eecs.berkeley.edu/~jrs/papers/robustr.pdf),
+Theorems 13, 19 and 23. All three eliminate zeros. The strong
+preservation claims in Theorem 13 and Corollary 22 have exceptions
+[described below](#when-raw-sum-and-scale-need-no-output-check).
 The ordered, disjoint input bands must have positive width and nonzero
 values. Strong nonoverlap allows isolated touching pairs of one-bit words.
 Nonadjacency requires a vacant bit between every pair.
@@ -147,47 +155,90 @@ and returned bits.
 
 ### When raw sum and scale need no output check
 
-`fastSumRaw_normal` and `scaleRaw_normal` use disjoint incoming bands.
-For sum, inspect the merged stream after its first word. For scale,
-consider the low/high stream of the products, ignoring zeros. Replace
-`bands` by `spaced` in the disjointness premise to require one further
-vacant bit. The corresponding `*_nonadjacent` theorems then derive
-strict gaps on the raw outputs.
+For [fast sum](expansion-fast-sum.md), two strong inputs give a normal
+raw result. Its leading word already gives the exact sign. A strict gap
+follows if each input word has occupied width at most 52 bits, or if
+the merged stream satisfies the 52-bit prefix budget. With full-width
+words, two nonadjacent inputs can yield $[-1,-6]$, which is normal
+but fails the strong filter. This is distinct from
+[Figure 10 at precision 53](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Tests.lean),
+whose touching one-bit words $-1,-2$ still pass that filter.
 
-For scale, `ScaleSpaced xs a` is a sufficient **input-only** condition.
-Write $L,H$ for the occupied endpoints. For each earlier word $x$ and
-later word $y$, require
+For [scale](expansion-linear-scale.md), normal input proves FastTwoSum
+order and normal output. Nonadjacent input gives nonadjacent output
+regardless of scalar width. So does normal input with scalar width at
+most 52 bits. `Expansion.Linear.Scale.dekker?` and `fused?` check
+normal input and a finite scalar once, then omit order and output
+checks. They agree with the corresponding `Packed.Linear` scale at
+level `.normal`, including failure. Strong input alone cannot justify
+omitting the strong filter. Scaling $[23/64,1,-2]$ by $2^{53}-5$
+leaves $[13/64,1,-5770237022568446]$, with the last two bands touching.
 
-$$
-H(x)+H(a)+1 < L(y)+L(a).
-$$
+The earlier stream results still apply. `fastSumRaw_normal` and
+`scaleRaw_normal` require disjoint bands in the merged tail or
+low/high product stream respectively. Their `*_nonadjacent` variants
+use `spaced` to require an extra vacant bit. `ScaleSpaced xs a`
+suffices for strict gaps when $H(x)+H(a)+1 < L(y)+L(a)$ for all
+earlier/later input words $x,y$. The general nonadjacent scale theorem
+needs no such spacing or product-stream premise.
 
-Both parts of a product inherit its lower lattice. Nearest rounding
-bounds either magnitude by twice the exact product magnitude, allowing
-one carry bit at the upper end. The two parts themselves have a gap by
-`rounded_gap`. Thus `scaleRaw_spaced` and `scaleFusedRaw_spaced` prove
-nonadjacency without a stream or output test. This includes every
-successful singleton scale. The condition is sufficient, and the
-general checked APIs do not require it.
+## Chaining without shape scans
 
-The [kernel examples](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Tests.lean)
-adapt Figure 10 to precision 53. Merging $[1/2,2^{54}-2]$ with
-$[1/2,2^{54}-2,2^{56}]$ leaves $[-1,-2,3\cdot 2^{55}]$. The two
-nonadjacent inputs give a strong result with touching low words.
-Compression produces $[-3,3\cdot 2^{55}]$ with a proved gap. A separate
-scale example reaches four output words from two inputs outside the
-spacing criterion. General preservation of strong shape by raw fast sum
-and of the input level by raw scale remains outside these proofs.
+[Compose.Defs](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Compose/Defs.lean)
+and [Compose.Thms](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Compose/Thms.lean)
+are in `Silmaril.Numeric.Expansion.Integration.Packed.Linear.Compose`.
+**Validate external lists before arithmetic.** `Compose.input? xs`
+accepts a nonadjacent list unchanged. For a zero-free normal list with
+touching bands, use `Packed.Linear.compress? xs`. For an arbitrary
+list, first call `Packed.normalize?`, then the linear compressor.
+Each stage can reject. The arithmetic functions below take plain lists
+and rely on the stated input conditions.
+
+| Operation | Required shape | Exact result and maximum length |
+| --- | --- | --- |
+| `Compose.sum? xs ys` | Both strong, including nonadjacent | Sum, $m+n$ |
+| `Compose.scale? o xs a` | Nonadjacent `xs` | Scalar multiple, $2m$ |
+| `Compose.product? o xs ys` | Nonadjacent `xs` | Product, $2mn$ |
+
+Choose `Packed.ops` or `Packed.fusedOps` for `o` and use
+`Expansion.Linear.Scale.split_backend` or `fused_backend` in proofs.
+Every successful result under these conditions is nonadjacent.
+`sum_spec` and `sum_strong_spec` use the normality of the raw fast sum
+to justify raw compression, even when the intermediate fails the strong
+filter. `scale_spec` uses preservation of nonadjacency. `product_spec`
+scales the left list by each right-hand word and combines rows from last
+to first with the repaired sum. An empty suffix result needs no addition.
+`product_finite` proves finiteness of the right words on success, even
+for an empty left list. Their order and shape are immaterial.
+
+No shape scan runs between arithmetic passes or on their outputs.
+`reusable` proves that an output would pass the entry test and meets
+the strong fast-sum precondition. `sign_eq` gives the exact three-way
+sign using the leading word and emptiness. The
+[checked chain](../../../../Silmaril/Numeric/Expansion/Integration/Packed/Linear/Compose/Tests.lean)
+combines the two counterexamples, both product backends and a final
+cancellation exposing $101/64$.
+
+The composition uses the generic raw passes, which retain their local
+magnitude tests and numerical zero elimination. Every scalar must be
+finite. All products, sum heads, required virtual addends and both
+compression passes must succeed. A representable final value does not
+ensure success. Only the individual passes are linear in word count.
+Successive rows can enlarge the accumulator, so the product length
+bound gives no linear running-time guarantee.
 
 ## Verification
 
 ```bash
 lake build --wfail +Silmaril.Numeric.Expansion.Integration.Packed.Tests \
-  +Silmaril.Numeric.Expansion.Integration.Packed.Linear.Tests
+  +Silmaril.Numeric.Expansion.Integration.Packed.Linear.Tests \
+  +Silmaril.Numeric.Expansion.Integration.Packed.Linear.Compose.Tests
 for m in Silmaril.Numeric.Expansion.Integration.Packed.{Defs,Thms,Tests} \
          Silmaril.Proofs.Numeric.Expansion.Integration.Packed.{Transforms,Bands,Separation,Fused} \
          Silmaril.Numeric.Expansion.Integration.Packed.Linear.{Defs,Thms,Tests} \
-         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.Linear.{Gap,Transforms,Scale,Shape}; do
+         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.Linear.{Gap,Transforms,Scale,Shape} \
+         Silmaril.Numeric.Expansion.Integration.Packed.Linear.Compose.{Defs,Thms,Tests} \
+         Silmaril.Proofs.Numeric.Expansion.Integration.Packed.Linear.Compose.Arithmetic; do
   lake env leanchecker "$m" || exit 1
 done
 ```

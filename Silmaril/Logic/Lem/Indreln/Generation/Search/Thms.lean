@@ -19,9 +19,21 @@ theorem mem_combinations {k : Nat} {α : Fin k → Type}
     (f : ∀ j, List (α j)) (x : ∀ j, α j) : x ∈ combinations f ↔ ∀ j, x j ∈ f j :=
   Proofs.mem_combinations f x
 
+theorem bindVar_eq {a : Ty n} (t : Term F Γ a) (ρ : @Env n d T δ Γ) (j : Fin d)
+    {y : Val δ (Γ j)} (h : bindVar j t (t.eval M δ ρ) = some y) : ρ j = y :=
+  Proofs.bindVar_eq M t ρ j h
+
+theorem bindVar_some {a : Ty n} (t : Term F Γ a) (j : Fin d)
+    (h : patternVar t = some j) (x : @Val n T δ a) : (bindVar j t x).isSome :=
+  Proofs.bindVar_some t j h x
+
 theorem bindings_unique (r : Rule F σ) {q : Inputs T σ δ r.head.rel} {ρ η : Env δ r.locals.types}
     (h : bindings r q = .ok ρ) (fits : Fits q (r.head.fact M δ η).2) : η = ρ :=
   Proofs.bindings_unique M r h fits
+
+theorem bindings_cover {r : Rule F σ} {q : Inputs T σ δ r.head.rel} {ρ}
+    (h : bindings r q = .ok ρ) : Covers r (fun j => (q j).isSome) :=
+  Proofs.bindings_cover h
 
 theorem bindings_exist {r : Rule F σ} {dirs : Directions σ} (hc : Covers r (dirs r.head.rel))
     {q : Inputs T σ δ r.head.rel} (hq : HasInputs dirs q) :

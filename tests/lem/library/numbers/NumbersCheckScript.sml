@@ -30,6 +30,29 @@ Proof
   EVAL_TAC >> simp[arithmeticTheory.DIV_0, arithmeticTheory.MOD_0]
 QED
 
+Theorem unsigned_readings:
+  !x y : 'a word.
+    w2n (word_div x y) = w2n x DIV w2n y /\
+    w2n (word_mod x y) = w2n x MOD w2n y
+Proof
+  rpt gen_tac >>
+  Cases_on ‘w2n y = 0’
+  >- simp[wordsTheory.word_div_def, wordsTheory.word_mod_def,
+          arithmeticTheory.DIV_0, arithmeticTheory.MOD_0] >>
+  ‘0 < w2n y’ by simp[] >>
+  simp[wordsTheory.word_div_def, wordsTheory.word_mod_def] >>
+  metis_tac[wordsTheory.w2n_lt, arithmeticTheory.DIV_LESS_EQ,
+            arithmeticTheory.MOD_LESS_EQ, arithmeticTheory.LESS_EQ_LESS_TRANS,
+            arithmeticTheory.LESS_MOD]
+QED
+
+Theorem wrapped_negative:
+  w2i (word_div (-4294967297w : word32) 2w) = 2147483647 /\
+  w2i (word_mod (-1w : word64) 3w) = 0 /\ (~1 : int) % 3 = 2
+Proof
+  EVAL_TAC
+QED
+
 Theorem positive_denominator:
   !r. 0 < RATD r
 Proof

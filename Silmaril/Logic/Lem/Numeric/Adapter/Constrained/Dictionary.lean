@@ -71,7 +71,8 @@ def prepare (ps : Needs s) (ls : Source.Locals s) (rs : List (Classes.Entry F))
       Dictionary rs (bindings ps ls ν) (p.at fun i => (τ i).erase ν)) :=
   let a := τ p.param
   let g := p.at fun i => (τ i).erase sample
-  if stable : Solver.compatible s.scheme.ranges a (Ty.ofCore .param g.arg) then
+  if stable : Solver.compatible s.scheme.ranges a (Ty.ofCore .param g.arg) then do
+    unless Classes.Grouping.clear g.arg do reject span "numeric body needs the source tuple grouping"
     match h : Classes.resolve rs fuel g with
     | .missing => reject span "no instance for numeric body"
     | .exhausted => reject span "class search exhausted in numeric body"

@@ -13,6 +13,7 @@ inductive Template where
   | direct (head : String)
   | infixOp (head : String)
   | applied (params : List String) (head : String) (args : List String)
+  | unsignedShift (head : String)
   | wordNumeral
   | size (head witness : String)
   deriving DecidableEq, Repr
@@ -40,6 +41,13 @@ def Symbol.template (t : Surface.Target) (s : Symbol) : Template :=
   | .sized .fromBitlist => direct "bitstring$v2w" "of_bl"
   | .sized .zeroExtend => direct "words$w2w" "Word.ucast"
   | .sized .signExtend => direct "words$sw2sw" "Word.scast"
+  | .compat32 .neg => .direct "bitNOT"
+  | .compat32 (.logic .land) => .direct "bitAND"
+  | .compat32 (.logic .lor) => .direct "bitOR"
+  | .compat32 (.logic .lxor) => .direct "bitXOR"
+  | .compat32 (.shift .left) => .unsignedShift "<<"
+  | .compat32 (.shift .right) => .unsignedShift ">>"
+  | .compat32 (.shift .arithmetic) => .unsignedShift ">>>"
   | .int32 o | .int64 o => o.template hol true
   | .bits o => o.template hol false
   | .arithmetic .plus => binary "word_add" "+"
@@ -89,6 +97,10 @@ def Template.read (xs : List Surface.Name) (r : Surface.TermRep) : Option Templa
   | [], .replacement ⟨_, .backend h⟩ => some (.direct h)
   | [], .replacement ⟨_, .app ⟨_, .backend h⟩
       ⟨_, .typed ⟨_, .backend w⟩ ⟨_, .backend "itself" [⟨_, .var "a"⟩]⟩⟩⟩ => some (.size h w)
+  | [x, y], .replacement ⟨_, .app ⟨_, .app left ⟨_, .backend h⟩⟩ right⟩ => do
+    guard (x.val != y.val && spine left.val [] == some ("", [x.val]) &&
+      spine right.val [] == some ("unat", [y.val]))
+    return .unsignedShift h
   | _, .replacement e => (spine e.val []).map fun (h, args) => .applied (xs.map (·.val)) h args
   | _, _ => none
 

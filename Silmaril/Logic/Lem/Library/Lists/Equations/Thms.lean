@@ -115,6 +115,20 @@ theorem update_outside (g : List α → Nat → α → List α) (nil : ∀ n e, 
     (xs : List α) (n : Nat) (e : α) (h : xs.length ≤ n) : g xs n e = xs :=
   (update_eq g nil cons xs n e).trans (List.set_eq_of_length_le h)
 
+/-- The correct fallback consults the original position i. -/
+theorem update_index (xs : List α) (n : Nat) (e : α) (i : Nat) :
+    (xs.set n e)[i]? = if i = n ∧ n < xs.length then some e else xs[i]? := by
+  by_cases h : n < xs.length
+  · simp [List.getElem?_set, h, eq_comm]
+  · simp [List.set_eq_of_length_le (Nat.le_of_not_gt h), h]
+
+/-- The fallback in List.list_update_index reads position e. Even when
+both positions are in range, the law fails on every list of length at least two. -/
+theorem list_update_index_iff (xs : List Nat) :
+    (∀ i n e : Nat, i < xs.length → n < xs.length →
+      (xs.set n e)[i]? = if i = n ∧ n < xs.length then some e else xs[e]?) ↔ xs.length ≤ 1 :=
+  Proofs.list_update_index_iff xs
+
 theorem index_eq {μ : Type} (view : μ ≃ Option α) (g : List α → Nat → μ)
     (nil : ∀ n, g [] n = view.symm none)
     (cons : ∀ x xs n, g (x :: xs) n = if n = 0 then view.symm (some x) else g xs (n - 1))

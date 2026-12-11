@@ -116,5 +116,20 @@ theorem lower_iff (e : Expr M l b) (ρ : Env δ l.ctx) (v : Val δ b) :
         obtain ⟨σ, hm⟩ := p.matches_of_irrefutable δ x ρ total
         exact (matching_hit L δ p _ _ ρ x σ hm).trans ((ih σ _).mpr (hk x σ hm))
       exact (congrArg (op.eval M δ ρ (action.eval M δ ρ)) eq).trans he
+  | @bindCase l a m r op action p miss rest ih =>
+    let no := arbitrary (Γ := l.ctx) miss r
+    let k := (L.matching p (rest.lower L) (some no)).eval M δ ρ
+    constructor
+    · intro h
+      exact ⟨k, fun x σ hm => (ih σ _).mp (matching_hit L δ p _ _ ρ x σ hm).symm,
+        fun x hn => matching_miss L δ p _ no ρ x hn, h⟩
+    · rintro ⟨k', hk, hn, he⟩
+      have eq : k = k' := by
+        funext x
+        by_cases hit : ∃ σ, p.Matches δ x l ρ σ
+        · obtain ⟨σ, hm⟩ := hit
+          exact (matching_hit L δ p _ _ ρ x σ hm).trans ((ih σ _).mpr (hk x σ hm))
+        · exact (matching_miss L δ p _ no ρ x hit).trans (hn x hit).symm
+      exact (congrArg (op.eval M δ ρ (action.eval M δ ρ)) eq).trans he
 
 end Silmaril.Logic.Lem.Sugar.Proofs

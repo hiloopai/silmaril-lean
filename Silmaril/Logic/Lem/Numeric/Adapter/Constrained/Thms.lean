@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
-public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Constrained.Eval
 import Silmaril.Proofs.Logic.Lem.Numeric.Constrained.Link
@@ -46,8 +46,23 @@ theorem Applies.denotes {p ps ls} {c : Callee i ns p} {u : Instance c ps.length}
       ∀ (δ : TyEnv ps.length) (ρ : Env δ Γ) v,
         Classes.Denotes w.runtime rs δ ((Classes.Adapter.dictionaries ls Γ).values ρ)
           (.global u.ref) ρ v ↔ v = t.eval w.runtime δ ρ := by
-  obtain ⟨_, rs, hr, ht⟩ := h
+  obtain ⟨_, _, rs, hr, ht⟩ := h
   exact ⟨rs, hr, fun _ ρ v => ht.eval_iff (w.dataLaw (by simp [i.enabled])) ρ v⟩
+
+/-- Original grouped factories, including their prerequisites, uniquely
+determine every dictionary supplied to the admitted family symbol. -/
+theorem Selection.denotes {p} {ps ls : List String} {c : Callee i ns p} {u : Instance c ps.length}
+    {Γ : Core.Ctx ps.length ls.length} {keys : Elaboration.Shape.Locals Γ} {xs}
+    (h : Selection (ps := ps) (ls := ls) u keys xs) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    let q := Classes.Symbol.signature u.ref.sym
+    ∃ ds : Env δ (q.domains u.ref.args),
+      (∀ j v, Classes.Adapter.ValueAt w.runtime δ ρ (Classes.Adapter.dictionaries ls Γ).env h.entries
+        (q.goals u.ref.args j) (h.keys.inst.args (q.needs.get j).param) v ↔ v = ds j) ∧
+      h.term.eval w.runtime δ ρ = Classes.Symbol.meaning w.runtime δ u.ref.sym u.ref.args ds := by
+  let _ := w.types
+  exact ⟨fun j => (h.dicts j).eval w.runtime δ ρ, fun j v => (h.chosen j).eval_iff _ _ _ v,
+    Classes.Symbol.eval_lower (w.dataLaw (by simp [i.enabled])) _ _ _ ρ⟩
 
 variable {scope : Elaboration.Scope} {x : String} {rhs : Surface.Expr} {v z : World}
 
@@ -57,6 +72,19 @@ theorem Defines.later (e : Extension v z) (h : Defines T i scope x rhs v.frame) 
     Defines T i scope x rhs z.frame := by
   obtain ⟨nc, fresh, unused, b, hw, hv, m, found⟩ := h
   exact ⟨nc, fresh, unused, b, hw, e.types_eq.trans hv, e.includes hv m, e.family found⟩
+
+/-- Dictionary abstraction and lexical supply are inverse at evaluation,
+also in a nonempty context. -/
+theorem eval_abstract {F} (M : @Core.Model (Vector.types T) F) (ν : Assignment s.params.sizes.length)
+    (ok : Satisfies s.scheme.ranges ν) (δ : TyEnv s.params.types.length)
+    (ls : Source.Locals s) (ρ : @Env _ _ (Vector.types T) δ (Source.ctx ls ν))
+    (a : s.params.Ty) (ps : Needs s) (body : Expr F s.scheme.ranges (Source.ctx (locals ls ps)) a)
+    (ds : @Arguments (Vector.types T) _ δ ps) :
+    letI := Vector.types T
+    Core.Curried.uncurry δ (fun i => (ps.get i).goal.dict) (a.erase ν)
+      (erase_arrows ps a ν ▸ (abstract ls a ps body).eval M ν ok δ ρ) ds =
+      body.eval M ν ok δ (supply ν δ ls ρ ps ds) :=
+  Proofs.eval_abstract M ν ok δ ls ρ a ps body ds
 
 /-- Uncurry the actual installed symbol on arbitrary dictionaries.
 The right hand side uses direct vector positions on the checked source

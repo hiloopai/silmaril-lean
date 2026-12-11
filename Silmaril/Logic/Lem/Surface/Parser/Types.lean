@@ -76,7 +76,8 @@ private def typeProduct (nested : P Ty) : P Ty := do
   let rest ← many (accept "*") (typeApp nested)
   finish first.span.start (.tuple (first :: rest))
 
-private def typeP : Nat → P Ty
+/-- Type parser with explicit fuel for nested parentheses. `ty` uses the remaining input size. -/
+def typeP : Nat → P Ty
   | 0 => exhausted
   | n+1 => fun s => chainRight (typeProduct (typeP n)) "->" TypeNode.arrow s
 

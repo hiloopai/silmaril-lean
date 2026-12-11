@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Scheduling.Defs
 public import Mathlib.Logic.Relation
+import Silmaril.Proofs.Logic.Lem.Scheduling.Priority
 
 public section
 namespace Silmaril.Logic.Lem.Elaboration.Scheduling.Proofs
@@ -10,52 +11,11 @@ open Relation (TransGen)
 
 variable {seen : List String} {xs ys : List File} {f : File} {x : String} {reg : Registry}
 
-theorem lookup_none : reg.lookup x = none ↔ x ∉ reg.map Prod.fst := by
-  rw [List.lookup_eq_none_iff]; simp only [List.mem_map, bne_iff_ne]; grind only
-
-theorem ready : Ready reg f ↔ dependencies f ⊆ reg.map Prod.fst := by
-  simp only [Ready, Option.isSome_iff_ne_none, ne_eq, lookup_none, Classical.not_not]
-  rfl
-
-theorem first_perm (h : First seen xs f ys) : xs.Perm (f :: ys) := by
-  induction h with
-  | here => exact .refl _
-  | skip _ _ ih => exact (ih.cons _).trans (.swap ..)
-
-theorem first_deps (h : First seen xs f ys) : dependencies f ⊆ seen := by
-  induction h <;> assumption
-
-theorem first_unique {g zs} (h : First seen xs f ys) (h' : First seen xs g zs) :
-    f = g ∧ ys = zs := by
-  induction h generalizing g zs <;> cases h' <;> grind only
-
-theorem pick_of_first (h : First (reg.map Prod.fst) xs f ys) :
-    ∃ p, pick reg xs = some p ∧ p.file = f ∧ p.rest = ys := by
-  induction h with
-  | here h => simp [pick, ready.mpr h]
-  | skip hn _ ih =>
-    obtain ⟨p, hp, eq, er⟩ := ih
-    simp [pick, mt ready.mp hn, hp, eq, er]
-
-theorem first_of_pick {p : Pick reg xs} (h : pick reg xs = some p) :
-    First (reg.map Prod.fst) xs p.file p.rest := by
-  induction xs with
-  | nil => cases h
-  | cons f fs ih =>
-    by_cases hr : Ready reg f
-    · simp [pick, hr] at h; subst p
-      exact .here (ready.mp hr)
-    · cases eq : pick reg fs with
-      | none => simp [pick, hr, eq] at h
-      | some q =>
-        simp [pick, hr, eq] at h; subst p
-        exact .skip (mt ready.mpr hr) (ih eq)
-
 theorem schedule_ordered (h : Schedule seen xs ys) : xs.Perm ys ∧ Ordered seen ys := by
   induction h with
   | nil => exact ⟨.refl _, .nil⟩
   | cons h hn hf _ ih =>
-    exact ⟨(first_perm h).trans (ih.1.cons _), .cons hn hf (first_deps h) ih.2⟩
+    exact ⟨(next_perm h).trans (ih.1.cons _), .cons hn hf (next_deps h) ih.2⟩
 
 theorem schedule_unique {zs} (h : Schedule seen xs ys) (k : Schedule seen xs zs) : ys = zs := by
   induction h generalizing zs with
@@ -65,14 +25,14 @@ theorem schedule_unique {zs} (h : Schedule seen xs ys) (k : Schedule seen xs zs)
   | cons h hn _ _ ih => cases k with
     | nil => cases h
     | cons g gm _ tail =>
-      obtain ⟨rfl, rfl⟩ := first_unique h g
+      obtain ⟨rfl, rfl⟩ := pull_unique h g
       cases Option.some.inj (hn.symm.trans gm)
       exact congrArg (List.cons _) (ih tail)
 
 theorem schedule_self (h : Ordered seen xs) : Schedule seen xs xs := by
   induction h with
   | nil => exact .nil
-  | cons n f d _ ih => exact .cons (.here d) n f ih
+  | cons n f d _ ih => exact .cons (Pull.here d) n f ih
 
 theorem closed_perm (h : Closed seen xs) (p : xs.Perm ys) : Closed seen ys := by
   have pm := p.map moduleName
@@ -141,42 +101,49 @@ private theorem minimal (h : Acyclic xs) (ys : List File) (ne : ys ≠ []) :
       exact ⟨h y, fun g hg e => least g hg (e.trans hy)⟩
     · exact ⟨z, List.mem_cons_of_mem _ hz, List.forall_mem_cons.mpr ⟨hy, least⟩⟩
 
-private theorem first_exists (h : ∃ f ∈ xs, dependencies f ⊆ seen) :
-    ∃ f rest, First seen xs f rest := by
-  induction xs with
-  | nil => simp at h
-  | cons f fs ih =>
-    by_cases hr : dependencies f ⊆ seen
-    · exact ⟨_, _, .here hr⟩
-    obtain ⟨g, hg, deps⟩ := h
-    have gm : g ∈ fs := (List.mem_cons.mp hg).resolve_left (fun eq => hr (eq ▸ deps))
-    obtain ⟨a, rest, ha⟩ := ih ⟨g, gm, deps⟩
-    exact ⟨_, _, .skip hr ha⟩
-
-theorem progress (c : Closed seen xs) (h : Acyclic xs) (ne : xs ≠ []) :
-    ∃ f rest, First seen xs f rest := by
-  obtain ⟨f, hf, least⟩ := minimal h xs ne
-  apply first_exists
-  refine ⟨f, hf, fun x hx => ?_⟩
-  rcases c.supplied f hf x hx with ready | dep
-  · exact ready
-  · obtain ⟨g, hg, eq⟩ := List.mem_map.mp dep
-    exact (least g hg (.single ⟨hg, hf, x, eq, hx⟩)).elim
-
-theorem schedule_exists {seen xs} (c : Closed seen xs) (h : Acyclic xs) : ∃ order, Schedule seen xs order := by
-  by_cases ne : xs = []
-  · subst xs; exact ⟨[], .nil⟩
-  obtain ⟨f, rest, hf⟩ := progress c h ne
-  have perm := first_perm hf
+private theorem peel {rest : List File} (c : Closed seen xs) (h : Acyclic xs)
+    (perm : xs.Perm (f :: rest)) (ok : dependencies f ⊆ seen) :
+    ∃ name, moduleName f = some name ∧ name ∉ seen ∧ Closed (name :: seen) rest ∧
+      Acyclic rest ∧ rest.length < xs.length := by
   have valid := closed_perm c perm
   obtain ⟨name, hn⟩ : ∃ name, moduleName f = some name := by
     cases eq : moduleName f with
     | none => exact (valid.named (by simp [eq])).elim
     | some name => exact ⟨_, rfl⟩
-  obtain ⟨fresh, closed⟩ := (closed_cons hn (first_deps hf)).mp valid
+  obtain ⟨fresh, closed⟩ := (closed_cons hn ok).mp valid
   have sub : rest ⊆ xs := fun _ hm => perm.mem_iff.mpr (List.mem_cons_of_mem _ hm)
   have smaller : rest.length < xs.length := by rw [perm.length_eq]; exact Nat.lt_succ_self _
-  obtain ⟨order, ho⟩ := schedule_exists closed (acyclic_subset h sub)
+  exact ⟨name, hn, fresh, closed, acyclic_subset h sub, smaller⟩
+
+private theorem order_exists {seen xs} (c : Closed seen xs) (h : Acyclic xs) :
+    ∃ order, xs.Perm order ∧ Ordered seen order := by
+  by_cases ne : xs = []
+  · subst xs; exact ⟨[], .refl [], .nil⟩
+  obtain ⟨f, hf, least⟩ := minimal h xs ne
+  have ok : dependencies f ⊆ seen := by
+    intro x hx
+    rcases c.supplied f hf x hx with ready | dep
+    · exact ready
+    · obtain ⟨g, hg, eq⟩ := List.mem_map.mp dep
+      exact (least g hg (.single ⟨hg, hf, x, eq, hx⟩)).elim
+  obtain ⟨pre, post, eq⟩ := List.append_of_mem hf
+  have perm : xs.Perm (f :: (pre ++ post)) := eq.symm ▸ List.perm_middle
+  obtain ⟨_, hn, fresh, closed, acyclic, smaller⟩ := peel c h perm ok
+  obtain ⟨_, p, o⟩ := order_exists closed acyclic
+  exact ⟨_, perm.trans (p.cons _), .cons hn fresh ok o⟩
+termination_by xs.length
+
+theorem progress (c : Closed seen xs) (h : Acyclic xs) (ne : xs ≠ []) :
+    ∃ f rest, Next seen xs f rest := by
+  obtain ⟨_, perm, order⟩ := order_exists c h
+  exact next_of_order order perm c.distinct ne
+
+theorem schedule_exists {seen xs} (c : Closed seen xs) (h : Acyclic xs) : ∃ order, Schedule seen xs order := by
+  by_cases ne : xs = []
+  · subst xs; exact ⟨[], .nil⟩
+  obtain ⟨f, rest, hf⟩ := progress c h ne
+  obtain ⟨_, hn, fresh, closed, acyclic, smaller⟩ := peel c h (next_perm hf) (next_deps hf)
+  obtain ⟨_, ho⟩ := schedule_exists closed acyclic
   exact ⟨_, .cons hf hn fresh ho⟩
 termination_by xs.length
 
@@ -185,8 +152,6 @@ theorem permutation_iff : (∃ order, xs.Perm order ∧ Ordered seen order) ↔ 
   · rintro ⟨order, perm, ho⟩
     obtain ⟨c, a⟩ := ordered_closed ho
     exact ⟨closed_perm c perm.symm, acyclic_subset a (fun _ h => perm.mem_iff.mp h)⟩
-  · rintro ⟨c, a⟩
-    obtain ⟨order, ho⟩ := schedule_exists c a
-    exact ⟨order, schedule_ordered ho⟩
+  · exact fun ⟨c, a⟩ => order_exists c a
 
 end Silmaril.Logic.Lem.Elaboration.Scheduling.Proofs

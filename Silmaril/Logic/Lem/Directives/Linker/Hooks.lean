@@ -19,7 +19,7 @@ def verifyStored : Verifier := fun w k sig sym h b => do
     {term : Body w.frag c.1 // @Term.value _ w.types _ _ w.runtime term = w.runtime c.1 c.2}
   let prev : atEntry ⟨old.scheme, old.sym⟩ := ⟨old.term, (funext old.agrees).symm⟩
   let saved : atEntry ⟨sig.scheme, sym⟩ := Option.some.inj (old.found.symm.trans h) ▸ prev
-  let ⟨same⟩ ← compareBodies (s := sig.scheme) b saved.val
+  let ⟨same⟩ ← compareFunctionsWith w.symbolEq (s := sig.scheme) b saved.val
   return ⟨(same w.types w.runtime).trans saved.property⟩
 
 def verify : Verifier := fun w k sig sym h b =>
@@ -42,14 +42,17 @@ def reference (inc : (rules t).Included r) (hr : w.rules = some r)
     else none
   else none
 
-def expression (inc : (rules t).Included r) (hr : w.rules = some r) :
-    ExpressionHook w := fun ns ps go ls Γ e hint =>
+def expressionGroup (inc : (rules t).Included r) (hr : w.rules = some r) :
+    GroupExpressionHook w := fun ns ps go ls Γ δ e hint _ =>
   match e with
   | ⟨_, .ident p⟩ => reference inc hr ns ps ls Γ p hint
   | ⟨_, .app f x⟩ =>
-    if mark : inlineHead t ns ls f.val then some (application inc hr go ls Γ f x hint mark)
-    else ordinaryApp t go ls Γ f x hint
+    if mark : inlineHead t ns ls f.val then some (applicationKeys inc hr go ls Γ δ f x hint mark)
+    else ordinaryAppKeys t go ls Γ δ f x hint
   | _ => none
+
+def expression (inc : (rules t).Included r) (hr : w.rules = some r) : ExpressionHook w :=
+  fun ns ps go ls Γ e hint => expressionGroup inc hr ns ps (ungrouped go) ls Γ (.empty Γ) e hint none
 
 variable {s : Scope} {d : Surface.Decl} {p : Publication}
 
@@ -84,11 +87,11 @@ def create (inc : Component (rules t) r D) (hr : w.rules = some r) (go : Bodies 
       else reject d.span "too many inline formals"
     else reject d.span "duplicate linked identity"
 
-def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Verifier)
+def replaceAt (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : VerifierAt w)
     (go : Bodies w s.visible) (k : Key) (count : Nat) (rhs : Surface.Expr)
     (plan : Plans t s d.val (.template k none count rhs)) :
     Check (CheckedInstallation w s d (templatePub k none)) :=
-  (checkReplacement verify go k count rhs).bind fun b => do
+  (checkReplacementAt verify go k count rhs).bind fun b => do
     if bound : count ≤ arity b.sig.result then
       let den : Denotes w.frame w.frame k b.sig b.checked.term := ⟨rfl, b.symbol, b.lookup, b.eqn.symm⟩
       let saved : SavedBody w.runtime w.lookup k :=
@@ -97,8 +100,14 @@ def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Ve
         (Installs.replace (w := w.frame) (sig := b.sig) b.checked.term plan bound den)
     else reject d.span "too many representation formals"
 
-def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
-    (verify : Verifier) (go : Bodies w s.visible) :
+def replace (inc : Component (rules t) r D) (hr : w.rules = some r) (verify : Verifier)
+    (go : Bodies w s.visible) (k : Key) (count : Nat) (rhs : Surface.Expr)
+    (plan : Plans t s d.val (.template k none count rhs)) :
+    Check (CheckedInstallation w s d (templatePub k none)) :=
+  replaceAt inc hr (verify w) go k count rhs plan
+
+def executeAt (inc : Component (rules t) r D) (hr : w.rules = some r)
+    (verify : VerifierAt w) (go : Bodies w s.visible) :
     (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d (cmd.publication s))
   | .spec .., h => .ok (preserve inc.rules hr (.spec h))
   | .ignore, h => .ok (preserve inc.rules hr (.ignore h))
@@ -111,19 +120,52 @@ def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
   | .template k (some x) count rhs, h =>
     if localKey : k = s.key x then create inc hr go x count rhs (localKey ▸ h)
     else reject d.span "definition outside the declaring module"
-  | .template k none count rhs, h => replace inc hr verify go k count rhs h
+  | .template k none count rhs, h => replaceAt inc hr verify go k count rhs h
+
+def execute (inc : Component (rules t) r D) (hr : w.rules = some r)
+    (verify : Verifier) (go : Bodies w s.visible) :
+    (cmd : Command) → Plans t s d.val cmd → Check (CheckedInstallation w s d (cmd.publication s)) :=
+  executeAt inc hr (verify w) go
+
+/-- Access to the enclosing policy and scope for finding dependencies of
+a replacement. The required equation is still about this world's runtime. -/
+abbrev SiteVerifier (r : Rules) (D : TypeModel) :=
+  (w : World) → w.rules = some r → w.types = D → Scope → VerifierAt w
+
+/-- Signed definitions and replacements inherit the grouping of the
+canonical key. Alias spellings must not supply a second scheme. -/
+def templateBodies (scope : Scope) (cmd : Command) (go : (ps : List String) → RecurKeys w scope.visible ps) :
+    Bodies w scope.visible := fun ps ls Γ e hint => do
+  if let .template k fresh .. := cmd then
+    if let some a := hint then
+      unless TupleShape.clear a || fresh.any (fun x => (scope.pending.lookup x).isNone) do
+        let some shape := scope.visible.schemeKey k ⟨ps.length, a⟩
+          | reject e.span "unknown tuple grouping for signed template"
+        return ← go ps ls Γ (.empty Γ) e hint (some shape.val)
+  (go ps).plain ls Γ e hint
 
 /-- Recompute the typed proposal at the exact preceding scope. The
 publication must agree with the job retained by the lexical pass. -/
-def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D where
+def installAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D)
+    (w : World) (hr : w.rules = some r) (hd : w.types = D) (scope : Scope) (decl : Surface.Decl)
+    (pub : Publication) (go : (ps : List String) → RecurKeys w scope.visible ps) :
+    Option (Check (CheckedInstallation w scope decl pub)) :=
+  (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
+    if same : cmd.publication scope = pub then
+      (executeAt inc hr (agreement w hr hd scope) (templateBodies scope cmd go) cmd h).map fun i => same ▸ i
+    else reject decl.span "directive publication does not match its source"
+
+def hooksAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D) : Hooks (some r) D where
   plan target scope decl :=
     (propose target scope decl.span decl.val).map fun result => result.map (·.val.publication scope)
-  installStep _ hr _ scope decl pub go :=
-    (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
-      if same : cmd.publication scope = pub then
-        (execute inc hr agreement go cmd h).map fun i => same ▸ i
-      else reject decl.span "directive publication does not match its source"
+  installKeys := installAt inc agreement
+  installStep w hr hd scope decl pub go :=
+    installAt inc agreement w hr hd scope decl pub (fun ps => ungrouped (go ps))
+  expressionGroup _ hr _ := expressionGroup inc.rules hr
   expression _ hr _ := expression inc.rules hr
+
+def hooks (inc : Component (rules t) r D) (agreement : Verifier := verify) : Hooks (some r) D :=
+  hooksAt inc (fun w _ _ _ => agreement w)
 
 def adapter (t : Surface.Target) (D : TypeModel) : Adapter (rules t) D :=
   fun _ inc => hooks inc

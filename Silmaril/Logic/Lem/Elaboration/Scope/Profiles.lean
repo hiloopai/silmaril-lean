@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Surface.Syntax.Defs
 public import Silmaril.Logic.Lem.Datatype.Template.Defs
 public import Silmaril.Logic.Lem.Numeric.Link.Family
 public import Silmaril.Logic.Lem.Numeric.Thms
+public import Silmaril.Logic.Lem.TupleShape.Thms
 
 /-! # Shared declaration profiles below the file checker
 
@@ -85,6 +86,8 @@ def length (ns : List String) : (x : Surface.Length) → Check {a // LengthOf ns
     let ⟨a, ha⟩ ← length ns x
     let ⟨b, hb⟩ ← length ns y
     return ⟨.mul a b, .mul ha hb⟩
+-- A natural measure lets the kernel reduce length checks on parsed literals.
+termination_by x => sizeOf x
 
 structure Params where
   types : List String
@@ -139,16 +142,37 @@ def profile : List Surface.Param → Profile
 abbrev Profile.Ty (p : Profile) := Template p.types.length p.lengths.length
 abbrev Profile.Num (p : Profile) := NumExpr p.lengths.length
 
+/-- Only an abbreviation with non-unique tuple grouping needs a saved
+key. It travels with the ordinary body through every lexical table. -/
 structure Entry where
   params : Profile
   body : params.Ty
+  key? : Option (TupleShape.Symbolic.Key body) := none
   deriving DecidableEq
+
+/-- A missing key can be reconstructed only for a uniquely grouped
+template. The anchor checks the type structure before substitution. -/
+def Entry.HasKey (e : Entry) (k : TupleShape.Symbolic.Key e.body) : Prop :=
+  e.key? = some k ∨ e.key? = none ∧ TupleShape.clear (e.body.erase Adapter.anchor) ∧ k.val = e.body
+
+theorem Entry.HasKey.unique {e : Entry} {x y : TupleShape.Symbolic.Key e.body}
+    (h : e.HasKey x) (g : e.HasKey y) : x = y := by
+  rcases h with h | ⟨h, _, hx⟩ <;> rcases g with g | ⟨g, _, hy⟩ <;> grind
+
+def Entry.grouping (e : Entry) : Option {k // e.HasKey k} :=
+  match h : e.key? with
+  | some k => some ⟨k, .inl h⟩
+  | none =>
+    if clear : TupleShape.clear (e.body.erase Adapter.anchor) then
+      let k := TupleShape.Symbolic.ofClear e.body clear
+      some ⟨k, .inr ⟨h, clear, rfl⟩⟩
+    else none
 
 def Profile.head (p : Profile) (path : Key) (name : String) : TypeCtor :=
   ⟨path, name, p.types.length, p.lengths.length⟩
 
 def Profile.nominal (p : Profile) (path : Key) (name : String) : Entry :=
-  ⟨p, .named (p.head path name) NumExpr.var Numeric.Ty.param⟩
+  ⟨p, .named (p.head path name) NumExpr.var Numeric.Ty.param, none⟩
 
 inductive Arg (p : Profile) where
   | ty (t : p.Ty)
@@ -179,15 +203,36 @@ instance (xs : List (Arg p)) (q : Profile) : Decidable (Arg.Fits xs q) :=
     ⟨fun ⟨a,b,c⟩ => ⟨a,b,c⟩, fun h => ⟨h.order,h.types,h.lengths⟩⟩
 
 def expand (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params) : p.Ty :=
-  e.body.subst (fun i => (types xs).get (i.cast ok.types.symm))
-    (fun i => (lengths xs).get (i.cast ok.lengths.symm))
+  e.body.subst (fun i => Template.arguments (types xs) (i.cast ok.types.symm))
+    (fun i => Template.lengthArgs (lengths xs) (i.cast ok.lengths.symm))
 
 theorem expand_erase (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
     (ν : Sizes p.lengths.length) :
     (expand e xs ok).erase ν =
       (e.body.erase (fun i => ((lengths xs).get (i.cast ok.lengths.symm)).eval ν)).subst
         (fun i => ((types xs).get (i.cast ok.types.symm)).erase ν) :=
-  Numeric.Ty.erase_subst _ _ _ _
+  by rw [expand, Template.arguments_eq, Template.lengthArgs_eq, Numeric.Ty.erase_subst]
+
+/-- Instantiate a frozen template with source keys at precisely the
+ordinary argument slots. Numeric arguments keep their original order. -/
+def expandKey (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
+    (k : TupleShape.Symbolic.Key e.body)
+    (ts : ∀ i : Fin e.params.types.length,
+      TupleShape.Symbolic.Key (Template.arguments (types xs) (i.cast ok.types.symm))) :
+    TupleShape.Symbolic.Key (expand e xs ok) :=
+  k.subst ts (fun i => Template.lengthArgs (lengths xs) (i.cast ok.lengths.symm))
+
+theorem expandKey_erase (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
+    (k : TupleShape.Symbolic.Key e.body) (ts) (ν : Sizes p.lengths.length) :
+    (expandKey e xs ok k ts).val.erase ν =
+      (k.val.erase (fun i => ((lengths xs).get (i.cast ok.lengths.symm)).eval ν)).subst
+        (fun i => (ts i).val.erase ν) := by
+  simp only [expandKey, TupleShape.Symbolic.Key.subst, Numeric.Ty.erase_subst, Template.lengthArgs_eq]
+
+theorem expandKey_lower (e : Entry) (xs : List (Arg p)) (ok : Fits xs e.params)
+    (k : TupleShape.Symbolic.Key e.body) (ts) (ν : Sizes p.lengths.length) :
+    TupleShape.lower ((expandKey e xs ok k ts).val.erase ν) = (expand e xs ok).erase ν :=
+  ((expandKey e xs ok k ts).erase ν).property.2
 
 end Arg
 

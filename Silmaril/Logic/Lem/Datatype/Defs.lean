@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Datatype.Template.Defs
 
 /-! # Regular simultaneous type declarations
@@ -93,28 +94,62 @@ variable (G)
 
 /-- A finite constructor recipe works at every assignment of pointed parameters. -/
 abbrev Seed := G.Tree (fun _ => Unit)
-abbrev Pool := (i : H.Index) → Option (G.Seed (.member i))
+abbrev Table {k : Nat} (S : Fin k → Type) := (i : Fin k) → Option (S i)
+abbrev Pool := Table fun i => G.Seed (.member i)
 
-def fill (p : G.Pool) : (a : Field H) → Option (G.Seed a)
-  | .atom a => some (.atom a ())
+variable {V : H.Atom → Type}
+
+/-- Suppressing the leaves searches for a parameter-free constructor shape. -/
+def fillWith (leaf : ∀ a, Option (V a)) (p : Table (fun i => G.Tree V (.member i))) :
+    (a : Field H) → Option (G.Tree V a)
+  | .atom a => (leaf a).map (.atom a)
   | .member i => p i
   | .list _ => some (.many 0 Fin.elim0)
-  | .prod a b => do return .pair (← fill p a) (← fill p b)
+  | .prod a b => do return .pair (← fillWith leaf p a) (← fillWith leaf p b)
 
-def step (p : G.Pool) (i : H.Index) : Option (G.Seed (.member i)) :=
+def tryNodes {S : H.Index → Type} (p : Table S) (i : H.Index)
+    {A : (c : G.Tag i) → G.Slot i c → Type}
+    (field : ∀ c j, Option (A c j)) (node : ∀ c, (∀ j, A c j) → S i) : Option (S i) :=
   p i <|> (List.finRange (G.body i).count).findSome? fun c =>
-    let xs := fun j => G.fill p (G.field i c j)
-    if h : ∀ j, (xs j).isSome then some (.node i c (fun j => (xs j).get (h j)))
+    let xs := field c
+    if h : ∀ j, (xs j).isSome then some (node c (fun j => (xs j).get (h j)))
     else none
 
-/-- Evaluate each slot once per round, including in unproductive cyclic groups. -/
-def tabulate : {n : Nat} → {A : Fin n → Type} → ((j : Fin n) → A j) → (j : Fin n) → A j
-  | 0, _, f => f
-  | _+1, _, f => Fin.cases (f 0) (tabulate (fun j => f j.succ))
+def stepWith (leaf : ∀ a, Option (V a)) (p : Table (fun i => G.Tree V (.member i))) (i : H.Index) :=
+  G.tryNodes p i (fun c j => G.fillWith leaf p (G.field i c j)) (.node i)
 
-def pool : Nat → G.Pool
-  | 0 => fun _ => none
-  | n+1 => tabulate (G.step (pool n))
+def fill (p : G.Pool) := G.fillWith (fun _ => some ()) p
+def step (p : G.Pool) := G.stepWith (fun _ => some ()) p
+
+/-- Materialize the dependent tuple before exposing its lookup function.
+Without a wrapper, compiled code can repeat construction at every index. -/
+@[macro_inline] def tabulate {n : Nat} {A : Fin n → Type} (f : (j : Fin n) → A j) : (j : Fin n) → A j :=
+  (build f).get
+where
+  build : {k : Nat} → {B : Fin k → Type} →
+      ((i : Fin k) → B i) → Thunk ((i : Fin k) → B i)
+    | 0, _, g => .pure g
+    | _+1, _, g => .pure (consArg (g 0) (build (fun i => g i.succ)).get)
+
+theorem tabulate_eq {n : Nat} {A : Fin n → Type} (f : (i : Fin n) → A i) : tabulate f = f := by
+  induction n with
+  | zero => rfl
+  | succ _ ih => exact funext (Fin.cases rfl (congrFun (ih fun i => f i.succ)))
+
+/-- Share completed rounds, including failed searches in cyclic groups. -/
+@[macro_inline] def search {k : Nat} {S : Fin k → Type} (grow : Table S → Table S)
+    (n : Nat) : Table S := (rounds n).get
+where
+  rounds : Nat → Thunk (Table S)
+    | 0 => .pure fun _ => none
+    | k+1 => tabulate.build (grow (rounds k).get)
+
+@[macro_inline] def pool (n : Nat) : G.Pool := search G.step n
+
+theorem pool_zero : G.pool 0 = (fun _ => none) := rfl
+
+theorem pool_succ (n : Nat) : G.pool (n+1) = G.step (G.pool n) :=
+  tabulate_eq _
 
 structure Checked where
   distinct : ∀ i j, H.head i = H.head j → i = j

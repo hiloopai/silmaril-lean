@@ -47,8 +47,16 @@ namespace Peano
 /-- The declared type in indreln2.lem has its own identity. -/
 abbrev ctor : TypeCtor := ⟨["Indreln2"], "nat", 0, 0⟩
 
-def declared : Ty 0 := .named ctor Fin.elim0 Fin.elim0
-abbrev ty : Ty 0 := declared.subst Fin.elim0
+/-- Match the allocated constructor and the parsed argument type during
+kernel reduction. Both argument vectors have empty domain. -/
+def declared : Ty 0 := .named ctor Fin.elim0 Ty.param
+abbrev ty : Ty 0 := declared.subst (fun _ => .bool)
+
+theorem declared_eq : declared = Ty.named ctor Fin.elim0 Fin.elim0 :=
+  congrArg (Ty.named ctor Fin.elim0) (Subsingleton.elim _ _)
+
+theorem ty_eq : ty = declared :=
+  congrArg (Ty.named ctor Fin.elim0) (Subsingleton.elim _ _)
 
 inductive Sym : Scheme → Type where
   | z : Sym ⟨0, declared⟩
@@ -63,8 +71,15 @@ def model : @Model types fragment
   | _, .z, _ => (0 : Nat)
   | _, .s, _ => Nat.succ
 
-def z {Γ : Ctx 0 d} : Term fragment Γ ty := .global ⟨_, Sym.z, Fin.elim0⟩
-def s {Γ : Ctx 0 d} : Term fragment Γ (.arr ty ty) := .global ⟨_, Sym.s, Fin.elim0⟩
+def z {Γ : Ctx 0 d} : Term fragment Γ ty := .global ⟨_, Sym.z, fun _ => .bool⟩
+def s {Γ : Ctx 0 d} : Term fragment Γ (.arr ty ty) := .global ⟨_, Sym.s, fun _ => .bool⟩
+
+abbrev Carrier (T : TypeModel) := @Val 0 T Fin.elim0 ty
+
+/-- Numerals in the orbit of the two installed constructor values. -/
+def numeral {T : TypeModel} (M : @Model T fragment) : Nat → Carrier T
+  | 0 => z.value M Fin.elim0
+  | k+1 => s.value M Fin.elim0 (numeral M k)
 
 end Peano
 

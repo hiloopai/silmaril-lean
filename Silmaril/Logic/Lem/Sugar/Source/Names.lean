@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
+import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 
 /-! # Implicit set binders in the pinned Lem syntax -/
 
@@ -8,22 +9,7 @@ public section
 namespace Silmaril.Logic.Lem.Sugar.Source
 open Surface
 
-private def patternNames (src : Pattern) : List String :=
-  match src with
-  | ⟨_, .wild⟩ | ⟨_, .lit _⟩ => []
-  | ⟨_, .add x _⟩ => [x.val]
-  | ⟨_, .app p []⟩ => [p.root.val]
-  | ⟨_, .alias p x⟩ => x.val :: patternNames p
-  | ⟨_, .typed p _⟩ | ⟨_, .paren p⟩ => patternNames p
-  | ⟨_, .cons p q⟩ => patternNames p ++ patternNames q
-  | ⟨_, .app _ ps⟩ | ⟨_, .tuple ps⟩ | ⟨_, .list ps⟩
-  | ⟨_, .vector ps⟩ | ⟨_, .vectorConcat ps⟩ => ps.flatMap patternNames
-  | ⟨_, .record fs⟩ => fs.flatMap fun f => patternNames f.2
-termination_by sizeOf src
-decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | have := List.sizeOf_lt_of_mem ‹f ∈ fs›; cases f; simp_all; omega
+open Elaboration.Shape (patternNames)
 
 private def without (bound names : List String) := names.filter fun x => x ∉ bound
 

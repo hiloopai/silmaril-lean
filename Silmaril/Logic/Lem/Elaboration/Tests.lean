@@ -26,6 +26,25 @@ private def chain : Sources :=
   [("c.lem", "import B assert alias : B.M.y assert included : B.x assert transitive : A.x"),
    ("b.lem", "import A module M = A.N include A"), base]
 
+-- The kernel compares the whole argument function without cases on a
+-- variable index. Repeated occurrences must still agree.
+private def identityScheme : Core.Scheme := ⟨1, .arr (.param 0) (.param 0)⟩
+
+example (span : Surface.Span) :
+    ((arguments identityScheme (.arr .nat .nat : Core.Ty 0) span).toOption.map Subtype.val)
+      = some (fun _ => .nat) := rfl
+
+example (span : Surface.Span) :
+    (arguments identityScheme (.arr .nat .bool : Core.Ty 0) span).isOk = false := rfl
+
+example (span : Surface.Span) :
+    ((arguments ⟨0, .nat⟩ (.nat : Core.Ty 1) span).toOption.map Subtype.val)
+      = some (fun _ => .bool) := rfl
+
+-- A missing argument of a positive-arity scheme still fails recovery.
+example (span : Surface.Span) :
+    (arguments ⟨1, .nat⟩ (.nat : Core.Ty 1) span).isOk = false := rfl
+
 private def poly := "val id [`same`] : forall 'a. 'a -> 'a
   let id x = x
   val wrap : forall 'b. 'b -> 'b
@@ -73,17 +92,141 @@ private def annotated : Sources := [
   ("base.lem", "module Product = struct
     let choose (f : 'z -> bool) (x : 'z) (y : 'a) (n : 'a) : 'a =
       let keep (v : 'a) = v in if f x then keep y else n
+    val triple : bool -> list bool -> bool -> bool * list bool * bool
     let triple x y z = (x,y,z)
     val consume : bool * list bool * bool -> bool
     let consume xs = true
     end")]
 
+-- Rigid names are local to the definition. Fresh slots are shared
+-- across its entire type and instantiated anew at each imported use.
+private def mixedFormals : Sources := [
+  ("client.lem", "import Base module P = Base.Mixed
+    let k = false
+    assert lists : P.k true [false]
+    assert higher : P.apply P.id true
+    assert result : P.constant [true]
+    assert grouped : P.take (P.pack true false)
+    assert body : P.keep true [false]
+    assert shadow : P.k k true"),
+  ("base.lem", "module Mixed = struct
+    let k (x : 'a) y = x
+    let apply f (x : 'a) = f x
+    let id x : 'a = x
+    let constant x : bool = true
+    let pack (x : 'a) y = (x,y,y)
+    val take : bool * bool * bool -> bool
+    let take p = true
+    let keep x y = (x : 'z)
+    end")]
+
+#guard [Surface.Target.hol, .isabelle].all fun target =>
+  (values mixedFormals target).toOption.map (List.map Prod.snd) == some [true,true,true,true,true,false]
+
+-- Vary each written domain and result independently. The result
+-- annotation can determine a hole independently of the named input.
+private def innerSources : List String := Id.run do
+  let mut sources := []
+  for x in ["x", "(x : 'a)"] do
+    for y in ["y", "(y : 'b)"] do
+      let head := "let f " ++ x ++ " " ++ y
+      for t in ["", " : 'a * 'b"] do
+        sources := (head ++ t ++ " = (x,(y : 'b))") :: sources
+      for t in ["", " : 'a"] do
+        sources := (head ++ t ++ " = let z = (x : 'a) in z") :: sources
+  for x in ["x", "(x : 'a)"] do
+    for t in ["", " : bool"] do
+      sources := ("let f (g : 'a -> _) " ++ x ++ t ++ " = g x") :: sources
+  return sources
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  innerSources.all fun src => (linkSources t (one src)).isOk
+
+private def holes : Sources := [
+  ("client.lem", "import Base
+    let id x = x
+    let wrap x = [x]
+    let pick (x : bool) (y : list bool) = x
+    assert fresh : Base.both id wrap true pick
+    assert signed : Base.forward id true
+    assert keep : Base.inner true [false]
+    assert negative : Base.inner false true"),
+  ("base.lem", "let both (g : 'a -> _) (h : 'a -> _) x k = k (g x) (h x)
+    val forward : forall 'b 'a. ('a -> 'b) -> 'a -> 'b
+    let forward (g : 'a -> _) x = g x
+    let inner x y = let y = (x : 'a) in (y : 'a)")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (values holes t).toOption.map (List.map Prod.snd) == some [true,true,true,false]
+
+-- The same partial type can have distinct instances within one body.
+-- Clients supply no type arguments for either imported function.
+private def ascriptions : Sources := [
+  ("probe.lem", "let f x = ((x,x) : _ * _)
+    let apply k x y = let z = (y : _) in k (x : _) z
+    let keep x y = let z = ((x,y) : _ * 'b) in (z : 'a * _)
+    let empty = ([] : list _)
+    let ident = ((fun x -> x) : _ -> _)"),
+  ("client.lem", "import Probe
+    let pair (p : bool * bool) = true
+    let mixed (p : bool * list bool) = true
+    let pick (x : bool) (y : list bool) = x
+    assert same : pair (Probe.f true)
+    assert independent : Probe.apply pick true [false]
+    assert named : mixed (Probe.keep true [false])
+    assert empty : pick (Probe.ident true) Probe.empty
+    assert negative : Probe.apply pick false [true]")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (values ascriptions t).toOption.map (List.map Prod.snd) == some [true,true,true,true,false]
+
+-- The unsigned export now carries the same result key through a module alias.
+private def unsigned := annotated.map fun (file, text) => (file, text.replace
+  "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")
+#guard (values unsigned).toOption.map (List.map Prod.snd) == some [true,true,true,false]
+#guard fails (unsigned.map fun (file, text) => (file, text.replace "(x,y,z)" "(x,(y,z))")) "grouping"
+
+private def grouped (client : String) : Sources := [
+  ("client.lem", "import Middle module P = Middle.M " ++ client),
+  ("middle.lem", "import Base module M = Base.Inner"),
+  ("base.lem", "module Inner = struct
+    val x [`copy`] : bool * bool * bool let x = (true,false,true)
+    val y : bool * (bool * bool) let y = (true,(false,true))
+    val use : bool -> bool * bool * bool -> bool let use b p = b
+    val take : bool * (bool * bool) -> bool let take p = true
+    val give : bool -> bool * (bool * bool) let give b = (b,(b,b))
+    end")]
+
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (ascriptions, [(["Client","same"], true), (["Client","independent"], true),
+    (["Client","named"], true), (["Client","empty"], true), (["Client","negative"], false)]),
+  (holes, [(["Client","fresh"], true), (["Client","signed"], true), (["Client","keep"], true),
+    (["Client","negative"], false)]),
+  (mixedFormals, [(["Client","lists"], true), (["Client","higher"], true), (["Client","result"], true),
+    (["Client","grouped"], true), (["Client","body"], true), (["Client","shadow"], false)]),
+  (grouped "val keep : bool * bool * bool -> bool * bool * bool
+    let keep p = let z = p in if true then z else P.copy
+    let id a = a
+    val relay : bool * bool * bool -> bool * bool * bool
+    let relay = id
+    assert given : P.use true (relay P.x)
+    assert poly : P.take (id P.y)
+    assert forwarded : P.use true (keep P.copy)
+    assert shadowed : let copy = P.y in P.use (P.take copy) P.copy",
+    [(["Client", "given"], true), (["Client", "poly"], true),
+      (["Client", "forwarded"], true), (["Client", "shadowed"], true)]),
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
+  ([("c.lem", "import B assert inherited : B.M.N.x assert copied : B.M.x"),
+    ("b.lem", "import A module M = struct module N = A import A let x = N.x end"), base],
+    [(["C", "inherited"], true), (["C", "copied"], true)]),
+  (one "module M = struct let x = true end
+    module Before = struct let x = false include M end
+    module After = struct include M let x = false end
+    assert included : Before.x assert local : After.x", [(["Test", "included"], true), (["Test", "local"], false)]),
   (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
   (one poly, [(["Test", "yes"], true)]),
   (one different, [(["Test", "main"], false)]),
@@ -122,6 +265,32 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   module N = struct module M = struct let x = false end let x = false end
   open N M assert first : x assert second : M.x")).toOption ==
   some [(["Test", "first"], true), (["Test", "second"], false)]
+
+/-- Distinct types make both the grouped lookup and the shadowed module
+observable to the reference typechecker. File markers survive `-ident`. -/
+public def moduleOrder : Sources × List String := ([
+  ("client.lem", "(* client.lem *) import Z A open A open N M assert p : x assert q : M.x true"),
+  ("free.lem", "(* free.lem *) let f = true"),
+  ("z.lem", "(* z.lem *) let z = true"),
+  ("a.lem", "(* a.lem *) import Dep module M = struct let x = Dep.flag end
+    module N = struct module M = struct let x b = b end let x b = b end"),
+  ("dep.lem", "(* dep.lem *) let flag = true")],
+  ["dep.lem", "a.lem", "z.lem", "client.lem", "free.lem"])
+
+#guard (linkSources .hol moduleOrder.1).toOption.map (fun d => d.development.order.map (·.filename)) ==
+  some moduleOrder.2
+
+/-- The missing component has half-open byte range [start, stop). -/
+public def moduleErrors : List (String × Nat × Nat) :=
+  [("open Missing.", ""), ("module M = struct let x = true end open M M.", ""),
+   ("module M = struct let x = true end module M = M.", ""),
+   ("module M = struct let x = true end module M = struct open M.", " end")].map fun (pre, post) =>
+    (pre ++ "Hidden" ++ post, pre.utf8ByteSize, pre.utf8ByteSize + 6)
+
+#guard moduleErrors.all fun (s, start, stop) =>
+  match linkSources .hol (one s) with
+  | .ok _ => false
+  | .error e => e.message.contains "unknown module" && e.span.start.offset == start && e.span.stop.offset == stop
 
 -- Source tree and local resolution survive inactive backend fixity declarations.
 #guard (values (one (ops ++ "
@@ -180,11 +349,46 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (one "let f x = ((x x : _),x)", "inconsistent type constraints"),
+  (one "let f (x : 'a) = ((x,x) : 'b * _)", "partial ascription"),
+  (one "let f x = ((x : bool), (x : list _))", "inconsistent type constraints"),
+  (one "let ignore x = true let f y = (ignore ([] : list _),y)", "ambiguous hidden"),
+  (one "val f : _ -> bool let f x = true", "unsupported type"),
+  (one "let bad x y = ((x : 'a), (x : 'b))", "inconsistent type constraints"),
+  (one "let bad (x : 'a) y = let x = false in (x : 'a)", "inconsistent type constraints"),
+  (one "let bad (g : 'a -> _) (x : bool) = g x", "inconsistent type constraints"),
+  (one "let bad (g : 'a -> _) x = (g x) (g x)", "inconsistent type constraints"),
+  (one "val bad : forall 'a 'b. ('b -> bool) -> 'a -> bool let bad (g : 'a -> _) x = true", "partial parameter"),
+  (one "let ignore x = true let bad (g : 'a -> _) x = ignore []", "ambiguous hidden"),
+  (mixedFormals.map fun (file, text) => (file, text.replace "(x,y,y)" "(x,(y,y))"), "grouping"),
+  (one "let k (x : 'a) x = x", "duplicate parameter"),
+  (one "let k (x : 'a) y = if x then y else y", "inconsistent type constraints"),
+  (one "let k (x : 'a) y = y y", "inconsistent type constraints"),
+  (one "let ignore x = true let k (x : 'a) y = ignore []", "ambiguous hidden"),
+  (one "val k : forall 'a 'b. 'a -> 'b -> 'b let k (x : 'a) y = x", "type mismatch"),
+  (grouped "let id x = x val bad : bool * bool * bool -> bool * (bool * bool) let bad = id", "tuple grouping"),
+  (grouped "let first x y = if true then x else y
+    val bad : bool * bool * bool let bad = first P.copy P.y", "tuple grouping"),
+  (grouped "let id x = x let bad = ((id P.y) : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y let bad = (inferred : bool * bool * bool)", "tuple grouping"),
+  (grouped "let inferred = P.y val bad : bool * bool * bool let bad = inferred", "tuple grouping"),
+  (grouped "let id x = x val z : bool -> bool * bool * bool let z b = id P.y", "tuple grouping"),
+  (grouped "let z = ([P.copy; P.y] : list (bool * bool * bool))", "tuple grouping"),
+  (grouped "val z : bool * (bool * bool) let z = P.copy", "tuple grouping"),
+  (grouped "let z = (P.y : bool * bool * bool)", "tuple grouping"),
+  (grouped "assert bad : P.use true P.y", "tuple grouping"),
+  (grouped "let bad = P.use true (P.give false)", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad (p : bool * (bool * bool)) = true", "tuple grouping"),
+  (grouped "val bad : bool * bool * bool -> bool
+      let bad p = let p = P.y in P.use true p", "tuple grouping"),
+  (grouped "val z : list (bool * bool * bool) let z = [P.y]", "tuple grouping"),
+  (grouped "val z : bool * (bool * bool * bool) let z = (true,P.y)", "tuple grouping"),
+  (grouped "let bad = if true then P.y else P.copy", "tuple grouping"),
   (one "let k (x:'a) (y:'b) = (x : 'b)", "type mismatch"),
   (one "let k (x:'a) = if x then true else false", "type mismatch"),
   (one "let k = let xs = ([] : list 'a) in true", "ambiguous annotation"),
   (one "val k : forall 'a. 'a -> 'a let k (x:'b) = x", "unbound type variable"),
-  (one "assert bad : let xs = ([] : list 'a) in true", "unbound type variable"),
   (one "val k : bool * bool * bool let k = (true,(false,true))", "tuple arity mismatch"),
   (one "let k = ((true,false,true) : bool * (bool * bool))", "tuple arity mismatch"),
   (one "val f : bool -> list (bool * bool * bool) let f x = [(x,(x,x))]", "tuple arity mismatch"),
@@ -197,6 +401,12 @@ public def rejected : List (Sources × String) := [
   (one "val x : bool let x = []", "requires a list type"),
   (one "val x : bool let x = x", "no preceding definition"),
   (one "let x = true let x = false", "duplicate active"),
+  (one "module N = struct module M = struct let x = true end end open N M", "unknown module"),
+  (one "let x = true module M = struct let y = x end assert inherited : M.x", "unbound value"),
+  ([base, ("b.lem", "module M = struct import A end")], "unknown module"),
+  -- The imported path resolves to the local alias, not the scheduled file.
+  ([base, ("d.lem", "let x = false"), ("b.lem", "import D module A = D import A"),
+    ("c.lem", "import B assert p : A.x")], "unbound module"),
   (one "module M = struct let x = true end module M = M", "duplicate module"),
   (one "assert l : true module A = struct assert l : false end", "duplicate claim"),
   (one "assert bad : true false", "non-function"),
@@ -213,11 +423,7 @@ public def rejected : List (Sources × String) := [
 #guard fails [base, ("b.lem", "import A"), ("c.lem", "import B assert p : B.A.x")] "unbound module"
 #guard (values [("b.lem", "import A include import A.N assert p : y"), base]).toOption ==
   some [(["B", "p"], true)]
--- The imported path resolves to the local alias, not the scheduled file.
-#guard fails [base, ("d.lem", "let x = false"), ("b.lem", "import D module A = D import A"),
-  ("c.lem", "import B assert p : A.x")] "unbound module"
 #guard fails [base, ("b.lem", "open import A let {ocaml} x = false assert p : x")] "no preceding"
-#guard fails [base, ("b.lem", "module M = struct import A end")] "unknown module"
 #guard fails [base, ("b.lem", "import A assert q : let A = true in A.x")] "field projection"
 #guard fails [base, ("b.lem", "import A let A = true assert q : A.x")] "field projection"
 #guard fails [base, ("dir/A.lem", "let x = false")] "duplicate file module"
@@ -247,7 +453,10 @@ public def rejected : List (Sources × String) := [
 #guard fails (one "let id x = x let bad = (id : bool -> nat)") "inconsistent type instance"
 #guard fails (one "let id x = x assert bad : id (true : nat)") "type mismatch"
 #guard fails (one "let bad = let id = fun x -> x in (id true, id [true])") "inconsistent"
-#guard fails (one "val phantom : forall 'a. bool let phantom = true let bad = phantom") "ambiguous"
+-- A bare alias retains the registered scheme. A compound use still
+-- cannot infer its hidden argument from the result alone.
+#guard (values (one "val phantom : forall 'a. bool let phantom = true let alias = phantom")).isOk
+#guard fails (one "val phantom : forall 'a. bool let phantom = true let bad = (phantom, true)") "ambiguous"
 #guard fails (one "let f x x = x") "duplicate parameter"
 #guard fails (one "let id x = x assert bad : let id = false in id true") "non-function"
 
@@ -264,5 +473,61 @@ public def rejected : List (Sources × String) := [
   | .error e => e.span.start.file == "test.lem" && e.span.start.line == 2 &&
       e.span.start.column == 14 && e.span.stop.column == 18
   | .ok _ => false
+
+-- Each claim introduces a new rigid scope. Unrestricted leading
+-- universals of logical claims can also infer independent parameters.
+private def scopes := one "let ignore x y = true
+theorem distinct : (begin (forall x y. ignore x y) end)
+lemma shared : (ignore : list 'a -> list 'a -> bool) ([] : list 'a) ([] : list 'a)
+lemma separate : (ignore : list 'b -> list 'a -> bool) ([] : list 'b) ([] : list 'a)
+assert concrete : true"
+
+#guard match linkSources .hol scopes with
+  | .error _ => false
+  | .ok b =>
+    let d := b.development
+    match d.obligations with
+    | [a, b, c, e] => a.body.params.length == 2 && a.body.locals == ["x", "y"] &&
+      b.body.params == ["a"] && c.body.params == ["b", "a"] && e.body.params.isEmpty &&
+      d.claims.map Claim.key == [["Test", "concrete"]]
+    | _ => false
+
+#guard ((linkSources .ocaml scopes).map fun b =>
+  b.development.obligations.map Obligation.key).toOption == some [["Test", "concrete"]]
+
+#guard ((linkSources .hol (one "assert p : let xs = ([] : list 'a) in true")).map fun b =>
+  b.development.obligations.map fun c => c.body.params).toOption == some [["a"]]
+
+#guard fails (one "lemma p : forall x x. true") "duplicate"
+#guard ["lemma p : forall x. missing x", "lemma p : forall x. [x]",
+        "lemma p : forall x. x x", "lemma p : (true : 'a)",
+        "let ignore x y = true lemma p : forall x. ignore x []",
+        "let ignore x = true lemma p : (exists x. ignore x)",
+        "let ignore x = true lemma p : (forall (x MEM []). ignore x)"].all
+  fun text => !(linkSources .hol (one text)).isOk
+
+-- A scheme can inform the proposed domains even when a hook owns
+-- the expression. A refusal at the rigid matrix must be final.
+private def refusesMatrix : Bool :=
+  let r : Rules := {target := .hol}
+  let hooks : Hooks (some r) .unit := {expression := fun _ _ _ _ ps _ ls _ e _ =>
+    if !ps.isEmpty && !ls.isEmpty then some (reject e.span "matrix refused") else none}
+  match linkSourcesWith r .unit hooks (one "let ok x = true lemma p : (forall v. ok v)") with
+  | .error e => e.message == "matrix refused"
+  | .ok _ => false
+
+#guard refusesMatrix
+
+-- A successful constraint solution cannot replace the final source check.
+private def refusesFormals : Bool :=
+  let r : Rules := {target := .hol}
+  let hooks : Hooks (some r) .unit := {
+    expression := fun _ _ _ _ ps _ _ _ e _ =>
+      if ps == ["a", "#0"] then some (reject e.span "formal refused") else none}
+  match linkSourcesWith r .unit hooks (one "let k (x : 'a) y = x") with
+  | .error e => e.message == "formal refused"
+  | .ok _ => false
+
+#guard refusesFormals
 
 end Silmaril.Logic.Lem.Elaboration.Tests

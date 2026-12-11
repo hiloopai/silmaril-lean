@@ -67,7 +67,7 @@ theorem close_exact (q : Qualified) (t : Body (source F) q.plain) {ps}
     simp [Qualified.bindings, List.subset_def, List.idxOf_lt_length_iff]
   · simp [Backend.close, hv]
 
-private theorem decided (t : Term (source F) Γ a) {ps} (h : B.requirements t = some ps) :
+theorem decided (t : Term (source F) Γ a) {ps} (h : B.requirements t = some ps) :
     B.Decided t := by
   induction t generalizing ps with
   | var | bool => trivial
@@ -88,7 +88,7 @@ theorem minimal {e : Inference.Expr (source F) 0} {v : Backend.Declaration F}
     let q := Qualified.mk v.1.plain qs
     (∀ u, B.check q e = some u ↔ Implements B q e u) ∧
       ((B.check q e).isSome ↔ q.Valid ∧ v.1.needs ⊆ qs) := by
-  unfold Backend.infer at h
+  unfold Backend.infer Backend.qualify at h
   obtain ⟨⟨s, t⟩, ht, hu⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨ps, hp, hc⟩ := Option.bind_eq_some_iff.mp hu
   obtain ⟨w, _, eq⟩ := Option.bind_eq_some_iff.mp hc

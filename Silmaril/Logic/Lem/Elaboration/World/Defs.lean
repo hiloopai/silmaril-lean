@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
 public import Silmaril.Logic.Lem.Elaboration.World.Basis
+public import Silmaril.Logic.Lem.Recursion.Iteration.Kernel
+public import Silmaril.Logic.Lem.Recursion.NatMatch.Program
 import Silmaril.Logic.Lem.Core.Thms
 
 /-! # Typed linking by conservative, nonrecursive definition extensions -/
@@ -19,6 +21,9 @@ inductive Single (s : Scheme) : Scheme → Type where
   | fresh : Single s s
 
 def single (s : Scheme) : Fragment := ⟨Single s⟩
+
+def Single.symbolEq (s : Scheme) : (single s).SymbolEq
+  | _, .fresh, .fresh => some ⟨rfl⟩
 
 abbrev Body (F : Fragment) (s : Scheme) := Term F (Fin.elim0 : Ctx s.arity 0) s.body
 
@@ -95,6 +100,24 @@ structure DeclPremise (F : Fragment) where
   params : List String
   child : Premise F params
 
+/-- A source-facing scheme may omit dictionary arguments. Its declaring
+component proposes the extra universally quantified inputs at a use. -/
+abbrev SourceInputs (s : Scheme) :=
+  {n : Nat} → (Fin s.arity → Ty n) → List (String × Ty n)
+
+/-- A failed search refuses the whole use, including composite prerequisites. -/
+abbrev ClaimInputs (s : Scheme) :=
+  {n : Nat} → (Fin s.arity → Ty n) → Option (List (String × Ty n))
+
+/-- A qualified family can expose an explicit prefix of hidden arguments.
+The reader checks the reconstructed profile against the installed family. -/
+structure FamilyInputs where
+  plain : Numeric.FamilyProfile
+  hidden : List (Numeric.Ty plain.arity plain.lengths)
+
+def FamilyInputs.lower (x : FamilyInputs) : Numeric.FamilyProfile :=
+  ⟨_, _, x.plain.scheme.ranges, x.hidden.foldr Numeric.Ty.arr x.plain.scheme.body⟩
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
@@ -103,6 +126,15 @@ structure Rules where
   builtins : List TypeCtor := scalarTypes
   typeBindings : List (String × Datatype.Source.Entry) := []
   basis : (D : TypeModel) → Basis D := Basis.empty
+  /-- Recover a public scheme from a visible declaration and its current
+  installed scheme. Used only to propose type arguments in claims. -/
+  sourceScheme : Namespace → Key → Scheme → Option (Σ s, SourceInputs s) := fun _ _ _ => none
+  /-- Project the history at this job. A component may recover the
+  original qualification even when the spelling has since changed. -/
+  claimScheme : List Note → Frame → Namespace → Key → Scheme → Option (Σ s, ClaimInputs s) :=
+    fun _ _ ns k s => (sourceScheme ns k s).map fun ⟨q, args⟩ => ⟨q, fun σ => some (args σ)⟩
+  /-- Project the original qualified family from a typed declaration note. -/
+  familyInputs : Note → Option (Key × FamilyInputs) := fun _ => none
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
   reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false
@@ -130,17 +162,22 @@ def NoteType : Option Rules → Type
 /-- Visibility is file-local. This table contains only canonical identities. -/
 structure World where
   frag : Fragment
+  symbolEq : frag.SymbolEq := .unknown
   data : Hom Data.fragment frag
   lists : Hom Lists.fragment frag
   lookup : Key → Option (Entry frag)
   model : [TypeModel] → Model frag
   types : TypeModel := TypeModel.unit
   runtime : @Model types frag := @model types
+  observe : Observe runtime := .unknown
   bodyAt : (k : Key) → Option (SavedBody runtime lookup k) := fun _ => none
   /-- Preferred certified expansion. The frame always retains the original body. -/
   inlineAt : (k : Key) → Option (SavedBody runtime lookup k) := bodyAt
   rules : Option Rules := none
   notes : List (NoteType rules) := []
+  /-- Groupings established after layout. Visibility still requires a
+  resolution in the current namespace. Store only ambiguous schemes. -/
+  inferred : List (Key × Shape.Binding) := []
   families : FamilyTable frag := []
   dataLaw : rules.isSome → @Model.reduct types _ _ data runtime = @Data.model types :=
     by intro h; cases h
@@ -200,6 +237,7 @@ def World.listsIncludes (w : World) {r D} (hr : w.rules = some r) (hd : w.types 
 
 def World.initial : World where
   frag := Data.fragment.sum Lists.fragment
+  symbolEq := Data.symbolEq.sum Lists.symbolEq
   data := Hom.left
   lists := Hom.right
   lookup _ := none
@@ -207,6 +245,7 @@ def World.initial : World where
 
 def World.start (r : Rules) (D : TypeModel) : World where
   frag := World.initial.frag.sum (r.basis D).frag
+  symbolEq := World.initial.symbolEq.sum (r.basis D).symbolEq
   data := World.initial.data.comp Hom.left
   lists := World.initial.lists.comp Hom.left
   lookup _ := none
@@ -216,6 +255,7 @@ def World.start (r : Rules) (D : TypeModel) : World where
   dataLaw _ := rfl
   model := fun [_] => World.initial.model.sum (r.basis D).abstractModel
   runtime := @Model.sum D _ _ (@World.initial.model D) (r.basis D).implementation
+  observe := Observe.sum .unknown (r.basis D).observe
   basis _ h := (Option.some.inj h) ▸ ⟨Hom.right, (r.basis D).correct⟩
 
 def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
@@ -230,14 +270,20 @@ def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
       rfl⟩
   else (saved x).map fun b => b.map ⟨Hom.left, rfl⟩ (by simp [h, b.found, Entry.map])
 
-def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World where
+def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
+    (group : Option (Shape.Scheme s) := none) : World where
+  inferred := match group with
+    | none => w.inferred
+    | some x => (k, ⟨s, x⟩) :: w.inferred
   frag := w.frag.sum (single s)
+  symbolEq := w.symbolEq.sum (Single.symbolEq s)
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
   lookup x := if x = k then some ⟨s, .inr .fresh⟩ else (w.lookup x).map (Entry.map Hom.left)
   model := fun [_] => (define t).extend w.model
   types := w.types
   runtime := @Definitions.extend w.types _ _ (define t) w.runtime
+  observe := w.observe.sum (fun _ _ => .definition k)
   families := mapFamilies Hom.left w.families
   bodyAt := w.extendAt k s t w.bodyAt
   inlineAt := w.extendAt k s t w.inlineAt
@@ -249,11 +295,58 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
     letI := w.types
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
+/-- Optional evidence for an installed monomorphic fixed point.
+The checked body lives in the preceding world with just the recursive
+function bound. The law names the actual implementation symbol. -/
+structure FixedBody (w : World) (F : Fragment) (a : Ty 0) where
+  sym : F.Const ⟨0,a⟩
+  body : Term w.frag (Ctx.push Fin.elim0 a) a
+
+def FixedBody.Equation {w : World} {F : Fragment} {a : Ty 0}
+    (b : FixedBody w F a) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  let f := M _ b.sym Fin.elim0
+  f = (Term.lam b.body).value w.runtime Fin.elim0 f
+
+/-- A polymorphic natural-number program with inputs in the preceding world. -/
+structure NatProgram (w : World) (F : Fragment) (k : Recursion.NatMatch.Kind) where
+  key : Key
+  sym : F.Const ⟨1,k.type⟩
+  program : Recursion.NatMatch.Program w.frag k
+
+def NatProgram.Equation {w : World} {F : Fragment} {k}
+    (p : NatProgram w F k) (names : Key → Option (Entry F)) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, M _ p.sym δ = p.program.value w.runtime δ
+
+/-- Share the two terms of an installed iteration with clients.
+The law fixes the implementation at *every* type and dictionary. -/
+structure IterationProgram (w : World) (F : Fragment) (k : Recursion.Iteration.Kind) where
+  key : Key
+  arity : Nat
+  dict : Ty arity
+  state : Ty arity
+  sym : F.Const ⟨arity, .arr dict (k.type state)⟩
+  kernel : Recursion.Iteration.Kernel w.frag dict state
+
+def IterationProgram.Equation {w F k} (p : IterationProgram w F k)
+    (names : Key → Option (Entry F)) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, p.kernel.Implements w.runtime δ k (M _ p.sym δ)
+
+abbrev BoundedProgram (w : World) (F : Fragment) := IterationProgram w F .bounded
+
+def BoundedProgram.Equation {w : World} {F : Fragment} (p : BoundedProgram w F)
+    (names : Key → Option (Entry F)) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  names p.key = some ⟨_,p.sym⟩ ∧ ∀ δ, M _ p.sym δ = p.kernel.bounded w.runtime δ
+
 /-- A batch of fresh primitives. Its implementation must equal the
 reference on *all* symbols and type assignments. The adapter rule must
 justify that reference against the source at the selected target. -/
 structure Primitives (w : World) where
   frag : Fragment
+  symbolEq : frag.SymbolEq := .unknown
   names : Key → Option (Entry frag)
   fresh : ∀ k c, names k = some c → w.lookup k = none
   unique : ∀ k l c, names k = some c → names l = some c → k = l
@@ -264,6 +357,28 @@ structure Primitives (w : World) where
   Evaluation of adapted sources uses the designated implementation. -/
   abstractModel : [TypeModel] → Model frag
   families : FamilyTable frag := []
+  /-- Retain a proved equation without changing lookup, reduction or runtime. -/
+  fixedBody? : Option (Σ a, FixedBody w frag a) := none
+  fixedLaw : ∀ x ∈ fixedBody?, x.2.Equation reference := by simp
+  iteration? : Option (Σ k, IterationProgram w frag k) := none
+  iterationLaw : ∀ x ∈ iteration?, x.2.Equation names reference := by simp
+  natProgram? : Option (Σ k, NatProgram w frag k) := none
+  natLaw : ∀ x ∈ natProgram?, x.2.Equation names reference := by simp
+
+def Primitives.iterationAt? {w} (p : Primitives w) (k : Recursion.Iteration.Kind) :
+    Option {z : IterationProgram w p.frag k // z.Equation p.names p.reference} := do
+  let ⟨⟨j, z⟩, seen⟩ ← p.iteration?.attach
+  if h : j = k then
+    return ⟨h ▸ z, by cases h; exact p.iterationLaw ⟨_, z⟩ seen⟩
+  else none
+
+def Primitives.bounded? {w} (p : Primitives w) : Option (BoundedProgram w p.frag) :=
+  (p.iterationAt? .bounded).map Subtype.val
+
+theorem Primitives.boundedLaw {w} (p : Primitives w) (z : BoundedProgram w p.frag)
+    (seen : z ∈ p.bounded?) : BoundedProgram.Equation z p.names p.reference := by
+  obtain ⟨a, _, rfl⟩ := Option.map_eq_some_iff.mp seen
+  exact a.property
 
 def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) (M : @Model w.types F)
     (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
@@ -280,8 +395,9 @@ def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) 
 and the model used to specify a batch independently of its implementation. -/
 def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
     (M : @Model w.types F) (generic : [TypeModel] → Model F)
-    (families : FamilyTable F := []) : World where
+    (families : FamilyTable F := []) (symbolEq : F.SymbolEq := .unknown) : World where
   frag := w.frag.sum F
+  symbolEq := w.symbolEq.sum symbolEq
   data := w.data.comp Hom.left
   lists := w.lists.comp Hom.left
   lookup k := match names k with
@@ -290,7 +406,9 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
   model := fun [_] => w.model.sum generic
   types := w.types
   runtime := @Model.sum w.types _ _ w.runtime M
+  observe := w.observe.sum .unknown
   families := mapFamilies Hom.left w.families ++ mapFamilies Hom.right families
+  inferred := w.inferred
   bodyAt := w.batchAt names M w.bodyAt
   inlineAt := w.batchAt names M w.inlineAt
   rules := w.rules
@@ -302,7 +420,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
 def World.install (w : World) (p : Primitives w) : World :=
-  w.batch p.names p.implementation p.abstractModel p.families
+  w.batch p.names p.implementation p.abstractModel p.families p.symbolEq
 
 /-- Evidence for the successive additions made while linking declarations and files. -/
 inductive Extension : World → World → Type 1 where
@@ -310,7 +428,7 @@ inductive Extension : World → World → Type 1 where
   | note (w : World) (n : NoteType w.rules) : Extension w (w.prepend n)
   | replace (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) : Extension w (w.replace k b)
   | add (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
-      (fresh : w.lookup k = none) : Extension w (w.extend k s t)
+      (fresh : w.lookup k = none) (group : Option (Shape.Scheme s) := none) : Extension w (w.extend k s t group)
   | install (w : World) (p : Primitives w) (enabled : w.rules.isSome) :
       Extension w (w.install p)
   | comp {u v w} : Extension u v → Extension v w → Extension u w
@@ -319,6 +437,14 @@ def Extension.hom {u v : World} : Extension u v → Hom u.frag v.frag
   | .id _ | .note .. | .replace .. => Hom.id _
   | .add .. | .install .. => Hom.left
   | .comp e f => e.hom.comp f.hom
+
+/-- The designated observation follows its symbol through every later
+extension, including renaming across fresh primitive batches. -/
+theorem Extension.observe {w v : World} (e : Extension w v) (s : Scheme) (c : w.frag.Const s) :
+    HEq (v.observe s (e.hom s c)) (w.observe s c) := by
+  induction e with
+  | id | note | replace | add | install => rfl
+  | comp f g ih jh => exact (jh _).trans (ih _)
 
 /-- An alternate expansion is stable until the next replacement at its own key. -/
 def Extension.replaced {w v : World} : Extension w v → List Key

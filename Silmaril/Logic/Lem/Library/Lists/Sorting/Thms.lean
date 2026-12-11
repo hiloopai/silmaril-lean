@@ -44,11 +44,12 @@ theorem insert_source (ins : α → List α → List α) (z : ∀ e, ins e [] = 
   | nil => simp [insertBy, z]
   | cons x xs ih => rw [s, ih, insert_cons]
 
-theorem insert_eq [Std.Total (R p)] [IsTrans α (R p)] [Std.Antisymm (R p)]
+/-- The opposing insertion tests agree on pairwise-sorted input.
+At a tie the two elements coincide, so transitivity is unnecessary. -/
+theorem insert_eq [Std.Total (R p)] [Std.Antisymm (R p)]
     (e : α) (xs : List α) (h : xs.Pairwise (R p)) :
-    insertBy p e xs = List.orderedInsert (R p) e xs := by
-  exact List.Perm.eq_of_pairwise' (insert_sorted p e xs h) (h.orderedInsert e xs)
-    ((List.perm_orderedInsert _ e xs).trans (List.perm_orderedInsert _ e xs).symm)
+    insertBy p e xs = List.orderedInsert (R p) e xs :=
+  Proofs.insert_eq p e xs h
 
 theorem insertSort_perm (l : List α) : (insertSortBy p l).Perm l :=
   Proofs.insertSort_perm p l
@@ -91,5 +92,11 @@ theorem qsort_ties :
 theorem trans_iff :
     (∀ xs, isSortedBy p xs = true ↔ xs.Pairwise (R p)) ↔ IsTrans α (R p) :=
   Proofs.trans_iff p
+
+/-- For adjacent sortedness as in Sorting.insertBy_1, totality
+is necessary and sufficient, even without transitivity. -/
+theorem insert_preserves_iff :
+    (∀ e xs, isSortedBy p xs = true → isSortedBy p (insertBy p e xs) = true) ↔ Std.Total (R p) :=
+  Proofs.insert_preserves_iff p
 
 end Silmaril.Logic.Lem.Library.Lists.Sorting

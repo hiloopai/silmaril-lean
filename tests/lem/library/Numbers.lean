@@ -1,11 +1,25 @@
 module
 
+import Silmaril.Logic.Lem.Library.Numbers.WordOrder.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.WordOrder.Defs
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Numbers.Extra
 meta import Silmaril.Logic.Lem.Library.Numbers.Extra
 import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
+meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
+import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+meta import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
+import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
+import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
+import Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Defs
 
 /-! # Replay the integer, word and rational specifications from the original source files -/
 
@@ -29,12 +43,56 @@ private def checkReal (f : Surface.File) : Check Unit := do
   let sites := f.decls.filter fun d => match d.val with
     | .types [x] => heads.contains x.name.val
     | .directive (.typeRep dst x ..) => (dst matches .hol | .isabelle) && heads.contains x.root.val
-    | .spec x .. => realKeys.contains x.val
+    | .spec x .. => realKeys.contains x.val || ordinary.contains x.val
     | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && realKeys.contains x.root.val
     | .value .. => (inactiveBindings d.val).any (·.any ordinary.contains)
     | _ => false
   unless realKeys.length == 13 && sites.map (declarationText f) == checked.decls.map (declarationText checked) do
     reject default "kernel replay differs from the original real declarations"
+
+private def checkRational (f : Surface.File) : Check Unit := do
+  let [checked] := Rational.Examples.source.val | reject default "missing fraction replay"
+  let keys := ["rationalFromInt", "rationalDiv", "rationalFromFrac",
+    "rationalNumerator", "rationalDenominator"]
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => x.val == "NumDivision"
+    | .types [x] => ["int", "integer", "rational"].contains x.name.val
+    | .spec x .. => keys.contains x.val
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      cls.root.val == "NumDivision" && a.root.val == "rational"
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && keys.contains x.root.val
+    | .value .. => inactiveBindings d.val == some ["rationalFromFrac"]
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default "kernel replay differs from the original fraction declarations"
+
+private def checkPower (f : Surface.File) (word : String) (files : List Surface.File) : Check Unit := do
+  let [checked, _] := files | reject default "missing power replay"
+  let key := word ++ "Pow"
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => x.val == "NumPow"
+    | .types [x] => x.name.val == word
+    | .spec x .. => x.val == key
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ => cls.root.val == "NumPow" && a.root.val == word
+    | .directive (.termRep .isabelle .function x ..) => x.root.val == key
+    | .value .. => inactiveBindings d.val == some [key]
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default ("kernel replay differs from the original " ++ key ++ " declarations")
+
+private def checkDivision (f : Surface.File) (files : List Surface.File)
+    (classes types keys : List String) : Check Unit := do
+  let [checked, _] := files | reject default "missing division replay"
+  let sites := f.decls.filter fun d => match d.val with
+    | .classDef _ x .. => classes.contains x.val
+    | .types [x] => types.contains x.name.val
+    | .spec x .. => keys.contains x.val
+    | .instanceDef _ _ cls ⟨_, .app a []⟩ _ =>
+      classes.contains cls.root.val && types.contains a.root.val
+    | .directive (.termRep dst .function x ..) => (dst matches .hol | .isabelle) && keys.contains x.root.val
+    | _ => false
+  unless sites.map (declarationText f) == checked.decls.map (declarationText checked) do
+    reject default ("kernel replay differs from the original division declarations for " ++ reprStr keys)
 
 private def slice (p : Profile) (z : p.choice Rat) (owner : String) (f : Surface.File) : Check Surface.File := do
   let C := (Rational.catalogue p z .unit).withFloatHeads
@@ -166,6 +224,8 @@ assert fraction : rationalGreater (rationalFromFrac (~9) (~6)) (1 : rational)
 assert reduced : integerLess (rationalDenominator (rationalFromFrac 12 9)) 4
 assert fractionSign : rationalLess (rationalFromFrac 9 (~6)) (~1)
 assert zero : rationalGreater (rationalFromFrac 5 0) 0
+assert {isabelle} power32 : int32Greater ((2 : int32) ** 32) 0
+assert {isabelle} power64 : int64Greater ((2 : int64) ** 32) 0
 assert {hol} decimal : naturalGreater (naturalOfString \"f?A1\") 5000
 assert {hol} floor : integerLess (integerDiv_t (~7) 3) (~2)
 assert {hol} truncation : integerLess (integerRem_t (~7) 3) 0"
@@ -187,9 +247,55 @@ private def standard (t : Surface.Target) (num ext : Surface.File) : Check (Nat 
       unless (linked.world.lookup ["Num_extra", key]).isSome == (t == .hol) do
         reject default ("unexpected availability of " ++ key)
     let expected := [true, true, true, true, true, true, false, true, true, true, false]
-    unless result == expected ++ (if t == .hol then [true, true, false] else []) do
+    unless result == expected ++ (if t == .hol then [true, true, false] else [false, true]) do
       reject default ("bad answers under the standard policy: " ++ reprStr result)
     return (f.decls.length, g.decls.length)
+
+-- Check the prelude aliases and narrowed imports as well as the
+-- complete original bodies recorded in the kernel excerpts.
+private def checkExcerpt (originals excerpt : List Surface.File) : Check Unit := do
+  for f in excerpt do
+    let some original := originals.find? fun o => moduleName o == moduleName f
+      | reject default s!"missing original {f.filename}"
+    let lines := original.decls.map (declarationText original)
+    for d in f.decls do
+      let s := declarationText f d
+      let field (kind : String) := lines.any fun block =>
+        block.startsWith ("instance (Ord " ++ kind ++ ")\n") && (block.splitOn "\n").contains ("  " ++ s)
+      let found := match moduleName f, s with
+        | some "String", "open import List" => lines.contains "open import Bool Basic_classes List"
+        | some "Num", "open import Basic_classes" => lines.contains "open import Bool Basic_classes"
+        | some "Num", "let (<) = natLess" => field "nat"
+        | some "Num", "let (<) = integerLess" => field "integer"
+        | some "Num", "let (<=) = int32LessEqual" => field "int32"
+        | some "Num", "let (<=) = int64LessEqual" => field "int64"
+        | _, _ => lines.contains s
+      unless found do reject d.span ("unexpected numerical declaration: " ++ s)
+
+private def keep (f : Surface.File) (lines : List Nat) :=
+  { f with decls := f.decls.filter fun d => lines.contains d.span.start.line }
+
+private def signedReplay (t : Surface.Target) (num extra err bool classes lists strings : Surface.File) :
+    Check Nat := do
+  let str := keep strings [11,50,52,53,59,61,62,116,118,124,125,127,128,133,134,140,141,144]
+  let ls := keep lists [34,228,229,233,235,241,242,244,246]
+  -- The two equality assertions use the mathematical interpretation.
+  let ext := {extra with decls := extra.decls.filter fun d => !(d.val matches .claim ..)}
+  let fs := [bool, keep classes [5,7,22], executableSlice t num, err, ls, str, ext]
+  (Standard.linkFiles t fs).bind fun ⟨p, result⟩ => do
+    let rt := result.world.runtimeAt (result.files.extension.types_eq.trans p.scalars.eq_types.symm)
+    let path := fun x => Surface.Path.mk ⟨default, "Num_extra"⟩ [⟨default, x⟩]
+    let digit ← result.exported (path "integerOfChar") (.arr Library.Scalar.char Library.Scalar.integer)
+    let f : UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt digit.term Fin.elim0
+    for n in List.range 256 do
+      unless f n.toUInt8 == Decimal.ofChar 0 n.toUInt8 do reject default "wrong integerOfChar"
+    let signed ← result.exported (path "integerOfString") (.arr Library.Scalar.string Library.Scalar.integer)
+    let g : List UInt8 → Int := @Term.value _ (Library.Scalar.types p.types) _ _ rt signed.term Fin.elim0
+    for text in ["", "-", "--4", "4096", "-4096", "f?A1", "-f?A1", "12345678901234567890123456789"] do
+      let bytes := text.toUTF8.data.toList
+      let expected := if t == .hol then Decimal.hol bytes else Decimal.isabelle 0 bytes
+      unless g bytes == expected do reject default "wrong signed conversion"
+    return ext.decls.length
 
 private def source (dir name hash : String) : IO Surface.File := do
   let path := System.FilePath.mk dir / "library" / name
@@ -201,7 +307,26 @@ public def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a pinned Lem checkout")
   let num ← source path "num.lem" "68851771fe0e3bf06d3bae64d73da1d69af1ed09753239e428246284df926b22"
   let ext ← source path "num_extra.lem" "ceae0f3ab2d04641c9b97ca276328f33c0774e71c6db63f4f2fea82519ea1c89"
+  let err ← source path "assert_extra.lem" "8754afc0467bbafd3130e58a32ec41613f9cd5353791cc58bcacbbfd5e79e428"
+  let bool ← source path "bool.lem" "f24f9e77794238ec8c37323348810fdb1c5e6aa87a9131e8f5912320af7e35db"
+  let classes ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
+  let lists ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
+  let strings ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
+  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val, Decimal.Source.Isabelle.files.val,
+      Conversions.Source.files.val, Powers.HOL4.files.val] do
+    IO.ofExcept ((checkExcerpt [classes, num, ext, err, lists, strings] fs).mapError toString)
+  for fs in [WordOrder.files32.val, WordOrder.files64.val] do
+    IO.ofExcept ((checkExcerpt [num] fs).mapError toString)
   IO.ofExcept ((checkReal num).mapError toString)
+  IO.ofExcept ((checkRational num).mapError toString)
+  IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)
+  IO.ofExcept ((checkPower num "int64" Powers.Examples.files64.val).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files32.val ["NumIntegerDivision"]
+    ["integer", "int32"] ["int32Div", "integerDiv", "integerFromInt32"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Examples.files64.val ["NumRemainder"]
+    ["integer", "int64"] ["int64Mod", "integerMod", "integerFromInt64"]).mapError toString)
+  IO.ofExcept ((checkDivision num Division.Literals.files.val ["Numeral", "NumNegate", "NumIntegerDivision"]
+    ["int32"] ["int32FromNumeral", "int32Less", "int32Negate", "int32Div"]).mapError toString)
   let run (p : Profile) (z : p.choice Rat) (n : Nat) := do
     let installed ← IO.ofExcept ((audit p z num ext).mapError toString)
     unless installed == n do throw (IO.userError "catalogue size changed")
@@ -211,3 +336,5 @@ public def main (args : List String) : IO Unit := do
   for t in [Surface.Target.hol, .isabelle] do
     let count ← IO.ofExcept ((standard t num ext).mapError toString)
     IO.println s!"{repr t} checked {count.1} Num and {count.2} Num_extra declarations with the standard linker"
+    let n ← IO.ofExcept ((signedReplay t num ext err bool classes lists strings).mapError toString)
+    IO.println s!"{repr t} replayed {n} Num_extra nodes with the original digit cases"

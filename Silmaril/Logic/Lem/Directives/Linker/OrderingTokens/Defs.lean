@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Plan
 public import Silmaril.Logic.Lem.Directives.Linker.Defs
+public import Silmaril.Logic.Lem.Library.Adapter.Source
 
 /-! # The HOL ordering representation in Basic_classes.lem
 
@@ -15,7 +16,9 @@ open Core Elaboration
 
 def head : TypeCtor := ⟨["Basic_classes"], "ordering", 0, 0⟩
 def key : Key := head.modulePath ++ [head.name]
-abbrev sig : Signature := ⟨[], .named head Fin.elim0 Fin.elim0⟩
+/-- Use the constructor scheme's size anchor and parameter vector so
+an installed replacement specializes under a nominal binder. -/
+abbrev sig : Signature := ⟨[], .named head Datatype.Adapter.anchor Ty.param⟩
 
 def name : Ordering → String
   | .lt => "LT"
@@ -58,12 +61,9 @@ inductive ValueSite (t : Surface.Target) (s : Scope) : Surface.DeclNode → Orde
 
 variable {F : Fragment}
 
-def ref (c : F.Const sig.scheme) : Ref F 0 := ⟨sig.scheme, c, Fin.elim0⟩
+def ref (c : F.Const sig.scheme) : Ref F 0 := ⟨sig.scheme, c, Ty.param⟩
 
-theorem ref_type (c : F.Const sig.scheme) : (ref c).type = sig.result := by
-  unfold ref Ref.type sig Signature.scheme Ty.subst
-  congr 1
-  exact funext fun i => i.elim0
+theorem ref_type (c : F.Const sig.scheme) : (ref c).type = sig.result := rfl
 
 def body (c : F.Const sig.scheme) : Body F sig.scheme := (ref c).term (ref_type c)
 
@@ -134,6 +134,7 @@ variable {w : World} {t : Surface.Target} {s : Scope} {d : Surface.Decl} {D : Ty
 
 def symbol (w : World) (o : Ordering) :
     Option {c : w.frag.Const sig.scheme // w.lookup (constructorKey o) = some ⟨sig.scheme, c⟩} :=
+  letI := Library.Adapter.sameScheme
   match h : w.lookup (constructorKey o) with
   | some ⟨a, c⟩ =>
     if eq : a = sig.scheme then some ⟨eq ▸ c, by cases eq; rfl⟩ else none

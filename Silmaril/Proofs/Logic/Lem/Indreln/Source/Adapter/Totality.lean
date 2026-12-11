@@ -48,14 +48,17 @@ variable {E : Environment} {w : Elaboration.World} {s : Elaboration.Scope}
 include hm hp in
 theorem mode_total (i : Fin rs.length) (j : Functions rs i) (xs : (b.mode i j).Tuple T δ true) :
     ∃ v, (b.mode i j).execute M eqs b.block (level i + 1) xs = .ok v := by
-  have hc := (hm i j).2.2
-  by_cases ho : Ordered b.block level
+  have hc := (hm i j).2
+  by_cases ho : Static b level i j
   · rcases hc with hc | hc
     · exact total _ M eqs (.inl hc) (hp i j (.inl hc)) xs
-    · exact (b.mode i j).execute_ordered M eqs level
-        (fun _ hr => by obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hr; exact (ho k).1)
-        (hm i j).2.1 (fun _ hr => by obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hr; exact (ho k).2.2)
-        hc (Nat.lt_succ_self _) xs
+    · unfold Static at ho
+      split at ho
+      · exact (b.mode i j).execute_ordered M eqs level
+          (fun _ hr => by obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hr; exact (ho k).1)
+          ‹_› (fun _ hr => by obtain ⟨k, rfl⟩ := List.mem_iff_get.mp hr; exact (ho k).2.2)
+          hc (Nat.lt_succ_self _) xs
+      · exact (b.mode i j).execute_scheduled M eqs ‹_› ho hc xs
   · exact total _ M eqs hc (hp i j (.inr ho)) xs
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Totality.Proofs

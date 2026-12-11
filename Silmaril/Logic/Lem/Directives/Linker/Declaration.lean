@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Expression
+public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Quotation
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 
 /-! # Source rules for metadata and term templates at a linker scope -/
@@ -29,6 +30,8 @@ inductive Metadata (s : Scope) : Surface.Directive → Subject → Admin → Pro
       Metadata s (.rename ts kind p x) ⟨kind, k⟩ (.rename x.val)
   | ascii {ts p k name} : Address s.visible .function p k → simpleAscii name →
       Metadata s (.asciiRep ts .function p name) ⟨.function, k⟩ (.ascii name (ts == .all))
+  | fieldAscii {ts p k name} : s.visible.fieldAt (components p) = some k → simpleAscii name →
+      Metadata s (.asciiRep ts .field p name) ⟨.field, k⟩ (.ascii name (ts == .all))
 
 def paramsOf (b : Surface.Binding Surface.Expr) : List Surface.Pattern :=
   match b.head with
@@ -43,9 +46,10 @@ def formalsOK (ns : Namespace) (ps : List Surface.Pattern) : Bool :=
 /-- Specific representations lock their slot. An unrestricted inline is a
 fallback and can be overridden. Only visible metadata for this key counts. -/
 def locked (target : Surface.Target) (ns : Namespace) (p : Surface.Path) (k : Key) : Bool :=
-  (sources ns p k).any fun d => isTemplate target d && match d with
+  (sources ns p k).any fun d => match d with
+    | .directive (.termRep dst .function ..) => target == dst
     | .value (.inline .all _) | .value (.transform .all _) => false
-    | _ => true
+    | _ => isTemplate target d
 
 /-- Unqualified inline bindings normally introduce a local key. A local
 ASCII alias instead denotes the key of its specification or declaration. -/
@@ -60,6 +64,13 @@ inductive BindingAt (t : Surface.Target) :
     Surface.DeclNode → Surface.Binding Surface.Expr → Prop where
   | inline {ts b} : selected t ts → BindingAt t (.value (.inline ts b)) b
   | transform {b} : BindingAt t (.value (.transform .all b)) b
+
+/-- A local val in the preceding part of this block. Use the signature
+frozen there. A dictionary or length parameter needs its own adapter. -/
+structure PlainPromise (s : Scope) (x : String) (sig : Signature) : Prop where
+  pending : s.pending.lookup x = some sig
+  origin : ∃ l n ascii ty, ⟨l, .spec n ascii ty⟩ ∈ s.block.take (s.block.length - s.remaining.length) ∧
+    n.val = x ∧ parameters ty.quant = some sig.params
 
 /-- The RHS is the original, annotated and curried expression. A replacement
 uses exactly the term representation's formals, in surface order. -/
@@ -79,6 +90,11 @@ inductive TemplateAt (t : Surface.Target) (s : Scope) :
   | replacement {dst p k xs e} : (t == dst) → Address s.visible .function p k →
       formalsOK s.visible (xs.map variablePattern) → locked t s.visible p k = false →
       TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) k none
+        xs.length (curry (xs.map variablePattern) e)
+  | fromSpec {dst p x xs e sig} : (t == dst) → Address s.visible .function p (s.key x) →
+      formalsOK s.visible (xs.map variablePattern) → locked t s.visible p (s.key x) = false →
+      PlainPromise s x sig → Inactive.Replacement.quoted e = false →
+      TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) (s.key x) (some x)
         xs.length (curry (xs.map variablePattern) e)
 
 def typeFormals (xs : List Surface.Param) : Option (List String) :=
@@ -120,18 +136,20 @@ def templatePub (k : Key) : Option String → Publication
 
 /-- Keep a specification's ASCII spelling in the annotation history as
 well as discharging its signature by the common pending-binding rules. -/
-def specPub (x spelling : String) (sig : Signature) : Publication :=
-  {metadata := [x], pending := some (x, some spelling, sig)}
+def specPub (x spelling : String) (sig : Signature)
+    (shape : Option (Shape.Scheme sig.scheme) := none) : Publication :=
+  {metadata := [x], pending := some (x, some spelling, sig)
+   schemeKeys := shape.toList.map fun k => (x, ⟨sig.scheme, k⟩)}
 
 inductive Command where
-  | spec (x spelling : String) (sig : Signature)
+  | spec (x spelling : String) (sig : Signature) (shape : Option (Shape.Scheme sig.scheme))
   | ignore
   | admin (sym : Subject) (effect : Admin)
   | typeRep (k : Key)
   | template (key : Key) (fresh : Option String) (count : Nat) (rhs : Surface.Expr)
 
 def Command.publication (s : Scope) : Command → Publication
-  | .spec x y sig => specPub x y sig
+  | .spec x y sig shape => specPub x y sig shape
   | .ignore => {}
   | .typeRep k => annotateKey k
   | .admin sym op => adminPub s sym op
@@ -140,7 +158,8 @@ def Command.publication (s : Scope) : Command → Publication
 inductive Plans (t : Surface.Target) (s : Scope) : Surface.DeclNode → Command → Prop where
   | typeRep {d k} : SameType t s d k → Plans t s d (.typeRep k)
   | spec {x y ty sig} : simpleAscii y → SpecifiesIn s.visible ty sig →
-      Plans t s (.spec x (some y) ty) (.spec x.val y sig)
+      (shape : Option {k : Shape.Scheme sig.scheme // Shape.TypeOf s.visible sig.params ty.body.val k.val}) →
+      Plans t s (.spec x (some y) ty) (.spec x.val y sig (shape.map Subtype.val))
   | flag {n v} : Plans t s (.directive (.flag n v)) .ignore
   | admin {d sym op} : active t (.directive d) → Metadata s d sym op → Plans t s (.directive d) (.admin sym op)
   | template {d k x n e} : TemplateAt t s d k x n e → Plans t s d (.template k x n e)

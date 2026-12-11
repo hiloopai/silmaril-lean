@@ -19,6 +19,15 @@ theorem standard : Standard b.world.frame :=
   let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
   ⟨b.world.dataLaw on, b.world.listsLaw on⟩
 
+/-- Recover the rule for an installation at its exact scope and span.
+Use `Build.installed` for a particular job of the checked files. -/
+theorem declaredAt {s span ts bs p}
+    (only : Governed r (.value (.recursive ts bs)))
+    (hj : Elaboration.Installed b.world s ⟨span, .value (.recursive ts bs)⟩ p) :
+    ∃ (w v : World) (f : Extension v b.world), w.rules = some r ∧ Standard w.frame ∧
+      Declares r.target w s ⟨span, .value (.recursive ts bs)⟩ p f.reductFrame :=
+  Proofs.declaredAt b only hj
+
 /-- Every active group in the source, including inside nested modules,
 is justified at its lexical path. No assumption about the checker's
 choice of jobs or the truth of recursive equations is required. -/

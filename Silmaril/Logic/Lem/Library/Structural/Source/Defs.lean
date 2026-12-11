@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Structural.Views
+public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
+public import Silmaril.Logic.Lem.Datatype.Operators.Thms
 
 /-! # Extensional inspection of parsed constructor layouts
 
@@ -13,13 +14,7 @@ namespace Silmaril.Logic.Lem.Library.Structural.Source
 open Core Datatype
 variable {H : Header}
 
-def fields (l : Layout H) := List.ofFn l.field
-
-def body : Body H → (List String × List (List (Field H))) ⊕ (List String × List (Field H))
-  | .variant names bs => .inl (names, List.ofFn (fields ∘ bs))
-  | .record names fs => .inr (names, List.ofFn fs)
-
-def shape (G : Datatype.Group H) := List.ofFn (body ∘ G.body)
+export Datatype.Shape (fields body shape)
 
 variable {G A : Datatype.Group H} {D : TypeModel} (h : G.Realizes D)
   (e : G = A) (ν : Sizes H.lengths) (δ : TyEnv H.params)
@@ -38,9 +33,8 @@ theorem test_eq : test h e ν δ i c = (e ▸ h).test ν δ i c := by cases e; r
 
 theorem project_eq : project h e ν δ i c = (e ▸ h).select ν δ i c := by cases e; rfl
 
-/-- Keep the exact parsed scheme for kernel reduction. The empty vector of
-size arguments is written as in numeric type erasure. -/
-def sizes (i : Fin 0) : Nat := (([] : List (NumExpr 0)).get i).eval Fin.elim0
+/-- Use the same empty size vector as parsed nominal types and constructors. -/
+def sizes : Sizes 0 := Datatype.Adapter.anchor
 
 /-- The stock allocator starts with protected builtins and their lexical bindings. -/
 abbrev old := Elaboration.scalarTypes ++ Elaboration.scalarTypes.reverse
@@ -51,6 +45,7 @@ theorem reheader {H' : Header} (e : H = H') :
 structure Checked (P : Datatype.Adapter.Prepared) (H : Datatype.Header) (G : Datatype.Group H) where
   f : Datatype.Adapter.Family
   one : P.families = [f]
+  regular : (P.indexed, P.nested) = ([], [])
   hd : f.schema.header = H
   eq : (hd ▸ f.schema.group : Datatype.Group H) = G
 
@@ -71,7 +66,11 @@ theorem original (h : G.Realizes D) : (p.hd ▸ p.f.schema.group : Datatype.Grou
 /-- The same typed symbols can be used on every model realizing the
 allocated family. The plan at its own carriers is definitionally unchanged. -/
 def plan (h : G.Realizes D) : Datatype.Adapter.Prepared :=
-  { P with types := D, realizes := fun f m => by rw [p.one, List.mem_singleton] at m; subst f; exact p.valid.mpr h }
+  { P with
+    types := D
+    realizes := fun f m => by rw [p.one, List.mem_singleton] at m; subst f; exact p.valid.mpr h
+    realizesNested := by simp [(Prod.mk.inj p.regular).2]
+    realizesIndexed := by simp [(Prod.mk.inj p.regular).1] }
 
 theorem plan_law : p.plan p.law = P := rfl
 

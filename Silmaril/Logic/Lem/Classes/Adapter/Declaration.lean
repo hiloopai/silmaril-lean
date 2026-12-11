@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Inactive
+public import Silmaril.Logic.Lem.Classes.Adapter.Interfaces
 public import Silmaril.Logic.Lem.Classes.Adapter.Publication
 
 /-! # Typing and installation of class-specific declaration bodies -/
@@ -15,6 +16,8 @@ inductive Note where
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
   | definition (k : Key) (q : Qualified)
+  | typeOnly (k : Key) (q : Qualified)
+  | inferred (k : Key) (x : Elaboration.Shape.Binding)
   | replacement (k : Key)
 
 /-- Freeze identities at their declarations. Subsequent definitions
@@ -26,18 +29,25 @@ structure Inventory where
 
 def Inventory.add (info : Inventory) : Note → Inventory
   | .cls c is =>
-    let keys := is.map fun i => (methodKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
-    let absent := (List.finRange c.methods.length).filter (!is.contains ·)
-    let hidden := absent.map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
+    let dst := targetClass c is
+    let keys := (List.finRange dst.methods.length).map fun i =>
+      (methodKey dst i, (⟨dst, i⟩ : Σ d : Class, d.Field))
+    let hidden := (otherFields c is).map fun i => (inactiveKey c i, (⟨c, i⟩ : Σ d : Class, d.Field))
     { info with classes := c :: info.classes
                 context.methods := keys ++ info.context.methods
                 context.inactive := hidden ++ info.context.inactive
+                context.selections := if properSelection c is then ⟨c, is⟩ :: info.context.selections
+                  else info.context.selections
                 context.erased := if is.isEmpty then c :: info.context.erased else info.context.erased }
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
   | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
+  | .typeOnly k q => { info with context.typeOnly := (k, q) :: info.context.typeOnly }
+  | .inferred k x => { info with context.inferred := (k, x) :: info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
+/-- Restrict to factories with reachable source declarations for a lexical
+report. Instance resolution uses the whole preceding inventory. -/
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
   { info with context.factories := info.context.factories.filter (fun f => hasMetadata f.1 ns) }
 
@@ -54,6 +64,32 @@ abbrev Inventory.readInstance (info : Inventory) (ns : Namespace) :=
 has an empty dictionary prefix. -/
 def Inventory.spec (info : Inventory) (s : Scope) (x : String) : Option Spec :=
   info.specs.lookup (s.key x) <|> (s.pending.lookup x).map fun sig => (sig.params, ⟨sig.scheme, []⟩)
+
+def interfaceSource : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
+  | .lambda ps e => (ps, e.val)
+  | e => ([], e)
+
+/-- An optional second note must justify the inferred grouping from
+the same unsigned job in the original lexical environment. -/
+inductive InferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) : Note → Note → Prop where
+  | mk {q : Qualified} {k x rhs} (a : Elaboration.Shape.Scheme q.plain) :
+      binding d.val = some (x, rhs) → s.key (primary s x) = k → info.spec s (primary s x) = none →
+      Inferred info.context s.visible (interfaceSource rhs.val).1 (interfaceSource rhs.val).2 a →
+      InferredNote info s d (.definition k q) (.inferred k ⟨q.plain, a⟩)
+
+def inferredNote (info : Inventory) (s : Scope) (d : Surface.Decl) :
+    (n : Note) → Option {m // InferredNote info s d n m}
+  | .definition k q =>
+    if TupleShape.clear q.plain.body then none else
+    match h : binding d.val with
+    | none => none
+    | some (x, rhs) =>
+      if ok : s.key (primary s x) = k ∧ (info.spec s (primary s x)).isNone then do
+        let u := interfaceSource rhs.val
+        let ⟨a, ha⟩ ← inferKey info.context s.visible u.1 u.2 q.plain
+        return ⟨_, .mk a h ok.1 (Option.isNone_iff_eq_none.mp ok.2) ha⟩
+      else none
+  | _ => none
 
 /-- The alternate body must have exactly the original qualified scheme.
 Retain declared names for annotations and use hidden names for inference. -/
@@ -111,13 +147,18 @@ def overrides (notes : List Note) : List (Key × Profile) :=
 to the preceding world and the frozen metadata for subsequent uses. -/
 inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) : Elaboration.Publication → World → Note → Prop where
-  | cls (c : Class) {flag x arg ms v} :
+  | cls (c : Class) {flag x arg ms v}
+      {keys : List {slot // MethodKey s.visible arg (activeMethods target ms) slot}} :
       d.val = .classDef flag x arg ms → clearMethods s (activeMethods target ms) →
-      Source.ClassIn s.visible s.path d.val c → Projections c w (activeFields target d.val c) v →
-      Installs target w s d info (classNames s x.val (activeMethods target ms)) v (.cls c (activeFields target d.val c))
+      Source.ClassIn s.visible s.path d.val c →
+      (let dst := targetClass c (activeFields target d.val c)
+       Projections dst w (List.finRange dst.methods.length) v) →
+      Installs target w s d info (classNames s x.val (activeMethods target ms) (keys.map Subtype.val))
+        v (.cls c (activeFields target d.val c))
   | instanceDef (a : Source.ParsedInstance) (body : Body w.frag a.profile.builder.lower) {old} :
       info.Instance s.visible d.val a →
-      a.profile.cls ∉ info.context.erased → freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
+      a.profile.cls ∉ info.context.erased → info.context.selection? a.profile.cls = none →
+      freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context a.profile old → Constructs w info.context s.visible a body →
       Installs target w s d info (instanceNames d.span) (w.extend (s.key (factoryName d.span)) _ body)
         (.factory (s.key (factoryName d.span)) a.profile old)
@@ -125,7 +166,7 @@ inductive Installs (target : Surface.Target) (w : World) (s : Scope) (d : Surfac
       info.Instance s.visible d.val a → a.profile.cls ∈ info.context.erased →
       freshInstance s info.context a.profile → w.lookup (s.key (factoryName d.span)) = none →
       Reports w info.context (emptyProfile a.profile) old →
-      InactiveFields w info.context s.visible (fun _ => none) a →
+      InactiveFields w info.context s.visible s.visible.unavailable a →
       Installs target w s d info (instanceNames d.span)
         (w.extend (s.key (factoryName d.span)) _ (emptyBody a.profile))
         (.factory (s.key (factoryName d.span)) (emptyProfile a.profile) old)
@@ -154,11 +195,13 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     (info : Inventory) (fuel : Nat) : Check (Change target w s d info) := do
   let lookup := info.constraints s.visible
   match hd : d.val with
-  | .classDef _ _ _ ms =>
+  | .classDef _ _ arg ms =>
     if h : clearMethods s (activeMethods target ms) then
       (Source.readClassIn s.visible fuel s.path d).bind fun ⟨c, hc⟩ => do
-        let ⟨v, f, hf⟩ ← project d.span c w (activeFields target d.val c)
-        return ⟨v, f, _, _, .cls c hd h hc hf⟩
+        let dst := targetClass c (activeFields target d.val c)
+        let ⟨v, f, hf⟩ ← project d.span dst w (List.finRange dst.methods.length)
+        let keys := methodKeys s.visible arg (activeMethods target ms) fuel
+        return ⟨v, f, _, _, .cls c (keys := keys) hd h hc hf⟩
     else reject d.span "duplicate or invalid method name"
   | .instanceDef .. =>
     (info.readInstance s.visible fuel d).bind fun ⟨v, hv⟩ =>
@@ -166,13 +209,15 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
     if h : freshInstance s info.context v.profile ∧ (w.lookup k).isNone then
       have hf := Option.isNone_iff_eq_none.mp h.2
       if ha : v.profile.cls ∈ info.context.erased then
-        (checkInactive w info.context s.visible (fun _ => none) v d.span fuel).bind fun ok =>
+        (checkInactive w info.context s.visible s.visible.unavailable v d.span fuel).bind fun ok =>
         (overlap w info.context (emptyProfile v.profile) d.span fuel).bind fun ⟨_, ho⟩ =>
         .ok ⟨_, .add w k _ (emptyBody v.profile) hf, _, _, .inactive v hv ha h.1 hf ho ok.down⟩
-      else
+      else if hs : (info.context.selection? v.profile.cls).isNone then
         (factory w info.context s.visible v d.span fuel).bind fun ⟨t, ht⟩ =>
         (overlap w info.context v.profile d.span fuel).bind fun ⟨_, ho⟩ =>
-        .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv ha h.1 hf ho ht⟩
+        .ok ⟨_, .add w k _ t hf, _, _, .instanceDef v t hv ha
+          (Option.isNone_iff_eq_none.mp hs) h.1 hf ho ht⟩
+      else reject d.span "selected instance needs the composed field checker"
     else reject d.span "duplicate instance identity"
   | .spec x ascii ty =>
     (Source.signatureIn s.visible lookup fuel ty).bind fun a =>
@@ -188,7 +233,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         | some sym =>
           if fresh : (w.lookup (alternative k)).isNone then
             have hf := Option.isNone_iff_eq_none.mp fresh
-            (definition w info.context s.visible e (some req) fuel).bind fun ⟨out, ho⟩ =>
+            (definition w info.context s.visible e (some req) fuel (some k)).bind fun ⟨out, ho⟩ =>
               .ok ⟨_, .add w (alternative k) _ out.2 hf, _, _, .replacement k e req out sym.val hr hs sym.property hf ho⟩
           else reject d.span "duplicate inline replacement"
     | none =>
@@ -198,7 +243,7 @@ def change (target : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl)
         let k := s.key (primary s x)
         if fresh : (w.lookup k).isNone then
           have hf := Option.isNone_iff_eq_none.mp fresh
-          (definition w info.context s.visible e (info.spec s (primary s x)) fuel).bind fun ⟨out, ho⟩ =>
+          (definition w info.context s.visible e (info.spec s (primary s x)) fuel (some k)).bind fun ⟨out, ho⟩ =>
             .ok ⟨_, .add w k _ out.2 hf, _, _, .value x e out h hf ho⟩
         else reject d.span "duplicate qualified definition"
 

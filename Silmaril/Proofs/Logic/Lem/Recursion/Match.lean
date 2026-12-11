@@ -10,14 +10,14 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core Directives
 
-variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
-  {h : Header w s bs} {src : Binding} {a b : Ty 0}
+variable {ps : List String} {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
+  {h : Header w s bs ps} {src : Binding} {a b : Ty ps.length}
 
 open Cases
 
 section
 
-variable (c : Cases h src a b) {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv 0)
+variable (c : Cases h src a b) {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv ps.length)
 
 private theorem nil_env (N : Model w.frag) (hl : N.reduct w.lists = Lists.model) :
     (fun i => (nilSub w a i).eval N δ (emptyEnv δ)) = Env.push (a := .list a) (emptyEnv δ) [] := by
@@ -55,42 +55,47 @@ open Silmaril.Logic.Lem.Pattern (Pat Includes Observations)
 variable [Observations] (st : (M.reduct Hom.left).reduct w.data = Data.model)
 
 private theorem first_aux (ρ : Env δ (one (.list a))) (xs : List (Val δ a)) :
-    ∃ i, Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ρ xs (c.matrix M st) i (match xs with
+    Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ρ xs (c.matrix M st) (c.index δ xs) (match xs with
       | [] => c.nil.rhs.term.eval M δ ρ
       | x :: ys => c.cons.rhs.term.eval M δ ((ρ.push x).push (a := .list a) ys)) := by
   cases xs with
   | nil =>
-    refine ⟨0, ?_⟩
-    dsimp only [matrix]
+    dsimp only [matrix, Cases.index]
     rw [← show (c.nil.rhs.term.map Hom.left).eval (M.sum Lem.Pattern.Primitives.model) δ ρ =
       c.nil.rhs.term.eval M δ ρ from Term.eval_map ..]
-    exact .hit ⟨[], ⟨rfl, rfl⟩, rfl⟩
+    cases c.consFirst with
+    | false => exact .hit ⟨[], ⟨rfl, rfl⟩, rfl⟩
+    | true =>
+      apply Lem.Pattern.First.skip
+      · rintro ⟨σ, h⟩
+        obtain ⟨_, _, bad, _⟩ := (Pat.matches_cons ..).mp h
+        cases bad
+      · exact .hit ⟨[], ⟨rfl, rfl⟩, rfl⟩
   | cons x xs =>
-    refine ⟨1, ?_⟩
-    dsimp only [matrix]
-    apply Lem.Pattern.First.skip (by rintro ⟨_, _, ⟨bad, _⟩, _⟩; cases bad)
+    dsimp only [matrix, Cases.index]
     let σ := (ρ.push x).push (a := .list a) xs
     rw [← show (c.cons.rhs.term.map Hom.left).eval (M.sum Lem.Pattern.Primitives.model) δ σ =
       c.cons.rhs.term.eval M δ σ from Term.eval_map ..]
-    apply Lem.Pattern.First.hit
-    exact (Pat.matches_cons ..).mpr ⟨x, xs, rfl, ρ.push x, rfl, rfl⟩
+    cases c.consFirst
+    · apply Lem.Pattern.First.skip (by rintro ⟨_, _, ⟨bad, _⟩, _⟩; cases bad)
+      exact .hit ((Pat.matches_cons ..).mpr ⟨x, xs, rfl, ρ.push x, rfl, rfl⟩)
+    · exact .hit ((Pat.matches_cons ..).mpr ⟨x, xs, rfl, ρ.push x, rfl, rfl⟩)
 
 theorem covers : Lem.Pattern.Covers (c.matrix M st) := by
   intro δ ρ xs
-  obtain ⟨i, hi⟩ := first_aux c M δ st ρ xs
-  exact ⟨i, _, hi⟩
+  exact ⟨_, _, first_aux c M δ st ρ xs⟩
 
-theorem first (xs : List (Val δ a)) :
-    ∃ i, Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ((emptyEnv δ).push (a := .list a) xs)
-      xs (c.matrix M st) i (c.value M δ xs) := by
+theorem first_index (xs : List (Val δ a)) :
+    Lem.Pattern.First (l := [(c.param, .list a)]) (a := .list a) δ ((emptyEnv δ).push (a := .list a) xs)
+      xs (c.matrix M st) (c.index δ xs) (c.value M δ xs) := by
   cases xs <;> exact first_aux c M δ st _ _
 
 end
 
-private theorem cast_run {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv 0)
+private theorem cast_run {I : TypeModel} (M : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv ps.length)
     (st : (M.reduct Hom.left).reduct w.data = Data.model)
     (li : (M.reduct Hom.left).reduct w.lists = Lists.model)
-    (c : Cases h src a b) {d : Ty 0} (e : .list a = d) (xs : List (Val δ a)) :
+    (c : Cases h src a b) {d : Ty ps.length} (e : .list a = d) (xs : List (Val δ a)) :
     let rs : Rules w.frag h.sig d b := e ▸ c.rules
     let row := rs.select δ (Cases.input e δ xs)
     row.body.run (M.reduct Hom.left) (h.sig.table (M.reduct Hom.right) δ) row.env = c.value M δ xs := by
@@ -102,7 +107,7 @@ theorem cases_equation {I : TypeModel} {g : Group w.frag h.sig}
     (c : Cases h src a (h.sig.cod i)) {e : .list a = h.sig.dom i}
     (st : (M.reduct Hom.left).reduct w.data = Data.model)
     (li : (M.reduct Hom.left).reduct w.lists = Lists.model) (hv : g.Valid M)
-    (hc : g.rules i = e ▸ c.rules) (δ : TyEnv 0) (xs : List (Val δ a)) :
+    (hc : g.rules i = e ▸ c.rules) (δ : TyEnv ps.length) (xs : List (Val δ a)) :
     M _ (.inr (.fn i)) δ (Cases.input e δ xs) = c.value M δ xs := by
   have eq := congrFun ((g.valid_iff M).mp hv δ) ⟨i, Cases.input e δ xs⟩
   dsimp only [Group.step, Group.frame] at eq

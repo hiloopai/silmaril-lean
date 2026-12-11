@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Expression.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Names
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+public import Silmaril.Logic.Lem.Library.Scalar.Defs
 
 /-! # The same typed locals in the pattern compiler and file linker -/
 
@@ -99,26 +101,6 @@ def needsPattern (ns : Namespace) (p : Surface.Pattern) : Bool :=
   | none => true
   | some (x, _) => (ns.constructorAt [x.val]).isSome
 
-/-- Discover names for the lexical pass, last binder first. The installation
-pass compares the entire publication with the typed pattern scope. -/
-def names (ns : Namespace) (pat : Surface.Pattern) : List String :=
-  match pat with
-  | ⟨_, .wild⟩ | ⟨_, .lit _⟩ => []
-  | ⟨_, .alias p x⟩ => x.val :: names ns p
-  | ⟨_, .typed p _⟩ | ⟨_, .paren p⟩ => names ns p
-  | ⟨_, .add x _⟩ => [x.val]
-  | ⟨_, .app id []⟩ =>
-    if id.rest.isEmpty && (ns.constructorAt (components id)).isNone then [id.root.val] else []
-  | ⟨_, .app _ ps⟩ | ⟨_, .tuple ps⟩ | ⟨_, .list ps⟩ | ⟨_, .vector ps⟩ | ⟨_, .vectorConcat ps⟩ =>
-    (ps.map (names ns)).reverse.flatten
-  | ⟨_, .cons h t⟩ => names ns t ++ names ns h
-  | ⟨_, .record fields⟩ => (fields.map fun f => names ns f.2).reverse.flatten
-termination_by sizeOf pat
-decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | have := List.sizeOf_lt_of_mem ‹f ∈ fields›; cases f; simp_all; omega
-
 /-- Only a fully applied, visible constructor with a monomorphic signature
 can suggest its result type. Bare names respect local shadowing. -/
 def constructorDomain? {obs : @Observations w.types}
@@ -130,12 +112,25 @@ def constructorDomain? {obs : @Observations w.types}
   guard (head.arity == argc)
   let key ← ns.constructorAt (components path)
   let ⟨⟨0, a⟩, _⟩ ← w.lookup key | none
-  applied? argc (a.subst Fin.elim0)
+  -- Use the same empty substitution as the monomorphic constructor identifier.
+  -- `rigidArgs_eq` preserves the inferred type, including under a nominal binder.
+  applied? argc (a.subst (rigidArgs Fin.elim0))
 where
   applied? : Nat → Ty n → Option (Ty n)
     | 0, a => some a
     | k + 1, .arr _ b => applied? k b
     | _, _ => none
+
+/-- Suggest a scalar type only where the profile knows the
+literal. Other profiles can still check it at an explicit type. -/
+def literalType? {I : TypeModel} {O : @Observations I} {M : @Model I F}
+    (R : Resolver M n) (lit : Surface.Literal) : Option (Ty n) :=
+  match lit with
+  | .bool _ => some .bool
+  | .unit => (R.constant? lit Library.Scalar.unit).map fun _ => Library.Scalar.unit
+  | .char .. => (R.constant? lit Library.Scalar.char).map fun _ => Library.Scalar.char
+  | .str .. => (R.constant? lit Library.Scalar.string).map fun _ => Library.Scalar.string
+  | _ => none
 
 /-- A complete domain suggested by one pattern. This only guides inference.
 Every pattern still undergoes specialization and linearity checking. -/
@@ -148,7 +143,7 @@ def domainWith? {I : TypeModel} {O : @Observations I} {M : @Model I F}
   | ⟨_, .alias sub x⟩ => binder x.val <|> domainWith? R ctor binder sub
   | ⟨_, .app path args⟩ => ctor path args.length <|>
     if path.rest.isEmpty && args.isEmpty then binder path.root.val else none
-  | ⟨_, .lit (.bool _)⟩ => some .bool
+  | ⟨_, .lit v⟩ => literalType? R v
   | ⟨_, .add ..⟩ => some .nat
   | ⟨_, .tuple ps⟩ => do
     let a :: as := (← ps.mapM (domainWith? R ctor binder)).reverse | none

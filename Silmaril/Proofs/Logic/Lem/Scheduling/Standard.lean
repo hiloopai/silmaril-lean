@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Scheduling.Defs
 import Silmaril.Proofs.Logic.Lem.Scheduling.Build
 import Silmaril.Proofs.Logic.Lem.Scheduling.Graph
+import Silmaril.Proofs.Logic.Lem.Scheduling.Priority
 
 public section
 namespace Silmaril.Logic.Lem.Elaboration.Scheduling.Proofs
@@ -14,25 +15,27 @@ open Datatype.Adapter
 variable {t : Surface.Target} {reg : Registry} {I : Core.TypeModel} {heads builtins : List Core.TypeCtor}
   {n : Nat} {xs ys order : List File} {f : File} {name : String}
 
-private theorem prepare_step (P : Protected I heads)
-    (first : First (reg.map Prod.fst) xs f ys) (hn : moduleName f = some name) :
-    prepareFiles t builtins (n+1) P reg xs =
-      (prepareScope t (4 * f.source.utf8ByteSize + 1) P (fileScope reg
-        (World.start {target := t, builtins, typeBindings := P.plan.mixedBuiltins} P.plan.types)
+variable {α : Type 1} (scan : Scan I heads α)
+
+private theorem prepare_step (P : α)
+    (first : Next (reg.map Prod.fst) xs f ys) (hn : moduleName f = some name) :
+    scanFiles scan t builtins (n+1) P reg xs =
+      (scanScope scan t (4 * f.source.utf8ByteSize + 1) P (fileScope reg
+        (World.start {target := t, builtins, typeBindings := (scan.get P).plan.mixedBuiltins} (scan.get P).plan.types)
         f name) f.decls).bind fun x =>
-          prepareFiles t builtins n x.1 ((name, ⟨x.2.exports, accessible reg x.2.requests⟩) :: reg) ys := by
-  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_first first
+          scanFiles scan t builtins n x.1 ((name, ⟨x.2.exports, accessible reg x.2.requests, []⟩) :: reg) ys := by
+  obtain ⟨p, hp, rfl, rfl⟩ := pick_of_next first
   cases xs with
   | nil => cases first
   | cons g gs =>
-    rw [prepareFiles, hp]
+    rw [scanFiles, hp]
     simp only [hn]
     rfl
 
-theorem prepare_files_eq (P : Protected I heads)
+theorem scan_files_eq (P : α)
     (h : Schedule (reg.map Prod.fst) xs order) (h' : Schedule (reg.map Prod.fst) ys order)
     (enough : order.length ≤ n) :
-    prepareFiles t builtins n P reg xs = prepareFiles t builtins n P reg ys := by
+    scanFiles scan t builtins n P reg xs = scanFiles scan t builtins n P reg ys := by
   induction order generalizing reg n xs ys P with
   | nil => cases h; cases h'; rfl
   | cons f fs ih =>
@@ -44,7 +47,7 @@ theorem prepare_files_eq (P : Protected I heads)
         cases n with
         | zero => simp at enough
         | succ n =>
-          rw [prepare_step P first hn, prepare_step P first' hn']
+          rw [prepare_step scan P first hn, prepare_step scan P first' hn']
           congr 1
           funext x
           exact ih _ tail tail' (Nat.le_of_succ_le_succ enough)
@@ -57,7 +60,7 @@ theorem prepare_over_eq (h : Schedule [] xs order) (h' : Schedule [] ys order) (
   simp only [Except.bind]
   cases initialEnv builtins E
   · rfl
-  · exact prepare_files_eq (reg := []) _ h h' (Nat.le_refl _)
+  · exact scan_files_eq Scan.plain (reg := []) _ h h' (Nat.le_refl _)
 
 theorem wordSize_perm (names : (xs.map moduleName).Nodup) (perm : xs.Perm ys) :
     Standard.wordSize xs = Standard.wordSize ys := by
@@ -79,15 +82,15 @@ theorem wordSize_perm (names : (xs.map moduleName).Nodup) (perm : xs.Perm ys) :
   unfold machine at same
   rw [same]
 
-private theorem map_plans {α : Type 1} {a b : List Core.TypeCtor}
-    {E : Datatype.Source.Env} {J : Core.TypeModel} {u : Protected I a → α} {v : Protected J b → α}
-    (tables : I = J) (eq : a = b) (same : ∀ x y, x.plan = y.plan → u x = v y) :
-    (prepareOver t I ys a builtins E).map u = (prepareOver t J ys b builtins E).map v := by
-  cases tables
-  cases eq
-  rw [show u = v from funext fun x => same x x rfl]
-
 open Indreln.Source.Adapter (Layouts)
+
+theorem layouts_eq (h : Schedule [] xs order) (h' : Schedule [] ys order) :
+    Layouts.prepare t xs = Layouts.prepare t ys := by
+  have perm := (schedule_ordered h).1.trans (schedule_ordered h').1.symm
+  unfold Layouts.prepare validateInputs
+  rw [perm.any_eq, validated (reg := []) h, validated (reg := []) h',
+    (schedule_ordered h).1.length_eq, (schedule_ordered h').1.length_eq]
+  simp only [scan_files_eq (reg := []) _ _ h h' (Nat.le_refl _)]
 
 theorem prepare_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
     (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) :
@@ -99,16 +102,8 @@ theorem prepare_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
   have hw := wordSize_perm (permutation_iff.mp ⟨_, schedule_ordered h⟩).1.distinct perm
   unfold Standard.prepare
   rw [witnesses]
-  simp only [prepare_over_eq h h', hr, hw]
-  congr 1
-  funext backend
-  congr 1
-  funext ls
-  split <;> try rfl
-  apply map_plans (by rw [hw]) (by rw [hw, hr])
-  rintro ⟨a, ha⟩ ⟨b, hb⟩ eq
-  cases eq
-  rfl
+  simp only [prepare_over_eq h h']
+  rw [hw, hr]
 
 theorem standard_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
     (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) (p : xs.Perm ys) :
@@ -156,12 +151,12 @@ theorem standard_classify {plan : Standard.Prepared t} (s : Schedule [] xs order
   cases eq : linkFilesWith plan.rules plan.types plan.hooks xs <;>
     exact with_classify plan.hooks s hv (target_eq plan) ht eq
 
-theorem standard_order {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
-    (h : Standard.linkFiles t xs = .ok d) : Schedule [] xs d.2.order := by
+theorem standard_order {full rr profile} {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
+    (h : Standard.linkFiles t xs full rr profile = .ok d) : Schedule [] xs d.2.order := by
   obtain ⟨c, a⟩ := permutation_iff.mp ⟨_, d.2.ordered⟩
   obtain ⟨order, s⟩ := schedule_exists c a
   unfold Standard.linkFiles at h
-  cases eq : Standard.prepare t xs with
+  cases eq : Standard.prepare t xs full rr profile with
   | error => simp [eq, bind, Except.bind] at h
   | ok p =>
     cases hb : linkFilesWith p.rules p.types p.hooks xs with
@@ -174,13 +169,13 @@ theorem standard_order {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules 
       change b.order = order at same
       exact same.symm ▸ s
 
-theorem sources_order {ss} {d : Standard.Linked t ss} (h : Standard.linkSources t ss = .ok d) :
+theorem sources_order {full rr profile} {ss} {d : Standard.Linked t ss} (h : Standard.linkSources t ss full rr profile = .ok d) :
     Schedule [] d.source.inputs d.development.order := by
   unfold Standard.linkSources at h
   split at h
   · cases h
   · rename_i xs eq
-    cases he : Standard.linkFiles t xs with
+    cases he : Standard.linkFiles t xs full rr profile with
     | error => simp [he, bind, Except.bind] at h
     | ok x =>
       obtain ⟨p, b⟩ := x

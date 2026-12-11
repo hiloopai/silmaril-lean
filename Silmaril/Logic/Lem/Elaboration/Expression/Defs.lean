@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
+public import Silmaril.Logic.Lem.Elaboration.Signature.Partial
 
 /-! # Declarative lowering from Lem expressions to scoped, linked core terms -/
 
@@ -8,9 +8,11 @@ public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-/-- The pattern fragment binds one variable, possibly with an explicit domain. -/
+/-- The pattern fragment binds one variable, possibly with an explicit domain.
+A whole `_` in that position requests inference independently at each binder. -/
 def simple : Surface.Pattern → Option (Surface.Name × Option Surface.Ty)
   | ⟨_, .app ⟨x, []⟩ []⟩ | ⟨_, .paren ⟨_, .app ⟨x, []⟩ []⟩⟩ => some (x, none)
+  | ⟨_, .typed ⟨_, .app ⟨x, []⟩ []⟩ ⟨_, .wild⟩⟩ => some (x, none)
   | ⟨_, .typed ⟨_, .app ⟨x, []⟩ []⟩ t⟩ => some (x, some t)
   | _ => none
 
@@ -61,7 +63,8 @@ def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surf
   .app ⟨l.span, .app ⟨op.span, .ident ⟨op, []⟩⟩ l⟩ r
 
 def DomainIn (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
-  ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, TypeIn ns ps t.val a
+  ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧
+    ∀ t ∈ ann, Annotation.Fits ns ps t a
 
 abbrev Domain := DomainIn (.mk [] [] [])
 
@@ -86,7 +89,7 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
   | bool {ls Γ b} : Lowers w ns ps ls Γ (.lit (.bool b)) .bool (.bool b)
   | paren {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.paren e) a u
   | block {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.block e) a u
-  | typed {ls Γ e t a u} : TypeIn ns ps t.val a → Lowers w ns ps ls Γ e.val a u →
+  | typed {ls Γ e t a u} : Annotation.Fits ns ps t a → Lowers w ns ps ls Γ e.val a u →
       Lowers w ns ps ls Γ (.typed e t) a u
   | app {ls Γ e f a b u v} : Lowers w ns ps ls Γ e.val (.arr a b) u →
       Lowers w ns ps ls Γ f.val a v → Lowers w ns ps ls Γ (.app e f) b (.app u v)

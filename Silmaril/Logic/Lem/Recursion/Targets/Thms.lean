@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Targets.Defs
+public import Silmaril.Logic.Lem.Recursion.Targets.Closed
+import Silmaril.Proofs.Logic.Lem.Recursion.ClosedTargets
 import Silmaril.Proofs.Logic.Lem.Recursion.Targets
 
 /-! # Transferring recursive equations and borrowing target consequence
@@ -14,6 +15,11 @@ public section
 namespace Silmaril.Logic.Lem.Recursion
 
 open Core
+
+theorem closedTargets_iff {I : TypeModel} {n : Nat} {F : Fragment} {J : Type} {t : J → Ty n}
+    (sides : (j : J) → Term F Fin.elim0 (t j) × Term F Fin.elim0 (t j)) (N : Model F) :
+    ClosedTargets sides N ↔ ∀ j δ, (sides j).1.value N δ = (sides j).2.value N δ :=
+  Proofs.closedTargets_iff sides N
 
 variable {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
   {g : Group F S} {M : Model (F.sum S.fragment)}

@@ -19,6 +19,12 @@ theorem Pattern.decode_subst (p : Pattern n) (μ : Subst (@Head.arity n))
     Pattern.decode δ ρ (p.subst μ) = Pattern.decode δ (fun x => Pattern.decode δ ρ (μ x)) p :=
   Proofs.decode_subst δ ρ μ p
 
+/-- An encoding can mix rigid parameters and fresh metavariables. -/
+theorem Pattern.decode_encode {k} (a : Core.Ty k) (params : Fin k → Pattern n)
+    (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
+    Pattern.decode δ ρ (Pattern.encode params a) = a.subst (fun i => Pattern.decode δ ρ (params i)) :=
+  Proofs.decode_encode δ ρ params a
+
 theorem Pattern.decode_rigid (a : Core.Ty n) (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
     Pattern.decode δ ρ (Pattern.encode Pattern.rigid a) = a.subst δ :=
   Proofs.decode_rigid δ ρ a
@@ -27,6 +33,12 @@ theorem Pattern.decode_eq_iff (p : Pattern n) (δ : Fin n → Core.Ty m)
     (ρ τ : Nat → Core.Ty m) :
     Pattern.decode δ ρ p = Pattern.decode δ τ p ↔ ∀ x ∈ p.vars, ρ x = τ x :=
   Proofs.decode_eq_iff δ ρ τ p
+
+/-- Quantifying all distinct variables of a closed type pattern loses
+no assignments and adds no new types. -/
+theorem Pattern.scheme_instances (p : Pattern 0) (a : Core.Ty m) :
+    (∃ args, p.scheme.body.subst args = a) ↔ ∃ ρ, Pattern.decode Fin.elim0 ρ p = a :=
+  Proofs.scheme_instances p a
 
 theorem Pattern.subst_rigid (a : Core.Ty n) (μ : Subst (@Head.arity n)) :
     (Pattern.encode Pattern.rigid a).subst μ = Pattern.encode Pattern.rigid a :=

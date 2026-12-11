@@ -12,11 +12,11 @@ namespace Silmaril.Logic.Lem.Standard.VerifiedTargets
 
 open Elaboration
 
-/-- Resolve in the scope saved on the job. Modules, types, sorts and
+/-- Resolve in the scope saved on the job. Fields, modules, types, sorts and
 unresolved subjects do not supply value keys. Keep the jobs themselves
 for the independent artifact checks. -/
 def termKey? : Job → Option Key
-  | .install s ⟨l, .directive (.termRep _ _ path ..)⟩ _ =>
+  | .install s ⟨l, .directive (.termRep _ .function path ..)⟩ _ =>
     (s.visible.resolve l (components path)).toOption.map Subtype.val
   | _ => none
 
@@ -33,7 +33,7 @@ variable {t dst : Surface.Target} {fs : List Surface.File} {ss : Sources}
   {kind : Surface.Component} {path : Surface.Path} {xs : List Surface.Name} {rep : Surface.TermRep} {k : Key}
 
 theorem termKey_iff :
-    termKey? (.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub) = some k ↔
+    termKey? (.install s ⟨l, .directive (.termRep dst .function path xs rep)⟩ pub) = some k ↔
       s.visible.Resolves (components path) k :=
   ⟨fun h => (Option.map_eq_some_iff.mp h).elim fun x hx => hx.2 ▸ x.property,
     fun h => by rw [termKey?, h.resolve l]; rfl⟩
@@ -46,10 +46,11 @@ theorem termJob_iff (b : Build t reg w fs) (owner : Key) :
       InSources fs owner (.directive (.termRep dst kind path xs rep)) ∧ t = dst :=
   Proofs.termJob_iff b owner
 
-/-- The two cases are distinguished by membership of the *original*
-job, with its scope, span, formals and right-hand side. -/
+/-- Classify a defined representation by membership of its original
+job. For empty function sites use `Build.undefinedSource`. -/
 theorem classify (d : Linked t ss)
-    (h : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs) :
+    (h : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
+    (defined : rep ≠ .undefined) :
     let site : Surface.Decl := ⟨l, .directive (.termRep dst kind path xs rep)⟩
     let j := Job.install s site pub
     t = dst ∧
@@ -57,7 +58,7 @@ theorem classify (d : Linked t ss)
           d.prepared.Printer w.frame s site pub) ∨
        (j ∉ d.foreignSites ∧ Directives.Linker.Realized t s site.val pub d.development.world)) :=
   ⟨((termJob_iff d.development s.path).mp ⟨s, l, pub, rfl, h⟩).2,
-   (Classical.em _).imp (fun yes => ⟨yes, d.printer yes⟩) (fun no => ⟨no, d.replacement h no⟩)⟩
+   (Classical.em _).imp (fun yes => ⟨yes, d.printer yes⟩) (fun no => ⟨no, d.replacement h defined no⟩)⟩
 
 /-- The two sides are terms in the *final* frame. This is the equation
 needed by the backend comparison theorems, for every definition job. -/
@@ -65,7 +66,7 @@ theorem definition_job (a : Build t reg w fs) (P : Development.InstallPolicy) (C
     {ns : Namespace} {spec : Option Signature} {rhs : Surface.Expr}
     (job : Job.definition k ns spec rhs ∈ a.files.jobs) :
     ∃ (u : World) (sig : Signature) (b : Checked u ns sig.params [] Fin.elim0 rhs.val sig.result)
-      (tail : Extension (u.extend k sig.scheme b.term) a.world),
+      (tail : Extension (u.extend k sig.scheme b.term (Shape.exportKey u ns spec rhs sig)) a.world),
       u.lookup k = none ∧ Admitted u ns rhs.val spec sig b.term ∧
       a.world.lookup k = some ⟨sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
       ToHOL.equation ((Indreln.Binders.global (F := u.frag.sum (single sig.scheme)) (Sum.inr Single.fresh)).map tail.hom)

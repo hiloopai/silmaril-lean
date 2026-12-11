@@ -37,6 +37,20 @@ theorem eval_apply (f : Term F Γ (.arr a b)) (x : Term F Γ a) (ρ : Env δ Γ)
     cases i using Fin.cases <;> rfl
   · rfl
 
+private theorem eval_etaBody (f : Term F Γ (.arr a b)) (ρ : Env δ Γ) (x : Val δ a) :
+    (etaBody f).eval M δ (ρ.push x) = f.eval M δ ρ x := by
+  unfold etaBody
+  split
+  · rfl
+  · exact congrFun (eval_rename M δ f (shift Γ a) (ρ.push x)) x
+
+theorem eval_eta (t : Term F Γ a) (ρ : Env δ Γ) :
+    (eta t).eval M δ ρ = t.eval M δ ρ := by
+  induction a generalizing d with
+  | arr _ _ _ ih =>
+    exact funext fun x => (ih (etaBody t) (ρ.push x)).trans (eval_etaBody M δ t ρ x)
+  | _ => rfl
+
 theorem eval_expand {rep : Templates F G n} {N : Model G}
     (h : Represents rep M N) (t : Term F Γ a) (ρ : Env δ Γ) :
     (expand rep t).eval N δ ρ = t.eval M δ ρ := by

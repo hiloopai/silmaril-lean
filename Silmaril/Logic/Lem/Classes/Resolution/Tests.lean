@@ -45,6 +45,29 @@ private def run (entries : List (Option (Entry F))) (t : Ty 1) : List String :=
 #guard run [listEq other, basic "bool"] (.list .bool) == ["missing"]
 #guard run [cycle, basic "bool"] .bool == ["exhausted"]
 
+-- Substitution and decoding can produce extensionally equal nominal
+-- arguments which differ as functions, even at an empty profile.
+private def ordering := TypeCtor.mk ["Basic_classes"] "ordering" 0 0
+private def declared : Ty 0 := .named ordering Fin.elim0 Fin.elim0
+private def decoded : Ty 0 := .named ordering (fun _ => 0) (fun _ => .bool)
+private def sized (a : Ty 0) (k : Nat) : Ty 0 :=
+  .named ⟨["Test"], "box", 1, 1⟩ (fun _ => k) (fun _ => a)
+private def comparing (a : Ty 0) : Class :=
+  ⟨["Basic_classes", "Ord"], [("compare", .arr (.param 0) (.arr (.param 0) (a.subst Fin.elim0)))], false⟩
+
+example : decide (Goal.mk eqC declared = Goal.mk eqC decoded) = true := rfl
+example : decide (Goal.mk (comparing declared) (sized declared 3) =
+    Goal.mk (comparing decoded) (sized decoded 3)) = true := rfl
+example : decide (Goal.mk eqC (sized declared 3) = Goal.mk eqC (sized decoded 4)) = false := rfl
+example : decide (Goal.mk eqC declared = Goal.mk other decoded) = false := rfl
+example : decide (comparing declared = { comparing decoded with isInline := true }) = false := rfl
+
+private def eqOrdering := mk "ordering" ⟨eqC, ⟨⟨0, declared⟩, []⟩, false⟩
+
+example : run [eqOrdering, defaultEq] (decoded.subst Fin.elim0) = ["ordering"] := by decide +kernel
+example : run [listEq eqC, eqOrdering, defaultEq] (.list (decoded.subst Fin.elim0)) =
+    ["list", "ordering"] := by decide +kernel
+
 /-- Retain even nested choices when moving every factory to a
 different signature location. A nonviable newer head stays skipped. -/
 private def transported : Option (List String × List String) := do

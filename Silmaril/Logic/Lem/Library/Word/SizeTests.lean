@@ -59,9 +59,26 @@ private def test (b : Backend) (src := machine) :=
 #guard !(test .isabelle (machine.replace "Size 'a => list" "list")).isOk
 #guard !(test hol (machine.replace "val size : nat" "val different : nat")).isOk
 
-#guard (catalogue.map Symbol.key).eraseDups.length == 55
+#guard (catalogue.map Symbol.key).eraseDups.length == 62
 #guard (find? .isabelle ["Machine_word", "wordFromNatural"]).isNone
 #guard !(test .isabelle (machine.replace "`of_bl`" "`to_bl`")).isOk
+
+-- The count is a second word. Its unsigned conversion must occur
+-- exactly on the second formal, even if the template is alpha-renamed.
+private def shifted := "open import Num
+val (lsl) : int32 -> int32 -> int32
+declare isabelle target_rep function (lsl) x y = ``x `<<` (`unat` y)"
+
+private def compatible (b : Backend) (text : String) (file := "bitwiseCompatibility.lem") :=
+  ((parseSources [("num.lem", "type int32"), (file, text)]).bind (run b)).isOk
+
+#guard compatible .isabelle shifted
+#guard compatible hol shifted
+#guard !(compatible .isabelle (shifted.replace "``x `<<` (`unat` y)" "``y `<<` (`unat` x)"))
+#guard !(compatible .isabelle (shifted.replace "int32 -> int32 ->" "int32 -> nat ->"))
+#guard !(compatible .isabelle (shifted.replace "declare isabelle" "declare ocaml"))
+#guard !(compatible .isabelle shifted "other.lem")
+#guard !(compatible hol (shifted ++ "\nlet copy = (lsl)"))
 
 -- The different-width tests in the release. Both casts may narrow.
 example : (130#8).signExtend 16 = BitVec.ofInt 16 (-126) ∧

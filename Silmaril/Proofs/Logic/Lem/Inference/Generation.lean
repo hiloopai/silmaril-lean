@@ -59,7 +59,7 @@ theorem generated_typed (Γ : Fin d → Pattern n) (start : Nat) (e : Expr F d)
   | var i => exact .var i
   | bool b => exact .bool b
   | global sym =>
-    simp only [generate, instantiate, decode_encode]
+    simp only [generate, Core.nominalArgs_eq, instantiate, decode_encode]
     exact .global _
   | lam body ih =>
     have hp : (fun i => decode δ ρ (Fin.cases (.var start) Γ i)) =

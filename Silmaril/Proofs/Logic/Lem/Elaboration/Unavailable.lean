@@ -171,7 +171,21 @@ theorem unavailable_spec (b : Build t reg w fs) {x ascii}
     cases Option.some.inj h
     refine ⟨_, _, rfl, rfl, typed, rfl, files_export b.files job ?_⟩
     simp [Scope.install, specPub, Scope.publish, Namespace.overlay, Namespace.symbols]
-  | confirm | «alias» => cases h
+  | qualified | confirm | «alias» => cases h
+
+theorem qualified_unavailable (b : Build t reg w fs) {x}
+    (job : Job.install s d p ∈ b.files.jobs) (h : p.qualifiedUnavailable = some (x, sig)) :
+    ∃ n ty, d.val = .spec n none ty ∧ n.val = x ∧ Classes.Source.predicates ty ≠ [] ∧
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig ∧
+      p = qualifiedPub x sig ∧ (s.key x, sig) ∈ b.exports.unavailable := by
+  obtain ⟨span, node⟩ := d
+  have effect := unavailable_effect b job (by simp [required, h])
+  cases effect with
+  | qualified needs typed =>
+    cases Option.some.inj h
+    refine ⟨_, _, rfl, rfl, needs, typed, rfl, files_export b.files job ?_⟩
+    simp [Scope.install, qualifiedPub, Scope.publish, Namespace.overlay, Namespace.symbols]
+  | spec | confirm | «alias» => cases h
 
 theorem unavailable_alias (b : Build t reg w fs) {name}
     (job : Job.install s d p ∈ b.files.jobs) (h : (name, k) ∈ p.unavailableAliases) :
@@ -184,7 +198,7 @@ theorem unavailable_alias (b : Build t reg w fs) {name}
   have nonempty : p.unavailableAliases ≠ [] := fun e => by rw [e] at h; cases h
   have effect := unavailable_effect b job (by simp [required, nonempty])
   cases effect with
-  | spec | confirm => cases h
+  | spec | qualified | confirm => cases h
   | «alias» _ _ _ found _ =>
     cases List.mem_singleton.mp h
     refine ⟨_, _, rfl, found, ?_, ?_, files_export b.files job ?_⟩
@@ -259,7 +273,7 @@ theorem confirmed (b : Build t reg w fs) {x ascii}
   have src := (install_origin b (sub mem)).1
   have effect := unavailable_effect b (sub mem) (by simp [required, key])
   cases effect with
-  | spec | «alias» => cases key
+  | spec | qualified | «alias» => cases key
   | confirm on hk hp ok =>
     cases Option.some.inj key
     cases Option.some.inj (ty.symm.trans hp)

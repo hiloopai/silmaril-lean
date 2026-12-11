@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Compare
-public import Silmaril.Logic.Lem.Datatype.Operators.Thms
+public import Silmaril.Logic.Lem.Library.Structural.Source.Layout
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Defs
 
 /-! # The two nominal variants in Lem's Maybe and Either libraries -/
@@ -13,6 +12,7 @@ open Core
 /-- Check the complete allocated group, retaining the surrounding type table. -/
 def findGroup (p : Datatype.Adapter.Prepared) (expected : List TypeCtor → Datatype.Adapter.Schema) :
     Option {old // (expected old).group.Realizes p.types} :=
+  letI : DecidableEq Datatype.Adapter.Schema := Source.layoutEq
   p.families.attach.findSome? fun ⟨f, mem⟩ =>
     let old := f.schema.header.old
     if e : f.schema = expected old then some ⟨old, e ▸ p.realizes f mem⟩ else none

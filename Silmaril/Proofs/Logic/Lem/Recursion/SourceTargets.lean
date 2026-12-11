@@ -8,6 +8,22 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core
 
+theorem pending {w s bs env x sig ps} {h : Header w env bs ps} (ok : Inputs w s bs h)
+    (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig := by
+  cases ok with
+  | lists => exact found
+  | naturals =>
+    have absent : ((Naturals.missing s bs).map (·, Naturals.predicate)).lookup x = none := by
+      apply List.lookup_eq_none_iff.mpr
+      intro a ha
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ha
+      have miss := (List.mem_filter.mp hy).2
+      apply bne_iff_ne.mpr
+      intro e
+      change x = y at e
+      simp [← e, found] at miss
+    simp [Naturals.scope, List.lookup_append, absent, found]
+
 theorem groupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
     {g : Group F S} {N : Model (F.sum S.fragment)} (v : g.Valid N) : GroupTargets g N :=
   ⟨(ToHOL.Recursive.equations_iff g _).mpr v, (g.isabelle_iff _).mpr v,
@@ -16,14 +32,14 @@ theorem groupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n
 theorem groupRealized {s t span ts bs p before after}
     (d : GroupDeclares t before s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard before) : GroupRealized s bs after := by
-  obtain ⟨w, _, _, h, g, rfl, eq, _, _, _, rows, total, ha⟩ := d
+  obtain ⟨w, _, _, ⟨ps, env, h⟩, g, rfl, eq, _, _, inputs, rows, total, ha⟩ := d
   cases eq
   let _ := w.types
   have v := g.extend_valid w.runtime total
-  exact ⟨w, h, g, std, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
+  exact ⟨w, env, ps, h, g, std, inputs, rows, g.extend w.runtime total, ha, rfl, groupTargets v⟩
 
 theorem portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
-    (q : Accepted w s bs) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
+    {ps} (q : Accepted w s bs ps) (P : Development.InstallPolicy) (C : Development.Contract w.frag)
     (tail : Elaboration.Extension q.world v)
     (A : (Development.Signature.mk v (Development.follow P tail
       (C.extend Hom.left (Development.primitives (Development.solutions q.group))))).Model) :
@@ -44,11 +60,22 @@ theorem portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Bi
 theorem curriedRealized {s t span ts bs p w after}
     (d : Spine.Declares t w s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard w.frame) : Spine.RealizedAt w s bs after := by
-  obtain ⟨_, b, o, u, eq, _, _, cert, ok, ha⟩ := d
+  obtain ⟨_, _, b, o, u, eq, form, _, _, cert, ok, ha⟩ := d
   cases eq
   let _ := w.types
   have valid : o.arms.Valid (o.world u).runtime := (ok _ _ std.1 std.2 _).mpr rfl
-  exact ⟨b, o, u, rfl, ha, o.forms u, cert, ok, (o.valid_iff _).mp valid,
+  exact ⟨b, o, u, form, ha, o.forms u, cert, ok, (o.valid_iff _).mp valid,
     (o.arms.targets_iff w.lists (o.world u).runtime std.2).mpr valid⟩
+
+theorem orderedRealized {s t span ts bs p w after}
+    (d : Spine.Ordered.Declares t w s ⟨span, .value (.recursive ts bs)⟩ p after)
+    (std : Standard w.frame) : Spine.Ordered.RealizedAt w s bs after := by
+  obtain ⟨cs, ⟨_, src, o, u, eq, _, _, rfl, cert, ok, ha⟩, checked⟩ := d
+  cases eq
+  let _ := w.types
+  let N := (w.extend (s.key (name src)) o.sig.scheme u).runtime
+  have valid : o.code.arms.Valid N := (ok _ _ std.1 std.2 _).mpr rfl
+  exact ⟨src, o, u, rfl, ha, checked, cert, ok,
+    o.code.realize N std.1 std.2 o.code.runtime_laws valid⟩
 
 end Silmaril.Logic.Lem.Recursion.Source.Proofs

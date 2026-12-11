@@ -72,13 +72,14 @@ theorem parity_iff (i : Fin 2) (x : Nat) :
 
 end Parity
 
-section Arithmetic
+section Numerals
 
-attribute [local instance] Peano.types
+variable {T : TypeModel}
+open Peano (numeral Carrier)
 
-private theorem natTriple_holds {d : Nat} {F : Fragment} (M : @Model Peano.types F)
-    (a b c : Term F (peanos d).types Peano.ty) (ρ : Fin d → Nat)
-    (X : Relations Peano.types ternary Fin.elim0) :
+private theorem natTriple_holds {d : Nat} {F : Fragment} (M : @Model T F)
+    (a b c : Term F (peanos d).types Peano.ty) (ρ : Fin d → Carrier T)
+    (X : Relations T ternary Fin.elim0) :
     ((natTriple a b c).fact M Fin.elim0 ρ).holds X ↔
       triple (a.eval M Fin.elim0 ρ) (b.eval M Fin.elim0 ρ)
         (c.eval M Fin.elim0 ρ) ∈ X 0 := by
@@ -91,64 +92,122 @@ private theorem natTriple_holds {d : Nat} {F : Fragment} (M : @Model Peano.types
     | succ k => cases k using Fin.cases <;> rfl
   exact iff_of_eq (congrArg (fun xs => xs ∈ X 0) h)
 
-theorem add_iff (a b c : Nat) :
-    triple a b c ∈ add.denotes Peano.model Fin.elim0 0 ↔ a + b = c := by
-  let inv : Relations Peano.types ternary Fin.elim0 :=
-    fun _ => {xs | (show Nat from xs 0) + (show Nat from xs 1) = xs 2}
-  have h : add.Closed Peano.model Fin.elim0 inv := by
+variable (M : @Model T Peano.fragment)
+
+-- An arbitrary orbit may repeat. Its equality relation on indices
+-- respects both addition and multiplication.
+private theorem shift {b k : Nat} (e : numeral M b = numeral M k) (a : Nat) :
+    numeral M (b+a) = numeral M (k+a) := by
+  induction a with
+  | zero => exact e
+  | succ a ih => exact congrArg (Peano.s.value M Fin.elim0) ih
+
+private theorem add_congr {b k : Nat} (e : numeral M b = numeral M k) (a : Nat) :
+    numeral M (a+b) = numeral M (a+k) := by
+  rw [Nat.add_comm a b, Nat.add_comm a k]
+  exact shift M e a
+
+private theorem mul_congr {b k : Nat} (e : numeral M b = numeral M k) (a : Nat) :
+    numeral M (a*b) = numeral M (a*k) := by
+  induction a with
+  | zero => simp
+  | succ a ih =>
+    rw [Nat.succ_mul, Nat.succ_mul]
+    exact (shift M ih b).trans (add_congr M e (a*k))
+
+private def orbit (op : Nat → Nat → Nat) : Relations T ternary Fin.elim0 :=
+  fun _ => {xs | ∀ a, xs 0 = numeral M a → ∃ b, xs 1 = numeral M b ∧ xs 2 = numeral M (op a b)}
+
+theorem add_numerals (a b : Nat) (z : Carrier T) :
+    triple (numeral M a) (numeral M b) z ∈ add.denotes M Fin.elim0 0 ↔ numeral M (a+b) = z := by
+  have h : add.Closed M Fin.elim0 (orbit M Nat.add) := by
     intro r hr ρ hp
     simp only [add, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · rfl
-    · exact congrArg Nat.succ hp
-  refine ⟨fun hx => add.induction Peano.model Fin.elim0 h 0 hx, ?_⟩
+    · exact fun x hx => ⟨0, rfl, hx⟩
+    · intro x hx
+      obtain ⟨y, hy, hz⟩ := hp x hx
+      exact ⟨y+1, congrArg (Peano.s.value M Fin.elim0) hy, congrArg (Peano.s.value M Fin.elim0) hz⟩
+  constructor
+  · intro hx
+    obtain ⟨k, hk, hz⟩ := add.induction M Fin.elim0 h 0 hx a rfl
+    exact (add_congr M hk a).trans hz.symm
   rintro rfl
-  have closed := add.closed_denotes Peano.model Fin.elim0
+  have closed := add.closed_denotes M Fin.elim0
   simp only [Block.Closed, add, List.forall_mem_cons] at closed
   induction b with
   | zero =>
-      exact (natTriple_holds Peano.model _ _ _ _ _).mp (closed.1 (fun _ => a) rfl)
+      exact (natTriple_holds M _ _ _ _ _).mp (closed.1 (fun _ => numeral M a) rfl)
   | succ b ih =>
-      let ρ := triple a b (a + b)
-      have hp := (natTriple_holds Peano.model (.var 0) (.var 1) (.var 2) ρ _).mpr ih
-      exact (natTriple_holds Peano.model _ _ _ _ _).mp (closed.2.1 ρ hp)
+      let ρ := triple (numeral M a) (numeral M b) (numeral M (a+b))
+      have hp := (natTriple_holds M (.var 0) (.var 1) (.var 2) ρ _).mpr ih
+      exact (natTriple_holds M _ _ _ _ _).mp (closed.2.1 ρ hp)
 
-private theorem addPremise_iff (ρ : Fin 4 → Nat) :
-    (Compile.invoke addPremise).eval (Compile.extend add Peano.model) Fin.elim0 ρ = true ↔
-      ρ 2 + ρ 0 = ρ 3 :=
-  (Compile.eval_invoke Peano.model Fin.elim0 add addPremise ρ).trans
-    ((natTriple_holds Peano.model _ _ _ ρ _).trans (add_iff (ρ 2) (ρ 0) (ρ 3)))
+private theorem addPremise_iff (ρ : Fin 4 → Carrier T) :
+    (Compile.invoke addPremise).eval (Compile.extend add M) Fin.elim0 ρ = true ↔
+      triple (ρ 2) (ρ 0) (ρ 3) ∈ add.denotes M Fin.elim0 0 :=
+  (Compile.eval_invoke M Fin.elim0 add addPremise ρ).trans (natTriple_holds M _ _ _ ρ _)
 
-theorem mul_iff (a b c : Nat) :
-    triple a b c ∈ mul.denotes (Compile.extend add Peano.model) Fin.elim0 0 ↔ a * b = c := by
-  let M := Compile.extend add Peano.model
-  let inv : Relations Peano.types ternary Fin.elim0 :=
-    fun _ => {xs | (show Nat from xs 0) * (show Nat from xs 1) = xs 2}
-  have h : mul.Closed M Fin.elim0 inv := by
+theorem mul_numerals (a b : Nat) (z : Carrier T) :
+    triple (numeral M a) (numeral M b) z ∈ mul.denotes (Compile.extend add M) Fin.elim0 0 ↔
+      numeral M (a*b) = z := by
+  let N := Compile.extend add M
+  have h : mul.Closed N Fin.elim0 (orbit M Nat.mul) := by
     intro r hr ρ hp
     simp only [mul, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · rfl
-    · let m : Nat := ρ (0 : Fin 4)
-      let n : Nat := ρ (1 : Fin 4)
-      let p : Nat := ρ (2 : Fin 4)
-      let q : Nat := ρ (3 : Fin 4)
-      have hmul : m * n = p := hp.1
-      have hadd : p + m = q := (addPremise_iff ρ).mp hp.2
-      change m * (n + 1) = q
-      rw [Nat.mul_succ, hmul, hadd]
-  refine ⟨fun hx => mul.induction M Fin.elim0 h 0 hx, ?_⟩
+    · exact fun _ _ => ⟨0, rfl, rfl⟩
+    · intro x hx
+      obtain ⟨y, hy, hz⟩ := hp.1 x hx
+      change Fin 4 → Carrier T at ρ
+      change ρ 0 = numeral M x at hx
+      change ρ 2 = numeral M (x*y) at hz
+      have had := (addPremise_iff M ρ).mp hp.2
+      rw [hz, hx] at had
+      refine ⟨y+1, congrArg (Peano.s.value M Fin.elim0) hy, ?_⟩
+      change ρ 3 = numeral M (x * (y+1))
+      rw [Nat.mul_succ]
+      exact ((add_numerals M _ _ _).mp had).symm
+  constructor
+  · intro hx
+    obtain ⟨k, hk, hz⟩ := mul.induction N Fin.elim0 h 0 hx a rfl
+    exact (mul_congr M hk a).trans hz.symm
   rintro rfl
-  have closed := mul.closed_denotes M Fin.elim0
+  have closed := mul.closed_denotes N Fin.elim0
   simp only [Block.Closed, mul, List.forall_mem_cons] at closed
   induction b with
   | zero =>
-      exact (natTriple_holds M _ _ _ _ _).mp (closed.1 (fun _ => a) rfl)
+      exact (natTriple_holds N _ _ _ _ _).mp (closed.1 (fun _ => numeral M a) rfl)
   | succ b ih =>
-      let ρ : Fin 4 → Nat := Fin.cases a (triple b (a * b) (a * (b + 1)))
-      have hp := (natTriple_holds M (.var 0) (.var 1) (.var 2) ρ _).mpr ih
-      have hq := (addPremise_iff ρ).mpr (Nat.mul_succ a b).symm
-      exact (natTriple_holds M _ _ _ _ _).mp (closed.2.1 ρ ⟨hp, hq⟩)
+      let ρ : Fin 4 → Carrier T :=
+        Fin.cases (numeral M a) (triple (numeral M b) (numeral M (a*b)) (numeral M (a*(b+1))))
+      have hp := (natTriple_holds N (.var 0) (.var 1) (.var 2) ρ _).mpr ih
+      have hq := (addPremise_iff M ρ).mpr ((add_numerals M (a*b) a _).mpr
+        (congrArg (numeral M) (Nat.mul_succ a b).symm))
+      exact (natTriple_holds N _ _ _ _ _).mp (closed.2.1 ρ ⟨hp, hq⟩)
+
+end Numerals
+
+section Arithmetic
+
+attribute [local instance] Peano.types
+
+theorem numeral_model (a : Nat) : Peano.numeral Peano.model a = a := by
+  induction a with
+  | zero => rfl
+  | succ a ih => exact congrArg Nat.succ ih
+
+theorem add_iff (a b c : Nat) :
+    triple a b c ∈ add.denotes Peano.model Fin.elim0 0 ↔ a + b = c := by
+  have h := add_numerals Peano.model a b c
+  simp only [numeral_model] at h
+  exact h
+
+theorem mul_iff (a b c : Nat) :
+    triple a b c ∈ mul.denotes (Compile.extend add Peano.model) Fin.elim0 0 ↔ a * b = c := by
+  have h := mul_numerals Peano.model a b c
+  simp only [numeral_model] at h
+  exact h
 
 theorem mulCall_iff (a b c : Nat) :
     (mulCall.fact (Compile.extend add Peano.model) Fin.elim0 (triple a b c)).holds

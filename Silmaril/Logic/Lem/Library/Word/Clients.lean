@@ -19,29 +19,44 @@ open Core Elaboration
 @[expose] public def hol : Backend := .hol ⟨fun _ _ => 0⟩
 @[expose] public def byte := fixed 8 (by decide)
 
-@[expose] public def run (b : Backend) (fs : List Surface.File) : Check (List Bool) :=
-  let D := byte.types .unit
-  let base := Numbers.FixedTypes.extend (byte.extend .unit)
+@[expose] public def numProfile : Backend → Numbers.Profile
+  | .hol _ => .hol id id
+  | .isabelle => .isabelle
+
+@[expose] public def policy (P : Profile) (b : Backend) :=
+  let base := Numbers.FixedTypes.extend (P.extend .unit)
+  let words := (rules b P .unit).union (Numbers.rules (numProfile b) (P.extend .unit)) (by cases b <;> rfl)
+  let libs := (Classes.Adapter.rules b.target).union (Library.Adapter.rules b.target base) rfl
+  (words.union libs rfl).union (Pattern.Linker.rules b.target (P.types .unit)) rfl
+
+/-- Use a shared positive width interpretation for the whole development. -/
+@[expose] public def link (P : Profile) (b : Backend) (fs : List Surface.File) :
+    Check (DevelopmentWith (policy P b) (P.types .unit) fs) :=
+  let D := P.types .unit
+  let base := Numbers.FixedTypes.extend (P.extend .unit)
   let t := b.target
   let libs := (Classes.Adapter.adapter t D).combine (Library.Adapter.adapter t base) rfl
-  let nums : Numbers.Profile := match b with | .hol _ => .hol id id | .isabelle => .isabelle
+  let nums := numProfile b
   have same : b.target = nums.target := by cases b <;> rfl
-  let wordRules := (rules b byte .unit).union (Numbers.rules nums (byte.extend .unit)) same
-  let words := (adapter b byte .unit).combine (Numbers.adapter nums (byte.extend .unit)) same
+  let wordRules := (rules b P .unit).union (Numbers.rules nums (P.extend .unit)) same
+  let words := (adapter b P .unit).combine (Numbers.adapter nums (P.extend .unit)) same
   let a := words.combine libs rfl
   let c := Component.left (D := D) (a := Classes.Adapter.rules t) (b := Library.Adapter.rules t base) rfl
   let l := Component.right (D := D) (a := Classes.Adapter.rules t) (b := Library.Adapter.rules t base) rfl
   let both := Component.right (D := D) (a := wordRules)
     (b := (Classes.Adapter.rules t).union (Library.Adapter.rules t base) rfl) rfl
-  let ws := (Component.left (D := D) (a := rules b byte .unit)
-    (b := Numbers.rules nums (byte.extend .unit)) same).trans (Component.left (a := wordRules)
+  let ws := (Component.left (D := D) (a := rules b P .unit)
+    (b := Numbers.rules nums (P.extend .unit)) same).trans (Component.left (a := wordRules)
       (b := (Classes.Adapter.rules t).union (Library.Adapter.rules t base) rfl) rfl)
   let family : Elaboration.Adapter _ D := fun r i =>
     let cls := (c.trans both).trans i
     let num := Classes.Adapter.numerals cls ((l.trans both).trans i) rfl
     (sizeHooks (ws.trans i) cls).orElse (num.orElse (a r i))
   let hooks := (family.combine (Pattern.Linker.adapter t D) rfl).hooks
-  (linkFilesWith _ D hooks fs).map fun dev => dev.claims.map Claim.run
+  linkFilesWith _ D hooks fs
+
+@[expose] public def run (b : Backend) (fs : List Surface.File) : Check (List Bool) :=
+  (link byte b fs).map fun dev => dev.claims.map Claim.run
 
 @[expose] public def num := "
 type integer type natural

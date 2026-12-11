@@ -20,6 +20,15 @@ lemma "word_sless (-1 :: 32 word) 0"
 lemma "(-1 :: 32 word) div 2 = 2147483647"
   by simp
 
+lemma unsigned_readings:
+  "unat (x div y) = unat x div unat y \<and> unat (x mod y) = unat x mod unat y"
+  by (simp add: unat_div_distrib unat_mod_distrib)
+
+lemma wrapped_negative:
+  "sint ((-4294967297 :: 32 word) div 2) = 2147483647 \<and>
+   sint ((-1 :: 64 word) mod 3) = 0 \<and> (-1 :: int) mod 3 = 2"
+  by simp
+
 lemma "sint (2147483647 + 1 :: 32 word) = -2147483648"
   by simp
 

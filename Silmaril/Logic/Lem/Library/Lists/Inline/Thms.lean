@@ -1,10 +1,9 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Lists.Inline.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Inline.Agreement
 public import Silmaril.Logic.Lem.Library.Lists.Equality.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Equations.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Targets
-import Silmaril.Proofs.Logic.Lem.Library.Lists.Inline
 
 /-! # Discharge a non-identical inline in the directive linker's model -/
 
@@ -25,12 +24,6 @@ theorem ReverseSteps.involutive {g ap : List α → List α → List α} {rev : 
     (h : ReverseSteps g ap rev) : Function.Involutive rev := by
   intro xs
   simp [h.reverse, Equations.reverse_eq g h.nil h.cons]
-
-/-- The replacement preserves the entire polymorphic interpretation.
-Use Same.isabelle or Same.hol with the appropriate target representation. -/
-theorem Evidence.same {w : Frame} {g u : Closed w.frag a} (h : Evidence w g u) :
-    Same w u g :=
-  Proofs.same h
 
 theorem Evidence.after {w v : World} {g u : Closed w.frag a} (h : Evidence w.frame g u)
     (f : Extension w v) : Same v.frame (u.map f.hom) (g.map f.hom) :=

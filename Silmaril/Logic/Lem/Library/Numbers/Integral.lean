@@ -38,6 +38,22 @@ def unhex (c : UInt8) : Nat :=
 def toNum (s : List UInt8) : Nat :=
   s.foldl (fun n c => unhex c % 10 + 10 * n) 0
 
+def atEnv {D : TypeModel} {a : Ty 0} (v : @Val _ D Fin.elim0 a) (δ : TyEnv 0) : @Val _ D δ a :=
+  cast (congrArg (fun ξ => @Val _ D ξ a) (funext fun i => i.elim0)) v
+
+/-- An optional certificate on the actual value. Existing operations
+without a certificate remain opaque, even under a familiar key. -/
+class Known (D : TypeModel) (a : Ty 0) (v : (δ : TyEnv 0) → @Val _ D δ a) where
+  observation : Observation ⟨0, a⟩ v
+
+instance (priority := low) {D a v} : Known D a v := ⟨.opaque⟩
+
+instance {D} : Known D (.arr .nat (.arr .nat .nat)) (atEnv Nat.div) :=
+  ⟨.quotient .nat rfl rfl fun _ => cast_heq _ _⟩
+
+instance {base} : Known (Scalar.types base) (.arr Scalar.natural (.arr Scalar.natural Scalar.natural)) (atEnv Nat.div) :=
+  ⟨.quotient Scalar.natural rfl rfl fun _ => cast_heq _ _⟩
+
 /-- A closed source type and its family of values. Membership in the
 target catalogue is checked separately, before publishing any name. -/
 structure Op (D : TypeModel) where
@@ -45,9 +61,10 @@ structure Op (D : TypeModel) where
   name : String
   ty : Ty 0
   value : @Val 0 D Fin.elim0 ty
+  [known : Known D ty (atEnv value)]
 
 def Op.run {D} (e : Op D) (δ : TyEnv 0) : @Val _ D δ e.ty :=
-  cast (congrArg (fun ξ => @Val _ D ξ e.ty) (funext fun i => i.elim0)) e.value
+  atEnv e.value δ
 
 def Op.key {D} (e : Op D) : Key := [e.owner, e.name]
 abbrev Op.scheme {D} (e : Op D) : Scheme := ⟨0, e.ty⟩

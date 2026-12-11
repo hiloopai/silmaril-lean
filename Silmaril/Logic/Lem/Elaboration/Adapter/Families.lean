@@ -36,7 +36,7 @@ private inductive Effect (s : Scope) : Surface.DeclNode → Publication → Prop
       Effect s (.spec x ascii ty) {pendingFamily := some (x.val, ascii, sig)}
   | binding {x ps ty body} : Datatype.Source.Forms .initial (Datatype.Source.profile ps) ty.val (.ty body) →
       Effect s (.types [⟨x, ps, none, .abbrev ty⟩])
-        {typeBindings := [(x.val, ⟨Datatype.Source.profile ps, body⟩)]}
+        {typeBindings := [(x.val, {params := Datatype.Source.profile ps, body})]}
   | alias {path x k} : s.visible.Resolves (components path) k →
       Effect s (.directive (.asciiRep .all .function path x)) {aliases := [(x, k)]}
 
@@ -49,7 +49,7 @@ private def lexical (s : Scope) (d : Surface.DeclNode) : Option (Check {p // Eff
       return ⟨{pendingFamily := some (x.val, ascii, sig)}, .spec h⟩
   | .types [⟨x, ps, none, .abbrev ty⟩] => some <| do
     let ⟨body, h⟩ ← Datatype.Source.lowerType .initial (Datatype.Source.profile ps) ty
-    return ⟨{typeBindings := [(x.val, ⟨_, body⟩)]}, .binding h⟩
+    return ⟨{typeBindings := [(x.val, {params := _, body})]}, .binding h⟩
   | .directive (.asciiRep .all .function path x) => some <| do
     let ⟨k, h⟩ ← s.visible.resolve path.root.span (components path)
     return ⟨{aliases := [(x, k)]}, .alias h⟩
@@ -93,7 +93,8 @@ private def hooks : Hooks (some rules) .unit where
 
 private def producer := ("base.lem", "type pair ''n 'a = 'a * bool
   val extent [`size`] : forall ''n. ''n >= 1 => nat
-  let extent = ''n
+  let {isabelle} size = ''n
+  let {hol} extent = ''n
   let yes = true")
 
 private def client := ("use.lem", "import Base module B = Base
@@ -161,7 +162,7 @@ private def params : Datatype.Source.Profile := ⟨[.ty, .length], ["a"], ["n"]�
 private def head := params.head [] "raw"
 private def plus : Datatype.Source.Entry :=
   ⟨⟨[.length, .ty], ["a"], ["n"]⟩,
-    .named head (fun _ => .add (.var 0) (.lit 1)) (fun _ => .param 0)⟩
+    .named head (fun _ => .add (.var 0) (.lit 1)) (fun _ => .param 0), none⟩
 
 private def seed : Rules where
   target := .isabelle

@@ -1,12 +1,14 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Defs
+public import Silmaril.Logic.Lem.Elaboration.Scope.Defs
 
 /-! # Lexical disambiguation of qualified record projections -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Elaboration
+
+def fieldKey (ns : Namespace) (p : Surface.Path) := ns.fieldAt (components p)
 
 /-- A nonempty suffix is a field path. A qualified prefix can extend a
 shorter prefix only when the latter is absent in the relevant namespace. -/
@@ -76,6 +78,9 @@ theorem Projects.found {ns ls e x} (h : Projects ns ls e x) :
 
 theorem Projects.terminal {ns ls e} (h : project ns ls e = none) : Projects.Terminal ns ls e :=
   fun _ step => Option.some_ne_none _ (step.found.symm.trans h)
+
+theorem Projects.bare {ns ls p} (h : p.rest = []) : Projects.Terminal ns ls (.ident p) :=
+  Projects.terminal (by cases p; cases h; rfl)
 
 def projection (ns : Namespace) (ls : List String) (node : Surface.ExprNode) :=
   (project ns ls node).map Subtype.val

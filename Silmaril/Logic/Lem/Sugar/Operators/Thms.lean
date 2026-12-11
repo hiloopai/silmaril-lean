@@ -51,6 +51,17 @@ theorem eval_someWhere (dom : Domain M Γ a) (p : Val δ a → Bool) :
     (dom.someWhere L).eval M δ ρ p = true ↔ ∃ x, dom.mem δ ρ x ∧ p x = true :=
   Proofs.eval_someWhere L δ ρ dom p
 
+/-- The ambient carrier's point need not belong to a restricted domain. -/
+theorem eval_someWhere_const (dom : Domain M Γ a) (v : Bool) :
+    (dom.someWhere L).eval M δ ρ (fun _ => v) = true ↔ (∃ x, dom.mem δ ρ x) ∧ v = true :=
+  (eval_someWhere L δ ρ dom _).trans
+    ⟨fun ⟨x, hx, h⟩ => ⟨⟨x, hx⟩, h⟩, fun ⟨⟨x, hx⟩, h⟩ => ⟨x, hx, h⟩⟩
+
+theorem eval_someWhere_unbounded_const (Q : LogicAt M a) (v : Bool) :
+    ((Domain.unbounded Q).someWhere L).eval M δ ρ (fun _ => v) = true ↔ v = true :=
+  (eval_someWhere_const L δ ρ (.unbounded Q) v).trans
+    ⟨And.right, fun h => ⟨⟨(a.denote δ).point, trivial⟩, h⟩⟩
+
 theorem eval_union (dom : Domain M Γ a) (k : Term F Γ (.arr a (setTy b))) (y : Val δ b) :
     (dom.union L k).eval M δ ρ y = true ↔ ∃ x, dom.mem δ ρ x ∧ k.eval M δ ρ x y = true :=
   Proofs.eval_union L δ ρ dom k y
@@ -60,6 +71,14 @@ theorem eval_setLiteral (Q : EqualityAt M a) (ts : List (Term F Γ a)) (y : Val 
   Proofs.eval_setLiteral L δ ρ Q ts y
 
 variable [O : @Observations T]
+
+/-- The curried body can come from another model on the same carriers.
+Only the pattern's selectors and introduction relation use the original model. -/
+theorem apply_closure {N : Model F} (p : Pat M a) (u : Term F Γ a) (f : Term F Γ (p.arrows b))
+    (t : Term F (p.scope l).ctx b) (γ : Env δ l.ctx) (σ : Env δ (p.scope l).ctx)
+    (hm : p.Matches δ (u.eval M δ ρ) l γ σ) (hf : f.eval M δ ρ = (p.close l t).eval N δ γ) :
+    (p.feed u f).eval M δ ρ = t.eval N δ σ :=
+  Proofs.apply_closure δ ρ p u f t γ σ hm hf
 
 theorem matching_hit (p : Pat M a) (t : Term F (p.scope l).ctx b)
     (miss : Option (Term F l.ctx b)) (γ : Env δ l.ctx) (x : Val δ a)

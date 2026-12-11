@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Core.Defs
+public import Silmaril.Logic.Lem.Core.Arguments
 public import Silmaril.Logic.Lem.Inference.Unify.Defs
 
 /-! # Rank-one Lem inference after resolution and before Core type recovery -/
@@ -9,17 +10,27 @@ public import Silmaril.Logic.Lem.Inference.Unify.Defs
 
 namespace Silmaril.Logic.Lem.Inference
 
-local instance (k : Nat) : DecidableEq (Fin k → Nat) := fun a b =>
-  decidable_of_iff (∀ i, a i = b i) funext_iff.symm
-
 /-- Type parameters in an enclosing signature are rigid, even at an application. -/
 inductive Head (n : Nat) where
   | param (i : Fin n)
   | bool | nat | list | prod | arr
   | named (c : Core.TypeCtor) (sizes : Fin c.numArity → Nat)
-  deriving DecidableEq
 
 variable {n m d : Nat} {F : Core.Fragment}
+
+/-- Compare sizes pointwise without transporting the decision along function
+extensionality. Equal sizes can have different representations in the kernel. -/
+instance : DecidableEq (Head n) := fun x y => by
+  cases x <;> cases y
+  case param.param i j => exact decidable_of_iff (i = j) (by simp)
+  case bool.bool | nat.nat | list.list | prod.prod | arr.arr => exact isTrue rfl
+  case named.named c sizes c' sizes' =>
+    exact if h : c = c' then by
+      subst c'
+      exact decidable_of_iff (∀ i, sizes i = sizes' i)
+        (by simp only [Head.named.injEq, heq_eq_eq, true_and, funext_iff])
+    else isFalse (fun e => h (Head.named.inj e).1)
+  all_goals exact isFalse (by intro h; cases h)
 
 abbrev Head.arity : Head n → Nat
   | .param _ | .bool | .nat => 0
@@ -52,7 +63,7 @@ def applyHead (δ : Fin n → Core.Ty m) : (h : Head n) → (Fin h.arity → Cor
   | .list, ts => .list (ts 0)
   | .prod, ts => .prod (ts 0) (ts 1)
   | .arr, ts => .arr (ts 0) (ts 1)
-  | .named c sizes, ts => .named c sizes ts
+  | .named c sizes, ts => .named c sizes (Core.nominalArgs .bool ts)
 
 /-- Interpret residual metavariables and optionally specialize the enclosing signature. -/
 def decode (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) : Pattern n → Core.Ty m
@@ -96,7 +107,7 @@ def generate {d : Nat} (Γ : Fin d → Pattern n) (start : Nat) : Expr F d → G
   | .bool b => ⟨start, .con .bool Fin.elim0, [], fun _ => .bool b⟩
   | .global (s := s) sym =>
       ⟨start + s.arity, instantiate s start, [],
-        fun ρ => .global ⟨s, sym, fun i => ρ (start + i.val)⟩⟩
+        fun ρ => .global ⟨s, sym, Core.nominalArgs .bool fun i => ρ (start + i.val)⟩⟩
   | .lam body =>
       let t := generate (Fin.cases (.var start) Γ) (start + 1) body
       ⟨t.next, Pattern.arrow (.var start) t.type, t.constraints,

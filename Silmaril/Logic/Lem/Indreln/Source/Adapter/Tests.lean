@@ -26,6 +26,13 @@ private def src := "val P : bool -> bool
     assert yes : R true assert no : R false assert imported : A.P true"),
   ("a.lem", src)]).toOption == some [true, false, true]
 
+-- A canonical spelling alone cannot justify splitting a conjunction.
+#guard match run [
+    ("x.lem", "open import Bool indreln [P : bool] c : forall. true && false ==> P"),
+    ("bool.lem", "val (&&) : bool -> bool -> bool let (&&) x y = x")] with
+  | .ok _ => false
+  | .error e => e.message.contains "shadowed conjunction"
+
 -- Adding the group preserves a preceding definition and its certified expansion.
 #guard (linkSourcesWith _ _ (hooks .hol Core.TypeModel.unit) [("a.lem", "let enabled = true
   indreln [P : bool] rule : forall. enabled ==> P
@@ -66,6 +73,38 @@ private def client := "import A
 
 private def prepare (src : String) : Check Layouts := do
   Layouts.prepare .hol (← parseSources [("a.lem", src)])
+
+-- The import is submitted last. Both the type and its constructor are
+-- reached through the alias inside the nested module.
+private def payloads : Sources := [
+  ("user.lem", "import Lib module X = Lib
+    module Local = struct
+      indreln [R : X.binding -> bool witness type W;]
+      both : forall flag n. true ==> R (X.Pair (X.Box n) flag)
+      and single : forall flag. true ==> R (X.Single flag)
+    end"),
+  ("lib.lem", "type box 'a = Box of 'a
+    type binding = Pair of box nat * bool | Single of bool")]
+
+private def scopedLayouts (ss : Sources) : Check Layouts := do
+  Layouts.prepare .hol (← parseSources ss)
+
+#guard (scopedLayouts payloads).toOption.any fun ls =>
+  (ls.lookup (nullary ["User", "Local"] "W")).any fun r =>
+    let g := r.layout.group
+    List.ofFn (fun k => List.ofFn (g.ctor k).locals.types) == [[.bool, .nat], [.bool]]
+
+private def needsDecl := "indreln [P : b -> bool witness type W;] p : forall x. true ==> P x"
+
+#guard !(prepare needsDecl).isOk
+#guard !(prepare (needsDecl ++ " type b = | B")).isOk
+#guard !(scopedLayouts [("a.lem", "type b = | B"), ("other.lem", needsDecl)]).isOk
+#guard !(prepare ("module X = struct type b = | B end " ++ needsDecl)).isOk
+#guard (prepare ("module X = struct type b = | B end open X " ++ needsDecl)).isOk
+#guard !(prepare ("type b = Pair of bool * nat " ++
+  needsDecl.replace "==> P x" "==> P (Pair x x)")).isOk
+#guard !(prepare ("type b = Pair of nat * bool " ++
+  needsDecl.replace "==> P x" "==> P (Pair x)")).isOk
 
 private def layouts : Layouts := (prepare generatedSource).toOption.getD []
 
@@ -118,9 +157,10 @@ private def failsWith (ls : Layouts) (ss : Sources) (reason : String) : Bool :=
 #guard (prepare (generatedSource.replace "bool -> bool" "nat -> nat")).toOption.any fun wrong =>
   failsWith wrong [("a.lem", generatedSource)] "unrealized"
 #guard failsWith layouts [("a.lem", generatedSource.replace "output -> list W" "output -> unique")] "mode"
-#guard failsWith layouts [("a.lem", generatedSource.replace "input -> output" "output -> output")] "mode"
+#guard (linkSourcesWith _ _ (hooks .hol layouts.types layouts.realize)
+  [("a.lem", generatedSource.replace "input -> output" "output -> output")]).isOk
 #guard failsWith layouts [("a.lem", generatedSource), ("b.lem", "import A
-  indreln [Q : bool -> bool; f : input -> list] c : forall x. A.P x x ==> Q x")] "external relation"
+  indreln [Q : bool -> bool; f : input -> list] c : forall x. true ==> Q (A.P x x)")] "external relation"
 
 private def identitySource := "indreln [R : bool -> bool -> bool; copy : input -> output]
   ident : forall x. true ==> R x x
@@ -166,9 +206,9 @@ private def exerciseChildren : Except String Bool := do
   let wit := named ["A", "Inner"] "Z" (n := 0)
   let validate ← read w ht "validate" (.arr wit opt)
   let rows ← read w ht "all" (.list (.prod .bool wit))
-  return bad.isNone && good == some (true, false) && head == some true &&
+  return bad.isNone && good == some (true, false) && head == some false &&
     (rows.map fun (x, u) => (x, show Option (Bool × Bool) from validate u)) ==
-      [(true, some (true, true)), (true, some (true, true)), (false, some (true, false))] &&
+      [(false, some (true, false)), (true, some (true, true)), (true, some (true, true))] &&
     d.development.claims.map Claim.run == [true]
 
 #guard exerciseChildren.toOption == some true
@@ -234,10 +274,13 @@ private def certifyPlain (t : Surface.Target) (ss : Sources) :
         let ⟨(endScope, jobs), layout⟩ ← layoutWith plan t (origin f) fuel (fileScope [] w f name) f.decls
         match jobs, layout with
         | [.install s d p], h => do
+          let .isTrue bare := (inferInstance : Decidable (nameRules [] f [.install s d p] = []))
+            | reject d.span "unexpected variable name restriction"
           let ⟨success⟩ ← checkPlainJob (Component.refl (D := .unit) (policy t)).rules (.id w) s d p
           return ⟨by
             obtain ⟨⟨v, code⟩, _⟩ := success (fun _ => none) fuel
-            let tf : TypedFile t [] w f v := ⟨name, named, rfl, ready, endScope, _, h, code⟩
+            let tf : TypedFile t [] w f v :=
+              ⟨name, named, rfl, ready, endScope, _, h, code, fun ne => (ne bare).elim⟩
             exact ⟨[f], parsed, [f], .refl _, tf.register, v, .cons tf (.nil _ _)⟩⟩
         | _, _ => reject (origin f) "expected one installation"
       else reject (origin f) "unexpected dependencies"

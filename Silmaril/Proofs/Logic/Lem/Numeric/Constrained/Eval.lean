@@ -31,11 +31,6 @@ theorem eval_abstract (M : @Core.Model (Vector.types T) F) (ν : Assignment s.pa
     let x := (erase_rigid p.goal.dict ν).symm ▸ (show Val δ p.goal.dict from ds 0)
     exact (congrArg go h).trans (ih (slot p :: ls) (ρ.push x) body (fun i => ds i.succ))
 
-private theorem cast_symbol {D : TypeModel} (M : @Core.Model D F) {a b : Core.Ty n}
-    (h : a = b) (c : F.Const ⟨n, a⟩) (δ : TyEnv n) :
-    M ⟨n, b⟩ (congrArg (Core.Scheme.mk n) h ▸ c) δ = (h ▸ M _ c δ : Val δ b) := by
-  cases h; rfl
-
 variable {w v : Elaboration.World} {i : Site w} {scope : Elaboration.Scope} {x : String} {rhs : Surface.Expr}
 
 theorem eval_body {b : Body i scope x rhs} {hd : w.types = Vector.types T} {hv : v.types = Vector.types T}
@@ -49,7 +44,7 @@ theorem eval_body {b : Body i scope x rhs} {hd : w.types = Vector.types T} {hv :
         b.checked.term.eval (w.runtimeAt hd) ν ok δ (supply ν δ [] (fun j => j.elim0) b.sig.needs ds) := by
   let _ := Vector.types T
   let a := b.sig.plain.scheme.body
-  have eq := cast_symbol (v.runtimeAt hv) (erase_arrows b.sig.needs a ν) (m.family.symbol ν ok) δ
+  have eq := symbol_eval (v.runtimeAt hv) b.sig m.hom ν ok δ
   let transfer : Val δ ((arrows b.sig.needs a).erase ν) →
       Val δ (Core.Ty.arrows (fun j => (b.sig.needs.get j).goal.dict) (a.erase ν)) :=
     fun x => erase_arrows b.sig.needs a ν ▸ x

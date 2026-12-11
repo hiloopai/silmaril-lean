@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Compile.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Expression.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Expression.Scope
 
 /-! # Source restrictions and linking judgments for inductive rules -/
 
@@ -26,6 +26,16 @@ def localNames (r : Surface.Rule) : List String := r.binders.map (·.1.val)
 
 def annotation (r : Surface.Rule) (i : Fin (localNames r).length) : Option Surface.Ty :=
   (r.binders.get (i.cast (List.length_map _))).2
+
+/-- A property of the source premises alone, independent of a linked block. -/
+def GuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) : Prop :=
+  ∀ k : Fin rules.length, Ordinary (List.ofFn (memberNames rs)) (rules.get k).premise.val
+
+def checkGuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) (fuel := 256) :
+    Check (PLift (GuardsOnly rs rules)) := do
+  let hs ← Generation.gather fun k =>
+    ordinary (List.ofFn (memberNames rs)) fuel (rules.get k).premise
+  return ⟨fun k => (hs k).down⟩
 
 /-- Only unqualified applications can refer to the group being defined. -/
 inductive Spine : Surface.ExprNode → String → List Surface.Expr → Prop where
@@ -52,20 +62,31 @@ structure Context (w : World) (ps : List String) (σ : Signature ps.length m) wh
   visible : Namespace
   blocked : List Key
   names : Fin m → String
+  guardBlocked : List Key := []
+  noModes : Bool := false
 
 variable {w : World} {ps : List String} {σ : Signature ps.length m}
   (c : Context w ps σ) (ls : List String) (Γ : Ctx ps.length ls.length)
 
 def AtomLinks (name : String) (xs : List Surface.Expr) (a : Atom w.frag σ Γ) : Prop :=
   name = c.names a.rel ∧ ∃ h : xs.length = (σ a.rel).arity,
-    ∀ j, TermLinks w c.visible c.blocked (List.ofFn c.names) ps ls Γ
+    ∀ j, ExpressionLinks w c.visible c.blocked (List.ofFn c.names) ps ls c.noModes Γ
       (xs.get (j.cast h.symm)).val (a.args j)
 
+/-- A visible conjunction must resolve to the standard operator and
+compute conjunction on its whole domain at the designated runtime. -/
+inductive Conjunction (w : World) (ns : Namespace) : Prop where
+  | syntax : ns.values.lookup "&&" = none → Conjunction w ns
+  | imported (f : w.frag.Const ⟨0, .arr .bool (.arr .bool .bool)⟩) :
+      ns.values.lookup "&&" = some ["Bool", "&&"] →
+      w.lookup ["Bool", "&&"] = some ⟨_, f⟩ →
+      (∀ a b : Bool, w.runtime _ f Fin.elim0 a b = (a && b)) → Conjunction w ns
+
 inductive PremiseLinks : Surface.ExprNode → Premise w.frag σ Γ → Prop where
-  | test {e t} : TermLinks w c.visible c.blocked (List.ofFn c.names) ps ls Γ e t →
+  | test {e t} : ExpressionLinks w c.visible c.guardBlocked (List.ofFn c.names) ps ls c.noModes Γ e t →
       PremiseLinks e (.test t)
   | call {e name xs a} : Spine e name xs → AtomLinks c ls Γ name xs a → PremiseLinks e (.call a)
-  | both {l op r p q} : op.val = "&&" → c.visible.values.lookup "&&" = none →
+  | both {l op r p q} : op.val = "&&" → Conjunction w c.visible →
       PremiseLinks l.val p → PremiseLinks r.val q → PremiseLinks (.binop l op r) (.both p q)
   | paren {e p} : PremiseLinks e.val p → PremiseLinks (.paren e) p
   | block {e p} : PremiseLinks e.val p → PremiseLinks (.block e) p

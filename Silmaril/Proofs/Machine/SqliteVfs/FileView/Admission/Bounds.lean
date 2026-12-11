@@ -17,7 +17,7 @@ open Silmaril.Machine.SqliteVfs.PageRead (Page Cache SlotId fill)
 private theorem parsedHeader_size {source : Silmaril.Formats.Bytes} {header : Header}
     (parsed : parseHeader? source = some header) :
     validPageSize header.pageSize = true := by
-  simp only [parseHeader?] at parsed
+  simp only [parseHeader?, Header.read?] at parsed
   split at parsed <;> try contradiction
   split at parsed <;> try contradiction
   obtain ⟨encoded, _, parsed⟩ := Option.bind_eq_some_iff.mp parsed
@@ -27,7 +27,7 @@ private theorem parsedHeader_size {source : Silmaril.Formats.Bytes} {header : He
   let size := if encoded == 1 then 65536 else encoded
   by_cases invalid :
       (!validPageSize size || writeVersion == 0 || !(readVersion == 1 || readVersion == 2) ||
-        decide (size - reserved < 480)) = true
+        decide (reserved > size) || decide (size - reserved < 480)) = true
   · rw [ite_eq_left invalid] at parsed
     contradiction
   rw [ite_eq_right invalid] at parsed
@@ -57,7 +57,7 @@ private theorem parsedImage_bounds {source : Silmaril.Formats.Bytes} {image : Im
   let logical := if header.pageCountValid then header.rawPageCount else physical
   by_cases invalid :
       (logical == 0 || decide (logical > physical) || decide (physical > 4294967294) ||
-        decide (header.freelistCount > logical) || decide (header.freelistTrunk > logical) ||
+        decide (header.reserved > header.pageSize) || decide (header.freelistCount > logical) || decide (header.freelistTrunk > logical) ||
         decide (header.largestRoot > logical)) = true
   · rw [ite_eq_left invalid] at parsed
     contradiction

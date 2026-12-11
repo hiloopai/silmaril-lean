@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Link
+public import Silmaril.Logic.Lem.Sugar.Adapter.Constraints
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
 /-! # Rules for higher expressions in the common file linker -/
@@ -44,17 +45,7 @@ structure Kit (f : Frame) (views : ViewLaws) where
   primitives : @Includes f.types _ _ f.runtime (@Primitives.model f.types)
   sets : @Sets.Codec f.types _ f.runtime
   full? : Option (@Full f.types _ f.runtime) := none
-
-/-- Check `t 'a` in the module itself, using the same rigid variable and
-declaration-time alias expansion as an ordinary signature. -/
-def unaryT : Surface.Ty :=
-  ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
-
-abbrev MonadType (md : Namespace) :=
-  {t : Ty 1 // Elaboration.TypeIn md ["a"] unaryT.val t}
-
-def monadType (md : Namespace) : Option (MonadType md) :=
-  (Elaboration.lowerTypeIn md ["a"] 2 unaryT).toOption
+  arbitrary? : Option (f.frag.Const arbitraryScheme) := none
 
 def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List String) (k : Kit f views) :
     @Resolver f.types k.observations _ f.runtime ps.length :=
@@ -74,6 +65,7 @@ structure Profile where
     @Resolver f.types k.observations _ f.runtime ps.length := defaultResolver
   hints : Namespace → (ps : List String) → Surface.Expr → Source.Hints ps.length :=
     fun _ _ _ _ => none
+  records? : Option RecordHints := none
 
 /-- Select operations by their real, possibly re-exported, identities. -/
 def Profile.resolveMonad (p : Profile) (f : Frame) (ns : Namespace) (path : Surface.Path) :
@@ -98,7 +90,7 @@ def Profile.config (p : Profile) (f : Frame) (ns : Namespace) (ps : List String)
   letI := k.observations
   { ns, patterns := p.resolver f ns ps k, lists := k.lists, full? := k.full?
     sets := .nominal k.sets
-    monad? := p.resolveMonad f ns }
+    monad? := p.resolveMonad f ns, arbitrary? := k.arbitrary? }
 
 /-- These forms have no competing rule in the ordinary linker. -/
 def extensionOnly : Surface.ExprNode → Bool

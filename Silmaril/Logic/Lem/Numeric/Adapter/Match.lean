@@ -47,6 +47,10 @@ def collect : Ty m l → Ty n k → Slots m l n k
   | _, _ => {}
 termination_by structural a _ => a
 
+/-- Keep observations in spine order, including every repeated slot. -/
+def collectAll (obs : Observations m l n k) : Slots m l n k :=
+  obs.foldl (fun acc e => acc.append (collect e.1 e.2)) {}
+
 namespace Candidate
 
 abbrev PartialSizes (l k : Nat) := Fin l → Option (NumExpr k)
@@ -57,31 +61,58 @@ def known (σ : PartialSizes l k) : NumExpr l → Option (NumExpr k)
   | .add a b => NumExpr.add <$> known σ a <*> known σ b
   | .mul a b => NumExpr.mul <$> known σ a <*> known σ b
 
-/-- Isolate a missing summand. A negative difference or inexact division
-cannot authorize a call because we check the original equation afterwards. -/
+/-- Isolate a missing summand or divide by a known, positive factor
+under the caller's ranges. The selector still checks the original
+observations and all callee constraints. -/
 def isolate (σ : PartialSizes l k) (i : Fin l) (lhs : NumExpr l)
-    (rhs : NumExpr k) : Option (NumExpr k) :=
-  Solver.pivot? i (lhs, rhs) <|>
-    match lhs with
-    | .add a b =>
-      (known σ a).bind (fun x => isolate σ i b (Solver.polynomial 1 (Solver.gap x rhs))) <|>
-      (known σ b).bind (fun x => isolate σ i a (Solver.polynomial 1 (Solver.gap x rhs)))
-    | _ => none
+    (rhs : NumExpr k) (cs : List (Constraint k) := []) : Option (NumExpr k) :=
+  match lhs with
+  | .add a b =>
+    let diff := fun t => (known σ t).bind fun x => Solver.width? cs x rhs
+    (diff a).bind (fun y => isolate σ i b y cs) <|>
+    (diff b).bind (fun y => isolate σ i a y cs) <|> Solver.pivot? i (lhs, rhs)
+  | .mul a b =>
+    let divide := fun t => (known σ t).bind fun x => Solver.factor? cs x rhs
+    (divide a).bind (fun y => isolate σ i b y cs) <|>
+    (divide b).bind (fun y => isolate σ i a y cs) <|> Solver.pivot? i (lhs, rhs)
+  | _ => Solver.pivot? i (lhs, rhs)
 
-def fromRanges (σ : PartialSizes l k) (i : Fin l) : Constraint l → Option (NumExpr k)
-  | .eq a b => (known σ b).bind (isolate σ i a) <|> (known σ a).bind (isolate σ i b)
+def fromRanges (σ : PartialSizes l k) (i : Fin l) (c : Constraint l)
+    (cs : List (Constraint k) := []) : Option (NumExpr k) :=
+  match c with
+  | .eq a b => (known σ b).bind (isolate σ i a · cs) <|> (known σ a).bind (isolate σ i b · cs)
   | .le .. => none
 
 /-- Propagate independent pivots through declared equations. Inequalities
 never choose an otherwise undetermined parameter. -/
-def propagate (rs : List (Constraint l)) (es : Solver.Equations l k) :
-    Nat → PartialSizes l k → Option (Fin l → NumExpr k)
-  | 0, _ => none
-  | fuel+1, σ =>
-    let next := _root_.Vector.ofFn fun i => σ i <|> es.findSome? (fun e => isolate σ i e.1 e.2)
-      <|> rs.findSome? (fromRanges σ i)
+def propagate (rs : List (Constraint l)) (es : Solver.Equations l k)
+    (fuel : Nat) (σ : PartialSizes l k) (cs : List (Constraint k) := []) : Option (Fin l → NumExpr k) :=
+  match fuel with
+  | 0 => none
+  | fuel+1 =>
+    let next := _root_.Vector.ofFn fun i => σ i <|> es.findSome? (fun e => isolate σ i e.1 e.2 cs)
+      <|> rs.findSome? (fromRanges σ i · cs)
     if h : ∀ i : Fin l, (next[i.val]).isSome then some fun i => (next[i.val]).get (h i)
-    else propagate rs es fuel fun i => next[i.val]
+    else propagate rs es fuel (fun i => next[i.val]) cs
+
+/-- A single observation such as `a + 2*b = y + x + y` need
+not determine two arbitrary natural numbers. In an open caller it can
+distinguish two renamed variables. Only propose a permutation when
+every variable has a distinct nonzero signature on the unit inputs.
+The selector checks the original polynomials and ranges afterwards. -/
+def rename? (es : Solver.Equations l k) : Option (Fin l → NumExpr k) := do
+  guard (l == k)
+  let probe := fun {n : Nat} (i : Fin n) (p : NumExpr n) =>
+    p.eval (fun j => if i == j then 1 else 0) - p.eval (fun _ => 0)
+  let caller := (List.finRange k).map fun j => (j, es.map fun e => probe j e.2)
+  let image := _root_.Vector.ofFn fun i : Fin l => Id.run do
+    let coeffs := es.map fun e => probe i e.1
+    unless coeffs.any (· != 0) do return none
+    let [(j, _)] := caller.filter (fun p => p.2 == coeffs) | return none
+    return some j
+  guard image.toList.Nodup
+  if h : ∀ i : Fin l, (image[i.val]).isSome then return fun i => .var ((image[i.val]).get (h i))
+  else none
 
 end Candidate
 
@@ -117,12 +148,9 @@ structure Match (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations 
   agrees : ∀ ν, Satisfies cs ν → ∀ e ∈ obs,
     (e.1.erase (fun i => (sizes i).eval ν)).subst (fun i => (types i).erase ν) = e.2.erase ν
 
-def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
-    (sp : Surface.Span) : Check (Match s cs obs) := do
-  let candidates := obs.foldl (fun acc e => acc.append (collect e.1 e.2)) ({} : Slots m l n k)
-  let some σ := Solver.solve? cs candidates.sizes <|>
-      Candidate.propagate s.ranges candidates.sizes l (fun _ => none)
-    | reject sp "undetermined or inconsistent numeric instance"
+/-- Check all observations and callee ranges for a proposed size substitution. -/
+def checkMatch (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (candidates : Slots m l n k) (σ : Fin l → NumExpr k) (sp : Surface.Span) : Check (Match s cs obs) := do
   let τ ← Elaboration.gather fun i =>
     match candidates.types.lookup i with
     | some a => .ok a
@@ -135,5 +163,13 @@ def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n
         exact Solver.compatible_sound (List.all_eq_true.mp agrees e mem) ν ok⟩
     else reject sp "inconsistent nominal or type arguments"
   else reject sp "unproved numeric instance constraints"
+
+def select (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (sp : Surface.Span) : Check (Match s cs obs) := do
+  let candidates := collectAll obs
+  let some σ := Solver.solve? cs candidates.sizes <|>
+      Candidate.propagate s.ranges candidates.sizes l (fun _ => none) cs <|> Candidate.rename? candidates.sizes
+    | reject sp "undetermined or inconsistent numeric instance"
+  checkMatch s cs obs candidates σ sp
 
 end Silmaril.Logic.Lem.Numeric.Adapter

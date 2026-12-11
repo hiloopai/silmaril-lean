@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Check
+public import Silmaril.Logic.Lem.Numeric.Vector.Symbols
 public import Silmaril.Logic.Lem.Numeric.Adapter.Call
 public import Silmaril.Logic.Lem.Numeric.Adapter.Declaration
 public import Silmaril.Logic.Lem.Elaboration.File.Defs
@@ -17,7 +18,7 @@ def rules (target : Surface.Target) (T : TypeModel) : Rules where
   target := target
   builtins := vectorHead :: scalarTypes
   typeBindings := [("vector", Source.vectorProfile.nominal [] "vector")]
-  basis := Basis.on (Vector.model T)
+  basis := Basis.onWith (Vector.model T) Vector.symbolEq
   step w _ ps ls Γ e a t cs := vectorStep T w ps ls Γ e a t cs
   expression w ns ps ls Γ e _ term := Call w ns ps ls Γ e term
   declaration w s d p v := Declaration target T w s d.val p v
@@ -38,29 +39,33 @@ theorem calls (inc : (rules target T).Included r) (hr : w.rules = some r) : Call
 def defineFamily (i : Component (rules target T) r (Vector.types T))
     (hr : w.rules = some r) (hd : w.types = Vector.types T)
     (s : Scope) (d : Surface.Decl) (p : Publication) (x : String) (rhs : Surface.Expr)
-    (shape : ∀ v, Defines T w.frame s x rhs v → Declaration target T w.frame s d.val p v) :
+    (shape : ∀ v, Defines T w.frame s x rhs v → Declaration target T w.frame s d.val p v)
+    (nums : Numerals w.frame s.visible := .absent) :
     Check (Installation w s d p) :=
   let key := s.key x
   if fresh : s.visible.constructorAt [x] = none ∧ w.lookup key = none ∧ w.familyAt key = none then
     let reserved := fun path => r.reserved s.visible (.ident path)
-    match checkBody w.frame s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) reserved with
+    match checkDefinition w s.visible rhs (s.familySpecs.lookup x) (4 * d.span.stop.offset + 1) reserved nums with
     | .error err => .error err
     | .ok b =>
       if agree : agreesWithSpec s x b.sig then
         letI := Vector.types T
         let D := w.dataIncludes hr hd
         let V := (operations i hr hd).vec
-        let symbols := batch hd D V b.sig.scheme b.checked.term key
+        let symbols := batch hd D V b.sig.scheme b.term key
         let v := w.install symbols
+        let e : Extension w v := .install w symbols (by simp [hr])
         have meaning : Defines T w.frame s x rhs v.frame :=
-          ⟨fresh.1, fresh.2.1, fresh.2.2, b, hd, hd, agree, realizes_batch hd D V _ _ key fresh.2.2⟩
-        .ok ⟨v, .install w symbols (by simp [hr]), r, hr, i.rules.2.2.1 _ _ _ _ _ (shape _ meaning)⟩
+          ⟨fresh.1, fresh.2.1, fresh.2.2, b, hd, hd, agree,
+            ⟨⟨e.hom, e.runtimeAt_reduct hd⟩, fun _ _ h => e.family h⟩, realizes_batch hd D V _ _ key fresh.2.2⟩
+        .ok ⟨v, e, r, hr, i.rules.2.2.1 _ _ _ _ _ (shape _ meaning)⟩
       else reject d.span "numeric signature changed after declaration"
   else reject d.span "conflicting numeric definition or constructor pattern"
 
 def install (i : Component (rules target T) r (Vector.types T))
     (hr : w.rules = some r) (hd : w.types = Vector.types T) (s : Scope)
-    (d : Surface.Decl) (p : Publication) : Option (Check (Installation w s d p)) :=
+    (d : Surface.Decl) (p : Publication) (nums : Numerals w.frame s.visible := .absent) :
+    Option (Check (Installation w s d p)) :=
   match h : d.val with
   | .value (.plain ts b) =>
     match hb : bindingRhs b with
@@ -71,7 +76,7 @@ def install (i : Component (rules target T) r (Vector.types T))
           some (defineFamily i hr hd s d p x.val rhs (by
             intro v proof
             rw [h, ok.2]
-            exact .binding ok.1 hb proof))
+            exact .binding ok.1 hb proof) nums)
         else some (reject d.span "incorrect numeric target or publication")
       else none
   | _ => match specification s d.val with
@@ -85,9 +90,13 @@ def install (i : Component (rules target T) r (Vector.types T))
 def adapter (target : Surface.Target) (T : TypeModel) :
     Elaboration.Adapter (rules target T) (Vector.types T) := fun _ i => {
   plan := plan
+  propose w _ _ := proposePattern w.frame
   install _ hr hd s d p _ := install i hr hd s d p
+  expressionKeys _ hr hd ns ps go ls Γ δ e hint :=
+    (operations i hr hd).hookKeys ns ps go ls Γ δ e hint <|>
+    (calls i.rules hr).hookKeys ns ps go ls Γ δ e hint
   expression _ hr hd ns ps go ls Γ e hint :=
-    (operations i hr hd).hook ns ps go ls Γ e hint <|>
+    (operations i hr hd).hookKeys ns ps go ls Γ (.empty Γ) e hint <|>
     (calls i.rules hr).hook ns ps go ls Γ e hint }
 
 /-- Use the same hooks on an enclosing datatype model that retains the two

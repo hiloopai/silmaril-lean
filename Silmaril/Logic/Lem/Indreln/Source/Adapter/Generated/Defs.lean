@@ -104,7 +104,7 @@ def subValues (k : Slot b.block) (hw : HasW rs (clause b.block k).head.rel)
   fun j => C.wit δ _ ((b.deps.2 k j).1 hw) (sub j)
 
 def ModesReady : Prop :=
-  ∀ i j, AllowedMode b i j ∧ (b.mode i j).Covered b.block ∧
+  ∀ i j, AllowedMode b i j ∧
     ((b.mode i j).choice = .pure ∨ (b.mode i j).choice = .list ∨ (b.mode i j).choice = .option)
 
 instance : Decidable (ModesReady b) := by

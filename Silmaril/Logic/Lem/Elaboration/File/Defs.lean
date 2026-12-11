@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Code.Defs
+public import Silmaril.Logic.Lem.NameRestriction.Inactive
 
 /-! # Typed files and developments in dependency order -/
 
@@ -12,6 +12,7 @@ that this file re-exports. -/
 structure Interface where
   exports : Namespace
   requires : List String
+  restrictions : NameRestriction.Table := []
 
 abbrev Registry := List (String × Interface)
 
@@ -70,8 +71,15 @@ def fileScope (reg : Registry) (w : World) (f : Surface.File) (name : String) : 
   let seed := (w.rules.map Rules.initialTypes).getD {}
   let symbols : Symbols := {types := seed.types.map (fun c => (c.name, c)), typeBindings := seed.typeBindings}
   {s with adapted := w.rules.isSome, builtins := seed.typeNames,
+          sourceFile := some f, block := f.decls, remaining := f.decls,
           undefinedKeys := (w.rules.map fun r => Unavailable.sites r.target [name] [] f.decls).getD []
           visible := .table [] [] s.visible.modules symbols}
+
+/-- Use only the interfaces visible to this file, including transitive imports.
+Declarations contribute canonical keys, including those in nested modules. -/
+def nameRules (reg : Registry) (f : Surface.File) (jobs : List Job) : NameRestriction.Table :=
+  let names := accessible reg (f.imports.map components)
+  (reg.filter fun p => names.contains p.1).flatMap (·.2.restrictions) ++ jobs.flatMap NameRestriction.introduced
 
 /-- The interface and code of one checked file over its predecessors. -/
 structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surface.File)
@@ -84,11 +92,17 @@ structure TypedFile (t : Surface.Target) (reg : Registry) (w : World) (f : Surfa
   jobs : List Job
   layout : Layout t (fileScope reg w f name) f.decls finalScope jobs
   code : Code w jobs v
+  namesChecked : nameRules reg f jobs ≠ [] → NameRestriction.CodeOK (nameRules reg f jobs) code ∧
+    NameRestriction.Inspected t (nameRules reg f jobs) jobs v (fileScope reg w f name) f.decls finalScope
 
 variable {t : Surface.Target} {reg out : Registry} {w v : World} {f : Surface.File}
 
+theorem TypedFile.namesOK (a : TypedFile t reg w f v) (h : nameRules reg f a.jobs ≠ []) :
+    NameRestriction.CodeOK (nameRules reg f a.jobs) a.code := (a.namesChecked h).1
+
 def TypedFile.register (a : TypedFile t reg w f v) : Registry :=
-  (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests⟩) :: reg
+  (a.name, ⟨a.finalScope.exports, accessible reg a.finalScope.requests,
+    a.jobs.flatMap NameRestriction.introduced⟩) :: reg
 
 /-- Every file sees the global identities of all predecessors. Its source
 namespace is restricted separately by `startScope`. -/
@@ -102,6 +116,11 @@ def Files.extension {reg out : Registry} {w v : World} {fs : List Surface.File} 
     Files t reg w fs out v → Extension w v
   | .nil .. => .id _
   | .cons a tail => a.code.extension.comp tail.extension
+
+def Files.obligations {reg out : Registry} {w v : World} {fs : List Surface.File} :
+    Files t reg w fs out v → List (Obligation v)
+  | .nil .. => []
+  | .cons a tail => a.code.obligations.map (Obligation.map tail.extension) ++ tail.obligations
 
 def Files.claims {reg out : Registry} {w v : World} {fs : List Surface.File} :
     Files t reg w fs out v → List (Claim v)
@@ -150,6 +169,11 @@ abbrev DevelopmentWith (r : Rules) (D : Core.TypeModel) (inputs : List Surface.F
 
 abbrev Development (t : Surface.Target) (inputs : List Surface.File) :=
   Build t [] World.initial inputs
+
+def Build.obligations {inputs} (b : Build t reg w inputs) : List (Obligation b.world) := b.files.obligations
+
+def Build.obligation? {inputs} (b : Build t reg w inputs) (key : Key) : Option (Obligation b.world) :=
+  b.obligations.find? (fun c => c.key == key)
 
 def Build.claims {inputs} (b : Build t reg w inputs) : List (Claim b.world) := b.files.claims
 

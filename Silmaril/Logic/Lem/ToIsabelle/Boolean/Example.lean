@@ -25,7 +25,7 @@ assert equality_use : by_eq true (not false)
 
 def sources : Sources := client.1
 
-def registry : Registry := [("Bool", ⟨ops.foldl (fun ns o => o.publish ns) empty, []⟩)]
+def registry : Registry := [("Bool", {exports := ops.foldl (fun ns o => o.publish ns) empty, requires := []})]
 
 abbrev locals : Ctx 0 2 := (Ctx.push Fin.elim0 .bool).push .bool
 abbrev scheme : Scheme := ⟨0, .arr .bool (.arr .bool .bool)⟩

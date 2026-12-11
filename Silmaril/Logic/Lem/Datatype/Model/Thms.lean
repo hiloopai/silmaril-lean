@@ -17,17 +17,27 @@ theorem Header.values_eq {I J : TypeModel} (e : Agrees H.old I J)
     (ν : Sizes H.lengths) (δ : TyEnv H.params) : H.values I ν δ = H.values J ν δ :=
   funext fun a => congrArg HOL.Pointed.carrier (a.val.denote_eq e ν δ a.property)
 
+theorem bindHeads_at {k} (I : TypeModel) (cs : Fin k → TypeCtor) (meaning : ∀ i, (cs i).Meaning)
+    (distinct : Function.Injective cs) (i : Fin k) :
+    (bindHeads I cs meaning).interpret (cs i) = meaning i :=
+  Proofs.bindHeads_at I cs meaning distinct i
+
+theorem bindHeads_other {k} (I : TypeModel) (cs : Fin k → TypeCtor) (meaning : ∀ i, (cs i).Meaning)
+    (c : TypeCtor) (fresh : ∀ i, cs i ≠ c) :
+    (bindHeads I cs meaning).interpret c = I.interpret c :=
+  Proofs.bindHeads_other I cs meaning c fresh
+
 namespace Group
 
 variable (ok : G.Checked) (I : TypeModel)
 
 theorem Checked.install_at (i : H.Index) :
     (ok.install I).interpret (H.head i) = ok.meaning I i :=
-  Proofs.install_at ok I i
+  bindHeads_at I H.head (ok.meaning I) (fun {_ _} => ok.distinct _ _) i
 
 theorem Checked.install_other (c : TypeCtor) (fresh : ∀ i, H.head i ≠ c) :
     (ok.install I).interpret c = I.interpret c :=
-  Proofs.install_other ok I c fresh
+  bindHeads_other I H.head (ok.meaning I) c fresh
 
 theorem Checked.agrees : Agrees H.old (ok.install I) I :=
   fun c hc => ok.install_other I c fun i e => ok.fresh i (e ▸ hc)
@@ -48,6 +58,29 @@ theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
     Nonempty (G.Seed s) ↔ Nonempty (G.Tree (H.values I ν δ) s) :=
   ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.erase ν)).point)),
     Nonempty.map (Tree.map (fun _ _ => ()))⟩
+
+theorem search_complete {k : Nat} {S : Fin k → Type} (grow : Table S → Table S)
+    (keep : ∀ p i, (p i).isSome → (grow p i).isSome)
+    (stable : ∀ p, (∀ i, (grow p i).isSome → (p i).isSome) → ∀ i, S i → (p i).isSome)
+    (i : Fin k) (x : S i) : (search grow k i).isSome :=
+  Proofs.search_complete grow keep stable i x
+
+theorem tryNodes_iff {S : H.Index → Type} (p : Table S) (i : H.Index)
+    {A : (c : G.Tag i) → G.Slot i c → Type}
+    (field : ∀ c j, Option (A c j)) (node : ∀ c, (∀ j, A c j) → S i) :
+    (G.tryNodes p i field node).isSome ↔ (p i).isSome ∨ ∃ c, ∀ j, (field c j).isSome :=
+  Proofs.tryNodes_iff p i field node
+
+/-- Completeness for one member even when other members lack witnesses. -/
+theorem searchWith_iff {V : H.Atom → Type} (leaf : ∀ a, Option (V a))
+    (supply : ∀ a, V a → (leaf a).isSome) (i : H.Index) :
+    (search (G.stepWith leaf) H.names.length i).isSome ↔ Nonempty (G.Tree V (.member i)) :=
+  ⟨fun h => ⟨Option.get _ h⟩, fun h => h.elim (Proofs.searchWith_complete leaf supply i)⟩
+
+/-- Witness search depends on field shapes, independently of head arities. -/
+theorem pool_iff :
+    (∀ i, (G.pool H.names.length i).isSome) ↔ ∀ i, Nonempty (G.Seed (.member i)) :=
+  ⟨fun h i => ⟨(G.pool H.names.length i).get (h i)⟩, Proofs.complete⟩
 
 /-- At most one round per member suffices, even for mutual dependencies. -/
 theorem check_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) :

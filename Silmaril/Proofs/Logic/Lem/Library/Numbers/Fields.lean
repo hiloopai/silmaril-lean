@@ -68,4 +68,43 @@ theorem integerSqrt_iff (p : Profile) (z : p.choice ℝ) {i k : Int} (hi : 0 ≤
       Real.sqrt_lt h (add_nonneg l zero_le_one)]
   norm_cast
 
+open Fields (sqrt integerRoot negativeValue)
+
+private theorem upperRoot (n : Nat) : ⌈Real.sqrt (↑(n + 1) : ℝ)⌉ = (n.sqrt + 1 : Nat) := by
+  rw [Int.ceil_eq_iff]
+  push_cast
+  rw [add_sub_cancel_right, Real.lt_sqrt (Nat.cast_nonneg _), Real.sqrt_le_left (by positivity)]
+  norm_cast
+  exact ⟨Nat.lt_succ_of_le (Nat.sqrt_le' n), Nat.succ_le_of_lt (Nat.lt_succ_sqrt' n)⟩
+
+theorem floor_sqrt (p : Profile) (empty : p.choice ℝ) (i : Int) :
+    ⌊sqrt p empty (i : ℝ)⌋ = integerRoot p (negativeValue p empty) i := by
+  cases i with
+  | ofNat n =>
+    apply (integerSqrt_iff p empty (i := ↑n) (k := ↑n.sqrt) (by omega) (by omega)).mpr
+    norm_cast
+    exact ⟨Nat.sqrt_le' n, Nat.lt_succ_sqrt' n⟩
+  | negSucc n =>
+    have hn : -(↑(n + 1) : ℝ) < 0 := neg_lt_zero.mpr (by positivity)
+    cases p with
+    | hol q r => simp only [sqrt, Int.cast_negSucc, ite_eq_left hn]; rfl
+    | isabelle =>
+      simp only [sqrt, Int.cast_negSucc, ite_eq_left hn, neg_neg, Int.floor_neg, upperRoot]
+      rfl
+
+theorem integerRoot_agrees_iff (q r : Int → Int) (k i : Int) :
+    integerRoot (.hol q r) k i = integerRoot .isabelle () i ↔
+      0 ≤ i ∨ (k < 0 ∧ (k + 1) ^ 2 < -i ∧ -i ≤ k ^ 2) := by
+  cases i with
+  | ofNat n => exact iff_of_true rfl (.inl (Int.natCast_nonneg _))
+  | negSucc n =>
+    change k = Int.negSucc n.sqrt ↔ _
+    cases k with
+    | ofNat u => simp
+    | negSucc u =>
+      rw [Int.negSucc.injEq, Nat.eq_sqrt', Int.negSucc_eq, Int.negSucc_eq, neg_neg,
+        show -((u : Int) + 1) + 1 = -↑u by omega, neg_sq, neg_sq]
+      rw [← Int.natCast_pow, ← Nat.cast_add_one u, ← Int.natCast_pow]
+      omega
+
 end Silmaril.Logic.Lem.Library.Numbers.Proofs

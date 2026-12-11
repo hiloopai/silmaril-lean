@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Sites
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Imports
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.HOL4
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Isabelle
 
