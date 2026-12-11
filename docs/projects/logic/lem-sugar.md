@@ -160,8 +160,8 @@ a requested key entails grouping evidence for that exact key.
 [`Shape.Grouping.do_nil` and `do_cons`][grouping] invert that
 evidence for any key whose grouping is ambiguous. The last expression
 must have the requested key. The ordinary rules can specialize an
-empty list or polymorphic reference at that key. A binder key must come from the preceding
-action, its module's instantiated `t` and a projection through the
+empty list or polymorphic reference at that key. A binder key must come
+from the preceding action, its module's instantiated `t` and a projection through the
 pattern. If the reader cannot recover an input, it can omit names only
 when none would expose an older local, value or module. The term
 checker still checks that action and resolves the pattern. A declaration
@@ -231,7 +231,7 @@ to the iterator. For the first row `(false,7,8)` the generated
 comprehension skips the row, but the generated universal raises
 `Match_failure`. The reference test checks that distinction. Expect
 partial-match warnings from OCaml for the universal and the fifth do
-block. The logical value theorems concern the two prover selections.
+block and its modified copy. The logical value theorems concern the two prover selections.
 The reference test does not invoke either external prover.
 
 ### Refutable do patterns
@@ -240,7 +240,10 @@ Lem's [do expansion][do] constructs a continuation with a pattern
 parameter. In the pinned [target passes][targets], HOL4 expands the
 last continuation in `test5` to a case with just the `SUC 0` arm.
 The Isabelle printer retains the do block. Neither supplies a monadic
-failure operation. By contrast, restrictions use membership of the
+failure operation. The reference test checks both translations. It also
+imports the original module into a second file and changes the pattern
+from 1 to 2. Calling the modified block raises `Match_failure` in
+generated OCaml. Restrictions use membership of the
 pattern instance. In a universal the membership premise implies the
 body. In an existential it is conjoined with the body. A list
 comprehension keeps the accumulator on a pattern miss.
