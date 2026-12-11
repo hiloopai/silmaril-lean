@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Defs
+import Silmaril.Logic.Lem.Elaboration.Shape.Thms
 import Mathlib.Data.List.Nodup
 
 public section
@@ -12,6 +13,30 @@ open Elaboration (Scope World Key Entry Frame Publication Rules Primitives)
 
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules)
+
+private theorem lookupSlots (xs : List String) (f : String → Option Elaboration.Shape.Binding)
+    {x : String} (hx : x ∈ xs) :
+    (xs.map (fun y => (s.key y, f y))).lookup (s.key x) = some (f x) := by
+  induction xs with
+  | nil => contradiction
+  | cons a xs ih =>
+    by_cases h : x = a
+    · simp [h]
+    · have neq : s.key x ≠ s.key a := by simpa [Scope.key] using h
+      have off : (s.key x == s.key a) = false := by simp [neq]
+      simp [List.lookup, off, ih ((List.mem_cons.mp hx).resolve_left h)]
+
+theorem installed_slot {x : String} (d : Surface.DeclNode)
+    (hx : x ∈ (publication s rs rules).values) :
+    let p := publication s rs rules
+    let out := s.install p d
+    out.visible.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) ∧
+      out.exports.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) := by
+  have h := lookupSlots (s := s) _ (fun y => s.promisedKey y <|> (publication s rs rules).schemeKeys.lookup y) hx
+  simp only [Scope.install, publication, Scope.advance, Scope.publish]
+  constructor <;> apply Elaboration.Namespace.overlay_slot <;>
+    simpa only [Elaboration.Namespace.symbols, Option.toList_none, List.nil_append, List.append_nil,
+      List.map_nil, List.filterMap_nil, publication] using h
 
 theorem sentences {v : Frame} (h : Represents b v) :
     ∃ (f : Hom (w.frag.sum (fragment b)) v.frag) (Y : @Model w.types (fragment b)),

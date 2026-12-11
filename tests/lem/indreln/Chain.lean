@@ -100,7 +100,7 @@ private def propose {f : Surface.File} (c : Chain.Run f)
     return {r with binders := (r.binders.zip as).map fun ((x, _),ty) => (x, some ty)}
   return {f with decls := c.before ++ [⟨c.declaration.span, .relations .all c.relations cs⟩]}
 
-private def complete (t : Surface.Target) (f hints table : Surface.File) (rest : List Surface.File) : Check Unit :=
+private def complete (t : Surface.Target) (f hints table : Surface.File) (rest clients : List Surface.File) : Check Unit :=
   let start := f.decls.findIdx (·.span.start.line == 1476)
   let anns := hints.decls.filterMap fun d => match d.val with
     | .spec x _ scheme => some (x.val, scheme.body)
@@ -137,11 +137,23 @@ private def complete (t : Surface.Target) (f hints table : Surface.File) (rest :
           reject default "incomplete relation interval"
         unless anns.length == 310 && table.decls.length == 264 do reject default "incomplete table"
         let ns := (fileScope dev.exports dev.world f "Caml_typedef").visible.overlay (publicNames dev.exports)
+        let checks := c.relations.filterMap fun r => r.check.map (·.val)
+        let mut matched := 0
         for d in table.decls do
           let .spec x _ ty := d.val | reject d.span "expected a symbol scheme"
           let expected ← signatureIn ns 256 ty
-          let some sym := dev.world.lookup ["Caml_typedef", x.val] | reject d.span ("missing " ++ x.val)
+          let k := ["Caml_typedef", x.val]
+          let some sym := dev.world.lookup k | reject d.span ("missing " ++ x.val)
           unless sym.1 == expected.val.scheme do reject d.span ("different scheme for " ++ x.val)
+          if checks.contains x.val then
+            let some shape := Shape.specification 256 expected.property | reject d.span ("unknown pinned grouping for " ++ x.val)
+            unless Shape.sourceScheme dev.world ns k expected.val.scheme == some shape.val do
+              reject d.span ("different checker grouping for " ++ x.val)
+            matched := matched + 1
+        unless matched == 38 do reject default "incomplete checker table"
+        let observed ← (linkAfter adapter.hooks dev clients).map fun next =>
+          (next.claims.filter (fun cl => cl.key.head? == some "Idxsub_client")).map Claim.run
+        unless observed == [true, true, true, false] do reject default "unexpected JTidxsub result"
       else reject default "wrong selection or missing nested premise"
   | _, _ => reject default "missing predicate model or result codec"
 
@@ -156,7 +168,8 @@ public def main (args : List String) : IO Unit := do
       let [table, hints] := args.take 2 | throw (IO.userError "expected tables")
       let read := fun (path : String) => do
         IO.ofExcept (Surface.parseFileNamed path (← IO.FS.readFile path))
-      IO.ofExcept (complete t base (← read hints) (← read table) rest)
+      let clients ← ["idxsub.lem", "idxsub_client.lem"].mapM fun path => read ("tests/lem/indreln/" ++ path)
+      IO.ofExcept (complete t base (← read hints) (← read table) rest clients)
       IO.println (flag ++ " 310 264")
     else
       let count := size.toNat!

@@ -22,6 +22,24 @@ open Elaboration (Scope World Key Entry Frame Publication Rules Primitives)
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules)
 
+/-- Every additional grouping in the publication comes from an
+original checker request, type derivation and grouped result. -/
+theorem publication_checkerKey {item} (h : item ∈ (publication s rs rules).schemeKeys) :
+    ∃ r ∈ rs, ∃ k : CheckerKey s r, k.binding = item := by
+  obtain ⟨r, hr, hk⟩ := List.mem_filterMap.mp h
+  obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp hk
+  exact ⟨r, hr, k, eq⟩
+
+/-- At an installed name both scopes retain the original promise, if
+present, and otherwise select exactly the published checker grouping. -/
+theorem installed_slot {x : String} (d : Surface.DeclNode)
+    (hx : x ∈ (publication s rs rules).values) :
+    let p := publication s rs rules
+    let out := s.install p d
+    out.visible.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) ∧
+      out.exports.schemeSlot (s.key x) = some (s.promisedKey x <|> p.schemeKeys.lookup x) :=
+  Proofs.installed_slot d hx
+
 theorem fresh (ha : Advertised b) (k c) (h : lookup b k = some c) : w.lookup k = none :=
   Proofs.fresh b ha k c h
 

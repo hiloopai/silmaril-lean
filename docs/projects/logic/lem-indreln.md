@@ -648,7 +648,8 @@ The [full replay](../../../tests/lem/indreln/Chain.lean) checks all 46 groups
 in `caml_typedef.lem` with the original preceding definitions and all 17
 imports. For HOL4 and Isabelle it compares the **lowered** schemes of all
 53 predicates, 173 witness constructors and 38 checkers to the respective
-pinned compiler environments.
+pinned compiler environments. For the 38 checkers it also compares the
+source tuple boundaries.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests
@@ -703,6 +704,34 @@ procedure for absence. The [kernel example](../../../Silmaril/Logic/Lem/Indreln/
 shows how dropping just one demand can admit a tuple excluded by
 a closed family. These results do not certify the pin's emissions,
 type inference, or a type safety theorem for OCaml Light.
+
+#### Using a checker in another file
+
+For a monomorphic checker, the result inside `maybe` is unit, a single
+argument, or one tuple of all the arguments. Each argument keeps its
+own grouping. For example, three Boolean arguments and two arguments
+of types `bool` and `bool * bool` have the same lowered result carrier.
+Only the first accepts the pattern `Just (x,y,z)`.
+
+[`Adapter.checkerKey?`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Defs.lean)
+reads the predicate header in the declaring scope and checks erasure
+against the generated carrier. It stores a key only for ambiguous carriers
+with a checked source grouping. [`publication_checkerKey` and `installed_slot`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+recover the original request and type evidence and describe both local
+and exported lookup, including precedence of prior specifications.
+The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Result/GroupingTests.lean)
+checks acceptance and rejection through `Standard.linkFiles` on both targets.
+
+Pinned Lem emits the [client that takes a substitution witness](../../../tests/lem/indreln/idxsub.lem)
+on both selections. It rejects the [client that constructs one](../../../tests/lem/indreln/idxsub_client.lem)
+at `JTinxsub_tuple_witness`. The pin [registers the constructor](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1527-L1563)
+with the [default empty target set](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L135-L154)
+for [value references](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1211-L1225).
+Silmaril makes those constructors callable. The full replay requires the
+pin's diagnostic and runs both clients after the original link. It checks
+all components returned by `JTidxsub_check` for `TE_any`, an empty
+`TE_tuple` and `TE_constr [] TC_int`, plus a mismatched tag.
+These cases need no omitted evidence or symbolic equality.
 
 ### Earlier blocks and constructor inverses
 
