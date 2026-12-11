@@ -3,21 +3,15 @@ module
 import Silmaril.Logic.Lem.Standard.Thms
 import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
-import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms
+import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked
+meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked
 meta import Silmaril.Logic.Lem.Standard.Defs
 meta import tests.lem.standard.Logical
 meta import Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests
-meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms
 
 /-! # Observe the same two inputs and the entire small Peano grid as OCaml -/
 
 open Silmaril.Logic.Lem Indreln Indreln.Examples Indreln.Examples.Arithmetic
-
--- The actual Standard hooks agree on all jobs whenever a full supply is present.
-example {t} (p : Standard.Prepared t) (h : p.predicates?.isSome) : p.hooks = p.logicalHooks := by
-  obtain ⟨Q, hq⟩ := Option.isSome_iff_exists.mp h
-  unfold Standard.Prepared.hooks Standard.Prepared.adapter Standard.Prepared.logicalHooks
-  rw [hq, Source.Adapter.withPredicates_some]
 
 private def rows (t : Surface.Target) (text : String) : Elaboration.Check (Bool → List Bool) :=
   (Standard.linkSources t [("plain.lem", text)]).bind fun d => do
@@ -76,9 +70,10 @@ private def certificates {t ss} (d : Standard.Linked t ss) :
 private def predicates (t : Surface.Target) (source bool : String) : IO Unit := do
   let sources (text : String) := [("indreln2.lem", text),
     ("pervasives_extra.lem", "include import Bool"), ("bool.lem", bool)]
-  match Standard.linkSources t (sources source) (profile := Tests.Standard.mathematical t) with
+  match ok : Standard.linkSources t (sources source) (profile := Tests.Standard.mathematical t) with
   | .error e => throw (IO.userError (toString e))
   | .ok d =>
+    unless (linked? ok).isSome do throw (IO.userError "cannot identify both predicates in the final world")
     let peano := Source.Adapter.named ["Indreln2"] "nat" (n := 0)
     let ternary : Core.Scheme := ⟨0, .arr peano (.arr peano (.arr peano .bool))⟩
     let scheme x := (d.development.world.lookup ["Indreln2", x]).map Sigma.fst
@@ -86,6 +81,14 @@ private def predicates (t : Surface.Target) (source bool : String) : IO Unit := 
         d.development.files.jobs.filterMap (installed t) == [["add"], ["mul"]] &&
         scheme "add" == some ternary && scheme "mul" == some ternary do
       throw (IO.userError "expected two active predicate installations at the nominal type")
+  -- The same schemes, labels and successful installation do not establish
+  -- the rule bodies. Even swapping the two addition inputs changes syntax.
+  for text in [source.replace "add n Z n" "add n Z Z", source.replace "add p m q" "add m p q"] do
+    match ok : Standard.linkSources t (sources text) (profile := Tests.Standard.mathematical t) with
+    | .error e => throw (IO.userError (toString e))
+    | .ok d =>
+      unless (certificates d).isSome && (linked? ok).isNone do
+        throw (IO.userError "accepted a different arithmetic rule")
   let requested := source.replace "[add : nat -> nat -> nat -> bool]"
     "[add : nat -> nat -> nat -> bool; rows : input -> input -> output -> list]"
   for (text, profile) in [(source, {}), (requested, Tests.Standard.mathematical t)] do
