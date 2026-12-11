@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Coverage.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Syntax.Tree.Thms
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Read
 import Silmaril.Proofs.Logic.Lem.Indreln.Source.Coverage.Installation
 
 /-! # Whole-source alignment and the installed predicate assignment -/
@@ -58,6 +58,23 @@ theorem immediate {E ms rs} {b : Linked E w s ms rs} (z : Syntax.Reading b)
       ∃ k ρ, (z.clauses k).premise.tree.denote M δ (Syntax.interpret δ h X) ρ = true ∧
         (z.clauses k).head.fact M δ h ρ = x :=
   Proofs.immediate z M δ h X x
+
+/-- The installation callback is independent of the expression reader
+used for ordinary definitions and claims. Other install kinds decline. -/
+def install? (own : Adapter.OwnsRelations r) (on : w.rules = some r) (i : Elaboration.CheckedInstallation w s d p) :
+    Option (PLift (∃ x : Whole.Installation contract i.extension s d p, law x)) :=
+  match d, i with
+  | ⟨_, .relations ..⟩, i => some ⟨ready i.extension on own rfl i.justified⟩
+  | _, _ => none
+
+def profile : Whole.Profile := { Whole.Profile.ordinary with install := contract }
+
+def alignment : Whole.Alignment profile :=
+  ⟨Whole.Alignment.ordinary.code, Whole.Alignment.ordinary.ok, law⟩
+
+def reader (own : Adapter.OwnsRelations r) : Whole.Reader alignment (some r) where
+  expression := (Whole.Reader.ordinary (some r)).expression
+  install := install? own
 
 namespace Evidence
 variable (a : Evidence w v s d p) (later : Extension v u)
