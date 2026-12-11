@@ -241,7 +241,7 @@ domain. The remaining expression may use names, literals, size
 variables, applications, conditionals, vectors, indexing and slicing.
 An ascription or parenthesis cannot conceal another binder.
 Unsupported patterns, inner lets, matches and qualified installations
-still fail when name restrictions apply.
+still fail in restricted numeric families.
 
 [`NameRestriction.family_checked`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Thms.lean)
 takes a job in a typed file, the original binding, a nonempty visible
@@ -252,6 +252,26 @@ every admitted length assignment and every ordinary type substitution.
 the body ignores that argument. A bare type parameter could become
 any restricted head, so its spelling must satisfy every visible rule.
 This last check can be stricter than a check on an open type alone.
+
+Ordinary definitions and claims can consume these families in a
+restricted scope. The [name checker](../../../Silmaril/Logic/Lem/NameRestriction/Check.lean)
+follows the lowered vector constructors and projections.
+`Safe.vector_iff` characterizes name safety of `Vector.build` by
+safety of **every** source element at its lowering. `Safe.access_iff`
+recovers the operand check even for an empty slice. Binder-free
+match inputs retain all their local sites when a row ignores the input.
+Length expressions have no term binders. The numeric checker still
+requires a strict index bound or ordered half-open slice bounds.
+
+The [clients](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Tests.lean)
+include a module alias and a type abbreviation of a restricted indexed
+datatype. Both the binder receiving an indexed element and any unused
+binder in a discarded element must obey the original rule. When
+comparing with pinned Lem, pass the **consumer as an output root**.
+Lem skips its [expression and pattern spelling checks][nameChecks]
+for input-only modules.
+
+[nameChecks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L231-L255
 
 [nameSections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L11-L13
 

@@ -954,6 +954,141 @@ original check directly.
 [set-default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269
 [set-instance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L137-L139
 
+### Preservation from the scheduled installation
+
+Use [`Scheduled.origin?`][scheduled] on a spine and canonical key.
+It walks the actual typed file chain. The result keeps the selected
+job, preceding world and scope, checked installation and extension
+from there to the final world. The job must publish a fresh value
+and introduce the exact qualification retained in the final log.
+It checks the full ordered constraint list and any inferred grouping.
+[`Origin.value`][survival] proves that the final registered symbol
+still implements the value at this cut, including for a supplied
+primitive. `Site.policy` recovers the actual policy rule and any
+lowered premises using the final runtime restricted to the two frames.
+
+The [ordinary body check][scheduled-check] has two separate stages.
+
+1. `Origin.check` checks the original RHS with the class adapter or
+   the combined expression hooks **in the preceding world**. The
+   installation retains the lowering judgments in propositions. To
+   recover executable evidence of the class route, the check requires
+   exact typed equality to the canonical saved expansion immediately
+   after this job. It preserves the signed or inferred interface, local
+   dictionary slots, and tuple grouping. `Original.survives` proves
+   the final saved syntax is exactly the transport of this term.
+   `Original.denotes` gives its meaning for all type and dictionary
+   assignments. The direct case uses independent dictionary evaluation.
+   The mixed case uses the lowered child under the original combined
+   policy and yields `Classes.Adapter.Realizes` by `Original.realizes`.
+2. `Original.update` repeats the check in a [restricted world][view].
+   Earlier symbols, preferred bodies and numeric families keep their
+   original identities. Only later registered factories can introduce
+   keys. `Site.latest_eq` proves that the inventory changes only in
+   its factory list, which becomes exactly the full final list.
+   `Original.identical?` compares typed terms before beta reduction.
+   `Original.compare?` also requires the same checking route and can
+   optionally expand certified bodies. Success gives `Original.confirmed`
+   at the updated table. Failure can be inconclusive.
+
+[`Site.resolve_iff`][survival] explains exactly when a completed
+search retains a previously selected tree. Before the first occurrence
+of its supplier there must be no viable candidate in the extended
+table, recursively at every prerequisite. A previously unusable older
+candidate may now be viable. A local parameter cannot be displaced.
+`Site.rebuild` proves that a previously selected goal still resolves
+when the new search finishes. Dictionary construction succeeds exactly
+when the environment supplies every parameter required by the *new*
+tree. Missing slots do not trigger backtracking.
+`selected_iff` needs no search budget, and `grouped` applies the
+criterion before restoring the original factory arguments at the
+written tuple arities. A changed tree alone says nothing about whether
+the two implementations have different values.
+
+`Site.retains_iff` extends the criterion to an entire typed body.
+It inspects the specialized constraints of the global references
+in that body. `Original.typedDenotes` recovers an admitted class
+term and proves that, if no such use is shadowed, its transport
+denotes exactly the installed value under the loaded final table.
+This proof uses `Classes.Denotes.transport` and requires neither
+a second name lookup nor a search depth. For a mixed body use
+`Original.realizes` and the separate `Original.confirmed` check.
+
+For paired ordinary bodies, `Original.aligned` derives a common
+[`Factories.Table`][final-proof] from equal preceding factory keys
+and profiles in order. Its `selected_iff` identifies the same
+supplier and prerequisite tree for any common goal. Each completed
+update also gives `Original.finalInstalled`, a load of the full
+final table.
+
+The supplemented driver records each key in `scheduled` twice,
+in its defining module's closure and in the union of all 29 files.
+All 184 qualifications and preceding ordered factory tables match
+across targets.
+
+| Kind of installation | HOL4 | Isabelle/HOL |
+| --- | ---: | ---: |
+| Ordinary, class adapter | 40 | 39 |
+| Ordinary, combined expression hooks | 106 | 106 |
+| Supplied at a `val` | 34 | 35 |
+| Recursive ordered list fold | 2 | 2 |
+| Recursive Set iteration | 2 | 2 |
+
+All **144** keys with two ordinary bodies have matching plain groupings
+and confirmed final-instance interpretations on both sides. Of the
+107 additions to the narrower replay, 103 use combined hooks on both
+sides. Four use them on just one side. `Basic_classes.defaultMin`,
+`defaultMax` and `ordCompare` share their defining lines, while
+[`Set_extra.toOrderedList`][toorderedlist] selects different source
+bodies. There are 22 ambiguous product interfaces per target with an
+explicit grouping.
+
+The union requires one factory expansion for `Set.bigunionMap`. The
+other paired bodies pass the exact syntax check within each target.
+[Kernel examples][scheduled-tests] retain a
+three-parameter grouped interface in dictionary order `[2,1,0]` and
+observe a Boolean changing from true to false after an unimported
+instance. The [Set example][set-test] applies `Site.shadowed_iff` to
+the two loaded tables and proves value preservation with both Set
+operations opaque. The new instance requires the local `SetType 'b`
+dictionary. The old default has no prerequisites. The example
+abbreviates imports and uses a constant auxiliary comparison in the
+omitted method. The driver uses the original files intact.
+
+Of the other 40 keys, 33 are supplied on both sides. HOL4 supplies
+`Machine_word.wordFromNatural`, while Isabelle supplies `Map.delete`
+and `Relation.relId`. The opposite selection passes the ordinary
+check at each of those three keys. The 33 HOL4 and 37 Isabelle
+protected unavailable keys are disjoint from all 184 installations.
+`origin_unavailable` proves that a protected key yields no origin
+on any separated development. A successful source link gives
+separation by `Elaboration.linkSourcesWith_separated`.
+
+[`Origin.recursive`][recursive-cut] recovers the original recursive
+equations at the final reduct. It requires a singleton recursive job
+under a policy governed by the recursion adapter. Standard and both
+supplements preserve this governance for these jobs. A new class note
+excludes the unrelated rules. A saved body selects the ordered fold
+(`List.allDistinct`, `List.isPrefixOf`), and a primitive batch selects
+iteration (`Set.leastFixedPoint`, `Set_extra.leastFixedPointUnbounded`).
+This result includes the checked source arms and the existing target
+equations. It does not assert termination of the unbounded iteration
+or a fresh elaboration of recursive calls at the final table.
+
+The corpus totals are executable observations. These tests distinguish
+within-target preservation from cross-target semantic agreement. They
+do not assume that independently supplied operations agree, run foreign
+code, or validate the statements printed by the external prover backends.
+
+[scheduled]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Defs.lean
+[survival]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Thms.lean
+[scheduled-check]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Check.lean
+[view]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/View.lean
+[recursive-cut]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Recursive.lean
+[scheduled-tests]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Tests.lean
+[set-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/SetTests.lean
+[toorderedlist]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L106-L113
+
 Examples where the mathematical functions can differ include
 [conflicting Map.union inputs][map-client],
 [negative integerSqrt](lem-numbers.md#integer-square-roots-on-all-inputs),

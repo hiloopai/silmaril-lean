@@ -1427,7 +1427,7 @@ selected bytes with the pin, then builds the original dependencies and
 the selected value declarations. HOL4 prints a comprehension and
 incomplete cases. Isabelle prints a finite-set fold and equations on
 concrete operands. Both print a map domain test before the projection.
-The replay inspects these forms and runs OCaml on 1,296 guarded images,
+The replay inspects these forms and runs OCaml on 256 filters, 1,296 guarded images,
 seven unary inputs, 49 ordered pairs and 100 substitutions. It
 observes `Match_failure` on uncovered machine inputs. These finite
 observations do not prove correspondence with the emitted HOL code.
@@ -1477,13 +1477,13 @@ python3 -B tests/lem/partial_ppc.py --linked
 
 The [kernel regression](../../../Silmaril/Logic/Lem/Pattern/Partial/Linked/Tests.lean)
 checks the six bodies on reduced imports and rejects an empty image
-at the correct name and scheme. The optional compiled checker
-repeats all six comparisons with the 28 intact library dependencies,
-the shared [supplements](../../../tests/lem/standard/Supplements.lean),
-intact BitwiseCompatibility and MachineDefFreshIds, MachineDefUtils
-lines 1–61 and 204–211, and the selected MachineDefValue declarations
-above. The two PPC files are slices. This run neither evaluates
-mathematical supplies nor kernel-reduces the large links. Keep it
+at the correct name and scheme. The compiled checker uses
+[the qualified image and filter certificates](lem-sugar.md#ppc-utils)
+alongside the five Value comparisons. It uses the 28 intact library
+dependencies, the shared [supplements](../../../tests/lem/standard/Supplements.lean)
+and intact BitwiseCompatibility, MachineDefFreshIds and MachineDefUtils.
+MachineDefValue remains a slice. The run neither evaluates mathematical
+supplies nor kernel-reduces the large links. Keep it
 separate from the [intact example checkpoint](lem-words.md#whole-example-checkpoint).
 The pinned HOL4 compiler rejects intact MachineDefValue at `lxor`.
 

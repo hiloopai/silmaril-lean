@@ -46,9 +46,9 @@ def scrutinee? (ls : List String) (Γ : Ctx n ls.length) (e : Surface.Expr) : Op
   match e with
   | ⟨_, .ident p⟩ => some ((ls.finIdxOf? p.root.val).toList.map fun i => ⟨p.root, Γ i⟩)
   | ⟨_, .lit _⟩ => some []
-  | ⟨_, .paren u⟩ | ⟨_, .block u⟩ | ⟨_, .typed u _⟩ => scrutinee? ls Γ u
+  | ⟨_, .paren u⟩ | ⟨_, .block u⟩ | ⟨_, .typed u _⟩ | ⟨_, .access u _ _⟩ => scrutinee? ls Γ u
   | ⟨_, .app u v⟩ => do return (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
-  | ⟨_, .tuple xs⟩ | ⟨_, .list xs⟩ => do return (← xs.mapM (scrutinee? ls Γ)).flatten
+  | ⟨_, .tuple xs⟩ | ⟨_, .list xs⟩ | ⟨_, .vector xs⟩ => do return (← xs.mapM (scrutinee? ls Γ)).flatten
   | _ => none
 termination_by sizeOf e
 
@@ -102,6 +102,13 @@ inductive Sites (ns : Namespace) : (ls : List String) → Ctx n ls.length → Su
   | list {ls Γ l rest f t u xs ys} :
       Sites ns ls Γ l.val t xs → Sites ns ls Γ (.list rest) u ys →
       Sites ns ls Γ (.list (l :: rest)) (.app (.app (.global f) t) u) (xs ++ ys)
+  | emptyVector {ls Γ f} : Sites ns ls Γ (.vector []) (.global f) []
+  | vector {ls Γ l rest f t u xs ys} :
+      Sites ns ls Γ l.val t xs → Sites ns ls Γ (.vector rest) u ys →
+      Sites ns ls Γ (.vector (l :: rest)) (.app (.app (.global f) t) u) (xs ++ ys)
+  -- The bounds are length syntax. Only the vector operand contains term sites.
+  | access {ls Γ src lo hi f t xs} : Sites ns ls Γ src.val t xs →
+      Sites ns ls Γ (.access src lo hi) (.app (.global f) t) xs
   | endRows {ls Γ src t xs} : scrutinee? ls Γ src = some xs →
       Sites ns ls Γ (.cases (some src) []) t xs
   | row {ls Γ src p rhs rows f test hit rest u xs ys} :

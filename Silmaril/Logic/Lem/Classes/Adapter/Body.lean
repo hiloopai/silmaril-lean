@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Expression
+public import Silmaril.Logic.Lem.Classes.Adapter.Ordering
 public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 
 /-! # Checking qualified globals and instance methods at their lexical scope -/
@@ -65,6 +66,14 @@ def expectedKey (ns : Namespace) (k : Option Elaboration.Key) (s : Scheme) (span
   let some key := ns.schemeKey name s | reject span "unknown tuple grouping for signed overload"
   return some key
 
+/-- Reordering by whole requirements preserves minimality. Each entry
+still identifies the complete class and its parameter index. -/
+theorem Admitted.perm {w ctx ns rhs B q t} (ok : Admitted w ctx ns rhs none B q t)
+    {xs : List (Requirement q.plain.arity)} (hp : xs.Perm q.needs) :
+    Admitted w ctx ns rhs none B ⟨q.plain, xs⟩ t := by
+  refine ⟨ok.1, fun ps => (ok.2 ps).trans (and_congr_right fun _ => ?_)⟩
+  exact ⟨fun h _ hx => h (hp.mem_iff.mp hx), fun h _ hx => h (hp.mem_iff.mpr hx)⟩
+
 def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
     (spec : Option Spec) (fuel : Nat) (name : Option Elaboration.Key := none) :
     Check {out // Defines w ctx ns rhs spec out} := do
@@ -98,13 +107,33 @@ def definition (w : World) (ctx : Context) (ns : Namespace) (rhs : Surface.Expr)
       | none => reject rhs.span "cannot infer qualified definition"
       | some out =>
         have h : B.infer e = some out := by unfold Backend.infer; erw [hg]; exact hq
+        let t : Body (source w.frag) out.1.plain := (B.qualify_plain hq).symm ▸ src
+        have cert : Admitted w ctx ns rhs none B out.1 t ∧ clearUses t := by
+          have same := B.qualify_plain hq
+          subst sig
+          cases Inference.generalize_forget hg
+          exact ⟨⟨⟨he, fun _ a => ⟨B.infer_plain_principal h a, B.infer_unambiguous h a⟩⟩,
+            B.infer_minimal h⟩, hc⟩
+        -- Rebuild every use by class and parameter at the new binding
+        -- positions. Reordering the exported types alone is insufficient.
+        if ordersCollections out.1.needs then
+          let q := {out.1 with needs := orderedRequirements out.1.needs}
+          if hv : q.Valid then
+            match hu : B.body q t with
+            | none => reject rhs.span "unsatisfied reordered collection constraints"
+            | some u =>
+              let sorted : Backend.Declaration w.frag := ⟨q, abstractArgs (q.domains Ty.param) u⟩
+              have hd : Defines w ctx ns rhs none sorted :=
+                ⟨B, t, u, rfl, hr, hv, cert.1.perm (orderedRequirements_perm _),
+                  ⟨cert.2, B.translate_sound hu⟩, rfl⟩
+              return ⟨sorted, hs.symm ▸ hd⟩
+          else reject rhs.span "invalid reordered collection prefix"
         have hd : Defines w ctx ns rhs none out := by
           have same := B.qualify_plain hq
           subst sig
           obtain ⟨hv, u, ⟨t, rfl, hu⟩, eq⟩ := B.infer_sound h
           cases B.infer_unambiguous h _ t src rfl (Inference.generalize_forget hg)
-          exact ⟨B, src, u, rfl, hr, hv, ⟨⟨he, fun _ a =>
-            ⟨B.infer_plain_principal h a, B.infer_unambiguous h a⟩⟩, B.infer_minimal h⟩, ⟨hc, hu⟩, eq⟩
+          exact ⟨B, src, u, rfl, hr, hv, cert.1, ⟨hc, hu⟩, eq⟩
         return ⟨out, hs.symm ▸ hd⟩
 
 /-- Each field is checked at its own specialized type, including all
