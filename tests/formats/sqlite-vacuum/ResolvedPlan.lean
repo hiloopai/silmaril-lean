@@ -121,10 +121,66 @@ private def fourTables (shell : String) (dir : System.FilePath) : IO Unit := do
   let .error (.vacuum (.issues ⟨[.missing "av" 4], 1⟩)) :=
       replayMode before ⟨← IO.FS.readBinFile bad⟩ (← metadata shell bad) .incremental
     | throw (IO.userError "expected one full-check issue on av")
-  let wider := dir / "four-negative"
-  let .error (.vacuum (.stopped (.unsupported "schema hash profile"))) :=
-      verify ⟨← IO.FS.readBinFile wider⟩ (← metadata shell wider)
-    | throw (IO.userError "expected refusal of two indexes on one of four tables")
+
+/-- Keep the original interleaved catalog. Compare against a separate
+tables-first preimage made by ordinary stock VACUUM. -/
+private def twoIndexes (shell : String) (dir : System.FilePath) : IO Unit := do
+  let limits : BTree.Wire.Tree.Limits :=
+    { maxPages := 32, maxDepth := 4, maxPayloadBytes := 4096, maxOverflowPages := 8 }
+  for name in ["four-negative", "four-ordered"] do
+    let src := dir / name
+    let old ← metadata shell src
+    let before ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile src⟩ old limits).mapError reprStr)
+    let .ok ⟨[], 0⟩ := before.plan.check .quick .unlimited
+      | throw (IO.userError "expected clean quick check on source")
+    let native ← IO.ofExcept ((proposeMode before .incremental).mapError reprStr)
+    IO.FS.withFile (dir / (name ++ "-native")) .writeNew fun f => f.write native.data
+    for suffix in ["-native", "-stock"] do
+      let dst := dir / (name ++ suffix)
+      let out : Bytes := ⟨← IO.FS.readBinFile dst⟩
+      let fresh ← metadata shell dst
+      let after ← IO.ofExcept ((verify out fresh limits).mapError reprStr)
+      let .ok ⟨[], 0⟩ := after.plan.check .quick .unlimited
+        | throw (IO.userError "expected clean quick check on output")
+      let result := replayMode before out fresh .incremental
+      if name == "four-negative" && suffix == "-stock" then
+        let .error (.vacuum .transition) := result
+          | throw (IO.userError "accepted reordered stock catalog")
+        unless before.db.observation != after.db.observation &&
+            decide (before.declarations ≠ after.declarations ∧
+              before.declarations.Perm after.declarations) do
+          throw (IO.userError "expected both ordered comparisons to fail")
+        -- Diagnose the refusal only. Compare the raw user keys, record
+        -- bytes and complete index records for each named object.
+        let left := before.db.observation
+        let right := after.db.observation
+        unless { right with objects := left.objects } == left &&
+            left.objects.length == right.objects.length do
+          throw (IO.userError "changed observation metadata or object count")
+        for a in left.objects do
+          let some b := right.objects.find? (·.name == a.name)
+            | throw (IO.userError s!"missing object {a.name}")
+          unless { b with rowid := a.rowid } == a do
+            throw (IO.userError s!"changed contents or declaration of {a.name}")
+      else
+        let _ ← IO.ofExcept (result.mapError reprStr)
+      for (index, i) in ["ta", "tz", "ub"].zipIdx do
+        let some prior := old[i]? | throw (IO.userError "missing input witness")
+        let .error (.binding (.observation bad)) :=
+            replayMode before out (fresh.set i prior) .incremental
+          | throw (IO.userError s!"accepted relocated {index}")
+        unless bad == index do throw (IO.userError "wrong binding refusal")
+    if name == "four-ordered" then
+      let bad := dir / "four-two-damaged"
+      let bytes : Bytes := ⟨← IO.FS.readBinFile bad⟩
+      let fresh ← metadata shell bad
+      let snapshot ← IO.ofExcept ((Integrity.WholeImage.read bytes limits).mapError reprStr)
+      let plan ← IO.ofExcept ((Integrity.Resolved.bind snapshot fresh).mapError reprStr)
+      let .ok ⟨[], 0⟩ := plan.check .quick .unlimited
+        | throw (IO.userError "expected same index counts")
+      let .error (.vacuum (.issues ⟨[.missing "ta" 3, .missing "tz" 3], 2⟩)) :=
+          replayMode before bytes fresh .incremental
+        | throw (IO.userError "expected ordered full-check issues on both indexes")
 
 public def main (args : List String) : IO Unit := do
   let [shell, folder] := args | throw (IO.userError "expected pinned shell and scratch directory")
@@ -180,3 +236,4 @@ public def main (args : List String) : IO Unit := do
   resize shell dir "reserve" .full 512
   pragmaPreimages shell dir
   fourTables shell dir
+  twoIndexes shell dir

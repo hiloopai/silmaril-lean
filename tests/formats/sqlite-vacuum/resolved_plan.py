@@ -1,4 +1,5 @@
 """Bind fresh witnesses on both files and compare with pinned SQLite VACUUM."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -78,7 +79,9 @@ def four_tables(folder):
     assert sql(damaged, "pragma quick_check") == b"ok\n"
     assert sql(damaged, "pragma integrity_check") == b"row 4 missing from index av\n"
 
-    # Two indexes on t exceed the supported profile for four tables.
+
+def two_indexes(folder):
+    """Preserve the original interleaved catalog and a separate tables-first control."""
     negative = folder / "four-negative"
     sql(negative, """
         pragma page_size=512;
@@ -92,7 +95,75 @@ def four_tables(folder):
         insert into u(rowid,x,y) values(-81,7,0.5),(12,NULL,1.0),(89,7,-2.3);
         insert into z values(char(65,0,66),X'00AB',zeroblob(3000));""")
     sql(negative, 'CREATE TABLE "w"("x" INT) STRICT;')
-    assert sql(negative, "pragma integrity_check") == b"ok\n"
+    assert hashlib.sha256(negative.read_bytes()).hexdigest() == (
+        "1747400ed6e8419d1e3dcfa35b6d619ad03602f1558bf72a5b041982ff5afaab")
+    ordered = folder / "four-ordered"
+    ordered.write_bytes(negative.read_bytes())
+    sql(ordered, "vacuum main")
+    assert hashlib.sha256(ordered.read_bytes()).hexdigest() == (
+        "57deefb76b6a311aadac2b4fed165e9c5d924032af760cc61435b9e47799ccb5")
+    for src in (negative, ordered):
+        dst = folder / (src.name + "-stock")
+        dst.write_bytes(src.read_bytes())
+        sql(dst, """pragma auto_vacuum=incremental;
+            select writefile(file || '-start',readfile(file))
+              from pragma_database_list where name='main';
+            vacuum main;""")
+        assert (folder / (dst.name + "-start")).read_bytes() == src.read_bytes()
+
+    # Copy the two updated leaves without changing t or either index count.
+    stock = folder / "four-ordered-stock"
+    bad = folder / "four-two-damaged"
+    original = bytearray(stock.read_bytes())
+    bad.write_bytes(original)
+    sql(bad, "update t set y=9 where id=11")
+    updated = bad.read_bytes()
+    for index in ("ta", "tz"):
+        root = int(sql(stock, f"select rootpage from sqlite_schema where name='{index}'"))
+        start, end = (root - 1) * 512, root * 512
+        assert original[start] == updated[start] == 0x0a
+        original[start:end] = updated[start:end]
+    bad.write_bytes(original)
+    assert sql(bad, "pragma quick_check") == b"ok\n"
+    assert sql(bad, "pragma integrity_check") == (
+        b"row 3 missing from index ta\nrow 3 missing from index tz\n")
+
+
+def check_two_indexes(folder):
+    source = folder / "four-negative"
+    names = "select name from sqlite_schema order by rowid"
+    interleaved = b"t\nu\nz\ntz\nta\nub\nw\n"
+    ordered = b"t\nu\nz\nw\ntz\nta\nub\n"
+    roots = "select rootpage from sqlite_schema order by name"
+    reads = {
+        "t": ("rowid,typeof(id),id,typeof(x),x,typeof(y),y", ("ta", "tz")),
+        "u": ("rowid,typeof(x),x,typeof(y),printf('%!.26g',y)", ("ub",)),
+        "z": ("rowid,typeof(s),hex(s),typeof(a),hex(a),typeof(b),hex(b)", ()),
+        "w": ("rowid,typeof(x),x", ()),
+    }
+    for name in ("four-negative", "four-ordered"):
+        src = folder / name
+        old = sql(src, roots).splitlines()
+        for suffix in ("", "-native", "-stock"):
+            db = folder / (name + suffix)
+            assert sql(db, "pragma quick_check; pragma integrity_check") == b"ok\nok\n"
+            assert sql(db, "pragma page_size; pragma freelist_count") == b"512\n0\n"
+            assert int(sql(db, "pragma auto_vacuum")) == (2 if suffix else 0)
+            assert sql(db, names) == (interleaved if src == source and suffix != "-stock" else ordered)
+            if suffix:
+                a, b = src.read_bytes(), db.read_bytes()
+                assert a[20] == b[20] == 0 and b[92:96] == b[24:28]
+                for offset in (24, 40):  # Change counter and schema cookie.
+                    prior = int.from_bytes(a[offset:offset + 4], "big")
+                    assert int.from_bytes(b[offset:offset + 4], "big") == prior + 1
+                new = sql(db, roots).splitlines()
+                assert len(old) == len(new) == 7 and all(a != b for a, b in zip(old, new))
+            for t, (cols, indexes) in reads.items():
+                query = f"select {cols} from {t} {{}} order by rowid"
+                expected = sql(source, query.format("not indexed"))
+                for scan in ["not indexed", *(f"indexed by {i}" for i in indexes)]:
+                    assert sql(db, query.format(scan)) == expected, (db.name, t, scan)
+    print("both native replays and tables-first stock replay passed, reordered stock refused")
 
 
 def check_four_tables(folder):
@@ -188,11 +259,13 @@ with tempfile.TemporaryDirectory() as tmp:
         sql(ref, f"pragma page_size={size}; pragma auto_vacuum={mode}; vacuum")
     pragma_preimages(folder)
     four_tables(folder)
+    two_indexes(folder)
     inputs = {p: p.read_bytes() for p in folder.iterdir()}
     subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
                     "--run", Path(__file__).with_name("ResolvedPlan.lean"), shell, tmp], check=True)
     assert all(p.read_bytes() == image for p, image in inputs.items())
     check_four_tables(folder)
+    check_two_indexes(folder)
     for path in (plain, plain_out, plain_stock):
         assert sql(path, "pragma integrity_check") == b"ok\n"
     content = """select type,name,tbl_name,sql from sqlite_schema order by name;
