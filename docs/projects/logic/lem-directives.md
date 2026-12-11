@@ -424,6 +424,64 @@ the expansion of each saturated head against these exact choices.
 The remainder of Cmm.lem and the behavior of external backends are
 outside this test.
 
+## Cmm set operations
+
+[Cmm lines 147–153](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L147-L153)
+select the ordinary definitions only for OCaml, Coq, Isabelle and TeX.
+HOL4 has no ordinary definition at either name. The two unqualified
+foreign tokens refer to different operations from the Isabelle stubs.
+
+| Name | Isabelle body | HOL4 meaning | Exact condition for equal results |
+| --- | --- | --- | --- |
+| `countable s` | `true` | [Injection on `s` into the naturals](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/pred_set/src/pred_setScript.sml#L8396-L8398) | `s` is countable |
+| `minimal_elements s r` | `s` | [Members of `s` with no **distinct** predecessor in `s`](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/pred_set/src/set_relationScript.sml#L1253-L1256) | Every edge of `r` within `s` is diagonal |
+
+With `open Silmaril.Logic.Lem`, use
+[`Directives.Cmm.adapter p`](../../../Silmaril/Logic/Lem/Directives/Cmm/Adapter.lean)
+for a HOL4 Standard plan `p`. Use `Cmm.extend p std base` with a larger
+adapter and the component `std : Component p.rules r p.types`.
+After composition, transport `std` through the right component of the union.
+Each installation requires the local pending polymorphic signature, exact
+primary and backend token, no formals, and a fresh, unlocked key. Default
+Standard rejects these sites. The adapter also rejects them without full
+quantification. It retains both sites in the foreign obligation inventory.
+
+[`checkHOL? p std b op` and `checkIsabelle? b op`](../../../Silmaril/Logic/Lem/Directives/Cmm/Linked.lean)
+recover the selected declarations and compare the final canonical bodies
+using the world's symbol comparator. `Equation.same` applies at any type
+instantiation under binders. [`body_law`](../../../Silmaril/Logic/Lem/Directives/Cmm/Thms.lean)
+derives the HOL4 formulas from the set codec, data operations and full
+predicate quantification, including quantification over functions to
+naturals. The [comparison theorems](../../../Silmaril/Logic/Lem/Directives/Cmm/Comparison.lean)
+use a common element type and separately represented sets. They include
+counterexamples on the powerset of the naturals and on two ordered Booleans.
+For the [`well_formed_threads` conjuncts](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L731-L746),
+injection by action identifier suffices. Standard's byte strings are
+countable. Interpreting the source `inj_on` this way requires the equality
+methods on identifiers and actions to reflect equality.
+
+The [native replay](../../../tests/lem/cmm_printers.py) checks the exact
+source excerpt used by the [Lean kernel fixture](../../../Silmaril/Logic/Lem/Directives/Cmm/Examples.lean)
+and hashes the actual compiler output. It builds the whole HOL4 theory,
+porting only the ML dynamic flag call (once in Cmm, on `apply_tree`).
+The [HOL4 proof](../../../tests/lem/directives/cmmPrintersScript.sml)
+checks which theories own the two constants inside the exported equations.
+It proves that **all** sets of the generated HOL4 `action` type are
+countable. It also constructs a well-formed thread with two sequentially
+consistent fences. At the empty prefix, its [`fringe_set`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L782)
+omits the later fence. The Isabelle stub would retain both. The pinned
+Isabelle emitter stops at line 142 on an unrestricted comprehension.
+Only the focused Isabelle output is checked here. The two kernels
+establish their own results independently. This does not certify the
+whole Cmm translation or prove the rest of its claims.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Logic.Lem.Directives.Cmm.Tests
+# Requires a built HOL4 checkout at b92a6db59ff2b41870fb3481adec0323bdb8803f
+# and the OCaml build dependencies of pinned Lem.
+python3 -B tests/lem/cmm_printers.py --hol4 "$HOLDIR"
+```
+
 ## Names and compile messages
 
 Use [`Directives.Linker.Output.ofBuild`](../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean)
