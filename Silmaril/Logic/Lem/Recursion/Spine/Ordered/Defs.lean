@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Guarded.Defs
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Fallback
 
 /-! # Checked templates and equations for ordered structural clauses -/
 
@@ -21,6 +22,8 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
   | whole {a t : Ty ps.length} (pos : Focus a t) (rhs : Surface.Expr)
       (shape : ∃ f, Elaboration.bindingRhs src = some (f, rhs)) (u : Term v.frag (one t) t) :
       Template v s src ps a t
+  | fallback {a t : Ty ps.length} (pos : Focus a t) (first : pos.index = 0) (shape : Fallback s src)
+      (z : Term v.frag (one t) t) (c : Term v.frag (rowCtx a t) (.arr a t)) : Template v s src ps a t
   | pair {a b r : Ty ps.length} (d : PairShape s src) (z w : Term v.frag (one (binary a b r)) (binary a b r))
       (c : Term v.frag (rowCtx a (binary a b r)) (.arr a (branch b (binary a b r))))
       (shared : d.empty? = none → z = w) : Template v s src ps a (binary a b r)
@@ -38,6 +41,7 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
 
 def Template.arms : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
   | _, _, .whole pos _ _ u => constant pos u
+  | _, _, .fallback pos _ _ z c => ⟨pos, bindSelf z, supply c⟩
   | _, _, .pair _ z w c _ => paired v.data v.lists z w c
   | _, _, .matrix l r _ nn nc cn cc _ => Ordered.matrix v.data v.lists l r nn nc cn cc
   | _, _, .qualified rows => rows.arms
@@ -58,10 +62,13 @@ def Template.Laws {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps
 
 theorem Template.runtime_laws (k : Template v s src ps a t) : @Template.Laws _ _ _ _ v.types _ _ k v.runtime := by
   cases k with
-  | whole | pair | matrix | qualified | boundary | guarded => trivial
+  | whole | fallback | pair | matrix | qualified | boundary | guarded => trivial
   | nested _ _ _ c => exact c.op.law
 
 def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → List (DeclPremise v.frag)
+  | a, t, .fallback _ _ p z c =>
+    [⟨s.visible, ps, [Source.name src], one t, p.empty.val, t, z⟩,
+     ⟨s.visible, ps, [Source.name src, p.tail], rowCtx a t, p.nonempty.val, .arr a t, c⟩]
   | _, t, .whole _ e _ u => [⟨s.visible, ps, [Source.name src], one t, e.val, t, u⟩]
   | a, _, .pair d z w c _ =>
     let rest (e : Surface.Expr) u : DeclPremise v.frag :=
@@ -84,6 +91,11 @@ def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → Lis
 This definition makes no reference to folds or termination checking. -/
 def Template.Equations {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps a t →
     Model (v.frag.sum (decl t)) → Prop
+  | a, _, .fallback pos _ _ z c, N => ∀ δ xs,
+    let f := N _ (.inr .fresh) δ
+    pos.At xs f (match xs with
+      | x :: xt => c.eval (N.reduct Hom.left) δ (((emptyEnv δ).push (a := .list a) xt).push f) x
+      | [] => z.eval (N.reduct Hom.left) δ ((emptyEnv δ).push f))
   | _, _, .whole _ _ _ u, N => ∀ δ, let f := N _ (.inr .fresh) δ
       f = u.eval (N.reduct Hom.left) δ ((emptyEnv δ).push f)
   | _, _, .pair _ z w c _, N => ∀ δ xs ys,

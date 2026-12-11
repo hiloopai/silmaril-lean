@@ -46,7 +46,7 @@ def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w
     let check := fun (g : Guard) (a b : Ty sig.params.length)
         (basis : ∀ req, (Elaboration.Signature.mk sig.params a).UsesParams →
           g.signature info.context = some (scheme req (.arr a (.arr b .bool))) →
-          Basis info s src sig.params sig.result req) => do
+          Basis w.frame info s src sig.params sig.result req) => do
       let q ← g.signature info.context
       let [r] := q.needs | none
       if i : r.param.val < sig.params.length then
@@ -87,8 +87,39 @@ def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w
     return ⟨sig.params, sig.result, slot⟩
   else none
 
+/-- Infer only from the actual frozen predicate and a single residual
+requirement on the element. The complete body is checked later. -/
+def inferProbe (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :
+    Option (Σ ps t, {slot : Slot w.frame s src ps t // slot.map = m}) := do
+  let ⟨(p, k), test⟩ ← probe? s src
+  let info := inventory (w.frame.notes.filterMap m.get?) s.visible
+  let q ← (Guard.mk k 0).signature info.context
+  let [r] := q.needs | none
+  let u ← Classes.Adapter.claimUse w.frame info k (predicate r.cls).lower
+  let a : Ty 1 := .param 0
+  let ⟨e, _, chosen⟩ ← Classes.Adapter.claimTree u.table ⟨r.cls, p.operand a⟩
+  let [req] := e.requirements | none
+  let t := p.type a
+  let x := Source.name src
+  if fresh : info.specs.lookup (s.key x) = none ∧ s.pending.lookup x = none ∧ s.available x ∧
+      (s.exports.values.lookup x = none ∧ s.visible.values.lookup x ≠ some (s.key x)) ∧
+      s.visible.constructorAt [x] = none ∧ TupleShape.clear t then
+    guard (s.visible.values.lookup x).isNone
+    if ok : u.sig = predicate r.cls ∧ e.requirements = [req] ∧ (scheme req t).Valid then
+      have residual : Residual w.frame info s src t req := by
+        have eq : req.param = 0 := Subsingleton.elim _ _
+        unfold Residual
+        rw [eq]
+        exact ⟨p, k, r.cls, u, e, test, rfl, ok.1, chosen, ok.2.1⟩
+      let eta : Slot w.frame s src ["#0"] t := ⟨m, req, .residual fresh.1 fresh.2.1
+        (.inferred fresh.2.1 fresh.2.2.1 fresh.2.2.2.1 fresh.2.2.2.2.1 fresh.2.2.2.2.2) residual, ok.2.2⟩
+      return ⟨["#0"], t, eta, rfl⟩
+    else none
+  else none
+
 def resolveSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :=
-  if (s.pending.lookup (Source.name src)).isSome then read w s src m else inferSlot w s src m
+  if (s.pending.lookup (Source.name src)).isSome then read w s src m
+  else inferSlot w s src m <|> inferProbe w s src m
 
 /-- A pending overload has no global yet. Inside its own dictionary
 scope the self name is an ordinary local, including when shadowed.
@@ -119,6 +150,24 @@ def check (go : Elaboration.Recur w s.visible ps) : Check (Checked slot) := do
     (bindParameters go n [slot.name, fn] ((one t).push slot.dict) e (some t)).bind (requireType e.span t)
   let large := fun n tl a u (e : Surface.Expr) =>
     (bindParameters go n [slot.name, fn, tl] ((rowCtx a t).push slot.dict) e (some u)).bind (requireType e.span u)
+  if let some p := singleton? w s src then
+    let some ⟨a, pos⟩ := focus? t 0 | reject src.body.span "expected a unary list function"
+    if first : pos.index = 0 then
+      let z ← small 1 p.empty
+      let u ← requireType p.u.span (.arr a t)
+        (← bindParameters go 2 [slot.name, fn] ((one t).push slot.dict) p.short (some (.arr a t)))
+      let c ← large (if p.shadow then 1 else 2) p.tl a (.arr a (pos.stepType p.shadow)) p.long
+      return ⟨a, .singleton pos first p z.term u.term c.term, by
+        simp [Clauses.premises]
+        rintro _ (rfl | rfl | rfl) <;> first | exact z.lowers | exact u.lowers | exact c.lowers⟩
+    else reject src.body.span "expected a match on the first list"
+  if let some ⟨(.list, k), h⟩ := probe? s src then
+    let some ⟨a, pos⟩ := firstList t | reject src.body.span "expected a list domain"
+    match eq : Elaboration.bindingRhs src with
+    | none => reject src.body.span "expected a function"
+    | some (f, e) =>
+      let z ← small 2 e
+      return ⟨a, .whole pos e ⟨⟨f, eq⟩, k, h⟩ z.term, fun _ hc => List.mem_singleton.mp hc ▸ z.lowers⟩
   if src.body.val matches .cases (some ⟨_, .tuple _⟩) _ then
     let ⟨a, b, l, r, p⟩ ← matrixShape w s src t
     let arm := fun e => small p.args.length (p.rhs e)

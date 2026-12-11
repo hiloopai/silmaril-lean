@@ -254,7 +254,7 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
                 let iterate := fun k => Iteration.install w hr s go b k map allNat src ok.1 ok.2 fun v cs h =>
                   component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
                 if NatMatch.handles b then iterate .bounded
-                else if b.body.val matches .cases .. then
+                else if (b.body.val matches .cases ..) || (Spine.Ordered.Qualified.probe? s b).isSome then
                   (Spine.Ordered.Qualified.lower w s go b map).bind fun x => ordered x.val
                 else iterate .unbounded
             else if pub : p = {values := [name b]} then
@@ -274,6 +274,8 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
               else if NatMatch.handles b then
                 NatMatch.install w hr s d p go b src ok.1 pub fun v cs h =>
                   component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inl h)))))
+              else if let some form := Spine.Ordered.fallback? w s b then
+                (Spine.Ordered.lowerFallback w s go b form).bind ordered
               else if Spine.Ordered.handles b then
                 (Spine.Ordered.lowerWith w s go b).bind ordered
               else
