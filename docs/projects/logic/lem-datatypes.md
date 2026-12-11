@@ -525,8 +525,10 @@ updates, function fields and unused invalid declarations. A kernel
 example identifies the exact triple exported by a second file. The
 [pin replay](../../../tests/lem/DatatypeRecords.lean) preserves Cmm's
 abstract types, directives and all type groups through the tree.
-On both targets it constructs and matches a leaf, checks a function
-applying the selected predicate and rejects the unused invalid leaf.
+On both targets it constructs and matches a leaf, applies the selected
+predicate to executions with empty and singleton relation lists and
+checks that only the empty list passes. It also rejects the unused
+invalid leaf.
 This slice ends before the recursive definition of `apply_tree`.
 
 ### Record laws for Standard clients
