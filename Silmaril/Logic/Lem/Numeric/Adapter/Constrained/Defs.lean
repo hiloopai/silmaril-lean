@@ -62,6 +62,7 @@ def hooks (num : Component (Adapter.rules t T) r D)
   install _ hr h s d p _ :=
     install (site cls mix hr) mix.rules (operations (hd ▸ num) hr (h.trans hd)) s d p
   expression _ hr _ := expression (site cls mix hr) mix.rules fuel
+  expressionKeys _ hr _ := expressionKeys (site cls mix hr) mix.rules fuel
 
 /-- Extend an existing adapter, preserving its component order. -/
 def extend (a : Elaboration.Adapter r D) (num : Component (Adapter.rules t T) r D)

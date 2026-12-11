@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
-public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
+public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Constrained.Eval
 import Silmaril.Proofs.Logic.Lem.Numeric.Constrained.Link
@@ -46,8 +46,23 @@ theorem Applies.denotes {p ps ls} {c : Callee i ns p} {u : Instance c ps.length}
       ∀ (δ : TyEnv ps.length) (ρ : Env δ Γ) v,
         Classes.Denotes w.runtime rs δ ((Classes.Adapter.dictionaries ls Γ).values ρ)
           (.global u.ref) ρ v ↔ v = t.eval w.runtime δ ρ := by
-  obtain ⟨_, rs, hr, ht⟩ := h
+  obtain ⟨_, _, rs, hr, ht⟩ := h
   exact ⟨rs, hr, fun _ ρ v => ht.eval_iff (w.dataLaw (by simp [i.enabled])) ρ v⟩
+
+/-- Original grouped factories, including their prerequisites, uniquely
+determine every dictionary supplied to the admitted family symbol. -/
+theorem Selection.denotes {p} {ps ls : List String} {c : Callee i ns p} {u : Instance c ps.length}
+    {Γ : Core.Ctx ps.length ls.length} {keys : Elaboration.Shape.Locals Γ} {xs}
+    (h : Selection (ps := ps) (ls := ls) u keys xs) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    let q := Classes.Symbol.signature u.ref.sym
+    ∃ ds : Env δ (q.domains u.ref.args),
+      (∀ j v, Classes.Adapter.ValueAt w.runtime δ ρ (Classes.Adapter.dictionaries ls Γ).env h.entries
+        (q.goals u.ref.args j) (h.keys.inst.args (q.needs.get j).param) v ↔ v = ds j) ∧
+      h.term.eval w.runtime δ ρ = Classes.Symbol.meaning w.runtime δ u.ref.sym u.ref.args ds := by
+  let _ := w.types
+  exact ⟨fun j => (h.dicts j).eval w.runtime δ ρ, fun j v => (h.chosen j).eval_iff _ _ _ v,
+    Classes.Symbol.eval_lower (w.dataLaw (by simp [i.enabled])) _ _ _ ρ⟩
 
 variable {scope : Elaboration.Scope} {x : String} {rhs : Surface.Expr} {v z : World}
 

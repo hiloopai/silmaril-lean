@@ -170,12 +170,12 @@ let rec stringFromNatHelper n acc =
 ```
 
 Use `Standard.linkSources` with the required definitions and instances in scope.
-The [regression](../../../Silmaril/Logic/Lem/Recursion/Ranked/Tests.lean)
-runs the unchanged helper blocks under both selections. It supplies small
-executable dictionaries, including equality by two order comparisons.
-It also exercises division by two with a Boolean accumulator. These are
-finite source checks. They do not verify the complete upstream imports,
-the compiler or the backend printer text.
+For the original `Basic_classes.Eq` instances, supply the full predicate
+interpretation. [`Digits.nat_eq` and `Digits.natural_eq`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Digits.lean)
+identify both qualified exports with `Library.Strings.digits` on every
+input and suffix, for either target selection. These kernel proofs link
+the original helper blocks with a short prelude of explicit method
+aliases and the [fixed scalar catalogue](../../../Silmaril/Logic/Lem/Recursion/Examples/Catalogue.lean).
 
 The [source rule](../../../Silmaril/Logic/Lem/Recursion/Ranked/Source.lean)
 requires a fresh monomorphic signature, two distinct unannotated parameters,
@@ -189,13 +189,24 @@ The [checker](../../../Silmaril/Logic/Lem/Recursion/Ranked/Check.lean)
 requires the next key to apply a closed binary operator to the first
 parameter and a closed divisor. It [follows saved definitions](../../../Silmaril/Logic/Lem/Recursion/Ranked/Inspect.lean)
 for up to four rounds, checking symbol identities, beta reduction and
-first-field projections. The numeric basis certifies the actual operator
-and input carrier. Unknown symbols, mismatched methods and unrecognized
-dictionary shapes fail closed. The checker evaluates the divisor and
-guard at zero in the designated runtime. The divisor must exceed one
-and zero must stop. On every other input that takes the recursive branch,
-`Nat.div_lt_self` proves descent. A termination directive supplies none
-of this evidence.
+first-field projections. The numeric basis certifies the input carrier
+and the actual division operator. The closed divisor must evaluate to a
+number greater than one. There are two ways to establish descent.
+
+* For a comparison of the key with a closed constant, `equalityCall`
+  uses the same [Leibniz equality check](../../../Silmaril/Logic/Lem/Recursion/Ranked/Equality.lean)
+  as signed powers. If recognized, the constant must denote zero.
+  The guard then holds exactly at rank zero. [`Rank.loop_eq` and
+  `Arms.zeroTable_eq`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Guard.lean)
+  justify executing the decidable zero test and the three original
+  arms without running the guard's quantifier. The resulting table
+  equals the unique reference expansion on all type assignments.
+* Otherwise the checker runs the original guard at zero. If that stops,
+  the installed function keeps that guard, including any positive inputs
+  at which it stops. This path requires an executable guard for replay.
+
+In either case, on the recursive branch `Nat.div_lt_self` proves descent.
+Neither the name of a method nor a termination directive certifies it.
 
 * [`Arms.valid_iff`, `equations` and `unique`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Thms.lean)
   identify the group equations with the curried equation and construct
@@ -222,6 +233,18 @@ of this evidence.
   the suffix. For positive inputs [`digits_eq`](lem-strings.md) gives
   `numToDecString n ++ suffix`. `digit_code` bounds the character
   argument to 48 through 57. The wrapper handles zero separately.
+
+Run `bash tests/lem/recursion/replay.sh /path/to/lem` to check the five
+pinned file hashes and [link a selection](../../../tests/lem/recursion/Digits.lean)
+with Standard. It uses Bool, Basic_classes, the Num instances, List's
+cons and the two String_extra helpers. It checks the original recursive
+installations, rules out replacement by numeric primitives and evaluates
+14 input and suffix pairs per helper and selection. The interpreter has
+no predicate evaluator. Changing the digit offset changes the output.
+Changing the stopping constant to one fails admission. The
+[executable dictionary tests](../../../Silmaril/Logic/Lem/Recursion/Ranked/Tests.lean)
+also exercise a guard that stops at positive inputs. This finite replay
+does not establish correctness of all upstream imports or backend printers.
 
 For a contract that also **requires termination after reinterpretation**,
 use [`Development.totalSolutions`](lem-development.md#recursive-installations).

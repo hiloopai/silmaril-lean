@@ -66,12 +66,20 @@ certified inline expansions and typed notes.
   `checker_exact` and `function_spec` characterize acceptance and
   returned tuples in the least predicates. `encodeRow_injective`
   includes the witness when requested.
+- [`Standard.Linked.relations`](../../../Silmaril/Logic/Lem/Standard/Thms.lean)
+  specializes the source theorem to Standard. From its `Represents` witness,
+  `Represents.sentences` gives a symbol map respecting the generated keys and preserving satisfaction
+  of **every** Core sentence about the earlier and generated symbols in the
+  designated runtime. `Standard.linkAfter_continues` preserves earlier claims.
+  Given a named Boolean observation, `Linked.named_targets` equates its truth
+  with model consequence in the pinned development and both target institutions.
+  This transfer does not produce external prover scripts or kernel proofs.
 
 ### Carriers and execution limits
 
 [`Layouts.prepare`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Witness/Prepare.lean)
-proposes a monomorphic constructor layout from the header, head variables
-and ordered subgoals. A local without a variable pattern is provisionally
+proposes a monomorphic constructor layout from the header and variable positions
+in the head and ordered subgoals. A local without a variable pattern is provisionally
 Boolean. The actual typed layout must match in full. Each nominal type
 needs a finite tree as its point, even when the guards admit no valid
 derivation. Layouts support multiple constructors and recursive children.
@@ -91,14 +99,18 @@ carrier point, while predicates retain their least meanings.
 The automatic executor requires decidable equality for structural
 argument types built from Boolean, natural, list and product types.
 It first checks variable coverage and a decreasing order on members.
-Otherwise it tries [finite instantiation](../../../Silmaril/Logic/Lem/Indreln/Generation/Finite/Thms.lean)
+If a rule needs intermediate values, it checks that scheduled search
+terminates on every ground input. `Schedule.model_eq` identifies that
+implementation with the quantified predicates. The last strategy is
+[finite instantiation](../../../Silmaril/Logic/Lem/Indreln/Generation/Finite/Thms.lean)
 with at most eight Boolean locals per rule. Saturation handles mutual
 cycles and locals absent from the head. Each firing removes at least
 one pending ground rule. `Finite.table_iff` and `model_eq` hold for
 any complete finite enumeration of the locals of conjunctive rules.
 
-Requested functions also need input coverage. List and option modes
-on ordered groups terminate by descent. For a cycle, the
+For list and option, the static check uses either covered descent or
+a bound for the actual sequence of partial queries below. Without
+a static certificate, the
 [totality check](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Totality/Defs.lean)
 tries every assignment to at most eight Boolean inputs at the proposed
 height. Pure modes always require this check and unbranched singleton
@@ -256,7 +268,7 @@ witness flags. Use the default or `unit` for pure choice without a witness.
 
 | [Choice][choices] | Behavior of `Linked.execute` |
 | --- | --- |
-| `list` | All results in reverse clause order, retaining multiplicities. |
+| `list` | All results in source clause order, retaining multiplicities. |
 | `option` | First result, or none. All alternatives must finish in this interpreter. |
 | Default pure | A single successful result in a group with one rule per member. Failure or branching is an error. |
 | `unique` | Unsupported. The upstream choice operation is unimplemented. |
@@ -265,30 +277,68 @@ witness flags. Use the default or `unit` for pure choice without a witness.
 recovers locals from variable patterns in input positions, checks repeated
 inputs and guards, and enumerates the combinations of solutions to fully
 grounded subgoals. `Mode.Covered` decides whether these patterns suffice.
-Constructor inversion, binding new locals from premise outputs and
-equality-based scheduling in the [upstream generator][schedule] are outside
-this subset. Undetermined variables and exhausted depth produce errors.
-An empty successful list means no result exists. `run_iff` characterizes
-all checked witnesses on success. `Linked.list_iff` gives exact output
-membership and `execute_sound` covers every returned result and its optional
-witness. These are semantic guarantees, without a claim of identical traces
-or output multiplicities to every external backend.
+For covered modes `Mode.search_covered` and `forest_covered` retain the
+head-based search and ordered Cartesian product of child derivations.
+`Generation.Ranking` justifies sufficient fuel by descent on enabled
+ground subgoals. [`GroundPlan.ordered?`](../../../Silmaril/Logic/Lem/Indreln/Generation/Predicate/Thms.lean)
+checks variable coverage, a supplied member order and argument equality.
 
-`Generation.derivations` enumerates rule instances by height using
-unique applicability of a local assignment and the ordered Cartesian
-product of child derivations. `run_derivations` and `Mode.answers_rowsAt`
-prove that successful search agrees with this declarative enumeration
-at every greater or equal height, including order and multiplicities.
+### Binding premise outputs
 
-`Ranking` requires coverage on its domain and strict descent into the
-domain for every enabled child. Fuel greater than the rank suffices.
-`Mode.execute_ordered` proves total execution for list and option using
-syntactic coverage and a decreasing order on members.
-[`GroundPlan.ordered?`](../../../Silmaril/Logic/Lem/Indreln/Generation/Predicate/Thms.lean)
-checks coverage, a supplied member order and first-order tuple equality.
-For cyclic groups clients can provide a value-dependent ranking.
-`GroundPlan.model_eq` proves that search implements the quantified Core
-definitions when all ground inputs are admitted at every type assignment.
+Other modes use [`Generation.Schedule`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Thms.lean).
+For example, with `x` given, the first premise below cannot enumerate
+either variable. The second binds `y`. The first can then bind `z`.
+
+```lem
+indreln [Copy : nat -> nat -> bool]
+    and [Join : nat -> nat -> bool; rows : input -> output -> list]
+id_rule : forall a. true ==> Copy a a
+and join_rule : forall x y z. Copy y z && Copy x y ==> Join x z
+```
+
+1. [`order`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Defs.lean)
+   starts with the locals named in input patterns. Bounded lookahead
+   proposes the first schedulable occurrence, using all its known
+   arguments as inputs. `order_valid` certifies a permutation and
+   coverage of the entire local telescope by the end.
+2. [`walk`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Join.lean)
+   branches over the child's witnesses. `eval_known` proves independence
+   of unavailable slots, including beneath lambdas. `learn_agrees`
+   preserves agreement with every consistent assignment. An existing
+   binding is never overwritten. Ready tests and head constraints can
+   prune a branch. Final checking enforces every guard and tuple,
+   including repeated variables and nonvariable output expressions.
+   Children occupy their **original** slots in the resulting witness.
+3. `Schedule.run_iff` characterizes the exact valid witnesses matching
+   partial inputs on success. For a conjunctive block, `conclusions_iff`
+   gives precisely the matching least facts. `conclusions_map` transfers
+   them along a scheme-preserving map whose model reduct is the earlier
+   interpretation. It makes no assertion about execution in a different
+   model or with a different order.
+4. `run_derivations` identifies successful search with the ordered
+   joins of valid instances in every sufficiently tall forest.
+   `Mode.answers_rowsAt`, `Linked.list_iff` and `execute_sound` apply to
+   both evaluators. Multiplicities and first choice are relative to this
+   ordering. A successful empty list refutes existence of a matching fact
+   in a conjunctive block. **Depth exhaustion or a missing schedule is an
+   error and gives no refutation.**
+
+The heuristic can be optimistic about cycles. `Schedule.bounded_total`
+checks the actual masks down to leaves and proves success for any
+assignment with the certified mask at or above that height. For recursive
+clients, `Schedule.terminates` accepts a value-dependent `Ranking`.
+It requires the next request to be in the domain and strictly smaller,
+including after **every** valid answer to preceding requests. Fuel must
+exceed the initial rank. `ofRanking` embeds the original descent proofs.
+
+The [Standard tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Schedule/Tests.lean)
+exercise a body-only natural, multiple and conflicting answers, all three
+supported choices, imported checkers and guarded recursion. Same-block
+calls infer their input masks and enumerate all derivations internally.
+The [pinned generator][schedule] selects compatible generated modes,
+can invert constructors and uses equations to bind variables. Automatic
+constructor inversion, binding via equality, calls into earlier blocks
+in generated modes, and completeness of schedule discovery remain open.
 
 ## Leastness and derivations
 
@@ -370,6 +420,43 @@ cover all inputs, including failed queries.
 | [`indreln2.lem`][arith] | The declared Peano type has a distinct nominal identity with carrier `Nat`. `Z` and `S` denote zero and successor. Multiplication calls the generated addition global. `hol_mul_iff` identifies the result with ordinary multiplication. |
 | [`basic_defs.lem`][tc] | The polymorphic `tc` base tests `r x x`. Transitivity adds no off-diagonal pairs. The exact result is `x = y ∧ r x x = true`. |
 
+### Peano mode and pinned comparison
+
+The original [`indreln2.lem`][arith] requests **no functions**.
+The pinned HOL4 and Isabelle output renames the local type to `nat0`
+and declares two predicates. OCaml emits the datatype and comments
+out the predicates. Standard parses the original but reserves the local
+spelling `nat`. Even with a fresh type name, the automatic predicate
+executor requires equality for nominal arguments.
+
+[`Examples.Arithmetic`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Thms.lean)
+supplies an explicit executable mode for the two **already typed** blocks.
+Both generators recurse structurally on the second input. In `mulN` the
+recursive result supplies `p` and the earlier addition supplies `q`.
+`runtime_eq` proves equality with the entire earlier interpretation.
+`addition_checked` and `multiplication_checked` certify the witnesses
+for all inputs. The corresponding `_complete` theorems characterize
+the unique result values in the least predicates. This example does
+not derive the typed blocks from the parsed file.
+
+The [differential test](../../../tests/lem/indreln.py) checks the original
+and two edits separately. Adding list modes to the separate blocks gives
+a missing-addition-mode error upstream. Combining the blocks with those
+modes yields runnable OCaml. The test compares both functions on the
+grid from 0 through 9 and checks each Lean witness. A separate Boolean
+join compares ordered lists on both inputs with Standard on both targets.
+Standard uses just the join declaration and OCaml imports its prelude.
+For the asymmetric input the rows are `[false, true, true]`. Both search
+paths use source clause order. The pinned converter prepends rules
+[on collection][collect-rules] and [again on translation][transform-rules].
+Standard option choice agrees with the head of the emitted list. The pin
+[infers list modes only][out-modes] and rejects the option version of this join.
+With distinct child witness types the pinned converter reports a type
+mismatch in this join. Standard checks the source-ordered fields.
+These comparisons do not verify the text generators or run HOL4 or Isabelle.
+
+### Other regressions
+
 The [parsed regressions](../../../Silmaril/Logic/Lem/Indreln/Source/Tests.lean)
 include `tc`, mutual calls, successive blocks, malformed inputs and every
 choice. The [Ott reduction test](../../../Silmaril/Logic/Lem/Indreln/Source/Examples/Tests.lean)
@@ -386,7 +473,8 @@ and checks that the requested pure evaluator fails the coverage criterion.
 lake build --wfail +Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Thms +Silmaril.Logic.Lem.Indreln.Source.Tests +Silmaril.Logic.Lem.Indreln.Source.Examples.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms'
+python3 -B tests/lem/indreln.py
 ```
 
 [declaration]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1072-L1073
@@ -405,3 +493,6 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests'
 [choices]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1162-L1265
 [result-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L70-L77
 [schedule]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L1861-L2036
+[collect-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L434-L447
+[transform-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L2036-L2040
+[out-modes]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/convert_relations.ml#L2077-L2106
