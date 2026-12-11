@@ -367,6 +367,14 @@ theorem Linked.printer (d : Linked t ss) {s l dst kind path xs rep pub}
   Proofs.printer d job
 
 open Elaboration Directives.Linker in
+/-- Every field transition uses the dedicated step and exactly its premises. -/
+theorem Prepared.fieldPolicy (a : Prepared t) {w v : Frame} {s : Scope} {d : Surface.Decl} {pub}
+    (form : Field.IsDirective d.val) :
+    ¬ a.rules.declaration w s d pub v ∧
+    ∀ cs, a.rules.declarationStep w s d pub v cs → Field.Step a.groups t w s d.val pub v cs :=
+  Proofs.fieldPolicy a form
+
+open Elaboration Directives.Linker in
 /-- Invert a field spelling at its actual lexical scope. Publication
 adds no value alias, even when a value has the same spelling. -/
 theorem Linked.fieldAscii (d : Linked t ss) {s l ts path name pub}

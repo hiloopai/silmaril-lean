@@ -597,6 +597,22 @@ public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
   | some _ => simp [foreignSite, rule.1] at foreign
 
 open Directives.Linker in
+public theorem fieldPolicy (a : Prepared t) {w v : Frame} {s : Scope} {d : Surface.Decl} {pub}
+    (form : Field.IsDirective d.val) :
+    ¬ a.rules.declaration w s d pub v ∧
+    ∀ cs, a.rules.declarationStep w s d pub v cs → Field.Step a.groups t w s d.val pub v cs := by
+  have extract (cs) (law : owner a w s d pub v cs) :
+      ∃ xs, cs = some xs ∧ Field.Step a.groups t w s d.val pub v xs := by
+    cases d; cases form <;> exact law
+  constructor
+  · intro h
+    obtain ⟨_, bad, _⟩ := extract _ (direct a h)
+    cases bad
+  · intro cs h
+    obtain ⟨_, eq, law⟩ := extract _ (step a h)
+    exact Option.some.inj eq.symm ▸ law
+
+open Directives.Linker in
 public theorem fieldAscii {ss} (d : Linked t ss) {s l ts path name pub}
     (job : Job.install s ⟨l, .directive (.asciiRep ts .field path name)⟩ pub ∈ d.development.files.jobs) :
     ∃ k, s.visible.fieldAt (components path) = some k ∧ Directives.simpleAscii name ∧ pub = annotateKey k := by
@@ -617,11 +633,11 @@ public theorem fieldRepresentation {ss} (d : Linked t ss) {s l dst path xs rep p
   rw [site.frame_eq] at site
   cases site with
   | external q _ ext => exact ⟨q, rfl, .inl ext⟩
-  | typed q b _ =>
-    change Body w.frag q.sig.scheme at b
-    refine ⟨q, rfl, .inr ⟨_, b.map (first.comp tail).hom, rfl, ?_⟩⟩
+  | typed q b _ _ =>
+    let closed : Body w.frag q.sig.scheme := q.args.formals.close b
+    refine ⟨q, rfl, .inr ⟨_, closed.map (first.comp tail).hom, rfl, ?_⟩⟩
     rw [Core.Term.erase_map]
-    exact Lowers.map (first.comp tail) (good _ (.head _))
+    exact Lowers.map (first.comp tail) (q.args.formals.lowers b (good _ (.head _)))
 
 public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)

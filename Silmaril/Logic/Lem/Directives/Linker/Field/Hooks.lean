@@ -33,7 +33,9 @@ def subject (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scope) (p 
   if free : locked t s.visible p k = false then
     if ok : shape.scheme = sig.scheme ∧ operandsOK .field (arity sig.result) xs rep ∧
         formalsOK s.visible (xs.map variablePattern) then
-      return ⟨k, hk, f, shape, source, sig, scheme, ok.1, ok.2.1, ok.2.2, free⟩
+      match h : inputs shape sig xs with
+      | some args => return ⟨k, hk, f, shape, source, sig, scheme, ok.1, ok.2.1, ok.2.2, args, h, free⟩
+      | none => reject p.root.span "missing field formal grouping"
     else reject p.root.span "invalid field representation operands or selector scheme"
   else reject p.root.span "duplicate field target representation"
 
@@ -58,20 +60,19 @@ def installEmpty {d pub} (h : Step P t w.frame s d.val pub w.frame []) :
 
 def installRep (l : Surface.Span) (dst : Surface.Target) (p : Surface.Path) (xs : List Surface.Name)
     (go : (ps : List String) → RecurKeys w s.visible ps) (on : t == dst) :
-    (rep : Surface.TermRep) → (q : Subject P t s p xs rep) →
+    (rep : Surface.TermRep) → (q : Subject P t s p xs rep) → tokenOnly rep = false →
     Check (CheckedInstallation w s ⟨l, .directive (.termRep dst .field p xs rep)⟩ (annotateKey q.key))
-  | .replacement rhs, q => do
-    let e := template xs rhs
-    let some group := q.shape.at? q.sig.scheme | reject l "missing field grouping"
-    let result := go q.sig.params [] Fin.elim0 (.empty _) e (some q.sig.result) (some group.val)
-    let ⟨b⟩ ← (result.bind (requireType l q.sig.result)).map ULift.up
-    if usesSelector q.selector data hr hd (sig := q.sig.scheme) b.term then
+  | .replacement rhs, q, internal => do
+    let i := q.args.input
+    let result := go q.sig.params i.locals i.ctx q.args.keys rhs (some i.result) (some q.args.group.val)
+    let ⟨b⟩ ← (result.bind (requireType l i.result)).map ULift.up
+    if usesSelector q.selector data hr hd (sig := q.sig.scheme) (q.args.formals.close b.term) then
       reject l "circular field target representation"
     else
       return Installation.step (.id w) hr [b.declPremise]
-        (inc.declarationStep _ _ _ _ _ _ (Or.inr (Step.typed (w := w.frame) q b.term on)))
+        (inc.declarationStep _ _ _ _ _ _ (Or.inr (Step.typed (w := w.frame) q b.term on internal)))
         (by simpa [DeclPremise.Lowered, Checked.declPremise] using b.lowers)
-  | _, _ => reject l "unsupported field representation format"
+  | _, _, _ => reject l "unsupported field representation format"
 
 def install (pub : Publication) (go : (ps : List String) → RecurKeys w s.visible ps) :
     (d : Surface.Decl) → Option (Check (CheckedInstallation w s d pub))
@@ -85,7 +86,8 @@ def install (pub : Publication) (go : (ps : List String) → RecurKeys w s.visib
     if ok : (t == dst) ∧ annotateKey q.key = pub then
       if token : tokenOnly rep then
         return ok.2 ▸ installEmpty inc hr (.external q ok.1 token)
-      return ok.2 ▸ (← installRep inc data hr hd l dst p xs go ok.1 rep q)
+      else
+        return ok.2 ▸ (← installRep inc data hr hd l dst p xs go ok.1 rep q (Bool.eq_false_iff.mpr token))
     else reject l "invalid field representation job"
   | _ => none
 
