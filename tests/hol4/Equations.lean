@@ -1,6 +1,10 @@
 module
 
 import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Observer
+import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Reader
+meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Reader
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
 import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Defs
 meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Observer
 import all Silmaril.Logic.Lem.Shallow.Standard
@@ -14,7 +18,7 @@ open HOL4.FromLem.Datatype.Indexed.Ground.Vine
 open Basic.Lowering.Domains (typeFields)
 open scoped Lem.Shallow
 set_option maxRecDepth 30000
-attribute [local irreducible] specialized Table.rows Table.erase
+attribute [local irreducible] specialized Datatype.Indexed.Vine.original Saved.ids Saved.Reader.patterns Table.rows Table.erase
 
 private def fields {O : TypeOps} {S : Signature O} {Γ : List (Ty O 0)} {A : Ty O 0} :
     Term S Γ A → List String
@@ -85,10 +89,26 @@ private theorem observer_origin {O : TypeOps} (B : Library O) (hv : O v = none) 
     fields (Saved.Observer.negative (Named.library B hv hk)) = observer :=
   watch_origin B hv hk Saved.Observer.bty Saved.Observer.fty
 
+private def signed (b : Bool) : List String :=
+  let x : Table.Tree 0 := if b then Table.call Table.bud (.bool true) else .global Table.fallen
+  "eq" :: expected (Table.call Table.read x) ++ expected (n := 0) (.bool b)
+
+private theorem signed_origin {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none) (b : Bool) :
+    fields (Saved.Reader.signed B hv hk b) = signed b := by cases b <;> lem_rfl
+
+/-- Omit the inner tag in the actual saved HOL selection. The common
+test returns none on an ill-typed mutation and some false on rejection. -/
+private def unsafeRead? : Option Bool :=
+  Lem.ToIsabelle.Variant.Ground.Example.Saved.dropInner? (w := HigherOrder.sw) (v := HigherOrder.tw)
+    (ns := Saved.ids) Saved.Reader.patterns.translate? ["Client", "read"]
+
+private theorem missing_guard : unsafeRead? = some false := by lem_rfl
+
 run_elab do
   for n in [``origin, ``open_law, ``branch_origin, ``observer_origin, ``Saved.generated, ``Saved.missing_reader,
       ``Saved.slice, ``Saved.values_iff, ``Saved.Observer.matched, ``Saved.Observer.transfer, ``Saved.Observer.signed,
-      ``Saved.Observer.witness, ``Datatype.Indexed.Ground.Client.value, ``Cases.determines, ``Cases.incomplete,
+      ``signed_origin, ``missing_guard, ``Saved.Reader.clauses_iff, ``Saved.Reader.generated, ``Saved.Reader.same_claim,
+      ``Saved.Reader.transfer, ``Saved.Reader.holds, ``Saved.Observer.witness, ``Datatype.Indexed.Ground.Client.value, ``Cases.determines, ``Cases.incomplete,
       ``Cases.separate, ``Cases.value, ``Cases.higher_order, ``Named.cases_iff, ``Named.cases_consistent, ``Named.cases_outcomes,
       ``Datatype.Indexed.Ground.Client.Probe.agrees_iff, ``Table.separate, ``Table.missing, ``Table.wrong_flag, ``Named.joint_iff,
       ``Named.checked_outcomes, ``Named.consistent, ``HigherOrder.valid, ``Datatype.Indexed.Ground.Client.Row.rebound_value,
@@ -101,10 +121,14 @@ public def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected the native theorem table")
   unless Saved.bud?.isSome && Saved.fallen?.isSome do
     throw (IO.userError "could not translate the saved ground clients")
+  unless Saved.Reader.read?.isSome && unsafeRead? == some false do
+    throw (IO.userError "incorrect guarded reader")
   for b in [true, false] do
+    unless (Saved.Reader.claim? b b).isSome && (Saved.Reader.claim? b (!b)).isNone do
+      throw (IO.userError "incorrect generated claim")
     unless (Saved.Observer.check? b b).isSome && (Saved.Observer.check? b (!b)).isNone do
       throw (IO.userError "incorrect observer operands")
   let native := ((← IO.FS.readFile file).trimAscii.toString.splitOn "\n").map (·.splitOn " ")
-  unless native == equations ++ [universal] ++ branches ++ [observer] && !native.flatten.contains "unsupported" do
+  unless native == equations ++ [universal] ++ branches ++ [observer, signed true, signed false] && !native.flatten.contains "unsupported" do
     throw (IO.userError "different HOL4 theorem statements")
-  IO.println "Checked three HOL4 definitions, the higher-order law, three reader equations and the observer refutation."
+  IO.println "Checked three HOL4 definitions, the higher-order law, three reader equations, the observer refutation and both signed claims."

@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Client.Thms
+import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Client.Claims
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -77,8 +77,43 @@ theorem rebound : (kernelRoom O).Sat (.mk K) (first B).equation.lower ↔
   Client.Row.rebound_iff std (first B) atBit body (k := ["Iterate","twice"])
     (by lem_rfl) rfl (by intro _ h; cases h)
 
+namespace Instance
+
+open Lem.Datatype.Indexed.Ground.Client (Shape checkInstance? translate? run)
+
+/-- Check the original rank-one definition at the very same key
+as the monomorphic export in the destination. -/
+def poly := lem_files% ["iterate.lem" =>
+"val bits : forall 'a. ('a -> 'a) -> 'a -> 'a
+let bits f x = f (f x)
+"]
+def original := poly.standard .hol (by lem_rfl)
+abbrev sw := original.development.world
+def ids : Lem.Datatype.Indexed.Ground.Client.Names sw.types w.types 0 :=
+  ⟨Fin.elim0, Fin.elim0, .mk fun i => i.elim0⟩
+
+def shape : Shape 0 := .arr (.arr .bool .bool) (.arr .bool .bool)
+
+def specialize? (args : List (Core.Ty 0)) :=
+  checkInstance? ids (translate? ids [] Fin.elim0) ["Iterate", "bits"] args shape
+
+theorem accepted : (specialize? [.bool]).isSome := by lem_rfl
+theorem rejected : (specialize? []).isNone ∧ (specialize? [.nat]).isNone := ⟨by lem_rfl, by lem_rfl⟩
+
+def cert := (specialize? [.bool]).get accepted
+attribute [local irreducible] original cert
+
+include std in
+theorem implementation : (kernelRoom O).Sat (.mk K) (first B).equation.lower ↔
+    HEq (((link B).globals [] (ref 0)).closed (K.restrict (sig B)))
+      ((shape.types ids.maps).back.symm (run sw.runtime (cert.src.ref.term (Γ := Fin.elim0) cert.fits) (fun i => i.elim0))) :=
+  ((Client.Row.step std (first B)).local_iff (by intro _ h; cases h)).trans
+    (Client.instance_iff std cert (r := ref 0) (f := erase) (by lem_rfl)).symm
+
+end Instance
+
 run_elab do
-  for n in [``order_matters, ``chained, ``rebound] do
+  for n in [``order_matters, ``chained, ``rebound, ``Instance.rejected, ``Instance.implementation] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {n}"
