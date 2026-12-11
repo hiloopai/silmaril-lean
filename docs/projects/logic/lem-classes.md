@@ -1186,6 +1186,14 @@ operand order. The rule requires a Boolean comparison polymorphic
 in one argument type. More general overloaded guards can require
 an explicit signature.
 
+For a result carrying an ambiguous tuple, the common expression
+checker needs the plain scheme before specialization.
+`Elaboration.Shape.QualifiedKey` accepts the declared key, or a
+proof that no key was declared and that every valid key for the
+unspecialized carrier is identical. A mismatched declaration blocks
+recovery. The operands still have to justify the grouping of each
+type argument, including the payload.
+
 [The linked lookup theorems](../../../Silmaril/Logic/Lem/Classes/Adapter/Assoc/Thms.lean)
 check the qualified scheme and the grouping at arbitrary type
 arguments. The two exports of the allocated Maybe family determine

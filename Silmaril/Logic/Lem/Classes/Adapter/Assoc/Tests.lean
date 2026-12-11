@@ -69,6 +69,31 @@ private def paddedUse := use.replace "list_assoc_option false" "list_assoc_optio
     !(run t body (tupleUse.replace "[(flat, true)]" "[(nested, true)]")).isOk &&
     !(run t body (tupleUse.replace "[(nested, true)]" "[(flat, true)]")).isOk
 
+-- The key parameter and the payload can specialize at different groups
+-- with equal carriers. Check both result keys and the enclosing pair.
+private def payload := tupleUse ++ "
+val pair : maybe (bool * (bool * bool))
+let pair = list_assoc_option flat [(flat,nested)]
+val triple : maybe (bool * bool * bool)
+let triple = list_assoc_option flat [(flat,flat)]"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  [body, signed "'b"].all fun d =>
+    (run t d payload).isOk &&
+      !(run t d (payload.replace "[(flat,nested)]" "[(flat,flat)]")).isOk &&
+      !(run t d (payload.replace "[(flat,flat)]" "[(flat,nested)]")).isOk &&
+      !(run t d (payload.replace "[(flat,flat)]" "[(flat,true,true,true)]")).isOk
+
+-- Missing evidence for an ambiguous template, and an incompatible
+-- explicit declaration for a clear one, must both stop recovery.
+private def unbound : Scope := {path := ["Caml_typedef"], visible := .mk [] [] []}
+private def ambiguous : Core.Scheme := ⟨0, .prod .bool (.prod .bool .bool)⟩
+private def incompatible := unbound.specify "list_assoc_option" none ⟨[], .bool⟩ none
+  (some ⟨⟨0, .bool⟩, TupleShape.ofClear _ rfl⟩)
+
+example : (Shape.qualifiedKey unbound.visible key ambiguous).isNone := by decide +kernel
+example : (Shape.qualifiedKey incompatible.visible key signature.plain).isNone := by decide +kernel
+
 private def rejected := [
   signed "'a",
   body.replace "(x,y)" "(x,x)",
