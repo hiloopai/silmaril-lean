@@ -10,6 +10,14 @@ namespace Silmaril.Logic.Lem.Indreln.Source
 
 open Elaboration (Check reject operatorApp)
 
+def ordinaryChildren {ban : List String} (go : (e : Surface.Expr) → Check (PLift (Ordinary ban e.val)))
+    (xs : List Surface.Expr) : Check (PLift (∀ e ∈ xs, Ordinary ban e.val)) := do
+  let hs ← Generation.gather fun i => go (xs.get i)
+  return ⟨by
+    intro e he
+    obtain ⟨i, rfl⟩ := List.mem_iff_get.mp he
+    exact (hs i).down⟩
+
 def ordinary (ban : List String) : Nat → (e : Surface.Expr) → Check (PLift (Ordinary ban e.val))
   | 0, e => reject e.span "rule expression depth exhausted"
   | n+1, ⟨span, node⟩ =>
@@ -19,12 +27,17 @@ def ordinary (ban : List String) : Nat → (e : Surface.Expr) → Check (PLift (
       if h : p.root.val ∉ ban then .ok ⟨.ident h⟩
       else reject span ("forbidden relation or generated name " ++ p.root.val)
     | .field e _ => do return ⟨.field (← go e).down⟩
-    | .set xs => do
-      let hs ← Generation.gather fun i => go (xs.get i)
-      return ⟨.set (by
-        intro x hx
-        obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hx
-        exact (hs i).down)⟩
+    | .set xs => do return ⟨.set (← ordinaryChildren go xs).down⟩
+    | .ite cond yes no => do
+      return ⟨.ite (← ordinaryChildren go ([cond, yes, no])).down⟩
+    | .record base fs => do
+      return ⟨.record (← ordinaryChildren go (Tree.record base fs)).down⟩
+    | .letIn binding body => do
+      return ⟨.letIn (← ordinaryChildren go ([binding.body, body])).down⟩
+    | .cases (some scrutinee) arms => do
+      return ⟨.cases (← ordinaryChildren go (Tree.cases scrutinee arms)).down⟩
+    | .comprehension false elem bs pred => do
+      return ⟨.comprehension (← ordinaryChildren go (Tree.comprehension elem bs pred)).down⟩
     | .lit (.bool _) => .ok ⟨.bool⟩
     | .lit (.num ..) => .ok ⟨.num⟩
     | .lit (.str ..) => .ok ⟨.str⟩
