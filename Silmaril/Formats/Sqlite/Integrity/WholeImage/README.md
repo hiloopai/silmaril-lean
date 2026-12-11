@@ -89,7 +89,7 @@ in catalog order. The input must follow schema rowid order, as obtained
 from the same snapshot. Each table travels with its complete assembly.
 The index list and row traversal within each table are unchanged.
 
-| Rooted user tables | Logical order after catalog agreement |
+| Rooted user tables | Default logical order after catalog agreement |
 |---:|---|
 | 0–3 | Reverse catalog order, with the existing index and declaration checks |
 | 4–29 | First hash resize under the profile below |
@@ -133,9 +133,71 @@ can change with order. `issues_phases` gives the exact concatenation of
 all count discrepancies followed by all row groups, matching the
 [pragma phases](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147074).
 
+### Opting into iterative resizing
+
+`inspect`, `scan` and `run` accept a final optional `allocation`
+argument. Omitting it selects the table above, including its refusal
+at 30 tables. For example, with the `WholeImage` namespace open,
+
+```lean
+inspect schema snapshot (some TableOrder.Allocation.success)
+run schema file .full .unlimited limits (some TableOrder.Allocation.success)
+run schema file .quick (.limited 2) limits (some ⟨[31]⟩)
+```
+
+An `Allocation` is a **caller-supplied model of the connection**.
+Each number in `denied` is a total entry count at which a table-hash
+allocation fails. Counts include root 1 and the incoming table. The
+list is consulted only for actual growth attempts. All other requests
+must succeed with the requested number of usable buckets. `.success`
+has an empty denial list. Misstating the schedule can change the message
+at a particular limit. The API cannot infer or authenticate a schedule
+from a snapshot. It assumes a fresh, insertion-only main schema and
+successful allocation of all hash elements, schema loading and pragma
+execution. Larger usable bucket counts, custom connection limits and
+incremental schema mutations are outside this contract.
+
+`TableOrder.orderFor` keeps the same 0–3 path and applies the same
+catalog restrictions above three tables. The expanded branch checks
+SQLite's [schema object limit](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L148622)
+of 10,000,000 including indexes and root 1. Exceeding it returns
+`.unsupported "schema object limit"`. This also keeps the growth
+arithmetic within SQLite's unsigned 32-bit range. There is no additional
+table-count cutoff on this path.
+
+`traverse` folds over the remaining pairs after the initial linear
+list. On the pinned x86-64 build, at total count `n ≥ 5` exceeding
+twice the current bucket count, the requested size is
+`min (3*n) (1024/16)`. The [allocator rule](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L39186)
+uses actual usable bytes divided by bucket size. A denied allocation
+leaves the old traversal intact for insertion. The next insertion
+reevaluates growth. On success, reinsert the global traversal including
+the implicit slot using the new modulus. An equal capped request leaves
+the list untouched. With all requests successful, the second resize at
+30 user tables yields 64 buckets. At 128 the growth condition holds
+again but the capped size is unchanged. Hashing uses unsigned 32-bit
+wrap after adding each byte masked by 0xdf and multiplying by 0x9e3779b1.
+
+The [public theorems](Thms.lean) distinguish order from verdicts.
+
+- `resize_denied` and `resize_capped` give exact no-op states.
+  `traverse_perm`, `orderFor_perm` and `orderFor_binding` preserve
+  the single implicit slot during traversal and all complete user pairs.
+- `orderFor_small` is independent of the schedule. Through 29 tables,
+  if count 5 is not denied, `orderFor_agree` and `materialize_agree`
+  recover the original projection including its refusals.
+  `Checked.trace_agree` gives identical complete traces on success.
+- `inspect_snapshot` identifies the original snapshot.
+  `materialize_perm` gives a permutation of complete table data for
+  two successful projections of that snapshot. `Checked.project_perm`,
+  `Checked.same_total` and `Checked.same_pass` preserve the complete
+  issue multiset, total and pass decision within a profile across
+  completed inspections. Counts still precede row groups. No equality
+  of capped messages across different schedules follows.
+
 ## Reports and limits
 
-`pass_iff` requires a successful scan and the chosen logical predicate.
+For a fixed allocation argument, `pass_iff` requires a successful scan and the chosen logical predicate.
 `full_implies_quick` works across budgets. `recover` reconstructs every
 mode and budget from unlimited full, including stops. `recap` applies only
 within a profile and orders effective limits. Quick projection precedes
@@ -197,10 +259,28 @@ four-table indexed controls cover roots moved by SQLite VACUUM and two
 count errors followed by mode-specific row errors. For the 12 admitted
 images the suite checks 162 exact observations at zero, every positive
 limit through one beyond the total, and unlimited. It also compares the
-default SQL rows with budget zero. Both 30-table images stop even at
+default SQL rows with budget zero. On the default path both 30-table images stop even at
 limit 1. Their SQLite rows are checked separately. Additional stops
 cover two indexes on one table, non-ASCII names, spelling disagreement,
 shared ownership, a view and exhausted page limits.
+
+The iterative controls cover 24 admitted images and six refusals.
+They compare 560 ordered observations with the unchanged shell, including
+clean and multiple-error pairs at 3/4/5, 29/30/31, 127/128/129 and
+257 tables. They check both EXPLAIN vectors, catalog claims and
+name/root bindings, mapped index counts and moved roots. Limits include
+the default, zero, 99/100/101 on large traces, saturation and unlimited.
+
+A C compiler builds an isolated [test observer](../../../../../tests/formats/sqlite-whole-image/resize.c)
+in the temporary directory. It uses the pinned library's benign
+allocation hook during read-only loading of table-only controls.
+Another 128 comparisons cover measured allocation sizes, denied attempts
+and retries on identical bytes. At four tables the first error changes
+from `a.v` to `d.v` when the 240-byte request fails. At five the retry
+uses 288 bytes. At 30 tables a failed 1,024-byte request retains 15
+buckets. At 31 a successful retry yields 64 buckets with a different
+order from an immediate success. This test hook is confined to the
+observer process.
 
 ## A leading view can suppress a root diagnostic
 

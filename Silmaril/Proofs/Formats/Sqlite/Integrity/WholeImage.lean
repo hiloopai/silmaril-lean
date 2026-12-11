@@ -95,7 +95,8 @@ theorem index_projection {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data :
       exact List.mapM_eq_some_iff_forall₂.mp hkeys
     · contradiction
 
-theorem view_pass (c : Checked schema file limits) (p : Profile) (b : Report.Budget) :
+theorem view_pass {allocation : Option TableOrder.Allocation}
+    (c : Checked schema file limits allocation) (p : Profile) (b : Report.Budget) :
     Report.observe p b c.trace = ⟨[], 0⟩ ↔ Logical p schema c.tables := by
   have empty : Report.observe p b c.trace = ⟨[], 0⟩ ↔ Report.project p c.trace = [] := by
     cases b <;> simp [Report.observe, Report.View.cap, Nat.ne_of_gt (Report.effective_pos _)]
@@ -105,32 +106,32 @@ theorem view_pass (c : Checked schema file limits) (p : Profile) (b : Report.Bud
   | full => exact c.full
 
 theorem pass_iff (schema : Report.Schema) (file : Bytes) (limits : BTree.Wire.Tree.Limits)
-    (p : Profile) (b : Report.Budget) :
-    run schema file p b limits = .ok ⟨[], 0⟩ ↔
-      ∃ c, scan schema file limits = .ok c ∧ Logical p schema c.tables := by
+    (p : Profile) (b : Report.Budget) (allocation : Option TableOrder.Allocation := none) :
+    run schema file p b limits allocation = .ok ⟨[], 0⟩ ↔
+      ∃ c, scan schema file limits allocation = .ok c ∧ Logical p schema c.tables := by
   unfold run
-  cases scan schema file limits <;> simp [Except.map, view_pass]
+  cases scan schema file limits allocation <;> simp [Except.map, view_pass]
 
 open BTree.Wire.Tree (Assembly)
 open WholeImage.TableOrder
 
-private theorem insert_perm (xs : List (Option Pair)) (x : Option Pair) :
-    (TableOrder.insert xs x).Perm (x :: xs) := by
-  unfold TableOrder.insert
+theorem insert_perm (size : Nat) (xs : List (Option Pair)) (x : Option Pair) :
+    (insertAt size xs x).Perm (x :: xs) := by
+  unfold insertAt
   dsimp only
   exact List.perm_middle.trans (by rw [List.take_append_drop])
 
-private theorem fold_perm (xs acc : List (Option Pair)) :
-    (xs.foldl TableOrder.insert acc).Perm (acc ++ xs) := by
+theorem fold_perm (size : Nat) (xs acc : List (Option Pair)) :
+    (xs.foldl (insertAt size) acc).Perm (acc ++ xs) := by
   induction xs generalizing acc with
   | nil => simp
   | cons x xs ih =>
     rw [List.foldl_cons]
-    exact (ih _).trans (((insert_perm acc x).append_right xs).trans List.perm_middle.symm)
+    exact (ih _).trans (((insert_perm size acc x).append_right xs).trans List.perm_middle.symm)
 
 private theorem resize_perm (ts : List Pair) :
     ((firstResize ts).filterMap id).Perm ts := by
-  have h := (fold_perm ((ts.take 3).reverse.map some ++ [none] ++ (ts.drop 3).map some) []).filterMap id
+  have h := (fold_perm 15 ((ts.take 3).reverse.map some ++ [none] ++ (ts.drop 3).map some) []).filterMap id
   change ((firstResize ts).filterMap id).Perm _ at h
   simp only [List.nil_append, List.filterMap_append, List.filterMap_map, Function.comp_def,
     List.filterMap_some, List.filterMap_cons, List.filterMap_nil, id_eq, List.append_nil] at h
@@ -165,7 +166,7 @@ theorem issues_phases {ts : List Report.TableData} {trace : List Report.Issue}
     rw [hg] at h
     exact ⟨gs, rfl, (Except.ok.inj h).symm⟩
 
-private theorem mapM_perm {α β : Type} (f : α → Except Stop β) {xs ys : List α}
+theorem mapM_perm {α β ε : Type} (f : α → Except ε β) {xs ys : List α}
     (hp : xs.Perm ys) {vs : List β} (h : xs.mapM f = .ok vs) :
     ∃ ws, ys.mapM f = .ok ws ∧ vs.Perm ws := by
   induction hp generalizing vs with

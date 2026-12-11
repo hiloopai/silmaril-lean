@@ -7,7 +7,7 @@ open Silmaril.Formats Silmaril.Formats.Sqlite
 open Silmaril.Formats.Sqlite.Integrity
 
 private def orderNames : List String :=
-  ["b", "c", "d", "e", "Mix_38", "café"] ++ (List.range 30).map (fun n => s!"T_{n}")
+  ["b", "c", "d", "e", "Mix_38", "Mix_0", "café"] ++ (List.range 257).map (fun n => s!"T_{n}")
 
 private def schema : Report.Schema where
   interp := fun
@@ -43,13 +43,15 @@ private def reason : WholeImage.Stop → String
 
 private def views (trace : List Report.Issue) (p : Profile) : Lean.Json :=
   let n := (Report.project p trace).length
-  let caps := (List.range (n + 2)).map fun k => (toString k, Report.Budget.limited k)
+  let limits := if n ≤ 31 then List.range (n + 2)
+    else [0, 1, 2, 3, 4, 29, 30, 31, 99, 100, 101, n - 1, n, n + 1]
+  let caps := limits.map fun k => (toString k, Report.Budget.limited k)
   Lean.Json.mkObj ((("all", .unlimited) :: caps).map fun (name, b) =>
     let v := Report.observe p b trace
     (name, Lean.Json.mkObj [("rows", Lean.toJson v.rows), ("total", Lean.toJson v.total),
       ("truncated", Lean.toJson v.truncated)]))
 
-private def checkSnapshot (file : Bytes) : Lean.Json :=
+private def checkSnapshot (file : Bytes) (allocation : Option WholeImage.TableOrder.Allocation) : Lean.Json :=
   match WholeImage.read file with
   | .error why => Lean.Json.mkObj [("physicalStop", Lean.toJson (reason why))]
   | .ok s =>
@@ -63,17 +65,25 @@ private def checkSnapshot (file : Bytes) : Lean.Json :=
       ("overflow", Lean.toJson (s.claims.chains.flatMap (·.pages)).length),
       ("indexInterior", Lean.toJson (interiors.map (·.header.cellCount)).sum),
       ("indexRecords", Lean.toJson (indexes.map fun a => a.entries.length).sum)]
-    match WholeImage.inspect schema s with
+    match WholeImage.inspect schema s allocation with
     | .error why =>
       let stable := [Profile.quick, .full].all fun p =>
         [Report.Budget.limited 1, .unlimited].all fun b =>
-          WholeImage.run schema file p b == .error why
+          WholeImage.run schema file p b {} allocation == .error why
       let message := if stable then reason why else "lost logical stop"
       Lean.Json.mkObj (("logicalStop", Lean.toJson message) :: physical)
     | .ok c =>
-      if (WholeImage.run schema file .full (.limited 1)).toOption != some (Report.observe .full (.limited 1) c.trace)
+      let modeled := match allocation with
+        | none => []
+        | some a =>
+          let items := (WholeImage.catalogItems schema s.forest.objects).toOption.getD []
+          let t := WholeImage.TableOrder.traverse a (WholeImage.TableOrder.pairs items)
+          [("buckets", Lean.toJson t.size),
+           ("slots", Lean.toJson (t.slots.map fun slot => (slot.map (·.2.root)).getD 1))]
+      if (WholeImage.run schema file .full (.limited 1) {} allocation).toOption !=
+          some (Report.observe .full (.limited 1) c.trace)
       then Lean.Json.mkObj [("logicalStop", Lean.toJson "run disagrees with snapshot")]
-      else Lean.Json.mkObj (physical ++ [
+      else Lean.Json.mkObj (physical ++ modeled ++ [
         ("bindings", Lean.toJson (c.tables.flatMap fun t =>
           (t.spec.name, t.claim.root) :: t.indexes.map (fun i => (i.spec.name, i.claim.root)))),
         ("quick_check", views c.trace .quick), ("integrity_check", views c.trace .full)])
@@ -167,9 +177,15 @@ public def main (args : List String) : IO Unit := do
     let result ← IO.ofExcept (mapControl ⟨← IO.FS.readBinFile path⟩)
     IO.println result.compress
     return
-  let [path] := args | throw (IO.userError "expected a closed database fixture")
+  let (path, allocation) ← match args with
+    | [path] => pure (path, none)
+    | ["--allocation", count, path] => do
+      let some n := count.toNat? | throw (IO.userError "expected a denial count, or zero for success")
+      let a : WholeImage.TableOrder.Allocation := if n == 0 then .success else ⟨[n]⟩
+      pure (path, some a)
+    | _ => throw (IO.userError "expected a closed database fixture")
   let file : Bytes := ⟨← IO.FS.readBinFile path⟩
-  match WholeImage.run schema file .full .unlimited {maxPages := 0} with
+  match WholeImage.run schema file .full .unlimited {maxPages := 0} allocation with
   | .error (.tree 1 (.limit .pageLimit)) => pure ()
   | _ => throw (IO.userError "expected a page limit stop")
-  IO.println (checkSnapshot file).compress
+  IO.println (checkSnapshot file allocation).compress
