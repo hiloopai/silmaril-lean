@@ -1,18 +1,139 @@
 # HOL in Lean
 
-Use [`Silmaril.Logic.HOLLight`](../../Silmaril/Logic/HOLLight.lean) for the HOL
-institution, schematic polymorphism and the shallow Lean embedding. A checked
-HOL term denotes a Lean value. A **quotation** builds checked syntax for a
-Lean expression and proves that both have the same value in every environment.
+[`Silmaril.Logic.HOLLight`](../../Silmaril/Logic/HOLLight.lean) supplies
+a sequent calculus and standard models in Lean. A checked term denotes a Lean
+value. A quotation builds typed syntax and proves agreement with a given
+Lean expression. [Sorted HOL](#sorted-hol-and-lem) is a separate calculus
+used by the HOL4 embedding.
 
-| Entry point | Use |
-| --- | --- |
-| [`HOLLight.Shallow.Defs`](../../Silmaril/Logic/HOLLight/Shallow/Defs.lean) and [`Thms`](../../Silmaril/Logic/HOLLight/Shallow/Thms.lean) | Write shallow expressions, quote them and interpret open terms |
-| [`Institution.Metatheory.HOL`](../../Silmaril/Logic/Institution/Metatheory/HOL.lean) | Interpret sequents, extend signatures and transport soundness |
-| [`Consequence.HOL.Standard.Thms`](../../Silmaril/Logic/Consequence/HOL/Standard/Thms.lean) and [`Examples`](../../Silmaril/Logic/Consequence/HOL/Standard/Examples.lean) | Use quotations as propositions and construct models and countermodels |
-| [`Logic.HOL`](../../Silmaril/Logic/HOL.lean) | Work in the separate sorted, intrinsically scoped calculus with pointed carriers and predicate erasure |
-| [Isabelle/X dialects](logic/isabelle-dialects.md#native-logics-and-abstract-constructions) | Recover HOL sequent consequence by fixing the HOL presentation or requiring its declarations in a model |
-| [Lem to HOL](logic/lem-targets.md) | Compile a linked assertion to a HOL sequent, interpret it in Lean and borrow proofs |
+* For a proof in Lean, start with [shallow formulas](#write-a-shallow-formula),
+  [quotation](#interpret-and-quote) and [model assumptions](#what-a-standard-model-assumes).
+* For a Lem program, see [what transfers](#what-transfers-from-lem) and
+  [how to compile a link](logic/lem-link-equations.md).
+* For changes of logic, see [signature extensions](#sequents-and-signature-extensions),
+  [Isabelle/Pure](logic/isabelle-institutions.md) and [Isabelle/X](logic/isabelle-dialects.md).
+
+## What transfers from Lem?
+
+**All three translations preserve and reflect semantic consequence for any
+checked Lem development.** The target models are coherent families. One
+interpretation supplies the symbol values and nominal carriers for every
+component. Each sentence retains its own binding of slots to symbols and
+type arguments. Satisfaction ranges over every assignment of small pointed
+types and every local environment, including for polymorphic goals.
+
+| Target | Compiler in `Lem.Development.Target` | Comorphism in `Lem.Development` |
+| --- | --- | --- |
+| [Internal HOL](logic/lem-targets.md) | `compileHOL` emits sequents. `holds_shallow_iff` reads them in the induced standard models in Lean. | `toHOL` |
+| [HOL4](logic/logic-hol4.md#composing-the-lem-and-hol4-institutions) | `compileHOL4` emits typed sentences using a vocabulary supply `V`, by default `HOL4.FromLem.Family.generated`. | `toHOL4 V` |
+| [Isabelle/HOL](logic/lem-isabelle.md) | `compileIsabelle` closes `Trueprop` judgments with Pure binders. | `toIsabelle` |
+
+The [compilers](../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean)
+take an `Elaboration.Build`, such as `d.development` from a
+[Standard link](logic/lem-standard.md). The `_eq` theorems identify their
+two output lists with the institutional translations. The `_correct`
+theorems validate ordinary defining equations at the designated runtime.
+Selected claims stay in the goal list and may be false.
+`Target.goal_iff` compares each goal with its Core obligation on the
+reduct to its declaration site. To transfer Lean proofs of the whole
+list at runtime, use
+[`lem_targets`](logic/lem-shallow.md#read-an-imported-definition-and-prove-the-whole-link).
+
+For consequence, `linked b P C` starts from the import contract `C` and
+checks primitive installations according to `P`. A
+[comorphism](../../Silmaril/Logic/Lem/Development/Targets/Instances.lean)
+translates sentences forward and reduces models back. Both operations
+commute with development embeddings. A target model satisfies the
+translation exactly when its reduct satisfies the source sentence.
+**Every admitted Lem model also expands**, so a Lem countermodel transfers too.
+
+For instance, compare two translations of the same build. Take any goal
+`q` from `b.obligations` and any set `ps` of premises in the final fragment.
+
+```lean
+module
+import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
+
+open Silmaril.Logic.Lem Development
+
+example {t reg w fs} (b : Elaboration.Build t reg w fs)
+    (P : InstallPolicy) (C : Contract w.frag)
+    (ps : Set (Core.Sentence b.world.frag)) (q : Elaboration.Obligation b.world) :
+    let S := linked b P C
+    (hol.I.obj S).Entails (ToHOL.sentence '' ps) (ToHOL.sentence q.sentence) ↔
+    (isabelle.I.obj S).Entails (ToIsabelle.translate '' ps) (ToIsabelle.translate q.sentence) := by
+  intro S
+  exact (hol_entails S ps q.sentence).symm.trans (isabelle_entails S ps q.sentence)
+```
+
+Use `hol4_entails S ps q.sentence V` for the third target.
+[Separate links](logic/lem-cross-target.md) with different backend
+directives can select different definitions.
+
+### Composing translations and histories
+
+* [`EquationCompiler.post`](../../Silmaril/Logic/Lem/Development/Targets/Equations/Defs.lean)
+  transports equality through a further comorphism. Examples include
+  HOL4 to sorted HOL and HOL sequents to Isabelle/HOL. Model expansion
+  composes when both stages have it.
+* [`EquationCompiler.solves_iff`](../../Silmaril/Logic/Lem/Development/Targets/Equations/Thms.lean)
+  says that the equations determine the source reduct by evaluating
+  definitions from the primitive inputs. `solves_append` checks the
+  prefix on the reduct and the suffix in the final model. By
+  `entails_iff`, the conclusion must hold in **every** ambient model
+  with permitted inputs satisfying the equations and all translated
+  premises. In the [regression](../../Silmaril/Logic/Lem/Development/Targets/Equations/Tests.lean),
+  omitting one equation lets a model pass a Boolean instance and
+  refute the polymorphic goal at `Unit`.
+* [`goal_source_iff` and `definition_source_iff`](logic/lem-link-equations.md#compare-the-output-to-source-expressions)
+  compare the output to a lexical source tree emitting the checked term.
+  They require standard data and list operations and realization of the
+  extended forms used. For consequence, justify those meanings throughout
+  the model class. Re-evaluating an adapter's own code supplies no
+  independent specification. The
+  [conditional counterexample](../../Silmaril/Logic/Lem/Development/Targets/Equations/Source/Tests.lean)
+  shows why the primitive laws matter.
+* [`Standard.Denotation.admitted_iff`](logic/lem-standard.md#replace-history-equations-with-source-meanings)
+  replaces selected definition equations by source clauses under their
+  local laws. Keep every uncovered equation and all primitive policies.
+  `complete_iff` removes the equation check when the clauses cover
+  every emitted key. Recursive installations need their own
+  [solution laws](logic/lem-link-equations.md#validate-installations-in-the-final-target-model).
+
+### What requires a separate proof?
+
+**Existence.** `runtime_exists` supplies a model of the equations with
+the runtime inputs. For a chosen contract and policy, `expands_iff`
+gives an admitted expansion of an input table exactly when that table
+is permitted. An empty model class entails every goal.
+
+**Proof.** A [checked target derivation](../../Silmaril/Logic/Lem/Development/Targets/Certificates.lean)
+yields Lem consequence by soundness after its assumptions are justified.
+To borrow extra axioms, `cover_inputs_iff` requires a simultaneous expansion
+satisfying them all for each permitted input satisfying the reduced premises.
+These results give no general procedure for deriving a semantically valid goal.
+
+**One native theory.** In the [repeated-slot test](../../Silmaril/Logic/Lem/ToHOL/Examples.lean)
+two slots refer to one Lem Boolean. They agree in every induced model.
+An unrestricted HOL model sets one to true and the other to false.
+Expansion can fail too. Lem can distinguish
+[two default points](../../Silmaril/Logic/Lem/ToIsabelle/Examples.lean)
+on the same carrier. A polymorphic constant taking only that carrier
+as its type argument cannot represent both results.
+
+A general native export theorem is open. One route is a comorphism
+from a representable fragment to native presentations. Allocate shared
+names in one legal signature, check carrier and primitive agreement on
+overlaps, and derive the defined values from the equations. Prove
+evaluation commutes with reduct and each admitted source model has a
+joint realization at all required instances. For consequence alone,
+[agreement on all sentences of the fragment](../../Silmaril/Logic/Institution/Faithful.lean)
+suffices in place of exact model recovery. The
+[joint model criteria](logic/lem-emitted.md#joint-models-and-signature-reducts)
+and [checked ground specializations](logic/isabelle-hol.md#opt-in-finite-ground-specialization)
+address parts of this problem. Finite observations alone do not cover
+a universal schema. [Checking emitted terms](logic/lem-emitted.md) and
+replaying particular proofs leave correctness of the stock printers open.
 
 ## Write a shallow formula
 
@@ -113,12 +234,11 @@ the initial signature in every universe. `Model.models_classical` proves the
 explicit eta, selection and infinity axioms in **every** such full-function
 model. For infinity the witness is successor on lifted naturals.
 `defaultModel S` expands the initial model with unit-valued type operators and
-arbitrary constant instances. `classical_consistent_over` uses this witness at
-universe zero to rule out a hypothesis-free derivation of falsity over any
-bare signature. These are relative consistency results in classical Lean.
-The [kernel examples](../../Silmaril/Logic/HOLLight/Examples.lean) also show
-a derivation of excluded middle, free-variable collisions and interpretations
-at two universes.
+arbitrary constant instances.
+[`classical_consistent_over`](../../Silmaril/Logic/Consequence/HOL/Standard/Thms.lean)
+uses this witness at universe zero to rule out a hypothesis-free derivation
+of falsity over any bare signature. This is consistency relative to
+classical Lean.
 
 For additional laws, supply an interpretation and prove `Models M Δ`. In the
 [polymorphic example](../../Silmaril/Logic/Consequence/HOL/Standard/Examples.lean),
@@ -129,12 +249,13 @@ from the declaration alone.
 
 ## Sequents and signature extensions
 
-The [logic graph](logic-graph.md) uses `Metatheory.HOL.inst` at
-`logic.institution.metatheory.hol.institution`. Its models form a discrete
-category. `sat_iff_shallow` identifies satisfaction of `H ⊢ p` with
+In [`Metatheory.HOL.inst`](../../Silmaril/Logic/Institution/Metatheory/HOL.lean),
+models form a discrete category. `sat_iff_shallow` reads `H ⊢ p` as
 `Seq.shallow`. At **each** valuation, truth of every member of `H` must imply
-truth of `p` there. `logic_sound_shallow` assumes institutional derivability
-from a set of sequents and satisfaction of those sequents in the given model.
+truth of `p` there. `logic_sound_shallow` gives this result from
+`Derivable S Γ (H ⊢ p)` in any model satisfying the premise sequents `Γ`.
+The calculus can reuse a sequent in `Γ` as is. Only hypothesis-free
+sequents in `Γ` supply object axioms to a kernel derivation.
 
 At the proposition level, `HOLProp.ofQuote` enters the existing
 [consequence systems](logic/consequence.md#hol-hol). `meaning_ofQuote` gives truth
@@ -148,11 +269,9 @@ positions. `mapQuote` and `denote_reduct` preserve open-term values.
 `Model.expand` keeps the total type interpretation and chooses inhabitants for
 new constants. Its reduct is exactly the original model. Hence
 `entails_map_iff` preserves and reflects semantic consequence on old
-sequents. Imposing new axioms or prescribing new interpretations requires a
-separate expansion argument to retain reflection. For theories presented by
-axioms, [`LogicalSystem.onPresentations_sound`](../../Silmaril/Logic/Institution/Specification/Logic/Thms.lean)
-lifts soundness to the restricted model classes. Showing that one of these
-classes is inhabited remains a separate obligation.
+sequents. [`LogicalSystem.onPresentations_sound`](../../Silmaril/Logic/Institution/Specification/Logic/Thms.lean)
+lifts soundness to theories. New axioms can exclude old countermodels
+and destroy reflection.
 
 ## Sorted HOL and Lem
 
@@ -163,27 +282,10 @@ typing must be unique. `Intrinsic.entails_iff_value` reads an open sequent
 as an implication at each free and bound assignment. `Intrinsic.Proves.sound_value`
 and `Intrinsic.EqTm.sound_value` transfer checked certificates to Lean.
 
-The following client recovers the interpreted value of **any** lowered Lem
-core term under the induced models.
-
-```lean
-module
-
-public import Silmaril.Logic.HOL.Intrinsic
-public import Silmaril.Logic.Lem.Core.ToHOL.Thms
-
-open Silmaril.Logic Silmaril.Logic.Lem.Core
-
-example {tm : TypeModel} {F : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n}
-    (M : Model F) (δ : TyEnv n) (ν : @HOL.FreeEnv _ (ToHOL.families F δ))
-    (t : Term F Γ a) (ρ : Env δ Γ) :
-    letI := ToHOL.families F δ
-    letI := ToHOL.primitives M δ
-    (ToHOL.checked t).typing.value ν (ToHOL.env F δ ρ) = ToHOL.encode F δ a (t.eval M δ ρ) := by
-  letI := ToHOL.families F δ
-  letI := ToHOL.primitives M δ
-  exact ((ToHOL.checked t).eval_iff_value ν _ _).mp ((ToHOL.eval_iff M δ ν t ρ _).mpr rfl)
-```
+[`Lem.Core.ToHOL.eval_iff`](../../Silmaril/Logic/Lem/Core/ToHOL/Thms.lean)
+identifies the unique value of every lowered Core term with the encoding
+of its Lean value. Here `entails_iff` compares **open** sequents in the
+same context, at one type assignment in the induced model.
 
 The [sorted model](../../Silmaril/Logic/HOL/Semantics.lean) uses small
 pointed carriers, a designated default for selection without a witness, and
@@ -217,10 +319,8 @@ the kernels and translation of arbitrary sorted terms open.
   constructs a predicate subtype given a witness, with abstraction and
   representation laws. The kernel has no general type-definition rule.
 
-The results concern the internal calculi. A source-language lowering needs
-a correspondence proof and model obligations for its extra declarations.
-No completeness theorem for full-function models, executable proof-certificate
-checker or equivalence with an external prover's implementation is claimed.
+The results concern the internal calculi. Soundness gives no completeness
+theorem for full-function models or equivalence with a prover implementation.
 
 ## Build and references
 
@@ -228,7 +328,8 @@ checker or equivalence with an external prover's implementation is claimed.
 lake build --wfail +Silmaril.Logic.Consequence.HOL.Standard.Examples \
   +Silmaril.Logic.HOLLight +Silmaril.Logic.HOLLight.TypeDefinition.Thms \
   +Silmaril.Logic.HOL.Intrinsic +Silmaril.Logic.Lem.Core.ToHOL.Thms \
-  +Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.Logic.Consequence.Concrete.Thms
+  +Silmaril.Logic.Lem.ToHOL.Examples +Silmaril.Logic.Consequence.Concrete.Thms \
+  +Silmaril.Logic.Lem.Development.Targets.Equations.Tests
 ```
 
 The primitive-rule and object-axiom references are HOL Light's

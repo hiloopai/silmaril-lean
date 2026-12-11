@@ -1,10 +1,22 @@
 # Isabelle/HOL object logic and Lem library primitives
 
-The [native theory](../../../Silmaril/Logic/Isabelle/HOL/Native/Defs.lean)
-interprets Isabelle object operations in the shared HOL term language.
-The [Boolean compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Inline.lean)
-uses these terms to eliminate resolved Lem primitives. Its output can
-be proved in the initial HOL signature, which has no user constants.
+For [a whole linked program](lem-isabelle.md), the general compiler keeps
+each Lem reference in a typed slot. This guide explains how to replace
+slots by Isabelle/HOL operations and prove that the values agree.
+Here `Native` denotes Silmaril's [object theory](#what-the-theory-presents)
+over the shared HOL terms. External checks use Isabelle2026.
+
+* [Derive a Boolean judgment](#a-parsed-boolean-proof) or
+  [write it in Lean](#write-a-checked-object-judgment).
+* Interpret [equality and products](#equality-and-products),
+  [functions](#function-equality-in-a-linked-definition) or
+  [options and maps](#optional-results-and-partial-maps).
+* Transport [regular](#simultaneous-regular-datatypes) or
+  [indexed](#simultaneous-indexed-datatypes) datatypes. For indexed groups,
+  see [finite specialization](#opt-in-finite-ground-specialization),
+  [guarded matches](#check-a-saved-pattern-match) and
+  [uniform matches](#uniform-matches-above-a-closed-recursive-core).
+* Compare [emitted kernel terms](lem-emitted.md) or [reproduce the checks](#reproduce-the-checks).
 
 ## A parsed Boolean proof
 
@@ -15,8 +27,9 @@ assert equality_use : by_eq true (not false)
 ```
 
 [The Lean example](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Example.lean)
-compiles the open function body. The two innermost variables become
-free HOL names 0 for `q` and 1 for `p`. The canonical keys are
+uses the [Boolean compiler](../../../Silmaril/Logic/Lem/ToIsabelle/Boolean/Inline.lean)
+on the open body. Its output needs no user constants. The two innermost
+variables become free HOL names 0 for `q` and 1 for `p`. The keys are
 `["Bool", "<->"]` and `["Bool", "-->"]`. The resulting judgment is
 `Trueprop ((p = q) ⟶ (p ⟶ q))`.
 
@@ -44,32 +57,29 @@ file is a separate executable check.
 
 ## Write a checked object judgment
 
-The [Isabelle quotation interface](isabelle-quotations.md) accepts typed
-binders and named variables. For example,
-`isa%[S; p :: bool := 1, q :: bool := 0 | Trueprop (p = q ⟶ p ⟶ q)]`
-builds the same certificate as `transport` below. The individual
-constructors remain useful when composing existing certificates.
+Use [`isa_deep%`](isabelle-quotations.md) for the same judgment as
+typed syntax. The quoted names below refer to the two free variables
+of the proof tree.
 
 ```lean
 module
+import Silmaril.Logic.Isabelle.HOL.Quotation.Thms
 import Silmaril.Logic.Isabelle.HOL.Native.Derivation
 
-open Silmaril.Logic
-open scoped Silmaril.Logic.Isabelle.HOL.Native Silmaril.Logic.Isabelle.HOL.Shallow
+open Silmaril.Logic Silmaril.Logic.Isabelle
+open scoped Silmaril.Logic.Isabelle.HOL.Quotation
 
-noncomputable def transport (S : Institution.Metatheory.HolSig) :=
-  let wf : HOLLight.Ty.bool.WellFormed S.sig.tyOps := trivial
-  let p := HOLLight.Shallow.Quote.fvar.{0} (sig := S.sig) (Γ := []) 1 wf
-  let q := HOLLight.Shallow.Quote.fvar.{0} (sig := S.sig) (Γ := []) 0 wf
-  isa_prop% ((p =ᵢ q) ⟶ᵢ (p ⟶ᵢ q))
+def transport (S : Institution.Metatheory.HolSig) : Pure.Sentence S :=
+  isa_deep%[S; p :: bool := 1, q :: bool := 0 | Trueprop (p = q ⟶ p ⟶ q)]
 
 example (S : Institution.Metatheory.HolSig) :
-    Isabelle.Derivation.Proof (Isabelle.HOL.Native.theory.obj S) ∅ [] [] (transport S).formula :=
-  Isabelle.HOL.Native.transport Isabelle.HOL.Native.includes (S := S)
+    Derivation.Proof (HOL.Native.theory.obj S) ∅ [] [] (transport S).val :=
+  HOL.Native.transport HOL.Native.includes (S := S)
     (HOLLight.HasType.fvar 1 (A := .bool) trivial) (HOLLight.HasType.fvar 0 (A := .bool) trivial)
 ```
 
-The scoped `⟶ᵢ` builds a HOL Boolean. `⟹ᵢ` builds a Pure implication.
+When composing [quotations](lem-isabelle.md#use-the-shallow-api),
+`⟶ᵢ` builds a HOL Boolean. `⟹ᵢ` builds a Pure implication.
 `isa_forall%` and `isa_exists%` bind the nearest object index in a
 Boolean quotation. `isa_all%` binds an index in a Pure quotation.
 `Native.atomize_all` proves the pointwise correspondence under Trueprop.
@@ -98,7 +108,7 @@ False, Not and disjunction. `⟷` abbreviates equality at type bool.
   Hilbert selection. No equality between `THE` and `SOME` on
   non-unique predicates is needed.
 
-`Native.theory` joins the [four schemas](isabelle-institutions.md) with
+[`Native.theory`](../../../Silmaril/Logic/Isabelle/HOL/Native/Defs.lean) joins the [four schemas](isabelle-institutions.md) with
 Pure universal closures of eta-expanded `ext`, `the_eq_trivial`,
 `True_or_False` and [`someI` from Hilbert_Choice.thy][choice].
 Each has a [typed quotation](../../../Silmaril/Logic/Isabelle/HOL/Native/Rules.lean).
@@ -581,6 +591,7 @@ supplies the final constructor equations. A name in a different module
 or a permutation of the tags cannot justify these imports.
 
 ```lean
+module
 import Silmaril.Logic.Lem.ToIsabelle.Maybe.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 
@@ -591,11 +602,6 @@ def optionImports {ss} (d : Standard.Linked .isabelle ss) :=
 
 def orderingImports {ss} (d : Standard.Linked .isabelle ss) :=
   Variant.exports? d Basic.Order.schema
-
-#check Maybe.installed_some
-#check Maybe.Parsed.bind
-#check Basic.Order.cases_eq
-#check Variant.slot_iff
 ```
 
 For a result `some g`, `g.property.layout` realizes the group in the
@@ -634,9 +640,9 @@ arguments.
 For a different development, the [generic operation laws][option-coordinates]
 require the corresponding branch equations. In particular, checking the
 ordering schema does **not** verify a user definition of `ordering_cases`.
-Check its body and dependencies before using `cases_eq`. The constructor
-lookup does not decode Isabelle terms, verify arbitrary printer overrides
-or establish that every emitted assertion matches its source.
+Check its body and dependencies before using `cases_eq`. For actual kernel terms, see the
+[58 obligations of the Maybe link](lem-emitted.md#all-58-obligations-in-the-kernel)
+and the [joint model checks](lem-emitted.md#joint-models-and-signature-reducts).
 
 [variants]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Thms.lean
 [variant-slots]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Slots.lean
@@ -647,7 +653,49 @@ or establish that every emitted assertion matches its source.
 [order-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L123
 [represented]: ../../../Silmaril/Logic/Lem/ToIsabelle/Comparison.lean
 
-### Simultaneous regular datatypes
+### Unique description
+
+[`Maybe.installed_eval`][maybe-native] uses a realized declaration and
+canonical symbol lookup. Its target term represents the set of unique
+witnesses. This set is empty when there are no witnesses or several.
+For a proper embedding of the input type, the predicate must agree on
+the image and every target witness must be in that image. A bijection
+discharges the second condition. `Maybe.extra_witness` shows why
+agreement alone fails for the constantly true predicates on unit and
+bool. No search or decidable equality on the payload type is required.
+
+### Linked map operations
+
+[`Maps.table`][map-native] represents a partial function by its graph.
+The key representation is a bijection and the value representation an
+injection, chosen per type assignment. `table_injective` also lets
+`Basic.equal_eval` compare entire maps extensionally.
+
+[`Client.lookup_realized`][collection-client] supplies the actual option
+codec and realization from a Standard job check. `Maps.lookup_eval`
+identifies the result of the resolved export after applying its dictionary
+and decoding the option. `Maps.union_eval` takes the checked installation
+and canonical key of the export directly in any Standard Isabelle link.
+Both proofs compare values pointwise using the operand evaluations.
+
+### Independent Isabelle check
+
+With [Lem at the pinned revision][maybe-lem] and Isabelle2026 on PATH, run
+
+```sh
+sh tests/isabelle/lem-options/replay.sh /path/to/lem
+```
+
+The [test][option-test] imports the unchanged LemExtraDefs theory.
+It checks the option representation, guarded binders, choice on a
+singleton, overlapping maps and the three cases of unique description. It
+checks all 19 theorem objects for premises, hidden hypotheses, extra
+sorts, pending unification pairs and transitive oracles, and prints
+the full typed propositions. The script verifies the helper's hash and
+release revision and disables quick mode and proof skipping. It needs
+no AFP session.
+
+## Simultaneous regular datatypes
 
 The [regular group bridge][regular] uses the [Standard allocation](lem-datatypes.md).
 All members share a parameter and width profile. Recursive positions may
@@ -655,6 +703,7 @@ nest under products and lists. Other fields, including previously imported
 nominal types, are external leaves.
 
 ```lean
+module
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 
 open Silmaril.Logic.Lem ToIsabelle Variant.Regular
@@ -662,11 +711,6 @@ open Silmaril.Logic.Lem ToIsabelle Variant.Regular
 def groupModel {H : Datatype.Header} {G : Datatype.Group H} {D : Core.TypeModel}
     (h : G.Realizes D) : Target G.fragment :=
   ⟨D, table h (nativeLeaves D)⟩
-
-#check cases_curried
-#check requested
-#check operation
-#check linked_iff
 ```
 
 The [carrier][regular-defs] is the shared finite, sorted tree at the chosen
@@ -744,12 +788,12 @@ conversions. The next section handles indexed groups.
 [grove-check]: ../../../tests/lem/isabelle_variant/Check.lean
 [grove-inspect]: ../../../tests/lem/isabelle_variant/Inspect.thy
 
-### Simultaneous indexed datatypes
+## Simultaneous indexed datatypes
 
 A recursive edge can change the member, width vector and type arguments.
 For example, these two Lem declarations are one group.
 
-```ocaml
+```lem
 type vine ''w 'a = Leaf of 'a | Rise of ('a * knot (''w + 1) (bool * 'a))
 and knot ''n 'b = Load of 'b | Back of list (vine 2 bool)
 ```
@@ -761,21 +805,6 @@ Assignments include distinguished points and phantom arguments. External
 fields keep their Core carriers, including functions and old nominal
 types. The representation needs no countability assumption, common
 parameter profile or bound on the number of reachable instances.
-
-```lean
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
-
-open Silmaril.Logic.Lem
-open ToIsabelle.Variant.Indexed
-
-#check Datatype.Indexed.Coordinates.view_iff
-#check Standard.Variant.Indexed.Exported.atFamily
-#check view_judgment_iff
-#check Example.linked
-#check Example.ground
-#check Example.equation
-#check Example.assertions
-```
 
 The [shared coordinates][indexed-coordinates] start from a realization
 `h : L.Realizes D` of the allocated labels in the type model.
@@ -837,7 +866,7 @@ projection law for open constructor arguments. These are semantic results
 in a family of models. They do not generate a polymorphic Isabelle
 `datatype` command or Isabelle kernel proofs.
 
-#### Indexed client and printer checks
+### Indexed client and printer checks
 
 The [kernel-checked example][indexed-example] links literal Vine and Client
 files. `ground` lists every field of `vine 2 bool` and
@@ -871,7 +900,7 @@ Isabelle2026 rejects three unmodified Lem outputs at the declaration.
 The latter two errors come from Isabelle's [datatype package][indexed-package].
 The width example fails before those checks.
 
-#### Opt-in finite ground specialization
+### Opt-in finite ground specialization
 
 The [target-neutral checker][ground-check] takes an indexed layout and
 an ordered plan of closed instances, new local type names and constructor
@@ -914,20 +943,6 @@ and satisfaction laws][ground-isa] apply to every Pure judgment and
 translated Core sentence over that **specialized** signature. They
 do not translate arbitrary programs or quantify over missing instances.
 
-```lean
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
-
-open Silmaril.Logic.Lem ToIsabelle.Variant.Ground
-
-#check Datatype.Indexed.Ground.member
-#check Standard.Variant.Indexed.Ground.constructors
-#check linked_iff
-#check Example.generated
-#check Example.exports
-#check Example.judgments
-#check Example.equation
-```
-
 The [Vine specialization][ground-example] uses the actual group's
 labels and the argument type of `Client.read`. Lean verifies the exact
 bytes of the rendered Lem declaration against a certified parse,
@@ -939,7 +954,7 @@ the installed datatype. Lean also evaluates the actual assertions
 `Client.hit` and `Client.miss` in both links. The second is false
 at the published `Client.fallen`.
 
-#### Typed clients at the selected instances
+### Typed clients at the selected instances
 
 The [client API][client-api] builds two intrinsic Core terms together.
 It is independent of the target prover. Start with a `Types` pair for
@@ -987,21 +1002,10 @@ uses the linked functions and quantifies over all lists and Boolean
 functions of those lists. None of these examples assumes a constructor
 or a client equation.
 
-```lean
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
-
-open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Programs
-
-#check (parsed false).checked
-#check parsed_iff
-example : sourceHolds law ∧ targetHolds law := higherOrder
-example : ¬sourceHolds miss ∧ ¬targetHolds miss := miss_false
-```
-
 These simultaneous elaborations use ground types. Comparing their
 values does not identify the linked syntax trees.
 
-#### Translate an existing definition
+### Translate an existing definition
 
 Use [`checkSaved?`][saved-api] to compare two definitions at a single
 qualified key. Supply a shape for the result, the plan's `Names` and
@@ -1058,7 +1062,7 @@ requesting an incorrect result site. With only the ordinary global
 rules, both `Client.read` bodies load at their requested types but
 translation declines. The next example supplies the missing rules.
 
-#### Check a saved pattern match
+### Check a saved pattern match
 
 The [reader imported by Garden][indexed-example] contains this pattern.
 
@@ -1101,29 +1105,10 @@ functions on **every** corresponding tree. Its binding and the
 certificates for `bud` and `fallen` then translate the actual
 assertion bodies. `assertions` proves that `hit` holds and `miss`
 fails in both expanded Isabelle models. The [negative controls][guard-no]
-remove the inner guard from the saved body or apply the selector to
-another variable of the same type.
+reject a missing inner guard and a selector applied to another
+variable of the same type.
 
-```lean
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Matches
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
-
-open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Saved
-attribute [local irreducible] before after ids patterns reader
-
-#check read_generated
-#check read_eq
-#check reader.program.checked
-#check assertions
-example : crossed? = some false := crossed_rejected
-example : outerOnly? = some false := missing_guard
-example : probe? 0 = true ∧ probe? 1 = false := exact_guard
-```
-
-The local attribute keeps Lean from unfolding complete developments
-while printing signatures. It does not change kernel checking.
-
-#### Check a closed instance of a saved scheme
+### Check a closed instance of a saved scheme
 
 [Sprout][sprout] uses a type parameter in the carrier, the payload,
 the default and the result.
@@ -1152,19 +1137,6 @@ in the parsed assertion and rejects missing, extra and wrong arguments.
 `got` proves the assertion in both expanded Isabelle interpretations
 by computing the specialized Leaf branch and reflecting the result.
 
-```lean
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
-
-open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Sprout
-attribute [local irreducible] before after ids rules tip pick
-
-#check pick.generated
-#check pick.symbols (Γ := Fin.elim0) (fun i => i.elim0)
-#check got_iff
-#check got
-example : (pick? [.nat]).isNone := rejected.2.2
-```
-
 The [common program][client-isa] compares entire functions through
 the carrier equivalence. `client_value` relates their Isabelle
 interpretations. Two closed programs at the same coordinate can
@@ -1178,7 +1150,7 @@ carriers, infer recursive equations or establish an implementation at
 other type assignments. It can decline an opaque global identity or
 a logically equivalent guard outside this syntax.
 
-#### Uniform matches above a closed recursive core
+### Uniform matches above a closed recursive core
 
 A finite list of types cannot cover all arguments of a polymorphic
 scheme. In [Vine][uniform-links] every `Back` edge returns to the
@@ -1241,16 +1213,10 @@ The [result][uniform-eq] has two scopes.
   `fetch d (grow f x) = x` in both linked Isabelle/HOL models.
 
 ```lean
+module
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Uniform.Equivalence
 
 open Silmaril.Logic.Lem ToIsabelle.Variant.Indexed.Uniform
-
-#check Datatype.Indexed.Coordinates.probe_fold
-#check ToIsabelle.Variant.Indexed.image_judgment_iff
-#check guard_eq
-#check realize_fetch
-#check tagged_image
-#check equations
 
 example (δ : Core.TyEnv 1) (d : A δ) (t : src.Tree δ) :
     dst.fetch δ d (transport δ δ (.refl _) t) = src.fetch δ d t :=
@@ -1267,7 +1233,7 @@ signature` in Standard. Pinned Lem reports that
 not implied by the signature. The layout theorem for arbitrary
 widths does not certify that rejected program.
 
-#### Native replay
+### Native replay
 
 The [driver][indexed-test] checks the rendered declaration, substitutes
 the two client type spellings, copies Garden unchanged and specializes
@@ -1278,9 +1244,9 @@ theorem.
 
 [`Inspect.thy`][indexed-inspect] imports the generated `Garden.thy`,
 `Client.thy`, `Sprout.thy`, `Graft.thy`, `Layers.thy` and `Vine.thy`
-without edits. Isabelle2026 checks the nested case equation, both original
-claims with their
-correct polarities, guarded selectors and the higher-order equation.
+without edits. Isabelle2026 checks the nested case equation, the true claim
+and the negation of the false claim, guarded selectors and the
+higher-order equation.
 It proves `read (plant b) = b`, `read (swap b) = (¬ b)` and
 `plant b ≠ swap b`. For Sprout it proves `read (tip x) = False`,
 `pick d (tip x) = x`, `pick d (Rise p) = d` and `pick False (tip True)`.
@@ -1356,51 +1322,6 @@ script. The native replay checks the regular output independently.
 [indexed-package]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Tools/BNF/bnf_fp_def_sugar.ML
 [indexed-inspect]: ../../../tests/lem/isabelle_indexed/Inspect.thy
 
-### Unique description
-
-[`Maybe.installed_eval`][maybe-native] uses a realized declaration and
-canonical symbol lookup. Its target term represents the set of unique
-witnesses. This set is empty when there are no witnesses or several.
-For a proper embedding of the input type, the predicate must agree on
-the image and every target witness must be in that image. A bijection
-discharges the second condition. `Maybe.extra_witness` shows why
-agreement alone fails for the constantly true predicates on unit and
-bool. No search or decidable equality on the payload type is required.
-
-### Linked map operations
-
-[`Maps.table`][map-native] represents a partial function by its graph.
-The key representation is a bijection and the value representation an
-injection, chosen per type assignment. `table_injective` also lets
-`Basic.equal_eval` compare entire maps extensionally.
-
-[`Client.lookup_realized`][collection-client] supplies the actual option
-codec and realization from a Standard job check. `Maps.lookup_eval`
-identifies the result of the resolved export after applying its dictionary
-and decoding the option. `Maps.union_eval` takes the checked installation
-and canonical key of the export directly in any Standard Isabelle link.
-Both proofs use operand evaluations. Neither grants arbitrary printer
-text a meaning. These are pointwise semantic comparisons. They do not
-generate Pure derivations or assert successful linkage of a whole library.
-
-### Independent Isabelle check
-
-With [Lem at the pinned revision][maybe-lem] and Isabelle2026 on PATH, run
-
-```sh
-sh tests/isabelle/lem-options/replay.sh /path/to/lem
-```
-
-The [test][option-test] imports the unchanged LemExtraDefs theory and
-checks the option representation, guarded binders, choice on a singleton, map addition
-on overlapping domains and the three cases of unique description. It
-checks all 19 theorem objects for premises, hidden hypotheses, extra
-sorts, pending unification pairs and transitive oracles, and prints
-the full typed propositions. The script verifies the helper's hash and
-release revision and disables quick mode and proof skipping. It needs
-no AFP session. This replay supplies independent evidence for the
-equations. The Lean and Isabelle kernels are separate.
-
 [option-domain]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Domain.lean
 [optional]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Thms.lean
 [maybe-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean
@@ -1419,13 +1340,14 @@ equations. The Lean and Isabelle kernels are separate.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic +Silmaril.Logic.Lem.ToIsabelle.Audits'
+make check CHECK_TARGETS='+Silmaril.Logic.Isabelle.HOL.Quotation.Thms +Silmaril.Logic.Lem.ToIsabelle.Audits'
 lake env leanchecker --fresh Silmaril.Logic.Lem.ToIsabelle.Audits
 ```
 
 For external corroboration use Lem at [3802cb04][bool] and Isabelle2026.
-Save the client above as `transport.lem` in an empty directory, set
-`LEMLIB` to the absolute path of Lem's library, and run the following.
+Save [the Boolean client](#a-parsed-boolean-proof) as `transport.lem`
+in an empty directory, set `LEMLIB` to the absolute path of Lem's
+library and run the following.
 
 ```sh
 mkdir LEM
@@ -1451,12 +1373,12 @@ isabelle build -D . -o quick_and_dirty=false -o skip_proofs=false
 ```
 
 Isabelle checked the unedited generated theories, including the 22 Bool
-assertions and the client assertion. The [backend][backend] emits an
-auxiliary proof attempt for each assertion. The Lean proof uses explicit
-rules and does not trust that tactic, Lem's printer or Isabelle's kernel.
-The source checker records five term replacements and the module rename.
-There is no verification here of the directive language, arbitrary
-generated theories, Pure conversion, sorts or Isabelle proof-term replay.
+assertions and the client assertion. The [backend][backend] emits
+auxiliary proof attempts. Disabling proof skipping alone does **not**
+exclude oracles. See the [Basic_classes replay](#transfer-to-parsed-library-clients)
+for an observed oracle and the [indexed replay](#native-replay) for
+checks on full theorem statements and transitive dependencies. The Lean
+derivation is independent of the printer, tactics and external kernel.
 
 [hol]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/HOL.thy
 [choice]: https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/HOL/Hilbert_Choice.thy
