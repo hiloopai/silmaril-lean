@@ -19,4 +19,20 @@ fun matches goal th =
      then () else raise Fail "different proposition" end
 
 fun checkGoal (goal,tac) = matches goal (prove (goal,tac))
+
+(* Use quotations from the emitted file. Each expected conclusion is
+   closed and specifies whether to prove or refute the raw statement. *)
+fun statements path tac expected =
+  let val goals = TextIO.openIn path
+      fun verify (positive, want) =
+        case TextIO.inputLine goals of
+          NONE => raise Fail "missing statement"
+        | SOME s =>
+            let val raw = Parse.Term [QUOTE s]
+                val goal = if positive then raw else mk_neg raw
+                val th = prove (goal,tac)
+            in matches goal th; matches want th end
+  in List.app verify expected;
+     if TextIO.endOfStream goals then TextIO.closeIn goals else raise Fail "extra statement"
+  end
 end
