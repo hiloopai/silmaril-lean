@@ -141,9 +141,14 @@ def guarded(work, remote, target):
 
 
 def scope(work, remote):
+    from checkpoint import compiled_standard
+
     src = fetch(work, remote)
     root = "examples/ocaml_light/caml_typedef.lem"
     run("make", "bin/lem", cwd=src)
+    lines = (src / root).read_bytes().splitlines(keepends=True)
+    focused = work / "caml_typedef.lem"
+    focused.write_bytes(b"".join(lines[:304] + lines[1475:1532]))
     names = None
     for target in ("hol", "isabelle"):
         checked, _ = reference(src, root, target)
@@ -153,17 +158,22 @@ def scope(work, remote):
         if names is not None and modules != names:
             raise ValueError("different Caml_typedef imports")
         names = modules
+        subset, _ = reference(src, str(focused), target)
+        if not subset.get("emitted") or subset.get("modules") != names:
+            raise ValueError(f"{target}: different dependencies or failed emission of the focused example")
     inputs = [src / root, *(src / "library" / (m.lower() + ".lem") for m in names if m != "Caml_typedef")]
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Carriers")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Checkers")
+    env = driver_environment(work)
     print(run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
-              "--run", HERE / "IndrelnScope.lean", *inputs, text=True).strip())
+              *compiled_standard(work), "--run", HERE / "IndrelnScope.lean",
+              focused, *inputs, text=True, env=env).strip())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", help="local Lem repository containing the pin")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--scope", action="store_true", help="check original Caml_typedef witness layouts")
+    group.add_argument("--scope", action="store_true", help="prepare Caml_typedef and check JdomEB on its datatype prefix")
     group.add_argument("--guarded", choices=("hol", "isabelle"),
                         help="check the 29 unchanged files with the guarded list adapter and all word widths")
     args = parser.parse_args()

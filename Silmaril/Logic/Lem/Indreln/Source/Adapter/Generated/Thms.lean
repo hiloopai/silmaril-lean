@@ -35,6 +35,23 @@ theorem checker_exact (i : Fin rs.length) (h : (rs.get i).check.isSome)
       xs ∈ b.block.denotes M δ i :=
   Proofs.checker_exact b C M δ i h ok xs
 
+/-- Check a specific generated constructor. For a leaf the child obligation
+is empty. A true guard then returns exactly the instantiated rule head. -/
+theorem checker_node (k : Slot b.block) (h : (rs.get (clause b.block k).head.rel).check.isSome)
+    {make : Val δ (Item.ctor (b := b) k (b.deps.1 _ h)).type}
+    {test : Val δ (Item.checker (b := b) _ h).type}
+    (hm : Meaning b C M δ (.ctor k (b.deps.1 _ h)) make) (ht : Meaning b C M δ (.checker _ h) test)
+    (ρ : Env δ (clause b.block k).locals.types)
+    (sub : ∀ j, Witness T δ b.block (child (clause b.block k) j).rel)
+    (out : Val δ (bundleTy (b.sig (clause b.block k).head.rel).types)) :
+    let r := clause b.block k
+    let v := Curried.uncurry δ (childTypes b k) (witnessTy b r.head.rel)
+      (Curried.uncurry δ r.locals.types _ make ρ) (subValues b C k (b.deps.1 _ h) sub)
+    (C.results.maybeAt δ _).symm (test v) = some out ↔
+      guards M δ ρ r.premise = true ∧ (∀ j, Valid M (sub j) ((child r j).fact M δ ρ).2) ∧
+        bundle C.results δ (b.sig r.head.rel).types (r.head.fact M δ ρ).2 = out :=
+  Proofs.checker_node b C M δ k h hm ht ρ sub out
+
 theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     (hw : AllowedMode b i j) (xs ys : Args T b.sig δ i) (u v : Witness T δ b.block i)
     (h : encodeRow b C i j hw ((b.mode i j).pack xs u) =
