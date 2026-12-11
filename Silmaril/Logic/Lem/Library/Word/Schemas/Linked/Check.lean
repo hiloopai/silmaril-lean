@@ -41,9 +41,8 @@ def lists? : Option (Lists d e) := do
   let ⟨r⟩ ← checked d [] (poly e.rev .bool) (reverse d) (by exact Proofs.reverse_eq d)
   let v : rev d := ⟨poly e.rev .bool, r⟩
   let ⟨s⟩ ← checked d [["List", "reverse"]] (poly e.skip .bool) (skip d v) (by exact Proofs.skip_eq d v)
-  let z ← verify d ["List", "map_tr"] [["List", "reverse"]] (mapTail d v) (by exact Proofs.mapTail_eq d v)
-  let m ← verify d ["List", "map"] [["List", "map_tr"]] (mapped d z) (by exact Proofs.mapped_eq d z)
-  return ⟨l, r, s, m⟩
+  let m ← Library.Lists.Mapping.map? (world d) e.on
+  return ⟨l, r, s, mapBool d m⟩
 
 def integers? (l : Lists d e) (targets : t = .hol ∨ t = .isabelle) : Option (Integers d e) := do
   let r : rev d := ⟨poly e.rev .bool, l.reverse⟩
