@@ -10,8 +10,15 @@ trap 'rm -rf "$scratch"' EXIT
 
 amalg="$ROOT/corpus/sqlite/upstream/sqlite-amalgamation-3540100"
 shell="$scratch/sqlite3"
-gcc -O2 -DSQLITE_THREADSAFE=1 -I "$amalg" \
-  "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$shell"
+build_shell() {
+  local output=$1
+  shift
+  gcc -O0 -DSQLITE_THREADSAFE=1 "$@" -I "$amalg" \
+    "$amalg/shell.c" "$amalg/sqlite3.c" -ldl -lm -lpthread -o "$output"
+  local id='2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76'
+  [[ $("$output" :memory: 'select sqlite_source_id();') == "$id" ]]
+}
+build_shell "$shell"
 
 lean_exe="$ROOT/.lake/build/bin/sqlite_vacuum_lean"
 if [[ ! -x "$lean_exe" ]]; then
@@ -375,6 +382,28 @@ fi
 [[ "$sidecar_hash" == "$(sha256sum "$sidecar" | awk '{print $1}')" ]] || { echo "sidecar INTO failure mutated source" >&2; exit 1; }
 grep -q "sidecar" "$scratch/sidecar.err"
 
+"${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Addresses.lean
 python3 tests/formats/sqlite-vacuum/deep.py "$shell" "$lean_exe" "$scratch"
 python3 tests/formats/sqlite-vacuum/catalog.py "$shell" "$lean_exe" "$scratch"
+python3 tests/formats/sqlite-vacuum/sql.py "$shell" "$lean_exe" "$scratch"
+python3 tests/formats/sqlite-vacuum/wal.py "$shell" "$lean_exe" "$scratch"
+build_shell "$shell-ext" -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_STAT4
+python3 tests/formats/sqlite-vacuum/extensions.py "$shell-ext" "$lean_exe" "$scratch"
+# Write a checked candidate only to a new scratch file. Compare with
+# plain VACUUM on another copy of the same stock SQLite fixture.
+"${LAKE:-lake}" env lean -DwarningAsError=true --run tests/formats/sqlite-vacuum/Plan.lean "$scratch/candidate"
+cp Silmaril/Formats/Sqlite/Integrity/Integrated/data/integrated.db "$scratch/inplace-ref"
+"$shell" -bail "$scratch/inplace-ref" "vacuum"
+for name in candidate inplace-ref; do
+  [[ $("$shell" -readonly "$scratch/$name" "pragma integrity_check") == ok ]]
+  "$shell" -bail -readonly "$scratch/$name" >"$scratch/$name.obs" <<'SQL'
+PRAGMA schema_version;
+PRAGMA page_size;
+SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY name;
+SELECT id,n,typeof(x),hex(x) FROM t ORDER BY id;
+SELECT id,typeof(y),hex(y) FROM u ORDER BY id;
+SQL
+done
+diff -u "$scratch/candidate.obs" "$scratch/inplace-ref.obs"
+python3 -I tests/formats/sqlite-vacuum/whole_plan.py "$shell"
 echo "sqlite-vacuum regression ok"

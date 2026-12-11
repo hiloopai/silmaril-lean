@@ -90,23 +90,28 @@ private def claim (image : File.Image) (limits : Limits) (pages : Std.TreeSet Na
   if seen then throw (.pageReference number)
   return pages
 
-/-- Gaps in the sorted union of cells and freeblocks are fragment bytes. -/
+/-- Count all gaps in the sorted union of cells and freeblocks, including
+the tail. Stock inserts and deletes can leave adjacent fragments on both
+table and index pages. SQLite 3.54.1 checks their total in `checkTreePage`
+(sqlite3.c lines 83859–83893), without a three-byte limit per gap. -/
 def checkSpace (page : File.View) (content free fragments : Nat)
     (cells : Array File.Freeblocks.Span) : Bool := Id.run do
   if fragments > 60 then return false
   let some blocks := File.Freeblocks.read? page content (page.length / 4) free
     | return false
-  let mut minStart := content + 4
+  -- btreeComputeFreeSpace checks the first block against content.
+  -- Only subsequent blocks need four bytes after the preceding block.
+  let mut minStart := content
   for block in blocks do
     if block.start < minStart then return false
     minStart := block.stop + 4
   let mut stop := content
   let mut gaps := 0
   for span in (cells ++ blocks.toArray).qsort (·.start < ·.start) do
-    if span.start < stop || span.stop > page.length || span.start - stop > 3 then return false
+    if span.start < stop || span.stop > page.length then return false
     gaps := gaps + (span.start - stop)
     stop := span.stop
-  return page.length - stop <= 3 && gaps + (page.length - stop) == fragments
+  return gaps + (page.length - stop) == fragments
 
 /-- Validate one page in pointer order, checking physical extents separately.
 A zero-cell interior is legal only as the page-one wrapper around a child. -/

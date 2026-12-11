@@ -1,10 +1,18 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Defs
+public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Thms
 import Silmaril.Proofs.Formats.Sqlite.Vacuum.Observation
 
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Vacuum
+
+/-- For ordinary output the allocation is ordered and skips the lock page. -/
+theorem pageAddress_noMaps {h : File.Header} (hm : h.autoVacuum = false)
+    {i j : Nat} (hij : i < j) :
+    pageAddress h i ≠ h.lockPage ∧ pageAddress h i < pageAddress h j := by
+  simp only [pageAddress, hm, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+  split <;> split <;> omega
 
 /-- The executable `VACUUM INTO` core returns bytes only after re-decoding the
 rebuilt image and checking the supported logical observation is unchanged. -/
