@@ -154,7 +154,11 @@ def signature (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Bindin
     if ok : s.available x ∧
         (s.exports.values.lookup x = none ∧ s.visible.values.lookup x ≠ some (s.key x)) ∧
         s.visible.constructorAt [x] = none then
-      if w.rules.any (fun r => r.reserved s.visible (.ident ⟨⟨b.body.span, x⟩, []⟩)) then
+      -- A new local can shadow an opened value at a different key.
+      -- Test reservations for that local spelling. Keep the original
+      -- namespace when checking both arms and all qualified references.
+      let scope := if (s.visible.values.lookup x).isSome then (s.bind x).visible else s.visible
+      if w.rules.any (fun r => r.reserved scope (.ident ⟨⟨b.body.span, x⟩, []⟩)) then
         Elaboration.reject b.body.span "reserved unsigned recursive name"
       let some sig := Infer.unsigned w s b | Elaboration.reject b.body.span "cannot infer recursive list signature"
       if clear : TupleShape.clear sig.result then
