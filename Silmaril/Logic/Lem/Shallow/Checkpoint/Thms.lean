@@ -85,6 +85,29 @@ def Cache.reindex (a : Cache plan xs) (other : Scheduling.Schedule [] ys a.val.o
   ⟨move a.val, (other.linkAfter_eq (imports := empty plan.rules plan.types) (adapter := plan.hooks) s).trans
     (congrArg (Except.map move) a.property)⟩
 
+variable {ss more : Sources} {d : Standard.Linked t ss} {next : Standard.Linked t (ss ++ more)}
+
+/-- A linked value already carries an exact parse. Recover or supply the
+file equation for its own carrier table, even when later files need it. -/
+theorem start_iff :
+    d.prepared.start ss = .ok d ↔
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development :=
+  Proofs.start_iff
+
+/-- Recover the file cache from an existing source replay. In the reverse
+direction both checks concern precisely the stored inputs. -/
+theorem source_iff {full rr profile} :
+    Standard.linkSources t ss full rr profile = .ok d ↔
+    Standard.prepare t d.source.inputs full rr profile = .ok d.prepared ∧
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development :=
+  Proofs.source_iff
+
+/-- Compose existing Standard certificates without reducing either link.
+The result serves as the prefix for another segment. -/
+theorem extend_ok (pre : d.prepared.start ss = .ok d) (post : Standard.linkAfter d more = .ok next) :
+    next.prepared.start (ss ++ more) = .ok next :=
+  start_iff.mpr (Proofs.after_link (start_iff.mp pre) post)
+
 end Checkpoint
 
 variable {ss : Sources} {t : Surface.Target} (p : Parsed ss) (plan : Standard.Prepared t)
@@ -103,10 +126,8 @@ theorem Parsed.cached_eq_start (h : (linkFilesWith plan.rules plan.types plan.ho
 /-- Preparation must be for exactly the certified input list and profile. -/
 theorem Parsed.cached_ok {full reals profile}
     (e : Standard.prepare t p.val full reals profile = .ok plan) :
-    Standard.linkSources t ss full reals profile = .ok (p.cached plan cache) := by
-  have h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome := by rw [cache.property]; rfl
-  rw [p.cached_eq_start plan cache h]
-  exact p.start_standard_ok e h
+    Standard.linkSources t ss full reals profile = .ok (p.cached plan cache) :=
+  Checkpoint.source_iff.mpr ⟨e, cache.property⟩
 
 variable {prev : Sources} (imports : Standard.Linked t prev)
   (suffix : {b // linkAfter imports.prepared.hooks imports.development p.val = .ok b})

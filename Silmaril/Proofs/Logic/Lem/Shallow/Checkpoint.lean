@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Shallow.Checkpoint.Defs
 public import Silmaril.Logic.Lem.Scheduling.Thms
+public import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Elaboration.Thms
 import all Silmaril.Logic.Lem.Elaboration.Code.Check
 import all Silmaril.Logic.Lem.Elaboration.Defs
@@ -235,5 +236,58 @@ theorem append_ok {a : DevelopmentWith r D xs} {ys : List File} {c : Development
     have sep : (a'.append b).separated := (build_ok hb).2
     simp only [bind, Except.bind, sep, ↓reduceIte]; rfl
   · cases pre
+
+variable {ss more : Sources} {d : Standard.Linked t ss}
+  {next : Standard.Linked t (ss ++ more)}
+attribute [local irreducible] Standard.Prepared.rules Standard.prepare
+
+theorem source_iff {full rr profile} :
+    Standard.linkSources t ss full rr profile = .ok d ↔
+    Standard.prepare t d.source.inputs full rr profile = .ok d.prepared ∧
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development := by
+  rcases d with ⟨p, fs, parsed, b⟩
+  unfold Standard.linkSources
+  split
+  · rename_i err eq; cases eq.symm.trans parsed
+  rename_i xs eq; cases Except.ok.inj (eq.symm.trans parsed)
+  change _ ↔ Standard.prepare t fs full rr profile = .ok p ∧ linkFilesWith _ _ _ fs = .ok b
+  unfold Standard.linkFiles
+  constructor
+  · intro ok
+    cases alloc : Standard.prepare t fs full rr profile <;>
+      simp only [alloc, bind, Except.bind] at ok
+    · cases ok
+    rename_i q
+    cases linked : linkFilesWith q.rules q.types q.hooks fs <;> rw [linked] at ok
+    · cases ok
+    cases ok
+    exact ⟨rfl, linked⟩
+  · rintro ⟨prep, ok⟩
+    simp only [prep, ok, bind, Except.bind]; rfl
+
+theorem after_link
+    (pre : linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development)
+    (post : Standard.linkAfter d more = .ok next) :
+    linkFilesWith next.prepared.rules next.prepared.types next.prepared.hooks next.source.inputs =
+      .ok next.development := by
+  unfold Standard.linkAfter at post
+  split at post
+  · cases post
+  rename_i fs _
+  cases h : linkAfter d.prepared.hooks d.development fs <;> rw [h] at post
+  · cases post
+  cases post
+  exact append_ok pre h
+
+theorem start_iff :
+    d.prepared.start ss = .ok d ↔
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development := by
+  rcases d with ⟨p, fs, parsed, b⟩
+  unfold Standard.Prepared.start linkSourcesWith
+  split
+  · rename_i err eq; cases eq.symm.trans parsed
+  rename_i xs eq; cases Except.ok.inj (eq.symm.trans parsed)
+  cases e : linkFilesWith p.rules p.types p.hooks fs <;>
+    constructor <;> intro ok <;> cases ok <;> rfl
 
 end Silmaril.Logic.Lem.Shallow.Checkpoint.Proofs

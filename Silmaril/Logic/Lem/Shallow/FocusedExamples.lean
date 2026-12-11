@@ -167,10 +167,14 @@ example : Standard.linkSources .hol _ (profile := profile) = .ok aLink :=
   (common.append a).cached_ok plan aCache plan.checked
 
 def bCursor := Checkpoint.continueFrom 0 imports b.val
-def bCache := shared.append (bCursor.finish (by lem_rfl))
-def bLink := (common.append b).cached plan bCache
+-- Compose existing Prepared.start and Standard.linkAfter certificates directly.
+def tailB := bCursor.finish (by lem_rfl)
+def bLink := b.cachedAfter imports tailB
+theorem started : imports.prepared.start _ = .ok imports := Checkpoint.start_iff.mpr shared.property
+theorem both : bLink.prepared.start _ = .ok bLink :=
+  Checkpoint.extend_ok started (b.cachedAfter_ok imports tailB)
 example : Standard.linkSources .hol _ (profile := profile) = .ok bLink :=
-  (common.append b).cached_ok plan bCache (by lem_rfl)
+  Checkpoint.source_iff.mpr ⟨by lem_rfl, Checkpoint.start_iff.mp both⟩
 
 def sorted := shared.reindex (.of_ordered shared.scheduled.ordered)
 example : sorted.val.world = shared.val.world := rfl
