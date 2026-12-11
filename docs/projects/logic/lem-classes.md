@@ -658,7 +658,12 @@ The larger Lean trial uses complete AxiomaticCore, 28 library inputs
 and the [signature fallback](lem-elaboration.md#opting-in-to-a-signature-block)
 on MachineDefTypes. **MachineDefUtils and MachineDefValue are slices.**
 The trial checks the exported filter type and all eleven named bodies.
-It is outside the intact example checkpoint.
+It continues from that same link with three clients importing
+`Pervasives_extra`. The original two lines of `compose` give a
+public body taking the three dictionaries. Both implementations
+reject a cyclic endpoint type and a projection that mixes a flat
+triple with a right-nested pair. This trial is outside the intact
+example checkpoint.
 
 ### Polymorphic claims
 

@@ -91,6 +91,13 @@ def images(src, work, paths, lean):
         lines = (src / file).read_text(encoding="utf-8").splitlines()
         if files[Path(file).name] != "\n".join(prelude + [lines[i - 1] for i in indices]):
             raise ValueError(f"different kernel fixture in {file}")
+    body = files["cmm.lem"].replace("open import Basic_classes", "open import Pervasives_extra")
+    for stem, z in [("compose", "z"), ("cyclic", "if true then z else (z,z)"),
+                    ("regrouped", "if true then (z,z,z) else (z,(z,z))")]:
+        path = "limited/" + stem + ".lem"
+        (src / path).write_text(body.replace("(w,z)", f"(w,{z})"), encoding="utf-8")
+        for t in TARGETS:
+            compiler(src, path, t, stem == "compose")
     expected = ("val restrict_relation_set : forall 'a. (Basic_classes.SetType 'a) => "
                 "(set ('a * 'a)) -> (set 'a) -> set ('a * 'a)")
     # The pin numbers the middle type first. Lean uses order of occurrence.
