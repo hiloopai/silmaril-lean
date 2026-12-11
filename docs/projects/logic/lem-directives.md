@@ -666,6 +666,73 @@ kernel reduction of `String.capitalize` in renamed module paths.
 | Function or module rename | The function output retains a stale Lem-only rename. Upstream rejects it although both prover selections agree. The module output refers to the new name but still defines the old module. Both linkers reject it. The edited candidates pass. A HOL-only rename leaves the Lem spelling unchanged. |
 | Types | The [library `num` substitution](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L21-L22) and `nat` rename pass. The manual's `SET NAT NAT` requires explicit types. With `type NAT = nat` and `type SET 'a 'b = set 'a`, the kernel proves agreement of the scheme, grouping and value of `copy`. Changing the first actual argument to `bool` still links. `Examples.SetAlias.incompatible` refutes validation by a difference in the installed schemes. |
 
+### Checking the migration library and its clients
+
+Both the pinned compiler and the source linker reject
+[`Transform.List.find`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213)
+when they reach the unbound `find_non_pure`. The checked variant changes
+just that occurrence to
+[`findNonPure`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L133-L139).
+It retains the type-only `tc` specification. The Lem printer names
+a relation operation whose input differs from a set of pairs.
+Neither prover selection obtains a runtime implementation for `tc`
+or any of the seven bit operations.
+
+Import [Refactoring.Imports.Aliases](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Aliases.lean).
+`Imports.suffix hooks d fs` returns the extension from `d` and proves
+that appending it gives the ordinary `Elaboration.linkAfter` result.
+`Imports.equation?` takes a key and a typed expression over `d.world`.
+It compares the original output definition, allowing eta, beta and
+certified preferred expansions in the proposed expression.
+`Equation.original` uses the preceding runtime. `Equation.same` permits
+arbitrary instantiation under binders. `Equation.targets` transfers the
+equation to both generated target models. No printer string participates.
+
+[Transform.check](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Check.lean)
+requires the exact published value keys, public resolution, both transparent
+types, eight unavailable signatures and no claims or active foreign sites
+in the suffix. [Meaning](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Transform.lean)
+specifies 42 direct aliases and five typed expressions independently of the
+file being checked. In particular, `Set.choose s d` discards `d`,
+`Set.lfp x f` passes `f` before `x`, and
+`Pmap.exist p m` ignores both parameters and returns `Map.any`.
+`Pmap.bindings` passes the pair instance to `Set_extra.toList`.
+`List.fold_right f xs z` means `List.foldr f z xs`.
+These equations preserve the imported meanings, including their
+partiality conventions. They do not identify a source map quantifier
+with a native printer's quantifier. See the
+[collection counterexample](lem-strings.md#migration-aliases-for-collections).
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Tests"
+python3 -B tests/lem/transform.py --focused
+python3 -B tests/lem/transform.py
+```
+
+The [replay](../../../tests/lem/transform.py) checks the unchanged and
+repaired root upstream with `-hol`, `-isa` and `-lem`. It runs `-lem`
+on the two existing migration clients. Both parsers reject the list
+client's emitted `(List.++)` on line 11. Changing it to `List.(++)`
+allows re-linking. The collection client requires no edit.
+The script compares the source signature lines and re-checks each
+output with the original filename.
+
+The [Lean driver](../../../tests/lem/directives/Transform.lean) uses
+the mathematical profile, simultaneous word widths, guarded
+`List_extra.unfoldr` with an empty list outside its domain and an
+explicit empty HOL4 arbitrary list for `Set_extra.toOrderedListBy`.
+It never executes import claims. The quick run selects original nodes
+by line in eight dependencies, keeps nine files whole and supplies
+empty namespaces for eleven unused files. The root and both clients
+are complete. The full run requests all 28 dependencies unchanged
+and reports the first failure. Neither run falls back to shorter inputs.
+After linking, the driver checks the 47 equations, independently recovers
+append and reverse-append by checking the imported recursions, then
+compares all 13 client functions. Only the original client branch sees
+Transform. The full-text driver executes proof-producing Lean checks.
+The [small kernel tests](../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Tests.lean)
+also reject a same-typed wrong alias, a missing import and incomplete coverage.
+
 ## Consequence
 
 `corridor defs` eliminates defined symbols from sentences and extends
