@@ -95,4 +95,12 @@ theorem update_get (single : ∀ d, d = c) : h.update i q c x j (h.select i q c 
   simp [update, h.make_select i q c x (decide_eq_true (single _))]
 
 end Realizes
+
+theorem ctorFamily_eval {D : TypeModel} (h : L.Realizes D) (δ : TyEnv (heads i).arity)
+    (ok : Numeric.Satisfies (L.ctorScheme i c).ranges ν) :
+    HEq (h.model _ ((L.ctorFamily i c).symbol ν ok) δ)
+      (Curried.curry δ _ _ (h.make i (ν, δ) c)) :=
+  Group.model_congr h.model δ (L.erase_ctorScheme i c ν)
+    (eqRec_heq (φ := fun a => L.Sym ⟨_, a⟩) (L.erase_ctorScheme i c ν).symm (Sym.ctor i c ν))
+
 end Silmaril.Logic.Lem.Datatype.Indexed.Labels

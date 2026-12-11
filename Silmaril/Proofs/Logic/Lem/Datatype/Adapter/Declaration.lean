@@ -19,20 +19,28 @@ theorem publish_lookup {α β : Type} [BEq α] [LawfulBEq α] {x : α} {y : β}
       cases h : f k <;> simp [h, List.lookup_cons, show (x == k) = false by simp [e], rest]
 
 theorem binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
-    (a : Allocation P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
-    let out := s.install (publication a.batch) (.types ds)
+    (a : Assigned P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
+    let out := s.install a.pub (.types ds)
     ∃ e, P.ledger.visible.lookup (s.key d.name.val) = some e ∧
       a.batch.scope.visible.lookup (s.key d.name.val) = some e ∧
       out.visible.typeBindingAt [d.name.val] = some e ∧ out.exports.typeBindingAt [d.name.val] = some e := by
-  obtain ⟨present, same⟩ := a.bindings d mem
+  have agree : BindingsMatch P.ledger a.batch.scope s.path ds := by
+    cases a with
+    | regular a => exact a.bindings
+    | indexed a => exact a.bindings
+  obtain ⟨present, same⟩ := agree d mem
   obtain ⟨e, found⟩ := Option.isSome_iff_exists.mp present
   have bound := same.trans found
-  have pub : (publication a.batch).typeBindings.lookup d.name.val = some e :=
-    publish_lookup (f := fun x => a.batch.scope.visible.lookup (s.path ++ [x])) bound
+  have keys : a.pub.typeBindings = publishKeys (ds.map (·.name.val))
+      (fun x => a.batch.scope.visible.lookup (s.path ++ [x])) := by
+    cases a <;> rfl
+  have pub : a.pub.typeBindings.lookup d.name.val = some e := by
+    rw [keys]; exact publish_lookup (f := fun x => a.batch.scope.visible.lookup (s.path ++ [x])) bound
       (List.mem_map.mpr ⟨d, mem, rfl⟩)
+  have ready : a.pub.pending = none := by cases a <;> rfl
   refine ⟨e, found, bound, ?_, ?_⟩ <;>
-    simp only [Scope.install, Scope.publish, Namespace.typeBindingAt, Namespace.overlay,
-      Namespace.symbols, publication, typePublication, List.lookup_append] at * <;> simp [pub]
+    simp [Scope.install, ready, Scope.publish, Namespace.typeBindingAt, Namespace.overlay,
+      Namespace.symbols, List.lookup_append, pub]
 
 theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
     (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (h : G.Realizes w.types)

@@ -12,13 +12,21 @@ open Core Elaboration
 
 /-- Every member of an allocated group enters both lexical namespaces
 with precisely the checked expansion, including transparent aliases. -/
+theorem Assigned.binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
+    (a : Assigned P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
+    let out := s.install a.pub (.types ds)
+    ∃ e, P.ledger.visible.lookup (s.key d.name.val) = some e ∧
+      a.batch.scope.visible.lookup (s.key d.name.val) = some e ∧
+      out.visible.typeBindingAt [d.name.val] = some e ∧ out.exports.typeBindingAt [d.name.val] = some e :=
+  Proofs.binding a d mem
+
 theorem Allocation.binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
     (a : Allocation P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
     let out := s.install (publication a.batch) (.types ds)
     ∃ e, P.ledger.visible.lookup (s.key d.name.val) = some e ∧
       a.batch.scope.visible.lookup (s.key d.name.val) = some e ∧
       out.visible.typeBindingAt [d.name.val] = some e ∧ out.exports.typeBindingAt [d.name.val] = some e :=
-  Proofs.binding a d mem
+  (Assigned.regular a).binding d mem
 
 theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
     (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (h : G.Realizes w.types)

@@ -31,7 +31,7 @@ abbrev Checked (P : Datatype.Adapter.Prepared) (old : List TypeCtor) :=
 
 /-- Check the names, order and field types against the shared nominal sum. -/
 def checked (isa : Bool) : Checked (project isa).prepared.groups (prior isa) :=
-  ⟨family isa, by cases isa <;> lem_rfl, header_eq isa,
+  ⟨family isa, by cases isa <;> lem_rfl, by cases isa <;> lem_rfl, header_eq isa,
     Library.Structural.Source.shape_injective (by cases isa <;> lem_rfl)⟩
 
 open Either.Source (params)

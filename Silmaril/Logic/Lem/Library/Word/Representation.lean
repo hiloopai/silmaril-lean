@@ -72,8 +72,10 @@ def Shapes.iso (s : Shapes D) : BitSeq ≃ @Val 0 D Fin.elim0 bitSequence :=
 /-- Compare entire schemas, including tag order and ordered argument types.
 Obtain realization from preparation. No operation equations are inputs. -/
 abbrev UniqueAt (P : Prepared) (schema : Schema) : Prop :=
-  ∀ f ∈ P.families, f.schema.header.modulePath = schema.header.modulePath →
-    f.schema.header.names = schema.header.names → f.schema = schema
+  (∀ f ∈ P.families, f.schema.header.modulePath = schema.header.modulePath →
+    f.schema.header.names = schema.header.names → f.schema = schema) ∧
+  ∀ f ∈ P.indexed, f.schema.header.modulePath = schema.header.modulePath →
+    f.schema.header.names ≠ schema.header.names
 
 structure Recognized (P : Prepared) extends Shapes P.types where
   maybeSchema : UniqueAt P ⟨_, maybeGroup prior⟩

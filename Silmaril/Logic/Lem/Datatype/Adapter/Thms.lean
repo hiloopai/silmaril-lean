@@ -13,6 +13,18 @@ variable (P : Prepared)
 
 /-- A use of an installed type specializes the original body by
 simultaneous substitution in its separate numeric and ordinary slots. -/
+theorem Assigned.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
+    (a : Assigned P s ds) {d : Surface.TypeDef} (mem : d ∈ ds) {e : Source.Entry}
+    (binding : a.batch.scope.visible.lookup (s.key d.name.val) = some e)
+    {ps : List String} {ts : List Surface.Ty} {args : List (Source.Arg (rigidProfile ps))}
+    (children : TypeArgs (s.install a.pub (.types ds)).visible ps ts args)
+    (ok : Source.Arg.Fits args e.params) :
+    TypeIn (s.install a.pub (.types ds)).visible ps (.app ⟨d.name, []⟩ ts)
+      (bindingType e args ok) := by
+  obtain ⟨_, _, same, lookup, _⟩ := a.binding d mem
+  cases Option.some.inj (same.symm.trans binding)
+  exact TypeIn.binding lookup children ok
+
 theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
     (a : Allocation P s ds) {d : Surface.TypeDef} (mem : d ∈ ds) {e : Source.Entry}
     (binding : a.batch.scope.visible.lookup (s.key d.name.val) = some e)
@@ -20,10 +32,8 @@ theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.Ty
     (children : TypeArgs (s.install (publication a.batch) (.types ds)).visible ps ts args)
     (ok : Source.Arg.Fits args e.params) :
     TypeIn (s.install (publication a.batch) (.types ds)).visible ps (.app ⟨d.name, []⟩ ts)
-      (bindingType e args ok) := by
-  obtain ⟨_, _, same, lookup, _⟩ := a.binding d mem
-  cases Option.some.inj (same.symm.trans binding)
-  exact TypeIn.binding lookup children ok
+      (bindingType e args ok) :=
+  (Assigned.regular a).instantiates mem binding children ok
 
 variable {P} {w v : World} (e : Extension w v) {H : Header} {G : Group H}
 

@@ -13,11 +13,16 @@ theorem exports {P : Prepared} {v : World} {ds} {S : Schema}
     (same : UniqueAt P S) :
     ∃ h : S.group.Realizes v.types,
       ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x := by
-  obtain ⟨s, path, a, _, h, hc⟩ := src
-  have eq : schema a.batch = S := a.same.trans (same _ a.allocated
-    (by rw [← a.same]; exact path) (by rw [← a.same]; exact names))
-  rw [← eq]
-  exact ⟨h, hc⟩
+  obtain ⟨s, path, a, _, meaning⟩ := src
+  cases a with
+  | indexed a =>
+    exact (same.2 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
+  | regular a =>
+    obtain ⟨h, hc⟩ := meaning
+    have eq : schema a.batch = S := a.same.trans (same.1 _ a.allocated
+      (by rw [← a.same]; exact path) (by rw [← a.same]; exact names))
+    rw [← eq]
+    exact ⟨h, hc⟩
 
 theorem constructor {P : Prepared} {v : World} {ds}
     (src : Declared P v ["Word"] ds)
