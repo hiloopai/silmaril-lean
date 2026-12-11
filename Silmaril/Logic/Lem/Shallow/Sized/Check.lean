@@ -85,6 +85,6 @@ scoped macro "lem_sizes% " imports:term:max files:term:max : term =>
   `((success (Sized.checkFile $imports $files) (by as_aux_lemma => lem_rfl)).val)
 
 scoped macro "lem_size_goal% " file:term:max key:term:max : term =>
-  `((Sized.File.lookup $file $key).get (by as_aux_lemma => lem_rfl))
+  `((($file).lookup $key).get (by as_aux_lemma => lem_rfl))
 
 end Silmaril.Logic.Lem.Shallow

@@ -645,6 +645,27 @@ have their own `clients` field and do not contribute to the root counts.
 
 ## Library contracts
 
+For original libraries, import [`Library.Whole.Supplied`][lib-supplied].
+Given the setup `c` that linked the files, choose a witness
+`a : Library.Whole.Supplied c.prepared c.rules`.
+
+| Containing policy | Witness |
+|---|---|
+| Standard | `.standard p` |
+| Ordered on HOL4 | `.ordered p arb` |
+| Unfoldr over Standard | `.unfoldr p` |
+| Unfoldr over Ordered on HOL4 | `.overOrdered p arb` |
+
+`Library.Whole.Supplied.reader c a` derives the allocation, description
+and recursion premises for those rules and uses the actual hooks.
+`Supplied.install_iff` limits additional matches to recursive groups
+and the HOL4 `Set_extra.toOrderedListBy` specification. Each needs the
+corresponding checked transition. The first uses the [pinned recursive
+input law][lib-rec-input]. The second checks the exact [ordered slot][lib-ordered-input]
+through the outer rules. Neither a global termination proof nor a finite
+enumeration law follows. The [kernel example][lib-supplied-test] reads
+both sites with arbitrary off-domain and ordered functions.
+
 For explicit components, use `Library.Whole.bundleWith p inc hooks back desc`
 and pass the result to `Bundle.readerWith` at the same component and hooks.
 [Library.Whole.reader][lib-reader] reads an existing
@@ -659,12 +680,20 @@ the corresponding `CrossTarget.Scheduled.SpecPolicy`. Collection
 specifications cannot shadow THE. Its input law uses
 `Development.freshReference` to fix the fresh operation and carriers.
 
-Given the original build `b`, use
-`(Library.Whole.reader c back desc).report b rfl rfl` to inspect every
-job, including those after a decline. The shared `report_all` theorem
-connects acceptance of all rows to the matching tree. The component
-and its supplements can decline even when the program links. Reading
-a claim recovers its original typed matrix independently of its truth.
+Both readers use the Basic and Boolean checks in the shared component.
+Given the original build `b`, set `R := Library.Whole.Supplied.reader c a`
+or, for an explicit component, `R := Library.Whole.reader c back desc`.
+`R.report b rfl rfl` inspects every job, including those after a decline.
+Given a proof `h` that all rows passed, use
+`R.certificate b rfl rfl ((R.report_all b rfl rfl).symm.trans h)`
+to recover a tree and its matching law. A component or supplement
+can decline even when the program links. For [varying primitive
+inputs](lem-coverage.md#varying-primitive-inputs), `Certificate.justified`
+requires a law for each matched installation under the chosen policy.
+A union of meanings must hold for every applicable authorization on
+the same operand trees. Reading a claim recovers its original typed
+matrix independently of its truth.
+
 The [kernel regression][lib-mixed] includes a false assertion and
 checks the two plain Function definitions at pending ASCII aliases
 with the existing [directive template laws][lib-templates].
@@ -846,6 +875,10 @@ additional evidence.
 [audit]: ../../../tests/lem/coverage.py
 [driver]: ../../../tests/lem/Coverage.lean
 [bool]: ../../../Silmaril/Logic/Lem/Library/Boolean/Defs.lean
+[lib-supplied]: ../../../Silmaril/Logic/Lem/Library/Whole/Supplied.lean
+[lib-supplied-test]: ../../../Silmaril/Logic/Lem/Library/Whole/SuppliedTests.lean
+[lib-rec-input]: ../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/Read.lean
+[lib-ordered-input]: ../../../Silmaril/Logic/Lem/Library/Collections/Installation/Thms.lean
 [lib-reader]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
 [lib-mixed]: ../../../Silmaril/Logic/Lem/Library/Whole/Tests.lean
 [lib-templates]: ../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean

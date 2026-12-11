@@ -14,7 +14,7 @@ open Core
 open Recursion.Source (Accepted)
 
 variable {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Recursion.Source.Binding}
-  (q : Accepted w s bs) (C : Contract w.frag)
+  {ps : List String} (q : Accepted w s bs ps) (C : Contract w.frag)
 
 /-- The executable bounded expansion itself is admitted by the linked
 clause equations, also for groups with ranked forwarding calls. -/

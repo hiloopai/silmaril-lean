@@ -20,7 +20,7 @@ theorem installed (src : GroupDeclares t w.frame s d p v.frame) :
 theorem covered_iff : Whole.Covered (GroupContract t) f s d p ↔ GroupDeclares t w.frame s d p v.frame := by
   constructor
   · rintro ⟨_, ⟨_, _, active, prior, inputs, rows, total, next⟩, _⟩
-    exact ⟨_, _, _, ⟨_, _⟩, _, prior, rfl, active, rfl, inputs, rows, total, next⟩
+    exact ⟨_, _, _, ⟨_, _, _⟩, _, prior, rfl, active, rfl, inputs, rows, total, next⟩
   · intro src; obtain ⟨x⟩ := installed f src; exact ⟨x.plan, x.authorized, fun i j => (x.trees i j).typing⟩
 
 /-- The inclusion can be into a union. The result retains the same trees
@@ -30,7 +30,7 @@ theorem aligned {C : Whole.Contract} (inc : ∀ q, GroupContract t f s d p q →
     ∃ x : Whole.Installation C f s d p, Aligned t x :=
   Proofs.aligned f inc std src
 
-theorem selected (x : Selected w s t d) (on : w.rules.isSome) :
+theorem selected {ps} (x : Selected w s t d ps) (on : w.rules.isSome) :
     ∃ u : Whole.Installation (GroupContract t) (.install w x.accepted.primitives on) s d
       {values := x.accepted.header.names}, Aligned t u :=
   aligned _ (fun _ h => h) ⟨w.dataLaw on, w.listsLaw on⟩ (x.declares rfl)

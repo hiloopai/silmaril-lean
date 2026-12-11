@@ -76,7 +76,7 @@ theorem EquationCompiler.clauses_iff {n k} {S : Recursion.Signature n k} {F G}
 include cover in
 /-- For a checked group installed at this cut, validity of the compiled clauses
 is equivalent to recomputing the fresh table on each surviving input. -/
-theorem EquationCompiler.recursive_iff {ns bs} (q : Recursion.Source.Accepted u ns bs)
+theorem EquationCompiler.recursive_iff {ns bs ps} (q : Recursion.Source.Accepted u ns bs ps)
     {post : Extension q.world z} (cut : Cut e pre ((Extension.install u q.primitives enabled).comp post))
     (basis : ∀ M ∈ C.admitted, HasData w M ∧ (M.reduct w.lists).terms = @Lists.model M.types) :
     (∀ X : B.Mod (c.sig z.frag), E.Solves e X →
@@ -90,8 +90,8 @@ theorem EquationCompiler.recursive_iff {ns bs} (q : Recursion.Source.Accepted u 
 
 /-- At the designated imports of an adapted build, the accepted group and
 its actual continuation supply the required interpretation of the clauses. -/
-theorem EquationCompiler.runtime_clauses {t reg fs ns bs} (b : Elaboration.Build t reg w fs)
-    (hw : w.rules.isSome) (q : Recursion.Source.Accepted u ns bs) (post : Extension q.world b.world)
+theorem EquationCompiler.runtime_clauses {t reg fs ns bs ps} (b : Elaboration.Build t reg w fs)
+    (hw : w.rules.isSome) (q : Recursion.Source.Accepted u ns bs ps) (post : Extension q.world b.world)
     (X : B.Mod (c.sig b.world.frag)) (hs : E.Solves b.files.extension X)
     (hi : (c.mod _ X).reduct (includeImports b.files.extension) =
       (runtime b.world).reduct (includeImports b.files.extension)) :
@@ -129,7 +129,7 @@ theorem EquationCompiler.linked_runtime (d : CrossTarget.Spine t ss) :
       (c.mod _ X).reduct (includeImports e) = (runtime d.world).reduct (includeImports e) ∧
       (∀ q ∈ b.obligations, (B.I.obj _).Sat X (c.sen _ q.sentence) ↔ q.body.sentence.holds (runtime q.origin)) ∧
       (∀ k (a : Origin d k) (o : Original a), ∃ r : RHS o.source o.body.mixed, r.Agrees (c.mod _ X)) ∧
-      ∀ u ns bs (q : Recursion.Source.Accepted u ns bs) (post : Extension q.world d.world),
+      ∀ u ns bs {ps} (q : Recursion.Source.Accepted u ns bs ps) (post : Extension q.world d.world),
         ∀ row ∈ Compilation.clausesInto E.emit q.group post.hom ((Compilation.basis w).comp e.hom),
           (B.I.obj _).Sat X row.2 :=
   Proofs.linked_runtime E cover d

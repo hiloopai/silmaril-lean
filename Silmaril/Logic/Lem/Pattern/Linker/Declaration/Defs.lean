@@ -51,7 +51,7 @@ def plan (_ : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Check Pub
     | .error err => some (.error err)
     | .ok () => none
 
-variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {a : Ty 0}
+variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {n : Nat} {a : Ty n}
 
 /-- The same relation as in a match, starting with no local bindings. -/
 def Total (p : Pat M a) : Prop :=
@@ -63,9 +63,9 @@ def total? (p : Pat M a) : Bool :=
 
 def publication (p : Pat M a) : Publication := {values := (p.scope []).map Prod.fst}
 
-def key (s : Scope) (l : Locals 0) (i : Fin l.length) : Key := s.key l[i].1
+def key (s : Scope) (l : Locals n) (i : Fin l.length) : Key := s.key l[i].1
 
-abbrev scheme (l : Locals 0) (i : Fin l.length) : Scheme := ⟨0, l.ctx i⟩
+abbrev scheme (l : Locals n) (i : Fin l.length) : Scheme := ⟨n, l.ctx i⟩
 
 def project (p : Pat M a) (u : Closed F a) (i : Fin (p.scope []).length) :
     Body F (scheme (p.scope []) i) :=
@@ -85,11 +85,11 @@ def Binds (v : Frame) (hd : v.types = I) (s : Scope) (p : Pat M a) (u : Closed F
 
 /-- The only premise is the original annotated RHS, in the preceding scope.
 All and only the typed binders are advertised, and each denotes its matched value. -/
-def Destructures (R : Resolver M 0) (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr)
-    (pub : Publication) (v : Frame) (prem : Premise F []) : Prop :=
-  ∃ hd : v.types = I, ∃ (a : Ty 0) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
+def Destructures {ps : List String} (R : Resolver M ps.length) (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr)
+    (pub : Publication) (v : Frame) (prem : Premise F ps) : Prop :=
+  ∃ hd : v.types = I, ∃ (a : Ty ps.length) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
     R.resolve [] src a = .ok ⟨p, hp⟩ ∧ TupleArity.Consistent (TupleArity.ofPattern src) ∧
       Total p ∧ pub = publication p ∧
-      prem = child (ps := []) [] rhs u ∧ Binds v hd s p u
+      prem = child (ps := ps) [] rhs u ∧ Binds v hd s p u
 
 end Silmaril.Logic.Lem.Pattern.Linker

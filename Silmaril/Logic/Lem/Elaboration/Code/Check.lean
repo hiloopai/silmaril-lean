@@ -98,7 +98,7 @@ def schemeAlias? : (src : Surface.Expr) → {u // Resolved w ns [] src.val u} �
       ⟨r.term hr, (r.erase_term hr).symm ▸ SchemeAlias.of_resolved ok⟩
     let u : {b : Body w.frag a.val.scheme // SchemeAlias w ns (.ident p) a.val.scheme b.erase} :=
       a.property.symm ▸ val
-    return ⟨⟨a.val, ⟨u.val, u.property.lowers⟩, .inr ⟨rfl, .inr (.inr (.inr (.inr u.property)))⟩⟩, u.property⟩
+    return ⟨⟨a.val, ⟨u.val, u.property.lowers⟩, .inr ⟨rfl, .inr (.inr (.inr (.inr (.inl u.property))))⟩⟩, u.property⟩
   | _, _ => none
 
 end
@@ -124,6 +124,8 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
     let mono := fun (t : Synth w ns [] [] Fin.elim0 e.val) =>
       (⟨⟨[], t.1⟩, t.2, .inl rfl⟩ : Definition w ns e none)
     if fuel == 0 then reject e.span "expression depth exhausted"
+    if let some ⟨sig,t,h⟩ := appliedScheme? fuel w hook ns e then
+      return ⟨sig,t,.inr ⟨rfl,.inr (.inr (.inr (.inr (.inr h))))⟩⟩
     -- Resolved trees have no annotations. A root hook still has priority.
     if let some u := resolveExpr w ns fuel [] e then
       if let some result := hook ns [] (synthGroup w hook ns [] (fuel - 1)) [] Fin.elim0 (.empty _) e none none then

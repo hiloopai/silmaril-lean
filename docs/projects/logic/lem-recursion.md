@@ -179,8 +179,9 @@ claims can use them without conflating functions of equal type. Run
 for complete Standard files on both selections.
 
 The plan uses every original binding index, including repeated
-occurrences. Each family has one monomorphic context. Result annotations
-are checked separately so the tree starts at the written expression.
+occurrences. Each operand has one context with the group's shared
+type parameters. Result annotations are checked separately so the
+tree starts at the written expression.
 `Inputs` justifies the simultaneous scope, including any private
 signatures for natural patterns. The reference rule checks lexical
 resolution, absence of local shadowing, and the exact imported symbol
@@ -814,11 +815,62 @@ also check renamed exports and reject changed calls. A successful
 whole-file replay alone does not prove these equations for different
 imports, discharge assertions or validate native printers.
 
+### Uniform polymorphic list groups
+
+The [Standard file hook][source] accepts mutually recursive unary list
+functions with the same ordered type parameter names in their preceding
+signatures. Each call within the group must preserve the entire assignment.
+For example, save this group in `parity.lem`.
+
+```lem
+val f : forall 'a. list 'a -> bool
+val g : forall 'a. list 'a -> bool
+let rec f l = match l with [] -> true | x :: xs -> g xs end
+and g l = match l with [] -> false | x :: xs -> f xs end
+```
+
+The [two-file test](../../../Silmaril/Logic/Lem/Recursion/Source/Written/UniformTests.lean)
+uses `lem_standard%`, `lem_whole%` and `lem_goal%` for both selections.
+It proves the imported `lemma two : forall x y. Parity.f [x; y]` for
+every element type, and transfers it together with `Parity.g [[true]]`
+to the mathematical targets. A second group has interleaved clauses
+and two independent parameters. A third returns functions. Its Lean
+export satisfies `g [p, q, r] x = r (p x)` for any type and input.
+Pinned Lem accepts these groups separately with `-hol` and `-isa`.
+Emission does not prove termination or the claims in either stock prover.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Source.Written.UniformTests
+```
+
+The first pending signature proposes `ps`. [`Source.check w s t fuel d ps`][sourcecheck]
+checks each member against that exact scope. Omit `ps` for the existing
+monomorphic entry point. `Accepted w s bs ps` records the source rows
+and the rank check for a `Signature ps.length k`. The simultaneous
+scope, match arms and [whole-file contract](#original-bodies-of-simultaneous-groups)
+all retain `ps`. A change of type arguments on a recursive edge fails
+even when the member's result type stays the same.
+
+For any preceding model with standard data and lists,
+`Written.Inputs.group_iff` identifies the unique fresh table satisfying
+the written equations at every type assignment and local environment.
+`Written.targets_iff` identifies those equations with `GroupTargets`.
+Use [`EquationCompiler.recursive_iff`](lem-link-equations.md#validate-installations-in-the-final-target-model)
+for inputs surviving a suffix. `HigherOrder.run_group` identifies
+the same solution under the checked decrease. The separate
+[higher-order source rule](#passing-the-recursive-function-as-an-argument)
+allows an escaping recursive value with a proof of dependence.
+
+The list rule needs the signatures, identical parameter order and names,
+the clause shapes below and the combined decrease check. It does not
+infer a simultaneous scheme, reorder variables, insert class dictionaries
+or implement polymorphic recursion at changing types.
+
 ### Monomorphic groups
 
-The [group checker][sourcecheck] requires a fresh name and a visible, preceding
-monomorphic arrow signature for each member. Each has a single list
-argument. Use two clauses or one binding with an immediate match
+In the monomorphic case of the [group checker][sourcecheck], every fresh
+name has a visible, preceding arrow signature with no parameters. Each
+has a single list argument. Use two clauses or one binding with an immediate match
 on its argument. In either spelling, each member needs one nil and
 one cons in either order. A helper can instead bind the whole argument
 in one clause.

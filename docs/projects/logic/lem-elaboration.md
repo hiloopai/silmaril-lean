@@ -370,8 +370,11 @@ The separate [quantified projection rule](lem-sugar.md#a-type-parameter-absent-f
 preserves a parameter bound in the body but absent from the result type.
 A [bare scheme alias](lem-sugar.md#forwarding-a-scheme-through-a-bare-name)
 can transfer such a parameter by the identity substitution at the
-registered scheme. Neither rule promises unique reconstruction after
-type erasure. Principality concerns the fixed identities and binder
+registered scheme. A [direct application to a ground argument](lem-patterns.md#polymorphic-pattern-exports)
+can retain each undetermined parameter of a global with phantom slots.
+`Forwards.instances` classifies the full vector of type arguments for
+the checked domain. These rules do not promise unique reconstruction
+after type erasure. Principality concerns the fixed identities and binder
 structure. It does not assert uniqueness among interpretations of
 overloaded syntax.
 

@@ -835,9 +835,50 @@ induced target readings. The [regressions](../../../Silmaril/Logic/Lem/Sugar/Sou
 exercise both selections, all forms, mixed pattern and vector children,
 shadowing, changed projections and optional do completion.
 
+#### Interpreting the same tree in another model
+
+`valueIn cfg N δ` interprets child values, the named bind and any
+licensed do completion in `N`. It keeps the original pattern relation
+and the nominal set carrier. `realizesIn` requires the same type table,
+standard data and list operations at the two library embeddings, and
+agreement at `δ` on the [fixed operations](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Operations.lean)
+of each encountered tag. `realizesInAt` transports this rule along a
+proof of type table equality. A different interpretation of a constructor
+in a pattern would require its own justification.
+
+The operations act on variables in their actual contexts. For example,
+a partial match tests its input and feeds extracted values to a variable
+standing for the curried continuation. A total do binder needs only the
+latter operation. A set image uses the set codec and singleton test.
+A finite `IN` display needs no full quantifier. These checks do not
+compare the emitted body or the child results across models.
+
+[`agrees_of_refs`](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Reinterpret.lean)
+reduces operation agreement to the referenced symbol instances. For
+a decidable predicate `P`, compose `(restrict P (propose w cfg)).sum other`
+with any other proposer. The filter checks `P` on those instances without
+evaluating either model. `licensed_onRefs` retains the original license.
+`realizes_of_refs` requires agreement wherever `P` holds.
+`inputsOf` expands a reference through the definition history down to
+the initial inputs and installed primitives. `same_of_inputs` proves agreement from
+equality at those residual instances and `δ` when both models satisfy
+the history, even under different
+primitive contracts. The check is sufficient and may be conservative.
+
+The [two-model example](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/ReinterpretTests.lean)
+links a list monad with reversed bind parameters and reads two saved
+definitions on both selections. It rejects a filter denying every
+reference. Under a free input contract, changing the licensed miss at
+`list bool` to `xs` and restoring the definitions yields `xs ++ [false]`.
+The following set comprehension uses that list and an existential guard.
+It contains `true` precisely when `xs` does. Both `[]` and `[true]`
+are witnessed. A contract pinning the completion to the designated
+point excludes the second choice. The example assigns no default
+result to a failed native Lem match.
+
 ```sh
 m=Silmaril.Logic.Lem.Sugar.Source.Meaning
-make check CHECK_TARGETS="+$m.Tests +$m.Example"
+make check CHECK_TARGETS="+$m.Tests +$m.Example +$m.ReinterpretTests"
 ```
 
 ## Single-expression API

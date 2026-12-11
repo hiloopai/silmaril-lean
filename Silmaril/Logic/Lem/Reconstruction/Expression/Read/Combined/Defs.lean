@@ -26,10 +26,8 @@ theorem scalarTypes : site.world.types = Library.Scalar.types p.types :=
   site.types_eq.trans p.scalars.eq_types.symm
 
 def scalars : Library.Adapter.Imports p.types site.world (scalarTypes p site) :=
-  let i := cast (congrArg (Component (Library.Adapter.rules target p.types) r) p.scalars.eq_types.symm)
-    ((p.scalarPart p.expressionPart).trans inc)
-  includeThrough (i.includes site.rules_eq (scalarTypes p site))
-    (Library.Adapter.ownBasis target p.types)
+  Library.Adapter.importsAt p.scalars.eq_types ((p.scalarPart p.expressionPart).trans inc)
+    site.rules_eq site.types_eq
 
 def datatypes : Datatype.Adapter.Runtime p.groups site.world :=
   Datatype.Source.Expression.standardRuntime p inc site.world

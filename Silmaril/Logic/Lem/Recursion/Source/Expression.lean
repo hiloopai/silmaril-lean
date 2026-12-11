@@ -12,21 +12,21 @@ namespace Silmaril.Logic.Lem.Recursion.Source
 open Core
 open Elaboration (Scope World Check reject)
 
-variable {w : World} {s : Scope} {bs : List Binding} (h : Header w s bs)
+variable {w : World} {s : Scope} {bs : List Binding} {ps : List String} (h : Header w s bs ps)
 
 def reserved (e : Surface.ExprNode) : Bool :=
   w.rules.any fun r => r.reserved s.visible e
 
 def synth := Elaboration.synthWith h.declarations
   (fun _ _ _ _ _ e _ => if reserved (w := w) (s := s) e.val then
-    some (reject e.span "reserved expression in recursive body") else none) s.visible []
+    some (reject e.span "reserved expression in recursive body") else none) s.visible ps
 
 /-- Use the linker's inference and resolution for ordinary expressions.
 Recognition is over its typed AST, including the inferred type arguments. -/
-def ordinary (fuel : Nat) (ls : List String) (Γ : Ctx 0 ls.length) (e : Surface.Expr) (b : Ty 0) :
+def ordinary (fuel : Nat) (ls : List String) (Γ : Ctx ps.length ls.length) (e : Surface.Expr) (b : Ty ps.length) :
     Check (Expression h ls Γ e.val b) := do
   let t ← synth h fuel ls Γ e (some b)
-  let rhs ← Elaboration.requireType (ps := []) e.span b t
+  let rhs ← Elaboration.requireType (ps := ps) e.span b t
   if let some ⟨body, proof⟩ := reify (F := w.frag) (S := h.sig) rhs.term then
     return ⟨rhs, body, .ordinary proof⟩
   if e.val matches .app .. then
@@ -37,8 +37,8 @@ def ordinary (fuel : Nat) (ls : List String) (Γ : Ctx 0 ls.length) (e : Surface
 /-- Follow explicit conditionals and call-result bindings. A recursive
 guard binds its answer before entering either arm. Unrecognized local
 lets fall back to ordinary expression elaboration. -/
-def expression : Nat → (ls : List String) → (Γ : Ctx 0 ls.length) →
-    (e : Surface.Expr) → (b : Ty 0) → Check (Expression h ls Γ e.val b)
+def expression : Nat → (ls : List String) → (Γ : Ctx ps.length ls.length) →
+    (e : Surface.Expr) → (b : Ty ps.length) → Check (Expression h ls Γ e.val b)
   | 0, _, _, e, _ => reject e.span "recursive body depth exhausted"
   | fuel+1, ls, Γ, ⟨span, node⟩, b =>
     if reserved (w := w) (s := s) node then reject span "reserved expression in recursive body" else
@@ -50,7 +50,7 @@ def expression : Nat → (ls : List String) → (Γ : Ctx 0 ls.length) →
       let v ← expression fuel ls Γ e b
       return ⟨⟨v.rhs.term, .block v.rhs.lowers⟩, v.body, v.demand⟩
     | .typed e ty => do
-      let ⟨a, ha⟩ ← Elaboration.lowerTypeIn s.visible [] fuel ty
+      let ⟨a, ha⟩ ← Elaboration.lowerTypeIn s.visible ps fuel ty
       if eq : a = b then
         let v ← expression fuel ls Γ e b
         return ⟨⟨v.rhs.term, .typed (eq ▸ ha) v.rhs.lowers⟩, v.body, v.demand⟩
@@ -77,7 +77,7 @@ def expression : Nat → (ls : List String) → (Γ : Ctx 0 ls.length) →
             if same : a = h.sig.cod i then do
               let v ← expression fuel (x.val :: ls) (Γ.push (h.sig.cod i)) rest b
               let term := (h.sig.apply i arg).letIn v.rhs.term
-              have call : Elaboration.Lowers h.declarations s.visible [] ls Γ e.val (h.sig.cod i)
+              have call : Elaboration.Lowers h.declarations s.visible ps ls Γ e.val (h.sig.cod i)
                   (h.sig.apply i arg).erase := by rw [eq, ← same]; exact rhs.lowers
               return ⟨⟨term, .letIn hb call v.rhs.lowers⟩, .call i arg v.body, .call i arg v.demand⟩
             else reject e.span "recursive call result type mismatch"

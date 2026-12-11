@@ -10,9 +10,9 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Written
 open Core Reconstruction
 open Elaboration (World Scope Extension Publication)
 
-variable {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs} {g : Group w.frag h.sig}
+variable {ps : List String} {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs ps} {g : Group w.frag h.sig}
 
-abbrev Jobs (h : Header w env bs) (g : Group w.frag h.sig) :=
+abbrev Jobs (h : Header w env bs ps) (g : Group w.frag h.sig) :=
   (i : Fin bs.length) → Job h g (bs.get i)
 
 abbrev decl (span : Surface.Span) (ts : Surface.Targets) (bs : List Binding) : Surface.Decl :=
@@ -28,7 +28,7 @@ theorem body_at (i : Fin (Whole.operands (decl span ts bs).val).length) :
   List.getElem_map ..
 
 def Job.context {src : Binding} (j : Job h g src) : Whole.Context :=
-  ⟨[], j.locals, j.ctx, h.sig.cod j.member, forms h⟩
+  ⟨ps, j.locals, j.ctx, h.sig.cod j.member, forms h⟩
 
 def plan (js : Jobs h g) : Whole.Plan (decl span ts bs) :=
   fun i => Whole.Family.single (js (position i)).context
@@ -40,8 +40,8 @@ def trees (js : Jobs h g) (s : Scope) : (plan (span := span) (ts := ts) js).Tree
 extension. A private scope is justified by Inputs. The contract
 specifies the complete table, including its runtime and public keys. -/
 inductive GroupContract (t : Surface.Target) : Whole.Contract where
-  | install {w v before : World} (f : Extension w v) {s env : Scope} {span ts bs}
-      {h : Header before env bs} {g : Group before.frag h.sig} (js : Jobs h g)
+  | install {w v before : World} (f : Extension w v) {s env : Scope} {span ts bs ps}
+      {h : Header before env bs ps} {g : Group before.frag h.sig} (js : Jobs h g)
       (active : Elaboration.selected t ts = true) (prior : before.frame = w.frame)
       (inputs : Inputs before s bs h) (rows : ∀ i, Rows h (h.bindings i) (g.rules i))
       (total : ∀ δ, @Group.Total before.types _ _ _ _ g before.runtime δ)
@@ -53,8 +53,8 @@ inside a larger union. Frame equality transports only the ambient
 lookup. The reference table has the written and target equations. -/
 inductive Aligned (t : Surface.Target) {C : Whole.Contract} {w v : World} {f : Extension w v} {s : Scope} :
     {d : Surface.Decl} → {p : Publication} → Whole.Installation C f s d p → Prop where
-  | group {before : World} {env : Scope} {span ts bs}
-      {h : Header before env bs} {g : Group before.frag h.sig} (js : Jobs h g)
+  | group {before : World} {env : Scope} {span ts bs ps}
+      {h : Header before env bs ps} {g : Group before.frag h.sig} (js : Jobs h g)
       {x : Whole.Installation C f s (decl span ts bs) {values := h.names}}
       (active : Elaboration.selected t ts = true) (prior : before.frame = w.frame)
       (inputs : Inputs before s bs h) (rows : ∀ i, Rows h (h.bindings i) (g.rules i))

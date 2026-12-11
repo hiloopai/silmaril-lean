@@ -115,11 +115,39 @@ private theorem wrong_selection (isa : Bool) (P : Library.Word.Profile) (D : Typ
     lookup (Size.table P D) (target (!isa)) τ (sizeSite isa).head (.arr Size.index .nat) = none := by
   cases isa <;> rfl
 
+-- Alpha-renamed formals keep the first word and convert the second.
+private def shifts := lem_files% [
+  "num.lem" => "type int32",
+  "bitwiseCompatibility.lem" => "open import Num
+val (lsl) : int32 -> int32 -> int32
+declare isabelle target_rep function (lsl) x y = ``x `<<` (`unat` y)"]
+
+private def shiftLink := shifts.standard .isabelle (by decide +kernel)
+private def words := CrossTarget.Spine.standard shiftLink
+private def printers := (sites words.development.files).filter (·.decl.val matches .directive ..)
+
+private def matchShift {ss} (q : Standard.Linked .isabelle ss) (a : Site (CrossTarget.Spine.standard q).world)
+    (d : Surface.Decl) :=
+  (candidate q.prepared a.scope a.pub a.rules (.refl _) q.prepared.hooks 256 a.types d a.install.extension).isSome
+
+attribute [local irreducible] shiftLink
+
+private def checkShift (a : Site words.world) : Bool := Id.run do
+  let .directive (.termRep t .function id [x,y] (.replacement e)) := a.decl.val | return false
+  let some ⟨u,_⟩ := Unsigned.read e.val | return false
+  let alter := fun dst v => matchShift shiftLink a {a.decl with
+    val := .directive (.termRep dst .function id [x,y] (.replacement {e with val := v}))}
+  return matchShift shiftLink a a.decl && !alter .hol u.rhs && !alter t ({u with x := u.y, y := u.x}).rhs &&
+    !alter t ({u with text := ">>"}).rhs && !alter t (.backend "<<")
+
+private theorem shifted : printers.map checkShift = [true] := by decide +kernel
+
 run_elab do
   for n in [``reader, ``reader_iff, ``bijective, ``ordering_value, ``TypeRequest.inst, ``TypeRequest.after,
       ``Template.local_value, ``Template.app_value, ``source_value, ``Template.after, ``Template.call,
       ``Size.checked_printed, ``Size.entries, ``Size.supplied, ``Size.width, ``Size.implements, ``occurrences, ``installed, ``controls,
-      ``size_use, ``missing, ``wrong_selection] do
+      ``size_use, ``missing, ``wrong_selection, ``Unsigned.spelling, ``Unsigned.table_eqs, ``Unsigned.value,
+      ``Unsigned.implements, ``shifted] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {n}"

@@ -12,16 +12,6 @@ namespace Silmaril.Logic.Lem.Numeric.Adapter
 open Elaboration (Frame World Key Namespace Check reject components simple)
 open Elaboration.Shape (NameAt nameAt familyNotes)
 
-namespace Constrained
-
-/-- A qualified family has no single scheme in the ordinary overload view. -/
-def tag (x : String) := "#numeric-qualified:" ++ x
-
-def marked (ns : Namespace) (x : Key) : Bool :=
-  Classes.Adapter.hasMetadata (x.dropLast ++ [tag (x.getLastD "")]) ns
-
-end Constrained
-
 /-- One distinct unannotated binder per operand, in written order.
 A projection, ascription or constructor pattern cannot be contracted. -/
 inductive ForwardArgs (ns : Namespace) (head : String) :

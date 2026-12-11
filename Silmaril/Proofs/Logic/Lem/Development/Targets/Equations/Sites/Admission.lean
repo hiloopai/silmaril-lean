@@ -109,7 +109,7 @@ public theorem clauses_iff {n k} {S : Recursion.Signature n k} {F G}
     exact (one _ _).mpr (h _ ⟨i, r, hr, rfl⟩)
 
 include cover in
-public theorem recursive_iff {ns bs} (q : Recursion.Source.Accepted u ns bs)
+public theorem recursive_iff {ns bs ps} (q : Recursion.Source.Accepted u ns bs ps)
     {post : Extension q.world z} (cut : Cut e pre ((Extension.install u q.primitives enabled).comp post))
     (basis : ∀ M ∈ C.admitted, HasData w M ∧ (M.reduct w.lists).terms = @Lists.model M.types) :
     (∀ X : B.Mod (c.sig z.frag), E.Solves e X →
@@ -126,8 +126,8 @@ public theorem recursive_iff {ns bs} (q : Recursion.Source.Accepted u ns bs)
     exact ((inclusion P e C).reduct ⟨_, (E.admitted_iff P e C X).mpr ⟨hs, hi⟩⟩).property
   exact clauses_iff E q.group post.hom _ X ((basis_iff ((c.mod z.frag X).reduct e.hom)).mpr (basis _ old))
 
-public theorem runtime_clauses {t reg fs ns bs} (b : Elaboration.Build t reg w fs)
-    (hw : w.rules.isSome) (q : Recursion.Source.Accepted u ns bs) (post : Extension q.world b.world)
+public theorem runtime_clauses {t reg fs ns bs ps} (b : Elaboration.Build t reg w fs)
+    (hw : w.rules.isSome) (q : Recursion.Source.Accepted u ns bs ps) (post : Extension q.world b.world)
     (X : B.Mod (c.sig b.world.frag)) (hs : E.Solves b.files.extension X)
     (hi : (c.mod _ X).reduct (includeImports b.files.extension) =
       (runtime b.world).reduct (includeImports b.files.extension)) :
@@ -195,13 +195,13 @@ public theorem linked_runtime (d : CrossTarget.Spine t ss) :
       (c.mod _ X).reduct (includeImports e) = (runtime d.world).reduct (includeImports e) ∧
       (∀ q ∈ b.obligations, (B.I.obj _).Sat X (c.sen _ q.sentence) ↔ q.body.sentence.holds (runtime q.origin)) ∧
       (∀ k (a : Origin d k) (o : Original a), ∃ r : RHS o.source o.body.mixed, r.Agrees (c.mod _ X)) ∧
-      ∀ u ns bs (q : Recursion.Source.Accepted u ns bs) (post : Extension q.world d.world),
+      ∀ u ns bs {ps} (q : Recursion.Source.Accepted u ns bs ps) (post : Extension q.world d.world),
         ∀ row ∈ Compilation.clausesInto E.emit q.group post.hom ((Compilation.basis w).comp e.hom),
           (B.I.obj _).Sat X row.2 := by
   intro b e w
   obtain ⟨X, hs, hi⟩ := E.runtime_exists b cover
   have eq := (E.runtime_iff b X).mpr ⟨hs, hi⟩
-  refine ⟨X, hs, hi, ?_, ?_, fun _ _ _ q post => runtime_clauses E b rfl q post X hs hi⟩
+  refine ⟨X, hs, hi, ?_, ?_, fun _ _ _ _ q post => runtime_clauses E b rfl q post X hs hi⟩
   · intro q _
     exact ((c.ρ.app _).sat X _).trans ((iff_of_eq (congrArg q.sentence.holds eq)).trans (obligation_origin q))
   · intro k a o
