@@ -436,6 +436,22 @@ public def passes := [Surface.Target.hol, .isabelle].all fun t =>
   let lhs := bridge.replace "let part = match fixed with <| M.pos = p |> -> p end" "let <| M.pos = part |> = fixed"
   (Imports.compare producer lhs probes t).toOption == some true
 
+private def sources := lem_files% [
+  "base.lem" => "type cell = <| pos : bool * bool * bool |>",
+  "use.lem" => "import Base
+    val get : Base.cell -> bool
+    let get x = match x with <| Base.pos = (_,b,_) |> -> b end"]
+private def result := lem_standard% sources .hol
+private def path : Surface.Path := ⟨⟨default, "Base"⟩, [⟨default, "pos"⟩]⟩
+private def record : Core.Ty 0 := .named ⟨["Base"], "cell", 0, 0⟩ Fin.elim0 Fin.elim0
+private def flat : Core.Ty 0 := TupleShape.tuple [.bool, .bool, .bool]
+
+private theorem selected : Keys.Selects (publicNames result.development.exports) path record flat := by
+  have h : (Keys.selector (publicNames result.development.exports) path record).map Subtype.val = some flat := by
+    decide +kernel
+  obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp h
+  exact eq ▸ k.property
+
 private def conflict := lem_files% ["cell.lem" => "
   type cell = <| pos : bool * bool * bool |>
   val pick : cell -> bool

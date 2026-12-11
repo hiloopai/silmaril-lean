@@ -726,7 +726,7 @@ let pick x = match x with <| pos = (_,b,_) |> -> b end
 
 Changing the pattern to `(_,(b,_))` fails. This also holds for
 `Box of (bool * bool * bool)` and for a field of type `'a` in
-`cell (bool * bool * bool)`. See the [pinned field and tuple rules][fieldRules].
+`cell (bool * bool * bool)`. See the [pinned field rule][fieldRules] and [tuple rule][tupleRows].
 
 The [datatype publication](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Scope.lean)
 freezes keys for unsized selectors and ambiguous constructor schemes.
@@ -1084,7 +1084,7 @@ The original Isabelle emitter cannot print a record pattern on a file
 binding. The replay uses a one-arm match there. Both internal targets
 also check the separate file binding and all its clients.
 
-[fieldRules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1056-L1115
+[fieldRules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1168-L1176
 [genericKeys]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
 [tupleRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1107-L1115
 [vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148
