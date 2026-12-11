@@ -86,13 +86,12 @@ def prepareTerm (go? : Option (Reader w c.visible)) (blocked : List Elaboration.
       return ⟨t, h.1, h.2.2.1, .inl h⟩⟩
   | .error err =>
     let some go := go? | .error err
-    if allow : c.plain = true ∧ blocked = [] then
-      let checked ← checkOrdinary (List.ofFn c.names) ls k e
-      unless checked.val do return ← .error err
+    if allow : c.plain = true ∧ blocked = [] ∧ hasAdapterForm ls e.val = true then
+      let checked ← checkOrdinary (List.ofFn c.names) k e
       let hint := Elaboration.matrixHint w c.visible ls k e
       return ⟨hint.toList.map (fun u => .hint u a), fun Γ => do
         let v ← Elaboration.requireType e.span a (← go ps ls Γ e (some a))
-        return ⟨v.term, checked.property, v.lowers, .inr allow⟩⟩
+        return ⟨v.term, checked.down, v.lowers, .inr allow⟩⟩
     else .error err
 
 abbrev AtomPlan (s : String) (xs : List Surface.Expr) :=

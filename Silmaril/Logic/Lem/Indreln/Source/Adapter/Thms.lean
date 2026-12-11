@@ -75,6 +75,18 @@ theorem Represents.sentences {v : Frame} (h : Represents b v) :
   Proofs.sentences b h
 
 variable {b} in
+/-- Read the installed predicate directly from the source-indexed clauses. -/
+theorem Interprets.guards_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
+    (only : GuardsOnly rs rules) (δ : TyEnv b.ps.length) (i : Fin rs.length) (xs : Args w.types b.sig δ i) :
+    letI := w.types
+    Binders.applyPred (b.sig i).types (Y _ (.rel i) δ) xs = true ↔ ∃ k ρ,
+      Generation.guards w.runtime δ ρ (b.clauses k).premise = true ∧
+        (b.clauses k).head.fact w.runtime δ ρ = ⟨i, xs⟩ := by
+  let _ := w.types
+  rw [h.1 i δ, ← Compile.value_eq, Compile.eval_declaration]
+  exact b.guards_iff w.runtime δ only i xs
+
+variable {b} in
 /-- The expanded internal HOL declaration denotes the installed predicate. -/
 theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
     (i : Fin rs.length) (δ : TyEnv b.ps.length) :
@@ -288,6 +300,11 @@ theorem checkBatch_preserved {g : Batch t w s d pub} (checked : checkBatch t w s
     (go : Reader w s.visible) : checkBatch t w s d pub (some go) = .ok g := by
   change checkBatchCore t w s d pub none = .ok g at checked
   simp only [checkBatch, checked]
+
+theorem checkBatch_generated {ts} (hd : d.val = .relations ts rs rules) (hg : generates rs)
+    (go : Reader w s.visible) : checkBatch t w s d pub (some go) = checkBatch t w s d pub := by
+  simp only [checkBatch, hd, hg, ↓reduceIte]
+  cases checkBatchCore t w s d pub none <;> rfl
 
 def Batch.executable (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : w.rules = some r)
     (realize : Realizer w.types) : Elaboration.Check (Elaboration.Installation w s d pub) := do

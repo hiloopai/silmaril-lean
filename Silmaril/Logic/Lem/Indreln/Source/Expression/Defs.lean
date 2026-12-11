@@ -39,41 +39,49 @@ inductive Refers (x : String) : Surface.ExprNode → Prop where
   | paren {e} : Refers x e.val → Refers x (.paren e)
   | block {e} : Refers x e.val → Refers x (.block e)
 
-/-- Check the original tree before allowing any adapter to rewrite it.
-Return whether it contains a display, projection or equality. -/
-def checkOrdinary (names ls : List String) :
-    Nat → (e : Surface.Expr) → Check { _b : Bool // Ordinary names e.val }
+/-- Occurrence of a display, projection or equality, independent of resolution.
+An imported path alone does not enable the adapted route. -/
+def hasAdapterForm (ls : List String) : Surface.ExprNode → Bool
+  | .set _ | .field .. => true
+  | .ident p => p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val)
+  | .app ⟨_, f⟩ ⟨_, x⟩ => hasAdapterForm ls f || hasAdapterForm ls x
+  | .binop ⟨_, l⟩ op ⟨_, r⟩ => op.val == "=" || hasAdapterForm ls l || hasAdapterForm ls r
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => hasAdapterForm ls e
+  | _ => false
+
+/-- Check the original tree before allowing any adapter to rewrite it. -/
+def checkOrdinary (names : List String) :
+    Nat → (e : Surface.Expr) → Check (PLift (Ordinary names e.val))
   | 0, e => reject e.span "rule expression depth exhausted"
   | k+1, ⟨span, node⟩ =>
-    let go := checkOrdinary names ls k
+    let go := checkOrdinary names k
     match node with
     | .ident p =>
-      if h : p.root.val ∉ names then
-        .ok ⟨p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val), .ident h⟩
+      if h : p.root.val ∉ names then .ok ⟨.ident h⟩
       else reject span "recursive occurrence inside a guard or argument"
     | .field e _ => do
       let t ← go e
-      return ⟨true, .field t.property⟩
+      return ⟨.field t.down⟩
     | .set xs => do
       let ts ← Generation.gather fun i => go (xs.get i)
-      return ⟨true, .set (by
+      return ⟨.set (by
         intro x hx
         obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hx
-        exact (ts i).property)⟩
-    | .lit (.bool _) => .ok ⟨false, .bool⟩
+        exact (ts i).down)⟩
+    | .lit (.bool _) => .ok ⟨.bool⟩
     | .app f a => do
       let t ← go f
       let u ← go a
-      return ⟨t.val || u.val, .app t.property u.property⟩
+      return ⟨.app t.down u.down⟩
     | .binop l op r => do
       let t ← go ⟨span, operatorApp l op r⟩
-      return ⟨t.val, .binop t.property⟩
+      return ⟨.binop t.down⟩
     | .paren e => do
       let t ← go e
-      return ⟨t.val, .paren t.property⟩
+      return ⟨.paren t.down⟩
     | .block e => do
       let t ← go e
-      return ⟨t.val, .block t.property⟩
+      return ⟨.block t.down⟩
     | _ => reject span "unsupported rule expression"
 
 /-- Evidence for a resolved expression before its types have been inferred. -/
@@ -144,6 +152,6 @@ routes lower the unchanged source under the same ordered binder telescope. -/
 def ExpressionLinks (plain : Bool) (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode)
     {a : Ty ps.length} (t : Term w.frag Γ a) : Prop :=
   Ordinary names e ∧ Lowers w ns ps ls Γ e a t.erase ∧
-    (TermLinks w ns blocked names ps ls Γ e t ∨ (plain = true ∧ blocked = []))
+    (TermLinks w ns blocked names ps ls Γ e t ∨ (plain = true ∧ blocked = [] ∧ hasAdapterForm ls e = true))
 
 end Silmaril.Logic.Lem.Indreln.Source

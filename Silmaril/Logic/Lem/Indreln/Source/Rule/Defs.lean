@@ -27,6 +27,16 @@ def localNames (r : Surface.Rule) : List String := r.binders.map (·.1.val)
 def annotation (r : Surface.Rule) (i : Fin (localNames r).length) : Option Surface.Ty :=
   (r.binders.get (i.cast (List.length_map _))).2
 
+/-- A property of the source premises alone, independent of a linked block. -/
+def GuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) : Prop :=
+  ∀ k : Fin rules.length, Ordinary (List.ofFn (memberNames rs)) (rules.get k).premise.val
+
+def checkGuardsOnly (rs : List Surface.Relation) (rules : List Surface.Rule) (fuel := 256) :
+    Check (PLift (GuardsOnly rs rules)) := do
+  let hs ← Generation.gather fun k =>
+    checkOrdinary (List.ofFn (memberNames rs)) fuel (rules.get k).premise
+  return ⟨fun k => (hs k).down⟩
+
 /-- Only unqualified applications can refer to the group being defined. -/
 inductive Spine : Surface.ExprNode → String → List Surface.Expr → Prop where
   | ident {p} : p.rest = [] → Spine (.ident p) p.root.val []

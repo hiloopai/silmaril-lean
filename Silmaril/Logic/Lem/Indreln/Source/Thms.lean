@@ -34,6 +34,18 @@ theorem RuleLinks.restricted {types r v} (h : RuleLinks c types r v) :
       Positive c.names (fun i => (σ i).arity) r.premise.val ∧ conjunctive v.premise = true :=
   Proofs.restricted h
 
+/-- Every annotation, test and argument uses the same source-ordered locals. -/
+theorem RuleLinks.scoped {types r v} (h : RuleLinks c types r v) :
+    ∃ Γ p a, v = ⟨r.name.val, ⟨(localNames r).length, Γ⟩, p, a⟩ ∧ LocalScope c (localNames r) ∧
+      (∀ i t, annotation r i = some t → types.forms ps t.val (Γ i)) ∧
+      PremiseLinks c (localNames r) Γ r.premise.val p ∧ AtomLinks c (localNames r) Γ r.relation.val r.args a := by
+  cases h with
+  | mk Γ hs ht hp ha => exact ⟨Γ, _, _, rfl, hs, ht, hp, ha⟩
+
+theorem RuleLinks.noCalls {types r v} (h : RuleLinks c types r v)
+    (ho : Ordinary (List.ofFn c.names) r.premise.val) : Generation.calls v.premise = [] :=
+  Proofs.rule_noCalls h ho
+
 namespace Linked
 
 variable (b : Linked E w s rs rules)
@@ -72,6 +84,13 @@ theorem world_rel (i : Fin rs.length) :
     @World.model b.world T _ (Sum.inr (Symbol.rel i)) δ =
       characteristic (b.block.denotes w.model δ) i :=
   Compile.extend_rel w.model δ b.block i
+
+/-- For a group with only guards in the source premises, the least
+predicate is exactly the union of the enabled ground conclusions. -/
+theorem guards_iff (h : GuardsOnly rs rules) (i : Fin rs.length) (xs : Args T b.sig δ i) :
+    xs ∈ b.block.denotes M δ i ↔ ∃ k ρ,
+      Generation.guards M δ ρ (b.clauses k).premise = true ∧ (b.clauses k).head.fact M δ ρ = ⟨i, xs⟩ :=
+  Proofs.guards_iff b M δ h i xs
 
 /-- One implication for every original clause suffices for simultaneous induction. -/
 theorem induction {X : Relations T b.sig δ} (h : ∀ k, (b.clauses k).closed M δ X) :
