@@ -72,10 +72,11 @@ def guardedRow (maker : Maker w) (go : Recur w ns ps) (src : Surface.Expr) :
     else none
   | _, _ => none
 
-def literalLength? : Surface.Expr → Option Nat
-  | ⟨_, .list xs⟩ => some xs.length
-  | ⟨_, .paren e⟩ | ⟨_, .typed e _⟩ | ⟨_, .block e⟩ => literalLength? e
+def literalLength? : Surface.ExprNode → Option Nat
+  | .list xs => some xs.length
+  | .paren ⟨_, e⟩ | .typed ⟨_, e⟩ _ | .block ⟨_, e⟩ => literalLength? e
   | _ => none
+termination_by structural node => node
 
 def listRow (src : Surface.Expr) (u : Term w.frag l.ctx a)
     (c : @Clause w.types obs _ _ w.runtime l a r) :
@@ -86,7 +87,7 @@ def listRow (src : Surface.Expr) (u : Term w.frag l.ctx a)
   letI := obs
   match a, c, u with
   | .list _, c, u => do
-    let k ← literalLength? src
+    let k ← literalLength? src.val
     if enabled : w.rules.isSome then
       let ⟨length⟩ ← listLength? ⟨w.lists, w.listsLaw enabled⟩ w.symbolEq k u
       match cube : c.pat.cube with

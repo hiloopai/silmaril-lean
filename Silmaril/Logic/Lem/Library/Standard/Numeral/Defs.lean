@@ -10,9 +10,7 @@ open Core Elaboration
 
 abbrev op : Library.Adapter.Symbol := .scalar (.fromNumeral .nat)
 
-@[expose] def publishes : Job → Bool
-  | .install s ⟨_, .spec ..⟩ p => decide (s.key op.name = op.key ∧ p = op.publication)
-  | _ => false
+abbrev publishes := op.publishes
 
 variable {t : Surface.Target} {ss : Sources}
 private abbrev Prior (w : World) := Σ v, Extension w v

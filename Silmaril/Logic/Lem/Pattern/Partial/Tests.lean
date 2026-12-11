@@ -96,7 +96,28 @@ private def lets := "
   assert yes : unwrap true
   assert no : unwrap false"
 
+private def listLets := "
+  val second : forall 'a. 'a -> 'a -> 'a
+  let second x y = let [x; z] = [y; x] in z
+  let ordered = let ([x; _; z] as xs) = [false; false; true] in if x then false else z
+  let empty = let [] = ([] : list bool) in true
+  let head = let (x :: _) = [false; true] in x
+  assert yes : second true false
+  assert no : second false true
+  assert order : ordered
+  assert zero : empty
+  assert first : head"
+
 private def rejected := [
+  "let x = let [y] = [true; false] in y",
+  "let x = let [a;b] = [true] in a",
+  "let x = let [true] = [false] in true",
+  "let x = let [true] = [true] in true",
+  "let x = let [[]] = [[false]] in true",
+  "let x = let [a;a] = [true;false] in a",
+  "let x = let [a] = [true] in missing",
+  "val f : list bool -> bool let f xs = let [x] = xs in x",
+  "let x = match [true] with [y] -> y end",
   "let x = let Left y = Right true in y",
   "let x = let Left y = Other.Left true in y",
   "let x = let Left (y : nat) = Variant.Left true in y",
@@ -114,6 +135,7 @@ private def rejected := [
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   [true, false].all fun opt =>
+    (sample t opt listLets).toOption == some [true, false, true, true, false] &&
     (sample t opt lets).toOption == some [true, false] && rejected.all fun src =>
       (parseSources [("test.lem", src)]).isOk && !(sample t opt src).isOk
 
