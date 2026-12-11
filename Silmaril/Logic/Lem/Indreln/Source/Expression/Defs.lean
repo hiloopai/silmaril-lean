@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 public import Silmaril.Logic.Lem.Inference.Thms
+public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
 
 /-! # Ordinary expressions in relation rules
 
@@ -18,11 +19,62 @@ open Core Elaboration
 /-- A syntactic restriction, independent of worlds, inference and search. -/
 inductive Ordinary (names : List String) : Surface.ExprNode → Prop where
   | ident {p} : p.root.val ∉ names → Ordinary names (.ident p)
+  | field {x label} : Ordinary names x.val → Ordinary names (.field x label)
+  | set {xs} : (∀ x ∈ xs, Ordinary names x.val) → Ordinary names (.set xs)
   | bool {b} : Ordinary names (.lit (.bool b))
   | app {f x} : Ordinary names f.val → Ordinary names x.val → Ordinary names (.app f x)
   | binop {a op b} : Ordinary names (operatorApp a op b) → Ordinary names (.binop a op b)
   | paren {e} : Ordinary names e.val → Ordinary names (.paren e)
   | block {e} : Ordinary names e.val → Ordinary names (.block e)
+
+/-- Positioned value references in the admitted grammar. A field label is
+in the record namespace. An infix operator is a value reference. -/
+inductive Refers (x : String) : Surface.ExprNode → Prop where
+  | ident {p} : p.root.val = x → Refers x (.ident p)
+  | field {e label} : Refers x e.val → Refers x (.field e label)
+  | set {e xs} : e ∈ xs → Refers x e.val → Refers x (.set xs)
+  | fn {f a} : Refers x f.val → Refers x (.app f a)
+  | arg {f a} : Refers x a.val → Refers x (.app f a)
+  | binop {a op b} : Refers x (operatorApp a op b) → Refers x (.binop a op b)
+  | paren {e} : Refers x e.val → Refers x (.paren e)
+  | block {e} : Refers x e.val → Refers x (.block e)
+
+/-- Check the original tree before allowing any adapter to rewrite it.
+Return whether it contains a display, projection or equality. -/
+def checkOrdinary (names ls : List String) :
+    Nat → (e : Surface.Expr) → Check { _b : Bool // Ordinary names e.val }
+  | 0, e => reject e.span "rule expression depth exhausted"
+  | k+1, ⟨span, node⟩ =>
+    let go := checkOrdinary names ls k
+    match node with
+    | .ident p =>
+      if h : p.root.val ∉ names then
+        .ok ⟨p.root.val == "=" || (!p.rest.isEmpty && ls.contains p.root.val), .ident h⟩
+      else reject span "recursive occurrence inside a guard or argument"
+    | .field e _ => do
+      let t ← go e
+      return ⟨true, .field t.property⟩
+    | .set xs => do
+      let ts ← Generation.gather fun i => go (xs.get i)
+      return ⟨true, .set (by
+        intro x hx
+        obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hx
+        exact (ts i).property)⟩
+    | .lit (.bool _) => .ok ⟨false, .bool⟩
+    | .app f a => do
+      let t ← go f
+      let u ← go a
+      return ⟨t.val || u.val, .app t.property u.property⟩
+    | .binop l op r => do
+      let t ← go ⟨span, operatorApp l op r⟩
+      return ⟨t.val, .binop t.property⟩
+    | .paren e => do
+      let t ← go e
+      return ⟨t.val, .paren t.property⟩
+    | .block e => do
+      let t ← go e
+      return ⟨t.val, .block t.property⟩
+    | _ => reject span "unsupported rule expression"
 
 /-- Evidence for a resolved expression before its types have been inferred. -/
 inductive Resolved (w : World) (ns : Namespace) (blocked : List Key) (ls : List String) :
@@ -86,5 +138,12 @@ def TermLinks (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode)
   Ordinary names e ∧ Resolved w ns blocked ls e (Inference.forget t.erase) ∧
     Lowers w ns ps ls Γ e a t.erase ∧
     Inference.Unambiguous Γ (Inference.forget t.erase) a
+
+/-- The adapter alternative is confined to predicate-only groups. Both
+routes lower the unchanged source under the same ordered binder telescope. -/
+def ExpressionLinks (plain : Bool) (Γ : Ctx ps.length ls.length) (e : Surface.ExprNode)
+    {a : Ty ps.length} (t : Term w.frag Γ a) : Prop :=
+  Ordinary names e ∧ Lowers w ns ps ls Γ e a t.erase ∧
+    (TermLinks w ns blocked names ps ls Γ e t ∨ (plain = true ∧ blocked = []))
 
 end Silmaril.Logic.Lem.Indreln.Source

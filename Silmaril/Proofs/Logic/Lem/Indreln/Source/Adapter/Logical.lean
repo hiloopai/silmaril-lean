@@ -102,7 +102,8 @@ theorem plain_job {D : TypeModel} (hp : (policy t).Included r) (realize : Realiz
   refine single (g.logical hp hr plain).checked ok ?_ fuel
   intro go
   simp only [Elaboration.Hooks.runInstallKeys, Elaboration.Hooks.runInstall, Elaboration.Hooks.forward, logicalHooksIn,
-    g.group.original, ↓reduceIte, ran]
+    g.group.original, ↓reduceIte]
+  erw [logicalInstall_preserved hp hr (hd.symm ▸ realize) checked, ran]
   rfl
 
 variable {D : TypeModel} (Q : Full D) (hp : (policy t).Included r) (hr : w.rules = some r)
@@ -118,10 +119,10 @@ private theorem install_eq (g : Batch t w s d pub) (h : ¬generates g.group.memb
   unfold installation Batch.logical
   congr 2 <;> first | exact proof_irrel_heq _ _ | exact package_eq_logical p g.advertised h
 
-theorem installWithFull_eq (realize : Realizer w.types) :
-    installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub := by
+theorem installWithFull_eq (realize : Realizer w.types) {go? : Option (Reader w s.visible)} :
+    installWithFull Q hp hr realize s d pub go? = logicalInstall hp hr realize s d pub go? := by
   unfold installWithFull logicalInstall
-  cases checkBatch t w s d pub with
+  cases checkBatch t w s d pub go? with
   | error _ => rfl
   | ok g =>
     change (if h : generates g.group.members then _ else _) =

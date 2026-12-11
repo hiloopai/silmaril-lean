@@ -28,7 +28,8 @@ def linkHeader (E : Environment) (fuel : Nat) (ps : List String) (r : Surface.Re
   else reject r.name.span "group must share one unconstrained type parameter list"
 
 def linkGroup (E : Environment) (w : World) (s : Scope) (fuel : Nat) (span : Surface.Span)
-    (rs : List Surface.Relation) (rules : List Surface.Rule) : Check (Linked E w s rs rules) := do
+    (rs : List Surface.Relation) (rules : List Surface.Rule) (go? : Option (Reader w s.visible) := none) :
+    Check (Linked E w s rs rules) := do
   let some r := rs.head? | reject span "empty relation group"
   let some ps := Elaboration.parameters r.scheme.quant
     | reject r.name.span "unsupported type parameters"
@@ -36,7 +37,7 @@ def linkGroup (E : Environment) (w : World) (s : Scope) (fuel : Nat) (span : Sur
     let hs ← gather fun i => linkHeader E fuel ps (rs.get i)
     let σ := fun i => (hs i).val
     let c := context E w s rs ps σ
-    let vs ← gather fun k => linkRule c E.types fuel (rules.get k)
+    let vs ← gather fun k => linkRule c E.types fuel (rules.get k) go?
     let cs := fun k => (vs k).val
     if wf : WellFormed (memberNames rs) (List.ofFn cs) then
       let B : Block w.frag σ := ⟨memberNames rs, List.ofFn cs, wf⟩
@@ -54,11 +55,12 @@ def linkGroup (E : Environment) (w : World) (s : Scope) (fuel : Nat) (span : Sur
 /-- Hook for the file compiler. Delegate inactive declarations to its
 existing target and shadowing policy. -/
 def linkDecl (E : Environment) (w : World) (s : Scope) (target : Surface.Target)
-    (d : Surface.Decl) (fuel := 256) : Check (Export E w s target d) :=
+    (d : Surface.Decl) (fuel := 256) (go? : Option (Reader w s.visible) := none) :
+    Check (Export E w s target d) :=
   match hd : d.val with
   | .relations ts rs rules =>
     if h : Elaboration.selected target ts = true then do
-      let b ← linkGroup E w s fuel d.span rs rules
+      let b ← linkGroup E w s fuel d.span rs rules go?
       return ⟨ts, rs, rules, hd, h, b⟩
     else reject d.span "inactive relation declaration"
   | _ => reject d.span "expected indreln"
