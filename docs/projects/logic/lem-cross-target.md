@@ -94,9 +94,54 @@ The [proof API][thms] separates four questions.
 | Question | Evidence |
 | --- | --- |
 | Which source was checked? | `runs` recovers the two Standard successes on the unchanged batch. `inputs_eq` identifies their parses. `declarations_iff` identifies the lexical walk with `InSources`. Both chains retain their own typed jobs and dependency orders. |
-| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives at least one checked selection for each plain let. |
+| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives a selected target or two typed rechecks for each plain let. |
 | What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
 | Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
+
+### Bodies excluded by both selections
+
+In the pinned Num file, [natPow][natPow] and [intPow][intPow] have
+a plain OCaml definition immediately after the specification. Both
+provers use target representations. Standard installs a primitive at
+the specification and does not need the OCaml body to implement it.
+The joint check still requires that body to be well typed.
+
+For an ordinary let selected by neither prover, the [paired check][other]
+examines the actual specification jobs in both links. The name must be
+fresh, the specification must publish the primary and both final
+implementations must have its plain scheme. The check lowers the RHS,
+including parameters and annotations, in the world and visible namespace
+immediately **before** that specification. It checks both types and
+requires that they agree. No later name or instance is used. Neither
+development installs the excluded alternative.
+
+For any such member of the original declarations, `Linked.rechecked`
+proves that `otherPair?` returns the two terms with their lowering
+derivations. `OtherBody.next` recovers the exact next declaration in
+the same lexical block from the original installation and a unique
+source span. `OtherBody.stable` proves that mapping the term to the
+final world preserves its interpretation at every type assignment.
+
+On either selection, [`OtherBody.power?`][powers] checks for the
+original numerical adapter's single-value publication at the canonical
+key. Its evidence identifies the installed function on the designated
+carriers as `Nat.pow` or `Int.pow` at every input. The proof reuses
+`Standard.Linked.number` and computes the catalogue lookup. It needs
+no assumption about the excluded term's meaning.
+
+The [kernel example][tests] substitutes `let {ocaml} natPow x n = x`.
+For inputs 2 and 3 the rechecked term returns 2 and each prover
+implementation returns 8. Both accept the same specification. A Boolean
+result or forward reference fails both the joint check and pinned Lem.
+Pinned Lem accepts a self-reference in this excluded declaration because
+its effective target set is empty. The pre-installation recheck declines it.
+Acceptance here does not check OCaml emission, termination or agreement
+with either foreign implementation.
+
+[natPow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L383-L388
+[intPow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L712-L716
+[other]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Check.lean
+[powers]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Thms.lean
 
 ### Class requirements
 
@@ -395,9 +440,10 @@ developments intact and gives no end-to-end claim about emission.
   aliases. It cannot follow a qualified path or an open to an imported
   constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
-- An ordinary body outside both requested targets is rejected, even if it
-  is well typed. An unselected inline may remain when the name has an
-  installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
+- Excluded ordinary bodies require the paired check above. It declines
+  recursive groups, intervening declarations, qualified signatures,
+  length parameters and ambiguous tuples. An unselected inline may remain
+  when the name has an installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
   lowering certificate. A target-private binding without a `val` can be
   used privately. Standard may reject an undischarged `val` that the
   reference permits when unused. Standard also requires a checked equation

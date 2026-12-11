@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Classes.Adapter.Claims
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
 public import Silmaril.Logic.Lem.Classes.Adapter.Keys
 public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
@@ -96,9 +97,8 @@ inductive StepRule :
       Mixed w s d (inventory ((w.notesFor hr).filterMap m.get?) s.visible) p v note cs →
       StepRule w.frame s d p (record v (f.rules_eq.trans hr) m note (extra.map Subtype.val)).frame cs
 
-/-- Offer a dictionary for each type parameter appearing in a constrained
-argument. This is conservative for composite instances. Ordinary ordered
-instance search still decides which dictionaries are used. -/
+/-- Scope-only hints for callers without a frame. The claim checker
+uses `claimScheme` with the frozen inventory and selected leaves. -/
 def claimInputs (q : Qualified) : Elaboration.SourceInputs q.plain := fun {n} σ =>
   q.needs.flatMap fun p =>
     let a := Inference.Pattern.encode (n := 0) (fun i => .var i.val) (σ p.param)
@@ -112,6 +112,7 @@ def rules (t : Surface.Target) : Rules where
   sourceScheme ns k s :=
     let owner := ((ns.moduleAt k.dropLast).map Subtype.val).getD ns
     (publicQualification t ns owner k s).map fun q => ⟨q.plain, @claimInputs q⟩
+  claimScheme notes f ns k s := claimOffer f (inventory notes ns) k s
   reserved := reserved
   declaration := DeclarationRule t
   declarationStep := StepRule

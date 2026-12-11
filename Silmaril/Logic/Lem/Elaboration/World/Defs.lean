@@ -103,6 +103,10 @@ component proposes the extra universally quantified inputs at a use. -/
 abbrev SourceInputs (s : Scheme) :=
   {n : Nat} → (Fin s.arity → Ty n) → List (String × Ty n)
 
+/-- A failed search refuses the whole use, including composite prerequisites. -/
+abbrev ClaimInputs (s : Scheme) :=
+  {n : Nat} → (Fin s.arity → Ty n) → Option (List (String × Ty n))
+
 /-- A qualified family can expose an explicit prefix of hidden arguments.
 The reader checks the reconstructed profile against the installed family. -/
 structure FamilyInputs where
@@ -123,6 +127,10 @@ structure Rules where
   /-- Recover a public scheme from a visible declaration and its current
   installed scheme. Used only to propose type arguments in claims. -/
   sourceScheme : Namespace → Key → Scheme → Option (Σ s, SourceInputs s) := fun _ _ _ => none
+  /-- Project the history at this job. A component may recover the
+  original qualification even when the spelling has since changed. -/
+  claimScheme : List Note → Frame → Namespace → Key → Scheme → Option (Σ s, ClaimInputs s) :=
+    fun _ _ ns k s => (sourceScheme ns k s).map fun ⟨q, args⟩ => ⟨q, fun σ => some (args σ)⟩
   /-- Project the original qualified family from a typed declaration note. -/
   familyInputs : Note → Option (Key × FamilyInputs) := fun _ => none
   /-- Reserve overlapping forms (such as overloaded names) for recursive
