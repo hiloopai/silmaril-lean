@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Shared.Check
+public import Silmaril.Logic.Lem.ToIsabelle.Shared.Schema
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Shared.Check
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Shared.Consequence
 
@@ -14,6 +15,10 @@ open Development (InstallPolicy Contract linked installs)
 open Institution (Corridor)
 
 variable {t reg w fs} {b : Build t reg w fs} {C : Contract w.frag}
+
+theorem mark_old {u v} (e : Elaboration.Extension u v) (old : ∀ s, u.frag.Const s → Bool)
+    (s) (c : u.frag.Const s) : mark e old s (e.hom s c) = old s c :=
+  Proofs.mark_old e old s c
 
 theorem ground_of_simple (ok : simple b) : Ground b :=
   Proofs.ground ok

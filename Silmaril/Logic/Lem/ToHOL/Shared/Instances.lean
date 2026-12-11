@@ -41,5 +41,14 @@ abbrev sequent := Batch.sequent (row xs)
 /-- Every row uses the same binding at every pointed assignment. -/
 def assertion (i : {i // i ∈ xs}) := family.atBinding (binding xs) (sequent xs i)
 
+variable {t reg w fs} {b : Elaboration.Build t reg w fs}
+  {xs : List (Entry b.world.frag)} (inc : entries b ⊆ xs)
+
+/-- A schedule may add checked instances or primitive equations to
+the original rows. Inclusion never makes the extra rows axioms. -/
+def site (i : Site b) : {i // i ∈ xs} := ⟨i.val, inc i.property⟩
+
+def goal (q : Goal b) := site inc (goalSite b q)
+
 end Schema
 end Silmaril.Logic.Lem.ToHOL.Shared

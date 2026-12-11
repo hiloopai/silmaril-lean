@@ -47,10 +47,17 @@ theorem at_model {δ : TyEnv (width xs)} {N : HOLLight.Model.{u} (layout xs).sig
       i.val.2.At M (δ ∘ Fin.castLE (bound xs i)) :=
   (Batch.sat_iff (row xs) R i).trans (at_iff M xs i δ)
 
+/-- Across all assignments, a family representing the same table
+satisfies the shared sequent exactly when the source row holds. -/
+theorem represented_iff (N : TyEnv (width xs) → HOLLight.Model.{u} (layout xs).sig)
+    (R : ∀ δ, Representation (binding xs) M.terms δ (N δ)) :
+    (∀ δ, (Institution.Metatheory.HOL.room (layout xs).sign).Sat (.mk (N δ)) (sequent xs i)) ↔
+      family.holds M i.val.2.source :=
+  (forall_congr' (fun δ => Batch.sat_iff (row xs) (R δ) i)).trans (all_iff M xs i)
+
 theorem holds_iff :
     family.holds M (assertion xs i) ↔ family.holds M i.val.2.source :=
-  (forall_congr' (fun δ => Batch.sat_iff (row xs) ((binding xs).representation M.terms δ) i)).trans
-    (all_iff M xs i)
+  represented_iff M xs i _ ((binding xs).representation M.terms)
 
 end Schema
 end Silmaril.Logic.Lem.ToHOL.Shared

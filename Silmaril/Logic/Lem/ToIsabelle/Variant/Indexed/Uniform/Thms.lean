@@ -12,12 +12,17 @@ open Core Datatype Datatype.Indexed
 variable {D : TypeModel} {H : Header} {G : Group H}
   {h : Adapter.Interpretation G D} {i : H.Index} {q : Instance (h.head i)} {A B : Type}
 
+/-- Recover the field on a guarded hit, independently of the value on a miss. -/
+theorem Unary.match_iff (a : Unary h i q A) (x : Carrier D (h.head i) q) (v : A) :
+    x = a.make v ↔ a.hit x = true ∧ a.get x = v :=
+  Proofs.unary_match a x v
+
 /-- The constructor partition and unary layouts suffice. No equations about clients are inputs. -/
 noncomputable def layer (a : Unary h i q A) (b : Unary h i q B)
     (different : a.tag ≠ b.tag) (both : ∀ c, c = a.tag ∨ c = b.tag) :
     Layer (Carrier D (h.head i) q) A B :=
   ⟨Equiv.ofBijective (Sum.elim a.make b.make) (by exact Proofs.bijective a b different both),
-    b.hit, b.get, by exact Proofs.unary_match b⟩
+    b.hit, b.get, b.match_iff⟩
 
 namespace Layer
 variable {X Y C E : Type} (l : Layer X A B) (r : Layer Y C E) (a : A ≃ C) (b : B ≃ E)
