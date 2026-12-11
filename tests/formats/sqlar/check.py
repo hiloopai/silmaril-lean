@@ -187,6 +187,63 @@ def native_matrix():
     run(SQLITE, "no-sqlar", ".ar -t", status=1)
 
 
+def edit_mismatch():
+    """Inject one valid but wrong readback mtime inside a real transaction."""
+    global COUNT
+    peer = Path("edit-peer/python3")
+    peer.parent.mkdir()
+    peer.write_text("#!" + sys.executable + "\n" + r"""
+import sqlite3, sys
+from pathlib import Path
+connect = sqlite3.connect
+def changed(*args, **kwargs):
+    db = connect(*args, **kwargs)
+    def row(cur, values):
+        if db.total_changes and values[0] == "folder":
+            name, mode, mtime, size, data = values
+            return name, mode, mtime + 1, size, data
+        return values
+    db.row_factory = row
+    return db
+sqlite3.connect = changed
+read = sys.stdin.buffer.readline
+def receive():
+    line = read()
+    if line == b"abort\n":
+        Path("aborted").touch()
+    return line
+sys.stdin.buffer.readline = receive
+exec(compile(sys.argv[-1], "<adapter>", "exec"), {"__name__": "__main__"})
+""")
+    peer.chmod(0o700)
+    env = dict(os.environ, PATH=str(peer.parent.resolve()))
+    new = Path("added")
+    new.write_bytes(BINARY)
+    new.chmod(0o640)
+    os.utime(new, (MTIME, MTIME))
+    db = "edit.db"
+    for fixture in ("pure.db", "mixed.db"):
+        initial = rows(fixture)
+        extras = other(fixture) if fixture == "mixed.db" else None
+        for args, output, expected in [
+            (["-d", db, "folder/empty"], "DELETE folder/empty\n",
+             [r for r in initial if r[0] != "folder/empty"]),
+            (["ar", "-ivf", db, "added"], "added\n",
+             [("added", 0o100640, MTIME, len(BINARY), BINARY), *initial]),
+        ]:
+            shutil.copyfile(fixture, db)
+            p = subprocess.run([LEAN, *args], env=env, capture_output=True, timeout=30)
+            COUNT += 1
+            assert p.returncode == 1 and not p.stdout and b"edit not authorized" in p.stderr
+            assert p.stderr.splitlines()[-1] == b"sqlar-lean: edit readback mismatch", p.stderr
+            Path("aborted").unlink()
+            # Check before reopening SQLite, which could recover a hot journal.
+            assert not Path(db + "-journal").exists()
+            assert rows(db) == initial and (extras is None or other(db) == extras)
+            assert cli(*args) == output
+            assert rows(db) == expected and (extras is None or other(db) == extras)
+
+
 def withhold_commit(req, packet):
     global COUNT
     db = req["archive"]
@@ -574,6 +631,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture()
     native_matrix()
     replay_matrix()
+    edit_mismatch()
     put_matrix()
     put_peer()
     operation_matrix()
