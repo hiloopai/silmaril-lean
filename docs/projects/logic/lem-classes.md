@@ -390,13 +390,30 @@ and exactly the expected grouped result. The original body still has
 to typecheck. `Hooks.installKeys` and `Hooks.expressionKeys` are part
 of the ordinary Classes adapter.
 
-Unknown grouping can still prevent a call. For example, the reference
-can retain a triple across an unsigned ordinary export `let xyz =
-(true,true,true)`. Without a scheme key for that export the class
-adapter rejects `tag xyz`. A bare overload with a dictionary goal
-determined only by an ambiguous result carrier also lacks sufficient
-evidence. The rules do not establish source typing for arbitrary Core
-computations.
+A receiver can determine an overloaded operand's whole type. For example,
+in [`Leaf consistent_hb`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1095)
+the declared payload of `Leaf` contains a triple. Its Core representation
+also represents a nested pair. `referenceApp` checks the receiver as a
+child of the enclosing policy and reads its source arrow. For a bare
+overloaded name, possibly qualified or parenthesized, it then specializes
+the plain scheme against the whole domain, including any repeated type
+parameters. A name shadowed by a local stays on the ordinary path.
+
+[`KeyedReference`](../../../Silmaril/Logic/Lem/Classes/Adapter/Reference.lean)
+requires the original name and lexical resolution, the receiver's grouping,
+the declared or inferred scheme, the installed factory table and each
+dictionary choice. `KeyedReference.domain_iff` characterizes **all**
+substitutions matching that domain before erasure. In a world with rules
+enabled, `KeyedReference.denotes` identifies the unique value of every
+dictionary by direct interpretation of the selected factory tree. At
+every type and local assignment the generated application supplies the
+original symbol's meaning at those values to the checked receiver.
+
+This rule needs a known receiving arrow and a source key for it.
+It does not infer a grouping from an ambiguous carrier or from a
+dictionary that happens to exist. Calls on partially applied
+overloads use the other application rules. For unsigned ordinary
+exports see [source scheme preservation](lem-patterns.md).
 
 At a [numeric family call](lem-numeric.md#tuple-grouping-in-numeric-calls),
 `Numeric.Adapter.Constrained.choose` can recover the original tuple

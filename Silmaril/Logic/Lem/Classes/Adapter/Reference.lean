@@ -7,8 +7,8 @@ public import Silmaril.Logic.Lem.Classes.Adapter.Keys
 @[expose] public section
 namespace Silmaril.Logic.Lem.Classes.Adapter
 open Core
-open Elaboration (World Namespace Recur Check Premise reject)
-open Elaboration.Shape (Locals Grouping)
+open Elaboration (World Namespace Recur Check reject)
+open Elaboration.Shape (Locals)
 
 /-- The receiving arrow and the referenced scheme must have the same
 source domain at the selected instance. The typed receiver is the
@@ -43,6 +43,15 @@ def KeyedReference.apply (ref : KeyedReference w ctx ns ps ls Γ δ f x b)
     (head : Term w.frag Γ (.arr (ref.scheme.body.subst ref.args) b)) : Term w.frag Γ b :=
   .app head (ref.symbol.lower w.data ref.args ref.dicts)
 
+/-- Project both keys and their erasure witnesses from the grouped arrow. -/
+def KeyedReference.receiving {n : Nat} {a b : Ty n} : (k : TupleShape.Key (.arr a b)) →
+    Option {v : TupleShape.Key a × TupleShape.Key b // k.val = .arr v.1.val v.2.val}
+  | ⟨.arr d r, h⟩ =>
+    have valid : TupleShape.Valid d ∧ TupleShape.Valid r := Bool.and_eq_true_iff.mp h.1
+    have erases : TupleShape.lower d = a ∧ TupleShape.lower r = b := Ty.arr.inj h.2
+    some ⟨(⟨d, valid.1, erases.1⟩, ⟨r, valid.2, erases.2⟩), rfl⟩
+  | _ => none
+
 /-- Stop at an ambiguous higher-order operand. Recover the original
 receiving arrow before choosing dictionaries. The solver checks the
 whole source scheme with zero operands and the exact required key. -/
@@ -51,6 +60,7 @@ def referenceApp (ctx : Context) (go : Recur w ns ps) (δ : Locals Γ) (fuel : N
     (accept : ∀ b (ref : KeyedReference w ctx ns ps ls Γ δ f x b) head,
       r.step w.frame ns ps ls Γ (.app f x) b (ref.apply head) [⟨ls, Γ, f.val, _, head⟩]) :
     Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
+  guard (x.val matches .ident _ | .paren _ | .block _)
   let ⟨(p, []), origin⟩ ← spine x.val | none
   if free : ls.finIdxOf? p.root.val = none then
     let ⟨k, name⟩ ← (ns.resolve p.root.span (Elaboration.components p)).toOption
@@ -64,26 +74,20 @@ def referenceApp (ctx : Context) (go : Recur w ns ps) (δ : Locals Γ) (fuel : N
       let head ← Elaboration.requireType f.span (.arr dom b) (← go ls Γ f (some (.arr dom b)))
       let some key := head.shape (Elaboration.Shape.read fuel) δ
         | reject f.span "unknown receiving function grouping"
-      match key.val.val with
-      | .arr d o =>
-        let some input := Elaboration.Shape.keyAt dom d | reject f.span "inconsistent receiving domain"
-        let some output := Elaboration.Shape.keyAt b o | reject f.span "inconsistent receiving result"
-        if same : key.val.val = .arr input.val output.val then
-          let some ⟨body, declared⟩ := schemeAt ctx ns k s | reject x.span "missing overload scheme grouping"
-          let some inst := Elaboration.Shape.specialize body σ [] dom (some input)
-            | reject x.span "conflicting source grouping for overloaded operand"
-          let some ⟨rs, installed⟩ := load w ctx.factories | reject x.span "invalid class table"
-          let some ds := collect fun i => buildKey (dictionaries ls Γ).env rs fuel (u.signature.goals σ i)
-              (inst.args (u.needs.get i).param)
-            | reject x.span "missing dictionary for source tuple grouping"
-          have hf : Elaboration.Shape.Grouping w ns ps ls Γ δ f.val key.val.val := key.property
-          let ref : KeyedReference w ctx ns ps ls Γ δ f x b :=
-            ⟨p, k, origin, free, name, s, u, found, body, declared, σ, input, output,
-              same ▸ hf, inst, rs, installed, fun i => (ds i).val, fun i => (ds i).property⟩
-          return ⟨b, Elaboration.Checked.adaptStep (ref.apply head.term) [head.premise] hr
-            (accept b ref head.term) (List.forall_mem_singleton.mpr head.lowers)⟩
-        else reject f.span "conflicting receiving function grouping"
-      | _ => reject f.span "expected grouped arrow"
+      let some ⟨(input, output), same⟩ := KeyedReference.receiving key.val | reject f.span "expected grouped arrow"
+      let some ⟨body, declared⟩ := schemeAt ctx ns k s | reject x.span "missing overload scheme grouping"
+      let some inst := Elaboration.Shape.specialize body σ [] dom (some input)
+        | reject x.span "conflicting source grouping for overloaded operand"
+      let some ⟨rs, installed⟩ := load w ctx.factories | reject x.span "invalid class table"
+      let some ds := collect fun i => buildKey (dictionaries ls Γ).env rs fuel (u.signature.goals σ i)
+          (inst.args (u.needs.get i).param)
+        | reject x.span "missing dictionary for source tuple grouping"
+      have hf : Elaboration.Shape.Grouping w ns ps ls Γ δ f.val key.val.val := key.property
+      let ref : KeyedReference w ctx ns ps ls Γ δ f x b :=
+        ⟨p, k, origin, free, name, s, u, found, body, declared, σ, input, output,
+          same ▸ hf, inst, rs, installed, fun i => (ds i).val, fun i => (ds i).property⟩
+      return ⟨b, Elaboration.Checked.adaptStep (ref.apply head.term) [head.premise] hr
+        (accept b ref head.term) (List.forall_mem_singleton.mpr head.lowers)⟩
   else none
 
 end Silmaril.Logic.Lem.Classes.Adapter
