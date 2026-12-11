@@ -103,7 +103,8 @@ no production here.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
-  +Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms \
+  +Silmaril.Logic.Lem.Surface.Parser.Certificate.Mly.Tests +Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests \
+  +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms \
   +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
 python3 tests/lem/check.py
 ```
@@ -981,12 +982,41 @@ bounds are accounted for by `parseFileNamed_source_iff`. The
 For `declare hol target_rep function f = let x = true`, an empty reduction
 at rule 286 permits two declarations. The reference shifts `Let_` and
 expects `in`. `Certificate.parse` rejects this input because the ordinary
-parser rejects it. To end the directive before `let`, insert `;;`.
+parser rejects it. A [kernel proof](../../../tests/lem/Conflict.lean)
+exhibits a located file accepted by `check` on these bytes and proves
+that **every** witness fails with `Certificate.parse` on the same input.
+To end the directive before `let`, insert `;;`.
 
-The [replay script][cert-script] extracts ordered LHS/RHS pairs from the
+The [source partition][cert-mly] checks the ordered table **directly
+against the grammar file**. The [generator][mly-script] checks the SHA-256
+above and proposes 127 groups. Lean reads the original 32,833 bytes with
+`include_str`. It checks the `%start file` line, the first `%%`, each
+heading, RHS, action boundary and whitespace field, and equality with the
+entire original string. The pinned production section uses one space
+between symbols and no nested braces, escapes or comments in actions.
+Other header content is retained verbatim. This format is specific to the
+pin. The [controls][mly-tests] include moving a symbol to a whitespace
+field while leaving the text identical.
+
+[`Mly.Records.checked`][mly-thms] takes this partition proof and a
+successful file check. It gives the same located tree under the rows of
+the source document. For each number used by the witness it also gives
+the source production and its OCaml action text, plus an instance of the
+Surface action on grammatical children from a bounded interval of the
+original tokens. Finding the same action text does not verify what the
+OCaml code computes. File I/O, the hash check and the interpretation of
+the header by ocamlyacc remain external.
+
+`file_rule` proves the 369-rule **upper bound** for any successfully
+reconstructed file. The two disabled literal actions always fail.
+A kernel check of the table shows that expanding a symbol outside the two
+disconnected backend-list nonterminals never introduces either of them.
+Successful traces supply the positive coverage evidence.
+
+Independently, the [replay script][cert-script] extracts ordered LHS/RHS pairs from the
 pinned `ocamlyacc -v` output. Lean checks the entire table by definitional
 equality and transports the tree and erasure theorems to the extracted
-array. The pin, extraction and OCaml execution are external to the proof.
+array. This second comparison uses the external OCaml tools.
 Executable checks consumed **879,190** shifts and reductions for **858**
 accepted inputs, including all 73 accepted original files. They match every
 field and span of the original **Lean** tree and exercise all 369 reachable
@@ -1008,6 +1038,10 @@ coverage](lem-coverage.md) tracks these boundaries and the separate
 obligations for tuple grouping and target-dependent meanings.
 
 [certificate]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Defs.lean
+[cert-mly]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Mly/Defs.lean
+[mly-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Mly/Thms.lean
+[mly-script]: ../../../tests/lem/mly.py
+[mly-tests]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Mly/Tests.lean
 [cert-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Thms.lean
 [cert-table]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Table.lean
 [cert-tags]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Terminals.lean
