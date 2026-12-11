@@ -38,6 +38,38 @@ private theorem obligations (isa : Bool) :
     (project isa).foreignSites.map Standard.VerifiedTargets.termKey? = [none] := by
   cases isa <;> lem_rfl
 
+-- The two projections differ on a constructed receiver in the actual
+-- allocated record. Use the datatype law without reducing carrier casts.
+namespace Slots
+open Core
+noncomputable section
+
+private def G := (project false).prepared.groups
+private def ns := publicNames (project false).development.exports
+private def idOf (x : String) : Surface.Path := ⟨⟨default,"Pairs"⟩,[⟨default,x⟩]⟩
+private def f := (G.fieldSignature? ns (idOf "alias")).get (by lem_rfl)
+attribute [local irreducible] f G
+private abbrev focus := (f.record (n := 0) (fun _ => Ty.bool)).branch
+private def j : focus.Slot := f.id.slot
+private def l : focus.Slot := ⟨1, by decide +kernel⟩
+private theorem other : f.id.record.label l = "other" := by lem_rfl
+private theorem flag : f.id.record.label j = "flag" := by lem_rfl
+private theorem first : focus.arg j = .bool := by lem_rfl
+private theorem second : focus.arg l = .bool := by lem_rfl
+private local instance : TypeModel := G.types
+private def argv : Curried.Args Fin.elim0 focus.arg := fun i =>
+  if eq : i = j then (eq.symm ▸ (first.symm ▸ true : Val Fin.elim0 (focus.arg j)))
+  else ((focus.arg i).denote Fin.elim0).point
+private def receiver := focus.build Fin.elim0 argv
+private theorem distinct :
+    (first ▸ focus.project Fin.elim0 receiver j : Val Fin.elim0 .bool) = true ∧
+      (second ▸ focus.project Fin.elim0 receiver l : Val Fin.elim0 .bool) = false := by
+  rw [receiver, focus.project_build, focus.project_build]
+  constructor <;> lem_rfl
+
+end
+end Slots
+
 private def observe (t : Surface.Target) (ss : Sources) :=
   (Standard.linkSources t ss).toOption.map fun d => d.development.claims.map Claim.run
 
@@ -100,7 +132,8 @@ public def oracleInputs : List (List (String × String)) :=
   [sources, [("base.lem", base), ("bridge.lem", bridge), ("client.lem", client)]]
 
 run_elab do
-  for name in [``checked, ``obligations, ``Step.frame_eq, ``Subject.canonical, ``Subject.agreement_iff,
+  for name in [``checked, ``obligations, ``Slots.distinct, ``Slots.flag, ``Slots.other,
+      ``Step.frame_eq, ``Subject.canonical, ``Subject.agreement_iff,
       ``Standard.Linked.fieldAscii, ``Standard.Linked.fieldRepresentation, ``Standard.Linked.replacement,
       ``external_site, ``spellings, ``exported_shapes, ``value_names] do
     for ax in ← Lean.collectAxioms name do
