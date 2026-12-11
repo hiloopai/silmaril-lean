@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
+import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Expression
 
 /-! # Eliminate a unary constructor let only with a proved introduction -/
 
@@ -19,15 +20,6 @@ abbrev Maker (w : World) :=
     letI := w.types
     Option {t : Term w.frag l.ctx (.arr b a) //
       Justified w ns (child (ps := ps) l ⟨span, .ident path⟩ t) ∧ ∀ δ ρ, t.eval w.runtime δ ρ = make.value w.runtime δ}
-
-theorem SameScope.outward_app {F : Fragment} {ls Γ} (s : SameScope l ls Γ)
-    (f : Term F l.ctx (.arr b a)) (x : Term F l.ctx b) :
-    s.outward (.app f x) = .app (s.outward f) (s.outward x) :=
-  let castApp (v : Telescope ps.length) (h : (⟨_, l.ctx⟩ : Telescope ps.length) = v) :
-    cast (congrArg (fun z : Telescope _ => Term F z.2 a) h) (Term.app f x) =
-      .app (cast (congrArg (fun z : Telescope _ => Term F z.2 (.arr b a)) h) f)
-           (cast (congrArg (fun z : Telescope _ => Term F z.2 b) h) x) := by cases h; rfl
-  castApp _ s.types
 
 variable (R : @Resolver w.types obs _ w.runtime ps.length)
 
@@ -52,14 +44,9 @@ def guardedRow (maker : Maker w) (go : Recur w ns ps) (src : Surface.Expr) :
       let t := pat.feed y (pat.close l body)
       have ok : Justified w ns (child (ps := ps) l ⟨span, .app ⟨loc, .ident path⟩ arg⟩ u) := by
         unfold Justified child u y
-        rw [SameScope.outward_app, SameScope.out_in]
+        rw [Proofs.outward_app, SameScope.out_in]
         exact .app hf x.lowers
-      return ⟨(u,t), ok, fun δ ρ => by
-        obtain ⟨σ, h⟩ := pat.matches_of_irrefutable δ (y.eval w.runtime δ ρ) ρ hit
-        have matched : (Pat.via view pat).Matches δ (u.eval w.runtime δ ρ) l ρ σ :=
-          ⟨_, congrFun (law δ ρ) _, h⟩
-        exact ⟨((Pat.via view pat).test_iff R.data δ u ρ ρ).mpr ⟨σ, matched⟩,
-          (pat.eval_feed δ y body ρ σ h).symm ▸ .hit matched⟩⟩
+      return ⟨(u, t), ok, by exact Proofs.unary_hit R view pat lin body fn y law hit⟩
     else none
   | _, _ => none
 
