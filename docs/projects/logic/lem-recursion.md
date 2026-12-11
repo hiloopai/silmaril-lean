@@ -599,6 +599,55 @@ the same naming hypotheses as for zip. `isabelle` computes their
 encoded values. These choices do not establish external printer
 agreement on empty lists or mismatched lengths.
 
+### When `List_extra.unfoldr` has finite outputs
+
+The [original definition](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L161-L168)
+asks a producer for the next item and state. If it always returns
+`Just (y, x)` at state `x`, the equation requires a finite list to
+equal itself with `y` prepended. No choice of an undefined value can
+satisfy it.
+
+[`Unfold.rejected`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Equations.lean)
+checks the Standard diagnostic under both selections. The [source
+slice](../../../Silmaril/Logic/Lem/Recursion/Unfold/Defs.lean) retains the
+original signature and body with the `Maybe` datatype and scoped
+`List.(::)` signature as imports. `planned` identifies the recursive
+job. `body.lowers` checks the whole right-hand side with the recursive
+name local. For any candidate `g`, `step_eq` proves that it returns
+`[]` on `Nothing` and `y :: g f z` on `Just (y, z)`. `after`
+transports this open term through further checked imports.
+
+* `domain_iff` identifies accessible seeds with finite traces ending
+  at `Nothing`. [`collect`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Domain.lean)
+  runs with an accessibility certificate for just one seed.
+* For a fixed producer, `wellFounded_iff` characterizes existence of
+  a solution at **all** its seeds. The successor relation has the
+  next state first. Output length gives a decreasing measure in the
+  converse direction. `certified_iff` identifies the unique outputs.
+* [`targets_iff` and `realize`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Thms.lean)
+  compare the fresh function to the checked unfolding under an
+  explicit [domain predicate](../../../Silmaril/Logic/Lem/Recursion/Unfold/Targets.lean).
+  They characterize agreement on every finite trace and construct a
+  model with arbitrary off-domain values. The predicate and unrestricted
+  completion are classical. Both induced families are covered. A
+  simultaneous HOL4 model uses separated type operators and injective
+  symbol names. `no_isabelle` and `no_hol4` refute the **unguarded**
+  equation in the induced Isabelle family and at every agreeing
+  standard HOL4 ground instance.
+
+[`Unfold.Map`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Examples.lean)
+uses the tail as the next state and applies a supplied function to
+the head. `wf` certifies this producer. `run_step` checks the
+executable against the source, and `target_value` gives `List.map`
+in every guarded interpretation.
+
+This guarded equation is available separately from Standard's
+declaration policy. It adds no automatic admission rule. On this
+slice the pinned compiler emits [deferred definitions](#what-the-lem-backends-request)
+in both targets. The Lean results concern the stated models and
+make no claim about equivalence with a native prover's domain
+predicate or the success of its termination tactics.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
@@ -827,6 +876,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Unfold.Examples'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
