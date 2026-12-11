@@ -1,6 +1,7 @@
 module
+import Batteries.Data.Except
 import Lean.Data.Json
-import Silmaril.Formats.Sqlite.Integrity.WholeImage.Report
+import Silmaril.Formats.Sqlite.Integrity.Rootless.Reference
 
 open Silmaril.Formats Silmaril.Formats.Sqlite
 open Silmaril.Formats.Sqlite.Integrity
@@ -93,7 +94,60 @@ private def mapControl (file : Bytes) : Except String Lean.Json := do
   return Lean.Json.mkObj [("child", Lean.toJson right.child), ("strict", Lean.toJson strict),
     ("run", Lean.toJson full)]
 
+private def accepted (r : SchemaRow) : Bool :=
+  match r.type, r.name, r.tableName, r.sql with
+  | "view", "vt", "vt", "CREATE VIEW vt AS SELECT v FROM t" => true
+  | "view", "vv", "vv", "CREATE VIEW vv AS SELECT 1" => true
+  | "trigger", "tr", "t", "CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END" => true
+  | _, _, _, _ => false
+
+private def rootlessControl (file : Bytes) : IO Lean.Json := do
+  let policy : Rootless.Schema := ⟨schema, accepted⟩
+  let limits : BTree.Wire.Tree.Limits := {maxPages := 0}
+  match Rootless.run policy file .full .unlimited limits,
+      Rootless.Reference.run policy file .quick (.limited 1) limits with
+  | .error (.tree 1 (.limit .pageLimit)), .error (.tree 1 (.limit .pageLimit)) => pure ()
+  | _, _ => throw (IO.userError "lost reader limit")
+  let strict := Rootless.scan policy file
+  let reference := Rootless.Reference.scan policy file
+  let budgets := [("all", Report.Budget.unlimited), ("default", .limited Report.defaultLimit)] ++
+    (List.range 5).map fun n => (toString n, .limited n)
+  let mut result := []
+  match strict with
+  | .error e => result := [("strictStop", Lean.toJson (reason e))]
+  | .ok c =>
+    result := [("claims", Lean.toJson (c.source.claims.trees.map (·.root)))]
+    if c.source.cells.any (fun cell => (Rootless.declaration? cell).isSome) then
+      match Rootless.inspect {stored := schema} c.source with
+      | .error (.unsupported "rootless declaration") => pure ()
+      | _ => throw (IO.userError "missing declaration policy accepted")
+      match WholeImage.run schema file .full .unlimited with
+      | .error .catalog => pure ()
+      | _ => throw (IO.userError "legacy rootless gate changed")
+  match reference with
+  | .error e => result := ("referenceStop", Lean.toJson (reason e)) :: result
+  | .ok t =>
+    result := ("roots", Lean.toJson t.roots) ::
+      ("hidden", Lean.toJson (t.findings.length - t.visible.length)) :: result
+  for (key, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
+    let mut observations := []
+    for (limit, b) in budgets do
+      let a := strict.map fun c => Report.observe p b c.logical.trace
+      let d := reference.map (Rootless.Reference.observe p b)
+      if limit == "1" || limit == "all" then
+        unless Rootless.run policy file p b == a && Rootless.Reference.run policy file p b == d do
+          throw (IO.userError "one-shot and reused observations disagree")
+      observations := (limit, Lean.Json.mkObj [
+        ("strict", Lean.toJson (a.toOption.map (·.rows))),
+        ("reference", Lean.toJson (d.toOption.map Rootless.Reference.rows))]) :: observations
+    result := (key, Lean.Json.mkObj observations) :: result
+  return Lean.Json.mkObj result
+
 public def main (args : List String) : IO Unit := do
+  if let ["--rootless", path] := args then
+    let result ← rootlessControl ⟨← IO.FS.readBinFile path⟩
+    IO.println result.compress
+    return
   if let ["--map-control", path] := args then
     let result ← IO.ofExcept (mapControl ⟨← IO.FS.readBinFile path⟩)
     IO.println result.compress
