@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Semantics.Continuation.Defs
 public import Silmaril.Formats.Sqlite.Vdbe.Boundary.Defs
 import Silmaril.Formats.Sqlite.Vdbe.Thms
 import Silmaril.Proofs.Formats.Sqlite.Vdbe
@@ -126,5 +127,35 @@ theorem lift_walk {inv : L → S → Prop} {next : S → Event → S → Prop}
   | halt edge =>
     obtain ⟨y, last, hy⟩ := impl hx edge
     exact ⟨y, .halt last, hy⟩
+
+open Silmaril.Semantics.Continuation
+
+variable {left : L → N → Prop} {right : L → S → Prop}
+  {m : N → Event → N → Prop} {v : S → Event → S → Prop}
+  {post : N → S → Prop} {l l' : L}
+
+theorem joint_row {vs : List Silmaril.Formats.Sqlite.Value} {es : List Event}
+    (ml : Implements plan left m) (vr : Implements plan right v)
+    (edge : Edge plan l (.row vs) l') :
+    Triple (jointWalk m v post) (jointPhase left right l (.row vs :: es))
+      (jointPhase left right l' es) := by
+  rintro ⟨n, x, rest⟩ ⟨hn, hx, rfl⟩ k
+  obtain ⟨n', hm, hn'⟩ := ml hn edge
+  obtain ⟨x', hv, hx'⟩ := vr hx edge
+  obtain ⟨d, t, wm, wv, h⟩ := k (n', x', es) ⟨hn', hx', rfl⟩
+  exact ⟨d, t, .row hm wm, .row hv wv, h⟩
+
+theorem joint_halt {code : Nat}
+    (ml : Implements plan left m) (vr : Implements plan right v)
+    (edge : Edge plan l (.halt code) l') :
+    Triple (jointWalk m v post) (jointPhase left right l [.halt code])
+      (jointPhase left right l' []) := by
+  rintro ⟨n, x, rest⟩ ⟨hn, hx, rfl⟩ k
+  obtain ⟨n', hm, hn'⟩ := ml hn edge
+  obtain ⟨x', hv, hx'⟩ := vr hx edge
+  obtain ⟨d, t, wm, wv, h⟩ := k (n', x', []) ⟨hn', hx', rfl⟩
+  cases wm
+  cases wv
+  exact ⟨_, _, .halt hm, .halt hv, h⟩
 
 end Silmaril.Proofs.Formats.Sqlite.Vdbe.Boundary

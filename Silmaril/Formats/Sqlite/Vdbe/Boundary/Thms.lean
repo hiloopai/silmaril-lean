@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Semantics.Continuation.Thms
 public import Silmaril.Formats.Sqlite.Vdbe.Boundary.Defs
 import Silmaril.Proofs.Formats.Sqlite.Vdbe.Boundary
 
@@ -59,5 +60,27 @@ theorem lift_walk {inv : L → S → Prop} {next : S → Event → S → Prop}
     (walk : Walk (Edge plan) l es l') {x : S} (hx : inv l x) :
     ∃ y, Walk next x es y ∧ inv l' y :=
   Proofs.Formats.Sqlite.Vdbe.Boundary.lift_walk impl walk hx
+
+open Silmaril.Semantics.Continuation
+
+variable {left : L → N → Prop} {right : L → S → Prop}
+  {m : N → Event → N → Prop} {v : S → Event → S → Prop}
+  {post : N → S → Prop} {l l' : L}
+
+/-- Prepend the same row on both machines, keeping the continuation’s endpoints. -/
+theorem joint_row {vs : List Value} {es : List Event}
+    (ml : Implements plan left m) (vr : Implements plan right v)
+    (edge : Edge plan l (.row vs) l') :
+    Triple (jointWalk m v post) (jointPhase left right l (.row vs :: es))
+      (jointPhase left right l' es) :=
+  Proofs.Formats.Sqlite.Vdbe.Boundary.joint_row ml vr edge
+
+/-- Halt consumes the entire remaining trace. The empty walks fix both endpoints. -/
+theorem joint_halt {code : Nat}
+    (ml : Implements plan left m) (vr : Implements plan right v)
+    (edge : Edge plan l (.halt code) l') :
+    Triple (jointWalk m v post) (jointPhase left right l [.halt code])
+      (jointPhase left right l' []) :=
+  Proofs.Formats.Sqlite.Vdbe.Boundary.joint_halt ml vr edge
 
 end Silmaril.Formats.Sqlite.Vdbe.Boundary
