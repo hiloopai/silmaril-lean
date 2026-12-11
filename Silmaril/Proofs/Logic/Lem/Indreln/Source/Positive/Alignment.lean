@@ -37,6 +37,16 @@ theorem result (k : Fin rs.length) (Y : Relations T σ δ) (ρ : Env δ (g.rule 
   exact (restore _ _ _).trans (congrFun
     (((g.rule k).args j).eval_emit h.1 h.2.1 h.2.2.1 ((h.2.2.2 k).2 j)) _)
 
+theorem contributes (Y : Relations T σ δ) (i : Fin ms.length) (xs : Args T σ δ i) :
+    xs ∈ Indreln.Positive.consequences M δ g.clauses Y i ↔
+      ∃ k ρ, (g.rule k).enabled M δ μ Y ρ ∧ (g.rule k).result M δ μ Y ρ = ⟨i, xs⟩ := by
+  constructor
+  · rintro ⟨r, mem, ρ, on, hit⟩
+    obtain ⟨k, rfl⟩ := List.mem_ofFn.mp mem
+    exact ⟨k, ρ, (enabled h k Y ρ).mp on, (result h k Y ρ).symm.trans hit⟩
+  · rintro ⟨k, ρ, on, hit⟩
+    exact ⟨_, List.mem_ofFn.mpr ⟨k, rfl⟩, ρ, (enabled h k Y ρ).mpr on, (result h k Y ρ).trans hit⟩
+
 theorem closed_iff (Y : Relations T σ δ) :
     Indreln.Positive.Closed M δ g.clauses Y ↔ g.Closed M δ μ Y := by
   constructor
