@@ -151,6 +151,11 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
         return (← checkProposalKeys fuel w hook ns e bare scheme).val
       if let some checked := registeredDefinition fuel w hook ns e bare then
         return (← checked).val
+    -- A partial pattern may leave even an unused component polymorphic.
+    -- Check the joint arrow before attempting a monomorphic specialization.
+    if !annotations.isEmpty && (Annotation.formals e.val).1.any Annotation.partialPattern then
+      if let .ok d := checkFormals fuel w hook ns e ⟨e.span, "undetermined pattern domain"⟩ then
+        return d.val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
       match synthUsing w hook ns [] fuel [] Fin.elim0 e none with

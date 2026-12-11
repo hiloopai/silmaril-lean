@@ -532,6 +532,21 @@ can use a known input type and check against its key. Unsigned
 ordinary functions with partially annotated tuple parameters record
 the key of the entire arrow for subsequent imports.
 
+The same joint inference pass can unpack an unsigned parameter such as
+`let middle ((x,y,z) : _ * _ * _) = y`. Each binder or ignored component
+gets a separate input slot. An annotation on the containing pattern
+constrains its entire product. On a successful pass,
+[`Annotation.formal_block`](../../../Silmaril/Logic/Lem/Elaboration/Thms.lean)
+proves that two assignments yield the same domains exactly when they
+agree on all slots allocated in that pass. This is before imposing
+the annotation and body constraints. The original pattern and body
+must still check at the resulting scheme and key. The
+[projection example](../../../Silmaril/Logic/Lem/Elaboration/Examples/Projection.lean)
+proves the middle-component equation at three arbitrary carriers in both
+induced models. The proposal reads variables, wildcards, tuples,
+parentheses and ascriptions. Other patterns need other proposals
+or an expected domain.
+
 For `(x : vector _ ''n)`, the [symbolic checker](../../../Silmaril/Logic/Lem/Numeric/Source/Partial.lean)
 numbers only ordinary holes. It forms the template in the original
 length scope, recovers the ordinary arguments from the operand or

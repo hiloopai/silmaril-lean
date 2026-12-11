@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Core.Institution.Thms
 import Silmaril.Proofs.Logic.Lem.Elaboration.Formals
+import Silmaril.Proofs.Logic.Lem.Elaboration.FormalInputs
 import Silmaril.Proofs.Logic.Lem.Elaboration.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Block
 import Silmaril.Proofs.Logic.Lem.Elaboration.Aliases
@@ -91,6 +92,15 @@ theorem inner_context {n} {ts : List (Nat × Inference.Pattern n)} {pos} {i}
 
 section
 open Inference.Pattern (decode)
+
+/-- Before unification, the domains retain every fresh binder slot,
+even an ignored component of a nested tuple. No other slot affects them. -/
+theorem formal_block {n m} (δ : Fin n → Ty m) (ρ τ : Nat → Ty m) {fuel : Nat}
+    {args : List Surface.Pattern} {s e : FormalSlots n} {xs : List (Inference.Pattern n)}
+    (run : args.mapM (formalDomain fuel) s = some (xs, e)) :
+    s.names.length ≤ e.names.length ∧
+      (xs.map (decode δ ρ) = xs.map (decode δ τ) ↔ ∀ i, s.names.length ≤ i → i < e.names.length → ρ i = τ i) :=
+  Proofs.formal_block δ ρ τ fuel args run
 
 /-- The exact range of unknowns on which the entire list of site
 instances depends. Every index in the range is observable. -/

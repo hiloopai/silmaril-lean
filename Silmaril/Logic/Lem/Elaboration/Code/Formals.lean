@@ -23,10 +23,16 @@ def resultType : Surface.ExprNode → Surface.ExprNode × Option Surface.Ty
   | .typed e t => (e.val, some t)
   | e => (e, none)
 
+def partialType (t : Surface.Ty) : Bool :=
+  (PartialDomain.numberWith (PartialDomain.written t) t 0).any (·.2 != 0)
+
 /-- An ascribed value such as `([] : list _)` can have no
 leading formals and still require generalization. -/
 def partialResult (e : Surface.ExprNode) : Bool :=
-  (resultType e).2.any fun t => (PartialDomain.numberWith (PartialDomain.written t) t 0).any (·.2 != 0)
+  (resultType e).2.any partialType
+
+def partialPattern (p : Surface.Pattern) : Bool :=
+  (simple p).isNone && (Source.pattern p.val).any partialType
 
 end Annotation
 
@@ -126,6 +132,41 @@ def generateBody (w : World) (ns : Namespace) (ps ls : List String) (fuel : Nat)
   let u ← tree (withAscriptions ls slots) fun d t => ascriptionSlot offsets d t.span.start.offset
   return ⟨_, generate (slotContext ls slots Prod.snd) next u⟩
 
+/-- Temporary slots for an ordinary pattern proposal. The lists grow
+in reverse allocation order. The original patterns are checked separately. -/
+structure FormalSlots (n : Nat) where
+  names : List String := []
+  written : List (Pattern n × Surface.Ty) := []
+
+/-- Reserve one slot for each variable, including anonymous tuple
+components. No identifier in parsed source is the empty string. -/
+def FormalSlots.bind {n} (name : String) (t : Option Surface.Ty) : StateT (FormalSlots n) Option (Pattern n) := do
+  let s ← get
+  let a : Pattern n := .var s.names.length
+  let written := if let some ty := t then (a, ty) :: s.written else s.written
+  set (FormalSlots.mk (name :: s.names) written)
+  return a
+
+/-- Visit the nearest binders first, but constrain the entire domain
+in source order. Products here are only Core constraints. Grouping
+and the projection of each binder are rechecked on the original tree. -/
+def formalDomain {n} : Nat → Surface.Pattern → StateT (FormalSlots n) Option (Pattern n)
+  | 0, _ => fun _ => none
+  | fuel+1, p => do
+    if let some (x, ty) := simple p then return ← FormalSlots.bind x.val ty
+    match p.val with
+    | .wild => FormalSlots.bind "" none
+    | .paren q => formalDomain fuel q
+    | .typed q t =>
+      let a ← formalDomain fuel q
+      modify fun s => {s with written := (a, t) :: s.written}
+      return a
+    | .tuple qs =>
+      let rev ← qs.reverse.mapM (formalDomain fuel)
+      let first :: second :: rest := rev.reverse | fun _ => none
+      return TupleShape.nest (fun a b => .con .prod (Fin.cases a fun _ => b)) first (second :: rest)
+    | _ => fun _ => none
+
 /-- Use the de Bruijn order for the domains. Reserve one unknown per
 binder before instantiating any global. Hidden instance variables cannot
 be generalized. Only the resulting type crosses into the body checker. -/
@@ -135,8 +176,8 @@ def inferFormals (fuel : Nat) (w : World) (ns : Namespace) (e : Surface.Expr)
   let ps := annotationParams e.val
   let spine := formals e.val
   if h : ts ≠ [] ∧ (spine.1 ≠ [] ∨ partialResult e.val) then
-    let some fs := spine.1.reverse.mapM simple | throw original
-    let ls := fs.map (·.1.val)
+    let some (domains, slots) := (spine.1.reverse.mapM (formalDomain (n := ps.length) fuel)) {} | throw original
+    let ls := slots.names.reverse
     let (body, ret) := resultType spine.2
     let some ⟨_, g⟩ := generateBody w ns ps ls fuel ⟨e.span, body⟩ | throw original
     let mut eqs := g.constraints
@@ -145,14 +186,13 @@ def inferFormals (fuel : Nat) (w : World) (ns : Namespace) (e : Surface.Expr)
       let (a, fresh) := (← readDomain ns ps fuel t).constraint next
       eqs := (g.type, a) :: eqs
       next := fresh
-    for ((_, dom), i) in fs.zipIdx do
-      if let some t := dom then
-        let (a, fresh) := (← readDomain ns ps fuel t).constraint next
-        eqs := (.var i, a) :: eqs
-        next := fresh
+    for (dom, t) in slots.written.reverse do
+      let (a, fresh) := (← readDomain ns ps fuel t).constraint next
+      eqs := (dom, a) :: eqs
+      next := fresh
     let some μ := solve eqs | reject original.span (original.message ++ " (inconsistent type constraints)")
     let r := Result.mk {g with next} μ
-    let arrow := (List.range ls.length).foldl (fun b i => Pattern.arrow (.var i) b) g.type
+    let arrow := domains.foldl (fun b a => Pattern.arrow a b) g.type
     let a := arrow.subst μ
     let xs := a.vars.eraseDups
     unless r.residuals.all (xs.contains ·) do
