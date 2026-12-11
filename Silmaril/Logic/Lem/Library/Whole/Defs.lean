@@ -28,13 +28,9 @@ def bundleWith (p : Standard.Prepared t) (inc : Component p.rules r p.types) (ho
     (back : Supplement.PreservesAllocations p.rules r) (desc : PreservesDescription p.rules r) (fuel := 256) :
     Bundle (some r) p.types :=
   let base := (Bundle.component p inc fuel hooks).withAllocations p back
-  let specs := Bundle.ofInstall (specificationReaderWith p inc desc (fresh_at _))
   let eq := Bundle.ofInstall (Basic.Installation.reader p inc Development.freshReference)
-  let classes := Bundle.ofInstall (Classes.Reconstruction.Declarations.installReaderWith p inc (hooks := hooks))
-  let aliases := Bundle.ofInstall (Directives.Linker.Whole.builtin (Bundle.directiveConfig p inc hooks)).install
-  let extra := ((specs.union eq).restrict (· matches .spec ..)).union
-    (classes.restrict (· matches .classDef .. | .instanceDef ..))
-  base.union (extra.union (aliases.restrict (· matches .value (.plain ..))))
+  let pair := Bundle.ofInstall (Basic.Installation.Pair.reader (r := r) (D := p.types))
+  (base.withDescription p desc).union ((eq.union pair).restrict (· matches .spec ..))
 
 variable (c : Setup t)
 

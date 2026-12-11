@@ -9,6 +9,15 @@ open Core Elaboration Development Standard.Denotation CrossTarget.Scheduled
 variable {w v : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {p : Publication}
   (a : Binding f s d p)
 
+public theorem pairRule {t} (x : Reconstruction.Whole.Installation (Pair.contract t) f s d p)
+    (h : Pair.law t x) : (rules t).declaration w.frame s d p v.frame := by
+  obtain ⟨on, ⟨u⟩, fresh⟩ := x.authorized
+  simp only [World.vacant, Bool.and_eq_true, Option.isNone_iff_eq_none] at fresh
+  have effect : Unavailable.Effect t s d.val (pairSite u.sig) := by
+    rw [u.written, pairSite, ← u.spelled]; exact .spec u.typed
+  cases h
+  exact ⟨on, u.published.symm ▸ .unavailable u.spec ⟨effect, u.scheme, fresh.1⟩⟩
+
 private theorem eval (N : Interpretation w.frag) (data : HasData w N) (δ : TyEnv 1) (x y : (δ 0).carrier) :
     @Term.value _ N.types _ _ N.terms (structural a.lib a.full) δ x y = a.probe N δ x y := by
   have h := a.data
@@ -72,6 +81,15 @@ public theorem valid (P : InstallPolicy) : Whole.Meaning.Valid meaning P :=
 variable {t : Surface.Target} {reg : Registry} {fs : List Surface.File}
   (b : Build t reg w fs) {z : Site b.world} (mem : z ∈ sites b.files)
   (g : Binding z.install.extension z.scope z.decl z.pub)
+
+include mem in
+public theorem recorded (x : Reconstruction.Whole.Installation (Pair.contract t)
+    z.install.extension z.scope z.decl z.pub) :
+    ∃ sig, sig.scheme = Op.pairBy.scheme ∧ (Op.pairBy.key, sig) ∈ b.exports.unavailable := by
+  obtain ⟨a⟩ := x.authorized.2.1
+  obtain ⟨_, _, _, _, _, _, issued⟩ := b.unavailableSpec (Site.job_mem mem)
+    (x := Op.pairBy.name) (ascii := none) (sig := a.sig) (congrArg Publication.unavailable a.published)
+  exact ⟨a.sig, a.scheme, by simpa [Scope.key, Op.key, a.owner] using issued⟩
 
 include mem in
 public theorem linked (P : InstallPolicy) (C : Contract w.frag) {N : Interpretation b.world.frag}

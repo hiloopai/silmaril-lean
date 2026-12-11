@@ -19,7 +19,8 @@ open scoped Shallow
 private def raw := lem_files% [
   "bool.lem" => "val not : bool -> bool let not x = match x with true -> false | false -> true end",
   "num.lem" => "val natDiv : nat -> nat -> nat",
-  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool",
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
+val pairEqualBy : forall 'x 'y. ('x -> 'x -> bool) -> ('y -> 'y -> bool) -> ('x * 'y) -> ('x * 'y) -> bool",
   "function.lem" => "val ($) [`apply`] : forall 'a 'b. ('a -> 'b) -> ('a -> 'b)
 let apply f = (fun x -> f x)
 val ($>) [`rev_apply`] : forall 'a 'b. 'a -> ('a -> 'b) -> 'b
@@ -75,9 +76,9 @@ private def checked (isa : Bool) :=
   (read isa).certificate (linked isa).development rfl rfl
     (((read isa).report_all _ rfl rfl).symm.trans (covered isa))
 
--- The same history contains eleven installations, an ordinary
+-- The same history contains twelve installations, an ordinary
 -- definition and a false claim. The report justifies an entire tree.
-example (isa : Bool) : (rows isa).length = 13 ∧ (linked isa).development.claims.map (·.run) = [false] := by
+example (isa : Bool) : (rows isa).length = 14 ∧ (linked isa).development.claims.map (·.run) = [false] := by
   cases isa <;> constructor <;> lem_rfl
 
 example (isa : Bool) : (checked isa).tree.Matches
@@ -118,9 +119,33 @@ private def wrong (isa : Bool) : Bool :=
 
 example (isa : Bool) : wrong isa = false := by cases isa <;> lem_rfl
 
+private def pair (isa : Bool) :=
+  ((sites (linked isa).development.files).attach.find? (fun z => z.val.pub.unavailable.isSome)).get
+    (by cases isa <;> lem_rfl)
+
+private def pairEvidence (isa : Bool) :=
+  let z := (pair isa).val
+  (Basic.Installation.Pair.check? (setup isa).rules.target z.install.extension z.scope z.decl z.pub).get
+    (by cases isa <;> lem_rfl)
+
+example (isa : Bool) {v} (prior : Extension v (linked isa).development.world) :
+    v.lookup Basic.Op.pairBy.key = none ∧ v.familyAt Basic.Op.pairBy.key = none := by
+  obtain ⟨x, _⟩ := (pairEvidence isa).down
+  exact Basic.Installation.Pair.absent _ (pair isa).property x (by cases isa <;> lem_rfl) prior
+
+-- Even the correct componentwise algorithm is not installed by this val.
+private def invented (isa : Bool) : Bool :=
+  let z := (pair isa).val
+  let f := Extension.add z.before Basic.Op.pairBy.key Basic.Op.pairBy.scheme
+    (Basic.pairBy.map z.before.data) (by cases isa <;> lem_rfl)
+  (Basic.Installation.Pair.check? (target isa) f z.scope z.decl z.pub).isSome
+
+example (isa : Bool) : invented isa = false := by cases isa <;> lem_rfl
+
 run_elab do
   for n in [``checked, ``evidence, ``Basic.Installation.designated, ``Basic.Installation.target_iff,
-      ``Basic.Installation.Binding.agrees_of_full] do
+      ``Basic.Installation.Binding.agrees_of_full, ``pairEvidence, ``Basic.Installation.Pair.declaration,
+      ``Basic.Installation.Pair.absent] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax}"

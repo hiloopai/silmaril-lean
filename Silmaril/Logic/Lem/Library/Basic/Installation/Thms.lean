@@ -5,12 +5,17 @@ public import Silmaril.Logic.Lem.Development.Targets.Equations.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Read
 import Silmaril.Proofs.Logic.Lem.Library.Basic.Installation.Value
 
-/-! # Which primitive inputs determine structural equality? -/
+/-! # Primitive inputs for structural equality and the type-only pair comparison -/
 
 public section
 namespace Silmaril.Logic.Lem.Library.Basic.Installation
 open Core Elaboration Development CrossTarget.Scheduled Standard.Denotation
 variable {w v : World} {f : Extension w v} {s : Scope} {d : Surface.Decl} {p : Publication}
+
+/-- Recover the original policy without inverting the containing one. -/
+theorem Pair.declaration {t} (x : Reconstruction.Whole.Installation (Pair.contract t) f s d p)
+    (h : Pair.law t x) : (rules t).declaration w.frame s d p v.frame :=
+  Proofs.pairRule x h
 
 theorem Binding.reference (a : Binding f s d p) (δ : TyEnv 1) (x y : (δ 0).carrier) :
     a.probe (runtime w) δ x y = true ↔ x = y :=
@@ -29,6 +34,21 @@ theorem valid (P : InstallPolicy) : Whole.Meaning.Valid meaning P := Proofs.vali
 variable {t : Surface.Target} {reg : Registry} {fs : List Surface.File}
     (b : Build t reg w fs) {z : Site b.world} (mem : z ∈ sites b.files)
     (a : Binding z.install.extension z.scope z.decl z.pub)
+
+include mem in
+/-- The checked signature remains in the registry even after shadowing. -/
+theorem Pair.recorded (x : Reconstruction.Whole.Installation (Pair.contract t)
+    z.install.extension z.scope z.decl z.pub) :
+    ∃ sig, sig.scheme = Op.pairBy.scheme ∧ (Op.pairBy.key, sig) ∈ b.exports.unavailable :=
+  Proofs.recorded b mem x
+
+include mem in
+/-- No ordinary or numeric implementation in any prefix of a separated build. -/
+theorem Pair.absent (x : Reconstruction.Whole.Installation (Pair.contract t)
+    z.install.extension z.scope z.decl z.pub) (sep : b.separated) (prior : Extension v b.world) :
+    v.lookup Op.pairBy.key = none ∧ v.familyAt Op.pairBy.key = none := by
+  obtain ⟨_, _, issued⟩ := Pair.recorded b mem x
+  exact b.noImplementation sep issued prior
 
 include mem a in
 /-- The designated model realizes equality, even on function spaces. -/
