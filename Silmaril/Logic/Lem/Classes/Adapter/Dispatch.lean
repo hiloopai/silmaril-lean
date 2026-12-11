@@ -133,7 +133,7 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
       guard (ps.all fun p => (formalGroup p).isSome)
-      implicitUseIn ns nested n body
+      implicitUseIn ns (nested || !ps.isEmpty) n body
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
@@ -146,7 +146,8 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
       group (args.map (·.2.2) ++ [body])
     | _ => none
 
-/-- Leave quantifier-headed bodies with the ordinary binder checker. -/
+/-- A bare quantifier stays with the ordinary binder checker. A nonempty
+lambda puts its body in a nested position, including a restricted quantifier. -/
 def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool :=
   implicitUseIn ns false
 
