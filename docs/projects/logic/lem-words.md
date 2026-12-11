@@ -669,6 +669,58 @@ propositions. The compiled eleven-file check is evidence of success
 of a Lean function whose soundness the kernel checks. It does not
 add a literal eleven-file kernel proof or import native proof objects.
 
+#### The five quantified equations
+
+`lean-selected` also checks the
+[typed matrix](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Defs.lean)
+of each original lemma against the following equations. The functions
+in the right column come from the exact named exports. In particular
+`Nothing`, `isNothing` and the four list operations have their
+**linked** values.
+
+| Word lemma | Condition equivalent to truth in the linked institution |
+|---|---|
+| [`boolListFrombitSeq_len`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L45) | The length after padding to `n` is `n`, for every count and raw sequence. |
+| [`bitSeqFromBoolList_nothing`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L59) | Testing the constructed optional sequence for absence equals testing the input list for emptiness. |
+| [`boolListFromInteger_inverse_1`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L216) | Reading the signed list written from an integer returns that integer. |
+| [`boolListFromInteger_inverse_2`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L217-L218) | Writing a read pair returns its sign and the result of reversing, dropping the initial bits equal to the sign and reversing again. |
+| [`integerFromBitSeq_inv`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L247) | Decoding a sequence encoded at the `Nothing` width returns the original integer. |
+
+[`Schemas.match?`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Check.lean)
+checks the kind, complete typed context and body. It preserves the
+Word exports, expands the certified `List.null` alternative when
+available, opens the class dictionaries and contracts beta redexes.
+`Match.aligned` is pointwise. `Match.trimmed` proves independence
+from the third local and its type. Both printers retain the unused
+quantifier. Standard represents it by a type parameter and a local.
+The other four statements use full predicate quantification inside
+closed Boolean terms. The checker recovers the universal operator's
+law from its installation, without sampling predicates. The pair
+comparison uses structural equality and the sign comparison uses
+Boolean equivalence.
+
+[`Match.native_iff`, `Match.hol4` and `Match.isabelle`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Thms.lean)
+preserve and reflect the equations under the constructor bijections
+for Word and Maybe. The runner also checks `methods` at **all twelve**
+export schemes. `readback_eq` identifies their two function tables
+when transported to the same carrier interpretation and constructor
+coordinates. It is an equality of functions on all inputs.
+
+There is a separate positive result. `compiled_eq` identifies the
+six [compiled sequence bodies](#certified-sequence-definitions) in
+their certified import contexts with the independent `BitSeq`
+algorithms, using native list and option operations. `compiled_law`
+proves all five equations there. `untrimmed_fails` refutes the
+alternative which retains redundant sign bits. The replay also rejects
+confusing the signed-list inverse with the unbounded-sequence inverse.
+
+The twelve functions read from the **two complete links** agree with
+one another. Their equality to the functions from the **smaller
+certified import contexts** remains unproved. The criteria describe
+exactly what remains to show for unconditional full-link truth of the
+five lemmas. Each native kernel independently proves the original
+printed propositions as described above.
+
 ### Unchanged Machine_word and all its imports
 
 To check Machine_word with its nine imports independently of Word,

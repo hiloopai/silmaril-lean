@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.CrossTarget.Thms
-meta import Silmaril.Logic.Lem.CrossTarget.Thms
+import Silmaril.Logic.Lem.CrossTarget.Compound.Check
+meta import Silmaril.Logic.Lem.CrossTarget.Compound.Check
 import Silmaril.Logic.Lem.CrossTarget.Private.Thms
 meta import Silmaril.Logic.Lem.CrossTarget.Private.Thms
 import tests.lem.standard.Supplements
@@ -85,6 +85,14 @@ private def alternatives {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (keep
         ("anchors", toJson [left.anchor.decl.span.start.line, right.anchor.decl.span.start.line]),
         ("needs", toJson (left.spec.qualified.needs.map fun n => (n.cls.path, n.param.val)))])
 
+-- Record spellings and locations, since disjoint inlines can share a
+-- name. Strict.excludedInline provides the paired evidence at each site.
+private def excludedInlines (fs : List Surface.File) (keep : Key → Bool) : List (Key × Nat) :=
+  (inventory fs).filterMap fun s =>
+    if s.kind = .inline ∧ keep s.key ∧ !s.on .hol ∧ !s.on .isabelle then
+      some (s.key, s.span.start.line)
+    else none
+
 -- One separate final-instance check on each side for every requested
 -- definition. Keep the distinction between a declined replay and a
 -- counterexample to preservation.
@@ -95,6 +103,44 @@ private def finalChecks {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) : List
     match h.checkFinal i k with
     | .ok _ => Json.mkObj [("key", toJson k), ("checked", toJson true)]
     | .error e => Json.mkObj [("key", toJson k), ("error", toJson (toString e))]
+
+-- Inspect original definition notes, including primitive installations
+-- that need not have an ordinary body to retranslate.
+private def classKeys {ss t} (d : Spine t ss) :=
+  (d.classNotes.filterMap fun
+    | .definition k _ => some k
+    | _ => none).eraseDups
+
+private def unionMap : Key := ["Set", "bigunionMap"]
+
+private def references {s} (w : World) (b : Body w.frag s) : List Key :=
+  ((ToHOL.refs b).filterMap fun r => match w.observe r.scheme r.sym with
+    | .definition k => some k
+    | _ => none).eraseDups
+
+private def preservation {ss t} (d : Spine t ss) (k : Key) : Json :=
+  match d.replay k with
+  | .error e => .mkObj [("error", toJson (toString e))]
+  | .ok r =>
+    let details := if k == unionMap then
+      .mkObj [("stored", toJson ((d.world.bodyAt k).map (fun b => references d.world b.term))),
+        ("final", toJson (references d.world r.out.2))]
+      else Json.mkObj []
+    match r.check with
+    | .ok _ => details.mergeObj (.mkObj [("method", toJson "direct")])
+    | .error e =>
+      -- Keep the collection operations opaque. The changed SetType
+      -- factories are identified by symbol before unfolding them.
+      if k == unionMap && (Compound.expandedReplay? r 1 [["Set", "bigunion"], ["Set", "map"]]).isSome then
+        details.mergeObj (.mkObj [("method", toJson "expanded")])
+      else details.mergeObj (.mkObj [("error", toJson (toString e))])
+
+private def classReplays {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (keep : Key → Bool) : List Json :=
+  let hs := classKeys h
+  let is := classKeys i
+  ((hs ++ is).eraseDups.filter keep).map fun k =>
+    .mkObj [("key", toJson k), ("hol", if hs.contains k then preservation h k else .null),
+      ("isa", if is.contains k then preservation i k else .null)]
 
 private def inspect (ss : Sources) (whole : Bool) : Json := Id.run do
   let base := Json.mkObj [("sources", toJson (ss.map Prod.fst))]
@@ -112,6 +158,8 @@ private def inspect (ss : Sources) (whole : Bool) : Json := Id.run do
   | .error e => return row.mergeObj (.mkObj [("comparisonError", toJson (toString e))])
   | .ok _ =>
     return row.mergeObj (.mkObj [("strict", toJson true), ("sameTypes", toJson (sameTypes a b).isSome),
+      ("classReplays", toJson (classReplays h i keep)),
+      ("excludedInlines", toJson (excludedInlines fs keep)),
       ("alternatives", toJson (alternatives h i keep)), ("finalChecks", toJson (finalChecks h i))])
 
 public def main (args : List String) : IO Unit := do
