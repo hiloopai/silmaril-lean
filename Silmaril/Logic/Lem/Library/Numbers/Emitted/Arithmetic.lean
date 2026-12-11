@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Targets
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Fixed
 public import Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Powers.Defs
+public import Mathlib.Data.PNat.Equiv
 
 /-! # Native names and operations observed in discrete numerical claims -/
 
@@ -14,10 +16,14 @@ open Core Standard.VerifiedTargets.Emitted
 abbrev bytes : Ty 0 := .list Scalar.char
 
 inductive Domain where
-  | naturals | integers | rationals
+  | naturals | integers | rationals | int32 | int64
   deriving DecidableEq, Repr
 
-def domains : List Domain := [.naturals, .integers, .rationals]
+def domains : List Domain := [.naturals, .integers, .rationals, .int32, .int64]
+
+def Domain.fixed : Domain → Bool
+  | .int32 | .int64 => true
+  | _ => false
 
 inductive Kind where
   | num (d : Domain)
@@ -30,6 +36,8 @@ def Kind.ty : Kind → Ty 0
   | .num .naturals => .nat
   | .num .integers => Z
   | .num .rationals => Q
+  | .num .int32 => FixedTypes.int32
+  | .num .int64 => FixedTypes.int64
   | .strings => bytes
 
 /-- Source int/integer and nat/natural remain separate nominal types. -/
@@ -38,6 +46,8 @@ def Kind.source (k : Kind) (alternate : Bool) : Ty 0 :=
   | .num .naturals => if alternate then Scalar.natural else .nat
   | .num .integers => if alternate then Scalar.int else Z
   | .num .rationals => Q
+  | .num .int32 => FixedTypes.int32
+  | .num .int64 => FixedTypes.int64
   | .strings => Scalar.string
 
 def Kind.carrier (k : Kind) := @Val 0 Native.D Fin.elim0 k.ty
@@ -47,17 +57,40 @@ instance (k : Kind) : DecidableEq k.carrier :=
   | .num .naturals => inferInstanceAs (DecidableEq Nat)
   | .num .integers => inferInstanceAs (DecidableEq Int)
   | .num .rationals => inferInstanceAs (DecidableEq Rat)
+  | .num .int32 => inferInstanceAs (DecidableEq (BitVec 32))
+  | .num .int64 => inferInstanceAs (DecidableEq (BitVec 64))
   | .strings => inferInstanceAs (DecidableEq (List UInt8))
 
 def Kind.view (k : Kind) (alternate : Bool) (T : TypeModel) :
     @Val 0 (Rational.types T) Fin.elim0 (k.source alternate) ≃ k.carrier := by
-  rcases k with ⟨_|_|_⟩ | _ <;> cases alternate <;> exact Equiv.refl _
+  rcases k with ⟨_|_|_|_|_⟩ | _ <;> cases alternate <;> exact Equiv.refl _
 
 abbrev Entry := Op Native.D
 
+/-- Isabelle's positive binary datatype has no zero constructor. Store
+the predecessor of the denoted natural number in its existing carrier. -/
+abbrev digit : Nat ≃ ℕ+ := Equiv.pnatEquivNat.symm
+
+def fromDigit (n : Nat) : Nat := n + 1
+
+def nativeValue (isa : Bool) : (o : Native.Op) → @Val 0 Native.D Fin.elim0 o.ty
+  | .one => (0 : Nat)
+  | .low => fun (n : Nat) => 2*n + 1
+  | .high => fun (n : Nat) => 2*n + 2
+  | .integer => fun (n : Nat) => Int.ofNat (fromDigit n)
+  | o => Native.model isa 0 _ (.op o) Fin.elim0
+
+theorem digit_nat (n : Nat) : (digit n : Nat) = fromDigit n := rfl
+theorem digit_one : (digit (nativeValue true .one) : Nat) = 1 := rfl
+theorem digit_low (n : Nat) : (digit (nativeValue true .low n) : Nat) = 2 * (digit n : Nat) := by
+  change 2*n+1+1 = 2*(n+1); omega
+theorem digit_high (n : Nat) : (digit (nativeValue true .high n) : Nat) = 2 * (digit n : Nat) + 1 := by
+  change 2*n+2+1 = 2*(n+1)+1; omega
+theorem digit_int (n : Nat) : nativeValue true .integer n = Int.ofNat (digit n : Nat) := rfl
+
 def copied (isa : Bool) (e : Native.Op) : Entry :=
   let k := e.name isa
-  ⟨k[0]!, k[1]!, e.ty, Native.model isa 0 _ (.op e) Fin.elim0⟩
+  ⟨k[0]!, k[1]!, e.ty, nativeValue isa e⟩
 
 /-- Isabelle's Char constructor takes its least significant bit first. -/
 def charBits (a b c d e f g h : Bool) : UInt8 :=
@@ -90,7 +123,7 @@ def operations (isa : Bool) : List Entry :=
   let ring := fun thy op name => pair thy op "Rings" (name ++ "_class." ++ name)
   let order := fun thy op name => pair thy op "Orderings" ("ord_class." ++ name)
   let pow := fun thy op => pair thy op "Power" "power_class.power"
-  ((Native.ops isa).filter (fun o => o != .eq)).map (copied isa) ++ strings isa ++
+  ((Native.ops isa).filter (fun o => o != .eq)).map (copied isa) ++ strings isa ++ Fixed.operations isa ++
   [group "num" "0" "zero" .nat (0 : Nat),
    pair "num" "SUC" "Nat" "Suc" (.arr .nat .nat) Nat.succ,
    group "arithmetic" "+" "plus" (binary .nat) Nat.add,
@@ -119,7 +152,7 @@ def operations (isa : Bool) : List Entry :=
   if isa then
     [⟨"Nat", "semiring_1_class.of_nat", .arr .nat Z, Int.ofNat⟩,
      ⟨"Int", "nat", Z.arr .nat, Int.toNat⟩,
-     ⟨"Num", "numeral_class.numeral", N.arr .nat, id⟩,
+     ⟨"Num", "numeral_class.numeral", N.arr .nat, fromDigit⟩,
      ⟨"Groups", "one_class.one", .nat, (1 : Nat)⟩,
      ⟨"Groups", "zero_class.zero", Z, (0 : Int)⟩,
      ⟨"Groups", "abs_class.abs", Q.arr Q, (abs : Rat → Rat)⟩,
@@ -144,6 +177,8 @@ def Domain.test (k : Domain) (r : Scalar.Comparison) :
   | .naturals => r.eval (α := Nat)
   | .integers => r.eval (α := Int)
   | .rationals => r.eval (α := Rat)
+  | .int32 => fun (x y : BitVec 32) => r.eval x.toInt y.toInt
+  | .int64 => fun (x y : BitVec 64) => r.eval x.toInt y.toInt
 
 def tests : List Scalar.Comparison := [.lt, .le, .gt, .ge]
 
@@ -177,12 +212,15 @@ def Domain.holName (k : Domain) (r : Scalar.Comparison) : Elaboration.Key :=
   match k with
   | .naturals => [if r = .lt then "prim_rec" else "arithmetic", name "<" "<=" ">" ">="]
   | .integers => ["integer", name "int_lt" "int_le" "int_gt" "int_ge"]
+  | .int32 | .int64 => ["words", name "word_lt" "word_le" "word_gt" "word_ge"]
   | .rationals => ["rat", name "rat_les" "rat_leq" "rat_gre" "rat_geq"]
 
 def Head.key (isa : Bool) : Head → Elaboration.Key
   | .eq _ => if isa then ["HOL","eq"] else ["min","="]
-  | .test k r => if isa then ["Orderings", if r = .lt then "ord_class.less" else "ord_class.less_eq"]
-                 else k.holName r
+  | .test k r =>
+      if !isa then k.holName r
+      else if k.fixed then ["Word", if r = .lt then "word_sless" else "word_sle"]
+      else ["Orderings", if r = .lt then "ord_class.less" else "ord_class.less_eq"]
   | .neg => if isa then ["HOL","Not"] else ["bool","~"]
   | .casesHol => ["prim_rec","num_CASE"]
   | .casesIsa => ["Nat","nat.case_nat"]
@@ -196,7 +234,7 @@ def F := (Ground.fragment Head.ty).sum (Ground.fragment (@Op.ty Native.D))
 def headRef (h : Head) : Ref F 0 := (Ground.ref Head.ty h).map Hom.left
 
 def head (h : Head) : Closed F h.ty :=
-  (headRef h).term (by rcases h with ⟨⟨_|_|_⟩|_⟩ | ⟨_|_|_, _⟩ | _ | _ | _ <;> rfl)
+  (headRef h).term (by rcases h with ⟨⟨_|_|_|_|_⟩|_⟩ | ⟨_|_|_|_|_, _⟩ | _ | _ | _ <;> rfl)
 
 abbrev equal (k : Kind) := head (.eq k)
 
@@ -204,11 +242,12 @@ def model : @Model Native.D F
   | _, .inl (.op h), δ => atEnv h.run δ
   | _, .inr (.op e), δ => e.run δ
 
+def opRef (e : Entry) : Ref F 0 := (Ground.ref (@Op.ty Native.D) e).map Hom.right
+
 def table (isa : Bool) : ImportsTable F where
   name r := match r.sym with
     | .inl x => (Ground.op x).key isa
     | .inr x => (Ground.op x).key
-  instances := (heads isa).map headRef ++
-    (operations isa).map fun e => ((Ground.ref (@Op.ty Native.D) e).map Hom.right : Ref F 0)
+  instances := (heads isa).map headRef ++ (operations isa).map opRef
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Arithmetic

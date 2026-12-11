@@ -350,4 +350,25 @@ theorem seconds_eq (X A B : HOL.Pointed) (x : X.carrier) (xs : List (A.carrier �
   induction xs <;> simp_all
 
 end Basic
+
+namespace Pats3
+open Logical.Pats3 Logical.Proofs.Rows
+
+variable (A B : HOL.Pointed)
+
+theorem both_iff (p : A.carrier × B.carrier → A.carrier → B.carrier → Bool)
+    (xs : List (A.carrier × B.carrier)) :
+    both t ok A B p xs = true ↔ ∀ y ∈ xs, ∀ z ∈ xs, p y z.1 z.2 = true := by
+  have eq : both t ok A B p xs = allList (fun y => allList (fun z => p y z.1 z.2) xs) xs := by
+    rcases ok with rfl | rfl <;> lem_rfl
+  simp only [eq, allList_spec]
+
+theorem first_iff (p : A.carrier × B.carrier → A.carrier → Bool)
+    (xs : List (A.carrier × B.carrier)) :
+    first t ok A B p xs = true ↔ ∀ y ∈ xs, ∀ z ∈ xs, p y z.1 = true := by
+  have eq : first t ok A B p xs = allList (fun y => allList (fun z => p y z.1) xs) xs := by
+    rcases ok with rfl | rfl <;> lem_rfl
+  simp only [eq, allList_spec]
+
+end Pats3
 end Silmaril.Logic.Lem.Sugar.Standard.Logical.Proofs

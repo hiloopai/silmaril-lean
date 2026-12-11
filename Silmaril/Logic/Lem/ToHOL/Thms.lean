@@ -13,6 +13,12 @@ open Core
 
 variable {F G : Fragment} {n d : Nat} {Γ : Ctx n d} {a : Ty n} {l : Layout n}
 
+theorem refs_map (f : Hom F G) (t : Term F Γ a) : refs (t.map f) = (refs t).map (Ref.map f) :=
+  Proofs.refs_map f t
+
+theorem domains_map (f : Hom F G) (t : Term F Γ a) : domains (t.map f) = domains t :=
+  Proofs.domains_map f t
+
 /-- Validate a custom allocator using syntax alone. -/
 theorem represents_emit (b : Binding F l) (slot : Nat → Ref F n → Nat) (k start : Nat)
     (t : Term F Γ a) (hc : ∀ a ∈ domains t, Covers l.types a)

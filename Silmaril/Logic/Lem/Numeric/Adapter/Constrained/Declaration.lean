@@ -34,13 +34,6 @@ def Site.read (i : Site w) (ns : Namespace) (sp : Surface.Span) :
   let some ⟨rs, hr⟩ := Classes.Adapter.load w ctx.factories | reject sp "invalid class instance table"
   return ⟨⟨ns, ctx, i.table, rs, hr⟩, rfl, rfl, rfl⟩
 
-/-- Separate from ordinary method metadata. A family has no single
-Core scheme in the ordinary overload view. -/
-def tag (x : String) := "#numeric-qualified:" ++ x
-
-def marked (ns : Namespace) (x : Key) : Bool :=
-  Classes.Adapter.hasMetadata (x.dropLast ++ [tag (x.getLastD "")]) ns
-
 def names (x : String) (ascii : Option String) (q : Signature) : Publication :=
   { pendingFamily := some (x, ascii, q.lower), metadata := [tag x] }
 

@@ -225,10 +225,41 @@ this value in a retained carrier model for any family at the resolved key.
 This handles a parameter absent from the type, such as the index in a polymorphic
 `nth`. The ordinary Core table has no distinguished default instance.
 
+### Variable name restrictions
+
+A file can impose spelling rules on variables of a nominal type, as
+in the [two name sections of `basic_type.lem`][nameSections]. With
+nontrivial rules in scope, the linker checks a plain numeric definition
+against the exclusive family published by its own job. It requires
+the exact single-name publication, an inhabited profile and no hidden
+dictionary. Module aliases and transparent type abbreviations retain
+the restricted nominal head.
+
+[The checker](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names.lean)
+consumes each leading simple parameter at the corresponding arrow
+domain. The remaining expression may use names, literals, size
+variables, applications, conditionals, vectors, indexing and slicing.
+An ascription or parenthesis cannot conceal another binder.
+Unsupported patterns, inner lets, matches and qualified installations
+still fail when name restrictions apply.
+
+[`NameRestriction.family_checked`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Thms.lean)
+takes a job in a typed file, the original binding, a nonempty visible
+restriction table and any subsequent extension. It identifies the
+installed family in the extended world and proves `FamilySafe` at
+every admitted length assignment and every ordinary type substitution.
+`FamilySafe.lambda` yields `Allowed` for the next domain, even if
+the body ignores that argument. A bare type parameter could become
+any restricted head, so its spelling must satisfy every visible rule.
+This last check can be stricter than a check on an open type alone.
+
+[nameSections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L11-L13
+
 ### Inferring domains from sized results
 
-An unsigned function can omit named parameter types when the result
-annotation determines them. For example, these are two complete files.
+An unsigned function can omit named parameter types when its result
+and available operand types determine them. In these two files the
+result alone suffices.
 
 ```lem
 (* nodes.lem *)
@@ -254,10 +285,11 @@ lists, the outer at elements.
   rechecks the entire source against the proposed arrow, with empty
   inferred ranges and an admission witness. Explicit specifications
   still determine their own domains and ranges.
-- [`Adapter.determine?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
+- [`Adapter.determineBy?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
   requires an independent pivot for every length and an observation
-  of every type slot. `Determined.unique` identifies **any** Core
-  substitution giving the observed result at an admitted assignment.
+  of every type slot. `Match.Determines.unique` identifies **any** Core
+  substitution giving all the observations at an admitted assignment.
+  `determine?` and `Determined.unique` cover a single observed result.
   [The proof](../../../Silmaril/Proofs/Logic/Lem/Numeric/Determination.lean)
   inverts the specialized nominal heads and nested arguments before
   invoking `solve?_unique`. The usual `Match` also proves agreement and
@@ -279,15 +311,106 @@ lists, the outer at elements.
   target models. The only source target restriction is HOL4 or
   Isabelle. The HOL4 theorem takes a vocabulary and name stem.
 
+#### Combining operand and result types
+
+```lem
+(* nodes.lem *)
+type tag ''w 'a = Tag of vector 'a ''w
+let keep (x : vector 'a ''k) (y : vector 'b ''n) = x
+```
+
+```lem
+(* client.lem *)
+open import Nodes
+let mk (y : vector 'a ''i) x : tag ''j 'b = Tag (keep x y)
+```
+
+`Tag` supplies the result type of `keep`, which fixes its first
+carrier and width. The second operand supplies an independent pair.
+The inferred type of `x` is `vector 'b ''j`. `domainsWith` observes
+ascribed operands and unqualified names with annotated parameter types.
+It leaves other operands unobserved. It uses the same `observe` and
+`collectAll` as ordinary call resolution, including the residual arrow
+of a partial application. A result annotation can be omitted if
+the operand observations suffice. This search introduces no fresh
+parameters or constraints.
+
+[`Match.Determines.value_at`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean)
+identifies the native specialization for **any** Core substitution
+giving the observed types. It proves the callee ranges at that
+substitution. `refined_value` proves agreement with a checked match
+that retains the observations and adds others. Both theorems apply to
+the specialization in `Match.compile` and `Match.targets_realized`.
+
+In [a nominal client](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Operands.lean)
+the missing domain is itself `tag ''j 'b`. The independent operand
+still has type `vector 'a ''i`. `Numeric.Indexed.Operands.shape`
+checks the order of both sets of slots. `world_eq` and `value_eq`
+prove agreement with the explicitly annotated client in both Standard
+targets for all pairs of sizes and pointed carriers.
+
+#### Forwarding a canonical family
+
+An unsigned definition can forward an entire family without solving for
+particular sizes. For example, with the [two original indexed
+declarations][sizeddecls] in `nodes.lem`,
+
+```lem
+import Nodes
+module Q = Nodes
+let tag = Q.E
+let box x = Q.F x
+```
+
+An include or module alias keeps the original canonical identity.
+A definition like `box` installs a fresh family. The planner resolves
+the source spelling before consulting the namespace's family markers.
+[The installer](../../../Silmaril/Logic/Lem/Numeric/Adapter/Forward.lean)
+checks the actual preceding family, availability, absence of an ordinary
+entry and absence of a dictionary prefix. Qualified forwards still
+require a specification. Both kinds of pending signature take precedence.
+
+The source rule `ForwardForm` admits a free name or a spine forwarding
+distinct bare parameters once each in written order. There must be
+enough arrows. A local spelling cannot shadow the root of the path.
+The new profile keeps both slot orders, all ranges and a checked
+inhabitant. A slot can be absent from every operand and the result.
+An inferred signature uses internal names for unnamed positions.
+
+With a symbolic result annotation the usual inference runs first.
+The forwarding fallback checks the exact residual type at the original
+slot order and requires its grouping to be unique. This handles a
+renamed `n + 2*k` and an ordinary parameter present only in an
+operand. No inference of two numbers from their sum is involved.
+Unannotated nested applications and argument permutations are outside
+this rule. An explicit signature can supply their domains.
+
+[The preservation theorems](../../../Silmaril/Logic/Lem/Numeric/Shallow/Forward.lean)
+connect the source rule to the installed symbols and native values.
+
+- `Adapter.Forward.eval_eta` compares the identity reference with
+  abstraction and ordered application of the original symbol at every
+  admitted size and every ordinary carrier environment.
+- `Numeric.forwarded` takes an actual Standard family job, the source
+  binding, absence of a signature and free size annotations, and public
+  resolution of the new name. It yields two distinct keys in the final
+  world, one inhabited profile and equality of their complete native
+  functions. The retained old interpretation also covers nominal
+  constructors. The equality rewrites symbolic pullbacks and typed
+  imports via `Shallow.FamilyValue.imported`.
+- `Numeric.family_markers` identifies both updated scope tables and
+  proves each new marker of a linked job has an exclusive family in
+  the final world.
+
 [The differential tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Tests.lean)
-use the [original declarations of E and F][sizeddecls] and fresh
-two-file clients, with both `linkSources` and `linkAfter`. They also
+cover 37 two-file clients, including the [original declarations of E
+and F][sizeddecls], with both `linkSources` and `linkAfter`. They also
 exercise a second size present only in a nominal result, forwarding
 through imported functions, and a positive affine pivot.
 
-The pinned typechecker accepts five cases that the fallback declines.
-They contain a tuple whose grouping is lost, a hidden size, a missing
-lower bound, a noninjective sum, or an unobserved ordinary parameter.
+The pinned typechecker accepts three cases that the fallback declines.
+They involve an ambiguously grouped domain or a nested call with a
+hidden size or a missing lower bound.
 The pin introduces a fresh hidden parameter in one printed scheme and
 omits the lower bound in another. Conversely, its
 [numeric comparison][sizecompare] reports a mismatch at child

@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Replay both Cmm imports, the source order and its incompatible HOL4 printer."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from check import HERE, URL, fetch, run
+from checkpoint import compiled_standard
+from coverage import driver_environment
+from cmm_printers import CMM, HOL, HOL_REV, emit, pinned, replay
+
+CALLER = "3e4e193af18627adaab6fac46cd315e251cb8112c4e9d3674185220a32995643"
+
+
+def native(src, out, hol):
+    if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
+        raise ValueError("expected the pinned HOL4 checkout")
+    emit(src, out)
+    cpp = src / "examples/cpp"
+    (cpp / "order_use.lem").write_text(
+        "open import Pervasives Cmm\n"
+        "val probe : set bool -> set (bool * bool) -> bool\n"
+        "let probe s r = strict_total_order_over s r\n"
+    )
+    run(src / "lem", "-wl", "ign", "-auxiliary_level", "none", "-outdir", out,
+        "-hol", "cmm.lem", "order_use.lem", cwd=cpp, env=dict(os.environ, LEMLIB=str(src / "library")))
+    if b"strict_linear_order" in pinned(out / "cmmScript.sml", HOL):
+        raise ValueError("unexpected use of the printer inside Cmm")
+    caller = pinned(out / "order_useScript.sml", CALLER)
+    if b"(strict_linear_order s r)" not in caller:
+        raise ValueError("unexpected argument order")
+    replay(out, hol)
+    shutil.copy(HERE / "standard/cmmOrderScript.sml", out)
+    make = hol / "bin/Holmake"
+    run(make, "cmmOrderTheory.uo", cwd=out)
+    failure = subprocess.run([make, "order_useTheory.uo"], cwd=out, capture_output=True)
+    log = failure.stdout + failure.stderr
+    if not failure.returncode or b"type-analysis" not in log or b"LocA (13, 72)" not in log:
+        raise ValueError("expected a HOL4 typing error at the first actual argument")
+    print("HOL4 proved the comparison and rejected the original printer at the Boolean caller.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", nargs="?", type=Path, help="local Lem Git repository")
+    parser.add_argument("--hol4", type=Path, help="also replay the generated scripts in a built HOL4 checkout")
+    args = parser.parse_args()
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Cmm.Tests",
+        "+Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        src = fetch(work, str(args.repo.resolve()) if args.repo else URL)
+        pinned(src / "examples/cpp/cmm.lem", CMM)
+        env, libs = driver_environment(work, coverage=True), compiled_standard(work)
+
+        def validate(t):
+            return run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                       *libs, "--run", HERE / "standard/Cmm.lean", t, src, env=env, text=True)
+
+        with ThreadPoolExecutor(2) as pool:
+            for result in pool.map(validate, ("hol", "isabelle")):
+                print(result, end="")
+        if args.hol4:
+            out = work / "out"
+            out.mkdir()
+            native(src, out, args.hol4.resolve())
+
+
+if __name__ == "__main__":
+    main()

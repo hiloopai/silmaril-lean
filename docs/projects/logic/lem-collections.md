@@ -825,7 +825,8 @@ the following certificates wherever the indicated module is tested.
 | Module | Both selections | HOL4 only |
 | --- | --- | --- |
 | Set | `isSubsetOf_refl`, `isProperSubsetOf_irrefl`, `isProperSubsetOf_def`, `union_in`, `intersection_in`, `difference_in`, `in_1`, `in_4`, `isSubsetOf_1` through `isSubsetOf_3` | |
-| Set_extra | `choose_3` | `in_univ_thm`, `in_univ_0`, `in_univ_1` |
+| Set | `empty_0` through `empty_3`, `union_1`, `insert_1` through `insert_3`, `fromList_1` through `fromList_3` | |
+| Set_extra | `choose_0` through `choose_3` | `in_univ_thm`, `in_univ_0`, `in_univ_1` |
 
 `Schemas.prove?` recognizes the polymorphic laws. It interprets each
 installed operation at its declared scheme and the Boolean connectives
@@ -842,7 +843,22 @@ that same display. Its proof works for every interpretation of choice
 on the empty set. Universal membership allows any closed element type.
 None of these rules evaluates a numeral or assumes distinct values.
 
-Both checkers compare the parameter count, every binder type and the
+[Equations.prove?][schema-equations] handles the second Set row and
+the three singleton-choice equations. It checks the source comparator
+at the actual type, including the dictionary arguments. The existing
+[equality checker][ranked-equality] follows at most six steps through
+saved definitions and projections to a certified full Leibniz test.
+A different correct comparator can fail this check. Empty sets may
+have any closed element type. For natural number displays the
+predicates for union, insertion and list conversion have the members
+of the concatenated, extended or original list, respectively. Checking
+syntactic inclusion both ways proves equality by extensionality
+without evaluating the terms. Choice from a singleton returns its
+only member. The [kernel client][equation-tests] rejects a comparator
+that always returns true, an alias for the same element and a choice
+from the empty set.
+
+All three checkers compare the parameter count, every binder type and the
 complete body after beta contraction, including the global symbols
 and their type arguments. The [literal reader][schema-literals] only
 suggests inputs. Its result alone confers no proof. Missing symbols
@@ -851,7 +867,9 @@ Boolean calls can remain unexpanded in slices without the Boolean
 printer directives.
 
 A successful `Certificate` contains the exact named obligation and
-a proof of its universal closure. `hol4_holds` and `isabelle_holds`
+a proof of its universal closure. `Shallow.NamedObligation.origin`
+identifies the selected source declaration. `Development.obligation_origin`
+recovers truth at its original world. `hol4_holds` and `isabelle_holds`
 transfer any such certificate into the respective internal institution
 with the linked model fixed. HOL4 requires a family name supply.
 Neither theorem asserts agreement with a printed external implementation.
@@ -859,9 +877,27 @@ Neither theorem asserts agreement with a printed external implementation.
 The replay checks that replacing a body with false or exchanging
 union and intersection breaks the match. The [kernel tests][schema-tests]
 use the reduced SetClaims batch and an additional source client.
+The intact replay requires 22 Set claims on either target and
+7 HOL4 or 4 Isabelle Set_extra claims. Counting imported Set
+certificates again in each root gives 231 applications over 29
+distinct qualified keys.
 The full-file checks run in the Lean interpreter. Success on the entire
 pinned closure has not been reduced in the kernel. An absent
 certificate leaves the truth of the obligation open.
+
+The optional [kernel replay][schema-kernel] reads original declarations
+from five files, reducing the import lists and omitting the intervening
+declarations. It selects the first Set row, `choose_3` and the
+HOL4 universal-set sites. It proves every obligation of that batch,
+15 on HOL4 and 12 on Isabelle. It checks the exact sequence of keys and proves named
+entailment for each in the corresponding internal target. The
+polymorphic sites, empty inclusion and Boolean universal membership
+use the same checkers as the intact replay. For the other numeral
+sites, the kernel compares the typed sentence directly with a proved
+template. For example, `isSubsetOf_3` takes the last two terms on the
+right in reverse order. No equality test on numeral payloads or
+inference from the spelling of a claim is needed. The replay audits
+the transitive axioms of the linking, coverage and transfer proofs.
 
 The separate `patterns` slice links all eleven original assertions
 and tests malformed registrations, missing coverage, escaped binders,
@@ -872,7 +908,9 @@ reference parser and selected declaration indices.
 ```sh
 python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Tests'
+LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
+s=Silmaril.Logic.Lem.Library.Collections.Client.Schemas
+make check CHECK_TARGETS="+$s.Tests +$s.Equations.Tests"
 ```
 
 Use `--check Set_extra` to run both selections without the arbitrary
@@ -880,6 +918,10 @@ parameter. That command exits unsuccessfully with the HOL4 diagnostic.
 
 [schemas]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Thms.lean
 [schema-literals]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Literals.lean
+[schema-equations]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Equations/Thms.lean
+[ranked-equality]: ../../../Silmaril/Logic/Lem/Recursion/Ranked/Equality.lean
+[equation-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Equations/Tests.lean
+[schema-kernel]: ../../../tests/lem/library/collections/Certificates.lean
 [schema-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Tests.lean
 [set-patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L204-L308
 [standard-collections]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean

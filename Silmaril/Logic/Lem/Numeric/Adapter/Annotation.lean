@@ -82,8 +82,8 @@ def hints (w : Frame) (ns : Namespace) (s : Source.Signature) (nums : Numerals w
       let width ← Source.widthWith ns s slot (p.span.stop.offset + 1) p
       return .vector (.param i) width }
 
-/-- First synthesize forwards. If a domain is missing, propagate an
-annotated result through determined calls. Neither path assumes bounds.
+/-- First synthesize forwards. If a domain is missing, propagate result
+and operand annotations through determined calls. Neither path assumes bounds.
 The installer rechecks the original expression against the entire arrow. -/
 def infer (w : Frame) (ns : Namespace)
     (rhs : Surface.Expr) (fuel : Nat) (nums : Numerals w ns := .absent) :

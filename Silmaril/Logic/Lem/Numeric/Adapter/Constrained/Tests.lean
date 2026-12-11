@@ -173,6 +173,8 @@ private def negatives (t : Surface.Target) : List Bool := [
   rejects t lib (same.replace "Eq 'a;" "Eq ''n;") "numeric class",
   rejects t lib (same ++ "\nlet bad = same ([||] : vector bool 0) true") "constraints",
   rejects t lib (same ++ "\nlet bad = firstEq [|#1|] #0") "missing dictionary",
+  rejects t lib (same ++ "\nlet forward = firstEq") "explicit numeric signature",
+  rejects t lib (same ++ "\nlet forward v x = same v x") "explicit numeric signature",
   rejects t lib (same.replace "v.[0] = x" "v = v") "symbolic size",
   rejects t lib (same.replace "v.[0] = x" "let t = v.[0 .. 2] in t.[0] = x") "slice end",
   rejects t [] (shadow.replace "A.test v" "B.test v") "missing dictionary",

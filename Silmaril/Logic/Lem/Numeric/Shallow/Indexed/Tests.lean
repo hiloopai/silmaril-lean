@@ -1,7 +1,10 @@
 module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Thms
+import Silmaril.Logic.Lem.Numeric.Shallow.Forward
+import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Defs
+meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 
 /-! # Inference through sized applications on the two Standard targets -/
 
@@ -36,10 +39,27 @@ private def inputs {ss : Sources} (_ : Shallow.Parsed ss) := ss
 private def use (lib code : String) : Sources :=
   [("nodes.lem", lib), ("client.lem", "open import Nodes\n" ++ code)]
 
+private def independent := "type tag ''w 'a = Tag of vector 'a ''w
+let keep (x : vector 'a ''k) (y : vector 'b ''n) = x"
+private def reorder := "let mk (y : vector 'a ''i) x : tag ''j 'b = Tag (keep x y)"
+private def readback := "
+let read (p : tag 2 bool) = match p with Tag xs -> (xs : vector bool 2).[1] end
+assert yes : read (mk [|false|] [|false;true|])
+assert no : read (mk [|true|] [|true;false|])"
+
 /-- Pinned typechecking and expected Standard observations. Rejection
 is distinct from successful installation with no assertions. -/
 public def cases : List (String × List (String × String) × Bool × Option (List Bool)) :=
   [("basic", use basic "let mk x = (F (E x) : t4 ''n)", true, some []),
+   ("bareE", use basic "let mk = E", true, some []),
+   ("etaE", use basic "let mk x = E x", true, some []),
+   ("bareF", use basic "let mk = F", true, some []),
+   ("etaF", use basic "let mk x = F x", true, some []),
+   ("alias", use ("module N = struct " ++ basic ++ " end")
+     "module Q = Nodes.N include Q module R = struct let one = Q.E end let mk x = R.one x", true, some []),
+   ("chain", use independent "let pass x = (keep x) let mk x = fun y -> pass (x) y", true, some []),
+   ("overapply", use basic "let mk x y = E x y", false, none),
+   ("bareNested", use basic "let mk x = F (E x)", false, none),
    ("lists", inputs nodes ++ inputs client, true, some []),
    ("phantom", use payload forwarded, true, some [true, false]),
    ("conditional", use payload (wrap ++ "
@@ -47,6 +67,17 @@ let pick b u v : pack 'a ''i ''j = if b then mk u else mk v"), true, some []),
    ("mixed", use first "let mk x (y : vector 'a ''i) : pack 'a ''i ''j = Pack (first y x)", true, some []),
    ("scale", use "let twice (v : vector bool (2 * ''w)) = v"
      "let mk x : vector bool (2 * ''n) = twice x", true, some []),
+   ("nominal", inputs Operands.nodes ++ inputs Operands.client, true, some []),
+   ("nominalTyped", inputs Operands.nodes ++ inputs Operands.annotated, true, some []),
+   ("joint", use independent (reorder ++ readback), true, some [true, false]),
+   ("jointTyped", use independent (reorder.replace ") x :" ") (x : vector 'b ''j) :" ++ readback),
+     true, some [true, false]),
+   ("operand", use independent "let mk x y : tag ''i 'a = Tag (keep x (y : vector 'a ''i))", true, some []),
+   ("noResult", use (independent.replace "vector 'b ''n" "vector 'a ''k")
+     "let mk x (y : vector 'a ''i) = keep x y", true, some []),
+   ("partial", use independent "let mk x : vector 'b ''n -> vector 'a ''k = keep x", true, some []),
+   ("typeConflict", use (independent.replace "vector 'b ''n" "vector 'a ''n") reorder, false, none),
+   ("sizeConflict", use (independent.replace "vector 'b ''n" "vector 'b ''k") reorder, false, none),
    ("wrongHead", use decl "let mk x : pack 'a ''n ''p = Tag x", false, none),
    ("clash", use decl "let mk x : pack 'a ''n ''p = Pack (Tag (x : vector 'a 2))", false, none),
    ("shadow", use payload "let mk (payload : bool) x : pack 'a ''n ''p = Pack (payload x)", false, none),
@@ -62,9 +93,9 @@ let payload x = Tag x") wrap, true, none),
 val payload : forall 'a ''w. ''w >= 1 => vector 'a ''w -> tag ''w 'a
 let payload x = Tag x") wrap, true, none),
    ("split", use "let keep (v : vector bool (''w + (2 * ''p))) = v"
-     "let mk x : vector bool (''n + (2 * ''k)) = keep x", true, none),
+     "let mk x : vector bool (''n + (2 * ''k)) = keep x", true, some []),
    ("extra", use "let keep (v : vector bool ''w) (a : 'a) = v"
-     "let mk x y : vector bool ''n = keep x y", true, none),
+     "let mk x y : vector bool ''n = keep x y", true, some []),
    ("sumField", use sum raw, true, some []),
    ("shiftField", use shift raw, true, some []),
    ("sum", use sum wrap, false, some []),
@@ -90,6 +121,22 @@ private def check (t : Surface.Target) (ss : Sources) (expected : Option (List B
   let a : Ty 0 2 := .vector .bool (.add (.var 0) (.mul (.lit 2) (.var 1)))
   let s : Scheme 0 2 := ⟨[], .arr a a⟩
   (Adapter.select s [] [(a, a)] default).isOk && (Adapter.determine? s [] a a default).isNone
+
+-- Neither the second operand nor the result alone determines keep.
+-- Also check the actual nested client's exported order of both kinds.
+#guard
+  let x := Ty.vector (.param 0) (.var 0)
+  let y := Ty.vector (.param 1) (.var 1)
+  let s : Scheme 2 2 := ⟨[], .arr x (.arr y x)⟩
+  let probe := fun arg res =>
+    (Adapter.determineBy? s [] (Adapter.observe s.body ⟨[none, arg], res⟩) default).isSome
+  !probe (some x) none && !probe none (some y) && probe (some x) (some y)
+
+#guard [Surface.Target.hol, .isabelle].all fun t => Id.run do
+  let .ok d := Standard.linkSources t (use independent reorder) | return false
+  let p : FamilyProfile := ⟨2, 2, [], .arr (.vector (.param 0) (.var 0))
+    (.arr (.vector (.param 1) (.var 1)) Operands.tag)⟩
+  return (Shallow.family? d.development ["Client", "mk"] p).isSome
 
 -- Keep the ordinary element and both length slots in declared order.
 -- The second size does not occur in the field or in the input vector.
@@ -117,5 +164,51 @@ private def widths (t : Surface.Target) : Bool := Id.run do
   return true
 
 #guard [Surface.Target.hol, .isabelle].all widths
+
+-- An include reexports the very same canonical key. Each subsequent
+-- definition receives a fresh one. No type reveals the chosen position.
+private def forwarding (t : Surface.Target) : Bool := Id.run do
+  let lib := "val nth [`at`] : forall ''i 'a ''w. ''w >= ''i + 1 => vector 'a ''w -> 'a
+let nth xs = xs.[''i]"
+  let mid := "include import Nodes let pick xs = at xs"
+  let client := "import View module V = View let same = V.at let mk v = V.pick v"
+  let .ok d := Standard.linkSources t [("nodes.lem", lib), ("view.lem", mid), ("client.lem", client)]
+    | return false
+  let w := d.development.world
+  let some f := w.familyAt ["Nodes", "nth"] | return false
+  for k in [["View", "pick"], ["Client", "same"], ["Client", "mk"]] do
+    let some g := w.familyAt k | return false
+    unless (w.lookup k).isNone && decide (g.profile = f.profile) do return false
+  let a := Core.Ty.arr (Vector.vec .bool 2) .bool
+  let get := fun i => d.specialize name [i, 2] [.bool] a
+  let .ok first := get 0 | return false
+  let .ok second := get 1 | return false
+  let hd := d.development.files.extension.types_eq.trans d.prepared.vectors.symm
+  let _ := Vector.types d.prepared.types
+  let xs := fun i : Fin 2 => i.val == 1
+  return !(first.term.value (w.runtimeAt hd) Fin.elim0 xs) &&
+    second.term.value (w.runtimeAt hd) Fin.elim0 xs && !(get 2).isOk &&
+    !(d.specialize name [0, 1] [.bool] a).isOk
+
+#guard [Surface.Target.hol, .isabelle].all forwarding
+
+private def shadows (t : Surface.Target) : Bool := Id.run do
+  let base := "val head : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a let head v = v.[0]"
+  let .ok d := Standard.linkSources t (use base "let head = true let pass = head assert ok : pass")
+    | return false
+  unless (d.development.world.familyAt ["Client","pass"]).isNone &&
+    d.development.claims.map Elaboration.Claim.run == [true] do return false
+  for code in ["let Nodes = false let pass = Nodes.head", "let pass head = head head",
+      "let pass = head let bad = pass ([||] : vector bool 0)",
+      "val pass : forall 'a ''n. vector 'a ''n -> 'a let pass = head",
+      "val pass : vector bool 0 -> bool let pass = head"] do
+    if (Standard.linkSources t (use base code)).isOk then return false
+  let .ok fixed := Standard.linkSources t (use basic "val pass : vector bool 1 -> t3 1 let pass = E")
+    | return false
+  return (fixed.development.world.lookup ["Client", "pass"]).isSome &&
+    !(Standard.linkSources t (use basic "val pass : vector bool 1 -> t3 2 let pass = E")).isOk &&
+    !(Standard.linkSources t (use independent "let pass x x = keep x x")).isOk
+
+#guard [Surface.Target.hol, .isabelle].all shadows
 
 end Silmaril.Logic.Lem.Numeric.Indexed

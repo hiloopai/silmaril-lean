@@ -59,7 +59,7 @@ def preceding (s : Scope) (l : Surface.Span) := (prior s).any fun d => decide (d
 an adjacent OCaml printer with a nonempty qualified foreign name. -/
 def printer (x : String) : Surface.DeclNode → Bool
   | .directive (.termRep .ocaml .function ⟨n, []⟩ [] (.replacement ⟨_, .backend token⟩)) =>
-    n.val == x && (token.splitOn ".").all Directives.simpleAscii
+    n.val == x && (token.toList.splitOn '.').all (fun cs => Directives.simpleAscii (String.ofList cs))
   | _ => false
 
 variable {ss : Sources} {t : Surface.Target}
@@ -100,8 +100,7 @@ def foreign? (d : Spine t ss) (s : Scope) (k : Key) (fuel : Nat) : Option (Forei
 
 def visible (d : Spine t ss) (w : World) (hr : w.rules = some d.policy) (ns : Namespace) :
     Classes.Adapter.Inventory :=
-  let info := (d.classes.readNotes hr).foldr (fun n (i : Classes.Adapter.Inventory) => i.add n) {}
-  info.visible ns
+  Classes.Adapter.inventory (d.classes.readNotes hr) ns
 
 /-- Never expose a previous implementation of a nonrecursive subject.
 The private checker does not need any saved expansion. -/

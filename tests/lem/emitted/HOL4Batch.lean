@@ -1,6 +1,7 @@
 module
 
 public import Consumers
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Examples
 meta import Lean.Util.CollectAxioms
 
 /-! # All paired HOL4 consumers, conditional on the equations read from HOL4 -/
@@ -35,8 +36,37 @@ theorem option_sat (hit : xs ∈ options) (names : Options.declared B S)
       (translateWith (Δ := []) (Options.declaredGlobals B S) (optionClaim hit).2.checked.term (fun i => i.elim0)).lower :=
   (Options.declared_iff B S names (optionClaim hit).2 K std tags (Options.nativeRows_eq ▸ laws)).mpr (holds _)
 
+/-- A single visible signature and standard kernel model for all 17
+equations and all 54 original propositions, without model hypotheses. -/
+theorem joint : ∃ (O : HOL4.TypeOps) (B : HOL4.FromLem.Library O) (S : HOL4.Signature O) (K : HOL4.KernelModel O),
+    B.Separated ∧ Order.declared B S ∧ Options.declared B S ∧
+    @HOL4.FromLem.Standard _ world.types B K.families ∧
+    (∀ r ∈ (Order.table false).instances,
+      Globals.AgreesAt (Order.declaredGlobals B S) (Order.model orderInputs.view) (K.restrict S) Fin.elim0 r) ∧
+    (∀ r ∈ (Options.table false).instances,
+      Globals.AgreesAt (Options.declaredGlobals B S) (Options.model optionInputs.view) (K.restrict S) Fin.elim0 r) ∧
+    (∀ b ∈ Order.nativeRows, (HOL4.kernelRoom O).Sat (.mk K) (b.hol4 (Order.declaredGlobals B S)).lower) ∧
+    (∀ b ∈ Options.nativeRows, (HOL4.kernelRoom O).Sat (.mk K) (b.hol4 (Options.declaredGlobals B S)).lower) ∧
+    (∀ xs (h : xs ∈ booleans), (HOL4.kernelRoom O).Sat (.mk K)
+      (translateWith (S := S) (Δ := []) (Boolean.globals B) (boolClaim h).2.checked.term (fun i => i.elim0)).lower) ∧
+    (∀ xs (h : xs ∈ ordering), (HOL4.kernelRoom O).Sat (.mk K)
+      (translateWith (Δ := []) (Order.declaredGlobals B S) (orderClaim h).2.checked.term (fun i => i.elim0)).lower) ∧
+    (∀ xs (h : xs ∈ options), (HOL4.kernelRoom O).Sat (.mk K)
+      (translateWith (Δ := []) (Options.declaredGlobals B S) (optionClaim h).2.checked.term (fun i => i.elim0)).lower) := by
+  obtain ⟨O, B, S, sep, ord, opt⟩ := Joint.available
+  obtain ⟨K, std, l, m⟩ := Joint.hol4 B S orderInputs.view optionInputs.view sep ord opt
+  have ol := (Order.nativeSpec orderInputs.view).hol4_of_agrees _ K std _ l
+  have ml := (Options.nativeSpec optionInputs.view).hol4_of_agrees _ K std _ m
+  refine ⟨O, B, S, K, sep, ord, opt, std, l, m, ol, ml, fun _ h => bool_sat B S K std h, ?_, ?_⟩
+  · intro _ h
+    exact order_sat B S K std h ord (fun r hr => (Instances.hol4_iff _ _ std _ r).mpr
+      (l r (Equation.covers_subset (eq := Ground.symbolEq) rfl hr)) _ _) ol
+  · intro _ h
+    exact option_sat B S K std h opt (fun r hr => (Instances.hol4_iff _ _ std _ r).mpr
+      (m r (Equation.covers_subset (eq := Ground.symbolEq) rfl hr)) _ _) ml
+
 run_elab do
-  for thm in [``bool_sat, ``order_sat, ``option_sat] do
+  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {thm}"

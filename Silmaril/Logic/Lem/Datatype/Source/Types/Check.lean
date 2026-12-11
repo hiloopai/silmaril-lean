@@ -75,4 +75,59 @@ def lowerType (E : Env) (p : Profile) (x : Surface.Ty) (fuel := 256) :
     Check {t // Forms E p x.val (.ty t)} :=
   lowerArg E p fuel x >>= asType
 
+/-- Each ordinary argument keeps the grouping of its own source slot.
+The symbolic representation must agree before any lengths are chosen. -/
+private def atType {x} (t : p.Ty) (v : {k // KeyOf E p x k}) :
+    Option {k : TupleShape.Symbolic.Key t // KeyOf E p x k.val} :=
+  if ok : TupleShape.Symbolic.Valid v.val ∧ TupleShape.Symbolic.lower v.val = t then
+    some ⟨⟨v.val, ok⟩, v.property⟩
+  else none
+
+def readKey (E : Env) (p : Profile) :
+    Nat → (x : Surface.Ty) → Option {k // KeyOf E p x.val k}
+  | 0, _ => none
+  | fuel+1, ⟨span, x⟩ =>
+    let child := readKey E p fuel
+    match x with
+    | .paren y => (child y).map fun v => ⟨v.val, .paren v.property⟩
+    | .arrow y z => do
+      let a ← child y
+      let b ← child z
+      return ⟨_, .arrow a.property b.property⟩
+    | .tuple xs =>
+      if width : 2 ≤ xs.length then do
+        let ks ← (collect fun i : Fin xs.length =>
+          (child (xs.get i)).elim (reject span "unknown tuple slot") Except.ok).toOption
+        return ⟨_, .tuple (fun i => (ks i).val) width (fun i => (ks i).property)⟩
+      else none
+    | .app path xs =>
+      match h : E.visible.lookup (components path) with
+      | none => none
+      | some e => do
+        let key ← e.grouping
+        let actual ← (collect fun i : Fin xs.length => lowerArg E p fuel (xs.get i)).toOption
+        let args := fun i => (actual i).val
+        if ok : Arg.Fits (List.ofFn args) e.params then
+          if width : e.params.types.length = (Elaboration.Shape.slots xs).length then do
+            let ks ← (collect fun i : Fin e.params.types.length =>
+              let t := Template.arguments (Arg.types (List.ofFn args)) (i.cast ok.types.symm)
+              let y := (Elaboration.Shape.slots xs).get (i.cast width)
+              ((child y).bind (atType t)).elim (reject y.span "unknown alias argument grouping") Except.ok).toOption
+            return ⟨_, .app args ok width (fun i => (ks i).val) h key.property
+              (fun i => (actual i).property) (fun i => (ks i).property)⟩
+          else none
+        else none
+    | atom => do
+      let ⟨t, formed⟩ ← (lowerType E p ⟨span, atom⟩ (fuel+1)).toOption
+      if clear : TupleShape.clear (t.erase Adapter.anchor) then return ⟨t, .clear formed clear⟩ else none
+
+def freeze (x : Surface.Ty) (t : p.Ty) (formed : Forms E p x.val (.ty t)) :
+    Check {k // Frozen E p x.val t k} :=
+  if clear : TupleShape.clear (t.erase Adapter.anchor) then
+    .ok ⟨none, TupleShape.Symbolic.ofClear t clear, .inr ⟨rfl, clear, rfl⟩, .clear formed clear⟩
+  else
+    match (readKey E p 256 x).bind (atType t) with
+    | some k => .ok ⟨some k.val, k.val, .inl rfl, k.property⟩
+    | none => reject x.span "unknown tuple grouping for type abbreviation"
+
 end Silmaril.Logic.Lem.Datatype.Source

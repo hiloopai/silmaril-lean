@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.Classes.Interpretation.Defs
 
 /-! # Rechecking one Lem definition against the final instance table -/
 
@@ -31,6 +32,24 @@ structure Replay (d : Spine t ss) (k : Key) where
   owner : (binding decl.val).map (fun p => scope.key (Classes.Adapter.primary scope p.1)) = some k
   out : Classes.Backend.Declaration (world d).frag
   translated : Retranslated (world d) (finalInventory d) scope decl out
+
+open Core in
+/-- Denotation of the original source at the final instance table
+and the name resolution saved with the installation. -/
+def Replay.SourceValue {d : Spine t ss} {k : Key} (r : Replay d k)
+    (f : (δ : TyEnv r.out.1.lower.arity) → @Val _ d.world.types δ r.out.1.lower.body) : Prop :=
+  let w := d.world
+  let info := d.finalInventory
+  let q := r.out.1
+  letI := w.types
+  ∃ (x : Surface.Name) (rhs : Surface.Expr) (ps : List String) (B : Classes.Backend w.frag)
+      (src : Body (Classes.source w.frag) q.plain),
+    Classes.Adapter.binding r.decl.val = some (x, rhs) ∧ r.scope.key (Classes.Adapter.primary r.scope x) = k ∧
+    info.original r.scope k = some (ps, q) ∧ Classes.Adapter.Installed w info.context.factories B.instances ∧
+    Classes.Adapter.Admitted w info.context r.scope.visible rhs (some (ps, q)) B q src ∧
+    ∀ (δ : TyEnv q.plain.arity) (ds : Env δ (q.domains Ty.param)) v,
+      Classes.Denotes w.runtime B.instances δ (q.arguments ds) src (fun i => i.elim0) v ↔
+      v = Curried.uncurry δ (q.domains Ty.param) q.plain.body (f δ) ds
 
 def replay (d : Spine t ss) (k : Key) (fuel := 512) : Check (Replay d k) :=
   let attempt : {j // j ∈ jobs d} → Option (Check (Replay d k))
@@ -110,5 +129,32 @@ def Linked.checkFinal (d : Linked ss manual) (name : Key) (fuel := 512) :
     Check ((x : Shared (world d.hol) (world d.isa) (exports d.hol) (exports d.isa) name) ×
       CheckedReplay d.hol x.key × CheckedReplay d.isa x.key) :=
   Spine.checkFinal (Spine.standard d.hol) (Spine.standard d.isa) name fuel
+
+namespace Factories
+open Core
+
+variable {l r : World}
+
+/-- Factory symbols with the same registered name and scheme in both worlds. -/
+structure Common (l r : World) (s : Core.Scheme) where
+  key : Key
+  left : l.frag.Const s
+  right : r.frag.Const s
+  hol : l.lookup key = some ⟨s, left⟩
+  isa : r.lookup key = some ⟨s, right⟩
+
+def fragment (l r : World) : Fragment := ⟨Common l r⟩
+def left : Hom (fragment l r) l.frag := fun _ c => c.left
+def right : Hom (fragment l r) r.frag := fun _ c => c.right
+def label (e : Classes.Entry (fragment l r)) := (e.factory.key, e.profile)
+
+/-- A single ordered list that loads to the two actual typed instance tables. -/
+structure Table (l r : World) (ps : List (Key × Classes.Profile)) where
+  entries : List (Classes.Entry (fragment l r))
+  labels : entries.map label = ps
+  hol : Classes.Adapter.Installed l ps (entries.map (Classes.Entry.map left))
+  isa : Classes.Adapter.Installed r ps (entries.map (Classes.Entry.map right))
+
+end Factories
 
 end Silmaril.Logic.Lem.CrossTarget

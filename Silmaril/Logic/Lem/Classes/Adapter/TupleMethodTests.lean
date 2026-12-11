@@ -13,7 +13,7 @@ class (Rel 'a) val test : 'a -> 'a -> bool end
 instance (Rel bool) let test x y = x end
 instance forall 'a. (Rel (list 'a)) let test x y = false end
 instance forall 'a 'b. Rel 'b, Rel 'a => (Rel ('a * 'b))
-  let test (x,y) (u,v) = test x u
+  let test = fun (x,y) (u,v) -> test x u
 end"
 
 private def uses := "open import P

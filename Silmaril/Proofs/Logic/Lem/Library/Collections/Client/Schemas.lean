@@ -17,7 +17,7 @@ private theorem inst_eval {d} {o : Op} {Γ : Ctx o.profile.plain.arity d}
   letI := w.types
   eq_of_heq (Ref.eval_term ⟨_, u.sym, Ty.param⟩ (Ty.subst_id _) w.runtime δ ρ)
 
-private theorem law {o : Op} (u : Symbol w o) {f : o.Value w.types} (ok : Realized o f w.frame)
+theorem law {o : Op} (u : Symbol w o) {f : o.Value w.types} (ok : Realized o f w.frame)
     (δ : TyEnv o.profile.plain.arity) : w.runtime o.profile.lower u.sym δ = lift o f δ := by
   obtain ⟨_, c, found, eq⟩ := ok
   have h : u.sym = c := eq_of_heq (Sigma.mk.inj (Option.some.inj (u.named.symm.trans found))).2
@@ -147,26 +147,42 @@ private theorem recover {o : Op} {f : o.Value p.types} (ne : o ≠ .ordered)
   exact has
 
 include resolved in
-theorem subset (job : b.files.jobs.any (installs .subset)) :
-    Realized .subset p.carriers.subset b.world.frame := by
-  apply recover resolved (by decide) job
+private theorem mathematical {o : Op} {f : o.Value p.types} (ne : o ≠ .ordered)
+    (job : b.files.jobs.any (installs o)) (absent : p.carriers.executable t p.results? o = none)
+    (given : ∀ v, p.carriers.mathematical t p.results? v o = some f) :
+    Realized o f b.world.frame := by
+  apply recover resolved ne job
   cases h : p.collections? with
-  | some m => rw [p.collections_eq h]; rfl
+  | some m => rw [p.collections_eq h]; exact given _
   | none =>
-    obtain ⟨v, eq,_⟩ := resolved .subset (by decide) job
-    rw [p.collections_none h] at eq
+    obtain ⟨_, eq, _⟩ := resolved o ne job
+    rw [p.collections_none h, absent] at eq
     cases eq
 
 include resolved in
+theorem subset (job : b.files.jobs.any (installs .subset)) :
+    Realized .subset p.carriers.subset b.world.frame :=
+  mathematical resolved (by decide) job rfl (fun _ => rfl)
+
+include resolved in
 theorem proper (job : b.files.jobs.any (installs .proper)) :
-    Realized .proper p.carriers.proper b.world.frame := by
-  apply recover resolved (by decide) job
-  cases h : p.collections? with
-  | some m => rw [p.collections_eq h]; rfl
-  | none =>
-    obtain ⟨v, eq,_⟩ := resolved .proper (by decide) job
-    rw [p.collections_none h] at eq
-    cases eq
+    Realized .proper p.carriers.proper b.world.frame :=
+  mathematical resolved (by decide) job rfl (fun _ => rfl)
+
+include resolved in
+theorem insert_slot (job : b.files.jobs.any (installs .insert)) :
+    Realized .insert p.carriers.insert b.world.frame :=
+  mathematical resolved (by decide) job rfl (fun _ => rfl)
+
+include resolved in
+theorem fromList_slot (job : b.files.jobs.any (installs .fromList)) :
+    Realized .fromList p.carriers.fromList b.world.frame :=
+  mathematical resolved (by decide) job rfl (fun _ => rfl)
+
+include resolved in
+theorem empty_slot (job : b.files.jobs.any (installs .empty)) :
+    Realized .empty ((p.carriers.executable .hol none .empty).get rfl) b.world.frame :=
+  recover resolved (by decide) job (p.collections_preserves rfl)
 
 include resolved in
 theorem binary (o : Binary) (job : b.files.jobs.any (installs o.op)) :
@@ -208,7 +224,7 @@ private theorem tested (m : Symbol w .member) (ok : Realized .member (member h) 
   erw [eval, law m ok]
   rfl
 
-private theorem displayed (xs : List (Closed w .nat)) (n : Nat) :
+theorem displayed (xs : List (Closed w .nat)) (n : Nat) :
     letI := w.types
     n ∈ h.elts δ .nat ((display L k xs).eval w.runtime δ ρ) ↔ ∃ x ∈ xs, x.eval w.runtime δ ρ = n := by
   let _ := w.types
@@ -248,7 +264,7 @@ theorem memberOf (m : Symbol w .member) (hm : Realized .member (member g) w.fram
   intro δ ρ
   exact (tested g δ ρ m hm ..).mpr ((displayed g δ ρ L k xs _).mpr ⟨x, hit, rfl⟩)
 
-private def naturals : TyEnv 1 := fun _ => ⟨Nat,0⟩
+@[expose] def naturals : TyEnv 1 := fun _ => ⟨Nat, 0⟩
 
 theorem inclusion (z : Symbol w .subset) (hz : Realized .subset g.subset w.frame)
     (dz : Closed w .bool) (xs ys : List (Closed w .nat)) (sub : xs ⊆ ys) :

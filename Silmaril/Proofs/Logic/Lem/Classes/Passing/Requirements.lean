@@ -67,7 +67,7 @@ theorem close_exact (q : Qualified) (t : Body (source F) q.plain) {ps}
     simp [Qualified.bindings, List.subset_def, List.idxOf_lt_length_iff]
   · simp [Backend.close, hv]
 
-private theorem decided (t : Term (source F) Γ a) {ps} (h : B.requirements t = some ps) :
+theorem decided (t : Term (source F) Γ a) {ps} (h : B.requirements t = some ps) :
     B.Decided t := by
   induction t generalizing ps with
   | var | bool => trivial

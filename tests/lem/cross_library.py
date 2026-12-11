@@ -2,6 +2,7 @@
 """Replay whole library roots with both selections of the mathematical Standard profile."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
@@ -128,6 +129,10 @@ def closures(work, src):
     return batches, rejected, emitted
 
 
+WORD_GAPS = [(1361, "wordFromNatural"), (1438, "signedLess"), (1439, "signedLessEq"),
+             (1572, "zeroExtend"), (1633, "signedDivide"), (1648, "wordFromInteger"), (1653, "signExtend")]
+
+
 def verify_widths(result):
     if "error" in result or not result["sameTypes"] or result["strict"]:
         raise SystemExit(f"changed joint Machine_word inspection with release widths: {result}")
@@ -136,21 +141,202 @@ def verify_widths(result):
     if (len(hol) != 50 or len(set(hol)) != 50 or len(isa) != 51
             or extra in hol or set(isa) != set(hol) | {extra}):
         raise SystemExit("unexpected target selections for Machine_word claims")
-    expected = [(1361, "wordFromNatural"), (1438, "signedLess"), (1439, "signedLessEq"),
-                (1572, "zeroExtend"), (1633, "signedDivide"), (1648, "wordFromInteger"), (1653, "signExtend")]
     gaps = [{"file": "library/machine_word.lem", "line": line, "keys": [["Machine_word", name]]}
-            for line, name in expected]
+            for line, name in WORD_GAPS]
     if result["gaps"] != gaps:
         raise SystemExit(f"changed excluded Machine_word definitions: {result['gaps']}")
     print(f"Machine_word with release widths: both links succeeded with equal carriers. "
           f"Strict comparison declined {len(gaps)} excluded bodies.")
 
 
-def replay(work, src, compiled=False, jobs=1, release_widths=False):
+def verify_references(work, src, jobs, batches, rejected):
+    """Use the checkpoint's central inputs. Compare both single selections to the combined compiler run."""
+    from checkpoint import selection
+
+    roots, refs, _ = selection(src, work, jobs, libraries=True)
+    if set(roots) != {b[0] for b in batches} or list(rejected) != ["library/transform.lem"]:
+        raise SystemExit("changed pinned reference roots")
+    for batch in batches:
+        root = batch[0]
+        modules = sorted(Path(p).stem.capitalize() for p in batch)
+        for target in ("hol", "isabelle"):
+            ref, _ = refs[root, target]
+            if root in rejected:
+                if ref["phase"] != "type" or "find_non_pure" not in ref["message"]:
+                    raise SystemExit(f"changed negative reference control for {target}")
+            elif not ref.get("emitted") or ref.get("modules") != modules:
+                raise SystemExit(f"{target} compiler disagrees with combined environment for {root}")
+
+
+def verify_class_replays(roots, whole):
+    """Compare actual definition notes by canonical key, separately on each side."""
+    def index(rows):
+        result = {}
+        for row in rows:
+            for entry in row["classReplays"]:
+                key = tuple(entry["key"])
+                if key in result or not entry["hol"] or not entry["isa"]:
+                    raise SystemExit(f"duplicated or unpaired class definition {key}")
+                result[key] = entry
+        return result
+
+    single, batch = index(roots), index([whole])
+    if single.keys() != batch.keys() or len(batch) != 184:
+        raise SystemExit("changed inventory of class definition notes")
+    key = ("Set", "bigunionMap")
+    base = [["Set", "bigunion"], ["Set", "map"]]
+    default = base + [["Basic_classes", "#instance:11301"]]
+    later = base + [["Set_extra", "#instance:6317"]]
+    for t in ("hol", "isa"):
+        if (single[key][t] != dict(stored=default, final=default, method="direct")
+                or batch[key][t] != dict(stored=default, final=later, method="expanded")):
+            raise SystemExit(f"lost the switch of SetType factories or its preservation check on {t}")
+        for k in batch:
+            a, b = single[k][t], batch[k][t]
+            if k != key and a != b:
+                raise SystemExit(f"whole-batch final-instance replay differs for {k} on {t}")
+            if not b.get("method") and not b.get("error"):
+                raise SystemExit(f"missing final-instance diagnostic for {k} on {t}")
+    both = [k for k, r in batch.items() if all(r[t].get("method") for t in ("hol", "isa"))]
+    if len(both) < 37 or ("Machine_word", "wordFromInteger") not in both:
+        raise SystemExit("lost per-target final-instance certificates")
+    print(f"Confirmed per-target preservation for {len(both)}/{len(batch)} distinct class definition keys.")
+
+
+def claim_site(c):
+    return tuple(c["key"]), c["file"], c["line"], c["kind"]
+
+
+def verify_checkpoint(report, ledger):
+    """Compare every single-target closure with the restriction of the joint union."""
+    if (not ledger["supplements"] or ledger["dirty"] or report["dirty"]
+            or ledger["silmaril"] != report["silmaril"] or ledger["lem"] != report["lem"]):
+        raise SystemExit("expected supplemented replays at the same clean revisions")
+    roots = [r for r in ledger["roots"] if r["group"] == "library"]
+    independent = {r["path"]: r for r in roots}
+    if len(roots) != len(independent) or independent.keys() != {r["sources"][0] for r in report["roots"]}:
+        raise SystemExit("different library roots in checkpoint")
+    for row in report["roots"]:
+        path = row["sources"][0]
+        source = independent[path]
+        if source["sha256"] != row["rootSHA256"] or sorted(source["closure"]) != sorted(row["sources"]):
+            raise SystemExit(f"checkpoint source or imports differ for {path}")
+        for side, target in (("hol", "hol"), ("isa", "isabelle")):
+            ref = source[target]
+            result = ref.get("supplied", ref["mathematical"])
+            if "referenceError" in row:
+                if (result["phase"] != "link" or result["file"] != path or result["line"] != 213
+                        or "find_non_pure" not in result["message"]):
+                    raise SystemExit(f"checkpoint rejection differs for {path} on {target}")
+                continue
+            if (result["phase"] != "ok" or result["jobs"] != row[side]["jobs"]
+                    or ref.get("supplies", []) != row[side]["supplies"]):
+                raise SystemExit(f"checkpoint link differs for {path} on {target}")
+            union = report["whole"][side]
+            opened = set(map(tuple, union["openLabels"]))
+            wanted = sorted((claim_site(c), tuple(c["key"]) in opened)
+                            for c in union["claimSites"] if c["file"] in source["closure"])
+            actual = sorted((claim_site(c), field == "openClaims")
+                            for field in ("openClaims", "closedClaims") for c in result[field])
+            if wanted != actual:
+                raise SystemExit(f"checkpoint claim locations or open inputs differ for {path} on {target}")
+    print("All checkpoint closures match the joint claim keys, locations, kinds and open/closed status.")
+
+
+def verify_supplied(rows, whole):
+    positive = [r for r in rows if "emittedSHA256" in r]
+    if len(rows) != 30 or len(positive) != 29 or whole["sources"] != [r["sources"][0] for r in positive]:
+        raise SystemExit("incomplete configured batches")
+    negative, = (r for r in rows if "referenceError" in r)
+    for t in ("hol", "isa"):
+        e = negative[t].get("error", "")
+        if "library/transform.lem:213:" not in e or "find_non_pure" not in e:
+            raise SystemExit(f"changed rejection of Transform on {t}")
+    for r in [*positive, whole]:
+        name = "whole" if r is whole else r["sources"][0]
+        if not all(r.get(k) for k in ("strict", "sameTypes", "sameBinders")):
+            why = r.get("comparisonError") or r["hol"].get("error") or r["isa"].get("error")
+            raise SystemExit(f"joint comparison failed for {name}: {why}")
+        wanted = []
+        if "library/basic_classes.lem" in r["sources"]:
+            wanted += [["Basic_classes", "pairGreater"], ["Basic_classes", "pairGreaterEq"]]
+        if "library/maybe.lem" in r["sources"]:
+            wanted += [["Maybe", "maybeEqual"]]
+        if r["finalChecks"] != [{"key": k, "checked": True} for k in wanted]:
+            raise SystemExit(f"lost named final-instance check for {name}: {r['finalChecks']}")
+        for t in ("hol", "isa"):
+            if not r[t]["coversLabels"]:
+                raise SystemExit(f"lost, duplicated or unexpected selected label in {name} on {t}")
+            if [c["key"] for c in r[t]["claimSites"]] != r[t]["rootLabels"]:
+                raise SystemExit(f"claim locations do not cover the labels in {name} on {t}")
+    for t in ("hol", "isa"):
+        for field in ("rootLabels", "openLabels", "unavailable"):
+            independent = sorted(k for r in positive for k in r[t][field])
+            if independent != sorted(whole[t][field]):
+                raise SystemExit(f"whole-batch {field} differ from individual roots on {t}")
+        sites = sorted(claim_site(c) for r in positive for c in r[t]["claimSites"])
+        if sites != sorted(map(claim_site, whole[t]["claimSites"])):
+            raise SystemExit(f"changed claim source locations on {t}")
+
+    def order(a):
+        return a["key"]
+
+    excluded = sorted((a for r in positive for a in r["alternatives"]), key=order)
+    if excluded != sorted(whole["alternatives"], key=order):
+        raise SystemExit("changed excluded definitions across batches")
+    inlines = sorted((tuple(k), line) for k, line in whole["excludedInlines"])
+    if inlines != sorted((tuple(k), line) for r in positive for k, line in r["excludedInlines"]):
+        raise SystemExit("changed excluded inline occurrences across batches")
+    if (len(inlines) != 35 or len(set(inlines)) != 35 or len({k for k, _ in inlines}) != 32
+            or (("Machine_word", "wordFromNumeral"), 1659) not in inlines):
+        raise SystemExit("missing excluded inline alternatives")
+
+    def rep_site(r):
+        return tuple(r["scope"]), r["line"], r["target"]
+
+    skipped = sorted(whole["skippedReps"], key=rep_site)
+    if skipped != sorted((v for r in positive for v in r["skippedReps"]), key=rep_site):
+        raise SystemExit("changed excluded representation sites across batches")
+    if (len(set(map(rep_site, skipped))) != len(skipped)
+            or Counter(v["status"] for v in skipped) != {"typed": 16, "foreign": 643, "undefined": 4}):
+        raise SystemExit("changed coverage of excluded term representations")
+    expected = {("Num", "natPow"): (384, "adjacent"), ("Num", "intPow"): (713, "adjacent")}
+    expected.update({("Machine_word", k): (line, "private") for line, k in WORD_GAPS})
+    if len(excluded) != len(expected) or {tuple(a["key"]): (a["line"], a.get("check")) for a in excluded} != expected:
+        raise SystemExit("missing original OCaml definitions or unexpected typing route")
+    for a in excluded:
+        if a["check"] == "private":
+            index = {"wordFromNatural": 0, "wordFromInteger": 0, "zeroExtend": 1, "signExtend": 1}.get(a["key"][1])
+            needs = [] if index is None else [[["Machine_word", "Size"], index]]
+            if a["needs"] != needs or not all(a["valLine"] <= l < a["line"] for l in a["anchors"]):
+                raise SystemExit(f"changed prerequisite or original installation for {a['key']}")
+    h, i = (set(map(tuple, whole[t]["rootLabels"])) for t in ("hol", "isa"))
+    only_h = {("Set_extra", k) for k in ("in_univ_0", "in_univ_1", "in_univ_thm")}
+    if len(h & i) != 1286 or h - i != only_h or i - h != {("Machine_word", "size_test")}:
+        raise SystemExit("changed named claim selections")
+    oh, oi = (set(map(tuple, whole[t]["openLabels"])) for t in ("hol", "isa"))
+    if len(oh & oi) != 118 or oh - oi != {("Set_extra", "in_univ_thm")} or oi - oh:
+        raise SystemExit("changed open claim selections")
+    uh, ui = (set(map(tuple, whole[t]["unavailable"])) for t in ("hol", "isa"))
+    missing = {("Num_extra", k) for k in ("integerDiv_t", "integerRem_f", "integerRem_t", "naturalOfString")}
+    if len(uh) != 33 or ("Machine_word", "ocaml_inject") not in uh or uh - ui or ui - uh != missing:
+        raise SystemExit("changed type-only exports")
+    if whole["hol"]["factories"] != 542 or whole["isa"]["factories"] != 542:
+        raise SystemExit("changed ordered factory count")
+    verify_class_replays(positive, whole)
+    print(f"Strict comparison passed on all {len(positive)} configured roots and their union. "
+          f"Shared labels {len(h & i)}, HOL4 only {len(h - i)}, Isabelle only {len(i - h)}.")
+
+
+def replay(work, src, compiled=False, jobs=1, release_widths=False, supplements=False):
     batches, rejected, emitted = closures(work, src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests",
         "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests", "+Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests")
-    env = driver_environment(work)
+    if supplements:
+        verify_references(work, src, jobs, batches, rejected)
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Private.Tests")
+    env = driver_environment(work, coverage=supplements)
+    driver = "CrossSupplied.lean" if supplements else "CrossLibrary.lean"
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
     if release_widths:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms")
@@ -158,15 +344,21 @@ def replay(work, src, compiled=False, jobs=1, release_widths=False):
         output = work / supply.with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
         run(*lean, "-o", output, supply, env=env)
-    if compiled:
+    if compiled and supplements:
+        from checkpoint import compiled_standard
+        lean.extend(compiled_standard(work))
+    elif compiled:
         lean.extend(compiled_libraries())
 
+    # Start the largest configured closures first, then restore source order.
+    schedule = sorted(batches, key=len, reverse=True) if supplements else batches
+
     def group(i):
-        part = batches[i::jobs]
+        part = schedule[i::jobs]
         manifest = work / f"batches-{i}.json"
         manifest.write_text(json.dumps(part), encoding="utf-8")
         try:
-            rows = run(*lean, "--run", HERE / "CrossLibrary.lean", src, manifest, text=True, env=env)
+            rows = run(*lean, "--run", HERE / driver, src, manifest, text=True, env=env)
         except subprocess.CalledProcessError as exc:
             raise SystemExit(f"Lean replay failed in group {i}\n{exc.output}") from None
         results = [json.loads(row) for row in rows.splitlines()]
@@ -179,8 +371,13 @@ def replay(work, src, compiled=False, jobs=1, release_widths=False):
             machine = next(i for i, b in enumerate(batches) if b[0] == "library/machine_word.lem")
             widths = pool.submit(run, *lean, "--run", HERE / "CrossWidths.lean",
                                  src, *batches[machine], text=True, env=env)
+        if supplements:
+            manifest = work / "whole.json"
+            manifest.write_text(json.dumps([[b[0] for b in batches if b[0] in emitted]]), encoding="utf-8")
+            whole = pool.submit(run, *lean, "--run", HERE / driver, "--whole", src, manifest, env=env, text=True)
         groups = list(pool.map(group, range(min(jobs, len(batches)))))
-    results = [groups[i % jobs][i // jobs] for i in range(len(batches))]
+    by_root = {row["sources"][0]: row for group_rows in groups for row in group_rows}
+    results = [by_root[b[0]] for b in batches]
     if release_widths:
         results[machine]["releaseWidths"] = json.loads(widths.result())
     for r in results:
@@ -190,6 +387,8 @@ def replay(work, src, compiled=False, jobs=1, release_widths=False):
             r["referenceError"] = rejected[root]
         else:
             r["emittedSHA256"] = emitted[root]
+    if supplements:
+        return results, json.loads(whole.result())
     return results
 
 
@@ -241,13 +440,20 @@ if __name__ == "__main__":
     parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
     parser.add_argument("--output", type=Path, required=True, help="per-root counts and first diagnostics")
     parser.add_argument("--kernel-bool", action="store_true", help="prove the entire Bool batch on this profile")
-    parser.add_argument("--release-widths", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--supplements", action="store_true",
+                      help="strictly compare all configured roots and their union, without running claims")
+    mode.add_argument("--release-widths", action="store_true",
                         help="also inspect Machine_word with its declared widths, retaining coverage gaps")
     parser.add_argument("--compiled", action="store_true", help="load the file checker's compiled libraries for replay")
+    parser.add_argument("--checkpoint", type=Path,
+                        help="compare --supplements with a separate supplemented checkpoint JSON at this revision")
     parser.add_argument("--jobs", type=int, default=1, help="number of simultaneous Lean interpreters")
     args = parser.parse_args()
     if args.jobs <= 0:
         parser.error("--jobs must be positive")
+    if args.checkpoint and (not args.supplements or args.checkpoint.resolve() == args.output.resolve()):
+        parser.error("--checkpoint requires --supplements and a separate output")
     remote = str(args.repository.resolve()) if args.repository else URL
     revision = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
@@ -255,9 +461,22 @@ if __name__ == "__main__":
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
-        rows = replay(work, src, args.compiled, args.jobs, args.release_widths)
-        report = {"lem": REV, "silmaril": revision, "dirty": dirty, "roots": rows}
+        result = replay(work, src, args.compiled, args.jobs, args.release_widths, args.supplements)
+        if run("git", "rev-parse", "HEAD", text=True).strip() != revision:
+            raise SystemExit("Silmaril changed during replay")
+        report = {"lem": REV, "silmaril": revision, "dirty": dirty or bool(run("git", "status", "--porcelain"))}
+        if args.supplements:
+            rows, whole = result
+            report.update(roots=rows, whole=whole)
+        else:
+            rows = result
+            report.update(roots=rows)
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        verify(rows)
+        if args.supplements:
+            verify_supplied(rows, whole)
+            if args.checkpoint:
+                verify_checkpoint(report, json.loads(args.checkpoint.read_text(encoding="utf-8")))
+        else:
+            verify(rows)
         if args.kernel_bool:
             kernel_bool(work, src, mathematical=True)

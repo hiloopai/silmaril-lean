@@ -79,14 +79,34 @@ def count? (w : World) (on : w.rules.isSome) : Option (CountLaw w) := do
     let ⟨eq⟩ ← g.check w.symbolEq (q.body w.data w.lists)
     return ⟨g, fun δ => (congrFun eq.symm δ).trans (count_value on c t z q δ)⟩
 
+/-- Compare the two binders and the applied function. Recovering the
+seed proves it re-erases to the original operand. Its symbols need no
+comparator, since every well-typed seed gives the same result. -/
+def mapSeed? (f : CountLaw w) (u : Inline.Closed w.frag mapTy) :
+    Option {i : Term w.frag mapScope .nat // u = mapBody f i} :=
+  match e : u.erase with
+  | .lam a (.lam b (.app g l)) => do
+    let ⟨i, hi⟩ ← (l.check mapScope .nat).attach
+    let head : Term w.frag mapScope (.arr .nat dst.list) :=
+      .app (.app (Indreln.Binders.global f.val.sym) (.var 1)) (.var 0)
+    let ⟨hg⟩ ← Directives.Linker.sameSyntaxWith w.symbolEq g head.erase
+    if h : a = fn ∧ b = src.list then
+      return ⟨i, Term.erase_injective (by
+        rw [e, h.1, h.2, hg, ← (Linked.check_eq_some_iff i).mp hi]
+        rfl)⟩
+    else none
+  | _ => none
+
 def map? (w : World) (on : w.rules.isSome) : Option (MapLaw w) := do
-  let k := ["List","map"]
-  let g ← resolve w k mapTy
-  let .lam _ (.lam _ (.app _ i)) ← Proposal.expansion w k | none
-  let initial ← i.check mapScope .nat
-  let f ← count? w on
-  let ⟨eq⟩ ← g.check w.symbolEq (mapBody f initial)
-  return ⟨g, fun δ => (congrFun eq.symm δ).trans (map_value f initial δ)⟩
+  let ⟨s, sym, found, u, law⟩ ← w.bodyAt ["List","map"]
+  if h : s = ⟨2, mapTy⟩ then
+    let f ← count? w on
+    let ⟨i, same⟩ ← mapSeed? f (h ▸ u : Body w.frag ⟨2, mapTy⟩)
+    return ⟨⟨h ▸ sym, by cases h; exact found⟩, by
+      cases h
+      exact fun δ => (law δ).trans ((congrArg (fun z => @Term.value _ w.types _ _ w.runtime z δ)
+        same).trans (map_value f i δ))⟩
+  else none
 
 def concat? (w : World) (on : w.rules.isSome) (ap : Binary w .append) : Option (ConcatLaw w) := do
   let g ← resolve w ["List","concat"] flatTy

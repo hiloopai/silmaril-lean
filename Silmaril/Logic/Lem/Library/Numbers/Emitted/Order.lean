@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Observations
+public import Silmaril.Logic.Lem.Directives.Linker.Combinators
 
 /-! # The actual five-method Ord dictionary and the native argument orders -/
 
@@ -17,6 +18,8 @@ def Domain.prefix (k : Domain) (alt : Bool) :=
   | .naturals => if alt then "natural" else "nat"
   | .integers => if alt then "int" else "integer"
   | .rationals => "rational"
+  | .int32 => "int32"
+  | .int64 => "int64"
 
 abbrev srcTy (k : Domain) (alt : Bool) := (Kind.num k).source alt
 abbrev ordTy (a : Ty 0) := a.arr (a.arr Collections.ordering)
@@ -35,13 +38,18 @@ variable {t ss} (d : Standard.Linked t ss) (k : Domain) (alt : Bool)
 
 def testKey (r : Comparison) : Elaboration.Key := ["Num", k.prefix alt ++ r.suffix]
 
+/-- Only Isabelle's fixed-width greater-than methods are ordinary
+definitions. Check their bodies against the reversed primitive. -/
+def sourceDirection (t : Surface.Target) (k : Domain) (r : Comparison) :=
+  if k.fixed then direction (t == .isabelle) r else (r,false)
+
 structure Method (r : Comparison) where
   sym : d.development.world.frag.Const ⟨0, comparison (srcTy k alt)⟩
-  found : d.development.world.lookup (testKey k alt r) = some ⟨_, sym⟩
-  job : Agreement.provided d (testKey k alt r)
+  found : d.development.world.lookup (testKey k alt (sourceDirection t k r).1) = some ⟨_, sym⟩
+  job : Agreement.provided d (testKey k alt (sourceDirection t k r).1)
 
 def method? (r : Comparison) : Option (Method d k alt r) := do
-  let key := testKey k alt r
+  let key := testKey k alt (sourceDirection t k r).1
   let x ← Shallow.value? d.development key ⟨0, comparison (srcTy k alt)⟩
   if e : x.key = key ∧ Agreement.provided d key then
     return ⟨x.symbol, (congrArg _ e.1.symm).trans x.found, e.2⟩
@@ -62,11 +70,15 @@ def dictionary? : Option (Dictionary d k alt) := do
 
 variable {d k alt}
 
+def Method.term {r} (m : Method d k alt r) : Closed d.development.world.frag (comparison (srcTy k alt)) :=
+  if (sourceDirection t k r).2 then .app (Directives.Linker.Examples.flip _ _ _) (global m.sym)
+  else global m.sym
+
 def fieldTypes (a : Ty 0) : Fin 5 → Ty 0 := Fin.cases (ordTy a) (fun _ => comparison a)
 
 def Dictionary.fields (L : Dictionary d k alt) :
     (i : Fin 5) → Closed d.development.world.frag (fieldTypes (srcTy k alt) i) :=
-  Fin.cases L.compare (fun i => global (L.methods (relation i)).sym)
+  Fin.cases L.compare (fun i => (L.methods (relation i)).term)
 
 def Dictionary.op (L : Dictionary d k alt) (r : Comparison) :
     Closed d.development.world.frag (comparison (srcTy k alt)) :=
@@ -74,14 +86,15 @@ def Dictionary.op (L : Dictionary d k alt) (r : Comparison) :
 
 /-- Keep named primitives so anonymous interpretations with function values
 need no equality test. Expand instance packs and the inline comparator. -/
-def retain (name : Elaboration.Key) : Bool :=
+def retain (t : Surface.Target) (name : Elaboration.Key) : Bool :=
   let n := name.getLastD ""
-  !(n.startsWith "#instance" || n.endsWith "Compare")
+  !(n.startsWith "#instance" || n.endsWith "Compare" ||
+    (t == .isabelle && name.head? == some "Num" && ["int32Greater","int32GreaterEqual","int64Greater","int64GreaterEqual"].contains n))
 
 def matches? {a} (x y : Closed d.development.world.frag a) :=
   Directives.Linker.compareBodiesWith (s := ⟨0, a⟩) d.development.world.symbolEq
-    (unfoldTerm d.development.files.extension retain x)
-    (unfoldTerm d.development.files.extension retain y)
+    (unfoldTerm d.development.files.extension (retain t) x)
+    (unfoldTerm d.development.files.extension (retain t) y)
 
 def sourceNeg (neg : Bool) (u : Closed d.development.world.frag .bool) : Closed d.development.world.frag .bool :=
   if neg then .app (.app (.app ((Data.cond .bool).map d.development.world.data) u) (.bool false)) (.bool true) else u
