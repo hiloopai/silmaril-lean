@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Sqlite.Vacuum.Defs
 public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Thms
+public import Silmaril.Formats.Sqlite.Vacuum.DenseRowid.Thms
 import Silmaril.Proofs.Formats.Sqlite.Vacuum.Observation
 
 @[expose] public section

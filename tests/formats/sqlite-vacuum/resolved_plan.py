@@ -14,6 +14,66 @@ def sql(db, *args):
 
 assert sql(":memory:", "select sqlite_source_id()").strip().endswith(
     b"555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76")
+
+
+def dense_rowids(folder):
+    """Dense signed ranks, including duplicates and a shadowed rowid name."""
+    config = "pragma journal_mode=delete; pragma auto_vacuum=none; pragma page_size=512;"
+    table = 'CREATE TABLE "t"("v" INT) STRICT;'
+    index = 'CREATE INDEX "tv" ON "t"("v");'
+    alias = 'CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "v" INT) STRICT;'
+    insert = "insert into t(rowid,v) values"
+    trio = insert + "(17,NULL),(-9,7),(0,7);"
+    dense = insert + "(3,NULL),(1,7),(2,7);"
+    cases = {
+        "one": table + insert + "(-9,7);",
+        "duplicates": table + trio,
+        "shadow": 'CREATE TABLE "t"("rowid" INT) STRICT; insert into t(_rowid_,rowid) values(-9,44);',
+        "empty": table,
+        "alias": alias + trio,
+        "indexed": table + index + trio,
+        "gap": "create table scratch(x);" + table + trio + "drop table scratch;",
+    }
+    for name, setup in cases.items():
+        src, dst = folder / name, folder / (name + "-stock")
+        sql(src, config + setup)
+        dst.write_bytes(src.read_bytes())
+        sql(dst, "vacuum")
+        col = "rowid" if name == "shadow" else "v"
+        read = f"select *,typeof({col}) from t not indexed order by _rowid_"
+        assert sql(src, read) == sql(dst, read)
+        keys = "select _rowid_,oid from t order by _rowid_"
+        if name in ("one", "duplicates", "shadow"):
+            assert sql(src, keys) != sql(dst, keys)
+            assert sql(src, "select count(*) from t where _rowid_=-9") == b"1\n"
+            assert sql(dst, "select count(*) from t where _rowid_=-9") == b"0\n"
+        elif name in ("alias", "indexed", "empty"):
+            assert sql(src, keys) == sql(dst, keys)
+        if name == "indexed":
+            forced = "select v,rowid from t indexed by tv order by v,rowid"
+            assert sql(src, forced) == sql(dst, forced) == b"|17\n7|-9\n7|0\n"
+
+    into = str(folder / "one-into").replace("'", "''")
+    sql(folder / "one", f"vacuum into '{into}'")
+    assert sql(folder / "one-into", "select rowid,v from t") == b"-9|7\n"
+    # All six edits have the same transition headers as the stock results.
+    for name, statements in {
+        "value-edit": table + insert + "(-9,8); vacuum;",
+        "sparse-edit": table + "vacuum;" + insert + "(42,7);",
+        "reordered": table + insert + "(17,7),(-9,NULL),(0,7); vacuum;",
+        "dropped": table + insert + "(17,NULL),(-9,7); vacuum;",
+        "alias-edit": alias + dense + "vacuum;",
+        "index-edit": table + index + dense + "vacuum;",
+        "extra": cases["one"] + 'CREATE TABLE "u"("x" INT) STRICT; vacuum;',
+        "spelling": "CREATE TABLE t(v INT) STRICT;" + insert + "(-9,7); vacuum;",
+        "auto": cases["one"] + "pragma auto_vacuum=incremental; vacuum;",
+        "resized": cases["one"] + "pragma page_size=1024; vacuum;",
+    }.items():
+        sql(folder / name, config + statements)
+    for db in folder.iterdir():
+        assert sql(db, "pragma integrity_check") == b"ok\n", db.name
+
+
 terms = ', '.join(['"v"'] * 14)
 ddl = f"""
     create table scratch(x);
@@ -32,6 +92,7 @@ observation = """
 """
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
+    dense_rowids(folder)
     for name, mode, setup in [
         ("ordinary", "NONE", ddl),
         ("mapped", "INCREMENTAL", ddl),
