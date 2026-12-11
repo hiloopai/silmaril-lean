@@ -4,6 +4,8 @@ import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Word.Representation
 meta import Silmaril.Logic.Lem.Library.Word.Representation
+import Silmaril.Logic.Lem.Datatype.Indexed.Fold.Thms
+meta import Silmaril.Logic.Lem.Datatype.Indexed.Fold.Defs
 
 /-! # Indexed declarations, imported constructors and exhaustive record matches -/
 
@@ -77,6 +79,31 @@ private def run (t : Surface.Target) (resume : Bool) (defs use : String) : Check
   (run t resume source branches).toOption == some [true] &&
   (run t resume rose forest).toOption == some [true] &&
   (run t resume schemas program).toOption == some [false, true, true, true, false, true]
+
+-- Read an actual export of the first indexed member at Boolean arguments,
+-- using the realization retained across the second file.
+private def count (t : Surface.Target) (defs use : String) : Option Nat :=
+  (Standard.linkSources t [("schema.lem", defs)]).toOption.bind fun first =>
+  (Standard.linkAfter first [("client.lem", use)]).toOption.bind fun d => do
+  let P := d.prepared.groups
+  let g ← P.indexed.attach.head?
+  let S := g.val.schema
+  if hi : 0 < S.header.names.length then
+    let i : S.header.Index := ⟨0, hi⟩
+    let b := d.development
+    let _ := b.world.types
+    have R : S.labels.Realizes b.world.types := b.files.extension.types_eq.symm ▸ P.realizesIndexed _ g.property
+    let a : Core.Ty 0 := .named (S.heads i) Adapter.anchor (fun _ => .bool)
+    let x ← (b.exported ⟨⟨default, "Client"⟩, [⟨default, "x"⟩]⟩ (.arr .nat a)).toOption
+    let tree := x.term.value b.world.runtime Fin.elim0 (7 : Nat)
+    return R.nodeCount i (Adapter.anchor, fun _ => ⟨Bool, false⟩) tree
+  else none
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  count t source client == some 3 &&
+  count t rose (forest ++ " let x (n : nat) = tree") == some 2 &&
+  count t rose (forest ++ " let x (n : nat) : rose bool = Rose [(true, leaf); (false, leaf)]") == some 3 &&
+  count t schemas (program ++ " let x (n : nat) = tree") == some 5
 
 private def rejected (defs use msg : String) :=
   match run .hol false defs use with

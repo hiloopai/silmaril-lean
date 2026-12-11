@@ -51,6 +51,16 @@ private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (onl
     let o : Spine.Origin w s b := ⟨plan, children _ (.head _), children _ (.tail _ (.head _))⟩
     exact .inl (.inr (.inl ⟨ts, b, o, u, eq, sel, pub, cert, impl, out⟩))
 
+theorem declaredAt {s span ts bs p}
+    (only : Governed r (.value (.recursive ts bs)))
+    (hj : Elaboration.Installed b.world s ⟨span, .value (.recursive ts bs)⟩ p) :
+    ∃ (w v : World) (f : Extension v b.world), w.rules = some r ∧ Standard w.frame ∧
+      Declares r.target w s ⟨span, .value (.recursive ts bs)⟩ p f.reductFrame := by
+  obtain ⟨w, v, f, rules, st, hd | ⟨_, _, _, _, _, _, bad, _⟩ | ⟨_, _, _, _, _, bad, _⟩⟩ := installed b hj only
+  · exact ⟨w, v, f, rules, st, hd⟩
+  · cases bad
+  · cases bad
+
 theorem declaredIn {path ts bs}
     (only : Governed r (.value (.recursive ts bs)))
     (ho : Elaboration.InSources inputs path (.value (.recursive ts bs)))
@@ -60,10 +70,8 @@ theorem declaredIn {path ts bs}
       Declares r.target w s ⟨span, .value (.recursive ts bs)⟩ p
         f.reductFrame := by
   obtain ⟨s, span, p, hp, _, hj⟩ := b.adapted ho ht rfl
-  obtain ⟨w, v, f, rules, st, hd | ⟨_, _, _, _, _, _, bad, _⟩ | ⟨_, _, _, _, _, bad, _⟩⟩ := installed b hj only
-  · exact ⟨s, span, p, w, v, f, hp, rules, st, hd⟩
-  · cases bad
-  · cases bad
+  obtain ⟨w, v, f, rules, st, hd⟩ := declaredAt b only hj
+  exact ⟨s, span, p, w, v, f, hp, rules, st, hd⟩
 
 theorem requestedIn {path ts name auto}
     (only : Governed r (.directive (.termination ts name auto)))

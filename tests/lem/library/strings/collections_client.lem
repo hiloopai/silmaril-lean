@@ -1,0 +1,13 @@
+open import Transform
+val legacy_choose : forall 'a 'b. SetType 'a => set 'a -> 'b -> 'a
+let legacy_choose s d = Transform.Set.choose s d
+val legacy_elements : forall 'a. SetType 'a => set 'a -> list 'a
+let legacy_elements s = Transform.Set.to_list s
+val legacy_exist : forall 'a 'b 'c 'd. MapKeyType 'a, Eq 'b => 'c -> 'd -> ('a -> 'b -> bool) -> map 'a 'b -> bool
+let legacy_exist x y p m = Transform.Pmap.exist x y p m
+val legacy_all : forall 'a 'b. MapKeyType 'a, Eq 'b => ('a -> 'b -> bool) -> map 'a 'b -> bool
+let legacy_all p m = Transform.Pmap.for_all p m
+val legacy_size : forall 'a. SetType 'a => set 'a -> nat
+let legacy_size s = Transform.Set.cardinal s
+val legacy_at : forall 'a. list 'a -> nat -> 'a
+let legacy_at xs n = Transform.List.nth xs n

@@ -78,6 +78,14 @@ theorem Linked.external (d : Linked t ss) {s l x ascii ty} {e : Library.Adapter.
   Library.Adapter.installedSymbol d.development (Proofs.spec _ owner) job owner
 
 open Library.Structural.Description in
+/-- Retain the exact prepared Maybe layout for reasoning about constructor applications. -/
+theorem Linked.descriptionAt (d : Linked t ss) {s l x ty}
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ publication ∈ d.development.files.jobs)
+    (scope : s.path = ["Function_extra"]) :
+    Specifies s (.spec x none ty) ∧ AtPlan d.prepared.groups d.development.world.frame :=
+  Proofs.descriptionAt d job scope
+
+open Library.Structural.Description in
 /-- The checked THE specification denotes unique description in the
 allocated Maybe variant at every assignment in the final world. -/
 theorem Linked.description (d : Linked t ss) {s l x ty}

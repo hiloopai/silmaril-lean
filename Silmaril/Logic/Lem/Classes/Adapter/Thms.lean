@@ -72,6 +72,20 @@ theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSy
       inputProposals x = some us ∧ inputProposals t = some vs ∧ xs = us ++ vs) :=
   Proofs.pairLetHint_iff Γ rhs body c xs
 
+open Elaboration in
+/-- In the inference view an unrestricted binder adds exactly one
+monomorphic local. Its body must be Boolean, and its dictionary
+premises survive in their original order. -/
+theorem quantifierInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (all : Bool) (x : Surface.Name)
+    (bs : List (Surface.Binder Surface.Expr)) (body : Surface.Expr) (fuel : Nat) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .quant all (.name x :: bs) body⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l .bool ∧ inputProposals l = some xs) ↔
+    ns.constructorAt [x.val] = none ∧ ∃ a t,
+      matrixHint w ns (x.val :: ls) fuel (if bs.isEmpty then body else ⟨s, .quant all bs body⟩) =
+        some (Inference.forget t) ∧ HasType claimSymbols (Γ.push a) t .bool ∧ inputProposals t = some xs :=
+  Proofs.quantifierInputs_iff Γ s all x bs body fuel xs
+
 /-- Recover the actual qualified symbol and the consuming predicate,
 even under a sequence of unary Boolean operations. -/
 theorem inspected_argument {n d : Nat} (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)

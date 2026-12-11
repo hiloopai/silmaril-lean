@@ -492,6 +492,26 @@ The comparisons on lists and optional values need the same payload
 dictionary. Claims in which quantifiers remain over arbitrary types
 require the full predicate model.
 
+### A quantified element of an outer list
+
+[Sorting.isPermutation_5](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L57)
+compares two expressions of the form `elem x l`. Both lists have the
+same payload type. The original `List.elem` specification puts that
+type at the first argument even after the definition has replaced the
+specification as the latest source entry. The sugar component consults
+`World.claimSignatures` when the ordinary resolver declines a name.
+Within one hint pass it remembers successful lookups by canonical key.
+It checks for a shadowing local first and instantiates the scheme
+afresh at each use, including an imported or ASCII spelling.
+
+`quantifierInputs_iff` characterizes an unrestricted binder in the
+claim inference view. Its name must be distinct from constructors.
+The remainder has Boolean type under one additional local and has
+exactly the same ordered dictionary inputs. The actual quantifier
+stays in the source for the sugar checker, which requires full
+predicates for unrestricted domains. The inference marker supplies
+no quantifier operation.
+
 ### Classes without methods on the target
 
 The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)

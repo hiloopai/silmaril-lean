@@ -7,12 +7,16 @@ public import Silmaril.Logic.Lem.Elaboration.Layout.Trace
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration
 
+/-- Module lookup in Lem reports the last component, even when a prefix is missing. -/
+def unknownModule (p : Surface.Path) : Surface.Diagnostic :=
+  ⟨(p.rest.getLast?.getD p.root).span, s!"unknown module {repr (components p)}"⟩
+
 def moduleGroup (ns : Namespace) : (ps : List Surface.Path) →
     Check {ms // ModuleGroup ns ps ms}
   | [] => .ok ⟨[], .nil⟩
   | p :: ps => do
     let some ⟨m, h⟩ := ns.moduleAt (components p)
-      | reject p.root.span s!"unknown module {repr (components p)}"
+      | .error (unknownModule p)
     let ⟨ms, hs⟩ ← moduleGroup ns ps
     return ⟨m :: ms, .cons h hs⟩
 
@@ -53,11 +57,11 @@ def action (fuel : Nat) (t : Surface.Target) (s : Scope) (span : Surface.Span)
       let ⟨ms, hm⟩ ← moduleGroup s.visible paths
       return ⟨(s.useModules a ms, []), .modules hm⟩
     | .moduleAlias x p, _ =>
-      if fresh : x.val ∉ s.modules then
-        match s.visible.moduleAt (components p) with
-        | some ⟨m, hm⟩ => .ok ⟨(s.putModule x.val m, []), .alias fresh hm⟩
-        | none => reject p.root.span s!"unknown module {repr (components p)}"
-      else reject x.span s!"duplicate module {repr x.val}"
+      match s.visible.moduleAt (components p) with
+      | none => .error (unknownModule p)
+      | some ⟨m, hm⟩ =>
+        if fresh : x.val ∉ s.modules then .ok ⟨(s.putModule x.val m, []), .alias fresh hm⟩
+        else reject x.span s!"duplicate module {repr x.val}"
     | .spec x ascii ty, _ =>
       if fresh : s.available x.val then
         if ok : s.validAlias x.val ascii then do
@@ -136,9 +140,9 @@ def traceLayout (plan : Planner) (target : Surface.Target) (origin : Surface.Spa
         | (x, _) :: _ => reject origin s!"missing undefined representation for {repr (s.key x)}"
       | (x, _) :: _ => reject origin s!"no active numeric family definition for {repr (s.key x)}"
     | (x, _) :: _ => reject origin s!"no active definition for {repr (s.key x)}"
-  | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds =>
-    if fresh : x.val ∉ s.modules then do
-      let ⟨⟨(inner, xs), hb⟩, bs, tb⟩ ← traceLayout plan target x.span fuel (s.enter x.val body) body
+  | fuel+1, s, ⟨_, .moduleDef x body⟩ :: ds => do
+    let ⟨⟨(inner, xs), hb⟩, bs, tb⟩ ← traceLayout plan target x.span fuel (s.enter x.val body) body
+    if fresh : x.val ∉ s.modules then
       let ⟨⟨(out, ys), hr⟩, rs, tr⟩ ← traceLayout plan target origin fuel (s.leave x.val inner) ds
       return ⟨⟨(out, xs ++ ys), .nest fresh hb hr⟩, bs ++ rs, .nest tb tr⟩
     else reject x.span s!"duplicate module {repr x.val}"
