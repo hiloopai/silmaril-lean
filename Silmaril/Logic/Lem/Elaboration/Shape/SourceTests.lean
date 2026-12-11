@@ -151,8 +151,8 @@ private def heads (t : Surface.Target) : Rules where
   target := t
   builtins := [⟨[], "map", 2, 0⟩, unary.head [] "maybe", mixed.head [] "sized"]
   typeBindings := [("maybe", unary.nominal [] "maybe"), ("sized", mixed.nominal [] "sized"),
-    ("copies", ⟨unary, .prod (.param (0 : Fin 1)) (.param (0 : Fin 1))⟩),
-    ("lost", ⟨unary, .prod (.param (0 : Fin 1)) (.prod .bool .bool)⟩)]
+    ("copies", ⟨unary, .prod (.param (0 : Fin 1)) (.param (0 : Fin 1)), none⟩),
+    ("lost", ⟨unary, .prod (.param (0 : Fin 1)) (.prod .bool .bool), none⟩)]
 
 -- Both the target of the alias and the client's signed reference use
 -- the same erased carrier, even for the deliberately conflicting case.

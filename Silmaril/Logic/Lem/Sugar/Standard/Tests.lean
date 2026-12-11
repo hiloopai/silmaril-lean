@@ -246,6 +246,7 @@ private def header := "type flag = bool
   type row = <| alive : flag; spare : bool |>
   type box 'a = <| item : 'a; keep : bool |>
   type coords = <| bits : bool * bool * bool; flag : bool |>
+  type wrap = Wrap of (bool * bool * bool)
   module Later = struct type flag = list bool end"
 private def checkRows (t : Surface.Target) (src : String) : Check (List Bool) :=
   (Lem.Standard.linkSources t [("rows.lem",header), ("lib.lem",lib)]).bind fun d =>
@@ -281,16 +282,40 @@ private def users := "
   !(checkRows t "let k xs = forall (<| item = x |> MEM xs). if x then true else [false]").isOk &&
   !(checkRows t "let k = forall (<| item = flat |> MEM [<| item = nested; keep = true |>]). tag flat").isOk
 
--- Neither the nominal carrier nor an ignored result certifies the grouping
--- of a projected triple. Other fields of the same record are usable.
+-- Both declared payloads are flat triples. The pattern binds a name
+-- also exposed in Lib at a different grouping. Only the new key is usable.
+private def groupedRows := "let v = <| bits = flat; flag = false |>
+  assert ok : forall (<| flag = x |> IN {}). x
+  assert empty : forall (<| bits = (x,y,z) |> IN {}). true
+  assert shadow : exists (<| bits = nested |> MEM [v]). tag nested
+  let xs = [p | forall (Just <| R.bits = (p as q) |> MEM [Just v; Nothing]) | tag q]
+  assert good : exists ((x,y,z) MEM xs). x
+  val ys : list (bool * bool * bool)
+  let ys = do L <| R.bits = p |> <- [v]; in [p] end
+  assert result : exists (p MEM ys). tag p
+  let zs = [nested | forall (Wrap nested MEM [Wrap flat]) | true]
+  assert ctor : exists (k MEM zs). tag k"
+
 #guard [Surface.Target.hol,.isabelle].all fun t =>
-  (checkRows t "assert ok : forall (<| flag = x |> IN {}). x").toOption == some [true] &&
+  (checkRows t groupedRows).toOption == some (List.replicate 6 true) &&
   ["let k = forall (<| bits = (x,(y,z)) |> IN {}). true",
    "let k = [true | forall (Just <| bits = (x,(y,z)) |> MEM []) | true]",
-   "let k = do L <| bits = (x,(y,z)) |> <- ([] : list coords); in [true] end"].all fun src =>
+   "let k = do L <| bits = (x,(y,z)) |> <- ([] : list coords); in [true] end",
+   "assert bad : forall (Wrap (x,(y,z)) MEM [Wrap flat]). true"].all fun src =>
     match checkRows t src with
     | .ok _ => false
-    | .error e => e.message == "unknown tuple grouping of a nominal field in a binder"
+    | .error e => e.message == "conflicting tuple grouping on pattern input"
+
+#guard [Surface.Target.hol,.isabelle].all fun t =>
+  let row := "let v = <| bits = flat; flag = true |> "
+  ["assert bad : forall (<| bits = nested |> MEM [v]). if true then true else
+       (exists ((a,(b,c)) MEM [nested]). true)",
+   "let bad = [if false then p else nested | forall (<| bits = p |> MEM [v]) | true]",
+   "let bad = do L <| bits = p |> <- [v]; in if true then [p] else [nested] end"].all fun src =>
+    match checkRows t (row ++ src) with
+    | .ok _ => false
+    | .error e => e.message == "conflicting tuple grouping on pattern input" ||
+                  e.message == "conflicting source tuple grouping"
 
 -- The type parameter of the unsigned empty set is fresh at each
 -- import site. A guard constrains the preceding domain even when

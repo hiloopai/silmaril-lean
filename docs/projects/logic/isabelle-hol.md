@@ -914,25 +914,99 @@ the full re-linked schema, and agreement on the earlier heads.
 It checks `read (bud x) = x` in both deep models. `read_returned`
 also checks the specialized `read` on a regular `Rise (a, Back xs)`
 for every Boolean and list. This proof constructs the argument with
-the installed datatype. The specialized named `fallen` and the negative
-claim about it are checked by execution and the native replay. The driver updates
-only the two client type spellings and compares both files with the
-parsed literals. This byte check for Vine does not certify the
-[restricted renderer][ground-render] for arbitrary layouts or supply
-a general client rewriter.
+the installed datatype. Lean also evaluates the actual assertions
+`Client.hit` and `Client.miss` in both links. The second is false
+at the published `Client.fallen`.
 
-The replay runs the pinned Lem printer on those files.
-[Inspect.thy][indexed-inspect] imports the unchanged generated
-`Client.thy` and `Vine.thy`. It proves two read equations, the positive
-claim, the negation of the false claim and two guarded case-selector
-laws. It checks the full propositions and dependencies of 15 facts,
-including the native case and function equations, with proofs enabled
-and no oracles. It omits the auxiliary file requesting a proof of the
-false claim. The Isabelle text and ML readbacks are independent checks.
-The Lean specialization theorem covers the regular layout and its
-interpretations. It does not certify the external Lem printer, Isabelle
-datatype package, proof scripts or term dump.
+#### Typed clients at the selected instances
 
+The [client API][client-api] builds two intrinsic Core terms together.
+It is independent of the target prover. Start with a `Types` pair for
+each local variable, using `object` at a site in the plan and `prod`,
+`list` and `arr` to form larger types. The carrier map goes from the
+regular instance back to the indexed one. A function takes its argument
+through the inverse map and its result through the forward map.
+
+* [`named`][client-names] applies the original and generated constructors
+  to the paired fields. The two Standard export certificates supply the
+  equations. `original_key` identifies an ordinary source symbol.
+  `publication_key` and `original_instance` identify a numeric family
+  and its symbol at the site's widths, up to the erased scheme cast.
+  `specialized_key` includes the plan's constructor suffix.
+* `object_types` recovers the two nominal types, including the original
+  widths and type arguments. `field_eq` identifies the coordinates at the two substituted field
+  types with those built from the route. It retains each product and
+  maps each element of a list. `caseField` tests a tag, passes one
+  selected field to a handler on a hit, and returns the explicit
+  fallback on a miss. `test` also works on nullary constructors.
+  No equality of off-tag points is required.
+* `Program.checked` recovers both terms by erasure and rechecking.
+  `commutes` relates evaluation in every pair of corresponding
+  environments. The environment map is onto, so `holds_iff`
+  preserves and reflects universal closure. [`client_iff` and
+  `client_equation_iff`][client-isa] lift this result to Isabelle
+  judgments and open equations at the two expanded interpretations.
+
+The constructor rules require realized layouts and agreement on prior
+heads. The [library rules][client-lib] take certified inclusions for
+data and lists. Explicit equality and universal quantification use
+`Sugar.EqualityAt` and `Sugar.Full`, respectively. Comparing two terms
+as an Isabelle equation or closing their context universally needs
+neither symbol. The logical maps and the choice of named constructor
+witnesses can be noncomputable. The checker for the plan and the
+Standard linker run independently of those choices.
+
+The [paired Vine client][client-programs] composes `Rise`, `Load`,
+`Back` and `Leaf` from the original names and matches the nested
+product with two guards. The [readback proofs][client-readback] compare
+the paired computation with the linked `read (bud x)` for arbitrary
+inputs. They also compare both closed evaluations with the actual
+assertion bodies, which `parsed` retains. The higher-order equation
+uses the linked functions and quantifies over all lists and Boolean
+functions of those lists. None of these examples assumes a constructor
+or a client equation.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
+
+open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Programs
+
+#check (parsed false).checked
+#check parsed_iff
+example : sourceHolds law ∧ targetHolds law := higherOrder
+example : ¬sourceHolds miss ∧ ¬targetHolds miss := miss_false
+```
+
+These are simultaneous elaborations at ground types. There is no
+automatic translation of arbitrary linked globals, recursion, partial
+matches or polymorphic schemas. Comparing the example computations by
+evaluation does not identify the two elaborators' syntax trees.
+
+#### Native replay
+
+The [driver][indexed-test] updates two client type spellings and compares
+both files with the certified literals. This checks Vine's particular
+input to the pinned Lem printer. The [restricted renderer][ground-render]
+has no general text correctness theorem.
+
+[`Inspect.thy`][indexed-inspect] imports the unchanged generated
+`Client.thy` and `Vine.thy`. Isabelle2026 checks the nested case
+equation, both read branches, the true claim, the negation of the
+false claim, two guarded selectors and the higher-order equation.
+The replay checks the full propositions of 17 facts including the
+native case and function equations, with both proof-skipping options
+disabled. It rejects oracles, hidden hypotheses, extra sort hypotheses,
+premises and unresolved pairs. It omits the auxiliary file requesting
+a proof of the false claim. The Lean theorems do not certify the
+external printer, Isabelle datatype package, proof scripts or ML
+term readbacks.
+
+[client-api]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Thms.lean
+[client-lib]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Library.lean
+[client-names]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Client.lean
+[client-isa]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Client.lean
+[client-programs]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Programs.lean
+[client-readback]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Readback.lean
 [ground-defs]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Defs.lean
 [ground-check]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Check.lean
 [ground-laws]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Thms.lean

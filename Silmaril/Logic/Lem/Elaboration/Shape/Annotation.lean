@@ -15,8 +15,12 @@ separately, using the same checked profile as the ordinary type rule. -/
 def slots (ts : List Surface.Ty) : List Surface.Ty :=
   ts.filter fun t => (sizeArg t.val).isNone
 
+def sizes {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))) (ok : Arg.Fits args e.params)
+    (i : Fin e.params.lengths.length) :=
+  ((Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0
+
 def template {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))) (ok : Arg.Fits args e.params) :=
-  e.body.erase (fun i => ((Arg.lengths args).get (i.cast ok.lengths.symm)).eval Fin.elim0)
+  e.body.erase (sizes e args ok)
 
 def actual {ps} (e : Datatype.Source.Entry) (args : List (Arg (rigidProfile ps))) (ok : Arg.Fits args e.params)
     (i : Fin e.params.types.length) : Ty ps.length :=
@@ -40,12 +44,12 @@ inductive TypeOf (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty p
       ns.typeAt (components p) = some c → c.name ≠ "#tuple" → c.numArity = 0 →
       (width : c.arity = ts.length) → (∀ i, TypeOf ns ps (ts.get (i.cast width)).val (ks i)) →
       TypeOf ns ps (.app p ts) (.named c sizes ks)
-  | binding {p ts e args} (ok : Arg.Fits args e.params) (ks : Fin e.params.types.length → Ty ps.length) :
+  | binding {p ts e args k} (ok : Arg.Fits args e.params) (ks : Fin e.params.types.length → Ty ps.length) :
       tableType p ts → ns.typeBindingAt (components p) = some e → TypeArgs ns ps ts args →
-      TupleShape.clear (template e args ok) → (width : e.params.types.length = (slots ts).length) →
+      e.HasKey k → (width : e.params.types.length = (slots ts).length) →
       (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) →
       (∀ i, TupleShape.lower (ks i) = actual e args ok i) →
-      TypeOf ns ps (.app p ts) ((template e args ok).subst ks)
+      TypeOf ns ps (.app p ts) ((k.val.erase (sizes e args ok)).subst ks)
   | tuple {ts : List Surface.Ty} (ks : Fin ts.length → Ty ps.length) :
       2 ≤ ts.length → (∀ i, TypeOf ns ps (ts.get i).val (ks i)) →
       TypeOf ns ps (.tuple ts) (TupleShape.tuple (List.ofFn ks))
@@ -60,9 +64,8 @@ def clearType (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) 
   let ⟨a, h⟩ ← (lowerTypeIn ns ps fuel t).toOption
   if hc : TupleShape.clear a then return ⟨a, .clear h hc⟩ else none
 
-/-- Substitute original keys only into a template whose own grouping is
-known. A frozen abbreviation can repeat or reorder parameters. Its
-erased body cannot supply a lost tuple boundary. -/
+/-- Freeze the declaration's tuple boundaries before specializing lengths
+and substituting original keys. Only the arguments use the current scope. -/
 def tableKeys (ns : Namespace) (ps : List String) (fuel : Nat)
     (go : (t : Surface.Ty) → Option {a // TypeOf ns ps t.val a}) (p : Surface.Path) (ts : List Surface.Ty) :
     Option {a // TypeOf ns ps (.app p ts) a} :=
@@ -82,11 +85,12 @@ def tableKeys (ns : Namespace) (ps : List String) (fuel : Nat)
     | some e => do
       let ⟨args, hs⟩ ← (typeArguments ns ps (lowerTypeIn ns ps fuel) ts).toOption
       if ok : Arg.Fits args e.params then
-        if h : TupleShape.clear (template e args ok) ∧ e.params.types.length = (slots ts).length then do
-          let xs ← (gather fun i : Fin e.params.types.length => get ((slots ts).get (i.cast h.2))).toOption
+        if width : e.params.types.length = (slots ts).length then do
+          let ⟨_, key⟩ ← e.grouping
+          let xs ← (gather fun i : Fin e.params.types.length => get ((slots ts).get (i.cast width))).toOption
           let ks := fun i => (xs i).val
           if agree : ∀ i, TupleShape.lower (ks i) = actual e args ok i then
-            return ⟨_, .binding ok ks ht hb hs h.1 h.2 (fun i => (xs i).property) agree⟩
+            return ⟨_, .binding ok ks ht hb hs key width (fun i => (xs i).property) agree⟩
           else none
         else none
       else none

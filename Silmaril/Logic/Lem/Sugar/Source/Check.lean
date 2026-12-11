@@ -25,9 +25,15 @@ inductive Input (n : Nat)
 after checking its input and resolving the pattern at the payload type. -/
 structure Scoped (C : Child F n) (σ : Type) where
   recur : σ → Recur C
-  enter : σ → Input n → Ty n → Locals n → Result σ
+  /-- A source position signals a nominal payload whose grouping
+  must be checked even if the enclosing carrier has unique grouping. -/
+  enter : σ → Input n → Ty n → Locals n → Option Surface.Span → Result σ
 
-def Recur.plain (go : Recur C) : Scoped C Unit := ⟨fun _ => go, fun _ _ _ _ => .ok ()⟩
+def Recur.plain (go : Recur C) : Scoped C Unit where
+  recur _ := go
+  enter _ _ _ _ required := match required with
+    | none => .ok ()
+    | some s => reject s "unknown tuple grouping of a nominal payload in a binder"
 
 variable (R : Config M n) (go : Recur C) {σ : Type}
 
@@ -104,21 +110,20 @@ private def annotation (p : Surface.Pattern) : Option (Ty n) :=
   | _ => none
 termination_by sizeOf p
 
-/-- The key of a nominal input does not record the grouping of its fields.
-Until field keys can be projected, require a unique grouping for every
-selected payload, even under a constructor or an alias. -/
-private def clearFields : {a : Ty n} → Pat M a → Bool
-  | _, .wild | _, .bind _ => true
-  | _, .both p q => clearFields p && clearFields q
+/-- A nominal head may hide a tuple under a field or a
+constructor. Check the typed observations, including under aliases
+and other patterns, before introducing any of the new names. -/
+private def needsProjection : {a : Ty n} → Pat M a → Bool
+  | _, .wild | _, .bind _ => false
+  | _, .both p q => needsProjection p || needsProjection q
   | a, .via (b := b) v p =>
-    (!(a matches .named ..) || !(v.shape matches .field _) || TupleShape.clear b) && clearFields p
+    ((a matches .named ..) && (v.shape matches .field _ | .ctor _) && !TupleShape.clear b) ||
+      needsProjection p
 
 private def resolve (l : Locals n) (p : Surface.Pattern) (a : Ty n) :
     Result {v // R.patterns.resolve l p a = .ok v} :=
   match R.patterns.resolve l p a with
-  | .ok v =>
-    if clearFields v.val then .ok ⟨v, rfl⟩
-    else reject p.span "unknown tuple grouping of a nominal field in a binder"
+  | .ok v => .ok ⟨v, rfl⟩
   | .error d => .error d
 
 /-- Inferred binder monotypes by name and source location. -/
@@ -191,7 +196,8 @@ private def query (children : Scoped C σ) (ctx : σ) (hint : Hints n) (listOnly
       reject (location src) "list comprehension requires MEM binders"
     let ⟨a, _, p, h⟩ ← range R (children.recur ctx) hint inputs.head?.join l src
     if fresh : (introduced p seen).Nodup then
-      let ctx ← children.enter ctx (.domain src) a (p.scope l)
+      let required := if needsProjection p then some (location src) else none
+      let ctx ← children.enter ctx (.domain src) a (p.scope l) required
       let ⟨i, next⟩ ← query children ctx hint listOnly out q leaf (p.scope l) (introduced p seen) inputs.tail bs
       return ⟨i, ← wrap R h fresh (q i) next⟩
     else reject (location src) "duplicate comprehension or quantifier binding"
@@ -226,7 +232,8 @@ private def actions (children : Scoped C σ) (ctx : σ) (path : Surface.Path)
     let ⟨a, eq⟩ ← payload m rhs.span u hint
     let ⟨action, ha⟩ := eq.symm ▸ t
     let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
-    let ctx ← children.enter ctx (.action path src rhs u) a (p.scope l)
+    let required := if needsProjection p then some src.span else none
+    let ctx ← children.enter ctx (.action path src rhs u) a (p.scope l) required
     if total : p.irrefutable = true then
       let ⟨b, rest, he⟩ ← actions children ctx path types m expected result (p.scope l) inputs.tail bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
