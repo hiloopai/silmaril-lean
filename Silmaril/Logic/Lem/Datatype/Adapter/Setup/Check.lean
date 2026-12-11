@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Scope
+public import Silmaril.Logic.Lem.Datatype.Nested.Link.Defs
 import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Prepare
 
 /-! # Allocate carriers in dependency order using the linker's module scope -/
@@ -20,6 +20,10 @@ def Prepared.advance (P : Prepared) (s : Scope) (k : Key) (ds : List Surface.Typ
     (b : Source.Batch s.path (environment P.ledger s.visible ds) ds) : Prepared where
   types := b.checked.install P.types
   builtins := P.builtins
+  nested := P.nested
+  realizesNested := (P.rebase _ (fun c hc =>
+    b.checked.agrees P.types c (Source.Groups.heads b.declared hc))).realizesNested
+  coversNested g hg := List.mem_append_right _ (Source.Groups.heads b.declared (P.coversNested g hg))
   indexed := P.indexed
   realizesIndexed := (P.rebase _ (fun c hc =>
     b.checked.agrees P.types c (Source.Groups.heads b.declared hc))).realizesIndexed
@@ -64,10 +68,43 @@ def Protected.advanceIndexed (Q : Protected I heads) (s : Scope) (k : Key) (ds :
   let plan : Prepared := { R with
     ledger := rememberIndexed b P.ledger
     covers := fun g hg _ hc => sub (R.covers g hg hc)
+    coversNested := fun g hg => sub (R.coversNested g hg)
     indexed := ⟨k, P.ledger, b.schema, P.prior⟩ :: P.indexed
     realizesIndexed := List.forall_mem_cons.mpr ⟨b.labels.realizes _ _ (batch.property _ P.realizesPrior), R.realizesIndexed⟩
     coversIndexed := List.forall_mem_cons.mpr ⟨fun _ hc => hc, fun g hg _ hc => sub (P.coversIndexed g hg hc)⟩ }
   ⟨plan, fun _ hc => sub (Q.within hc), fun c hc => (agree c (Q.within hc)).trans (Q.agrees c hc)⟩
+
+/-- Allocate a single iterated family without treating a recursive
+argument as an external type. The source binding and freshness ledger
+survive subsequent ordinary, indexed and nested groups. -/
+def Protected.advanceNested (Q : Protected I heads) (s : Scope) (d : Surface.TypeDef)
+    (a : Nested.Checked s.path (environment Q.plan.ledger s.visible [d]) d) : Protected I heads :=
+  let b := a.val
+  let S := b.family
+  let P := Q.plan
+  let D := S.install P.types
+  have agree : Agrees P.ledger.heads D P.types := S.agrees _ a.property.fresh
+  let R := P.rebase D agree
+  let pub := Nested.Link.publication b
+  let added := pub.typeBindings.map fun (x, e) => (s.key x, e)
+  let ledger : Source.Env := {b.scope with visible := added ++ P.ledger.visible, heads := S.head :: P.ledger.heads}
+  have sub : P.ledger.heads ⊆ ledger.heads := fun _ hc => List.mem_cons_of_mem _ hc
+  let g : Iterated := ⟨P.ledger, S, fun i => (b.constructors.get i).1.val⟩
+  let plan : Prepared := { R with
+    ledger
+    covers := fun g hg _ hc => sub (R.covers g hg hc)
+    coversIndexed := fun g hg _ hc => sub (R.coversIndexed g hg hc)
+    nested := g :: R.nested
+    realizesNested := List.forall_mem_cons.mpr ⟨S.realizes _, R.realizesNested⟩
+    coversNested := List.forall_mem_cons.mpr ⟨.head _, fun g hg => sub (R.coversNested g hg)⟩ }
+  ⟨plan, fun _ hc => sub (Q.within hc), fun c hc => (agree c (Q.within hc)).trans (Q.agrees c hc)⟩
+
+def Protected.iterated? (Q : Protected I heads) (s : Scope) (ds : List Surface.TypeDef) :
+    Option (Protected I heads × Publication) := do
+  let [d] := ds | none
+  let some a := (Nested.check s.path (environment Q.plan.ledger s.visible [d]) d).toOption | none
+  unless (Nested.Link.dimensions a.val.family.layout).any (fun row => row.any (· ≥ 2)) do none
+  return (Q.advanceNested s d a, Nested.Link.publication a.val)
 
 /-- Thread auxiliary data through the existing dependency and module walk.
 The ordinary pass carries just the protected plan. -/
@@ -110,10 +147,15 @@ including declarations skipped here, goes to the actual file linker. -/
         let p := publication b
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
         scanScope scan target n (scan.put P (Q.advance s key ds b)) (s.install p d.val) rest
-      | .error _ => (Q.plan.elaborateIndexed s.path E ds).bind fun b => do
-        let p := indexedPublication b.val
-        unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
-        scanScope scan target n (scan.put P (Q.advanceIndexed s key ds b)) (s.install p d.val) rest
+      | .error _ => match Q.plan.elaborateIndexed s.path E ds with
+        | .ok b =>
+          let p := indexedPublication b.val
+          unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
+          scanScope scan target n (scan.put P (Q.advanceIndexed s key ds b)) (s.install p d.val) rest
+        | .error err =>
+          let some (q, p) := Q.iterated? s ds | .error err
+          unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
+          scanScope scan target n (scan.put P q) (s.install p d.val) rest
     | _ => (scan.other P s d).bind fun q => scanScope scan target n q s rest
 
 abbrev prepareScope := scanScope (Scan.plain (I := I) (heads := heads))

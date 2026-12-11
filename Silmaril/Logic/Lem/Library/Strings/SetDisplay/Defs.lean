@@ -58,6 +58,7 @@ theorem carriers : Carriers D := by
 def plan : Datatype.Adapter.Prepared := { prep.groups with
   types := D
   realizes := by rw [D, base, prep.scalars.eq_types]; exact prep.groups.realizes
+  realizesNested := by rw [D, base, prep.scalars.eq_types]; exact prep.groups.realizesNested
   realizesIndexed := by rw [D, base, prep.scalars.eq_types]; exact prep.groups.realizesIndexed }
 
 noncomputable section

@@ -27,6 +27,17 @@ theorem record_notes (ns : List Note) :
   | nil => rfl
   | cons n ns ih => exact (inc.read_note (w := record inc v hr ns) hr n).trans (congrArg (n :: ·) ih)
 
+theorem recorded_exposes {s : Scope} {xs : List String} {ns : List Note}
+    (spec : Fin xs.length → Classes.Qualified) (i : Fin xs.length)
+    (slot : Recursion.Source.index s xs (s.key (xs.get i)) = some i)
+    (hm : ((inventory ns s.visible).context.methods.lookup (s.key (xs.get i))).isNone)
+    (ha : ((inventory ns s.visible).context.replacements.lookup (s.key (xs.get i))).isNone)
+    (v : World) (c : v.frag.Const (spec i).lower)
+    (hc : v.lookup (s.key (xs.get i)) = some ⟨_, c⟩) :
+    let notes := List.ofFn fun j => Note.definition (s.key (xs.get j)) (spec j)
+    Classes.Adapter.Exposes v (inventory (notes ++ ns) s.visible).context (s.key (xs.get i)) ⟨_, .qualified (spec i) c⟩ :=
+  Proofs.exposes spec i slot hm ha v c hc
+
 namespace Origin
 variable {w s info ps xs S p a} (o : Origin w s info ps xs S p a) (q : Implementation w o.bodies)
 
@@ -73,7 +84,7 @@ theorem Origin.exposes {w s ps xs S p a} (on : w.rules = some r)
       ⟨_, .qualified (a.spec i) (.inr (.fn i))⟩ := by
   dsimp only
   rw [o.recorded]
-  exact Proofs.exposes o i (o.after inc q on) _ (o.lookup inc q on i)
+  exact recorded_exposes a.spec i (o.slot i) (o.signed i).2.2.2.2.1 (o.signed i).2.2.2.2.2 _ _ (o.lookup inc q on i)
 
 /-- A signed group can discharge only these pending keys. Both the
 preceding inventory and the new notes use the same component. -/

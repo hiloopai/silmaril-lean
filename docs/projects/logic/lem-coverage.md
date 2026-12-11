@@ -150,8 +150,8 @@ Nearby cases have the following source proofs.
   recovers the original tree and the checked assertion evaluates to
   true. This is a search limitation. The pin rejects the analogous
   polymorphic local let.
-* For `type nest 'a = Stop | More of 'a * nest (nest 'a)`,
-  see the [nested type model](#nested-type-arguments-77) and its opt-in linker.
+* For mutual nesting inside recursive arguments, the [unary
+  rule](#nested-type-arguments-77) covers only iterations of one head.
 
 ### Explicit witnesses and limits of automation
 
@@ -972,11 +972,16 @@ and general agreement with pinned search remain open.
 For `nest (nest 'a)`, the [independent unary formation check and model](lem-datatypes.md#iterated-applications-of-the-same-unary-type)
 retain the full application depth of each constructor field. They
 supply induction, a unique fold and a pointed type interpretation at
-every assignment. At [this revision][baseline], default Standard declines it. With a
+every assignment. Since the [baseline][baseline], Standard has gained
+[scoped allocation](lem-datatypes.md#scoped-standard-allocation)
+for pure iteration of the same unary head. It publishes the constructors
+and checks the [annotated client](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Standard.lean)
+and both assertion outcomes with the default whole-file reader. With a
 realizing model for one preallocated family, [`declaredIn`](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Thms.lean)
 preserves the exact constructor equations after linking.
 `Matching.withPatterns` adds strict matches. The [whole-file example](../../../Silmaril/Logic/Lem/Datatype/Nested/Link/Example.lean)
-proves one original claim and refutes another in both induced rooms.
+proves one original claim true and the other false. Both induced target
+signatures entail the first translation and do not entail the second.
 The datatype guide reports a different result for pinned output.
 Isabelle2026 rejects the declaration and HOL4 loses one nested
 application in the constructor type.

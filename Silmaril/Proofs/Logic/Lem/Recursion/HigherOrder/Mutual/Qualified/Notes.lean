@@ -28,24 +28,26 @@ private theorem found (xs : List (Fin k)) (ys : List (Elaboration.Key × Classes
     · have : (key i == key j) = false := beq_eq_false_iff_ne.mpr (Ne.symm e)
       simpa [List.lookup_cons, this] using ih (by simpa [e] using h)
 
-public theorem exposes {w : World} {s : Scope} {ps xs S p a} {ns : List Note}
-    (o : Origin w s (inventory ns s.visible) ps xs S p a)
-    (i : Fin xs.length) (v : World) (c : v.frag.Const (a.spec i).lower)
+public theorem exposes {s : Scope} {xs : List String} {ns : List Note}
+    (spec : Fin xs.length → Classes.Qualified) (i : Fin xs.length)
+    (slot : Recursion.Source.index s xs (s.key (xs.get i)) = some i)
+    (hm : ((inventory ns s.visible).context.methods.lookup (s.key (xs.get i))).isNone)
+    (ha : ((inventory ns s.visible).context.replacements.lookup (s.key (xs.get i))).isNone)
+    (v : World) (c : v.frag.Const (spec i).lower)
     (hc : v.lookup (s.key (xs.get i)) = some ⟨_, c⟩) :
-    let notes := List.ofFn fun j => Note.definition (s.key (xs.get j)) (a.spec j)
-    Exposes v (inventory (notes ++ ns) s.visible).context (s.key (xs.get i)) ⟨_, .qualified (a.spec i) c⟩ := by
+    let notes := List.ofFn fun j => Note.definition (s.key (xs.get j)) (spec j)
+    Exposes v (inventory (notes ++ ns) s.visible).context (s.key (xs.get i)) ⟨_, .qualified (spec i) c⟩ := by
   let old := inventory ns s.visible
-  let all := (List.finRange xs.length).map fun j => (s.key (xs.get j), a.spec j)
+  let all := (List.finRange xs.length).map fun j => (s.key (xs.get j), spec j)
   let ctx := { old.context with qualified := all ++ old.context.qualified }
-  have context : (inventory (List.ofFn (fun j => Note.definition (s.key (xs.get j)) (a.spec j)) ++ ns)
+  have context : (inventory (List.ofFn (fun j => Note.definition (s.key (xs.get j)) (spec j)) ++ ns)
       s.visible).context = ctx := by
     rw [inventory, List.foldr_append, List.ofFn_eq_map]
-    exact replay (fun j => s.key (xs.get j)) a.spec _ old
+    exact replay (fun j => s.key (xs.get j)) spec _ old
   dsimp only
   rw [context]
-  obtain ⟨_, _, _, _, hm, ha⟩ := o.signed i
   refine .qualified (ctx := ctx) _ c (Option.isNone_iff_eq_none.mp hm)
-    (found (fun j => s.key (xs.get j)) a.spec _ old.context.qualified i (o.slot i)) ?_
+    (found (fun j => s.key (xs.get j)) spec _ old.context.qualified i slot) ?_
   unfold Context.preferred
   erw [Option.isNone_iff_eq_none.mp ha]
   exact hc

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Guard
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+public import Silmaril.Logic.Lem.Pattern.Number.Methods
 public import Silmaril.Logic.Lem.Pattern.StringLiteral.Defs
 public import Silmaril.Logic.Lem.Pattern.UnitLiteral.Defs
 public import Silmaril.Logic.Lem.Pattern.Vector.Coverage.Thms
@@ -31,6 +32,7 @@ structure Views (f : Frame) where
   strings? : Option (Pattern.Linker.ImportAt f (Library.Scalar.model p.types) ×
     @Pattern.Includes f.types _ _ f.runtime (@Core.Lists.model f.types)) := none
   sets? : Option (Library.Collections.Patterns.Support f p.carriers p.collections) := none
+  numbers? : Option (Pattern.Number.Support f) := none
 
 def Views.vectorTable {p : Prepared t} {f : Frame} (v : Views p f) :=
   Pattern.Vector.table (Datatype.Adapter.Coverage.table p.groups v.data.types) v.vectors.types
@@ -65,6 +67,7 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
     Datatype.Adapter.Coverage.head (n := n) v.table
       (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
   let qualified := { ordinary with
+    number? := (Pattern.Number.extend v.numbers? ns ordinary).number?
     vector? := Pattern.Vector.infoAt v.vectors (Datatype.Adapter.Coverage.table p.groups v.data.types)
       (v.data.types.trans p.scalars.eq_types.symm)
     head? id := match Library.Strings.Patterns.registered? ns id with
@@ -107,7 +110,7 @@ def Prepared.views {r : Rules} (i : Component p.viewRules r p.types)
   let v := (Component.right eq).trans i
   let h := hd.trans p.vectors.symm
   let op := Numeric.Adapter.operations (cast (congrArg (Component (Numeric.Adapter.rules t p.types) r) p.vectors.symm) v) hr h
-  ⟨p.groups.views ((Component.left eq).trans i) w hr hd, ⟨h, op.vec⟩, none, none⟩
+  ⟨p.groups.views ((Component.left eq).trans i) w hr hd, ⟨h, op.vec⟩, none, none, none⟩
 
 def Prepared.stringViews {r : Rules} (lib : Component (Library.Adapter.rules t p.types) r p.types)
     (i : Component p.viewRules r p.types) (w : World) (hr : w.rules = some r) (hd : w.types = p.types) :
@@ -116,6 +119,13 @@ def Prepared.stringViews {r : Rules} (lib : Component (Library.Adapter.rules t p
   let b := p.scalars.eq_types.symm ▸ lib.primitives
   let ops := includeThrough (w.includes hr eq) (includeThrough b (Library.Adapter.ownBasis t p.types))
   { p.views i w hr hd with strings? := some (⟨eq, Library.Adapter.Imports.scalar ops⟩, w.listsIncludes hr rfl) }
+
+def Prepared.classViews {r : Rules} (cls : Component (Classes.Adapter.rules t) r p.types)
+    (lib : Component (Library.Adapter.rules t p.types) r p.types)
+    (i : Component p.viewRules r p.types) (w : World) (hr : w.rules = some r) (hd : w.types = p.types) :
+    Views p w.frame :=
+  { p.stringViews lib i w hr hd with
+    numbers? := some (.ofWorld hr cls.notes (Library.Adapter.importsAt p.scalars.eq_types lib hr hd)) }
 
 def Prepared.syntaxRules :=
   (p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl).union

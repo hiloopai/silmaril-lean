@@ -2,7 +2,6 @@ module
 
 import all Silmaril.Logic.Lem.Datatype.Nested.Link.Whole
 import all Silmaril.Logic.Lem.Shallow.Standard
-meta import Silmaril.Logic.Lem.Datatype.Nested.Link.Whole
 
 /-! # Exact source clients for the opt-in nested datatype policy -/
 
@@ -46,7 +45,7 @@ private theorem constructors (hol : Bool) :
   obtain ⟨s, atPath, ops⟩ := declaredIn (development hol) occ
   exact ⟨d, s, occ, atPath, ops⟩
 
-private def tipType : Scheme := ⟨0, .named S.head (fun _ => 0) (fun _ => .bool)⟩
+private def tipType : Scheme := ⟨0, .named S.head Fin.elim0 (fun _ => .bool)⟩
 private def moreType : Scheme := ⟨1, .arr (S.ty 0) (.arr (S.ty 2) (S.ty 1))⟩
 
 private def saved (hol : Bool) (name : String) :=
@@ -60,17 +59,13 @@ private def annotated := lem_files% ["client.lem" =>
   "type nest 'a = Stop | More of 'a * nest (nest 'a)
    let tip : nest bool = More true (More Stop Stop)"]
 
-private theorem annotation (hol : Bool) : (link (target hol) annotated.val).toOption.isSome := by
-  cases hol <;> lem_rfl
+private def explicit (hol : Bool) :=
+  (link (target hol) annotated.val).toOption.get (by cases hol <;> lem_rfl)
 
--- The typed annotation introduces a transport. The whole reader for
--- this spelling is an executable check, separate from the kernel proofs.
-private def readsAnnotation (t : Surface.Target) : Bool :=
-  match link t annotated.val with
-  | .error _ => false
-  | .ok b => ((reader S .initial t).files? b.files rfl).isSome
-
-#guard readsAnnotation .hol && readsAnnotation .isabelle
+private theorem annotatedWhole (hol : Bool) :
+    ∃ x : Reconstruction.Whole.BatchTree (profile S .initial) (target hol) annotated.val
+      (Reconstruction.eraseBuild (explicit hol)), x.Matches (alignment S .initial) :=
+  (reader S .initial (target hol)).covers (explicit hol) rfl (by cases hol <;> lem_rfl)
 
 private def collapsed := lem_files% ["client.lem" =>
   "type nest 'a = Stop | More of 'a * nest 'a"]

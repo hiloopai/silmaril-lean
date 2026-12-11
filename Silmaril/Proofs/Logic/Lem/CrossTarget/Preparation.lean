@@ -60,9 +60,26 @@ private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List 
           cases Datatype.Source.elaborate s.path (environment p.plan.ledger s.visible defs) defs with
           | error _ =>
             cases p.plan.elaborateIndexed s.path (environment p.plan.ledger s.visible defs) defs with
-            | error e => rfl
+            | error e =>
+              dsimp only
+              rw [show p.iterated? (hint s ks) defs = p.iterated? s defs by
+                rcases defs with _ | ⟨d, _ | ⟨y, ys⟩⟩ <;> try rfl
+                simp only [Protected.iterated?]
+                cases (Datatype.Nested.check s.path (environment p.plan.ledger s.visible [d]) d).toOption <;> rfl]
+              cases p.iterated? s defs with
+              | none => rfl
+              | some pair =>
+                obtain ⟨q, pub⟩ := pair
+                dsimp only
+                rw [show availableTypes (hint s ks) defs = availableTypes s defs from rfl,
+                    show pub.valid (hint s ks) = pub.valid s from rfl]
+                split
+                · rw [show (hint s ks).install pub (.types defs) = hint (s.install pub (.types defs)) ks by
+                    unfold Scope.install; cases pub.pending <;> rfl]
+                  exact ih q (s.install pub (.types defs)) ds
+                · rfl
             | ok b =>
-              simp only [Except.bind]
+              dsimp only
               rw [show availableTypes (hint s ks) defs = availableTypes s defs from rfl,
                   show (indexedPublication b.val).valid (hint s ks) = (indexedPublication b.val).valid s from rfl]
               split

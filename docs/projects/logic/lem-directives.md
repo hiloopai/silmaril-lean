@@ -723,6 +723,109 @@ replacement for `cvalue` names `location_hol` or
 [type-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2816-L2867
 [cmm-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197
 
+## Competing pattern families
+
+For an ordinary `pattern_match`, [check the individual declaration](lem-pattern-families.md)
+with `Family.checkSite`. Use [`Directives.Family.Priority.Thms`][priority]
+when several declarations might implement the same match. These are
+opt-in judgments. Registering a family alone leaves the ordinary
+expression checker unchanged. In particular, it can still interpret
+an unrecognized bare name as a **binder**.
+
+The [manual grammar][priority-manual] permits several declarations.
+At the pin, the [pattern checker][priority-lex] classifies a name at
+its use. [Family registration][priority-reg] prepends the new family
+and removes its targets from the datatype default. The backend
+[matrix compiler][priority-split] takes the first applicable family
+containing **all** constant heads in the column. A later registration
+can change the split of an earlier match. It cannot turn a variable
+pattern into a constructor.
+
+1. Call `column ns names ty (rows.map Prod.fst)` with the **use's**
+   namespace, local names and type head. This fragment accepts
+   constructor applications and wildcards with at least one head.
+   `Column.request_origin` recovers the located occurrence, canonical
+   key, absence of local shadowing and written arity.
+2. At the end of a linked prefix use `linked col t build`. For a
+   match inside a longer history, split the ordered sites at its use
+   and use `chooseAt col t prior later`. By `chooseAt_iff`, each key
+   must already have a constructor tag or a matching typed signature
+   in a preceding selected family. Different keys may have different
+   witnesses. The caller supplies the source cut. The pin's initial
+   name check can also consult registrations for other targets.
+   This checker conservatively declines those without a witness here.
+3. `latest_iff`, `latest_append` and `winner_iff` characterize
+   selection in the given order. An unresolved header or an ill-typed
+   winner fails closed. A family covering only part of the column
+   can be skipped in favor of an older explicit family. Even that
+   partial declaration disables the datatype default. By `default_iff`,
+   `choose` returns `ok none` only when no relevant registration
+   intervenes. The datatype case still needs its own evidence.
+   `considered` and `Winner.origin` connect a linked search to its
+   original selected declarations.
+
+With a case function, `Winner.lookup_member` preserves the checked
+symbol through the suffix. `Winner.resolver` uses
+[`Checked.constructor`](lem-pattern-families.md#using-a-member-in-a-pattern)
+only on the **located** paths of the column. Supply its Boolean and
+field-payload equations and a typed payload for misses. All other
+paths retain the base resolver. `Winner.step` constructs the existing
+`Pattern.Linker.ResultStep` in the world following the supplied
+history. It requires exact resolution of the rows, tuple consistency,
+and the original scrutinee and **every** RHS checked in its own scope.
+For a later backend choice, keep the original row interpretations and
+bindings fixed.
+
+`Winner.Branches` relates each callback on its constructor's inputs,
+and the default outside all constructor images, to the first source
+row. It never evaluates the proposed case call. Separately prove
+`Checked.Realizes` at the result type in the winning site's reduct.
+Then `first_iff` identifies the call's result, `compile_eq` equates
+it with the ordinary pattern compiler, and `target_iff` characterizes
+the emitted equation against any candidate in the target model.
+`agree_after` transports the comparison through any signature map
+when the larger model restricts to the original table. These laws
+supply neither arbitrary case equations nor a proof of printer output.
+
+The [kernel example][priority-tests] links two files, then reads the
+definition jobs of an importing client. On the same occurrence of
+bare `yes`, `binderWithoutView` proves the base resolver binds a
+variable and `readFirst` proves the family resolver matches the
+imported value. A variable would make the wildcard unreachable.
+HOL4 selects the singleton for this match and the older pair for
+the qualified two-head match. Isabelle selects the pair twice.
+The HOL4 example derives the singleton law,
+row order, scoped step and agreement with the ordinary decision tree.
+A changed default violates the row obligation. The Isabelle example
+proves that the first wide call returns its input. Both model
+witnesses solve the linked definitions. The [printer comparison][priority-run]
+also moves registrations after the use and tests a masked datatype
+default. With no covering family Lem warns and prints a raw match.
+Here the explicit split is rejected.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Family.Priority.Tests
+python3 -B tests/lem/family_priority.py
+```
+
+### Other directive boundaries
+
+| Form | What the source rules and the pin establish |
+| --- | --- |
+| `lem_transform` | [Unrestricted transformations](#checking-refactored-lem-source) have typed expansion and comparison rules. The grammar allows target options but both checkers reject them, even on an excluded target. |
+| Function and type rename, `target_sorts` | Renames affect presentation. The [sort adapter](#special-function-formats-and-backend-sorts) checks parameter slots beyond `len`. An actual sort instance or renamed backend symbol still needs interpretation. |
+| Fields | [ASCII names and ordinary selector replacements](lem-field-directives.md) have source rules. The pin accepts selected field renames and special field formats. Those forms lack corresponding linker rules. In a one-field record the special format left the projection unchanged, whereas the rename changed the printed field. |
+| Indexed or qualified families | The pin accepts headers over a length parameter and a constructor with a class constraint. The ordinary family checker declines both. Their case laws would need to quantify over allowed sizes or the actual hidden dictionary. For the polymorphic vector unpacking probe, Isabelle printed a function and HOL4 reported an unimplemented feature. |
+| Duplicate members | The pin accepted a repeated Boolean head. The typed checker rejects duplicate identities. Two copies of the same nullary constructor would violate separation. |
+
+[priority]: ../../../Silmaril/Logic/Lem/Directives/Family/Priority/Thms.lean
+[priority-tests]: ../../../Silmaril/Logic/Lem/Directives/Family/Priority/Tests.lean
+[priority-run]: ../../../tests/lem/family_priority.py
+[priority-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md#L297-L314
+[priority-lex]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1041-L1084
+[priority-reg]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L719-L753
+[priority-split]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/patterns.ml#L746-L764
+
 ## Special function formats and backend sorts
 
 Use [`External.adapter`](../../../Silmaril/Logic/Lem/Directives/Linker/External/Check.lean)

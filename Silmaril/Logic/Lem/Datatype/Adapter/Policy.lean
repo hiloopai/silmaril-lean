@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Setup.Nested
 
 /-! # Shared policy and automatic pattern views for the designated runtime -/
 
@@ -27,7 +28,7 @@ def Prepared.rules (P : Prepared) (target : Surface.Target) : Rules where
   target
   builtins := P.builtins
   typeBindings := P.mixedBuiltins
-  basis
+  basis := scopedBasis P.nested
   declaration := Declaration P
   step := Step P
   reserved ns e := match e with | .ident p => P.sized ns p | _ => false
@@ -72,17 +73,36 @@ def Prepared.resolver (P : Prepared) {D : TypeModel} {F : Fragment} {M : @Model 
 structure Views (P : Prepared) (v : Frame) where
   types : v.types = P.types
   includes : @Pattern.Includes v.types _ _ v.runtime (basis v.types).reference
+  iterations : P.nested ≠ [] → @Pattern.Includes v.types _ _ v.runtime (Iterated.basis v.types).reference
+
+/-- Resolve only visible canonical constructor keys. The head view
+independently checks the full scrutinee type at each occurrence. -/
+def Views.iterated? {P : Prepared} {v : Frame} (V : Views P v) (ns : Namespace)
+    [@Pattern.Observations v.types] {n : Nat} (p : Surface.Path) :
+    Option (@Pattern.Head v.types _ _ v.runtime n) :=
+  letI := v.types
+  if ne : P.nested ≠ [] then do
+    let k ← ctorKey ns p
+    P.nested.attach.findSome? fun g => do
+      let a : Iterated := g.val
+      let c ← (List.finRange a.family.layout.count).find? fun i => a.family.path ++ [a.names i] == k
+      let h : a.family.Realizes v.types := V.types.symm ▸ P.realizesNested a g.property
+      return Nested.Family.Realizes.head c (includeThrough (V.iterations ne) (Iterated.inclusion h))
+  else none
 
 def Views.extend {P : Prepared} {v : Frame} (V : Views P v) (ns : Namespace)
     [@Pattern.Observations v.types] {n : Nat}
     (R : @Pattern.Resolver v.types _ _ v.runtime n) : @Pattern.Resolver v.types _ _ v.runtime n :=
-  P.resolver ns V.includes R V.types
+  letI := v.types
+  P.resolver ns V.includes { R with head? p := V.iterated? ns p <|> R.head? p } V.types
 
 def Prepared.views (P : Prepared) {t : Surface.Target} {r : Rules}
     (i : Component (P.rules t) r P.types) (w : World) (hr : w.rules = some r) (hd : w.types = P.types) :
     Views P w.frame :=
   let m : Component (P.rules t) r w.types := hd.symm ▸ i
-  ⟨hd, m.includes hr rfl⟩
+  letI := w.types
+  let f := m.includes hr rfl
+  ⟨hd, includeThrough f (ordinaryOps P.nested _), fun ne => includeThrough f (iteratedOps P.nested _ ne)⟩
 
 /-- The entire numeric scheme at a visible constructor, suitable for clients
 which solve symbolic lengths before Core specialization. -/
@@ -106,7 +126,7 @@ namespace Runtime
 variable {P : Prepared} {w : World} (C : Runtime P w) {n : Nat}
 
 def use (b : Focus w.types n) : @Pattern.Includes w.types _ _ w.runtime b.law.model :=
-  includeThrough (C.component.includes C.rules rfl) b.law.inclusion
+  includeThrough (C.component.includes C.rules rfl) (includeThrough (ordinaryOps P.nested _) b.law.inclusion)
 
 def branch (m : P.Member) (i : m.val.schema.header.Index) (c : m.val.schema.group.Tag i)
     (ν : Sizes m.val.schema.header.lengths) (σ : Fin m.val.schema.header.params → Ty n) :

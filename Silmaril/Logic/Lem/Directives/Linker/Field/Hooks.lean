@@ -45,7 +45,8 @@ def usesSelector {ns p} (f : Datatype.Adapter.FieldSignature P ns p)
     (data : Component (P.rules t) r P.types) (hr : w.rules = some r) (hd : w.types = P.types)
     {sig : Scheme} (body : Body w.frag sig) : Bool :=
   letI := P.types
-  let ops := includeThrough (data.includes hr hd) f.active.law.inclusion
+  let ops := includeThrough (data.includes hr hd)
+    (includeThrough (Datatype.Adapter.ordinaryOps P.nested _) f.active.law.inclusion)
   let sel := ops.hom f.scheme
     (f.active.law.symbol f.id.index Datatype.Adapter.anchor f.id.record.tag (.get f.id.slot))
   (ToHOL.refs body).any fun x =>

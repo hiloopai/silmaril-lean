@@ -53,6 +53,7 @@ def Plan.extend (q : Plan I hs) (D : TypeModel) (heads : List TypeCtor)
   let next := { p with
     ledger := { p.ledger with heads }
     covers := fun g hg _ h => sub (p.covers g hg h)
+    coversNested := fun g hg => sub (p.coversNested g hg)
     coversIndexed := fun g hg _ h => sub (p.coversIndexed g hg h) }
   ⟨⟨next, fun _ h => sub (q.within h), fun c h => (same c (q.within h)).trans (q.agrees c h)⟩,
     q.bindings.map (·.extend sub same)⟩
@@ -95,11 +96,31 @@ def Plan.allocate (p : Plan I hs) (groups : List Datatype.Adapter.Family) :
     let r ← q.indexed g
     r.allocate later rest
 
+/-- Rebuild iterated heads in ledger order, before any group that
+uses them. Their interpretation depends on no earlier operator. -/
+def Plan.allocateWithNested (p : Plan I hs) (groups : List Datatype.Adapter.Family)
+    (indexed : List Indexed.Family) : List Datatype.Adapter.Iterated → Option (Plan I hs)
+  | [] => p.allocate groups indexed
+  | g :: rest => do
+    let (early, later) := groups.span (fun f => f.before.heads.length ≤ g.before.heads.length)
+    let (first, last) := indexed.span (fun f => f.before.heads.length ≤ g.before.heads.length)
+    let q ← p.allocate early first
+    let S := g.family
+    if fresh : S.head ∉ q.plan.ledger.heads then
+      let r := q.extend (S.install q.plan.types) (S.head :: q.plan.ledger.heads)
+        (fun _ h => List.mem_cons_of_mem _ h) (S.agrees _ fresh)
+      let next := { r with plan := { r.plan with
+        nested := g :: r.plan.nested
+        realizesNested := List.forall_mem_cons.mpr ⟨S.realizes _, r.plan.realizesNested⟩
+        coversNested := List.forall_mem_cons.mpr ⟨.head _, r.plan.coversNested⟩ } }
+      next.allocateWithNested later last rest
+    else none
+
 def allocate? (q : Datatype.Adapter.Protected I hs) : Option (Plan I hs) := do
   unless q.plan.families.any (fun g => (replacement? g.first).isSome) do none
   let p : Plan I hs := ⟨⟨.empty I {q.plan.ledger with heads := hs} q.plan.builtins,
     fun _ h => h, fun _ _ => rfl⟩, []⟩
-  let r ← p.allocate q.plan.families.reverse q.plan.indexed.reverse
+  let r ← p.allocateWithNested q.plan.families.reverse q.plan.indexed.reverse q.plan.nested.reverse
   if sub : r.plan.ledger.heads ⊆ q.plan.ledger.heads then
     return r.extend r.plan.types q.plan.ledger.heads sub (fun _ _ => rfl)
   else none

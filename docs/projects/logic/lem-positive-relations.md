@@ -60,8 +60,81 @@ lake build --wfail +Silmaril.Logic.Lem.Indreln.Positive.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Positive.Tests
 ```
 
+## A rule that first fires at ω + 1
+
+The [example][seen] parses this complete `limit.lem` on both selections.
+
+```lem
+open import Pervasives
+indreln [seen : bool -> nat -> bool]
+  start : forall. true ==> seen false 0
+and next : forall n. seen false n ==> seen false (n + 1)
+and limit : forall. (forall n. seen false n) ==> seen true 0
+```
+
+Import `Silmaril.Logic.Lem.Indreln.Positive.Seen.Thms` for the
+[operator and target equations][stages]. The selector `isa` is
+`false` for HOL4 and `true` for Isabelle. The results hold for every
+`δ : Core.TyEnv 0`. `Seen.group` gives a tree for each of the nine
+written operands. The class reader selects the addition dictionary.
+The numeral and quantifier trees use the standard literal and sugar
+judgments. `agrees` supplies their operation laws in the linked
+runtime. `steps` identifies every output on **any** candidate.
+In particular the bound natural ranges over the whole carrier while
+`seen` still denotes the candidate. No table for `seen` is an input.
+
+| Stage | Rows present | Theorem |
+| --- | --- | --- |
+| Finite `k`, starting at zero | `false n` exactly for `n < k` | `finite_iff` |
+| Union at ω | All `false n` | `omega_iff` |
+| ω + 1 | All `false n` and `true 0` | `successor`, `least_iff` |
+
+`source_least` proves leastness among the families closed under the
+independent source meanings. `successor` identifies the **whole**
+relation with that least model. `first_at_successor` exhibits the
+fact missing from the union. `compiled_iff`, `hol4_iff` and
+`isabelle_iff` give the same membership test for the nonrecursive
+Core definition and the two induced target interpretations.
+
+### File and model boundaries
+
+Import [`Indreln.Positive.Seen.Link`][seen-link] for the typed
+development. To keep kernel replay small, its imports contain
+[six Num declarations][num] and a Pervasives re-export of Num.
+The earlier model uses `Standard.fullPredicates`. The proofs derive
+the numeral and addition equations from the actual primitive
+publications and selected instances.
+
+`Link.chain` replays the imports with the positive declaration rule
+added to Standard. Kernel equality checks the preceding frame and
+the world used to install the batch. The root uses an explicit
+derivation with the checked file layout, header and original operands.
+`Link.job_eq` identifies its scheduled installation. `Link.whole`
+supplies its input law. The [regression][seen-tests] applies
+`Source.Positive.site_admitted` to every admitted pinned model and
+exhibits one such model. `Link.key` and `Link.exported_eq` identify
+the public `Limit.seen` with the compiled predicate. These results
+do not depend on automatic inference of the rule trees.
+
+With the [pinned Lem compiler][check] and its full library, save the
+example above as `limit.lem` and run `lem -hol limit.lem` and
+`lem -isa limit.lem`. Both accept it and retain the universal
+premise. HOL4 emits `Hol_reln` and Isabelle emits `inductive`.
+The target proofs use Silmaril's interpretations. They do not
+certify the generated scripts or invoke either native prover.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Positive.Seen.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Positive.Seen.Tests
+```
+
 [manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md#L134-L160
 [check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1905-L1940
 [defs]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Tests.lean
+[seen]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Seen/Defs.lean
+[stages]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Seen/Thms.lean
+[seen-link]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Seen/Link.lean
+[seen-tests]: ../../../Silmaril/Logic/Lem/Indreln/Positive/Seen/Tests.lean
+[num]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L33-L300

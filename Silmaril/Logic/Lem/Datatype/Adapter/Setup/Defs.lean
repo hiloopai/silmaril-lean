@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Datatype.Shape.Thms
+public import Silmaril.Logic.Lem.Datatype.Nested.Model
 public import Silmaril.Logic.Lem.Datatype.Indexed.Schema
 public import Silmaril.Logic.Lem.Datatype.Indexed.Operators
 public import Silmaril.Logic.Lem.Elaboration.Defs
@@ -47,6 +48,15 @@ structure Family where
   before : Source.Env
   schema : Schema
 
+/-- Only the nominal head is needed by this closed iteration algebra.
+The original scope and spellings are checked again at publication. -/
+structure Iterated where
+  before : Source.Env
+  family : Nested.Family
+  names : Fin family.layout.count → String
+
+def Iterated.first (g : Iterated) : Key := g.family.path ++ [g.family.name]
+
 structure Prepared where
   types : TypeModel
   builtins : List TypeCtor
@@ -57,10 +67,13 @@ structure Prepared where
   indexed : List Indexed.Family
   realizesIndexed : ∀ g ∈ indexed, g.schema.labels.Realizes types
   coversIndexed : ∀ g ∈ indexed, g.schema.protectedHeads ⊆ ledger.heads
+  nested : List Iterated
+  realizesNested : ∀ g ∈ nested, g.family.Realizes types
+  coversNested : ∀ g ∈ nested, g.family.head ∈ ledger.heads
 
 def Prepared.empty (I : TypeModel) (E : Source.Env := .initial)
     (builtins : List TypeCtor := scalarTypes) : Prepared :=
-  ⟨I, builtins, E, [], by simp, by simp, [], by simp, by simp⟩
+  ⟨I, builtins, E, [], by simp, by simp, [], by simp, by simp, [], by simp, by simp⟩
 
 /-- Clients can add new interpretations before startup, provided all
 previously protected interpretations stay the same. -/
@@ -70,6 +83,7 @@ def Prepared.rebase (P : Prepared) (D : TypeModel) (same : Agrees P.ledger.heads
     realizes := fun g mem =>
       (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
         (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩))))
+    realizesNested := fun g mem => (same _ (P.coversNested g mem)).trans (P.realizesNested g mem)
     realizesIndexed := fun g mem =>
       (P.realizesIndexed g mem).congr (fun c hc => same c (P.coversIndexed g mem (List.mem_append_right _ hc)))
         (fun i => same _ (P.coversIndexed g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
