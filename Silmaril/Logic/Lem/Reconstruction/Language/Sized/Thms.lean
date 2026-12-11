@@ -17,11 +17,18 @@ variable {g : Store} {ns : Namespace} {kind : Surface.ClaimKind} {e : Surface.Ex
 theorem Call.exact_iff (x : Call g m) (ν : Assignment m.params.sizes.length) :
     Satisfies x.constraints ν ↔ x.Possible ν := Proofs.exact_iff x ν
 
-/-- The observed calls, including their occurrence and name resolution
-evidence, account for every restriction in this schema. -/
-theorem Schema.admits (s : Schema g ns kind e) :
-    ∃ calls : List (Call g s.closure), ∀ ν, Satisfies s.ranges ν ↔ ∀ x ∈ calls, x.Possible ν :=
-  Proofs.admits s
+/-- Each observed restriction comes from a resolved occurrence with
+a determining ascription, even before the matrix is checked. -/
+theorem Observed.admits {rs} (h : Observed g m rs) :
+    ∃ calls : List (Call g m), ∀ ν, Satisfies rs ν ↔ ∀ x ∈ calls, x.Possible ν :=
+  Proofs.admits h
+
+/-- A checked domain is exact for the observed calls or for typing
+the whole lexical matrix. The latter route needs no observations. -/
+theorem Schema.admits (s : Schema g ns kind e) (ok : s.Judges) :
+    (∃ calls : List (Call g s.closure), ∀ ν, Satisfies s.ranges ν ↔ ∀ x ∈ calls, x.Possible ν) ∨
+    (∀ ν, Typable g s.closure ν ↔ Satisfies s.ranges ν) :=
+  s.justified.imp Observed.admits (fun h => s.typable_iff h ok)
 
 variable {s : Schema g ns kind e} {ts : s.Terms} {f : Symbols g w}
 

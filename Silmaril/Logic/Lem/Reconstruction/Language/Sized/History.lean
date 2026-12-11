@@ -19,16 +19,19 @@ def Call.project (x : Shallow.Sized.Conditional.Demand w m) (h : Plain g x.key x
 def Known (g : Store) (q : Shallow.Sized.Conditional.Body w ns src) : Prop :=
   ∀ x ∈ q.demands, Plain g x.key x.callee.profile
 
+theorem Known.observed {q : Shallow.Sized.Conditional.Body w ns src} (h : Known g q) :
+    Observed g q.matrix q.sig.scheme.ranges := by
+  refine ⟨q.demands.attach.map (fun x => Call.project x.val (h _ x.property)), ?_⟩
+  simp [Call.constraints, Call.project, List.flatMap_map]
+  rfl
+
 def Schema.ofConditional (logical : kind ≠ .assertion) (q : Shallow.Sized.Conditional.Body w ns e.val)
     (h : Known g q) : Schema g ns kind e where
   logical := logical
   closure := q.matrix
   ranges := q.sig.scheme.ranges
   populated := q.inhabited
-  justified := by
-    refine ⟨q.demands.attach.map (fun x => Call.project x.val (h _ x.property)), ?_⟩
-    simp [Call.constraints, Call.project, List.flatMap_map]
-    rfl
+  justified := .inl h.observed
 
 def Schema.ofFamily (g : Store) (q : Shallow.Sized.Claim w) : Schema g q.scope q.kind q.source :=
   .all q.logical ⟨q.body.params, q.body.locals, q.body.matrix, q.body.closes⟩

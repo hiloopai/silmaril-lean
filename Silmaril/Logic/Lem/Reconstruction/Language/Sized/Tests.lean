@@ -157,6 +157,32 @@ theorem refuted : ¬goal.Targets b :=
   let I := Inputs.unused b.world.types
   fun h => (independent I).2 ((matched.targets I (realized I)).mp h)
 
+private def positive : List (Numeric.Constraint schema.closure.params.sizes.length) :=
+  [.le (.lit 1) (.var (Fin.cast (show 1 = _ by lem_rfl) 0))]
+
+-- Checking only positive widths would discard the counterexample at zero.
+-- The domain is populated and all those matrices typecheck, but neither
+-- justification allows the restriction.
+theorem cannotDropZero :
+    (∃ ν, Numeric.Satisfies positive ν) ∧ (∀ ν, Typable G schema.closure ν) ∧
+      ¬ (Observed G schema.closure positive ∨ Necessary G schema.closure positive) := by
+  have ok : ∀ ν, Typable G schema.closure ν :=
+    fun ν => schema.judges_iff.mpr ⟨terms⟩ ⟨ν, Shallow.Sized.unrestricted ν⟩
+  refine ⟨⟨fun _ => 1, ?_⟩, ok, ?_⟩
+  · intro c h; cases List.mem_singleton.mp h; exact Nat.le_refl _
+  · rintro (h | h)
+    · exact List.cons_ne_nil _ _ h.empty
+    · exact Nat.not_succ_le_zero _ (h _ (ok (fun _ => 0)) _ List.mem_cons_self)
+
+-- Necessity alone would be vacuous on a nowhere-typable matrix.
+example {g ns k e} (s : Schema g ns k e) (none : ∀ ν, ¬ Typable g s.closure ν) : ¬ s.Judges :=
+  fun ok => (s.exists_typable ok).elim none
+
+example {g ns k e} (s : Schema g ns k e) : s.ranges ≠ [.le (.lit 1) (.lit 0)] := by
+  intro eq
+  obtain ⟨ν, hv⟩ := s.populated
+  exact Nat.not_succ_le_zero _ ((eq ▸ hv) _ List.mem_cons_self)
+
 -- Changing only the keyword cannot turn this schema into a test.
 example (u : Store) : ¬ JobTyped .hol G (.claim q.key q.scope .assertion q.source) u := schema.no_assertion
 
@@ -267,7 +293,8 @@ example : ¬ Closure g ns .assertion test [] ⟨["a"], Fin.elim0⟩ test.val :=
 end Assertions
 
 run_cmd do
-  for n in [``Call.exact_iff, ``Schema.admits, ``Schema.judges_iff, ``Matches.original,
+  for n in [``Call.exact_iff, ``Known.observed, ``Observed.admits, ``Schema.admits, ``Schema.judges_iff,
+      ``Schema.typable_iff, ``Schema.exists_typable, ``cannotDropZero, ``Mixed.emitted_iff, ``Matches.original,
       ``Matches.induced, ``Matches.targets, ``Matches.curried, ``independent, ``refuted,
       ``Mixed.Visits.sites, ``Mixed.Visits.ready, ``Mixed.Files.sound, ``Mixed.family_iff, ``Mixed.Files.targets,
       ``realizedDevelopment, ``observed, ``swapped, ``JobTyped.assertion, ``Schema.no_assertion,

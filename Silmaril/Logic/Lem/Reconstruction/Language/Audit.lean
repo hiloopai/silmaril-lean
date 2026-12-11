@@ -317,10 +317,11 @@ def claim (k : Surface.ClaimKind) : Report :=
   [.rule ``Action.claim, .rule ``JobTyped.claim, .rule ``Closure.written, .rule ``ClaimParams,
    .rule ``matrix, .law ``Transition.statements,
    .obligation ``Item.statements "Prove the Boolean matrix for every assignment."] ++ match k with
-  | .lemma | .theorem => [.rule ``Closure.dictionaries, .rule ``JobTyped.sized, .law ``Sized.Schema.admits, .law ``Sized.Matches.induced,
-      .law ``Sized.Matches.targets, .law ``Sized.Mixed.Visits.sites,
-      .obligation ``Sized.Schema.Holds "Prove each admissible grounding of an indexed matrix.",
-      .limit ``Sized.Call "Conditional width restrictions need unshadowed plain calls with determining argument ascriptions."]
+  | .lemma | .theorem => [.rule ``Closure.dictionaries, .rule ``JobTyped.sized,
+      .premise ``Sized.Schema.justified "Project ranges from resolved plain calls or prove every typable assignment satisfies them.",
+      .law ``Sized.Schema.admits, .law ``Sized.Schema.typable_iff, .law ``Sized.Schema.exists_typable,
+      .law ``Sized.Mixed.emitted_iff, .law ``Sized.Matches.induced, .law ``Sized.Matches.targets, .law ``Sized.Mixed.Visits.sites,
+      .obligation ``Sized.Schema.Holds "Prove each admissible grounding of an indexed matrix."]
   | .assertion => [.law ``JobTyped.assertion, .law ``Sized.Schema.no_assertion]
 
 def auxiliaries (r : Surface.Relation) : Report :=

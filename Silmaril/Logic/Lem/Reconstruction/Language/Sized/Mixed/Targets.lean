@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Reconstruction.Language.Targets
 public import Silmaril.Logic.Lem.Reconstruction.Language.Sized.Mixed.Thms
 
-/-! # The issued mixed history in each induced target interpretation -/
+/-! # Emitted families and issued histories in each induced target interpretation -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Language.Sized.Mixed
@@ -23,16 +23,24 @@ theorem valid_iff (v : Destination) (M : Interpretation F) (p : Sentence F) :
   cases v <;> simp only [valid, ToHOL.sat_iff, HOL4.FromLem.Family.sat_iff,
     ToIsabelle.satisfaction, ToIsabelle.restrict_expand]
 
-variable {b : History.Linked t ss} {g u : Store} {w : World} {ns : Namespace}
-    {kind : Surface.ClaimKind} {e : Surface.Expr} {k : Key} {i : Extension w b.world}
-    {s : Schema g ns kind e} {ts : s.Terms} {f : Symbols g w} {a : s.Code ts f} {q : History.Goal b.world}
+variable {g u : Store} {w z : World} {ns : Namespace} {kind : Surface.ClaimKind} {e : Surface.Expr}
+    {s : Schema g ns kind e} {ts : s.Terms} {f : Symbols g w}
+
+/-- Either justification of the width domain suffices. No loader or
+history match is required to interpret the emitted sentences. -/
+theorem emitted_iff (v : Destination) (a : s.Code ts f) (i : Extension w z) (M : Interpretation z.frag)
+    (I : Inputs M.types) (laws : ∀ ν, (a ν).Realized I (M.reduct i.hom).terms) :
+    (∀ ν, valid v M ((a.ground ν).map i.hom)) ↔ s.Holds ts I ((f.after i).read M.terms) :=
+  (forall_congr' fun _ => valid_iff v M _).trans (a.models_iff i M I laws)
+
+variable {b : History.Linked t ss} {k : Key} {i : Extension w b.world} {a : s.Code ts f} {q : History.Goal b.world}
 
 /-- All admitted widths under an arbitrary final model. -/
 theorem family_iff (v : Destination) (h : Matches b g s k i a.ground q) (M : Interpretation b.world.frag)
     (I : Inputs M.types) (laws : ∀ ν, (a ν).Realized I (M.reduct i.hom).terms) :
     (∀ p ∈ q.sentences b, valid v M p) ↔ s.Holds ts I ((f.after i).read M.terms) := by
   rw [h.sentences, Set.forall_mem_range]
-  exact (forall_congr' fun _ => valid_iff v M _).trans (a.models_iff i M I laws)
+  exact emitted_iff v a i M I laws
 
 def targetStatements (b : History.Linked t ss) (v : Destination) : Statements :=
   b.files.goals.map fun q => (q.key, ∀ p ∈ q.sentences b, valid v (Lem.Development.runtime b.world) p)

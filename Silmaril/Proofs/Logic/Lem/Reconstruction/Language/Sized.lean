@@ -20,9 +20,9 @@ theorem exact_iff (x : Call g m) (ν : Assignment m.params.sizes.length) :
     rw [← (x.inst.unique ν (Shallow.Sized.unrestricted ν) μ τ eq).1]
     exact h
 
-theorem admits (s : Schema g ns kind e) :
-    ∃ calls : List (Call g s.closure), ∀ ν, Satisfies s.ranges ν ↔ ∀ x ∈ calls, x.Possible ν := by
-  obtain ⟨xs, eq⟩ := s.justified
+theorem admits {rs} (h : Observed g m rs) :
+    ∃ calls : List (Call g m), ∀ ν, Satisfies rs ν ↔ ∀ x ∈ calls, x.Possible ν := by
+  obtain ⟨xs, eq⟩ := h
   refine ⟨xs, fun ν => ?_⟩
   rw [eq]
   constructor

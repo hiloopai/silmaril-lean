@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Scopes
 public import Silmaril.Logic.Lem.Shallow.Sized.History.Defs
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Scope
 
-/-! # Logical claims at every size admitted by their written calls -/
+/-! # Justifying the domain of a size-indexed logical claim -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Language.Sized
@@ -48,20 +48,49 @@ def Call.constraints (x : Call g m) : List (Constraint m.params.sizes.length) :=
 def Call.Possible (x : Call g m) (ν : Assignment m.params.sizes.length) : Prop :=
   ∃ μ τ, Satisfies x.profile.scheme.ranges μ ∧ (x.domain.erase μ).subst τ = x.observed.erase ν
 
-/-- Closure retains the original matrix and determines its ordered type,
-length and universal parameters. With no observations every width is
-required. A constrained schema cannot silently drop every grounding. -/
+/-- Specialize the fixed lexical matrix *before* imposing any ranges. -/
+def demandAt (m : Shallow.Sized.Matrix ns src) (ν : Assignment m.params.sizes.length) : Demand :=
+  {params := m.params.types, locals := m.locals.map Prod.fst
+   ctx := Numeric.Source.Meaning.context (s := Shallow.Sized.signature _) ν m.locals
+   type := .bool, sizes := m.params.sizes.zip (List.ofFn ν)}
+
+def Typable (g : Store) (m : Shallow.Sized.Matrix ns src) (ν : Assignment m.params.sizes.length) : Prop :=
+  (demandAt m ν).Judges g ns m.body.val
+
+def Observed (g : Store) (m : Shallow.Sized.Matrix ns src) (rs : List (Constraint m.params.sizes.length)) : Prop :=
+  ∃ calls : List (Call g m), rs = calls.flatMap Call.constraints
+
+theorem Observed.empty {rs} (h : Observed {} m rs) : rs = [] := by
+  obtain ⟨_ | ⟨x, _⟩, rfl⟩ := h
+  · rfl
+  · obtain ⟨_, found, _⟩ := x.known.2.2.2; cases found
+
+/-- Excluding a width requires ruling out *every* derivation there,
+without reference to goal truth, realization or a chosen lowering. -/
+def Necessary (g : Store) (m : Shallow.Sized.Matrix ns src) (rs : List (Constraint m.params.sizes.length)) : Prop :=
+  ∀ ν, Typable g m ν → Satisfies rs ν
+
+/-- The closure fixes the original matrix and its ordered type, size
+and universal parameters. Both routes require an inhabited domain.
+`Judges` checks the Boolean matrix at every assignment in it. -/
 structure Schema (g : Store) (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) where
   logical : kind ≠ .assertion
   closure : Shallow.Sized.Matrix ns e.val
   ranges : List (Constraint closure.params.sizes.length)
-  justified : ∃ calls : List (Call g closure), ranges = calls.flatMap Call.constraints
+  justified : Observed g closure ranges ∨ Necessary g closure ranges
   populated : ∃ ν, Satisfies ranges ν
 
 namespace Schema
 
 def all (h : kind ≠ .assertion) (m : Shallow.Sized.Matrix ns e.val) : Schema g ns kind e :=
-  ⟨h, m, [], ⟨[], rfl⟩, fun _ => 0, Shallow.Sized.unrestricted _⟩
+  ⟨h, m, [], .inl ⟨[], rfl⟩, fun _ => 0, Shallow.Sized.unrestricted _⟩
+
+/-- Use a proof about all scoped derivations instead of collecting
+constraints from named calls. `Judges` is still required. -/
+def ofTyping (h : kind ≠ .assertion) (m : Shallow.Sized.Matrix ns e.val)
+    (ranges : List (Constraint m.params.sizes.length)) (necessary : Necessary g m ranges)
+    (populated : ∃ ν, Satisfies ranges ν) : Schema g ns kind e :=
+  ⟨h, m, ranges, .inr necessary, populated⟩
 
 variable (s : Schema g ns kind e)
 
@@ -73,14 +102,19 @@ theorem indexed (key : Key) : Shallow.Sized.History.indexed (.claim key ns kind 
 
 abbrev Index := {ν // Satisfies s.ranges ν}
 
-def demand (i : s.Index) : Demand :=
-  {params := s.closure.params.types, locals := s.closure.locals.map Prod.fst
-   ctx := Numeric.Source.Meaning.context (s := Shallow.Sized.signature _) i.val s.closure.locals
-   type := .bool, sizes := s.closure.params.sizes.zip (List.ofFn i.val)}
+def demand (i : s.Index) : Demand := demandAt s.closure i.val
 
 def matrix (_ : s.Index) : Surface.ExprNode := s.closure.body.val
 
 def Judges : Prop := ∀ i, (s.demand i).Judges g ns (s.matrix i)
+
+theorem typable_iff (h : Necessary g s.closure s.ranges) (ok : s.Judges) (ν) :
+    Typable g s.closure ν ↔ Satisfies s.ranges ν :=
+  ⟨h ν, fun hv => ok ⟨ν, hv⟩⟩
+
+theorem exists_typable (ok : s.Judges) : ∃ ν, Typable g s.closure ν :=
+  let ⟨ν, hv⟩ := s.populated
+  ⟨ν, ok ⟨ν, hv⟩⟩
 
 abbrev Terms := ∀ i, (s.demand i).Term g ns (s.matrix i)
 

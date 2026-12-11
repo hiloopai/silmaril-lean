@@ -285,6 +285,31 @@ duplicates, misses and the module's bind are observable.
 
 Ordinary Whole code records one fixed matrix per claim. A symbolic
 width can change the type of that matrix.
+[Sized.Schema](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized.lean)
+keeps the lexical store, namespace, parameters, universal binder types
+and original Boolean matrix fixed. For a lemma or theorem, justify a
+nonempty domain of size assignments in either of two ways.
+
+* Project constraints from unshadowed plain calls with determining
+  argument ascriptions. [Observed.admits](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Thms.lean)
+  proves exactness for those calls. An empty list admits every width.
+* Use `Schema.ofTyping` with a proof that every assignment where the
+  matrix has **any** scoped typing derivation satisfies the proposed
+  constraints. `demandAt` specializes the context before imposing
+  ranges. This proof uses neither a model nor the truth of the claim.
+
+Both routes require `Schema.Judges` at every admitted assignment.
+For the second, `Schema.typable_iff` then identifies the domain exactly
+with the typable assignments. In the [singleton example](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/TypingTests.lean),
+the local predicate `(f : vector bool ''n -> bool)` takes a one-element
+vector literal. Only width one typechecks, even with no imported family.
+The [all-width example](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Tests.lean)
+rejects dropping width zero, where a predicate refutes the lemma.
+
+[Mixed.emitted_iff](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Targets.lean)
+transfers either domain to each induced target interpretation given
+realizations of the emitted trees. Matching a loader history also
+requires agreement with each issued sentence.
 [Mixed.Visits](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Defs.lean)
 uses the existing scheduler's route to keep each family at its
 original cut and follow the entire suffix. [Visits.ready and Files.sound](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized/Mixed/Thms.lean)
@@ -403,9 +428,9 @@ meaning does not imply that any valuation satisfies it.
   operands. [Realization](lem-directives.md#indexed-replacement-certificates)
   requires agreement for every type assignment and hidden dictionary,
   or agreement with one allocated projection across all widths.
-* Narrowing the width domain of a lemma or theorem needs
-  [unshadowed plain calls](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized.lean)
-  with determining argument ascriptions. Emitted code is separately
+* The [sized claim loader](../../../Silmaril/Logic/Lem/Shallow/Sized/Conditional/Defs.lean)
+  uses call observations for conditional ranges. It does not search
+  for proofs about all typing derivations. Emitted code is separately
   checked for name restrictions.
 
 These are checks of supplied derivations. There is no completeness
@@ -427,7 +452,8 @@ lake build --wfail Silmaril.Logic.Lem.Reconstruction.Language.Audit \
   Silmaril.Logic.Lem.Reconstruction.Language.PatternNumberTests \
   Silmaril.Logic.Lem.Reconstruction.Language.Settings.AsciiTests \
   Silmaril.Logic.Lem.Reconstruction.Language.ScopeTests \
-  Silmaril.Logic.Lem.Reconstruction.Language.Sized.Tests
+  Silmaril.Logic.Lem.Reconstruction.Language.Sized.Tests \
+  Silmaril.Logic.Lem.Reconstruction.Language.Sized.TypingTests
 ```
 
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md
