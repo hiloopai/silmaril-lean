@@ -42,4 +42,26 @@ theorem proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
       HasType F (Γ.push a) y .bool :=
   Proofs.proposal_iff symbols atom predicate fuel ls Γ span all binder rest body b
 
+/-- All and only typed domain, predicate and projection reconstructions
+in the successive lexical scopes of the generators. -/
+theorem PairImage.tree_iff (op : PairImage.Ops F) (child : PairImage.Child F) (pred elem : Surface.Expr)
+    (ls : List String) (Γ : Ctx n ls.length) (gs : List PairImage.Generator) (out : Ty n) :
+    PairImage.Reconstructs Γ (PairImage.tree op child pred elem ls gs) out ↔
+      PairImage.Typing child pred elem ls Γ gs out :=
+  Proofs.sequence op child pred elem ls Γ gs out
+
+/-- Applications of the anonymous inference symbols impose exactly the
+set and Boolean types required by the source, for any number of pairs. -/
+theorem PairImage.proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
+    (atom : Surface.Expr → Option (Entry w.frag))
+    (predicate : (k : Restriction) → Option (F.Const k.scheme)) (op : Option (PairImage.Ops F))
+    (fuel : Nat) (ls : List String) (Γ : Ctx n ls.length) (span : Surface.Span)
+    (bs : List (Surface.Binder Surface.Expr)) (pred elem : Surface.Expr) (out : Ty n) :
+    PairImage.Reconstructs Γ (proposalTree w ns symbols atom predicate (fuel+1) ls
+        ⟨span, .comprehension false elem bs pred⟩ op) out ↔
+    op.isSome ∧ ∃ gs, PairImage.read ns bs = some gs ∧
+      PairImage.Typing (fun names src => proposalTree w ns symbols atom predicate fuel names src op)
+        pred elem ls Γ gs out :=
+  Proofs.imageSource symbols atom predicate op fuel ls Γ span bs pred elem out
+
 end Silmaril.Logic.Lem.Elaboration.Restriction

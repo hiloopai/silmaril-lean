@@ -131,6 +131,15 @@ def patternProposal : Nat → Surface.Pattern → Bool
     | .cons p q => patternProposal k p && patternProposal k q
     | _ => false
 
+/-- The fixed class label of set construction in the Lem typechecker. -/
+def setTypeKey : Key := ["Basic_classes", "SetType"]
+
+/-- The selected carrier may have no fields. Use its registered descriptor
+even if the local spelling of the class has since been shadowed. -/
+def Context.setType? (ctx : Context) : Option Class :=
+  (ctx.erased.find? (·.path == setTypeKey)).map emptyClass <|>
+    ctx.methods.findSome? fun (_, ⟨c, _⟩) => if c.path == setTypeKey then some c else none
+
 /-- Plan implicit generalization only for annotation-free definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
@@ -163,6 +172,11 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
       group [rhs, body]
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
+    | .comprehension false elem bs pred => do
+      guard nested
+      let gs ← Elaboration.Restriction.PairImage.read ns bs
+      let used ← group (gs.map (·.domain) ++ [pred, elem])
+      return used || hasMetadata setTypeKey ns
     | .quant _ bs body => do
       guard (nested && !bs.isEmpty)
       let args ← bs.mapM (Elaboration.Restriction.read ns)

@@ -286,7 +286,18 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   type under every substitution. The hint pass instantiates a fresh
   selector type at each occurrence. The fields of one pattern constrain
   the same record. Aliases inside a field type keep their declaration-time
-  meaning. The pattern resolver and child checker still check each use.
+  meaning. When record hints are available, the pass also visits
+  explicit matches. Each arm starts with the enclosing names and adds
+  the bindings of its own pattern. All arms constrain the same
+  scrutinee and result. Only the accumulated constraints cross arms.
+  The pattern resolver and child checker still check each use.
+  A [three-file regression](../../../Silmaril/Logic/Lem/Standard/LocalMatch/RecordTests.lean)
+  uses the unsigned [PPC register read](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L102-L112)
+  with small local types and a one-cell map. On both targets, kernel
+  conversion checks the exported arrow, saved body, three obligations,
+  and strict rejection for missing coverage. The test opts into
+  [partial matches](lem-patterns.md) and runs the client on matching
+  inputs. The covered variant also links under the strict policy.
   [`Expr.quant_field_iff`][finite] proves that, for
   either quantifier and any domain, a restriction on one field tests
   the payload pattern against the getter. Other fields impose no

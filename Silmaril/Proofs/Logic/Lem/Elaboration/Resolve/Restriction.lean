@@ -13,45 +13,59 @@ private theorem instanceType (k : Restriction) (σ : Fin 1 → Ty n) :
     k.scheme.body.subst σ = .arr (k.domain (σ 0)) (.arr (.arr (σ 0) .bool) .bool) := by
   cases k <;> rfl
 
+private abbrev Typed (Γ : Ctx n d) (e : Inference.Expr F d) (a : Ty n) :=
+  ∃ l, Inference.forget l = e ∧ HasType F Γ l a
+
+private theorem app (Γ : Ctx n d) (f x : Inference.Expr F d) (b : Ty n) :
+    Typed Γ (.app f x) b ↔ ∃ a, Typed Γ f (.arr a b) ∧ Typed Γ x a := by
+  constructor
+  · rintro ⟨_, eq, h⟩
+    cases h <;> simp only [Inference.forget, reduceCtorEq] at eq
+    rename_i u t
+    obtain ⟨e, r⟩ := Inference.Expr.app.inj eq
+    exact ⟨_, ⟨_, e, t⟩, ⟨_, r, u⟩⟩
+  · rintro ⟨_, ⟨t, rfl, ht⟩, ⟨u, rfl, hu⟩⟩
+    exact ⟨.app t u, rfl, .app ht hu⟩
+
+private theorem lam (Γ : Ctx n d) (p : Inference.Expr F (d+1)) (a b : Ty n) :
+    Typed Γ (.lam p) (.arr a b) ↔ Typed (Γ.push a) p b := by
+  constructor
+  · rintro ⟨l, eq, h⟩
+    cases l <;> simp only [Inference.forget, reduceCtorEq] at eq
+    cases h with | lam ty => exact ⟨_, Inference.Expr.lam.inj eq, ty⟩
+  · rintro ⟨t, rfl, ht⟩
+    exact ⟨.lam a t, rfl, .lam ht⟩
+
+private theorem global (Γ : Ctx n d) {s : Scheme} (c : F.Const s) (a : Ty n) :
+    Typed Γ (.global c) a ↔ ∃ σ, a = s.body.subst σ := by
+  constructor
+  · rintro ⟨l, eq, h⟩
+    cases l <;> simp only [Inference.forget, reduceCtorEq] at eq
+    rename_i r
+    obtain ⟨_, sym, σ⟩ := r
+    cases eq
+    exact ⟨σ, h.unique (.global _)⟩
+  · rintro ⟨σ, rfl⟩
+    exact ⟨.global ⟨s, c, σ⟩, rfl, .global _⟩
+
 theorem hint_iff (Γ : Ctx n d) (k : Restriction) (c : F.Const k.scheme)
     (xs : Inference.Expr F d) (p : Inference.Expr F (d + 1)) (b : Ty n) :
     (∃ l, Inference.forget l = k.hint c xs p ∧ HasType F Γ l b) ↔
     b = .bool ∧ ∃ a x y,
       Inference.forget x = xs ∧ HasType F Γ x (k.domain a) ∧
       Inference.forget y = p ∧ HasType F (Γ.push a) y .bool := by
+  change Typed Γ _ _ ↔ _
+  simp only [hint, app, global]
   constructor
-  · rintro ⟨l, hf, ht⟩
-    cases l <;> simp only [Inference.forget, hint, reduceCtorEq] at hf
-    rename_i f z
-    obtain ⟨h1, hz⟩ := Inference.Expr.app.inj hf
-    clear hf
-    cases f <;> simp only [Inference.forget, reduceCtorEq] at h1
-    rename_i op x
-    obtain ⟨hc, hx⟩ := Inference.Expr.app.inj h1
-    clear h1
-    cases op <;> simp only [Inference.forget, reduceCtorEq] at hc
-    rename_i r
-    cases z <;> simp only [Inference.forget, reduceCtorEq] at hz
-    rename_i a y
-    obtain ⟨s, sym, σ⟩ := r
-    cases hc
-    cases ht with
-    | app fn body =>
-      cases fn with
-      | app head dom =>
-        have shape := (head.unique (.global _)).trans (instanceType k σ)
-        obtain ⟨v, h⟩ := Ty.arr.inj shape
-        obtain ⟨f, ret⟩ := Ty.arr.inj h
-        rw [v] at dom
-        rw [f] at body
-        cases body with
-        | lam ty => exact ⟨ret, _, _, _, hx, dom, Inference.Expr.lam.inj hz, ty⟩
+  · rintro ⟨u, ⟨v, ⟨σ, eq⟩, x⟩, y⟩
+    obtain ⟨dom, fn⟩ := Ty.arr.inj (eq.trans (instanceType k σ))
+    obtain ⟨arg, ret⟩ := Ty.arr.inj fn
+    subst u; subst v
+    obtain ⟨x, hx, tx⟩ := x
+    obtain ⟨y, hy, ty⟩ := (lam ..).mp y
+    exact ⟨ret, σ (0 : Fin 1), x, y, hx, tx, hy, ty⟩
   · rintro ⟨rfl, a, x, y, hx, tx, hy, ty⟩
-    let r : Ref F n := ⟨k.scheme, c, fun _ => a⟩
-    have op : HasType F Γ (.global r) (.arr (k.domain a) (.arr (.arr a .bool) .bool)) :=
-      instanceType k (fun _ => a) ▸ .global r
-    exact ⟨.app (.app (.global r) x) (.lam a y), by simp only [Inference.forget, hint, r, hx, hy],
-      .app (.app op tx) (.lam ty)⟩
+    exact ⟨.arr a .bool, ⟨k.domain a, ⟨fun _ => a, (instanceType k (fun _ => a)).symm⟩, ⟨x, hx, tx⟩⟩, (lam ..).mpr ⟨y, hy, ty⟩⟩
 
 theorem proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
     (atom : Surface.Expr → Option (Entry w.frag))
@@ -84,5 +98,87 @@ theorem proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
     refine ⟨l, ?_, how⟩
     rw [proposalTree]
     simp only [hk, hc, hs, ht, bind, Option.bind_some, hl, pure]
+
+open PairImage
+
+private theorem finish (Γ : Ctx n d) (op : Ops F) (p e : Inference.Expr F d) (out : Ty n) :
+    Typed Γ (.app (.app (.global op.finish) p) e) out ↔
+      ∃ v, out = Sugar.Sets.ty v ∧ Typed Γ p .bool ∧ Typed Γ e v := by
+  simp only [app, global]
+  constructor
+  · rintro ⟨β, ⟨α, ⟨σ, he⟩, hp⟩, hy⟩
+    obtain ⟨dom, tail⟩ := Ty.arr.inj he
+    obtain ⟨arg, ret⟩ := Ty.arr.inj tail
+    subst α; subst β
+    exact ⟨σ (0 : Fin 1), ret, hp, hy⟩
+  · rintro ⟨v, rfl, hp, he⟩
+    exact ⟨v, ⟨.bool, ⟨fun _ => v, rfl⟩, hp⟩, he⟩
+
+private theorem generator (Γ : Ctx n d) (op : Ops F)
+    (xs : Inference.Expr F d) (body : Inference.Expr F (d+2)) (out : Ty n) :
+    Typed Γ (.app (.app (.global op.bind) xs) (.lam (.lam body))) out ↔
+      ∃ a b v, out = Sugar.Sets.ty v ∧ Typed Γ xs (Sugar.Sets.ty (.prod a b)) ∧
+        Typed ((Γ.push a).push b) body (Sugar.Sets.ty v) := by
+  simp only [app, global]
+  constructor
+  · rintro ⟨β, ⟨α, ⟨σ, he⟩, hx⟩, hb⟩
+    obtain ⟨dom, tail⟩ := Ty.arr.inj he
+    obtain ⟨arg, ret⟩ := Ty.arr.inj tail
+    subst α; subst β
+    exact ⟨_, _, _, ret, hx, (lam ..).mp ((lam ..).mp hb)⟩
+  · rintro ⟨a, b, v, rfl, hx, hb⟩
+    let σ : Fin 3 → Ty n := fun i => if i.val = 0 then a else if i.val = 1 then b else v
+    exact ⟨.arr a (.arr b (Sugar.Sets.ty v)), ⟨_, ⟨σ, rfl⟩, hx⟩, (lam ..).mpr ((lam ..).mpr hb)⟩
+
+theorem sequence (op : Ops F) (child : Child F) (pred elem : Surface.Expr)
+    (ls : List String) (Γ : Ctx n ls.length) (gs : List Generator) (out : Ty n) :
+    Reconstructs Γ (tree op child pred elem ls gs) out ↔ Typing child pred elem ls Γ gs out := by
+  induction gs generalizing ls out with
+  | nil =>
+    constructor
+    · rintro ⟨l, h, ht⟩
+      rw [tree] at h
+      obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨e, he, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨v, rfl, ⟨_, rfl, tp⟩, ⟨_, rfl, te⟩⟩ :=
+        (finish Γ op p e out).mp ⟨l, (Option.some.inj h).symm, ht⟩
+      exact .done ⟨_, hp, tp⟩ ⟨_, he, te⟩
+    · intro h
+      cases h with
+      | done p e =>
+        obtain ⟨p, hp, tp⟩ := p
+        obtain ⟨e, he, te⟩ := e
+        obtain ⟨l, eq, ht⟩ := (finish Γ op _ _ _).mpr ⟨_, rfl, ⟨p, rfl, tp⟩, ⟨e, rfl, te⟩⟩
+        exact ⟨l, by simp only [tree, hp, he, bind, Option.bind_some, pure, eq], ht⟩
+  | cons g gs ih =>
+    constructor
+    · rintro ⟨l, h, ht⟩
+      rw [tree] at h
+      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨a, t, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
+        (generator Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
+      exact .step ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
+    · intro h
+      cases h with
+      | step x b =>
+        obtain ⟨x, hx, tx⟩ := x
+        obtain ⟨b, hb, tb⟩ := (ih ..).mpr b
+        obtain ⟨l, eq, ht⟩ := (generator Γ op _ _ _).mpr ⟨_, _, _, rfl, ⟨x, rfl, tx⟩, ⟨b, rfl, tb⟩⟩
+        exact ⟨l, by simp only [tree, hx, hb, bind, Option.bind_some, pure, eq], ht⟩
+
+theorem imageSource {w : World} {ns : Namespace} (symbols : Hom w.frag F)
+    (atom : Surface.Expr → Option (Entry w.frag))
+    (predicate : (k : Restriction) → Option (F.Const k.scheme)) (op : Option (Ops F))
+    (fuel : Nat) (ls : List String) (Γ : Ctx n ls.length) (span : Surface.Span)
+    (bs : List (Surface.Binder Surface.Expr)) (pred elem : Surface.Expr) (out : Ty n) :
+    Reconstructs Γ (proposalTree w ns symbols atom predicate (fuel+1) ls
+        ⟨span, .comprehension false elem bs pred⟩ op) out ↔
+    op.isSome ∧ ∃ gs, PairImage.read ns bs = some gs ∧
+      Typing (fun names src => proposalTree w ns symbols atom predicate fuel names src op)
+        pred elem ls Γ gs out := by
+  rw [proposalTree]
+  cases op <;> cases h : PairImage.read ns bs <;> simp [Reconstructs, h]
+  exact sequence ..
 
 end Silmaril.Logic.Lem.Elaboration.Restriction.Proofs

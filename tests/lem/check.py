@@ -145,13 +145,17 @@ def compare_lexer(work, exe):
 
 
 def check(work, remote):
+    import grammar
+
     src = checkout(work, remote)
     paths = run("git", "ls-files", "*.lem", cwd=src).decode().splitlines()
     if len(paths) != 75 or not REJECTED <= set(paths):
         raise SystemExit("unexpected upstream corpus")
     snippets = type_errors(src, work)
-    inputs = [src / p for p in paths] + snippets
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
+        "+Silmaril.Logic.Lem.Surface.Parser.Precedence.Thms")
+    expected = grammar.probes(run, work, src)
+    inputs = [src / p for p in paths] + snippets + list(expected)
     rows = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                "--run", HERE / "Compare.lean", *inputs).splitlines()
     good, bad = json.loads(rows[0])
@@ -180,6 +184,7 @@ def check(work, remote):
     hits |= extra
     if hits != REACHABLE:
         raise SystemExit(f"missing rules {sorted(REACHABLE - hits)}, unexpected {sorted(hits - REACHABLE)}")
+    grammar.verify(run, work, HERE / "Compare.lean", exe, expected, results)
     print(f"Agreement on all inputs, {len(hits)}/{len(REACHABLE)} reachable source productions")
 
 

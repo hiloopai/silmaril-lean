@@ -128,4 +128,91 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (Standard.linkFiles t sets.val).toOption.isNone := by
   rcases ok with rfl | rfl <;> constructor <;> lem_rfl
 
+-- The pair shadows the parameter only inside the guard and projection.
+-- Its first component supplies the Probe dictionary. Return the second.
+private def pairs := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { y | forall ((rows,y) IN rows) | good rows }"]
+
+private def inspect {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (linked : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := linked.world) linked.files.extension.rules_eq
+  let key := ["Probe", "pick"]
+  let q := (inventory notes (publicNames linked.exports)).context.qualified.lookup key
+  let a := Core.Ty.param (0 : Fin 2)
+  let b := Core.Ty.param (1 : Fin 2)
+  q.any fun v =>
+    decide (v.plain = ⟨2, .arr (Sugar.Sets.ty (.prod a b)) (Sugar.Sets.ty b)⟩) &&
+    v.needs.map (fun r => (r.cls.path, r.param.val)) == [(["Probe", "Probe"], 0)]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t pairs.val (some q)).map fun b => inspect b.1 b.2) = .ok true ∧
+    (Standard.linkFiles t pairs.val).toOption.isNone := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
+private def badPair := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { x | forall ((x,x) IN rows) | good x }"]
+
+private def badPredicate := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let pick rows = { y | forall ((x,y) IN rows) | (good x, y) }"]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    (Standard.linkFiles t badPair.val (some q)).toOption.isNone ∧
+    (Standard.linkFiles t badPredicate.val (some q)).toOption.isNone := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+
+-- The second domain is the first component of the preceding pair.
+-- It may shadow the parameter but cannot bind a name twice.
+private def dependent := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let nested rows = { (x,z) | forall ((rows,x) IN rows) ((y,z) IN rows) | good y }"]
+
+private def repeated := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let nested rows = { (x,z) | forall ((rows,x) IN rows) ((x,z) IN rows) | good x }"]
+
+private def forward := lem_files% ["probe.lem" =>
+  "class (Probe 'a) val good : 'a -> bool end
+   let nested rows = { (x,z) | forall ((p,x) IN y) ((y,z) IN rows) | good p }"]
+
+private def nestedSig : Core.Scheme :=
+  let a := Core.Ty.param (0 : Fin 3)
+  let b := Core.Ty.param (1 : Fin 3)
+  let c := Core.Ty.param (2 : Fin 3)
+  let s := Sugar.Sets.ty (.prod (Sugar.Sets.ty (.prod a b)) c)
+  ⟨3, .arr (.prod (.arr a .bool) .bool) (.arr s (Sugar.Sets.ty (.prod c b)))⟩
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t dependent.val (some q)).map fun b =>
+        (b.2.world.lookup ["Probe", "nested"]).map Sigma.fst) = .ok (some nestedSig) ∧
+    (Standard.linkFiles t repeated.val (some q)).toOption.isNone ∧
+    (Standard.linkFiles t forward.val (some q)).toOption.isNone := by
+  rcases ok with rfl | rfl <;> refine ⟨?_, ?_, ?_⟩ <;> lem_rfl
+
+-- The anonymous image result is the only constrained occurrence.
+-- The wildcard forces the structured route and keeps its independent type.
+private def withWildcard := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} compareItem : 'a -> 'a -> bool end
+   let seconds (_,r) = { y | forall ((x,y) IN r) | true }"]
+
+private def inspectWildcard {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (linked : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := linked.world) linked.files.extension.rules_eq
+  let k := ["Basic_classes","seconds"]
+  let q := (inventory notes (publicNames linked.exports)).context.qualified.lookup k
+  let rel := Sugar.Sets.ty (.prod (.param (1 : Fin 3)) (.param 2))
+  q.any fun v =>
+    decide (v.plain = ⟨3, .arr (.prod (.param 0) rel) (Sugar.Sets.ty (.param 2))⟩) &&
+      v.needs.map (fun r => (r.cls.path, r.param.val)) == [(["Basic_classes","SetType"], 2)]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t withWildcard.val (some q)).map fun b => inspectWildcard b.1 b.2) = .ok true := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
 end Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests

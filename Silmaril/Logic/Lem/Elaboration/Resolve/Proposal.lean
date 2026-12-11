@@ -19,15 +19,18 @@ def Synth.monoRef {w : World} {ns : Namespace} {e : Surface.ExprNode} :
 
 /-- Embed resolved names, checked scalar operands and intrinsic syntax
 in a fragment used only by inference. The caller can supply a type
-constraint for each kind of restricted predicate. No lowering judgment
-or runtime model is constructed from that constraint. -/
+constraint for each kind of restricted predicate and an optional
+constraint for a set image over pairs. Neither supplies a lowering rule. -/
 def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.frag G)
     (atom : Surface.Expr → Option (Entry w.frag))
-    (predicate : (k : Restriction) → Option (G.Const k.scheme)) :
-    Nat → (ls : List String) → Surface.Expr → Option (Inference.Expr G ls.length)
-  | 0, _, _ => none
-  | k+1, ls, e => do
-    let recur := proposalTree w ns symbols atom predicate k
+    (predicate : (k : Restriction) → Option (G.Const k.scheme))
+    (fuel : Nat) (ls : List String) (e : Surface.Expr)
+    (image : Option (Restriction.PairImage.Ops G) := none) :
+    Option (Inference.Expr G ls.length) :=
+  match fuel with
+  | 0 => none
+  | k+1 => do
+    let recur := fun names src => proposalTree w ns symbols atom predicate k names src image
     let go := recur ls
     match e.val with
     | .ident _ =>
@@ -62,6 +65,10 @@ def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.fr
       let (x, rhs) ← bindingRhs b
       guard (ns.constructorAt [x.val]).isNone
       return .letIn (← go rhs) (← recur (x.val :: ls) body)
+    | .comprehension false elem bs pred =>
+      let op ← image
+      let gs ← Restriction.PairImage.read ns bs
+      Restriction.PairImage.tree op recur pred elem ls gs
     | .quant all (b :: bs) body =>
       let (kind, x, domain) ← Restriction.read ns b
       let sym ← predicate kind
