@@ -397,15 +397,47 @@ public def producer := "
     type pair = <| pos : bool * (bool * bool) |>
   end
   let other = <| R.pos = (false,(true,false)) |>
+  type holder = <| inside : fixed |>
+  type bundle 'a = <| item : 'a; flag : bool |>
+  type view 'a = cell 'a
+  type callback = <| run : (bool * bool * bool) -> bool |>
+  type higher = <| save : cell (bool * bool * bool) |>
+  type op = Op of ((bool * bool * bool) -> bool)
+  let h = <| inside = fixed |>
+  let v = <| item = flat; flag = false |>
+  val wrapped : view (bool * bool * bool)
+  let wrapped = <| value = flat |>
 "
 
 public def bridge := "import Start
 module M = Start
 include M
 let part = match fixed with <| M.pos = p |> -> p end
-let (Box bound) = item"
+let (Box bound) = item
+let forwarded = M.h.M.inside.M.pos
+let changed = <| v with flag = true |>
+let changed2 = <| v with item = (false,true,true) |>
+let cb = <| run = fun x -> match x with (_,t,_) -> t end |>
+let boxed = <| run = fun x -> let y = Box x in true |>
+let higher = <| save = <| value = flat |> |>
+let op = Op (fun x -> match x with (_,t,_) -> t end)"
 
-public def probes : List (String × String) := [
+private def flatMatch (e : String) (pat := "(_,t,_)") := s!"match {e} with {pat} -> t end"
+
+private def projections : List (String × String) :=
+  let test := fun e => (flatMatch e, flatMatch e "(_,(t,_))")
+  (["fixed.pos", "M.fixed.M.pos", "h.inside.pos", "M.h.M.inside.M.pos", "forwarded",
+    "changed.item", "(make flat).value", "wrapped.value", "higher.save.value",
+    "(<| fixed with pos = flat |>).pos", "(<| v with item = flat |>).item", "(h.inside).M.pos"].map test) ++
+  (["other.M.R.pos", "(<| value = nest |>).value"].map fun e => (test e).swap) ++ [
+    ("let fixed = other in " ++ flatMatch "fixed.M.R.pos" "(_,(t,_))",
+     "let fixed = other in " ++ flatMatch "fixed.M.R.pos"),
+    ("let m = v in " ++ flatMatch "m.item", "let m = v in " ++ flatMatch "m.item" "(_,(t,_))"),
+    ("if changed.flag then match changed2.item with (_,_,t) -> t end else false",
+     "if changed.flag then match changed2.item with (_,(_,t)) -> t end else false"),
+    ("cb.run flat", "cb.run nest")]
+
+public def probes : List (String × String) := projections ++ [
   ("match Box (false,true,false) with Box (_,b,_) -> b end",
    "match Box (false,(true,false)) with Box (_,b,_) -> b end"),
   ("match <| pos = flat |> with <| pos = (_,b,_) |> -> b end",
@@ -441,8 +473,29 @@ public def probes : List (String × String) := [
   ("match item with Box x -> match x with (_,b,_) -> b end end",
    "match item with Box x -> match x with (_,(b,_)) -> b end end")]
 
+/-- No declaration or assertion consumes these values. A later use
+cannot be the reason for a type error. -/
+public def unused : List String :=
+  ["Box (true,(true,false))", "M.Box nest", "Tag flat", "Box other.M.R.pos",
+   "<| M.pos = nest |>", "<| R.pos = flat |>", "<| fixed with pos = nest |>",
+   "<| M.other with M.R.pos = flat |>", "<| two = flat; one = nest |>", "<| v with item = nest |>",
+   "<| v with item = nest; flag = true |>", "(<| value = nest |> : view (bool * bool * bool))",
+   "<| save = <| value = nest |> |>", "<| run = fun x -> match x with (_,(t,_)) -> t end |>",
+   "Op (fun x -> match x with (_,(t,_)) -> t end)",
+   "<| cb with run = fun x -> let y = <| R.pos = x |> in true |>"].map
+    fun e => "open import Bridge\nlet unused = " ++ e
+
+private def standalone (t : Surface.Target) : Check Bool :=
+  (Standard.linkSources t [("start.lem", producer), ("bridge.lem", bridge)]).map fun imports =>
+    unused.all fun text =>
+      let files := [("unused.lem", text)]
+      (parseSources files).isOk && match Standard.linkAfter imports files with
+        | .error e => e.span.start.file == "unused.lem" && e.message.contains "grouping"
+        | .ok _ => false
+
 public def passes := [Surface.Target.hol, .isabelle].all fun t =>
-  (Imports.compare producer bridge probes t).toOption == some true
+  (Imports.compare producer bridge probes t).toOption == some true &&
+  (standalone t).toOption == some true
 
 #guard passes
 
@@ -488,6 +541,12 @@ private theorem rejects_constructor_value :
 
 private theorem rejects_record_value :
     diagnostic recordRhs.val = some "unknown or conflicting source grouping for record fields" := by lem_rfl
+
+private def updateRhs := lem_files% ["cell.lem" =>
+  "type cell = <| pos : bool * bool * bool |> let edit (c : cell) = <| c with pos = (true,(true,false)) |>"]
+
+private theorem rejects_update_value :
+    diagnostic updateRhs.val = some "unknown or conflicting source grouping for record fields" := by lem_rfl
 
 end Members
 

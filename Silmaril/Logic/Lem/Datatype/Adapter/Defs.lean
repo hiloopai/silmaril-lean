@@ -32,9 +32,8 @@ def Runtime.expression {P : Prepared} {w : World} (C : Runtime P w) : Expression
 /-- Keep both the expected record key and the scope of each supplied
 field. All other nodes continue through ordinary dispatch. -/
 def Runtime.recordHook {P : Prepared} {w : World} (C : Runtime P w) : GroupExpressionHook w
-  | ns, ps, go, ls, Γ, δ, ⟨span, .record base fs⟩, hint, group =>
-    let recur : Recur w ns ps := fun xs ctx e ty => go xs ctx (δ.forward (ls := ls) xs ctx) e ty none
-    some (C.recordExpr recur Γ span base fs hint δ group)
+  | _, _, go, _, Γ, δ, ⟨span, .record base fs⟩, hint, group =>
+    some (C.recordExprKeys Γ go δ span base fs hint group)
   | _, _, _, _, _, _, _, _, _ => none
 
 /-- Use with Adapter.combine or supply an inclusion from the shared policy. -/

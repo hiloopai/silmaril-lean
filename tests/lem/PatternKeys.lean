@@ -26,8 +26,12 @@ public def main : List String → IO Unit
       IO.FS.writeFile (System.FilePath.mk dir / s!"conflictKeys{i}.lem") (values ++ "\n" ++ src)
   | ["--inferred", dir] => paired dir Results.Tests.Imports.passes
       Results.Tests.Imports.producer Results.Tests.Imports.bridge Results.Tests.Imports.probes
-  | ["--members", dir] => paired dir Results.Tests.Members.passes
+  | ["--members", dir] => do
+    paired dir Results.Tests.Members.passes
       Results.Tests.Members.producer Results.Tests.Members.bridge Results.Tests.Members.probes
+    for (text, i) in Results.Tests.Members.unused.zipIdx do
+      IO.FS.writeFile (System.FilePath.mk dir / s!"conflictUnused{i}.lem") text
+    IO.println s!"Both targets rejected {Results.Tests.Members.unused.length} unused datatype values."
   | ["--results", dir] => do
     unless Results.Tests.passes do throw (IO.userError "an imported pattern result probe disagreed")
     let path := System.FilePath.mk dir
