@@ -37,4 +37,40 @@ theorem returns (R : Resolver M n) (L : Includes M Lists.model) (ts : Ctx n (k+1
     simp only [d, Optional.defaultTerm, Term.eval, Includes.eval, Data.eval_fst, Lists.eval_nil]
     rfl
 
+
+variable {P : Profile} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {p : Surface.Pattern} {qs : List Surface.Pattern} {rhs : Surface.Expr} {b : Ty ps.length}
+
+private theorem of_total {f : Frame} {t : Term f.frag Γ b} {cs : List (Premise f.frag ps)}
+    (h : Linker.step P f ns ps ls Γ (.lambda (p :: qs) rhs) b t cs) :
+    Step P f ns ps ls Γ (.lambda (p :: qs) rhs) b t cs := by
+  obtain ⟨lib, ev, l, s, spec⟩ := h
+  let _ := f.types
+  let _ := P.observations ev
+  generalize ht : s.inward t = v at spec
+  cases spec with
+  | input _ _ _ shape => cases shape
+  | function ts clauses _ params aligned _ first arities =>
+    cases params
+    exact .lambda p qs rhs lib ev l s ts _ clauses t aligned arities
+      (fun δ ρ xs => .inl (ht.symm ▸ first δ ρ xs))
+
+theorem origin {q : Rules} {v : World} {t : Term v.frag Γ b}
+    (only : GovernedExpr P q (.lambda (p :: qs) rhs)) (hr : v.rules = some (Parameter.rules P q))
+    (hp : simple p = none) (h : Lowers v ns ps ls Γ (.lambda (p :: qs) rhs) b t.erase) :
+    ∃ (w : World) (f : Extension w v) (u : Term w.frag Γ b) (cs : List (Premise w.frag ps)),
+      t = u.map f.hom ∧ Step P w.frame ns ps ls Γ (.lambda (p :: qs) rhs) b u cs ∧
+      ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase := by
+  generalize ht : t.erase = code at h
+  cases h with
+  | adapter w f _ _ hw rule =>
+    rw [Option.some.inj (hw.symm.trans (f.rules_eq.symm.trans hr))] at rule
+    exact (only.direct rule).elim
+  | step w f _ u cs hw rule children =>
+    rw [Option.some.inj (hw.symm.trans (f.rules_eq.symm.trans hr))] at rule
+    exact ⟨w, f, u, cs, Term.erase_injective ht, rule.elim (fun e => of_total (only.children e)) id, children⟩
+  | lam _ dom _ =>
+    obtain ⟨_, _, eq, _⟩ := dom
+    exact nomatch hp.symm.trans eq
+
 end Silmaril.Logic.Lem.Pattern.Partial.Parameter.Proofs

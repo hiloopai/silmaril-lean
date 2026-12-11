@@ -20,4 +20,18 @@ theorem curried_iff (R : Resolver M n) (L : Includes M Lists.model) (ts : Ctx n 
   let h := Proofs.returns R L ts cs δ ρ xs
   ⟨fun e => e ▸ h, h.unique⟩
 
+
+variable {P : Profile} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {p : Surface.Pattern} {qs : List Surface.Pattern} {rhs : Surface.Expr} {b : Ty ps.length}
+
+/-- When the first parameter is non-simple, the ordinary lambda rule
+cannot apply. Both the strict and the optional rule imply this origin. -/
+theorem origin {q : Rules} {v : World} {t : Term v.frag Γ b}
+    (only : GovernedExpr P q (.lambda (p :: qs) rhs)) (hr : v.rules = some (Parameter.rules P q))
+    (hp : simple p = none) (h : Lowers v ns ps ls Γ (.lambda (p :: qs) rhs) b t.erase) :
+    ∃ (w : World) (f : Extension w v) (u : Term w.frag Γ b) (cs : List (Premise w.frag ps)),
+      t = u.map f.hom ∧ Step P w.frame ns ps ls Γ (.lambda (p :: qs) rhs) b u cs ∧
+      ∀ c ∈ cs, Lowers v ns ps c.locals c.ctx c.node c.type (c.term.map f.hom).erase :=
+  Proofs.origin only hr hp h
+
 end Silmaril.Logic.Lem.Pattern.Partial.Parameter
