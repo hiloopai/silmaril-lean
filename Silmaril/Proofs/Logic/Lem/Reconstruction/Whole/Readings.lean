@@ -38,7 +38,7 @@ private theorem claims (hr : w.rules = r) (hd : w.types = D) {ns} (e : Surface.E
 
 universe u
 
-private theorem pair {α β γ : Type u} (a : Option α) (b : Option β) (f : α → β → γ) :
+theorem pair {α β γ : Type u} (a : Option α) (b : Option β) (f : α → β → γ) :
     (a.bind fun x => b.bind fun y => some (f x y)).isSome = (a.isSome && b.isSome) := by
   cases a <;> cases b <;> rfl
 

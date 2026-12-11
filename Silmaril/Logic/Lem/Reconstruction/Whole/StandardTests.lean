@@ -65,4 +65,47 @@ theorem projected (isa : Bool) :
 theorem tooShallow (isa : Bool) : (readLinked? (project isa) 0).isNone := by
   cases isa <;> decide +kernel
 
+def methods := lem_files% ["calls.lem" => "
+  class (C 'a) val tag : 'a -> bool end
+  instance (C bool) let tag b = b end
+  let keep x = tag x
+  assert use : keep true"]
+
+def calls (isa : Bool) := methods.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem dictionaries (isa : Bool) : (readLinked? (calls isa)).isSome := by
+  cases isa <;> lem_rfl
+
+def quoted := lem_files% ["flags.lem" => "
+  type row = <| flag : bool |>
+  let no = false
+  declare hol target_rep field flag r = `F`
+  declare isabelle target_rep field flag r = `False`
+  assert seen : true"]
+
+def flags (isa : Bool) := quoted.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem declines (isa : Bool) :
+    (reportLinked (flags isa)).map (fun x => (x.fileIndex, x.jobIndex, x.accepted)) =
+      [(0,0,true), (0,1,true), (0,2,false), (0,3,true)] := by
+  cases isa <;> lem_rfl
+
+def assignment : Directives.Linker.Field.Whole.Assignment := fun w t text _ => do
+  guard ((t == .hol && text == "F") || (t == .isabelle && text == "False"))
+  let ⟨sig, c⟩ ← w.lookup ["Flags", "no"]
+  return ⟨sig, c, fun _ => .bool⟩
+
+theorem supplied (isa : Bool) :
+    let d := flags isa
+    let B := (Bundle.standard d.prepared).union (Bundle.fields d.prepared assignment)
+    (B.readDevelopment? d.prepared d.development).isSome := by
+  cases isa <;> lem_rfl
+
+run_elab do
+  for name in [``matched, ``observed, ``projected, ``tooShallow, ``dictionaries, ``declines, ``supplied,
+      ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
+
 end Silmaril.Logic.Lem.Reconstruction.Whole.StandardTests
