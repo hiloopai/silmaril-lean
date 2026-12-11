@@ -139,6 +139,15 @@ def typeArguments (ns : Elaboration.Namespace) (ps : Params)
       let ⟨args, hs⟩ ← typeArguments ns ps go ts
       return ⟨.ty a :: args, .ty ha hs⟩
 
+/-- A singleton slot is constant even below substitution. Tabulate it
+before erasure so a symbolic vector use reduces at an arbitrary width. -/
+def normalizeApplication {n k} : Ty n k → Ty n k
+  | .named c ws as => .named c (Core.unaryArgs ws) (Core.unaryArgs as)
+  | a => a
+
+theorem normalizeApplication_eq {n k} (a : Ty n k) : normalizeApplication a = a := by
+  cases a <;> simp only [normalizeApplication, Core.unaryArgs_eq]
+
 def namedType (ns : Elaboration.Namespace) (ps : Params)
     (go : (t : Surface.Ty) → Check {a // TypeIn ns ps t.val a})
     (p : Surface.Path) (ts : List Surface.Ty) : Check {a // TypeIn ns ps (.app p ts) a} :=
@@ -153,7 +162,8 @@ def namedType (ns : Elaboration.Namespace) (ps : Params)
     let ⟨args, hs⟩ ← typeArguments ns ps go ts
     if ok : Datatype.Source.Arg.Fits args e.params then
       let a := Datatype.Source.Arg.expand e args ok
-      return ⟨a, .binding h hs ok (Datatype.Source.Arg.expand_erase e args ok)⟩
+      return ⟨normalizeApplication a, .binding h hs ok (by
+        rw [normalizeApplication_eq]; exact Datatype.Source.Arg.expand_erase e args ok)⟩
     else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 
 def lowerTypeIn (ns : Elaboration.Namespace) (ps : Params) :
