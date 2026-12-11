@@ -856,7 +856,7 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 ```
 
 The existing [kernel term readers](../../../tests/lem/emitted/) visit the
-five proved Word propositions in each prover. The [word runner](../../../tests/lem/library/words/verify.py)
+proved Word propositions in each prover. The [word runner](../../../tests/lem/library/words/verify.py)
 adds the qualified sequence type and the type variable of the second
 inverse. It checks the declaration order and the SHA-256 of each
 readback before generating any Lean code.
@@ -900,12 +900,67 @@ structural equality, full quantifier, list and product primitives.
   interpretation and the twelve typed method comparisons. Only
   `bitSeqFromBoolList_nothing` needs the Isabelle body check.
 
-The literal comparison covers these ten propositions. The remaining
-printed assertions are checked by the native provers and by the
-separate linked truth checks. Association of the exported fields
-with external kernel terms is tested by the readers. These results
-do not certify the upstream compiler or assert agreement with an
-arbitrary pre-existing interpretation of a foreign symbol.
+#### Comparing the stored Word assertions
+
+The native commands also accept `--readback` to save the full 216
+propositions in kernel syntax. The file contains 211 assertions
+followed by the five quantified lemmas. Either command can save the
+five-lemma Lean certificate at the same time.
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol --readback /tmp/hol.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/to/Word_Lib.tar.gz --readback /tmp/isa.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected --compare /tmp/hol.txt /tmp/isa.txt
+```
+
+| File | SHA-256 including final newlines |
+|---|---|
+| HOL4 | `aca95a16db6995cc3e9320d54b362a2865d71c864fc4c0da389df22161727586` |
+| Isabelle2026 | `5ffff250633efbc328b6e6b51b8868dad72cbb1d4a866cc86826d7d21b9630e6` |
+
+The [ordered checker](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Batch.lean)
+takes the Standard link, its checked sequence certificate, the
+constructor publications and a reader whose values agree with the
+runtime. It schedules rows from the linked assertion keys and requires
+unique keys, matching lengths, exact re-rendering and truth. The
+[theorem `selected`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Thms.lean)
+recovers a row, a typed match and truth for **every** selected Word
+assertion, with exactly the original parsed expression.
+
+* The [equality check](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Equality.lean)
+  compares binary methods before applying them. It uses the saved
+  `List.listEqualBy` proof for Boolean lists. It also reabstracts a
+  conditional as negation when the entire beta reduction matches.
+* `Aligned` relates applications, Boolean literals, exact method
+  templates and numerical subterms. The latter are parsed, typed
+  and re-rendered with a restriction of the
+  [Num catalogue](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Arithmetic.lean).
+  Their values are compared at the source's actual nominal type.
+  This allows HOL4's `n2w` and Isabelle's injection from integers to
+  express the same fixed-width literal. The source's `int` and
+  `integer` remain distinct, as do `nat` and `natural`.
+* `Match.origin` proves equivalence at the original declaration.
+  `cross_target` uses the two readbacks, unique keys and the matching
+  linked obligations. `Match.hol4` and `Match.isabelle` give
+  satisfaction in target models interpreting the indicated symbols.
+  Each closed numerical subterm is one reference denoting the checked
+  Num expression. Sequence operations refer to the precise typed
+  exports. `fixed32` and `fixed64` recover the foreign bit operations
+  from their installations.
+
+The replay rejects replacing `bitSeqLess` by `bitSeqGreater` in
+`bitSequence_test12`. Both negated comparisons on equal operands
+are true. It also rejects narrowing a 64-bit assertion and changing
+the binary digits in the power example.
+
+The kernel proves soundness of the comparison algorithms. Acceptance
+of the full source and assertion files is an execution. The generated
+Lean certificates additionally check the literal fields of the five
+quantified lemmas per target. The prover readers and the compiler
+remain outside the Lean proof. The target theorems concern the given
+symbol interpretations and do not identify arbitrary foreign theories.
+Machine_word has the separate paired source and native truth checks
+above.
 
 ### Unchanged Machine_word and all its imports
 

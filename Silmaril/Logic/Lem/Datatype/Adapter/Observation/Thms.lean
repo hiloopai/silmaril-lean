@@ -27,6 +27,20 @@ theorem Projects.resolved {p k} (free : ls.finIdxOf? p.root.val = none)
   cases split with
   | value h => exact ((Selection.path h).excludesGlobal.2 free).1 _ path
 
+/-- Discharge the ordinary-name premise of `Shape.Grouping.global_iff`
+and `Shape.Of.global_instance` at any resolved ordinary symbol. -/
+theorem IndexedName.excluded {p key entry} (path : ns.Resolves (components p) key)
+    (found : v.lookup key = some entry) : ∀ id, ¬IndexedName v ns p id :=
+  Proofs.ordinary path found
+
+/-- For a free, sized constructor, expression grouping and the ordered
+pattern domains are equivalent. This includes partially applied arrows. -/
+theorem IndexedName.grouping_iff {p id} {δ : Shape.Locals Γ} {k : Ty ps.length}
+    (idx : IndexedName v ns p id) (free : ls.finIdxOf? p.root.val = none) (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ (.ident p) k ↔
+      Pattern.Linker.Keys.Domains v ns p (resultType k) (argumentTypes k) :=
+  Proofs.indexed_key idx free amb
+
 /-- Any two complete decompositions end at the same operand and field. -/
 theorem Projects.unique_terminal {ns ls e x y}
     (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)

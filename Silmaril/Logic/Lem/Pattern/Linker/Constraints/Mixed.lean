@@ -60,6 +60,14 @@ def constrainMixed : Nat → CheckAt n
       let some t := R.annotation? ty | failure
       unify b (encode rigid t)
       go l v b
+    | .app f x =>
+      let a ← fresh
+      go l f (arrow a b)
+      go l x a
+    | .list xs =>
+      let item ← fresh
+      unify b (sequence item)
+      for x in xs do go l x item
     | .tuple xs =>
       guard (2 ≤ xs.length)
       let ts ← xs.mapM fun x => do
@@ -118,7 +126,8 @@ def patternedBody (e : Surface.Expr) : Bool :=
   match e with
   | ⟨_, .paren e⟩ | ⟨_, .block e⟩ | ⟨_, .typed e _⟩ => patternedBody e
   | ⟨_, .cases ..⟩ => true
-  | ⟨_, .letIn b body⟩ => needsPattern ns (Expression.localBinding R b).1 || patternedBody body
+  | ⟨_, .letIn b body⟩ =>
+    Annotation.patternedLocal b.head || needsPattern ns (Expression.localBinding R b).1 || patternedBody body
   | _ => false
 termination_by sizeOf e
 
@@ -142,13 +151,14 @@ def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Exp
 
 def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namespace)
     (e : Surface.Expr) : Option Scheme := do
-  let matched := Annotation.matchBody (Annotation.formals e.val).2
+  let (formals, rhs) := Annotation.formals e.val
+  let patterned := Annotation.patternBody formals rhs
   let scheme ← propose R ns e <|> do
     let (ps, body) := match e.val with
       | .lambda ps body => (ps, body)
       | _ => ([], e)
     -- Do not infer free parameters across an intervening local binder.
-    if !matched && !(ps.any (needsPattern ns)) then
+    if !patterned && !(ps.any (needsPattern ns)) then
       return ⟨0, ← mixedType R ns [] ps body⟩
     let (a, st) ← mixedProblem R ns [] ps body
     -- Mixed arms contribute equations only. There are no resolved
@@ -158,7 +168,7 @@ def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namesp
     table.generalize st.equations a
   -- An annotated proposal cannot carry grouping keys. Decline it
   -- here so the original source-level arity diagnostic survives.
-  if matched && !(Annotation.Source.node e.val).isEmpty then
+  if patterned && !(Annotation.Source.node e.val).isEmpty then
     guard (TupleShape.clear scheme.body)
   return scheme
 

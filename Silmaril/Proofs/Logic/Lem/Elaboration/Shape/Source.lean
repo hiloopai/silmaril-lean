@@ -112,13 +112,14 @@ theorem local_key {p : Surface.Path} {i : Fin ls.length}
     | localKey hl hp hx =>
       cases Option.some.inj (hl.symm.trans shadow)
       exact ⟨hp, _, hx, rfl⟩
-    | globalKey _ hl _ _ _ _ => simp [shadow] at hl
+    | globalKey _ hl _ _ _ _ | indexedKey hl _ _ => simp [shadow] at hl
   · rintro ⟨hp, x, hx, rfl⟩
     exact .localKey shadow hp hx
 
 theorem global_key {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k)
-    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
+    (ordinary : ∀ id, ¬ Datatype.Adapter.IndexedName w ns p id) :
     Grouping w ns ps ls Γ δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
         Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ := by
@@ -128,6 +129,7 @@ theorem global_key {p : Surface.Path}
     | clear hc => exact (amb hc).elim
     | valuePath split _ => exact (last _ split).elim
     | localKey hl _ _ => simp [free] at hl
+    | indexedKey _ hk _ => exact (ordinary _ hk).elim
     | globalKey σ _ hk he hx ha => exact ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
   · rintro ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
     exact .globalKey σ free hk he hx ha
@@ -135,6 +137,7 @@ theorem global_key {p : Surface.Path}
 theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
     (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
+    (ordinary : ∀ id, ¬ Datatype.Adapter.IndexedName w ns p id)
     (h : Of w ns ps ls Γ δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
       sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
@@ -143,7 +146,7 @@ theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     intro hc
     have eq : a = x.val := x.property.2.symm.trans (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2
     exact amb (eq.symm ▸ hc)
-  obtain ⟨key, entry, f, τ, hk, he, hf, ha, eq⟩ := (global_key free unknown last).mp h
+  obtain ⟨key, entry, f, τ, hk, he, hf, ha, eq⟩ := (global_key free unknown last ordinary).mp h
   refine ⟨key, entry, f, τ, hk, he, hf, ha, eq, ?_⟩
   calc
     a = TupleShape.lower x.val := x.property.2.symm

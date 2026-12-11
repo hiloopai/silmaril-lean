@@ -2,6 +2,7 @@ module
 
 public import Consumers
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Examples
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Transfer
 meta import Lean.Util.CollectAxioms
 
 /-! # All paired HOL4 consumers, conditional on the equations read from HOL4 -/
@@ -65,8 +66,37 @@ theorem joint : ∃ (O : HOL4.TypeOps) (B : HOL4.FromLem.Library O) (S : HOL4.Si
     exact option_sat B S K std h opt (fun r hr => (Instances.hol4_iff _ _ std _ r).mpr
       (m r (Equation.covers_subset (eq := Ground.symbolEq) rfl hr)) _ _) ml
 
+/-- Link the same checked rows from two proper visible signatures,
+then compare each consumer with its mapped source assertion in any
+admitted extension of the entire Standard development. -/
+theorem jointRooms :
+    ∃ (O : HOL4.TypeOps) (B : HOL4.FromLem.Library O) (U V S : HOL4.Signature O)
+      (u : U ≤ S) (v : V ≤ S) (K : HOL4.KernelModel O),
+    Order.declared B U ∧ Options.declared B V ∧ Options.declared B U = false ∧ Order.declared B V = false ∧
+    @HOL4.FromLem.Standard _ world.types B K.families ∧
+    (∀ b ∈ Order.nativeRows, (HOL4.room S).Sat (.mk (K.restrict S)) ((b.hol4 (Order.declaredGlobals B U)).map u)) ∧
+    (∀ b ∈ Options.nativeRows, (HOL4.room S).Sat (.mk (K.restrict S)) ((b.hol4 (Options.declaredGlobals B V)).map v)) ∧
+    ∀ (A : Development.Signature) (f : Development.Embedding (Development.adapted client.development) A) (L : A.Model),
+      (∀ xs (h : xs ∈ booleans), (HOL4.room S).Sat (.mk (K.restrict S))
+        ((translateWith (Δ := []) (Boolean.globals B) (boolClaim h).2.checked.term (fun i => i.elim0)).map u) ↔
+          ((Development.assertion (boolClaim h).1.claim).map f.hom).holds L.val) ∧
+      (∀ xs (h : xs ∈ ordering), (HOL4.room S).Sat (.mk (K.restrict S))
+        ((translateWith (Δ := []) (Order.declaredGlobals B U) (orderClaim h).2.checked.term (fun i => i.elim0)).map u) ↔
+          ((Development.assertion (orderClaim h).1.claim).map f.hom).holds L.val) ∧
+      (∀ xs (h : xs ∈ options), (HOL4.room S).Sat (.mk (K.restrict S))
+        ((translateWith (Δ := []) (Options.declaredGlobals B V) (optionClaim h).2.checked.term (fun i => i.elim0)).map v) ↔
+          ((Development.assertion (optionClaim h).1.claim).map f.hom).holds L.val) := by
+  obtain ⟨O, B, U, V, S, sep, _, _, u, v, ord, opt, no, no'⟩ := Joint.availableParts
+  obtain ⟨K, std, l, m⟩ := Joint.hol4Parts B S orderInputs.view optionInputs.view u v sep ord opt
+  refine ⟨O, B, U, V, S, u, v, K, ord, opt, no, no', std, ?_, ?_, fun _ f L => ⟨?_, ?_, ?_⟩⟩
+  · exact fun b h => (Joint.hol4_map_iff u K _).mpr ((Order.nativeSpec orderInputs.view).hol4_of_agrees _ K std _ l b h)
+  · exact fun b h => (Joint.hol4_map_iff v K _).mpr ((Options.nativeSpec optionInputs.view).hol4_of_agrees _ K std _ m b h)
+  · exact fun _ h => ClaimTable.hol4_joint_iff u K _ (boolClaim h).2 _ std (fun r _ => Boolean.operation B _ r) f L
+  · exact fun _ h => ClaimTable.hol4_joint_iff u K _ (orderClaim h).2 _ std l f L
+  · exact fun _ h => ClaimTable.hol4_joint_iff v K _ (optionClaim h).2 _ std m f L
+
 run_elab do
-  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint] do
+  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint, ``jointRooms] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {thm}"

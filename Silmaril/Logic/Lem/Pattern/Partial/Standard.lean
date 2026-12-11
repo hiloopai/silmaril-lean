@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Partial.Check
-public import Silmaril.Logic.Lem.Pattern.Partial.Parameter.Check
+public import Silmaril.Logic.Lem.Pattern.Partial.Function.Check
 public import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Opt in on an existing Standard carrier table -/
@@ -54,5 +54,19 @@ def parameterAdapter : Adapter p.parameterRules p.types :=
   p.parameterOver (.refl _) p.adapter
 
 def parameterHooks := p.parameterAdapter.hooks
+
+/-- Opt in only for nonempty `function` expressions. This can be
+composed independently of explicit matches and lambda parameters. -/
+def functionRules := Pattern.Partial.Function.rules p.patterns p.rules
+
+def functionOver {q} (inc : Component p.rules q p.types) (prior : Adapter q p.types) :
+    Adapter (Pattern.Partial.Function.rules p.patterns q) p.types := fun r part =>
+  let base := (Pattern.Partial.Function.component p.patterns q p.types).trans part
+  (Pattern.Partial.Function.hooks part (p.patternImports (inc.trans base))).orElse (prior r base)
+
+def functionAdapter : Adapter p.functionRules p.types :=
+  p.functionOver (.refl _) p.adapter
+
+def functionHooks := p.functionAdapter.hooks
 
 end Silmaril.Logic.Lem.Standard.Prepared

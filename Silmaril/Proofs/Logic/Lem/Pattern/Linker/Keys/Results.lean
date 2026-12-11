@@ -121,7 +121,8 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
     (Shape.sourceScheme_inferred kept ns s g).mpr rfl
   have lookup := f.lookup found
   change v.lookup name = some ⟨s, f.hom s c⟩ at lookup
-  rw [Shape.Grouping.global_iff free amb (Datatype.Adapter.Projects.resolved free path)]
+  have ordinary := Datatype.Adapter.IndexedName.excluded path lookup
+  rw [Shape.Grouping.global_iff free amb (Datatype.Adapter.Projects.resolved free path) ordinary]
   constructor
   · rintro ⟨id, entry, x, σ, hp, he, hx, valid, eq⟩
     cases path.unique hp
