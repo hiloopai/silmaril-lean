@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Inline.Read
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Literals.Read
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Thms
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Read
 public import Silmaril.Logic.Lem.Datatype.Source.Expression.Standard
@@ -19,6 +20,16 @@ variable {target : Surface.Target} {ss : Sources} (d : Standard.Linked target ss
 def context : Classes.Adapter.Context :=
   (Classes.Adapter.inventory (d.prepared.classes.readNotes d.development.files.extension.rules_eq) ns).context
 
+theorem scalarTypes : d.development.world.types = Library.Scalar.types d.prepared.types :=
+  d.development.files.extension.types_eq.trans d.prepared.scalars.eq_types.symm
+
+def scalars : Library.Adapter.Imports d.prepared.types d.development.world (scalarTypes d) :=
+  let p := d.prepared
+  let i := cast (congrArg (Component (Library.Adapter.rules target p.types) p.rules) p.scalars.eq_types.symm)
+    (p.scalarPart p.expressionPart)
+  includeThrough (i.includes d.development.files.extension.rules_eq (scalarTypes d))
+    (Library.Adapter.ownBasis target p.types)
+
 def datatypes : Datatype.Adapter.Runtime d.prepared.groups d.development.world :=
   Datatype.Source.Expression.standardRuntime d.prepared (.refl _) d.development.world
     d.development.files.extension.rules_eq d.development.files.extension.types_eq
@@ -34,16 +45,16 @@ abbrev forms : Forms ps :=
   let basic := Forms.sum (Inline.Form w target ns ps) (Mixed.forms (Mixed.standard d) ps ns)
   let more := Forms.sum (Datatype.Source.Expression.Form d.prepared.groups.families ns ps)
     (Sugar.Source.Meaning.forms (O := (kit d).observations) (config d ps ns))
-  cls.sum (basic.sum more)
+  (cls.sum (Literals.Form (scalars d) (context d ns) ns ps)).sum (basic.sum more)
 
 def code : Handler (forms d ps ns) (Site.Code d.development.world.frag) :=
-  Handler.sum (Handler.sum Classes.Reconstruction.code Indexed.code)
+  Handler.sum (Handler.sum (Handler.sum Classes.Reconstruction.code Indexed.code) Literals.code)
     (Handler.sum (Handler.sum Inline.code (Mixed.code (Mixed.standard d) ps ns))
       (Handler.sum (Datatype.Source.Expression.code (datatypes d))
         (Sugar.Source.Meaning.code (O := (kit d).observations) (config d ps ns))))
 
 def ready : Condition (forms d ps ns) d.development.world.frag :=
-  Condition.sum (Condition.sum Classes.Reconstruction.ready Indexed.ready)
+  Condition.sum (Condition.sum (Condition.sum Classes.Reconstruction.ready Indexed.ready) Literals.ready)
     (Condition.sum (Condition.sum Inline.ready (Mixed.ready (Mixed.standard d) ps ns))
       (Condition.sum (Datatype.Source.Expression.published (datatypes d))
         (Sugar.Source.Meaning.ready (O := (kit d).observations) (config d ps ns))))
@@ -77,7 +88,8 @@ def proposer (fuel : Nat) : Proposer d.development.world (code d ps ns) (ready d
   let basic := (Inline.proposer target go).sum (Mixed.proposer (Mixed.standard d) ps ns fuel)
   let sug := Sugar.Source.Meaning.standard d.prepared (.refl _) w hr hd ns ps
   let more := (records d ps ns go).sum fun q u => if Sugar.Adapter.handles q.node then sug q u else none
-  (cls.sum call).sum (basic.sum more)
+  let lits := Literals.proposer (scalars d) (context d ns) ns (ps := ps) fuel
+  ((cls.sum call).sum lits).sum (basic.sum more)
 
 /-- Check an open expression, including callbacks in new local scopes. -/
 def reader (fuel := 256) : Reader d.development.world ns (code d ps ns) (ready d ps ns) :=

@@ -16,8 +16,10 @@ theorem includesInline (p : Standard.Prepared target) : (Directives.Linker.rules
 theorem licensed : Licensed d.development.world ns (code d ps ns) (ready d ps ns) :=
   let hr := d.development.files.extension.rules_eq
   Licensed.sum
-    (Licensed.sum (Classes.Reconstruction.licensed d.prepared.classes hr rfl)
-      (Indexed.licensed d.prepared.classes hr rfl))
+    (Licensed.sum
+      (Licensed.sum (Classes.Reconstruction.licensed d.prepared.classes hr rfl)
+        (Indexed.licensed d.prepared.classes hr rfl))
+      (Literals.licensed hr (d.prepared.scalarPart d.prepared.expressionPart).rules d.prepared.classes rfl))
     (Licensed.sum
       (Licensed.sum (Inline.licensed (includesInline d.prepared) hr) (Mixed.licensed (Mixed.standard d) ns))
       (Licensed.sum (Datatype.Source.Expression.licensed (datatypes d))
@@ -28,7 +30,9 @@ abbrev runtime := d.development.world.runtimeAt d.development.files.extension.ty
 noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms d ps ns) (@Site.Value ps d.prepared.types δ) :=
   let hd := d.development.files.extension.types_eq
   Handler.sum
-    (Handler.sum (Classes.Reconstruction.meaning (runtime d) δ) (Indexed.meaning (runtime d) δ))
+    (Handler.sum
+      (Handler.sum (Classes.Reconstruction.meaning (runtime d) δ) (Indexed.meaning (runtime d) δ))
+      (Mixed.onTypes d.prepared.scalars.eq_types (Literals.meaning (d.development.world.runtimeAt (scalarTypes d)) δ)))
     (Handler.sum
       (Handler.sum (Inline.meaning (runtime d) δ) (Mixed.meaning (Mixed.standard d) ns δ))
       (Handler.sum (Mixed.onTypes hd (Datatype.Source.Expression.meaning (Datatype.Source.Expression.carriers (datatypes d)) δ))
@@ -49,7 +53,10 @@ theorem realizes (δ : TyEnv ps.length) :
   let hd := d.development.files.extension.types_eq
   let data := (constructors d).1
   Realizes.sum
-    (Realizes.sum (Classes.Reconstruction.realizes (runtime d) δ data) (Indexed.realizes (runtime d) δ data))
+    (Realizes.sum
+      (Realizes.sum (Classes.Reconstruction.realizes (runtime d) δ data) (Indexed.realizes (runtime d) δ data))
+      (Mixed.realizes_onTypes (scalarTypes d) hd
+        (Literals.realizes (by rw [d.development.files.extension.rules_eq]; rfl) δ)))
     (Realizes.sum
       (Realizes.sum (Inline.realizesAt hd δ) (Mixed.realizes (Mixed.standard d) ns δ))
       (Realizes.sum (Mixed.realizes_onTypes rfl hd (Datatype.Source.Expression.realizes_runtime (datatypes d) δ))
