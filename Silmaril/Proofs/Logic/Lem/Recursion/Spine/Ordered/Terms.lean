@@ -172,6 +172,27 @@ theorem step_eq (c : Clauses slot a) (hd : N.reduct (v.data.comp Hom.left) = Dat
     (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) (xs : List (Val δ a)) :
     c.arms.value N δ xs dm = c.selected N δ dm xs := by
   cases c with
+  | whole pos rhs shape z =>
+    exact (congrFun (constant_eval (.next _ pos) (base z) N δ xs) dm).trans (base_eq N δ dm z)
+  | singleton pos first p z u c =>
+    cases xs with
+    | nil => exact (congrFun (bindSelf_eval (base z) N δ (emptyEnv δ)) dm).trans (base_eq N δ dm z)
+    | cons x xt =>
+      simp only [Clauses.arms, Arms.value, chooseShort, Term.eval]
+      erw [inspect_eval _ _ N hd hl]
+      cases xt with
+      | nil =>
+        change (supply (single pos false (underTail (slot := slot) u))).eval N δ
+          (((emptyEnv δ).push x).push []) dm = _
+        erw [supply_eval, single_eq]
+        simp only [Focus.restoreValue, large, Clauses.selected, underTail]
+        erw [eval_rename]
+        apply congrArg (fun ρ => u.eval (N.reduct Hom.left) δ ρ x)
+        funext i
+        exact Fin.cases rfl (fun j => Fin.cases rfl (fun k => k.elim0) j) i
+      | cons y ys =>
+        exact (congrFun (supply_eval N δ (single pos p.shadow c) x (y :: ys)) dm).trans
+          (single_eq N δ dm pos p.shadow c x (y :: ys))
   | list pos p sep z step =>
     cases xs with
     | nil => exact (congrFun (bindSelf_eval (base z) N δ (emptyEnv δ)) dm).trans (base_eq N δ dm z)
@@ -253,6 +274,13 @@ theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps 
     change (∀ δ xs, pos.At xs _ ((constant pos u).value N δ xs)) ↔ _
     simp only [constant_eval, Template.Equations]
     exact ⟨fun h δ => pos.at_ext (h δ), fun h δ xs => by rw [← h δ]; exact pos.at_refl _ _⟩
+  | fallback pos first p z c =>
+    unfold Arms.Valid Template.Equations
+    apply forall_congr'; intro δ
+    apply forall_congr'; intro xs
+    cases xs <;> simp only [Template.original, Template.arms, Arms.value, Term.value,
+      bindSelf_eval, supply_eval]
+    rfl
   | pair d z w c shared =>
     change (∀ δ xs, N _ (.inr .fresh) δ xs = (paired _ _ z w c).value N δ xs xs) ↔ _
     exact ⟨fun h δ xs ys => (congrFun (h δ xs) ys).trans (pair_eval _ _ N hd hl z w c δ xs ys),
@@ -275,7 +303,7 @@ theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t
     (law : k.Laws (N.reduct Hom.left)) : k.arms.Valid N ↔ k.Equations N := by
   have orig := original_iff k N hd hl
   cases k with
-  | whole | pair | matrix | qualified | guarded => exact orig
+  | whole | fallback | pair | matrix | qualified | guarded => exact orig
   | boundary k q => exact (boundary_valid k N hd hl q).trans orig
   | nested d z u c =>
     have h := fun δ xs => nested_eval _ _ N hd hl z u c.source c.reduced δ xs (long_eval c _ law δ)

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Defs
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Predicate
 public import Silmaril.Logic.Lem.Recursion.Spine.Source
 
 /-! # A residual class constraint witnessed by a binary guard -/
@@ -146,7 +146,10 @@ def keyTest? (s : Scope) (b : Source.Binding) : Option {p : Guard × Nat // KeyT
   | _, _ => none
 
 def guard? (s : Scope) (b : Source.Binding) : Option Guard :=
-  comparison? s b <|> (membership? s b).map Subtype.val <|> (keyTest? s b).map (·.val.1)
+  comparison? s b <|> (membership? s b).map Subtype.val <|> (keyTest? s b).map (·.val.1) <|> do
+    guard (s.pending.lookup (Source.name b)).isNone
+    let p ← probe? s b
+    return ⟨p.val.2, 0⟩
 
 def publication (s : Scope) (b : Source.Binding) : Elaboration.Publication :=
   if (guard? s b).isSome then Classes.Adapter.definitionNames (Source.name b)
@@ -169,30 +172,35 @@ def Guard.signature (g : Guard) (ctx : Classes.Adapter.Context) : Option Classes
 
 /-- A frozen signature or a source guard authorizes the prefix. In the
 unsigned case the tested operand must contain the constrained parameter. -/
-inductive Basis (info : Inventory) (s : Scope) (src : Source.Binding) (ps : List String)
+inductive Basis (frame : Elaboration.Frame) (info : Inventory) (s : Scope) (src : Source.Binding) (ps : List String)
     (t : Ty ps.length) (req : Classes.Requirement ps.length) : Prop where
   | signed :
       info.specs.lookup (s.key (Source.name src)) = some (ps, scheme req t) →
       s.pending.lookup (Source.name src) = some ⟨ps, .arr req.goal.dict t⟩ →
-      s.visible.values.lookup (Source.name src) = some (s.key (Source.name src)) → Basis info s src ps t req
+      s.visible.values.lookup (Source.name src) = some (s.key (Source.name src)) → Basis frame info s src ps t req
   | inferred (g : Guard) (a : Ty ps.length) :
       info.specs.lookup (s.key (Source.name src)) = none → s.pending.lookup (Source.name src) = none →
       Specification s (Source.name src) ⟨ps, t⟩ → comparison? s src = some g → domain? t g.arg = some a →
       (Elaboration.Signature.mk ps a).UsesParams →
-      g.signature info.context = some (scheme req (.arr a (.arr a .bool))) → Basis info s src ps t req
+      g.signature info.context = some (scheme req (.arr a (.arr a .bool))) → Basis frame info s src ps t req
   | member (g : Guard) (a : Ty ps.length) :
       info.specs.lookup (s.key (Source.name src)) = none → s.pending.lookup (Source.name src) = none →
       Specification s (Source.name src) ⟨ps, t⟩ → Membership s src g → domain? t g.arg = some (.list a) →
       (Elaboration.Signature.mk ps a).UsesParams →
-      g.signature info.context = some (scheme req (.arr a (.arr (.list a) .bool))) → Basis info s src ps t req
+      g.signature info.context = some (scheme req (.arr a (.arr (.list a) .bool))) → Basis frame info s src ps t req
   | keyed (g : Guard) (j : Nat) (v : Ty ps.length) :
       info.specs.lookup (s.key (Source.name src)) = none → s.pending.lookup (Source.name src) = none →
       Specification s (Source.name src) ⟨ps, t⟩ → KeyTest s src g j →
       domain? t g.arg = some (.param req.param) → domain? t j = some (.list (.prod (.param req.param) v)) →
       g.signature info.context = some (keySignature req.cls) →
-      Basis info s src ps t req
+      Basis frame info s src ps t req
 
-theorem Basis.pending {info s src ps t req sig} (h : Basis info s src ps t req)
+  | residual :
+      info.specs.lookup (s.key (Source.name src)) = none → s.pending.lookup (Source.name src) = none →
+      Specification s (Source.name src) ⟨ps, t⟩ → Residual frame info s src t req →
+      Basis frame info s src ps t req
+
+theorem Basis.pending {frame info s src ps t req sig} (h : Basis frame info s src ps t req)
     (hp : s.pending.lookup (Source.name src) = some sig) :
     Elaboration.Signature.mk ps (.arr req.goal.dict t) = sig := by
   cases h <;> simp_all
