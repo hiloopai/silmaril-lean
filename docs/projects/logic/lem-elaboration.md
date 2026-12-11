@@ -284,6 +284,56 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/example
 [inst-coq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes3.lem#L13-L14
 [cmm-tree]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L282-L292
 
+### Opting in to a signature block
+
+[MachineDefTypes][ppc-comparison] declares `compare_instruction_instance`
+but its proposed implementation is in a comment. Lem accepts the
+declaration and rejects a use on either target. To retain the type only,
+append [`Unavailable.Signatures.adapter t path D`][signature-block] to
+the existing policy with `Adapter.combine`. Select the **lexical** path
+(here `["MachineDefTypes"]`). Standard and its inactive-body rule above
+are unchanged.
+
+The fallback accepts module actions, type groups and unaliased
+specifications only. All module actions must precede the requested
+specification. Its value name must occur once among the specifications,
+be fresh in both namespaces and avoid every constructor or field of the
+local type groups. The ordinary checker must also validate the scheme.
+This is intentionally narrower than the pin, which allows some unused
+specifications beside definitions, after shadowing, before imports and
+with ASCII aliases.
+
+[`Signatures.absent`][signature-laws] needs an `issued` job in a
+separated build, even when policies are combined. It recovers the
+actual source file, lexical block, declaration position and checked
+type. The canonical key is in the unavailable registry and vacant in
+both runtime tables of the final world and every world it extends.
+`Origin.noProducer` excludes value bodies and backend directives
+throughout the block.
+
+The [kernel fixture][signature-test] links two strings and proves that
+both the included module and its alias resolve to the original absent
+key. The [differential replay][signature-replay] checks rejection through
+both names and compares 16 cases per target. It also checks the original
+MachineDefTypes, MachineDefFreshIds, BitwiseCompatibility and 28 libraries
+with **slices** of MachineDefUtils and MachineDefValue. The verifier
+checks the exact comparison signature and rejects a subsequent use.
+This larger acceptance check is executed and is outside the counts for
+whole example closures.
+
+```sh
+python3 -B tests/lem/signatures.py --native
+```
+
+Omit `--native` to use the interpreter. Pass a local Lem Git repository
+as the last argument to fetch the pin without a network connection.
+
+[ppc-comparison]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefTypes.lem#L372-L376
+[signature-block]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Defs.lean
+[signature-laws]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Thms.lean
+[signature-test]: ../../../tests/lem/examples/Signatures.lean
+[signature-replay]: ../../../tests/lem/signatures.py
+
 ## Lowering coverage
 
 This table covers [source AST families][syntax] in the generic checker.
