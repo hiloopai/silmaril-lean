@@ -117,9 +117,13 @@ values. A name in the store is usable only through lexical resolution.
 and type. Its tree retains explicit instances and ordered, open
 subtrees. `Demand.Judges.typed` forgets the
 [variable guards](../../../Silmaril/Logic/Lem/Reconstruction/Language/Scope.lean)
-to recover the existing expression judgment. The guards retain rigid generated references and distinguish
-a simple binder from a visible nullary constructor. Representation
-formals and ordinary patterns have different scope rules.
+to recover the existing expression judgment. The guards retain rigid
+generated references and distinguish a binder from a visible constructor.
+For a local `let C x = e in body`, a constructor `C` makes `x` a
+binder in `body`. A local function binds `x` in `e` and its name in
+`body`. `Judges.applied_constructor` and `Patterns.Reads.local_function`
+exclude confusing the two readings. Representation formals have their
+own scope rules.
 
 The [fixed sum of rules](../../../Silmaril/Logic/Lem/Reconstruction/Language/Terms.lean)
 is available recursively in every child. For example, the
@@ -132,6 +136,20 @@ called `x`. Its result keeps both matching occurrences in order.
 | [Patterns](../../../Silmaril/Logic/Lem/Reconstruction/Language/Pattern.lean) | [Matching and first-row selection](../../../Silmaril/Logic/Lem/Reconstruction/Language/PatternThms.lean) agree with the existing pattern compiler when its tests and projections implement the given observations. Refutable patterns can be typed before a hit is known. |
 | [Scalar and vector operations, records, binders](../../../Silmaril/Logic/Lem/Reconstruction/Language/Extras/Defs.lean) | [Operations and open continuations](../../../Silmaril/Logic/Lem/Reconstruction/Language/Extras/Thms.lean) use designated carriers, record laws, the selected bind and the domains actually traversed. |
 | [Qualified references](../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Calls.lean) | [Dictionary application](../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Thms.lean) keeps registration order and actual size assignments. It does not infer algebraic laws from a method's type. |
+
+[Numeric patterns](../../../Silmaril/Logic/Lem/Reconstruction/Language/PatternNumber.lean)
+can project `Numeral`, `Ord` and `NumMinus` from the preceding
+registrations. The pin requires all three for [literals][num-pattern]
+and [offsets][offset]. A literal compares with the converted numeral.
+For `x + k` with positive `k`, test the converted threshold against
+the input, then bind the input minus that threshold. Zero binds the
+input directly. `Qualified.FactoryAgrees` identifies the factory
+valuation used by patterns with the instance's actual builder.
+`Number.table_after` derives the same valuation for imports and
+earlier sites from a later symbol table. `Methods.selected` connects
+these projections to the existing pattern resolver. The
+[tests](../../../Silmaril/Logic/Lem/Reconstruction/Language/PatternNumberTests.lean)
+distinguish the argument order and reject missing instances.
 
 ## Interpreting a chosen tree
 
@@ -182,7 +200,20 @@ member of **every** family in the preceding scope.
   requires the advertised constructor and eliminator laws, uniformly
   in the width and dictionary tuple. See also
   [pattern families](lem-pattern-families.md) for the backend-specific
-  certificates and their conditions.
+  certificates. A [named case](../../../Silmaril/Logic/Lem/Reconstruction/Language/PatternNamed.lean)
+  needs the winning registration for the column in the actual scope.
+  `Arms.named` proves a hit and equality with the original ordered
+  selection, given the operation, pattern, open body and row laws.
+  [Named.agree_after](../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Thms.lean)
+  transports the decision tree and case call equation to a later target.
+* [ASCII printer names](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Ascii.lean)
+  for types and modules are documented in [§7.13][components].
+  The pin [leaves them unimplemented][ascii]. The optional
+  `Settings.Ascii.rules` checks the subject and spelling and retains
+  the directive as presentation metadata. `install_eq` and `transition`
+  preserve lexical bindings and the runtime. This choice introduces
+  no source alias or rendering guarantee. Function and field spellings
+  retain their existing alias rules.
 
 ## From a source derivation to the three target rooms
 
@@ -278,9 +309,13 @@ here read **one** selection of source bodies.
 pattern-matches on the surface alternatives, including directives,
 representation subjects, proof kinds, expressions, patterns, type
 forms and constraints. Lean checks exhaustiveness and resolves
-the declaration names when compiling the module. An entry names
-a typing premise, an expansion with a check, a semantic law, required
-interpretation, proof obligation, preserved text or a gap.
+the declaration names when compiling the module. `rule` and
+`expansion` lead to typing rules and checked expansions. `premise`
+names a derivation condition, `requires` an interpretation or lowering
+condition, `law` a result, `obligation` a proposition to prove and
+`retains` text with an administrative effect. `invalid` identifies a
+forbidden form and `limit` identifies a supported rule whose
+composition with other features is restricted.
 `Audit.site` uses the actual selection and incoming scope.
 `Audit.at_job` ties the report to the exact declaration and the
 typed rule's two stores. Look up the indicated constructor to check
@@ -300,26 +335,59 @@ open Silmaril.Logic.Lem.Reconstruction.Language
 #check Sized.Mixed.Files.targets
 ```
 
-### Limits on combinations
+### Which restrictions belong to Lem?
 
-* [Shape](lem-classes.md#grouping-on-original-typed-expressions),
-  priority of [constructor families](lem-pattern-families.md) and
-  [joint target selection](lem-cross-target.md) have separate checks.
-  A family header alone cannot justify a particular split or determine
-  a dictionary for an ambiguous product. Signature and nominal
-  applications need the supported type and length profiles.
+The [manual grammar][grammar] allows some combinations that fail
+well-formedness checks at revision `3802cb04`.
+
+| Form | Reason and structural rule |
+| --- | --- |
+| Type hole in a signature or type definition | The pin requires formed types in [signatures][wild] and [definitions][typedef]. `Patterns.Annotation` allows holes in ascriptions. |
+| Bare or set binder in a list comprehension | [Ordered list enumeration][binders] requires list domains. `Audit.list_domain` proves this for every step. Quantifiers and set comprehensions also admit unrestricted names. |
+| Target option on `lem_transform` | This parses but [fails checking][methods]. `Audit.transform_all` excludes it even on an inactive selection. |
+| Recursive, inline, transformed or target-specific instance method | [Only plain unrestricted methods][methods] qualify. `Rows.original` ties each position to the original binding. Algebraic laws of methods require independent proofs. |
+| Type or module subject of a term representation | The [parser][termrep] distinguishes a term RHS on a function or field from a type RHS. `Settings.Header.carrier` checks the latter. |
+| Assertion with generalization over types or widths | [The pinned check][assert] rejects residual free parameters. `JobTyped.assertion` permits written value quantifiers and concrete family calls. `Sized.Schema.no_assertion` rules out relabeling any indexed logical schema as an assertion. |
+
+### Meaning and limits on combinations
+
+[Item.Means and Item.statements](../../../Silmaril/Logic/Lem/Reconstruction/Language/Meaning.lean)
+cover every admitted job. `Header.Means` dispatches on the fixed
+installation rules and `Header.sound` discharges the corresponding
+source law. Module operations, reservations, inactive text and
+printer settings have scope or presentation effects. They supply
+no defining equation. Claims issue obligations. A rule having a
+meaning does not imply that any valuation satisfies it.
+
+* [Grouping](lem-classes.md#grouping-on-original-typed-expressions)
+  and [joint selection](lem-cross-target.md) have separate checks.
+  An erased product cannot choose a dictionary for an ambiguous tuple.
+  Qualified calls need supported instances and grouping. Overloaded
+  patterns use closed dictionary trees for the original methods.
+  Literal lowering also needs a certified equality test.
+* Datatype induction observes declared constructors and selectors,
+  products, lists and function results. Further descent through an
+  external nominal wrapper needs its own traversal law.
 * The [ordered clause](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates)
-  and [qualified relation](lem-qualified-relations.md) rules use a
-  common parameter and range domain. The structural rules allow a
-  permutation of the same nominal requirements. Generated auxiliaries additionally
-  require ordinary predicates and decomposable premises.
-* A fresh size-indexed replacement needs an unqualified local
-  signature. A field template needs an ordinary selector. Conditional
-  width restrictions on a lemma need unshadowed calls with
-  determining argument ascriptions. Assertions admit written value
-  quantifiers and concrete family calls. `JobTyped.assertion` excludes
-  free type or width parameters and implicit dictionary binders, following
-  [the pinned closure check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2614-L2628). Name restrictions on emitted code remain a lowering check.
+  and [qualified relation](lem-qualified-relations.md) rules share
+  a parameter and range domain and allow permutations of the same
+  predicates. Generated auxiliaries need ordinary predicates and
+  decomposable premises, with the rigid profiles described above.
+* [Inactive layout](../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean)
+  can reserve named values and predicates. It lacks a reservation for
+  destructuring and for relation groups with generated names.
+  Dropping the names would change later shadowing. Aliases must
+  remain compatible with local reservations.
+* The [size-indexed template](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Defs.lean)
+  needs an unquoted body and a fresh local family without class
+  constraints. [§8.2][representations] also permits overrides and
+  quotations in general. Field templates use ordinary selectors.
+  Records with length parameters fall outside this rule. A prepared
+  projection is needed only to interpret the selector.
+* Narrowing the width domain of a lemma or theorem needs
+  [unshadowed plain calls](../../../Silmaril/Logic/Lem/Reconstruction/Language/Sized.lean)
+  with determining argument ascriptions. Emitted code is separately
+  checked for name restrictions.
 
 These are checks of supplied derivations. There is no completeness
 claim for every combination in the manual, equivalence with the
@@ -336,6 +404,22 @@ lake build --wfail Silmaril.Logic.Lem.Reconstruction.Language.Audit \
   Silmaril.Logic.Lem.Reconstruction.Language.Groups.Inversion \
   Silmaril.Logic.Lem.Reconstruction.Language.Groups.PolymorphicTests \
   Silmaril.Logic.Lem.Reconstruction.Language.DatatypesTests \
+  Silmaril.Logic.Lem.Directives.Family.Indexed.Named.Tests \
+  Silmaril.Logic.Lem.Reconstruction.Language.PatternNumberTests \
+  Silmaril.Logic.Lem.Reconstruction.Language.Settings.AsciiTests \
   Silmaril.Logic.Lem.Reconstruction.Language.ScopeTests \
   Silmaril.Logic.Lem.Reconstruction.Language.Sized.Tests
 ```
+
+[grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md
+[components]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/language.md#L260-L302
+[num-pattern]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L915-L921
+[offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1158-L1167
+[ascii]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3094-L3097
+[wild]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2281-L2290
+[typedef]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L293-L298
+[binders]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1578-L1604
+[methods]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2549
+[termrep]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L1004-L1009
+[assert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2614-L2628
+[representations]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/backend_linking.md#L13-L36

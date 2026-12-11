@@ -11,9 +11,10 @@ relates the independent source model, Whole and the three
 stay open until proved.
 
 The [family audit](lem-language.md#inspect-a-source-family) names
-typing rules, checked expansions, external conditions and gaps for
-every surface alternative. General coverage of all legal combinations
-remains open.
+typing rules, checked expansions and interpretation conditions for
+each surface family. It separates [forbidden forms](lem-language.md#which-restrictions-belong-to-lem)
+from [limits on legal combinations](lem-language.md#meaning-and-limits-on-combinations).
+General coverage of every combination remains open.
 
 For a construct to count as covered here, one must be able to start with
 the original declaration in a file, justify its typing in the actual
@@ -58,7 +59,9 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 The acceptance sets differ in both directions. For example, the
 [pinned assertion check][pin-assert] rejects free type variables in
 `assert p : (fun (g : 'a -> 'a) -> true) (fun x -> x)`. It accepts the
-corresponding lemma. Silmaril can retain both as schemas.
+corresponding lemma. The general linker can retain both as schemas.
+The fixed [source claim rule](../../../Silmaril/Logic/Lem/Reconstruction/Language/Jobs.lean)
+requires monomorphic assertions and permits generalization on logical claims.
 
 ## Where the source rules stop
 
@@ -1120,7 +1123,7 @@ combinations of arguments or equivalence with the pinned checker.
 | `classDef`, `instanceDef`, `relations` | [Method schemes and dictionaries](lem-classes.md), [least relations and witnesses][rel]. | The [pin][pin-methods] restricts instance bodies. A selected instance may omit implementations on a target while retaining type-only evidence for inactive rows. |
 | `claim` (lemma, theorem, assertion) | [Typed obligations][code] for the selected targets. | Typing supplies no proof of truth. |
 | `backendModules`, `directive` | Backend module strings are foreign requests. Directive cases follow below. | Source visibility and evidence of an external interpretation are separate. |
-| `compileMessage`, `renameModule`, `rename`, `termination`, `flag`, `asciiRep` | [Presentation settings](lem-directives.md). Unrestricted ASCII can also publish a source spelling. The [pin][pin-flag] prints a diagnostic for a flag and leaves the context unchanged. | A setting proves no termination or representation law. Field and value namespaces are distinct. |
+| `compileMessage`, `renameModule`, `rename`, `termination`, `flag`, `asciiRep` | [Presentation settings](lem-directives.md). Unrestricted function and field ASCII names can publish source spellings. The [type and module supplement](lem-language.md#signatures-instances-and-directives) retains printer metadata only. The [pin][pin-flag] prints a diagnostic for a flag and leaves the context unchanged. | A setting proves no termination or representation law. Field and value namespaces are distinct. |
 | `termRep` (replacement, operator, special, undefined), `typeRep` | [Templates and carrier substitutions](lem-directives.md), [field declarations](lem-field-directives.md), [foreign sites][external-meaning]. | Replacing a live symbol requires agreement with its body. A typed field RHS does not redefine the selector. An empty slot supplies no equation. See §8.2 [above](#where-the-source-rules-stop) for fresh implementations. |
 | `sorts`, special formats | [`External.Sites.audit`](lem-directives.md#special-function-formats-and-backend-sorts) checks the positions and ordered hole expressions. | Supply sort membership, carrier agreement and a capture-free interpretation of the format at each admitted instance. |
 | `patternMatch` | [`Family.checkSite` and `Family.Whole`](lem-pattern-families.md) cover selected ordinary rank-one families. The header names preceding symbols and has no expression operands. | Prove constructor separation, promised coverage, eliminator equations and the default on misses. Restrict instances if a sort law is conditional. Use the [indexed rules](../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Thms.lean) for length formals and hidden dictionaries. Eligibility and priority at a use require their own evidence. |
