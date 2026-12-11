@@ -697,15 +697,43 @@ checks the exact two free names and types, then abstracts
 `Numerator` first and `Denominator` second over the original term.
 The resulting function has no theorem asserting its universal truth.
 
-### Pairing the rational reconstruction claims
+### Checking the ordered numerical batch
 
 Use the two outputs of `--readback` in the following commands.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests \
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests \
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields
 ```
+
+[`Batch.check`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Batch/Defs.lean)
+uses the actual linked source claims. It selects the two module
+names and excludes labels containing `int32` or `int64`, as in
+the native export. On HOL4 it inserts the two open reads directly
+after their closed instances. The numerical comparisons below can
+pair false propositions too. The batch accepts only true closed
+claims and checks the additional functions separately.
+
+- [`Batch.ordered`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Batch/Thms.lean)
+  proves uniqueness of the selected source keys and a comparison at
+  every corresponding position. The driver also checks the pinned
+  counts and rejects swapped, duplicated and missing rows.
+- `Batch.claim` gives, for **every selected source job**, a matching
+  row, the typed comparison, source truth and native truth in the
+  corresponding interpretation. `Batch.origin` gives truth in the
+  assertion's original world. `Batch.raw` identifies the additional
+  HOL4 reads at the exact function type.
+- The hypothesis is success of the executable batch check. The
+  complete ten-file run tests success in the Lean interpreter.
+  The theorems about successful checks are kernel proofs. The
+  driver also verifies the source and readback bundle hashes.
+  No result here equates the two native proof kernels or certifies
+  the external compiler.
+
+### Pairing the rational reconstruction claims
 
 [Tests 28 and 29](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2017-L2022)
 bind the fractions −11/4 and 8/4. The latter has reduced coordinates
@@ -795,8 +823,6 @@ functions. The full links and checks run in the Lean interpreter.
 [Reals.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reals/Thms.lean)
 adds 38 rows per prover. This brings paired coverage to all 233
 nonword claims from the two modules.
-Run the same `paired` commands after building
-`+Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests`.
 The [four power claims](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2028-L2031)
 include a natural exponent and both signs of the base at negative
 exponents. Their left operands give 49, 1/8, −1/8 and 1/4.

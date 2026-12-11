@@ -1,0 +1,44 @@
+module
+
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Defs
+import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Batch.Coverage
+
+/-! # Every selected claim in a successful batch holds at its source and native reading -/
+
+public section
+namespace Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch
+open Standard.VerifiedTargets.Emitted (Fields)
+
+variable {t ss} {d : Standard.Linked t ss} {b : Reals.Inputs d} {rows : List Fields}
+
+theorem ordered (ok : (check d b rows).isOk) :
+    (keys d).Nodup ∧ List.Forall₂ (Compared d) (expected d) rows := by
+  cases e : check d b rows with
+  | error _ => rw [e] at ok; cases ok
+  | ok v => exact v.property
+
+/-- No fields can be missing or left over. Includes the additional HOL4 open reads. -/
+theorem length_eq (ok : (check d b rows).isOk) : (expected d).length = rows.length :=
+  (ordered ok).2.length_eq
+
+theorem claim (ok : (check d b rows).isOk)
+    {q : Elaboration.Claim d.development.world} (h : q ∈ d.development.claims) (on : selected q.key) :
+    ∃ xs ∈ rows, Compared d (.claim q.key) xs ∧ q.run = true ∧ NativeHolds (t == .isabelle) xs :=
+  Proofs.job (ordered ok).1 (ordered ok).2 h on
+
+/-- The actual assertion in its preceding world, before later extensions. -/
+theorem origin (ok : (check d b rows).isOk)
+    {q : Elaboration.Claim d.development.world} (h : q ∈ d.development.claims) (on : selected q.key) :
+    @Core.Term.value _ q.origin.types _ _ q.origin.runtime q.checked.term Fin.elim0 = true := by
+  obtain ⟨_,_,_,e,_⟩ := claim ok h on
+  rw [Elaboration.Claim.run_origin] at e; exact e
+
+/-- For the two HOL4 exceptions the separately read raw term is required.
+Use `Native.raw_eq`, `Native.criterion` and `Native.counterexample`
+to interpret this exact function without fixing the inverse of zero. -/
+theorem raw {d : Standard.Linked .hol ss} {b}
+    (ok : (check d b rows).isOk) (c : Claim) (h : c.key ∈ keys d) :
+    ∃ xs ∈ rows, Native.readOpen c xs = some (Native.raw c) :=
+  Proofs.readRaw (ordered ok).2 c h
+
+end Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch
