@@ -93,7 +93,8 @@ private def hooks : Hooks (some rules) .unit where
 
 private def producer := ("base.lem", "type pair ''n 'a = 'a * bool
   val extent [`size`] : forall ''n. ''n >= 1 => nat
-  let extent = ''n
+  let {isabelle} size = ''n
+  let {hol} extent = ''n
   let yes = true")
 
 private def client := ("use.lem", "import Base module B = Base
