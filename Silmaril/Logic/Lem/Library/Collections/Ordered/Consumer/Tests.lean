@@ -169,14 +169,22 @@ private theorem isa_step {ss k} (d : Standard.Linked .isabelle ss)
 -- recursion and constructor discrimination in the actual exported operation.
 private abbrev nums : TyEnv 1 := fun _ => ⟨Nat, 0⟩
 
-example : checkHol.lex.value nums (fun x y => Lex.labels orderH (compare (α := Nat) x y)) [1, 2, 6] [1, 3] =
-    lt checkHol.toInputs := by
-  erw [lexH.function_eq checkHol, lexH.encoded (by rw [hol.development.files.extension.rules_eq]; rfl) nums]
-  exact (Lex.named .lt checkHol.lt).symm
+private theorem numeral_lists {w : World} {k} {T : Standard.VerifiedTargets.Emitted.Order.Inputs w}
+    (v : Lex.Checked T) (q : Checked w k) (on : w.rules.isSome) (xs ys : List Nat) :
+    q.lex.value nums (fun x y => Lex.labels T (compare (α := Nat) x y)) xs ys =
+      Lex.labels T (List.compareLex compare xs ys) := by
+  rw [v.function_eq q]; exact v.encoded on nums (compare (α := Nat)) xs ys
 
-example : checkIsa.lex.value nums (fun x y => Lex.labels orderI (compare (α := Nat) x y)) [1, 3] [1, 2, 6] =
-    Lex.labels orderI .gt := by
-  erw [lexI.function_eq checkIsa, lexI.encoded (by rw [isa.development.files.extension.rules_eq]; rfl) nums]; rfl
+private def lower : List Nat := [1, 2, 6]
+private def upper : List Nat := [1, 3]
+
+example : checkHol.lex.value nums (fun x y => Lex.labels orderH (compare (α := Nat) x y)) lower upper =
+    Lex.labels orderH .lt :=
+  numeral_lists lexH checkHol (by rw [hol.development.files.extension.rules_eq]; rfl) lower upper
+
+example : checkIsa.lex.value nums (fun x y => Lex.labels orderI (compare (α := Nat) x y)) upper lower =
+    Lex.labels orderI .gt :=
+  numeral_lists lexI checkIsa (by rw [isa.development.files.extension.rules_eq]; rfl) upper lower
 
 -- Evaluate the actual recursive list export. This works for every comparator,
 -- even one that ties all elements, and distinguishes the empty ARB choice.
