@@ -16,6 +16,13 @@ open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression
 
 variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss} {k : Key} {a : Origin d k}
 
+/-- The scalar inclusion used in an intermediate world refers to the
+original input symbols, even after a carrier transport. -/
+theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
+    letI := Library.Scalar.types p.types
+    (libraryAlong p e).hom = (libraryImports p).comp e.hom :=
+  Proofs.libraryAlong_hom p e
+
 /-- In the designated input, the scalar and Boolean primitives have
 the prescribed interpretation. Other inputs must establish this law
 or supply narrower operation-specific justifications. -/

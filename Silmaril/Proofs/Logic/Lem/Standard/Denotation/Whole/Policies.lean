@@ -8,6 +8,25 @@ open VerifiedTargets Development.Target
 
 variable {w u v z : World} {k : Key} {s : Scheme} {P : InstallPolicy}
 
+private theorem missing {F : Fragment} (e : Extension w z) (m : Hom z.frag F) (empty : w.bodyAt k = none)
+    (absent : k ∉ (Development.Target.hol.equationsInto e m).map Prod.fst) : z.bodyAt k = none := by
+  induction e generalizing F with
+  | id | replace | note => exact empty
+  | add _ j _ _ _ _ =>
+    have ne : k ≠ j := by rintro rfl; exact absent (.head _)
+    simp [World.extend, World.extendAt, ne, empty]; rfl
+  | install => simp [World.install, World.batch, World.batchAt, empty]; rfl
+  | comp a b ih jh =>
+    rw [EquationCompiler.equationsInto, Compilation.equationsInto, List.map_append, List.mem_append, not_or] at absent
+    exact jh _ (ih _ empty absent.1) absent.2
+
+public theorem no_body (e : Extension w z) (free : w.lookup k = none)
+    (absent : k ∉ (Development.Target.hol.equations e).map Prod.fst) : z.bodyAt k = none := by
+  apply missing e (.id _) _ absent
+  cases h : w.bodyAt k with
+  | none => rfl
+  | some u => cases free.symm.trans u.found
+
 public theorem fresh_at (k : Key) : ReferenceAt freshReference k := by
   intro u p s x _ M a h
   obtain ⟨eq, v⟩ := (admitted_primitives _ _ _).mp h

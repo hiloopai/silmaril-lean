@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Defs
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Datatypes
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.External
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Policies
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Sites
@@ -23,6 +23,20 @@ interleaves ordinary equations and primitive batches. -/
 theorem input_iff (x : Reconstruction.Whole.Installation S f s d p) :
     inputLaw P R x ↔ ∀ C N, N ∈ (follow P f C).admitted → R x N :=
   Proofs.input_iff x R
+
+/-- A job with at least one pinned batch admits precisely the designated
+runtime over all initial contracts together. This fails for wrappers. -/
+theorem pinned_input_iff (x : Reconstruction.Whole.Installation S f s d p) (batch : installs f = true) :
+    inputLaw pinned R x ↔ R x (runtime v) :=
+  Proofs.pinned_input_iff x R batch
+
+/-- Composition also works with installation-specific hypotheses. -/
+theorem union_iff {Q : Meaning T} (x : Reconstruction.Whole.Installation (S.union T) f s d p) :
+    inputLaw P (Meaning.union R Q) x ↔
+      (∀ h : S f s d p x.plan, inputLaw P R ⟨x.plan, h, x.trees⟩) ∧
+      (∀ h : T f s d p x.plan, inputLaw P Q ⟨x.plan, h, x.trees⟩) :=
+  ⟨fun law => ⟨fun h I ok => (law I ok).1 h, fun h I ok => (law I ok).2 h⟩,
+   fun both I ok => ⟨fun h => both.1 h I ok, fun h => both.2 h I ok⟩⟩
 
 /-- Overlapping authorizations must both hold on the actual trees. -/
 theorem Meaning.Valid.union {Q : Meaning T} (l : R.Valid P) (r : Q.Valid P) : Meaning.Valid (Meaning.union R Q) P :=
@@ -49,12 +63,40 @@ theorem site_iff (cut : Cut e pre a.through) (C : Development.Contract w.frag)
 
 variable {φ : Reconstruction.Whole.Profile} {A : Alignment φ} {t reg fs} {b : Build t reg w fs}
 
+/-- When a batch has only installation jobs, complete positional matching reduces
+exactly to certificates at all its sites. Declarations may have many operands. -/
+theorem ready_installations_iff (only : b.files.jobs.all (· matches .install ..)) :
+    ChainReady A (Reconstruction.eraseFiles b.files) ↔
+      ∀ a ∈ sites b.files,
+        ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub, A.install x :=
+  ⟨Proofs.sites A b.files, Proofs.ready_installations A b.files only⟩
+
+/-- A single justified installation needs no coverage assumptions about other jobs. -/
+theorem site_admitted (a : Site b.world) (ha : a ∈ sites b.files)
+    (x : Reconstruction.Whole.Installation S a.install.extension a.scope a.decl a.pub)
+    (law : inputLaw P R x) C (N : (linked b P C).Model) : R x (N.val.reduct a.suffix.hom) := by
+  obtain ⟨_, cut⟩ := site_cut b ha
+  exact (site_iff cut C x).mpr (fun I ok _ => law I ok.2) N.val N.property
+
 /-- Whole matching fixes the syntax before varying models. The policy
 need justify only the installations accepted by this alignment. -/
 theorem aligned {R : Meaning φ.install} (h : ChainReady A (Reconstruction.eraseFiles b.files))
     (checks : ∀ {u v} {f : Extension u v} {s d p} (i : Reconstruction.Whole.Installation φ.install f s d p),
       A.install i → inputLaw P R i) : Justified A R b P :=
   Proofs.aligned A b R h checks
+
+/-- Only the evidence actually chosen for this matching batch needs
+the input law. Other trees at the same source are unrestricted. -/
+theorem matched {R : Meaning φ.install} (x : Reconstruction.Whole.BatchTree φ t fs (Reconstruction.eraseBuild b))
+    (h : x.Matches (withInputLaw A R P)) : Justified A R b P := by
+  intro a ha
+  obtain ⟨u, ok, law⟩ := Proofs.sites _ b.files ((Reconstruction.Whole.build_ready_iff b).mpr ⟨x, h⟩) a ha
+  exact ⟨u, ok, site_admitted a ha u law⟩
+
+/-- A fresh key omitted by the equation compiler has no original saved definition. -/
+theorem no_body {k} (e : Extension w z) (free : w.lookup k = none)
+    (absent : k ∉ (Development.Target.hol.equations e).map Prod.fst) : z.bodyAt k = none :=
+  Proofs.no_body e free absent
 
 theorem fresh_at (k : Key) : ReferenceAt freshReference k := Proofs.fresh_at k
 
@@ -71,6 +113,20 @@ theorem opaque_value {k sc} (ref : ReferenceAt P k) (e : Extension w z) (C : Dev
 open Library.Structural
 variable {g : Datatype.Adapter.Prepared}
 
+/-- Transport all declared constructor equations to each candidate on the
+prepared carriers. No preceding term needs to retain its runtime value. -/
+theorem named_datatype (x : Reconstruction.Whole.Installation (Reconstruction.Whole.Datatypes.contract g) f s d p)
+    (certificate : Reconstruction.Whole.Datatypes.law g x) (has : installs f = true)
+    (named : ∀ ds (a : Datatype.Adapter.Assigned g s ds), d.val = .types ds → p = a.pub → namedConstructors w v a) :
+    inputLaw freshReference (datatypeMeaning g) x :=
+  Proofs.named_datatype x certificate has named
+
+/-- Pinning an actual batch also transports sized and indexed families. -/
+theorem pinned_datatype (x : Reconstruction.Whole.Installation (Reconstruction.Whole.Datatypes.contract g) f s d p)
+    (certificate : Reconstruction.Whole.Datatypes.law g x) (has : installs f = true) :
+    inputLaw pinned (datatypeMeaning g) x :=
+  Proofs.pinned_datatype x certificate has
+
 /-- Use the header and exact allocated layout from Linked.descriptionAt.
 The absence test excludes a definition with a coincident runtime value. -/
 theorem description_covered (a : Site z) (spec : Description.Specifies a.scope a.decl.val)
@@ -81,6 +137,15 @@ theorem description_covered (a : Site z) (spec : Description.Specifies a.scope a
 
 theorem description_valid (ref : ReferenceAt P Description.key) : Meaning.Valid (descriptionMeaning g) P :=
   fun x => Proofs.description_law ref x
+
+/-- The canonical final symbol denotes mathematical description
+at every assignment, even beyond later definitions and installations. -/
+theorem description_at (a : Site b.world) (ha : a ∈ sites b.files) (ref : ReferenceAt P Description.key)
+    (ok : Covered (description g) a.install.extension a.scope a.decl a.pub)
+    C (N : (linked b P C).Model) : Description.AtPlan g (interpreted b.world N.val) := by
+  obtain ⟨x⟩ := (Reconstruction.Whole.covered_iff _).mp ok
+  obtain ⟨old, layout, h, c, hc, eq⟩ := site_admitted a ha x (description_valid ref x) C N
+  exact ⟨old, layout, h, _, a.suffix.lookup hc, eq⟩
 
 /-- Reflect the saved catalogue template along the actual suffix. -/
 theorem wrapper_covered {ss k} {d : CrossTarget.Spine t ss} (b : Catalogue d k)

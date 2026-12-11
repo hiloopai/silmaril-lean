@@ -31,7 +31,7 @@ public theorem wrapper_law (x : Reconstruction.Whole.Installation wrappers f s d
   let _ := N.types
   have h := template P f C b.old b.found b.op.body b.imports b.syntaxEq hn _ rfl
   erw [Denotation.Proofs.body_slot] at h
-  rw [h]; rfl
+  exact ⟨h, by rw [h]; rfl⟩
 
 private theorem local_key (a : Site z) {k : Key} (pub : k ∈ a.pub.values.map a.scope.key)
     {sc : Scheme} {c : z.frag.Const sc} (found : z.lookup k = some ⟨sc, c⟩) :

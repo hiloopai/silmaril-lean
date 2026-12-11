@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Matching
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
 public import Silmaril.Logic.Lem.Standard.Denotation.Source.Thms
 
 /-! # Whole Lem installations and policies on their fresh symbols -/
@@ -30,6 +30,12 @@ def ReferenceAt (P : InstallPolicy) (k : Key) : Prop :=
   ∀ {u} (p : Primitives u) {s} (x : p.frag.Const s), p.names k = some ⟨s, x⟩ →
     ∀ M a, join M a ∈ (P p).admitted → u.types = M.types ∧ HEq (a s x) (p.reference s x)
 
+/-- A view for the existing library and datatype export predicates. Keep both
+lookup channels. Saved-body proofs refer to the designated runtime
+and are deliberately omitted when changing the interpretation. -/
+def interpreted (v : World) (N : Interpretation v.frag) : Frame :=
+  {v.frame with types := N.types, runtime := N.terms, bodyAt := fun _ => none}
+
 /-- No expression is written at this val. The header, exact Maybe
 layout and mathematical operation are obligatory. Absence of an
 original saved body distinguishes a primitive from a definition. -/
@@ -41,10 +47,7 @@ def description (g : Datatype.Adapter.Prepared) : Reconstruction.Whole.Contract 
 
 open Library.Structural in
 def descriptionMeaning (g : Datatype.Adapter.Prepared) : Meaning (description g) :=
-  fun {_ v} {_} {_ _ _} _ N =>
-    ∃ old, (findGroup g Maybe.schema).map Subtype.val = some old ∧
-      ∃ (h : (Maybe.group old).Realizes N.types) (c : v.frag.Const descriptionScheme),
-        v.lookup Description.key = some ⟨_, c⟩ ∧ N.terms _ c = Description.meaning h
+  fun {_ v} {_} {_ _ _} _ N => Description.AtPlan g (interpreted v N)
 
 /-- Lexical form of a catalogue certificate. Exact syntax is checked
 before the next declaration, including the incoming symbol identity. -/
@@ -64,8 +67,8 @@ def wrappers : Reconstruction.Whole.Contract := fun f s d pub _ => Nonempty (Wra
 The equivalence also detects an incorrect incoming assignment. -/
 def wrapperMeaning : Meaning wrappers :=
   fun {_ _} {f} {s d p} _ N => ∀ b : Wrapper f s d p,
-    HEq (N.terms _ b.sym) (b.op.meaning N.types) ↔
-      HEq ((N.reduct f.hom).terms _ (b.imports _ (catalogueSlot b.op))) (b.op.meaning N.types)
+    let slot := (N.reduct f.hom).terms _ (b.imports _ (catalogueSlot b.op))
+    N.terms _ b.sym = slot ∧ (HEq (N.terms _ b.sym) (b.op.meaning N.types) ↔ HEq slot (b.op.meaning N.types))
 
 /-- All contracts that authorize this plan must agree with the same
 model and the same operand trees. At least one applies by construction. -/
@@ -78,6 +81,12 @@ def Meaning.union {C D : Reconstruction.Whole.Contract} (l : Meaning C) (r : Mea
 def Meaning.Valid {C : Reconstruction.Whole.Contract} (R : Meaning C) (P : InstallPolicy) : Prop :=
   ∀ {w v} {f : Extension w v} {s d p} (i : Reconstruction.Whole.Installation C f s d p), inputLaw P R i
 
+/-- Preserve the expression reader and conjoin both installation
+checks on the very same plan and operand trees. -/
+def withInputLaw {φ : Reconstruction.Whole.Profile} (A : Reconstruction.Whole.Alignment φ)
+    (R : Meaning φ.install) (P : InstallPolicy) : Reconstruction.Whole.Alignment φ :=
+  { A with install := fun i => A.install i ∧ inputLaw P R i }
+
 /-- One choice of operand trees per scheduled installation works for
 every initial contract and every admitted final interpretation. -/
 def Justified {φ : Reconstruction.Whole.Profile} (A : Reconstruction.Whole.Alignment φ) (R : Meaning φ.install)
@@ -85,5 +94,21 @@ def Justified {φ : Reconstruction.Whole.Profile} (A : Reconstruction.Whole.Alig
   ∀ a ∈ CrossTarget.Scheduled.sites b.files,
     ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub,
       A.install x ∧ ∀ C (N : (linked b P C).Model), R x (N.val.reduct a.suffix.hom)
+
+/-- Keep the Whole datatype contract. Test its constructor laws in
+the candidate, using exactly the original scope and declaration. -/
+def datatypeMeaning (g : Datatype.Adapter.Prepared) : Meaning (Reconstruction.Whole.Datatypes.contract g) :=
+  fun {w v} {_} {s d p} _ N => Datatype.Adapter.Declaration g w.frame s d p (interpreted v N)
+
+/-- Keys for an unsized group must come from this job and cannot be
+defined wrappers. A sized or indexed family needs a separate law for
+its full operator inclusion. -/
+def namedConstructors {g s ds} (w v : World) : Datatype.Adapter.Assigned g s ds → Prop
+  | .regular a =>
+    let S := Datatype.Adapter.schema a.batch
+    S.header.lengths = 0 ∧ ∀ i c x, (S.group.body i).constructorName c = some x →
+      let k := S.header.modulePath ++ [x]
+      w.lookup k = none ∧ v.bodyAt k = none
+  | .indexed _ => False
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole

@@ -23,6 +23,15 @@ public theorem input_iff :
     let C : Development.Contract w.frag := ⟨Set.univ, ∅⟩
     exact all C _ ((permitted_iff P f C I).mp ⟨⟨Set.mem_univ _, fun _ he => he.elim⟩, h⟩)
 
+public theorem pinned_input_iff (has : installs f = true) : inputLaw pinned R i ↔ R i (runtime v) := by
+  rw [input_iff]
+  constructor
+  · intro law
+    exact law (Development.fixed w) _ ((runtime_admitted f (Development.fixed w)).mpr ⟨rfl, fun _ h => h.elim⟩)
+  · intro law C N hn
+    rw [((installed_models f C has N).mp hn).2]
+    exact law
+
 public theorem site_inputs {e : Extension w z} {a : Site z} {pre : Extension w a.before}
     (cut : Cut e pre a.through) (C : Development.Contract w.frag) (I : Interpretation (Imports a.install.extension)) :
     (∃ N ∈ (follow P e C).admitted, (N.reduct a.suffix.hom).reduct (includeImports a.install.extension) = I) ↔
@@ -42,6 +51,30 @@ public theorem site_inputs {e : Extension w z} {a : Site z} {pre : Extension w a
     exact ⟨N, h, by rw [eq, (restore_free f I).2]⟩
 
 variable {φ : Reconstruction.Whole.Profile} (A : Alignment φ) {js : List Job}
+
+private theorem ready_code (b : Code w js v) (tail : Extension v z)
+    (only : js.all (· matches .install ..))
+    (h : ∀ a ∈ codeSites tail b,
+      ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub, A.install x) :
+    Ready A (Reconstruction.eraseCode b) := by
+  induction b with
+  | done => exact fun i => i.elim0
+  | defn | claim => cases only
+  | install i ok rest ih =>
+    have more := ih tail only (fun a ha => h a (List.mem_cons_of_mem _ ha))
+    exact Fin.cases (h _ (List.mem_cons_self ..)) more
+
+public theorem ready_installations {t reg out fs} (b : Files t reg w fs out z)
+    (only : b.jobs.all (· matches .install ..))
+    (h : ∀ a ∈ CrossTarget.Scheduled.sites b,
+      ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub, A.install x) :
+    ChainReady A (Reconstruction.eraseFiles b) := by
+  induction b with
+  | nil => trivial
+  | cons file tail ih =>
+    rw [Files.jobs, List.all_append, Bool.and_eq_true] at only
+    exact ⟨ready_code A file.code tail.extension only.1 (fun a ha => h a (List.mem_append_left _ ha)),
+      ih only.2 (fun a ha => h a (List.mem_append_right _ ha))⟩
 
 private theorem code (b : Code w js v) (tail : Extension v z) (h : Ready A (Reconstruction.eraseCode b))
     (a : Site z) (ha : a ∈ codeSites tail b) :
