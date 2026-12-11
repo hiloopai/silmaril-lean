@@ -26,9 +26,13 @@ theorem Law.countable_eq_iff {f : Val δ Op.countable.type} (ok : Law h δ .coun
     (s : Val δ set) : f s = true ↔ Set.Countable {x | members h δ elt s x = true} :=
   (ok s).trans (countableOn_iff _)
 
+theorem minimal_pred_eq_iff {A : Type} {s u : A → Bool} {r : A × A → Bool}
+    (ok : ∀ x, u x = true ↔ Minimal s r x) : u = s ↔ DiagonalOn s r :=
+  Proofs.minimal_pred_eq_iff ok
+
 theorem Law.minimal_eq_iff {f : Val δ Op.minimal.type} (ok : Law h δ .minimal f)
     (s : Val δ set) (r : Val δ rel) :
     f s r = s ↔ DiagonalOn (members h δ elt s) (members h δ (elt.prod elt) r) :=
-  Proofs.minimal_eq_iff ok s r
+  ((members h δ elt).injective.eq_iff).symm.trans (minimal_pred_eq_iff (ok s r))
 
 end Silmaril.Logic.Lem.Directives.Cmm

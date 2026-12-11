@@ -58,16 +58,14 @@ theorem countableOn_iff {A : Type} (s : A → Bool) : CountableOn s ↔ Set.Coun
   refine exists_congr fun _ => ?_
   exact ⟨fun h x hx y hy => h x y hx hy, fun h x y hx hy => h hx hy⟩
 
-theorem minimal_eq_iff {δ : TyEnv 1} {h : Sets.Realizes D} {f : Val δ Op.minimal.type}
-    (ok : Law h δ .minimal f) (s : Val δ set) (r : Val δ rel) :
-    f s r = s ↔ DiagonalOn (members h δ elt s) (members h δ (elt.prod elt) r) := by
+theorem minimal_pred_eq_iff {A : Type} {s u : A → Bool} {r : A × A → Bool}
+    (ok : ∀ x, u x = true ↔ Minimal s r x) : u = s ↔ DiagonalOn s r := by
   constructor
   · intro e x y hx hy edge
-    exact ((ok s r x).mp (by rw [e]; exact hx)).2 y hy edge
+    exact ((ok x).mp (by rw [e]; exact hx)).2 y hy edge
   · intro diagonal
-    apply (members h δ elt).injective
     funext x
     apply Bool.eq_iff_iff.mpr
-    exact (ok s r x).trans ⟨And.left, fun hx => ⟨hx, fun y => diagonal x y hx⟩⟩
+    exact (ok x).trans ⟨And.left, fun hx => ⟨hx, fun y => diagonal x y hx⟩⟩
 
 end Silmaril.Logic.Lem.Directives.Cmm.Proofs

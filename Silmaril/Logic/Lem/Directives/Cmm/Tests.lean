@@ -1,35 +1,54 @@
 module
 
-import Silmaril.Logic.Lem.Directives.Cmm.Adapter
-import Silmaril.Logic.Lem.Directives.Cmm.Thms
+import all Silmaril.Logic.Lem.Directives.Cmm.Examples
 import all Silmaril.Logic.Lem.Shallow.Standard
-import all Silmaril.Logic.Lem.Standard.Carriers
-
-/-! The relevant declarations of rems-project/lem 3802cb04, examples/cpp/cmm.lem:147–153.
-The original notice is in NOTICES/Lem/LICENSE. -/
+meta import Silmaril.Logic.Lem.Directives.Cmm.Linked
+meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Lem.Directives.Cmm.Tests
-open Core Elaboration Shallow
+open Elaboration Shallow
 set_option maxRecDepth 65536
 
-private def src := lem_files% ["cmm.lem" => "val countable : forall 'a. set 'a -> bool
-let {ocaml; coq; isabelle; tex} countable s = true
-declare hol target_rep function countable = `countable`
+-- Neither the opt-in by itself nor the quantifier by itself is enough.
+private def p := (success (Standard.prepare .hol Examples.src.val) (by lem_rfl)).val
 
-val minimal_elements: forall 'a. set 'a -> set ('a * 'a) -> set 'a
-let {ocaml; coq; isabelle; tex} minimal_elements s r = s
-declare hol target_rep function minimal_elements = `minimal_elements`
-", "use.lem" => "import Cmm
-val test : forall 'a. set 'a -> bool
-let test s = Cmm.countable s
-val select : forall 'a. set 'a -> set ('a * 'a) -> set 'a
-let select s r = Cmm.minimal_elements s r"]
+example : !(linkFilesWith _ _ (adapter p).hooks Examples.src.val).isOk := by lem_rfl
+example : !(Standard.linkFiles .hol Examples.src.val (some Standard.fullPredicates)).isOk := by lem_rfl
+example : (Examples.hol.files.jobs.filter Standard.foreignSite).length = 2 := by lem_rfl
+example : (Examples.isa.files.jobs.filter Standard.foreignSite).length = 0 := by lem_rfl
 
-noncomputable section
+private def changed := lem_files% ["cmm.lem" =>
+  "val countable : forall 'a. set 'a -> bool
+   let {isabelle} countable s = false
+   declare hol target_rep function countable = `countable`"]
 
-private def prep := (success (Standard.prepare .hol src.val (some Standard.fullPredicates)) (by lem_rfl)).val
-private def hol := (success (linkFilesWith _ _ (adapter prep).hooks src.val) (by lem_rfl)).val
-private def isa := (src.standard .isabelle (by lem_rfl)).development
+private def isa := changed.standard .isabelle (by lem_rfl)
 
-end
+example : (checkIsabelle? isa.development .countable).isNone := by lem_rfl
+
+-- Rejection by the site checker precedes any demand for quantifiers.
+private def refuses (ty text : String) : Bool :=
+  let src := "val countable : " ++ ty ++ "\ndeclare hol target_rep function countable " ++ text
+  match (parseSources [("cmm.lem", src)]).bind fun fs =>
+      (Standard.prepare .hol fs).bind fun plan =>
+        (linkFilesWith _ _ (adapter plan).hooks fs).map fun _ => () with
+  | .ok _ => false
+  | .error err => err.message.contains "invalid Cmm HOL4 representation"
+
+#guard refuses "forall 'a. set 'a -> bool" "= `minimal_elements`"
+#guard refuses "forall 'a. set 'a -> bool" "s = `countable` s"
+#guard refuses "set bool -> bool" "= `countable`"
+#guard refuses "forall 'a. 'a -> bool" "= `countable`"
+
+-- A loop is allowed. An outside predecessor cannot remove a member.
+example : Minimal (fun x : Bool => x) (fun _ => true) true := ⟨rfl, fun _ h _ => h.symm⟩
+
+run_elab do
+  for decl in [``body_law, ``hooks, ``HOLSite.origin, ``Equation.same, ``agrees_of_identifiers,
+      ``countable_agrees_iff, ``minimal_agrees_iff, ``Examples.changed_countability,
+      ``Examples.changed_minimal, ``Examples.use_eq] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{decl} depends on {ax}"
+
 end Silmaril.Logic.Lem.Directives.Cmm.Tests
