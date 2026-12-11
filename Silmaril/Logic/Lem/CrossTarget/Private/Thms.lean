@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.CrossTarget.Private.Check
+public import Silmaril.Logic.Lem.Directives.Inactive.Check
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
@@ -45,7 +45,7 @@ variable (h : Spine .hol ss) (i : Spine .isabelle ss)
 theorem inputs_eq : h.source.inputs = i.source.inputs :=
   Except.ok.inj (h.source.parsed.symm.trans i.source.parsed)
 
-/-- Different reasons that account for an ordinary body. No inactive
+/-- Different reasons that account for an ordinary or inline body. No inactive
 recursive group is discharged by checking its members independently. -/
 def Accounted : Key × Surface.Decl → Prop
   | (k, ⟨l, .value (.plain ts b)⟩) =>
@@ -54,6 +54,8 @@ def Accounted : Key × Surface.Decl → Prop
         (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
           (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)))
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
+  | (k, ⟨l, .value (.inline ts b)⟩) =>
+    selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.Pair h i k l ts b)
   | _ => True
 
 def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
@@ -80,7 +82,11 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
   | (_, ⟨l, .value (.recursive ts _)⟩) =>
     if a : selected .hol ts ∨ selected .isabelle ts then .ok ⟨a⟩
     else reject l "excluded recursive group"
-  | (_, ⟨_, .value (.inline ..)⟩) | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
+  | (k, ⟨l, .value (.inline ts b)⟩) =>
+    if a : selected .hol ts then .ok ⟨.inl a⟩
+    else if a : selected .isabelle ts then .ok ⟨.inr (.inl a)⟩
+    else (Directives.Inactive.checkPair h i k l ts b).map fun p => ⟨.inr (.inr ⟨p⟩)⟩
+  | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
   | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
   | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
   | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩)
@@ -109,6 +115,14 @@ theorem Strict.excluded {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l
     ∃ n rhs, bindingRhs b = some (n, rhs) ∧
       (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
         (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs))) := by
+  simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
+
+/-- An inline skipped by both links has the same subject and qualified
+scheme, with its original RHS checked separately on each spine. -/
+theorem Strict.excludedInline {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l ts b}
+    (ok : Strict h i manual) (src : (k, ⟨l, .value (.inline ts b)⟩) ∈ declarations h.source.inputs)
+    (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
+    Nonempty (Directives.Inactive.Pair h i k l ts b) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
 
 end Spine
