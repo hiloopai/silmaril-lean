@@ -12,6 +12,50 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
 
+section
+variable {a b : Ty ps.length}
+
+/-- A demand for a name bound by this row must come from a projection
+through that row. A missing hint cannot reveal an older spelling. -/
+theorem demand_origin {p g names outer y} {hints : Option (Hints w ns ps p g)}
+    (bound : y ∈ names) (h : Shape.Demand.shadow names outer hints y = some k) :
+    Projects w ns ps p g y k := by
+  rw [Shape.Demand.shadow, ite_eq_left bound, Option.map_eq_some_iff] at h
+  obtain ⟨u, _, rfl⟩ := h
+  exact u.property
+
+/-- Selection requires a nonempty set of lexical uses agreeing on
+exactly one valid grouping at the given carrier. -/
+theorem demand_iff (fuel : Nat) (key : TupleShape.Key a) :
+    Shape.Demand.domain w ns ps ls δ fuel a rows = some key ↔
+      key.val ∈ Shape.Demand.requirements w ns ps ls δ fuel rows ∧
+      ∀ u ∈ Shape.Demand.requirements w ns ps ls δ fuel rows, u = key.val :=
+  Proofs.agree_iff _ key
+
+/-- At an ambiguous carrier, both routes through the ordinary argument
+checker require the grouped arrow to use the key of the nearest local.
+This also applies when the result of the call is uniquely grouped. -/
+theorem local_argument {hook : GroupExpressionHook w} {fuel f s p} {i : Fin ls.length}
+    {fn : Checked w ns ps ls Γ f.val (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (bare : p.rest = []) (shadow : ls.finIdxOf? p.root.val = some i)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ f ⟨s, .ident p⟩ fn previous = .ok arg) :
+    ∃ k r, δ i = some k ∧ ¬ TupleShape.clear k.val ∧ TupleShape.lower k.val = a ∧
+      Shape.Grouping w ns ps ls Γ δ f.val (.arr k.val r) :=
+  Proofs.local_argument amb bare shadow ok
+
+/-- For two bare locals such as a projected function and an outer
+parameter, the actual keys in both lexical slots must agree on the
+domain. The carrier alone cannot discharge this check. -/
+theorem local_call {hook : GroupExpressionHook w} {fuel s t f x} {i j : Fin ls.length}
+    {fn : Checked w ns ps ls Γ (.ident ⟨f, []⟩) (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (callee : ls.finIdxOf? f.val = some i) (user : ls.finIdxOf? x.val = some j)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ
+      ⟨s, .ident ⟨f, []⟩⟩ ⟨t, .ident ⟨x, []⟩⟩ fn previous = .ok arg) :
+    ∃ key dom r, δ i = some key ∧ δ j = some dom ∧ key.val = .arr dom.val r ∧ TupleShape.lower dom.val = a :=
+  Proofs.local_call amb callee user ok
+
+end
+
 /-- After any number of later files, every unshadowed spelling that
 resolves to this identity has exactly the grouped instances of the
 original export. Plain Core equality cannot move a tuple boundary. -/

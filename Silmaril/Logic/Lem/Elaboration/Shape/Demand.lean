@@ -30,6 +30,12 @@ variable {n : Nat}
 /-- The absence of a key for a local must not expose an older binding. -/
 abbrev Known (n : Nat) := String → Option (Ty n)
 
+/-- Shadow all the new names. Only a projection from this row
+can supply the key of a newly bound function. -/
+def shadow {w ns ps p g} (names : List String) (known : Known ps.length)
+    (hints : Option (Pattern.Linker.Keys.Hints w ns ps p g)) : Known ps.length :=
+  fun y => if y ∈ names then (hints.bind (· y)).map Subtype.val else known y
+
 def global (w : World) (ns : Namespace) (k : Key) : Option (Ty n) := do
   let ⟨⟨0, a⟩, _⟩ ← w.lookup k | none
   let f ← sourceScheme w ns k ⟨0, a⟩
@@ -95,11 +101,8 @@ def uses (w : World) (ns : Namespace) (ps : List String) (x : String) :
         let names := armNames w ns ls p
         if names.contains x then [] else
           let g := item <|> input w ns ps ls fuel p
-          let hints := g.bind fun k =>
-            (Pattern.Linker.Keys.readWith true w ns ps (armBinder w ns ls) fuel p (some k)).toOption.map
-              fun keys y => (keys y).map Subtype.val
-          let localKey := fun y => if names.contains y then hints.bind (· y) else known y
-          go (names ++ ls) localKey rhs.val
+          let hints := (Pattern.Linker.Keys.readWith true w ns ps (armBinder w ns ls) fuel p g).toOption
+          go (names ++ ls) (shadow names known hints) rhs.val
     | .lambda (p :: qs) e => go ls known (.cases none [(p, curry qs e)])
     | .letIn b e =>
       let (p, rhs) := localRow ns b
@@ -123,12 +126,10 @@ def agree (a : Ty n) (ks : List (Ty n)) :
       some ⟨⟨k, h.1, h.2.1⟩, List.mem_cons_self, fun u m => (List.mem_cons.mp m).elim id (h.2.2 u)⟩
     else none
 
-/-- Only bare parameters may acquire a missing grouping at a use.
-The resulting key must still pass the ordinary arm and body checks. -/
-def domain (w : World) (ns : Namespace) (ps ls : List String) {Γ : Core.Ctx ps.length ls.length}
-    (δ : Locals Γ) (fuel : Nat) (a : Ty ps.length) (rows : List (Surface.Pattern × Surface.Expr)) :
-    Option (TupleShape.Key a) :=
-  let ks := rows.flatMap fun (p, rhs) =>
+/-- Collect uses in every row which binds its argument to a bare name. -/
+def requirements (w : World) (ns : Namespace) (ps ls : List String) {Γ : Core.Ctx ps.length ls.length}
+    (δ : Locals Γ) (fuel : Nat) (rows : List (Surface.Pattern × Surface.Expr)) : List (Ty ps.length) :=
+  rows.flatMap fun (p, rhs) =>
     match simple p with
     | some (x, none) =>
       if armBinder w ns ls x then
@@ -137,7 +138,13 @@ def domain (w : World) (ns : Namespace) (ps ls : List String) {Γ : Core.Ctx ps.
         uses w ns ps x.val fuel (x.val :: ls) known rhs.val
       else []
     | _ => []
-  (agree a ks).map Subtype.val
+
+/-- Only bare parameters may acquire a missing grouping at a use.
+The resulting key must still pass the ordinary arm and body checks. -/
+def domain (w : World) (ns : Namespace) (ps ls : List String) {Γ : Core.Ctx ps.length ls.length}
+    (δ : Locals Γ) (fuel : Nat) (a : Ty ps.length) (rows : List (Surface.Pattern × Surface.Expr)) :
+    Option (TupleShape.Key a) :=
+  (agree a (requirements w ns ps ls δ fuel rows)).map Subtype.val
 
 end Demand
 end Silmaril.Logic.Lem.Elaboration.Shape
