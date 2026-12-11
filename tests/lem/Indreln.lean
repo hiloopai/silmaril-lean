@@ -13,6 +13,12 @@ meta import Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Schedule.Thms
 
 open Silmaril.Logic.Lem Indreln Indreln.Examples Indreln.Examples.Arithmetic
 
+-- The actual Standard hooks agree on all jobs whenever a full supply is present.
+example {t} (p : Standard.Prepared t) (h : p.predicates?.isSome) : p.hooks = p.logicalHooks := by
+  obtain ⟨Q, hq⟩ := Option.isSome_iff_exists.mp h
+  unfold Standard.Prepared.hooks Standard.Prepared.adapter Standard.Prepared.logicalHooks
+  rw [hq, Source.Adapter.withPredicates_some]
+
 private def rows (t : Surface.Target) (text : String) : Elaboration.Check (Bool → List Bool) :=
   (Standard.linkSources t [("plain.lem", text)]).bind fun d => do
     let w := d.development.world

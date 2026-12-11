@@ -152,7 +152,9 @@ With a supply proven equal to `Compile.quantifierModel`, it first tries
 execution and can retain predicate-only groups symbolically.
 `fullModel_least` proves equality with the least predicates.
 `installWithFull_eq` proves equality of the whole result with
-`logicalInstall`, including every error. In particular a request
+`logicalInstall`, including every error. `withPredicates_some`
+lifts the equality to the adapter and hence the combined Standard hooks.
+A request
 for a function, checker or witness still requires a complete program.
 Use `Standard.mathematical t` for logical linking. Never evaluate
 a symbolic predicate or a claim depending on it in an interpreter.

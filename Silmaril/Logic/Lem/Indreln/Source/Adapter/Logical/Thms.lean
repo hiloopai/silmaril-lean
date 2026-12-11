@@ -56,4 +56,9 @@ theorem installWithFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Include
     installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub :=
   Proofs.installWithFull_eq Q hp hr realize
 
+/-- The entire adapter agrees, including its contribution to combined hooks. -/
+theorem withPredicates_some (t : Surface.Target) (D : Core.TypeModel) (realize : Realizer D) (Q : Full D) :
+    withPredicates t D realize (some Q) = logical t D realize := by
+  simp only [withPredicates, installWithFull_eq]; rfl
+
 end Silmaril.Logic.Lem.Indreln.Source.Adapter

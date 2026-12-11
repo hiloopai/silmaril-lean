@@ -143,8 +143,9 @@ private def laterSource := "import A
     rows : input -> output -> list W]
   ext : forall n y z. Alias.P n y && Alias.P n z ==> Q n z"
 
-private def crossBlock (t : Surface.Target) : Check Bool :=
-  (Standard.linkSources t [("a.lem", earlierSource), ("b.lem", laterSource)]).bind fun d => do
+private def crossBlock (t : Surface.Target) (restrict : Bool) : Check Bool :=
+  let earlier := if restrict then earlierSource.replace "true ==> P n y" "y ==> P n y" else earlierSource
+  (Standard.linkSources t [("a.lem", earlier), ("b.lem", laterSource)]).bind fun d => do
     let w := d.development.world
     let wit := named ["B"] "W" (n := 0)
     let pair := Core.Ty.prod .nat .bool (n := 0)
@@ -155,11 +156,13 @@ private def crossBlock (t : Surface.Target) : Check Bool :=
     let R : Results w.types := d.development.files.extension.types_eq.symm ▸ r
     let checkRow : _ → Option (Nat × Bool) := fun x => (R.maybeAt Fin.elim0 pair).symm (verify x)
     let xs := rows (12345 : Nat)
-    return (xs.map fun (y, _) => y) == [false, true, false, true] &&
+    let expected := if restrict then [true] else [false, true, false, true]
+    return (xs.map fun (y, _) => y) == expected &&
       xs.all (fun (z, v) => checkRow v == some (12345, z)) &&
-      checkRow (ctor (9 : Nat) true false) == some (9, false)
+      checkRow (ctor (9 : Nat) true false) == (if restrict then none else some (9, false))
 
-#guard [Surface.Target.hol, .isabelle].all fun t => (crossBlock t).toOption == some true
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  [false, true].all fun b => (crossBlock t b).toOption == some true
 
 -- Exhaustive inversion over a Boolean local even when the head erases
 -- information. No fictitious injectivity of the earlier function.
