@@ -355,19 +355,36 @@ and check both outcomes at arbitrary type assignments. They also
 check an overlapping function and an explicit match under both
 selections. Permission for parameters alone declines both other forms.
 
-[Completion.Scoped.reader][point-whole] adds these permissions to a
-whole-source reader. Its first choice is the combined Standard reader.
-A completion must match the source filename in the parsed operands. A
-refutable `do` needs an explicit inclusion of the result point in the
-incoming basis. `pointBasis_reference` and `symbol_value` identify that
-primitive before and after linking. `Scoped.licensed` and
-`Scoped.realizes` cover both kinds of expression nodes in the same
-tree. The supplied installation reader is unchanged.
+The [checkpoint reader][read-positive] passes only the test filename
+to [`Completion.Listed.reader`][point-listed]. The ordinary
+guarded reader still has first choice. For an optional reading,
+`Listed.Tag.permitted` identifies the issuing filename and checks
+both endpoints of each operand span in `Listed.spans`. This includes
+every pattern and body in a match, the parameters and body of a
+lambda, and the module path, bindings and result of a do block.
+For a recursive installation, `clausePermit_iff` grants the
+parameter rule exactly when the original grant succeeds and the
+same location check passes. These checks use the parser's logical
+filenames, which line directives can change.
 
-[Tests in both selections][point-whole-tests] remove the grant, give
-the wrong filename and install two distinct symbols for the same
-point. Only the symbol actually used by the compiled `do` is accepted.
+A refutable `do` also needs an explicit inclusion of the result
+point in the incoming basis. [`pointBasis_reference` and
+`symbol_value`][point-whole] identify that primitive before and
+after linking. `Listed.licensed` and `Listed.realizes` cover
+ordinary and optional expression nodes in the same tree.
 
+The [checkpoint regression][boundary] moves the closing parenthesis
+of a refutable parameter to a different file by line directive,
+then restores the original filename for the body. Both an ordinary
+definition and a recursive installation still link. Both readings
+decline. Keeping the endpoints in the test restores the certificate.
+[Further tests][point-listed-tests] check a later match arm across
+imports. The [single-file tests][point-whole-tests] withhold grants
+and distinguish two symbols for the same point. Only the symbol used
+by the compiled `do` is accepted.
+
+[point-listed]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Listed.lean
+[point-listed-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/ListedTests.lean
 [point-whole]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean
 [point-whole-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/WholeTests.lean
 [point-read]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Read.lean
@@ -543,7 +560,8 @@ target interpretations on reduced numeral imports.
 Run the proof examples independently with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Completion.WholeTests \
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Completion.ListedTests \
+  +Silmaril.Logic.Lem.Pattern.Source.Completion.WholeTests \
   +Silmaril.Logic.Lem.Pattern.Source.Completion.Tests +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
   +Silmaril.Logic.Lem.Datatype.Source.Refutations.Tests +Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets \
   +Silmaril.Logic.Lem.Standard.Opaque.Examples +Silmaril.Logic.Lem.Standard.Opaque.Tests

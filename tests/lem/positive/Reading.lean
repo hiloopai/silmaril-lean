@@ -2,7 +2,7 @@ module
 
 public import tests.lem.positive.Relations
 public import Silmaril.Logic.Lem.Library.Whole.Supplied
-public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
+public import Silmaril.Logic.Lem.Pattern.Source.Completion.Listed
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Clients
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
@@ -109,6 +109,29 @@ def bundle (inc : Component p.rules r p.types) (proof : Authority p r) (hooks : 
   match extra with
   | none => B
   | some more => B.union more
+
+/-- Optional expression readings can use only operands located in the
+issuing test. The ordinary reader and all imports retain their rules. -/
+def reader (root : String) (inc : Component p.rules r p.types) (proof : Authority p r)
+    (hooks : Hooks (some r) p.types) (extra : Option (Bundle (some r) p.types))
+    (allow : Pattern.Source.Completion.Permit p.patterns r) (miss : Option (Pattern.Source.Completion.Point p r)) :=
+  let B := bundle p inc proof hooks extra
+  Pattern.Source.Completion.Listed.reader p inc [root] B.install hooks allow miss
+
+open Pattern.Source.Completion in
+/-- Recursive installations have a separate operand reader. Give it
+only the parameter permission, with the same location check. -/
+def clausePermit (root : String) {base} (h : (Pattern.Partial.Parameter.rules p.patterns base).Included r) :
+    Permit p.patterns r :=
+  fun e => if Listed.Located e root then parameter h e else none
+
+open Pattern.Source.Completion in
+theorem clausePermit_iff (root : String) {base} (h : (Pattern.Partial.Parameter.rules p.patterns base).Included r)
+    (e : Surface.ExprNode) :
+    (clausePermit p root h e).isSome ↔ Listed.Located e root ∧ (parameter h e).isSome := by
+  by_cases ok : Listed.Located e root
+  · rw [clausePermit, ite_eq_left ok, and_iff_right ok]
+  · simp [clausePermit, ok]
 
 def partialReader :=
   let inc := Out10.standard p

@@ -330,7 +330,7 @@ def driver_environment(work, *, coverage=False, ppc=False):
             "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered")
         modules.extend(["library/words/Logical", "standard/Supplements", "standard/Report"])
     if coverage:
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Source.Completion.Whole",
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Source.Completion.Listed",
             "+Silmaril.Logic.Lem.Numeric.Source.Whole.Clients", "+Silmaril.Logic.Lem.Library.Whole.Supplied",
             "+Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Read",
             "+Silmaril.Logic.Lem.Recursion.Clauses.Written.Read",

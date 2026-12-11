@@ -187,8 +187,7 @@ private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sou
   | .ok b =>
     let result := outcome root (.ok b.development) false
     if !(root.startsWith "tests/") then result else
-    let B := Tests.Positive.bundle p inc auth hooks extra
-    let R := Pattern.Source.Completion.Scoped.reader p inc root B.install hooks allow miss
+    let R := Tests.Positive.reader p root inc auth hooks extra allow miss
     let data := result.mergeObj (Tests.Positive.report root R b.development)
     if root == "tests/backends/pats3.lem" then
       data.mergeObj (.mkObj [("offsetSamples", toJson (offsetSamples p b.development))])
@@ -224,7 +223,7 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
       (Component.refl (D := p.types) _).rules
     let std := inc.trans (combined.trans functions)
     let hooks := atRoot root (base _ (combined.trans functions)) allRows.hooks
-    let recs := Recursion.Clauses.Written.bundle p std hooks (Pattern.Source.Completion.parameter functions.rules)
+    let recs := Recursion.Clauses.Written.bundle p std hooks (Tests.Positive.clausePermit p root functions.rules)
     let imported := (lib.lift (combined.trans functions) lib.pick).bundle
     reportLink p root ss std ⟨auth.back, auth.desc⟩ hooks
       (some (imported.union (Tests.Positive.inFile root recs))) (allow := grant)
