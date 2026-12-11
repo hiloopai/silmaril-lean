@@ -408,6 +408,112 @@ files. The HOL selection has seven and Isabelle has three, including
 [inline-replay]: ../../../tests/lem/inactive_inlines.py
 [strict-inline]: ../../../Silmaril/Logic/Lem/CrossTarget/Private/Thms.lean
 
+## Function representations excluded from a link
+
+The [manual][term-manual] allows a replacement to supply fewer
+arguments than the function takes. The [pinned checker][term-source]
+peels off their types in order and checks the RHS at the residual type.
+It rejects unsatisfied class constraints even if the subject declares
+those constraints. For example, given a method `tag : 'a -> bool` of
+`Tag 'a` and a function `f : forall 'a. Tag 'a => 'a -> bool`,
+`declare coq target_rep function f x = tag x` needs an instance.
+`f x = true` needs none. Both declarations would otherwise disappear
+from a comparison of the two prover job lists.
+
+In [`Directives.Inactive.Replacement`][rep-check], use
+`checkReplacements (.standard linked)` for a single selection or
+`check` for the original path, span and replacement operands.
+`Spine.checkStrict` requires a pair when both selections skip a
+quotation-free term replacement. `Strict.excludedReplacement` recovers
+either the pair or the exact outstanding foreign occurrence. The pair
+agrees on canonical key, qualified scheme, lexical resolution and earlier
+ordered factories. `Pair.factories` recovers a common `Factories.Table`
+for both replacements and inlines. It makes no claim of equal meanings.
+
+- `Body.template` witnesses the existing `Linker.TemplateAt` rule on
+  the requested target. The subject must resolve at the declaration,
+  including qualified imports and ASCII aliases. Formal variables are
+  distinct, the slot must be unlocked and the arity bound counts only
+  ordinary arguments.
+- Use `site.atSource` with occurrence membership as for inlines.
+  `Body.prior` and `finalType` check the earlier and final profiles.
+  A type-only subject uses the original class information and remains
+  unavailable. `body.typed` witnesses lowering in the private view with
+  **no** dictionary slots. The curry operation preserves formal order
+  and any remaining function type.
+- [`outstanding inputs selections`][rep-foreign] lists excluded term
+  representations needing backend interpretation. These include infix
+  tokens, special formats and quotations anywhere in a replacement or
+  its annotations, even empty tokens. The list retains the original
+  declarations. Neither their typing nor their meaning follows from
+  strict coverage. Inspect each selected link's `foreignSites` separately.
+  An empty RHS is an availability directive.
+
+### Meaning at a use
+
+[`Body.eval_dictionaries`][rep-laws] proves that applying the lowered
+candidate to arbitrary typed dictionaries under open caller binders
+returns the value of its checked plain body. For a partial or full
+application, use `Linker.insertBody_apps_iff` with `Body.closed`.
+The necessary and sufficient condition is agreement on the particular
+type instance and supplied arguments. The checked body alone does not
+establish this condition.
+
+For a stronger sufficient condition, `Body.agreement?` compares the
+beta- and eta-expanded candidate with the earlier saved definition.
+On success, `Agrees.substitute` proves substitution preserves the
+canonical symbol in the preceding runtime extended by **any** model
+of the private imports. Failed comparison is inconclusive.
+
+### Replays and limits
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Inactive.Replacement.Tests
+python3 -B tests/lem/inactive_inlines.py --extended
+```
+
+The [small tests][rep-tests] check a parsed partial application in
+the kernel. On different Boolean operands the candidate and symbol
+return different results. On equal operands they agree. The extended
+[replay][inline-replay] compares 22 probes with the pinned compiler
+and runs the strict check on 11 unchanged files. HOL checks 18
+excluded quotation-free replacements and Isabelle checks 16.
+
+| Pinned source | Additional check |
+| --- | --- |
+| [Basic_classes.defaultCompare][rep-basic] | The Coq body returns `EQ`. Neither prover link acquires a callable symbol. |
+| [Maybe.isJust and isNothing][rep-maybe] | HOL privately checks the two Isabelle bodies. |
+| [Relation.relFromSet][rep-relation] | The TeX identity agrees with the saved definition including its two dictionary arguments. |
+| [Word][rep-word] | All 14 Coq projections differ from the corresponding prover operations. |
+
+[`Word.refute?`][rep-refute] matches the canonical key, complete
+scheme and checked plain body against a global-free projection.
+`differs32` and `differs64` give counterexamples for every bit operation
+in the existing word model. For example, complement at zero gives
+all ones, while the projection returns zero. These are theorems
+about the Core interpretations. The full-file replay executes
+proof-producing checks at the individual occurrences. It does not
+execute or certify generated Coq code.
+
+The check shares the inline cursor's lexical, self-reference and tuple
+limits. It declines numeric families and quotation-free field replacements.
+It does not collect previously skipped writes in the namespace. The
+[separate overlap audit](lem-cross-target.md#limits-and-checks) covers
+local spellings and known aliases. Excluded type substitutions, special
+format arguments and other directive kinds need their own checks.
+
+[term-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/backend_linking.md#simple-target-representations
+[term-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L2814
+[rep-check]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/Check.lean
+[rep-foreign]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/Source.lean
+[rep-laws]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/Thms.lean
+[rep-tests]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/Tests.lean
+[rep-refute]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/Word.lean
+[rep-basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L166-L175
+[rep-maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L103-L123
+[rep-relation]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L38
+[rep-word]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L520-L688
+
 ## Source type substitutions
 
 Use [`Carriers.prepare`](../../../Silmaril/Logic/Lem/Directives/Linker/Carriers/Prepare.lean)

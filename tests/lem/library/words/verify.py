@@ -143,7 +143,7 @@ def compiled_matcher(repo, tmp):
     def query(names):
         return subprocess.check_output(["lake", "-q", "--wfail", "query", "--json", *names], cwd=repo)
 
-    root = "Silmaril.Logic.Lem.Library.Word.Observations.Thms"
+    root = "Silmaril.Logic.Lem.Library.Word.Schemas.Check"
     modules = [*json.loads(query([f"+{root}:transImports"])), root]
     paths = query([f"+{name}:o.export" for name in modules]).splitlines()
     if len(paths) != len(modules):

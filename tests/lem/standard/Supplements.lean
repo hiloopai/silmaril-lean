@@ -67,4 +67,26 @@ theorem words_eq (paths : List String) : (profile .hol paths).words? = (profile 
   simp only [profile_eq, options, extras]
   split <;> split <;> split <;> rfl
 
+/-- Keep an adapter usable under larger policies, tied to the exact
+hooks of the original setup. -/
+structure Composable {t} (cfg : Setup t) where
+  adapter : Elaboration.Adapter cfg.rules cfg.prepared.types
+  exactHooks : adapter.hooks = cfg.hooks
+
+/-- Recover the adapters from the existing dispatch. No choice of
+supplement, priority, carrier, or arbitrary value is made here. -/
+def composable (add : List String) (u : Unfoldr.Supply outside)
+    (t : Surface.Target) (p : Lem.Standard.Prepared t) :
+    Composable (setup add u t p) := by
+  unfold setup
+  split
+  · split <;> split
+    · exact ⟨(Unfoldr.adapterWith u .hol _).combine (Collections.Ordered.adapter _ arb) rfl, rfl⟩
+    · exact ⟨Collections.Ordered.adapter _ arb, rfl⟩
+    · exact ⟨(Unfoldr.adapterWith u .hol _).combine (Lem.Standard.Prepared.adapter _) rfl, rfl⟩
+    · exact ⟨Lem.Standard.Prepared.adapter _, rfl⟩
+  · split
+    · exact ⟨(Unfoldr.adapterWith u t _).combine (Lem.Standard.Prepared.adapter _) rfl, rfl⟩
+    · exact ⟨Lem.Standard.Prepared.adapter _, rfl⟩
+
 end Silmaril.Logic.Lem.Tests.Supplements

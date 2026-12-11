@@ -89,12 +89,12 @@ assert b : pick false
 
 #guard (values [twins]).toOption == some [false, true]
 
-/-- A checked file that was never imported cannot supply an instance. -/
+/-- An unimported earlier file supplies an instance without opening its names. -/
 private def hidden := ("hidden.lem", "open import Basic
 instance (Eq bool) let (=) = isInequal let (<>) = isEqual end")
 
 #guard (values [basic, hidden, ("use.lem", "import Basic assert a : Basic.isEqual true true")]).toOption ==
-  some [true, true]
+  some [true, false]
 #guard (values [basic, hidden, ("use.lem", "import Hidden assert a : Basic.isEqual true true")]).toOption ==
   some [true, false]
 

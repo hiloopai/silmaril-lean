@@ -164,7 +164,7 @@ In the second case the checker reads the ordered constraints in the
 specification's own class environment. The qualified type must agree
 between selections and lower to the actual scheme both at the body
 and in each final world. The two body scopes must agree on resolution
-and on the ordered visible instance table. The original RHS supplies
+and on the ordered preceding instance table. The original RHS supplies
 a mixed class declaration premise in each private world, using just
 the declared dictionary locals and the preceding policy and hooks.
 This supports the phantom parameter of `size` and overloaded zero.
@@ -647,14 +647,16 @@ in Left and Right return true and false respectively.
 | Order after Base | Client imports | Linked answer | Replayed answer and both emitted answers |
 | --- | --- | --- | --- |
 | Left, Client, Right | Left | true | false |
-| Left, Right, Client | Left | true | false |
+| Left, Right, Client | Left | false | false |
 | Right, Left, Client | Left | true | true |
 | Left, Right, Client | Left and Right | false | false |
 
 [`Examples.hiddenInstance`][example] proves the first row's joint link,
 both observations, both replay values and the failed comparison in the
 kernel. The [differential runner][replay] separately inspects the emitted
-HOL4 and Isabelle definitions in all four cases.
+HOL4 and Isabelle definitions with `-no_dep_reorder` in all four cases.
+Both Standard selections check the same file order. Unimported
+instances already registered at the call participate in its translation.
 
 Call [`d.checkFinal name`][final-check] after joint linking to test a
 particular public spelling. It resolves the primary and invokes the
@@ -683,6 +685,25 @@ result can fail the comparison. Transitive dependencies and instance
 bodies keep their linked meanings. The check leaves the two original
 developments intact and gives no end-to-end claim about emission.
 
+For a changed factory, try [`Compound.expandedReplay? r passes keep`][expanded]
+on the individual retranslation. Only saved definitions with checked
+symbol identities and runtime equations can unfold. The keys in
+`keep` remain opaque. The returned symbol has the original lookup
+and the same value as the retranslation at its entire scheme.
+`expanded_denotes` derives the same source denotation guarantee as
+`Replay.denotes` from success of this separate check.
+`Spine.Replay.sourceValue` identifies the admitted source of the
+retranslation itself even when neither comparison succeeds.
+
+The [supplier tests][changed-supplier] vary just the result of the
+unimported Right instance. Both changes of supplier fail the original
+syntax check. One expansion confirms preservation when both return
+true. It refuses the first row of the table on both targets.
+These equations hold in the designated linked runtime.
+
+[expanded]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean
+[changed-supplier]: ../../../Silmaril/Logic/Lem/CrossTarget/Compound/Tests.lean
+
 ## Limits and checks
 
 - The [inventory][inventory] covers named ordinary, recursive and inline
@@ -699,7 +720,10 @@ developments intact and gives no end-to-end claim about emission.
   recursive groups, intervening declarations, qualified signatures,
   length parameters and ambiguous tuples. An unselected inline may remain
   when the name has an installed profile, as with [`Bool.imp`][bool]. Use [`Spine.checkStrict`](lem-directives.md#inlines-excluded-from-a-link)
-  for a paired lowering certificate of each inline skipped by both links. A target-private binding without a `val` can be
+  for a paired lowering certificate of each inline skipped by both links.
+  It also [checks excluded quotation-free function representations](lem-directives.md#function-representations-excluded-from-a-link).
+  `Directives.Inactive.Replacement.outstanding` lists excluded foreign
+  representations. A target-private binding without a `val` can be
   used privately. Standard may reject an undischarged `val` that the
   reference permits when unused. Standard also requires a checked equation
   for an inline replacement of an existing value.
@@ -802,11 +826,45 @@ The reduced wordFromNatural example in [Private.Tests][private-tests]
 proves acceptance, the adjacent check's refusal and absence of the
 injection from both linked worlds by kernel conversion.
 
+`excludedInlines` records 35 inline occurrences with 32 distinct
+spellings excluded on both sides. Relation.transitiveClosure,
+Set.fromList and Set.sigma each have two such alternatives.
+The checker also covers Machine_word.wordFromNumeral at line 1659.
+This is separate from the seven ordinary Machine_word bodies.
+[`Spine.Strict.excludedInline`](lem-directives.md#inlines-excluded-from-a-link)
+provides private typing in both selections. The driver compares the
+locations and spellings in the union with those in the root files.
+
 `finalChecks` requires separate retranslation of Basic_classes.pairGreater,
 pairGreaterEq and Maybe.maybeEqual whenever their modules occur. Each
 success certifies preservation in its own target by `Spine.Replay.denotes`.
 Agreement of the selected labels alone establishes neither equality of
 the propositions nor their truth.
+
+`classReplays` goes through the class adapter's original `.definition`
+notes. It records each side's successful method or first diagnostic
+by canonical key. Of 184 distinct keys, both sides confirm 37, HOL4
+alone confirms three and Isabelle alone confirms two. The remaining
+142 have no confirmation in this check. The notes include primitive
+specifications with no ordinary body, and some bodies use syntax
+owned by another adapter. This inventory excludes claims, factory
+bodies and ordinary jobs without a class definition note.
+
+The only change of successful method between the individual roots
+and their union is [`Set.bigunionMap`][bigunionmap]. In Set's own
+closure, both bodies refer to the [default SetType instance][set-default].
+In the union, retranslation selects [Set_extra's instance for
+sets][set-instance] instead. Both targets omit the only method,
+`setElemCompare`. The driver records the two actual lists of named
+references. It requires the syntax check to decline in the union and
+the expanded check to succeed while keeping Set.map and Set.bigunion
+opaque. This certifies preservation **within** each target despite
+the change of instance. The other 36 two-sided successes use the
+original check directly.
+
+[bigunionmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L535-L544
+[set-default]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269
+[set-instance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L137-L139
 
 Examples where the mathematical functions can differ include
 [conflicting Map.union inputs][map-client],
@@ -815,10 +873,12 @@ Examples where the mathematical functions can differ include
 and [word fields outside their agreement conditions](lem-words.md#exact-conditions-for-field-agreement).
 Isabelle also selects a [wordToHex placeholder][hex].
 The [selected word comparison](lem-words.md#comparing-the-original-selected-claims)
-checks 216 Word and 48 common Machine_word labels in independent imports.
-Its two remaining field comparisons need more than equality of the
-unrestricted operations. Their refusal gives no counterexample to the
-specific assertions. See also the separate [numerical](lem-numbers.md)
+accounts for all 216 Word and 50 shared Machine_word labels in independent
+imports. The comparison of unrestricted methods declines
+`extract_concat_test` and `update_test`. A [check of the original
+closed terms](lem-words.md#truth-of-the-closed-assertions) proves that
+the two operands agree in each selection, at 1234 and 1106 respectively.
+See also the separate [numerical](lem-numbers.md)
 and [collection](lem-collections.md) proofs for their exact source batches.
 
 [supplied-driver]: ../../../tests/lem/CrossSupplied.lean

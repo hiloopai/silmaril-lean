@@ -401,29 +401,32 @@ public theorem number {ss} (d : Linked t ss) {s l x ty e}
         cases Option.some.inj (key.symm.trans found)
         exact ⟨src, real.map tail⟩
 
-public theorem word {ss} (d : Linked t ss) {s l x ty e}
-    (job : Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
-    (found : Library.Word.find? t (s.key x.val) = some e) :
+public theorem wordIn (a : Prepared t) {r fs s l x ty e}
+    (b : Elaboration.DevelopmentWith r a.types fs)
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e)
+    (only : ∀ w v,
+      (r.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, r.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) →
+      (a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs)) :
     Library.Word.Origin t s e (.spec x none ty) ∧
-      e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame := by
+      e.Realized a.backend (wordProfile a.size) a.types b.world.frame := by
   have matchKey := List.find?_some found
   have eq : s.key x.val = e.key := (eq_of_beq (Bool.and_eq_true_iff.mp matchKey).2).symm
   have here : area s.path = .word := by rw [areaAt eq]; simpa [Library.Word.Symbol.key] using wordArea e
-  obtain ⟨w, v, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
-  have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [here]; decide) x)
-  rw [specRule, here] at spec
-  generalize hp : e.publication = pub at spec
-  generalize ew : w.frame = start at spec
-  cases spec with
-  | inactive => cases congrArg Publication.values hp
-  | site _ no _ => rw [← hp] at no; cases no
-  | symbol src _ realized =>
-    rw [d.prepared.selected] at src
-    have origin := src
-    cases src with
-    | intro key _ _ _ _ _ _ _ =>
-      cases Option.some.inj (key.symm.trans found)
-      exact ⟨origin, Library.Word.Symbol.Realized.map tail realized⟩
+  have name : x.val = e.name := by
+    simpa [Scope.key, Library.Word.Symbol.key] using congrArg (fun k : Key => k.getLastD "") eq
+  have key : Library.Word.find? a.backend.target (s.key e.name) = some e := by
+    rwa [a.selected, ← name]
+  have law := Library.Word.installedOf (P := wordProfile a.size) (D := a.types) b job key (by
+    intro w v h
+    obtain ⟨_, rule⟩ := dispatch a (only _ _ h)
+    have spec := rule (List.cons_ne_nil _ _) (fun x _ => distinctCons (by rw [here]; decide) x)
+    rw [specRule, here] at spec
+    exact spec)
+  rw [a.selected] at law
+  exact law
 
 open Library.Structural.Description in
 public theorem descriptionAt {ss} (d : Linked t ss) {s l x ty}

@@ -17,6 +17,12 @@ theorem rename_eq (pairs : List (Pair l r)) (types : l.types = r.types) :
     (l.runtime.sum (r.runtimeAt types.symm)).reduct (rename pairs) = l.runtime :=
   Proofs.rename_eq pairs types
 
+/-- Every saved expansion preserves the entire body in the designated runtime. -/
+theorem expand_value {w : World} {s : Scheme} (b : Body w.frag s) (passes : Nat) (keep : List Key) :
+    letI := w.types
+    (expand w b passes keep).value w.runtime = b.value w.runtime :=
+  Proofs.expand_value b passes keep
+
 /-- Arbitrary result types and arbitrary assignments in the common context. -/
 theorem agree (pairs : List (Pair l r)) (types : l.types = r.types)
     (x : Term l.frag Γ a) (y : Term r.frag Γ a) (k : Nat) {keep : List Key}

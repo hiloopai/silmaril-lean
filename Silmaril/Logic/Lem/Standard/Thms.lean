@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
@@ -32,6 +33,28 @@ import Silmaril.Proofs.Logic.Lem.Standard.Unavailable
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Standard
+
+section
+open Elaboration
+
+private theorem absorb {α : Type} (app : Bool) (x y : Option α) :
+    ((if app then x <|> y else x) <|> y) = (x <|> y) := by
+  cases app <;> cases x <;> cases y <;> rfl
+
+theorem earlyApplications_runGroup {r D} (a : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D) :
+    (earlyApplications a).runGroup w hr hd = a.runGroup w hr hd := by
+  funext ns ps go ls Γ δ e hint group
+  exact absorb (e.val matches .app ..) (a.expressionGroup w hr hd ns ps go ls Γ δ e hint group)
+    ((a.runExpression w hr hd).withoutGroup ns ps go ls Γ δ e hint group)
+
+/-- Equality of the complete expression dispatch, for every recursive
+callback and grouping hint, including a committed rejection. -/
+theorem earlyApplications_order {r D} (i a b : Hooks r D) (w : World) (hr : w.rules = r) (hd : w.types = D) :
+    (i.orElse ((earlyApplications a).orElse b)).runGroup w hr hd = (i.orElse (a.orElse b)).runGroup w hr hd := by
+  funext ns ps go ls Γ δ e hint group
+  simp only [Hooks.runGroup_orElse, earlyApplications_runGroup]
+
+end
 
 variable {t : Surface.Target} {ss : Elaboration.Sources}
 
@@ -182,6 +205,21 @@ theorem Linked.number (d : Linked t ss) {s l x ty e}
       e.Realized d.development.world.frame :=
   Proofs.number d job found
 
+/-- Recover an enabled word binding in a combined development when
+the additional rules delegate this particular site to Standard. -/
+theorem Prepared.wordIn (a : Prepared t) {r fs s l x ty e}
+    (b : Elaboration.DevelopmentWith r a.types fs)
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e)
+    (only : ∀ w v,
+      (r.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, r.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) →
+      (a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs)) :
+    Library.Word.Origin t s e (.spec x none ty) ∧
+      e.Realized a.backend (wordProfile a.size) a.types b.world.frame :=
+  Proofs.wordIn a b job found only
+
 /-- The enabled word primitive retains its target-specific interpretation
 at every type assignment. -/
 theorem Linked.word (d : Linked t ss) {s l x ty e}
@@ -189,7 +227,7 @@ theorem Linked.word (d : Linked t ss) {s l x ty e}
     (found : Library.Word.find? t (s.key x.val) = some e) :
     Library.Word.Origin t s e (.spec x none ty) ∧
       e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame :=
-  Proofs.word d job found
+  d.prepared.wordIn d.development job found (fun _ _ h => h)
 
 /-- Recover the dedicated collection rule without requiring the file
 to have been linked under the Standard policy alone. -/
