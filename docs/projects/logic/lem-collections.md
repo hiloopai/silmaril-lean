@@ -358,6 +358,51 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration
 [set-bounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L687
 [set-unbounded]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L158
 
+### Linked iteration
+
+[Recursion.Iteration.Sets][set-exports] checks both ordinary
+recursive declarations in a smaller file batch with reduced
+imports. Its `linked_ok` uses `Standard.mathematical`. The
+[collection bridge][set-linked] has the following results for
+either target and every residual dictionary argument.
+
+* `subset_eq` and `union_eq` identify the actual imports.
+  `grows` derives the stopping and update conditions of
+  `Recursion.Iteration.Loop.Grows`. It uses the bijection between
+  the Core set carrier and subsets of the pointed element type.
+* `bounded_view` gives the exact set after any amount of fuel.
+  `trace` and `termination` characterize the source graph and
+  termination domain in both directions. `finite` needs a finite
+  bound on the newly added elements. `least_result` needs a
+  monotone decoded transformer and a successful run.
+* `unbounded_view` and `fallback_view` identify the total value
+  selected by Standard. On divergence the carrier point represents
+  the empty set. The recursive equation alone does not force this value.
+* The [Isabelle replacement][set-isa-loop] initially tests whether
+  the seed is a strict subset of itself. The loop returns its seed.
+  `seed_iff` characterizes equality between Standard's value and
+  that seed. Either the initial test in the **source** succeeds,
+  or the source diverges and the seed is empty.
+
+[Linked examples][set-linked-ex] pass mathematical transformers
+to the original exports. Doubling modulo five from the singleton
+one terminates and gives all four nonzero residues. Unbounded
+successor from the empty seed diverges. Standard's total result
+is empty and the least closed extension is universal. The
+examples leave verification of the separate arithmetic and
+set-comprehension expressions in the pinned assertions open.
+See the [recursion guide](lem-recursion.md#bounded-iteration-and-partial-tail-recursion)
+for the target hypotheses and native printer limits.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Sets.Iteration.Linked.Examples'
+```
+
+[set-exports]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean
+[set-linked]: ../../../Silmaril/Logic/Lem/Library/Collections/Sets/Iteration/Linked/Thms.lean
+[set-linked-ex]: ../../../Silmaril/Logic/Lem/Library/Collections/Sets/Iteration/Linked/Examples.lean
+[set-isa-loop]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438
+
 ## Transitive closure through the source linker
 
 [Client.Closure](../../../Silmaril/Logic/Lem/Library/Collections/Client/Closure.lean)
