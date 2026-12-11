@@ -39,7 +39,7 @@ def read? (t : Surface.Target) (w : World) (ht : w.types = D) (s : Scope) (d : S
     let some u := domain? s.visible m | none
     let some ⟨r, eq⟩ := row? m clause | none
     if sel : Elaboration.selected t ts ∧ p = publication [m] ∧ p.valid s then
-      if fits : Numeric.Adapter.agreesWithSpec s m.name.val ⟨u.params, u.ranges, .arr u.arg .bool⟩ ∧
+      if fits : Fits s m.name.val ⟨u.params, u.ranges, .arr u.arg .bool⟩ ∧
           w.lookup (s.key m.name.val) = none ∧ w.familyAt (s.key m.name.val) = none then
         return {
           types := ht, targets := ts, ms := [m], rs := [r.source], original := by rw [eq]; exact h

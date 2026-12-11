@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Shallow.Batch
 import Silmaril.Logic.Lem.Indreln.Source.Sized.Standard
 import Silmaril.Logic.Lem.Indreln.Source.Sized.Read
 import Silmaril.Logic.Lem.Indreln.Source.Sized.Targets
@@ -27,7 +28,11 @@ private def sources : Bool → Σ ss, Shallow.Parsed ss
   | true => suite pass
   | false => suite fail
 
-private def files (e : Bool) := (sources e).2
+private def imports := lem_files% ["client.lem" => "import Accept
+let linked = true
+"]
+
+private def files (e : Bool) := (sources e).2.append imports
 
 variable (e : Bool) (t : Surface.Target) (ht : t = .hol ∨ t = .isabelle)
 
@@ -183,7 +188,7 @@ private theorem rejected :
 run_elab do
   for name in [``Headers.admits_iff, ``Headers.read, ``Family.fromReader_exact, ``Family.compiled,
       ``Family.member, ``Family.hol4, ``Family.isabelle, ``Family.isabelle_at, ``Batch.specifies_iff,
-      ``Evidence.canonical, ``Evidence.assigned, ``Evidence.tree_at, ``Evidence.input, ``owns_standard,
+      ``Evidence.canonical, ``Evidence.preserved, ``Evidence.assigned, ``Evidence.tree_at, ``Evidence.input, ``owns_standard,
       ``Unary.admitted, ``matched, ``parameters, ``profile_ok, ``all_lengths, ``exactValue, ``bounded_ok,
       ``Family.domain, ``impossible_domain, ``rejected] do
     for ax in ← Lean.collectAxioms name do

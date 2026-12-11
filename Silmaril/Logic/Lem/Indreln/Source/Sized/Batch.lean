@@ -31,6 +31,15 @@ def Headers.symbolEq (b : Headers ns ms) : b.fragment.SymbolEq
       exact ((Positive.symbolEq (b.sig v)) _ x y).map fun e => ⟨by rw [e.down]⟩
     else none
 
+/-- Inactive local names and constructor spellings cannot become
+new relations. Prior numeric promises must match symbolically. -/
+def Fits (s : Scope) (x : String) (sig : Numeric.Source.Signature) : Prop :=
+  x ∉ s.inactiveNames ∧ s.visible.constructorAt [x] = none ∧ Numeric.Adapter.agreesWithSpec s x sig
+
+instance (s : Scope) (x : String) (sig : Numeric.Source.Signature) : Decidable (Fits s x sig) := by
+  unfold Fits
+  infer_instance
+
 /-- Only expressions interpretable in the preceding model can
 authorize a new family. Monotonicity covers the entire operator. -/
 structure Batch (L : Dialect D) (t : Surface.Target) (w : World)
@@ -44,7 +53,7 @@ structure Batch (L : Dialect D) (t : Surface.Target) (w : World)
   published : pub = publication ms
   valid : pub.valid s
   family : Family L w s.visible ms rs
-  fits : ∀ i, Numeric.Adapter.agreesWithSpec s (memberNames ms i)
+  fits : ∀ i, Fits s (memberNames ms i)
     ⟨family.header.params, family.header.scheme i⟩
   fresh : ∀ i, w.lookup (s.key (memberNames ms i)) = none ∧ w.familyAt (s.key (memberNames ms i)) = none
   realizes : letI := w.types

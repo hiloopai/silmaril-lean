@@ -65,6 +65,12 @@ theorem Evidence.canonical {z : World} (tail : Extension v z) (i : Fin a.batch.m
     z.familyAt (a.batch.key i) = some ((a.batch.header.family i).map (a.symbols.comp tail.hom)) :=
   tail.family (a.found i)
 
+/-- The same inclusion that preserves lookup preserves the entire
+predicate table, at every size and type assignment. -/
+theorem Evidence.preserved {z : World} (tail : Extension v z) :
+    (runtime z).reduct (a.symbols.comp tail.hom) = ⟨a.prev.types, a.batch.table⟩ :=
+  (congrArg (Interpretation.reduct a.symbols) (runtime_reduct tail)).trans a.assigned
+
 /-- The whole history uses the pinned preceding interpretation. To
 vary it, re-establish realization and monotonicity for the new model. -/
 def meaning (L : Dialect D) (t : Surface.Target) : Standard.Denotation.Whole.Meaning (contract L t) :=

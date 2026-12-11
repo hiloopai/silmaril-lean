@@ -9,8 +9,7 @@ public import Silmaril.Logic.Lem.Indreln.Positive.Compile.Thms
 @[expose] public section
 namespace Silmaril.Logic.Lem.Indreln.Source.Sized
 open Core Reconstruction.Expression
-open Elaboration (Frame Namespace World)
-open Numeric.Source (Params)
+open Elaboration (Namespace World)
 
 /-- Use the same source dialect as an ordinary positive declaration,
 indexed by the lexical length names and their assignment. -/
