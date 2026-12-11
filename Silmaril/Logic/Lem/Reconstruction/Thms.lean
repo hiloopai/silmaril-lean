@@ -118,6 +118,10 @@ theorem link_files (a : Files t reg w xs out v) :
     (eraseFiles a).link (files_typed a) = ⟨a.extension.hom, a.obligations.map goal⟩ :=
   Proofs.files_link a
 
+theorem link_build (a : Build t reg w xs) :
+    (eraseBuild a).link (build_typed a) = ⟨a.files.extension.hom, a.obligations.map goal⟩ :=
+  link_files a.files
+
 /-- Computing the linked syntax on independently typed files gives the
 actual import homomorphism and all obligations in order, with repetitions. -/
 theorem Chain.link_recover (a : Chain reg w xs out v) (h : a.Typed t) :

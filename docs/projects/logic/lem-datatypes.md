@@ -316,6 +316,39 @@ needs an expected type or an existing record to update. A phantom parameter
 can also require an annotation. Partial or inconsistent field assignments
 are rejected at construction.
 
+### Record types in unsigned functions
+
+Standard supplies the [field scheme](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Signature.lean)
+and the ordinary lexical projection rules to the
+[shared constraint pass](../../../Silmaril/Logic/Lem/Sugar/Adapter/Hints.lean).
+For instance, the following Lem declarations need no function signatures.
+
+```text
+type box 'a = <| item : 'a; saved : bool |>
+type event = <| payload : box bool; flag : bool |>
+let make x b = let v = <| item = x; saved = b |> in <| payload = v; flag = b |>
+let read r = r.payload.item
+let save r = <| r with saved = true |>
+let both r s = (r.item, s.item)
+```
+
+Each label contributes a fresh instance of its declared selector arrow.
+All assignments in one record share a receiver type. An update also
+equates it with the type of the old value. In `make`, the second
+literal fixes the type of `v` and thus of `x`. In `both`, the two
+boxes can have different element types. The [tests](../../../Silmaril/Logic/Lem/Standard/Tests.lean)
+cover qualified paths, shadowing, conflicting owners and invalid
+assignments. The [PPC replay](lem-words.md#ppc-bitwise-compatibility)
+includes the original unannotated generators of machine identifiers.
+
+`FieldSignature.specializes` identifies the instantiated receiver and
+slot for each visible unsized label. The proposal pass is bounded and
+can omit constraints from unsupported subexpressions. It neither
+guesses numeric widths nor establishes principality for source terms.
+For an annotation-free function with a recognized label, the ordinary
+checker must still lower the entire body at the exported scheme.
+Existing signatures and annotation checks retain precedence.
+
 ### Record laws for Standard clients
 
 The [Standard entry point](../../../Silmaril/Logic/Lem/Standard/Defs.lean)
