@@ -27,6 +27,28 @@ private def checkHeights (dir : System.FilePath) (src stock native : String)
       let .error .profile := replay before bytes none | throw (IO.userError "strict replay")
     IO.println s!"{file} rows={n}, levels {old} → {fresh}, interior records {interiors before} → {interiors c.after}"
 
+private def checkCatalog (dir : System.FilePath) : IO Unit := do
+  for name in ["1024", "altroot", "altkey"] do
+    let src ← IO.ofExcept ((verify (← read dir name) limits).mapError reprStr)
+    let policy := if name == "altkey" then CatalogRule.twoToOne else CatalogRule.keep
+    for suffix in ["-native", "-stock"] do
+      let file := name ++ suffix
+      let bytes ← read dir file
+      if name != "1024" then
+        let .error .profile := replaySized .source src bytes none | throw (IO.userError "old rule")
+      let c ← IO.ofExcept ((replayCatalog policy .source src bytes none).mapError reprStr)
+      unless decide (Vacuum.InPlace.Transition src.db c.after.db) == (name != "altkey") do
+        throw (IO.userError file)
+      IO.println s!"{file} key {src.raw.1} → {c.after.raw.1}, root {src.binding.root} → {c.after.binding.root}"
+  let src ← IO.ofExcept ((verify (← read dir "altkey") limits).mapError reprStr)
+  let kept ← read dir "kept"
+  let v ← IO.ofExcept ((verify kept limits).mapError reprStr)
+  unless decide (Vacuum.InPlace.Transition src.db v.db) do throw (IO.userError "expected exact transition")
+  let .error .profile := replayCatalog .twoToOne .source src kept none | throw (IO.userError "kept key")
+  for name in ["owner", "altkey-edit"] do
+    let .error .transition := replayCatalog .twoToOne .source src (← read dir name) none
+      | throw (IO.userError name)
+
 public def main (args : List String) : IO Unit := do
   let folder :: sizes := args | throw (IO.userError "expected scratch folder")
   let dir := System.FilePath.mk folder
@@ -95,4 +117,5 @@ public def main (args : List String) : IO Unit := do
       replaySized .source larger (← read dir "1024-map") none | throw (IO.userError "root map")
   let .error .transition := replaySized .source larger (← read dir "1024-edit") none
     | throw (IO.userError "accepted clean edit at larger size")
+  checkCatalog dir
   IO.println "clustered in-place replay, full reports and preservation controls passed"

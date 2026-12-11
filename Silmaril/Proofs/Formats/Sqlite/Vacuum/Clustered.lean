@@ -143,4 +143,33 @@ theorem mapped_root (v : Verified file limits)
     Integrity.Freelist.Evidence.claimsWith, Integrity.WholeImage.Forest.trees, v.binding.sole,
     claim, v.snapshot.forest.schemaRoot, max_eq_right hgt.le]
 
+theorem root_owned (v : Verified file limits) :
+    let r := v.binding.root.toInt.toNat
+    let f := Integrity.Ownership.Frame.ofImage v.db.image
+    1 < r ∧ f.InBounds r ∧ ¬ f.Reserved r ∧
+      ⟨r, .tree r⟩ ∈ v.snapshot.claims.entries := by
+  let r := v.binding.root.toInt.toNat
+  let tree := v.binding.tree.assembly.treeClaim
+  have hr : tree.root = r := (claim v.binding.tree).trans v.binding.rooted.2
+  have ht : tree ∈ v.snapshot.claims.trees := by
+    simp [tree, Integrity.WholeImage.Snapshot.claims, Integrity.Freelist.Evidence.claimsWith,
+      Integrity.WholeImage.Forest.trees, v.binding.sole]
+  have hm : (⟨r, .tree r⟩ : Integrity.Ownership.Claim) ∈ v.snapshot.claims.entries := by
+    unfold Integrity.Ownership.Claims.entries
+    apply List.mem_append_left
+    apply List.mem_append_right
+    exact List.mem_flatMap.mpr ⟨tree, ht, by simp [hr]⟩
+  have hp : r ∈ v.snapshot.claims.pages := List.mem_map.mpr ⟨_, hm, rfl⟩
+  have h := v.binding.rooted.1
+  exact ⟨by omega, v.snapshot.owned.inBounds _ hp, v.snapshot.owned.unreserved _ hp, hm⟩
+
+theorem changed {before : Verified file limits} {output : Silmaril.Formats.Bytes}
+    {into? : Option String} {size : Nat} (c : Replay before output into? .validated size .twoToOne) :
+    c.after.db.observation ≠ before.db.observation := by
+  intro eq
+  have keys := congrArg (fun o : Vacuum.Observation => o.objects.map (·.rowid)) eq
+  change [c.after.raw.1] = [before.raw.1] at keys
+  rw [c.fresh.2.2.2.1, c.old.2.2.2.1] at keys
+  contradiction
+
 end Silmaril.Proofs.Formats.Sqlite.Vacuum.Clustered

@@ -57,7 +57,7 @@ def check(shell, folder, all_sizes=False):
     for name in sizes:
         sql(name, f"pragma page_size={name};pragma auto_vacuum=none;" + DDL + ROWS, True)
 
-    # Independent, stock-clean sources outside the retained bounds.
+    # Isolate the signed key, physical root and reserve in independent sources.
     kb = "pragma page_size=1024;pragma auto_vacuum=none;"
     sql("altkey", kb + "create view w as select 0;" + DDL + "drop view w;" + ROWS, True)
     sql("altroot", kb + "create table p(x);create table q(x);drop table p;drop table q;" + DDL + ROWS, True)
@@ -67,10 +67,16 @@ def check(shell, folder, all_sizes=False):
                    input=kb + "\n.filectrl reserve_bytes 8\n" + DDL + ROWS,
                    text=True, capture_output=True, check=True)
     assert (folder / "reserve").read_bytes()[20] == 8
+    # Point the catalog at the rightmost leaf, stranding the rest of the tree.
+    tree = bytearray((folder / "altroot").read_bytes())
+    assert tree[931] == 3 and int.from_bytes(tree[2056:2060], "big") == 14
+    tree[931] = 14
+    (folder / "redirected").write_bytes(tree)
+    assert "Page 3: never used" in sql("redirected", "pragma integrity_check")
     run_lean("PrepareClustered.lean", sizes)
     pairs = [("source", "mapped", "native"), ("thin", "thin-stock", "thin-native"),
              ("one", "one-stock", "one-native")]
-    pairs.extend((size, size + "-stock", size + "-native") for size in sizes)
+    pairs.extend((n, n + "-stock", n + "-native") for n in [*sizes, "altroot", "altkey"])
     requests = [(src, stock, "pragma auto_vacuum=incremental;") for src, stock, _ in pairs]
     requests += [("source", "mode", "pragma auto_vacuum=full;"),
                  ("source", "size", "pragma auto_vacuum=incremental; pragma page_size=1024;")]
@@ -125,10 +131,20 @@ def check(shell, folder, all_sizes=False):
     (folder / "1024-edit").write_bytes(larger[:2803] + b"\x29" + larger[2804:])
     assert "Bad ptr map entry" in sql("1024-map", "pragma integrity_check")
 
+    # Three independently clean edits of the rewritten target.
+    rebuilt = (folder / "altkey-native").read_bytes()
+    assert rebuilt[915:917] == b"k\x01" and rebuilt[2802:2804].hex() == "1028"
+    (folder / "kept").write_bytes(rebuilt[:916] + b"\x02" + rebuilt[917:])
+    (folder / "altkey-edit").write_bytes(rebuilt[:2803] + b"\x29" + rebuilt[2804:])
+    old = b'tablett\x03CREATE TABLE "t"'
+    assert rebuilt.count(old) == 1
+    (folder / "owner").write_bytes(rebuilt.replace(old, b'tableuu\x03CREATE TABLE "u"'))
+    assert sql("owner", "select name,tbl_name from sqlite_schema") == "u|u\n"
+
     for name, pin in PINS.items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == pin
     checks = "pragma quick_check; pragma integrity_check"
-    for name in ("edit", "thin-edit", "1024-edit", "counter", "mode", "size", "altroot", "altkey", "reserve"):
+    for name in ("edit", "thin-edit", "1024-edit", "counter", "mode", "size", "kept", "altkey-edit", "owner", "reserve"):
         assert sql(name, checks) == "ok\nok\n"
     for name in ("order", "duplicate"):
         assert sql(name, checks) == "ok\nrow not in PRIMARY KEY order for t\n"
@@ -153,6 +169,13 @@ def check(shell, folder, all_sizes=False):
             assert sql(name, checks) == "ok\nok\n"
         assert sql(src, typed) == sql(native, typed) == sql(stock, typed)
         assert sql(native, metadata) == sql(stock, metadata)
+    lookup = """select rowid,_rowid_,oid,name,rootpage from main.sqlite_schema;
+        select exists(select 1 from sqlite_schema where rowid=1),
+               exists(select 1 from sqlite_schema where rowid=2)"""
+    for n, k, r in [("1024", 1, 2), ("altroot", 1, 3), ("altkey", 2, 2)]:
+        assert sql(n, lookup) == f"{k}|{k}|{k}|t|{r}\n{2-k}|{k-1}\n"
+        assert sql(n+"-stock", lookup) == sql(n+"-native", lookup) == "1|1|1|t|3\n1|0\n"
+    assert sql("kept", lookup) == "2|2|2|t|3\n0|1\n"
     assert sql("native", "pragma page_count") == "29\n"
     assert sql("mapped", "pragma page_count") == "28\n"
     assert "Bad ptr map entry key=4 expected=(5,28) got=(5,3)" in sql("parent", "pragma integrity_check")
