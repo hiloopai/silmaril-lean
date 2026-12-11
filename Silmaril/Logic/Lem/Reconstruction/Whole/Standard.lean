@@ -20,6 +20,7 @@ public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
+public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Read
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Inactive.Whole
 public import Silmaril.Logic.Lem.Indreln.Source.Coverage.Thms
 public import Silmaril.Logic.Lem.Recursion.Source.Written.Curried.Read
@@ -139,6 +140,16 @@ def protectedHeaders {r} (inc : Component p.rules r p.types) : Bundle (some r) p
   let word := ofInstall (Library.Word.Installation.reader p inc)
   (num.union word).restrict (· matches .types .. | .spec ..)
 
+/-- Try the existing interpreted templates before recovering an
+external printer with typed interpretation requests. -/
+def presentations {r P} {A : Alignment P} (inc : Component p.rules r p.types)
+    (hooks : Hooks (some r) p.types) (R : ReaderAt A (some r) p.types) (fuel := 256) :
+    Bundle (some r) p.types :=
+  let templates := directives (directiveConfig p inc hooks) R
+  let foreign := (ofInstall (Directives.Linker.Whole.Printers.reader p inc hooks fuel)).restrict
+    (· matches .backendModules .. | .directive (.typeRep ..) | .directive (.termRep _ .function ..) | .value (.inline ..))
+  ((librarySites p inc).union templates).union foreign
+
 /-- Structural equality uses the incoming basis. A type-only comparison
 creates no callable symbol. -/
 def comparisons {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
@@ -166,12 +177,11 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
     (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
   let R := Guarded.expressionsWith p inc fuel hooks
   let pattern := ofInstall (Pattern.Source.Whole.reader p inc hooks R fuel)
-  let templates := directives (directiveConfig p inc hooks) R
   let wrappers := ofInstall (Standard.Denotation.Whole.wrapperReaderWith p inc Development.freshReference)
   let specs := (signatures p inc).union (wrappers.restrict (· matches .spec ..))
   let values := (booleans.union (qualifiedWith p inc fuel hooks)).union pattern
   let decls := (specs.union (protectedHeaders p inc)).union (classesWith p inc (hooks := hooks))
-  (decls.union values).union ((librarySites p inc).union templates)
+  (decls.union values).union (presentations p inc hooks R fuel)
 
 def standard (fuel := 256) : Prepared p :=
   let types := ofReader (Datatype.Source.Whole.reader p) p.types
@@ -181,8 +191,8 @@ def standard (fuel := 256) : Prepared p :=
   let declarations := (types.union relations).union (numeric.union (specs.union (protectedHeaders p (.refl _))))
   let values := ((recursion p).union booleans).union ((qualifiedValues p fuel).union (patterns p fuel))
   let other := (classes p).union (fields p Directives.Linker.Field.Whole.unassigned)
-  let templates := directives (directiveConfig p (.refl _) p.hooks) (Guarded.expressions p fuel)
-  (declarations.union values).union (other.union ((librarySites p (.refl _)).union templates))
+  let printers := presentations p (.refl _) p.hooks (Guarded.expressions p fuel) fuel
+  (declarations.union values).union (other.union printers)
 
 end Bundle
 

@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality
 import all Silmaril.Logic.Lem.Standard.Carriers
 meta import Lean.Util.CollectAxioms
 
@@ -12,8 +13,8 @@ open Elaboration
 open scoped Shallow
 set_option maxRecDepth 65536
 
--- The comparison signatures are from rems-project/lem 3802cb04,
--- library/basic_classes.lem:55,316. See NOTICES/Lem/LICENSE.
+-- Selected signatures and printers from rems-project/lem 3802cb04,
+-- library/basic_classes.lem and library/machine_word.lem. See NOTICES/Lem/LICENSE.
 private def files := lem_files% [
   "basic_classes.lem" => "
     val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool
@@ -23,7 +24,10 @@ private def files := lem_files% [
     type int32",
   "machine_word.lem" => "type ty8
     type mword 'a
-    val msb : forall 'a. mword 'a -> bool",
+    val msb : forall 'a. mword 'a -> bool
+    val native_size : forall 'a. nat
+    declare hol      target_rep function native_size = `dimindex` (`the_value` : `itself` 'a)
+    declare isabelle target_rep function native_size = `len_of` (`TYPE(_)` : `itself` 'a)",
   "use.lem" => "open import Num Basic_classes Machine_word
     val test : forall 'a. list 'a -> bool
     let rec test xs = match xs with [] -> true | x :: ys -> test ys end
