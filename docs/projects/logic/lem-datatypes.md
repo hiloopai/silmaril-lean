@@ -529,6 +529,25 @@ nesting limit in `lowerType`.
 The carrier and operator laws do not certify the upstream parser, other
 declarations in a file or an external HOL backend.
 
+### Trees with a full set of children
+
+In the [pinned manual](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L768-L770),
+`Node` has field `set ('a * tree 'a)`. Lem accepts the declaration
+and emits it for HOL4 and Isabelle. The [kernel example](../../../Silmaril/Logic/Lem/Datatype/Source/FullSet/Tests.lean)
+recovers type formation for the original parsed field. Both Standard
+profiles report the interpretation failure at the field.
+
+[FullSet.noNode](../../../Silmaril/Logic/Lem/Datatype/Source/FullSet/Thms.lean)
+rules out an injective constructor from the full powerset of `A × T`
+to `T` whenever `A` is nonempty. Pull a subset of `T` back along
+the second projection. Reading at one fixed label recovers that
+subset, so an injective constructor would contradict Cantor's theorem.
+`diagnostic_sound` applies this argument to Boolean predicates when
+`Sugar.Sets.Realizes` holds. Core supplies a point for the label.
+The recognizer requires the expanded nominal set head, a product and
+the exact recursive instance at the checked sizes. It makes no claim
+about finite sets or other recursive shapes.
+
 ## Reproduce
 
 ```sh
