@@ -51,7 +51,7 @@ variable {ps : List String} {X Y : Forms ps}
 A whole wildcard is treated as omitted by `simple`. -/
 def Binder (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : Ty ps.length) : Prop :=
   ∀ name t, simple p = some (name, some t) →
-    TypeOf ns ps t.val x ∨ PartialDomain.Fits ns t (TupleShape.lower x)
+    TypeOf ns ps t.val x ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower x)
 
 abbrev Keys (q : Site ps) := Locals q.ctx × TupleShape.Key q.type
 

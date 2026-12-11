@@ -123,6 +123,42 @@ private def mixedFormals : Sources := [
 #guard [Surface.Target.hol, .isabelle].all fun target =>
   (values mixedFormals target).toOption.map (List.map Prod.snd) == some [true,true,true,true,true,false]
 
+-- Vary each written domain and result independently. The result
+-- annotation can determine a hole independently of the named input.
+private def innerSources : List String := Id.run do
+  let mut sources := []
+  for x in ["x", "(x : 'a)"] do
+    for y in ["y", "(y : 'b)"] do
+      let head := "let f " ++ x ++ " " ++ y
+      for t in ["", " : 'a * 'b"] do
+        sources := (head ++ t ++ " = (x,(y : 'b))") :: sources
+      for t in ["", " : 'a"] do
+        sources := (head ++ t ++ " = let z = (x : 'a) in z") :: sources
+  for x in ["x", "(x : 'a)"] do
+    for t in ["", " : bool"] do
+      sources := ("let f (g : 'a -> _) " ++ x ++ t ++ " = g x") :: sources
+  return sources
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  innerSources.all fun src => (linkSources t (one src)).isOk
+
+private def holes : Sources := [
+  ("client.lem", "import Base
+    let id x = x
+    let wrap x = [x]
+    let pick (x : bool) (y : list bool) = x
+    assert fresh : Base.both id wrap true pick
+    assert signed : Base.forward id true
+    assert keep : Base.inner true [false]
+    assert negative : Base.inner false true"),
+  ("base.lem", "let both (g : 'a -> _) (h : 'a -> _) x k = k (g x) (h x)
+    val forward : forall 'b 'a. ('a -> 'b) -> 'a -> 'b
+    let forward (g : 'a -> _) x = g x
+    let inner x y = let y = (x : 'a) in (y : 'a)")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (values holes t).toOption.map (List.map Prod.snd) == some [true,true,true,false]
+
 -- The unsigned export now carries the same result key through a module alias.
 private def unsigned := annotated.map fun (file, text) => (file, text.replace
   "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")
@@ -143,6 +179,8 @@ private def grouped (client : String) : Sources := [
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (holes, [(["Client","fresh"], true), (["Client","signed"], true), (["Client","keep"], true),
+    (["Client","negative"], false)]),
   (mixedFormals, [(["Client","lists"], true), (["Client","higher"], true), (["Client","result"], true),
     (["Client","grouped"], true), (["Client","body"], true), (["Client","shadow"], false)]),
   (grouped "val keep : bool * bool * bool -> bool * bool * bool
@@ -288,6 +326,12 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (one "let bad x y = ((x : 'a), (x : 'b))", "inconsistent type constraints"),
+  (one "let bad (x : 'a) y = let x = false in (x : 'a)", "inconsistent type constraints"),
+  (one "let bad (g : 'a -> _) (x : bool) = g x", "inconsistent type constraints"),
+  (one "let bad (g : 'a -> _) x = (g x) (g x)", "inconsistent type constraints"),
+  (one "val bad : forall 'a 'b. ('b -> bool) -> 'a -> bool let bad (g : 'a -> _) x = true", "partial parameter"),
+  (one "let ignore x = true let bad (g : 'a -> _) x = ignore []", "ambiguous hidden"),
   (mixedFormals.map fun (file, text) => (file, text.replace "(x,y,y)" "(x,(y,y))"), "grouping"),
   (one "let k (x : 'a) x = x", "duplicate parameter"),
   (one "let k (x : 'a) y = if x then y else y", "inconsistent type constraints"),
