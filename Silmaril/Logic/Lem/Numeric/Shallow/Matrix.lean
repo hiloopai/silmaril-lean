@@ -24,18 +24,16 @@ abbrev start : NumExpr 4 := .mul (.var 0) (.var 2)
 abbrev stop : NumExpr 4 := .mul (.var 0) (.add (.var 2) (.lit 1))
 abbrev pos : NumExpr 4 := .add start (.var 3)
 
--- The nominal profile indexes its two singleton argument lists by Fin 1.
-abbrev arg : Ty 1 4 :=
-  .named vectorHead ([len] : List (NumExpr 4)).get (Datatype.Template.arguments ([.param 0] : List (Ty 1 4)))
+abbrev arg : Ty 1 4 := .vector (.param 0) len
 abbrev profile : FamilyProfile := ⟨1, 4,
   ⟨[.le (.add (.var 2) (.lit 1)) (.var 1), .le (.add (.var 3) (.lit 1)) (.var 0)], .arr arg (.param 0)⟩⟩
 abbrev sc := profile.scheme
 
 theorem admitted (s w i j : Nat) (a b : Core.Ty 0) :
     Adapter.InstanceType profile [s, w, i, j] [a] b ↔ i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
-  simp only [Adapter.InstanceType, profile, arg, Satisfies, Datatype.Template.arguments_eq]
+  simp only [Adapter.InstanceType, profile, arg, Ty.vector, Satisfies]
   simp only [List.forall_mem_cons, and_assoc]
-  simp [Constraint.holds, Ty.erase, NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Core.mappedArgs_eq, Vector.vec, len]
+  simp [Constraint.holds, Ty.erase, NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Core.mappedArgs_eq, Vector.vec]
 
 theorem end_eq : Entails sc.ranges (.eq (.add start (.var 0)) stop) := Solver.sound (by decide +kernel)
 theorem fits : Entails sc.ranges (.le stop len) := Solver.sound (by decide +kernel)
@@ -43,13 +41,9 @@ theorem column : Entails sc.ranges (.le (.add (.var 3) (.lit 1)) (.var 0)) := So
 theorem in_bounds : Entails sc.ranges (.le (.add pos (.lit 1)) len) :=
   slice_index_bound end_eq fits column
 
-private theorem agree : arg = .vector (.param 0) len := by
-  unfold arg Ty.vector
-  congr 1; funext i; simp
-
 private def input (F : Fragment) :
     Expr F sc.ranges ((show Context 1 4 0 from fun _ => Fin.elim0).push arg) (.vector (.param 0) len) :=
-  .convert (.leaf (a := arg) fun _ _ => .var 0) (fun ν _ => congrArg (Ty.erase ν) agree)
+  .convert (.leaf (a := arg) fun _ _ => .var 0) (fun _ _ => rfl)
 
 private def direct (F : Fragment) : sc.Body F :=
   .convert (.lam ((input F).index pos in_bounds)) (fun _ _ => rfl)
@@ -64,16 +58,8 @@ the inputs. The element carrier and the contents are arbitrary. -/
 @[expose] def position (T : TypeModel) : sc.Values (Vector.types T) :=
   fun ν ok _ xs => xs ⟨ν 0 * ν 2 + ν 3, in_bounds ν ok⟩
 
-private theorem input_eq {T} (ν : Assignment 4) (δ : TyEnv 1) (xs : Fin (ν 0 * ν 1) → (δ 0).carrier) :
-    letI := Vector.types T
-    (congrArg (Ty.erase ν) agree ▸ (show Core.Val δ (arg.erase ν) from xs) :
-      Core.Val δ ((Ty.vector (.param 0) len).erase ν)) = xs :=
-  eq_of_heq (eqRec_heq _ _)
-
 private theorem positional {T F} (M : @Model (Vector.types T) F) :
-    sc.denote M (direct F) = position T := by
-  funext ν ok δ xs
-  exact congrFun (input_eq (T := T) ν δ xs) _
+    sc.denote M (direct F) = position T := rfl
 
 theorem byRow_value {T F} (M : @Model (Vector.types T) F) :
     sc.denote M (byRow F) = position T := positional M
