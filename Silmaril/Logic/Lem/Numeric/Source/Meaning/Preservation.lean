@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Family
 
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Family
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.References
+import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Symbolic
 
 /-! # From checked symbolic bodies to the direct meaning of the written source -/
 
@@ -22,6 +23,19 @@ theorem Instances.of_call {ps xs Γ b} {t : Core.Term w.frag Γ b} (h : Adapter.
     ∃ tag : Instances (Instances.present w) ns ps ⟨xs, Γ, e, b⟩ Fin.elim0,
       Instances.code tag (fun i => i.elim0) = t :=
   Proofs.of_call h
+
+/-- Extend the symbolic reader with one local rule for inserted references.
+Ordinary references, numerals, binders and vectors use the common proof. -/
+theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
+    (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν) (μ : Meanings (Vector.types T) X)
+    (global : ∀ p g key, gs.valid p g key → Adapter.Reference w gs.ns p g)
+    (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
+    (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
+      Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
+    (h : LowersIn gs ls e u k) :
+    Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u :=
+  Proofs.read (fun _ p g key free v => Proofs.reference hd ok μ free (global p g key v))
+    use (fun ls raw n a t v => Proofs.numeral hd ok μ (nums ls raw n a t v)) h
 
 /-- Each typed open tree is independent of the ordinary type and local value assignments. -/
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)

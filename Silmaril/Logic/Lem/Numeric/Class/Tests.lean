@@ -85,12 +85,12 @@ let v = (P.make true : vector bool 3)
 assert yes : first v
 assert no : P.start [|false;true|]")]
 
--- The header and signed client from ident_backend/classes.lem.
+-- The header and both clients from ident_backend/classes.lem.
 -- Its binary literal is an overloaded numeral in the pinned lexer.
 private def resultWidth (bits : String) :=
   "class (V ''n) val parse_vec : string -> vector bit ''n end " ++
   "instance (V 4) let parse_vec s = " ++ bits ++ " end " ++
-  "val g : string -> vector bit 4 let g x = parse_vec x"
+  "let f x = parse_vec x val g : string -> vector bit 4 let g x = parse_vec x"
 
 private def cls := "class (C ''n) val run : vector bool ''n -> bool end"
 private def inst := "instance (C 2) let run v = v.[1] end"
@@ -131,6 +131,61 @@ private def negative (t : Surface.Target) : Bool :=
      inst ++ " class (D ''w) val other : vector bool ''w -> bool end assert missing : other [|true;false|]"
     ].all (fun s => rejected t (cls ++ "\n" ++ s))
 
+-- Distinct size slots, a type parameter and two hidden dictionaries.
+-- The first forward precedes every instance. Both families are reusable.
+private def composition : Elaboration.Sources := [
+  ("a.lem", "class (C ''n)
+val run [`testC`] : vector bool ''n -> bool
+val make : bool -> vector bool ''n end
+class (D ''n) val test : vector bool ''n -> bool end
+let first xs = run xs"),
+  ("impl.lem", "open import A
+instance (C 2) let run v = v.[1] let make b = [|false;b|] end
+instance (D 1) let test v = v.[0] end"),
+  ("client.lem", "open import A Impl
+module R = A
+val use [`either`] : forall 'a ''n ''m. R.C ''n, D ''m; ''n >= 1 => vector bool ''n -> vector bool ''m -> 'a -> 'a -> 'a
+let use xs ys a b = if R.first xs then (if test ys then a else b) else b
+let forwarded xs ys a b = either xs ys a b
+assert yes : forwarded [|false;true|] [|true|] true false
+assert no : either [|false;true|] [|false|] true false")]
+
+private def fixedUse := "val f : forall ''n. C ''n; ''n >= 2 => vector bool ''n -> bool
+let f v = if v.[0] then run v else run [|true;true|]
+assert yes : f [|false;false|]"
+
+private def shadowMethod := "val test : forall ''w. C ''w => bool -> vector bool ''w -> bool
+let test run xs = run
+assert yes : test true [|false;false|]"
+
+private def wrongClass := "class (D ''m) val different : vector bool ''m -> bool end
+val f : forall ''n. C ''n => vector bool ''n -> bool
+let f v = different v"
+
+-- The parameter is phantom in every method of P. Needs at two
+-- different widths have identical lowered dictionary types.
+private def phantom := "class (P ''k) val ok : bool end
+val f : forall ''n. P ''n => vector bool ''n -> bool
+let f v = true
+val g : forall ''n ''m. P ''n => vector bool ''n -> vector bool ''m -> bool
+let g xs ys = f ys"
+
+private def qualified (t : Surface.Target) : Bool :=
+  let one := fun s => (check t [("test.lem", cls ++ "\n" ++ inst ++ "\n" ++ s)]).toOption
+  (check t composition).toOption == some [true, false] &&
+    one fixedUse == some [true] && one shadowMethod == some [true] &&
+    rejected t phantom &&
+    [wrongClass,
+     "val f : forall ''w. C ''w => vector bool ''w -> bool let f xs = xs.[0]",
+     "val f : forall ''n. C ''n, C ''n => vector bool ''n -> bool let f xs = run xs",
+     "val f : forall ''n. C ''n; ''n >= 1, ''n = 0 => vector bool ''n -> bool let f xs = run xs",
+     "val f : forall ''n. C ''m => vector bool ''n -> bool let f xs = run xs",
+     "val f : forall ''n. vector bool ''n -> bool let f xs = run ((fun v -> true), false) xs",
+     "let alias xs = run xs assert missing : alias [|true|]",
+     "val f : forall ''n. C ''n; ''n >= 3 => vector bool ''n -> bool let f xs = run xs assert bad : f [|true;true|]"
+    ].all (fun s => rejected t (cls ++ "\n" ++ inst ++ "\n" ++ s))
+
+#guard qualified .hol && qualified .isabelle
 #guard positive .hol && positive .isabelle
 #guard negative .hol && negative .isabelle
 
