@@ -108,7 +108,7 @@ private def runCheck : List String → IO UInt32
       let input ← readSource (System.FilePath.mk sourceText)
       match Vacuum.decodeSupported input with
       | .ok db =>
-          IO.println s!"supported: pages={db.image.pageCount} page_size={db.image.header.pageSize} tables={db.tables.length}"
+          IO.println s!"supported: pages={db.image.pageCount} page_size={db.image.header.pageSize} objects={db.objects.length}"
           return 0
       | .error error =>
           IO.eprintln s!"sqlite_vacuum_lean: {error.message}"
