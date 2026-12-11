@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Datatype.Adapter.Defs
+import all Silmaril.Logic.Lem.Datatype.Source.Types.Check
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
 import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Thms
@@ -511,8 +512,8 @@ public def passes := [Surface.Target.hol, .isabelle].all fun t =>
   let lhs := bridge.replace "let part = match fixed with <| M.pos = p |> -> p end" "let <| M.pos = part |> = fixed"
   (Imports.compare producer lhs probes t).toOption == some true
 
--- The length-indexed resolver supplies concrete payload types. It
--- cannot recover erased boundaries in a single ambiguous argument.
+-- Three curried arguments and one flat triple have distinct source
+-- arities even when the numeric parameter is phantom.
 private def sized (t : Surface.Target) (decl pattern : String) :=
   Standard.linkSources t [("sizes.lem", "type t ''n = " ++ decl ++
     " val f : t 1 -> bool let f x = match x with " ++ pattern ++ " -> b end")]
@@ -520,12 +521,14 @@ private def sized (t : Surface.Target) (decl pattern : String) :=
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (sized t "<| pos : bool * bool |>" "<| pos = (b,_) |>").isOk &&
   (sized t "Item of (bool * bool)" "Item (b,_)").isOk &&
+  (sized t "<| pos : bool * bool * bool |>" "<| pos = (b,_,_) |>").isOk &&
+  (sized t "Item of (bool * bool * bool)" "Item (b,_,_)").isOk &&
   (sized t "Three of bool * bool * bool" "Three b _ _").isOk &&
   [("<| pos : bool * bool * bool |>", "<| pos = (b,(_,_)) |>"),
    ("Item of (bool * bool * bool)", "Item (b,(_,_))")].all fun (d, p) =>
     match sized t d p with
     | .ok _ => false
-    | .error e => e.message == "unknown source grouping for pattern payload"
+    | .error e => e.message == "conflicting tuple grouping on pattern input"
 
 private def sources := lem_files% [
   "base.lem" => "type cell = <| pos : bool * bool * bool |>",
@@ -537,8 +540,12 @@ private def path : Surface.Path := ⟨⟨default, "Base"⟩, [⟨default, "pos"�
 private def cell : Core.TypeCtor := ⟨["Base"], "cell", 0, 0⟩
 private def record : Core.Ty 0 := .named cell Fin.elim0 Core.Ty.param
 private def flat : Core.Ty 0 := TupleShape.tuple [.bool, .bool, .bool]
-private def pos : TupleShape.Key (TupleShape.lower (.arr record flat)) :=
-  ⟨.arr record flat, by decide +kernel, rfl⟩
+private def scheme : Numeric.Ty 0 0 :=
+  .arr (.named cell Core.NumExpr.var Numeric.Ty.param) (TupleShape.Symbolic.tuple [.bool,.bool,.bool])
+private def pos : TupleShape.Key ((TupleShape.Symbolic.lower scheme).erase Fin.elim0) :=
+  TupleShape.Symbolic.Key.erase ⟨scheme, by decide +kernel, rfl⟩ Fin.elim0
+
+private theorem original : pos.val = .arr record flat := by decide +kernel
 
 private theorem declared :
     (publicNames result.development.exports).HasSelector path ⟨⟨0, _⟩, pos⟩ := by
@@ -550,7 +557,7 @@ private theorem declared :
 private theorem selected (b : Core.Ty 0) :
     Keys.Selects (publicNames result.development.exports) path record b ↔ b = flat := by
   have h := Keys.Selects.instantiated_iff (c := cell) (sizes := Fin.elim0)
-    (τ := Core.Ty.param) (item := flat) (b := b) declared rfl
+    (τ := Core.Ty.param) (item := flat) (b := b) declared original
   simpa [record, cell, Core.Ty.subst_id] using h
 
 private def conflict := lem_files% ["cell.lem" => "
