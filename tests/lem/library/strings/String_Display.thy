@@ -185,6 +185,12 @@ lemma display_instances:
   by (simp_all add: instance_Show_Show_bool_dict_def instance_Show_Show_Maybe_maybe_dict_def
     instance_Show_Show_tup2_dict_def instance_Show_Show_list_dict_def instance_Show_Show_set_dict_def)
 
+lemma maybe_display_iff:
+  "show_method (instance_Show_Show_Maybe_maybe_dict d) x =
+     show_method (instance_Show_Show_Maybe_maybe_dict e) y \<longleftrightarrow>
+   map_option (show_method d) x = map_option (show_method e) y"
+  by (cases x; cases y; simp add: display_instances)
+
 text \<open>When every edge between distinct vertices advances in rank,
   the closure named by the shorter display recovers the input.\<close>
 
@@ -344,7 +350,7 @@ lemma migration_empty_map:
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list list_display_collision display_set set_display_collision display_relation display_instances
+    quote_bytes display_list list_display_collision display_set set_display_collision display_relation display_instances maybe_display_iff
     ranked_reduction finite_order_reduction trans_triangle pruned_triangle display_triangle migration_option migration_list
     migration_collections migration_lfp migration_not_prefixed migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)

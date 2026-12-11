@@ -205,6 +205,29 @@ takes a name supply. The observation specifications are never installed
 over the source definitions. These proofs concern the two specified
 links. The following replay exercises the combined Standard policy.
 
+### Options and the payload printer
+
+[`Strings.MaybeDisplay.linked_ok`][maybedisplay] checks
+[the original option formatter and its Show instance][show].
+The batch uses the existing [Maybe allocation and exhaustive option
+view][maybeview], the List and String imports and a polymorphic
+client. No default payload is needed to interpret the missing case.
+
+[`display_eq`][maybelaw] reads the two pattern rows. For `Nothing`
+the result is exactly `Nothing`. For `Just x` it is `Just (`,
+the bytes supplied by the payload printer for `x`, and `)`.
+`client_eq` recovers that printer from the Show dictionary.
+`hol4_iff` and `isabelle_iff` give the corresponding typed
+observations in the two induced models.
+
+`compare_iff` allows different targets, element types and printers.
+The displays match exactly when both options are missing or both
+are present with equal payload displays. The first byte separates
+the two cases. The common prefix and suffix cancel even if a
+payload contains parentheses or arbitrary non-text bytes.
+Both prover tests check the same criterion on their generated
+dictionaries as `maybe_display_iff`.
+
 ### Pairs with different element types
 
 [`Strings.PairDisplay.linked_ok`][pairlink] certifies a continuation
@@ -428,6 +451,7 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.DecimalDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
 +Silmaril.Logic.Lem.Library.Strings.ListDisplay.Thms \
++Silmaril.Logic.Lem.Library.Strings.MaybeDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.PairDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Offset.Thms \
@@ -733,3 +757,6 @@ dictionaries or implementation of the other migration aliases.
 [setdisplaylaw]: ../../../Silmaril/Logic/Lem/Library/Strings/SetDisplay/Thms.lean
 [collectionmodel]: ../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Thms.lean
 [migrations]: lem-directives.md#checking-the-migration-library-and-its-clients
+[maybedisplay]: ../../../Silmaril/Logic/Lem/Library/Strings/MaybeDisplay/Defs.lean
+[maybelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/MaybeDisplay/Thms.lean
+[maybeview]: ../../../Silmaril/Logic/Lem/Library/Structural/Maybe/Thms.lean

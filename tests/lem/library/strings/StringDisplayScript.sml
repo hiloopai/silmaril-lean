@@ -196,6 +196,16 @@ Proof
         instance_Show_Show_set_dict_def, APPEND_ASSOC]
 QED
 
+(* Different payload types and printers may share display bytes. *)
+Theorem maybe_display_iff:
+  !d e x y.
+    ((instance_Show_Show_Maybe_maybe_dict d).show_method x =
+     (instance_Show_Show_Maybe_maybe_dict e).show_method y) <=>
+    (OPTION_MAP d.show_method x = OPTION_MAP e.show_method y)
+Proof
+  rpt gen_tac >> Cases_on ‘x’ >> Cases_on ‘y’ >> simp [display_instances]
+QED
+
 (* Every proper subedge in a removed path has a smaller rank difference. *)
 Theorem ranked_reduction:
   !r (h:'a -> num).
@@ -393,7 +403,7 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, list_display_collision, display_set, set_display_collision, display_relation, display_instances,
+   quote_bytes, display_list, list_display_collision, display_set, set_display_collision, display_relation, display_instances, maybe_display_iff,
    ranked_reduction, finite_order_reduction, pruned_triangle, display_triangle, migration_option, migration_list,
    migration_collections, migration_lfp, migration_lfp_step, migration_lfp_bool, migration_lfp_result,
    migration_lfp_agreement, migration_map, migration_map_agreement, migration_empty_map]
