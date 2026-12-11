@@ -2,6 +2,7 @@
 """Check ordering source links in Lean and optionally replay the printed propositions in HOL4 and Isabelle."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -18,10 +19,18 @@ LABELS = ("absent first last payload coarse distinguish left right before after 
           "hetero_option hetero_left hetero_right").split()
 FALSE = {"coarse", "before", "hetero_right"}
 
+READERS = Path(__file__).parent / "emitted"
 NATIVE = ("proved 14 original assertions, 11 altered assertions, the negations of "
-          + ", ".join(sorted(FALSE)) + ", and both homogeneous equality criteria")
+          + ", ".join(sorted(FALSE)) + ", four heterogeneous Either equations and both homogeneous equality criteria")
 
 ISA_LAWS = r"""
+lemma either_rows:
+  fixes f :: "'a \<Rightarrow> 'b \<Rightarrow> ordering" and g :: "'c \<Rightarrow> 'd \<Rightarrow> ordering"
+  shows "Lem_either.either_setElemCompare f g (Inl a) (Inl b) = f a b"
+    and "Lem_either.either_setElemCompare f g (Inr c) (Inr d) = g c d"
+    and "Lem_either.either_setElemCompare f g (Inl a) (Inr d) = LT"
+    and "Lem_either.either_setElemCompare f g (Inr c) (Inl b) = GT"
+  by simp_all
 lemma option_all: "(\<forall>x. P x) \<longleftrightarrow> (P None \<and> (\<forall>z. P (Some z)))"
   by (metis option.exhaust)
 lemma sum_all: "(\<forall>x. P x) \<longleftrightarrow> ((\<forall>a. P (Inl a)) \<and> (\<forall>b. P (Inr b)))"
@@ -37,6 +46,12 @@ lemma either_eq_iff:
 """
 
 HOL_LAWS = r"""
+val _ = verify "either_rows"
+  ``!(f:'a -> 'b -> ordering) (g:'c -> 'd -> ordering) a b c d.
+    (lem_either$either_setElemCompare f g (INL a) (INL b) = f a b) /\
+    (lem_either$either_setElemCompare f g (INR c) (INR d) = g c d) /\
+    (lem_either$either_setElemCompare f g (INL a) (INR d) = LESS) /\
+    (lem_either$either_setElemCompare f g (INR c) (INL b) = GREATER)``
 val _ = verify "maybe_eq_iff"
   ``(!x y. (maybeCompare f x y = EQUAL) <=> (x = y)) <=>
     (!x y. (f x y = EQUAL) <=> (x = y))``
@@ -84,12 +99,16 @@ def isabelle(src, work):
         imports = "Main" if mod == "basic_classes" else "Lem_basic_classes"
         path.write_text(f"theory Lem_{mod} imports {imports} begin\n" + "\n".join(decls) + "\nend\n")
 
+    (out / "Readback.ML").write_text((READERS / "Readback.ML").read_text())
     proved = {}
     for name in ["Client", "Altered"]:
         client(src, out, name.lower(), "-isa")
         path = out / (name + ".thy")
         body = path.read_text().split("\nbegin", 1)[1].rsplit("\nend", 1)[0]
-        aux = (out / (name + "Auxiliary.thy")).read_text()
+        path.write_text(f"theory {name} imports Lem_maybe Lem_either begin\n{body}\nend\n")
+        path = out / (name + "Auxiliary.thy")
+        aux = path.read_text()
+        body = 'ML_file "Readback.ML"\n'
         matches = re.findall(r'^lemma (\w+)\s*:\s*"([^"]*)"', aux, re.M)
         proved[name.capitalize()] = {}
         for key, prop, refute in goals(matches, name == "Altered"):
@@ -99,10 +118,25 @@ def isabelle(src, work):
         labels = LABELS
         if name == "Client":
             body += ISA_LAWS
-            labels = [*labels, "maybe_eq_iff", "either_eq_iff"]
+            labels = [*labels, "either_rows", "maybe_eq_iff", "either_eq_iff"]
         body += ISA_AUDIT.replace("CHECKS", " ".join(labels))
-        path.write_text(f"theory {name} imports Lem_maybe Lem_either begin\n{body}\nend\n")
-    (out / "ROOT").write_text("session LemOrdering = HOL +\n  theories Client Altered\n")
+        flags = " ".join(k for k in LABELS if proved[name][k]["negated"])
+        body += r"""
+ML_val \<open>
+  val _ = List.app (fn ty => if can Readback.typ ty then error "unsupported sum accepted" else ())
+    [Type ("Other.sum", [HOLogic.boolT, HOLogic.boolT]), Type ("Sum_Type.sum", [HOLogic.boolT])]
+  fun claim th =
+    let
+      val key = Readback.qualified (Thm_Name.print (Thm.get_name_hint th))
+      val p = Readback.proposition th
+      val t = if member (op =) (space_explode " " "FLAGS") (List.last key) then HOLogic.dest_not p else p
+    in Readback.row (["isabelle","claim"] @ key @ Readback.typ (fastype_of t) @ Readback.expr t) end
+  val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.basic "FILE"))
+    (String.concat (map claim @{thms CLAIMS}))
+\<close>
+""".replace("FLAGS", flags).replace("FILE", name + ".rows").replace("CLAIMS", " ".join(LABELS))
+        path.write_text(f"theory {name}Auxiliary imports {name} begin\n{body}\nend\n")
+    (out / "ROOT").write_text("session LemOrdering = HOL +\n  theories ClientAuxiliary AlteredAuxiliary\n")
     run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     print(f"Isabelle {ISA_REV} {NATIVE}")
     return dict(revision=ISA_REV, proved=proved)
@@ -128,23 +162,34 @@ def hol4(src, work, hol):
         matches = re.findall(r'lem_assertion "(\w+)"\s*(``[^`]*``)', aux)
         script = f"""open HolKernel Parse boolLib bossLib
 open lem_basic_classesTheory lem_maybeTheory lem_eitherTheory {name}Theory
-val _ = new_theory "check_{name}"
+val _ = new_theory "{name}Auxiliary"
+{(READERS / "observe.sml").read_text().replace('"readback"', '"' + name.capitalize() + '.rows"')}
 fun verify label term =
   let val th = prove (term, simp [optionTheory.FORALL_OPTION, sumTheory.FORALL_SUM,
                       maybeCompare_def, either_setElemCompare_def, boolCompare_def,
                       lt_def, eq_def, gt_def, yes_def, no_def, compareAt_def, fb_def, bf_def])
   in if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
-        andalso aconv term (concl th) then () else raise Fail label end
+        andalso aconv term (concl th) then proposition th else raise Fail label end
+fun observe label negative term =
+  let val p = verify label (if negative then boolSyntax.mk_neg term else term)
+      val t = if negative then boolSyntax.dest_neg p else p
+  in TextIO.output (out, row (["hol","claim",current_theory (),label] @ typ (type_of t) @ expr [] t)) end
 """
         proved[name.capitalize()] = {}
         for key, prop, refute in goals(matches, name == "altered"):
             proved[name.capitalize()][key] = dict(printed=prop, negated=refute)
-            statement = f"(boolSyntax.mk_neg {prop})" if refute else prop
-            script += f'val _ = verify "{key}" {statement}\n'
+            script += f'val _ = observe "{key}" {str(refute).lower()} {prop}\n'
         if name == "client":
             script += HOL_LAWS
-        (out / f"check_{name}Script.sml").write_text(script + "val _ = export_theory ()\n")
-    run(hol / "bin/Holmake", "-I", hol / "src/sort", "check_clientTheory.uo", "check_alteredTheory.uo", cwd=out)
+        (out / f"{name}AuxiliaryScript.sml").write_text(script + """
+val _ = TextIO.closeOut out
+val _ = new_type ("sum", 2)
+val foreign = mk_thy_type {Thy=current_theory (), Tyop="sum", Args=[bool,bool]}
+val _ = if can typ foreign then raise Fail "foreign sum accepted" else ()
+val _ = if can mk_thy_type {Thy="sum", Tyop="sum", Args=[bool]} then raise Fail "bad arity" else ()
+val _ = export_theory ()
+""")
+    run(hol / "bin/Holmake", "-I", hol / "src/sort", "clientAuxiliaryTheory.uo", "alteredAuxiliaryTheory.uo", cwd=out)
     print(f"HOL4 {HOL_REV} {NATIVE}")
     return dict(revision=HOL_REV, proved=proved)
 
@@ -159,7 +204,7 @@ def whole(src, filename):
     return [name, [[filename, (src / filename).read_text()], *(source(src, n.lower()) for n in deps)]]
 
 
-def lean(src, work):
+def slices(src):
     # Compact source literals retain the pinned declaration lines. The two
     # empty imports need only their rename directives. No instance is added.
     def take(stem, *ranges):
@@ -175,10 +220,13 @@ def lean(src, work):
             raise SystemExit(f"unexpected source inventory in {filename}")
         cases.append(deps + [[filename, text]])
 
-    names = json.dumps([["Client", label] for label in LABELS])
-    inputs = ",\n".join(f"{json.dumps(f)} => {json.dumps(s, ensure_ascii=False)}" for f, s in cases[0])
-    path = work / "OriginalOrdering.lean"
-    path.write_text(f"""module
+    return cases
+
+
+def source_input(name, files):
+    inputs = ",\n".join(f"{json.dumps(f)} => {json.dumps(s, ensure_ascii=False)}" for f, s in files)
+    names = json.dumps([[name, label] for label in LABELS])
+    return f"""module
 public import Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Shallow.Notation
 @[expose] public section
@@ -188,14 +236,22 @@ set_option maxRecDepth 131072
 def names : List Elaboration.Key := {names}
 def parsed := lem_files% [{inputs}]
 end Silmaril.Logic.Lem.OriginalOrdering
-""", encoding="utf-8")
+"""
+
+
+LEAN = ["lake", "env", "lean", "-j1", "-s", "524288", "-DautoImplicit=false", "-DwarningAsError=true"]
+
+
+def lean(src, work):
+    cases = slices(src)
+    path = work / "OriginalOrdering.lean"
+    path.write_text(source_input("Client", cases[0]), encoding="utf-8")
     batches = [whole(src, f) for f in ("client.lem", "altered.lem")]
     inputs_file = work / "inputs.json"
     inputs_file.write_text(json.dumps([cases[1], batches]))
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests")
-    cmd = ["lake", "env", "lean", "-j1", "-s", "524288", "-DautoImplicit=false", "-DwarningAsError=true"]
-    run(*cmd, f"--root={work}", "-o", path.with_suffix(".olean"), path)
-    output = run(*cmd, "--run", CLIENTS / "Ordering.lean", inputs_file, text=True, env=driver_environment(work))
+    run(*LEAN, f"--root={work}", "-o", path.with_suffix(".olean"), path)
+    output = run(*LEAN, "--run", CLIENTS / "Ordering.lean", inputs_file, text=True, env=driver_environment(work))
     client, mutation, *aligned = map(json.loads, output.splitlines())
     for (name, _), keys in zip(batches, aligned, strict=True):
         if keys != [[name, k] for k in LABELS]:
@@ -214,12 +270,59 @@ end Silmaril.Logic.Lem.OriginalOrdering
                   for (name, files), keys in zip(batches, aligned, strict=True)}
 
 
+def certificates(src, work, native, jobs):
+    run("lake", "build", "--wfail",
+        "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Sums.Tests",
+        "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.OptionCompare.Thms")
+    cases = slices(src)
+
+    def replay(name, prover, directory, target):
+        folder = work / (name + directory)
+        folder.mkdir()
+        env = dict(os.environ, LEAN_PATH=os.pathsep.join(filter(None, [str(folder), os.getenv("LEAN_PATH")])))
+        fields = []
+        if prover in native:
+            fields = [line.split() for line in (work / directory / (name + ".rows")).read_text().splitlines()]
+            if [row[3] for row in fields] != LABELS:
+                raise SystemExit(f"wrong exported assertion inventory for {prover}/{name}")
+        bad = name == "Altered"
+        quoted = source_input(name, cases[int(bad)]).replace("Lem.OriginalOrdering", "Lem.OrderingInput")
+        quoted += f"""
+namespace Silmaril.Logic.Lem.OrderingInput
+def target := Surface.Target.{target}
+def root := "{name}"
+def bad := {str(bad).lower()}
+def fields : List (List String) := {json.dumps(fields)}
+end Silmaril.Logic.Lem.OrderingInput
+"""
+        (folder / "OrderingInput.lean").write_text(quoted, encoding="utf-8")
+        modules = ["OrderingInput", "OrderingValues", "OrderingCertificate"]
+        if prover in native:
+            modules += ["OrderingReadback", "OrderingNative"]
+        for mod in modules:
+            path = folder / (mod + ".lean")
+            if mod != "OrderingInput":
+                path.write_bytes((CLIENTS / path.name).read_bytes())
+            run(*LEAN, f"--root={folder}", "-o", path.with_suffix(".olean"), path, env=env)
+        print(f"Lean kernel checked {name}/{prover}: saved equations, 14 source values, "
+              f"{len(fields)} typed readbacks")
+        return dict(client=name, target=prover, source_values=14, fields=fields)
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        tasks = [pool.submit(replay, name, prover, directory, target)
+                 for name in ("Client", "Altered")
+                 for prover, directory, target in [("hol4", "hol", "hol"), ("isabelle", "isa", "isabelle")]]
+        return [t.result() for t in tasks]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", type=Path, nargs="?", help="optional local Lem mirror")
     parser.add_argument("--hol4", metavar="HOL", type=Path, help="built HOL4 checkout")
     parser.add_argument("--isabelle", action="store_true", help="use Isabelle2026 on PATH")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1,
+                        help="maximum concurrent Lean ordering replays")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -235,11 +338,12 @@ def main():
             native["hol4"] = hol4(src, work, args.hol4.resolve())
         if args.isabelle:
             native["isabelle"] = isabelle(src, work)
+        kernel = certificates(src, work, native, args.jobs)
         if args.report:
             values = {name: dict(hol4=h, isabelle=i)
                       for name, (h, i) in zip(("Client", "Altered"), rows, strict=True)}
             data = dict(lem=REV, silmaril=run("git", "rev-parse", "HEAD", text=True).strip(),
-                        mathematical=mathematical, evaluated=values, native=native)
+                        mathematical=mathematical, evaluated=values, native=native, kernel=kernel)
             args.report.write_text(json.dumps(data, indent=2) + "\n")
 
 
