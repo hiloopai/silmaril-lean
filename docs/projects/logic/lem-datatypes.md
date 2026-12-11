@@ -433,6 +433,59 @@ For an annotation-free function with a recognized label, the ordinary
 checker must still lower the entire body at the exported scheme.
 Existing signatures and annotation checks retain precedence.
 
+### Tuple grouping in constructors, projections and updates
+
+A flat triple and a pair ending in a pair have the same Core carrier.
+Lem distinguishes their types, including when no one uses the value.
+For example, both Standard targets accept the following program.
+
+```lem
+type cell 'a = <| pos : 'a; saved : bool |>
+type box = Box of (bool * bool * bool)
+let p = <| pos = (false,true,false); saved = false |>
+let q = <| p with saved = true |>
+let x = Box q.pos
+let y = match q.pos with (_,b,_) -> b end
+```
+
+Both reject `let bad = Box (false,(true,false))` and
+`let bad = <| p with pos = (false,(true,false)) |>` on their own.
+See the original [update and projection rules](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1304-L1316)
+and [common receiver check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1618-L1632).
+
+- Constructor applications with an ambiguous operand use the common
+  application checker and the original scheme. A clear nominal result
+  alone cannot validate a constructor argument or a record assignment.
+- [`Runtime.checkInputs`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Record.lean)
+  returns a complete assignment of slots, child lowerings and
+  `Runtime.GroupedFields`. Either every supplied slot has unique
+  grouping, or every written field specializes its selector at one
+  receiver key and has that grouping at its actual carrier. An update
+  checks the preceding record at the same key. When an assignment
+  needs a key, recursive checking passes it into the operand, including
+  function parameters. The legacy ungrouped callback rejects such slots.
+- [`Keys.record_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+  characterizes an ambiguous record expression by `Shape.Supplied`.
+  A candidate can come from an annotation, the update base, or
+  independently readable occurrences of parameters in different fields.
+- [`Projects.grouping_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Observation/Thms.lean)
+  applies to any chain of lexical splits ending at a terminal field
+  and any ambiguous result key. The original expression has that key
+  exactly when its terminal operand has a key at which the declared
+  selector yields the result. `Projects.unique_terminal` identifies
+  the same operand and label for evaluation. `Projects.bare` and
+  `Projects.resolved` discharge the terminal-path premise of the
+  local and global name laws.
+
+See the [field schemes and pattern rules](lem-patterns.md#datatype-fields).
+Recovery of ambiguous fields requires the original unsized scheme.
+Length-indexed parents and aliases that hide fixed tuple boundaries
+can lack that evidence. The checker rejects an ambiguous assignment
+in that case. The [import regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
+include kernel proofs of rejection at a constructor, a record literal
+and an update. Run `bash tests/lem/patterns.sh` to compare the
+original import clients with the pinned compiler and generated OCaml.
+
 ### Record laws for Standard clients
 
 The [Standard entry point](../../../Silmaril/Logic/Lem/Standard/Defs.lean)

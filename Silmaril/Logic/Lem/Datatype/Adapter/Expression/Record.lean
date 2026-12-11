@@ -27,7 +27,8 @@ def ungrouped (go : Recur w ns ps) : RecurKeys w ns ps :=
     else go ls Γ e hint
 
 private def input (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ)
-    (fs : Fields) (groups : Option (Fin fs.length → Ty ps.length)) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+    (fs : Fields) (groups : Option (Fin fs.length → Ty ps.length))
+    (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
     (j : R.branch.Slot) : Check {x : Input R ns fs base j // Lowered w ns ps x.children} := do
   if h : ∀ k : Fin fs.length, fieldKey ns (fs.get k).1 ≠ some (R.key j) then
     match eq : base with
@@ -38,8 +39,9 @@ private def input (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ)
   if ok : fieldKey ns (fs.get k).1 = some (R.key j) then
     let e := (fs.get k).2
     let a := R.branch.arg j
-    let group := if TupleShape.clear a then none else groups.map (· k)
-    if !TupleShape.clear a && group.isNone then
+    let clear := TupleShape.clear a
+    let group := if clear then none else groups.map (· k)
+    if !clear && group.isNone then
       reject span "unknown or conflicting source grouping for record fields"
     let v ← requireType e.span a (← recur ls Γ δ e (some a) group)
     return ⟨.supplied k ok v.term, lowerOne e v⟩
@@ -70,7 +72,8 @@ def checkFields (δ : Shape.Locals Γ) {fs : Fields} {base : Option (Child w.fra
 
 /-- The returned assignments account for every source occurrence, with
 grouping evidence and recursive lowerings in the same context. -/
-def checkInputs (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
+def checkInputs (recur : RecurKeys w ns ps) (δ : Shape.Locals Γ) (fs : Fields)
+    (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
     (lower : Lowered w ns ps (base.toList.map premise)) (group : Option (Ty ps.length)) :
     Check {xs : Inputs R ns fs base // Lowered w ns ps xs.children ∧ GroupedFields R δ xs} := do
   if ne : fs ≠ [] then

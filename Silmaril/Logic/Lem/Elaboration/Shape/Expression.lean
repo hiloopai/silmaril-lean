@@ -333,8 +333,8 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
           let τ := fun i => (fit.args i).val
           pack a (x.val.subst τ) (Grouping.globalKey τ hl hk found hx (fun i => (fit.args i).property.1))
 
-/-- Propose a function carrier from a local, a monomorphic global
-or an annotation. The reader checks the original head at this type. -/
+/-- Propose a carrier from the visible names, including record
+selectors. The reader checks the original expression at this type. -/
 def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Nat → Surface.ExprNode → Option (Ty ps.length)
   | 0, _ => none
@@ -361,7 +361,7 @@ def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
     let (path, _) ← fs.head?
     let ⟨f, _⟩ ← ns.fieldBinding path
     let .arr dom _ := f.scheme.body | none
-    let candidates := fs.filterMap fun (p, rhs) => do
+    let candidates := if f.scheme.arity == 0 then [] else fs.filterMap fun (p, rhs) => do
       let ⟨g, _⟩ ← ns.fieldBinding p
       let .arr _ cod := g.scheme.body | none
       let t ← headType w ns ps ls Γ fuel rhs.val <|> parameterHint w ns fuel ls Γ rhs
