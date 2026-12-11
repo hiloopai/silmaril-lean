@@ -87,4 +87,18 @@ theorem represents (h : Lowers w ns ps ls Γ e a l) : Represents w ns ps ls Γ e
     obtain ⟨z, vz, rfl⟩ := iz
     exact ⟨.ite x y z, ⟨vx, vy, vz⟩, rfl⟩
 
+theorem no_adapter (off : w.rules = none) {q : Site ps} {n} {qs : Fin n → Site ps}
+    (op : Installed w ns ps q qs) : False := by
+  cases op with
+  | atom _ f _ _ h | step _ f _ _ _ h => cases off.symm.trans (f.rules_eq.trans h)
+
+theorem no_decoder (w : World) (ns : Namespace) :
+    ¬ ∃ decode : Linked w.frag 0 0 → Surface.ExprNode,
+      ∀ e l, Lowers w ns [] [] Fin.elim0 e .bool l → decode l = e := by
+  rintro ⟨decode, h⟩
+  let atom : Surface.Expr := ⟨default, .lit (.bool true)⟩
+  have a := h atom.val (.bool true) .bool
+  have b := h (.paren atom) (.bool true) (.paren .bool)
+  cases a.symm.trans b
+
 end Silmaril.Logic.Lem.Reconstruction.Expression.Proofs

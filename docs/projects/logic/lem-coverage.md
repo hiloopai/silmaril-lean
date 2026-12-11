@@ -124,6 +124,71 @@ premises. Recovery requires typing evidence and the original source.
 Deriving witnesses for every manual construct, resolving all implicit
 choices and proving that the executable linker finds them remain open.
 
+### Typing before lowering and exact syntax erasure
+
+The [source judgments](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean)
+follow the ordinary rules of `Elaboration.Lowers` for §§7.1, 7.3 and
+7.5. `Expression.Typed known ns ps X ls Γ e a` asks whether the
+original node has type `a`. It needs a lexical namespace, parameter
+and local scopes, a predicate on canonical keys and schemes, and the
+extra forms `X`. It needs no proposed Core body, inference run, model
+or backend. This permits typing a reference against a specification
+before an implementation exists. `ordinary ps` adds no rules.
+
+| Projection | Precisely what survives |
+| --- | --- |
+| [`typed_iff_source`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean) | At a lookup realizing those schemes the typing derivation has an intrinsic tree. Forgetting the tree returns the exact located expression. The tree records explicit global instances and binder types. It retains infix spelling, all tuple boundaries and the original heads of curried and local bindings. |
+| [`File.Typed.source_unique`, `sources_eraseBuild`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Files.lean) | The final scopes in erased files recover the entire original files, including inactive declarations and text. This projection reads no file index. Its order is the link order. Original input order requires the separately retained inputs. |
+| [`lowers_iff`, `checked_tree`, `no_decoder`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean) | Valid trees with installed clauses emit exactly the existing lowerings. Each ordered child must reproduce the exact term inspected by the rule in its earlier frame, mapped to the present one. Even a closed Boolean lowering cannot recover its source parentheses. |
+
+`Tree.denote` evaluates the ordinary constructors directly. It
+uses the model only for references and a separate shallow handler for
+extra forms. `Tree.eval_emit` and `linked_eval` require the designated
+data and list primitives and a local `Realizes` law on the admitted
+extension instances. Across files these hypotheses concern the reduct
+of the later model. [`ordinary_denotation`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Linked.lean)
+identifies public shallow lookup with that value for every assignment,
+given a policy-enabled build, `Defines` and a resolving export. The
+[qualified import example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Tests.lean)
+types the original reference using only its supplier's scheme. Changing
+the interpretation while dropping the defining equation changes its truth.
+
+To add a source rule, give its exact parent and ordered child sites in
+`Forms`. Each has its own locals and result type. A handler receives
+**open** child meanings, so a branch can use the values its pattern
+binds. [`Forms.sum`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Profiles.lean)
+retains the chosen rule at each occurrence. `Licensed.sum` and
+`Realizes.sum` combine component laws, including mixed descendants.
+They require no agreement between alternative derivations of the same
+raw term. [`Installed.interpret`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Installed.lean)
+uses the given adapter output under reduct. Its law checks transport.
+Independent correctness of that output requires a source clause and a
+proof of agreement with it.
+
+**Remaining language boundaries.** The [pinned expression and pattern
+constructors](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml#L205-L317)
+have raw counterparts. Optional bars, separators and comments live
+in the file text. Manual §7.12's unused declaration record and Ott's
+bit-vector interpretation of binary and hex tokens have no distinct
+active source nodes. See [production coverage](lem-surface.md#language-coverage).
+
+* The ordinary judgment uses rank-one Core types. A flat triple and
+  a nested pair can still have the same type. It does not enforce all
+  binder restrictions or adapter reservations. Preserve source type
+  shapes and class and length constraints as additional premises before
+  claiming correspondence with the [Ott rules][ott] or the pinned checker.
+* Literals other than Booleans, size variables, vector operations,
+  records and projections need type- and instance-specific rules.
+  Pattern binders, cases, sets, quantifiers, comprehensions and do
+  blocks need the existing binding, ordering and domain laws in their
+  own profiles. A refutable match can have a type before a total
+  interpretation exists. Keep misses and undefined operations explicit.
+* Group formation, recursive admissibility, inductive rules, dictionary
+  selection, foreign quotations and target directives have separate
+  declaration obligations. A surface type or per-selection value does
+  not establish a common implementation across incompatible targets.
+  Retaining an inactive declaration does not assign it a value.
+
 ### Scheduling and reordering files
 
 [`validateAgainst_iff`][schedule] characterizes a closed batch by valid,
