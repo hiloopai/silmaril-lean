@@ -1043,22 +1043,104 @@ spelling plan missed it. An imported representation is ineligible.
 `Introduction.local_route` proves that each constructor has a fresh
 local key and either no fixed request or the exact requested rename.
 
-[Two expansion results](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Thms.lean)
-separate type introduction from constant declaration.
+[Model expansion](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Thms.lean)
+separates carrier installation from constant declaration.
 
-- `expands` applies to a parent with standard carriers already realizing
-  the group. The reduct of the constructed model is exactly the parent.
-- `single` starts with a standard parent and a separated library. For one
-  length-free member it changes the reserved operator, installs the checked
-  Lem tree carrier and interprets every constructor at all ground
-  instances. The reduct agrees outside the new operator. This preserves
-  all old terms avoiding that slot, including selection at old types.
-  Polymorphic instances involving the new type can change.
+- `Introduction.expands` preserves the full standard parent if its
+  type carriers already realize the group.
+- `Introduction.simultaneous` starts with any standard parent and a
+  separated library. It installs all members of the checked finite-tree
+  model and interprets the declared constructor schemes at all ground
+  instances. [`Model.AgreeOff.denote`](../../../Silmaril/Logic/HOL4/TypeDefinition/Old/Thms.lean)
+  preserves terms avoiding the changed operators, including in binders,
+  polymorphic instances and selection. Open environments must agree on
+  their variables. For a length-free group, `region_eq_slots` identifies
+  this region with the finite checked slots. `single` specializes the
+  result to one such member.
 
-The previous type inventory must describe the actual parent. Neither result
-validates that inventory, invents proofs for foreign constants or implements
-HOL4's package. The single-slot expansion does not cover simultaneous changes
-of multiple type operators.
+The previous type inventory must describe the actual parent. For groups
+with numeric parameters the model changes the heads at **all** sizes.
+The declaration checks the slots and introduces constructors at **one**
+size assignment. Preservation then requires avoiding the whole region.
+
+### Simultaneous regular groups in a Standard link
+
+[`Generated.published?`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Defs.lean)
+takes the HOL link, expected schema, library, theory, old type inventory,
+constructor plan and parent signature. It uses
+[Standard's declaration lookup](../../../Silmaril/Logic/Lem/Standard/Variant/Imports.lean)
+for single and simultaneous groups. `Published.origin` ties the
+checked allocation to the parsed declaration at its lexical path.
+The checker requires a unique layout and the ordinary flat output
+names from the recorded module, type and value renames. It resolves
+active type representations, sorts and function representations in the
+saved job scopes. A reserved subject cannot be introduced as fresh.
+This profile accepts length-free regular variants. For an observed
+spelling changed by collision avoidance, use the lower-level plan
+checker and justify the correspondence separately.
+
+The [linked laws](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Thms.lean)
+distinguish two ways to use the group.
+
+- `Introduction.covers` traces every route to its source constructor.
+  `Published.expands` extends any parent with the linked carriers.
+  `named_iff` preserves and reflects satisfaction for terms annotated
+  by the constructor plan, at a ground substitution. In an independent
+  interpretation it requires the standard carriers and the constructor
+  laws `Implements`.
+- `Published.operations` uses Standard's separate inclusion of unnamed
+  pattern operations. `family_iff` covers sentences over this fragment
+  at every assignment in the induced HOL4 family. `operation` identifies
+  a specialized primitive in the linked runtime with one built from the
+  named constructors and scrutinee-first case analysis. An independent
+  case implementation must satisfy its constructor clauses. The selector
+  built here takes the Core point on a miss. A guarded pattern only needs
+  the selector on a hit.
+
+[Primitive recursion](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Recursion/Thms.lean)
+allows each branch to inspect the original fields as well as the
+recursive results. The construction folds into pairs. Induction shows
+that the first coordinate recovers the input, and fold uniqueness fixes
+the second. `existsUnique` gives the simultaneous functions for the
+qualified constructors, with an arbitrary result type per member.
+`cases_unique` identifies a case function from its equations.
+These are semantic results. They do not certify HOL4's datatype package
+or generate a kernel derivation for an arbitrary declaration.
+
+The [kernel regression](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Tests.lean)
+checks a parsed constructor rename in a mutual group and in a single
+recursive type. It also checks clashes with old types and constants.
+To replay the [shared Grove example](../../../tests/lem/isabelle_variant/grove.lem)
+and [client](../../../tests/lem/isabelle_variant/client.lem) with the two
+pinned checkouts, run
+
+```sh
+LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/regular.sh
+```
+
+The [replay](../../../tests/hol4/regular.sh) hashes and builds four
+unchanged theory scripts, including the full Bool and Basic_classes output.
+[`verifyGroveScript.sml`](../../../tests/hol4/verifyGroveScript.sml) matches
+the polymorphic induction, recursion, case and client equations in both
+directions, checking hypotheses and tags. Only empty tags and HOL4's
+stored-theorem marker are accepted. The package's `tree_Axiom` is a
+proved existence theorem. Its `Fork` clause reads
+`t (Fork p) = fork p (t (FST p), MAP b (SND p))`.
+The original product is one argument. `Link` takes two. From these
+same clauses and the simultaneous induction theorem the replay proves
+that any two solutions agree as functions. At `request x` it proves
+that `fork` receives the original payload and the pair
+`(tip x, [link GREATER (Tip x) (tip x); bud])`.
+
+The [Lean test](../../../tests/hol4/Grove.lean) checks the seven live
+schemes against the linked declarations, including the imported
+`ternaryComparisons$ordering`. It checks the three typed client bodies
+and the original ordering directives without evaluating logical
+primitives. On success it proves the expanded recursion equation at `request x`,
+both polymorphic lookup laws, and the value of a generated HOL4
+definition composing two instances of `pick` in one table. Whole-file
+acceptance is an executable regression. The two kernels check their
+own proofs. Text emission and proof import remain outside the result.
 
 ### Recursion on the generated Peano type
 

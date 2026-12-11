@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Targets
-meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Thms
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Discrete
+meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Discrete
 meta import Lean.Util.CollectAxioms
 
 namespace Silmaril.Logic.Lem.Library.Numbers.Emitted
@@ -30,10 +30,22 @@ example (z : Rat) :
     (raw .reduced).value (model false z) Fin.elim0 (fun _ => (0 : Int)) (fun _ => (1 : Int)) = false := by
   rw [raw_eq]; exact counterexample _ _
 
+-- Interpret a false comparison, and reject a correct constant at the wrong instance.
+#guard
+  let I := Arithmetic.table true
+  let x := ["const", "Groups", "one_class.one", "int"]
+  let row := ["isabelle", "claim", "Lem_numAuxiliary", "strict", "bool", "app", "app",
+    "const", "Orderings", "ord_class.less", "arr", "int", "arr", "int", "bool"] ++ x ++ x
+  I.truth? Arithmetic.model row == some false &&
+    (I.truth? Arithmetic.model (row.set 13 "nat")).isNone &&
+    (I.truth? Arithmetic.model (row.set 8 "Groups")).isNone
+
 run_elab do
   for name in [``paired?, ``openPair?, ``Paired.observed, ``OpenPair.function_eq, ``OpenPair.intended,
       ``Paired.hol4_iff, ``Paired.isabelle_iff, ``Native.hol4_raw, ``OpenPair.discrepancy, ``Native.criterion, ``Native.signed_eq, ``Source.Equality.iff,
-      ``Source.Reconstruction.projection_eq, ``Source.Reconstruction.constructor_eq] do
+      ``Source.Reconstruction.projection_eq, ``Source.Reconstruction.constructor_eq,
+      ``Arithmetic.observe?, ``Arithmetic.Matched.iff, ``Arithmetic.Dictionary.selected,
+      ``Arithmetic.Observation.observed, ``Arithmetic.Observation.hol4_iff, ``Arithmetic.Observation.isabelle_iff] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

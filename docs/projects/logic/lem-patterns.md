@@ -824,6 +824,59 @@ models. All functions are total. The translation can duplicate scrutinees,
 selectors and bodies. These theorems specify values, without an evaluation
 order or cost guarantee.
 
+## Explicit partial matches
+
+Standard and the standalone pattern linker require a coverage certificate.
+For a **nonempty match with a scrutinee**, clients may instead choose a
+total logical interpretation. Import
+[`Pattern.Partial.Standard`](../../../Silmaril/Logic/Lem/Pattern/Partial/Standard.lean),
+prepare the complete batch as usual, then pass `p.pointRules`, `p.types`
+and `p.pointHooks` to `Elaboration.linkSourcesWith`. The same hooks work
+with `linkAfter` and `Shallow.Parsed.link`. Use `p.pointAdapter` to compose
+with further components. The policy is fixed before linking.
+
+* The first matching source arm wins. Every arm must resolve and its
+  body must check, even if an earlier arm always wins. Successful
+  coverage still selects the ordinary compiled term.
+* If no arm matches, the result is the designated point of the
+  instantiated Core result type. The existing empty-list selector
+  supplies this value. A failed static coverage check alone does
+  not imply a runtime miss. `Decision.run` reports `none` on an
+  actual miss and `some y` on a hit, even when `y` equals the point.
+* This choice does not specify native exceptions, evaluation order,
+  or the value of an external `ARB` or `undefined`. The extra rule
+  does not admit partial parameter patterns, destructuring jobs,
+  monadic binds or recursive equations. Recursive declarations still
+  require the recursion component's evidence.
+
+[`Prepared.pointOrigin`](../../../Silmaril/Logic/Lem/Pattern/Partial/Policy.lean)
+recovers both kinds of explicit match in this combined policy. It
+retains the preceding world, the map to the final world and every
+child derivation. `Aligned.winner` identifies the original row at the
+winning index. `SameScope.eval_mapped` preserves its interpretation.
+Further policy unions need their own ownership proof.
+
+[`guardedMatch`](../../../Silmaril/Logic/Lem/Pattern/Partial/Image.lean)
+characterizes membership in a guarded singleton image by the winning
+row. Only inputs in the domain that bind the generator and satisfy
+the guard need a hit. `guardedImage` permits arbitrary projection
+values everywhere else. Neither theorem assumes an evaluation order
+or infers safety from the presence of a guard.
+
+The [target laws](../../../Silmaril/Logic/Lem/Pattern/Partial/Targets.lean)
+reflect this value including the chosen completion. HOL4 needs standard
+carriers and agreement on the variables and global instances used by
+the translated term. Isabelle/HOL uses a fitting frame, its induced
+model and related variables. On the defined domain
+[`Returns.onDomain`](../../../Silmaril/Logic/Lem/Pattern/Partial/Thms.lean)
+eliminates the completion. No agreement about foreign implementations
+or emitted syntax follows from a source type signature.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Partial.Targets \
+  +Silmaril.Logic.Lem.Pattern.Partial.Image +Silmaril.Logic.Lem.Pattern.Partial.Tests
+```
+
 ## Reference and limits
 
 The reference is [Lem at `3802cb04b53d5f1096a464e51ecbfb2a750a7ccd`][lem].

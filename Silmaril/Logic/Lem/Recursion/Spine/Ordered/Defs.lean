@@ -99,12 +99,29 @@ def Template.note? : {a t : Ty ps.length} → Template v s src ps a t → Option
   | _, _, .qualified (slot := slot) _ => some slot.mark
   | _, _, _ => none
 
+/-- Qualified interfaces check tuple grouping on the source type.
+The private dictionary is never a source tuple. -/
+inductive Authorized : {a t : Ty ps.length} → Template v s src ps a t → Prop where
+  | plain {a t : Ty ps.length} {code : Template v s src ps a t} :
+      Specification s (Source.name src) ⟨ps, t⟩ → Authorized code
+  | qualified {a u : Ty ps.length} {slot : Qualified.Slot v s src ps u} (rows : Qualified.Clauses slot a) :
+      Authorized (.qualified rows)
+
+theorem Authorized.pending {k : Template v s src ps a t} {sig} (ok : Authorized k)
+    (h : s.pending.lookup (Source.name src) = some sig) : Elaboration.Signature.mk ps t = sig := by
+  cases ok with
+  | plain cert => exact cert.pending h
+  | @qualified u slot rows => exact slot.basis.pending h
+
 structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
   sig : Elaboration.Signature
-  specification : Specification s (Source.name src) sig
   fresh : v.lookup (s.key (Source.name src)) = none
   elt : Ty sig.params.length
   code : Template v s src sig.params elt sig.result
+  specification : Authorized code
+
+def Plan.publication (o : Plan v s src) : Elaboration.Publication :=
+  if o.code.note?.isSome then Qualified.publication s src else {values := [Source.name src]}
 
 def Plan.output (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme) :=
   let out := extendFrame v (s.key (Source.name src)) o.sig.scheme u
@@ -113,7 +130,7 @@ def Plan.output (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme) :=
 def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.Decl) (p : Elaboration.Publication)
     (after : Elaboration.Frame) (cs : List (DeclPremise v.frag)) : Prop :=
   ∃ ts src, ∃ (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme),
-    d.val = .value (.recursive ts [src]) ∧ Elaboration.selected t ts = true ∧ p = {values := [Source.name src]} ∧
+    d.val = .value (.recursive ts [src]) ∧ Elaboration.selected t ts = true ∧ p = o.publication ∧
     cs = o.code.premises ∧ Nonempty (Compiled o.code.arms) ∧
     o.code.arms.Implements v.data v.lists u ∧ after = o.output u
 

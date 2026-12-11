@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Refactoring.Meaning
+public import Silmaril.Logic.Lem.Directives.Refactoring.Variants
 public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 
 /-! # Re-link the actual output with the same Standard interpretation -/
@@ -36,6 +36,12 @@ abbrev before := b.original.development
 abbrev after := b.processed.development
 
 abbrev Common := {u // AgreesOn u b.before.world b.after.world}
+
+/-- Typed constructor pairs are recovered from both actual declarations.
+The second source uses the same carrier preparation but fresh symbols. -/
+def constructors : List (Compound.Pair b.before.world b.after.world) :=
+  Variants.published b.original ⟨b.original.prepared, b.processed⟩
+    (b.before.files.extension.types_eq.trans b.after.files.extension.types_eq.symm)
 
 /-- Unchanged definitions can use the existing dependency-chain checker.
 No agreement of scopes across the two source texts is assumed. -/
@@ -82,9 +88,15 @@ def value? (p q : Key) (s : Scheme) (shared : Option b.Common := none) : Option 
         if let some u := shared then
           if let some eq := u.property.value? x z then
             return ⟨x, z, shape, l, r, eq_of_heq eq.down⟩
-        let ⟨ok⟩ ← compareAt? (Γ := Fin.elim0) b.before.files.extension b.after.files.extension
-          (Indreln.Binders.global (n := s.arity) x.symbol) (Indreln.Binders.global y.symbol) h
-        return ⟨x, z, shape, l, r, by unfold z; subst c; exact ok.symbols⟩
+        let e := b.before.files.extension
+        let f := b.after.files.extension
+        if let some ⟨ok⟩ := compareAt? (Γ := Fin.elim0) e f
+            (Indreln.Binders.global (n := s.arity) x.symbol) (Indreln.Binders.global y.symbol) h then
+          return ⟨x, z, shape, l, r, by unfold z; subst c; exact ok.symbols⟩
+        let pairs := b.constructors
+        guard (!pairs.isEmpty)
+        let eq ← Variants.symbols? e f pairs x.symbol z.symbol
+        return ⟨x, z, shape, l, r, eq.down⟩
       else none
   else none
 
@@ -108,6 +120,17 @@ def closed? (x : Claim b.before.world) (y : Claim b.after.world) (shared : Optio
   let ⟨ok⟩ ← compare? b.before.files.extension b.after.files.extension x.term y.term
   return ⟨ok.claims⟩
 
+/-- Fresh constructors can occur in the matrix of either kind of claim. -/
+def represented? (p : Sentence b.before.world.frag) (q : Sentence b.after.world.frag) (passes := 2) :
+    Option (PLift (Corresponds b.before.files.extension b.after.files.extension p q)) := do
+  let e := b.before.files.extension
+  let f := b.after.files.extension
+  let pairs := b.constructors
+  guard (!pairs.isEmpty)
+  let base := Variants.imports e f (Compound.expand b.before.world p.body passes)
+  let eq ← Compound.sentence? (pairs ++ base) (e.types_eq.trans f.types_eq.symm) p q passes
+  return ⟨.represented eq.down⟩
+
 /-- For concrete claims the dependency-chain check can avoid unfolding.
 Otherwise compare the universally closed matrices without running them. -/
 def claim? (p q : Key) (shared : Option b.Common := none) : Option (b.Claims p q) :=
@@ -118,13 +141,15 @@ def claim? (p q : Key) (shared : Option b.Common := none) : Option (b.Claims p q
       letI : DecidableEq Surface.ClaimKind := fun a b => by
         cases a <;> cases b <;> first | exact isTrue rfl | exact isFalse nofun
       if kind : x.claim.kind = y.claim.kind then
-        match a : x.claim.concrete?, c : y.claim.concrete? with
-        | some l, some r => (b.closed? l r shared).map fun eq =>
-            ⟨x, y, kind, by rw [← obligation_eq a, ← obligation_eq c]; exact .closed eq.down⟩
-        | none, none =>
-            (sentences? b.before.files.extension b.after.files.extension x.claim.sentence y.claim.sentence).map
-              fun ok => ⟨x, y, kind, ok.down⟩
-        | _, _ => none
+        let direct : Option (b.Claims p q) :=
+          match a : x.claim.concrete?, c : y.claim.concrete? with
+          | some l, some r => (b.closed? l r shared).map fun eq =>
+              ⟨x, y, kind, by rw [← obligation_eq a, ← obligation_eq c]; exact .closed eq.down⟩
+          | none, none =>
+              (sentences? b.before.files.extension b.after.files.extension x.claim.sentence y.claim.sentence).map
+                fun ok => ⟨x, y, kind, ok.down⟩
+          | _, _ => none
+        direct <|> (b.represented? x.claim.sentence y.claim.sentence).map fun ok => ⟨x, y, kind, ok.down⟩
       else none
     else none
   else none

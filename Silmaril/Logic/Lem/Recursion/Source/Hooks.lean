@@ -162,7 +162,9 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
   plan target s d := match d.val with
     | .spec x .. => if s.key x.val = Spine.Cons.key then some (.ok {values := [x.val]}) else none
     | .value (.recursive ts clauses) =>
-      if Elaboration.selected target ts then some (.ok {values := (clauses.map name).eraseDups})
+      if Elaboration.selected target ts then some (.ok (match clauses with
+        | [b] => Spine.Ordered.Qualified.publication s b
+        | _ => {values := (clauses.map name).eraseDups}))
       else none
     | .directive (.termination ts ..) =>
       if Elaboration.selected target ts then some (.ok {}) else none
@@ -193,11 +195,14 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
       classes.bind fun m => Spine.Ordered.Qualified.localSelf w hr m ns ps go ls Γ e hint
     installStep w hr _ s d p go := match src : d.val with
       | .value (.recursive ts [b]) =>
-        let qualified := Spine.Ordered.Qualified.hasSpec s b
+        let qualified := Spine.Ordered.Qualified.hasSpec s b || (Spine.Ordered.Qualified.guard? s b).isSome
         if !(qualified || curried s b) then none else some <|
-          if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-            let ordered := fun (x : Spine.Ordered.Certified w s b) => x.install hr src ok.1 ok.2 fun v cs h =>
-              component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inl h)))
+          if ok : Elaboration.selected t ts = true ∧ p = Spine.Ordered.Qualified.publication s b then
+            let ordered := fun (x : Spine.Ordered.Certified w s b) =>
+              if pub : p = x.plan.publication then
+                .ok (x.install hr src ok.1 pub fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inl h))))
+              else Elaboration.reject d.span "incorrect recursive class publication"
             if qualified then
               match classes with
               | none => Elaboration.reject d.span "recursive class constraint requires the class component"
@@ -208,38 +213,40 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
                   component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
                 if NatMatch.handles b then iterate .bounded
                 else if b.body.val matches .cases .. then
-                  (Spine.Ordered.Qualified.lower w s go b map).map fun x => ordered x.val
+                  (Spine.Ordered.Qualified.lower w s go b map).bind fun x => ordered x.val
                 else iterate .unbounded
-            else if Spine.Ordered.Guarded.handles b then
-              (Spine.Ordered.Guarded.lower w s go b).map ordered
-            else if Spine.Ordered.Boundary.handles b then
-              (Spine.Ordered.Boundary.lower w s go b).map ordered
-            else if b.body.val matches .ite _ _ ⟨_, .ite ..⟩ then
-              Signed.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inl h))))))
-            else if (Ranked.Accumulator.update? b).isSome then
-              Ranked.Accumulator.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
-            else if b.body.val matches .ite .. then
-              Ranked.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inl h))))
-            else if NatMatch.handles b then
-              NatMatch.install w hr s d p go b src ok.1 ok.2 fun v cs h =>
-                component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inl h)))))
-            else if Spine.Ordered.handles b then
-              (Spine.Ordered.lowerWith w s go b).map ordered
-            else
-              (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
-                let u := q.body w.data w.lists
-                let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
-                let cs := [o.nil, o.cons]
-                have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
-                  unfold Spine.Step
-                  rw [src]
-                  exact ⟨b, o.toPlan, u, rfl, ok.1, ok.2, rfl, ⟨q⟩, q.implements _ _, rfl⟩
-                .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
-                  (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
-                    (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+            else if pub : p = {values := [name b]} then
+              if Spine.Ordered.Guarded.handles b then
+                (Spine.Ordered.Guarded.lower w s go b).bind ordered
+              else if Spine.Ordered.Boundary.handles b then
+                (Spine.Ordered.Boundary.lower w s go b).bind ordered
+              else if b.body.val matches .ite _ _ ⟨_, .ite ..⟩ then
+                Signed.install w hr s d p (go []) b src ok.1 pub fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inl h))))))
+              else if (Ranked.Accumulator.update? b).isSome then
+                Ranked.Accumulator.install w hr s d p (go []) b src ok.1 pub fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))
+              else if b.body.val matches .ite .. then
+                Ranked.install w hr s d p (go []) b src ok.1 pub fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inl h))))
+              else if NatMatch.handles b then
+                NatMatch.install w hr s d p go b src ok.1 pub fun v cs h =>
+                  component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inl h)))))
+              else if Spine.Ordered.handles b then
+                (Spine.Ordered.lowerWith w s go b).bind ordered
+              else
+                (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
+                  let u := q.body w.data w.lists
+                  let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+                  let cs := [o.nil, o.cons]
+                  have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
+                    unfold Spine.Step
+                    rw [src]
+                    exact ⟨b, o.toPlan, u, rfl, ok.1, pub, rfl, ⟨q⟩, q.implements _ _, rfl⟩
+                  .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
+                    (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
+                      (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+            else Elaboration.reject d.span "unexpected recursive class metadata"
           else Elaboration.reject d.span "inactive or mismatched recursive publication"
       | _ => none }
 

@@ -15,6 +15,17 @@ inductive Job where
   | definition (key : Key) (ns : Namespace) (spec : Option Signature) (rhs : Surface.Expr)
   | claim (key : Key) (ns : Namespace) (kind : Surface.ClaimKind) (body : Surface.Expr)
 
+/-- A type-only entry originates at a checked `val`. Re-exports and
+directives that merely add spellings cannot witness this relation. -/
+inductive Unavailable.Issued (jobs : List Job) : Key → Signature → Prop where
+  | plain {s span n ascii ty sig await} : SpecifiesIn s.visible ty sig →
+      Job.install s ⟨span, .spec n ascii ty⟩ (Unavailable.specPub n.val ascii sig await) ∈ jobs →
+      Issued jobs (s.key n.val) sig
+  | qualified {s span n ty sig} : Classes.Source.predicates ty ≠ [] →
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig →
+      Job.install s ⟨span, .spec n none ty⟩ (Unavailable.qualifiedPub n.val sig) ∈ jobs →
+      Issued jobs (s.key n.val) sig
+
 def directiveTargets : Surface.Directive → Surface.Targets
   | .compileMessage ts .. | .renameModule ts .. | .rename ts .. | .asciiRep ts ..
   | .termination ts .. | .patternMatch ts .. => ts
@@ -47,14 +58,20 @@ def inactiveBindings : Surface.DeclNode → Option (List String)
   | .directive .. | .backendModules .. => some []
   | _ => none
 
+/-- An inactive plain definition can use the ASCII spelling of a local
+promise or type-only signature. Both tables must still name that key. -/
+def Scope.specAlias (s : Scope) (y : String) : Bool :=
+  s.aliases.contains y && (s.visible.values.lookup y).any fun k =>
+    let x := k.getLast?.getD ""
+    k == s.key x && s.exports.values.lookup y == some k &&
+      (s.promised x || (s.visible.unavailableAt k).isSome)
+
 /-- Inactive inlines such as Bool.imp and other-target definitions
-at a local type-only val's ASCII spelling leave the identity intact. -/
+at a local signature's ASCII spelling leave the identity intact. -/
 def reservations (s : Scope) (d : Surface.DeclNode) : Option (List String) :=
   match d with
   | .value (.inline ..) => (inactiveBindings d).map fun xs => xs.filter (!s.aliases.contains ·)
-  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter fun x =>
-    !(s.aliases.contains x && (s.visible.values.lookup x).any (fun k =>
-      k.dropLast == s.path && (s.visible.unavailableAt k).isSome))
+  | .value (.plain ..) => (inactiveBindings d).map fun xs => xs.filter (!s.specAlias ·)
   | _ => inactiveBindings d
 
 /-- All module paths in one action resolve in the same pre-action environment. -/

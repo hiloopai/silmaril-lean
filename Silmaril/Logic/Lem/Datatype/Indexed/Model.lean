@@ -12,7 +12,7 @@ variable (L : Labels G heads) (I : TypeModel)
 
 def atomEquiv (a : H.Atom) (v : HOL.Pointed) : L.Value I (.atom a) v ≃ v.carrier where
   toFun | ⟨.atom .., x⟩ => x
-  invFun x := ⟨.atom a (), x⟩
+  invFun x := ⟨.atom a, x⟩
   left_inv := by rintro ⟨t, x⟩; cases t; rfl
   right_inv _ := rfl
 
@@ -30,9 +30,16 @@ def manyEquiv {a} (v : Context heads a) :
   left_inv := by rintro ⟨t, x⟩; cases t; rfl
   right_inv _ := rfl
 
+def wrapEquiv (w : Positive.Wrapper) {a} (u : Context heads a) :
+    L.Value I (.wrap w a) u ≃ w.Applied (L.Value I a u) where
+  toFun | ⟨.wrapped _ t xs, vs⟩ => ⟨t, fun j => ⟨xs j, vs j⟩⟩
+  invFun x := ⟨.wrapped w x.1 (fun j => (x.2 j).1), fun j => (x.2 j).2⟩
+  left_inv := by rintro ⟨t, x⟩; cases t; rfl
+  right_inv _ := rfl
+
 def nodeEquiv (i : H.Index) (q : Instance (heads i)) :
     L.Value I (.member i) q ≃
-      Σ c : G.Tag i, (j : G.Slot i c) → L.Value I (G.field i c j) ((L.slot i c j).context I q) where
+      Σ c : G.Tag i, (j : G.Slot i c) → L.Value I (L.form i c j) ((L.slot i c j).context I q) where
   toFun | ⟨.node _ c xs, vs⟩ => ⟨c, fun j => ⟨xs j, vs j⟩⟩
   invFun p := ⟨.node i p.1 (fun j => (p.2 j).1), fun j => (p.2 j).2⟩
   left_inv := by rintro ⟨t, x⟩; cases t; rfl
@@ -47,19 +54,23 @@ namespace Realizes
 variable {L I} (h : L.Realizes I)
 
 def fieldEquiv {p : TypeCtor} (q : Instance p) : {s : Field H} → (a : Label heads p s) →
-    L.Value I s (a.context I q) ≃ @Val _ I q.2 (a.template.erase q.1)
-  | _, .atom _ => L.atomEquiv I _ _
-  | _, .child i _ _ => Equiv.cast (h i _ _).symm
-  | _, .prod x y => (L.pairEquiv I _ _).trans ((fieldEquiv q x).prodCongr (fieldEquiv q y))
-  | _, .list x => ((L.manyEquiv I _).trans List.equivSigmaTuple.symm).trans (fieldEquiv q x).listEquivOfEquiv
+    a.Ready I → L.Value I a.form (a.context I q) ≃ @Val _ I q.2 (a.template.erase q.1)
+  | _, .atom _, _ => L.atomEquiv I _ _
+  | _, .child i _ _, _ => Equiv.cast (h.carrier i _ _).symm
+  | _, .prod x y, r => (L.pairEquiv I _ _).trans ((fieldEquiv q x r.1).prodCongr (fieldEquiv q y r.2))
+  | _, .list x, r =>
+    ((L.manyEquiv I _).trans List.equivSigmaTuple.symm).trans (fieldEquiv q x r).listEquivOfEquiv
+  | _, .wrap w _ ws x, r =>
+    ((L.wrapEquiv I w _).trans (Positive.Layer.congr (fieldEquiv q x r.2))).trans
+      (Label.unpack q w ws x r.1).symm
 
 variable (i : H.Index) (q : Instance (heads i))
 
 /-- The result sort and every slot can have different parameter counts. -/
 def out : @Val _ I q.2 (self (heads i) q.1) ≃
     Σ c : G.Tag i, @Curried.Args _ I _ q.2 (L.args i q.1 c) :=
-  ((Equiv.cast (h i q.1 q.2)).trans (L.nodeEquiv I i q)).trans
-    (Equiv.sigmaCongrRight fun c => Equiv.piCongrRight fun j => h.fieldEquiv q (L.slot i c j))
+  ((Equiv.cast (h.carrier i q.1 q.2)).trans (L.nodeEquiv I i q)).trans
+    (Equiv.sigmaCongrRight fun c => Equiv.piCongrRight fun j => h.fieldEquiv q (L.slot i c j) (h.ready i c j))
 
 end Realizes
 end Silmaril.Logic.Lem.Datatype.Indexed.Labels

@@ -51,13 +51,38 @@ Executable checks observe five true assertions and one intentionally
 false assertion. The kernel certificate leaves their truth values open.
 The fixture does not cover the complete import closure.
 
+`right_shifts_eq_iff` proves a property of both right shifts in the
+reconstructed world. On every pair of 32-bit words, the functions
+looked up as `BitwiseCompatibility.asr` and `BitwiseCompatibility.lsr`
+return the same result exactly when the unsigned count is zero or the
+input's sign bit is clear. For a positive count and a set sign bit,
+bit 31 distinguishes the results even for counts of 32 or more.
+
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \
   +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Laws \
   +Silmaril.Logic.Lem.Reconstruction.Meaning.Thms \
   +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
 lake env lean -DwarningAsError=true tests/lem/examples/Compatibility.lean
 ```
+
+The optional [reference replay](../../../tests/lem/ppc.py) needs Git,
+Make, OCaml, ocamlbuild, findlib and Zarith. Run
+`python3 -B tests/lem/ppc.py` from the root, optionally passing a local
+Lem Git repository. It reads both clients and their named observations
+from the Lean test. It checks the two originals and the selected lines
+of MachineDefUtils and MachineDefValue against the pinned bytes.
+
+With complete upstream dependencies, the Isabelle printer emits both
+clients. The HOL4 printer rejects the shift client at `lsl` and the
+[allocator client](lem-patterns.md#unit-and-destructuring-lets) at
+`lxor` in MachineDefValue. With **only** MachineDefValue reduced to
+the allocator slice, HOL4 emits the three named assertions and
+compiled OCaml agrees with both Lean selections on their outcomes.
+The last one is deliberately false. The replay checks the resulting
+exit status and all three names and values. It does not run either
+prover or compare the partial functions elsewhere in the imports.
 
 ## Carriers
 
@@ -399,8 +424,8 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the three recursive helpers and all fourteen public operations
-in `Bodies.Operation`. They reduce the generated list helpers to native
+prove equations for the four recursive helpers and twenty public operations
+in `Bodies.Operation`, `Bodies.Division` and `Bodies.Bitwise`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
 division, both casts at arbitrary source and result widths, and extraction
@@ -437,26 +462,52 @@ a Standard development.
 
 ## Lean replay of the release
 
-### Unchanged Machine_word and all its imports
+### Unchanged Word and Machine_word in one Standard development
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.Mixed.Defs \
-  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
-python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms \
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Source +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Examples
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-roots
 ```
 
 The [full-file replay](../../../tests/lem/library/words/Machine.lean)
-checks the source bundle and passes the complete parsed Machine_word
-file and all nine imports to `Standard.linkFiles`. No signature,
-directive, instance, definition or assertion is excised. It adds the
-four cast clients from `Mixed.client`. Both selections use the
-[mathematical profile](../../../tests/lem/standard/Logical.lean) with
-`words? := some Configuration.release`. The test checks all 312
-width lookups, every selected primitive job and typed export, the four
-clients, the type-only OCaml injection and the exact order of all
-50 HOL4 or 51 Isabelle Machine_word claims. This checks typing and
-availability in the combined table. It does not evaluate the
-mathematical operators or decide the claims.
+checks the source bundle and passes all eleven complete parsed files
+to `Standard.linkFiles`. It appends the four cast clients from
+`Mixed.client`. No declaration is changed, supplied or removed from
+the release files. Both selections use the
+[mathematical profile](../../../tests/lem/standard/Logical.lean)
+with `words? := some Configuration.release`. The test checks
+
+* all 312 index widths, every selected primitive job and typed
+  export of the two modules, the four cast clients and the type-only
+  OCaml injection,
+* the two datatype schemas and 24 Word exports, including the
+  signatures of all four recursive helpers. Standard infers a free
+  element type for [the padding helper](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean).
+  The sequence operations specialize it to Boolean elements,
+* the exact names and order of all 216 Word obligations and all
+  50 HOL4 or 51 Isabelle Machine_word claims.
+
+The [second inverse lemma](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L217-L218)
+binds `s`, `bl` and an unused `i`. Its obligation has one free type
+parameter. The check inspects the three binder types and verifies
+that the matrix uses only `s` and `bl`. Enumerating only closed,
+monomorphic assertions would miss this lemma.
+
+This test checks typing, selection and availability. It never forces
+the noncomputable operators or decides the claims. The native kernels
+above check the printed claims. The proofs and executable examples
+below have their own indicated imports.
+
+### Unchanged Machine_word and all its imports
+
+To check Machine_word with its nine imports independently of Word,
+use the same build and run
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+```
 
 ### Executable examples and source comparison
 
@@ -683,6 +734,56 @@ eight-bit encodings of −11 and 4 returns −3. The native machine
 signed quotient returns −2. The generic arithmetic law alone
 does not establish which integer function an overload selects.
 
+### Which divisions agree?
+
+The release [`bitSeqDiv` and `bitSeqMod` bindings](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L362-L378)
+select `Num.integerDiv` and `Num.integerMod`.
+[`Division.found`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Division.lean)
+checks the typed entries in [Num](lem-numbers.md) for the supplied
+profile. The compiler receives their references and the checked
+binary binding. [`Division.replayed`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/DivisionLaws.lean)
+uses the same source, scheme and term comparison as `Operation`.
+It recovers the lowering derivation and the entire function on raw
+sequences. The tests supply different zero-divisor functions to
+the two selections.
+
+`hol4_eq` reads the conservative ground definition in the supplied
+vocabulary. `isabelle_eq` reads the translated term in the encoded
+import table. Both transport the result back to the independent
+sequence representation. The two allocations may differ.
+
+* `cross_nonzero` gives agreement on any raw inputs whose second
+  signed integer is nonzero.
+* `cross_target_iff` gives agreement on **all** inputs exactly when
+  HOL4's choice for this operator agrees with Isabelle at zero.
+  For quotient it must always return zero. For remainder it must
+  return the dividend. Untagged sequences can expose a discrepancy
+  at any integer.
+* `satisfaction_iff` proves that the same condition is necessary
+  and sufficient for the two target equations to accept exactly
+  the same candidate functions. The models install each candidate
+  over the two import tables. This includes candidates that satisfy
+  only one equation or neither equation.
+* `project_eq` sends the result back to a machine word. At a common
+  positive width, `machine_iff` identifies exactly when the projected
+  quotient agrees with machine signed division for a nonzero divisor.
+  The signed dividend must be divisible by the divisor or the two
+  operands must have the same sign. A rounding difference of one
+  survives wrapping at every positive width.
+* At divisor zero, `machine_zero_iff` requires only that the chosen
+  integer quotient be a multiple of 2 raised to the width. A choice
+  of 256 disappears in a byte. This does not entail agreement on
+  unbounded sequences.
+
+The native proofs `integer_operators`, `binary_projection` and
+`division_machine_iff` use the original generated functions. They
+cover all operands at a common machine width. The last requires a
+nonzero divisor and proves the same divisibility and sign criterion
+in each kernel. At zero, `division_machine_zero` proves agreement
+unconditionally in Isabelle. HOL4 proves agreement exactly when
+`dimword` divides the native integer quotient. Neither proof chooses
+a value for HOL4's integer division or remainder by zero.
+
 ### From the release binding to the target equation
 
 Import [`Word.Bodies.Source`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Source.lean).
@@ -701,7 +802,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-seventeen Word terms and eighteen List dependencies. It also typechecks
+twenty-three Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications
@@ -724,8 +825,11 @@ table over the given imports. `Recurrence.hol4_candidate` works at a
 supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
-recurrence. The comparison concerns satisfaction of these seventeen
-equations under the indicated imports. It does not identify arbitrary
+recurrence. The comparison concerns satisfaction of these eighteen
+equations under the indicated imports. The [three bitwise aliases](#bitwise-operations)
+have the same comparison. For the remaining two equations,
+[division and remainder](#which-divisions-agree), the equivalence depends
+on HOL4’s specified choice at zero. The results do not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
 by their printer names.
 
@@ -820,6 +924,14 @@ models at any positive width profile, including HOL4's `dimindex`.
 | `bitlistFromWord` | Read at the machine width, then reverse | Always |
 | `signExtend` | Represent, resize, then project | Always |
 | `zeroExtend` | Represent, resize, then project | Exactly under the cast criterion above |
+| `lNot`, `lAnd`, `lOr`, `lXor` | Apply the sequence operator, then project | Always |
+| `arithShiftRight`, `shiftLeft`, `shiftRight` | Shift at the machine width, then project | [Exact conditions for each shift](#bitwise-operations) |
+| `signedDivide` | Represent both operands, apply `bitSeqDiv`, then project | [Divisibility and sign for nonzero divisors, modular criterion at zero](#which-divisions-agree) |
+
+The comparison for signed division quantifies over every Num profile
+for the sequence computation. Its selection supplies the matching
+reader and writer. The machine side always uses the native operation
+from the specified job.
 
 The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
 use two distinct dimensions in one mathematical profile.
@@ -850,6 +962,38 @@ alongside the claims. Each kernel checks its own equations.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
 
 ### Bitwise operations
+
+The [compiled bitwise laws](../../../Silmaril/Logic/Lem/Library/Word/Bodies/CombineLaws.lean)
+cover the original [combiner and aliases](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L120-L148).
+The combiner imports the actual paired-list export from
+[Standard](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean).
+Its `padded_zip` theorem applies to any operator, even an asymmetric
+one. The replay compares the helper's entire declaration, recursive
+binding and termination directive with the release text.
+
+* `combine_eq` proves that the compiled function cleans both inputs,
+  pads the shorter prefix with its own sign, combines the bits in
+  source order, then cleans the result. The result is unbounded when
+  either length is absent. Otherwise it has the larger length.
+* `Bitwise.replayed` identifies the original value binding and gives
+  its lowering and meaning. `bitSeqAnd`, `bitSeqOr` and `bitSeqXor`
+  have no separate signature. Their operators use the [Bool
+  catalogue](../../../Silmaril/Logic/Lem/Library/Boolean/Defs.lean).
+  `Bitwise.cross_target` compares satisfaction of each equation for
+  every candidate on two independently allocated tables.
+* `Bitwise.project_eq` uses the compiled integer reader to compare
+  with the machine operator at any observation width. Neither input
+  has to be normalized, bounded or tagged with that width.
+  `Conversion.standard` also gives the comparison for the actual
+  installed machine symbol. For shifts it uses sequences with the
+  same finite length as the machine word.
+
+The replay checks an order-sensitive operation on ragged prefixes.
+It also replaces XOR with OR and verifies that the alias still
+typechecks but fails the term comparison. Both native kernels check
+`paired_bits`, `bitwise_sequence` and `bitwise_operators` on the
+generated functions. The projection proof uses Lean's bit-vector
+model of the machine operations.
 
 The [bitwise comparison](../../../Silmaril/Logic/Lem/Library/Word/SequenceLogic.lean)
 concerns the reference operations. Complement, conjunction, disjunction

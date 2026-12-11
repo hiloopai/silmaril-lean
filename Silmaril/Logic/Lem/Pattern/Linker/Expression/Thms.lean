@@ -15,9 +15,13 @@ variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
   {ps : List String} {l : Locals ps.length} {a r : Ty ps.length}
   {R : Resolver M ps.length} {rows : Rows} {body : Surface.Pattern → Resolver.Body F r}
 
-theorem aligned (m : RowMatrix R l a r body rows) : Aligned R rows m.clauses := by
-  obtain ⟨hlen, h⟩ := Resolver.armsWith_spec m.resolved
+theorem aligned_of_resolved {cs : List (Clause M l a r)}
+    (hr : R.armsWith l a r body rows = .ok cs) : Aligned R rows cs := by
+  obtain ⟨hlen, h⟩ := Resolver.armsWith_spec hr
   exact ⟨hlen, fun i c hc => let ⟨p, b, hr, hp, _⟩ := h i c hc; ⟨p, b, hr, hp⟩⟩
+
+theorem aligned (m : RowMatrix R l a r body rows) : Aligned R rows m.clauses :=
+  aligned_of_resolved m.resolved
 
 theorem Aligned.count {cs : List (Clause M l a r)} (h : Aligned R rows cs) :
     (bodies rows cs).length = rows.length := by simp [bodies, h.1]
@@ -51,11 +55,19 @@ theorem Denotes.case_arities {src t cs} (h : Denotes R l (.cases src rows) (r :=
   | input _ _ _ he _ _ _ hg => cases he; exact hg
   | function _ _ _ he _ _ _ hg => cases he; exact hg
 
+/-- All rows have child proofs before checking coverage. -/
+theorem resolved_checkedWith {w : World} {ns : Namespace} (go : Surface.Pattern → Recur w ns ps)
+    {obs : @Observations w.types} {R : @Resolver w.types obs _ w.runtime ps.length}
+    {cs : List (@Clause w.types obs _ _ w.runtime l a r)}
+    (hr : letI := w.types; letI := obs; R.armsWith l a r (fun p => Expression.expect (lower (go p)) r) rows = .ok cs) :
+    ∀ c ∈ bodies rows cs, Justified w ns c :=
+  Proofs.resolved_checkedWith go hr
+
 theorem bodies_checkedWith {w : World} {ns : Namespace} (go : Surface.Pattern → Recur w ns ps)
     {obs : @Observations w.types} {R : @Resolver w.types obs _ w.runtime ps.length}
     (m : RowMatrix R l a r (fun p => Expression.expect (lower (go p)) r) rows) :
     ∀ c ∈ bodies rows m.clauses, Justified w ns c :=
-  Proofs.bodies_checkedWith go m
+  resolved_checkedWith go m.resolved
 
 theorem bodies_checked {w : World} {ns : Namespace} (go : Recur w ns ps)
     {obs : @Observations w.types} {R : @Resolver w.types obs _ w.runtime ps.length}
