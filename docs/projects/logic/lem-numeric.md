@@ -304,10 +304,23 @@ Isabelle/HOL models.
    client equation and falsifies the forwarding comparison at width one.
    This changed import is outside the pinned history of the first file.
 
-The example uses an expression ascription. A separate `val` of the
-same nominal type can leave a cast that the kernel cannot reduce by
-reflexivity. Pinned Lem accepts the two files with `-ident` and
-`-isa`. Its HOL printer fails on numeric variables.
+The kernel tests also give `sample` a separate `val` at width
+`(0 + 1)`. A singleton [length argument](../../../Silmaril/Logic/Lem/Datatype/Template/Defs.lean)
+reduces to a constant function even under a binder.
+`lengthArgs_eq` proves that the substitution agrees with the
+original list at every position.
+
+In [`basic_type.lem`][fixture], `test16` calls `test11` on an
+argument annotated `vector bool 8`. The [positive-test checkpoint](lem-positive-tests.md)
+uses `Clients.reader p (Reconstruction.Whole.Bundle.standard p).install`
+on the intact link. In isolation, the same two lines have kernel
+proofs that both selections read every job and that a width-seven
+hint fails. With explicit vector carriers, `test11` returns its
+input at every natural width. Both induced target readings of the
+saved `test16` return their input for every `Fin 8 → Bool`.
+
+Pinned Lem accepts these examples with `-ident` and `-isa`.
+Its HOL printer fails on numeric variables.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Whole.Inputs.Tests

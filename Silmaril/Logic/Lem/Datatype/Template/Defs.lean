@@ -36,16 +36,16 @@ def arguments (xs : List (Template n l)) : Fin xs.length → Template n l :=
 
 theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := Core.nominalArgs_eq _ _
 
-/-- The empty substitution erases to the constructor's size vector even
-under a binder. Nonempty substitutions retain their source order. -/
+/-- Keep the constructor's empty size vector. A singleton is constant
+under a binder, so an annotated width reduces like a specialized one. -/
 def lengthArgs : (xs : List (NumExpr l)) → Fin xs.length → NumExpr l
   | [] => fun i => .lit i.elim0
-  | xs => xs.get
+  | xs => Core.unaryArgs xs.get
 
 theorem lengthArgs_eq (xs : List (NumExpr l)) : lengthArgs xs = xs.get := by
   cases xs with
   | nil => funext i; exact i.elim0
-  | cons _ _ => rfl
+  | cons _ _ => exact Core.unaryArgs_eq _
 
 theorem eval_noLengths (ν : Sizes l) :
     (fun i => (lengthArgs [] i).eval ν) = Adapter.anchor := rfl
