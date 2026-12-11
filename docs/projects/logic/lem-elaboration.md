@@ -334,6 +334,38 @@ as the last argument to fetch the pin without a network connection.
 [signature-test]: ../../../tests/lem/examples/Signatures.lean
 [signature-replay]: ../../../tests/lem/signatures.py
 
+#### Whole reconstruction of a signature block
+
+Import
+[`Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Whole`](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean).
+Under the [default PPC policy](../../../tests/lem/examples/Recovery.lean)
+keep `PPC.incl` and the hooks of `PPC.full`. Extend the existing
+`Reconstruction.Whole.Bundle` at the path selected by the adapter.
+
+```lean
+let common := common.union (Bundle.ofInstall (Unavailable.Signatures.Whole.install ["MachineDefTypes"]))
+```
+
+The callback checks the original unaliased signature in the preceding
+scope, the full publication, block eligibility, both runtime tables and
+the identity extension. `Whole.preserves` derives the declaration rule
+of `Signatures.rules` for the issued frames and preservation of every
+interpretation by reduct. It introduces no primitive. `Whole.Header.absent`
+applies the source and absence theorem above when the job occurs in a
+separated build. Neither proof requires every job of a mixed policy to
+come from the signature adapter.
+
+The comparison takes two `MachineDefTypes.instruction_instance` arguments
+and returns `Basic_classes.ordering`. Its comment contributes no expression
+operand. On the intact Isabelle import the signature can be retained and
+a use must fail. The default HOL4 link stops in
+[`MachineDefValue`](lem-words.md#ppc-bitwise-compatibility) before reaching
+this declaration. The callback changes neither admission nor recovery.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Tests
+```
+
 ## Lowering coverage
 
 This table covers [source AST families][syntax] in the generic checker.

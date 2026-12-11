@@ -1,5 +1,9 @@
 module
 
+import Silmaril.Logic.Lem.Recursion.Spine.Search.Written.Read
+meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Written.Read
+import all Silmaril.Logic.Lem.Shallow.Standard
+meta import Lean.Util.CollectAxioms
 import Silmaril.Logic.Lem.Recursion.Spine.Search.Linked
 meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Linked
 
@@ -29,12 +33,24 @@ assert empty : find_r [] true"
 
 private def both (ok : Surface.Target → Bool) := ok .hol && ok .isabelle
 
+private def readings {t fs} (p : Standard.Prepared t)
+    (b : DevelopmentWith ((rules p.patterns t).union p.rules rfl) p.types fs) : List (List Elaboration.Key) :=
+  let own := Component.left (a := rules p.patterns t) (b := p.rules) (D := p.types) rfl
+  let std := Component.right (a := rules p.patterns t) (b := p.rules) (D := p.types) rfl
+  let r := Written.bundle p std own.rules (adapter p).hooks
+  (CrossTarget.Scheduled.sites b.files).filterMap fun a =>
+    if (r.install (a.through.rules_eq.symm.trans b.files.extension.rules_eq)
+        (a.through.types_eq.symm.trans b.files.extension.types_eq) a.install).isSome then
+      some (a.pub.values.map a.scope.key)
+    else none
+
 private def run (t : Surface.Target) (s : String) : Check (List Bool) :=
   (parseSources [("client.lem", client), ("demo.lem", s)]).bind fun fs =>
     (Standard.prepare t fs).bind fun p =>
       let h := (adapter p).hooks
       let i := Component.right (a := rules p.patterns t) (b := p.rules) (D := p.types) rfl
       (linkFilesWith _ _ h fs).bind fun b => do
+        unless readings p b == [[["Demo", "find_r"]]] do reject default "missing written search"
         let some x := recover? p b ["Demo", "find_r"] i h | reject default "missing saved search"
         unless x.decl.span.start.line == 4 && x.origin.layout.ctor.root.val == "Write_reg" &&
             (recover? p b ["Client", "find_r"] i h).isNone do reject default "wrong search site"
@@ -65,5 +81,40 @@ private def rejects (before after : String) :=
 #guard rejects "Write_reg r1 v1" "Unknown r1 v1"
 #guard rejects "  | _ :: s -> find_r s r" "  | _ -> find_r s r"
 #guard rejects "let rec find_r" "val find_r : list action -> bool -> nat\nlet rec find_r"
+
+-- A renamed function with no empty-list case. Certification includes
+-- the whole written match and the guard from the preceding scope.
+open scoped Shallow
+set_option maxRecDepth 60000
+set_option Elab.async false
+
+private def input := lem_files% ["seen.lem" => "
+type event = Put of bool * bool | Other
+let (=) x y = if x then false else y
+let rec latest events query =
+  match events with
+  | Put key answer :: events -> if key = query then answer else latest events query
+  | _ :: events -> latest events query
+  end"]
+
+private def check (t : Surface.Target) : Check (List (List Elaboration.Key)) :=
+  (Standard.prepare t input.val).bind fun p =>
+    (linkFilesWith _ _ (adapter p).hooks input.val).map (readings p)
+
+theorem accepted (isa : Bool) :
+    check (if isa then .isabelle else .hol) = .ok [[["Seen", "latest"]]] := by
+  cases isa <;> lem_rfl
+
+theorem strict (isa : Bool) :
+    (Standard.linkFiles (if isa then .isabelle else .hol) input.val).isOk = false := by
+  cases isa <;> lem_rfl
+
+run_elab do
+  for name in [``Written.Reading.lowers, ``Written.Reading.completion, ``Written.Reading.hit, ``Written.Reading.partial_iff,
+      ``Written.Reading.exhausted, ``Written.Reading.targets_iff, ``Written.Reading.runtime, ``Written.Reading.valid,
+      ``Written.bundle, ``accepted, ``strict] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on unapproved axiom {ax}"
 
 end Silmaril.Logic.Lem.Recursion.Spine.Search.Tests

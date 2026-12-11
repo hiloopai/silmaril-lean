@@ -31,6 +31,14 @@ theorem first_iff (xs : List (Val δ a)) (y : Val δ v) :
   rw [← scan_iff, scan, List.findSome?_eq_some_iff]
   simp only [Option.eq_none_iff_forall_ne_some, ne_eq, candidate_iff, not_exists]
 
+theorem step_eq (x : Val δ a) (f : Val δ (.arr k v)) :
+    u.step.value M δ x f q = (u.candidate δ q x).getD (f q) :=
+  Proofs.step_eq u δ q x f
+
+theorem cons_iff (f : Val δ (type a k v)) :
+    (fun x xs => f (x :: xs)) = (fun x xs => u.step.value M δ x (f xs)) ↔ u.Equations δ f :=
+  Proofs.cons_iff u δ f
+
 theorem value (xs : List (Val δ a)) :
     u.body.value M δ xs q = (u.scan δ xs q).getD (v.denote δ).point :=
   Proofs.value u δ q xs
