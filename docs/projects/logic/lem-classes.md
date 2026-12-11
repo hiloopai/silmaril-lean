@@ -1762,6 +1762,27 @@ alternative in the library is outside this client.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.ModelTests
 ```
 
+### Checking polymorphic equality without evaluating it
+
+The [equality regression](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/EqualityTests.lean)
+uses the [Eq header and selected inline](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L21-L77)
+with a qualified client on each side of the inline. The predicate
+supply is a variable of type `(D : Core.TypeModel) → Standard.Predicates D`.
+The kernel checks every job on HOL4 and Isabelle/HOL without reducing
+the supplied operation.
+
+The [earlier binding](#when-to-insert-dictionaries) keeps its dictionary
+field. The later binding uses structural equality. Its law comes
+from [the checked installation](../../../Silmaril/Logic/Lem/Library/Basic/Installation/Thms.lean)
+and the supplied full predicate model. For every pointed carrier and
+every dictionary, the later comparison returns true exactly for equal
+inputs. At `Nat → Bool` this means pointwise equality. No enumeration
+of the carrier or executable equality test is required.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.EqualityTests
+```
+
 ### A method whose result omits its type parameter
 
 In [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L15-L47),
