@@ -419,7 +419,7 @@ rigid parameter. The second domain is independent. When ordinary
 synthesis and eligible adapter proposals do not supply a type,
 [`Annotation.inferFormals`](../../../Silmaril/Logic/Lem/Elaboration/Code/Formals.lean)
 uses the registered signatures to solve for the simple domains, any
-outer result annotation and the resolvable body together. It rejects
+outer result annotation and the ordinary body together. It rejects
 hidden instance variables. The [checker][body-check] then lowers the
 original function with the active hooks at the complete signature.
 A preceding `val` bypasses this fallback.
@@ -434,6 +434,37 @@ an instance. Neither result asserts principality for arbitrary source
 hooks. The [two-file example](../../../Silmaril/Logic/Lem/Elaboration/Examples/Formals.lean)
 proves the exported function equation for arbitrary pointed carriers and
 checks both a true assertion and a false theorem.
+
+For `let apply (g : 'a -> _) x = let y = (x : 'a) in g y`,
+the input of `g` and the inner annotation share a named type. Its
+result becomes a fresh parameter. The example above also proves
+`apply g x = g x` at arbitrary input and output carriers.
+
+- [Inner ascriptions](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Proposal.lean)
+  constrain the child and its result to one rigid type. The temporary
+  inference context includes a private function slot of type `a → a`
+  for this purpose. `Annotation.slot_context` and `slot_push` track
+  it under local binders. `ascribed_iff` identifies the typed
+  reconstructions of the application. The slot has no runtime value.
+- [Partial formal types](../../../Silmaril/Logic/Lem/Elaboration/Signature/Partial.lean)
+  resolve the written variables by name, even with a differently
+  ordered `val`. Each occurrence of `_` gets its own index. Each
+  domain reserves a fresh block after the body and previous domains.
+  `PartialDomain.Template.instances` identifies the solutions with
+  unique name-preserving instances. `holes_eq` proves that two
+  assignments give the same domain exactly when they agree on that
+  block. `fits_closed` recovers the old anonymous-only relation.
+  The body checker and the source shape reader both use `FitsIn`.
+
+This follows the pin's [fresh wildcards and pattern annotations][wild]
+and [equations for typed expressions][typed]. The new path requires
+unambiguous tuple grouping in partial domains. It declines when an
+alias hides an argument of the template. Expression ascriptions
+themselves still require complete types. Inference inside arbitrary
+adapter forms and local lambda applications remains incomplete.
+
+[wild]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1013-L1045
+[typed]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1331-L1341
 
 #### Adapter proposals
 
@@ -846,8 +877,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **51 assertion values
-across 16 developments**, including false results, and checks **53 matching
+It compiles Lem's generated OCaml and compares **55 assertion values
+across 17 developments**, including false results, and checks **59 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 

@@ -87,7 +87,9 @@ def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Patte
     | .ok ⟨a, ha⟩ => .ok ⟨(x.val, a), x, some t, h, rfl, by simpa using Or.inl ha⟩
     | .error err => do
       let some a := hint | throw err
-      let some ha := PartialDomain.check ns fuel t a | throw err
+      let some u := PartialDomain.template? ns ps fuel t | throw err
+      let some ha := u.check a
+        | reject t.span "partial parameter disagrees with the required domain or tuple grouping"
       return ⟨(x.val, a), x, some t, h, rfl, by simpa using Or.inr ha.down⟩
 
 abbrev domain := domainIn (.mk [] [] [])

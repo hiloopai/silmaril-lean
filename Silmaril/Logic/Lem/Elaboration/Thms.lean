@@ -38,6 +38,58 @@ theorem PartialDomain.Forms.unique_args {t : Surface.Ty} {sig : Signature} (h : 
     {n : Nat} {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
   h.1.unique_args eq
 
+/-- Preserve the anonymous-only relation in every enclosing scope. -/
+theorem PartialDomain.fits_closed {t : Surface.Ty} (h : PartialDomain.written t = []) :
+    PartialDomain.FitsIn ns ps t a ↔ PartialDomain.Fits ns t a :=
+  Proofs.fits_closed a h
+
+namespace PartialDomain.Template
+variable {t : Surface.Ty} (u : Template ns ps t)
+
+/-- A rigid slot refers to the same name in the surrounding signature. -/
+theorem rigid_name (i : Fin u.sig.params.length) (h : i.val < (written t).length) :
+    ps.get (u.rigid i h) = u.sig.params.get i :=
+  (List.finIdxOf?_eq_some_iff.mp (Option.some_get (u.bound i h)).symm).1
+
+/-- The constraints admit precisely the instances that respect the
+written parameters. The whole domain determines the substitution. -/
+theorem instances (start : Nat) (a : Ty ps.length) :
+    (∃ ρ, Inference.Pattern.decode Ty.param ρ (u.pattern start) = a) ↔
+      ∃! σ, u.Fixed σ ∧ u.sig.result.subst σ = a :=
+  (Proofs.template_instances u start a).trans
+    ⟨fun ⟨σ, h, eq⟩ => ⟨σ, ⟨h, eq⟩, fun _ h' => u.formed.1.unique_args (h'.2.trans eq.symm)⟩,
+      ExistsUnique.exists⟩
+
+/-- Exactly this fresh block matters. No hole may be hidden even by an alias. -/
+theorem holes_eq (start : Nat) (ρ τ : Nat → Ty ps.length) :
+    Inference.Pattern.decode Ty.param ρ (u.pattern start) = Inference.Pattern.decode Ty.param τ (u.pattern start) ↔
+      ∀ i : Fin u.holes, ρ (start + i.val) = τ (start + i.val) :=
+  Proofs.holes_eq u start ρ τ (fun _ _ eq => u.formed.1.unique_args eq)
+
+end PartialDomain.Template
+
+namespace Annotation
+
+theorem slot_context {n} {ts : List (Ty n)} {a : Ty n} {i}
+    (h : ascriptionSlot ts (withAscriptions ls ts).length a = some i) :
+    constraintContext ls ts i = Inference.Pattern.encode Inference.Pattern.rigid (.arr a a) :=
+  Proofs.slot_context h
+
+theorem slot_push {n d} {ts : List (Ty n)} {a : Ty n} {i : Fin d}
+    (h : ascriptionSlot ts d a = some i) :
+    ascriptionSlot ts (d+1) a = some i.succ :=
+  Proofs.slot_push h
+
+/-- In the temporary scope the application enforces the ascription
+on both the result and its child. No runtime implementation is needed. -/
+theorem ascribed_iff {F : Fragment} {n d} (Γ : Ctx n d) (i : Fin d) (u : Inference.Expr F d)
+    (a b : Ty n) (typed : Γ i = .arr a a) :
+    (∃ l, Inference.forget l = .app (.var i) u ∧ HasType F Γ l b) ↔
+      b = a ∧ ∃ l, Inference.forget l = u ∧ HasType F Γ l a :=
+  Proofs.ascribed_iff Γ i u a b typed
+
+end Annotation
+
 theorem Annotated.unique_args {sig : Signature} (h : Annotated e sig) {n : Nat}
     {σ τ : Fin sig.params.length → Ty n} (eq : sig.result.subst σ = sig.result.subst τ) : σ = τ :=
   h.2.unique_args eq

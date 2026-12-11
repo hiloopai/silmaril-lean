@@ -19,6 +19,12 @@ theorem Pattern.decode_subst (p : Pattern n) (μ : Subst (@Head.arity n))
     Pattern.decode δ ρ (p.subst μ) = Pattern.decode δ (fun x => Pattern.decode δ ρ (μ x)) p :=
   Proofs.decode_subst δ ρ μ p
 
+/-- An encoding can mix rigid parameters and fresh metavariables. -/
+theorem Pattern.decode_encode {k} (a : Core.Ty k) (params : Fin k → Pattern n)
+    (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
+    Pattern.decode δ ρ (Pattern.encode params a) = a.subst (fun i => Pattern.decode δ ρ (params i)) :=
+  Proofs.decode_encode δ ρ params a
+
 theorem Pattern.decode_rigid (a : Core.Ty n) (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
     Pattern.decode δ ρ (Pattern.encode Pattern.rigid a) = a.subst δ :=
   Proofs.decode_rigid δ ρ a
