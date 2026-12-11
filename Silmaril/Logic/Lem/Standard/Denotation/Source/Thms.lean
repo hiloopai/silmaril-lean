@@ -16,6 +16,27 @@ open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression
 
 variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss} {k : Key} {a : Origin d k}
 
+/-- In the designated input, the scalar and Boolean primitives have
+the prescribed interpretation. Other inputs must establish this law
+or supply narrower operation-specific justifications. -/
+theorem library_basis (p : Prepared t) :
+    (Development.runtime (World.start p.rules p.types)).reduct (libraryImports p) =
+      ⟨_, Library.Adapter.model p.types⟩ := Proofs.library_basis p
+
+/-- A standard library table suffices for every certified wrapper
+over that inclusion. -/
+theorem Catalogue.basis_law (p : Catalogue d k) (N : Interpretation d.world.frag)
+    {base : TypeModel} (h : p.basis N base) : (Clause.catalogue p).laws N :=
+  Proofs.basis_law p N h
+
+/-- In an admitted model, the exported symbol realizes the catalogue
+operation exactly when its individual incoming slot does. -/
+theorem Catalogue.holds_iff (p : Catalogue d k) (P : Development.InstallPolicy) C
+    (N : (Development.linked d.development P C).Model) :
+    (Clause.catalogue p).holds N.val ↔ (Clause.catalogue p).laws N.val :=
+  Proofs.catalogue_iff p N.val (fun _ _ _ key saved =>
+    stored P d.development.files.extension C rfl key saved N.property)
+
 /-- Every ordinary job admits the syntactic part of `Clause.ordinary`.
 The tree and lexical imports do not depend on the candidate model. -/
 theorem ordinary_tree {ns spec rhs} (job : Job.definition k ns spec rhs ∈ d.jobs) :
@@ -37,6 +58,20 @@ theorem mixed_tree (o : Original a) (m : o.body.mixed = true) :
       tree.meets Installed.code Installed.matches ∧
       Classes.abstractArgs (a.q.domains Ty.param) (tree.emit Installed.code) = o.body.term :=
   Proofs.mixed o m
+
+/-- The qualified references need only standard data. Supply realization
+laws for the other forms at the actual preceding interpretation. -/
+theorem mixed_laws {x : Input a} {X : Forms x.params} (μ : Meaning a.site.before X)
+    (tree : Mixed x (X.sum (Calls x)))
+    {code : Handler X (Reconstruction.Expression.Site.Code a.site.before.frag)}
+    {ok : Condition X a.site.before.frag}
+    (used : tree.meets (code.sum (Calls.code x)) (ok.sum (Calls.ready x)))
+    (N : Interpretation d.world.frag) (data : HasData d.world N)
+    (lists : (N.reduct d.world.lists).terms = @Lists.model N.types)
+    (forms : ∀ δ, letI := N.types
+      Realizes (N.reduct a.site.through.hom).terms δ code ok (μ (N.reduct a.site.through.hom) δ)) :
+    tree.laws (code.sum (Calls.code x)) (withCalls x μ) (N.reduct a.site.through.hom) :=
+  Proofs.mixed_laws μ tree used N data lists forms
 
 /-- A vocabulary of independent source operations can also certify
 the same installation by checking syntax at the original boundary. -/
@@ -118,6 +153,18 @@ theorem complete_iff (E : EquationCompiler c) (d : CrossTarget.Spine t ss)
       permitted P e C (M.reduct (includeImports e)) ∧ ∀ r ∈ rows, r.2.holds M :=
   (admitted_iff E d P C rows N laws).trans ⟨fun h => ⟨h.1, h.2.1⟩,
     fun h => ⟨h.1, h.2, fun _ hr missing => (missing (cover (List.mem_map_of_mem hr))).elim⟩⟩
+
+/-- Fix all primitive inputs, including the fresh tables of the
+installers. Check the policies and local form laws there. Every
+selected source clause then holds in the unique admitted expansion. -/
+theorem unique_expansion_iff (d : CrossTarget.Spine t ss)
+    (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
+    (rows : List (Σ k, Clause d k)) (I : Interpretation (Imports d.development.files.extension)) :
+    let e := d.development.files.extension
+    (∃! N : (Development.linked d.development P C).Model,
+      N.val.reduct (includeImports e) = I ∧ ∀ r ∈ rows, r.2.laws N.val ∧ r.2.holds N.val) ↔
+      permitted P e C I ∧ ∀ r ∈ rows, r.2.laws (restore e I) :=
+  Proofs.unique_expansion_iff d P C rows I
 
 /-- Fix one admitted input. A joint, locally lawful expansion exists
 exactly when one coherent target model above it passes the input checks

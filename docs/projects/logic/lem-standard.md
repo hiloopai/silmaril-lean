@@ -790,17 +790,27 @@ equivalent to **all three** of the following.
 
 `complete_iff` removes the third test when the list covers all emitted
 keys. It requires no initial agreement on the defined symbols.
-`source_expansion_iff` also requires a model-expansive compiler. For a
-given admitted initial model it identifies `canExtend` to the set of
-locally lawful models with existence of one target model passing the
-complete test above that input. A supplied interpretation of a foreign
-operation or recursive group still has to meet its primitive policy.
+
+Two expansion tests distinguish which interpretations you have fixed.
+
+* **All primitive inputs.** `unique_expansion_iff` checks `permitted`
+  and the local laws in `restore e I`, which recomputes definitions from
+  input table `I`. These conditions are necessary and sufficient for a
+  unique admitted Lem expansion satisfying the laws and all selected
+  source equations. Coverage is optional.
+* **Only the initial model.** With coverage and a model-expansive
+  translation, `source_expansion_iff` characterizes `canExtend` to the
+  locally lawful models by existence of one target model passing the
+  complete test above that initial model. Each fresh primitive table
+  must meet its own policy. It may have several admissible choices.
+
 Claims have a [separate truth test](lem-link-equations.md#compare-the-output-to-source-expressions).
 
 | Clause | How to obtain the syntax | Independent right-hand side |
 | --- | --- | --- |
 | `.ordinary` | `ordinary_tree` on a definition job, or a tree emitting the same lexical body | `Tree.denote` |
 | `.method` | `projection? d key` checks the original class, target-selected fields, publication and selector syntax | The specified dictionary field |
+| `.catalogue` | `catalogue? d (libraryImports linked.prepared) key` checks the original external specification, publication and wrapper syntax | `Library.Adapter.Symbol.meaning` |
 | `.direct` | `direct_clause` on a direct `Original` | `Classes.Denotes` with the original instance table |
 | `.mixed` | `mixed_tree` on a mixed `Original`, or `readMixed?` with a vocabulary for the source forms | `Tree.denote` with the lexical dictionaries |
 
@@ -822,6 +832,24 @@ a condition that the tree meets. The method and direct clauses require
 only standard data. `Clause.admitted` derives each equation separately.
 `mixed_apply` and `mixed_equation_iff` specialize the mixed equation at
 arbitrary types and dictionary terms in the caller's open environment.
+
+Use `(other.sum (Calls.proposer o.source)).step` as the reader step
+to include [qualified references and grouped applications](lem-classes.md#source-trees-for-constrained-applications).
+`withCalls o.source meaning` interprets the selected evidence using
+the inventory at the original installation. Given standard data and lists,
+`mixed_laws` needs a realization proof only for the other forms. The
+reader can decline a call if it cannot recover its operand grouping.
+
+For a certified foreign wrapper, `Catalogue.holds_iff` gives the
+exact condition in an admitted model. The unnamed **input slot** for
+that operation must have its mathematical meaning at every assignment.
+Other operations may vary. `Catalogue.basis_law` derives this condition
+from the full library table, and `library_basis` verifies that table in
+Standard's designated input. The [addition regression][source-tests]
+checks the lookup in execution and proves the wrapper syntax directly
+in the kernel. Changing only its input slot to subtraction yields an
+admitted model satisfying every compiled equation while violating the
+specified meaning of `Num.natAdd`.
 
 The generic `Installed.interpret` evaluates a supplied adapter term.
 Using it leaves that adapter's source meaning unproved. Choose

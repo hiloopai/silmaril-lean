@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Source.Defs
-public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Body
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Indexed.Read
 
 /-! # Reading a mixed source clause from the checked installation -/
 
@@ -9,26 +10,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
 namespace Silmaril.Logic.Lem.Standard.Denotation
 open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression
 
-/-- Strip only the explicit dictionary prefix. Do not unfold any
-earlier definition, reduce a redex, or look for new instances. -/
-def openArgs? {F : Fragment} {n : Nat} {b : Ty n} {l : Nat} {Γ : Ctx n l} :
-    {k : Nat} → (ts : Ctx n k) → (u : Term F Γ (Ty.arrows ts b)) →
-    Option {v : Term F (Indreln.Binders.under Γ ts) b // Classes.abstractArgs ts v = u}
-  | 0, _, u => some ⟨u, rfl⟩
-  | _+1, ts, .lam body => (openArgs? (Fin.tail ts) body).map (fun v => ⟨v.1, congrArg Term.lam v.2⟩)
-  | _+1, _, _ => none
-
-/-- Opening a genuine abstraction loses no arguments, even when the
-dictionary list is empty or the body itself starts with a lambda. -/
-theorem openArgs?_abstract {F : Fragment} {n l k : Nat} {Γ : Ctx n l} {b : Ty n}
-    (ts : Ctx n k) (u : Term F (Indreln.Binders.under Γ ts) b) :
-    openArgs? ts (Classes.abstractArgs ts u) = some ⟨u, rfl⟩ := by
-  induction k generalizing l with
-  | zero => rfl
-  | succ k ih =>
-    change (openArgs? (Fin.tail ts) (Classes.abstractArgs (Γ := Γ.push (ts 0)) (Fin.tail ts) u)).map _ = _
-    erw [ih]; rfl
-
+section
 variable {w : World} {ns : Namespace} {ps : List String} {X : Forms ps}
   {code : Handler X (Reconstruction.Expression.Site.Code w.frag)} {ok : Condition X w.frag}
 
@@ -40,7 +22,38 @@ def Scoped.read? (reader : Read.Reader w ns code ok) (ls : List String) (e : Sur
     | _, _, rfl, rfl, Γ, _, u => (reader ls Γ e u).map (fun a => ⟨.mk a.tree, a.meets, a.emits⟩)
   else none
 
+end
+
 variable {t ss} {d : CrossTarget.Spine t ss} {k} {a : Origin d k} (o : Original a)
+
+open Classes.Reconstruction in
+/-- Isolated references and applications whose dictionaries depend on
+operand grouping. Both use the inventory of this installation. -/
+abbrev Calls (x : Input a) : Forms x.params :=
+  let s := a.site
+  Forms.sum (Form s.before s.prior.context s.scope.visible x.params)
+    (Indexed.Form s.before s.prior.context s.scope.visible x.params)
+
+def Calls.code (x : Input a) : Handler (Calls x) (Reconstruction.Expression.Site.Code a.site.before.frag) :=
+  Handler.sum Classes.Reconstruction.code Classes.Reconstruction.Indexed.code
+
+def Calls.ready (x : Input a) : Condition (Calls x) a.site.before.frag :=
+  Condition.sum Classes.Reconstruction.ready Classes.Reconstruction.Indexed.ready
+
+def Calls.proposer (x : Input a) (depth := 128) :
+    Read.Proposer a.site.before (Calls.code x) (Calls.ready x) :=
+  let s := a.site
+  (Classes.Reconstruction.proposer s.before s.prior.context s.scope.visible depth).sum
+    (Classes.Reconstruction.Indexed.proposer s.before s.prior.context s.scope.visible depth)
+
+/-- Combine independent source meanings without rerunning instance
+selection when the candidate interpretation changes. -/
+def withCalls (x : Input a) {X : Forms x.params} (μ : Meaning a.site.before X) :
+    Meaning a.site.before (X.sum (Calls x)) :=
+  fun M δ =>
+    letI := M.types
+    Handler.sum (μ M δ) (Handler.sum
+      (Classes.Reconstruction.meaning M.terms δ) (Classes.Reconstruction.Indexed.meaning M.terms δ))
 
 /-- Use the common term-guided reader to check an independent vocabulary
 at the exact RHS of a scheduled job. Failure is inconclusive. -/
@@ -50,7 +63,7 @@ def readMixed? {X : Forms o.source.params} (code : Handler X (Reconstruction.Exp
     Option {r : Mixed o.source X // r.meets code ok ∧
       Classes.abstractArgs (a.q.domains Ty.param) (r.emit code) = o.body.term} := do
   if o.body.mixed then
-    let some body := openArgs? (a.q.domains Ty.param) o.body.term | none
+    let some body := Classes.Reconstruction.openArgs? (a.q.domains Ty.param) o.body.term | none
     let reader := Read.read _ _ code ok ext fuel
     let r ← Scoped.read? reader (Classes.Adapter.slots a.q) o.source.rhs.val body.val
     return ⟨r.1, r.2.1, (congrArg (Classes.abstractArgs (a.q.domains Ty.param)) r.2.2).trans body.2⟩

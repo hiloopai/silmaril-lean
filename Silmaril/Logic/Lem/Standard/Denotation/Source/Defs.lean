@@ -90,10 +90,65 @@ def projection? (d : CrossTarget.Spine t ss) (k : Key) (fuel := 512) : Option (P
         else none
     else none
 
+/-- A foreign specification implemented by a wrapper over incoming basis
+symbols. Opaque primitive batches do not have such a certificate. -/
+structure Catalogue (d : CrossTarget.Spine t ss) (k : Key) where
+  site : CrossTarget.Scheduled.Site d.world
+  job : site ∈ sites d.development.files
+  published : k ∈ site.pub.values.map site.scope.key
+  op : Library.Adapter.Symbol
+  spec : Library.Adapter.SpecifiesExternal site.scope.visible site.scope.path op site.decl.val
+  key : op.key = k
+  incoming : Hom Library.Adapter.fragment (World.start d.policy d.types).frag
+  sym : d.world.frag.Const op.scheme
+  found : d.world.lookup k = some ⟨_, sym⟩
+  saved : Stored d.world k (s := op.scheme) (op.body.map (incoming.comp d.development.files.extension.hom))
+
+/-- Reproduce the carrier transport used by the scalar installer. -/
+def libraryAt (p : Prepared t) :
+    Library.Adapter.Imports p.types (World.start p.rules p.types) p.scalars.eq_types.symm :=
+  let w := World.start p.rules p.types
+  let h := p.scalars.eq_types.symm
+  let lib := Library.Adapter.rules t p.types
+  let part : Component lib p.rules p.types := p.scalarPart p.expressionPart
+  let b := h ▸ part.primitives
+  includeThrough (w.includes rfl h) (includeThrough b (Library.Adapter.ownBasis t p.types))
+
+/-- The original scalar and Boolean symbol slots of a Standard link. -/
+def libraryImports (p : Prepared t) : Hom Library.Adapter.fragment (World.start p.rules p.types).frag :=
+  letI := Library.Scalar.types p.types
+  (libraryAt p).hom
+
+/-- Match the canonical specification and exact original template. -/
+def catalogue? (d : CrossTarget.Spine t ss)
+    (i : Hom Library.Adapter.fragment (World.start d.policy d.types).frag) (k : Key) (fuel := 512) :
+    Option (Catalogue d k) :=
+  (sites d.development.files).attach.findSome? fun ⟨a, job⟩ => do
+    if pub : k ∈ a.pub.values.map a.scope.key then
+      let .ok ⟨op, spec⟩ := Library.Adapter.checkSpec a.scope.visible a.scope.path fuel a.decl | none
+      if key : op.key = k then
+        let some ⟨sym, hc⟩ := Classes.Link.qualified? d.world k ⟨op.scheme, []⟩ | none
+        let some saved := checkStored d.world k (s := op.scheme) (op.body.map (i.comp d.development.files.extension.hom)) | none
+        return ⟨a, job, pub, op, spec, key, i, sym, hc, saved.down⟩
+      else none
+    else none
+
+/-- The incoming primitive named by one catalogue operation. -/
+def catalogueSlot : (op : Library.Adapter.Symbol) → Library.Adapter.fragment.Const op.scheme
+  | .scalar e => .inl (.external e)
+  | .failwith => .inl .failwith
+  | .boolean o => .inr (.op o)
+
+/-- The scalar carriers and the full incoming library table are standard.
+The remaining nominal carriers can depend on the candidate. -/
+def Catalogue.basis (p : Catalogue d k) (N : Interpretation d.world.frag) (base : TypeModel) : Prop :=
+  (N.reduct d.development.files.extension.hom).reduct p.incoming = ⟨_, Library.Adapter.model base⟩
+
 /-- A syntactic certificate. In particular no equation on the final
 model or the value of an installed function occurs here. -/
 inductive Clause (d : CrossTarget.Spine t ss) (k : Key) : Type 2 where
   | method (p : Projection d k)
+  | catalogue (p : Catalogue d k)
   | ordinary {ns spec rhs} (job : Job.definition k ns spec rhs ∈ d.jobs) (w : World)
       (sig : Elaboration.Signature) (b : Checked w ns sig.params [] Fin.elim0 rhs.val sig.result)
       (ok : Elaboration.Admitted w ns rhs.val spec sig b.term) (fresh : w.lookup k = none)
@@ -120,6 +175,9 @@ namespace Clause
 def laws (r : Clause d k) (N : Interpretation d.world.frag) : Prop :=
   match r with
   | .ordinary _ _ _ _ _ _ tail tree code μ _ => tree.laws code μ (N.reduct (Hom.left.comp tail.hom))
+  | .catalogue p =>
+    HEq ((N.reduct d.development.files.extension.hom).terms _ (p.incoming _ (catalogueSlot p.op)))
+      (p.op.meaning N.types)
   | .method .. | .direct .. => HasData d.world N
   | .mixed (a := a) _ tree code μ _ => tree.laws code μ (N.reduct a.site.through.hom)
 
@@ -128,6 +186,7 @@ the original syntax at the preceding reduct, with no final-table search. -/
 def holds (r : Clause d k) (N : Interpretation d.world.frag) : Prop :=
   letI := N.types
   match r with
+  | .catalogue p => HEq (N.terms _ p.sym) (p.op.meaning N.types)
   | .method p =>
     ∀ (δ : TyEnv 1) (ds : Val δ (p.cls.dict (.param 0))), N.terms _ p.sym δ ds =
       (p.cls.field_param p.field ▸ Classes.Dictionary.get δ ds p.field : Val δ (p.cls.methods.get p.field).2)

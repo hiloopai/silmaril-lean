@@ -110,4 +110,24 @@ public theorem source_expansion (cover : c.ModelExpansive)
       ⟨perm, fun r hr => (both r hr).2, fun _ hr miss => (miss (keys (List.mem_map_of_mem hr))).elim⟩
     exact (image.mp ⟨c.mod _ X, ⟨ok, localLaws⟩, eq⟩).2
 
+open VerifiedTargets in
+public theorem unique_expansion_iff (d : CrossTarget.Spine t ss)
+    (P : Development.InstallPolicy) (C : Development.Contract (World.start d.policy d.types).frag)
+    (rows : List (Σ k, Clause d k)) (I : Interpretation (Imports d.development.files.extension)) :
+    let e := d.development.files.extension
+    (∃! N : (Development.linked d.development P C).Model,
+      N.val.reduct (includeImports e) = I ∧ ∀ r ∈ rows, r.2.laws N.val ∧ r.2.holds N.val) ↔
+      permitted P e C I ∧ ∀ r ∈ rows, r.2.laws (restore e I) := by
+  let e := d.development.files.extension
+  have same (N : (Development.linked d.development P C).Model) (h : N.val.reduct (includeImports e) = I) :
+      restore e I = N.val := h ▸ restore_reduct e N.property
+  constructor
+  · rintro ⟨N, ⟨eq, hr⟩, _⟩
+    rw [permitted_iff, same N eq]
+    exact ⟨N.property, fun r h => (hr r h).1⟩
+  · rintro ⟨permit, law⟩
+    have h := (permitted_iff P e C I).mp permit
+    exact ⟨⟨_, h⟩, ⟨(restore_free e I).2, fun r hr => ⟨law r hr, admitted d P C _ h r.2 (law r hr)⟩⟩,
+      fun N hr => Subtype.ext (same N hr.1).symm⟩
+
 end Silmaril.Logic.Lem.Standard.Denotation.Proofs

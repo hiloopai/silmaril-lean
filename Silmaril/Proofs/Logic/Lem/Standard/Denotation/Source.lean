@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.Denotation.Source.Defs
+public import Silmaril.Logic.Lem.Standard.Denotation.Source.Read
 public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 import Silmaril.Logic.Lem.Datatype.Operators.Transport
@@ -109,10 +109,72 @@ private theorem qualified_iff (a : Origin d k) (v : Term a.site.before.frag a.q.
   erw [at_iff a.lookup (saved.map a.site.suffix) N, ← Term.map_comp, mapped]
   exact abstract_iff (N.reduct a.site.through.hom) v _
 
+public theorem library_basis (p : Prepared t) :
+    (Development.runtime (World.start p.rules p.types)).reduct (libraryImports p) =
+      ⟨_, Library.Adapter.model p.types⟩ := by
+  let _ := Library.Scalar.types p.types
+  let w := World.start p.rules p.types
+  let h := p.scalars.eq_types.symm
+  let ops := libraryAt p
+  have transport (u : World) {D : TypeModel} (eq : u.types = D) :
+      Development.runtime u = ⟨D, u.runtimeAt eq⟩ := by cases eq; rfl
+  exact (congrArg (fun M : Interpretation w.frag => M.reduct ops.hom) (transport w h)).trans
+    (congrArg (Interpretation.mk _) ops.agrees)
+
+open Library.Adapter (Symbol fragment)
+
+private theorem body_slot {D : TypeModel} (M : @Model D fragment) (e : Symbol) :
+    letI := D
+    e.body.value M = M _ (catalogueSlot e) := by
+  let _ := D
+  have zero {s : Scheme} (i : fragment.Const s) (z : s.arity = 0) (x y : TyEnv s.arity) :
+      HEq (M s i x) (M s i y) := by
+    have h : x = y := funext fun j => (Fin.cast z j).elim0
+    cases h; rfl
+  funext δ
+  cases e with
+  | scalar e =>
+    change (e.term.map Hom.left).eval M δ _ = _
+    rw [Term.eval_map]
+    let r : Ref Library.Scalar.fragment 0 := ⟨_, .external e, Fin.elim0⟩
+    exact eq_of_heq ((r.eval_term (e.subst Fin.elim0) (M.reduct Hom.left) δ _).trans
+      (zero (catalogueSlot (.scalar e)) rfl _ δ))
+  | failwith => rfl
+  | boolean o =>
+    cases o <;> exact eq_of_heq (zero _ rfl _ δ)
+
+private theorem independent (T U : TypeModel) (e : Symbol) :
+    HEq (e.meaning T) (e.meaning U) := by
+  cases e with
+  | scalar e =>
+    cases e with
+    | fromNumeral n | arithmetic n _ | comparison n _ => cases n <;> rfl
+    | intNegate | integerNegate | toCharList | toString | stringLength => rfl
+  | failwith => rfl
+  | boolean o => cases o <;> rfl
+
+public theorem basis_law (p : Catalogue d k) (N : Interpretation d.world.frag)
+    {base : TypeModel} (h : p.basis N base) : (Clause.catalogue p).laws N := by
+  have same {M L : Interpretation fragment} (e : M = L) :
+      HEq (M.terms _ (catalogueSlot p.op)) (L.terms _ (catalogueSlot p.op)) := by cases e; rfl
+  have eq := (body_slot (Library.Adapter.model base) p.op).symm.trans (funext (p.op.eval base))
+  exact (same h).trans ((heq_of_eq eq).trans (independent base N.types p.op))
+
+public theorem catalogue_iff (p : Catalogue d k) (N : Interpretation d.world.frag)
+    (eq : EquationsAt d.world k N) : (Clause.catalogue p).holds N ↔ (Clause.catalogue p).laws N := by
+  let _ := N.types
+  have h := eq _ _ _ p.found p.saved
+  rw [mapped, body_slot] at h
+  exact ⟨fun v => (heq_of_eq h.symm).trans v, fun v => (heq_of_eq h).trans v⟩
+
 public theorem clause_iff (r : Clause d k) (N : Interpretation d.world.frag) (laws : r.laws N) :
     EquationsAt d.world k N ↔ r.holds N := by
   let _ := N.types
   cases r with
+  | catalogue p =>
+    refine ⟨fun h => (catalogue_iff p N h).mpr laws, fun v => ?_⟩
+    erw [at_iff p.found p.saved N, mapped, body_slot]
+    exact eq_of_heq (HEq.trans v (HEq.symm laws))
   | method p =>
     erw [at_iff p.found p.saved N]
     have proj := p.cls.selector_eval p.field d.world.data N.terms laws
@@ -138,5 +200,24 @@ public theorem clause_iff (r : Clause d k) (N : Interpretation d.world.frag) (la
     rw [qualified_iff a _ saved N]
     exact forall_congr' fun δ => forall_congr' fun ds =>
       iff_of_eq (congrArg (_ = ·) (congrFun (scoped_eval tree laws δ) (extend (fun i => i.elim0) ds)))
+
+public theorem mixed_laws {x : Input a} {X : Forms x.params} (μ : Meaning a.site.before X)
+    (tree : Mixed x (X.sum (Calls x)))
+    {code : Handler X (Reconstruction.Expression.Site.Code a.site.before.frag)}
+    {ok : Condition X a.site.before.frag}
+    (used : tree.meets (code.sum (Calls.code x)) (ok.sum (Calls.ready x)))
+    (N : Interpretation d.world.frag) (data : HasData d.world N)
+    (lists : (N.reduct d.world.lists).terms = @Lists.model N.types)
+    (forms : ∀ δ, letI := N.types
+      Realizes (N.reduct a.site.through.hom).terms δ code ok (μ (N.reduct a.site.through.hom) δ)) :
+    tree.laws (code.sum (Calls.code x)) (withCalls x μ) (N.reduct a.site.through.hom) := by
+  let _ := N.types
+  let e := a.site.through
+  have dat := (data_iff e N).mpr data
+  have incl := (Development.inclusion Development.pinned e (Development.fixed _)).lists
+  rw [Development.inclusion_hom] at incl
+  rw [← incl] at lists
+  exact ⟨dat, lists, fun δ => ⟨_, used, Realizes.sum (forms δ)
+    (Realizes.sum (Classes.Reconstruction.realizes _ δ dat) (Classes.Reconstruction.Indexed.realizes _ δ dat))⟩⟩
 
 end Silmaril.Logic.Lem.Standard.Denotation.Proofs

@@ -6,43 +6,37 @@ import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
 meta import Silmaril.Logic.Lem.Standard.Denotation.Source.Thms
 meta import Lean.Util.CollectAxioms
 
-/-! # Independent meaning of a mixed pattern calling a qualified definition -/
+/-! # Linked class calls, catalogue wrappers and two countermodels -/
 
 namespace Silmaril.Logic.Lem.Standard.Denotation.Source.Tests
 open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression Indreln.Binders
 open scoped Shallow
 set_option maxRecDepth 60000
 
-/-- Two source forms. A wildcard binds nothing. A qualified reference
-consumes a lexical dictionary in the single-constraint example. -/
-private inductive Op (w : World) (ns : Namespace) (ps : List String) : Forms ps where
+/-- Wildcards bind nothing. Combine this reading with the shared
+profile for selected dictionaries, including lexical leaves. -/
+private inductive Wild (ps : List String) : Forms ps where
   | wildcard {ls Γ a b} (s : Surface.Span) (rhs : Surface.Expr) :
-      Op w ns ps ⟨ls, Γ, .lambda [⟨s, .wild⟩] rhs, .arr a b⟩ (fun _ : Fin 1 => ⟨ls, Γ, rhs.val, b⟩)
-  | given {ls Γ k} (p : Surface.Path) (q : Classes.Qualified) (σ : Fin q.plain.arity → Ty ps.length)
-      (c : w.frag.Const q.lower) (locals : Ren (q.domains σ) Γ) :
-      ns.Resolves (components p) k → w.lookup k = some ⟨q.lower, c⟩ →
-      Op w ns ps ⟨ls, Γ, .ident p, q.plain.body.subst σ⟩ Fin.elim0
+      Wild ps ⟨ls, Γ, .lambda [⟨s, .wild⟩] rhs, .arr a b⟩ (fun _ : Fin 1 => ⟨ls, Γ, rhs.val, b⟩)
 
 variable {w : World} {ns : Namespace} {ps : List String}
 
-private def meaning : Meaning w (Op w ns ps) := fun M δ =>
+private def meaning : Meaning w (Wild ps) := fun M _ =>
   letI := M.types
   fun op cs => match op with
   | .wildcard .. => fun ρ _ => cs 0 ρ
-  | .given _ q σ c locals .. => fun ρ => q.invoke M.terms δ c σ (locals.pull ρ)
 
 private def lift {n l} (Γ : Ctx n l) (a : Ty n) : Ren Γ (Γ.push a) := fun i => ⟨i.succ, rfl⟩
 
-private def code : Handler (Op w ns ps) (Reconstruction.Expression.Site.Code w.frag)
+private def code : Handler (Wild ps) (Reconstruction.Expression.Site.Code w.frag)
   | _, _, _, .wildcard (Γ := Γ) (a := a) (b := b) .., cs =>
     let t := rename (lift Γ a) (cs 0)
     let body := Term.app (.app (.app ((Data.cond b).map w.data) (.bool true)) t) t
     .letIn (.lam body) (.var 0)
-  | _, _, _, .given _ q σ c locals .., _ => q.apply c σ (fun i => locals.var i)
 
 private theorem realizes (M : Interpretation w.frag) (h : HasData w M) (δ : TyEnv ps.length) :
     letI := M.types
-    Realizes (X := Op w ns ps) M.terms δ code (fun _ _ => True) (meaning M δ) := by
+    Realizes (X := Wild ps) M.terms δ code (fun _ _ => True) (meaning M δ) := by
   let _ := M.types
   rintro root n qs op cs _
   cases op with
@@ -52,13 +46,6 @@ private theorem realizes (M : Interpretation w.frag) (h : HasData w M) (δ : TyE
     change ((Data.cond b).map w.data).eval M.terms δ (ρ.push x) true v v = (cs 0).eval M.terms δ ρ
     rw [Term.eval_map, show M.terms.reduct w.data = Data.model from h, Data.eval_cond, ite_eq_left rfl]
     exact eval_rename M.terms δ _ _ _
-  | given p q σ c locals _ _ =>
-    funext ρ
-    change (q.apply c σ (fun i => locals.var i)).eval M.terms δ ρ = q.invoke M.terms δ c σ (locals.pull ρ)
-    rw [Classes.Qualified.eval_invoke]
-    congr 1
-    funext i
-    exact eval_rename M.terms δ (.var i) locals ρ
 
 private def files := lem_files% [
   "item.lem" => "class (Label 'a) val label : 'a -> bool end
@@ -76,35 +63,24 @@ private def via (isa : Bool) := (origin? (d isa) ["Item", "via"]).get (by cases 
 private def original (isa : Bool) := (via isa).check.toOption.get (by cases isa <;> lem_rfl)
 private theorem mixed (isa : Bool) : (original isa).body.mixed = true := by cases isa <;> lem_rfl
 
-private def ref? (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
-    (q : Classes.Qualified) (p : Surface.Path) (b : Ty ps.length) :
-    Option (Op w ns ps ⟨ls, Γ, .ident p, b⟩ Fin.elim0) := do
-  let .ok ⟨k, resolve⟩ := ns.resolve p.root.span (components p) | none
-  let some ⟨c, hc⟩ := Classes.Link.qualified? w k q | none
-  if hn : q.plain.arity = ps.length then
-    let σ := fun i => Ty.param (Fin.cast hn i)
-    if h : q.plain.body.subst σ = b then
-      let args : Option (Ren (q.domains σ) Γ) := Classes.collect fun i => do
-        let j ← ls.finIdxOf? (Classes.Adapter.dictionaryName (q.needs.get i))
-        if h : Γ j = q.domains σ i then some ⟨j, h⟩ else none
-      let some slots := args | none
-      return h ▸ .given p q σ c slots resolve hc
+private def propose (go : Recur w ns ps) : Read.Proposer w code (X := Wild ps) (fun _ _ => True)
+  | ⟨ls, Γ, .lambda [⟨s, .wild⟩] rhs, .arr a b⟩, t => do
+    let .ok ⟨y, body⟩ := go ls Γ rhs (some b) | none
+    if h : y = b then
+      let child : Term w.frag Γ b := h ▸ body.term
+      let tag := Wild.wildcard (ps := ps) (ls := ls) (Γ := Γ) (a := a) (b := b) s rhs
+      let some eq := Read.same? w (code tag (fun _ => child)) t | none
+      return ⟨1, _, tag, fun _ => child, eq.down, trivial⟩
     else none
-  else none
+  | _, _ => none
 
-private def step (q : Classes.Qualified) : Read.Step w ns (X := Op w ns ps) code (fun _ _ => True)
-  | _, ls, Γ, .lambda [⟨s, .wild⟩] ⟨sp, .ident p⟩, .arr a b, t => do
-    let tag ← ref? w ns ps ls Γ q p b
-    let u : Tree w.lookup ns ps (Op w ns ps) ls Γ (.lambda [⟨s, .wild⟩] ⟨sp, .ident p⟩) (.arr a b) :=
-      .form (.wildcard (a := a) s ⟨sp, .ident p⟩) (fun _ => .form tag (fun i => i.elim0))
-    let some eq := Read.same? w (u.emit code) t | none
-    return ⟨u, eq.down, trivial, fun _ => ⟨trivial, fun i => i.elim0⟩⟩
-  | _, _, _, _, _, _ => none
-
-private def witness? (isa : Bool) := do
-  let a := via isa
-  let some q := a.site.prior.context.qualified.lookup ["Item", "answer"] | none
-  readMixed? (original isa) code (fun _ _ => True) (step q)
+private def witness? (isa : Bool) :=
+  let site := (via isa).site
+  let ns := site.scope.visible
+  let o := original isa
+  let g := (d isa).hooks.runGroup site.before site.rules site.types
+  let wildcard := propose (synthUsing site.before g ns o.source.params o.fuel)
+  readMixed? o _ _ (wildcard.sum (Calls.proposer o.source)).step
 
 -- Declining the extension leaves this syntax unverified.
 private theorem missing (isa : Bool) :
@@ -120,20 +96,17 @@ private def read (isa : Bool) := (answer isa).check.toOption.get (by cases isa <
 private theorem direct (isa : Bool) : (read isa).body.mixed = false := by cases isa <;> lem_rfl
 
 private def clause (isa : Bool) : Clause (d isa) ["Item", "via"] :=
-  .mixed (original isa).source (tree isa) code meaning (mixed_saved (original isa) (tree isa) (witness isa).2.2)
+  .mixed (original isa).source (tree isa) _
+    (withCalls (original isa).source meaning)
+    (mixed_saved (original isa) (tree isa) (witness isa).2.2)
 
 attribute [local irreducible] via original witness label read
 
 private theorem conditions (isa : Bool) (N : Interpretation (d isa).world.frag) (data : HasData _ N)
     (lists : (N.reduct (d isa).world.lists).terms = @Lists.model N.types) :
-    (clause isa).laws N := by
-  let a := via isa
-  let e := a.site.through
-  have dat := (data_iff e N).mpr data
-  have eq := (Development.inclusion Development.pinned e (Development.fixed _)).lists
-  rw [Development.inclusion_hom] at eq
-  rw [← eq] at lists
-  exact ⟨dat, lists, fun δ => ⟨_, (witness isa).2.1, realizes _ dat δ⟩⟩
+    (clause isa).laws N :=
+  mixed_laws meaning (tree isa) (witness isa).2.1 N data lists
+    (fun δ => realizes _ ((data_iff (via isa).site.through N).mpr data) δ)
 
 open Development.Target VerifiedTargets
 universe u v
@@ -268,11 +241,121 @@ private theorem inhabited (isa : Bool) : (clause isa).holds (Development.runtime
     cases isa <;> lem_rfl
   · cases isa <;> lem_rfl
 
+private def numFiles := lem_files% ["num.lem" => "val natAdd : nat -> nat -> nat"]
+private def num (isa : Bool) := numFiles.standard (target isa) (by cases isa <;> decide +kernel)
+private abbrev numbers (isa : Bool) := CrossTarget.Spine.standard (num isa)
+attribute [local irreducible] num
+
+private abbrev key : Key := ["Num", "natAdd"]
+private abbrev op : Library.Adapter.Symbol := .scalar (.arithmetic .nat .add)
+private def site (isa : Bool) := (sites (numbers isa).development.files).attach.head (by cases isa <;> decide +kernel)
+private def getSpec (isa : Bool) :=
+  (Library.Adapter.checkSpec (site isa).1.scope.visible (site isa).1.scope.path 512 (site isa).1.decl).toOption.get
+    (by cases isa <;> lem_rfl)
+private def exportOp (isa : Bool) := (Classes.Link.qualified? (numbers isa).world key ⟨op.scheme, []⟩).get
+  (by cases isa <;> lem_rfl)
+
+-- Prove exact syntax directly. The executable comparator crosses a
+-- carrier transport that does not reduce in the kernel.
+private theorem storedAdd (isa : Bool) :
+    Stored (numbers isa).world key (s := op.scheme)
+      (op.body.map ((libraryImports (num isa).prepared).comp (numbers isa).development.files.extension.hom)) := by
+  let a := ((numbers isa).world.bodyAt key).get (by cases isa <;> lem_rfl)
+  exact ⟨a, (Option.some_get _).symm, by cases isa <;> lem_rfl⟩
+
+private def add (isa : Bool) : Catalogue (numbers isa) key where
+  site := (site isa).1
+  job := (site isa).2
+  published := by cases isa <;> decide +kernel
+  op := op
+  spec := by
+    have h : (getSpec isa).val = op := by cases isa <;> lem_rfl
+    exact h ▸ (getSpec isa).2
+  key := rfl
+  incoming := libraryImports (num isa).prepared
+  sym := (exportOp isa).val
+  found := (exportOp isa).2
+  saved := storedAdd isa
+
+private def found (isa : Bool) := (catalogue? (numbers isa) (libraryImports (num isa).prepared) key).isSome
+#guard found true && found false
+
+private theorem basis (isa : Bool) :
+    (add isa).basis (Development.runtime (numbers isa).world) (num isa).prepared.types := by
+  unfold Catalogue.basis
+  erw [Development.runtime_reduct]
+  exact library_basis _
+
+-- No other incoming operation needs to be standard.
+private theorem addition (isa : Bool) (P : Development.InstallPolicy) C
+    (N : (Development.linked (numbers isa).development P C).Model) :
+    HEq (N.val.terms _ (add isa).sym) (fun _ : TyEnv 0 => Nat.add) ↔
+      HEq ((N.val.reduct (numbers isa).development.files.extension.hom).terms _
+        (libraryImports (num isa).prepared _ (catalogueSlot op))) (fun _ : TyEnv 0 => Nat.add) :=
+  (add isa).holds_iff P C N
+
+private theorem actualAddition (isa : Bool) :
+    HEq ((Development.runtime (numbers isa).world).terms _ (add isa).sym) (fun _ : TyEnv 0 => Nat.add) := by
+  let b := (numbers isa).development
+  let C := Development.fixed (World.start (numbers isa).policy (numbers isa).types)
+  let N : (Development.linked b Development.pinned C).Model :=
+    ⟨Development.runtime b.world, (Development.runtime_admitted b.files.extension C).mpr
+      ⟨rfl, fun _ h => h.elim⟩⟩
+  exact (addition isa Development.pinned C N).mpr ((add isa).basis_law _ (basis isa))
+
+private abbrev startNum (isa : Bool) := World.start (numbers isa).policy (numbers isa).types
+
+-- Change only the unnamed addition primitive. Keep every carrier.
+private noncomputable def subtract (isa : Bool) : Interpretation (startNum isa).frag :=
+  letI := (startNum isa).types
+  letI := Classical.propDecidable
+  let slot := libraryImports (num isa).prepared _ (catalogueSlot op)
+  let sub : (δ : TyEnv op.scheme.arity) → Val δ op.scheme.body := fun _ => Nat.sub
+  ⟨_, fun s c => if h : s = op.scheme ∧ HEq c slot then h.1.symm ▸ sub else (startNum isa).runtime s c⟩
+
+private noncomputable def choices (isa : Bool) : Development.Contract (startNum isa).frag :=
+  ⟨{Development.runtime (startNum isa), subtract isa}, ∅⟩
+
+private theorem mismatch (isa : Bool) :
+    ∃ N : (Development.linked (numbers isa).development Development.pinned (choices isa)).Model,
+      ¬ (Clause.catalogue (add isa)).holds N.val := by
+  let e := (numbers isa).development.files.extension
+  have defs : Development.installs e = false := by cases isa <;> lem_rfl
+  obtain ⟨N, eq⟩ := (Development.no_install_bijective Development.pinned e (choices isa) defs).2
+    ⟨subtract isa, .inr rfl, fun _ h => h.elim⟩
+  have same : N.val.reduct e.hom = subtract isa := by
+    rw [← Development.inclusion_hom Development.pinned e (choices isa)]
+    exact congrArg Subtype.val eq
+  refine ⟨N, fun h => ?_⟩
+  have bad := (addition isa Development.pinned (choices isa) N).mp h
+  rw [same] at bad
+  have atSlot : (subtract isa).terms _ (libraryImports (num isa).prepared _ (catalogueSlot op)) =
+      (fun _ : TyEnv 0 => Nat.sub) := by
+    unfold subtract
+    dsimp only
+    exact dite_eq_left ⟨rfl, HEq.rfl⟩
+  rw [atSlot] at bad
+  have impossible := congrArg (fun f : TyEnv 0 → Nat → Nat → Nat => f Fin.elim0 2 1) (eq_of_heq bad)
+  cases impossible
+
+private theorem targetMismatch (cover : c.ModelExpansive) (isa : Bool) :
+    let e := (numbers isa).development.files.extension
+    ∃ X : B.Mod (c.sig (numbers isa).world.frag),
+      E.Solves e X ∧ permitted Development.pinned e (choices isa) ((c.mod _ X).reduct (includeImports e)) ∧
+      ¬ (Clause.catalogue (add isa)).holds (c.mod _ X) := by
+  let e := (numbers isa).development.files.extension
+  obtain ⟨N, h⟩ := mismatch isa
+  obtain ⟨X, hx⟩ := cover _ N.val
+  change c.mod _ X = N.val at hx
+  obtain ⟨equations, permit⟩ := (E.admitted_iff Development.pinned e (choices isa) X).mp (hx.symm ▸ N.property)
+  exact ⟨X, equations, permit, hx.symm ▸ h⟩
+
 run_elab do
-  for name in [``ordinary_tree, ``direct_clause, ``mixed_tree, ``projection?, ``openArgs?_abstract, ``readMixed?, ``mixed_saved,
+  for name in [``ordinary_tree, ``direct_clause, ``mixed_tree, ``projection?, ``readMixed?, ``mixed_saved,
       ``Clause.admitted, ``mixed_apply, ``mixed_equation_iff, ``admitted_iff, ``complete_iff,
-      ``source_expansion_iff, ``mixed, ``missing, ``direct, ``internal, ``qualified, ``pure, ``positive, ``inhabited,
-      ``inputs, ``earlier, ``violates, ``rejects] do
+      ``mixed_laws, ``unique_expansion_iff, ``source_expansion_iff, ``mixed, ``missing, ``direct, ``internal, ``qualified, ``pure, ``positive, ``inhabited,
+      ``inputs, ``earlier, ``violates, ``rejects, ``catalogue?, ``library_basis, ``Catalogue.basis_law,
+      ``Catalogue.holds_iff, ``basis, ``addition, ``actualAddition, ``mismatch, ``targetMismatch] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"
