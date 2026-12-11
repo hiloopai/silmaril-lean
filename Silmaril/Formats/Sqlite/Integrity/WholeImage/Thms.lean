@@ -17,6 +17,13 @@ theorem ownership_sound {free : Freelist.Evidence} {trees : List Ownership.TreeC
         PointerMap.Agrees free.image (free.claimsWith trees chains) edges) :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.ownership_sound h
 
+theorem ReadTree.claim_root {image : File.Image} (t : ReadTree image limits) :
+    t.assembly.treeClaim.root = t.assembly.root :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.claim_root t
+
+theorem root_gt_one {cell : Cell} {n : Nat} (h : rootOf? cell = some n) : 1 < n :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.root_gt_one h
+
 theorem Snapshot.parsed (s : Snapshot file limits) : File.parse? file = some s.free.image :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.parsed s
 
