@@ -32,6 +32,7 @@ def unpack : (s : Form H) → (q : Context heads s) → L.Value D s q ≃ (Membe
   | .member _, _ => Equiv.refl _
   | .prod a b, q => (L.pairEquiv D q.1 q.2).trans ((unpack a q.1).prodCongr (unpack b q.2))
   | .list a, q => (L.manyEquiv D (a := a) q).trans (List.equivSigmaTuple.symm.trans (unpack a q).listEquivOfEquiv)
+  | .power d a, q => (L.powerEquiv D d (a := a) q).trans (Equiv.piCongrRight fun _ => unpack a q)
   | .wrap w a, q => (L.wrapEquiv D w (a := a) q).trans (Positive.Polynomial.Layer.congr (unpack a q))
 
 /-- Canonical target. The finite shape and its typed payload come from
@@ -62,6 +63,7 @@ def field : {s : Field H} → (a : Label heads p s) → a.Ready D →
   | _, .child i ws ts, _ => e i ((Label.child i ws ts).context D q)
   | _, .prod a b, r => (field a r.1).prodCongr (field b r.2)
   | _, .list a, r => (field a r).listEquivOfEquiv
+  | _, .power d a, r => (d.equiv D q.1 q.2).symm.arrowCongr (field a r)
   | _, .wrap w _ ws a, r => (Label.unpack q w ws a r.1).trans (Positive.Polynomial.Layer.congr (field a r.2))
 
 variable (L) (i : H.Index) (q : Instance (heads i)) (c : G.Tag i)

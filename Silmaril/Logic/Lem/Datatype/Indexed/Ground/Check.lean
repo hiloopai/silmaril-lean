@@ -53,6 +53,7 @@ def route : {s : Field H} → (a : Label heads p s) → Check (Σ f, Route P x a
   | _, .list a => do
     let y ← route a
     return ⟨_, .list y.2⟩
+  | _, .power .. => reject default "recursive function field has no regular field form"
   | _, .wrap w .. => reject default s!"recursive nominal wrapper {w.head.name} has no regular field form"
 
 variable (L : Labels G heads)

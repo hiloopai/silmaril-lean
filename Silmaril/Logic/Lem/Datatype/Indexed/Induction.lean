@@ -26,6 +26,8 @@ structure Algebra (P : L.Motive D) where
     (left : P _ _ x) (right : P _ _ y) : P (.prod a b) (u, v) ((L.pairEquiv D u v).symm (x, y))
   many {a} (q : Context heads a) (n : Nat) (xs : Fin n → L.Value D a q)
     (ih : ∀ j, P _ _ (xs j)) : P (.list a) q ((L.manyEquiv D q).symm ⟨n, xs⟩)
+  power (d : Input) {a} (q : Context heads a) (xs : d.Index → L.Value D a q)
+    (ih : ∀ j, P _ _ (xs j)) : P (.power d a) q ((L.powerEquiv D d q).symm xs)
   wrapped (w : Positive.Wrapper) {a} (q : Context heads a) (t : w.Shape) (xs : (w.paths t).Index → L.Value D a q)
     (ih : ∀ j, P _ _ (xs j)) : P (.wrap w a) q ((L.wrapEquiv D w q).symm ⟨t, xs⟩)
 
@@ -37,6 +39,8 @@ def Algebra.visit : {s : Form H} → (t : L.Seed s) → (q : Context heads s) �
   | _, .node i c xs, q, vs => b.node i q c (fun j => ⟨xs j, vs j⟩) (fun j => visit (xs j) _ (vs j))
   | _, .pair x y, q, vs => b.pair ⟨x, vs.1⟩ ⟨y, vs.2⟩ (visit x q.1 vs.1) (visit y q.2 vs.2)
   | .list a, .many n xs, q, vs => b.many (a := a) q n (fun j => ⟨xs j, vs j⟩) (fun j => visit (xs j) q (vs j))
+  | .power d a, .power _ xs, q, vs =>
+    b.power d (a := a) q (fun j => ⟨xs j, vs j⟩) (fun j => visit (xs j) q (vs j))
   | .wrap w a, .wrapped _ t xs, q, vs =>
     b.wrapped w (a := a) q t (fun j => ⟨xs j, vs j⟩) (fun j => visit (xs j) q (vs j))
 
