@@ -25,12 +25,6 @@ namespace Silmaril.Formats.Compression.Deflate
 
 open Silmaril.Formats.Compression
 
-inductive Token where
-  | literal (b : UInt8)
-  | lenDist (len dist : Nat)
-  | eob
-deriving Repr, Inhabited
-
 /-! ### Greedy LZ77 with hash chains
 
 The matcher works on an `Array UInt8` so that every byte access is O(1), and it

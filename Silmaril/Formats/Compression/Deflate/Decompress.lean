@@ -365,21 +365,25 @@ theorem readStoredBytesArr_eq : ∀ (n : Nat) (acc : Array UInt8) (r : LSBReader
     | none => rfl
     | some p => rw [ih, Array.toList_push]
 
-/-- `decompressStored` with the output in an `Array`. -/
-def decompressStoredArr (r : LSBReader) : Except DecompressError (Array UInt8 × LSBReader) :=
-  let r' := r.alignToByte
-  match r'.readBits 16 with
-  | none => .error .badStoredLen
+/-- Validate LEN/NLEN before reading any stored payload bytes. -/
+@[inline] def storedHeader? (r : LSBReader) : Option (Nat × LSBReader) :=
+  match r.alignToByte.readBits 16 with
+  | none => none
   | some (len, r1) =>
     match r1.readBits 16 with
-    | none => .error .badStoredLen
+    | none => none
     | some (nlen, r2) =>
-      if (len ^^^ nlen) % 65536 ≠ 65535 then .error .badStoredLen
-      else readStoredBytesArr #[] r2 len
+      if (len ^^^ nlen) % 65536 ≠ 65535 then none else some (len, r2)
+
+/-- `decompressStored` with the output in an `Array`. -/
+def decompressStoredArr (r : LSBReader) : Except DecompressError (Array UInt8 × LSBReader) :=
+  match storedHeader? r with
+  | none => .error .badStoredLen
+  | some (len, rest) => readStoredBytesArr #[] rest len
 
 theorem decompressStoredArr_eq (r : LSBReader) :
     (decompressStoredArr r).map toSpecPair = decompressStored r := by
-  simp only [decompressStoredArr, decompressStored]
+  simp only [decompressStoredArr, storedHeader?, decompressStored]
   generalize r.alignToByte.readBits 16 = x1
   cases x1 with
   | none => rfl
@@ -507,17 +511,22 @@ theorem decodeSymbolsFuelArr_eq (litLen dist : HuffmanTable) :
       | done out r' => rfl
       | more out r' => exact ih r' out
 
-/-- `decodeStepArr` with the two Huffman lookups going through prebuilt decode
-indices (`HuffmanTable.readSymbolIdx`). -/
-def decodeStepIdx (litIdx distIdx : Array Nat) (litLen : HuffmanTable) (dist : HuffmanTable)
-    (r : LSBReader) (output : Array UInt8) : Except DecompressError SymbolStepArr :=
+inductive Token where
+  | literal (b : UInt8)
+  | lenDist (len dist : Nat)
+  | eob
+deriving Repr, Inhabited
+
+/-- Decode the next token and validate its distance without extending the history. -/
+@[inline] def readTokenIdx (litIdx distIdx : Array Nat) (litLen dist : HuffmanTable)
+    (r : LSBReader) (history : Nat) : Except DecompressError (Token × LSBReader) :=
   match litLen.readSymbolIdx litIdx r with
   | none => .error .decodeOverrun
   | some (sym, r1) =>
     if sym < 256 then
-      .ok (.more (output.push (UInt8.ofNat sym)) r1)
+      .ok (.literal (UInt8.ofNat sym), r1)
     else if sym = 256 then
-      .ok (.done output r1)
+      .ok (.eob, r1)
     else if sym ≤ 285 then
       let lengthIdx := sym - 257
       let baseLen := lengthBase.getD lengthIdx 3
@@ -536,14 +545,30 @@ def decodeStepIdx (litIdx distIdx : Array Nat) (litLen : HuffmanTable) (dist : H
           | none => .error .decodeOverrun
           | some (distVal, r4) =>
             let realDist := baseDist + distVal
-            if realDist > output.size then .error .decodeOverrun
-            else .ok (.more (copyBackArr realDist output realLen) r4)
+            if realDist > history then .error .decodeOverrun
+            else .ok (.lenDist realLen realDist, r4)
     else .error .decodeOverrun
+
+/-- Apply a token already checked against this history. -/
+@[inline] def emitToken (output : Array UInt8) (token : Token) (r : LSBReader) : SymbolStepArr :=
+  match token with
+  | .eob => .done output r
+  | .literal b => .more (output.push b) r
+  | .lenDist len dist => .more (copyBackArr dist output len) r
+
+/-- `decodeStepArr` with the two Huffman lookups going through prebuilt decode
+indices (`HuffmanTable.readSymbolIdx`). -/
+def decodeStepIdx (litIdx distIdx : Array Nat) (litLen : HuffmanTable) (dist : HuffmanTable)
+    (r : LSBReader) (output : Array UInt8) : Except DecompressError SymbolStepArr :=
+  match readTokenIdx litIdx distIdx litLen dist r output.size with
+  | .error e => .error e
+  | .ok (token, rest) => .ok (emitToken output token rest)
 
 theorem decodeStepIdx_eq (litLen dist : HuffmanTable) (r : LSBReader) (a : Array UInt8) :
     decodeStepIdx (decTable litLen.entries) (decTable dist.entries) litLen dist r a
       = decodeStepArr litLen dist r a := by
-  simp only [decodeStepIdx, decodeStepArr, HuffmanTable.readSymbolIdx_eq]
+  simp only [decodeStepIdx, readTokenIdx, decodeStepArr, HuffmanTable.readSymbolIdx_eq]
+  grind (gen := 20) only [emitToken]
 
 /-- `decodeSymbolsFuelArr` with prebuilt decode indices. -/
 def decodeSymbolsFuelIdx (litIdx distIdx : Array Nat) (litLen : HuffmanTable)

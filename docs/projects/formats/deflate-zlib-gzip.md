@@ -180,6 +180,39 @@ erebor's open problem `zlib/refines/rfc1950--l1-stream` (`l1Complete`) is silmar
 | Decoders are total, fuel-bounded by the input length; fuel never causes a spurious failure | Proved | `decompressBlocks_stable`, `decodeSymbolsFuel_stable` |
 | Time and memory | Not formalized | no theorem bounds running time or allocation of any decoder; the profile decoders (`deflateTakeProfile`, `deflateTakeRfc`) have no `Array` mirror and run in quadratic time in compiled code |
 
+### Whole-member zlib output budget
+
+[`Zlib.decompressBounded budget bytes`](../../../Silmaril/Formats/Compression/Zlib/Bounded/Defs.lean)
+takes an inclusive byte count (`Nat`). It uses the same strict header,
+DEFLATE and Adler-32 rules as `zlibDecompress`. It returns the full
+`ByteArray` or an `InflateError`. A zero budget permits a valid empty
+member. The existing unbounded entry points retain their semantics.
+
+The decoder starts with an empty history. Before copying a stored block
+it validates LEN/NLEN and checks the current size plus LEN. For a Huffman
+token it validates the distance and checks the current size plus one byte
+for a literal or the full match length for a copy. End-of-block costs zero.
+The history and budget persist across blocks. An oversized emission
+returns `.outputLimit` before pushing any of its bytes. Other failures
+return `.invalid`. A limit refusal can precede a missing payload or bad
+trailer and makes no claim about the validity of the unread suffix.
+
+[Theorems](../../../Silmaril/Formats/Compression/Zlib/Bounded/Thms.lean)
+characterize success by unbounded decoding and size ≤ budget, prove the
+exact error for oversized valid members and preserve success as the budget
+grows. They also cover refusal at both guards, each reserved copy prefix
+and every completed block. Only the logical output length is bounded.
+The input list, Huffman tables, spare array capacity, checksum lists,
+runtime allocations, stack and CPU time have no such guarantee.
+
+Run the [pinned fixtures](../../../Silmaril/Formats/Compression/Zlib/Bounded/Checks.lean)
+and replay the proof root with the repository toolchain.
+
+```sh
+lake build --wfail +Silmaril.Formats.Compression.Zlib.Bounded.Checks
+lake env leanchecker --fresh Silmaril.Formats.Compression.Zlib.Bounded.Thms
+```
+
 ## What is not claimed
 
 - No compression ratio or performance claim. The compressing encoders (`encoderFixed`) use

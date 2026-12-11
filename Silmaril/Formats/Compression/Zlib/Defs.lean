@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Compression.Deflate.Defs
 public import Silmaril.Formats.Compression.Checksum.Defs
 public import Silmaril.Formats.Compression.Zlib.Basic
+public import Silmaril.Formats.Compression.Zlib.Bounded.Defs
 public import Silmaril.Formats.Compression.Zlib.Take
 public import Silmaril.Formats.Compression.Zlib.Dictionary
 public import Silmaril.Formats.Compression.Zlib.DictionaryHistory

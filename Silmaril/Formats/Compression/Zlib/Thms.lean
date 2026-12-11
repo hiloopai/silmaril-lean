@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Compression.Zlib.Defs
+public import Silmaril.Formats.Compression.Zlib.Bounded.Thms
 public import Silmaril.Formats.Compression.Deflate.Thms
 public import Silmaril.Formats.Compression.Checksum.Thms
 public import Silmaril.Formats.Compression.Vectors
