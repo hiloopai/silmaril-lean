@@ -160,20 +160,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
     parser.add_argument("target", choices=[*GENERATED, "lean"])
-    parser.add_argument("--focus", action="store_true",
-                        help="check power declarations, selected printers and downstream assertions in Lean")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--focus", action="store_true",
+                      help="check power declarations, selected printers and downstream assertions in Lean")
+    mode.add_argument("--extra", action="store_true",
+                      help="also check all Num_extra declarations, with a restricted List import")
+    mode.add_argument("--full-imports", action="store_true",
+                      help="check all ten files without omissions, stopping at the first failure per target")
     parser.add_argument("--powers", nargs="*", choices=POWERS,
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
-    if args.target != "lean" and (args.powers is not None or args.focus):
-        parser.error("--powers and --focus apply only to the Lean replay")
+    if args.target != "lean" and (args.powers is not None or args.focus or args.extra or args.full_imports):
+        parser.error("source selection flags apply only to the Lean replay")
+    if args.powers is not None and (args.extra or args.full_imports):
+        parser.error("--extra and --full-imports require the complete Num file")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target == "lean":
             powers = POWERS if args.powers is None else args.powers
-            lean(args.lem.resolve(), Path(tmp), powers + (["--focus"] if args.focus else []))
+            options = [name for name, on in [("--focus", args.focus), ("--extra", args.extra),
+                                              ("--full-imports", args.full_imports)] if on]
+            lean(args.lem.resolve(), Path(tmp), powers + options)
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
