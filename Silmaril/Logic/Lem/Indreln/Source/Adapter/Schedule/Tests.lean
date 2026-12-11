@@ -162,4 +162,29 @@ private def scopedNat (t : Surface.Target) (suffix : String) :=
     !(scopedNat t " let bad = id z").isOk &&
     !(scopedNat t " open Peano let bad = Num.natLess Z Z").isOk
 
+-- The specification was frozen before the open. Untyped matches
+-- still use Core naturals. A typed scrutinee or arm sees Peano.nat.
+private def repeatAfterOpen := "import Peano
+    val (::) : forall 'a. 'a -> list 'a -> list 'a
+    val replicate : forall 'a. nat -> 'a -> list 'a
+    open Peano
+    let rec replicate n x =
+      match n with
+        | 0 -> []
+        | n' + 1 -> x :: replicate n' x
+      end"
+
+private def checkMatch (t : Surface.Target) (text : String) :=
+  (Standard.linkSources t [("list.lem", text), ("peano.lem", localNat)]).map fun _ => true
+
+private def wrongMatch (t : Surface.Target) (text : String) :=
+  match checkMatch t text with
+  | .ok _ => false
+  | .error e => e.message.contains "disjoint literal"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (checkMatch t repeatAfterOpen).isOk &&
+    wrongMatch t (repeatAfterOpen.replace "match n with" "match (n:nat) with") &&
+    wrongMatch t (repeatAfterOpen.replace "0 ->" "(0:nat) ->")
+
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests

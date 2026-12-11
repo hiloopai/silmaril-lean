@@ -448,7 +448,9 @@ This test does not certify the whole upstream prelude.
 [`BuiltinNat`](../../../Silmaril/Logic/Lem/Elaboration/Signature/Defs.lean)
 requires that no visible type or frozen binding shadows the spelling.
 `Indreln2.nat` has its own nominal head. Qualified lookup and subsequent
-datatype fields respect this binding. The predefined Core natural type
+datatype fields respect this binding. The recursive natural number match
+checker validates typed scrutinees and literal patterns in the current
+scope, even when the specification preceded an open. The Core natural type
 remains available outside the open module. The executable profile still
 requires equality for the nominal predicate arguments.
 
