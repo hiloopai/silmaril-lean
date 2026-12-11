@@ -162,6 +162,11 @@ lake build --wfail "+$T"
 lake env leanchecker --fresh "$T"
 ```
 
+Groups with signed class constraints can use the
+[ordered dictionary installer](lem-mutual-classes.md). It keeps recursive
+monotypes fixed and checks each member's public parameter and constraint
+order separately.
+
 ### Installing a unique solution
 
 Use [`Mutual.Supplied`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Supplied.lean)
