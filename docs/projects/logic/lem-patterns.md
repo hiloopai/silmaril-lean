@@ -360,6 +360,8 @@ and [`coq_exps_test.f`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1
 When monomorphic synthesis fails and annotations occur only on formal
 patterns, the existing [ground binding check](lem-elaboration.md)
 permits a proposal with independent parameters for `x` and `z`.
+At least one formal must lack a whole-pattern ascription. Fully
+ascribed domains keep their original grouping errors.
 Each annotation must form with empty parameter contexts. The exported
 type must determine its grouping and use every proposed parameter.
 The [regression](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean)
