@@ -56,6 +56,19 @@ let (>) x y = natLess y x
     return executable, [prelude + block for block in restricted], "".join(restricted).rstrip("\n")
 
 
+def pattern_examples(src):
+    """Empty record and constructor domains, and two cross products."""
+    text = (src / "tests/backends/pats3.lem").read_text(encoding="utf-8")
+    lines = []
+    for name in ("type t1", "type t3", "let test47", "let test48", "let test49", "let test54", "let test55"):
+        line, = re.findall(rf"^{name}\b.*$", text, re.M)
+        lines.append(line)
+    warn = (src / "tests/backends/warn.lem").read_text(encoding="utf-8")
+    test, = re.findall(r"^let test0\b.*$", warn, re.M)
+    return ("open import Num\nval (<) : nat -> nat -> bool\nlet (<) x y = natLess x y\n"
+            + "\n".join([*lines, test]))
+
+
 def reference(work, src, certified, rows, fifth):
     """Inspect both logical translations and run the separate OCaml backend."""
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -118,6 +131,9 @@ def check(work, remote, with_reference=False):
         line, = re.findall(rf"^let test{n}\b.*$", text, flags=re.M)
         lines.append(line)
     source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
+    record, = re.findall(r"^type t2\b.*$", text, flags=re.M)
+    test66, = re.findall(r"^let test66\b.*$", text, flags=re.M)
+    projection = record + "\n" + test66
     monad = (src / "tests/ident_backend/do_notation.lem").read_text(encoding="utf-8")
     prefix, first, fifth, sixth = re.split(r"(?=^let test[156]\b)", monad, flags=re.M)
     probes = """
@@ -149,6 +165,12 @@ private def logical : List String := {json.dumps(logical)}
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (checkCollections t collections).toOption == some true && logical.all (needsFull t)
 
+#guard (Sugar.Standard.Logical.Projection.query.val.getLast?.map fun file =>
+  String.intercalate "\\n" ((file.source.splitOn "\\n").drop 1)) == some {json.dumps(projection)}
+
+private def patterns : String := {json.dumps(pattern_examples(src))}
+#guard [Surface.Target.hol, .isabelle].all fun t => (checkPatterns t patterns).toOption == some true
+
 private def actions : String := {json.dumps(strict)}
 private def allSix : String := {json.dumps(monad)}
 private def client : String := {json.dumps(client)}
@@ -173,6 +195,8 @@ private def client : String := {json.dumps(client)}
     output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
     print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
+    print("Basic_exprs test 66 matched the source of the logical file and export certificates.")
+    print("Six original Pats3 and Warn quantifiers passed on both targets, including two cross products.")
     print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_reference:

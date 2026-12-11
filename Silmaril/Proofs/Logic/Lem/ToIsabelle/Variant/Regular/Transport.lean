@@ -44,12 +44,4 @@ public theorem fold_map {R : H.Index → Type} (b : G.Algebra V R)
     rw [List.map_ofFn]
     exact congrArg List.ofFn (funext ih)
 
-public theorem curry_uncurry {n k : Nat} (θ : TyEnv n) (a : Fin k → Ty n) (r : Ty n)
-    (f : @Val _ D θ (Ty.arrows a r)) : Curried.curry θ a r (Curried.uncurry θ a r f) = f := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    funext x
-    exact ih (fun j => a j.succ) (f x)
-
 end Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Proofs

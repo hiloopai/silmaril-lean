@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Defs
+public import Silmaril.Logic.Lem.Datatype.Operators.Transport
 import Silmaril.Proofs.Logic.Lem.ToIsabelle.Variant.Regular.Transport
 
 /-! # Constructor and case equations on all values of a regular group -/
@@ -22,19 +23,11 @@ variable {H : Header} {G : Group H} {V : H.Atom → Type} {Y : Type u}
     cases G V i b (ctor G V i c ys) = b c ys := by
   unfold cases; rw [out_ctor]
 
-private theorem curry_uncurry {n k : Nat} (θ : TyEnv n) (a : Fin k → Ty n) (r : Ty n)
-    (f : @Val _ D θ (Ty.arrows a r)) : Curried.curry θ a r (Curried.uncurry θ a r f) = f :=
-  Proofs.curry_uncurry θ a r f
-
 /-- View the complete curried function in native field coordinates.
 At arity zero there is a unique empty field vector. -/
 def callable {r : Ty H.params} (y : Val δ r ≃ Y) :
     Val δ (Ty.arrows (G.args ν i c) r) ≃ (Args G V i c → Y) :=
-  let fields := G.args ν i c
-  let unc : Val δ (Ty.arrows fields r) ≃ (Curried.Args δ fields → Val δ r) :=
-    ⟨Curried.uncurry δ fields r, Curried.curry δ fields r, curry_uncurry δ fields r,
-      fun f => funext (Curried.uncurry_curry δ fields r f)⟩
-  unc.trans ((args h e i c).arrowCongr y)
+  (uncurried δ _ r).trans ((args h e i c).arrowCongr y)
 
 theorem callable_apply {r : Ty H.params} (y : Val δ r ≃ Y) (f : Val δ (Ty.arrows (G.args ν i c) r))
     (xs : Curried.Args δ (G.args ν i c)) :

@@ -19,7 +19,9 @@ import all Silmaril.Logic.Lem.Shallow.Replay
 and [MachineDefFreshIds](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefFreshIds.lem)
 are unchanged, including the comments. See NOTICES/Lem/LICENSE.
 Num, Basic_classes and MachineDefUtils are declaration slices.
-Pervasives_extra is a local re-export. Test is a new client. The last assertion is deliberately false.
+The second batch also uses a slice of MachineDefValue.
+Pervasives_extra is a local re-export. Test and Alloc are new clients.
+The last assertion in each is deliberately false.
 -/
 
 namespace Silmaril.Logic.Lem.Tests.Compatibility
@@ -258,12 +260,6 @@ theorem Meaning.assertions {ss} {d : Standard.Linked .isabelle ss} (h : Meaning 
   obtain ⟨c, hc, eq⟩ := List.mem_map.mp mem
   exact ⟨c, hc, (Prod.mk.inj eq).1, (Prod.mk.inj eq).2, concrete_targets d.development hc⟩
 
-run_elab do
-  for name in [``Origin.compatibility, ``Chain.jobs_append, ``Batch.source_word, ``verified, ``Meaning.assertions] do
-    for ax in ← Lean.collectAxioms name do
-      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
-        throwError "{name} uses unexpected axiom {ax}"
-
 -- Observe these particular claims separately from the kernel certificate.
 #guard ((Standard.linkFiles .isabelle inputs.val).toOption.map
   (fun d => d.2.claims.map Claim.run)) == some [true, true, true, true, true, false]
@@ -271,5 +267,71 @@ run_elab do
 #guard ((Standard.linkFiles .hol imports.val).toOption.map
   (fun d => d.2.exports.unavailable.length)) == some 7
 #guard !(Standard.linkFiles .hol inputs.val).isOk
+
+-- These are lines 1, 33–39, 52–54 and 56–58 of MachineDefValue at the same pin.
+lem_file allocation "machineDefValue.lem" => "open import Pervasives_extra
+open import MachineDefUtils
+open import MachineDefFreshIds
+open import BitwiseCompatibility
+
+type cst =\x20
+  | Concrete of word
+  | Symbolic of string
+type value =
+  | Rigid of cst
+  | Flexible of flexsym
+let fresh_var () ist =
+  let (f,ist') = gen_flexsym ist in
+  (Flexible f,ist')
+"
+
+lem_file calls "alloc.lem" => "open import Pervasives_extra MachineDefFreshIds MachineDefValue
+
+let state = match gen_ioid initial_id_state with (_,t) -> t end
+let once = match fresh_var () state with (_,t) -> t end
+let again = fresh_var () once
+assert supplied : match again with (Flexible n,_) -> natLess 0 n | _ -> false end
+assert advanced : match again with (_,t) -> natLess 1 t.flexsym_state end
+assert separate : match again with (_,t) -> natLess 1 t.ioid_state end
+"
+
+def allocating := allocation.append imports
+def observed := calls.append allocating
+
+def allocationType : Core.Ty 0 :=
+  let state := Library.Scalar.atom ["MachineDefFreshIds"] "id_state"
+  let value := Library.Scalar.atom ["MachineDefValue"] "value"
+  .arr Library.Scalar.unit (.arr state (.prod value state))
+
+def allocated (t : Surface.Target) :=
+  (Standard.linkFiles t allocating.val).map fun d =>
+    (d.2.world.lookup ["MachineDefValue", "fresh_var"]).map Sigma.fst
+
+-- Compare only the monotypes. Two equal nullary argument vectors need
+-- not be definitionally equal as functions out of Fin 0.
+private def matchesType : Core.Scheme → Bool
+  | ⟨0, ty⟩ => decide (ty = allocationType)
+  | _ => false
+
+private theorem readType {r : Check (Option Core.Scheme)}
+    (h : r.toOption.join.any matchesType = true) : r = .ok (some ⟨0, allocationType⟩) := by
+  rcases r with _ | (_ | ⟨_ | n, ty⟩) <;> try contradiction
+  have eq : ty = allocationType := of_decide_eq_true h
+  rw [eq]
+
+theorem fresh_export : allocated .isabelle = .ok (some ⟨0, allocationType⟩) :=
+  readType (by lem_rfl)
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (allocated t).toOption.join.any matchesType &&
+  ((Standard.linkFiles t observed.val).toOption.map
+    (fun d => d.2.claims.map Claim.run)) == some [true, true, false]
+
+run_elab do
+  for name in [``Origin.compatibility, ``Chain.jobs_append, ``Batch.source_word, ``verified, ``Meaning.assertions,
+      ``fresh_export] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} uses unexpected axiom {ax}"
 
 end Silmaril.Logic.Lem.Tests.Compatibility

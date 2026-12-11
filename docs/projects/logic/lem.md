@@ -219,10 +219,21 @@ substitute dependencies.
   entire location-free AST against OCaml before selecting a target.
   `sha256` identifies the source bytes and `ast.sha256` the agreed
   projection. `participation.active` gives zero-based indices in the
-  original declaration list. The summary separates inactive roots,
+  original declaration list. The checkpoint reads the two selections
+  independently from the agreed AST. It compares these indices, the
+  source module action count, and the ordered names and kinds of
+  claims and theory imports, including nested modules. On a completed
+  link it matches the file, kind and qualified name of every open or
+  closed claim against that inventory. The summary separates inactive roots,
   roots selecting only module actions and other active roots.
   `with-root-jobs` counts only links with a job from the root itself.
   Metadata counts as a job.
+- For Num and String, `scalarBindings` records each primitive's
+  signature and both source locations after comparison with the
+  pinned compiler. A successful root must publish the value exactly
+  once at its specification. The selected printer site must be
+  foreign and publish no value. On a blocked root only the
+  signature and lexical sites have been compared.
 - Both profiles use `Standard.linkSources`. The mathematical one adds
   [unique description and collections](lem-standard.md#select-mathematical-interpretations)
   to classical predicates and exact reals. The driver's
@@ -237,37 +248,109 @@ substitute dependencies.
   target, policy, location and message. A failure in an import can
   conceal later blockers.
 
-At `76f054c8461d31fc1e054b954ca90a5169cc6dad` on
-`885bc69f84a9cb42f650f1fd43b6f5b921363e28`, all 92 roots had
-matching syntax trees. The pairs show HOL4 / Isabelle.
+### Results on complete files
+
+The [clean replay](https://github.com/hiloopai/silmaril-lean/commit/2f0cfec1ef23a14f938a454f7bdfb659be76235a)
+used the [checker on main](https://github.com/hiloopai/silmaril-lean/commit/3cc1b6bd77e9c638a30058df6c8feb6f051c5b10).
+All 92 roots had matching syntax trees. Of 7,058 top-level declarations,
+5,550 / 5,496 were active. The pairs show HOL4 / Isabelle.
 
 | Roots | Files | AST declarations | Reference checks | Default links | Mathematical links | With root jobs (mathematical) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Library | 30 | 5666 | 29 / 29 | 3 / 3 | 10 / 10 | 10 / 10 |
+| Library | 30 | 5666 | 29 / 29 | 3 / 3 | 17 / 17 | 17 / 17 |
 | Examples | 12 | 902 | 5 / 12 | 0 / 0 | 0 / 0 | 0 / 0 |
 | Positive tests | 16 | 415 | 16 / 16 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual | 26 | 51 | 12 / 12 | 9 / 11 | 9 / 11 | 5 / 5 |
+| Manual | 26 | 51 | 12 / 12 | 10 / 12 | 10 / 12 | 6 / 6 |
 | Combined displays | 8 | 24 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 |
 
-No links were lost against the earlier baseline. The two gains on
-each target are [Num](lem-numbers.md#powers) and
-[Set_helpers](lem-collections.md#characteristic-functions-and-partial-operations).
-Num contributes 857 / 861 jobs, including 367 closed assertions and
-all three recursive power definitions. Set_helpers contributes four
-jobs, including the fold specification and its selected foreign
-printer. Rechecking both with the earlier logical profile at the
-same revision succeeded for Num and failed for the missing
-interpretation of `fold`. A finite set and commuting actions suffice
-for independence of traversal order. Neither link validates the printers.
-
-On each target, 27 mathematical closures first stopped at
-[List.concat_emp_thm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372)
-and 25 at [Function_extra.THE_spec](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L41).
-These account for all 20 library failures, 11 examples and 12 positive
-tests. The remaining example and four tests fail during preparation.
-The executable profile needs full predicate equality in 59 closures.
+No links were lost against the [baseline](#measured-baseline).
+The mathematical profile gained Either, Function_extra, List, Num,
+Num_extra, Set_helpers, Show, Sorting and String on both targets.
+The replay now requires root jobs for each of the 17 mathematical
+and three executable library successes. It allows new links.
 Both profiles linked 4 / 6 wholly inactive manual displays, including
-2 / 4 rejected by the reference. They contribute no jobs.
+2 / 4 rejected by the reference.
+
+On both targets, [List_extra.unfoldr](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L161-L168)
+blocked 27 mathematical closures, including 10 examples and 12 tests.
+The [Set pattern declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L220)
+blocked 17, including one example, one test and seven combined displays.
+Word and Machine_word had distinct failures. The remaining example
+and three tests failed during preparation. The executable profile
+needed full predicate equality in 60 closures. These locations
+describe this revision. Later changes include
+[Set patterns](https://github.com/hiloopai/silmaril-lean/pull/10949)
+and [countdown recursion](https://github.com/hiloopai/silmaril-lean/pull/11023).
+
+### Which obligations were checked?
+
+- The [earlier 92-root checkpoint](https://github.com/hiloopai/silmaril-lean/pull/10922)
+  gained [Num](lem-numbers.md#powers) and
+  [Set_helpers](lem-collections.md#characteristic-functions-and-partial-operations).
+  A control with the baseline logical profile at the same revision
+  linked Num and lacked the required interpretation of `fold`.
+  Num contributes 857 / 861 jobs, including 367 closed assertions
+  and all three recursive power definitions. Set_helpers contributes
+  four jobs. Finite enumeration and commuting actions suffice for
+  independence of fold traversal order.
+- String contributes 50 / 49 jobs including 28 closed assertions.
+  The two selections publish all 34 Num and three String primitives
+  at their original specification sites. The [scalar clients](#client-replays)
+  separately compare finite observations with compiled OCaml.
+- Function_extra contributes 17 jobs, including 12 closed assertions,
+  the specification and printer of `THE` and an open `THE_spec`.
+  The [joint replay](lem-cross-target.md) also covers this root.
+  The checkpoint requires one type parameter, the exact Eq input and a
+  certificate from [`Standard.TheSpec.validate?`](lem-standard.md#checking-the-named-specification).
+  The lemma stays in `openClaims` because it is polymorphic.
+  `theSpecValidated` reports that the validator returned the named
+  obligation with a proof of `.Holds`. It uses full predicates and the
+  equations for unique description and `Just` at one Maybe layout.
+  It assumes no dictionary laws. The
+  [HOL4 printer](lem-structural.md#two-meanings-of-the) has an incompatible type.
+- Every successful closure containing List must retain 136 closed
+  assertions, 37 open lemmas and one closed lemma,
+  [`List.list_update_index`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787).
+  Its fallback uses the inserted element as an index. This fixes
+  the element type to `nat` and gives a false equation. The
+  [native prover checks](lem-lists.md#native-prover-checks) refute
+  that lemma and the open `Sorting.insertBy_1` in both kernels.
+  Neither closedness nor successful elaboration establishes validity.
+
+### Client theory imports
+
+The client policy also handles the
+[Isabelle library import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L262-L264)
+and the [HOL4 relation theory import](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L702-L705).
+Put the following declarations at file scope in a client.
+
+```lem
+open import {isabelle} `$LIB_DIR/Lem`
+open import {hol} `set_relationTheory`
+```
+
+The [kernel example][std-example] links the two original displays
+under their own filenames. Exactly one job is selected on each
+target. It is a foreign site with the original name. Both runtime
+registries remain empty at every key. The check does not locate a
+theory on disk or interpret its declarations. The checkpoint
+requires a metadata-only publication for each selected display and
+zero jobs for the other selection. It compares
+`Library.Adapter.libraryOwners` with all 30 pinned module names.
+
+[`Declaration.clientImports_iff`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean)
+applies to the library component at a single top-level name outside
+that list. Its open-import rule requires target selection and the
+exact singleton for that target. The publication is metadata only
+and the frame is unchanged. `theoryImports_library` preserves the
+original scoped policy at every listed name.
+
+Relative to the baseline, both profiles gained display 41 for HOL4
+and 7 for Isabelle.
+[Display 43](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18)
+still lacks the required `Map` owner under its standalone filename.
+A separate replay under `map.lem` linked the type and retained its
+printer. It is excluded from the counts.
 
 ## Measured baseline
 

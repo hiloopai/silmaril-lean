@@ -10,6 +10,11 @@ public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Agreement
 open Core Elaboration CrossTarget
 
+theorem installed {t ss} (d : Standard.Linked t ss) {k e}
+    (h : provided d k) (found : d.prepared.numbers.lookup k = some e) : e.Realized (world d).frame := by
+  obtain ⟨_, hit, _, law⟩ := Proofs.installed d h (by simp [found])
+  cases Option.some.inj (hit.symm.trans found); exact law
+
 /-- A successful one-sided check gives the actual HOL4 equation and
 the corresponding type-only signature in the Isabelle export registry. -/
 theorem holOnly_spec {ss manual} (d : Linked ss manual) {k} (h : holOnly d k) :
