@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Source.Rows
-public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
 
 /-! # Local pattern proposals for the mixed syntax reader -/
@@ -45,8 +44,8 @@ variable {w : Elaboration.World} {obs : @Observations w.types} (R : @Resolver w.
 def finish? {q : Site ps} {n : Nat} {qs : Fin n → Site ps} (t : q.Code w.frag)
     (tag : Form R q qs) (bs : ∀ i, (qs i).Code w.frag) (full : strict tag bs) :
     Option (Read.Proposal w (code (R := R) L) strict q t) :=
-  (Directives.Linker.sameSyntaxWith w.symbolEq (code L tag bs).erase t.erase).map
-    fun eq => ⟨n,qs,tag,bs,Term.erase_injective eq.down,full⟩
+  (Read.same? w (code L tag bs) t).map
+    fun eq => ⟨n,qs,tag,bs,eq.down,full⟩
 
 variable {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surface.ExprNode}
 
