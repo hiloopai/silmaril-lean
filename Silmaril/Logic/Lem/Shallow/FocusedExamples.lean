@@ -28,6 +28,12 @@ theorem prepend_nil (δ : TyEnv 1) (ρ : Fin 1 → List (δ 0).carrier) :
 
 theorem left_empty : first.Holds := by lem_apply prepend_nil
 
+private theorem prepend (δ : TyEnv 1) (xs : List (δ 0).carrier) :
+    Manual.cmp ⟨List (δ 0).carrier, []⟩ (Manual.append δ [] xs) xs = true :=
+  prepend_nil δ (fun _ => xs)
+
+example : first.Holds := by lem_apply_curried prepend
+
 /-- A single conversion for lookup and statement, including type instantiation.
 The imported theorem is used at the other module's qualified key. -/
 theorem same : proposition? linked.development ["Right", "empty"] = some Manual.goal.Holds := by
@@ -46,6 +52,12 @@ theorem join_nil (δ : TyEnv 1) (ρ : Fin 1 → List (δ 0).carrier) :
   rw [Manual.cmp_iff, join, List.append_nil]
 
 theorem via_lists : second.Holds := by lem_apply join_nil using [join_eq]
+
+private theorem join_empty (δ : TyEnv 1) (xs : List (δ 0).carrier) :
+    Manual.cmp ⟨List (δ 0).carrier, []⟩ (join δ xs []) xs = true :=
+  join_nil δ (fun _ => xs)
+
+example : second.Holds := by lem_apply_curried join_empty using [join_eq]
 
 -- Substituting an unqualified name or a refuted body cannot justify the transfer.
 example : proposition? linked.development ["empty"] = none := by lem_rfl

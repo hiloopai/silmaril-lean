@@ -12,7 +12,7 @@ fixture=tests/lem/isabelle_indexed
 mkdir -p "$tmp/ground/LEM"
 sed -n '54,59p' "$lem/tests/backends/coq_test.lem" > "$tmp/imported.lem"
 cp "$fixture/Inspect.thy" "$tmp/ground/LEM"
-lake build --wfail +Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
+lake build --wfail +Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback +Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
 lake env lean -DwarningAsError=true --run "$fixture/Check.lean" "$tmp"
 cd "$tmp"
 
@@ -34,13 +34,14 @@ reject() (
   grep -F "$diagnostic" result || { cat result >&2; exit 1; }
 )
 
-reject vine Client 'Malformed command syntax' client.lem
+reject vine Garden 'Malformed command syntax' client.lem garden.lem
 grep -F 'line 10 of "' vine/result | grep -F '/Vine.thy"'
 reject grove Grove "Wrong type arguments in recursive type \"'a list branch\" (expected \"'a branch\")"
 reject imported Imported 'Mutually recursive types must have the same type parameters'
 
+cmp garden.lem ground/garden.lem
 cd ground
-"$lem/bin/lem" -isa -wl ign -outdir LEM vine.lem client.lem
+"$lem/bin/lem" -isa -wl ign -outdir LEM vine.lem client.lem garden.lem
 build Inspect
-echo '5efebd295d47a23859370b896a66cf0151ce63ce72caae45bb906d0a93dc06ce  LEM/terms.txt' | sha256sum -c -
+echo '836dcd4636e62ae83ab46568549194ce37146390fce80dce51a2172aac8e8f98  LEM/terms.txt' | sha256sum -c -
 isabelle build_log -v -U -T LEM.Inspect LEM

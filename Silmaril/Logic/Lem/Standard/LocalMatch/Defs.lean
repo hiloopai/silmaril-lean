@@ -44,7 +44,7 @@ def arm : Nat → CheckAt 0
       go ((name.val, a) :: bs) tail t
     | _ => constrainMixed R ns (k+1) bs src t
 
-/-- Only claim local functions or restricted quantifiers with a match.
+/-- Consider local matches, quantified matches and matches on a field.
 Ordinary definitions and existing principal inference keep priority. -/
 def candidate : Surface.ExprNode → Bool
   | .letIn b _ =>
@@ -52,6 +52,9 @@ def candidate : Surface.ExprNode → Bool
       let (qs, body) := Annotation.formals f.val
       !qs.isEmpty && (body matches .cases (some _) _)).getD false
   | .quant _ _ body => (cases? body).isSome
+  | .cases (some src) _ =>
+    let (ps, node) := Annotation.formals src.val
+    ps.isEmpty && ((node matches .ident ⟨_, _ :: _⟩) || (node matches .field ..))
   | _ => false
 
 /-- All parameters, the scrutinee, every arm and the local use
@@ -63,6 +66,11 @@ def problem (rhs : Surface.Expr) : Option (Pattern.Linker.Constraints.Shape 0) :
   let collect : Collect 0 Unit := do
     let (outer, ls) ← arguments (ps.map (visitWith R ns true []))
     guard (ls.map Prod.fst).Nodup
+    -- A dotted name may denote a qualified global. Ask the same prefix
+    -- resolver used by the checker, in the scope of the actual formals.
+    if let .cases (some src) _ := body then
+      let node := (Annotation.formals src.val).2
+      guard ((node matches .field ..) || (Datatype.Adapter.projection ns (ls.map Prod.fst) node).isSome)
     let t ← fresh
     if let .letIn b next := body then
       let some (x, f) := bindingRhs b | failure

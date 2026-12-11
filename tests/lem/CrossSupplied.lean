@@ -50,12 +50,21 @@ private def sameTypes {ss fs} (a : Run ss fs .hol) (b : Run ss fs .isabelle) :
     some ⟨a.types.trans (eq.1.trans b.types.symm)⟩
   else none
 
+-- Locations refer to the original expression, as in the checkpoint.
+private def claimSite {w} (o : Obligation w) : Json :=
+  let kind := match o.kind with
+    | .assertion => "assert" | .lemma => "lemma" | .theorem => "theorem"
+  .mkObj [("key", toJson o.key), ("kind", toJson kind), ("file", toJson o.source.span.start.file),
+    ("line", toJson o.source.span.start.line)]
+
 private def summary {ss fs t} (keep : Key → Bool) (result : Check (Run ss fs t)) : Json :=
   match result with
   | .error e => .mkObj [("error", toJson (toString e))]
   | .ok r =>
     let d := r.spine
-    let labels : List Key := (d.development.obligations.map (·.key)).filter keep
+    let claims := d.development.obligations.filter fun o => keep o.key
+    let labels : List Key := claims.map (·.key)
+    let openLabels := claims.filterMap fun o => if o.concrete?.isNone then some o.key else none
     let unavailable := (d.development.exports.unavailable.map Prod.fst).eraseDups.filter keep
     let expected : List Key := (declarations fs).filterMap fun (path, decl) => do
       let .claim kind ts n _ := decl.val | none
@@ -64,7 +73,8 @@ private def summary {ss fs t} (keep : Key → Bool) (result : Check (Run ss fs t
     let covered := decide (labels.Nodup ∧ expected.Nodup) &&
       labels.length == expected.length && expected.all labels.contains
     .mkObj [("coversLabels", toJson covered), ("supplies", toJson (extras t (ss.map Prod.fst))), ("jobs", toJson d.jobs.length),
-      ("rootLabels", toJson labels), ("unavailable", toJson unavailable),
+      ("rootLabels", toJson labels), ("openLabels", toJson openLabels),
+      ("claimSites", toJson (claims.map claimSite)), ("unavailable", toJson unavailable),
       ("factories", toJson d.finalInventory.context.factories.length)]
 
 private def alternatives {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (keep : Key → Bool) : List Json :=
@@ -92,6 +102,18 @@ private def excludedInlines (fs : List Surface.File) (keep : Key → Bool) : Lis
     if s.kind = .inline ∧ keep s.key ∧ !s.on .hol ∧ !s.on .isabelle then
       some (s.key, s.span.start.line)
     else none
+
+-- Use written subject paths. Qualified directives may reference an
+-- imported symbol, so the enclosing module is recorded separately.
+private def skippedReps (fs : List Surface.File) (keep : Key → Bool) : List Json :=
+  (declarations fs).filterMap fun (path, decl) => do
+    let .directive (.termRep dst _ name _ rep) := decl.val | none
+    guard (keep path && ![Surface.Target.hol, .isabelle].contains dst)
+    let status := match rep with
+      | .undefined => "undefined"
+      | _ => if Directives.Inactive.Replacement.foreign rep then "foreign" else "typed"
+    return .mkObj [("scope", toJson path), ("line", toJson decl.span.start.line),
+      ("target", toJson (targetName dst)), ("subject", toJson (components name)), ("status", toJson status)]
 
 -- One separate final-instance check on each side for every requested
 -- definition. Keep the distinction between a declined replay and a
@@ -154,12 +176,14 @@ private def inspect (ss : Sources) (whole : Bool) : Json := Id.run do
   let .ok b := right | return row
   let h := a.spine
   let i := b.spine
+  if let .error e := Compound.checkBinders h.development.obligations i.development.obligations then
+    return row.mergeObj (.mkObj [("comparisonError", toJson (toString e))])
   match h.checkStrict i true with
   | .error e => return row.mergeObj (.mkObj [("comparisonError", toJson (toString e))])
   | .ok _ =>
-    return row.mergeObj (.mkObj [("strict", toJson true), ("sameTypes", toJson (sameTypes a b).isSome),
+    return row.mergeObj (.mkObj [("strict", toJson true), ("sameBinders", toJson true), ("sameTypes", toJson (sameTypes a b).isSome),
       ("classReplays", toJson (classReplays h i keep)),
-      ("excludedInlines", toJson (excludedInlines fs keep)),
+      ("excludedInlines", toJson (excludedInlines fs keep)), ("skippedReps", toJson (skippedReps fs keep)),
       ("alternatives", toJson (alternatives h i keep)), ("finalChecks", toJson (finalChecks h i))])
 
 public def main (args : List String) : IO Unit := do

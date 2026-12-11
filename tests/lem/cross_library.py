@@ -2,6 +2,7 @@
 """Replay whole library roots with both selections of the mathematical Standard profile."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
@@ -202,6 +203,46 @@ def verify_class_replays(roots, whole):
     print(f"Confirmed per-target preservation for {len(both)}/{len(batch)} distinct class definition keys.")
 
 
+def claim_site(c):
+    return tuple(c["key"]), c["file"], c["line"], c["kind"]
+
+
+def verify_checkpoint(report, ledger):
+    """Compare every single-target closure with the restriction of the joint union."""
+    if (not ledger["supplements"] or ledger["dirty"] or report["dirty"]
+            or ledger["silmaril"] != report["silmaril"] or ledger["lem"] != report["lem"]):
+        raise SystemExit("expected supplemented replays at the same clean revisions")
+    roots = [r for r in ledger["roots"] if r["group"] == "library"]
+    independent = {r["path"]: r for r in roots}
+    if len(roots) != len(independent) or independent.keys() != {r["sources"][0] for r in report["roots"]}:
+        raise SystemExit("different library roots in checkpoint")
+    for row in report["roots"]:
+        path = row["sources"][0]
+        source = independent[path]
+        if source["sha256"] != row["rootSHA256"] or sorted(source["closure"]) != sorted(row["sources"]):
+            raise SystemExit(f"checkpoint source or imports differ for {path}")
+        for side, target in (("hol", "hol"), ("isa", "isabelle")):
+            ref = source[target]
+            result = ref.get("supplied", ref["mathematical"])
+            if "referenceError" in row:
+                if (result["phase"] != "link" or result["file"] != path or result["line"] != 213
+                        or "find_non_pure" not in result["message"]):
+                    raise SystemExit(f"checkpoint rejection differs for {path} on {target}")
+                continue
+            if (result["phase"] != "ok" or result["jobs"] != row[side]["jobs"]
+                    or ref.get("supplies", []) != row[side]["supplies"]):
+                raise SystemExit(f"checkpoint link differs for {path} on {target}")
+            union = report["whole"][side]
+            opened = set(map(tuple, union["openLabels"]))
+            wanted = sorted((claim_site(c), tuple(c["key"]) in opened)
+                            for c in union["claimSites"] if c["file"] in source["closure"])
+            actual = sorted((claim_site(c), field == "openClaims")
+                            for field in ("openClaims", "closedClaims") for c in result[field])
+            if wanted != actual:
+                raise SystemExit(f"checkpoint claim locations or open inputs differ for {path} on {target}")
+    print("All checkpoint closures match the joint claim keys, locations, kinds and open/closed status.")
+
+
 def verify_supplied(rows, whole):
     positive = [r for r in rows if "emittedSHA256" in r]
     if len(rows) != 30 or len(positive) != 29 or whole["sources"] != [r["sources"][0] for r in positive]:
@@ -213,9 +254,9 @@ def verify_supplied(rows, whole):
             raise SystemExit(f"changed rejection of Transform on {t}")
     for r in [*positive, whole]:
         name = "whole" if r is whole else r["sources"][0]
-        if not r.get("strict") or not r.get("sameTypes"):
+        if not all(r.get(k) for k in ("strict", "sameTypes", "sameBinders")):
             why = r.get("comparisonError") or r["hol"].get("error") or r["isa"].get("error")
-            raise SystemExit(f"strict comparison or carrier equality failed for {name}: {why}")
+            raise SystemExit(f"joint comparison failed for {name}: {why}")
         wanted = []
         if "library/basic_classes.lem" in r["sources"]:
             wanted += [["Basic_classes", "pairGreater"], ["Basic_classes", "pairGreaterEq"]]
@@ -226,11 +267,17 @@ def verify_supplied(rows, whole):
         for t in ("hol", "isa"):
             if not r[t]["coversLabels"]:
                 raise SystemExit(f"lost, duplicated or unexpected selected label in {name} on {t}")
+            if [c["key"] for c in r[t]["claimSites"]] != r[t]["rootLabels"]:
+                raise SystemExit(f"claim locations do not cover the labels in {name} on {t}")
     for t in ("hol", "isa"):
-        for field in ("rootLabels", "unavailable"):
+        for field in ("rootLabels", "openLabels", "unavailable"):
             independent = sorted(k for r in positive for k in r[t][field])
             if independent != sorted(whole[t][field]):
                 raise SystemExit(f"whole-batch {field} differ from individual roots on {t}")
+        sites = sorted(claim_site(c) for r in positive for c in r[t]["claimSites"])
+        if sites != sorted(map(claim_site, whole[t]["claimSites"])):
+            raise SystemExit(f"changed claim source locations on {t}")
+
     def order(a):
         return a["key"]
 
@@ -243,6 +290,16 @@ def verify_supplied(rows, whole):
     if (len(inlines) != 35 or len(set(inlines)) != 35 or len({k for k, _ in inlines}) != 32
             or (("Machine_word", "wordFromNumeral"), 1659) not in inlines):
         raise SystemExit("missing excluded inline alternatives")
+
+    def rep_site(r):
+        return tuple(r["scope"]), r["line"], r["target"]
+
+    skipped = sorted(whole["skippedReps"], key=rep_site)
+    if skipped != sorted((v for r in positive for v in r["skippedReps"]), key=rep_site):
+        raise SystemExit("changed excluded representation sites across batches")
+    if (len(set(map(rep_site, skipped))) != len(skipped)
+            or Counter(v["status"] for v in skipped) != {"typed": 16, "foreign": 643, "undefined": 4}):
+        raise SystemExit("changed coverage of excluded term representations")
     expected = {("Num", "natPow"): (384, "adjacent"), ("Num", "intPow"): (713, "adjacent")}
     expected.update({("Machine_word", k): (line, "private") for line, k in WORD_GAPS})
     if len(excluded) != len(expected) or {tuple(a["key"]): (a["line"], a.get("check")) for a in excluded} != expected:
@@ -257,6 +314,9 @@ def verify_supplied(rows, whole):
     only_h = {("Set_extra", k) for k in ("in_univ_0", "in_univ_1", "in_univ_thm")}
     if len(h & i) != 1286 or h - i != only_h or i - h != {("Machine_word", "size_test")}:
         raise SystemExit("changed named claim selections")
+    oh, oi = (set(map(tuple, whole[t]["openLabels"])) for t in ("hol", "isa"))
+    if len(oh & oi) != 118 or oh - oi != {("Set_extra", "in_univ_thm")} or oi - oh:
+        raise SystemExit("changed open claim selections")
     uh, ui = (set(map(tuple, whole[t]["unavailable"])) for t in ("hol", "isa"))
     missing = {("Num_extra", k) for k in ("integerDiv_t", "integerRem_f", "integerRem_t", "naturalOfString")}
     if len(uh) != 33 or ("Machine_word", "ocaml_inject") not in uh or uh - ui or ui - uh != missing:
@@ -386,10 +446,14 @@ if __name__ == "__main__":
     mode.add_argument("--release-widths", action="store_true",
                         help="also inspect Machine_word with its declared widths, retaining coverage gaps")
     parser.add_argument("--compiled", action="store_true", help="load the file checker's compiled libraries for replay")
+    parser.add_argument("--checkpoint", type=Path,
+                        help="compare --supplements with a separate supplemented checkpoint JSON at this revision")
     parser.add_argument("--jobs", type=int, default=1, help="number of simultaneous Lean interpreters")
     args = parser.parse_args()
     if args.jobs <= 0:
         parser.error("--jobs must be positive")
+    if args.checkpoint and (not args.supplements or args.checkpoint.resolve() == args.output.resolve()):
+        parser.error("--checkpoint requires --supplements and a separate output")
     remote = str(args.repository.resolve()) if args.repository else URL
     revision = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
@@ -410,6 +474,8 @@ if __name__ == "__main__":
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if args.supplements:
             verify_supplied(rows, whole)
+            if args.checkpoint:
+                verify_checkpoint(report, json.loads(args.checkpoint.read_text(encoding="utf-8")))
         else:
             verify(rows)
         if args.kernel_bool:

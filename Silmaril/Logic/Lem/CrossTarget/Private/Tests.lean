@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.CrossTarget.Private.Thms
+import all Silmaril.Logic.Lem.Scheduling.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Init.Data.List.SplitOn.Basic
 meta import Silmaril.Logic.Lem.CrossTarget.Private.Thms
@@ -113,9 +114,115 @@ private def externalInstance : Sources := [
   | .ok d => (Spine.checkStrict (.standard d.hol) (.standard d.isa)).isOk &&
       !(Spine.checkFinal (.standard d.hol) (.standard d.isa) ["Client", "answer"]).isOk
 
+namespace History
+
+attribute [local instance] Private.profileEq
+set_option maxRecDepth 32768
+private def files := lem_files% [
+  "base.lem" => "
+class (Flag 'a) val flag : 'a -> bool end
+instance (Flag bool) let flag x = true end",
+  "right.lem" => "open import Base instance (Flag bool) let flag x = false end",
+  "num.lem" => "open import Base
+val natPow : nat -> nat -> nat
+let {ocaml} natPow x y = if flag true then x else y
+declare hol target_rep function natPow = infix `**`
+declare isabelle target_rep function natPow = infix `^`
+val chosen : forall 'a. Flag 'a => 'a -> bool
+let {hol; isabelle} chosen x = flag true
+let {ocaml} chosen x = flag true
+let inline {coq} chosen x = flag true
+val other : bool -> bool
+let other x = flag true
+declare coq target_rep function other x = flag true
+assert selected_answer : other true"]
+
+-- Preserve the exact parsed input while comparing two legal independent schedules.
+private def moveClient : (fs : List Surface.File) → {gs // fs.Perm gs}
+  | [base, right, client] => ⟨[base, client, right], .cons base (.swap client right [])⟩
+  | fs => ⟨fs, .refl fs⟩
+
+/-- Replay the very same named texts with the pinned printers. -/
+public def orders : List (List (String × String)) :=
+  [files.val, (moveClient files.val).val].map fun fs => fs.map fun f => (f.filename, f.source)
+
+private def late {ss} (p : Shallow.Parsed ss)
+    (ok : (Standard.linkFiles .isabelle (moveClient p.val).val).toOption.isSome) : Spine .isabelle ss :=
+  let d := (Shallow.success _ ok).val
+  .standard ⟨d.1, p.val, p.property, d.2.reindex (moveClient p.val).property⟩
+
+-- Filtering by lexical imports alone would miss the change of supplier.
+private def missed (l r : Namespace) (a b : Classes.Adapter.Inventory) : Bool :=
+  sameScope l r && (l.modules.lookup "Right").isNone && (r.modules.lookup "Right").isNone &&
+    decide ((a.visible l).context.factories = (b.visible r).context.factories) &&
+    a.context.factories.map (fun p => p.1.dropLast) == [["Right"], ["Base"]] &&
+    b.context.factories.map (fun p => p.1.dropLast) == [["Base"]]
+
+open Directives in
+private def mismatch {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (p : Key × Surface.Decl) : Option Bool :=
+  let (path, d) := p
+  match d.val with
+  | .value (.plain (.only [.ocaml]) b) => do
+    let (x, rhs) ← bindingRhs b
+    let k := path ++ [x.val]
+    if x.val = "natPow" then
+      let .ok a := h.checkOtherBody k d.span rhs | return false
+      let .ok c := i.checkOtherBody k d.span rhs | return false
+      return decide (a.sig.scheme = c.sig.scheme) &&
+        missed a.site.scope.visible c.site.scope.visible a.info c.info &&
+        !(h.checkOtherPair i k d.span rhs).isOk && !(h.checkAccounted i p).isOk
+    let .ok a := Private.check h k d.span rhs | some false
+    let .ok c := Private.check i k d.span rhs | some false
+    return decide (a.spec.qualified = c.spec.qualified) &&
+      missed a.scope.visible c.scope.visible
+        (visible h a.anchor.world a.bodyRules a.scope.visible) (visible i c.anchor.world c.bodyRules c.scope.visible) &&
+      !(h.checkAccounted i p).isOk
+  | .value (.inline ts b) => do
+    let .ok a := Inactive.checkInline h path d.span ts b | some false
+    let .ok c := Inactive.checkInline i path d.span ts b | some false
+    return decide (a.primary = c.primary ∧ a.req.2 = c.req.2) &&
+      missed a.site.scope.visible c.site.scope.visible a.site.info c.site.info && !(h.checkAccounted i p).isOk
+  | .directive (.termRep dst kind id xs (.replacement rhs)) => do
+    let .ok a := Inactive.Replacement.check h path d.span dst kind id xs rhs | some false
+    let .ok c := Inactive.Replacement.check i path d.span dst kind id xs rhs | some false
+    return decide (a.key = c.key ∧ a.req.2 = c.req.2) &&
+      missed a.site.scope.visible c.site.scope.visible a.site.info c.site.info && !(h.checkAccounted i p).isOk
+  | _ => none
+
+private def early := Spine.standard (lem_standard% files .hol)
+private def later := late files (by lem_rfl)
+
+-- Only the selected control runs. Private candidates are checked for typing.
+private def regression : Bool := Id.run do
+  let h := early
+  let i := later
+  let k := ["Num", "chosen"]
+  return decide (h.finalInventory.context.factories = i.finalInventory.context.factories) &&
+    h.development.claims.map Claim.run == [false] && i.development.claims.map Claim.run == [true] &&
+    (h.checkReplay k).isOk && !(i.checkReplay k).isOk &&
+    (declarations h.source.inputs).filterMap (mismatch h i) == [true, true, true, true] &&
+    !sameScope h.exports i.exports && !(h.checkStrict i).isOk
+
+private theorem rejected : regression := by lem_rfl
+
+-- Under a common schedule all four source sites check. A later Right
+-- still invalidates final-instance replay on *both* selections.
+#guard orders.all fun ss => Id.run do
+  let .ok a := Standard.linkSources .hol ss | return false
+  let .ok b := Standard.linkSources .isabelle ss | return false
+  let h := Spine.standard a
+  let i := Spine.standard b
+  let before := (ss[1]?).map Prod.fst == some "right.lem"
+  let k := ["Num", "chosen"]
+  return (h.checkStrict i).isOk && (h.checkReplay k).isOk == before && (i.checkReplay k).isOk == before &&
+    h.development.claims.map Claim.run == [!before] && i.development.claims.map Claim.run == [!before]
+
+end History
+
 run_elab do
   for name in [``wordAccepted, ``Spine.checkStrict, ``Spine.Strict.excluded, ``Private.Body.atSource,
       ``Private.Body.preceded, ``Private.Body.foreignPreceded, ``view_fresh, ``view_hidden, ``Spine.Replay.denotes,
+      ``History.rejected, ``Spine.OtherPair.preceding, ``Spine.OtherPair.factories, ``view_inventory, ``visible_factories, ``Private.Pair.preceding,
       ``Private.Pair.factories, ``Factories.Table.derivable_iff, ``Factories.Table.exists_selected_iff,
       ``Factories.Table.selected_iff] do
     for ax in ← Lean.collectAxioms name do

@@ -119,67 +119,95 @@ private theorem carrier (a : Ty 0) (h : @HOL4.FromLem.Standard _ D B H) :
   have t := value_ty h Fin.elim0 a
   rwa [HOL4.Fam.subst_ground, show params H Fin.elim0 = Fin.elim0 from funext fun i => i.elim0] at t
 
-variable (U : Set (Ref F 0))
+namespace HOL4Batch
+variable {ι : Type} (b : ι → HOL4Batch D B S)
+
+private abbrev Use := Σ i, (b i).external
+private def lookup (u : Use b) := (b u.1).key u.2.val
 
 private noncomputable def assign (x : HOL4.Instance O 0) : HOL4.Value H x.type := by
   classical
-  exact if p : ∃ r ∈ U, I.name r = [x.key.thy, x.key.name] ∧ x.type = ty B r.type then
-    cast ((congrArg (HOL4.Value H) p.choose_spec.2.2).trans (carrier _ h)).symm (p.choose.eval M Fin.elim0)
+  exact if p : ∃ u, lookup b u = ([x.key.thy, x.key.name], x.type) then
+    cast ((carrier _ h).symm.trans (congrArg (HOL4.Value H) (congrArg Prod.snd p.choose_spec)))
+      (p.choose.2.val.eval (b p.choose.1).model Fin.elim0)
   else @HOL.defaultValue _ H.toHOL x.type.lower
 
-private noncomputable def model : HOL4.Model S :=
-  ⟨H, fun q s _ σ => assign I M h U ⟨q, s,σ⟩⟩
+private noncomputable def interpretation : HOL4.Model S :=
+  ⟨H, fun q s _ σ => assign h b ⟨q, s, σ⟩⟩
 
-private theorem assigned (inj : Set.InjOn (fun r => (I.name r, ty B r.type)) U)
-    {r} (hr : r ∈ U) (x : I.Declared B S r) :
-    HEq (assign I M h U x.const) (r.eval M Fin.elim0) := by
+variable (ok : ∀ i j, (b i).Compatible (b j)) (i : ι)
+
+include ok in
+private theorem assigned {r} (hr : r ∈ (b i).external) (x : (b i).imports.Declared B S r) :
+    HEq (assign h b x.const) (r.eval (b i).model Fin.elim0) := by
   classical
-  have p : ∃ r ∈ U, I.name r = [x.const.key.thy, x.const.key.name] ∧ x.const.type = ty B r.type :=
-    ⟨r, hr, x.name, x.result⟩
+  have e : (b i).key r = ([x.const.key.thy, x.const.key.name], x.const.type) :=
+    Prod.ext x.name x.result.symm
+  have p : ∃ u, lookup b u = ([x.const.key.thy, x.const.key.name], x.const.type) := ⟨⟨i, r, hr⟩, e⟩
   rw [assign, dite_eq_left p]
-  have eq := inj p.choose_spec.1 hr (Prod.ext (p.choose_spec.2.1.trans x.name.symm)
-    (p.choose_spec.2.2.symm.trans x.result))
-  exact (cast_heq _ _).trans (congr_arg_heq (fun y => y.eval M Fin.elim0) eq)
+  exact (cast_heq _ _).trans (ok _ _ _ p.choose.2.property r hr (p.choose_spec.trans e.symm))
 
-private theorem value (inj : Set.InjOn (fun r => (I.name r, ty B r.type)) U)
-    {r} (hr : r ∈ U) (x : I.Declared B S r) (g : Globals B F S 0) (use : ∀ Δ, g Δ r = x.term Δ) :
-    Globals.AgreesAt g M (model I M h U) Fin.elim0 r := by
-  let N : HOL4.Model S := model I M h U
-  apply (Instances.hol4_iff g N h M r).mp
+include ok in
+private theorem value {r} (hr : r ∈ (b i).external) :
+    Globals.AgreesAt (b i).globals (b i).model (interpretation h b) Fin.elim0 r := by
+  let N := interpretation h b
+  let g := (b i).globals
+  obtain ⟨x, use⟩ := (b i).named r hr.1 hr.2
+  apply (Instances.hol4_iff g N h _ r).mp
   intro Δ η
   rw [Instances.agrees, Emitted.Proofs.stable g N h x use]
   have lift {a} (e : x.const.type = a) :
-      HEq ((e ▸ HOL4.Term.const (Γ := []) x.const x.visible).closed N) (assign I M h U x.const) := by
+      HEq ((e ▸ HOL4.Term.const (Γ := []) x.const x.visible).closed N) (assign h b x.const) := by
     cases e; exact HEq.rfl
   have top := (g [] r).closed_subst_ground N Fin.elim0
-  have same : HEq ((g [] r).closed N) (assign I M h U x.const) := by rw [use]; exact lift x.result
-  exact eq_of_heq ((cast_heq _ _).trans (top.trans (same.trans (assigned I M h U inj hr x))))
+  have same : HEq ((g [] r).closed N) (assign h b x.const) := by
+    change HEq (((b i).globals [] r).closed N) _; rw [use]; exact lift x.result
+  exact eq_of_heq ((cast_heq _ _).trans (top.trans (same.trans (assigned h b ok i hr x))))
 
-namespace Ground
-variable {α : Type} {A : α → Ty 0} {I : ImportsTable (fragment A)}
-  (M : @Model D (fragment A)) (g : Globals B (fragment A) S 0) {prim}
-
-/-- Unique qualified instances admit a joint interpretation. This
-constructs a model of these equations, without imposing equations
-at any other instance of a polymorphic scheme. -/
-theorem Proofs.realize (sep : B.Separated) (names : Named g I prim)
-    (inj : Set.InjOn (fun r => (I.name r, ty B r.type)) {r | r ∈ I.instances ∧ r ∉ prim})
-    (known : ∀ N : HOL4.Model S, @HOL4.FromLem.Standard _ D B N.families →
-      ∀ r ∈ prim, Globals.AgreesAt g M N Fin.elim0 r) :
-    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧
-      ∀ r ∈ I.instances, Globals.AgreesAt g M (K.restrict S) Fin.elim0 r := by
+include ok in
+theorem Proofs.realize (sep : B.Separated) :
+    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K := by
   obtain ⟨H, std⟩ := realize_types sep D
-  let U := {r | r ∈ I.instances ∧ r ∉ prim}
-  let N : HOL4.Model S := model I M std U
+  let N := interpretation std b
   refine ⟨N.toKernel, std, ?_⟩
+  intro j r hr
   rw [HOL4.Model.restrict_toKernel]
-  intro r hr
-  by_cases z : r ∈ prim
-  · exact known N std r z
-  · obtain ⟨x, hx⟩ := names r hr z
-    exact value I M std U inj ⟨hr, z⟩ x g hx
+  by_cases z : r ∈ (b j).primitives
+  · exact (b j).builtin N std r z
+  · exact value std b ok j ⟨hr, z⟩
 
-end Ground
+private theorem const_value (a : HOL4Batch D B S) {K : HOL4.KernelModel O}
+    (h : @HOL4.FromLem.Standard _ D B K.families) (ok : a.Aligned K)
+    {r} (hr : r ∈ a.external) (x : a.imports.Declared B S r)
+    (use : ∀ Δ, a.globals Δ r = x.term Δ) :
+    HEq (r.eval a.model Fin.elim0) ((HOL4.Term.const (Γ := []) x.const x.visible).closed (K.restrict S)) := by
+  have v : Instances.closedHOL4 a.globals (K.restrict S) h r = r.eval a.model Fin.elim0 :=
+    (Instances.hol4_iff _ _ h _ r).mpr (ok r hr.1) _ _
+  have lift {t} (e : x.const.type = t) :
+      HEq ((e ▸ HOL4.Term.const (Γ := []) x.const x.visible).closed (K.restrict S))
+        ((HOL4.Term.const (Γ := []) x.const x.visible).closed (K.restrict S)) := by cases e; rfl
+  rw [← v]; unfold Instances.closedHOL4 Instances.hol4; rw [use]
+  exact (cast_heq _ _).trans (((x.term []).closed_subst_ground _ _).trans (lift x.result))
+
+theorem Proofs.compatible {a c : HOL4Batch D B S} {K : HOL4.KernelModel O}
+    (h : @HOL4.FromLem.Standard _ D B K.families) (ha : a.Aligned K) (hc : c.Aligned K) :
+    a.Compatible c := by
+  intro r hr t ht e
+  obtain ⟨x, hx⟩ := a.named r hr.1 hr.2
+  obtain ⟨y, hy⟩ := c.named t ht.1 ht.2
+  have names := x.name.symm.trans ((congrArg Prod.fst e).trans y.name)
+  have same : x.const.key = y.const.key := by
+    have aux (p q : HOL4.QName) (eq : [p.thy,p.name] = [q.thy,q.name]) : p = q := by
+      cases p; cases q; simpa using eq
+    exact aux _ _ names
+  have eq := HOL4.Instance.eq_of_key_type x.visible y.visible same
+    (x.result.trans ((congrArg Prod.snd e).trans y.result.symm))
+  have val (m n : HOL4.Instance O 0) (hm : m.visible S) (hn : n.visible S) (mn : m = n) :
+      HEq ((HOL4.Term.const (Γ := []) m hm).closed (K.restrict S))
+        ((HOL4.Term.const (Γ := []) n hn).closed (K.restrict S)) := by cases mn; rfl
+  exact (const_value _ h ha hr x hx).trans ((val _ _ _ _ eq).trans (const_value _ h hc ht y hy).symm)
+
+end HOL4Batch
 section
 
 variable {O : HOL4.TypeOps} (B : HOL4.FromLem.Library O) (S : HOL4.Signature O)
@@ -189,13 +217,14 @@ namespace Ground
 variable {α : Type} {A : α → Ty 0} (I : ImportsTable (fragment A))
   {primitive : List α}
 
+theorem Proofs.external_mem [DecidableEq α] (r) (hr : r ∈ I.instances ∧ r ∉ primitive.map (ref A)) :
+    r ∈ I.instances.filter fun s => !(primitive.contains (op s.sym)) := by
+  rw [List.mem_filter, Bool.not_eq_true', Bool.eq_false_iff]
+  exact ⟨hr.1, fun p => hr.2 (List.mem_map.mpr ⟨_, List.contains_iff_mem.mp p, ref_op r⟩)⟩
+
 theorem Proofs.injective [DecidableEq α] (ok : (externalNames I primitive).Nodup) :
     Set.InjOn (fun r => (I.name r, ty B r.type)) {r | r ∈ I.instances ∧ r ∉ primitive.map (ref A)} := by
-  have incl (r) (hr : r ∈ I.instances ∧ r ∉ primitive.map (ref A)) :
-      r ∈ I.instances.filter fun s => !(primitive.contains (op s.sym)) := by
-    rw [List.mem_filter, Bool.not_eq_true', Bool.eq_false_iff]
-    exact ⟨hr.1, fun p => hr.2 (List.mem_map.mpr ⟨_, List.contains_iff_mem.mp p, ref_op r⟩)⟩
-  exact fun x hx y hy eq => List.inj_on_of_nodup_map ok (incl x hx) (incl y hy) (congrArg Prod.fst eq)
+  exact fun x hx y hy eq => List.inj_on_of_nodup_map ok (Proofs.external_mem I x hx) (Proofs.external_mem I y hy) (congrArg Prod.fst eq)
 
 variable {S B} (g : Globals B (fragment A) S 0) (K : HOL4.KernelModel O)
   (h : @HOL4.FromLem.Standard _ D B K.families) (M : @Model D (fragment A))

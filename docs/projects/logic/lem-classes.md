@@ -390,13 +390,30 @@ and exactly the expected grouped result. The original body still has
 to typecheck. `Hooks.installKeys` and `Hooks.expressionKeys` are part
 of the ordinary Classes adapter.
 
-Unknown grouping can still prevent a call. For example, the reference
-can retain a triple across an unsigned ordinary export `let xyz =
-(true,true,true)`. Without a scheme key for that export the class
-adapter rejects `tag xyz`. A bare overload with a dictionary goal
-determined only by an ambiguous result carrier also lacks sufficient
-evidence. The rules do not establish source typing for arbitrary Core
-computations.
+A receiver can determine an overloaded operand's whole type. For example,
+in [`Leaf consistent_hb`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1095)
+the declared payload of `Leaf` contains a triple. Its Core representation
+also represents a nested pair. `referenceApp` checks the receiver as a
+child of the enclosing policy and reads its source arrow. For a bare
+overloaded name, possibly qualified or parenthesized, it then specializes
+the plain scheme against the whole domain, including any repeated type
+parameters. A name shadowed by a local stays on the ordinary path.
+
+[`KeyedReference`](../../../Silmaril/Logic/Lem/Classes/Adapter/Reference.lean)
+requires the original name and lexical resolution, the receiver's grouping,
+the declared or inferred scheme, the installed factory table and each
+dictionary choice. `KeyedReference.domain_iff` characterizes **all**
+substitutions matching that domain before erasure. In a world with rules
+enabled, `KeyedReference.denotes` identifies the unique value of every
+dictionary by direct interpretation of the selected factory tree. At
+every type and local assignment the generated application supplies the
+original symbol's meaning at those values to the checked receiver.
+
+This rule needs a known receiving arrow and a source key for it.
+It does not infer a grouping from an ambiguous carrier or from a
+dictionary that happens to exist. Calls on partially applied
+overloads use the other application rules. For unsigned ordinary
+exports see [source scheme preservation](lem-patterns.md).
 
 At a [numeric family call](lem-numeric.md#tuple-grouping-in-numeric-calls),
 `Numeric.Adapter.Constrained.choose` can recover the original tuple
@@ -461,6 +478,36 @@ and `Table.restore_isSome` prove that any tree selected from an
 indexed table survives restoration at the lowered goal. No bound on
 search or assumption of successful restoration enters these laws.
 
+### Classes share the type namespace
+
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3296-L3311)
+registers the class path in the same environment as type constructors.
+For example, after `open import Base` and `type C = bool`, an
+instance of the imported class must use `Base.C`. Plain `C` is
+a type abbreviation. Reversing the declarations can hide the
+unqualified type while leaving `Base.C` available as a type.
+
+`Publication.typeReservations` introduces the spelling.
+`Symbols.typeReservations` retains the spelling and canonical key
+through module aliases and reexports. The complete source metadata
+remains available to check declarations, including those hidden by a
+later open. Class lookup consults the current reservation before
+reading the frozen descriptor.
+
+The [name laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Thms.lean)
+give the exact rule for each spelling. `overlay_slots` takes the class
+key, nominal head and type binding together from the incoming
+namespace whenever it supplies any of them. It specializes
+[`Namespace.overlay_typeSlots`](../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean)
+to class lookup. `qualified_slots` keeps
+qualified lookups intact when the first module name is unchanged.
+`installed_slots` identifies both visible and exported bindings of a
+class. `lookupClass_iff` requires a reachable module, its reservation
+and the first matching canonical descriptor. The
+[Standard tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Tests.lean)
+cover both directions, a reexport and opposite open orders in nested
+scopes on HOL4 and Isabelle.
+
 ### What a successful link guarantees
 
 - `declared` covers every class, instance and explicitly constrained
@@ -499,7 +546,7 @@ field, gives the evaluation of the corresponding child at those
 dictionary arguments. It requires the premises certified by the
 linker, an enabled data model and any subsequent extension.
 
-To infer definitions like `pairLess`, `propose` splits tuple formals,
+To infer definitions like `pairLess`, `propose` splits simple tuple formals,
 uses the existing unifier and class requirements, and groups the
 resulting argument types again. For a partial application such as
 `let indirect = via (<)`, the formal list is empty. The inference-only
@@ -513,6 +560,39 @@ fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations and constraints on symbolic
 lengths need separate policies.
 The adapter inserts dictionaries eagerly, as described below.
+
+For leading structured parameters, [`Structured.collect`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Defs.lean)
+uses the shared pattern constraint visitor. It reserves domains in
+source order. Only distinct named binders enter the body scope,
+nearest first. Body inference starts after the last pattern variable.
+The solver generalizes the whole arrow, including wildcard positions
+and unused inputs. It declines if any hidden type argument would
+depend on a variable absent from the arrow. The separate
+[`Structured.Written`](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Keys.lean)
+judgment records tuple arities through nested patterns. The interface
+checker verifies key validity and exact lowering. A name or wildcard
+cannot supply missing grouping.
+
+For example, [Cmm.consistent_hb](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1085)
+takes one triple. Its first two components have independent types.
+Its third is a list of strings paired with relations on a third type.
+Both `Eq` and `SetType` constrain that third parameter. Parameter
+numbering follows first occurrence in the arrow, so it may differ
+from Lem's printed variable names. The cons and string patterns are
+refutable. The default policy still requires coverage.
+
+For a [solved problem](../../../Silmaril/Logic/Lem/Classes/Adapter/Structured/Thms.lean),
+`Solved.instances` characterizes every specialization by unifiers
+of the combined equations. `Solved.typed` and `Solved.term_exists`
+give typed recovery in the proposed scope. `Solved.determines` shows
+that agreement on the arrow fixes every global argument and lambda
+domain in the recovered body. `infer_exact` characterizes dictionary
+translation of that body in the given ordered instance table by
+availability of its residual premises. Sorting preserves membership.
+These laws apply to the inference tree. The mixed rule still checks
+the original binding, including grouping and the active coverage
+policy. Annotated, record, vector and numeric patterns stay with
+their existing policies.
 
 [Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
 needs the constraint of `Set_extra.toList` and contains two string

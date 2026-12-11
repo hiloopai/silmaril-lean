@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Annotation
 public import Silmaril.Logic.Lem.Numeric.Adapter.Batch
+public import Silmaril.Logic.Lem.Numeric.Adapter.Forward
 
 /-! # Body obligations for symbolic declarations -/
 
@@ -19,9 +20,17 @@ def Profile (rhs : Surface.Expr) (sig : Source.Signature) : Option (Namespace ×
 structure Body (w : Frame) (ns : Namespace)
     (rhs : Surface.Expr) (spec : Option (Namespace × Surface.Scheme)) where
   sig : Source.Signature
-  profile : Profile rhs sig spec
   inhabited : ∃ ν, Satisfies sig.scheme.ranges ν
-  checked : Source.CheckedIn (resolution w ns sig) [] rhs.val sig.scheme.body
+  term : sig.scheme.Body w.frag
+  lowers : (Profile rhs sig spec ∧ (spec = none → (freeParams rhs).sizes ≠ []) ∧
+      Source.LowersIn (resolution w ns sig) [] rhs.val term) ∨
+    (spec = none ∧ ∃ u : Forward w ns rhs.val sig, term = u.ref.expr)
+
+theorem Body.specifies {w ns rhs spec scope ty} (b : Body w ns rhs spec)
+    (h : spec = some (scope, ty)) : Source.SpecifiesIn scope ty b.sig := by
+  rcases b.lowers with ⟨p, _⟩ | ⟨no, _⟩
+  · simpa only [h, Profile] using p
+  · cases no.symm.trans h
 
 def checkBody (w : Frame) (ns : Namespace)
     (rhs : Surface.Expr) (spec : Option (Namespace × Surface.Scheme)) (fuel : Nat)
@@ -34,6 +43,32 @@ def checkBody (w : Frame) (ns : Namespace)
   let some ⟨ν, ok⟩ := witness? sig.val.scheme.ranges
     | reject rhs.span "no witness for numeric constraints"
   let term ← Source.checkIn (resolveGuarded w ns sig.val reserved) fuel rhs (hints w ns sig.val nums ν spec.isNone)
-  return ⟨sig.val, sig.property, ⟨ν, ok⟩, term⟩
+  if symbolic : spec = none → (freeParams rhs).sizes ≠ [] then
+    return ⟨sig.val, ⟨ν, ok⟩, term.term, .inl ⟨sig.property, symbolic, term.lowers⟩⟩
+  else reject rhs.span "no numeric parameters to generalize"
+
+/-- An unsigned forwarding definition keeps all ranges and must still
+have an admitted assignment. Any specification takes precedence. -/
+def checkDefinition (w : Elaboration.World) (ns : Namespace) (rhs : Surface.Expr)
+    (spec : Option (Namespace × Surface.Scheme)) (fuel : Nat)
+    (reserved : Surface.Path → Bool) (nums : Numerals w.frame ns) : Check (Body w.frame ns rhs spec) :=
+  match spec with
+  | some s => checkBody w.frame ns rhs (some s) fuel reserved nums
+  | none =>
+    let inheritProfile := fun (name : ForwardName ns rhs.val) => do
+      -- The datatype policy reserves sized constructors for typed lookup.
+      if reserved name.path && ns.constructorAt (Elaboration.components name.path) != some name.key then
+        reject rhs.span "reserved numeric reference"
+      let ⟨⟨sig, u⟩, _⟩ ← forwarding w name (freeParams rhs) fuel
+      let some ⟨ν, ok⟩ := witness? sig.scheme.ranges
+        | reject rhs.span "no witness for forwarded numeric constraints"
+      return (⟨sig, ⟨ν, ok⟩, u.ref.expr, .inr ⟨rfl, u, rfl⟩⟩ : Body w.frame ns rhs none)
+    match forwardName ns rhs.val with
+    | none => checkBody w.frame ns rhs none fuel reserved nums
+    | some name =>
+      if name.annotation.isNone then inheritProfile name
+      else match checkBody w.frame ns rhs none fuel reserved nums with
+        | .ok b => .ok b
+        | .error err => (inheritProfile name).mapError fun _ => err
 
 end Silmaril.Logic.Lem.Numeric.Adapter

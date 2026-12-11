@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
-meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
 
 /-! Replay the exact kernel-checked source bytes and their checked ground specialization. -/
 
@@ -46,6 +46,17 @@ private def linked (t : Surface.Target) (ss : Sources) (k : Standard.Linked t ss
   | .ok d => k d
   | .error e => throw (IO.userError e.message)
 
+open ToIsabelle.Variant.Ground.Example.Saved in
+private def clients : IO Unit := do
+  unless bud?.isSome && fallen?.isSome && (garden? "plant").isSome && (garden? "swap").isSome do
+    throw (IO.userError "missing saved translation")
+  unless crossed? == some false &&
+      (check? (constructors .published ++ data) "bud" (.arr .bool root)).isNone &&
+      (check? rules "bud" (.arr .bool child)).isNone &&
+      reader? == some false && (check? readerRules "read" (.arr root .bool)).isNone do
+    throw (IO.userError "unexpected saved translation")
+  IO.println "Translated bud, fallen, plant and swap. Rejected changed branches, identity, type and unsupported reader."
+
 public def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected a replay directory")
   let root := System.FilePath.mk dir
@@ -57,6 +68,9 @@ public def main (args : List String) : IO Unit := do
     throw (IO.userError "generated files differ from the checked specialization")
   let imported ← IO.FS.readFile (root / "imported.lem")
   requests
+  clients
+  let [("garden.lem", garden)] := files ToIsabelle.Variant.Ground.Example.Saved.garden
+    | throw (IO.userError "unexpected client module")
   for t in [Surface.Target.isabelle, .hol] do
     let check := fun (a b label : String) (want : Bool) => do
       linked t [("vine.lem", a), ("client.lem", b)] fun d => do
@@ -89,5 +103,5 @@ public def main (args : List String) : IO Unit := do
           rejected "missing specialization" (specialized f.schema [member "tree" .bool, member "branch" (.list .bool)] false)
   IO.println "Both Standard selections checked Vine, its specialization, schema mutations, wrappers and two more indexed groups."
   for (file, body) in files src ++ [("grove.lem", grove),
-      ("ground/vine.lem", ground), ("ground/client.lem", useGround)] do
+      ("garden.lem", garden), ("ground/garden.lem", garden), ("ground/vine.lem", ground), ("ground/client.lem", useGround)] do
     IO.FS.writeFile (root / file) body

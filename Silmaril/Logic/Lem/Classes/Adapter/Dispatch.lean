@@ -13,10 +13,7 @@ open Elaboration (Namespace Key)
 introduced as a Core type constructor. -/
 def classKey (ns : Namespace) : Key → Option Key
   | [] => none
-  | [x] => ns.symbols.sources.findSome? fun (key, d) => do
-      let .classDef _ name _ _ := d | none
-      guard (name.val == x && key.getLast? == some x)
-      return key
+  | [x] => ns.symbols.typeReservations.lookup x
   | x :: y :: xs => (ns.modules.lookup x).bind (fun m => classKey m (y :: xs))
 
 mutual
@@ -122,6 +119,18 @@ def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
   guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
   return xs
 
+/-- Leave record, vector, numeric and annotated patterns to the
+policies that read their fields, lengths or type parameters. -/
+def patternProposal : Nat → Surface.Pattern → Bool
+  | 0, _ => false
+  | k+1, p =>
+    match p.val with
+    | .wild | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => true
+    | .paren p | .alias p _ => patternProposal k p
+    | .tuple ps | .list ps | .app _ ps => ps.all (patternProposal k)
+    | .cons p q => patternProposal k p && patternProposal k q
+    | _ => false
+
 /-- Plan implicit generalization only for annotation-free definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
@@ -142,8 +151,13 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
-      guard (ps.all fun p => (formalGroup p).isSome)
-      implicitUseIn ns (nested || !ps.isEmpty) n body
+      if ps.all fun p => (formalGroup p).isSome then
+        implicitUseIn ns (nested || !ps.isEmpty) n body
+      else
+        -- Only a leading parameter group can be generalized this way.
+        -- Leave ordinary pattern proposals and nested scopes unchanged.
+        guard (!nested && ps.all (patternProposal n) && implicitUseIn ns true n body == some true)
+        return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]

@@ -37,7 +37,7 @@ theorem classesExpr (he : Encloses e) : GovernedExpr P (Classes.Adapter.rules ta
       exact noResolved he res
     | numeral => cases he with | here hn => cases hn
   · intro f ns ps ls Γ a t cs rule
-    cases rule; cases he with | here hn => cases hn
+    cases rule <;> cases he with | here hn => cases hn
 
 theorem classesDecl (hn : bindingRhs b = none) :
     Governed P (Classes.Adapter.rules target) (.value (.plain ts b)) := by

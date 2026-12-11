@@ -79,12 +79,29 @@ theorem Namespace.overlay_modules (ms : List Namespace) (ns : Namespace) (x : St
       (ms.reverse.findSome? fun m => m.modules.lookup x).or (ns.modules.lookup x) :=
   Proofs.Modules.lookup_overlays (fun m => m.modules.lookup x) (fun _ _ => List.lookup_append) ms ns
 
-/-- An incoming type binding shadows both representations of an older type. -/
+/-- A reservation, nominal or profile at the incoming spelling takes
+precedence for all three kinds of type information. -/
+theorem Namespace.overlay_typeSlots (ns m : Namespace) (x : String) :
+    let slots := fun (u : Namespace) => (u.symbols.typeReservations.lookup x, u.typeAt [x], u.typeBindingAt [x])
+    slots (ns.overlay m) =
+      bif (m.symbols.typeReservations.lookup x).isSome || (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome
+      then slots m else slots ns :=
+  Proofs.Modules.overlay_typeSlots ns m x
+
+/-- A class reservation alone also hides both representations of an older type. -/
 theorem Namespace.overlay_types (ns m : Namespace) (x : String) :
     ((ns.overlay m).typeAt [x], (ns.overlay m).typeBindingAt [x]) =
-      if (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome then (m.typeAt [x], m.typeBindingAt [x])
-      else (ns.typeAt [x], ns.typeBindingAt [x]) :=
+      if (m.symbols.typeReservations.lookup x).isSome || (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome
+      then (m.typeAt [x], m.typeBindingAt [x]) else (ns.typeAt [x], ns.typeBindingAt [x]) :=
   Proofs.Modules.overlay_types ns m x
+
+/-- Two type lookups suffice when the incoming scope has no class at the spelling. -/
+theorem Namespace.overlay_types_of_unreserved (ns m : Namespace) (x : String)
+    (h : m.symbols.typeReservations.lookup x = none) :
+    ((ns.overlay m).typeAt [x], (ns.overlay m).typeBindingAt [x]) =
+      if (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome then (m.typeAt [x], m.typeBindingAt [x])
+      else (ns.typeAt [x], ns.typeBindingAt [x]) := by
+  simpa [h] using ns.overlay_types m x
 
 /-- A value at the root prevents qualified value lookup through that module. -/
 theorem Namespace.resolves_child_iff (hm : ns.modules.lookup x = some m) (hne : p ≠ []) :

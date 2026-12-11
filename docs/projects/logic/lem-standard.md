@@ -318,8 +318,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
   use the same [constructor, field and vector views][views].
   [Local match proposals](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Defs.lean)
-  use the constructor domains of a local pattern function or quantified
-  match to infer outer parameters. Every arm contributes constraints in its
+  infer outer parameters of local functions, quantified matches or
+  matches on a record field. For a dotted scrutinee such as
+  [`s.remaining`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L59-L64)
+  the lexical resolver must find a value prefix in the scope of the
+  formals. The fresh selector instance shares its result type with
+  the patterns. Every arm contributes constraints in its
   own scope. A restricted binder shares an element type with its domain,
   including a projected record field. The [closed solver](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
   requires a unique assignment on all allocated slots.
@@ -330,6 +334,27 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
+- [Qualified match proposals](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Qualified/Defs.lean)
+  use the preceding class inventory when an unsigned function applies
+  a qualified function to a final numeral or matches one or several
+  qualified applications. A single substitution constrains the formals,
+  scrutinee and every arm. All remaining type variables must occur in the
+  exported arrow. A numeral must have a ground carrier. Dictionary
+  requirements come from the instantiated references in the scrutinee
+  **and** the arms. A formal that shadows the called name stays with
+  ordinary inference and may require a signature. A separate proposal
+  uses the same visibility check for conditional branches with tuple lets.
+  Both routes check the original expression in the preceding world.
+  Principality concerns the generated equations only.
+  The [dictionary test](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Qualified/Tests.lean)
+  proves which of two methods with identical Core types determines the
+  condition and which supplies the selected result.
+  The [FIFO tests](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Position/Tests.lean)
+  use the original [PPC declarations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L151-L202)
+  in a small executable scope. The five position and ordering helpers
+  each require `Basic_classes.Eq 'a`. The insertion helper is polymorphic
+  without a dictionary. `LocalMatch.Position.definition?` recovers the
+  public symbol, its agreeing saved body and the corresponding class note.
 - The [abstract types of Cmm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L182-L197)
   use the allocated `Tid_hol of nat` and `Loc_hol of nat` variants.
   Both `location` and `cvalue` use `location_hol`, as written.
