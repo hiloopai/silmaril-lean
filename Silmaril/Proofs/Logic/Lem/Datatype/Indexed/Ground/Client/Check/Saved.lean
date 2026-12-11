@@ -8,11 +8,11 @@ public section
 namespace Silmaril.Logic.Lem.Datatype.Indexed.Ground.Client.Proofs
 open Elaboration
 
-theorem generated {w v : World} {n} (ids : Names w.types v.types n) (rs : List (Binding w v ids))
+theorem generated {w v : World} {n} (ids : Names w.types v.types n) (go : Translator (w := w) (v := v) ids)
     (k : Key) (a : Shape n) (c : Certificate w v k (a.types ids.maps))
-    (h : checkSaved? ids rs k a = some c) :
-    Generated ids rs a c.src.body.erase c.dst.body.erase := by
-  simp only [checkSaved?, bind, Option.bind_eq_some_iff] at h
+    (h : checkSavedWith? ids go k a = some c) :
+    GeneratedBy ids go a c.src.body.erase c.dst.body.erase := by
+  simp only [checkSavedWith?, bind, Option.bind_eq_some_iff] at h
   obtain ⟨⟨x, s⟩, _, ⟨y, t⟩, _, h⟩ := h
   dsimp only at h
   split at h
