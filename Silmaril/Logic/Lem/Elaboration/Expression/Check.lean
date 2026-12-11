@@ -24,13 +24,13 @@ along that equality leaves the term available for kernel reduction. -/
 def checkAscription {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.length}
     (ha : TypeIn ns ps ty.val a) (v : Synth w ns ps ls Γ src.val) :
     Check (Synth w ns ps ls Γ (.typed src ty)) :=
-  if h : v.1 = a then .ok ⟨v.1, v.2.term, .typed (h.symm ▸ ha) v.2.lowers⟩
+  if h : v.1 = a then .ok ⟨v.1, v.2.term, .typed (.inl (h.symm ▸ ha)) v.2.lowers⟩
   else reject src.span s!"type mismatch, expected {repr a}, found {repr v.1}"
 
 theorem checkAscription_eq {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.length}
     (ha : TypeIn ns ps ty.val a) (v : Synth w ns ps ls Γ src.val) :
     checkAscription ha v = (requireType src.span a v).bind
-      (fun u => .ok ⟨a, u.term, .typed ha u.lowers⟩) := by
+      (fun u => .ok ⟨a, u.term, .typed (.inl ha) u.lowers⟩) := by
   rcases v with ⟨b, u⟩; by_cases h : b = a
   · subst b; simp [Except.bind, checkAscription, requireType]
   · simp [Except.bind, checkAscription, requireType, h, reject]
@@ -177,10 +177,17 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       return ⟨a, t, .block h⟩
     | .typed e ty => do
       checkTupleShape fuel ty e
-      let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ty
-      let key := (Shape.annotation ns ps fuel ty a).map fun x => x.val.val
-      if !TupleShape.clear a && key.isNone then reject ty.span "unknown tuple grouping in annotation"
-      checkAscription ha (← recur ls Γ δ e (some a) key)
+      match lowerTypeIn ns ps fuel ty with
+      | .ok ⟨a, ha⟩ =>
+        let key := (Shape.annotation ns ps fuel ty a).map fun x => x.val.val
+        if !TupleShape.clear a && key.isNone then reject ty.span "unknown tuple grouping in annotation"
+        checkAscription ha (← recur ls Γ δ e (some a) key)
+      | .error err =>
+        let some template := PartialDomain.template? ns ps fuel ty | throw err
+        let ⟨a, t, child⟩ ← recur ls Γ δ e hint group
+        let some h := template.check a
+          | reject ty.span "partial ascription disagrees with the child type or tuple grouping"
+        return ⟨a, t, .typed (.inr h.down) child⟩
     | .app f x => do
       if let some u := resolveExpr w ns fuel ls f then
         if let some p := (if implicitTypes u.val then Inference.infer Γ u.val else none) then

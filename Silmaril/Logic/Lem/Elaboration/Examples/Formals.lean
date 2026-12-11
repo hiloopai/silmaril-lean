@@ -46,4 +46,17 @@ theorem apply_eq (A B : HOL.Pointed) (g : A.carrier → B.carrier) (x : A.carrie
     (lem_at% value [A,B]) g x = g x := by lem_rfl
 
 end Application
+
+namespace Duplicate
+
+def source := lem_files% ["probe.lem" => "let f x = ((x,x) : _ * _)"]
+def library := lem_link% source
+def scheme : Core.Scheme := ⟨1, .arr (.param 0) (.prod (.param 0) (.param 0))⟩
+def value := lem_export% library.development ["Probe","f"] scheme
+
+/-- The repeated use of `x` equates two independently inferred holes. -/
+theorem f_eq (A : HOL.Pointed) (x : A.carrier) :
+    (lem_at% value [A]) x = (x, x) := by lem_rfl
+
+end Duplicate
 end Silmaril.Logic.Lem.Elaboration.Examples.Formals

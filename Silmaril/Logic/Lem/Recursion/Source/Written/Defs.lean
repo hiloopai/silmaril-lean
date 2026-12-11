@@ -88,7 +88,7 @@ original body and checked translation. No totality premise. -/
 inductive At (h : Header w env bs ps) (g : Group w.frag h.sig) (src : Binding) (i : Fin h.names.length) :
     (ls : List String) → Ctx ps.length ls.length → Type 1 where
   | row (p : Pattern (h.sig.dom i)) (r : Row h src p (h.sig.cod i)) :
-      r.clause ∈ (g.rules i).clauses → (∀ t ∈ src.annotation, Elaboration.TypeIn env.visible ps t.val (h.sig.cod i)) →
+      r.clause ∈ (g.rules i).clauses → (∀ t ∈ src.annotation, Elaboration.Annotation.Fits env.visible ps t (h.sig.cod i)) →
       Plain h p.locals p.ctx src.body r.rhs.term → At h g src i p.locals p.ctx
   | cases {a : Ty ps.length} (e : .list a = h.sig.dom i) (c : Cases h src a (h.sig.cod i)) :
       g.rules i = e ▸ c.rules →

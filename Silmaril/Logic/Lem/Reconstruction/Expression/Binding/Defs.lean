@@ -40,7 +40,7 @@ inductive Under (u : Body get ns X b) :
     {ls : List String} → {Γ : Ctx ps.length ls.length} → {e : Surface.ExprNode} →
     {a : Ty ps.length} → Tree get ns ps X ls Γ e a → Prop where
   | here : Under u u.tree
-  | typed {ls Γ rhs ty a} {h : TypeIn ns ps ty.val a} {v : Tree get ns ps X ls Γ rhs.val a} :
+  | typed {ls Γ rhs ty a} {h : Annotation.Fits ns ps ty a} {v : Tree get ns ps X ls Γ rhs.val a} :
       Under u v → Under u (.typed (e := rhs) (t := ty) h v)
   | lam {ls : List String} {Γ : Ctx ps.length ls.length} {p rest x rhs a r} {h : distinct (p :: rest)} {d : DomainIn ns ps p x a}
       {v : Tree get ns ps X (x :: ls) (Γ.push a) (curry rest rhs).val r} :

@@ -69,7 +69,7 @@ def operand? : Nat → (e : Surface.Expr) → Option (Ty ps.length) →
   | k + 1, ⟨_, .typed x ty⟩, _ => do
     let .ok ⟨a, h⟩ := lowerTypeIn ns ps (Read.typeDepth ty.val + 1) ty | none
     let b ← expect ps ls Γ a (← operand? k x (some a))
-    return ⟨a, b.needs, .typed h b.tree⟩
+    return ⟨a, b.needs, .typed (.inl h) b.tree⟩
   | k + 1, ⟨_, .tuple [x, y]⟩, _ => do
     let ⟨a, u⟩ ← operand? k x none
     let ⟨b, v⟩ ← operand? k y none

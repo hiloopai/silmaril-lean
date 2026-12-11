@@ -63,11 +63,9 @@ def basic (fuel : Nat) (go : Reader w ns code ok) : Reader w ns code ok
       let u ← go ls Γ e.val t
       return ⟨.block u.tree, u.emits, u.meets⟩
   | ls, Γ, .typed e ty, a, t => do
-      let .ok ⟨b, hb⟩ := lowerTypeIn ns ps fuel ty | none
-      if h : b = a then
-        let u ← go ls Γ e.val t
-        return ⟨.typed (h ▸ hb) u.tree, u.emits, u.meets⟩
-      else none
+      let some ⟨h⟩ := Annotation.check ns ps fuel ty a | none
+      let u ← go ls Γ e.val t
+      return ⟨.typed h u.tree, u.emits, u.meets⟩
   | ls, Γ, .binop l op r, _, t => do
       let u ← go ls Γ (operatorApp l op r) t
       return ⟨.binop u.tree, u.emits, u.meets⟩
