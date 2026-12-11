@@ -236,6 +236,54 @@ and `Engine.writeAll_local` apply to both profiles.
   configuration. `empty_tracks` supplies the empty initial case.
   Interleaved savepoint operations and PRAGMA changes are outside this proof.
 
+### Proof for two immediate sibling DELETE CASCADEs
+
+[Sibling.schedule](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Defs.lean)
+is a noncomputable patch for the same two checked STRICT tables. Both
+FKs on `c(x,y)` now declare immediate ON DELETE CASCADE. F targets
+`p(a,b)`, R targets `p(b,a)`. These are the only edges. The sole
+operation is `DELETE FROM p WHERE rowid = ?` with at least one level
+of action depth available. There are no user triggers, further actions
+or other effects. Mixed policies, RESTRICT and depth zero are outside
+the construction. `generator_refuses` proves that the existing
+`Composite.engine` still rejects this configuration.
+
+[Theorems](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Thms.lean)
+
+* `target_unique` bounds the parent cut by one row. `hit_iff` identifies
+  each action against that **old** parent. `null_kept` excludes either
+  partial NULL from both cuts.
+* The patch erases the parent, then applies the two cuts to the child
+  table. `first = true` runs R first. Each `eraseWhere` terminates by
+  decreasing row count. `second_pass` selects only matches missed by
+  the first pass. `sibling_cascade_exact` gives the surviving populations
+  up to permutation by a single filter per table. Each shared occurrence
+  is removed once. `orders_agree` preserves multiplicities without
+  equating edit traces.
+* Given initial satisfaction of both edges, `survivors_valid` proves
+  both still hold. `Composite.plan config` observes the same patch in
+  fixed R, F order using both scan certificates. `clean_events` proves
+  two zero net immediate deltas. Intermediate populations need not
+  satisfy the FKs.
+* `sibling_statement` applies [`statement_of_plan`](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Statement/Planned/Thms.lean)
+  once to the completed candidate. It additionally requires enforcement
+  on, an open transaction, forced deferral off and initial `Tracks`
+  (immediate counter zero, pending sum equal to recount). The gate
+  installs the candidate in the same transaction with pending zero.
+  There are no deferred edges, so direct modeled commit succeeds.
+
+Run `bash tools/sqlite-foreign-key/check.sh` from the repository root.
+The [kernel examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Composite/Sibling/Examples.lean)
+cover disjoint hits (F selects rowids 1 and 5, R selects 2), a shared hit
+(both select 3), two partial NULLs and a missing parent rowid. The
+SQLite 3.54.1 probes compare both tables to the proved filters, check
+total changes, FK diagnostics and direct commit, and reverse the two
+clauses. Diagnostic IDs reverse declaration order on this pin. Neither
+IDs nor clause order are used to infer an execution trace. With either
+FK build default and either recursive-trigger setting, depth 1 suffices.
+At depth 0 fresh EXPLAIN and DELETE fail even for a missing target.
+No post-error state, arbitrary scheduling or VDBE correspondence is proved.
+
 ## Two distinct named parents
 
 [IntegerWrites.Distinct](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/IntegerWrites/Distinct/Defs.lean)
