@@ -78,7 +78,8 @@ theorem signed_cases {hook : GroupExpressionHook w} {fuel span input hint}
   Proofs.signed_cases ok amb
 
 /-- Successful Pattern checking without a signature still yields a
-common source key whenever the result carrier is ambiguous. -/
+common source key for a match, pattern function or local let with
+an ambiguous result. -/
 theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Rules}
     (i : Component (rulesWith P t D) r D) (hr : w.rules = some r) (hd : w.types = D)
     (ev : P.Evidence w.frame) (go : RecurKeys w ns ps) (e : Surface.Expr) (hint : Option (Ty ps.length))
@@ -86,5 +87,19 @@ theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Ru
     (ok : expressionHookKeys i hr hd ev ns ps go ls Γ δ e hint none = some (.ok u)) :
     HasGrouping δ u :=
   Proofs.unsigned_hook i hr hd ev go e hint ok
+
+/-- An ambiguous match yields an original scrutinee key and one result key across all rows. -/
+theorem HasGrouping.match_rows {u : Synth w ns ps ls Γ (.cases (some src) rows)}
+    (h : HasGrouping δ u) (amb : ¬ TupleShape.clear u.1) :
+    ∃ k : TupleShape.Key u.1, ∃ a ss, Shape.Grouping w ns ps ls Γ δ src.val a ∧
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧ Shape.ArmResults w ns ps rows ss k.val :=
+  Proofs.match_rows h amb
+
+/-- The two keys also lower to the checked domain and codomain of the function. -/
+theorem HasGrouping.function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {a b}
+    (h : HasGrouping δ u) (arrow : u.1 = .arr a b) (amb : ¬ TupleShape.clear b) :
+    ∃ (x : TupleShape.Key a) (y : TupleShape.Key b), ∃ ss,
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x.val rows ss ∧ Shape.ArmResults w ns ps rows ss y.val :=
+  Proofs.function_rows h arrow amb
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys

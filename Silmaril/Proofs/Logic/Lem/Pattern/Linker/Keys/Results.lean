@@ -188,4 +188,37 @@ theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Ru
           exact p.down
   exact extract _ ok
 
+private theorem ambiguous_key {a : Ty ps.length} (amb : ¬ TupleShape.clear a) (key : TupleShape.Key a) :
+    ¬ TupleShape.clear key.val := by
+  intro clear
+  have lower := (TupleShape.ofClear key.val clear).property.2
+  have eq : key.val = a := lower.symm.trans key.property.2
+  exact amb (eq ▸ clear)
+
+theorem match_rows {u : Synth w ns ps ls Γ (.cases (some src) rows)}
+    (h : HasGrouping δ u) (amb : ¬ TupleShape.clear u.1) :
+    ∃ k : TupleShape.Key u.1, ∃ a ss, Shape.Grouping w ns ps ls Γ δ src.val a ∧
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧ Shape.ArmResults w ns ps rows ss k.val := by
+  obtain ⟨k, hk⟩ := h (by simp [needsResult, amb])
+  exact ⟨k, (match_iff (ambiguous_key amb k)).mp hk⟩
+
+theorem function_rows {u : Synth w ns ps ls Γ (.cases none rows)} {a b}
+    (h : HasGrouping δ u) (arrow : u.1 = .arr a b) (amb : ¬ TupleShape.clear b) :
+    ∃ (x : TupleShape.Key a) (y : TupleShape.Key b), ∃ ss,
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x.val rows ss ∧ Shape.ArmResults w ns ps rows ss y.val := by
+  obtain ⟨k, hk⟩ := h (by simp [needsResult, arrow, amb])
+  have ka := ambiguous_key (by simp [arrow, TupleShape.clear, amb]) k
+  have inv {z} (g : Shape.Grouping w ns ps ls Γ δ (.cases none rows) z) (hz : ¬ TupleShape.clear z) :
+      ∃ x y ss, z = .arr x y ∧ Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ x rows ss ∧
+        Shape.ArmResults w ns ps rows ss y := by
+    cases g with
+    | clear c => exact (hz c).elim
+    | functionRows p r => exact ⟨_, _, _, rfl, p, r⟩
+  obtain ⟨x, y, ss, eq, hp, hr⟩ := inv hk ka
+  have hv : TupleShape.Valid x ∧ TupleShape.Valid y := by
+    simpa [eq, TupleShape.Valid, TupleShape.allowed] using k.property.1
+  have he : TupleShape.lower x = a ∧ TupleShape.lower y = b := by
+    simpa [eq, TupleShape.lower, arrow] using k.property.2
+  exact ⟨⟨x, hv.1, he.1⟩, ⟨y, hv.2, he.2⟩, ss, hp, hr⟩
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs

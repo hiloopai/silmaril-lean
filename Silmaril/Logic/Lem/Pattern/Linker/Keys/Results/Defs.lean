@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
 
 /-! # Require one grouping for ambiguous results of original pattern arms -/
 
@@ -17,6 +17,26 @@ def needsResult {n : Nat} : Surface.ExprNode → Ty n → Bool
   | _, _ => false
 
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- For a new, unannotated parameter matched immediately, the rows
+can propose its domain boundaries. Never use this route for existing
+locals or global scrutinees. Recheck the original function with the
+composed policy at the proposed arrow. -/
+def inferParameter (go : RecurKeys w ns ps) (δ : Shape.Locals Γ) (e : Surface.Expr)
+    (hint group : Option (Ty ps.length)) : Option (Check (Synth w ns ps ls Γ e.val)) := do
+  let .lambda [p] rhs := e.val | none
+  guard group.isNone
+  let .arr a b ← hint | none
+  guard (!TupleShape.clear a && !TupleShape.clear b)
+  let (x, none) ← simple p | none
+  guard (ns.constructorAt [x.val]).isNone
+  let (src, rows) ← matchBody? rhs
+  let .ident ⟨y, []⟩ := src.val | none
+  guard (x.val == y.val)
+  let fuel := 4 * rhs.span.stop.offset + 1
+  let input ← rows.findSome? fun row => Shape.armDomain ns ps fuel a row.1
+  let out ← Shape.readNode w ns ps (x.val :: ls) (Γ.push a) (δ.push a (some input)) fuel rhs.val b
+  return go ls Γ δ e hint (some (.arr input.val out.val.val))
 
 /-- No new key is inferred from the erased result type. The reader
 must justify one common key against *all* source arms. -/

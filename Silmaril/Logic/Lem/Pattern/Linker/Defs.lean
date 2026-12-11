@@ -208,6 +208,7 @@ def expressionHookKeys (i : Component (rulesWith P target D) r D) (hr : w.rules 
     Option (Check (Synth w ns ps ls Γ e.val)) :=
   let unkeyed : Recur w ns ps := fun xs ctx t a => go xs ctx (δ.forward (ls := ls) xs ctx) t a none
   Keys.checkResult δ e group <|
+    Keys.inferParameter go δ e hint group <|>
     expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint
 
 def hooksWith (i : Component (rulesWith P target D) r D)

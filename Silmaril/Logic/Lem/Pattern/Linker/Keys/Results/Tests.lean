@@ -38,6 +38,28 @@ private def diagnostic (xs : List Surface.File) : Option String :=
 private theorem rejected :
     diagnostic inconsistent.val = some "unknown or conflicting pattern result grouping" := by lem_rfl
 
+-- The unsigned test_as3 in tests/backends/pats-demo.lem at the Lem pin.
+private def aliases := lem_files% ["alias.lem" => "let test_as3 z =\x20
+  match z with
+    ((((x1, x2) as x12), ((x3, x4) as x34)) as x1234) -> (x1234, x3, x12)
+  end"]
+private def lib := lem_standard% aliases .hol
+private def left : Core.Ty 4 := .prod (.param 0) (.param 1)
+private def input : Core.Ty 4 := .prod left (.prod (.param 2) (.param 3))
+private def fn := lem_export% lib.development ["Alias", "test_as3"]
+  ⟨4, .arr input (.prod input (.prod (.param 2) left))⟩
+
+private abbrev Pairs (A B C D : HOL.Pointed) :=
+  (A.carrier × B.carrier) × (C.carrier × D.carrier)
+
+private def as3 (A B C D : HOL.Pointed) :
+    Pairs A B C D → Pairs A B C D × C.carrier × (A.carrier × B.carrier) := lem_at% fn [A, B, C, D]
+
+private theorem as3_eq (A B C D : HOL.Pointed) (z : Pairs A B C D) :
+    as3 A B C D z = (z, z.2.1, z.1) := by lem_rfl
+
+private def original {file text} (_ : Shallow.Parsed [(file, text)]) := text
+
 public def library : String := "
   class (Tag 'a) val tag : 'a -> bool end
   instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
@@ -48,6 +70,9 @@ public def library : String := "
   type side 'a = Zero | Put of 'a"
 
 public def observations : List String := [
+  original aliases ++ "
+   assert aliases : match test_as3 ((false,true),(true,false)) with
+     (((_,b),_),c,(_,d)) -> if b then if c then d else false else false end",
   "val f : bool -> bool * bool * bool
    let f x = match x with true -> flat | false -> (false,true,false) end
    assert a : tag (f false)",
@@ -114,6 +139,10 @@ public def observations : List String := [
 ]
 
 public def conflicts : List String := [
+  "let conflict z = match z with
+     (((_,_),(_,_)) as q) -> flat | _ -> nest end",
+  "val conflict : (bool * bool * bool) -> bool * bool * bool
+   let conflict z = match z with (a,(b,c)) -> (a,b,c) end",
   "let choose x = match x with true -> flat | false -> nest end",
   "let choose = function true -> flat | false -> nest end",
   "let v = match true with _ -> flat | false -> nest end",

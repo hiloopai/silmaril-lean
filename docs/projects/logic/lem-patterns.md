@@ -709,13 +709,22 @@ the element grouping of an earlier empty list. Every original body
 must check at the chosen key. A local let checks its initializer
 outside the new scope. A lambda introduces one parameter at a time.
 
+The pinned [`test_as3`][as3] immediately matches one unsigned
+parameter against two nested pairs with aliases. `Keys.inferParameter`
+can propose a grouped arrow in this case. Only the new parameter
+gets the proposed key. The composed policy then checks the entire
+original function. The kernel regression proves that the actual
+export returns `(z, z.2.1, z.1)` for four arbitrary pointed types.
+
 The [result laws](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
 invert the grouping judgment for ambiguous keys. `signed_cases`
 applies even if another hook implements the match. `signed_hook`
 covers delegated lets and lambdas for which the common checker
 requires independent grouping. `unsigned_hook` applies to the Pattern
 hook on a match, pattern function or local let with an ambiguous
-result. `local_result` recovers a known enclosing key from a row
+result. `HasGrouping.match_rows` and `HasGrouping.function_rows`
+recover all the row judgments and the keys at the checked result
+type. `local_result` recovers a known enclosing key from a row
 without binders. `shadow_result` requires a projection in this row
 when its result name shadows a local, visible value or module.
 These laws supplement the typing, coverage and first-match proofs.
@@ -867,10 +876,11 @@ values before checking the client with `Standard.linkAfter`. It compares
 ten observations and fourteen type errors. The OCaml input concatenates
 the value and client declarations in that order. The `--results`
 replay keeps the two files separate on both systems. It compares
-23 observations and 20 type errors with distinct pair and triple
+24 observations and 22 type errors with distinct pair and triple
 instances, signed and unsigned definitions, nullary constructors,
 shadowing, nested initializers and ordered rows.
 
+[as3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L27-L30
 [functionRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1255-L1269
 [matchRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1317-L1341
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170

@@ -227,6 +227,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
 (
   cd "$work/results"
   export LEMLIB="$lem/library"
+  diff -u <(sed -n '27,30p' "$lem/tests/backends/pats-demo.lem") <(sed -n '2,5p' use.lem)
   "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all defs.lem use.lem
   test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
   ocamlc -o compare defs.ml use.ml useAuxiliary.ml
