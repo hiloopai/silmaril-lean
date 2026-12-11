@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Targets
 public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Fixed
 public import Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
 public import Silmaril.Logic.Lem.Library.Numbers.Powers.Defs
+public import Mathlib.Data.PNat.Equiv
 
 /-! # Native names and operations observed in discrete numerical claims -/
 
@@ -66,9 +67,30 @@ def Kind.view (k : Kind) (alternate : Bool) (T : TypeModel) :
 
 abbrev Entry := Op Native.D
 
+/-- Isabelle's positive binary datatype has no zero constructor. Store
+the predecessor of the denoted natural number in its existing carrier. -/
+abbrev digit : Nat ≃ ℕ+ := Equiv.pnatEquivNat.symm
+
+def fromDigit (n : Nat) : Nat := n + 1
+
+def nativeValue (isa : Bool) : (o : Native.Op) → @Val 0 Native.D Fin.elim0 o.ty
+  | .one => (0 : Nat)
+  | .low => fun (n : Nat) => 2*n + 1
+  | .high => fun (n : Nat) => 2*n + 2
+  | .integer => fun (n : Nat) => Int.ofNat (fromDigit n)
+  | o => Native.model isa 0 _ (.op o) Fin.elim0
+
+theorem digit_nat (n : Nat) : (digit n : Nat) = fromDigit n := rfl
+theorem digit_one : (digit (nativeValue true .one) : Nat) = 1 := rfl
+theorem digit_low (n : Nat) : (digit (nativeValue true .low n) : Nat) = 2 * (digit n : Nat) := by
+  change 2*n+1+1 = 2*(n+1); omega
+theorem digit_high (n : Nat) : (digit (nativeValue true .high n) : Nat) = 2 * (digit n : Nat) + 1 := by
+  change 2*n+2+1 = 2*(n+1)+1; omega
+theorem digit_int (n : Nat) : nativeValue true .integer n = Int.ofNat (digit n : Nat) := rfl
+
 def copied (isa : Bool) (e : Native.Op) : Entry :=
   let k := e.name isa
-  ⟨k[0]!, k[1]!, e.ty, Native.model isa 0 _ (.op e) Fin.elim0⟩
+  ⟨k[0]!, k[1]!, e.ty, nativeValue isa e⟩
 
 /-- Isabelle's Char constructor takes its least significant bit first. -/
 def charBits (a b c d e f g h : Bool) : UInt8 :=
@@ -130,7 +152,7 @@ def operations (isa : Bool) : List Entry :=
   if isa then
     [⟨"Nat", "semiring_1_class.of_nat", .arr .nat Z, Int.ofNat⟩,
      ⟨"Int", "nat", Z.arr .nat, Int.toNat⟩,
-     ⟨"Num", "numeral_class.numeral", N.arr .nat, id⟩,
+     ⟨"Num", "numeral_class.numeral", N.arr .nat, fromDigit⟩,
      ⟨"Groups", "one_class.one", .nat, (1 : Nat)⟩,
      ⟨"Groups", "zero_class.zero", Z, (0 : Int)⟩,
      ⟨"Groups", "abs_class.abs", Q.arr Q, (abs : Rat → Rat)⟩,
