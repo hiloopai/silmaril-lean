@@ -155,6 +155,82 @@ with a later claim on both targets and the recursive job of a divergent
 two-cycle. `Curried.observations` reports only recursive jobs of a larger
 development. It makes no assertion about other declarations or claims.
 
+### Equations at the primitive inputs of a linked development
+
+Use [Source.Written.Inputs.standardReader](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Inputs/Read.lean)
+with Standard. The readers for the two library policies are
+[Unfold.Written.Inputs.standardReader and orderedReader](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/Read.lean).
+Each preserves its existing contract and returns
+`Standard.Denotation.Whole.inputLaw Development.pinned (Inputs.meaning t)`.
+`Inputs.recovers` gives the previous alignment on those very trees.
+
+For a [library setup](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Defs.lean)
+`c`, combine this callback with the other installation readers in `base`.
+
+```lean
+let recs := Recursion.Unfold.Written.Inputs.bundle c.rules c.prepared.types g
+let R := (recs.union base).readerWith c.prepared c.incl 256 c.hooks
+```
+
+Here `g : Recursion.Unfold.Written.Governed c.rules` identifies the rules
+that can authorize a recursive job. `Governed.standard p` and
+`Governed.ordered p arb` cover the base selections. Apply
+`Governed.unfoldr` to either proof for the guarded supplement.
+[Tests.Supplements.governed](../../../tests/lem/recursion/Written.lean)
+covers all combinations of the replay options. The callback uses the
+checked installation's original premises, including the active expression
+rules. It requires no list of function names. The
+[combined client](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/BundleTests.lean)
+checks every job of the mixed fold and mutual group under both setups.
+
+The input policy matters. A checked history can include saved definitions
+and primitive installations in the same world. The
+[assignment proofs](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Inputs/Thms.lean)
+distinguish three cases.
+
+* For a saved fold, `addition?` checks the original embedding, new key,
+  saved body and scheme, allowing trailing dictionary notes. `added_inputs`
+  works under any primitive policy. The table is recomputed from the actual
+  preceding model. Its equations require standard data and list operations
+  and preservation of certified lexical cons. `RealizedRows.witness` supplies
+  one interpretation of the original arm judgments. Any independently
+  realized child profile for them has the same equation.
+* For a primitive batch, `pinned_iff` uses the whole designated interpretation,
+  including its reduct to the preceding world. This retains the certified
+  group or rank and the original equations. Fixing only the new values
+  need not preserve a recursive equation when imported operations change.
+  For an accepted simultaneous group and standard data and lists, `group_iff`
+  says exactly which fresh table works at changed imports.
+* For [guarded unfoldr](#reading-recursive-jobs-with-guarded-library-imports),
+  [at_inputs](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/Thms.lean)
+  only needs the policy to preserve that key on the prepared carriers
+  and the check for absence of a saved body. Its guarded equation uses
+  the allocated Maybe view and a correct incoming cons. The two contracts
+  cannot authorize the same operand plan. Their type parameters or lexical
+  slots differ. This disjointness justifies both implications in
+  `Meaning.union`.
+
+The [mixed file tests](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Inputs/Tests.lean)
+join the pinned polymorphic fold and a mutual even/odd group. At fixed
+initial imports there is exactly one permitted input table. One target
+model solves the history and realizes both installations. `mixed_goals`
+proves both later assertions in every such model. For the fold alone,
+every admitted starting model has this unique expansion of its inputs.
+The [guarded target tests](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Inputs/Tests.lean)
+permit all old terms to vary on fixed carriers. Under `freshReference`
+each input expands and the final target symbol agrees with the chosen
+completion, including on the repeating producer. The caller supplies that
+off-domain choice. The producer refutes the unguarded equation.
+
+These results use the HOL4 and Isabelle/HOL model comorphisms. Uniqueness
+concerns the input table for a given policy, supply and initial model.
+No uniqueness of the target model or native proof replay follows.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.BundleTests"
+PYTHONPATH=tests/lem python3 -B -m recursion.written
+```
+
 ### Bounded iteration and partial tail recursion
 
 The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)
@@ -1423,7 +1499,8 @@ repository as an optional argument. It fetches the pin and compares all
 written declarations on both selections. It excludes
 [Transform's unbound alias](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213).
 It uses the shared mathematical, word and guarded supplies and the HOL
-ordered-set supplement. It inspects reader success without evaluating
+ordered-set supplement. It requires the [primitive-input readers](#equations-at-the-primitive-inputs-of-a-linked-development)
+for every group, without evaluating
 the linked functions. This inventory does not certify every other job,
 printer equivalence or the truth of the files' claims.
 

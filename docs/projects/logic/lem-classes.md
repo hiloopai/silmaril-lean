@@ -1762,6 +1762,26 @@ alternative in the library is outside this client.
 lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.ModelTests
 ```
 
+### A method whose result omits its type parameter
+
+In [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L15-L47),
+`size : nat` does not name the class parameter in its result.
+When specialization by the plain type fails,
+[`localArgument?`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Read.lean)
+tries the caller's single rigid parameter for a unary symbol. It
+requires typed slots for every requested class at that parameter
+and checks substitution into the whole plain type. The reference
+reader still checks the name, dictionary selection and exact
+installed term. Multiple rigid parameters require other evidence.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/SizeTests.lean)
+recover `size_itself` and
+[`size_test_fn`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1384-L1385)
+on both targets. For every dictionary, an earlier use returns the
+local field and the two later uses return `native_size` at the
+caller's parameter. [Word](lem-words.md#carriers) supplies the
+interpretation of that primitive.
+
 ## Build
 
 ```sh
