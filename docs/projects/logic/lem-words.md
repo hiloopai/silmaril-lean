@@ -94,6 +94,13 @@ is proved equal to the mathematical release model and has no foreign
 evaluator for finite cardinalities. The one-width clients below run
 on the executable profile. The native prover checks are independent.
 
+The [OCaml injection](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L30)
+has no implementation on either prover. `Word.ocaml_spec` recovers the
+target, owner, signature and type-only publication. The registry uses
+`Build.unavailableSpec` and `Build.noImplementation` to retain that
+signature and exclude a callable value or family in a successful link.
+The source use in `wordFromNatural` selects OCaml only.
+
 ## Numerical and bit equations
 
 * `Arithmetic.correct` gives unbounded arithmetic followed by conversion

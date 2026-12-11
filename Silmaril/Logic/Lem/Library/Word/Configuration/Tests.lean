@@ -24,4 +24,22 @@ private def accepts (t : Surface.Target) (ms : String) :=
    "type ty8 declare hol target_rep type ty8 = `16` declare isabelle target_rep type ty8 = `16`"
   ].all fun ms => !(accepts t ms)
 
+private def missing :=
+  "open import Num type mword 'a type ty8
+val ocaml_inject : forall 'a. nat * natural -> mword 'a
+declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`"
+
+private def checkMissing (t : Surface.Target) (text : String) :=
+  (Standard.linkSources t [("num.lem", "type natural"), ("machine_word.lem", text)]
+    (profile := {words? := some config})).map fun d =>
+      let key := ["Machine_word", "ocaml_inject"]
+      let b := d.development
+      b.world.vacant key &&
+        ((Elaboration.publicNames b.exports).unavailableAt key).map Elaboration.Signature.scheme == some ocamlInjection
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (checkMissing t missing).toOption == some true &&
+  !(checkMissing t (missing.replace "nat * natural" "natural * nat")).isOk &&
+  !(checkMissing t (missing ++ " val call : nat * natural -> mword ty8 let call x = ocaml_inject x")).isOk
+
 end Silmaril.Logic.Lem.Library.Word.Configuration.Tests
