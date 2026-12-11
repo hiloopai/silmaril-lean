@@ -71,6 +71,25 @@ theorem lowerField_global_exp (f : Located (ModuleField Loc)) (l : Loc) (x : Ide
     MonadState.get, StateT.get, liftM, monadLift, MonadLift.monadLift, MonadLiftT.monadLift,
     hconst', hlow, guardedExportFields_nameAt, exports_nameAt, Except.map, Except.mapError]
 
+/-- Exported i32 step for any generated binding and either mutability. -/
+theorem namedStep (x : String) (m : Bool) (b : BitVec 32) (n : String)
+    (lf lx lo lop li lv la : Loc) (st : FieldState) (C : FieldCtx)
+    (fr : List (String × String × Bool)) (cd : Bool)
+    (hcfg : C.cfg = Elab.configWith fr cd) (hforms : C.opts.collectForms = false) :
+    lowerLocatedRec ⟨.global ⟨x, lx⟩ m (some .i32) (intLitAt b lo lop li)
+        [exportNameAt n lv la], lf⟩ st C =
+      .ok { st with
+        env := { st.env with globals := st.env.globals ++ [(x, m, .i32)] }
+        defined := st.defined ++ [((x, m, .i32), C.path)]
+        out := st.out ++ [.global (some x) ⟨m, .i32⟩ [.const (.i32 (Decompile.Literal.intSpelling b))] [n]]
+        prov := st.prov ++ [.leaf C.run] } := by
+  rw [lowerLocatedRec]
+  exact lowerField_global_exp _ _ ⟨x, lx⟩ m _ n _ _ st C
+    (.inr (instrItems_intLitAt b _ _ _)) hforms _ gConstInitState
+    (by rw [hcfg]; exact elabChecked_intLitAt fr cd b _ _ _ st.env)
+    (constant_typedIntLit _ _ b _ _ _ _ _ rfl) _ _
+    (lowerWith_typedIntLit C.lanes _ {} b _ _ _ _ _ rfl rfl (valType_typedIntLeaf C.info b _ _))
+
 /-- The located exported global field's step. -/
 theorem globalStep (b : BitVec 32) (n : String) (ls : ConstLocs) (gl : GReadLocs) (el : ExpLocs)
     (st : FieldState) (C : FieldCtx) (fr : List (String × String × Bool)) (cd : Bool)
@@ -81,13 +100,8 @@ theorem globalStep (b : BitVec 32) (n : String) (ls : ConstLocs) (gl : GReadLocs
         env := { st.env with globals := st.env.globals ++ [("g_0", false, .i32)] }
         defined := st.defined ++ [(("g_0", false, .i32), C.path)]
         out := st.out ++ [gConstExpGlobalField n (Decompile.Literal.intSpelling b)]
-        prov := st.prov ++ [.leaf C.run] } := by
-  rw [lowerLocatedRec]
-  exact lowerField_global_exp _ _ ⟨"g_0", gl.gId⟩ false _ n _ _ st C
-    (.inr (instrItems_intLitAt b _ _ _)) hforms _ gConstInitState
-    (by rw [hcfg]; exact elabChecked_intLitAt fr cd b _ _ _ st.env)
-    (constant_typedIntLit _ _ b _ _ _ _ _ rfl) _ _
-    (lowerWith_typedIntLit C.lanes _ {} b _ _ _ _ _ rfl rfl (valType_typedIntLeaf C.info b _ _))
+        prov := st.prov ++ [.leaf C.run] } :=
+  namedStep "g_0" false b n gl.gField gl.gId ls.lo ls.lop ls.li el.val el.span st C fr cd hcfg hforms
 
 /-! ## 2. The two field passes -/
 
