@@ -585,7 +585,11 @@ annotation fixes the inner result at `ty11`. For an ordinary curried
 application with an open result, `Adapter.mixedArrow` tries the expected
 result before checking the partial application. It requires a rigid
 arrow and unambiguous tuple grouping. An ordinary application containing
-a pattern lambda can use the same solve even without an expected result.
+a pattern lambda can use the same solve even without an expected result
+when the function type in the constraints contains metavariables.
+A rigid head keeps its original type. This avoids a cast between
+different representations of a nominal type's argument vector during
+kernel reduction.
 In [List.lookupBy](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L860-L863),
 the final list determines the pair type in the predicate of `find` and
 the domain of the projection passed to `Maybe.map`. The pattern lambda

@@ -239,7 +239,9 @@ def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
   let l := hints w ctx ns ps ls Γ fuel 1 f
   let r := hints w ctx ns ps ls Γ fuel l.next x
   let overload := l.hasOverload || r.hasOverload
-  unless overload || patternLambdaOperand (.app f x) do
+  -- Keep an already rigid head at its original arrow. Reconstructing
+  -- a nominal argument vector can introduce a non-reducing cast.
+  unless overload || (patternLambdaOperand (.app f x) && !l.type.vars.isEmpty) do
     -- Leave determined ordinary applications to the usual source policy.
     guard (hint.isSome && f.val matches .app .. | .paren .. | .block ..)
     let μ ← Inference.solve (l.problem r (.var 0))
