@@ -11,10 +11,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "numbers"))
-from replay import check_bundle, WORD_LIB
+from replay import check_bundle, READERS, WORD_LIB
 
 MODULES = "bool basic_classes function maybe num tuple list string show word machine_word".split()
 # SHA-256 of the concatenated binary SHA-256 digests, before porting proof methods.
@@ -29,6 +30,10 @@ LEMMAS = {
     "boolListFromInteger_inverse_1": "signed_roundtrip",
     "boolListFromInteger_inverse_2": "list_roundtrip trimmed_def drop_while",
     "integerFromBitSeq_inv": "unbounded",
+}
+READBACK = {
+    "isa": "55f99f91b21c7ba150206331b5dfc5a7b691f774112c944e0eeef88ff44d4003",
+    "hol": "364025532a2675dedd39c072813c7352aac05aab40cf0f2e8a2132c0e7afcffe",
 }
 
 
@@ -68,7 +73,26 @@ def generate(src, target, dest):
     return labels
 
 
-def hol(dest, labels):
+def hol_reader():
+    reader = (READERS / "observe.sml").read_text()
+    reader = reader.replace("fun typ a =", 'fun typ a = if is_vartype a then ["typevar", dest_vartype a] else')
+    reader = reader.replace('| _ => raise Fail "unsupported type"',
+                            '| {Thy="lem_word", Tyop="bitSequence", Args=[]} => ["bitSequence"]\n'
+                            '  | _ => raise Fail "unsupported type"')
+    return reader + "\n" + (HERE / "Readback.sml").read_text()
+
+
+def isa_reader():
+    reader = (READERS / "Readback.ML").read_text()
+    reader = reader.replace('| typ _ = error "unsupported type"',
+                            '| typ (Type ("Lem_word.bitSequence", [])) = ["bitSequence"]\n'
+                            '    | typ (TVar ((name, i), [s])) = ["typevar", name, string_of_int i, s]\n'
+                            '    | typ _ = error "unsupported type"')
+    export = (HERE.parent / "numbers" / "Readback.ML").read_text()
+    return "ML \\<open>\n" + reader + "\nval proofs = @{thms " + " ".join(LEMMAS) + "}\n" + export + "\\<close>\n"
+
+
+def hol(dest, labels, observe=False):
     for n in MODULES:
         path = dest / ("lem_" + n + "Script.sml")
         path.write_text(path.read_text().replace(
@@ -80,7 +104,10 @@ def hol(dest, labels):
         path = dest / (name + "Script.sml")
         body = path.read_text().replace("open lemLib;", "open lemTheory;")
         start = f'val _ = new_theory "{name}"'
-        body = body.replace(start, start + ";\n" + (HERE / "Assertions.sml").read_text())
+        support = (HERE / "Assertions.sml").read_text()
+        if observe and n == "word":
+            support += "\n" + hol_reader()
+        body = body.replace(start, start + ";\n" + support)
         if n == "word":
             body = body.replace("= store_thm(", "= word_lemma(")
             for label, laws in LEMMAS.items():
@@ -101,7 +128,7 @@ def hol(dest, labels):
             raise SystemExit(f"missing or reordered HOL4 proofs in {n}")
 
 
-def isabelle(dest, labels, archive):
+def isabelle(dest, labels, archive, observe=False):
     if not archive or sha256(archive.read_bytes()).hexdigest() != WORD_LIB:
         raise SystemExit("supply the Isabelle2026 Word_Lib release via --word-lib")
     if subprocess.check_output(["isabelle", "version"], text=True).strip() != "Isabelle2026":
@@ -119,6 +146,8 @@ def isabelle(dest, labels, archive):
             for label, laws in LEMMAS.items():
                 refs = " ".join("WordLaws." + law for law in laws.split())
                 body = body.replace(f"(* Theorem: {label}*)(* try *) by auto", f"by (simp add: {refs})")
+            if observe:
+                body += isa_reader()
         audit = r"""ML \<open>
   val proofs = @{thms %s}
   fun closed th = null (Thm.hyps_of th) andalso Thm.nprems_of th = 0 andalso
@@ -136,6 +165,47 @@ end
 """)
     subprocess.run(["isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false",
                     "-d", dest.parent / "Word_Lib", "-D", dest], check=True)
+
+
+def certificate(dest, target, output):
+    """Prove the literal stored terms decode to the typed matrices before saving."""
+    def literal(xs):
+        return textwrap.fill(json.dumps(xs), width=96, initial_indent="  ", subsequent_indent="   ",
+                             break_long_words=False, break_on_hyphens=False)
+
+    data = (dest / "readback").read_bytes()
+    if sha256(data).hexdigest() != READBACK[target]:
+        raise SystemExit("unexpected Word theorem readback")
+    rows = [line.split() for line in data.decode("ascii").splitlines()]
+    if [xs[3] for xs in rows] != list(LEMMAS):
+        raise SystemExit("missing or reordered native Word lemmas")
+    isa, selection = ("true", "isabelle") if target == "isa" else ("false", "hol")
+    root = "Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Thms"
+    lines = ["module", "", f"public import {root}", "", "@[expose] public section",
+             f"namespace WordReadback.{target}", "open Silmaril.Logic.Lem Library.Word.Schemas",
+             f"variable {{ss}} {{d : Standard.Linked .{selection} ss}}", ""]
+    for xs, law in zip(rows, ("length", "nothing", "integer", "trim", "unbounded"), strict=True):
+        name = xs[3]
+        matrix = f"Printed.matrix {isa} .{law}"
+        lines.extend([f"def {name} : List String :=", literal(xs), "",
+                      f"theorem read_{name} : Printed.decode {isa} .{law} {name} = some ({matrix}) :=",
+                      "  (Printed.decode_iff ..).mpr ⟨rfl, rfl⟩", "",
+                      f"theorem holds_{name} (c : Linked.Certificate d) :",
+                      f"    ({matrix}).holds (Printed.M c.exports) :=",
+                      f"  Printed.{target}_read c read_{name}", ""])
+    # Keep the label, argument types and formula but weaken the first quantifier.
+    bad = rows[0].copy()
+    bad[bad.index("All" if target == "isa" else "!")] = "Ex" if target == "isa" else "?"
+    lines.extend(["def existential : List String :=", literal(bad), "",
+                  f"example : (Printed.decode {isa} .length existential).isNone := by decide +kernel", "",
+                  f"end WordReadback.{target}", ""])
+    repo = HERE.parents[3]
+    path = dest / "WordReadback.lean"
+    path.write_text("\n".join(lines))
+    subprocess.run(["lake", "build", "--wfail", "+" + root], cwd=repo, check=True)
+    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", path], cwd=repo, check=True)
+    shutil.copyfile(path, output)
+    print(f"{target} checked five literal Word propositions in Lean and rejected an existential replacement")
 
 
 def compiled_matcher(repo, tmp):
@@ -187,7 +257,10 @@ def main():
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
     parser.add_argument("target", choices=[*GENERATED, "lean", "lean-machine", "lean-roots", "lean-selected"])
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
+    parser.add_argument("--certificate", type=Path, help="check and save a Lean module for five native Word lemmas")
     args = parser.parse_args()
+    if args.certificate and args.target not in GENERATED:
+        parser.error("--certificate requires hol or isa")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target in ("lean", "lean-machine", "lean-roots", "lean-selected"):
             lean(args.lem.resolve(), Path(tmp), args.target)
@@ -196,11 +269,13 @@ def main():
         dest.mkdir()
         labels = generate(args.lem.resolve(), args.target, dest)
         if args.target == "hol":
-            hol(dest, labels)
+            hol(dest, labels, bool(args.certificate))
         else:
-            isabelle(dest, labels, args.word_lib)
+            isabelle(dest, labels, args.word_lib, bool(args.certificate))
         for name, claims in labels.items():
             print(f"{args.target} proved {len(claims)} closed {name} claims without oracles")
+        if args.certificate:
+            certificate(dest, args.target, args.certificate)
 
 
 if __name__ == "__main__":
