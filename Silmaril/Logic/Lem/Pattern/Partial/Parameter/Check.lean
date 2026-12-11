@@ -12,14 +12,24 @@ variable {P : Profile} {q r : Rules} {D : TypeModel} (part : Component (Paramete
   {w : World} (hr : w.rules = some r) (lib : Imports w.frame) (ev : P.Evidence w.frame)
   {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
 
-def check (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
-    (span : Surface.Span) (p : Surface.Pattern) (qs : List Surface.Pattern) (rhs : Surface.Expr)
-    (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.lambda (p :: qs) rhs)) :=
+/-- Check all the original bodies in order. The caller must justify the
+exact source node from the resulting semantics and the listed children. -/
+def checkRows (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
+    (span : Surface.Span) (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Expression.Rows)
+    (hint : Option (Ty ps.length)) (node : Surface.ExprNode)
+    (accept : letI := w.types
+      letI := P.observations ev
+      ∀ (l : Locals ps.length) (s : SameScope l ls Γ) (ts : Ctx ps.length (qs.length+1)) (b : Ty ps.length)
+        (cs : List (@Clause w.types (P.observations ev) _ _ w.runtime l (Expression.packed ts) b)) (u : Term w.frag Γ (Ty.arrows ts b)),
+        Aligned (P.resolver ev lib ns ps) rows cs → TupleArity.Consistent rows.arities →
+        (∀ δ ρ xs, Returns δ ρ (Expression.pack δ ts xs) cs (b.denote δ).point
+          (Curried.uncurry δ ts b ((s.inward u).eval w.runtime δ ρ) xs)) →
+        r.step w.frame ns ps ls Γ node (Ty.arrows ts b) u (bodies rows cs)) :
+    Check (Synth w ns ps ls Γ node) :=
   letI := w.types
   letI := P.observations ev
   let R := P.resolver ev lib ns ps
   let ⟨l, s⟩ := locals ls Γ
-  let rows : Expression.Rows := [(Expression.params p qs, rhs)]
   do
     let (ts, result) ← inferParameters (ns := ns) R l p qs rows hint
     let a := Expression.packed ts
@@ -33,15 +43,21 @@ def check (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
           (spec : ∀ δ ρ xs, Returns δ ρ (Expression.pack δ ts xs) cs (b.denote δ).point
             (Curried.uncurry δ ts b (v.eval w.runtime δ ρ) xs)) =>
         let u := s.outward v
-        let rule := Step.lambda p qs rhs lib ev l s ts b cs u (aligned_of_resolved resolved) arities.down
+        let law := accept l s ts b cs u (aligned_of_resolved resolved) arities.down
           (by erw [show s.inward u = v from s.in_out v]; exact spec)
-        let law := part.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.inr rule)
         Checked.adaptStep u (bodies rows cs) hr law (resolved_checkedWith choose resolved)
       if full : covered cs = true then
         let m := Expression.RowMatrix.mk cs resolved (covered_sound (cs := cs) full) arities.down
         return ⟨_, finish (m.curried (ts := ts)) (fun δ ρ xs => .inl ((m.curried_iff δ ρ xs _).mp rfl))⟩
       let L := w.listsIncludes hr rfl
       return ⟨_, finish (curried R L ts cs) (fun δ ρ xs => (curried_iff R L ts cs δ ρ xs _).mp rfl)⟩
+
+def check (go : Recur w ns ps) (keys : Option (Keys.Context w ns ps))
+    (span : Surface.Span) (p : Surface.Pattern) (qs : List Surface.Pattern) (rhs : Surface.Expr)
+    (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.lambda (p :: qs) rhs)) :=
+  checkRows hr lib ev go keys span p qs [(Expression.params p qs, rhs)] hint (.lambda (p :: qs) rhs)
+    fun l s ts b cs u aligned arities law => part.rules.2.2.2 _ _ _ _ _ _ _ _ _
+      (.inr (.lambda p qs rhs lib ev l s ts b cs u aligned arities law))
 
 /-- Only patterned lambdas with a proposed type are intercepted. Other
 forms retain the original hooks, including ordinary lambda inference. -/
