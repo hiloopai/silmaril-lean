@@ -4,7 +4,9 @@ from itertools import product
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 SOURCE = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
 
@@ -13,9 +15,9 @@ def value(db, sql):
     return db.execute(sql).fetchone()[0]
 
 
-def database(default):
+def database(default, path=":memory:"):
     # No implicit BEGIN, statement cache, or executescript-induced COMMIT in a trace.
-    db = sqlite3.connect(":memory:", isolation_level=None, cached_statements=0)
+    db = sqlite3.connect(path, isolation_level=None, cached_statements=0)
     assert sqlite3.sqlite_version == "3.54.1" and value(db, "SELECT sqlite_source_id()") == SOURCE
     assert not value(db, "SELECT sqlite_compileoption_used('OMIT_FOREIGN_KEY') "
                          "OR sqlite_compileoption_used('OMIT_TRIGGER')")
@@ -329,6 +331,100 @@ def bound_writes(default, expected):
             assert probes[i] != predictions[wrong][i], (t, d, u, wrong)
 
 
+def image_state(db):
+    return {
+        "p": [v for v, in db.execute("SELECT id FROM p ORDER BY id")],
+        "c": [list(row) for row in db.execute("SELECT rowid,k FROM c ORDER BY rowid")],
+        "holds": not db.execute("PRAGMA foreign_key_check").fetchall(),
+    }
+
+
+def image_probe(default, file, sql):
+    # A fresh in-memory copy for each statement. Never change the closed input.
+    with database(default) as db:
+        db.deserialize(file.read_bytes())
+        assert value(db, "PRAGMA foreign_keys") == 1
+        assert value(db, "PRAGMA defer_foreign_keys") == 0
+        db.execute("BEGIN")
+        return {"accepted": accepted(db, sql), "state": image_state(db),
+                "commit": accepted(db, "COMMIT")}
+
+
+def image_cases(default, folder):
+    parent = "CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT"
+    actions = ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"]
+    probes = ["INSERT INTO c(rowid,k) VALUES(77,99)", "DELETE FROM p WHERE id=7",
+              "UPDATE p SET id=8 WHERE id=7"]
+    # Both creation orders at a fixed policy, then an existing orphan.
+    policies = list(product((False, True), actions, actions))
+    cases = [(p, i % 2, False) for i, p in enumerate(policies)]
+    cases += [(policies[0], 1, False), (policies[0], 0, True)]
+    for i, ((deferred, delete, update), reverse, orphan) in enumerate(cases):
+        file = folder / f"{i}.db"
+        timing = "DEFERRABLE INITIALLY DEFERRED" if deferred else ""
+        child = (f"CREATE TABLE c(k INTEGER REFERENCES p(id) ON DELETE {delete} "
+                 f"ON UPDATE {update} {timing}) STRICT")
+        with database(default, file) as db:
+            assert value(db, "PRAGMA journal_mode=DELETE") == "delete"
+            for stmt in ([child, parent] if reverse else [parent, child]):
+                db.execute(stmt)
+            db.execute("INSERT INTO p VALUES(-9223372036854775808),(7),(9223372036854775807)")
+            db.execute("INSERT INTO c(rowid,k) VALUES(-3,-9223372036854775808),(1,7),"
+                       "(2,7),(3,NULL),(4,NULL),(5,9223372036854775807)")
+            if orphan:
+                db.execute("PRAGMA foreign_keys=OFF")
+                db.execute("INSERT INTO c(rowid,k) VALUES(77,99)")
+                db.execute("PRAGMA foreign_keys=ON")
+                assert db.execute("PRAGMA foreign_key_check").fetchall() == [("c", 77, "p", 0)]
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            assert db.execute("PRAGMA foreign_key_list(c)").fetchall() == [
+                (0, 0, "p", "k", "id", update, delete, "NONE")]
+            rows = db.execute("SELECT name,sql,rootpage FROM main.sqlite_schema "
+                              "ORDER BY name COLLATE BINARY").fetchall()
+            expected = {
+                "sources": [[n, sql] for n, sql, _ in rows], "roots": [r for _, _, r in rows],
+                "state": image_state(db), "deferred": deferred, "delete": delete, "update": update,
+            }
+        expected["probes"] = [] if orphan else [image_probe(default, file, op) for op in probes]
+        yield file, expected
+
+    # All valid SQLite databases. Extra objects must never be filtered out.
+    bare = "CREATE TABLE c(k INTEGER REFERENCES p(id) ON DELETE NO ACTION ON UPDATE NO ACTION ) STRICT"
+    for tag, statements in [
+        ("spacing", [parent, bare.replace(" )", ")")]),
+        ("missing", [parent]),
+        ("extra", [parent, bare, "CREATE TABLE q(x)"]),
+        ("nullsql", [parent, bare.replace("k INTEGER", "k INTEGER UNIQUE")]),
+        ("view", [parent, bare, "CREATE VIEW v AS SELECT * FROM c"]),
+    ]:
+        file = folder / f"{tag}.db"
+        with database(default, file) as db:
+            for stmt in statements:
+                db.execute(stmt)
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            if tag == "nullsql":
+                assert value(db, "SELECT count(*) FROM sqlite_schema WHERE sql IS NULL") == 1
+        yield file, "physical catalog refusal" if tag == "view" else "profile refusal"
+
+
+def images(default):
+    with TemporaryDirectory() as tmp:
+        fixtures = list(image_cases(default, Path(tmp)))
+        driver = Path(__file__).with_name("ImageVectors.lean")
+        output = subprocess.check_output(
+            ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+             "--run", driver, *(file for file, _ in fixtures)], text=True)
+        for (file, expected), line in zip(fixtures, output.splitlines(), strict=True):
+            actual = json.loads(line)
+            if isinstance(actual, dict):
+                # Preserve the initial traversal order. Edits can reorder rows.
+                for probe in actual["probes"]:
+                    for table in ("c", "p"):
+                        probe["state"][table].sort()
+            assert actual == expected, (file.name, actual, expected)
+    print(f"default={default}: 52 snapshots and 153 write/commit probes agree, 5 refusals")
+
+
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
@@ -341,6 +437,7 @@ def main():
         print(f"default={default}: {len(expected)} {key} agree")
     bound_writes(default, json.loads(Path(sys.argv[4]).read_text()))
     print(f"default={default}: 24 bound writes agree, 24 policy mismatches distinguished")
+    images(default)
     boundaries(default)
     print(f"default={default}: SQLite boundary controls passed")
 
