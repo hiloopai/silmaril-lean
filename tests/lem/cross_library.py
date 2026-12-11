@@ -167,6 +167,41 @@ def verify_references(work, src, jobs, batches, rejected):
                 raise SystemExit(f"{target} compiler disagrees with combined environment for {root}")
 
 
+def verify_class_replays(roots, whole):
+    """Compare actual definition notes by canonical key, separately on each side."""
+    def index(rows):
+        result = {}
+        for row in rows:
+            for entry in row["classReplays"]:
+                key = tuple(entry["key"])
+                if key in result or not entry["hol"] or not entry["isa"]:
+                    raise SystemExit(f"duplicated or unpaired class definition {key}")
+                result[key] = entry
+        return result
+
+    single, batch = index(roots), index([whole])
+    if single.keys() != batch.keys() or len(batch) != 184:
+        raise SystemExit("changed inventory of class definition notes")
+    key = ("Set", "bigunionMap")
+    base = [["Set", "bigunion"], ["Set", "map"]]
+    default = base + [["Basic_classes", "#instance:11301"]]
+    later = base + [["Set_extra", "#instance:6317"]]
+    for t in ("hol", "isa"):
+        if (single[key][t] != dict(stored=default, final=default, method="direct")
+                or batch[key][t] != dict(stored=default, final=later, method="expanded")):
+            raise SystemExit(f"lost the switch of SetType factories or its preservation check on {t}")
+        for k in batch:
+            a, b = single[k][t], batch[k][t]
+            if k != key and a != b:
+                raise SystemExit(f"whole-batch final-instance replay differs for {k} on {t}")
+            if not b.get("method") and not b.get("error"):
+                raise SystemExit(f"missing final-instance diagnostic for {k} on {t}")
+    both = [k for k, r in batch.items() if all(r[t].get("method") for t in ("hol", "isa"))]
+    if len(both) < 37 or ("Machine_word", "wordFromInteger") not in both:
+        raise SystemExit("lost per-target final-instance certificates")
+    print(f"Confirmed per-target preservation for {len(both)}/{len(batch)} distinct class definition keys.")
+
+
 def verify_supplied(rows, whole):
     positive = [r for r in rows if "emittedSHA256" in r]
     if len(rows) != 30 or len(positive) != 29 or whole["sources"] != [r["sources"][0] for r in positive]:
@@ -222,6 +257,7 @@ def verify_supplied(rows, whole):
         raise SystemExit("changed type-only exports")
     if whole["hol"]["factories"] != 542 or whole["isa"]["factories"] != 542:
         raise SystemExit("changed ordered factory count")
+    verify_class_replays(positive, whole)
     print(f"Strict comparison passed on all {len(positive)} configured roots and their union. "
           f"Shared labels {len(h & i)}, HOL4 only {len(h - i)}, Isabelle only {len(i - h)}.")
 
