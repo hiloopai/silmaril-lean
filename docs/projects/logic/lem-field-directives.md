@@ -109,7 +109,12 @@ preceding world, target, backend text and number of type parameters.
 Its result is a Core reference including all type arguments. The
 instance must have the remaining type after the written formals.
 The symbol can be anonymous. The table cannot assign different
-instances to the same entry. `Assigned.runtime` preserves its
+instances to the same entry. [install_identity and assignment_install][coverage]
+show that any successful call to the field hook returns the same
+world and the identity extension. Every entry of any such table
+therefore agrees across this installation, even a missing entry.
+The lexical alias still takes effect on publication. Authorization
+alone gives frame equality. For a longer link, `Assigned.runtime` preserves the symbol’s
 interpretation through any continuation. `Assigned.map_eq` allows
 reuse of a later table when its entry equals the image of the same
 reference. With `unassigned`, coverage of a quotation is impossible.
@@ -139,7 +144,8 @@ slots on a constructed receiver. The source claim values are also
 checked executably. The [whole-source tests][example] certify the
 three selected field sites on each target. They interpret HOL4 `F`
 and Isabelle `False` using a preceding Boolean definition, prove
-its value, and reject a missing or list-valued assignment.
+its value, check the same reference in the final world, and reject
+a missing or list-valued assignment.
 Composing this callback with the datatype reader yields a matching
 tree for the whole parsed file. With no assignment there is no
 whole-file typing under this union, independently of reader search.

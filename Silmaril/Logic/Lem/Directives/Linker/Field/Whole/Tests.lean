@@ -85,6 +85,12 @@ private theorem quoted (isa : Bool) :
     ((Reconstruction.Whole.operands (third isa).decl.val).map (·.val)) = [.backend (token isa)] := by
   cases isa <;> lem_rfl
 
+private theorem retained (isa : Bool) :
+    let x := third isa
+    literals (project isa).development.world (target isa) (token isa) 0 =
+      some ((noRef isa).ref.map x.through.hom) := by
+  cases isa <;> lem_rfl
+
 private theorem batch (isa : Bool) :
     let d := project isa
     let P := (Reconstruction.Whole.Datatypes.profile d.prepared.groups).union
@@ -124,7 +130,7 @@ private theorem rejected (isa : Bool) :
 public def oracleInputs : List (String × String) := (fun {ss} (_ : Shallow.Parsed ss) => ss) parsed
 
 run_elab do
-  for name in [``batch, ``selected, ``rejected,
+  for name in [``batch, ``selected, ``rejected, ``retained, ``install_identity, ``assignment_install,
       ``positions, ``quoted, ``runtime, ``positive, ``missing, ``incompatible, ``matched, ``ready, ``covered_iff_supplied,
       ``frame_eq, ``unassigned_rejected, ``assign_iff, ``Assigned.unique, ``Assigned.type_unique,
       ``Origin.validates, ``Assigned.emits, ``Assigned.map_eq, ``Assigned.runtime, ``Assigned.eval,
