@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Defs
+public import Silmaril.Logic.Lem.Datatype.Source.FullSet.Defs
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
 public import Silmaril.Logic.Lem.Datatype.Thms
 
@@ -58,7 +59,9 @@ def lowerField (E : Env) (h : Aligned H p) (x : Surface.Ty) :
     Check {s // FieldOf E h x s} := do
   let ⟨t, ht⟩ ← lowerType E p x
   let some ⟨s, hs⟩ := Field.classify H (h.cast t)
-    | reject x.span "unsupported recursive occurrence or undeclared external operator"
+    | reject x.span (if one : H.names.length = 1 then
+        FullSet.diagnostic (H.self Adapter.anchor ⟨0, by omega⟩) ((h.cast t).erase Adapter.anchor)
+      else FullSet.unsupported)
   return ⟨s, t, ht, hs⟩
 
 private def layout (E : Env) (h : Aligned H p) (xs : List Surface.Ty) :

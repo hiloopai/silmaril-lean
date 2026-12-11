@@ -220,12 +220,10 @@ def sample : Elaboration.Sources := [("sample.lem", "
 ```
 
 A class reserves a type name. Each active method has one Core selector
-and optional ASCII spelling of the same canonical key. If any methods
-are active, the dictionary retains all declared fields. When checking an inactive field,
-`Context.fieldScope` and `fieldView` also make inactive methods of
-visible classes available for dictionary insertion. The extra keys
-never become exported values. An instance checks each field at its
-specialized type in the preceding scope and defines a private factory.
+and optional ASCII spelling of the same canonical key. An instance
+checks every declared field at its specialized type in the preceding
+scope. Its private factory packs only the [selected fields](#target-specific-methods).
+The additional names used to check inactive bodies have no runtime value.
 A constrained `val` registers the **lowered** pending signature and a
 typed note retaining the original scheme, parameter names and requirements.
 The body can use the primary or ASCII name, as in
@@ -416,8 +414,8 @@ of the target replacements from `Bool`. The shared checker checks the
 **original** syntax under that proposal. The principal and minimal
 scheme results apply to the direct resolver fragment. For the mixed
 fragment the guarantee is checking and evaluation at the proposed
-scheme. Recursive constrained declarations, mixed inactive-field
-references and constraints on symbolic lengths remain outside these rules.
+scheme. Recursive constrained declarations and constraints on symbolic
+lengths need separate policies.
 The adapter inserts dictionaries eagerly, as described below.
 
 [Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
@@ -585,6 +583,48 @@ exactly the same ordered dictionary inputs. The actual quantifier
 stays in the source for the sugar checker, which requires full
 predicates for unrestricted domains. The inference marker supplies
 no quantifier operation.
+
+### Target-specific methods
+
+Lem [intersects the selected targets with each method’s targets](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2527-L2572)
+when checking a body. The instance must [supply each original method exactly once](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3414-L3452).
+Both the [record type and the factory](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L330-L408)
+omit fields unavailable on the target.
+
+In [classes3.lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes3.lem)
+the four source fields have identical types. On HOL4 the dictionary
+retains positions 0 and 1, on Isabelle positions 0 and 2. In each
+case the second retained method occupies dictionary slot 1. The
+instance supplies the last two bodies in reverse declaration order.
+
+- `targetClass_fields` derives the ordered names and types of the
+  retained fields from `Source.ClassIn`. The inventory keeps the
+  complete class and records a proper subset under that descriptor.
+  Specifications, method selectors and factories use the same layout.
+- `restrictInstance_field` identifies the source body and specialized
+  type at each retained slot. `FactoryFields.profile` preserves the
+  head, prerequisite order, parameter names and default flag.
+  `Mixed.realizes` gives the value of each installed field after any
+  checked extension.
+- `otherFields_iff` characterizes the exact complement.
+  `Hidden.checked` recovers a private typing with dictionary insertion
+  or a separately lowered child from the enclosing policy for each
+  such field. `InactiveField.denotes` gives a unique meaning for each
+  interpretation of the private symbols when the backend uses the
+  enabled Core data operations.
+
+A selected field can use only executable names. A hidden field can
+refer to a type-only import in the private checking fragment. An
+expression requiring both a private symbol and syntax supported only
+by another adapter can still fail. The linker checks availability of
+the imported signature separately. The class adapter cannot mark an
+ordinary pending signature as unavailable.
+
+[TargetTests](../../../Silmaril/Logic/Lem/Classes/Adapter/TargetTests.lean)
+uses explicit empty representations for the type-only names. It
+checks both selections through an imported constrained function,
+rejects missing, repeated, mistyped and inaccessible methods, and
+exercises a conditional default with an ASCII alias.
 
 ### Classes without methods on the target
 
@@ -809,5 +849,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

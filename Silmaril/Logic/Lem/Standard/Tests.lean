@@ -14,6 +14,59 @@ open Elaboration (Check Sources Claim)
 private def run (target : Surface.Target) (ss : Sources) : Check (List Bool) :=
   (linkSources target ss).map fun d => d.development.claims.map Claim.run
 
+namespace Inactive
+
+private def inactive := "val f [`alt`] : bool -> bool let {coq} f x = x"
+
+private def checked (t : Surface.Target) : Bool := Id.run do
+  let ss := [("a.lem", "module M = struct " ++ inactive ++
+    " module N = struct let f = true end end")]
+  let .ok d := linkSources t ss | return false
+  let .ok b := linkAfter d [("b.lem", "include import A assert nested : M.N.f")] | return false
+  let ns := Elaboration.publicNames b.development.exports
+  let k := ["A", "M", "f"]
+  return b.development.claims.map Claim.run == [true] &&
+    ((ns.resolve default ["B", "M", "alt"]).toOption.map Subtype.val) == some k &&
+    decide (ns.unavailableAt k = some ⟨[], .arr .bool .bool⟩) && b.development.world.vacant k &&
+    !(linkAfter b [("c.lem", "open import B assert bad : M.alt true")]).isOk
+
+#guard checked .hol && checked .isabelle
+
+private def selectedLater (t : Surface.Target) (decl : String) : Bool :=
+  (run t [("m.lem", inactive ++ " " ++ decl ++ " assert ok : alt true")]).toOption == some [true]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["let f a = a", "let alt a = a",
+    "declare ascii_rep function alt = `later` let later a = a"].all (selectedLater t)
+
+private def rejects (t : Surface.Target) (message text : String) : Bool :=
+  match linkSources t [("m.lem", text)] with
+  | .error e => e.message.contains message
+  | .ok _ => false
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ["val f : bool", "val f : bool let {coq} g = true",
+    "val f : bool module M = struct let {coq} f = true end",
+    "val f : bool let {} f = true"].all (rejects t "no active definition") &&
+  rejects t "unknown type" "val f : absent let {coq} f = true" &&
+  rejects t "publication" "val f [`a.b`] : bool let {coq} f = true" &&
+  rejects t "publication" ("let alt = true " ++ inactive) &&
+  rejects t "unavailable" (inactive ++ " assert use : alt true") &&
+  rejects t "no preceding" (inactive ++ " assert early : f true let f a = a")
+
+private def printer := "val f [`alt`] : bool
+  declare coq target_rep function f = `XXXX`"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t [("m.lem", printer ++ " let {hol;isabelle} alt = true assert ok : f")]).toOption == some [true] &&
+  rejects t "unavailable" (printer ++ " assert bad : alt") &&
+  [printer.replace "function f" "function g", printer.replace "function f" "function M.f",
+    printer.replace "`XXXX`" "", printer.replace "`XXXX`" "` `",
+    printer ++ " declare coq target_rep function f = `other`"].all (rejects t "no active definition") &&
+  !(linkSources t [("m.lem", printer.replace "coq" (if t == .hol then "hol" else "isabelle"))]).isOk
+
+end Inactive
+
 namespace Records
 
 private def moduleText := "type box 'a = <| item : 'a; saved : bool |>
