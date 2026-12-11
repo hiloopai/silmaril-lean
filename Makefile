@@ -141,13 +141,13 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
 	'tools/sqlite-call-graph/**' 'references.bib' 'tests/lem/**' 'tests/hol4/**' 'tests/isabelle/**' \
-	policy.toml regions.toml
+	regions.toml
 # `cov-lake-cache scope --exclude` drops even a file Lake reads, so `make scope` first checks that
 # no exclusion covers a Lake configuration file, a module, a `needs` input or a file a module
 # names (scripts/check-scope-exclusions.py). Accepted: the wasmComponentsBlobs directory hashes
-# its README, which no module reads; the sqlelf-pages executable reads policy.toml when it runs,
-# not when it builds.
-SCOPE_EXCLUDE_ALLOW := examples/wasm-components/README.md policy.toml
+# its README, which no module reads. policy.toml is not excluded: `sqlelf-check`'s self-test
+# reads its standard axioms, so a change to it selects every target.
+SCOPE_EXCLUDE_ALLOW := examples/wasm-components/README.md
 
 # Inputs of standalone check recipes that no Lake target reads. A change to them selects
 # every target, so the recipe that consumes them runs.

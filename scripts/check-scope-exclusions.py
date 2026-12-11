@@ -23,7 +23,8 @@ A file counts as read by Lake when it is:
   readers such as `wat3_files!`, `blake3_pages_def … from_file` and `#eval` file reads, which
   `cov-lake-cache` itself does not know (a change to their files selects every target). A literal
   naming a directory counts when an exclusion would cover a new file directly inside it. A file
-  an executable reads only when it runs looks the same; accept it with `--allow`.
+  an executable reads only when it runs looks the same; do not exclude it, since a check recipe
+  may run that executable.
 
 Paths that need not exist (configuration files, `needs` paths, included files, directory probes)
 are matched by Git itself, through a scratch index, so they match as `cov-lake-cache` would.
@@ -44,12 +45,18 @@ from pathlib import Path
 
 CONFIG = ("lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-toolchain")
 PROBE = "scope-probe"
-# Every include, and every other string literal with a `.` or `/` and no space, quote or escape.
-# One pattern: alternation inside it is fast, two `git grep -e` patterns are not.
-LITERALS = r'include_(str|bytes)[[:space:]]*"[^"]*"|"[^"[:space:]\\]*[./][^"[:space:]\\]*"'
-STRING_OR_COMMENT = re.compile(
-    r'"(?:[^"\\]|\\.)*"|(?<![\w\'.!?])\'(?:[^\'\\\n]|\\[^\n]{1,10}?)\'|--[^\n]*|/-|-/', re.S)
-
+# The word `include_str`/`include_bytes` (whose argument may be on a later line), and every string
+# literal with a `.` or `/` and no space, quote or escape. One pattern: alternation inside it is
+# fast, two `git grep -e` patterns are not.
+LITERALS = r'include_(str|bytes)|"[^"[:space:]\\]*[./][^"[:space:]\\]*"'
+INCLUDE = "include_"
+# Lean outside comments: a raw string `r#"…"#` (its end found separately), a string, a character,
+# an `include_str`/`include_bytes` word, a line comment, or a block comment's start.
+CODE = re.compile(r'(?<![\w\'.!?])r(#*)"|"(?:[^"\\]|\\.)*"|(?<![\w\'.!?])\'(?:[^\'\\\n]|\\[^\n]{1,10}?)\''
+                  r'|(?<![\w.])include_(?:str|bytes)\b|--[^\n]*|/-', re.S)
+# Inside a block comment only nesting counts: `--`, quotes and the rest are comment text.
+NESTED = re.compile(r'/-|-/')
+DOTS = {".", "./", "..", "../"}
 
 def run_git(root, *args, env=None, input=None, ok=(0,)):
     proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=env,
@@ -75,36 +82,56 @@ def specs(globs):
     return [f":(top,glob){glob}" for glob in globs]
 
 
-def listed(root, globs):
-    """Tracked and untracked (not ignored) files these globs match, as one Git call."""
+def files(root):
+    """Tracked files, and untracked files that are not ignored: one walk of the working tree."""
+    return set(git(root, "ls-files", "-z", "--cached")), \
+        set(git(root, "ls-files", "-z", "--others", "--exclude-standard"))
+
+
+def listed(root, globs, untracked):
+    """Tracked files the globs match (from the index) and the untracked files they match."""
     if not globs:
         return set()
-    return set(git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                   *specs(globs)))
+    return set(git(root, "ls-files", "-z", "--cached", "--", *specs(globs))) | \
+        matched(root, [globs], untracked)[0]
+
+
+def indexable(path):
+    """Whether Git can track this normalized repository path (so a diff can name it)."""
+    parts = path.split("/")
+    return bool(path) and not path.startswith("/") and \
+        not any(part in ("", ".", "..") or part.lower() == ".git" for part in parts)
 
 
 def matched(root, groups, paths):
     """For each group of globs, which of these repository paths (existing or not) Git's
     pathspecs for the group match. The paths go into scratch indexes, built once; a path that
-    would clash with another as file and directory goes into a later one."""
-    paths = {p for p in paths if p and p != "." and not p.startswith(("../", "/"))}
+    would clash with another as file and directory goes into a later one. A path Git cannot
+    track (outside the repository, or through `.git`) can be named by no diff, so matches nothing.
+    """
+    names = {}
+    for path in paths:
+        if indexable(join(path)):
+            names.setdefault(join(path), set()).add(path)
     found = [set() for _ in groups]
-    if not paths or not any(groups):
+    if not names or not any(groups):
         return found
     blob = git(root, "hash-object", "-t", "blob", "--stdin", input=b"")[0].strip()
+    pending = set(names)
     with tempfile.TemporaryDirectory() as tmp:
         layer = 0
-        while paths:
+        while pending:
             env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, f"probe{layer}"))
-            info = "".join(f"100644 {blob}\t{p}\0" for p in sorted(paths)).encode()
+            info = "".join(f"100644 {blob}\t{p}\0" for p in sorted(pending)).encode()
             git(root, "update-index", "-z", "--index-info", env=env, input=info)
-            present = set(git(root, "ls-files", "-z", env=env)) & paths
+            present = set(git(root, "ls-files", "-z", env=env)) & pending
             if not present:
-                raise SystemExit(f"cannot place {sorted(paths)[:3]} in a scratch index")
+                break  # Git refuses the rest: no diff can name them either.
             for hits, globs in zip(found, groups):
                 if globs:
-                    hits |= set(git(root, "ls-files", "-z", "--", *specs(globs), env=env)) & present
-            paths -= present
+                    hit = set(git(root, "ls-files", "-z", "--", *specs(globs), env=env)) & present
+                    hits.update(original for name in hit for original in names[name])
+            pending -= present
             layer += 1
     return found
 
@@ -192,18 +219,43 @@ def extensions(item):
     return None
 
 
+def lex(text):
+    """The string literals outside comments of a Lean source, and the arguments of its
+    `include_str` and `include_bytes`, wherever their string starts (a later line too)."""
+    strings, includes = set(), []
+    depth, pos, include = 0, 0, False
+    while True:
+        if depth:
+            token = NESTED.search(text, pos)
+            if not token:
+                break
+            depth += 1 if token.group() == "/-" else -1
+            pos = token.end()
+            continue
+        token = CODE.search(text, pos)
+        if not token:
+            break
+        lexeme, literal = token.group(), None
+        if token.group(1) is not None:  # r#"…"#: no escapes, ends at `"` and as many `#`.
+            end = text.find('"' + token.group(1), token.end())
+            end = len(text) if end < 0 else end
+            literal, pos = text[token.end():end], end + 1 + len(token.group(1))
+        else:
+            pos = token.end()
+            if lexeme.startswith('"'):
+                literal = lexeme[1:-1]
+            elif lexeme == "/-":
+                depth = 1
+        if literal is not None:
+            strings.add(literal)
+            if include and not text[include:token.start()].strip():
+                includes.append(literal)
+        include = token.end() if lexeme.startswith(INCLUDE) else False
+    return strings, includes
+
+
 def code_strings(text):
-    """String literals outside comments (nested block comments included) of a Lean source."""
-    found, depth = set(), 0
-    for token in STRING_OR_COMMENT.finditer(text):
-        lexeme = token.group()
-        if lexeme == "/-":
-            depth += 1
-        elif lexeme == "-/":
-            depth = max(depth - 1, 0)
-        elif depth == 0 and lexeme.startswith('"'):
-            found.add(lexeme[1:-1])
-    return found
+    return lex(text)[0]
 
 
 def module_literals(root, lake, tracked):
@@ -211,19 +263,25 @@ def module_literals(root, lake, tracked):
     other literals when they name an existing file or (as a probe) directory."""
     dirs = {posixpath.dirname(p) for p in tracked}
     dirs |= {d for p in list(dirs) for d in parents(p)}
-    out = []
+    dirs.discard("")
+    out, lexed = [], set()
     for source, match in grep(root, LITERALS):
         if not lake.owner(source):
             continue
-        if match.startswith("include_"):
-            literal = match.split('"')[1]
-            out.append((join(posixpath.dirname(source), literal), f"included by {source}",
-                        source, literal))
+        if match.startswith(INCLUDE):
+            if source not in lexed:  # Includes come from the lexer: comments do not count.
+                lexed.add(source)
+                text = (root / source).read_text("utf-8", "replace")
+                for literal in lex(text)[1]:
+                    out.append((join(posixpath.dirname(source), literal),
+                                f"included by {source}", source, literal))
             continue
         literal = match[1:-1]
+        if literal in DOTS:
+            continue
         for base in (posixpath.dirname(source), ""):
             path = join(base, literal)
-            if path.startswith("../") or path == "..":
+            if not indexable(path):
                 continue
             if path in tracked:
                 out.append((path, f"named by {source}", source, literal))
@@ -239,21 +297,19 @@ def parents(path):
         yield path
 
 
-def violations(root, globs):
-    """(glob, path, reason) for each Lake input an exclusion covers."""
-    if (root / "lakefile.lean").exists():
-        return [("*", "lakefile.lean", "a Lake configuration this check cannot model")]
+def covered_reads(root, globs):
+    """{path: reason} for each Lake input some exclusion covers."""
     lake = Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
-    covered = listed(root, globs)
+    cached, untracked = files(root)
+    covered = listed(root, globs, untracked)
     reads = {path: why for path in sorted(covered) if (why := lake.owner(path) or lake.needs(path))}
     virtual = dict.fromkeys(CONFIG, "a Lake configuration or toolchain file") | lake.probes()
     for path in matched(root, [globs], virtual)[0]:
         reads.setdefault(path, virtual[path])
     # Paths modules name count only when the literal is code, not a comment: lex just the
     # modules behind a covered candidate.
-    tracked = set(git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
     named = {}
-    for path, why, source, literal in module_literals(root, lake, tracked):
+    for path, why, source, literal in module_literals(root, lake, cached | untracked):
         named.setdefault(path, []).append((why, source, literal))
     texts = {}
     for path in sorted((covered & set(named)) | matched(root, [globs], set(named))[0]):
@@ -263,9 +319,18 @@ def violations(root, globs):
             if literal in texts[source]:
                 reads.setdefault(path, why)
                 break
-    # Attribute each violation to the globs that cover it (only when there is one).
-    hits = matched(root, [[glob] for glob in globs], set(reads)) if reads else []
-    return [(glob, path, reads[path]) for glob, hit in zip(globs, hits) for path in sorted(hit)]
+    return reads
+
+
+def violations(root, globs, allow=(), reads=None):
+    """(glob, path, reason) for each Lake input an exclusion covers and `allow` does not name,
+    attributed to the globs that cover it (Git runs once per glob only when there is one)."""
+    if (root / "lakefile.lean").exists():
+        return [("*", "lakefile.lean", "a Lake configuration this check cannot model")]
+    reads = covered_reads(root, globs) if reads is None else reads
+    unallowed = {path: why for path, why in reads.items() if path not in set(allow)}
+    hits = matched(root, [[glob] for glob in globs], set(unallowed)) if unallowed else []
+    return [(glob, path, unallowed[path]) for glob, hit in zip(globs, hits) for path in sorted(hit)]
 
 
 def main():
@@ -277,14 +342,19 @@ def main():
     parser.add_argument("globs", nargs="*", help="the SCOPE_EXCLUDE Git globs")
     args = parser.parse_args()
     allow = {posixpath.normpath(path) for path in args.allow}
-    found = violations(args.root.resolve(), args.globs)
+    root = args.root.resolve()
+    if (root / "lakefile.lean").exists():
+        reads = {}
+        found = violations(root, args.globs)
+    else:
+        reads = covered_reads(root, args.globs)
+        found = violations(root, args.globs, allow, reads) if set(reads) - allow else []
     status = 0
     for glob, path, why in found:
-        if path not in allow:
-            status = 1
-            print(f"scope exclusion {glob!r} covers {path}, {why}: changing it would select no "
-                  "target that reads it; narrow the exclusion", file=sys.stderr)
-    for path in sorted(allow - {path for _, path, _ in found}):
+        status = 1
+        print(f"scope exclusion {glob!r} covers {path}, {why}: changing it would select no "
+              "target that reads it; narrow the exclusion", file=sys.stderr)
+    for path in sorted(allow - set(reads)):
         status = 1
         print(f"--allow {path}: no exclusion covers it as a Lake input any more; drop the "
               "allowance", file=sys.stderr)

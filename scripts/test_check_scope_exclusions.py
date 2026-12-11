@@ -227,9 +227,14 @@ class ScopeExclusionGuard(Fixture):
         self.assertEqual(stale.returncode, 1)
         self.assertIn("drop the allowance", stale.stderr)
 
-    def test_a_file_an_executable_reads_when_it_runs_needs_an_allowance(self):
+    def test_a_file_an_executable_reads_when_it_runs_counts(self):
+        # The guard cannot tell a run-time read from a build-time one; a check recipe may run
+        # the executable (sqlelf-check reads policy.toml), so neither may be excluded.
         self.assertEqual(self.paths("policy.toml"), {"policy.toml"})
-        self.assertEqual(self.run_guard("--allow", "policy.toml", "--", "policy.toml").returncode, 0)
+
+    def test_allowed_inputs_are_not_attributed(self):
+        self.assertEqual(guard.violations(self.root, ["examples/blobs/*.md", "docs/**"],
+                                          allow={"examples/blobs/README.md"}), [])
 
 
 class LakeShapes(Fixture):
@@ -278,6 +283,43 @@ path = "vendor/local"
         self.assertEqual(self.paths("docs/**"), {"lakefile.lean"})
 
 
+class Lexing(Fixture):
+    files = {
+        "lakefile.toml": 'name = "lexing"\n\n[[lean_lib]]\nname = "P"\nglobs = ["P.+"]\n',
+        "notes.txt": "x",
+        "P/Flags.lean": '/-- Output of `tool --print-tm x`. -/\n'
+                        'def a := include_str "../fixtures/after-flag.txt"\n',
+        "P/Quote.lean": '/-- An "unmatched quote. -/\n'
+                        'def b := include_str "../fixtures/after-quote.txt"\n',
+        "P/Raw.lean": 'def r := r#"an odd " quote"#\n'
+                      'def c := include_str "../fixtures/after-raw.txt"\n'
+                      '/- nested /- -- "x -/ still a comment -/\n'
+                      'def d := include_str "../fixtures/after-nested.txt"\n',
+        "P/Multiline.lean": 'def m := include_str\n  "../fixtures/untracked-multiline.txt"\n',
+        "P/Dots.lean": 'def s := "a.b".splitOn "."\ndef t := ["./", "..", "../"]\n',
+        "P/Odd.lean": '-- include_str ".."\n-- include_str ".git/HEAD"\n'
+                      'def e := include_str "foo/.git"\ndef f := include_str "../a/.GIT/b"\n'
+                      'def g := include_str ".."\n',
+    }
+
+    def test_strings_and_includes_after_comments_and_raw_strings(self):
+        self.assertEqual(self.paths("fixtures/**"), {
+            "fixtures/after-flag.txt", "fixtures/after-quote.txt", "fixtures/after-raw.txt",
+            "fixtures/after-nested.txt", "fixtures/untracked-multiline.txt"})
+
+    def test_the_lexer_reads_comments_raw_strings_and_multiline_includes(self):
+        strings, includes = guard.lex('/-- a --flag "x -/ def a := r##"q "# "##\n'
+                                      '/- /- -/ "y" -/ include_bytes\n  "z.bin" -- "w"\n')
+        self.assertEqual(strings, {'q "# ', "z.bin"})
+        self.assertEqual(includes, ["z.bin"])
+
+    def test_paths_git_cannot_track_match_nothing_and_do_not_crash(self):
+        self.assertEqual(self.found("**/.git/**", "foo", "a/**", "docs/**"), set())
+
+    def test_dot_literals_name_no_directory(self):
+        self.assertEqual(self.found("scope-probe", "[m-z]*", "P/scope-probe"), set())
+
+
 def ci_exclusions(root):
     """The SCOPE_EXCLUDE globs and SCOPE_EXCLUDE_ALLOW paths `make scope` sees in ci-lean.yml's
     jobs: the Makefile's, plus the workflow's --eval additions."""
@@ -297,18 +339,30 @@ def ci_exclusions(root):
     return out[0].split(), out[1].split()
 
 
+def makefile_exclusions(root):
+    """The SCOPE_EXCLUDE globs and SCOPE_EXCLUDE_ALLOW paths of a plain `make scope`."""
+    out = subprocess.run(
+        ["make", "-s", "-C", str(root), "-f", "Makefile", "-f", "-", "scope-exclusions"],
+        input="scope-exclusions:\n\t@printf '%s\\n' $(SCOPE_EXCLUDE) -- $(SCOPE_EXCLUDE_ALLOW)\n",
+        capture_output=True, text=True, check=True).stdout.split("\n--\n")
+    return out[0].split(), out[1].split()
+
+
 class RepositoryExclusions(unittest.TestCase):
-    """The exclusions CI passes to `make scope` (Makefile and workflow) pass its guard."""
+    """The exclusions `make scope` uses pass its guard, every allowance still needed."""
+
+    def test_makefile_exclusions_cover_no_lake_input(self):
+        globs, allow = makefile_exclusions(HERE.parent)
+        self.assertTrue({"tests/lem/**", "tests/hol4/**", "tests/isabelle/**"} <= set(globs))
+        self.assertNotIn("policy.toml", globs)
+        self.assertEqual(set(guard.covered_reads(HERE.parent, globs)), set(allow))
 
     def test_ci_exclusions_cover_no_lake_input(self):
-        root = HERE.parent
-        globs, allow = ci_exclusions(root)
+        globs, allow = ci_exclusions(HERE.parent)
         self.assertGreater(len(globs), 100)
-        self.assertTrue({"tests/lem/**", "tests/hol4/**", "tests/isabelle/**",
-                         ".github/workflows/ci-lean.yml", "tools/python-source/source_ast.py"}
+        self.assertTrue({".github/workflows/ci-lean.yml", "tools/python-source/source_ast.py"}
                         <= set(globs))
-        found = guard.violations(root, globs)
-        self.assertEqual({path for _, path, _ in found}, set(allow))
+        self.assertEqual(set(guard.covered_reads(HERE.parent, globs)), set(allow))
 
 
 if __name__ == "__main__":
