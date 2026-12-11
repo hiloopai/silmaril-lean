@@ -89,7 +89,7 @@ def main():
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs",
+            "+Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:
             run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")

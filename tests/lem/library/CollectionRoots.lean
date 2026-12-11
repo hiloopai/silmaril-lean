@@ -6,8 +6,8 @@ import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
-meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
+import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Lex.Thms
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
 
@@ -163,9 +163,15 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
       for n in ["in_univ_0", "in_univ_1"] do
         certify b (literal .universal ["Set_extra", n])
 
+private def checkLex {w : World} (inputs : Option (Standard.VerifiedTargets.Emitted.Order.Inputs w)) : IO Unit := do
+  let some T := inputs | throw (IO.userError "missing original Basic_classes.ordering")
+  unless (Ordered.Lex.check? T).isSome do throw (IO.userError "unrecognized List.lexicographicCompareBy body")
+  IO.println "  checked List.lexicographicCompareBy and ordering constructors"
+
 private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : Bool) : IO Unit := do
   let result := link t ss
   let .ok d := result | requireOK (result.map fun _ => ())
+  if root == "Set_extra" then checkLex (Standard.VerifiedTargets.Emitted.Order.inputs? d)
   if slice then mutations ss t
   checked d.development root slice
   if !slice && root != "Set_helpers" then
@@ -181,6 +187,7 @@ private def checkARB (ss : Sources) (root : String) : IO Unit := do
   let result := linkFilesWith _ _ (Ordered.adapter p arb).hooks fs
   let .ok b := result | requireOK (result.map fun _ => ())
   unless b.files.jobs.any (Client.installs .ordered) do throw (IO.userError "missing ARB import")
+  checkLex (Ordered.Lex.holInputs? p arb b)
   checked b root false
   let part : Component p.rules (Ordered.policy p arb) p.types :=
     Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl
