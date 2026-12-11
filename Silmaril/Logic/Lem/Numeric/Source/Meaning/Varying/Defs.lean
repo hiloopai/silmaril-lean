@@ -30,6 +30,7 @@ Inspect the inserted terms at the actual size, including under binders. -/
 def payloads (w : Frame) (M : Incoming w) {n k} {cs : List (Constraint k)}
     (ν : Assignment k) (ok : Satisfies cs ν) :
     {d : Nat} → {Γ : Context n k d} → {a : Ty n k} → Expr w.frag cs Γ a → Prop
+  | _, _, _, .primitive r => M _ (r ν).val.sym = w.runtime _ (r ν).val.sym
   | _, _, _, .leaf t => payload w M (t ν ok).erase
   | _, _, _, .lam t | _, _, _, .convert t _ => payloads w M ν ok t
   | _, _, _, .app f x => payloads w M ν ok f ∧ payloads w M ν ok x

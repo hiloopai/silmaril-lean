@@ -36,6 +36,14 @@ theorem matrixHolds_iff (M : Incoming w.frame)
   forall_congr' fun δ => forall_congr' fun ρ =>
     iff_of_eq (congrArg (· = true) ((q.reads_varying hd ν).choose_spec M trivial nums δ ρ))
 
+/-- Pointwise agreement in the reference interpretation, including when
+truth changes with the width. -/
+theorem matrixHolds_at {r} (op : Numeric.Adapter.Operations T w r) :
+    (q.groundAt op ν).holds (Development.runtime w) ↔ q.matrixHolds op.types ν w.runtime := by
+  rw [runtime_at op.types]
+  exact (q.ground_iff _ (data_at op.policy op.types) op.vec ν).trans
+    (q.matrixHolds_iff op.types ν _ (Varying.runtime_payloads (w := w.frame) _ _ _)).symm
+
 theorem matrixHolds_runtime :
     (∀ μ, q.matrixHolds hd μ w.runtime) ↔ q.sourceAt hd :=
   (forall_congr' fun μ => q.matrixHolds_iff hd μ _ (Varying.runtime_payloads (w := w.frame) _ _ _)).trans

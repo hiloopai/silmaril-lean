@@ -23,6 +23,10 @@ inductive Expr (F : Fragment) (cs : List (Constraint k)) :
     {d : Nat} → Context n k d → Ty n k → Type
   | leaf {d : Nat} {Γ : Context n k d} {a}
       (t : ∀ ν, Satisfies cs ν → Term F (Γ ν) (a.erase ν)) : Expr F cs Γ a
+  /-- An inserted basis reference. Its interpretation must be tracked
+  separately from source-written globals when varying a model. -/
+  | primitive {d : Nat} {Γ : Context n k d} {a}
+      (r : ∀ ν, {t : Core.Ref F n // t.type = a.erase ν}) : Expr F cs Γ a
   | lam {d : Nat} {Γ : Context n k d} {a b} (body : Expr F cs (Γ.push a) b) : Expr F cs Γ (.arr a b)
   | app {d : Nat} {Γ : Context n k d} {a b} (f : Expr F cs Γ (.arr a b)) (x : Expr F cs Γ a) : Expr F cs Γ b
   | convert {d : Nat} {Γ : Context n k d} {a b} (x : Expr F cs Γ a)
@@ -47,6 +51,7 @@ def Expr.lower (D : Hom Core.Data.fragment F) (V : Hom Vector.fragment F)
     (ν : Assignment k) (ok : Satisfies cs ν) {d : Nat} {Γ : Context n k d} :
     {a : Ty n k} → Expr F cs Γ a → Term F (Γ ν) (a.erase ν)
   | _, .leaf t => t ν ok
+  | _, .primitive r => (r ν).val.term (r ν).property
   | _, .lam t => .lam (t.lower D V ν ok)
   | _, .app f x => .app (f.lower D V ν ok) (x.lower D V ν ok)
   | _, .convert x same => same ν ok ▸ x.lower D V ν ok
@@ -68,6 +73,7 @@ def Expr.eval {T : TypeModel} (M : @Model (Vector.types T) F)
     {d : Nat} {Γ : Context n k d} (ρ : @Env _ _ (Vector.types T) δ (Γ ν)) :
     {a : Ty n k} → Expr F cs Γ a → @Val _ (Vector.types T) δ (a.erase ν)
   | _, .leaf t => letI := Vector.types T; (t ν ok).eval M δ ρ
+  | _, .primitive r => letI := Vector.types T; ((r ν).val.term (r ν).property).eval M δ ρ
   | _, .lam t => letI := Vector.types T; fun x => t.eval M ν ok δ (ρ.push x)
   | _, .app f x => f.eval M ν ok δ ρ (x.eval M ν ok δ ρ)
   | _, .convert x same => same ν ok ▸ x.eval M ν ok δ ρ

@@ -89,7 +89,7 @@ def Input.Checked {w} (c : Numeric.Adapter.Constrained.Scope w) (q : Numeric.Ada
     (closed : Surface.Expr) : Input → Type
   | .inline .. => Numeric.Source.CheckedIn (resolution c (s := q.plain) q.needs)
       (locals [] q.needs) closed.val q.plain.scheme.body
-  | .rep _ _ xs e => Linker.Sized.Operand (resolution c (s := q.plain) []) xs e
+  | .rep _ _ xs e => Linker.Sized.Operand (resolution c (s := q.plain) ⟨[]⟩) xs e
 
 def Input.term {w} {c : Numeric.Adapter.Constrained.Scope w} {q : Numeric.Adapter.Constrained.Signature}
     {closed : Surface.Expr} : (u : Input) → u.Checked c q closed →

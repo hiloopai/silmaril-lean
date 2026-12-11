@@ -13,7 +13,7 @@ open Reconstruction.Expression
 open Core (Model TypeModel TyEnv Val)
 open Elaboration (Frame Namespace World)
 open Classes.Adapter (numeralClass conversion)
-open Numeric.Adapter.Constrained (Needs Use Refers bindings)
+open Numeric.Adapter.Constrained (Slots Use Refers bindings)
 
 variable {ns : Namespace} {w : Frame} {ps : List String} {s : Signature}
   {ν : Assignment s.params.sizes.length} {T : TypeModel}
@@ -58,7 +58,7 @@ def Number.value {n} {a : Core.Ty n} (p : Number w ns a) (hd : w.types = T) (δ 
 /-- A visible, unshadowed use with total dictionary resolution. The
 class judgment specifies the selected factories and the invoked field
 or qualified symbol. It makes no mention of a proposed lowering. -/
-def Invokes {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s) (ls : Locals s)
+def Invokes {v : World} (b : Adapter.Constrained.Scope v) (ds : Slots s) (ls : Locals s)
     (u : Use v.frag s) (ok : Satisfies s.scheme.ranges ν)
     (M : @Model T v.frag) (δ : TyEnv s.params.types.length) (ρ : @Core.Env _ _ T δ (ctx ls ν)) :
     @Val _ T δ (u.type.erase ν) → Prop :=
@@ -68,12 +68,12 @@ def Invokes {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s) (ls : L
 
 /-- The shared class forest, specialized in the numeric scope. Its
 abstract leaves have typed slots among the surrounding binders. -/
-abbrev Forest {v : World} (ds : Needs s) (ls : Locals s)
+abbrev Forest {v : World} (ds : Slots s) (ls : Locals s)
     (u : Use v.frag s) (ok : Satisfies s.scheme.ranges ν) :=
   let r := (u.atSize ν ok).val
   Classes.Reconstruction.Arguments (bindings ds ls ν) r.sym r.args
 
-inductive Methods {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s)
+inductive Methods {v : World} (b : Adapter.Constrained.Scope v) (ds : Slots s)
     (ν : Assignment s.params.sizes.length) (ok : Satisfies s.scheme.ranges ν) :
     Site s.params.types → {n : Nat} → (Fin n → Site s.params.types) → Type 1 where
   | ref {ls p} (u : Use v.frag s) (args : Forest ds ls u ok) :
@@ -81,7 +81,7 @@ inductive Methods {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s)
       (∀ i, Classes.Selected b.entries (args.tree i)) →
       Methods b ds ν ok (place ν ls (.ident p) u.type) Fin.elim0
 
-def Methods.value {v : World} {b : Adapter.Constrained.Scope v} {ds : Needs s}
+def Methods.value {v : World} {b : Adapter.Constrained.Scope v} {ds : Slots s}
     {ok : Satisfies s.scheme.ranges ν} (M : @Model T v.frag) : Meanings T (Methods b ds ν ok)
   | δ, _, _, _, .ref (ls := ls) u args _ _ _, _, ρ =>
     letI := T

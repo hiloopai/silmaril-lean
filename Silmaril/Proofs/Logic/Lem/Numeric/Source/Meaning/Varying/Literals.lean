@@ -29,6 +29,7 @@ theorem runtime_payloads {n k d} {cs : List (Constraint k)} {Γ : Context n k d}
     (ν : Assignment k) (ok : Satisfies cs ν) (t : Expr w.frag cs Γ a) :
     payloads w w.runtime ν ok t := by
   induction t with
+  | primitive _ => rfl
   | leaf u => exact runtime _
   | app _ _ hf hx => exact ⟨hf, hx⟩
   | cond | pair | bit | size => trivial

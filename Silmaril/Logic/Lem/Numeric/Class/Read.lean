@@ -19,8 +19,8 @@ abbrev Certificate :=
 /-- Uses the saved job's namespace. After an override, a different
 factory fails the exact comparison. In that case read in the original
 prefix or use the proposer at the job's preceding world. -/
-def definition? (fuel := 256) : Option (Certificate inc b k sig) :=
-  Read.definition? b k sig _ _ (fun ns => (proposer b.world (inc.readNotes b.files.extension.rules_eq) ns).step) fuel
+def definition? (fuel := 256) (atSite : Option (Adapter.Constrained.Site b.world) := none) : Option (Certificate inc b k sig) :=
+  Read.definition? b k sig _ _ (fun ns => (proposer b.world (inc.readNotes b.files.extension.rules_eq) ns atSite).step) fuel
 
 variable {inc b k sig} (u : Certificate inc b k sig)
 

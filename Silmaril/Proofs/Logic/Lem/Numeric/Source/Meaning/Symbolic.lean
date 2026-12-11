@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Varying.Defs
 
+import Silmaril.Logic.Lem.Numeric.Source.Quantifiers.Thms
+
 public section
 namespace Silmaril.Logic.Lem.Numeric.Source.Meaning.Proofs
 open Reconstruction.Expression
@@ -56,12 +58,30 @@ theorem close_payloads (M : Incoming w) {a b : s.params.Ty} (c : Capture s a)
   | both p q hp hq => exact fun h => hq _ _ (hp _ _ h)
   | item _ _ _ ih | part _ _ _ _ ih => exact ih _ _
 
+theorem payloads_bind (M : Incoming w) {n k d} {cs : List (Constraint k)} {Γ : Context n k d}
+    (ν : Assignment k) (ok : Satisfies cs ν) (q : Quantifiers.FullMap w.frag) (all : Bool)
+    (a : Ty n k) (b : Expr w.frag cs (Γ.push a) .bool) :
+    payloads w M ν ok (Quantifiers.bind q all a b) ↔
+      M _ (q _ .all) = w.runtime _ (q _ .all) ∧ payloads w M ν ok b := by
+  cases all <;> simp [Quantifiers.bind, Quantifiers.negate, payloads, Varying.payload, Core.Term.erase]
+
+private theorem faithful_at {D : TypeModel} (hd : w.types = D) (M : Incoming w)
+    {q : Quantifiers.FullMap w.frag} (h : Quantifiers.Faithful w.runtime q)
+    (pin : M _ (q _ .all) = w.runtime _ (q _ .all)) :
+    Quantifiers.Faithful (Varying.atModel hd M) q := by
+  cases hd
+  refine Eq.trans ?_ h
+  funext s op
+  cases op
+  exact pin
+
 theorem read_across {ls : Locals s} {a k : s.params.Ty} {u : Expr w.frag s.scheme.ranges (ctx ls) a}
     (globals : ∀ ls p g key, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.valid p g key →
       Varying.Reads hd gs.ns ok P m ls (.ident p) g.expr)
     (inserted : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Varying.Reads hd gs.ns ok P m ls (.ident p) t)
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Varying.Reads hd gs.ns ok P m ls (.lit (.num raw n)) t)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q)
     (h : LowersIn gs ls e u k) : Varying.Reads hd gs.ns ok P m ls e u := by
   let _ := Vector.types T
   induction h with
@@ -75,6 +95,13 @@ theorem read_across {ls : Locals s} {a k : s.params.Ty} {u : Expr w.frag s.schem
     rfl
   | global h g => exact globals _ _ _ _ h g
   | inserted h g => exact inserted _ _ _ _ h g
+  | @quant ls all x bs body a b q logical fresh distinct _ ih =>
+    obtain ⟨t, ht⟩ := ih
+    refine ⟨.form (.inr (.inl (.quant a fresh distinct))) (fun _ => t), fun M hm h δ ρ => ?_⟩
+    obtain ⟨pin, child⟩ := (payloads_bind M ν ok q all a b).mp h
+    have law := faithful_at hd M (full q logical) pin
+    exact (congrArg (Quantifiers.truth all) (funext fun y => ht M hm child δ (ρ.push y))).trans
+      (Quantifiers.eval_bind_eq law all a b ν ok δ ρ).symm
   | numeral h => exact nums _ _ _ _ _ h
   | bool => exact ⟨.bool, fun _ _ _ _ _ => rfl⟩
   | bit => exact ⟨.form (.inl (.bit (qs := Fin.elim0))) (fun i => i.elim0), fun _ _ _ _ _ => rfl⟩

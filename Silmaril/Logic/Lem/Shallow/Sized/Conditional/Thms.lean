@@ -36,11 +36,8 @@ open Numeric.Class.Qualified in
 nested local binder. Each argument is backed by lexical lookup. -/
 theorem Body.factory {ls : Numeric.Source.Locals q.sig} {p}
     (u : Head w q.inventory.notes ns p q.sig) (ν : q.Admitted)
-    (args : u.Args ν.val (Numeric.Source.ctx ls ν.val) (binding [] ls ν.val)) (i : u.Index) :
-    ∃ k sc sym, (Numeric.Class.factories q.inventory.notes).lookup ((u.need i).path, (u.width i).eval ν.val) = some k ∧
-      w.lookup k = some ⟨⟨0, sc⟩, sym⟩ ∧ sc.subst Fin.elim0 = u.domains ν.val i := by
-  cases args i with
-  | factory k sc sym h l t => exact ⟨k, sc, sym, h, l, t⟩
-  | localVar _ h _ => obtain ⟨i, _⟩ := h; exact i.elim0
+    (args : Arguments [] ls u ν.val) (i : u.Index) :
+    Use.InstalledInput u ν.val (u.need i) :=
+  arguments_installed u ν.val args i
 
 end Silmaril.Logic.Lem.Shallow.Sized.Conditional

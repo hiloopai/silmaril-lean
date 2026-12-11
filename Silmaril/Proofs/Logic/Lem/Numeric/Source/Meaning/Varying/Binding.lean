@@ -92,7 +92,7 @@ theorem qualified (eq : bindingRhs b = some (x, rhs)) (defn : Adapter.Constraine
   obtain ⟨_, _, _, body, hd, hv, m, found⟩ := defn
   let out : Export T v (s.key x.val) body.sig.lower := ⟨hv, m.hom, found⟩
   obtain ⟨u, j, hdr, src, exactTerm, close⟩ := Whole.open_body_eq body.checked.lowers (Outer.binding eq)
-  obtain ⟨a, ys, val⟩ := operand (w := z.frame) (X := Methods body.scope body.sig.needs)
+  obtain ⟨a, ys, val⟩ := operand (w := z.frame) (X := Methods (s := body.sig.plain) body.scope body.sig.needs)
     hd body.inhabited (fun M _ _ => Methods.value (atModel (w := z.frame) hd M)) hdr exactTerm close
     (fun _ ok => read_qualified hd ok src)
   let g := Binding.qualified i body.sig body.scope hd body.inhabited out a

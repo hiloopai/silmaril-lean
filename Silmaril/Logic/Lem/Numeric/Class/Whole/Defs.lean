@@ -45,8 +45,9 @@ inductive Clause (t : Surface.Target) (s : Scope) :
       ClassIn t s (.classDef flag x (.length n) ms) pub c → (headers (history hr m)).lookup c.path = none →
       Selectors c m w (c.active t) v →
       Clause t s w.frame v.frame ⟨l, .classDef flag x (.length n) ms⟩ pub Fin.elim0 (fun _ _ N => Projects t c v.frame N)
-  | spec {r} (w : World) (hr : w.rules = some r) (m : Elaboration.NoteMap Note r.Note) {l x ascii ty q} :
-      q.Specifies s.visible (Qualified.lookup s.visible (history hr m)) ty →
+  | spec {r} (w : World) (hr : w.rules = some r) (m : Elaboration.NoteMap Note r.Note) {l x ascii ty q}
+      {atSite : Option (Adapter.Constrained.Site w)} :
+      q.Specifies s.visible (Qualified.lookup s.visible (history hr m) atSite) ty →
       Clause t s w.frame (w.prepend (w.noteOf hr (m.put (.pending (s.key x.val) q)))).frame
         ⟨l, .spec x ascii ty⟩ (q.pending x.val ascii) Fin.elim0 (fun _ _ _ => WrittenDomain ty q.lower)
   | binding {r T} (w : World) (hr : w.rules = some r) (m : Elaboration.NoteMap Note r.Note)

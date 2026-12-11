@@ -58,7 +58,6 @@ namespace Use
 variable (u : Use w notes ns p n cs)
 abbrev Index := Fin u.sig.needs.length
 def need (i : u.Index) := u.sig.needs.get i
-def width (i : u.Index) := u.sizes (u.need i).index
 def domain (i : u.Index) := (u.need i).dict.subst u.types u.sizes
 def result := u.sig.plain.scheme.body.subst u.types u.sizes
 def domains (ν : Assignment k) (i : u.Index) := (u.domain i).erase ν

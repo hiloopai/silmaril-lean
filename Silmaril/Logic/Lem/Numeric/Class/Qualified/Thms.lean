@@ -10,6 +10,7 @@ public section
 namespace Silmaril.Logic.Lem.Numeric.Class.Qualified
 open Source (Signature Locals ctx)
 open Source.Meaning (values Reads)
+open Source.Meaning.Varying (atModel)
 open Core (TypeModel TyEnv)
 open Elaboration (World Namespace)
 variable {s : Signature} {w : World} {notes : List Note} {ns : Namespace} {ds : List (Need s)}
@@ -17,12 +18,72 @@ variable {s : Signature} {w : World} {notes : List Note} {ns : Namespace} {ds : 
   (ok : Satisfies s.scheme.ranges ν) {ls : Locals s} {a k : s.params.Ty} {e : Surface.ExprNode}
   {v : Expr w.frag s.scheme.ranges (ctx ls) a}
 
+/-- A bound type dictionary occupies its declared position counting
+from outside the user binders, even among length dictionaries. -/
+theorem ordinary_binding {p : Classes.Requirement s.params.types.length} {u}
+    (h : Adapter.Constrained.bindings (Need.slots ds) ls ν p = some u) :
+    ∃ i : Fin ds.length, ds.get i = .ordinary p ∧ ds.length ≤ ls.length ∧
+      u.val.val + i.val + 1 = ls.length ∧ ls.get u.val = (ds.get i).slot :=
+  Proofs.ordinary_binding h
+
+theorem arguments_installed {p : Surface.Path} (u : Head w notes ns p s) (ν : Assignment s.params.sizes.length)
+    (args : Arguments [] ls u ν) (i : u.Index) : Use.InstalledInput u ν (u.need i) :=
+  Proofs.arguments_installed u ν args i
+
+/-- Instantiation preserves the order, class identity, argument and
+dictionary type of every written predicate. The caller may rename or
+permute binders via the type and size substitutions. -/
+theorem Constraints.ordered {m l g src} (h : Constraints g s src ds)
+    (τ : Fin s.params.types.length → Ty m l) (σ : Fin s.params.sizes.length → Core.NumExpr l) (ν : Assignment l)
+    {A : String → Core.Ty m} {N : String → Nat}
+    (types : ∀ i, A (s.params.types.get i) = (τ i).erase ν)
+    (sizes : ∀ i, N (s.params.sizes.get i) = (σ i).eval ν) :
+    src.map (g.input A N) = ds.map (fun r => some (inputType τ σ ν r)) :=
+  Proofs.ordered h τ σ ν types sizes
+
+/-- Erasing length predicates preserves exactly the ordinary source
+class judgment, including the original order of type parameters. -/
+theorem Constraints.types {g src} (h : Constraints g s src ds) :
+    Classes.Source.Constraints g.types s.params.types (src.filter (fun z => z.2 matches .ty _))
+      ((Need.slots ds).order.filterMap id) := by
+  induction h with
+  | nil => exact .nil
+  | cons _ _ _ _ ih => exact ih
+  | ordinary find _ param _ ih => exact .cons find param ih
+
+theorem Constraints.hasTypes {g src} (h : Constraints g s src ds) :
+    (Need.slots ds).order.any Option.isSome = src.any (fun z => z.2 matches .ty _) := by
+  induction h with
+  | nil => rfl
+  | cons _ _ _ _ ih => exact ih
+  | ordinary => rfl
+
+/-- No projection assumption on any model for length-only signatures. -/
+theorem Projects.of_lengths {g src w M} (h : Constraints g s src ds)
+    (only : src.any (fun z => z.2 matches .ty _) = false) : Projects ds w M := by
+  intro typed; rw [h.hasTypes, only] at typed; contradiction
+
+/-- Reclose the ordered dictionary binders in any model. -/
+theorem curry_eval (M : @Core.Model (Vector.types T) w.frag) (δ : TyEnv s.params.types.length)
+    (ds : List (Need s)) (ls : Locals s) (u : Expr w.frag s.scheme.ranges (ctx (locals ls ds)) a)
+    (ρ : @Core.Env _ _ (Vector.types T) δ (ctx ls ν)) :
+    curry ν δ ls a ds (fun xs => u.eval M ν ok δ xs) ρ = (abstract ls a ds u).eval M ν ok δ ρ :=
+  Proofs.curry_eval ok M δ ds ls u ρ
+
 /-- Reclose the ordered dictionary binders at any admitted assignment. -/
 theorem curry_eq (δ : TyEnv s.params.types.length) (ds : List (Need s)) (ls : Locals s)
     (u : Expr w.frag s.scheme.ranges (ctx (locals ls ds)) a) (ρ : @Core.Env _ _ (Vector.types T) δ (ctx ls ν)) :
     curry ν δ ls a ds (fun xs => u.eval (w.runtimeAt hd) ν ok δ xs) ρ =
       (abstract ls a ds u).eval (w.runtimeAt hd) ν ok δ ρ :=
-  Proofs.curry_eq hd ok δ ds ls u ρ
+  curry_eval ok (w.runtimeAt hd) δ ds ls u ρ
+
+/-- One source tree for all incoming tables satisfying the projection
+and numeral laws. Every admitted width has its own specialized scope. -/
+theorem reads_varying (h : Source.LowersIn (resolution w notes ns ds) ls e v k) :
+    Source.Meaning.Varying.Reads (w := w.frame) hd ns ok (Projects ds w)
+      (fun M => Form.value (ns := ns) (notes := notes) (ds := ds) (ok := ok) (atModel (w := w.frame) hd M))
+      ls e v :=
+  Proofs.reads_varying hd ok h
 
 /-- Open expressions, including the original tree below source binders. -/
 theorem reads (h : Source.LowersIn (resolution w notes ns ds) ls e v k) :

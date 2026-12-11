@@ -57,7 +57,7 @@ def completeDo (miss : (b p.types).frag.Const arbitraryScheme) {r}
       ((Library.Lists.rules t).union (Recursion.Source.policy t) rfl).target := rfl
   let lib := ((Component.left h₃).trans (.left body)).trans expr
   let ext := Adapter.hooks (p := p.sugar) (target := t) sugar.rules fun w hr hd =>
-    let v := p.stringViews lib views w hr hd
+    let v := p.classViews (p.classPart.trans expr) lib views w hr hd
     let seed := includeThrough (sugar.includes hr hd) (Basis.onSelf (Adapter.seedModel p.sets))
     let extra := includeThrough (i.includes hr hd) (Basis.right (p.rules.basis p.types) (b p.types))
     let kit := Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed

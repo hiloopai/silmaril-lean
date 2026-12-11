@@ -1255,13 +1255,13 @@ with explicit carriers.
 
 * [`Class.Qualified.hooks`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Install.lean)
   takes the class and numeric components, alignment of the vector
-  carriers and an optional numeral reader. `Class.standard` supplies
-  Standard's class numeral reader. Put the original `Class.hooks`
+  carriers, an optional numeral reader and an optional ordinary class
+  inventory. `Class.standard` supplies both. Put `Class.hooks`
   first for direct calls to concrete methods.
 * [`Specifies`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Signature.lean)
-  records the ordinary type parameters, numeric ranges and ordered
-  length predicates. Each predicate binds a canonical class and
-  a size slot. The lowered scheme adds one dictionary arrow per
+  records the type parameters, numeric ranges and ordered class
+  predicates. Each predicate binds a canonical class to a type or
+  size slot. The lowered scheme adds one dictionary arrow per
   predicate. `admits_iff` recovers all written ranges.
   [`Origin`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Body.lean)
   checks the frozen signature or a free canonical forward with
@@ -1294,10 +1294,8 @@ also rejects wrong-class, phantom-width, duplicate, unbound and
 missing instance controls, as does pinned Lem.
 
 The checker still needs enough observations to determine the sizes.
-It declines ambiguous tuple groupings, general implicit constraint
-inference and a single signature mixing ordinary class dictionaries
-with length class dictionaries. Ordinary type parameters can occur
-alongside length predicates.
+It declines ambiguous tuple groupings and general implicit constraint
+inference.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Tests +Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
@@ -1307,6 +1305,78 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
 
 [numericinstance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3310-L3371
 [numericclassfixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/classes.lem#L61-L72
+
+### Mixed type and length predicates
+
+```lem
+class (D 'a) val pick : 'a -> bool end
+class (C ''n) val run : vector bool ''n -> bool end
+val test : forall 'a ''n. D 'a, C ''n => 'a -> vector bool ''n -> bool
+let {isabelle} test x v = if pick x then run v else false
+```
+
+Use `(Numeric.Class.standard p).hooks`. This definition needs no
+concrete instances. Its first argument supplies `pick` at the type of
+`x`. Its second supplies `run` at the length of `v`, including zero.
+To read the ordinary class declarations and instances in the same
+link, union `Class.Whole.bundle p` with
+`.ofInstall (Classes.Reconstruction.Declarations.installReaderWith p
+(Class.base p) 128 (Class.standard p).hooks)`. Pass the joint
+`.install` to `Class.Whole.Expressions.reader p`.
+
+* [`Qualified.Constraints.ordered`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Thms.lean)
+  compares the written predicates, interpreted by name, with the
+  specialized dictionary prefix. At each position the canonical key,
+  type or width, and complete dictionary type agree. The named
+  assignments must agree with the type and size substitutions at
+  the declared binders. The substitutions can rename and permute
+  parameters. `ordinary_binding` locates the type dictionary in
+  the original prefix beneath all user binders. The length rule
+  additionally proves width equality for every admitted assignment.
+* [`Dictionary.value_iff`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/Default.lean)
+  characterizes each type dictionary by the unique selected evidence
+  tree in the visible factory table with all required leaves bound.
+  [`Use.correct`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Arguments.lean)
+  interprets these trees and the length arguments in the callee's
+  order. [`Methods.of_inserted`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Preservation.lean)
+  supplies the existing ordinary method semantics inside a symbolic body.
+  With no lexical dictionary binders, `arguments_installed` proves
+  lookup and layout at each length input and absence of abstract
+  leaves in the selected evidence for each type input. The
+  [sized claim rule](../../../Silmaril/Logic/Lem/Shallow/Sized/Conditional/Thms.lean)
+  uses this law. Its checker still supplies only the length inventory.
+* [`source_varying` and `equations_varying_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Classes.lean)
+  use one reading of the original operand across incoming models.
+  Ordinary method projection needs the Core data law. `Projects.of_lengths`
+  discharges this premise for length-only predicates. The target equation
+  also requires the stated reduct, data and vector interpretations and
+  agreement on numeral payloads. These are equations in the induced models.
+
+The [mixed tests](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/MixedTests.lean)
+prove that the selected Standard installation has a Whole reading.
+With explicit vector carriers the kernel proves the displayed equation
+for every width, pointed type, dictionary pair and input. A second proof
+uses the guarded first element at every positive width.
+`reordered_eq` proves the importing client's equation with two
+type and two size binders in reverse order and four independent
+dictionary arguments. It also holds when the two widths coincide.
+Executable checks read every job in clients with module aliases,
+inferred forwards and equal dictionary layouts at distinct class
+keys. Duplicate constraints, missing instances and invalid ranges fail.
+
+Pinned Lem emits the displayed definition for Isabelle and omits the
+body for HOL4. The common linker reports the unfulfilled numeric signature
+on HOL4. With the target guard removed, both embedded selections read
+the body. The pinned HOL printer then encounters the numeric-variable
+limitation above. The pinned identity and Isabelle backends accept the
+clients, including the reordered predicates. They also accept `xs.[1]`
+under `''n >= 1` because [the pin checks a nonnegative difference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1508-L1514).
+The embedding rejects this access since width one is admitted.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Whole.MixedTests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Whole.MixedTests
+```
 
 ### Reading a complete link with length classes
 

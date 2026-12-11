@@ -40,31 +40,38 @@ def supply {T : Core.TypeModel} (ν : Assignment s.params.sizes.length) (δ : Co
     let x := (erase_rigid p.goal.dict ν).symm ▸ (show Core.Val δ p.goal.dict from ds 0)
     supply ν δ (slot p :: ls) (ρ.push x) ps (fun i => ds i.succ)
 
+/-- Non-type predicates occupy positions in the dictionary prefix
+but cannot satisfy an ordinary class requirement. -/
+structure Slots (s : Source.Signature) where
+  order : List (Option (Requirement s.params.types.length))
+
+instance : Coe (Needs s) (Slots s) := ⟨fun ps => ⟨ps.map some⟩⟩
+
 /-- Index from the outside, so user binders cannot replace a dictionary.
 The lookup compares complete constraints, including the canonical class. -/
-def position (ps : Needs s) (ls : Source.Locals s) (p : Requirement s.params.types.length) :
+def position (ps : Slots s) (ls : Source.Locals s) (p : Requirement s.params.types.length) :
     Option {i : Fin ls.length // ls.get i = slot p} := do
-  let j ← ps.finIdxOf? p
-  guard (ps.length ≤ ls.length)
+  let j ← ps.order.finIdxOf? (some p)
+  guard (ps.order.length ≤ ls.length)
   let v := ls.length - (j.val + 1)
   if lt : v < ls.length then
     let i : Fin ls.length := ⟨v, lt⟩
     if ok : ls.get i = slot p then some ⟨i, ok⟩ else none
   else none
 
-def bindings (ps : Needs s) (ls : Source.Locals s) (ν : Assignment s.params.sizes.length) :
+def bindings (ps : Slots s) (ls : Source.Locals s) (ν : Assignment s.params.sizes.length) :
     Bindings (Source.ctx ls ν) := fun p =>
   (position ps ls p).map fun ⟨i, h⟩ =>
     ⟨i, by rw [Source.ctx_get, h]; exact erase_rigid _ ν⟩
 
-theorem available (ps : Needs s) (ls : Source.Locals s) (ν : Assignment s.params.sizes.length)
+theorem available (ps : Slots s) (ls : Source.Locals s) (ν : Assignment s.params.sizes.length)
     (p : Requirement s.params.types.length) :
     ((bindings ps ls ν).env (F := F) p).isSome = (position ps ls p).isSome := by
   simp [Bindings.env, bindings]
 
 variable {m : Nat}
 
-def prepare (ps : Needs s) (ls : Source.Locals s) (rs : List (Classes.Entry F))
+def prepare (ps : Slots s) (ls : Source.Locals s) (rs : List (Classes.Entry F))
     (sample : Assignment s.params.sizes.length) (span : Surface.Span) (fuel : Nat)
     (p : Requirement m) (τ : Fin m → s.params.Ty) :
     Check (∀ ν, Satisfies s.scheme.ranges ν →
@@ -81,12 +88,8 @@ def prepare (ps : Needs s) (ls : Source.Locals s) (rs : List (Classes.Entry F))
         .ok fun ν ok =>
           have same : (p.at fun i => (τ i).erase ν) = g :=
             congrArg (Goal.mk p.cls) ((Solver.compatible_sound stable ν ok).trans (erase_rigid _ ν))
-          let env := (bindings ps ls ν).env (F := F)
-          have total : (e.build env).isSome := (e.build_isSome env).mpr fun r hr =>
-            (available ps ls ν r).trans (ready r hr)
           let u : Dictionary rs (bindings ps ls ν) g :=
-            ⟨(e.build env).get total, e, Classes.resolve_selected h,
-              Evidence.build_iff.mp (Option.some_get total).symm⟩
+            ⟨e, Classes.resolve_selected h, fun r hr => Option.isSome_map.trans (ready r hr)⟩
           same.symm ▸ u
       else reject span "missing dictionary in numeric signature"
   else do

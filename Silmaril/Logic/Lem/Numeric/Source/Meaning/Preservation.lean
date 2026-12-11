@@ -23,7 +23,7 @@ theorem Instances.of_call {ps xs Γ b} {t : Core.Term w.frag Γ b} (h : Adapter.
       Instances.code tag (fun i => i.elim0) = t :=
   Proofs.of_call h
 
-/-- Extend the symbolic reader with one local rule for inserted references.
+/-- Justify inserted references and any enabled universal symbol.
 Ordinary references, numerals, binders and vectors use the common proof. -/
 theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
     (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν) (μ : Meanings (Vector.types T) X)
@@ -31,9 +31,10 @@ theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
     (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
-    (h : LowersIn gs ls e u k) :
+    (h : LowersIn gs ls e u k)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q := by intro _ no; exact False.elim no) :
     Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u :=
-  Proofs.read_using hd ok μ global nums use h
+  Proofs.read_using hd ok μ global nums use full h
 
 /-- Each typed open tree is independent of the ordinary type and local value assignments. -/
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)
@@ -54,8 +55,8 @@ variable {v : World} {ctx' : Adapter.Constrained.Scope v} {ds : Adapter.Constrai
 
 /-- Characterize the direct method result by the independent class
 judgment, including the selected evidence at each implicit argument. -/
-theorem Methods.value_iff {b : Adapter.Constrained.Scope v} {p} {u : Adapter.Constrained.Use v.frag s}
-    {ok : Satisfies s.scheme.ranges ν} (args : Forest ds ls u ok) {free refers sel} (M : @Core.Model T v.frag)
+theorem Methods.value_iff {ds : Adapter.Constrained.Slots s} {b : Adapter.Constrained.Scope v} {p}
+    {u : Adapter.Constrained.Use v.frag s} {ok : Satisfies s.scheme.ranges ν} (args : Forest ds ls u ok) {free refers sel} (M : @Core.Model T v.frag)
     (δ : Core.TyEnv s.params.types.length) (ρ : @Core.Env _ _ T δ (ctx ls ν)) (y : @Core.Val _ T δ (u.type.erase ν)) :
     letI := T
     let tag := Methods.ref (b := b) (ds := ds) (ls := ls) (p := p) (ok := ok) u args free refers sel
@@ -64,6 +65,19 @@ theorem Methods.value_iff {b : Adapter.Constrained.Scope v} {p} {u : Adapter.Con
   let r := u.atSize ν ok
   have h := Proofs.arguments_meaning r.val r.property args sel M δ ρ
   exact ⟨fun hy => Classes.Denotes.unique hy h, fun eq => eq.symm ▸ h⟩
+
+/-- Recover one direct method node. Other profiles can include it
+without replacing the surrounding source tree or copying its proof. -/
+theorem Methods.of_inserted {v : World} {b : Adapter.Constrained.Scope v} {ds : Adapter.Constrained.Slots s}
+    {p a t} (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none)
+    (h : Adapter.Constrained.Inserted b ds ls p a t)
+    (ok : Satisfies s.scheme.ranges ν) :
+    ∃ op : Methods b ds ν ok (place ν ls (.ident p) a) Fin.elim0,
+      ∀ (D : Core.TypeModel) (M : @Core.Model (Vector.types D) v.frag),
+        letI := Vector.types D
+        M.reduct v.data = Core.Data.model → ∀ δ ρ children,
+          Methods.value M δ op children (env ν δ ls ρ) = t.eval M ν ok δ ρ :=
+  Proofs.of_inserted free h ok
 
 /-- Selected class uses have values in every environment. Only the data operations need a model law. -/
 theorem read_qualified (hd : v.types = Vector.types T)

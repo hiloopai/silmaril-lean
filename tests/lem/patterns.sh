@@ -302,3 +302,42 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
   grep -q 'Type error: Constraints.*inconsistent' diagnostic
   echo "Both Standard targets and pinned Lem agree on indexed field and constructor grouping."
 )
+
+# The original Num imports supply the dictionaries. Compare the two
+# Standard selections to compiled OCaml, and inspect the prover printers.
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Number.Examples.Thms
+mkdir -p "$work/tests/lem/library/numbers" "$work/offset"
+lake env lean -DwarningAsError=true -o "$work/tests/lem/library/numbers/Logical.olean" \
+  tests/lem/library/numbers/Logical.lean
+LEAN_PATH="$work:${LEAN_PATH:-}" lake env lean -DwarningAsError=true --run \
+  tests/lem/NumberOffsets.lean "$lem/library" "$work/offset"
+(
+  cd "$work/offset"
+  LEMLIB="$lem/library" "$lem/bin/lem" -hol -isa -ocaml -wl ign offset.lem
+  for pair in '7 v' '8 y0'; do
+    read -r k x <<< "$pair"
+    grep -Fq "((n2w $k) : word32) <= $x" offsetScript.sml
+    grep -Fq "word_sub $x (((n2w $k) : word32))" offsetScript.sml
+    grep -Fq "word_sle (((word_of_int $k) :: 32 word)) $x" Offset.thy
+    grep -Fq "$x - ((word_of_int $k) :: 32 word)" Offset.thy
+  done
+  grep -Fq '(SUC x)' offsetScript.sml
+  grep -Fq '(Suc x)' Offset.thy
+  cat >observe.ml <<'ML'
+open Offset
+let show x =
+  Printf.printf "%ld %ld %ld %ld %ld\n" x (priority x) (nested (x,false)) (nested (x,true)) (zero x)
+let () =
+  List.iter show [Int32.min_int; -1l; Int32.max_int];
+  for i = 0 to 31 do show (Int32.of_int i) done;
+  (* At +1 the OCaml printer excludes only zero, admitting negative inputs. *)
+  assert (small (-1l) = -2l)
+ML
+  lib="$lem/ocaml-lib/_build_zarith"
+  ocamlfind ocamlopt -package zarith -linkpkg -I "$lib" -I "$lib/num_impl_zarith" \
+    "$lib/extract.cmxa" offset.ml observe.ml -o compare
+  ./compare >ocaml
+  diff -u ocaml hol
+  diff -u ocaml isa
+  echo "Both Num selections and OCaml agree on 35 signed inputs. The +1 negative control differs."
+)

@@ -193,7 +193,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
     (some ⟨_, scalar, p.scalars.eq_types.symm⟩)
   let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
-  let views v w hr hd := { p.stringViews scalar v w hr hd with
+  let views v w hr hd := { p.classViews cls scalar v w hr hd with
     sets? := sets.bind (fun c => p.setPatterns c w hr hd) }
   let casesPart := p.viewHooks a (p.syntaxPart i) views full
   let classes := Classes.Adapter.hooks cls

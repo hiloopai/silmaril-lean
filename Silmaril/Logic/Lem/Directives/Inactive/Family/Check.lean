@@ -21,7 +21,7 @@ def checkBody {w} (scope : Numeric.Adapter.Constrained.Scope w) (q : Numeric.Ada
       (locals [] q.needs) closed {result := some q.plain.scheme.body}
     Numeric.Source.requireType closed.span q.plain.scheme.body v
   | .rep _ _ xs e =>
-    Linker.Sized.operand {} (identifier scope [] ν fuel) fuel e xs [] q.plain.scheme.body
+    Linker.Sized.operand {} (identifier scope (s := q.plain) ⟨[]⟩ ν fuel) fuel e xs [] q.plain.scheme.body
 
 def check (d : Spine t ss) (path : Key) (l : Surface.Span) (u : Input) (fuel := 512) :
     Check (Body d path l u) := do

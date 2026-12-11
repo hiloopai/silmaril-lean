@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Indreln.Compile.Quantifier
 public import Silmaril.Logic.Lem.Indreln.Defs
 public import Silmaril.Logic.Lem.Indreln.Binders.Defs
 public import Silmaril.Logic.Lem.Core.Library.Defs
@@ -38,14 +39,7 @@ def declarations (σ : Signature n m) : Fragment := ⟨Symbol σ⟩
 
 namespace Compile
 
-inductive Quantifier : Scheme → Type where
-  | all : Quantifier ⟨1, .arr (.arr (.param 0) .bool) .bool⟩
-
 abbrev language (F : Fragment) : Fragment := F.sum (Data.fragment.sum ⟨Quantifier⟩)
-
-open Classical in
-noncomputable def quantifierModel : Model ⟨Quantifier⟩
-  | _, .all, _ => fun f => decide (∀ x, f x = true)
 
 noncomputable def model (M : Model F) : Model (language F) :=
   M.sum (Data.model.sum quantifierModel)

@@ -22,6 +22,7 @@ def standard : Elaboration.Adapter (policy p) p.types := fun r j =>
     ⟨_, p.scalarPart (p.expressionPart.trans i), p.scalars.eq_types.symm⟩
   let families := Qualified.hooks cls (p.numericPart.trans i) p.vectors.symm
     (fun _ hr hd _ go => payload.read (p.classes.trans i) hr hd go 512)
+    (fun _ hr => some (Adapter.Constrained.site (p.classes.trans i) (p.qualifiedPart.trans i) hr))
   (hooks cls).orElse (families.orElse (p.adapter r i))
 
 end Silmaril.Logic.Lem.Numeric.Class

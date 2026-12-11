@@ -18,29 +18,8 @@ def parameters (e : Surface.ExprNode) : Numeric.Source.Params :=
 abbrev signature (ps : Numeric.Source.Params) : Numeric.Source.Signature := ⟨ps, [], .bool⟩
 abbrev Domains (ps : Numeric.Source.Params) := Numeric.Source.Locals (signature ps)
 
-/-- Only an ascription or a domain of an ascribed function supplies a
-binder type. Never look under a binder that could shadow the name.
-The symbolic checker revisits the complete original matrix. -/
-def evidence (ns : Namespace) (ps : Numeric.Source.Params) :
-    Nat → Surface.ExprNode → Option ps.Ty → Option ps.Ty × Domains ps
-  | 0, _, _ => (none, [])
-  | n+1, e, expected =>
-    let go := evidence ns ps n
-    match e with
-    | .ident ⟨x, []⟩ => (expected, expected.toList.map (x.val, ·))
-    | .paren x | .block x => go x.val expected
-    | .typed x t =>
-      let a := (Numeric.Source.lowerTypeIn ns ps n t).toOption.map Subtype.val
-      (a, (go x.val a).2)
-    | .app f x =>
-      let (a, ls) := go f.val none
-      match a with
-      | some (.arr b c) => (some c, ls ++ (go x.val (some b)).2)
-      | _ => (none, ls ++ (go x.val none).2)
-    | .ite c x y => (none, (go c.val none).2 ++ (go x.val none).2 ++ (go y.val none).2)
-    | .binop x _ y => (none, (go x.val none).2 ++ (go y.val none).2)
-    | .access x .. => (none, (go x.val none).2)
-    | _ => (none, [])
+/-- Shared with binders retained inside a symbolic matrix. -/
+abbrev evidence := Numeric.Source.Quantifiers.evidence
 
 def domains? (ns : Namespace) (ps : Numeric.Source.Params) (fuel : Nat)
     (names : List String) (body : Surface.ExprNode) : Option (Domains ps) := do

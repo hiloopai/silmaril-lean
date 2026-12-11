@@ -56,7 +56,7 @@ inductive KeyReference (w : Frame) (ns : Namespace) (path : Surface.Path) :
 
 def resolution (w : Frame)
     (ns : Namespace) (s : Source.Signature) : Source.Resolution w.frag s :=
-  { ns, valid := KeyReference w ns, numeral := Lifted w ns }
+  { ns, valid := KeyReference w ns, numeral := Lifted w ns, full := Source.Quantifiers.Faithful w.runtime }
 
 def memberReference (w : Frame) (ns : Namespace) (s : Source.Signature)
     (path : Surface.Path) (ex : Source.Expected s.params.Ty) {x : Key} (f : Family w.frag)

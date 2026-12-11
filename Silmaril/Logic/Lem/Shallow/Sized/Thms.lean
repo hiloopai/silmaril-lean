@@ -13,6 +13,14 @@ open Elaboration Core
 variable {t : Surface.Target} {ss more : Sources} {d : Standard.Linked t ss}
   (file : File (more := more) d)
 
+/-- When there is no leading universal, the original expression, including
+every existential binder and operand, is the entire matrix. -/
+theorem Closes.retained {ns e ps ls b} (h : Closes ns e ps ls b) (head : leadingUniversal e = none) :
+    ls = [] ∧ b.val = e := by
+  have scope := h.scope
+  generalize eq : ls.map Prod.fst = xs, body : b.val = matrix at scope
+  cases scope <;> simp_all
+
 theorem File.origin {q : Claim d.development.world} (mem : q ∈ file.claims) :
     ∃ path ts n, Occurs (.claim q.kind ts n q.source) [file.name] file.source.decls path ∧
       q.key = path ++ [n.val] ∧ selected t (claimTargets q.kind ts) = true :=

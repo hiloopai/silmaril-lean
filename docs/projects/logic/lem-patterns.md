@@ -742,7 +742,9 @@ bits for the shared datatype and string table.
 give the exact environment and arithmetic relation in any frame with
 the scalar import. For another nominal type, `Resolver.offset?` requires
 an introduction function and a proved inverse. The client must still
-justify that introduction as the intended shift. No law for arbitrary
+justify that introduction as the intended shift. When no inverse is supplied,
+[guarded numeric patterns](lem-number-patterns.md) use the selected
+numeral, order and subtraction dictionaries. No law for arbitrary
 overloaded arithmetic follows from sharing a carrier.
 
 The [optional type adapter](../../../Silmaril/Logic/Lem/Pattern/Optional/Thms.lean)

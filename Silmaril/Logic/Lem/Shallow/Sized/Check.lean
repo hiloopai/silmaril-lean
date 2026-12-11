@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Shallow.Sized.Defs
+public import Silmaril.Logic.Lem.Pattern.Partial.Linked.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 /-! # Checking claim files against an existing Standard development -/
@@ -37,14 +38,30 @@ def matrix (ns : Namespace) (fuel : Nat) (e : Surface.Expr) : Check (Matrix ns e
         else reject e.span "duplicate or constructor name in a universal claim"
   else reject e.span "expected distinct parameters and at least one written size"
 
-def checkBody (w : World) (ns : Namespace) (fuel : Nat) (e : Surface.Expr) :
+/-- Obtain the very same polymorphic symbol selected in the Standard basis. -/
+def basisFull? {t r} (p : Standard.Prepared t) (inc : Component p.rules r p.types) :
+    Option (@Sugar.Full p.types _ (r.basis p.types).reference) :=
+  let basic := (Pattern.Partial.Linked.Image.basicPart p).trans inc
+  (Standard.predicateMap p.predicates?).map (Standard.fullThrough basic.primitives)
+
+/-- Only the primitive inclusion of the preceding world is used. -/
+def lexicalFull? {r D} (w : World) (hr : w.rules = some r) (hd : w.types = D)
+    (q : Option (@Sugar.Full D _ (r.basis D).reference)) : Option (@Sugar.Full w.types _ w.runtime) :=
+  match D, hd, q with
+  | _, rfl, q => q.map (Standard.fullThrough (w.basis r hr))
+
+def checkBody (w : World) (ns : Namespace) (fuel : Nat) (e : Surface.Expr)
+    (full? : Option (@Sugar.Full w.types _ w.runtime) := none) :
     Check (ClaimBody w ns e.val) := do
   let ⟨ps, ls, body, closes⟩ ← matrix ns fuel e
   if Numeric.Adapter.Constrained.uses ns fuel (ls.map Prod.fst) body.val then
     reject body.span "overload or unsupported syntax in a sized claim"
   let reserved := fun path => w.rules.any fun r => r.reserved ns (.ident path)
   let resolve := Numeric.Adapter.resolveGuarded w.frame ns (signature ps) reserved
-  let u ← Numeric.Source.synthIn resolve fuel ls body { result := some .bool }
+  let hints : Numeric.Source.Hints (Numeric.Adapter.resolution w.frame ns (signature ps)) :=
+    letI := w.types
+    { full? := full?.map fun q => ⟨q.hom, q.agrees⟩ }
+  let u ← Numeric.Source.synthUsing hints (Numeric.Source.identifierIn resolve) fuel ls body { result := some .bool }
   let checked ← Numeric.Source.requireType body.span .bool u
   return ⟨ps, ls, body, closes, checked⟩
 
@@ -52,14 +69,16 @@ def logicalDec : (k : Surface.ClaimKind) → Decidable (k ≠ .assertion)
   | .lemma | .theorem => .isTrue (by intro h; cases h)
   | .assertion => .isFalse (fun h => h rfl)
 
-def checkJobs (w : World) (fuel : Nat) :
-    (jobs : List Job) → Check {qs : List (Claim w) // qs.map Claim.job = jobs}
+def checkJobs (w : World) (fuel : Nat) (jobs : List Job)
+    (full? : Option (@Sugar.Full w.types _ w.runtime) := none) :
+    Check {qs : List (Claim w) // qs.map Claim.job = jobs} :=
+  match jobs with
   | [] => .ok ⟨[], rfl⟩
   | .claim k ns kind e :: rest =>
     letI := logicalDec kind
     if h : kind ≠ .assertion then do
-      let u ← checkBody w ns fuel e
-      let qs ← checkJobs w fuel rest
+      let u ← checkBody w ns fuel e full?
+      let qs ← checkJobs w fuel rest full?
       return ⟨⟨k, ns, kind, h, e, u⟩ :: qs.val, congrArg (List.cons _) qs.property⟩
     else reject e.span "expected a lemma or theorem, not an executable assertion"
   | _ :: _ => reject default "put definitions and installations in the checked imports"
@@ -81,7 +100,9 @@ def checkFile (p : Parsed more) : Check (File (more := more) d) :=
         | .error err => .error err
         | .ok tr =>
           if free : nameRules b.exports f tr.selected.val.2 = [] then do
-            let qs ← checkJobs b.world n tr.selected.val.2
+            let full? := lexicalFull? b.world b.files.extension.rules_eq b.files.extension.types_eq
+              (basisFull? d.prepared (.refl _))
+            let qs ← checkJobs b.world n tr.selected.val.2 full?
             return ⟨f, p.property.trans (congrArg Except.ok inp), name, named, ok.1, ok.2, tr, plan, free,
               qs.val, qs.property⟩
           else reject (origin f) "unsupported name restriction"

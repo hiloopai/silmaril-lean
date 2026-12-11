@@ -58,7 +58,8 @@ theorem realizes (data : Standard.Denotation.HasData w M) (δ : Core.TyEnv ps.le
 
 def proposer (fuel : Nat) : Read.Proposer w (code a w ns ps hr hd) (ready a w ns ps hr hd) :=
   let next := Source.Meaning.Replay.proposer a (base a) ⟨w, hr, hd⟩ ps ns fuel (replay a).val
-  (Meaning.proposer w ((part a).readNotes hr) ns).sum next.val
+  let i := Adapter.Constrained.site (a.classes.trans (base a)) (a.qualifiedPart.trans (base a)) hr
+  (Meaning.proposer w ((part a).readNotes hr) ns (some i)).sum next.val
 
 end Local
 

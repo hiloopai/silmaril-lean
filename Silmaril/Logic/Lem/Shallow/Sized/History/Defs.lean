@@ -94,10 +94,13 @@ theorem Goal.map_job (f : Extension v z) (x : Goal v) : (x.map f).job = x.job :=
 theorem Goal.map_site (f : Extension v z) (x : Goal v) : (x.map f).site = x.site.map f := by cases x <;> rfl
 
 /-- The reader can inspect the notes at the site, never those of the final world. -/
-abbrev Reader (v : World) := (w : World) → w.rules = v.rules → Option (Conditional.Inventory w × Bool)
+structure Reader (v : World) where
+  conditional? : (w : World) → w.rules = v.rules → Option (Conditional.Inventory w × Bool)
+  full? : (w : World) → w.rules = v.rules → w.types = v.types → Option (@Sugar.Full w.types _ w.runtime)
 
-def Reader.forward (r : Reader w) (f : Extension w v) : Reader v :=
-  fun x hx => r x (hx.trans f.rules_eq)
+def Reader.forward (r : Reader w) (f : Extension w v) : Reader v where
+  conditional? x hx := r.conditional? x (hx.trans f.rules_eq)
+  full? x hx hd := r.full? x (hx.trans f.rules_eq) (hd.trans f.types_eq)
 
 def fill (read : Reader v) (fuel : Nat) : (sites : List (Site v)) → Check {xs : List (Goal v) // xs.map Goal.site = sites}
   | [] => .ok ⟨[], rfl⟩
@@ -107,13 +110,14 @@ def fill (read : Reader v) (fuel : Nat) : (sites : List (Site v)) → Check {xs 
   | .family k ns kind e atWorld ext :: more =>
     letI := logicalDec kind
     if h : kind ≠ .assertion then do
-      match read atWorld ext.rules_eq.symm with
+      match read.conditional? atWorld ext.rules_eq.symm with
       | some (inv, ranges) =>
         let body ← Conditional.checkBody atWorld ns fuel e inv ranges
         let tail ← fill read fuel more
         return ⟨.conditional k ns kind h e body ext :: tail.val, congrArg (List.cons _) tail.property⟩
       | none =>
-        let body ← (checkBody atWorld ns fuel e).map ULift.up
+        let full? := read.full? atWorld ext.rules_eq.symm ext.types_eq.symm
+        let body ← (checkBody atWorld ns fuel e full?).map ULift.up
         let tail ← fill read fuel more
         return ⟨.family ⟨k, ns, kind, h, e, body.down⟩ ext :: tail.val, congrArg (List.cons _) tail.property⟩
     else reject e.span "expected a sized lemma or theorem"
