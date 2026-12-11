@@ -420,8 +420,21 @@ invariant for every accumulator. HOL4 uses the native decimal
 inversion and digit theorems.
 
 `display_relation` describes exactly when the formatter prints
-`trancl of ` and uses the smaller set. `display_triangle` refutes
-an unconditional reading of that label. Take all nine directed edges
+`trancl of ` and uses the smaller set. Both provers check when that label
+correctly describes the relation.
+
+- `ranked_reduction` assumes transitivity and a natural-number
+  rank that strictly increases on every edge between distinct
+  vertices. The transitive closure of the pruned relation is then
+  the original relation. Each removed edge splits into two with
+  smaller rank differences. Self-loops are allowed.
+- `finite_order_reduction` derives the rank for every finite,
+  transitive, antisymmetric relation by counting strict predecessors.
+  These are sufficient conditions. They give no ordering or
+  injectivity guarantee for the printed enumeration.
+
+`display_triangle` shows why finiteness and transitivity alone
+are insufficient. Take all nine directed edges
 on vertices 0, 1 and 2, including the self-loops. For each edge
 there is an intermediate vertex different from its endpoints.
 [Pruning][edges] removes every edge. For every element formatter

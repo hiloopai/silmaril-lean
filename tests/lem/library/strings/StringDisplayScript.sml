@@ -180,6 +180,50 @@ Proof
         instance_Show_Show_set_dict_def, APPEND_ASSOC]
 QED
 
+(* Every proper subedge in a removed path has a smaller rank difference. *)
+Theorem ranked_reduction:
+  !r (h:'a -> num).
+    transitive r /\ (!x y. (x,y) IN r /\ x <> y ==> h x < h y) ==>
+    transitive_closure (withoutTransitiveEdges r) = r
+Proof
+  rpt strip_tac >>
+  ‘transitive_closure r = r’ by metis_tac [set_relationTheory.transitive_tc] >>
+  ‘withoutTransitiveEdges r SUBSET r’ by
+    simp [SUBSET_DEF, pairTheory.FORALL_PROD, withoutTransitiveEdges_def] >>
+  ‘!x y. (x,y) IN r /\ (x,y) NOTIN withoutTransitiveEdges r ==>
+     ?z. x <> z /\ z <> y /\ (x,z) IN r /\ (z,y) IN r’ by
+    (simp [withoutTransitiveEdges_def, RES_FORALL_THM] >> metis_tac []) >>
+  ‘!n x y. h y - h x = n /\ (x,y) IN r ==>
+     (x,y) IN transitive_closure (withoutTransitiveEdges r)’ by
+    (completeInduct_on ‘n’ >> rpt strip_tac >>
+     Cases_on ‘(x,y) IN withoutTransitiveEdges r’
+     >- metis_tac [set_relationTheory.tc_rules] >>
+     ‘?z. x <> z /\ z <> y /\ (x,z) IN r /\ (z,y) IN r’ by metis_tac [] >>
+     ‘h x < h z /\ h z < h y’ by metis_tac [] >>
+     ‘h z - h x < n /\ h y - h z < n’ by decide_tac >>
+     metis_tac [set_relationTheory.tc_rules]) >>
+  ‘r SUBSET transitive_closure (withoutTransitiveEdges r)’ by
+    (simp [SUBSET_DEF, pairTheory.FORALL_PROD] >> metis_tac []) >>
+  metis_tac [set_relationTheory.tc_mono, SUBSET_ANTISYM]
+QED
+
+Theorem finite_order_reduction:
+  !r. FINITE r /\ transitive r /\ set_relation$antisym r ==>
+    transitive_closure (withoutTransitiveEdges r) = r
+Proof
+  rpt strip_tac >>
+  qabbrev_tac ‘p = \x. {z | (z,x) IN r /\ z <> x}’ >>
+  irule ranked_reduction >> simp [] >>
+  qexists_tac ‘\x. CARD (p x)’ >> simp [] >> rpt strip_tac >>
+  ‘p y SUBSET IMAGE FST r’ by
+    (simp [Abbr ‘p’, SUBSET_DEF, pairTheory.EXISTS_PROD] >> metis_tac []) >>
+  ‘FINITE (p y)’ by metis_tac [IMAGE_FINITE, SUBSET_FINITE] >>
+  ‘p x PSUBSET p y’ by
+    (simp [Abbr ‘p’, PSUBSET_DEF, SUBSET_DEF, EXTENSION] >>
+     metis_tac [set_relationTheory.transitive_def, set_relationTheory.antisym_def]) >>
+  metis_tac [CARD_PSUBSET]
+QED
+
 Definition triangle_def:
   triangle = {0:num;1;2} CROSS {0:num;1;2}
 End
@@ -274,5 +318,5 @@ val _ = List.app (fn th =>
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
    quote_bytes, display_list, list_display_collision, display_set, display_relation, display_instances,
-    pruned_triangle, display_triangle, migration_option, migration_list,
+   ranked_reduction, finite_order_reduction, pruned_triangle, display_triangle, migration_option, migration_list,
    migration_collections, migration_map, migration_map_agreement, migration_empty_map]

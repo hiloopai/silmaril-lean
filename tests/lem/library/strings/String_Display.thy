@@ -162,6 +162,59 @@ lemma display_instances:
   by (simp_all add: instance_Show_Show_bool_dict_def instance_Show_Show_Maybe_maybe_dict_def
     instance_Show_Show_tup2_dict_def instance_Show_Show_list_dict_def instance_Show_Show_set_dict_def)
 
+text \<open>When every edge between distinct vertices advances in rank,
+  the closure named by the shorter display recovers the input.\<close>
+
+lemma ranked_reduction:
+  fixes h :: "'a \<Rightarrow> nat"
+  assumes T: "trans r" and rank: "\<And>x y. (x,y) \<in> r \<Longrightarrow> x \<noteq> y \<Longrightarrow> h x < h y"
+  shows "(without_trans_edges r)\<^sup>+ = r"
+proof -
+  let ?s = "without_trans_edges r"
+  have step: "(x,y) \<in> r \<Longrightarrow>
+    (x,y) \<in> ?s \<or> (\<exists>z. x \<noteq> z \<and> z \<noteq> y \<and> (x,z) \<in> r \<and> (z,y) \<in> r)" for x y
+    unfolding without_trans_edges_def Let_def trancl_id[OF T] by auto
+  have path: "h y - h x = n \<Longrightarrow> (x,y) \<in> r \<Longrightarrow> (x,y) \<in> ?s\<^sup>+" for n x y
+  proof (induction n arbitrary: x y rule: less_induct)
+    case (less n x y)
+    show ?case
+    proof (cases "(x,y) \<in> ?s")
+      case True
+      then show ?thesis by simp
+    next
+      case False
+      obtain z where edges: "(x,z) \<in> r" "(z,y) \<in> r" and distinct: "x \<noteq> z" "z \<noteq> y"
+        using False step[OF less.prems(2)] by blast
+      have a: "h z - h x < n" and b: "h y - h z < n"
+        using rank[OF edges(1) distinct(1)] rank[OF edges(2) distinct(2)] less.prems(1) by arith+
+      show ?thesis
+        using less.IH[OF a refl edges(1)] less.IH[OF b refl edges(2)] by (rule trancl_trans)
+    qed
+  qed
+  have "?s \<subseteq> r" by (auto simp: without_trans_edges_def Let_def)
+  then have "?s\<^sup>+ \<subseteq> r" using trancl_mono trancl_id[OF T] by blast
+  moreover have "r \<subseteq> ?s\<^sup>+" using path[OF refl] by auto
+  ultimately show ?thesis by blast
+qed
+
+lemma finite_order_reduction:
+  assumes "finite r" "trans r" "antisym r"
+  shows "(without_trans_edges r)\<^sup>+ = r"
+proof -
+  let ?pred = "\<lambda>x. {z. (z,x) \<in> r \<and> z \<noteq> x}"
+  let ?height = "\<lambda>x. card (?pred x)"
+  show ?thesis
+  proof (rule ranked_reduction[OF assms(2), where h="?height"])
+    fix x y
+    assume edge: "(x,y) \<in> r" "x \<noteq> y"
+    have "?pred y \<subseteq> fst ` r" by force
+    then have "finite (?pred y)" using assms(1) finite_subset by blast
+    moreover have "?pred x \<subset> ?pred y"
+      using edge assms(2,3) by (auto simp: trans_def antisym_def; blast)
+    ultimately show "?height x < ?height y" by (rule psubset_card_mono)
+  qed
+qed
+
 text \<open>Every edge has another vertex between its endpoints. Pruning drops
   all edges, even though the original relation is finite and transitive.\<close>
 
@@ -260,7 +313,7 @@ ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
     quote_bytes display_list list_display_collision display_set display_relation display_instances
-    trans_triangle pruned_triangle display_triangle migration_option migration_list
+    ranked_reduction finite_order_reduction trans_triangle pruned_triangle display_triangle migration_option migration_list
     migration_collections migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"
