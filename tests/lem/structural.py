@@ -102,7 +102,12 @@ def batches(src):
     num = take("num", (10, 12), (33, 35), (52, 65), (85, 87), (233, 241), (252, 252),
                (261, 264), (292, 320), (331, 339))
 
-    for stem, deps in (("higher", higher), ("partition", part)):
+    ordering = [take("bool"), take("basic_classes", (5, 5), (86, 86), (263, 265), (280, 289)),
+                fn, take("tuple", (7, 7)), take("list", (14, 14)),
+                take("maybe", (9, 9), (15, 17), (60, 69)),
+                take("either", (12, 12), (16, 18), (59, 69))]
+
+    for stem, deps in (("higher", higher), ("partition", part), ("ordering", ordering)):
         text = (CLIENTS / (stem + ".lem")).read_text()
         (src / "client.lem").write_text(text)
         for target in TARGETS:
@@ -198,7 +203,7 @@ def check(work, remote, report, prove_maybe=False):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
     cases = batches(src)
-    print(f"Lem {REV} emitted all six original roots and both clients for both targets")
+    print(f"Lem {REV} emitted all six original roots and three clients for both targets")
     path = work / "batches.json"
     path.write_text(json.dumps([[name, [not name.startswith("whole/"), ss]] for name, ss in cases.items()]))
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",

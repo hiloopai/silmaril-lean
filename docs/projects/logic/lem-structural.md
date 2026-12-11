@@ -258,7 +258,7 @@ qualified name, including the deliberately false observations.
 They cover the ordinary equality instances, comparisons of functions
 at a chosen input, higher-order map and bind, and both projections
 of a partition with repeated elements. They reject an unqualified
-name after a plain import. The two standalone clients also go through
+name after a plain import. The three standalone clients also go through
 the upstream compiler with the original dependencies. Other clients
 run the upstream partition and natural-number assertions with their
 own list and nat equality instances. These clients do not exercise
@@ -303,6 +303,14 @@ check a recovered permutation and a three-slot type. The
 specialize the key and value to different types and reject a missing
 argument. `Library.Collections.mapTy_eq` proves that the first slot
 remains the key.
+
+The [ordering client](../../../tests/lem/library/structural/ordering.lem)
+runs the original `maybeCompare` and `either_setElemCompare`.
+It exercises every tag pair and a sum whose left payload is itself
+an option of a function. One method compares functions only at false.
+It returns EQ for two functions that disagree at true. These checks
+exercise explicit comparators. The source restricts the
+`SetType.setElemCompare` method to OCaml and Coq.
 
 ### Partition
 
