@@ -128,12 +128,23 @@ relates the domain of the checked family to **all** written constraints.
   numeral payloads. These family equations are additional hypotheses
   in arbitrary models. The ordinary compiler's finite equation list
   does not enumerate the primitive family.
+* [`Definition.runtime_equations`](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Runtime.lean)
+  discharges those equations simultaneously. Use the actual step,
+  suffix and incoming vector operations. The target model must reduce
+  to the final runtime. The internal HOL and induced HOL4 models use
+  that table directly. `ToIsabelle.expand` supplies the Isabelle model.
 * `Numeric.Source.Whole.reader` covers the specification and selected
   representation. Combine its installation callback with
   `Numeric.Source.Whole.Clients.reader` to recover family calls as well.
   The [regressions](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Tests.lean)
   check the complete example and compare both selections, excluded
   bodies, constraints, aliases and argument order with the pin.
+
+Standard and the mixed expression reader share the vector symbol
+map used by [numeric replay](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Replay.lean).
+`Numeric.Adapter.operationsAt_eq` and `adapterUsing_eq` identify it
+and the hooks with their transports along the carrier equality.
+The kernel can thus compare vector literals at the actual call.
 
 ### Constrained signatures and implementations in another block
 

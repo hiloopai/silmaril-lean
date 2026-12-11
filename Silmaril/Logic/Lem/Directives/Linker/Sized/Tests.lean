@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Directives.Linker.Sized.Thms
+import Silmaril.Logic.Lem.Directives.Linker.Sized.Runtime
 import all Silmaril.Logic.Lem.Numeric.Source.Whole.Clients
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 import all Silmaril.Logic.Lem.CrossTarget.Private.Thms
@@ -172,7 +172,7 @@ private def checkCase (e : Case) : Bool :=
 
 run_elab do
   for n in [``linked, ``Definition.later, ``Definition.agrees, ``Definition.computes, ``Definition.equations_iff,
-      ``Standard.Linked.replacement_cases, ``Adapter.operationsAt_eq, ``Adapter.adapterUsing_eq,
+      ``Definition.runtime_equations, ``Standard.Linked.replacement_cases, ``Adapter.operationsAt_eq, ``Adapter.adapterUsing_eq,
       ``joint, ``selected, ``whole, ``constant, ``observed, ``targets] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
