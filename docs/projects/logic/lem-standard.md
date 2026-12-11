@@ -337,8 +337,10 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
 - The [PPC Storage replay](../../../tests/lem/ppc_storage.py) attempts the
   [original Isabelle root and its 33 imports](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem).
   Run `python3 -B tests/lem/ppc_storage.py` to require the final
-  inductive relation. Use `--ordinary` for an explicit prefix through
-  line 516 with the same intact imports. Both use the checkpoint
+  inductive relation. The ordinary rule checker rejects the set display
+  at line 526. Use `--control` to require that precise rejection, or
+  `--ordinary` for a prefix through line 516 with the same intact
+  imports. The test uses the checkpoint
   supplies, point completion for partial matches and type-only
   specifications in `MachineDefTypes`. The
   [checker](../../../tests/lem/examples/Storage.lean) compares all 44

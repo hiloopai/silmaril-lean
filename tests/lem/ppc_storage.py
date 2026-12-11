@@ -57,15 +57,14 @@ def inputs(src, ordinary):
     return path
 
 
-def check(work, remote, ordinary):
+def check(work, remote, mode):
     src = fetch(work, remote)
     run("make", "bin/lem", cwd=src)
     imports, types = producer(work, src)
-    root = inputs(src, ordinary)
+    root = inputs(src, mode == "ordinary")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Standard",
         "+Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms", "+Silmaril.Logic.Lem.Shallow.Targets")
     env = driver_environment(work, coverage=True)
-    mode = "ordinary" if ordinary else "whole"
     result = subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                              *compiled_standard(work), "--run", HERE / "examples/Storage.lean",
                              mode, types, src, root, *imports], cwd=HERE.parents[1], env=env)
@@ -76,7 +75,12 @@ def check(work, remote, ordinary):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path, help="local Lem Git repository")
-    parser.add_argument("--ordinary", action="store_true", help="use only lines 1–516 of the Storage root")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--ordinary", action="store_const", dest="mode", const="ordinary",
+                       help="use only lines 1–516 of the Storage root")
+    modes.add_argument("--control", action="store_const", dest="mode", const="control",
+                       help="require rejection of the intact inductive rule by the ordinary policy")
+    parser.set_defaults(mode="whole")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp), str(args.repository.resolve()) if args.repository else URL, args.ordinary)
+        check(Path(tmp), str(args.repository.resolve()) if args.repository else URL, args.mode)

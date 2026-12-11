@@ -52,6 +52,14 @@ private def failure? : Option (PLift (Failure b)) := do
     else none
   else none
 
+-- Both declarations still link at their original schemes when the guard
+-- is false. The body comparison must distinguish the two predicates.
+#guard [true, false].all fun allowed =>
+  let text := "let accept_wcond_failure_cand s wcr = " ++ toString allowed ++
+    "\nlet accept_wcond_failure_action s wcr = s"
+  let d := linkSourcesWith {target := .isabelle} TypeModel.unit {} [("machineDefStorageSubsystem.lem", text)]
+  (d.toOption.map fun x => (failure? x.development).isSome) == some allowed
+
 private def checkExports (root : Surface.File) (printed : String) (ordinary : Bool) : Check Unit := do
   let [file] ← parseSources [("printed.lem", printed)] | reject default "missing printed signatures"
   let ns := (fileScope b.exports b.world file "Printed").visible
@@ -135,19 +143,26 @@ open Silmaril.Logic.Lem.Tests.Storage in
 public def main (args : List String) : IO Unit := do
   let mode :: spec :: dir :: paths := args | throw (IO.userError "expected mode, signatures, checkout and files")
   let ordinary := mode == "ordinary"
-  unless ordinary || mode == "whole" do throw (IO.userError "unknown Storage replay mode")
+  let control := mode == "control"
+  unless ordinary || control || mode == "whole" do throw (IO.userError "unknown Storage replay mode")
   let printed ← IO.FS.readFile spec
   let ss ← paths.mapM fun (path : String) => do pure (path, ← IO.FS.readFile (System.FilePath.mk dir / path))
   let isa := Task.spawn fun _ => run .isabelle ss printed ordinary
   match run .hol ss printed ordinary with
   | .ok _ => throw (IO.userError "unexpected HOL4 Storage link")
   | .error e =>
-    unless e.span.start.file == "examples/ppcmem-model/machineDefValue.lem" && e.span.start.line == 116 &&
-        e.message == "cannot infer mixed constrained binding" do throw (IO.userError (toString e))
+    unless e.span.start.file == "examples/ppcmem-model/machineDefValue.lem" &&
+        (e.span.start.line, e.span.start.column) == (116, 1) && e.message == "cannot infer mixed constrained binding" do
+      throw (IO.userError (toString e))
     IO.println s!"HOL4 stopped at {e}"
   match isa.get with
-  | .error e => throw (IO.userError (toString e))
+  | .error e =>
+    unless control && e.span.start.file == "examples/ppcmem-model/machineDefStorageSubsystem.lem" &&
+        (e.span.start.line, e.span.start.column) == (526, 28) && e.message == "unsupported rule expression" do
+      throw (IO.userError (toString e))
+    IO.println s!"Isabelle rejected the intact rule as expected at {e}"
   | .ok _ =>
+    if control then throw (IO.userError "expected the ordinary policy to reject the inductive rule")
     let scope := if ordinary then "prefix without ssmachine_trans" else "whole file including ssmachine_trans"
     IO.println s!"Isabelle linked Storage ({scope}) and 33 intact imports. All 44 named bodies and schemes checked."
     IO.println "Recovered the conditional write failure equations after a client. Its assertions evaluated to true and false."
