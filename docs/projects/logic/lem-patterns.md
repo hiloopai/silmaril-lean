@@ -1419,6 +1419,49 @@ totality on all lists.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Tests +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Original
 ```
 
+#### Inferring tuple grouping from a later operand
+
+Suppose the imported `first` has type
+`forall 'a. ('a -> bool) -> list 'a -> bool`. The grouping of the
+list element can determine the whole domain of a local function.
+
+```text
+type triple = bool * bool * bool
+type generator = bool * (triple -> bool)
+val apply_first : list generator -> triple -> bool
+let apply_first gs pick =
+  let pick g = match g with (_name, f) -> f pick end in
+  first (pick) gs
+```
+
+The initializer captures the outer triple `pick`. The argument of
+`first` is the new function `pick`. Solving for its Core type alone
+would also allow `f` to take a pair whose second component is a pair.
+
+If ordinary checking fails and the inferred function lacks a source
+key, [`Keys.Context.functionKey?`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Local/Defs.lean)
+can read the later operands with the new name masked. The consumer's
+source scheme suggests a grouped arrow. The returned evidence includes
+`Shape.Of` for the initializer in the outer scope and `Keys.Supplies`
+for the body in the extended scope. The latter identifies the unqualified
+name, the exact grouped arrow at that argument and the grouping of
+every later operand. `Supplies.grouping` derives the body's grouping.
+[The linker](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+rechecks both children with the composed hooks and requires the usual
+pattern coverage. The search follows applications, parentheses and
+blocks. It stops at other binders and needs a known result key.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Local/Tests.lean)
+proves `apply_first ((tag, f) :: rest) x = f x` for any tag, callback,
+tail and triple on both targets. A consistently nested pair also
+links. Mixing the two groupings at the captured argument or at either
+of two lists sharing the same type parameter fails.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.Keys.Local.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Linker.Keys.Local.Tests
+```
+
 #### Recovering captured arguments from a decision
 
 In [Cmm.each_empty](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L315-L320)
