@@ -1,6 +1,5 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Family.Indexed.Thms
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Ranges
 public import Silmaril.Logic.Lem.Reconstruction.Language.Compilation
 public import Silmaril.Logic.Lem.Reconstruction.Language.Composition
@@ -8,11 +7,14 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Text
 public import Silmaril.Logic.Lem.Reconstruction.Language.Sized.Mixed.Targets
 public import Silmaril.Logic.Lem.Reconstruction.Language.Operations
 public import Silmaril.Logic.Lem.Reconstruction.Language.Ordinary
-public import Silmaril.Logic.Lem.Reconstruction.Language.PatternEmit
+public import Silmaril.Logic.Lem.Reconstruction.Language.PatternNamed
+public import Silmaril.Logic.Lem.Reconstruction.Language.PatternNumber
+public import Silmaril.Logic.Lem.Reconstruction.Language.PatternNumberRead
 public import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Implementation
 public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesThms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Ordered
+public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Ascii
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Emit
 
 /-! # Lem source families, typing rules and realization obligations
@@ -32,11 +34,12 @@ inductive Evidence where
   | rule (declaration : Lean.Name)
   | expansion (operation checkedBy : Lean.Name)
   | law (declaration : Lean.Name)
+  | premise (condition : Lean.Name) (detail : String)
   | requires (condition : Lean.Name) (detail : String)
   | obligation (statement : Lean.Name) (detail : String)
   | retains (declaration : Lean.Name) (detail : String)
   | limit (rule : Lean.Name) (detail : String)
-  | gap (detail : String)
+  | invalid (check : Lean.Name) (detail : String)
   deriving Repr, DecidableEq
 
 abbrev Report := List Evidence
@@ -57,7 +60,7 @@ def range : Surface.RangeConstraint → Report
   | .bounded .. => [.rule ``Numeric.Source.RangesOf.bounded, .law ``Numeric.Source.Meaning.admits_iff]
 
 def type : Surface.TypeNode → Report
-  | .wild => [.rule ``Patterns.Annotation, .gap "Holes occur at ascriptions. A signature needs a formed body."]
+  | .wild => [.rule ``Patterns.Annotation, .premise ``SpecifiesIn "A hole is an ascription. Signatures need formed types."]
   | .var .. => [.rule ``TypeIn.var]
   | .app .. => [.rule ``TypeIn.bool, .rule ``TypeIn.nat, .rule ``TypeIn.list, .rule ``TypeIn.named,
       .rule ``TypeIn.binding, .rule ``Numeric.Source.TypeIn.binding]
@@ -82,11 +85,18 @@ def scheme (s : Surface.Scheme) : Report :=
   [.rule ``SpecifiesIn, .rule ``Classes.Source.SignatureIn, .rule ``Qualified.Specifies] ++
     q.params.flatMap parameter ++ q.classes.flatMap (predicate ·.2) ++ q.ranges.flatMap range ++ type s.body.val
 
+def numberPattern : Report :=
+  [.rule ``Patterns.Number.Methods, .law ``Patterns.Number.Methods.selected,
+   .law ``Patterns.Number.table_after, .law ``Patterns.Number.agrees_retained,
+   .expansion ``Patterns.Number.Methods.code ``Patterns.Number.Methods.converted,
+   .limit ``Patterns.Number.Methods "Overloaded patterns need closed evidence for the original three methods.",
+   .requires ``Patterns.Number.Method.eval "Interpret the registered factory keys and the primitive projections."]
+
 /-- Expression rules and pattern tests have different restrictions. -/
 def literal : Surface.Literal → Report × Report
   | .bool .. => ([.rule ``Judges.bool], [.rule ``Patterns.Spells.bool])
-  | .num .. => ([.rule ``Extras.Atoms.number, .requires ``Extras.Conversion "Resolve the numeral method and dictionary."],
-      [.rule ``Patterns.Spells.num, .gap "Numeric patterns use the scalar number carriers."])
+  | .num .. => ([.rule ``Extras.Atoms.number, .premise ``Extras.Conversion "Resolve the numeral method and dictionary."],
+      [.rule ``Patterns.Spells.num, .rule ``Patterns.Reads.number, .law ``Patterns.Implements.number] ++ numberPattern)
   | .str .. => ([.rule ``Extras.Atoms.string], [.rule ``Patterns.Spells.str])
   | .char .. => ([.rule ``Extras.Atoms.char], [.rule ``Patterns.Spells.char])
   | .unit => ([.rule ``Extras.Atoms.unit], [.rule ``Patterns.Spells.unit])
@@ -102,7 +112,7 @@ def pattern (p : Surface.PatternNode) : Report :=
   | .typed .. => [.rule ``Patterns.Reads.typed]
   | .alias .. => [.rule ``Patterns.Reads.alias]
   | .add .. => [.rule ``Patterns.Reads.offset, .rule ``Patterns.Reads.naturalOffset,
-      .rule ``Patterns.Reads.signedOffset, .gap "Offsets cover nat, natural, int and integer."]
+      .rule ``Patterns.Reads.signedOffset, .rule ``Patterns.Reads.shifted, .law ``Patterns.Implements.shifted] ++ numberPattern
   | .record .. => [.rule ``Patterns.Reads.record, .law ``Patterns.Implements.field]
   | .vector .. => [.rule ``Patterns.Reads.vector]
   | .vectorConcat .. => [.rule ``Patterns.Reads.segments]
@@ -117,15 +127,26 @@ def head : Surface.BindingHead → Report
   | .function .. => [.expansion ``bindingRhs ``Action.value, .rule ``Qualified.Body.function]
 
 def binder : Surface.Binder Surface.Expr → Report
-  | .name .. => [.rule ``Extras.Ranges.name, .gap "Unrestricted names supply no ordered list enumeration."]
+  | .name .. => [.rule ``Extras.Ranges.name, .premise ``Extras.Query.unordered "A bare name needs a quantifier or set comprehension."]
   | .set .. => [.rule ``Extras.Ranges.set, .law ``Extras.Branches.image]
+  | .list .. => [.rule ``Extras.Ranges.list, .law ``Extras.Branches.collect]
+
+theorem list_domain {g ns ps sizes l seen b bs a e p n} {qs : Fin n → Expression.Site ps}
+    (h : Extras.Ranges g ns ps sizes l seen (b :: bs) (.collect a e p) qs) :
+    ∃ x d, b = .list x d := by
+  cases h with
+  | list => exact ⟨_, _, rfl⟩
+  | name bad | set bad => exact bad.elim
+
+def listBinder : Surface.Binder Surface.Expr → Report
+  | .name .. | .set .. => [.invalid ``list_domain "List comprehensions require list domains."]
   | .list .. => [.rule ``Extras.Ranges.list, .law ``Extras.Branches.collect]
 
 def expression (e : Surface.ExprNode) : Report :=
   [.law ``Demand.judges_iff, .law ``Emission.lowers, .law ``Emission.eval_after] ++ match e with
   | .ident .. => [.rule ``Judges.var, .rule ``Judges.global, .rule ``Qualified.Form.call, .rule ``Qualified.Argument,
       .expansion ``Qualified.step ``Qualified.agrees, .rule ``GlobalArgs, .rule ``Extras.Records.split,
-      .gap "Qualified calls use explicit instances and the supported dictionary and tuple grouping rules."]
+      .limit ``Qualified.Head.Clear "A qualified call needs unambiguous grouping and ordered dictionary evidence."]
   | .backend .. => [.rule ``Extras.Atoms.backend,
       .requires ``TokenEnv "A representation site, declared token scheme and interpretation are required."]
   | .lengthVar .. => [.rule ``Extras.Atoms.size]
@@ -136,7 +157,7 @@ def expression (e : Surface.ExprNode) : Report :=
   | .typed .. => [.rule ``Judges.typed, .rule ``Extras.Atoms.typed]
   | .paren .. => [.rule ``Judges.paren]
   | .block .. => [.rule ``Judges.block]
-  | .tuple .. => [.rule ``Judges.pair, .rule ``Judges.tuple, .gap "Core products alone lose source grouping."]
+  | .tuple .. => [.rule ``Judges.pair, .rule ``Judges.tuple, .premise ``Qualified.Head.Clear "An erased product cannot settle an ambiguous class call."]
   | .list .. => [.rule ``Judges.nil, .rule ``Judges.list]
   | .set .. => [.rule ``Extras.Binders.set, .law ``Extras.Binders.display]
   | .vector .. => [.rule ``Numeric.Source.Meaning.Vectors.literal, .expansion ``Extras.Vectors.step ``Extras.Vectors.agrees]
@@ -149,12 +170,13 @@ def expression (e : Surface.ExprNode) : Report :=
   | .lambda .. => [.expansion ``curry ``Judges.lam, .rule ``Patterns.Form.function, .law ``Patterns.Arms.selects]
   | .cases none _ => [.rule ``Patterns.Form.function, .law ``Patterns.Aligned.evaluation]
   | .cases (some _) _ => [.rule ``Patterns.Input.cases, .law ``Patterns.Aligned.evaluation]
-  | .letIn b _ => [.rule ``Judges.letIn, .expansion ``Patterns.localBinding ``Patterns.Input.letIn] ++ head b.head
+  | .letIn b _ => [.rule ``Judges.letIn, .expansion ``Patterns.localBinding ``Patterns.Input.letIn,
+      .law ``Judges.applied_constructor, .law ``Patterns.Reads.local_function, .law ``Patterns.Input.resolver_role] ++ head b.head
   | .quant _ bs _ => [.rule ``Extras.Binders.quant, .law ``Extras.Ranges.evaluation, .law ``Extras.Binders.agrees] ++ bs.flatMap binder
   | .comprehension false _ bs _ =>
     [.expansion ``Sugar.Source.setBinders ``Extras.Binders.image, .law ``Extras.Ranges.evaluation] ++ bs.flatMap binder
   | .comprehension true _ bs _ =>
-    [.rule ``Extras.Binders.collect, .law ``Extras.Ranges.evaluation] ++ bs.flatMap binder
+    [.rule ``Extras.Binders.collect, .law ``Extras.Ranges.evaluation] ++ bs.flatMap listBinder
   | .doBlock .. => [.rule ``Extras.Binders.action, .rule ``Extras.Lines.bind, .law ``Extras.Lines.evaluation,
       .requires ``Extras.Exports "Use the specified module's bind and return. A completion gives no hit guarantee."]
 
@@ -192,7 +214,13 @@ def typeBody (b : Surface.TypeBody) : Report :=
   | .variant .. => [.rule ``Datatype.Source.Declares.variant, .rule ``Datatypes.Group.ctor,
       .law ``Datatypes.Group.constructor_type, .law ``Datatypes.Group.node_eq_iff,
       .requires ``Datatypes.Group.Means "Constructor equations, bijection and well-founded child relation.",
-      .gap "Traversing an external nominal wrapper requires separate descent laws."]
+      .limit ``Datatypes.Within "Descent through an external nominal wrapper needs separate laws."]
+
+theorem transform_all {t s g sp ts b z u}
+    (ok : DeclTyped t s g ⟨sp, .value (.transform ts b)⟩ z u) : ts = .all := by
+  cases ok with | atomic act _ _ => cases act with
+    | install _ yes => cases ts <;> first | rfl | contradiction
+    | inactive _ found => cases found
 
 def value : Surface.ValueDef → Report
   | .plain _ b => [.rule ``JobTyped.definition, .rule ``Defines, .expansion ``bindingRhs ``Action.value,
@@ -205,7 +233,7 @@ def value : Surface.ValueDef → Report
   | .transform .all _ => [.rule ``Directives.Linker.BindingAt.transform, .rule ``Settings.Rule.template,
       .rule ``Qualified.BindingAt.transform, .law ``Settings.template_iff]
   | .transform (.only ..) _ | .transform (.except ..) _ | .transform .nonExec _ =>
-      [.gap "A target-restricted transform has no layout rule."]
+      [.invalid ``transform_all "lem_transform forbids target options."]
   | .recursive .. => [.rule ``Groups.Rule.recursive, .rule ``Groups.Rows, .rule ``Groups.Recursive.site,
       .expansion ``Groups.Recursive.emit ``Groups.Recursive.emit_agrees,
       .law ``Groups.Recursive.Decisions.targets_iff,
@@ -239,15 +267,15 @@ def termRep : Surface.Component → Surface.TermRep → Report
       .expansion ``Settings.implementation ``Settings.Opening.lowers, .law ``Settings.template_implements_iff,
       .law ``Settings.fresh_implements, .law ``Settings.Live.stable, .law ``Settings.template_iff,
       .requires ``Settings.Rule.Means "Close the original body. A live override must agree at all hidden dictionaries.",
-      .gap "The sized template rule needs a fresh local family without class constraints."]
+      .limit ``Settings.Rule.sized "Indexed templates require a fresh unqualified local family and an unquoted body."]
   | .field, .replacement .. => [.rule ``Settings.Rule.field, .law ``Settings.Opening.value,
       .requires ``Settings.Selector.Agrees "The closed body must implement the existing projection.",
-      .gap "A selector template needs an ordinary selector scheme and a prepared record projection."]
+      .limit ``Settings.Selector "Field templates take ordinary selectors, excluding records with length parameters."]
   | .function, .special .. => [.rule ``Settings.Rule.special, .rule ``Settings.holes,
       .requires ``Settings.Factors "Supply the typed format on the ordered holes for the live subject."]
   | .field, .special .. => [.rule ``Settings.Rule.fieldSpecial,
       .requires ``Settings.Factors "Supply the typed format on the ordered holes for the actual selector."]
-  | .ty, _ | .mod, _ => [.gap "A term representation needs a function or field subject."]
+  | .ty, _ | .mod, _ => [.invalid ``Surface.TermRep "The grammar requires a function or field for a term RHS."]
 
 def directive : Surface.Directive → Report
   | .compileMessage .. => [.rule ``Settings.Header.admin, .retains ``Directives.Linker.Metadata.message "Diagnostic text."]
@@ -257,7 +285,10 @@ def directive : Surface.Directive → Report
   | .asciiRep _ .function .. => [.rule ``Settings.Header.admin, .rule ``Directives.Linker.adminPub,
       .rule ``Unavailable.Effect.alias]
   | .asciiRep _ .field .. => [.rule ``Settings.Header.fieldAlias, .rule ``Namespace.aliasFieldKeys]
-  | .asciiRep _ .ty .. | .asciiRep _ .mod .. => [.gap "Only functions and fields have ASCII representation rules."]
+  | .asciiRep _ .ty .. | .asciiRep _ .mod .. =>
+      [.rule ``Settings.Header.asciiLabel, .rule ``Settings.Ascii.typed, .law ``Settings.Ascii.Label.read_self,
+       .retains ``Settings.Ascii.install_eq "A printer name, without a source alias. The pinned checker leaves this open.",
+       .law ``Settings.Ascii.transition]
   | .termRep _ k _ _ rhs => termRep k rhs
   | .typeRep .. => [.rule ``Settings.Header.carrier, .expansion ``Settings.typeArgs ``Settings.Saturates.implicit,
       .requires ``Settings.TypeRhs.Agrees "The fully applied carrier must agree for every length and type assignment."]
@@ -271,7 +302,10 @@ def directive : Surface.Directive → Report
         "Separation, promised coverage, and eliminator equations on hits and misses at every width and dictionary tuple.",
       .law ``Settings.Families.Registration.case_iff,
       .expansion ``Directives.Family.Indexed.Winner.Use.step ``Directives.Family.Indexed.Winner.Use.target_iff,
-      .gap "Registration alone gives no priority. The indexed winner requires a separate use-site proof."]
+      .premise ``Directives.Family.Indexed.Winner "Select the latest applicable family for this column.",
+      .requires ``Directives.Family.Indexed.Winner.Use.Named.Realizes "Justify this named call at the selected dictionaries.",
+      .expansion ``Directives.Family.Indexed.Winner.Use.Named.call ``Patterns.Arms.named,
+      .law ``Directives.Family.Indexed.Winner.Use.Named.agree_after]
 
 def claim (k : Surface.ClaimKind) : Report :=
   [.rule ``Action.claim, .rule ``JobTyped.claim, .rule ``Closure.written, .rule ``ClaimParams,
@@ -300,8 +334,14 @@ def relations (rs : List Surface.Relation) : Report :=
      .rule ``Groups.Relations.Profile.mono, .rule ``Groups.Relations.Profile.checkers,
      .rule ``Groups.Relations.Profile.lists, .law ``Groups.Relations.Requests.fixed,
      .law ``Groups.Relations.Exports.of_interprets, .law ``Groups.Relations.Exports.of_program,
-     .gap "Ordinary decomposable groups only. Rigid auxiliaries use fixed-field checkers or witness-free list modes."] ++ rs.flatMap auxiliaries
+     .limit ``Groups.Relations.Requests "Ordinary decomposable groups only. Rigid auxiliaries use fixed-field checkers or witness-free list modes."] ++ rs.flatMap auxiliaries
   else [.rule ``Groups.Relations.Exports.predicates]
+
+def instanceRow : Surface.ValueDef → Report
+  | .plain .all b => [.rule ``Qualified.Rows.original, .rule ``Qualified.Rows.body] ++ head b.head
+  | .plain (.only ..) _ | .plain (.except ..) _ | .plain .nonExec _
+  | .recursive .. | .inline .. | .transform .. =>
+      [.invalid ``Qualified.Rows.original "Instance methods must be unrestricted plain bindings."]
 
 /-- Routes for declarations when selected. A nested module's body has
 the child layout and is classified independently at each occurrence. -/
@@ -322,10 +362,11 @@ def declaration : Surface.DeclNode → Report
       .law ``Qualified.selectors, .requires ``Qualified.Selectors "Project the selected dictionary fields."]
   | .classDef _ _ (.length ..) _ => [.rule ``Qualified.Rule.lengthClass,
       .requires ``Qualified.LengthSelectors "Project the selected dictionary fields at every width."]
-  | .instanceDef .. => [.rule ``Qualified.Rule.instanceDef, .rule ``Qualified.Rule.lengthInstance,
-      .rule ``Qualified.Rows.body, .law ``Qualified.Rows.holds_pack_iff,
-      .requires ``Qualified.Rule.Means "Every selected field must implement its specialized method.",
-      .gap "Instance rows must be unrestricted plain bindings. Laws for the class operations are separate."]
+  | .instanceDef _ _ _ _ ds => [.rule ``Qualified.Rule.instanceDef, .rule ``Qualified.Rule.lengthInstance,
+      .law ``Qualified.Rows.holds_pack_iff, .law ``Patterns.Number.agrees_of_table,
+      .requires ``Qualified.FactoryAgrees "Patterns and qualified calls share the same registered ordinary factory.",
+      .requires ``Qualified.Rule.Means "Implement each selected method. Algebraic laws require separate proofs."] ++
+      ds.flatMap instanceRow
   | .claim k .. => claim k
   | .directive d => directive d
 
@@ -335,7 +376,8 @@ def site (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) : Report :=
   if active t d then declaration d
   else if d matches .claim .. then [.rule ``Action.inactiveClaim]
   else if (reservations s d).isSome then [.rule ``Action.inactive, .rule ``reservations]
-  else [.gap "There is no inactive reservation for this declaration."]
+  else if d matches .value (.transform ..) then declaration d
+  else [.limit ``inactiveBindings "Inactive layout needs named bindings or a predicate group without auxiliaries."]
 
 theorem scheduled {t s d j} (h : Whole.Route t s d [j]) :
     site t s d.val = declaration d.val := by
@@ -359,7 +401,7 @@ def files : Report :=
    .expansion ``FileTree.lower ``FileTree.sound, .expansion ``Development.lower ``Development.sound,
    .requires ``NameRestriction.Inspected "Discharge restrictions on variable spellings for the actual lowered file.",
    .requires ``Installed.Realized "Interpret the emitted operands and justify the meaning of their publication.",
-   .law ``Installed.sound, .law ``Transition.means, .law ``Run.models, .law ``History.models, .law ``History.append,
+   .law ``Header.sound, .law ``Installed.sound, .law ``Transition.means, .law ``Run.models, .law ``History.models, .law ``History.append,
    .law ``Trace.models_append, .law ``Development.models_append, .law ``Emission.form_realized,
    .law ``Ordinary.definition, .law ``Ordinary.concrete, .law ``Ordinary.schema,
    .law ``Symbols.exported, .law ``FileTree.unrealizable, .law ``Development.continues, .law ``Development.targets,
@@ -370,6 +412,14 @@ example (s : Scope) (x : Surface.Name) (e : Surface.Expr) :
 
 example (s : Scope) (x : Surface.Name) (e : Surface.Expr) :
     site .ocaml s (.claim .assertion .all x e) = claim .assertion := rfl
+
+example (t s us b) : site t s (.value (.transform (.only us) b)) =
+    [.invalid ``transform_all "lem_transform forbids target options."] := rfl
+
+example (x) : binder (.name x) ≠ listBinder (.name x) := by
+  intro h
+  have bad := congrArg List.length h
+  simp [binder, listBinder] at bad
 
 example : termRep .function .undefined ≠ termRep .field .undefined := by
   intro h
