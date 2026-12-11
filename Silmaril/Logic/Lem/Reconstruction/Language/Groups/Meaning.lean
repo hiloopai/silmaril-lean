@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups
-public import Silmaril.Logic.Lem.Reconstruction.Language.PatternMeaning
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Order
 public import Silmaril.Logic.Lem.Indreln.Source.Positive.Meaning
 
 /-! # Simultaneous assignments specified by the original operands -/
@@ -37,13 +37,14 @@ def Public (s : Scope) (name : Fin k → String) (M : @Model D s'.frag)
     (h : Members ps k) → (v : h.Index) → h.Table (D := D) v δ → Prop
   | .plain tys, _, xs => ∀ i, ∃ f : s'.known (s.key (name i)) ⟨ps.length, tys i⟩,
       M _ ⟨_, f⟩ δ = xs i
-  | .qualified tys ds _, _, xs => ∀ i,
-      let q : Classes.Qualified := ⟨⟨ps.length, tys i⟩, ds⟩
+  | .qualified tys h, _, xs => ∀ i,
+      let q := h.spec tys i
       ∃ f : (Qualified.inventory s').context.qualified.lookup (s.key (name i)) = some q,
-        HEq (Q _ (.value _ q f) δ) (xs i)
+        (h.permutation tys i).values δ (Q _ (.value _ q f) δ) = xs i
   | .sized h, ν, xs => ∀ i,
       ∃ f : (Numeric.Class.signatures s'.numeric).lookup (s.key (name i)) = some (h.spec i),
-        HEq (Q _ (.family _ _ f ν.val ν.property) δ) (xs i)
+        (h.permutation ν i).values δ
+          (Qualified.lower_eq (h.spec i) ν.val ▸ Q _ (.family _ _ f ν.val ν.property) δ) = xs i
 
 end Members
 
