@@ -19,6 +19,13 @@ open Lem.ToHOL (Covers covers_arr)
 
 universe u
 
+/-- Transport the complete comparison. The criterion concerns the
+chosen method and imposes no decidability condition on its carrier. -/
+theorem comparator_iff {S : Type} (D : HOLLight.Carrier.{u}) (e : S ≃ D.val) (cmp : S → S → Bool) :
+    e.arrowCongr (e.arrowCongr Equiv.ulift.symm) cmp = HOLLight.Carrier.eq D ↔
+      ∀ x y, cmp x y = true ↔ x = y :=
+  Proofs.comparator_iff D e cmp
+
 section
 variable {X : Type} {sig : HOLLight.Signature} {Γ : List HOLLight.Ty}
   {N : HOLLight.Model.{u} sig} {ρ : HOLLight.TypeValuation.{u}}
@@ -48,7 +55,7 @@ theorem eqConst_iff (cmp : Val δ a → Val δ a → Bool) :
       (Lem.ToHOL.ty l.types (.arr a (.arr a .bool))) (e.encode ρ _ h cmp) ↔
       ∀ x y, cmp x y = true ↔ x = y :=
   ((HOLLight.Shallow.Quote.eqConst (Lem.ToHOL.wellFormed (covers_arr.mp h).1)).eval_iff
-    N ρ ν η _).trans (Proofs.comparator_iff _ (e.encode ρ _ (covers_arr.mp h).1) cmp)
+    N ρ ν η _).trans (comparator_iff _ (e.encode ρ _ (covers_arr.mp h).1) cmp)
 
 /-- The law belongs to the selected dictionary at this use.
 The class compiler supplies the corresponding Core value. -/

@@ -94,6 +94,16 @@ theorem shallow_eq {r inputs path} {b : DevelopmentWith r D inputs}
   have eq := Option.some.inj (u.found.symm.trans ((congrArg b.world.lookup key).trans found))
   cases eq_of_heq (Sigma.mk.inj eq).2; exact law _
 
+/-- An equation on a closed export also suffices for preservation and
+observation, even if the function was defined by an ordinary source body. -/
+theorem realized_iff {r inputs path} {b : DevelopmentWith r D inputs}
+    (u : Shallow.Value b path e.scheme) (key : u.key = e.key) :
+    e.Realized b.world.frame ↔ u.apply Fin.elim0 = e.value := by
+  refine ⟨shallow_eq u key, fun h => ⟨b.files.extension.types_eq, u.symbol, ?_, fun δ => ?_⟩⟩
+  · exact (congrArg b.world.lookup key.symm).trans u.found
+  · cases show δ = Fin.elim0 from funext fun i => i.elim0
+    exact h
+
 variable {v : Frame} (hd : v.types = D) (c : v.frag.Const e.scheme)
   (test : Term v.frag Fin.elim0 (.arr e.ty .bool))
 

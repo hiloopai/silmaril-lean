@@ -95,6 +95,22 @@ to distinguish the two outcomes. The [pinned HOL4 printer](lem-structural.md#two
 resolves `$THE` to an option eliminator with a different scheme.
 Its spelling alone cannot realize the source operation.
 
+For a shallow value at the description scheme, `Linked.description_value`
+also takes proof that the public name resolves to the canonical key.
+It returns a layout on the prepared table and a `DescriptionEquation`
+for that value. Both [target theorems][description-targets] use this
+same equation, even for an export looked up after a continuation.
+
+- `DescriptionEquation.hol4` instantiates the argument at the full
+  target carrier and compares the decoded option with a typed
+  [lifted-choice term][hol-choice]. The equation allows arbitrary target
+  constructors. The HOL4 specification itself requires injectivity of
+  Some and disjointness from None.
+- `DescriptionEquation.isabelle` takes an injection into the target
+  carrier and a typed operand denoting a predicate. It must agree on
+  the image and have no witnesses outside it. The checked optional
+  description then evaluates to the embedded source result.
+
 ### Sets and maps
 
 `Standard.fullCollections target off` enables the
@@ -403,3 +419,5 @@ operation cannot use this replay method.
 [collections]: ../../../Silmaril/Logic/Lem/Library/Collections/Catalog/Logical.lean
 [coverage]: ../../../tests/lem/coverage.py
 [replay]: ../../../tests/lem/standard/Logical.lean
+[description-targets]: ../../../Silmaril/Logic/Lem/Standard/Description.lean
+[hol-choice]: ../../../Silmaril/Logic/Lem/Library/Structural/Description/HOL4/Thms.lean

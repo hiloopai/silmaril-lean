@@ -32,6 +32,13 @@ Proof
   simp [SUB_def, EL_APPEND_EQN]
 QED
 
+Theorem replicated_byte:
+  (!n c. LENGTH (REPLICATE n (c:char)) = n) /\
+  (!n c i. i < n ==> SUB (REPLICATE n c, i) = c)
+Proof
+  simp [SUB_def, rich_listTheory.LENGTH_REPLICATE, rich_listTheory.EL_REPLICATE]
+QED
+
 Theorem comparisons:
   !x y. instance_Basic_classes_Ord_string_dict.compare_method x y = EQUAL /\
     ~stringLess x y /\ stringLessEq x y
@@ -172,6 +179,7 @@ val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
   then () else raise Fail "unexpected free name, hypothesis or oracle")
-  [byte_codes, empty_separator, concat_boundary, byte_offset, comparisons, decimal_helper, decimal_helpers, decimal_printed,
+  [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
+   decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
    quote_bytes, display_list, display_set, display_relation, migration_option, migration_list]

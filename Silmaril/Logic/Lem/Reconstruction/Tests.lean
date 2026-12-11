@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Reconstruction.Standard
+import Silmaril.Logic.Lem.Reconstruction.Meaning.Examples
 import Silmaril.Logic.Lem.Reconstruction.Examples.Thms
 import all Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Standard.Carriers
@@ -54,6 +54,10 @@ run_elab do
       ``Batch.erase_recover, ``recover_build, ``Batch.ordered, ``Batch.recover_append, ``Batch.link_append,
       ``Chain.cut, ``Matrix.sentence_map, ``link_code, ``link_files, ``Batch.link_recover, ``goal_sentence, ``goal_holds, ``Batch.goal_origin,
       ``Batch.goal_targets, ``Batch.continues, ``parsed_link, ``parsed_after, ``Examples.typed_iff,
+      ``Batch.standard_eq, ``linkSources_meaning, ``linkAfter_meaning, ``ordinary_value, ``Batch.source_value,
+      ``Batch.source_claim, ``obligation_targets, ``Meaning.Examples.schedule, ``Meaning.Examples.continues,
+      ``Meaning.Examples.exact_result, ``Meaning.Examples.order, ``Meaning.Examples.equation,
+      ``Meaning.Examples.projected, ``Meaning.Examples.invalid,
       ``Examples.wrong, ``Examples.linked, ``Examples.runs, ``displayed] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

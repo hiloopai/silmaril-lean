@@ -28,6 +28,17 @@ theorem goal_holds {v} (q : Obligation v) (M : Core.Interpretation v.frag) :
 
 /-- The pinned model still quantifies over all type arguments and local
 values of a schema. Target entailment is in the two induced institutions. -/
+theorem obligation_targets {r D fs} (a : DevelopmentWith r D fs) (q : Obligation a.world) :
+    let S := Development.adapted a
+    (∀ V, ((Development.hol4 V).I.obj S).Entails ∅ (HOL4.FromLem.Family.sentence V q.sentence) ↔
+      q.body.sentence.holds (Development.runtime q.origin)) ∧
+    ((Development.isabelle.I.obj S).Entails ∅ (ToIsabelle.translate q.sentence) ↔
+      q.body.sentence.holds (Development.runtime q.origin)) := by
+  have sat := (Development.adapted_sentence a q.sentence).trans (Development.obligation_origin q)
+  exact ⟨fun V => Set.image_empty _ ▸ (Development.hol4_entails _ ∅ _ V).symm.trans sat,
+    Set.image_empty _ ▸ (Development.isabelle_entails _ ∅ _).symm.trans sat⟩
+
+/-- Every projected goal has an original obligation with these semantics. -/
 theorem Batch.goal_targets {r D fs} (b : Batch [] (World.start r D)) (h : b.Typed r.target fs)
     {g} (mem : g ∈ (b.link h).goals) :
     let S := Development.adapted (b.recover h)
@@ -37,9 +48,7 @@ theorem Batch.goal_targets {r D fs} (b : Batch [] (World.start r D)) (h : b.Type
       ((Development.isabelle.I.obj S).Entails ∅ (ToIsabelle.translate q.sentence) ↔
         q.body.sentence.holds (Development.runtime q.origin)) := by
   obtain ⟨q, inList, eq, sent⟩ := b.goal_origin h mem
-  have sat := (Development.adapted_sentence (b.recover h) q.sentence).trans (Development.obligation_origin q)
-  exact ⟨q, inList, eq, sent, fun V => Set.image_empty _ ▸ (Development.hol4_entails _ ∅ _ V).symm.trans sat,
-    Set.image_empty _ ▸ (Development.isabelle_entails _ ∅ _).symm.trans sat⟩
+  exact ⟨q, inList, eq, sent, obligation_targets (b.recover h) q⟩
 
 /-- For a checked adapter policy the linked institution with pinned imports
 has a bijective reduct, preserving earlier named claims. -/
@@ -69,7 +78,8 @@ theorem parsed_after {t ss more} {d : Standard.Linked t ss} {next : Standard.Lin
       ∃ (b : Batch d.development.exports d.development.world) (hb : b.Typed d.prepared.rules.target fs)
         (parsed : parseSources (ss ++ more) = .ok (d.source.inputs ++ fs)),
         next = ⟨d.prepared, _, parsed, ((eraseBuild d.development).append b).recover
-          (Batch.typed_append _ b (build_typed d.development) hb)⟩ :=
-  Proofs.after ok
+          (Batch.typed_append _ b (build_typed d.development) hb)⟩ := by
+  obtain ⟨fs, hf, b, hb, parsed, _, eq⟩ := Proofs.after ok
+  exact ⟨fs, hf, b, hb, parsed, eq⟩
 
 end Silmaril.Logic.Lem.Reconstruction

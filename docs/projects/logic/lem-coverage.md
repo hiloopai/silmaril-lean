@@ -74,12 +74,42 @@ typed development at any file boundary. `Chain.typed_append_iff`
 requires the suffix to start at the prefix's exact exports and world.
 `Batch.link_recover` proves that [renaming the erased bodies][recon-link]
 computes the linker's symbol map and **all** its obligations in order.
-[`Batch.source_iff`][recon-src] adds successful lexing and the mixed
-declaration grammar on each input in its original position.
+[`Batch.source_iff`][recon-src] requires the character grammar
+and the mixed declaration grammar through EOF for each named input in
+its original position. Locations count UTF-8 bytes over Lean strings.
 [`parsed_after`][recon-std] decomposes successful `Standard.linkAfter`
 calls. `goal_holds` gives satisfaction under reduct for any interpretation.
 `Batch.goal_targets` relates validity in the induced HOL4 and Isabelle
 institutions to the original universally closed goal in the pinned runtime.
+
+Import [`Silmaril.Logic.Lem.Reconstruction.Meaning.Thms`][recon-meaning]
+for the complete source interface.
+
+- Given a prepared policy, `List.Forall₂ FileGrammar ss fs` and
+  `b.Typed p.rules.target fs`, `b.standard p hf hb` recovers a
+  `Standard.Linked`. Use `Batch.standard_eq` to identify it with a
+  computed result by comparing erased candidates.
+- `linkSources_meaning` takes a successful run with any profile. It
+  recovers preparation, the priority schedule, the exact result and its
+  ordered projection. `linkAfter_meaning` gives the grammatical and
+  independently typed suffix, its schedule over the prefix registry,
+  composition of the symbol maps and goals, and bijective model reduct.
+  This uses one fixed plan. A fresh link of the concatenated inputs
+  could choose another plan or schedule.
+- `Batch.source_value` takes a selected plain binding, its extracted
+  RHS and a public path resolving to its canonical key. An ordinary
+  definition yields a successful native lookup and an evaluation equation
+  at every type assignment. Installer cases carry the separate `Adapted`
+  judgment. `ordinary_value` takes direct evidence of a definition.
+- `Batch.source_claim` takes a selected claim in the original files,
+  including nested blocks. It locates that obligation and its closed
+  projection and identifies both target entailments with runtime truth
+  at the declaration. These are the induced models of one development.
+
+[The three-file example][meaning-ex] supplies a relay before its
+dependency, resumes with a client and recovers the same linked object.
+It proves the polymorphic equation through a module alias and refutes
+the client's projected assertion in the induced Isabelle institution.
 
 [The import proof][recon-ex] constructs both files independently, forces
 the exact reference for `Dep.flag` and identifies the computed
@@ -287,7 +317,7 @@ give the same result.
 | §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. `Covers` suffices to discard fallback. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend exhaustiveness and justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
-| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`run_iff`][search] characterizes successful search. `Linked.relations` requires an active source occurrence. | Extend [mode scheduling](lem-indreln.md) to bind outputs of premises and justify termination and generated witnesses. A search timeout gives no refutation. |
+| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.run_iff`][search] characterizes witnesses after binding same-block outputs. `bounded_total` checks a height for every valuation at a mask. `Linked.relations` requires an active source occurrence. | Extend [scheduling](lem-indreln.md#binding-premise-outputs) to constructor and equality patterns and external calls. The [Peano mode](lem-indreln.md#peano-mode-and-pinned-comparison) starts at typed blocks. Timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) compare canonical values and claims after independently re-linking emitted or edited Lem. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Extend refactoring checks to fresh carriers, primitive imports and families. |
 
 ## Which models and which proofs?
@@ -412,7 +442,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [partial]: ../../../Silmaril/Logic/Lem/Recursion/Partial/Thms.lean
 [rec]: ../../../Silmaril/Logic/Lem/Development/Recursive/Thms.lean
 [rel]: ../../../Silmaril/Logic/Lem/Indreln/Ground/Thms.lean
-[search]: ../../../Silmaril/Logic/Lem/Indreln/Generation/Search/Thms.lean
+[search]: ../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Thms.lean
 [inline]: ../../../Silmaril/Logic/Lem/Directives/Inline/Thms.lean
 [shallow]: ../../../Silmaril/Logic/Lem/Shallow/Thms.lean
 [sentence]: ../../../Silmaril/Logic/Lem/Core/Institution/Defs.lean
@@ -452,3 +482,5 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [recon-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Examples/Thms.lean
 [recon-test]: ../../../Silmaril/Logic/Lem/Reconstruction/Tests.lean
 [recon-src]: ../../../Silmaril/Logic/Lem/Reconstruction/Source/Thms.lean
+[recon-meaning]: ../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Thms.lean
+[meaning-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Examples.lean
