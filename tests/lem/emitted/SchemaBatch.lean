@@ -76,8 +76,24 @@ theorem schemas_sat : ∀ xs ∈ schemas, ∃ l : Law, xs = l.fields isabellePro
   obtain ⟨l, _, rfl⟩ := List.mem_map.mp hit
   exact ⟨l, rfl, law_iff l, law_sat l⟩
 
+private def changed (a b : String) :=
+  schemas.map (fun row => row.map (fun x => if x == a then b else x))
+
+-- The result type on the right clause of map and bind is independent.
+private theorem rejectsTiedTypes :
+    (changed "3" "1" == Law.all.map (Law.fields isabelleProfile)) = false := by lem_rfl
+
+-- Keep the full types but replace the imported option function.
+private theorem rejectsOtherName :
+    (changed (if isabelleProfile then "bind" else "OPTION_BIND") "other" ==
+      Law.all.map (Law.fields isabelleProfile)) = false := by lem_rfl
+
+private theorem rejectsOtherProfile :
+    (schemas == Law.all.map (Law.fields (!isabelleProfile))) = false := by lem_rfl
+
 run_elab do
-  for thm in [``schemaFields, ``schemaKeys, ``schemaModel_eq, ``schemaLookup, ``schema_iff, ``schemas_sat] do
+  for thm in [``schemaFields, ``schemaKeys, ``schemaModel_eq, ``schemaLookup, ``schema_iff, ``schemas_sat,
+      ``rejectsTiedTypes, ``rejectsOtherName, ``rejectsOtherProfile] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {thm}"
