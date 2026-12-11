@@ -444,7 +444,9 @@ reading the frozen descriptor.
 The [name laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Thms.lean)
 give the exact rule for each spelling. `overlay_slots` takes the class
 key, nominal head and type binding together from the incoming
-namespace whenever it supplies any of them. `qualified_slots` keeps
+namespace whenever it supplies any of them. It specializes
+[`Namespace.overlay_typeSlots`](../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean)
+to class lookup. `qualified_slots` keeps
 qualified lookups intact when the first module name is unchanged.
 `installed_slots` identifies both visible and exported bindings of a
 class. `lookupClass_iff` requires a reachable module, its reservation

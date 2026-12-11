@@ -9,6 +9,14 @@ meta import Silmaril.Logic.Lem.Standard.Defs
 namespace Silmaril.Logic.Lem.Classes.Adapter.Names.Tests
 open Elaboration
 
+-- The two type lookups alone would incorrectly keep the nominal.
+example (c : Core.TypeCtor) :
+    let ns := Namespace.table [] [] [] { types := [("C", c)] }
+    let m := Namespace.table [] [] [] { typeReservations := [("C", ["M", "C"])] }
+    m.typeAt ["C"] = none ∧ m.typeBindingAt ["C"] = none ∧
+      ns.typeAt ["C"] = some c ∧ (ns.overlay m).typeAt ["C"] = none :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 private def base := ("base.lem", "
 class (C 'a) val c : 'a -> bool end
 ")
