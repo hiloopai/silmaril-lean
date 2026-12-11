@@ -37,7 +37,7 @@ theorem view_fresh {w s fuel x e} (old : w.lookup x = none) (new : (view d w s k
     ∃ f : Foreign d s x, e.1 = f.sig.scheme :=
   Proofs.fresh old new
 
-/-- The original visible tables align independently of the final ones. -/
+/-- The two preceding instance tables align independently of the final ones. -/
 theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i k l rhs) :
     Nonempty (Factories.Table p.val.1.anchor.world p.val.2.anchor.world p.val.1.instances) := by
   obtain ⟨xs, hx⟩ := p.val.1.typed.1

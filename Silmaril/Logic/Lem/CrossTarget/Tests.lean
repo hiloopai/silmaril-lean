@@ -155,7 +155,7 @@ private def orders : List (Sources × Bool × Bool) :=
   match Examples.hiddenSources with
   | [b, l, c, r] =>
     let both := (c.1, c.2.replace "import Left" "import Left Right")
-    [([b, l, c, r], true, false), ([b, l, r, c], true, false),
+    [([b, l, c, r], true, false), ([b, l, r, c], false, false),
      ([b, r, l, c], true, true), ([b, l, r, both], false, false)]
   | _ => []
 
@@ -304,7 +304,10 @@ private def checkOrder (ss : Sources) (early late : Bool) : Bool := Id.run do
     | .ok _ => early == late
     | .error e => early != late && e.span.start.file == "client.lem" &&
         e.message.contains "HOL4" && e.message.contains "final instance table"
-  return checked && observations d.hol == [(["Client", "test"], early)] &&
+  let names := ss.map Prod.fst
+  return d.hol.development.order.map (·.filename) == names &&
+    d.isa.development.order.map (·.filename) == names &&
+    checked && observations d.hol == [(["Client", "test"], early)] &&
     observations d.isa == observations d.hol && h.boolean? == some late && i.boolean? == some late &&
     h.check.isOk == (early == late) && i.check.isOk == (early == late)
 
