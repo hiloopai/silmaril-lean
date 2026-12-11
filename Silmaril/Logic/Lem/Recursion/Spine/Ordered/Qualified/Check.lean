@@ -78,7 +78,7 @@ def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w
           let req : Classes.Requirement sig.params.length := ⟨r.cls, i⟩
           if ok : domain? sig.result g.arg = some (.param i) ∧
               domain? sig.result j = some (.list (.prod (.param i) v)) ∧
-              g.signature info.context = some (scheme (n := 1) ⟨r.cls, 0⟩ (.arr (.param 0) (.arr (.param 0) .bool))) ∧
+              g.signature info.context = some (keySignature r.cls) ∧
               (scheme req sig.result).Valid then
             let slot : Slot w.frame s src sig.params sig.result :=
               ⟨m, req, .keyed g j v fresh.1 fresh.2 cert hk ok.1 ok.2.1 ok.2.2.1, ok.2.2.2⟩

@@ -1118,3 +1118,33 @@ equality of the selected method as necessary and sufficient for
 ordinary difference on all inputs. The explicit equality inline with
 the full predicate interpretation supplies this law. Without the
 inline, the first method in the actual dictionary determines removals.
+
+### Comparing keys in a list of pairs
+
+The [OCaml Light lookup](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L891-L895)
+has no annotations. The pinned compiler quantifies the payload
+before the key. The common linker numbers variables by their first
+occurrence in the arrow, giving the equivalent scheme
+`forall 'k 'v. Eq 'k => 'k -> list ('k * 'v) -> maybe 'v`.
+
+For a single structured cons head, `Recursion.Spine.Infer.propose`
+can use the shared pattern constraints alongside the empty arm,
+the cons arm and one monotype for recursive calls. The resulting
+scheme must still have unambiguous grouping. `Qualified.KeyTest`
+identifies a formal, a distinct list formal and the first field of
+the original binary pair. `Basis.keyed` checks their types against
+the frozen comparison and places its one requirement on the key's
+parameter in the caller. The right-hand side keeps its written
+operand order. The rule requires a Boolean comparison polymorphic
+in one argument type. More general overloaded guards can require
+an explicit signature.
+
+[The linked lookup theorems](../../../Silmaril/Logic/Lem/Classes/Adapter/Assoc/Thms.lean)
+check the qualified scheme and the grouping at arbitrary type
+arguments. The two exports of the allocated Maybe family determine
+an equivalence with Option. `Assoc.value`, `first_hit` and
+`nothing_iff` use the actual selected method, even if it is
+asymmetric or accepts several distinct keys. `structural` equates
+the linked result to ordinary lookup when the explicit inline
+selects structural equality and the Lean key carrier has decidable
+equality. The kernel example imports only the relevant declarations.
