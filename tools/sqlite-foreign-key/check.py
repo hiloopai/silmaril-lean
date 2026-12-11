@@ -620,6 +620,50 @@ def boundaries(default):
         assert value(db, "SELECT count(*) FROM t") == 0
 
 
+def siblings(default, fixture):
+    """Compare both clause orders to the filters in sibling_cascade_exact."""
+    assert [case["id"] for case in fixture["cases"]] == [1, 3, 99]
+    for order, recursive, depth, case in product(
+            [("a,b", "b,a"), ("b,a", "a,b")], [0, 1], [0, 1], fixture["cases"]):
+        with database(default) as db:
+            db.execute(f"PRAGMA recursive_triggers={recursive}")
+            assert value(db, "PRAGMA recursive_triggers") == recursive
+            db.execute("CREATE TABLE p(a INTEGER,b INTEGER,UNIQUE(a,b)) STRICT")
+            clauses = ",".join(f"FOREIGN KEY(x,y) REFERENCES p({key}) ON DELETE CASCADE"
+                               for key in order)
+            db.execute(f"CREATE TABLE c(x INTEGER,y INTEGER,{clauses}) STRICT")
+            # Diagnostic IDs reverse the clauses. Identify each edge by its paired columns.
+            listed = sorted(row[:7] for row in db.execute("PRAGMA foreign_key_list(c)"))
+            assert listed == [(i, j, "p", "xy"[j], col, "NO ACTION", "CASCADE")
+                              for i, key in enumerate(reversed(order))
+                              for j, col in enumerate(key.split(","))]
+            db.executemany("INSERT INTO p(rowid,a,b) VALUES(?,?,?)", fixture["p"])
+            db.executemany("INSERT INTO c(rowid,x,y) VALUES(?,?,?)", fixture["c"])
+            assert not list(db.execute("PRAGMA foreign_key_check"))
+            db.execute("BEGIN")
+            assert value(db, "PRAGMA defer_foreign_keys") == 0
+            db.setlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH, depth)
+            assert db.getlimit(sqlite3.SQLITE_LIMIT_TRIGGER_DEPTH) == depth
+            sql = f"DELETE FROM p WHERE rowid={case['id']}"
+            if depth == 0:
+                for probe in ("EXPLAIN " + sql, sql):
+                    assert not succeeds(db, probe, "triggers nested too deep")
+                db.execute("ROLLBACK")
+                continue
+            before = db.total_changes
+            db.execute(sql)
+            assert db.in_transaction
+            # total_changes includes FK actions. A shared hit contributes once.
+            assert db.total_changes - before == sum(
+                len(fixture[t]) - len(case[t]) for t in ("p", "c"))
+            for table in ("p", "c"):
+                actual = list(db.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid"))
+                assert actual == sorted(map(tuple, case[table])), (order, case, table, actual)
+            assert not list(db.execute("PRAGMA foreign_key_check"))
+            db.execute("COMMIT")
+            assert not db.in_transaction
+
+
 def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
@@ -639,6 +683,8 @@ def main():
     observed = list(statements(default))
     assert observed == vectors["statements"], (observed, vectors["statements"])
     print(f"default={default}: {len(observed)} three-edge statement gates agree")
+    siblings(default, vectors["siblings"])
+    print(f"default={default}: 12 sibling cascades agree and 12 depth controls passed")
 
 
 if __name__ == "__main__":
