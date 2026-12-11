@@ -9,7 +9,7 @@ import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Reals.Source
 namespace Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals
 open Core Standard.VerifiedTargets
 
-variable {t ss} (d : Standard.Linked t ss) (bs : Bindings d)
+variable {t ss} (d : Standard.Linked t ss) (bs : Inputs d)
 
 /-- Retain the primitives with installation equations. In particular,
 expand the source fraction, predecessor and integer square root bodies. -/
