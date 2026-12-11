@@ -1,5 +1,8 @@
 module
 
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
+
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
@@ -163,13 +166,27 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
       for n in ["in_univ_0", "in_univ_1"] do
         certify b (literal .universal ["Set_extra", n])
 
+open Client.Schemas in
+private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok d) : IO Unit := do
+  let certify := Maps.check d linked
+  for q in d.development.obligations do
+    let [owner, name] := q.key | continue
+    unless owner == "Map" || owner == "Map_extra" do continue
+    let some c := certify q.key | throw (IO.userError s!"no certificate for {q.key}")
+    let negative := owner == "Map" && ["all_0", "all_2", "any_1", "any_3"].contains name
+    unless c.result != negative && (matches? _ c.goal.claim.sentence q.sentence).isSome do
+      throw (IO.userError s!"unexpected sentence or result for {q.key}")
+    IO.println s!"  {if c.result then "proved" else "refuted"} {q.key}"
+
 private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : Bool) : IO Unit := do
-  let result := link t ss
-  let .ok d := result | requireOK (result.map fun _ => ())
-  if slice then mutations ss t
-  checked d.development root slice
-  if !slice && root != "Set_helpers" then
-    setLaws d.development (Component.refl _) (Client.Schemas.standard d) (root == "Set_extra")
+  match h : link t ss with
+  | .error e => requireOK (.error e)
+  | .ok d =>
+    if slice then mutations ss t
+    checked d.development root slice
+    if !slice && root != "Set_helpers" then
+      setLaws d.development (Component.refl _) (Client.Schemas.standard d) (root == "Set_extra")
+    if root == "Map" || root == "Map_extra" then mapLaws d h
 
 /-- Use the empty-list counterexample for this replay only. The link
 does not evaluate the supplied function. -/
