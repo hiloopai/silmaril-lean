@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
 /-! # Qualified declarations with premises checked by the enclosing policy -/
 
@@ -160,6 +161,15 @@ def literalSymbol {w : World} {ns : Namespace} (go : CheckChildren w ns) (e : Su
   let ⟨r, _⟩ ← Elaboration.Synth.monoRef t
   return ⟨r.scheme, .plain r.sym⟩
 
+/-- Only the inferred plain scheme and requirements cross back to the
+checker of the original binding. -/
+def inferGroups {F : Fragment} (B : Backend F) (widths : List Nat)
+    (expr : Inference.Expr (source F) 0) : Option Qualified := do
+  let ⟨sig, t⟩ ← Inference.generalize expr
+  let needs ← B.requirements t
+  let ty ← regroup widths sig.body
+  return ⟨⟨sig.arity, ty⟩, needs.eraseDups⟩
+
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified := do
@@ -167,13 +177,20 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     | .lambda args b => (args, b)
     | _ => ([], rhs)
   let groups ← ps.mapM formalGroup
-  let expr ← Elaboration.literalProposal (hintWorld w ctx) ns atom fuel []
-    (Elaboration.curry groups.flatten body)
+  let input := Elaboration.curry groups.flatten body
+  let widths := groups.map List.length
+  let v := hintWorld w ctx
   let rs ← load w ctx.factories
-  let ⟨sig, t⟩ ← Inference.generalize expr
-  let needs ← (Backend.mk w.data rs.val fuel).requirements t
-  let ty ← regroup (groups.map List.length) sig.body
-  return ⟨⟨sig.arity, ty⟩, needs.eraseDups⟩
+  let B := Backend.mk w.data rs.val fuel
+  if let some expr := Elaboration.literalProposal v ns atom fuel [] input then
+    inferGroups B widths expr
+  else
+    -- Keep anonymous predicate constraints outside the executable
+    -- fragment, just as in a claim matrix. They require no dictionary.
+    let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
+    let expr ← Elaboration.proposalTree v ns (Symbol.map lift) atom
+      (fun _ => some (.plain (.inr ([], none)))) fuel [] input
+    inferGroups (B.map lift) widths expr
 
 def propose (w : World) (ctx : Context) (ns : Namespace) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified :=
