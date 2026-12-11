@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Grouped
+public import Silmaril.Logic.Lem.Classes.Adapter.Structured.Keys
 public import Silmaril.Logic.Lem.Elaboration.Shape.Instance.Thms
 public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
 
@@ -12,8 +13,8 @@ open Core
 open Elaboration (Namespace)
 variable {n : Nat} {s : Scheme}
 
-/-- Only original flat tuple formals may determine an otherwise
-ambiguous inferred domain. Every component must be unambiguous. -/
+/-- An ambiguous inferred domain needs a key from the original
+formal. The familiar flat case has unambiguous components. -/
 inductive Formals : List Surface.Pattern → Ty n → Ty n → Prop where
   | clear {ps a} : TupleShape.clear a → Formals ps a a
   | pass {p ps a b t} : ¬TupleShape.clear (.arr a b) → TupleShape.clear a → Formals ps b t →
@@ -21,6 +22,8 @@ inductive Formals : List Surface.Pattern → Ty n → Ty n → Prop where
   | tuple {p ps xs a b t} : ¬TupleShape.clear (.arr a b) → ¬TupleShape.clear a → formalGroup p = some xs → 2 ≤ xs.length →
       (Grouping.components a).length = xs.length → (Grouping.components a).all TupleShape.clear →
       Formals ps b t → Formals (p :: ps) (.arr a b) (.arr (Grouping.tuple (Grouping.components a)) t)
+  | structured {p ps a b t} (k : TupleShape.Key a) : Structured.Written p k.val →
+      Formals ps b t → Formals (p :: ps) (.arr a b) (.arr k.val t)
 
 def formalKeys (ps : List Surface.Pattern) (a : Ty n) : Option {t // Formals ps a t} :=
   if h : TupleShape.clear a then some ⟨a, .clear h⟩
@@ -29,7 +32,11 @@ def formalKeys (ps : List Surface.Pattern) (a : Ty n) : Option {t // Formals ps 
       let ⟨t, ht⟩ ← formalKeys rest b
       if hd : TupleShape.clear a then return ⟨.arr a t, .pass h hd ht⟩
       else match hp : formalGroup p with
-        | none => none
+        | none => do
+          let ⟨k, hk⟩ ← Structured.domain (p.span.stop.offset + 1) p a
+          if ok : TupleShape.Valid k ∧ TupleShape.lower k = a then
+            return ⟨.arr k t, .structured ⟨k, ok⟩ hk ht⟩
+          else none
         | some xs =>
           let ds := Grouping.components a
           if ok : 2 ≤ xs.length ∧ ds.length = xs.length ∧ ds.all TupleShape.clear then

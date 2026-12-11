@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Thms
+import Silmaril.Logic.Lem.Numeric.Shallow.Forward
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Defs
 meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
@@ -50,6 +51,15 @@ assert no : read (mk [|true|] [|true;false|])"
 is distinct from successful installation with no assertions. -/
 public def cases : List (String × List (String × String) × Bool × Option (List Bool)) :=
   [("basic", use basic "let mk x = (F (E x) : t4 ''n)", true, some []),
+   ("bareE", use basic "let mk = E", true, some []),
+   ("etaE", use basic "let mk x = E x", true, some []),
+   ("bareF", use basic "let mk = F", true, some []),
+   ("etaF", use basic "let mk x = F x", true, some []),
+   ("alias", use ("module N = struct " ++ basic ++ " end")
+     "module Q = Nodes.N include Q module R = struct let one = Q.E end let mk x = R.one x", true, some []),
+   ("chain", use independent "let pass x = (keep x) let mk x = fun y -> pass (x) y", true, some []),
+   ("overapply", use basic "let mk x y = E x y", false, none),
+   ("bareNested", use basic "let mk x = F (E x)", false, none),
    ("lists", inputs nodes ++ inputs client, true, some []),
    ("phantom", use payload forwarded, true, some [true, false]),
    ("conditional", use payload (wrap ++ "
@@ -83,9 +93,9 @@ let payload x = Tag x") wrap, true, none),
 val payload : forall 'a ''w. ''w >= 1 => vector 'a ''w -> tag ''w 'a
 let payload x = Tag x") wrap, true, none),
    ("split", use "let keep (v : vector bool (''w + (2 * ''p))) = v"
-     "let mk x : vector bool (''n + (2 * ''k)) = keep x", true, none),
+     "let mk x : vector bool (''n + (2 * ''k)) = keep x", true, some []),
    ("extra", use "let keep (v : vector bool ''w) (a : 'a) = v"
-     "let mk x y : vector bool ''n = keep x y", true, none),
+     "let mk x y : vector bool ''n = keep x y", true, some []),
    ("sumField", use sum raw, true, some []),
    ("shiftField", use shift raw, true, some []),
    ("sum", use sum wrap, false, some []),
@@ -154,5 +164,51 @@ private def widths (t : Surface.Target) : Bool := Id.run do
   return true
 
 #guard [Surface.Target.hol, .isabelle].all widths
+
+-- An include reexports the very same canonical key. Each subsequent
+-- definition receives a fresh one. No type reveals the chosen position.
+private def forwarding (t : Surface.Target) : Bool := Id.run do
+  let lib := "val nth [`at`] : forall ''i 'a ''w. ''w >= ''i + 1 => vector 'a ''w -> 'a
+let nth xs = xs.[''i]"
+  let mid := "include import Nodes let pick xs = at xs"
+  let client := "import View module V = View let same = V.at let mk v = V.pick v"
+  let .ok d := Standard.linkSources t [("nodes.lem", lib), ("view.lem", mid), ("client.lem", client)]
+    | return false
+  let w := d.development.world
+  let some f := w.familyAt ["Nodes", "nth"] | return false
+  for k in [["View", "pick"], ["Client", "same"], ["Client", "mk"]] do
+    let some g := w.familyAt k | return false
+    unless (w.lookup k).isNone && decide (g.profile = f.profile) do return false
+  let a := Core.Ty.arr (Vector.vec .bool 2) .bool
+  let get := fun i => d.specialize name [i, 2] [.bool] a
+  let .ok first := get 0 | return false
+  let .ok second := get 1 | return false
+  let hd := d.development.files.extension.types_eq.trans d.prepared.vectors.symm
+  let _ := Vector.types d.prepared.types
+  let xs := fun i : Fin 2 => i.val == 1
+  return !(first.term.value (w.runtimeAt hd) Fin.elim0 xs) &&
+    second.term.value (w.runtimeAt hd) Fin.elim0 xs && !(get 2).isOk &&
+    !(d.specialize name [0, 1] [.bool] a).isOk
+
+#guard [Surface.Target.hol, .isabelle].all forwarding
+
+private def shadows (t : Surface.Target) : Bool := Id.run do
+  let base := "val head : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a let head v = v.[0]"
+  let .ok d := Standard.linkSources t (use base "let head = true let pass = head assert ok : pass")
+    | return false
+  unless (d.development.world.familyAt ["Client","pass"]).isNone &&
+    d.development.claims.map Elaboration.Claim.run == [true] do return false
+  for code in ["let Nodes = false let pass = Nodes.head", "let pass head = head head",
+      "let pass = head let bad = pass ([||] : vector bool 0)",
+      "val pass : forall 'a ''n. vector 'a ''n -> 'a let pass = head",
+      "val pass : vector bool 0 -> bool let pass = head"] do
+    if (Standard.linkSources t (use base code)).isOk then return false
+  let .ok fixed := Standard.linkSources t (use basic "val pass : vector bool 1 -> t3 1 let pass = E")
+    | return false
+  return (fixed.development.world.lookup ["Client", "pass"]).isSome &&
+    !(Standard.linkSources t (use basic "val pass : vector bool 1 -> t3 2 let pass = E")).isOk &&
+    !(Standard.linkSources t (use independent "let pass x x = keep x x")).isOk
+
+#guard [Surface.Target.hol, .isabelle].all shadows
 
 end Silmaril.Logic.Lem.Numeric.Indexed

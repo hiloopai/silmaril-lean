@@ -64,8 +64,14 @@ theorem Prefixes.law (f : Prefixes w)
 
 variable (p : Prepared .hol) {fs : List Surface.File}
 
+/-- Expression-only extensions retain the library equations. -/
+theorem importsOfDeclarations {r : Rules} (dev : DevelopmentWith r p.types fs)
+    (decl : r.declaration = (policy p).declaration)
+    (step : r.declarationStep = (policy p).declarationStep) : Schemas.Imports p dev :=
+  Proofs.imports p dev decl step
+
 theorem imports (dev : DevelopmentWith (policy p) p.types fs) : Schemas.Imports p dev :=
-  Proofs.imports p dev
+  importsOfDeclarations p dev rfl rfl
 
 variable {R : Rules} (dev : DevelopmentWith R p.types fs)
 

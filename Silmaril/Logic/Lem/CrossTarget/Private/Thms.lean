@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Check
+public import Silmaril.Logic.Lem.Classes.Adapter.History.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
@@ -30,6 +31,23 @@ theorem Body.foreignPreceded (a : Body d k l rhs) {x} (f : Foreign d a.scope x) 
     ⟨f.site.span, .spec f.site.name f.site.alias? f.site.spec⟩ ∈ prior a.scope ∧ f.rep ∈ prior a.scope :=
   Proofs.beforePrinter a f
 
+/-- Private symbols change lookup. They preserve the class component's
+entire history at the original installation. -/
+theorem view_inventory (d : Spine t ss) (w : World) (hr : w.rules = some d.policy)
+    (s : Scope) (k : Key) (fuel : Nat) (ns : Namespace) :
+    visible d (view d w s k fuel) hr ns = visible d w hr ns := rfl
+
+/-- Even a preceding registration outside the subject's lexical
+imports participates in the paired table. -/
+theorem visible_factories (d : Spine t ss) (w : World) (hr : w.rules = some d.policy) (ns : Namespace) :
+    (visible d w hr ns).context.factories = (d.classes.readNotes hr).filterMap Classes.Adapter.Note.registration? :=
+  Classes.Adapter.inventory_factories _ _
+
+theorem Pair.preceding {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i k l rhs) :
+    (h.classes.readNotes p.val.1.bodyRules).filterMap Classes.Adapter.Note.registration? =
+    (i.classes.readNotes p.val.2.bodyRules).filterMap Classes.Adapter.Note.registration? := by
+  simpa only [Body.instances, visible_factories] using p.property.2.2
+
 theorem view_hidden (d : Spine t ss) (w : World) (s : Scope) (k : Key) (fuel : Nat) :
     (view d w s k fuel).lookup k = none := by simp [view, World.batch, foreignNames, hide]
 
@@ -47,6 +65,18 @@ theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h 
 end Private
 
 namespace Spine
+
+theorem OtherPair.preceding {h : Spine .hol ss} {i : Spine .isabelle ss} {k l rhs} (p : OtherPair h i k l rhs) :
+    (h.classes.readNotes p.val.1.rules_eq).filterMap Classes.Adapter.Note.registration? =
+    (i.classes.readNotes p.val.2.rules_eq).filterMap Classes.Adapter.Note.registration? :=
+  (Classes.Adapter.inventory_factories _ _).symm.trans (p.instances.trans (Classes.Adapter.inventory_factories _ _))
+
+theorem OtherPair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} {k l rhs} (p : OtherPair h i k l rhs) :
+    Nonempty (Factories.Table p.val.1.site.before p.val.2.site.before p.val.1.info.context.factories) := by
+  obtain ⟨xs, hx⟩ := p.hol
+  obtain ⟨ys, hy⟩ := p.isa
+  exact Factories.aligned (xs := xs) (ys := ys) hx (by rw [p.instances]; exact hy)
+
 variable (h : Spine .hol ss) (i : Spine .isabelle ss)
 
 theorem inputs_eq : h.source.inputs = i.source.inputs :=

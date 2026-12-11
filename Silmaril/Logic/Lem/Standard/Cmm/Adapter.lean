@@ -66,6 +66,13 @@ def candidate (s : Scope) : Surface.DeclNode → Option Printer
 
 def rules : Rules where
   target := .hol
+  -- These printers have installed polymorphic primitives with no
+  -- hidden arguments. Only their unchanged schemes guide inference.
+  claimScheme _ _ _ k s :=
+    let _ := Library.Adapter.sameScheme
+    if [Directives.Cmm.Op.minimal, .countable].any (fun o => k == o.key && decide (s = o.scheme)) then
+      some ⟨s, fun _ => some []⟩
+    else none
   declaration w s d pub v :=
     ∃ o, Site s o d.val ∧ pub = o.publication ∧ v = w ∧ ∃ u : World, u.frame = w ∧ Nonempty (o.Evidence u)
 

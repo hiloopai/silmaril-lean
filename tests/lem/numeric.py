@@ -195,6 +195,9 @@ def check_indexed(src, work):
     cases = json.loads(run("lake", "env", "lean", "--stdin", input=INDEXED))
     schemes = {
         "basic": "forall ''n. (vector bool ''n) -> Nodes.t4 ''n",
+        "bareE": "forall ''a. (vector bool ''a) -> Nodes.t3 ''a",
+        "bareF": "forall ''a. (Nodes.t3 ''a) -> Nodes.t4 ''a",
+        "alias": "forall ''a. (vector bool ''a) -> Nodes.N.t3 ''a",
         "lists": "forall ''n 'a. (vector (list 'a) ''n) -> Nodes.pack 'a ''n",
         "phantom": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "sumField": "forall ''n ''p 'a. (Nodes.tag (''n + ''p) 'a) -> Nodes.pack 'a ''n ''p",
@@ -208,6 +211,8 @@ def check_indexed(src, work):
         "noResult": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> vector 'a ''i",
         "partial": "forall ''k ''n 'a 'b. (vector 'a ''k) -> (vector 'b ''n) -> vector 'a ''k",
     }
+    for tag in ("E", "F"):
+        schemes["eta" + tag] = schemes["bare" + tag]
     for name in ("nominal", "joint"):
         schemes[name + "Typed"] = schemes[name]
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
@@ -226,7 +231,7 @@ def check_indexed(src, work):
                 timeout=60, capture_output=True, text=True,
             )
             if not accepted:
-                size_error = name in ("sum", "shift", "clash", "sizeConflict")
+                size_error = name in ("sum", "shift", "clash", "sizeConflict", "bareNested")
                 error = "numeric expression mismatch" if size_error else "type mismatch"
                 error = "Type error: " + error
             else:
@@ -240,7 +245,7 @@ def check_indexed(src, work):
                 theory = (work / "Client.thy").read_text()
                 if "('a list),_)vector" not in theory or "Pack (Tag x)" not in theory:
                     raise SystemExit("pinned Isabelle application or erased width changed")
-    if differences != {"grouped", "hidden", "noRange", "split", "extra", "sum", "shift"}:
+    if differences != {"grouped", "hidden", "noRange", "sum", "shift"}:
         raise SystemExit(f"unexpected indexed acceptance differences {sorted(differences)}")
     print(f"{len(cases)} two-file indexed clients on both Standard targets, "
           f"{len(differences)} expected typing differences, both pinned printers checked")

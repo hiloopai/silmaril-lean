@@ -28,6 +28,12 @@ theorem Pattern.decode_eq_iff (p : Pattern n) (δ : Fin n → Core.Ty m)
     Pattern.decode δ ρ p = Pattern.decode δ τ p ↔ ∀ x ∈ p.vars, ρ x = τ x :=
   Proofs.decode_eq_iff δ ρ τ p
 
+/-- Quantifying all distinct variables of a closed type pattern loses
+no assignments and adds no new types. -/
+theorem Pattern.scheme_instances (p : Pattern 0) (a : Core.Ty m) :
+    (∃ args, p.scheme.body.subst args = a) ↔ ∃ ρ, Pattern.decode Fin.elim0 ρ p = a :=
+  Proofs.scheme_instances p a
+
 theorem Pattern.subst_rigid (a : Core.Ty n) (μ : Subst (@Head.arity n)) :
     (Pattern.encode Pattern.rigid a).subst μ = Pattern.encode Pattern.rigid a :=
   Proofs.subst_rigid μ a

@@ -1193,10 +1193,80 @@ hypotheses are the same as for list groups.
 The [Standard client][counttest] checks the actual datatype schema and
 uses the imported Boolean and natural `Count` methods, natural
 addition and trees constructed by parsed expressions. The results are
-2 and 15. Adding a constructor invalidates the certificate. The
-automatic linker still rejects a recursive declaration on this type,
-even with a termination directive. It lacks a translation of nominal
-patterns and calls to a guarded `Body` with evidence of descent.
+2 and 15. Adding a constructor invalidates the certificate.
+
+### Class-constrained binary folds
+
+The opt-in [`Nominal.Binary` adapter](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Adapter.lean)
+links the original [`classes2.lem`][bintree]. Use `Binary.adapter p`
+with a Standard plan or `Binary.extend p std base` with an existing
+adapter and its Standard inclusion. Both preserve the class notes
+needed by the later tree instance and the two product instances.
+The default Standard policy is unchanged.
+
+* [`Site`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Source.lean)
+  requires one function, one parameter and an exhaustive match on that
+  parameter. The first constructor holds the type parameter. The
+  second holds two children of the same nominal type. Both calls must
+  use their respective child binders in order. The registered schema,
+  lexical constructor keys and published schemes must match. Neither
+  operation may be captured by a pattern binder or the function name.
+* [`Signature` and `Methods`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Methods.lean)
+  infer one constraint from the resolved leaf method or check the full
+  previously declared class signature. Both operations use the ordinary
+  class expression judgment in the same scope. The combiner may be an
+  infix operator or an applied function. Result types must have
+  unambiguous tuple grouping. The adapter accepts neither arbitrary
+  recursive expressions nor additional constraints.
+* [`Tree.descent`, `equations` and `unique`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Thms.lean)
+  use the datatype realization. Both fields are children in
+  `Nominal.child_wf`. The datatype fold constructs the unique solution
+  for arbitrary leaf and combining operations. No termination directive
+  or algebraic law of the combiner is required.
+* [`Binary.check? inc cls b key`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Linked.lean)
+  recovers the selected source job in the final link, rechecks the
+  methods with the class notes preceding the definition and compares
+  the entire saved body. `Linked.targets std` proves both equations
+  using the registered datatype operators in the induced HOL and
+  Isabelle models. One HOL4 model realizes all ground instances under
+  library separation and injective naming.
+* [`Linked.sum? std`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Sum.lean)
+  additionally checks the leaf projection, the selected addition
+  dictionary and the saved scalar primitive. Success proves the sum
+  law for every supplied weight function and tree. The
+  [scope tests](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Tests.lean)
+  replace addition with the right projection. If selected before the
+  fold, it changes the tree results and fails the sum check. If
+  introduced after the fold, it changes only the later product results
+  and the original sum certificate is still recoverable.
+
+The [kernel fixture](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Thms.lean)
+keeps the complete original root and reduces the imports to four
+Num slices and a re-export. `Classes2.count_eq` identifies the resolved
+function with `Count.compute` for every type assignment and dictionary.
+[`Classes2.count_leaf`, `count_node` and `descent`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Named.lean)
+use the resolved `Leaf` and `Node` symbols in the same link. Change
+the first recursive call to use the parent and the pinned compiler
+still emits both scripts. The adapter refuses this change.
+`Classes2.no_parent_solution` proves the resulting two equations have
+no total solution when any leaf has positive weight.
+
+The [separate executable replay](../../../tests/lem/recursion/classes2.py)
+gets the 29-file closure from the pinned compiler, compares the syntax
+trees, checks the sum law under the [shared supplements](../../../tests/lem/standard/Supplements.lean)
+and appends a client. HOL4 and Isabelle selections and compiled OCaml
+return `[2, 15, 2, 15, 10, 9]` for two direct calls, two tree instances
+and the two product instances. The replay does not kernel-reduce the
+entire library or run either prover. The pinned HOL4 auxiliary script
+uses `cheat` to discharge termination. Isabelle emits
+`termination to_num_bintree by lexicographic_order`. Neither script
+supplies the Lean descent proof.
+
+```sh
+B=Silmaril.Logic.Lem.Recursion.Nominal.Binary
+make check CHECK_TARGETS="+$B.Classes2.Named +$B.Tests"
+PYTHONPATH=tests/lem python3 -B -m recursion.classes2
+```
 
 ### Recursive predicates under a linked traversal
 

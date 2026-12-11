@@ -57,6 +57,24 @@ private def observe (t : Surface.Target) : Elaboration.Check (List Bool) :=
    sample.replace "u.elems" "u.missing", sample.replace "| Two (b,_) -> b" ""].all fun src =>
     !(linkSources t [("sample.lem", src)]).isOk
 
+-- The unused second parameter stays polymorphic. Only the returned
+-- labels and the record projection constrain the element type.
+private def labels := "type event = <| flag : bool |>
+  let rows e x = let b = e.flag in [(\"hb\", b); (\"vse\", b)]
+  let entry = <| flag = true |>
+  let read rs = match rs with
+    _ :: (\"vse\", b) :: _ -> b | _ -> false end
+  assert hit : read (rows entry false)
+  assert useList : read (rows entry [true])
+  assert miss : read [(\"vse\", true); (\"hb\",true)]"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let run := fun src => (linkSources t [("trace.lem",src)]).map fun b =>
+    b.development.claims.map Elaboration.Claim.run
+  (run labels).toOption == some [true,true,false] &&
+    !(run (labels.replace "(\"hb\", b)" "(true, b)")).isOk &&
+    !(run (labels ++ "\nlet partialRow (e,x,_::(\"vse\",b)::_) = if e.flag then b else x")).isOk
+
 private def small := lem_files% ["p.lem" => "let gate (a,b) x =
   let f t = match t with true -> if a then b else false | false -> false end in
   f x
