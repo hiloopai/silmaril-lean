@@ -33,7 +33,7 @@ theorem spec {x a t} (hv : SymbolAt ts i "val") (hx : NameSyntax ts (i+1) x j)
       (.shift (sym := "BacktickString") b rfl (.shift (sym := "Rsquare") z rfl
         (.shift (sym := "Colon") c rfl ht)))))) rfl (by rw [extent_eq hr.1]; rfl)
 
-private theorem action {v} (h : ActionSyntax ts i v j) :
+theorem action {v} (h : ActionSyntax ts i v j) :
     Builds grammar ts ["open_import"] i [.modules v] j := by
   cases h with
   | openOnly h =>
@@ -64,7 +64,7 @@ private theorem paths {xs} (h : Series Eq (PathSyntax ts) i xs j) (hn : xs ≠ [
     | nil => exact build 367 (path hp) rfl rfl
     | cons => exact build 368 (cons (path hp) (ih (by simp))) rfl rfl
 
-private theorem backends {xs} (h : Series Eq (BackendSyntax ts) i xs j) (hn : xs ≠ []) :
+theorem backends {xs} (h : Series Eq (BackendSyntax ts) i xs j) (hn : xs ≠ []) :
     Builds grammar ts ["backtickstrings"] i [.strings xs] j := by
   induction h with
   | nil => contradiction

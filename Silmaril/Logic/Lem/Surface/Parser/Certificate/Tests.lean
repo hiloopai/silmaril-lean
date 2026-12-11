@@ -80,7 +80,9 @@ run_elab do
       ``reconstruct_iff, ``check_iff, ``check_exists_iff, ``check_decls_iff, ``parse_iff,
       ``parse_exists_iff, ``parse_unique, ``Builds.append, ``extent_eq, ``name_builds,
       ``path_builds, ``type_builds, ``length_builds, ``ty_certificate, ``Item.moduleDef,
-      ``Item.ofModule, ``Item.spec, ``file_builds, ``parse_of_items, ``module_fragment_iff] do
+      ``parse_certificate_iff, ``parseFileNamed_builds, ``selected_iff, ``no_unit_token,
+      ``scheme_builds, ``typeDef_builds, ``targets_builds, ``pattern_builds, ``expr_builds,
+      ``field_builds, ``Item.ofProgram, ``program_builds, ``Item.ofModule, ``Item.spec, ``file_builds, ``parse_of_items, ``module_fragment_iff] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on unapproved axiom {ax}"
