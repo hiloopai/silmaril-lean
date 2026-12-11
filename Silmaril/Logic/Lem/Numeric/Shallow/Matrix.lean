@@ -35,7 +35,7 @@ theorem admitted (s w i j : Nat) (a b : Core.Ty 0) :
     Adapter.InstanceType profile [s, w, i, j] [a] b ↔ i < w ∧ j < s ∧ b = .arr (Vector.vec a (s * w)) a := by
   simp only [Adapter.InstanceType, profile, arg, Satisfies, Datatype.Template.arguments_eq]
   simp only [List.forall_mem_cons, and_assoc]
-  simp [Constraint.holds, Ty.erase, NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Vector.vec, len]
+  simp [Constraint.holds, Ty.erase, NumExpr.eval, Core.Ty.specialize, Core.Ty.subst, Core.mappedArgs_eq, Vector.vec, len]
 
 theorem end_eq : Entails sc.ranges (.eq (.add start (.var 0)) stop) := Solver.sound (by decide +kernel)
 theorem fits : Entails sc.ranges (.le stop len) := Solver.sound (by decide +kernel)
