@@ -362,7 +362,13 @@ the polymorphic equality specification at Basic_classes line 55.
 The five complete closures and the probe for decimal recursion are
 diagnostic.
 
-The same command runs a [second link][full] with the
+The [corpus replay][checkpoint] tries the unmodified import graphs
+under both the executable and mathematical profiles. It includes
+Transform even though the pinned compiler rejects that file. To
+inspect the first failure for each root and target, run
+`python3 -B tests/lem/checkpoint.py --out /tmp/lem-checkpoint.json`.
+
+The string test's `standard` command runs a [second link][full] with the
 [certified mathematical profile][fullmodel] and sliced imports.
 It keeps **all** of String, String_extra and Show on both targets.
 It also retains the full Basic_classes, Bool, Function, Maybe and
@@ -518,6 +524,7 @@ dictionaries or implementation of the other migration aliases.
 [equations]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean
 [replay]: ../../../tests/lem/library/strings/verify.py
 [fixtures]: ../../../tests/lem/library/strings/standard.py
+[checkpoint]: ../../../tests/lem/checkpoint.py
 [setup]: lem-numbers.md#all-generated-assertions
 [hdisplay]: ../../../tests/lem/library/strings/StringDisplayScript.sml
 [idisplay]: ../../../tests/lem/library/strings/String_Display.thy
