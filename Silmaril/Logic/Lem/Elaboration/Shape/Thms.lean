@@ -43,6 +43,19 @@ theorem Shape.sourceScheme_inferred {w : World} {k : Key} {b : Binding}
     sourceScheme w ns k s = some x ↔ b = ⟨s, x⟩ := by
   simp only [sourceScheme, h, Binding.at?_iff]
 
+/-- Inclusion and qualification preserve the entire abbreviation,
+including the key of a grouped symbolic body. -/
+theorem Namespace.typeBindingAt_overlay {incoming path entry} (base : Namespace)
+    (h : incoming.typeBindingAt path = some entry) : (base.overlay incoming).typeBindingAt path = some entry :=
+  Shape.Proofs.overlay_type base h
+
+theorem Namespace.typeBindingAt_qualified {ns m : Namespace} {path} (h : ns.ContainsModule path m)
+    (x : String) (xs : Key) : ns.typeBindingAt (path ++ x :: xs) = m.typeBindingAt (x :: xs) := by
+  induction h with
+  | here => rfl
+  | @child _ _ _ _ tail lookup _ ih =>
+    cases tail <;> simpa [typeBindingAt, lookup] using ih
+
 theorem Namespace.overlay_slot (before incoming : Namespace) (k : Key) (b : Option Shape.Binding)
     (h : incoming.symbols.schemeKeys.lookup k = some b) :
     (before.overlay incoming).schemeSlot k = some b := by
@@ -94,7 +107,7 @@ theorem TypeOf.binding_iff {p ts e} (table : tableType p ts) (found : ns.typeBin
     TypeOf ns ps (.app p ts) k ↔
       ∃ args, TypeArgs ns ps ts args ∧ ∃ (ok : Datatype.Source.Arg.Fits args e.params)
         (width : e.params.types.length = (slots ts).length) (ks : Fin e.params.types.length → Ty ps.length),
-        TupleShape.clear (template e args ok) ∧ k = (template e args ok).subst ks ∧
+        ∃ f, e.HasKey f ∧ k = (f.val.erase (sizes e args ok)).subst ks ∧
         (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) ∧
         (∀ i, TupleShape.lower (ks i) = actual e args ok i) :=
   Proofs.bound_key table found amb

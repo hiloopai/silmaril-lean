@@ -29,4 +29,23 @@ theorem specified (s : Scope) (x : String) (a : Option String) (sig : Signature)
   cases b <;> simp [Scope.promisedKey, Scope.specify]
   exact fun _ _ _ h => Ne.symm h
 
+open Namespace in
+theorem overlay_type {incoming path entry} (base : Namespace)
+    (h : incoming.typeBindingAt path = some entry) : (base.overlay incoming).typeBindingAt path = some entry := by
+  cases path with
+  | nil => cases h
+  | cons x xs =>
+    cases xs with
+    | nil =>
+      simp only [typeBindingAt] at *
+      change (incoming.symbols.typeBindings ++ _).lookup x = _
+      simp [List.lookup_append, h]
+    | cons y ys =>
+      simp only [typeBindingAt] at *
+      cases hm : incoming.modules.lookup x with
+      | none => simp [hm] at h
+      | some m =>
+        change ((incoming.modules ++ base.modules).lookup x).bind _ = _
+        simpa [List.lookup_append, hm] using h
+
 end Silmaril.Logic.Lem.Elaboration.Shape.Proofs

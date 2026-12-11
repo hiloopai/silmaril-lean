@@ -442,8 +442,10 @@ This distinction survives a resolved nominal head such as
 [`maybe (nat * nat * nat)`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem#L44-L53).
 The checker keeps the declared argument order, specializes fixed lengths
 and substitutes grouped type arguments into the frozen template. An
-abbreviation can repeat or reorder these arguments. If the template
-itself has lost a tuple boundary, this rule declines. The expression
+abbreviation can repeat or reorder these arguments. The datatype
+adapter saves a [symbolic key](lem-datatypes.md#tuple-grouping-through-type-abbreviations)
+when the template itself has ambiguous grouping. A provider that
+supplies only the erased type in this case cannot use this rule. The expression
 under an ascription still needs to check at the requested grouping.
 
 The [expression reader](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)

@@ -479,12 +479,57 @@ and [common receiver check](https://github.com/rems-project/lem/blob/3802cb04b53
 
 See the [field schemes and pattern rules](lem-patterns.md#datatype-fields).
 Recovery of ambiguous fields requires the original unsized scheme.
-Length-indexed parents and aliases that hide fixed tuple boundaries
-can lack that evidence. The checker rejects an ambiguous assignment
+Length-indexed parents and externally supplied entries without a
+key for an ambiguous body can lack that evidence. The checker rejects an ambiguous assignment
 in that case. The [import regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
 include kernel proofs of rejection at a constructor, a record literal
 and an update. Run `bash tests/lem/patterns.sh` to compare the
 original import clients with the pinned compiler and generated OCaml.
+
+### Tuple grouping through type abbreviations
+
+Cmm declares [`complete_execution` and `Leaf`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L266-L284).
+A leaf takes a predicate of a triple. A predicate of a pair whose second
+component is a pair has the same Core type. It is an invalid argument.
+
+- [`Source.Entry`](../../../Silmaril/Logic/Lem/Elaboration/Scope/Profiles.lean)
+  has the ordinary body and an optional `TupleShape.Symbolic.Key` of
+  that body. The key is valid and lowers to the symbolic body before
+  any lengths are chosen. `Entry.HasKey.unique` identifies the key used
+  at any reference. Without a stored key, the template must have
+  unique grouping. `TupleShape.Symbolic.clear_erase` proves that this
+  test is independent of the length assignment.
+- [`Source.Declares.abbreviation`](../../../Silmaril/Logic/Lem/Datatype/Source/Groups/Thms.lean)
+  identifies the entry installed by a checked declaration.
+  `Frozen.original` recovers `KeyOf` for that expression in the
+  preceding scope. `KeyOf.lower` recovers ordinary `Forms`. Ordered
+  tuple slots, arrow domains and codomains, and previously declared
+  applications compose. An application uses the key of the resolved
+  entry and the source key of each type argument.
+- [`Assigned.abbreviation`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)
+  needs a checked group, the position of the declaration within that group
+  and its abbreviation syntax. It derives the preceding scope, the
+  original grouping and equal entries in the carrier ledger, local
+  scope and exports. It covers both regular and indexed groups.
+- For arguments fitting the profile, `Arg.expandKey_erase` gives the
+  grouped specialization at **every** assignment of lengths.
+  `Arg.expandKey_lower` identifies its ordinary type.
+  [`Namespace.typeBindingAt_overlay` and `typeBindingAt_qualified`](../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean)
+  transport the whole entry. Only the new arguments use the caller's
+  namespace. An external provider can write `{params := p, body := t}`
+  for a uniquely grouped template or provide a checked `key?`.
+
+The [import tests](../../../Silmaril/Logic/Lem/Datatype/Adapter/Standard/Tests.lean)
+check shadowing, a module alias and reexport, numeric substitution,
+updates, function fields and unused invalid declarations. A kernel
+example identifies the exact triple exported by a second file. The
+[pin replay](../../../tests/lem/DatatypeRecords.lean) preserves Cmm's
+abstract types, directives and all type groups through the tree.
+On both targets it constructs and matches a leaf, applies the selected
+predicate to executions with empty and singleton relation lists and
+checks that only the empty list passes. It also rejects the unused
+invalid leaf.
+This slice ends before the recursive definition of `apply_tree`.
 
 ### Record laws for Standard clients
 

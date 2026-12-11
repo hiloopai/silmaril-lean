@@ -8,6 +8,25 @@ import Silmaril.Proofs.Logic.Lem.Datatype.Source.Groups
 
 @[expose] public section
 
+namespace Silmaril.Logic.Lem.Datatype.Source
+
+/-- Forgetting tuple boundaries recovers ordinary formation in the same
+source environment, without choosing any concrete lengths. -/
+theorem KeyOf.lower {E p x k} (h : KeyOf E p x k) :
+    Forms E p x (.ty (TupleShape.Symbolic.lower k)) :=
+  Proofs.grouped_lowers h
+
+/-- Identify the alias installed at a declaration and its source grouping. -/
+theorem Declares.abbreviation {path E d E' rhs} (h : Declares path E d E') (src : d.body = .abbrev rhs) :
+    ∃ (t : (profile d.params).Ty) (saved : Option (TupleShape.Symbolic.Key t)),
+      E' = E.bind path d.name.val ⟨profile d.params, t, saved⟩ ∧
+      Forms E (profile d.params) rhs.val (.ty t) ∧ Frozen E (profile d.params) rhs.val t saved := by
+  cases h with
+  | «abbrev» _ eq formed frozen => cases Surface.TypeBody.abbrev.inj (eq.symm.trans src); exact ⟨_, _, rfl, formed, frozen⟩
+  | _ => simp_all
+
+end Silmaril.Logic.Lem.Datatype.Source
+
 namespace Silmaril.Logic.Lem.Datatype.Source.Groups
 open Core
 variable {path : Elaboration.Key} {E : Source.Env} {dss : Decls} (gs : Groups path E dss)
