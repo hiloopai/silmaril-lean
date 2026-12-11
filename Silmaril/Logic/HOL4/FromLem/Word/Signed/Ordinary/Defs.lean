@@ -7,39 +7,15 @@ public import Silmaril.Logic.Lem.Classes.Dictionary.Thms
 
 namespace Silmaril.Logic.HOL4.FromLem.Word.Signed.Ordinary
 open Lem Lem.Library Lem.Library.Numbers Lem.Elaboration
-open Lem.Core (Fragment Ctx)
+open Lem.Core (Ctx)
 open Lem.Standard.VerifiedTargets
 open Classes.Dictionary
 
 /-! # Inspect the actual typed Ord, Numeral and NumNegate calls in Num
 
-The scalar basis leaves primitive comparisons opaque. Supply a positive
-test for two constructors of its typed syntax. The other symbols still
-use the world's comparison. Neither test inspects semantic values.
+The linked world's comparison checks scalar operation tags and numeral
+payloads without inspecting primitive values.
 -/
-
-def scalarTag {a b : Core.Scheme} (x : Scalar.Sym a) (y : Scalar.Sym b) :
-    Option (PLift (HEq x y)) :=
-  match x, y with
-  | .external u, .external v => if h : u = v then some ⟨by cases h; rfl⟩ else none
-  | .numeral u, .numeral v => if h : u = v then some ⟨by cases h; rfl⟩ else none
-  | _, _ => none
-
-def scalarCmp : Scalar.fragment.SymbolEq :=
-  fun _ x y => (scalarTag x y).map fun h => ⟨eq_of_heq h.down⟩
-
-def startCmp (p : Lem.Standard.Prepared .hol) : (World.start p.rules p.types).frag.SymbolEq :=
-  let lib := (Basis.onWith (Lem.Library.Adapter.model p.types) (scalarCmp.sum .unknown) p.types).symbolEq
-  let core : (p.coreRules.basis p.types).frag.SymbolEq := lib.sum .unknown
-  let src : (p.sourceRules.basis p.types).frag.SymbolEq := (core.sum .unknown).sum .unknown
-  Fragment.SymbolEq.sum .unknown (Fragment.SymbolEq.sum .unknown src)
-
-/-- Follow the original summands through every later definition or installation. -/
-def liftCmp {a b : World} : Extension a b → a.frag.SymbolEq → b.frag.SymbolEq
-  | .id .., cmp | .note .., cmp | .replace .., cmp => cmp
-  | .comp e f, cmp => liftCmp f (liftCmp e cmp)
-  | .add .., cmp => cmp.sum .unknown
-  | .install .., cmp => cmp.sum .unknown
 
 variable {ss : Sources} (d : Lem.Standard.Linked .hol ss)
 
@@ -49,7 +25,6 @@ abbrev world := d.development.world
 abbrev base := FixedTypes.extend (Rational.extend d.prepared.types)
 abbrev types := Scalar.types (base d)
 
-def extraSymbols : (world d).frag.SymbolEq := liftCmp d.development.files.extension (startCmp d.prepared)
 theorem types_eq : (world d).types = types d :=
   d.development.files.extension.types_eq.trans d.prepared.rationals.eq_types.symm
 theorem rules_eq : (world d).rules = some d.prepared.rules := d.development.files.extension.rules_eq
@@ -197,9 +172,7 @@ structure Checked where
 def check : Option (Checked d w c) := do
   let t := expanded d w c
   let u ← parts? d w t
-  let extra := extraSymbols d
-  let test : (world d).frag.SymbolEq := fun s x y => (world d).symbolEq s x y <|> extra s x y
-  let ⟨eq⟩ ← Directives.Linker.compareBodiesWith (s := Client.scheme w) test t u.body
+  let ⟨eq⟩ ← Directives.Linker.compareBodiesWith (s := Client.scheme w) (world d).symbolEq t u.body
   return ⟨u, eq⟩
 
 /-- The ordinary Num conversion and the generated client have separate checks. -/
