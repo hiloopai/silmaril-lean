@@ -92,7 +92,7 @@ private def propose {m : Nat} (P : Datatype.Adapter.Prepared) (ns : Elaboration.
 
 def Layouts.groupIn (P : Datatype.Adapter.Prepared) (s : Elaboration.Scope)
     (rs : List Surface.Relation) (rules : List Surface.Rule) (span : Surface.Span) : Check Layouts := do
-  let hs ← Elaboration.gather fun i => linkHeader (environment s) 256 [] (rs.get i)
+  let hs ← Generation.gather fun i => linkHeader (environment s) 256 [] (rs.get i)
   let ctors ← rules.mapM (propose P s.visible (memberNames rs) (fun i => (hs i).val))
   let names i := (rs.get i).witness.map (fun x => nullary s.path x.val)
   let some ls := register ⟨ctors.length, ctors.get⟩ names

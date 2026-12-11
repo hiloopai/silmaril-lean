@@ -94,6 +94,13 @@ theorem owns_union {l r : Rules} (hl : OwnsRelations l) (hr : OwnsRelations r)
   · exact hl u s span ts rs rules p v (.inr ⟨cs, g⟩)
   · exact eq.symm ▸ hr u s span ts rs rules p v (.inr ⟨cs, g⟩)
 
+theorem realized_of_justified {t span ts pub v u}
+    (h : Justified t w.frame s ⟨span, .relations ts rs rules⟩ pub v.frame)
+    (ext : Elaboration.Extension v u) : Realized u s.path rs rules := by
+  obtain ⟨prev, ⟨_, _, _, he, _, l⟩, Y, _, _, ha, hi, hf⟩ := h
+  cases he
+  exact ⟨prev, s, l, rfl, ha, represents_map l ext (hf.symm ▸ represents_frame l ha Y hi)⟩
+
 theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
     (a : Elaboration.DevelopmentWith r D inputs)
     (src : Elaboration.InSources inputs path (.relations ts rs rules)) (on : Elaboration.selected r.target ts) :
@@ -103,9 +110,7 @@ theorem source_relations {r : Rules} (own : OwnsRelations r) {D inputs path ts}
   have hpol : some r = some r' :=
     a.files.extension.rules_eq.symm.trans (ext.rules_eq.trans (job.extension.rules_eq.trans hr))
   cases Option.some.inj hpol
-  obtain ⟨u, ⟨ts', rs', rules', he, _, b⟩, Y, _, _, ha, hi, hf⟩ :=
-    own _ _ _ _ _ _ _ _ (hj.imp_right fun ⟨cs, h, _⟩ => ⟨cs, h⟩)
-  cases he
-  exact ⟨u, s, b, pathEq, ha, represents_map b ext (hf.symm ▸ represents_frame b ha Y hi)⟩
+  exact pathEq ▸ realized_of_justified
+    (own _ _ _ _ _ _ _ _ (hj.imp_right fun ⟨cs, h, _⟩ => ⟨cs, h⟩)) ext
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs
