@@ -10,19 +10,10 @@ val _ = matches
   ``!t:'a switch$state. switch$read t = case t of switch$Warm x => x | switch$Cold y => y`` read_def
 
 (* Read the statements. Lem leaves the two lemma proofs open. *)
-val expected = [
-  ``switch$read (switch$Warm T)``, ``switch$read (switch$Cold T)``,
-  ``!x:'a. switch$hot (switch$Warm x)``, ``~(!x:'a. switch$hot (switch$Cold x))``]
-val goals = TextIO.openIn "statements"
-fun readGoal () =
-  case TextIO.inputLine goals of
-    SOME s => Parse.Term [QUOTE s]
-  | NONE => raise Fail "missing statement"
-fun verify want =
-  let val raw = readGoal ()
-      val th = prove ((if is_neg want then mk_neg raw else raw), simp [read_def, hot_def])
-  in matches want th end
-val _ = List.app verify expected
-val _ = if TextIO.endOfStream goals then TextIO.closeIn goals else raise Fail "extra statement"
+val _ = statements "probe.statements" (simp [read_def, hot_def]) [
+  (true,  ``switch$read (switch$Warm T)``),
+  (true,  ``switch$read (switch$Cold T)``),
+  (true,  ``!x:'a. switch$hot (switch$Warm x)``),
+  (false, ``~(!x:'a. switch$hot (switch$Cold x))``)]
 
 val _ = export_theory()

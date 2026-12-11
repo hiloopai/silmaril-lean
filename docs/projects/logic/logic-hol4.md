@@ -399,7 +399,7 @@ of retained symbols at the exact installation. `original_goals` and
 `original_iff` relate the ordered goals to matched lexical trees. Their
 semantic use requires realization of the lexical basis and extra forms.
 
-### Consequence and replay
+### Consequence for original Lem files
 
 For arbitrary polymorphic premises, [`corridor`](../../../Silmaril/Logic/HOL4/FromLem/Shared/Rooms.lean)
 uses one input table across pointed assignments. `Joint.hol_iff` compares
@@ -411,27 +411,78 @@ fitting model. In the other direction `reflect` borrows an unrestricted
 HOL4 consequence, and `of_proves` borrows a sorted HOL derivation from
 equation and premise instances. These results do not generate prover proofs.
 
+Import [`Shared.Whole`](../../../Silmaril/Logic/HOL4/FromLem/Shared/Whole.lean)
+to state the result on the **original lexical trees**. Start with a
+successful link and a certificate matching the source to the issued
+jobs. The [common HOL reader](../../../Silmaril/Logic/Lem/ToHOL/Shared/Whole.lean)
+supplies `Reading`, `job` and `covers`. `Whole.goals` identifies the entire
+ordered HOL4 list, including repetitions. Select premises by reading.
+An `assert`, lemma or theorem in the list is a proposition to check.
+Its label, presence and successful reconstruction grant no permission
+to assume it.
+
+Three separate obligations govern the result.
+
+1. The source policy permits the input table. `Whole.installation` uses
+   `Justified` to choose the original operands once and interpret them in
+   each admitted model at the installation site. In every fitting native
+   model the retained uses agree with that intermediate interpretation.
+2. At each selected claim's origin, `Realized` checks the data and list
+   basis and the meanings of the additional forms. `Whole.project_iff`
+   identifies satisfaction across the joint model's assignments with
+   truth on the lexical tree. `Whole.denote` handles open expressions
+   with corresponding locals and composed type substitutions.
+   `Whole.uses` derives the required agreement from row membership and
+   model fit. For Standard public definitions, `Whole.definition` reads
+   the certified source body at the actual occurrence's type arguments.
+3. `Whole.of_proves` requires every hypothesis of the sorted HOL
+   derivation to be an instance of a defining equation or a selected
+   premise. Its conclusion is conditional on truth of those premises.
+
+With separated operators, injective keys and fresh parameters for the
+common row width, `Whole.rooms_iff` gives consequence in both directions.
+Only the selected premises and conclusion need lexical realization for
+each permitted input. `Whole.countermodel` needs it at just **one** admitted
+input where the premises hold and the conclusion fails. It produces a
+fitting HOL4 model satisfying *all* equation and premise instances while
+refuting the designated conclusion. With the larger `capacity b` reserve,
+`Whole.simultaneous` gives one model for every realized reading together.
+
+### Replaying two linked examples
+
 ```sh
-lake build --wfail +Silmaril.Logic.HOL4.FromLem.Shared.Tests
+lake build --wfail +Silmaril.Logic.HOL4.FromLem.Shared.Tests +Silmaril.Logic.HOL4.FromLem.Shared.WholeTests
 HOL=/path/to/HOL LEM=/path/to/lem bash tests/hol4/shared.sh
 ```
 
-The [two-file example](../../../Silmaril/Logic/HOL4/FromLem/Shared/Tests.lean)
+The [Switch example](../../../Silmaril/Logic/HOL4/FromLem/Shared/Tests.lean)
 declares `Cold` and `Warm` with identical payload types. Lean proves both
 reads, proves `hot (Warm x)` and refutes the universal `hot (Cold x)`.
 A second input makes the constructor tests always miss. The same defining
 equations still hold, but `hot (Warm x)` fails. The pinned policy excludes
 this input.
 
-The [replay](../../../tests/hol4/shared.sh) compiles 23 uses of 9 declarations
-and exports the original texts. It checks the hashes of the pinned Lem
-outputs and builds the two unchanged theories. The [verifier](../../../tests/hol4/verifySwitchScript.sml)
-matches the native case theorem and both definitions. It reads the four
-auxiliary statements, proves three and proves the negation of the fourth.
-It skips the unfinished auxiliary proofs. [Statement checks](../../../tests/hol4/CheckedGoals.sml)
-reject specialization, free variables, hypotheses and oracle tags. This
-cross-check exercises HOL4's actual case operator. It does not identify
-those printed terms with the generated selectors or certify text emission.
+The [Wire example](../../../Silmaril/Logic/HOL4/FromLem/Shared/WholeTests.lean)
+reuses the [two original files and datatype reader](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/WholeTests.lean)
+and independently links them for HOL. The claim `routed` uses `choose`
+at the packet type. The assertions `yes` and `no` use the same declaration
+at Boolean type. Lean proves `routed` and `yes` on the source trees.
+With only `yes` selected, one model satisfies the equations and all
+instances of `yes` and `routed`, and refutes `no`. The latter is outside
+the allowed assumptions and has no sorted derivation from them.
+
+The [replay](../../../tests/hol4/shared.sh) checks 23 uses of 9 declarations
+for Switch and 10 uses of 4 for Wire. It exports the exact texts, hashes
+the pinned Lem outputs and builds both pairs of unchanged theories.
+The [Switch](../../../tests/hol4/verifySwitchScript.sml) and
+[Wire](../../../tests/hol4/verifyWireScript.sml) verifiers match the
+polymorphic case rules and defining equations. They read all seven
+auxiliary statements, prove five and prove the negations of the other
+two. They skip Lem's auxiliary proof stubs.
+[Statement checks](../../../tests/hol4/CheckedGoals.sml) reject
+specialization, free variables, hypotheses and oracle tags. These
+independent HOL4 tests do not identify the printed terms with the
+mathematical presentation, import proofs into Lean or certify text emission.
 
 The [comparison and cast replay](#comparisons-across-different-carriers)
 also compiles seven complete library files and both clients in one

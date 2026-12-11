@@ -422,6 +422,14 @@ theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
   apply Proofs.replacement d job defined
   simpa [Linked.foreignSites, job, foreignSite] using internal
 
+/-- An actual single-value publication by a function representation
+recovers the local promise, source checks and final symbol equation. -/
+theorem Linked.definesPromise (d : Linked t ss) {s l dst id xs e x}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩
+      {values := [x]} ∈ d.development.files.jobs) :
+    Directives.Linker.DefinesPromise t dst s x id xs e d.development.world :=
+  Proofs.definesPromise d job
+
 open Elaboration Directives.Linker in
 /-- An ordinary inline binding other than an unrestricted bare default has a
 lowering and a canonical symbol equation in the final world. Explicit target

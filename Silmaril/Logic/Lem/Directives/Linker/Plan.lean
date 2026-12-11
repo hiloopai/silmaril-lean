@@ -80,18 +80,43 @@ def admin {d sym op} (l : Surface.Span) (h : Metadata s d sym op) :
   if active : Elaboration.active t (.directive d) then .ok ⟨.admin sym op, .admin active h⟩
   else reject l "directive not selected"
 
-def replacement (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : Surface.Path)
+def plainPromise? (s : Scope) (x : String) : Option {sig // PlainPromise s x sig} :=
+  match pending : s.pending.lookup x with
+  | none => none
+  | some sig =>
+    (s.block.take (s.block.length - s.remaining.length)).attach.findSome? fun
+      | ⟨⟨l, .spec n ascii ty⟩, mem⟩ =>
+        if ok : n.val = x ∧ parameters ty.quant = some sig.params then
+          some ⟨sig, pending, l, n, ascii, ty, mem, ok⟩
+        else none
+      | _ => none
+
+/-- Resolve the written spelling first. Only the pending canonical key
+in this block can be discharged by a quotation-free source expression. -/
+def replacementKey (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : Surface.Path)
     (xs : List Surface.Name) (rhs : Surface.Expr) :
-    Check (Proposal t s (.directive (.termRep dst .function p xs (.replacement rhs)))) := do
+    Check {a : Key × Option String // TemplateAt t s (.directive (.termRep dst .function p xs (.replacement rhs)))
+      a.1 a.2 xs.length (curry (xs.map variablePattern) rhs)} := do
   let ⟨k, hk⟩ ← address s.visible .function p
   let ps := xs.map variablePattern
   if active : t == dst then
     if ok : formalsOK s.visible ps then
       if free : locked t s.visible p k = false then
-        return ⟨.template k none xs.length (curry ps rhs), .template (.replacement active hk ok free)⟩
+        let x := k.getLastD ""
+        if here : k = s.key x then
+          if let some spec := plainPromise? s x then
+            if unquoted : Inactive.Replacement.quoted rhs = false then
+              return ⟨(s.key x, some x), .fromSpec active (here ▸ hk) ok (here ▸ free) spec.property unquoted⟩
+        return ⟨(k, none), .replacement active hk ok free⟩
       else reject p.root.span "duplicate target representation"
     else reject p.root.span "target representation formals must be distinct variables"
   else reject p.root.span "target representation not selected"
+
+def replacement (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : Surface.Path)
+    (xs : List Surface.Name) (rhs : Surface.Expr) :
+    Check (Proposal t s (.directive (.termRep dst .function p xs (.replacement rhs)))) := do
+  let ⟨(k, fresh), h⟩ ← replacementKey t s dst p xs rhs
+  return ⟨.template k fresh xs.length (curry (xs.map variablePattern) rhs), .template h⟩
 
 /-- Shared source checks for intrinsic identities and interpreted type
 substitutions. The original formals scope both saturated operands. -/
