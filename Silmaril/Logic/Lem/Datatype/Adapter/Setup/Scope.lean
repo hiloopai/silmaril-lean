@@ -154,6 +154,9 @@ Record selectors are separate from ordinary values. -/
 def checked (selector : Bool) (path : Key) (E : Source.Env) (ds : List Surface.TypeDef) :
     List {v // Origin selector path E ds v} :=
   ds.attach.flatMap fun d => (entries selector d.val).attach.filterMap fun e => do
+    -- Nullary and parameter-only constructors already have unique
+    -- scheme keys. Avoid elaborating them during kernel reduction.
+    guard (selector || e.val.2.any (fun t => !(t.val matches .var _)))
     let b ← binding selector path E d.val e.val.2
     guard (selector || !TupleShape.clear b.val.scheme.body)
     return ⟨(e.val.1.val, b.val), d.val, d.property, e.val.1, e.val.2, e.property, rfl, b.property⟩
