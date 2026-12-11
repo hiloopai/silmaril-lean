@@ -203,6 +203,18 @@ provided the data and list fragments have their standard meanings.
 satisfy the translated equations. It uses the original recursive arms,
 standard list constructors and the repository's target model comparison.
 
+[Fold.check?][savedfold] works in the final world of any checked link
+with an active policy. It resolves the exported symbol, compiles a
+template without free global symbols and certifies its recursive steps.
+It then compares the compiled term with the saved expansion using the
+world's symbol equality. Success returns the actual symbol with its
+fold equation at every type assignment. `Resolved.after` preserves
+the lookup and that equation under a checked extension. Failure to
+recognize a definition is inconclusive. A change that discards every
+head still links with the right scheme and printer but fails this check.
+
+[savedfold]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Check.lean
+
 The [regression][foldtests] obtains the actual compiled steps from ordinary
 Lem syntax. Pass the original file text to `Fold.Tests.inspectFold` to
 repeat the check on its two closed fold definitions. These are executable
