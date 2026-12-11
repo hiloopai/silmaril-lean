@@ -12,11 +12,11 @@ namespace Silmaril.Logic.Lem.Standard.VerifiedTargets
 
 open Elaboration
 
-/-- Resolve in the scope saved on the job. Modules, types, sorts and
+/-- Resolve in the scope saved on the job. Fields, modules, types, sorts and
 unresolved subjects do not supply value keys. Keep the jobs themselves
 for the independent artifact checks. -/
 def termKey? : Job → Option Key
-  | .install s ⟨l, .directive (.termRep _ _ path ..)⟩ _ =>
+  | .install s ⟨l, .directive (.termRep _ .function path ..)⟩ _ =>
     (s.visible.resolve l (components path)).toOption.map Subtype.val
   | _ => none
 
@@ -33,7 +33,7 @@ variable {t dst : Surface.Target} {fs : List Surface.File} {ss : Sources}
   {kind : Surface.Component} {path : Surface.Path} {xs : List Surface.Name} {rep : Surface.TermRep} {k : Key}
 
 theorem termKey_iff :
-    termKey? (.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub) = some k ↔
+    termKey? (.install s ⟨l, .directive (.termRep dst .function path xs rep)⟩ pub) = some k ↔
       s.visible.Resolves (components path) k :=
   ⟨fun h => (Option.map_eq_some_iff.mp h).elim fun x hx => hx.2 ▸ x.property,
     fun h => by rw [termKey?, h.resolve l]; rfl⟩

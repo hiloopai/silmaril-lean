@@ -47,6 +47,8 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     Datatype.Adapter.Declaration a.groups w s d p v
   | .directive (.typeRep _ _ _ rhs) => (rhs.val matches .backend ..) = false → p.metadata = [] →
     ∃ k, p = Directives.Linker.annotateKey k ∧ Directives.Linker.Carriers.Site t w.types s d.val k
+  | .directive (.termRep _ .field ..) | .directive (.asciiRep _ .field ..) =>
+    ∃ xs, cs = some xs ∧ Directives.Linker.Field.Step a.groups t w s d.val p v xs
   | .directive (.termRep _ _ _ _ rhs) => match cs with
     | none => (p.metadata ≠ [] ∧ a.Printer w s d p) ∨
         (p.metadata = [] ∧ rhs = .undefined ∧ Unavailable.Effect t s d.val p)
@@ -228,7 +230,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     · have orig := extremum
       cases extremum with
       | spec => exact fun ne => (ne rfl).elim
-      | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inr orig))))))⟩
+      | printer => exact .inl ⟨List.cons_ne_nil _ _, .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl orig)))))))⟩
   · have orig := sites.1
     cases d; cases sites.1 with
     | missing => exact fun ne => (ne rfl).elim
@@ -249,6 +251,10 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     have form := structural.1
     unfold Library.Structural.siteKind at form
     split at form <;> simp_all [owner, Prepared.Printer]
+    cases ‹Surface.Component› <;> try trivial
+    obtain ⟨_, found, _⟩ := structural.2
+    rw [‹d.val = _›] at found
+    simp [Library.Structural.identify] at found
   · cases desc.2.2.2.1
     cases d; cases desc.2.1 with
     | mk key _ _ _ =>
@@ -319,7 +325,9 @@ private theorem step (a : Prepared t) {cs} (h : a.rules.declarationStep w s d p 
     split at eq <;> simp_all [owner, Pattern.Linker.publication]
   · exact mixed cls
   · exact template ord.1
-  · exact template dir
+  · rcases dir with dir | field
+    · exact template dir
+    · cases d; have law := field; cases field <;> exact ⟨_, rfl, law⟩
 
 private theorem dispatch (a : Prepared t)
     (h : a.rules.declaration w s d p v ∨ ∃ cs, a.rules.declarationStep w s d p v cs) :
@@ -554,19 +562,54 @@ public theorem printer {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
       d.prepared.Printer w.frame s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub := by
   obtain ⟨mem, foreign⟩ := List.mem_filter.mp job
   obtain ⟨w, _, first, tail, cs, rule, _⟩ := installed d (d.development.installed mem)
-  cases cs with
+  cases kind
+  case field =>
+    obtain ⟨_, _, site⟩ := rule
+    rw [site.frame_eq] at site
+    refine ⟨w, ⟨first.comp tail⟩, ?_⟩
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, site⟩)))))))
+  all_goals cases cs with
   | none =>
     rcases rule with ⟨_, law⟩ | ⟨empty, _⟩
     · exact ⟨w, ⟨first.comp tail⟩, law⟩
     · simp [foreignSite, empty] at foreign
   | some _ => simp [foreignSite, rule.1] at foreign
 
+open Directives.Linker in
+public theorem fieldAscii {ss} (d : Linked t ss) {s l ts path name pub}
+    (job : Job.install s ⟨l, .directive (.asciiRep ts .field path name)⟩ pub ∈ d.development.files.jobs) :
+    ∃ k, s.visible.fieldAt (components path) = some k ∧ Directives.simpleAscii name ∧ pub = annotateKey k := by
+  obtain ⟨_, _, _, _, _, ⟨_, _, site⟩, _⟩ := installed d (d.development.installed job)
+  generalize ‹World›.frame = frame at site
+  cases site with
+  | ascii _ hk spelling => exact ⟨_, hk, spelling, rfl⟩
+
+open Directives.Linker in
+public theorem fieldRepresentation {ss} (d : Linked t ss) {s l dst path xs rep pub}
+    (job : Job.install s ⟨l, .directive (.termRep dst .field path xs rep)⟩ pub ∈ d.development.files.jobs) :
+    ∃ q : Field.Subject d.prepared.groups t s path xs rep, pub = annotateKey q.key ∧
+      (Field.tokenOnly rep ∨ ∃ (e : Surface.Expr) (b : Body d.development.world.frag q.sig.scheme),
+        rep = .replacement e ∧ Lowers d.development.world s.visible q.sig.params [] Fin.elim0
+          (Field.template xs e).val q.sig.result b.erase) := by
+  obtain ⟨w, v, first, tail, _, ⟨cs, hc, site⟩, checked⟩ := installed d (d.development.installed job)
+  have good := checked cs hc
+  rw [site.frame_eq] at site
+  cases site with
+  | external q _ ext => exact ⟨q, rfl, .inl ext⟩
+  | typed q b _ =>
+    change Body w.frag q.sig.scheme at b
+    refine ⟨q, rfl, .inr ⟨_, b.map (first.comp tail).hom, rfl, ?_⟩⟩
+    rw [Core.Term.erase_map]
+    exact Lowers.map (first.comp tail) (good _ (.head _))
+
 public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
-    (defined : rep ≠ .undefined) (certified : pub.metadata = []) :
+    (defined : rep ≠ .undefined)
+    (certified : foreignSite (.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub) = false) :
     Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
   obtain ⟨w, _, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
-  cases cs with
+  cases kind <;> simp [foreignSite] at certified
+  all_goals cases cs with
   | none => exact rule.elim (fun h => (h.1 certified).elim) (fun h => (defined h.2.1).elim)
   | some children => exact Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
 
