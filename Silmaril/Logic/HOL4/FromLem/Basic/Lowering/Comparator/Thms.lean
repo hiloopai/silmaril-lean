@@ -31,6 +31,33 @@ theorem law (δ : Core.TyEnv n) (x y : @Core.Val _ d.development.world.types δ 
     d.development.world.runtime _ u.exported.symbol δ x y = true ↔ if neg then x ≠ y else x = y :=
   Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator.law u δ x y
 
+/-- Comparing encoded inputs returns exactly the linked source result. -/
+theorem via_apply (δ : Core.TyEnv n) {X : Type} (e : @Core.Val _ d.development.world.types δ a ≃ X)
+    (x y : @Core.Val _ d.development.world.types δ a) :
+    u.via δ e (e x) (e y) = d.development.world.runtime _ u.exported.symbol δ x y := by
+  exact congrArg₂ (d.development.world.runtime _ u.exported.symbol δ) (e.symm_apply_apply x) (e.symm_apply_apply y)
+
+section
+
+variable {O : TypeOps} {S : Signature O}
+variable (A : Ty O n) (fresh : FreshName S) (covers : ∀ i, i ∈ (cmpTy A).vars)
+  (c : Checked d a key fresh.key neg) (K : KernelModel O) (σ : Fin n → Ty O 0)
+  (δ : Core.TyEnv n) (e : @Core.Val _ d.development.world.types δ a ≃ Value K.families (A.subst σ))
+
+/-- Even with different source and target carriers, satisfaction of the
+defining equation is necessary and sufficient for evaluation to the
+transported function. No agreement on unrelated primitives is assumed. -/
+theorem kernel_via_iff (ν : @HOL.FreeEnv _ K.families.toHOL) :
+    letI := K.families.toHOL
+    letI := K.terms
+    let f := atType A fresh neg covers
+    (∃ v, HOL.Eval HOL.emptyBound ν HOL.emptyBoundEnv (f.ref (Γ := []) σ).lower.tm
+      (f.scheme.type.subst σ).lower v ∧ HEq v (c.via δ e)) ↔
+      (kernelRoom O).Sat (.mk K) (f.equation σ).lower :=
+  Proofs.Logic.HOL4.FromLem.Basic.Lowering.Comparator.kernel_via_iff A fresh covers c K σ δ e ν
+
+end
+
 variable {O : TypeOps} {S : Signature O} (L : Library O) (fresh : FreshName S)
   (covers : ∀ i, i ∈ (ty L (scheme a).body).vars)
 

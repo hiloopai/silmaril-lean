@@ -539,6 +539,11 @@ signatures or a grouping determined only by an expected result.
 The [two-file regressions](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/ResultTests.lean)
 observe different returned coordinates after dictionary selection
 and check conflicts, bounds and malformed notes on both targets.
+For a call such as `tag kept.[0]`, if operand inference leaves only
+an unconstrained variable, `Classes.Adapter.proposeArgs` consults
+`Elaboration.Shape.headType`. The carrier proposes an instantiation.
+The original operand still has to check at that type and witness the
+source grouping used to choose a dictionary.
 
 ### Dictionaries in symbolic bodies
 

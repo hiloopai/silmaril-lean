@@ -72,6 +72,20 @@ theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSy
       inputProposals x = some us ∧ inputProposals t = some vs ∧ xs = us ++ vs) :=
   Proofs.pairLetHint_iff Γ rhs body c xs
 
+open Elaboration in
+/-- In the inference view an unrestricted binder adds exactly one
+monomorphic local. Its body must be Boolean, and its dictionary
+premises survive in their original order. -/
+theorem quantifierInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (all : Bool) (x : Surface.Name)
+    (bs : List (Surface.Binder Surface.Expr)) (body : Surface.Expr) (fuel : Nat) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .quant all (.name x :: bs) body⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l .bool ∧ inputProposals l = some xs) ↔
+    ns.constructorAt [x.val] = none ∧ ∃ a t,
+      matrixHint w ns (x.val :: ls) fuel (if bs.isEmpty then body else ⟨s, .quant all bs body⟩) =
+        some (Inference.forget t) ∧ HasType claimSymbols (Γ.push a) t .bool ∧ inputProposals t = some xs :=
+  Proofs.quantifierInputs_iff Γ s all x bs body fuel xs
+
 /-- Recover the actual qualified symbol and the consuming predicate,
 even under a sequence of unary Boolean operations. -/
 theorem inspected_argument {n d : Nat} (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)
@@ -113,6 +127,28 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     letI := w.types
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
+
+open Inference in
+/-- A rigid application proposal is satisfiable. Every solution of the
+joint equations, under every interpretation of remaining variables,
+gives the same head, operand and result. -/
+theorem Hints.solveArrow_types {n} {l r : Hints n} {b : Pattern n} {dom cod}
+    (h : l.solveArrow r b = some (dom, cod)) :
+    (∃ μ, Solves μ (l.problem r b)) ∧
+    ∀ (σ : Subst (@Head.arity n)), Solves σ (l.problem r b) →
+      ∀ (ρ : Nat → Ty n), Pattern.decode Ty.param ρ (l.type.subst σ) = .arr dom cod ∧
+        Pattern.decode Ty.param ρ (r.type.subst σ) = dom ∧ Pattern.decode Ty.param ρ (b.subst σ) = cod :=
+  Proofs.solveArrow_types h
+
+/-- Recover both checked children and their agreement on source tuple
+grouping. The resulting Core term applies exactly these two terms. -/
+theorem mixedApp_children {ps ls : List String} {Γ : Ctx ps.length ls.length} {δ : Elaboration.Shape.Locals Γ}
+    {fuel f x hint out} (go : Elaboration.Recur w ns ps)
+    (h : mixedApp w ns ps ls Γ ctx go fuel f x hint δ = some (.ok out)) :
+    ∃ (a : Ty ps.length) (fn : Elaboration.Checked w ns ps ls Γ f.val (.arr a out.1))
+        (arg : Elaboration.Checked w ns ps ls Γ x.val a),
+      DomainAgrees w ctx ns ps ls Γ δ f.val x.val a ∧ out.2.term = .app fn.term arg.term :=
+  Proofs.mixed_children go h
 
 theorem SchemeAt.unique {k s} {x y : Elaboration.Shape.Scheme s}
     (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y :=

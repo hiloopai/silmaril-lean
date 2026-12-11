@@ -10,6 +10,7 @@ import tempfile
 
 from check import HERE, REV, URL, fetch, run
 from structural_native import HOL_REV, ISA_REV
+import emitted_structural
 
 TEMPLATES = HERE / "emitted"
 CURRY_MODES = {"curry", "reversed", "complete"}
@@ -142,6 +143,7 @@ def main():
     parser.add_argument("repository", type=Path, nargs="?", help="local Lem repository to fetch the pin from")
     parser.add_argument("--hol4", type=Path, help="built HOL4 checkout")
     parser.add_argument("--isabelle", action="store_true", help="use Isabelle2026 on PATH")
+    parser.add_argument("--kernel-bool", action="store_true", help="also certify all original Bool readbacks in Lean")
     args = parser.parse_args()
     if not (args.hol4 or args.isabelle):
         parser.error("choose --hol4, --isabelle or both")
@@ -157,6 +159,7 @@ def main():
         src = fetch(work, str(args.repository.resolve()) if args.repository else URL)
         run("make", "bin/lem", cwd=src)
         check(src, work, hol, args.isabelle)
+        emitted_structural.check(src, work, hol, args.isabelle, args.kernel_bool, replace_once)
 
 
 if __name__ == "__main__":

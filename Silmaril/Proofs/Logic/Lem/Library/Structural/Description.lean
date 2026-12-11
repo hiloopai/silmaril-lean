@@ -9,14 +9,18 @@ open Core Elaboration
 
 private theorem transport (v : World) {old D} (hd : v.types = D) (h : (Maybe.group old).Realizes D)
     (c : v.frag.Const descriptionScheme) (lookup : v.lookup key = some ⟨_, c⟩)
-    (eq : v.runtimeAt hd _ c = meaning h) : Realized v.frame := by
+    (eq : v.runtimeAt hd _ c = meaning h) : RealizedAt v.frame old := by
   cases hd
-  exact ⟨old, h, c, lookup, eq⟩
+  exact ⟨h, c, lookup, eq⟩
 
-theorem after {w v : World} (f : Extension w v) (r : Realized w.frame) : Realized v.frame := by
-  obtain ⟨old, h, c, k, ec⟩ := r
+theorem afterAt {w v : World} {old} (f : Extension w v) (r : RealizedAt w.frame old) : RealizedAt v.frame old := by
+  obtain ⟨h, c, k, ec⟩ := r
   exact transport v f.types_eq h (f.hom _ c) (f.lookup k)
     ((congrFun (congrFun f.runtime_reduct descriptionScheme) c).trans ec)
+
+theorem after {w v : World} (f : Extension w v) (r : Realized w.frame) : Realized v.frame := by
+  obtain ⟨old, eq⟩ := r
+  exact ⟨old, afterAt f eq⟩
 
 theorem installed {r D inputs s d} (b : DevelopmentWith r D inputs)
     (only : ∀ w v, (r.declaration w s d publication v ∨ ∃ cs, r.declarationStep w s d publication v cs) →

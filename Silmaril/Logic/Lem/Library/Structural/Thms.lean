@@ -11,6 +11,11 @@ public section
 namespace Silmaril.Logic.Lem.Library.Structural.Description
 open Elaboration
 
+/-- A suffix of the link preserves the layout used by the description installer. -/
+theorem AtPlan.after {p w v} (f : Extension w v) (r : AtPlan p w.frame) : AtPlan p v.frame := by
+  obtain ⟨old, chosen, eq⟩ := r
+  exact ⟨old, chosen, Proofs.afterAt f eq⟩
+
 theorem Realized.after {w v : World} (f : Extension w v) (h : Realized w.frame) : Realized v.frame :=
   Proofs.after f h
 

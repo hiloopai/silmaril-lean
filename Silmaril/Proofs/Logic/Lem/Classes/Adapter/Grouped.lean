@@ -23,6 +23,44 @@ theorem argument_eval {env : Given F Γ} {rs args} {u : Symbol F s} {σ : Fin s.
   · rintro rfl
     exact ⟨a, ha, e, he, value⟩
 
+open Inference in
+theorem solveArrow_types {n} {l r : Hints n} {b : Pattern n} {dom cod}
+    (h : l.solveArrow r b = some (dom, cod)) :
+    (∃ μ, Solves μ (l.problem r b)) ∧
+    ∀ (σ : Subst (@Head.arity n)), Solves σ (l.problem r b) →
+      ∀ (ρ : Nat → Ty n), Pattern.decode Ty.param ρ (l.type.subst σ) = .arr dom cod ∧
+        Pattern.decode Ty.param ρ (r.type.subst σ) = dom ∧ Pattern.decode Ty.param ρ (b.subst σ) = cod := by
+  unfold Hints.solveArrow at h
+  obtain ⟨μ, hm, h⟩ := Option.bind_eq_some_iff.mp h
+  have pr := solve_principal hm
+  refine ⟨⟨μ, pr.1⟩, ?_⟩
+  obtain ⟨_, hc, h⟩ := Option.bind_eq_some_iff.mp h
+  have closed : (l.type.subst μ).vars = [] := by simpa using hc
+  split at h <;> try contradiction
+  cases h
+  intro σ hs ρ
+  have arrow : Pattern.decode Ty.param ρ (l.type.subst σ) = .arr dom cod := by
+    rw [← pr.2 σ hs, Mono.subst_seq, Pattern.decode_subst]
+    exact ((Pattern.decode_eq_iff _ _ _ (fun _ => .bool)).mpr (by simp [closed])).trans (by assumption)
+  refine ⟨arrow, ?_⟩
+  rw [hs (l.type, Pattern.arrow r.type b) (.head _)] at arrow
+  exact Ty.arr.inj arrow
+
+theorem mixed_children {w : Elaboration.World} {ctx : Context} {ns : Elaboration.Namespace}
+    {ps ls : List String} {Γ : Ctx ps.length ls.length} {δ : Elaboration.Shape.Locals Γ}
+    {fuel f x hint out} (go : Elaboration.Recur w ns ps)
+    (h : mixedApp w ns ps ls Γ ctx go fuel f x hint δ = some (.ok out)) :
+    ∃ (a : Ty ps.length) (fn : Elaboration.Checked w ns ps ls Γ f.val (.arr a out.1))
+        (arg : Elaboration.Checked w ns ps ls Γ x.val a),
+      DomainAgrees w ctx ns ps ls Γ δ f.val x.val a ∧ out.2.term = .app fn.term arg.term := by
+  unfold mixedApp at h
+  obtain ⟨⟨a, b⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
+  have hc := Option.some.inj h
+  simp only [bind, Except.bind] at hc
+  repeat' first | split at hc | contradiction
+  cases hc
+  exact ⟨a, _, _, PLift.down (by assumption), rfl⟩
+
 theorem scheme_unique {ctx ns k s} {x y : Elaboration.Shape.Scheme s}
     (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y := by
   rcases h with h | ⟨_, h⟩
