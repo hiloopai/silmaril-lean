@@ -30,7 +30,6 @@ assert strict : exists ((true,true) IN test51 {true} [false]). true
 assert image : exists ((true,false) IN test51 {true} [false]). true
 assert empty : exists (x IN test53). x
 assert first : test57
-assert inhabited : test58
 assert second : test59
 assert third : test60
 assert both : test61
@@ -144,6 +143,7 @@ def native(work, src, definitions, projection, unused, pair_queries, hol, isabel
                 raise ValueError("unexpected Isabelle translation for an explicit unrestricted set")
         elif r.returncode:
             raise ValueError(r.stderr)
+        return r.stdout
 
     def adjust(name, old, new="", dest=None):
         # Only edit theory headers. In particular, retain the one-arm case.
@@ -158,6 +158,22 @@ def native(work, src, definitions, projection, unused, pair_queries, hol, isabel
     emit("isa", [pairs], fails=True)
     emit("hol", [unused], stem="unused")
     emit("isa", [implicit, mixed, empty, unused, seconds, projection, pair_queries])
+    # The pin ignores a bare binder when collecting used type variables.
+    # Applying an unconstrained function at that variable is a real use.
+    (work / "observed.lem").write_text("let bad = exists x y . y x\n", encoding="utf-8")
+    for target in ("hol", "isa"):
+        text = emit(target, [unused, "let reversed = forall a b . b",
+                             "let both = exists x y . if x then y else x", "let use = test58"], stem="hidden")
+        exports = text.split("module Hidden = struct", 1)[1].splitlines()
+        if not all(f"  val {name} : forall 'a. bool" in exports for name in ("test58", "reversed", "use")):
+            raise ValueError(f"missing hidden type parameter on {target}")
+        if "  val both : bool" not in exports:
+            raise ValueError(f"unexpected parameter for two observed names on {target}")
+        r = subprocess.run([src / "lem", "-" + target, "-wl", "ign", "observed.lem"],
+                           cwd=work, env=env, text=True, capture_output=True)
+        if r.returncode != 1 or "unconstrained polymorphic let expression" not in r.stderr:
+            raise ValueError(f"expected ambiguous quantified application on {target}")
+    print("Both pin selections retain test58's hidden type and reject the ambiguous application.")
     print("HOL4 emitted all five polymorphic sets. Isabelle refused explicit unrestricted tests 49 and 50.")
     if hol:
         if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
@@ -261,7 +277,10 @@ def check(work, remote, with_reference=False, hol=None, isabelle=False, with_imp
         line, = re.findall(rf"^let test{n}\b.*$", text, flags=re.M)
         lines.append(line)
     patterns, pair_queries = pattern_examples(src)
-    source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
+    # Test 58 quantifies over a type parameter. Check it against Unused.src
+    # below and leave it out of the ground interpreter.
+    executable = [line for n, line in zip(TESTS, lines, strict=True) if n != 58]
+    source = json.dumps(PRELUDE + "\n".join(executable) + CLAIMS)
     basic = "\n".join(lines[n - TESTS.start] for n in (48, 49, 50, 51, 53, 62))
     record, = re.findall(r"^type t2\b.*$", text, flags=re.M)
     test66, = re.findall(r"^let test66\b.*$", text, flags=re.M)
@@ -302,8 +321,7 @@ private def logical : List String := {json.dumps(logical)}
 #guard String.intercalate "\\n" ([Sugar.Standard.Logical.Basic.Example.test48, .test49, .test50,
     .test51, .test53, .test62].flatMap fun e =>
     (Sugar.Standard.Logical.Basic.query e).2.val.map Surface.File.source) == {json.dumps(basic)}
-#guard (Sugar.Standard.Logical.Unused.src.val.getLast?.map fun file =>
-  file.source.splitOn "\\n" |>.drop 1) == some [{json.dumps(lines[58 - TESTS.start])}]
+#guard Sugar.Standard.Logical.Unused.src.val.map Surface.File.source == [{json.dumps(lines[58 - TESTS.start])}]
 #guard (Sugar.Standard.Logical.Projection.query.val.getLast?.map fun file =>
   String.intercalate "\\n" ((file.source.splitOn "\\n").drop 1)) == some {json.dumps(projection)}
 
@@ -334,12 +352,12 @@ private def client : String := {json.dumps(client)}
             f.write('\n#eval IO.println (String.intercalate "\\n" '
                     '(Sugar.Standard.Logical.Rows.query.val.map Surface.File.source))\n')
     output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
-    print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
+    print("14 pinned definitions matched 11 claims and 16 membership probes for both HOL and Isabelle.")
     print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
     print("Five polymorphic sets and test 62 matched the unsigned source of the logical value theorems.")
     print("Exps test 8 matched the source of the scoped cons value theorem.")
     print("Basic_exprs test 66 matched the source of the exact singleton theorem.")
-    print("Basic_exprs test 58 matched the body of the signed polymorphic existential.")
+    print("Basic_exprs test 58 matched the unsigned polymorphic existential.")
     print("Six original Pats3 and Warn quantifiers passed on both targets, including two cross products.")
     print("Pats3 tests 54 and 55 matched the source of the two universal equivalences.")
     print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")

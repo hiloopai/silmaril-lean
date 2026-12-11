@@ -13,6 +13,102 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
 
+section
+variable {a b : Ty ps.length}
+
+theorem agree_iff {n} {a : Ty n} (ks : List (Ty n)) (k : TupleShape.Key a) :
+    (Shape.Demand.agree a ks).map Subtype.val = some k ↔
+      k.val ∈ ks ∧ ∀ u ∈ ks, u = k.val := by
+  constructor
+  · intro h
+    obtain ⟨v, _, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact v.property
+  · rintro ⟨member, all⟩
+    cases ks with
+    | nil => simp at member
+    | cons v vs =>
+      have eq := all v List.mem_cons_self
+      subst v
+      have h : TupleShape.Valid k.val ∧ TupleShape.lower k.val = a ∧ ∀ v ∈ vs, v = k.val :=
+        ⟨k.property.1, k.property.2, fun v hv => all v (List.mem_cons_of_mem _ hv)⟩
+      simp only [Shape.Demand.agree, dite_eq_left h, Option.map_some]
+
+private theorem operand_at {f fuel k} {fn : Checked w ns ps ls Γ f (.arr a b)}
+    (amb : ¬ TupleShape.clear a) (h : Shape.operand fuel δ fn = some k) :
+    TupleShape.lower k = a ∧ ∃ r, Shape.Grouping w ns ps ls Γ δ f (.arr k r) := by
+  unfold Shape.operand at h
+  simp [amb] at h
+  cases he : fn.shape (Shape.read fuel) δ with
+  | none => simp [he] at h
+  | some x =>
+    simp only [he, Option.bind_some] at h
+    have lower := x.val.property.2
+    have grouped : Shape.Grouping w ns ps ls Γ δ f x.val.val := x.property
+    generalize x.val.val = g at *
+    cases g <;> cases h
+    exact ⟨(Ty.arr.inj lower).1, _, grouped⟩
+
+private theorem checked_operand {hook : GroupExpressionHook w} {fuel f s p}
+    {fn : Checked w ns ps ls Γ f.val (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ f ⟨s, .ident p⟩ fn previous = .ok arg) :
+    ∃ k r, TupleShape.lower k = a ∧ Shape.Grouping w ns ps ls Γ δ (.ident p) k ∧
+      Shape.Grouping w ns ps ls Γ δ f.val (.arr k r) := by
+  unfold checkArgument at ok
+  cases he : Shape.operand fuel δ fn with
+  | some k =>
+    obtain ⟨lower, r, grouped⟩ := operand_at amb he
+    cases h : synthGroup w hook ns ps fuel ls Γ δ ⟨s, .ident p⟩ (some a) (some k) with
+    | error e => simp [he, h, bind, Except.bind] at ok
+    | ok v => exact ⟨k, r, lower, (synthGroup_expected h (fun _ => rfl)).2.2, grouped⟩
+  | none =>
+    simp only [he] at ok
+    suffices ∃ x : Checked w ns ps ls Γ (.ident p) a, ∃ z, Shape.atOperand fuel δ fn x = some z by
+      obtain ⟨_, v, _⟩ := this
+      obtain ⟨u, hu, hv⟩ := v.property
+      exact ⟨u.val, v.val.val, u.property.2, hu, hv⟩
+    cases previous with
+    | some x =>
+      cases hx : Shape.atOperand fuel δ fn x with
+      | none => simp [bind, Except.bind, pure, Except.pure, amb, hx, reject] at ok
+      | some v => exact ⟨x, v, hx⟩
+    | none =>
+      cases h : (synthGroup w hook ns ps fuel ls Γ δ ⟨s, .ident p⟩ (some a) none).bind (requireType s a) with
+      | error _ => rw [h] at ok; cases ok
+      | ok x =>
+        rw [h] at ok
+        cases hx : Shape.atOperand fuel δ fn x with
+        | none => simp [bind, Except.bind, amb, hx, reject] at ok
+        | some v => exact ⟨x, v, hx⟩
+
+theorem local_argument {hook : GroupExpressionHook w} {fuel f s p} {i : Fin ls.length}
+    {fn : Checked w ns ps ls Γ f.val (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (bare : p.rest = []) (shadow : ls.finIdxOf? p.root.val = some i)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ f ⟨s, .ident p⟩ fn previous = .ok arg) :
+    ∃ k r, δ i = some k ∧ ¬ TupleShape.clear k.val ∧ TupleShape.lower k.val = a ∧
+      Shape.Grouping w ns ps ls Γ δ f.val (.arr k.val r) := by
+  obtain ⟨k, r, hk, hu, hf⟩ := checked_operand amb ok
+  have notClear : ¬ TupleShape.clear k := by
+    intro hc
+    have lowered := (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2
+    exact amb (hk ▸ lowered.symm ▸ hc)
+  obtain ⟨_, v, hv, rfl⟩ := (Shape.Grouping.local_iff shadow notClear (Datatype.Adapter.Projects.bare bare)).mp hu
+  exact ⟨v, r, hv, notClear, hk, hf⟩
+
+theorem local_call {hook : GroupExpressionHook w} {fuel s t f x} {i j : Fin ls.length}
+    {fn : Checked w ns ps ls Γ (.ident ⟨f, []⟩) (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (callee : ls.finIdxOf? f.val = some i) (user : ls.finIdxOf? x.val = some j)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ
+      ⟨s, .ident ⟨f, []⟩⟩ ⟨t, .ident ⟨x, []⟩⟩ fn previous = .ok arg) :
+    ∃ key dom r, δ i = some key ∧ δ j = some dom ∧ key.val = .arr dom.val r ∧ TupleShape.lower dom.val = a := by
+  obtain ⟨d, r, hd, ha, lower, hf⟩ := local_argument amb rfl user ok
+  have arr : ¬ TupleShape.clear (.arr d.val r) := by simp [TupleShape.clear, ha]
+  obtain ⟨_, k, hk, eq⟩ := (Shape.Grouping.local_iff (p := ⟨f, []⟩)
+    callee arr (Datatype.Adapter.Projects.bare rfl)).mp hf
+  exact ⟨k, d, r, hk, hd, eq.symm, lower⟩
+
+end
+
 theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.Path}
     {s : Scheme} {c : w.frag.Const s} {g : Shape.Scheme s}
     (found : w.lookup name = some ⟨s, c⟩) (stored : w.inferred.lookup name = some ⟨s, g⟩)

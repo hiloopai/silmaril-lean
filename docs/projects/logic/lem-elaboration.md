@@ -364,7 +364,10 @@ the same erased, resolved tree lowers the source. `Principal.instance_iff`
 characterizes all result types in any parameter scope for that tree, and
 `Principal` also requires uniqueness at each type. `Admitted` accepts
 agreement with a supplied signature, monomorphic synthesis, principal
-generalization, rigid annotation parameters or a rechecked proposal. Principality concerns
+generalization, rigid annotation parameters or a rechecked proposal.
+The separate [quantified projection rule](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
+preserves a parameter bound in the body but absent from the result type.
+It makes no claim of unique reconstruction after type erasure. Principality concerns
 the fixed identities and binder structure. It does not assert uniqueness
 among interpretations of overloaded syntax.
 

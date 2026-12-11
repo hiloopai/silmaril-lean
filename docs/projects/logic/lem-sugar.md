@@ -10,12 +10,13 @@ make check CHECK_TARGETS="+$s +$s.Tests +$s.Adapter.Tests +$s.Examples.Thms +$s.
 python3 -B tests/lem/sugar.py
 ```
 
-The optional [pinned replay][replay] links all fifteen original definitions
-from `test48` through `test62` in [`basic_exprs.lem`][basic]. It supplies
-Boolean signatures and conjunction. Its [fixture][fixture] interprets
-numerals only at a checked `nat` type and instantiates the unused binder
-in `test58` at `bool`. Twelve claims and sixteen membership probes check
-the designated Core runtime for each of the HOL and Isabelle targets.
+The optional [pinned replay][replay] checks `test48` through `test62`
+in [`basic_exprs.lem`][basic]. The [executable fixture][fixture] links
+fourteen original definitions with Boolean signatures and conjunction.
+It interprets numerals only at a checked `nat` type. Eleven claims
+and sixteen membership probes check the Core runtime on both selections.
+The [polymorphic proof](#a-type-parameter-absent-from-the-boolean-result)
+covers test 58 for every pointed interpretation of its unused binder.
 On both targets, the [standard file linker][unified] also runs the unchanged
 client [`do_notation.lem`][blocks] and a separate file of probes. The fixture
 supplies a `maybe` declaration, `Num.Numeral` and `Num.NumAdd` instances at
@@ -109,19 +110,48 @@ term can then reduce even when a nominal type's argument functions
 are equal only pointwise. A second regression specializes a two-slot
 map type in a quantified source definition.
 
-The [test 58 certificate][unused] adds the pinned checker's
-`val test58 : forall 'a. bool` to the original existential. An
-unrestricted query in an empty local scope can assign its single
+### A type parameter absent from the Boolean result
+
+The [test 58 certificate][unused] links the original unsigned declaration
+`let test58 = exists x y . x`. The pin exports `forall 'a. bool`.
+The [source rule][projectionrule] covers an existential or universal
+over two distinct unrestricted names whose matrix is exactly one of
+those names. The matrix forces the observed binder to Boolean. The
+checker keeps one rigid type parameter and requires a binder at that
+type in the checked lowering. Both quantifiers remain in the term.
+No monotype is selected for the unused name.
+
+With the inferred scheme or an explicit `val`, an unrestricted
+query in an empty local scope can assign its single
 rigid parameter to one unresolved binder absent from the matrix.
 The collector must have visited the children, no annotation in the
 matrix may name a type parameter, and the binder's slot must occur
 in none of the collected constraints. A nested implicit set can
 capture a local name even if its syntactic candidate list is empty.
-`Unused.linked_ok` proves text linking for either selection and every
-full predicate interpretation. [`Unused.holds_true`][logicalthms]
-proves the result for **every** pointed carrier, whose point witnesses
-the inner existential. Unsigned proposals require every parameter to
-occur in the export type. They cannot preserve this hidden parameter.
+`Unused.linked_ok` proves text linking for either selection given a
+full predicate interpretation. [`Unused.holds_true`, `independent`
+and `targets_true`][logicalthms] apply to every pointed carrier. Take
+`true` for `x` and the carrier's point for `y`. The default executable
+profile declines unrestricted quantification at the hidden type.
+For a constant predicate, [`eval_someWhere_const`][constdomain]
+requires a member of the domain as well as truth of the predicate.
+An empty list or set contributes no witness.
+
+The pin's [free-variable check][checkvars] counts expression types
+but [skips bare quantifier binders][barevars]. It accepts both this
+declaration and a bare alias of it at `forall 'a. bool`. Both
+selections reject `let bad = exists x y . y x` because the type of
+the argument is observed and unconstrained. Standard rejects that
+use too. Ordinary `Proposed.unique_args` still requires every
+parameter to occur in the exported type. `QuantifiedProjection.ambiguous`
+exhibits two distinct substitutions with the same result type.
+`Unused.erased_rejected` applies the [specialization laws][specializations]
+to the actual saved body. Substituting `bool` or `nat` changes a lambda
+domain. Both terms have the same result and the same fully erased tree.
+The ordinary inference checker rejects that tree in every parameter scope.
+Use an explicit type assignment with `Shallow.Value.apply`. Standard
+currently declines the unsigned alias. The [native checks](#native-collection-equations)
+describe the different treatments of the hidden parameter by the two provers.
 
 ### Checking the original imports
 
@@ -167,9 +197,9 @@ dependency list and separate results for the following checks.
   checked it but failed to print it, or emitted target code. Two
   other tests with collection syntax, `renames.lem` and `val_spec.lem`,
   [fail in both parsers](lem-surface.md) before linking.
-* `slices` checks 75 canonical export schemes at their original module
+* `slices` checks 76 canonical export schemes at their original module
   names and source spans. These use subsets of the declarations in
-  `basic_exprs` (21), `exps` (46), `pats3` (5), `warn`,
+  `basic_exprs` (22), `exps` (46), `pats3` (5), `warn`,
   `typing_problems` and `holtest` (one each). No source annotation
   or operator is supplied by the test. The reserved Boolean conjunction
   in test 61 constrains both empty domains through its installed type.
@@ -193,10 +223,9 @@ dependency list and separate results for the following checks.
   component distinguishes the two predicates. The remaining exports
   are checked at their schemes without executing their bodies.
 * `withoutSignatures` records the original results before any hints.
-  `addedSignatures` checks eleven more exports separately.
+  `addedSignatures` checks ten more exports separately.
   In `typing_problems` test 2 the two predicates receive the same
-  ground signatures as the preceding example. Test 58 receives its
-  otherwise hidden parameter. `holtest` test 13 receives the source
+  ground signatures as the preceding example. `holtest` test 13 receives the source
   equality constraint. In `sets`, which Lem rejects
   at the ambiguous numeral in `s2`, the test keeps all eight definitions,
   supplies natural types for `s2` and `inc2_set`, and omits eight
@@ -732,6 +761,11 @@ or acceptance by every [external backend][targets].
 [isaproducts]: ../../../tests/lem/sugar/Product.thy
 [holcases]: ../../../tests/lem/sugar/casesScript.sml
 [unused]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Logical/Defs.lean
+[projectionrule]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Defs.lean
+[specializations]: ../../../Silmaril/Logic/Lem/Elaboration/Resolve/Instances/Thms.lean
+[constdomain]: ../../../Silmaril/Logic/Lem/Sugar/Operators/Thms.lean
+[checkvars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L721-L737
+[barevars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1020-L1047
 [isado]: ../../../tests/lem/sugar/DoSyntax.thy
 [isacases]: ../../../tests/lem/sugar/Cases.thy
 [cons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L34-L36

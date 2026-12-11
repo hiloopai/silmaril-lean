@@ -378,6 +378,102 @@ private def instances (t : Surface.Target) : Check (List Bool) :=
 
 end Imports
 
+namespace Lexical
+
+-- A projected function consumes the outer bare parameter in each
+-- arm. The two domain aliases have identical Core representations.
+public def producer := "
+  type flat = bool * bool * bool
+  type nest = bool * (bool * bool)
+  type fault = One of (bool * (flat -> bool)) | Two of (bool * (flat -> bool))
+  val readF : flat -> bool let readF (_,b,_) = b
+  val readN : nest -> bool let readN (_,(b,_)) = b
+  val later : bool -> flat -> bool let later b x = if b then readF x else false"
+
+private def choose := "
+  let pick f X =
+    let go y =
+      match y with
+        One (_name,setgen) -> setgen X
+      | Two (_name,setgen) -> setgen X end in
+    go f"
+
+public def pick := "open import Start" ++ choose
+
+public def bridge := "open import Start
+  module M = Start
+  include M
+  let plain x = M.readF x
+  let nested x = readN x
+  let second x = later true x
+  let shadow x = if readF x then true else let x = (true,(true,true)) in readN x
+  let rebind x = let readN = M.readF in readN x" ++ choose
+
+public def probes : List (String × String) := [
+  ("pick (One (true,readF)) (false,true,false)", "pick (One (true,readF)) (false,(true,false))"),
+  ("pick (Two (false,readF)) (false,true,false)", "pick (Two (false,readF)) (false,(true,false))"),
+  ("plain (false,true,false)", "plain (false,(true,false))"),
+  ("nested (false,(true,false))", "nested (false,true,false)"),
+  ("second (false,true,false)", "second (false,(true,false))"),
+  ("shadow (false,false,false)", "shadow (false,(false,false))"),
+  ("rebind (false,true,false)", "rebind (false,(true,false))")]
+
+public def conflicting := ["let unused x = if readF x then true else readN x",
+  "let unused x = let y = readN x in readF x"]
+
+public def passes := [Surface.Target.hol, .isabelle].all fun t =>
+  (Imports.compare producer bridge probes t).toOption == some true &&
+  conflicting.all fun body =>
+    match Standard.linkSources t [("start.lem", producer), ("bad.lem", "open import Start " ++ body)] with
+    | .ok _ => false
+    | .error e => e.span.start.file == "bad.lem" && e.message.contains "grouping"
+
+#guard passes
+
+private def fault : Core.Ty 0 := .named ⟨["Start"], "fault", 0, 0⟩ Fin.elim0 Fin.elim0
+private def sig : Core.Scheme := ⟨0, .arr fault (.arr triple .bool)⟩
+
+-- Standard supplies the lowered monotype. Inspect the independently derived export.
+private def proposed (t : Surface.Target) (lib src : String) : Check (Option (Core.Ty 0)) :=
+  (Standard.linkSources t [("start.lem", lib), ("use.lem", src)]).map fun d => do
+    let v ← d.development.world.inferred.lookup ["Use","pick"]
+    return (← v.at? sig).val
+
+public def mixed := producer.replace "Two of (bool * (flat" "Two of (bool * (nest"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let wanted := some (some (.arr fault (.arr (TupleShape.tuple [.bool,.bool,.bool]) .bool)))
+  let shadow := pick.replace "setgen X end" "let X = (false,(true,false)) in setgen X end"
+  (proposed t producer pick).toOption == wanted &&
+  (proposed t mixed shadow).toOption == wanted &&
+  match proposed t mixed pick with
+  | .ok _ => false
+  | .error e => e.message.contains "grouping"
+
+private def source := lem_files% [
+  "start.lem" => "val readF : (bool * bool * bool) -> bool let readF (_,b,_) = b",
+  "use.lem" => "import Start let pick x = Start.readF x"]
+private def checked := lem_standard% source .hol
+private def original : Core.Scheme := ⟨0, .arr triple .bool⟩
+private def symbol := lem_export% checked.development ["Use","pick"] original
+
+private theorem saved :
+    ((checked.development.world.inferred.lookup ["Use","pick"]).bind (·.at? original)).map Subtype.val =
+      some (.arr (TupleShape.tuple [.bool,.bool,.bool]) .bool) := by decide +kernel
+
+private theorem selects_middle (x y z : Bool) :
+    symbol.apply Fin.elim0 (x,y,z) = y := by lem_rfl
+
+private def incompatible := lem_files% ["use.lem" => "
+  val f : (bool * bool * bool) -> bool let f (_,b,_) = b
+  val g : (bool * (bool * bool)) -> bool let g (_,(b,_)) = b
+  let unused x = if f x then true else g x"]
+
+private theorem rejects_conflict :
+    diagnostic incompatible.val = some "unknown source tuple grouping" := by lem_rfl
+
+end Lexical
+
 namespace Members
 
 public def producer := "
