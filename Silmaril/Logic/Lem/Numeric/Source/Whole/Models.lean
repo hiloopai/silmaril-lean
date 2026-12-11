@@ -52,6 +52,27 @@ theorem unique (M : Interpretation w.frag) (h : M.types = w.types) :
 
 end Binding
 
+section
+open Elaboration (bindingRhs)
+open Reconstruction.Whole (Plan)
+variable {t : Surface.Target} {p : Elaboration.Publication}
+variable {l : Surface.Span} {ts : Surface.Targets} {binder : Surface.Binding Surface.Expr} {name : Surface.Name}
+  {expr : Surface.Expr} {plan : Plan ⟨l, .value (.plain ts binder)⟩}
+  {eqn : Equation w v s plan} {ys : Forest w s plan}
+
+/-- Invert an authorized equation without replacing its operand trees.
+One source reading determines the law for all incoming and outgoing models. -/
+theorem Clause.equation (src : Clause t T w v s ⟨l, .value (.plain ts binder)⟩ p plan eqn)
+    (shape : bindingRhs binder = some (name, expr)) :
+    ∃ (g : Binding T s name.val binder expr v w)
+      (e : plan (0 : Fin 1) = g.family), ∀ M N,
+      eqn ys M N ↔ g.Computes (Eq.ndrec (motive := Trees w s.visible binder.body.val) (ys (0 : Fin 1)) e) M N := by
+  cases src with | binding g _ eq _ _ _ =>
+    cases Option.some.inj (eq.symm.trans shape)
+    exact ⟨g, rfl, fun _ _ => Iff.rfl⟩
+
+end
+
 variable {t : Surface.Target} {u z : World} {f : Extension u z} {d p} {C : Contract}
 
 /-- The same installation law evaluated at a candidate interpretation.
