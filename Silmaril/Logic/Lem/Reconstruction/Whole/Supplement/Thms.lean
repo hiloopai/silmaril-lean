@@ -19,32 +19,57 @@ theorem Supplement.mapped (level : String → Nat) :
     PreservesHeaders r ((Indreln.Source.Mapped.policy r.target level).union r rfl) :=
   Supplement.Proofs.mapped level
 
-theorem Supplement.numeric (back : PreservesHeaders p.rules r) {w s d pub} (hr : w.rules = some r)
+theorem Supplement.PreservesHeaders.allocations {base : Rules} (back : PreservesHeaders base r) :
+    PreservesAllocations base r :=
+  fun w s d pub v h => back w s d pub v (Supplement.Proofs.alloc_header h)
+
+theorem Supplement.unfoldr (r : Rules) :
+    PreservesAllocations r ((Library.Lists.Unfoldr.rules r.target).union r rfl) :=
+  Supplement.Proofs.unfoldr r
+
+theorem Supplement.ordered (p : Standard.Prepared .hol) (arb : Library.Collections.Ordered.Arbitrary) :
+    PreservesAllocations p.rules (Library.Collections.Ordered.policy p arb) :=
+  Supplement.Proofs.ordered p arb
+
+theorem Supplement.PreservesAllocations.numeric (back : PreservesAllocations p.rules r) {w s d pub} (hr : w.rules = some r)
     (i : CheckedInstallation w s d pub) (h : Numeric.Source.Whole.site d pub) :
     Numeric.Source.Whole.Ready t p.types i.extension s d pub :=
   Supplement.Proofs.numeric p back hr i h
 
-theorem Supplement.datatype (back : PreservesHeaders p.rules r) {w s l ds pub} (hr : w.rules = some r)
+theorem Supplement.PreservesAllocations.datatype (back : PreservesAllocations p.rules r) {w s l ds pub} (hr : w.rules = some r)
     (i : CheckedInstallation w s ⟨l, .types ds⟩ pub) (path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"]) :
     ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
   Supplement.Proofs.datatype p back hr i path
+
+theorem Supplement.numeric (back : PreservesHeaders p.rules r) {w s d pub} (hr : w.rules = some r)
+    (i : CheckedInstallation w s d pub) (h : Numeric.Source.Whole.site d pub) :
+    Numeric.Source.Whole.Ready t p.types i.extension s d pub :=
+  Supplement.PreservesAllocations.numeric p back.allocations hr i h
+
+theorem Supplement.datatype (back : PreservesHeaders p.rules r) {w s l ds pub} (hr : w.rules = some r)
+    (i : CheckedInstallation w s ⟨l, .types ds⟩ pub) (path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"]) :
+    ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
+  Supplement.PreservesAllocations.datatype p back.allocations hr i path
 
 namespace Bundle
 
 /-- Prepend local datatype and all-size numeric checks when every
 such header still requires the Standard rule on these frames. -/
-def withHeaders (B : Bundle (some r) p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
+def withAllocations (B : Bundle (some r) p.types) (back : PreservesAllocations p.rules r) : Bundle (some r) p.types :=
   let types : InstallReaderAt (Datatypes.law p.groups) (some r) p.types := fun {_ s d _} hr _ i =>
     match d, i with
     | ⟨_, .types _⟩, i =>
       if path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"] then
-        some ⟨Supplement.datatype p back hr i path⟩
+        some ⟨back.datatype p hr i path⟩
       else none
     | _, _ => none
   let numeric : InstallReaderAt (Numeric.Source.Whole.alignment p).install (some r) p.types :=
     fun {_ _ d pub} hr _ i => if h : Numeric.Source.Whole.site d pub then
-      some ⟨Supplement.numeric p back hr i h⟩ else none
+      some ⟨back.numeric p hr i h⟩ else none
   ((ofInstall types).union (ofInstall numeric)).union B
+
+def withHeaders (B : Bundle (some r) p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
+  B.withAllocations p back.allocations
 
 def headers (inc : Component p.rules r p.types) (back : PreservesHeaders p.rules r)
     (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
