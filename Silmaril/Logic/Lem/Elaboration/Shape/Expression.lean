@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
-public import Silmaril.Logic.Lem.Elaboration.Shape.Instance.Thms
+public import Silmaril.Logic.Lem.Elaboration.Shape.Family
+public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 
 /-! # Evidence of source grouping at a checked expression type -/
@@ -10,6 +11,9 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 @[expose] public section
 namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ctx Ty)
+open Numeric.Adapter (vectorParts closedSize ClosedSize)
+open Numeric.Vector (vec)
+
 /-- A module's unary action type, read in that module's own scope. -/
 def unaryT : Surface.Ty :=
   ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
@@ -93,6 +97,18 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
   | app {ls Γ δ f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ x.val a →
       Grouping w ns ps ls Γ δ (.app f x) b
+  | familyApp {ls Γ δ} {f x d ds b} (u : FamilyFit w ns ls f.val (d :: ds) b) :
+      Grouping w ns ps ls Γ δ x.val d →
+      Grouping w ns ps ls Γ δ (.app f x) (ds.foldr Ty.arr u.fit.result.val)
+  | emptyVector {ls Γ δ} {a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.vector []) (vec a 0)
+  | vector {ls Γ δ} {xs : List Surface.Expr} {a} : 0 < xs.length →
+      (∀ i, Grouping w ns ps ls Γ δ (xs.get i).val a) →
+      Grouping w ns ps ls Γ δ (.vector xs) (vec a xs.length)
+  | index {ls Γ δ} {x first a n lo} : Grouping w ns ps ls Γ δ x.val (vec a n) →
+      ClosedSize first lo → lo < n → Grouping w ns ps ls Γ δ (.access x first none) a
+  | slice {ls Γ δ} {x first last a n lo hi} : Grouping w ns ps ls Γ δ x.val (vec a n) →
+      ClosedSize first lo → ClosedSize last hi → lo ≤ hi → hi ≤ n →
+      Grouping w ns ps ls Γ δ (.access x first (some last)) (vec a (hi-lo))
   | binop {ls Γ δ l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
       Grouping w ns ps ls Γ δ (.binop l op r) a
   | ite {ls Γ δ c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
@@ -181,6 +197,14 @@ def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
     return a.subst Fin.elim0
   | fuel+1, .typed _ t => (lowerTypeIn ns ps fuel t).toOption.map Subtype.val
   | fuel+1, .paren t | fuel+1, .block t => headType w ns ps ls Γ fuel t.val
+  | fuel+1, .vector (x :: xs) => do
+    let a ← headType w ns ps ls Γ fuel x.val <|> parameterHint w ns fuel ls Γ x
+    return vec a (1 + xs.length)
+  | fuel+1, .access x first last => do
+    let (a, _) ← vectorParts (← headType w ns ps ls Γ fuel x.val)
+    match last with
+    | none => return a
+    | some hi => return vec a ((← (closedSize hi).toOption).val - (← (closedSize first).toOption).val)
   | fuel+1, .app f _ => do
     let .arr _ b ← headType w ns ps ls Γ fuel f.val | none
     return b
@@ -203,6 +227,8 @@ def spine (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length
     | .app f arg => do
       let a ← headType w ns ps ls Γ fuel arg.val <|> parameterHint w ns fuel ls Γ arg
       let ⟨k, h⟩ ← child arg.val a
+      if let some u := familyFit w ns ls f.val (k.val :: ds) b then
+        return ⟨u.fit.result, .familyApp u h⟩
       let ⟨out, ho⟩ ← go f.val (k.val :: ds)
       return ⟨out, .app ho h⟩
     | .ident p =>
@@ -222,6 +248,16 @@ def spine (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length
             return ⟨fit.result, fit.fits.1 ▸ h⟩
       else none
     | _ => none
+
+/-- Only a width proposal. The recursive key and the bounds below
+are checked against the original operand and the requested carrier. -/
+def vectorWidth (w : World) (ns : Namespace) (ps ls : List String) (Γ : Core.Ctx ps.length ls.length) :
+    Nat → Surface.ExprNode → Option Nat
+  | 0, _ => none
+  | _+1, .vector xs => some xs.length
+  | k+1, .paren x | k+1, .block x => vectorWidth w ns ps ls Γ k x.val
+  | _+1, .access _ l (some h) => do return (← (closedSize h).toOption).val - (← (closedSize l).toOption).val
+  | k+1, e => do return (← vectorParts (← headType w ns ps ls Γ k e)).2
 
 def keyAt {n} (a k : Ty n) : Option (TupleShape.Key a) :=
   if h : TupleShape.Valid k ∧ TupleShape.lower k = a then some ⟨k, h⟩ else none
@@ -275,6 +311,33 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let ⟨k, hk⟩ ← annotation ns ps fuel t a
       let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .vector [] => do
+      let (b, _) ← vectorParts (← hint).val
+      if valid : TupleShape.Valid b then pack a _ (Grouping.emptyVector valid) else none
+    | .vector (x :: xs) => do
+      let (b, _) ← vectorParts a
+      let ⟨v, hv⟩ ← go x.val b
+      let ks ← (gather (α := fun i : Fin xs.length => PLift (Of w ns ps ls Γ δ (xs.get i).val v))
+        fun i => do
+          let some t := go (xs.get i).val b | reject default "unknown vector element grouping"
+          if eq : t.val = v then return ⟨eq ▸ t.property⟩
+          else reject default "conflicting vector element grouping").toOption
+      pack a _ (Grouping.vector (xs := x :: xs) (by simp) (Fin.cases hv fun i => (ks i).down))
+    | .access x first last => do
+      let n ← vectorWidth w ns ps ls Γ fuel x.val
+      let b ← if last.isSome then (vectorParts a).map Prod.fst else some a
+      let y ← go x.val (vec b n)
+      let (elem, _) ← vectorParts y.val.val
+      let ⟨lo, hl⟩ ← (closedSize first).toOption
+      if same : y.val.val = vec elem n then
+        have seen : Grouping w ns ps ls Γ δ x.val y.val.val := y.property
+        have hy := same ▸ seen
+        match (dependent := true) last with
+        | none => if ok : lo < n then pack a _ (Grouping.index hy hl ok) else none
+        | some last => do
+          let ⟨hi, hh⟩ ← (closedSize last).toOption
+          if ok : lo ≤ hi ∧ hi ≤ n then pack a _ (Grouping.slice hy hl hh ok.1 ok.2) else none
+      else none
     | .list [] => do
       let .list b := a | none
       let item ← hint.bind (itemKey b)
