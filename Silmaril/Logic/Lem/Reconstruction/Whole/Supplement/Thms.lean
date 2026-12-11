@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Defs
+public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Supplement
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Whole.Supplement
 
 /-! # Reusing checks at the extended policy of a Lem link -/
@@ -101,14 +102,17 @@ def nominal (want : Key → Bool := fun _ => true) (fuel := 256)
   let relations := ofReader (Indreln.Source.Coverage.reader own) p.types
   let body := written p (.adapterFor p want)
   let base := headers p (nominalComponent p want) (Supplement.nominal p.groups want) fuel hooks
-  base.union (relations.union body)
+  let ownFields := (Directives.Linker.Field.Whole.Owns.written want).union (.standard p) rfl
+  base.union ((relations.union body).union (fieldsWith p ownFields))
 
 /-- Preserve direct and mapped alternatives at the same relation job. -/
 def mapped (level : String → Nat) (fuel := 256)
     (hooks : Hooks (some (mappedRules p.rules level)) p.types := p.adapter _ (mappedComponent p.rules level p.types)) :
     Bundle (some (mappedRules p.rules level)) p.types :=
   let base := headers p (mappedComponent p.rules level p.types) (Supplement.mapped level) fuel hooks
-  base.union (ofReader (Indreln.Source.Mapped.Coverage.combined p.ownsRelations level) p.types)
+  let relations := ofReader (Indreln.Source.Mapped.Coverage.combined p.ownsRelations level) p.types
+  let ownFields := (Directives.Linker.Field.Whole.Owns.mapped level).union (.standard p) rfl
+  base.union (relations.union (fieldsWith p ownFields))
 
 /-- Mapped policy outside the written nominal policy, in that order. -/
 def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true) (fuel := 256)
@@ -123,7 +127,10 @@ def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true
   let inc := mappedNominalComponent p level want
   let back : PreservesHeaders p.rules (mappedRules (nominalRules p want) level) :=
     (Supplement.nominal p.groups want).trans (Supplement.mapped level)
-  (headers p inc back fuel hooks).union (relations.union body)
+  let ownFields := (Directives.Linker.Field.Whole.Owns.mapped level).union
+    ((Directives.Linker.Field.Whole.Owns.written want).union (.standard p) rfl) rfl
+  let base := headers p inc back fuel hooks
+  base.union ((relations.union body).union (fieldsWith p ownFields))
 
 end Bundle
 end Silmaril.Logic.Lem.Reconstruction.Whole
