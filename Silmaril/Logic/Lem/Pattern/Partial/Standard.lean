@@ -29,7 +29,7 @@ def patternImports {r} (std : Component p.rules r p.types) (w : World)
   let coll := (Component.right (a := p.printerRules.union p.wordRules p.selected.symm)
     (b := Library.Collections.rules p.collections t) rfl).trans lib
   (Pattern.Linker.imports pat hr hd,
-    { p.stringViews scalar owner w hr hd with sets? := p.setPatterns coll w hr hd })
+    { p.classViews (p.classPart.trans expr) scalar owner w hr hd with sets? := p.setPatterns coll w hr hd })
 
 def pointOver {q} (inc : Component p.rules q p.types) (prior : Adapter q p.types) :
     Adapter (Pattern.Partial.rules p.patterns q) p.types := fun r part =>
