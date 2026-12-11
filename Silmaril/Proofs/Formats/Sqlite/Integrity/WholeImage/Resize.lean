@@ -63,12 +63,10 @@ theorem orderFor_perm {allocation : Option Allocation} {items : List (Object × 
       rw [List.filterMap_reverse]
       exact List.reverse_perm _
     split at h
-    · contradiction
-    split at h
-    · contradiction
-    cases Except.ok.inj h
-    simpa only [List.filterMap_cons, List.filterMap_map, Function.comp_def, List.filterMap_some,
-      id_eq] using (traverse_perm a (pairs items)).filterMap id
+    · cases Except.ok.inj h
+      simpa only [List.filterMap_cons, List.filterMap_map, Function.comp_def, List.filterMap_some,
+        id_eq] using (traverse_perm a (pairs items)).filterMap id
+    · split at h <;> contradiction
 
 private theorem steady (xs ys : List (Option Pair)) (h : ys.length + xs.length ≤ 30) :
     xs.foldl (advance alloc) ⟨15, ys⟩ = ⟨15, xs.foldl TableOrder.insert ys⟩ := by
@@ -114,26 +112,6 @@ private theorem pairs_count (items : List (Object × Assembly)) :
     rcases p with ⟨o, a⟩
     cases h : o.table? <;> simp [pairs, tablesOf, h] at * <;> assumption
 
-private theorem supported_bound (items : List (Object × Assembly)) (avail : List String)
-    (h : supported avail items = true) : items.length ≤ 2 * (pairs items).length + avail.length := by
-  induction items generalizing avail with
-  | nil => simp
-  | cons p ps ih =>
-    rcases p with ⟨o, a⟩
-    cases hd : o.definition with
-    | table t =>
-      simp only [supported, hd, Bool.and_eq_true] at h
-      have hx := ih _ h.2
-      simp only [pairs, List.filterMap_cons, Object.table?, hd, Option.map_some, List.length_cons] at *
-      omega
-    | index i =>
-      simp only [supported, hd, Bool.and_eq_true] at h
-      have hx := ih _ h.2.2
-      have hl := List.length_pos_of_mem (List.contains_iff_mem.mp h.2.1)
-      have he := List.length_erase_of_mem (List.contains_iff_mem.mp h.2.1)
-      simp only [pairs, List.filterMap_cons, Object.table?, hd, Option.map_none, List.length_cons] at *
-      omega
-
 theorem orderFor_agree (items : List (Object × Assembly))
     (hi : (tablesOf (items.map Prod.fst)).length ≤ 29)
     (ok : 5 ∉ alloc.denied) :
@@ -146,13 +124,7 @@ theorem orderFor_agree (items : List (Object × Assembly))
     have he := pairs_count items
     rw [traverse_first alloc _ (by omega) (by omega) ok]
     have near : ¬30 ≤ (tablesOf (items.map Prod.fst)).length := by omega
-    cases hg : supported [] items with
-    | false => simp [near]
-    | true =>
-      have bound := supported_bound items [] hg
-      simp only [List.length_nil] at bound
-      have fits : ¬ 10000000 < items.length + 1 := by omega
-      simp [near, fits]
+    simp [near]
 
 variable {file : Bytes} {limits : BTree.Wire.Tree.Limits} {schema : Report.Schema}
 variable {s : Snapshot file limits}

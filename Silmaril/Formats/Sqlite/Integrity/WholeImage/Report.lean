@@ -26,6 +26,23 @@ def indexData? (a : Assembly) (idx : IndexDef) : Option IndexData :=
       if adjacentOk (fun x y => decide (x < y)) keys then some ⟨idx, a.treeClaim, keys⟩
       else none
 
+namespace IndexOrder
+
+abbrev Pair := IndexDef × Assembly
+
+def pairs (items : List (Object × Assembly)) : List Pair :=
+  items.filterMap fun (obj, a) => obj.index?.map (·, a)
+
+def select (owner : String) (indexes : List Pair) : List Pair :=
+  indexes.filter fun (idx, _) => decide (SameName owner idx.table)
+
+/-- Fresh schema loading prepends CREATE [UNIQUE] INDEX to pIndex.
+Neither explicit form has the REPLACE conflict policy. -/
+def link (owner : String) (prior : List Pair) (i : Pair) : List Pair :=
+  if SameName owner i.1.table then i :: prior else prior
+
+end IndexOrder
+
 /-- Logical projection of rooted objects. The caller separately checks
 catalog completeness, ownership and any declarations without storage. -/
 def catalogItems {image : File.Image} {limits : Limits} (schema : Schema)
@@ -40,14 +57,14 @@ def catalogItems {image : File.Image} {limits : Limits} (schema : Schema)
       (indexesOf objs).all (fun idx => (indexTable? objs idx.1).isSome) do throw .catalog
   return items
 
-def projectTable (indexes : List (IndexDef × Assembly)) (pair : TableOrder.Pair) :
+def projectTable (indexes : List IndexOrder.Pair) (pair : TableOrder.Pair) :
     Except Stop TableData := do
   let (table, a) := pair
   let some cells := tableCells? a | throw (.unsupported "records")
   unless cells.all (fun cell => decide (table.RecordSupported cell ∧
       table.AffinitySupported cell)) do throw (.unsupported "record shape or affinity")
   let rows := cells.map table.row
-  let selected := indexes.filter fun (idx, _) => decide (SameName table.name idx.table)
+  let selected := IndexOrder.select table.name indexes
   let data ← selected.mapM fun (idx, tree) => do
     let some data := indexData? tree idx | throw (.unsupported "index shape, keys or order")
     unless rows.all (fun r => (expectedEntry idx.columns r).isSome) do
@@ -60,7 +77,7 @@ def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
     (allocation : Option TableOrder.Allocation := none) : Except Stop (List TableData) := do
   let items ← catalogItems schema objects
   let tables ← TableOrder.orderFor allocation items
-  let indexes := items.reverse.filterMap fun (obj, a) => obj.index?.map (·, a)
+  let indexes := IndexOrder.pairs items.reverse
   tables.mapM (projectTable indexes)
 
 def materialize {file : Bytes} {limits : Limits} (schema : Schema)

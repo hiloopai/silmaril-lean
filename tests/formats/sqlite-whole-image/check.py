@@ -284,8 +284,90 @@ def order_controls(build, sql, oracle, inspect):
     assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
     assert [n for n, _ in before["bindings"]] == [n for n, _ in after["bindings"]]
 
+    # Exact stock-clean four-table control. The composite UNIQUE index
+    # precedes an ordinary index on t. Table w is declared after both.
+    stock = build("order-stock", "NONE", """
+        CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "x" INT, "y" INTEGER) STRICT;
+        CREATE TABLE "u"("x" INT, "y" REAL) STRICT;
+        CREATE TABLE "z"("s" TEXT, "a" ANY, "b" BLOB) STRICT;
+        CREATE UNIQUE INDEX "tz" ON "t"("x", "y");
+        CREATE INDEX "ta" ON "t"("y");
+        CREATE INDEX "ub" ON "u"("x");
+        INSERT INTO t VALUES(-9223372036854775808,NULL,2),(0,NULL,2),(11,4,8),(9223372036854775807,1,2);
+        INSERT INTO u(rowid,x,y) VALUES(-81,7,0.5),(12,NULL,1.0),(89,7,-2.3);
+        INSERT INTO z VALUES(char(65,0,66),X'00AB',zeroblob(3000));""")
+    sql(stock, 'CREATE TABLE "w"("x" INT) STRICT;')
+    assert check(stock, vector=[13, 1, 2, 6, 5, 3, 7, 4])["overflow"] == 5
+    check(build("order-two-indexes", "NONE", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);",
+                page_size=4096))
+
+    def check_indexes(file, a, c, bad, vector):
+        counts = [f"wrong # of entries in index {i}" for i in a + c if i != "au"]
+        first = ["non-unique entry in index au" if i == "au" else
+                 f"row 1 missing from index {i}" for i in a]
+        second = [f"row 2 missing from index {i}" for i in a if i != "au"]
+        quick = counts + [null]
+        full = counts + first + second + [null] + [f"row 1 missing from index {i}" for i in c]
+        data = check(file, quick if bad else [], full if bad else [], vector=vector)
+        assert [n for n, _ in data["bindings"]] == ["a", *a, "d", "b", "c", *c]
+        return data
+
+    # Same numeric root vector, different indexes in those slots. Five
+    # explicit declarations also trigger growth of the separate idxHash.
+    # Alternate owners across table declarations. Put UNIQUE first/last.
+    for tag, order in [("forward", ("au", "cv", "av", "cx", "ax")),
+                       ("reverse", ("ax", "cx", "av", "cv", "au"))]:
+        for bad in (False, True):
+            def index(i):
+                name = order[i]
+                unique = "UNIQUE " if name == "au" and not bad else ""
+                where = " WHERE v>1" if name != "au" and bad else ""
+                return f"CREATE {unique}INDEX {name} ON {name[0]}(v){where};"
+
+            ddl = (tables("a") + index(0) + tables("bc") + index(1) + index(2) +
+                   tables("d", bad) + index(3) + index(4) +
+                   f"INSERT INTO a VALUES(7,1),(11,{1 if bad else 2});INSERT INTO c VALUES(7,1);" +
+                   f"INSERT INTO d VALUES(7,{'NULL' if bad else 3});")
+            change = (require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','');"
+                      "UPDATE sqlite_schema SET sql='CREATE UNIQUE INDEX au ON a(v)' WHERE name='au';")
+            file = build(f"order-{tag}-{'errors' if bad else 'clean'}", "FULL", ddl,
+                         change if bad else "", page_size=4096)
+            a = [order[i] for i in (4, 2, 0)]
+            c = [order[i] for i in (3, 1)]
+            data = check_indexes(file, a, c, bad, [1, 3, 11, 8, 4, 9, 5, 6, 10, 7])
+            if tag == "forward" and bad:
+                # Preserve every name/root pair. Move only one catalog row
+                # past a later sibling, so descending root order is wrong.
+                relinked = file.with_name("order-relinked.db")
+                shutil.copyfile(file, relinked)
+                sql(relinked, ".dbconfig defensive off",
+                    "PRAGMA writable_schema=ON;UPDATE sqlite_schema SET rowid=42 WHERE name='av';")
+                other = check_indexes(relinked, ["av", "ax", "au"], c, True,
+                                      [1, 3, 8, 11, 4, 9, 5, 6, 10, 7])
+                assert dict(other["bindings"]) == dict(data["bindings"])
+                assert other["quick_check"]["1"] != data["quick_check"]["1"]
+
+    # An early index has no owner when SQLite parses it. A final-name
+    # lookup alone would incorrectly admit this catalog.
+    early = build("order-early-index", "NONE", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);",
+                  "UPDATE sqlite_schema SET rowid=-1 WHERE name='ax';", page_size=4096)
+    refused = json.loads(subprocess.check_output([LEAN, early], text=True))
+    assert refused.get("logicalStop") == "schema hash profile", refused
+    for mode in MODES:
+        try:
+            oracle(early, mode, "all")
+        except subprocess.CalledProcessError as e:
+            assert "no such table" in e.stderr and not e.stdout, e.stderr
+        else:
+            raise AssertionError("expected schema load error")
+
+    auto = build("order-replace", "NONE", tables("abc") +
+                 "CREATE TABLE d(v INT UNIQUE ON CONFLICT REPLACE);CREATE INDEX dx ON d(v);")
+    inspect(auto, stop="declaration")
+
     for label, ddl, change in [
-        ("two-indexes", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);", ""),
+        ("index-spelling", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);",
+         "UPDATE sqlite_schema SET tbl_name='A' WHERE name='ax';"),
         ("unicode", tables(["a", "b", "c", "café"]), ""),
         ("spelling", tables("abcd"), "UPDATE sqlite_schema SET name='D' WHERE name='d';"),
     ]:
@@ -429,7 +511,7 @@ def resize_controls(tmp, build, sql, oracle):
     after = check(moved, 30, (0, 0))
     assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
 
-    for label, reason in [("order-two-indexes", "schema hash profile"), ("order-unicode", "schema hash profile"),
+    for label, reason in [("order-index-spelling", "schema hash profile"), ("order-unicode", "schema hash profile"),
                           ("order-spelling", "schema hash profile"), ("order-shared", "secondReference"),
                           ("order-view", "Stop.catalog"), ("autoindex", "declaration")]:
         data = lean(tmp / (label + ".db"))
@@ -573,8 +655,8 @@ def compare(tmp):
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
-    print(f"{comparisons - original} ordered comparisons on 12 table-order images, "
-          "5 logical stops, 2 physical stops and 19 resource stops passed")
+    print(f"{comparisons - original} ordered comparisons on 19 table-order images, "
+          "7 logical stops, 2 physical stops and 28 resource stops passed")
     print(f"{original} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
     print("Schema hash resize controls passed", resize)
