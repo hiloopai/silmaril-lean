@@ -38,6 +38,32 @@ theorem Solution.unique_expansion (C : Development.Contract F) (old : Interpreta
   letI := old.types
   Development.primitives_unique C _ old ok ⟨q.model, q.solves, fun v h => (q.solves_iff v).mp h⟩
 
+/-- If every family of local tables is representable, replace one
+assignment at a time to recover pointwise uniqueness. -/
+theorem Solution.pointwise {M : Model F} (q : Solution a u M) (onto : Function.Surjective (table (D := D) a))
+    (δ : TyEnv n) (f : Table S δ Id) : step u M δ f = f ↔ f = table a q.model δ :=
+  Proofs.pointwise q onto δ f
+
+@[expose] def Solution.toInstance {M : Model F} (q : Solution a u M)
+    (onto : Function.Surjective (table (D := D) a)) (δ : TyEnv n) : Mutual.Solution u M δ :=
+  ⟨table a q.model δ, q.pointwise onto δ⟩
+
+section
+variable (a) {M : Model F} (all : ∀ δ, Mutual.Solution u M δ) (v : Model G)
+
+/-- For arbitrary member wrappers, the public solutions are exactly
+the preimages of the solved tables. -/
+theorem tables_iff : solutions a u ⟨D, M⟩ v ↔ table a v = fun δ => (all δ).eval :=
+  (forall_congr' fun δ => (all δ).solves_iff (table a v δ)).trans funext_iff.symm
+
+/-- The wrappers must distinguish public models. Only the proposed
+tables have to be realized. No common public arity or prefix is required. -/
+@[expose] def ofTables (inj : Function.Injective (table (D := D) a))
+    (agree : ∀ δ, table a v δ = (all δ).eval) : Solution a u M :=
+  ⟨v, fun w => by rw [tables_iff a all w, ← funext agree]; exact inj.eq_iff⟩
+
+end
+
 variable {ps : List String} {T : Signature ps.length k} (e : Exports ps T)
 
 /-- Every public assignment is reached, even for a monomorphic member. -/
@@ -57,15 +83,14 @@ theorem shared_coherent (f : ∀ δ, Table T δ Id) : (Exports.shared ps T).Cohe
 public model must realize the local solutions simultaneously. -/
 @[expose] def ofInstances {b : Bodies F T} {M : Model F} (all : ∀ δ, Mutual.Solution b M δ)
     (v : Model e.fragment) (agree : ∀ δ, table e.instances v δ = (all δ).eval) : Solution e.instances b M :=
-  ⟨v, fun _ => ⟨fun h => table_injective e (funext fun δ => (((all δ).solves_iff _).mp (h δ)).trans (agree δ).symm),
-    fun eq δ => by rw [eq, agree]; exact (all δ).solves⟩⟩
+  ofTables e.instances all v (table_injective e) agree
 
 /-- Given pointwise uniqueness, coherence is necessary and sufficient
 even for existence of a single public model. -/
 theorem exists_iff {b : Bodies F T} {M : Model F} (all : ∀ δ, Mutual.Solution b M δ) :
     (∃ v, solutions e.instances b ⟨D, M⟩ v) ↔ e.Coherent (fun δ => (all δ).eval) := by
   rw [← realizes_iff]
-  exact exists_congr fun v => (forall_congr' fun δ => (all δ).solves_iff (table e.instances v δ)).trans funext_iff.symm
+  exact exists_congr (tables_iff e.instances all)
 
 variable {w : Elaboration.World} {s : Elaboration.Scope} {xs : List String}
   {R : Signature ps.length xs.length} {p : Exports ps R} (o : Origin w s ps xs R p)
