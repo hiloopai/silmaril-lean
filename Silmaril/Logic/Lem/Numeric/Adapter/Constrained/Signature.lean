@@ -18,7 +18,7 @@ def arrows : List (Requirement n) → Ty n k → Ty n k
 
 theorem erase_rigid (a : Core.Ty n) (ν : Assignment k) :
     (Ty.ofCore .param a).erase ν = a :=
-  (Ty.erase_ofCore a .param ν).trans (Core.Ty.subst_id a)
+  Ty.erase_rigid a ν
 
 theorem erase_arrows (ps : List (Requirement n)) (a : Ty n k) (ν : Assignment k) :
     (arrows ps a).erase ν = Core.Ty.arrows (fun i => (ps.get i).goal.dict) (a.erase ν) := by

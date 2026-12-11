@@ -10,6 +10,11 @@ namespace Silmaril.Logic.Lem.Numeric.Source
 
 variable {ns : List String}
 
+/-- The proposed concatenation domain counts every segment exactly once. -/
+theorem totalWidth_eval {k} (ws : List (Core.NumExpr k)) (ν : Assignment k) :
+    (totalWidth ws).eval ν = (ws.map (Core.NumExpr.eval ν)).sum := by
+  induction ws using totalWidth.induct <;> simp [totalWidth, Core.NumExpr.eval, *]
+
 theorem LengthOf.eval {x : Surface.LengthNode} {a : Core.NumExpr ns.length}
     (h : LengthOf ns x a) (env : String → Nat) :
     a.eval (fun i => env (ns.get i)) = lengthValue env x := by

@@ -120,6 +120,8 @@ def replay(work, library):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Primitives",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Equality",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Choice",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Image",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Entries",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Extrema",
         "+Silmaril.Logic.Lem.Library.Collections.Client.SetPatterns",
@@ -172,6 +174,21 @@ def replay(work, library):
         "basic_classes.lem": ("", [(22, 25), (55, 60), (86, 86), (263, 265)]),
         "set.lem": ("open import Basic_classes\n", [(48, 54)]),
         "map.lem": ("open import Basic_classes Set\n", [(14, 14), (26, 32)]),
+    })
+    check_literal(work, library, "Choice", {
+        "bool.lem": ("", [(15, 19), (81, 85)]),
+        "basic_classes.lem": ("open import Bool\n", [(22, 25), (55, 55), (62, 63), (70, 73),
+                              (77, 78), (86, 86), (166, 166), (173, 174), (263, 265), (267, 269)]),
+        "set.lem": ("open import Basic_classes\n", [(65, 65), (72, 73), (77, 80),
+                    (113, 113), (119, 120), (150, 151)]),
+        "set_extra.lem": ("open import Bool Basic_classes Set\n", [(20, 28)]),
+    })
+    check_literal(work, library, "Image", {
+        "basic_classes.lem": ("", [(55, 55), (77, 77), (86, 86), (166, 166),
+                              (173, 174), (263, 265), (267, 269)]),
+        "set.lem": ("open import Basic_classes\n", [(316, 316), (318, 319), (393, 393),
+                    (397, 398), (412, 412), (513, 514), (521, 522)]),
+        "set_extra.lem": ("open import Basic_classes Set\n", [(146, 152), (156, 156)]),
     })
     check_literal(work, library, "Entries", {
         "basic_classes.lem": ("", [(86, 86)]),

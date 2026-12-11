@@ -74,6 +74,15 @@ theorem constrainMixed_letIn {obs : @Observations w.types}
       constrainMixed R ns fuel l ⟨span, .cases (some binding.2) [(binding.1, body)]⟩ t := by
   cases fuel <;> rfl
 
+/-- At the same source arity, the tuple equation constrains each
+component in order, for every interpretation of the type variables.
+Different arities still require the separate source grouping check. -/
+theorem product_eq_iff {m : Nat} (δ : Fin n → Ty m) (ρ : Nat → Ty m)
+    (xs ys : List (TypeExpr n)) (arity : xs.length = ys.length) :
+    (product xs).map (decode δ ρ) = (product ys).map (decode δ ρ) ↔
+      xs.map (decode δ ρ) = ys.map (decode δ ρ) :=
+  Proofs.product_eq_iff δ ρ xs ys arity
+
 /-- Any solution of the monomorphic proposal equations agrees on every
 allocated variable, including instances that do not occur in the result. -/
 theorem Shape.Closed.unique {st : Shape n} (u : st.Closed) {σ : Inference.Subst (@Inference.Head.arity n)}
