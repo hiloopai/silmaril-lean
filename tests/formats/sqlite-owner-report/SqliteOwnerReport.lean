@@ -2,6 +2,7 @@ module
 import Batteries.Data.Except
 import Lean.Data.Json
 import Silmaril.Formats.Sqlite.Integrity.OwnerReport.Defs
+import Silmaril.Formats.Sqlite.Integrity.LeafOrder.Defs
 
 open Lean (Json toJson)
 open Silmaril.Formats Silmaril.Formats.Sqlite
@@ -94,7 +95,36 @@ private def probe (file : Bytes) (hints : List Hint) : IO Json := do
     out := (mode, Json.mkObj views) :: out
   return Json.mkObj out
 
+private def leafProbe (file base : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
+  let s ← IO.ofExcept ((Integrity.WholeImage.read base).mapError reprStr)
+  let a ← IO.ofExcept ((supply hints s).mapError reprStr)
+  let some bad := position s pos | throw (IO.userError "no such position")
+  let .error (.physical (.tree 1 (.limit _))) :=
+    Integrity.LeafOrder.inspect a bad file {maxPages := 0}
+    | throw (IO.userError "lost physical limit")
+  match Integrity.LeafOrder.inspect a bad file with
+  | .error e => return Json.mkObj [("stop", toJson (reprStr e))]
+  | .ok d =>
+    let .error (.layout root) := Integrity.WholeImage.read file
+      | throw (IO.userError "lost strict stop")
+    unless root == (tree s bad).root do throw (IO.userError "wrong damaged root")
+    let b := d.batch
+    let mut out := [("ids", toJson (d.ids.map Int64.toInt)), ("root", toJson root),
+      ("cells", toJson (b.physical.map (·.cell)))]
+    for (mode, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
+      let budgets := [("default", Budget.limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
+        (List.range 10).map (fun k => (toString k, Budget.limited k))
+      let views := budgets.map fun (key, m) =>
+        let v := b.observe p m
+        (key, toJson (v.render, v.atoms.length))
+      out := (mode, Json.mkObj views) :: out
+    return Json.mkObj out
+
 public def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected a closed fixture and position witnesses on stdin")
   let hints ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).bind Lean.fromJson?)
-  IO.println (← probe ⟨← IO.FS.readBinFile path⟩ hints).compress
+  match args with
+  | [path] => IO.println (← probe ⟨← IO.FS.readBinFile path⟩ hints).compress
+  | ["--leaf", path, base, slot] =>
+    let some k := slot.toNat? | throw (IO.userError "expected slot")
+    IO.println (← leafProbe ⟨← IO.FS.readBinFile path⟩ ⟨← IO.FS.readBinFile base⟩ k hints).compress
+  | _ => throw (IO.userError "expected fixture or --leaf fixture template slot")

@@ -32,12 +32,13 @@ def compare(tmp):
 
     version, = sql(":memory:", "SELECT sqlite_source_id() AS id", write=True)
     assert version["id"].endswith(BASE["SOURCE"])
-    stats = {"completed": 0, "comparisons": 0, "stops": 0, "physical reference only": 0}
+    stats = {"completed": 0, "comparisons": 0, "stops": 0, "leaf comparisons": 0,
+             "leaf stops": 0, "outside reference only": 0}
     pins = {n: h for h, n in map(str.split, (HERE / "fixtures.sha256").read_text().splitlines())}
 
-    def create(name, ddl):
+    def create(name, ddl, page_size=512):
         file = tmp / name
-        sql(file, "PRAGMA page_size=512; PRAGMA auto_vacuum=none;" + ddl, write=True)
+        sql(file, f"PRAGMA page_size={page_size}; PRAGMA auto_vacuum=none;" + ddl, write=True)
         return file
 
     def ix(f, pos, name="ix", owner="r"):
@@ -57,6 +58,11 @@ def compare(tmp):
         suffix = "" if cap == "default" else f"({2147483647 if cap == 'all' else cap})"
         return [r[mode] for r in sql(f, "PRAGMA main." + mode + suffix)]
 
+    def roots_for(f, mode):
+        ops = sql(f, ".explain off", "EXPLAIN PRAGMA main." + mode)
+        vector, = [json.loads(op["p4"]) for op in ops if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+        return vector
+
     def check(f, hints, stop=None):
         pin = sha(f)
         observed = json.loads(subprocess.check_output([LEAN, f], text=True, input=json.dumps(hints)))
@@ -66,8 +72,7 @@ def compare(tmp):
         else:
             assert "stop" not in observed, (f.name, observed)
             for mode in BASE["MODES"]:
-                ops = sql(f, ".explain off", "EXPLAIN PRAGMA main." + mode)
-                vector, = [json.loads(op["p4"]) for op in ops if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+                vector = roots_for(f, mode)
                 assert observed["roots"] == vector, (f.name, mode, vector)
                 complete = reference(f, mode, "all")
                 # These completed reports have logical issues only.
@@ -82,6 +87,30 @@ def compare(tmp):
             stats["completed"] += 1
         assert sha(f) == pin
         return observed
+
+    def leaf(f, template, pos, hints, stop=None):
+        before = sha(f), sha(template)
+        result = json.loads(subprocess.check_output(
+            [LEAN, "--leaf", f, template, str(pos)], text=True, input=json.dumps(hints)))
+        assert before == (sha(f), sha(template))
+        if stop:
+            assert set(result) == {"stop"} and stop in result["stop"], (f.name, result)
+            stats["leaf stops"] += 1
+        else:
+            assert "stop" not in result, (f.name, result)
+            for mode in BASE["MODES"]:
+                assert set(result[mode]) == {"default", "all", *map(str, range(10))}
+                full = reference(f, mode, "all")
+                # One database header, one line per physical issue.
+                physical = full[0].splitlines()[1:]
+                assert len(physical) == len(result["cells"]) > 0
+                total = len(physical) + len(full) - 1
+                for cap, (rows, atoms) in result[mode].items():
+                    limit = total if cap == "all" else 100 if cap in ("default", "0") else int(cap)
+                    assert rows == reference(f, mode, cap), (f.name, mode, cap, rows)
+                    assert atoms == min(limit, total), (f.name, mode, cap, atoms)
+                    stats["leaf comparisons"] += 1
+        return result
 
     for names in (("r", "t", "ix"), ("t", "r", "ix")):
         label = "-".join(names)
@@ -126,10 +155,57 @@ def compare(tmp):
         prefix = f"Tree {r+2} page {r+2} cell "
         one = header + prefix + "1: Rowid 22 out of order"
         both = one + "\n" + prefix + "0: Rowid 33 out of order"
+        leaf(stock, stock, r, hints, "strictReadSucceeded")
+        leaf(physical, stock, t, hints, "WholeImage.Stop.layout")
+        result = leaf(physical, stock, r, hints)
+        assert (result["root"], result["ids"], result["cells"]) == (r+2, [33, 22, 11], [1, 0])
         for mode in BASE["MODES"]:
-            for cap, rows in [(1, [one]), (2, [both]), (3, [both, COUNT])]:
-                assert reference(physical, mode, cap) == rows
-                stats["physical reference only"] += 1
+            assert roots_for(physical, mode) == clean["roots"]
+            assert result[mode]["1"] == [[one], 1]
+            assert result[mode]["2"] == [[both], 2]
+            assert result[mode]["3"] == [[both, COUNT], 3]
+            tail = {"r": ["NULL value in r.x"], "t": ["NULL value in t.a", "NULL value in t.b"]}
+            if mode == "integrity_check":
+                tail["r"].append("row 1 missing from index ix")
+                tail["t"].insert(0, BASE["ERROR"])
+            expected = [both, COUNT] + tail[order[0]] + tail[order[1]]
+            assert result[mode]["all"] == [expected, len(expected)+1]
+
+        # Same roots and declarations except for the clustered non-key column.
+        other = create(label + "-other", "".join(DDL[k].replace('"v"', '"z"') for k in names))
+        altered = copy.deepcopy(hints)
+        altered[order.index("t")]["names"][2] = "z"
+        leaf(physical, other, r, altered, "Stop.catalog")
+
+        # Same strict layout stop, different physical messages. Even a
+        # budget of one cannot justify continuing this out-of-profile scan.
+        outside = tmp / (label + "-fragment")
+        raw[ra+7] = 1
+        outside.write_bytes(raw)
+        assert sha(outside) == pins[outside.name]
+        check(outside, hints, f"WholeImage.Stop.layout {r+2}")
+        leaf(outside, stock, r, hints, "Stop.outside")
+        extra = both + f"\nFragmentation of 0 bytes reported as 1 on page {r+2}"
+        for mode in BASE["MODES"]:
+            for cap, rows in enumerate(([one], [both], [extra], [extra, COUNT]), 1):
+                assert reference(outside, mode, cap) == rows
+                stats["outside reference only"] += 1
+
+        # Another physical obligation can fail after the strict layout stop.
+        extra_page = bytearray(physical.read_bytes()) + bytes(512)
+        extra_page[28:32] = (5).to_bytes(4, "big")
+        refused = tmp / (label + "-refused")
+        refused.write_bytes(extra_page)
+        leaf(refused, stock, r, hints, "WholeImage.Stop.ownership")
+
+        raw[ra+7] = 0
+        raw[ta+502] = 12
+        refused.write_bytes(raw)
+        leaf(refused, stock, r, hints, "Stop.projection")
+        raw = bytearray(physical.read_bytes())
+        raw[1544:1546], raw[1546:1548] = raw[1546:1548], raw[1544:1546]
+        refused.write_bytes(raw)
+        leaf(refused, stock, r, hints, "index shape, keys or order")
 
         check(stock, hints[::-1], "Stop.schedule")
         check(stock, hints + [primary(t)], "Stop.coverage")
@@ -151,6 +227,44 @@ def compare(tmp):
         raw[1544:1546], raw[1546:1548] = raw[1546:1548], raw[1544:1546]
         file.write_bytes(raw)
         check(file, hints, "index shape, keys or order")
+
+    # Separate descents, signed comparison across zero, and a rightmost
+    # key equal to SQLite's initial LARGEST_INT64 bound.
+    signed = [-(1 << 63), -1, 0, 1, (1 << 63) - 1]
+    values = ",".join(f"({k},0)" for k in signed)
+    f = create("signed", DDL["r"] + "INSERT INTO r(rowid,x) VALUES" + values)
+    stock = f.read_bytes()
+    assert stock[512] == 13 and stock[515:517] == b"\x00\x05"
+    pointers = [stock[520+2*j:522+2*j] for j in range(5)]
+    bad = tmp / "signed-inversions"
+    for perm, cells in [([2, 0, 3, 1, 4], [2, 0]), ([1, 0, 2, 3, 4], [0])]:
+        raw = bytearray(stock)
+        raw[520:530] = b"".join(pointers[j] for j in perm)
+        bad.write_bytes(raw)
+        result = leaf(bad, f, 0, [rowid(0)])
+        assert result["ids"] == [signed[j] for j in perm] and result["cells"] == cells
+        assert result["integrity_check"]["all"][1] == len(cells)
+    # Identical keys with distinct cell spans must still stop.
+    off = 512 + int.from_bytes(pointers[3], "big")
+    assert raw[off:off+2] == bytes.fromhex("0201")
+    raw[off+1] = 0
+    bad.write_bytes(raw)
+    leaf(bad, f, 0, [rowid(0)], "Stop.outside")
+
+    # The default limit truncates *inside* a single physical SQL row.
+    f = create("many", DDL["r"] + "WITH RECURSIVE q(i) AS "
+               "(SELECT 1 UNION ALL SELECT i+1 FROM q WHERE i<102) INSERT INTO r SELECT 0 FROM q",
+               page_size=4096)
+    raw = bytearray(f.read_bytes())
+    assert raw[4096] == 13 and int.from_bytes(raw[4099:4101], "big") == 102
+    raw[4104:4308] = b"".join(raw[i:i+2] for i in reversed(range(4104, 4308, 2)))
+    bad = tmp / "many-inversions"
+    bad.write_bytes(raw)
+    result = leaf(bad, f, 0, [rowid(0)])
+    for mode in BASE["MODES"]:
+        default, used = result[mode]["default"]
+        complete, total = result[mode]["all"]
+        assert used == 100 and total == 101 and len(default) == len(complete) == 1
 
     f = create("rowid", DDL["r"] + DDL["ix"] + "INSERT INTO r VALUES(7)")
     check(f, [rowid(0, ix(f, 1))])
