@@ -8,8 +8,9 @@ namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Proofs
 open Elaboration
 
 theorem exposes {t : Surface.Target} (p : Standard.Prepared t)
-    (s : Mixed.WorldAt p.rules p.types) (ps : List String) (ns : Namespace) :
-    Binding.Exposes (At.forms p s ps ns) := by
+    {r : Rules} (inc : Component p.rules r p.types)
+    (s : Mixed.WorldAt r p.types) (ps : List String) (ns : Namespace) :
+    Binding.Exposes (Under.forms p inc s ps ns) := by
   intro q n qs h
   rcases h with ((ref | call) | lit) | ((inline | pat | vec) | data | sugar)
   · cases ref; trivial
