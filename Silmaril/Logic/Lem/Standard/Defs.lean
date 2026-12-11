@@ -213,7 +213,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
     let basicPart : Component p.basicRules p.printerRules p.types :=
-      (Component.left (a := p.basicRules) (b := structuralRules t) rfl).trans
+      (Component.left (a := p.basicRules) (b := structuralRules t (some p.groups)) rfl).trans
         (by unfold Prepared.printerRules; apply Component.right)
     let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
