@@ -37,11 +37,17 @@ theorem Verified.height (v : Verified source limits) :
 
 /-- Every interior and leaf cell contributes one entry, with multiplicity.
 Preorder page slots and traversal order can differ. No slot projects to none. -/
+theorem completeTree {image : File.Image} (t : Integrity.WholeImage.ReadTree image limits)
+    (hc : HeightRule.validated.accepts t.assembly.tree) :
+    (t.assembly.entries.map some).Perm
+      (t.assembly.tree.pagesEvidence.flatMap fun p => p.cells.map BTree.Wire.Tree.cellEntry?) :=
+  Proofs.Formats.Sqlite.Vacuum.Clustered.completeTree t hc
+
 theorem Verified.complete (v : Verified source limits) {mode : WholePlan.Mode} {root : Nat} {key : Int64}
     (h : Profile v mode root .validated size key) :
     (v.binding.tree.assembly.entries.map some).Perm
       (v.binding.tree.assembly.tree.pagesEvidence.flatMap fun p => p.cells.map BTree.Wire.Tree.cellEntry?) :=
-  Proofs.Formats.Sqlite.Vacuum.Clustered.complete v h.2.2.2.2.2
+  completeTree v.binding.tree h.2.2.2.2.2
 
 /-- Page placement and depth may change. The ordered equality is c.records. -/
 theorem Replay.cells {catalog : CatalogRule .validated} (c : Replay before output into? .validated size catalog) :

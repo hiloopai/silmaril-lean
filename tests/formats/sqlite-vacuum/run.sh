@@ -406,5 +406,6 @@ SQL
 done
 diff -u "$scratch/candidate.obs" "$scratch/inplace-ref.obs"
 python3 -I tests/formats/sqlite-vacuum/clustered.py "$shell"
+python3 -I tests/formats/sqlite-vacuum/two_root.py "$shell"
 python3 -I tests/formats/sqlite-vacuum/whole_plan.py "$shell"
 echo "sqlite-vacuum regression ok"

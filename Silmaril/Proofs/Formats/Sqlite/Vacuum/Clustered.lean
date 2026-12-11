@@ -83,14 +83,14 @@ theorem height (v : Verified file limits) :
   obtain ⟨k, hk⟩ := Option.isSome_iff_exists.mp h.1.1.1.2
   exact ⟨k, hk, height_bound hk⟩
 
-theorem complete (v : Verified file limits)
-    (hc : HeightRule.validated.accepts v.binding.tree.assembly.tree) :
-    (v.binding.tree.assembly.entries.map some).Perm
-      (v.binding.tree.assembly.tree.pagesEvidence.flatMap fun p => p.cells.map cellEntry?) := by
-  have h := v.binding.tree.layout
+theorem completeTree {image : File.Image} (t : Integrity.WholeImage.ReadTree image limits)
+    (hc : HeightRule.validated.accepts t.assembly.tree) :
+    (t.assembly.entries.map some).Perm
+      (t.assembly.tree.pagesEvidence.flatMap fun p => p.cells.map cellEntry?) := by
+  have h := t.layout
   simp only [Integrity.WholeImage.layoutOk, Bool.and_eq_true, beq_iff_eq] at h
-  have hs : v.binding.tree.assembly.tree.pagesEvidence.map (·.cells.length) =
-      v.binding.tree.assembly.tree.pagesEvidence.map (·.header.cellCount) := List.map_congr_left hc
+  have hs : t.assembly.tree.pagesEvidence.map (·.cells.length) =
+      t.assembly.tree.pagesEvidence.map (·.header.cellCount) := List.map_congr_left hc
   apply (traversal _).perm_of_length_le
   simp only [slots, List.length_flatMap, List.length_map, hs]
   exact h.1.2.ge
