@@ -43,6 +43,7 @@ def checksum_controls(shell, tmp, journal, original, size, sector):
     assert disk[63] == 73
     disk[63] = 75
     start = sector + 4
+    cases = []
     for offset, accepted in [(63, True), (size - 200, False)]:
         altered = bytearray(journal)
         altered[start + offset] ^= 1
@@ -59,6 +60,24 @@ def checksum_controls(shell, tmp, journal, original, size, sector):
             expected[63] = 72
         assert live.read_bytes() == expected
         assert sql(shell, live, "pragma user_version;").strip() == str(expected[63])
+
+        cases.append((altered, disk, expected if accepted else None))
+    return cases
+
+
+def check_model(tmp, cases):
+    """Run the read-only model on copies, independently of stock recovery."""
+    args = []
+    for i, case in enumerate(cases):
+        for name, data in zip(("undo", "working", "expected"), case):
+            if data is None:
+                args.append("-")
+            else:
+                path = tmp / f"model-{i}-{name}"
+                path.write_bytes(data)
+                args.append(path)
+    subprocess.run([LAKE, "env", "lean", "-DwarningAsError=true", "--run",
+                    DRIVER.with_name("Playback.lean"), *args], check=True)
 
 
 def sql(shell, db, stmt, trace=False):
@@ -85,7 +104,14 @@ def exercise(shell, tmp, size, sector, target_size):
     assert src.read_bytes() == original
     journal = encoded.read_bytes()
     check_layout(journal, original, size, sector)
-    checksum_controls(shell, tmp, journal, original, size, sector)
+    cases = checksum_controls(shell, tmp, journal, original, size, sector)
+    # Model-only cases. Empty working bytes need no parse. An inactive
+    # header, missing tail or duplicate page number must yield no result.
+    second = sector + size + 8
+    duplicate = journal[:second] + journal[sector:sector + 4] + journal[second + 4:]
+    cases.append((journal, b"", original))
+    for invalid in (b"\0" + journal[1:], journal[:-1], duplicate):
+        cases.append((invalid, original, None))
     sql(shell, src, f"pragma page_size={target_size};vacuum;")
     compact = src.read_bytes()
     # Simulate states after an undo file is durable. Nothing here implements
@@ -97,6 +123,7 @@ def exercise(shell, tmp, size, sector, target_size):
         compact[:target_size],
         original + bytes(size),
     ]:
+        cases.append((journal, damaged, original))
         live = tmp / "replay"
         live.write_bytes(damaged)
         hot = tmp / "replay-journal"
@@ -108,6 +135,10 @@ def exercise(shell, tmp, size, sector, target_size):
         assert not hot.exists()
         assert live.read_bytes() == original, (size, sector, target_size)
 
+    assert sql(shell, src, "pragma page_size").strip() == str(target_size)
+    check_model(tmp, cases)
+    print(f"Passed {len(cases)} model cases at page size {size} (VACUUM to {target_size})")
+
 
 def main():
     subprocess.run([LAKE, "build", "--wfail", "+Silmaril.Formats.Sqlite.Vacuum.Undo.Defs"],
@@ -118,6 +149,8 @@ def main():
         subprocess.run(["cc", "-O0", "-DSQLITE_THREADSAFE=1", AMALG / "shell.c",
                         AMALG / "sqlite3.c", "-ldl", "-lm", "-lpthread", "-o", shell], check=True)
         assert sql(shell, ":memory:", "select sqlite_source_id();").strip() == SOURCE
+        subprocess.run([LAKE, "build", "--wfail", "+Silmaril.Machine.SQLite.Spec.Vacuum.Playback.Thms"],
+                       check=True)
         for geometry in [(512, 512, 1024), (4096, 512, 512), (65536, 4096, 65536)]:
             exercise(shell, tmp, *geometry)
         print("SQLite undo recovery passed")
