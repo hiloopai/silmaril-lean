@@ -122,6 +122,37 @@ A supplied entry interprets the text in this model only. It gives no
 proof of the backend name's meaning in an external prover, no
 equation with the selector, and no permission to change the projection.
 
+## Combining field and function directives
+
+[Field.Whole.Union][separation] proves that the
+[general directive contract][ordinary] cannot authorize field ASCII
+or any field term representation. Its header requires a function
+subject for every replacement and operator. Its ordinary metadata
+rule excludes fields even if the value table contains the same key.
+This holds for any expression profile.
+
+`Union.general_declines` applies to every installation reader for
+that contract, including `Linker.Whole.builtin`. With a second
+component, `Union.matches_iff` recovers its exact plan and trees.
+With the field component, `Union.covered_iff_supplied` keeps the
+same assignment criterion for every authorized Standard field job.
+These results concern the specified contracts. A client that admits
+another overlapping contract must also justify that branch.
+
+The [mixed example][mixed] uses [Guarded.reader][guarded] for
+expression jobs. It combines the ordinary directive, datatype and
+field callbacks with `ReaderAt.union`. An imported function and
+a function-valued field both use the alias `choose` and the same
+identity token (`I` or `id`). Without the field assignment, no
+whole-source typing exists under these three contracts. Supplying the preceding identity
+symbol at the Boolean instance yields matching trees for both files.
+The kernel checks its action on every Boolean and the values of
+both original assertions. The ordinary call returns true. Applying
+the selector to a record holding a constant false function returns
+false. The proof compares the actual second claim with the allocated
+operations, then uses projection after construction. The pinned
+outputs retain this distinction. The false assertion is intentional.
+
 ## Scope and replay
 
 [The hooks][hooks] reject missing or size-indexed replacement subjects,
@@ -134,7 +165,9 @@ interpretations. The field hook declines special formats. Off-target
 Lem substitutions have a separate [private check][private].
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Field.Tests +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Field.Tests \
+  +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests \
+  +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed
 python3 -B tests/lem/field_directives.py
 ```
 
@@ -179,3 +212,7 @@ diagnostics, including incompatible nested and flat tuple arguments. It does not
 [projection]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L2351-L2364
 [identifier]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1466-L1467
 [cycles]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1365-L1405
+[separation]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Union.lean
+[ordinary]: ../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Defs.lean
+[mixed]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Mixed.lean
+[guarded]: ../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Guarded.lean
