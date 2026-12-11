@@ -64,6 +64,50 @@ relevant edges and supply the complete candidate index list for negative tests.
   catalog callback. Unsupported active comparisons or disagreement yield
   `none`. The generic `diagnostics` trusts the callback.
 
+### Declared NOCASE parent and RTRIM child
+
+The read-only [TextNoCase profile](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/TextNoCase/Defs.lean)
+models the stored rows and normalized declarations of these two tables.
+
+```sql
+CREATE TABLE p(k TEXT COLLATE NOCASE UNIQUE) STRICT;
+CREATE TABLE c(x TEXT COLLATE RTRIM REFERENCES p(k)) STRICT;
+```
+
+The [theorems](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/TextNoCase/Thms.lean)
+separate three questions.
+
+* **Eligibility.** `resolved`, `sole_key` and `wellFormed` show that
+  both resolvers pair `x` with `k` and that the only logical candidate
+  is the inherited table UNIQUE key. Replacing it with a BINARY-only
+  index causes a schema mismatch even for a NULL child.
+* **Comparison.** `Store.admitted` checks every key on both sides for
+  NULL or valid NUL-free UTF-8 text. `parent_text_affinity` preserves
+  stored text. `scalar_text_nocase` derives equality after folding only
+  ASCII A–Z from `compareChild`. `parent_conflict_iff` gives the same
+  criterion for non-NULL UNIQUE conflicts. `text_nocase_agrees` proves
+  agreement with the catalog callback from the byte checks alone.
+* **Satisfaction.** `text_nocase_holds_iff` equates catalog validity
+  with every child being NULL or having a non-NULL parent with equal
+  folded bytes. `violation_iff`, `checked_zero_iff` and
+  `empty_diagnostics_iff` characterize failing rows, zero checked
+  violations and empty diagnostics for this same population.
+
+Run `bash tools/sqlite-foreign-key/check.sh` from the project root.
+The [examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/TextNoCase/Examples.lean)
+and [SQLite probes](check.py) cover duplicate NULLs, case changes,
+trailing spaces, non-ASCII letters and repeated violating children.
+For parent `Ab`, child `aB` matches but `Ab ` fails despite RTRIM.
+See the pinned [key eligibility](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L138070-L138127),
+[diagnostic lookup](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L146898-L146963)
+and [NOCASE comparator](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L189459-L189481).
+
+The proof assumes stock built-in collations. Mixed storage classes,
+embedded NUL, malformed or non-UTF-8 text, omitted targets, collation
+overrides and competing indexes are excluded. SQLite can accept inputs
+outside this domain. The profile gives no parser, file provenance,
+physical index selection, enforcement or bytecode correspondence.
+
 ## Enforcement
 
 [Control.lean](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Control.lean)
