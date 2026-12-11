@@ -1,5 +1,5 @@
 module
-public import Silmaril.Formats.Sqlite.Integrity.WholeImage.Defs
+public import Silmaril.Formats.Sqlite.Integrity.WholeImage.TableOrder
 public import Silmaril.Formats.Sqlite.Integrity.Report.Run
 
 /-! Whole-image logical checks for interpreted ordinary rowid tables and
@@ -26,9 +26,11 @@ def indexData? (a : Assembly) (idx : IndexDef) : Option IndexData :=
       if adjacentOk (fun x y => decide (x < y)) keys then some ⟨idx, a.treeClaim, keys⟩
       else none
 
-def materialize {file : Bytes} {limits : Limits} (schema : Schema)
-    (snapshot : Snapshot file limits) : Except Stop (List TableData) := do
-  let items ← snapshot.forest.objects.mapM fun (cell, t) => do
+/-- Logical projection of rooted objects. The caller separately checks
+catalog completeness, ownership and any declarations without storage. -/
+def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
+    (objects : List (Cell × ReadTree image limits)) : Except Stop (List TableData) := do
+  let items ← objects.mapM fun (cell, t) => do
     let some obj := objectOf? schema.interp cell | throw (.unsupported "declaration")
     unless obj.definition.kind = t.assembly.family do throw (.unsupported "root family")
     return (obj, t.assembly)
@@ -36,9 +38,7 @@ def materialize {file : Bytes} {limits : Limits} (schema : Schema)
   unless decide (objs.map fun obj => nameKey obj.row.name).Nodup &&
       objs.all (fun obj => decide (obj.Agrees ∧ obj.Coherent objs)) &&
       (indexesOf objs).all (fun idx => (indexTable? objs idx.1).isSome) do throw .catalog
-  -- Both lists are in pragma traversal order on a fresh small schema.
-  if (tablesOf objs).length ≥ 4 then throw (.unsupported "schema hash order")
-  let tables := items.reverse.filterMap fun (obj, a) => obj.table?.map (·, a)
+  let tables ← TableOrder.order items
   let indexes := items.reverse.filterMap fun (obj, a) => obj.index?.map (·, a)
   tables.mapM fun (table, a) => do
     let some cells := tableCells? a | throw (.unsupported "records")
@@ -52,6 +52,10 @@ def materialize {file : Bytes} {limits : Limits} (schema : Schema)
         throw (.unsupported "table key")
       return data
     return ⟨table, a.treeClaim, rows, data⟩
+
+def materialize {file : Bytes} {limits : Limits} (schema : Schema)
+    (snapshot : Snapshot file limits) : Except Stop (List TableData) :=
+  materializeObjects schema snapshot.forest.objects
 
 /-- Independent acceptance criteria over the materialized rows. -/
 def Quick (schema : Schema) (tables : List TableData) : Prop :=

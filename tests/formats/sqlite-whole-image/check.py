@@ -78,6 +78,232 @@ def map_controls(build, sql, oracle):
     return observations
 
 
+def rootless_controls(tmp, build, sql, oracle):
+    table = "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER NOT NULL);"
+    spare = table.replace(" t(", " a(")
+    view = "CREATE VIEW vt AS SELECT v FROM t;"
+    counts = {"comparisons": 0, "images": 0, "strict stops": 0, "reference stops": 0}
+
+    def check(file, strict=None, hidden=0, refusal=None):
+        data = json.loads(subprocess.check_output([LEAN, "--rootless", file], text=True))
+        counts["images"] += 1
+        for field, expected in [("strictStop", strict), ("referenceStop", refusal)]:
+            if expected is None:
+                assert field not in data, (file.name, data)
+            else:
+                assert expected in data.get(field, ""), (file.name, field, data)
+        if strict:
+            counts["strict stops"] += 1
+        else:
+            roots = json.loads(sql(file, "SELECT rootpage FROM sqlite_schema "
+                                         "WHERE rootpage>0 ORDER BY rowid") or "[]")
+            assert data["claims"] == [1] + [r["rootpage"] for r in roots], (file.name, data)
+        if refusal:
+            counts["reference stops"] += 1
+        else:
+            assert data["hidden"] == hidden, (file.name, data)
+        for mode in MODES:
+            if not refusal:
+                ops = json.loads(sql(file, ".explain off", f"EXPLAIN PRAGMA {mode}"))
+                main = [json.loads(op["p4"]) for op in ops
+                        if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+                assert main == [data["roots"]], (file.name, mode, main, data["roots"])
+            assert set(data[mode]) == {"default", "0", "1", "2", "3", "4", "all"}
+            for cap, obs in data[mode].items():
+                rows = None if refusal and strict else oracle(file, mode, None if cap == "default" else cap)
+                if not refusal:
+                    counts["comparisons"] += 1
+                assert obs["reference"] == (None if refusal else rows), (file.name, mode, cap, obs)
+                assert obs["strict"] == (None if strict else rows), (file.name, mode, cap, obs)
+        return data
+
+    # Reuse the 18 pinned map controls and add simultaneous root and child errors.
+    for mode in ("full", "incremental"):
+        for order in ("absent", "middle", "leading"):
+            stem = f"map-{mode}-{order}"
+            check(tmp / f"{stem}.db")
+            hidden = int(order == "leading")
+            root = tmp / f"{stem}-root.db"
+            child = tmp / f"{stem}-child.db"
+            check(root, "Problem.entry", hidden)
+            check(child, "Problem.entry")
+            both = tmp / f"{stem}-both.db"
+            image = bytearray(child.read_bytes())
+            image[517:522] = root.read_bytes()[517:522]
+            both.write_bytes(image)
+            check(both, "Problem.entry", hidden)
+
+    # Delete the last rooted object from the catalog on a disposable copy.
+    # Auto-vacuum also retains the old largest-root field. Test it independently.
+    for mode in ("NONE", "FULL", "INCREMENTAL"):
+        for leading in (False, True):
+            stem = f"roots-{mode.lower()}-{'leading' if leading else 'later'}"
+            ddl = table + spare + view if leading else view + table + spare
+            clean = build(stem, mode, ddl)
+            check(clean)
+            mapped = mode != "NONE"
+            orphan = build(stem + "-unused", mode, ddl, "DELETE FROM sqlite_schema WHERE name='a';")
+            check(orphan, "neverUsed", (1 + mapped) if leading else 0)
+            if mapped:
+                image = bytearray(clean.read_bytes())
+                assert int.from_bytes(image[52:56], "big") == 4
+                image[52:56] = (3).to_bytes(4, "big")
+                stale = tmp / f"{stem}-largest.db"
+                stale.write_bytes(image)
+                check(stale, "Problem.largest", int(leading))
+
+    trigger = "CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END;"
+    check(build("roots-trigger", "FULL", table + trigger + view))
+    check(build("roots-only", "FULL", "CREATE VIEW vv AS SELECT 1;"))
+    bulk = build("roots-overflow", "INCREMENTAL", TABLE + view + """
+        CREATE INDEX tv ON t(v);
+        INSERT INTO t VALUES(7,12,1,zeroblob(1600));
+        CREATE TABLE scratch(x); INSERT INTO scratch VALUES(zeroblob(1500)); DROP TABLE scratch;
+    """)
+    assert json.loads(sql(bulk, "PRAGMA freelist_count"))[0]["freelist_count"] > 0
+    check(bulk)
+    for leading in (False, True):
+        stem = "roots-mixed-" + ("leading" if leading else "later")
+        ddl = TABLE + view if leading else view + TABLE
+        ddl += """
+            CREATE INDEX tv ON t(v);
+            PRAGMA ignore_check_constraints=ON;
+            INSERT INTO t VALUES (7,1,2,NULL),(14,3,0,NULL);
+        """
+        mixed = build(stem, "FULL", ddl,
+                      "UPDATE sqlite_schema SET sql='CREATE INDEX tv ON t(w)' WHERE name='tv';")
+        data = check(mixed)
+        assert data["quick_check"]["1"]["strict"] == ["CHECK constraint failed in t"]
+        assert data["integrity_check"]["1"]["strict"] == ["row 1 missing from index tv"]
+        image = bytearray(mixed.read_bytes())
+        assert image[517:522] == bytes([1, 0, 0, 0, 0])
+        image[517] = 2
+        bad = tmp / f"{stem}-map.db"
+        bad.write_bytes(image)
+        check(bad, "Problem.entry", int(leading))
+
+    unknown = build("roots-unknown", "NONE", table + "CREATE VIEW vt AS SELECT id FROM t;")
+    check(unknown, "rootless declaration", refusal="rootless declaration")
+    for case, change in [("table-zero", "SET rootpage=0 WHERE name='t'"),
+                         ("view-positive", "SET rootpage=2 WHERE name='vt'"),
+                         ("view-owner", "SET tbl_name='t' WHERE name='vt'")]:
+        invalid = build("roots-" + case, "NONE", table + view, "UPDATE sqlite_schema " + change)
+        check(invalid, "Stop.catalog", refusal="Stop.catalog")
+    shared = build("roots-shared", "NONE", table + spare + view,
+                   "UPDATE sqlite_schema SET rootpage=2 WHERE name='a'")
+    check(shared, "secondReference", refusal="reference ownership order")
+    # Leading zero must not convert an unsupported rendering into success.
+    for name, page, original, parent, why in [
+        ("nonright", 7, [5, 0, 0, 0, 4], 3, "child diagnostic context"),
+        ("undecodable", 4, [1, 0, 0, 0, 0], 3, "undecodable map entry"),
+    ]:
+        image = bytearray((tmp / "map-full-leading.db").read_bytes())
+        offset = 512 + 5 * (page - 3)
+        assert image[offset:offset + 5] == bytes(original)
+        image[offset + 4] = parent
+        bad = tmp / f"roots-{name}.db"
+        bad.write_bytes(image)
+        check(bad, "Problem.entry", refusal=why)
+    return counts
+
+
+def order_controls(build, sql, oracle, inspect):
+    """Check report bindings against EXPLAIN and physical claims against rowid order."""
+    def tables(names, nullable=False):
+        suffix = "" if nullable else " NOT NULL"
+        return "".join(f"CREATE TABLE {n}(id INTEGER PRIMARY KEY,v INTEGER{suffix});"
+                       for n in names)
+
+    require_value = ("UPDATE sqlite_schema SET sql=replace(sql,'v INTEGER)',"
+                     "'v INTEGER NOT NULL)') WHERE type='table';")
+
+    def check(file, quick=(), full=(), nulls=False, stop=None, vector=None):
+        catalog = json.loads(sql(file, "SELECT name,rootpage FROM sqlite_schema ORDER BY rowid"))
+        names = {r["rootpage"]: r["name"] for r in catalog}
+        for mode in MODES:
+            ops = json.loads(sql(file, ".explain off", f"EXPLAIN PRAGMA {mode}"))
+            roots, = [json.loads(op["p4"]) for op in ops
+                      if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+            assert sorted(roots) == sorted([1, *names]), (file, roots)
+            if vector is not None:
+                assert roots == vector, (file, mode, roots, vector)
+            vector = roots
+        bindings = [[names[r], r] for r in vector if r != 1]
+        if nulls:
+            quick = full = [f"NULL value in {n}.v" for n, _ in bindings]
+        data = inspect(file, quick, full, stop)
+        assert data["claims"] == [1, *names], (file, data["claims"], names)
+        if stop is None:
+            assert data["bindings"] == bindings, (file, data["bindings"], bindings)
+        for mode, errors in zip(MODES, (quick, full)):
+            # inspect compares unlimited and every cap through saturation on
+            # success. A stopped Lean run has no SQL rows, even at cap 1.
+            if stop is None:
+                assert oracle(file, mode, None) == data[mode]["0"]["rows"], (file, mode)
+            else:
+                for cap in (None, "0", "1", "2"):
+                    want = list(errors[:int(cap or 0) or 100]) or ["ok"]
+                    assert oracle(file, mode, cap) == want, (file, mode, cap)
+        return data
+
+    for n in (3, 4, 5, 29, 30):
+        # Mix_38 collides with sqlite_master after e opened a new bucket.
+        # Dropping the implicit entry early would put Mix_38 ahead of e.
+        names = list("abcd"[:n]) if n <= 4 else [f"T_{i}" for i in range(n)]
+        if n == 5:
+            names = ["a", "b", "c", "e", "Mix_38"]
+        vector = {3: [4, 3, 2, 1], 4: [1, 2, 5, 3, 4], 5: [5, 6, 1, 2, 3, 4]}.get(n)
+        for bad in (False, True):
+            ddl = tables(names, bad) + "".join(
+                f"INSERT INTO {t} VALUES(7,{'NULL' if bad else i});" for i, t in enumerate(names))
+            file = build(f"order-{n}-{'nulls' if bad else 'clean'}", "NONE", ddl,
+                         require_value if bad else "", page_size=4096)
+            check(file, nulls=bad, stop="schema hash order" if n == 30 else None, vector=vector)
+
+    # Two count errors precede all row failures. Full interleaves missing
+    # entries with a shared NOT NULL failure. Quick projects before capping.
+    indexes = "CREATE INDEX av ON a(v);CREATE INDEX cv ON c(v);"
+    mixed = build("order-mixed", "FULL", tables("abcd", True) +
+                  indexes.replace("(v)", "(v) WHERE v>1") +
+                  "INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(7,1);INSERT INTO d VALUES(7,NULL);",
+                  require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','') "
+                  "WHERE type='index';", page_size=4096)
+    counts = ["wrong # of entries in index av", "wrong # of entries in index cv"]
+    null = "NULL value in d.v"
+    check(mixed, counts + [null], counts + ["row 1 missing from index av", null,
+                                           "row 1 missing from index cv"], vector=[1, 3, 7, 6, 4, 5, 8])
+
+    clean = build("order-indexed", "FULL", "CREATE TABLE scratch(x);" + tables("abcd") +
+                  indexes + "DROP TABLE scratch;INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(9,2);",
+                  page_size=4096)
+    before = check(clean)
+    moved = clean.with_name("order-rebuilt.db")
+    shutil.copyfile(clean, moved)
+    sql(moved, "VACUUM")
+    after = check(moved)
+    assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
+    assert [n for n, _ in before["bindings"]] == [n for n, _ in after["bindings"]]
+
+    for label, ddl, change in [
+        ("two-indexes", tables("abcd") + indexes + "CREATE INDEX ax ON a(v);", ""),
+        ("unicode", tables(["a", "b", "c", "café"]), ""),
+        ("spelling", tables("abcd"), "UPDATE sqlite_schema SET name='D' WHERE name='d';"),
+    ]:
+        check(build("order-" + label, "NONE", ddl, change, page_size=4096), stop="schema hash profile")
+
+    # The small path must retain support even with two indexes on a table.
+    check(build("order-small-indexes", "NONE", tables("abc") + indexes + "CREATE INDEX ax ON a(v);",
+                page_size=4096))
+    for label, ddl, change, reason in [
+        ("shared", tables("abcd"), "UPDATE sqlite_schema SET rootpage=2 WHERE name='b';",
+         "secondReference"),
+        ("view", tables("abcd") + "CREATE VIEW vv AS SELECT 1;", "", "Stop.catalog"),
+    ]:
+        file = build("order-" + label, "NONE", ddl, change, page_size=4096)
+        data = json.loads(subprocess.check_output([LEAN, file], text=True))
+        assert set(data) == {"physicalStop"} and reason in data["physicalStop"], (file, data)
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -205,12 +431,18 @@ def compare(tmp):
         assert oracle(shared, p, "all") == ["*** in database main ***\n2nd reference to page 2\nPage 3: never used"]
     refused = json.loads(subprocess.check_output([LEAN, shared], text=True))
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
+    original = comparisons
+    order_controls(build, sql, oracle, inspect)
     observations = map_controls(build, sql, oracle)
+    rootless = rootless_controls(tmp, build, sql, oracle)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
-    print(f"{comparisons} ordered comparisons on 7 admitted images, "
+    print(f"{comparisons - original} ordered comparisons on 12 table-order images, "
+          "5 logical stops, 2 physical stops and 19 resource stops passed")
+    print(f"{original} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
+    print("Rootless controls passed", rootless)
     print(f"{observations} SQLite row assertions and 18 strict pointer-map controls passed")
 
 
