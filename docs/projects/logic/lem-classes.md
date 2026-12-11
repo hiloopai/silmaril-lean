@@ -1062,3 +1062,26 @@ replacement, is outside this guarantee.
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.TargetValues.Thms +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Resolution.Bound.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```
+
+### Membership in a recursive list arm
+
+The [OCaml Light list difference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L530-L534)
+has a written result and two list parameters. It has no `val`.
+The pinned checker infers `forall 'a. Eq 'a => list 'a -> list 'a -> list 'a`.
+
+`Recursion.Spine.Ordered.Qualified.Membership` records the original
+cons row, its two distinct binders, the visible predicate and the
+ordered operands (head, list parameter). `Basis.member` requires a
+frozen binary signature with the same element type, Boolean result
+and one residual requirement. The ordinary recursion rule checks
+both original rows, substitutes the same dictionary through self
+calls and certifies descent. A pending specification takes priority.
+
+[The linked equations](../../../Silmaril/Logic/Lem/Classes/Adapter/ListMinus/Thms.lean)
+use excerpts of Bool, Basic_classes and List on both targets.
+`ListMinus.value` preserves order and multiplicity for every type
+assignment and dictionary. `membership_iff` identifies structural
+equality of the selected method as necessary and sufficient for
+ordinary difference on all inputs. The explicit equality inline with
+the full predicate interpretation supplies this law. Without the
+inline, the first method in the actual dictionary determines removals.
