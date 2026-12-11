@@ -79,7 +79,7 @@ if __name__ == "__main__":
     modes.add_argument("--ordinary", action="store_const", dest="mode", const="ordinary",
                        help="use only lines 1–516 of the Storage root")
     modes.add_argument("--control", action="store_const", dest="mode", const="control",
-                       help="require rejection of the intact inductive rule by the ordinary policy")
+                       help="require rejection of the intact inductive rule by the direct rule checker")
     parser.set_defaults(mode="whole")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:

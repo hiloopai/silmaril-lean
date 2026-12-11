@@ -118,7 +118,19 @@ private def check (hooks : Hooks (some r) D) (ss : Sources) (printed : String) (
             reject default s!"different client result for {name}"
         return ⟨d, linked, fs, parsed, c, after, h.down⟩
 
-private def run (t : Surface.Target) (ss : Sources) (printed : String) (ordinary : Bool) : Check Unit := do
+/-- Isolate the direct rule checker in the original declaration frame.
+Do not offer it the surrounding compiler for expressions in rule arguments. -/
+private def directRules (hooks : Hooks (some r) D) : Hooks (some r) D :=
+  { hooks with installKeys := fun w hr hd s d pub go =>
+      if d.span.start.file == "examples/ppcmem-model/machineDefStorageSubsystem.lem" &&
+          (d.val matches .relations ..) then
+        match Indreln.Source.Adapter.checkBatch r.target w s d pub with
+        | .error e => some (.error e)
+        | .ok _ => some (reject d.span "the direct checker now accepts the Storage rules")
+      else hooks.installKeys w hr hd s d pub go }
+
+private def run (t : Surface.Target) (ss : Sources) (printed : String) (ordinary control : Bool) :
+    Check Unit := do
   let fs ← parseSources ss
   let paths := ss.map Prod.fst
   match Standard.prepare t fs (profile := Supplements.profile t paths) with
@@ -130,7 +142,8 @@ private def run (t : Surface.Target) (ss : Sources) (printed : String) (ordinary
     let partials := cfg.prepared.pointOver cfg.incl base.adapter
     let i := cfg.incl.trans (Pattern.Partial.component _ _ _)
     let types := Unavailable.Signatures.adapter t ["MachineDefTypes"] cfg.prepared.types
-    (check (partials.combine types i.rules.1.symm).hooks ss printed ordinary).map fun _ => ()
+    let hooks := (partials.combine types i.rules.1.symm).hooks
+    (check (if control then directRules hooks else hooks) ss printed ordinary).map fun _ => ()
 
 run_elab do
   for a in ← Lean.collectAxioms ``check do
@@ -147,8 +160,8 @@ public def main (args : List String) : IO Unit := do
   unless ordinary || control || mode == "whole" do throw (IO.userError "unknown Storage replay mode")
   let printed ← IO.FS.readFile spec
   let ss ← paths.mapM fun (path : String) => do pure (path, ← IO.FS.readFile (System.FilePath.mk dir / path))
-  let isa := Task.spawn fun _ => run .isabelle ss printed ordinary
-  match run .hol ss printed ordinary with
+  let isa := Task.spawn fun _ => run .isabelle ss printed ordinary control
+  match run .hol ss printed ordinary control with
   | .ok _ => throw (IO.userError "unexpected HOL4 Storage link")
   | .error e =>
     unless e.span.start.file == "examples/ppcmem-model/machineDefValue.lem" &&
