@@ -59,8 +59,8 @@ private def expressions := "
 -- The visible operator returns a scalar. A built-in list hint would
 -- contradict this type and the result would use the wrong operation.
 private def shadow := "
-  val (::) : nat -> nat -> nat
-  let (::) x y = y
+  class (Next 'a) val (::) : 'a -> 'a -> 'a end
+  instance (Next nat) let (::) x y = y end
   let n = 1::(2:nat)::3
   assert bound : natLess 2 n"
 
