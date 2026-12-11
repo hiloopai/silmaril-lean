@@ -834,7 +834,8 @@ python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directive
 
 ### Selected external requests in Whole
 
-Extend a bundle with the [printer callback](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Read.lean)
+`Bundle.component` already includes the library printer checks.
+For a custom bundle, add the [printer callback](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Read.lean)
 using the Standard component and the active hooks of the containing
 policy. Keep the other callbacks for interpreted expressions, type
 declarations and specifications.
@@ -919,6 +920,80 @@ cover both selections, missing operation entries and altered declarations.
 lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
 python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directives.tsv
+```
+
+### Selected example printers in Whole
+
+For the HOL4 **Cmm policy only**, import the
+[Cmm reader](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Read.lean)
+and place it first. The generic library reader can already return an
+open request for a printer on a live symbol. The first successful
+reader supplies the evidence retained by `Bundle.union`.
+
+```lean
+open Silmaril.Logic.Lem Elaboration Reconstruction.Whole
+
+example (p : Standard.Prepared .hol) {r : Rules} (inc : Component p.rules r p.types)
+    (B : Bundle (some r) p.types) : Bundle (some r) p.types :=
+  (Bundle.ofInstall (Directives.Cmm.Whole.reader p inc)).union B
+```
+
+The [contract](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Defs.lean)
+requires the original located quotation, canonical subject, publication and
+transition. Each single operand requests the **public** type in the same
+partial operation table as the library printers. A request can be impossible.
+The [laws](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Thms.lean)
+distinguish four [original sites](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L130-L153).
+
+| Line | Transition and interpretation |
+|---|---|
+| 132 | Identity. Check the preceding `strict_total_order_over` body and the frozen Eq, SetType prefix. The HOL4 `strict_linear_order` takes the relation first. `order_missing` rules out supply at Boolean elements from any table restricted to that signature. Even a swapped call can disagree on reflexivity. |
+| 144 | Identity. Check `finite_prefixes` and the SetType, Eq prefix. Given realized membership and finiteness, `prefixes_iff` characterizes agreement by finiteness of the full predecessor set of each member. |
+| 149 | Definition. Check the pending `countable` signature, vacancy and exact added Core formula for an injection into the naturals. |
+| 153 | Definition. Check the pending `minimal_elements` signature, vacancy and exact added formula excluding a distinct predecessor in the given set. |
+
+`bijective` proves unique extension of admitted models at all four
+steps. For the last two, `linked` gives the original Core equation at
+the final public key in every admitted interpretation, using the reduct
+to the preceding primitives. With the designated data and set codecs
+and full quantification, `set_iff` equates agreement of a supplied
+operation with its mathematical predicate at the given instance.
+The [cross-target counterexamples and native checks](#cmm-set-operations)
+still apply. The [HOL4 regression](../../../tests/lem/cmm_order.py)
+checks the rejected Boolean caller. The three type substitutions
+at lines 189, 193 and 197 use the abstract carriers already supplied by
+`Bundle.directiveConfig`.
+
+[BitwiseCompatibility](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem#L18-L44)
+has four direct Isabelle quotations and three shifts. For each shift
+`Printers.reader` requires the Word catalogue's key, scheme and template,
+plus the [original application tree](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Unsigned.lean)
+and the two formal slots. The empty quotation contributes no printed
+characters. Its semantic rule applies the infix operator to the first
+word. The second word passes through `unat`. This reader accepts the
+shown parentheses and alpha-renamed formals. It declines other groupings.
+`Unsigned.implements` needs the realized 32-bit Word symbol and the three
+local operation equations. `Unsigned.table_eqs` exhibits one partial table
+for all three shifts. The [PPC client test](../../../tests/lem/ppc.py)
+checks emitted right shifts with both argument orders.
+Resolving these names in a generated Isabelle theory
+is a separate obligation. No HOL4 shift implementation is inferred.
+
+The optional [example audit](../../../tests/lem/directives/Examples.lean)
+compares the selected declarations in all 12 example roots with the
+issuing jobs in their original compiler-reported import closures. It
+checks all seven HOL4 Cmm directives and all seven Isabelle bitwise
+directives, including token, scope, dictionary and argument mutations.
+Together with the library run this accounts for directive demand in
+the 42-root checkpoint. Transform is a rejected library root.
+These counts concern distinct source occurrences. They do not give
+a kernel proof for the entire corpus, establish arbitrary native imports,
+or discharge every job in each closure.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Cmm.Whole.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Cmm.Whole.Tests
+python3 -B tests/lem/external_formats.py /path/to/lem --examples --inventory /tmp/directives.tsv
 ```
 
 ## Checking a native replacement at a use

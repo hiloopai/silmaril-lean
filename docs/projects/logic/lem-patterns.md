@@ -1419,6 +1419,46 @@ totality on all lists.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Tests +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Original
 ```
 
+#### Recovering captured arguments from a decision
+
+In [Cmm.each_empty](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L315-L320)
+both arms of a local function pass the enclosing `X` to a generator.
+The file checker knows `X` is a triple. The reader's Core context
+alone cannot distinguish it from an explicitly nested pair. Even a
+hint for the local function's entire arrow can leave `setgen X`
+without enough information for a second elaboration.
+
+When synthesis fails, the [pattern reader](../../../Silmaril/Logic/Lem/Pattern/Source/Matrix/Defs.lean)
+can use the operands in the issued decision. A first row that resolves
+to a single binder supplies the complete input. For a match or
+function, the reader visits the successful branches in order, removes
+the applications to selectors and opens the binders in the original
+row scopes. For a function, `Recursion.Ranked.narrow` checks that
+removing the temporary packed argument reverses a weakening.
+
+[`Matrix.head_compileWith` and `Matrix.body_compile`](../../../Silmaril/Logic/Lem/Pattern/Source/Matrix/Thms.lean)
+prove exact recovery of the relocated closed head and the unrelocated
+open body respectively, at every row index and for arbitrary fallback
+code. `Matrix.boundInput_bind` recovers the initializer at a resolved
+binder. These equations need no exhaustiveness hypothesis.
+
+Extraction only proposes children. Acceptance still requires recursive
+reading of every original child, the strict hit or coverage condition
+and exact comparison of the whole decision, including tests, selectors
+and fallback. The first-match and binder theorems above apply unchanged.
+Source tuple grouping still requires the file check. The reader cannot
+in general recover a scrutinee erased by the compiler.
+
+The [regression](../../../Silmaril/Logic/Lem/Pattern/Source/Matrix/Tests.lean)
+uses two different payload types, exercises both arms, and rejects a
+missing arm, exchanged arms and an unbound name. An importing client
+accepts the triple and rejects the nested pair on both selections.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Matrix.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Matrix.Tests
+```
+
 ### Recovering an installed step
 
 When exact re-emission fails, a derivation may already contain the

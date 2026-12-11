@@ -16,6 +16,7 @@ over the shared HOL terms. External checks use Isabelle2026.
   see [finite specialization](#opt-in-finite-ground-specialization),
   [guarded matches](#check-a-saved-pattern-match) and
   [uniform matches](#uniform-matches-above-a-closed-recursive-core).
+* Use [function fields with infinite domains](#function-fields-with-infinite-domains) in a regular group.
 * Compare [emitted kernel terms](lem-emitted.md) or [reproduce the checks](#reproduce-the-checks).
 
 ## A parsed Boolean proof
@@ -776,7 +777,7 @@ The Lean proof establishes satisfaction in the linked interpretation.
 Checker success on the full files is observed by running the test.
 Neither the Isabelle datatype package nor the Lem printer is verified here.
 A different prover model still needs compatible slot values and carrier
-conversions. The next section handles indexed groups.
+conversions.
 
 [regular]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Linked.lean
 [regular-defs]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Defs.lean
@@ -787,6 +788,76 @@ conversions. The next section handles indexed groups.
 [grove-client]: ../../../tests/lem/isabelle_variant/client.lem
 [grove-check]: ../../../tests/lem/isabelle_variant/Check.lean
 [grove-inspect]: ../../../tests/lem/isabelle_variant/Inspect.thy
+
+### Function fields with infinite domains
+
+```lem
+type tree 'a = Leaf | Fork of ('a -> tree 'a)
+let tip : tree (list bool) = Fork (fun _xs -> Leaf)
+let crown : tree (list bool) = Fork (fun xs -> match xs with | [] -> Leaf | _ -> tip end)
+```
+
+The [Canopy client](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Example.lean)
+matches `crown`, applies the function to a list, then checks for `Leaf`.
+`read_eq` proves that the linked definition recognizes exactly the empty
+list. `whole` identifies both original assertions in one checked source
+tree. The assertion on `[]` holds and the one on `[true]` fails.
+
+Use `Datatype.Positive.Branching` when the domain has no finite enumeration.
+
+1. [`elaborate path env ds`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Source.lean)
+   checks expanded fields of simultaneous regular variants. A new head
+   may occur under products, lists and arrow results. It must retain
+   its parameters and widths. No new head can occur anywhere in an
+   arrow domain or inside an old nominal argument such as `set tree`.
+2. `batch.prepare base` installs all members over one external table.
+   Alternatively supply a table with a proof of `Labels.Realizes`.
+   [`plan.withPatterns target`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Link.lean)
+   rechecks the entire schema in scope and installs the original curried
+   schemes. This opt-in file adapter takes one group without numeric parameters.
+   It leaves Standard's [finite path](lem-datatypes.md) unchanged.
+3. [`plan.reader target`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Whole.lean)
+   checks saved bodies and strict matches. `declaredIn` recovers the
+   constructor meanings after subsequent jobs. For a matched goal,
+   `Prepared.realized` supplies the interpretation law of
+   [`GoalTree.targets`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean).
+   This gives both directions of entailment in the HOL4 and Isabelle
+   rooms restricted to the designated runtime.
+
+The [W-type](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Defs.lean)
+has a subtree at **every** input. For inhabitation alone a constant
+function suffices. Conversely, a domain point selects a child.
+`Labels.check_iff` proves the finite recipe test exact at each small
+pointed Core assignment, with fresh distinct heads. The recipe uses a
+product at this slot. The Core type remains an arrow, and
+[`apply_field`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Model.lean)
+computes its application. [Induction and the unique fold](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Thms.lean)
+visit all inputs pointwise. No finite node count or termination rule
+for a Lem function body follows.
+
+On the regular overlap with `Indexed`, align tags, slots, external
+payloads and inputs, and check that each child returns to the chosen
+assignment of its member. [`Finite.Alignment.carrier`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Finite/Thms.lean)
+then gives a bijection preserving constructors, tests and selections
+on hits. The [tests](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Tests.lean)
+instantiate both readers on a Boolean product and reject a replacement
+of the Canopy arrow by a product with the same inhabitation recipe.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Positive.Branching.Tests
+sh tests/lem/isabelle_branching/replay.sh /path/to/lem
+```
+
+The [independent replay](../../../tests/lem/isabelle_branching/replay.sh)
+exports the checked string and builds the unmodified primary theory
+printed by [Lem](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd).
+[Inspect](../../../tests/lem/isabelle_branching/Inspect.thy) proves the
+list law, the two signed observations and polymorphic `Fork`
+extensionality. It compares the four typed propositions and requires
+empty oracle lists and no additional hypotheses or premises. The
+auxiliary theory includes the false assertion and is excluded. The
+Lean theorems give no correctness guarantee for this text or Isabelle's
+datatype package.
 
 ## Simultaneous indexed datatypes
 

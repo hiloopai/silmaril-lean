@@ -72,6 +72,19 @@ def size? (l : Surface.Span) (id : Surface.Path) (e : Surface.Expr) :
     else none
   | _ :: _, _ => none
 
+def unsigned? (l : Surface.Span) (id : Surface.Path) (e : Surface.Expr) (o : Library.Word.Shift) :
+    (xs : List Surface.Name) → Subject t w s id xs (.replacement e) pub →
+    Option (Entry p s (.id w) ⟨l, .directive (.termRep t .function id xs (.replacement e))⟩ pub)
+  | [x,y], a => do
+    let sym := Unsigned.symbol o
+    let some ⟨u, same⟩ := Unsigned.read e.val | none
+    letI := Library.Adapter.sameScheme
+    if h : t = .isabelle ∧ a.key = sym.key ∧ a.sig = sym.scheme ∧
+        Library.Word.Template.read [x,y] (.replacement e) = some (sym.template t) ∧ u.Slots x.val y.val then do
+      return .unsigned a o h.1 h.2.1 h.2.2.1 h.2.2.2.1 u h.2.2.2.2 same
+    else none
+  | _, _ => none
+
 def identity? (d : Surface.Decl) : Option (Entry p s (.id w) d pub) :=
   match d with
   | ⟨_, .backendModules .openImport ts names⟩ =>
@@ -91,6 +104,9 @@ def identity? (d : Surface.Decl) : Option (Entry p s (.id w) d pub) :=
       let some a := subject? c hr s pub l id xs (.replacement e) | none
       if a.key == Library.Word.Symbol.nativeSize.key then
         return on ▸ (← size? p s pub l id e xs a)
+      if a.key.dropLast == ["BitwiseCompatibility"] then
+        if let some (.compat32 (.shift o)) := Library.Word.find? .isabelle a.key then
+          return on ▸ (← unsigned? p s pub l id e o xs a)
       let .ok ⟨q, eq⟩ := External.splitPrefix l (locals xs).length a.sig | none
       let u ← operand? read q.params (locals xs) q.domains c.fuel e (some q.result)
       let v ← expect _ _ _ q.result u

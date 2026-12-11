@@ -30,6 +30,10 @@ theorem traversal_eq (map : M _ L.map.val.sym = w.runtime _ L.map.val.sym)
     traversal (c := c) M X (.rows L u) vs ρ = (u.children vs ρ).all X :=
   Proofs.traversal_eq M L map all X u vs ρ
 
+/-- Specialization at the designated runtime before assembling a block. -/
+theorem runtime_rows (p : Body c ls Γ e) (ρ : @Env 0 _ w.types Fin.elim0 Γ) :
+    rows w.runtime ρ p = p.demands ρ := Proofs.runtimeRows p ρ
+
 theorem split (map : M _ L.map.val.sym = w.runtime _ L.map.val.sym)
     (all : M _ L.all.val.sym = w.runtime _ L.all.val.sym)
     {h : Mapped.Meaning c} (law : Syntax.Laws (c := c) M Fin.elim0 h)

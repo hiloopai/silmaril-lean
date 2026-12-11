@@ -73,9 +73,14 @@ def descent (r : WellFoundedRelation (Key S δ)) [test : DecidableRel r.rel]
   ⟨r, test, (o.step_eq M δ hd hl).symm ▸ h⟩
 
 include hd hl in
+theorem implementation_iff (v : Solution o.bodies M δ) (f : Table S δ Id) :
+    o.denote M δ f = f ↔ f = v.eval := by
+  rw [← o.step_eq M δ hd hl]; exact v.solves_iff f
+
+include hd hl in
 theorem solution_iff (h : Descent o.bodies M δ) (f : Table S δ Id) :
-    o.denote M δ f = f ↔ f = h.eval := by
-  rw [← o.step_eq M δ hd hl]; exact h.solves_iff f
+    o.denote M δ f = f ↔ f = h.eval :=
+  o.implementation_iff M δ hd hl h.solution f
 
 theorem targets_source_iff (N : Model (w.frag.sum S.fragment))
     (data : (N.reduct Hom.left).reduct w.data = Data.model)

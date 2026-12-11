@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Pattern.Source.Rows
-public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
+public import Silmaril.Logic.Lem.Pattern.Source.Matrix.Defs
 
 /-! # Local pattern proposals for the mixed syntax reader -/
 
@@ -12,9 +11,6 @@ open Pattern.Expression (Rows packed)
 
 variable {D : TypeModel} {O : @Observations D} {F : Fragment} {M : Model F}
   {ps : List String} {l : Locals ps.length} {a r : Ty ps.length} {rows : Rows}
-
-def gather {n : Nat} {β : Fin n → Type} (f : ∀ i, Option (β i)) : Option (∀ i, β i) :=
-  (Read.children? (fun i => (f i).map ULift.up)).map fun xs i => (xs i).down
 
 def arms? (R : Resolver M ps.length) (l : Locals ps.length) (a : Ty ps.length) (rows : Rows) :
     Option (Arms R l a rows) := do
@@ -55,9 +51,10 @@ def input? (src : Surface.Expr) (rows : Rows) (h : Input R e src rows) (t : Term
   letI := obs
   do
     let ⟨l,s⟩ := locals ls Γ
-    let some ⟨a,u⟩ := (go l src none).toOption | none
+    let some ⟨a,u⟩ := (go l src none).toOption <|>
+      rows.head?.bind (fun row => Matrix.boundInput? R row.1 (s.inward t)) | none
     let some A := arms? R l a rows | none
-    let some bs := A.candidates? go r | none
+    let some bs := A.candidates? go r <|> A.recovered? (s.inward t) (fun v => some v) | none
     if ok : covered (A.clauses bs) = true then
       let xs : ∀ i, Site.Code w.frag (Fin.cons (α := fun _ => Site ps) (atScope l src a) (A.sites r) i) :=
         Fin.cases ((scope l).property.outward u) bs
@@ -78,7 +75,7 @@ def parameters? {k} (ts : Ctx ps.length (k+1)) (b : Ty ps.length) (rows : Rows)
     if eq : Ty.arrows ts b = r then
       let ⟨l,s⟩ := locals ls Γ
       let some A := arms? R l (packed ts) rows | none
-      let some bs := A.candidates? go b | none
+      let some bs := A.candidates? go b <|> A.fromFunction? (s.inward t) b | none
       if ok : covered (A.clauses bs) = true then
         let tag : Form R ⟨ls,Γ,e,r⟩ (A.sites b) := eq ▸ Form.function s ts h A
         have ready : strict tag bs := by subst r; exact A.of_covered bs ok
