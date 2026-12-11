@@ -31,10 +31,10 @@ private theorem injective : Function.Injective (Matrix.applyAt (D := D) (h := h)
   rw [Datatype.curry_uncurry, Datatype.curry_uncurry] at p
   exact eq_of_heq ((eqRec_heq _ _).symm.trans ((heq_of_eq p).trans (eqRec_heq _ _)))
 
-theorem equations_iff : m.Equations δ f ↔ step m.bodies M δ f = f := by
+theorem unfolds_iff (out : Table S δ Id) : m.Unfolds δ f out ↔ step m.bodies M δ f = out := by
   have each (i : Fin xs.length) (ys : Env δ (inputs h.args i)) :=
     (m.arms i).select_iff (m.covers i δ ((peers xs S).property.env δ (env f)) (pack δ (inputs h.args i) ys))
-      (m.rhs i δ) ((h.args.result i).denote δ).point (Matrix.applyAt (h := h) i δ (env f i) ys)
+      (m.rhs i δ) ((h.args.result i).denote δ).point (Matrix.applyAt (h := h) i δ (env out i) ys)
   constructor
   · intro ok
     funext ⟨i, x⟩

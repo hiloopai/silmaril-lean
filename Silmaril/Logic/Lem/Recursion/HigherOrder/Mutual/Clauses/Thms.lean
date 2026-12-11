@@ -35,8 +35,12 @@ theorem hit (i : Fin xs.length) (ys : Env δ (inputs h.args i)) {j σ}
       m.rhs i δ j (Pattern.Source.toScope (Pattern.Linker.scope _).property δ σ) :=
   (Proofs.value m δ f i ys).trans ((m.arms i).select_eq ok _ _)
 
+/-- The candidate peers need not themselves satisfy any equation. -/
+theorem unfolds_iff (out : Table S δ Id) : m.Unfolds δ f out ↔ step m.bodies M δ f = out :=
+  Proofs.unfolds_iff m δ f out
+
 theorem equations_iff : m.Equations δ f ↔ step m.bodies M δ f = f :=
-  Proofs.equations_iff m δ f
+  m.unfolds_iff δ f f
 
 theorem solves_iff (v : Model e.fragment) : m.Solves v ↔ Family.solutions e.instances m.bodies ⟨D,M⟩ v :=
   forall_congr' fun δ => m.equations_iff δ _

@@ -129,11 +129,13 @@ def applyAt (v : Val δ (ctx S i)) (ys : Env δ (inputs h.args i)) :=
 
 /-- The least matching row supplies both the local assignment and the
 answer. No decision code or default on a missed pattern appears here. -/
-def Equations : Prop :=
+def Unfolds (out : Table S δ Id) : Prop :=
   ∀ i ys, ∃ j σ, (m.arms i).Priority δ ((peers xs S).property.env δ (env f))
     (pack δ (inputs h.args i) ys) j σ ∧
     m.rhs i δ j (Pattern.Source.toScope (Pattern.Linker.scope _).property δ σ) =
-      applyAt (h := h) i δ (env f i) ys
+      applyAt (h := h) i δ (env out i) ys
+
+def Equations : Prop := m.Unfolds δ f f
 
 def Solves (v : Model e.fragment) : Prop := ∀ δ, m.Equations δ (Family.table e.instances v δ)
 

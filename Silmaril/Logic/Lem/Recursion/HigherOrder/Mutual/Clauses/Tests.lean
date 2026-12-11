@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Probe.File
+import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Peers.Automatic
 import all Silmaril.Logic.Lem.Pattern.Resolver.Defs
 import all Silmaril.Logic.Lem.Shallow.Notation
 meta import Lean.Util.CollectAxioms
@@ -15,6 +16,30 @@ variable (isa : Bool)
 example : (positions (Probe.bindings .ordered) "f").map Fin.val = [0, 2] := by lem_rfl
 example : (positions (Probe.bindings .ordered) "g").map Fin.val = [1, 3] := by lem_rfl
 example : (Reconstruction.Whole.operands (Probe.decl .ordered).val).length = 4 := by lem_rfl
+
+example : (positions Peers.bindings "f").map Fin.val = [0, 1] := by lem_rfl
+example : (positions Peers.bindings "g").map Fin.val = [2, 3] := by lem_rfl
+example : (Reconstruction.Whole.operands Peers.decl.val).length = 4 := by lem_rfl
+example : List.ofFn (fun j => (Peers.heads j).rest.length + 1) = [2, 2, 2, 2] := by lem_rfl
+
+private abbrev bits : TyEnv 1 := fun _ => ⟨Bool, false⟩
+example : (Peers.exported isa 0).apply bits [true, false] true = true ∧
+    (Peers.exported isa 1).apply bits [true, false] true = false := ⟨rfl, rfl⟩
+
+-- This group also passes descent, but the cons row for f calls the wrong peer.
+private def wrong (F : Fragment) : Group F Peers.sig where
+  rules := Fin.cases (.list (.ret (.lam (.var 0))) (.tail 0 (.var 0))) (fun _ => (Peers.demand F).rules 1)
+
+example (F : Fragment) : (wrong F).structural = true := rfl
+
+private theorem wrong_peer : letI := (Probe.start isa).types
+    ¬ ∀ f, (Peers.origin isa).matrix.Unfolds bits f ((wrong _).step (Probe.start isa).runtime f) := by
+  intro rows
+  let _ := (Probe.start isa).types
+  have e := ((Peers.origin isa).matrix.agreement_iff (wrong _) bits).mp rows
+  let f : Table Peers.sig bits Id := fun z _ => z.1 == 0
+  have clash := congrFun (congrFun (congrFun ((Peers.agreement isa bits).symm.trans e) f) ⟨0,[true]⟩) false
+  exact Bool.false_ne_true clash
 
 private def imported := Probe.typed isa .given (by decide)
 private def w := (Probe.installation isa .given (by decide)).world
@@ -58,10 +83,9 @@ private abbrev sig : Signature 1 1 := ⟨fun _ => .param 0, fun _ => .arr .bool 
 private def args : Arguments sig := ⟨fun _ => 1, fun _ _ => .bool, fun _ => .bool, fun _ => rfl⟩
 
 private def layout := Shallow.success
-  (Elaboration.layoutWith (fun _ _ d => match d.val with
-    | .value (.recursive _ bs) => some (.ok {values := (bs.map Source.name).eraseDups})
-    | _ => none) (Probe.target isa) (Elaboration.origin (file c)) 32
-      (Elaboration.fileScope (imported isa).register (w isa) (file c) "Client") (file c).decls)
+  (Elaboration.layoutWith (Source.hooks (Probe.target isa) .unit).plan (Probe.target isa)
+    (Elaboration.origin (file c)) 32
+    (Elaboration.fileScope (imported isa).register (w isa) (file c) "Client") (file c).decls)
   (by cases isa <;> cases c <;> lem_rfl)
 
 private def scope := (Probe.site? (layout isa c).val.val.2).get (by cases isa <;> cases c <;> lem_rfl)
@@ -172,7 +196,7 @@ private def texts {ss : Elaboration.Sources} (_ : Shallow.Parsed ss) := ss
 /-- Original input bytes for the optional pinned compiler replay. -/
 public def fixtures : List (String × List (String × String)) :=
   [("given", texts Probe.given), ("ordered", texts Probe.ordered), ("cycle", texts Probe.cycle),
-    ("client", texts Probe.given ++ texts source), ("bad", texts Probe.given ++ texts bad),
+    ("peers", texts Peers.source), ("client", texts Probe.given ++ texts source), ("bad", texts Probe.given ++ texts bad),
     ("missing", texts Probe.given ++ texts missing)]
 
 run_elab do
@@ -181,7 +205,11 @@ run_elab do
       ``ordinary?, ``install, ``source_iff, ``generic_source_iff, ``installed, ``installed_generic, ``named, ``later,
       ``Written.atDeclaration, ``Probe.original, ``Probe.overlap, ``Probe.unfold_step, ``Probe.twice,
       ``Probe.agreement, ``Probe.bounded, ``Probe.total, ``Probe.no_implementation, ``Probe.targets,
-      ``Probe.reconstructed, ``development] do
+      ``Probe.reconstructed, ``development, ``Matrix.unfolds_iff, ``Matrix.agreement_iff,
+      ``Matrix.equations_structural, ``Matrix.portable_structural,
+      ``structuralInstance, ``ofStructural, ``Peers.agreement, ``Peers.unfolds, ``Peers.decreases, ``Peers.rows_iff,
+      ``Peers.equations_iff, ``Peers.named, ``Peers.bounded, ``Peers.targets, ``Peers.portable, ``Peers.reconstructed,
+      ``Peers.Automatic.same, ``wrong_peer] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on unapproved axiom {ax}"

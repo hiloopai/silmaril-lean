@@ -1,4 +1,4 @@
-"""Replay the supplied mutual-clause fixtures with pinned Lem and check printed row order."""
+"""Replay the supplied mutual-clause fixtures with pinned Lem and check printed signatures and row order."""
 
 import argparse
 from hashlib import sha256
@@ -12,25 +12,33 @@ import tempfile
 from check import HERE, REV, URL, fetch, run
 
 
-def printed(text, hol):
+def printed(text, hol, source):
     if hol:
         block = text.split("Defn.Hol_multi_defns", 1)[1].split("`")[1]
-        rows = []
+        rows, signatures = [], []
         for clause in block.split("/\\"):
-            match = re.fullmatch(r"\(\((\w+):[^)]+\) (.*)\)", clause.strip())
+            match = re.fullmatch(r"\(\((\w+):([^)]+)\) (.*)\)", clause.strip())
             if not match:
                 raise ValueError(f"unexpected HOL4 clause {clause}")
-            rows.append(" ".join(match.groups()).replace("clauses$f", "Clauses.f"))
+            name, typ, body = match.groups()
+            signatures.append((name, typ))
+            rows.append(f"{name} {body}".replace("clauses$f", "Clauses.f"))
     else:
-        block = text.split("function (sequential,domintros)", 1)[1].split(" where ", 1)[1]
+        header, block = text.split("function (sequential,domintros)", 1)[1].split(" where ", 1)
+        signatures = re.findall(r"(\w+)\s*::\s*\\<open>(.*?)\\<close>", header.replace(r"\<Rightarrow>", "->"))
         rows = re.findall(r"\\<open>(.+?)\\<close>", block)
-    literals = {"T": "true", "F": "false"} if hol else {"True": "true", "False": "false"}
+    declared = re.findall(r"^val (\w+) : (?:forall [^.]+\. )?(.+)$", source, re.M)
+    expected = {(name, re.sub(r"list ('\w+)", r"\1 list", typ)) for name, typ in declared}
+    actual = {(name, " ".join(typ.split())) for name, typ in signatures}
+    if not expected or actual != expected:
+        raise ValueError(f"expected signatures {expected}, got {actual}")
+    tokens = {"T": "true", "F": "false"} if hol else {"True": "true", "False": "false", "#": "::"}
     for row in rows:
         left, right = row.split("=")
         right = right.strip()
         if right.startswith("(") and right.endswith(")"):
             right = right[1:-1]
-        yield " ".join(literals.get(t, t) for t in (left + " = " + right).split())
+        yield " ".join(tokens.get(t, t) for t in (left + " = " + right).split())
 
 
 def check(work, src, case, files, target):
@@ -53,7 +61,7 @@ def check(work, src, case, files, target):
         stem = Path(name).stem if hol else Path(name).stem.capitalize()
         suffix = "Script.sml" if hol else ".thy"
         wanted = re.findall(r"^(?:let rec|and) (.+)$", body, re.M)
-        found = list(printed((folder / (stem + suffix)).read_text(), hol))
+        found = list(printed((folder / (stem + suffix)).read_text(), hol, body))
         if not wanted or found != wanted:
             raise ValueError(f"{folder.name}/{name}: expected {wanted}, got {found}")
         aux = (folder / (stem + "Auxiliary" + suffix)).read_text()

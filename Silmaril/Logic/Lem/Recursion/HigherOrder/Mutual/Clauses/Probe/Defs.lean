@@ -59,9 +59,8 @@ variable (isa : Bool) (c : Case)
 def start := Elaboration.World.start (rules (target isa)) .unit
 def before := Elaboration.fileScope [] (start isa) (file c) "Clauses"
 def layout := Shallow.success
-  (Elaboration.layoutWith (fun _ _ d => match d.val with
-    | .value (.recursive _ bs) => some (.ok {values := (bs.map Source.name).eraseDups})
-    | _ => none) (target isa) (Elaboration.origin (file c)) 32 (before isa c) (file c).decls)
+  (Elaboration.layoutWith (Source.hooks (target isa) .unit).plan (target isa)
+    (Elaboration.origin (file c)) 32 (before isa c) (file c).decls)
   (by cases isa <;> cases c <;> lem_rfl)
 
 def site? : List Elaboration.Job → Option Elaboration.Scope
