@@ -1,0 +1,104 @@
+"""Read the assertions of the complete Maybe dependency chain from the two kernels."""
+
+import hashlib
+import json
+import os
+import re
+
+from check import HERE, run
+from structural_native import emit
+
+MODULES = ["bool", "basic_classes", "function", "maybe"]
+CLAIMS = ["bool", "basic_classes", "maybe"]
+TEMPLATES = HERE / "emitted"
+
+
+def hol4(out, hol, replace_once):
+    rows = []
+    for name in CLAIMS:
+        theory = f"lem_{name}Auxiliary"
+        path = out / f"{theory}Script.sml"
+        text = replace_once(path.read_text(), "open lemLib;", "")
+        start = f'val _ = new_theory "{theory}"'
+        simps = "ordering_cases_def, orderingIsLess_def, orderingIsEqual_def" if name == "basic_classes" else ""
+        code = (TEMPLATES / "observe.sml").read_text() + f"\nval lem_assertion = assertion [{simps}]\n"
+        text = replace_once(text, start, start + "\n" + code)
+        path.write_text(replace_once(text, "val _ = export_theory()",
+                                     "val _ = TextIO.closeOut out\nval _ = export_theory()"))
+        run(hol / "bin/Holmake", "-I", hol / "src/sort", f"{theory}Theory.uo", cwd=out)
+        rows.extend((out / "readback").read_text().splitlines())
+    return rows
+
+
+def isabelle(out):
+    theories = [f"Lem_{name}Auxiliary" for name in CLAIMS]
+    labels = [f"{thy}.{name}" for thy in theories
+              for name in re.findall(r"^lemma (\w+)\s*:", (out / f"{thy}.thy").read_text(), re.M)]
+    (out / "Readback.ML").write_bytes((TEMPLATES / "Readback.ML").read_bytes())
+    (out / "ROOT").write_text("session LemEmitted = HOL +\n  theories Claims\n")
+    (out / "Claims.thy").write_text(
+        f'theory Claims imports {" ".join(theories)} begin\nML_file "Readback.ML"\n'
+        r'ML_val \<open>Readback.write (map (Readback.claim @{context} @{thms ordering_cases_def})'
+        ' @{thms ' + " ".join(labels) + r'})\<close>' + "\nend\n")
+    run("isabelle", "build", "-c", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
+    return (out / "readback").read_text().splitlines()
+
+
+def kernel_bool(src, out, target, rows):
+    # The only data embedded in the theorem are the original source
+    # and actual readbacks. Check the ordered labels as well as the answers.
+    source = json.dumps((src / "library/bool.lem").read_text())
+    path = out / "BoolReadback.lean"
+    path.write_text(f"""module
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Replay
+import all Init.Data.String.Modify
+meta import Lean.Util.CollectAxioms
+open Silmaril.Logic.Lem Standard VerifiedTargets.Emitted
+open scoped Shallow
+set_option Elab.async false
+set_option maxRecDepth 131072
+set_option maxHeartbeats 8000000
+lem_file files "library/bool.lem" => {source}
+theorem eligible : (Standard.linkFiles .{target} files.val).toOption.isSome := by lem_rfl
+def linked := files.standard .{target} eligible
+theorem replay : Standard.linkSources .{target} _ = .ok linked := files.standard_ok eligible
+def rows : List Fields := {json.dumps([line.split(" ") for line in rows])}
+def check (xs : Fields) : Option Bool :=
+  let k := ["Bool", xs[3]?.getD ""]
+  if h : (linked.development.claim? k).isSome then
+    (Boolean.result? linked (Shallow.namedClaim linked.development k h) xs).map Subtype.val
+  else none
+theorem names : rows.map (·[3]?) = linked.development.claims.map (fun q => q.key.getLast?) := by lem_rfl
+theorem matchesAll : rows.map check = List.replicate 22 (some true) := by decide +kernel
+run_elab do
+  for decl in [``matchesAll, ``names, ``replay] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unapproved axiom {{ax}}"
+""")
+    run("lake", "env", "lean", "-s", "524288", "-DwarningAsError=true", path)
+    print(f"{target} kernel checked every Boolean readback against the complete pinned Bool module", flush=True)
+
+
+def check(src, work, hol, isa, kernel, replace_once):
+    if kernel:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Replay")
+    env = dict(os.environ)
+    env["LEAN_PATH"] = os.pathsep.join(filter(None, [str(work), env.get("LEAN_PATH")]))
+    for target, flag, enabled in [("hol", "-hol", hol), ("isabelle", "-isa", isa)]:
+        if not enabled:
+            continue
+        out = work / (target + "_structural")
+        out.mkdir()
+        emit(src, out, flag, MODULES, "auto")
+        rows = hol4(out, hol, replace_once) if target == "hol" else isabelle(out)
+        path = out / "all"
+        path.write_text("\n".join(rows) + "\n")
+        print(target, "structural readback", hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)
+        result = run("lake", "env", "lean", "-DwarningAsError=true", "--run", TEMPLATES / "Structural.lean",
+                     target, src, path, env=env, text=True)
+        print(result.strip(), flush=True)
+        if kernel:
+            kernel_bool(src, out, target, rows[:22])

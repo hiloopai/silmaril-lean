@@ -17,11 +17,32 @@ private def privateUse := "let {hol} flag = true assert {hol} p : flag"
 private def early := "val flag : bool let {hol} flag = true assert p : flag let {isabelle} flag = false"
 private def shadow := "module A = struct let flag = true end open A let {hol} flag = false assert p : flag"
 private def conflict := "let {hol} flag = true let {isabelle} flag x = x"
+
+-- A rejected pair of inferred signatures can still share all type carriers.
+open scoped Shallow
+private def splitBatch := lem_files% ["split.lem" => "let {hol} f = true let {isabelle} f x = x"]
+private def splitH := lem_standard% splitBatch .hol
+private def splitI := lem_standard% splitBatch .isabelle
+
+example : (compare splitH splitI false).isOk = false := by decide +kernel
+
+example : (world splitH).types = (world splitI).types :=
+  linked_types_eq (splitBatch.standard_ok _) (splitBatch.standard_ok _) (by lem_rfl)
+
 private def overlap := "val flag : bool let {hol;ocaml} flag = true let {isabelle;ocaml} flag = false"
 private def locked := "val flag : bool
   let inline {hol;ocaml} flag = true let inline {isabelle;ocaml} flag = false"
 private def unseen := "let inline {ocaml} flag = z"
 private def omitted := "let {ocaml} y = z"
+open scoped Shallow in
+private def numBatch := lem_files% ["num.lem" => "val natPow : nat -> nat -> nat
+  let {ocaml} natPow x n = x
+  declare hol target_rep function natPow = infix `**`
+  declare isabelle target_rep function natPow = infix `^`"]
+private def powerText := (fun {text} (_ : Shallow.Parsed [("num.lem", text)]) => text) numBatch
+private def power (rhs : String) : Sources :=
+  [("num.lem", powerText.replace "n = x" ("n = " ++ rhs) ++ "\nlet later x = x")]
+
 private def sharedTuple := "val x : bool * bool * bool let {hol;isabelle} x = (true, true, false)"
 private def tuple := "let {hol} x = (true, true, false) let {isabelle} x = (true, (true, false))"
 open scoped Shallow in
@@ -139,6 +160,8 @@ public def cases : List (Sources × String) := [
   (sample early, "unbound variable for targets {isabelle}"),
   (sample shadow, "unbound variable for targets {isabelle}"),
   (sample omitted, "unbound variable: z"),
+  (power "x", ""), (power "true", "type mismatch: applying val specification"),
+  (power "later x", "unbound variable: later"), (power "natPow x n", ""),
   (sample locked, "ocaml target representation"),
   (sample unseen, "unbound variable: z"),
   (sample overlap, "already defined for targets: ocaml"),
@@ -366,6 +389,61 @@ private def shape (text : String) : Option Elaboration.Shape.Binding :=
     decide (y.key.val = .list (.prod .bool (.prod .bool .bool)))
   | _, _ => false
 #guard rejects mixed "Isabelle/HOL: tuple arity mismatch" true
+
+-- Neither prover selects the OCaml body. Without the extra recheck
+-- both wrong types and forward references would go unnoticed.
+#guard [("true", "type mismatch"), ("later x", "unbound value \"later\""),
+    ("natPow x n", "unbound value \"natPow\"")].all fun (rhs, diagnostic) =>
+  let batch := power rhs
+  (Standard.linkSources .hol batch).isOk && (Standard.linkSources .isabelle batch).isOk &&
+    match linkSources batch true with
+    | .ok _ => false
+    | .error e => e.message.contains diagnostic && e.span.start.line == 2
+
+-- Even an unrelated declaration separates the body from the val.
+-- The diagnostic points at the inactive occurrence.
+#guard
+  let batch := [("num.lem", powerText.replace "let {ocaml}" "let separate = true\n  let {ocaml}")]
+  (Standard.linkSources .hol batch).isOk && (Standard.linkSources .isabelle batch).isOk &&
+    match linkSources batch true with
+    | .ok _ => false
+    | .error e => e.message.contains "immediately preceding live val" && e.span.start.line == 3
+
+-- The two selected powers remain unchanged even when the well-typed
+-- excluded alternative deliberately computes something different.
+namespace Other
+open scoped Shallow
+set_option maxRecDepth 32768
+
+private def ss := [("num.lem", powerText)]
+private def h : Standard.Linked .hol ss := lem_standard% numBatch .hol
+private def i : Standard.Linked .isabelle ss := lem_standard% numBatch .isabelle
+private def d : Linked ss true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by lem_rfl)).val.down⟩
+
+private abbrev powSig : Core.Scheme := ⟨0, .arr .nat (.arr .nat .nat)⟩
+
+private def answers {t ss k l rhs} {b : Standard.Linked t ss} (a : OtherBody b k l rhs) :
+    Option (Nat × Nat) := do
+  let installed ← Shallow.value? b.development k powSig
+  if eq : a.sig.scheme = powSig then
+    let term : Elaboration.Body a.site.before.frag powSig := eq ▸ a.checked.term
+    let eval : Nat → Nat → Nat := @Core.Term.value _ a.site.before.types _ _ a.site.before.runtime term Fin.elim0
+    let run : Nat → Nat → Nat := installed.apply Fin.elim0
+    return (eval 2 3, run 2 3)
+  else none
+
+private def pairs : List ((Nat × Nat) × (Nat × Nat)) := d.inactive.filterMap fun (path, decl) => do
+  let .value (.plain _ b) := decl.val | none
+  let (x, rhs) ← Elaboration.bindingRhs b
+  let some p := otherPair? d.hol d.isa (path ++ [x.val]) decl.span rhs | none
+  guard ((p.val.1.power? (.inl rfl)).isSome && (p.val.2.power? (.inr rfl)).isSome)
+  return (← answers p.val.1, ← answers p.val.2)
+
+example : linkSources ss true = .ok d ∧ pairs = [((2, 8), (2, 8))] :=
+  ⟨(linkSources_iff d).mpr ⟨numBatch.standard_ok _, numBatch.standard_ok _⟩, by lem_rfl⟩
+
+end Other
 
 namespace Triples
 open scoped Shallow

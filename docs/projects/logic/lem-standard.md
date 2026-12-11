@@ -111,6 +111,39 @@ same equation, even for an export looked up after a continuation.
   the image and have no witnesses outside it. The checked optional
   description then evaluates to the embedded source result.
 
+#### Checking the named specification
+
+After linking, call [`Standard.TheSpec.validate?`][the-spec] on the
+`Linked` value. A result `some proof` contains the actual
+`Shallow.NamedObligation` at `["Function_extra", "THE_spec"]` and
+`proof.property : proof.val.Holds`. Use `Development.obligation_origin`
+for the claim in its declaration frame or `Development.adapted_sentence`
+for entailment in the pinned institution.
+
+In the [original claim][the-source], the nested quantifier constrains the
+domain of the outer predicate. The checker elaborates the original
+expression and retains an arbitrary Eq dictionary. For both prover
+selections, the first field of the Maybe instance and the payload
+comparison reduce to equality over all Boolean predicates. There is no
+assumption that the dictionary satisfies any laws.
+
+`TheSpec.eval_matrix` uses the full quantifier, the intrinsic data
+operations and the two symbol equations at one Maybe layout. Its proof
+is independent of linking policy. `Linked.descriptionAt` and
+`Standard.Variant.exported` establish the equations for the installed
+description and constructor at the same prepared layout. The source
+scheme uses the constructor's empty size vector for kernel reduction.
+`Description.sourceScheme_eq` identifies it with the catalogue scheme.
+
+The validator checks the whole lowered sentence after four rounds of
+expanding agreeing bodies and contracting applications. It compares
+symbol identities and type arguments without running mathematical
+operators. `none` is inconclusive, including for an absent claim, a
+different instance body or a term needing further reduction. The
+[kernel test][the-test] links the original claim with reduced imports
+on both selections. Changing the Maybe instance or weakening the inner
+comparison to `x = x` still links. The validator declines both.
+
 ### Sets and maps
 
 `Standard.fullCollections target off` enables the
@@ -382,7 +415,7 @@ neither external kernel executions nor agreement with an upstream printer.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
@@ -421,3 +454,6 @@ operation cannot use this replay method.
 [replay]: ../../../tests/lem/standard/Logical.lean
 [description-targets]: ../../../Silmaril/Logic/Lem/Standard/Description.lean
 [hol-choice]: ../../../Silmaril/Logic/Lem/Library/Structural/Description/HOL4/Thms.lean
+[the-spec]: ../../../Silmaril/Logic/Lem/Standard/TheSpec/Thms.lean
+[the-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L41
+[the-test]: ../../../Silmaril/Logic/Lem/Standard/TheSpec/Tests.lean

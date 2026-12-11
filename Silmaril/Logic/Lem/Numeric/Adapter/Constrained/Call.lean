@@ -89,6 +89,7 @@ def insert (u : Instance c ps.length) (fuel : Nat) :
 def rules (t : Surface.Target) (T : Core.TypeModel) : Elaboration.Rules where
   target := t
   Note := Note
+  familyInputs n := some (n.1, n.2.inputs)
   expression := Expression
   declaration a s d pub v := Declaration t T a s d.val pub v
 

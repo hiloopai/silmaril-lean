@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
 public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
+import Silmaril.Logic.Lem.Resolution.Modules.Thms
 import Silmaril.Proofs.Logic.Lem.Development.Standard
 
 /-! # Incremental linking under the standard Lem policy -/
@@ -47,6 +48,17 @@ theorem standard_value_eq (ok : Standard.linkAfter a more = .ok b) {s : Core.Sch
       (standard_prepared ok)) (now.apply δ) := by
   obtain ⟨_, _, suffix, _, rfl⟩ := standard_append ok
   exact append_value_eq a.development suffix old now eq δ
+
+/-- Every old public spelling survives a successful continuation at its
+original scheme and retains its native meaning. -/
+theorem standard_value (ok : Standard.linkAfter a more = .ok b) {s : Core.Scheme} {path : Elaboration.Key}
+    (old : Shallow.Value a.development path s) :
+    ∃ now, Shallow.value? b.development path s = some now ∧ now.key = old.key ∧
+      ∀ δ, old.apply δ = cast (congrArg (fun p : Standard.Prepared t => @Core.Val _ p.types δ s.body)
+        (standard_prepared ok)) (now.apply δ) := by
+  obtain ⟨_, _, suffix, _, rfl⟩ := standard_append ok
+  obtain ⟨now, found, key, _, eq⟩ := a.development.append_value suffix old
+  exact ⟨now, found, key, fun δ => (eq δ).symm⟩
 
 open Elaboration (World Extension Key Namespace components)
 

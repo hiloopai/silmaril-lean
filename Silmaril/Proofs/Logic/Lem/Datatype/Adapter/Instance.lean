@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Defs
+import Silmaril.Proofs.Logic.Lem.Datatype.Patterns
 
 public section
 namespace Silmaril.Logic.Lem.Datatype.Adapter.Branch.Proofs
@@ -29,13 +30,18 @@ private theorem uncurry (ts : Fin k → Ty m) (r : Ty m) (σ : Fin m → Ty n) (
     exact ih tail _ _ (app (congrArg HOL.Pointed.carrier ((ts 0).denote_subst σ δ))
       (congrArg HOL.Pointed.carrier h) e (same 0)) _ _ (fun j => same j.succ)
 
-variable (b : Branch D n) {F : Fragment} {M : @Model D F} (f : Pattern.Includes M b.law.model)
+variable (b : Focus D n) {F : Fragment} {M : @Model D F} (f : Pattern.Includes M b.law.model)
   {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ)
 
-theorem op {a} (o : b.group.Op b.sizes b.index b.tag a) :
-    HEq ((Group.useOp f _ _ _ b.args o).eval M δ ρ) (b.law.evalOp (b.params δ) o) := by
-  rw [Group.useOp, Term.eval_map, f.agrees]
-  exact Group.Op.eval_term _ o _ _ _
+theorem focusOp {a} (o : b.Op a) :
+    HEq ((b.useOp f o).eval M δ ρ)
+      (o.eval (b.params δ) (b.law.make b.index b.sizes (b.params δ) b.tag)
+        (b.law.test b.index b.sizes (b.params δ) b.tag) (b.law.select b.index b.sizes (b.params δ) b.tag)) := by
+  let z := b.law.symbol b.index b.sizes b.tag o
+  let r : Ref b.law.fragment n := ⟨_, z, b.args⟩
+  change HEq (r.eval (M.reduct f.hom) δ) _
+  rw [f.agrees, ← Interpretation.eval]
+  exact cast_heq _ _
 
 private theorem transport {a t : Ty n} (e : a = t) (u : Term F Γ a) :
     HEq ((e ▸ u).eval M δ ρ) (u.eval M δ ρ) := by cases e; rfl
@@ -43,7 +49,7 @@ private theorem transport {a t : Ty n} (e : a = t) (u : Term F Γ a) :
 theorem introduction (xs : Curried.Args δ b.arg) :
     Curried.uncurry δ b.arg b.self ((b.intro f).eval M δ ρ) xs = b.build δ xs := by
   have e := (transport (M := M) δ ρ (Ty.subst_arrows b.fields _ b.args)
-    (Group.useOp f _ _ _ b.args .ctor)).trans (op b f δ ρ .ctor)
+    (b.useOp f .ctor)).trans (focusOp b f δ ρ .ctor)
   have u := uncurry b.fields _ b.args δ _ _ e xs _ (fun j =>
     (cast_heq (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ)) (xs j)).symm)
   change HEq _ (Curried.uncurry _ _ _ (Curried.curry _ _ _ _) _) at u
@@ -53,13 +59,34 @@ theorem introduction (xs : Curried.Args δ b.arg) :
 theorem selection (x : Term F Γ b.self) (j : b.Slot) :
     (b.get f x j).eval M δ ρ = b.project δ (x.eval M δ ρ) j := by
   have u := app rfl (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
-    (op b f δ ρ (.get j)) (HEq.rfl (a := x.eval M δ ρ))
+    (focusOp b f δ ρ (.get j)) (HEq.rfl (a := x.eval M δ ρ))
   exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
 theorem eta (single : ∀ c, c = b.tag) (x : Val δ b.self) :
     b.build δ (b.project δ x) = x := by
-  unfold build project
+  unfold Focus.build Focus.project
   simp only [cast_cast, cast_eq]
-  exact b.law.record_eta _ _ _ _ _ single
+  exact b.law.eta _ _ _ _ single _
+
+theorem payload (hn : (b.group.layout b.index b.tag).arity ≠ 0)
+    (x : Val δ b.self) (y : Val δ ((Payload.type b.fields).subst b.args)) :
+    x = (b.useOp f .make).value M δ y ↔
+      (b.useOp f .test).value M δ x = true ∧ (b.useOp f .select).value M δ x = y := by
+  let empty : Env δ Fin.elim0 := fun j => j.elim0
+  refine Group.Proofs.transfer rfl (congrArg HOL.Pointed.carrier ((Payload.type b.fields).denote_subst b.args δ))
+    (focusOp b f δ empty .make) (focusOp b f δ empty .test) (focusOp b f δ empty .select) ?_ x y
+  intro u v
+  simp only [Method.eval]
+  exact (b.law.match_iff b.index b.sizes (b.params δ) b.tag u _).trans
+    (and_congr Iff.rfl (Payload.eq_decode _ _ hn _ _))
+
+theorem literal (hz : (b.group.layout b.index b.tag).arity = 0) (x : Val δ b.self) :
+    (b.useOp f .test).value M δ x = true ↔ x = (b.useOp f (.literal hz)).value M δ := by
+  let empty : Env δ Fin.elim0 := fun j => j.elim0
+  refine Group.Proofs.transferZero rfl (focusOp b f δ empty (.literal hz)) (focusOp b f δ empty .test) ?_ x
+  intro u
+  simp only [Method.eval]
+  refine Iff.trans ?_ (b.law.match_iff b.index b.sizes (b.params δ) b.tag u _).symm
+  exact ⟨fun ht => ⟨ht, funext fun j => (j.cast hz).elim0⟩, And.left⟩
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Branch.Proofs

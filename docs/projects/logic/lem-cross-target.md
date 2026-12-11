@@ -68,8 +68,10 @@ def files := [("branch.lem", "
 
 Pass `true` to require a preceding specification for every tagged ordinary
 binding. The default permits inferred signatures as in the pinned checker.
-For logical clients pass `some Standard.fullPredicates` as the third
-argument. Both selections use the supplied certified interpretation.
+Pass `(profile := Standard.mathematical)` for full predicates, reals,
+unique description and mathematical collection operations. A custom
+`profile` receives the target. A third positional argument such as
+`some Standard.fullPredicates` overrides predicates on both sides.
 Linking a quantified claim does not prove it or compute its truth.
 Supply the whole import closure as filename/text pairs. To reuse two
 prepared or resumed developments of that same batch, call `compare h i`.
@@ -92,9 +94,54 @@ The [proof API][thms] separates four questions.
 | Question | Evidence |
 | --- | --- |
 | Which source was checked? | `runs` recovers the two Standard successes on the unchanged batch. `inputs_eq` identifies their parses. `declarations_iff` identifies the lexical walk with `InSources`. Both chains retain their own typed jobs and dependency orders. |
-| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives at least one checked selection for each plain let. |
+| Which definition has this name? | `specAlias`, `jobAlias` and `publication` identify canonical owners from source specifications and actual publications. `Audit.exclusive` gives unique active ordinary keys for **every** target. A recursive group counts once per function. `covered` gives a selected target or two typed rechecks for each plain let. |
 | What does a shared spelling resolve to? | `resolves_iff` and `symbols_eq` apply to the public scopes and pairs of jobs at the same file and offsets. `claimed` recovers both occurrences of a selected claim with its body, label, kind and matching frozen scopes. `installed_iff` characterizes adapter-only installations by source occurrence and activity. `inactive_iff` characterizes the declarations inactive on both targets. |
 | Do the types agree? | `aligned` gives the same installed profile for selected plain alternatives of one owner. `definitions` recovers both lowerings and denotations for ordinary definition jobs. `require_iff` characterizes successful joint lookup exactly. `shallow` returns existing typed shallow values. `Shared.family` retains both arities, the full symbolic body and all ranges. |
+
+### Bodies excluded by both selections
+
+In the pinned Num file, [natPow][natPow] and [intPow][intPow] have
+a plain OCaml definition immediately after the specification. Both
+provers use target representations. Standard installs a primitive at
+the specification and does not need the OCaml body to implement it.
+The joint check still requires that body to be well typed.
+
+For an ordinary let selected by neither prover, the [paired check][other]
+examines the actual specification jobs in both links. The name must be
+fresh, the specification must publish the primary and both final
+implementations must have its plain scheme. The check lowers the RHS,
+including parameters and annotations, in the world and visible namespace
+immediately **before** that specification. It checks both types and
+requires that they agree. No later name or instance is used. Neither
+development installs the excluded alternative.
+
+For any such member of the original declarations, `Linked.rechecked`
+proves that `otherPair?` returns the two terms with their lowering
+derivations. `OtherBody.next` recovers the exact next declaration in
+the same lexical block from the original installation and a unique
+source span. `OtherBody.stable` proves that mapping the term to the
+final world preserves its interpretation at every type assignment.
+
+On either selection, [`OtherBody.power?`][powers] checks for the
+original numerical adapter's single-value publication at the canonical
+key. Its evidence identifies the installed function on the designated
+carriers as `Nat.pow` or `Int.pow` at every input. The proof reuses
+`Standard.Linked.number` and computes the catalogue lookup. It needs
+no assumption about the excluded term's meaning.
+
+The [kernel example][tests] substitutes `let {ocaml} natPow x n = x`.
+For inputs 2 and 3 the rechecked term returns 2 and each prover
+implementation returns 8. Both accept the same specification. A Boolean
+result or forward reference fails both the joint check and pinned Lem.
+Pinned Lem accepts a self-reference in this excluded declaration because
+its effective target set is empty. The pre-installation recheck declines it.
+Acceptance here does not check OCaml emission, termination or agreement
+with either foreign implementation.
+
+[natPow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L383-L388
+[intPow]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L712-L716
+[other]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Check.lean
+[powers]: ../../../Silmaril/Logic/Lem/CrossTarget/Alternatives/Thms.lean
 
 ### Class requirements
 
@@ -239,6 +286,29 @@ cases where the original shape cannot be determined.
 
 ### Checking dependencies by name
 
+For a whole-batch result `ok : linkSources ss manual full? profile = .ok d`,
+`d.typesEq? ok` returns a proof of equal carrier interpretations when
+neither selection created relation witnesses. More generally,
+`d.preparation ok layouts` and `d.types_eq ok layouts` take equality
+of the two witness layout lists, including their designated points.
+All three also require equal [word configurations](lem-words.md#selecting-widths-in-standard).
+The default proof by reflexivity suffices for standard and mathematical profiles
+and for an explicit shared configuration.
+The proof shows that the datatype planner returns identical results
+for fixed inputs and initial carriers on *any* two targets. It follows
+nested modules and imports and proves that differences in the hint
+for empty representations cannot affect allocation. Both the prepared
+carriers and the optional Maybe codec agree.
+
+For independent runs use `prepared_same left right layouts words` on
+the two successful `Standard.prepare` equations for the same files.
+For `Standard.linkSources` equations over identical source strings,
+`linked_prepared_same` gives the same pair of conclusions and
+`linked_types_eq` gives equality at the final worlds. Even the
+predicate and real overrides can differ. These results require neither
+joint acceptance nor agreement of the installed values. Resuming an
+earlier batch can change the inputs to its initial allocation.
+
 For ordinary definitions the [agreement checker][agree-check] can
 establish the primitive agreements too. Give `d.agreement? types keys`
 a proof that the two carrier interpretations coincide and a list of
@@ -287,6 +357,41 @@ Failure is inconclusive. Pattern binders, opaque operations and
 alternative terms with the same meaning can fall outside rigid
 resolution or typed syntax comparison. This checks the installed
 meanings. It does not validate a later backend rewrite.
+
+### Mathematical collections
+
+Import [CrossTarget.Collections.Thms][collections]. For a successful
+mathematical joint link with equal witness layouts,
+`d.uniformCollection o` checks that both developments installed the
+same catalogue operation. It excludes HOL4's unspecified ordered-list
+conversion and [Map.union][map-source], which prefers opposite sides
+on the two targets. On the latter, [decoded results agree exactly when
+the tables agree on their common domain][map-client].
+
+`d.collection_binding` supplies a typed symbol in
+`d.collectionFragment` for every admitted key. `d.collection_eq`
+derives equality of the designated polymorphic functions, including all
+dictionary arguments, from the two installation laws, common codec and
+Standard's off-domain choices. `d.entails_collections` transfers
+entailment in both directions for any premises and conclusion mapped
+from this fragment. This result is about the designated interpretations.
+It includes no agreement assumption on the exported functions and
+does not certify foreign printers. The [kernel test][collections-test]
+uses the pinned Relation closure block with reduced imports and a
+re-export. It checks the reindexed symbol on both sides. The type-only
+comparison variants cannot enter the fragment.
+
+The [Set extrema][set-extrema] retain a class-qualified specification
+and foreign printers on both selections. For a checked type-only
+publication, `Availability.qualified` recovers the declaration, its
+nonempty constraints and a scheme known to both selections. The scheme
+compared here has the constraints removed. The collection adapter
+[checks the original prefix][extrema-policy] separately. The test
+keeps the locations of both `val`s and proves that `require` refuses
+`findMin` and `findMax`. Neither is in the common callable fragment.
+
+[set-extrema]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Extrema.lean
+[extrema-policy]: ../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean
 
 ## Checking a later choice of instances
 
@@ -346,9 +451,10 @@ developments intact and gives no end-to-end claim about emission.
   aliases. It cannot follow a qualified path or an open to an imported
   constant on an inactive backend. Inspect
   `d.inactive` and each selection's `foreignSites` separately.
-- An ordinary body outside both requested targets is rejected, even if it
-  is well typed. An unselected inline may remain when the name has an
-  installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
+- Excluded ordinary bodies require the paired check above. It declines
+  recursive groups, intervening declarations, qualified signatures,
+  length parameters and ambiguous tuples. An unselected inline may remain
+  when the name has an installed profile, as with [`Bool.imp`][bool]. Its inactive body has no
   lowering certificate. A target-private binding without a `val` can be
   used privately. Standard may reject an undischarged `val` that the
   reference permits when unused. Standard also requires a checked equation
@@ -402,6 +508,70 @@ the parse and both links, checks the observations by kernel conversion
 and audits the theorem's axioms. This step needs substantially more
 memory than the ordinary replay. It leaves the repository unchanged.
 
+### Whole mathematical library replay
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests
+python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
+```
+
+The [runner][corpus] uses the same checking profile as the
+[Standard checkpoint][checkpoint]. It invokes the pinned
+compiler with `-hol -isa` together, then passes each unchanged library
+root and its import closure to Standard. The root comes first, followed
+by the other modules from the printed environment in filename order.
+Lem rejects [Transform][transform] before printing its environment.
+Its single import supplies the closure for the Silmaril check.
+
+For each successful emission, the runner requires a nonempty HOL4
+script and Isabelle theory. It records SHA-256 hashes of the original
+root and both outputs. It retains each target's first diagnostic, even
+when that root cannot reach joint comparison. Each successful Standard
+link reports counts of closed claims, open claims and qualified keys,
+plus the root’s open claim keys and the names with type-only signatures. A successful comparison
+identifies the rechecked alternatives and the common collection keys.
+It also records whether the carrier and four Function agreement checks
+succeeded. A declined check leaves equality open.
+The `manual` field checks `Preceded` on the normalized rows.
+`compare_manual` proves this is equivalent to acceptance in manual mode
+for such a pair.
+
+For [Num][natPow], the replay requires all 1,428 original declarations
+and 367 closed claims on each selection. Including Bool and
+Basic_classes, that is 398 closed claims per selection. It checks
+manual mode, equal carriers, the two rechecked keys and the checks
+that recover both installed powers. See
+the [numerical replay][numbers-replay] for the assertion positions
+and selected power implementations.
+
+For Function_extra, the check requires all 12 original assertions and
+the open [THE_spec][the-spec] schema on both sides. With the imports
+that is 433 closed and five open obligations per target. The four
+ordinary Function operations still pass the agreement check in the
+larger worlds. This run leaves the unique-description lemma open.
+
+[the-spec]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L35-L41
+[numbers-replay]: ../../../tests/lem/library/numbers/Link.lean
+
+The [checking profile][checking] is proved equal to
+`Standard.mathematical`. Its interpreter supplies have no runtime
+evaluators for noncomputable operations. The corpus run checks
+installations without evaluating claims. The optional kernel check
+separately proves the complete original Bool link under this profile,
+equal carrier interpretations and all 22 Boolean assertions per target.
+The report distinguishes pinned emission, separate Standard links and joint
+acceptance. Use `--jobs 4` to check several independent roots at once.
+Drop `--compiled` to interpret the whole file checker. Both
+modes use kernel reduction for the optional proof.
+
+[collections]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Thms.lean
+[collections-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Tests.lean
+[map-client]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean
+[map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
+[transform]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
+[corpus]: ../../../tests/lem/cross_library.py
+[checkpoint]: ../../../tests/lem/checkpoint.py
+[checking]: ../../../tests/lem/standard/Logical.lean
 [defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
 [identity]: ../../../Silmaril/Logic/Lem/CrossTarget/Identity.lean

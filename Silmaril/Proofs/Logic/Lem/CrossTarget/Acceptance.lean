@@ -24,7 +24,7 @@ private theorem audit_ok {specs xs} (h : Audit manual specs xs) : audit manual s
   induction xs generalizing specs with
   | nil => rfl
   | cons s xs ih =>
-    obtain ⟨cov, more⟩ := List.forall_mem_cons.mp h.covered
+    obtain ⟨cov, more⟩ := List.forall_mem_cons.mp h.named
     obtain ⟨sep, pair⟩ := List.pairwise_cons.mp h.separate
     have pre : manual → s.kind = .ordinary → s.tagged → s.key ∈ specs := fun m => (h.preceded m).1
     have tail : Audit manual (if s.kind = .spec then s.key :: specs else specs) xs :=
@@ -65,7 +65,7 @@ public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .is
   simp only [availability_ok c.availability, dite_eq_left c.names]
   have src := audit_ok c.source
   unfold rows at src
-  rw [src, qualifications_ok _ c.qualified]
+  rw [src, all_ok (f := checkCoverage h i) (fun _ ok => dite_eq_left ok) _ c.coverage, qualifications_ok _ c.qualified]
   have typ := all_ok (fun s => typed_ok s (profile (world h) s.key) (profile (world i) s.key)
     (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)) _ c.typed
   unfold rows at typ
@@ -75,9 +75,10 @@ public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .is
     all_ok (fun j => all_ok (scope_ok j) (jobs i)) _ c.frozen, dite_eq_left c.publicScope]
   rfl
 
-public theorem link_ok {full?} {d : Linked ss manual}
-    (h : Standard.linkSources .hol ss full? = .ok d.hol) (i : Standard.linkSources .isabelle ss full? = .ok d.isa) :
-    linkSources ss manual full? = .ok d := by
+public theorem link_ok {full? profile} {d : Linked ss manual}
+    (h : Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol)
+    (i : Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa) :
+    linkSources ss manual full? profile = .ok d := by
   rw [CrossTarget.linkSources, h, i]
   simp only [Except.mapError, bind, Except.bind, compare_ok d.consistent]
 

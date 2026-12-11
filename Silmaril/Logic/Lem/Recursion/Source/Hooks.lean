@@ -8,7 +8,7 @@ public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Signed.Source
 public import Silmaril.Logic.Lem.Recursion.Spine.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Spine.Import
-public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Check
 
 /-! # Atomic publication of terminating recursive function groups -/
 
@@ -126,14 +126,17 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Select the premise-bearing rules for a singleton with type parameters,
-extra arguments or patterns on the heads of a list. -/
+/-- Use the active checker for unsigned, polymorphic and curried
+singletons, and for matches that need a head matrix or start with cons. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
-    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    !(s.pending.lookup (name b)).any (fun sig => sig.params.isEmpty) ||
     match b.body.val with
-    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
-      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | .cases (some _) ((p, _) :: (q, _) :: rest) =>
+      match Spine.rowPattern p.val, Spine.rowPattern q.val with
+      | .cons .., _ => true
+      | _, .cons h _ => !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+      | _, _ => false
     | _ => false
 
 def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)
@@ -175,14 +178,28 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
         else Elaboration.reject d.span "invalid termination directive"
     | _ => none
 
-/-- Component for the standard file compiler. No additional primitive basis is required. -/
-def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t) D :=
-  fun r component => { hooksIn t r component.rules D with
+/-- The standard compiler shares the class component's typed log.
+A standalone adapter without that projection cannot use a class prefix. -/
+def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
+    (classes : Option (Elaboration.NoteMap Classes.Adapter.Note r.Note)) : Elaboration.Hooks (some r) D :=
+  { hooksIn t r component.rules D with
+    expression w hr _ ns ps go ls Γ e hint :=
+      classes.bind fun m => Spine.Ordered.Qualified.localSelf w hr m ns ps go ls Γ e hint
     installStep w hr _ s d p go := match src : d.val with
       | .value (.recursive ts [b]) =>
-        if !(curried s b) then none else some <|
+        let qualified := Spine.Ordered.Qualified.hasSpec s b
+        if !(qualified || curried s b) then none else some <|
           if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} then
-            if b.body.val matches .ite _ _ ⟨_, .ite ..⟩ then
+            let ordered := fun (x : Spine.Ordered.Certified w s b) => x.install hr src ok.1 ok.2 fun v cs h =>
+              component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inl h)))
+            if qualified then
+              match classes with
+              | none => Elaboration.reject d.span "recursive class constraint requires the class component"
+              | some m =>
+                let map : Elaboration.NoteMap Classes.Adapter.Note w.frame.Note :=
+                  cast (congrArg (fun r => Elaboration.NoteMap Classes.Adapter.Note (Elaboration.NoteType r)) hr.symm) m
+                (Spine.Ordered.Qualified.lower w s go b map).map fun x => ordered x.val
+            else if b.body.val matches .ite _ _ ⟨_, .ite ..⟩ then
               Signed.install w hr s d p (go []) b src ok.1 ok.2 fun v cs h =>
                 component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inr h)))))
             else if b.body.val matches .ite .. then
@@ -192,14 +209,7 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
               NatMatch.install w hr s d p go b src ok.1 ok.2 fun v cs h =>
                 component.declarationStep _ _ _ _ v cs ((step_iff src).mpr (.inr (.inr (.inr (.inl h)))))
             else if Spine.Ordered.handles b then
-              (Spine.Ordered.lowerWith w s go b).bind fun x =>
-                let ⟨u, implements⟩ := x.plan.code.body x.compiled
-                let f := Elaboration.Extension.add w _ x.plan.sig.scheme u x.plan.fresh
-                let cs := x.plan.code.premises
-                have step : Spine.Ordered.Step t w.frame s d p (x.plan.output u) cs :=
-                  ⟨ts, b, x.plan, u, src, ok.1, ok.2, rfl, ⟨x.compiled⟩, implements, rfl⟩
-                .ok (Elaboration.Installation.step f hr cs
-                  (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inr (.inl step)))) x.children)
+              (Spine.Ordered.lowerWith w s go b).map ordered
             else
               (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
                 let u := q.body w.data w.lists
@@ -214,6 +224,9 @@ def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t
                     (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
           else Elaboration.reject d.span "inactive or mismatched recursive publication"
       | _ => none }
+
+def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t) D :=
+  fun _ component => hooksUsing component none
 
 def hooks (t : Surface.Target) (D : TypeModel) : Elaboration.Hooks (some (policy t)) D :=
   (adapter t D).hooks

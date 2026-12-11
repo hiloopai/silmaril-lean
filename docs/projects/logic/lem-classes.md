@@ -420,6 +420,98 @@ scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
 
+### Polymorphic claims
+
+The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)
+requires a Boolean body and checks assertions for free variables. A lemma
+can quantify a type which occurs only in a comparison, as in
+[`concat [] = []`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372).
+The common checker keeps those claims as open obligations.
+
+`Rules.claimScheme` receives the component history and frame at the
+claim site. The Classes adapter uses the canonical method slot or
+qualified value. In the presence of a specification it checks the
+entire qualification, including class identities and parameter positions.
+Empty dictionaries can have the same Core type. `Frozen` and
+`claimScheme_admissible` require the installed signature and an ordered
+table of actual factory symbols in that frame. Failure to load the
+table or resolve any premise refuses the proposal.
+
+Only leaves of the selected trees become private binders. In
+[`relToSet_inv`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L49),
+equality on a set of pairs selects `SetType` for each component.
+[`lookup_empty`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L132)
+needs `MapKeyType` on the key and `Eq` on the optional value's payload.
+
+- `ClaimLeaves.unique` fixes the ordered prefix given the table, scheme
+  and substitution. `ClaimLeaves.realized` builds a selected typed
+  dictionary at every position in any collision-free input context
+  containing these slots.
+- `Comparison` records the resolved Boolean matrix and a typing with
+  all parameters visible in the universal domains or the common
+  operand type. `comparison_operands` recovers both operand typings.
+  The composed policy rechecks the source before any term is installed.
+- `checked_inputs` guarantees each private binder occurs free in the
+  checked term. A method can still ignore a dictionary it receives.
+  `Obligation` retains the original scope under subsequent installations.
+
+The additional comparison rule covers ordinary type parameters in
+homogeneous overloaded comparisons, optionally under an unrestricted
+leading universal. It declines uncertain product grouping, hidden
+arguments and exhausted instance search. Generalization by this rule
+is unavailable to assertions. Solving a claim's constraints gives
+neither its truth nor a class law. Run the signed, inferred, override,
+shadowing and malformed-prefix regressions with
+`lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.ClaimTests`.
+
+Two more forms arise in the pinned library.
+
+- [`List.splitAt_append` and `splitAt_length`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L654-L661)
+  destructure one result with a local pair pattern. For two distinct,
+  unannotated variable names, `Elaboration.matrixHint` relates both
+  locals to the same product. `pairLetHint_iff` characterizes every
+  successful typing and sequence of dictionary proposals by a typing
+  of the right-hand side and of the body under two monomorphic locals.
+  It requires unambiguous product grouping. Both claims retain one
+  payload parameter. Only the append claim needs `Eq` on it.
+- [`Map.member_empty`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L214-L226)
+  quantifies a key. The map's value type is also free. When a
+  predicate consumes a qualified global, `inspected_argument`
+  recovers the typed predicate, the exact key and carrier of its
+  operand, and the surrounding unary Boolean operators.
+  `predicate_determines` proves that substitutions agreeing on
+  the leading domains and this carrier are identical. The checker
+  supplies the hint only at the matching span and canonical key,
+  with the same parameters and no local shadow. A conflicting
+  expected type is an error. The map has two parameters. All
+  three class premises apply to the key.
+
+The pair pattern stays in the source. The common checker also retains
+nested quantifiers in [`index_list_eq`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L489).
+The comparisons on lists and optional values need the same payload
+dictionary. Claims in which quantifiers remain over arbitrary types
+require the full predicate model.
+
+### A quantified element of an outer list
+
+[Sorting.isPermutation_5](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L57)
+compares two expressions of the form `elem x l`. Both lists have the
+same payload type. The original `List.elem` specification puts that
+type at the first argument even after the definition has replaced the
+specification as the latest source entry. The sugar component consults
+`World.claimSignatures` when the ordinary resolver declines a name.
+Within one hint pass it remembers successful lookups by canonical key.
+It checks for a shadowing local first and instantiates the scheme
+afresh at each use, including an imported or ASCII spelling.
+
+`quantifierInputs_iff` characterizes an unrestricted binder in the
+claim inference view. Its name must be distinct from constructors.
+The remainder has Boolean type under one additional local and has
+exactly the same ordered dictionary inputs. The actual quantifier
+stays in the source for the sugar checker, which requires full
+predicates for unrestricted domains. The inference marker supplies
+no quantifier operation.
+
 ### Classes without methods on the target
 
 The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)
@@ -483,6 +575,28 @@ interpreted field to the exact parsed natural number, for every type
 assignment and local environment in the enabled scalar model.
 Numeric patterns, length arithmetic and backend-specific literal
 printing are outside this rule.
+
+### Independent result parameters
+
+In [Machine_word.extract_concat_test](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1491-L1496),
+the two input widths of `word_concat` leave the output width undetermined.
+The other operand of equality fixes the outer result at `ty16`. An
+annotation fixes the inner result at `ty11`. For an ordinary curried
+application with an open result, `Adapter.mixedArrow` tries the expected
+result before checking the partial application. It requires a rigid
+arrow and unambiguous tuple grouping. An already determined ordinary
+application stays with the existing checker.
+
+`Hints.solveArrow_types` proves that the joint constraints admit a
+solution and that every solution gives the same function, argument and
+result types whenever the solver returns an arrow. Unhandled syntax
+may contribute only a fresh variable. `mixedApp_children` recovers
+independent source typings under the composed rules, agreement on
+domain grouping and the exact Core application of the two terms.
+[OperandTests](../../../Silmaril/Logic/Lem/Classes/Adapter/OperandTests.lean)
+checks the original assertion syntax and both directions of propagation
+with a nominal family of Boolean cells. Word operations and length
+arithmetic belong to the word model.
 
 ## Examples
 

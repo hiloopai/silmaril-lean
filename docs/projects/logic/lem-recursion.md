@@ -43,14 +43,16 @@ equations. The assertion itself can still be false.
 ### Literal and offset matches on a polymorphic function's nat argument
 
 `Standard.linkSources` handles the original
+[`List.genlist`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L567-L586),
 [`List.replicate`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L593-L609)
 and [`Num.gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375)
-when their imports are available. These are two supported shapes of
+when their imports are available. These are three supported shapes of
 recursion at a single type parameter. The recognizer uses the scheme
 and the arms, independent of the function's spelling.
 
 | Shape | What the checker verifies |
 | --- | --- |
+| `(nat → α) → nat → list α` | At zero return the empty list. At `j + 1` combine the element built at `j` and the recursive result at `j` with the same builder. |
 | `nat → α → list α` | At zero return the empty list. At `j + 1` apply the actual cons constructor to the element and the recursive result at `j` and the same element. |
 | `(α → α → α) → α → α → nat → α` | At zero return `a`. At one return `mul a b`. At `e = j + 2` call the same function with `mul`, the selected accumulator, `mul b b` and `e / 2`, in that order. |
 
@@ -59,8 +61,10 @@ retains the ordered rows, the matched parameter, the offset binder and
 the original annotated arguments. The active linker elaborates each
 arm with the recursive function bound locally. The
 [checker](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Check.lean)
-compares typed terms after beta reduction. For the list case it unfolds
-agreeing saved definitions, including the scoped constructor. For the
+compares typed terms after beta reduction. An annotation on the
+scrutinee or a literal must denote the builtin `nat`. For replication
+the checker unfolds agreeing saved definitions, including the scoped
+constructor. For the
 power case it retains the actual Boolean test and verifies that both the
 test and the decreasing input use only the exponent. It checks every
 type argument in the quotient, including phantom arguments, before using
@@ -71,7 +75,7 @@ to check descent.
 [`Program.Validates`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Defs.lean)
 compares one unfolding at every type assignment and **every** candidate
 for the recursive name. [`solves_iff`](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Thms.lean)
-identifies the unique total solution. The accumulator remains `a`
+identifies the unique total solution. For powers, the accumulator remains `a`
 when the test is true and becomes `mul a b` otherwise. No algebraic
 laws are needed. `square_eq_pow` gives `a * b ^ e` for a monoid and
 a test agreeing with evenness for exponents at least two.
@@ -87,6 +91,33 @@ symbol names. For the explicit `Arms.solutions` import contract,
 expansion on models validating a program. `Origin.portable` recovers
 the name and target equations after subsequent installations when
 the final model preserves the data operations.
+
+For list generation, `combining` proposes a closed combining operation
+from the typed step by replacing the builder and the recursive name
+with constant functions. This handles both a resolved operation and
+an inline expansion. Only equality of the **whole open step** with
+the reconstructed template after beta reduction can certify the
+operation. This check proves the mathematical unfolding. It gives
+no bound on strict execution of expressions erased by beta reduction.
+For any interpretation validating that template,
+[`Genlist.solves_iff`][genproof] proves that `(List.range n).map mk`
+satisfies the source equations for all builders and lengths at a
+type assignment exactly when the operation appends its element at
+the end. Every prefix and next element can occur. Termination itself
+needs no law on the operation.
+
+[The literal Standard files][gensource] supply `(++)`, `snoc`, the
+Isabelle inline, `genlist` and both printer sites. `Genlist.linked_ok`
+and `linked` prove successful linking and the range result at every
+element type. `length` and `index` give its length and zero-based
+lookup. `hol4_model` constructs an interpretation of the named
+export given separated type operators and injective names.
+`isabelle` interprets it in the induced frame. These proofs concern
+the linked mathematical models. Equating a printer token with a
+native operation still needs its backend contract. The
+[regressions][gentests] change appending to prepending and check that
+the order reverses. They reject a call on the whole input, an altered
+builder, bad annotations and a gap in the offset patterns.
 
 The [kernel examples](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
 prove the named exports under both selections. They use Standard for
@@ -269,9 +300,10 @@ admits infinitely many equation solutions and no terminating expansion.
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
 monomorphic arrow signature for each member. Each has a single list
-argument. Use two clauses, nil followed by cons, or one binding with
-an immediate match on its argument. A helper can instead bind the whole
-argument in one clause.
+argument. Use two clauses or one binding with an immediate match
+on its argument. In either spelling, each member needs one nil and
+one cons in either order. A helper can instead bind the whole argument
+in one clause.
 
 ```text
 val all_true : list bool -> bool
@@ -281,10 +313,10 @@ let rec all_true input = match input with
 end
 ```
 
-The outer match supplies the two patterns. Both arms retain `input`
-in their scope. Clauses for different members can interleave, and
-members can use different spellings. The head and tail must be
-distinct variables.
+The outer match supplies the two patterns. The nil arm retains
+`input`. The head and tail must be distinct variables. Either one
+may shadow `input` in the cons arm. Clauses for different members
+can interleave, and members can use different spellings.
 Results may differ between functions. In a split, every call must pass
 the original tail. Use a tail call, bind the answer with `let`, or supply it directly
 as the final argument of an ordinary application such as
@@ -339,8 +371,11 @@ The checks yield complementary guarantees.
   with these scalars.
 - For a [matched input][cases], `Cases.run_value` shows that substituting
   nil or the reconstructed cons for the whole input preserves each
-  original arm's value. `Cases.first` and `Cases.covers` establish
-  first-match semantics and coverage in the common pattern library.
+  original arm's value. `Cases.first_index` identifies the winning
+  row at its original zero-based position, including in a cons-first
+  match. `Cases.covers` establishes coverage in the common pattern
+  library. Direct equations are disjoint. `Rows` witnesses the pairing
+  of every original equation with its checked clause in either order.
   `Cases.equation` applies to any validating expansion with the two
   standard libraries.
 - The [declaration policy][hooks] specifies correspondence of the clauses
@@ -398,9 +433,9 @@ most eight. See the [OCaml pattern compilation test][ocamlpat].
 ### Curried structural functions
 
 The same adapter uses [`Spine.lowerWith`][spinelower] for a single binding
-with quantified types, multiple parameters or patterns on list heads.
-The function needs a preceding `val`, variable parameters and an
-immediate match on a list parameter. For example,
+with variable parameters and an immediate match on a list parameter.
+It accepts a preceding `val` or checks an inferred scheme for a
+two-row match with variable binders. For example,
 Lem’s [left fold][listfold] updates its second argument and decreases
 its third.
 
@@ -412,12 +447,16 @@ let rec foldl f b l = match l with
 end
 ```
 
-After the nil row, one or more cons rows can inspect the head.
-They must all use the same tail name. For example, the [token traversal][standardtests]
+Exactly one nil row can occur anywhere among the cons rows. Grouping
+parentheses are transparent. [`Split.scan_nil` and `Split.scan_cons`][spinetargets]
+recover the empty arm and preserve the first successful result of any
+cons-row scan that misses the empty pattern. Each remaining row must
+match cons. The rows must all use the same tail name. For example, the [token traversal][standardtests]
 handles `Skip :: xs`, `Item b :: xs` and finally `_ :: xs`.
 The wildcard overlaps both earlier rows. Removing it leaves `End` uncovered.
 The result can itself be a function. The tail may reuse the matched
 parameter's name, as in `match xs with [] -> … | x :: xs -> … end`.
+The head may instead bind that name if it does so in every cons row.
 The cons arm then loses access to the whole list. Its exported function
 still takes a list at the original position. All other pattern and
 parameter names must be distinct. The pattern cannot bind the function's
@@ -512,6 +551,47 @@ examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
 
+### Inferred signatures and the last element of a list
+
+[The pinned helper and wrapper][destsite] have different names. The
+pending `val dest_init` constrains the wrapper only. For the unsigned
+`dest_init_aux`, [`Spine.Infer.propose`][inferrec] builds one monotype
+for all calls, generates constraints with the existing rank-one
+resolver and generalizes the unifier's result. Unresolved operators
+and numerals may contribute no constraints. The proposal is only a
+type hint. Both complete arms must check under the active policy at
+that single scheme, then pass the usual descent proof.
+`Specification.pending` rules out overriding a pending type. Inference
+requires a fresh, unambiguous name and unambiguous tuple grouping.
+It is incomplete and gives no principality guarantee.
+
+The [literal source][destdefs] includes the original `reverseAppend`,
+`reverse`, helper and wrapper, and the `Maybe` declaration. It
+shortens the imports and selects only these definitions and the scoped
+cons signature. [`Spine.DestInit.linked_ok`][destproof] checks both
+Standard selections. At **every** element type, `linked` splits
+`acc.reverse ++ y :: xs` into its prefix and last element. The proof
+reconstructs the list from the result by induction on the third
+argument. `dest_init_nil` and `dest_init_snoc` give the two source
+laws using the constructors of the same link.
+
+`no_self` and `body_value` concern the saved fold. `hol4_body`
+requires a standard type interpretation and agreement on the imports
+used in that fold. `after` transports the wrapper through later linker
+extensions. `hol4_generated` and `isabelle` interpret the saved wrapper
+in constructed target models, including the checked helper. These
+results cover the mathematical translations. The native backends
+emit `Define` and `fun` for the helper with its automatic termination
+request. For `mapiAux`, which has no request, they emit `Hol_defn`
+and `function (sequential,domintros)`. Neither directive supplies
+the proof of descent here.
+
+The [regressions][desttests] exercise `findIndices_aux` and `mapiAux`
+with annotated counters and their original wrappers, the grouped
+constructor patterns of `catMaybes`, and overlapping cons rows.
+They check both kinds of shadowing and reject repeated nil rows,
+incomplete matches, ill-typed operations and reconstructed inputs.
+
 ### Partitioning a list of sums
 
 The [literal files][partinput] retain the [nominal declaration and
@@ -546,8 +626,8 @@ These statements use the carriers allocated for this source slice.
 ### Curried comparisons of two lists
 
 The [four comparison functions][comparisons] match two lists after
-one or two method arguments. For this form the [checker][orderedcheck]
-requires all four disjoint rows, in order. The first three test
+one or two method arguments. In these functions the [checker][orderedcheck]
+reads four disjoint rows in order. The first three test
 nil/nil, nil/cons and cons/nil without binding variables. The last
 binds both heads and tails. Parentheses around the tests are allowed.
 Each column must name a distinct parameter of list type. The columns
@@ -581,9 +661,58 @@ comparisons, the ordering datatype and the checked Boolean operators.
 They test a reversed column order with a changing argument between
 the two lists. The lexicographic examples have the general row theorem
 and finite runtime checks. No order law, external printer contract or
-successful link of the entire List module follows. A different row
-order, overlapping patterns and implicit class parameters fall outside
-this four-row rule.
+successful link of the entire List module follows. A single `([], _)`
+can cover the first two cells. [`Opening.shared`][orderedshape] requires
+one source arm, and the checker shares its elaboration. Other overlaps
+and permutations of the four tests are outside this rule.
+
+### Structural recursion with a class constraint
+
+The original [`List.isPrefixOf`][prefixsource] matches a pair of lists
+with a shared opening row. [`List.allDistinct`][distinctsource] matches
+one list and calls the qualified `elem` on its tail. Their signatures
+require `Eq 'a`. The recursive name in each body has the plain function
+type. The exported Core symbol takes a dictionary first.
+
+`Standard.linkSources` passes the existing class component's note map
+to `Recursion.Source.hooksUsing`. [`Qualified.lower`][qcheck] checks
+the pending signature against one frozen class and parameter at the
+canonical key. Each child uses the ordinary expression rules with the
+dictionary and recursive name in scope. Substitution supplies the same
+dictionary to the oracle, including under inner binders. The spine
+checker then verifies descent on the bound tail. It rejects a surviving
+use of the oracle in the nil row or at the original list. This rule
+covers one function and one constraint, with a single list split or
+the two-column matrix above. It does not infer class constraints or
+certify polymorphic recursion.
+
+[`Clauses.selected`][qdefs] interprets the checked rows directly at a
+candidate function and dictionary. [`Clauses.step_eq`][orderedthms]
+justifies substitution for every candidate. `Template.solution_iff`
+identifies the unique solution. `Slot.recorded` gives the published
+qualified scheme. `Clauses.portable` follows the new symbol and the
+source and target equations through later declarations and primitive
+imports. It requires an admitted final model with standard data and
+list operations. These equations need no equality law.
+
+The [literal programs][qinput] and [proofs][qlists] distinguish two
+imports. With just the bare class, both algorithms use the dictionary's
+first method. In the second program the pinned [Basic_classes inline][eqinline]
+selects structural equality on both targets. This program uses the full
+mathematical predicate supply. For either import, each algorithm
+recognizes the mathematical relation on all lists **if and only if**
+the selected method recognizes equality on elements. Singleton pairs
+and two-element lists witness necessity. `prefix_iff` and `distinct_iff`
+discharge this condition for the inline.
+
+`Op.identity` checks both final keys and qualified schemes. `Op.after`
+preserves the observed algorithms. `Op.no_self` excludes references of
+the exported scheme from each saved body. `Op.hol4_generated` and
+`isabelle` interpret these bodies in generated target models. Given
+separated type constructors and injective symbol names, `hol4_model`
+realizes both named exports simultaneously. These results concern
+linked excerpts and the translated Core terms. The native printer sites
+have [separate contracts](lem-lists.md).
 
 ### Paired lists, reconstructed tails and wrappers
 
@@ -894,6 +1023,112 @@ interpretation of the growing loop over the specified scalar model.
 These results concern the embedded logics. They do not certify an external
 name table, termination tactic, printer or prover kernel.
 
+### Checking an independent implementation
+
+For a single function, leave the recursive argument bound in a Core
+operator `s : a → a` over the preceding signature. A candidate `x`
+in the target must satisfy the object equality `x = s x`. This tests
+even higher-order results on their entire domain. The translation
+needs no assumption that a recursive target slot already agrees.
+
+* [`Native.Determines`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Defs.lean)
+  says the source operator has exactly one solution at a specified
+  interpretation and type assignment. [`Signed.Origin.determines` and
+  `Ranked.Origin.determines`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Source.lean)
+  identify that solution with the named runtime export after a checked
+  continuation. The signed case uses the complete checked body. The
+  ranked case binds the original guard, result, next key and update
+  under the standard conditional.
+* [`hol4_iff`, `hol_iff` and `isabelle_iff`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Thms.lean)
+  characterize equation satisfaction in a given model. HOL4 requires
+  standard type operators and agreement for the instances used by
+  the operator, including inline replacements. HOL and Isabelle
+  require a representation of the operator's allocated slots, possibly
+  on different carriers. Their sequent checks every valuation of free
+  variables. For Isabelle the model must satisfy the HOL schemas.
+* [`hol4Select` and `select`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Choice.lean)
+  construct the deep term `εx. x = s x`. Existence makes choice satisfy
+  the equation and uniqueness fixes its value. The
+  [ground compiler](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Ground.lean)
+  produces a fresh conservative HOL4 definition for each specialization
+  and a valid Isabelle judgment. These are mathematical witnesses.
+  Choice supplies no executable recursion algorithm or certificate
+  for a native printer.
+
+On changed imports, [establish uniqueness again](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Unfolding.lean).
+Signed validation compares one unfolding for every recursive candidate.
+For a tail call it suffices to prove totality at the assignment in use.
+The [decimal criterion](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Values.lean)
+derives termination from the four local laws above. It needs an output
+equivalence but allows non-injective input and accumulator maps.
+The [power criteria](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Powers.lean)
+relate a different base carrier to the named exports by preservation
+of one, multiplication and the selected division, including at zero.
+These are per-model results. They imply no coverage of extra theory
+axioms or of all assignments from one ground instance.
+
+The [decimal example](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Examples.lean)
+factors the arithmetic into three concrete methods. The generated
+HOL4 constant agrees with both helper names from the scalar source
+examples. A candidate returning the suffix unconditionally violates
+the equation. Build the example and signed criteria with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Targets.Native.Examples \
+  +Silmaril.Logic.Lem.Recursion.Targets.Native.Powers
+```
+
+### One equation for a polymorphic nat match
+
+Import [Native.NatMatch.Source](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Source.lean).
+Given a `Standard.Linked` development, `NatMatch.standard` takes
+membership of a singleton recursive installation in
+`development.files.jobs` and its pending one-parameter scheme.
+For any of the [three admitted shapes](#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
+it recovers the active source occurrence, the checked rows and a
+qualified symbol in the final runtime. The scheme excludes the
+monomorphic rules and those requiring a list input. `NativeAt.map`
+preserves the result through further file installations.
+`NativeAt.shallow` identifies a `Shallow.Value` with the same canonical
+key. For other policies, `NatMatch.installed` additionally needs
+`Source.Governed` for the declaration, covering direct rules and
+rules with expression premises.
+
+The [operator](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Defs.lean)
+tests the literal rows in order. At an offset row it binds the
+remainder and passes the original argument to the checked body.
+It uses the preceding signature and the library's pattern primitives.
+It binds the proposed recursive function locally. With standard data
+and pattern operations,
+[`Arms.fixed_iff`](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Thms.lean)
+proves that one fixed-point equation is equivalent to **all** the
+row equations at that assignment. A validating program then supplies
+uniqueness. The independent model criteria above check the instances
+used by this operator, including the literal tests and subtraction.
+
+The [binary power example](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Examples.lean)
+recovers the operator from the original `Num.gen_pow_aux` and the
+small prelude of the named power example. For both selections,
+`Examples.Power.native` gives an Isabelle judgment and a conservative
+ground HOL4 witness for each assignment. The implementation agrees
+on **all** binary operations, including non-associative ones.
+
+* After revalidating the rows, `Examples.Power.agrees_iff` gives an
+  exact test for retaining the named function. On a carrier with at
+  least two elements the predicate must agree with evenness at every
+  exponent from two onward. On a singleton carrier the predicate is
+  unobservable. Necessity uses an operation that swaps two elements
+  of the carrier and ignores its right operand. A single fixed
+  multiplication might fail to distinguish the predicates.
+* For [different representations](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Power.lean),
+  `square_related` only needs agreement of the predicates from two
+  onward, related inputs and preservation of the relation by the two
+  operations. It makes no coverage claim for unrelated elements.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Targets.Native.NatMatch.Examples
+```
+
 ## What the Lem backends request
 
 The [Lem Manual §§6.2.4–6.2.5][manual] describes mutually recursive clauses
@@ -955,6 +1190,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Unfold.Examples'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Lists.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Lists.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
@@ -1007,6 +1243,14 @@ This replay inspects generated scripts without running either prover.
 [partinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Input.lean
 [partition]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean
 [local]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Local.lean
+[gensource]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Defs.lean
+[genproof]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Thms.lean
+[gentests]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Genlist/Tests.lean
+[destsite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L438-L457
+[destdefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Defs.lean
+[destproof]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Thms.lean
+[desttests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Tests.lean
+[inferrec]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Infer.lean
 [spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
 [spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
 [spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean
@@ -1078,6 +1322,14 @@ This replay inspects generated scripts without running either prover.
 [splitat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L623-L647
 [orderedcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Check.lean
 [ordereddefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Defs.lean
+[orderedshape]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Shape.lean
+[prefixsource]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L743-L751
+[distinctsource]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L1001-L1009
+[eqinline]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L77
+[qcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Check.lean
+[qdefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Defs.lean
+[qinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Lists/Input.lean
+[qlists]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Lists/Thms.lean
 [orderedthms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean
 [orderedtests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Tests.lean
 [extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean

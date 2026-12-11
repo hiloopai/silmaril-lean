@@ -1,5 +1,9 @@
 module
 
+import tests.lem.library.words.Logical
+meta import tests.lem.library.words.Logical
+import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
+meta import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 
@@ -96,9 +100,11 @@ private def numSlice (f : Surface.File) : Surface.File :=
 
 private def wrappers := ["wordFromInteger", "wordFromNatural", "wordToHex", "size", "size_itself", "size_test_fn"]
 
-private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surface.File := do
+private def slice (b : Backend) (owner : String) (f : Surface.File) (allWidths := false) : Check Surface.File := do
   let t := b.target
+  let profile := if allWidths then Tests.Words.release.profile else Clients.byte
   let ops := catalogue.filter fun e => e.enabled t && e.owner == [owner]
+  let wrappers := if allWidths then "mwordEq" :: wrappers else wrappers
   let names := ops.map Symbol.name
   let mut vals := []
   let mut reps := []
@@ -107,24 +113,30 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
     if !active t d.val then continue
     match d.val with
     | .modules .openImport paths =>
-      let deps := paths.filter (fun p => ["Num", "Bool", "Maybe"].contains p.root.val)
-      must (deps.length == if owner == "Word" then 3 else 2) "missing slice import"
+      let deps := paths.filter (fun p => ["Num", "Bool", "Maybe"].contains p.root.val ||
+        (allWidths && p.root.val == "Basic_classes"))
+      must (deps.length == if owner == "Word" || allWidths then 3 else 2) "missing slice import"
       keep := {d with val := .modules .openImport deps} :: keep
     | .classDef _ x .. =>
       if (owner == "Machine_word" && x.val == "Size") || (owner == "Word" && x.val.startsWith "Word") then
         keep := d :: keep
     | .instanceDef _ _ cls ty _ =>
-      let byte := match ty.val with | .app x [] => components x == ["ty8"] | _ => false
-      if owner == "Machine_word" && (components cls == ["Numeral"] || (components cls == ["Size"] && byte)) then
+      let index := match ty.val with
+        | .app x [] => (components x).length == 1 && (profile.lookup x.root.val).isSome
+        | _ => false
+      let keepInstance := (allWidths && components cls == ["Eq"]) ||
+        components cls == ["Numeral"] || (components cls == ["Size"] && index)
+      if owner == "Machine_word" && keepInstance then
         keep := d :: keep
       if owner == "Word" && cls.root.val.startsWith "Word" then
         if let .app x [] := ty.val then
           if ["int32", "int64"].contains x.root.val then keep := d :: keep
     | .types [decl] =>
-      if (opaque? Clients.byte decl).isSome || decl.name.val == "bitSequence" then keep := d :: keep
+      if (opaque? profile decl).isSome || decl.name.val == "bitSequence" then keep := d :: keep
     | .backendModules .. | .directive (.renameModule ..) => keep := d :: keep
     | .directive (.sorts _ id ..) | .directive (.typeRep _ id ..) =>
-      if ["mword", "itself", "ty8"].contains id.root.val then keep := d :: keep
+      if ["mword", "itself"].contains id.root.val || (profile.lookup id.root.val).isSome then
+        keep := d :: keep
     | .spec x .. =>
       if names.contains x.val then
         vals := x.val :: vals
@@ -137,6 +149,8 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
         reps := id.root.val :: reps
         keep := d :: keep
     | .claim _ _ x _ =>
+      if allWidths && (x.val.startsWith "zext_test_" || x.val.startsWith "sext_test_") then
+        keep := d :: keep
       if owner == "Machine_word" && (x.val.startsWith "signedLess" || x.val.startsWith "unsignedLess") then
         keep := d :: keep
     | .value _ =>
@@ -147,6 +161,21 @@ private def slice (b : Backend) (owner : String) (f : Surface.File) : Check Surf
   for xs in [vals, reps] do
     must (xs.length == names.length && names.all xs.contains) ("missing or repeated site in " ++ owner)
   return {f with decls := keep.reverse}
+
+/-- Retain every Size instance at once and type-check the original
+widening and narrowing assertions. This profile is for linking only. -/
+private def checkSimultaneous (b : Backend) (m num boolFile basic : Surface.File) : Check Unit := do
+  let m ← slice b "Machine_word" m true
+  let some cls := Mixed.client.val[2]? | reject default "missing mixed client"
+  let fs := [boolFile, basic, numSlice num, m, cls]
+  (Standard.linkFiles b.target fs
+    (profile := {words? := some Tests.Words.release, predicates? := some Tests.Numbers.predicates})).bind fun ⟨p, d⟩ => do
+    must (widths.all fun n => (Standard.wordProfile p.size).lookup ("ty" ++ toString n) == some n)
+      "lost nominal width"
+    for wide in [true, false] do
+      for sign in [true, false] do
+        must (Shallow.value? d ["Client", Mixed.name wide sign] (Mixed.scheme wide)).isSome "lost typed cast"
+    must ((d.claims.filter fun x => x.key.head? == some "Machine_word").length == 16) "lost a Machine_word claim"
 
 private def fixedClient := "
 open import Word Num
@@ -200,8 +229,7 @@ private def sequenceSlice (t : Surface.Target) (maybeFile word : Surface.File) :
   must (← SequenceTests.run t [typeOnly maybeFile "maybe", typeOnly word "bitSequence"])
     "wrong BitSeq constructor or pattern value"
 
-/-- Keep the original bindings and narrow the imports. The recursive
-list checker needs a signature for dest_init_aux. -/
+/-- Keep the original bindings and narrow the imports. -/
 private def bodySlice (f : Surface.File) (uses names carriers : List String) : Surface.File :=
   { f with decls := f.decls.filterMap fun d => match d.val with
     | .modules .openImport paths =>
@@ -235,8 +263,6 @@ private def bodyFiles (boolFile basic maybeFile tuple num ls word : Surface.File
   let ls := bodySlice ls ["Maybe", "Num", "Basic_classes", "Tuple"]
     ["::", "++", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
      "dest_init_aux", "dest_init", "splitAtAcc", "splitAt", "take", "drop", "splitWhile_tr", "splitWhile", "dropWhile"] []
-  let aux ← Surface.parseFileNamed "list.lem"
-    "val dest_init_aux : forall 'a. list 'a -> 'a -> list 'a -> list 'a * 'a"
   let word := bodySlice word ["Maybe", "Bool", "List", "Num", "Basic_classes"]
     ["bitSequence", "bitSeqNot", "WordNot", "bitSeqFromBoolList", "resizeBitSeq", "cleanBitSeq", "bitSeqArithmeticShiftRight",
      "WordAsr"] ["bitSequence"]
@@ -256,24 +282,25 @@ val fromBits : list bool -> bitSequence
 let fromBits xs = match bitSeqFromBoolList xs with
   | Nothing -> BitSeq Nothing false []
   | Just x -> x end"
-  return [boolean, classes, maybeFile, tuple, num, {ls with decls := aux.decls ++ ls.decls}, word, client]
+  return [boolean, classes, maybeFile, tuple, num, ls, word, client]
 
 /-- The unannotated shorten_opt match begins with a polymorphic Nothing.
 Supply its expected result when the ordinary compiler checks the rows. -/
-private def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun ns ps go ls Γ e hint =>
-  let pair := match e.val with
-    | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
-      components x == ["new_len"] && components y == ["len"]
-    | _ => false
-  let hint := if hint.isNone && pair then
-    some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
-  hook ns ps go ls Γ e hint
+private def resizeHint {w : World} (hook : GroupExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint g =>
+    let pair := match e.val with
+      | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
+        components x == ["new_len"] && components y == ["len"]
+      | _ => false
+    let hint := if hint.isNone && pair then
+      some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
+    hook ns ps go ls Γ δ e hint g
 
 private def withWidths (t : Surface.Target) (files : List Surface.File) :
     Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
   let p ← Standard.prepare t files (some Tests.Numbers.predicates)
   let hooks := {p.hooks with
-    expression := fun w hr hd => resizeHint (p.hooks.expression w hr hd)}
+    expressionGroup := fun w hr hd => resizeHint (p.hooks.runGroup w hr hd)}
   return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
 
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
@@ -413,6 +440,11 @@ private def source (dir name hash : String) : IO Surface.File := do
   for (file, literal) in Bodies.Text.excerpts do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
+  for (file, text) in Bodies.Text.original Mixed.client do
+    if file == name then
+      for part in text.splitOn "\n\n" do
+        if part != "open import Num" && !input.contains part then
+          throw (IO.userError s!"missing mixed-width declaration in {name}: {part.take 64}")
   IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
@@ -433,6 +465,8 @@ public def main (args : List String) : IO Unit := do
   IO.println s!"Parsed {originals.length} files with {w.decls.length} Word and {m.decls.length} Machine_word declarations"
   for b in [Clients.hol, .isabelle] do
     IO.ofExcept ((audit b w m num boolFile maybeFile).mapError toString)
+    IO.ofExcept ((checkSimultaneous b m num boolFile basic).mapError toString)
+    IO.println s!"{repr b.target} linked all 312 widths, 16 Machine_word claims and four typed casts together"
     IO.ofExcept ((runWidths b.target m num).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
     IO.println s!"{repr b.target} checked BitSeq, 312 separate width clients, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"

@@ -22,12 +22,17 @@ variable {w : World} {reg fs} {a : Ty 0} {retain : Selection} {xs : Fields} {exp
 
 /-- Every field, in order, is recovered from the selected output
 header and the decoded, typechecked term. -/
-theorem Checked.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
-    {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs expand) :
-    s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I c.term.erase := by
-  obtain ⟨head, h, ok⟩ := Option.bind_eq_some_iff.mp c.decoded
+theorem Subject.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
+    (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
+    s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I v.erase := by
+  obtain ⟨head, h, ok⟩ := Option.bind_eq_some_iff.mp e
   obtain ⟨same, full⟩ := Proofs.read_exact ok
   rw [same]; exact ⟨h, full⟩
+
+theorem Checked.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
+    {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs expand) :
+    s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I c.term.erase :=
+  s.fields c.decoded
 
 /-- The global under its empty type telescope observes the declaration
 in any chosen source model. -/

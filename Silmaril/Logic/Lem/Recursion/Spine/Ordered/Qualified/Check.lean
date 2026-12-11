@@ -1,0 +1,105 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Check
+
+/-! # Elaborate the source clauses at their plain type and check the lowered spine -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified
+open Core
+open Elaboration (World Scope NoteMap Check reject requireType)
+open Classes.Adapter (Note inventory qualifiedTag)
+
+def hasSpec (s : Scope) (src : Source.Binding) : Bool :=
+  (s.visible.symbols.sources.lookup (s.key (qualifiedTag (Source.name src)))).any
+    (fun d => d matches .spec ..)
+
+variable {w : World} {s : Scope} {src : Source.Binding} {ps : List String} {a t : Ty ps.length}
+
+/-- Recover exactly one requirement, with its class identity taken from
+the frozen component history. Never re-resolve a class spelling. -/
+def read (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :
+    Option (Σ ps t, {slot : Slot w.frame s src ps t // slot.map = m}) :=
+  match frozen : (inventory (w.frame.notes.filterMap m.get?) s.visible).specs.lookup (s.key (Source.name src)) with
+  | some (ps, ⟨⟨n, t⟩, [req]⟩) =>
+    if h : n = ps.length then
+      match n, h, t, req, frozen with
+      | _, rfl, t, req, eq =>
+        if ok : (scheme req t).Valid then some ⟨ps, t, ⟨m, req, eq, ok⟩, rfl⟩ else none
+    else none
+  | _ => none
+
+/-- A pending overload has no global yet. Inside its own dictionary
+scope the self name is an ordinary local, including when shadowed.
+Require the exact frozen slot and use the common nearest-binder rule. -/
+def localSelf (w : World) {r} (hr : w.rules = some r) (m : NoteMap Note r.Note) :
+    Elaboration.ExpressionHook w := fun ns ps _ ls Γ e _ =>
+  match e with
+  | ⟨_, .ident ⟨x, []⟩⟩ => do
+    guard (ls.contains x.val)
+    let k ← ns.values.lookup x.val
+    guard (w.lookup k).isNone
+    let (names, q) ← (inventory ((w.notesFor hr).filterMap m.get?) ns).specs.lookup k
+    let [req] := q.needs | none
+    guard (names == ps && ls.contains (Classes.Adapter.dictionaryName req))
+    return Elaboration.identifier w ns ps ls Γ ⟨x, []⟩ none
+  | _ => none
+
+variable (slot : Slot w.frame s src ps t)
+
+structure Checked where
+  elt : Ty ps.length
+  rows : Clauses slot elt
+  children : ∀ c ∈ rows.premises, c.Lowered (w := w)
+
+def check (go : Elaboration.Recur w s.visible ps) : Check (Checked slot) := do
+  let fn := Source.name src
+  let small := fun n (e : Surface.Expr) =>
+    (bindParameters go n [slot.name, fn] ((one t).push slot.dict) e (some t)).bind (requireType e.span t)
+  let large := fun n tl a u (e : Surface.Expr) =>
+    (bindParameters go n [slot.name, fn, tl] ((rowCtx a t).push slot.dict) e (some u)).bind (requireType e.span u)
+  if src.body.val matches .cases (some ⟨_, .tuple _⟩) _ then
+    let ⟨a, b, l, r, p⟩ ← matrixShape w s src t
+    let arm := fun e => small p.args.length (p.rhs e)
+    let ⟨(nn, nc), shared⟩ ← opening p arm
+    let cn ← arm p.cn
+    let cc ← large (3 + p.args.length) p.tl a (.arr a (branch b t)) p.step
+    return ⟨a, .matrix l r p nn.term nc.term cn.term cc.term shared, by
+      simp [Clauses.premises]
+      rintro _ (rfl | rfl | rfl | rfl) <;>
+        first | exact nn.lowers | exact nc.lowers | exact cn.lowers | exact cc.lowers⟩
+  else
+    let ⟨a, l, p⟩ ← Spine.split w s src ⟨ps, t⟩
+    if sep : fn ≠ p.tl ∧ ∀ arm ∈ p.rows, fn ∉ Lem.Pattern.Linker.names s.visible arm.pat then
+      let z ← small p.args.length (p.rhs p.base)
+      let n := 1 + (stepArgs p.args l.index p.tl p.headShadows).length
+      let c ← large n p.tl a (.arr a (l.stepType p.reuses)) p.stepRhs
+      return ⟨a, .list l p sep z.term c.term, by
+        simp [Clauses.premises]
+        rintro _ (rfl | rfl) <;> first | exact z.lowers | exact c.lowers⟩
+    else reject src.body.span "list pattern shadows recursive name"
+
+/-- The same embedding must read the frozen signature and publish
+the definition. Unqualified templates cannot satisfy this condition. -/
+def UsesMap {v : Elaboration.Frame} (m : NoteMap Note v.Note) :
+    {a t : Ty ps.length} → Template v s src ps a t → Prop
+  | _, _, .qualified (slot := d) _ => d.map = m
+  | _, _, _ => False
+
+def lower (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps)
+    (src : Source.Binding) (m : NoteMap Note w.frame.Note) :
+    Check {x : Certified w s src // UsesMap m x.plan.code} := do
+  let fn := Source.name src
+  let span := src.body.span
+  let some ⟨ps, _, slot, same⟩ := read w s src m | reject span "expected one frozen recursive class constraint"
+  let sig : Elaboration.Signature := ⟨ps, slot.type⟩
+  if spec : s.pending.lookup fn = some sig ∧ s.visible.values.lookup fn = some (s.key fn) then
+    match fresh : w.lookup (s.key fn) with
+    | none =>
+      let x ← check slot (go ps)
+      let some q := compile x.rows.arms | reject span "cannot prove a decrease at the same type instance"
+      return ⟨⟨⟨sig, spec.1, fresh, spec.2, x.elt, .qualified x.rows⟩, x.children, q⟩, same⟩
+    | some _ => reject span "expected a fresh recursive name"
+  else reject span "recursive signature disagrees with the frozen class constraint"
+
+end Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified

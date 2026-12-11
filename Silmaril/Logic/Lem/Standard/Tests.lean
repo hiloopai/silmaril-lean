@@ -615,9 +615,15 @@ private def theJob : Job → Bool
     decide (s.path = ["Function_extra"] ∧ p = Structural.Description.publication)
   | _ => false
 
+private theorem exportKey :
+    (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).map (·.key) =
+      some Structural.Description.key := by
+  rw [← Structural.Description.sourceScheme_eq]
+  rcases on with rfl | rfl <;> lem_rfl
+
 private noncomputable def exported :=
   (Shallow.value? (linked t on).development Structural.Description.key Structural.descriptionScheme).get
-    (by rcases on with rfl | rfl <;> lem_rfl)
+    (by simpa using congrArg Option.isSome (exportKey t on))
 
 example : ∃ (old : List Core.TypeCtor) (h : (Structural.Maybe.group old).Realizes (linked t on).prepared.types),
     DescriptionEquation h (exported t on) := by
@@ -626,7 +632,9 @@ example : ∃ (old : List Core.TypeCtor) (h : (Structural.Maybe.group old).Reali
   unfold theJob at h
   split at h <;> simp at h
   obtain ⟨path, rfl⟩ := h
-  exact (linked t on).description_value mem path (exported t on) (by rcases on with rfl | rfl <;> lem_rfl)
+  have key := exportKey t on
+  rw [show Shallow.value? _ _ _ = some (exported t on) from (Option.some_get _).symm] at key
+  exact (linked t on).description_value mem path (exported t on) (Option.some.inj key)
 
 private def entriesJob : Job → Bool
   | .install s ⟨_, .spec x ..⟩ p =>
@@ -787,6 +795,28 @@ private def stale (t : Surface.Target) (override : String) : Check Bool := do
   let inline y = x let inline {isabelle} y = true")]).isOk
 
 end Overrides
+
+namespace Nested
+open scoped Shallow
+
+-- The outer x ranges over the parameter, while the inner x is Boolean.
+private noncomputable def domains {ss} (fs : Shallow.Parsed ss) : Option (List Nat) :=
+  (linkFiles .hol fs.val (some fullPredicates)).toOption.map
+    fun d => d.2.obligations.map (·.body.params.length)
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall x. both x true))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (exists y. p y))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. both (p y) missing))"]) = none := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. p))"]) = none := by lem_rfl
+
+end Nested
 
 namespace Mathematical
 open scoped Shallow

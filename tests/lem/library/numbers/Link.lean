@@ -1,11 +1,13 @@
 module
 
+import Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
-/-! # Check original Num declarations in the mathematical interpretation -/
+/-! # Check original Num and Num_extra declarations in the mathematical interpretation -/
 
 open Silmaril.Logic.Lem Core Elaboration Library Library.Numbers
 open Tests.Numbers (reals predicates)
@@ -105,13 +107,18 @@ private def powerSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r
 private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) : Check Unit := do
   let h := Numbers.Realizes.eq_types ⟨p.scalars, p.words⟩
   let rt := d.world.runtimeAt (d.files.extension.types_eq.trans h.symm)
-  let get (name : String) (a b : Ty 0) : Check (@Val 0 (types p.types) Fin.elim0 (.arr a b)) :=
-    (d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ (.arr a b)).map
-      (fun u => @Term.value _ (types p.types) _ _ rt u.term Fin.elim0)
+  let get (name : String) (a b : Ty 0) : Check (@Val 0 (types p.types) Fin.elim0 (.arr a b)) := do
+    let key := ["Num", name]
+    unless (p.numbers.lookup key).isNone && (d.world.bodyAt key).isSome do
+      reject default s!"expected ordinary definition {key}"
+    let u ← d.exported ⟨⟨default, "Num"⟩, [⟨default, name⟩]⟩ (.arr a b)
+    return @Term.value _ (types p.types) _ _ rt u.term Fin.elim0
   let a := FixedTypes.int32 (n := 0)
   let b := FixedTypes.int64 (n := 0)
   let f : Int → BitVec 32 ← get "int32FromInteger" Scalar.integer a
   let g : Int → BitVec 64 ← get "int64FromInteger" Scalar.integer b
+  let f' : Int → BitVec 32 ← get "int32FromInt" Scalar.int a
+  let g' : Int → BitVec 64 ← get "int64FromInt" Scalar.int b
   let up : BitVec 32 → BitVec 64 ← get "int64FromInt32" a b
   let down : BitVec 64 → BitVec 32 ← get "int32FromInt64" b a
   let abs32 : BitVec 32 → BitVec 32 ← get "int32Abs" a a
@@ -122,7 +129,7 @@ private def casts {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.ty
         let i := sign * (2 : Int)^n + offset
         let x := f i
         let y := g i
-        unless x == BitVec.ofInt 32 i && y == BitVec.ofInt 64 i &&
+        unless x == BitVec.ofInt 32 i && y == BitVec.ofInt 64 i && f' i == x && g' i == y &&
             up x == x.signExtend 64 && down y == y.signExtend 32 &&
             abs32 x == x.abs && abs64 y == y.abs do
           reject default s!"incorrect word conversion at {i}"
@@ -145,14 +152,64 @@ private def rationalPowers {t r fs} (p : Standard.Prepared t) (d : DevelopmentWi
       unless natural b n == b ^ n && signed b n == b ^ n && signed b (-(n : Int)) == (1 / b) ^ n do
         reject default s!"incorrect rational power at base {b} and exponent ±{n}"
 
-private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : Surface.File) :
+private def extraSites {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs)
+    (extra : Surface.File) : Check Unit := do
+  let _ := Library.Adapter.sameScheme
+  let claims := d.claims.filter fun c => c.key.head? == some "Num_extra"
+  let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
+  unless extra.decls.length == 31 && actual == labels t "Num_extra" extra && claims.length == 2 do
+    reject default s!"unexpected Num_extra assertion set ({claims.length})"
+  let names := ["naturalOfString", "integerDiv_t", "integerRem_t", "integerRem_f"]
+  for x in names do
+    let key := ["Num_extra", x]
+    let some ty := Sites.unavailable .isabelle key | reject default s!"no expected scheme for {key}"
+    let found := (d.world.lookup key).map Sigma.fst
+    let expected : Option Scheme := if t == .isabelle then none else some ⟨0, ty⟩
+    unless decide (found = expected) do reject default s!"unexpected Num_extra specification {key}"
+  let jobs := d.files.jobs.filterMap fun job => match job with
+    | .install s ⟨span, .value (.recursive _ [_])⟩ pub =>
+      if s.path == ["Num_extra"] then
+        some (span.start.line, pub == {values := ["integerOfStringHelper"]}) else none
+    | .install s ⟨span, .directive (.termRep dst .function x ..)⟩ pub =>
+      if s.path == ["Num_extra"] && dst == t then
+        some (span.start.line, pub == Printers.termSite x.root.val) else none
+    | .install s ⟨span, .directive (.termination _ _ true)⟩ pub =>
+      if s.path == ["Num_extra"] then some (span.start.line, pub == {}) else none
+    | .install s ⟨span, .spec x ..⟩ pub =>
+      if s.path == ["Num_extra"] && t == .isabelle && names.contains x.val then
+        some (span.start.line, pub == Sites.missingSite x.val) else none
+    | _ => none
+  let lines := if t == .hol then [20, 45, 68, 73, 78] else [16, 45, 50, 66, 71, 76]
+  unless jobs == lines.map (fun i => (i, true)) do
+    reject default s!"unexpected Num_extra jobs {repr jobs}"
+
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.scalars.eq_types.symm)
+  let get (x : String) (a : Ty 0) : Check (@Val 0 (Scalar.types p.types) Fin.elim0 (a.arr Scalar.integer)) := do
+    let key := ["Num_extra", x]
+    unless (p.numbers.lookup key).isNone && (d.world.bodyAt key).isSome do
+      reject default s!"expected ordinary definition {key}"
+    let v ← d.exported ⟨⟨default, "Num_extra"⟩, [⟨default, x⟩]⟩ (a.arr Scalar.integer)
+    return @Term.value _ (Scalar.types p.types) _ _ rt v.term Fin.elim0
+  let digit : UInt8 → Int ← get "integerOfChar" Scalar.char
+  let helper : List UInt8 → Int ← get "integerOfStringHelper" (.list Scalar.char)
+  let signed : List UInt8 → Int ← get "integerOfString" Scalar.string
+  for n in List.range 256 do
+    unless digit n.toUInt8 == Decimal.ofChar 0 n.toUInt8 do reject default s!"incorrect digit at {n}"
+  for text in ["", "-", "4096", "-4096", "0123", "f?A1", "-f?A1", "--4", "12345678901234567890123456789"] do
+    let bs := text.toUTF8.data.toList
+    let expected := if t == .hol then Decimal.hol bs else Decimal.isabelle 0 bs
+    unless helper bs == Decimal.helper 0 bs && signed bs == expected do
+      reject default s!"incorrect Num_extra conversion of {repr text}"
+
+private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : Surface.File)
+    (before rest : List Surface.File) (extra : Option Surface.File) :
     Check (Nat × Nat × Nat) :=
   let focus := keep.contains "--focus"
   let full := !focus && recursions.all (fun (k, _) => keep.contains k)
   let f := if full then num else
     {num with decls := num.decls.filter fun d =>
       !omitted t keep d && (!focus || d.span.start.line < 1753 || powerTests.contains d.span.start.line)}
-  let fs := [bool, cls, f]
+  let fs := [bool, cls] ++ before ++ [f] ++ rest ++ extra.toList
   (link t fs).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
     let claims := d.claims.filter (fun c => c.key.head? == some "Num")
@@ -177,6 +234,7 @@ private def checkNum (t : Surface.Target) (keep : List String) (bool cls num : S
       letI := Library.Adapter.sameScheme
       unless decide ((d.world.lookup key).map Sigma.fst = some ⟨0, ty⟩) do
         reject default s!"missing or mistyped {key}"
+    if let some x := extra then extraSites p d x
     casts p d
     return (f.decls.length, claims.length, specs.length)
 
@@ -188,9 +246,25 @@ public def main (args : List String) : IO Unit := do
   let bool ← read "bool.lem"
   let cls ← read "basic_classes.lem"
   let num ← read "num.lem"
+  let mut before := []
+  let mut rest := []
+  let mut extra := none
+  if keep.contains "--extra" || keep.contains "--full-imports" then
+    before := [← read "function.lem", ← read "maybe.lem"]
+    let ls ← read "list.lem"
+    -- Keep the complete List prefix through the concat examples, and
+    -- replicate with its printers for String.makeString. All imports
+    -- and the other nine files are passed to the linker unchanged.
+    let lists := if keep.contains "--full-imports" then ls else
+      {ls with decls := ls.decls.filter fun d =>
+        let i := d.span.start.line
+        i < 372 || (593 ≤ i && i ≤ 602)}
+    rest := [← read "tuple.lem", lists, ← read "string.lem", ← read "assert_extra.lem"]
+    extra := some (← read "num_extra.lem")
+    IO.println s!"Replay with {lists.decls.length}/{ls.decls.length} List declarations"
   let mut failed := false
   for t in [Surface.Target.hol, .isabelle] do
-    match checkNum t keep bool cls num with
+    match checkNum t keep bool cls num before rest extra with
     | .error e =>
       failed := true
       IO.eprintln s!"{repr t} {e}"
@@ -199,4 +273,6 @@ public def main (args : List String) : IO Unit := do
         IO.println s!"{repr t} checked {nodes} Num nodes and {claims} downstream power assertions"
       else
         IO.println s!"{repr t} checked {nodes}/{num.decls.length} Num nodes, {claims}/367 assertions and {prim} primitive schemes"
+        if let some x := extra then
+          IO.println s!"{repr t} checked all {x.decls.length} Num_extra nodes, both assertion sites and the decimal exports"
   if failed then throw (IO.userError "Num replay failed")

@@ -25,6 +25,33 @@ private theorem installed : Job.install site spec op.publication ∈ d.developme
 example : ref.apply Fin.elim0 = (fun (a b : Nat) => decide (a < b)) :=
   standardShallow (e := op) d installed rfl ref (by lem_rfl) Fin.elim0
 
+-- The complete displays in the pinned manual (§4.3.2 and §8.1).
+private def imports := lem_files% [
+  "manual/display7.lem" => "open import {isabelle} `$LIB_DIR/Lem`",
+  "manual/display41.lem" => "open import {hol} `set_relationTheory`"]
+
+private def target (isa : Bool) := if isa then Surface.Target.isabelle else .hol
+private def theories (isa : Bool) := imports.standard (target isa) (by cases isa <;> lem_rfl)
+
+example (isa : Bool) : Standard.linkSources (target isa) _ = .ok (theories isa) :=
+  imports.standard_ok (by cases isa <;> lem_rfl)
+
+-- The entire job list is one foreign import. Both registries stay empty.
+private def importNames : Job → Option (String × List String)
+  | .install _ ⟨loc, .backendModules .openImport _ names⟩ _ => some (loc.start.file, names)
+  | _ => none
+
+example (isa : Bool) : (theories isa).development.files.jobs = (theories isa).foreignSites := by
+  cases isa <;> lem_rfl
+
+example (isa : Bool) : (theories isa).foreignSites.map importNames =
+    [some (if isa then ("manual/display7.lem", ["$LIB_DIR/Lem"]) else ("manual/display41.lem", ["set_relationTheory"]))] := by
+  cases isa <;> lem_rfl
+
+example (isa : Bool) (k : Key) : (theories isa).development.world.lookup k = none ∧
+    (theories isa).development.world.familyAt k = none := by
+  cases isa <;> constructor <;> lem_rfl
+
 end Silmaril.Logic.Lem.Library.Adapter.Tests
 
 namespace Silmaril.Logic.Lem.Library.Basic.Tests

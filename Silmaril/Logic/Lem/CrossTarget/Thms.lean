@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
+public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
@@ -12,6 +13,7 @@ import Silmaril.Proofs.Logic.Lem.CrossTarget.Qualification
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Scope
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Compare
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Entailment
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Preparation
 
 /-! # Source, signature and semantic guarantees of joint Lem checking -/
 
@@ -22,8 +24,9 @@ open Elaboration
 variable {ss : Sources} {manual : Bool}
 
 /-- No pruning or rewriting of either set of inputs. -/
-theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
-    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
+theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss manual full? profile = .ok d) :
+    Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa :=
   Proofs.runs ok
 
 /-- Exact for this joint policy, including when the jobs came from resumed developments. -/
@@ -39,13 +42,82 @@ theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabe
 
 /-- Any consistent pair obtained by these two runs is the combined result. -/
 theorem linkSources_iff (d : Linked ss manual)
-    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) :
-    linkSources ss manual full? = .ok d ↔
-      Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none)
+    (profile : (t : Surface.Target) → Standard.Profile t := fun _ => {}) :
+    linkSources ss manual full? profile = .ok d ↔
+      Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa :=
   ⟨runs, fun ⟨h, i⟩ => Proofs.link_ok h i⟩
 
 theorem Linked.inputs_eq (d : Linked ss manual) : d.hol.source.inputs = d.isa.source.inputs :=
   Except.ok.inj (d.hol.source.parsed.symm.trans d.isa.source.parsed)
+
+/-- The datatype allocation pass has identical results, including errors,
+on any two targets. Only lexical hints for empty representations vary. -/
+theorem datatypePlan_eq (t u : Surface.Target) (I : Core.TypeModel) (fs : List Surface.File)
+    (heads builtins : List Core.TypeCtor) (external : Datatype.Source.Env) :
+    Datatype.Adapter.prepareOver t I fs heads builtins external =
+      Datatype.Adapter.prepareOver u I fs heads builtins external :=
+  Proofs.prepareOver_eq u t fs builtins external
+
+/-- Independent preparations may use different predicate, real and other
+operation interpretations. Only layouts and word widths constrain allocation. -/
+theorem prepared_same {fs t u} {p : Standard.Prepared t} {q : Standard.Prepared u}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.prepare t fs f r a = .ok p)
+    (right : Standard.prepare u fs g s b = .ok q)
+    (layouts : p.layouts = q.layouts) (words : a.words? = b.words? := by rfl) :
+    p.types = q.types ∧ HEq p.results? q.results? :=
+  Proofs.prepared_same left right layouts words
+
+/-- For two whole-source links the parser already supplies the common batch.
+Neither joint acceptance nor agreement of the installed functions is required. -/
+theorem linked_prepared_same {t u} {p : Standard.Linked t ss} {q : Standard.Linked u ss}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.linkSources t ss f r a = .ok p)
+    (right : Standard.linkSources u ss g s b = .ok q)
+    (layouts : p.prepared.layouts = q.prepared.layouts) (words : a.words? = b.words? := by rfl) :
+    p.prepared.types = q.prepared.types ∧ HEq p.prepared.results? q.prepared.results? := by
+  have h := Standard.linkSources_prepared left
+  rw [Except.ok.inj (p.source.parsed.symm.trans q.source.parsed)] at h
+  exact prepared_same h (Standard.linkSources_prepared right) layouts words
+
+theorem linked_types_eq {t u} {p : Standard.Linked t ss} {q : Standard.Linked u ss}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.linkSources t ss f r a = .ok p)
+    (right : Standard.linkSources u ss g s b = .ok q)
+    (layouts : p.prepared.layouts = q.prepared.layouts) (words : a.words? = b.words? := by rfl) :
+    (world p).types = (world q).types :=
+  p.development.files.extension.types_eq.trans
+    ((linked_prepared_same left right layouts words).1.trans q.development.files.extension.types_eq.symm)
+
+/-- Whole batches allocate the same carriers when witness constructors
+and optional word length configurations agree. -/
+theorem Linked.preparation (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d)
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
+    d.hol.prepared.types = d.isa.prepared.types ∧ HEq d.hol.prepared.results? d.isa.prepared.results? :=
+  linked_prepared_same (runs ok).1 (runs ok).2 witnesses words
+
+theorem Linked.types_eq (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d)
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
+    (world d.hol).types = (world d.isa).types :=
+  linked_types_eq (runs ok).1 (runs ok).2 witnesses words
+
+/-- No decision procedure for equality of interpretations or witness trees
+is needed in batches without generated relation witnesses. -/
+@[expose] def Linked.typesEq? (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
+    Option (PLift ((world d.hol).types = (world d.isa).types)) :=
+  if h : d.hol.prepared.layouts.isEmpty && d.isa.prepared.layouts.isEmpty then
+    some ⟨d.types_eq ok (by
+      simp only [Bool.and_eq_true, List.isEmpty_iff] at h
+      exact h.1.trans h.2.symm) words⟩
+  else none
 
 theorem declarations_iff {fs k node} :
     InSources fs k node ↔ ∃ span, (k, ⟨span, node⟩) ∈ declarations fs := Proofs.sources
@@ -97,12 +169,25 @@ theorem Audit.locked {specs rows} (a : Audit manual specs rows) (t : Surface.Tar
       (fun x y => x.writes → x.tagged → x.key ≠ y.key) :=
   Proofs.locked a t
 
-/-- Every plain source body reaches at least one checked selection. Use
-`Build.defined` there to recover its lowering or adapter derivation. -/
+/-- Use `Build.defined` at a selected target. If neither selected this
+ordinary alternative, both specification sites independently checked its
+RHS without installing it. The rechecks use the same live scheme. -/
 theorem Linked.covered (d : Linked ss manual) {k ts b}
     (src : InSources d.hol.source.inputs k (.value (.plain ts b))) :
-    ∃ x rhs, bindingRhs b = some (x, rhs) ∧ (selected .hol ts ∨ selected .isabelle ts) :=
+    ∃ x rhs, bindingRhs b = some (x, rhs) ∧
+      (selected .hol ts ∨ selected .isabelle ts ∨
+        ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
+          ∃ (a : OtherBody d.hol (k ++ [x.val]) l rhs) (i : OtherBody d.isa (k ++ [x.val]) l rhs),
+            a.sig.scheme = i.sig.scheme) :=
   Proofs.covered d src
+
+/-- Extract the two typed terms for a particular excluded occurrence with
+`Option.get`. Use `OtherBody.next` with this membership on each selection. -/
+theorem Linked.rechecked (d : Linked ss manual) {k l ts b x rhs}
+    (mem : (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs)
+    (body : bindingRhs b = some (x, rhs)) (h : selected .hol ts = false) (i : selected .isabelle ts = false) :
+    (otherPair? d.hol d.isa (k ++ [x.val]) l rhs).isSome := by
+  simpa only [CrossTarget.covered, body, h, i, Bool.false_or, Option.any] using d.consistent.coverage _ mem
 
 /-- The selected alternatives can have different right-hand sides. -/
 theorem Linked.aligned (d : Linked ss manual) {k ts us b c x y e f}
@@ -212,6 +297,17 @@ theorem checkAvailability_iff : (checkAvailability a b).isOk ↔ Availability a 
 
 theorem Availability.swap (av : Availability a b) : Availability b a :=
   ⟨av.right, av.left, fun p h => (av.schemes p (List.mem_append.mpr (List.mem_append.mp h).symm)).symm⟩
+
+/-- A type-only qualified job retains its original constraints. Both
+selections know the plain scheme. Use `swap` for the opposite direction. -/
+theorem Availability.qualified (ok : Availability a b) {s d p x sig}
+    (job : Job.install s d p ∈ a.files.jobs) (issued : p.qualifiedUnavailable = some (x, sig)) :
+    ∃ n ty, n.val = x ∧ InSources xs s.path (.spec n none ty) ∧ Classes.Source.predicates ty ≠ [] ∧
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig ∧
+      (s.key x, sig) ∈ a.exports.unavailable ∧
+      declared a (s.key x) = some (.value sig.scheme) ∧ declared b (s.key x) = some (.value sig.scheme) := by
+  obtain ⟨n, ty, val, name, preds, valid, _, mem⟩ := a.qualifiedUnavailable job issued
+  exact ⟨n, ty, name, val ▸ (a.install_origin job).1, preds, valid, mem, ok.schemes _ (List.mem_append_left _ mem)⟩
 
 /-- Apply to `d.consistent.availability` or its swap. A selected empty
 representation came from a checked val in the original scope. No earlier

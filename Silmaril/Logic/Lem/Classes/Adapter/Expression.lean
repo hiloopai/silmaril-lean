@@ -83,7 +83,14 @@ def tryExpr (depth : Nat)
       unless p.residuals.isEmpty do reject e.span "ambiguous overloaded application"
       pure (Inference.Pattern.decode Ty.param (fun _ => .bool) p.type)
   match h : Inference.check Γ u.val a with
-  | none => reject e.span "ambiguous or ill-typed overloaded expression"
+  | none =>
+    -- An enclosing logical comparison may know an operand type which
+    -- does not occur in the Boolean result. Defer only unresolved
+    -- compound nodes, never an inconsistent constraint or missing leaf.
+    if (e.val matches .binop .. | .app .. | .paren .. | .block ..) &&
+        (Inference.infer Γ u.val (some a)).any (fun p => !p.residuals.isEmpty) then
+      return none
+    else reject e.span "ambiguous or ill-typed overloaded expression"
   | some t =>
     if hc : clearUses t then
       let B : Backend w.frag := ⟨w.data, rs, depth⟩
@@ -194,20 +201,44 @@ def checkDomain (fuel : Nat) (δ : Elaboration.Shape.Locals Γ) (f x : Surface.E
       | reject f.span "incompatible or unknown tuple grouping in mixed application"
     return ⟨.inr ⟨k, out.val, hk, hf⟩⟩
 
+/-- The application shares a single argument and result type across both
+sets of constraints. Variable zero is reserved for an absent result. -/
+def Hints.problem {n} (l r : Hints n) (b : Inference.Pattern n) :
+    Inference.Equations (@Inference.Head.arity n) :=
+  (l.type, Inference.Pattern.arrow r.type b) :: (l.equations ++ r.equations)
+
+/-- Return a rigid arrow only when no metavariable in it remains open. -/
+def Hints.solveArrow {n} (l r : Hints n) (b : Inference.Pattern n) : Option (Ty n × Ty n) := do
+  let μ ← Inference.solve (l.problem r b)
+  let fn := l.type.subst μ
+  guard fn.vars.isEmpty
+  let .arr dom cod := Inference.Pattern.decode Ty.param (fun _ => .bool) fn | none
+  return (dom, cod)
+
+/-- An expected result may be the only constraint on a parameter of a
+partially applied ordinary function inside a larger expression. -/
+def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
+    (hint : Option (Ty ps.length)) : Option (Ty ps.length × Ty ps.length) := do
+  let l := hints w ctx ns ps ls Γ fuel 1 f
+  let r := hints w ctx ns ps ls Γ fuel l.next x
+  let overload := l.hasOverload || r.hasOverload
+  unless overload do
+    -- Leave determined ordinary applications to the usual source policy.
+    guard (hint.isSome && f.val matches .app .. | .paren .. | .block ..)
+    let μ ← Inference.solve (l.problem r (.var 0))
+    guard (!(μ 0).vars.isEmpty)
+  let b := (hint.map (Inference.Pattern.encode Inference.Pattern.rigid)).getD (.var 0)
+  let (dom, cod) ← l.solveArrow r b
+  guard (overload || (TupleShape.clear dom && TupleShape.clear cod))
+  return (dom, cod)
+
 /-- Bidirectional hints for literals occurring on either side of an
 operator or under a nested application. Both original children must
 check at the resulting rigid types. -/
 def mixedApp (ctx : Context) (go : Elaboration.Recur w ns ps) (fuel : Nat) (f x : Surface.Expr)
     (hint : Option (Ty ps.length)) (δ : Elaboration.Shape.Locals Γ := .empty Γ) :
     Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
-  let l := hints w ctx ns ps ls Γ fuel 1 f
-  let r := hints w ctx ns ps ls Γ fuel l.next x
-  guard (l.hasOverload || r.hasOverload)
-  let b := (hint.map (Inference.Pattern.encode Inference.Pattern.rigid)).getD (.var 0)
-  let μ ← Inference.solve ((l.type, Inference.Pattern.arrow r.type b) :: (l.equations ++ r.equations))
-  let fn := l.type.subst μ
-  guard fn.vars.isEmpty
-  let .arr dom cod := Inference.Pattern.decode Ty.param (fun _ => .bool) fn | none
+  let (dom, cod) ← mixedArrow w ns ps ls Γ ctx fuel f x hint
   return do
     let head ← Elaboration.requireType f.span (.arr dom cod) (← go ls Γ f (some (.arr dom cod)))
     let arg ← Elaboration.requireType x.span dom (← go ls Γ x (some dom))

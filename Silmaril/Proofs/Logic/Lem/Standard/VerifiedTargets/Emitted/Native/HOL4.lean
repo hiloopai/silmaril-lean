@@ -32,17 +32,16 @@ theorem global_iff (L : Link B F S) (M : Model F) (N : HOL4.Model S) (std : HOL4
 open HOL4.FromLem.Basic.Lowering (Required)
 
 variable {p : Mapping.Plan} {reg w fs} {b : Elaboration.Build .hol reg w fs}
-  {retain : Selection} {xs : Fields} {expand : Bool}
-  {rs : List (Ref (Basic.Lowering.fragment p b.world B S) 0)} {N : HOL4.Model S}
+  {N : HOL4.Model S}
 
-theorem mixed_local_iff (std : @HOL4.FromLem.Standard O b.world.types B N.families)
-    {k sig} {v : Shallow.Value b k sig} {job} {args : Fin sig.arity → Ty 0}
+theorem named_equation_iff (std : @HOL4.FromLem.Standard O b.world.types B N.families)
+    {k sig} {v : Shallow.Value b k sig} {args : Fin sig.arity → Ty 0}
     (u : Mapping.Visible p b.world B S sig) (key : u.route.source = v.key)
-    (rhs : Checked (.specialize v job args) retain (mixedTable rs) (Basic.Lowering.forget p b.world B S)
-      (["hol", "def", u.route.target.thy, u.route.target.name] ++ xs) expand)
+    (rhs : HOL4.Term S [] (ty B (sig.body.subst args)))
     (h : letI := b.world.types
-      HEq ((Basic.Lowering.closed rhs.mixed).closed N) ((Ref.mk sig v.symbol args).eval b.world.runtime Fin.elim0)) :
-    (rhs.mixedEquation u).closed N = true ↔ Required N Fin.elim0 ⟨sig, .named u, args⟩ := by
+      HEq (rhs.closed N) ((Ref.mk sig v.symbol args).eval b.world.runtime Fin.elim0)) :
+    (((Mapping.link p b.world B S).globals [] ⟨sig, u, args⟩).eq rhs).closed N = true ↔
+      Required N Fin.elim0 ⟨sig, .named u, args⟩ := by
   let _ := b.world.types
   have sym := eq_of_heq (Sigma.mk.inj (Option.some.inj (u.resolved.symm.trans (key ▸ v.found)))).2
   rw [← sym] at h

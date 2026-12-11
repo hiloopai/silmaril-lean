@@ -10,14 +10,16 @@ namespace Silmaril.Logic.Lem.Recursion.NatMatch
 open Core
 open Elaboration (World Scope Check reject)
 
+/-- Syntactic routing only. The split rechecks annotations in the actual namespace. -/
 def handles (b : Source.Binding) : Bool :=
   match b.body.val with
-  | .cases (some _) ((p, _) :: _) => (literal p).isSome
+  | .cases (some _) ((p, _) :: _) => (literal (.mk [] [] []) p).isSome
   | _ => false
 
 def rows : (k : Kind) → (rs : List Row) →
     Option {p : (Fin k.offset → Row) × Row // rs = List.ofFn p.1 ++ [p.2]}
   | .repeat, [z, s] => some ⟨(fun _ => z, s), rfl⟩
+  | .generate, [z, s] => some ⟨(fun _ => z, s), rfl⟩
   | .square, [z, o, s] => some ⟨(Fin.cases z (fun _ => o), s), rfl⟩
   | _, _ => none
 
@@ -25,15 +27,16 @@ def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Spli
   match head : b.head, tree : b.body.val with
   | .function f args, .cases (some e) rs =>
     guard (!(w.rules.any fun r => r.reserved s.visible e.val))
-    match scrut : e.val with
-    | .ident ⟨x, []⟩ =>
+    match scrut : parameter s.visible e.val with
+    | some x =>
+      guard (!(w.rules.any fun r => r.reserved s.visible (.ident ⟨x, []⟩)))
       let ⟨(base, step), eq⟩ ← rows k rs
       let (y, _) ← offset step.1
       let names := y :: args.filterMap Spine.binder
       if argsOk : args[k.index]?.bind Spine.binder = some x.val ∧ args.length = k.arity ∧
           ∀ p ∈ args, (Spine.binder p).isSome then
         if fresh : (Source.name b :: names).Nodup ∧ ∀ n ∈ names, s.visible.constructorAt [n] = none then
-          if pats : (∀ i, literal (base i).1 = some i.val) ∧ offset step.1 = some (y, k.offset) then
+          if pats : (∀ i, literal s.visible (base i).1 = some i.val) ∧ offset step.1 = some (y, k.offset) then
             return ⟨args, base, step, y, ⟨f, head⟩, ⟨e, x, eq ▸ tree, scrut, argsOk.1⟩,
               argsOk.2.1, argsOk.2.2, fresh.1, fresh.2, pats.1, pats.2⟩
           else none
@@ -47,7 +50,7 @@ def elaborateWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.vi
   let fn := Source.name b
   match spec : s.pending.lookup fn, fresh : w.lookup (s.key fn) with
   | some ⟨[a], t⟩, none =>
-    let k := if t = Kind.repeat.type then Kind.repeat else Kind.square
+    let k := if t = Kind.repeat.type then Kind.repeat else if t = Kind.generate.type then .generate else .square
     if ok : t = k.type ∧ s.visible.values.lookup fn = some (s.key fn) then
       let some q := split w s b k | reject b.body.span "expected disjoint literal and offset arms on nat"
       let base ← Elaboration.gather fun i => do

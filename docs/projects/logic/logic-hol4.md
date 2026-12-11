@@ -82,6 +82,16 @@ of the defining equation to evaluate the lowered reference at the native value.
   give existence and uniqueness of expansion. `conservative` proves that
   the extended presentation entails a translated old sentence exactly when
   the parent presentation entails it. This is semantic conservativity.
+- For **independent** definitions, import
+  [`Definition.Parallel.Thms`](../../../Silmaril/Logic/HOL4/Definition/Parallel/Thms.lean).
+  All bodies must use the same parent signature and the new qualified keys
+  must be distinct. `parallel_models` extends any parent model to one
+  ambient kernel model whose restriction to each child is its canonical
+  expansion. `parallel_conservative` preserves and reflects parent
+  consequence after lowering and adding every instance of every equation.
+  [Two Boolean flags](../../../Silmaril/Logic/HOL4/Definition/Parallel/Tests.lean)
+  can share a basename in separate theories. Assigning opposite values
+  to the same fresh qualified key makes the equations inconsistent.
 
 The [model](../../../Silmaril/Logic/HOL4/Defs.lean) uses small pointed Lean types,
 full function spaces, a classical equality test at every type and the repository's Hilbert
@@ -583,6 +593,18 @@ separate three obligations.
   all occurrence contracts under `Library.Separated`. It constructs the
   product interpretation and expands it by definition.
 
+`Comparator.Export.models` handles a nonempty family of checked
+comparators with distinct qualified names, fresh over the product
+signature. Schemes and polarities may vary. Separation supplies the
+type interpretation. Any one certificate supplies the logical equality
+contract. The construction fixes the pair constructor at the standard
+coordinates and uses `Definition.parallel_models` for the new symbols.
+It discharges `Lowering.Required` for every reference admitted by
+any plan using a subset of those generated routes. Thus the same
+model also supplies leaf contracts for
+[Standard's emitted equation checks](lem-emitted.md). Other imported
+operations need their own contracts.
+
 [`Readback.wrapper?` and `observation?`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Linked.lean)
 use that certificate on the full linked history. The latter checks the
 decoded term against a proved HOL4 formula. [`Term.same_iff`](../../../Silmaril/Logic/HOL4/Syntax/Compare.lean)
@@ -600,6 +622,26 @@ stated Boolean even for a negative assertion. The joint witness
 gives a countermodel for each false assertion. `linked_iff` and `family_iff` identify consequence in
 the pinned source room and its image under the existing Lem-to-HOL4
 comorphism. These are semantic results. They generate no HOL4 proofs.
+
+[`Readback.comparisons?`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Combined.lean)
+checks the four rows of the table together.
+`Comparisons.signature` installs the checked schemes and
+`Comparisons.routes` identifies all names in `Readback.plan`.
+`Comparisons.witness` realizes the four entire functions at all ground
+type substitutions in a single kernel model. In that model, every
+accepted readback using those routes has the linked claim's value.
+
+The `Combined.together` assertion calls all four functions. It compares
+two Boolean pairs. The first contains the results of `unequal` and
+`samePair`. The second contains `true` and the result of comparing
+two Boolean identity functions. `Comparisons.entails_together` proves
+this formula in every model of **five** ground sentences. These are
+the pair laws on Booleans and one defining equation per function.
+The first projection alone distinguishes the swapped pair operands.
+`readTogether?` identifies the formula and checks the link.
+`source_together` uses the joint witness to prove the linked claim
+under `Library.Separated`. This result needs no decision procedure for
+function equality.
 
 ### Omitting the Eq dictionary
 
@@ -641,45 +683,138 @@ use fails. These tests do not assume that matching schemes or printer
 spellings imply matching implementations.
 
 ```sh
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
+lake build --wfail Silmaril.Logic.HOL4.Definition.Parallel.Tests \
+  Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
   Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples \
   Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
 # Optional, with HOL and LEM set to built checkouts at the cited revisions
 bash tests/hol4/basic-classes.sh
 ```
 
-The [upstream replay](../../../tests/hol4/basic-classes.sh) builds the
-original Bool and Basic_classes theories and checks all four emitted
-assertions. For each client it proves the first formula and the
-negation of the second. For the continuing file it also checks that
-beta reduction of the expanded equality gives the emitted term up
-to binder names. It checks the class and pair examples, the qualified name,
-scheme and operands of the generated function, and the different
-diagnostics for five undefined operations and one unavailable
-operation. It also runs the original quotations in their auxiliary
-theories with the assertion callback replaced by the
-[shared HOL4 reader](../../../tests/lem/emitted/observe.sml).
+### Running the native assertions
+
+The [upstream replay](../../../tests/hol4/basic-classes.sh) hashes all
+eleven generated scripts before and after running HOL4. The supplied
+[`lemLib` callback](../../../tests/hol4/lemLib.sml) receives each
+quotation in its original auxiliary theory. It checks the proved
+conclusion up to binder names, requires no free term variables or
+hypotheses and allows only empty tags or HOL4's [disk-import tag][tag].
+It records client terms using the [shared reader](../../../tests/lem/emitted/observe.sml).
+The [theory checks](../../../tests/hol4/verifyScript.sml) inspect
+qualified names, schemes, comparison operands and the beta reductions.
+
+| Input | Native result | Comparison with Standard |
+| --- | --- | --- |
+| `Bool` and `Basic_classes` | 22 Boolean and 9 ordering assertions proved | Ordered labels and ground truth values |
+| `Observe` and `Client` | `yes` and `composed` proved, `no` and `different` refuted | Exact fields, checked bodies, all-model result under the three equations |
+| `Combined` | `together` proved | Typed readback and consequence under the five ground sentences |
+
+The [ordering directives][lem-ordering] refer to the imported
+[`ternaryComparisons$ordering`][hol-ordering] and its `LESS`,
+`EQUAL` and `GREATER` constructors. HOL4 checks those identities
+and proves the three polymorphic branch equations for the generated
+`lem_basic_classes$ordering_cases`. It proves that `genericCompare`
+tests the less-than predicate first, then the supplied equality
+predicate. Neither predicate is assumed to define a total order.
+The comparison of the 31 library assertions checks labels and results.
+It does not identify their syntax in Lean.
+
+Generate each library separately with `-auxiliary_level auto`. The
+default auxiliary output includes unfinished `ALL_TAC` templates and
+HOL4 rejects the unparenthesized `~ (x = y) = x <> y` in the first
+Basic_classes template. The replay uses all emitted assertions and
+makes no use of these templates.
+
 The [test driver](../../../tests/hol4/Readback.lean) compares every field
-with the inputs accepted in Lean. It also links the complete pinned
+of the original four claims with the inputs accepted in Lean. It links the complete pinned
 `bool.lem`, `basic_classes.lem`, `observe.lem` and `client.lem` with
 Standard. It checks all four definitions and their opposite polarities,
 checks each readback against that build, and rejects the opposite body
 with the same header. Changing `sameFunction f g` to compare `f` with
 itself preserves the public type and still links. The definition
-check rejects that change. The
+check rejects that change. `Standard.linkAfter` continues the same
+development with `combined.lem`. The reader rejects replacing the
+inner call to `unequal` by `equal` at the same type. Lem separately
+rejects five explicitly undefined operations and one unavailable operation.
+The
 [test predicate supply](../../../tests/lem/library/numbers/Logical.lean)
 equals full quantification. The driver's library equals the separated
 vocabulary from `Family.supply`. Neither the predicate nor the
-nominal name and arity lookups have external evaluators. This run
-needs only the ground types in the readbacks and does not run claims.
+nominal name and arity lookups have external evaluators. The client
+checks never execute polymorphic equality. A separate pass evaluates
+only the 31 ground library assertions.
 
 The proofs apply to successful checks in developments of any size.
 The [kernel regression](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback/Tests.lean)
-reduces an import with selected declarations. Acceptance on all four
-complete files is checked by the executable replay. The Lean kernel
+reduces an import with selected declarations. Acceptance on the
+complete files and their continuation is checked by the executable replay. The Lean kernel
 does not replay that whole batch, certify the printer or transport,
-or check SML proof traces. The native checks require closed theorems
-with empty tags or HOL4's disk-import tag alone.
+or check SML proof traces.
+
+### Comparisons across different carriers
+
+The [Domains client](../../../tests/hol4/domains.lem) imports
+`Basic_classes`, `Maybe` and `Num`. Its six definitions compare options,
+naturals, lists, functions returning optional lists, and two word types.
+The [HOL4 checker](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Defs.lean)
+requires four recorded type printers and checks each exported name,
+scheme and unfolded body. It uses Standard's existing option recognizer
+and numerical tokens. The functions are generated. The type operators
+and kernel equality are imported.
+
+The [Num declarations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L164-L175)
+use the tokens `word32` and `word64`. Neither token names a nullary
+kernel operator. At the HOL4 pin they expand to `fcp$cart` applied to
+`min$bool` and an index built by applying `fcp$bit0` five or six times
+to `one$one`. See the [type definition and coordinate equality](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml#L165-L236),
+[index doubling](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/fcpScript.sml#L369-L373)
+and [injectivity of unsigned conversion](https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/n-bit/wordsScript.sml#L972-L975).
+
+- [`Word.encode`](../../../Silmaril/Logic/HOL4/FromLem/Word/Thms.lean)
+  identifies the linked Standard carrier with a bit vector and proves
+  a bijection onto the native finite product. It numbers the coordinates
+  and reads bits from least to most significant. Equality is invariant
+  under this choice of numbering.
+- [`Comparator.Checked.kernel_via_iff`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Comparator/Thms.lean)
+  takes a checked comparison, a fresh native name with all parameters
+  covered, and a bijection of the operand carriers at the chosen
+  substitution. The lowered named reference evaluates to the entire
+  transported function exactly when its defining equation holds.
+  `via_apply` recovers the source result on encoded inputs.
+- [`Domains.models`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Thms.lean)
+  realizes all six checked definitions in one kernel model extending
+  the product model. `available` supplies the required Standard family
+  and unused operator names. The option type is pinned to
+  `option$option`. The two word uses specialize the native operand
+  type directly, leaving the ordinary nominal translation unchanged.
+
+The [kernel test](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Domains/Tests.lean)
+checks a direct `int64` call in a small parsed import with the predicate
+supply abstract. The [optional replay](../../../tests/hol4/domains.sh)
+links five complete library files and the client. Run it from the root
+with the same built checkouts as above.
+
+```sh
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Tests
+LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/domains.sh
+```
+
+The [native test](../../../tests/hol4/verifyDomainsScript.sml) inspects the
+operands, proves each closed function equation, and checks both
+coordinate and unsigned equality on words. It checks conclusions,
+hypotheses and theorem tags. The [Lean driver](../../../tests/hol4/Domains.lean)
+compares the stored qualified schemes and polarities with the rows
+identified by `fields_eq`. It rejects opposite polarities and a
+wrong width. The replay hashes all six original scripts. It prepends
+one local binding for Num's two uses of `Lib.with_flag` and checks the
+original bytes again after compilation.
+
+These results concern comparison. The finite product interpretation
+does not implement the infinite-index case of HOL4's `finite_image`.
+Neither word arithmetic nor the numbered bit operations acquire a
+contract from equality alone. The field comparison and acceptance of
+the complete import are executable checks. The model theorem supplies
+no HOL4 proof script and assumes no laws for unused library constants.
 
 ## Named datatypes and imported options
 
@@ -1014,3 +1149,5 @@ separate evidence before using their equations.
 [lem-not]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem#L15-L21
 [eqmethods]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22-L25
 [hol-not]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/bool/boolScript.sml#L116-L122
+[lem-ordering]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L130
+[hol-ordering]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/sort/ternaryComparisonsScript.sml#L3

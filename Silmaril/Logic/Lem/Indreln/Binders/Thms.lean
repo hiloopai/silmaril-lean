@@ -14,4 +14,10 @@ theorem eval_rename {T : TypeModel} {F : Fragment} {n d k : Nat} {Γ : Ctx n d} 
     (rename r t).eval M δ ρ = t.eval M δ (r.pull ρ) :=
   Proofs.eval_rename M δ t r ρ
 
+/-- Reading the newly bound telescope recovers the arguments in source order. -/
+theorem pull_inner {T : TypeModel} {n d k : Nat} {Γ : Ctx n d} {Δ : Ctx n k}
+    (δ : TyEnv n) (ρ : Env δ Γ) (xs : Env δ Δ) :
+    (inner Γ Δ).pull (extend ρ xs) = xs :=
+  Proofs.pull_inner δ ρ xs
+
 end Silmaril.Logic.Lem.Indreln.Binders

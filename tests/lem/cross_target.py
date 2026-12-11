@@ -101,12 +101,13 @@ def replay(work, src):
           "28 qualified keys and 4 compared Function bodies")
 
 
-def kernel_bool(work, src):
+def kernel_bool(work, src, mathematical=False):
     """Prove the joint link and all designated Boolean observations from the original bytes."""
     original = (src / "library/bool.lem").read_bytes().decode("utf-8")
     path = work / "JointBool.lean"
     proof = """module
 import Silmaril.Logic.Lem.CrossTarget.Thms
+import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -116,31 +117,42 @@ set_option maxRecDepth 65536
 
 private def parsed := lem_files% ["bool.lem" => BOOL_TEXT]
 private def sources := (fun {ss} (_ : Shallow.Parsed ss) => ss) parsed
-private def h : Standard.Linked .hol sources := lem_standard% parsed .hol
-private def i : Standard.Linked .isabelle sources := lem_standard% parsed .isabelle
+noncomputable section
+private def preset : (t : Surface.Target) → Standard.Profile t := PRESET
+private def batch (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle) :=
+  Shallow.success (Standard.linkFiles t parsed.val (profile := preset t))
+    (by rcases ok with rfl | rfl <;> lem_rfl)
+private def linked (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle) : Standard.Linked t sources :=
+  ⟨(batch t ok).val.1, parsed.val, parsed.property, (batch t ok).val.2⟩
+private def h := linked .hol (.inl rfl)
+private def i := linked .isabelle (.inr rfl)
 private def pair : Linked sources true :=
   ⟨h, i, (Shallow.success (compare h i true) (by lem_rfl)).val.down⟩
-
-private theorem ok : linkSources sources true = .ok pair :=
-  (linkSources_iff pair).mpr ⟨parsed.standard_ok _, parsed.standard_ok _⟩
+private theorem ok : linkSources sources true (profile := preset) = .ok pair :=
+  (linkSources_iff pair (profile := preset)).mpr
+    ⟨Standard.linkSources_of_files parsed.property (batch .hol (.inl rfl)).property,
+     Standard.linkSources_of_files parsed.property (batch .isabelle (.inr rfl)).property⟩
 
 private def good {t ss} (d : Standard.Linked t ss) : Bool :=
   let xs := observations d
   xs.length == 22 && xs.all Prod.snd
 
-theorem original : ∃ d, linkSources sources true = .ok d ∧ good d.hol ∧ good d.isa :=
-  ⟨pair, ok, by lem_rfl, by lem_rfl⟩
+theorem original : ∃ d, linkSources sources true (profile := preset) = .ok d ∧
+    (world d.hol).types = (world d.isa).types ∧ good d.hol ∧ good d.isa :=
+  ⟨pair, ok, ((pair.typesEq? ok).get (by lem_rfl)).down, by lem_rfl, by lem_rfl⟩
 run_elab do
   for ax in ← Lean.collectAxioms ``original do
     unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
       throwError "unapproved axiom {ax}"
 
+end
 end Silmaril.Logic.Lem.CrossTarget
 """
+    proof = proof.replace("PRESET", "Standard.mathematical" if mathematical else "fun _ => {}")
     path.write_text(proof.replace("BOOL_TEXT", json.dumps(original, ensure_ascii=False)), encoding="utf-8")
     subprocess.run(["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false",
                     "-DwarningAsError=true", str(path)], cwd=ROOT, check=True)
-    print("Kernel checked the original Bool joint link, 22 true claims per selection and their axiom audit")
+    print("Kernel checked the original Bool joint link, equal carriers, 22 true claims per selection and their axiom audit")
 
 
 if __name__ == "__main__":

@@ -163,8 +163,12 @@ def policy :=
   ((scalar .hol).combine num rfl).combine imports rfl
 
 def imported := files.link _ D (policy q r).hooks (by lem_rfl)
-def ref := (Shallow.value? (imported q r).development ["Num_extra", "integerOfString"]
-    ⟨0, .arr Scalar.string Scalar.integer⟩).get (by lem_rfl)
+/-- An observation of the ordinary signed parser. The primitive
+catalogue has no entry for this key. -/
+def signedOp : Op D := ⟨"Num_extra", "integerOfString", Scalar.string.arr Scalar.integer, Decimal.hol⟩
+def ref := (Shallow.value? (imported q r).development signedOp.key signedOp.scheme).get (by lem_rfl)
+
+theorem signed_key : (ref q r).key = signedOp.key := by lem_rfl
 
 def integerOfString : List UInt8 → Int := (ref q r).apply Fin.elim0
 
@@ -186,6 +190,9 @@ theorem equation (s : List UInt8) : integerOfString q r s = Decimal.hol s := by
   cases s with
   | nil => rw [nil]; rfl
   | cons b ds => by_cases h : b = 45 <;> simp [cons, check_iff, h, Decimal.hol, signed, magnitude]
+
+theorem signed_realized : signedOp.Realized (imported q r).development.world.frame :=
+  (Op.realized_iff (ref q r) (signed_key q r)).mpr (funext (equation q r))
 
 theorem fixed_iff (z : Int) (s : List UInt8) :
     isabelle z s = integerOfString q r s ↔

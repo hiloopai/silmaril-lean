@@ -42,7 +42,7 @@ def failureImports : Surface.Target → Option (List String)
 
 /-- Selected open imports of the primitive library modules. Preserve
 the source order and exact module path. Nothing here interprets a theory. -/
-def theoryImports : Surface.Target → Key → Option (List String)
+def primitiveImports : Surface.Target → Key → Option (List String)
   | t, ["Assert_extra"] => failureImports t
   | .hol, ["Basic_classes"] => some ["ternaryComparisonsTheory"]
   | .hol, ["String"] => some ["lemTheory", "stringTheory"]
@@ -50,6 +50,25 @@ def theoryImports : Surface.Target → Key → Option (List String)
       "ratTheory", "realTheory", "intrealTheory", "transcTheory"]
   | .isabelle, ["Num"] => some ["HOL-Library.Word", "Complex_Main"]
   | _, _ => none
+
+/-- Top-level library names at rems-project/lem 3802cb0. Keep their
+dedicated import policies, including the groups with several theories. -/
+def libraryOwners : List String :=
+  ["Assert_extra", "Basic_classes", "Bool", "Debug", "Either", "Function", "Function_extra",
+   "List", "List_extra", "Machine_word", "Map", "Map_extra", "Maybe", "Maybe_extra", "Num",
+   "Num_extra", "Pervasives", "Pervasives_extra", "Relation", "Set", "Set_extra", "Set_helpers",
+   "Show", "Show_extra", "Sorting", "String", "String_extra", "Transform", "Tuple", "Word"]
+
+/-- The client imports illustrated by the Lem manual (§4.3.2 and §8.1).
+Record only the exact selected singleton. The token is never expanded or evaluated. -/
+def clientImports : Surface.Target → Option (List String)
+  | .hol => some ["set_relationTheory"]
+  | .isabelle => some ["$LIB_DIR/Lem"]
+  | _ => none
+
+def theoryImports (t : Surface.Target) : Key → Option (List String)
+  | [owner] => if owner ∈ libraryOwners then primitiveImports t [owner] else clientImports t
+  | _ => none
 
 def importSite : Publication := {metadata := ["backend imports"]}
 def renameSite : Publication := {metadata := ["module rename"]}

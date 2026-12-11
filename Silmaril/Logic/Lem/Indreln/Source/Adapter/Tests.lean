@@ -26,6 +26,13 @@ private def src := "val P : bool -> bool
     assert yes : R true assert no : R false assert imported : A.P true"),
   ("a.lem", src)]).toOption == some [true, false, true]
 
+-- A canonical spelling alone cannot justify splitting a conjunction.
+#guard match run [
+    ("x.lem", "open import Bool indreln [P : bool] c : forall. true && false ==> P"),
+    ("bool.lem", "val (&&) : bool -> bool -> bool let (&&) x y = x")] with
+  | .ok _ => false
+  | .error e => e.message.contains "shadowed conjunction"
+
 -- Adding the group preserves a preceding definition and its certified expansion.
 #guard (linkSourcesWith _ _ (hooks .hol Core.TypeModel.unit) [("a.lem", "let enabled = true
   indreln [P : bool] rule : forall. enabled ==> P

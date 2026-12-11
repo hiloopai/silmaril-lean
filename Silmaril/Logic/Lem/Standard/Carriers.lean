@@ -8,7 +8,7 @@ public import Silmaril.Logic.Lem.Library.Numbers.Rational
 public import Mathlib.Basic.Real.Basic
 public import Silmaril.Logic.Lem.Library.Structural.Views
 public import Silmaril.Logic.Lem.Library.Word.Prepared
-public import Silmaril.Logic.Lem.Library.Word.Dimension
+public import Silmaril.Logic.Lem.Library.Word.Configuration.Thms
 public import Silmaril.Logic.Lem.Numeric.Source.Defs
 public import Silmaril.Logic.Lem.Numeric.Vector.Thms
 public import Silmaril.Logic.Lem.Sugar.Sets.Defs
@@ -66,15 +66,27 @@ def fixed : List TypeCtor := [Numeric.vectorHead, Sugar.Sets.head, Collections.m
 there is no such name, only Word's fixed int32/int64 operations are used. -/
 abbrev Width := {n : Nat // 0 < n}
 
-def wordProfile : Option Width → Word.Profile
-  | some n => Word.fixed n.val n.property
-  | none => { Word.fixed 1 (by decide) with admits := fun _ => false, size := by simp }
+/-- The first declared width still controls automatic selection and the
+absence check. An explicit configuration controls all carrier equations. -/
+structure WordSelection where
+  first : Option Width
+  config? : Option Word.Configuration := none
 
-def widthHeads (size : Option Width) :=
-  size.toList.map fun n => Scalar.head ["Machine_word"] ("ty" ++ toString n.val)
+instance : Coe (Option Width) WordSelection where coe w := ⟨w, none⟩
+
+def WordSelection.isNone (s : WordSelection) := s.first.isNone
+
+def wordProfile : WordSelection → Word.Profile
+  | ⟨_, some c⟩ => c.profile
+  | ⟨some n, none⟩ => Word.fixed n.val n.property
+  | ⟨none, none⟩ => { Word.fixed 1 (by decide) with admits := fun _ => false, size := by simp }
+
+def widthHeads : WordSelection → List TypeCtor
+  | ⟨_, some c⟩ => c.heads
+  | ⟨w, none⟩ => w.toList.map fun n => Scalar.head ["Machine_word"] ("ty" ++ toString n.val)
 
 def declaredWidth? (x : String) : Option Width := do
-  let n ← (x.drop 2).toString.toNat?
+  let n := Word.widthCandidate x
   if h : 0 < n then
     guard ((Word.fixed n h).lookup x == some n)
     return ⟨n, h⟩
@@ -88,10 +100,12 @@ def wordSize (fs : List Surface.File) : Option Width := do
 
 theorem width_mem {size name n} (h : (wordProfile size).lookup name = some n) :
     Scalar.head ["Machine_word"] name ∈ widthHeads size := by
-  obtain ⟨rfl, _, same⟩ := Word.Profile.lookup_some h
-  cases size <;> simp_all [wordProfile, Word.fixed, widthHeads]
+  rcases size with ⟨w, _ | c⟩
+  · obtain ⟨rfl, _, same⟩ := Word.Profile.lookup_some h
+    cases w <;> simp_all [wordProfile, Word.fixed, widthHeads]
+  · exact Word.Configuration.head_mem h
 
-@[instance_reducible] def base (size : Option Width) : TypeModel :=
+@[instance_reducible] def base (size : WordSelection) : TypeModel :=
   let bits := (TypeModel.unit.bind float32Head (fun _ _ => ⟨BitVec 32, 0⟩)).bind
     float64Head (fun _ _ => ⟨BitVec 64, 0⟩)
   let collections := ((realBase bits).bind Collections.mapHead Collections.mapMeaning).bind
@@ -143,12 +157,13 @@ structure Profile (target : Surface.Target) where
   reals? : Option (RealModel target) := none
   description? : Option Structural.Description.Operator := none
   collections? : Option (CollectionModel target) := none
+  words? : Option Word.Configuration := none
 
 /-- Datatype and witness evidence refers to the *same* final carrier table. -/
 structure Prepared (target : Surface.Target) where
   groups : Datatype.Adapter.Prepared
   layouts : Layouts
-  size : Option Width
+  size : WordSelection
   backend : Word.Backend
   selected : backend.target = target
   retained : Datatype.Agrees fixed groups.types (base size)
@@ -236,7 +251,7 @@ def prepare (target : Surface.Target) (fs : List Surface.File)
   match backend? with
   | none => reject default "expected a HOL or Isabelle target"
   | some backend => (Layouts.prepare target fs).bind fun ls =>
-    let size := wordSize fs
+    let size := WordSelection.mk (wordSize fs) profile.words?
     let base := Standard.base size
     let hs := fixed ++ (widthHeads size ++ reservedHeads fs)
     if fresh : ∀ c ∈ hs, (ls.lookup c).isNone then

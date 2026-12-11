@@ -48,8 +48,7 @@ structure Kit (f : Frame) (views : ViewLaws) where
 
 /-- Check `t 'a` in the module itself, using the same rigid variable and
 declaration-time alias expansion as an ordinary signature. -/
-def unaryT : Surface.Ty :=
-  ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
+abbrev unaryT := Elaboration.Shape.unaryT
 
 abbrev MonadType (md : Namespace) :=
   {t : Ty 1 // Elaboration.TypeIn md ["a"] unaryT.val t}
