@@ -18,16 +18,30 @@ inductive ChildOf {F : Fragment} (ns : Namespace) (ps ls : List String) (e : Sur
     {n d : Nat} → {Γ : Ctx n d} → {a : Ty n} → Term F Γ a → DeclPremise F → Prop where
   | mk {Γ a} (t : Term F Γ a) : ChildOf ns ps ls e t ⟨ns, ps, ls, Γ, e, a, t⟩
 
-abbrev CheckChildren (w : World) (ns : Namespace) := (ps : List String) → Elaboration.Recur w ns ps
+abbrev CheckChildren (w : World) (ns : Namespace) := (ps : List String) → Elaboration.RecurKeys w ns ps
 
-def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ps ls : List String)
-    (e : Surface.Expr) {n d : Nat} (Γ : Ctx n d) (a : Ty n) :
+/-- For a qualified alias or a partially applied comparator, check the
+plain grouped interface before delegating the original term. Otherwise
+the enclosing checker must see the expected grouping unchanged. -/
+def childKey {n} {a : Ty n} (w : World) (ctx : Context) (ns : Namespace) (ls : List String) (e : Surface.Expr)
+    (key : Option (TupleShape.Key a)) :
+    {g // g = key.map Subtype.val ∨ g = none ∧ ∃ k, key = some k ∧ Forwarded w ctx ns ls e.val k} :=
+  match key with
+  | none => ⟨none, .inl rfl⟩
+  | some k =>
+    match forwarded w ctx ns ls e.val k with
+    | some h => ⟨none, .inr ⟨rfl, k, rfl, h.down⟩⟩
+    | none => ⟨some k.val, .inl rfl⟩
+
+def checkChild {w : World} {ns : Namespace} (go : CheckChildren w ns) (ctx : Context) (ps ls : List String)
+    (e : Surface.Expr) {n d : Nat} (Γ : Ctx n d) (a : Ty n) (key : Option (TupleShape.Key a)) :
     Check {v : Term w.frag Γ a × DeclPremise w.frag //
       ChildOf ns ps ls e.val v.1 v.2 ∧ v.2.Lowered (w := w)} :=
   if h : n = ps.length ∧ d = ls.length then
-    match n, d, h.1, h.2, Γ, a with
-    | _, _, rfl, rfl, Γ, a => do
-      let ⟨ty, child⟩ ← go ps ls Γ e (some a)
+    match n, d, h.1, h.2, Γ, a, key with
+    | _, _, rfl, rfl, Γ, a, key => do
+      let group := childKey w ctx ns ls e key
+      let ⟨ty, child⟩ ← go ps ls Γ (.empty Γ) e (some a) group.val
       if eq : ty = a then
         let c := eq ▸ child
         return ⟨(c.term, c.declPremise), .mk _, c.lowers⟩
@@ -90,10 +104,11 @@ structure CheckedChange (w : World) (s : Scope) (d : Surface.Decl) (info : Inven
 
 variable {w : World} {s : Scope} {d : Surface.Decl} {info : Inventory}
 
-def mixedValue (go : CheckChildren w s.visible) {e ps q k p note}
+def mixedValue (go : CheckChildren w s.visible) (name : Option Elaboration.Key) {e ps q k p note}
     (h : Destination w s info d.val e (ps, q) k p note) : Check (CheckedChange w s d info) :=
   if hv : q.Valid ∧ (w.lookup k).isNone then
-    (checkChild go ps (slots q) e q.ctx q.plain.body).bind fun ⟨(t, c), ht, hc⟩ => do
+    (expectedKey s.visible name q.plain e.span).bind fun key =>
+    (checkChild go info.context ps (slots q) e q.ctx q.plain.body key).bind fun ⟨(t, c), ht, hc⟩ => do
     have hf := Option.isNone_iff_eq_none.mp hv.2
     return ⟨_, .add w k _ _ hf, _, _, _, .value t h hv.1 hf ht, by simpa using hc⟩
   else reject d.span "invalid qualified scheme or duplicate definition"
@@ -104,8 +119,8 @@ def mixedFactory (go : CheckChildren w s.visible) (fuel : Nat) : Check (CheckedC
   let k := s.key (factoryName d.span)
   if h : freshInstance s info.context r ∧ (w.lookup k).isNone then
     have hf := Option.isNone_iff_eq_none.mp h.2
-    let check := fun i => checkChild go a.params (slots r.spec) (a.bodies i) r.spec.ctx
-      (r.cls.field r.spec.plain.body i)
+    let check := fun i => checkChild go info.context a.params (slots r.spec) (a.bodies i) r.spec.ctx
+      (r.cls.field r.spec.plain.body i) (fieldKey s.visible r i)
     (Elaboration.gather check).bind fun fields =>
     let xs := fun i => (fields i).val.1
     let cs := fun i => (fields i).val.2
@@ -159,16 +174,16 @@ def mixed (w : World) (s : Scope) (d : Surface.Decl) (info : Inventory)
       | some (ps, q) =>
         match Link.qualified? w k q with
         | none => reject d.span "missing original symbol"
-        | some sym => mixedValue go (.replacement k e (ps, q) sym.val hr hs sym.property)
+        | some sym => mixedValue go (some k) (.replacement k e (ps, q) sym.val hr hs sym.property)
     | none =>
       match hb : binding d.val with
       | none => reject d.span "expected a qualified binding"
       | some (x, rhs) =>
         match hs : info.spec s (primary s x) with
-        | some (ps, q) => mixedValue go (.value x rhs ps q hb hr (.inl hs))
+        | some (ps, q) => mixedValue go (some (s.key (primary s x))) (.value x rhs ps q hb hr (.inl hs))
         | none =>
           match propose w info.context s.visible fuel rhs with
           | none => reject d.span "cannot infer mixed constrained binding"
-          | some q => mixedValue go (.value x rhs _ q hb hr (.inr ⟨hs, rfl⟩))
+          | some q => mixedValue go none (.value x rhs _ q hb hr (.inr ⟨hs, rfl⟩))
 
 end Silmaril.Logic.Lem.Classes.Adapter

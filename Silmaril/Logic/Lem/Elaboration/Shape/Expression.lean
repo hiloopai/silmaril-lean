@@ -33,6 +33,7 @@ inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
   | block {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
   | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
       Grouping w ns ps ls Γ δ (.typed e t) a
+  | nil {a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
   | list {e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
       (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
   | tuple {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
@@ -139,6 +140,13 @@ def spine (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length
       else none
     | _ => none
 
+def keyAt {n} (a k : Ty n) : Option (TupleShape.Key a) :=
+  if h : TupleShape.Valid k ∧ TupleShape.lower k = a then some ⟨k, h⟩ else none
+
+def itemKey {n} {c : Ty n} (a : Ty n) (x : TupleShape.Key c) : Option (TupleShape.Key a) := do
+  let .list item := x.val | none
+  keyAt a item
+
 def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -155,12 +163,19 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let ⟨k, hk⟩ ← annotation ns ps fuel t a
       let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .list [] => do
+      let .list b := a | none
+      let item ← hint.bind (itemKey b)
+      pack a _ (Grouping.nil item.property.1)
     | .list (h :: ts) => do
       let .list b := a | none
-      let ⟨x, hx⟩ ← go h.val b
+      let candidate := hint.bind (itemKey b)
+      let ⟨x, hx⟩ ← recur h.val b candidate <|> do
+        let item ← ts.findSome? fun t => (go t.val b).map Subtype.val
+        recur h.val b (some item)
       let rest ← (gather (α := fun i : Fin ts.length => PLift (Of w ns ps ls Γ δ (ts.get i).val x))
         fun i => do
-          let some y := go (ts.get i).val b | reject default "unknown list element grouping"
+          let some y := recur (ts.get i).val b (some x) | reject default "unknown list element grouping"
           if eq : y.val = x then return ⟨eq ▸ y.property⟩
           else reject default "conflicting list element grouping").toOption
       pack a _ (Grouping.list hx fun i => (rest i).down)
@@ -226,9 +241,6 @@ def Locals.forward {n} {ls : List String} {Γ : Ctx n ls.length} (δ : Locals Γ
     let k ← δ j
     if h : Γ j = ctx i then return ⟨k.val, k.property.1, k.property.2.trans h⟩ else none
   else none
-
-def keyAt {n} (a k : Ty n) : Option (TupleShape.Key a) :=
-  if h : TupleShape.Valid k ∧ TupleShape.lower k = a then some ⟨k, h⟩ else none
 
 /-- A parameter can carry grouping from its own annotation or the
 enclosing arrow. Conflicting written groupings are an error. -/

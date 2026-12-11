@@ -241,11 +241,11 @@ With a checkout of Lem at the revision linked above, run
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
   +Silmaril.Logic.Lem.Library.Word.Bodies.Examples
-lake env lean -DwarningAsError=true --run tests/lem/library/Word.lean /path/to/lem
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
 The [replay](../../../tests/lem/library/Word.lean) checks hashes and parses
-eight complete files including all 535 declarations of Word and all
+eleven complete files including all 535 declarations of Word and all
 1,492 of Machine_word. It checks the names, literal Size instances and
 representations of all 312 sizes. The first slice narrows the ordinary
 imports to Bool, Maybe and Num, keeps one index (`ty8`), and links
@@ -292,17 +292,21 @@ gives 150 raw sequences per target. Each is resized to unbounded
 length and to lengths 0, 1, 2 and 7. The comparisons use structural
 equality after reading the allocated constructor fields.
 
-This slice restricts [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
-and its natural-number instance to their four Boolean methods. For the
+This slice keeps [Basic_classes.Ord](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L142)
+and all five methods in its natural-number instance. The runner builds
+[Num's checked predicate supply](../../../tests/lem/library/numbers/Logical.lean)
+in a temporary directory for the three-way comparison's polymorphic
+structural equality. The tests call the Boolean order methods. There
+is no evaluator for universal quantification. For the
 [List dependencies](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem),
 it supplies a type for `dest_init_aux` and keeps the original bindings,
-including the recursive marker on `splitAt`. It omits target-specific
-inline replacements and printer directives.
+including the recursive marker on `splitAt`.
+It omits List's target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
 list helpers. The optional length match in `resizeBitSeq` begins with
-polymorphic `Nothing`. `Bodies.Site.resizeHint` supplies the expected
-`maybe nat` type for the match on `(new_len, len)`. Both checkers use
-this hint and check all the original branches.
+polymorphic `Nothing`. In this Standard test only, `resizeHint`
+supplies the expected `maybe nat` type for the match on `(new_len, len)`.
+The specialized compiler below checks the same branches without this hint.
 
 ## Certified sequence definitions
 
@@ -335,9 +339,7 @@ signed conversions below. For any HOL4 model or Isabelle/HOL
 table whose reduct agrees with the translated imports, `hol4_iff` and
 `isabelle_iff` characterize satisfaction of the translated defining
 equation by the new symbol having the reference meaning. They leave
-the new symbol unconstrained in the hypotheses. These results concern
-the displayed specializations. Equality with terms from an arbitrary
-whole-file Standard run or with pre-existing foreign symbols is open.
+the new symbol unconstrained in the hypotheses.
 
 ### Signed integers in both directions
 
@@ -392,6 +394,52 @@ old table. `Recurrence.hol4_iff` assumes the standard type interpretation
 and a linking of symbols to an arbitrary extension of the old runtime.
 Each equation is true exactly when the new value is the unique solution.
 These local certificates do not add general recursion rules to Standard.
+
+### From the release binding to the target equation
+
+Import [`Word.Bodies.Source`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Source.lean).
+For each `Operation` and `Recurrence`, `original` identifies the binding
+in the parsed quotation and `lowered` gives the lowering derivation.
+`replay` accepts parsed files, selects the Word module and requires one
+untargeted binding of the indicated kind. For a public operation it
+also checks the unique unconstrained `val`. It lowers the whole binding
+at the same import site. The returned term carries a proof of equality
+with the term in the certificate. Symbol identity, type substitutions
+and variable indices all participate in that comparison. An unknown
+symbol fails the check.
+
+On successful replay, `Operation.replayed` recovers the original
+signature and binding, their typing and lowering derivations and the
+all-input meaning. `Recurrence.replayed` recovers the original recursive
+binding, its lowering derivation with the recursive name in scope, and
+the unique solution. The release test runs the comparisons on all
+eleven Word terms and seventeen List dependencies. It also typechecks
+`let bitSeqNot x = x` and verifies that this change fails replay.
+Checking the release hashes and running the comparison on those files
+are executable tests. The quoted bindings and the replay implications
+are kernel-checked theorems.
+
+[`Operation.cross_target` and `Recurrence.cross_target`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
+allow **independent** allocations of the two datatype schemas.
+`view` bijectively transports an arbitrary candidate function on
+`BitSeq`, optional lengths, integers and Boolean lists to each allocation.
+The lowered HOL4 equation holds in sorted HOL exactly when the
+Isabelle/HOL equation holds in the coherent family. On each side this
+is equivalent to the candidate being `algorithm`. HOL4 needs an ambient
+operator vocabulary, for which `Family.vocabulary_exists` supplies
+existence. The construction assigns the candidate to a fresh constant
+for a definition. For a recurrence it reuses the same HOL4 slot on
+both sides of the equation. No candidate equation is assumed.
+
+`Recurrence.isabelle_unique` proves uniqueness of the entire extended
+table over the given imports. `Recurrence.hol4_candidate` works at a
+supplied named link if its names are injective and the type library is
+separated. It constructs a model for every candidate. The examples
+reject identity as complement and an empty writer as the digit
+recurrence. The comparison concerns satisfaction of these eleven
+equations under the indicated imports. It does not identify arbitrary
+Standard runs, whole target institutions, or pre-existing symbols
+by their printer names.
 
 ## Reference conversions
 

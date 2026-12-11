@@ -1,5 +1,8 @@
 module
 
+import tests.lem.library.numbers.Logical
+meta import tests.lem.library.numbers.Logical
+
 import Silmaril.Logic.Lem.Library.Word.Bodies.Examples
 meta import Silmaril.Logic.Lem.Library.Word.Bodies.Examples
 import Silmaril.Logic.Lem.Standard.Defs
@@ -168,21 +171,15 @@ private def bodySlice (f : Surface.File) (uses names carriers : List String) : S
       if kept.isEmpty then none else some {d with val := .modules .openImport kept}
     | .types [decl] => if names.contains decl.name.val then some d else none
     | .spec x .. => if names.contains x.val then some d else none
-    | .classDef flag x p methods =>
-      if !names.contains x.val then none else if x.val == "Ord" then
-        some {d with val := .classDef flag x p (methods.filter (·.name.val != "compare"))}
-      else some d
-    | .instanceDef df q cls ty fields => do
+    | .classDef _ x .. => if names.contains x.val then some d else none
+    | .instanceDef _ _ cls ty _ => do
       let .app x [] := ty.val | none
       guard (names.contains cls.root.val && carriers.contains x.root.val)
-      -- Drop only the three-way comparison from Basic_classes.Ord and
-      -- Num's nat instance. Keep the exact four Boolean comparisons.
-      if cls.root.val == "Ord" then
-        guard (components x == ["nat"])
-        let kept := fields.filter fun v => inactiveBindings (.value v) != some ["compare"]
-        return {d with val := .instanceDef df q cls ty kept}
+      if cls.root.val == "Ord" then guard (components x == ["nat"])
       return d
-    | .value (.inline ..) => none
+    | .directive (.termRep _ _ id ..) => if id.root.val == "defaultCompare" then some d else none
+    | .value (.inline ..) =>
+      if (inactiveBindings d.val).any (·.any (["natEq","natCompare"].contains)) then some d else none
     | .value _ => do
       guard ((inactiveBindings d.val).any (·.any names.contains))
       return d
@@ -190,12 +187,13 @@ private def bodySlice (f : Surface.File) (uses names carriers : List String) : S
 
 private def bodyFiles (boolFile basic maybeFile tuple num ls word : Surface.File) : Check (List Surface.File) := do
   let boolean := bodySlice boolFile [] ["not", "<->"] []
-  let classes := bodySlice basic ["Bool"] ["Eq", "Ord"] ["bool"]
+  let classes := bodySlice basic ["Bool"]
+    ["unsafe_structural_equality", "ordering", "Eq", "Ord", "genericCompare", "defaultCompare"] ["bool"]
   let maybeFile := bodySlice maybeFile [] ["maybe", "isNothing"] []
   let tuple := bodySlice tuple [] ["fst", "snd"] []
   let num := bodySlice num ["Basic_classes"]
     ["Numeral", "natFromNumeral", "NumAdd", "natAdd", "NumMinus", "natMinus",
-     "Ord", "natLess", "natLessEqual", "natGreater", "natGreaterEqual"] ["nat"]
+     "Ord", "natCompare", "natEq", "natLess", "natLessEqual", "natGreater", "natGreaterEqual"] ["nat"]
   let ls := bodySlice ls ["Maybe", "Num", "Basic_classes", "Tuple"]
     ["::", "++", "reverseAppend", "reverse", "map_tr", "count_map", "map", "length",
      "dest_init_aux", "dest_init", "splitAtAcc", "splitAt", "take", "drop", "splitWhile_tr", "splitWhile", "dropWhile"] []
@@ -222,11 +220,22 @@ let fromBits xs = match bitSeqFromBoolList xs with
   | Just x -> x end"
   return [boolean, classes, maybeFile, tuple, num, {ls with decls := aux.decls ++ ls.decls}, word, client]
 
+/-- The unannotated shorten_opt match begins with a polymorphic Nothing.
+Supply its expected result when the ordinary compiler checks the rows. -/
+private def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun ns ps go ls Γ e hint =>
+  let pair := match e.val with
+    | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
+      components x == ["new_len"] && components y == ["len"]
+    | _ => false
+  let hint := if hint.isNone && pair then
+    some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
+  hook ns ps go ls Γ e hint
+
 private def withWidths (t : Surface.Target) (files : List Surface.File) :
     Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
-  let p ← Standard.prepare t files
+  let p ← Standard.prepare t files (some Tests.Numbers.predicates)
   let hooks := {p.hooks with
-    expression := fun w hr hd => Bodies.Site.resizeHint (p.hooks.expression w hr hd)}
+    expression := fun w hr hd => resizeHint (p.hooks.expression w hr hd)}
   return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
 
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
@@ -263,31 +272,67 @@ private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check
             must (s.iso.symm (finite k v) == BitSeq.resize (some k) x) s!"resize to {k} on {repr x}"
             must (s.iso.symm (shift v k) == x.shiftArithmetic k) s!"asr by {k} on {repr x}"
 
-open Core Library.Word.Bodies in
-/-- Read the actual function bodies from the complete, hash-checked
-file. The specialized sites carry the certified import implementations. -/
-private def checkConversions (t : Surface.Target) (file : Surface.File) : Check Unit := do
+open Core Library.Word.Bodies Library.Word.Bodies.Dependencies in
+/-- Compare the compiled terms of every List dependency at the required
+Boolean instance. Use spine descent for the eight actual recursions. -/
+private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit := do
   let s := Examples.shapes
-  let binding (name : String) := do
-    let found := file.decls.filterMap fun d => match d.val with
-      | .value (.plain .all b) | .value (.recursive .all [b]) =>
-        if Recursion.Source.name b == name then some b else none
-      | _ => none
-    let [b] := found | reject default ("missing or repeated Word." ++ name)
-    return b
-  let r := integerSite s t
-  let w := naturalSite s t
+  let simple (name : String) (v : Site s t) {a : Ty 0} (u : Body v.world.frag ⟨0,a⟩) := do
+    let _ ← inspect [file] (name == "splitAt") name v.world.symbolEq (fun b => v.check b a) u
+    pure ()
+  let loop {v : Site s t} {a : Ty 0} (c : Loop v a) := do
+    let lower (b : Recursion.Source.Binding) :=
+      if h : (v.recur b a c.signed).toOption.isSome then .ok (v.folded b a c.signed h)
+      else reject b.body.span "could not compile list recursion"
+    let _ ← inspect [file] true (Recursion.Source.name c.binding) v.world.symbolEq lower c.term
+    pure ()
+  loop (reverseAppendLoop s t)
+  simple "reverse" (withReverseAppend s t) (reverseBody s t)
+  loop (appendLoop s t)
+  loop (lengthLoop s t)
+  loop (map_trLoop s t)
+  loop (count_mapLoop s t)
+  simple "map" (withCount_map s t) (mapBody s t)
+  simple "reverseMap" (withMap s t) (reverseMapBody s t)
+  loop (splitAtAccLoop s t)
+  simple "splitAt" (withSplitAtAcc s t) (splitAtBody s t)
+  simple "take" (withSplitAt s t) (takeBody s t)
+  simple "drop" (withTake s t) (dropBody s t)
+  loop (splitWhile_trLoop s t)
+  simple "splitWhile" (withSplitWhile_tr s t) (splitWhileBody s t)
+  simple "dropWhile" (withSplitWhile s t) (dropWhileBody s t)
+  loop (dest_init_auxLoop s t)
+  simple "dest_init" (withDest_init_aux s t) (dest_initBody s t)
+
+open Core Library.Word.Bodies in
+/-- Compare all eleven Word terms before evaluating the original
+functional steps and signed conversions. Reject a well-typed mutation. -/
+private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
+  let s := Examples.shapes
+  let [file] := wordFiles fs | reject default "expected one Word module"
+  let op (d : Operation) : Check (Den Examples.base d.ty) := do
+    let u ← d.replay s t fs
+    return (d.parent s t).eval u.val
+  for d in ([.fromList, .clean, .invert, .shift, .resize] : List Operation) do
+    let _ ← d.replay s t fs
+  let other ← Surface.parseFileNamed "word.lem" "val bitSeqNot : bitSequence -> bitSequence\nlet bitSeqNot x = x"
+  let d := Operation.invert
+  must ((d.replay s t [file, file]).toOption.isNone) "accepted duplicate Word bindings"
+  let foreignFile := {file with filename := "foreign.lem"}
+  must ((d.replay s t [foreignFile]).toOption.isNone) "accepted a different owner"
+  let _ ← d.signature [other]
+  let [b] := occurrences [other] false d.name | reject default "missing mutation"
+  must ((d.lower s t b).toOption.isSome && (d.replay s t [other]).toOption.isNone)
+    "accepted a well-typed change of meaning"
+  let r := Recurrence.accumulator
+  let w := Recurrence.digits
   let readStep : (Int → List Bool → Int) → Int → List Bool → Int :=
-    r.eval (← functional r (visible true) (← binding "integerFromBoolListAux") auxTy)
-  let writeStep : Digits → Digits :=
-    w.eval (← functional w (writeNames false) (← binding "boolListFromNatural") digitsTy)
-  let op (d : Operation) (ns : Namespace) : Check (Den Examples.base d.ty) := do
-    let v := d.parent s t
-    return v.eval (← v.check (← binding d.name) d.ty true ns)
-  let readList : Bool × List Bool → Int ← op .readList (visible true)
-  let writeList : Int → Bool × List Bool ← op .writeList (writeNames true)
-  let read : Den Examples.base seq → Int ← op .read (visible true)
-  let write : Den Examples.base (opt .nat) → Int → Den Examples.base seq ← op .write (writeNames true)
+    (r.parent s t).eval (← r.replay s t fs).val
+  let writeStep : Digits → Digits := (w.parent s t).eval (← w.replay s t fs).val
+  let readList : Bool × List Bool → Int ← op .readList
+  let writeList : Int → Bool × List Bool ← op .writeList
+  let read : Den Examples.base seq → Int ← op .read
+  let write : Den Examples.base (opt .nat) → Int → Den Examples.base seq ← op .write
   let f (i : Int) (l : List Bool) := i - l.length
   must (readStep f (-3) [] == -3 && readStep f (-3) [true,false] == -6 &&
     readStep f (-3) [false,true] == -7) "wrong accumulator clause"
@@ -323,13 +368,19 @@ public def main (args : List String) : IO Unit := do
   let basic ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
   let tuple ← source path "tuple.lem" "fe6161fbc2c10a93e14a6cc2fd88270fd491cd95a17d743cb746bbdd2df19ad3"
   let ls ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
+  let fn ← source path "function.lem" "9026f7685c436069388d85d325e280d1c2775232a58d98f9489994c383c787e0"
+  let str ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
+  let showFile ← source path "show.lem" "33a059ead933ce4e0b6e653d2f8e83737bf3bf9b6d385a7d94c5a7b67e14320c"
+  let originals := [boolFile, basic, fn, maybeFile, num, tuple, ls, str, showFile, w, m]
   let files ← IO.ofExcept ((bodyFiles boolFile basic maybeFile tuple num ls w).mapError toString)
-  IO.println s!"Parsed {w.decls.length} Word and {m.decls.length} Machine_word declarations"
+  IO.println s!"Parsed {originals.length} files with {w.decls.length} Word and {m.decls.length} Machine_word declarations"
   for b in [Clients.hol, .isabelle] do
     IO.ofExcept ((audit b w m num boolFile maybeFile).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
     IO.println s!"{repr b.target} checked BitSeq, 312 widths, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
-    IO.ofExcept ((checkConversions b.target w).mapError toString)
-    IO.println s!"{repr b.target} checked both recursive equations and ten signed conversions at six lengths"
+    IO.ofExcept ((checkLists b.target ls).mapError toString)
+    IO.println s!"{repr b.target} matched the typed bodies of seventeen List dependencies"
+    IO.ofExcept ((checkConversions b.target originals).mapError toString)
+    IO.println s!"{repr b.target} matched eleven Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"

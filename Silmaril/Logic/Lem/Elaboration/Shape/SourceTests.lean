@@ -113,6 +113,23 @@ private def observed := "val f : bool * bool * bool -> bool
 #guard run (installer.orElse (lambdas.orElse (watch 2))) observed == "wrong width"
 #guard run (installer.orElse (watch 3)) outer == "ok"
 
+-- A callback may reject a written empty list. The implicit suffix of
+-- a nonempty literal never passes through that callback.
+private def noEmpty : H where
+  expression _ _ _ _ _ _ _ _ e _ :=
+    if e.val matches .list [] then some (reject e.span "written nil") else none
+
+#guard run noEmpty "let z = [watched]" == "ok"
+#guard run noEmpty "let z = ([] : list bool)" == "written nil"
+#guard run {} "let xs = [source; (true,false,true)]" == "ok"
+#guard run {} "let xs = [source; (true,(false,true))]" != "ok"
+#guard run {} "let xs = [(true,false,true); (true,(false,true))]" != "ok"
+#guard run {} "let f x = let xs = [(x,x,x); (x,(x,x))] in true" != "ok"
+#guard run {} "let f x = [(x,x,x); (x,x,x)]" == "ok"
+#guard run {} "let xs = [[];[source]]" == "ok"
+#guard run {} "let xs = [[source];[]]" == "ok"
+#guard run {} "let xs = [[];[source];[(true,(false,true))]]" != "ok"
+
 private def lists : H where
   expressionKeys _ _ _ _ _ go ls Γ δ e hint :=
     match e with
@@ -126,7 +143,7 @@ private def lists : H where
 
 #guard run lists "let z = begin [watched; (true,false,true)] end" == "ok"
 #guard run lists "let z = begin [watched; (true,(false,true))] end" != "ok"
-#guard run lists "let unknown = source let z = begin [unknown; watched] end" == "list has no evidence"
+#guard run lists "let unknown = source let z = begin [unknown; watched] end" == "unknown or conflicting list element grouping"
 
 private abbrev unary : Datatype.Source.Profile := ⟨[.ty], ["a"], []⟩
 private def mixed : Datatype.Source.Profile := ⟨[.ty,.length,.ty], ["a","b"], ["n"]⟩

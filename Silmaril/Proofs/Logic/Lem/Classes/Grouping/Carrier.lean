@@ -10,7 +10,7 @@ open TupleShape (Valid lower nest)
 
 variable {n : Nat}
 
-private theorem marks_carrier {e : Surface.ExprNode} {a b : Ty n} (h : Marks e a b) :
+theorem marks_carrier {e : Surface.ExprNode} {a b : Ty n} (h : Marks e a b) :
     Valid b ∧ lower b = a := by
   refine @Marks.rec n (fun _ a b _ => Valid b ∧ lower b = a)
     (fun es a bs _ => ∃ x xs, bs = x :: xs ∧ es.length = bs.length ∧

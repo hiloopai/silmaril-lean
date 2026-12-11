@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Word.Bodies.Targets
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Source
 public import Silmaril.Logic.Lem.Standard.Carriers
 
 /-! # A datatype allocation and discriminating uses of the Word certificates -/
@@ -42,6 +42,36 @@ example (t) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (3 :
 
 example (t) (i : Int) : readSeq shapes t (writeSeq shapes t (option shapes .nat (some (0 : Nat))) i) = i := by
   erw [write_zero, read_write_unbounded]
+
+/-- The signed list reader is accepted for every HOL4 vocabulary. -/
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    let d := Operation.readList
+    (HOL4.kernelRoom V.ops).Sat (.mk (d.groundModel shapes .hol V (d.reference shapes)).toKernel)
+      (d.ground shapes .hol V).lower :=
+  (Operation.cross_target shapes .readList V shapes Operation.readList.algorithm).2
+    ((Operation.isabelle_candidate shapes .isabelle .readList _).2 rfl)
+
+private theorem not_identity : (id : BitSeq → BitSeq) ≠ Operation.invert.algorithm := by
+  intro h
+  have e : false = true := congrArg BitSeq.sign (congrFun h ⟨none, false, []⟩)
+  cases e
+
+/-- The same typed mutation that the replay rejects fails in sorted HOL. -/
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    let d := Operation.invert
+    ¬(HOL4.kernelRoom V.ops).Sat (.mk (d.groundModel shapes .hol V (d.view shapes id)).toKernel)
+      (d.ground shapes .hol V).lower := by
+  intro d h
+  have ok := (Operation.cross_target shapes .invert V shapes id).1 h
+  exact not_identity ((d.view shapes).injective ((d.isabelle_candidate shapes .isabelle _).1 ok))
+
+/-- A constant empty writer loses the accumulator even at remainder zero. -/
+example (t) : ¬(Recurrence.digits.isabelle shapes t).valid
+    (ToIsabelle.encodeTable (Recurrence.digits.candidate shapes t (fun _ _ => []))) := by
+  intro h
+  have e := (Recurrence.isabelle_candidate shapes t .digits _).mp h
+  have h₀ : ([] : List Bool) = [true] ++ BitSeq.digits 0 := congrFun (congrFun e [true]) (0 : Nat)
+  cases h₀
 
 end Examples
 end Silmaril.Logic.Lem.Library.Word.Bodies

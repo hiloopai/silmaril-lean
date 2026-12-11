@@ -24,9 +24,16 @@ Use it only when the grouping of every dictionary goal is recoverable. -/
 def clearUse {F : Fragment} {s : Scheme} {n : Nat} (u : Symbol F s) (σ : Fin s.arity → Ty n) : Bool :=
   u.needs.all fun p => Grouping.clear (σ p.param)
 
+/-- A formal product domain can itself collide after specialization,
+even if the individual dictionary parameter is just a binary pair.
+Abstract obligations use the supplied locals and select no factory. -/
+def clearCall {F : Fragment} {s : Scheme} {n : Nat} (u : Symbol F s) (σ : Fin s.arity → Ty n) : Bool :=
+  u.needs.isEmpty || (clearUse u σ &&
+    (Grouping.clear (s.body.subst σ) || u.needs.all (fun r => isParam (σ r.param))))
+
 def clearUses {F : Fragment} {n : Nat} :
     {d : Nat} → {Γ : Ctx n d} → {a : Ty n} → Term (source F) Γ a → Bool
-  | _, _, _, .global r => clearUse r.sym r.args
+  | _, _, _, .global r => clearCall r.sym r.args
   | _, _, _, .lam t => clearUses t
   | _, _, _, .app f x => clearUses f && clearUses x
   | _, _, _, _ => true
@@ -65,6 +72,9 @@ type before inserting dictionaries, including under local binders. -/
 def tryExpr (depth : Nat)
     (u : {u // Elaboration.Resolved (Link.view w (ctx.names w)) ns ls e.val u})
     (hint : Option (Ty ps.length)) : Check (Option (Checked w ctx ns ps ls Γ e)) := do
+  -- A compound term may also apply an ordinary grouped function.
+  -- Let the enclosing checker transmit its original domain to the child.
+  if !(e.val matches .ident _) && Elaboration.groupedGlobal u.val then return none
   let some ⟨rs, hr⟩ := load w ctx.factories | reject e.span "invalid class instance table"
   let a ← match hint with
     | some a => pure a
@@ -127,6 +137,15 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
         let r := go l.next x
         ⟨r.next, .var start, (l.type, Inference.Pattern.arrow r.type (.var start)) ::
           (l.equations ++ r.equations), l.hasOverload || r.hasOverload⟩
+      | .list xs =>
+        -- Share one fresh element variable across this literal. A rigid
+        -- element in either operand can constrain all the others.
+        let elem : Inference.Pattern ps.length := .var start
+        let init : Hints ps.length := ⟨start+1, .con .list (fun _ => elem), [], false⟩
+        xs.foldl (fun acc x =>
+          let h := go acc.next x
+          { acc with next := h.next, equations := (elem, h.type) :: h.equations ++ acc.equations,
+                     hasOverload := acc.hasOverload || h.hasOverload }) init
       | .binop a op b => go start ⟨e.span, Elaboration.operatorApp a op b⟩
       | .paren x | .block x => go start x
       | .typed _ t =>
@@ -149,11 +168,38 @@ def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ
     (fuel start : Nat) (e : Surface.Expr) : Hints ps.length :=
   hintsIn w ctx ns ps ls (fun i => Inference.Pattern.encode Inference.Pattern.rigid (Γ i)) fuel start e
 
+/-- An ordinary callee of a qualified argument must also agree with
+its grouping. Passing only the inferred Core type to the two children
+loses this condition when, for example, the argument is a triple. -/
+def DomainAgrees (δ : Elaboration.Shape.Locals Γ) (f x : Surface.ExprNode) (a : Ty ps.length) : Prop :=
+  let group := Elaboration.Shape.Grouping (Link.view w (ctx.names w)) ns ps ls Γ δ
+  TupleShape.clear a ∨ ∃ (k : TupleShape.Key a) (b : Ty ps.length), group x k.val ∧ group f (.arr k.val b)
+
+def checkDomain (fuel : Nat) (δ : Elaboration.Shape.Locals Γ) (f x : Surface.Expr) (a b : Ty ps.length) :
+    Check (PLift (DomainAgrees w ctx ns ps ls Γ δ f.val x.val a)) := do
+  if h : TupleShape.clear a then return ⟨.inl h⟩
+  let v := Link.view w (ctx.names w)
+  let read := Elaboration.Shape.readNode v ns ps ls Γ δ fuel
+  let some ⟨k, hk⟩ := read x.val a | reject x.span "unknown tuple grouping in mixed application"
+  if let some ⟨fn, hf⟩ := read f.val (.arr a b) then
+    match eq : fn.val with
+    | .arr d r =>
+      if same : d = k.val then
+        have head : Elaboration.Shape.Grouping v ns ps ls Γ δ f.val fn.val := hf
+        return ⟨.inr ⟨k, r, hk, same ▸ eq ▸ head⟩⟩
+      else reject x.span "conflicting tuple grouping in mixed application"
+    | _ => reject f.span "expected grouped arrow"
+  else
+    let some ⟨out, hf⟩ := Elaboration.Shape.spine v ns ps ls Γ δ read b fuel f.val [k.val]
+      | reject f.span "incompatible or unknown tuple grouping in mixed application"
+    return ⟨.inr ⟨k, out.val, hk, hf⟩⟩
+
 /-- Bidirectional hints for literals occurring on either side of an
 operator or under a nested application. Both original children must
 check at the resulting rigid types. -/
 def mixedApp (ctx : Context) (go : Elaboration.Recur w ns ps) (fuel : Nat) (f x : Surface.Expr)
-    (hint : Option (Ty ps.length)) : Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
+    (hint : Option (Ty ps.length)) (δ : Elaboration.Shape.Locals Γ := .empty Γ) :
+    Option (Check (Elaboration.Synth w ns ps ls Γ (.app f x))) := do
   let l := hints w ctx ns ps ls Γ fuel 1 f
   let r := hints w ctx ns ps ls Γ fuel l.next x
   guard (l.hasOverload || r.hasOverload)
@@ -165,6 +211,7 @@ def mixedApp (ctx : Context) (go : Elaboration.Recur w ns ps) (fuel : Nat) (f x 
   return do
     let head ← Elaboration.requireType f.span (.arr dom cod) (← go ls Γ f (some (.arr dom cod)))
     let arg ← Elaboration.requireType x.span dom (← go ls Γ x (some dom))
+    let _ ← checkDomain w ctx ns ps ls Γ fuel δ f x dom cod
     return ⟨cod, .app head.term arg.term, .app head.lowers arg.lowers⟩
 
 /-- Pass through mixed arguments checked by other adapters. The ordinary
@@ -172,7 +219,8 @@ application rule combines the resulting child proof with the overload. -/
 def expressionWith {policy : Elaboration.Rules} (hr : w.rules = some policy)
     (accept : ∀ (e : Surface.ExprNode) a t, Expression w ctx ns ps ls Γ e a t →
       policy.expression w.frame ns ps ls Γ e a t)
-    (go : Elaboration.Recur w ns ps) (fuel : Nat) (hint : Option (Ty ps.length)) :
+    (go : Elaboration.Recur w ns ps) (fuel : Nat) (hint : Option (Ty ps.length))
+    (δ : Elaboration.Shape.Locals Γ := .empty Γ) :
     Option (Check (Elaboration.Synth w ns ps ls Γ e.val)) :=
   let lookup := Elaboration.resolveExpr (Link.view w (ctx.names w)) ns fuel ls
   match lookup e with
@@ -184,7 +232,7 @@ def expressionWith {policy : Elaboration.Rules} (hr : w.rules = some policy)
       | .ok none =>
         match e with
         | ⟨span, .ident _⟩ => some (reject span "overload needs the source tuple grouping")
-        | ⟨_, .app f x⟩ => mixedApp w ns ps ls Γ ctx go fuel f x hint
+        | ⟨_, .app f x⟩ => mixedApp w ns ps ls Γ ctx go fuel f x hint δ
         | _ => none
     else none
   | none =>
@@ -194,7 +242,7 @@ def expressionWith {policy : Elaboration.Rules} (hr : w.rules = some policy)
         some (reject span "overloaded symbol is unavailable")
       else none
     | ⟨span, .app f x⟩ => do
-      if let some result := mixedApp w ns ps ls Γ ctx go fuel f x hint then return result
+      if let some result := mixedApp w ns ps ls Γ ctx go fuel f x hint δ then return result
       let u ← lookup f
       guard (usesOverload u.val)
       return do
@@ -204,6 +252,7 @@ def expressionWith {policy : Elaboration.Rules} (hr : w.rules = some policy)
         let ⟨ty, fn, hf⟩ ← checkExpr w ctx ns ps ls Γ f fuel u (some (.arr a b))
         if eq : ty = .arr a b then
           let head := eq ▸ Elaboration.Checked.adapt fn hr (accept _ _ _ hf)
+          let _ ← checkDomain w ctx ns ps ls Γ fuel δ f x a b
           return ⟨b, .app head.term arg, .app head.lowers ha⟩
         else reject span "unexpected overloaded head type"
     | _ => none

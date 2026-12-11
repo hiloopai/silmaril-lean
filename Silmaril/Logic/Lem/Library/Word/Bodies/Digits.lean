@@ -46,6 +46,7 @@ def digitModel (base : TypeModel) (f : Digits) : @Model (Scalar.types base) (sin
 reference satisfies precisely the source equation at all arguments. -/
 def digitCertificate : Primitives (naturalSite s t).world where
   frag := single ⟨0,digitsTy⟩
+  symbolEq := Single.symbolEq _
   names := digitNames
   fresh _ _ h := by rw [digitNames_eq h]; lem_rfl
   unique _ _ _ h g := (digitNames_eq h).trans (digitNames_eq g).symm
@@ -54,7 +55,7 @@ def digitCertificate : Primitives (naturalSite s t).world where
   correct := by rw [extract_eq]
   abstractModel := fun [_] a _ δ => (a.body.denote δ).point
 
-def withDigits := (naturalSite s t).batch digitNames (digitModel base (extract s t))
+def withDigits := (naturalSite s t).batch digitNames (digitModel base (extract s t)) (Single.symbolEq _)
 
 theorem withDigits_install : (withDigits s t).world = (naturalSite s t).world.install (digitCertificate s t) := rfl
 

@@ -1,12 +1,24 @@
 """Run the five complete import closures and positive tests on unmodified source slices."""
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
+
+
+def migration(lib):
+    """Shared input for Standard and the pinned compiler's two backends."""
+    lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
+    block = lines[:92] + lines[197:203] + [lines[i - 1] for i in (209, 229, 257)]
+    return [("pervasives_extra.lem",
+             "declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
+             "include import List Maybe Num List_extra\n"),
+            ("transform.lem", b"".join(block).decode()),
+            ("migration_client.lem", (HERE / "migration_client.lem").read_text())]
 
 
 def fixtures(lib):
@@ -97,15 +109,18 @@ let pos = show (10021 : integer)"""
 
     # The sole synthetic dependency is a facade re-exporting the actual
     # definitions that Transform uses. All aliases retain their original RHS.
-    trans = common + extra + [("pervasives_extra.lem", "include import List Maybe Num List_extra"),
-                              lines("transform", (1, 92), (198, 203), 209, 229, 257)]
-    client = """open import Transform
-let ys = Transform.List.append [true] [false]
-val pick : bool -> bool -> bool
-let pick b acc = if b then b else acc
-assert first : Transform.List.hd ys
-assert folded : Transform.List.fold_right pick ys false
-assert nested : match Some (Some true) with None -> false | Some None -> false | Some (Some b) -> b end"""
+    trans = common + extra + migration(lib)
+    client = """open import Transform Migration_client
+let ys = legacy_both [true] [false]
+val push : bool -> list bool -> list bool
+let push b acc = b :: acc
+let zs = legacy_folded push ys [true]
+assert first : legacy_first zs
+assert second : if legacy_first (legacy_rest zs) then false else true
+assert seed : legacy_first (legacy_rest (legacy_rest zs))
+assert nested : legacy_project false (legacy_present (legacy_present true))
+assert inner : legacy_project true (legacy_present legacy_absent)
+assert outer : legacy_project true legacy_absent"""
     yield "aliases", trans + [("probe.lem", client)], [], []
 
 
@@ -132,7 +147,24 @@ def verify(lib, dest):
             if expected is None:
                 continue
             negative = [["Probe", "lt"]] if name == "display" else []
+            claims = {"display": ("le", "lt"), "numeric": (),
+                      "aliases": ("first", "second", "seed", "nested", "inner", "outer")}
+            if sorted(data.get("probe", [])) != [["Probe", c] for c in sorted(claims[name])]:
+                raise SystemExit(f"missing or extra probe assertion in {name} ({t})")
             missing = [["Transform", n] for n in ("asr", "land", "lnot", "lor", "lsl", "lsr", "lxor", "tc")]
             if (data.get("bytes") != [list(b) for b in expected] or data["failed"] != negative
                     or (name == "aliases" and sorted(data["unavailable"]) != missing)):
                 raise SystemExit(f"unexpected Standard result for {name} ({t})")
+
+    # Use the certified full predicate interpretation from the Num tests
+    # without adding any logical evaluator to the executable profile.
+    client = dest / "migration.json"
+    client.write_text(json.dumps(migration(lib)))
+    src = Path("tests/lem/library/numbers/Logical.lean")
+    out = (dest / src).with_suffix(".olean")
+    out.parent.mkdir(parents=True)
+    run = ["lake", "env", "lean", "-DwarningAsError=true"]
+    subprocess.run([*run, "-o", out, src], check=True)
+    search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
+    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
+                   env=dict(os.environ, LEAN_PATH=search), check=True)
