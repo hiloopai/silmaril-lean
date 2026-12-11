@@ -64,12 +64,17 @@ variable {σ : Signature n m} {i : Fin m} (mode : Mode (σ i).arity) (dir : Bool
 
 abbrev Index := {j : Fin (σ i).arity // mode.input j = dir}
 
-def order : List (Index mode dir) :=
-  (List.finRange (σ i).arity).filterMap fun j =>
-    if h : mode.input j = dir then some ⟨j, h⟩ else none
+/-- Project the same ordered positions in a carrier or in source type keys. -/
+def indices {k} (v : Mode k) (dir : Bool) : List {j : Fin k // v.input j = dir} :=
+  (List.finRange k).filterMap fun j =>
+    if h : v.input j = dir then some ⟨j, h⟩ else none
 
-def types : Ctx n (order mode dir).length :=
-  fun j => (σ i).types ((order mode dir).get j).val
+def project {k} (v : Mode k) (dir : Bool) (ts : Ctx n k) : Ctx n (indices v dir).length :=
+  fun j => ts ((indices v dir).get j).val
+
+def order : List (Index mode dir) := indices mode dir
+
+def types : Ctx n (order mode dir).length := project mode dir (σ i).types
 
 def pack (xs : mode.Tuple T δ dir) : Env δ (types mode dir) :=
   fun j => let k := (order mode dir).get j; xs k.val k.property

@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Generated.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Keys.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Witness.Prepare
 public import Silmaril.Logic.Lem.Indreln.Source.Check
 public import Silmaril.Logic.Lem.Indreln.Generation.Predicate.Thms
@@ -22,16 +23,23 @@ open Elaboration (Scope World Key Entry Frame Publication Rules Primitives)
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules)
 
-/-- Every additional grouping in the publication comes from an
-original checker request, type derivation and grouped result. -/
-theorem publication_checkerKey {item} (h : item ∈ (publication s rs rules).schemeKeys) :
+/-- Additional groupings come from original checker or function
+requests on a typed relation header. -/
+theorem publication_schemeKey {item} (h : item ∈ (publication s rs rules).schemeKeys) :
+    (∃ r ∈ rs, ∃ k : CheckerKey s r, k.binding = item) ∨
+    (∃ r ∈ rs, ∃ j, ∃ k : FunctionKey s r j, k.binding = item) :=
+  Proofs.publication_schemeKey h
+
+/-- Specialization to groups that request no functions. -/
+theorem publication_checkerKey {item} (h : item ∈ (publication s rs rules).schemeKeys)
+    (no : ∀ r ∈ rs, r.functions = []) :
     ∃ r ∈ rs, ∃ k : CheckerKey s r, k.binding = item := by
-  obtain ⟨r, hr, hk⟩ := List.mem_filterMap.mp h
-  obtain ⟨k, _, eq⟩ := Option.map_eq_some_iff.mp hk
-  exact ⟨r, hr, k, eq⟩
+  rcases publication_schemeKey h with hc | ⟨r, hr, j, _⟩
+  · exact hc
+  · exact (j.cast (congrArg List.length (no r hr))).elim0
 
 /-- At an installed name both scopes retain the original promise, if
-present, and otherwise select exactly the published checker grouping. -/
+present, and otherwise select exactly the published grouping. -/
 theorem installed_slot {x : String} (d : Surface.DeclNode)
     (hx : x ∈ (publication s rs rules).values) :
     let p := publication s rs rules
