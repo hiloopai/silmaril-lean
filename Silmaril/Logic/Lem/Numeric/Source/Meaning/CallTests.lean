@@ -4,6 +4,8 @@ import Silmaril.Logic.Lem.Numeric.Source.Meaning.Read
 meta import Silmaril.Logic.Lem.Numeric.Source.Meaning.Read
 import Silmaril.Logic.Lem.Numeric.Source.Meaning.Calls
 meta import Silmaril.Logic.Lem.Numeric.Source.Meaning.Calls
+import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Linked
+meta import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Linked
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 meta import Lean.Util.CollectAxioms
@@ -32,6 +34,12 @@ private def mixed (target : Surface.Target) : Option (List Bool) := do
   let _ := Vector.types p.types
   let i := cast (congrArg (Component (Numeric.Adapter.rules target p.types) p.rules) p.vectors.symm) p.numericPart
   let o := Numeric.Adapter.operations i b.files.extension.rules_eq (b.files.extension.types_eq.trans p.vectors.symm)
+  let combine := fun ns => (Vectors.proposer (ps := []) o.vec.hom).sum (Instances.proposer w ns)
+  let some linked := Read.definition? b ["Use","x"] ⟨[], .bool⟩ _ _ (fun ns => (combine ns).step) 32 | none
+  let direct : Handler (Forms.sum (Closed []) (Instances (Instances.present w.frame) linked.ns []))
+      (Site.Value Fin.elim0) := Handler.sum (Vectors.value (ps := []) p.types Fin.elim0)
+    (Instances.value (ps := []) (ns := linked.ns) (Instances.interpretation (w := w.frame) (w.runtimeAt o.types)) Fin.elim0)
+  let result : Bool := linked.result.tree.denote (w.runtimeAt o.types) Fin.elim0 direct (fun i => i.elim0)
   let saved ← w.bodyAt ["Use","x"]
   if h : saved.scheme = ⟨0, .bool⟩ then
     let body : Elaboration.Body w.frag ⟨0, .bool⟩ := h ▸ saved.term
@@ -42,7 +50,7 @@ private def mixed (target : Surface.Target) : Option (List Bool) := do
         | _ => none
       let proposer := (Vectors.proposer (ps := []) o.vec.hom).sum (Instances.proposer w ns sizes)
       return (Read.read w ns _ _ proposer.step 32 [] Fin.elim0 rhs.val body).isSome
-    return [← read "x" (Instances.inferSizes w), ← read "y" (Instances.inferSizes w),
+    return [result, ← read "y" (Instances.inferSizes w),
       ← read "x" (fun _ _ _ => some (fun _ => 1)), ← read "x" (fun _ _ _ => some (fun _ => 0))]
   else none
 
