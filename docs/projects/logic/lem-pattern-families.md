@@ -87,6 +87,54 @@ sort conditions hold. A restricted proof cannot discharge the
 unrestricted rows in `hits_iff` or `target_iff`. Those sentences range
 over every assignment to all parameters, including phantom ones.
 
+## Account for every family in a linked batch
+
+Import [`Family.Whole.Thms`](../../../Silmaril/Logic/Lem/Directives/Family/Whole/Thms.lean)
+for [whole-source reconstruction](lem-coverage.md#typing-every-selected-source-site).
+The selected directive is an installation job. It names existing symbols
+and has **zero expression operands**.
+
+1. `adapter_iff` identifies exactly the successful returns of the family
+   component, even under a combined policy. By `covered_iff`, require
+   the original header check at the preceding lookup and scope, an empty
+   publication, and the identity extension. `installation` builds the
+   empty operand plan and `certificate` recovers the checked symbols.
+   By `bijective`, the step gives each admitted preceding interpretation
+   exactly one extension under any primitive policy.
+2. Prove `law t i` for each installation `i`. This requires
+   `(certificate i).Uniform` at the preceding runtime for **every**
+   ordinary substitution, pointed assignment and result type.
+   `Checked.obligations_iff` gives the equivalent test in a target
+   reduct. Besides the constructor rows it retains coverage when
+   promised, the default on misses, and injectivity when there is
+   no eliminator.
+3. For a build with `w.rules = some (Family.rules t)`, use
+   `ready_iff` and `Reconstruction.Whole.build_ready_iff` to construct
+   a matching tree of the original files. With a model-expansive
+   equation compiler, `batch_iff` equates existence of that tree with
+   existence of one target model solving the definitions and all family
+   obligations with the designated primitive table. `goals_iff` then
+   identifies truth of all emitted goals in **any** such solution with
+   truth of the original claim trees over all their parameters and locals.
+   Proving the claims is a separate step.
+
+In a mixed development use `Reconstruction.Whole.Contract.union` for
+different kinds of jobs. `law_iff` works at an individual family site.
+`joint_iff` works with arbitrary other jobs but requires this contract
+for every scheduled `pattern_match`. The specialized String, Transform
+and Set adapters publish a registration marker and need their own
+contracts. A solver for the generic declaration does not certify those
+publications or the lowering of pattern expressions.
+
+If the primitive inputs can vary, use `inputs_iff` with **one** table
+`I`, including its type carriers. Existence of an admitted target
+expansion realizing all scheduled families is equivalent to permission
+for `I` and all their laws in the respective reducts of
+`Standard.VerifiedTargets.restore b.files.extension I`. For a single
+site and a given preceding interpretation, `site_expansion_iff`
+requires reachability and realization there. `site_iff` tests all
+reachable interpretations and by itself gives no existence guarantee.
+
 ## Using a member in a pattern
 
 `Checked.tag_iff` recognizes the member's image. `select_hit` returns
@@ -113,6 +161,13 @@ each of the three mathematical compilers. An operation that always
 chooses the first branch passes its constructor equations and fails
 the default law.
 
+The [whole-source regression](../../../Silmaril/Logic/Lem/Directives/Family/Whole/Tests.lean)
+uses those same files and proves the original goal in a matching tree.
+Changing only the imported conditional and recomputing the definitions
+yields a solution of all defining and constructor equations that fails
+on a miss. A separate exhaustive singleton declaration over `bool`
+type-checks but cannot cover both Boolean values in **any** model.
+
 The [nominal regression](../../../Silmaril/Logic/Lem/Directives/Family/NominalTests.lean)
 checks the original polymorphic tree declaration and its nullary and
 two-field members under both standard profiles. This is a typing test.
@@ -127,5 +182,5 @@ gives no general assurance for the printer or its choice of a case
 function. Use [native readback](lem-emitted.md) for artifact claims.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Lem.Directives.Family.Tests +Silmaril.Logic.Lem.Directives.Family.NominalTests"
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Directives.Family.Whole.Tests +Silmaril.Logic.Lem.Directives.Family.NominalTests"
 ```
