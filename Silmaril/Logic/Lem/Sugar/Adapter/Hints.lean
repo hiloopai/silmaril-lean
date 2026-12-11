@@ -290,6 +290,19 @@ def consHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
   guard (TupleShape.clear ty)
   return ty
 
+/-- Guide an unannotated function from fields in its own lexical scope.
+Require a whole arrow with no unresolved variables or ambiguous products.
+The recursive checker validates all original patterns and operands. -/
+def fieldArrow (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) (records? : Option RecordHints) : Option (Ty ps.length) := do
+  let .lambda qs _ := src.val | none
+  guard (records?.isSome && qs.any (fun q => Elaboration.simple q matches some (_, none)))
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1, records?} src (some (.var 0))
+  guard acc.usedField
+  let a ← determined ((← Inference.solve acc.equations) 0)
+  guard (TupleShape.clear a)
+  return a
+
 /-- For a local collection or record literal, infer a whole monotype from its uses. Slot
 zero belongs to the outer let. The initializer sees only the old scope. -/
 def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)

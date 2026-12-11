@@ -2,9 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
-public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
+public import Silmaril.Logic.Lem.Elaboration.Shape.Demand
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
-public import Silmaril.Logic.Lem.Pattern.Expression.Source
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Family
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
@@ -77,16 +76,6 @@ def project {w ns ps p item} (keys : Pattern.Linker.Keys.Hints w ns ps p (some i
         (project keys xs (s.push x k.val h)).map fun v => ⟨v.val, .cons h k.property v.property⟩
       else none
 
-/-- A local shadows a constructor. A bare constructor with an arrow
-scheme also binds a variable. A nullary constructor binds nothing. -/
-def armBinder (w : World) (ns : Namespace) (ls : List String) (x : Surface.Name) : Bool :=
-  ls.contains x.val || match ns.constructorAt [x.val] with
-    | none => true
-    | some k => (w.lookup k).any fun v => v.1.body matches .arr ..
-
-def armNames (w : World) (ns : Namespace) (ls : List String) (p : Surface.Pattern) :=
-  (Pattern.Expression.namesWith (armBinder w ns ls) p).reverse
-
 /-- One independently projected scope per original arm, all starting
 from the same outer locals and input grouping. -/
 def ArmScopes (w : World) (ns : Namespace) (ps : List String)
@@ -95,10 +84,6 @@ def ArmScopes (w : World) (ns : Namespace) (ps : List String)
   0 < rows.length ∧ TupleShape.Valid item ∧ ∀ i,
     let p := (rows.get i).1
     Projected w ns ps p item (armNames w ns outer.names p) outer (scopes i)
-
-/-- Resolve the local binding in the incoming namespace. -/
-def localRow (ns : Namespace) :=
-  Pattern.Expression.localBindingWith (fun p => (ns.constructorAt (components p)).isSome)
 
 def collection {n} (isList : Bool) (a : Ty n) : Ty n :=
   if isList then .list a else Sugar.Sets.ty a
@@ -875,7 +860,8 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let given := hint.bind fun x =>
         match x.val with | .arr u v => some (u, v) | _ => none
       let item ← given.bind (fun x => keyAt b x.1) <|> recover b <|>
-        rows.findSome? fun (p, rhs) => armDomain ns ps fuel b p <|> matchedDomain ns ps fuel b p rhs
+        (rows.findSome? fun (p, rhs) => armDomain ns ps fuel b p <|> matchedDomain ns ps fuel b p rhs) <|>
+        Demand.domain w ns ps ls δ fuel b rows
       let result ← readArms w ns ps ⟨ls, Γ, δ⟩ fuel item rows r (given.bind fun x => keyAt r x.2)
         fun s e => readExpected w ns ps s.names s.ctx s.keys fuel e r
       pack a (.arr item.val result.val.val) (by

@@ -248,7 +248,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
 
 # Retain the alias and include in a separate file. Compare the accepted
 # programs by execution and each incompatible grouping by type checking.
-for suite in inferred members; do
+for suite in inferred members lexical; do
   mkdir "$work/$suite"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternKeys.lean "--$suite" "$work/$suite"
   (
@@ -256,6 +256,15 @@ for suite in inferred members; do
     export LEMLIB="$lem/library"
     "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all start.lem bridge.lem use.lem
     test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
+    if [[ $suite == lexical ]]; then
+      "$lem/bin/lem" -wl ign start.lem pick.lem
+      sed 's/open import Start/open import Mixed/' pick.lem > bad.lem
+      if "$lem/bin/lem" -wl ign mixed.lem bad.lem >diagnostic 2>&1; then
+        echo "Lem unexpectedly accepted conflicting projected domains" >&2
+        exit 1
+      fi
+      grep -q 'Type error: type mismatch' diagnostic
+    fi
     ocamlc -o compare start.ml bridge.ml use.ml useAuxiliary.ml
     ./compare >results
     awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected

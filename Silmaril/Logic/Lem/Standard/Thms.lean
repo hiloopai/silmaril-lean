@@ -247,6 +247,15 @@ theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collec
       d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame :=
   Proofs.collection d job key
 
+/-- Recover an ordinary datatype rule on either declaration channel in a combined policy. -/
+theorem Prepared.datatypeDecl (a : Prepared t) {w s l ds pub v}
+    (h : a.rules.declaration w s ⟨l, .types ds⟩ pub v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .types ds⟩ pub v cs)
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c)
+    (localWord : s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) :
+    Datatype.Adapter.Declaration a.groups w s ⟨l, .types ds⟩ pub v :=
+  Proofs.datatypeDecl a h localType localWord
+
 /-- Except for the special Num and Machine_word opaque heads, every source group allocates
 its declared types and exports its constructors. The tail extension transports
 the equations to the final runtime, including all sizes of a family. -/

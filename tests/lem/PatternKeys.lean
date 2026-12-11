@@ -21,6 +21,15 @@ private def paired (dir : String) (ok : Bool) (producer bridge : String)
 
 public def main : List String → IO Unit
   | ["--client"] => IO.println (values ++ "\n" ++ accepted)
+  | ["--lexical", dir] => do
+    paired dir Results.Tests.Lexical.passes
+      Results.Tests.Lexical.producer Results.Tests.Lexical.bridge Results.Tests.Lexical.probes
+    let path := System.FilePath.mk dir
+    for (text, i) in Results.Tests.Lexical.conflicting.zipIdx do
+      IO.FS.writeFile (path / s!"conflictUse{i}.lem") ("open import Start\n" ++ text)
+    IO.FS.writeFile (path / "pick.lem") Results.Tests.Lexical.pick
+    IO.FS.writeFile (path / "mixed.lem") Results.Tests.Lexical.mixed
+  | "--lexical" :: _ => throw (IO.userError "expected --lexical DIRECTORY")
   | ["--conflicts", dir] => do
     for (src, i) in conflicts.zipIdx do
       IO.FS.writeFile (System.FilePath.mk dir / s!"conflictKeys{i}.lem") (values ++ "\n" ++ src)

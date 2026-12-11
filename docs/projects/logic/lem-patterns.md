@@ -1045,6 +1045,61 @@ These are laws about the source keys used by the linker. They do
 not establish principality of grouped types. An expression for which
 the reader cannot recover a key can still need a signature.
 
+#### Bare parameters used as arguments
+
+In the pinned [Cmm model](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L301-L320),
+both arms of a local match pass `X` to `setgen`. Each constructor's
+payload gives that function a domain of `complete_execution`, a triple.
+The two functions return different set types. Only their domains need
+to agree. Here is a smaller source example.
+
+```lem
+val pick : (bool * bool * bool) -> bool
+let pick (_,b,_) = b
+let relay x = pick x
+```
+
+An importing file can apply `relay` to `(false,true,false)`. It cannot
+apply it to `(false,(true,false))`. The original argument grouping
+also matters if the result of the call is discarded.
+
+When the parameter syntax and an immediate match leave a domain
+undetermined, [Shape.Demand](../../../Silmaril/Logic/Lem/Elaboration/Shape/Demand.lean)
+looks for direct applications to the bound name. It uses monomorphic
+visible schemes and projected local keys. It checks each branch in
+its own scope. A new binding of the parameter cuts off the search in
+that scope. A new callee hides the old callee even if its key is unknown.
+A nonrecursive let initializer uses the preceding scope.
+
+The search supplies a candidate. `Shape.readExpected` constructs the
+original function grouping, including the scopes and results of its
+rows. For an unsigned carrier proposal, `checkBodyGroup` checks the
+original body at the same scheme key that `Shape.exportKey` retains.
+The proposer supplies no grouping. In particular a Boolean result
+alone says nothing about the grouping of a call's argument.
+
+The [checking laws](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+separate these two checks.
+
+- `Keys.demand_origin` requires a projection from this very pattern
+  for each new name. `Keys.demand_iff` requires at least one use and
+  agreement of every collected key at the given carrier.
+- `Keys.local_argument` applies to successful ordinary argument
+  checking through `synthGroup` with **any** hook, a bare name found
+  in the locals, and an ambiguously grouped carrier. It recovers the
+  actual local key and an independent grouped arrow for the callee.
+  `Keys.local_call` identifies both local slots when the callee is
+  also a bare local. Its domain must equal the operand key, even
+  when different keys have the same lowering.
+
+Demand search is bounded. It does not infer a polymorphic callee's
+type arguments or search inside quantifiers, comprehensions or
+`do` blocks. In those cases a different use, an annotation or a
+signature can supply the key. The ordinary checker still checks the
+body. The [regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
+include a kernel proof of `relay`'s projection, two conflicting
+arms, a shadowed parameter and a shadowed callee.
+
 ## What is proved
 
 [Relations and compiler](../../../Silmaril/Logic/Lem/Pattern/Defs.lean) ·

@@ -727,9 +727,38 @@ injective encoding of the three tags sending LT to that constructor.
 checked installation job, with finiteness required for Isabelle.
 Under the comparator and tag hypotheses, `Checked.isabelle_candidates`
 substitutes any two lists admitted by the native choice rule.
-The checker leaves the list function explicit. The [kernel tests][ordered-tests]
-evaluate the linked consumer on the empty set and a singleton and
-reject a well-typed operand swap. The [import tests][ordered-examples]
+[Lex.check?][ordered-lex] checks the complete stored
+[List.lexicographicCompareBy][lex-rows] fold, including the recursive
+arguments and the nominal tests. Pass it the result of
+`Standard.VerifiedTargets.Emitted.Order.inputs?` for Standard or
+`Lex.holInputs?` for the opt-in HOL4 policy. The latter recovers
+the installed variant through `Prepared.datatypeDecl`, which retains
+the exclusions for scalar and machine-word declarations.
+
+In a world with rules enabled, `Lex.Checked.run` identifies the result
+on every pair of lists with `List.compareLex` via the original
+three-constructor equivalence `Lex.labels`. No order law is needed.
+`compatible_iff` shows that agreement on all lists is equivalent to
+pointwise agreement of the actual element comparator. Singletons
+witness necessity. `occurrence` and `atSet` cover arbitrary type
+substitutions of the canonical symbols, including under further binders.
+
+With a checked consumer and ordered import job, `Lex.Checked.hol`
+uses the actual arbitrary function. `hol_empty` refutes equality
+detection on every distinct pair for the empty choice. Under
+`Std.LawfulEqCmp`, `hol_eq` characterizes ties by equality of the
+two chosen lists. `hol_enumerates` needs valid enumerations only at
+those two operands. `hol_finite` and `isabelle_eq` give equality
+detection for two finite sets in the corresponding interpretations.
+`candidates` also needs `Std.TransCmp` to identify the native
+Isabelle choice. The original Set files contain no direct
+`setCompareBy` claim. These equations alone do not discharge
+ordinary `toOrderedList` assertions.
+
+The [kernel tests][ordered-tests] exercise shared-prefix comparisons
+and the linked consumer on the empty set and a singleton. Mutations
+check an operand swap, a changed continuation, a wrong constructor
+result and a reordered datatype. The [import tests][ordered-examples]
 also check both saved import bodies and the answer `[1,2,6]`.
 
 The [native replay][ordered-replay] checks the same source and
@@ -754,6 +783,8 @@ python3 -B tests/lem/library/collections/ordered.py /path/to/lem isa --word-lib 
 [isa-ordered]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L722-L723
 [ord-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L132-L140
 [ordered-finite]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Thms.lean
+[ordered-lex]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Lex/Thms.lean
+[lex-rows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L113-L130
 [ordered-consumer]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Consumer/Defs.lean
 [ordered-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Consumer/Tests.lean
 [ordered-examples]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Tests.lean

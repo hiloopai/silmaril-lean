@@ -36,6 +36,15 @@ theorem Introduction.mapped (g : Introduction k.group anchor B thy us old p S)
     Agrees (Mapping.link p w B g.target) (w.runtime.reduct (Mapping.forget p w B g.target)) N :=
   Proofs.Logic.HOL4.FromLem.Datatype.Generated.mapped E size g N a
 
+/-- Conversely, agreement on the linked constructor declarations
+recovers every implementation clause, including nullary constructors. -/
+theorem Introduction.implements (g : Introduction k.group anchor B thy us old p S)
+    (E : Exported w k) (size : k.header.lengths = 0) (N : Model g.target)
+    (a : letI := w.types
+      Agrees (Mapping.link p w B g.target) (w.runtime.reduct (Mapping.forget p w B g.target)) N) :
+    ∀ σ, Implements g.bindings E.layout N σ :=
+  Proofs.Logic.HOL4.FromLem.Datatype.Generated.implements E size g N a
+
 namespace Published
 
 variable {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss}

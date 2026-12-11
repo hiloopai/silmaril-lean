@@ -64,6 +64,15 @@ theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}
       (Inference.Pattern.scheme (a.subst s.subst)).body.subst args :=
   Proofs.specialize s a args
 
+/-- For ordinary and mixed pattern proposals alike, the exported
+scheme admits exactly the interpretations of unifiers of the collected
+equations. This statement does not assert coverage or instance availability. -/
+theorem Table.generalize_instances {t : Table w ns 0 rows} {extra : Equations 0}
+    {u : TypeExpr 0} {sig : Scheme} (ok : t.generalize extra u = some sig) {m : Nat} (a : Ty m) :
+    (∃ args, sig.body.subst args = a) ↔
+      ∃ μ ρ, Inference.Solves μ (extra ++ t.equations) ∧ Inference.Pattern.decode Fin.elim0 ρ (u.subst μ) = a :=
+  Proofs.generalize_instances ok a
+
 /-- Destructuring a local value and matching it in one arm give the
 same constraints, fresh-variable interval and failure behavior. -/
 theorem constrainMixed_letIn {obs : @Observations w.types}
