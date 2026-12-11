@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
+public import Silmaril.Logic.Lem.Datatype.Indexed.Schema
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
 /-! # Datatype carriers prepared before file linking -/
@@ -25,6 +26,7 @@ deriving instance DecidableEq for Layout
 deriving instance DecidableEq for Body
 deriving instance DecidableEq for Group
 deriving instance DecidableEq for Schema
+deriving instance DecidableEq for Indexed.Schema
 
 def schema {path E ds} (b : Source.Batch path E ds) : Schema := ⟨_, b.group⟩
 
@@ -44,10 +46,25 @@ structure Prepared where
   families : List Family
   realizes : ∀ g ∈ families, g.schema.group.Realizes types
   covers : ∀ g ∈ families, g.schema.protectedHeads ⊆ ledger.heads
+  indexed : List Indexed.Family
+  realizesIndexed : ∀ g ∈ indexed, g.schema.labels.Realizes types
+  coversIndexed : ∀ g ∈ indexed, g.schema.protectedHeads ⊆ ledger.heads
 
 def Prepared.empty (I : TypeModel) (E : Source.Env := .initial)
     (builtins : List TypeCtor := scalarTypes) : Prepared :=
-  ⟨I, builtins, E, [], by simp, by simp⟩
+  ⟨I, builtins, E, [], by simp, by simp, [], by simp, by simp⟩
+
+/-- Clients can add new interpretations before startup, provided all
+previously protected interpretations stay the same. -/
+def Prepared.rebase (P : Prepared) (D : TypeModel) (same : Agrees P.ledger.heads D P.types) : Prepared :=
+  { P with
+    types := D
+    realizes := fun g mem =>
+      (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
+        (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩))))
+    realizesIndexed := fun g mem =>
+      (P.realizesIndexed g mem).congr (fun c hc => same c (P.coversIndexed g mem (List.mem_append_right _ hc)))
+        (fun i => same _ (P.coversIndexed g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
 
 /-- The realization witness is propositional. The whole schema determines
 which group the operator belongs to. -/

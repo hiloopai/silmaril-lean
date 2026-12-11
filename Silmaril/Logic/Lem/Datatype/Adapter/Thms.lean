@@ -11,15 +11,6 @@ namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 variable (P : Prepared)
 
-/-- Clients can add new interpretations before startup, provided all
-previously protected interpretations stay the same. -/
-@[expose] def Prepared.rebase (D : TypeModel) (same : Agrees P.ledger.heads D P.types) : Prepared :=
-  { P with
-    types := D
-    realizes := fun g mem =>
-      (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
-        (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
-
 /-- A use of an installed type specializes the original body by
 simultaneous substitution in its separate numeric and ordinary slots. -/
 theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}

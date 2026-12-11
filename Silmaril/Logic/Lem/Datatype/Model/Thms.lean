@@ -17,17 +17,27 @@ theorem Header.values_eq {I J : TypeModel} (e : Agrees H.old I J)
     (ν : Sizes H.lengths) (δ : TyEnv H.params) : H.values I ν δ = H.values J ν δ :=
   funext fun a => congrArg HOL.Pointed.carrier (a.val.denote_eq e ν δ a.property)
 
+theorem bindHeads_at {k} (I : TypeModel) (cs : Fin k → TypeCtor) (meaning : ∀ i, (cs i).Meaning)
+    (distinct : Function.Injective cs) (i : Fin k) :
+    (bindHeads I cs meaning).interpret (cs i) = meaning i :=
+  Proofs.bindHeads_at I cs meaning distinct i
+
+theorem bindHeads_other {k} (I : TypeModel) (cs : Fin k → TypeCtor) (meaning : ∀ i, (cs i).Meaning)
+    (c : TypeCtor) (fresh : ∀ i, cs i ≠ c) :
+    (bindHeads I cs meaning).interpret c = I.interpret c :=
+  Proofs.bindHeads_other I cs meaning c fresh
+
 namespace Group
 
 variable (ok : G.Checked) (I : TypeModel)
 
 theorem Checked.install_at (i : H.Index) :
     (ok.install I).interpret (H.head i) = ok.meaning I i :=
-  Proofs.install_at ok I i
+  bindHeads_at I H.head (ok.meaning I) (fun {_ _} => ok.distinct _ _) i
 
 theorem Checked.install_other (c : TypeCtor) (fresh : ∀ i, H.head i ≠ c) :
     (ok.install I).interpret c = I.interpret c :=
-  Proofs.install_other ok I c fresh
+  bindHeads_other I H.head (ok.meaning I) c fresh
 
 theorem Checked.agrees : Agrees H.old (ok.install I) I :=
   fun c hc => ok.install_other I c fun i e => ok.fresh i (e ▸ hc)
@@ -48,6 +58,11 @@ theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
     Nonempty (G.Seed s) ↔ Nonempty (G.Tree (H.values I ν δ) s) :=
   ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.erase ν)).point)),
     Nonempty.map (Tree.map (fun _ _ => ()))⟩
+
+/-- Witness search depends on field shapes, independently of head arities. -/
+theorem pool_iff :
+    (∀ i, (G.pool H.names.length i).isSome) ↔ ∀ i, Nonempty (G.Seed (.member i)) :=
+  ⟨fun h i => ⟨(G.pool H.names.length i).get (h i)⟩, Proofs.complete⟩
 
 /-- At most one round per member suffices, even for mutual dependencies. -/
 theorem check_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) :

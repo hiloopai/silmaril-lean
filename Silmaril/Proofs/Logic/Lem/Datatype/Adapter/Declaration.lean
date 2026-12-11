@@ -32,7 +32,7 @@ theorem binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
       (List.mem_map.mpr ⟨d, mem, rfl⟩)
   refine ⟨e, found, bound, ?_, ?_⟩ <;>
     simp only [Scope.install, Scope.publish, Namespace.typeBindingAt, Namespace.overlay,
-      Namespace.symbols, publication, List.lookup_append] at * <;> simp [pub]
+      Namespace.symbols, publication, typePublication, List.lookup_append] at * <;> simp [pub]
 
 theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
     (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (h : G.Realizes w.types)
@@ -72,5 +72,28 @@ theorem exports (w : World) {H : Header} {G : Group H} (ks fs : List Key)
     exact exposes w ks fresh h i c x name ok fs
   · rw [ite_eq_right sized] at ok ⊢
     exact exposesFamily w ks fs fresh free h i c x name ok
+
+theorem mixedExports (w : World) {H : Header} {G : Group H} {heads : H.Index → TypeCtor}
+    {L : Indexed.Labels G heads} (ks fs : List Key)
+    (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (free : ∀ k ∈ fs, (w.familyAt k).isNone)
+    (h : L.Realizes w.types) (i : H.Index) (c : G.Tag i) (x : String)
+    (name : (G.body i).constructorName c = some x)
+    (ok : Presents (if (heads i).numArity = 0 then ks else fs) G i c) :
+    Mixed.Exports (w.install (Mixed.primitives L ks fs w fresh h)).frame h i c x := by
+  let k := H.modulePath ++ [x]
+  let p := Mixed.primitives L ks fs w fresh h
+  let _ := w.types
+  let f : Pattern.Includes (w.install p).runtime h.model := ⟨(Mixed.keyed L k).comp Hom.right, rfl⟩
+  refine ⟨f, ?_⟩
+  simp only [Presents, name] at ok
+  split <;> rename_i e
+  · rw [ite_eq_left e] at ok
+    simp only [World.frame, World.install, World.batch, Mixed.primitives, Mixed.names, ok.1, ok.2, ↓reduceIte]
+    rfl
+  · rw [ite_eq_right e] at ok
+    have found : p.families.lookup k = some ((L.ctorFamily i c).map (Mixed.keyed L k)) := by
+      apply publish_lookup _ ok.1
+      simp [k, ok.2]; rfl
+    exact World.install_family p (Option.isNone_iff_eq_none.mp (free k ok.1)) found
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Proofs
