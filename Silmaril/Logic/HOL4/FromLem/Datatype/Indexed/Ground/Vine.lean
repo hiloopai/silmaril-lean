@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Linked.Client
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Thms
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
 public import Silmaril.Logic.HOL4.FromLem.Names.Pin
@@ -197,5 +198,62 @@ theorem kernel :
   obtain ⟨O, B, hv, hk, N, std, all⟩ := interpretable
   exact ⟨O, B, hv, hk, N, fun a τ =>
     kernel_iff original exports checked _ _ same N std Fin.elim0 (all _) a τ⟩
+
+namespace Named
+
+/-! Treat the three client names as observations in the common type
+vocabulary. The order of the signature inclusions is independent of
+the order in which Lem defines the functions. -/
+
+abbrev world := specialized.development.world
+
+def key (x : String) : QName := ⟨"client", x⟩
+
+def plan : Mapping.Plan :=
+  ⟨["bud", "read", "fallen"].map fun x => ⟨["Client", x], key x, .generated⟩, by decide⟩
+
+def parent {O : TypeOps} (L : Library O) : Signature O :=
+  let a := ty L after.arg
+  let x : FreshName (.empty O) := ⟨key "bud", by decide, rfl⟩
+  let y : FreshName (x.declare (.ground (.arr .bool a))) := ⟨key "read", by decide, rfl⟩
+  let z : FreshName (y.declare (.ground (.arr a .bool))) := ⟨key "fallen", by decide, rfl⟩
+  z.declare (.ground a)
+
+abbrev library := (pins B hv hk).library
+
+/-- Check the two actual linked terms, retaining certificates of erasure. -/
+def positive := (Mapping.checkClaim plan (library B hv hk) (parent (library B hv hk))
+  specialized.development hit.claim).get (by lem_rfl)
+
+def negative := (Mapping.checkClaim plan (library B hv hk) (parent (library B hv hk))
+  specialized.development miss.claim).get (by lem_rfl)
+
+def group := (Generated.published? specialized (schema checked) (library B hv hk)
+  "vine" [] routes (parent (library B hv hk))).get (by lem_rfl)
+
+attribute [local irreducible] group positive negative
+
+def sentence {O : TypeOps} {L : Library O} {c : Elaboration.Claim world}
+    (u : Mapping.Annotated plan L (parent L) c.term) : Sentence (parent L) :=
+  (closed (Mapping.link plan world L (parent L)) u.val).subst Fin.elim0
+
+/-- Both judgments about the qualified client names in the sorted kernel. -/
+theorem outcomes (N : Model (group B hv hk).intro.target) (ok : (group B hv hk).Joint plan N) :
+    (kernelRoom _).Sat (.mk N.toKernel) (sentence (positive B hv hk)).lower ∧
+    ¬(kernelRoom _).Sat (.mk N.toKernel) (sentence (negative B hv hk)).lower := by
+  have h := (group B hv hk).client_iff plan N ok.standard (positive B hv hk) (ok.observations.uses _ _)
+  have m := (group B hv hk).client_iff plan N ok.standard (negative B hv hk) (ok.observations.uses _ _)
+  exact ⟨h.mpr hit_holds, fun t => Bool.false_ne_true (miss_false.symm.trans (m.mp t))⟩
+
+/-- Both named assertions and every constructor sentence can use this
+one interpretation. The hypothesis of `outcomes` is inhabited. -/
+theorem interpretable :
+    ∃ (O : TypeOps) (B : Library O) (hv : O v = none) (hk : O k = none),
+      ∃ N : Model (group B hv hk).intro.target, (group B hv hk).Joint plan N := by
+  obtain ⟨O, B, sep, _, free⟩ := exists_library_fresh 0
+  let hv := free v (by decide); let hk := free k (by decide)
+  exact ⟨O, B, hv, hk, (group B hv hk).withClient plan ((pins B hv hk).separated ((vp B hv).separated sep))⟩
+
+end Named
 
 end Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine
