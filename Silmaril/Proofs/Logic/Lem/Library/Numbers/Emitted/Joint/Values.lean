@@ -131,8 +131,8 @@ end
 
 variable {t ss} {d : Standard.Linked t ss} {b : Reals.Inputs d} {ps : List Row} {k : Elaboration.Key}
 
-private theorem member {ks} (h : List.Forall₂ (Compared d) ks ps) (hk : k ∈ ks) :
-    ∃ p ∈ ps, Compared d k p := by
+private theorem member {α β : Type} {R : α → β → Prop} {ks : List α} {ps : List β} {k}
+    (h : List.Forall₂ R ks ps) (hk : k ∈ ks) : ∃ p ∈ ps, R k p := by
   induction h with
   | nil => cases hk
   | cons p _ ih =>
@@ -141,13 +141,46 @@ private theorem member {ks} (h : List.Forall₂ (Compared d) ks ps) (hk : k ∈ 
     · obtain ⟨q,hq,e⟩ := ih h
       exact ⟨q,List.mem_cons_of_mem _ hq,e⟩
 
+public theorem check_ordered (ok : check d b ps) :
+    (Batch.keys d Batch.numerical).Nodup ∧ List.Forall₂ (Compared d) (Batch.keys d Batch.numerical) ps := by
+  obtain ⟨nd,v⟩ := Bool.and_eq_true_iff.mp ok
+  exact ⟨of_decide_eq_true nd,((compareRows d b _ ps).get v).down⟩
+
+public theorem check_named {p} (ok : check d b ps) (hit : p ∈ ps) :
+    ∃ k ∈ Batch.keys d Batch.numerical, ∃ q : Shallow.NamedClaim d.development k,
+      Compared d k p ∧ p.value? (t == .isabelle) .bool = some (original q.claim) := by
+  obtain ⟨k,hk,o⟩ := member (R := fun p k => Compared d k p) (check_ordered ok).2.flip hit
+  obtain ⟨q,h⟩ := source o
+  rw [Elaboration.Claim.run_origin] at h
+  exact ⟨k,hk,q,o,h⟩
+
+private theorem reads_label {xs c} (x : Paired d c xs) : xs[3]? = some c.label := by
+  have h := ((Subject.claim x.named).fields x.read).1
+  unfold Subject.header at h
+  cases e : d.prepared.rules.target <;> simp only [e, Claim.key] at h <;> try contradiction
+  all_goals
+    obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
+    have l := congrArg (fun ys : Fields => ys[3]?) (Option.some.inj h).symm
+    simpa using l
+
+public theorem check_projection {xs c} (ok : check d b ps)
+    (hit : Row.mk .projection xs ∈ ps) (label : xs[3]? = some c.label) :
+    Nonempty (Paired d c xs) := by
+  obtain ⟨_,_,_,h,_⟩ := check_named ok hit
+  cases h with
+  | @projection j _ x =>
+    have e : j.label = c.label := Option.some.inj ((reads_label x).symm.trans label)
+    have same : j = c := by cases j <;> cases c <;> simp_all [Claim.label]
+    subst j
+    exact ⟨x⟩
+
 public theorem covers (ok : check d b ps) {q : Elaboration.Claim d.development.world}
     (hq : q ∈ d.development.claims) (num : Batch.numerical q.key) :
     d.development.claim? q.key = some q ∧ ∃ p ∈ ps, Compared d q.key p := by
-  obtain ⟨nd,v⟩ := Bool.and_eq_true_iff.mp ok
+  obtain ⟨nd,h⟩ := check_ordered ok
   have keys : q.key ∈ Batch.keys d Batch.numerical :=
     List.mem_filter.mpr ⟨List.mem_map_of_mem hq,num⟩
-  exact ⟨Batch.lookup_unique (of_decide_eq_true nd) hq num,
-    member ((compareRows d b _ ps).get v).down keys⟩
+  exact ⟨Batch.lookup_unique nd hq num,member h keys⟩
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Proofs
