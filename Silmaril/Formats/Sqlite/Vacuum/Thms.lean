@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Defs
 public import Silmaril.Formats.Sqlite.Vacuum.WholePlan.Thms
+public import Silmaril.Formats.Sqlite.Vacuum.CatalogRowid.Thms
 public import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Thms
 import Silmaril.Proofs.Formats.Sqlite.Vacuum.Observation
 

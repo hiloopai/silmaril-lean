@@ -8,6 +8,57 @@ import tempfile
 shell = sys.argv[1]
 
 
+def catalog_rowids(folder):
+    """Keep user keys fixed while stock VACUUM closes a catalog gap."""
+    config = "pragma journal_mode=delete; pragma page_size=512; pragma auto_vacuum=none;"
+    s = 'CREATE TABLE "s"("v" INT) STRICT;'
+    t = 'CREATE TABLE "t"("v" INT) STRICT;'
+    u = 'CREATE TABLE "u"("v" INT) STRICT;'
+    tv = 'CREATE INDEX "tv" ON "t"("v");'
+    drop = "drop table s;"
+    single = "insert into t(rowid,v) values(1,7);"
+    trio = "insert into t(rowid,v) values(17,NULL),(-9,7),(0,7);"
+    one = s + t + drop + single
+    indexed = s + t + tv + drop + trio
+    cases = {
+        "one": one, "indexed": indexed, "interior-gap": t + s + tv + drop + trio,
+        "user-rank": one.replace("(1,7)", "(-9,7)"), "resize": one,
+        "two-gaps": s + u + t + drop + "drop table u;" + single,
+        "no-gap": t + single, "interleaved": t + tv + u + trio + "insert into u values(8);",
+    }
+    for name, setup in cases.items():
+        src, dst = folder / ("catalog-" + name), folder / ("catalog-" + name + "-stock")
+        sql(src, config + setup)
+        dst.write_bytes(src.read_bytes())
+        sql(dst, ("pragma page_size=1024;" if name == "resize" else "") + "vacuum main")
+        if name in ("one", "indexed", "interior-gap"):
+            read = "select rowid,typeof(v),v from t not indexed order by rowid"
+            assert sql(src, read) == sql(dst, read)
+            if name != "one":
+                forced = "select v,rowid from t indexed by tv order by v,rowid"
+                assert sql(src, forced) == sql(dst, forced) == b"|17\n7|-9\n7|0\n"
+    for name, setup in {
+        "rekey": indexed.replace("(-9,7)", "(-8,7)"),
+        "value": indexed.replace("(-9,7)", "(-9,8)"),
+        "unique": s + t + tv.replace("CREATE INDEX", "CREATE UNIQUE INDEX") + drop + single,
+        "mapped": one + "pragma auto_vacuum=incremental;",
+    }.items():
+        sql(folder / ("catalog-" + name), config + setup + "vacuum main")
+
+
+def check_catalog_rowids(folder):
+    for db in folder.glob("catalog-*"):
+        assert sql(db, "pragma integrity_check") == b"ok\n", db.name
+    lookup = "select type,name from sqlite_schema where rowid=2"
+    assert sql(folder / "catalog-one", lookup) == sql(folder / "catalog-indexed", lookup) == b"table|t\n"
+    assert sql(folder / "catalog-indexed-stock", lookup) == b"index|tv\n"
+    assert sql(folder / "catalog-one-stock", lookup) == sql(folder / "catalog-partial", lookup) == b""
+    assert sql(folder / "catalog-interior-gap", lookup) == b""
+    assert sql(folder / "catalog-interior-gap-stock", lookup) == b"index|tv\n"
+    metadata = "select * from sqlite_schema order by name; pragma index_list(t); pragma index_xinfo(tv)"
+    assert sql(folder / "catalog-indexed-stock", metadata) == sql(folder / "catalog-partial", metadata)
+
+
 def sql(db, *args):
     return subprocess.check_output([shell, "-batch", "-bail", "-init", "/dev/null", db, *args])
 
@@ -43,6 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("stock", "INCREMENTAL", ddl.replace("create table scratch(x);", "").replace("drop table scratch;", "")),
     ]:
         sql(folder / name, f"pragma page_size=512; pragma auto_vacuum={mode};" + setup)
+    catalog_rowids(folder)
     stale = folder / "stale-index"
     sql(stale, ".dbconfig defensive off", """pragma writable_schema=on;
         update sqlite_schema set sql=replace(sql,'ON "t"("w",','ON "t"("v",') where name='tv';""")
@@ -65,6 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert all(p.read_bytes() == image for p, image in inputs.items())
     for path in (plain, plain_out, plain_stock):
         assert sql(path, "pragma integrity_check") == b"ok\n"
+    check_catalog_rowids(folder)
     content = """select type,name,tbl_name,sql from sqlite_schema order by name;
                  select typeof(x),hex(x) from u order by 1,2"""
     identity = "select rowid,typeof(x),hex(x) from u order by rowid"
