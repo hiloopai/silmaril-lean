@@ -420,6 +420,27 @@ scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
 
+[Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
+needs the constraint of `Set_extra.toList` and contains two string
+literals. `proposeWith` can cross applications, infix operators,
+grouping and ordinary lambdas to reach a scalar literal. The composed
+checker must supply a closed monomorphic reference at that literal.
+`Elaboration.Synth.monoRef` retains its source derivation. Only the
+reference enters the inference tree. There is no synthetic global
+name. Unresolved numerals and unsupported binders still need other
+inference rules or explicit signatures.
+
+The same binding rules cover the unrestricted
+[`let lem_transform cardinal = Set.size`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L131-L138).
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2508)
+rejects target options on such a binding. An unsigned mixed definition
+must expose all its type parameters in the plain result scheme.
+`Destination.unsigned_unique_args` proves that equal instantiated
+types fix the same type arguments, given the original binding and no
+pending specification. `Adapter.ProposalTests` checks dictionary
+forwarding through a nested module, a changed output string, a missing
+instance and invalid declarations.
+
 ### Polymorphic claims
 
 The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)
