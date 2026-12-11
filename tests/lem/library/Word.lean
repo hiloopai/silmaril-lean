@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Word.FromNumbers.Defs
+meta import Silmaril.Logic.Lem.Library.Word.FromNumbers.Defs
 import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
@@ -284,27 +286,8 @@ let fromBits xs = match bitSeqFromBoolList xs with
   | Just x -> x end"
   return [boolean, classes, maybeFile, tuple, num, ls, word, client]
 
-/-- The unannotated shorten_opt match begins with a polymorphic Nothing.
-Supply its expected result when the ordinary compiler checks the rows. -/
-private def resizeHint {w : World} (hook : GroupExpressionHook w) : GroupExpressionHook w :=
-  fun ns ps go ls Γ δ e hint g =>
-    let pair := match e.val with
-      | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
-        components x == ["new_len"] && components y == ["len"]
-      | _ => false
-    let hint := if hint.isNone && pair then
-      some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
-    hook ns ps go ls Γ δ e hint g
-
-private def withWidths (t : Surface.Target) (files : List Surface.File) :
-    Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
-  let p ← Standard.prepare t files (some Tests.Numbers.predicates)
-  let hooks := {p.hooks with
-    expressionGroup := fun w hr hd => resizeHint (p.hooks.runGroup w hr hd)}
-  return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
-
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
-  (withWidths t files).bind fun ⟨plan, dev⟩ => do
+  (Standard.linkFiles t files (some Tests.Numbers.predicates)).bind fun ⟨plan, dev⟩ => do
     let some s := Representation.discover? plan.groups | reject default "wrong BitSeq schemas"
     let a := Representation.bitSequence
     let some f := Shallow.value? dev ["Client", "invert"] ⟨0, .arr a a⟩ | reject default "missing invert"
@@ -374,7 +357,7 @@ private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit :
   pure ()
 
 open Core Library.Word.Bodies in
-/-- Compare all fifteen Word terms before evaluating the original
+/-- Compare all seventeen Word terms before evaluating the original
 functional steps and signed conversions. Reject a well-typed mutation. -/
 private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
   let s := Examples.shapes
@@ -387,6 +370,16 @@ private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Che
   let listBits : Nat → Den Examples.base seq → List Bool ← op .listBits
   let left : Den Examples.base seq → Nat → Den Examples.base seq ← op .left
   let right : Den Examples.base seq → Nat → Den Examples.base seq ← op .right
+  let uop : (Int → Int) → Den Examples.base seq → Den Examples.base seq ← op .unaryOp
+  let bop : (Int → Int → Int) → Den Examples.base seq → Den Examples.base seq → Den Examples.base seq ← op .binaryOp
+  let inputs : List BitSeq := [⟨none,true,[]⟩, ⟨some 0,true,[true]⟩, ⟨some 1,false,[true,true]⟩,
+    ⟨some 3,true,[false]⟩, ⟨some 8,false,[true,false,true]⟩]
+  let u (i : Int) := 4 - i
+  let f (i j : Int) := 16 * i - j
+  for x in inputs do
+    must ((iso s).symm (uop u (iso s x)) == BitSeq.unary u x) "wrong unary width"
+    for y in inputs do
+      must ((iso s).symm (bop f (iso s x) (iso s y)) == BitSeq.binary f x y) "wrong binary width or order"
   let rpad := Recurrence.padding
   let p : Pad → Pad := (rpad.parent s t).eval (← rpad.replay s t fs).val
   let cb (n : Nat) (b : Bool) (xs : List Bool) := (n == 1) :: b :: xs
@@ -440,11 +433,11 @@ private def source (dir name hash : String) : IO Surface.File := do
   for (file, literal) in Bodies.Text.excerpts do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
-  for (file, text) in Bodies.Text.original Mixed.client do
+  for (file, text) in Bodies.Text.original Mixed.client ++ Bodies.Text.original FromNumbers.client do
     if file == name then
       for part in text.splitOn "\n\n" do
         if part != "open import Num" && !input.contains part then
-          throw (IO.userError s!"missing mixed-width declaration in {name}: {part.take 64}")
+          throw (IO.userError s!"missing word declaration in {name}: {part.take 64}")
   IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
@@ -473,6 +466,6 @@ public def main (args : List String) : IO Unit := do
     IO.ofExcept ((checkLists b.target ls).mapError toString)
     IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)
-    IO.println s!"{repr b.target} matched fifteen Word terms and checked ten signed conversions at six lengths"
+    IO.println s!"{repr b.target} matched seventeen Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"

@@ -16,10 +16,12 @@ Boolean signatures and conjunction. Its [fixture][fixture] interprets
 numerals only at a checked `nat` type and instantiates the unused binder
 in `test58` at `bool`. Twelve claims and sixteen membership probes check
 the designated Core runtime for each of the HOL and Isabelle targets.
-On both targets, the [standard file linker][unified] also runs the original
-module and all six tests from [`do_notation.lem`][blocks]. The fixture
+On both targets, the [standard file linker][unified] also runs the unchanged
+client [`do_notation.lem`][blocks] and a separate file of probes. The fixture
 supplies a `maybe` declaration, `Num.Numeral` and `Num.NumAdd` instances at
-`nat`, and signatures for tests 2, 3, 4 and 6. The first four results are
+`nat` and a re-export of `Num` through `Pervasives_extra`. These are test
+imports. The replay checks that the exports of tests 2 and 3 retain the
+scheme `forall 'a. maybe 'a`. The first four results are
 `Just 4`, `Nothing`, `Nothing` and `Just 3`. Test 6 applied to `M.return`
 and 3 gives `Just 10`. Test 5 gives `Just (1,1,1)` with the optional
 case interpretation described below. Three further claims check
@@ -31,7 +33,7 @@ the list `[1,3,1,2,2,2]`.
 The [backend collection examples][collections] add forty definitions.
 The replay links 38 original bodies in one file on each target.
 It uses the original datatype declarations, the catalogued `Set.union`,
-natural comparisons, ground instances and a signature for `test71`.
+natural comparisons and ground instances.
 It probes thirteen sets at 0 through 24, compares nine lists in full,
 checks fifteen Boolean results and applies `test71` to three nested
 lists. This covers dependent ranges, refutable constructor and list
@@ -187,6 +189,27 @@ final expression can still lack evidence.
 [`MaybeBlock.grouped`][maybe] proves the flat grouping of the original
 fifth block. The kernel checks the entire ascription. The last
 expression receives the original expected type unchanged.
+
+### Unsigned functions
+
+[`Sugar.Adapter.proposeBinding`][hints] collects equations for the
+formals, successive inputs and final body of a do block, quantifier or
+bare list comprehension. Each input sees the preceding bindings. A do
+action has the module's instantiated type, and the last expression
+must already have that monadic type. Generalization numbers only the
+variables of the exported arrow. The solver proposes a type, and the
+[linker](lem-elaboration.md) checks the entire original body at rigid
+parameters. Unresolved internal variables can still prevent checking.
+There is no principality claim for these mixed expressions.
+
+When a do block or quantifier contains annotations, the monomorphic
+checker gets the first try. The proposal route requires that every
+annotation form with both parameter contexts empty. It cannot supply a
+grouping for an ambiguous scheme. The [regressions][groupchecks] check
+an empty polymorphic list at two distinct instances, dependent inputs,
+and rejection of invalid substitutions, shadowing and open lengths.
+The pinned replay infers the formal parameters of `do_notation` test 6,
+`basic_exprs` test 62 and `exps` test 71.
 
 ### Certifying a logical file
 

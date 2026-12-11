@@ -178,6 +178,28 @@ proof -
   then show ?thesis by (simp add: foldl_conv_foldr insert_sort_by_eq_foldr)
 qed
 
+lemma equality_equation: "listEqualBy (=) xs ys \<longleftrightarrow> xs = ys"
+  by (induction xs arbitrary: ys) (case_tac ys, simp_all)+
+
+lemma equality_iff: "(\<forall>xs ys. listEqualBy p xs ys \<longleftrightarrow> xs = ys) \<longleftrightarrow> p = (=)"
+proof
+  assume h: "\<forall>xs ys. listEqualBy p xs ys \<longleftrightarrow> xs = ys"
+  have "p x y \<longleftrightarrow> x = y" for x y using h[rule_format, of "[x]" "[y]"] by simp
+  then show "p = (=)" by auto
+qed (simp add: equality_equation)
+
+lemma delete_equation: "deleteBy (=) x xs = remove1 x xs"
+  unfolding deleteBy_def
+  by (induction xs) (auto simp: delete_first_unroll simp del: delete_first_eq_none split: option.splits)
+
+lemma delete_iff: "(\<forall>x xs. deleteBy p x xs = remove1 x xs) \<longleftrightarrow> p = (=)"
+proof
+  assume h: "\<forall>x xs. deleteBy p x xs = remove1 x xs"
+  have "p x y \<longleftrightarrow> x = y" for x y using h[rule_format, of x "[y]"]
+    by (auto simp: deleteBy_def delete_first_unroll split: if_splits)
+  then show "p = (=)" by auto
+qed (simp add: delete_equation)
+
 lemma lookup_equation: "lookupBy (=) k xs = map_of xs k"
   unfolding lookupBy_def by (induction xs) (auto split: prod.splits)
 
@@ -197,7 +219,8 @@ lemma sort_equation: "sort_by cmp xs = insert_sort_by cmp xs"
 
 ML_val \<open>
   val laws = @{thms trace_iff loop_outside index_meaning index_outside dest
-                    insertion insertion_sorted update_index lookup_equation permutation_equation sort_equation}
+                    insertion insertion_sorted update_index equality_equation equality_iff
+                    delete_equation delete_iff lookup_equation permutation_equation sort_equation}
   fun check th = null (Thm.hyps_of th) andalso null (Thm.extra_shyps th) andalso
     null (Thm.tpairs_of th) andalso Thm.nprems_of th = 0
   val _ = if forall check laws andalso null (Thm_Deps.all_oracles laws) then ()

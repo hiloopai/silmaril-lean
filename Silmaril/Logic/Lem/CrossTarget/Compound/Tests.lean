@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.CrossTarget.Compound.Check
+import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
@@ -29,6 +29,7 @@ let {hol} foo x = p x
 let {isabelle} foo y = p y
 val flag : bool let {hol} flag = true let {isabelle} flag = false
 lemma test: (forall v. if pick v then pick v else true)
+lemma every: (forall v. pick v)
 lemma diff: (forall v. if flag then true else pick v)"]
 
 private def result := assemble files (by lem_rfl) (by lem_rfl) (by lem_rfl)
@@ -72,6 +73,36 @@ private theorem targets (V : HOL4.FromLem.Family.Supply) :
       (Development.isabelle.I.obj b.isa.signature).Entails ∅ (ToIsabelle.translate good.isa.claim.sentence) :=
   Aligned.targets (b := b) (x := good.hol) (y := good.isa) good.aligned V
 
+-- Take the tautology as a premise. It cannot make an arbitrary
+-- method true at every value, on either selection.
+private def allValues := (named? b types pairs ["Test", "every"]).get (by lem_rfl)
+attribute [local irreducible] allValues
+
+private def impliesSelf {w : World} (p : Sentence w.frag) : Prop :=
+  letI := w.types
+  ∀ δ ρ, let z : Bool := p.body.eval w.runtime δ ρ; (if z then z else true) = true
+
+private theorem tautology : good.hol.Holds := by
+  lem_show (impliesSelf (w := world b.hol) allValues.hol.claim.sentence)
+  have h (z : Bool) : (if z then z else true) = true := by cases z <;> rfl
+  let _ := (world b.hol).types
+  exact fun δ ρ => h (allValues.hol.claim.sentence.body.eval (world b.hol).runtime δ ρ)
+
+private theorem fails : ¬allValues.hol.Holds :=
+  sample_false (w := world b.hol) (q := allValues.hol.claim.sentence) (by lem_rfl)
+
+private theorem refuted (V : HOL4.FromLem.Family.Supply) :
+    ¬(Development.isabelle.I.obj b.isa.signature).Entails
+      (ToIsabelle.translate '' Set.range (fun _ : Unit => good.isa.claim.sentence))
+      (ToIsabelle.translate allValues.isa.claim.sentence) := by
+  intro h
+  have hol := (Named.entails (fun _ : Unit => good) allValues V).mpr h
+  have e := (Development.hol4_entails b.hol.signature _ _ V).mpr hol
+  apply fails
+  apply e (Development.adaptedModel b.hol.development)
+  rintro _ ⟨_, rfl⟩
+  exact tautology
+
 end Dictionary
 
 -- Unused locals and phantom type parameters are still part of the judgment.
@@ -92,9 +123,38 @@ private def kept := assemble Examples.kept (by lem_rfl) (by lem_rfl) (by lem_rfl
 private theorem distinct :
     refused kept.val ((kept.val.typesEq? kept.property).get (by lem_rfl)).down := by lem_rfl
 
+namespace Ordering
+
+-- The original type and ordering_match_2 from reMs Lem 3802cb04,
+-- library/basic_classes.lem (see NOTICES/Lem/LICENSE).
+private def files := lem_files% ["basic_classes.lem" => "
+type ordering = LT | EQ | GT
+assert ordering_match_2 : (match EQ with GT -> false | _ -> true end)
+assert changed : (match LT with GT -> false | _ -> true end)"]
+
+private def result := assemble files (by lem_rfl) (by lem_rfl) (by lem_rfl)
+private def b := result.val
+private theorem types : (world b.hol).types = (world b.isa).types :=
+  ((b.typesEq? result.property).get (by lem_rfl)).down
+attribute [local irreducible] b
+private def pairs := basis b types ++ variants b types
+private def key := ["Basic_classes", "ordering_match_2"]
+private def test := (named? b types pairs key).get (by lem_rfl)
+attribute [local irreducible] test
+private theorem both : test.hol.Holds ↔ test.isa.Holds := test.aligned.holds_iff
+
+-- Equal result and constructor scheme do not identify the tags.
+example : (named? b types (basis b types) key).isNone := by lem_rfl
+private def other := Shallow.namedObligation b.isa.development ["Basic_classes", "changed"] (by lem_rfl)
+example : (sentence? pairs types test.hol.claim.sentence other.claim.sentence).isNone := by lem_rfl
+
+end Ordering
+
 run_elab do
   for name in [``ofKey?, ``checkFinal, ``term?, ``sentence?, ``named?, ``Aligned.targets,
-      ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct] do
+      ``Dictionary.both, ``Dictionary.positive, ``Dictionary.negative, ``Dictionary.targets, ``distinct,
+      ``Named.atSource, ``Named.entails, ``Dictionary.refuted,
+      ``move_agrees, ``nominal, ``constructors, ``variants, ``Ordering.both] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

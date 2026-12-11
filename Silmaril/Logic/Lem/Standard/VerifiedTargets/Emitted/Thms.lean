@@ -26,8 +26,21 @@ theorem Subject.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs
     (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
     s.header = some (xs.take 4) ∧ xs = xs.take 4 ++ typeFields a ++ bodyFields I v.erase := by
   obtain ⟨head, h, ok⟩ := Option.bind_eq_some_iff.mp e
-  obtain ⟨same, full⟩ := Proofs.read_exact ok
+  obtain ⟨same, full, _⟩ := Proofs.read_exact ok
   rw [same]; exact ⟨h, full⟩
+
+/-- Every occurrence resolves to exactly one instance at its qualified
+name and monotype, including those beneath binders. -/
+theorem Subject.resolved {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
+    (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
+    ∀ r ∈ Lem.ToHOL.refs v, I.find (I.name r) r.type = some r := by
+  obtain ⟨_, _, ok⟩ := Option.bind_eq_some_iff.mp e
+  exact (Proofs.read_exact ok).2.2
+
+theorem Subject.uses {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
+    (s : Subject b a) {I : ImportsTable F} {v : Term F Fin.elim0 a} (e : s.decode I xs = some v) :
+    Lem.ToHOL.refs v ⊆ I.instances := fun r hr =>
+  List.mem_of_mem_filter (((I.find_iff _ _).mp (s.resolved e r hr)).symm ▸ List.mem_singleton_self r)
 
 theorem Checked.fields {F : Fragment} {t : Surface.Target} {b : Build t reg w fs}
     {s : Subject b a} {I : ImportsTable F} {f} (c : Checked s retain I f xs expand) :

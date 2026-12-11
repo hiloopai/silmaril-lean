@@ -40,6 +40,116 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### Bounded iteration and partial tail recursion
+
+The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)
+handles a singleton with one frozen class requirement, a transformation
+`f : A → A` and a state `x : A`. The bounded form also takes a leading
+natural number. It matches zero and `j + 1` exhaustively. Zero returns
+`x`. In the other arm a successful test returns `x`, and a failed test
+calls the same function with `j`, `f` and an updated state. The unbounded
+form has the same test and update without the budget.
+
+The [checker](../../../Silmaril/Logic/Lem/Recursion/Iteration/Check.lean)
+retains the exact beta-reduced terms and recovers the test and update
+in a context containing only the dictionary, `f` and `x`. It checks the
+conditional and the recursive oracle by typed identity. In all models
+with standard Core data, `Certified.validates` proves the original arms
+agree with these steps at **every** oracle. The demand analysis applies
+to the normalized conditional with total imports. It gives no strict
+evaluation theorem for expressions erased by beta reduction.
+
+| Evidence | Consequence |
+| --- | --- |
+| A checked countdown | `Kernel.bounded_iff` identifies the unique expansion by induction on the budget. Exhaustion can return a state that fails the test. |
+| A finite `Loop.Trace x y` | `Kernel.trace` identifies the result in `Group.denote`. `Loop.mem_graph` identifies the same result in the ordered least fixed point of the **graph** operator. `Kernel.depth` relates stack depth `j + 1` to budget `j` and the final test. |
+| A total candidate agreeing with all finite traces | `Loop.guarded_iff` gives exactly the equation on the termination domain. `Loop.solves_iff` requires equal answers at each divergent state and its successor for the unrestricted equation. |
+| Accessibility under failed tests | `Loop.domain_iff` characterizes termination at that state. With global well-foundedness `Loop.total_iff` gives uniqueness everywhere. |
+
+Standard requires full predicates to install the unbounded form. It
+quantifies over budgets, returning the state at the first hit or the
+result type's designated point on divergence. This is a mathematical
+interpretation. The executable profile rejects the unbounded rule,
+including with an automatic termination request.
+[`Kernel.completion`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Partial.lean)
+proves equality with the existing deep group's uniform completion.
+[`Kernel.unbounded_iff`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Targets.lean)
+also describes the other solutions. The
+[two-cycle example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Examples.lean)
+has no finite return, admits both constant answers, and refutes the
+equation for the identity completion.
+
+The [literal excerpts](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Defs.lean)
+link [`Set.leastFixedPoint`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L668-L678)
+and [`Set_extra.leastFixedPointUnbounded`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L146-L154)
+with reduced imports on both mathematical selections.
+[`Sets.value_eq`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean)
+uses the linked `isSubsetOf (f x) x` and `union (f x) x`.
+`Sets.trace_iff` relates the two named exports. These statements require
+no monotonicity of `f` and do not identify its least fixed point.
+[`Sets.after`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Targets.lean)
+preserves names and values under further linking. For general inputs,
+`Source.standard_targets` supplies `Iteration.RealizedAt` for this rule.
+`Arms.targets_iff` uses the original right sides with the symbol applied
+to the current dictionary. `Arms.covered` constructs an expansion for
+each admitted old model with standard data, and `Origin.portable` carries
+the equations into admitted continuations. Simultaneous HOL4 realization
+requires separated type operators and injective symbol names.
+
+[Order laws](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Thms.lean)
+give a stronger conclusion. Supply an observation `v` into a
+join-semilattice and an operation `F` there. `Loop.Grows` requires that
+the test recognize `F (v x) ≤ v x` and that a failed test update the
+observation to `F (v x) ⊔ v x`. Well-founded strict ascent then suffices
+for termination. Separately, if `F` is monotone, a finite return is
+the least pre-fixed point of `F` above the initial observation. On a
+complete lattice this is the parameterized least fixed point of
+`z ↦ F z ⊔ v initial`. [`Sets.domain_iff`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Ordered.lean)
+requires some finite budget to reach that value. The
+[extended-natural example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Examples.lean)
+has a fixed point at infinity and never reaches it from zero.
+
+**Mathematical sets.** [`Sets.value_mathematical`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Thms.lean)
+identifies both literal exports at every element type and either dictionary
+bit. It uses the [collection library's independent Set semantics](lem-collections.md#bounded-and-unbounded-set-iteration).
+`Sets.grows` discharges the observation laws from the actual subset and
+union imports. `Sets.trace_eq` identifies the entire partial graph with
+`Library.Collections.Sets.Iteration.unbounded`. `Sets.finite_trace`
+certifies a return at budget `b.ncard` when all newly reached elements
+lie in a finite set `b`. This requires no monotonicity. On the domain,
+`Sets.returns_least` gives the least closed extension if the decoded
+transformer is monotone. Outside the domain the chosen value decodes to
+the empty set.
+
+[`Sets.hol4_after` and `Sets.isabelle_after`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Targets.lean)
+give the mathematical values of the translated terms after any extension
+of the respective excerpt world. HOL4 requires the separation and naming
+hypotheses above. These results concern the induced models.
+
+**Native printer discrepancy.** The pinned HOL4 printer emits
+`Hol_defn` for both functions. Its auxiliary scripts use `cheat` for
+termination. Isabelle emits `fun` for the countdown, but redirects the
+unbounded call to [`LemExtraDefs.unbounded_lfp S f`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438).
+Its `while` guard asks whether the current set is a **proper** subset of
+the initial set. It fails immediately at `S`. On the source domain,
+`Sets.returns_seed_iff` gives agreement with that result exactly when
+the initial source test succeeds. The link checks the printer metadata.
+The target theorems concern the Core equations and induced models.
+
+The [natural-number instances](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Mathematical/Examples.lean)
+apply the named exports to two mathematical transformers.
+`Sets.Examples.differs_from_seed` witnesses the discrepancy for doubling
+modulo five. From `{1}` the source returns `{1,2,3,4}`. By contrast,
+adjoining zero and taking successors from the empty set reaches `[0,n)`
+at budget `n` and never passes the test. These instantiations reuse the
+collection library's proofs. They do not establish that the separate
+source expressions constructing the transformers have these meanings.
+
+```sh
+i=Silmaril.Logic.Lem.Recursion.Iteration
+make check CHECK_TARGETS="+$i.Sets.Mathematical.Targets +$i.Sets.Mathematical.Examples +$i.Ordered.Examples +$i.Examples +$i.Tests"
+```
+
 ### Literal and offset matches on a polymorphic function's nat argument
 
 `Standard.linkSources` handles the original
@@ -296,6 +406,76 @@ a Boolean tag flips at each division. Projection to the number commutes
 with evaluation. Replacing division by ten with division by one instead
 admits infinitely many equation solutions and no terminating expansion.
 
+### A guard, two shrinking lists and a ranked final argument
+
+The three helpers in [Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L31-L201)
+use the existing recursion adapter. Each check uses the active expression
+rules and typed imports of the world immediately before the declaration.
+The termination directive adds no evidence.
+
+| Original function | What the checker establishes |
+| --- | --- |
+| `boolListFrombitSeqAux` | The outer test and return cannot use the recursive function. The remaining match consumes the list tail. The count may change arbitrarily. |
+| `bitSeqBinopAux` | In the two left-cons rows each call consumes the left tail. In the left-nil, right-cons row it keeps the left list empty and consumes the right tail. The double-nil row is independent of the recursive function. |
+| `boolListFromNatural` | The then branch calls the local function on an updated accumulator and a smaller quotient. The else branch returns the original expression. |
+
+[Guarded.lower](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Guarded/Check.lean)
+checks the outer expressions before introducing any head or tail name.
+It closes over the original parameters up to the written arity, even
+when the result is a function. A signature proposed from the inner
+match must also type both outer expressions. In Word the element
+remains polymorphic.
+
+[Boundary.lower](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Check.lean)
+uses two distinct list positions in a curried type. It accepts the
+four disjoint constructor pairs in the order shown in Word, with
+distinct binders in each row. For an empty left argument,
+[`Checked.boundary_iff`](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Thms.lean)
+identifies the restriction of any solution with the right fold.
+The proof uses a second `Spine.Uses` derivation at the actual typed
+nil constructor. The left fold then uses that right fold as its base.
+Calls on the left tail can supply any right argument. This criterion
+does not cover arbitrary decreases of the sum of the two lengths.
+
+For both list rules, [`Template.solution_iff` and `targets_iff`][orderedthms]
+use the standard Core data and list operations at every assignment.
+Other imports can change, in which case the row expressions are
+interpreted again. The resulting value need not be the same.
+
+[Ranked.Accumulator](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Source.lean)
+shares the checked indexed binding shape with signed powers. Its
+monomorphic type is `a → i → a`. Without a pending specification,
+a typed index and a prepended element can suggest the accumulator
+type. It rechecks the entire right-hand side with the recursive
+name in scope, then checks the conditional and both call positions
+in the typed term. Neither the guard nor the next key can depend
+on the accumulator. Division must resolve to a certified unsigned
+quotient with a closed divisor greater than one. The executable
+guard must skip the call at zero. Admission requires no arithmetic
+law for the update or the return.
+
+For a different interpretation, [`table_eq`, `determines` and
+`targets_iff`](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Targets.lean)
+require correspondence of one unfolding for every candidate and
+a decreasing rank for the new imports. They identify the installed
+value with the least total group expansion in the original argument
+order. `Source.standard_targets` retains the checked source premise
+and the three target conditions on the final runtime reduct. Arbitrary
+replacements for the imported division need not admit this rank.
+
+The [list examples](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Linked.lean)
+prove the Standard two-list export equals a zip with independent
+padding, for every Boolean operator. On fixed scalar imports the
+guarded export truncates or pads at every element type. Its Boolean
+instance solves the original Word functional. The [digit example](../../../Silmaril/Logic/Lem/Recursion/Ranked/Accumulator/Linked.lean)
+uses the same independent Word uniqueness law for digits on fixed
+scalar imports. It returns the reversed initial accumulator followed
+by the little-endian bits of the remainder. These proofs use named
+excerpts with a small prelude. [Standard regressions](../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Boundary/Tests.lean)
+also check renamed exports and reject changed calls. A successful
+whole-file replay alone does not prove these equations for different
+imports, discharge assertions or validate native printers.
+
 ### Monomorphic groups
 
 The [group checker][sourcecheck] requires a fresh name and a visible, preceding
@@ -414,11 +594,14 @@ The checks yield complementary guarantees.
   installation policy.
 
 The lower-level `Source.admit` also recognizes canonical zero and successor.
-The source entry `check` and the file hooks reject numerical patterns.
+The unary entry `Source.check` and `hooksIn` reject numerical patterns.
+Standard's separate `NatMatch` and `Iteration` routes above interpret
+the checked literal and offset rows using canonical Core naturals.
 Pinned Lem imposes [numeral, ordering and subtraction constraints][pnum]
 on an additive pattern. The parser and a `nat` annotation alone cannot
-supply evidence for these instances. The linked Core checker below has
-no such source resolution obligation.
+supply evidence for these instances. The canonical routes do not prove
+agreement for arbitrary replacements of those instances. The linked
+Core checker below has no such source resolution obligation.
 
 The [regressions][sourcetests] exercise mutual recursion across a file
 import, target selection, nested modules, binder shadowing and rejection
@@ -564,6 +747,27 @@ that single scheme, then pass the usual descent proof.
 `Specification.pending` rules out overriding a pending type. Inference
 requires a fresh, unambiguous name and unambiguous tuple grouping.
 It is incomplete and gives no principality guarantee.
+
+For a single cons row with simple head and tail binders, both rows
+contribute constraints. For more complex heads or multiple cons rows,
+the proposer uses only the parameter types, list scrutinee and empty
+row, and requires a scheme with no free type variables. It uses the
+same empty-row split as the checker. The remaining rows keep their
+source order. The active checker must still establish coverage, type
+each arm, and verify every recursive use at the bound tail.
+
+The [integer reader in Word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L173-L179)
+has typed parameters, returns the accumulator at nil and matches
+`true` and `false` at cons. [BitReader.checked and inferred](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Defs.lean)
+use the parsed binding and the existing Word integer site with its
+future name removed and no pending signature.
+[`fixed`, `read_eq` and `determines`](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Thms.lean)
+identify the emitted fold with the unique solution of that site's
+typed functional. It accumulates `2 * acc + bit` from left to right
+for any integer seed. The proof uses the site's arithmetic and
+numeral interpretations. The [Standard tests](../../../Silmaril/Logic/Lem/Recursion/Spine/BitReader/Tests.lean)
+exercise both selections with a short numeric prelude and check
+reordering, renaming and rejected mutations.
 
 The [literal source][destdefs] includes the original `reverseAppend`,
 `reverse`, helper and wrapper, and the `Maybe` declaration. It

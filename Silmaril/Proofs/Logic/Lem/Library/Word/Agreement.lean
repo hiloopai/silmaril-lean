@@ -123,7 +123,7 @@ theorem agree_iff (e : Symbol) (δ : TyEnv e.scheme.arity) :
     change HEq ((Backend.hol c).update (w := w) (v := v)) (Backend.isabelle.update (w := w) (v := v)) ↔ w = 1
     rw [heq_iff_eq, update_function c (P.positive _)]
     omega
-  case int32 o | int64 o | bits o => cases o <;> exact ⟨fun _ => .intro, fun _ => .refl _⟩
+  case compat32 o | int32 o | int64 o | bits o => cases o <;> exact ⟨fun _ => .intro, fun _ => .refl _⟩
   case sized o => cases o <;> exact ⟨fun _ => .intro, fun _ => .refl _⟩
   all_goals exact ⟨fun _ => .intro, fun _ => .refl _⟩
 

@@ -18,6 +18,15 @@ theorem Symbol.Realized.map {w v} (f : Extension w v) (h : e.Realized b P D w.fr
     e.Realized b P D v.frame :=
   Proofs.realized f h
 
+/-- The first selected sibling of the val is its matching printer.
+`Build.install_site` locates this suffix in the original source block. -/
+theorem Origin.compatibility {t s op node} (h : Origin t s (.compat32 op) node) :
+    t = .isabelle ∧ s.path = ["BitwiseCompatibility"] ∧
+    ∃ l x xs rhs, s.remaining.tail.find? (fun d => active t d.val) =
+      some ⟨l, .directive (.termRep t .function ⟨x, []⟩ xs rhs)⟩ ∧
+      x.val = (Symbol.compat32 op).name ∧ Template.read xs rhs = some ((Symbol.compat32 op).template t) :=
+  Proofs.compatibility h
+
 /-- Supply the job and canonical name, with no premise about the native value. -/
 theorem installed {inputs s d} (dev : DevelopmentWith (rules b P D) (P.types D) inputs)
     (job : Job.install s d e.publication ∈ dev.files.jobs)

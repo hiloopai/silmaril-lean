@@ -98,7 +98,7 @@ def lower (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visible ps
     | none =>
       let x ← check slot (go ps)
       let some q := compile x.rows.arms | reject span "cannot prove a decrease at the same type instance"
-      return ⟨⟨⟨sig, spec.1, fresh, spec.2, x.elt, .qualified x.rows⟩, x.children, q⟩, same⟩
+      return ⟨⟨⟨sig, .signed spec.1 spec.2, fresh, x.elt, .qualified x.rows⟩, x.children, q⟩, same⟩
     | some _ => reject span "expected a fresh recursive name"
   else reject span "recursive signature disagrees with the frozen class constraint"
 

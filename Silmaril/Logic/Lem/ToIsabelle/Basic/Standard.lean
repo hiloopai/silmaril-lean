@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Standard.Thms
 
-/-! # Resolving structural equality in the standard Isabelle profile -/
+/-! # Resolving structural equality in the selected Standard profile -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.ToIsabelle.Basic
@@ -24,7 +24,7 @@ theorem structural_job {jobs : List Elaboration.Job} (hit : jobs.any structuralJ
 /-- Resolve a public spelling at the exact scheme, then check its
 canonical key. A successful lookup carries the law from the installation.
 Neither the predicate interpretation nor any comparator is evaluated. -/
-def structural? {ss} (d : Standard.Linked .isabelle ss) (path : Elaboration.Key := Op.structural.key) :
+def structural? {ss t} (d : Standard.Linked t ss) (path : Elaboration.Key := Op.structural.key) :
     Option {c : d.development.world.frag.Const Op.structural.scheme //
       Op.structural.Realized d.development.world.frame ∧
       d.development.world.lookup Op.structural.key = some ⟨_, c⟩} := do

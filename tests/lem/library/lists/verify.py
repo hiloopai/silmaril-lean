@@ -1,4 +1,4 @@
-"""Check the pinned list assertions, named lemmas and printer equations in both native provers."""
+"""Check the pinned list libraries with the common Lean linker or either native prover."""
 
 import argparse
 from hashlib import sha256
@@ -49,6 +49,26 @@ def auxiliary(src, dest, target, flags):
     paths = sorted(aux.iterdir())
     check_bundle(paths, AUXILIARY[target])
     return obligations(target, labels, "\n".join(p.read_text() for p in paths))
+
+
+def check_printers(lib, proofs, target):
+    """Separate printed equations from source inlines and the native ListLaws proofs."""
+    tag = "isabelle" if target == "isa" else "hol"
+    selected = [x for n in COUNTS for x in
+                re.findall(rf"^declare\s+{tag}\s+target_rep\s+function\s+(\S+)",
+                           (lib / (n + ".lem")).read_text(), re.M)]
+    sites = set(selected)
+    emitted = {k.split("_def_lemma")[0] for k in proofs if "_def_lemma" in k}
+    direct = {"listEqual", "isPermutation", "sortBy"}
+    if target == "isa":
+        direct |= {"lookup", "delete"}
+    inlines = {"null", "snoc", "reverseAppend"} if target == "isa" else {"splitAt", "partition"}
+    if (len(sites) != len(selected) or sites - emitted != direct | {"cons"}
+            or emitted - sites != inlines):
+        raise SystemExit(f"unexpected {tag} printer or inline equation inventory")
+    return (f"{len(sites)} printer sites include {len(sites & emitted)} with emitted equations,"
+            f" {len(direct)} with direct laws and the built-in cons."
+            f" Another {len(inlines)} equations cover source inlines.")
 
 
 def generate(src, dest, target):
@@ -144,23 +164,55 @@ def hol(dest, labels, proofs):
             raise SystemExit(f"missing or reordered HOL4 proofs in {n}")
 
 
+def link(src, work):
+    """Check every selected list claim and foreign site after a complete mathematical link."""
+    from coverage import driver_environment
+
+    lib = src / "library"
+    check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
+    root = "+Silmaril.Logic.Lem.Library.Lists."
+    deps = ("Sorting.Check.Tests", "Sorting.Literal.Defs", "Tests", "Unfoldr.Adapter")
+    subprocess.run(["lake", "build", "--wfail", *(root + m for m in deps)], check=True)
+    result = subprocess.run(
+        ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
+         "--run", HERE / "Link.lean", lib, *MODULES], env=driver_environment(work),
+        stdout=subprocess.PIPE, text=True)
+    output = result.stdout
+    if result.returncode:
+        raise SystemExit(f"Lean replay failed ({result.returncode})\n{output}")
+    expected = [
+        "hol List 174 137 25 1", "hol List_extra 21 17 6 0", "hol Sorting 27 15 3 1",
+        "isa List 174 137 29 1", "isa List_extra 21 17 5 0", "isa Sorting 27 15 5 2",
+    ]
+    if output.splitlines() != expected:
+        raise SystemExit("unexpected linked claims or foreign sites\n" + output)
+    print("target module claims closed printers theory_imports")
+    print(output, end="")
+    print("Both linked worlds certified both folds, four sorting functions and the refutation of insertBy_1.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lem", type=Path, help="pinned Lem checkout with bin/lem built")
-    parser.add_argument("target", choices=("isa", "hol"))
+    parser.add_argument("lem", type=Path, help="pinned Lem checkout (native checks also need bin/lem)")
+    parser.add_argument("target", choices=("isa", "hol", "link"))
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib archive")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / args.target
         dest.mkdir()
+        if args.target == "link":
+            link(args.lem.resolve(), dest)
+            return
         labels, proofs = generate(args.lem.resolve(), dest, args.target)
+        coverage = check_printers(args.lem / "library", proofs, args.target)
         if args.target == "isa":
             isabelle(dest, labels, proofs, args.word_lib)
         else:
             hol(dest, labels, proofs)
         print(f"{args.target} proved {sum(COUNTS.values())} closed assertions.")
+        print(coverage)
         for label, names in (("Source lemmas", [k for k in proofs if k.startswith("src_")]),
-                             ("Printer proofs (including ordered versions)", [k for k in proofs if "_def_lemma" in k])):
+                             ("Emitted equations (including inlines and ordered versions)", [k for k in proofs if "_def_lemma" in k])):
             refuted = [k for k in names if k.endswith("_false")]
             guarded = [k for k in names if k.endswith(("_ordered", "_on_domain"))]
             print(f"{label}: {len(names) - len(refuted) - len(guarded)} unconditional,"

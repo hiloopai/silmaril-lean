@@ -9,6 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 HOL_REVISION = "b92a6db59ff2b41870fb3481adec0323bdb8803f"
 ISABELLE_REVISION = "096842708b28"
+GOALS = 18
 
 HOL_CHECK = r"""open HolKernel Parse boolLib;
 fun check name eqn = let
@@ -22,7 +23,7 @@ in print ("Proved " ^ name ^ "\n") end;
 
 ISA_CHECK = r"""ML \<open>
 val proofs = @{thms %s}
-val _ = if length proofs = 14 andalso null (Thm_Deps.all_oracles proofs) andalso
+val _ = if length proofs = %d andalso null (Thm_Deps.all_oracles proofs) andalso
   forall (null o Thm.hyps_of) proofs andalso forall (null o Thm.prems_of) proofs
   then () else error "unexpected oracle or hypothesis"
 \<close>
@@ -32,8 +33,8 @@ end
 
 def inputs(path):
     rows = [line.split("\t") for line in path.read_text().splitlines()]
-    if len(rows) != 14 or len(dict(rows)) != 14:
-        raise ValueError(f"Expected 14 distinct checks in {path.name}")
+    if len(rows) != GOALS or len(dict(rows)) != GOALS:
+        raise ValueError(f"Expected {GOALS} distinct checks in {path.name}")
     return dict(rows)
 
 
@@ -47,7 +48,7 @@ def emit(directory, hol, isa, session):
     body = "".join(f'lemma vr_{k}: "{eqn}" by (rule refl)\n' for k, eqn in isa.items())
     names = " ".join(f"vr_{k}" for k in isa)
     (directory / "Vector_Check.thy").write_text(
-        "theory Vector_Check imports Main begin\n" + body + (ISA_CHECK % names)
+        "theory Vector_Check imports Main begin\n" + body + (ISA_CHECK % (names, GOALS))
     )
 
 
@@ -78,7 +79,21 @@ def check(directory, hol_root):
     if proved != ["Proved " + k for k in hol]:
         raise RuntimeError("Incomplete HOL4 replay")
     run(isa_cmd, directory)
-    print("HOL4 and Isabelle each proved 14 equations without hypotheses or oracles.")
+    print(f"HOL4 and Isabelle each proved {GOALS} equations without hypotheses or oracles.")
+
+    # An unrestricted consumer can distinguish noncanonical empty inputs.
+    unnormalized = []
+    for rows in (hol, isa):
+        lhs, rhs = rows["normalize0"].split(" = ")
+        if not lhs.endswith(" g xs") or not rhs.startswith("g ("):
+            raise ValueError("Unexpected empty operand")
+        unnormalized.append(dict(rows, normalize0=lhs + " = g xs"))
+    emit(directory, *unnormalized, "LemClosedVectorsUnnormalized")
+    errors = run(hol_cmd, directory, 'origin_function = "TRANS"')
+    if "Proved pass2" not in errors or "Proved normalize0" in errors:
+        raise RuntimeError("HOL4 did not stop at the unnormalized operand")
+    run(isa_cmd, directory, "g xs")
+    print("Both provers refused the unnormalized operand.")
 
     # Require a failure at the altered coordinate, after the fusion check.
     for rows in (hol, isa):
@@ -104,6 +119,7 @@ if __name__ == "__main__":
     rev = subprocess.check_output(["isabelle", "version", "-i"], text=True)
     if rev.strip() != ISABELLE_REVISION:
         raise SystemExit(f"Use Isabelle2026 at {ISABELLE_REVISION}")
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode"], check=True)
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode",
+                    "+Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs"], check=True)
     with tempfile.TemporaryDirectory() as tmp:
         check(Path(tmp), hol_root)

@@ -541,6 +541,36 @@ proof -
     by (intro iffI) (metis resized_length resize_clean, auto simp: resize_sequence clean_sequence)
 qed
 
+lemma unary_sequence:
+  "bitSeqArithUnaryOp f (BitSeq l s xs) =
+    bitSeqFromInteger l (f (integerFromBitSeq (BitSeq l s xs)))"
+  by (simp add: bitSeqArithUnaryOp_def)
+
+lemma binary_sequence:
+  "bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys) =
+    bitSeqFromInteger (if l = None \<or> r = None then None else Some (max (the l) (the r)))
+      (f (integerFromBitSeq (BitSeq l s xs)) (integerFromBitSeq (BitSeq r t ys)))"
+  by (cases l; cases r) (simp_all add: bitSeqArithBinOp_def)
+
+lemma binary_signed:
+  "max n m = LENGTH('a) \<longrightarrow>
+    integerFromBitSeq (bitSeqArithBinOp f (BitSeq (Some n) s xs) (BitSeq (Some m) t ys)) =
+      sint (word_of_int (f (integerFromBitSeq (BitSeq (Some n) s xs))
+        (integerFromBitSeq (BitSeq (Some m) t ys))) :: 'a::len word)"
+  by (simp add: binary_sequence write_signed)
+
+lemma binary_unbounded:
+  "l = None \<or> r = None \<or> (l = Some 0 \<and> r = Some 0) \<longrightarrow>
+    integerFromBitSeq (bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys)) =
+      f (integerFromBitSeq (BitSeq l s xs)) (integerFromBitSeq (BitSeq r t ys))"
+  by (auto simp: binary_sequence write_zero unbounded)
+
+lemma division_difference:
+  "integerFromBitSeq (bitSeqDiv (bitSeqFromInteger (Some 8) (-11))
+     (bitSeqFromInteger (Some 8) 4)) = -3 \<and>
+   sint ((-11 :: 8 word) sdiv 4) = -2"
+  by code_simp
+
 ML \<open>
   val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
@@ -549,7 +579,8 @@ ML \<open>
     left_sequence logical_sequence logical_difference padded_list bits_aux
     bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update
     resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
-    project_represent represent_project exact_iff}
+    project_represent represent_project exact_iff
+    unary_sequence binary_sequence binary_signed binary_unbounded division_difference}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

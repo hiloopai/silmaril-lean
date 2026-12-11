@@ -2,6 +2,8 @@ module
 
 import Silmaril.Logic.Lem.CrossTarget.Collections.Thms
 meta import Silmaril.Logic.Lem.CrossTarget.Collections.Thms
+import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
+meta import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Lean.Data.Json
@@ -41,6 +43,37 @@ private def checkedPowers {ss} (d : Linked ss) : List Elaboration.Key :=
     guard ((p.val.1.power? (.inl rfl)).isSome && (p.val.2.power? (.inr rfl)).isSome)
     return k
 
+-- These closures have no one-sided claims. Walk the original declarations,
+-- not just the closed assertions. Never accept first-match shadowing.
+private def agreement {ss} (d : Linked ss) (eq : (world d.hol).types = (world d.isa).types) : Json := Id.run do
+  let names := d.hol.source.inputs.filterMap Elaboration.moduleName
+  unless names.head?.any (["Bool", "Basic_classes", "Function", "Tuple", "Maybe", "Maybe_extra"].contains ·) do
+    return .null
+  let src := (declarations d.hol.source.inputs).filterMap fun (path, x) => match x.val with
+    | .claim k ts n _ =>
+      let ts := Elaboration.claimTargets k ts
+      if Elaboration.selected .hol ts && Elaboration.selected .isabelle ts then some (path ++ [n.val]) else none
+    | _ => none
+  let h := d.hol.development.obligations.map (·.key)
+  let i := d.isa.development.obligations.map (·.key)
+  unless decide src.Nodup && src.length == h.length && src.length == i.length &&
+      src.all (fun k => h.contains k && i.contains k) do
+    return .mkObj [("error", toJson "claim labels do not uniquely cover both selections")]
+  let mut pairs := Compound.basis d eq ++ Compound.variants d eq
+  let mut definitions := #[]
+  let chosen := [["Basic_classes", "pairGreater"], ["Basic_classes", "pairGreaterEq"], ["Maybe", "maybeEqual"]]
+  for key in chosen do
+    if key.head?.any names.contains then
+      match Compound.checkFinal d eq pairs key 2 with
+      | .error e => return .mkObj [("error", toJson (toString e))]
+      | .ok r =>
+        pairs := r.pair :: pairs
+        definitions := definitions.push (r.shared.key, r.hol.1.decl.span.start.line, r.isa.1.decl.span.start.line)
+  let claims := src.map fun k =>
+    let passes := [0, 1, 2].find? fun p => (Compound.named? d eq pairs k p).isSome
+    (k, passes)
+  return .mkObj [("definitions", toJson definitions), ("claims", toJson claims)]
+
 -- Require a genuine mathematical link. Use the equal executable
 -- profile for the carrier check so Lean can compile the driver.
 private def report {ss} (d : Linked ss)
@@ -53,6 +86,7 @@ private def report {ss} (d : Linked ss)
     | .value (.plain _ b) => (Elaboration.bindingRhs b).map fun (x, _) => path ++ [x.val]
     | _ => none
   .mkObj [("sameTypes", toJson types.isSome), ("functionChain", toJson chain.isSome),
+    ("agreement", (types.map fun h => agreement d h.down).getD .null),
     ("manual", toJson (decide (Preceded [] (rows d.hol d.isa)))),
     ("rechecked", toJson others),
     ("powerImplementations", toJson (checkedPowers d)),

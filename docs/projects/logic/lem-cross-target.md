@@ -369,6 +369,8 @@ operations, lists and successor. Supply any needed numerals as a list.
 - `Compound.ofKey? a.property key` recovers a pair from the checked
   dependency chain above. `Pair.ofReduct` also accepts a common
   fragment with equal runtime reducts.
+- Add [`Compound.variants d types`](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Variants.lean)
+  for constructor calls and pattern matches on unsized datatypes.
 - `Compound.checkFinal d types pairs name` runs `d.checkFinal`,
   compares the original class qualifications and checks agreement
   of both retranslated bodies using the preceding pairs. Add
@@ -379,6 +381,15 @@ operations, lists and successor. Supply any needed numerals as a list.
   `result.aligned.holds_iff` transfers truth or refutation.
   `Aligned.targets` identifies validity of the two actual translated
   statements in their designated linked institutions.
+- Given an original claim selected on both sides and distinct
+  obligation keys in each development, `Named.atSource` identifies
+  both lookups with that claim's kind and located expression. The
+  two frozen namespaces agree on resolution.
+- `Named.entails premises conclusion V` transfers entailment from any
+  indexed family of named comparisons to a named conclusion, in both
+  directions. Each comparison can use its own pairs and expansion
+  count. The family shares one joint link and one carrier equality.
+  `V` is any HOL4 name supply.
 
 The [proof](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Thms.lean)
 maps both terms into a sum of their fragments. Only a certified
@@ -397,6 +408,26 @@ claim through its ASCII alias. Another claim branches on a flag with
 different definitions. It holds on HOL4 and a constant-false dictionary
 refutes it on Isabelle. A separate pair passes both local dictionary
 replays but fails the cross-target body comparison.
+
+The premise `forall v. if pick v then pick v else true` holds
+for every dictionary. It does not entail `forall v. pick v`.
+The test gives a counterexample on HOL4 and uses `Named.entails`
+to refute the consequence on Isabelle. The proof uses the inhabited
+designated source models and the entailment laws of both translations.
+It does not assume class laws or restrict the shared local assignments.
+
+For nominal data, `nominal` matches an operation at a specific size and
+tag through the two inclusions of the datatype basis. The realization
+proofs may differ. `constructors` handles a published constructor with
+its own symbol. It uses both export laws at the same schema, member
+and tag, then uses injectivity of uncurrying to identify the entire
+functions. `variants` enumerates unnamed operations for regular unsized
+groups. It adds public constructors for singleton top-level variant
+declarations with a unique matching layout in each development.
+The kernel regression takes the type and `ordering_match_2` from
+[Basic_classes][basic]. The comparison succeeds with the nominal
+pairs, fails without them and declines the same match applied to
+`LT` instead of `EQ`.
 
 The check is sufficient. It can decline opaque symbols, unlisted
 dependencies or differently expressed equal functions. It compares
@@ -520,7 +551,7 @@ developments intact and gives no end-to-end claim about emission.
   during emission for this example. It is a Lean regression only.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Audits +Silmaril.Logic.Lem.CrossTarget.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
 python3 -B tests/lem/cross_target.py
 ```
 
@@ -557,7 +588,7 @@ memory than the ordinary replay. It leaves the repository unchanged.
 ### Whole mathematical library replay
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests
+lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests +Silmaril.Logic.Lem.CrossTarget.Compound.Tests
 python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
 ```
 
@@ -582,6 +613,16 @@ The `manual` field checks `Preceded` on the normalized rows.
 `compare_manual` proves this is equivalent to acceptance in manual mode
 for such a pair.
 
+At [`3cc1b6bd77`](https://github.com/hiloopai/silmaril-lean/commit/3cc1b6bd77e9c638a30058df6c8feb6f051c5b10)
+the original `List.lookupBy` linked. This raised the number of
+successful pairs from 11 to 17 of 30. All 17 passed joint comparison,
+manual mode and the carrier check. The additional roots were Either,
+List, Num_extra, Show, Sorting and String. List contributed 137 closed
+and 37 open obligations of its own. The runner retains the diagnostics
+before checking its expectations. A new joint rejection on any
+individually accepted library root fails the regression. Separate
+acceptance alone is still insufficient for arbitrary source batches.
+
 For [Num][natPow], the replay requires all 1,428 original declarations
 and 367 closed claims on each selection. Including Bool and
 Basic_classes, that is 398 closed claims per selection. It checks
@@ -594,9 +635,41 @@ For Function_extra, the check requires all 12 original assertions and
 the open [THE_spec][the-spec] schema on both sides. With the imports
 that is 433 closed and five open obligations per target. The four
 ordinary Function operations still pass the agreement check in the
-larger worlds. This run leaves the unique-description lemma open.
+larger worlds. The counts here include the quantified specification.
+Use [`Standard.TheSpec.validate?`](lem-standard.md#checking-the-named-specification)
+to prove that separate obligation for a linked selection.
+
+For six roots the `agreement` report checks the complete list of
+shared claim labels against both developments. It requires a unique
+match for each original label, including open lemmas. Each entry
+in `claims` records the key and the first number of saved-definition
+expansions that makes the comparison succeed.
+
+| Root | Closed and open obligations compared, including imports |
+| --- | --- |
+| Bool | 22 |
+| Basic_classes, Function | 31 each |
+| [Tuple][tuple] | 41, including all three open lemmas |
+| [Maybe][maybe], Maybe_extra | 58 each, including four open lemmas |
+
+There are 68 distinct names. The check uses up to two passes,
+intrinsic and nominal pairs and the pairs produced by
+`Compound.checkFinal`. The `definitions` entries record the canonical
+key and the line of each selection's retranslated job. These are
+`pairGreater` and `pairGreaterEq` at lines 339–340 of [Basic_classes][basic],
+and `maybeEqual` at line 44 of [Maybe][maybe]. The latter checks the
+original binding in the presence of the inline override at line 47.
+Other definitions have no individual final-instance certificate here.
+
+These are executable runs of the proof-producing checker. The kernel
+regressions cover smaller inputs, including a changed tag and
+target-dependent validity. Agreement in a common environment permits
+both sides to be false. No emitted prover statement is validated by
+this comparison.
 
 [the-spec]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L35-L41
+[tuple]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem
+[maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem
 [numbers-replay]: ../../../tests/lem/library/numbers/Link.lean
 
 The [checking profile][checking] is proved equal to

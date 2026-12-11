@@ -181,6 +181,9 @@ or `signExtend` at its original scheme and canonical key.
 `Source.roundTrip_iff` gives the precise signed range for recovery
 when the two casts come from independently selected profiles.
 None of the results constrains HOL4's two zero-divisor functions.
+The [HOL4 interpretation of `words$sw2sw`](logic-hol4.md#signed-casts-through-a-shared-primitive)
+also characterizes agreement with the linked narrowing and widening
+functions by a law for each output bit at the selected widths.
 
 [WordOrder.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/WordOrder/Thms.lean)
 identifies the [32-bit][order32] and [64-bit][order64] comparison
@@ -447,7 +450,11 @@ also show that this algorithm computes powers in every multiplicative
 monoid. Both backends give the same modular word formula as Lean.
 The [Lean source rule](lem-recursion.md#literal-and-offset-matches-on-a-polymorphic-functions-nat-argument)
 also checks the ordinary `gen_pow_aux` body, preserving the multiplication
-order even for operations without algebraic laws. For
+order even for operations without algebraic laws. The
+[native equation](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/NatMatch/Power.lean)
+characterizes equality of the higher-order algorithms for different
+branch tests. On a nontrivial carrier the tests must agree at all
+exponents of at least two. For
 [rationalPowInteger][ratpow] and [realPowInteger][realpow], the
 [signed recursion checker](../../../Silmaril/Logic/Lem/Recursion/Signed/Check.lean)
 validates the tests against integer zero and the unit steps towards
@@ -538,9 +545,10 @@ and upstream assertions also remain outside the executable Num replay.
 ### Checking the mathematical interpretation
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Standard.Defs +Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Agreement.Tests +Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
 python3 tests/lem/library/numbers/replay.py /path/to/lem lean
 python3 tests/lem/library/numbers/replay.py /path/to/lem lean --extra
+python3 tests/lem/library/numbers/replay.py /path/to/lem agreement --extra
 ```
 
 This mode needs only the pinned source files. It checks the digest of
@@ -561,24 +569,23 @@ of assertion keys and expression spans with the original file. These
 checks establish that the statements elaborated. The independent
 prover runs below check the printed conclusions.
 
-With `--extra`, both profiles also check the original **31/31**
-Num_extra declarations and **2/2** assertion sites. This run loads
-nine complete files. It retains 160 of 434 List declarations,
-through the concat examples and including replicate with its
-printers for String. The driver verifies the four HOL4 primitive
-schemes and printers, their absence in Isabelle, the recursive
-helper and the automatic termination request. It exercises the
-three original functions and checks that none has a primitive key.
+Use `--extra` or its alias `--full-imports` to check **all ten
+unchanged files**, including all 434 List declarations. In this
+mode both profiles pass with all **31/31** Num_extra declarations
+and **2/2** assertion sites. The `lean` driver checks the four
+HOL4 primitive schemes and printers, the four type-only Isabelle
+entries, the recursive helper and the automatic termination
+request. It exercises all three ordinary decimal exports, checks
+that none has a primitive key and stops at the first rejected
+declaration on each target.
 
-Use `--full-imports` to pass all ten files unchanged. This separate
-mode stops at the first rejected declaration of each target. The
-`--extra` result does not establish support for the remaining List
-declarations. Neither mode replaces a failed job.
-
-Use `agreement --full-imports` to check all ten files jointly.
-It runs both Standard links and the joint source and namespace
-checks. Success carries the 106 shared bindings and a positive
-`Agreement.holOnly` check for each of the four one-sided keys.
+The `agreement` driver checks the ten files jointly, including
+source alternatives, availability and the namespaces at shared
+obligations. Its success type carries the 106 shared Num bindings
+and a positive `Agreement.holOnly` check for each of the four
+one-sided keys. The pinned run also confirms that all three
+ordinary Num_extra exports pass joint lookup. Both replay modes
+reject partial power selections with `--extra`.
 
 Use `--focus` for just the numerical prelude and ten downstream power
 assertions. Each numerical replay checks the polymorphic schemes of

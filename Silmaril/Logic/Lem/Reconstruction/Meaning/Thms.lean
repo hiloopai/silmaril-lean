@@ -60,6 +60,18 @@ theorem ordinary_value {t reg w fs key ns spec rhs path} (a : Build t reg w fs)
       ∀ δ, v.apply δ = @Term.value _ w.types _ _ (a.world.runtimeAt a.files.extension.types_eq) body δ :=
   Proofs.ordinary_value a defined pub
 
+/-- A word installation in the erased chain determines both its source
+signature and its value at every instance. No successful linker run or
+native equation is required. -/
+theorem Batch.source_word {t ss fs} {p : Standard.Prepared t} (b : Batch [] (World.start p.rules p.types))
+    (hf : List.Forall₂ FileGrammar ss fs) (hb : b.Typed p.rules.target fs)
+    {s l x ty} {e : Library.Word.Symbol} (job : Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.chain.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e) :
+    Library.Word.Origin t s e (.spec x none ty) ∧
+      e.Realized p.backend (Standard.wordProfile p.size) p.types b.world.frame := by
+  rw [← b.chain.jobs_recover hb.2] at job
+  exact (b.standard p hf hb).word job found
+
 /-- A selected plain binding in the located files either has the ordinary
 equation at this public spelling or must have gone through an adapter. -/
 theorem Batch.source_value {t ss fs} {p : Standard.Prepared t} (b : Batch [] (World.start p.rules p.types))

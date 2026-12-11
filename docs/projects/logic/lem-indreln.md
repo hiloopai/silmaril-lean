@@ -152,7 +152,9 @@ With a supply proven equal to `Compile.quantifierModel`, it first tries
 execution and can retain predicate-only groups symbolically.
 `fullModel_least` proves equality with the least predicates.
 `installWithFull_eq` proves equality of the whole result with
-`logicalInstall`, including every error. In particular a request
+`logicalInstall`, including every error. `withPredicates_some`
+lifts the equality to the adapter and hence the combined Standard hooks.
+A request
 for a function, checker or witness still requires a complete program.
 Use `Standard.mathematical t` for logical linking. Never evaluate
 a symbolic predicate or a claim depending on it in an interpreter.
@@ -236,9 +238,9 @@ one derivation per source rule, the checked headers and all requested modes.
   `Linked.source_positive` and `all_conjunctive` follow from the linking
   judgments. The linked block API also admits disjunction.
 - The client must supply occupied type names and canonical earlier relation
-  keys in `E`. Generated blocks reject references to these earlier relations
-  because their witness and function interfaces are unavailable. Other
-  blocks can call earlier relations in guards. Use `nextEnv` and
+  keys in `E`. All blocks can call these predicates as Boolean guards.
+  Generated blocks still exclude these keys from head and same-block
+  argument expressions. Use `nextEnv` and
   `nextScope` for successive declarations. `lookup_rel` and `lookup_old`
   specify the new and preserved Core identities. `world` gives the
   full-predicate interpretation. `executableWorld_eq` justifies replacing
@@ -313,7 +315,12 @@ and join_rule : forall x y z. Copy y z && Copy x y ==> Join x z
    starts with the locals named in input patterns. Bounded lookahead
    proposes the first schedulable occurrence, using all its known
    arguments as inputs. `order_valid` certifies a permutation and
-   coverage of the entire local telescope by the end.
+   coverage of the entire local telescope by the end. If that proposal
+   fails, `layout` tries source order with at most eight missing Boolean
+   locals. `candidates_iff` proves that enumerating these slots gives
+   exactly the extensions of the known assignment. Known slots may
+   have infinite carriers. The final tuple check even handles
+   non-injective expressions on the missing Booleans.
 2. [`walk`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Join.lean)
    branches over the child's witnesses. `eval_known` proves independence
    of unavailable slots, including beneath lambdas. `learn_agrees`
@@ -348,10 +355,71 @@ The [Standard tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Schedule
 exercise a body-only natural, multiple and conflicting answers, all three
 supported choices, imported checkers and guarded recursion. Same-block
 calls infer their input masks and enumerate all derivations internally.
+These internal calls create no public mode declarations.
+
+### Earlier blocks and constructor inverses
+
+An earlier predicate is a guard in the current block. It can constrain
+unknown Boolean slots. For example, suppose `A.P` takes a natural and
+a Boolean, and has no public mode.
+
+```lem
+import A
+indreln [Q : nat -> bool -> bool witness type W; check verify;
+             rows : input -> output -> list W]
+ext : forall n y z. A.P n y && A.P n z ==> Q n z
+```
+
+The constructor stores `n, y, z` and has no child fields. Distinct
+satisfying locals yield separate rows. Multiple earlier derivations
+of the *same* fact have no effect. A same-block call, in contrast,
+stores its own child and retains that child's multiplicity. The
+[tests](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Schedule/Tests.lean)
+check this distinction through a qualified module alias on both targets.
+Residual Boolean assignments are enumerated in telescope order, false
+before true. An unconstrained natural cannot be enumerated this way.
+
+For infinite carriers, a typed client can provide a
+[`Schedule.Planner`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Join.lean).
+It proposes a `Recipe` per rule and input tuple. The seed can invert
+constructors, the order schedules recursive children and `finish` can
+use their answers to query an earlier producer.
+
+- `runWith_sound` validates every returned tree even with an incomplete
+  plan. `Complete` requires a permutation of the children, a matching
+  seed for every assignment satisfying the head inputs and guards, and
+  inclusion of every such assignment in the final completions consistent
+  with the known slots. This local proof uses no recursive judgment.
+  With it, `runWith_iff` characterizes **all** matching trees on success.
+  For conjunctive rules `conclusionsWith_iff` characterizes least facts.
+  A missing recipe is an error. A missing seed can discard the clause
+  only with the coverage law when proving absence.
+- `RankingWith.solve` uses a domain and a natural measure decreasing
+  on every actual child request and returns the successful run as
+  evidence. Termination alone does not prove coverage.
+  `Mode.outputsWith_iff` gives the usual input, output and witness
+  projections. `runWith_derivations` identifies the stable ordered
+  forest **for that plan**. Arbitrary candidate lists can have duplicates.
+  `runWith_length_le_one` rules out even duplicate occurrences under
+  `SingleBranch`. For each query at most one clause may have a seed and
+  its completion must produce at most one candidate per assignment.
+  Standard uses `inferPlan`, with coverage proved by `infer_complete`.
+  Custom plans do not change the specification of installed functions.
+- [`unapply_inv`](../../../Silmaril/Logic/Lem/Indreln/Generation/Schedule/Recovery.lean)
+  turns a certified constructor view, including a
+  [realized datatype view](../../../Silmaril/Logic/Lem/Datatype/Patterns/Thms.lean),
+  into a partial inverse. Compose inverses with
+  `Function.IsPartialInv.comp`. `invert_input` recovers a payload at a
+  supplied tuple position. `invoke_iff` relates an earlier search to
+  a mapped predicate guard when the later model reduces to the
+  compiled earlier interpretation. `conclusionsWith_map` transports
+  the least facts with unchanged carriers.
+
 The [pinned generator][schedule] selects compatible generated modes,
-can invert constructors and uses equations to bind variables. Automatic
-constructor inversion, binding via equality, calls into earlier blocks
-in generated modes, and completeness of schedule discovery remain open.
+inverts constructors and uses equations to bind variables. Standard
+does not yet discover general inverses, equation solvers, earlier
+producers over infinite carriers or value-dependent rankings from source.
+Schedule discovery is incomplete.
 
 ## Leastness and derivations
 
@@ -461,14 +529,74 @@ recursive result supplies `p` and the earlier addition supplies `q`.
 `runtime_eq` proves equality with the entire earlier interpretation.
 `addition_checked` and `multiplication_checked` certify the witnesses
 for all inputs. The corresponding `_complete` theorems characterize
-the unique result values in the least predicates. This example does
-not derive the typed blocks from the parsed file.
+the unique result values in the least predicates. The comparison below connects these blocks to the parsed file.
+
+The [scheduled version](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Schedule/Thms.lean)
+uses the general join interpreter. `addPlan` and `mulPlan` invert
+`S` on the second input and use that input as the decreasing measure.
+`mul_complete` accepts **any** list producer covering the earlier least
+addition facts. Here the producer is `addRows`, computed by the first
+schedule. The original guard is still checked. `add_run` and `mul_run`
+prove success at fuel `b+1`. The `_trees` theorems identify all checked
+witnesses. `addRows_eq` and `mulRows_eq` prove exact singleton
+lists `[a+b]` and `[a*b]`. `addTrees_eq` and `mulTrees_eq` prove
+that even the entire trees agree with the independent structural
+construction. These are explicit internal plans.
+Neither function is requested by the original source.
+
+#### Reconstructing the arithmetic in the final world
+
+Import [`Examples.Arithmetic.Source.Linked`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Linked.lean).
+Given `ok : Standard.linkSources t ss full rr profile = .ok b`, use
+`Examples.Arithmetic.linked? ok`. Success carries both reconstructed blocks,
+the job suffix and equality with **`b.development.world`**.
+`linked_outputs ok h` takes `h : (linked? ok).isSome` and identifies
+the four canonical keys `Z`, `S`, `add` and `mul` under `Indreln2`.
+Let `N k` be `k` applications of the installed `S` to the installed `Z`.
+For inputs `N a, N b` and **any** nominal output `z`, the corresponding
+predicate is true exactly when `z` occurs in the scheduled result list
+mapped by `N`. The lists are the singletons `[N (a+b)]` and `[N (a*b)]`.
+
+[`add_numerals` and `mul_numerals`](../../../Silmaril/Logic/Lem/Indreln/Examples/Thms.lean)
+work in every interpretation of the constructors. If two indices give the
+same element, adding or multiplying by the same index preserves that equality.
+Induction on the rules therefore gives a unique result even when numerals repeat.
+Reflecting equality of indices would require injectivity of `N`. No surjectivity,
+carrier isomorphism, or interpretation of generated OCaml is assumed.
+
+The check has three reusable parts.
+
+- [`Source.Comparison.reconstruct?`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Defs.lean)
+  reruns `checkBatch` and compares the ordered typed block with a reference
+  mapped into the preceding fragment. It checks telescopes, labels, slot
+  indices, applications and every type argument. The published names
+  identify even earlier predicate symbols by `Adapter.symbolEq_iff`.
+  [`Reconstructed.model`, `runtime` and `holds`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Thms.lean)
+  give the reduct and satisfaction laws for predicate-only installation.
+- [`Reconstructed.prepend`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Thms.lean)
+  proves the Standard compiler equation for an installation followed by
+  a checked continuation. It requires full predicates and checks that
+  competing handlers decline the job with the actual expression checker.
+- [`Standard.linkSources_executed`](../../../Silmaril/Logic/Lem/Scheduling/Execution/Standard.lean)
+  recovers each file's compiler equation, preceding world, hooks and fuel.
+  [`Chain.certify?`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Standard.lean)
+  checks the two-job suffix at the actual prefix. The second comparison
+  uses the first installation's symbol map. [`Chain.holds`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Source/Thms.lean)
+  transports any Core sentence over the two successive extensions.
+
+This specialized checker expects `Indreln2` last, with only installation
+jobs before the pair. An opaque symbol, a different syntax or a competing
+handler can cause rejection. The differential test replaces the base result
+and separately swaps the earlier addition inputs. Both variants link yet
+fail comparison. Rejection alone gives no semantic counterexample.
+
+#### Pinned comparison
 
 The [differential test](../../../tests/lem/indreln.py) checks the original
 and two edits separately. Adding list modes to the separate blocks gives
 a missing-addition-mode error upstream. Combining the blocks with those
 modes yields runnable OCaml. The test compares both functions on the
-grid from 0 through 9 and checks each Lean witness. A separate Boolean
+grid from 0 through 9 and checks both structural and scheduled Lean witnesses. A separate Boolean
 join compares ordered lists on both inputs with Standard on both targets.
 Standard uses just the join declaration and OCaml imports its prelude.
 For the asymmetric input the rows are `[false, true, true]`. Both search
@@ -498,7 +626,7 @@ and checks that the requested pure evaluator fails the coverage criterion.
 lake build --wfail +Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln +Silmaril.Logic.Lem.Indreln.Examples.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Thms +Silmaril.Logic.Lem.Indreln.Source.Tests +Silmaril.Logic.Lem.Indreln.Source.Examples.Tests'
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Indreln.Source.Adapter.Tests +Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests +Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked'
 python3 -B tests/lem/indreln.py
 ```
 

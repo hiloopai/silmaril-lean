@@ -32,15 +32,32 @@ def ImportsTable.find (I : ImportsTable F) (k : Key) (A : Ty 0) : Option (Ref F 
   | [r] => some r
   | _ => none
 
+/-- Use the linker's constructor anchor, also for bound variables. The
+argument map on the nullary head is empty. Keeping the same spelling
+allows the kernel to reduce nominal type checks under binders. -/
+abbrev orderingType : Ty 0 :=
+  .named ⟨["Basic_classes"], "ordering", 0, 0⟩ Datatype.Adapter.anchor (fun _ => .bool)
+
+abbrev optionType (a : Ty 0) : Ty 0 :=
+  .named Library.Structural.Maybe.head Datatype.Adapter.anchor (fun _ => a)
+
+theorem orderingType_eq : orderingType = Library.Collections.ordering := by
+  unfold orderingType Library.Collections.ordering
+  congr 1 <;> exact Subsingleton.elim _ _
+
+theorem optionType_eq (a : Ty 0) : optionType a = Library.Structural.Maybe.ty a := by
+  erw [optionType, show (Datatype.Adapter.anchor : Fin 0 → Nat) = Fin.elim0 from Subsingleton.elim _ _]
+  rfl
+
 /-- The native readers match the qualified type operators before exporting
 these tags. Type variables and other operators are outside this profile. -/
 def readType : Nat → Fields → Option (Ty 0 × Fields)
   | _ + 1, "bool" :: xs => some (.bool, xs)
   | _ + 1, "nat" :: xs => some (.nat, xs)
-  | _ + 1, "ordering" :: xs => some (Library.Collections.ordering, xs)
+  | _ + 1, "ordering" :: xs => some (orderingType, xs)
   | n + 1, "option" :: xs => do
       let (A, xs) ← readType n xs
-      return (Library.Structural.Maybe.ty A, xs)
+      return (optionType A, xs)
   | n + 1, "list" :: xs => do
       let (A, xs) ← readType n xs
       return (.list A, xs)

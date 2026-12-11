@@ -38,6 +38,21 @@ theorem obligation_targets {r D fs} (a : DevelopmentWith r D fs) (q : Obligation
   exact ⟨fun V => Set.image_empty _ ▸ (Development.hol4_entails _ ∅ _ V).symm.trans sat,
     Set.image_empty _ ▸ (Development.isabelle_entails _ ∅ _).symm.trans sat⟩
 
+/-- Erasure retains each concrete claim as a sentence. Its designated
+Boolean result decides entailment in either induced institution. -/
+theorem concrete_targets {r D fs} (a : DevelopmentWith r D fs) {c : Claim a.world}
+    (mem : c ∈ a.claims) :
+    let q := c.obligation
+    let S := Development.adapted a
+    goal q ∈ ((eraseBuild a).link (build_typed a)).goals ∧
+    (goal q).2.sentence? = some q.sentence ∧
+    (∀ V, ((Development.hol4 V).I.obj S).Entails ∅ (HOL4.FromLem.Family.sentence V q.sentence) ↔ c.run = true) ∧
+    ((Development.isabelle.I.obj S).Entails ∅ (ToIsabelle.translate q.sentence) ↔ c.run = true) := by
+  have sat := (Development.obligation_origin c.obligation).symm.trans (Development.concrete_iff c)
+  rw [link_build]
+  exact ⟨List.mem_map_of_mem (a.obligation_mem mem), goal_sentence _,
+    fun V => ((obligation_targets a _).1 V).trans sat, (obligation_targets a _).2.trans sat⟩
+
 /-- Every projected goal has an original obligation with these semantics. -/
 theorem Batch.goal_targets {r D fs} (b : Batch [] (World.start r D)) (h : b.Typed r.target fs)
     {g} (mem : g ∈ (b.link h).goals) :

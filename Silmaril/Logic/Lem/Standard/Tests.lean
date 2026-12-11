@@ -14,6 +14,58 @@ open Elaboration (Check Sources Claim)
 private def run (target : Surface.Target) (ss : Sources) : Check (List Bool) :=
   (linkSources target ss).map fun d => d.development.claims.map Claim.run
 
+namespace Records
+
+private def moduleText := "type box 'a = <| item : 'a; saved : bool |>
+type event = <| payload : box bool; flag : bool |>"
+
+private def files (s : String) : Sources :=
+  [("client.lem", "import Row module Q = Row " ++ s), ("row.lem", moduleText)]
+
+private def body := "
+let pack x b = <| Q.item = x; Q.saved = b |>
+let get r = (r).Q.item
+let save r = <| r with Q.saved = true |>
+let make x b =
+  let inner = <| Q.item = x; Q.saved = b |> in
+  <| Q.payload = inner; Q.flag = b |>
+let select r = r.Q.payload.Q.item
+let both r s = (r.Q.item,s.Q.item)
+let masked r = if (fun r -> r.Q.flag) (make true true) then r.Q.saved else false
+let a = pack true false
+let b = save a
+assert before : a.Q.saved
+assert after : masked b
+assert kept : get b
+assert chosen : select (make true false)
+"
+
+private def test (t : Surface.Target) := (linkSources t (files body)).map fun d =>
+  (d.development.claims.map Claim.run,
+    ["pack", "get", "save", "make", "select", "both", "masked"].map fun x =>
+      (d.development.world.lookup ["Client", x]).map (·.1.arity))
+
+-- The same label in `both` has two independent instances. The intermediate
+-- box in `make` must specialize to the nominal payload in the result.
+private def expected := some ([false, true, true, true], [1, 1, 1, 0, 0, 2, 1].map some)
+
+#guard (test .hol).toOption == expected
+#guard (test .isabelle).toOption == expected
+
+private def accepts (s : String) := (linkSources .isabelle (files s)).isOk
+
+#guard !accepts "let bad x = x.item"
+#guard !accepts "let bad (x : bool) = x.Q.item"
+#guard !accepts "let bad x = (x.Q.item, x.Q.flag)"
+#guard !accepts "let bad x x = x.Q.item"
+#guard !accepts "let bad x = <| Q.item = x |>"
+#guard !accepts "let bad r = <| r with Q.saved = true; Q.saved = false |>"
+#guard !accepts "let bad r = <| r with Q.saved = (true,false) |>"
+#guard !accepts "let bad r = <| r with Q.item = r |>"
+#guard !accepts "type sized ''n = <| mode : bool |> let bad r = r.mode"
+
+end Records
+
 private def library : Sources := [
   ("string.lem", "val stringLength : string -> nat"),
   ("num.lem", "val natLess : nat -> nat -> bool"),
@@ -196,6 +248,46 @@ private def imports (t : Surface.Target) : Bool :=
   assert ok : (echo [|true|]).[0]")]).toOption == some [true]
 #guard !(run .hol (family ++ [("bad.lem", "open import Families
   let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
+
+-- The two aliases reverse the type slots. The val precedes the shadowing
+-- open, and both assignments erase to the very same closed function type.
+private def frozen : Sources := [("offset.lem", "
+  module A = struct
+    type slot ''i 'tag ''n 'x = 'tag -> vector 'x (''i + ''n) -> 'x
+  end
+  module B = struct
+    type slot ''i 'tag ''n 'x = 'x -> vector 'tag (''i + ''n) -> 'tag
+  end
+  open A
+  val atIndex [`get`] : forall 'x ''i 'tag ''n. ''n >= 1 => slot ''i 'tag ''n 'x
+  open B
+  let atIndex label v = v.[''i]")]
+
+private def readFrozen (t : Surface.Target) : Check Bool := do
+  let more := [("copy.lem", "include import Offset let flags = [|true; false|]")]
+  (linkSources t frozen).bind fun d => (linkAfter d more).bind fun b => do
+    let dev := b.development
+    let k := ["Offset", "atIndex"]
+    let some (ns, _) := dev.familySpec k | return false
+    let path := fun x => (⟨⟨default, "Copy"⟩, [⟨default, x⟩]⟩ : Surface.Path)
+    let vec := Numeric.Vector.vec (.bool : Core.Ty 0) 2
+    let flags ← dev.exported (path "flags") vec
+    let lookup := fun widths args => b.specialize (path "get") widths args (.arr .nat (.arr vec .bool))
+    let read := fun widths => do
+      let f ← lookup widths [.bool, .nat]
+      letI := dev.world.types
+      return (show Bool from f.term.value dev.world.runtime Fin.elim0 (42 : Nat)
+        (flags.term.value dev.world.runtime Fin.elim0))
+    let l ← read [0, 2]
+    let r ← read [1, 1]
+    return l && !r && (dev.world.lookup k).isNone && (dev.world.familyAt k).isSome &&
+      (ns.typeAt ["slot"]).isNone && (ns.typeBindingAt ["slot"]).isSome &&
+      ns.typeBindingAt ["slot"] == ns.typeBindingAt ["A", "slot"] &&
+      ns.typeBindingAt ["slot"] != ns.typeBindingAt ["B", "slot"] &&
+      !(lookup [2, 0] [.bool, .nat]).isOk && !(lookup [2] [.bool, .nat]).isOk &&
+      !(lookup [1, 1] [.nat, .bool]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (readFrozen t).toOption == some true
 
 -- Calls through a re-export use the final class inventory. Both
 -- dictionaries have the same type, so their order is observable.

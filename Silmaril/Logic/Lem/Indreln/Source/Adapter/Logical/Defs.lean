@@ -44,6 +44,7 @@ theorem least_eq_logical : leastModel b plain = logicalModel b plain w.runtime :
 
 noncomputable def logicalPackage (ha : Advertised b) : Primitives w where
   frag := fragment b
+  symbolEq := symbolEq b ha
   names := lookup b
   fresh := fresh b ha
   unique := unique b

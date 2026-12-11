@@ -18,7 +18,6 @@ val test49 : set bool
 val test50 : set (bool * bool)
 val test51 : set bool -> list bool -> set (bool * bool)
 val test53 : set bool
-val test62 : bool -> list (bool * bool) -> list bool
 """
 CLAIMS = """
 assert implicit : exists (false IN test48). true
@@ -51,7 +50,7 @@ let (>) x y = natLess y x
     if len(blocks) != len(keys) or {int(key) for _, key in blocks} != keys:
         raise ValueError("unexpected collection tests in exps.lem")
     logical = {30, 38}  # The second binder ranges over a predicate on nat.
-    executable = prelude + "val test71 : list (list nat) -> bool\n"
+    executable = prelude
     executable += "".join(block for block, key in blocks if int(key) not in logical)
     restricted = [block for block, key in blocks if int(key) in logical]
     return executable, [prelude + block for block in restricted], "".join(restricted).rstrip("\n")
@@ -121,13 +120,6 @@ def check(work, remote, with_reference=False):
     source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
     monad = (src / "tests/ident_backend/do_notation.lem").read_text(encoding="utf-8")
     prefix, first, fifth, sixth = re.split(r"(?=^let test[156]\b)", monad, flags=re.M)
-    prefix = "open import Num\n" + prefix
-    prefix += """
-val test2 : maybe nat
-val test3 : maybe nat
-val test4 : maybe nat
-val test6 : (nat -> maybe nat) -> nat -> maybe nat
-"""
     probes = """
 val extract : maybe nat -> list nat
 let extract x = match x with Nothing -> [] | Just y -> [y] end
@@ -138,7 +130,7 @@ let fourth = extract test4
 let sixth = extract (test6 M.return 3)
 """
     strict = prefix + first + sixth + probes
-    blocks = prefix + first + fifth + sixth + probes + """
+    client = "open import Pervasives_extra Do_notation\n" + probes + """
 val triple : maybe (nat * nat * nat) -> list nat
 let triple x = match x with Nothing -> [] | Just (a,b,c) -> [a;b;c] end
 let fifth = triple test5
@@ -158,16 +150,17 @@ private def logical : List String := {json.dumps(logical)}
   (checkCollections t collections).toOption == some true && logical.all (needsFull t)
 
 private def actions : String := {json.dumps(strict)}
-private def allSix : String := {json.dumps(blocks)}
+private def allSix : String := {json.dumps(monad)}
+private def client : String := {json.dumps(client)}
 #guard Sugar.MaybeBlock.src.val.map Surface.File.source == [{json.dumps(fifth)}]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (blocks t actions ["first","second","third","fourth","sixth"]).toOption == some [[4],[],[],[3],[10]]
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   rejection t allSix == some "do pattern requires coverage" &&
-  (completed t allSix ["first","second","third","fourth","fifth","sixth"]).toOption ==
+  (completed t allSix client ["first","second","third","fourth","fifth","sixth"]).toOption ==
     some [[4],[],[],[3],[1,1,1],[10]] &&
-  (completed t (allSix.replace "1 <-" "2 <-") ["fifth"]).toOption == some [[]]
+  (completed t (allSix.replace "1 <-" "2 <-") client ["fifth"]).toOption == some [[]]
 """, encoding="utf-8")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests",
         "+Silmaril.Logic.Lem.Sugar.Standard.Tests",
@@ -180,7 +173,7 @@ private def allSix : String := {json.dumps(blocks)}
     output = run("lake", "env", "lean", "-DwarningAsError=true", driver)
     print("15 pinned definitions matched 12 claims and 16 membership probes for both HOL and Isabelle")
     print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
-    print("6 original Maybe blocks, 3 imported constructor claims and the numeric list block passed on each target")
+    print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_reference:
         reference(work, src, certified, output.decode("utf-8"), fifth)

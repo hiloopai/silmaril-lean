@@ -67,7 +67,17 @@ def resultTypeWith (body : Surface.Pattern → Recur w ns ps) (a : Ty ps.length)
     let mixed := fun () => (Constraints.mixedHints R ns l rows none (some a) hint).map Prod.snd
     match (Constraints.resultHint R ns l a rows).orElse mixed with
     | some r => .ok r
-    | none => .error err
+    | none =>
+      -- A later RHS can resolve an overloaded first RHS. Its local
+      -- scope does not escape, and the Core type alone must determine
+      -- the grouping. Admission still checks all original rows.
+      let later := rows.tail.findSome? fun row => do
+        let r ← (Expression.resultTypeWith R (fun p => lower (body p)) l a [row] span none).toOption
+        guard (TupleShape.clear r)
+        return r
+      match later with
+      | some r => .ok r
+      | none => .error err
 
 def resultType (a : Ty ps.length) (rows : Rows) (span : Surface.Span)
     (hint : Option (Ty ps.length)) : Check (Ty ps.length) :=

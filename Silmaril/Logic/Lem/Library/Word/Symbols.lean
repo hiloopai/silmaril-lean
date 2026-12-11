@@ -35,6 +35,7 @@ def BitOp.names : BitOp → String × String
 dictionary is supplied by this catalogue. -/
 inductive Symbol where
   | sized (op : SizeOp)
+  | compat32 (op : BitOp)
   | int32 (op : BitOp) | int64 (op : BitOp) | bits (op : BitOp)
   | arithmetic (op : Arithmetic) | compare (op : Compare)
   | nativeSize | theValue | length | signed | unsigned | fromInt | natural | toHex | bitlist
@@ -53,11 +54,19 @@ def symbols : List Symbol :=
 namespace Symbol
 
 def owner : Symbol → Key
+  | .compat32 _ => ["BitwiseCompatibility"]
   | .int32 _ | .int64 _ => ["Word"]
   | _ => ["Machine_word"]
 
 def name : Symbol → String
   | .sized o => o.name
+  | .compat32 .neg => "lnot"
+  | .compat32 (.logic .land) => "land"
+  | .compat32 (.logic .lor) => "lor"
+  | .compat32 (.logic .lxor) => "lxor"
+  | .compat32 (.shift .left) => "lsl"
+  | .compat32 (.shift .right) => "lsr"
+  | .compat32 (.shift .arithmetic) => "asr"
   | .int32 o => "int32" ++ o.names.1
   | .int64 o => "int64" ++ o.names.1
   | .bits o => o.names.2
@@ -79,6 +88,7 @@ def key (s : Symbol) := s.owner ++ [s.name]
 /-- Isabelle selects a Lem definition of wordToHex. Leave it to the ordinary linker. -/
 def enabled (t : Surface.Target) (s : Symbol) : Bool :=
   match s with
+  | .compat32 _ => t == .isabelle
   | .sized o => o.enabled t
   | _ => t == .hol || (t == .isabelle && s != .toHex)
 
@@ -87,7 +97,10 @@ local infixr:60 " ⟶ " => Ty.arr
 
 def scheme : Symbol → Scheme
   | .sized o => o.qualified.lower
-  | .int32 o => ⟨0, o.ty Numbers.FixedTypes.int32⟩
+  | .compat32 (.shift _) =>
+    let a := Numbers.FixedTypes.int32
+    ⟨0, a ⟶ a ⟶ a⟩
+  | .compat32 o | .int32 o => ⟨0, o.ty Numbers.FixedTypes.int32⟩
   | .int64 o => ⟨0, o.ty Numbers.FixedTypes.int64⟩
   | .bits o => ⟨1, o.ty (w 0)⟩
   | .arithmetic _ => ⟨1, w 0 ⟶ w 0 ⟶ w 0⟩
@@ -120,8 +133,9 @@ def hex (n : Nat) : List UInt8 :=
 def meaning (b : Backend) (P : Profile) (D : TypeModel) :
     (s : Symbol) → (δ : TyEnv s.scheme.arity) → @Val _ (P.types D) δ s.scheme.body
   | .sized o, δ => o.meaning P D δ
-  | .int32 .neg, _ | .int64 .neg, _ | .bits .neg, _ => BitVec.not
-  | .int32 (.logic o), _ | .int64 (.logic o), _ | .bits (.logic o), _ => o.run
+  | .compat32 (.shift o), _ => fun x y => o.run x (BitVec.toNat y)
+  | .compat32 .neg, _ | .int32 .neg, _ | .int64 .neg, _ | .bits .neg, _ => BitVec.not
+  | .compat32 (.logic o), _ | .int32 (.logic o), _ | .int64 (.logic o), _ | .bits (.logic o), _ => o.run
   | .int32 (.shift o), _ | .int64 (.shift o), _ | .bits (.shift o), _ => o.run
   | .arithmetic o, _ => o.run
   | .compare o, _ => o.run

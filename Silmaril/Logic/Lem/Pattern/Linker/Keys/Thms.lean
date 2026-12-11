@@ -50,6 +50,25 @@ theorem Projects.tuple_iff {s qs x k} :
   · intro h; cases h with | tuple j ok sub => exact ⟨ok, j, sub⟩
   · rintro ⟨ok, j, sub⟩; exact .tuple j ok sub
 
+/-- All positions of the vector have the same element key. -/
+theorem Projects.vector_iff {s qs a x k} :
+    Projects w ns ps ⟨s, .vector qs⟩ (some a) x k ↔
+      ∃ b, a = Numeric.Vector.vec b qs.length ∧
+        ∃ i : Fin qs.length, Projects w ns ps (qs.get i) (some b) x k := by
+  constructor
+  · intro h; cases h with | vector i eq sub => exact ⟨_, eq, i, sub⟩
+  · rintro ⟨_, eq, i, sub⟩; exact .vector i eq sub
+
+/-- Each segment has the original element key and its own width.
+The sum of the widths is the width of the input. -/
+theorem Projects.segment_iff {s qs a x k} :
+    Projects w ns ps ⟨s, .vectorConcat qs⟩ (some a) x k ↔
+      ∃ b, ∃ ws : Fin qs.length → Nat, a = Numeric.Vector.vec b (List.ofFn ws).sum ∧
+        ∃ i : Fin qs.length, Projects w ns ps (qs.get i) (some (Numeric.Vector.vec b (ws i))) x k := by
+  constructor
+  · intro h; cases h with | segment ws i eq sub => exact ⟨_, ws, eq, i, sub⟩
+  · rintro ⟨_, ws, eq, i, sub⟩; exact .segment ws i eq sub
+
 theorem Projects.cons_iff {s h t x k} :
     Projects w ns ps ⟨s, .cons h t⟩ g x k ↔
       Projects w ns ps h (element g) x k ∨ Projects w ns ps t g x k := by

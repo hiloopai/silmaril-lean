@@ -1,0 +1,45 @@
+module
+
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
+import Silmaril.Proofs.Logic.Lem.Elaboration.Resolve.Restriction
+
+/-! # Typing of restricted predicate proposals -/
+
+public section
+namespace Silmaril.Logic.Lem.Elaboration.Restriction
+open Core
+
+variable {F : Fragment} {d n : Nat}
+
+/-- The inference input has a typed reconstruction exactly when the
+collection and predicate have reconstructions sharing one element type. -/
+theorem hint_iff (Γ : Ctx n d) (k : Restriction) (c : F.Const k.scheme)
+    (xs : Inference.Expr F d) (p : Inference.Expr F (d + 1)) (b : Ty n) :
+    (∃ l, Inference.forget l = k.hint c xs p ∧ HasType F Γ l b) ↔
+    b = .bool ∧ ∃ a x y,
+      Inference.forget x = xs ∧ HasType F Γ x (k.domain a) ∧
+      Inference.forget y = p ∧ HasType F (Γ.push a) y .bool :=
+  Proofs.hint_iff Γ k c xs p b
+
+/-- At the source binder, recover the preceding scope for the domain and
+the extended scope for the remaining quantifiers and body. Both children
+must admit typed reconstructions. This is a statement about constraints.
+Execution also requires lowering the entire original expression. -/
+theorem proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
+    (atom : Surface.Expr → Option (Entry w.frag))
+    (predicate : (k : Restriction) → Option (F.Const k.scheme)) (fuel : Nat)
+    (ls : List String) (Γ : Ctx n ls.length) (span : Surface.Span) (all : Bool)
+    (binder : Surface.Binder Surface.Expr) (rest : List (Surface.Binder Surface.Expr))
+    (body : Surface.Expr) (b : Ty n) :
+    (∃ l, proposalTree w ns symbols atom predicate (fuel+1) ls ⟨span, .quant all (binder :: rest) body⟩ =
+        some (Inference.forget l) ∧ HasType F Γ l b) ↔
+    b = .bool ∧ ∃ k name domain c a x y,
+      read ns binder = some (k, name, domain) ∧ predicate k = some c ∧
+      proposalTree w ns symbols atom predicate fuel ls domain = some (Inference.forget x) ∧
+      HasType F Γ x (k.domain a) ∧
+      proposalTree w ns symbols atom predicate fuel (name.val :: ls)
+        (if rest.isEmpty then body else ⟨span, .quant all rest body⟩) = some (Inference.forget y) ∧
+      HasType F (Γ.push a) y .bool :=
+  Proofs.proposal_iff symbols atom predicate fuel ls Γ span all binder rest body b
+
+end Silmaril.Logic.Lem.Elaboration.Restriction

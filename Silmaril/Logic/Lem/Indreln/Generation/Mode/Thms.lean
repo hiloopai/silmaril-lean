@@ -35,6 +35,17 @@ theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payl
     a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a :=
   Proofs.answers_iff mode M eqs h a
 
+/-- Project a custom plan with the same input, output and optional witness
+positions. The plan determines the ordering. -/
+theorem outputsWith_iff {plan : Schedule.Planner T δ B} (complete : Schedule.Complete M plan)
+    {ws} (h : Schedule.runWith M eqs plan fuel i (mode.inputs ys) = .ok ws)
+    (a : mode.Payload T δ B) :
+    a ∈ mode.outputs M eqs ws ↔ ∃ xs w, mode.project true xs = ys ∧
+      check M eqs w = some xs ∧ mode.pack xs w = a := by
+  apply Proofs.mem_outputs mode M eqs _ a
+  intro w
+  simpa only [check_valid] using Schedule.runWith_iff M eqs complete h w
+
 theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
     mode.rowsAt M B d ys = rows :=
   Proofs.answers_rowsAt mode M eqs h hd

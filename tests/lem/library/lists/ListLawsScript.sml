@@ -110,6 +110,18 @@ val update_index = checked "update_index" (prove (
 val index_cases = BETA_RULE (Q.SPEC
   `\n. list_index (u:'a list) n = list_index v n` arithmeticTheory.FORALL_NUM);
 
+val equality_equation = checked "equality_equation" (prove (
+  ``!xs ys. listEqualBy (=) xs ys <=> xs = ys``,
+  Induct >> rpt gen_tac >> Cases_on `ys` >> simp [listEqualBy_def]));
+
+val equality_iff = checked "equality_iff" (prove (
+  ``!p. (!xs ys. listEqualBy p xs ys <=> xs = ys) <=> (p = $=)``,
+  gen_tac >> eq_tac >-
+    (strip_tac >> REWRITE_TAC [FUN_EQ_THM] >>
+     map_every qx_gen_tac [`x`, `y`] >>
+     first_x_assum (qspecl_then [`[x]`, `[y]`] mp_tac) >> simp [listEqualBy_def]) >>
+  simp [equality_equation]));
+
 val deletion = checked "deletion" (prove (
   ``!xs x. case list_delete_first ($= x) xs of
     NONE => ~MEM x xs | SOME ys => PERM (x::ys) xs``,

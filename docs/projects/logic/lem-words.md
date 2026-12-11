@@ -6,6 +6,59 @@ counterexamples. The equations below are Lean proofs about the specified
 interpretations of the foreign operations. There is no import of proof objects
 from an external prover.
 
+## PPC bitwise compatibility
+
+[BitwiseCompatibility](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem)
+aliases `Num.int32`. On the Isabelle selection, `Symbol.compat32` uses
+`BitVec 32` for both operands, including the shift count. The three
+shifts apply `unat` to the second operand. The other four operations
+are bitwise AND, OR, XOR and complement. The HOL selection retains
+the signatures as unavailable and rejects calls. The pinned compiler
+rejects `lxor` in
+[MachineDefValue](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L117)
+for the same reason.
+
+[Batch.source_word](../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Thms.lean)
+takes grammatical source/file pairs, an independently typed batch from
+the prepared Standard world, a specification installation in its job list
+and a matching catalogue lookup. It gives the declaration's origin and
+realization at all type instances in the final frame. Erasure, recovery
+and concatenation preserve the ordered jobs. For a compatibility symbol,
+`Origin.compatibility` also identifies the next selected sibling as its
+Isabelle printer. This check permits intervening inactive declarations
+and renaming of distinct shift parameters.
+
+The [kernel test](../../../tests/lem/examples/Compatibility.lean)
+retains this entire example and
+[MachineDefFreshIds](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefFreshIds.lem).
+Their respective SHA-256 digests are
+`784b03534354d9a7da2276259cee3baab0bd3c1f724b02ceaafb825ba3f7c727` and
+`2e12d27ffb938272933594d29b3c66b00192bba353fc6ea604ece42fd615f97d`.
+Num, Basic_classes and MachineDefUtils are slices. The latter retains
+the original polymorphic `compare_num`. Pervasives_extra is a local
+re-export. A new assertion client interleaves the two allocations
+and uses the resulting identifier in a shift.
+
+The kernel proves successful Isabelle linking of **these inputs**,
+exact reconstruction, file order, all seven realizations and the
+six named assertions. For each assertion
+[`concrete_targets`](../../../Silmaril/Logic/Lem/Reconstruction/Standard.lean)
+identifies its projected sentence and equates entailment in either
+induced institution with its designated runtime result. These are
+translations of **one** linked interpretation. The separate HOL
+selection rejects the client's shift, as does the pinned compiler.
+Executable checks observe five true assertions and one intentionally
+false assertion. The kernel certificate leaves their truth values open.
+The fixture does not cover the complete import closure.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.SizeTests \
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs \
+  +Silmaril.Logic.Lem.Reconstruction.Meaning.Thms \
+  +Silmaril.Logic.Lem.Shallow.Batch +Silmaril.Logic.Lem.Shallow.Replay
+lake env lean -DwarningAsError=true tests/lem/examples/Compatibility.lean
+```
+
 ## Carriers
 
 [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
@@ -283,6 +336,27 @@ of the supplied dictionary value. `SizeOp.zeroExtend_value` and
 `sw2sw` coordinate equation at every index below the result width,
 including when the cast narrows.
 
+The [integer conversions](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Defs.lean)
+use the original signatures and prover-specific bodies from
+[Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1335-L1359)
+and [Num](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2084-L2087).
+The two-file example narrows the imports and reuses `Mixed.options`.
+For either selection, [`FromNumbers.standard`](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Thms.lean)
+proves the link succeeds and gives both exported functions, with their
+Size prefixes and values in both induced models. For every assignment
+of the index type and **any** Size dictionary, the integer conversion
+wraps modulo 2 raised to the assigned dimension. The natural conversion
+wraps in exactly the same way. The proof recovers HOL4's external
+`n2w` job. For Isabelle it follows the compiled call through Num's
+integer embedding and the signed conversion.
+
+`FromNumbers.joint` proves this pair of selections passes the source
+audit. `bindings`, `reduct`, `satisfaction` and `entails` extend
+the portable primitive comparison to both conversions. The
+[tests](../../../Silmaril/Logic/Lem/Library/Word/FromNumbers/Tests.lean)
+give an eight-bit index a dictionary payload of seven. On input 256
+both selections reject a candidate that saturates at 255.
+
 In `size = native_size`, `size_itself x = size` and
 `size_test_fn _ = size`, the result type `nat` alone leaves the type
 argument undetermined. `sizeExpression` uses the sole rigid parameter
@@ -325,7 +399,7 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the three recursive helpers and all twelve public operations
+prove equations for the three recursive helpers and all fourteen public operations
 in `Bodies.Operation`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
@@ -363,13 +437,37 @@ a Standard development.
 
 ## Lean replay of the release
 
+### Unchanged Machine_word and all its imports
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Mixed.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+```
+
+The [full-file replay](../../../tests/lem/library/words/Machine.lean)
+checks the source bundle and passes the complete parsed Machine_word
+file and all nine imports to `Standard.linkFiles`. No signature,
+directive, instance, definition or assertion is excised. It adds the
+four cast clients from `Mixed.client`. Both selections use the
+[mathematical profile](../../../tests/lem/standard/Logical.lean) with
+`words? := some Configuration.release`. The test checks all 312
+width lookups, every selected primitive job and typed export, the four
+clients, the type-only OCaml injection and the exact order of all
+50 HOL4 or 51 Isabelle Machine_word claims. This checks typing and
+availability in the combined table. It does not evaluate the
+mathematical operators or decide the claims.
+
+### Executable examples and source comparison
+
 With a checkout of Lem at the revision linked above, run
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
   +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
-  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests \
+  +Silmaril.Logic.Lem.Library.Word.FromNumbers.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
@@ -436,10 +534,10 @@ the checker infers the type of `dest_init_aux`. The slice keeps the original bin
 including the recursive marker on `splitAt`.
 It omits List's target-specific inline replacements and printer directives.
 The checker validates the bodies, including descent in the recursive
-list helpers. The optional length match in `resizeBitSeq` begins with
-polymorphic `Nothing`. In this Standard test only, `resizeHint`
-supplies the expected `maybe nat` type for the match on `(new_len, len)`.
-The specialized compiler below checks the same branches without this hint.
+list helpers. Standard infers `maybe nat` for the match on
+`(new_len, len)` in `resizeBitSeq`, even though its first branch
+returns polymorphic `Nothing`. The replay calls `Standard.linkFiles`
+directly. It adds no typing hints or helper declarations.
 
 ## Certified sequence definitions
 
@@ -467,9 +565,9 @@ proof for eight List helpers. The ninth uses the successor clauses below. List i
 with an ordinary definition extension.
 
 [Operation.meaning](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Targets.lean)
-gives equality of whole functions for these five operations, the
-three functions using sign or zero padding and the four signed
-conversions below. For any HOL4 model or Isabelle/HOL
+gives equality of whole functions for these five operations, the three
+functions using sign or zero padding, four signed conversions and two
+higher-order arithmetic bindings. For any HOL4 model or Isabelle/HOL
 table whose reduct agrees with the translated imports, `hol4_iff` and
 `isabelle_iff` characterize satisfaction of the translated defining
 equation by the new symbol having the reference meaning. They leave
@@ -554,6 +652,37 @@ and a linking of symbols to an arbitrary extension of the old runtime.
 Each equation is true exactly when the new value is the unique solution.
 These local certificates do not add general recursion rules to Standard.
 
+### Lifting integer arithmetic
+
+[`Arithmetic`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Arithmetic.lean)
+checks the [two higher-order bindings](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L255-L267).
+The site imports the reader from its checked definition extension
+and publishes the checked writer. The natural maximum comes from
+[`maxByLessEqual` and `defaultMax`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L234-L240)
+and [Num's `natMax`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L401-L411).
+The site resolves the two methods at their natural-number instances.
+`maxBy_inline` checks that the two selected source bodies lower to
+the same conditional.
+
+[`unary_eq` and `binary_eq`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/ArithmeticLaws.lean)
+identify the whole result for any integer function, including one that
+depends on argument order. Both inputs are read as signed integers.
+The unary binding requests the original width. In the binary binding
+
+* Two finite tags request the larger width. If it is positive,
+  `binary_finite` reads back the wrapped signed result.
+* If either tag is absent, `binary_unbounded` reads back the exact
+  integer result.
+* If both tags are zero, `binary_zero` gives the unbounded writer's
+  entire result.
+
+Both native kernels check these laws on the generated theory. For
+the finite case the maximum is the machine type's dimension or
+length. In `division_difference` the original `bitSeqDiv` on the
+eight-bit encodings of −11 and 4 returns −3. The native machine
+signed quotient returns −2. The generic arithmetic law alone
+does not establish which integer function an overload selects.
+
 ### From the release binding to the target equation
 
 Import [`Word.Bodies.Source`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Source.lean).
@@ -572,7 +701,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-fifteen Word terms and eighteen List dependencies. It also typechecks
+seventeen Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications
@@ -595,7 +724,7 @@ table over the given imports. `Recurrence.hol4_candidate` works at a
 supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
-recurrence. The comparison concerns satisfaction of these fifteen
+recurrence. The comparison concerns satisfaction of these seventeen
 equations under the indicated imports. It does not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
 by their printer names.
@@ -631,7 +760,7 @@ the [Num profile](lem-numbers.md), including the unspecified HOL4 integer
 zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
 and the machine quotient is −2. `SequenceTests` also checks the source's
 padding for an empty prefix in `setBit` and an oversized logical shift.
-These arithmetic comparisons concern the reference functions.
+The generic compiled laws above apply for any choice of integer operations.
 Correspondence for the full collection of overloaded instances remains open.
 
 ## When do sequence and machine operations agree?

@@ -420,6 +420,58 @@ scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
 
+[Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
+needs the constraint of `Set_extra.toList` and contains two string
+literals. `proposeWith` can reach scalar literals through applications,
+infix operators, grouping, tuples, lists, conditionals, simple local
+bindings and ordinary lambdas. The composed
+checker must supply a closed monomorphic reference at that literal.
+`Elaboration.Synth.monoRef` retains its source derivation. Only the
+reference enters the inference tree. There is no synthetic global
+name. Unresolved numerals and unsupported binders still need other
+inference rules or explicit signatures.
+
+The unsigned [relation formatter](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L25-L36)
+tests a restricted universal inside a conditional. After ordinary
+inference declines, `Elaboration.proposalTree` can constrain a list
+or set domain and a predicate over its elements. The domain sees
+the preceding scope. Later domains and the Boolean predicate see
+the new name. Universal and existential restrictions have the same
+type constraints. The anonymous symbols for these constraints are
+confined to a separate fragment. Only the inferred scheme and
+dictionary requirements reach the original body checker.
+
+[`Restriction.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
+characterizes typed reconstructions of this input in terms of the
+two children. The inference route handles simple variables under
+compound expressions. Quantifier-headed definitions, unbounded
+binders and pattern restrictions remain with other policies.
+`Classes.Adapter.RestrictionTests` checks both polarities, shared
+binder scope and the need for full predicates over arbitrary sets.
+
+Run `python3 -B tests/lem/library/strings/verify.py "$LEM" standard`
+with the pinned checkout. The mathematical probe links the intact
+`Show_extra` using selected import declarations. In
+`stringFromRelation` the formatter takes a pair of elements of the
+same type and the input is a set of such pairs. The compiler's
+`-print_env` lists `Eq` followed by `SetType` on that element type.
+Lem [enumerates an ordered set of residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1898).
+The nested predicate fallback orders requirements by module path,
+class name and inferred parameter index. `orderedRequirements_perm`
+ensures it preserves every requirement. Declared signatures retain
+their written order. Other inference routes keep their existing order.
+
+The same binding rules cover the unrestricted
+[`let lem_transform cardinal = Set.size`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L131-L138).
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2508)
+rejects target options on such a binding. An unsigned mixed definition
+must expose all its type parameters in the plain result scheme.
+`Destination.unsigned_unique_args` proves that equal instantiated
+types fix the same type arguments, given the original binding and no
+pending specification. `Adapter.ProposalTests` checks dictionary
+forwarding through a nested module, a changed output string, a missing
+instance and invalid declarations.
+
 ### Polymorphic claims
 
 The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)
@@ -612,6 +664,24 @@ domain grouping and the exact Core application of the two terms.
 checks the original assertion syntax and both directions of propagation
 with a nominal family of Boolean cells. Word operations and length
 arithmetic belong to the word model.
+
+### Enumerated sets
+
+When the visible `set` constructor is `Sugar.Sets.head`, the mixed
+application rule shares one fresh element type across all members,
+including a later annotation. This connects a predicate to its input
+and to both operands of the comparison in
+[Set.filter_1 and filter_2](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L354-L355).
+The class checker rechecks the original applications and literals.
+
+For the following polymorphic `filter_emp` lemma, the same nominal
+type in `Elaboration.matrixHint` links an empty set to the domain of
+the predicate. `setHint_iff` proves that a proposal at `set α` has
+exactly the typings of all its members at `α`, with the concatenated
+member premises in source order. This includes empty sets. The
+anonymous symbols only constrain types. Sugar supplies the set
+interpretation, checks the members and requires any needed equality
+or quantification operations. The hints introduce no set axioms.
 
 ## Examples
 

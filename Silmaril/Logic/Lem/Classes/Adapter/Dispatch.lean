@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Context
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Restriction.Defs
 
 /-! # Class names, active methods and overload dispatch in a Lem scope -/
 
@@ -118,26 +119,35 @@ def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
 /-- Plan implicit generalization only for annotation-free definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
-def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool
+def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Option Bool
   | 0, _ => none
   | n+1, t =>
-    let go := implicitUse ns n
+    let go := implicitUseIn ns true n
     let group := fun (es : List Surface.Expr) => (es.mapM go).map (·.any id)
     match t.val with
     | .ident _ => some (reserved ns t.val)
-    | .lit (.bool _) => some false
-    | .paren e | .block e => go e
+    | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => some false
+    | .paren e | .block e => implicitUseIn ns nested n e
     | .app f x => group [f, x]
     | .binop a op b => go ⟨t.span, Elaboration.operatorApp a op b⟩
     | .cons a b => go ⟨t.span, Elaboration.operatorApp a ⟨t.span, "::"⟩ b⟩
     | .lambda ps body => do
       guard (ps.all fun p => (formalGroup p).isSome)
-      go body
+      implicitUseIn ns nested n body
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
+    | .quant _ bs body => do
+      guard (nested && !bs.isEmpty)
+      let args ← bs.mapM (Elaboration.Restriction.read ns)
+      guard (args.map (·.2.1.val)).Nodup
+      group (args.map (·.2.2) ++ [body])
     | _ => none
+
+/-- Leave quantifier-headed bodies with the ordinary binder checker. -/
+def implicitUse (ns : Namespace) : Nat → Surface.Expr → Option Bool :=
+  implicitUseIn ns false
 
 end Silmaril.Logic.Lem.Classes.Adapter

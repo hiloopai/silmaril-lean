@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests +$root.Sorting.Check.Tests +$root.Sorting.Literal.Thms"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -52,6 +52,48 @@ and Maybe head. It does not elaborate the whole dependency closure.
 [thms]: ../../../Silmaril/Logic/Lem/Library/Lists/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Tests.lean
 [cons]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean
+
+## Linking the unmodified library
+
+Run the [whole-file regression][replay] with a checkout of the pinned
+sources. This command needs Lean and the library sources only.
+
+```sh
+python3 -B tests/lem/library/lists/verify.py /path/to/lem link
+```
+
+The driver checks the digest of all ten files. The common file linker
+reads Bool, Basic_classes, Function, Maybe, Tuple, Num, Assert_extra
+and the three list modules in that order. It uses the [mathematical
+Standard profile][profile] and the [guarded unfoldr adapter](#opt-in-guarded-unfoldr).
+For this replay the off-domain completion is the empty list. The
+driver stores the mathematical operators without calling the producer
+or running a universal quantifier.
+
+| Module | Claims on each selection | Closed | HOL4 theory imports | Isabelle theory imports |
+|---|---:|---:|---:|---:|
+| List | 174 | 137 | 1 | 1 |
+| List_extra | 21 | 17 | 0 | 0 |
+| Sorting | 27 | 15 | 1 | 2 |
+
+The driver checks each claim's name, kind, position and closure and
+the ordered printers and theory imports above. The 169 closed claims
+are the 168 assertions and the false lemma `List.list_update_index`.
+Here closed means that no free term or type parameter remains. It
+implies neither truth nor executability.
+
+In each final world the driver requires [certificates for both folds][savedfold],
+[all four Sorting functions and the negation of the actual insertion claim][savedSorting].
+It also calls the partial selectors on a nonempty list and distinguishes
+the source sort from a sort that reverses ties. These are executable
+tests of linking and certificate discovery. Lean checks the proofs in
+the certificate procedures and separately checks the literal excerpts
+below. The full ten-file computation is outside the kernel. All
+foreign printer jobs remain visible.
+
+[replay]: ../../../tests/lem/library/lists/Link.lean
+[profile]: ../../../tests/lem/standard/Logical.lean
+[savedSorting]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Thms.lean
 
 ## Native prover checks
 
@@ -91,10 +133,9 @@ lists of length at most one.
 
 The compiler also generates equations comparing the ordinary
 clauses with their printed implementations. A recursive call inside
-an equation may already use the target function. Most inline
-printers in the selected files have an equation. The compiler
-does not emit one for every site. The [proof methods][methods]
-check the entire ordered inventory.
+an equation may already use the target function. The [proof methods][methods]
+check the following ordered inventory of **emitted equations**,
+including source inlines.
 
 | File | HOL4 | Isabelle |
 |---|---|---|
@@ -117,14 +158,37 @@ left and right insertion folds agree under totality, antisymmetry
 and transitivity. The three negations use natural numbers with
 successor, the empty relation and the universal relation respectively.
 
-The remaining selected function printers have direct native laws.
-Both kernels prove that the generated permutation test with structural
-equality is equivalent to native permutation. Isabelle proves that
-`lookupBy (=)` is `map_of` and `sort_by` is `insert_sort_by`.
-HOL4 proves equality of `QSORT` and the generated `INSERT_SORT`
-under totality, transitivity and antisymmetry, by permutation and
-uniqueness of sorted output. Together the emitted and direct
-equations cover 34 HOL4 and 39 Isabelle sites.
+Counts of emitted equations and selected printer sites differ. The
+[native replay][native] compares the names in the two inventories.
+HOL4 emits extra equations for the splitAt and partition inlines.
+Isabelle does the same for null, snoc and reverseAppend.
+
+| Selected function printers | HOL4 | Isabelle |
+|---|---:|---:|
+| With an emitted equation | 30 | 33 |
+| With a direct native law | 3 | 5 |
+| Primitive cons | 1 | 1 |
+| Total | 34 | 39 |
+
+The primitive cons has no source binding. Its selected tokens are
+the native list constructors. The direct laws use the generated
+functions and the target library definitions.
+
+- Both kernels prove that `listEqualBy p` agrees with list equality
+  on all inputs exactly when `p` is equality. Isabelle proves the
+  same characterization for `deleteBy p` and `remove1`. Singleton
+  lists witness necessity. The [Lean comparison][linkedEq] also
+  characterizes the equality method of the linked two-list recursion.
+- Both kernels prove that the generated permutation test with
+  structural equality is equivalent to native permutation. Isabelle
+  proves that `lookupBy (=)` is `map_of` with the arguments exchanged.
+- Isabelle proves that `sort_by` is `insert_sort_by`. Agreement
+  with the source left fold uses the order laws above. HOL4 proves
+  equality of `QSORT` and the generated `INSERT_SORT` under
+  totality, transitivity and antisymmetry, by permutation and
+  uniqueness of sorted output.
+
+[linkedEq]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Compare/Thms.lean
 
 These proofs concern the native theories. A compiler-generated
 equation which already uses a printer on both sides can reduce to
@@ -202,6 +266,18 @@ provided the data and list fragments have their standard meanings.
 `Matches.targets_iff` characterizes exactly which fresh interpretations
 satisfy the translated equations. It uses the original recursive arms,
 standard list constructors and the repository's target model comparison.
+
+[Fold.check?][savedfold] works in the final world of any checked link
+with an active policy. It resolves the exported symbol, compiles a
+template without free global symbols and certifies its recursive steps.
+It then compares the compiled term with the saved expansion using the
+world's symbol equality. Success returns the actual symbol with its
+fold equation at every type assignment. `Resolved.after` preserves
+the lookup and that equation under a checked extension. Failure to
+recognize a definition is inconclusive. A change that discards every
+head still links with the right scheme and printer but fails this check.
+
+[savedfold]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Check.lean
 
 The [regression][foldtests] obtains the actual compiled steps from ordinary
 Lem syntax. Pass the original file text to `Fold.Tests.inspectFold` to
@@ -448,13 +524,13 @@ are read as relations by testing for true.
   transitivity. The successor relation on [0, 1, 2] separates the checks.
 - Lem keeps an existing head when it precedes the new value. Isabelle
   inserts before the head when the new value precedes it. For a total,
-  transitive, antisymmetric relation the insertions agree on sorted
+  antisymmetric relation the insertions agree on pairwise-sorted
   inputs. Inserting 1 into [1, 0] with ≤ separates them.
 - Lem builds by a left fold. Isabelle insert_sort_by and sort_by use
   a right fold. HOL4 QSORT partitions the tail, reversing both parts.
   The proof identifies PART with the two reversed filters, then proves
   permutation and sortedness by induction over the recursive calls.
-  For the three order laws above, uniqueness of a sorted permutation
+  Under totality, antisymmetry and transitivity, uniqueness of a sorted permutation
   gives equality of the entire results. A comparator tying distinct
   elements can distinguish QSORT from the source sort.
 
@@ -477,6 +553,69 @@ for both targets. They check the counts of foreign jobs for List,
 List_extra and Sorting excerpts. The equation comparisons are independent
 of these executable tests. They do not identify all typed lowerings of
 arbitrary source text with the algorithms.
+
+### The linked Sorting functions and claim
+
+[Sorting.Literal][sortlit] checks a Standard link of the [original
+bindings][sortrows] for both target selections with full predicate
+quantification. The excerpt includes the actual Bool conjunction and
+implication, scoped cons, List.foldl, the four Sorting exports, their
+selected directives and the complete insertBy_1 claim. It uses short
+import lists and omits unrelated declarations and dictionary-based
+wrappers. See the [pinned Sorting source][sorigin].
+
+- `sorted_value`, `insert_value`, `sort_value` and `alias_eq` identify
+  the four resolved values at **every** pointed carrier and comparator.
+  The kernel checks the two nested pattern tests, the comparison argument
+  order, the argument order of the left fold and the inline alias.
+  The fold keeps both the original tail and its curried recursive answer.
+  `after` preserves all four identifications through checked extensions.
+- `perm` requires no order laws. `hol_sorted` gives the adjacent test.
+  `isabelle_sorted_iff` characterizes agreement with the all-pairs test
+  exactly by transitivity. `isabelle_insert` and `ordered` apply the
+  insertion and sorting hypotheses above. `ties` distinguishes the
+  linked HOL4 selection from quicksort with a comparison tying both
+  Boolean values.
+- `obligation_iff` recovers the actual quantified statement at
+  `Sorting.insertBy_1`. `refuted` uses the empty relation on Bool.
+  `refuted_after` retains the counterexample in later files.
+  `hol4_invalid` and `isabelle_invalid` transfer this countermodel by
+  model expansiveness, for any HOL4 name supply. Their rooms restrict
+  models by the pinned development contract. These translations interpret
+  the source, which keeps its own insertion order on both selections.
+  The separate prover checks test the output of the foreign printers.
+
+### Checking a later world
+
+[Sorting.Check.resolved?][savedSorting] takes the pattern primitives
+of the linked world and evidence of an active policy. It compiles
+[typed templates][sortTemplates] with the usual list recursion compiler
+and compares the saved bodies using the world's symbol comparison.
+It checks the scoped cons, the left fold at a list accumulator,
+the comparison and recursive call, the two inner patterns and the alias.
+The result records the canonical symbols and all four equations at
+every type assignment. `Resolved.after` retains them under extension.
+The [regression][sortMutations] rejects reversed comparison arguments
+and an ignored accumulator even when the original printers still link.
+
+In the full library the selected Bool overrides expand conjunction and
+implication into conditionals. `refuted?` locates `Sorting.insertBy_1`
+and compares the complete typed sentence after beta contraction with
+a template using the observed full quantifier and the standard Boolean
+connectives. `matrix_iff` proves that the quantified formula at each
+carrier holds exactly if every transitive comparator there is total.
+The empty relation violates totality even on the distinguished point.
+Success gives a named obligation and a proof of its negation. The
+[link regression][replay] also changes the premise to refer to the
+result of insertion. The checker declines to refute this implication.
+Failure to find any certificate is inconclusive.
+
+[sortTemplates]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Defs.lean
+[sortMutations]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Tests.lean
+
+[sortlit]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Literal/Thms.lean
+[sortrows]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Literal/Defs.lean
+[sorigin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/sorting.lem#L72-L155
 
 [eq]: ../../../Silmaril/Logic/Lem/Library/Lists/Equality/Thms.lean
 [sort]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Thms.lean

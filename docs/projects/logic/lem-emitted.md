@@ -18,7 +18,8 @@ other can apply an imported operation with its arguments permuted.
 
 Lean reads the kernel fields before using the proposal. It checks the
 source expansion against the linked body and the output expansion
-against the read term after head beta contraction. A definition cannot
+against the read term. Each comparison allows a pass of head beta
+contraction on both expressions, including after source unfolding. A definition cannot
 refer to its own emitted name. The original term remains available
 through `Expanded.fields`. `Expanded.value` requires agreement on
 the template pairs used in the proposal. [`Expanded.ordered`][laws]
@@ -85,9 +86,9 @@ checks the order of labels and runs the following comparison.
 | Module | Emitted assertions per target | Paired expression checks per target |
 | --- | ---: | ---: |
 | Bool | 22 | 22 |
-| Basic_classes | 9 | 0 |
+| Basic_classes | 9 | 9 |
 | Function | 0 | 0 |
-| Maybe | 23 | 0 |
+| Maybe | 23 | 23 |
 
 [`Boolean.result?`][boolcheck] uses independent truth tables.
 The Boolean decision trees, including xor printed as negated
@@ -105,14 +106,92 @@ readbacks, labels and values in Lean's kernel against the complete
 original Bool file, and audit the proof dependencies. This optional
 check uses more memory than the executable four-file regression.
 
-The other 32 readbacks contain ordering case trees or option
-operations and dictionary projections. Their [native proofs][structguide]
-and source proofs are separate from this expression comparison. To
-extend the table, match each original stored body and selected dictionary
-to the appropriate constructor, case and comparison laws. Keep the
-scrutinee first for HOL4 `option_CASE` and last for Isabelle
-`case_option`. Checking the 54 labels or proving all the propositions
-true on both sides would not check this permutation.
+[`Order.reader?`][ordercheck] and [`Options.reader?`][optcheck]
+recover the unique allocated datatype, public constructors and anonymous
+pattern operations through [`Standard.Variant`][stdvariant]. The option
+checker also verifies the installed structural comparator. Its source
+templates project the selected methods of the packed Boolean and option
+dictionaries. The option comparison recognizes equality by injectivity
+of the datatype view. This covers the selected prover overrides. It
+gives no structural law for an arbitrary user dictionary.
+
+For example, [`Maybe.maybe_3`][maybe3] tests
+`maybe true not (Just true) = false`. The HOL4 readback uses
+`option_CASE (SOME T) T (λx. ¬x)`. Isabelle puts the scrutinee last
+in `case_option True (λx. ¬x) (Some True)`. In both cases the
+default is unused. Changing it to false preserves the truth of this
+assertion but fails the expression check. The ordering checker likewise
+reconstructs both occurrences of a wildcard in the three-way case.
+It rejects a change to an unselected branch. Replacing any of the 54
+statements with bare truth fails.
+
+### What the three checks establish
+
+1. **Native proofs.** Both provers check the original propositions.
+   The replay also proves the [HOL4][hbranches] and [Isabelle][ibranches]
+   branch equations at arbitrary Boolean arguments and functions.
+   It checks both the generated `ordering_cases` and the datatype
+   eliminator. See also the [independent structural proofs][structguide].
+2. **Native fields in Lean.** The [kernel test][kvalues] takes only
+   the target and the actual field lists. It proves that all 54
+   decode and evaluate to true for every carrier with the indicated
+   option or ordering bijection. It audits the theorem dependencies.
+   This calculation alone does not check a source key or expression.
+3. **Source comparison.** The driver runs the paired checker on all
+   54 fields in the unchanged four-file link. The [`ClaimTable`][tables]
+   API returns the actual decoded term, a successful lookup at the
+   generated header and both expression comparisons. `observed`
+   identifies the native value with the linked value, including for
+   false claims. `holds_of_batch` transfers the native proof to a
+   named claim **if** its expression comparison succeeds. The four-file
+   comparisons run in executable code. The optional `--kernel-bool`
+   additionally proves success in the kernel on the original Bool file.
+
+### Using the equations in another model
+
+`Subject.resolved` proves that every decoded reference, even under a
+binder, is the unique match at its qualified name and ground type.
+`Equation.check_read` restricts a table-wide schedule to these actual
+uses. [`Equation.byCases`][ctors] determines a higher-order function by
+its values on the aligned constructors. An injective rearrangement of
+arguments exposes the scrutinee. Exhaustiveness and the earlier
+constructor rows justify the step. [Option][opsteps] and
+[ordering][ordsteps] provide `base`, `steps` and a checked `schedule`
+for each profile.
+
+- [`Options.hol4_iff`][ohol] and [`Order.hol4_iff`][rhol] compare kernel
+  satisfaction with the named source assertion. They use standard
+  carriers, aligned constructors and the branch equations for the
+  selected HOL4 terms under arbitrary binders. The equality fragment
+  implements both equality instances, identity, negation and conjunction
+  where used. The caller selects the remaining qualified constants as
+  the translation `g`. The semantic hypotheses do not certify that
+  an arbitrary `g` uses the right names.
+- `ClaimTable.isabelle_ordered_iff` transfers a representation of the
+  decoded slots using the same schedules. Supply agreement on `base`
+  and the equations in `steps`. `Instances.representation` also
+  supports an interpretation at just the observed instances, with
+  carrier conversions and slot evaluations. `ClaimTable.isabelle_iff`
+  and `canonical_hol4_iff` give unconditional comparisons **for an
+  accepted observation** in the canonical models. These allocate
+  occurrence slots or fresh names.
+
+Use `ClaimTable.hol4_slice_iff` or `ClaimTable.isabelle_slice_iff`
+to limit the required laws to one readback. On Isabelle, `Instances.Slots`
+identifies the observed slots through the carrier conversions. The
+candidate need only interpret ground instances. For `Maybe.maybe_3`
+the [kernel test][kvalues] finds exactly **one** equation row on each
+target, the corresponding option eliminator. It requires the two
+constructor interpretations, Boolean equality and negation. The
+HOL4 equality fragment supplies the last two. There is no assumption
+about option equality, tag tests, map, bind or identity in this slice.
+
+The proof starts at the typed fields. The ML readback and the association
+of imported names with external implementations remain part of the
+replay. Native proofs of the branch equations do not automatically
+assert them in every deep model. These 54 observations use Boolean
+payloads. They do not certify every definition or all polymorphic
+instances in the four modules.
 
 ## Checking a chain of definitions
 
@@ -275,6 +354,19 @@ or `transferSlots` on Isabelle. The [assertion proofs][chain] do this
 for the actual decoded claim. A successful dependency check alone does
 not prove any equation. An instance listed as an initial import still
 requires independent evidence, even if a later row defines it.
+
+[`Equation.slice`][rows] walks a schedule backwards from the required
+instances. It selects the last matching row, replaces all occurrences
+that row supplies with its dependencies and continues through earlier
+rows. It returns the remaining imports and the selected rows in
+dependency order. Repeated imports are allowed. [`slice_iff`][batch]
+characterizes success on the selected rows by coverage of the remaining
+imports. `check_slice` shows that after a successful check both lists
+are subsets of the originals and the new schedule passes. Apply
+`discharge` to that check. The [recursive test][rectests] drops the
+unused natural-number instance but keeps Boolean conjunction. Moving
+conjunction after the recursive equation leaves it as an import. The
+procedure does not search for the shortest possible proof.
 
 ## What the kernel proves
 
@@ -443,3 +535,16 @@ conditions.
 [structguide]: lem-structural.md
 [echain]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Chain.lean
 [compose]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Composition.lean
+[ordercheck]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Thms.lean
+[optcheck]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Thms.lean
+[stdvariant]: ../../../Silmaril/Logic/Lem/Standard/Variant/Thms.lean
+[maybe3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L96
+[tables]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Claims.lean
+[ctors]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Constructors.lean
+[opsteps]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Equations.lean
+[ordsteps]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Equations.lean
+[ohol]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/HOL4.lean
+[rhol]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/HOL4.lean
+[kvalues]: ../../../tests/lem/emitted/NativeValues.lean
+[hbranches]: ../../../tests/lem/emitted/branches.sml
+[ibranches]: ../../../tests/lem/emitted/Branches.thy

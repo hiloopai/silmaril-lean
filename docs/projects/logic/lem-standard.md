@@ -289,8 +289,23 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   also absent from the executable policy.
 - [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
   the ordered vector profile. Sized constructors have no ordinary entry at a
-  sample width. [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
+  sample width. For a nominal head the publication includes both
+  `types` and `typeBindings`. An abbreviation publishes just its
+  binding. Use `Namespace.typeBindingAt` to retrieve the ordered type
+  and size slots and transparent body in their lexical scope.
+  [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
   use the same [constructor, field and vector views][views].
+- The [abstract types of Cmm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L182-L197)
+  use the allocated `Tid_hol of nat` and `Loc_hol of nat` variants.
+  Both `location` and `cvalue` use `location_hol`, as written.
+  Source typing still distinguishes all three opaque heads and the variants.
+  [Allocation](../../../Silmaril/Logic/Lem/Standard/Abstract/Defs.lean)
+  checks the preceding wrapper schema and realizes the saved regular and
+  indexed groups in order, so fields of later datatypes use these carriers.
+  This pass runs only for the three qualified Cmm keys. Each HOL declaration
+  requires one adjacent selected replacement. Isabelle selects none and
+  uses the same pointed carriers as an interpretation of its abstract types.
+  No theorem identifies those carriers in an arbitrary Isabelle model.
 - [Recursion](lem-recursion.md), [inductive relations](lem-indreln.md) and
   [classes](lem-classes.md) install checked bodies or packages. Their
   specialized body languages have limits. Symbolic overloads need an explicit
@@ -361,6 +376,21 @@ See the [public statements][thms] for the precise hypotheses.
   `Linked.collection` uses a specification job and the operation's
   canonical key. It identifies the checked source profile, supplied value
   and dictionary-application equation in the extended world.
+- `d.development.familySpec k` retrieves the namespace and written
+  scheme at the original `val` by canonical key. `Linked.numericSpec`
+  recovers the typing derivation and the exact profile at `world.familyAt k`
+  when the scheme has no class predicates. `Linked.qualifiedNumericSpec`
+  handles nonempty predicates and includes the dictionary arrows in
+  the final profile. A sized constructor or inferred family need not
+  have a written `val`.
+  `Linked.specialize_source` characterizes ordinary imports through
+  any public path resolving to that key. Supply assignments by name.
+  The checker uses declaration order within each kind, enforces the
+  written ranges and compares the instantiated type. The final
+  dictionary table and the public namespace must both be free of
+  qualified-family metadata for that key. For explicit argument lists
+  use `Numeric.Adapter.standard_specialize_at` or
+  `Numeric.Adapter.standard_specialize_pending`.
   `Linked.numeric` needs a plain binding job publishing a family. It
   recovers either an ordinary or a dictionary-passing body realization.
   `Linked.qualifiedNumeric` selects the second if the binding has the
@@ -372,6 +402,15 @@ See the [public statements][thms] for the precise hypotheses.
   outside the three opaque scalar declarations in Num and the opaque
   Machine_word heads recognized by the selected profile. The result gives
   the allocation and constructor equations in the final runtime.
+- `Linked.typeReplacement` takes an installed type directive with a
+  non-quoted RHS and empty printer metadata. It recovers the canonical
+  subject, both typing derivations and pointed-carrier equality at every
+  parameter assignment. `Prepared.abstracts` records model choices.
+  `Linked.substitutions` restricts them to HOL sites in the linked jobs,
+  including those retained by `linkAfter`. Use `Linked.substitutions_agree`
+  with [`Expansion.eval`, `holds` and the target laws](lem-directives.md#applying-type-mappings-in-core).
+  The [Cmm tests](../../../Silmaril/Logic/Lem/Standard/Abstract/Tests.lean)
+  exercise a typed function through a later datatype and a re-export.
 - `Linked.printer` recovers the concrete catalogue rule at the preceding
   frame and an extension to the final world for every foreign term site.
   For example, `Library.Lists.Records.repAt` preserves the symbolic
@@ -415,7 +454,7 @@ neither external kernel executions nor agreement with an upstream printer.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental

@@ -129,6 +129,53 @@ private def fails (text reason : String) : Bool :=
 #guard fails (group.replace "forall x y z" "forall x (y:nat) z") "inconsistent"
 #guard fails (group.replace "forall x y z" "forall x z") "y"
 
+-- External predicates are guards. They need no public functions or witness
+-- types. Duplicate earlier proofs do not duplicate the new witness.
+private def earlierSource := "module Nested = struct
+  indreln [P : nat -> bool -> bool]
+  all : forall n y. true ==> P n y
+  and dup : forall n. true ==> P n true
+  end"
+
+private def laterSource := "import A
+  module Alias = A.Nested
+  indreln [Q : nat -> bool -> bool witness type W; check verify;
+    rows : input -> output -> list W]
+  ext : forall n y z. Alias.P n y && Alias.P n z ==> Q n z"
+
+private def crossBlock (t : Surface.Target) (restrict : Bool) : Check Bool :=
+  let earlier := if restrict then earlierSource.replace "true ==> P n y" "y ==> P n y" else earlierSource
+  (Standard.linkSources t [("a.lem", earlier), ("b.lem", laterSource)]).bind fun d => do
+    let w := d.development.world
+    let wit := named ["B"] "W" (n := 0)
+    let pair := Core.Ty.prod .nat .bool (n := 0)
+    let rows ← read w "rows" (.arr .nat (.list (.prod .bool wit)))
+    let verify ← read w "verify" (.arr wit (maybeTy pair))
+    let ctor ← read w "ext_witness" (.arr .nat (.arr .bool (.arr .bool wit)))
+    let some r := d.prepared.results? | reject default "missing result carriers"
+    let R : Results w.types := d.development.files.extension.types_eq.symm ▸ r
+    let checkRow : _ → Option (Nat × Bool) := fun x => (R.maybeAt Fin.elim0 pair).symm (verify x)
+    let xs := rows (12345 : Nat)
+    let expected := if restrict then [true] else [false, true, false, true]
+    return (xs.map fun (y, _) => y) == expected &&
+      xs.all (fun (z, v) => checkRow v == some (12345, z)) &&
+      checkRow (ctor (9 : Nat) true false) == (if restrict then none else some (9, false))
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  [false, true].all fun b => (crossBlock t b).toOption == some true
+
+-- Exhaustive inversion over a Boolean local even when the head erases
+-- information. No fictitious injectivity of the earlier function.
+private def erase := "val erase : bool -> bool let erase x = true
+  indreln [R : bool -> bool -> bool; back : input -> output -> list]
+  er : forall x. true ==> R (erase (erase x)) x
+  assert both : match back true with [false; true] -> true | _ -> false end
+  assert miss : match back false with [] -> true | _ -> false end"
+
+#guard (run erase).toOption == some [true, true]
+#guard fails "indreln [P : nat -> bool] p : forall n. true ==> P n
+  indreln [R : nat -> bool; rows : output -> list] c : forall n. P n ==> R n" "termination"
+
 -- A nominal nat in an imported module shadows the predefined spelling
 -- only inside the open. Later datatype fields follow the same resolver.
 private def localNat := "type nat = Z | S of nat

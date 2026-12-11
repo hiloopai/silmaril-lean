@@ -51,4 +51,11 @@ inductive Aligned (types : l.types = r.types) : Sentence l.frag → Sentence r.f
   | intro {n d : Nat} {Γ : Ctx n d} {x : Term l.frag Γ .bool} {y : Term r.frag Γ .bool} :
       Agree types x y → Aligned types x.close y.close
 
+/-- Both lookups are over the full list, including nonexecutable lemmas. -/
+structure Named {ss : Sources} {manual : Bool} (b : Linked ss manual)
+    (types : (world b.hol).types = (world b.isa).types) (key : Key) where
+  hol : Shallow.NamedObligation b.hol.development key
+  isa : Shallow.NamedObligation b.isa.development key
+  aligned : Aligned types hol.claim.sentence isa.claim.sentence
+
 end Silmaril.Logic.Lem.CrossTarget.Compound
