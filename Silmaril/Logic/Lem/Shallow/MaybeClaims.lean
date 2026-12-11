@@ -133,6 +133,49 @@ def bindNative := laws e h (opt D) (fun _ => id)
 
 end
 
+variable (t : Surface.Target) (ht : t = .hol ∨ t = .isabelle)
+
+theorem successAt :
+    let p := (prepared t ht).val
+    (Elaboration.linkFilesWith p.rules p.types p.hooks files.val).toOption.isSome := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+def linked := files.start (prepared t ht).val (successAt t ht)
+
+theorem replay : Standard.linkSources t _ (some Standard.fullPredicates) = .ok (linked t ht) :=
+  files.start_standard_ok (prepared t ht).property (successAt t ht)
+
+attribute [local irreducible] linked checked prepared
+
+/-- Lookup and denotation, with all type assignments and dictionary inputs.
+This conversion is independent of the proofs of the four propositions. -/
+theorem statements :
+    let b := (linked t ht).development
+    let c := checked t ht
+    let h := c.original c.law
+    proposition? b ["Maybe", "isJustNothing"] = some (tagNative c.eq h) ∧
+    proposition? b ["Maybe", "fromMaybe"] = some (fromNative c.eq h) ∧
+    proposition? b ["Maybe", "maybe_map"] = some (mapNative c.eq h) ∧
+    proposition? b ["Maybe", "maybe_bind"] = some (bindNative c.eq h) := by
+  rcases ht with rfl | rfl <;> exact ⟨by lem_rfl, by lem_rfl, by lem_rfl, by lem_rfl⟩
+
+def tagGoal := NamedObligation.ofEquation (statements t ht).1
+def fromGoal := NamedObligation.ofEquation (statements t ht).2.1
+def mapGoal := NamedObligation.ofEquation (statements t ht).2.2.1
+def bindGoal := NamedObligation.ofEquation (statements t ht).2.2.2
+
+theorem isJustNothing : (tagGoal t ht).Holds :=
+  ((tagGoal t ht).holds_eq (statements t ht).1).mpr (tag_holds _ _)
+
+theorem fromMaybe : (fromGoal t ht).Holds :=
+  ((fromGoal t ht).holds_eq (statements t ht).2.1).mpr (from_holds _ _)
+
+theorem maybe_map : (mapGoal t ht).Holds :=
+  ((mapGoal t ht).holds_eq (statements t ht).2.2.1).mpr (laws_hold _ _ _ _)
+
+theorem maybe_bind : (bindGoal t ht).Holds :=
+  ((bindGoal t ht).holds_eq (statements t ht).2.2.2).mpr (laws_hold _ _ _ _)
+
 -- A missing key and a present but refutable proposition are distinct.
 example : proposition? bools.development ["Maybe", "maybe_map"] = none := by lem_rfl
 example : proposition? Manual.linked.development ["Manual", "constant"] ≠ some True :=
