@@ -64,7 +64,7 @@ claim. A type-only installation contributes one job.
 | Original test | Root jobs | What the reader checks |
 | --- | ---: | --- |
 | [classes3][classes3] | 4 | Selected methods, definitions, type-only installations and instance site |
-| [coq_exps_test][coq] | 28 | The 25 original value names in order and three type declarations |
+| [coq_exps_test][coq] | 28 | 24 ordinary values in order, three type declarations and the [qualified empty set](../../../Silmaril/Logic/Lem/Classes/Adapter/RestrictionTests.lean) `aa : forall 'a. SetType 'a => set 'a` |
 | [indreln2][indreln] | 3 | The datatype and two relations. See the [independent arithmetic comparison](lem-indreln.md#all-original-imports). |
 | [pats][pats] | 9 | Eight original function names and the datatype job |
 | [types][types] | 17 | Root count across aliases, records, variants and values |

@@ -215,6 +215,28 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     ((Standard.linkFiles t withWildcard.val (some q)).map fun b => inspectWildcard b.1 b.2) = .ok true := by
   rcases ok with rfl | rfl <;> lem_rfl
 
+-- The empty display in Coq_exps_test.aa is polymorphic. Even without
+-- an element occurrence, its result needs the imported SetType class.
+private def emptyDisplay := lem_files% [
+  "basic_classes.lem" =>
+    "class (SetType 'a) val {ocaml} compareItem : 'a -> 'a -> bool end",
+  "coq_exps_test.lem" => "open import Basic_classes let aa = { }"]
+
+private def inspectEmpty {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (b : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := b.world) b.files.extension.rules_eq
+  let key := ["Coq_exps_test", "aa"]
+  let profile := (inventory notes (publicNames b.exports)).context.qualified.lookup key
+  let ty := Sugar.Sets.ty (Core.Ty.param (0 : Fin 1))
+  profile.any fun v =>
+    decide (v.plain = ⟨1, ty⟩) && v.needs.map (fun r => (r.cls.path, r.param.val)) == [(setTypeKey, 0)] &&
+      (Shallow.value? b key ⟨1, .arr .bool ty⟩).isSome
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t emptyDisplay.val (some q)).map fun b => inspectEmpty b.1 b.2) = .ok true := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
 -- A fresh name and a pair share one dependent generator sequence.
 private def mixedRows := lem_files% ["probe.lem" =>
   "class (Probe 'a) val good : 'a -> bool end
