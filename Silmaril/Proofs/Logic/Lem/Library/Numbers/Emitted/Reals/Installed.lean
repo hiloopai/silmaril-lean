@@ -14,7 +14,7 @@ private theorem mapped (f : Extension u w) (v : Closed u.frag a) :
   unfold Term.value
   rw [Term.eval_map, f.runtime_reduct]
 
-private theorem lifted (s : Site w) (q : s.Checked) (ht : s.before.types = T)
+private theorem lifted (s : Site w a) (q : s.Checked) (ht : s.before.types = T)
     (hi : @Signed.V T Z = Int) :
     letI := T
     let M := w.runtimeAt (s.extension.types_eq.trans ht)
@@ -26,7 +26,7 @@ private theorem lifted (s : Site w) (q : s.Checked) (ht : s.before.types = T)
   have solved := (Signed.Program.solves_iff q.validates _).mp h
   have sym : M _ s.symbol Fin.elim0 = s.batch.reference _ s.fixed.sym Fin.elim0 :=
     congrFun (congrFun (congrFun (s.batch.agreement s.after) _) s.fixed.sym) Fin.elim0
-  have read := (Ref.mk ⟨0,powTy⟩ s.symbol Ty.param).eval_term powTy.subst_id M Fin.elim0
+  have read := (Ref.mk ⟨0,powAt a⟩ s.symbol Ty.param).eval_term (powAt a).subst_id M Fin.elim0
     (Γ := Fin.elim0) (fun i => i.elim0)
   have val : s.term.value M Fin.elim0 = M _ s.symbol Fin.elim0 := by
     exact eq_of_heq (read.trans (by congr 2))
@@ -35,7 +35,7 @@ private theorem lifted (s : Site w) (q : s.Checked) (ht : s.before.types = T)
   unfold Site.program Signed.Program.value
   simp only [mapped]; rfl
 
-public theorem solution {t ss} (d : Standard.Linked t ss) (s : Site d.development.world) (q : s.Checked) :
+public theorem solution {t ss} (d : Standard.Linked t ss) (s : Site d.development.world a) (q : s.Checked) :
     source d s.term = Signed.run (source d (s.program q).initial)
       (source d (s.program q).mul) (source d (s.program q).div) :=
   lifted s q (s.extension.types_eq.symm.trans (types d)) rfl

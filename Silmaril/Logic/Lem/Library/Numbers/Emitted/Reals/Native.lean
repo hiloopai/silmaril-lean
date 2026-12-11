@@ -85,15 +85,17 @@ def table (isa : Bool) : ImportsTable F :=
   ⟨fun r => (Ground.op r.sym).key isa, (symbols isa).map (Ground.ref Symbol.ty)⟩
 
 noncomputable def Symbol.run (isa : Bool) : (s : Symbol) → V .unit s.ty
+  | .prim .numeral => fun (n : Nat) => (Arithmetic.fromDigit n : ℝ)
   | .prim p => p.run .unit isa
   | .zeroN | .numZero => (0 : Nat)
-  | .bit1 | .high => fun (n : Nat) => 2*n+1
-  | .bit2 => fun (n : Nat) => 2*n+2
-  | .low => fun (n : Nat) => 2*n
-  | .one => (1 : Nat)
+  | .bit1 | .low => fun (n : Nat) => 2*n+1
+  | .bit2 | .high => fun (n : Nat) => 2*n+2
+  | .one => (0 : Nat)
   | .intOne => (1 : Int) | .intZero => (0 : Int)
-  | .num | .natNum => id
-  | .toInt | .intNum => Int.ofNat
+  | .num => id
+  | .natNum => Arithmetic.fromDigit
+  | .toInt => Int.ofNat
+  | .intNum => (Int.ofNat ∘ Arithmetic.fromDigit)
   | .intNeg => Int.neg
   | .ofNat => fun (n : Nat) => (n : ℝ)
   | .zeroR => (0 : ℝ) | .oneR => (1 : ℝ)
@@ -109,15 +111,17 @@ noncomputable def Symbol.run (isa : Bool) : (s : Symbol) → V .unit s.ty
   | .zpow => fun (x : ℝ) (n : Int) => x ^ n
 
 def Symbol.image (isa : Bool) : (s : Symbol) → Image .unit s.ty
+  | .prim .numeral => Option.map (fun (n : Nat) => Exact.rat (Arithmetic.fromDigit n))
   | .prim p => p.image .unit isa
   | .zeroN | .numZero => some (0 : Nat)
-  | .bit1 | .high => Option.map (fun (n : Nat) => 2*n+1)
-  | .bit2 => Option.map (fun (n : Nat) => 2*n+2)
-  | .low => Option.map (fun (n : Nat) => 2*n)
-  | .one => some (1 : Nat)
+  | .bit1 | .low => Option.map (fun (n : Nat) => 2*n+1)
+  | .bit2 | .high => Option.map (fun (n : Nat) => 2*n+2)
+  | .one => some (0 : Nat)
   | .intOne => some (1 : Int) | .intZero => some (0 : Int)
-  | .num | .natNum => Option.map id
-  | .toInt | .intNum => Option.map Int.ofNat
+  | .num => Option.map id
+  | .natNum => Option.map Arithmetic.fromDigit
+  | .toInt => Option.map Int.ofNat
+  | .intNum => Option.map (Int.ofNat ∘ Arithmetic.fromDigit)
   | .intNeg => Option.map Int.neg
   | .ofNat => Option.map (fun (n : Nat) => Exact.rat n)
   | .zeroR => some (Exact.rat 0) | .oneR => some (Exact.rat 1)
