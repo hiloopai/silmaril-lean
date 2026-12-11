@@ -603,6 +603,27 @@ supply evidence for these instances. The canonical routes do not prove
 agreement for arbitrary replacements of those instances. The linked
 Core checker below has no such source resolution obligation.
 
+Standard also supplies its class log and scalar inclusion to
+[the simultaneous group checker](../../../Silmaril/Logic/Lem/Recursion/Source/Naturals.lean).
+For unary zero/successor clauses it checks the visible library methods
+and the ordered instance search. Bounded unfolding must identify the
+selected fields with the included numeral conversion, comparison and
+subtraction. `Methods.split` proves that zero denotes zero and that the
+offset test binds `y` exactly on input `y + 1`. Shadowed operators and
+unrecognized field implementations are outside this rule.
+
+Each missing signature needs a Boolean literal base and a domain fixed
+by a typed zero or by passing the predecessor directly to a member with
+a known natural domain. The candidate `nat -> bool` is private to the
+group. `Inputs.key` preserves every lexical key and `Inputs.pending`
+preserves every earlier signature. The original clauses
+must typecheck and the combined rank must decrease. This is a restricted
+proposal with no claim of principal inference. The [manual's mutual
+group](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/own_lem_files.md#L84-L96)
+negates both cross-calls. With the stated bases, `even` stays true and
+`odd` stays false. [Tests](../../../Silmaril/Logic/Lem/Recursion/Source/NaturalTests.lean)
+cover both prover profiles, nested groups and altered dictionaries.
+
 The [regressions][sourcetests] exercise mutual recursion across a file
 import, target selection, nested modules, binder shadowing and rejection
 paths. For the interleaved list clauses in `alternating`, the pinned

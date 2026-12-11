@@ -63,26 +63,32 @@ def head (ns : Elaboration.Namespace) (fuel : Nat) (src : Binding) (a : Ty 0) : 
 
 variable {w : World} {s : Scope} {bs : List Binding} {a : Ty 0}
 
+abbrev Reader (h : Header w s bs) :=
+  Nat → (ls : List String) → (Γ : Ctx 0 ls.length) → (e : Surface.Expr) → (b : Ty 0) →
+    Check (Expression h ls Γ e.val b)
+
 def row (h : Header w s bs) (fuel : Nat) (src : Binding) (p : Pattern a) (hp : p.Head s.visible src)
-    (b : Ty 0) : Check (Row h src p b) := do
+    (b : Ty 0) (read : Reader h := expression h) : Check (Row h src p b) := do
   let e := Elaboration.annotate src.annotation src.body
-  let ⟨rhs, body, proof⟩ ← expression h fuel p.locals p.ctx e b
+  let ⟨rhs, body, proof⟩ ← read fuel p.locals p.ctx e b
   if ok : ∀ x ∈ p.locals, s.visible.constructorAt [x] = none then
     return ⟨hp, ok, rhs, body, proof⟩
   else reject e.span "constructor used in place of a pattern variable"
 
-def pair (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t : Binding) :
+def pairWith (h : Header w s bs) (read : Reader h) (fuel : Nat) (span : Surface.Span) (b : Ty 0) (z t : Binding) :
     (a : Ty 0) → {p : Pattern a // p.Head s.visible z} → {p : Pattern a // p.Head s.visible t} →
     Check {r : Rules w.frag h.sig a b // List.Forall₂ (Corresponds h) [z, t] r.clauses}
   | .nat, ⟨.zero, hz⟩, ⟨.succ x, ht⟩ => do
     let u ← row h fuel z .zero hz b
-    let v ← row h fuel t (.succ x) ht b
+    let v ← row h fuel t (.succ x) ht b read
     return ⟨.nat u.body v.body, .cons ⟨_, u, rfl⟩ (.cons ⟨_, v, rfl⟩ .nil)⟩
   | .list a, ⟨.nil, hz⟩, ⟨.cons x y, ht⟩ => do
     let u ← row h fuel z (.nil (a := a)) hz b
     let v ← row h fuel t (.cons (a := a) x y) ht b
     return ⟨.list u.body v.body, .cons ⟨_, u, rfl⟩ (.cons ⟨_, v, rfl⟩ .nil)⟩
   | _, _, _ => reject span "expected a base clause and a step clause"
+
+def pair (h : Header w s bs) := pairWith h (expression h)
 
 def resultType (ns : Elaboration.Namespace) (b : Ty 0) (fuel : Nat) :
     (ann : Option Surface.Ty) → Check { _v : Unit // ∀ t ∈ ann, Elaboration.TypeIn ns [] t.val b}
@@ -141,17 +147,17 @@ def plain (h : Header w s bs) (fuel : Nat) (a b : Ty 0) (src : Binding) :
   | _ => reject src.body.span "expected one input variable in a helper"
 
 def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
-    (clauses : List Binding) :
+    (clauses : List Binding) (read : Reader h := expression h) :
     Check {r : Rules w.frag h.sig a b // Rows h clauses r} :=
   match clauses with
   | [z, t] => do
     let zp ← head s.visible fuel z a
     let tp ← head s.visible fuel t a
     if zp.val matches .cons .. then
-      let ⟨r, hr⟩ ← pair h fuel span b t z a tp zp
+      let ⟨r, hr⟩ ← pairWith h read fuel span b t z a tp zp
       return ⟨r, .inl (.inr hr)⟩
     else
-      let ⟨r, hr⟩ ← pair h fuel span b z t a zp tp
+      let ⟨r, hr⟩ ← pairWith h read fuel span b z t a zp tp
       return ⟨r, .inl (.inl hr)⟩
   | [src] => match a with
     | .list u => do
@@ -163,10 +169,11 @@ def rules (h : Header w s bs) (fuel : Nat) (span : Surface.Span) (a b : Ty 0)
 
 /-- Low-level checking with *fixed canonical* natural and list patterns.
 The caller must have resolved any overloading. Use `check` on source. -/
-def admit (w : World) (s : Scope) (fuel : Nat) (span : Surface.Span) (bs : List Binding) :
+def admit (w : World) (s : Scope) (fuel : Nat) (span : Surface.Span) (bs : List Binding)
+    (read : (h : Header w s bs) → Reader h := expression) :
     Check (Accepted w s bs) := do
   let h ← header w s span bs
-  let rows ← Elaboration.gather fun i => rules h fuel span (h.sig.dom i) (h.sig.cod i) (h.bindings i)
+  let rows ← Elaboration.gather fun i => rules h fuel span (h.sig.dom i) (h.sig.cod i) (h.bindings i) (read h)
   let g : Group w.frag h.sig := ⟨fun i => (rows i).val⟩
   if checked : g.ranked = true then
     return ⟨h, g, fun i => (rows i).property, checked⟩

@@ -125,65 +125,89 @@ let () =
     print("Generated OCaml passed the two nested set examples and six Maybe blocks.")
 
 
-def native(work, src, definitions, projection, hol, isabelle):
+def native(work, src, definitions, projection, unused, hol, isabelle):
     """Check the actual target equations and expected refusals on the pinned sources."""
     env = dict(os.environ, LEMLIB=str(src / "library"))
     laws = Path(__file__).resolve().parent / "sugar"
-    path = work / "printed.lem"
 
-    def emit(target, lines, fails=False):
+    def emit(target, lines, fails=False, stem="printed"):
+        path = work / (stem + ".lem")
         path.write_text("open import Pervasives_extra\n" + "\n".join(lines), encoding="utf-8")
         r = subprocess.run([src / "lem", "-" + target, "-print_env", "-wl", "ign", path.name],
                            cwd=work, env=env, text=True, capture_output=True)
-        if "module Printed = struct" not in r.stdout:
-            raise ValueError(f"failed to check original set definitions on {target}")
+        if f"module {stem.capitalize()} = struct" not in r.stdout:
+            raise ValueError(f"failed to check {stem} definitions on {target}")
+        if unused in lines and "  val test58 : forall 'a. bool" not in r.stdout.splitlines():
+            raise ValueError(f"unexpected scheme for the unused existential binder on {target}")
         if fails:
             if r.returncode != 1 or "cannot generate code for unrestricted set comprehension" not in r.stderr:
                 raise ValueError("unexpected Isabelle translation for an explicit unrestricted set")
         elif r.returncode:
             raise ValueError(r.stderr)
 
-    def strip_import(name, line):
-        file = work / name
-        emitted = file.read_text(encoding="utf-8")
-        if emitted.count(line + "\n") != 1:
-            raise ValueError(f"expected one import of Pervasives_extra in {name}")
-        file.write_text(emitted.replace(line + "\n", ""), encoding="utf-8")
+    def adjust(name, old, new="", dest=None):
+        # Only edit theory headers. In particular, retain the one-arm case.
+        printed = (work / name).read_text(encoding="utf-8")
+        if printed.count(old) != 1:
+            raise ValueError(f"expected one {old!r} in {name}")
+        (work / (dest or name)).write_text(printed.replace(old, new), encoding="utf-8")
 
     implicit, explicit, pairs, mixed, empty, seconds = definitions.splitlines()
     emit("hol", [implicit, explicit, pairs, mixed, empty, seconds, projection])
     emit("isa", [explicit], fails=True)
     emit("isa", [pairs], fails=True)
-    emit("isa", [implicit, mixed, empty, seconds, projection])
+    emit("hol", [unused], stem="unused")
+    emit("isa", [implicit, mixed, empty, unused, seconds, projection])
     print("HOL4 emitted all five polymorphic sets. Isabelle refused explicit unrestricted tests 49 and 50.")
     if hol:
         if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
             raise ValueError("expected the pinned HOL4 checkout")
-        strip_import("printedScript.sml", "open lem_pervasives_extraTheory;")
+        adjust("printedScript.sml", "open lem_pervasives_extraTheory;")
         shutil.copy(laws / "productScript.sml", work)
         run(hol / "bin/Holmake", "productTheory.uo", cwd=work)
         print("HOL4 proved the five set laws, ordered list projection and test66 = {2}.")
 
+        adjust("unusedScript.sml", "open lem_pervasives_extraTheory;")
+        result = subprocess.run([hol / "bin/Holmake", "unusedTheory.uo"], cwd=work,
+                                text=True, capture_output=True)
+        if result.returncode == 0 or "Nullary definition failed" not in result.stdout + result.stderr:
+            raise ValueError("expected HOL4 to refuse the hidden type variable in test58")
+        print("HOL4 refused the printed nullary definition of test58.")
+
         # Lem qualifies return and bind with m$ but puts both definitions
         # in the enclosing theory. Name the isolated theory m, retaining
         # every equation, including the one-arm case for test5.
-        strip_import("do_notationScript.sml", "open lem_pervasives_extraTheory;")
-        actions = (work / "do_notationScript.sml").read_text(encoding="utf-8")
-        header = 'new_theory "do_notation"'
-        if actions.count(header) != 1:
-            raise ValueError("unexpected Do_notation theory header")
-        (work / "mScript.sml").write_text(actions.replace(header, 'new_theory "m"'), encoding="utf-8")
+        adjust("do_notationScript.sml", "open lem_pervasives_extraTheory;")
+        adjust("do_notationScript.sml", 'new_theory "do_notation"', 'new_theory "m"', "mScript.sml")
+        adjust("missedScript.sml", "open lem_pervasives_extraTheory do_notationTheory;", "open mTheory;")
         shutil.copy(laws / "casesScript.sml", work)
         run(hol / "bin/Holmake", "casesTheory.uo", cwd=work)
         print("HOL4 proved the first five do results and the sixth equation for all inputs in theory m.")
+        print("HOL4 proved that the reached mismatch returns ARB at the whole option type.")
     if isabelle:
         if run("isabelle", "version", "-i", text=True).strip() != ISA_REV:
             raise ValueError("expected Isabelle2026")
-        strip_import("Printed.thy", '  "LEM.Lem_pervasives_extra"')
+        adjust("Printed.thy", '  "LEM.Lem_pervasives_extra"')
         shutil.copy(laws / "Product.thy", work)
-        (work / "ROOT").write_text("session LemSetProduct = HOL +\n  theories Printed Product\n", encoding="utf-8")
-        run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", work)
+        adjust("Do_notation.thy", 'theory "Do_notation"', 'theory "M"', "M.thy")
+        adjust("M.thy", '  "LEM.Lem_pervasives_extra"')
+        root = work / "ROOT"
+        build = ["isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", work]
+        root.write_text("session LemMaybeRaw = HOL +\n  theories M\n", encoding="utf-8")
+        raw = subprocess.run(build, text=True, capture_output=True)
+        diagnostic = raw.stdout + raw.stderr
+        if not raw.returncode or "Inner syntax error" not in diagnostic or "in M.return" not in diagnostic:
+            raise ValueError("expected Main to reject the first printed do block")
+        shutil.copy(laws / "DoSyntax.thy", work)
+        shutil.copy(laws / "Cases.thy", work)
+        adjust("M.thy", "  Main\n", "  DoSyntax\n")
+        adjust("Missed.thy", '  "LEM.Lem_pervasives_extra"\n  "Do_notation"', '  "M"')
+        root.write_text("session LemSugar = HOL +\n  theories Product Cases\n", encoding="utf-8")
+        run(*build)
+        print("Isabelle Main rejected do M. With DoSyntax the kernel proved the five values,")
+        print("the sixth equation and the reached mismatch equal to undefined at the whole option type.")
         print("Isabelle proved the implicit and empty set laws, ordered list projection and test66 = {2}.")
+        print("Isabelle proved test58 TYPE('a) for every type.")
         print("Isabelle proved agreement for test 51 iff the set is finite or the list is empty.")
 
 
@@ -234,6 +258,8 @@ private def logical : List String := {json.dumps(logical)}
 #guard String.intercalate "\\n" ([Sugar.Standard.Logical.Basic.Example.test48, .test49, .test50,
     .test51, .test53, .test62].flatMap fun e =>
     (Sugar.Standard.Logical.Basic.query e).2.val.map Surface.File.source) == {json.dumps(basic)}
+#guard (Sugar.Standard.Logical.Unused.src.val.getLast?.map fun file =>
+  file.source.splitOn "\\n" |>.drop 1) == some [{json.dumps(lines[58 - TESTS.start])}]
 #guard (Sugar.Standard.Logical.Projection.query.val.getLast?.map fun file =>
   String.intercalate "\\n" ((file.source.splitOn "\\n").drop 1)) == some {json.dumps(projection)}
 
@@ -244,6 +270,7 @@ private def actions : String := {json.dumps(strict)}
 private def allSix : String := {json.dumps(monad)}
 private def client : String := {json.dumps(client)}
 #guard Sugar.MaybeBlock.src.val.map Surface.File.source == [{json.dumps(fifth)}]
+#guard Sugar.MaybeBlock.Sixth.source.val.map Surface.File.source == [{json.dumps(sixth)}]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (blocks t actions ["first","second","third","fourth","sixth"]).toOption == some [[4],[],[],[3],[10]]
@@ -266,12 +293,13 @@ private def client : String := {json.dumps(client)}
     print("38 backend definitions ran on each target. Tests 30 and 38 matched the source of the logical value theorems.")
     print("Five polymorphic sets and test 62 matched the unsigned source of the logical value theorems.")
     print("Basic_exprs test 66 matched the source of the exact singleton theorem.")
+    print("Basic_exprs test 58 matched the body of the signed polymorphic existential.")
     print("Six original Pats3 and Warn quantifiers passed on both targets, including two cross products.")
     print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_reference:
         reference(work, src, certified, output.decode("utf-8"), fifth)
-        native(work, src, basic, projection, hol, isabelle)
+        native(work, src, basic, projection, lines[58 - TESTS.start], hol, isabelle)
 
 
 if __name__ == "__main__":

@@ -270,6 +270,18 @@ theorem contains_iff (n : Nat) : Logical.Projection.contains t ok q n = true ↔
 
 end Projection
 
+private def noWitness (A : HOL.Pointed) (x : Bool) :=
+  neg (neg (every (q (Unused.linked t ok q).prepared.types) A (fun _ => neg x)))
+
+private theorem unused_eq (A : HOL.Pointed) :
+    Unused.holds t ok q A = neg (if noWitness t ok q A false then noWitness t ok q A true else false) := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+theorem unused_true (A : HOL.Pointed) : Unused.holds t ok q A = true := by
+  rw [unused_eq]
+  have : Nonempty A.carrier := ⟨A.point⟩
+  simp [neg_true, noWitness, every_spec]
+
 namespace Basic
 open Logical.Basic Proofs.Rows
 

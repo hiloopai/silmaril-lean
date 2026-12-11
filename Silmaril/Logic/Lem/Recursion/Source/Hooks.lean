@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Elaborate
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
+public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Defs
 public import Silmaril.Logic.Lem.Recursion.Source.Thms
+public import Silmaril.Logic.Lem.Recursion.Source.Naturals
 public import Silmaril.Logic.Lem.Recursion.NatMatch.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Ranked.Elaborate
 public import Silmaril.Logic.Lem.Recursion.Ranked.Accumulator.Source
@@ -48,9 +50,11 @@ The installed table is the unique total solution of the *least* partial
 semantics. Clause correspondence includes ordinary expression formation. -/
 def GroupDeclares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
-  ∃ (w : World) (ts : Surface.Targets) (bs : List Binding) (h : Header w s bs) (g : Group w.frag h.sig),
+  ∃ (w : World) (ts : Surface.Targets) (bs : List Binding)
+    (table : Σ env : Scope, Header w env bs) (g : Group w.frag table.2.sig),
     w.frame = before ∧ d.val = .value (.recursive ts bs) ∧ Elaboration.selected target ts = true ∧
-    p = {values := h.names} ∧ (∀ i, isList (h.sig.dom i) = true) ∧
+    let h := table.2
+    p = {values := h.names} ∧ Inputs w s bs h ∧
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
     ∃ total : ∀ δ, g.Total w.runtime δ,
@@ -127,7 +131,7 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     (hp : p = {values := x.accepted.header.names}) :
     GroupDeclares t w.frame s d p x.accepted.world.frame := by
   let _ := w.types
-  exact ⟨w, _, _, _, _, rfl, x.source, x.active, hp, x.lists, x.accepted.source, _,
+  exact ⟨w, _, _, ⟨s, x.accepted.header⟩, _, rfl, x.source, x.active, hp, .lists _ x.lists, x.accepted.source, _,
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
@@ -154,6 +158,33 @@ def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy
         rw [x.accepted.install_eq]
         exact inc.2.2.1 _ _ _ _ _ (.inl (x.declares hp))⟩
     else Elaboration.reject d.span "recursive publication does not match group names"
+
+/-- Propose only the missing, source-anchored predicates. Reuse the
+original row checker, decreasing-rank test and least-solution installer. -/
+def installNaturals {t r D ts bs} (component : Elaboration.Component (policy t) r D)
+    (lib : Numeric.Adapter.Constrained.Payload t r D) (m : Elaboration.NoteMap Classes.Adapter.Note r.Note)
+    (w : World) (hr : w.rules = some r) (hd : w.types = D) (s : Scope) (d : Surface.Decl)
+    (p : Publication) (go : Elaboration.Recur w s.visible []) (src : d.val = .value (.recursive ts bs)) :
+    Elaboration.Check (Elaboration.Installation w s d p) := do
+  if supported : ∀ x ∈ Naturals.missing s bs, Naturals.supported s bs x = true then
+    let fuel := 4 * (d.span.stop.offset - d.span.start.offset) + 1
+    (admit w (Naturals.scope s bs) fuel d.span bs (Naturals.read t go)).bind fun q => do
+      if ok : Elaboration.selected t ts = true ∧ p = {values := q.header.names} ∧
+          ∀ i, q.header.sig.dom i = .nat then
+        let map : Naturals.Log w :=
+          cast (congrArg (fun r => Elaboration.NoteMap Classes.Adapter.Note (Elaboration.NoteType r)) hr.symm) m
+        let scalar : Elaboration.Component (Library.Adapter.rules t lib.base) r (Library.Scalar.types lib.base) :=
+          lib.types ▸ lib.scalar
+        let imports := Elaboration.includeThrough (scalar.includes hr (hd.trans lib.types)) (Library.Adapter.ownBasis t lib.base)
+        have on : w.rules.isSome := by simp [hr]
+        (Naturals.methods map imports on s.visible d.span).bind fun ⟨laws⟩ => do
+          let _ := w.types
+          have rule : GroupDeclares t w.frame s d p q.world.frame :=
+            ⟨w, _, _, ⟨_, q.header⟩, _, rfl, src, ok.1, ok.2.1, .naturals _ supported laws ok.2.2, q.source, _,
+              congrArg q.header.interpreted (q.expand_eq w.runtime)⟩
+          return ⟨w.install q.primitives, .install w _ on, r, hr, component.rules.2.2.1 _ _ _ _ _ (.inl rule)⟩
+      else Elaboration.reject d.span "expected an active group of natural-number functions"
+  else Elaboration.reject d.span "cannot infer a fresh natural-number predicate from its clauses"
 
 /-- Components may be combined using `Rules.Included` and `Hooks.orElse`.
 Use the full adapter below for declarations with expression premises. -/
@@ -189,8 +220,19 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
 A standalone adapter without that projection cannot use a class prefix. -/
 def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
     (classes : Option (Elaboration.NoteMap Classes.Adapter.Note r.Note))
-    (allNat : Option Iteration.ForallNat := none) : Elaboration.Hooks (some r) D :=
-  { hooksIn t r component.rules D with
+    (allNat : Option Iteration.ForallNat := none)
+    (scalar : Option (Numeric.Adapter.Constrained.Payload t r D) := none) : Elaboration.Hooks (some r) D :=
+  let old := hooksIn t r component.rules D
+  { old with
+    install w hr hd s d p go := match src : d.val with
+      | .value (.recursive _ bs) =>
+        match classes, scalar with
+        | some m, some lib =>
+          if bs.any (fun b => ((Naturals.input b).bind NatMatch.offset).isSome) then
+            some (installNaturals component lib m w hr hd s d p (go []) src)
+          else old.install w hr hd s d p go
+        | _, _ => old.install w hr hd s d p go
+      | _ => old.install w hr hd s d p go
     expression w hr _ ns ps go ls Γ e hint :=
       classes.bind fun m => Spine.Ordered.Qualified.localSelf w hr m ns ps go ls Γ e hint
     installStep w hr _ s d p go := match src : d.val with
