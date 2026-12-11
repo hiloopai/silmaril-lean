@@ -1,0 +1,45 @@
+{
+  "source": "corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c",
+  "sourceSha256": "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52",
+  "flags": [
+    "-O2",
+    "-fno-inline",
+    "-g0",
+    "-m64",
+    "-march=x86-64",
+    "-mtune=generic",
+    "-fPIC",
+    "-fno-builtin",
+    "-fno-lto",
+    "-pthread",
+    "-DSQLITE_THREADSAFE=1",
+    "-DSQLITE_OMIT_LOAD_EXTENSION=1",
+    "-DSQLITE_MAX_MMAP_SIZE=0",
+    "-DSQLITE_DEFAULT_MMAP_SIZE=0"
+  ],
+  "profiles": {
+    "gcc": {
+      "headerCount": 146,
+      "headerInventorySha256": "52ad9ae267eebedc3bf07ac2d332f3ae8b5c6e472443b2fd7920fbd4ffb16cf4",
+      "preprocessedSha256": "e09ad92174e9275f2963814ef8979b3aab085df6710d53969f3db29f6eb099e0",
+      "driverSha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f",
+      "macrosSha256": "8e886d354fce385fe4a784ba45ab97f59b364fd96a6fa68d0169ae182f117f53"
+    },
+    "clang": {
+      "headerCount": 159,
+      "headerInventorySha256": "0c8c61813290f9988c1291aaa37ab5265a9df7f5dc0df95ba8bc467bfaaeebcb",
+      "preprocessedSha256": "3c13597c88ceed01117ec6aa24ce091e739e56344d1b740da45de8ad7175cc5a",
+      "driverSha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+      "macrosSha256": "17112fae468d4611982c7f7762ed0e5a39cd6d8e9159ec49eaea1f5f9a49ac9c"
+    }
+  },
+  "definitionBytes": [
+    1561708,
+    1561823
+  ],
+  "preprocessedDefinitionSha256": "8184892b5a52f5589720d03af56d6538cf67e7da55ce0c56af7947a5cd65c771",
+  "typedProjection": {
+    "initial": 1,
+    "shift": 7
+  }
+}
