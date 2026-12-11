@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Defs
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Source
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Guarded.Defs
 
 /-! # Checked templates and equations for ordered structural clauses -/
 
@@ -25,6 +27,9 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
   | matrix {a b t : Ty ps.length} (left : Focus a t) (right : Focus b t) (d : MatrixShape s src left.index right.index)
       (nn nc cn : Term v.frag (one t) t)
       (cc : Term v.frag (rowCtx a t) (.arr a (branch b t))) (shared : d.shared → nn = nc) : Template v s src ps a t
+  | boundary {a b t : Ty ps.length} (rows : Boundary.Rows v s src ps a b t)
+      (q : Boundary.Checked v.lists rows.left rows.inner) : Template v s src ps a t
+  | guarded {a t : Ty ps.length} (rows : Guarded.Rows v s src ps a t) : Template v s src ps a t
   | qualified {a u : Ty ps.length} {slot : Qualified.Slot v s src ps u} (rows : Qualified.Clauses slot a) :
       Template v s src ps a slot.type
   | nested {a r : Ty ps.length} (d : NestedShape s src)
@@ -36,12 +41,15 @@ def Template.arms : {a t : Ty ps.length} → Template v s src ps a t → Arms v.
   | _, _, .pair _ z w c _ => paired v.data v.lists z w c
   | _, _, .matrix l r _ nn nc cn cc _ => Ordered.matrix v.data v.lists l r nn nc cn cc
   | _, _, .qualified rows => rows.arms
+  | _, _, .guarded rows => rows.arms
+  | _, _, .boundary rows q => rows.arms q
   | _, _, .nested _ z u c => Ordered.nested v.data v.lists z u c.reduced
 
 /-- Equations sent to a target can retain the unreduced constructor
 application and all of its original arguments. -/
 def Template.original : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
   | a, _, .nested _ z u c => Ordered.nested v.data v.lists z u (Indreln.Binders.rename (insertTail a _) c.source)
+  | _, _, .boundary rows _ => rows.original
   | _, _, k => k.arms
 
 def Template.Laws {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps a t → Model v.frag → Prop
@@ -50,7 +58,7 @@ def Template.Laws {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps
 
 theorem Template.runtime_laws (k : Template v s src ps a t) : @Template.Laws _ _ _ _ v.types _ _ k v.runtime := by
   cases k with
-  | whole | pair | matrix | qualified => trivial
+  | whole | pair | matrix | qualified | boundary | guarded => trivial
   | nested _ _ _ c => exact c.op.law
 
 def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → List (DeclPremise v.frag)
@@ -65,6 +73,8 @@ def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → Lis
       ⟨s.visible, ps, [Source.name src], one t, (d.rhs e).val, t, u⟩
     [row d.nn nn, row d.nc nc, row d.cn cn, ⟨s.visible, ps, [Source.name src, d.tl], rowCtx a t, d.step.val, _, cc⟩]
   | _, _, .qualified rows => rows.premises
+  | _, _, .guarded rows => rows.premises
+  | _, _, .boundary rows _ => rows.premises
   | a, _, .nested d z u c =>
     [⟨s.visible, ps, [Source.name src], one _, d.short.val, _, u⟩,
      ⟨s.visible, ps, d.locals, longCtx a _, (d.rhs d.more).val, _, c.source⟩,
@@ -81,6 +91,8 @@ def Template.Equations {I : TypeModel} : {a t : Ty ps.length} → Template v s s
   | _, _, .matrix l r _ nn nc cn cc _, N => ∀ δ xs,
       l.At xs (N _ (.inr .fresh) δ) (r.diagonal (matrixValue N δ nn nc cn cc xs))
   | _, _, .qualified rows, N => rows.Equations N
+  | _, _, .guarded rows, N => rows.Equations N
+  | _, _, .boundary rows _, N => rows.Equations N
   | _, _, .nested _ z u c, N => ∀ δ xs, N _ (.inr .fresh) δ xs = nestedValue N δ z u c.source xs
 
 def Template.note? : {a t : Ty ps.length} → Template v s src ps a t → Option v.Note
@@ -89,9 +101,8 @@ def Template.note? : {a t : Ty ps.length} → Template v s src ps a t → Option
 
 structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
   sig : Elaboration.Signature
-  spec : s.pending.lookup (Source.name src) = some sig
+  specification : Specification s (Source.name src) sig
   fresh : v.lookup (s.key (Source.name src)) = none
-  visible : s.visible.values.lookup (Source.name src) = some (s.key (Source.name src))
   elt : Ty sig.params.length
   code : Template v s src sig.params elt sig.result
 

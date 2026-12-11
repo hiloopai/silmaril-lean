@@ -18,6 +18,10 @@ variable {n d l : Nat} {F : Fragment} {a b t : Ty n} {Γ : Ctx n d} {Δ : Ctx n 
 theorem Focus.at_ext (p : Focus a t) {u v : Val δ t} (h : ∀ xs, p.At xs u v) : u = v :=
   Proofs.at_ext p h
 
+theorem Focus.at_diagonal (p : Focus a t) (f : List (Val δ a) → Val δ t) (xs : List (Val δ a)) :
+    p.At xs (p.diagonal f) (f xs) :=
+  Proofs.at_diagonal p f xs
+
 theorem Focus.at_refl (p : Focus a t) (xs : List (Val δ a)) (u : Val δ t) : p.At xs u u := by
   induction p with
   | here => rfl

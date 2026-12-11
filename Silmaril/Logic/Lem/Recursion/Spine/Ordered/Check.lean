@@ -281,7 +281,7 @@ def lowerWith (w : World) (s : Scope) (go : ∀ ps, Elaboration.Recur w s.visibl
     if vis : s.visible.values.lookup fn = some (s.key fn) then
       let x ← checkTemplate (s := s) src (go sig.params) sig.result
       let some q := compile x.code.arms | reject src.body.span "cannot prove a decrease at the same type instance"
-      return ⟨⟨sig, spec, fresh, vis, x.elt, x.code⟩, x.children, q⟩
+      return ⟨⟨sig, .signed spec vis, fresh, x.elt, x.code⟩, x.children, q⟩
     else reject src.body.span "conflicting recursive name"
   | _, _ => reject src.body.span "expected a fresh recursive name with a pending signature"
 
