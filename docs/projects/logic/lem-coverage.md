@@ -39,7 +39,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 | --- | --- | --- |
 | Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. [`parseFileNamed_grammar`][program] characterizes acceptance of an exact located file by successful lexing and a nonempty series of mixed declarations up to EOF. The [C1 certificate](lem-surface.md#c1-status-of-numbered-file-derivations) checks the complete tree against all 376 numbered rules. Every successful file parse admits a witness. [Linked inputs](../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean) inherit numbered syntax in source order. | Prove equivalence of scanning, semantic actions, LR choices and diagnostics with upstream. |
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | The numbered correspondence covers names, paths, lengths and types. Extend it to arbitrary patterns. Track source grouping through elaboration. |
-| One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
+| One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. [Lexical projection](#public-names-across-different-elaborations) derives ordered exports and privacy before code generation. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
 | Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See file reconstruction below. Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
@@ -327,6 +327,55 @@ yield unbound names in its generated OCaml. The proofs concern source
 lookup. External code generation, exact diagnostic wording and the
 order of errors across distinct checking passes remain outside them.
 
+#### Public names across different elaborations
+
+[`Lexical.Block`][lexical] gives a meaning to the original nested
+declarations before their bodies are lowered. It resolves source
+modules with `ModuleGroup` and `ContainsModule`. Its outputs are
+public overlays in source order and resolved requests in linker order.
+A local policy supplies only spelling–key pairs. `Ordinary` derives
+these from `val` and plain binding heads. This judgment alone checks
+neither the bodies nor freshness, target selection or pending promises.
+
+The [projection and agreement theorems][lexical-thms] apply as follows.
+
+* `Layout.lexical` bounds the local choices by `Offered`. It uses
+  active ordinary bindings, the actual install jobs and possible
+  inactive reservations. `Trace.lexical` restricts those reservations
+  to recorded pre-action scopes. `Scope.install_lexical` accounts for
+  pending and type-only spellings, families and aliases.
+* `Projects.export_lookup` searches only the public contributions,
+  latest first, then the previous exports. `checkPrivate` suffices
+  when no immediate include or possible local binding supplies the
+  spelling. It checks the original block and same-path installation
+  jobs. `TypedFile.private_after` excludes the direct qualified value
+  in every checked continuation. A child or alias can still deliberately
+  re-export the value at another path. A failed check leaves privacy open.
+* `Block.transport` needs agreement only at inherited module roots
+  used by source module actions or aliases anywhere in the block.
+  `Projects.agree` also needs the same initial path, lexical exports
+  and requests, and equal local contributions at each occurrence.
+  `ordinaryAt_of` and `OrdinaryAt.agree` discharge the latter when
+  every adaptable occurrence is active and there are no installations.
+  The general criterion allows different jobs. It compares all offers,
+  so a policy admitting several spellings can fail it.
+* `TypedFile.lexical_agree` compares two derivations of the same file.
+  Registries, schedules and targets can differ. At the relevant roots
+  require equal accessibility and, when accessible, equal lexical
+  module tables. Require agreement of local offers. The resulting
+  exported tables and requests agree. `TypedFile.lexical_resolves_iff`
+  carries qualified lookup through any subsequent file chain.
+
+`Namespace.lexical` retains identities and ordered value and module
+tables recursively. It preserves and reflects `Resolves`, including
+shadowing. It erases type slots, fields, constructor tags and signatures.
+The results imply neither equal restrictions or dictionaries nor equal
+values or success of another elaboration. The [tests][lexical-tests]
+prove privacy under changed private bindings, exhibit two distinct
+legal layout publications and link a named client with a hidden
+sibling in two orders. Both targets use the same keys and return
+opposite Boolean values.
+
 ### Where uniqueness holds
 
 [Resolution.Thms][resolution] proves complete module and value lookup for
@@ -465,6 +514,27 @@ give the same result.
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) independently re-link emitted or edited Lem, compare canonical values and named claims, recover fresh constructors and their numerical families on shared variant layouts, and refute a variable capture in the pinned output. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Extend refactoring checks to distinct carrier layouts, further primitive imports and other numerical families. |
 
+### Declaration inventory
+
+The [constructor check][decl-inventory] covers the seven raw types
+in this inventory. Compare the [pinned declarations and representation syntax][ast-decls].
+All 12 top-level alternatives are represented. Lem's single target
+representation declaration splits into `termRep` and `typeRep`.
+The check detects a changed constructor list. It does not certify all
+combinations of arguments or equivalence with the pinned checker.
+
+| Raw forms | Typing and meaning | Limits |
+| --- | --- | --- |
+| `modules` (five actions above), `moduleAlias`, `moduleDef` | [Job-free scope and export rules][lexical-thms]. | [Layout][layout] also enforces local freshness and discharges promises. |
+| `spec`, `value` (plain, inline, transform, recursive) | [Signatures and jobs][elab], [typed replacements][inline], [admitted recursion][rec]. | A promise or unavailable signature supplies no body. A [target-restricted transform][pin-methods] has no `Action`, even inactive. |
+| `types` (opaque, abbreviation, record, variant) | [Checked groups and member equations][data]. | Opaque carriers need interpretation. Recursive positions and size profiles need their own admission. |
+| `classDef`, `instanceDef`, `relations` | [Method schemes and dictionaries](lem-classes.md), [least relations and witnesses][rel]. | [Instance methods][pin-methods] must be unrestricted plain bindings. Dictionary re-selection and executable search require separate justification. |
+| `claim` (lemma, theorem, assertion) | [Typed obligations][code] for the selected targets. | Typing supplies no proof of truth. |
+| `backendModules`, `directive` | Backend module strings are foreign requests. Directive cases follow below. | Source visibility and evidence of an external interpretation are separate. |
+| `compileMessage`, `renameModule`, `rename`, `termination`, `flag`, `asciiRep` | [Presentation settings](lem-directives.md). Unrestricted ASCII can also publish a source spelling. The [pin][pin-flag] prints a diagnostic for a flag and leaves the context unchanged. | A setting proves no termination or representation law. Field and value namespaces are distinct. |
+| `termRep` (replacement, operator, special, undefined), `typeRep` | [Typed internal equations and carrier checks](lem-directives.md), [external obligations][external-meaning]. | Special formats, foreign tokens and changed carriers require interpretation. Undefined slots supply no implementing equation. |
+| `sorts`, `patternMatch` | [Operand checks][directive-check] and selected library interpretations. | Sort satisfaction, constructor coverage and eliminator equations need evidence beyond the directive. |
+
 ## Which models and which proofs?
 
 * **One implementation.** [`Shallow.NamedClaim.holds_iff`][shallow] uses
@@ -548,6 +618,7 @@ in the [audit](lem.md). Check the resolution and linked examples with
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Resolution.Audits +Silmaril.Logic.Lem.Standard.Examples.Thms'
+lake build --wfail +Silmaril.Logic.Lem.Resolution.Modules.Lexical.Tests +Silmaril.Logic.Lem.Resolution.Modules.Lexical.Coverage
 lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 ```
 
@@ -576,6 +647,15 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [program]: ../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean
 [parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
+[lexical]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Defs.lean
+[lexical-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Thms.lean
+[lexical-tests]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Tests.lean
+[decl-inventory]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Coverage.lean
+[ast-decls]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml#L409-L565
+[pin-methods]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2550
+[pin-flag]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3052-L3054
+[external-meaning]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Thms.lean
+[directive-check]: ../../../Silmaril/Logic/Lem/Directives/Check.lean
 [scope-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean
 [scope-continue]: ../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean
 [scope-replay]: ../../../tests/lem/link.py
