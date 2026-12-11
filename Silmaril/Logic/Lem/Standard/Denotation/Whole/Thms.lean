@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Datatypes
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.External
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Policies
@@ -128,6 +129,24 @@ theorem pinned_datatype (x : Reconstruction.Whole.Installation (Reconstruction.W
     inputLaw pinned (datatypeMeaning g) x :=
   Proofs.pinned_datatype x certificate has
 
+theorem PreservesDescription.refl (r : Rules) : PreservesDescription r r :=
+  fun _ _ _ _ _ _ _ => id
+
+theorem PreservesDescription.trans {r₀ r₁ r₂ : Rules}
+    (h : PreservesDescription r₀ r₁) (j : PreservesDescription r₁ r₂) : PreservesDescription r₀ r₂ :=
+  fun w s l x ty v path ok => h w s l x ty v path (j w s l x ty v path ok)
+
+/-- The extra rule applies only to a recursive definition. -/
+theorem PreservesDescription.unfoldr (r : Rules) :
+    PreservesDescription r ((Library.Lists.Unfoldr.rules r.target).union r rfl) :=
+  Proofs.unfoldr r
+
+/-- Collection specifications are outside Function_extra, even under
+the ordered HOL4 policy and for any supplied implementation. -/
+theorem PreservesDescription.collections {D : TypeModel} (lib : Library.Collections.Supply D) (r : Rules) :
+    PreservesDescription r ((Library.Collections.rules lib r.target).union r rfl) :=
+  Proofs.collections lib r
+
 /-- Use the header and exact allocated layout from Linked.descriptionAt.
 The absence test excludes a definition with a coincident runtime value. -/
 theorem description_covered (a : Site z) (spec : Description.Specifies a.scope a.decl.val)
@@ -155,6 +174,31 @@ theorem wrapper_covered {ss k} {d : CrossTarget.Spine t ss} (b : Catalogue d k)
   Proofs.wrapper_covered b pub
 
 theorem wrapper_valid (P : InstallPolicy) : wrapperMeaning.Valid P := fun x => Proofs.wrapper_law x
+
+/-- Exactly one input symbol can account for this saved wrapper.
+Two import maps may differ freely away from that slot. -/
+theorem Wrapper.slot_iff (x : Wrapper f s d p) (other : Hom Library.Adapter.fragment w.frag) :
+    Stored v x.op.key (s := x.op.scheme) (x.op.body.map (other.comp f.hom)) ↔
+      x.imports _ (catalogueSlot x.op) = other _ (catalogueSlot x.op) :=
+  Proofs.slot_iff x other
+
+/-- In every admitted model, the canonical final symbol uses the
+chosen input of this component. Its independent catalogue specification
+therefore holds exactly when that one input realizes the operation. -/
+theorem Wrapper.linked {target : Surface.Target} (p : Prepared target) {r}
+    (inc : Component p.rules r p.types) (hr : w.rules = some r) (hd : w.types = p.types)
+    (a : Site b.world) (job : a ∈ sites b.files)
+    (x : Wrapper a.install.extension a.scope a.decl a.pub)
+    (chosen : letI := Library.Scalar.types p.types
+      x.imports = (libraryHereWith p inc (a.through.rules_eq.symm.trans (b.files.extension.rules_eq.trans hr))
+        (a.through.types_eq.symm.trans (b.files.extension.types_eq.trans hd))).hom)
+    C (N : (Development.linked b P C).Model) :
+    letI := Library.Scalar.types p.types
+    let c := a.suffix.hom _ x.sym
+    let slot := (libraryHereWith p inc hr hd).hom _ (catalogueSlot x.op)
+    b.world.lookup x.op.key = some ⟨x.op.scheme, c⟩ ∧
+      N.val.terms _ c = (N.val.reduct b.files.extension.hom).terms _ slot :=
+  Proofs.wrapper_linked p inc hr hd a job x chosen C N
 
 /-- Lift the class alignment for any fixed expression profile. Its
 operand equations require realization of the profile in the lexical model. -/

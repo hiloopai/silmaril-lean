@@ -52,7 +52,7 @@ def descriptionReaderWith {r} (back : PreservesDescription a.rules r) (ref : Ref
 
 def descriptionReader (ref : ReferenceAt P Description.key) :
     InstallReaderAt (inputLaw P (descriptionMeaning a.groups)) (some a.rules) a.types :=
-  descriptionReaderWith a (fun _ _ _ _ _ _ _ => id) ref
+  descriptionReaderWith a (.refl _) ref
 
 /-- Return the exact source template and its chosen incoming slots.
 A different copy of the same scalar basis may have the same reference
@@ -89,7 +89,7 @@ def specificationReaderWith {r} (inc : Component a.rules r a.types) (back : Pres
 
 def specificationReader (ref : ReferenceAt P Description.key) (fuel := 512) :
     InstallReaderAt (inputLaw P (Meaning.union wrapperMeaning (descriptionMeaning a.groups))) (some a.rules) a.types :=
-  specificationReaderWith a (.refl _) (fun _ _ _ _ _ _ _ => id) ref fuel
+  specificationReaderWith a (.refl _) (.refl _) ref fuel
 
 /-- Use the class reader at the original header and ordered dictionaries.
 The successful result identifies the actual addition and the written child. -/

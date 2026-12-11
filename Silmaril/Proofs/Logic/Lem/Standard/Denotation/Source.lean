@@ -129,13 +129,13 @@ public theorem libraryHereWith_along (p : Prepared t) {r : Rules} (inc : Compone
   erw [carry e hr (hd.trans p.scalars.eq_types.symm)]
   rfl
 
-public theorem library_basis (p : Prepared t) :
-    (Development.runtime (World.start p.rules p.types)).reduct (libraryImports p) =
-      ⟨_, Library.Adapter.model p.types⟩ := by
+public theorem libraryHereWith_basis (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
+    {w : World} (hr : w.rules = some r) (hd : w.types = p.types) :
+    letI := Library.Scalar.types p.types
+    (Development.runtime w).reduct (libraryHereWith p inc hr hd).hom = ⟨_, Library.Adapter.model p.types⟩ := by
   let _ := Library.Scalar.types p.types
-  let w := World.start p.rules p.types
-  let h := p.scalars.eq_types.symm
-  let ops := libraryAt p
+  let h := hd.trans p.scalars.eq_types.symm
+  let ops := libraryHereWith p inc hr hd
   have transport (u : World) {D : TypeModel} (eq : u.types = D) :
       Development.runtime u = ⟨D, u.runtimeAt eq⟩ := by cases eq; rfl
   exact (congrArg (fun M : Interpretation w.frag => M.reduct ops.hom) (transport w h)).trans

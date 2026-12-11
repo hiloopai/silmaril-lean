@@ -32,12 +32,20 @@ theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.star
     (libraryHere p e.rules_eq e.types_eq).hom = (libraryImports p).comp e.hom :=
   libraryHereWith_along p (.refl _) rfl rfl e
 
+/-- The chosen component has the full standard table in the runtime
+of any preceding world with these rules and carriers. -/
+theorem libraryHereWith_basis (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
+    {w : World} (hr : w.rules = some r) (hd : w.types = p.types) :
+    letI := Library.Scalar.types p.types
+    (Development.runtime w).reduct (libraryHereWith p inc hr hd).hom = ⟨_, Library.Adapter.model p.types⟩ :=
+  Proofs.libraryHereWith_basis p inc hr hd
+
 /-- In the designated input, the scalar and Boolean primitives have
 the prescribed interpretation. Other inputs must establish this law
 or supply narrower operation-specific justifications. -/
 theorem library_basis (p : Prepared t) :
     (Development.runtime (World.start p.rules p.types)).reduct (libraryImports p) =
-      ⟨_, Library.Adapter.model p.types⟩ := Proofs.library_basis p
+      ⟨_, Library.Adapter.model p.types⟩ := libraryHereWith_basis p (.refl _) rfl rfl
 
 /-- A standard library table suffices for every certified wrapper
 over that inclusion. -/
