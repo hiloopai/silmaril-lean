@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Datatype.Examples
+import Silmaril.Logic.Lem.Indreln.Source.Adapter.Result.Defs
 meta import Silmaril.Logic.Lem.Datatype.Examples
 
 /-! # Executable Lem group, specialization and pattern regressions -/
@@ -78,6 +79,14 @@ private def maybeAt (ps : List String) (i : Fin ps.length) : Ty ps.length :=
 -- Constructor and pattern schemes use this same vector without a transport.
 example (ps : List String) (i : Fin ps.length) :
     maybeAt ps i = .named (unary.head ["Maybe"] "maybe") Adapter.anchor (fun _ => .param i) := rfl
+
+-- THE and Map.lookup return the nominal option in the external
+-- signatures. The latter specializes the second of two parameters.
+example (ps : List String) (i : Fin ps.length) :
+    maybeAt ps i = Indreln.Source.Adapter.maybeTy (.param i) := rfl
+
+example {n} (k v : Ty n) :
+    (maybeAt ["k", "v"] 1).subst (Core.args₂ k v) = Indreln.Source.Adapter.maybeTy v := rfl
 
 -- The result cast for `fromMaybe d = maybe d id` must reduce when
 -- specialization identifies the two formal parameters of `maybe`.

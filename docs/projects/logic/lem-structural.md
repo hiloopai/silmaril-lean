@@ -290,8 +290,16 @@ builds that function one slot at a time.
 `Core.Ty.subst` uses the same representation for two or more slots.
 The empty and singleton cases keep their previous reductions.
 `Core.nominalArgs_eq` and `Core.Ty.subst_named` prove agreement with
-ordinary pointwise indexing at arbitrary arity. Length arguments and
-their erasure are unchanged.
+ordinary pointwise indexing at arbitrary arity.
+
+For a type with no length arguments the generated constructors and
+parsed length substitutions reduce to `Fin.elim0`, the function
+in Core's ordinary option and sum signatures. The [datatype
+tests](../../../Silmaril/Logic/Lem/Datatype/Tests.lean) check the
+option result type of `THE` and of `Map.lookup` with distinct key
+and value parameters. `Datatype.Adapter.anchor_eq` proves agreement
+with the all-zero vector at every arity. Positive length arguments
+and numeric erasure are unchanged.
 
 The application tests above link the original sum eliminator with a
 function on the left and a Boolean on the right. Lean checks the
