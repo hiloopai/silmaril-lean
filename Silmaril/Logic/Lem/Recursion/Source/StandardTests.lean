@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Standard.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Tests
 import Silmaril.Logic.Lem.Recursion.Source.Tests
+import Silmaril.Logic.Lem.Recursion.Spine.Partition.Input
+meta import Silmaril.Logic.Lem.Recursion.Spine.Partition.Input
 meta import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Recursion.Spine.Tests
 meta import Silmaril.Logic.Lem.Recursion.Source.Tests
@@ -82,26 +84,18 @@ let rec mapMaybe f xs =
       end
   end"
 
-private def either := "val partitionEither : forall 'a 'b. list (either 'a 'b) -> (list 'a * list 'b)
-let rec partitionEither l = match l with
-  | [] -> ([], [])
-  | x :: xs -> begin
-      let (ll, rl) = partitionEither xs in
-      match x with
-        | Left l -> (l::ll, rl)
-        | Right r -> (ll, r::rl)
-      end
-    end
-end
-declare termination_argument partitionEither = automatic
-declare {hol} rename function partitionEither = SUM_PARTITION"
+private def either := Spine.Partition.excerpt
 
-@[expose] public def sources (ls ei client : String) : Sources :=
+@[expose] public def batch (ls ei client : String) : Sources :=
   [("client.lem", "open import Num List Maybe Either\n" ++ client),
-   ("either.lem", "open import List\ntype either 'a 'b = Left of 'a | Right of 'b\n" ++ ei),
+   ("either.lem", ei),
    ("list.lem", "open import Num Maybe\n" ++ ls),
    ("maybe.lem", "type maybe 'a = Nothing | Just of 'a"),
    ("num.lem", numbers)]
+
+/-- Allow a client to supply just the functions from Either. -/
+@[expose] public def sources (ls ei client : String) : Sources :=
+  batch ls ("open import List\ntype either 'a 'b = Left of 'a | Right of 'b\n" ++ ei) client
 
 private def client := "let wrap (x : bool) = [x]
 let id (b : bool) = b
@@ -138,7 +132,7 @@ private def checks {t reg w fs} (b : Elaboration.Build t reg w fs) : Check Bool 
     (b.world.bodyAt ["Either", "partitionEither"]).isSome
 
 private def test (t : Surface.Target) : Check Bool :=
-  (Lem.Standard.linkSources t (sources lists either client)).bind fun d => checks d.development
+  (Lem.Standard.linkSources t (batch lists either client)).bind fun d => checks d.development
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (test t).toOption == some true &&
@@ -157,10 +151,12 @@ private def rejects (inputs : Sources) (why : String) : Bool :=
   | .ok _ => false
 
 -- A dictionary, coverage proof or termination request cannot replace a decrease.
-#guard rejects (sources (lists.replace "count_map f tl" "count_map f l") either client) "decrease"
-#guard rejects (sources lists (either.replace "partitionEither xs" "partitionEither l") client) "decrease"
-#guard rejects (sources (lists.replace "| Nothing -> mapMaybe f xs" "") either client) "coverage"
-#guard rejects (sources (lists.replace "Just y -> y :: (mapMaybe f xs)" "Just y -> mapMaybe f []")
+#guard rejects (batch (lists.replace "count_map f tl" "count_map f l") either client) "decrease"
+#guard rejects (batch lists (either.replace "partitionEither xs" "partitionEither l") client) "decrease"
+#guard rejects (batch lists (either.replace "| Right r -> (ll, r::rl)" "") client) "coverage"
+#guard rejects (batch lists (either.replace "| [] -> ([], [])" "| [] -> partitionEither l") client) "decrease"
+#guard rejects (batch (lists.replace "| Nothing -> mapMaybe f xs" "") either client) "coverage"
+#guard rejects (batch (lists.replace "Just y -> y :: (mapMaybe f xs)" "Just y -> mapMaybe f []")
   either client) "decrease"
 
 -- The wildcard overlaps both constructor patterns. Each successful
@@ -184,9 +180,9 @@ assert no : seek [Skip; End; Item true]"
 #guard rejects [("flags.lem", flags.replace "Skip :: xs" "Skip :: ys")] "common tail"
 #guard rejects [("flags.lem", flags.replace "Item b :: xs" "Item xs :: xs")] "distinct"
 #guard rejects [("flags.lem", flags.replace "else seek xs" "else seek [Skip]")] "decrease"
-#guard rejects (sources (lists.replace "unzip xys" "unzip l") either client) "decrease"
-#guard rejects (sources (lists.replace "(x, y) :: xys" "(x, x) :: xys") either client) "distinct"
-#guard rejects (sources (lists.replace "(x, y) :: xys" "(x, unzip) :: xys") either client)
+#guard rejects (batch (lists.replace "unzip xys" "unzip l") either client) "decrease"
+#guard rejects (batch (lists.replace "(x, y) :: xys" "(x, x) :: xys") either client) "distinct"
+#guard rejects (batch (lists.replace "(x, y) :: xys" "(x, unzip) :: xys") either client)
   "shadows recursive name"
 
 end Silmaril.Logic.Lem.Recursion.Source.StandardTests

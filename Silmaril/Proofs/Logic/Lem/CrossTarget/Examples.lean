@@ -86,4 +86,44 @@ public theorem checked :
 
 end Common
 
+namespace Kept
+
+set_option maxRecDepth 8192
+private def h : Standard.Linked .hol keptSources := lem_standard% kept .hol
+private def i : Standard.Linked .isabelle keptSources := lem_standard% kept .isabelle
+private def pair : Linked keptSources true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by decide +kernel)).val.down⟩
+private theorem ok : linkSources keptSources true = .ok pair :=
+  (linkSources_iff pair).mpr ⟨kept.standard_ok _, kept.standard_ok _⟩
+
+public theorem checks :
+    ∃ d, linkSources keptSources true = .ok d ∧
+    observations d.hol = [(["Kept", "probe"], true)] ∧
+    observations d.isa = [(["Kept", "probe"], false)] ∧
+    (d.checkFinal ["Kept", "pick"]).isOk :=
+  ⟨pair, ok, by lem_rfl, by lem_rfl, by decide +kernel⟩
+
+end Kept
+
+namespace Hidden
+
+set_option maxRecDepth 8192
+private def h : Standard.Linked .hol hiddenSources := lem_standard% hidden .hol
+private def i : Standard.Linked .isabelle hiddenSources := lem_standard% hidden .isabelle
+private def pair : Linked hiddenSources true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by decide +kernel)).val.down⟩
+private theorem ok : linkSources hiddenSources true = .ok pair :=
+  (linkSources_iff pair).mpr ⟨hidden.standard_ok _, hidden.standard_ok _⟩
+
+public theorem conflict :
+    ∃ d, linkSources hiddenSources true = .ok d ∧
+    observations d.hol = [(["Client", "test"], true)] ∧
+    observations d.isa = [(["Client", "test"], true)] ∧
+    (replay d.hol ["Client", "answer"]).toOption.bind Replay.boolean? = some false ∧
+    (replay d.isa ["Client", "answer"]).toOption.bind Replay.boolean? = some false ∧
+    (d.checkFinal ["Client", "answer"]).isOk = false :=
+  ⟨pair, ok, by lem_rfl, by lem_rfl, by lem_rfl, by lem_rfl, by decide +kernel⟩
+
+end Hidden
+
 end Silmaril.Logic.Lem.CrossTarget.Examples.Proofs

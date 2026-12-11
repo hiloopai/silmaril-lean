@@ -298,7 +298,14 @@ about evaluation order, cost or stack usage in an executable backend.
   parameter. No recursive value is installed during inference. This
   keeps the original imports, dictionaries and nested pattern checks
   available. The second premise is a function of the head. It contains
-  all cons rows in source order. No generated variable enters source lookup. `Spine.lower` remains available without expression hooks.
+  all cons rows in source order. The generated lambdas for unannotated
+  variables use the exact domains from the signature. The active policy
+  checks reserved forms, patterns, annotations and the original bodies.
+  [`Plan.compile`][local] inspects the recursive parameter before
+  global substitution. It tracks each variable under binders and proves
+  the same `Uses` judgment on the substituted term as the Core checker.
+  This avoids reducing a cast between extensionally equal nominal type
+  arguments. `Spine.lower` remains available without expression hooks.
 - [`Origin.arm_value`][spinetargets] proves that substituting the fresh
   global and restoring a shadowed parameter agrees with evaluating
   the checked arms for **any** candidate function. `Origin.targets_iff`
@@ -354,10 +361,41 @@ excerpts for both prover selections.
 | [`Either.partitionEither`][either] | A tuple let binds the recursive answer. The nested match routes different element types into two lists. |
 
 The clients supply small import modules with the required signatures
-and instances. They omit other library declarations and external backend
-replacements. The examples traverse user datatypes **in lists**. The
+and instances. They omit unrelated library declarations. The
+examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
+
+### Partitioning a list of sums
+
+The [literal files][partinput] retain the [nominal declaration and
+printer sites][sumtype], the [recursive function][either], its
+termination request, HOL rename and Isabelle replacement. The only
+source import is the signature of `List.(::)`. [`Spine.Partition.linked_ok`][partition]
+proves both Standard links succeed. `printers_eq` identifies the
+selected function tokens. The decrease is on the tail bound by the
+outer match. Dropping an inner arm or recursing on the whole list
+fails even with the automatic termination request.
+
+`inject_eq` identifies the two exported constructors with the
+[library sum view][sumview]. `linked_sum` proves that the exported
+function returns the two lists obtained by filtering for each tag
+and keeping its payload. It preserves order and repetitions, at
+every pair of carriers. `linked` covers arbitrary nominal inputs.
+`after` transports the result through any checked extension.
+`agrees_iff` characterizes agreement with a foreign interpretation
+by the three [`sum_partition` clauses][sumpart]. The
+[native library checks](lem-structural.md#checks-in-the-two-native-kernels)
+address the emitted scripts separately.
+
+`no_self` checks that the stored fold references no global at the
+recursive scheme. `hol4_body` needs standard types and agreement
+only at the instances used in this fold. `hol4_generated` constructs
+a fresh ground definition using the automatic name supply.
+`hol4_model` realizes the exported symbol at all ground instances
+given separated type operators and injective names. `isabelle`
+computes the encoded value of the checked fold in its generated frame.
+These statements use the carriers allocated for this source slice.
 
 ### Paired lists, reconstructed tails and wrappers
 
@@ -678,6 +716,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
 ```
@@ -722,7 +761,13 @@ This replay inspects generated scripts without running either prover.
 [countmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L261-L280
 [unzip]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L978-L983
 [splitwhile]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L702-L716
-[either]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L140
+[either]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L128-L145
+[sumtype]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L13-L32
+[sumpart]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L729-L739
+[sumview]: ../../../Silmaril/Logic/Lem/Library/Structural/Views.lean
+[partinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Input.lean
+[partition]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean
+[local]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Local.lean
 [spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
 [spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
 [spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean

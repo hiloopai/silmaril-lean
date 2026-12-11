@@ -11,6 +11,10 @@ and their decoded records. A separate decoder contract, `Realizes`, states
 what each decoded field means in the file's bytes, so a verdict on a decoded
 database carries over to the file it realizes.
 
+The [ordered report API](Report/README.md) adds table selection, diagnostic
+limits, unlimited observations and a pinned binary comparison suite. Its
+whole-file pass theorem uses the predicates here and in [Integrated](Integrated/README.md).
+
 ## Pinned semantics
 
 The reference is SQLite 3.54.1, Fossil check-in

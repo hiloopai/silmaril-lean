@@ -136,6 +136,17 @@ private def sources : Elaboration.Sources := [("cell.lem", "
    further linked files. The datatype expression hook obtains sizes
    from the expected type.
 
+Stored-body verifiers can use `World.symbolEq` to compare generated
+operators at a common scheme.
+[`basis_symbolEq_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Compare.lean)
+proves that comparison succeeds exactly for equal datatype symbols.
+It checks the schema, numeric arguments, member, constructor and
+operation, including the slot of a getter or setter.
+[`namedSymbolEq_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Declaration/Operators.lean)
+also checks the published key. The [world extension laws](../../../Silmaril/Logic/Lem/Elaboration/World/Thms.lean)
+preserve these comparisons across imports. A packed selector and a
+single-field getter remain distinct even if their types coincide.
+
 ### Source guarantees
 
 - [`declared` and `declaredWithPatterns`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Thms.lean)

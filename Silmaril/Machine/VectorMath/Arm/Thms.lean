@@ -24,11 +24,11 @@ theorem tiling (s : Shape) : s.lanes * s.element.bits = s.bits := by
 theorem select_range (z : Data s) :
     (∃ inactive, select pg x inactive = z) ↔ ∀ i, pg i = true → z i = x i := by
   constructor
-  · rintro ⟨_, rfl⟩ i hi; simp [select, hi]
-  · intro h; exact ⟨z, funext fun i => by by_cases hi : pg i <;> simp [select, hi, h]⟩
+  · rintro ⟨_, rfl⟩ i hi; simp [select, Numeric.Vec.select, hi]
+  · intro h; exact ⟨z, funext fun i => by by_cases hi : pg i <;> simp [select, Numeric.Vec.select, hi, h]⟩
 
 theorem add_full (h : ∀ i, pg i = true) : add pg off x y = fun i => x i + y i := by
-  funext i; simp [add, select, h i]
+  funext i; simp [add, select, Numeric.Vec.select, Numeric.Vec.zipWith, h i]
 
 theorem cmpeq_true (i : Fin s.lanes) : cmpeq pg x y i = true ↔ pg i = true ∧ x i = y i := by
   simp [cmpeq]

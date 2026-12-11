@@ -90,3 +90,158 @@ is at offset 31, 63 or 15 within the lane. `read_bits`, `read_pack` and
 lake build --wfail +Silmaril.X86.Intrinsics.FP.Examples
 lake env leanchecker --fresh Silmaril.X86.Intrinsics.FP.Examples
 ```
+
+## Comparison and classification
+
+[Compare.Defs](../../../../Silmaril/X86/Intrinsics/Compare/Defs.lean) and
+[Compare.Thms](../../../../Silmaril/X86/Intrinsics/Compare/Thms.lean)
+extend the arithmetic table as follows. The same scalar upper-slot,
+VL, feature and gradual-underflow assumptions apply.
+
+| Register forms | Feature | Entry |
+| --- | --- | --- |
+| [V]MIN/MAX, [V]CMP × {PS,SS,PD,SD} | SSE single, SSE2 double, AVX, AVX512F | `minMax`, `cmp` (legacy/VEX), `cmpK` (EVEX) |
+| [V]COMI/UCOMI × {SS,SD} | Same | `comi` on slot 0 |
+| VFPCLASS × {PS,SS,PD,SD} | AVX512DQ | `classK` |
+| EVEX half forms of the above | AVX512_FP16 | Same entries |
+
+`extremum_second` proves bitwise selection of the second operand on
+equality or unordered comparison. This includes opposite signed zeros and
+an unchanged signaling NaN. Either NaN raises invalid. Compare predicates
+follow the SDM CMPPD table, with bits 2–0 for legacy and 4–0 for VEX/EVEX.
+Only signaling predicates raise invalid on a quiet NaN. A signaling NaN
+raises invalid for either kind. SAE suppresses exceptions on supporting
+EVEX forms.
+
+True vector results fill the lane with ones. A k result has one bit per
+slot, zero-extended by the caller if needed. `writeK_inactive` proves
+that scalar upper slots and masked-off bits clear and raise no flags,
+including under `.merge`. FPCLASS uses all eight immediate bits.
+COMI/UCOMI return an optional order and IEEE flags. With exceptions masked,
+the ZF/PF/CF triples for greater, less, equal and unordered are 000, 001,
+100 and 111 respectively. No mutable EFLAGS state is included.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Compare.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Compare.Examples
+```
+
+## Packed integers, logic and k registers
+
+[Words.Defs](../../../../Silmaril/X86/Intrinsics/Words/Defs.lean) and
+[Words.Thms](../../../../Silmaril/X86/Intrinsics/Words/Thms.lean)
+use `Words.ofWidth` with byte, word, dword or qword lanes.
+`read` returns the [typed integer](../../../../Silmaril/Numeric/Integer.lean).
+`write` takes an explicit old destination and mask, with projection and
+active-lane congruence laws. These operations have no FP exceptions.
+
+| Register family (V prefix where supported) | Entry and restrictions |
+| --- | --- |
+| PADD/PSUB, PADDS/PSUBS, PADDUS/PSUBUS | `arith` wrapping B/W/D/Q and saturating B/W |
+| PMIN/PMAX, PAVG, PABS, PSIGN | Signedness for extrema, unsigned rounded-up B/W average, modular absolute value and negation |
+| PMULL, PMULHW/HUW, PMULHRSW | Low product, signed/unsigned high half, rounded scaled signed word product (wraps) |
+| AND/ANDN/OR/XOR PS/PD and PAND/PANDN/POR/PXOR | Bitwise on lane images, complement first operand for ANDN |
+| PCMPEQ/PCMPGT, VPCMP, VPTESTM/NM | All-ones vector result via `arith`, k result via `cmp` (0 or 6 for EQ or GT) or `test` |
+| MOVMSKPS/PD, PMOVMSKB, VPMOVx2M/M2x | `movMask` and `fromMask` |
+| PSLL/PSRL/PSRA, variable shifts, VPROL/ROR, VPSHLD/SHRD | `shift` with imm8, low 64 bits of XMM, or per-element unsigned counts. Double shifts and rotations reduce modulo element width |
+| VPTERNLOGD/Q, VPLZCNTD/Q, VPOPCNTB/W/D/Q | `ternlog` (destination is high selector bit), unary `arith` on second source |
+| KADD, KAND/N, KOR, KXOR/XNOR, KNOT, KSHIFT, KUNPCK | `K.eval`, `K.shift`, `K.unpack`. Select width before the operation and zero-extend the result |
+| KTEST, KORTEST, PTEST, VTESTPS/PD | `K.test` returns ZF, CF. For VTEST first extract both sign masks |
+
+Baseline legacy packed integers use SSE2. PABS, PSIGN and PMULHRSW
+require SSSE3. PMULLD, PCMPEQQ, PTEST and the additional B/W/D extrema
+arrived in SSE4.1, PCMPGTQ in SSE4.2. Most VEX integer forms use AVX
+at 128 bits and AVX2 at 256. Variable integer shifts require AVX2.
+Check the opcode table for element widths and encoding-specific variants.
+
+EVEX usually uses AVX512F for D/Q and BW for B/W, plus VL below 512
+bits. Exceptions include DQ for PMULLQ, D/Q mask moves and floating
+bitwise operations, CD for LZCNT, VBMI2 for double shifts, BITALG for
+B/W popcount, VPOPCNTDQ for D/Q popcount. K word logic and ORTEST use F,
+byte operations and word ADD/TEST use DQ, dword and qword use BW.
+There is no implied instruction for every mathematical parameter tuple.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Words.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Words.Examples
+```
+
+## Selection and permutation
+
+[Permute.Defs](../../../../Silmaril/X86/Intrinsics/Permute/Defs.lean)
+uses `Words` even for FP shuffles. No arithmetic or NaN quieting occurs.
+`shuffle op x y ctrl imm m old` treats x and y as ordered tables
+and ctrl as a vector of selectors. For a one-table shuffle the data
+is x. Immediate and variable selectors have separate operations.
+
+| Register forms | Selector and scope |
+| --- | --- |
+| PSHUFB, PSHUFD/HW/LW, SHUFPS/PD, UNPCK and PUNPCK | `bytes`, `dwords`, `highWords`, `lowWords`, `shufPS/PD`, `unpackLo/Hi` within 128 bits |
+| PALIGNR, PSLLDQ/PSRLDQ | `alignBytes` (y below x), `leftBytes`, `rightBytes` within 128 bits, zero past the end |
+| MOVDDUP, MOVSLDUP, MOVSHDUP, broadcasts | `dupLow/High`, `broadcast`, `broadcastPair` on low source element(s) |
+| BLENDPS/PD, PBLENDW/D, BLENDVPS/PD, PBLENDVB, [P]BLENDM | `blend`, `blendVariable` (sign bits), `blendK` |
+| VPERMILPS/PD | `permilPS/PD` variable, `dwords` or `permilPDImm` immediate. PD variable uses bit 1 |
+| VPERM2F128/I128, VSHUF{F,I}{32x4,64x2} | `perm2x128` with independent zero bits, `blocks` with one or two selector bits per block |
+| VPERM{B,W,D,Q,PS,PD}, VPERMI2/T2, VALIGND/Q | `perm`, `permTwo`, `align` over the whole register. Immediate Q/PD uses `permQImm` within 256 bits |
+| V[P]COMPRESS/EXPAND | `compress` masks source positions, `expand` masks destination positions |
+
+For VPERMI2 take ctrl as old destination. For VPERMT2 take x as old
+destination. Legacy SHUFPS and UNPCKPS use SSE, integer and PD
+counterparts SSE2, duplicates SSE3, PSHUFB and PALIGNR SSSE3,
+and blends SSE4.1. AVX adds VPERMIL and VPERM2F128. AVX2 adds
+VPERM2I128 and whole-YMM D/PS and immediate Q/PD. EVEX forms use
+AVX512F or BW by element width, with VBMI for whole-register byte
+permutation and VBMI2 for byte/word compression and expansion.
+Add VL for shorter packed forms. Use the SDM tables for the specific
+broadcast source width and feature. This profile excludes the MMX shuffles.
+
+[Permute.Thms](../../../../Silmaril/X86/Intrinsics/Permute/Thms.lean)
+proves lane selection, PSHUFB block confinement and the
+`expand_compress` identity for both merging and zeroing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Permute.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Permute.Examples
+```
+
+## Conversions
+
+[Convert.Defs](../../../../Silmaril/X86/Intrinsics/Convert/Defs.lean)
+uses separate source and destination witnesses. Packed conversions use the
+low `min` of the two slot counts. When narrowing, choose the actual
+destination width (at least 128 for an XMM result). The tail clears even
+with merging. When widening, surplus source slots are ignored. Scalar
+FP results copy `upper` above element zero. For legacy use the old XMM
+as `upper`. For scalar GPR input or output use a single-slot `Words`
+witness of the GPR width.
+
+| Register forms | Entry |
+| --- | --- |
+| CVT between PS/PD or SS/SD, EVEX half forms, VCVT(PH2PS/PS2PH) including X variants | `fp` uses x86 NaN payload conversion |
+| CVT from SI/USI, DQ/UDQ, QQ/UQQ, W/UW | `fromInt` with explicit signedness |
+| CVT/CVTT to those integer formats | `toInt` or scalar `toInteger`. CVTT forces toward zero. Invalid returns signed minimum or unsigned maximum |
+| ROUNDPS/PD/SS/SD | `integral`. Bit 3 suppresses precision only |
+| PMOVSX/ZX and VPMOV, VPMOVS, VPMOVUS narrowing | `resize`. Signed or unsigned input, with optional saturation to the same signedness |
+| PACKSSWB/DW, PACKUSWB/DW | `packSat`. Signed inputs, signed or unsigned saturation, x then y within each 128-bit block |
+
+For VCVTPS2PH use `.supplied (Convert.direction imm supplied)` with
+separate SAE where available. Bit 2 selects the supplied setting. Bits 1–0
+otherwise select nearest-even, down, up or toward zero. Unlike ROUND,
+bit 3 is ignored here. VCVTPS2PHX uses the ordinary rounding control.
+
+SSE covers single/GPR and SSE2 double/GPR and packed DQ forms. ROUND,
+PMOVSX/ZX and PACKUSDW require SSE4.1. VEX FP conversions use AVX,
+and half/single forms require F16C. EVEX DQ integer conversions and
+half/single conversions use AVX512F. Packed QQ conversions use DQ
+except for half precision. SH/PH extensions use FP16. EVEX PACK
+requires BW. Check the opcode table for VL and narrowing variants.
+PI (MMX) and BF16 conversions are outside this table.
+
+[Convert.Thms](../../../../Silmaril/X86/Intrinsics/Convert/Thms.lean)
+proves active-value and flag projection, inactive suppression, unconditional
+tail clearing and block-local packing.
+
+```sh
+lake build --wfail +Silmaril.X86.Intrinsics.Convert.Examples
+lake env leanchecker --fresh Silmaril.X86.Intrinsics.Convert.Examples
+```

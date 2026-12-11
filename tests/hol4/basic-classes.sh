@@ -26,7 +26,12 @@ let agrees x y = x = y
 val disagrees : forall 'a. Eq 'a => 'a -> 'a -> bool
 let disagrees x y = x <> y
 LEM
-"$LEM/bin/lem" -hol observe.lem dispatch.lem
+cat >client.lem <<'LEM'
+open import Basic_classes Observe
+assert composed : sameFunction (fun (b : bool) -> unsafe_structural_equality (b, true) (true, true)) (fun b -> b)
+assert different : sameFunction (fun (b : bool) -> unsafe_structural_equality (b, false) (true, true)) (fun b -> b)
+LEM
+"$LEM/bin/lem" -hol observe.lem dispatch.lem client.lem
 (cd "$LEMLIB" && "$LEM/bin/lem" -hol -outdir "$dir" -auxiliary_level none bool.lem basic_classes.lem)
 sha256sum -c - <<'HASH'
 8da6a70f6b685d7bf70b5a2738edc263e78a5af81ca469b603e143e9ecd76640  lem_boolScript.sml
@@ -34,6 +39,8 @@ b6b304d843aaeb4817d883470aa0c56498790db2757729ecebcb9604dc0eb95a  lem_basic_clas
 d86045ba8245a2991246c3394046ef1968a4f149e9fac721b9bd7a20d70fca6a  observeScript.sml
 2df2388f29e4c96246a6bb25cdf5579c6617fc7108b9536c24d776cf9b3cac72  observeAuxiliaryScript.sml
 99a23a385139a2b84eccd396af97f489bca2b867438510dc2516cc3511d9d868  dispatchScript.sml
+ee55ca3a86e4fe202f75669208ff47fd408046da712ffb39842e49bb4171ce63  clientScript.sml
+469ae4c8fc06fb50fd44c3030cd62b522cf18aba90bcee4c2b94b880459db6eb  clientAuxiliaryScript.sml
 HASH
 
 cat >verifyScript.sml <<'HOL'
@@ -69,10 +76,9 @@ val law = prove(``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
   REWRITE_TAC [equal_def,samePair_def,unequal_def,sameFunction_def,
                pairTheory.PAIR_FST_SND_EQ, pairTheory.FST, pairTheory.SND, FUN_EQ_THM])
 HOL
-# Prove the first emitted formula and the negation of the second.
-# Read only the two quotations. Do not run the Lem assertion driver.
-sed -nE 's/^val _ = lem_assertion "(yes|no)" (.*);$/val \1 = \2;/p' \
-  observeAuxiliaryScript.sml >>verifyScript.sml
+# Read the emitted quotations without running the assertion driver.
+sed -nE 's/^val _ = lem_assertion "(yes|no|composed|different)" (.*);$/val \1 = \2;/p' \
+  observeAuxiliaryScript.sml clientAuxiliaryScript.sml >>verifyScript.sml
 cat >>verifyScript.sml <<'HOL'
 fun head tm =
   let val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb tm))
@@ -82,6 +88,16 @@ fun shape tm =
      head (rhs tm) = ("pair",",") andalso type_of (lhs tm) = ``:(bool -> bool) # bool``
   then () else raise Fail "assertion"
 val _ = List.app shape [yes,no]
+fun mixed (tm, v) =
+  let val (f, [g,_]) = strip_comb tm
+      val (_,cmp) = dest_abs g
+      val expanded = ``observe$sameFunction
+        (\(b:bool). (\p q. p = q) (b,^v) (T,T)) (\b. b)``
+      val beta = DEPTH_CONV BETA_CONV expanded
+  in if head f = ("observe","sameFunction") andalso head cmp = ("min","=")
+        andalso head (lhs cmp) = ("pair",",") andalso head (rhs cmp) = ("pair",",")
+        andalso aconv tm (rhs (concl beta)) then beta else raise Fail "linked call" end
+val reductions = List.map mixed [(composed,``T``),(different,``F``)]
 fun inspect th =
   let val (_,eq) = strip_forall (concl th)
       val (name,[x,y]) = strip_comb (lhs eq)
@@ -99,9 +115,12 @@ val expansion = prove(``(dispatch$agrees = (\(x:'a) y. x = y)) /\
 fun checked th =
   if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
   then () else raise Fail "hypotheses or tags"
+val _ = List.app checked reductions
 val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, sameFunction_def, law,
   boolTheory.NOT_DEF, agrees_def, disagrees_def, expansion,
-  prove (yes, simp []), prove (mk_neg no, simp [])]
+  prove (yes, simp []), prove (mk_neg no, simp []),
+  prove (composed, simp [sameFunction_def, FUN_EQ_THM]),
+  prove (mk_neg different, simp [sameFunction_def, FUN_EQ_THM])]
 val _ = export_theory()
 HOL
 "$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo
@@ -119,4 +138,4 @@ for fn in defaultCompare defaultLess defaultLessEq defaultGreater defaultGreater
 done
 reject "pairEqualBy unsafe_structural_equality unsafe_structural_equality (x,x) (x,x)" \
        "unbound variable for targets {hol}: pairEqualBy"
-echo 'Verified class dispatch, the function wrapper and two native claims. Rejected five undefined operations and one unavailable operation.'
+echo 'Verified class dispatch, the function wrapper and four native claims. Rejected five undefined operations and one unavailable operation.'

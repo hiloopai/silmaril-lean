@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
 
 /-! # Bidirectional elaboration with explicit global instances -/
 
@@ -56,41 +57,47 @@ abbrev domain := domainIn (.mk [] [] [])
 
 /-- Pair the right spine intrinsically. Only actual source components
 are sent back through the composed checker and its expression hooks. -/
-def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val))
-    (l r : Surface.Expr) (xs : List Surface.Expr) (hint : Option (Ty ps.length)) :
+def synthTupleKeys (go : (t : Surface.Expr) → Option (Ty ps.length) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val))
+    (keys : List (Ty ps.length)) (l r : Surface.Expr) (xs : List Surface.Expr) (hint : Option (Ty ps.length)) :
     Check (Synth w ns ps ls Γ (.tuple (l :: r :: xs))) :=
   let (left, right) := match hint with
     | some (.prod a b) => (some a, some b)
     | _ => (none, none)
-  (go l left).bind fun ⟨a, t, ht⟩ => match xs with
+  (go l left keys.head?).bind fun ⟨a, t, ht⟩ => match xs with
   | [] => do
-    let ⟨b, u, hu⟩ ← go r right
+    let ⟨b, u, hu⟩ ← go r right keys.tail.head?
     return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .pair ht hu⟩
   | x :: rest => do
-    let ⟨b, u, hu⟩ ← synthTuple go r x rest right
+    let ⟨b, u, hu⟩ ← synthTupleKeys go keys.tail r x rest right
     return ⟨.prod a b, .app (.app ((Data.pair a b).map w.data) t) u, .tuple ht hu⟩
 
-/-- A hint guides search. Only `requireType` commits to the hinted result. -/
-def synthNode (w : World) (ns : Namespace) (ps : List String)
-    (fuel : Nat) (recur : Recur w ns ps) : Recur w ns ps
-  | ls, Γ, ⟨span, node⟩, hint =>
-    let go := recur ls Γ
-    let check := fun (e : Surface.Expr) (a : Ty ps.length) => do
-      requireType e.span a (← go e (some a))
+def synthTuple (go : (t : Surface.Expr) → Option (Ty ps.length) → Check (Synth w ns ps ls Γ t.val)) :=
+  synthTupleKeys (fun x h _ => go x h) []
+
+abbrev KeyRecur := RecurKeys
+
+def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
+    (fuel : Nat) (recur : KeyRecur w ns ps) : KeyRecur w ns ps
+  | ls, Γ, δ, ⟨span, node⟩, hint, group =>
+    let go := fun e a => recur ls Γ δ e a none
+    let check : (e : Surface.Expr) → (a : Ty ps.length) → Check (Checked w ns ps ls Γ e.val a) :=
+      fun e a => do requireType e.span a (← go e (some a))
     match node with
     | .ident p => identifier w ns ps ls Γ p hint
     | .lit (.bool b) => .ok ⟨.bool, .bool b, .bool⟩
     | .lit (.num ..) => reject span "unsupported Num.Numeral instance"
     | .paren e => do
-      let ⟨a, t, h⟩ ← go e hint
+      let ⟨a, t, h⟩ ← recur ls Γ δ e hint group
       return ⟨a, t, .paren h⟩
     | .block e => do
-      let ⟨a, t, h⟩ ← go e hint
+      let ⟨a, t, h⟩ ← recur ls Γ δ e hint group
       return ⟨a, t, .block h⟩
     | .typed e ty => do
       checkTupleShape fuel ty e
       let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel ty
-      let v ← check e a
+      let key := (Shape.annotation ns ps fuel ty a).map fun x => x.val.val
+      if !TupleShape.clear a && key.isNone then reject ty.span "unknown tuple grouping in annotation"
+      let v ← requireType e.span a (← recur ls Γ δ e (some a) key)
       return ⟨a, v.term, .typed ha v.lowers⟩
     | .app f x => do
       if let some u := resolveExpr w ns fuel ls f then
@@ -99,15 +106,18 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
             if let some b := hint then
               if let some a := argumentType Γ u.val b then
                 let fn ← check f (.arr a b)
-                let arg ← check x a
+                let arg ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ fn))
                 return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
             let ⟨a, t, ht⟩ ← go x none
             let some b := appliedType Γ u.val a hint
               | reject span "inconsistent or undetermined application type"
             let fn ← check f (.arr a b)
+            if let some expected := Shape.operand fuel δ fn then
+              let arg ← requireType x.span a (← recur ls Γ δ x (some a) (some expected))
+              return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
             return ⟨b, .app fn.term t, .app fn.lowers ht⟩
       let ⟨.arr a b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
-      let v ← check x a
+      let v ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ ⟨fn, hf⟩))
       return ⟨b, .app fn v.term, .app hf v.lowers⟩
     | .binop l op r => do
       let ⟨a, t, h⟩ ← go ⟨span, operatorApp l op r⟩ hint
@@ -120,7 +130,11 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
           | _ => (none, none)
         let ⟨(x, a), ha⟩ ← domainIn ns fuel ps p dom
         if (ns.constructorAt [x]).isSome then reject p.span "unsupported constructor parameter"
-        let ⟨b, t, hb⟩ ← recur (x :: ls) (Γ.push a) (curry rest e) cod
+        let (left, right) := match group with
+          | some (.arr u v) => (some u, some v)
+          | _ => (none, none)
+        let key ← Shape.domainKey ns ps fuel p a left
+        let ⟨b, t, hb⟩ ← recur (x :: ls) (Γ.push a) (δ.push a key) (curry rest e) cod right
         return ⟨.arr a b, .lam t, .lam h ha hb⟩
       else reject p.span "duplicate parameter name"
     | .letIn binding body =>
@@ -129,23 +143,32 @@ def synthNode (w : World) (ns : Namespace) (ps : List String)
       | some (x, rhs) => do
         if (ns.constructorAt [x.val]).isSome then reject x.span "unsupported constructor binding"
         let ⟨a, u, hu⟩ ← go rhs none
-        let ⟨b, v, hv⟩ ← recur (x.val :: ls) (Γ.push a) body hint
+        let key := (Shape.readNode w ns ps ls Γ δ fuel rhs.val a).map Subtype.val
+        let ⟨b, v, hv⟩ ← recur (x.val :: ls) (Γ.push a) (δ.push a key) body hint group
         return ⟨b, u.letIn v, .letIn h hu hv⟩
     | .ite c t f => do
       let pred ← check c .bool
-      let ⟨a, yes, hy⟩ ← go t hint
-      let no ← check f a
+      let ⟨a, yes, hy⟩ ← recur ls Γ δ t hint group
+      let expected := group <|> (if TupleShape.clear a then none else
+        (Shape.readNode w ns ps ls Γ δ fuel t.val a).map fun k => k.val.val)
+      let no ← requireType f.span a (← recur ls Γ δ f (some a) expected)
       let cond := (Data.cond (Γ := Γ) a).map w.data
       return ⟨a, .app (.app (.app cond pred.term) yes) no.term, .ite pred.lowers hy no.lowers⟩
-    | .tuple (l :: r :: xs) => synthTuple go l r xs hint
+    | .tuple (l :: r :: xs) => do
+      let keys := group.bind Shape.parts
+      if keys.any (fun ts => ts.length != 2 + xs.length) then reject span "conflicting source tuple grouping"
+      synthTupleKeys (recur ls Γ δ) (keys.getD []) l r xs hint
     | .list [] =>
       match hint with
       | some (.list a) => .ok ⟨.list a, (Lists.nil a).map w.lists, .nil⟩
       | _ => reject span "empty list requires a list type"
     | .list (h :: ts) => do
       let elt := match hint with | some (.list a) => some a | _ => none
-      let ⟨a, x, hx⟩ ← go h elt
-      let xs ← check ⟨span, .list ts⟩ (.list a)
+      let elemKey := match group with | some (.list a) => some a | _ => none
+      let ⟨a, x, hx⟩ ← recur ls Γ δ h elt elemKey
+      let tailKey := group <|> (if TupleShape.clear a then none else
+        (Shape.readNode w ns ps ls Γ δ fuel h.val a).map fun k => .list k.val.val)
+      let xs ← requireType span (.list a) (← recur ls Γ δ ⟨span, .list ts⟩ (some (.list a)) tailKey)
       let cons := (Lists.cons (Γ := Γ) a).map w.lists
       return ⟨.list a, .app (.app cons x) xs.term, .list hx xs.lowers⟩
     | .cons h t => do
@@ -175,22 +198,83 @@ def determinedLocal {F : Fragment} {n} : Surface.ExprNode → Inference.Expr F n
   | .letIn .., .app _ (.var _) | .letIn .., .app _ (.bool _) => true
   | _, _ => false
 
-def synthWith (w : World) (hook : ExpressionHook w) (ns : Namespace) (ps : List String) :
-    Nat → Recur w ns ps
-  | 0, _, _, e, _ => reject e.span "expression depth exhausted"
-  | fuel+1, ls, Γ, e, hint =>
-    let go := synthWith w hook ns ps fuel
-    match hook ns ps go ls Γ e hint with
-    | some result => result
-    | none =>
-      let inferred := if needsConstraints e.val then
-        (resolveExpr w ns (fuel+1) ls e).bind fun u =>
-          if implicitTypes u.val && !determinedLocal e.val u.val then checkResolved Γ u hint
+def synthNode (w : World) (ns : Namespace) (ps : List String)
+    (fuel : Nat) (recur : Recur w ns ps) : Recur w ns ps := fun ls Γ e hint =>
+  synthNodeKeys w ns ps fuel (fun xs ctx _ t h _ => recur xs ctx t h)
+    ls Γ (.empty Γ) e hint none
+
+/-- A user scheme with an ambiguous product cannot be checked by
+looking at the erased constraints alone. -/
+def groupedGlobal {F : Fragment} {n} : Inference.Expr F n → Bool
+  | .var _ | .bool _ => false
+  | .global (s := s) _ => !TupleShape.clear s.body
+  | .lam b => groupedGlobal b
+  | .app f x => groupedGlobal f || groupedGlobal x
+
+/-- These ordinary rules pass the expected grouping into each result
+position. For a delegated lambda, only a uniquely grouped final result
+can dispense with independent result evidence. -/
+def passesGrouping {n} (ordinary : Bool) (e : Surface.ExprNode) (key : Ty n) : Bool :=
+  match e with
+  | .lambda ps _ =>
+    ordinary || (ps.foldl (fun a _ => match a with | .arr _ b => b | _ => a) key |> TupleShape.clear)
+  | .paren .. | .block .. | .letIn .. | .ite .. | .tuple .. | .list .. => ordinary
+  | _ => false
+
+def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps : List String) :
+    Nat → KeyRecur w ns ps
+  | 0, _, _, _, e, _, _ => reject e.span "expression depth exhausted"
+  | fuel+1, ls, Γ, δ, e, hint, group =>
+    let recur := synthGroup w hook ns ps fuel
+    let answer := hook ns ps recur ls Γ δ e hint group
+    let result := match answer with
+      | some result => result
+      | none =>
+        -- A grouped signature supplies binder keys which the erased
+        -- resolver alone cannot propagate to a body or its branches.
+        let grouped := group.any fun x => !TupleShape.clear x
+        let inferred := if needsConstraints e.val && !grouped then
+          (resolveExpr w ns (fuel+1) ls e).bind fun u =>
+            if implicitTypes u.val && !determinedLocal e.val u.val && !groupedGlobal u.val &&
+                !(List.finRange ls.length).any (fun i => !TupleShape.clear (Γ i)) then
+              checkResolved Γ u hint
+            else none
           else none
-        else none
-      match inferred with
-      | some v => .ok v
-      | none => synthNode w ns ps fuel go ls Γ e hint
+        match inferred with
+        | some v => .ok v
+        | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
+    match group with
+    | none => result
+    | some expected => do
+      let t ← result
+      let some k := Shape.keyAt t.1 expected | reject e.span "type mismatch for requested tuple grouping"
+      unless TupleShape.clear t.1 do
+        match Shape.readExpected w ns ps ls Γ δ (fuel+1) e.val t.1 (some k) with
+        | some actual =>
+          if actual.val.val ≠ expected then reject e.span "conflicting source tuple grouping"
+        | none =>
+          unless passesGrouping answer.isNone e.val expected do reject e.span "unknown source tuple grouping"
+      return t
+
+def synthUsing (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps : List String)
+    (fuel : Nat) : Recur w ns ps := fun ls Γ e hint =>
+  synthGroup w hook ns ps fuel ls Γ (.empty Γ) e hint none
+
+def synthWith (w : World) (hook : ExpressionHook w) :=
+  synthUsing w hook.withoutKeys.withoutGroup
+
+def checkBodyGroup (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (ns : Namespace) (sig : Signature) (e : Surface.Expr) (key : Option (Shape.Scheme sig.scheme) := none) :
+    Check (Checked w ns sig.params [] Fin.elim0 e.val sig.result) := do
+  requireType e.span sig.result
+    (← synthGroup w hook ns sig.params fuel [] Fin.elim0 (.empty _) e (some sig.result) (key.map Subtype.val))
+
+def synthKeys (w : World) (hook : KeyExpressionHook w) :=
+  synthGroup w hook.withoutGroup
+
+def checkBodyKeys (fuel : Nat) (w : World) (hook : KeyExpressionHook w)
+    (ns : Namespace) (sig : Signature) (e : Surface.Expr) (key : Option (Shape.Scheme sig.scheme) := none) :=
+  checkBodyGroup fuel w hook.withoutGroup ns sig e key
 
 def synth (w : World) := synthWith w (({} : Hooks w.rules w.types).expression w rfl rfl)
 

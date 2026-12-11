@@ -93,6 +93,24 @@ theorem root_iff {i k : Int} (hi : 0 ≤ i) (hk : 0 ≤ k) :
 theorem root_five : root p invZero empty 5 = 2 :=
   (root_iff p invZero empty (by decide) (by decide)).mpr (by decide)
 
+/-- Evaluate the actual ordinary source definition, at every integer input. -/
+theorem root_eq (i : Int) :
+    root p invZero empty i = integerRoot p (negativeValue p empty) i := by
+  rw [computation, floor_sqrt]
+
+theorem root_agrees_iff (q r : Int → Int) (z : Rat) (v : ℝ) (i : Int) :
+    root (.hol q r) z v i = root .isabelle () () i ↔
+      0 ≤ i ∨ (⌊v⌋ < 0 ∧ (⌊v⌋ + 1) ^ 2 < -i ∧ -i ≤ ⌊v⌋ ^ 2) := by
+  rw [root_eq, root_eq]
+  exact integerRoot_agrees_iff q r ⌊v⌋ i
+
+/-- No single HOL4 choice reproduces even these two Isabelle results. -/
+theorem root_distinct (q r : Int → Int) (z : Rat) (v : ℝ) :
+    root (.hol q r) z v ≠ root .isabelle () () := by
+  have same : root (.hol q r) z v (-1) = root (.hol q r) z v (-2) := by rw [root_eq, root_eq]; rfl
+  intro h; rw [h, root_eq, root_eq] at same
+  exact (by decide +kernel : integerRoot .isabelle () (-1) ≠ integerRoot .isabelle () (-2)) same
+
 abbrev fractionScheme : Scheme := ⟨0, .arr Scalar.integer (.arr Scalar.integer Fields.ty)⟩
 def fractionRef := (Shallow.value? (imported p invZero empty).development ["Num", "realFromFrac"]
   fractionScheme).get (by cases p <;> lem_rfl)

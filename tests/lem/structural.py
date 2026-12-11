@@ -134,7 +134,7 @@ def verify(name, sources, result):
         return "rejected unqualified isJust"
     if "error" in result:
         message = f"{result['file']}:{result['line']} {result['error']}"
-        if name.startswith(("whole/", "probe/")):
+        if name.startswith("whole/"):
             return "blocked at " + message
         raise SystemExit(f"{name} failed at {message}")
     if result["order"] != len(sources):

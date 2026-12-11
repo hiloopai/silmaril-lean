@@ -53,6 +53,14 @@ let same v x = v.[0] = x
 assert equal : same [|true;false|] true
 assert different : firstEq [|true;false|] false"
 
+/-- Comparison after specializing a product width and taking a whole row. -/
+public def rowEq := "open import Basic_classes
+val rowEq : forall 'a ''s ''w ''i. Eq 'a; ''w >= ''i + 1, ''s >= 1 =>
+  vector 'a (''w * ''s) -> vector bool ''s -> vector bool ''i -> 'a -> bool
+let rowEq xs stride row x = let part = xs.[''i * ''s .. (''i + 1) * ''s] in part.[0] = x
+assert second : rowEq [|false;false;true;false|] [|true;true|] [|true|] true
+assert first : rowEq [|false;false;true;false|] [|true;true|] ([||] : vector bool 0) true"
+
 private def vectorCases := same ++ "
 val opposite : forall ''w 'b. Eq 'b; ''w >= 2 => vector 'b ''w -> bool
 let opposite v = if firstEq (v.[1 .. 2]) v.[0] then false else isInequal v.[1] v.[0]
@@ -202,6 +210,7 @@ private def typed (t : Surface.Target) : Bool := Id.run do
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (run t lib vectorCases).toOption == some [true, false, true, false, false, true, true] &&
+  (run t lib rowEq).toOption == some [true, false] &&
   (run t [] twins).toOption == some [false, true] &&
   (run t [] precedence).toOption == some [false, true, false, false, false] &&
   (run t [] inlineCase).toOption == some [false, true] &&

@@ -22,9 +22,13 @@ width are outside the model. `wide_frame` proves independence of other blocks.
 byte specification. The middle rounds multiply each column by the FIPS matrix
 over bytes modulo 0x11b. The last rounds omit that step. AESDEC takes the
 equivalent inverse cipher key (apply AESIMC to the corresponding encryption
-key). AESDECLAST takes the untransformed key. The inverse laws cover the two
-S-boxes and the last rounds after removing the key. No full cipher inversion,
-key expansion or security theorem is asserted.
+key). AESDECLAST takes the untransformed key. The column matrices are mutual inverses and
+distribute over key XOR. Thus `aesdec_imc` proves the equivalent inverse
+decryption round equals AESDECLAST with the original key followed by
+AESIMC. The inverse laws undo both middle and last rounds by removing
+the key, undoing mixing where applicable, then applying the opposite
+permutation and substitution. No full cipher inversion, key expansion
+or security theorem is asserted.
 
 The assist produces SubWord and RotWord(SubWord) XOR RCON for input words
 1 and 3. RotWord moves byte 1 to byte 0. RCON affects only the low byte

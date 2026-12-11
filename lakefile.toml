@@ -927,6 +927,16 @@ srcDir = "tests/formats/sqlite-tranche"
 root = "Compatibility"
 
 [[lean_exe]]
+name = "sqlite-whole-image-regression"
+srcDir = "tests/formats/sqlite-whole-image"
+root = "SqliteWholeImage"
+
+[[lean_exe]]
+name = "sqlite-reports-regression"
+srcDir = "tests/formats/sqlite-reports"
+root = "SqliteReports"
+
+[[lean_exe]]
 name = "sqlite-result-csv-regression"
 srcDir = "tests/formats/sqlite-result-csv"
 root = "SqliteResultCsv"
@@ -964,6 +974,11 @@ srcDir = "tools/sqlite-pure-leaf"
 name = "sqlite_lean"
 srcDir = "tools/sqlite-lean"
 root = "SqliteLean"
+
+[[lean_exe]]
+name = "sqlite_vacuum_lean"
+srcDir = "tools/sqlite-vacuum-lean"
+root = "SqliteVacuumLean"
 
 [[lean_exe]]
 name = "sqlite_image_lean"

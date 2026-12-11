@@ -302,6 +302,7 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Closure
 ```
 
 [closure-laws]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L633-L641
+
 ## Choice and enumeration through the source linker
 
 [Client.Enumeration](../../../Silmaril/Logic/Lem/Library/Collections/Client/Enumeration.lean)
@@ -380,3 +381,36 @@ python3 tests/lem/collection_sites.py
 
 [update]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L71-L78
 [collections-rev]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
+
+## Equality of partial maps
+
+[Client.Equality](../../../Silmaril/Logic/Lem/Library/Collections/Client/Equality.lean)
+links the [Set][set-eq] and [Map][map-eq] comparison blocks under
+`Standard.linkSources` with certified full predicate quantification.
+The original inline alternatives are present. Both targets select
+`unsafe_structural_equality`. The two comparison-parameterized
+specifications remain unavailable. The replay above checks the proof
+literal against the pinned sources with reduced imports and blank
+lines omitted.
+
+`mapScheme_eq` and `mapExport_key` identify the resolved scheme and
+canonical name. `map_applied` identifies the ordinary map body with
+the [structural equality import][basic-eq] in the same development.
+`mapEqual_iff` says that two partial maps compare equal exactly when
+all optional lookups agree. Absence differs from a stored false.
+`mapEqual_agree` permits independent dictionaries on the two
+targets. `finiteMapEqual_iff` specializes the law to Mathlib Finmap
+with decidable key equality.
+
+The unrestricted law uses full quantification over Boolean predicates.
+It gives no equality algorithm for infinite maps. This slice excludes
+the class instances, the denotation of the ordinary set comparison
+and the native equality implementations.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Equality'
+```
+
+[basic-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L60
+[map-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L26-L32
+[set-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L48-L54

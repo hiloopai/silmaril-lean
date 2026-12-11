@@ -309,11 +309,14 @@ traverses the typed linker term. For each occurrence it checks the source
 identity and the visible HOL4 scheme, including parameter order and coverage.
 Forgetting the annotations recovers the input term exactly.
 [`checkClaim`](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Source.lean)
-tracks canonical names through the linker's definitions. A client with
-additional primitives can pass its own certified identities to `lookup`.
+tracks canonical names through the definitions of any HOL build,
+including builds with declaration adapters. A client with additional
+primitives can pass its own certified identities to `lookup`.
 A missing name or wrong scheme fails at the use. `newLocal` checks freshness
 in both signatures. `Fresh.define` installs a checked body and
-`Fresh.installed_agrees` uses its equation at the instance of a later call.
+`Fresh.installed_agrees` uses its equation at the instance of a later call
+in the abstract model. Use `Fresh.installed_runtime` for the designated
+implementations of a build with adapters.
 
 [The semantic theorems](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Thms.lean)
 require standard type carriers and `Compatible` at the chosen ground
@@ -433,6 +436,47 @@ give two ways to use the declaration.
 type names, `function_models` expands a product model to satisfy every
 instance of the defining equation and all the parent pair laws together.
 
+### Using a named function and native operators in the same claim
+
+[`Basic.Lowering.checkClaim`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Defs.lean)
+accepts a HOL build and a claim. `check` also accepts open, polymorphic
+terms and a certified partial inverse of source lookup. Both reuse
+`Mapping.annotateWith`. Forgetting the selected targets recovers the
+entire input term. The checker inspects symbols, schemes and declarations
+without evaluating the source operations.
+
+| Occurrence | Target | Evidence required by `Required` |
+| --- | --- | --- |
+| Canonical structural equality | `eqT` at the operand type | `Op.structural.Realized`, available from [`Standard.Linked.structural`](../../../Silmaril/Logic/Lem/Standard/Thms.lean) for the Basic installation job and scope |
+| Anonymous intrinsic pair | Declared `pair$,` | The source data model and the ordinary coordinates at this instance. `Product.model_coordinates` witnesses the latter. |
+| Other named reference | The declared symbol from `Mapping.lookup` | `AgreesAt` at the composed arguments. [`hol4_import_iff` and `hol4_after_iff`](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Imports.lean) allow proofs about public exports and continuations. |
+
+The Basic profile rejects a conflicting route for equality. A positive
+symbol comparison must identify the intrinsic pair. Unidentified slots,
+missing declarations and wrong schemes fail at the use. This profile
+does not discover directives or inline arbitrary backend syntax.
+
+[`eval_with`](../../../Silmaril/Logic/HOL4/FromLem/Thms.lean) extends
+the existing typed translation to replacements under binders.
+[`Lowering.eval`, `value` and `claim_iff`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Thms.lean)
+require standard type carriers, matching locals for open terms and
+`OnUses (Required …)`. The three pair equations alone allow a change
+of coordinates. Transporting pair values through arbitrary functions
+requires agreement on their representation.
+
+The [continuing file](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Client.lean)
+passes `fun b -> unsafe_structural_equality (b, true) (true, true)`
+and the identity to `sameFunction`. A second claim changes the first
+tuple's second component to `false`. Only `observe$sameFunction` needs
+a route. `accepted` identifies the checker's output and
+[`emitted`](../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Examples.lean)
+identifies its intrinsic HOL4 syntax with an independent quotation.
+In the expanded standard product model the general theorem gives the
+two source results, true and false. In **any** kernel model the
+wrapper equation and three pair equations at the Boolean instance
+suffice for `kernel` and `room_iff`. Here the tuple is only observed
+by equality, so injectivity suffices.
+
 ### Two linked claims
 
 The client also compares pairs of type `(bool -> bool) * bool`. The
@@ -490,15 +534,18 @@ use fails. These tests do not assume that matching schemes or printer
 spellings imply matching implementations.
 
 ```sh
-lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Examples Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
+lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Examples \
+  Silmaril.Logic.HOL4.FromLem.Basic.Overrides.Thms
 # Optional, with HOL and LEM set to built checkouts at the cited revisions
 bash tests/hol4/basic-classes.sh
 ```
 
 The [upstream replay](../../../tests/hol4/basic-classes.sh) builds the
-original Bool and Basic_classes theories and checks both emitted
-quotations. It proves the first formula and the negation of the
-second. It checks the class and pair examples, the qualified name,
+original Bool and Basic_classes theories and checks all four emitted
+assertions. For each client it proves the first formula and the
+negation of the second. For the continuing file it also checks that
+beta reduction of the expanded equality gives the emitted term up
+to binder names. It checks the class and pair examples, the qualified name,
 scheme and operands of the generated function, and the different
 diagnostics for five undefined operations and one unavailable
 operation. The Lean certificates cover the selected declarations and

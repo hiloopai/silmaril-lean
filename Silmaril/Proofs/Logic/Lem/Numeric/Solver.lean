@@ -95,11 +95,27 @@ private theorem row_nonneg (ν : Assignment k) {cs : List (Constraint k)} (ok : 
     simp only [rows, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl <;> rw [gap_eval, bound] <;> omega
 
+/-- Factor selection needs no correctness assumption. Every proposed
+multiplier is a monomial on natural numbers and the entire premise is
+multiplied, including its constant coefficient. -/
+private theorem candidate_nonneg (ν : Assignment k) {cs : List (Constraint k)} (ok : Satisfies cs ν)
+    {mode target degree r} (h : r ∈ Residual.candidates (cs.flatMap (rows mode)) target degree) :
+    0 ≤ r.denote (ctx ν) := by
+  unfold Residual.candidates at h
+  split at h
+  · exact row_nonneg ν ok h
+  rcases List.mem_append.mp h with h | h
+  · exact row_nonneg ν ok h
+  obtain ⟨s, hs, h⟩ := List.mem_flatMap.mp h
+  obtain ⟨m, _, rfl⟩ := List.mem_map.mp h
+  rw [Poly.denote_mulMon]
+  exact Int.mul_nonneg (Int.mul_nonneg (by decide) (mon_nonneg ν m)) (row_nonneg ν ok hs)
+
 /-- Isolate the queue discipline from the arithmetic invariant. -/
-private theorem reached {rs : List Poly} {P : Residual → Prop}
-    (step : ∀ p term r q, P p → r ∈ rs → p.cancel? term r = some q → P q)
+private theorem reached {rs : List Poly} {degree : Nat} {P : Residual → Prop}
+    (step : ∀ p term r q, P p → r ∈ Residual.candidates rs term.1 degree → p.cancel? term r = some q → P q)
     {fuel seen todo v} (all : ∀ p ∈ todo, P p)
-    (h : Residual.search rs fuel seen todo = some v) : nonneg v.poly ∧ P v := by
+    (h : Residual.search rs fuel seen todo degree = some v) : nonneg v.poly ∧ P v := by
   induction fuel generalizing seen todo with
   | zero => cases todo <;> contradiction
   | succ fuel ih =>
@@ -128,9 +144,10 @@ private def Bounded (cs : List (Constraint k)) (a b : NumExpr k) (p : Residual) 
   0 < p.scale ∧ ∀ ν, Satisfies cs ν →
     p.poly.denote (ctx ν) ≤ (p.scale : Int) * ((b.eval ν : Int) - a.eval ν)
 
-private theorem cancel_bound {cs : List (Constraint k)} {a b : NumExpr k} {mode : Bool}
+private theorem cancel_bound {cs : List (Constraint k)} {a b : NumExpr k} {mode : Bool} {degree : Nat}
     (p : Residual) (term : Mon × Nat) (r : Poly) (q : Residual) (hp : Bounded cs a b p)
-    (hr : r ∈ cs.flatMap (rows mode)) (h : p.cancel? term r = some q) : Bounded cs a b q := by
+    (hr : r ∈ Residual.candidates (cs.flatMap (rows mode)) term.1 degree)
+    (h : p.cancel? term r = some q) : Bounded cs a b q := by
   unfold Residual.cancel? at h
   dsimp only at h
   generalize (-Residual.coefficient term.1 r).toNat = c at h
@@ -140,7 +157,7 @@ private theorem cancel_bound {cs : List (Constraint k)} {a b : NumExpr k} {mode 
   rename_i pos
   cases Option.some.inj h
   refine ⟨Nat.mul_pos pos hp.1, fun ν ok => ?_⟩
-  have lower := Int.mul_nonneg (Int.natCast_nonneg t) (row_nonneg ν ok hr)
+  have lower := Int.mul_nonneg (Int.natCast_nonneg t) (candidate_nonneg ν ok hr)
   have upper := Int.mul_le_mul_of_nonneg_left (hp.2 ν ok) (Int.natCast_nonneg s)
   simp only [Poly.denote_combine, Poly.denote_mulConst, Int.natCast_mul]
   change (s : Int) * p.poly.denote (ctx ν) + -(t : Int) * r.denote (ctx ν) ≤ _
@@ -152,8 +169,14 @@ theorem remainder?_sound {cs : List (Constraint k)} {a b : NumExpr k} {mode fuel
     0 < p.scale ∧ nonneg p.poly ∧ Entails cs (.le a b) := by
   have initial : Bounded cs a b ⟨gap a b, 1⟩ := by
     exact ⟨Nat.zero_lt_succ _, fun ν _ => by simp [gap_eval]⟩
+  have ran : ∃ degree, Residual.search (cs.flatMap (rows mode)) fuel [] [⟨gap a b, 1⟩] degree = some p := by
+    simp only [remainder?] at h
+    cases e : Residual.search (cs.flatMap (rows mode)) fuel [] [⟨gap a b, 1⟩] <;> simp [e] at h
+    · exact ⟨_, h.2⟩
+    · exact ⟨0, h ▸ e⟩
+  obtain ⟨_, run⟩ := ran
   obtain ⟨hn, pos, upper⟩ := reached (cancel_bound (a := a) (b := b))
-    (List.forall_mem_singleton.mpr initial) h
+    (List.forall_mem_singleton.mpr initial) run
   refine ⟨pos, hn, fun ν ok => ?_⟩
   have h := Int.le_trans (poly_nonneg ν _ hn) (upper ν ok)
   have := Int.nonneg_of_mul_nonneg_right h (by omega)
@@ -204,6 +227,15 @@ theorem width?_sound {cs : List (Constraint k)} {a b w : NumExpr k} {hint : Opti
     cases q : remainder? cs a b true <;> simp [q] at h
     rw [← h.2]
     exact h.1
+
+theorem factor?_sound {cs : List (Constraint k)} {s w q : NumExpr k}
+    (h : factor? cs s w = some q) :
+    Entails cs (.le (.lit 1) s) ∧ Entails cs (.eq (.mul s q) w) := by
+  unfold factor? at h
+  split at h <;> try contradiction
+  rename_i pos
+  obtain ⟨t, _, checked⟩ := List.exists_of_findSome?_eq_some h
+  exact ⟨sound pos, sound (Option.filter_eq_some_iff.mp checked).2⟩
 
 theorem compatible_sound {cs : List (Constraint k)} {a b : Ty n k}
     (h : compatible cs a b) (ν : Assignment k) (ok : Satisfies cs ν) :

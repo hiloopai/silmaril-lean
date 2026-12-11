@@ -323,6 +323,18 @@ private def mono : Body flags flag := .global ⟨⟨0, .bool⟩, true, Fin.elim0
 #guard (compareBodiesWith tags (bit true .bool) mono).isNone
 #guard (compareBodies (bit true .bool) (bit true .bool)).isNone
 
+private abbrev nominal {n} : Ty n := .named ⟨["M"], "t", 0, 0⟩ Fin.elim0 Fin.elim0
+private def call (s : Scheme) : Inference.Expr flags 0 := .app (.global (s := s) true) (.bool true)
+
+-- The instantiated result contains substituted empty argument vectors.
+-- Looking through a cast of the application to nominal would get stuck.
+example : (applicationTypes (n := 0) Fin.elim0 (call ⟨1, .arr (.param 0) nominal⟩)
+    (some nominal)).map Prod.fst = some .bool := by decide +kernel
+
+-- The domain and result alone cannot fix the unused type argument.
+example : applicationTypes (n := 0) Fin.elim0 (call ⟨1, .arr .bool nominal⟩)
+    (some nominal) = none := by decide +kernel
+
 -- The symbol and result type coincide, but the unused parameter can
 -- distinguish the instances in a model without parametricity.
 local instance : TypeModel := .unit

@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Shape.Result
+public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
+public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
+import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lookup
 
 /-! # Exact lookup and shadowing of source type keys -/
@@ -48,5 +50,98 @@ theorem Scope.bind_slot (s : Scope) (x : String) :
     (s.bind x).exports.schemeSlot (s.key x) = some (s.promisedKey x) ∧
     (s.bind x).visible.schemeSlot (s.key x) = some (s.promisedKey x) := by
   simp [bind, publish, Namespace.overlay, Namespace.schemeSlot, Namespace.symbols]
+
+/-- An ordinary val job freezes a key justified by the original signature
+in the scope accepted by the corresponding type rule. -/
+theorem Action.promised_shape {t s out x ascii src b}
+    (h : Action t s (.spec x ascii src) out []) (hk : out.promisedKey x.val = some b) :
+    ∃ env sig, (env = s.visible ∨ env = .mk [] [] []) ∧ SpecifiesIn env src sig ∧
+      ∃ key : Shape.Scheme sig.scheme, Shape.TypeOf env sig.params src.body.val key.val ∧ b = ⟨sig.scheme, key⟩ :=
+  Shape.Proofs.promised h hk
+
+variable {w : World} {ns : Namespace} {ps ls : List String} {ctx : Ctx ps.length ls.length}
+  {δ : Shape.Locals ctx} {k : Ty ps.length}
+
+/-- Independently of any successful search, the grouped annotation
+lowers to a derivation of its ordinary type. -/
+theorem Shape.TypeOf.lowers {t} (h : Shape.TypeOf ns ps t k) :
+    TypeIn ns ps t (TupleShape.lower k) :=
+  Shape.Proofs.lower h
+
+theorem Shape.TypeOf.tuple_iff {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
+    Shape.TypeOf ns ps (.tuple ts) k ↔
+      2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
+        k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, Shape.TypeOf ns ps (ts.get i).val (ks i) :=
+  Shape.Proofs.annotation_tuple amb
+
+theorem Shape.Grouping.tuple_iff {es : List Surface.Expr} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.tuple es) k ↔
+      2 ≤ es.length ∧ ∃ ks : Fin es.length → Ty ps.length,
+        k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, Shape.Grouping w ns ps ls ctx δ (es.get i).val (ks i) :=
+  Shape.Proofs.expression_tuple amb
+
+/-- Even a qualified reference cannot borrow an imported key through
+a local binder with the same spelling. -/
+theorem Shape.Grouping.local_iff {p : Surface.Path} {i : Fin ls.length}
+    (shadow : ls.finIdxOf? p.root.val = some i) (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
+      p.rest = [] ∧ ∃ x, δ i = some x ∧ k = x.val :=
+  Shape.Proofs.local_key shadow amb
+
+theorem Shape.Grouping.global_iff {p : Surface.Path}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
+      ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+        Shape.originalScheme ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
+  Shape.Proofs.global_key free amb
+
+/-- The same substitution explains the source grouping and the entire Core instance. -/
+theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
+    (h : Shape.Of w ns ps ls ctx δ (.ident p) x) :
+    ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
+      Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
+      x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
+  Shape.Proofs.global_instance free amb h
+
+theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
+  Shape.Proofs.forward_self
+
+/-- A callback that pushes one new binder contributes no key for it,
+even when both the spelling and the carrier match a prior binder. -/
+theorem Shape.Locals.forward_push (x : String) (a : Ty ps.length) :
+    δ.forward (ls := ls) (x :: ls) (ctx.push a) = δ.push a none :=
+  Shape.Proofs.forward_push x a
+
+/-- An ordinary answer, including a diagnostic, keeps priority over a
+later component's keyed answer. -/
+theorem Hooks.runExpression_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (hd : w.types = D)
+    (go : Recur w ns ps) (e : Surface.Expr) (hint : Option (Ty ps.length)) :
+    (a.orElse b).runExpression w hr hd ns ps go ls ctx δ e hint =
+      (a.runExpression w hr hd ns ps go ls ctx δ e hint <|> b.runExpression w hr hd ns ps go ls ctx δ e hint) :=
+  Shape.Proofs.priority _ _ _ _
+
+/-- An annotation cannot establish an ambiguous key by itself. -/
+theorem Shape.Grouping.typed_iff {e t} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.typed e t) k ↔
+      Shape.TypeOf ns ps t.val k ∧ Shape.Grouping w ns ps ls ctx δ e.val k :=
+  Shape.Proofs.typed amb
+
+theorem Shape.Grouping.list_iff {e es} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls ctx δ (.list (e :: es)) (.list k) ↔
+      Shape.Grouping w ns ps ls ctx δ e.val k ∧ ∀ i, Shape.Grouping w ns ps ls ctx δ (es.get i).val k :=
+  Shape.Proofs.list amb
+
+theorem Hooks.runGroup_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (hd : w.types = D)
+    (go : RecurKeys w ns ps) (e : Surface.Expr) (hint group : Option (Ty ps.length)) :
+    (a.orElse b).runGroup w hr hd ns ps go ls ctx δ e hint group =
+      (a.runGroup w hr hd ns ps go ls ctx δ e hint group <|> b.runGroup w hr hd ns ps go ls ctx δ e hint group) :=
+  Shape.Proofs.groupPriority _ _ _ _ _ _
+
+theorem Hooks.runInstallKeys_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (hd : w.types = D)
+    (s : Scope) (d : Surface.Decl) (p : Publication) (go : (ps : List String) → RecurKeys w s.visible ps) :
+    (a.orElse b).runInstallKeys w hr hd s d p go =
+      (a.runInstallKeys w hr hd s d p go <|> b.runInstallKeys w hr hd s d p go) :=
+  Shape.Proofs.installPriority _ _ _ _ _ _ _
 
 end Silmaril.Logic.Lem.Elaboration

@@ -22,17 +22,25 @@ def serialCode : Value → Nat
   | .text value => 13 + 2 * value.utf8ByteSize
   | .blob value => 12 + 2 * value.length
 
-/-- Encode a record entirely local to one 512-byte table leaf. The size
-guard precedes copying text/blob payloads. The header length includes its
-own varint, which takes at most two bytes at this page size. -/
-def local? (values : List Value) : Option (List UInt8) := do
-  let limit := File.Write.pageSize - 35
+def headerSizeAux (fuel serialsLength guess : Nat) : Nat :=
+  match fuel with
+  | 0 => guess
+  | fuel + 1 =>
+      let next := serialsLength + (Varint.encode (UInt64.ofNat guess)).length
+      if next == guess then guess else headerSizeAux fuel serialsLength next
+
+def headerSize (serialsLength : Nat) : Nat :=
+  headerSizeAux 10 serialsLength (serialsLength + 1)
+
+/-- Encode a record that must fit within `limit` local payload bytes. The size
+guard precedes copying text/blob payloads. -/
+def localWithLimit? (limit : Nat) (values : List Value) : Option (List UInt8) := do
   guard (values.length < limit)
   let codes := values.map serialCode
   let widths := codes.map fun code => (serialType code).width
   guard (widths.sum ≤ limit)
   let serials := codes.flatMap fun code => (Varint.encode (UInt64.ofNat code)).toList
-  let size := serials.length + (if serials.length < 127 then 1 else 2)
+  let size := headerSize serials.length
   guard (size + widths.sum ≤ limit)
   let body := (values.zip widths).flatMap fun (value, width) =>
     match value with
@@ -42,6 +50,10 @@ def local? (values : List Value) : Option (List UInt8) := do
     | .text s => s.toUTF8.data.toList
     | .blob b => b.toList
   return (Varint.encode (UInt64.ofNat size)).toList ++ serials ++ body
+
+/-- Encode a record entirely local to one 512-byte table leaf. -/
+def local? (values : List Value) : Option (List UInt8) :=
+  localWithLimit? (File.Write.pageSize - 35) values
 
 /-- The INTEGER PRIMARY KEY alias is serialized as NULL. The amount always
 uses serial type 6, an eight-byte signed big-endian integer. -/

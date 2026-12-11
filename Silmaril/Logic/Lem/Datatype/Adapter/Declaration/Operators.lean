@@ -21,9 +21,18 @@ def familyNames : FamilyTable (named G) :=
   publishKeys ks fun k => (G.constructor? k).map fun id =>
     (G.ctorFamily id.1 id.2).map (keyed G k)
 
+/-- The key is part of a published constructor's identity. -/
+def namedSymbolEq : (named G).SymbolEq :=
+  .ofDecidable (fun s => (inferInstance : DecidableEq (Key × G.Sym s)))
+
+theorem namedSymbolEq_iff (s : Scheme) (x y : (named G).Const s) :
+    (namedSymbolEq G s x y).isSome ↔ x = y :=
+  Fragment.SymbolEq.ofDecidable_iff _ s x y
+
 def primitives (w : World) (fresh : ∀ k ∈ ks, (w.lookup k).isNone)
     (h : G.Realizes w.types) (sized : List Key := []) : Primitives w where
   frag := named G
+  symbolEq := namedSymbolEq G
   names := names ks G
   families := familyNames sized G
   fresh k _ hz := by simp [names] at hz; exact Option.isNone_iff_eq_none.mp (fresh k hz.1)

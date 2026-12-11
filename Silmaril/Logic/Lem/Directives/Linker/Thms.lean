@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 public import Silmaril.Logic.Lem.Directives.Linker.Defs
 public import Silmaril.Logic.Lem.Directives.Linker.Presentation
+public import Silmaril.Logic.Lem.Directives.Linker.Use
 public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.ToHOL.Defs
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Comparison
@@ -10,6 +11,7 @@ import Silmaril.Proofs.Logic.Lem.Directives.Linker.Transport
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Source
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Publication
 import Silmaril.Proofs.Logic.Lem.Directives.Linker.Ordinary
+import Silmaril.Proofs.Logic.Lem.Directives.Linker.Use
 
 /-! # Directive correctness at the declaration site and after further linking -/
 
@@ -170,6 +172,21 @@ theorem Same.map {n d : Nat} {Γ : Ctx n d} {a : Ty n} {b c : Term w.frag Γ a}
 
 variable {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {e : Surface.ExprNode} {a : Ty ps.length} {b : Term w.frame.frag Γ a}
+
+/-- The entire resolved application, including hidden type instances,
+must have a unique elaboration consistent with the expected result. -/
+theorem applicationTypes_iff {F : Fragment} {n d} {ctx : Ctx n d} {u : Inference.Expr F d}
+    {hint dom cod} :
+    applicationTypes ctx u hint = some (dom, cod) ↔ DeterminedApplication ctx u hint dom cod :=
+  Proofs.applicationTypes_iff
+
+/-- Both children resolve at this scope. The hint uniquely types the
+ordinary application before either child is checked for expansion. -/
+theorem arrowHint_sound {f x : Surface.Expr} {hint dom cod}
+    (h : arrowHint w ns ps ls Γ f x hint = some (dom, cod)) :
+    ∃ u v, Resolved (ordinaryWorld w) ns ls f.val u ∧ Resolved (ordinaryWorld w) ns ls x.val v ∧
+      DeterminedApplication Γ (.app u v) hint dom cod :=
+  Proofs.arrowHint_sound h
 
 /-- The same source expression has an adapter-free derivation at the
 same type and with the same value in every local environment. There is

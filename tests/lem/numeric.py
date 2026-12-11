@@ -18,7 +18,7 @@ meta import Silmaril.Logic.Lem.Numeric.Adapter.Tests
 import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 meta import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 open Silmaril.Logic.Lem.Numeric.Adapter
-#eval IO.println (Lean.toJson (Tests.referenceCases ++ Standard.Tests.referenceCases)).compress
+#eval IO.println (Lean.toJson (Tests.referenceCases ++ Standard.Tests.referenceCases, Standard.Tests.productCases)).compress
 """
 
 CLASSES = r"""
@@ -40,14 +40,15 @@ open Silmaril.Logic.Lem Numeric.Adapter.Constrained
   for target in [Surface.Target.hol, .isabelle] do
     let .ok seed := Standard.linkSources target ss
       | throw (IO.userError s!"could not link the equality declarations for {repr target}")
-    for (name, text, _, expected) in Tests.comparisons do
+    let clients := Tests.comparisons.map fun (name, text, _, expected) => (name, text, expected)
+    for (name, text, expected) in ("rowEq", Tests.rowEq, some [true, false]) :: clients do
       let client := [("client.lem", text)]
       let batch := Integration.run target (client ++ ss)
       let later := (Standard.linkAfter seed client).map fun d => d.development.claims.map Elaboration.Claim.run
       let values := expected.map (List.replicate 22 true ++ ·)
       unless batch.toOption == values && later.toOption == values do
         throw (IO.userError s!"unexpected {repr target} results for {name}: {repr batch}, {repr later}")
-  IO.println (Lean.toJson (Tests.extracts, Tests.comparisons)).compress
+  IO.println (Lean.toJson (Tests.extracts, Tests.comparisons, Tests.rowEq)).compress
 """
 
 PROBE = """
@@ -61,10 +62,19 @@ let () =
 """
 
 
+def check_product(name, text, work, translate):
+    # The pinned normalizer aborts on a product of variables before a typing decision.
+    (work / "demo.lem").write_text(text, encoding="utf-8")
+    result = translate("-ident")
+    if (result.returncode != 2 or 'types.ml", line 1163' not in result.stderr
+            or "Assertion failed" not in result.stderr):
+        raise SystemExit(f"{name} unexpected nonlinear Lem result\n{result.stderr}")
+
+
 def check_classes(src, work, translate):
     module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
     run("lake", "build", "--wfail", module + ".Tests", module + ".Integration")
-    extracts, cases = json.loads(
+    extracts, (cases, row_eq) = json.loads(
         run("lake", "env", "lean", "--stdin", input=CLASSES.encode(),
             env=dict(os.environ, LEMLIB=str(src / "library")))
     )
@@ -83,7 +93,9 @@ def check_classes(src, work, translate):
             differences.add(name)
     if differences != {"weakIndex", "sliceCall"}:
         raise SystemExit(f"unexpected class acceptance differences {sorted(differences)}")
-    print(f"{len(cases)} class clients, {len(differences)} expected differences, "
+    check_product("rowEq", row_eq, work, translate)
+    print(f"{len(cases)} class comparisons, {len(differences)} expected differences, "
+          "rowEq checked separately (pinned normalization abort), "
           "22 Bool assertions on both targets with Standard.linkSources and linkAfter")
 
 
@@ -92,7 +104,7 @@ def check(work, remote):
     run("make", "bin/lem", cwd=src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Tests",
         "+Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests")
-    cases = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
+    cases, products = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     original = (src / "tests/ident_backend/basic_type.lem").read_text().splitlines()
     differences = set()
 
@@ -127,6 +139,13 @@ def check(work, remote):
     if differences != {"atEnd", "nth", "cut", "pick", "test19", "annotated",
                         "sumIndex", "sumSlice", "sumCall", "scaledIndex"}:
         raise SystemExit(f"unexpected acceptance differences {sorted(differences)}")
+
+    accepted = 0
+    for name, (text, embedded) in products:
+        check_product(name, text, work, translate)
+        accepted += embedded
+    print(f"{len(products)} product cases abort in pinned normalization, "
+          f"Standard accepts {accepted} and rejects {len(products) - accepted}")
 
     lib = src / "ocaml-lib"
     (lib / "probe.ml").write_text(PROBE, encoding="utf-8")

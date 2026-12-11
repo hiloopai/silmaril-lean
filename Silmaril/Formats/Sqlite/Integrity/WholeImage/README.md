@@ -1,0 +1,173 @@
+# Whole-image SQLite integrity adapter
+
+This is an opt-in API over the shared b-tree, overflow, freelist and
+pointer-map readers. It has two admission stages. Existing integrity and
+VACUUM entry points are unchanged.
+
+## Calling the adapter
+
+Names below are relative to `Silmaril.Formats.Sqlite.Integrity.WholeImage`.
+See [physical admission](Defs.lean), [logical reports](Report.lean) and
+[theorems](Thms.lean).
+
+| Entry point | Success |
+|---|---|
+| `checkOwnership free trees chains edges` | For a mixed traversal, `.ok ()` establishes exact ownership relative to the supplied claims and pointer-map agreement when applicable. The caller must obtain all roots, forward edges and chains from the same image. |
+| `read file limits` | Returns a `Snapshot file limits`. This path derives roots from the schema and collects all claims and links using the shared reader. It makes no logical index claim. |
+| `inspect schema snapshot` | Reuses the snapshot's assemblies and returns a `Checked` value with a complete trace and checked table predicates. A successful inspection can contain violations. |
+| `scan schema file limits` | Composes `read` and `inspect`. |
+| `run schema file profile budget limits` | Returns `Except Stop Report.View`. **Only** `.ok ⟨[], 0⟩` passes. Use `.full .unlimited` for the complete full view, or `.quick` / `.full` with `.limited n`. The default budget is 100. |
+
+These requests cover the whole main image. For partial requests and token
+handling see the original [report API](../Report/README.md). The new path
+does not replace its verdicts or its support predicate. Callers wanting
+several observations can call `scan` once and use `Report.observe` on
+`Checked.trace`. The limit changes the number of visible issues, with
+zero selecting the default. It does not change the work done on the image.
+
+## Evidence and trust boundary
+
+The caller supplies an immutable snapshot free of hot journals, WAL effects
+and concurrent modifications. `headerOk` requires rollback format, schema
+format 4, UTF-8 and an authoritative page count matching the physical extent.
+Reserved tails must be zero. Empty uninitialized databases, legacy headers
+and unknown codec metadata are outside this profile.
+
+1. `Freelist.admitBytes` retains the parsed image and freelist. The page-1
+   table supplies every catalog row in order. Physical admission requires
+   rooted table/index rows. Automatic index rows may have NULL SQL.
+   Rootless objects and virtual tables without storage are excluded.
+2. Every `ReadTree` records a successful `BTree.Wire.Tree.assembleImage`
+   call on that image and root. `layoutOk` checks that the claim names
+   the same root as the assembly. It also checks uniform leaf depth,
+   the number of projected entries, pointer/content boundaries and the
+   existing `BTree.Rowid.checkSpace` check on each usable page. Table
+   separators participate in `Tree.Entry.Step` but contribute no rows.
+   `Forest.complete` and `Forest.roots` tie the objects to all decoded
+   schema cells and their root numbers.
+3. Each assembly supplies tree and overflow claims. Immediate child edges
+   come from `PageEvidence.children`, including the rightmost child.
+   Ordinary images require `Ownership.classify = .owned`. Auto-vacuum
+   images require [PointerMap.checkClaims](../PointerMap/README.md) to
+   succeed. Its classifier gate, largest-root check and entry checks remain
+   intact. In particular, a missing parent cannot be filled in by reading
+   the pointer map itself.
+4. Logical admission requires a trusted `Report.Schema` interpretation,
+   column names and CHECK semantics. Unknown declarations must return
+   `none`. The existing catalog coherence and row support checks apply.
+   The row adapter uses logical cells whose offsets and sizes are unused.
+   Physical spans stay in the assembly. Index records are decoded in
+   traversal order, including those stored in interior pages.
+
+`Snapshot.parsed`, `Snapshot.owned` and `Snapshot.mapped` establish
+image identity, the exact partition and conditional pointer-map agreement.
+`Snapshot.catalog_root_mapped` ties each decoded catalog row on an admitted
+auto-vacuum image to a root greater than 1 with stored entry `(.root, 0)`.
+These statements and assembly provenance are relative to the shared
+executable readers. They do not independently verify the readers' byte
+semantics, the meaning of DDL or the safety of writing an output image.
+
+The logical stage admits at most three user tables and explicit ascending
+integer/NULL keys with integer rowid suffixes. Index order is a shared
+admission condition. `index_projection` and `index_records` give the
+position-by-position key projection and length. `Quick` requires row
+constraints and equal counts. `Full` adds `Corresponds` for every index,
+including strict order, multiset equality with expected entries and UNIQUE
+on NULL-free keys. A runtime audit requires each mode's empty trace to
+agree with its independent predicate. Disagreement returns a stop.
+
+WITHOUT ROWID, automatic indexes, partial or expression indexes,
+collations, text and real keys, STRICT typing and general DDL are outside
+logical admission. A storage-only snapshot may still be available.
+Foreign keys remain a separate check.
+
+## Reports and limits
+
+`pass_iff` requires a successful scan and the chosen logical predicate.
+`full_implies_quick` works across budgets. `recover` reconstructs every
+mode and budget from unlimited full, including stops. `recap` applies only
+within a profile and orders effective limits. Quick projection precedes
+truncation. See the [counterexamples](../Report/Thms.lean) to reversing
+those operations.
+
+`read_stop` propagates every physical refusal through every observation.
+`Stop.tree root (.limit why)` preserves per-tree page, depth, payload and
+overflow limits separately from structural errors. Ownership conflicts and
+pointer-map discrepancies are typed stops without SQL success rows. This
+path does not format physical errors as SQLite rows.
+
+For each root the [shared assembler](../../BTree/Wire/Tree/Defs.lean)
+consumes a finite cell list in `readCells` and a finite sibling list in
+`buildAll`. Every descent from `build` increases the depth, bounded by
+`maxDepth`. A successful page claim adds a fresh page to the visited
+list, bounded by `maxPages`. Page 1 yields a finite list of catalog rows,
+so only finitely many roots are attempted. This is an operational
+termination argument. The shared recursion uses Lean's `partial` and
+reader termination remains outside the kernel proofs. The adapter
+bounds its own height check by 20 and uses finite lists for all logical
+work. Unlimited removes only the diagnostic cap. Materialization, list
+search, order checks and the independent audit can require quadratic
+work. Per-tree limits do not bound aggregate memory or elapsed time.
+
+## Reproduction
+
+```sh
+lake build --wfail +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms sqlite-whole-image-regression
+python3 -I tests/formats/sqlite-whole-image/check.py
+make check CHECK_TARGETS='sqlite-whole-image-regression +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.PointerMap.Checks sqlite_vacuum_lean'
+```
+
+The [test driver](../../../../../tests/formats/sqlite-whole-image/SqliteWholeImage.lean)
+uses an exact DDL whitelist. The [suite](../../../../../tests/formats/sqlite-whole-image/check.py)
+checks [snapshot hashes](../../../../../tests/formats/sqlite-whole-image/fixtures.sha256),
+the vendored shell and library hashes and the
+[SQLite 3.54.1 source ID](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76).
+Fresh writable connections to disposable copies retain CHECK constraints.
+Ordered SQL strings and row boundaries are compared without normalization.
+The largest signed SQLite limit stands in for unlimited only on these
+fixtures with smaller known totals. Totals and truncation flags are
+additional Lean metadata.
+
+Coverage includes interior index entries, 110 spilled integer keys across
+two pointer maps, table overflow and freelists, 512-byte pages with a
+32-byte reserve, 65536-byte pages, count and membership errors, repeated
+UNIQUE keys, nullable keys and a mixed CHECK/index failure. Separate
+controls exercise storage-only admission, wrong index order, shared roots
+and resource refusal. This is finite differential evidence. It makes no
+universal SQLite parity claim.
+
+## A leading view can suppress a root diagnostic
+
+The suite also checks 18 disposable FULL and INCREMENTAL auto-vacuum
+images. Each layout has a clean copy, a copy marking index root 4 free
+and a copy giving its rightmost child the wrong parent. The child
+number comes from the shared assembly's forward edges.
+
+The harness reads the main `IntegrityCk` root vector from `EXPLAIN` for
+both unqualified pragmas. These are the measured SQLite 3.54.1 results
+for both auto-vacuum modes, with no argument and at limits 0, 1, 2
+and 2147483647. Each diagnostic is a single SQL row with the database
+heading and a newline. The suite checks the entire string.
+
+| Main root vector | Root mismatch | Child mismatch |
+|---|---|---|
+| `[6,5,3,4,1]` | Root diagnostic | Right-child diagnostic |
+| `[6,5,0,3,4,1]` | Root diagnostic | Right-child diagnostic |
+| `[0,6,5,3,4,1]` | `ok` | Right-child diagnostic |
+
+The [pragma generator](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L147074)
+includes the view's zero root. The [opcode](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L103738)
+passes the vector after its count word. The [b-tree checker](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L83953)
+treats a leading zero as a partial request, skipping
+[root map checks](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L84030).
+The [right-child check](../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L83728)
+still runs. Increasing the diagnostic limit cannot restore a skipped check.
+
+With the live roots supplied explicitly to `checkOwnership`, all six
+clean controls succeed and all twelve mismatches return the expected
+typed entry error. This test call cannot produce a `Snapshot`. The
+production `run` returns `.error .catalog` on every image with a view,
+including the clean ones. Without a view it passes the clean images
+and returns the typed map errors on the others. Any future support for
+rootless declarations must preserve all live-root obligations separately
+from SQLite's ordered root vector and diagnostic behavior.

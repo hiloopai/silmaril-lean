@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Numeric.Thms
 public import Silmaril.Logic.Lem.Numeric.Solver.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Solver
 
-/-! # Polynomial entailment and checked solution of a slice width -/
+/-! # Polynomial entailment and checked inference of widths and factors -/
 
 public section
 namespace Silmaril.Logic.Lem.Numeric.Solver
@@ -48,5 +48,26 @@ theorem width?_unique {a b w : NumExpr k} {hint : Option (NumExpr k)}
     a.eval ν + v = b.eval ν ↔ v = w.eval ν := by
   have e : a.eval ν + w.eval ν = b.eval ν := width?_sound h ν ok
   omega
+
+theorem factor?_sound {s w q : NumExpr k} (h : factor? cs s w = some q) :
+    Entails cs (.le (.lit 1) s) ∧ Entails cs (.eq (.mul s q) w) :=
+  Proofs.factor?_sound h
+
+/-- Even a count supplied outside the expression language must agree. -/
+theorem factor?_unique {s w q : NumExpr k} (h : factor? cs s w = some q)
+    (ν : Assignment k) (ok : Satisfies cs ν) (v : Nat) :
+    s.eval ν * v = w.eval ν ↔ v = q.eval ν := by
+  have pos : 0 < s.eval ν := (factor?_sound h).1 ν ok
+  have eq : s.eval ν * q.eval ν = w.eval ν := (factor?_sound h).2 ν ok
+  exact ⟨fun hv => Nat.mul_left_cancel pos (hv.trans eq.symm), fun hv => hv.symm ▸ eq⟩
+
+/-- One admitted assignment with a zero stride or an inexact product
+prevents inferring a count by division in the entire scope. -/
+theorem factor?_none {s w : NumExpr k} (ν : Assignment k) (ok : Satisfies cs ν)
+    (bad : s.eval ν = 0 ∨ ¬ s.eval ν ∣ w.eval ν) : factor? cs s w = none := by
+  cases h : factor? cs s w with
+  | none => rfl
+  | some q => exact (bad.elim (Nat.ne_of_gt ((factor?_sound h).1 ν ok))
+      (fun e => e ⟨q.eval ν, ((factor?_sound h).2 ν ok).symm⟩)).elim
 
 end Silmaril.Logic.Lem.Numeric.Solver

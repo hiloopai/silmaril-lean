@@ -72,10 +72,10 @@ open Core
 variable {w v : World} {ns : Namespace} {ls : List String} {src : Surface.ExprNode}
   {u : Inference.Expr w.frag ls.length}
 
-theorem map_expr {S T : Lem.Development.Signature} (i : Lem.Development.Embedding S T)
-    {e} (h : Resolved S.world ns ls src e) : Resolved T.world ns ls src (e.map i.hom) := by
-  have data (s) (c) : i.hom s (S.world.data s c) = T.world.data s c := congrFun (congrFun i.data s) c
-  have lists (s) (c) : i.hom s (S.world.lists s c) = T.world.lists s c := congrFun (congrFun i.lists s) c
+theorem resolve_scope (i : ScopeMap w v)
+    {e} (h : Resolved w ns ls src e) : Resolved v ns ls src (e.map i.hom) := by
+  have data (s) (c) : i.hom s (w.data s c) = v.data s c := congrFun (congrFun i.data s) c
+  have lists (s) (c) : i.hom s (w.lists s c) = v.lists s c := congrFun (congrFun i.lists s) c
   induction h with
   | var p q => exact .var p q
   | global c p k eq => exact .global _ p k (i.names _ _ eq)
@@ -103,6 +103,10 @@ theorem map_expr {S T : Lem.Development.Signature} (i : Lem.Development.Embeddin
     simp only [Inference.Expr.map]; rw [lists _ Lists.Sym.cons]
     exact .list hh ht
 
+theorem map_expr {S T : Lem.Development.Signature} (i : Lem.Development.Embedding S T)
+    {e} (h : Resolved S.world ns ls src e) : Resolved T.world ns ls src (e.map i.hom) :=
+  resolve_scope (.ofEmbedding i) h
+
 theorem resolve_map (i : Extension w v) (h : Resolved w ns ls src u) :
     Resolved v ns ls src (u.map i.hom) := by
   rw [← Lem.Development.inclusion_hom Lem.Development.pinned i (Lem.Development.fixed w)]
@@ -120,18 +124,27 @@ theorem check_extension (i : Extension w v) (h : Resolved w ns ls src u)
 
 variable {t : ClosedBool w.frag} {z : Inference.Expr w.frag 0}
 
-theorem claim_term (i : Extension w v) (c : Claim v)
+theorem scope_term (i : ScopeMap w v) (c : Claim v)
     (h : Resolved w c.scope [] c.source.val z)
     (ok : Inference.check Fin.elim0 z .bool = some t)
     (ordinary : Ordinary c) :
     c.term = t.map i.hom := by
-  have moved := resolve_map i h
+  have moved := resolve_scope i h
   have check := Inference.Proofs.Isolation.check_map i.hom ok
   refine ((Resolved.check_iff_unique (ps := []) moved (t.map i.hom)).mp check c.term).mp ?_
   rcases ordinary with stock | admitted
   · rw [((moved.lowers_iff stock).mp c.lowers).2]
     exact moved
   · exact admitted
+
+theorem claim_term (i : Extension w v) (c : Claim v)
+    (h : Resolved w c.scope [] c.source.val z)
+    (ok : Inference.check Fin.elim0 z .bool = some t)
+    (ordinary : Ordinary c) :
+    c.term = t.map i.hom := by
+  rw [← Lem.Development.inclusion_hom Lem.Development.pinned i (Lem.Development.fixed w)]
+  exact scope_term (.ofEmbedding (Lem.Development.inclusion Lem.Development.pinned i
+    (Lem.Development.fixed w))) c h ok ordinary
 
 theorem claim_run (i : Extension w v) (c : Claim v)
     (h : Resolved w c.scope [] c.source.val z)
@@ -184,13 +197,23 @@ private theorem claim_mem (h : Shallow.NamedClaim b k) :
   rw [b.obligations_eq] at hc
   simpa [Claim.job, h.key_eq] using (List.mem_filter.mp hc).1
 
+theorem unique_of_single {jobs : List Job} {k} {j} (one : claimJobs jobs k = [j]) : UniqueJob jobs k := by
+  have onlyKey {ns kind e} (h : Job.claim k ns kind e ∈ jobs) : Job.claim k ns kind e = j := by
+    have mem : Job.claim k ns kind e ∈ claimJobs jobs k := List.mem_filter.mpr ⟨h, by simp⟩
+    simpa only [one, List.mem_singleton] using mem
+  exact fun _ _ _ _ _ _ h h' => (onlyKey h).trans (onlyKey h').symm
+
+theorem named_job_eq (perm : b.files.jobs.Perm c.files.jobs) (un : UniqueJob b.files.jobs k)
+    (h : Shallow.NamedClaim b k) (g : Shallow.NamedClaim c k) : h.claim.job = g.claim.job := by
+  have same := un _ _ _ _ _ _ (claim_mem h) (perm.mem_iff.mpr (claim_mem g))
+  simpa only [Claim.job, h.key_eq, g.key_eq] using same
+
 theorem named_run (i : Extension v b.world) (j : Extension v c.world)
     (perm : b.files.jobs.Perm c.files.jobs) (un : UniqueJob b.files.jobs k)
     (h : Shallow.NamedClaim b k) (g : Shallow.NamedClaim c k)
     (det : Determined v h.claim.job) (p : Ordinary h.claim) (q : Ordinary g.claim) :
     h.claim.run = g.claim.run := by
-  have same := un _ _ _ _ _ _ (claim_mem h) (perm.mem_iff.mpr (claim_mem g))
-  have jobs : h.claim.job = g.claim.job := by simpa only [Claim.job, h.key_eq, g.key_eq] using same
+  have jobs := named_job_eq perm un h g
   obtain ⟨_, _, e, d⟩ := det
   exact claim_same i j h.claim g.claim jobs e d p q
 

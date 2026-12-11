@@ -5,7 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Classes.Adapter.Coverage
 public import Silmaril.Logic.Lem.Datatype.Adapter.Thms
 public import Silmaril.Logic.Lem.Development.Continuation.Thms
-public import Silmaril.Logic.Lem.Directives.Linker.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Thms
 public import Silmaril.Logic.Lem.Library.Adapter.Thms
 public import Silmaril.Logic.Lem.Library.Basic.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
@@ -45,6 +45,9 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
   | .relations .. => Indreln.Source.Adapter.Justified t w s d p v
   | .value (.plain ..) => p.families ≠ [] →
       Numeric.Adapter.Declaration t a.types w s d.val p v ∨ Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v
+  | .value (.inline ..) => OrdinaryInline s d.val p → match cs with
+    | none => Directives.Linker.Fallback.Defers t w s d.val p v
+    | some xs => Directives.Linker.Installs t w s d p v xs
   | .value (.recursive ..) => match cs with
     | none => (Recursion.Source.policy t).declaration w s d p v
     | some xs => (Recursion.Source.policy t).declarationStep w s d p v xs
@@ -71,9 +74,11 @@ private theorem lib (h : (Library.Adapter.rules t a.types).declaration w s d p v
         intro _ _
         rw [specRule, (areaAt (s := s) key).trans (symbolArea _)]
         exact .inl orig
-    | boolean eq _ _ _ _ =>
+    | boolean eq key _ _ _ =>
+      have path := congrArg List.dropLast key
+      simp [Scope.key, Library.Boolean.Op.key] at path
       unfold Library.Boolean.binding? at eq
-      split at eq <;> simp_all [owner, Library.Adapter.Symbol.publication]
+      split at eq <;> simp_all [owner, OrdinaryInline, Library.Adapter.Symbol.publication]
 
 private theorem recurs (h : (Recursion.Source.policy t).declaration w s d p v) : owner a w s d p v none := by
   cases d
@@ -98,10 +103,10 @@ private theorem classes (h : Classes.Adapter.DeclarationRule t w s d p v) : owne
     | specification _ _ _ _ eq => simp [owner, eq, Classes.Adapter.signatureNames]
     | replacement _ _ _ _ _ eq _ _ _ _ =>
       unfold Classes.Adapter.replacement at eq
-      split at eq <;> simp_all [owner]
+      split at eq <;> simp_all [owner, OrdinaryInline, Classes.Adapter.replacement]
     | value _ _ _ eq _ _ =>
       unfold Classes.Adapter.binding at eq
-      split at eq <;> simp_all [owner, Classes.Adapter.definitionNames]
+      split at eq <;> simp_all [owner, OrdinaryInline, Classes.Adapter.definitionNames]
 
 private theorem mixed {cs} (h : Classes.Adapter.StepRule w s d p v cs) :
     owner a w s d p v (some cs) := by
@@ -115,10 +120,10 @@ private theorem mixed {cs} (h : Classes.Adapter.StepRule w s d p v cs) :
       cases dest with
       | replacement _ _ _ _ eq _ _ =>
         unfold Classes.Adapter.replacement at eq
-        split at eq <;> simp_all [owner]
+        split at eq <;> simp_all [owner, OrdinaryInline, Classes.Adapter.replacement]
       | value _ _ _ _ eq _ _ =>
         unfold Classes.Adapter.binding at eq
-        split at eq <;> simp_all [owner, Classes.Adapter.definitionNames]
+        split at eq <;> simp_all [owner, OrdinaryInline, Classes.Adapter.definitionNames]
 
 private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
     (temp : ∀ k x n e, cmd = .template k x n e →
@@ -139,7 +144,15 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
       · contradiction
       · exact ⟨rfl, checked⟩
     case aliasDefinition => exact fun ne => (ne rfl).elim
-    case binding => cases ‹Directives.Linker.BindingAt ..› <;> trivial
+    case binding =>
+      cases ‹Directives.Linker.BindingAt ..› with
+      | transform => trivial
+      | inline =>
+        intro _
+        have checked := temp _ _ _ _ rfl
+        cases cs
+        · contradiction
+        · exact checked
 
 private theorem template {cs} (h : Directives.Linker.Installs t w s d p v cs) :
     owner a w s d p v (some cs) := by
@@ -172,7 +185,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     Numeric.Adapter.Constrained.Declaration t a.types w s d.val p v) ∨
     a.sourceRules.declaration w s d p v at h
   rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
-  rcases h with ((arith | (absent | missing) | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
+  rcases h with ((arith | (wait | absent | missing) | ((sites | basic | structural) | word) | coll) | qualified) | ((l | ls | r) | ((((dt | n) | pat) | sug) | cls)) | (rel | ((ord | dir) | (tok | comb)))
   · have orig := arith
     cases d; cases arith with
     | symbol spec _ _ =>
@@ -183,6 +196,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact .inr orig
     | opaqueType _ name => exact (List.not_mem_nil name).elim
     | imports => trivial
+  · have orig := wait
+    cases d; cases wait; exact fun _ => orig
   · have orig := absent.1
     cases d; cases absent.1 with
     | spec => exact fun ne => (ne rfl).elim
@@ -425,6 +440,73 @@ public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
   cases cs with
   | none => exact rule.elim (fun h => (h.1 certified).elim) (fun h => (defined h.2.1).elim)
   | some children => exact Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
+
+section
+open Core Directives.Linker
+variable {a : Fallback.Bare} {o : Fallback.Override}
+
+/-- An override of a deferred key must be fresh, with the still-pending
+signature. No other symbol or source body can discharge the promise. -/
+private theorem implements {w v z : World} {sig k m pub cs} (typed : Fallback.Typed s a sig k)
+    (chosen : o.matches t a.name.val)
+    (e : Extension w v) (f : Extension v z)
+    (rule : Installs t w.frame (s.install (annotateKey (s.key a.name.val)) a.node) ⟨m, o.node⟩ pub v.frame cs)
+    (checked : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c) : Fallback.Implements z s a o := by
+  obtain ⟨_, x, rhs, eq, name⟩ := chosen
+  refine ⟨sig, k, x, rhs, typed, eq, name, ?_⟩
+  let u := s.install (annotateKey (s.key a.name.val)) a.node
+  have primary : x.val ∉ u.aliases := name ▸ typed.primary
+  have fresh : x.val ∉ u.defined := name ▸ typed.fresh
+  have key {key y count body} (plan : Plans t u o.node (.template key y count body)) :
+      y = some x.val ∧ body = rhs := by
+    cases plan with
+    | template site =>
+      cases site with
+      | binding h decl dest =>
+        cases h; cases Option.some.inj (decl.symm.trans eq)
+        cases dest <;> simp_all
+  have pending : u.pending.lookup x.val = some sig := by
+    simpa [u, name, Scope.install, Scope.advance, annotateKey] using typed.pending
+  generalize hv : v.frame = frame at rule
+  cases rule with
+  | replace _ plan => cases (key plan).1
+  | fresh b plan _ _ promised den =>
+    obtain ⟨same, rfl⟩ := key plan
+    cases Option.some.inj same
+    change u.pending.lookup x.val = none ∨ u.pending.lookup x.val = _ at promised
+    rw [pending] at promised
+    cases Option.some.inj (promised.resolve_left (by simp))
+    subst frame
+    refine ⟨b.map (e.comp f).hom, ?_, name ▸ den.map e f⟩
+    change Body w.frag _ at b
+    rw [Term.erase_map]
+    exact Lowers.map (e.comp f) (checked _ (.head _))
+
+public theorem inlineDefault {ss l} (b : Linked t ss)
+    (job : Job.install s ⟨l, a.node⟩ p ∈ b.development.files.jobs)
+    (first : OrdinaryInline s a.node p)
+    (second : ∀ m o q, Fallback.Site t b.source.inputs s l a m o →
+      Job.install (s.install p a.node) ⟨m, o.node⟩ q ∈ b.development.files.jobs →
+      OrdinaryInline (s.install p a.node) o.node q) :
+    Realized t s a.node p b.development.world ∨ Fallback.Discharged b.development s l a p := by
+  obtain ⟨w, v, e, f, cs, rule, checked⟩ := installed b (b.development.installed job)
+  cases cs with
+  | some xs => exact .inl (Installs.realized (rule first) (checked xs rfl) e f)
+  | none =>
+    have wait : Fallback.Defers t w.frame s a.node p v.frame := rule first
+    generalize hv : v.frame = frame at wait
+    cases a; cases wait with
+    | missing pair typed =>
+      obtain ⟨m, q, site, next⟩ := Fallback.next_job b.development job pair
+      obtain ⟨_, _, h, h', children, override, good⟩ := installed b (b.development.installed next)
+      have law := override (second m _ q site next)
+      cases children with
+      | none => cases law
+      | some ys =>
+        exact .inr ⟨rfl, m, _, q, site, next, Installs.realized law (good ys rfl) h h',
+          implements typed site.selected h h' law (good ys rfl)⟩
+
+end
 
 public theorem types {ss} (d : Linked t ss) {k ds}
     (src : InSources d.source.inputs k (.types ds))

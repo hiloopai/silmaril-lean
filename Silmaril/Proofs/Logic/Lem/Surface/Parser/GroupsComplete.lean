@@ -120,6 +120,12 @@ private theorem first_marker {cs} (h : Separated ts "|" (ConstructorSyntax ts) i
     | nil => exact (hne _ rfl).elim
     | cons ht => exact ⟨_,_,hn,.inr ht.1⟩
 
+private theorem typed_read {x} (h : TypedField ts i x j) (hf : TypeEnd ts j) : Reads namedType ts i x j := by
+  cases h with
+  | field hn ha ht =>
+    rw [Reads,namedType,run_bind_ok (name_complete hn),run_bind_ok (expect_yes ha),run_bind_ok (ty_complete ht hf)]
+    rfl
+
 private theorem fields_complete {xs} (h : Semis ts (TypedField ts) i xs j)
     (hne : xs ≠ []) (he : SymbolAt ts j "|>") : Reads (semiList "|>" namedType false) ts i xs j := by
   apply semis_read h (fun _ => hne) he (by simp) (fun _ _ _ => typed_field_lt)
@@ -129,8 +135,7 @@ private theorem fields_complete {xs} (h : Semis ts (TypedField ts) i xs j)
     have hf : TypeEnd ts b := by rcases he with h | h <;> exact .inr ⟨_,h,by simp⟩
     refine ⟨at_exclude ?_,?_⟩
     · rcases name_first hn with ⟨_,he⟩ | he <;> simp [he]
-    · rw [Reads,namedType,run_bind_ok (name_complete hn),run_bind_ok (expect_yes ha),run_bind_ok (ty_complete ht hf)]
-      rfl
+    · exact typed_read (.field hn ha ht) hf
 
 private theorem body_read {t} (h : TypeBodySyntax ts i t j) (hf : TypeDefEnd ts j) :
     Reads typeBody ts i t j := by
@@ -158,19 +163,27 @@ private theorem body_read {t} (h : TypeBodySyntax ts i t j) (hf : TypeDefEnd ts 
         run_bind_ok (name_complete hn),run_bind_ok peek_run,hm,Option.getD_some,
         run_bind_ok (set_run _),run_bind_ok (variants_read hs hf)] <;> rfl
 
-private theorem params_read {xs} (h : Series Eq (ParamSyntax ts) i xs j) (hf : TypeEnd ts j) :
+private theorem param_read {x} (h : ParamSyntax ts i x j) : Reads param ts i x j := by
+  cases h with
+  | ty h | length h =>
+    obtain ⟨_,ht⟩ := h
+    simp only [Reads,param,run_bind_ok current_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
+
+private theorem params_until {xs ops} (h : Series Eq (ParamSyntax ts) i xs j) (hf : Delimited ts j ops) :
     Reads params ts i xs j := by
   have he : Reads paramTest ts j false j := by
     rcases hf with ⟨_,_,ht⟩ | ⟨_,⟨_,_,ht⟩,_⟩ <;>
       simp only [Reads,paramTest,run_bind_ok peek_run,ht,Option.getD_some] <;> rfl
   refine many_complete (test := paramTest) (p := param) ?_ h (delimited_bound hf) he
   rintro _ _ _ _ rfl hx
+  have hr := param_read hx
   cases hx with
   | ty ht | length ht =>
     obtain ⟨_,ht⟩ := ht
-    refine ⟨by omega,?_,?_⟩
-    · simp only [Reads,paramTest,run_bind_ok peek_run,ht,Option.getD_some]; rfl
-    · simp only [Reads,param,run_bind_ok current_run,ht,Option.getD_some,run_bind_ok next_run]; rfl
+    exact ⟨by omega,by simp only [Reads,paramTest,run_bind_ok peek_run,ht,Option.getD_some]; rfl,hr⟩
+
+private theorem params_read {xs} (h : Series Eq (ParamSyntax ts) i xs j) (hf : TypeEnd ts j) :
+    Reads params ts i xs j := params_until h hf
 
 private theorem before_body {t} (h : TypeBodySyntax ts i t j) (hf : TypeDefEnd ts j) :
     TypeEnd ts i ∧ ¬ SymbolAt ts i "[" := by
