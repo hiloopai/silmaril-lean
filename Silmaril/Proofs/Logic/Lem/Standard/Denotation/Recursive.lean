@@ -9,8 +9,8 @@ open Core Elaboration Development Recursion.Source
 
 variable {w : World}
 
-public theorem recursive_source {t reg fs} (b : Build t reg w fs) (a : CrossTarget.Scheduled.Site b.world)
-    (job : a ∈ CrossTarget.Scheduled.sites b.files) (checked : Selected a.before a.scope t a.decl)
+public theorem recursive_source {t reg fs ps} (b : Build t reg w fs) (a : CrossTarget.Scheduled.Site b.world)
+    (job : a ∈ CrossTarget.Scheduled.sites b.files) (checked : Selected a.before a.scope t a.decl ps)
     {ok : a.before.rules.isSome} (tail : Extension checked.accepted.world a.after)
     (batch : Cut a.install.extension (.id _) ((Extension.install _ checked.accepted.primitives ok).comp tail))
     (P : InstallPolicy) (C : Contract w.frag)

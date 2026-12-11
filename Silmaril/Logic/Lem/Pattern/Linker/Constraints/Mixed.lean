@@ -55,6 +55,10 @@ def constrainMixed : Nat → CheckAt n
     let go := constrainMixed fuel
     match e.val with
     | .paren v | .block v => go l v b
+    | .lit lit@(.unit) | .lit lit@(.char ..) | .lit lit@(.str ..) =>
+      let _ := w.types
+      let some t := literalType? R lit | failure
+      unify b (encode rigid t)
     | .typed v ty =>
       let _ := w.types
       let some t := R.annotation? ty | failure

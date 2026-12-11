@@ -13,6 +13,16 @@ namespace Silmaril.Logic.Lem.Elaboration
 open Core Directives.Inline
 variable {F : Fragment} {n m d : Nat}
 
+/-- Every instance whose domain is the checked ground input factors
+uniquely through the retained parameters, and conversely. This
+classifies the full vector of type arguments, including phantom slots. -/
+theorem Forwards.instances {a : Ty n} {u : Ty 0} {args : Fin n → Ty m} (h : Forwards a u args)
+    (σ : Fin n → Ty d) :
+    a.subst σ = u.subst Fin.elim0 ↔
+      ∃ τ : Fin m → Ty d, (∀ i, (args i).subst τ = σ i) ∧
+        ∀ ρ, (∀ i, (args i).subst ρ = σ i) → ρ = τ :=
+  Proofs.Instances.forwards h σ
+
 /-- Composing type arguments preserves the resolved untyped tree, including global identities. -/
 theorem forget_instance (σ : Fin n → Ty m) {Γ : Ctx n d} {Δ : Ctx m d} (h : InstCtx σ Γ Δ)
     {a : Ty n} (t : Term F Γ a) :

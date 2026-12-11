@@ -28,9 +28,7 @@ def bundleWith (p : Standard.Prepared t) (inc : Component p.rules r p.types) (ho
     (back : Supplement.PreservesAllocations p.rules r) (desc : PreservesDescription p.rules r) (fuel := 256) :
     Bundle (some r) p.types :=
   let base := (Bundle.component p inc fuel hooks).withAllocations p back
-  let eq := Bundle.ofInstall (Basic.Installation.reader p inc Development.freshReference)
-  let pair := Bundle.ofInstall (Basic.Installation.Pair.reader (r := r) (D := p.types))
-  (base.withDescription p desc).union ((eq.union pair).restrict (· matches .spec ..))
+  base.withDescription p desc
 
 variable (c : Setup t)
 

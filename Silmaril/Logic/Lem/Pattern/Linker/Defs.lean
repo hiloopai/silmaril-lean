@@ -111,21 +111,31 @@ inductive EnclosedOrigin (P : Profile) (v : World) (ns : Namespace) (ps : List S
       TypeIn ns ps ty.val a → EnclosedOrigin P v ns ps ls e.val u →
       EnclosedOrigin P v ns ps ls (.typed e ty) u
 
-def declaration (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Publication)
-    (v : Frame) (c : Premise f.frag []) : Prop :=
+def declaration {ps : List String} (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Publication)
+    (v : Frame) (c : Premise f.frag ps) : Prop :=
   ∃ (lib : Imports f) (h : P.Evidence f) (src : Surface.Pattern) (rhs : Surface.Expr),
     lhs? s.visible d.val = some (src, rhs) ∧
-      Destructures (P.resolver h lib s.visible []) s src rhs p v c
+      Destructures (P.resolver h lib s.visible ps) s src rhs p v c
+
+/-- Generalization belongs to the entire initializer. An individual
+projection can omit any of these parameters from its result type. -/
+abbrev Quantifies (p : Publication) (ps : List String) (a : Ty ps.length) : Prop :=
+  ps = [] ∨ (p.values ≠ [] ∧ (Signature.mk ps a).UsesParams)
+
+structure Initializer (F : Fragment) (p : Publication) where
+  params : List String
+  child : Premise F params
+  quantifies : Quantifies p params child.type
 
 /-- A source occurrence has a checked RHS before any of its names are
 defined. The simultaneous matching law holds in the final runtime. -/
 def SourceBindings (P : Profile) (v : World) (k : Key) (d : Surface.DeclNode) : Prop :=
   ∃ (w : World) (f : Extension w v) (s : Scope) (span : Surface.Span) (p : Publication)
-    (c : Premise w.frag []),
+    (c : Initializer w.frag p),
     s.path = k ∧ p.valid s ∧ (∀ x ∈ p.values, w.lookup (s.key x) = none) ∧
-    Justified w s.visible c ∧
-    Lowers v s.visible [] c.locals c.ctx c.node c.type (c.term.map f.hom).erase ∧
-    declaration P w.frame s ⟨span, d⟩ p v.frame c
+    Justified w s.visible c.child ∧
+    Lowers v s.visible c.params c.child.locals c.child.ctx c.child.node c.child.type (c.child.term.map f.hom).erase ∧
+    declaration P w.frame s ⟨span, d⟩ p v.frame c.child
 
 def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules where
   target := target
@@ -133,7 +143,7 @@ def rulesWith (P : Profile) (target : Surface.Target) (D : TypeModel) : Rules wh
   reserved := reserved
   step := step P
   declarationStep w s d p v cs :=
-    ∃ c, cs = [⟨s.visible, [], c⟩] ∧ declaration P w s d p v c
+    ∃ c : Initializer w.frag p, cs = [⟨s.visible, c.params, c.child⟩] ∧ declaration P w s d p v c.child
 
 def rules := rulesWith .standard
 
@@ -150,7 +160,7 @@ preceding world, including when it publishes no values. -/
 structure Governed (P : Profile) (r : Rules) (d : Surface.DeclNode) : Prop where
   direct {f s span p v} : ¬ r.declaration f s ⟨span, d⟩ p v
   children {f s span p v cs} : r.declarationStep f s ⟨span, d⟩ p v cs →
-    ∃ c, cs = [⟨s.visible, [], c⟩] ∧ declaration P f s ⟨span, d⟩ p v c
+    ∃ c : Initializer f.frag p, cs = [⟨s.visible, c.params, c.child⟩] ∧ declaration P f s ⟨span, d⟩ p v c.child
 
 theorem GovernedExpr.self {e} : GovernedExpr P (rulesWith P target D) e :=
   ⟨fun h => h, fun h => h⟩
@@ -224,10 +234,14 @@ def hooksWith (i : Component (rulesWith P target D) r D)
     | some (src, rhs) => some <| do
       let lib := imports i hr hd
       let h := evidence w hr hd
-      let v ← destructure (P.resolver h lib s.visible []) s src rhs p (go [])
-      let cs : List (DeclPremise w.frag) := [⟨s.visible, [], v.premise⟩]
+      let view := P.resolver h lib s.visible
+      let ⟨ps,hint⟩ := inputPlan view s src rhs p
+      let v ← destructureAt (view ps) s src rhs p (go ps) hint
+      let .isTrue used := (inferInstance : Decidable (Quantifies p ps v.premise.type))
+        | reject src.span "unused type parameter in pattern initializer"
+      let cs : List (DeclPremise w.frag) := [⟨s.visible, ps, v.premise⟩]
       let rule := i.declarationStep w.frame s d p v.world.frame cs
-        ⟨v.premise, rfl, lib, h, src, rhs, shape, v.semantics⟩
+        ⟨⟨ps,v.premise,used⟩, rfl, lib, h, src, rhs, shape, v.semantics⟩
       return Installation.step v.extension hr cs rule
         (by simpa only [cs, List.forall_mem_singleton, DeclPremise.Lowered, Justified] using v.checked)
   expression w hr hd := expressionHook i hr hd (evidence w hr hd) (maker w hr hd)

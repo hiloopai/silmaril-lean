@@ -91,9 +91,27 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
   cases Option.some.inj (h.symm.trans (f.rules_eq.symm.trans active))
   rcases rule with bad | ⟨cs,step,children⟩
   · exact (only.direct bad).elim
-  obtain ⟨c,rfl,decl⟩ := only.children step
+  obtain ⟨⟨ps,c,used⟩,rfl,decl⟩ := only.children step
   have checked : Justified w s.visible c := children _ (.head _)
   obtain ⟨lib,ev,src,rhs,lhs,hd,a,p,hp,u,res,_,total,published,prem,law⟩ := declaration_after decl after
+  let _ := w.frame.types
+  let _ := P.observations ev
+  have mono : ps = [] := by
+    rcases used with mono | ⟨nonempty,_⟩
+    · exact mono
+    obtain ⟨_,_,_,_,_,_,allowed⟩ := ok
+    have ne : (p.scope []) ≠ [] := by intro e; simp [published,publication,e] at nonempty
+    let j : Fin (p.scope []).length := ⟨0,List.length_pos_of_ne_nil ne⟩
+    obtain ⟨_,_,values⟩ := law (fun _ => ⟨Bool,false⟩)
+    obtain ⟨op,found,_⟩ := values j
+    have pass := allowed ((p.scope []).get j).1 (by
+      simp only [published]; exact List.mem_map.mpr ⟨_,List.get_mem _ j,rfl⟩)
+    change z.lookup (s.key ((p.scope []).get j).1) = _ at found
+    unfold ExportAllowed at pass
+    rw [found] at pass
+    exact List.length_eq_zero_iff.mp pass.1
+  subst ps
+  change c = _ at prem
   rw [prem] at checked
   exact ⟨w,f,lib,ev,src,rhs,a,p,hp,u,lhs,res,input_names ok lhs,checked,published,total,law,
     pattern_binders (published ▸ ok) law⟩
