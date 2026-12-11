@@ -15,6 +15,12 @@ theorem introduction (xs : Curried.Args δ b.arg) :
     Curried.uncurry δ b.arg b.self ((b.intro f).eval M δ ρ) xs = b.build δ xs :=
   Branch.Proofs.introduction b f δ ρ xs
 
+/-- At arity one the pattern's payload introduction and the curried
+constructor denote the same function, also for a product payload. -/
+theorem unary_intro (hk : (b.group.layout b.index b.tag).arity = 1) :
+    HEq ((b.useOp f .make).value M δ) ((b.intro f).eval M δ ρ) :=
+  Branch.Proofs.unary_intro b f δ ρ hk
+
 theorem selection (x : Term F Γ b.self) (j : b.Slot) :
     (b.get f x j).eval M δ ρ = b.project δ (x.eval M δ ρ) j :=
   Branch.Proofs.selection b f δ ρ x j

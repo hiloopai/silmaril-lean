@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
 public import Silmaril.Logic.Lem.Classes.Adapter.TupleMethod
+public import Silmaril.Logic.Lem.Classes.Adapter.Structured.Defs
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 import all Init.Data.List.Sort.Basic
@@ -301,22 +302,33 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
   let (ps, body) := match (proposalHead rhs).val with
     | .lambda args b => (args, b)
     | _ => ([], rhs)
-  let groups ← ps.mapM formalGroup
-  let input := Elaboration.curry groups.flatten body
-  let widths := groups.map List.length
   let v := hintWorld w ctx
   let rs ← load w ctx.factories
   let B := Backend.mk w.data rs.val fuel
+  let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
+  -- Anonymous symbols stay in the inference fragment. Only the
+  -- guarded result of a set image can add a class requirement.
+  let withPredicates := fun ls src =>
+    let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
+      fun _ => .plain (.inr ([], none))
+    Elaboration.proposalTree v ns (Symbol.map lift) atom
+      (fun _ => some (hint _)) fuel ls src (some ⟨hint _, ctx.imageResult w.frag⟩)
+  let groups := (ps.mapM formalGroup).filter fun gs =>
+    !gs.flatten.any (Pattern.Linker.needsPattern ns)
+  let some groups := groups | do
+    let q ← if let some problem := Structured.collect w ns fuel ps (fun ls =>
+        Elaboration.literalProposal v ns atom fuel ls body) then
+        Structured.infer B problem
+      else do
+        let problem ← Structured.collect w ns fuel ps (fun ls => withPredicates ls body)
+        Structured.infer (B.map lift) problem
+    return {q with needs := orderedRequirements q.needs}
+  let input := Elaboration.curry groups.flatten body
+  let widths := groups.map List.length
   if let some expr := Elaboration.literalProposal v ns atom fuel [] input then
     inferGroups B widths expr
   else
-    -- Keep anonymous constraints outside the executable fragment.
-    -- Only the image result contributes a class requirement.
-    let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
-    let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
-      fun _ => .plain (.inr ([], none))
-    let expr ← Elaboration.proposalTree v ns (Symbol.map lift) atom
-      (fun _ => some (hint _)) fuel [] input (some ⟨hint _, ctx.imageResult w.frag⟩)
+    let expr ← withPredicates [] input
     let q ← inferGroups (B.map lift) widths expr
     return {q with needs := orderedRequirements q.needs}
 

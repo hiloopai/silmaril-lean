@@ -22,6 +22,8 @@ The source declarations allow specialized adapters to recover their metadata. -/
 structure Symbols where
   types : List (String × Core.TypeCtor) := []
   constructors : List Key := []
+  /-- Installed primary families. Resolve spellings before consulting these planning hints. -/
+  families : List Key := []
   unavailable : List (Key × Signature) := []
   sources : List (Key × Surface.DeclNode) := []
   /-- An explicit absence masks older entries for the same canonical key. -/
@@ -57,6 +59,7 @@ def overlay (before incoming : Namespace) : Namespace :=
     {types := incoming.symbols.types ++ before.symbols.types.filter
         (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone)
      constructors := incoming.symbols.constructors ++ before.symbols.constructors
+     families := incoming.symbols.families ++ before.symbols.families
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
      schemeKeys := incoming.symbols.schemeKeys ++ before.symbols.schemeKeys
      fieldKeys := incoming.symbols.fieldKeys ++ before.symbols.fieldKeys
@@ -408,6 +411,7 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     typeBindings := p.typeBindings
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
+    families := p.families.map s.key
     sources := subjects.map fun k => (k, d)}
   let reserved := p.pendingFamily.toList.flatMap fun (x, ascii, _) =>
     (x :: ascii.toList).map fun y => (y, s.key x)

@@ -63,3 +63,58 @@ private def bad := [
   (parseSources [("test.lem", src)]).isOk && !(test t src).isOk
 
 end Silmaril.Logic.Lem.Pattern.Partial.Tests
+
+namespace Silmaril.Logic.Lem.Pattern.Partial.Tests
+open Core Elaboration
+open scoped Shallow
+
+private def pair := lem_files% ["pair.lem" => "
+  val first : bool -> (bool * list bool) -> bool -> bool * bool * bool
+  let first a (b, []) c = (a,b,c)"]
+private def plan := (lem_prepare% .hol pair.val).val
+private def triple := lem_link% pair with plan.parameterRules plan.types plan.parameterHooks
+private def first := lem_export% triple.development ["Pair", "first"]
+  ⟨0, .arr .bool (.arr (.prod .bool (.list .bool)) (.arr .bool (.prod .bool (.prod .bool .bool))))⟩
+
+example (a b c : Bool) : first.apply Fin.elim0 a (b, []) c = (a, b, c) := by lem_rfl
+example (a b c d : Bool) : first.apply Fin.elim0 a (b, [d]) c = (false, false, false) := by lem_rfl
+
+private def sample (t : Surface.Target) (optional : Bool) (src : String) : Check (List Bool) := do
+  let fs ← parseSources [
+    ("variant.lem", "type box 'a = Left of 'a | Right of 'a"),
+    ("other.lem", "type box 'a = Left of 'a | Right of 'a"),
+    ("test.lem", "open import Variant import Other " ++ src)]
+  match Standard.prepare t fs with
+  | .error e => .error e
+  | .ok p =>
+    if optional then (linkFilesWith p.parameterRules p.types p.parameterHooks fs).map fun b => b.claims.map Claim.run
+    else (linkFilesWith p.rules p.types p.hooks fs).map fun b => b.claims.map Claim.run
+
+private def lets := "
+  val unwrap : forall 'a. 'a -> 'a
+  let unwrap y = let Left x = Variant.Left y in x
+  assert yes : unwrap true
+  assert no : unwrap false"
+
+private def rejected := [
+  "let x = let Left y = Right true in y",
+  "let x = let Left y = Other.Left true in y",
+  "let x = let Left (y : nat) = Variant.Left true in y",
+  "let x = let Left [] = Left [true] in true",
+  "let x = let Left y = Left true in missing",
+  "val f : (bool -> box bool) -> bool let f Left = let (Variant.Left y) = Left true in y",
+  "val f : box bool -> bool let f v = let Left y = v in y",
+  "let x = match true with true -> true end",
+  "let [x] = [true]",
+  "val f : list bool -> bool let f = function [x] -> x end",
+  "val f : bool * bool * list bool -> bool let f (x,(y,[])) = x",
+  "val f : bool -> (bool * list bool) -> bool let f x (x,[]) = x",
+  "val f : bool * list bool -> bool let f (x,[]) = missing",
+  "val f : list bool -> bool let rec f [] = f []"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  [true, false].all fun opt =>
+    (sample t opt lets).toOption == some [true, false] && rejected.all fun src =>
+      (parseSources [("test.lem", src)]).isOk && !(sample t opt src).isOk
+
+end Silmaril.Logic.Lem.Pattern.Partial.Tests

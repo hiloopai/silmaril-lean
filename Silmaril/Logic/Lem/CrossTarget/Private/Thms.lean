@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Inactive.Check
+public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Check
+public import Silmaril.Logic.Lem.Classes.Adapter.History.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
@@ -30,6 +31,23 @@ theorem Body.foreignPreceded (a : Body d k l rhs) {x} (f : Foreign d a.scope x) 
     ⟨f.site.span, .spec f.site.name f.site.alias? f.site.spec⟩ ∈ prior a.scope ∧ f.rep ∈ prior a.scope :=
   Proofs.beforePrinter a f
 
+/-- Private symbols change lookup. They preserve the class component's
+entire history at the original installation. -/
+theorem view_inventory (d : Spine t ss) (w : World) (hr : w.rules = some d.policy)
+    (s : Scope) (k : Key) (fuel : Nat) (ns : Namespace) :
+    visible d (view d w s k fuel) hr ns = visible d w hr ns := rfl
+
+/-- Even a preceding registration outside the subject's lexical
+imports participates in the paired table. -/
+theorem visible_factories (d : Spine t ss) (w : World) (hr : w.rules = some d.policy) (ns : Namespace) :
+    (visible d w hr ns).context.factories = (d.classes.readNotes hr).filterMap Classes.Adapter.Note.registration? :=
+  Classes.Adapter.inventory_factories _ _
+
+theorem Pair.preceding {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h i k l rhs) :
+    (h.classes.readNotes p.val.1.bodyRules).filterMap Classes.Adapter.Note.registration? =
+    (i.classes.readNotes p.val.2.bodyRules).filterMap Classes.Adapter.Note.registration? := by
+  simpa only [Body.instances, visible_factories] using p.property.2.2
+
 theorem view_hidden (d : Spine t ss) (w : World) (s : Scope) (k : Key) (fuel : Nat) :
     (view d w s k fuel).lookup k = none := by simp [view, World.batch, foreignNames, hide]
 
@@ -47,12 +65,24 @@ theorem Pair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} (p : Pair h 
 end Private
 
 namespace Spine
+
+theorem OtherPair.preceding {h : Spine .hol ss} {i : Spine .isabelle ss} {k l rhs} (p : OtherPair h i k l rhs) :
+    (h.classes.readNotes p.val.1.rules_eq).filterMap Classes.Adapter.Note.registration? =
+    (i.classes.readNotes p.val.2.rules_eq).filterMap Classes.Adapter.Note.registration? :=
+  (Classes.Adapter.inventory_factories _ _).symm.trans (p.instances.trans (Classes.Adapter.inventory_factories _ _))
+
+theorem OtherPair.factories {h : Spine .hol ss} {i : Spine .isabelle ss} {k l rhs} (p : OtherPair h i k l rhs) :
+    Nonempty (Factories.Table p.val.1.site.before p.val.2.site.before p.val.1.info.context.factories) := by
+  obtain ⟨xs, hx⟩ := p.hol
+  obtain ⟨ys, hy⟩ := p.isa
+  exact Factories.aligned (xs := xs) (ys := ys) hx (by rw [p.instances]; exact hy)
+
 variable (h : Spine .hol ss) (i : Spine .isabelle ss)
 
 theorem inputs_eq : h.source.inputs = i.source.inputs :=
   Except.ok.inj (h.source.parsed.symm.trans i.source.parsed)
 
-/-- Different reasons that account for an ordinary or inline body. No inactive
+/-- Coverage of ordinary definitions, inlines and replacement terms. No inactive
 recursive group is discharged by checking its members independently. -/
 def Accounted : Key × Surface.Decl → Prop
   | (k, ⟨l, .value (.plain ts b)⟩) =>
@@ -63,6 +93,7 @@ def Accounted : Key × Surface.Decl → Prop
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
   | (k, ⟨l, .value (.inline ts b)⟩) =>
     selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.Pair h i k l ts b)
+  | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.Joint h i k l j
   | _ => True
 
 def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
@@ -96,8 +127,8 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
   | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
   | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
   | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
-  | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩)
-  | (_, ⟨_, .directive ..⟩) => .ok ⟨trivial⟩
+  | (_, ⟨_, .classDef ..⟩) | (_, ⟨_, .instanceDef ..⟩) | (_, ⟨_, .claim ..⟩) => .ok ⟨trivial⟩
+  | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.checkJoint h i k l j
 
 /-- Strict joint checking under independently chosen policies. Final
 instance replay remains a separate, per-definition check. -/
@@ -137,6 +168,20 @@ theorem Strict.excludedInline {h : Spine .hol ss} {i : Spine .isabelle ss} {manu
     (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
     Nonempty (Directives.Inactive.Pair h i k l ts b) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
+
+open Directives.Inactive in
+/-- Every replacement skipped by both selections is an explicit
+foreign site or has two checked candidates for the same scheme. -/
+theorem Strict.excludedReplacement {h : Spine .hol ss} {i : Spine .isabelle ss}
+    {manual k l dst kind id xs rhs} (ok : Strict h i manual)
+    (src : (k, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈ declarations h.source.inputs)
+    (off : [Surface.Target.hol, .isabelle].contains dst = false) :
+    (k, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈
+        Replacement.outstanding h.source.inputs [.hol, .isabelle] ∨
+      Nonempty (Replacement.Pair h i k l dst kind id xs rhs) := by
+  have c := ok.coverage _ src
+  simp only [Accounted, Replacement.Joint, Replacement.input?, Replacement.Coverage, off, Bool.false_eq_true, false_or] at c
+  exact c.imp_left fun q => Replacement.outstanding_iff.mpr ⟨src, off, q⟩
 
 end Spine
 end Silmaril.Logic.Lem.CrossTarget

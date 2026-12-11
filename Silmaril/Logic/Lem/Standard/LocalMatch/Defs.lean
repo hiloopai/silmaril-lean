@@ -82,4 +82,28 @@ def propose (rhs : Surface.Expr) : Option Scheme := do
   let sol ← st.solveClosed
   return ⟨0, ← known (sol.subst 0)⟩
 
+/-- Extract only the literal and product/list structure of a result.
+In particular no local name crosses a let binder. -/
+def resultPattern (e : Surface.Expr) : Surface.Pattern :=
+  match e with
+  | ⟨_, .paren x⟩ | ⟨_, .block x⟩ | ⟨_, .letIn _ x⟩ => resultPattern x
+  | ⟨s, .lit v⟩ => ⟨s, .lit v⟩
+  | ⟨s, .tuple xs⟩ => ⟨s, .tuple (xs.map resultPattern)⟩
+  | ⟨s, .list xs⟩ => ⟨s, .list (xs.map resultPattern)⟩
+  | ⟨s, _⟩ => ⟨s, .wild⟩
+termination_by sizeOf e
+
+/-- A literal in an unused component or a returned collection may have
+escaped the projection constraints. Specialize the proposed arrow with
+the same literal views as the pattern checker. Slot zero is the result,
+followed by the fresh scheme instance and then the pattern variables. -/
+def refineLiterals (e : Surface.Expr) (s : Scheme) : Option Scheme := do
+  let (ps, body) := Annotation.formals e.val
+  let ((ts, ls), st) ← arguments (ps.map (visitWith R ns true [])) {next := s.arity + 1}
+  guard (ls.map Prod.fst).Nodup
+  let (_, st) ← visitWith R ns true [] (resultPattern ⟨e.span, body⟩) (.var 0) st
+  let a := Inference.instantiate s 1
+  let μ ← Inference.solve ((a, ts.foldr arrow (.var 0)) :: st.equations)
+  return Inference.Pattern.scheme (a.subst μ)
+
 end Silmaril.Logic.Lem.Standard.LocalMatch

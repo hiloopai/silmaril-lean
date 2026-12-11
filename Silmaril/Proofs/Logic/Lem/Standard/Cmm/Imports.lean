@@ -10,7 +10,9 @@ open Core Elaboration Library.Collections.Client
 private theorem notSpec {t s tree name x ascii ty}
     (h : Recursion.Nominal.Traversal.Site t s tree name (.spec x ascii ty)) : False := by cases h
 
-theorem imports (p : Prepared .hol) {fs} (b : DevelopmentWith (policy p) p.types fs) : Schemas.Imports p b := by
+theorem imports (p : Prepared .hol) {r fs} (b : DevelopmentWith r p.types fs)
+    (decl : r.declaration = (policy p).declaration)
+    (step : r.declarationStep = (policy p).declarationStep) : Schemas.Imports p b := by
   intro o _ has
   obtain ⟨j, mem, found⟩ := List.any_eq_true.mp has
   unfold installs at found
@@ -20,6 +22,7 @@ theorem imports (p : Prepared .hol) {fs} (b : DevelopmentWith (policy p) p.types
     have hr := (i.extension.comp tail).rules_eq.symm.trans b.files.extension.rules_eq
     obtain ⟨_, reg, proven⟩ := i.justified
     cases Option.some.inj (reg.symm.trans hr)
+    rw [decl, step] at proven
     rcases proven with (⟨tr, _⟩ | ⟨_, no, _⟩ | ⟨_, _, no, _⟩ | std) | ⟨cs, no | no | no | std, _⟩
     · exact (notSpec tr.site).elim
     · cases no

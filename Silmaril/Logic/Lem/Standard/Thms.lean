@@ -199,6 +199,21 @@ theorem Linked.number (d : Linked t ss) {s l x ty e}
       e.Realized d.development.world.frame :=
   Proofs.number d job found
 
+/-- Recover an enabled word binding in a combined development when
+the additional rules delegate this particular site to Standard. -/
+theorem Prepared.wordIn (a : Prepared t) {r fs s l x ty e}
+    (b : Elaboration.DevelopmentWith r a.types fs)
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
+    (found : Library.Word.find? t (s.key x.val) = some e)
+    (only : ∀ w v,
+      (r.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, r.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) →
+      (a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs)) :
+    Library.Word.Origin t s e (.spec x none ty) ∧
+      e.Realized a.backend (wordProfile a.size) a.types b.world.frame :=
+  Proofs.wordIn a b job found only
+
 /-- The enabled word primitive retains its target-specific interpretation
 at every type assignment. -/
 theorem Linked.word (d : Linked t ss) {s l x ty e}
@@ -206,7 +221,7 @@ theorem Linked.word (d : Linked t ss) {s l x ty e}
     (found : Library.Word.find? t (s.key x.val) = some e) :
     Library.Word.Origin t s e (.spec x none ty) ∧
       e.Realized d.prepared.backend (wordProfile d.prepared.size) d.prepared.types d.development.world.frame :=
-  Proofs.word d job found
+  d.prepared.wordIn d.development job found (fun _ _ h => h)
 
 /-- Recover the dedicated collection rule without requiring the file
 to have been linked under the Standard policy alone. -/

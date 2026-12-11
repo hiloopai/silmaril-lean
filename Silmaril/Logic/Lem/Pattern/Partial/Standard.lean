@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Partial.Check
+public import Silmaril.Logic.Lem.Pattern.Partial.Parameter.Check
 public import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Opt in on an existing Standard carrier table -/
@@ -15,24 +16,43 @@ def pointRules := Pattern.Partial.rules p.patterns p.rules
 
 /-- The handlers for explicit matches use the same nominal, scalar and
 collection imports as Standard, even after further policy composition. -/
-def pointAdapter : Adapter p.pointRules p.types := fun r part =>
-  let std := (Pattern.Partial.component p.patterns p.rules p.types).trans part
+def patternImports {r} (std : Component p.rules r p.types) (w : World)
+    (hr : w.rules = some r) (hd : w.types = p.types) :
+    Pattern.Linker.Imports w.frame × p.patterns.Evidence w.frame :=
   let expr := p.expressionPart.trans std
   let casesPart := p.casePart (p.syntaxPart expr)
   let eq : p.viewRules.target = (Pattern.Linker.rulesWith p.patterns t p.types).target := rfl
   let pat := (Component.right eq).trans casesPart
   let owner := (Component.left eq).trans casesPart
-  let core := (Component.left (a := p.coreRules) (b := p.termRules) rfl).trans expr
-  let scalar := (Component.left (a := Library.Adapter.rules t p.types)
-    (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl).trans core
+  let scalar := p.scalarPart expr
   let lib := (Component.right (a := siteRules t) (b := p.libraryRules) rfl).trans (p.cataloguePart.trans std)
   let coll := (Component.right (a := p.printerRules.union p.wordRules p.selected.symm)
     (b := Library.Collections.rules p.collections t) rfl).trans lib
-  let extra := Pattern.Partial.hooks part fun w hr hd =>
-    (Pattern.Linker.imports pat hr hd,
-      { p.stringViews scalar owner w hr hd with sets? := p.setPatterns coll w hr hd })
-  extra.orElse (p.adapter r std)
+  (Pattern.Linker.imports pat hr hd,
+    { p.stringViews scalar owner w hr hd with sets? := p.setPatterns coll w hr hd })
+
+def pointOver {q} (inc : Component p.rules q p.types) (prior : Adapter q p.types) :
+    Adapter (Pattern.Partial.rules p.patterns q) p.types := fun r part =>
+  let base := (Pattern.Partial.component p.patterns q p.types).trans part
+  (Pattern.Partial.hooks part (p.patternImports (inc.trans base))).orElse (prior r base)
+
+def pointAdapter : Adapter p.pointRules p.types :=
+  p.pointOver (.refl _) p.adapter
 
 def pointHooks := p.pointAdapter.hooks
+
+/-- Opt in to a point on a parameter miss. Explicit matches still
+require coverage, and local bindings require a hit. -/
+def parameterRules := Pattern.Partial.Parameter.rules p.patterns p.rules
+
+def parameterOver {q} (inc : Component p.rules q p.types) (prior : Adapter q p.types) :
+    Adapter (Pattern.Partial.Parameter.rules p.patterns q) p.types := fun r part =>
+  let base := (Pattern.Partial.Parameter.component p.patterns q p.types).trans part
+  (Pattern.Partial.Parameter.hooks part (p.patternImports (inc.trans base))).orElse (prior r base)
+
+def parameterAdapter : Adapter p.parameterRules p.types :=
+  p.parameterOver (.refl _) p.adapter
+
+def parameterHooks := p.parameterAdapter.hooks
 
 end Silmaril.Logic.Lem.Standard.Prepared
