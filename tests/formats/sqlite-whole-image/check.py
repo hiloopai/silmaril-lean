@@ -304,6 +304,140 @@ def order_controls(build, sql, oracle, inspect):
         assert set(data) == {"physicalStop"} and reason in data["physicalStop"], (file, data)
 
 
+def resize_controls(tmp, build, sql, oracle):
+    """Compare the opt-in path with the shell and isolated library allocation histories."""
+    stats = {"images": 0, "shell rows": 0, "library rows": 0, "stops": 0}
+    assert "MALLOC_SOFT_LIMIT=1024" in sql(":memory:", "PRAGMA compile_options")
+    assert "MAX_SCHEMA=10000000" in sql(":memory:", "PRAGMA compile_options")
+    exe = tmp / "resize"
+    header = ROOT / "corpus/sqlite/upstream/sqlite-amalgamation-3540100"
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", header,
+                    Path(__file__).with_name("resize.c"), ORACLE / "libsqlite3.so",
+                    "-lm", "-o", exe], check=True)
+
+    def lean(file, denied=0):
+        return json.loads(subprocess.check_output(
+            [LEAN, "--allocation", str(denied), file], text=True))
+
+    def library(file, mode, denied, events, data):
+        # One fresh process, opening the same file read-only. Never change
+        # the shell allocator. Only table-only NOT NULL controls use this.
+        size = {0: 0, 5: 240, 31: 1024}[denied]
+        lines = subprocess.check_output(
+            [exe, file, str(size), mode], text=True,
+            env={**os.environ, "LD_PRELOAD": "", "LD_LIBRARY_PATH": str(tmp)}).splitlines()
+        assert lines[0].endswith(SOURCE)
+        sizes = [tuple(map(int, s.split()[1:])) for s in lines if s.startswith("ALLOC ")]
+        assert sizes == events, (file, mode, denied, sizes, events)
+        vector, = [json.loads(s[6:]) for s in lines if s.startswith("ROOTS ")]
+        assert vector == data["slots"], (file, mode, denied, vector)
+        for key, cap in [("ROW", "all"), ("ONE", "1"), ("TWO", "2"), ("DEFAULT", "0")]:
+            rows = [s[len(key)+1:] for s in lines if s.startswith(key + " ")]
+            assert rows == data[mode][cap]["rows"], (file, mode, denied, cap)
+            stats["library rows"] += 1
+
+    def check(file, n, errors, allocation_test=False):
+        digest = hashlib.sha256(file.read_bytes()).digest()
+        a = lean(file)
+        stats["images"] += 1
+        assert a.get("buckets") == (0 if n <= 3 else 15 if n <= 29 else 64), (file, a)
+        catalog = json.loads(sql(file, "SELECT name,rootpage,type FROM sqlite_schema ORDER BY rowid"))
+        names = {r["rootpage"]: r["name"] for r in catalog}
+        indexes = {r["rootpage"] for r in catalog if r["type"] == "index"}
+        assert a["claims"] == [1, *names]
+        for mode, total in zip(MODES, errors):
+            ops = json.loads(sql(file, ".explain off", f"EXPLAIN PRAGMA main.{mode}"))
+            vector, = [json.loads(op["p4"]) for op in ops
+                       if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+            assert a["slots"] == [r for r in vector if r not in indexes]
+            assert a["bindings"] == [[names[r], r] for r in vector if r != 1]
+            limits = (range(total + 2) if total <= 31 else
+                      [0, 1, 2, 3, 4, 29, 30, 31, 99, 100, 101, total-1, total, total+1])
+            assert set(a[mode]) == {str(i) for i in limits} | {"all"}
+            for cap in [None, *a[mode]]:
+                cut = cap != "all" and (int(cap or 0) or 100) < total
+                want = {"rows": oracle(file, mode, cap), "total": total, "truncated": cut}
+                assert a[mode][cap or "0"] == want, (file, mode, cap)
+                stats["shell rows"] += 1
+
+        if allocation_test:
+            events = ([(240, 240)] if n >= 4 else []) + ([(1024, 1024)] if n >= 30 else [])
+            for mode in MODES:
+                library(file, mode, 0, events, a)
+            if n in (4, 5, 30, 31):
+                denied = 5 if n <= 5 else 31
+                b = lean(file, denied)
+                assert b["buckets"] == {4: 0, 5: 18, 30: 15, 31: 64}[n]
+                assert b["claims"] == a["claims"]
+                assert b["bindings"] == [[names[r], r] for r in b["slots"] if r != 1]
+                events[-1] = (events[-1][0], 0)
+                if n == 5:
+                    events.append((288, 288))
+                elif n == 31:
+                    events.append((1024, 1024))
+                for mode in MODES:
+                    library(file, mode, denied, events, b)
+                    assert b[mode]["2"]["rows"] != a[mode]["2"]["rows"]
+                    assert b[mode]["all"]["total"] == a[mode]["all"]["total"]
+        assert hashlib.sha256(file.read_bytes()).digest() == digest
+        return a
+
+    def tables(names, bad=False):
+        # Use equal-width SQL for changing the constraint on disposable
+        # copies. This also keeps the large schema b-tree layout stable.
+        suffix = " " * 9 if bad else " NOT NULL"
+        return "".join(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY,v INTEGER{suffix});"
+                       for t in names)
+
+    require_value = "UPDATE sqlite_schema SET sql=replace(sql,'INTEGER         )','INTEGER NOT NULL)');"
+    for n in (3, 4, 5, 29, 30, 31, 127, 128, 129, 257):
+        for bad in (False, True):
+            label = f"order-{n}-{'nulls' if bad else 'clean'}"
+            if n <= 30:
+                file = tmp / (label + ".db")
+            else:
+                names = [f"T_{i}" for i in range(n)]
+                ddl = tables(names, bad) + "".join(
+                    f"INSERT INTO {t} VALUES(7,{'NULL' if bad else i});" for i, t in enumerate(names))
+                file = build(label, "NONE", "BEGIN;" + ddl + "COMMIT;",
+                             require_value if bad else "", page_size=4096)
+            check(file, n, (n, n) if bad else (0, 0), allocation_test=bad)
+
+    # An insertion into sqlite_master's bucket immediately after the second rebuild.
+    names = [f"T_{i}" for i in range(29)] + ["Mix_0"]
+    ddl = tables(names, True) + "".join(f"INSERT INTO {t} VALUES(7,NULL);" for t in names)
+    check(build("order-collision", "NONE", ddl, require_value, page_size=4096),
+          30, (30, 30), allocation_test=True)
+
+    # At most one index per owner. Check counts before row failures and
+    # independently rebind the clean mapped copy after roots move.
+    names = list("abcd") + [f"T_{i}" for i in range(4, 30)]
+    indexes = "CREATE INDEX av ON a(v);CREATE INDEX cv ON c(v);"
+    mixed = build("order-30-mixed", "FULL", tables(names, True) +
+                  indexes.replace("(v)", "(v) WHERE v>1") +
+                  "INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(7,1);INSERT INTO d VALUES(7,NULL);",
+                  require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','');",
+                  page_size=4096)
+    check(mixed, 30, (3, 5))
+    clean = build("order-30-indexed", "FULL", "CREATE TABLE scratch(x);" + tables(names) +
+                  indexes + "DROP TABLE scratch;INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(9,2);",
+                  page_size=4096)
+    before = check(clean, 30, (0, 0))
+    moved = tmp / "order-30-rebuilt.db"
+    shutil.copyfile(clean, moved)
+    sql(moved, "VACUUM")
+    after = check(moved, 30, (0, 0))
+    assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
+
+    for label, reason in [("order-two-indexes", "schema hash profile"), ("order-unicode", "schema hash profile"),
+                          ("order-spelling", "schema hash profile"), ("order-shared", "secondReference"),
+                          ("order-view", "Stop.catalog"), ("autoindex", "declaration")]:
+        data = lean(tmp / (label + ".db"))
+        assert reason in data.get("logicalStop", data.get("physicalStop", "")), (label, data)
+        stats["stops"] += 1
+    return stats
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -433,6 +567,7 @@ def compare(tmp):
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
     original = comparisons
     order_controls(build, sql, oracle, inspect)
+    resize = resize_controls(tmp, build, sql, oracle)
     observations = map_controls(build, sql, oracle)
     rootless = rootless_controls(tmp, build, sql, oracle)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
@@ -442,6 +577,7 @@ def compare(tmp):
           "5 logical stops, 2 physical stops and 19 resource stops passed")
     print(f"{original} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
+    print("Schema hash resize controls passed", resize)
     print("Rootless controls passed", rootless)
     print(f"{observations} SQLite row assertions and 18 strict pointer-map controls passed")
 

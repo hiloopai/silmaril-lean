@@ -28,8 +28,8 @@ def indexData? (a : Assembly) (idx : IndexDef) : Option IndexData :=
 
 /-- Logical projection of rooted objects. The caller separately checks
 catalog completeness, ownership and any declarations without storage. -/
-def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
-    (objects : List (Cell × ReadTree image limits)) : Except Stop (List TableData) := do
+def catalogItems {image : File.Image} {limits : Limits} (schema : Schema)
+    (objects : List (Cell × ReadTree image limits)) : Except Stop (List (Object × Assembly)) := do
   let items ← objects.mapM fun (cell, t) => do
     let some obj := objectOf? schema.interp cell | throw (.unsupported "declaration")
     unless obj.definition.kind = t.assembly.family do throw (.unsupported "root family")
@@ -38,24 +38,35 @@ def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
   unless decide (objs.map fun obj => nameKey obj.row.name).Nodup &&
       objs.all (fun obj => decide (obj.Agrees ∧ obj.Coherent objs)) &&
       (indexesOf objs).all (fun idx => (indexTable? objs idx.1).isSome) do throw .catalog
-  let tables ← TableOrder.order items
+  return items
+
+def projectTable (indexes : List (IndexDef × Assembly)) (pair : TableOrder.Pair) :
+    Except Stop TableData := do
+  let (table, a) := pair
+  let some cells := tableCells? a | throw (.unsupported "records")
+  unless cells.all (fun cell => decide (table.RecordSupported cell ∧
+      table.AffinitySupported cell)) do throw (.unsupported "record shape or affinity")
+  let rows := cells.map table.row
+  let selected := indexes.filter fun (idx, _) => decide (SameName table.name idx.table)
+  let data ← selected.mapM fun (idx, tree) => do
+    let some data := indexData? tree idx | throw (.unsupported "index shape, keys or order")
+    unless rows.all (fun r => (expectedEntry idx.columns r).isSome) do
+      throw (.unsupported "table key")
+    return data
+  return ⟨table, a.treeClaim, rows, data⟩
+
+def materializeObjects {image : File.Image} {limits : Limits} (schema : Schema)
+    (objects : List (Cell × ReadTree image limits))
+    (allocation : Option TableOrder.Allocation := none) : Except Stop (List TableData) := do
+  let items ← catalogItems schema objects
+  let tables ← TableOrder.orderFor allocation items
   let indexes := items.reverse.filterMap fun (obj, a) => obj.index?.map (·, a)
-  tables.mapM fun (table, a) => do
-    let some cells := tableCells? a | throw (.unsupported "records")
-    unless cells.all (fun cell => decide (table.RecordSupported cell ∧
-        table.AffinitySupported cell)) do throw (.unsupported "record shape or affinity")
-    let rows := cells.map table.row
-    let selected := indexes.filter fun (idx, _) => decide (SameName table.name idx.table)
-    let data ← selected.mapM fun (idx, tree) => do
-      let some data := indexData? tree idx | throw (.unsupported "index shape, keys or order")
-      unless rows.all (fun r => (expectedEntry idx.columns r).isSome) do
-        throw (.unsupported "table key")
-      return data
-    return ⟨table, a.treeClaim, rows, data⟩
+  tables.mapM (projectTable indexes)
 
 def materialize {file : Bytes} {limits : Limits} (schema : Schema)
-    (snapshot : Snapshot file limits) : Except Stop (List TableData) :=
-  materializeObjects schema snapshot.forest.objects
+    (snapshot : Snapshot file limits) (allocation : Option TableOrder.Allocation := none) :
+    Except Stop (List TableData) :=
+  materializeObjects schema snapshot.forest.objects allocation
 
 /-- Independent acceptance criteria over the materialized rows. -/
 def Quick (schema : Schema) (tables : List TableData) : Prop :=
@@ -93,10 +104,11 @@ def issues (schema : Schema) (tables : List TableData) : Except Stop (List Issue
   let groups ← (tables.mapM (Report.rowIssues schema)).mapError (fun e => .unsupported (reprStr e))
   return tables.flatMap Report.countIssues ++ groups.flatten
 
-structure Checked (schema : Schema) (file : Bytes) (limits : Limits) where
+structure Checked (schema : Schema) (file : Bytes) (limits : Limits)
+    (allocation : Option TableOrder.Allocation := none) where
   snapshot : Snapshot file limits
   tables : List TableData
-  projected : materialize schema snapshot = .ok tables
+  projected : materialize schema snapshot allocation = .ok tables
   trace : List Issue
   produced : issues schema tables = .ok trace
   quick : Report.project .quick trace = [] ↔ Quick schema tables
@@ -104,9 +116,10 @@ structure Checked (schema : Schema) (file : Bytes) (limits : Limits) where
 
 /-- Reuse a physical snapshot without rereading its trees. Audit both
 verdicts against the independent table/index predicates before capping. -/
-def inspect {file : Bytes} {limits : Limits} (schema : Schema) (s : Snapshot file limits) :
-    Except Stop (Checked schema file limits) :=
-  match hm : materialize schema s with
+def inspect {file : Bytes} {limits : Limits} (schema : Schema) (s : Snapshot file limits)
+    (allocation : Option TableOrder.Allocation := none) :
+    Except Stop (Checked schema file limits allocation) :=
+  match hm : materialize schema s allocation with
   | .error why => .error why
   | .ok ts => match hi : issues schema ts with
     | .error why => .error why
@@ -114,13 +127,14 @@ def inspect {file : Bytes} {limits : Limits} (schema : Schema) (s : Snapshot fil
       if h : (Report.project .quick xs = [] ↔ Quick schema ts) ∧ (xs = [] ↔ Full schema ts)
       then .ok ⟨s, ts, hm, xs, hi, h.1, h.2⟩ else .error .disagreement
 
-def scan (schema : Schema) (file : Bytes) (limits : Limits := {}) :
-    Except Stop (Checked schema file limits) := do
-  inspect schema (← read file limits)
+def scan (schema : Schema) (file : Bytes) (limits : Limits := {})
+    (allocation : Option TableOrder.Allocation := none) :
+    Except Stop (Checked schema file limits allocation) := do
+  inspect schema (← read file limits) allocation
 
 def run (schema : Schema) (file : Bytes) (profile : Profile)
-    (budget : Budget := .limited Report.defaultLimit) (limits : Limits := {}) :
-    Except Stop Report.View :=
-  (scan schema file limits).map fun s => Report.observe profile budget s.trace
+    (budget : Budget := .limited Report.defaultLimit) (limits : Limits := {})
+    (allocation : Option TableOrder.Allocation := none) : Except Stop Report.View :=
+  (scan schema file limits allocation).map fun s => Report.observe profile budget s.trace
 
 end Silmaril.Formats.Sqlite.Integrity.WholeImage
