@@ -51,6 +51,17 @@ theorem eval_someWhere (dom : Domain M Γ a) (p : Val δ a → Bool) :
     (dom.someWhere L).eval M δ ρ p = true ↔ ∃ x, dom.mem δ ρ x ∧ p x = true :=
   Proofs.eval_someWhere L δ ρ dom p
 
+/-- The ambient carrier's point need not belong to a restricted domain. -/
+theorem eval_someWhere_const (dom : Domain M Γ a) (v : Bool) :
+    (dom.someWhere L).eval M δ ρ (fun _ => v) = true ↔ (∃ x, dom.mem δ ρ x) ∧ v = true :=
+  (eval_someWhere L δ ρ dom _).trans
+    ⟨fun ⟨x, hx, h⟩ => ⟨⟨x, hx⟩, h⟩, fun ⟨⟨x, hx⟩, h⟩ => ⟨x, hx, h⟩⟩
+
+theorem eval_someWhere_unbounded_const (Q : LogicAt M a) (v : Bool) :
+    ((Domain.unbounded Q).someWhere L).eval M δ ρ (fun _ => v) = true ↔ v = true :=
+  (eval_someWhere_const L δ ρ (.unbounded Q) v).trans
+    ⟨And.right, fun h => ⟨⟨(a.denote δ).point, trivial⟩, h⟩⟩
+
 theorem eval_union (dom : Domain M Γ a) (k : Term F Γ (.arr a (setTy b))) (y : Val δ b) :
     (dom.union L k).eval M δ ρ y = true ↔ ∃ x, dom.mem δ ρ x ∧ k.eval M δ ρ x y = true :=
   Proofs.eval_union L δ ρ dom k y

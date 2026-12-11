@@ -82,9 +82,13 @@ def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Patte
     match hint with
     | none => reject p.span "expected an annotated parameter or an arrow signature"
     | some a => .ok ⟨(x.val, a), x, none, h, rfl, by simp⟩
-  | some (x, some t) => do
-    let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel t
-    return ⟨(x.val, a), x, some t, h, rfl, by simpa using ha⟩
+  | some (x, some t) =>
+    match lowerTypeIn ns ps fuel t with
+    | .ok ⟨a, ha⟩ => .ok ⟨(x.val, a), x, some t, h, rfl, by simpa using Or.inl ha⟩
+    | .error err => do
+      let some a := hint | throw err
+      let some ha := PartialDomain.check ns fuel t a | throw err
+      return ⟨(x.val, a), x, some t, h, rfl, by simpa using Or.inr ha.down⟩
 
 abbrev domain := domainIn (.mk [] [] [])
 

@@ -373,7 +373,7 @@ private def why (t : Surface.Target) (body : String) :=
   let free := "missing inferred type for y"
   let signed := "val p : forall 'a. bool let p = exists x y . x"
   why t signed == some "full quantification is unavailable at this type" &&
-  why t "let p = exists x y . x" == some free &&
+  why t "let p = exists x y . x" == some "full quantification is unavailable at this type" &&
   why t (signed.replace "x y ." "x y z .") == some free &&
   why t ("let forget z = true " ++ signed.replace ". x" ". if x then forget {y | true} else false") ==
     some free &&
@@ -381,6 +381,33 @@ private def why (t : Surface.Target) (body : String) :=
     some "full quantification is unavailable at this type" &&
   why t (signed.replace "forall 'a." "forall 'a 'b.") == some free &&
   why t (signed.replace "exists x y . x" "exists x y . if x then y else x") == none
+
+section
+variable (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+  (q : (D : Core.TypeModel) → Lem.Standard.Predicates D)
+
+-- A real use of an undetermined type is still ambiguous, even with full predicates.
+private def observed := lem_files% ["bad.lem" => "let bad = exists x y . y x"]
+private def implicitUse := lem_files% ["query.lem" => "let p = exists x y . x let use = p"]
+
+include ok in
+example : (Lem.Standard.linkFiles t observed.val (some q)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+include ok in
+example : (Lem.Standard.linkFiles t implicitUse.val (some q)).isOk = false := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+-- The first name can be the unused one. Two observed Booleans need no parameter.
+private def projections := lem_files% ["queries.lem" => "
+  let reversed = forall a b . b
+  let both = exists x y . if x then y else x"]
+private def queries := projections.standardWith t (some q) (by rcases ok with rfl | rfl <;> lem_rfl)
+
+example : (Shallow.value? (queries t ok q).development ["Queries","reversed"] ⟨1, .bool⟩).isSome ∧
+    (Shallow.value? (queries t ok q).development ["Queries","both"] ⟨0, .bool⟩).isSome := by
+  rcases ok with rfl | rfl <;> constructor <;> lem_rfl
+end
 
 -- The operator is resolved through a re-export. The flat head and
 -- both lists are inferred. The other head has a signed nested pair.

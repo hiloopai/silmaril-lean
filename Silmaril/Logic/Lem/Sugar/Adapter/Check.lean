@@ -66,6 +66,8 @@ def expression (incl : (rules target p).Included r) (w : World) (policy : w.rule
         return v.link incl policy
     else if ty.isNone && (src.val matches .cons ..) then
       (consHint w ns ps ls Γ src).map fun a => go ls Γ src (some a)
+    else if ty.isNone && (src.val matches .lambda ..) then
+      (fieldArrow w ns ps ls Γ src p.records?).map fun a => go ls Γ src (some a)
     else match src with
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with
@@ -92,6 +94,8 @@ def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w
       return u
     else if ty.isNone && (src.val matches .cons ..) then
       (consHint w ns ps ls Γ src).map fun a => go ls Γ δ src (some a) group
+    else if ty.isNone && (src.val matches .lambda ..) then
+      (fieldArrow w ns ps ls Γ src p.records?).map fun a => go ls Γ δ src (some a) group
     else match src with
       | ⟨_, .letIn b body⟩ =>
         match eq : Elaboration.bindingRhs b with

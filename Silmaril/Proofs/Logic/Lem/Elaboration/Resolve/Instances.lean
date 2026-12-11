@@ -22,6 +22,37 @@ theorem forget_instance (σ : Fin n → Ty m) {Γ : Ctx n d} {Δ : Ctx m d} (h :
   | lam t ih => simp only [instantiate, Term.erase, Inference.forget, ih]
   | app t u it iu => exact congrArg₂ Inference.Expr.app (it h) (iu h)
 
+private theorem inst_ne {Γ : Ctx n d} {Δ Ω : Ctx m d}
+    {σ τ : Fin n → Ty m} (diff : ∀ i, σ i ≠ τ i)
+    (h : InstCtx σ Γ Δ) (k : InstCtx τ Γ Ω) {a : Ty n} (t : Term F Γ a)
+    (bound : QuantifiedProjection.binds t.erase) :
+    (instantiate σ h t).erase ≠ (instantiate τ k t).erase := by
+  induction t with
+  | var _ | bool _ | global _ => cases bound
+  | @lam d Γ a b t ih =>
+    intro eq
+    obtain ⟨eq, rest⟩ := Linked.lam.inj eq
+    cases a with
+    | param i => exact diff i eq
+    | _ => exact ih _ _ bound rest
+  | app f x ih ik =>
+    intro eq
+    obtain ⟨fn, arg⟩ := Linked.app.inj eq
+    rcases Bool.or_eq_true_iff.mp bound with bf | bx
+    · exact ih h k bf fn
+    · exact ik h k bx arg
+
+theorem erased_ambiguous (b : Term F (Fin.elim0 : Ctx n 0) .bool)
+    (bound : QuantifiedProjection.binds b.erase) :
+    ¬ Inference.Unambiguous (n := m) Fin.elim0 (Inference.forget b.erase) .bool := by
+  intro unique
+  let σ : Fin n → Ty m := fun _ => .bool
+  let τ : Fin n → Ty m := fun _ => .nat
+  have hσ : InstCtx σ Fin.elim0 Fin.elim0 := fun i => i.elim0
+  have hτ : InstCtx τ Fin.elim0 Fin.elim0 := fun i => i.elim0
+  have same := unique _ _ (forget_instance σ hσ b) (forget_instance τ hτ b)
+  exact inst_ne (by intro i e; cases e) hσ hτ b bound (congrArg Term.erase same)
+
 variable {w : World} {ns : Namespace} {e : Surface.ExprNode} {s : Scheme} {b : Body w.frag s}
 
 theorem check_instance (p : Principal w ns e s b) {u} (r : Resolved w ns [] e u)

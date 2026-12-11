@@ -84,40 +84,57 @@ end Order
 
 namespace Joint
 
-public theorem Proofs.available :
-    ∃ (O : HOL4.TypeOps) (B : HOL4.FromLem.Library O) (S : HOL4.Signature O),
-      B.Separated ∧ Order.declared B S ∧ Options.declared B S := by
+private def theories (S : HOL4.Signature O) (names : List String) : HOL4.Signature O where
+  lookup q := if q.thy ∈ names then S.lookup q else none
+  external q s h := by split at h; exact S.external q s h; cases h
+
+private theorem theories_le (S : HOL4.Signature O) (names : List String) : theories S names ≤ S := by
+  intro q s h; unfold theories at h; dsimp at h
+  split at h; exact h; cases h
+
+public theorem Proofs.availableParts :
+    ∃ (O : HOL4.TypeOps) (B : HOL4.FromLem.Library O) (U V S : HOL4.Signature O),
+      B.Separated ∧ Order.declared B S ∧ Options.declared B S ∧
+      U ≤ S ∧ V ≤ S ∧ Order.declared B U ∧ Options.declared B V ∧
+      Options.declared B U = false ∧ Order.declared B V = false := by
   obtain ⟨_, B, h, _, free⟩ := exists_library_fresh 0
   let o := Order.pin B (free Order.head (by decide))
   have fresh : o.ops HOL4.FromLem.Datatype.Maybe.head = none := free _ (by decide)
   let m := HOL4.FromLem.Datatype.Maybe.pin o.library fresh
   let S := Order.signature (O := m.ops) rfl (Options.signature o.library fresh) true
-  exact ⟨_, _, S, m.separated (o.separated h), rfl, rfl⟩
+  let U := theories S ["ternaryComparisons", "lem_basic_classes"]
+  let V := theories S ["option", "combin"]
+  exact ⟨_, _, U, V, S, m.separated (o.separated h), rfl, rfl, theories_le _ _, theories_le _ _,
+    rfl, rfl, rfl, rfl⟩
 
 variable {D : Core.TypeModel} (S : HOL4.Signature O)
   (l : Order.X D ≃ ToIsabelle.Basic.Order.carrier.{0}.val) (m : Options.X D ≃ Option Bool)
 
-public theorem Proofs.hol4 (sep : B.Separated) (ord : Order.declared B S) (opt : Options.declared B S) :
+public theorem Proofs.hol4Parts {U V : HOL4.Signature O} (h : U ≤ S) (k : V ≤ S)
+    (sep : B.Separated) (ord : Order.declared B U) (opt : Options.declared B V) :
     ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧
       (∀ r ∈ (Order.table false).instances,
-        Globals.AgreesAt (Order.declaredGlobals B S) (Order.model l) (K.restrict S) Fin.elim0 r) ∧
+        Globals.AgreesAt (Order.declaredGlobals B U) (Order.model l) (K.restrict U) Fin.elim0 r) ∧
       (∀ r ∈ (Options.table false).instances,
-        Globals.AgreesAt (Options.declaredGlobals B S) (Options.model m) (K.restrict S) Fin.elim0 r) := by
-  let a : HOL4Batch D B S := ⟨_, _, _, _, _, Order.named B S ord, fun N _ => Order.nativeLogic B S l N⟩
-  let c : HOL4Batch D B S := ⟨_, _, _, _, _, Options.named B S opt, Options.nativeLogic B S m⟩
+        Globals.AgreesAt (Options.declaredGlobals B V) (Options.model m) (K.restrict V) Fin.elim0 r) := by
+  let a : HOL4Batch D B U := ⟨_, _, _, _, _, Order.named B U ord, fun N _ => Order.nativeLogic B U l N⟩
+  let c : HOL4Batch D B V := ⟨_, _, _, _, _, Options.named B V opt, Options.nativeLogic B V m⟩
   have distinct : (Ground.externalNames (Order.table false) Order.primitive ++
       Ground.externalNames (Options.table false) Options.primitive).Nodup := by decide +kernel
   obtain ⟨r, o, dis⟩ := List.nodup_append.mp distinct
   have cross : a.Compatible c := fun x hx y hy e =>
     False.elim (dis _ (Ground.name_mem _ hx) _ (Ground.name_mem _ hy) (congrArg Prod.fst e))
-  let b := fun choice : Bool => if choice then a else c
+  let sig := Bool.rec (motive := fun _ => HOL4.Signature O) V U
+  let b := Bool.rec (motive := fun i => HOL4Batch D B (sig i)) c a
+  have inc : ∀ i, sig i ≤ S := Bool.rec k h
   have ok : ∀ i j, (b i).Compatible (b j) := by
     rintro (_|_) (_|_)
     · exact c.compatible_self (Ground.injective B _ o)
     · exact cross.symm
     · exact cross
     · exact a.compatible_self (Ground.injective B _ r)
-  obtain ⟨K, std, agree⟩ := HOL4Batch.realize b ok sep
+  obtain ⟨H, std⟩ := realize_types sep D
+  obtain ⟨K, rfl, agree⟩ := HOL4Batch.realizeAt b inc (fun _ => std) ok
   exact ⟨K, std, agree true, agree false⟩
 
 end Joint

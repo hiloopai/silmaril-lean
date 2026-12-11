@@ -33,6 +33,7 @@ mutual
 def pattern : Surface.PatternNode → List Surface.Ty
   | .wild | .add .. | .lit _ => []
   | .alias ⟨_, p⟩ _ | .paren ⟨_, p⟩ => pattern p
+  | .typed ⟨_, .app ⟨_, []⟩ []⟩ ⟨_, .wild⟩ => []
   | .typed ⟨_, p⟩ t => pattern p ++ [t]
   | .cons ⟨_, p⟩ ⟨_, q⟩ => pattern p ++ pattern q
   | .app _ ps | .vector ps | .vectorConcat ps | .tuple ps | .list ps => patterns ps
@@ -123,16 +124,23 @@ def formals : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
 
 /-- Parentheses and aliases do not hide an ascription on a whole formal. -/
 def ascribed : Surface.PatternNode → Bool
+  | .typed ⟨_, .app ⟨_, []⟩ []⟩ ⟨_, .wild⟩ => false
   | .typed .. => true
   | .paren ⟨_, p⟩ | .alias ⟨_, p⟩ _ => ascribed p
   | _ => false
 
-/-- Ground annotations on formal patterns can leave other leaves
-polymorphic. Outside do and quantifier bodies, allow that fallback
-only when every written annotation belongs to a formal. -/
+/-- A result annotation on a function sits inside its lambdas. The match
+still supplies the constraints, including the written result type. -/
+def matchBody : Surface.ExprNode → Bool
+  | .cases .. => true
+  | .typed ⟨_, e⟩ _ | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => matchBody e
+  | _ => false
+
+/-- Ground annotations in matches, do blocks and quantifiers can leave
+parameters free. Elsewhere require all annotations to belong to formals. -/
 def bindingHead (e : Surface.ExprNode) : Bool :=
   let (ps, body) := formals e
-  (body matches .doBlock .. | .quant ..) ||
+  (body matches .doBlock .. | .quant ..) || matchBody body ||
     (ps.any (fun p => !ascribed p.val) && !(Source.patterns ps).isEmpty && (Source.node body).isEmpty)
 
 /-- All written types must form in the original namespace with *both*
@@ -148,11 +156,6 @@ end Annotation
 
 /-- Allocate a single rigid parameter per distinct annotation variable. -/
 def annotationParams (e : Surface.ExprNode) : List String := (Annotation.node e).eraseDups
-
-/-- Every parameter is distinct and recoverable from the exported type. -/
-abbrev Signature.UsesParams (sig : Signature) : Prop :=
-  sig.params.Nodup ∧
-    ∀ i : Fin sig.scheme.arity, i.val ∈ (Inference.instantiate (n := 0) sig.scheme 0).vars
 
 /-- Every quantified name comes from this body and every slot occurs
 in the exported type. Lowering at this exact signature is required separately. -/

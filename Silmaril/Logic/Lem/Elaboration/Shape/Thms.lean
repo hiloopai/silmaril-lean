@@ -137,21 +137,23 @@ theorem Shape.Grouping.local_iff {p : Surface.Path} {i : Fin ls.length}
 
 theorem Shape.Grouping.global_iff {p : Surface.Path}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k)
-    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
+    (ordinary : ∀ id, ¬ Datatype.Adapter.IndexedName w ns p id) :
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
         Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
-  Shape.Proofs.global_key free amb last
+  Shape.Proofs.global_key free amb last ordinary
 
 /-- The same substitution explains the source grouping and the entire Core instance. -/
 theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
     (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
+    (ordinary : ∀ id, ¬ Datatype.Adapter.IndexedName w ns p id)
     (h : Shape.Of w ns ps ls ctx δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
       Shape.sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
-  Shape.Proofs.global_instance free amb last h
+  Shape.Proofs.global_instance free amb last ordinary h
 
 /-- On constructs which must justify their own key, successful checking
 implies evidence for the exact requested grouping, for any expression hook.

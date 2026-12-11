@@ -1268,6 +1268,128 @@ requires standard carriers and agreement at the actual occurrences
 of the claim. A check of names and types alone cannot establish this
 agreement or certify an external primitive.
 
+#### Checking client equations in an independent model
+
+[Ground.Client](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Thms.lean)
+uses Lem's [paired typed programs](../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Thms.lean).
+`holds_iff` and `equation_iff` transport Boolean assertions and
+equality at arbitrary result types between HOL4 families. The
+context equivalence covers all inputs, including functions and
+lists. The programs carry a commuting evaluation proof. Lem provides
+compositional constructors for this proof, including guarded
+patterns and [published constructors](../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Client.lean).
+Ground clients may refer to selected instances in an indexed model.
+The finite plan still determines which declarations have regular syntax.
+
+To compare a qualified target with the original induced sorted judgment,
+use `checked_iff` with the following evidence.
+
+1. Supply the target link and the map from its symbols to the linked
+   specialization. Erasure of both operands must recover the
+   specialized terms of the paired programs.
+2. [Check each proposed definition](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Defs.lean)
+   with `check?`. It checks the generated name, the type of the
+   closed body, the identity of the source slot and the instantiated
+   body at `World.bodyAt`. The existing beta comparison uses all
+   type arguments. It can decline an opaque symbol or an equivalent
+   expression outside its syntax profile. The check never compares
+   semantic values or evaluates a polymorphic function.
+3. Run the [common dependency checker](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Chain/Thms.lean)
+   on `Row.step` in dependency order. For an independent sorted model,
+   supply standard type interpretations, agreement on initial
+   instances and satisfaction of the rows' defining equations.
+   Keep the client names out of the initial table. The checker treats
+   any entry there as an explicit premise.
+
+`equations_iff` derives agreement on the declared and requested
+instances and proves the converse. `Row.rebound` turns a matched
+original body and a checked specialized row into paired global calls
+usable under binders. `Row.rebound_value` identifies the qualified
+constant's value in the new coordinates. The
+[polymorphic iteration example](../../../tests/hol4/Rebind.lean)
+specializes `twice` to Boolean functions and links `four` through two
+uses of `bits`. The initial table is empty. Reversing the rows fails.
+
+For Vine, [the table](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Table.lean)
+separates the following names.
+
+| Declarations | Role |
+| --- | --- |
+| Four constructors in `vine` | Implementation follows from the published group laws |
+| `client$bud`, `client$read`, `client$fallen` | Checked [defining equations](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Equations.lean) |
+| `pair$,`, `pair$SND`, `bool$COND`, `list$CONS`, `list$NIL` | Seven library instances with explicit interpretation obligations |
+| `verifyVine$isRise`, `isLoad`, `riseArg`, `loadArg` | Four verification helpers for anonymous pattern slots, defined in the test theory |
+
+`Table.separate` rules out all three clients as initial imports.
+Given standard carriers, the constructor clauses and the eleven
+primitive instance contracts,
+[`Named.joint_iff`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Independent.lean)
+shows that the three equations are equivalent to `Published.Joint`
+in the restriction of the **same** sorted model. The three client
+declarations are monomorphic, so this covers the whole visible client
+signature. `checked_outcomes` derives both signs there.
+`consistent` constructs a witness for a separated background
+vocabulary with two fresh type names. The construction does not
+claim that a pre-existing library interpretation has these values.
+
+The [higher-order example](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/HigherOrder.lean)
+pairs actual calls to `read` and `bud` by the two linked readback
+laws. It proves `read (bud (f xs)) = f xs` for every list of the
+selected carrier and every Boolean function on that list. The original
+and specialized carriers are related by the common ground plan.
+This example pairs the composite call. An arbitrary pair of functions
+on the two carriers still needs a commuting body proof.
+
+#### Determining a reader from constructor equations
+
+An independent model can implement the pattern match differently.
+To avoid any obligation on tests or selectors, use
+[`Client.Probe`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Client/Defs.lean)
+for the instance to be determined. Each probe is a typed, closed
+function of a candidate implementation, together with a closed
+expected result. `branch` applies the function to the qualified
+instance and compares the result by HOL equality. A function-valued
+result lets one equation quantify over arbitrary inputs.
+
+Prove `Probe.Determines` in the source interpretation. The linked
+instance must solve every equation, and the tests together must
+distinguish any two candidates. `Probe.agrees_iff` then equates
+satisfaction of the sorted equations with agreement on this instance.
+`Probe.step` and `Row.step` use the same dependency checker. Any
+globals in the tests or expected results count as dependencies.
+Separating the candidates is a proof obligation. A finite list of
+sample evaluations need not distinguish functions on an infinite type.
+
+The [Vine clauses](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Cases/Defs.lean)
+use the following complete partition.
+
+| Input to `client$read` | Result |
+| --- | --- |
+| `vine$Leaf b` | `false` |
+| `vine$Rise (b, vine$Load (c, x))` | `x` |
+| `vine$Rise (b, vine$Back xs)` | `false` |
+
+`Cases.determines` proves exhaustiveness from the regular allocation
+and computes the linked reader on each branch, including every list
+`xs`. Dropping the middle equation admits the constant false function
+(`Cases.incomplete`). `Cases.separate` excludes the clients and
+verification helpers from the initial names.
+
+With standard carriers and the four constructor implementations,
+[`Named.cases_iff`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/Ground/Vine/Cases/Thms.lean)
+needs agreement only on two instances of `pair$,`, `list$CONS` and
+`list$NIL`. The equations for `bud` and `fallen` plus the three
+reader clauses are equivalent to the same joint model condition.
+`Named.cases_outcomes` and `Cases.higher_order` give both signs
+and the list law. `Cases.value` gives the whole value at any of the
+three names. `Client.lookup_value` can use a second lookup at the
+same key from a certificate of a paired monomorphic definition.
+Transport the resulting equality along the certificate's carrier
+equivalence. `Named.cases_consistent` supplies a witness for
+a separated library with the two fresh type names.
+
+#### Replaying the indexed and ground examples
+
 ```sh
 LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/indexed.sh
 ```
@@ -1289,9 +1411,27 @@ proves uniqueness from the same four recursion clauses, expands the
 recursor at `fallen` and proves both `read (bud T)` and
 `~read fallen`. [Lean](../../../tests/hol4/Vine.lean) checks the seven
 live qualified schemes against a table proved equal to both the
-linked declarations and the entries in the joint signature. Each kernel checks its own proofs, including the
-refutation of the named ground assertion. There is no general client
-rewriting theorem, proof import or printer certificate.
+linked declarations and the entries in the joint signature.
+
+The check theory also proves the three proposed function or value
+equations, the closed higher-order law and the three reader clauses
+from the emitted definitions. HOL4 proves that the clauses uniquely
+determine the reader.
+[The comparison](../../../tests/hol4/Equations.lean) checks the complete
+conclusions of those seven theorems, including qualified names, ground types and binder
+indices, against the serialized Lean terms. It rejects unsupported
+fields. HOL4 proves that flipping the outer flag in `bud` preserves
+the observed Boolean but changes the constructed value. Lean rejects
+that body, a missing constructor import and a missing client equation.
+
+The general checker is executable. Lean checks the concrete linker
+certificates by kernel reduction. The native comparison runs on
+first-order syntax. The body comparison in `Named.joint_iff` needs
+selector contracts even on missed tags. The guarded native equations
+do not identify arbitrary defaults. `Named.cases_iff` eliminates
+these helpers altogether.
+Each kernel checks its own proofs. The replay neither imports
+proofs nor certifies the printer or automatic rewriting of source files.
 
 #### Recursion through a full set
 

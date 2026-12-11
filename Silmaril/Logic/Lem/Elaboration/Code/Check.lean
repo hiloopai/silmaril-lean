@@ -24,7 +24,7 @@ def checkEligible (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : 
     -- preceding scope, then check every use at the same key we export.
     let b ← checkBodyGroup fuel w hook ns sig e (Shape.exportKey w ns none e sig)
     let ok : Proposed w ns e.val sig b.term := ⟨exactType.symm ▸ allowed, used, b.lowers⟩
-    return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr ok)⟩⟩, exactType, ok⟩
+    return ⟨⟨sig, b, .inr ⟨rfl, .inr (.inr (.inl ok))⟩⟩, exactType, ok⟩
   else reject e.span "proposed scheme has duplicate or unused type parameters"
 
 def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
@@ -59,6 +59,15 @@ def groundBinding? (ns : Namespace) (fuel : Nat) (e : Surface.ExprNode) : Option
     return ⟨h, fun i => ⟨(ks i).val, (ks i).property⟩⟩
   else none
 
+/-- Keep the unobserved domain polymorphic. No type is guessed from
+the Boolean result and neither binder is removed from the check. -/
+def quantifiedProjection? : (e : Surface.ExprNode) → Option {sig // QuantifiedProjection e sig}
+  | .quant _ [.name x, .name y] ⟨_, .ident ⟨z, []⟩⟩ =>
+    if h : x.val ≠ y.val ∧ (z.val = x.val ∨ z.val = y.val) then
+      some ⟨_, .pair h.1 h.2⟩
+    else none
+  | _ => none
+
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
@@ -83,6 +92,11 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
       return ⟨g.sig, g.body, .inr ⟨rfl, .inl g.principal⟩⟩
     let annotations := Annotation.Source.node e.val
     if bare : annotations = [] then
+      if let some ⟨sig, h⟩ := quantifiedProjection? e.val then
+        let b ← checkBodyGroup fuel w hook ns sig e
+        if retained : QuantifiedProjection.binds b.term.erase then
+          return ⟨sig, b, .inr ⟨rfl, .inr (.inr (.inr ⟨h, retained⟩))⟩⟩
+        reject e.span "quantified domain parameter absent from lowering"
       if let some scheme := propose ns e then
         return (← checkProposalKeys fuel w hook ns e bare scheme).val
       if let some checked := registeredDefinition fuel w hook ns e bare then

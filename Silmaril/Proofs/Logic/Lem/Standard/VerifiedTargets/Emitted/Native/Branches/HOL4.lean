@@ -120,7 +120,10 @@ private theorem carrier (a : Ty 0) (h : @HOL4.FromLem.Standard _ D B H) :
   rwa [HOL4.Fam.subst_ground, show params H Fin.elim0 = Fin.elim0 from funext fun i => i.elim0] at t
 
 namespace HOL4Batch
-variable {ι : Type} (b : ι → HOL4Batch D B S)
+section
+variable {ι : Type} {D₀ : ι → TypeModel} {B₀ : ι → HOL4.FromLem.Library O} {S₀ : ι → HOL4.Signature O}
+  (hs : ∀ i, @HOL4.FromLem.Standard O (D₀ i) (B₀ i) H)
+  (b : ∀ i, HOL4Batch (D₀ i) (B₀ i) (S₀ i))
 
 private abbrev Use := Σ i, (b i).external
 private def lookup (u : Use b) := (b u.1).key u.2.val
@@ -128,18 +131,18 @@ private def lookup (u : Use b) := (b u.1).key u.2.val
 private noncomputable def assign (x : HOL4.Instance O 0) : HOL4.Value H x.type := by
   classical
   exact if p : ∃ u, lookup b u = ([x.key.thy, x.key.name], x.type) then
-    cast ((carrier _ h).symm.trans (congrArg (HOL4.Value H) (congrArg Prod.snd p.choose_spec)))
-      (p.choose.2.val.eval (b p.choose.1).model Fin.elim0)
+    cast ((carrier _ (hs p.choose.1)).symm.trans (congrArg (HOL4.Value H) (congrArg Prod.snd p.choose_spec)))
+      (@Ref.eval _ (D₀ p.choose.1) _ (b p.choose.1).model Fin.elim0 p.choose.2.val)
   else @HOL.defaultValue _ H.toHOL x.type.lower
 
 private noncomputable def interpretation : HOL4.Model S :=
-  ⟨H, fun q s _ σ => assign h b ⟨q, s, σ⟩⟩
+  ⟨H, fun q s _ σ => assign hs b ⟨q, s, σ⟩⟩
 
 variable (ok : ∀ i j, (b i).Compatible (b j)) (i : ι)
 
 include ok in
-private theorem assigned {r} (hr : r ∈ (b i).external) (x : (b i).imports.Declared B S r) :
-    HEq (assign h b x.const) (r.eval (b i).model Fin.elim0) := by
+private theorem assigned {r} (hr : r ∈ (b i).external) (x : (b i).imports.Declared (B₀ i) (S₀ i) r) :
+    HEq (assign hs b x.const) (@Ref.eval _ (D₀ i) _ (b i).model Fin.elim0 r) := by
   classical
   have e : (b i).key r = ([x.const.key.thy, x.const.key.name], x.const.type) :=
     Prod.ext x.name x.result.symm
@@ -149,32 +152,34 @@ private theorem assigned {r} (hr : r ∈ (b i).external) (x : (b i).imports.Decl
 
 include ok in
 private theorem value {r} (hr : r ∈ (b i).external) :
-    Globals.AgreesAt (b i).globals (b i).model (interpretation h b) Fin.elim0 r := by
-  let N := interpretation h b
+    Globals.AgreesAt (b i).globals (b i).model (interpretation (S := S₀ i) hs b) Fin.elim0 r := by
+  let N := interpretation (S := S₀ i) hs b
   let g := (b i).globals
   obtain ⟨x, use⟩ := (b i).named r hr.1 hr.2
-  apply (Instances.hol4_iff g N h _ r).mp
+  apply (Instances.hol4_iff g N (hs i) _ r).mp
   intro Δ η
-  rw [Instances.agrees, Emitted.Proofs.stable g N h x use]
+  rw [Instances.agrees, Emitted.Proofs.stable g N (hs i) x use]
   have lift {a} (e : x.const.type = a) :
-      HEq ((e ▸ HOL4.Term.const (Γ := []) x.const x.visible).closed N) (assign h b x.const) := by
+      HEq ((e ▸ HOL4.Term.const (Γ := []) x.const x.visible).closed N) (assign hs b x.const) := by
     cases e; exact HEq.rfl
   have top := (g [] r).closed_subst_ground N Fin.elim0
-  have same : HEq ((g [] r).closed N) (assign h b x.const) := by
+  have same : HEq ((g [] r).closed N) (assign hs b x.const) := by
     change HEq (((b i).globals [] r).closed N) _; rw [use]; exact lift x.result
-  exact eq_of_heq ((cast_heq _ _).trans (top.trans (same.trans (assigned h b ok i hr x))))
+  exact eq_of_heq ((cast_heq _ _).trans (top.trans (same.trans (assigned hs b ok i hr x))))
 
-include ok in
-theorem Proofs.realize (sep : B.Separated) :
-    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K := by
-  obtain ⟨H, std⟩ := realize_types sep D
-  let N := interpretation std b
-  refine ⟨N.toKernel, std, ?_⟩
+include ok hs in
+theorem Proofs.realizeAt (inc : ∀ i, S₀ i ≤ S) :
+    ∃ K : HOL4.KernelModel O, K.families = H ∧ ∀ i, (b i).Aligned K := by
+  let N := interpretation (S := S) hs b
+  refine ⟨N.toKernel, rfl, ?_⟩
   intro j r hr
+  change Globals.AgreesAt _ _ ((N.toKernel.restrict S).reduct (inc j)) _ _
   rw [HOL4.Model.restrict_toKernel]
   by_cases z : r ∈ (b j).primitives
-  · exact (b j).builtin N std r z
-  · exact value std b ok j ⟨hr, z⟩
+  · exact (b j).builtin _ (hs j) r z
+  · exact value hs b ok j ⟨hr, z⟩
+
+end
 
 private theorem const_value (a : HOL4Batch D B S) {K : HOL4.KernelModel O}
     (h : @HOL4.FromLem.Standard _ D B K.families) (ok : a.Aligned K)
@@ -189,8 +194,10 @@ private theorem const_value (a : HOL4Batch D B S) {K : HOL4.KernelModel O}
   rw [← v]; unfold Instances.closedHOL4 Instances.hol4; rw [use]
   exact (cast_heq _ _).trans (((x.term []).closed_subst_ground _ _).trans (lift x.result))
 
-theorem Proofs.compatible {a c : HOL4Batch D B S} {K : HOL4.KernelModel O}
-    (h : @HOL4.FromLem.Standard _ D B K.families) (ha : a.Aligned K) (hc : c.Aligned K) :
+theorem Proofs.compatible {D' : TypeModel} {B' : HOL4.FromLem.Library O} {S' T : HOL4.Signature O}
+    {a : HOL4Batch D B S} {c : HOL4Batch D' B' S'} {K : HOL4.KernelModel O}
+    (f : S ≤ T) (g : S' ≤ T) (h : @HOL4.FromLem.Standard _ D B K.families)
+    (h' : @HOL4.FromLem.Standard _ D' B' K.families) (ha : a.Aligned K) (hc : c.Aligned K) :
     a.Compatible c := by
   intro r hr t ht e
   obtain ⟨x, hx⟩ := a.named r hr.1 hr.2
@@ -200,12 +207,12 @@ theorem Proofs.compatible {a c : HOL4Batch D B S} {K : HOL4.KernelModel O}
     have aux (p q : HOL4.QName) (eq : [p.thy,p.name] = [q.thy,q.name]) : p = q := by
       cases p; cases q; simpa using eq
     exact aux _ _ names
-  have eq := HOL4.Instance.eq_of_key_type x.visible y.visible same
+  have eq := HOL4.Instance.eq_of_key_type (f _ _ x.visible) (g _ _ y.visible) same
     (x.result.trans ((congrArg Prod.snd e).trans y.result.symm))
-  have val (m n : HOL4.Instance O 0) (hm : m.visible S) (hn : n.visible S) (mn : m = n) :
+  have val (m n : HOL4.Instance O 0) (hm : m.visible S) (hn : n.visible S') (mn : m = n) :
       HEq ((HOL4.Term.const (Γ := []) m hm).closed (K.restrict S))
-        ((HOL4.Term.const (Γ := []) n hn).closed (K.restrict S)) := by cases mn; rfl
-  exact (const_value _ h ha hr x hx).trans ((val _ _ _ _ eq).trans (const_value _ h hc ht y hy).symm)
+        ((HOL4.Term.const (Γ := []) n hn).closed (K.restrict S')) := by cases mn; rfl
+  exact (const_value _ h ha hr x hx).trans ((val _ _ _ _ eq).trans (const_value _ h' hc ht y hy).symm)
 
 end HOL4Batch
 section

@@ -367,6 +367,72 @@ union of the binder types for all three batches. `claimIn` and
 The existence results concern the observed fragment. They impose
 no axioms from the rest of either prover's libraries.
 
+### Joint models and signature reducts
+
+`Paired.jointRooms` uses the original four-file Standard development.
+On [HOL4][hbatch], the ordering and option declarations are checked in
+two proper sub-signatures. Each rejects the other's imports. One
+sorted model satisfies the images of all 17 branch equations in the
+larger visible room. On [Isabelle/HOL][ibatch], the shared table has
+an exact model expansion along **any** positional extension, preserving
+all 13 equations. In both cases the 54 mapped propositions agree
+with their mapped source assertions in every admitted extension of
+the pinned link, including the link itself. The claims are conclusions.
+The [whole-source replay](#all-58-obligations-in-the-kernel) checks both
+theorems and their transitive axiom dependencies.
+
+For separate libraries, decide first whether to preserve just the
+observed operations or the entire local models. The latter also
+preserves arbitrary assignments made outside the observations.
+
+| What must extend | Exact test |
+| --- | --- |
+| HOL4 declarations over a fixed operator signature | [`Joint.hol4_signature_iff`][reducts] requires the same scheme wherever a qualified name is declared twice. |
+| HOL4 ground imports in those rooms | [`HOL4Batch.joint_iff`][deep] requires pairwise `Compatible`, including self-comparisons, and one standard interpretation of the type families. The source tables and library mappings may differ. |
+| HOL4 type families for separated libraries | [`joint_standard_iff`][families] compares the **pointed** operators at every shared nominal name and all arguments. `realizeAt` keeps a specified common interpretation. |
+| Isabelle ground imports placed in an injectively keyed common table | [`Joint.isabelle_placements_iff`][reducts] tests the values at repeated qualified ground keys in the original batches. The witness uses one source type interpretation and one set of carrier bijections in the reduct. |
+| Exact local models at a specified type interpretation | [`Joint.core_reducts_iff`, `hol4_reducts_iff`, `isabelle_reducts_iff`][reducts] require that interpretation in each reduct and equal functions on every identified declaration. The test covers all assignments, including unused ones. |
+
+For [complete Lem histories][reducts], `Joint.linked_reducts_iff`
+takes actual development embeddings and admitted local models. Search
+only over the combined primitive inputs. Reconstruct the combined
+definitions with `restore`, check admission, and compare the local
+**input** reducts. Uniqueness of reconstruction in each local link
+then gives the full reduct equalities. This allows an old input to map
+to a defined symbol. For pinned links, `Standard.linkAfter_continues`
+supplies an embedding after a successful continuation. Unrelated
+preparations need their own maps and compatible carriers. Matching
+source spellings alone does not supply them.
+
+The [transfer lemmas][transfer] use the existing room satisfaction
+conditions. `Placement.agrees_iff` and `Ground.hol4_equations_iff`
+let a client derive agreement from the base interpretations and
+checked branch equations. Apply `ClaimTable.isabelle_joint_iff` or
+`hol4_joint_iff` to a successful observation. For an indexed
+specialization, `Branch.specialization_iff` compares two closed
+[client programs][client-programs], including saved bodies. It uses
+their result bijection, so the source and specialized types can differ.
+This comparison does not identify distinct carriers as equal.
+
+**Numbering matters.** Bool uses slot zero for unary negation,
+Basic_classes for binary conjunction. The [tests][joint-tests] prove
+that no Isabelle prefix signature extends both original layouts.
+Use placements to recompile them first. With the same atom numbering
+and a prefix of mapped references, [`Binding.sign_le`][model-prefix]
+and `Placement.model_reduct` instead preserve the original room
+and all its sentences. The tests exhibit such a reduct for Bool,
+coalesce `HOL.eq` on Booleans across Bool and Maybe, keep equality on
+Boolean options separate, and reject a contradictory Boolean equality.
+On HOL4, swapping the coordinates of `NONE` and `SOME false`
+obstructs alignment at `option$NONE`. Even a changed default point
+can obstruct a common standard type family.
+
+These are object-level existence and satisfaction results. Extra
+target axioms, equations at unobserved specializations and equivalence
+of the full prover libraries require separate proofs. No categorical
+pushout, uniqueness outside the covered declarations or correctness of
+the external printer is assumed or concluded.
+
 ### Using just the operations in one expression
 
 `Subject.resolved` proves that every decoded reference, even under a
@@ -787,6 +853,12 @@ conditions.
 [witness]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Examples.lean
 [placements]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Defs.lean
 [compatibility]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Thms.lean
+[reducts]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Reducts.lean
+[transfer]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Transfer.lean
+[joint-tests]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Tests.lean
+[model-prefix]: ../../../Silmaril/Logic/Lem/ToHOL/Model/Thms.lean
+[families]: ../../../Silmaril/Logic/HOL4/FromLem/Assertion/Thms.lean
+[client-programs]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Saved.lean
 [joint]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Maybe.lean
 [audits]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Audits.lean
 [maybe4]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L128-L190

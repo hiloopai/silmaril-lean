@@ -13,7 +13,7 @@ mkdir "$dir/ground"
 (cd "$LEM" && echo 'dc4a5f423febacaa9a1c6a2c9121131593aac7e3a0a56ec5f11e0b16e7dd0268  tests/backends/coq_test.lem' | sha256sum -c -)
 sed -n '54,59p' "$LEM/tests/backends/coq_test.lem" > "$dir/imported.lem"
 cd "$repo"
-lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine \
+lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Cases.Thms \
   +Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Defs
 lake env lean -DwarningAsError=true --run tests/lem/isabelle_indexed/Check.lean "$dir"
 cp tests/hol4/verifyRawScript.sml "$dir/"
@@ -38,3 +38,5 @@ grep -F 'importedScript.sml : UnequalLengths' result
 (cd ground && "$HOL/bin/Holmake" --no-cache verifyVineTheory.uo)
 cd "$repo"
 lake env lean -DwarningAsError=true --run tests/hol4/Vine.lean "$dir/ground/vine.fields"
+lake env lean -DwarningAsError=true --run tests/hol4/Equations.lean "$dir/ground/equations.fields"
+lake env lean -DwarningAsError=true tests/hol4/Rebind.lean

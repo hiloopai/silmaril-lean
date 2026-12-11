@@ -61,19 +61,46 @@ theorem hol4_equations_iff {primitive base bs I} (T : @Model D (fragment A))
 end Ground
 end
 
+namespace HOL4Batch
+variable {ι : Type} {D₀ : ι → TypeModel} {B₀ : ι → HOL4.FromLem.Library O} {S₀ : ι → HOL4.Signature O}
+  (b : ∀ i, HOL4Batch (D₀ i) (B₀ i) (S₀ i)) (inc : ∀ i, S₀ i ≤ S)
+
+include inc in
+/-- Standard type interpretations may come from different links. Keep
+the specified common families, including their values on unused operators. -/
+theorem realizeAt {H : HOL4.Families O} (std : ∀ i, @HOL4.FromLem.Standard O (D₀ i) (B₀ i) H)
+    (ok : ∀ i j, (b i).Compatible (b j)) :
+    ∃ K : HOL4.KernelModel O, K.families = H ∧ ∀ i, (b i).Aligned K :=
+  Proofs.realizeAt std b ok inc
+
+include inc in
+/-- A common visible signature rules out two different schemes at
+the same qualified name. Each batch uses its own signature reduct. -/
+theorem joint_iff :
+    (∃ K : HOL4.KernelModel O, (∀ i, @HOL4.FromLem.Standard O (D₀ i) (B₀ i) K.families) ∧
+      ∀ i, (b i).Aligned K) ↔
+    (∃ H, ∀ i, @HOL4.FromLem.Standard O (D₀ i) (B₀ i) H) ∧ ∀ i j, (b i).Compatible (b j) := by
+  refine ⟨fun ⟨K, h, a⟩ => ⟨⟨_, h⟩, fun i j => Proofs.compatible (inc i) (inc j) (h i) (h j) (a i) (a j)⟩, ?_⟩
+  rintro ⟨⟨H, h⟩, ok⟩; obtain ⟨K, rfl, a⟩ := realizeAt b inc h ok
+  exact ⟨K, h, a⟩
+
+end HOL4Batch
+
 /-- One interpretation, also for overlapping batches. Compatibility
 includes collisions *within* each table (take i = j). -/
 theorem HOL4Batch.realize {ι : Type} (b : ι → HOL4Batch D B S)
     (ok : ∀ i j, (b i).Compatible (b j)) (sep : B.Separated) :
-    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K :=
-  HOL4Batch.Proofs.realize b ok sep
+    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K := by
+  obtain ⟨H, std⟩ := realize_types sep D
+  obtain ⟨K, rfl, a⟩ := realizeAt b (fun _ => le_refl S) (fun _ => std) ok
+  exact ⟨K, std, a⟩
 
 /-- A visible scheme uses all its parameters. Matching its qualified
 name and result type therefore fixes the full HOL4 instance. -/
 theorem HOL4Batch.compatible_of_aligned {a c : HOL4Batch D B S} {K : HOL4.KernelModel O}
     (h : @HOL4.FromLem.Standard _ D B K.families) (ha : a.Aligned K) (hc : c.Aligned K) :
     a.Compatible c :=
-  HOL4Batch.Proofs.compatible h ha hc
+  HOL4Batch.Proofs.compatible (le_refl S) (le_refl S) h h ha hc
 
 theorem HOL4Batch.realizable_iff {ι : Type} (b : ι → HOL4Batch D B S) (sep : B.Separated) :
     (∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K) ↔

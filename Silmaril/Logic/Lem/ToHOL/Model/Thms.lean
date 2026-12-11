@@ -36,6 +36,23 @@ theorem model_map (f : Hom F G) (M : Model G) (δ : TyEnv n) :
     (b.map f).model M δ = b.model (M.reduct f) δ :=
   Proofs.model_map b f M δ
 
+/-- A fixed atom table and consistently numbered slots give a genuine
+HOL inclusion, including repeated occurrences of the same reference. -/
+theorem sign_le {l' : Layout n} (c : Binding G l') (f : Hom F G)
+    (types : l.types = l'.types) (slots : (b.map f).refs <+: c.refs) : l.sign ≤ l'.sign := by
+  have h := slots.map Ref.type
+  rw [(b.map f).types, c.types] at h
+  exact ⟨by simp [Layout.sign, Layout.sig, types], by simpa [Layout.sign, Layout.sig, types] using h.map (scheme l'.types)⟩
+
+/-- Canonical models commute with these inclusions. Only the
+instances actually stored in the smaller binding need agree. -/
+theorem model_reduct {l' : Layout n} (c : Binding G l') (f : Hom F G)
+    (types : l.types = l'.types) (slots : (b.map f).refs <+: c.refs)
+    (inc : l.sign ≤ l'.sign) (M : Model F) (N : Model G) (δ : TyEnv n)
+    (ok : ∀ r ∈ b.refs, (r.map f).eval N δ = r.eval M δ) :
+    Institution.Metatheory.HOL.Model.reduct inc (c.model N δ) = b.model M δ :=
+  Proofs.model_reduct b c f types slots inc M N δ ok
+
 theorem eval_global (M : Model F) (δ : TyEnv n) (ρ : HOLLight.TypeValuation.{0})
     {r : Ref F n} (hr : b.refs[k]? = some r) :
     HOLLight.ConstEval (b.model M δ) ρ (.user k []) (ty l.types r.type)

@@ -7,6 +7,21 @@ namespace Silmaril.Logic.Lem.Pattern.Linker.Constraints.Proofs
 open Core Inference
 variable {n m : Nat} {st : Shape n}
 
+theorem generalize_instances {w ns rows} {t : Table w ns 0 rows} {extra : Equations 0}
+    {u : TypeExpr 0} {sig : Scheme} (ok : t.generalize extra u = some sig) {m : Nat} (a : Ty m) :
+    (∃ args, sig.body.subst args = a) ↔
+      ∃ μ ρ, Inference.Solves μ (extra ++ t.equations) ∧ Inference.Pattern.decode Fin.elim0 ρ (u.subst μ) = a := by
+  obtain ⟨s, _, ok⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨_, _, ok⟩ := Option.bind_eq_some_iff.mp ok
+  cases Option.some.inj ok
+  rw [Inference.Pattern.scheme_instances]
+  constructor
+  · rintro ⟨ρ, h⟩
+    exact ⟨s.subst, ρ, s.principal.1, h⟩
+  · rintro ⟨μ, ρ, h, eq⟩
+    rw [← s.principal.2 μ h, Inference.Mono.subst_seq, Inference.Pattern.decode_subst] at eq
+    exact ⟨_, eq⟩
+
 private theorem product_cons (x : TypeExpr n) (xs : List (TypeExpr n)) :
     product (x :: xs) = some (TupleShape.nest tuple x xs) := by
   induction xs generalizing x with

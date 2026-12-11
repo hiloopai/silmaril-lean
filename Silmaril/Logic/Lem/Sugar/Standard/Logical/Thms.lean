@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend
+public import Silmaril.Logic.Lem.Shallow.Targets
+import Silmaril.Logic.Lem.Elaboration.Resolve.Instances.Thms
 import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Logical
 import Silmaril.Proofs.Logic.Lem.Sugar.Standard.Naturals
 import all Silmaril.Logic.Lem.Shallow.Standard
@@ -126,6 +128,26 @@ theorem Projection.contains_iff (n : Nat) : Projection.contains t ok q n = true 
 instantiation of the type assigned to the unused second binder. -/
 theorem Unused.holds_true (A : HOL.Pointed) : Unused.holds t ok q A = true :=
   Logical.Proofs.unused_true t ok q A
+
+theorem Unused.independent (A B : HOL.Pointed) : Unused.holds t ok q A = Unused.holds t ok q B :=
+  (Unused.holds_true t ok q A).trans (Unused.holds_true t ok q B).symm
+
+theorem Unused.saved : ((Unused.linked t ok q).development.world.bodyAt (Unused.test58 t ok q).key).isSome := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+/-- Forgetting lambda domains and global instances loses essential typing information. -/
+theorem Unused.erased_rejected (m : Nat) :
+    Inference.check (n := m) Fin.elim0
+      (Inference.forget ((Unused.test58 t ok q).saved (Unused.saved t ok q)).erase) .bool = none := by
+  apply QuantifiedProjection.erased_rejected
+  rcases ok with rfl | rfl <;> lem_rfl
+
+/-- Both induced models read the saved body with its type argument. -/
+theorem Unused.targets_true (V : HOL4.FromLem.Family.Vocabulary 1) (A : HOL.Pointed) :
+    (Unused.test58 t ok q).readHOL4 (Unused.saved t ok q) V "test58" (fun _ => A) = true ∧
+    (Unused.test58 t ok q).readIsabelle (Unused.saved t ok q) (fun _ => A) = true :=
+  ⟨((Unused.test58 t ok q).readHOL4_eq ..).trans (Unused.holds_true t ok q A),
+   ((Unused.test58 t ok q).readIsabelle_eq ..).trans (Unused.holds_true t ok q A)⟩
 
 namespace Basic
 
