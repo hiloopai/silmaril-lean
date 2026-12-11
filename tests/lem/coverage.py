@@ -314,13 +314,14 @@ def driver_environment(work, *, coverage=False):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Catalog.Thms")
     search = os.pathsep.join(filter(None, [str(work), os.getenv("LEAN_PATH")]))
     env = dict(os.environ, LEAN_PATH=search)
-    modules = ["library/numbers", "standard"]
+    modules = ["library/numbers/Logical", "standard/Logical"]
     if coverage:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms",
-            "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter", "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs")
-        modules.append("library/words")
+            "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
+            "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered")
+        modules.extend(["library/words/Logical", "standard/Supplements"])
     for name in modules:
-        module = Path("tests/lem") / name / "Logical.lean"
+        module = Path("tests/lem") / (name + ".lean")
         output = work / module.with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
         run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "-o", output, module, env=env)
