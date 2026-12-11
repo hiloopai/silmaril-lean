@@ -2,8 +2,8 @@ module
 
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Discrete
-meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Discrete
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
+meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 
 open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
 
@@ -61,6 +61,25 @@ private def discrete {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO
       throw (IO.userError s!"accepted {other} at {label}")
   IO.println s!"{reprStr t} matched {eqs} equalities and {ords} order claims"
 
+private def reals {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
+  let bs := Reals.bindings d
+  unless bs.length == 13 do throw (IO.userError "missing real primitive")
+  let mut checked := 0
+  for xs in rows do
+    let some label := xs[3]? | throw (IO.userError "missing name")
+    unless label.startsWith "real_test" || label == "integer_test29" do continue
+    if label.startsWith "real_test5" then continue
+    let some c := Reals.observe? d bs ["Num",label] xs
+      | throw (IO.userError s!"failed real comparison at {label}")
+    unless c.predicate.run do throw (IO.userError s!"matched a false real assertion at {label}")
+    checked := checked + 1
+  unless checked == 34 do throw (IO.userError "incomplete real observations")
+  for (label,other) in [("real_test7","real_test8"),("real_test28","real_test29")] do
+    let [xs] := rows.filter (fun xs => xs[3]? == some other) | throw (IO.userError s!"missing {other}")
+    unless (Reals.observe? d bs ["Num",label] (xs.set 3 label)).isNone do
+      throw (IO.userError s!"accepted {other} at {label}")
+  IO.println s!"{reprStr t} matched {checked} claims involving mathematical reals"
+
 /-- A separate three-file regression. The original batch is never edited. -/
 private def refutable (t : Surface.Target) (files : Elaboration.Sources) : IO Unit := do
   let src := "declare {isabelle;hol} rename module = lem_num
@@ -104,4 +123,4 @@ public def main (args : List String) : IO Unit := do
   refutable t files
   match link t files with
   | .error e => throw (IO.userError (reprStr e))
-  | .ok d => verify d rows; discrete d rows
+  | .ok d => verify d rows; discrete d rows; reals d rows
