@@ -160,23 +160,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
     parser.add_argument("target", choices=[*GENERATED, "lean", "agreement"])
-    parser.add_argument("--focus", action="store_true",
-                        help="check power declarations, selected printers and downstream assertions in Lean")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--focus", dest="mode", action="store_const", const="--focus",
+                      help="check power declarations, selected printers and downstream assertions in Lean")
+    mode.add_argument("--extra", dest="mode", action="store_const", const="--extra",
+                      help="also check all Num_extra declarations, with a restricted List import")
+    mode.add_argument("--full-imports", dest="mode", action="store_const", const="--full-imports",
+                      help="check all ten files without omissions, stopping at the first failure per target")
     parser.add_argument("--powers", nargs="*", choices=POWERS,
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
-    if args.target != "lean" and (args.powers is not None or args.focus):
-        parser.error("--powers and --focus apply only to the Lean replay")
+    if args.target == "agreement":
+        if args.powers is not None or args.mode not in (None, "--full-imports"):
+            parser.error("agreement accepts only the complete Num or --full-imports")
+    elif args.target != "lean" and (args.powers is not None or args.mode):
+        parser.error("source selection flags apply only to Lean checks")
+    if args.powers is not None and args.mode in ("--extra", "--full-imports"):
+        parser.error("--extra and --full-imports require the complete Num file")
     if args.target == "isa" and not args.word_lib:
         parser.error("isa requires --word-lib")
     with tempfile.TemporaryDirectory() as tmp:
         if args.target == "lean":
             powers = POWERS if args.powers is None else args.powers
-            lean(args.lem.resolve(), Path(tmp), powers + (["--focus"] if args.focus else []))
+            lean(args.lem.resolve(), Path(tmp), powers + ([args.mode] if args.mode else []))
             return
         if args.target == "agreement":
-            lean(args.lem.resolve(), Path(tmp), [], driver="Agreement.lean")
+            lean(args.lem.resolve(), Path(tmp), [args.mode] if args.mode else [], driver="Agreement.lean")
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)

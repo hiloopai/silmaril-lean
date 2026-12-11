@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client
+  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client collections_client finite_map
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -138,6 +138,15 @@ Proof
   simp [stringFromList_def]
 QED
 
+Theorem list_display_collision:
+  !x y. (instance_Show_Show_list_dict instance_Show_Show_string_dict).show_method
+          [x ++ [CHR 34] ++ "; " ++ [CHR 34] ++ y] =
+        (instance_Show_Show_list_dict instance_Show_Show_string_dict).show_method [x; y]
+Proof
+  simp [instance_Show_Show_list_dict_def, display_list, lem_stringTheory.concat_def,
+        quote_bytes, APPEND_ASSOC]
+QED
+
 Theorem display_set:
   !f s. FINITE s ==>
     ?xs. set xs = s /\ ALL_DISTINCT xs /\
@@ -154,6 +163,95 @@ Theorem display_relation:
     else stringFromSet f r
 Proof
   rw [stringFromRelation_def, SUBSET_DEF, RES_FORALL_THM, IN_DEF] >> metis_tac []
+QED
+
+Theorem display_instances:
+  (!b. instance_Show_Show_bool_dict.show_method b = if b then "true" else "false") /\
+  (!d. (instance_Show_Show_Maybe_maybe_dict d).show_method NONE = "Nothing") /\
+  (!d x. (instance_Show_Show_Maybe_maybe_dict d).show_method (SOME x) =
+    "Just (" ++ d.show_method x ++ ")") /\
+  (!d e x y. (instance_Show_Show_tup2_dict d e).show_method (x,y) =
+    "(" ++ d.show_method x ++ ", " ++ e.show_method y ++ ")") /\
+  (!d xs. (instance_Show_Show_list_dict d).show_method xs = stringFromList d.show_method xs) /\
+  (!d s. (instance_Show_Show_set_dict d).show_method s = stringFromSet d.show_method s)
+Proof
+  simp [instance_Show_Show_bool_dict_def, instance_Show_Show_Maybe_maybe_dict_def, stringFromMaybe_def,
+        instance_Show_Show_tup2_dict_def, stringFromPair_def, instance_Show_Show_list_dict_def,
+        instance_Show_Show_set_dict_def, APPEND_ASSOC]
+QED
+
+(* Every proper subedge in a removed path has a smaller rank difference. *)
+Theorem ranked_reduction:
+  !r (h:'a -> num).
+    transitive r /\ (!x y. (x,y) IN r /\ x <> y ==> h x < h y) ==>
+    transitive_closure (withoutTransitiveEdges r) = r
+Proof
+  rpt strip_tac >>
+  ‘transitive_closure r = r’ by metis_tac [set_relationTheory.transitive_tc] >>
+  ‘withoutTransitiveEdges r SUBSET r’ by
+    simp [SUBSET_DEF, pairTheory.FORALL_PROD, withoutTransitiveEdges_def] >>
+  ‘!x y. (x,y) IN r /\ (x,y) NOTIN withoutTransitiveEdges r ==>
+     ?z. x <> z /\ z <> y /\ (x,z) IN r /\ (z,y) IN r’ by
+    (simp [withoutTransitiveEdges_def, RES_FORALL_THM] >> metis_tac []) >>
+  ‘!n x y. h y - h x = n /\ (x,y) IN r ==>
+     (x,y) IN transitive_closure (withoutTransitiveEdges r)’ by
+    (completeInduct_on ‘n’ >> rpt strip_tac >>
+     Cases_on ‘(x,y) IN withoutTransitiveEdges r’
+     >- metis_tac [set_relationTheory.tc_rules] >>
+     ‘?z. x <> z /\ z <> y /\ (x,z) IN r /\ (z,y) IN r’ by metis_tac [] >>
+     ‘h x < h z /\ h z < h y’ by metis_tac [] >>
+     ‘h z - h x < n /\ h y - h z < n’ by decide_tac >>
+     metis_tac [set_relationTheory.tc_rules]) >>
+  ‘r SUBSET transitive_closure (withoutTransitiveEdges r)’ by
+    (simp [SUBSET_DEF, pairTheory.FORALL_PROD] >> metis_tac []) >>
+  metis_tac [set_relationTheory.tc_mono, SUBSET_ANTISYM]
+QED
+
+Theorem finite_order_reduction:
+  !r. FINITE r /\ transitive r /\ set_relation$antisym r ==>
+    transitive_closure (withoutTransitiveEdges r) = r
+Proof
+  rpt strip_tac >>
+  qabbrev_tac ‘p = \x. {z | (z,x) IN r /\ z <> x}’ >>
+  irule ranked_reduction >> simp [] >>
+  qexists_tac ‘\x. CARD (p x)’ >> simp [] >> rpt strip_tac >>
+  ‘p y SUBSET IMAGE FST r’ by
+    (simp [Abbr ‘p’, SUBSET_DEF, pairTheory.EXISTS_PROD] >> metis_tac []) >>
+  ‘FINITE (p y)’ by metis_tac [IMAGE_FINITE, SUBSET_FINITE] >>
+  ‘p x PSUBSET p y’ by
+    (simp [Abbr ‘p’, PSUBSET_DEF, SUBSET_DEF, EXTENSION] >>
+     metis_tac [set_relationTheory.transitive_def, set_relationTheory.antisym_def]) >>
+  metis_tac [CARD_PSUBSET]
+QED
+
+Definition triangle_def:
+  triangle = {0:num;1;2} CROSS {0:num;1;2}
+End
+
+Theorem pruned_triangle:
+  withoutTransitiveEdges triangle = {}
+Proof
+  ‘transitive_closure triangle = triangle’ by
+    (irule set_relationTheory.transitive_tc >> simp [triangle_def, set_relationTheory.transitive_def]) >>
+  ‘range triangle = {0;1;2}’ by
+    (simp [lemTheory.range_eval, EXTENSION, triangle_def, pairTheory.EXISTS_PROD] >> metis_tac []) >>
+  simp [withoutTransitiveEdges_def, EXTENSION, pairTheory.FORALL_PROD, RES_FORALL_THM] >>
+  qx_genl_tac [‘x’, ‘y’] >> Cases_on ‘(x,y) IN triangle’ >> simp [] >>
+  fs [triangle_def] >> rfs [] >>
+  FIRST (map (fn v => qexists_tac v >> simp [] >> NO_TAC) [‘0’, ‘1’, ‘2’])
+QED
+
+Theorem display_triangle:
+  FINITE triangle /\ transitive triangle /\
+  (!f. stringFromRelation f triangle = "trancl of {}") /\
+  transitive_closure (withoutTransitiveEdges triangle) <> triangle
+Proof
+  ‘transitive triangle’ by simp [triangle_def, set_relationTheory.transitive_def] >>
+  ‘triangle <> {}’ by (simp [EXTENSION, triangle_def] >> qexists_tac ‘(0,0)’ >> simp []) >>
+  ‘transitive_closure ({}:(num # num) set) = {}’ by
+    (irule set_relationTheory.transitive_tc >> simp [set_relationTheory.transitive_def]) >>
+  simp [display_relation, pruned_triangle, stringFromSet_def, stringFromListAux_def] >>
+  simp [triangle_def]
 QED
 
 Theorem migration_option:
@@ -175,6 +273,43 @@ Proof
   simp [legacy_both_def, legacy_first_def, legacy_rest_def, legacy_folded_def]
 QED
 
+Theorem migration_collections:
+  (!xs n. legacy_at xs n = EL n xs) /\
+  (!s d. legacy_choose s d = CHOICE s) /\
+  (!s d. s <> {} ==> legacy_choose s d IN s) /\
+  (!s. FINITE s ==> set (legacy_elements s) = s /\ ALL_DISTINCT (legacy_elements s) /\
+    LENGTH (legacy_elements s) = legacy_size s)
+Proof
+  simp [legacy_at_def, legacy_choose_def, legacy_elements_def, legacy_size_def, SET_TO_LIST_INV, SET_TO_LIST_CARD, CHOICE_DEF]
+QED
+
+Theorem migration_map:
+  (!p m. legacy_all p m <=> (!k v. FLOOKUP m k = SOME v ==> p k v)) /\
+  (!x y p m. legacy_exist x y p m <=> (?k v. FLOOKUP m k = SOME v /\ p k v))
+Proof
+  simp [legacy_all_def, legacy_exist_def, FEVERY_DEF, FLOOKUP_DEF,
+        pairTheory.UNCURRY_DEF] >> metis_tac []
+QED
+
+(* Map.all conjoins the lookup with the predicate. Compare the
+   printed tests with that unrestricted conjunction and its dual. *)
+Theorem migration_map_agreement:
+  (!p m. (legacy_all p m <=> (!k v. p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ ~legacy_all p m) /\
+  (!x y p m. (legacy_exist x y p m <=> ~(!k v. ~p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ legacy_exist x y p m)
+Proof
+  rewrite_tac [migration_map] >> metis_tac []
+QED
+
+Theorem migration_empty_map:
+  !x y p. legacy_all p FEMPTY /\ ~legacy_exist x y p FEMPTY /\
+    ~(!k v. p k v /\ FLOOKUP FEMPTY k = SOME v) /\
+    ~(!k v. ~p k v /\ FLOOKUP FEMPTY k = SOME v)
+Proof
+  simp [migration_map]
+QED
+
 val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
@@ -182,4 +317,6 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, display_set, display_relation, migration_option, migration_list]
+   quote_bytes, display_list, list_display_collision, display_set, display_relation, display_instances,
+   ranked_reduction, finite_order_reduction, pruned_triangle, display_triangle, migration_option, migration_list,
+   migration_collections, migration_map, migration_map_agreement, migration_empty_map]

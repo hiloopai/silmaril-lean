@@ -1,0 +1,8 @@
+open import Basic_classes Maybe Num
+let optional (x : maybe bool) (y : maybe bool) = x = y
+let sameNat (x : nat) (y : nat) = x = y
+let sameList (x : list bool) (y : list bool) = unsafe_structural_equality x y
+let distinctWord (x : int32) (y : int32) = x <> y
+let equalLong (x : int64) (y : int64) = x = y
+val callbacks : forall 'a. (nat -> maybe (list 'a)) -> (nat -> maybe (list 'a)) -> bool
+let callbacks x y = unsafe_structural_equality x y

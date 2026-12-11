@@ -10,9 +10,10 @@ namespace Silmaril.Logic.Lem.Recursion.NatMatch
 open Core
 open Elaboration (World Scope Check reject)
 
+/-- Syntactic routing only. The split rechecks annotations in the actual namespace. -/
 def handles (b : Source.Binding) : Bool :=
   match b.body.val with
-  | .cases (some _) ((p, _) :: _) => (literal p).isSome
+  | .cases (some _) ((p, _) :: _) => (literal (.mk [] [] []) p).isSome
   | _ => false
 
 def rows : (k : Kind) → (rs : List Row) →
@@ -26,7 +27,7 @@ def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Spli
   match head : b.head, tree : b.body.val with
   | .function f args, .cases (some e) rs =>
     guard (!(w.rules.any fun r => r.reserved s.visible e.val))
-    match scrut : parameter e.val with
+    match scrut : parameter s.visible e.val with
     | some x =>
       guard (!(w.rules.any fun r => r.reserved s.visible (.ident ⟨x, []⟩)))
       let ⟨(base, step), eq⟩ ← rows k rs
@@ -35,7 +36,7 @@ def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Spli
       if argsOk : args[k.index]?.bind Spine.binder = some x.val ∧ args.length = k.arity ∧
           ∀ p ∈ args, (Spine.binder p).isSome then
         if fresh : (Source.name b :: names).Nodup ∧ ∀ n ∈ names, s.visible.constructorAt [n] = none then
-          if pats : (∀ i, literal (base i).1 = some i.val) ∧ offset step.1 = some (y, k.offset) then
+          if pats : (∀ i, literal s.visible (base i).1 = some i.val) ∧ offset step.1 = some (y, k.offset) then
             return ⟨args, base, step, y, ⟨f, head⟩, ⟨e, x, eq ▸ tree, scrut, argsOk.1⟩,
               argsOk.2.1, argsOk.2.2, fresh.1, fresh.2, pats.1, pats.2⟩
           else none

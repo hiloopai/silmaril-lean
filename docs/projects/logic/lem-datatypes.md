@@ -117,6 +117,25 @@ the stored values. The following laws are in `Indexed.Labels`.
   proposition-valued motive gives simultaneous induction.
   `Realizes.fold_make` is its equation on the actual typed constructor.
 
+On nominal Core values, use
+[`Realizes.inductionOn`, `fold_eq` and `fold_unique`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Fold/Thms.lean).
+Induction takes one predicate on the member, its assignment and its value,
+and a constructor step. `Indexed.Label.All` gives one hypothesis at each
+recursive position. For a fold, supply a family of result types indexed
+by member and assignment, and a branch per constructor.
+`Indexed.Label.mapChildren` keeps the external fields and replaces the
+recursive positions with results at their respective assignments.
+`Realizes.fold` uses the same traversal as `Algebra.fold`. Any function
+satisfying the constructor equations at all assignments equals this fold.
+
+For example, `h.nodeCount i q x` counts constructor occurrences in the
+mutual group realized by `h`. The value `L (M f (J n))` has count three
+regardless of the function and number. A list containing the same child
+twice counts both occurrences. `h.child_lt` proves strict decrease at
+every recursive position. `h.select_lt` gives this bound on the payload
+of a pattern after a successful tag test. These laws supply a termination
+measure for clients. They do not add a recursion rule to the source linker.
+
 Use `Prepared.indexed` for these allocations. `Prepared.lookupCtor`
 and `Prepared.lookupField` search both tables. The shared
 [`Focus`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Instance/Thms.lean)
@@ -124,6 +143,7 @@ provides introduction, projection, field extensionality and pattern
 views for both. The [Standard tests](../../../Silmaril/Logic/Lem/Datatype/Indexed/Tests.lean)
 cover imports and continuations on both targets, widths that change
 on recursive calls, list and pair nesting, record updates and aliases.
+They also evaluate the constructor count on exports from the second file.
 
 [`Indexed.Example.linked`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Example.lean)
 proves that the parsed source links and its named assertion follows

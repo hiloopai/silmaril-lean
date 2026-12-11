@@ -14,26 +14,6 @@ open Elaboration.Shape (keyAt readNode)
 variable {w : World} {ns : Namespace} {ps : List String} {O : @Pattern.Observations w.types}
   (R : @Source.Config w.types O _ w.runtime ps.length) (c : Pattern.Linker.Keys.Context w ns ps)
 
-/-- An inline finite set has the same element agreement obligation as a
-list of those original elements. An ascription must agree with them. -/
-private def setKey (a : Ty ps.length) (src : Surface.Expr) : Option (Ty ps.length) :=
-  letI := w.types
-  letI := O
-  match src with
-  | ⟨s, .set es⟩ => do
-    let k ← c.inputKey ⟨s, .list es⟩ (.list a)
-    Pattern.Linker.Keys.element (some k.val.val)
-  | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => setKey a e
-  | ⟨_, .typed e t⟩ => do
-    let k ← setKey a e
-    let written ← Elaboration.Shape.typeKeys ns ps (t.span.stop.offset + 1) t
-    guard (written.val = R.sets.type k)
-    return k
-  | e => do
-    let k ← c.inputKey e (R.sets.type a)
-    R.sets.element? k.val.val
-termination_by sizeOf src
-
 /-- Read the preceding input, then project into the actual new slots.
 Even if the result is Boolean, conflicting pattern groups are errors. -/
 private def enter (input : Source.Input ps.length) (a : Ty ps.length) (l : Pattern.Locals ps.length) :
@@ -48,7 +28,8 @@ private def enter (input : Source.Input ps.length) (a : Ty ps.length) (l : Patte
     | .domain (.name _) => return plain
     | .domain (.list p e) =>
       pure (p, Pattern.Linker.Keys.element ((c.inputKey e (.list a)).map (·.val.val)))
-    | .domain (.set p e) => pure (p, setKey R c a e)
+    | .domain (.set p e) =>
+      pure (p, (c.inputKey e (R.sets.type a)).bind fun k => R.sets.element? k.val.val)
     | .action m p e whole =>
       let fuel := e.span.stop.offset + 1
       let child := readNode w ns ps c.names c.ctx c.keys fuel

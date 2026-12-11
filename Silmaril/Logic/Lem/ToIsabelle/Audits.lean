@@ -14,6 +14,8 @@ import Silmaril.Logic.Lem.ToIsabelle.Groups
 import Silmaril.Logic.Lem.ToIsabelle.Maybe.Thms
 import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -124,6 +126,16 @@ private def variants (order opt : String) : Option (Bool × Bool) := do
 #guard variants "LT | GT | EQ" "Nothing | Just of 'a" == some (false, true)
 #guard variants "LT | EQ | GT" "Nothing | Just of bool" == some (true, false)
 
+-- A joint declaration is still visible at its lexical path after a module closes.
+#guard
+  let src := "module Inner = struct type a = A of b and b = B | Next of a end"
+  match Standard.linkSources .isabelle [("nest.lem", src)] with
+  | .error _ => false
+  | .ok d =>
+    d.prepared.groups.families.any fun f =>
+      f.schema.header.modulePath == ["Nest", "Inner"] &&
+      (Variant.Regular.simultaneous? d (fun _ => f.schema)).isSome
+
 open Isabelle.HOL
 
 run_elab do
@@ -188,6 +200,12 @@ run_elab do
     ``Isabelle.HOL.Native.Optional.domainQuote, ``Isabelle.HOL.Native.Optional.domain_iff,
     ``Isabelle.HOL.Native.Optional.all_eq, ``Isabelle.HOL.Native.Optional.ex_eq,
     ``every_eq, ``someWhere_eq, ``Basic.comparator_iff,
+    ``Variant.Regular.ofDeclared, ``Variant.Regular.simultaneous?,
+    ``Variant.Regular.relabel_refl, ``Variant.Regular.relabel_trans,
+    ``Variant.Regular.make, ``Variant.Regular.split, ``Variant.Regular.cases_hit, ``Variant.Regular.cases_curried,
+    ``Variant.Regular.elim_iff, ``Variant.Regular.fold, ``Variant.Regular.nativeLeaves,
+    ``Variant.Regular.operation, ``Variant.Regular.requested, ``Variant.Regular.sized,
+    ``Variant.Regular.holds_iff, ``Variant.Regular.judgment_iff, ``Variant.Regular.linked_iff,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

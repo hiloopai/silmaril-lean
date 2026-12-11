@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from check import HERE, URL, fetch, run
+from coverage import driver_environment
 
 
 RUNNER = r"""
@@ -42,9 +43,10 @@ def compare(work, remote):
     (work / "together.lem").write_text(add.replace("\nadd0", "\nand " + header + "\nadd0") + "and\n" + rules)
 
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Thms",
-        "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests")
+        "+Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests", "+Silmaril.Logic.Lem.Standard.Thms")
     lean = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
-               "--run", HERE / "Indreln.lean", work, *sorted((src / "library").glob("*.lem")))
+               "--run", HERE / "Indreln.lean", work, src / "library/bool.lem",
+               env=driver_environment(work))
     run("make", "ocaml-libs", cwd=src / "library", env=env)
     run("make", "extract_zarith", cwd=src / "ocaml-lib")
 
@@ -64,7 +66,7 @@ def compare(work, remote):
         text = " ".join((work / name).read_text().split())
         if text.count(marker) != 2 or "nat0" not in text or step not in text:
             raise ValueError(f"unexpected predicate translation in {name}")
-    print("Original two groups parsed and emitted. Standard rejected the local nat on both targets.")
+    print("Linked both original predicates on both targets with pinned Bool and an import facade.")
 
     emit("split", "-ocaml", error="relation missing: add")
     emit("join", "-ocaml", error="type mismatch: mk_app")

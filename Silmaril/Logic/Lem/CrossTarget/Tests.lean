@@ -17,6 +17,18 @@ private def privateUse := "let {hol} flag = true assert {hol} p : flag"
 private def early := "val flag : bool let {hol} flag = true assert p : flag let {isabelle} flag = false"
 private def shadow := "module A = struct let flag = true end open A let {hol} flag = false assert p : flag"
 private def conflict := "let {hol} flag = true let {isabelle} flag x = x"
+
+-- A rejected pair of inferred signatures can still share all type carriers.
+open scoped Shallow
+private def splitBatch := lem_files% ["split.lem" => "let {hol} f = true let {isabelle} f x = x"]
+private def splitH := lem_standard% splitBatch .hol
+private def splitI := lem_standard% splitBatch .isabelle
+
+example : (compare splitH splitI false).isOk = false := by decide +kernel
+
+example : (world splitH).types = (world splitI).types :=
+  linked_types_eq (splitBatch.standard_ok _) (splitBatch.standard_ok _) (by lem_rfl)
+
 private def overlap := "val flag : bool let {hol;ocaml} flag = true let {isabelle;ocaml} flag = false"
 private def locked := "val flag : bool
   let inline {hol;ocaml} flag = true let inline {isabelle;ocaml} flag = false"

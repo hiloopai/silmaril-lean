@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Inline.Check.Null.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Maybe.Default
 public import Silmaril.Logic.Lem.Library.Word.SizeLink
@@ -121,24 +121,27 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
       · rfl⟩ }
   (j.trans (Component.right (a := p.numberRules) (b := p.externalRules) rfl)).trans p.externalPart
 
-/-- Numerals require the scalar payload and the class inventory in the
-same world. Both inclusions follow the ones used by the installers. -/
+/-- Numerals and qualified recursion read the class log through the
+same inclusion as the class installer. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
     (qualified : Hooks (some r) p.types)
     (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
-  let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
-  let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let h : p.coreRules.target = p.termRules.target := rfl
-  let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-    Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-  let scalar := lib.trans ((Component.left h).trans i)
+  let l : (Library.Lists.rules t).target = (Recursion.Source.policy t).target := rfl
+  let k : (Library.Adapter.rules t p.types).target = ((Library.Lists.rules t).union (Recursion.Source.policy t) l).target := rfl
+  let corePart := (Component.left h).trans i
+  let scalar := (Component.left k).trans corePart
   let cls := p.classPart.trans i
+  let listPart := (Component.right k).trans corePart
+  let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
+  let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes)
+  let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let casesPart := p.viewHooks a (p.syntaxPart i) (p.stringViews scalar) full
   let classes := Classes.Adapter.adapter t p.types
   let bindings := qualified.orElse (casesPart.orElse (classes r cls))
-  numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
+  numbers.orElse (core.orElse bindings)
 
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
   fun _ i => p.expressionHooks i {}
@@ -213,7 +216,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
     let basicPart : Component p.basicRules p.printerRules p.types :=
-      (Component.left (a := p.basicRules) (b := structuralRules t) rfl).trans
+      (Component.left (a := p.basicRules) (b := structuralRules t (some p.groups)) rfl).trans
         (by unfold Prepared.printerRules; apply Component.right)
     let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
@@ -229,7 +232,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     protectSites (imports.orElse source)
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
-  p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
+  p.adapterWith (Indreln.Source.Adapter.withPredicates t p.types p.realizer p.predicates?)
 
 def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 

@@ -104,12 +104,46 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Agreement.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem agreement
 ```
 
-The kernel example discharges carrier equality and both installation
-checks for a parsed and jointly linked signed division. The pinned
-replay independently checks all 106 common keys in the complete Num
-links and prints the result of the separate whole-source audit. That
-audit rejects the [OCaml-only body of natPow](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L384).
-Carrier equality remains a hypothesis of the general theorem.
+The kernel example proves carrier equality and both installations
+for a parsed and jointly linked signed division. The pinned
+[agreement replay](../../../tests/lem/library/numbers/Agreement.lean)
+jointly checks the complete Bool, Basic_classes and Num sources.
+The [joint check](lem-cross-target.md#bodies-excluded-by-both-selections)
+also typechecks the excluded OCaml power bodies without installing them.
+
+The replay uses `CrossTarget.Linked.typesEq?` for batches without
+generated relation witnesses. Its success type carries equality of
+the prepared carriers, matching real availability and a common binding
+for each of 106 distinct keys. These discharge the hypotheses of
+`Agreement.entails`. The kernel checks the success contract for any
+input. Running the interpreter on the pinned sources checks acceptance.
+The general agreement theorem also applies to independent source
+batches with equal prepared carriers.
+
+### Operations available only in HOL4
+
+The [Num_extra specifications][extra] for `naturalOfString`,
+`integerDiv_t`, `integerRem_t` and `integerRem_f` have no Isabelle
+body or representation. The [shared registry](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean)
+retains each source name and its checked type on that selection.
+In particular, the warning on `naturalOfString` sees the same name
+in both frozen namespaces.
+
+- `Agreement.holOnly` checks the HOL4 specification job and table
+  entry against a matching type-only key in the Isabelle registry.
+  `holOnly_spec` recovers the live HOL4 equation. `Op.Realized.map`
+  preserves it under extensions.
+- `holOnly_absent` excludes both a value and a numeric family in
+  every world extending into the checked Isabelle world.
+  `holOnly_refuse` proves that joint runtime lookup fails for
+  every spelling resolving to that key, including re-exports.
+
+The kernel example checks all four specifications, the warning and
+the re-exported spelling of `integerDiv_t`
+after an `include import`. A request for `Num.integerDiv` succeeds.
+The [full joint replay](#checking-the-mathematical-interpretation)
+also requests the three ordinary decimal exports. Availability of
+both signed parsers does not imply agreement on malformed inputs.
 
 ## Changing word width
 
@@ -251,6 +285,18 @@ on every byte. The zero is Scalar's integer point. `HOL4.equation`
 proves the whole signed conversion formula on every byte string.
 `HOL4.fixed_iff` compares the imported parser with Isabelle's formula
 for an arbitrary failure value.
+
+[Decimal.Isabelle.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Isabelle/Thms.lean)
+also checks the original Isabelle body, the cons-first helper,
+the arithmetic instances and both List reversal bodies.
+In `Decimal.Source.Isabelle`, `helper_cons` recovers the recursive
+equation of the exported function and `equation` identifies the
+signed parser on every byte string. `agrees_iff` compares the two
+linked parsers in the scalar interpretation. `signed_realized` in
+both namespaces makes their equations available to later imports
+and target observations. `Source.readSigned` proves that both
+parsers recover every integer displayed by
+[`Strings.signedDecimal`](../../../Silmaril/Logic/Lem/Library/Strings/Signed/Thms.lean).
 
 The replay also proves the signed formulas for the generated
 [HOL4](../../../tests/lem/library/numbers/Decimal.sml) and
@@ -438,10 +484,10 @@ These are model choices.
   To retain the two unused nominal float heads, explicitly select
   `C.withFloatHeads`. This leaves their meanings to the supplied
   type model and records the unresolved `XXX` or `???` text.
-- Isabelle's four unmapped Num_extra specifications can be recorded
-  at their verified schemes without publishing a value.
-  `Records.absent` gives absence from the runtime at the site.
-  A consumer that needs one of those functions will fail to link.
+- `Records.signature` recovers the source type judgment and
+  `Elaboration.Unavailable.specPub` for each unmapped Isabelle
+  specification. `Records.absent` gives absence from the runtime
+  at the site. A use of the function will fail to link.
 - `Sites.preserves` proves frame identity for every accepted site.
   `Sites.excludes` discharges the disjointness premise for all named
   installations.
@@ -456,7 +502,7 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.WordOrder.Thms
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Thms
-lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
+lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Decimal.Isabelle.Thms
 lake env lean -DwarningAsError=true --run tests/lem/library/Numbers.lean /path/to/lem
 ```
 
@@ -466,8 +512,8 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' rational, real, word power, division and HOL4 Num_extra declarations against the original
-source spans.
+examples' rational, real, word order, power, cast, division and
+Num_extra declarations against the original source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes
 inactive at the selected target. The tests use the original classes,
@@ -476,26 +522,25 @@ constructor. They check actual availability of the four Num_extra
 specifications. Deliberately false assertions distinguish unsigned
 division, floor division and a selected inverse of zero.
 
-A second standard replay uses the digit cases, the HOL4 signed
-parser, the original string pattern registration and the imported
-failure function. It checks all 256 bytes, both upstream signed
-examples, empty and malformed strings and a large integer. It also
-compares the two kernel excerpts with their pinned source spans.
+A second standard replay uses **29 of 31** Num_extra declarations,
+including both signed parser bodies, the recursive helper in its
+original row order and the termination directive. It checks all
+256 bytes, both upstream signed examples, empty and malformed
+strings and a large integer.
 The String excerpt opens only List. The standard replay retains
 its actual imports.
 
 Full structural equality in Basic_classes requires predicate
-quantification. The helper in Num_extra puts the cons case first.
-The executable signed replay leaves out this recursive function,
-the Isabelle body which calls it and the two equality assertions.
+quantification. The executable signed replay omits the two equality assertions.
 The recursive powers, full ordering instances, mathematical reals
 and upstream assertions also remain outside the executable Num replay.
 
 ### Checking the mathematical interpretation
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Standard.Defs
+lake build --wfail +Silmaril.Logic.Lem.Standard.Defs +Silmaril.Logic.Lem.Library.Numbers.Decimal.Defs
 python3 tests/lem/library/numbers/replay.py /path/to/lem lean
+python3 tests/lem/library/numbers/replay.py /path/to/lem lean --extra
 ```
 
 This mode needs only the pinned source files. It checks the digest of
@@ -516,8 +561,27 @@ of assertion keys and expression spans with the original file. These
 checks establish that the statements elaborated. The independent
 prover runs below check the printed conclusions.
 
+With `--extra`, both profiles also check the original **31/31**
+Num_extra declarations and **2/2** assertion sites. This run loads
+nine complete files. It retains 160 of 434 List declarations,
+through the concat examples and including replicate with its
+printers for String. The driver verifies the four HOL4 primitive
+schemes and printers, their absence in Isabelle, the recursive
+helper and the automatic termination request. It exercises the
+three original functions and checks that none has a primitive key.
+
+Use `--full-imports` to pass all ten files unchanged. This separate
+mode stops at the first rejected declaration of each target. The
+`--extra` result does not establish support for the remaining List
+declarations. Neither mode replaces a failed job.
+
+Use `agreement --full-imports` to check all ten files jointly.
+It runs both Standard links and the joint source and namespace
+checks. Success carries the 106 shared bindings and a positive
+`Agreement.holOnly` check for each of the four one-sided keys.
+
 Use `--focus` for just the numerical prelude and ten downstream power
-assertions. Both modes check the polymorphic schemes of
+assertions. Each numerical replay checks the polymorphic schemes of
 [gen_pow_aux and gen_pow][genpow], the three recursive installation
 sites and the absence of primitive replacements there. They check the
 selected word and field power schemes, ordinary bodies, printers and
@@ -527,7 +591,7 @@ The driver evaluates both exported rational power functions at
 integer and fractional bases, including zero, with exponent magnitudes
 from 0 to 8. Negative exponents use the reciprocal. The standard HOL4
 interpretation sets the reciprocal of zero to zero. The full run also
-checks both signed word casts and absolute values around powers of two.
+checks all six signed casts and both absolute values around powers of two.
 
 For a partial replay, use `--powers` followed by the exact group names
 to retain from `gen_pow_aux`, `rationalPowInteger` and `realPowInteger`.

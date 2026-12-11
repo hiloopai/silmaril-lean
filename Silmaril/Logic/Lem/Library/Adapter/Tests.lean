@@ -79,6 +79,16 @@ assert at_bool : failwith \"y\"")
 #guard rejects "basic_classes" "open import {hol} `ternaryComparisonsTheory` assert x : LESS"
   "unbound value"
 
+-- Clients may request only the exact manual imports. Never let the
+-- client rule take over another adapter’s library or a nested scope.
+#guard rejects "use" "open import {hol} `$LIB_DIR/Lem`" "unsupported active backend"
+#guard rejects "use" "open import {hol} `set_relationTheory` `otherTheory`" "unsupported active backend"
+#guard rejects "num" "open import {hol} `set_relationTheory`" "unsupported active backend"
+#guard rejects "use" "open import {hol} `set_relationTheory` assert x : LESS" "unbound value"
+#guard rejects "use" "open import {hol} `set_relationTheory` open import {hol} `set_relationTheory`" "duplicate"
+#guard (theoryImports .isabelle ["Sorting"]).isNone
+#guard (theoryImports .isabelle ["Use", "Inner"]).isNone
+
 private def basicImport := ("basic_classes.lem", "open import {hol} `ternaryComparisonsTheory`")
 
 #guard match linkSourcesWith (rules .hol .unit) (Scalar.types .unit) (standard .hol .unit) [basicImport] with

@@ -135,6 +135,63 @@ private theorem nested_eval (N : Model (F.sum (decl (unary a b))))
       simp only [insertTail, eval_rename, largeEnv, nestedValue]
       erw [pull_push, pull_push, pull_push, pull_push, pull_empty]
 
+namespace Qualified
+open Ordered.Qualified
+variable {v : Elaboration.Frame} {s src ps} {a b t : Ty ps.length} {slot : Slot v s src ps t}
+  (N : Model (v.frag.sum (decl slot.type))) (δ : TyEnv ps.length) (dm : Val δ slot.dict)
+
+private theorem base_eq (z : Base v.frag slot.dict t) :
+    (base z).eval (N.reduct Hom.left) δ ((emptyEnv δ).push (N _ (.inr .fresh) δ)) dm = small N δ dm z := by
+  simp only [base, Term.eval, Directives.Inline.eval_subst, small]
+  apply congrArg
+  funext i
+  exact Fin.cases rfl (fun j => Fin.cases rfl (fun k => k.elim0) j) i
+
+private theorem single_eq (pos : Focus a t) (shadow : Bool)
+    (c : Ordered.Qualified.Step v.frag a slot.dict t (.arr a (pos.stepType shadow)))
+    (x : Val δ a) (xs : List (Val δ a)) :
+    (single pos shadow c).eval (N.reduct Hom.left) δ (((emptyEnv δ).push (a := .list a) xs).push (N _ (.inr .fresh) δ)) x dm =
+      pos.restoreValue shadow (large N δ dm c xs x) := by
+  simp only [single, Term.eval, Focus.restore_eval, Directives.Inline.eval_subst, large]
+  apply congrArg (fun ρ => pos.restoreValue shadow (c.eval (N.reduct Hom.left) δ ρ x))
+  funext i
+  exact Fin.cases rfl (fun j => Fin.cases rfl (fun k => Fin.cases rfl (fun z => z.elim0) k) j) i
+
+private theorem both_eq (c : Ordered.Qualified.Step v.frag a slot.dict t (.arr a (branch b t)))
+    (x : Val δ a) (xs : List (Val δ a)) (y : Val δ b) (ys : List (Val δ b)) :
+    (both c).eval (N.reduct Hom.left) δ (((emptyEnv δ).push (a := .list a) xs).push (N _ (.inr .fresh) δ))
+      x y ys dm = large N δ dm c xs x y ys := by
+  simp only [both, Term.eval, Directives.Inline.eval_subst, large]
+  apply congrArg (fun ρ => c.eval (N.reduct Hom.left) δ ρ x y ys)
+  funext i
+  exact Fin.cases rfl (fun j => Fin.cases rfl (fun k => Fin.cases rfl (fun z => z.elim0) k) j) i
+
+theorem step_eq (c : Clauses slot a) (hd : N.reduct (v.data.comp Hom.left) = Data.model)
+    (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) (xs : List (Val δ a)) :
+    c.arms.value N δ xs dm = c.selected N δ dm xs := by
+  cases c with
+  | list pos p sep z step =>
+    cases xs with
+    | nil => exact (congrFun (bindSelf_eval (base z) N δ (emptyEnv δ)) dm).trans (base_eq N δ dm z)
+    | cons x xt =>
+      exact (congrFun (supply_eval N δ (single pos p.reuses step) x xt) dm).trans
+        (single_eq N δ dm pos p.reuses step x xt)
+  | matrix l r p nn nc cn cc shared =>
+    simp only [Clauses.arms, matrix_eval _ _ N hd hl, Focus.diagonal, Clauses.selected]
+    apply congrArg r.diagonal
+    funext ys
+    cases xs <;> cases ys <;> first | exact base_eq N δ dm _ | exact both_eq N δ dm _ _ _ _ _
+
+theorem valid_iff (c : Clauses slot a) (hd : N.reduct (v.data.comp Hom.left) = Data.model)
+    (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) : c.arms.Valid N ↔ c.Equations N := by
+  have pos : c.arms.pos = .next slot.dict c.focus := by cases c <;> rfl
+  unfold Arms.Valid
+  rw [pos]
+  simp only [Focus.At, step_eq N _ _ c hd hl]
+  exact ⟨fun h δ dm xs => h δ xs dm, fun h δ xs dm => h δ dm xs⟩
+
+end Qualified
+
 theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t)
     (N : Model (v.frag.sum (decl t)))
     (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) :
@@ -148,7 +205,8 @@ theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps 
     change (∀ δ xs, N _ (.inr .fresh) δ xs = (paired _ _ z w c).value N δ xs xs) ↔ _
     exact ⟨fun h δ xs ys => (congrFun (h δ xs) ys).trans (pair_eval _ _ N hd hl z w c δ xs ys),
       fun h δ xs => funext fun ys => (h δ xs ys).trans (pair_eval _ _ N hd hl z w c δ xs ys).symm⟩
-  | matrix l r d nn nc cn cc =>
+  | qualified c => exact Qualified.valid_iff N c hd hl
+  | matrix l r d nn nc cn cc _ =>
     change (∀ δ xs, l.At xs _ ((Ordered.matrix _ _ l r nn nc cn cc).value N δ xs)) ↔ _
     simp only [matrix_eval _ _ N hd hl, Template.Equations]
   | nested d z u c =>
@@ -163,7 +221,7 @@ theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t
     (law : k.Laws (N.reduct Hom.left)) : k.arms.Valid N ↔ k.Equations N := by
   have orig := original_iff k N hd hl
   cases k with
-  | whole | pair | matrix => exact orig
+  | whole | pair | matrix | qualified => exact orig
   | nested d z u c =>
     have h := fun δ xs => nested_eval _ _ N hd hl z u c.source c.reduced δ xs (long_eval c _ law δ)
     exact ⟨fun ok δ xs => (ok δ xs).trans (h δ xs), fun ok δ xs => (ok δ xs).trans (h δ xs).symm⟩

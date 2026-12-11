@@ -75,37 +75,43 @@ def application (outer : List String) (path : Surface.Path) (fs : List (Visit n)
 
 /-- All siblings see the same inherited names. Only the arm body sees
 new binders. Unsupported forms decline the entire proposal. -/
-def visit (outer : List String) (p : Surface.Pattern) : Visit n :=
+def visitWith (numeric : Bool) (outer : List String) (p : Surface.Pattern) : Visit n :=
   match p with
   | ⟨_, .wild⟩ => fun _ => pure []
+  | ⟨_, .lit (.num ..)⟩ => fun _ => do guard numeric; return []
+  | ⟨_, .add x _⟩ => fun a => do guard numeric; return [(x.val, a)]
   | ⟨_, .lit lit⟩ => fun a => do
     let some t := literalType? R lit | failure
     unify a (encode rigid t)
     return []
-  | ⟨_, .paren q⟩ => visit outer q
+  | ⟨_, .paren q⟩ => visitWith numeric outer q
   | ⟨_, .typed q ty⟩ => fun a => do
     let _ := w.types
     let some t := R.annotation? ty | failure
     unify a (encode rigid t)
-    visit outer q a
-  | ⟨_, .alias q x⟩ => fun a => do return (x.val, a) :: (← visit outer q a)
-  | ⟨_, .app path args⟩ => application R ns outer path (args.map (visit outer))
+    visitWith numeric outer q a
+  | ⟨_, .alias q x⟩ => fun a => do return (x.val, a) :: (← visitWith numeric outer q a)
+  | ⟨_, .app path args⟩ => application R ns outer path (args.map (visitWith numeric outer))
   | ⟨_, .tuple ps⟩ => fun a => do
-    let (ts, bs) ← arguments (ps.map (visit outer))
+    let (ts, bs) ← arguments (ps.map (visitWith numeric outer))
     let some t := product ts | failure
     unify a t
     return bs
   | ⟨_, .list ps⟩ => fun a => do
     let b ← fresh
     unify a (sequence b)
-    return (← (ps.map (visit outer)).mapM (· b)).reverse.flatten
+    return (← (ps.map (visitWith numeric outer)).mapM (· b)).reverse.flatten
   | ⟨_, .cons h t⟩ => fun a => do
     let b ← fresh
     unify a (sequence b)
-    let xs ← visit outer h b
-    return (← visit outer t a) ++ xs
+    let xs ← visitWith numeric outer h b
+    return (← visitWith numeric outer t a) ++ xs
   | _ => fun _ => failure
 termination_by sizeOf p
+
+/-- Quantified proposals cannot defer an overloaded numeral or offset. -/
+def visit (outer : List String) (p : Surface.Pattern) : Visit n :=
+  visitWith R ns false outer p
 
 def collect (outer : Bindings n) (start : Nat) :
     (rows : Expression.Rows) → Option (Table (ordinaryWorld w) ns n rows)

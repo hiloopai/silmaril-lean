@@ -330,7 +330,8 @@ parsed export. They require no new Lem syntax.
 
 These target statements use the internal HOL4 vocabulary and Isabelle/HOL
 translation. The infinite quantification is in Lean. There is no single
-foreign dependent type, generated infinite file or external prover run.
+foreign dependent declaration. The optional external checks below use
+individual widths.
 Equations for a finite list of sizes do not suffice for the converse
 implication on an infinite domain.
 
@@ -375,6 +376,35 @@ implementation also eliminates those slots from the syntax. Whole-program
 replacement of arbitrary nominal types would need a representation
 invariant, including for higher-order inputs. Expanding selectors grows
 the term with the width.
+
+### Replaying vector equations in HOL4 and Isabelle
+
+Run the [optional replay](../../../tests/lem/numeric_vectors/replay.py)
+from the repository root with [HOL4 at b92a6db5](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+and [Isabelle2026](https://www.cl.cam.ac.uk/research/hvg/Isabelle/dist/Isabelle2026_linux.tar.gz)
+(`096842708b28`). The HOL4 standard kernel sequence suffices.
+With Poly/ML 5.9.2 installed, run `poly --script tools/smart-configure.sml`
+and `bin/build --stdknl --seq=tools/sequences/kernel --no-helpdocs`
+in that checkout. Put `isabelle` on `PATH`.
+
+```sh
+HOL=/path/to/HOL python3 -B tests/lem/numeric_vectors/replay.py
+```
+
+For each [sample term](../../../tests/lem/numeric_vectors/Check.lean)
+the Lean kernel checks that the two translations agree on every lambda,
+application, variable position and binder type. The first ground atom
+represents the element parameter. The test printer accepts just this
+fragment and prints the atom as a schematic type variable.
+
+Each prover checks 14 equations with no hypotheses or oracles. Four
+matrix instances compare the row and flat functions and select the
+specified element of a canonical input. Four slices cover zero width,
+the right endpoint, the full vector and a proper interior. Two checks
+prepend to an empty and a nonempty vector. Changing the expected
+coordinate from 4 to 3 must make both provers reject the equation.
+These finite runs check the selector implementation. They leave the
+test printer and the upstream Lem printers outside the Lean proof.
 
 ## Class constraints on symbolic families
 
@@ -509,6 +539,11 @@ signatures or a grouping determined only by an expected result.
 The [two-file regressions](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/ResultTests.lean)
 observe different returned coordinates after dictionary selection
 and check conflicts, bounds and malformed notes on both targets.
+For a call such as `tag kept.[0]`, if operand inference leaves only
+an unconstrained variable, `Classes.Adapter.proposeArgs` consults
+`Elaboration.Shape.headType`. The carrier proposes an instantiation.
+The original operand still has to check at that type and witness the
+source grouping used to choose a dictionary.
 
 ### Dictionaries in symbolic bodies
 
@@ -521,6 +556,79 @@ default with prerequisites and varying sizes nested under other heads.
 An overload in a symbolic body currently needs an explicit numeric
 signature. Class parameters must be types. Dictionary insertion alone
 does not prove algebraic laws for a user-defined instance.
+
+## Total vector patterns
+
+```lem
+open import Basic_classes
+val edges : forall 'a ''n. Eq 'a; ''n >= 0 => vector 'a (''n + 2) -> bool
+let edges [| [| x |] mid [| y |] |] = x = y
+```
+
+Element patterns use semicolons. Juxtaposition matches consecutive
+segments. Here `mid` has width `n`, which may be zero. In a symbolic
+lambda, local binding, single-row match or `function`, the
+[reader](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Check.lean)
+accepts variables, wildcards, aliases, annotations and nested total
+vector patterns. The common lexical reader checks for duplicate names
+across parameters. Dictionary lookup continues to count from the
+outside of the scope. A pattern can shadow a method name.
+
+- [`Source.Captures` and `Fills`](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Defs.lean)
+  describe the original pattern. Element offsets advance by one.
+  Segments advance by their width. The final offset must equal the
+  input width on every admitted assignment. At most one segment at
+  a level can have an unknown width. The reader subtracts the known
+  prefix and suffix using `Solver.width?` and checks all bounds.
+- [`Source.Capture.lower_lambda`](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Thms.lean)
+  identifies the compiled function at any input with evaluation of
+  its body on the positional extension of the original environment.
+  It requires faithful data and vector inclusions. With the ordinary
+  pattern observations, `exists_agree`, `matches_extend` and
+  `agrees_of_matches` witness a match of the specialized
+  `Pattern.Pat` and identify the names, types and values it binds.
+- For a bare, fixed-width vector parameter, `Adapter.proposePattern`
+  tries a rigid polymorphic element type. Only a proposed scheme
+  passes to the ordinary linker. That linker checks the original
+  pattern and body. Symbolic pattern inference can use an annotation
+  on the whole input.
+
+### Pinned input coverage
+
+The [standard regressions](../../../Silmaril/Logic/Lem/Numeric/Source/Pattern/Tests.lean)
+include all eight vector bindings from [basic_type][fixture], the
+unsigned projections 26 and 27 from [basic_pats][pats] and the record
+and three mixed abbreviations from [basic_typedefs][typedefs]. A client
+imports the last record of `t32 2` and evaluates the final coordinate
+of a 64 × 32 × 34 cube with ordinal labels. The replay compares all
+14 bindings to the original lines.
+
+In `test18`, `a + 2*b` and `b + (a + b)` enumerate variables in
+opposite orders. After the ordinary pivots fail,
+[`Adapter.Candidate.rename?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Match.lean)
+can propose a permutation from distinct, nonzero unit evaluations
+relative to the zero input. The selector still proves the complete
+polynomial and type equalities, including mixed products invisible to
+unit probes, and all ranges. This check gives a valid specialization.
+It does not assert uniqueness among arbitrary arithmetic substitutions.
+
+The pinned identity backend accepts the definition of `edges` and
+reports free type variables at its first assertion. The executable
+equality client observes both outcomes. With the complete, unmodified
+`Bool` and `Basic_classes` files, the mathematical linker retains the
+family and 33 closed claims on each target. This check never runs
+the mathematical comparisons.
+
+The reference accepts `test28` with Pervasives_extra. Its two
+unannotated segments have no unique split. The symbolic checker
+requires a width for at least one of them. Both `test29` and
+`test31` fail in the reference because [the active lexer][lexbits]
+makes a binary token a numeral and there is no vector numeral
+instance. The [expression fixtures 67–82][exprfixture] are inside a
+comment. In particular the weak bound in 81 admits an index equal to
+the width. A wildcard binder is supported, but that index remains
+invalid. Refutable and multi-row patterns in size-polymorphic bodies
+still need a coverage argument.
 
 ## Standalone checking
 
@@ -722,3 +830,8 @@ extend the behavior of the pinned checker.
 [ocamlword]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/ocaml-lib/lem.ml#L194-L202
 [coq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/coq_backend.ml#L992-L1005
 [fixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L35-L51
+
+[pats]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_pats.lem#L41-L52
+[typedefs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_typedefs.lem#L10-L14
+[lexbits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L250-L257
+[exprfixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L108-L138

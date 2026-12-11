@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Reconstruct
+public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Defs
 
-/-! # Source and formation rules for ordered structural clauses -/
+/-! # Checked templates and equations for ordered structural clauses -/
 
 @[expose] public section
 
@@ -10,120 +10,7 @@ namespace Silmaril.Logic.Lem.Recursion.Spine.Ordered
 open Core
 open Elaboration (Scope DeclPremise)
 
-def param (p : Surface.Pattern) : Option String :=
-  match Elaboration.simple p with
-  | some (x, none) => some x.val
-  | _ => none
-
-def ident (e : Surface.Expr) : Option String :=
-  match e.val with
-  | .ident ⟨x, []⟩ => some x.val
-  | _ => none
-
-def Binders (s : Scope) (fn : String) (ps : List Surface.Pattern) : Prop :=
-  (∀ p ∈ ps, (param p).isSome) ∧ (fn :: ps.filterMap param).Nodup ∧
-    ∀ x ∈ ps.filterMap param, s.visible.constructorAt [x] = none
-
-instance (s : Scope) (fn : String) (ps : List Surface.Pattern) : Decidable (Binders s fn ps) := by
-  unfold Binders
-  infer_instance
-
-abbrev Rows := List (Surface.Pattern × Surface.Expr)
-
-/-- These are the only exhaustive suffixes after two cons patterns.
-In particular a wildcard before a more specific row is not reordered. -/
-inductive Suffix : Rows → Option Surface.Expr → Surface.Expr → Prop where
-  | any {w e} : w.val = .wild → Suffix [(w, e)] none e
-  | nil {z u v w e f} : z.val = .tuple [u, v] → u.val = .list [] → v.val = .list [] →
-      w.val = .wild → Suffix [(z, e), (w, f)] (some e) f
-
-structure PairShape (s : Scope) (src : Source.Binding) where
-  l : Surface.Pattern
-  r : Surface.Pattern
-  x : Surface.Pattern
-  tl : String
-  y : Surface.Pattern
-  ys : Surface.Pattern
-  both : Surface.Expr
-  empty? : Option Surface.Expr
-  other : Surface.Expr
-  head : ∃ f, src.head = .function f [l, r]
-  shape : ∃ e i j p q k xs more,
-    src.body.val = .cases (some e) ((p, both) :: more) ∧
-    e.val = .tuple [i, j] ∧ ident i = param l ∧ ident j = param r ∧
-    p.val = .tuple [q, k] ∧ q.val = .cons x xs ∧ k.val = .cons y ys ∧
-    param xs = some tl ∧ Binders s (Source.name src) [l, r, x, xs, y, ys] ∧ Suffix more empty? other
-
 variable {v : Elaboration.Frame} {s : Scope} {src : Source.Binding} {ps : List String} {a b r t : Ty ps.length}
-
-def PairShape.rhs (d : PairShape s src) (e : Surface.Expr) : Surface.Expr :=
-  Elaboration.curry [d.l, d.r] (Elaboration.annotate src.annotation e)
-
-def PairShape.step (d : PairShape s src) : Surface.Expr :=
-  Elaboration.curry [d.x, d.y, d.ys, d.l, d.r] (Elaboration.annotate src.annotation d.both)
-
-/-- A constructor test with no bindings. Parentheses around the
-nonempty test occur in the original equality definition. -/
-inductive Anonymous : Surface.Pattern → Bool → Prop where
-  | nil {i} : Anonymous ⟨i, .list []⟩ false
-  | cons {i j k} : Anonymous ⟨i, .cons ⟨j, .wild⟩ ⟨k, .wild⟩⟩ true
-  | paren {i p c} : Anonymous p c → Anonymous ⟨i, .paren p⟩ c
-
-def TestsPair (p : Surface.Pattern) (l r : Bool) : Prop :=
-  ∃ x y, p.val = .tuple [x, y] ∧ Anonymous x l ∧ Anonymous y r
-
-/-- The two columns refer to distinct named list parameters. The
-three nonbinding rows and the row that binds both cons patterns
-exhaust the four disjoint constructor pairs. -/
-structure MatrixShape (s : Scope) (src : Source.Binding) (li ri : Nat) where
-  args : List Surface.Pattern
-  x : Surface.Pattern
-  tl : String
-  y : Surface.Pattern
-  ys : Surface.Pattern
-  nn : Surface.Expr
-  nc : Surface.Expr
-  cn : Surface.Expr
-  cc : Surface.Expr
-  head : ∃ f, src.head = .function f args
-  columns : ∃ e i j l r p q k m,
-    src.body.val = .cases (some e) [(p, nn), (q, nc), (k, cn), (m, cc)] ∧
-    e.val = .tuple [i, j] ∧ ident i = some l ∧ ident j = some r ∧
-    args[li]?.bind param = some l ∧ args[ri]?.bind param = some r ∧ li ≠ ri ∧
-    TestsPair p false false ∧ TestsPair q false true ∧ TestsPair k true false ∧
-    ∃ u v xs, m.val = .tuple [u, v] ∧ u.val = .cons x xs ∧ v.val = .cons y ys ∧
-      param xs = some tl ∧ Binders s (Source.name src) (args ++ [x, xs, y, ys])
-
-def MatrixShape.rhs {li ri} (d : MatrixShape s src li ri) (e : Surface.Expr) : Surface.Expr :=
-  Elaboration.curry d.args (Elaboration.annotate src.annotation e)
-
-def MatrixShape.step {li ri} (d : MatrixShape s src li ri) : Surface.Expr :=
-  Elaboration.curry (d.x :: d.y :: d.ys :: d.args) (Elaboration.annotate src.annotation d.cc)
-
-/-- Three disjoint rows. No name for the reconstructed tail enters the
-source scopes. Binding a name once in each of two rows is harmless. -/
-structure NestedShape (s : Scope) (src : Source.Binding) where
-  l : Surface.Pattern
-  head : Surface.Pattern
-  x : String
-  y : String
-  tl : String
-  single : Surface.Expr
-  more : Surface.Expr
-  empty : Surface.Expr
-  shape : ∃ f e p q z i j k ys,
-    src.head = .function f [l] ∧ src.body.val = .cases (some e) [(p, single), (q, more), (z, empty)] ∧
-    ident e = param l ∧ p.val = .list [head] ∧ q.val = .cons i k ∧ k.val = .cons j ys ∧ z.val = .list [] ∧
-    param i = some x ∧ param j = some y ∧ param ys = some tl ∧
-    Binders s (Source.name src) [l, head] ∧ Binders s (Source.name src) [l, i, j, ys]
-
-def NestedShape.rhs (d : NestedShape s src) (e : Surface.Expr) : Surface.Expr :=
-  Elaboration.curry [d.l] (Elaboration.annotate src.annotation e)
-
-def NestedShape.short (d : NestedShape s src) : Surface.Expr :=
-  Elaboration.curry [d.head, d.l] (Elaboration.annotate src.annotation d.single)
-
-def NestedShape.locals (d : NestedShape s src) := [d.tl, d.y, d.x, Source.name src]
 
 /-- A template contains the checked terms, not an interpreter or
 assumptions on the value of a recursive symbol. -/
@@ -137,7 +24,9 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
       (shared : d.empty? = none → z = w) : Template v s src ps a (binary a b r)
   | matrix {a b t : Ty ps.length} (left : Focus a t) (right : Focus b t) (d : MatrixShape s src left.index right.index)
       (nn nc cn : Term v.frag (one t) t)
-      (cc : Term v.frag (rowCtx a t) (.arr a (branch b t))) : Template v s src ps a t
+      (cc : Term v.frag (rowCtx a t) (.arr a (branch b t))) (shared : d.shared → nn = nc) : Template v s src ps a t
+  | qualified {a u : Ty ps.length} {slot : Qualified.Slot v s src ps u} (rows : Qualified.Clauses slot a) :
+      Template v s src ps a slot.type
   | nested {a r : Ty ps.length} (d : NestedShape s src)
       (z : Term v.frag (one (unary a r)) (unary a r)) (u : Term v.frag (one (unary a r)) (.arr a (unary a r)))
       (c : Long v a (unary a r)) : Template v s src ps a (unary a r)
@@ -145,7 +34,8 @@ inductive Template (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) (p
 def Template.arms : {a t : Ty ps.length} → Template v s src ps a t → Arms v.frag a t
   | _, _, .whole pos _ _ u => constant pos u
   | _, _, .pair _ z w c _ => paired v.data v.lists z w c
-  | _, _, .matrix l r _ nn nc cn cc => Ordered.matrix v.data v.lists l r nn nc cn cc
+  | _, _, .matrix l r _ nn nc cn cc _ => Ordered.matrix v.data v.lists l r nn nc cn cc
+  | _, _, .qualified rows => rows.arms
   | _, _, .nested _ z u c => Ordered.nested v.data v.lists z u c.reduced
 
 /-- Equations sent to a target can retain the unreduced constructor
@@ -160,7 +50,7 @@ def Template.Laws {I : TypeModel} : {a t : Ty ps.length} → Template v s src ps
 
 theorem Template.runtime_laws (k : Template v s src ps a t) : @Template.Laws _ _ _ _ v.types _ _ k v.runtime := by
   cases k with
-  | whole | pair | matrix => trivial
+  | whole | pair | matrix | qualified => trivial
   | nested _ _ _ c => exact c.op.law
 
 def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → List (DeclPremise v.frag)
@@ -170,10 +60,11 @@ def Template.premises : {a t : Ty ps.length} → Template v s src ps a t → Lis
       ⟨s.visible, ps, [Source.name src], one _, (d.rhs e).val, _, u⟩
     ⟨s.visible, ps, [Source.name src, d.tl], rowCtx a _, d.step.val, _, c⟩ ::
       (d.empty?.toList.map fun e => rest e z) ++ [rest d.other w]
-  | a, t, .matrix _ _ d nn nc cn cc =>
+  | a, t, .matrix _ _ d nn nc cn cc _ =>
     let row (e : Surface.Expr) u : DeclPremise v.frag :=
       ⟨s.visible, ps, [Source.name src], one t, (d.rhs e).val, t, u⟩
     [row d.nn nn, row d.nc nc, row d.cn cn, ⟨s.visible, ps, [Source.name src, d.tl], rowCtx a t, d.step.val, _, cc⟩]
+  | _, _, .qualified rows => rows.premises
   | a, _, .nested d z u c =>
     [⟨s.visible, ps, [Source.name src], one _, d.short.val, _, u⟩,
      ⟨s.visible, ps, d.locals, longCtx a _, (d.rhs d.more).val, _, c.source⟩,
@@ -187,9 +78,14 @@ def Template.Equations {I : TypeModel} : {a t : Ty ps.length} → Template v s s
       f = u.eval (N.reduct Hom.left) δ ((emptyEnv δ).push f)
   | _, _, .pair _ z w c _, N => ∀ δ xs ys,
       N _ (.inr .fresh) δ xs ys = pairValue N δ z w c xs ys
-  | _, _, .matrix l r _ nn nc cn cc, N => ∀ δ xs,
+  | _, _, .matrix l r _ nn nc cn cc _, N => ∀ δ xs,
       l.At xs (N _ (.inr .fresh) δ) (r.diagonal (matrixValue N δ nn nc cn cc xs))
+  | _, _, .qualified rows, N => rows.Equations N
   | _, _, .nested _ z u c, N => ∀ δ xs, N _ (.inr .fresh) δ xs = nestedValue N δ z u c.source xs
+
+def Template.note? : {a t : Ty ps.length} → Template v s src ps a t → Option v.Note
+  | _, _, .qualified (slot := slot) _ => some slot.mark
+  | _, _, _ => none
 
 structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
   sig : Elaboration.Signature
@@ -200,7 +96,8 @@ structure Plan (v : Elaboration.Frame) (s : Scope) (src : Source.Binding) where
   code : Template v s src sig.params elt sig.result
 
 def Plan.output (o : Plan v s src) (u : Elaboration.Body v.frag o.sig.scheme) :=
-  extendFrame v (s.key (Source.name src)) o.sig.scheme u
+  let out := extendFrame v (s.key (Source.name src)) o.sig.scheme u
+  { out with notes := o.code.note?.toList ++ v.notes }
 
 def Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) (d : Surface.Decl) (p : Elaboration.Publication)
     (after : Elaboration.Frame) (cs : List (DeclPremise v.frag)) : Prop :=

@@ -47,8 +47,8 @@ def typeEntry (ledger : Source.Env) (ns : Namespace) (key : Key) : Option Source
 
 /-- Unrelated files contribute to the freshness ledger, never to source visibility. -/
 def environment (ledger : Source.Env) (ns : Namespace) (ds : List Surface.TypeDef) : Source.Env :=
-  { ledger with visible := Source.Env.initial.visible ++ (references ds).filterMap fun k =>
-      (typeEntry ledger ns k).map (k, ·) }
+  let localTypes := (references ds).filterMap fun k => (typeEntry ledger ns k).map (k, ·)
+  { ledger with visible := localTypes ++ Source.Env.initial.visible }
 
 /-- Cover every declaration, including opaque and transparent types.
 A checked continuation cannot change a previously allocated alias. -/
@@ -65,7 +65,7 @@ def Matches (ledger : Source.Env) {path E ds} (b : Source.Batch path E ds) : Pro
   BindingsMatch ledger b.scope path ds
 
 def availableTypes (s : Scope) (ds : List Surface.TypeDef) : Bool :=
-  ds.all (fun d => !(s.builtins ++ ["nat", "bool", "list"] ++ s.typeNames).contains d.name.val)
+  ds.all (fun d => !(s.builtins ++ ["bool", "list"] ++ s.typeNames).contains d.name.val)
 
 def publishKeys {α β : Type} (keys : List α) (f : α → Option β) : List (α × β) :=
   keys.filterMap fun k => (f k).map (k, ·)
