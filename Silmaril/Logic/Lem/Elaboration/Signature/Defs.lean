@@ -196,12 +196,11 @@ def argumentAt (i : Fin m) : Ty m → Ty n → Option (Ty n)
     else none
   | _, _ => none
 
-/-- For a unary scheme, compute the argument even under a variable
-index. A substituted nominal type can then reduce under its binder. -/
+/-- Empty and singleton instantiations reduce under a nominal type binder. -/
 def rigidArgs (σ : Fin m → Ty n) : Fin m → Ty n :=
-  Core.unaryArgs σ
+  Core.nominalArgs .bool σ
 
-theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := Core.unaryArgs_eq σ
+theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := Core.nominalArgs_eq _ σ
 
 def arguments (s : Scheme) (a : Ty n) (span : Surface.Span) :
     Check {σ : Fin s.arity → Ty n // s.body.subst σ = a} :=
