@@ -154,4 +154,21 @@ theorem Selects.indexed_iff {n} {r : Surface.Path} {k : Key} {m : Namespace} {x 
       (∀ i, TupleShape.Valid (τ i)) ∧ b = (item.erase ν).subst τ :=
   Proofs.indexed_iff label scope fresh found decl ν τ b
 
+/-- Lexical constructor, installed scheme and nominal sizes determine
+one binding in either the ordinary or indexed table. -/
+theorem ConstructorScheme.unique {n p f g} {a : Ty n}
+    (hf : ConstructorScheme w ns p a f) (hg : ConstructorScheme w ns p a g) : f = g :=
+  Proofs.constructor_unique hf hg
+
+/-- At an installed constructor with its original symbolic payloads,
+there is exactly one ordered list of domains, including their arity. -/
+theorem Domains.indexed_iff {n} {r : Surface.Path} {x : Shape.IndexedMember}
+    {items : List (Numeric.Ty x.parent.arity x.parent.numArity)}
+    (decl : x.key.val = items.foldr Numeric.Ty.arr (.named x.parent NumExpr.var Numeric.Ty.param))
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n)
+    (known : ConstructorScheme w ns r (.named x.parent ν τ) (x.specialize ν)) (ds : List (Ty n)) :
+    Domains w ns r (.named x.parent ν τ) ds ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ ds = items.map (fun a => (a.erase ν).subst τ) :=
+  Proofs.domains_indexed_iff decl ν τ known ds
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys

@@ -270,3 +270,26 @@ for suite in inferred members; do
     echo "All $(wc -l <expected) reexported $suite probes agree with pinned OCaml. Lem rejected each paired conflict."
   )
 done
+
+# The pinned backends cannot emit this interleaved numeric profile
+# portably. Compare source acceptance and rejection with the front end.
+mkdir "$work/indexed"
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternKeys.lean --indexed "$work/indexed"
+(
+  cd "$work/indexed"
+  export LEMLIB="$lem/library"
+  "$lem/bin/lem" -wl ign start.lem bridge.lem use.lem
+  for file in conflict*.lem; do
+    if "$lem/bin/lem" -wl ign start.lem bridge.lem "$file" >diagnostic 2>&1; then
+      echo "Lem unexpectedly accepted indexed $file" >&2
+      exit 1
+    fi
+    grep -q 'Type error: type mismatch' diagnostic
+  done
+  if "$lem/bin/lem" -wl ign start.lem bridge.lem swapped.lem >diagnostic 2>&1; then
+    echo "Lem unexpectedly accepted the swapped field sizes" >&2
+    exit 1
+  fi
+  grep -q 'Type error: Constraints.*inconsistent' diagnostic
+  echo "Both Standard targets and pinned Lem agree on indexed field and constructor grouping."
+)

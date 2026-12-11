@@ -26,6 +26,10 @@ public def main : List String → IO Unit
       IO.FS.writeFile (System.FilePath.mk dir / s!"conflictKeys{i}.lem") (values ++ "\n" ++ src)
   | ["--inferred", dir] => paired dir Results.Tests.Imports.passes
       Results.Tests.Imports.producer Results.Tests.Imports.bridge Results.Tests.Imports.probes
+  | ["--indexed", dir] => do
+    paired dir Results.Tests.Indexed.passes
+      Results.Tests.Indexed.producer Results.Tests.Indexed.bridge Results.Tests.Indexed.probes
+    IO.FS.writeFile (System.FilePath.mk dir / "swapped.lem") Results.Tests.Indexed.swapped
   | ["--members", dir] => do
     paired dir Results.Tests.Members.passes
       Results.Tests.Members.producer Results.Tests.Members.bridge Results.Tests.Members.probes
@@ -46,4 +50,4 @@ public def main : List String → IO Unit
   | [_] => do
     unless passes do throw (IO.userError "a grouped pattern probe disagreed")
     IO.println s!"Both standard targets checked ten signed observations and rejected {conflicts.length} conflicts."
-  | _ => throw (IO.userError "expected a library directory, --client, --inferred DIRECTORY, --members DIRECTORY, --results DIRECTORY or --conflicts DIRECTORY")
+  | _ => throw (IO.userError "expected a library directory, --client, --inferred DIRECTORY, --indexed DIRECTORY, --members DIRECTORY, --results DIRECTORY or --conflicts DIRECTORY")

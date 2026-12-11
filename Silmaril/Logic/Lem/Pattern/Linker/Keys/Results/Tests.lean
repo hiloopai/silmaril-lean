@@ -589,4 +589,106 @@ private theorem rejects_update_value :
 
 end Members
 
+namespace Indexed
+
+-- The alias reverses the two lengths. Core stores all three outer
+-- components as a pair ending in a pair. The middle slot is a pair too.
+public def producer := "
+  type bitmark ''w = <| flag : bool |>
+  type row ''r 'a ''s = bitmark ''s * 'a * bitmark (''r + 1)
+  type cell ''m 'a ''n = <| item : row ''n 'a ''m |>
+  type pack ''n 'a = Empty | Pack of (row ''n 'a 1)
+  val flag1 : bitmark 1
+  let flag1 = <| flag = true |>
+  val flag3 : bitmark 3
+  let flag3 = <| flag = false |>
+  val r : cell 1 (bool * bool) 2
+  let r = <| item = (flag1,(true,false),flag3) |>
+  val flat : cell 1 (bool * bool * bool) 2
+  let flat = <| item = (flag1,(false,true,false),flag3) |>
+  val nested : cell 1 (bool * (bool * bool)) 2
+  let nested = <| item = (flag1,(false,(true,false)),flag3) |>
+  val vacant : pack 1 (bool * bool)
+  let vacant = Empty"
+
+public def bridge := "import Start
+  module A = Start
+  include A
+  let <| A.item = projected |> = r"
+
+public def probes : List (String × String) := [
+  ("match r with <| A.item = (_,(b,_),_) |> -> b end",
+   "match r with <| A.item = (_,((b,_),_)) |> -> b end"),
+  ("match flat with <| item = (_,(_,b,_),_) |> -> b end",
+   "match flat with <| item = (_,(_,(b,_)),_) |> -> b end"),
+  ("match nested with <| item = (_,(_,(b,_)),_) |> -> b end",
+   "match nested with <| item = (_,(_,b,_),_) |> -> b end"),
+  ("match projected with (<| flag = b |>,_,_) -> b end",
+   "match projected with (<| flag = b |>,(_,_)) -> b end"),
+  ("let <| item = (_,p,_) |> = r in match p with (b,_) -> b end",
+   "let <| item = (_,(p,_)) |> = r in match p with (b,_) -> b end"),
+  ("match r with <| item = ((a:bitmark 1),(b,_),(c:bitmark 3)) |> -> b end",
+   "match r with <| item = ((a:bitmark 1),((b,_),(c:bitmark 3))) |> -> b end"),
+  ("match vacant with Empty -> true | A.Pack (<| flag = b |>,_,_) -> b end",
+   "match vacant with Empty -> true | A.Pack (<| flag = b |>,(_,_)) -> b end"),
+  ("match vacant with Empty -> true | A.Pack p -> match p with (_,(b,_),_) -> b end end",
+   "match vacant with Empty -> true | A.Pack p -> match p with (_,((b,_),_)) -> b end end")]
+
+public def swapped := Imports.client
+  ["match r with <| item = ((x:bitmark 3),(b,_),(z:bitmark 1)) |> -> b end"]
+
+public def passes := [Surface.Target.hol, .isabelle].all fun t =>
+  (Imports.compare producer bridge probes t).toOption == some true &&
+  match Standard.linkSources t [("start.lem", producer), ("bridge.lem", bridge), ("use.lem", swapped)] with
+  | .ok _ => false
+  | .error e => e.span.start.file == "use.lem" && e.message == "pattern annotation mismatch"
+
+#guard passes
+
+-- One imported schema determines the entire family of grouped
+-- projections, including lengths never mentioned by a consumer.
+private def files := lem_files% [
+  "base.lem" => "type t ''n 'a = <| data : bool * 'a * bool |>
+    type u 'a ''k = Make of (bool * 'a * bool)",
+  "use.lem" => "import Base module A = Base include A"]
+private def result := lem_standard% files .hol
+private def imports := publicNames result.development.exports
+private def host := (imports.modules.lookup "Use").getD (.mk [] [] [])
+private def path : Surface.Path := ⟨⟨default, "Use"⟩, [⟨default, "data"⟩]⟩
+private def head : Core.TypeCtor := ⟨["Base"], "t", 1, 1⟩
+private def item : Numeric.Ty 1 1 := TupleShape.Symbolic.tuple
+  [.bool, .param 0, .bool]
+private def field : Shape.IndexedMember := Datatype.Adapter.Member.freeze head
+  (.arr (.named head Core.NumExpr.var Numeric.Ty.param) item) (by decide +kernel)
+
+private theorem carried : host.symbols.indexedFields.lookup ["Base","data"] = some field := by decide +kernel
+
+private theorem grouped {n} (ν : Numeric.Assignment 1) (τ : Fin 1 → Core.Ty n) (b : Core.Ty n) :
+    Keys.Selects imports path (.named head ν τ) b ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ b = (item.erase ν).subst τ :=
+  Keys.Selects.indexed_iff (x := field) (by decide +kernel) (.child (by lem_rfl) (.here host))
+    (by decide +kernel) carried rfl ν τ b
+
+private def ctor : Surface.Path := ⟨⟨default, "Use"⟩, [⟨default, "Make"⟩]⟩
+private def variant : Core.TypeCtor := ⟨["Base"], "u", 1, 1⟩
+private def make : Shape.IndexedMember := Datatype.Adapter.Member.freeze variant
+  (.arr item (.named variant Core.NumExpr.var Numeric.Ty.param)) (by decide +kernel)
+private def w := result.development.world
+
+private theorem ctorFamily : (w.familyAt ["Base","Make"]).map Numeric.Family.profile =
+    some ⟨1, 1, ⟨[], make.body⟩⟩ := by decide +kernel
+
+private theorem ctorKnown {n} (ν : Numeric.Assignment 1) (τ : Fin 1 → Core.Ty n) :
+    Keys.ConstructorScheme w imports ctor (.named variant ν τ) (make.specialize ν) := by
+  obtain ⟨g, hg, eq⟩ := Option.map_eq_some_iff.mp ctorFamily
+  exact .indexed (k := ["Base","Make"]) (b := make) (by decide +kernel) (by lem_rfl)
+    (.child (by lem_rfl) (.here host)) (by decide +kernel) hg eq ⟨ν, τ, rfl, rfl⟩
+
+private theorem argument {n} (ν : Numeric.Assignment 1) (τ : Fin 1 → Core.Ty n) (ds : List (Core.Ty n)) :
+    Keys.Domains w imports ctor (.named variant ν τ) ds ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ ds = [(item.erase ν).subst τ] :=
+  Keys.Domains.indexed_iff (x := make) (items := [item]) rfl ν τ (ctorKnown ν τ) ds
+
+end Indexed
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
