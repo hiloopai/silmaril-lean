@@ -14,18 +14,21 @@ open Shallow NativeFields MaybeClaims.Whole
 variable {ss : Elaboration.Sources} (d : Standard.Linked target ss)
 set_option maxRecDepth 1000000
 set_option maxHeartbeats 20000000
-set_option Elab.async false
 
 def keys := booleans.map (claimKey ["Bool"]) ++ ordering.map (claimKey ["Basic_classes"]) ++
   options.map (claimKey ["Maybe"])
 
 theorem distinct : keys.Nodup := by decide +kernel
 
-def inspect : Bool :=
+def prefixCheck : Bool :=
   (d.development.claims.map Elaboration.Claim.key == keys) &&
   booleans.all ((Boolean.reader d).accepts (d := d) ["Bool"]) &&
-  (Order.inputs? d).any (fun L => ordering.all ((Order.reader d L).accepts (d := d) ["Basic_classes"])) &&
-  (Options.inputs? d).any (fun L => options.all ((Options.reader d L).accepts (d := d) ["Maybe"]))
+  (Order.inputs? d).any (fun L => ordering.all ((Order.reader d L).accepts (d := d) ["Basic_classes"]))
+
+def checkPart (rows : List Fields) : Bool :=
+  (Options.inputs? d).any (fun L => rows.all ((Options.reader d L).accepts (d := d) ["Maybe"]))
+
+def inspect : Bool := prefixCheck d && checkPart d options
 
 /-- The conclusion keeps the inputs and comparison evidence available
 for either deep target. It makes no truth assumption. -/
@@ -34,7 +37,7 @@ theorem observations (ok : inspect d) :
     (∀ xs ∈ booleans, (Boolean.reader d).accepts (d := d) ["Bool"] xs) ∧
     (∃ L, Order.inputs? d = some L ∧ ∀ xs ∈ ordering, (Order.reader d L).accepts (d := d) ["Basic_classes"] xs) ∧
     (∃ L, Options.inputs? d = some L ∧ ∀ xs ∈ options, (Options.reader d L).accepts (d := d) ["Maybe"] xs) := by
-  simpa only [inspect, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Option.any_eq_true, and_assoc] using ok
+  simpa only [inspect, prefixCheck, checkPart, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Option.any_eq_true, and_assoc] using ok
 
 theorem ground (ok : inspect d) : ∀ c ∈ d.development.claims, c.run = true := by
   obtain ⟨names, hb, ⟨o, _, ho⟩, ⟨p, _, hp⟩⟩ := observations d ok
@@ -54,7 +57,52 @@ theorem selected : target = .hol ∨ target = .isabelle := by simp [target]
 noncomputable def view (parsed : Elaboration.parseSources ss = .ok AST.inputs) :=
   (result target selected).toOption.map fun b => inspect ⟨plan target selected, AST.inputs, parsed, b⟩
 
-theorem compared (parsed : Elaboration.parseSources ss = .ok AST.inputs) : view parsed = some true :=
-  by lem_rfl
+-- Split the conversion into smaller kernel declarations. Prove coverage
+-- by equality with the complete list of kernel readbacks.
+def part (n : Nat) := (options.drop (4 * n)).take 4
+private def indices := [0, 1, 2, 3, 4, 5]
+private theorem coverage : indices.flatMap part = options := rfl
+
+private theorem combine (h : ∀ n ∈ indices, checkPart d (part n)) : checkPart d options := by
+  have first := h 0 (by decide)
+  rw [checkPart, Option.any_eq_true] at first
+  obtain ⟨L, eq, _⟩ := first
+  simp only [checkPart, eq, Option.any_some, List.all_eq_true] at h ⊢
+  intro xs hx
+  obtain ⟨n, hn, hm⟩ := List.mem_flatMap.mp (coverage.symm ▸ hx)
+  exact h n hn xs hm
+
+private theorem collect {X} (x : Option X) (f : X → Standard.Linked target ss)
+    (init : x.map (fun v => prefixCheck (f v)) = some true)
+    (h : ∀ n ∈ indices, x.map (fun v => checkPart (f v) (part n)) = some true) :
+    x.map (fun v => inspect (f v)) = some true := by
+  cases x with
+  | none => cases init
+  | some v =>
+    simp only [Option.map_some, Option.some.injEq] at *
+    exact Bool.and_eq_true_iff.mpr ⟨init, combine _ h⟩
+
+variable (parsed : Elaboration.parseSources ss = .ok AST.inputs)
+
+noncomputable def test (p : Standard.Linked target ss → Bool) :=
+  (result target selected).toOption.map fun b => p ⟨plan target selected, AST.inputs, parsed, b⟩
+noncomputable def testPart (n : Nat) := test parsed (fun d => checkPart d (part n))
+
+private theorem firstOk : test parsed prefixCheck = some true := by lem_rfl
+private theorem p0 : testPart parsed 0 = some true := by lem_rfl
+private theorem p1 : testPart parsed 1 = some true := by lem_rfl
+private theorem p2 : testPart parsed 2 = some true := by lem_rfl
+private theorem p3 : testPart parsed 3 = some true := by lem_rfl
+private theorem p4 : testPart parsed 4 = some true := by lem_rfl
+private theorem p5 : testPart parsed 5 = some true := by lem_rfl
+
+attribute [local irreducible] prepared Standard.Prepared.rules Standard.prepare
+
+theorem compared : view parsed = some true := by
+  refine collect (result target selected).toOption (fun b => ⟨plan target selected, AST.inputs, parsed, b⟩)
+    (firstOk parsed) ?_
+  change ∀ n ∈ indices, testPart parsed n = some true
+  simp only [indices, List.forall_mem_cons]
+  exact ⟨p0 parsed, p1 parsed, p2 parsed, p3 parsed, p4 parsed, p5 parsed, by simp⟩
 
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired

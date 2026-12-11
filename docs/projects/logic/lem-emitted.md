@@ -174,9 +174,12 @@ institution pins the linked runtime. No native equations or source
 claim truths are assumed in these theorems. Transferring that result
 to other interpretations requires the operation laws below.
 
-The full comparison requires substantially more memory than
-`--kernel-bool`. The default runs one kernel check at a time.
-`--jobs N` allows independent checks to run concurrently.
+The conversion checks Bool, the keys and ordering together, then
+checks up to four Maybe propositions per declaration. Lean proves
+that the six groups concatenate to the original readback. The
+[parse and link](lem-shallow.md#larger-literal-files) alone can use
+tens of GiB. The default runs one check at a time. `--jobs N` permits
+concurrent checks and can increase peak memory substantially.
 
 ### Using the equations in another model
 

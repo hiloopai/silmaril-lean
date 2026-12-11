@@ -147,6 +147,8 @@ def main():
     parser.add_argument("--kernel-maybe", action="store_true", help="kernel check the full four-file comparison and all 58 obligations")
     parser.add_argument("--jobs", type=int, default=1, help="maximum concurrent Lean checks for --kernel-maybe")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if not (args.hol4 or args.isabelle):
         parser.error("choose --hol4, --isabelle or both")
     hol = args.hol4 and args.hol4.resolve()

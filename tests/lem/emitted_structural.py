@@ -120,13 +120,16 @@ def kernel_maybe(src, work, native, jobs):
     maybe.generate(source, src / "library")
     maybe.replay(source, jobs)
 
+    threads = max(1, jobs // len(native))
+
     def discharge(out):
         search = os.pathsep.join(filter(None, [str(out), str(source), os.getenv("LEAN_PATH")]))
         for name in ("Compared", "Discharged"):
             print("Checking", out.name, name, flush=True)
             path = out / (name + ".lean")
             shutil.copyfile(TEMPLATES / path.name, path)
-            run("lake", "env", "lean", "-s", "524288", "-DwarningAsError=true", "-DautoImplicit=false",
+            run("lake", "env", "lean", "-s", "524288", f"-j{threads}", "-DwarningAsError=true",
+                "-DautoImplicit=false", "-DElab.async=" + ("true" if threads > 1 else "false"),
                 f"--root={out}", "-o", path.with_suffix(".olean"), path,
                 env=dict(os.environ, LEAN_PATH=search))
         print(out.name, "kernel checked 54 expression comparisons and all 58 source obligations", flush=True)
