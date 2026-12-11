@@ -390,13 +390,30 @@ and exactly the expected grouped result. The original body still has
 to typecheck. `Hooks.installKeys` and `Hooks.expressionKeys` are part
 of the ordinary Classes adapter.
 
-Unknown grouping can still prevent a call. For example, the reference
-can retain a triple across an unsigned ordinary export `let xyz =
-(true,true,true)`. Without a scheme key for that export the class
-adapter rejects `tag xyz`. A bare overload with a dictionary goal
-determined only by an ambiguous result carrier also lacks sufficient
-evidence. The rules do not establish source typing for arbitrary Core
-computations.
+A receiver can determine an overloaded operand's whole type. For example,
+in [`Leaf consistent_hb`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L1084-L1095)
+the declared payload of `Leaf` contains a triple. Its Core representation
+also represents a nested pair. `referenceApp` checks the receiver as a
+child of the enclosing policy and reads its source arrow. For a bare
+overloaded name, possibly qualified or parenthesized, it then specializes
+the plain scheme against the whole domain, including any repeated type
+parameters. A name shadowed by a local stays on the ordinary path.
+
+[`KeyedReference`](../../../Silmaril/Logic/Lem/Classes/Adapter/Reference.lean)
+requires the original name and lexical resolution, the receiver's grouping,
+the declared or inferred scheme, the installed factory table and each
+dictionary choice. `KeyedReference.domain_iff` characterizes **all**
+substitutions matching that domain before erasure. In a world with rules
+enabled, `KeyedReference.denotes` identifies the unique value of every
+dictionary by direct interpretation of the selected factory tree. At
+every type and local assignment the generated application supplies the
+original symbol's meaning at those values to the checked receiver.
+
+This rule needs a known receiving arrow and a source key for it.
+It does not infer a grouping from an ambiguous carrier or from a
+dictionary that happens to exist. Calls on partially applied
+overloads use the other application rules. For unsigned ordinary
+exports see [source scheme preservation](lem-patterns.md).
 
 At a [numeric family call](lem-numeric.md#tuple-grouping-in-numeric-calls),
 `Numeric.Adapter.Constrained.choose` can recover the original tuple
@@ -460,6 +477,36 @@ instance heads with ordinary original carriers. `Table.restorable`
 and `Table.restore_isSome` prove that any tree selected from an
 indexed table survives restoration at the lowered goal. No bound on
 search or assumption of successful restoration enters these laws.
+
+### Classes share the type namespace
+
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3296-L3311)
+registers the class path in the same environment as type constructors.
+For example, after `open import Base` and `type C = bool`, an
+instance of the imported class must use `Base.C`. Plain `C` is
+a type abbreviation. Reversing the declarations can hide the
+unqualified type while leaving `Base.C` available as a type.
+
+`Publication.typeReservations` introduces the spelling.
+`Symbols.typeReservations` retains the spelling and canonical key
+through module aliases and reexports. The complete source metadata
+remains available to check declarations, including those hidden by a
+later open. Class lookup consults the current reservation before
+reading the frozen descriptor.
+
+The [name laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Thms.lean)
+give the exact rule for each spelling. `overlay_slots` takes the class
+key, nominal head and type binding together from the incoming
+namespace whenever it supplies any of them. It specializes
+[`Namespace.overlay_typeSlots`](../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean)
+to class lookup. `qualified_slots` keeps
+qualified lookups intact when the first module name is unchanged.
+`installed_slots` identifies both visible and exported bindings of a
+class. `lookupClass_iff` requires a reachable module, its reservation
+and the first matching canonical descriptor. The
+[Standard tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Tests.lean)
+cover both directions, a reexport and opposite open orders in nested
+scopes on HOL4 and Isabelle.
 
 ### What a successful link guarantees
 

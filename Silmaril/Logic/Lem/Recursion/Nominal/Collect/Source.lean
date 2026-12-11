@@ -23,13 +23,18 @@ inductive Arm (row : Row) : Clause v b c → Prop where
     (f :: parent :: List.ofFn names).Nodup →
     Lowers ⟨ns, f, parent, names⟩ (grouped row.2.val) u → Arm row u
 
+/-- Recover every binder of a constructor pattern at its declared position. -/
+def binders? (args : List Pattern) {n} (size : n = args.length) :
+    Option ((j : Fin n) → {x // Traversal.binder ns (args.get (j.cast size)) = some x}) :=
+  (Datatype.Source.collect fun j : Fin n =>
+    (Traversal.binder ns (args.get (j.cast size))).attach.elim
+      (reject (args.get (j.cast size)).span "expected a constructor argument binder") Except.ok).toOption
+
 def arm? (row : Row) : Option {u : Clause v b c // Arm ns f parent row u} := do
   match pat : Spine.rowPattern row.1.val with
   | .app p args =>
     if size : (v.slots c).arity = args.length then
-      let names ← (Datatype.Source.collect fun j : v.slot c =>
-        (Traversal.binder ns (args.get (j.cast size))).attach.elim
-          (reject row.1.span "expected a constructor argument binder") Except.ok).toOption
+      let names ← binders? ns args size
       let bs := fun j => (names j).val
       if ok : ctorKey ns p = some (v.path ++ [v.names.get c]) ∧ (f :: parent :: List.ofFn bs).Nodup then
         let ⟨u, h⟩ ← lower? (v := v) (b := b) (c := c) ⟨ns, f, parent, bs⟩

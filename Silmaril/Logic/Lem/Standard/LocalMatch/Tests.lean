@@ -2,6 +2,9 @@ module
 
 import Silmaril.Logic.Lem.Standard.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
+import all Init.Control.State
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 namespace Silmaril.Logic.Lem.Standard.LocalMatch.Tests
@@ -74,6 +77,47 @@ private def labels := "type event = <| flag : bool |>
   (run labels).toOption == some [true,true,false] &&
     !(run (labels.replace "(\"hb\", b)" "(true, b)")).isOk &&
     !(run (labels ++ "\nlet partialRow (e,x,_::(\"vse\",b)::_) = if e.flag then b else x")).isOk
+
+-- The unsigned predicate from machineDefInstructionSemantics.lem,
+-- lines 59–64 at the Lem pin (NOTICES/Lem/LICENSE). The types and client are local.
+private def inputs := lem_files% ["actions.lem" => "type action =
+     Binop of bool * bool * bool * bool
+   | Unop of bool * bool * bool
+   | Read
+  type state = <| remaining : list action |>",
+  "cand.lem" => "open import Actions
+let internal_transition_cand s =
+  match s.remaining with
+  | (Binop _ _ _ _) :: _ -> true
+  | (Unop _ _ _) :: _ -> true
+  | _ -> false
+  end",
+  "use.lem" => "open import Actions Cand
+let b = Binop true false true false
+assert bin : internal_transition_cand <| remaining = [b;Read] |>
+assert un : internal_transition_cand <| remaining = [Unop false true false] |>
+assert empty : internal_transition_cand <| remaining = [] |>
+assert other : internal_transition_cand <| remaining = [Read;b] |>"]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle) :
+    ((linkFiles t inputs.val).map fun b =>
+      let key := ["Cand","internal_transition_cand"]
+      let sig : Core.Scheme := ⟨0, .arr (Library.Scalar.atom ["Actions"] "state") .bool⟩
+      (Shallow.value? b.2 key sig).isSome && (b.2.world.bodyAt key).isSome && b.2.claims.length == 4) =
+        .ok true := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
+private def sources {ss} (_ : Shallow.Parsed ss) := ss
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let edit := fun fromText toText =>
+    let changed := (sources inputs).map fun (file, s) => (file, s.replace fromText toText)
+    (linkSources t changed).map fun b => b.development.claims.map Elaboration.Claim.run
+  ["s.remaining", "(s).remaining"].all (fun f =>
+    (edit "s.remaining" f).toOption == some [true,true,false,false]) &&
+    ["s.absent", "other.remaining"].all (fun f => !(edit "s.remaining" f).isOk) &&
+    !(edit "Unop _ _ _" "Unop _ _").isOk &&
+    !(edit "| _ -> false" "").isOk
 
 private def small := lem_files% ["p.lem" => "let gate (a,b) x =
   let f t = match t with true -> if a then b else false | false -> false end in

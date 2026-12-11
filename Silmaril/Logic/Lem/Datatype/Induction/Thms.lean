@@ -30,3 +30,16 @@ theorem fold_unique (f : (i : H.Index) → Val δ (H.self ν i) → R i)
   Proofs.fold_unique h ν δ b f eqn
 
 end Silmaril.Logic.Lem.Datatype.Group.Realizes
+
+namespace Silmaril.Logic.Lem.Datatype.Field
+open Core
+variable {H : Header} {I : TypeModel} (ν : Sizes H.lengths) (δ : TyEnv H.params)
+
+/-- Pointwise agreement on just the children of a field suffices. -/
+theorem mapChildren_congr {R : H.Index → Type} {f g : (i : H.Index) → Val δ (H.self ν i) → R i}
+    (s : Field H) (x : Val δ (s.type ν))
+    (same : All ν δ (fun i v => f i v = g i v) s x) :
+    mapChildren ν δ f s x = mapChildren ν δ g s x :=
+  Group.Proofs.congr_map ν δ s x same
+
+end Silmaril.Logic.Lem.Datatype.Field

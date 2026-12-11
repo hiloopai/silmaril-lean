@@ -13,10 +13,7 @@ open Elaboration (Namespace Key)
 introduced as a Core type constructor. -/
 def classKey (ns : Namespace) : Key → Option Key
   | [] => none
-  | [x] => ns.symbols.sources.findSome? fun (key, d) => do
-      let .classDef _ name _ _ := d | none
-      guard (name.val == x && key.getLast? == some x)
-      return key
+  | [x] => ns.symbols.typeReservations.lookup x
   | x :: y :: xs => (ns.modules.lookup x).bind (fun m => classKey m (y :: xs))
 
 mutual

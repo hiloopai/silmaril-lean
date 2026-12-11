@@ -37,7 +37,25 @@ theorem Principal.factors_iff (h : Principal μ cs) :
 theorem Principal.idempotent (h : Principal μ cs) : μ.seq μ = μ :=
   h.2 μ h.1
 
+theorem Unify.substituteOne_eq (x : Nat) (t u : Mono ar) :
+    Unify.substituteOne x t u = u.subst (Subst.single x t) :=
+  Unify.Proofs.substituteOne_eq x t u
+
+theorem Unify.composeOne_eq (x : Nat) (t : Mono ar) (μ : Subst ar) :
+    Unify.composeOne x t μ = (Subst.single x t).seq μ :=
+  Unify.Proofs.composeOne_eq x t μ
+
 variable [DecidableEq H]
+
+/-- Equality of the entire optional substitution, even when fuel runs out. -/
+theorem Unify.sharedLoop_eq (budget : Nat) (cs : Equations ar) :
+    Unify.sharedLoop budget cs = Unify.loop budget cs :=
+  Unify.Proofs.sharedLoop_eq budget cs
+
+/-- The original initial state and variable-count budget. -/
+theorem solve_eq_loop (cs : Equations ar) :
+    solve cs = Unify.loop (cs.flatMap fun e => e.1.vars ++ e.2.vars).eraseDups.length cs :=
+  Unify.sharedLoop_eq _ cs
 
 theorem solve_principal (h : solve cs = some μ) : Principal μ cs :=
   Unify.Proofs.principal h

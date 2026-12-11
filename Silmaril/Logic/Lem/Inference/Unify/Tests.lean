@@ -34,4 +34,10 @@ private def chain : List (T × T) :=
 #guard (solve chain).map (fun μ => ((μ 0).vars, (μ 2).vars, (μ 7).vars)) ==
   some ([4], [4], [7])
 
+-- Check reduction in the kernel as well as the executable guards above.
+example : (Unify.sharedLoop 0 chain).isSome = false := by decide +kernel
+example : (solve ([(.var 0, box (.var 0))] : List (T × T))).isSome = false := by decide +kernel
+example : (solve chain).map (fun μ => ((μ 0).vars, (μ 2).vars, (μ 7).vars)) =
+    some ([4], [4], [7]) := by decide +kernel
+
 end Silmaril.Logic.Lem.Inference

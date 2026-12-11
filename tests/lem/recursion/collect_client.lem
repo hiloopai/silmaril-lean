@@ -9,4 +9,16 @@ let names = match result with [VN_id _; VN_op _; VN_op _; VN_id _] -> true | _ -
 let var = TE_var (TV_ident "a")
 let ty = TE_tuple [TE_arrow TE_any var; TE_constr [var; var] TC_list]
 let vars = match ftv_typexpr ty with [TV_ident _; TV_ident _; TV_ident _] -> true | _ -> false end
-let inspect = [names; vars]
+let good = Expr_constant CONST_false
+let ident = Expr_ident x
+let recd = Expr_record [(F_name (FN_id "field"), ident)]
+let op = Expr_bprim Bprim_plus
+let inspect = [names; vars;
+  is_value_of_expr (Expr_tuple [Expr_cons good good; Expr_construct C_some [good]]);
+  is_value_of_expr recd; is_non_expansive_of_expr recd;
+  is_value_of_expr (Expr_apply op good); is_value_of_expr (Expr_apply good good);
+  is_non_expansive_of_expr (Expr_typed ident ty); is_value_of_expr (Expr_typed ident ty);
+  is_src_typexpr_of_typexpr ty; is_src_typexpr_of_typexpr (TE_arrow var (TE_idxvar 0 0));
+  is_definitions_value_of_definitions Ds_nil;
+  is_definitions_value_of_definitions (Ds_cons (D_let (LB_simple P_any good)) Ds_nil);
+  is_value_of_expr (Expr_function (PM_pm [PE_inj P_any ident]))]

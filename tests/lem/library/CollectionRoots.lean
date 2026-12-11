@@ -6,6 +6,8 @@ import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
+import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
+meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Defs
 
 /-! Replay complete roots, named claim certificates and the reduced pattern tests. -/
 
@@ -148,6 +150,11 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
   for n in ["fromList_1", "fromList_2", "fromList_3"] do
     certify b (equation .fromList ["Set", n])
   if extra then
+    let some eq := Ordered.Consumer.orderingEq? fs | throw (IO.userError "missing Eq ordering factory")
+    let on : b.world.rules.isSome := by rw [b.files.extension.rules_eq]; rfl
+    unless (Ordered.Consumer.validate? b.world on eq).isSome do
+      throw (IO.userError "unrecognized Set_extra.setCompareBy body or equality method")
+    IO.println "  checked Set_extra.setCompareBy and its equality method"
     for n in ["choose_0", "choose_1", "choose_2"] do
       certify b (equation .choose ["Set_extra", n])
     certify b (literal .choice ["Set_extra", "choose_3"])

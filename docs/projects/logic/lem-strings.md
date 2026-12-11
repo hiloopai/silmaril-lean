@@ -560,8 +560,9 @@ that both decimal helpers and the signed wrappers are live, and that
 only HOL4 selects unsigned externals. The HOL4 client evaluates all
 four methods, including both signs of `10^40 + 9`. The Isabelle
 client typechecks. Applying its unsigned wrappers would require
-evaluating full predicate equality. The runner does not replace that
-equality or run the assertions. Both native provers prove all 42.
+evaluating full predicate equality. The Standard-only driver stops after
+elaboration of the assertions. The prover runs below also check their
+linked sentences.
 
 ### Generated prover theories
 
@@ -581,6 +582,89 @@ the names in source order and reject open assertions and oracle
 dependencies. Isabelle uses `code_simp` in place of `normalization`.
 HOL4 uses the current dynamic flag API and a proof-producing auxiliary
 runner. The generated definitions and assertion terms stay unchanged.
+
+### Matching the selected sentences
+
+Import [Library.Strings.Emitted.Thms][semitted]. The prover commands
+above also replay all 42 kernel conclusions against the selected Lem
+assertions. The source link uses complete files for Bool, Basic_classes,
+Maybe, Function, Tuple, Num, List, Assert_extra, List_extra, String,
+Show and String_extra. It uses the mathematical Standard profile plus
+the guarded unfoldr rule described above. Neither Show nor Show_extra
+contributes a selected assertion. The separate full-import display
+test includes Show_extra and its collection dependencies.
+
+Use `--keep-readback DIR` on either prover command to save both
+`.fields` files and the checked `StringReadback.lean` under a new
+`DIR/hol` or `DIR/isa` directory.
+
+The [runner][sreplay] checks the source, generated theories and both
+ordered exports by SHA-256. The shared [typed reader][sreader] checks
+the target, renamed auxiliary theory, assertion label, types and
+entire term. Three Isabelle lemmas allow an arbitrary list element
+type. The kernel instantiates `stringLength_0`, `empty_string_0`
+and `string_patterns_0` at `char` before export. Isabelle's
+`String.char.Char` receives eight bits, least significant first.
+The shared numerical reader stores a positive Isabelle `num` by its
+predecessor. Its `fromDigit` conversion recovers the natural number
+used for repetition counts, lengths and decimal inputs.
+The HOL4 reader requires every `CHR` to have a closed argument below
+256. The native ground types identify strings with lists of characters.
+The linked source keeps the two operand types distinct.
+
+- [Source.standard? and Source.guarded?][sinputs] require the
+  structural equality installation job and the final lookup. The
+  comparator law follows from that job and the predicate model.
+  [Source.normal_eq][sclaims] justifies expanding the saved methods
+  and the live decimal wrappers. The scalar comparisons used by
+  those wrappers specialize the same structural symbol, including
+  its full type substitution.
+- [Compared][sexprs] retains the typed operands on both sides, their
+  individual values, the negation and the exact native equality
+  operator. The selected source method must recognize equality on
+  **all** inputs. For the three list comparisons, [Saved.Checked.equation][ssaved]
+  identifies the actual polymorphic `List.listEqualBy` with
+  `Classes.Examples.listEqualBy` by induction. Its conditional
+  comes from the selected conjunction directive. The empty-string
+  pattern has a separate exact syntax check and uses the pattern
+  kit's empty test. Equivalent values of compound operands can
+  have different syntax. The export hashes independently pin the
+  exact native terms.
+- [check][scheck] requires one true paired result per selected
+  obligation in order, with no duplicate keys. On success,
+  `selected_sentence` associates each active source expression,
+  including its span, with the matching kernel row and proves its
+  sentence in both its original and final worlds. `targets` transfers
+  it to the induced HOL4 and Isabelle models. For a single row
+  `Observation.sentence_iff` applies even when both sides are false.
+  `hol4_iff` needs standard carriers and agreement on the referenced
+  globals. `isabelle_iff` needs a representation of the ground model
+  in the indicated frame.
+
+The Lean kernel checks the interpretation and byte range of **every
+literal export**. It also proves the actual source sentences for
+`char_simple_0` through `char_simple_5` and `string_simple_0`
+through `string_simple_3` under reduced imports. The [literal
+checker][slit] derives both proposed operands from the native term.
+Kernel conversion checks the typed source syntax including the chosen
+dictionary. The scalar model gives the values of the source literals
+across the carrier transport. These ten proofs retain the original
+assertion offsets.
+
+For the **complete** link, the driver evaluates the proved checker.
+There is no closed Lean theorem that this twelve-file computation
+succeeds. The independent prover proofs, the kernel interpretation of
+the fields and the full linked replay have distinct trust boundaries.
+The byte and decimal interpretations use the contracts above. The
+cross-model results do not verify the native printers or the ML
+serialization. The [negative tests][slogical] reject swapped, missing,
+duplicated and relabeled rows, changed bytes in a true inequality,
+a false positive equality and out-of-range HOL4 codes with unchanged
+low bits. The [library tests][stests] also reject a well-typed
+change to the unequal-length branch of the list comparator and
+audit transitive axiom dependencies.
+
+### Display and migration laws in the generated theories
 
 The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
 codes, the empty separator, the boundary between nonempty lists,
@@ -781,3 +865,15 @@ dictionaries or implementation of the other migration aliases.
 [arbsite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L106-L113
 [arb]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Thms.lean
 [migrationequation]: ../../../Silmaril/Logic/Lem/Directives/Refactoring/Imports/Thms.lean
+
+[semitted]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Thms.lean
+[sreplay]: ../../../tests/lem/library/strings/verify.py
+[sreader]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Defs.lean
+[sinputs]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Imports.lean
+[sclaims]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Claims.lean
+[sexprs]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Expressions.lean
+[ssaved]: ../../../Silmaril/Logic/Lem/Library/Lists/Equality/Saved/Thms.lean
+[scheck]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Batch.lean
+[slit]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Literal.lean
+[slogical]: ../../../tests/lem/library/strings/Logical.lean
+[stests]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Tests.lean

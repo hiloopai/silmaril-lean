@@ -597,7 +597,7 @@ selected in each parsed source. It prints one row per key.
 | Word, both | 211 assertions and 4 quantified lemmas | Equal typed matrices after checked symbol renaming and beta reduction |
 | Word, both | `bitSeqFromBoolList_nothing` | Equal matrices after also expanding Isabelle's certified `List.null` alternative |
 | Machine_word, both | 48 assertions including `size_itself_test` | Equal typed matrices after renaming and beta reduction |
-| Machine_word, both | `extract_concat_test`, `update_test` | Equal closed matrices and operands. Unrestricted method comparison declines both |
+| Machine_word, both | `extract_concat_test`, `update_test` | Both closed matrices are true and their operands agree. Unrestricted method comparison declines both |
 | Machine_word, Isabelle only | `size_test` | No HOL4 obligation |
 
 [Selected.check](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Thms.lean)
@@ -642,7 +642,8 @@ Three operations require additional arguments.
   size dictionary. It checks this expansion against the actual
   [Isabelle body](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1348-L1362).
 
-`bitSequence_test5` uses `Num.integerPow` at base 7 and exponent 2.
+`bitSequence_test5` uses [`bitSeqPow`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L355-L360)
+and `Num.integerPow` at base 7 and natural exponent 2.
 The comparison excludes the distinct `Num.int32Pow` and `Num.int64Pow`
 implementations. Tests 6, 6a, 7, 7a, 8 and 8a all use divisor 4.
 Agreement of the *entire* sequence division and remainder methods
@@ -800,6 +801,68 @@ The [resize proof](../../../Silmaril/Proofs/Logic/Lem/Library/Word/Schemas/Linke
 uses the published constructors, both optional tags and the final
 element of a truncated prefix in the shortening branch. No observation
 of a finite sample stands in for an equation of functions.
+
+#### Reading the ten stored native propositions
+
+Pass `--certificate` to the native runs to save an importable Lean
+module for each prover.
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol --certificate WordHOL4.lean
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/to/Word_Lib.tar.gz --certificate WordIsabelle.lean
+```
+
+The existing [kernel term readers](../../../tests/lem/emitted/) visit the
+five proved Word propositions in each prover. The [word runner](../../../tests/lem/library/words/verify.py)
+adds the qualified sequence type and the type variable of the second
+inverse. It checks the declaration order and the SHA-256 of each
+readback before generating any Lean code.
+
+| Selected prover | SHA-256 of five lines including their final newlines |
+|---|---|
+| HOL4 | `364025532a2675dedd39c072813c7352aac05aab40cf0f2e8a2132c0e7afcffe` |
+| Isabelle2026 | `55f99f91b21c7ba150206331b5dfc5a7b691f774112c944e0eeef88ff44d4003` |
+
+Each `read_<name>` theorem in `WordReadback.hol` or `WordReadback.isa`
+checks the **literal fields** by kernel reduction. [`Printed.decode`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Defs.lean)
+accepts exactly the indicated typed matrix with its label, theory,
+qualified constants, instantiated types, applications, abstractions
+and bound indices. Changing the outer universal to an existential
+in the length lemma fails even with the same label and argument types.
+The resulting `holds_<name>` theorem requires the linked certificate.
+
+The [comparison theorems](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Thms.lean)
+interpret the native references by the exact exports and the link's
+structural equality, full quantifier, list and product primitives.
+
+* HOL4 uses `list.LENGTH`, `option.IS_NONE` and `list.NULL`.
+  Isabelle uses `Nat.size_class.size` on Boolean lists and tests
+  equality with `Option.option.None` and `List.list.Nil`.
+  `nothing_iff` reads that last formula directly. `emptyTests`
+  proves its equivalence to the two linked tests for arbitrary
+  operands from the constructor publication and the checked methods.
+* HOL4 partially applies equality to the sign. Isabelle adds a
+  lambda. `trimmed` identifies both matrices pointwise after
+  reversing the order of the three locals. `instance_iff` proves
+  that any single type assignment reflects the whole formula.
+  The unused binder has an inhabited type in these models.
+* `hol_iff_source` requires a source matrix match. `isa_iff_source`
+  additionally takes the allocated shapes and requires the body
+  check only for the absence lemma. `hol4` extends the comparison
+  to a sorted model with standard carriers and agreement on the
+  symbols at the instances used. `isabelle` gives the corresponding
+  equivalence in an Isabelle/HOL model representing those primitives.
+* `cross_target` compares the two differently printed sentences in
+  the induced HOL4 and Isabelle models. It uses a common carrier
+  interpretation and the twelve typed method comparisons. Only
+  `bitSeqFromBoolList_nothing` needs the Isabelle body check.
+
+The literal comparison covers these ten propositions. The remaining
+printed assertions are checked by the native provers and by the
+separate linked truth checks. Association of the exported fields
+with external kernel terms is tested by the readers. These results
+do not certify the upstream compiler or assert agreement with an
+arbitrary pre-existing interpretation of a foreign symbol.
 
 ### Unchanged Machine_word and all its imports
 

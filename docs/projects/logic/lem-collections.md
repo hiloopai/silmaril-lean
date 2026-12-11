@@ -674,8 +674,90 @@ same function.
 checks the original scheme, both printer directives and a re-export.
 The HOL4 equation quantifies over the arbitrary function.
 `loses_singleton` shows that even a finite set can lose a member.
-There is no enumeration, ordering or cross-target guarantee for
-this import. No external kernel or printer theorem is used.
+[HOL4 declares `ARB` as a polymorphic constant][arb-pin].
+At a given instance, repeated applications to equal arguments agree.
+The empty supply used in the corpus enumerates exactly the empty set
+and makes every `setCompareBy` return `EQUAL`. A different choice may
+duplicate elements or return nonmembers. `compare_possible` realizes
+each of the three outcomes on any fixed pair of unequal characteristic
+functions by varying the interpretation. This is a local model result.
+It does not assign independent choices to occurrences of the same
+constant or construct a model of the whole HOL4 library.
+
+### Finite ordered conversion and its consumers
+
+Import [Ordered.Finite.Thms][ordered-finite] and use
+`(Ordered.adapter p Ordered.finite).hooks` to opt in. This
+noncomputable function merge-sorts a duplicate-free enumeration
+on every finite input and returns `[]` on infinite inputs.
+Other slots and corpus defaults are unchanged.
+
+| Site | Printed operation | Agreement on finite sets |
+| --- | --- | --- |
+| HOL4 `toOrderedListBy` in `setCompareBy` | `ARB` applied to the strict test and the set | For a lawful order, `finite_agrees_iff` characterizes agreement by exact membership, distinctness and sortedness of the chosen list. HOL4 imposes none of these laws. |
+| HOL4 ordinary `toOrderedList` | `QSORT (<=) (SET_TO_LIST s)` | `ordinary` identifies both quicksort and the source insertion sort on any enumeration under the weak order laws. The `ARB` at the ordered-function type is irrelevant here. |
+| Isabelle ordinary conversion and comparison | [`ordered_list_of_set`][isa-ordered] with `<=` and the strict test respectively | `candidates_singleton` identifies the native choice with `Sets.ordered` under the order laws. |
+
+The order hypothesis permits a predicate that agrees **off the diagonal**
+with a total, transitive, antisymmetric relation. For a three-way
+comparator, `Std.TransCmp` (orientation and transitivity) and
+`Std.LawfulEqCmp` (equality recognition) suffice.
+`finite_compare_candidates` identifies the comparison for any two
+native candidate lists. Equality detection alone needs only
+`Std.LawfulEqCmp` and finiteness of both sets. Orientation and
+transitivity lift through any fixed conversion, even the empty one.
+
+The original Isabelle operation chooses from the insertion sorts
+of **all** distinct enumerations. Finiteness ensures exact membership
+and distinctness for every comparator. On infinite sets the candidate
+set is empty, so the native function always returns `set_choose {}`
+at that list type. There is a further limit even for finite sets.
+Constant false reverses an enumeration and constant true preserves it.
+Their candidate sets coincide, hence so do the two native choices.
+Lean's two merge sorts disagree on the two Booleans.
+`no_uniform_choice` rules out global agreement of Standard's model
+with the native function over unrestricted comparators.
+
+[Consumer.validate?][ordered-consumer] checks the saved `setCompareBy`
+body, its operand order and the [specific Eq ordering instance][ord-eq].
+`Checked.run` uses the actual list function, the LT constructor and
+structural equality in the final world. `Checked.strict` needs an
+injective encoding of the three tags sending LT to that constructor.
+`Checked.hol` and `Checked.isabelle` recover the operands from a
+checked installation job, with finiteness required for Isabelle.
+Under the comparator and tag hypotheses, `Checked.isabelle_candidates`
+substitutes any two lists admitted by the native choice rule.
+The checker leaves the list function explicit. The [kernel tests][ordered-tests]
+evaluate the linked consumer on the empty set and a singleton and
+reject a well-typed operand swap. The [import tests][ordered-examples]
+also check both saved import bodies and the answer `[1,2,6]`.
+
+The [native replay][ordered-replay] checks the same source and
+generated-file hashes as the fixed-point replay. It audits the three
+printed assertions, `setCompare`'s delegation to `setCompareBy`,
+the equality criterion and the comparison of `{6,1,2}` with `{1,3}`.
+The last comparison in HOL4 assumes the whole function is the displayed
+finite quicksort using the reflexive closure of the strict test.
+In Isabelle the comparison uses the native choice without that premise.
+These are separate kernel proofs for the pinned outputs. The Lean
+tests use reduced imports. The two complete-root checks inspect the
+saved body without evaluating noncomputable operations.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Ordered.Finite.Tests +Silmaril.Logic.Lem.Library.Collections.Ordered.Consumer.Tests'
+python3 -B tests/lem/collection_roots.py /path/to/lem --check Set_extra_arb Set_extra_isa
+HOLDIR=/path/to/HOL python3 -B tests/lem/library/collections/ordered.py /path/to/lem hol
+python3 -B tests/lem/library/collections/ordered.py /path/to/lem isa --word-lib /path/to/afp-Word_Lib-2026-10-26.tar.gz
+```
+
+[arb-pin]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/bool/boolScript.sml#L245
+[isa-ordered]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L722-L723
+[ord-eq]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L132-L140
+[ordered-finite]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Thms.lean
+[ordered-consumer]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Consumer/Defs.lean
+[ordered-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Consumer/Tests.lean
+[ordered-examples]: ../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Finite/Tests.lean
+[ordered-replay]: ../../../tests/lem/library/collections/ordered.py
 
 ## Inclusion and membership of the universal set
 
