@@ -88,7 +88,9 @@ always gives the row above. “Count” is `wrong # of entries in index ix`.
 | 37 | Append `Tree 2 page 2 cell 8: Rowid 37 out of order` to row 1 | Count | Missing | `.interval` |
 | 35 | Append `Tree 2 page 12 cell 3: Rowid 36 out of order` to row 1 | Count | Missing | `.interval` |
 
-The last two traces are SQLite-only. A stronger discriminator puts
+The last two logical tails are SQLite-only. [Debit](Debit/README.md)
+separately models the physical comparisons and their stopping points.
+A stronger discriminator puts
 `[38, 37, 39, 40]` on page 13. SQLite returns 38 to the parent and
 gives **identical diagnostics** for separators 36 and 37, including
 the page 13 cell 0 inversion and full's missing ordinal 40. Key 37
