@@ -157,12 +157,21 @@ do not determine this traversal.
 - `TableOrder.order_expanded` fixes table traversal from the table
   pairs alone on success. `supported_index` gives exact index name,
   owner spelling, assembly root and an earlier matching table.
+  Above three tables, `orderFor_supported` establishes the shared
+  checks under either path. `supported_limit` bounds all objects
+  including root 1. `orderFor_iterative` computes the scheduled
+  order from table pairs alone on the admitted profile.
 - `IndexOrder.select_links` equates the executable reverse-and-filter
   sequence with a fold that prepends each matching index as it arrives.
   `select_reverse`, `select_perm` and `select_binding` preserve every
   matching index/assembly pair with multiplicity. `select_mapM` carries
   a successful per-index projection back to catalog order up to
   permutation. `index_binding` identifies its definition and tree claim.
+- `catalogItems_binding` preserves each interpreted schema cell and
+  its complete assembly in forest order. `Checked.bindings` gives the
+  resulting permutation of table/assembly pairs and the exact sequence
+  of definitions and tree claims in the checked report. Each table's
+  index sequence is the prepend fold over that same catalog.
 - `logical_indexes` preserves both predicates under a permutation of
   complete index data on one table. Diagnostic order, including which
   error is visible first, can change. Physical ownership is unchanged.
@@ -222,7 +231,11 @@ The [public theorems](Thms.lean) distinguish order from verdicts.
   if count 5 is not denied, `orderFor_agree` and `materialize_agree`
   recover the original projection including its refusals.
   `Checked.trace_agree` gives identical complete traces on success.
-- `inspect_snapshot` identifies the original snapshot.
+- `Checked.reschedule` proves that after one completed inspection,
+  inspecting that snapshot with any explicit schedule also completes.
+  A completed inspection can report errors. This statement concerns
+  the pure checker and does not imply SQLite allocation success.
+  `inspect_snapshot` identifies the original snapshot.
   `materialize_perm` gives a permutation of complete table data for
   two successful projections of that snapshot. `Checked.project_perm`,
   `Checked.same_total` and `Checked.same_pass` preserve the complete
@@ -261,9 +274,9 @@ work. Per-tree limits do not bound aggregate memory or elapsed time.
 ## Reproduction
 
 ```sh
-lake build --wfail +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms sqlite-whole-image-regression
+lake build --wfail +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms +Silmaril.Formats.Sqlite.Integrity.Rootless.Thms sqlite-whole-image-regression
 python3 -I tests/formats/sqlite-whole-image/check.py
-make check CHECK_TARGETS='sqlite-whole-image-regression +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.PointerMap.Checks sqlite_vacuum_lean'
+make check CHECK_TARGETS='sqlite-whole-image-regression +Silmaril.Formats.Sqlite.Integrity.Rootless.Thms +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.PointerMap.Checks sqlite_vacuum_lean'
 ```
 
 The [test driver](../../../../../tests/formats/sqlite-whole-image/SqliteWholeImage.lean)
@@ -319,14 +332,40 @@ the default, zero, 99/100/101 on large traces, saturation and unlimited.
 
 A C compiler builds an isolated [test observer](../../../../../tests/formats/sqlite-whole-image/resize.c)
 in the temporary directory. It uses the pinned library's benign
-allocation hook during read-only loading of table-only controls.
-Another 128 comparisons cover measured allocation sizes, denied attempts
+allocation hook during read-only schema loading. On table-only images,
+another 128 comparisons cover measured allocation sizes, denied attempts
 and retries on identical bytes. At four tables the first error changes
 from `a.v` to `d.v` when the 240-byte request fails. At five the retry
 uses 288 bytes. At 30 tables a failed 1,024-byte request retains 15
 buckets. At 31 a successful retry yields 64 buckets with a different
 order from an immediate success. This test hook is confined to the
 observer process.
+
+### Resizes with multiple indexes
+
+The combined controls use 24 FULL auto-vacuum images at 29/30/31 and
+127/128/129 tables. Each size has two competing creation orders and
+clean and inconsistent copies. Each of two owners has one ordinary
+and one UNIQUE index. Four indexes keep the separate index hash below
+its first allocation. The observer checks exact allocation events,
+both complete root vectors (including root 1), and ordered SQL rows.
+It repeats the checks on unchanged bytes with the first or second
+resize denied and, when another table follows, retried.
+
+These controls add 552 shell and 544 library comparisons. The default
+path agrees at 29 tables and refuses the other 20 images. On negative
+controls the first three issues are count errors. Both profiles report
+NULL violations, and full adds four missing entries and one non-unique
+entry. Library limits 1, 2, 4, default and the largest signed limit
+cover the transition to row diagnostics. The default truncates the
+large traces. Clean library controls use 1, default and the largest
+signed limit.
+
+For `combined-31-forward-errors.db`, the first count error names
+`cu` after immediate success and `av` after denial at 31 entries
+and success at 32. Both histories end with 64 buckets and produce
+32 quick issues and 37 full issues. Even the final bucket count
+together with the bytes cannot determine the first diagnostic.
 
 ## A leading view can suppress a root diagnostic
 

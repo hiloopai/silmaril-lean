@@ -40,6 +40,7 @@ private def schema : Report.Schema where
     | "CREATE INDEX ax ON a(v)" => some (.index ⟨"ax", "a", [1], false⟩)
     | "CREATE INDEX cx ON c(v)" => some (.index ⟨"cx", "c", [1], false⟩)
     | "CREATE UNIQUE INDEX au ON a(v)" => some (.index ⟨"au", "a", [1], true⟩)
+    | "CREATE UNIQUE INDEX cu ON c(v)" => some (.index ⟨"cu", "c", [1], true⟩)
     | "CREATE TABLE \"t\"(\"id\" INTEGER PRIMARY KEY, \"x\" INT, \"y\" INTEGER) STRICT" =>
       some (.table ⟨"t", 3, some 0, [0,1,2], [], []⟩)
     | "CREATE TABLE \"u\"(\"x\" INT, \"y\" REAL) STRICT" =>

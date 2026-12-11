@@ -386,6 +386,38 @@ def order_controls(build, sql, oracle, inspect):
         assert set(data) == {"physicalStop"} and reason in data["physicalStop"], (file, data)
 
 
+def combined_images(build, tables, require_value):
+    # Exactly four explicit indexes. idxHash never attempts a resize, so
+    # the benign allocations observed below belong to tblHash alone.
+    for n in (29, 30, 31, 127, 128, 129):
+        names = ["a"] + [f"T_{i}" for i in range(1, n - 1)]
+        # At 31, insert c at the denied resize to distinguish retry order
+        # from immediate success even after both schedules reach 64 buckets.
+        names.insert(29 if n == 31 else 2, "c")
+        for tag, order in [("forward", ("au", "cv", "av", "cu")),
+                           ("reverse", ("av", "cu", "au", "cv"))]:
+            for bad in (False, True):
+                def index(i):
+                    name = order[i]
+                    unique = "UNIQUE " if name == "cu" or (name == "au" and not bad) else ""
+                    where = " WHERE v>1" if bad and name != "au" else ""
+                    return f"CREATE {unique}INDEX {name} ON {name[0]}(v){where};"
+
+                # Interleave index creation and table-hash growth. The
+                # stored declarations on every final copy are unconditional.
+                split = names.index("c") + 1
+                ddl = (tables(names[:1], bad) + index(0) + tables(names[1:split], bad) +
+                       index(1) + tables(names[split:], bad) + index(2) + index(3) +
+                       f"INSERT INTO a VALUES(7,1),(11,{1 if bad else 2});INSERT INTO c VALUES(7,1);" +
+                       "".join(f"INSERT INTO {t} VALUES(7,{'NULL' if bad else 3});"
+                               for t in names if t not in ("a", "c")))
+                change = (require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','');"
+                          "UPDATE sqlite_schema SET sql='CREATE UNIQUE INDEX au ON a(v)' WHERE name='au';")
+                file = build(f"combined-{n}-{tag}-{'errors' if bad else 'clean'}", "FULL",
+                             "BEGIN;" + ddl + "COMMIT;", change if bad else "", page_size=4096)
+                yield file, n, order, bad
+
+
 def resize_controls(tmp, build, sql, oracle):
     """Compare the opt-in path with the shell and isolated library allocation histories."""
     stats = {"images": 0, "shell rows": 0, "library rows": 0, "stops": 0}
@@ -401,9 +433,9 @@ def resize_controls(tmp, build, sql, oracle):
         return json.loads(subprocess.check_output(
             [LEAN, "--allocation", str(denied), file], text=True))
 
-    def library(file, mode, denied, events, data):
+    def library(file, mode, denied, events, data, roots=None):
         # One fresh process, opening the same file read-only. Never change
-        # the shell allocator. Only table-only NOT NULL controls use this.
+        # the shell allocator. The fixtures have fewer than five indexes.
         size = {0: 0, 5: 240, 31: 1024}[denied]
         lines = subprocess.check_output(
             [exe, file, str(size), mode], text=True,
@@ -412,8 +444,13 @@ def resize_controls(tmp, build, sql, oracle):
         sizes = [tuple(map(int, s.split()[1:])) for s in lines if s.startswith("ALLOC ")]
         assert sizes == events, (file, mode, denied, sizes, events)
         vector, = [json.loads(s[6:]) for s in lines if s.startswith("ROOTS ")]
-        assert vector == data["slots"], (file, mode, denied, vector)
-        for key, cap in [("ROW", "all"), ("ONE", "1"), ("TWO", "2"), ("DEFAULT", "0")]:
+        assert vector == (data["slots"] if roots is None else roots), (file, mode, denied, vector)
+        caps = [("ROW", "all"), ("ONE", "1"), ("DEFAULT", "0")]
+        if data[mode]["all"]["total"]:  # Clean Lean controls saturate at one.
+            caps.append(("TWO", "2"))
+            if roots is not None:
+                caps.append(("FOUR", "4"))  # First row issue after three counts.
+        for key, cap in caps:
             rows = [s[len(key)+1:] for s in lines if s.startswith(key + " ")]
             assert rows == data[mode][cap]["rows"], (file, mode, denied, cap)
             stats["library rows"] += 1
@@ -517,7 +554,54 @@ def resize_controls(tmp, build, sql, oracle):
         data = lean(tmp / (label + ".db"))
         assert reason in data.get("logicalStop", data.get("physicalStop", "")), (label, data)
         stats["stops"] += 1
-    return stats
+
+    prior = stats.copy()
+    for file, n, order, bad in combined_images(build, tables, require_value):
+        digest = hashlib.sha256(file.read_bytes()).digest()
+        # Three count errors and n-2 nulls. Full adds four missing
+        # entries and one non-unique entry in the complete au tree.
+        a = check(file, n, (n + 1, n + 6) if bad else (0, 0))
+        legacy = json.loads(subprocess.check_output([LEAN, file], text=True))
+        if n == 29:
+            assert legacy == {k: v for k, v in a.items() if k not in ("slots", "buckets")}
+        else:
+            assert legacy.get("logicalStop") == "schema hash order", file
+            stats["stops"] += 1
+
+        success = [(240, 240)] + ([(1024, 1024)] if n >= 30 else [])
+        delayed = [(240, 0), (288, 288)] + ([(1024, 1024)] if n >= 36 else [])
+        schedules = [(0, success, a["buckets"]), (5, delayed, 18 if n < 36 else 64)]
+        if n >= 30:
+            retry = [(1024, 1024)] if n > 30 else []
+            schedules.append((31, [(240, 240), (1024, 0)] + retry, 15 if n == 30 else 64))
+
+        roots = dict(a["bindings"])
+        by_root = {r: t for t, r in a["bindings"]}
+        for denied, events, buckets in schedules:
+            b = lean(file, denied) if denied else a
+            assert b["mapped"] and b["claims"] == a["claims"] and b["buckets"] == buckets
+            vector = []
+            for r in b["slots"]:
+                vector.append(r)
+                if r != 1:
+                    vector.extend(roots[i] for i in reversed(order) if i[0] == by_root[r])
+            assert b["bindings"] == [[by_root[r], r] for r in vector if r != 1]
+            for mode in MODES:
+                library(file, mode, denied, events, b, vector)
+                all_rows = b[mode]["all"]["rows"]
+                assert sorted(all_rows) == sorted(a[mode]["all"]["rows"])
+                for cap, view in b[mode].items():
+                    assert view["total"] == a[mode][cap]["total"]
+                    assert view["truncated"] == a[mode][cap]["truncated"]
+                    assert (view["rows"] == ["ok"]) == (not bad)
+                if bad:
+                    counts = [f"wrong # of entries in index {i}" for i, _ in b["bindings"]
+                              if i in ("av", "cv", "cu")]
+                    assert all_rows[:3] == counts
+                    if (n, denied) in ((29, 5), (30, 31), (31, 31), (129, 5)):
+                        assert b[mode]["1"]["rows"] != a[mode]["1"]["rows"], (file, denied)
+        assert hashlib.sha256(file.read_bytes()).digest() == digest
+    return prior, {k: v - prior[k] for k, v in stats.items()}
 
 
 def compare(tmp):
@@ -649,7 +733,7 @@ def compare(tmp):
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
     original = comparisons
     order_controls(build, sql, oracle, inspect)
-    resize = resize_controls(tmp, build, sql, oracle)
+    resize, combined = resize_controls(tmp, build, sql, oracle)
     observations = map_controls(build, sql, oracle)
     rootless = rootless_controls(tmp, build, sql, oracle)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
@@ -660,6 +744,7 @@ def compare(tmp):
     print(f"{original} ordered comparisons on 7 admitted images, "
           "6 logical stops, 1 ownership stop and 14 resource stops passed")
     print("Schema hash resize controls passed", resize)
+    print("Combined table and index order controls passed", combined)
     print("Rootless controls passed", rootless)
     print(f"{observations} SQLite row assertions and 18 strict pointer-map controls passed")
 

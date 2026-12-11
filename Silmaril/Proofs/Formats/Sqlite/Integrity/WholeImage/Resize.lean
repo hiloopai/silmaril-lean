@@ -158,18 +158,25 @@ theorem materialize_perm {a b : Option Allocation} {xs ys : List Report.TableDat
         obtain ⟨zs, hz, hp⟩ := mapM_perm _ p hx
         exact Except.ok.inj (hz.symm.trans hy) ▸ hp
 
+private theorem issues_transport {xs ys : List Report.TableData} {trace : List Report.Issue}
+    (hp : xs.Perm ys) (h : issues schema xs = .ok trace) :
+    ∃ us, issues schema ys = .ok us ∧ trace.Perm us := by
+  obtain ⟨gs, hg, ht⟩ := issues_phases h
+  obtain ⟨vs, hv, perm⟩ := mapM_perm _ hp hg
+  refine ⟨ys.flatMap Report.countIssues ++ vs.flatten, ?_, ?_⟩
+  · unfold issues
+    rw [hv]
+    rfl
+  · rw [ht]
+    exact (hp.flatMap_right Report.countIssues).append perm.flatten
+
 theorem project_perm {a b : Option Allocation}
     (c : Checked schema file limits a) (d : Checked schema file limits b)
     (h : c.snapshot = d.snapshot) (p : Profile) :
     (Report.project p c.trace).Perm (Report.project p d.trace) := by
   have hp := materialize_perm (h ▸ c.projected) d.projected
-  obtain ⟨gs, hg, ht⟩ := issues_phases c.produced
-  obtain ⟨us, hu, hs⟩ := issues_phases d.produced
-  obtain ⟨vs, hv, perm⟩ := mapM_perm _ hp hg
-  rw [Except.ok.inj (hv.symm.trans hu)] at perm
-  have ht' : c.trace.Perm d.trace := by
-    rw [ht, hs]
-    exact (hp.flatMap_right Report.countIssues).append perm.flatten
+  obtain ⟨us, hu, ht'⟩ := issues_transport hp c.produced
+  rw [Except.ok.inj (hu.symm.trans d.produced)] at ht'
   cases p with
   | full => exact ht'
   | quick => exact ht'.filter _
@@ -195,5 +202,145 @@ theorem trace_agree (c : Checked schema file limits (some alloc)) (d : Checked s
   have ht := c.produced
   rw [Except.ok.inj hm, d.produced] at ht
   exact (Except.ok.inj ht).symm
+
+theorem orderFor_supported {a : Option Allocation} {items : List (Object × Assembly)} {ts : List Pair}
+    (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (h : orderFor a items = .ok ts) : supported [] items = true := by
+  cases a with
+  | none => exact (order_expanded lo h).1
+  | some alloc =>
+    simp only [orderFor] at h
+    split at h
+    · omega
+    split at h
+    · assumption
+    · split at h <;> contradiction
+
+private theorem mapM_bindings {α β γ : Type} {xs : List α} {ys : List β}
+    {f : α → Except Stop β} {src : α → γ} {dest : β → γ}
+    (h : xs.mapM f = .ok ys) (step : ∀ x y, f x = .ok y → dest y = src x) :
+    ys.map dest = xs.map src := by
+  induction xs generalizing ys with
+  | nil => cases Except.ok.inj h; rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons] at h
+    cases hx : f x <;> cases ht : xs.mapM f <;>
+      simp [pure, Except.pure, bind, Except.bind, hx, ht] at h
+    next v vs =>
+      subst ys
+      rw [List.map_cons, List.map_cons, step _ _ hx, ih ht]
+
+private theorem projectTable_binding (indexes : List WholeImage.IndexOrder.Pair)
+    (pair : Pair) (t : Report.TableData) (h : projectTable indexes pair = .ok t) :
+    (t.spec, t.claim, t.indexes.map fun i => (i.spec, i.claim)) =
+      (pair.1, pair.2.treeClaim, (WholeImage.IndexOrder.select pair.1.name indexes).map
+        fun j => (j.1, j.2.treeClaim)) := by
+  rcases pair with ⟨table, tree⟩
+  unfold projectTable at h
+  dsimp only at h
+  split at h
+  next cells _ =>
+    split at h
+    next good =>
+      simp only [bind, Except.bind] at h
+      split at h
+      · contradiction
+      next vs hv =>
+        cases Except.ok.inj h
+        congr 2
+        apply mapM_bindings hv
+        rintro ⟨idx, a⟩ d hd
+        dsimp only at hd
+        split at hd
+        next data he =>
+          split at hd
+          · cases Except.ok.inj hd
+            exact Prod.ext (index_binding he).1 (index_binding he).2
+          · contradiction
+        · contradiction
+    · contradiction
+  · contradiction
+
+theorem checked_bindings {a : Option Allocation} (c : Checked schema file limits a) :
+    ∃ items ts, catalogItems schema c.snapshot.forest.objects = .ok items ∧
+      orderFor a items = .ok ts ∧ ts.Perm (pairs items) ∧
+      c.tables.map (fun t => (t.spec, t.claim, t.indexes.map fun i => (i.spec, i.claim))) =
+        ts.map (fun pair => (pair.1, pair.2.treeClaim,
+          ((WholeImage.IndexOrder.pairs items).foldl (WholeImage.IndexOrder.link pair.1.name) []).map
+            fun j => (j.1, j.2.treeClaim))) := by
+  have h := c.projected
+  unfold materialize materializeObjects at h
+  cases hc : catalogItems schema c.snapshot.forest.objects with
+  | error _ => rw [hc] at h; contradiction
+  | ok items =>
+    simp only [hc, bind, Except.bind] at h
+    cases ho : orderFor a items with
+    | error _ => rw [ho] at h; contradiction
+    | ok ts =>
+      simp only [ho] at h
+      refine ⟨items, ts, rfl, ho, orderFor_perm ho, ?_⟩
+      apply mapM_bindings h
+      intro pair t ht
+      rw [← IndexOrder.select_links]
+      exact projectTable_binding _ pair t ht
+
+theorem catalogItems_binding {items : List (Object × Assembly)}
+    (h : catalogItems schema s.forest.objects = .ok items) :
+    items.map (fun p => (some p.1, p.2)) =
+      s.forest.objects.map (fun p => (objectOf? schema.interp p.1, p.2.assembly)) := by
+  unfold catalogItems at h
+  simp only [bind, Except.bind] at h
+  split at h
+  · contradiction
+  next os hos =>
+    split at h
+    · cases Except.ok.inj h
+      apply mapM_bindings hos
+      rintro ⟨cell, tree⟩ item hi
+      dsimp only at hi
+      split at hi
+      next obj he =>
+        split at hi
+        · cases Except.ok.inj hi
+          simp only [he]
+        · contradiction
+      · contradiction
+    · contradiction
+
+theorem reschedule {a : Option Allocation} (c : Checked schema file limits a)
+    (b : Allocation) : ∃ d, inspect schema c.snapshot (some b) = .ok d := by
+  obtain ⟨items, ts, hc, ho, hp, _⟩ := checked_bindings c
+  have hb : ∃ us, orderFor (some b) items = .ok us := by
+    by_cases small : (tablesOf (items.map Prod.fst)).length ≤ 3
+    · simp [orderFor, small]
+    · have good := orderFor_supported (by omega) ho
+      simp [orderFor, small, good]
+  obtain ⟨us, hu⟩ := hb
+  have hx := c.projected
+  simp only [materialize, materializeObjects, hc, ho, bind, Except.bind] at hx
+  obtain ⟨ys, hy, pp⟩ := mapM_perm _ (hp.trans (orderFor_perm hu).symm) hx
+  have hm : materialize schema c.snapshot (some b) = .ok ys := by
+    simp only [materialize, materializeObjects, hc, hu, bind, Except.bind, hy]
+  obtain ⟨vs, hv, perm⟩ := issues_transport pp c.produced
+  have hq : (Report.project .quick c.trace).Perm (Report.project .quick vs) := perm.filter _
+  have quick : Report.project .quick vs = [] ↔ Quick schema ys := by
+    rw [← List.length_eq_zero_iff, ← hq.length_eq, List.length_eq_zero_iff, c.quick]
+    simp only [Quick, pp.mem_iff]
+  have full : vs = [] ↔ Full schema ys := by
+    rw [← List.length_eq_zero_iff, ← perm.length_eq, List.length_eq_zero_iff, c.full]
+    simp only [Full, Quick, pp.mem_iff]
+  unfold inspect
+  split
+  next _ he => rw [hm] at he; contradiction
+  next ts ht =>
+    have := Except.ok.inj (ht.symm.trans hm)
+    subst ts
+    split
+    next _ he => rw [hv] at he; contradiction
+    next xs he =>
+      have := Except.ok.inj (he.symm.trans hv)
+      subst xs
+      rw [dite_eq_left ⟨quick, full⟩]
+      exact ⟨_, rfl⟩
 
 end Silmaril.Proofs.Formats.Sqlite.Integrity.WholeImage

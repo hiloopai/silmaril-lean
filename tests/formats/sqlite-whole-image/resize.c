@@ -56,9 +56,10 @@ int main(int argc, char **argv) {
   sql = sqlite3_mprintf("PRAGMA main.%s", argv[3]);
   require(sqlite3_exec(db, sql, output, "DEFAULT", NULL));
   sqlite3_free(sql);
-  for (int cap = 1; cap <= 2; ++cap) {
-    sql = sqlite3_mprintf("PRAGMA main.%s(%d)", argv[3], cap);
-    require(sqlite3_exec(db, sql, output, cap == 1 ? "ONE" : "TWO", NULL));
+  const char *labels[] = {"ONE", "TWO", "FOUR"};
+  for (int i = 0; i < 3; ++i) {
+    sql = sqlite3_mprintf("PRAGMA main.%s(%d)", argv[3], 1 << i);
+    require(sqlite3_exec(db, sql, output, (void *)labels[i], NULL));
     sqlite3_free(sql);
   }
   require(sqlite3_close(db));
