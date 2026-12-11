@@ -156,6 +156,7 @@ def representationKeys {ns ps} (xs : List Surface.Name) (go : RecurKeys w ns ps)
   | x :: xs, ⟨l, .lambda pats rhs⟩ => do
     let some ⟨eq⟩ := matchFormals (x :: xs) pats | reject l "incorrect representation prefix"
     let some a := hint | reject l "missing representation signature"
+    if group.isNone && !TupleShape.clear a then reject l "missing representation grouping"
     let some key := Shape.keyAt a (group.getD a) | reject l "invalid representation grouping"
     let some args := Field.openFormals (x :: xs) ⟨ls, Γ, a⟩ δ key | reject l "invalid representation prefix"
     let i := args.input

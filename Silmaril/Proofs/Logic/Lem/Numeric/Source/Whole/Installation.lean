@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Defs
+import Silmaril.Logic.Lem.Directives.Linker.Sized.Thms
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Whole.Binding
 
 public section
@@ -39,6 +40,10 @@ private theorem witness (rule : Rule t T w s d p v) : Witness t T w v s d p := b
   rcases rule with h | h
   · cases h with
     | spec h => cases h; exact promise orig
+    | @representation dst path xs e x _ a =>
+      let one : (j : Fin 1) → Trees w s.visible ([e].get j).val a.family :=
+        Fin.cases a.trees (fun j => j.elim0)
+      exact ⟨_, _, .representation a, one, a.computes⟩
     | binding yes eq defn => exact binding yes eq defn.1 defn.2.1 defn.2.2.1 (plain eq defn)
   · cases h with
     | spec => exact promise orig
@@ -56,6 +61,12 @@ theorem standard (a : Standard.Prepared t)
   | mk l node =>
     cases node <;> try contradiction
     case spec => exact a.familySpec h numeric
+    case directive rep =>
+      cases rep <;> try contradiction
+      case termRep dst kind path xs rhs =>
+        cases kind <;> cases rhs <;> try contradiction
+        have hsite : p.metadata = [] ∧ p.families ≠ [] := by simpa [site] using numeric
+        exact .inl (a.familyRepresentation h hsite.1 hsite.2)
     case value defn =>
       cases defn <;> try contradiction
       exact a.familyBinding h (by simpa [site] using numeric)

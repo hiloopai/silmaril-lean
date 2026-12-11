@@ -46,8 +46,9 @@ theorem termJob_iff (b : Build t reg w fs) (owner : Key) :
       InSources fs owner (.directive (.termRep dst kind path xs rep)) ∧ t = dst :=
   Proofs.termJob_iff b owner
 
-/-- Classify a defined representation by membership of its original
-job. For empty function sites use `Build.undefinedSource`. -/
+/-- Classify a defined representation by its original job. In the
+family case `Directives.Linker.Sized.linked` recovers the definition
+at that job. For empty function sites use `Build.undefinedSource`. -/
 theorem classify (d : Linked t ss)
     (h : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
     (defined : rep ≠ .undefined) :
@@ -56,9 +57,11 @@ theorem classify (d : Linked t ss)
     t = dst ∧
       ((j ∈ d.foreignSites ∧ ∃ w : World, Nonempty (Extension w d.development.world) ∧
           d.prepared.Printer w.frame s site pub) ∨
-       (j ∉ d.foreignSites ∧ Directives.Linker.Realized t s site.val pub d.development.world)) :=
+       (j ∉ d.foreignSites ∧
+         ((pub.families = [] ∧ Directives.Linker.Realized t s site.val pub d.development.world) ∨
+          ∃ e x, kind = .function ∧ rep = .replacement e ∧ pub = {families := [x]}))) :=
   ⟨((termJob_iff d.development s.path).mp ⟨s, l, pub, rfl, h⟩).2,
-   (Classical.em _).imp (fun yes => ⟨yes, d.printer yes⟩) (fun no => ⟨no, d.replacement h defined no⟩)⟩
+   (Classical.em _).imp (fun yes => ⟨yes, d.printer yes⟩) (fun no => ⟨no, d.replacement_cases h defined no⟩)⟩
 
 /-- The two sides are terms in the *final* frame. This is the equation
 needed by the backend comparison theorems, for every definition job. -/

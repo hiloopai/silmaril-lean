@@ -15,6 +15,7 @@ open Elaboration
 
 def header : Surface.DeclNode → Bool
   | .types .. | .spec .. | .value (.plain ..) => true
+  | .directive (.termRep _ .function _ _ (.replacement _)) => true
   | _ => false
 
 /-- A forward component alone cannot transfer inversion lemmas. Require

@@ -94,14 +94,21 @@ def batch (key : Elaboration.Key) : Primitives w where
 /-- Account for transport along the designated carrier equality. -/
 private theorem transported {G : Fragment} {A B : TypeModel} (h : A = B)
     (old : @Model A F) (new : @Model B G) :
-    @Model.reduct B _ _ Hom.right (h ▸ @Model.sum A _ _ old (h.symm ▸ new)) = new := by
+    (h ▸ @Model.sum A _ _ old (h.symm ▸ new)) = @Model.sum B _ _ (h ▸ old) new := by
   cases h
   rfl
+
+/-- The entire installed table on vector carriers, including its parent. -/
+theorem batch_runtime (key : Elaboration.Key) :
+    (w.install (batch hd D V s body key)).runtimeAt hd =
+      @Model.sum (Vector.types T) _ _ (w.runtimeAt hd) (meaning (w.runtimeAt hd) s body) :=
+  (transported hd w.runtime _).trans (congrArg (@Model.sum (Vector.types T) _ _ (w.runtimeAt hd))
+    (model_eq_meaning D V s body))
 
 theorem batch_correct (key : Elaboration.Key) :
     let v := w.install (batch hd D V s body key)
     @Model.reduct (Vector.types T) _ _ Hom.right (v.runtimeAt hd) = meaning (w.runtimeAt hd) s body :=
-  (transported hd w.runtime _).trans (model_eq_meaning D V s body)
+  congrArg (@Model.reduct (Vector.types T) _ _ Hom.right) (batch_runtime hd D V s body key)
 
 /-- The same publication law applies with or without a dictionary prefix. -/
 theorem realizes_batch (key : Elaboration.Key) (fresh : w.familyAt key = none) :

@@ -62,6 +62,44 @@ def defineFamily (i : Component (rules target T) r (Vector.types T))
       else reject d.span "numeric signature changed after declaration"
   else reject d.span "conflicting numeric definition or constructor pattern"
 
+/-- A selected pure representation defines a still-pending family. Use
+the same symbol batch as a plain binding, with the RHS checked under
+declared names instead of patterns. -/
+def defineRepresentation (i : Component (rules target T) r (Vector.types T))
+    (hr : w.rules = some r) (hd : w.types = Vector.types T) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (dst : Surface.Target) (path : Surface.Path)
+    (xs : List Surface.Name) (e : Surface.Expr) (x : String)
+    (node : d.val = .directive (.termRep dst .function path xs (.replacement e)))
+    (nums : Numerals w.frame s.visible) : Check (Installation w s d p) :=
+  match spec : s.familySpecs.lookup x with
+  | none => reject d.span "missing numeric specification"
+  | some (ns, ty) => do
+    let fuel := 4 * d.span.stop.offset + 1
+    let ⟨⟨sig, signed⟩⟩ ← (Source.signatureIn ns fuel ty).map ULift.up
+    let ⟨⟨k, addr⟩⟩ ← (Directives.Linker.address s.visible .function path).map ULift.up
+    if slot : (target == dst) ∧ k = s.key x ∧ Directives.Linker.locked target s.visible path (s.key x) = false ∧
+        p = {families := [x]} then
+      if ok : distinct (xs.map Directives.variablePattern) ∧ Directives.Inactive.Replacement.quoted e = false ∧
+          s.pendingFamilies.lookup x = some sig ∧ TupleShape.clear (sig.scheme.body.erase (fun _ => 0)) then
+        if fresh : s.visible.constructorAt [x] = none ∧ w.lookup (s.key x) = none ∧ w.familyAt (s.key x) = none then
+          let some ⟨ν, admitted⟩ := witness? sig.scheme.ranges | reject d.span "no witness for numeric constraints"
+          let read := resolveGuarded w.frame s.visible sig (fun a => r.reserved s.visible (.ident a))
+          let ⟨b⟩ ← (Directives.Linker.Sized.operand (hints w.frame s.visible sig nums ν false)
+            (Source.identifierIn read) fuel e xs [] sig.scheme.body).map ULift.up
+          have src : Directives.Linker.Sized.Promise target dst s path xs e x sig :=
+            ⟨slot.1, slot.2.1 ▸ addr, slot.2.2.1, ok.1, ok.2.1, ok.2.2.1, ⟨ns, ty, spec, signed⟩, ok.2.2.2, ν, admitted⟩
+          let data := w.dataIncludes hr hd
+          let vec := (operations i hr hd).vec
+          let symbols := batch hd data vec sig.scheme b.term (s.key x)
+          have rule : Declaration target T w.frame s d.val p (w.install symbols).frame := by
+            obtain ⟨m, found⟩ := realizes_batch hd data vec sig.scheme b.term (s.key x) fresh.2.2
+            rw [node, slot.2.2.2]
+            exact .representation ⟨sig, src, fresh, b, hd, hd, m, found⟩
+          return ⟨_, .install w symbols (by simp [hr]), r, hr, i.rules.2.2.1 _ _ _ _ _ rule⟩
+        else reject d.span "conflicting numeric definition"
+      else reject d.span "invalid numeric representation or ambiguous tuple grouping"
+    else reject d.span "incorrect numeric representation subject, target or publication"
+
 def install (i : Component (rules target T) r (Vector.types T))
     (hr : w.rules = some r) (hd : w.types = Vector.types T) (s : Scope)
     (d : Surface.Decl) (p : Publication) (nums : Numerals w.frame s.visible := .absent) :
@@ -79,6 +117,8 @@ def install (i : Component (rules target T) r (Vector.types T))
             exact .binding ok.1 hb proof) nums)
         else some (reject d.span "incorrect numeric target or publication")
       else none
+  | .directive (.termRep dst .function path xs (.replacement e)) =>
+    (Directives.Linker.Sized.pending? s path).map fun x => defineRepresentation i hr hd s d p dst path xs e x h nums
   | _ => match specification s d.val with
     | none => none
     | some (.error e) => some (.error e)

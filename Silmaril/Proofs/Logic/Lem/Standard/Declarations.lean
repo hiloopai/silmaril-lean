@@ -52,7 +52,8 @@ private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl
     ∃ xs, cs = some xs ∧ Directives.Linker.Field.Step a.groups t w s d.val p v xs
   | .directive (.termRep _ _ _ _ rhs) => match cs with
     | none => (p.metadata ≠ [] ∧ a.Printer w s d p) ∨
-        (p.metadata = [] ∧ rhs = .undefined ∧ Unavailable.Effect t s d.val p)
+        (p.metadata = [] ∧ ((rhs = .undefined ∧ Unavailable.Effect t s d.val p) ∨
+          (p.families ≠ [] ∧ Numeric.Adapter.Declaration t a.types w s d.val p v)))
     | some xs => p.metadata = [] ∧ Directives.Linker.Installs t w s d p v xs
   | .relations .. => Indreln.Source.Adapter.Justified t w s d p v
   | .value (.plain ..) => p.families ≠ [] →
@@ -226,7 +227,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
   · have orig := absent.1
     cases d; cases absent.1 with
     | spec | qualified => exact fun ne => (ne rfl).elim
-    | confirm => exact .inr ⟨rfl, rfl, orig⟩
+    | confirm => exact .inr ⟨rfl, .inl ⟨rfl, orig⟩⟩
     | «alias» => trivial
   · cases d
     rcases missing.1 with unbound | extremum
@@ -306,6 +307,7 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         refine ⟨.inl orig, ?_⟩
         simpa only [ite_eq_left plain] using formed
     | binding => exact fun _ => .inl orig
+    | representation => exact .inr ⟨rfl, .inr ⟨List.cons_ne_nil _ _, orig⟩⟩
   · exact pat.elim
   · exact sug.elim
   · exact classes cls
@@ -674,16 +676,46 @@ public theorem fieldRepresentation {ss} (d : Linked t ss) {s l dst path xs rep p
     rw [Core.Term.erase_map]
     exact Lowers.map (first.comp tail) (q.args.formals.lowers b (good _ (.head _)))
 
-public theorem replacement {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
+private theorem sizedSite {dst kind path xs rep pub}
+    (h : Numeric.Adapter.Declaration t a.types w s (.directive (.termRep dst kind path xs rep)) pub v) :
+    ∃ e x, kind = .function ∧ rep = .replacement e ∧ pub = {families := [x]} := by
+  cases h with
+  | spec bad => cases bad
+  | representation => exact ⟨_, _, rfl, rfl, rfl⟩
+
+public theorem replacement_cases {ss} (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
     (defined : rep ≠ .undefined)
     (certified : foreignSite (.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub) = false) :
-    Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
+    (pub.families = [] ∧ Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world) ∨
+      ∃ e x, kind = .function ∧ rep = .replacement e ∧ pub = {families := [x]} := by
   obtain ⟨w, _, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
   cases kind <;> simp [foreignSite] at certified
   all_goals cases cs with
-  | none => exact rule.elim (fun h => (h.1 certified).elim) (fun h => (defined h.2.1).elim)
-  | some children => exact Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
+  | none =>
+    rcases rule with h | ⟨_, h | h⟩
+    · exact (h.1 certified).elim
+    · exact (defined h.1).elim
+    · exact .inr (sizedSite h.2)
+  | some children =>
+    have ordinary : pub.families = [] := by
+      obtain ⟨_, _, _, _, _, eq, _⟩ := Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail
+      rw [eq]; cases ‹Option String› <;> rfl
+    exact .inl ⟨ordinary, Directives.Linker.Installs.realized rule.2 (checked children rfl) first tail⟩
+
+public theorem familyRepresentation (a : Prepared t) {w s l dst id xs e p v}
+    (h : a.rules.declaration w s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p v cs)
+    (internal : p.metadata = []) (sized : p.families ≠ []) :
+    Numeric.Adapter.Declaration t a.types w s (.directive (.termRep dst .function id xs (.replacement e))) p v := by
+  obtain ⟨cs, rule⟩ := dispatch a h
+  cases cs with
+  | none =>
+    rcases rule with printer | ⟨_, unavailable | family⟩
+    · exact (printer.1 internal).elim
+    · cases unavailable.1
+    · exact family.2
+  | some cs => cases rule.2 <;> exact (sized rfl).elim
 
 public theorem definesPromise {ss} (d : Linked t ss) {s l dst id xs e x}
     (job : Job.install s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩
@@ -691,7 +723,11 @@ public theorem definesPromise {ss} (d : Linked t ss) {s l dst id xs e x}
     Directives.Linker.DefinesPromise t dst s x id xs e d.development.world := by
   obtain ⟨_, _, first, tail, cs, rule, checked⟩ := installed d (d.development.installed job)
   cases cs with
-  | none => exact rule.elim (fun h => (h.1 rfl).elim) (fun h => by cases h.2.1)
+  | none =>
+    rcases rule with h | ⟨_, h | h⟩
+    · exact (h.1 rfl).elim
+    · cases h.1
+    · exact (h.1 rfl).elim
   | some children => exact Directives.Linker.Installs.definesPromise rule.2 rfl (checked children rfl) first tail
 
 section

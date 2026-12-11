@@ -157,6 +157,9 @@ def Prepared.numericDispatch (p : Prepared t) : Adapter (Numeric.Adapter.rules t
           unless (bindingRhs b).any (fun (_, rhs) =>
               !Numeric.Adapter.Constrained.uses s.visible (4 * d.span.stop.offset + 1) [] rhs.val) do
             return reject d.span "overload or unsupported syntax in a symbolic numeric definition"
+        if let .directive (.termRep _ .function _ xs (.replacement e)) := d.val then
+          if Numeric.Adapter.Constrained.uses s.visible (4 * d.span.stop.offset + 1) (xs.map (·.val)) e.val then
+            return reject d.span "overload in a symbolic numeric representation"
         return proposal }
 
 /-- Only a backend head applied to its declared formals may be left as a

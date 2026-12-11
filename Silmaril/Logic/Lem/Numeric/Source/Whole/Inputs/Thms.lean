@@ -41,6 +41,7 @@ theorem Clause.issued {plan : Plan d} {eqn : Equation w.frame v.frame s plan}
     Promise d p ∨ installs f = true := by
   cases src with
   | spec _ => obtain ⟨sig, hp, hs⟩ := ok; exact .inl ⟨_, _, _, sig, rfl, hp, hs⟩
+  | representation a => exact .inr (family_batch f a.fresh.2.2 a.found)
   | binding g _ _ _ _ free => exact .inr (family_batch f free g.output.found)
 
 /-- At the designated interpretation the semantic check recovers
