@@ -1018,8 +1018,46 @@ also cover the induced HOL4 and Isabelle readings.
   the guarded image at every dictionary argument. By `Guarded.Verified.mem`,
   the result in the final model contains `y` exactly when some input
   maps to the allocated `Just y`.
-  The guard rules out every failed projection. The logical image needs
-  no finite-input premise.
+  The logical image needs no finite-input premise.
+
+### Why the partial projection succeeds
+
+At [lines 37–39](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37-L39)
+both matches inspect `f x` in the same environment. The guard tests
+`Just _` and the projection binds the corresponding payload. The
+[first-row laws](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Guarded/Thms.lean)
+make the domain of the projection explicit.
+
+- `Guarded.projection_iff` characterizes row zero by equality to the
+  allocated `Just y`. `guard_iff_hit` proves that the guard accepts
+  exactly when that row wins with the projected value.
+- `project_on_guard` allows any miss value, even one depending on
+  the environment, provided successful rows obey ordered match
+  semantics. On accepted inputs the result is unchanged.
+- `projection_run` gives the partial observation for every fallback
+  term. It returns `some` of the payload for an accepted input and
+  `none` otherwise, even if the payload equals the default value.
+- `Guarded.Verified.mem_first` characterizes membership at the
+  checked public symbol by a winning projection at an input member,
+  for every type assignment and dictionary. It uses the existing
+  comparison with the saved body.
+
+This argument does not make the one-row match exhaustive. In a Whole
+reading the inferred `SetType` requirement makes this declaration an
+installation job. Pass the same match-only grant to the
+[class installer](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
+for the permitted issuing file, including when Utils is imported. The
+ordinary expression reader delegates installations to its bundle.
+
+```lean
+let extra := Classes.Reconstruction.Whole.Scoped.install p inc file hooks grant
+let B := common.union (Reconstruction.Whole.Bundle.ofInstall extra)
+```
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/GuardTests.lean)
+use the inferred qualification. Without the grant or with a different
+issuing filename, the same installation declines. The strict linker
+still refuses the uncovered projection.
 
 ### Downward closure and the original declaration sites
 
