@@ -132,6 +132,12 @@ proof -
   then show ?thesis by (simp add: stringFromList_def)
 qed
 
+lemma list_display_collision:
+  "show_method (instance_Show_Show_list_dict instance_Show_Show_string_dict)
+     [x @ [CHR 0x22] @ ''; '' @ [CHR 0x22] @ y] =
+   show_method (instance_Show_Show_list_dict instance_Show_Show_string_dict) [x, y]"
+  by (simp add: instance_Show_Show_list_dict_def display_list quote_bytes)
+
 lemma display_set:
   assumes "finite s"
   shows "\<exists>xs. set xs = s \<and> distinct xs \<and>
@@ -253,7 +259,7 @@ lemma migration_empty_map:
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list display_set display_relation display_instances
+    quote_bytes display_list list_display_collision display_set display_relation display_instances
     trans_triangle pruned_triangle display_triangle migration_option migration_list
     migration_collections migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)

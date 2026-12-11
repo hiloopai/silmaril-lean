@@ -138,6 +138,15 @@ Proof
   simp [stringFromList_def]
 QED
 
+Theorem list_display_collision:
+  !x y. (instance_Show_Show_list_dict instance_Show_Show_string_dict).show_method
+          [x ++ [CHR 34] ++ "; " ++ [CHR 34] ++ y] =
+        (instance_Show_Show_list_dict instance_Show_Show_string_dict).show_method [x; y]
+Proof
+  simp [instance_Show_Show_list_dict_def, display_list, lem_stringTheory.concat_def,
+        quote_bytes, APPEND_ASSOC]
+QED
+
 Theorem display_set:
   !f s. FINITE s ==>
     ?xs. set xs = s /\ ALL_DISTINCT xs /\
@@ -264,6 +273,6 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, display_set, display_relation, display_instances,
+   quote_bytes, display_list, list_display_collision, display_set, display_relation, display_instances,
     pruned_triangle, display_triangle, migration_option, migration_list,
    migration_collections, migration_map, migration_map_agreement, migration_empty_map]
