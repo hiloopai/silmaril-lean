@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Read
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Thms
 public import Silmaril.Logic.Lem.Pattern.Partial.Standard
+public import Silmaril.Logic.Lem.Pattern.Partial.Linked.Defs
 
 /-! # Reconstruct expressions with the linked Standard operations and views -/
 
@@ -19,13 +20,17 @@ def component : Component (Adapter.standardRules target p.sets p.sugar) r p.type
     (b := Adapter.standardRules target p.sets p.sugar) rfl).trans (p.syntaxPart (p.expressionPart.trans inc))
 
 /-- Recover the unnamed operations and the same constructor, field,
-string and vector views. Full quantification and do completion are opt-in. -/
+string and vector views. By default, use the predicates already selected
+by the link. A missing do arm requires an explicit symbol. -/
 def kit (full : Option (@Full w.types _ w.runtime) := none)
     (miss : Option (w.frag.Const arbitraryScheme) := none) : Adapter.Kit w.frame p.sugar.views :=
   let v := (p.patternImports inc w hr hd).2
   let seed := includeThrough ((component p inc).includes hr hd) (Basis.onSelf (Adapter.seedModel p.sets))
-  let k := Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
-  { k with observations := v.observations, views? := some ⟨v, rfl⟩, full? := full, arbitrary? := miss }
+  let basic := (Pattern.Partial.Linked.Image.basicPart p).trans inc
+  let logical := (Lem.Standard.predicateMap p.predicates?).map (Lem.Standard.fullThrough (basic.includes hr hd))
+  let k := Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed logical
+  { k with observations := v.observations, views? := some ⟨v, rfl⟩,
+           full? := full.orElse fun _ => k.full?, arbitrary? := miss }
 
 variable (ns : Namespace) (ps : List String)
 

@@ -61,16 +61,14 @@ private def elements (l : Locals n) (span : Surface.Span) (hint : Option (Ty n))
     let ⟨ts, hs⟩ ← items go l a es
     return ⟨a, t :: ts, .cons ht hs⟩
 
-/-- Select the same quantified operations for checking and exact source reconstruction. -/
-def logicAt (span : Surface.Span) : (a : Ty n) → Result (LogicAt M a)
+private def logicAt (span : Surface.Span) : (a : Ty n) → Result (LogicAt M a)
   | .bool => .ok .bool
   | .prod a b => do return .prod (← logicAt span a) (← logicAt span b)
   | _ => match R.full? with
     | some Q => .ok (.full Q)
     | none => reject span "full quantification is unavailable at this type"
 
-/-- Select the equality used to build a characteristic predicate. -/
-def equalityAt (span : Surface.Span) : (a : Ty n) → Result (EqualityAt M a)
+private def equalityAt (span : Surface.Span) : (a : Ty n) → Result (EqualityAt M a)
   | .bool => .ok .bool
   | .prod a b => do return .prod (← equalityAt span a) (← equalityAt span b)
   | .list a => do return .list R.patterns.primitives (← equalityAt span a)
@@ -206,7 +204,7 @@ private def query (children : Scoped C σ) (ctx : σ) (hint : Hints n) (listOnly
 
 /-- Unify through nominal heads and transparent aliases. A phantom argument
 needs a hint. No residual variable is defaulted. -/
-def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
+private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
     (hint : Option (Ty n)) : Result {b // applyT m.t b = a} := do
   let b ← match hint with
     | some t => pure t

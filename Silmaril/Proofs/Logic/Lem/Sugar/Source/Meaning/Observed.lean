@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Code
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Installed
+public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Value
+import Silmaril.Proofs.Logic.Lem.Sugar.Source.Meaning.Value
 
 public section
 namespace Silmaril.Logic.Lem.Sugar.Source.Meaning.Proofs
@@ -140,5 +142,31 @@ theorem observed {f : Frame} {ns : Namespace} {p : Adapter.Profile} {q : Site ps
   let _ := k.observations
   obtain ⟨tag, rfl⟩ := recover used ok hx
   exact ⟨k, tag, eq_of_heq ((cast_heq _ _).trans eq.symm)⟩
+
+variable {p : Adapter.Profile} {ns : Namespace}
+
+theorem installed {f : Frame} {q : Site ps} {t : q.Code f.frag} {args : List (Premise f.frag ps)}
+    (h : Adapter.Step p f ns ps q.locals q.ctx q.node q.type t args) :
+    letI := f.types
+    ∃ k : Adapter.Kit f p.views,
+      letI := k.observations
+      let cfg := p.config f ns ps k
+      ∃ tag : forms cfg q (fun i => site (args.get i)),
+        ∀ {G} (g : Hom f.frag G) (N : Model G), N.reduct g = f.runtime →
+        ∀ (δ : TyEnv ps.length) (children : ∀ i, (site (args.get i)).Code G),
+          (∀ i, children i = (args.get i).term.map g) →
+          (t.map g).eval N δ = value cfg δ tag (fun i => (children i).eval N δ) := by
+  let _ := f.types
+  obtain ⟨k, tag, rfl⟩ := observed h
+  let _ := k.observations
+  let cfg := p.config f ns ps k
+  refine ⟨k, tag, ?_⟩
+  intro G g N eq δ children same
+  have moves {v : Site ps} (x : v.Code f.frag) : (x.map g).eval N δ = x.eval f.runtime δ := by
+    funext ρ; rw [Term.eval_map, eq]
+  have kids : (fun i => (children i).eval N δ) = (fun i => (args.get i).term.eval f.runtime δ) :=
+    funext fun i => (congrArg (fun x => x.eval N δ) (same i)).trans (moves (v := site (args.get i)) _)
+  rw [kids, moves]
+  exact realizes δ cfg (ready cfg) tag _ trivial
 
 end Silmaril.Logic.Lem.Sugar.Source.Meaning.Proofs

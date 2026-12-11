@@ -15,6 +15,7 @@ namespace Silmaril.Logic.Lem.Sugar.Source.Meaning
 open Core Pattern Reconstruction.Expression
 open Elaboration (Frame Premise World Namespace Rules)
 
+section
 variable {ps : List String} {n : Nat} {qs : Fin n → Site ps} {l : Locals ps.length}
   {a b : Ty ps.length} {src : Surface.ExprNode} {T : TypeModel} [O : @Observations T]
   {F : Fragment} {M : Model F} {R : Config M ps.length} {cs : Terms F qs} {C : Child F ps.length}
@@ -68,4 +69,35 @@ theorem observed {f : Frame} {q : Site ps} {t : q.Code f.frag} {args : List (Pre
         code cfg tag (fun i => (args.get i).term) = t :=
   Proofs.observed h
 
+/-- Keep the original tag and all child scopes when embeddings preserve the
+original frame. A checked extension discharges the reduct premise. -/
+theorem installed {f : Frame} {q : Site ps} {t : q.Code f.frag} {args : List (Premise f.frag ps)}
+    (h : Adapter.Step p f ns ps q.locals q.ctx q.node q.type t args) :
+    letI := f.types
+    ∃ k : Adapter.Kit f p.views,
+      letI := k.observations
+      let cfg := p.config f ns ps k
+      ∃ tag : forms cfg q (fun i => site (args.get i)),
+        ∀ {G} (g : Hom f.frag G) (N : Model G), N.reduct g = f.runtime →
+        ∀ (δ : TyEnv ps.length) (children : ∀ i, (site (args.get i)).Code G),
+          (∀ i, children i = (args.get i).term.map g) →
+          (t.map g).eval N δ = value cfg δ tag (fun i => (children i).eval N δ) :=
+  Proofs.installed h
+
+end
+
+section Transport
+variable {w : World} {ps : List String} {T : TypeModel}
+variable {obs : @Observations w.types} (cfg : @Config w.types obs _ w.runtime ps.length) (hd : w.types = T)
+
+/-- Present the same source values on an equal carrier table. -/
+@[expose] noncomputable def valueAt (δ : TyEnv ps.length) : Handler (forms (O := obs) cfg) (Site.Value δ) :=
+  fun {q n qs} => hd ▸ @value ps w.types obs _ w.runtime cfg δ q n qs
+
+theorem realizesAt (δ : TyEnv ps.length) :
+    Realizes (w.runtimeAt hd) δ (code (O := obs) cfg) (ready (O := obs) cfg) (valueAt cfg hd δ) := by
+  cases hd
+  exact realizes (O := obs) cfg δ
+
+end Transport
 end Silmaril.Logic.Lem.Sugar.Source.Meaning

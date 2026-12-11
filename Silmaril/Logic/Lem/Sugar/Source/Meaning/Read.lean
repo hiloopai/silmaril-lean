@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Code
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Thms
+import all Silmaril.Logic.Lem.Sugar.Source.Check
 
 /-! # Recover source operations and child terms from an exact macro expansion -/
 
