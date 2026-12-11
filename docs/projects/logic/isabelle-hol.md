@@ -16,7 +16,8 @@ over the shared HOL terms. External checks use Isabelle2026.
   see [finite specialization](#opt-in-finite-ground-specialization),
   [guarded matches](#check-a-saved-pattern-match) and
   [uniform matches](#uniform-matches-above-a-closed-recursive-core).
-* Use [function fields with infinite domains](#function-fields-with-infinite-domains) in a regular group.
+* Use function fields with infinite domains at [fixed](#function-fields-with-infinite-domains) or
+  [changing](#changing-assignments-under-a-function-field) parameter assignments.
 * Compare [emitted kernel terms](lem-emitted.md) or [reproduce the checks](#reproduce-the-checks).
 
 ## A parsed Boolean proof
@@ -858,6 +859,72 @@ empty oracle lists and no additional hypotheses or premises. The
 auxiliary theory includes the false assertion and is excluded. The
 Lean theorems give no correctness guarantee for this text or Isabelle's
 datatype package.
+
+### Changing assignments under a function field
+
+```lem
+type tree 'a = End | Grow of ('a -> tree (list 'a))
+let tip : tree (list bool) = Grow (fun _xs -> End)
+let root : tree bool = Grow (fun b -> if b then tip else End)
+```
+
+In [Spire](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Example.lean),
+`read` follows two guarded `Grow` branches. At the root the input is
+Boolean. At the child it can be any Boolean list. The grandchild has
+parameter `list (list bool)`. Lean proves `read b = b`. In each selection,
+`whole` matches the saved definitions and both written claims. The
+assertion on `true` holds and the assertion on `false` fails.
+
+Use [`Branching.Changing.elaborate path env ds`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Source.lean),
+then `Changing.prepare batch base` or supply a table with a proof of
+`Labels.Realizes`. The same `plan.withPatterns` and `plan.reader` above
+apply. Members of the simultaneous group must have the same numbers
+of type and size parameters. An indexed child supplies its own
+substitutions. The expanded domain and the child's type arguments
+must be wholly external. Lists, products and further positive arrows
+can enclose the child. The mathematical model and declaration reader
+support changing widths. The opt-in file policy still takes one
+**unsized** group. Standard allocation is unchanged.
+
+* [Small carriers](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Small.lean)
+  are the image of well-founded trees under observation at every finite
+  depth. Each level retains all inputs. `Tree.ext` proves injectivity,
+  giving a bijection onto that image. Arbitrary sequences of levels
+  need not represent well-founded trees. The inverse uses choice.
+  The executable recipe check needs neither this inverse nor an
+  enumeration of instances or inputs. `check_iff` is exact for small
+  pointed assignments and fresh distinct heads.
+* [Induction and the unique fold](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Thms.lean)
+  use the assignment computed at each child. The result type may vary
+  with the member and assignment. No program termination rule follows.
+* [`Fixed.batch` and `Fixed.installed`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Fixed/Thms.lean)
+  lift a regular declaration at identity substitutions and compare
+  installations over the same base. For finite domains,
+  [`Finite.Alignment.carrier`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Finite/Thms.lean)
+  compares with `Datatype.Indexed` given matching tags, slots, payloads,
+  inputs and corresponding child assignments at every instance.
+  Both comparisons preserve construction, tests and selection on hits.
+* For a set of matched source premises and a goal,
+  [`Prepared.entails_iff`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Whole.lean)
+  reduces consequence to implication between their original meanings
+  at their lexical sites. The [tests](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Changing/Tests.lean)
+  compose it with HOL, HOL4 and Isabelle consequence in the rooms
+  induced by the designated runtime. Other interpretations need
+  their own agreement laws.
+
+[Pinned Lem](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+accepts this string for both selections. Isabelle2026 (`096842708b28`)
+rejects the unmodified `Spire.thy` at the datatype declaration with
+`Wrong type arguments in recursive type "'a list tree" (expected "'a tree")`.
+The HOL4 printer emits `Grow of ('a -> tree)`, omitting the changed
+argument. No stock prover derivation or printer correctness is claimed.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing.Tests
+lake env lean --run tests/lem/isabelle_branching/Changing.lean /tmp/spire.lem
+# Set LEMLIB to the pinned checkout's library and put its bin directory on PATH.
+(cd /tmp && lem -isa -print_env spire.lem && lem -hol -print_env spire.lem)
+```
 
 ## Simultaneous indexed datatypes
 
