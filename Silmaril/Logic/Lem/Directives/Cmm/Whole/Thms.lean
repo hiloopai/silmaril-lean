@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Defs
 public import Silmaril.Logic.Lem.Standard.Cmm.Thms
+public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Thms
 import Silmaril.Proofs.Logic.Lem.Directives.Cmm.Whole.Meaning
 
@@ -13,6 +14,10 @@ open Core Elaboration Linker.Whole.Printers
 
 variable {p : Standard.Prepared .hol} {r : Rules} {inc : Component p.rules r p.types}
   {w v : World} {s : Scope} {hr : w.rules = some r} {f : Extension w v} {d : Surface.Decl} {pub : Publication}
+
+theorem qualified_lower :
+    (qualified .order).lower = Standard.Cmm.orderScheme ∧
+    (qualified .prefixes).lower = ⟨1, Standard.Cmm.totalType⟩ := ⟨rfl, rfl⟩
 
 theorem Entry.no_install (a : Entry p inc s hr f d pub) : Development.installs f = false := by
   cases a with
@@ -33,6 +38,32 @@ theorem defined_denotes (o : Op) (i : Inputs w.frame)
     Linker.Denotes w.frame v.frame o.key o.signature (i.term o) := by
   cases step
   exact Linker.fresh_denotes o.key o.signature (i.term o)
+
+open Development in
+/-- The Core equation survives even in other primitive interpretations.
+The mathematical formula additionally needs the laws of those primitives. -/
+theorem after_defined (o : Op) (i : Inputs w.frame)
+    (step : Library.Numbers.Installation.Defines o.key (i.term o) f) {z} (tail : Extension v z)
+    (Q : InstallPolicy) (C : Development.Contract w.frag) {N : Interpretation z.frag}
+    (h : N ∈ (follow Q (f.comp tail) C).admitted) :
+    letI := N.types
+    ∃ c, z.lookup o.key = some ⟨o.scheme, c⟩ ∧
+      N.terms _ c = (i.term o).value (N.terms.reduct (f.comp tail).hom) := by
+  cases step
+  exact ⟨_, Development.after_definition Q C (i.term o) tail ⟨N, h⟩⟩
+
+open CrossTarget.Scheduled in
+theorem linked {reg fs} (b : Build .hol reg w fs) {a : CrossTarget.Scheduled.Site b.world}
+    (occurs : a ∈ sites b.files) (o : Op) (i : Inputs a.before.frame)
+    (step : Library.Numbers.Installation.Defines o.key (i.term o) a.install.extension)
+    (Q : Development.InstallPolicy) (C : Development.Contract w.frag) {N : Interpretation b.world.frag}
+    (h : N ∈ (Development.follow Q b.files.extension C).admitted) :
+    letI := N.types
+    ∃ c, b.world.lookup o.key = some ⟨o.scheme, c⟩ ∧
+      N.terms _ c = (i.term o).value (N.terms.reduct a.through.hom) := by
+  obtain ⟨pre, cut⟩ := Standard.Denotation.site_cut b occurs
+  rw [cut.contract] at h
+  exact after_defined o i step a.suffix Q (Development.follow Q pre C) h
 
 variable {K : Operations w.types} (σ : Fin 1 → Ty 0)
 

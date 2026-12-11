@@ -16,23 +16,23 @@ def entry? (d : Surface.Decl) (f : Extension w v) : Option (Entry p inc s hr f d
   match d, f with
   | ⟨l, .directive (.termRep .hol .function id [] (.replacement ⟨pos, .backend text⟩))⟩, .id _ => do
     let some o := Standard.Cmm.candidate s (written id pos text) | none
-    let some ⟨site⟩ := Standard.Cmm.site? s o (written id pos o.token) | none
+    let some ⟨site⟩ := Standard.Cmm.site? s o (written id pos text) | none
     let info := Classes.Adapter.inventory ((p.classes.trans inc).readNotes hr) s.visible
     let some ⟨q, hq⟩ := Classes.Adapter.frozen info o.key (qualified o).lower | none
     if ok : text = o.token ∧ pub = o.publication ∧ q = qualified o then do
       let some i := inputs? p inc w hr hd | none
       let some c := (o.check i).toOption | none
-      return ok.1.symm ▸ ok.2.1.symm ▸ Entry.existing (l := l) o site (by rw [ok.2.2] at hq; exact hq) c
+      return ok.1.symm ▸ ok.2.1.symm ▸ Entry.existing (l := l) o (ok.1 ▸ site) (by rw [ok.2.2] at hq; exact hq) c
     else none
   | ⟨l, .directive (.termRep .hol .function id [] (.replacement ⟨pos, .backend text⟩))⟩,
       f => do
     let some o := candidate s (written id pos text) | none
-    let some ⟨site⟩ := site? s o (written id pos o.name) | none
+    let some ⟨site⟩ := site? s o (written id pos text) | none
     if ok : text = o.name ∧ pub = o.publication ∧ s.pending.lookup o.name = some o.signature ∧
         w.familyAt o.key = none then do
       let some i := inputs? p inc w hr hd | none
       let some ⟨step⟩ := Library.Numbers.Installation.defines? o.key (i.term o) f | none
-      return ok.1.symm ▸ ok.2.1.symm ▸ Entry.defined (l := l) o i site ok.2.2.1 ok.2.2.2 step
+      return ok.1.symm ▸ ok.2.1.symm ▸ Entry.defined (l := l) o i (ok.1 ▸ site) ok.2.2.1 ok.2.2.2 step
     else none
   | _, _ => none
 
