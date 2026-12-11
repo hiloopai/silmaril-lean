@@ -31,19 +31,22 @@ variable {b : WorldAt r D} (i : InputsAt b T) (ns : Namespace)
 positions. Neither handler inspects the emitted Core body. -/
 noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms i ps ns) (@Site.Value ps D δ) :=
   let h := b.types_eq
-  Handler.sum (Pattern.Source.meaningAt (resolver i ps ns) h δ)
+  Handler.sum (Handler.sum (Pattern.Source.meaningAt (resolver i ps ns) h δ)
+    (Pattern.Source.Guard.Unary.meaningAt (resolver i ps ns) h δ))
     (onTypes (i.vectors.types.symm.trans h) (Vectors.value T δ))
 
 theorem licensed : Licensed b.world ns (code i ps ns) (ready i ps ns) :=
-  Licensed.sum (Pattern.Source.licensed i.included b.rules_eq i.imports i.views
-    (b.world.listsIncludes b.rules_eq rfl)) (Vectors.licensed i.vectors Vectors.ready)
+  Licensed.sum (Licensed.sum (Pattern.Source.Guard.licensed (b.world.listsIncludes b.rules_eq rfl)
+    i.included b.rules_eq i.imports i.views) (Pattern.Source.Guard.Unary.licensed i.included b.rules_eq i.imports i.views))
+    (Vectors.licensed i.vectors Vectors.ready)
 
 theorem realizes (δ : TyEnv ps.length) :
     letI := D
     Realizes (b.world.runtimeAt b.types_eq) δ (code i ps ns) (ready i ps ns) (meaning i ns δ) :=
   let hd := b.types_eq
   letI := D
-  Realizes.sum (Pattern.Source.realizesAt (resolver i ps ns) hd (b.world.listsIncludes b.rules_eq rfl) δ)
+  Realizes.sum (Realizes.sum (Pattern.Source.Guard.realizesAt (resolver i ps ns) (b.world.listsIncludes b.rules_eq rfl) hd δ)
+    (Pattern.Source.Guard.Unary.realizesAt (resolver i ps ns) hd δ))
     (realizes_onTypes i.vectors.types hd (Vectors.realizes i.vectors.vec δ Vectors.ready))
 
 end Local
