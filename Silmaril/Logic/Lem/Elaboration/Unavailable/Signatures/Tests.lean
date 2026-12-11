@@ -41,7 +41,8 @@ private def probe (t : Surface.Target) : Bool := Id.run do
   let .ok p := Standard.prepare t files.val | return false
   let mix := p.adapter.combine (adapter t path p.types) rfl
   let .ok b := linkFilesWith _ _ mix.hooks files.val | return false
-  let .error _ := linkAfter mix.hooks b use.val | return false
+  let .error e := linkAfter mix.hooks b use.val | return false
+  unless e.span.start.file == "client.lem" && e.span.start.line == 2 do return false
   let [rs] := rivals.val | return false
   let key := path ++ [name]
   let hits := (CrossTarget.Scheduled.sites b.files).filterMap fun z => do
