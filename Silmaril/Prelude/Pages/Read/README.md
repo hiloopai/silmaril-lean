@@ -41,3 +41,22 @@ Build the theorem headers and check the existing [stock SQLite fixtures](../../.
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.File.PageRead.Checks +Silmaril.Machine.Memory.PageRead.Thms
 ```
+
+## Round trips
+
+[Fixed-width criteria](RoundTrip/Thms.lean) apply to the derived byte sources.
+At any positive width two dense sources have the same page observations
+exactly when they have equal complete-page counts and agree throughout those
+pages. If both lengths are multiples of the width, this recovers byte-reader
+equality. For well-formed KBytes it recovers the existing byte equivalence.
+
+[Memory criteria](../../../Machine/Memory/PageRead/RoundTrip/Thms.lean)
+characterize exact reconstruction from a list or a well-formed KBytes tree.
+The prefix must read back exactly and every later address must be absent.
+For an explicitly determinized point, a successful read characterizes
+singleton cells throughout the request. This loses the distinction between
+an empty and a multi-valued cell.
+
+```sh
+lake build --wfail +Silmaril.Machine.Memory.PageRead.RoundTrip.Checks
+```
