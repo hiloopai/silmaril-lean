@@ -384,6 +384,29 @@ a Standard development.
 
 ## Lean replay of the release
 
+### Unchanged Machine_word and all its imports
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Library.Word.Mixed.Defs \
+  +Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Defs +Silmaril.Logic.Lem.Library.Collections.Catalog.Thms
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-machine
+```
+
+The [full-file replay](../../../tests/lem/library/words/Machine.lean)
+checks the source bundle and passes the complete parsed Machine_word
+file and all nine imports to `Standard.linkFiles`. No signature,
+directive, instance, definition or assertion is excised. It adds the
+four cast clients from `Mixed.client`. Both selections use the
+[mathematical profile](../../../tests/lem/standard/Logical.lean) with
+`words? := some Configuration.release`. The test checks all 312
+width lookups, every selected primitive job and typed export, the four
+clients, the type-only OCaml injection and the exact order of all
+50 HOL4 or 51 Isabelle Machine_word claims. This checks typing and
+availability in the combined table. It does not evaluate the
+mathematical operators or decide the claims.
+
+### Executable examples and source comparison
+
 With a checkout of Lem at the revision linked above, run
 
 ```sh
