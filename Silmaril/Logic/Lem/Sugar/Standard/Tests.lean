@@ -312,7 +312,10 @@ private def groupedRows := "let v = <| bits = flat; flag = false |>
        (exists ((a,(b,c)) MEM [nested]). true)",
    "let bad = [if false then p else nested | forall (<| bits = p |> MEM [v]) | true]",
    "let bad = do L <| bits = p |> <- [v]; in if true then [p] else [nested] end"].all fun src =>
-    !(checkRows t (row ++ src)).isOk
+    match checkRows t (row ++ src) with
+    | .ok _ => false
+    | .error e => e.message == "conflicting tuple grouping on pattern input" ||
+                  e.message == "conflicting source tuple grouping"
 
 -- The type parameter of the unsigned empty set is fresh at each
 -- import site. A guard constrains the preceding domain even when

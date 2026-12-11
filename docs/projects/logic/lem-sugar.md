@@ -33,9 +33,20 @@ the list `[1,3,1,2,2,2]`.
 The [pattern examples][pats3] and [warning example][warn] supply
 six more original quantifiers. With a ground natural comparison,
 the replay checks the three kinds of empty domain and two functions
-ranging twice over the same list. Each function holds on a single row
-and fails on a pair of different rows. Zipping the inputs would miss
-the counterexample.
+ranging twice over the same list. The selected predicates hold on
+the singleton and fail on two rows with different first components.
+
+The driver compares the two original definitions with
+[`Sugar.Standard.Logical.Pats3.query`][backend].
+`Pats3.linked_ok` checks them on either selection without any prelude
+or full quantifier. For arbitrary pointed types, lists of pairs and
+Boolean predicates, [`Pats3.both_iff` and `Pats3.first_iff`][logicalthms]
+prove that the result is true exactly when the predicate holds at
+every pair of rows in the list. Test 54 passes both components of
+the second row. In test 55 the wildcard drops its second component.
+The native [HOL4](../../../tests/lem/sugar/productScript.sml) and
+[Isabelle](../../../tests/lem/sugar/Product.thy) replays prove the
+same two equivalences for the printed definitions.
 
 With full quantification, [`Sugar.Standard.Logical.Projection`][backend]
 checks the record and implicit set in [`basic_exprs` test 66][projected].
@@ -150,7 +161,9 @@ dependency list and separate results for the following checks.
 
 * `wholeRoots` reports the first Lean error or the job count for each
   other complete client. It also records whether Lem rejected the file,
-  checked it but failed to print it, or emitted target code.
+  checked it but failed to print it, or emitted target code. Two
+  other tests with collection syntax, `renames.lem` and `val_spec.lem`,
+  [fail in both parsers](lem-surface.md) before linking.
 * `slices` checks 75 canonical export schemes at their original module
   names and source spans. These use subsets of the declarations in
   `basic_exprs` (21), `exps` (46), `pats3` (5), `warn`,

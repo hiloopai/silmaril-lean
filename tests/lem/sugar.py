@@ -68,8 +68,8 @@ def pattern_examples(src):
         lines.append(line)
     warn = (src / "tests/backends/warn.lem").read_text(encoding="utf-8")
     test, = re.findall(r"^let test0\b.*$", warn, re.M)
-    return ("open import Num\nval (<) : nat -> nat -> bool\nlet (<) x y = natLess x y\n"
-            + "\n".join([*lines, test]))
+    prelude = "open import Num\nval (<) : nat -> nat -> bool\nlet (<) x y = natLess x y\n"
+    return prelude + "\n".join([*lines, test]), "\n".join(lines[-2:])
 
 
 def reference(work, src, certified, rows, fifth):
@@ -125,7 +125,7 @@ let () =
     print("Generated OCaml passed the two nested set examples and six Maybe blocks.")
 
 
-def native(work, src, definitions, projection, unused, hol, isabelle):
+def native(work, src, definitions, projection, unused, pair_queries, hol, isabelle):
     """Check the actual target equations and expected refusals on the pinned sources."""
     env = dict(os.environ, LEMLIB=str(src / "library"))
     laws = Path(__file__).resolve().parent / "sugar"
@@ -153,11 +153,11 @@ def native(work, src, definitions, projection, unused, hol, isabelle):
         (work / (dest or name)).write_text(printed.replace(old, new), encoding="utf-8")
 
     implicit, explicit, pairs, mixed, empty, seconds = definitions.splitlines()
-    emit("hol", [implicit, explicit, pairs, mixed, empty, seconds, projection])
+    emit("hol", [implicit, explicit, pairs, mixed, empty, seconds, projection, pair_queries])
     emit("isa", [explicit], fails=True)
     emit("isa", [pairs], fails=True)
     emit("hol", [unused], stem="unused")
-    emit("isa", [implicit, mixed, empty, unused, seconds, projection])
+    emit("isa", [implicit, mixed, empty, unused, seconds, projection, pair_queries])
     print("HOL4 emitted all five polymorphic sets. Isabelle refused explicit unrestricted tests 49 and 50.")
     if hol:
         if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
@@ -165,6 +165,7 @@ def native(work, src, definitions, projection, unused, hol, isabelle):
         adjust("printedScript.sml", "open lem_pervasives_extraTheory;")
         shutil.copy(laws / "productScript.sml", work)
         run(hol / "bin/Holmake", "productTheory.uo", cwd=work)
+        print("HOL4 proved both Pats3 list universals for arbitrary predicates and inputs.")
         print("HOL4 proved the five set laws, ordered list projection and test66 = {2}.")
 
         adjust("unusedScript.sml", "open lem_pervasives_extraTheory;")
@@ -206,6 +207,7 @@ def native(work, src, definitions, projection, unused, hol, isabelle):
         run(*build)
         print("Isabelle Main rejected do M. With DoSyntax the kernel proved the five values,")
         print("the sixth equation and the reached mismatch equal to undefined at the whole option type.")
+        print("Isabelle proved both Pats3 list universals for arbitrary predicates and inputs.")
         print("Isabelle proved the implicit and empty set laws, ordered list projection and test66 = {2}.")
         print("Isabelle proved test58 TYPE('a) for every type.")
         print("Isabelle proved agreement for test 51 iff the set is finite or the list is empty.")
@@ -258,6 +260,7 @@ def check(work, remote, with_reference=False, hol=None, isabelle=False, with_imp
     for n in TESTS:
         line, = re.findall(rf"^let test{n}\b.*$", text, flags=re.M)
         lines.append(line)
+    patterns, pair_queries = pattern_examples(src)
     source = json.dumps(PRELUDE + "\n".join(lines) + CLAIMS)
     basic = "\n".join(lines[n - TESTS.start] for n in (48, 49, 50, 51, 53, 62))
     record, = re.findall(r"^type t2\b.*$", text, flags=re.M)
@@ -304,7 +307,8 @@ private def logical : List String := {json.dumps(logical)}
 #guard (Sugar.Standard.Logical.Projection.query.val.getLast?.map fun file =>
   String.intercalate "\\n" ((file.source.splitOn "\\n").drop 1)) == some {json.dumps(projection)}
 
-private def patterns : String := {json.dumps(pattern_examples(src))}
+private def patterns : String := {json.dumps(patterns)}
+#guard Sugar.Standard.Logical.Pats3.query.val.map Surface.File.source == [{json.dumps(pair_queries)}]
 #guard [Surface.Target.hol, .isabelle].all fun t => (checkPatterns t patterns).toOption == some true
 
 private def actions : String := {json.dumps(strict)}
@@ -337,13 +341,14 @@ private def client : String := {json.dumps(client)}
     print("Basic_exprs test 66 matched the source of the exact singleton theorem.")
     print("Basic_exprs test 58 matched the body of the signed polymorphic existential.")
     print("Six original Pats3 and Warn quantifiers passed on both targets, including two cross products.")
+    print("Pats3 tests 54 and 55 matched the source of the two universal equivalences.")
     print("The unchanged Do_notation client, 3 constructor claims and the numeric list block passed with test imports.")
     print("Test 5 requires the explicit case model and yielded Just (1,1,1). Changing the pattern to 2 reaches the supplied point.")
     if with_imports:
         whole(work, src)
     if with_reference:
         reference(work, src, certified, output.decode("utf-8"), fifth)
-        native(work, src, basic, projection, lines[58 - TESTS.start], hol, isabelle)
+        native(work, src, basic, projection, lines[58 - TESTS.start], pair_queries, hol, isabelle)
 
 
 if __name__ == "__main__":
