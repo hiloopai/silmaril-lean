@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Check the paired Lem examples against a single -hol -isa invocation per batch."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
-from check import HERE, REV, URL, fetch, run
+from check import HERE, REV, ROOT, URL, fetch, run
 
 
 def check_prefix(directory):
@@ -20,6 +20,18 @@ def check_prefix(directory):
         raise SystemExit("expected HOL4 to select the A dictionary after B")
     if not re.search(r"pick\s+" + args + r"\(second_method\s+dict_Positive_B_a\)\s+x", isa):
         raise SystemExit("expected Isabelle to select B from the same prefix")
+
+
+def check_instance_order(directory, names):
+    # All four inputs are already in legal dependency order. Inspect
+    # the actual emitted answer, including when the winner is hidden.
+    win = names.index("left.lem") > names.index("right.lem")
+    hol = (directory / "clientScript.sml").read_text(encoding="utf-8")
+    isa = (directory / "Client.thy").read_text(encoding="utf-8")
+    if not re.search(rf"answer:bool\)\s*=\s*{'T' if win else 'F'}\s*\)", hol):
+        raise SystemExit(f"unexpected HOL4 instance at Client.answer in {names}")
+    if not re.search(rf"answer\s*=\s*\(\s*{win}\s*\)", isa):
+        raise SystemExit(f"unexpected Isabelle instance at Client.answer in {names}")
 
 
 def replay(work, src):
@@ -42,6 +54,9 @@ def replay(work, src):
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
         if ss[0][0] == "positive.lem":
             check_prefix(directory)
+        names = [name for name, _ in ss]
+        if set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}:
+            check_instance_order(directory, names)
         failures += bool(diagnostic)
         if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
             stem = Path(ss[0][0]).stem
@@ -57,15 +72,62 @@ def replay(work, src):
             if not re.search(h, hol) or not re.search(i_pattern, isa):
                 raise SystemExit(f"expected the two different definitions of {stem}.flag")
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
+    print("Checked both dictionary projections and Client.answer in four instance orders")
     print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")
 
 
+def kernel_bool(work, src):
+    """Prove the joint link and all designated Boolean observations from the original bytes."""
+    original = (src / "library/bool.lem").read_bytes().decode("utf-8")
+    path = work / "JointBool.lean"
+    proof = """module
+import Silmaril.Logic.Lem.CrossTarget.Thms
+import all Silmaril.Logic.Lem.Shallow.Standard
+meta import Lean.Util.CollectAxioms
+
+namespace Silmaril.Logic.Lem.CrossTarget
+open scoped Shallow
+set_option maxRecDepth 65536
+
+private def parsed := lem_files% ["bool.lem" => BOOL_TEXT]
+private def sources := (fun {ss} (_ : Shallow.Parsed ss) => ss) parsed
+private def h : Standard.Linked .hol sources := lem_standard% parsed .hol
+private def i : Standard.Linked .isabelle sources := lem_standard% parsed .isabelle
+private def pair : Linked sources true :=
+  ⟨h, i, (Shallow.success (compare h i true) (by lem_rfl)).val.down⟩
+
+private theorem ok : linkSources sources true = .ok pair :=
+  (linkSources_iff pair).mpr ⟨parsed.standard_ok _, parsed.standard_ok _⟩
+
+private def good {t ss} (d : Standard.Linked t ss) : Bool :=
+  let xs := observations d
+  xs.length == 22 && xs.all Prod.snd
+
+theorem original : ∃ d, linkSources sources true = .ok d ∧ good d.hol ∧ good d.isa :=
+  ⟨pair, ok, by lem_rfl, by lem_rfl⟩
+run_elab do
+  for ax in ← Lean.collectAxioms ``original do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unapproved axiom {ax}"
+
+end Silmaril.Logic.Lem.CrossTarget
+"""
+    path.write_text(proof.replace("BOOL_TEXT", json.dumps(original, ensure_ascii=False)), encoding="utf-8")
+    subprocess.run(["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false",
+                    "-DwarningAsError=true", str(path)], cwd=ROOT, check=True)
+    print("Kernel checked the original Bool joint link, 22 true claims per selection and their axiom audit")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 tests/lem/cross_target.py [path-to-local-lem-repository]")
-    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
+    parser.add_argument("--kernel-bool", action="store_true", help="also certify the entire Bool file in Lean")
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
         replay(work, src)
+        if args.kernel_bool:
+            kernel_bool(work, src)

@@ -70,7 +70,7 @@ theorem logical_generated (hp : (policy t).Included r) (hr : w.rules = some r)
     exact dite_eq_left h
 
 private theorem single {hooks : Elaboration.Hooks w.rules w.types} (i : Elaboration.CheckedInstallation w s d pub)
-    (ok : pub.provided s w i.world) (run : ∀ go, hooks.runInstall w rfl rfl s d pub go = some (.ok i))
+    (ok : pub.provided s w i.world) (run : ∀ go, hooks.runInstallKeys w rfl rfl s d pub go = some (.ok i))
     (fuel : Nat) : ∃ code, Elaboration.compileWith fuel w hooks [.install s d pub] = .ok code := by
   refine ⟨⟨i.world, .install i ok (.done _)⟩, ?_⟩
   simp only [Elaboration.compileWith, run]
@@ -88,7 +88,7 @@ theorem plain_job {D : TypeModel} (hp : (policy t).Included r) (realize : Realiz
   have ok := logical_provided g hp hr plain
   refine single (g.logical hp hr plain).checked ok ?_ fuel
   intro go
-  simp only [Elaboration.Hooks.runInstall, Elaboration.Hooks.forward, logicalHooksIn,
+  simp only [Elaboration.Hooks.runInstallKeys, Elaboration.Hooks.runInstall, Elaboration.Hooks.forward, logicalHooksIn,
     g.group.original, ↓reduceIte, ran]
   rfl
 

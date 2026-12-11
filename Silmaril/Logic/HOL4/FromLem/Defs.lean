@@ -86,13 +86,25 @@ def Slots.push {Γ : Core.Ctx n d} {Δ : List (Ty O n)} (v : Slots B Γ Δ) (a :
     Slots B (Γ.push a) (ty B a :: Δ) :=
   Fin.cases .here fun i => .there (v i)
 
-def translate {d : Nat} {Γ : Core.Ctx n d} {Δ : List (Ty O n)} {a : Core.Ty n} :
+/-- The target term implementing a resolved global at its actual arguments.
+The context is arbitrary so the translation also works beneath binders. -/
+abbrev Globals (B : Library O) (F : Core.Fragment) (S : Signature O) (n : Nat) :=
+  ∀ (Δ : List (Ty O n)) (r : Core.Ref F n), Term S Δ (ty B r.type)
+
+def Link.globals : Globals B F S n :=
+  fun _ r => reference_type L r ▸ .const (reference L r) (L.declared _ r.sym)
+
+def translateWith (g : Globals B F S n) {d : Nat} {Γ : Core.Ctx n d} {Δ : List (Ty O n)} {a : Core.Ty n} :
     Core.Term F Γ a → Slots B Γ Δ → Term S Δ (ty B a)
   | .var i, v => .var (v i)
-  | .global r, _ => reference_type L r ▸ .const (reference L r) (L.declared _ r.sym)
+  | .global r, _ => g Δ r
   | .bool b, _ => .bool b
-  | .app f x, v => .app (translate f v) (translate x v)
-  | .lam (a := dom) body, v => .lam (ty B dom) (translate body (v.push dom))
+  | .app f x, v => .app (translateWith g f v) (translateWith g x v)
+  | .lam (a := dom) body, v => .lam (ty B dom) (translateWith g body (v.push dom))
+
+def translate {d : Nat} {Γ : Core.Ctx n d} {Δ : List (Ty O n)} {a : Core.Ty n} :
+    Core.Term F Γ a → Slots B Γ Δ → Term S Δ (ty B a) :=
+  translateWith L.globals
 
 def closed {a : Core.Ty n} (t : Core.Term F Fin.elim0 a) : Term S [] (ty B a) :=
   translate L t fun i => i.elim0
@@ -146,6 +158,12 @@ def AgreesAt {types : Core.TypeModel} (M : @Core.Model types F) (N : Model S)
     (σ : Fin n → Ty O 0) (r : Core.Ref F n) : Prop :=
   let τ := fun i => (ty B (r.args i)).subst σ
   HEq (N.value (L.key _ r.sym) _ (L.declared _ r.sym) τ) (M _ r.sym (params N.families τ))
+
+/-- A replacement must agree independently of the surrounding term binders. -/
+def Globals.AgreesAt (g : Globals B F S n) {types : Core.TypeModel} (M : @Core.Model types F)
+    (N : Model S) (σ : Fin n → Ty O 0) (r : Core.Ref F n) : Prop :=
+  ∀ Δ (η : Env N.families (Δ.map (Fam.subst σ))),
+    HEq (((g Δ r).subst σ).denote N η) (r.eval M (params N.families σ))
 
 /-- Obligations at the leaves of the typed term. -/
 def OnUses (P : Core.Ref F n → Prop) {d : Nat} {Γ : Core.Ctx n d} {a : Core.Ty n} :

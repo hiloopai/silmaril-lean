@@ -25,7 +25,8 @@ variable {O : TypeOps} {inputs : List Surface.File} (p : Plan) (B : Library O) (
 
 /-- Initial primitive slots without a public key are deliberately
 unavailable. This check fails only when an unavailable slot is used. -/
-def checkClaim (d : Development .hol inputs) (c : Claim d.world) : Option (Annotated p B S c.term) :=
+def checkClaim {reg start} (d : Build .hol reg start inputs) (c : Claim d.world) :
+    Option (Annotated p B S c.term) :=
   annotate (lookup p d.world B S (track d.files.extension (fun _ _ => none))) c.term
 
 private theorem claim_eval {T : Core.TypeModel} (M : @Core.Model T w.frag)

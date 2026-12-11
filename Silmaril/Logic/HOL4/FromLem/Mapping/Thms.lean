@@ -89,6 +89,19 @@ theorem Fresh.installed_agrees {s : Core.Scheme} (f : Fresh p w B S s)
           ⟨s, f.installed u, args⟩ :=
   fun X std ok eq => Fresh.value (@w.model T) f u _ X std ok eq
 
+/-- The corresponding rule for adapter implementations in the designated runtime. -/
+theorem Fresh.installed_runtime {s : Core.Scheme} (f : Fresh p w B S s)
+    {t : Elaboration.Body w.frag s} (u : Annotated p B S t) (σ : Fin n → Ty O 0) (args : Fin s.arity → Core.Ty n) :
+    letI := w.types
+    let v := w.extend f.route.source s t
+    let D := f.define u
+    let τ := fun i => (ty B (args i)).subst σ
+    ∀ X : Model D.target, @Standard O w.types B X.families →
+      Compatible w.runtime (X.reduct D.inclusion) τ u → (D.equation τ).closed X = true →
+        AgreesAt (link p v B D.target) (v.runtime.reduct (forget p v B D.target)) X σ
+          ⟨s, f.installed u, args⟩ :=
+  fun X std ok eq => Fresh.value w.runtime f u _ X std ok eq
+
 /-- Every source interpretation can supply these primitive values.
 Imported library laws still require separate evidence. -/
 theorem realizable {H : Families O} (std : Standard B H) {t : Core.Term w.frag Γ a}

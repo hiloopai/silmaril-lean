@@ -8,7 +8,23 @@ public import Mathlib.Analysis.Real.Sqrt
 @[expose] public section
 namespace Silmaril.Logic.Lem.Library.Numbers.Fields
 open Core
+
+/-- Compute the integer observation using the shared natural square root.
+For a magnitude n+1 the ceiling of its root is one plus the floor
+root of n. This function has no installation rule. -/
+def integerRoot (p : Profile) (neg : p.choice Int) : Int → Int
+  | .ofNat n => n.sqrt
+  | .negSucc n => match p, neg with
+    | .isabelle, _ => .negSucc n.sqrt
+    | .hol .., k => k
+
 noncomputable section
+
+/-- The only observation of the HOL4 empty real choice by integerSqrt. -/
+def negativeValue (p : Profile) (empty : p.choice ℝ) : p.choice Int :=
+  match p, empty with
+  | .isabelle, _ => ()
+  | .hol .., x => ⌊(x : ℝ)⌋
 
 abbrev ty {n} : Ty n := Scalar.atom ["Num"] "real"
 abbrev head := Scalar.head ["Num"] "real"

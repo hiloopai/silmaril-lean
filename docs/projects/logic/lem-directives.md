@@ -190,7 +190,17 @@ specializes the stored term without resolving its free globals again.
 The original definition remains in `Frame.bodyAt`. A checked override
 updates `World.inlineAt` using `Extension.replace`. Joint inference
 supplies type hints only, including for ordinary applications with
-inline arguments such as `uncurry const`. Both children are checked by the enclosing policy. Local binders shadow global names.
+inline arguments such as `uncurry const`. Local binders shadow globals.
+`arrowHint_sound` recovers the two resolved expressions from a proposed
+arrow. `applicationTypes_iff` characterizes the proposals for a resolved
+expression by declarative Core typing. The entire application must have a
+unique elaboration consistent with the optional result type. An unused
+type parameter can violate uniqueness even when both domain and codomain
+are fixed. The checker reads the arrow from the function before casting
+the application to the requested type. This lets the kernel reduce the
+proposal when a nominal type's parameter vectors are equal only by
+function extensionality. The enclosing policy checks both children again.
+
 `Unfold.ordinary` and `Apply.ordinary` recover the corresponding global
 and application judgments with equal values on all environments.
 For the standalone policy, `ordinary` removes **all** adapter steps
@@ -274,9 +284,18 @@ declarations with the original `natLess` specification and
 from Basic_classes. It adds Num and the client via `linkAfter` without
 changing the policy. The test supplies `natEq` as the absence of strict
 order in both directions. An importing client checks all three outcomes.
-The other seven pairs are selection tests. The default body has no
-denotation on these targets, and no equality with OCaml's polymorphic
-comparison is asserted.
+The other seven pairs are selection tests.
+
+A separate kernel replay uses the actual
+[`natEq` definition](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L243-L244)
+and the [structural equality specification](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55).
+It assembles the required declarations into two files and checks their
+parses. For any certified Standard predicate interpretation on either
+target, the incremental link succeeds with saved expansions for
+`natCompare` and `natEq`. The default remains absent from both runtime
+tables. The proof does not evaluate the logical predicate.
+The default body has no denotation on these targets. Agreement with
+OCaml's polymorphic comparison is outside the result.
 
 ## Source type substitutions
 

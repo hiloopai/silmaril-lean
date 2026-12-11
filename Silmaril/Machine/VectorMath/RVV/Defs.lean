@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.VectorMath.Element.Defs
+public import Silmaril.Numeric.Vec.Defs
 
 /-! # RVV 1.0 logical groups for ELEN = 64 and vstart = 0 -/
 
@@ -33,8 +34,8 @@ def Shape.vlen (s : Shape) := 128 * 2 ^ s.logQuads.val
 def Shape.vlmax (s : Shape) := s.vlen * s.lmul.eighths / (8 * s.sew.bits)
 
 /-- Only the logical group is observed, including the tail up to VLMAX. -/
-abbrev Data (s : Shape) := Fin s.vlmax → BitVec s.sew.bits
-abbrev Mask (s : Shape) := Fin s.vlmax → Bool
+abbrev Data (s : Shape) := Numeric.Vec (BitVec s.sew.bits) s.vlmax
+abbrev Mask (s : Shape) := Numeric.Vec.Mask s.vlmax
 
 inductive Policy where
   | undisturbed | agnostic
@@ -68,7 +69,7 @@ def write (c : Control s) (ones : Mask s) (old on : Data s) : Data s :=
     else if c.inactive i = .agnostic ∧ ones i then BitVec.allOnes _ else old i
 
 def vadd (c : Control s) (ones : Mask s) (old x y : Data s) : Data s :=
-  write c ones old (fun i => x i + y i)
+  write c ones old (Numeric.Vec.zipWith (· + ·) x y)
 
 /-- Comparison tails ignore vta and may also take the result at VL = VLMAX.
 At that length a masked-off comparison still obeys vma. -/

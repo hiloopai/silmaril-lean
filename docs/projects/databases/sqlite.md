@@ -1,5 +1,7 @@
 # SQLite in Lean: entrypoint and layer map
 
+See [native VACUUM INTO](../sqlite-vacuum.md) for the standalone snapshot CLI and its admission limits.
+
 This page is the starting point for the SQLite formalizations in `silmaril-lean`.
 Rather than one monolithic database engine, the repository contains several
 independently checked layers—relational values and catalogs, query institutions,

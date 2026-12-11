@@ -54,6 +54,43 @@ def UniqueJob (jobs : List Job) (k : Key) : Prop :=
   ∀ ns kind e ns' kind' e', Job.claim k ns kind e ∈ jobs → Job.claim k ns' kind' e' ∈ jobs →
     Job.claim k ns kind e = Job.claim k ns' kind' e'
 
+/-- The part of a development embedding used in ordinary term resolution. -/
+structure ScopeMap (u v : World) where
+  hom : Hom u.frag v.frag
+  names : ∀ k c, u.lookup k = some c → v.lookup k = some (c.map hom)
+  data : u.data.comp hom = v.data
+  lists : u.lists.comp hom = v.lists
+
+def ScopeMap.ofEmbedding {S T : Lem.Development.Signature} (i : Lem.Development.Embedding S T) :
+    ScopeMap S.world T.world :=
+  ⟨i.hom, i.names, i.data, i.lists⟩
+
+/-- Inspect the original saved definition even if a directive has replaced its inline expansion. -/
+def OrdinaryBody (v : World) (k : Key) (ns : Namespace) (e : Surface.Expr) : Prop :=
+  v.rules = none ∨ ∃ h, v.bodyAt k = some h ∧ Resolved v ns [] e.val (Inference.forget h.term.erase)
+
+def Recorded (v : World) (k : Key) (ns : Namespace) (e : Surface.Expr) (s : Scheme) : Prop :=
+  (∃ sym, v.lookup k = some ⟨s, sym⟩) ∧ OrdinaryBody v k ns e
+
+/-- A finite chain selected from the definition jobs. Each body resolves and
+checks using only imports and earlier members of the chain. -/
+inductive Shared (base : World) (jobs : List Job) (l r : World) : World → Prop where
+  | imports : Shared base jobs l r base
+  | add {w k ns spec e s} {z : Inference.Expr w.frag 0} {a : Body w.frag s} :
+      Shared base jobs l r w → Job.definition k ns spec e ∈ jobs → w.lookup k = none →
+      Resolved w ns [] e.val z → Inference.check Fin.elim0 z s.body = some a →
+      Recorded l k ns e s → Recorded r k ns e s → Shared base jobs l r (w.extend k s a)
+
+instance (fs : List Surface.File) : Decidable (Independent fs) :=
+  decidable_of_iff
+    (∀ f ∈ fs, ∀ g ∈ fs, ∀ x ∈ (moduleName g).toList, [x] ∉ f.imports.map components)
+    (by simp only [Independent, Hidden, Option.mem_toList])
+
+def claimJobs (jobs : List Job) (k : Key) : List Job :=
+  jobs.filter fun j => match j with
+    | .claim name .. => name == k
+    | _ => false
+
 end Scheduling.Isolation
 end Elaboration
 end Silmaril.Logic.Lem

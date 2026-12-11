@@ -102,13 +102,23 @@ private def dispatch (lists triple : Bool) : Sources :=
     " val flag : bool let {hol} flag = tag " ++ arg "(true, true, true)" ++
     " let {isabelle} flag = tag " ++ arg "(true, (true, true))" ++ " assert probe : flag")]
 
+-- The hidden instance can come immediately before or after the client.
+-- With the two suppliers reversed Left is the final choice as well.
+private def orders : List (Sources × Bool × Bool) :=
+  match Examples.hiddenSources with
+  | [b, l, c, r] =>
+    let both := (c.1, c.2.replace "import Left" "import Left Right")
+    [([b, l, c, r], true, false), ([b, l, r, c], true, false),
+     ([b, r, l, c], true, true), ([b, l, r, both], false, false)]
+  | _ => []
+
 /-- Run each batch through one simultaneous upstream `-hol -isa` invocation.
 An empty diagnostic means that the reference must accept the input. -/
 public def cases : List (Sources × String) := [
   (Examples.sources, ""), (modules, ""), (sample fresh, ""), (sample privateUse, ""), (sample unused, ""),
   (sample (aliasChoice "isabelle"), ""), (sample viaAlias, ""), (sample spellings, ""),
   (sample (override "true"), ""), (sample (override "false"), ""),
-  (Examples.shared, ""),
+  (Examples.shared, ""), (Examples.keptSources, ""),
   (dispatch false true, ""), (dispatch true true, ""),
   (dispatch false false, "unsatisfied type class constraint"),
   (dispatch true false, "unsatisfied type class constraint"),
@@ -127,6 +137,7 @@ public def cases : List (Sources × String) := [
   (sample (aliasChoice "isabelle;ocaml"), "already defined for targets: ocaml"),
   (sample conflict, "type mismatch: applying val specification"),
   (sample sharedTuple, ""), (sample tuple, "type mismatch: applying val specification")] ++
+  (orders.map fun (ss, _, _) => (ss, "")) ++
   rewrites.map fun input => (sample input, "ocaml target representation")
 
 private def values (ss : Sources) : Option (List Bool × List Bool) :=
@@ -231,6 +242,38 @@ private def sameDictionary : Bool := Id.run do
       | _ => false
     | _ => false
   | _ => false
+
+private def checkOrder (ss : Sources) (early late : Bool) : Bool := Id.run do
+  let .ok d := linkSources ss true | return false
+  let k := ["Client", "answer"]
+  let .ok h := replay d.hol k | return false
+  let .ok i := replay d.isa k | return false
+  let checked := match d.checkFinal k with
+    | .ok _ => early == late
+    | .error e => early != late && e.span.start.file == "client.lem" &&
+        e.message.contains "HOL4" && e.message.contains "final instance table"
+  return checked && observations d.hol == [(["Client", "test"], early)] &&
+    observations d.isa == observations d.hol && h.boolean? == some late && i.boolean? == some late &&
+    h.check.isOk == (early == late) && i.check.isOk == (early == late)
+
+#guard orders.length == 4 && orders.all fun (ss, a, b) => checkOrder ss a b
+
+-- Lexical lookup of a secondary name, different bodies and different
+-- results. Both definitions still agree with their own final translations.
+#guard match linkSources positive true with
+  | .ok d => (d.checkFinal ["Positive", "pick"]).isOk && !(d.checkFinal ["Positive", "absent"]).isOk
+  | .error _ => false
+
+-- Equal concrete answers are insufficient when the factory symbols differ.
+#guard match linkSources (Examples.hiddenSources.map fun (f, text) => (f, text.replace "= false end" "= true end")) true with
+  | .ok d => (replay d.hol ["Client", "answer"]).toOption.bind Replay.boolean? == some true &&
+      !(d.checkFinal ["Client", "answer"]).isOk
+  | .error _ => false
+
+-- An ordinary definition without a class installation is outside the replay.
+#guard match linkSources Examples.sources true with
+  | .ok d => !(d.checkFinal ["Branch", "flag"]).isOk
+  | .error _ => false
 
 private def qualifiedFamily := sample "
   class (Test 'a) val test : 'a -> bool end

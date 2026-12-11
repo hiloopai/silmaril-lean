@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Defs
-public import Init.Grind.Ring.CommSolver
+public import Lean.Meta.Sym.Arith.Poly
 
 /-! # Sufficient polynomial tests for Lem length constraints -/
 
@@ -34,6 +34,12 @@ def usingBound (a b u v : NumExpr k) : Bool :=
 def usingRange (a b : NumExpr k) : Constraint k → Bool
   | .le u v => usingBound a b u v
   | .eq u v => usingBound a b u v || usingBound a b v u
+
+/-- The normalizer puts a term of highest degree first. Keep the pair
+reducible in the kernel for both the degree limit and exact division. -/
+def leading : Poly → Mon × Int
+  | .num z => (.unit, z)
+  | .add z m _ => (m, z)
 
 /-- Orient premises as nonnegative differences. For width synthesis
 only use equations, whose differences vanish. -/
@@ -69,25 +75,48 @@ def cancel? (p : Residual) (term : Mon × Nat) (row : Poly) : Option Residual :=
     some ⟨(p.poly.mulConst b).combine (row.mulConst (-(a : Int))), b * p.scale⟩
   else none
 
+/-- Match a negative premise term against a proper multiple in the
+goal. Include the constant term, for example to use `1 ≤ stride`. -/
+def factors (target : Mon) : Poly → List Mon
+  | .num z => if z < 0 && target != .unit then [target] else []
+  | .add z m p =>
+    let rest := factors target p
+    if z < 0 && m != target && m.divides target then target.div m :: rest else rest
+
+/-- Multiply only premises, never the goal, by a possibly zero monomial.
+Do not generate rows above the total degree of the original goal. -/
+def candidates (rs : List Poly) (target : Mon) (degree : Nat) : List Poly :=
+  if degree == 0 then rs else rs ++ rs.flatMap fun r =>
+    let d := (leading r).1.degree
+    ((factors target r).filter (fun m => m.degree + d ≤ degree)).map (fun m => r.mulMon 1 m)
+
 /-- Breadth-first search. The budget counts visited residuals,
 including repeats. Never keep more pending branches than can be visited. -/
-def search (rs : List Poly) : Nat → List Poly → List Residual → Option Residual
-  | 0, _, _ | _, _, [] => none
-  | fuel+1, seen, p :: todo =>
+def search (rs : List Poly) (fuel : Nat) (seen : List Poly) (todo : List Residual)
+    (degree := 0) : Option Residual :=
+  match fuel, todo with
+  | 0, _ | _, [] => none
+  | fuel+1, p :: todo =>
     if nonneg p.poly then some p
-    else if seen.contains p.poly then search rs fuel seen todo
+    else if seen.contains p.poly then search rs fuel seen todo degree
     else
       let children := match deficit p.poly with
         | none => []
-        | some term => rs.filterMap (p.cancel? term)
-      search rs fuel (p.poly :: seen) ((todo ++ children).take fuel)
+        | some term => (candidates rs term.1 degree).filterMap (p.cancel? term)
+      search rs fuel (p.poly :: seen) ((todo ++ children).take fuel) degree
 
 end Residual
 
-/-- Look for a nonnegative remainder after subtracting scaled ranges. -/
+/-- Keep constant multipliers first. For nonlinear goals, retry with
+monomial multipliers and the same per-pass budget. -/
 def remainder? (cs : List (Constraint k)) (a b : NumExpr k)
     (equationsOnly := false) (fuel := 64) : Option Residual :=
-  Residual.search (cs.flatMap (rows equationsOnly)) fuel [] [⟨gap a b, 1⟩]
+  let rs := cs.flatMap (rows equationsOnly)
+  let goal := gap a b
+  let start := [⟨goal, 1⟩]
+  Residual.search rs fuel [] start <|>
+    let degree := (leading goal).1.degree
+    if degree > 1 then Residual.search rs fuel [] start degree else none
 
 def le (cs : List (Constraint k)) (a b : NumExpr k) : Bool :=
   nonneg (gap a b) || cs.any (usingRange a b) || (!cs.isEmpty && (remainder? cs a b).isSome)
@@ -120,6 +149,34 @@ def width? (cs : List (Constraint k)) (start stop : NumExpr k)
   | none => check (polynomial 1 (gap start stop)) <|> do
     let p ← remainder? cs start stop true
     check (polynomial p.scale p.poly)
+
+/-- Propose a natural polynomial by long division. Subtract a multiple of
+the entire divisor each time, including for strides such as `s + 1`. -/
+def quotient? (d p : Poly) (fuel := 64) : Option (NumExpr k) :=
+  if p == .num 0 then some (.lit 0) else
+  match fuel with
+  | 0 => none
+  | fuel+1 => do
+    let (x, a) := leading d
+    let (y, b) := leading p
+    guard (a > 0 && b > 0 && b % a == 0 && x.divides y)
+    let m := y.div x
+    let c := b / a
+    let rest ← quotient? d (p.combine (d.mulMon (-c) m)) fuel
+    return .add (.mul (.lit c.toNat) (monomial m)) rest
+
+/-- Solve `stride * count = total` only when the stride is provably
+positive. An equation can expose the product behind a named width.
+Check each proposed count against the original total. -/
+def factor? (cs : List (Constraint k)) (stride total : NumExpr k) : Option (NumExpr k) :=
+  if proves cs (.le (.lit 1) stride) then
+    let d := (reflect stride).toPoly
+    let sides := cs.flatMap fun c => match c with
+      | .eq a b => [a, b]
+      | .le .. => []
+    (total :: sides).findSome? fun t =>
+      (quotient? d (reflect t).toPoly).filter fun q => proves cs (.eq (.mul stride q) total)
+  else none
 
 /-- Each equation pairs a callee size with a caller size. -/
 abbrev Equations (l k : Nat) := List (NumExpr l × NumExpr k)
