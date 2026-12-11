@@ -134,6 +134,8 @@ def linked(work, src, body):
     from checkpoint import compiled_standard
     from coverage import driver_environment, reference
 
+    # ocaml-libs builds ./lem. The shared reference check uses ./bin/lem.
+    run("make", "bin/lem", cwd=src)
     root = "examples/ppcmem-model/machineDefValue.lem"
     ref, _ = reference(src, root, "isabelle")
     names = set(ref["modules"])
