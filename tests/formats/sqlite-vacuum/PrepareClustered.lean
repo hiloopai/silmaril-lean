@@ -28,4 +28,15 @@ public def main (args : List String) : IO Unit := do
   -- Removing every other key leaves three source levels. Repacking needs only two.
   let thin : Bytes := ⟨← IO.FS.readBinFile (dir / "thin")⟩
   let .error (.output .profile) := prepare thin limits none | throw (IO.userError "height change")
+  let .error (.input (.stopped (.physical (.tree 2 (.limit (.depth _)))))) :=
+      prepareWith .validated source { limits with maxDepth := 2 } none
+    | throw (IO.userError "depth limit")
+  let .error (.input .into) := prepareWith .validated thin limits (some "dst")
+    | throw (IO.userError "validated INTO")
+  let flex ← IO.ofExcept ((prepareWith .validated source limits none).mapError reprStr)
+  unless flex.bytes == c.bytes do throw (IO.userError "height policy changed allocation")
+  for name in ["thin", "one"] do
+    let src : Bytes := ⟨← IO.FS.readBinFile (dir / name)⟩
+    let result ← IO.ofExcept ((prepareWith .validated src limits none).mapError reprStr)
+    IO.FS.writeBinFile (dir / (name ++ "-native")) result.bytes.data
   IO.println "clustered candidate, parent-link and profile controls passed"

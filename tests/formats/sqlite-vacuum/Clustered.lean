@@ -13,6 +13,20 @@ private def read (dir : System.FilePath) (name : String) : IO Bytes := do
 private def interiors {f : Bytes} (v : Verified f limits) : Nat :=
   ((v.binding.tree.assembly.tree.pagesEvidence.filter (·.kind.isInterior)).map (·.cells.length)).sum
 
+private def checkHeights (dir : System.FilePath) (src stock native : String)
+    (n old fresh : Nat) : IO Unit := do
+  let before ← IO.ofExcept ((verify (← read dir src) limits).mapError reprStr)
+  let height := Integrity.WholeImage.height? Integrity.Tree.maxLevels
+  unless before.rows.length == n && height before.binding.tree.assembly.tree == some old do
+    throw (IO.userError src)
+  for file in [stock, native] do
+    let bytes ← read dir file
+    let c ← IO.ofExcept ((replayWith .validated before bytes none).mapError reprStr)
+    unless height c.after.binding.tree.assembly.tree == some fresh do throw (IO.userError file)
+    if fresh != 3 then
+      let .error .profile := replay before bytes none | throw (IO.userError "strict replay")
+    IO.println s!"{file} rows={n}, levels {old} → {fresh}, interior records {interiors before} → {interiors c.after}"
+
 public def main (args : List String) : IO Unit := do
   let [folder] := args | throw (IO.userError "expected scratch folder")
   let dir := System.FilePath.mk folder
@@ -44,4 +58,22 @@ public def main (args : List String) : IO Unit := do
     | throw (IO.userError "pointer map")
   let .error (.stopped (.physical _)) := verify (← read dir "free") limits
     | throw (IO.userError "freelist")
+  checkHeights dir "source" "mapped" "native" 480 3 3
+  checkHeights dir "thin" "thin-stock" "thin-native" 240 3 2
+  checkHeights dir "one" "one-stock" "one-native" 1 1 1
+  let thin ← IO.ofExcept ((verify (← read dir "thin") limits).mapError reprStr)
+  let thinEdit ← read dir "thin-edit"
+  let .ok _ := verify thinEdit limits | throw (IO.userError "expected clean two-level edit")
+  let .error .transition := replayWith .validated thin thinEdit none
+    | throw (IO.userError "accepted changed record after height change")
+  let checked := replayWith .validated before
+  let .error (.stopped (.physical (.layout 3))) := checked (← read dir "depth") none
+    | throw (IO.userError "uneven depth")
+  let .error (.stopped (.physical (.tree 3 (.structural (.duplicatePage 28))))) :=
+      checked (← read dir "child") none | throw (IO.userError "repeated child")
+  let .error (.stopped (.physical (.pointerMap _))) := checked (← read dir "parent") none
+    | throw (IO.userError "wrong parent")
+  let .error .transition := checked edit none | throw (IO.userError "validated payload edit")
+  for name in ["mode", "size"] do
+    let .error .profile := checked (← read dir name) none | throw (IO.userError name)
   IO.println "clustered in-place replay, full reports and preservation controls passed"

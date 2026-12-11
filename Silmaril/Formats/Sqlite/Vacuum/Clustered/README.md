@@ -10,9 +10,14 @@ cannot establish connection, journal or locking state.
 The [clustered binder](../../Schema/Clustered/README.md) checks one sole
 canonical STRICT table with declared columns (a INTEGER, v INT, b INT)
 and PRIMARY KEY (b, a), WITHOUT ROWID. Identifiers can vary. Replay
-requires signed catalog key 1, roots 2 → 3, three levels on both sides,
-512-byte pages and zero reserve. Secondary and automatic index entries
+requires signed catalog key 1, roots 2 → 3, 512-byte pages and zero
+reserve. Secondary and automatic index entries
 are outside the profile.
+
+The original `replay` and `prepare` require three levels on both sides.
+Use `replayWith .validated` and `prepareWith .validated` to allow
+different heights. Both entry points use the same implementation with
+an explicit rule in the certificate. All other bounds are unchanged.
 
 ## Evidence on each image
 
@@ -37,6 +42,32 @@ catalog record. Verified.db uses the actual file header, catalog payload,
 WholePlan.contents and claims from that assembly. There is no new
 tree reader, report producer or change to the ordinary resolver.
 
+## Record coverage when height changes
+
+[WholeImage.layoutOk](../../Integrity/WholeImage/Defs.lean) requires
+uniform leaf depth on each tree, local page coverage, index records
+and a traversal length equal to the sum of header cell counts.
+Verified.height gives a successful depth between 1 and the shared
+maximum of 20. Wire's resource limits also apply.
+
+The partial Wire reader exposes no kernel equality between the length
+of each assembled cell list and its header count. The validated rule
+checks that equality on the existing page evidence. The
+[proof](../../../../Proofs/Formats/Sqlite/Vacuum/Clustered.lean)
+uses induction on the actual [Wire tree and interleaving](../../BTree/Wire/Tree/Defs.lean).
+Each child contributes its traversal and each interior cell contributes
+at most one entry. The same holds for leaf cells. Thus the traversal
+can only use the projected slots, with their multiplicities. The
+checked counts force it to use them all.
+
+Verified.complete states that the ordered entries wrapped in `some`
+are a permutation of all page slots projected by `cellEntry?`,
+including every interior slot. A missing projection would contribute
+`none` and violate this result. Replay.cells transfers the permutation
+across the two assemblies using exact ordered entry equality. Neither
+proof compares heights or assumes a particular layout. The result is
+relative to the assembled page evidence and shared byte readers.
+
 ## Preservation
 
 Replay requires the existing [InPlace.Transition](../InPlace/Defs.lean)
@@ -48,7 +79,7 @@ The bound names, entire ordered Wire entry list and reconstructed
 declared rows must also match. Interior records may move to leaves
 and vice versa. Replay.rows relates every output entry to the original
 declared row at that position. Replay.lookup preserves signed tuple
-lookups. reject_records rules out even an independently clean change
+lookups. reject_records_with rules out even an independently clean change
 to the record stream. These results depend on the shared readers and
 decoder. They imply no physical layout parity or general SQLite
 behavior.
@@ -65,19 +96,18 @@ index encoder on the ordered primary records. Root ordinal 2 maps to
 page 3, leaving page 2 for the pointer map. The catalog root is
 rewritten to the assigned page. [populateMaps](../WholePlan/Maps.lean)
 derives immediate parents from the provisional image. After advancing
-the counter the builder calls the unchanged replay on the final bytes.
+the counter the builder calls replay with the same rule on the final bytes.
 
 Candidate.verified and Candidate.generated link those bytes to the
 source and the three construction steps. Candidate.replayed records
 the successful call, so Candidate.checked carries all the preservation
 and physical evidence above. There is no guarantee of success for
-every verified input. In particular, packing can reduce the height
-below three. Neither API authorizes writes.
+every verified input. Neither API authorizes writes.
 
 ## Reproduce
 
 The [test](../../../../../tests/formats/sqlite-vacuum/clustered.py) pins
-SQLite 3.54.1 and four SHA-256 hashes. Run from the repository root.
+SQLite 3.54.1 and the image hashes. Run from the repository root.
 
 ```sh
 tmp=$(mktemp -d)
@@ -87,21 +117,26 @@ lake build --wfail +Silmaril.Formats.Sqlite.Vacuum.Clustered.Thms +Silmaril.Form
 python3 -I tests/formats/sqlite-vacuum/clustered.py "$tmp/sqlite3"
 ```
 
-The test runs the Lean builder before creating the stock VACUUM
-output. Both retain all 480 records, including signed limits and
-NULL tails, and pass SQLite's full check and ordered typed SELECT
-comparison. The following counts are specific to this fixture.
+The test runs the Lean builder before stock VACUUM. Both outputs
+pass SQLite's full check and agree on the relocated catalog and
+ordered typed SELECT. All three pairs pass validated replay.
 
-| Image | Pages | Free pages | Interior records |
-| --- | ---: | ---: | ---: |
-| Source | 33 | 4 | 24 |
-| Lean | 29 | 0 | 23 |
-| SQLite | 28 | 0 | 22 |
+| Rows | Levels | Interior records before | Lean after | SQLite after |
+| ---: | --- | ---: | ---: | ---: |
+| 480 | 3 → 3 | 24 | 23 | 22 |
+| 240 | 3 → 2 | 23 | 11 | 11 |
+| 1 | 1 → 1 | 0 | 0 | 0 |
 
-Changing the parent of Lean leaf 4 from page 28 to root 3 fails both
-replay and SQLite's full check. Deleting the 240 positive-a rows in a
-copy of the source leaves three levels. The packed tree has two, so
-prepare returns an output profile error.
+The original builder still refuses the 240-row case after packing.
+Its 480-row candidate matches the opt-in builder byte for byte. Lean
+uses 29 pages and SQLite uses 28. Both clear the four free pages.
+
+Swapping the right children of pages 3 and 28 and repairing their
+map entries leaves uneven leaf depths. Replay stops at the layout
+check. A repeated child, a wrong immediate parent and an exhausted
+reader depth budget also fail. Changing an interior value from 4134
+to 4135 in the two-level Lean output passes both full checks but
+fails preservation.
 
 A one-byte edit of interior row 378 changes v from 4473 to 4472.
 Stock and clustered full checks still pass. Replay refuses preservation.

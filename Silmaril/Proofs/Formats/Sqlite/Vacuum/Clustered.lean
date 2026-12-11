@@ -1,0 +1,97 @@
+module
+
+public import Silmaril.Formats.Sqlite.Vacuum.Clustered.Defs
+
+public section
+namespace Silmaril.Proofs.Formats.Sqlite.Vacuum.Clustered
+
+open Silmaril.Formats.Sqlite
+open BTree.Wire.Tree
+open Vacuum.Clustered
+
+private def slots (t : PhysicalTree) : List (Option Entry) :=
+  t.pagesEvidence.flatMap fun p => p.cells.map cellEntry?
+
+private theorem cell (c : CellEvidence) :
+    ((cellEntry? c).toList.map some).Subperm [cellEntry? c] := by
+  cases cellEntry? c <;> simp
+
+private theorem leaf (cs : List CellEvidence) :
+    ((cs.filterMap cellEntry?).map some).Subperm (cs.map cellEntry?) := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih =>
+    cases h : cellEntry? c <;> simpa [h] using (cell c).append ih
+
+private theorem interleave (ts : List PhysicalTree) (cs : List CellEvidence)
+    (ih : ∀ t ∈ ts, (t.entries.map some).Subperm (slots t)) :
+    ((interleaveEntries ts cs).map some).Subperm (cs.map cellEntry? ++ ts.flatMap slots) := by
+  induction ts generalizing cs with
+  | nil => simp [interleaveEntries]
+  | cons t ts rec =>
+    have ht := ih t (by simp)
+    have hr := rec (ih := fun u hu => ih u (by simp [hu]))
+    cases cs with
+    | nil => simpa [interleaveEntries] using ht.append (hr [])
+    | cons c cs =>
+      have h := ht.append ((cell c).append (hr cs))
+      have swap := (List.perm_append_comm (l₁ := slots t)
+        (l₂ := cellEntry? c :: cs.map cellEntry?)).append_right (ts.flatMap slots)
+      simp only [List.append_assoc, List.cons_append] at swap h
+      simpa [interleaveEntries] using h.trans swap.subperm
+
+/-- Interleaving can only consume exposed slots, once per occurrence.
+Even malformed shapes or missing payloads cannot add records. -/
+private theorem traversal (t : PhysicalTree) :
+    (t.entries.map some).Subperm (slots t) := by
+  induction t using PhysicalTree.rec (motive_2 := fun ts =>
+      ∀ u ∈ ts, (u.entries.map some).Subperm (slots u)) with
+  | leaf p => simpa [slots, PhysicalTree.pagesEvidence, PhysicalTree.entries] using leaf p.cells
+  | node p ts ih =>
+    simp only [PhysicalTree.entries, slots, PhysicalTree.pagesEvidence, List.flatMap_cons, ← List.flatMap_def,
+      List.flatMap_assoc]
+    exact interleave ts p.cells ih
+  | nil u hu => cases hu
+  | cons t ts ht hs u hu =>
+    rcases List.mem_cons.mp hu with rfl | h
+    · exact ht
+    · exact hs u h
+
+variable {file : Silmaril.Formats.Bytes} {limits : Limits}
+
+private theorem height_bound {k h : Nat} {t : PhysicalTree}
+    (hx : Integrity.WholeImage.height? k t = some h) : 0 < h ∧ h ≤ k := by
+  induction k generalizing h t with
+  | zero => simp [Integrity.WholeImage.height?] at hx
+  | succ k ih =>
+    cases t with
+    | leaf p => simp [Integrity.WholeImage.height?] at hx; omega
+    | node p cs =>
+      cases cs with
+      | nil => simp [Integrity.WholeImage.height?] at hx
+      | cons c ts =>
+        simp [Integrity.WholeImage.height?, List.mapM_cons, Option.bind_eq_some_iff] at hx
+        obtain ⟨a, hc, _, _, _, rfl⟩ := hx
+        exact ⟨Nat.zero_lt_succ _, Nat.succ_le_succ (ih hc).2⟩
+
+theorem height (v : Verified file limits) :
+    ∃ h, Integrity.WholeImage.height? Integrity.Tree.maxLevels v.binding.tree.assembly.tree = some h ∧
+      0 < h ∧ h ≤ Integrity.Tree.maxLevels := by
+  have h := v.binding.tree.layout
+  simp only [Integrity.WholeImage.layoutOk, Bool.and_eq_true] at h
+  obtain ⟨k, hk⟩ := Option.isSome_iff_exists.mp h.1.1.1.2
+  exact ⟨k, hk, height_bound hk⟩
+
+theorem complete (v : Verified file limits)
+    (hc : HeightRule.validated.accepts v.binding.tree.assembly.tree) :
+    (v.binding.tree.assembly.entries.map some).Perm
+      (v.binding.tree.assembly.tree.pagesEvidence.flatMap fun p => p.cells.map cellEntry?) := by
+  have h := v.binding.tree.layout
+  simp only [Integrity.WholeImage.layoutOk, Bool.and_eq_true, beq_iff_eq] at h
+  have hs : v.binding.tree.assembly.tree.pagesEvidence.map (·.cells.length) =
+      v.binding.tree.assembly.tree.pagesEvidence.map (·.header.cellCount) := List.map_congr_left hc
+  apply (traversal _).perm_of_length_le
+  simp only [slots, List.length_flatMap, List.length_map, hs]
+  exact h.1.2.ge
+
+end Silmaril.Proofs.Formats.Sqlite.Vacuum.Clustered
