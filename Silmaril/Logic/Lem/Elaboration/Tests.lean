@@ -98,6 +98,31 @@ private def annotated : Sources := [
     let consume xs = true
     end")]
 
+-- Rigid names are local to the definition. Fresh slots are shared
+-- across its entire type and instantiated anew at each imported use.
+private def mixedFormals : Sources := [
+  ("client.lem", "import Base module P = Base.Mixed
+    let k = false
+    assert lists : P.k true [false]
+    assert higher : P.apply P.id true
+    assert result : P.constant [true]
+    assert grouped : P.take (P.pack true false)
+    assert body : P.keep true [false]
+    assert shadow : P.k k true"),
+  ("base.lem", "module Mixed = struct
+    let k (x : 'a) y = x
+    let apply f (x : 'a) = f x
+    let id x : 'a = x
+    let constant x : bool = true
+    let pack (x : 'a) y = (x,y,y)
+    val take : bool * bool * bool -> bool
+    let take p = true
+    let keep x y = (x : 'z)
+    end")]
+
+#guard [Surface.Target.hol, .isabelle].all fun target =>
+  (values mixedFormals target).toOption.map (List.map Prod.snd) == some [true,true,true,true,true,false]
+
 -- The unsigned export now carries the same result key through a module alias.
 private def unsigned := annotated.map fun (file, text) => (file, text.replace
   "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")
@@ -118,6 +143,8 @@ private def grouped (client : String) : Sources := [
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (mixedFormals, [(["Client","lists"], true), (["Client","higher"], true), (["Client","result"], true),
+    (["Client","grouped"], true), (["Client","body"], true), (["Client","shadow"], false)]),
   (grouped "val keep : bool * bool * bool -> bool * bool * bool
     let keep p = let z = p in if true then z else P.copy
     let id a = a
@@ -261,6 +288,12 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (mixedFormals.map fun (file, text) => (file, text.replace "(x,y,y)" "(x,(y,y))"), "grouping"),
+  (one "let k (x : 'a) x = x", "duplicate parameter"),
+  (one "let k (x : 'a) y = if x then y else y", "inconsistent type constraints"),
+  (one "let k (x : 'a) y = y y", "inconsistent type constraints"),
+  (one "let ignore x = true let k (x : 'a) y = ignore []", "ambiguous hidden"),
+  (one "val k : forall 'a 'b. 'a -> 'b -> 'b let k (x : 'a) y = x", "type mismatch"),
   (grouped "let id x = x val bad : bool * bool * bool -> bool * (bool * bool) let bad = id", "tuple grouping"),
   (grouped "let first x y = if true then x else y
     val bad : bool * bool * bool let bad = first P.copy P.y", "tuple grouping"),
@@ -412,5 +445,17 @@ private def refusesMatrix : Bool :=
   | .ok _ => false
 
 #guard refusesMatrix
+
+-- A successful constraint solution cannot replace the final source check.
+private def refusesFormals : Bool :=
+  let r : Rules := {target := .hol}
+  let hooks : Hooks (some r) .unit := {
+    expression := fun _ _ _ _ ps _ _ _ e _ =>
+      if ps == ["a", "#0"] then some (reject e.span "formal refused") else none}
+  match linkSourcesWith r .unit hooks (one "let k (x : 'a) y = x") with
+  | .error e => e.message == "formal refused"
+  | .ok _ => false
+
+#guard refusesFormals
 
 end Silmaril.Logic.Lem.Elaboration.Tests
