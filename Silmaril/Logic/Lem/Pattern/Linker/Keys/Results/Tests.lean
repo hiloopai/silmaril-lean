@@ -214,4 +214,28 @@ public def passes : Bool := [Surface.Target.hol, .isabelle].all fun t => (check 
 
 #guard passes
 
+-- Set_extra.chooseAndSplit destructures a call with implicit dictionaries.
+private def splitLibrary := "
+type maybe 'a = Nothing | Just of 'a
+class (C 'a) val keep : 'a -> 'a end
+instance (C bool) let keep x = x end
+val split : forall 'a. C 'a => 'a -> 'a * 'a
+let split x = (x,x)"
+
+private def splitClient := "open import Defs
+val triple : forall 'a. C 'a => 'a -> maybe ('a * 'a * 'a)
+let triple s = let (x,y) = Defs.split s in Just (x,y,x)
+assert yes : match triple true with Nothing -> false | Just (a,b,c) -> a end"
+
+private def splitChecks (t : Surface.Target) : Check Bool :=
+  (Standard.linkSources t [("defs.lem", splitLibrary)]).bind fun lib =>
+  (Standard.linkAfter lib [("client.lem", splitClient)]).map fun good =>
+    let bad := splitClient.replace "Just (x,y,x)" "Just (x,(y,x))"
+    good.development.claims.map Claim.run == [true] && match Standard.linkAfter lib [("client.lem", bad)] with
+      | .ok _ => false
+      | .error d => d.message == "conflicting source tuple grouping"
+
+#guard (splitChecks .hol).toOption == some true
+#guard (splitChecks .isabelle).toOption == some true
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests

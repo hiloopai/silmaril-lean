@@ -54,7 +54,7 @@ def Prepared.resolver (P : Prepared) {D : TypeModel} {F : Fragment} {M : @Model 
         let v : Pattern.Constructor M b.self :=
           if hz : (g.group.layout i c).arity = 0 then .constant (b.constant (ops g) hz)
           else .applied ((g.group.layout i c).arity - 1) _ _ (b.view (ops g) hz)
-        return a.eq ▸ v⟩
+        return a.subst_eq ▸ v⟩
     member? p t := match fieldKey ns p >>= P.lookupField hd with
       | none => R.member? p t
       | some ⟨g,id⟩ => do
@@ -66,7 +66,7 @@ def Prepared.resolver (P : Prepared) {D : TypeModel} {F : Fragment} {M : @Model 
           field.get := b.useOp (ops g) (.get id.slot)
           field.select u := b.get (ops g) u id.slot
           field.law _ _ _ := rfl }
-        return a.eq ▸ m }
+        return a.subst_eq ▸ m }
 
 /-- Frame-indexed evidence for a pattern-linker Profile. -/
 structure Views (P : Prepared) (v : Frame) where

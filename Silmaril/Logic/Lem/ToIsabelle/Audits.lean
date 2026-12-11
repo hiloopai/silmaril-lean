@@ -16,6 +16,7 @@ import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -206,6 +207,14 @@ run_elab do
     ``Variant.Regular.elim_iff, ``Variant.Regular.fold, ``Variant.Regular.nativeLeaves,
     ``Variant.Regular.operation, ``Variant.Regular.requested, ``Variant.Regular.sized,
     ``Variant.Regular.holds_iff, ``Variant.Regular.judgment_iff, ``Variant.Regular.linked_iff,
+    ``Datatype.Indexed.Coordinates.representable_iff, ``Datatype.Indexed.Coordinates.fold_injective,
+    ``Datatype.Indexed.Coordinates.canonical, ``Datatype.Indexed.Coordinates.cases_hit,
+    ``Datatype.Indexed.Coordinates.cases_curried, ``Datatype.Indexed.Coordinates.model_eq_iff,
+    ``Variant.Indexed.exports?, ``Variant.Indexed.representable_iff, ``Variant.Indexed.operation,
+    ``Variant.Indexed.requested, ``Variant.Indexed.sized, ``Variant.selection_equation,
+    ``Variant.Indexed.holds_iff, ``Variant.Indexed.view_judgment_iff, ``Variant.Indexed.linked_iff,
+    ``Variant.Indexed.Example.linked, ``Variant.Indexed.Example.argument_eq, ``Variant.Indexed.Example.ground,
+    ``Variant.Indexed.Example.equation, ``Variant.Indexed.Example.judgments, ``Variant.Indexed.Example.assertions,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

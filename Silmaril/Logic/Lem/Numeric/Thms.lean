@@ -23,13 +23,13 @@ theorem satisfies_subst (cs : List (Constraint k)) (σ : Fin k → NumExpr l) (�
 
 theorem Ty.erase_ofCore (a : Core.Ty m) (τ : Fin m → Ty n k) (ν : Assignment k) :
     (Ty.ofCore τ a).erase ν = a.subst (fun i => (τ i).erase ν) := by
-  induction a <;> simp only [ofCore, erase, Core.Ty.specialize, Core.Ty.subst, NumExpr.eval, *]
+  induction a <;> simp only [ofCore, erase, Core.Ty.specialize, Core.Ty.subst, Core.mappedArgs_eq, NumExpr.eval, *]
 
 theorem Ty.erase_subst (a : Ty n k) (τ : Fin n → Ty m l)
     (σ : Fin k → NumExpr l) (ν : Assignment l) :
     (a.subst τ σ).erase ν =
       (a.erase (fun i => (σ i).eval ν)).subst (fun i => (τ i).erase ν) := by
-  induction a <;> simp only [erase, subst, Core.Ty.specialize, Core.Ty.subst, NumExpr.eval_subst, *]
+  induction a <;> simp only [erase, subst, Core.Ty.specialize, Core.Ty.subst, NumExpr.eval_subst, Core.mappedArgs_eq, *]
 
 theorem Ty.denote_erase [TypeModel] (a : Ty n k) (ν : Assignment k) (δ : TyEnv n) :
     (a.erase ν).denote δ = a.denote ν δ := by

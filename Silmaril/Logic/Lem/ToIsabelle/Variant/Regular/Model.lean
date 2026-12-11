@@ -32,10 +32,7 @@ theorem decomposition_eq : decomposition h e i = h.out ν δ i := by
 variable {i} {c : G.Tag i} {a : Ty H.params}
 
 def method (o : G.Op ν i c a) : Val δ a :=
-  let m := decomposition h e i
-  o.eval δ (fun xs => m.symm ⟨c, xs⟩) (fun x => decide ((m x).1 = c)) fun x =>
-    let p := m x
-    if hit : p.1 = c then hit ▸ p.2 else fun j => ((G.args ν i c j).denote δ).point
+  Method.fromOut δ _ (G.args ν i) (decomposition h e i) c o
 
 theorem method_eq (o : G.Op ν i c a) : method h e o = h.evalOp δ o := by
   unfold method; rw [decomposition_eq]; rfl

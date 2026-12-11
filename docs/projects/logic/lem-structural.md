@@ -258,7 +258,7 @@ qualified name, including the deliberately false observations.
 They cover the ordinary equality instances, comparisons of functions
 at a chosen input, higher-order map and bind, and both projections
 of a partition with repeated elements. They reject an unqualified
-name after a plain import. The two standalone clients also go through
+name after a plain import. The three standalone clients also go through
 the upstream compiler with the original dependencies. Other clients
 run the upstream partition and natural-number assertions with their
 own list and nat equality instances. These clients do not exercise
@@ -276,6 +276,51 @@ independently checked argument can constrain a partial application
 which did not synthesize alone. The children must still check through
 the original hooks. No dictionary, nominal type or numeric instance
 is inferred by default.
+
+### Ordered type arguments
+
+In `either 'a 'b`, Left carries the first parameter and Right the
+second. After specialization, the type read from the source and the
+type computed for a constructor must agree even when the arguments
+are different function spaces. Lean compares the entire function from
+finite slot indices to types, including beneath a lambda binder.
+
+[Core.nominalArgs](../../../Silmaril/Logic/Lem/Core/Arguments.lean)
+builds that function one slot at a time.
+`Core.Ty.subst` uses the same representation for two or more slots.
+The empty and singleton cases keep their previous reductions.
+`Core.nominalArgs_eq` and `Core.Ty.subst_named` prove agreement with
+ordinary pointwise indexing at arbitrary arity.
+
+For a type with no length arguments the generated constructors and
+parsed length substitutions reduce to `Fin.elim0`, the function
+in Core's ordinary option and sum signatures. The [datatype
+tests](../../../Silmaril/Logic/Lem/Datatype/Tests.lean) check the
+option result type of `THE` and of `Map.lookup` with distinct key
+and value parameters. `Datatype.Adapter.anchor_eq` proves agreement
+with the all-zero vector at every arity. Positive length arguments
+and numeric erasure are unchanged.
+
+The application tests above link the original sum eliminator with a
+function on the left and a Boolean on the right. Lean checks the
+qualified assertion names in the kernel. The evaluator checks that
+the left branch returns true and the right branch returns false.
+The [inference tests](../../../Silmaril/Logic/Lem/Inference/Tests.lean)
+check a recovered permutation and a three-slot type. The
+[Map tests](../../../Silmaril/Logic/Lem/Datatype/Adapter/LibraryTests.lean)
+specialize the key and value to different types and reject a missing
+argument. `Library.Collections.mapTy_eq` proves that the first slot
+remains the key.
+
+The [ordering client](../../../tests/lem/library/structural/ordering.lem)
+runs the original `maybeCompare` and `either_setElemCompare`.
+It exercises every tag pair and a sum whose left payload is itself
+an option of a function. One method compares functions only at false.
+It returns EQ for two functions that disagree at true. These checks
+exercise explicit comparators. The source restricts the
+`SetType.setElemCompare` method to OCaml and Coq.
+
+### Partition
 
 The [partition proof](../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean)
 checks the recursive declaration and both selected printer sites in a

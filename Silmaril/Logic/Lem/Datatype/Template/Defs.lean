@@ -14,15 +14,23 @@ open Core
 abbrev Sizes := Numeric.Assignment
 abbrev Template := Numeric.Ty
 
-/-- An ordinary entry has no length slots and hence only one instance. -/
-def Adapter.anchor {k : Nat} : Sizes k := fun _ => 0
+/-- Use the same empty vector as length-free Core signatures.
+Parameterized entries keep their all-zero anchor. -/
+def Adapter.anchor : {k : Nat} → Sizes k
+  | 0 => Fin.elim0
+  | _+1 => fun _ => 0
+
+theorem Adapter.anchor_eq (k : Nat) : (anchor : Sizes k) = fun _ => 0 := by
+  cases k with
+  | zero => funext i; exact i.elim0
+  | succ _ => rfl
 
 namespace Template
 
 variable {n l : Nat}
 
-/-- Use constant functions for zero or one type argument. The empty
-vector then erases to the same function in every parameter context. -/
+/-- Expose each type argument in declaration order. The empty vector
+erases to the same function in every parameter context. -/
 def arguments (xs : List (Template n l)) : Fin xs.length → Template n l :=
   Core.nominalArgs .bool xs.get
 
@@ -31,7 +39,7 @@ theorem arguments_eq (xs : List (Template n l)) : arguments xs = xs.get := Core.
 /-- The empty substitution erases to the constructor's size vector even
 under a binder. Nonempty substitutions retain their source order. -/
 def lengthArgs : (xs : List (NumExpr l)) → Fin xs.length → NumExpr l
-  | [] => fun _ => .lit 0
+  | [] => fun i => .lit i.elim0
   | xs => xs.get
 
 theorem lengthArgs_eq (xs : List (NumExpr l)) : lengthArgs xs = xs.get := by

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Lem.Datatype.Adapter.Thms
+import Silmaril.Logic.Lem.Library.Collections.Types.Defs
 import Silmaril.Logic.Lem.Library.Adapter.Defs
 meta import Silmaril.Logic.Lem.Datatype.Adapter.Defs
 meta import Silmaril.Logic.Lem.Library.Adapter.Defs
@@ -38,6 +39,26 @@ example {n} (a : Core.Ty n) :
       (fun t => t.val.subst (fun _ => a))) = some (.named setHead Fin.elim0 (fun _ => a)) := rfl
 
 #guard !(lowerTypeIn sets [] 2 (setRef [])).isOk
+
+private def maps : Namespace := .table ["Map"] [] [] {types := [("map", Collections.mapHead)]}
+
+private def mapRef (xs : List Surface.Ty) : Surface.Ty :=
+  ⟨default, .app ⟨⟨default, "map"⟩, []⟩ xs⟩
+
+private def formals := mapRef [⟨default, .var "k"⟩, ⟨default, .var "v"⟩]
+
+-- Map.all_0 specializes a signed, unprofiled map at nat keys and
+-- Boolean values. Its class instances must preserve this order.
+example {n} (k v : Core.Ty n) :
+    ((lowerTypeIn maps ["k", "v"] 2 formals).toOption.map
+      (fun t => t.val.subst (Core.args₂ k v))) = some (Collections.mapTy k v) := rfl
+
+example : (Collections.mapTy (.param 0) (.param 1)).subst (Core.args₂ .nat .bool) =
+    Collections.mapTy (n := 0) .nat .bool := rfl
+
+example : decide (Collections.mapTy (n := 0) .nat .bool = Collections.mapTy .bool .nat) = false := rfl
+
+#guard !(lowerTypeIn maps ["k"] 2 (mapRef [⟨default, .var "k"⟩])).isOk
 
 private def run (t : Surface.Target) (ss : Sources) : Check (List Bool) := do
   let files ← parseSources ss

@@ -43,17 +43,20 @@ abbrev optionType (a : Ty 0) : Ty 0 :=
 
 theorem orderingType_eq : orderingType = Library.Collections.ordering := by
   unfold orderingType Library.Collections.ordering
-  congr 1 <;> exact Subsingleton.elim _ _
+  congr 1; exact Subsingleton.elim _ _
 
-theorem optionType_eq (a : Ty 0) : optionType a = Library.Structural.Maybe.ty a := by
-  erw [optionType, show (Datatype.Adapter.anchor : Fin 0 → Nat) = Fin.elim0 from Subsingleton.elim _ _]
-  rfl
+theorem optionType_eq (a : Ty 0) : optionType a = Library.Structural.Maybe.ty a := rfl
 
 /-- The native readers match the qualified type operators before exporting
 these tags. Type variables and other operators are outside this profile. -/
 def readType : Nat → Fields → Option (Ty 0 × Fields)
   | _ + 1, "bool" :: xs => some (.bool, xs)
   | _ + 1, "nat" :: xs => some (.nat, xs)
+  | _ + 1, "int" :: xs => some (Library.Scalar.integer, xs)
+  | _ + 1, "rat" :: xs => some (Library.Numbers.Rational.ty, xs)
+  | _ + 1, "real" :: xs => some (Library.Scalar.atom ["Num"] "real", xs)
+  | _ + 1, "char" :: xs => some (Library.Scalar.char, xs)
+  | _ + 1, "num" :: xs => some (Library.Scalar.numeral, xs)
   | _ + 1, "ordering" :: xs => some (orderingType, xs)
   | n + 1, "option" :: xs => do
       let (A, xs) ← readType n xs
@@ -106,6 +109,11 @@ def typeFields : Ty 0 → Fields
   | .list A => "list" :: typeFields A
   | .arr A B => "arr" :: typeFields A ++ typeFields B
   | .prod A B => "prod" :: typeFields A ++ typeFields B
+  | .named ⟨["Num"], "integer", 0, 0⟩ .. => ["int"]
+  | .named ⟨["Num"], "rational", 0, 0⟩ .. => ["rat"]
+  | .named ⟨["Num"], "real", 0, 0⟩ .. => ["real"]
+  | .named ⟨[], "char", 0, 0⟩ .. => ["char"]
+  | .named ⟨[], "numeral", 0, 0⟩ .. => ["num"]
   | .named ⟨["Basic_classes"], "ordering", 0, 0⟩ .. => ["ordering"]
   | .named ⟨["Maybe"], "maybe", 1, 0⟩ _ args => "option" :: typeFields (args 0)
   | .param _ | .named .. => ["unsupported"]

@@ -54,26 +54,26 @@ theorem introduction (xs : Curried.Args δ b.arg) :
     (cast_heq (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ)) (xs j)).symm)
   change HEq _ (Curried.uncurry _ _ _ (Curried.curry _ _ _ _) _) at u
   rw [Curried.uncurry_curry] at u
-  exact eq_of_heq u
+  exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
 theorem selection (x : Term F Γ b.self) (j : b.Slot) :
     (b.get f x j).eval M δ ρ = b.project δ (x.eval M δ ρ) j := by
-  have u := app rfl (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
-    (focusOp b f δ ρ (.get j)) (HEq.rfl (a := x.eval M δ ρ))
+  have u := app (b.self_carrier δ) (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
+    (focusOp b f δ ρ (.get j)) (cast_heq (b.self_carrier δ) (x.eval M δ ρ)).symm
   exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
 theorem eta (single : ∀ c, c = b.tag) (x : Val δ b.self) :
     b.build δ (b.project δ x) = x := by
   unfold Focus.build Focus.project
   simp only [cast_cast, cast_eq]
-  exact b.law.eta _ _ _ _ single _
+  rw [b.law.eta _ _ _ _ single, cast_cast, cast_eq]
 
 theorem payload (hn : (b.group.layout b.index b.tag).arity ≠ 0)
     (x : Val δ b.self) (y : Val δ ((Payload.type b.fields).subst b.args)) :
     x = (b.useOp f .make).value M δ y ↔
       (b.useOp f .test).value M δ x = true ∧ (b.useOp f .select).value M δ x = y := by
   let empty : Env δ Fin.elim0 := fun j => j.elim0
-  refine Group.Proofs.transfer rfl (congrArg HOL.Pointed.carrier ((Payload.type b.fields).denote_subst b.args δ))
+  refine Group.Proofs.transfer (b.self_carrier δ) (congrArg HOL.Pointed.carrier ((Payload.type b.fields).denote_subst b.args δ))
     (focusOp b f δ empty .make) (focusOp b f δ empty .test) (focusOp b f δ empty .select) ?_ x y
   intro u v
   simp only [Method.eval]
@@ -83,7 +83,7 @@ theorem payload (hn : (b.group.layout b.index b.tag).arity ≠ 0)
 theorem literal (hz : (b.group.layout b.index b.tag).arity = 0) (x : Val δ b.self) :
     (b.useOp f .test).value M δ x = true ↔ x = (b.useOp f (.literal hz)).value M δ := by
   let empty : Env δ Fin.elim0 := fun j => j.elim0
-  refine Group.Proofs.transferZero rfl (focusOp b f δ empty (.literal hz)) (focusOp b f δ empty .test) ?_ x
+  refine Group.Proofs.transferZero (b.self_carrier δ) (focusOp b f δ empty (.literal hz)) (focusOp b f δ empty .test) ?_ x
   intro u
   simp only [Method.eval]
   refine Iff.trans ?_ (b.law.match_iff b.index b.sizes (b.params δ) b.tag u _).symm

@@ -19,7 +19,7 @@ theorem allowed_erase (b) (a : Numeric.Ty n k) (ν : Numeric.Assignment k) :
 
 theorem allowed_subst (b) (a : Ty n) (σ : Fin n → Ty m) (good : ∀ i, allowed b (σ i)) :
     allowed b (a.subst σ) = allowed b a := by
-  induction a <;> simp only [allowed, Ty.subst, *]
+  induction a <;> simp only [allowed, Ty.subst, mappedArgs_eq, *]
 
 theorem symbolic_allowed_subst (b) (a : Numeric.Ty n k) (τ : Fin n → Numeric.Ty m l) (σ : Fin k → NumExpr l)
     (good : ∀ i, Symbolic.allowed b (τ i)) : Symbolic.allowed b (a.subst τ σ) = Symbolic.allowed b a := by
