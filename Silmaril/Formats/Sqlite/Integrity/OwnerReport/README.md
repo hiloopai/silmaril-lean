@@ -40,6 +40,14 @@ no SQL parser, physical reader or authorization for replay or writes.
    is called on a failed read. A declaration, projection, producer or
    agreement failure anywhere stops the whole observation.
 
+The three role checks live in `select catalog owners`. Its
+`Selection` is indexed by complete decoded catalog cells, roots and
+families. `select_exact` identifies the proposed list on success.
+`certify` specializes these checks to `catalogOf s`. A `Plan s`
+and the strict logical entry points still require the original
+Snapshot. The separate [leaf observer](../LeafOrder/README.md)
+reuses `select` on independently assembled, rejected bytes.
+
 The low-level `produce` and group functions alone do not certify a plan.
 There is no general mixed-catalog resolver. A consumer starting with only
 bytes still needs a checked source of per-position candidates. The
@@ -108,7 +116,7 @@ The [tests][tests] check both orders of two owners with a secondary,
 clean and damaged, at [six fixed hashes][hashes]. When the clustered
 owner runs first, limit 1 still returns the other owner's count error.
 At limit 2 full shows clustered order and quick shows NULL. The reversed
-rowid leaf stops at layout. Separate SQLite-only observations check two
+rowid leaf stops at layout. The separate leaf observer checks two
 physical atoms in one SQL row. Other tests cover singleton reports,
 three owners, interleaved explicit links, a 116-issue full trace and
 witness/producer refusals. The largest signed SQLite limit covers every

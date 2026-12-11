@@ -6,25 +6,25 @@ import Silmaril.Proofs.Formats.Sqlite.Integrity.LeafOrder
 public section
 namespace Silmaril.Formats.Sqlite.Integrity.LeafOrder
 open BTree.Wire.Tree (Limits Assembly)
-open OwnerReport (Slot Plan Groups)
-variable {base file : Bytes} {bl l : Limits} {s : WholeImage.Snapshot base bl} {bad : Slot s} {a : Plan s}
+open OwnerReport (Catalog Selection Slot Plan Groups)
+variable {base file : Bytes} {bl l : Limits} {s : WholeImage.Snapshot base bl}
+variable {c : Catalog} {bad : Fin c.size} {a : Selection c}
 
-/-- The target assembly has the template's root and storage family. -/
-theorem bindings (f : Frame s bad file l) (i : Slot s) :
-    (f.tree i).root = (OwnerReport.tree s i).root ∧
-    (f.tree i).family = (OwnerReport.tree s i).family ∧ plain f.free.image (f.tree i) = true :=
+/-- The target assembly has the catalog site's root and storage family. -/
+theorem bindings (f : Frame c bad file l) (i : Fin c.size) :
+    (f.tree i).root = (c.get i).root ∧
+    (f.tree i).family = (c.get i).family ∧ plain f.free.image (f.tree i) = true :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.bindings f i
 
 /-- Combine with Frame.admitted and Frame.catalog for same-byte provenance. -/
-theorem slot_read (f : Frame s bad file l) (i : Slot s) :
-    WholeImage.rootOf? (OwnerReport.cell s i) = some (f.tree i).root ∧
+theorem slot_read (f : Frame c bad file l) (i : Fin c.size) :
+    WholeImage.rootOf? (c.get i).cell = some (f.tree i).root ∧
     BTree.Wire.Tree.assembleImage f.free.image (f.tree i).root l = .ok (f.tree i) := by
   rw [(bindings f i).1]
-  have hs := List.mapM_eq_ok_iff_forall₂.mp f.loaded
-  exact ⟨(OwnerReport.slot_read s i).1, hs.get i.isLt (Fin.cast f.size.symm i).isLt⟩
+  exact f.loaded i
 
 /-- The supplied schedule covers target trees exactly, including all indexes. -/
-theorem coverage (f : Frame s bad file l) (a : Plan s) :
+theorem coverage (f : Frame c bad file l) (a : Selection c) :
     ((a.owners.flatMap OwnerReport.Owner.slots).map f.tree).Perm f.trees ∧
     (1 :: (a.owners.flatMap OwnerReport.Owner.slots).map (fun i => (f.tree i).root)).Nodup :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.coverage f a
@@ -34,7 +34,7 @@ theorem plain_layout {image : File.Image} {t : Assembly} (h : plain image t = tr
     (hf : t.family = .table) : WholeImage.layoutOk image t = WholeImage.rowidOrder t.entries :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.plain_layout h hf
 
-theorem layout (f : Frame s bad file l) (i : Slot s) :
+theorem layout (f : Frame c bad file l) (i : Fin c.size) :
     WholeImage.layoutOk f.free.image (f.tree i) = true ↔ (f.tree i).root ≠ (f.tree bad).root :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.layout f i
 
@@ -70,7 +70,7 @@ theorem right_to_left (r : Nat) (ids : Array Int64) :
 
 /-- Specializing the tree lookup to the original forest recovers its producer. -/
 theorem original_groups (o : OwnerReport.Owner s) :
-    groups (OwnerReport.tree s) o = OwnerReport.produce o := by
+    groups (c := OwnerReport.catalogOf s) (OwnerReport.tree s) o = OwnerReport.produce o := by
   unfold groups OwnerReport.produce
   cases o.storage <;> rfl
 
@@ -112,8 +112,8 @@ theorem rendered_length (b : Batch) (h : b.physical ≠ []) :
     b.render.length = 1 + b.logical.length := by
   simp [Batch.render, physicalRows, h, Nat.add_comm]
 
-theorem selected (f : Frame s bad file l) {d : Schema.LeafCatalog.Binding}
-    {xs : List (OwnerReport.Secondary s)} (hm : ∀ i ∈ xs, i.Matches d) :
+theorem selected (f : Frame c bad file l) {d : Schema.LeafCatalog.Binding}
+    {xs : List (OwnerReport.Secondary c)} (hm : ∀ i ∈ xs, i.Matches d) :
     let pairs := xs.map (fun i => (Resolved.indexDef i.decl.binding, f.tree i.pos))
     WholeImage.IndexOrder.select d.row.name pairs = pairs :=
   Proofs.Formats.Sqlite.Integrity.LeafOrder.selected f hm
@@ -132,5 +132,52 @@ theorem finite_rows (d : Damage a bad file l) (p : Profile) (n : Nat) :
     (d.batch.observe p (.limited n)).render = physicalRows (ps.take k) ++
       (cs.take (k - ps.length) ++ rs.take (k - ps.length - cs.length)).map Report.Issue.message := by
   simp [Batch.observe, Batch.cap, Batch.render, phases, List.take_append]
+
+/-! Target-only preparation and compatibility. -/
+
+/-- At the same limits even a manually assembled strict target Snapshot is impossible. -/
+theorem no_snapshot (f : Frame c bad file l) :
+    ¬ Nonempty (WholeImage.Snapshot file l) :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.no_snapshot f
+
+theorem template_mismatch (a : Plan s) (i : Slot s) (t : Prepared file i.val l)
+    (ht : prepare file i.val l = .ok t) (hc : t.catalog ≠ OwnerReport.catalogOf s) :
+    inspect a i file l = .error .catalog := by
+  simp [inspect, frame, ht, hc, bind, Except.bind, throw, throwThe]
+  rfl
+
+theorem target_stop {k : Nat} {e : Stop} (h : prepare file k l = .error e) (supply : Supply) :
+    inspectTarget file k supply l = .error e := by
+  simp [inspectTarget, h, bind, Except.bind]
+
+/-- The returned coherent and covering selection contains exactly the proposed roles. -/
+theorem supplied {k : Nat} {supply : Supply} {x : Observation file k l}
+    (h : inspectTarget file k supply l = .ok x) : supply x.catalog = .ok x.roles.owners :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.supplied h
+
+/-- The catalog view is forced by the target bytes and limits. -/
+theorem catalog_unique {v : Catalog} {j : Fin v.size} (f : Frame c bad file l) (g : Frame v j file l) :
+    c = v :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.catalog_unique f g
+
+theorem prepare_complete (f : Frame c bad file l) :
+    ∃ t, prepare file bad.val l = .ok t :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.prepare_complete f
+
+/-- On matching catalogs and roles both paths produce the same tagged batch
+or the same stop. The equality precedes mode projection, limits and rendering. -/
+theorem overlap (a : Plan s) (i : Slot s) (supply : Supply)
+    (hs : supply (OwnerReport.catalogOf s) = .ok a.owners)
+    (hc : ∀ t, prepare file i.val l = .ok t → t.catalog = OwnerReport.catalogOf s) :
+    (inspectTarget file i.val supply l).map Observation.batch =
+      (inspect a i file l).map Damage.batch :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.overlap a i supply hs hc
+
+/-- Recover any compatible damage witness using only the target and proposed
+roles. Both preparation success and catalog equality follow from the evidence. -/
+theorem from_witness (d : Damage a bad file l) (supply : Supply)
+    (hs : supply c = .ok a.owners) :
+    ∃ x, inspectTarget file bad.val supply l = .ok x ∧ x.batch = d.batch :=
+  Proofs.Formats.Sqlite.Integrity.LeafOrder.from_witness d supply hs
 
 end Silmaril.Formats.Sqlite.Integrity.LeafOrder

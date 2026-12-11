@@ -32,23 +32,23 @@ private def fields (xs : List Json) : Option (List Value) := xs.mapM fun
 
 variable {file : Bytes} {limits : BTree.Wire.Tree.Limits}
 
-private def position (s : Integrity.WholeImage.Snapshot file limits) (k : Nat) : Option (Slot s) :=
-  if h : k < s.forest.objects.length then some ⟨k, h⟩ else none
+private def position (s : Catalog) (k : Nat) : Option (Fin s.size) :=
+  if h : k < s.size then some ⟨k, h⟩ else none
 
 /-- Test input specifies every position and role, including traversal order.
 No SQL parser or inference of clustered columns in the driver. -/
-private def owner? (s : Integrity.WholeImage.Snapshot file limits) (h : Hint) : Option (Owner s) := do
+private def owner? (s : Catalog) (h : Hint) : Option (Owner s) := do
   let pos ← position s h.pos
   match h.names with
   | [t, a, v, b] =>
     guard h.indexes.isEmpty
     return ⟨pos, .primary ⟨t, a, v, b⟩⟩
   | [] =>
-    let row ← SchemaRow.ofRecord? (cell s pos).record
+    let row ← SchemaRow.ofRecord? (s.get pos).cell.record
     let d ← Schema.LeafCatalog.bind? row
     let xs ← h.indexes.mapM fun i => do
       let k ← position s i.pos
-      let c := cell s k
+      let c := (s.get k).cell
       let r ← SchemaRow.ofRecord? c.record
       let obs : Schema.IndexMetadata.Observation := ⟨c.record, ← fields i.summary, ← i.terms.mapM fields⟩
       let index ← (Integrity.Resolved.bindIndex [d.val] [obs] c r).toOption
@@ -56,10 +56,13 @@ private def owner? (s : Integrity.WholeImage.Snapshot file limits) (h : Hint) : 
     return ⟨pos, .rowid d.val xs⟩
   | _ => none
 
+private def candidates (hints : List Hint) : Integrity.LeafOrder.Supply := fun c => do
+  let some os := hints.mapM (owner? c) | throw .declaration
+  return os
+
 private def supply (hints : List Hint) (s : Integrity.WholeImage.Snapshot file limits) :
     Except Stop (Plan s) := do
-  let some owners := hints.mapM (owner? s) | throw .declaration
-  certify s owners
+  certify s (← candidates hints s)
 
 private def probe (file : Bytes) (hints : List Hint) : IO Json := do
   let .error (.physical (.tree 1 (.limit _))) :=
@@ -95,6 +98,21 @@ private def probe (file : Bytes) (hints : List Hint) : IO Json := do
     out := (mode, Json.mkObj views) :: out
   return Json.mkObj out
 
+private def leafResult {c : Catalog} {roles : Selection c} {i : Fin c.size}
+    (d : Integrity.LeafOrder.Damage roles i file limits) : IO Json := do
+  let root := (d.evidence.tree i).root
+  let b := d.batch
+  let mut out := [("ids", toJson (d.ids.map Int64.toInt)), ("root", toJson root),
+    ("cells", toJson (b.physical.map (·.cell)))]
+  for (mode, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
+    let budgets := [("default", Budget.limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
+      (List.range 10).map (fun k => (toString k, Budget.limited k))
+    let views := budgets.map fun (key, m) =>
+      let v := b.observe p m
+      (key, toJson (v.render, v.atoms.length))
+    out := (mode, Json.mkObj views) :: out
+  return Json.mkObj out
+
 private def leafProbe (file base : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
   let s ← IO.ofExcept ((Integrity.WholeImage.read base).mapError reprStr)
   let a ← IO.ofExcept ((supply hints s).mapError reprStr)
@@ -102,23 +120,27 @@ private def leafProbe (file base : Bytes) (pos : Nat) (hints : List Hint) : IO J
   let .error (.physical (.tree 1 (.limit _))) :=
     Integrity.LeafOrder.inspect a bad file {maxPages := 0}
     | throw (IO.userError "lost physical limit")
-  match Integrity.LeafOrder.inspect a bad file with
+  let observed : Except Integrity.LeafOrder.Stop (Integrity.LeafOrder.Damage a bad file {}) :=
+    Integrity.LeafOrder.inspect a bad file
+  match observed with
   | .error e => return Json.mkObj [("stop", toJson (reprStr e))]
   | .ok d =>
     let .error (.layout root) := Integrity.WholeImage.read file
       | throw (IO.userError "lost strict stop")
     unless root == (tree s bad).root do throw (IO.userError "wrong damaged root")
-    let b := d.batch
-    let mut out := [("ids", toJson (d.ids.map Int64.toInt)), ("root", toJson root),
-      ("cells", toJson (b.physical.map (·.cell)))]
-    for (mode, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
-      let budgets := [("default", Budget.limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
-        (List.range 10).map (fun k => (toString k, Budget.limited k))
-      let views := budgets.map fun (key, m) =>
-        let v := b.observe p m
-        (key, toJson (v.render, v.atoms.length))
-      out := (mode, Json.mkObj views) :: out
-    return Json.mkObj out
+    leafResult d
+
+private def targetProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
+  let .error (.physical (.tree 1 (.limit _))) :=
+    Integrity.LeafOrder.inspectTarget file pos (candidates hints) {maxPages := 0}
+    | throw (IO.userError "lost physical limit")
+  match Integrity.LeafOrder.inspectTarget file pos (candidates hints) with
+  | .error e => return Json.mkObj [("stop", toJson (reprStr e))]
+  | .ok x =>
+    let .error (.layout root) := Integrity.WholeImage.read file
+      | throw (IO.userError "lost strict stop")
+    unless root == (x.catalog.get ⟨pos, x.bound⟩).root do throw (IO.userError "wrong damaged root")
+    leafResult x.damage
 
 public def main (args : List String) : IO Unit := do
   let hints ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).bind Lean.fromJson?)
@@ -127,4 +149,7 @@ public def main (args : List String) : IO Unit := do
   | ["--leaf", path, base, slot] =>
     let some k := slot.toNat? | throw (IO.userError "expected slot")
     IO.println (← leafProbe ⟨← IO.FS.readBinFile path⟩ ⟨← IO.FS.readBinFile base⟩ k hints).compress
-  | _ => throw (IO.userError "expected fixture or --leaf fixture template slot")
+  | ["--target", path, slot] =>
+    let some k := slot.toNat? | throw (IO.userError "expected slot")
+    IO.println (← targetProbe ⟨← IO.FS.readBinFile path⟩ k hints).compress
+  | _ => throw (IO.userError "expected fixture, --leaf fixture template slot or --target fixture slot")

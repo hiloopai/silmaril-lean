@@ -33,7 +33,7 @@ def compare(tmp):
     version, = sql(":memory:", "SELECT sqlite_source_id() AS id", write=True)
     assert version["id"].endswith(BASE["SOURCE"])
     stats = {"completed": 0, "comparisons": 0, "stops": 0, "leaf comparisons": 0,
-             "leaf stops": 0, "outside reference only": 0}
+             "leaf stops": 0, "target comparisons": 0, "target stops": 0, "outside reference only": 0}
     pins = {n: h for h, n in map(str.split, (HERE / "fixtures.sha256").read_text().splitlines())}
 
     def create(name, ddl, page_size=512):
@@ -88,14 +88,14 @@ def compare(tmp):
         assert sha(f) == pin
         return observed
 
-    def leaf(f, template, pos, hints, stop=None):
-        before = sha(f), sha(template)
+    def target(f, pos, hints, stop=None):
+        before = sha(f)
         result = json.loads(subprocess.check_output(
-            [LEAN, "--leaf", f, template, str(pos)], text=True, input=json.dumps(hints)))
-        assert before == (sha(f), sha(template))
+            [LEAN, "--target", f, str(pos)], text=True, input=json.dumps(hints)))
+        assert before == sha(f)
         if stop:
             assert set(result) == {"stop"} and stop in result["stop"], (f.name, result)
-            stats["leaf stops"] += 1
+            stats["target stops"] += 1
         else:
             assert "stop" not in result, (f.name, result)
             for mode in BASE["MODES"]:
@@ -109,7 +109,25 @@ def compare(tmp):
                     limit = total if cap == "all" else 100 if cap in ("default", "0") else int(cap)
                     assert rows == reference(f, mode, cap), (f.name, mode, cap, rows)
                     assert atoms == min(limit, total), (f.name, mode, cap, atoms)
-                    stats["leaf comparisons"] += 1
+                    stats["target comparisons"] += 1
+        return result
+
+    def leaf(f, template, pos, hints, stop=None):
+        before = sha(f), sha(template)
+        result = json.loads(subprocess.check_output(
+            [LEAN, "--leaf", f, template, str(pos)], text=True, input=json.dumps(hints)))
+        assert before == (sha(f), sha(template))
+        if stop:
+            assert set(result) == {"stop"} and stop in result["stop"], (f.name, result)
+            stats["leaf stops"] += 1
+        # A foreign template is a catalog stop. Its stale role candidates
+        # instead fail the target's declaration check.
+        if stop == "Stop.catalog":
+            target(f, pos, hints, "Stop.declaration")
+        else:
+            assert result == target(f, pos, hints, stop)
+            if not stop:
+                stats["leaf comparisons"] += sum(len(result[mode]) for mode in BASE["MODES"])
         return result
 
     for names in (("r", "t", "ix"), ("t", "r", "ix")):
@@ -170,6 +188,39 @@ def compare(tmp):
                 tail["t"].insert(0, BASE["ERROR"])
             expected = [both, COUNT] + tail[order[0]] + tail[order[1]]
             assert result[mode]["all"] == [expected, len(expected)+1]
+
+        assert ix(physical, 2) == owners["r"]["indexes"][0]
+        target(physical, r, hints[::-1], "Stop.schedule")
+        target(physical, r, hints + [primary(t)], "Stop.coverage")
+        target(physical, r, [rowid(r), primary(t)], "Stop.coverage")
+        target(physical, r, [primary(r), primary(t)], "Stop.declaration")
+        target(physical, 3, hints, "Stop.catalog")
+        wrong = copy.deepcopy(hints)
+        wrong[order.index("r")]["indexes"][0]["summary"][0] = "t"
+        target(physical, r, wrong, "Stop.declaration")
+
+        # Only the target catalog changes. Stale index metadata fails.
+        # Fresh metadata must use the new column name in the logical tail.
+        renamed = tmp / (label + "-renamed")
+        assert raw[:512].count(b'"x"') == 2
+        renamed.write_bytes(raw[:512].replace(b'"x"', b'"y"') + raw[512:])
+        assert sha(renamed) == pins[renamed.name]
+        leaf(renamed, stock, r, hints, "Stop.catalog")
+        fresh = copy.deepcopy(hints)
+        fresh[order.index("r")] = rowid(r, ix(renamed, 2))
+        changed = target(renamed, r, fresh)
+        for mode in BASE["MODES"]:
+            assert changed[mode]["all"][0] == [
+                x.replace("NULL value in r.x", "NULL value in r.y") for x in result[mode]["all"][0]]
+
+        # The first strict failure can hide a duplicate or absent later
+        # root. Neither altered catalog may yield a complete observation.
+        marker = b'\x04CREATE INDEX "ix"'
+        assert raw[:512].count(marker) == 1
+        for root, why in ((t+2, "Stop.ownership"), (5, "Stop.assembly")):
+            invalid = tmp / (label + "-root-" + str(root))
+            invalid.write_bytes(raw[:512].replace(marker, bytes([root]) + marker[1:]) + raw[512:])
+            target(invalid, r, hints, why)
 
         # Same roots and declarations except for the clustered non-key column.
         other = create(label + "-other", "".join(DDL[k].replace('"v"', '"z"') for k in names))

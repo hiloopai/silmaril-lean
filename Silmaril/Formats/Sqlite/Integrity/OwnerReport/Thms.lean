@@ -8,12 +8,22 @@ namespace Silmaril.Formats.Sqlite.Integrity.OwnerReport
 open Report (Budget View)
 variable {file : Bytes} {limits : BTree.Wire.Tree.Limits} {s : WholeImage.Snapshot file limits}
 
+theorem select_self {c : Catalog} (a : Selection c) : select c a.owners = .ok a := by
+  simp [select, dite_eq_left a.coherent, a.covers, a.order]
+
+theorem select_exact {c : Catalog} (os : List (Owner c)) (a : Selection c) :
+    select c os = .ok a ↔ os = a.owners := by
+  constructor
+  · intro h; unfold select at h; grind
+  · rintro rfl; exact select_self a
+
 theorem certify_iff (os : List (Owner s)) :
     (∃ a, certify s os = .ok a ∧ a.owners = os) ↔
     (∀ o ∈ os, o.Matches) ∧ Covers s os ∧ ScanOrder os := by
   constructor
   · rintro ⟨a, _, rfl⟩; exact ⟨a.coherent, a.covers, a.order⟩
-  · rintro ⟨hm, hc, ho⟩; exact ⟨⟨os, hm, hc, ho⟩, by simp [certify, hc, ho, dite_eq_left hm], rfl⟩
+  · rintro ⟨hm, hc, ho⟩
+    exact ⟨⟨os, hm, hc, ho⟩, by simp [certify, select, hc, ho, dite_eq_left hm, Except.map], rfl⟩
 
 theorem slot_read (s : WholeImage.Snapshot file limits) (i : Slot s) :
     WholeImage.rootOf? (cell s i) = some (tree s i).root ∧
@@ -23,7 +33,7 @@ theorem slot_read (s : WholeImage.Snapshot file limits) (i : Slot s) :
 /-- Each original catalog cell stays paired with its complete assembly. -/
 theorem Plan.bindings (a : Plan s) :
     ((a.owners.flatMap Owner.slots).map s.forest.objects.get).Perm s.forest.objects := by
-  simpa only [List.map_get_finRange] using a.covers.1.map s.forest.objects.get
+  simpa only [catalogOf, List.map_get_finRange] using a.covers.1.map s.forest.objects.get
 
 theorem Plan.disjoint (a : Plan s) :
     (1 :: (a.owners.flatMap Owner.slots).map (fun i => (tree s i).root)).Nodup :=
@@ -89,7 +99,8 @@ theorem primary_check (a : Plan s) (b : Schema.Clustered.Binding s) (i : Slot s)
     (h : a.owners = [⟨i, .primary b.names⟩]) (p : Profile) (m : Budget) :
     check a p m = (Clustered.Diagnostic.check b p m).mapError (fun _ => Stop.projection) := by
   rw [singleton a h]
-  simpa [produce, tree, b.sole, trace] using primary_singleton b p m
+  have hi : s.forest.objects.get i ∈ [(b.cell, b.tree)] := by rw [← b.sole]; exact List.get_mem _ _
+  simpa [produce, tree, List.mem_singleton.mp hi, trace] using primary_singleton b p m
 
 theorem group_tags {a : Plan s} {gs : List Groups} (h : inspect a = .ok gs) :
     (∀ i ∈ gs.flatMap Groups.counts, isCount i = true ∧ i.shared = true ∧ i.btree = false) ∧
