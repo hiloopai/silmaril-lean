@@ -20,10 +20,15 @@ def migration(lib, collections=False, full_list=False):
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
     facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
               "include import List Maybe Num List_extra\n")
-    clients = ["migration_client.lem"]
+    clients = [("migration_client.lem", (HERE / "migration_client.lem").read_text())]
     if collections or full_list:
         facade += "include import Basic_classes Map Set Set_extra\n"
-        clients.append("collections_client.lem")
+        # The refactoring replay uses the original six collection exports.
+        # Extend only the in-memory file shared by the two string replays.
+        iteration = """val legacy_lfp : forall 'a. SetType 'a => set 'a -> (set 'a -> set 'a) -> set 'a
+let legacy_lfp s f = Transform.Set.lfp s f
+"""
+        clients.append(("collections_client.lem", (HERE / "collections_client.lem").read_text() + iteration))
     if full_list:
         facade += "include import Sorting Map_extra Set_helpers\n"
         block = usable_migration(lines)
@@ -36,8 +41,7 @@ def migration(lib, collections=False, full_list=False):
         if collections:
             block.append(lines[227])
         block += [lines[i - 1] for i in (229, 257)]
-    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + [
-        (name, (HERE / name).read_text()) for name in clients]
+    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + clients
 
 
 def fixtures(lib):

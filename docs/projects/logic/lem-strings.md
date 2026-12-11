@@ -606,7 +606,9 @@ cover the selected declarations and do not verify the compiler.
 
 ### Migration aliases for collections
 
-The native runs also compile a [second client][collections]. Its
+The native and mathematical runs add a call to `Set.lfp` to a
+temporary copy of the [second client][collections]. The [migration
+checker][migrations] uses the original six collection exports. The
 facade adds the original Basic_classes, Set, Set_extra and Map.
 `migration_collections` gives the printed list index, proves that
 `Set.choose s d` ignores `d` and selects a member when `s` is nonempty,
