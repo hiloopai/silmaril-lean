@@ -1,7 +1,7 @@
 module
 import Batteries.Data.Except
 import Lean.Data.Json
-import Silmaril.Formats.Sqlite.Integrity.Resolved.Unique.Defs
+import Silmaril.Formats.Sqlite.Integrity.Resolved.Unique.Paired.Defs
 
 open Lean (Json toJson)
 open Silmaril.Formats Silmaril.Formats.Sqlite Silmaril.Formats.Sqlite.Integrity
@@ -85,9 +85,41 @@ private def uniqueBinding (file : Bytes) (obs : List Observation) : IO Json := d
       ("ownerSQL", toJson b.decl.row.sql), ("ownerRoot", toJson b.slots.owner.2.assembly.treeClaim.root),
       ("records", toJson b.automatic.2.entries.length)]
 
+open Resolved.Unique in
+private def pairedReport (file : Bytes) (obs : List Observation) : IO Json := do
+  let [o] := obs | throw (IO.userError "expected one explicit observation")
+  let s ← IO.ofExcept ((WholeImage.read file).mapError reprStr)
+  let b ← IO.ofExcept ((Resolved.Unique.bind s (some o)).mapError reprStr)
+  match Paired.inspect b with
+  | .error why =>
+    for p in [Profile.quick, .full] do
+      for cap in [Report.Budget.limited 1, .unlimited] do
+        unless Paired.run b p cap == .error why do throw (IO.userError "lost checker stop")
+    return Json.mkObj [("stop", toJson (reprStr why))]
+  | .ok c =>
+    let indexes := c.table.indexes.map fun i => (i.spec.name, i.claim.root)
+    let mut out := [("indexes", toJson indexes), ("owner", toJson c.table.claim.root),
+      ("claims", toJson (s.claims.trees.map (·.root)))]
+    for (name, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
+      let total := (Report.project p c.trace).length
+      let limits := List.range 8 ++ (if total < 8 then [] else [99, 100, 101, total - 1, total, total + 1])
+      let budgets := [("default", Report.Budget.limited Report.defaultLimit), ("all", .unlimited)] ++
+        limits.map fun n => (toString n, .limited n)
+      let mut views := []
+      for (key, budget) in budgets do
+        let v := Report.observe p budget c.trace
+        if key == "1" || key == "all" || key == "default" then
+          let result := if key == "default" then Paired.run b p else Paired.run b p budget
+          unless result == .ok v do throw (IO.userError "run and inspected observation differ")
+        views := (key, Json.mkObj [("rows", toJson v.rows), ("total", toJson v.total),
+          ("truncated", toJson v.truncated)]) :: views
+      out := (name, Json.mkObj views) :: out
+    return Json.mkObj out
+
 public def main (args : List String) : IO Unit := do
   let (path, probe) ← match args with
     | [path] => pure (path, _root_.check)
+    | ["--paired", path] => pure (path, pairedReport)
     | ["--unique", path] => pure (path, uniqueBinding)
     | _ => throw (IO.userError "expected fixture path and JSON observations on stdin")
   let obs ← IO.ofExcept ((Json.parse (← (← IO.getStdin).getLine)).bind observations)

@@ -138,6 +138,117 @@ def unique_controls(build, query, metadata):
     return stats
 
 
+def paired_controls(build, query, sql, metadata):
+    """Compare exact ordered reports on the same bound pair in both catalog placements."""
+    auto = "sqlite_autoindex_t_1"
+    order = ["z", auto]
+    plain = 'CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "v" INT, "w" INTEGER) STRICT'
+    owner = plain.replace(') STRICT', ', UNIQUE("v")) STRICT')
+    rows = 'INSERT INTO t VALUES(-9,10,20),(41,11,21),(57,NULL,NULL),(99,NULL,NULL);'
+    counts = ["wrong # of entries in index " + i for i in order]
+    stats = {"images": 0, "ordered comparisons": 0, "checker stops": 0}
+
+    def missing(n):
+        return [f"row {k} missing from index {i}" for k in range(1, n + 1) for i in order]
+
+    def probe(file):
+        obs, items = metadata(file)
+        companion, = [o for o in obs if o["summary"][3] == "c"]
+        data = subprocess.check_output([LEAN, "--paired", file], input=json.dumps([companion]), text=True)
+        return json.loads(data), {item["name"]: item["root"] for item in items}
+
+    def check(file, quick, full):
+        digest = hashlib.sha256(file.read_bytes()).digest()
+        data, roots = probe(file)
+        assert "stop" not in data, (file, data)
+        assert data["claims"] == [1, *roots.values()], file
+        assert data["owner"] == roots["t"] and data["indexes"] == [[i, roots[i]] for i in order], file
+        for mode, errors in [("quick_check", quick), ("integrity_check", full)]:
+            ops = json.loads(sql(file, ".explain off", "EXPLAIN PRAGMA main." + mode))
+            vector, = [json.loads(op["p4"]) for op in ops if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
+            assert vector == [data["owner"], *(root for _, root in data["indexes"]), 1], (file, mode, vector)
+            total = len(errors)
+            caps = list(range(8)) + ([] if total < 8 else [99, 100, 101, total - 1, total, total + 1])
+            assert set(data[mode]) == {"all", "default", *map(str, caps)}, (file, mode)
+            for key in ["1", "2", "3", "4", "5", "6", "7", "0", "default", "all", *map(str, caps[8:])]:
+                cap = 2147483647 if key == "all" else 100 if key == "default" else int(key)
+                arg = "" if key == "default" else f"({cap})"
+                rows = [r[mode] for r in query(file, f"PRAGMA main.{mode}{arg}")]
+                expected = errors[:cap or 100] or ["ok"]
+                assert rows == expected, (file.name, mode, key, rows, expected)
+                view = {"rows": rows, "total": total, "truncated": (cap or 100) < total}
+                assert data[mode][key] == view, (file.name, mode, key, data[mode][key], view)
+                stats["ordered comparisons"] += 1
+        assert hashlib.sha256(file.read_bytes()).digest() == digest
+        stats["images"] += 1
+        return data
+
+    def pair(tag, ddl, change="", quick=(), full=(), mode="NONE"):
+        file = build("paired-" + tag, ddl, mode, change)
+        before = check(file, list(quick), list(full))
+        late = file.with_name(file.stem + "-late.db")
+        shutil.copyfile(file, late)
+        sql(late, ".dbconfig defensive off",
+            f"PRAGMA writable_schema=ON; UPDATE sqlite_schema SET rowid=7 WHERE name='{auto}';")
+        after = check(late, list(quick), list(full))
+        # Only catalog order changes. Every non-schema page, projected
+        # name/root pair and observation must be identical.
+        assert file.read_bytes()[512:] == late.read_bytes()[512:]
+        claims = before.pop("claims")
+        assert after.pop("claims") == [claims[0], claims[1], claims[3], claims[2]]
+        assert before == after
+        return file
+
+    for unique in (False, True):
+        tag = "unique" if unique else "ordinary"
+        explicit = f'CREATE {"UNIQUE " if unique else ""}INDEX "z" ON "t"("w")'
+        ddl = owner + ";" + explicit + ";" + rows
+        clean = pair(tag + "-clean", ddl)
+        # Both declarations change columns, neither tree changes its entries.
+        stale = pair(tag + "-stale", ddl, """UPDATE sqlite_schema
+            SET sql=replace(sql,'UNIQUE("v")','UNIQUE("w")') WHERE name='t';
+            UPDATE sqlite_schema SET sql=replace(sql,'("w")','("v")') WHERE name='z';""",
+            full=missing(2))
+        assert clean.read_bytes()[512:] == stale.read_bytes()[512:]
+        rewrite = (f"UPDATE sqlite_schema SET sql='{owner}' WHERE name='t';"
+                   f"UPDATE sqlite_schema SET name='{auto}', sql=NULL WHERE name='q';"
+                   f"UPDATE sqlite_schema SET sql='{explicit}' WHERE name='z';")
+        short = 'CREATE INDEX q ON t(v) WHERE id>41; CREATE INDEX z ON t(w) WHERE id>41;'
+        pair(tag + "-short", plain + ";" + short + rows, rewrite, counts, counts + missing(2))
+        dup = 'CREATE INDEX q ON t(v); CREATE INDEX z ON t(w);'
+        repeated = rows.replace("41,11,21", "41,10,20")
+        errors = ["non-unique entry in index " + i for i in (order if unique else [auto])]
+        pair(tag + "-duplicate", plain + ";" + dup + repeated, rewrite, full=errors)
+        if not unique:
+            continue
+        # Insert z first to rule out descending numeric root order.
+        flipped = 'CREATE INDEX z ON t(w) WHERE id>41; CREATE INDEX q ON t(v) WHERE id>41;'
+        f = build("paired-flipped", plain + ";" + flipped + rows, "FULL", rewrite)
+        assert check(f, counts, counts + missing(2))["indexes"] == [["z", 4], [auto, 5]]
+        pair("composite", ddl.replace('UNIQUE("v")', 'UNIQUE("w", "v")'), mode="FULL")
+        # The shared error on row 2 comes after full-only errors on row 1.
+        mixed = plain.replace(') STRICT', ', "k" INT) STRICT') + ";" + short
+        mixed += "INSERT INTO t VALUES(-9,10,20,1),(41,11,21,NULL);"
+        required = rewrite.replace(', UNIQUE("v")', ', "k" INT NOT NULL, UNIQUE("v")')
+        null = ["NULL value in t.k"]
+        pair("mixed", mixed, required, counts + null, counts + missing(1) + null + missing(2)[2:])
+        large = plain + ";" + short.replace("id>41", "id>53") + """
+            WITH RECURSIVE r(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM r WHERE i<53)
+            INSERT INTO t SELECT i,i,2*i FROM r;"""
+        pair("large", large, rewrite, counts, counts + missing(53))
+        # Successful bindings can still hit a projection or producer stop.
+        shape = build("paired-shape", ddl.replace('UNIQUE("v")', 'UNIQUE("v", "w")'),
+                      change=f"UPDATE sqlite_schema SET sql='{owner}' WHERE name='t';")
+        wrong = build("paired-type", owner.replace(', UNIQUE', ', "k" ANY, UNIQUE') + ";" +
+                      explicit + "; INSERT INTO t VALUES(7,1,2,1.5);",
+                      change="""UPDATE sqlite_schema SET sql=replace(sql,'"k" ANY','"k" INT');""")
+        for file, reason in [(shape, "index shape, keys or order"), (wrong, "CHECK expression")]:
+            result, _ = probe(file)
+            assert reason in result.get("stop", ""), (file, result)
+            stats["checker stops"] += 1
+    return stats
+
+
 def compare(tmp):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -296,11 +407,13 @@ def compare(tmp):
     refused(wrong_type, "CHECK expression")
 
     automatic = unique_controls(build, query, metadata)
+    paired = paired_controls(build, query, sql, metadata)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
     print("Resolved integrity controls passed", counts)
     print("UNIQUE declaration controls passed", automatic)
+    print("Paired integrity controls passed", paired)
 
 
 if __name__ == "__main__":
