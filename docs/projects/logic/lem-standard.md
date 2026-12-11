@@ -363,18 +363,37 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   the selected value clauses and relation names from the pinned syntax
   tree with public lookups, saved bodies and predicate installations.
   `upstream.printedValues` includes declarations without interpretations.
-  On Isabelle, `checkedSchemes` records the 74 InstructionSemantics and
-  45 Storage signatures compared **after** linking. Each successful replay
-  accounts for the entire dependency order and all open and closed claims.
-  It leaves the claims unevaluated. Utils exports the bounded loop `fix`
-  without a saved expansion. BitwiseCompatibility on HOL4 exports only
-  types for its seven operations. Neither linking nor a signature match
-  proves agreement with generated code.
+  Each successful replay accounts for the entire dependency order and all
+  open and closed claims. It leaves the claims unevaluated.
 
-  The checkpoint requires nine successful Isabelle roots and four HOL4
-  roots. It records the first error in OCaml Light and in the Isabelle
-  Thread and System closures while those links are incomplete. Both the
-  HOL4 checker and the producer reject the seven closures using Value.
+  On Isabelle the checker reads back the complete printed value interfaces
+  of InstructionSemantics (74), Storage (45), Thread (54) and System (6).
+  It checks the ordered public tables against the original declarations.
+  `checkedSchemes` records the comparisons by filename **after** each link,
+  including all 179 in the final 37-file System world. The
+  [alignment checker](../../../Silmaril/Logic/Lem/CrossTarget/Order/Export.lean)
+  checks types, source tuple grouping and dictionary identities.
+  `params` and `slots` map installed indices to printed indices.
+  The printer puts the last Thread declaration, `thread_trans`, first.
+  `accept_sync_barrier_ack_action` exchanges two parameters.
+  `fetch_cand` needs `Basic_classes.Eq` on parameter 0. All other
+  alignments are identities with no class requirements. The other files
+  have selected-site checks only. Neither check proves agreement with
+  generated code.
+
+  The checkpoint requires eleven adapted Isabelle roots and four HOL4
+  roots. It pins the first rejection of the ordinary profiles at
+  Basic_classes line 55 and, for mathematical PPC, List_extra line 163.
+  Adding the library supplies leaves the partial match at Utils line 38.
+  On Isabelle, removing just the type-only rule leaves
+  `compare_instruction_instance` without a definition at file close.
+  Removing just register search fails at InstructionSemantics line 426.
+  Utils exports the bounded loop `fix` without a saved expansion.
+  BitwiseCompatibility on HOL4 exports only types for its seven operations.
+  In all seven Value closures the adapted HOL4 checker rejects the
+  declaration at line 116 and the producer rejects its `lxor` use at
+  line 117. The producer checks OCaml Light on both targets. The adapted
+  checker currently reaches an external relation at line 1548.
   Cmm typechecks for Isabelle but the producer cannot emit its unrestricted
   comprehension. Its 15 theorem obligations remain visible on both targets.
 - The [PPC Storage replay](../../../tests/lem/ppc_storage.py) attempts the

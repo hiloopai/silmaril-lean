@@ -77,8 +77,10 @@ private def check (hooks : Hooks (some r) D) (ss : Sources) (printed : String) (
     unless b.order.length == 34 && b.order.getLast?.map (·.filename) == some root.filename do
       reject default "different number or order of imports"
     let absent := if ordinary then ["ssmachine_trans"] else []
-    let names ← PPC.checkExports b root printed absent
-    unless (names ++ absent).length == 45 && (names ++ absent).getLast? == some "ssmachine_trans" do
+    let rows ← PPC.checkExports b root printed absent
+    let names := rows.map (·.name) ++ absent
+    unless names.length == 45 && names.getLast? == some "ssmachine_trans" &&
+        rows.all (fun x => x.exact && x.needs.isEmpty) do
       reject default "changed Storage exports"
     match parsed : parseSources [("consumer.lem", client)] with
     | .error e => .error e

@@ -327,8 +327,8 @@ def driver_environment(work, *, coverage=False, ppc=False):
             "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered")
         modules.extend(["library/words/Logical", "standard/Supplements", "standard/Report"])
     if ppc:
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Standard",
-            "+Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms", "+Silmaril.Logic.Lem.Shallow.Defs")
+        run("lake", "build", "--wfail",
+            "+Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms", "+Silmaril.Logic.Lem.CrossTarget.Order.Export")
         modules.append("examples/PPC")
     for name in modules:
         module = Path("tests/lem") / (name + ".lean")

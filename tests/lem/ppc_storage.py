@@ -11,7 +11,7 @@ import tempfile
 from check import HERE, URL, fetch, run
 from checkpoint import compiled_standard
 from coverage import driver_environment, reference
-from example_adapters import section, signatures
+from example_adapters import HOL_REJECTION, section, signatures
 
 
 PPC = "examples/ppcmem-model"
@@ -21,11 +21,9 @@ MODULE = "MachineDefStorageSubsystem"
 
 def producer(work, src):
     hol, _ = reference(src, ROOT, "hol")
-    error = (f'File "{PPC}/machineDefValue.lem", line 117, character 56 to line 117, character 61\n'
-             "  Type error: unbound variable for targets {hol}: lxor")
-    if hol != {"phase": "type", "message": error}:
+    if hol != {"phase": "type", "message": HOL_REJECTION}:
         raise ValueError(f"unexpected HOL4 outcome: {hol}")
-    print(error, flush=True)
+    print(HOL_REJECTION, flush=True)
     text = run(src / "bin/lem", "-isa", "-print_env", "-wl", "ign", "-outdir", work, ROOT,
                cwd=src, env=dict(os.environ, LEMLIB="library"), text=True)
     names = re.findall(r"^module (\w+) = struct$", text, re.M)
