@@ -82,8 +82,22 @@ parameter-independent stored fields and no search. The
 [import test](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/PolymorphicTests.lean)
 permits the rigid use through an alias, rejects Boolean instantiation
 and excludes a varying field from the fixed witness layout.
-Simultaneous signatures share their parameters, size domain and ordered
-dictionary prefix. [Datatype interpretation](../../../Silmaril/Logic/Lem/Reconstruction/Language/DatatypesMeaning.lean)
+Simultaneous signatures share their parameters and size domain.
+[Group membership](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Members.lean)
+preserves the order of requirements in **each** public scheme.
+A bijection matches class identities and symbolic dictionary types
+to one common telescope before erasure. The
+[ordered bridge](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Ordered.lean)
+extracts these bijections from the existing matrix. `Sized.forward`
+proves that direct and forwarded peer calls get the same inputs.
+`Sized.refs` and `Requirements.refs` build Core references in the
+common order for `Decisions.targets_iff`. Uncurrying recovers the
+original function at the permuted inputs. The
+[regression](../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/OrderTests.lean)
+checks interleaved mixed clauses and rejects identity routing between
+different classes even when their dictionaries have identical types.
+
+[Datatype interpretation](../../../Silmaril/Logic/Lem/Reconstruction/Language/DatatypesMeaning.lean)
 requires injection, coverage, record laws and well-founded descent
 through the supported field positions. Other nominal wrappers need
 their own traversal laws.
@@ -296,15 +310,16 @@ open Silmaril.Logic.Lem.Reconstruction.Language
   applications need the supported type and length profiles.
 * The [ordered clause](lem-recursion.md#ordered-clauses-with-symbolic-lengths-or-class-predicates)
   and [qualified relation](lem-qualified-relations.md) rules use a
-  common parameter and range domain. The structural rules require a
-  common ordered dictionary prefix. Generated auxiliaries additionally
+  common parameter and range domain. The structural rules allow a
+  permutation of the same nominal requirements. Generated auxiliaries additionally
   require ordinary predicates and decomposable premises.
 * A fresh size-indexed replacement needs an unqualified local
   signature. A field template needs an ordinary selector. Conditional
   width restrictions on a lemma need unshadowed calls with
-  determining argument ascriptions. Indexed assertions, unsupported
-  instance bodies and target-restricted transforms have no general
-  rule here. Name restrictions on emitted code remain a lowering check.
+  determining argument ascriptions. Assertions admit written value
+  quantifiers and concrete family calls. `JobTyped.assertion` excludes
+  free type or width parameters and implicit dictionary binders, following
+  [the pinned closure check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2614-L2628). Name restrictions on emitted code remain a lowering check.
 
 These are checks of supplied derivations. There is no completeness
 claim for every combination in the manual, equivalence with the
@@ -317,6 +332,7 @@ cross-selection comparisons require their own evidence.
 ```sh
 lake build --wfail Silmaril.Logic.Lem.Reconstruction.Language.Audit \
   Silmaril.Logic.Lem.Reconstruction.Language.Example.Realization \
+  Silmaril.Logic.Lem.Reconstruction.Language.Groups.OrderTests \
   Silmaril.Logic.Lem.Reconstruction.Language.Groups.Inversion \
   Silmaril.Logic.Lem.Reconstruction.Language.Groups.PolymorphicTests \
   Silmaril.Logic.Lem.Reconstruction.Language.DatatypesTests \

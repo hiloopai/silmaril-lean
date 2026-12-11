@@ -12,6 +12,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.PatternEmit
 public import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Implementation
 public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesThms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Ordered
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Emit
 
 /-! # Lem source families, typing rules and realization obligations
@@ -34,6 +35,7 @@ inductive Evidence where
   | requires (condition : Lean.Name) (detail : String)
   | obligation (statement : Lean.Name) (detail : String)
   | retains (declaration : Lean.Name) (detail : String)
+  | limit (rule : Lean.Name) (detail : String)
   | gap (detail : String)
   deriving Repr, DecidableEq
 
@@ -208,7 +210,10 @@ def value : Surface.ValueDef → Report
       .expansion ``Groups.Recursive.emit ``Groups.Recursive.emit_agrees,
       .law ``Groups.Recursive.Decisions.targets_iff,
       .requires ``Groups.Recursive.Equations "Supply a simultaneous solution with an ordered hit at every input.",
-      .gap "Peers use one parameter telescope and a common ordered dictionary prefix and width domain."]
+      .rule ``Groups.Order, .law ``Groups.Sized.ofOrdered_promised, .law ``Groups.Sized.forward,
+      .expansion ``Groups.Sized.refs ``Groups.Sized.public_refs,
+      .expansion ``Groups.Requirements.refs ``Groups.Requirements.public_refs,
+      .limit ``Groups.Members "Peers share parameters, a width domain and class requirements up to permutation."]
 
 def component : Surface.Component → Report
   | .function => [.rule ``Directives.Linker.Address.value]
@@ -269,14 +274,14 @@ def directive : Surface.Directive → Report
       .gap "Registration alone gives no priority. The indexed winner requires a separate use-site proof."]
 
 def claim (k : Surface.ClaimKind) : Report :=
-  [.rule ``Action.claim, .rule ``JobTyped.claim, .rule ``Closure.written, .rule ``Closure.dictionaries,
+  [.rule ``Action.claim, .rule ``JobTyped.claim, .rule ``Closure.written, .rule ``ClaimParams,
    .rule ``matrix, .law ``Transition.statements,
    .obligation ``Item.statements "Prove the Boolean matrix for every assignment."] ++ match k with
-  | .lemma | .theorem => [.rule ``JobTyped.sized, .law ``Sized.Schema.admits, .law ``Sized.Matches.induced,
+  | .lemma | .theorem => [.rule ``Closure.dictionaries, .rule ``JobTyped.sized, .law ``Sized.Schema.admits, .law ``Sized.Matches.induced,
       .law ``Sized.Matches.targets, .law ``Sized.Mixed.Visits.sites,
       .obligation ``Sized.Schema.Holds "Prove each admissible grounding of an indexed matrix.",
-      .gap "Conditional width restrictions need unshadowed plain calls with determining argument ascriptions."]
-  | .assertion => [.gap "The indexed logical schema excludes assertions."]
+      .limit ``Sized.Call "Conditional width restrictions need unshadowed plain calls with determining argument ascriptions."]
+  | .assertion => [.law ``JobTyped.assertion, .law ``Sized.Schema.no_assertion]
 
 def auxiliaries (r : Surface.Relation) : Report :=
   (if r.witness.isSome then [.rule ``Groups.Relations.Requests.calls, .rule ``Indreln.Source.Adapter.Item.ctor] else []) ++
