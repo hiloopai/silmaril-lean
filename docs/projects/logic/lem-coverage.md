@@ -140,10 +140,15 @@ For both representation examples the pin prints the assertion as `T`
   demand group (`guardbit`). `Solution.graph_iff` retains the original
   domain. `Pick.cyclic_solution_iff` and `Pick.domain` separate uniqueness
   on a singleton carrier from termination.
-  [Qualified groups](lem-mutual-classes.md) can permute a common
-  set of type parameters and class dictionaries between signatures.
-  They still require one body per name and a unique solution for
-  every assignment.
+  [Different public schemes](lem-recursion.md#different-public-type-parameters-in-one-recursive-group)
+  can omit or reorder the local type parameters. By `Family.realizes_iff`
+  the local tables give one public model iff each member's function
+  stays fixed whenever its own type assignment stays fixed. The linked
+  example includes a monomorphic member and a nonunique looping variant.
+  [Signed dictionary groups](lem-mutual-classes.md) can permute a common
+  set of type parameters and class constraints. Both installation rules
+  require one body per name and unique total solutions. Mixed symbolic
+  lengths remain open.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and
@@ -189,7 +194,7 @@ For both representation examples the pin prints the assertion as `T`
   distinct domains. A timeout or failure to infer a type, shape, measure
   or witness leaves the corresponding declarative question open.
 
-[baseline]: https://github.com/hiloopai/silmaril-lean/tree/bb0d995e68f72aa5846f7df052372afe62848dfa
+[baseline]: https://github.com/hiloopai/silmaril-lean/tree/9b0ea35ab153aef06ffe0fa40328c0ed39e43b3e
 [template]: ../../../Silmaril/Logic/Lem/Directives/Linker/Declaration.lean
 [reify]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean
 [demand]: ../../../Silmaril/Logic/Lem/Recursion/Demand/Defs.lean
@@ -923,9 +928,13 @@ recovers opposite factory choices at the same carrier and rejects a
 forged key on an unused initializer. It returns a certificate of
 source typing, lowering and denotation when successful.
 A [monomorphic receiver](lem-classes.md#propagating-a-receiver-domain-into-a-callback)
-can now supply a grouped domain to a bare lambda containing an
+can supply a grouped domain to a bare lambda containing an
 overloaded call. The scoped installation reader certifies such
 inferred definitions in the original factory environment.
+A [later operand](lem-patterns.md#inferring-tuple-grouping-from-a-later-operand)
+of a polymorphic call can determine a local function's domain.
+For a [signed quantifier or comprehension](lem-sugar.md#captured-tuple-types-in-signed-queries),
+an optional reader recovers groupings captured from that job's scope.
 Completeness of key inference, shape rules for other extension forms
 and general agreement with pinned search remain open.
 
@@ -1301,7 +1310,7 @@ example (n : Nat) : ∃ (f : (Fin n → Bool) → Bool) (v : Fin n → Bool), f 
 [scope-replay]: ../../../tests/lem/link.py
 [scope-check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3100-L3149
 [scope-union]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/finite_map.ml#L103-L104
-[scope-ctxt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L226
+[scope-ctxt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L225
 [scope-driver]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L421-L445
 [scope-ast]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml#L207-L213
 [scope-resolved]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L343-L354

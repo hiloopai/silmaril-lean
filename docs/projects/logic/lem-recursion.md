@@ -234,6 +234,70 @@ lake build --wfail "+$T"
 lake env leanchecker --fresh "$T"
 ```
 
+### Different public type parameters in one recursive group
+
+The [pinned checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1830-L1854)
+gives each recursive name one local monotype before applying the
+specifications. Members can export different schemes. With
+`let relay f b = f b` in `lib.lem`, consider this [original group](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Swap/Defs.lean).
+
+```lem
+import Lib
+val ping : forall 'a 'b. bool -> 'a -> 'b -> 'a
+val pong : forall 'b 'a. bool -> 'b -> 'a -> 'a
+val checkbit : bool -> bool
+let rec ping b x y = if b then x else Lib.relay pong (checkbit b) y x
+and pong b y x = if b then x else Lib.relay ping true x y
+and checkbit b = if b then false else checkbit true
+```
+
+At local assignment `(A,B)`, the public assignments are `(A,B)`,
+`(B,A)` and `()`. [`Mutual.Exports`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Defs.lean)
+checks an injective, name-preserving index map and the instantiated
+arrow of each member. Pass it as the optional last argument of
+`Mutual.Origin`. The same `Row`, `written` and `Written.trees` give
+typing and the original operands before any existence proof.
+
+* [`Family.targets_source_iff`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Thms.lean)
+  identifies the source equations with `ClosedTargets` under standard
+  data and lists. `solutions` uses **one** public model at every
+  assignment. `uniform` recovers the earlier relation. For an agreeing
+  demand group, `completes` preserves its least graph and
+  `guarded_source` gives the source equation on its domain.
+* `realizes_iff` and `table_injective` characterize the image and
+  uniqueness of a public model for given local tables. An entire
+  member function must stay unchanged whenever its own assignment
+  stays unchanged. In particular, there is only one `checkbit`.
+  Given unique local solutions, `exists_iff` reduces existence to
+  this condition. `ofInstances` accepts an executable model and
+  proof that it realizes those solutions.
+* The [opt-in rule](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Install.lean)
+  requires unique total interpretations for the runtime and generic
+  imports. [`Swap.reconstructed`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Swap/File.lean)
+  matches both linked files. `Swap.no_shared` rules out the default
+  parameter list for these signatures. Standard declines the group.
+
+[`Swap.of_equations` and `bounded`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Mutual/Family/Swap/Thms.lean)
+use the imported equation and prove success of the displayed group's
+demand evaluator at depth three. Replacing the final `true` by `b`
+leaves two distinct public equation models. `domain` excludes
+`checkbit false` and `ping false`, and `no_implementation` excludes
+unique publication for that reading. Lem emits both variants with
+deferred prover obligations. Equation agreement alone never identifies
+a strict evaluation strategy.
+
+This rule covers ordinary type parameters. A cycle calling back on
+`list 'a` in place of `'a` can fail the pin's occurs check. Mixed
+symbolic lengths need separate profile and source evidence. Even when
+Isabelle emission succeeds, the pin can [decline numeric recursion](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L553-L561)
+for HOL4 and OCaml. Neither case follows from permuting public parameters.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family.Swap.Tests
+lake build --wfail "+$T"
+lake env leanchecker --fresh "$T"
+```
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)
