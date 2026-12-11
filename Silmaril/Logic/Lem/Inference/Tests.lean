@@ -122,7 +122,25 @@ example {n m} (δ : Fin n → Core.Ty m) (ρ : Nat → Core.Ty m) :
 example : (check (n := 1) Fin.elim0 lt (.named ordering (fun _ => 0) (fun _ => .bool))).map
     Core.Term.erase = some (.global ⟨tag, .sym, fun _ => .bool⟩) := by rfl'
 
-example {n k} (f : Fin (k + 2) → Core.Ty n) : Core.nominalArgs .bool f = f := rfl
+-- The larger functions need only agree extensionally at an unspecified
+-- arity. At a concrete arity the whole function reduces, including
+-- under substitution and with unevaluated, distinct arguments.
+example {n k} (f : Fin (k + 2) → Core.Ty n) : Core.nominalArgs .bool f = f :=
+  Core.nominalArgs_eq _ f
+
+private abbrev sumHead : Core.TypeCtor := ⟨["Either"], "either", 2, 0⟩
+private def sumScheme : Core.Scheme := ⟨2, .named sumHead (fun _ => 0) Core.Ty.param⟩
+private def sumValue : Expr ⟨Single sumScheme⟩ 0 := .global .sym
+private def swapped : Core.Ty 2 := .named sumHead (fun _ => 0) (Core.args₂ (.param 1) (.param 0))
+
+example : (check Fin.elim0 sumValue swapped).map Core.Term.erase =
+    some (.global ⟨sumScheme, .sym, Core.args₂ (.param 1) (.param 0)⟩) := by rfl'
+
+private abbrev three : Core.TypeCtor := ⟨["Test"], "three", 3, 0⟩
+
+example {m : Nat} (ρ : Nat → Core.Ty m) :
+    Pattern.decode (n := 0) Fin.elim0 ρ (.con (.named three Fin.elim0) (fun i => .var i.val)) =
+      .named three Fin.elim0 (Fin.cases (ρ 0) (Core.args₂ (ρ 1) (ρ 2))) := rfl
 
 private abbrev sizedHead : Core.TypeCtor := ⟨["Test"], "sized", 1, 1⟩
 

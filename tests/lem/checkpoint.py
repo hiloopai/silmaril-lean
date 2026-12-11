@@ -18,10 +18,18 @@ import tempfile
 from check import HERE, REV, URL, checkout, run
 from coverage import (
     MANUAL_SHA, OPEN_LEMMAS, TARGETS, check_jobs, check_structural, compiled_libraries,
-    driver_environment, inputs, reference,
+    driver_environment, inputs, reference, scalar_bindings,
 )
 
 POLICIES = {"standard": "standard", "mathematical": "logical"}
+EXECUTABLE = {"assert_extra", "bool", "debug"}
+REQUIRED = {
+    "standard": EXECUTABLE,
+    "mathematical": EXECUTABLE | {
+        "basic_classes", "either", "function", "function_extra", "list", "maybe", "maybe_extra",
+        "num", "num_extra", "set_helpers", "show", "sorting", "string", "tuple",
+    },
+}
 
 
 def selection(src, work, jobs):
@@ -30,16 +38,67 @@ def selection(src, work, jobs):
     sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
     pairs = [(p, t) for p in sources for t in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
-        results = pool.map(lambda x: reference(src, *x)[0], pairs)
+        results = pool.map(lambda x: reference(src, *x), pairs)
         refs = dict(zip(pairs, results, strict=True))
     # Positive means checked for at least one selection. Report emitter
     # failures and disagreements between selections independently.
-    omitted = {p: {t: refs[p, t]["phase"] for t in TARGETS} for p, x in sources.items()
-               if x["group"] == "tests" and all(refs[p, t]["phase"] != "checked" for t in TARGETS)}
+    omitted = {p: {t: refs[p, t][0]["phase"] for t in TARGETS} for p, x in sources.items()
+               if x["group"] == "tests" and all(refs[p, t][0]["phase"] != "checked" for t in TARGETS)}
     return {p: x for p, x in sources.items() if p not in omitted}, refs, omitted
 
 
-def ast_hashes(src, paths):
+def selects(decl, target):
+    """Read target selectors in the pinned parser's AST for the two HOL backends."""
+    node, = decl.values()
+    if "value" in decl:
+        value = node["defn"]
+        node, = value.values()
+        # Lem transformations cannot have an explicit set of targets.
+        if "transform" in value:
+            return node["targets"] == "all"
+    elif "directive" in decl:
+        node, = node["decl"].values()
+    if "target" in node:
+        return node["target"] == target
+    ts = node.get("targets", "all")
+    if ts in ("all", "nonExec"):
+        return True
+    if "only" in ts:
+        return target in ts["only"]["ts"]
+    return target not in ts["except"]["ts"]
+
+
+def check_projection(row, ast, target):
+    """Check the named parse's activity and obligation inventory independently of the linker."""
+    path = row["path"]
+    data = row[target]
+    indices = [i for i, decl in enumerate(ast) if selects(decl, target)]
+    actions = sum("modules" in ast[i] for i in indices)
+    if data.get("participation") != dict(active=indices, declarations=len(ast), moduleActions=actions):
+        raise SystemExit(f"selection differs from the projected AST for {path} on {target}")
+
+    def obligations(decls, scope):
+        for d in decls:
+            if not selects(d, target):
+                continue
+            if "moduleDef" in d:
+                mod = d["moduleDef"]
+                yield from obligations(mod["defs"], scope + [mod["name"]])
+            elif "claim" in d:
+                c = d["claim"]
+                yield ("assert" if c["kind"] == "assertion" else c["kind"], scope + [c["name"]])
+            elif "backendModules" in d:
+                for name in d["backendModules"]["names"]:
+                    yield ("backendImport", scope + [name])
+
+    recorded = [(s["kind"], s["scope"] + s["name"]) for s in data["inventory"]
+                if s["kind"] in ("assert", "lemma", "theorem", "backendImport")]
+    stem = Path(path).stem
+    if recorded != list(obligations(ast, [stem[0].upper() + stem[1:]])):
+        raise SystemExit(f"claims or theory imports differ from the projected AST for {path} on {target}")
+
+
+def ast_hashes(src, paths, *, records=None):
     """Compare the entire location-free syntax tree, before target selection."""
     files = [src / p for p in paths]
     cases, *trees = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
@@ -54,6 +113,9 @@ def ast_hashes(src, paths):
         if ast is None:
             hashes[path] = None
         else:
+            if records is not None:
+                for target in TARGETS:
+                    check_projection(records[path], ast, target)
             body = json.dumps(ast, sort_keys=True, separators=(",", ":")).encode()
             hashes[path] = {"sha256": sha256(body).hexdigest(), "declarations": len(ast)}
     return hashes
@@ -78,15 +140,47 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
+def check_manual_import(row, target):
+    """The other selection must have no jobs. A theory import has no source bindings."""
+    sites = {"manual/display7.lem": ("isabelle", "$LIB_DIR/Lem"),
+             "manual/display41.lem": ("hol", "set_relationTheory")}
+    if row["path"] not in sites:
+        return
+    dst, name = sites[row["path"]]
+    data = row[target]
+    expected = [[name]] if dst == target else []
+    if [s["name"] for s in data["inventory"] if s["kind"] == "backendImport"] != expected:
+        raise SystemExit(f"unexpected theory import for {row['path']} on {target}")
+    for mode in POLICIES:
+        result = data[mode]
+        if (result["phase"] != "ok" or result["jobs"] != len(expected)
+                or len(result["installations"]) != len(expected)):
+            raise SystemExit(f"incomplete theory import for {row['path']} on {target}")
+        for site in result["installations"]:
+            # A theory obligation contains just its source coordinates and
+            # metadata. All other publication fields must be empty.
+            allowed = {"file", "line", "scope", "foreign", "metadata"}
+            if (site["file"] != row["path"] or site["line"] != 1 or not site["foreign"]
+                    or site["scope"] != [Path(row["path"]).stem.capitalize()]
+                    or site["metadata"] != ["backend imports"]
+                    or any(v for k, v in site.items() if k not in allowed)):
+                raise SystemExit(f"unexpected theory publication in {row['path']} on {target}")
+
+
 def check_library(row, target):
+    """Preserve the measured full links and allow further gains on either profile."""
     path = row["path"]
+    if row["group"] != "library":
+        return
+    for mode, names in REQUIRED.items():
+        outcome = row[target][mode]
+        if Path(path).stem in names and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
+            raise SystemExit(f"lost {mode} link of {path} on {target}: {status(outcome)}")
     result = row[target]["mathematical"]
     if path in OPEN_LEMMAS:
         check_structural(path, result, target)
-    if path not in ("library/num.lem", "library/set_helpers.lem"):
+    if path not in ("library/num.lem", "library/set_helpers.lem", "library/function_extra.lem"):
         return
-    if result["phase"] != "ok":
-        raise SystemExit(f"failed mathematical {path} link on {target}: {result}")
     sites = [s for s in result["installations"] if s["file"] == path]
     publications = [(s["line"], key) for s in sites if not s["foreign"] for key in s["values"]]
     if path == "library/num.lem":
@@ -95,6 +189,23 @@ def check_library(row, target):
         if (row["ast"]["declarations"] != 1428 or len(assertions) != 367
                 or any(publications.count(site) != 1 for site in expected)):
             raise SystemExit(f"incomplete original Num on {target}")
+    elif path == "library/function_extra.lem":
+        expected = [5, 37] if target == "hol" else [6, 39]
+        foreign = [s["line"] for s in sites if s["foreign"]]
+        assertions = [c for c in result["closedClaims"] if c["file"] == path and c["kind"] == "assert"]
+        opened = [c for c in result["openClaims"] if c["file"] == path]
+        if publications != [(36, "THE")] or foreign != expected or len(assertions) != 12 or len(opened) != 1:
+            raise SystemExit(f"incomplete original Function_extra on {target}")
+        lemma, = opened
+        if (lemma["key"] != ["Function_extra", "THE_spec"] or lemma["kind"] != "lemma"
+                or len(lemma["params"]) != 1 or lemma["line"] != 41):
+            raise SystemExit(f"missing polymorphic THE_spec on {target}")
+        a = "'" + lemma["params"][0]
+        comparator = f"({a} -> {a} -> bool)"
+        if lemma["binders"] != [["#dictionary:13:Basic_classes2:Eq:0", f"({comparator} * ({comparator} * bool))"]]:
+            raise SystemExit(f"incorrect Eq input for THE_spec on {target}")
+        if result.get("theSpecValidated") is not True:
+            raise SystemExit(f"no certificate for the original THE_spec on {target}")
     else:
         foreign = [s["line"] for s in sites if s["foreign"]]
         if publications != [(34, "fold")] or foreign != [37 if target == "hol" else 38]:
@@ -105,6 +216,38 @@ def status(result):
     return {k: result[k] for k in ("phase", "file", "line", "column", "message", "rootJobs") if k in result}
 
 
+def check_list_claims(result, label):
+    """The refuted update law is a closed Nat lemma. Closure alone cannot establish truth."""
+    path = "library/list.lem"
+    closed = [c for c in result["closedClaims"] if c["file"] == path]
+    opened = [c for c in result["openClaims"] if c["file"] == path]
+    lemmas = [(c["key"], c["line"]) for c in closed if c["kind"] == "lemma"]
+    if (Counter(c["kind"] for c in closed) != {"assert": 136, "lemma": 1}
+            or lemmas != [(["List", "list_update_index"], 786)]
+            or Counter(c["kind"] for c in opened) != {"lemma": 37}):
+        raise SystemExit(f"changed List obligations in {label}")
+
+
+def check_primitives(path, data, printed, catalog):
+    """Match the original signatures, then distinguish value sites from printer obligations."""
+    bindings = scalar_bindings(path, data, printed, catalog)
+    if len(bindings) != (34 if path == "library/num.lem" else 3):
+        raise SystemExit(f"incomplete scalar catalogue for {path}")
+    data["scalarBindings"] = bindings
+    for mode in POLICIES:
+        result = data[mode]
+        if result["phase"] != "ok":
+            continue
+        sites = [s for s in result["installations"] if s["file"] == path]
+        scope = [Path(path).stem.capitalize()]
+        for name, signature in bindings.items():
+            values = [(s["line"], s["scope"], s["foreign"]) for s in sites for k in s["values"] if k == name]
+            printers = [(s["scope"], s["foreign"], s["values"]) for s in sites
+                        if s["line"] == signature["representation"]]
+            if values != [(signature["val"], scope, False)] or printers != [(scope, True, [])]:
+                raise SystemExit(f"missing or conflated scalar declaration and printer for {path} {name} ({mode})")
+
+
 def check_success(row, t, mode, by_path):
     path = row["path"]
     result = row[t][mode]
@@ -112,6 +255,8 @@ def check_success(row, t, mode, by_path):
             or any(by_path[p]["ast"] is None for p in row["closure"])):
         raise SystemExit(f"incomplete named link in {path} on {t}")
     check_jobs(row, t, mode, by_path, observe=False)
+    if "library/list.lem" in row["closure"]:
+        check_list_claims(result, f"{path} on {t} with {mode}")
     # Verify the span-based count independently via the qualified definition
     # keys and the reported claim and installation sites. A closure can have
     # hundreds of jobs even when its root has none.
@@ -156,6 +301,7 @@ def summarize(rows, baseline):
             counts["checked"] += ref["phase"] == "checked"
             counts["emitted"] += ref.get("emitted", False)
             check_library(row, t)
+            check_manual_import(row, t)
             for mode, before in POLICIES.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
@@ -189,19 +335,23 @@ def checkpoint(work, remote, jobs, baseline):
     run("make", "bin/lem", cwd=src)
     roots, refs, omitted = selection(src, work, jobs)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
-        "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Library.Tests")
-    ast = ast_hashes(src, roots)
+        "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))
-    rows = list(map(json.loads, output.splitlines()))
+    (owners, catalog), *rows = map(json.loads, output.splitlines())
+    if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
+        raise SystemExit("the protected module names differ from the pinned library")
     if [r["path"] for r in rows] != list(roots):
         raise SystemExit("incomplete named-source replay")
+    ast = ast_hashes(src, roots, records={r["path"]: r for r in rows})
     for row in rows:
         path = row["path"]
         row.update(roots[path], sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])
         for t in TARGETS:
-            row[t]["upstream"] = refs[path, t]
+            row[t]["upstream"], printed = refs[path, t]
+            if path in ("library/num.lem", "library/string.lem"):
+                check_primitives(path, row[t], printed, catalog)
     summary, blockers = summarize(rows, baseline)
     if rev != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril changed during the replay")

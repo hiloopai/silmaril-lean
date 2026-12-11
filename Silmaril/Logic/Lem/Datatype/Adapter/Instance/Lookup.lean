@@ -50,6 +50,10 @@ structure Arguments (c : TypeCtor) {n : Nat} (t : Ty n) where
   args : Fin c.arity → Ty n
   eq : Ty.named c sizes args = t
 
+theorem Arguments.subst_eq {c : TypeCtor} {n} {t : Ty n} (a : Arguments c t) :
+    (Ty.named c a.sizes Ty.param).subst a.args = t := by
+  rw [Ty.subst_named]; exact a.eq
+
 def arguments? (c : TypeCtor) {n} : (t : Ty n) → Option (Arguments c t)
   | .named d ns ts => if e : d = c then by subst d; exact some ⟨ns, ts, rfl⟩ else none
   | _ => none

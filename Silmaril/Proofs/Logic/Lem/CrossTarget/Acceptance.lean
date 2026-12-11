@@ -58,14 +58,15 @@ public theorem qualifications_ok {h : Standard.Linked .hol ss} {i : Standard.Lin
   unfold checkQualifications
   exact all_ok (fun _ ok => dite_eq_left ok) _ m
 
-public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
-    (c : Consistent h i manual) : compare h i manual = .ok ⟨c⟩ := by
-  unfold compare
+private theorem selections_ok {α : Type} {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
+    (c : SelectionChecks h i manual) (test : Unit → Check α) {v} (pass : test () = .ok v) :
+    checkSelections h i manual test = .ok ⟨v, c⟩ := by
+  unfold checkSelections
   dsimp only
   simp only [availability_ok c.availability, dite_eq_left c.names]
   have src := audit_ok c.source
   unfold rows at src
-  rw [src, all_ok (f := checkCoverage h i) (fun _ ok => dite_eq_left ok) _ c.coverage, qualifications_ok _ c.qualified]
+  rw [src, pass, qualifications_ok _ c.qualified]
   have typ := all_ok (fun s => typed_ok s (profile (world h) s.key) (profile (world i) s.key)
     (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)) _ c.typed
   unfold rows at typ
@@ -73,6 +74,18 @@ public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .is
     all_ok (fun j => all_ok (fun k => compatible_ok k (location j) (profile (world h) k) (profile (world i) k))
       (published j)) _ c.installed,
     all_ok (fun j => all_ok (scope_ok j) (jobs i)) _ c.frozen, dite_eq_left c.publicScope]
+  rfl
+
+public theorem compare_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
+    (c : Consistent h i manual) : compare h i manual = .ok ⟨c⟩ := by
+  have pass := all_ok (f := checkCoverage h i) (fun _ ok => dite_eq_left ok) _ c.coverage
+  rw [compare, selections_ok c.toSelectionChecks _ pass]
+  rfl
+
+private theorem inspection_ok {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
+    (c : SelectionChecks h i manual) : inspectCoverage h i manual = .ok ⟨coverageGaps h i, rfl, c⟩ := by
+  let xs : {xs // xs = coverageGaps h i} := ⟨_, rfl⟩
+  rw [inspectCoverage, selections_ok c (fun _ => .ok xs) rfl]
   rfl
 
 public theorem link_ok {full? profile} {d : Linked ss manual}
@@ -96,5 +109,34 @@ public theorem manual_iff {h : Standard.Linked .hol ss} {i : Standard.Linked .is
       c.source.preceded rfl⟩
   · rintro ⟨c, pre⟩
     exact {c with source := {c.source with preceded := fun _ => pre}}
+
+variable (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
+
+public theorem inspectCoverage_iff (manual : Bool) :
+    (inspectCoverage h i manual).isOk ↔ SelectionChecks h i manual := by
+  constructor
+  · intro ok
+    cases a : inspectCoverage h i manual with
+    | error e => rw [a] at ok; cases ok
+    | ok x => exact x.property.2
+  · intro ok
+    rw [inspection_ok ok]
+    rfl
+
+private theorem coverage_eq_nil :
+    coverageGaps h i = [] ↔ ∀ p ∈ declarations h.source.inputs, covered h i p := by
+  simp [coverageGaps, List.filter_eq_nil_iff]
+
+public theorem coverage_gap {path l node}
+    (mem : (path, ⟨l, node⟩) ∈ coverageGaps h i) :
+    active .hol node = false ∧ active .isabelle node = false := by
+  have no := (List.mem_filter.mp mem).2
+  unfold covered at no
+  split at no <;> simp_all [active, Directives.valueSelected]
+
+public theorem inspection_strict (manual : Bool) :
+    (compare h i manual).isOk ↔ (inspectCoverage h i manual).isOk ∧ coverageGaps h i = [] := by
+  rw [check_iff compare_ok, inspectCoverage_iff, coverage_eq_nil]
+  exact ⟨fun x => ⟨x.toSelectionChecks, x.coverage⟩, fun y => ⟨y.1, y.2⟩⟩
 
 end Silmaril.Logic.Lem.CrossTarget.Proofs

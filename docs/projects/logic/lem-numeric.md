@@ -427,6 +427,54 @@ An opaque nominal whose carrier changes when its argument is
 translated needs a richer representation than the current equality
 at foreign heads.
 
+### Equations and assertions on unrestricted target inputs
+
+To preserve truth in both directions, opt into
+[`Vector.Church.normalize`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Canonical/Defs.lean).
+This is a typed Core function. For a vector it projects each element,
+normalizes it and packs the positions in order. For an arrow it wraps
+the function, normalizing its input before application and its result
+afterwards. For products and lists it uses the existing Core projections,
+pairing and list fold. It leaves ordinary parameters, bits and opaque
+nominal values alone.
+
+For a readable type, [`eval_normalize`](../../../Silmaril/Logic/Lem/Numeric/Vector/Church/Canonical/Thms.lean)
+proves that the function computes `put (read y)` on **any** target
+value `y`. Reading undoes putting, so the function is idempotent and
+fixes every encoded input. It can change the behavior of a function
+on noncanonical arguments.
+
+- `Inline.canonical` applies the substituted assertion to normalized
+  inputs. `Inline.canonical_hol4_iff` and `canonical_isabelle_iff`
+  equate unrestricted truth in the induced prover models with source
+  truth. They require readable context types, faithful data and list
+  operations and a related replacement for each referenced instance.
+  The width-zero counterexample above becomes true with this translation.
+- [`Scheme.canonicalCode`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Canonical.lean)
+  normalizes a compiled member at its entire type. `nativeCode_canonical`
+  proves that native readback is unchanged. `canonical_hol4_iff` and
+  `canonical_isabelle_iff` characterize equality of the two readbacks
+  by target equations for **all** admitted assignments, even at
+  higher-order types. Use `onCode_eq` to identify either side with
+  a symbolic body when the parent supplies its imported instances.
+- `Scheme.eliminateCanonical` combines substitution and normalization
+  for an initial numeric body. `eliminateCanonical_free` excludes bit
+  and vector heads. `eliminateCanonical_hol4_iff` and
+  `eliminateCanonical_isabelle_iff` compare two such bodies directly
+  by their positional denotations. A readable interface and the
+  ordinary data and list inclusions suffice. `Elaboration.World.initial`
+  supplies both inclusions. Normalization introduces no additional
+  global declarations.
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/EliminationTests.lean)
+connect the normalized function with the parsed matrix export. They
+compare passing a vector and passing its full slice to an arbitrary
+predicate, at every width. They also test a list of pairs containing
+nested vectors on a noncanonical input. Building a selector for each
+position can require quadratic syntax in the width. The type parameters
+remain abstract at each member, and the carrier obligation for opaque
+nominals still applies.
+
 ### Replaying vector equations in HOL4 and Isabelle
 
 Run the [optional replay](../../../tests/lem/numeric_vectors/replay.py)
@@ -447,14 +495,17 @@ application, variable position and binder type. The first ground atom
 represents the element parameter. The test printer accepts just this
 fragment and prints the atom as a schematic type variable.
 
-Each prover checks 16 equations with no hypotheses or oracles. Four
+Each prover checks 18 equations with no hypotheses or oracles. Four
 matrix instances compare the row and flat functions and select the
 specified element of a canonical input. Four slices cover zero width,
 the right endpoint, the full vector and a proper interior. Two checks
 prepend to an empty and a nonempty vector. Two more pass empty
 and interior slices to a higher-order argument after whole-term
-substitution. Changing the expected
-coordinate from 4 to 3 must make both provers reject the equation.
+substitution. The last two check normalized consumers on unrestricted
+inputs at widths zero and two. The kernel identifies the generated
+consumer with its pure lambda implementation at arbitrary width.
+Both provers must reject bypassing normalization at width zero and
+changing the expected matrix coordinate from 4 to 3.
 These finite runs check the selector implementation. They leave the
 test printer and the upstream Lem printers outside the Lean proof.
 
@@ -671,8 +722,12 @@ equality client observes both outcomes. With the complete, unmodified
 family and 33 closed claims on each target. This check never runs
 the mathematical comparisons.
 
-The reference accepts `test28` with Pervasives_extra. Its two
-unannotated segments have no unique split. The symbolic checker
+With Pervasives_extra, the reference accepts `test28` and
+`-ident -print_env` reports the signature
+`forall ''a ''b 'a. (vector 'a (''b + ''a)) -> nat`.
+It warns that it could not compile the pattern and that both
+binders are unused. The input width alone does not determine
+these two lengths. The symbolic checker
 requires a width for at least one of them. Both `test29` and
 `test31` fail in the reference because [the active lexer][lexbits]
 makes a binary token a numeral and there is no vector numeral
@@ -785,6 +840,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.Matrix
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Adapter.Standard.Tests
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Pattern.Tests +Silmaril.Logic.Lem.Numeric.Shallow.EliminationTests
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Vector.Church.Whole
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Shallow.EliminationTests
 python3 -B tests/lem/numeric.py
 ```
 

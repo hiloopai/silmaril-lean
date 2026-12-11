@@ -74,6 +74,7 @@ def names : Operation → Namespace
   | .listBits | .left | .right => padNames
   | .read | .readList => visible true
   | .write | .writeList => writeNames true
+  | .unaryOp | .binaryOp => opNames
   | _ => visible false
 
 def lower (b : Recursion.Source.Binding) := (d.parent s t).check b d.ty false d.names

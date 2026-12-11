@@ -13,11 +13,17 @@ namespace Silmaril.Logic.Lem.Core
 variable {F G H : Fragment} {n d : Nat} {Γ : Ctx n d} {a b : Ty n} {l : Linked F n d}
 
 @[simp] theorem Ty.subst_id (a : Ty n) : a.subst Ty.param = a := by
-  induction a <;> simp only [Ty.subst, *]
+  induction a <;> simp only [Ty.subst, mappedArgs_eq, *]
 
 theorem Ty.subst_comp {m k : Nat} (a : Ty m) (σ : Fin m → Ty n) (τ : Fin n → Ty k) :
     (a.subst σ).subst τ = a.subst (fun i => (σ i).subst τ) := by
-  induction a <;> simp only [Ty.subst, *]
+  induction a <;> simp only [Ty.subst, mappedArgs_eq, *]
+
+/-- Substitution acts pointwise, even when the index is abstract. -/
+theorem Ty.subst_named {m : Nat} (c : TypeCtor) (ν : Fin c.numArity → Nat)
+    (args : Fin c.arity → Ty m) (σ : Fin m → Ty n) :
+    (Ty.named c ν args).subst σ = Ty.named c ν (fun i => (args i).subst σ) := by
+  rw [Ty.subst, mappedArgs_eq]
 
 /-- Every slot counts, including parameters ignored by an implementation. -/
 theorem Ty.named_eq_iff (c : TypeCtor) (xs ys : Fin c.numArity → Nat)

@@ -22,7 +22,7 @@ theorem selection (x : Term F Γ b.self) (j : b.Slot) :
 @[simp] theorem project_build (xs : Curried.Args δ b.arg) (j : b.Slot) :
     b.project δ (b.build δ xs) j = xs j := by
   unfold project build
-  rw [(b.law.match_iff _ _ _ _ _ _).mp rfl |>.2, cast_cast, cast_eq]
+  rw [cast_cast, cast_eq, (b.law.match_iff _ _ _ _ _ _).mp rfl |>.2, cast_cast, cast_eq]
 
 theorem extensional (single : ∀ c, c = b.tag) (x y : Val δ b.self)
     (e : ∀ j, b.project δ x j = b.project δ y j) : x = y :=
@@ -68,8 +68,7 @@ theorem selection (x : Term F Γ b.self) (j : b.Slot) :
   b.focus.selection f δ ρ x j
 
 @[simp] theorem project_build (xs : Curried.Args δ b.arg) (j : b.Slot) :
-    b.project δ (b.build δ xs) j = xs j := by
-  simp only [project, build, Group.Realizes.select_make, cast_cast, cast_eq]
+    b.project δ (b.build δ xs) j = xs j := b.focus.project_build δ xs j
 
 theorem extensional (single : ∀ c, c = b.tag) (x y : Val δ b.self)
     (e : ∀ j, b.project δ x j = b.project δ y j) : x = y :=

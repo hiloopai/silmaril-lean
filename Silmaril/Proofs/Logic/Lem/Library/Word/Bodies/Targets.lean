@@ -24,6 +24,17 @@ theorem meaning : (d.parent s t).eval (d.term s t) = d.reference s := by
     obtain ⟨x,rfl⟩ := (iso s).surjective u
     dsimp only [reference]; rw [Equiv.symm_apply_apply]
     exact toList_eq s t x n
+  case unaryOp =>
+    funext f u
+    obtain ⟨x,rfl⟩ := (iso s).surjective u
+    dsimp only [reference]; rw [Equiv.symm_apply_apply]
+    exact unary_eq s t f x
+  case binaryOp =>
+    funext f u v
+    obtain ⟨x,rfl⟩ := (iso s).surjective u
+    obtain ⟨y,rfl⟩ := (iso s).surjective v
+    dsimp only [reference]; rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
+    exact binary_eq s t f x y
   case resize =>
     funext v u
     obtain ⟨x,rfl⟩ := (iso s).surjective u

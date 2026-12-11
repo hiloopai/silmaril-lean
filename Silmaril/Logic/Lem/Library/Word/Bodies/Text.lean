@@ -235,6 +235,36 @@ def naturalNumerals := lem_files% ["num.lem" =>
   let fromNumeral n = naturalFromNumeral n
 end"]
 
+def maxByLessEqual := lem_files% ["basic_classes.lem" =>
+"val maxByLessEqual : forall 'a. ('a -> 'a -> bool) -> 'a -> 'a -> 'a
+let ~{isabelle} maxByLessEqual le x y = if (le y x) then x else y
+let inline {isabelle} maxByLessEqual le x y = if (le y x) then x else y"]
+
+def defaultMax := lem_files% ["basic_classes.lem" =>
+"val defaultMax : forall 'a. Ord 'a => 'a -> 'a -> 'a
+let inline defaultMax = maxByLessEqual (<=)"]
+
+def natMax := lem_files% ["num.lem" =>
+"val natMax : nat -> nat -> nat
+let inline natMax = defaultMax"]
+
+def bitSeqArithUnaryOp := lem_files% ["word.lem" =>
+"val bitSeqArithUnaryOp : (integer -> integer) -> bitSequence -> bitSequence
+let bitSeqArithUnaryOp uop bs =
+  let (BitSeq len _ _) = bs in
+  bitSeqFromInteger len (uop (integerFromBitSeq bs))"]
+
+def bitSeqArithBinOp := lem_files% ["word.lem" =>
+"val bitSeqArithBinOp : (integer -> integer -> integer) -> bitSequence -> bitSequence -> bitSequence
+let bitSeqArithBinOp binop bs1 bs2 =
+  let (BitSeq len1 _ _) = bs1 in
+  let (BitSeq len2 _ _) = bs2 in
+  let len = match (len1, len2) with\x20
+    | (Just l1, Just l2) -> Just (max l1 l2)
+    | _ -> Nothing
+  end in
+  bitSeqFromInteger len (binop (integerFromBitSeq bs1) (integerFromBitSeq bs2))"]
+
 def original {ss : Sources} (_ : Parsed ss) := ss
 
 def excerpts := [original reverseAppend,
@@ -273,6 +303,11 @@ def excerpts := [original reverseAppend,
   original boolListFrombitSeq,
   original bitSeqShiftLeft,
   original bitSeqLogicalShiftRight,
+  original maxByLessEqual,
+  original defaultMax,
+  original natMax,
+  original bitSeqArithUnaryOp,
+  original bitSeqArithBinOp,
   original naturalNumerals].flatten
 
 end Silmaril.Logic.Lem.Library.Word.Bodies.Text

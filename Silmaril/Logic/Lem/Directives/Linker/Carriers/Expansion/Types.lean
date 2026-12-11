@@ -38,7 +38,7 @@ def Agrees (r : Table) (D : TypeModel) : Prop :=
 /-- Rewriting commutes with polymorphic instantiation. -/
 theorem type_subst (r : Table) (a : Ty m) (σ : Fin m → Ty n) :
     type r (a.subst σ) = (type r a).subst (fun i => type r (σ i)) := by
-  induction a <;> simp only [type, Ty.subst, Ty.subst_comp, *]
+  induction a <;> simp only [type, Ty.subst, mappedArgs_eq, Ty.subst_comp, *]
 
 theorem denote {r : Table} (ok : Agrees r D) (a : Ty n) : EqualAt D (type r a) a := by
   unfold Agrees at ok

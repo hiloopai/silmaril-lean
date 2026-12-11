@@ -50,6 +50,14 @@ example (t) : (iso shapes).symm (shr shapes t (iso shapes ⟨some 4,true,[]⟩) 
     ⟨some 4,false,[true,true,true]⟩ := by
   rw [shr_eq, Equiv.symm_apply_apply]; rfl
 
+/-- Right width five wins over left width three. Reversing the arguments
+or taking the smaller width would give a different signed value. -/
+example (t) :
+    readSeq shapes t (binary shapes t (· - ·)
+      (iso shapes ⟨some 3,true,[]⟩) (iso shapes ⟨some 5,false,[true,true,true]⟩)) = -8 := by
+  rw [binary_finite shapes t (· - ·) _ _ (n := 3) (m := 5) rfl rfl (by decide)]
+  decide +kernel
+
 /-- The signed list reader is accepted for every HOL4 vocabulary. -/
 example (V : HOL4.FromLem.Family.Vocabulary 0) :
     let d := Operation.readList

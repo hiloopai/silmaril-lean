@@ -26,10 +26,10 @@ private theorem map_rebuild (f : α → β) (pair : ∀ a b, f (p a b) = q (f a)
 
 theorem lower_subst (a : Core.Ty n) (σ : Fin n → Core.Ty m) :
     lower (a.subst σ) = (lower a).subst (fun i => lower (σ i)) := by
-  induction a <;> simp only [lower, Core.Ty.subst, *]
+  induction a <;> simp only [lower, Core.Ty.subst, Core.mappedArgs_eq, *]
   case named c ws ts ih =>
     symm
-    apply map_rebuild <;> intros <;> rfl
+    apply map_rebuild <;> intros <;> simp only [Core.Ty.subst, Core.mappedArgs_eq]
 
 theorem symbolic_subst (a : Numeric.Ty n k) (τ : Fin n → Numeric.Ty m l) (σ : Fin k → Core.NumExpr l) :
     Symbolic.lower (a.subst τ σ) = (Symbolic.lower a).subst (fun i => Symbolic.lower (τ i)) σ := by

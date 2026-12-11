@@ -60,7 +60,7 @@ private theorem subst_decode {m k : Nat} (a : TypeExpr 0) (ρ : Nat → Ty m)
   | con h ts ih =>
     cases h with
     | param i => exact i.elim0
-    | _ => simp only [decode, Inference.Pattern.applyHead, Ty.subst, nominalArgs_eq, ih]
+    | _ => simp only [decode, Inference.Pattern.applyHead, Ty.subst, nominalArgs_eq, mappedArgs_eq, ih]
 
 theorem specialize {t : Table w ns 0 rows} {extra : Equations 0}
     (s : Solution t extra) (a : TypeExpr 0)

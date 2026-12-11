@@ -21,6 +21,11 @@ theorem readable (T : TypeModel) (δ : TyEnv n) (a : Core.Ty n) (h : Stable a) :
     (relation T T δ a).readable :=
   Proofs.readable T δ a h
 
+/-- A scheme-preserving map does not introduce any bit or vector heads. -/
+theorem SlotFree.map {Γ : Ctx n d} {a : Core.Ty n} {t : Term F Γ a}
+    (clean : SlotFree t) (g : Hom F G) : SlotFree (t.map g) :=
+  Proofs.map_free t g clean
+
 theorem vectors_clean : vectors.Clean := Proofs.vectors_clean
 
 theorem data_clean : data.Clean := Proofs.data_clean
@@ -28,7 +33,7 @@ theorem data_clean : data.Clean := Proofs.data_clean
 theorem Inline.Clean.withVectors (h : f.Clean) : Inline.Clean f.withVectors := by
   rintro n ⟨s, c | c, ts⟩
   · exact h ⟨s, c, ts⟩
-  · exact Proofs.map_free _ fromPure (vectors_clean ⟨s, c, ts⟩)
+  · exact (vectors_clean ⟨s, c, ts⟩).map fromPure
 
 theorem Inline.onTerm_free {Γ Δ : Ctx n d} (h : Aligned Γ Δ) {a : Core.Ty n} (t : Term F Γ a)
     (code : Inline.On G (Lem.ToHOL.refs t)) (clean : ∀ r hr, SlotFree (code r hr)) :
