@@ -178,9 +178,26 @@ proof -
   then show ?thesis by (simp add: foldl_conv_foldr insert_sort_by_eq_foldr)
 qed
 
+lemma lookup_equation: "lookupBy (=) k xs = map_of xs k"
+  unfolding lookupBy_def by (induction xs) (auto split: prod.splits)
+
+lemma permutation_equation: "isPermutationBy (=) xs ys \<longleftrightarrow> xs <~~> ys"
+proof (induction xs arbitrary: ys)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons x xs)
+  have eq: "(=) x = (\<lambda>y. y = x)" by auto
+  show ?case by (cases "delete_first (\<lambda>e. e = x) ys")
+    (simp_all only: isPermutationBy.simps perm_eval eq Cons.IH option.case)
+qed
+
+lemma sort_equation: "sort_by cmp xs = insert_sort_by cmp xs"
+  by (simp add: sort_by_def)
+
 ML_val \<open>
   val laws = @{thms trace_iff loop_outside index_meaning index_outside dest
-                    insertion insertion_sorted update_index}
+                    insertion insertion_sorted update_index lookup_equation permutation_equation sort_equation}
   fun check th = null (Thm.hyps_of th) andalso null (Thm.extra_shyps th) andalso
     null (Thm.tpairs_of th) andalso Thm.nprems_of th = 0
   val _ = if forall check laws andalso null (Thm_Deps.all_oracles laws) then ()

@@ -117,6 +117,15 @@ left and right insertion folds agree under totality, antisymmetry
 and transitivity. The three negations use natural numbers with
 successor, the empty relation and the universal relation respectively.
 
+The remaining selected function printers have direct native laws.
+Both kernels prove that the generated permutation test with structural
+equality is equivalent to native permutation. Isabelle proves that
+`lookupBy (=)` is `map_of` and `sort_by` is `insert_sort_by`.
+HOL4 proves equality of `QSORT` and the generated `INSERT_SORT`
+under totality, transitivity and antisymmetry, by permutation and
+uniqueness of sorted output. Together the emitted and direct
+equations cover 34 HOL4 and 39 Isabelle sites.
+
 These proofs concern the native theories. A compiler-generated
 equation which already uses a printer on both sides can reduce to
 reflexivity. The equation alone gives no independent identification

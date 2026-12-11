@@ -110,4 +110,27 @@ val update_index = checked "update_index" (prove (
 val index_cases = BETA_RULE (Q.SPEC
   `\n. list_index (u:'a list) n = list_index v n` arithmeticTheory.FORALL_NUM);
 
+val deletion = checked "deletion" (prove (
+  ``!xs x. case list_delete_first ($= x) xs of
+    NONE => ~MEM x xs | SOME ys => PERM (x::ys) xs``,
+  Induct >> rw [list_delete_first_def] >>
+  first_x_assum (qspec_then `x` mp_tac) >>
+  Cases_on `list_delete_first ($= x) xs` >> simp [] >>
+  metis_tac [PERM_SWAP_AT_FRONT, PERM_TRANS, PERM_CONS_IFF, PERM_REFL]));
+val permutation_equation = checked "permutation_equation" (prove (
+  ``!xs ys. PERM_BY (=) xs ys = PERM xs ys``,
+  Induct >- (Cases >> simp [PERM_BY_def]) >> rpt gen_tac >> simp [PERM_BY_def] >>
+  mp_tac (Q.SPECL [`ys`, `h`] deletion) >>
+  Cases_on `list_delete_first ($= h) ys` >> simp [] >>
+  strip_tac >- metis_tac [PERM_MEM_EQ, MEM] >>
+  metis_tac [PERM_CONS_IFF, PERM_TRANS, PERM_SYM]));
+
+val sort_equation = checked "sort_equation" (prove (
+  ``!p xs. total p /\ transitive p /\ antisymmetric p ==> QSORT p xs = INSERT_SORT p xs``,
+  rpt strip_tac >> irule (Q.SPEC `p` SORTED_PERM_EQ) >>
+  simp [INSERT_SORT_def, fold_sorted, QSORT_SORTED] >>
+  mp_tac (Q.SPECL [`xs`, `[]`, `p`] fold_perm) >> simp [] >>
+  strip_tac >> conj_tac >- metis_tac [QSORT_PERM, PERM_TRANS, PERM_SYM] >>
+  qexists_tac `p` >> simp [fold_sorted, QSORT_SORTED]));
+
 val _ = export_theory();
