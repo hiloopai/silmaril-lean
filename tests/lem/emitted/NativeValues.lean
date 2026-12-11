@@ -1,8 +1,8 @@
 module
 
-import NativeFields
-import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.Thms
-import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Thms
+public import NativeFields
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.Thms
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -27,7 +27,7 @@ namespace Boolean
 private theorem values : booleans.map ((table isa).truth? (@Library.Boolean.model D)) =
     List.replicate 22 (some true) := by lem_rfl
 
-theorem checked_claim (hit : xs ∈ booleans) (accepted : ((reader d).observe? q xs).isSome) : q.Holds :=
+public theorem checked_claim (hit : xs ∈ booleans) (accepted : ((reader d).observe? q xs).isSome) : q.Holds :=
   (reader d).holds_of_batch q hit accepted values
 
 end Boolean
@@ -47,7 +47,7 @@ private theorem values : ordering.map ((table isa).truth? (model e)) = List.repl
   simp only [results, e.apply_symm_apply]
   rfl
 
-theorem checked_claim (L : Inputs d.development.world)
+public theorem checked_claim (L : Inputs d.development.world)
     (hit : xs ∈ ordering) (accepted : ((reader d L).observe? q xs).isSome) : q.Holds :=
   (reader d L).holds_of_batch q hit accepted (values L.view)
 
@@ -78,7 +78,7 @@ private theorem values : options.map ((table isa).truth? (model e)) = List.repli
   simp only [results, e.apply_symm_apply, Function.comp_def]
   rfl
 
-theorem checked_claim (L : Inputs d.development.world)
+public theorem checked_claim (L : Inputs d.development.world)
     (hit : xs ∈ options) (accepted : ((reader d L).observe? q xs).isSome) : q.Holds :=
   (reader d L).holds_of_batch q hit accepted (values L.view)
 

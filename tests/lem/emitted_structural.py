@@ -1,9 +1,11 @@
 """Read the assertions of the complete Maybe dependency chain from the two kernels."""
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
 import re
+import shutil
 
 from check import HERE, run
 from structural_native import emit
@@ -64,7 +66,10 @@ end NativeFields
     lean = ["lake", "env", "lean", "-DwarningAsError=true"]
     run(*lean, f"--root={out}", "-o", path.with_suffix(".olean"), path)
     search = os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))
-    run(*lean, TEMPLATES / "NativeValues.lean", env=dict(os.environ, LEAN_PATH=search))
+    values = out / "NativeValues.lean"
+    shutil.copyfile(TEMPLATES / values.name, values)
+    run(*lean, f"--root={out}", "-o", values.with_suffix(".olean"), values,
+        env=dict(os.environ, LEAN_PATH=search))
     print(f"{target} kernel checked 54 native values and their transfer on successful expression comparison", flush=True)
 
 
@@ -106,11 +111,36 @@ run_elab do
     print(f"{target} kernel checked every Boolean readback against the complete pinned Bool module", flush=True)
 
 
-def check(src, work, hol, isa, kernel, replace_once):
+def kernel_maybe(src, work, native, jobs):
+    """Share the checked parses and the schema proofs between both target readbacks."""
+    from shallow import maybe
+
+    source = work / "source"
+    source.mkdir()
+    maybe.generate(source, src / "library")
+    maybe.replay(source, jobs)
+
+    def discharge(out):
+        search = os.pathsep.join(filter(None, [str(out), str(source), os.getenv("LEAN_PATH")]))
+        for name in ("Compared", "Discharged"):
+            print("Checking", out.name, name, flush=True)
+            path = out / (name + ".lean")
+            shutil.copyfile(TEMPLATES / path.name, path)
+            run("lake", "env", "lean", "-s", "524288", "-DwarningAsError=true", "-DautoImplicit=false",
+                f"--root={out}", "-o", path.with_suffix(".olean"), path,
+                env=dict(os.environ, LEAN_PATH=search))
+        print(out.name, "kernel checked 54 expression comparisons and all 58 source obligations", flush=True)
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        list(pool.map(discharge, native))
+
+
+def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1):
     if kernel:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Replay")
     env = dict(os.environ)
     env["LEAN_PATH"] = os.pathsep.join(filter(None, [str(work), env.get("LEAN_PATH")]))
+    native = []
     for target, flag, enabled in [("hol", "-hol", hol), ("isabelle", "-isa", isa)]:
         if not enabled:
             continue
@@ -125,5 +155,8 @@ def check(src, work, hol, isa, kernel, replace_once):
                      target, src, path, env=env, text=True)
         print(result.strip(), flush=True)
         kernel_values(out, target, rows)
+        native.append(out)
         if kernel:
             kernel_bool(src, out, target, rows[:22])
+    if whole:
+        kernel_maybe(src, work, native, jobs)
