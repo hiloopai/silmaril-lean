@@ -3,6 +3,8 @@ module
 import Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Read
 import Silmaril.Logic.Lem.CrossTarget.Scheduled.Defs
 import Silmaril.Logic.Lem.Library.Collections.Client.SetPatterns
+import Silmaril.Logic.Lem.Reconstruction.Whole.Standard
+import Silmaril.Logic.Lem.Library.Standard.Thms
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Shallow.Notation
@@ -79,6 +81,27 @@ private def bytesDev := strings.standard t (by rcases on with rfl | rfl <;> lem_
 private theorem bytes_ok : report (bytesDev t on) = [(["String"], true, true)] := by
   rcases on with rfl | rfl <;> lem_rfl
 
+-- Cover the saved wrappers, the written empty literal and every
+-- other job, in addition to checking the registration in isolation.
+open Reconstruction.Whole in
+private theorem string_jobs :
+    (reportLinked (bytesDev t on)).map JobResult.accepted = [true,true,true,true,true,true,true] := by
+  rcases on with rfl | rfl <;> lem_rfl
+
+open Reconstruction.Whole in
+private theorem string_link : (readLinked? (bytesDev t on)).isSome := by
+  rw [← reportLinked_all (bytesDev t on)]
+  exact (List.all_map (f := JobResult.accepted) (p := id)).symm.trans
+    (congrArg (fun bs => bs.all id) (string_jobs t on))
+
+private theorem conversions (op : Library.Scalar.External)
+    (h : op = .toCharList ∨ op = .toString) :
+    let d := bytesDev t on
+    (Library.Adapter.Symbol.scalar op).Realized d.prepared.types d.development.world.frame := by
+  let d := bytesDev t on
+  let check := Library.Adapter.verifySymbol? d.prepared (.refl _) d.development (.scalar op)
+  exact (check.get (by rcases on with rfl | rfl <;> rcases h with rfl | rfl <;> lem_rfl)).down
+
 private theorem sets_ok : report (Collections.Client.SetPatterns.linked t on) = [(["Set"], true, true)] := by
   rcases on with rfl | rfl <;> lem_rfl
 
@@ -88,7 +111,7 @@ private theorem recovered :
 
 run_elab do
   for n in [``reader, ``Registered.meaning, ``Header.bindings, ``Cases.Inverse.matches_empty, ``Cases.Inverse.matches_more,
-      ``Cases.Inverse.miss, ``bytes_exhaustive, ``recovered] do
+      ``Cases.Inverse.miss, ``bytes_exhaustive, ``recovered, ``string_link, ``conversions] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {n}"

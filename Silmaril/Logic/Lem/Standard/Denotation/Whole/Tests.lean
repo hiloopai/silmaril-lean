@@ -25,8 +25,7 @@ private def more := lem_files% [
 val THE : forall 'a. ('a -> bool) -> maybe 'a"]
 
 private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
--- The scalar comparator crosses a type transport. Exercise the
--- executable reader after a datatype, then prove the syntax below.
+-- Check the incoming scalar slot after a datatype installation.
 private def arith := base.append (lem_files% ["num.lem" =>
   "import Maybe
 val natAdd : nat -> nat -> nat
@@ -40,7 +39,7 @@ private def readArithmetic (isa : Bool) : Bool :=
   let full := reader.union r.install
   (r.files? link.development.files rfl rfl).isNone && (full.files? link.development.files rfl rfl).isSome
 
-#guard readArithmetic true && readArithmetic false
+private theorem read_after_datatype (isa : Bool) : readArithmetic isa := by cases isa <;> lem_rfl
 
 -- The same source-tagged subtree and ordered dictionaries must work
 -- in every candidate, including after the subsequent inline replacement.
@@ -372,7 +371,7 @@ run_elab do
       ``fresh_at, ``pinned_at, ``opaque_value, ``named_datatype, ``pinned_datatype,
       ``description_covered, ``description_valid, ``description_at, ``wrapper_covered, ``wrapper_valid,
       ``unionReader, ``specificationReader, ``readsTHE, ``qualified_iff, ``qualifiedReader,
-      ``specifications_not_qualified, ``valueReader, ``readsProbe, ``qualifiedProbe, ``qualifiedWith_iff, ``pairedProbe,
+      ``specifications_not_qualified, ``valueReader, ``read_after_datatype, ``readsProbe, ``qualifiedProbe, ``qualifiedWith_iff, ``pairedProbe,
       ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
       ``exactSource, ``justified, ``pinFails, ``hol4Case, ``isabelleCase] do
     for ax in ← Lean.collectAxioms name do

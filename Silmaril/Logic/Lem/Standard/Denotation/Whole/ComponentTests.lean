@@ -29,8 +29,8 @@ private def part (isa rhs : Bool) : Component (prepared isa).rules (dual isa) (p
 private def link (isa rhs : Bool) := numbers.link _ _ ((prepared isa).adapter _ (part isa rhs))
   (by cases isa <;> cases rhs <;> lem_rfl)
 
--- Both components supply identical reference operations. The scalar
--- comparator crosses a carrier transport, so run it in execution.
+-- Both components supply identical reference operations. Only the
+-- installed component can match the saved syntax.
 private def accepted (isa installed selected : Bool) : Bool :=
   let b := (link isa installed).development
   let p := prepared isa
@@ -38,8 +38,8 @@ private def accepted (isa installed selected : Bool) : Bool :=
   let r := ((Reconstruction.Whole.Reader.ordinary _).atTypes p.types).union check.install
   (r.files? b.files rfl rfl).isSome
 
-#guard [true, false].all fun isa => [true, false].all fun side =>
-  accepted isa side side && !(accepted isa side (!side))
+private theorem readsInstalled (isa side selected : Bool) : accepted isa side selected = (side == selected) := by
+  cases isa <;> cases side <;> cases selected <;> lem_rfl
 
 noncomputable section
 
@@ -93,22 +93,9 @@ private theorem readsInput (isa rhs : Bool) (P : Development.InstallPolicy) C
     _ (site isa rhs).property (wrapper isa rhs) rfl C N
   exact ⟨_, h⟩
 
-private theorem separated {D E : TypeModel} (h : D = E) {a r : Rules} {sc} (i : Component a r D)
-    (x : (a.basis E).frag.Const sc) :
-    letI := E
-    let w := World.start (r.union r rfl) D
-    let f (j : Component r (r.union r rfl) D) := (includeThrough (w.includes rfl h) (h ▸ (i.trans j).primitives)).hom sc x
-    f (.left rfl) ≠ f (.right rfl) := by
-  cases h
-  dsimp only
-  intro eq
-  cases Sum.inr.inj eq
-
 private theorem distinct (isa : Bool) : original isa false ≠ original isa true := by
-  let p := prepared isa
-  let _ := Library.Scalar.types p.types
-  exact separated p.scalars.eq_types.symm (p.scalarPart p.expressionPart)
-    ((Library.Adapter.ownBasis (target isa) p.types).hom _ (catalogueSlot op))
+  intro h
+  cases Sum.inr.inj h
 
 private theorem distinctHere (isa rhs : Bool) (a : Site (num isa rhs).world) (ha : a ∈ sites (num isa rhs).files) :
     inputs isa rhs rhs a _ (catalogueSlot op) ≠ inputs isa rhs (!rhs) a _ (catalogueSlot op) := by
@@ -206,7 +193,7 @@ end
 
 run_elab do
   for name in [``libraryHereWith_along, ``libraryHereWith_basis, ``Wrapper.slot_iff, ``Wrapper.linked,
-      ``readWrapper?, ``specificationReaderWith, ``readsInput, ``wrongCopy, ``layered,
+      ``readWrapper?, ``specificationReaderWith, ``readsInstalled, ``readsInput, ``wrongCopy, ``layered,
       ``ok, ``wholeLink, ``uniqueDescription, ``realized] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

@@ -1654,8 +1654,14 @@ see [`Strings.Source.case_eq` and `pattern_agreement`](../../../Silmaril/Logic/L
 
 The [kernel tests](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Tests.lean)
 read both directives with reduced imports for both target selections.
-They also change the flag, order, eliminator, owner, publication,
-transition or Set support, and require rejection.
+For String, all seven jobs of that two-file example pass the Standard
+whole-file reader. `reportLinked_all` gives a certificate for the
+complete history, including both saved conversion bodies and the
+written `empty_string` initializer. The final symbol check also
+proves that `toCharList` and `toString` realize their byte-list
+interpretations. The Set check here concerns the registration only.
+Changing the flag, order, eliminator, owner, publication, transition
+or Set support must fail the registration check.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Tests

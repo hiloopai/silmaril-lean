@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Classes2.Examples
 public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Sum
 public import Silmaril.Logic.Lem.Recursion.Nominal.Count.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Library.Standard.Thms
 
 /-! # Recovering the count dictionary and natural addition in the literal link -/
 
@@ -15,31 +16,9 @@ attribute [local irreducible] prepared source linked
 open Core Elaboration
 variable (isa : Bool)
 
--- Recover the actual frames on either side of an installed primitive.
-private def step? {u v : World} : Extension u v → Option (World × (Σ w, Extension w v))
-  | .comp f g =>
-    ((step? f).map fun x => (x.1, ⟨x.2.1, x.2.2.comp g⟩)) <|> step? g
-  | .add w k .. => if k = plus.key then some (w, ⟨_, .id _⟩) else none
-  | _ => none
-
-private def step := (step? (dev isa).files.extension).get (by cases isa <;> lem_rfl)
-attribute [local irreducible] step
-private abbrev before := (step isa).1
-private theorem hr : (before isa).rules = some (policy isa) := by cases isa <;> lem_rfl
-private theorem hd : (before isa).types = (prepared isa).types := by cases isa <;> lem_rfl
-
-private def definition :=
-  let p := prepared isa
-  let lib := p.scalarPart (p.expressionPart.trans (std isa))
-  let basis := p.scalars.eq_types.symm ▸ lib.primitives
-  Library.Adapter.symbolDefinition (includeThrough basis (Library.Adapter.ownBasis (target isa) p.types))
-    (before isa) (hr isa) ((hd isa).trans p.scalars.eq_types.symm) plus
-private theorem same :
-    (step isa).2.1 = (before isa).extend plus.key plus.scheme (definition isa).val :=
-  by cases isa <;> lem_rfl
-
+/-- Compare the saved addition with the original slot of the Standard component. -/
 theorem added : plus.Realized (prepared isa).types (world isa).frame :=
-  Library.Adapter.Symbol.Realized.map (step isa).2.2 ((same isa).symm ▸ (definition isa).property)
+  ((Library.Adapter.verifySymbol? (prepared isa) (std isa) (dev isa) plus).get (by cases isa <;> lem_rfl)).down
 
 def profile : Profile := ⟨"a", ⟨["Classes2", "Count"], [("to_num", Count.method)], false⟩, (0 : Fin 1), .nat⟩
 

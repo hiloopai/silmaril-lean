@@ -70,13 +70,17 @@ theorem Symbol.standardValue {ss path} (e : Symbol) (d : Standard.Linked t ss)
 /-- Resolve the exact key and scheme, then compare the saved body with
 the library definition in the final world. A match certifies the value at
 every assignment. It makes no claim about the origin of the binding. -/
-@[expose] def Symbol.verify? {w : World} {base : TypeModel} {r : Rules} (e : Symbol)
-    (i : BasisIn base r) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+@[expose] def Symbol.verifyUsing? {w : World} {base : TypeModel} {r : Rules} (e : Symbol)
+    (hr : w.rules = some r) (hd : w.types = Scalar.types base) (i : Imports base w hd) :
     Option (PLift (e.Realized base w.frame)) := do
   let x ← Lists.Inline.Check.resolve w e.key e.scheme.body
-  let u := symbolDefinition i w hr hd e
+  let u := symbolDefinitionUsing w hr hd i e
   let ⟨eq⟩ ← x.check w.symbolEq u.val
   return ⟨by exact Proofs.realized_of_saved u.val x.sym u.property x.found eq⟩
+
+@[expose] def Symbol.verify? {w : World} {base : TypeModel} {r : Rules} (e : Symbol)
+    (i : BasisIn base r) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :=
+  e.verifyUsing? hr hd (includeThrough (w.includes hr hd) i)
 
 /-- The component supplies the scalar basis even when new rules can
 intercept declarations. No inversion of those rules is required. -/
@@ -84,9 +88,9 @@ intercept declarations. No inversion of those rules is required. -/
     (b : DevelopmentWith r plan.types inputs) (e : Symbol) :
     Option (PLift (e.Realized plan.types b.world.frame)) :=
   let lib := plan.scalarPart (plan.expressionPart.trans i)
-  let basis := plan.scalars.eq_types.symm ▸ lib.primitives
-  e.verify? (includeThrough basis (ownBasis t plan.types)) b.files.extension.rules_eq
-    (b.files.extension.types_eq.trans plan.scalars.eq_types.symm)
+  let f := b.files.extension
+  e.verifyUsing? f.rules_eq (f.types_eq.trans plan.scalars.eq_types.symm)
+    (importsAt plan.scalars.eq_types lib f.rules_eq f.types_eq)
 
 /-- Demand every Boolean, failure and scalar primitive. A missing key,
 scheme or recognizable body rejects the whole catalogue. -/

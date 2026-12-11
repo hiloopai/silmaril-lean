@@ -12,23 +12,11 @@ open Core Elaboration
 
 variable {t : Surface.Target}
 
--- Conversions are installed by the declaration hook. String literals
--- use the expression hook's reducible map over the same component.
-def basis (p : Standard.Prepared t) : Library.Adapter.BasisIn p.types p.rules :=
-  let i := p.scalarPart p.expressionPart
-  includeThrough (p.scalars.eq_types.symm ▸ i.primitives) (Library.Adapter.ownBasis t p.types)
-
-def imports (p : Standard.Prepared t) {w} (e : Extension (World.start p.rules p.types) w)
-    {s} (op : Scalar.Sym s) : Library.Adapter.Imports p.types w (e.types_eq.trans p.scalars.eq_types.symm) :=
-  match op with
-  | .string _ => Library.Adapter.importsAt p.scalars.eq_types (p.scalarPart p.expressionPart) e.rules_eq e.types_eq
-  | _ => includeThrough (w.includes e.rules_eq (e.types_eq.trans p.scalars.eq_types.symm)) (basis p)
-
 def readAt (p : Standard.Prepared t) {w} (e : Extension (World.start p.rules p.types) w)
     {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : @Val _ (Scalar.types p.types) δ s.body :=
   letI := Scalar.types p.types
   let hd := e.types_eq.trans p.scalars.eq_types.symm
-  let i := imports p e op
+  let i := Library.Adapter.importsAt p.scalars.eq_types (p.scalarPart p.expressionPart) e.rules_eq e.types_eq
   cast (congrArg (fun T => @Val _ T δ s.body) hd) (w.runtime s (i.hom s (.inl op)) δ)
 
 private theorem cast_runtime {w : World} {D} (hd : w.types = D) {s} (c : w.frag.Const s) (δ : TyEnv s.arity) :
@@ -40,7 +28,7 @@ theorem readAt_eq (p : Standard.Prepared t) {w} (e : Extension (World.start p.ru
   dsimp only
   rw [cast_runtime]
   let _ := Scalar.types p.types
-  let i := imports p e op
+  let i := Library.Adapter.importsAt p.scalars.eq_types (p.scalarPart p.expressionPart) e.rules_eq e.types_eq
   exact congrFun (congrFun (congrFun i.agrees s) (.inl op)) δ
 
 def read (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)

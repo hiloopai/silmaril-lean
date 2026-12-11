@@ -255,8 +255,7 @@ private def getSpec (isa : Bool) :=
 private def exportOp (isa : Bool) := (Classes.Link.qualified? (numbers isa).world key ⟨op.scheme, []⟩).get
   (by cases isa <;> lem_rfl)
 
--- Prove exact syntax directly. The executable comparator crosses a
--- carrier transport that does not reduce in the kernel.
+-- Recover the original syntax as well as testing the catalogue reader.
 private theorem storedAdd (isa : Bool) :
     Stored (numbers isa).world key (s := op.scheme)
       (op.body.map ((libraryImports (num isa).prepared).comp (numbers isa).development.files.extension.hom)) := by
@@ -278,7 +277,7 @@ private def add (isa : Bool) : Catalogue (numbers isa) key where
   saved := storedAdd isa
 
 private def found (isa : Bool) := (catalogue? (numbers isa) (libraryImports (num isa).prepared) key).isSome
-#guard found true && found false
+example (isa : Bool) : found isa := by cases isa <;> lem_rfl
 
 private theorem basis (isa : Bool) :
     (add isa).basis (Development.runtime (numbers isa).world) (num isa).prepared.types := by
