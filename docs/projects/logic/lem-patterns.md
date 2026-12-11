@@ -709,10 +709,11 @@ gives equality for two tuple rows. `Rows.agree` and
 `TupleArity.component_iff` apply to nested positions.
 
 The positional check does not expand type aliases or identify alternate
-spellings of constructors or fields. The standard linker also carries
-source grouping from signed values and local binders. When the grouping
-is unknown, a single pattern can still conflict with the original
-declaration. Core matching uses the right-associated layout.
+spellings of constructors or fields. For a match or destructuring let,
+the standard linker also checks the input key, using signatures, local
+binders and [inferred exports](#inferred-exports-and-reexports). It
+rejects an ambiguous input whose grouping cannot be recovered, even
+for a single row. Core matching uses the right-associated layout.
 
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
@@ -773,9 +774,11 @@ For simultaneous file bindings, `Destructured.grouped` records
 for every resolved binder. Each key promised by a local signature must
 match the complete monomorphic scheme. An ambiguous carrier requires
 grouping evidence for the preceding RHS and a projection from its key.
-An unsigned binder receives no new scheme key. These checks supplement
-the first-match and simultaneous-value rules. They do not establish
-grouping for arbitrary inferred expressions.
+`Keys.BinderKey` requires a key for each ambiguous binder, even
+without a signature. Its `origin` relates the projection to the
+initializer in the scope preceding **all** the binders.
+`Destructured.grouped` locates these keys in the resulting world.
+These checks supplement the first-match and simultaneous-value rules.
 
 ### Results of pattern expressions
 
@@ -838,9 +841,57 @@ These laws supplement the typing, coverage and first-match proofs.
 The reader can use an input annotation, tuple or list destructuring,
 or a binder-free arm of a nested scrutinee to guide its search.
 It can still reject well-typed programs if it cannot independently
-recover the input or a common result key. A `val` signature preserves
-grouping for later imports. Checking an unsigned match does not by
-itself publish its inferred key.
+recover the input or a common result key.
+
+### Inferred exports and reexports
+
+In `producer.lem` write `let p = (true,(false,true))`. This client
+passes on both Standard targets.
+
+```lem
+import Producer
+let first = match Producer.p with (x,(_,z)) -> x end
+```
+
+Changing the row to `(x,_,z)` fails. The old linker accepted both rows.
+The pinned [tuple pattern rule][tupleRows] equates the type of a
+pattern with a tuple of exactly its written width. A pair with a
+pair inside it and a flat triple can denote the same Core data.
+
+After layout, the [ordinary checker](../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean)
+reads each ambiguous unsigned scheme in the preceding world. It rejects
+an unknown grouping. `World.inferred` retains the key at the complete
+scheme, indexed by canonical identity. Signed keys are still available
+in the namespace. Unique keys require no stored entry.
+`Shape.sourceScheme` checks the arity and body including parameter
+order. A new reference must resolve in its own lexical scope.
+
+- [`Build.inferred_origin`](../../../Silmaril/Logic/Lem/Elaboration/Thms.lean)
+  takes an unsigned definition job and any key recorded for it. It
+  recovers the preceding world, the lowered source at its admitted
+  scheme, grouping with no locals and the final symbol. Its incoming
+  invariant `World.inferredBound` holds at both linker starts and
+  survives every extension.
+- [`Keys.imported_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+  applies to an installed symbol with a stored key, any later extension
+  and any unshadowed spelling resolving to that identity. At ambiguous
+  grouping, the possible keys are exactly the valid substitutions into
+  the original scheme. `Shape.Of.global_instance` also identifies
+  the lowered instance. A local hiding the path uses the local rule.
+- For a polymorphic call with a tuple inside a type argument,
+  `Shape.atOperand` checks the actual operand key against the original
+  arrow. A later operand can determine the domains of earlier ones,
+  as in [`genericCompare`][genericKeys] on triples. `Shape.arrowProposal`
+  uses the remaining arrows to suggest a substitution. The composed
+  checker rechecks the function prefix and operand at their full
+  types and groups. For a qualified application, `Shape.QualifiedFit` requires
+  the registered plain scheme, its declared key and an exact hidden
+  arrow prefix in the installed scheme. The class checker supplies
+  the dictionaries. An unknown pattern input is rejected.
+
+These are laws about the source keys used by the linker. They do
+not establish principality of grouped types. An expression for which
+the reader cannot recover a key can still need a signature.
 
 ## What is proved
 
@@ -1042,6 +1093,15 @@ also evaluate five vector assertions and reject five conflicts about
 element grouping. The pinned [vector checker][vectorRows] compares
 those types. The vector fixtures are outside the OCaml comparison.
 
+The `--inferred` replay keeps three source files. A module alias
+and `include` expose unsigned polymorphic functions, matches and
+simultaneous bindings. It checks 16 observations against pinned OCaml
+and 16 paired conflicts against the pinned type checker. The kernel
+regressions check both versions of the `Producer.p` example and
+derive `Shape.InferredOrigin` for its retained pair key.
+
+[genericKeys]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
+[tupleRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1107-L1115
 [vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148
 [as3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L27-L30
 [functionRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1255-L1269

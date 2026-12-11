@@ -98,9 +98,11 @@ private def annotated : Sources := [
     let consume xs = true
     end")]
 
--- The carrier alone cannot witness the grouping of the unsigned export.
-#guard fails (annotated.map fun (file, text) => (file, text.replace
-  "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")) "unknown source tuple grouping"
+-- The unsigned export now carries the same result key through a module alias.
+private def unsigned := annotated.map fun (file, text) => (file, text.replace
+  "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")
+#guard (values unsigned).toOption.map (List.map Prod.snd) == some [true,true,true,false]
+#guard fails (unsigned.map fun (file, text) => (file, text.replace "(x,y,z)" "(x,(y,z))")) "grouping"
 
 private def grouped (client : String) : Sources := [
   ("client.lem", "import Middle module P = Middle.M " ++ client),

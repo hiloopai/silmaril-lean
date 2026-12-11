@@ -86,11 +86,8 @@ pair. Reuse the common grouping check on the original function and operand,
 even when the operand was already synthesized to infer the arrow. -/
 def argument (go : RecurKeys w ns ps) (δ : Shape.Locals Γ) {a b} (f x : Surface.Expr)
     (fn : Checked w ns ps ls Γ f.val (.arr a b)) (previous : Option (Checked w ns ps ls Γ x.val a) := none) :
-    Check (Checked w ns ps ls Γ x.val a) := do
-  let expected := Shape.operand (4 * f.span.stop.offset + 1) δ fn
-  if expected.isNone then
-    if let some v := previous then return v
-  requireType x.span a (← go ls Γ δ x (some a) expected)
+    Check (Checked w ns ps ls Γ x.val a) :=
+  checkArgument (4 * x.span.stop.offset + 1) go δ f x fn previous
 
 /-- Recover hints for an ordinary function taking an inline argument
 (e.g. `uncurry const`). This emits an ordinary application, without beta

@@ -238,4 +238,136 @@ private def splitChecks (t : Surface.Target) : Check Bool :=
 #guard (splitChecks .hol).toOption == some true
 #guard (splitChecks .isabelle).toOption == some true
 
+namespace Imports
+
+-- Both of these imported programs used to pass. Only the explicit
+-- nested pattern can consume the producer's pair.
+private def original := lem_files% [
+  "producer.lem" => "let p = (true,(false,true))",
+  "client.lem" => "import Producer let first = match Producer.p with (x,(_,z)) -> x end"]
+private def checked := lem_standard% original .hol
+private def first := lem_export% checked.development ["Client","first"] ⟨0, .bool⟩
+
+private theorem first_eq : (lem_at% first []) = true := by lem_rfl
+
+private def pairKey : Shape.Binding := ⟨⟨0, triple⟩, ⟨triple, rfl, rfl⟩⟩
+
+private theorem saved :
+    checked.development.world.inferred.lookup ["Producer","p"] = some pairKey := by lem_rfl
+
+private def name? : Job → Option Key
+  | .definition k _ none _ => some k
+  | _ => none
+
+private theorem declared :
+    ∃ ns rhs, Shape.InferredOrigin checked.development.world ["Producer","p"] ns rhs pairKey := by
+  have job : checked.development.files.jobs.head?.bind name? = some ["Producer","p"] := by lem_rfl
+  obtain ⟨j, hj, hn⟩ := Option.bind_eq_some_iff.mp job
+  unfold name? at hn
+  split at hn
+  · cases hn
+    exact ⟨_, _, checked.development.inferred_origin (World.start_inferredBound _ _) (List.mem_of_head? hj) saved⟩
+  · cases hn
+
+private def mismatch := lem_files% [
+  "producer.lem" => "let p = (true,(false,true))",
+  "client.lem" => "import Producer let first = match Producer.p with (x,_,z) -> x end"]
+
+private theorem mismatch_rejected :
+    diagnostic mismatch.val = some "conflicting tuple grouping on pattern input" := by lem_rfl
+
+public def producer := "module N = struct
+  let flat = (true,false,true)
+  let nest = (true,(false,true))
+  let turn = function (x,y,z) -> (z,x,y) end
+  let nested = function (x,(y,z)) -> (z,(x,y)) end
+  let both (p: bool * bool * bool) = match p with (x,y,z) -> (x,(y,z)) end
+  let triple x = (x,x,x)
+  let pairOnly (x,y) = true
+  let skip (x,y,z) = true
+  let skip2 (x,(y,z)) = true
+  let same x y = if true then x else y
+  let yes x y = true
+  let bothWays f x y = if f x y then true else f y x
+end"
+
+public def bridge := "open import Start
+module M = Start.N
+include M
+let relay = turn
+let choose = match true with true -> flat | false -> flat end
+let mixed = (nest,flat)
+let (left,right) = mixed"
+
+/-- The paired programs differ in grouping, never in the erased carrier. -/
+public def probes : List (String × String) := [
+  ("pairOnly (true,(false,true))",
+   "pairOnly (true,false,true)"),
+  ("skip (flat,nest,true)",
+   "skip (flat,(nest,true))"),
+  ("skip2 (flat,(nest,true))",
+   "skip2 (flat,nest,true)"),
+  ("bothWays yes flat flat",
+   "bothWays yes flat nest"),
+  ("match same flat flat with (x,_,_) -> x end",
+   "match same flat nest with (x,_,_) -> x end"),
+  ("let flat = nest in match flat with (a,_) -> a end",
+   "let flat = nest in match flat with (a,_,_) -> a end"),
+  ("match flat with (x,_,_) -> x end",
+   "match flat with (x,(_,_)) -> x end"),
+  ("match nest with (x,_) -> x end",
+   "match nest with (x,_,_) -> x end"),
+  ("match turn flat with (x,_,_) -> x end",
+   "match turn nest with (x,_,_) -> x end"),
+  ("match nested nest with (x,_) -> x end",
+   "match nested flat with (x,_) -> x end"),
+  ("match both flat with (x,_) -> x end",
+   "match both nest with (x,_) -> x end"),
+  ("match triple true with (_,x,_) -> x end",
+   "match triple true with (_,(x,_)) -> x end"),
+  ("match choose with (x,_,_) -> x end",
+   "match choose with (x,_) -> x end"),
+  ("match relay (true,false,true) with (x,_,_) -> x end",
+   "match relay (true,(false,true)) with (x,_,_) -> x end"),
+  ("match left with (x,(_,z)) -> z end",
+   "match left with (_,_,z) -> z end"),
+  ("match right with (_,_,z) -> z end",
+   "match right with (_,(_,z)) -> z end")]
+
+public def client (xs : List String) := "open import Bridge\n" ++
+  String.intercalate "\n" (xs.zipIdx.map fun (e, i) => s!"assert p{i} : {e}")
+
+public def accepted := client (probes.map Prod.fst)
+
+private def check (t : Surface.Target) : Check Bool :=
+  (Standard.linkSources t [("start.lem", producer), ("bridge.lem", bridge)]).bind fun imports =>
+  (Standard.linkAfter imports [("use.lem", accepted)]).map fun out =>
+    out.development.claims.map Claim.run == List.replicate probes.length true &&
+    probes.all fun (_, bad) =>
+      let files := [("bad.lem", client [bad])]
+      (parseSources files).isOk && match Standard.linkAfter imports files with
+        | .error e => e.message.contains "grouping"
+        | .ok _ => false
+
+public def passes := [Surface.Target.hol, .isabelle].all fun t => (check t).toOption == some true
+
+#guard passes
+
+-- The plain signatures used by the class adapter must preserve
+-- ordinary inferred keys. The two factories compute different Booleans.
+private def instances (t : Surface.Target) : Check (List Bool) :=
+  let src := library.replace "val flat : bool * bool * bool " ""
+  let src := src.replace "val nest : bool * (bool * bool) " ""
+  (Standard.linkSources t [("defs.lem", src)]).bind fun base =>
+  (Standard.linkAfter base [("use.lem", "open import Defs
+    assert a : tag Defs.flat
+    assert b : tag nest
+    assert c : let flat = nest in tag flat")]).map fun d =>
+    d.development.claims.map Claim.run
+
+#guard (instances .hol).toOption == some [true,false,false]
+#guard (instances .isabelle).toOption == some [true,false,false]
+
+end Imports
+
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests

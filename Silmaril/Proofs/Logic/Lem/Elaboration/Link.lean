@@ -51,6 +51,42 @@ theorem lookup (f : Extension u v) (x : Key) (c : Entry u.frag)
     simp only [World.install, World.batch, ne, hx, Option.map_some, Extension.hom]
   | comp e f h g => exact g (c.map e.hom) (h c hx)
 
+/-- A bound symbol's grouping (including its absence) cannot change. -/
+theorem inferred_lookup (f : Extension u v) {x : Key} {c : Entry u.frag}
+    (found : u.lookup x = some c) : v.inferred.lookup x = u.inferred.lookup x := by
+  induction f with
+  | id | note | replace | install => rfl
+  | add w k s t fresh group =>
+    have ne : x ≠ k := by intro h; subst x; rw [fresh] at found; cases found
+    cases group <;> simp [World.extend, List.lookup_cons, beq_false_of_ne ne]
+  | comp f g ih ig => exact (ig (lookup f _ _ found)).trans (ih found)
+
+theorem inferred_bound (f : Extension u v) (h : u.inferredBound) : v.inferredBound := by
+  induction f with
+  | id | note | replace => exact h
+  | comp f g ih ig => exact ig (ih h)
+  | install w p enabled =>
+    intro x b hb
+    obtain ⟨c, hc⟩ := h x b hb
+    exact ⟨.inl c, lookup (.install w p enabled) x _ hc⟩
+  | add w k s t fresh group =>
+    intro x b hb
+    by_cases eq : x = k
+    · subst x
+      cases group with
+      | none =>
+        obtain ⟨c, hc⟩ := h k b hb
+        rw [fresh] at hc
+        cases hc
+      | some key =>
+        simp [World.extend] at hb
+        subst b
+        exact ⟨.inr .fresh, by simp [World.extend]⟩
+    · have old : w.inferred.lookup x = some b := by
+        cases group <;> simpa [World.extend, List.lookup_cons, beq_false_of_ne eq] using hb
+      obtain ⟨c, hc⟩ := h x b old
+      exact ⟨.inl c, lookup (.add w k s t fresh group) x _ hc⟩
+
 private def oldEntry {F G : Fragment} : Entry (F.sum G) → Option (Entry F)
   | ⟨s, .inl c⟩ => some ⟨s, c⟩
   | ⟨_, .inr _⟩ => none
@@ -103,8 +139,8 @@ private theorem distinct (f : Extension u v) (h : Distinct u) : Distinct v := by
     · exact p.unique x y _ a b
   | add w k s t _ =>
     intro x y c hx hy
-    have a := unmap hx
-    have b := unmap hy
+    have a := unmap (t := t) hx
+    have b := unmap (t := t) hy
     cases d : oldEntry (F := w.frag) (G := single s) c <;> rw [d] at a b
     · exact a.trans b.symm
     · exact h x y _ a b

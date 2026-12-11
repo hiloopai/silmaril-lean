@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
-public import Silmaril.Logic.Lem.Elaboration.Code.Claims
+public import Silmaril.Logic.Lem.Elaboration.Shape.Expression
 
 /-! # Typed definition chains and named Boolean claims -/
 
@@ -29,6 +29,23 @@ def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
   Agrees spec sig ∨ (spec = none ∧
     (Principal w ns e sig.scheme b ∨ Annotated e sig ∨ Proposed w ns e sig b))
 
+/-- Every recorded key in the incoming world describes a bound symbol. -/
+def World.inferredBound (w : World) : Prop :=
+  ∀ k b, w.inferred.lookup k = some b → ∃ c, w.lookup k = some ⟨b.scheme, c⟩
+
+/-- Freeze a key at the ordinary definition's complete, rigid scheme
+in the *preceding* world. Signed and uniquely grouped schemes already
+have keys available without this table. -/
+def Shape.inferExport (w : World) (ns : Namespace) (spec : Option Signature)
+    (e : Surface.Expr) (sig : Signature) :
+    Option {k : Shape.Scheme sig.scheme // Shape.Of w ns sig.params [] Fin.elim0 (.empty _) e.val k} :=
+  if spec.isSome || TupleShape.clear sig.result then none else
+    Shape.readNode w ns sig.params [] Fin.elim0 (.empty _) (4 * e.span.stop.offset + 1) e.val sig.result
+
+def Shape.exportKey (w : World) (ns : Namespace) (spec : Option Signature)
+    (e : Surface.Expr) (sig : Signature) : Option (Shape.Scheme sig.scheme) :=
+  (inferExport w ns spec e sig).map Subtype.val
+
 /-- A typed program indexed by its exact source obligations and endpoints. -/
 inductive Code : World → List Job → World → Type 1 where
   | install {w v s d p jobs} (i : CheckedInstallation w s d p) (ok : p.provided s w i.world)
@@ -38,7 +55,7 @@ inductive Code : World → List Job → World → Type 1 where
       (term : Checked w ns sig.params [] Fin.elim0 e.val sig.result)
       (agreement : Admitted w ns e.val spec sig term.term)
       (fresh : w.lookup k = none ∧ w.familyAt k = none)
-      (rest : Code (w.extend k sig.scheme term.term) jobs v) :
+      (rest : Code (w.extend k sig.scheme term.term (Shape.exportKey w ns spec e sig)) jobs v) :
       Code w (.definition k ns spec e :: jobs) v
   | claim {w v k ns kind e jobs} (term : ClaimBody w ns e.val)
       (rest : Code w jobs v) : Code w (.claim k ns kind e :: jobs) v
@@ -48,7 +65,7 @@ variable {w v u : World} {jobs : List Job}
 def Code.extension {w v : World} {jobs : List Job} : Code w jobs v → Extension w v
   | .install i _ rest => i.extension.comp rest.extension
   | .done _ => .id _
-  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh.1) rest.extension
+  | .defn sig t _ fresh rest => .comp (.add _ _ sig.scheme t.term fresh.1 _) rest.extension
   | .claim _ rest => rest.extension
 
 /-- Keep the source scope and checked body at the point of declaration. -/
@@ -127,6 +144,17 @@ def Defines (v : World) (key : Key) (ns : Namespace) (spec : Option Signature)
     ∀ (D : TypeModel) (δ : TyEnv sig.scheme.arity),
       letI := D
       v.model sig.scheme c δ = b.value w.model δ
+
+/-- Recover the original scope, rigid parameters, term and grouping
+for a key that is still visible in the final canonical table. -/
+def Shape.InferredOrigin (v : World) (k : Key) (ns : Namespace)
+    (rhs : Surface.Expr) (b : Shape.Binding) : Prop :=
+  ∃ (w : World) (sig : Signature) (t : Body w.frag sig.scheme) (x : Shape.Scheme sig.scheme)
+    (f : Extension (w.extend k sig.scheme t (some x)) v),
+    w.lookup k = none ∧ b = ⟨sig.scheme, x⟩ ∧ Admitted w ns rhs.val none sig t ∧
+    Lowers w ns sig.params [] Fin.elim0 rhs.val sig.result t.erase ∧
+    Shape.Of w ns sig.params [] Fin.elim0 (.empty _) rhs.val x ∧
+    v.lookup k = some ⟨sig.scheme, f.hom _ (.inr .fresh)⟩
 
 /-- The actual installation satisfies its policy. Every advertised value
 survives subsequent files at the pending signature, when there was one. -/

@@ -110,6 +110,39 @@ def synthListTail (a : Ty ps.length)
 
 abbrev KeyRecur := RecurKeys
 
+/-- An erased arrow can hide distinct tuple arities. Try the grouped
+function first. If specialization needs the operand's key, require
+evidence from both original nodes before admitting the application. -/
+def checkArgument (fuel : Nat) (go : RecurKeys w ns ps) (δ : Shape.Locals Γ) {a b} (f x : Surface.Expr)
+    (fn : Checked w ns ps ls Γ f.val (.arr a b)) (previous : Option (Checked w ns ps ls Γ x.val a) := none) :
+    Check (Checked w ns ps ls Γ x.val a) := do
+  if let some expected := Shape.operand fuel δ fn then
+    return ← requireType x.span a (← go ls Γ δ x (some a) (some expected))
+  let arg ← match previous with
+    | some t => pure t
+    | none => (go ls Γ δ x (some a) none).bind (requireType x.span a)
+  if !TupleShape.clear a && (Shape.atOperand fuel δ fn arg).isNone then
+    reject x.span "unknown or conflicting tuple grouping in application"
+  return arg
+
+/-- A later argument can fix the grouped domains of earlier polymorphic
+operands. Recheck the entire prefix and the current operand through
+the composed checker at those keys. -/
+def checkPolyApp (fuel : Nat) (go : RecurKeys w ns ps) (δ : Shape.Locals Γ) (f x : Surface.Expr)
+    (a b : Ty ps.length) (group : Option (Ty ps.length))
+    (previous : Option (Checked w ns ps ls Γ x.val a) := none) :
+    Check (Synth w ns ps ls Γ (.app f x)) := do
+  unless TupleShape.clear a do
+    let item := (Shape.readNode w ns ps ls Γ δ fuel x.val a).map fun t => t.val.val
+    if let some (u, v) := Shape.arrowProposal w ns ls fuel f.val item group then
+      if (Shape.keyAt (.arr a b) (.arr u v)).isSome then
+        let fn ← requireType f.span (.arr a b) (← go ls Γ δ f (some (.arr a b)) (some (.arr u v)))
+        let arg ← requireType x.span a (← go ls Γ δ x (some a) (some u))
+        return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+  let fn ← requireType f.span (.arr a b) (← go ls Γ δ f (some (.arr a b)) none)
+  let arg ← checkArgument fuel go δ f x fn previous
+  return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+
 def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
     (fuel : Nat) (recur : KeyRecur w ns ps) : KeyRecur w ns ps
   | ls, Γ, δ, ⟨span, node⟩, hint, group =>
@@ -138,19 +171,13 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
           if !p.type.vars.isEmpty then
             if let some b := hint then
               if let some a := argumentType Γ u.val b then
-                let fn ← check f (.arr a b)
-                let arg ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ fn))
-                return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
+                return ← checkPolyApp fuel recur δ f x a b group
             let ⟨a, t, ht⟩ ← go x none
             let some b := appliedType Γ u.val a hint
               | reject span "inconsistent or undetermined application type"
-            let fn ← check f (.arr a b)
-            if let some expected := Shape.operand fuel δ fn then
-              let arg ← requireType x.span a (← recur ls Γ δ x (some a) (some expected))
-              return ⟨b, .app fn.term arg.term, .app fn.lowers arg.lowers⟩
-            return ⟨b, .app fn.term t, .app fn.lowers ht⟩
-      let ⟨.arr a b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
-      let v ← requireType x.span a (← recur ls Γ δ x (some a) (Shape.operand fuel δ ⟨fn, hf⟩))
+            return ← checkPolyApp fuel recur δ f x a b group (some ⟨t, ht⟩)
+      let ⟨.arr _ b, fn, hf⟩ ← go f none | reject f.span "applied a non-function"
+      let v ← checkArgument fuel recur δ f x ⟨fn, hf⟩
       return ⟨b, .app fn v.term, .app hf v.lowers⟩
     | .binop l op r => do
       let ⟨a, t, h⟩ ← go ⟨span, operatorApp l op r⟩ hint
@@ -252,22 +279,22 @@ def groupedGlobal {F : Fragment} {n} : Inference.Expr F n → Bool
 
 mutual
 
-/-- A collection of two or more elements needs a common source type,
-even when hidden by a consumer. Inspect only the resolvable syntax.
-Forcing a reconstructed term here would block kernel reduction on
-casts between extensionally equal nominal types. -/
-def needsListKeys : Surface.ExprNode → Bool
-  | .list (_ :: _ :: _) => true
-  | .list xs | .tuple xs => needsListKeys.any xs
-  | .paren ⟨_, x⟩ | .block ⟨_, x⟩ | .lambda _ ⟨_, x⟩ => needsListKeys x
+/-- A collection needs a common element type. A written triple can
+also conflict with an instantiated pair domain, even when neither
+the original scheme nor the final result is ambiguous. Inspect the
+resolvable syntax before taking the erased inference shortcut. -/
+def needsCompoundKeys : Surface.ExprNode → Bool
+  | .list (_ :: _ :: _) | .tuple (_ :: _ :: _ :: _) => true
+  | .list xs | .tuple xs => needsCompoundKeys.any xs
+  | .paren ⟨_, x⟩ | .block ⟨_, x⟩ | .lambda _ ⟨_, x⟩ => needsCompoundKeys x
   | .app ⟨_, x⟩ ⟨_, y⟩ | .binop ⟨_, x⟩ _ ⟨_, y⟩ | .cons ⟨_, x⟩ ⟨_, y⟩
-  | .letIn ⟨_, _, ⟨_, x⟩⟩ ⟨_, y⟩ => needsListKeys x || needsListKeys y
-  | .ite ⟨_, c⟩ ⟨_, t⟩ ⟨_, f⟩ => needsListKeys c || needsListKeys t || needsListKeys f
+  | .letIn ⟨_, _, ⟨_, x⟩⟩ ⟨_, y⟩ => needsCompoundKeys x || needsCompoundKeys y
+  | .ite ⟨_, c⟩ ⟨_, t⟩ ⟨_, f⟩ => needsCompoundKeys c || needsCompoundKeys t || needsCompoundKeys f
   | _ => false
 
-def needsListKeys.any : List Surface.Expr → Bool
+def needsCompoundKeys.any : List Surface.Expr → Bool
   | [] => false
-  | ⟨_, x⟩ :: xs => needsListKeys x || needsListKeys.any xs
+  | ⟨_, x⟩ :: xs => needsCompoundKeys x || needsCompoundKeys.any xs
 
 end
 
@@ -311,7 +338,7 @@ def synthGroup (w : World) (hook : GroupExpressionHook w) (ns : Namespace) (ps :
           else none
         match inferred with
         | some v =>
-          if needsListKeys e.val then synthNodeKeys w ns ps fuel recur ls Γ δ e (some v.1) group
+          if needsCompoundKeys e.val then synthNodeKeys w ns ps fuel recur ls Γ δ e (some v.1) group
           else .ok v
         | none => synthNodeKeys w ns ps fuel recur ls Γ δ e hint group
     match group with

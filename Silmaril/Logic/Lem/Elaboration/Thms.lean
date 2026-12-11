@@ -48,6 +48,23 @@ theorem Extension.lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
     (h : w.lookup k = some c) : v.lookup k = some (c.map f.hom) :=
   Proofs.lookup f k c h
 
+/-- Reexports, including installations and inline replacements, cannot
+alter a bound identity's inferred grouping. -/
+theorem Extension.inferred_lookup (f : Extension w v) {k : Key} {c : Entry w.frag}
+    (found : w.lookup k = some c) : v.inferred.lookup k = w.inferred.lookup k :=
+  Proofs.inferred_lookup f found
+
+theorem Extension.inferred_bound (f : Extension w v) (h : w.inferredBound) : v.inferredBound :=
+  Proofs.inferred_bound f h
+
+theorem World.initial_inferredBound : World.initial.inferredBound := by
+  intro k b h
+  cases h
+
+theorem World.start_inferredBound (r : Rules) (T : TypeModel) : (World.start r T).inferredBound := by
+  intro k b h
+  cases h
+
 /-- Partial inverse for canonical identities. Fresh primitive batches
 have no computable inverse in general, so omit their new slots. -/
 abbrev World.Identities (w : World) :=
@@ -62,9 +79,9 @@ def Extension.trackKeys {w v : World} : Extension w v → w.Identities → v.Ide
   | .note _ _, ids => ids
   | .replace _ _ _, ids => ids
   | .comp f g, ids => g.trackKeys (f.trackKeys ids)
-  | .add w k s t fresh, ids =>
+  | .add w k s t fresh g, ids =>
       fun
-      | _, .inl c => (Extension.add w k s t fresh).moveKey ids _ c
+      | _, .inl c => (Extension.add w k s t fresh g).moveKey ids _ c
       | _, .inr .fresh => some ⟨k, by simp [World.extend]⟩
   | .install w p h, ids =>
       fun
@@ -297,6 +314,14 @@ the same denotation after all files have been linked. -/
 theorem Build.defines (b : Build t reg w inputs) {k : Key} {spec : Option Signature}
     {rhs : Surface.Expr} (h : Job.definition k ns spec rhs ∈ b.files.jobs) :
     Defines b.world k ns spec rhs := Proofs.definitions b.files h
+
+/-- A canonical grouping retained for an ordinary unsigned job comes
+from the original typed body, under its own rigid parameters and with
+no locals. The incoming invariant holds at startup and survives linking. -/
+theorem Build.inferred_origin (b : Build t reg w inputs) (ok : w.inferredBound) {k : Key}
+    {rhs : Surface.Expr} (job : Job.definition k ns none rhs ∈ b.files.jobs) {x : Shape.Binding}
+    (stored : b.world.inferred.lookup k = some x) : Shape.InferredOrigin b.world k ns rhs x :=
+  Proofs.inferred_files b.files ok job stored
 
 theorem Development.defines (b : Development t inputs) {k : Key} {spec : Option Signature}
     {rhs : Surface.Expr} (h : Job.definition k ns spec rhs ∈ b.files.jobs) :

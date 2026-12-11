@@ -245,3 +245,26 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/Pattern
   done
   echo "All $(wc -l <expected) imported result probes agree with pinned OCaml. Lem rejected every result conflict."
 )
+
+# Retain the alias and include in a separate file. Compare the accepted
+# programs by execution and each incompatible grouping by type checking.
+mkdir "$work/inferred"
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternKeys.lean --inferred "$work/inferred"
+(
+  cd "$work/inferred"
+  export LEMLIB="$lem/library"
+  "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all start.lem bridge.lem use.lem
+  test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
+  ocamlc -o compare start.ml bridge.ml use.ml useAuxiliary.ml
+  ./compare >results
+  awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected
+  diff -u expected results
+  for file in conflict*.lem; do
+    if "$lem/bin/lem" -hol -isa start.lem bridge.lem "$file" >diagnostic 2>&1; then
+      echo "Lem unexpectedly accepted $file" >&2
+      exit 1
+    fi
+    grep -q 'Type error: type mismatch' diagnostic
+  done
+  echo "All $(wc -l <expected) reexported probes agree with pinned OCaml. Lem rejected each paired conflict."
+)
