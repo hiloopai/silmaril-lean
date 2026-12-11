@@ -1,0 +1,185 @@
+"""Compare checked projections with SQLite on immutable disposable fixtures."""
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[3]
+ORACLE = ROOT / "corpus/elf/sqlite" / platform.machine()
+LEAN = ROOT / ".lake/build/bin/sqlite-resolved-regression"
+SOURCE = "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
+TABLE = 'CREATE TABLE "t"("v" INT, "id" INTEGER PRIMARY KEY, "w" INTEGER, "note" BLOB) STRICT;'
+INDEX = 'CREATE INDEX "tv" ON "t"("v");'
+
+
+def compare(tmp):
+    for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        assert hashlib.sha256((ORACLE / name).read_bytes()).hexdigest() == digest
+    (tmp / "libsqlite3.so.0").symlink_to(ORACLE / "libsqlite3.so")
+
+    def sql(file, *args):
+        return subprocess.check_output(
+            [ORACLE / "sqlite3", "-batch", "-bail", "-init", "/dev/null", "-json", file, *args],
+            env={**os.environ, "LD_PRELOAD": "", "LD_LIBRARY_PATH": str(tmp)}, text=True)
+
+    assert SOURCE in sql(":memory:", "SELECT sqlite_source_id()")
+
+    def query(file, statement):
+        return json.loads(sql(file, statement) or "[]")
+
+    def build(name, ddl, mode="NONE", change=""):
+        file = tmp / (name + ".db")
+        sql(file, f"PRAGMA page_size=512; PRAGMA auto_vacuum={mode};" + ddl)
+        if change:
+            sql(file, ".dbconfig defensive off", "PRAGMA writable_schema=ON;" + change)
+        return file
+
+    def metadata(file):
+        observations, expected = [], []
+        for r in query(file, "SELECT type,name,tbl_name,rootpage,sql FROM sqlite_schema ORDER BY rowid"):
+            name, owner = r["name"], r["tbl_name"]
+            item = {"name": name, "root": r["rootpage"]}
+            if r["type"] == "table":
+                cols = query(file, f'PRAGMA table_xinfo("{name}")')
+                item.update(columns=[c["name"] for c in cols],
+                            alias=next((c["cid"] for c in cols if c["pk"]), None),
+                            required=[c["cid"] for c in cols if c["notnull"]],
+                            integer=[c["cid"] for c in cols if c["type"] in ("INT", "INTEGER")])
+            elif r["type"] == "index":
+                summary, = [i for i in query(file, f'PRAGMA index_list("{owner}")') if i["name"] == name]
+                terms = query(file, f'PRAGMA index_xinfo("{name}")')
+                observations.append({
+                    "catalog": [r["type"], name, owner, r["rootpage"], r["sql"]],
+                    "summary": [owner, name, summary["unique"], summary["origin"], summary["partial"]],
+                    "terms": [[name, c["seqno"], c["cid"], c["name"], c["desc"], c["coll"], c["key"]]
+                              for c in terms],
+                })
+                item.update(owner=owner, positions=[c["cid"] for c in terms if c["key"]],
+                            unique=bool(summary["unique"]))
+            expected.append(item)
+        return observations, expected
+
+    counts = {"comparisons": 0, "checked": 0, "refusals": 0}
+
+    def run(file, observations):
+        return json.loads(subprocess.check_output(
+            [LEAN, file], input=json.dumps(observations) + "\n", text=True))
+
+    def passed(file, quick=(), full=()):
+        obs, expected = metadata(file)
+        data = run(file, obs[::-1])
+        assert data.get("bindings") == expected, (file.name, data, expected)
+        counts["checked"] += 1
+        for mode, messages in [("quick_check", quick), ("integrity_check", full)]:
+            assert data[mode]["all"] == (list(messages) or ["ok"]), (file.name, data)
+            assert set(data[mode]) == {"all", "0", "1", "2", "3"}
+            for cap, rows in data[mode].items():
+                n = 2147483647 if cap == "all" else int(cap)
+                assert rows == [r[mode] for r in query(file, f"PRAGMA {mode}({n})")], (file.name, mode, cap)
+                counts["comparisons"] += 1
+        return data
+
+    def refused(file, why, obs=None):
+        data = run(file, metadata(file)[0] if obs is None else obs)
+        assert set(data) == {"stop"} and why in data["stop"], (file.name, data, why)
+        counts["refusals"] += 1
+
+    packed = tmp / "strict.db"
+    shutil.copyfile(ROOT / "Silmaril/Formats/Sqlite/Schema/LeafCatalog/data/strict.db", packed)
+    passed(packed)
+    populate = """
+        WITH RECURSIVE r(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM r WHERE i<110)
+        INSERT INTO t SELECT 100000000000000000+i, i*7, i,
+                             CASE i WHEN 1 THEN zeroblob(1200) END FROM r;"""
+    terms = ", ".join(['"v"'] * 14)
+    wide = build("wide", TABLE + f'CREATE INDEX "wide" ON "t"({terms});' + populate, "FULL")
+    w = passed(wide)
+    assert w["mapped"] and w["interior"] and w["overflow"] > 110
+
+    other = 'CREATE TABLE "u"("v" INTEGER NOT NULL) STRICT; CREATE INDEX "uv" ON "u"("v");'
+    unique = 'CREATE UNIQUE INDEX "tv" ON "t"("v", "w");'
+    rows = 'INSERT INTO t VALUES(NULL,-9,1,NULL),(NULL,1,1,NULL),(1,2,1,NULL); INSERT INTO u VALUES(9);'
+    one = build("one", TABLE + unique + other + rows, "INCREMENTAL")
+    two = build("two", other + TABLE + unique + rows, "INCREMENTAL")
+    passed(one)
+    passed(two)
+    obs, _ = metadata(one)
+    refused(two, "Refusal.observation ", obs)
+    refused(one, "Refusal.observation ", obs[1:])
+    refused(one, "Refusal.observation ", obs + [obs[0]])
+    refused(packed, "Refusal.observations", obs)
+
+    # A real stock rebuild renumbers roots. Bind each immutable image
+    # independently. Old metadata cannot authorize the new root.
+    source = build("before", "CREATE TABLE scratch(x);" + TABLE + INDEX +
+                   "INSERT INTO t VALUES(1,7,2,NULL); DROP TABLE scratch;")
+    rebuilt = tmp / "after.db"
+    sql(source, "VACUUM INTO '" + str(rebuilt).replace("'", "''") + "';")
+    before, after = passed(source), passed(rebuilt)
+    assert before["bindings"][1]["root"] != after["bindings"][1]["root"]
+    refused(rebuilt, "Refusal.observation ", metadata(source)[0])
+
+    # Valid-looking xinfo for a different column or uniqueness must fail
+    # regeneration even when the metadata resolver can describe it exactly.
+    for field, pos, new, why in [
+        ("catalog", 3, 5, "observation"), ("catalog", 2, "u", "observation"),
+        ("catalog", 4, INDEX[:-1], "observation"), ("summary", 0, "u", "metadata"),
+        ("summary", 2, 0, "syntax"), ("summary", 4, 1, "metadata"),
+    ]:
+        bad = copy.deepcopy(obs)
+        bad[0][field][pos] = new
+        refused(one, "Refusal." + why, bad)
+    for field, new, why in [(4, 1, "syntax"), (5, "NOCASE", "syntax"), (3, "w", "metadata")]:
+        bad = copy.deepcopy(obs)
+        bad[0]["terms"][0][field] = new
+        refused(one, "Refusal." + why, bad)
+    bad = copy.deepcopy(obs)
+    bad[0]["terms"][0][2:4] = [2, "w"]
+    refused(one, "Refusal.syntax", bad)
+    bad = copy.deepcopy(obs)
+    bad[0]["terms"].pop()
+    refused(one, "Refusal.metadata", bad)
+
+    # Name, root, SQL and PRAGMA observations agree. The stored index
+    # still reflects the old declaration, which only full checking sees.
+    missing = build("missing", TABLE + INDEX + "INSERT INTO t VALUES(1,7,2,NULL),(3,14,4,NULL);",
+                    "FULL", """UPDATE sqlite_schema SET sql='CREATE INDEX "tv" ON "t"("w")'
+                               WHERE name='tv';""")
+    passed(missing, [], ["row 1 missing from index tv", "row 2 missing from index tv"])
+    null = build("null", TABLE + "INSERT INTO t VALUES(NULL,1,2,NULL);",
+                 change="""UPDATE sqlite_schema SET sql=replace(sql,'"v" INT','"v" INT NOT NULL');""")
+    passed(null, ["NULL value in t.v"], ["NULL value in t.v"])
+
+    for name, ddl, why in [
+        ("predicate", INDEX[:-1] + ' WHERE "v" > 0', "metadata"),
+        ("expression", 'CREATE INDEX "tv" ON "t"("v"+1)', "metadata"),
+        ("desc", 'CREATE INDEX "tv" ON "t"("v" DESC)', "syntax"),
+        ("collation", 'CREATE INDEX "tv" ON "t"("v" COLLATE NOCASE)', "syntax"),
+        ("blob", 'CREATE INDEX "tv" ON "t"("note")', "syntax"),
+        ("unquoted", 'CREATE INDEX tv ON t(v)', "syntax"),
+    ]:
+        refused(build(name, TABLE + ddl), "Refusal." + why)
+    refused(build("dynamic", "CREATE TABLE t(x INT)"), "Refusal.declaration")
+    refused(build("generated", 'CREATE TABLE "t"("x" INT, "y" INT AS ("x")) STRICT'), "Refusal.declaration")
+    refused(build("automatic", 'CREATE TABLE "t"("x" INT UNIQUE) STRICT'), "Refusal.declaration")
+    refused(build("view", TABLE + "CREATE VIEW v AS SELECT * FROM t"), "Stop.catalog")
+    wrong_type = build("wrong-type", 'CREATE TABLE "t"("v" ANY) STRICT; INSERT INTO t VALUES(1.5);',
+                       change="""UPDATE sqlite_schema SET sql=replace(sql,'ANY','INT');""")
+    assert query(wrong_type, "PRAGMA integrity_check") != [{"integrity_check": "ok"}]
+    refused(wrong_type, "CHECK expression")
+
+    hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
+    pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
+    assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
+    print("Resolved integrity controls passed", counts)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        compare(Path(directory))
