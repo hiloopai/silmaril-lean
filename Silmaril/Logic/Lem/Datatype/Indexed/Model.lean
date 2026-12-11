@@ -61,7 +61,7 @@ def fieldEquiv {p : TypeCtor} (q : Instance p) : {s : Field H} → (a : Label he
   | _, .list x, r =>
     ((L.manyEquiv I _).trans List.equivSigmaTuple.symm).trans (fieldEquiv q x r).listEquivOfEquiv
   | _, .wrap w _ ws x, r =>
-    ((L.wrapEquiv I w _).trans (Positive.Layer.congr (fieldEquiv q x r.2))).trans
+    ((L.wrapEquiv I w _).trans (Positive.Polynomial.Layer.congr (fieldEquiv q x r.2))).trans
       (Label.unpack q w ws x r.1).symm
 
 variable (i : H.Index) (q : Instance (heads i))

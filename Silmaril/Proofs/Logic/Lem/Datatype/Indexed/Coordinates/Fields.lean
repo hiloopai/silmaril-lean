@@ -35,7 +35,7 @@ theorem field_equiv (h : L.Realizes D) (a : Label heads p s) (r : a.Ready D)
     exact congrArg (fun f => List.map f xs) (funext (ih r))
   | wrap w safe ws a ih =>
     change (Label.unpack q w ws a r.1 (h.fieldEquiv q (.wrap w safe ws a) r x)).map _ = _
-    erw [h.unpack_field w safe ws a q r x, Positive.Layer.map_comp]
+    erw [h.unpack_field w safe ws a q r x, Positive.Polynomial.Layer.map_comp]
     exact congrArg (fun f => (L.wrapEquiv D w _ x).map f) (funext (ih r.2))
 
 theorem canonical (h : L.Realizes D) : Preserves h (ctor (out L D)) (carrier h) := by
