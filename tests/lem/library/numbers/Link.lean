@@ -251,18 +251,14 @@ public def main (args : List String) : IO Unit := do
   let mut rest := []
   let mut extra := none
   if keep.contains "--extra" || keep.contains "--full-imports" then
+    unless !keep.contains "--focus" && recursions.all (fun (name, _) => keep.contains name) do
+      throw (IO.userError "Num_extra needs the complete Num file")
     before := [← read "function.lem", ← read "maybe.lem"]
-    let ls ← read "list.lem"
-    -- Keep the complete List prefix through the concat examples, and
-    -- replicate with its printers for String.makeString. All imports
-    -- and the other nine files are passed to the linker unchanged.
-    let lists := if keep.contains "--full-imports" then ls else
-      {ls with decls := ls.decls.filter fun d =>
-        let i := d.span.start.line
-        i < 372 || (593 ≤ i && i ≤ 602)}
+    let lists ← read "list.lem"
+    unless lists.decls.length == 434 do throw (IO.userError "unexpected List declaration count")
     rest := [← read "tuple.lem", lists, ← read "string.lem", ← read "assert_extra.lem"]
     extra := some (← read "num_extra.lem")
-    IO.println s!"Replay with {lists.decls.length}/{ls.decls.length} List declarations"
+    IO.println s!"Replay of ten complete files with {lists.decls.length} List declarations"
   let mut failed := false
   for t in [Surface.Target.hol, .isabelle] do
     match checkNum t keep bool cls num before rest extra with
