@@ -200,23 +200,12 @@ private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
   if h : applyT m.t b = a then return ⟨b, h⟩
   else reject span "inconsistent monad parameter"
 
-/-- An equal instance can have a different nominal argument vector.
-Keep the module's representation so the checked bind reduces in the kernel. -/
-def resultHint (t : Ty 1) (b : Ty n) : Ty n :=
-  match Elaboration.argumentAt 0 t b with
-  | some a => if applyT t a = b then applyT t a else b
-  | none => b
-
-theorem resultHint_eq (t : Ty 1) (b : Ty n) : resultHint t b = b := by
-  unfold resultHint
-  split <;> simp_all
-
 private def actions (children : Scoped C σ) (ctx : σ) (path : Surface.Path)
     (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
     (l : Locals n) (inputs : List (Option (Ty n))) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
-    let ⟨u, v⟩ ← children.recur ctx l result (expected.map (resultHint m.t))
+    let ⟨u, v⟩ ← children.recur ctx l result expected
     let ⟨b, eq⟩ ← payload m result.span u none
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩

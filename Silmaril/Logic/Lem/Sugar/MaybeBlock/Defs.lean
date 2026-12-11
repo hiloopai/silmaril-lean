@@ -78,12 +78,12 @@ def numbers {D : TypeModel} (target : Surface.Target) : Elaboration.Adapter (lit
 
 variable (choose : (A : HOL.Pointed) → A.carrier)
 
-/-- Keep the empty size vector and singleton argument of the imported
-scheme for kernel reduction after checking the module's type. -/
+/-- Require the declared unary type of the imported option operations. -/
 def profile : Adapter.Profile where
   monadType? md := do
     let x ← Adapter.monadType md
-    if eq : x.val = t then some ⟨t, eq ▸ x.property⟩ else none
+    guard (x.val = t)
+    return x
 
 def sugarRules := Adapter.standardRules .hol (Sets.realizes_bind opts) profile
 def common := (literals .hol).union sugarRules rfl

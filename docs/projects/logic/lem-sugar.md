@@ -161,18 +161,17 @@ a requested key entails grouping evidence for that exact key.
 evidence for any key whose grouping is ambiguous. The last expression
 must have the requested key. The ordinary rules can specialize an
 empty list or polymorphic reference at that key. A binder key must come
-from the preceding action, its module's instantiated `t` and a projection through the
-pattern. If the reader cannot recover an input, it can omit names only
+from the preceding action, its module's instantiated `t` and a projection
+through the pattern. If the reader cannot recover an input, it can omit names only
 when none would expose an older local, value or module. The term
 checker still checks that action and resolves the pattern. A declaration
 or an annotation on the action can disambiguate missing input types.
 An ambiguous domain, an unsupported projection or an unrecognized
 final expression can still lack evidence.
 
-[`MaybeBlock.grouped`][maybe] gives the flat result for the original
-fifth block. The kernel checks the entire ascription. `Source.resultHint_eq`
-proves that writing the expected carrier with the module's type
-constructor preserves the type.
+[`MaybeBlock.grouped`][maybe] proves the flat grouping of the original
+fifth block. The kernel checks the entire ascription. The last
+expression receives the original expected type unchanged.
 
 ### Certifying a logical file
 
@@ -231,8 +230,8 @@ to the iterator. For the first row `(false,7,8)` the generated
 comprehension skips the row, but the generated universal raises
 `Match_failure`. The reference test checks that distinction. Expect
 partial-match warnings from OCaml for the universal and the fifth do
-block and its modified copy. The logical value theorems concern the two prover selections.
-The reference test does not invoke either external prover.
+block and its modified copy. The logical value theorems concern the two
+prover selections. The reference test does not invoke either external prover.
 
 ### Refutable do patterns
 
