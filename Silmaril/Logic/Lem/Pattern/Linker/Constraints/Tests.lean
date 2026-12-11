@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Standard.Thms
+import Silmaril.Logic.Lem.Pattern.Partial.Standard
+meta import Silmaril.Logic.Lem.Pattern.Partial.Standard
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Silmaril.Logic.Lem.Standard.Defs
 
@@ -233,5 +235,30 @@ private def hidden := [
   (numbered t freeArms).toOption == some [true,true,false,true] &&
     ((numbered t uncovered).mapError Surface.Diagnostic.message matches .error "pattern coverage unproved") &&
     hidden.all fun src => (Surface.parseFileNamed "test.lem" src).isOk && !(numbered t src).isOk
+
+-- The numeric guard fixes the right slot. It does not constrain the
+-- first slot or turn the original parameter into an exhaustive one.
+private def formals := "
+  let test28 = fun (x, (0:nat)) -> x
+  let test39 (x::_) (y:nat) = x+y
+  let test53 = fun ((x:nat),_) -> x + x
+  assert hit : test28 (true,(0:nat))
+  assert miss : test28 (true,(1:nat))
+  assert head : match test39 [(2:nat);8] 7 with 9 -> true | _ -> false end
+  assert empty : match test39 [] 7 with 0 -> true | _ -> false end
+  assert twice : match test53 ((2:nat),false) with 4 -> true | _ -> false end"
+
+private def formalCheck (t : Surface.Target) (optional : Bool) : Check (List Bool) :=
+  let add := " val natAdd : nat -> nat -> nat
+    class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
+    instance (NumAdd nat) let (+) = natAdd end"
+  (parseSources [("num.lem",num ++ add), ("pats3.lem","open import Num " ++ formals)]).bind fun fs =>
+  (Standard.prepare t fs).bind fun p =>
+    if optional then (linkFilesWith _ _ p.parameterHooks fs).map fun d => d.claims.map Claim.run
+    else (linkFilesWith _ _ p.hooks fs).map fun d => d.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  ((formalCheck t false).mapError Surface.Diagnostic.message matches .error "pattern coverage unproved") &&
+    (formalCheck t true).toOption == some [true,false,true,true,true]
 
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints.Tests

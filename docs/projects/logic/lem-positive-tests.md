@@ -206,6 +206,10 @@ arm, including those after a catch-all, and separately checks coverage.
 The [arm regressions][arm-tests] prove the original `test7` projection
 on HOL4 with reduced numeral imports for any pointed second carrier.
 They check `test4`, `test6`, `test7` and `test8` on both selections.
+The same solver takes equations from patterned formals. In
+`test28` the zero guard fixes one slot, in `test39` the addition
+fixes the list element, and in `test53` the unused slot stays
+polymorphic. The first two require separate completion on a miss.
 The three Boolean guards of `test12` and `test15` miss exactly
 `(true,true,true)`. Inferring the argument types does not fill that gap.
 

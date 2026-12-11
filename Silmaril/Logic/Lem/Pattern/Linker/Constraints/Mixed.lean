@@ -126,7 +126,6 @@ termination_by sizeOf e
 including unused parameters. -/
 def mixedProblem (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
     Option (TypeExpr n × Shape n) := do
-  guard (patternedBody R ns body)
   let outer := l.map fun (x, a) => (x, encode rigid a)
   let ((ts, bs), st) ← arguments (params.map (visitWith R ns true (l.map Prod.fst))) {next := 1}
   guard (bs.map Prod.fst).Nodup
@@ -136,6 +135,7 @@ def mixedProblem (l : Locals n) (params : List Surface.Pattern) (body : Surface.
 /-- Local bindings must determine every variable without quantifying any. -/
 def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Expr) :
     Option (Ty n) := do
+  guard (patternedBody R ns body)
   let (a, st) ← mixedProblem R ns l params body
   let sol ← st.solveClosed
   known (a.subst sol.subst)
@@ -146,6 +146,7 @@ def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namesp
     let (ps, body) := match e.val with
       | .lambda ps body => (ps, body)
       | _ => ([], e)
+    guard (patternedBody R ns body || ps.any (needsPattern ns))
     let (a, st) ← mixedProblem R ns [] ps body
     -- Mixed arms contribute equations only. There are no resolved
     -- subtrees to install. Generalize with the same visibility check
