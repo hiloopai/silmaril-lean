@@ -3,6 +3,7 @@ module
 import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Library.Structural.Combinators
 meta import Lean.Util.CollectAxioms
 
 /-! # Reading whole Standard histories at both target selections -/
@@ -117,6 +118,14 @@ theorem quotations (isa : Bool) : (readLinked? (inlineLink isa)).isSome := by
 
 private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
 
+/-- The alias specification and plain binding in Lem's `library/function.lem:50–51`. -/
+private def aliasLink (isa : Bool) :=
+  Library.Structural.Combinators.applyFiles.standard (target isa) (by cases isa <;> lem_rfl)
+
+theorem aliased (isa : Bool) :
+    (reportLinked (aliasLink isa)).map JobResult.accepted = [true, true] := by
+  cases isa <;> lem_rfl
+
 private def bools := lem_files% ["bool.lem" => "
   val not : bool -> bool
   let not x = match x with true -> false | false -> true end
@@ -161,7 +170,7 @@ end
 
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``originalDescription, ``described, ``boolean, ``booleanInputs, ``Certificate.justified,
+      ``aliased, ``originalDescription, ``described, ``boolean, ``booleanInputs, ``Certificate.justified,
       ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

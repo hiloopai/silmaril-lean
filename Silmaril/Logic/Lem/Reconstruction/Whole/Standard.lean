@@ -109,7 +109,8 @@ def directives {r D P} {A : Alignment P} (c : Directives.Linker.Whole.Config t r
     (R : ReaderAt A (some r) D) : Bundle (some r) D :=
   let builtin := ofInstall (Directives.Linker.Whole.builtin c).install
   let extra := ofInstall (Directives.Linker.Whole.reader A c R.expression).install
-  (builtin.union extra).restrict (· matches .directive .. | .spec .. | .value (.inline ..) | .value (.transform ..))
+  (builtin.union extra).restrict
+    (· matches .directive .. | .spec .. | .value (.plain ..) | .value (.inline ..) | .value (.transform ..))
 
 /-- Word type printers and administrative steps at the exact incoming
 scope. A termination request leaves the equations unchanged. -/
@@ -118,7 +119,7 @@ def librarySites {r} (inc : Component p.rules r p.types) : Bundle (some r) p.typ
     (· matches .directive ..)
 
 /-- Headers with a pending class implementation, a type-only inactive
-sibling, or a saved catalogue wrapper have separate contracts. -/
+sibling, or a saved definition have separate contracts. -/
 def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
   let inactive := ofInstall (Unavailable.Inactive.Whole.install (r := r) (D := p.types))
   let headers := (pending p (p.classes.trans inc)).union inactive
