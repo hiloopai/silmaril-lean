@@ -46,6 +46,14 @@ theorem Supplement.PreservesAllocations.datatype (back : PreservesAllocations p.
     ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
   Supplement.Proofs.datatype p back hr i path
 
+/-- A group with an inductive member cannot be one of the scalar or word
+opaque declarations, even on those module paths. -/
+theorem Supplement.PreservesAllocations.inductive_group (back : PreservesAllocations p.rules r)
+    {w s l ds pub} (hr : w.rules = some r) (i : CheckedInstallation w s ⟨l, .types ds⟩ pub)
+    (form : Datatype.Source.Whole.hasInductive (.install s ⟨l, .types ds⟩ pub)) :
+    ∃ x : Installation (Datatypes.contract p.groups) i.extension s ⟨l, .types ds⟩ pub, Datatypes.law p.groups x :=
+  Supplement.Proofs.inductive_group p back hr i form
+
 theorem Supplement.numeric (back : PreservesHeaders p.rules r) {w s d pub} (hr : w.rules = some r)
     (i : CheckedInstallation w s d pub) (h : Numeric.Source.Whole.site d pub) :
     Numeric.Source.Whole.Ready t p.types i.extension s d pub :=
@@ -61,11 +69,13 @@ namespace Bundle
 /-- Prepend local datatype and all-size numeric checks when every
 such header still requires the Standard rule on these frames. -/
 def withAllocations (B : Bundle (some r) p.types) (back : PreservesAllocations p.rules r) : Bundle (some r) p.types :=
-  let types : InstallReaderAt (Datatypes.law p.groups) (some r) p.types := fun {_ s d _} hr _ i =>
+  let types : InstallReaderAt (Datatypes.law p.groups) (some r) p.types := fun {_ s d pub} hr _ i =>
     match d, i with
-    | ⟨_, .types _⟩, i =>
+    | ⟨l, .types ds⟩, i =>
       if path : s.path ≠ ["Num"] ∧ s.path ≠ ["Machine_word"] then
         some ⟨back.datatype p hr i path⟩
+      else if h : Datatype.Source.Whole.hasInductive (.install s ⟨l, .types ds⟩ pub) then
+        some ⟨back.inductive_group p hr i h⟩
       else none
     | _, _ => none
   let numeric : InstallReaderAt (Numeric.Source.Whole.alignment p).install (some r) p.types :=
