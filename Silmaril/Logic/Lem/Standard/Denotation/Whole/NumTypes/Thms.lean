@@ -24,17 +24,22 @@ theorem Represents.interpret (h : Represents x T) (p : Prepared t) :
 theorem represents_of_fixed (h : head x ∈ Standard.fixed) : ∃ A, Represents x A :=
   Proofs.represents_of_fixed h
 
-theorem Represents.unique (p : Prepared t) {A B : HOL.Pointed} (h : Represents x A) (k : Represents x B) :
+theorem Represents.unique {A B : HOL.Pointed} (h : Represents x A) (k : Represents x B) :
     A = B :=
-  Proofs.unique p h k
+  Proofs.unique h k
 
-theorem Represents.denotes_iff (h : Represents x T) (p : Prepared t) (D : TypeModel) :
+theorem Represents.denotes_iff (h : Represents x T) (D : TypeModel) :
     Denotes D x ↔ D.interpret (head x) = fun _ _ => T :=
-  Proofs.denotes_iff h p D
+  Proofs.denotes_iff h D
 
 theorem prepared (p : Prepared t) (hd : w.types = p.types)
     (i : Reconstruction.Whole.Installation contract f s d pub) : law i :=
   Proofs.prepared p hd i
+
+theorem Header.installs_iff (h : Header f s d pub) :
+    Development.installs f = true ↔ head h.name.val ∉ Scalar.heads := by
+  have step := h.effect
+  cases f <;> simp_all [transition, Development.installs]
 
 theorem Header.typed (h : Header f s d pub) (ps : List String) :
     TypeIn (s.install pub d.val).visible ps (.app ⟨h.name, []⟩ []) (Scalar.atom ["Num"] h.name.val) :=
@@ -42,25 +47,25 @@ theorem Header.typed (h : Header f s d pub) (ps : List String) :
 
 /-- No term interpretation enters this condition. Correctness at all
 assignments is equivalent to the single preceding nullary operator. -/
-theorem Header.meaning_iff (h : Header f s d pub) (p : Prepared t) (ref : Represents h.name.val T)
+theorem Header.meaning_iff (h : Header f s d pub) (ref : Represents h.name.val T)
     (i : Reconstruction.Whole.Installation contract f s d pub) (N : Interpretation v.frag) :
     meaning i N ↔ (N.reduct f.hom).types.interpret (head h.name.val) = fun _ _ => T :=
-  Proofs.meaning_iff h p ref i N
+  Proofs.meaning_iff h ref i N
 
 open Development.Target VerifiedTargets in
-theorem Header.inputs_iff (h : Header f s d pub) (p : Prepared t) (ref : Represents h.name.val T)
+theorem Header.inputs_iff (h : Header f s d pub) (ref : Represents h.name.val T)
     (i : Reconstruction.Whole.Installation contract f s d pub) (P : Development.InstallPolicy) :
     inputLaw P meaning i ↔ ∀ I : Interpretation (Imports f), installations P f (restore f I) →
       I.types.interpret (head h.name.val) = fun _ _ => T :=
-  forall_congr' fun I => imp_congr_right fun _ => h.meaning_iff p ref i (restore f I)
+  forall_congr' fun I => imp_congr_right fun _ => h.meaning_iff ref i (restore f I)
 
 open CrossTarget.Scheduled in
 theorem Header.linked_iff {target reg fs} (b : Build target reg w fs)
     (a : Site b.world) (h : Header a.install.extension a.scope a.decl a.pub)
-    (p : Prepared t) (ref : Represents h.name.val T) (N : Interpretation b.world.frag) :
+    (ref : Represents h.name.val T) (N : Interpretation b.world.frag) :
     meaning h.installation (N.reduct a.suffix.hom) ↔
       (N.reduct b.files.extension.hom).types.interpret (head h.name.val) = fun _ _ => T :=
-  h.meaning_iff p ref h.installation (N.reduct a.suffix.hom)
+  h.meaning_iff ref h.installation (N.reduct a.suffix.hom)
 
 open Development VerifiedTargets in
 /-- On a nominal batch both default policies force the prepared
@@ -84,6 +89,14 @@ theorem fresh_linked {target reg fs} (b : Build target reg w fs) (a : Site b.wor
     meaning i (N.val.reduct a.suffix.hom) := fun x =>
   show Denotes N.val.types x.name.val from
     (a.suffix.types_eq.symm.trans (fresh_admitted_types b.files.extension batch C N.val N.property)) ▸ h x
+
+open CrossTarget.Scheduled Development in
+theorem pinned_linked {target reg fs} (b : Build target reg w fs) (a : Site b.world)
+    (i : Reconstruction.Whole.Installation contract a.install.extension a.scope a.decl a.pub)
+    (h : law i) (batch : installs b.files.extension = true) C (N : (linked b pinned C).Model) :
+    meaning i (N.val.reduct a.suffix.hom) := by
+  rw [((installed_models b.files.extension C batch N.val).mp N.property).2, runtime_reduct]
+  exact h
 
 /-- Check the actual header and transition under the containing policy.
 The prepared type equality suffices even if other rules own declarations. -/

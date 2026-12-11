@@ -10,7 +10,7 @@ open Core Elaboration Library
 
 abbrev head : String → TypeCtor := Scalar.head ["Num"]
 
-/-- The independent carrier specification for the prover profiles.
+/-- The independent specification for Standard’s pointed carriers.
 Float heads preserve bits. No floating-point or printer law follows. -/
 inductive Represents : String → HOL.Pointed → Prop where
   | natural : Represents "natural" ⟨Nat, 0⟩
@@ -30,7 +30,8 @@ def publication (name : String) : Publication where
   typeBindings := if head name ∈ Scalar.heads then []
     else [(name, (Datatype.Source.profile []).nominal ["Num"] name)]
 
-/-- No definition, replacement or extra step may be hidden here. -/
+/-- Require a single transition. Its primitive term table is outside
+this type-only contract. -/
 def transition {w v : World} (name : String) : Extension w v → Bool
   | .id _ => decide (head name ∈ Scalar.heads)
   | .install .. => decide (head name ∉ Scalar.heads)
@@ -61,7 +62,8 @@ def header? (f : Extension w v) (s : Scope) (d : Surface.Decl) (pub : Publicatio
     Option (Header f s d pub) :=
   match src : d.val with
   | .types [⟨x, [], none, .opaque⟩] =>
-    if h : s.path = ["Num"] ∧ head x.val ∈ Standard.fixed ∧ pub = publication x.val ∧ pub.valid s ∧ transition x.val f then
+    if h : s.path = ["Num"] ∧ head x.val ∈ Standard.fixed ∧
+        pub = publication x.val ∧ pub.valid s ∧ transition x.val f then
       let out := s.install pub d.val
       if look : resolves out.visible x.val ∧ resolves out.exports x.val then
         some ⟨x, src, h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2, look.1, look.2⟩
