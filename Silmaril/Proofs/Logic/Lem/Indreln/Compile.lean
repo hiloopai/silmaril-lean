@@ -27,7 +27,7 @@ private theorem eval_all (a : Ty n) (t : Compile.Formula F (Γ.push a)) (ρ : En
   change decide (∀ x, t.eval (Compile.model M) δ (ρ.push x) = true) = true ↔ _
   exact decide_eq_true_iff
 
-private theorem eval_alls (t : Compile.Formula F (under Γ Δ)) (ρ : Env δ Γ) :
+theorem eval_alls (t : Compile.Formula F (under Γ Δ)) (ρ : Env δ Γ) :
     (Compile.alls Δ t).eval (Compile.model M) δ ρ = true ↔
       ∀ xs, t.eval (Compile.model M) δ (extend ρ xs) = true := by
   induction k generalizing d with
@@ -40,7 +40,7 @@ private theorem eval_alls (t : Compile.Formula F (under Γ Δ)) (ρ : Env δ Γ)
       · intro h x
         exact (ih t (ρ.push x)).mpr fun xs => h (Fin.cons x xs)
 
-private theorem eval_and (p q : Compile.Formula F Γ) (ρ : Env δ Γ) :
+theorem eval_and (p q : Compile.Formula F Γ) (ρ : Env δ Γ) :
     (Compile.cond p q (.bool false)).eval (Compile.model M) δ ρ = true ↔
       p.eval (Compile.model M) δ ρ = true ∧ q.eval (Compile.model M) δ ρ = true := by
   have h (a b : Bool) : (if a then b else false) = true ↔ a = true ∧ b = true := by
@@ -54,7 +54,7 @@ private theorem eval_or (p q : Compile.Formula F Γ) (ρ : Env δ Γ) :
     cases a <;> simp
   exact h _ _
 
-private theorem eval_imp (p q : Compile.Formula F Γ) (ρ : Env δ Γ) :
+theorem eval_imp (p q : Compile.Formula F Γ) (ρ : Env δ Γ) :
     (Compile.cond p q (.bool true)).eval (Compile.model M) δ ρ = true ↔
       (p.eval (Compile.model M) δ ρ = true → q.eval (Compile.model M) δ ρ = true) := by
   have h (a b : Bool) : (if a then b else true) = true ↔ (a = true → b = true) := by
@@ -65,7 +65,7 @@ private theorem eval_expr {a : Ty n} (v : Ren Γ Δ) (t : Term F Γ a) (ρ : Env
     (Compile.expr v t).eval (Compile.model M) δ ρ = t.eval M δ (v.pull ρ) :=
   (Term.eval_map Hom.left _ _ _ _).trans (eval_rename M δ t v ρ)
 
-private theorem eval_atom (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ) (a : Atom F σ Γ)
+theorem eval_atom (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ) (a : Atom F σ Γ)
     (ρ : Env δ Δ) :
     (Compile.atom p v a).eval (Compile.model M) δ ρ = true ↔
       (a.fact M δ (v.pull ρ)).holds (relations (p.pull ρ)) := by
@@ -96,20 +96,27 @@ private theorem eval_clauses (p : Ren (predicateTypes σ) Δ) (rs : List (Rule F
   | nil => exact ⟨fun _ _ hr => (List.not_mem_nil hr).elim, fun _ => rfl⟩
   | cons r rs ih => simp only [Compile.clauses, eval_and, eval_clause, ih, List.forall_mem_cons]
 
+theorem eval_intersection (test : Compile.Test F σ) (P : Relations T σ δ → Prop)
+    (h : ∀ {l} {Ξ : Ctx n l} (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
+      (test p).eval (Compile.model M) δ ρ = true ↔ P (relations (p.pull ρ)))
+    (i : Fin m) (xs : Args T σ δ i) :
+    applyPred (σ i).types ((Compile.intersection test i).value (Compile.model M) δ) xs = true ↔
+      ∀ X, P X → xs ∈ X i := by
+  simp only [Term.value, Compile.intersection, eval_lams]
+  erw [eval_alls]
+  simp only [eval_imp, h, Term.eval_apps, eval_var, pull_comp, pull_inner, pull_outer]
+  change (∀ ps : Env δ (predicateTypes σ), P (relations ps) → xs ∈ relations ps i) ↔ _
+  constructor
+  · intro incl X
+    have hx := incl (characteristic X)
+    rwa [relations_characteristic] at hx
+  · exact fun incl ps => incl (relations ps)
+
 theorem eval_declaration (B : Block F σ) (i : Fin m) (xs : Args T σ δ i) :
     applyPred (σ i).types ((Compile.declaration B i).value (Compile.model M) δ) xs = true ↔
       xs ∈ B.denotes M δ i := by
-  simp only [Term.value, Compile.declaration, eval_lams]
-  erw [eval_alls]
-  simp only [eval_imp, eval_clauses,
-    Term.eval_apps, eval_var, pull_comp, pull_inner, pull_outer]
-  change (∀ ps : Env δ (predicateTypes σ), B.Closed M δ (relations ps) → xs ∈ relations ps i) ↔ _
-  rw [B.mem_iff]
-  constructor
-  · intro h X
-    have hx := h (characteristic X)
-    rwa [relations_characteristic] at hx
-  · exact fun h ps => h (relations ps)
+  exact (eval_intersection M δ _ (B.Closed M δ) (fun p ρ => eval_clauses M δ p B.rules ρ) i xs).trans
+    (B.mem_iff M δ i xs).symm
 
 theorem applyPred_ext {f g : Val δ (predTy Δ)}
     (h : ∀ xs, applyPred Δ f xs = true ↔ applyPred Δ g xs = true) : f = g := by
