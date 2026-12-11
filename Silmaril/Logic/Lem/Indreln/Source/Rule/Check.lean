@@ -4,6 +4,8 @@ public import Silmaril.Logic.Lem.Indreln.Source.Rule.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Expression.Thms
 public import Silmaril.Logic.Lem.Elaboration.Expression.Check
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
+public import Silmaril.Logic.Lem.Sugar.Adapter.Hints
 
 /-! # Infer the universally bound locals jointly, then replay each expression -/
 
@@ -171,6 +173,28 @@ def prepareAnnotation (types : Types) (k : Nat) (i : Fin ls.length) (opt : Optio
       if h : a = Γ i then .ok ⟨fun _ he => Option.some.inj he ▸ h ▸ ha⟩
       else reject t.span "inconsistent local annotation"⟩
 
+/-- Supplement an underdetermined ground telescope from the original
+premise. The same collector used in quantifiers respects inner binders
+and instantiates the selector scheme in the actual field namespace.
+Retain all initial obligations. No expression or symbol comes from
+this query. -/
+def inferRuleLocals (r : Surface.Rule) (useReader : Bool)
+    (os : List (Obligation w.frag ps.length (localNames r).length)) :
+    Check (Ctx ps.length (localNames r).length) :=
+  match inferLocals r.name.span os with
+  | .ok Γ => .ok Γ
+  | .error err =>
+    if useReader && c.noModes && ps.isEmpty then
+      let records : Sugar.Adapter.RecordHints := {
+        project? := Datatype.Adapter.projection
+        field? := fun ns label => ((ns.fieldBinding label).map Subtype.val).map Elaboration.Shape.Binding.scheme }
+      let q : Surface.Expr := ⟨r.premise.span, .quant true (r.binders.map (fun b => .name b.1)) r.premise⟩
+      let tys := Sugar.Adapter.binderTypes w c.visible ps [] Fin.elim0 q none (some .bool) (fun _ => none) (some records)
+      let more := (List.finRange (localNames r).length).filterMap fun i =>
+        tys[i.val]?.join.map fun v => Obligation.term (F := w.frag) (.var i) v
+      if more.isEmpty then .error err else inferLocals r.name.span (os ++ more)
+    else .error err
+
 def linkRule (types : Types) (fuel : Nat) (r : Surface.Rule) (go? : Option (Reader w c.visible) := none) :
     Check {v // RuleLinks c types r v} := do
   let ls := localNames r
@@ -178,7 +202,7 @@ def linkRule (types : Types) (fuel : Nat) (r : Surface.Rule) (go? : Option (Read
     let ann ← gather fun i => prepareAnnotation (w := w) (ps := ps) ls types fuel i (annotation r i)
     let a ← prepareAtom c ls go? fuel r.relation.span r.relation.val r.args
     let p ← preparePremise c ls go? fuel r.premise
-    let Γ ← inferLocals r.name.span
+    let Γ ← inferRuleLocals c r go?.isSome
       ((List.ofFn fun i => (ann i).obligations).flatten ++ a.obligations ++ p.obligations)
     let hs ← gather fun i => (ann i).finish Γ
     let av ← a.finish Γ

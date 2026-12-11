@@ -656,7 +656,9 @@ A [development](lem-development.md) admits models via
 `Development.follow P linked.development.files.extension C`. The input
 contract `C` and batch policy `P` may admit several interpretations,
 including different nominal carriers. Admission does not establish claims
-in the input files.
+in the input files. The [whole-link compiler](lem-link-equations.md#validate-installations-in-the-final-target-model)
+uses these source laws to validate qualified calls and recursive clauses
+in the same target model as the ordinary defining equations.
 
 * `installation` locates a scheduled installation in the active sources.
   `published` classifies **each canonical callable** in its publication

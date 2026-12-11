@@ -1,6 +1,14 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
+meta import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
+import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
+import Silmaril.Logic.Lem.Pattern.Partial.Standard
+meta import Silmaril.Logic.Lem.Pattern.Partial.Standard
+import Silmaril.Logic.Lem.Sugar.Standard.Defs
+meta import Silmaril.Logic.Lem.Sugar.Standard.Defs
 import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
 meta import Silmaril.Logic.Lem.Shallow.Manual.OpaqueMap.Defs
 import tests.lem.library.numbers.Logical
@@ -169,7 +177,11 @@ open Tests.Supplements (outside guarded options setup)
 
 private def extras (t : Surface.Target) (paths : List String) : List String :=
   if paths == ["manual/display43.lem"] then ["Display43.map"]
-  else Tests.Supplements.extras t paths
+  else Tests.Supplements.extras t paths ++
+    match paths.head? with
+    | some "tests/backends/classes2.lem" => ["binaryFold"]
+    | some "tests/backends/pats3.lem" => ["recursiveClauses"]
+    | _ => []
 
 -- The client supplies a distinct qualified head. The printer text in
 -- the report comes from the linked job, never the operator's meaning.
@@ -183,7 +195,106 @@ private def opaqueMapLink (t : Surface.Target) (root : String) (ss : Sources) : 
       | _ => none
     (outcome root (.ok b) false).mergeObj (.mkObj [("typePrinters", toJson tokens)])
 
-private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.File)
+-- Keep the library dispatch when trying a declaration adapter in
+-- the root. In particular, do not reroute an imported recursive group.
+private def declarationsAt {r D} (root : String) (base opt : Hooks (some r) D) : Hooks (some r) D :=
+  let route (d : Surface.Decl) := if d.span.start.file == root then opt else base
+  { base with
+    plan t s d := (route d).plan t s d
+    install w hr hd s d := (route d).install w hr hd s d
+    installStep w hr hd s d := (route d).installStep w hr hd s d
+    installKeys w hr hd s d := (route d).installKeys w hr hd s d }
+
+-- Completion is confined to expressions of the named test. Imported
+-- definitions and all declaration hooks retain the exact prior policy.
+private def atRoot {r D} (root : String) (base opt : Hooks (some r) D) : Hooks (some r) D :=
+  { base with
+    expression w hr hd ns ps go ls Γ e hint :=
+      (if e.span.start.file == root then opt else base).expression w hr hd ns ps go ls Γ e hint
+    expressionGroup w hr hd ns ps go ls Γ δ e hint group :=
+      (if e.span.start.file == root then opt else base).expressionGroup w hr hd ns ps go ls Γ δ e hint group }
+
+private inductive Completion
+  | doBlock | parameter | rows
+
+private def Completion.names : Completion → List String
+  | .doBlock => ["doPoint"]
+  | .parameter => ["parameterPoint"]
+  | .rows => ["matchPoint", "parameterPoint", "functionPoint"]
+
+private def completion? : String → Option Completion
+  | "tests/ident_backend/do_notation.lem" => some .doBlock
+  | "tests/backends/exps.lem" => some .parameter
+  | "tests/backends/pats3.lem" | "tests/ident_backend/basic_exprs.lem" => some .rows
+  | _ => none
+
+-- Only evaluate the two scalar functions. All linked claims remain unevaluated.
+open Core in
+private def offsetSamples {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) :
+    Option (List (Nat × String × String)) := do
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.scalars.eq_types.symm)
+  let read (name : String) (a : Ty 0) : Option (@Val 0 (Scalar.types p.types) Fin.elim0 (.arr a Scalar.string)) := do
+    let k := ["Pats3", name]
+    let s : Scheme := ⟨0, .arr a Scalar.string⟩
+    let v ← Shallow.value? d k s
+    guard (v.key == k && decide ((d.world.bodyAt k).map (·.scheme) = some s))
+    return rt s v.symbol Fin.elim0
+  let f : Nat → List UInt8 ← read "test61" .nat
+  let g : Nat → List UInt8 ← read "test61a" Scalar.natural
+  ([0, 3, 4, 5, 28, 29, 30, 31, 39, 40, 41, 49, 50, 51] : List Nat).mapM fun x => do
+    let left ← String.fromUTF8? ⟨(f x).toArray⟩
+    let right ← String.fromUTF8? ⟨(g x).toArray⟩
+    return (x, left, right)
+
+private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sources)
+    (hooks : Hooks (some r) p.types) : Json :=
+  match linkSourcesWith r p.types hooks ss with
+  | .error e => failure "link" e
+  | .ok b =>
+    let data := outcome root (.ok b.development) false
+    if root == "tests/backends/pats3.lem" then
+      data.mergeObj (.mkObj [("offsetSamples", toJson (offsetSamples p b.development))])
+    else if root != "tests/ident_backend/basic_exprs.lem" then data else
+    -- The unused existential binder does not occur in the result type.
+    -- Read the arity of the saved Boolean body without evaluating it.
+    let arity := (b.development.world.bodyAt ["Basic_exprs", "test58"]).bind fun v =>
+      if v.scheme.body matches .bool then some v.scheme.arity else none
+    data.mergeObj (.mkObj [("test58BoolArity", toJson arity)])
+
+private def completedLink {t r} (policy : Completion) (root : String) (ss : Sources)
+    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) : Json :=
+  match policy with
+  | .doBlock =>
+    letI := p.types
+    let m := Sugar.Standard.completion p Silmaril.Logic.HOL.Pointed.point
+    let b := Basis.on m
+    let host := base _ (Sugar.Standard.original b r)
+    let opt := Sugar.Standard.completeDo p b ((Basis.onSelf m).hom _ .fresh)
+      (Sugar.Standard.extendComponent b inc) host
+    reportLink p root ss (atRoot root host opt)
+  | .rows =>
+    let matchPart := Pattern.Partial.component p.patterns r p.types
+    let params := Pattern.Partial.Parameter.component p.patterns _ p.types
+    let opt := p.parameterOver (inc.trans matchPart) (p.pointOver inc base)
+    let combined := matchPart.trans params
+    let functions := Pattern.Partial.Function.component p.patterns _ p.types
+    let allRows := p.functionOver (inc.trans combined) opt
+    reportLink p root ss (atRoot root (base _ (combined.trans functions)) allRows.hooks)
+  | .parameter =>
+    let part := Pattern.Partial.Parameter.component p.patterns r p.types
+    reportLink p root ss (atRoot root (base _ part) (p.parameterOver inc base).hooks)
+
+private def tryPolicy {t r} (policy : Option Completion) (root : String) (ss : Sources)
+    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) :=
+  match policy with
+  | some mode => completedLink mode root ss p inc base
+  | none => reportLink p root ss base.hooks
+
+private def rootAdapter {a b D} (root : String) (rest : Component a b D)
+    (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
+  fun _ i => declarationsAt root (base _ (rest.trans i)) (opt _ i)
+
+private def extraLink (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
   let add := extras t (fs.map (·.filename))
@@ -193,16 +304,23 @@ private def extraLink (t : Surface.Target) (root : String) (fs : List Surface.Fi
   | .error e => failure "prepare" e
   | .ok p =>
     let cfg := setup add u t p
-    match linkSourcesWith cfg.rules cfg.prepared.types cfg.hooks ss with
-    | .error e => failure "link" e
-    | .ok b => outcome root (.ok b.development) false
+    let prior := (Tests.Supplements.composable add u t p).adapter
+    if add.contains "recursiveClauses" then
+      let r := Recursion.Clauses.extend cfg.prepared cfg.incl prior
+      let rest := Component.right (a := Recursion.Clauses.rules t) cfg.incl.rules.1
+      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior r)
+    else if add.contains "binaryFold" then
+      let b := Recursion.Nominal.Binary.extend cfg.prepared cfg.incl prior
+      let rest := Component.right (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
+      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior b)
+    else tryPolicy policy root ss cfg.prepared cfg.incl prior
 
-private def supplied (t : Surface.Target) (root : String) (fs : List Surface.File) :=
-  extraLink t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
+private def supplied (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :=
+  extraLink policy t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
     Silmaril.Logic.Lem.Tests.Words.release guarded
 
-private theorem supplied_eq (t : Surface.Target) (root : String) (fs : List Surface.File) :
-    supplied t root fs = extraLink t root fs (Standard.mathematical t)
+private theorem supplied_eq (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :
+    supplied policy t root fs = extraLink policy t root fs (Standard.mathematical t)
       Word.Configuration.release ⟨Unfoldr.table outside, rfl⟩ := by
   unfold supplied
   rw [Silmaril.Logic.Lem.Tests.Standard.mathematical_eq, Silmaril.Logic.Lem.Tests.Words.release_eq]
@@ -225,12 +343,17 @@ private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surfa
 private def link (corpus : Corpus) (target : Surface.Target) (root : String) (paths : List String)
     (checkpoint retry : Bool) : Json := Id.run do
   let add := if retry then extras target paths else []
+  let withTrials := fun (data : Json) (trial : Option Completion → Json) =>
+    if add.isEmpty then data else
+    let strict := data.mergeObj (.mkObj [("supplies", toJson add), ("supplied", trial none)])
+    match completion? root with
+    | none => strict
+    | some mode => strict.mergeObj (.mkObj [("completion", toJson mode.names), ("completed", trial (some mode))])
   let blocked := fun phase err =>
     let diagnostic := failure phase err
     let modes := if checkpoint then ["standard", "mathematical"] else ["plain", "library", "standard", "logical"]
     let data := Json.mkObj (modes.map fun m => (m, diagnostic))
-    if add.isEmpty then data
-    else data.mergeObj (.mkObj [("supplies", toJson add), ("supplied", diagnostic)])
+    withTrials data (fun _ => diagnostic)
   let mut files := []
   for path in paths do
     match corpus.lookup path with
@@ -240,8 +363,7 @@ private def link (corpus : Corpus) (target : Surface.Target) (root : String) (pa
   files := files.reverse
   if checkpoint then
     let data := checkpointLink target root files
-    if add.isEmpty then return data
-    return data.mergeObj (.mkObj [("supplies", toJson add), ("supplied", supplied target root files)])
+    return withTrials data (fun c => supplied c target root files)
   let report := fun q rr =>
     let (stage, result) := staged target files q rr
     match result with

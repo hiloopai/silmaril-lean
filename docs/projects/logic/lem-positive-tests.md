@@ -32,37 +32,49 @@ fails to emit `basic_type`. Printer success says nothing about
 acceptance by a target kernel.
 
 The two regular profiles remain in `standard` and `mathematical`.
-Neither links an intact positive test at the [arithmetic revision][revision].
-Use `supplied` only for a closure with the named additional
-interpretations. These include guarded `unfoldr` with the empty list
-off its termination domain, all 312 Machine_word widths, and on HOL4
-the constant empty list for the arbitrary ordered-list function.
-That function does not enumerate nonempty sets. Linking records
-obligations without evaluating or proving them.
+The ordinary mathematical profile handles `basic_type` without extra supplies.
+If `supplies` is present, `supplied` records a separate attempt with
+the shared guarded `unfoldr`, 312 Machine_word widths and, on HOL4,
+the arbitrary ordered-list function. Off the finite-trace domain
+`unfoldr` returns the empty list. The chosen HOL4 function always
+returns the empty list, so it does not enumerate nonempty sets.
+The `classes2` trial enables the checked binary fold and `pats3` enables
+checked unsigned recursive clauses. Each adapter handles declarations
+only in its own root.
 
-To see the first diagnostic or job counts for each root, along with
-the number of inactive top-level declarations, run
+For four tests, `completion` names additional interpretations of
+pattern misses. They apply only in the named test file. The same
+imports and supplies are used for each run. Only `completed` records
+the outcome under these interpretations. Linking records obligations
+without evaluating or proving them.
+
+To print each strict result, candidate completion, inactive count
+and diagnostic, run
 
 ```sh
 jq -r '.roots[] | select(.group == "tests") | . as $r |
   ("hol","isabelle") as $t | .[$t] |
-  (.supplied // .mathematical) as $s |
+  ((if .supplied then "supplied" else "mathematical" end),
+   (if .completed then "completed" else empty end)) as $m |
+  .[$m] as $s |
   [$r.path, $t, .upstream.emitted,
    (.participation.declarations - (.participation.active | length)),
-   $s.phase, $s.rootJobs, $s.jobs, $s.file, $s.line, $s.message] | @tsv' /tmp/positive.json
+   $m, $s.phase, $s.rootJobs, $s.jobs, $s.file, $s.line, $s.message] | @tsv' /tmp/positive.json
 ```
 
 ## Assertions on original sources
 
 The supplemented run requires every remaining test diagnostic to be
-in its own root. For a successful link the common reader checks the module closure,
-selected claims and job count. The test assertions also require runtime
+in its own root. For a successful link the common reader checks
+the module closure, selected claims and job count. The test assertions also require runtime
 separation from type-only names. The following root counts apply to
 both selections. A job may be a definition, an installation or a
 claim. A type-only installation contributes one job.
 
 | Original test | Root jobs | What the reader checks |
 | --- | ---: | --- |
+| [basic_type][anon] | 25 | Fourteen ordinary values, three constructor families and five indexed values |
+| [classes2][classes2] | 11 | Original declaration sites, constructors and constrained binary fold |
 | [classes3][classes3] | 4 | Selected methods, definitions, type-only installations and instance site |
 | [coq_exps_test][coq] | 28 | 24 ordinary values in order, three type declarations and the [qualified empty set](../../../Silmaril/Logic/Lem/Classes/Adapter/RestrictionTests.lean) `aa : forall 'a. SetType 'a => set 'a` |
 | [indreln2][indreln] | 3 | The datatype and two relations. See the [independent arithmetic comparison](lem-indreln.md#all-original-imports). |
@@ -79,26 +91,80 @@ Six are active on HOL4 and five on Isabelle. Method selectors inside the
 class are counted separately from these top-level sites. [Method checking](lem-classes.md#target-specific-methods)
 explains how all source fields are checked before projection.
 
-## Remaining coverage
+## Partial patterns and remaining coverage
 
-With the six required links, the other ten original tests exercise the
-following boundaries. The reader reports the current first diagnostic
-and permits new successes.
+On each selection eight intact tests are required to link with strict
+coverage. Four others must fail at a specific refutable pattern with
+these same rules. All four must link under their separate opt-in policies.
+The reader counts those runs under
+`completed-attempts`, `completed-ok` and
+`completed-gained-over-supplied` in the per-group summary.
 
-- `classes2` uses recursion on a polymorphic binary tree with a
-  class-constrained leaf. `pats3` has a completely unconstrained
-  parameter and a ground result in a match arm. `basic_type` starts
-  its values with an anonymous type annotation.
-- `exps`, `basic_exprs` and `do_notation` contain refutable local or
-  formal patterns. The explicit completion for do blocks is separate.
+| Root | Strict rejection | Required outcome with completion |
+| --- | --- | --- |
+| [exps][exps] | Line 114, parameter `(x, [])` | 89 jobs including `test67a` and `test81` |
+| [do_notation][do] | Line 50, do pattern | Nine jobs including all six do blocks |
+| [pats3][annotated] | Line 79, Boolean match | 64 jobs with all 62 values and both offset schemes |
+| [basic_exprs][exprs] | Line 28, single-row function | 72 jobs, including the one-parameter Boolean body of `test58` |
+
+The guarded constructor let on line 53 of `exps` needs no fallback.
+[Its proof][guarded] gives the value 2 and describes both outcomes
+of the parameter on line 114. On a hit it returns the first component.
+On a nonempty list the optional semantics returns that carrier's point.
+Similarly, [do completion](lem-sugar.md#refutable-do-patterns)
+selects the point of the result type on a miss. These choices do not
+establish a particular prover's value for an unspecified expression.
+For `basic_exprs` and `pats3`, apply the match, parameter and
+[ordered function](lem-patterns.md#ordered-rows-in-a-partial-function)
+policies together. Like `coq_exps_test.aa`, the empty set
+`basic_exprs.test53` uses a `SetType` dictionary. The reader requires
+its qualified installation at line 92. In `basic_exprs.test58` the unused binder in
+`exists x y . x` contributes a type parameter. The reader checks
+the arity and Boolean result of the saved body without evaluating
+it. The [independent proof](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
+uses the carrier’s point for the second witness. A diagnostic
+position alone does not certify the preceding declarations.
+
+For `pats3` the [authenticated singleton let][singleton] gives 4
+on its literal initializer. The [clause proof][clauses] checks the
+interleaved definitions of `test44` and `test45`. The [last
+declaration][offset] uses `Num.natural`, a distinct type from `nat`
+even though both have natural-number carriers. The reader checks
+the installation sites of all three type declarations and all four
+recursive jobs, the inline `test46` and the 56 ordinary definitions
+in source order.
+It resolves `test61 : nat -> string` and `test61a : Num.natural -> string`
+at their canonical keys and checks their saved schemes. It evaluates
+both scalar functions at 14 boundary inputs and compares the strings
+to an independent partition of the domain. At 40 the literal row
+wins over the offset 31. At 50 the first offset wins. The
+[ascription and matching laws][offset-proof] explain the domain
+selection and each offset guard.
+
+The [binary fold comparison][count-proof] proves the leaf and node
+equations at the selected class dictionary. Replacing the recursive
+call on the left child by a call on the parent would admit no total
+solution when some leaf has positive weight.
+
+The remaining inputs exercise other boundaries.
+
 - `basic_typedefs` mixes an opaque type with aliases and constructors.
   `out10` uses a locally declared term type in a relation with a witness.
-- [`coq_backend_skips`][skips] includes a function on the datatype
-  itself as a constructor field. With injective constructors and full
-  functions this would inject its powerset into the carrier.
-  [`coq_test`][coqtest] redeclares `bool` and later ends with a mutual
-  recursive group with no base constructor. Its free inductive
-  interpretation gives empty carriers.
+- In [`coq_backend_skips`][skips], `C2` takes a Boolean and `C3`
+  takes a function on the datatype itself. [`noFullC3`][limits]
+  applies the existing Cantor obstruction. If `C2` is injective,
+  `C3` cannot inject the full function space into the carrier.
+- [`coq_test`][coqtest] redeclares `bool` and ends with the
+  [mutual group][mutual] `x 'a = N of y 'a` and `y 'a = O of x 'a`.
+  At any fixed argument, [`emptyXY`][limits] applies simultaneous
+  induction to the two constantly false predicates. Neither carrier
+  can have a point. The earlier name conflict and the absence of
+  a free inhabited model are independent.
+
+The checkpoint requires both datatype tests to fail within their
+original root. These mathematical obstructions concern the stated
+interpretations. They do not rule out other function spaces or
+non-inductive semantics.
 
 ## What fixes the arithmetic types
 
@@ -133,16 +199,15 @@ rejects unresolved numerals, a conflicting regrouping and missing
 dictionaries. These small imports and proofs are distinct from the
 intact executable observations above.
 
-For [exps][exps] the replay requires a complete link or a first link
-diagnostic in the root at or after the constructor let on line 53.
-The parameter `(x, [])` on line 114 excludes nonempty lists. A
-fallback for a refutable pattern changes the policy. In particular
-the [completed do-block replay](lem-sugar.md#refutable-do-patterns)
-uses a separate interpretation and is excluded from the shared
-count. The diagnostic line is only a regression check. It does
-not certify the preceding declarations.
-
-[revision]: https://github.com/hiloopai/silmaril-lean/commit/dde192e1101cbcf40404dbf1eca8dbf77acc2d2a
+[classes2]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem
+[do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
+[exprs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem
+[singleton]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Pats3.lean
+[clauses]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Pats3.lean
+[offset-proof]: ../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean
+[offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L303-L323
+[count-proof]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Named.lean
+[guarded]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Exps.lean
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests
 [manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L344-L474
 [classes3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes3.lem
@@ -211,7 +276,21 @@ The same solver takes equations from patterned formals. In
 fixes the list element, and in `test53` the unused slot stays
 polymorphic. The first two require separate completion on a miss.
 The three Boolean guards of `test12` and `test15` miss exactly
-`(true,true,true)`. Inferring the argument types does not fill that gap.
+`(true,true,true)`. The [named counterexample][gap] proves strict
+rejection and the value zero at that input for **both** saved bodies
+under match completion. It proves the same equations for their HOL4
+and Isabelle readbacks. These are Lean proofs about the induced
+target interpretations on reduced numeral imports.
 
+Run the proof examples independently with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
+  +Silmaril.Logic.Lem.Datatype.Source.BackendTests
+```
+
+[limits]: ../../../Silmaril/Logic/Lem/Datatype/Source/BackendTests.lean
+[mutual]: lem-datatypes.md#changing-parameters-in-a-recursive-group
+[gap]: ../../../Silmaril/Logic/Lem/Pattern/Partial/BooleanGap.lean
 [annotated]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L22-L105
 [arm-tests]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean
