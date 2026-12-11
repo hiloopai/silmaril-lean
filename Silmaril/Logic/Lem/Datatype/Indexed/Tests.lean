@@ -56,6 +56,16 @@ val z : v bool bool nat
 let z = K true
 assert choice : match z with | J b -> b | K b -> b | L _ -> false end"
 
+-- An empty list witnesses this sort without a nullary alternative.
+private def rose := "type rose 'a = | Rose of list ('a * rose (list 'a))"
+
+private def forest := "open import Schema
+val leaf : rose (list bool)
+let leaf = Rose []
+val tree : rose bool
+let tree = Rose [(true, leaf)]
+assert nested : match tree with | Rose [(b, Rose [])] -> b | _ -> false end"
+
 private def run (t : Surface.Target) (resume : Bool) (defs use : String) : Check (List Bool) :=
   let a := [("schema.lem", defs)]
   let b := [("client.lem", use)]
@@ -65,6 +75,7 @@ private def run (t : Surface.Target) (resume : Bool) (defs use : String) : Check
 
 #guard [Surface.Target.hol, .isabelle].all fun t => [false, true].all fun resume =>
   (run t resume source branches).toOption == some [true] &&
+  (run t resume rose forest).toOption == some [true] &&
   (run t resume schemas program).toOption == some [false, true, true, true, false, true]
 
 private def rejected (defs use msg : String) :=

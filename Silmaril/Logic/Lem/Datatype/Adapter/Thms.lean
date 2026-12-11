@@ -73,6 +73,34 @@ theorem ExposesFamily.after {h : G.Realizes w.types} {i : H.Index} {c : G.Tag i}
   obtain ⟨f, found⟩ := hc
   exact ⟨e.includes rfl f, e.family found, family_after e rfl h f i c⟩
 
+namespace Mixed.Exports
+variable {heads : H.Index → TypeCtor} {L : Indexed.Labels G heads} {h : L.Realizes w.types}
+  {i : H.Index} {c : G.Tag i} {x : String}
+
+/-- The published ordinary symbol computes the curried tree injection
+at every assignment of the parameters of this member. -/
+theorem ordinary (hc : Mixed.Exports w.frame h i c x) (plain : (heads i).numArity = 0) :
+    letI := w.types
+    ∃ z : w.frag.Const ⟨_, L.ctorTy i c anchor⟩, w.lookup (H.modulePath ++ [x]) = some ⟨_, z⟩ ∧
+      ∀ δ, w.runtime _ z δ = Curried.curry δ _ _ (h.make i (anchor, δ) c) := by
+  obtain ⟨f, found⟩ := hc
+  let _ := w.types; rw [ite_eq_left plain] at found
+  exact ⟨f.hom _ (.ctor i c anchor), found, fun δ => congrFun (congrFun (congrFun f.agrees _) _) δ⟩
+
+/-- A sized member's actual family implements the injection at every width. -/
+theorem family (hc : Mixed.Exports w.frame h i c x) (sized : (heads i).numArity ≠ 0) :
+    letI := w.types
+    ∃ f : Pattern.Includes w.runtime h.model,
+      w.familyAt (H.modulePath ++ [x]) = some ((L.ctorFamily i c).map f.hom) ∧
+      ∀ ν ok δ, HEq (w.runtime _ (((L.ctorFamily i c).map f.hom).symbol ν ok) δ)
+        (Curried.curry δ _ _ (h.make i (ν, δ) c)) := by
+  obtain ⟨f, found⟩ := hc
+  let _ := w.types; rw [ite_eq_right sized] at found
+  exact ⟨f, found, fun ν ok δ => (heq_of_eq ((L.ctorFamily i c).eval_map f.hom _ _ f.agrees ν ok δ)).trans
+    (L.ctorFamily_eval i c ν h δ ok)⟩
+
+end Mixed.Exports
+
 variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {ns : Namespace} {fs : Fields}
   {R : Record P w.types ps.length} {base : Option (Child w.frag Γ R.branch.self)}
 
