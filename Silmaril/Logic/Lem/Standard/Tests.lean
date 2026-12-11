@@ -197,6 +197,46 @@ private def imports (t : Surface.Target) : Bool :=
 #guard !(run .hol (family ++ [("bad.lem", "open import Families
   let id x = x assert p : id (first ([||] : vector bool 0))")])).isOk
 
+-- The two aliases reverse the type slots. The val precedes the shadowing
+-- open, and both assignments erase to the very same closed function type.
+private def frozen : Sources := [("offset.lem", "
+  module A = struct
+    type slot ''i 'tag ''n 'x = 'tag -> vector 'x (''i + ''n) -> 'x
+  end
+  module B = struct
+    type slot ''i 'tag ''n 'x = 'x -> vector 'tag (''i + ''n) -> 'tag
+  end
+  open A
+  val atIndex [`get`] : forall 'x ''i 'tag ''n. ''n >= 1 => slot ''i 'tag ''n 'x
+  open B
+  let atIndex label v = v.[''i]")]
+
+private def readFrozen (t : Surface.Target) : Check Bool := do
+  let more := [("copy.lem", "include import Offset let flags = [|true; false|]")]
+  (linkSources t frozen).bind fun d => (linkAfter d more).bind fun b => do
+    let dev := b.development
+    let k := ["Offset", "atIndex"]
+    let some (ns, _) := dev.familySpec k | return false
+    let path := fun x => (⟨⟨default, "Copy"⟩, [⟨default, x⟩]⟩ : Surface.Path)
+    let vec := Numeric.Vector.vec (.bool : Core.Ty 0) 2
+    let flags ← dev.exported (path "flags") vec
+    let lookup := fun widths args => b.specialize (path "get") widths args (.arr .nat (.arr vec .bool))
+    let read := fun widths => do
+      let f ← lookup widths [.bool, .nat]
+      letI := dev.world.types
+      return (show Bool from f.term.value dev.world.runtime Fin.elim0 (42 : Nat)
+        (flags.term.value dev.world.runtime Fin.elim0))
+    let l ← read [0, 2]
+    let r ← read [1, 1]
+    return l && !r && (dev.world.lookup k).isNone && (dev.world.familyAt k).isSome &&
+      (ns.typeAt ["slot"]).isNone && (ns.typeBindingAt ["slot"]).isSome &&
+      ns.typeBindingAt ["slot"] == ns.typeBindingAt ["A", "slot"] &&
+      ns.typeBindingAt ["slot"] != ns.typeBindingAt ["B", "slot"] &&
+      !(lookup [2, 0] [.bool, .nat]).isOk && !(lookup [2] [.bool, .nat]).isOk &&
+      !(lookup [1, 1] [.nat, .bool]).isOk
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (readFrozen t).toOption == some true
+
 -- Calls through a re-export use the final class inventory. Both
 -- dictionaries have the same type, so their order is observable.
 private def selectors : Sources := [("selectors.lem", "

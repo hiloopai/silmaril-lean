@@ -289,7 +289,11 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   also absent from the executable policy.
 - [Datatypes](lem-datatypes.md) and [numeric families](lem-numeric.md) share
   the ordered vector profile. Sized constructors have no ordinary entry at a
-  sample width. [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
+  sample width. For a nominal head the publication includes both
+  `types` and `typeBindings`. An abbreviation publishes just its
+  binding. Use `Namespace.typeBindingAt` to retrieve the ordered type
+  and size slots and transparent body in their lexical scope.
+  [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
   use the same [constructor, field and vector views][views].
 - The [abstract types of Cmm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L182-L197)
   use the allocated `Tid_hol of nat` and `Loc_hol of nat` variants.
@@ -372,6 +376,21 @@ See the [public statements][thms] for the precise hypotheses.
   `Linked.collection` uses a specification job and the operation's
   canonical key. It identifies the checked source profile, supplied value
   and dictionary-application equation in the extended world.
+- `d.development.familySpec k` retrieves the namespace and written
+  scheme at the original `val` by canonical key. `Linked.numericSpec`
+  recovers the typing derivation and the exact profile at `world.familyAt k`
+  when the scheme has no class predicates. `Linked.qualifiedNumericSpec`
+  handles nonempty predicates and includes the dictionary arrows in
+  the final profile. A sized constructor or inferred family need not
+  have a written `val`.
+  `Linked.specialize_source` characterizes ordinary imports through
+  any public path resolving to that key. Supply assignments by name.
+  The checker uses declaration order within each kind, enforces the
+  written ranges and compares the instantiated type. The final
+  dictionary table and the public namespace must both be free of
+  qualified-family metadata for that key. For explicit argument lists
+  use `Numeric.Adapter.standard_specialize_at` or
+  `Numeric.Adapter.standard_specialize_pending`.
   `Linked.numeric` needs a plain binding job publishing a family. It
   recovers either an ordinary or a dictionary-passing body realization.
   `Linked.qualifiedNumeric` selects the second if the binding has the

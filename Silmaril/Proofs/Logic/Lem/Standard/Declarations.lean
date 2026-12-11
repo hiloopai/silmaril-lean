@@ -30,13 +30,18 @@ private def specRule {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.D
   | .basic => (Library.Basic.rules t).declaration w s d p v
   | .description => (Library.Structural.Description.rulesFor t (some a.groups)).declaration w s d p v
 
-/-- Only dedicated declaration nodes have an exclusive owner.
+/-- A family promise must check the written scheme in the visible namespace.
 Immediately interpreted specifications are catalog symbols or List.(::). -/
 private def owner {t} (a : Prepared t) (w : Frame) (s : Scope) (d : Surface.Decl)
     (p : Publication) (v : Frame) (cs : Option (List (DeclPremise w.frag))) : Prop :=
   match d.val with
-  | .spec .. => p.values ≠ [] → (∀ x ∈ p.values, s.key x ≠ Recursion.Spine.Cons.key) →
-    specRule a w s d p v
+  | .spec _ _ ty => match p.pendingFamily with
+    | none => p.values ≠ [] → (∀ x ∈ p.values, s.key x ≠ Recursion.Spine.Cons.key) →
+      specRule a w s d p v
+    | some (_, _, sig) =>
+      if Classes.Source.predicates ty = [] then Numeric.Source.SpecifiesIn s.visible ty sig
+      else ∃ (before : World) (i : Numeric.Adapter.Constrained.Site before) (q : Numeric.Adapter.Constrained.Signature),
+        q.Specifies s.visible (i.lookup s.visible) ty ∧ q.lower = sig
   | .types ds => (∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c) →
     (s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) →
     Datatype.Adapter.Declaration a.groups w s d p v
@@ -178,6 +183,8 @@ private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d 
     unfold Library.Word.site? at site
     split at site <;> simp_all [owner, Prepared.Printer]
     all_goals simp [Option.bind_eq_some_iff, guard] at site
+    · obtain ⟨_, _, _, _, _, rfl, _⟩ := site
+      trivial
     · obtain ⟨_, path, _, found, _⟩ := site
       intro _ ordinary
       rw [ordinary path] at found
@@ -241,7 +248,8 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     have form := structural.1
     unfold Library.Structural.siteKind at form
     split at form <;> simp_all [owner, Prepared.Printer]
-  · cases d; cases desc.2.1 with
+  · cases desc.2.2.2.1
+    cases d; cases desc.2.1 with
     | mk key _ _ _ =>
       intro _ _
       rw [specRule, areaAt key]
@@ -260,7 +268,11 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
         exact orig
   · have orig := qualified
     cases d; cases qualified with
-    | spec => exact fun ne => (ne rfl).elim
+    | spec before i mixed formed =>
+      simp only [owner, Numeric.Adapter.Constrained.names]
+      split
+      · simp_all [Numeric.Adapter.Constrained.mixed]
+      · exact ⟨before, i, _, formed, rfl⟩
     | binding => exact fun _ => .inr orig
   · exact lib l
   · have rep := ls.2.1
@@ -275,7 +287,12 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     simp only [owner, e]; exact fun _ _ => orig
   · have orig : Numeric.Adapter.Declaration t a.types w s d.val p v := n
     cases d; cases n with
-    | spec h => cases h; exact fun ne => (ne rfl).elim
+    | spec h =>
+      cases h with
+      | @family _ _ ty _ formed =>
+        have plain : Classes.Source.predicates ty = [] := by
+          cases ty with | mk q _ => cases q <;> exact formed.1
+        simpa only [owner, ite_eq_left plain] using formed
     | binding => exact fun _ => .inl orig
   · exact pat.elim
   · exact sug.elim
@@ -471,6 +488,26 @@ public theorem collection {ss} (d : Linked t ss) {s l x ascii ty} {o : Library.C
   rw [specRule, here] at spec
   obtain ⟨cs, f, src, supplied, realized⟩ := Library.Collections.named spec key
   exact ⟨cs, f, src, supplied, realized.map tail⟩
+
+public theorem numericSpec {ss} (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = []) :
+    ∃ (sig : Numeric.Source.Signature) (f : Numeric.Family d.development.world.frag),
+      Numeric.Source.SpecifiesIn ns ty sig ∧ d.development.world.familyAt k = some f ∧ sig.profile = f.profile := by
+  obtain ⟨_, _, _, _, _, _, _, _, job, rfl, _, pending, found, eq⟩ := d.development.familySpec_origin spec
+  obtain ⟨_, _, _, _, _, rule, _⟩ := installed d (d.development.installed job)
+  simp only [owner, pending, ite_eq_left plain] at rule
+  exact ⟨_, _, rule, found, eq⟩
+
+open Numeric.Adapter.Constrained in
+public theorem qualifiedNumericSpec {ss} (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ (w : World) (i : Site w) (q : Numeric.Adapter.Constrained.Signature) (f : Numeric.Family d.development.world.frag),
+      q.Specifies ns (i.lookup ns) ty ∧ d.development.world.familyAt k = some f ∧ q.lower.profile = f.profile := by
+  obtain ⟨_, _, _, _, _, _, _, _, job, rfl, _, pending, found, eq⟩ := d.development.familySpec_origin spec
+  obtain ⟨_, _, _, _, _, rule, _⟩ := installed d (d.development.installed job)
+  simp only [owner, pending, ite_eq_right needs] at rule
+  obtain ⟨w, i, q, formed, rfl⟩ := rule
+  exact ⟨w, i, q, _, formed, found, eq⟩
 
 public theorem numeric {ss} (d : Linked t ss) {s l ts b p}
     (job : Job.install s ⟨l, .value (.plain ts b)⟩ p ∈ d.development.files.jobs)

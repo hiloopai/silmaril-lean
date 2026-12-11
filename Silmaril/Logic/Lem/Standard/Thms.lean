@@ -16,7 +16,7 @@ public import Silmaril.Logic.Lem.Library.Lists.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Thms
 public import Silmaril.Logic.Lem.Library.Word.Correspondence
 public import Silmaril.Logic.Lem.Library.Numbers.Sites.Thms
-public import Silmaril.Logic.Lem.Numeric.Adapter.Thms
+public import Silmaril.Logic.Lem.Numeric.Adapter.Standard.Thms
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Recursion.Source
@@ -189,6 +189,42 @@ theorem Linked.datatypes (d : Linked t ss) {k ds}
     (localWord : k = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile d.prepared.size) x = none) :
     Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
   Proofs.types d src localType localWord
+
+/-- The defining namespace, ordered parameters, written ranges and symbolic
+body determine the family profile, even after shadowing or re-export. -/
+theorem Linked.numericSpec (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = []) :
+    ∃ (sig : Numeric.Source.Signature) (f : Numeric.Family d.development.world.frag),
+      Numeric.Source.SpecifiesIn ns ty sig ∧ d.development.world.familyAt k = some f ∧ sig.profile = f.profile :=
+  Proofs.numericSpec d spec plain
+
+open Numeric.Adapter.Constrained in
+/-- For a specified class-qualified family the final profile includes
+the dictionary arrows. The signature checks each original constraint. -/
+theorem Linked.qualifiedNumericSpec (d : Linked t ss) {k ns ty}
+    (spec : d.development.familySpec k = some (ns, ty)) (needs : Classes.Source.predicates ty ≠ []) :
+    ∃ (w : Elaboration.World) (i : Site w) (q : Signature) (f : Numeric.Family d.development.world.frag),
+      q.Specifies ns (i.lookup ns) ty ∧ d.development.world.familyAt k = some f ∧ q.lower.profile = f.profile :=
+  Proofs.qualifiedNumericSpec d spec needs
+
+open Numeric.Adapter Elaboration in
+/-- Characterize explicit imports through any public spelling in terms
+of the written source ranges. Both dictionary guards follow the resolved key. -/
+theorem Linked.specialize_source (d : Linked t ss) {k ns ty path}
+    (spec : d.development.familySpec k = some (ns, ty)) (plain : Classes.Source.predicates ty = [])
+    (key : (publicNames d.development.exports).Resolves (components path) k) :
+    let i := Constrained.site d.prepared.classes d.prepared.qualifiedPart (w := d.development.world)
+      d.development.files.extension.rules_eq
+    ∃ sig, Numeric.Source.SpecifiesIn ns ty sig ∧
+      ∀ (env : String → Nat) (tys : String → Core.Ty 0) a,
+        (∃ u, d.specialize path (sig.params.sizes.map env) (sig.params.types.map tys) a = .ok u) ↔
+          i.table.lookup k = none ∧ Constrained.marked (publicNames d.development.exports) k = false ∧
+          (∀ c ∈ (ty.quant.getD ⟨[], [], []⟩).ranges, Numeric.Source.rangeHolds env c) ∧
+          a = (sig.scheme.body.erase (fun j => env (sig.params.sizes.get j))).subst
+            (fun j => tys (sig.params.types.get j)) := by
+  obtain ⟨sig, _, formed, found, eq⟩ := d.numericSpec spec plain
+  refine ⟨sig, formed, fun env tys a => ?_⟩
+  exact (standard_specialize_at d key found).trans (by rw [← eq, instanceType_source formed])
 
 /-- All admitted instances still denote the same symbolic source body.
 A symbolic body can use either ordinary or dictionary-passing translation. -/
