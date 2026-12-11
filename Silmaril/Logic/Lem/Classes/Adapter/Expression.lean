@@ -169,6 +169,15 @@ def hintsIn (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String)
           let b := hintsIn w ctx ns ps (x.val :: ls) (Fin.cases a Γ) depth (start+1)
             (Elaboration.curry rest body)
           ⟨b.next, Inference.Pattern.arrow a b.type, b.equations, b.hasOverload⟩
+      | .tuple (x :: y :: xs) =>
+        -- Only the right-associated carrier is used in the solve.
+        -- Grouping is checked on the original operand before installation.
+        let pair := fun (e : Surface.Expr) (r : Hints ps.length) =>
+          let l := go r.next e
+          let ty := .con .prod (Fin.cases l.type fun _ => r.type)
+          Hints.mk l.next ty (l.equations ++ r.equations) (l.hasOverload || r.hasOverload)
+        let es := x :: y :: xs
+        es.dropLast.foldr pair (go start (es.getLast (by simp [es])))
       | _ => unknown
 
 def hints (w : World) (ctx : Context) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
@@ -215,6 +224,14 @@ def Hints.solveArrow {n} (l r : Hints n) (b : Inference.Pattern n) : Option (Ty 
   let .arr dom cod := Inference.Pattern.decode Ty.param (fun _ => .bool) fn | none
   return (dom, cod)
 
+/-- A function operand can need a type from a later argument. Stop
+at the binder so the hint pass cannot confuse inner and outer scopes. -/
+def patternLambdaOperand : Surface.ExprNode → Bool
+  | .lambda ps _ => ps.any fun p => (Elaboration.simple p).isNone
+  | .paren ⟨_, e⟩ | .block ⟨_, e⟩ => patternLambdaOperand e
+  | .app ⟨_, f⟩ ⟨_, x⟩ => patternLambdaOperand f || patternLambdaOperand x
+  | _ => false
+
 /-- An expected result may be the only constraint on a parameter of a
 partially applied ordinary function inside a larger expression. -/
 def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
@@ -222,7 +239,9 @@ def mixedArrow (ctx : Context) (fuel : Nat) (f x : Surface.Expr)
   let l := hints w ctx ns ps ls Γ fuel 1 f
   let r := hints w ctx ns ps ls Γ fuel l.next x
   let overload := l.hasOverload || r.hasOverload
-  unless overload do
+  -- Keep an already rigid head at its original arrow. Reconstructing
+  -- a nominal argument vector can introduce a non-reducing cast.
+  unless overload || (patternLambdaOperand (.app f x) && !l.type.vars.isEmpty) do
     -- Leave determined ordinary applications to the usual source policy.
     guard (hint.isSome && f.val matches .app .. | .paren .. | .block ..)
     let μ ← Inference.solve (l.problem r (.var 0))

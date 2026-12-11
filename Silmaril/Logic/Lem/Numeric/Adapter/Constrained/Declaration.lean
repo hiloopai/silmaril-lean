@@ -62,10 +62,13 @@ def uses (ns : Namespace) : Nat → List String → Surface.ExprNode → Bool
     | .vector xs | .tuple xs => xs.any fun x => go x.val
     | .ite c x y => go c.val || go x.val || go y.val
     | .lambda ps body =>
-      let xs := ps.filterMap fun pat => (Elaboration.simple pat).map (fun x => x.1.val)
-      uses ns fuel (xs ++ ls) body.val
-    | .letIn b body => (Elaboration.bindingRhs b).any fun (x, rhs) =>
-      go rhs.val || uses ns fuel (x.val :: ls) body.val
+      uses ns fuel (ps.flatMap (Pattern.Linker.names ns) ++ ls) body.val
+    | .cases x arms => x.any (fun u => go u.val) || arms.any fun (p, e) =>
+      uses ns fuel (Pattern.Linker.names ns p ++ ls) e.val
+    | .letIn b body =>
+      match b.head with
+      | .value p => go b.body.val || uses ns fuel (Pattern.Linker.names ns p ++ ls) body.val
+      | .function x ps => go (Elaboration.curry ps b.body).val || uses ns fuel (x.val :: ls) body.val
     | _ => false
 
 def handles (s : Elaboration.Scope) (x : String) (rhs : Surface.Expr) (fuel : Nat) : Bool :=
