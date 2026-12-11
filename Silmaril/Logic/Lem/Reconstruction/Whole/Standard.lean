@@ -8,6 +8,7 @@ public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Collections.Installation.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Under
@@ -131,7 +132,8 @@ def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types
   let inactive := ofInstall (Unavailable.Inactive.Whole.install (r := r) (D := p.types))
   let headers := (pending p (p.classes.trans inc)).union inactive
   let definitions := (ofInstall Library.Lists.Installation.reader).union (catalogue p inc)
-  (headers.union definitions).restrict (· matches .spec ..)
+  let collections := Library.Collections.Installation.standard p inc
+  ((headers.union definitions).union collections).restrict (· matches .spec ..)
 
 open Recursion.Source.Written.Curried in
 def recursion : Prepared p :=

@@ -306,6 +306,7 @@ an explicit foreign assignment and a later success after a decline.
 | [Directives and templates](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean) | Check the exact addition, replacement or unchanged frame, publication and operand terms. Interpret only supported tokens. Sorts and format slots retain presentation obligations. A separate format policy needs its own component. |
 | [Library directives](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/LibrarySites/Thms.lean) | Check supported machine-word type tokens against the prepared carriers. Module renames, warnings for unavailable operations and termination requests preserve the world. A request supplies no termination proof. |
 | [Field directives](../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean) | Check the selector and original operand. A quoted backend literal needs an explicit assignment to a preceding symbol at the required type. The directive does not redefine the selector. |
+| [Collection specifications](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Thms.lean) | Check the supplied operation, ordered class profile, exact wrapper and note. For an eligible missing operation the reader checks the unavailable publication and absence of an implementation. |
 | [Number and string specifications](../../../Silmaril/Logic/Lem/Library/Numbers/Installation/Thms.lean) | Check a monomorphic catalogue header and saved wrapper against a unique incoming slot. Its reference value depends on that slot's interpretation. |
 | [Pending class specifications](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Specification.lean) | Check the original constraints, publication and metadata step. This reserves a scheme without assigning a value. A completed link discharges the reservation. |
 | [Inactive siblings](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive/Whole.lean) | Type the selected header, check the publication and the unselected sibling, and require a vacant key and an identity extension. In a separated build the unavailable name has no value or numeric family. |
@@ -341,8 +342,8 @@ let R := B.readerWith p inc fuel hooks
 R.readBuild? b rfl rfl
 ```
 
-The component checks pending and inactive headers, catalogue and list
-specifications, scalar wrappers, classes, instances, qualified and Boolean definitions,
+The component checks pending and inactive headers, catalogue, list and
+collection specifications, scalar wrappers, classes, instances, qualified and Boolean definitions,
 pattern projections, library directives and templates, including plain
 bindings of ASCII aliases. Class operands use the supplied hooks in
 their preceding worlds. Even when the larger policy reuses all the
@@ -363,6 +364,14 @@ The [kernel test][whole-supplement-tests] compares the two reports on
 the same link. The backward law leaves the ordered function `arb`
 unconstrained. Checking a recursive operand still requires the
 [recursive installer](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Read.lean).
+
+Collection wrappers must use the slot in the specified component.
+For the HOL4 ordered alternative add
+`B.union (Library.Collections.Installation.ordered p arb orderedInc)`.
+Here `orderedInc` includes the **ordered** policy in the actual one.
+The base component alone cannot identify this copy of the input.
+The [collection tests](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Tests.lean)
+distinguish two operations of identical scheme and check dictionary order.
 
 For unique description use `B.withDescription p desc` with
 [`desc : Standard.Denotation.Whole.PreservesDescription p.rules r`][whole-input].

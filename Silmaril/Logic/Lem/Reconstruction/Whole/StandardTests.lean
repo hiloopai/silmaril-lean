@@ -126,6 +126,22 @@ theorem aliased (isa : Bool) :
     (reportLinked (aliasLink isa)).map JobResult.accepted = [true, true] := by
   cases isa <;> lem_rfl
 
+-- The two signatures are from Lem 3802cb04, library/set.lem:66,113 (NOTICES/Lem/LICENSE).
+private def sets := lem_files% [
+  "basic_classes.lem" => "type ordering = LT | EQ | GT
+    class (SetType 'a) val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering end",
+  "set.lem" => "open import Basic_classes
+    val emptyBy : forall 'a. ('a -> 'a -> ordering) -> set 'a
+    val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool"]
+
+private def collection (isa : Bool) := sets.standard (target isa) (by cases isa <;> lem_rfl)
+
+theorem suppliedAndAbsent (isa : Bool) :
+    let d := collection isa
+    (readLinked? d).isSome ∧ (d.development.world.lookup ["Set", "IN"]).isSome ∧
+      (d.development.world.lookup ["Set", "emptyBy"]).isNone := by
+  cases isa <;> exact ⟨by lem_rfl, by lem_rfl, by lem_rfl⟩
+
 private def bools := lem_files% ["bool.lem" => "
   val not : bool -> bool
   let not x = match x with true -> false | false -> true end
@@ -187,7 +203,7 @@ end
 
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``aliased, ``originalDescription, ``described, ``descriptionCheck, ``boolean, ``booleanInputs, ``Certificate.justified,
+      ``suppliedAndAbsent, ``aliased, ``originalDescription, ``described, ``descriptionCheck, ``boolean, ``booleanInputs, ``Certificate.justified,
       ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
