@@ -715,6 +715,13 @@ result still depends on the linked implementation of map.
   client runtime under `Owns`. The adapter and the components above
   have ownership proofs. `Rows.annotated` recovers the matched family
   and `Rows.unsigned` identifies the equation for an unsigned position.
+- `Exports.inductionOn` proves an invariant relating each input to
+  the public function on that input, for all extra parameters. The
+  constructor step may assume the invariant on the recursive children
+  of each field. It uses the checked residual in the declaring scope.
+- The [small OCaml Light example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Split/Example.lean)
+  recovers the original `definitions_snoc` equations with a reduced
+  payload type. Executable guards check the order in an importing module.
 - [`Code.local_on` and `Code.unique`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Thms.lean)
   establish dependence only on strict children and uniqueness of the
   simultaneous solution on the realized carriers.

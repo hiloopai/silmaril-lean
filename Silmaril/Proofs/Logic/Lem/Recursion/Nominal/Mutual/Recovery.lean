@@ -65,6 +65,22 @@ theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : Owns P
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp nameIn
   exact ⟨⟨x, i, key, pub, w, job.extension.comp ext, terms, (x.all_iff terms).mp lowered, h, imp, lib, exports.after ext⟩⟩
 
+theorem inductionOn
+    {a : Family} {s : Scope} {w v : Elaboration.Frame} {b : Code w.frag a}
+    {h : a.G.Realizes w.types}
+    (u : Exports w v s b h) (δ : TyEnv 0)
+    (P : (i : a.Id) → @Val _ w.types δ (a.self i) → a.R (I := w.types) δ i → Prop)
+    (step : ∀ i c xs (f : a.Table (I := w.types) δ),
+      (∀ j, Datatype.Field.All Fin.elim0 δ (fun k y => P k y (f k y)) (a.G.field i c j) (xs j)) →
+      P i (h.make Fin.elim0 δ i c xs)
+        (fun vs => (b i c).eval δ w.runtime xs vs (fun j r => r.value δ Collect.standard f (xs j)))) :
+    ∀ i x, P i x (table δ (v.runtimeAt u.same) u.symbol i x) := by
+  let f := table δ (v.runtimeAt u.same) u.symbol
+  apply h.inductionOn Fin.elim0 δ (fun i x => P i x (f i x))
+  intro i c xs ih
+  rw [show f i (h.make Fin.elim0 δ i c xs) = _ from funext (u.equations δ i c xs)]
+  exact step i c xs f ih
+
 theorem annotated {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
     (u : Rows a s bs) (k : Fin bs.length) (ann : (bs.get k).annotation ≠ none) :
     ∃ m covers i, u = .matched m covers ∧ (m i).index = k := by

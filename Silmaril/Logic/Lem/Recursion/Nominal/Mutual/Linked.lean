@@ -36,6 +36,22 @@ theorem Site.linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : O
     Nonempty (Linked l P) :=
   Proofs.linked l ok
 
+/-- To prove a property of a public recursive function it suffices to
+check the residual at each constructor in the original declaring scope.
+The child table used in the step is arbitrary. The hypotheses range
+over the results on the actual nested fields and all parameter values. -/
+theorem Exports.inductionOn
+    {a : Family} {s : Scope} {w v : Elaboration.Frame} {b : Code w.frag a}
+    {h : a.G.Realizes w.types}
+    (u : Exports w v s b h) (δ : TyEnv 0)
+    (P : (i : a.Id) → @Val _ w.types δ (a.self i) → a.R (I := w.types) δ i → Prop)
+    (step : ∀ i c xs (f : a.Table (I := w.types) δ),
+      (∀ j, Datatype.Field.All Fin.elim0 δ (fun k y => P k y (f k y)) (a.G.field i c j) (xs j)) →
+      P i (h.make Fin.elim0 δ i c xs)
+        (fun vs => (b i c).eval δ w.runtime xs vs (fun j r => r.value δ Collect.standard f (xs j)))) :
+    ∀ i x, P i x (table δ (v.runtimeAt u.same) u.symbol i x) :=
+  Proofs.inductionOn u δ P step
+
 /-- A written result annotation recovers the entire matched family,
 its permutation of the source and the member at this position. -/
 theorem Rows.annotated {a : Family} {s : Scope} {bs : List (Surface.Binding Surface.Expr)}
