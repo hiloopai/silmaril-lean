@@ -37,7 +37,8 @@ theorem checkAscription_eq {src : Surface.Expr} {ty : Surface.Ty} {a : Ty ps.len
 
 def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Span) :
     Check (Fin s.arity → Ty ps.length) := do
-  if h : s.arity = 0 then return fun i => Fin.elim0 (Fin.cast h i)
+  -- Match inference under a nominal argument binder, even for an empty vector.
+  if h : s.arity = 0 then return rigidArgs fun i => Fin.elim0 (Fin.cast h i)
   let some a := hint | reject span "polymorphic reference requires a complete type instance"
   return (← arguments s a span).val
 
