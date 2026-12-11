@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Source
+public import Silmaril.Logic.Lem.Elaboration.World.Carriers
 
 /-! # Conservative installation in the ordinary Lem linker -/
 
@@ -62,11 +63,7 @@ the entire inclusion would hide its homomorphism from kernel reduction. -/
 def inputs {T r} (kept : P.types D = T) (c : Component (rules b P D) r T)
     {w : World} (hr : w.rules = some r) (hd : w.types = T) :
     @Pattern.Includes (P.types D) _ _ (w.runtimeAt (hd.trans kept.symm)) (model b P D) :=
-  letI := T
-  let hom : Hom fragment w.frag := fun sc x => (c.includes hr hd).hom sc ⟨x, kept⟩
-  @Pattern.Includes.mk (P.types D) _ _ _ _ hom (by
-    subst T
-    exact (includeThrough (c.includes hr hd) (Basis.onSelf (model b P D))).agrees)
+  Basis.includeAt (model b P D) kept hd (c.includes hr hd)
 
 def installOn {T r} (kept : P.types D = T) (c : Component (rules b P D) r T) (w : World)
     (hr : w.rules = some r) (hd : w.types = T) (s : Scope) (d : Surface.Decl)
