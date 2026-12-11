@@ -47,23 +47,44 @@ def trees (u : Capture x q b) : Trees x.rows q.lookup u.forms := by
 theorem boundaries (u : Capture x q b) : Boundaries x.rows u.trees := by
   cases u with | read _ _ _ _ _ _ _ h => exact h
 
-noncomputable def meaning (u : Capture x q b) (δ : TyEnv 0) : Handler u.forms (@Site.Value [] q.types δ) := by
-  cases u with | read w v _ b m law c _ => exact v.meaning s.visible δ
+noncomputable def meaningAt (u : Capture x q b) (M : @Model q.types q.frag) (δ : TyEnv 0) :
+    Handler u.forms (@Site.Value [] q.types δ) := by
+  cases u with | read w v _ _ _ _ _ _ => exact v.meaningAt s.visible M δ
 
-variable (u : Capture x q b) (h : x.family.G.Realizes q.types) (δ : TyEnv 0)
+noncomputable def meaning (u : Capture x q b) (δ : TyEnv 0) : Handler u.forms (@Site.Value [] q.types δ) :=
+  u.meaningAt q.runtime δ
+
+variable (u : Capture x q b)
+
+/-- A map law is needed only when the reader selected a mapping slot. -/
+def Laws (M : @Model q.types q.frag) : Prop := by
+  cases u with | read w v _ _ m _ _ _ => exact v.Laws s.visible M ∧ MapLaw (w := w) M m
+
+theorem runtime_laws : u.Laws q.runtime := by
+  cases u with | read _ v _ _ _ law _ _ => exact ⟨v.runtime_laws s.visible, law⟩
+
+theorem equationsAt {M : @Model q.types q.frag} (law : u.Laws M)
+    (h : x.family.G.Realizes q.types) (δ : TyEnv 0) (f : x.family.Table (I := q.types) δ) :
+    Equations u.trees M δ (u.meaningAt M δ) h f ↔ f = (x.code b).run δ M h := by
+  cases u with | read _ v _ _ _ _ cert _ =>
+    exact cert.equations_iff law.1.data law.1.lists law.2 (v.realizesAt _ law.1 δ) h f
+
+variable (h : x.family.G.Realizes q.types) (δ : TyEnv 0)
   (f : x.family.Table (I := q.types) δ) (i : x.family.Id) (c : x.family.G.Tag i)
   (xs : Inputs (I := q.types) δ x.family i c) (vs : x.family.Args (I := q.types) δ)
 
-theorem evaluate : u.trees.rhs q.runtime δ (u.meaning δ) h f i c xs vs =
-    (x.code b i c).eval δ q.runtime xs vs (fun j r => r.value δ Collect.standard f (xs j)) := by
-  cases u with | read w v _ _ _ law cert _ =>
-    have on : w.rules.isSome := by simp [v.active]
-    exact cert.evaluate (w.dataLaw on) (w.listsLaw on) law (v.realizes _ δ) h f i c xs vs
+theorem evaluateAt {M : @Model q.types q.frag} (law : u.Laws M) :
+    u.trees.rhs M δ (u.meaningAt M δ) h f i c xs vs =
+      (x.code b i c).eval δ M xs vs (fun j r => r.value δ Collect.standard f (xs j)) := by
+  cases u with | read _ v _ _ _ _ cert _ =>
+    exact cert.evaluate law.1.data law.1.lists law.2 (v.realizesAt _ law.1 δ) h f i c xs vs
 
-theorem equations_iff : Equations u.trees q.runtime δ (u.meaning δ) h f ↔ f = (x.code b).run δ q.runtime h := by
-  cases u with | read w v _ _ _ law cert _ =>
-    have on : w.rules.isSome := by simp [v.active]
-    exact cert.equations_iff (w.dataLaw on) (w.listsLaw on) law (v.realizes _ δ) h f
+theorem evaluate : u.trees.rhs q.runtime δ (u.meaning δ) h f i c xs vs =
+    (x.code b i c).eval δ q.runtime xs vs (fun j r => r.value δ Collect.standard f (xs j)) :=
+  u.evaluateAt h δ f i c xs vs u.runtime_laws
+
+theorem equations_iff : Equations u.trees q.runtime δ (u.meaning δ) h f ↔ f = (x.code b).run δ q.runtime h :=
+  u.equationsAt u.runtime_laws h δ f
 
 end Capture
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Link
+public import Silmaril.Logic.Lem.Sugar.Adapter.Constraints
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 
 /-! # Rules for higher expressions in the common file linker -/
@@ -46,16 +47,6 @@ structure Kit (f : Frame) (views : ViewLaws) where
   full? : Option (@Full f.types _ f.runtime) := none
   arbitrary? : Option (f.frag.Const arbitraryScheme) := none
 
-/-- Check `t 'a` in the module itself, using the same rigid variable and
-declaration-time alias expansion as an ordinary signature. -/
-abbrev unaryT := Elaboration.Shape.unaryT
-
-abbrev MonadType (md : Namespace) :=
-  {t : Ty 1 // Elaboration.TypeIn md ["a"] unaryT.val t}
-
-def monadType (md : Namespace) : Option (MonadType md) :=
-  (Elaboration.lowerTypeIn md ["a"] 2 unaryT).toOption
-
 def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List String) (k : Kit f views) :
     @Resolver f.types k.observations _ f.runtime ps.length :=
   letI := f.types
@@ -64,12 +55,6 @@ def defaultResolver {views : ViewLaws} (f : Frame) (ns : Namespace) (ps : List S
     annotation? := fun ty => (Elaboration.lowerTypeIn ns ps 256 ty).toOption.map Subtype.val
     head? := fun p => (ns.constructorAt (Elaboration.components p)).map fun _ =>
       ⟨0, fun _ => none⟩ }
-
-/-- Optional lexical splitting and selector types for inference. These
-callbacks cannot authorize a source expression or install a symbol. -/
-structure RecordHints where
-  project? : Namespace → List String → Surface.ExprNode → Option Surface.ExprNode
-  field? : Namespace → Surface.Path → Option Scheme
 
 /-- These choices are fixed before a development is checked. The default
 resolver rejects constructors for which it has no inverse view. -/

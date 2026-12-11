@@ -31,7 +31,13 @@ private def checkWith (p : Profile) (w : World) (k : Kit w.frame p.views) (ns : 
   let hints := p.hints ns ps src
   let ⟨a, e, he⟩ ← match ctx with
     | none => Source.synthWith R (Source.linkedRecur w ns ps go) hints inputs (locals ls Γ) src.span ty src.val
-    | some c => Source.synthScoped R (scopedChildren R) c hints inputs (locals ls Γ) src.span ty src.val
+    | some c =>
+      let key := match src.val with
+        | .list _ | .comprehension true .. => Linker.Keys.element c.expected
+        | .set _ | .comprehension false .. => c.expected.bind R.sets.element?
+        | .doBlock .. => c.expected
+        | _ => none
+      Source.synthScoped R (scopedChildren R) {c with expected := key} hints inputs (locals ls Γ) src.span ty src.val
   let u := e.lower R.library
   return ⟨a, restore u, by
     obtain ⟨cs, hc, hs⟩ := premises he
@@ -83,7 +89,9 @@ collection or record initializer is checked before its name can shadow a slot. -
 def expressionGroup (incl : (rules target p).Included r) (w : World) (policy : w.rules = some r)
     (kit : Option (Kit w.frame p.views)) : Elaboration.GroupExpressionHook w :=
   fun ns ps go ls Γ δ src ty group =>
-    if h : handles src.val && (src.val matches .quant .. | .comprehension .. | .doBlock .. | .set (_ :: _ :: _)) then some do
+    let grouped := group.any fun k => !TupleShape.clear k
+    if h : handles src.val && (grouped ||
+        (src.val matches .quant .. | .comprehension .. | .doBlock .. | .set (_ :: _ :: _))) then some do
       let some k := kit | Elaboration.reject src.span "missing certified expression primitives"
       let v ← checkWith p w k ns ps go.plain ls Γ src (Bool.and_eq_true_iff.mp h).1 ty
         (some ⟨go, ls, Γ, δ, group⟩)

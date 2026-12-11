@@ -39,10 +39,14 @@ def alignment (P : Datatype.Adapter.Prepared) (t : Surface.Target) (A : Assignme
 
 /-- A successful check concerns exactly the supplied installation.
 The callback never executes the operand or replaces a projection. -/
-def reader (a : Standard.Prepared t) (A : Assignment) : Reader (alignment a.groups t A) (some a.rules) where
-  expression := (Reader.ordinary (some a.rules)).expression
+def readerWith {P : Datatype.Adapter.Prepared} {r : Rules} (own : Owns P r) (A : Assignment) :
+    Reader (alignment P r.target A) (some r) where
+  expression := (Reader.ordinary (some r)).expression
   install {w s d p} hr i :=
-    (supply? a.groups t A w s p d.val).map fun h =>
-      ⟨ready a i.extension hr h.down.1 i.justified h.down.2⟩
+    (supply? P r.target A w s p d.val).map fun h =>
+      ⟨readyAt i.extension hr (own _ _ _ _ _ h.down.1) i.justified h.down.2⟩
+
+def reader (a : Standard.Prepared t) (A : Assignment) : Reader (alignment a.groups t A) (some a.rules) :=
+  readerWith (.standard a) A
 
 end Silmaril.Logic.Lem.Directives.Linker.Field.Whole

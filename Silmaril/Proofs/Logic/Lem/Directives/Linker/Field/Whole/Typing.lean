@@ -1,43 +1,50 @@
 module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Defs
-public import Silmaril.Logic.Lem.Standard.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
 
 public section
 namespace Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Proofs
 open Core Elaboration Reconstruction
 open Reconstruction.Whole (Covered operands)
-variable {t : Surface.Target} {P : Datatype.Adapter.Prepared} {w v : World} {s : Scope}
+variable {t : Surface.Target} {P : Datatype.Adapter.Prepared} {r q : Rules} {w v : World} {s : Scope}
     {d : Surface.Decl} {p : Publication} {A : Assignment}
 
-theorem step (a : Standard.Prepared t) (hr : w.rules = some a.rules)
-    (form : IsDirective d.val) (auth : Authorized w v s d p) :
-    ∃ cs, Step a.groups t w.frame s d.val p v.frame cs ∧ ∀ c ∈ cs, DeclPremise.Lowered (w := w) c := by
-  obtain ⟨r, eq, dec⟩ := auth
+theorem union_iff {u z : Frame} (eq : r.target = q.target) :
+    OwnsAt P (r.union q eq) u s d p z ↔ OwnsAt P r u s d p z ∧ OwnsAt P q u s d p z := by
+  constructor
+  · rintro ⟨no, step⟩
+    exact ⟨⟨fun h => no (.inl h), fun cs h => step cs (.inl h)⟩,
+      ⟨fun h => no (.inr h), fun cs h => eq ▸ step cs (.inr h)⟩⟩
+  · rintro ⟨⟨nl, l⟩, ⟨nr, k⟩⟩
+    exact ⟨fun h => h.elim nl nr, fun cs h => h.elim (l cs) (eq.symm ▸ k cs)⟩
+
+private theorem step (hr : w.rules = some r) (pol : OwnsAt P r w.frame s d p v.frame)
+    (auth : Authorized w v s d p) :
+    ∃ cs, Step P r.target w.frame s d.val p v.frame cs ∧ ∀ c ∈ cs, DeclPremise.Lowered (w := w) c := by
+  obtain ⟨_, eq, dec⟩ := auth
   cases Option.some.inj (eq.symm.trans hr)
-  have pol := a.fieldPolicy (w := w.frame) (v := v.frame) (s := s) (pub := p) form
   rcases dec with h | ⟨cs, h, good⟩
   · exact (pol.1 h).elim
   · exact ⟨cs, pol.2 cs h, good⟩
 
 private theorem origin {cs} (rule : Step P t w.frame s d.val p w.frame cs)
     (good : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c)
-    (sup : Supplied P t A w s d.val p) : Nonempty (Origin P t A w s d p) := by
+    (sup : Supplied P t A w s d.val p) : ∃ c : Origin P t A w s d p, c.premises = cs := by
   cases d
   cases rule with
-  | ascii on hk ok => exact ⟨.empty rfl (.ascii on hk ok)⟩
-  | typed q b on lem => exact ⟨.body q on lem ⟨b, good _ (.head _)⟩⟩
+  | ascii on hk ok => exact ⟨.empty rfl (.ascii on hk ok), rfl⟩
+  | typed q b on lem => exact ⟨.body q on lem ⟨b, good _ (.head _)⟩, rfl⟩
   | @external dst path xs rep q on token =>
     cases rep with
-    | operator | undefined => exact ⟨.empty rfl (.external q on token)⟩
+    | operator | undefined => exact ⟨.empty rfl (.external q on token), rfl⟩
     | special => cases token
     | replacement rhs =>
       obtain ⟨l, val⟩ := rhs
       cases val <;> try contradiction
       obtain ⟨x, eq, ⟨b⟩⟩ := sup
       rw [eq]
-      exact ⟨.quoted x on b⟩
+      exact ⟨.quoted x on b, rfl⟩
 
 theorem validates (c : Origin P t A w s d p) (frame : v.frame = w.frame) :
     Step P t w.frame s d.val p v.frame c.premises ∧
@@ -71,14 +78,18 @@ private theorem trees (c : Origin P t A w s d p) : ∃ xs : c.plan.Trees w s, c.
       subst i; exact e
     · exact ⟨valid, same⟩
 
-theorem ready (a : Standard.Prepared t) (f : Extension w v) (hr : w.rules = some a.rules)
-    (form : IsDirective d.val) (auth : Authorized w v s d p) (sup : Supplied a.groups t A w s d.val p) :
-    ∃ x : Reconstruction.Whole.Installation (contract a.groups t A) f s d p, law _ _ _ x := by
-  obtain ⟨cs, rule, good⟩ := step a hr form auth
-  have frame := rule.frame_eq
-  rw [frame] at rule
-  obtain ⟨c⟩ := origin rule good sup
-  obtain ⟨xs, exacts⟩ := trees c
-  exact ⟨⟨c.plan, ⟨auth, frame, c, rfl⟩, xs⟩, c, rfl, exacts⟩
+theorem matches_step {cs} (rule : Step P t w.frame s d.val p v.frame cs)
+    (good : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c) (sup : Supplied P t A w s d.val p) :
+    ∃ c : Origin P t A w s d p, c.premises = cs ∧ ∃ xs : c.plan.Trees w s, c.Matches xs := by
+  rw [rule.frame_eq] at rule
+  obtain ⟨c, eq⟩ := origin rule good sup
+  exact ⟨c, eq, trees c⟩
+
+theorem readyAt (f : Extension w v) (hr : w.rules = some r) (pol : OwnsAt P r w.frame s d p v.frame)
+    (auth : Authorized w v s d p) (sup : Supplied P r.target A w s d.val p) :
+    ∃ x : Reconstruction.Whole.Installation (contract P r.target A) f s d p, law _ _ _ x := by
+  obtain ⟨_, rule, good⟩ := step hr pol auth
+  obtain ⟨c, _, xs, exacts⟩ := matches_step rule good sup
+  exact ⟨⟨c.plan, ⟨auth, rule.frame_eq, c, rfl⟩, xs⟩, c, rfl, exacts⟩
 
 end Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Proofs

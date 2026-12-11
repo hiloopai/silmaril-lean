@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Parse.Fields.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Utf8
+import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Quoted
 
 namespace Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields
 
@@ -13,7 +14,10 @@ private theorem fst (cs : List Char) (i : Nat) : (indexed i cs).map Prod.fst = c
   | cons c cs ih => simp [indexed, ih]
 
 private theorem le {src : LexSource} {i : Nat} {ts : List LToken} (g : Lexemes src i ts) :
-    i ≤ src.chars.size := by induction g <;> omega
+    i ≤ src.chars.size := by
+  induction g with
+  | quoted q _ ih => exact Nat.le_trans (Nat.le_of_lt (progress q)) ih
+  | _ => omega
 
 private theorem scan {src : LexSource} {i : Nat} {ts : List LToken}
     (g : Lexemes src i ts) (n : Nat) (enough : src.chars.size < i+n) (acc : Array LToken) :
@@ -43,6 +47,12 @@ private theorem scan {src : LexSource} {i : Nat} {ts : List LToken}
     | succ n =>
       simp only [Lex.run, Lex.step, hw, valid, bind, Except.bind]
       simp [LexSource.text, ih n (by omega) _ (le rest)]
+  | @quoted _ _ t _ q rest ih =>
+    have ne : t ≠ .eof := by cases q <;> simp
+    have := progress q
+    cases n with
+    | zero => omega
+    | succ n => simp [Lex.run, quoted q, ne, bind, Except.bind, ih n (by omega) _ (le rest)]
   | int pos hw rest ih | float pos hw rest ih =>
     cases n with
     | zero => omega

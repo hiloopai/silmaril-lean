@@ -123,6 +123,6 @@ def audit (manual : Bool) (specs : List Key) : (ss : List Site) → Check (PLift
         return ⟨⟨List.forall_mem_cons.mpr ⟨h, more.down.named⟩, .cons sep.down more.down.separate,
           fun m => ⟨pre m, more.down.preceded m⟩⟩⟩
       else reject s.span s!"no preceding val for target-specific {repr s.key}"
-    else reject s.span "expected named top-level bindings"
+    else reject s.span "expected named top-level bindings or matching scoped pattern publications and types"
 
 end Silmaril.Logic.Lem.CrossTarget

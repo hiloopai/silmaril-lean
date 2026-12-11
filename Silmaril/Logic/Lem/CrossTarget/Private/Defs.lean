@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Check
+public import Silmaril.Logic.Lem.CrossTarget.Availability
+public import Silmaril.Logic.Lem.CrossTarget.Identity
 
 /-! # Locating an unselected ordinary definition in the typed program -/
 

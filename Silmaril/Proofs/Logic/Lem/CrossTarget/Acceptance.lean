@@ -35,7 +35,7 @@ private theorem audit_ok {specs xs} (h : Audit manual specs xs) : audit manual s
 private theorem compatible_ok (k l a b) (h : Compatible a b) :
     checkCompatible k l a b = .ok ⟨h⟩ := dite_eq_left h
 
-private theorem typed_ok (s a b q f) (h : Typed s a b q f) : checkTyped s a b q f = .ok ⟨h⟩ := by
+private theorem typed_ok (s a b q f g) (h : Typed s a b q f g) : checkTyped s a b q f g = .ok ⟨h⟩ := by
   simp only [checkTyped, compatible_ok _ _ _ _ h.compatible, dite_eq_left h.known,
     dite_eq_left h.hol, dite_eq_left h.isa, dite_eq_left h.tuples]
   rfl
@@ -68,7 +68,8 @@ public theorem selections_ok {α : Type} {h : Spine .hol ss} {i : Spine .isabell
   unfold Spine.rows at src
   rw [src, pass, qualifications_ok _ c.qualified]
   have typ := all_ok (fun s => typed_ok s (profile (Spine.world h) s.key) (profile (Spine.world i) s.key)
-    (((Spine.qualifications h).lookup s.key).map Qualification.plain) (fun _ => (Spine.groupedPair? h i s.key).isSome)) _ c.typed
+    (((Spine.qualifications h).lookup s.key).map Qualification.plain) (fun _ => (Spine.groupedPair? h i s.key).isSome)
+    (fun _ => (Unused.atRow? h i s).isSome)) _ c.typed
   unfold Spine.rows at typ
   simp only [typ, all_ok (f := checkOwner (Spine.aliases h i)) (fun _ ok => dite_eq_left ok) _ c.owners,
     all_ok (fun j => all_ok (fun k => compatible_ok k (location j) (profile (Spine.world h) k) (profile (Spine.world i) k))

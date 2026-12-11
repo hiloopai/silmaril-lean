@@ -93,6 +93,17 @@ Six are active on HOL4 and five on Isabelle. Method selectors inside the
 class are counted separately from these top-level sites. [Method checking](lem-classes.md#target-specific-methods)
 explains how all source fields are checked before projection.
 
+The [inactive signature reader][inactive-spec] verifies a type-only
+publication against the source signature and the other target's
+adjacent body or printer. It checks vacancy in both runtime tables
+and accepts only the identity extension. `Header.absent` uses
+`Build.noImplementation` for any prefix of a separated build containing
+that job. There is no operand tree for the absent body and no assertion
+about its value. An awaited empty directive or a class-qualified
+signature needs a different contract.
+
+[inactive-spec]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Inactive/Whole.lean
+
 ## Interpreting abstract types
 
 The [original mixed declaration][typedefs] contains the abstract
@@ -218,6 +229,21 @@ and check both outcomes at arbitrary type assignments. They also
 check an overlapping function and an explicit match under both
 selections. Permission for parameters alone declines both other forms.
 
+[Completion.Scoped.reader][point-whole] adds these permissions to a
+whole-source reader. Its first choice is the combined Standard reader.
+A completion must match the source filename in the parsed operands. A
+refutable `do` needs an explicit inclusion of the result point in the
+incoming basis. `pointBasis_reference` and `symbol_value` identify that
+primitive before and after linking. `Scoped.licensed` and
+`Scoped.realizes` cover both kinds of expression nodes in the same
+tree. The supplied installation reader is unchanged.
+
+[Tests in both selections][point-whole-tests] remove the grant, give
+the wrong filename and install two distinct symbols for the same
+point. Only the symbol actually used by the compiled `do` is accepted.
+
+[point-whole]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean
+[point-whole-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/WholeTests.lean
 [point-read]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Read.lean
 [point-law]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Thms.lean
 [point-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Tests.lean
@@ -391,7 +417,8 @@ target interpretations on reduced numeral imports.
 Run the proof examples independently with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Completion.Tests +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Completion.WholeTests \
+  +Silmaril.Logic.Lem.Pattern.Source.Completion.Tests +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
   +Silmaril.Logic.Lem.Datatype.Source.Refutations.Tests +Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets \
   +Silmaril.Logic.Lem.Standard.Opaque.Examples +Silmaril.Logic.Lem.Standard.Opaque.Tests
 ```
