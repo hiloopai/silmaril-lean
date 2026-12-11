@@ -174,6 +174,15 @@ private theorem noRet_append {xs ys : List Codec.Op}
   · exact hx op h1
   · exact hy op h2
 
+private theorem prependMem {e mid fin : EmitC} {l xs sc sc' s s' ft dst res}
+    (hr : runMemOpsC l xs sc s = .ok (sc', s'))
+    (k : StmtSimPostC l mid fin ft dst sc' s' res)
+    (he : mid.ops = e.ops ++ xs) : StmtSimPostC l e fin ft dst sc s res := by
+  obtain ⟨ys, pc, r, t, ops, noRet, exec, post⟩ := k
+  exact ⟨xs ++ ys, pc, r, t, by rw [ops, he, List.append_assoc],
+    noRet_append (runMemOpsC_noReturn hr) noRet,
+    by rw [executeOpsC_mem_append hr]; exact exec, post⟩
+
 theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : Nat}
     {stmts : List Vex.Raw.Stmt} {e e' : EmitC}
     {g : Vex.Guest} {env : Vex.TempEnv} {sc : Codec.Scratch} {s0 : State}
@@ -299,14 +308,10 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                           obtain ⟨tv, h2⟩ := htk; exact ⟨tv, by rw [hluNe]; exact h2⟩
                         | staleCCReg =>
                           obtain ⟨tw, tv, h2⟩ := htk; exact ⟨tw, tv, by rw [hluNe]; exact h2⟩
-                  obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel2 hdo hex
                   have hrun12 : runMemOpsC l (ops1 ++ ops2) sc s0 = .ok (sc2, s1) := by
                     rw [runMemOpsC_append hrun1]; exact runMemOpsC_of_pure hrun2
-                  refine ⟨(ops1 ++ ops2) ++ opsR, pc', r', s', ?_,
-                    noRet_append (runMemOpsC_noReturn hrun12) hnrR,
-                    by rw [executeOpsC_mem_append hrun12]; exact hexR, hpostR⟩
-                  dsimp only [EmitC.freshU, eStep] at hoR ho2 ⊢
-                  rw [hoR, ho2, ho1]; simp [List.append_assoc]
+                  refine prependMem hrun12 (ih hrel2 hdo hex) ?_
+                  dsimp only [EmitC.freshU, eStep] at ho2 ⊢; rw [ho2, ho1, List.append_assoc]
               · simp [hew, throw, throwThe, MonadExceptOf.throw] at hex
           -- Dispatch `expr` for `wrTmp`: check the 4 CC marker `.get off 64` cases vs `hStd`
           cases expr with
@@ -557,13 +562,10 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                                   dsimp only [e2, EmitC.addOp]; rw [hp1]; unfold PendingCC.isEmpty; simp [hop]
                                 rw [this] at htk; cases htk.1
                               | ccNdepReg | staleCCReg => exact htk
-                        obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel3 hlo hex
                         have hrun123 : runMemOpsC l ((ops1 ++ ops2) ++ ops3) sc s0 = .ok (sc3, s1) := by
                           rw [runMemOpsC_append hrun12]; exact runMemOpsC_of_pure hrun3
-                        refine ⟨((ops1 ++ ops2) ++ ops3) ++ opsR, pc', r', s', ?_,
-                          noRet_append (runMemOpsC_noReturn hrun123) hnrR,
-                          by rw [executeOpsC_mem_append hrun123]; exact hexR, hpostR⟩
-                        rw [hoR, ho3, ho2, ho1]; simp [List.append_assoc]
+                        refine prependMem hrun123 (ih hrel3 hlo hex) ?_
+                        rw [ho3, ho2, ho1]; simp [List.append_assoc]
                     · simp only [hcopy, Bool.false_eq_true, ↓reduceIte] at hlo
                       have hneCopy : opCode ≠ Vex.ccOpCopy := fun h => hcopy (by simp [h])
                       have hrel2 : VexEmitCRel { e2 with pending := { e2.pending with dep1 := some e1.nextU } }
@@ -587,11 +589,8 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                               have : e2.pending.isEmpty = false := by
                                 dsimp only [e2, EmitC.addOp]; rw [hp1]; unfold PendingCC.isEmpty; simp [hop]
                               rw [this] at htk; cases htk.1
-                      obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel2 hlo hex
-                      refine ⟨(ops1 ++ ops2) ++ opsR, pc', r', s', ?_,
-                        noRet_append (runMemOpsC_noReturn hrun12) hnrR,
-                        by rw [executeOpsC_mem_append hrun12]; exact hexR, hpostR⟩
-                      rw [hoR]; dsimp only [e2]; rw [ho2, ho1]; simp [List.append_assoc]
+                      refine prependMem hrun12 (ih hrel2 hlo hex) ?_
+                      dsimp only [e2]; rw [ho2, ho1, List.append_assoc]
                   · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
               · simp [hd1n, throw, throwThe, MonadExceptOf.throw] at hlo
           simp only [hccd1, Bool.false_eq_true, ↓reduceIte] at hlo
@@ -678,13 +677,10 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                                   dsimp only [e2, EmitC.addOp]; rw [hp1]; unfold PendingCC.isEmpty; simp [hop]
                                 rw [this] at htk; cases htk.1
                               | ccNdepReg | staleCCReg => exact htk
-                        obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel3 hlo hex
                         have hrun123 : runMemOpsC l ((ops1 ++ ops2) ++ ops3) sc s0 = .ok (sc3, s1) := by
                           rw [runMemOpsC_append hrun12]; exact runMemOpsC_of_pure hrun3
-                        refine ⟨((ops1 ++ ops2) ++ ops3) ++ opsR, pc', r', s', ?_,
-                          noRet_append (runMemOpsC_noReturn hrun123) hnrR,
-                          by rw [executeOpsC_mem_append hrun123]; exact hexR, hpostR⟩
-                        rw [hoR, ho3, ho2, ho1]; simp [List.append_assoc]
+                        refine prependMem hrun123 (ih hrel3 hlo hex) ?_
+                        rw [ho3, ho2, ho1]; simp [List.append_assoc]
                     · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
                 · simp [hd2n, throw, throwThe, MonadExceptOf.throw] at hlo
           simp only [hccd2, Bool.false_eq_true, ↓reduceIte] at hlo
@@ -715,11 +711,8 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                    hrel2.rcx_eq, hrel2.rdx_eq, hrel2.r8_eq, hrel2.r9_eq, hrel2.rdi_lt, hrel2.rsi_lt, hrel2.rsp_lt,
                    hrel2.rax_lt, hrel2.rcx_lt, hrel2.rdx_lt, hrel2.r8_lt, hrel2.r9_lt, hrel2.cf_lt, hrel2.of_lt,
                    hrel2.sf_lt, hrel2.pf_lt, hrel2.zf_lt, hrel2.ccBounds, hrel2.pendingRel, hrel2.tmpsRel⟩
-                obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel2' hlo hex
-                refine ⟨(ops1 ++ [.unary .COPY reg v1]) ++ opsR, pc', r', s', ?_,
-                  noRet_append (runMemOpsC_noReturn hrun12) hnrR,
-                  by rw [executeOpsC_mem_append hrun12]; exact hexR, hpostR⟩
-                rw [hoR]; simp [EmitC.addOp, ho1, List.append_assoc]
+                refine prependMem hrun12 (ih hrel2' hlo hex) ?_
+                simp [EmitC.addOp, ho1, List.append_assoc]
               · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
     | store endian addrExpr valExpr =>
       simp only [lowerStmtsC, Except.bind, bind] at hlo
@@ -773,11 +766,8 @@ theorem lowerStmtsC_sim {l : Layout} {types : List Nat} {blockEnd nextTarget : N
                         rw [List.append_assoc, runMemOpsC_append hrun1, runMemOpsC_append hrun2]; exact hrunSt
                       have hrel2 : VexEmitCRel (e2.addOp (.STORE_RAM aV sV)) g env sc2 :=
                         hrel1.extend hext2 ht2 hp2
-                      obtain ⟨opsR, pc', r', s', hoR, hnrR, hexR, hpostR⟩ := ih hrel2 hlo hex
-                      refine ⟨(ops1 ++ ops2 ++ [.STORE_RAM aV sV]) ++ opsR, pc', r', s', ?_,
-                        noRet_append (runMemOpsC_noReturn hrun123) hnrR,
-                        by rw [executeOpsC_mem_append hrun123]; exact hexR, hpostR⟩
-                      rw [hoR]; simp [EmitC.addOp, ho2, ho1, List.append_assoc]
+                      refine prependMem hrun123 (ih hrel2 hlo hex) ?_
+                      simp [EmitC.addOp, ho2, ho1, List.append_assoc]
                   · simp [hvw, throw, throwThe, MonadExceptOf.throw] at hlo
               · simp [haw, throw, throwThe, MonadExceptOf.throw] at hlo
       · simp [hend, throw, throwThe, MonadExceptOf.throw] at hlo
