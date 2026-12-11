@@ -36,6 +36,14 @@ changed. These changes check everything:
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
 
+`cov-lake-cache scope --exclude` drops a changed file even when Lake reads it, so `make scope`
+first runs `scripts/check-scope-exclusions.py`. It fails when an exclusion covers a module, an
+`include_str` or `include_bytes` file, or a `needs` input; only the inputs listed in
+`SCOPE_EXCLUDE_ALLOW` are accepted. The CI helpers job runs the same check on the
+Makefile's list. The Lem, HOL4 and Isabelle drivers and fixtures in `tests/lem`, `tests/hol4`
+and `tests/isabelle` are excluded: the logic guides run them by hand against pinned external
+provers, and no check recipe reads them.
+
 ## SQLite strict replay
 
 [`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) guards the frozen
