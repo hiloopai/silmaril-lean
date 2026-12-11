@@ -18,7 +18,7 @@ private theorem eval_var (M : @Model D F) (δ : TyEnv n) (ρ : Env δ Δ) (r : R
 private theorem cancel (δ : TyEnv n) {a b : Ty n} (e : a = b) (x : @Val _ D δ b) :
     (e ▸ (e.symm ▸ x : Val δ a) : Val δ b) = x := by cases e; rfl
 
-variable (h : Header k) (i : Fin k) (v : h.Index) (r : ∀ j, h.Route i j)
+variable {qualified : Bool} (h : Header k qualified) (i : Fin k) (v : h.Index) (r : ∀ j, h.Route i j)
   (M : @Model D F) (δ : TyEnv h.params.types.length) (f : Table (h.sig v) δ Id) (ds : Env δ (h.domains i v))
 
 private theorem input (x : h.Local i) :
