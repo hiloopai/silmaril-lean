@@ -41,7 +41,9 @@ Only final acknowledgement reports commit. The first-byte activation uses
 the pinned pager's [hot-journal test](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L64124)
 and [header reader](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L60586).
 The other magic bytes and record count are in the synced body. Recovery
-is delegated to the stock pager on reopening after lock release.
+uses a separate injected reopen operation after lock release. For each
+active journal the stock pager must first refuse a read-only open with
+both files unchanged. A writable retry must replay the journal.
 
 ## Evidence and assumptions
 
@@ -78,8 +80,8 @@ A durable implementation would additionally require all of the following.
   with the journal layout. Data writes must preserve the recoverable
   database inode and journal.
 * Successful exclusive pager recovery before reuse if undo remains hot.
-  The tests rely on SQLite for playback and do not model a second failure
-  during recovery.
+  The tests rely on SQLite for playback and do not model an interrupted
+  playback.
 
 No theorem proves filesystem effects, journal replay, crash atomicity
 or SQLite pager equivalence. The OS and its caches stay alive during the

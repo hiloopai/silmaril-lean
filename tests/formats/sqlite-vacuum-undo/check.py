@@ -16,7 +16,7 @@ SOURCE = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c
 
 def sql(shell, db, stmt, trace=False):
     flags = ["-vfstrace"] if trace else []
-    return subprocess.check_output([shell, *flags, "-batch", "-bail", db, stmt],
+    return subprocess.check_output([shell, *flags, "-batch", "-bail", "-init", "/dev/null", db, stmt],
                                    stderr=subprocess.STDOUT, text=True)
 
 
@@ -133,13 +133,13 @@ class Scratch:
         self.db.close()  # Also releases the POSIX lock. Never discard undo here.
 
 
-def trial(controller, shell, original, replacement, undo, fault, when):
+def trial(controller, shell, reopen, original, replacement, undo, fault, when):
     with ExitStack() as stack:
         backend = Scratch(stack, original, replacement, undo)
         path, hot = backend.path, backend.hot
         if when in ("reader", "writer"):
             reader = stack.enter_context(subprocess.Popen(
-                [shell, "-batch", "-bail", path], stdin=subprocess.PIPE, stdout=subprocess.PIPE))
+                [shell, "-batch", "-bail", "-init", "/dev/null", path], stdin=subprocess.PIPE, stdout=subprocess.PIPE))
             begin = b"begin" if when == "reader" else b"begin immediate"
             reader.stdin.write(begin + b"; select count(*) from sqlite_schema;\n")
             reader.stdin.flush()
@@ -167,7 +167,7 @@ def trial(controller, shell, original, replacement, undo, fault, when):
             reader.communicate(b"rollback;\n", timeout=10)
             assert reader.returncode == 0
         if backend.locked:
-            blocked = subprocess.run([shell, "-bail", path, "pragma schema_version"],
+            blocked = subprocess.run([shell, "-bail", "-init", "/dev/null", path, "pragma schema_version"],
                                      capture_output=True, timeout=10)
             assert blocked.returncode != 0 and b"locked" in blocked.stderr
         backend.release()
@@ -201,8 +201,15 @@ def trial(controller, shell, original, replacement, undo, fault, when):
             expected_bytes = original
         assert path.read_bytes() == expected_bytes, (fault, when)
 
-        # Delegate playback to the stock pager, never a test-only undo reader.
-        trace = sql(shell, path, "pragma integrity_check", trace=True)
+        # A failed recovery attempt must leave the active journal available.
+        # Only the injected pager reopens the file after lock release.
+        if active:
+            refused = reopen(path, readonly=True)
+            assert refused.returncode and "readonly" in refused.stdout
+            assert hot.read_bytes() == undo and path.read_bytes() == expected_bytes
+        result = reopen(path, readonly=False)
+        result.check_returncode()
+        trace = result.stdout
         assert "ok" in trace.splitlines()
         if active:
             assert "xLock(trial,EXCLUSIVE)" in trace and "xWrite(trial," in trace and "xSync(trial," in trace
@@ -214,6 +221,12 @@ def trial(controller, shell, original, replacement, undo, fault, when):
 
 
 def unix_trials(shell, original, replacement, undo):
+    def reopen(path, *, readonly):
+        flags = ["-readonly"] if readonly else ["-vfstrace"]
+        return subprocess.run([shell, "-batch", "-bail", "-init", "/dev/null",
+                               *flags, path, "pragma integrity_check"], timeout=20,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
     cases = [(op, when) for op in ORDER for when in ("before", "after")]
     cases += [(op, "short") for op in ("writeBody", "activate", "writeDb")]
     cases += [("lock", "reader"), ("lock", "writer"), ("checkSource", "stale"),
@@ -222,7 +235,7 @@ def unix_trials(shell, original, replacement, undo):
     with subprocess.Popen([LAKE, "env", "lean", "-DwarningAsError=true", "--run", driver],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as controller:
         for fault, when in cases:
-            trial(controller, shell, original, replacement, undo, fault, when)
+            trial(controller, shell, reopen, original, replacement, undo, fault, when)
         controller.stdin.close()
         assert controller.wait(timeout=10) == 0
     return len(cases)
