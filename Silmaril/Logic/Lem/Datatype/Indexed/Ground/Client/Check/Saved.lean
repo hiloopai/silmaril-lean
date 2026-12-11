@@ -45,21 +45,25 @@ theorem Saved.erase_move {x y : Ty 0} (h : x = y) (s : Saved w k x) :
 
 variable {n : Nat}
 
-/-- The supplied destination is the exact syntax produced by running
-the translator with this table on the source alone. -/
-def Generated (ids : Names w.types v.types n) (rs : List (Binding w v ids)) (a : Shape n)
-    (s : Linked w.frag 0 0) (t : Linked v.frag 0 0) : Prop :=
-  ∃ p, translate? ids rs Fin.elim0 s = some p ∧ p.shape = a ∧ p.term = t
+/-- A translation of closed linked syntax into ordinary checked programs. -/
+abbrev Translator (ids : Names w.types v.types n) :=
+  (s : Linked w.frag 0 0) → Option (Translation (w := w) (v := v) ids Fin.elim0 s)
 
-theorem Generated.elaborates {ids : Names w.types v.types n} {rs : List (Binding w v ids)}
-    {a : Shape n} {s t} (h : Generated ids rs a s t) : Elaborates w v .empty (a.types ids.maps) s t := by
+/-- The supplied destination is the exact syntax produced by running
+the supplied translator on the source alone. -/
+def GeneratedBy (ids : Names w.types v.types n) (go : Translator (w := w) (v := v) ids) (a : Shape n)
+    (s : Linked w.frag 0 0) (t : Linked v.frag 0 0) : Prop :=
+  ∃ p, go s = some p ∧ p.shape = a ∧ p.term = t
+
+theorem GeneratedBy.elaborates {ids : Names w.types v.types n} {go : Translator (w := w) (v := v) ids}
+    {a : Shape n} {s t} (h : GeneratedBy ids go a s t) : Elaborates w v .empty (a.types ids.maps) s t := by
   obtain ⟨p, _, rfl, rfl⟩ := h
   exact p.valid .empty (fun i => i.elim0)
 
 /-- Match a proposed destination with the translation of a closed term. -/
-def checkTerms? (ids : Names w.types v.types n) (rs : List (Binding w v ids)) (a : Shape n)
-    (s : Linked w.frag 0 0) (t : Linked v.frag 0 0) : Option (PLift (Generated ids rs a s t)) :=
-  match h : translate? ids rs Fin.elim0 s with
+def checkTermsWith? (ids : Names w.types v.types n) (go : Translator (w := w) (v := v) ids) (a : Shape n)
+    (s : Linked w.frag 0 0) (t : Linked v.frag 0 0) : Option (PLift (GeneratedBy ids go a s t)) :=
+  match h : go s with
   | none => none
   | some p =>
     if e : p.shape = a then do
@@ -69,14 +73,24 @@ def checkTerms? (ids : Names w.types v.types n) (rs : List (Binding w v ids)) (a
 
 /-- Require the expected complete schemes at one qualified key. Generate
 the destination from the source, then compare exact linked syntax. -/
-def checkSaved? (ids : Names w.types v.types n) (rs : List (Binding w v ids)) (k : Key) (a : Shape n) :
+def checkSavedWith? (ids : Names w.types v.types n) (go : Translator (w := w) (v := v) ids) (k : Key) (a : Shape n) :
     Option (Certificate w v k (a.types ids.maps)) := do
   let ⟨x, s⟩ ← load? w k
   let ⟨y, t⟩ ← load? v k
   if h : x = a.type ids.src ∧ y = a.type ids.dst then
-    let proof ← checkTerms? ids rs a s.body.erase t.body.erase
+    let proof ← checkTermsWith? ids go a s.body.erase t.body.erase
     return ⟨h.1.trans (ids.left a) ▸ s, h.2.trans (ids.right a) ▸ t, by
       rw [Saved.erase_move, Saved.erase_move]; exact proof.down.elaborates⟩
   else none
+
+variable (ids : Names w.types v.types n) (rs : List (Binding w v ids))
+
+abbrev Generated := GeneratedBy ids (translate? ids rs Fin.elim0)
+abbrev checkTerms? := checkTermsWith? ids (translate? ids rs Fin.elim0)
+abbrev checkSaved? := checkSavedWith? ids (translate? ids rs Fin.elim0)
+
+theorem Generated.elaborates {ids : Names w.types v.types n} {rs : List (Binding w v ids)}
+    {a : Shape n} {s t} (h : Generated ids rs a s t) : Elaborates w v .empty (a.types ids.maps) s t :=
+  GeneratedBy.elaborates h
 
 end Silmaril.Logic.Lem.Datatype.Indexed.Ground.Client

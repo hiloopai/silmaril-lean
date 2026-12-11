@@ -722,7 +722,8 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Tests \
-  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Tests
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Tests \
+  +Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Transport.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields --certificate HolNum.lean
 python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields --certificate IsaNum.lean
 ```
@@ -864,6 +865,60 @@ This slice omits unrelated declarations, imports and directives.
 It does not prove that the interpreter succeeded on the complete
 link. No single kernel certificate of the entire ten-file source
 run or formal verification of either native exporter is claimed.
+
+#### Deriving the projections and preserving existing models
+
+[Transport.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Transport/Thms.lean)
+identifies the rational projections from the native laws. HOL4 uses
+[`RATD_NZERO`, `gcd_RATND` and `RATN_DIV_RATD`][rat].
+Isabelle uses the [positive denominator, coprimality and
+`Fract_quotient_of` equations][irat] for `quotient_of`. The proof
+constructs a reduced rational from the proposed coordinates.
+Reconstruction identifies it with the input, so both coordinates
+are unique. HOL4's denominator is natural and is converted to an
+integer by the printed `int_of_num`. This argument holds for **any**
+HOL4 reciprocal at zero.
+
+- `Coordinates.hol_source` and `Coordinates.isabelle_source`
+  characterize equality to the two values obtained by looking up
+  the installed Num primitives at their schemes. `Hol.projections_used`
+  and `Slots.quotient_used` prove that the typed references occur
+  in the decoded claims. `Hol.Raw.projected` applies the open term
+  to the actual model functions and proves agreement with the
+  named source. `Slots.quotient_source` identifies the entire pair
+  function in the common layout.
+- With `--kernel-projections`, `Projection.joint` proves these
+  function equalities for both source jobs on the three-file slice
+  in the model satisfying all **369** closed readings. On HOL4 it
+  also instantiates both open terms in that model and retains both
+  negative universal results. The theorem has no input hypotheses.
+  [The regression](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Transport/Tests.lean)
+  substitutes (8, 4) at the rational 2. Both reconstruction tests
+  still pass, but coprimality fails. Assertion truth alone cannot
+  identify the projections.
+
+The full HOL4 certificate also exposes `numerical_extends`.
+At the same type families, a kernel model can preserve its entire
+reduct to a parent signature and realize all the used instance
+laws exactly when the parent's visible instances already satisfy
+the equations on the overlap. The preserved values include every
+substitution of each visible scheme. The required equations range
+only over the ground instances in the closed claims and both
+open terms. `Hol.SatisfiedOn` expresses this smaller alignment.
+The test rejects a parent that fixes `RATD` to zero.
+
+For a **common visible signature**, shared qualified names must
+also have identical principal schemes. This additional condition
+and the overlap equations are necessary and sufficient by
+[`Hol.extend_visible_iff`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Joint/Transport/Rooms.lean).
+`Hol.SatisfiedOn.map` preserves the positive and negative results
+in any such larger room. `Hol.Resolved.source_map_iff` and
+`Slots.source_map_iff` compare the mapped propositions to
+the mapped named assertions under any embedding of the adapted
+source and any admitted model there. The Isabelle result uses a
+positional extension of the common layout and alignment of its
+reduct. Independently numbered signatures can require a fresh
+[placement](lem-emitted.md#joint-models-and-signature-reducts).
 
 ### Pairing the rational reconstruction claims
 

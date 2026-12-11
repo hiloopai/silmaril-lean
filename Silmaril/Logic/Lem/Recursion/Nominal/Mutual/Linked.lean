@@ -1,0 +1,39 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Recovery
+public import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
+public import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
+import Silmaril.Proofs.Logic.Lem.Recursion.Nominal.Mutual.Recovery
+
+/-! # Equations for a named traversal in a completed development -/
+
+public section
+namespace Silmaril.Logic.Lem.Recursion.Nominal.Mutual
+open Core Elaboration
+variable {P : Datatype.Adapter.Prepared} {r q : Elaboration.Rules} {t : Surface.Target}
+
+theorem Owns.union (l : Owns P r) (h : Owns P q) (eq : r.target = q.target) : Owns P (r.union q eq) :=
+  Proofs.owns_union l h eq
+
+theorem Owns.standard (p : Standard.Prepared t) : Owns p.groups p.rules :=
+  Proofs.standard p
+
+theorem Owns.collect : Owns P (Collect.rules P t) := by
+  intro _ _ _ _ _ _ _ ne
+  exact ⟨fun ⟨_, eq, _⟩ => ne (congrArg Publication.schemeKeys eq), fun _ h => h.elim⟩
+
+theorem Owns.predicate : Owns P (Predicate.rules P t) := by
+  intro _ _ _ _ _ _ _ ne
+  exact ⟨fun ⟨_, eq, _⟩ => ne (congrArg Publication.schemeKeys eq), fun _ h => h.elim⟩
+
+theorem Owns.adapter (p : Standard.Prepared t) : Owns p.groups ((rules p.groups t).union p.rules rfl) :=
+  (owns _ _).union (.standard p) rfl
+
+/-- Any public member identifies a complete family of equations at
+the completed runtime. No condition on the result of elaborating
+a particular body, or on the function's computed values, is needed. -/
+theorem Site.linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : Owns P r) :
+    Nonempty (Linked l P) :=
+  Proofs.linked l ok
+
+end Silmaril.Logic.Lem.Recursion.Nominal.Mutual

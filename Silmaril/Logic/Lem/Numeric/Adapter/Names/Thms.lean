@@ -1,17 +1,36 @@
 module
 
 public import Silmaril.Logic.Lem.NameRestriction.Binders
+public import Silmaril.Logic.Lem.Numeric.Vector.Defs
 public import Silmaril.Logic.Lem.Elaboration.World.Thms
 
 import Silmaril.Proofs.Logic.Lem.Numeric.Names
 
-/-! # Restricted binders at every specialization of a linked family -/
+/-! # Name restrictions on vector operands and linked numeric families -/
 
 public section
 namespace Silmaril.Logic.Lem.NameRestriction
 open Elaboration Core
 
 variable {rs : Table} {ns : Namespace} {n : Nat}
+
+section
+variable {F : Fragment} {ls : List String} {Γ : Ctx n ls.length}
+
+/-- A lowered index or slice checks every site in the operand, even
+when the selected interval is empty. Bounds belong to length syntax. -/
+theorem Safe.access_iff {src : Surface.Expr} {lo hi} {op : Ref F n} {u : Linked F n ls.length} :
+    Safe rs ns ls Γ (.access src lo hi) (.app (.global op) u) ↔ Safe rs ns ls Γ src.val u :=
+  Proofs.access_iff
+
+/-- Checking the actual literal constructed by the numeric hook is
+equivalent to checking every written element at its own lowering. -/
+theorem Safe.vector_iff (f : Hom Numeric.Vector.fragment F) (a : Ty n) (xs : List Surface.Expr)
+    (us : Fin xs.length → Term F Γ a) :
+    Safe rs ns ls Γ (.vector xs) (Numeric.Vector.build f a xs.length us).erase ↔
+      ∀ i, Safe rs ns ls Γ (xs.get i).val (us i).erase :=
+  Proofs.vector_iff f a xs us
+end
 
 theorem FamilySafe.lambda {a b : Ty n} {p rest body x ann} (spell : simple p = some (x, ann))
     (h : FamilySafe rs ns (.arr a b) (.lambda (p :: rest) body)) :

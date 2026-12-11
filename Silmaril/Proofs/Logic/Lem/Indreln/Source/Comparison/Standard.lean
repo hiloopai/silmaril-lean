@@ -17,7 +17,8 @@ private theorem dispatch {t r} (p : Standard.Prepared t)
   (pub : Elaboration.Publication) (d : Surface.Decl) go (ts rs rules) (node : d.val = .relations ts rs rules)
   (alt : (p.adapterWith (fun _ _ => {}) r i).runInstallKeys w hr hd s d pub go = none) :
   (p.adapterWith (Adapter.logical t p.types p.realizer) r i).runInstallKeys w hr hd s d pub go =
-    some ((Adapter.logicalInstall hp hr (hd.symm ▸ p.realizer) s d pub).map Elaboration.Installation.checked) := by
+    some ((Adapter.logicalInstall hp hr (hd.symm ▸ p.realizer) s d pub
+      (some fun ps => (go ps).plain)).map Elaboration.Installation.checked) := by
   have px {r D} (h : Elaboration.Hooks (some r) D) (hr : w.rules = some r) (hd : w.types = D) :
       (Standard.protectSites h).runInstallKeys w hr hd s d pub go = h.runInstallKeys w hr hd s d pub go := rfl
   simp only [Standard.Prepared.adapterWith,
@@ -33,8 +34,8 @@ private theorem selected {t} (p : Setup t) (on : p.prepared.predicates?.isSome)
     (node : d.val = .relations ts rs rules)
     (alt : (p.usingAdapter (p.prepared.adapterWith (fun _ _ => {}))).runInstallKeys w hr hd s d pub go = none) :
     p.hooks.runInstallKeys w hr hd s d pub go =
-      some ((Adapter.logicalInstall (included p) hr (hd.symm ▸ p.prepared.realizer) s d pub).map
-        Elaboration.Installation.checked) := by
+      some ((Adapter.logicalInstall (included p) hr (hd.symm ▸ p.prepared.realizer) s d pub
+        (some fun ps => (go ps).plain)).map Elaboration.Installation.checked) := by
   obtain ⟨Q, hq⟩ := Option.isSome_iff_exists.mp on
   rw [p.onRelations w hr hd s d pub go ts rs rules node]
   unfold Standard.Prepared.adapter
@@ -72,7 +73,7 @@ theorem prepend (ext : Prefix (w := w) p) (fuel : Nat)
     change p.hooks.runInstallKeys w ext.rules_eq ext.types_eq s d pub go = _
     have h := selected p supply w ext.rules_eq ext.types_eq s pub d go g.group.original
       (Option.isNone_iff_eq_none.mp first)
-    erw [h, ← Adapter.installWithFull_eq Q, c.install Q plain]
+    erw [h, Adapter.logicalInstall_preserved _ _ _ c.checked, ← Adapter.installWithFull_eq Q, c.install Q plain]
     rfl
   have provided : pub.provided s w i.world := by
     unfold i

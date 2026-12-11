@@ -61,7 +61,10 @@ sha256sum -c scripts.sha256
 # Reuse the shared field format. Supply a test lemLib without editing the generated files.
 {
   echo 'structure reader = struct open HolKernel Parse boolLib bossLib'
-  sed '/^val /,$d' "$repo/tests/lem/emitted/observe.sml"
+  # Keep the pure bindings, including "val expr". Stop before opening the output file.
+  awk '/^val out = TextIO.openOut / { found = 1; exit }
+       { print }
+       END { if (!found) exit 1 }' "$repo/tests/lem/emitted/observe.sml"
   echo end
 } >reader.sml
 cp "$repo/tests/hol4/lemLib.sml" "$repo/tests/hol4/verifyScript.sml" .

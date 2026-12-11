@@ -1,6 +1,8 @@
 module
 
 import tests.lem.standard.Logical
+import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
+meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Linked
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked
@@ -11,13 +13,24 @@ meta import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Linked
 
 open Silmaril.Logic.Lem Elaboration Recursion.Nominal
 
-private def run (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
+private def sites : List (String × Nat) :=
+  let single := [("ftv_patternl",576), ("ftv_definitions",792), ("fv_definitions",808),
+    ("fl_definitions",814), ("substs_typevar_typexpr",899), ("substs_typevar_patternl",937),
+    ("substs_typevar_definitions",1153), ("substs_value_name_definitions",1169),
+    ("subst_value_name_definitions",1175)]
+  let groups := [("ftv",596), ("fv",660), ("fl",714), ("substs_typevar",957),
+    ("substs_value_name",1021), ("subst_value_name",1075)]
+  let members := ["expr", "pattern_matching", "pat_exp", "let_binding", "letrec_bindings", "letrec_binding"]
+  single ++ groups.flatMap fun (fn, line) => members.map fun m => (fn ++ "_" ++ m, line)
+
+private def run (large : Bool) (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
   (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
-  (linkFilesWith _ _ (Predicate.extend p rfl (Collect.adapter p)).hooks fs).bind fun dev => do
-    let r := (Collect.rules p.groups t).union p.rules rfl
+  (linkFilesWith _ _ (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks fs).bind fun dev => do
+    let base := (Mutual.rules p.groups t).union p.rules rfl
+    let r := (Collect.rules p.groups t).union base rfl
     let bool := Component.left (a := Predicate.rules p.groups t) (b := r) rfl
     let right := Component.right (a := Predicate.rules p.groups t) (b := r) rfl
-    let inc := (Component.left (a := Collect.rules p.groups t) (b := p.rules) rfl).trans right
+    let inc := (Component.left (a := Collect.rules p.groups t) (b := base) rfl).trans right
     for (name, line) in [("is_value_of_expr",447), ("is_non_expansive_of_expr",476),
         ("is_src_typexpr_of_typexpr",505), ("is_definitions_value_of_definitions",515)] do
       let some x := Predicate.check? bool dev ["Caml_typedef", name]
@@ -27,11 +40,19 @@ private def run (t : Surface.Target) (fs : List Surface.File) : Check Bool :=
       | reject default "cannot recover the source equations"
     let some y := Collect.check? inc dev ["Caml_typedef", "ftv_typexpr"]
       | reject default "cannot recover the type variable equations"
+    if large then
+      have owner : Mutual.Owns p.groups ((Predicate.rules p.groups t).union r rfl) :=
+        Mutual.Owns.predicate.union (Mutual.Owns.collect.union (.adapter p) rfl) rfl
+      for (name, line) in sites do
+        let some l := Mutual.site? dev ["Caml_typedef",name] | reject default ("missing traversal " ++ name)
+        have _ := l.linked owner
+        unless l.loc.start.line == line do reject l.loc ("wrong traversal site for " ++ name)
     let _ := dev.world.types
     let answer ← dev.exported ⟨⟨default, "Client"⟩, [⟨default, "inspect"⟩]⟩ (.list .bool)
     let observed : List Bool := answer.term.value dev.world.runtime Fin.elim0
-    return x.decl.span.start.line == 323 && y.decl.span.start.line == 538 &&
-      observed == [true,true,true,false,true,true,false,true,false,true,false,true,false,true]
+    let expected := if large then List.replicate 8 true else
+      [true,true,true,false,true,true,false,true,false,true,false,true,false,true]
+    return x.decl.span.start.line == 323 && y.decl.span.start.line == 538 && observed == expected
 
 private def imports (root : System.FilePath) (f : Surface.File) : IO (List Surface.File) := do
   let mut queue := #[f]
@@ -51,17 +72,23 @@ public def main (args : List String) : IO Unit := do
   let text ← IO.FS.readFile (System.FilePath.mk root / name)
   let fragment := ((text.splitOn "\n").take 546).zipIdx.map fun (line, n) =>
     if n < 529 || n ≥ 537 then line else ""
-  let input := if mode == ["full"] then text else String.intercalate "\n" fragment
+  let large := mode.contains "mutual"
+  let full := mode.contains "full"
+  let input := if full then text else if large then
+    String.intercalate "\n" ((text.splitOn "\n").take 1251) ++ "\n"
+    else String.intercalate "\n" fragment
   let files ← imports root (← IO.ofExcept (Surface.parseFileNamed name input))
   unless files.length == 18 do throw (IO.userError "unexpected Pervasives import closure")
   let probe ← IO.ofExcept (Surface.parseFileNamed "client.lem" (← IO.FS.readFile clientPath))
   for t in [Surface.Target.hol, .isabelle] do
-    let result := run t (probe :: files)
-    if mode == ["full"] then
+    let result := run large t (probe :: files)
+    if full then
       match result with
       | .ok true => IO.println s!"{repr t}: complete file and client passed."
       | .ok false => throw (IO.userError "wrong collector result")
       | .error e => IO.println s!"{repr t}: complete file blocked at {e}"
     else
       unless ← IO.ofExcept result do throw (IO.userError "wrong collector result")
-      IO.println s!"{repr t}: recovered and evaluated six nominal functions through {files.length - 1} imports."
+      let total := 6 + if large then sites.length else 0
+      let observations := if large then 8 else 14
+      IO.println s!"{repr t}: recovered {total} functions through {files.length - 1} imports, passed {observations} observations."

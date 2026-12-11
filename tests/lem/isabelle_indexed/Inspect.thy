@@ -1,5 +1,5 @@
 theory Inspect
-  imports Garden
+  imports Garden Sprout
 begin
 
 lemma rise_selector: "(case Rise p of Leaf _ \<Rightarrow> None | Rise y \<Rightarrow> Some y) = Some p"
@@ -38,10 +38,24 @@ lemma read_swap: "Client.read (Garden.swap b) = (\<not> b)"
 lemma distinct_results: "Garden.plant b \<noteq> Garden.swap b"
   by (metis read_plant read_swap)
 
+lemma read_tip: "Client.read (Sprout.tip x) = False"
+  by (simp add: Sprout.tip_def)
+
+lemma pick_tip: "Sprout.pick d (Sprout.tip x) = x"
+  by (simp add: Sprout.tip_def)
+
+lemma pick_rise: "Sprout.pick d (Vine.Rise p) = d"
+  by simp
+
+lemma got: "Sprout.pick False (Sprout.tip True)"
+  by (simp add: pick_tip)
+
 thm vine2.case knot3.case read_bud read_back hit miss rise_selector back_selector read_cases higher_order
   Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
+  Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got
 thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order
   Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
+  Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got
 
 ML_val \<open>
   fun expected p th =
@@ -67,6 +81,11 @@ ML_val \<open>
   val _ = expected @{prop "Client.read (Garden.plant (b::bool)) = b"} @{thm read_plant}
   val _ = expected @{prop "Client.read (Garden.swap (b::bool)) = (\<not> b)"} @{thm read_swap}
   val _ = expected @{prop "Garden.plant (b::bool) \<noteq> Garden.swap b"} @{thm distinct_results}
+  val _ = expected @{prop "Sprout.tip (x::bool) = Vine.Leaf x"} @{thm Sprout.tip_def}
+  val _ = expected @{prop "Client.read (Sprout.tip (x::bool)) = False"} @{thm read_tip}
+  val _ = expected @{prop "Sprout.pick (d::bool) (Sprout.tip (x::bool)) = x"} @{thm pick_tip}
+  val _ = expected @{prop "Sprout.pick (d::bool) (Vine.Rise (p::bool * Vine.knot3)) = d"} @{thm pick_rise}
+  val _ = expected @{prop "Sprout.pick False (Sprout.tip True)"} @{thm got}
   fun inspect th =
     let val n = Thm_Name.print (Thm.get_name_hint th)
     in if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso
@@ -75,7 +94,8 @@ ML_val \<open>
       else error ("Unexpected dependencies in " ^ n)
     end
   val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order
-    Garden.plant_def Garden.swap_def read_plant read_swap distinct_results}
+    Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
+    Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got}
   val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.ext "txt" (Path.basic "terms")))
     (String.concat (map inspect facts))
 \<close>

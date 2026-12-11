@@ -17,7 +17,7 @@ import all Silmaril.Logic.Lem.Directives.Linker.Output.Defs
 import all Init.Data.String.Modify"""
 
 
-def proof(lib, target):
+def proof(lib, target, numerical):
     """Use the same closed fields as the full native certificate."""
     files = []
     for name, spans in SPANS.items():
@@ -60,6 +60,7 @@ def paired29 : Paired d .reduced fields_claim_rational_test29 :=
 theorem named : q28.Holds ∧ q29.Holds := ⟨paired28.source.holds,paired29.source.holds⟩
 
 {agreement}
+{joint(target, numerical)}
 end
 end Projection"""
 
@@ -79,3 +80,43 @@ def paired(target, n, claim):
     Silmaril.Logic.Isabelle.Pure.Valid N.obj.as (Joint.Slots.sentence hit e) ↔ Joint.original q{n}.claim = true :=
   Joint.Slots.source_iff (.projection paired{n}) q{n} h hit e
 """
+
+
+def joint(target, numerical):
+    """Recover the projection functions in the model for the complete batch."""
+    if target == "hol":
+        return """open Joint.Hol
+
+theorem joint :
+    ∃ m, Joint.Hol.Satisfied numerical raw_negative raw_reduced m ∧
+      (fun r => (ratN.pull m r,Int.ofNat (ratD.pull m r))) = Joint.Coordinates.installed paired28.source.L ∧
+      (fun r => (ratN.pull m r,Int.ofNat (ratD.pull m r))) = Joint.Coordinates.installed paired29.source.L ∧
+      raw_negative.term.lower.closed ((Joint.Hol.kernel m).restrict Joint.Hol.signature)
+        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original q28.claim ∧
+      raw_reduced.term.lower.closed ((Joint.Hol.kernel m).restrict Joint.Hol.signature)
+        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original q29.claim := by
+  obtain ⟨m,h⟩ := numerical_joint
+  exact ⟨m,h,
+    projections_source paired28 row_rational_test28.read (h.1.aligned _) ratN ratD,
+    projections_source paired29 row_rational_test29.read (h.1.aligned _) ratN ratD,
+    raw_negative.projected paired28 row_rational_test28.read (h.1.aligned _) (h.1.aligned _) ratN ratD,
+    raw_reduced.projected paired29 row_rational_test29.read (h.1.aligned _) (h.1.aligned _) ratN ratD⟩"""
+    hits = []
+    for n in [28, 29]:
+        row = f"row_rational_test{n}"
+        hits.append(f"""theorem hit{n} : {row}.val ∈ numerical.map Subtype.val :=
+  List.mem_map_of_mem (List.mem_of_getElem? (show numerical[{numerical.index(row)}]? = some {row} from rfl))""")
+    return "\n\n".join(hits) + """
+
+attribute [local irreducible] d q28 q29 paired28 paired29 numerical
+
+theorem joint :
+    let rows := numerical.map Subtype.val
+    let N := Joint.Slots.witness rows
+    ∃ E, Joint.Slots.Satisfied rows N ∧
+      (∀ r ∈ (Joint.Slots.used rows).instances, Joint.Equations true r (Joint.Slots.pull N E r)) ∧
+      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired28.source.L ∧
+      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired29.source.L := by
+  obtain ⟨E,h⟩ := Joint.Slots.consistent (numerical.map Subtype.val)
+  exact ⟨E,Joint.Slots.witness_satisfied numerical,h,
+    Joint.Slots.quotient_source paired28 hit28 _ E h, Joint.Slots.quotient_source paired29 hit29 _ E h⟩"""

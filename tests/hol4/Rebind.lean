@@ -71,11 +71,11 @@ def body : Program w.runtime w.runtime .empty (A.arr A) :=
   .lam (.lam (.app (.var 1) (.app (.var 1) (.var 0))))
 
 include std in
-theorem rebound (law : (kernelRoom O).Sat (.mk K) (first B).equation.lower) :
+theorem rebound : (kernelRoom O).Sat (.mk K) (first B).equation.lower ↔
     HEq (((link B).globals [] (ref 0)).closed (K.restrict (sig B)))
       ((A.arr A).back.symm (@Core.Ref.eval _ w.types _ w.runtime Fin.elim0 atBit)) :=
-  Client.Row.rebound_value std (first B) atBit body (k := ["Iterate","twice"])
-    (by lem_rfl) rfl (by intro _ h; cases h) law
+  Client.Row.rebound_iff std (first B) atBit body (k := ["Iterate","twice"])
+    (by lem_rfl) rfl (by intro _ h; cases h)
 
 run_elab do
   for n in [``order_matters, ``chained, ``rebound] do

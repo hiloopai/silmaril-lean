@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Defs
+public import Silmaril.Logic.Lem.Indreln.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Expression.Thms
+import Silmaril.Logic.Lem.Indreln.Generation.Thms
 import Mathlib.Data.List.FinRange
 
 public section
@@ -39,7 +42,52 @@ theorem restricted {types r v} (h : RuleLinks c types r v) :
   cases h with
   | mk _ hs _ hp ha => exact ⟨hs, rfl, saturated ha, positive hp⟩
 
+private theorem spineRef {e x xs} (h : Spine e x xs) : Refers x e := by
+  induction h with
+  | ident => exact .ident rfl
+  | app _ ih => exact .fn ih
+  | paren _ ih => exact .paren ih
+  | block _ ih => exact .block ih
+
+private theorem noCalls {e p} (h : PremiseLinks c ls Γ e p)
+    (free : ∀ x, Refers x e → x ∉ List.ofFn c.names) : Generation.calls p = [] := by
+  induction h with
+  | test => rfl
+  | call hs ha =>
+    exact (free _ (spineRef hs) (List.mem_ofFn.mpr ⟨_, ha.1.symm⟩)).elim
+  | both _ _ _ _ l r =>
+    rw [Generation.calls, l (fun x hx => free x (.binop (.fn (.arg hx)))),
+      r (fun x hx => free x (.binop (.arg hx)))]
+    rfl
+  | paren _ ih => exact ih fun x hx => free x (.paren hx)
+  | block _ ih => exact ih fun x hx => free x (.block hx)
+
+theorem rule_noCalls {types r v} (h : RuleLinks c types r v)
+    (ho : Ordinary (List.ofFn c.names) r.premise.val) : Generation.calls v.premise = [] := by
+  cases h with
+  | mk _ _ _ hp _ => exact noCalls hp fun _ ref => ho.excludes ref
+
 variable (b : Linked E w s rs rules)
+
+theorem guards_iff {T : TypeModel} (M : Model w.frag) (δ : TyEnv b.ps.length)
+    (h : GuardsOnly rs rules) (i : Fin rs.length) (xs : Args T b.sig δ i) :
+    xs ∈ b.block.denotes M δ i ↔ ∃ k ρ,
+      Generation.guards M δ ρ (b.clauses k).premise = true ∧ (b.clauses k).head.fact M δ ρ = ⟨i, xs⟩ := by
+  let X := b.block.denotes M δ
+  have inst (k) (ρ : Env δ (b.clauses k).locals.types) :
+      (b.clauses k).premise.holds M δ X ρ ↔ Generation.guards M δ ρ (b.clauses k).premise = true := by
+    have hc := (restricted (b.links k)).2.2.2.2
+    have hn := rule_noCalls (b.links k) (h k)
+    have iff := Generation.rule_iff M δ (b.clauses k) ρ X
+    exact ⟨fun hp => (iff.mpr ⟨hc, hp⟩).1, fun hg =>
+      (iff.mp ⟨hg, fun j => (j.cast (congrArg List.length hn)).elim0⟩).2⟩
+  rw [← b.block.unfold M δ]
+  constructor
+  · rintro ⟨r, hr, ρ, hp, eq⟩
+    obtain ⟨k, rfl⟩ := List.mem_ofFn.mp hr
+    exact ⟨k, ρ, (inst k ρ).mp hp, eq⟩
+  · rintro ⟨k, ρ, hg, eq⟩
+    exact ⟨b.clauses k, List.mem_ofFn.mpr ⟨k, rfl⟩, ρ, (inst k ρ).mpr hg, eq⟩
 
 theorem lookup_rel (i : Fin rs.length) :
     b.lookup (b.key i) = some ⟨_, .inr (Symbol.rel i)⟩ := by

@@ -334,6 +334,25 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   dictionaries and source tuple boundaries before publishing a value.
   The [regressions](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Tests.lean)
   exercise both routes through a second file.
+- The [PPC Storage replay](../../../tests/lem/ppc_storage.py) attempts the
+  [original Isabelle root and its 33 imports](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem).
+  Run `python3 -B tests/lem/ppc_storage.py` to require the final
+  inductive relation and its printed scheme. Use `--control` to run
+  `Indreln.Source.Adapter.checkBatch` without a reader at the original
+  relation site and require rejection of the set display at line 526.
+  Use `--ordinary` for a prefix through line 516 with the same intact
+  imports. The test uses the checkpoint
+  supplies, point completion for partial matches and type-only
+  specifications in `MachineDefTypes`. The
+  [checker](../../../tests/lem/examples/Storage.lean) compares all 44
+  saved values with the compiler's printed types after linking.
+  In the extended world of a later client, it checks that conditional
+  write failure is always permitted by the candidate and that the
+  action preserves every state. These equations hold at arbitrary
+  type assignments in the runtime and its induced Isabelle reading.
+  They do not prove the transition rules or validate native Isabelle
+  theories. HOL4 stops in [Value](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L116-L117)
+  where the pin rejects `lxor` and there is no selected operation.
 - [Qualified match proposals](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Qualified/Defs.lean)
   use the preceding class inventory when an unsigned function applies
   a qualified function to a final numeral or matches one or several
@@ -453,19 +472,65 @@ requires coverage of refutable formals under this policy.
 * `Prefixes.law` quantifies over predecessors throughout the carrier.
   Only the right endpoint must belong to the set.
 
-The [replay](../../../tests/lem/cmm_order.py) checks both prefixes with all
-imports, continues with a Boolean caller, rejects changes to imported and
-local bodies and reports the complete unmodified closures separately.
-With a built pinned HOL4 checkout it also replays the emitted theory, checks
-[closed native laws](../../../tests/lem/standard/cmmOrderScript.sml) and
-requires the generated caller to fail at the first argument. The original
-theory never calls the order printer. The existing native replay adapts
-only the ML flag API for `apply_tree`. Pinned Lem's Isabelle emitter rejects
-the unrestricted comprehension at line 142. See the
-[shared audit](lem.md) for whole-file coverage.
+### Link the untouched Cmm file
+
+The strict clients reject the [partial parameter of `det_read`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L936-L944).
+To supply a value on a parameter miss, prepare all imports and Cmm with
+the mathematical profile and choose the corresponding
+[parameter adapter](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Defs.lean).
+For example, given the HOL4 plan `p` and parsed files `fs`, use
+
+```lean
+Elaboration.linkFilesWith _ _ (Standard.Cmm.Parameters.hol p).hooks fs
+```
+
+On Isabelle use `Standard.Cmm.Parameters.isabelle p`. Both wrap the
+preceding policy with `p.parameterOver`. The same hooks work with
+`linkAfter`. Neither relaxes coverage of explicit matches. For
+`det_read`, a hit requires a second list entry labeled `"vse"`.
+A miss returns the result carrier's point, here `false`. The source
+row alone specifies no value on a miss.
+
+* [`Parameters.formal?`](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Defs.lean)
+  locates an ordinary structured definition job such as `["Cmm", "det_read"]`.
+  [`hol_denotes` and `isabelle_denotes`](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Thms.lean)
+  identify the final symbol with a checked row at every type assignment.
+  [`Parameter.Step`](../../../Silmaril/Logic/Lem/Pattern/Partial/Parameter/Defs.lean)
+  records the original pattern, checked body and first-hit or point equation.
+  Qualified definitions are installation jobs outside this inversion.
+* `Parameters.verify?` recovers the HOL4 order and predecessor laws
+  after completion. HOL4 uses the two mathematical set operations.
+  Isabelle keeps the selected `true` and identity bodies for
+  `countable` and `minimal_elements` and the abstract carrier choices
+  described above.
+
+The [replay](../../../tests/lem/cmm_order.py) links both unedited import
+closures, checks retained certificates, the final exports and the inferred
+dictionaries. For `consistent_hb`, `Eq` and `SetType` concern the
+relation's element type. For `compose`, the imported pair instance
+requires `SetType` on each output endpoint after `Eq` on the shared
+middle type. Each saved body must have the public scheme with those
+leading arguments. A [later file](../../../tests/lem/standard/cmm_instances.lem)
+specializes the two exports using `bool`, `nat` and `int`. The native
+run checks Lem's `-print_env` signatures and the OCaml dictionary
+order at both the definitions and the calls.
+The replay requires the strict coverage error, continues the prefix
+with a Boolean caller and rejects
+changed directives and imported bodies. It checks the mathematical
+interpretation without executing noncomputable predicates.
+
+With a built pinned HOL4 checkout, it also checks
+[closed native laws](../../../tests/lem/standard/cmmOrderScript.sml) for
+the order, composition and matching rows. Two completions preserve all
+`det_read` hits yet disagree on an empty list and a wrong label.
+No agreement with the native function on misses is assumed. The original
+theory never calls the order printer. The added caller must fail at its
+first argument. The native replay adapts only the ML flag API for
+`apply_tree`. Pinned Lem's Isabelle emitter rejects the unrestricted
+comprehension at line 142. See the [shared audit](lem.md) for other roots.
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Logic.Lem.Standard.Cmm.Tests
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Standard.Cmm.Tests +Silmaril.Logic.Lem.Standard.Cmm.Parameters.Tests"
 python3 -B tests/lem/cmm_order.py --hol4 "$HOLDIR"
 ```
 

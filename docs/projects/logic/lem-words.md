@@ -959,8 +959,79 @@ Lean certificates additionally check the literal fields of the five
 quantified lemmas per target. The prover readers and the compiler
 remain outside the Lean proof. The target theorems concern the given
 symbol interpretations and do not identify arbitrary foreign theories.
-Machine_word has the separate paired source and native truth checks
-above.
+
+#### Comparing the stored Machine_word assertions
+
+The [Machine_word checker](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Check.lean)
+compares **each operand value and the entire outer relation**. It
+allows different expressions inside a closed operand if they have
+the same typed value. The [Word checker](#comparing-the-stored-word-assertions)
+also compares the application structure outside numerical subterms.
+To compare both files in one eleven-source replay, run
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol \
+  --readback /tmp/hol.txt --machine-readback /tmp/m-hol.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa \
+  --word-lib /path/to/Word_Lib.tar.gz --readback /tmp/isa.txt --machine-readback /tmp/m-isa.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected \
+  --compare /tmp/hol.txt /tmp/isa.txt --machine-compare /tmp/m-hol.txt /tmp/m-isa.txt
+```
+
+| Machine_word export | Assertions | SHA-256 including final newlines |
+|---|---:|---|
+| HOL4 | 50 | `726614fe4eeec7971b2b5f4b6a3941115d8270563b0e0bc9cbdb1b12aabe87b0` |
+| Isabelle2026 | 51 | `0ef5e52239793afaac84cd0efc77141e127827ae86729db6c970bdb86e290874` |
+
+Both kernels prove `machine_sizes` for `size_itself` and `size_test_fn`
+at every native word dimension. Only Isabelle selects `size_test`.
+The [reader](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Read.lean)
+checks qualified names, monomorphic types, bound variables and exact
+re-rendering of each row. The native files use widths 4, 5, 7, 8,
+11, 13 and 16. Each width needs a matching nominal type entry in
+the linked configuration. `Width.comparison` uses that entry and
+the [uniformity theorem](../../../Silmaril/Logic/Lem/Library/Word/Observations/Machine.lean)
+to evaluate order without computing the cardinality of a type.
+
+The [catalogue](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Catalogue.lean)
+uses the existing Num and word operations. HOL4 applies `LET f x`
+and Isabelle applies `Let x f`. `reduced_eq` proves that expanding
+these bindings and beta-reducing preserves the value. The
+[operand check](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Pairs.lean)
+compares the installed order or equality method as a function, checking
+all four inputs for Boolean equality. It handles outer negation by
+checking the full conditional in the linked term. Two regression
+tests decode the edited rows and verify that they are still true.
+The comparison rejects unsigned order in `signedLess_test_3` and
+the extraction equation relabelled as `update_test`.
+
+| Field operation | Lem arguments | HOL4 arguments | Isabelle arguments |
+|---|---|---|---|
+| Extract | `word_extract lo hi x` | `word_extract hi lo x` | `slice lo x` at the result width |
+| Update | `word_update x lo hi y` | `bit_field_insert hi lo y x` | `word_update x lo hi y` |
+
+In the [public theorems](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Thms.lean),
+`fieldOperands` identifies both operands of the reduced printed
+equality with the source certificate. `reassembled` gives 1234
+from the 5-, 7- and 4-bit pieces. `inserted` gives 1106 after
+writing 41 into bits 1 through 8 of 1234. These results hold for
+every choice of HOL4's out-of-range index. Unrestricted extraction
+and update can disagree across targets.
+
+* `selected` takes success of the ordered check, a parsed source
+  occurrence and target selection. It returns a matching row with
+  the exact source expression and proves truth. `Match.origin`
+  relates truth to evaluation in the original declaration's world.
+* `cross_target` takes two row matches, unique obligation keys and
+  a linked claim pair. The replay pairs 48 common matrices by their
+  methods and the two field matrices by closed evaluation.
+* `Match.hol4` requires standard type families and agreement on
+  used globals. `Match.isabelle` requires a representation in
+  the indicated Isabelle/HOL frame. Each equates satisfaction of
+  the translated row with truth of the selected linked claim.
+
+Full-file acceptance is an execution of the proved checker.
+The native compiler and the ML readers lie outside its proof.
 
 ### Unchanged Machine_word and all its imports
 

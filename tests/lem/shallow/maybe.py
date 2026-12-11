@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kernel-check the open claims of the pinned Maybe or Tuple import closures."""
+"""Kernel-check pinned Maybe/Tuple claims or mathematical Tuple/Function links."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -84,12 +84,15 @@ end {ns}
     return f"public import {ns}", attrs, f"{ns}.verified"
 
 
-def generate_tuple(work, library, replay_header):
+def tuple_input(work, library, replay_header):
     literal = quote(library, "tuple", TUPLE)
     (work / "Inputtuple.lean").write_text(f"""module
 public import Silmaril.Logic.Lem.Shallow.Replay
 {replay_header}lem_file cert_tuple "tuple.lem" => {literal}
 """)
+
+
+def generate_tuple(work):
     for name in ("TupleWhole", "TupleOriginal"):
         shutil.copyfile(HERE / f"{name}.lean", work / f"{name}.lean")
     for target, side in (("hol", "inl"), ("isabelle", "inr")):
@@ -101,6 +104,76 @@ set_option maxRecDepth 1000000
 set_option maxHeartbeats 20000000
 open Silmaril.Logic.Lem Shallow TupleClaims.Whole
 public theorem tuple{title} : evidence .{target} (Or.{side} rfl) := by lem_rfl
+""")
+
+
+def shared(work, size, count):
+    """Both leaves import the same typed development on each mathematical profile."""
+    header = """import all Silmaril.Logic.Lem.Shallow.Checkpoint
+import all Silmaril.Logic.Lem.Standard.Carriers
+open Silmaril.Logic.Lem Shallow
+set_option Elab.async false
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 20000000
+noncomputable section
+"""
+    for target in ("hol", "isabelle"):
+        name = "Math" + target.capitalize()
+        cuts = "".join(f"lem_checkpoint c{i + 1} from c{i}\n" for i in range(count))
+        (work / f"{name}Cuts.lean").write_text(f"""module
+public import AST
+public import Silmaril.Logic.Lem.Shallow.Checkpoint
+{header}
+namespace {name}
+@[expose] public section
+def profile := Standard.mathematical .{target}
+def inputs := [AST.fbool, AST.fbasic_classes]
+lem_plan plan for .{target} from inputs with profile
+end
+public section
+attribute [local irreducible] plan Standard.Prepared.rules
+def c0 := Checkpoint.start {size} plan inputs
+{cuts}end
+end {name}
+""")
+        (work / f"{name}.lean").write_text(f"""module
+public import {name}Cuts
+import all {name}Cuts
+public import Inputbool
+public import Inputbasic_classes
+{header}
+namespace {name}
+attribute [local irreducible] plan Standard.Prepared.rules
+@[expose] public def files := cert_bool.append cert_basic_classes
+public def common : Checkpoint.Cache plan inputs := c{count}.finish (by lem_rfl)
+end {name}
+""")
+        for root in ("tuple", "function"):
+            client = name + root.capitalize()
+            (work / f"{client}.lean").write_text(f"""module
+public import {name}
+import all {name}
+public import Input{root}
+meta import Lean.Util.CollectAxioms
+{header}
+namespace {client}
+open {name}
+attribute [local irreducible] plan common Standard.Prepared.rules Standard.prepare
+@[expose] public section
+def sources := files.append cert_{root}
+theorem allocated : Standard.prepare .{target} sources.val (profile := profile) = .ok plan := by lem_rfl
+def request := Elaboration.linkAfter plan.hooks common.val cert_{root}.val
+theorem accepted : request.toOption.isSome := by lem_rfl
+def cache := common.append (success request accepted)
+def linked := sources.cached plan cache
+theorem exact_link : Standard.linkSources .{target} _ (profile := profile) = .ok linked :=
+  sources.cached_ok plan cache allocated
+run_elab do
+  for ax in ← Lean.collectAxioms ``exact_link do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "unapproved axiom {{ax}}"
+end
+end {client}
 """)
 
 
@@ -130,7 +203,11 @@ public import AST
     ast += "def inputs := [fbool, fbasic_classes, ffunction, fmaybe]\nend AST\n"
     (work / "AST.lean").write_text(ast)
     if root != "maybe":
-        generate_tuple(work, library, replay_header)
+        tuple_input(work, library, replay_header)
+        if root == "shared":
+            shared(work, *(cuts or (32, 4)))
+            return
+        generate_tuple(work)
     if root == "tuple":
         return
     for name in ("Whole", "Original"):
@@ -169,7 +246,8 @@ def replay(work, jobs):
     maybe = (work / "Whole.lean").is_file()
     tuples = (work / "TupleWhole.lean").is_file()
     modules = ["Focused", "Replay", "MaybeClaims" if maybe else "Manual"]
-    if staged or extra:
+    mathematical = (work / "MathHol.lean").is_file()
+    if staged or extra or mathematical:
         modules.append("Checkpoint")
     subprocess.run(["lake", "build", "--wfail", *("+Silmaril.Logic.Lem.Shallow." + m for m in modules)],
                    cwd=ROOT, check=True)
@@ -197,8 +275,13 @@ def replay(work, jobs):
         compile_module("Inputtuple")
         compile_module("TupleWhole")
         checks.extend(["TupleHol", "TupleIsabelle"])
+    if mathematical:
+        checks.extend(["Inputfunction", "Inputtuple", "MathHolCuts", "MathIsabelleCuts"])
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         list(pool.map(compile_module, checks))
+        if mathematical:
+            for suffix in ("", "Tuple", "Function"):
+                list(pool.map(compile_module, ["MathHol" + suffix, "MathIsabelle" + suffix]))
     if tuples:
         compile_module("TupleOriginal")
     if maybe:
@@ -212,8 +295,8 @@ def replay(work, jobs):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--root", choices=["maybe", "tuple", "both"], default="maybe",
-                      help="select the closed source batches, sharing the two common parse proofs")
+    args.add_argument("--root", choices=["maybe", "tuple", "both", "shared"], default="maybe",
+                      help="shared checks Tuple and Function on each mathematical profile using one typed prefix")
     args.add_argument("--library", type=Path, help="read the checked files locally instead of fetching the pin")
     args.add_argument("--out", type=Path, help="preserve the generated Lean modules in a new directory")
     args.add_argument("--jobs", type=int, default=1, help="maximum simultaneous kernel checks")
@@ -222,8 +305,10 @@ def main():
     args.add_argument("--maybe-extra", action="store_true",
                       help="also prove the four claims on the six-file HOL closure with five 32-job checkpoints")
     opts = args.parse_args()
-    if opts.root == "tuple" and (opts.checkpoints or opts.maybe_extra):
-        args.error("--checkpoints and --maybe-extra require a Maybe replay")
+    if opts.root == "tuple" and opts.checkpoints:
+        args.error("--checkpoints requires a Maybe or shared replay")
+    if opts.root in ("tuple", "shared") and opts.maybe_extra:
+        args.error("--maybe-extra requires a Maybe replay")
     if opts.checkpoints and (opts.checkpoints[0] < 0 or opts.checkpoints[1] < 1):
         args.error("SIZE must be nonnegative and COUNT positive")
     with tempfile.TemporaryDirectory() as tmp:

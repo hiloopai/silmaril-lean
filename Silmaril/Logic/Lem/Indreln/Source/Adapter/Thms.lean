@@ -75,6 +75,18 @@ theorem Represents.sentences {v : Frame} (h : Represents b v) :
   Proofs.sentences b h
 
 variable {b} in
+/-- Read the installed predicate directly from the source-indexed clauses. -/
+theorem Interprets.guards_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
+    (only : GuardsOnly rs rules) (δ : TyEnv b.ps.length) (i : Fin rs.length) (xs : Args w.types b.sig δ i) :
+    letI := w.types
+    Binders.applyPred (b.sig i).types (Y _ (.rel i) δ) xs = true ↔ ∃ k ρ,
+      Generation.guards w.runtime δ ρ (b.clauses k).premise = true ∧
+        (b.clauses k).head.fact w.runtime δ ρ = ⟨i, xs⟩ := by
+  let _ := w.types
+  rw [h.1 i δ, ← Compile.value_eq, Compile.eval_declaration]
+  exact b.guards_iff w.runtime δ only i xs
+
+variable {b} in
 /-- The expanded internal HOL declaration denotes the installed predicate. -/
 theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y)
     (i : Fin rs.length) (δ : TyEnv b.ps.length) :
@@ -258,15 +270,41 @@ structure Batch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) 
   advertised : Advertised group.linked
   compatible : w.compatibleNames (lookup group.linked)
 
-def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication) :
+def checkBatchCore (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication)
+    (go? : Option (Reader w s.visible)) :
     Elaboration.Check (Batch t w s d pub) := do
-  let a ← linkDecl (environment s) w s t d
+  let a ← linkDecl (environment s) w s t d (go? := go?)
   if he : pub = publication s a.members a.rules then
     if ha : Advertised a.linked then
       if hc : w.compatibleNames (lookup a.linked) then return ⟨a, he, ha, hc⟩
       else Elaboration.reject d.span "inductive symbols conflict with numeric families"
     else Elaboration.reject d.span "missing or conflicting generated symbols"
   else Elaboration.reject d.span "incorrect inductive publication"
+
+/-- A successful direct check is independent of the surrounding adapters.
+Generated groups also keep their original checks and diagnostics. -/
+def checkBatch (t : Surface.Target) (w : World) (s : Scope) (d : Surface.Decl) (pub : Publication)
+    (go? : Option (Reader w s.visible) := none) : Elaboration.Check (Batch t w s d pub) :=
+  let direct := checkBatchCore t w s d pub none
+  match go? with
+  | none => direct
+  | some go =>
+    match direct with
+    | .ok g => .ok g
+    | .error e =>
+      match d.val with
+      | .relations _ rs _ => if generates rs then .error e else checkBatchCore t w s d pub (some go)
+      | _ => .error e
+
+theorem checkBatch_preserved {g : Batch t w s d pub} (checked : checkBatch t w s d pub = .ok g)
+    (go : Reader w s.visible) : checkBatch t w s d pub (some go) = .ok g := by
+  change checkBatchCore t w s d pub none = .ok g at checked
+  simp only [checkBatch, checked]
+
+theorem checkBatch_generated {ts} (hd : d.val = .relations ts rs rules) (hg : generates rs)
+    (go : Reader w s.visible) : checkBatch t w s d pub (some go) = checkBatch t w s d pub := by
+  simp only [checkBatch, hd, hg, ↓reduceIte]
+  cases checkBatchCore t w s d pub none <;> rfl
 
 def Batch.executable (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : w.rules = some r)
     (realize : Realizer w.types) : Elaboration.Check (Elaboration.Installation w s d pub) := do
@@ -275,16 +313,17 @@ def Batch.executable (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : 
   return installation hp hr g.group g.advertised g.published p
 
 def install (hp : (policy t).Included r) (hr : w.rules = some r)
-    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
+    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication)
+    (go? : Option (Reader w s.visible) := none) :
     Elaboration.Check (Elaboration.Installation w s d pub) := do
-  let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
+  let ⟨g⟩ ← (checkBatch t w s d pub go?).map ULift.up
   g.executable hp hr realize
 
 def hooksIn (hp : (policy t).Included r) (D : TypeModel)
     (realize : Realizer D := fun _ => none) : Elaboration.Hooks (some r) D where
   plan := plan
-  install w hr hd s d pub _ :=
-    if d.val matches .relations .. then some (install (w := w) hp hr (hd.symm ▸ realize) s d pub) else none
+  install w hr hd s d pub go :=
+    if d.val matches .relations .. then some (install (w := w) hp hr (hd.symm ▸ realize) s d pub (some go)) else none
 
 def adapter (t : Surface.Target) (D : TypeModel) (realize : Realizer D := fun _ => none) :
     Elaboration.Adapter (policy t) D :=

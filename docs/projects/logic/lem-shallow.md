@@ -530,6 +530,113 @@ carriers, prepare the entire batch before starting the prefix.
   cached result to an existing `Parsed.start` under the same plan.
   Claim truth still needs a proof.
 
+#### Sharing imports between whole-source links
+
+[FocusedExamples.Shared][focused-examples] links two roots on the same
+mathematical profile. An import precedes its prerequisite in the input.
+A later file declares a new nominal type. Both roots reuse the typed
+prefix. The example proves one assertion, refutes another, and rejects
+a duplicate module and a preparation missing the later type.
+
+For closed inputs, add `import all Silmaril.Logic.Lem.Standard.Carriers`
+to the imports above. Given separately parsed batches `common` and `a`,
+prepare for **all** declarations before compiling the prefix.
+
+```lean
+def profile := Standard.mathematical .hol
+lem_plan plan for .hol from (common.append a).val with profile
+attribute [local irreducible] plan Standard.Prepared.rules
+def start := Checkpoint.start 32 plan common.val
+lem_cache saved from start
+def shared : Checkpoint.Cache plan common.val := saved
+
+def imports := common.cached plan shared
+def cursor := Checkpoint.continueFrom 32 imports a.val
+def complete := shared.append (cursor.finish (by lem_rfl))
+def linked := (common.append a).cached plan complete
+theorem replay : Standard.linkSources .hol _ (profile := profile) = .ok linked :=
+  (common.append a).cached_ok plan complete plan.checked
+```
+
+`lem_allocation%` retains file metadata, source text, type and witness
+declarations, and module declarations. It reduces this smaller input
+once to propose a plan. `lem_plan` emits `plan.checked`, an equality with
+`Standard.prepare` on the **original** batch. If conversion cannot
+certify the proposal, use an explicit plan and preparation proof. For
+another root, import the shared cache and prove preparation on that
+root. Different nominal allocations may require a new cache. No jobs,
+scopes or foreign sites are filtered in the link.
+
+* `Checkpoint.append_ok` needs success of `linkFilesWith` on the prefix
+  and `Elaboration.linkAfter` on the suffix with the same rules, types
+  and hooks. A successful priority pick persists under appending files.
+  The proof derives whole-batch validation, forwards the original hooks
+  along the checked files and uses final separation on the extended
+  registry and world. Neither input list needs to be in dependency order.
+* `Cache.scheduled` recovers the actual priority schedule.
+  `shared.reindex other` requires a schedule for the new inputs with
+  exactly the same output order. A permutation alone is insufficient.
+* For existing `Standard.Linked` clients, `Checkpoint.extend_ok` composes
+  a successful `d.prepared.start` with a successful `Standard.linkAfter`.
+  It yields another start certificate and can be iterated.
+  `start_iff` and `source_iff` convert these certificates to and from
+  exact file equations. In particular, `source_iff` also requires the
+  original preparation equation, including any predicate or real override.
+
+#### Optional mathematical Tuple and Function benchmark
+
+```sh
+(ulimit -v 35000000
+ LEAN_NUM_THREADS=3 timeout 3600 python3 -B tests/lem/shallow/maybe.py --root shared --out /tmp/shared)
+```
+
+The [driver][shared-driver] uses the [original library][whole-pin].
+It retains `AST.inputs` and the existing `cert_*` declarations.
+`MathHol` and `MathIsabelle` each export a Bool and Basic_classes
+cache. Import, for example, `MathHolTuple` for `MathHolTuple.linked`
+and `MathHolTuple.exact_link`. Each leaf checks its original preparation
+and continuation. The driver audits the axioms of all four
+`Standard.linkSources` equations. The mathematical profile selects
+full predicates, exact reals, unique description and mathematical
+collections. The proofs use Standard's own views and ordering policy.
+They establish successful links and leave claim truth and foreign
+implementations to separate proofs.
+
+Sample checks at base `20ba1c44cd`, wall seconds / peak resident GiB
+per Lean process. These exclude the singleton parse proofs. Setup
+saves four batches of up to 32 jobs and finishes the prefix in a
+separate module. Each client imports the same prefix on its target.
+
+| Stage | HOL4 | Isabelle/HOL |
+| --- | ---: | ---: |
+| Plan and four cuts | 209 / 6.3 | 213 / 6.6 |
+| Finish prefix | 84 / 18.1 | 80 / 17.6 |
+| Tuple | 112 / 20.0 | 103 / 19.6 |
+| Function | 92 / 18.7 | 103 / 18.3 |
+
+An unsegmented Isabelle Tuple link on the same compact plan took
+117 s / 22.7 GiB. Saving a fifth batch in its own module added
+238 s / 11.0 GiB, then finishing took 59 s / 12.6 GiB and Tuple
+77 s / 14.5 GiB. More cuts can lower the cost per client while
+increasing setup time. Use `--checkpoints SIZE COUNT` to choose how
+many batches to save before finishing. The default driver puts all
+requested cuts together. The reusable prefix avoids proving the
+old link again, but reduction of its exported world can still be
+expensive. The cache does not segment declaration layout.
+
+For the unchanged [Num source][num-pin], preparing both mathematical
+plans on the quoted AST and certifying them against the full AST took
+69 s / 7.2 GiB at base `89a0df6d55`. Directly linking Bool and
+Basic_classes on those plans took 105 s / 23.9 GiB for HOL and
+103 s / 23.6 GiB for Isabelle. In the earlier HOL probe, Num layout
+alone hit the memory limit at 26.4 GiB resident, before job compilation.
+The probes give neither a parse certificate for Num nor a whole Num or
+List link. The expensive declaration traversal retains pending signatures
+and original scopes across the file, including excluded alternatives.
+
+[num-pin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem
+[shared-driver]: ../../../tests/lem/shallow/maybe.py
+
 [checkpoint]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint.lean
 [checkpoint-thms]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint/Thms.lean
 

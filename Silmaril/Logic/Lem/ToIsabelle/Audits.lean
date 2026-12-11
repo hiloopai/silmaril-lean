@@ -17,7 +17,9 @@ meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Matches
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -263,6 +265,23 @@ run_elab do
     ``Variant.Ground.Example.Saved.plant_eq, ``Variant.Ground.Example.Saved.wrong_channel,
     ``Variant.Ground.Example.Saved.wrong_type, ``Variant.Ground.Example.Saved.crossed_rejected,
     ``Variant.Ground.Example.Saved.reader_rejected, ``Variant.Ground.Example.Saved.unsupported,
+    ``Datatype.Indexed.Ground.Client.checkSavedWith?_generated, ``Datatype.Indexed.Ground.Client.Guard.step?,
+    ``Datatype.Indexed.Ground.Client.Guard.Rules.translate?, ``Datatype.Indexed.Ground.Client.Guard.Selector.payload,
+    ``Datatype.Indexed.Ground.Client.Binding.tag, ``Datatype.Indexed.Ground.Client.Binding.fst,
+    ``Datatype.Indexed.Ground.Client.Binding.snd, ``Datatype.Indexed.Ground.Client.SavedInstance.eval_body,
+    ``Datatype.Indexed.Ground.Client.checkInstance?, ``Datatype.Indexed.Ground.Client.InstanceCertificate.program,
+    ``Datatype.Indexed.Ground.Client.InstanceCertificate.symbols, ``Datatype.Indexed.Ground.Client.InstanceCertificate.binding,
+    ``Standard.Variant.Indexed.Ground.tagBinding, ``Standard.Variant.Indexed.Ground.payloadBinding,
+    ``Variant.Ground.client_value, ``Variant.Ground.claim_run_iff,
+    ``Variant.Ground.Example.Saved.reader_accepted, ``Variant.Ground.Example.Saved.read_generated,
+    ``Variant.Ground.Example.Saved.read_eq, ``Variant.Ground.Example.Saved.claim_generated,
+    ``Variant.Ground.Example.Saved.claim_iff, ``Variant.Ground.Example.Saved.assertions,
+    ``Variant.Ground.Example.Saved.missing_guard, ``Variant.Ground.Example.Saved.probe_typed,
+    ``Variant.Ground.Example.Saved.exact_guard,
+    ``Variant.Ground.Example.Sprout.linked, ``Variant.Ground.Example.Sprout.accepted,
+    ``Variant.Ground.Example.Sprout.rejected, ``Variant.Ground.Example.Sprout.got_generated,
+    ``Variant.Ground.Example.Sprout.got_iff, ``Variant.Ground.Example.Sprout.got_true,
+    ``Variant.Ground.Example.Sprout.got,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Cases.Thms
+import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Observer
 import Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Domains.Defs
-meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Cases.Defs
+meta import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Vine.Saved.Observer
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -70,8 +70,25 @@ private theorem branch_origin {O : TypeOps} (B : Library O) (hv : O v = none) (h
     (Cases.sentences (Named.library B hv hk)).map fields =
       equations.take 1 ++ equations.drop 2 ++ branches := by lem_rfl
 
+private def observer : List String :=
+  let body (b : Bool) := expected (Saved.Observer.watchTree Table.bud Table.fallen b)
+  "eq" :: quantified (.arr Table.vType .bool) ("eq" :: body true ++ body false) ++ ["false"]
+
+private theorem watch_origin {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none)
+    {a : Lem.Core.Ty 0} (hr : Table.bud.type = .arr .bool a) (hs : Table.fallen.type = a) :
+    fields ((Datatype.Indexed.Ground.Client.comparison (Table.link (Named.library B hv hk))
+      (Saved.Observer.watch Table.bud Table.fallen true hr hs)
+      (Saved.Observer.watch Table.bud Table.fallen false hr hs)).eq (.bool false)) = observer := by
+  cases hs; lem_rfl
+
+private theorem observer_origin {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none) :
+    fields (Saved.Observer.negative (Named.library B hv hk)) = observer :=
+  watch_origin B hv hk Saved.Observer.bty Saved.Observer.fty
+
 run_elab do
-  for n in [``origin, ``open_law, ``branch_origin, ``Cases.determines, ``Cases.incomplete,
+  for n in [``origin, ``open_law, ``branch_origin, ``observer_origin, ``Saved.generated, ``Saved.missing_reader,
+      ``Saved.slice, ``Saved.values_iff, ``Saved.Observer.matched, ``Saved.Observer.transfer, ``Saved.Observer.signed,
+      ``Saved.Observer.witness, ``Datatype.Indexed.Ground.Client.value, ``Cases.determines, ``Cases.incomplete,
       ``Cases.separate, ``Cases.value, ``Cases.higher_order, ``Named.cases_iff, ``Named.cases_consistent, ``Named.cases_outcomes,
       ``Datatype.Indexed.Ground.Client.Probe.agrees_iff, ``Table.separate, ``Table.missing, ``Table.wrong_flag, ``Named.joint_iff,
       ``Named.checked_outcomes, ``Named.consistent, ``HigherOrder.valid, ``Datatype.Indexed.Ground.Client.Row.rebound_value,
@@ -82,7 +99,12 @@ run_elab do
 
 public def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected the native theorem table")
+  unless Saved.bud?.isSome && Saved.fallen?.isSome do
+    throw (IO.userError "could not translate the saved ground clients")
+  for b in [true, false] do
+    unless (Saved.Observer.check? b b).isSome && (Saved.Observer.check? b (!b)).isNone do
+      throw (IO.userError "incorrect observer operands")
   let native := ((← IO.FS.readFile file).trimAscii.toString.splitOn "\n").map (·.splitOn " ")
-  unless native == equations ++ [universal] ++ branches && !native.flatten.contains "unsupported" do
+  unless native == equations ++ [universal] ++ branches ++ [observer] && !native.flatten.contains "unsupported" do
     throw (IO.userError "different HOL4 theorem statements")
-  IO.println "Checked three HOL4 definitions, the higher-order law and three exhaustive reader equations."
+  IO.println "Checked three HOL4 definitions, the higher-order law, three reader equations and the observer refutation."

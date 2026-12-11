@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.Cmm.Thms
+public import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Thms
 public import Silmaril.Logic.Lem.Standard.Description
 public import Silmaril.Logic.Lem.Standard.GenericCompare.Thms
 public import Silmaril.Logic.Lem.Standard.TheSpec.Thms
