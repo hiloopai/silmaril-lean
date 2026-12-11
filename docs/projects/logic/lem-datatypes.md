@@ -215,6 +215,18 @@ value to the recursive interpretation at each position.
 shape with results in its positions. The constructor count in the
 example is three for `branch`, counting each occurrence of `leaf`.
 
+For a target representation, construct
+[`Indexed.Coordinates.Maps L D R`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Defs.lean)
+as `⟨h.ready, e⟩` where `h : L.Realizes D` and `e` gives a carrier
+equivalence at each member and assignment. `Coordinates.carrier h`
+supplies the canonical maps. `Coordinates.field` uses the earlier
+realizations to expose the wrapper shape and maps its positions
+individually. For an exhaustive constructor view `v`,
+[`view_iff`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Thms.lean)
+characterizes the existence of constructor-preserving maps by
+surjectivity of the fold from finite trees. Injectivity follows
+by induction, including at every position in a wrapper.
+
 [`Indexed.Example.Nested`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Example.lean)
 proves an assertion about a parsed `Branch (Present leaf)` by inverting
 both constructors. `inHOL4` takes a HOL4 symbol supply and `inIsabelle`
