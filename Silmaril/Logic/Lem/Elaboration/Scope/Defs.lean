@@ -204,6 +204,7 @@ precedence over a module prefix when splitting projections. -/
 def localField (ns : Namespace) (x : String) : Option Key :=
   ns.symbols.sources.findSome? fun (k, node) => match node with
     | .types ds => if k.getLast? == some x && (fieldNames ds).contains x then some k else none
+    | .directive (.asciiRep .all .field _ name) => if name == x then some k else none
     | _ => none
 
 def fieldAt (ns : Namespace) : Key → Option Key
@@ -470,6 +471,18 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup) &&
     p.pendingAliases.all (fun (y, x) => s.available y && validKey (s.key x) && s.promised x)
 
+/-- Export just the shape of the aliased selector, even if its module
+is only imported. Field lookup uses the canonical subject in `sources`. -/
+def Namespace.aliasFieldKeys (ns : Namespace) (d : Surface.DeclNode) (subjects : List Key) :
+    List (Key × Shape.Binding) × List (Key × Shape.IndexedMember) :=
+  match d, subjects with
+  | .directive (.asciiRep .all .field p _), [k] =>
+    match ns.moduleAt (components p).dropLast with
+    | some m => (((m.val.symbols.fieldKeys.lookup k).map (k, ·)).toList,
+                 ((m.val.symbols.indexedFields.lookup k).map (k, ·)).toList)
+    | none => ([], [])
+  | _, _ => ([], [])
+
 def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :=
   let primary := p.qualifiedUnavailable.toList.map Prod.fst ++ p.values ++ p.families ++
     p.unavailable.toList.map Prod.fst
@@ -478,12 +491,13 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     p.unavailableAliases.filterMap (fun (_, k) => (s.visible.unavailableAt k).map (k, ·))
   let subjects := (p.typeNames ++ primary ++ p.metadata ++
     p.pendingFamily.toList.map Prod.fst).map s.key ++ p.subjects
+  let fields := s.visible.aliasFieldKeys d p.subjects
   let symbols : Symbols := {
     unavailable := unavailable
     schemeKeys := (primary.map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
       p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
-    fieldKeys := p.fieldKeys.map fun (x, b) => (s.key x, b)
-    indexedFields := p.indexedFields.map fun (x, b) => (s.key x, b)
+    fieldKeys := fields.1 ++ p.fieldKeys.map fun (x, b) => (s.key x, b)
+    indexedFields := fields.2 ++ p.indexedFields.map fun (x, b) => (s.key x, b)
     indexedConstructors := p.indexedConstructors.map fun (x, b) => (s.key x, b)
     typeBindings := p.typeBindings
     typeReservations := p.typeReservations.map fun x => (x, s.key x)

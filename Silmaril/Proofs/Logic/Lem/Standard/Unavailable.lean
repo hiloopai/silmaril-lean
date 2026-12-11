@@ -86,6 +86,11 @@ private theorem noStep (a : Prepared t) {cs}
   · cases ord.1 <;> cases ‹Directives.Linker.Plans ..›
     all_goals cases ‹Directives.Linker.TemplateAt ..›; cases ‹Directives.Linker.BindingAt ..›
 
+  · rcases dir with dir | field
+    · cases dir <;> cases ‹Directives.Linker.Plans ..›
+      all_goals cases ‹Directives.Linker.TemplateAt ..›; cases ‹Directives.Linker.BindingAt ..›
+    · cases field
+
 public theorem inactiveSpec {ss} (b : Linked t ss) {s d x ascii sig prior}
     (job : Job.install s d (Unavailable.specPub x ascii sig) ∈ b.development.files.jobs)
     (ordinary : s.path ∉ (["BitwiseCompatibility"] :: Library.Adapter.libraryOwners.map fun n => [n]))

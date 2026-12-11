@@ -29,6 +29,8 @@ inductive Metadata (s : Scope) : Surface.Directive → Subject → Admin → Pro
       Metadata s (.rename ts kind p x) ⟨kind, k⟩ (.rename x.val)
   | ascii {ts p k name} : Address s.visible .function p k → simpleAscii name →
       Metadata s (.asciiRep ts .function p name) ⟨.function, k⟩ (.ascii name (ts == .all))
+  | fieldAscii {ts p k name} : s.visible.fieldAt (components p) = some k → simpleAscii name →
+      Metadata s (.asciiRep ts .field p name) ⟨.field, k⟩ (.ascii name (ts == .all))
 
 def paramsOf (b : Surface.Binding Surface.Expr) : List Surface.Pattern :=
   match b.head with
