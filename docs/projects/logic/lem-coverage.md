@@ -1,9 +1,19 @@
 # Lem language and proof coverage
 
-Use [Standard](lem-standard.md) to load sources and the [corpus audit](lem.md)
-to find which inputs reach each stage. This map tracks **theorems and their
-domains**. Even a successful link of every file in the corpus would leave
-the universal obligations below open.
+**The mathematical translations cover arbitrary checked developments.
+Source typing and meaning do not yet cover the whole language.** The
+[graph and compilers](#which-models-and-which-proofs) start with typed
+terms in an admitted environment. A raw syntax constructor, a successful
+link and a proof about the resulting Core term answer different questions.
+
+For a construct to count as covered here, one must be able to start with
+the original declaration in a file, justify its typing in the actual
+import scope, recover intrinsic syntax, and give it a meaning that survives
+linking and lowering. This includes **every** legal instantiation and
+environment, subject to stated model and domain conditions. Evidence may
+be supplied by hand. The [shallow interface](lem-shallow.md) should expose
+the resulting Lean values and propositions. Use [Standard](lem-standard.md)
+to load sources and the [corpus audit](lem.md) for measured reach.
 
 ## Which language?
 
@@ -33,12 +43,88 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
   [`CrossTarget.Linked.grouped`][paired] recovers common grouping
   evidence for an ambiguous split body with both profiles present.
 
+The acceptance sets differ in both directions. For example, the
+[pinned assertion check][pin-assert] rejects free type variables in
+`assert p : (fun (g : 'a -> 'a) -> true) (fun x -> x)`. It accepts the
+corresponding lemma. Silmaril can retain both as schemas.
+
+## Where the source rules stop
+
+The following small files separate source admission from implementation
+at [the revision tested][baseline]. For each row, put the declarations
+in order in `demo.lem`. Pinned Lem accepted each file with `-hol` and
+separately with `-isa`. Lean's string parser accepted each file.
+`Standard.linkSources` with defaults declined on both selections.
+The last column gives the reason to extend a **judgment** or prove a
+new source equation. The executable decline by itself proves neither
+necessity nor impossibility. The emitted theories were not loaded.
+
+Start with the first three rows. They need no foreign operation or
+recursive model.
+
+| Priority and form | Separating source | Evidence still needed |
+| --- | --- | --- |
+| 1 · Implementation by representation (§8.2) | `val f : bool -> bool`<br>`declare hol target_rep function f x = x`<br>`declare isabelle target_rep function f x = x`<br>`assert p : f true` | [`TemplateAt.replacement`][template] uses an existing slot (`fresh = none`). Discharge the pending signature with the selected, typed RHS and prove the new symbol's equation. The pin substitutes `T` / `True`. Adding `let f b = b` before the directives makes the existing replacement route work. |
+| 1 · Polymorphic pattern exports (§§7.4, 7.14) | `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | [`Pattern.Source.Whole.Header`][pattern-header] fixes `Ty 0`. Generalize the one typed initializer and relate each exported scheme and instance to its projection. Monomorphic destructuring and a plain polymorphic `let f x = x` work. The pin rejects the analogous polymorphic **local** let. |
+| 1 · Expression ascriptions (§§7.3, 7.5) | `let f x = ((x,x) : _ * _)` | [`Typed.typed`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean) requires a complete `TypeIn` derivation. Reuse the [independent holes in formal types](lem-elaboration.md#joint-inference-with-written-types) and retain the original ascription when checking the child. |
+| 2 · Higher-order recursion (§§6.2.4–5) | `let apply f x = f x`<br>`let rec flip b = if b then false else apply flip true` | [`Reifies`][reify] and [`Demand`][demand] can use a saturated recursive **result**. Here the earlier function receives the recursive **function**. Use the equation for the linked `apply` to justify the call at `true` and a rank with `true` below `false`. A rank alone does not justify the rewrite. |
+| 2 · Polymorphic mutual recursion (§7.14) | `val f : forall 'a. list 'a -> bool`<br>`val g : forall 'a. list 'a -> bool`<br>`let rec f l = match l with [] -> true \| x :: xs -> g xs end`<br>`and g l = match l with [] -> false \| x :: xs -> f xs end` | [`Source.Member`][rec-member] fixes monomorphic arrows. Type both written bodies in one simultaneous parameter scope. Calls preserve the type argument and shorten the list. Both selections match the whole group with `list bool` signatures. |
+| 2 · Recursive type positions (§§6.3, 7.7) | `type tree = Leaf \| Fork of (bool -> tree)`<br>Separately, `type nest 'a = Stop \| More of 'a * nest (nest 'a)` | [`Field`][fields] and [`Indexed.Label`][label] lack this positive function field. The second file needs a recursive head **inside** a recursive argument, where `child` requires earlier heads. Establish formation, a pointed carrier and constructor/observer laws. |
+| 3 · Classes indexed by length (§§7.8, 7.15–17) | `class (C ''n) val run : vector bool ''n -> bool end` | [`ClassIn` and `Constraints`][class-in] take a type parameter. Supply a method scheme and dictionary indexed by size. The [pin][pin-class] allows the class parameter as the method's only free parameter. This test establishes header acceptance only. |
+| 3 · Claims indexed by length (§7.11) | `lemma p : forall f v. if (f : vector bool ''n -> bool) v then f v else true` | [`Domains`, `Closes` and `ClaimBody`][claim-closure] close over types and locals. They lack a family of contexts and matrices varying with the natural number. Preserve the one written claim and quantify over the permitted sizes, as for [numeric definitions](lem-numeric.md#whole-files-and-primitive-assignments). |
+
+The length tests use the pin's numeric parameter syntax. For the last
+row, [kernel reduction](#keeping-the-map-current) with full logical
+quantification accepts the fixed length `2` and still declines `''n`.
+
+### Explicit witnesses and limits of automation
+
+* **Model obstruction.** For the §9.2 tree with a field
+  `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
+  rules out an injective constructor for a nonempty label type and
+  full powerset. Type formation succeeds. A finite-set interpretation
+  would change the premise. More search cannot supply the missing model.
+* **Abstraction and signatures.** Ordinary higher-order lambdas and
+  top-level polymorphism have direct meaning. An [opaque type](lem-shallow.md#supplying-an-opaque-type)
+  can use a supplied unsized pointed carrier, or a checked
+  [type substitution](lem-directives.md#source-type-substitutions).
+  An unused `val f : bool -> bool` can use the opt-in
+  [signature-block policy](lem-elaboration.md#opting-in-to-a-signature-block).
+  An empty representation or an inactive sibling can justify a type-only
+  slot. None of these gives a missing value at an active use.
+* **Indefinite or partial behavior.** [`Standard.fullPredicates`](lem-sugar.md)
+  supplies mathematical quantification over arbitrary carriers, including
+  functions. [`Function_extra.THE`](lem-structural.md#two-meanings-of-the)
+  returns a witness only for a singleton solution set. HOL4's printed
+  option selector has a different scheme. A [scoped completion](#containing-policies)
+  gives a chosen result on a pattern miss. A partial recursive solution
+  licenses a result on its domain. No behavior off that domain follows.
+* **Search.** Principality for the [implicit fragment](lem-inference.md),
+  a successful [expression reader](lem-expression-reader.md), finite
+  coverage, dictionary search, length solving and termination checks have
+  distinct domains. A timeout or failure to infer a type, shape, measure
+  or witness leaves the corresponding declarative question open. Even
+  perfect search within the displayed rules cannot change their indices.
+
+[baseline]: https://github.com/hiloopai/silmaril-lean/tree/c4628321e4eb0a418b6633eb15308dfbda603d43
+[template]: ../../../Silmaril/Logic/Lem/Directives/Linker/Declaration.lean
+[pattern-header]: ../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Defs.lean
+[reify]: ../../../Silmaril/Logic/Lem/Recursion/Reify/Defs.lean
+[demand]: ../../../Silmaril/Logic/Lem/Recursion/Demand/Defs.lean
+[rec-member]: ../../../Silmaril/Logic/Lem/Recursion/Source/Clause.lean
+[fields]: ../../../Silmaril/Logic/Lem/Datatype/Defs.lean
+[label]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Defs.lean
+[class-in]: ../../../Silmaril/Logic/Lem/Classes/Source/Defs.lean
+[pin-class]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2330-L2368
+[pin-assert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2589-L2642
+[claim-closure]: ../../../Silmaril/Logic/Lem/Elaboration/Code/Claims.lean
+
 ## From text to typed imports
 
 | Boundary | Evidence | What remains to establish |
 | --- | --- | --- |
 | Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. [`parseFileNamed_grammar`][program] characterizes acceptance of an exact located file by successful lexing and a nonempty series of mixed declarations up to EOF. The [C1 certificate](lem-surface.md#c1-status-of-numbered-file-derivations) checks the complete tree against all 376 numbered rules. Every successful file parse admits a witness. [Linked inputs](../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean) inherit numbered syntax in source order. | Prove equivalence of scanning, semantic actions, LR choices and diagnostics with upstream. |
-| Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | The numbered correspondence covers names, paths, lengths and types. Extend it to arbitrary patterns. Track source grouping through elaboration. |
+| Tokens → types and patterns (§§7.1, 7.3–4) | [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals through EOF after tokenization. The numbered correspondence includes patterns and expressions on scanned input. See the [parser tests](../../../Silmaril/Logic/Lem/Surface/Tests.lean) and [differential checks](lem-surface.md#verification). | Preserve source grouping and instance selection through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. [Lexical projection](#public-names-across-different-elaborations) derives ordered exports and privacy before code generation. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
 | Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See [whole-source typing](#typing-every-selected-source-site). Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
@@ -180,29 +266,12 @@ model and the original admission conditions. Arbitrary adapter rules
 need not be stable under weakening. The [shadowing regression](../../../Silmaril/Logic/Lem/Reconstruction/Expression/ScopeTests.lean)
 contrasts inserting a bound name with capturing a free one.
 
-**Remaining language boundaries.** The [pinned expression and pattern
-constructors](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml#L205-L317)
-have raw counterparts. Optional bars, separators and comments live
-in the file text. Manual §7.12's unused declaration record and Ott's
-bit-vector interpretation of binary and hex tokens have no distinct
-active source nodes. See [production coverage](lem-surface.md#language-coverage).
-
-* The ordinary judgment uses rank-one Core types. A flat triple and
-  a nested pair can still have the same type. It does not enforce all
-  binder restrictions or adapter reservations. Preserve source type
-  shapes and class and length constraints as additional premises before
-  claiming correspondence with the [Ott rules][ott] or the pinned checker.
-* Literals other than Booleans, size variables, vector operations,
-  records and projections need type- and instance-specific rules.
-  Pattern binders, cases, sets, quantifiers, comprehensions and do
-  blocks need the existing binding, ordering and domain laws in their
-  own profiles. A refutable match can have a type before a total
-  interpretation exists. Keep misses and undefined operations explicit.
-* Group formation, recursive admissibility, inductive rules, dictionary
-  selection, foreign quotations and target directives have separate
-  declaration obligations. A surface type or per-selection value does
-  not establish a common implementation across incompatible targets.
-  Retaining an inactive declaration does not assign it a value.
+The [active expression and pattern syntax](lem-surface.md#language-coverage)
+has raw counterparts. Ordinary typing uses rank-one Core types and does
+not enforce all [source shape](lem-classes.md#grouping-on-original-typed-expressions),
+binder, class and length restrictions. The
+[construct map](#obligations-by-construct) identifies specialized
+profiles and the laws needed to interpret them.
 
 ### Typing every selected source site
 
@@ -264,9 +333,16 @@ has the following projections.
   does not prove it. Varying the imported operations requires new
   realization evidence in the lexical reduct.
 
-For small literal projects, the [shallow macros](lem-shallow.md#match-the-whole-source-and-reuse-a-lean-proof)
-`lem_certificate% d` and `lem_whole% d` use the same reader with
-a depth limit of 64.
+For a [shallow Lean client](lem-shallow.md#match-the-whole-source-and-reuse-a-lean-proof)
+use `lem_files%` on named strings and `lem_standard%` for the chosen
+target. `lem_certificate% d` and `lem_whole% d` use depth 64 by default.
+`lem_public%` or `lem_qualified%` recovers a value at its lexical job.
+`lem_native%` specializes it at the expected Lean type.
+`lem_goal%` and `lem_matrix%` expose a named obligation and its
+source matrix. Prove the Lean proposition, then use `source_iff` and
+`lem_targets`. A [larger policy](lem-shallow.md#extend-a-checked-import-under-a-larger-policy)
+can reuse a certified import at the matching boundary. These macros
+check evidence for particular links. No macro adds a missing typing rule.
 
 For a diagnostic run, `Whole.reportLinked d` continues after declines.
 Filter with `fun row => !row.accepted`. The [report][whole-report]
@@ -313,9 +389,8 @@ an explicit foreign assignment and a later success after a decline.
 These checks leave gaps for other primitive tables, unavailable exports,
 unsupported operand or binder forms and backend presentations. An
 unavailable slot, a spelling match or a successful link alone supplies
-no implementation law. A declined job invalidates the certificate for
-the entire candidate, while leaving open the possibility of a different
-derivation.
+no implementation law. A decline prevents this reader from certifying the entire candidate.
+Another derivation may succeed.
 
 To add an installation reader at the same policy, set
 `B := (Whole.Bundle.standard p).union (Whole.Bundle.ofInstall extra)`.
@@ -402,8 +477,9 @@ Each installation operand has a nonempty family of contexts.
 `Family.sized` covers all assignments satisfying the supplied predicate.
 The contract must justify that predicate and the contexts from the
 declaration. A supplied form must account for its own children and
-meaning. Arbitrary profiles need not do so. Inactive **declarations**
-have no job. A selected instance still includes all its written method
+meaning. Arbitrary profiles need not do so. An inactive body can be skipped by a single selection.
+See [private typing](lem-cross-target.md#unused-ocaml-only-names) for
+additional checks in both preceding worlds without installing the body. A selected instance still includes all its written method
 bodies, even if some require type-only evidence. Absent layout derivations and
 jobs without a typing derivation admit no certificate for that candidate. No general
 translation of all adapters or proof of checker completeness follows.
@@ -461,7 +537,10 @@ batch. Standard uses [all preceding factories][factory]. If `Right`
 comes between `Left` and the client, the call returns `false`. If
 `Right` comes after the client, the installed answer is `true`.
 The pinned compiler [transforms using the final environment][final]
-and emits `false` in both orders.
+and emits `false` in both orders. Use [instance coherence](lem-instance-coherence.md)
+to check re-selection at a particular use. For all clients of a given
+reference list, `contexts_iff` requires preservation of the supplied
+values. Identical dictionaries are sufficient but can be unnecessary.
 
 An [unimported prefix][isolate] leaves the client's initial scope and
 executable layout unchanged. With common prepared carriers, policy and
@@ -804,14 +883,16 @@ fixed. [Standard.Thms][standard] supplies ownership proofs for specific
 jobs. Adding a rule to a union does not establish that competing rules
 give the same result.
 
-| Manual | Established result | Next obligation |
+| Manual | Evidence and scope | Boundary |
 | --- | --- | --- |
-| §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles a successfully generalized rank-one implicit tree. [`Classes.resolve_iff`][class] uses a fixed ordered instance table and non-exhausted search. [`Numeric.Solver.sound`][size] proves entailment of a checked length constraint. [`AtUse.denotes` and `Applies.denotes`][mixed] justify dictionary insertion at checked numeric calls. | Extend [class-qualified numeric calls](lem-numeric.md#class-constraints-on-symbolic-families) to nested varying sizes and defaults with prerequisites. Prove instance preservation under the intended imports or account for overrides. Local lets have monomorphic binders. |
-| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. [Labeled unary wrappers](lem-datatypes.md#labeled-recursive-positions-and-native-admission) admit finite recursive positions under products and lists. | Extend the checks to more installer-owned bodies. Justify strictly positive function results and more general nominal applications. Check native datatype admission and constructor signatures separately. |
-| §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. [`admitWith_iff`][finite-matrix] characterizes strict admission for finite observation matrices. [`RowMatrix.reduction` and `Aligned.first_binds`][occurrences] recover the original body and every binder at its unique input occurrence. A hit is independent of the miss value. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend the [finite tests](lem-patterns.md#automatic-coverage) to refutable vector segments and other views lacking routes. Justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
-| §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
-| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
-| §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) independently re-link emitted or edited Lem, compare canonical values and named claims, recover fresh constructors and their numerical families on shared variant layouts, and refute a variable capture in the pinned output. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Extend refactoring checks to distinct carrier layouts, further primitive imports and other numerical families. |
+| §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles the implicit rank-one fragment. [`resolve_iff`][class] uses a fixed ordered table and non-exhausted search. [Class installations](lem-class-declarations.md) justify the written methods on admitted primitive inputs. | Keep grouping and ordered dictionary arguments. [Re-selection](lem-instance-coherence.md) and equality with mathematical equality require their own proofs. An unconstrained dictionary parameter need not obey any class law. |
+| §§7.3, 7.8 · Lengths | [`Solver.sound`][size] proves entailment of checked ranges. [`AtUse.denotes` and `Applies.denotes`][mixed] justify qualified calls. [Canonical vector translation](lem-numeric.md#equations-and-assertions-on-unrestricted-target-inputs) normalizes higher-order inputs. | [Dictionary search](lem-numeric.md#dictionaries-in-symbolic-bodies) restricts nested varying sizes and defaults with prerequisites. A fixed specialization leaves the claim over all lengths open. |
+| §§6.3, 7.7 · Types and records | [Indexed groups](lem-datatypes.md#changing-parameters-in-a-recursive-group) allow different arities and changing arguments. They have constructor, induction and fold laws, including [labeled unary wrappers](lem-datatypes.md#labeled-recursive-positions-and-native-admission) under products and lists. [Record laws](lem-datatypes.md#record-laws-for-standard-clients) cover construction, projection and updates. [`ExposesFamily.after`][data] transports equations. | Supply points and compatible carriers. Check native datatype admission separately. Distinguish recursive positions from independent fields, which may already contain functions. |
+| §§7.2, 7.4–5 · Patterns and expressions | [`compile_iff`][pat] identifies the first matching row under the observation laws. [`admitWith_iff`][finite-matrix] covers finite matrices. [`first_binds`][occurrences] identifies binder occurrences. [Offset patterns][offset], [vectors](lem-numeric.md#total-vector-patterns), [strings](lem-strings.md) and [numbers](lem-numbers.md) have specialized laws. | A hit is independent of the miss value. Check bounds, pattern coverage, designated literal operations and selector equations. Some views lack finite coverage tests. |
+| §7.5 · Collections, quantifiers and do blocks | [`Step.meaning`][sugar] and [open child interpretations](lem-sugar.md) cover sets, restricted binders, comprehensions and monadic continuations. | Retain list order and multiplicity, bind at the actual module, and justify refutable actions on the values observed by bind. Finite enumeration needs coverage of the domain. Logical quantification can be noncomputable. |
+| §§6.2.4–5, 7.14 · Recursion | [`Group.mem_denote_iff`][partial] equates the least graph with success at finite depth. [Simultaneous bodies](lem-recursion.md#original-bodies-of-simultaneous-groups), [nominal recursion](lem-datatypes.md#recursive-functions-over-a-linked-datatype) and [traversals](lem-recursion.md#recursive-predicates-under-a-linked-traversal) have source equations. | [`recursive_expansion`][rec] needs totality at every assignment. [`totalSolutions_image`][tot] characterizes the surviving imports. The [automatic setting][termination] only requests a proof attempt. |
+| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`runWith_iff`][search] covers complete search plans on success. [Logical predicates](lem-indreln.md#logical-predicates-and-witness-checkers) can avoid search. [Mapped groups](lem-indreln.md#varying-the-inputs-of-a-mapped-group) have a unique assignment at fixed carriers and codecs under traversal and primitive laws. | Require positivity and the appropriate traversal law for callbacks. Equal predicates can admit different witnesses. [Auxiliary generation](lem-indreln.md#witnesses-and-functions) restricts the group to monomorphic schemes. A timeout gives no refutation. |
+| §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish equations and foreign sites. [Typed expansion][inline] requires agreement. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) re-link edited sources and can detect capture. | A changed name, layout, implementation or selection needs the corresponding comparison. See the declaration rules below. |
 
 ### Declaration inventory
 
@@ -827,14 +908,42 @@ combinations of arguments or equivalence with the pinned checker.
 | `modules` (five actions above), `moduleAlias`, `moduleDef` | [Job-free scope and export rules][lexical-thms]. | [Layout][layout] also enforces local freshness and discharges promises. |
 | `spec`, `value` (plain, inline, transform, recursive) | [Signatures and jobs][elab], [typed replacements][inline], [admitted recursion][rec]. | A promise or unavailable signature supplies no body. A [target-restricted transform][pin-methods] has no `Action`, even inactive. |
 | `types` (opaque, abbreviation, record, variant) | [Checked groups and member equations][data]. | Opaque carriers need interpretation. Recursive positions and size profiles need their own admission. |
-| `classDef`, `instanceDef`, `relations` | [Method schemes and dictionaries](lem-classes.md), [least relations and witnesses][rel]. | [Instance methods][pin-methods] must be unrestricted plain bindings. Dictionary re-selection and executable search require separate justification. |
+| `classDef`, `instanceDef`, `relations` | [Method schemes and dictionaries](lem-classes.md), [least relations and witnesses][rel]. | The [pin][pin-methods] restricts instance bodies. A selected instance may omit implementations on a target while retaining type-only evidence for inactive rows. |
 | `claim` (lemma, theorem, assertion) | [Typed obligations][code] for the selected targets. | Typing supplies no proof of truth. |
 | `backendModules`, `directive` | Backend module strings are foreign requests. Directive cases follow below. | Source visibility and evidence of an external interpretation are separate. |
 | `compileMessage`, `renameModule`, `rename`, `termination`, `flag`, `asciiRep` | [Presentation settings](lem-directives.md). Unrestricted ASCII can also publish a source spelling. The [pin][pin-flag] prints a diagnostic for a flag and leaves the context unchanged. | A setting proves no termination or representation law. Field and value namespaces are distinct. |
-| `termRep` (replacement, operator, special, undefined), `typeRep` | [Typed internal equations and carrier checks](lem-directives.md), [external obligations][external-meaning]. | Special formats, foreign tokens and changed carriers require interpretation. Undefined slots supply no implementing equation. |
-| `sorts`, `patternMatch` | [Operand checks][directive-check] and selected library interpretations. | Sort satisfaction, constructor coverage and eliminator equations need evidence beyond the directive. |
+| `termRep` (replacement, operator, special, undefined), `typeRep` | [Templates and carrier substitutions](lem-directives.md), [field declarations](lem-field-directives.md), [foreign sites][external-meaning]. | Replacing a live symbol requires agreement with its body. A typed field RHS does not redefine the selector. An empty slot supplies no equation. See §8.2 [above](#where-the-source-rules-stop) for fresh implementations. |
+| `sorts`, special formats | [`External.Sites.audit`](lem-directives.md#special-function-formats-and-backend-sorts) checks the positions and ordered hole expressions. | Supply sort membership, carrier agreement and a capture-free interpretation of the format at each admitted instance. |
+| `patternMatch` | [`Family.checkSite` and `Family.Whole`](lem-pattern-families.md) cover selected ordinary rank-one families. The header names preceding symbols and has no expression operands. | Prove constructor separation, promised coverage, eliminator equations and the default on misses. Restrict instances if a sort law is conditional. Length formals, hidden dictionaries and priority among competing families are outside this check. |
 
 ## Which models and which proofs?
+
+The [graph registrations](../../../Silmaril/LogicGraph/Consequence/Lem/Development/Defs.lean)
+start at `logic.lem.development`. Its `to_hol`, `to_hol4` and
+`to_isabelle` comorphisms have model expansion. The corridor from
+`logic.lem.core.room` restricts models by the development contract.
+Restricting models can add consequences. The graph contains a
+counterexample to reflection back to bare Core.
+
+For a checked build `b`, use [`Development.Target.compileHOL b`,
+`compileHOL4 b` or `compileIsabelle b`](lem-link-equations.md).
+The ordered rows contain ordinary defining equations and selected
+claim instances or schemas. Each keeps its binding. `holds_shallow_iff`
+reads the internal HOL sequent in Lean. `solves_iff` reconstructs the
+definitions from the starting symbols, carriers and fresh primitives.
+`admitted_iff` also checks the policy at each intermediate reduct.
+`entails_iff` compares consequence over those models.
+`goal_source_iff` and `definition_source_iff` need the original tree
+and its form and primitive laws there. This works for all pointed type
+assignments and local environments. Size-indexed values specialize
+separately. A finite output list does not bind all natural sizes.
+
+For one signature across rows, see [HOL and Isabelle/HOL source
+readings](lem-isabelle.md#read-the-original-source-in-both-rooms) and
+[HOL4 shared histories](logic-hol4.md#one-hol4-signature-for-a-checked-history).
+Keep the distinction between an induced family of models and one
+independently interpreted native signature. [Joint ground batches](lem-emitted.md#joint-models-and-signature-reducts)
+need compatible carriers and agreement where qualified instances coincide.
 
 * **One implementation.** [`Shallow.NamedClaim.holds_iff`][shallow] uses
   the checked body in the declaration's runtime. `Claim.run` observes
@@ -845,43 +954,10 @@ combinations of arguments or equivalence with the pinned checker.
   append equations and an explicit interpretation of equality.
   [`Standard.Examples.both_targets` and `refuted`][example] give a true and
   a false claim from the same successful link.
-  The [literal arithmetic proofs](lem-indreln.md#literal-source-proofs)
-  discharge link and comparison for both targets with a local import
-  facade. On numeral inputs, the installed addition and multiplication
-  predicates hold exactly of the scheduled outputs.
-  The [full import replay](lem-indreln.md#all-original-imports) checks
-  this property on both targets with additional interpretations.
-  Its success on all 29 original files is an executable observation.
-  The [OCaml Light test](lem-indreln.md#carriers-and-execution-limits)
-  proves linking, realization and the ordered witness fields of nine
-  `JdomEB` rules with 23 original local types. With all 17 imports,
-  it tests whole-file preparation and a focused link.
-  [Consecutive witnessed declarations](lem-indreln.md#witnesses-from-earlier-declarations)
-  preserve ordered children across groups. The checker range equals
-  sequential least membership under the checked backward dependency
-  condition. The [OCaml Light comparison](lem-indreln.md#ocaml-light-domains-indices-and-stores)
-  covers both child positions, lookup, index, kind and store clauses.
-  The [mapped premise extension](lem-indreln.md#mapped-premises-in-ocaml-light)
-  proves exactness for finite evidence, including the recursive facts
-  omitted by the pin's witness layout. [Typed callback trees](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Syntax/Thms.lean)
-  preserve row order and multiplicity. Under the earlier runtime laws,
-  finite source derivations characterize named predicates and checker
-  ranges in the designated model. The nominal checker uses full
-  quantification for those facts. With checked binder proposals and
-  nominal recursion the full replay links all 310 original clauses on
-  both selections and compares all 264 lowered value schemes plus the
-  source grouping of all 38 checkers. For each target the
-  [combined reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Thms.lean)
-  checks the pinned input law on 1,306 operands in 16 grouped jobs.
-  [Varying earlier terms](lem-indreln.md#varying-the-inputs-of-a-mapped-group)
-  gives a unique assignment at fixed carriers and codecs under the
-  traversal and primitive laws. Equal predicates can still disagree
-  on which witnesses pass a requested checker. Other jobs in
-  this link require separate evidence. The [substitution client](lem-indreln.md#using-a-checker-in-another-file)
-  runs three witnesses with no omitted children and tests a wrong tag.
-  Pinned Lem rejects a constructor reference in the client. Pinned OCaml
-  compilation fails on repeated shift bindings and an unbound mapped
-  predicate. Inference, general executable search and type safety remain open.
+  For a larger source interval, the [mapped relation reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Thms.lean)
+  checks the pinned input law on the 16 grouped jobs of the OCaml Light
+  replay. [The relation guide](lem-indreln.md#mapped-premises-in-ocaml-light)
+  distinguishes the kernel results from the measured link.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which
@@ -925,12 +1001,39 @@ combinations of arguments or equivalence with the pinned checker.
 For a new form, record the manual section, the actual grammar or checker
 decision, a source witness, the semantic theorem and its premises. Include
 a rejected or separating case when weakening a premise. Keep corpus numbers
-in the [audit](lem.md). Check the resolution and linked examples with
+in the [audit](lem.md). Run the parser, inventory, shallow client and
+graph checks from the repository root.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Resolution.Audits +Silmaril.Logic.Lem.Standard.Examples.Thms'
-lake build --wfail +Silmaril.Logic.Lem.Resolution.Modules.Lexical.Tests +Silmaril.Logic.Lem.Resolution.Modules.Lexical.Coverage
-lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Surface.Tests +Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests +Silmaril.Logic.Lem.Resolution.Modules.Lexical.Coverage +Silmaril.Logic.Lem.Shallow.WholeExamples +Silmaril.LogicGraph.Consequence.Lem.Development.Defs'
+```
+
+For a [separating file](#where-the-source-rules-stop), run
+`"$LEM/bin/lem" -lib "$LEM/library" -hol demo.lem` and repeat with
+`-isa`, where `LEM` is the absolute path to the built pin.
+Compare `Elaboration.parseSources`, `Standard.linkSources` and, on
+success, `Reconstruction.Whole.reportLinked` for each selection.
+For example, this checks the length boundary at the
+[tested revision][baseline] without evaluating a quantifier.
+
+```lean
+module
+import Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
+open Silmaril.Logic.Lem
+open scoped Shallow
+
+private def sized := lem_files% ["demo.lem" =>
+  "lemma p : forall f v. if (f : vector bool ''n -> bool) v then f v else true\n"]
+private def fixed := lem_files% ["demo.lem" =>
+  "lemma p : forall f v. if (f : vector bool 2 -> bool) v then f v else true\n"]
+
+noncomputable section
+
+example : (Standard.linkFiles .hol fixed.val (some Standard.fullPredicates)).isOk = true := by lem_rfl
+example : (Standard.linkFiles .isabelle fixed.val (some Standard.fullPredicates)).isOk = true := by lem_rfl
+example : (Standard.linkFiles .hol sized.val (some Standard.fullPredicates)).isOk = false := by lem_rfl
+example : (Standard.linkFiles .isabelle sized.val (some Standard.fullPredicates)).isOk = false := by lem_rfl
 ```
 
 [binders]: ../../../Silmaril/Logic/Lem/NameRestriction/Binders.lean
@@ -956,7 +1059,6 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [example]: ../../../Silmaril/Logic/Lem/Standard/Examples/Thms.lean
 [lexer]: ../../../Silmaril/Logic/Lem/Surface/Lexer/Thms.lean
 [program]: ../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean
-[parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
 [lexical]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Defs.lean
 [lexical-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Lexical/Thms.lean
@@ -966,7 +1068,6 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [pin-methods]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2498-L2550
 [pin-flag]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3052-L3054
 [external-meaning]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Thms.lean
-[directive-check]: ../../../Silmaril/Logic/Lem/Directives/Check.lean
 [scope-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean
 [scope-continue]: ../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean
 [scope-replay]: ../../../tests/lem/link.py
