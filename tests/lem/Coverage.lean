@@ -5,8 +5,8 @@ import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Standard.Defs
-meta import Silmaril.Logic.Lem.Standard.Defs
+import Silmaril.Logic.Lem.Standard.TheSpec.Thms
+meta import Silmaril.Logic.Lem.Standard.TheSpec.Thms
 import Silmaril.Logic.Lem.Library.Tests
 meta import Silmaril.Logic.Lem.Library.Tests
 
@@ -163,7 +163,12 @@ private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surfa
   let report := fun (name : String) (r : Check (Standard.Linked t ss)) (p : Standard.Profile t) =>
     match r with
     | .error e => (name, failure (if (Standard.prepare t fs (profile := p)).isOk then "link" else "prepare") e)
-    | .ok d => (name, outcome root (.ok d.development) false)
+    | .ok d =>
+      let data := outcome root (.ok d.development) false
+      -- Validate the actual sentence without evaluating its quantifiers.
+      if root == "library/function_extra.lem" then
+        (name, data.mergeObj (.mkObj [("theSpecValidated", toJson (Standard.TheSpec.validate? d).isSome)]))
+      else (name, data)
   Json.mkObj [report "standard" (Standard.linkSources t ss) {},
     report "mathematical" (mathematicalSources t ss) (Silmaril.Logic.Lem.Tests.Standard.mathematical t)]
 

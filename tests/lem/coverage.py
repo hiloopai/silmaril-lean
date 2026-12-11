@@ -411,7 +411,7 @@ if __name__ == "__main__":
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Tests",
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests",
             "+Silmaril.Logic.Lem.Library.Adapter.Tests", "+Silmaril.Logic.Lem.Library.Standard.Tests")
         report = audit(src, work, args.jobs, args.compiled, args.logical_prefix)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

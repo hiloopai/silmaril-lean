@@ -191,6 +191,8 @@ def check_library(row, target):
         comparator = f"({a} -> {a} -> bool)"
         if lemma["binders"] != [["#dictionary:13:Basic_classes2:Eq:0", f"({comparator} * ({comparator} * bool))"]]:
             raise SystemExit(f"incorrect Eq input for THE_spec on {target}")
+        if result.get("theSpecValidated") is not True:
+            raise SystemExit(f"no certificate for the original THE_spec on {target}")
     else:
         foreign = [s["line"] for s in sites if s["foreign"]]
         if publications != [(34, "fold")] or foreign != [37 if target == "hol" else 38]:
@@ -286,7 +288,7 @@ def checkpoint(work, remote, jobs, baseline):
     run("make", "bin/lem", cwd=src)
     roots, refs, omitted = selection(src, work, jobs)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
-        "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Library.Tests")
+        "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))

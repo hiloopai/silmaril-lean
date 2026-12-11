@@ -285,13 +285,24 @@ remained three. [Function_extra](lem-structural.md) contributed
 root on both targets. The checkpoint requires all 12 closed assertions, the
 `THE` specification, its theory and printer sites, and the open
 `THE_spec` lemma with one type parameter and the Eq dictionary.
-It does not discharge the lemma.
 
-On that revision all 19 mathematical failures first reached
+On the complete Function_extra root, the checkpoint now also requires
+[`Standard.TheSpec.validate?`](lem-standard.md#checking-the-named-specification)
+to return a certificate. The lemma stays in `openClaims` because
+its statement is polymorphic. `theSpecValidated` reports whether
+the validator returned the named obligation with a proof of `.Holds`.
+The proof uses full predicates and the equations for unique description
+and `Just` at one Maybe layout. It assumes no laws about the Eq input.
+This compiled observation leaves the other claims and the backend
+printers unchecked.
+
+At `10551868` all 19 mathematical failures first reached
 [List.splitAt_append](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L654-L661).
 The subsequent [pair binding rule](https://github.com/hiloopai/silmaril-lean/pull/10976)
 addresses inference of the universal binder types through a pair
-pattern. No new total for examples or tests follows from this library run.
+pattern. A focused replay at `aeb20c11330e93a9dc4853451a4146da0630c446`
+then reached [List.isPrefixOf](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L743-L751)
+on both targets. These library runs give no new total for examples or tests.
 
 ### Client theory imports
 
@@ -309,8 +320,9 @@ The [kernel example][std-example] links the two original displays
 under their own filenames. Exactly one job is selected on each
 target. It is a foreign site with the original name. Both runtime
 registries remain empty at every key. The check does not locate a
-theory on disk or interpret its declarations. The checkpoint now
-requires that outcome for each display separately and compares
+theory on disk or interpret its declarations. The checkpoint
+requires a metadata-only publication for each selected display and
+zero jobs for the other selection. It compares
 `Library.Adapter.libraryOwners` with all 30 pinned module names.
 
 [`Declaration.clientImports_iff`](../../../Silmaril/Logic/Lem/Library/Adapter/Thms.lean)
