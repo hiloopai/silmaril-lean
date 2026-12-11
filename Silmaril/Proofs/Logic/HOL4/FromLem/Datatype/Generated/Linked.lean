@@ -1,8 +1,7 @@
 module
 
-public import Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Thms
+public import Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Linked.Defs
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Linked
-public import Silmaril.Logic.Lem.Standard.Variant.Thms
 import Mathlib.Data.List.Nodup
 
 public section
@@ -60,6 +59,22 @@ theorem covers (g : Introduction G ν B thy us old p S) {r : Mapping.Route} (mem
 variable {w : Elaboration.World} {k : Schema} (E : Exported w k)
   (size : k.header.lengths = 0)
   (g : Introduction k.group anchor B thy us old p S)
+
+theorem origin {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss}
+    (q : Published d k B thy old p S) :
+    ∃ ds, Elaboration.InSources d.source.inputs k.header.modulePath (.types ds) ∧
+      (Lem.Datatype.Source.inductives ds).map (·.name.val) = k.header.names ∧
+      Lem.Datatype.Adapter.Declared d.prepared.groups d.development.world k.header.modulePath ds := by
+  obtain ⟨a, h⟩ := Option.isSome_iff_exists.mp q.source
+  obtain ⟨job, _, found⟩ := List.exists_of_findSome?_eq_some h
+  split at found
+  · rename_i scope span ds pub m _
+    split at found
+    · rename_i e
+      have same : ds = a.val := congrArg Subtype.val (Option.some.inj found)
+      exact ⟨ds, e.1 ▸ (d.development.install_origin m).1, e.2.1, same.symm ▸ a.property.1⟩
+    · cases found
+  · cases found
 
 include size in
 theorem mapped (N : Model g.target)

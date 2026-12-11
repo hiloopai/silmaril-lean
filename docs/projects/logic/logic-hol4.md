@@ -1067,8 +1067,11 @@ size assignment. Preservation then requires avoiding the whole region.
 
 [`Generated.published?`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Defs.lean)
 takes the HOL link, expected schema, library, theory, old type inventory,
-constructor plan and parent signature. It checks a simultaneous source
-declaration, the unique allocated layout, and the ordinary flat output
+constructor plan and parent signature. It uses
+[Standard's declaration lookup](../../../Silmaril/Logic/Lem/Standard/Variant/Imports.lean)
+for single and simultaneous groups. `Published.origin` ties the
+checked allocation to the parsed declaration at its lexical path.
+The checker requires a unique layout and the ordinary flat output
 names from the recorded module, type and value renames. It resolves
 active type representations, sorts and function representations in the
 saved job scopes. A reserved subject cannot be introduced as fresh.
@@ -1105,7 +1108,8 @@ These are semantic results. They do not certify HOL4's datatype package
 or generate a kernel derivation for an arbitrary declaration.
 
 The [kernel regression](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Tests.lean)
-checks a parsed constructor rename and clashes with old types and constants.
+checks a parsed constructor rename in a mutual group and in a single
+recursive type. It also checks clashes with old types and constants.
 To replay the [shared Grove example](../../../tests/lem/isabelle_variant/grove.lem)
 and [client](../../../tests/lem/isabelle_variant/client.lem) with the two
 pinned checkouts, run

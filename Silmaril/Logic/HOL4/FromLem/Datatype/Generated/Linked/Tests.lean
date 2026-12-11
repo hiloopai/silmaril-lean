@@ -17,10 +17,7 @@ private def files := lem_files% [
 declare {hol} rename function Stop = Halt"]
 
 variable (q : (D : Core.TypeModel) → Lem.Standard.Predicates D)
-private def texts {ss} (_ : Shallow.Parsed ss) := ss
-private def d : Lem.Standard.Linked .hol (texts files) :=
-  let b := (Lem.Standard.linkFiles .hol files.val (some q)).toOption.get (by lem_rfl)
-  ⟨b.1, files.val, files.property, b.2⟩
+private def d := files.standardWith .hol (some q) (by lem_rfl)
 attribute [local irreducible] d
 
 private def k := ((d q).prepared.groups.families.head?.get (by lem_rfl)).schema
@@ -58,5 +55,18 @@ example (sep : B.Separated) :
   obtain ⟨F, h⟩ := realize_types ((rp B hl hr).separated ((lp B hl).separated sep)) (d q).development.world.types
   obtain ⟨N, _, all, _⟩ := (checked q B hl hr).expands (Model.empty F) h
   exact ⟨N, all⟩
+
+-- The shared declaration rule also handles a single inductive member.
+private def unary := lem_files% [
+  "toy.lem" => "type left = Stop | Step of left
+declare {hol} rename function Stop = Halt"]
+
+private def single := unary.standardWith .hol (some q) (by lem_rfl)
+attribute [local irreducible] single
+
+private def one := ((single q).prepared.groups.families.head?.get (by lem_rfl)).schema
+private def first : Mapping.Plan := ⟨plan.val.take 2, by decide⟩
+
+example : (published? (single q) (one q) (lp B hl).library "toy" [] first (.empty _)).isSome := by lem_rfl
 
 end Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Tests

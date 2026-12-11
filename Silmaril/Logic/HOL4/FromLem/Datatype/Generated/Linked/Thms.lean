@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Generated.Linked.Defs
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Recursion.Thms
-public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Operations.Datatype
 import Silmaril.Proofs.Logic.HOL4.FromLem.Datatype.Generated.Linked
 
 @[expose] public section
@@ -42,6 +41,14 @@ namespace Published
 variable {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss}
   (q : Published d k B thy old p S)
 
+include q in
+/-- The shared lookup identifies a parsed declaration at the original lexical path. -/
+theorem origin :
+    ∃ ds, Elaboration.InSources d.source.inputs k.header.modulePath (.types ds) ∧
+      (Lem.Datatype.Source.inductives ds).map (·.name.val) = k.header.names ∧
+      Lem.Datatype.Adapter.Declared d.prepared.groups d.development.world k.header.modulePath ds :=
+  Proofs.Logic.HOL4.FromLem.Datatype.Generated.origin q
+
 /-- Each parent interpreting the linked types expands without changing
 any of its declarations. The two links share one interpretation. -/
 theorem expands (M : Model S) (std : @Standard O d.development.world.types B M.families) :
@@ -70,8 +77,7 @@ theorem named_iff (N : Model q.intro.target) (std : @Standard O d.development.wo
 /-- The distinct unnamed operations installed for pattern lowering. -/
 def operations : @Pattern.Includes d.development.world.types _ _
     d.development.world.runtime q.exported.layout.model :=
-  Elaboration.includeThrough (Lem.Standard.VerifiedTargets.Emitted.datatypeInputs d).includes
-    (Lem.Datatype.Adapter.inclusion q.exported.layout)
+  Elaboration.includeThrough (Lem.Standard.Variant.basis d) (Lem.Datatype.Adapter.inclusion q.exported.layout)
 
 variable (N : Model q.intro.target) (std : @Standard O d.development.world.types B N.families)
   (σ : Fin k.header.params → Ty O 0) (ok : Implements q.intro.bindings q.exported.layout N σ)
