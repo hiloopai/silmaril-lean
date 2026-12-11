@@ -40,6 +40,77 @@ The [kernel-checked example][sourceexample] proves successful parsing
 and linking and the value of this assertion. Termination justifies the
 equations. The assertion itself can still be false.
 
+### Passing the recursive function as an argument
+
+Here is a [§6.2.4][manual] binding outside the automatic saturated-call
+rules. The first argument to `apply` is the entire function.
+
+```lem
+let apply f x = f x
+let rec flip b = if b then false else apply flip true
+```
+
+The [two parsed files](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Flip/Defs.lean)
+differ only in the last word. [`Flip.of_equations`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Flip/Thms.lean)
+uses the preceding polymorphic definition of `apply` to identify the
+functional on **every** proposed recursive function `f`.
+
+| Last argument | Value of the body at `true` | Value at `false` | Consequence |
+| --- | --- | --- | --- |
+| `true` | `false` | `f true` | Rank `true` at 0 and `false` at 1. The unique solution is constant `false`. |
+| `b` | `false` | `f false` | Constant `false` and Boolean negation both solve the equation. `Flip.no_program` rules out every descent certificate for this reading. |
+
+The type of `apply` alone is insufficient. `Flip.needs_apply` replaces
+its interpretation by one that calls `f` at the argument carrier's
+designated point. On Booleans this is `false`, so even the first file
+loses well-founded dependence.
+
+To certify another binding, use the modules under
+`Silmaril.Logic.Lem.Recursion.HigherOrder`.
+
+1. [`read?`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Source.lean)
+   takes a `Spine.Specification` at an arrow type and the preceding
+   expression checker. It binds self locally at that rigid type and reads
+   the ordinary source tree emitting the exact checked term.
+   `Origin.step_eq` identifies Core evaluation with direct tree
+   interpretation when the model realizes the data and list primitives.
+2. Prove [`Local Φ r`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Defs.lean).
+   At input `x`, agreement of any two functions on all `y` with
+   `r y x` must imply agreement of their body values at `x`.
+   `Origin.descent` takes this proof for the source functional and a
+   decidable well-founded order. The evaluator recurses only on
+   predecessors and supplies a default elsewhere.
+   [`Local.equation` and `Local.unique`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Thms.lean)
+   prove unfolding and independence of that default. For existing
+   decreasing groups, `run_group` recovers `Group.evalWF`.
+3. `Origin.targets_source_iff` characterizes `ClosedTargets` for the
+   restored global even without descent. `Descent.determines` supplies
+   the uniqueness premise for the [independent target model criteria](../../../Silmaril/Logic/Lem/Recursion/Targets/Native/Thms.lean).
+   `unique_expansion` gives one expansion of an admitted old model when
+   descent holds at **every** type assignment in that model.
+
+The [opt-in installation](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Install.lean)
+handles a selected monomorphic singleton. Supply proofs for the runtime
+and generic interpretations of its imports. In the
+[complete development](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Flip/File.lean),
+`Flip.equation_iff` characterizes the exported `flip` using the
+exported `apply`. [`Flip.reconstructed`](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Flip/Whole.lean)
+matches both original operands to the code for HOL4 and Isabelle.
+The [client](../../../Silmaril/Logic/Lem/Recursion/HigherOrder/Flip/Tests.lean)
+imports that development with `Elaboration.linkAfter`.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.HigherOrder.Flip
+lake build --wfail "+$T.Tests"
+lake env leanchecker --fresh "$T.Whole"
+```
+
+The [pinned backends](#what-the-lem-backends-request) emit deferred
+definitions for both files. `Standard.linkSources` declines both.
+The proofs establish a total Lean evaluator and extensional equations.
+They do not prove termination of an arbitrary strict evaluation of the
+original body, discharge external prover obligations or infer ranks.
+
 ### Original bodies of simultaneous groups
 
 Use [`Recursion.Source.Written.Whole`](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Whole.lean)

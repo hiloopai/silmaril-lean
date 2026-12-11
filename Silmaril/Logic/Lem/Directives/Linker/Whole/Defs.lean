@@ -85,9 +85,9 @@ def bareHead (b : Surface.Binding Surface.Expr) : Bool :=
 
 inductive Written (t : Surface.Target) (s : Scope) (d : Surface.Decl) (k : Key) :
     Option String → List String → Surface.Expr → Prop where
-  | rep {id xs e} : d.val = .directive (.termRep t .function id xs (.replacement e)) →
-      TemplateAt t s d.val k none xs.length (curry (xs.map variablePattern) e) →
-      Written t s d k none (xs.map (·.val)) e
+  | rep {id xs e fresh} : d.val = .directive (.termRep t .function id xs (.replacement e)) →
+      TemplateAt t s d.val k fresh xs.length (curry (xs.map variablePattern) e) →
+      Written t s d k fresh (xs.map (·.val)) e
   | binding {b fresh ls rhs} : bindingOf d.val = some b → bareHead b →
       (paramsOf b).map bare = ls.map some → TemplateAt t s d.val k fresh ls.length rhs →
       Written t s d k fresh ls b.body

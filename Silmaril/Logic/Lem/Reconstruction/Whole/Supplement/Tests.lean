@@ -6,6 +6,8 @@ import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Example
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 meta import Lean.Util.CollectAxioms
 
 /-! # Checking original sites under additional declaration policies -/
@@ -64,8 +66,50 @@ theorem allocated :
 
 end
 
+namespace Mixed
+
+private def rows := lem_files% ["fields.lem" => "
+    type row = <| flag : bool; spare : bool |>
+    class (C 'a) val ok : 'a -> bool end
+    instance (C bool) let ok b = b end
+    val either : forall 'a. C 'a => ('a * 'a) -> bool
+    let either (x,y) = if ok x then true else ok y
+    val only : bool -> bool
+    let {hol} only x = x
+    val keep : bool -> bool
+    let keep b = b
+    declare termination_argument keep = automatic
+    declare hol target_rep field flag r = keep r.spare
+    declare isabelle target_rep field flag r = keep r.spare
+    let v = <| flag = true; spare = false |>
+    assert seen : either (v.flag, v.spare)
+    assert different : keep v.spare"]
+
+private def link (isa : Bool) := rows.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem normal (isa : Bool) : (readLinked? (link isa) 32).isSome := by cases isa <;> lem_rfl
+
+private def plan (isa : Bool) := (link isa).prepared
+private def level (_ : String) := 0
+private def part (isa : Bool) := Bundle.mappedNominalComponent (plan isa) level (fun _ => true)
+private def hook (isa : Bool) := (plan isa).adapter _ (part isa)
+private def mixed (isa : Bool) := (rows.link _ _ (hook isa) (by cases isa <;> lem_rfl)).development
+
+private def readerAt {t} (p : Standard.Prepared t) :=
+  let inc := Bundle.mappedNominalComponent p level (fun _ => true)
+  (Bundle.mappedNominal p level (fuel := 32)).readerWith p inc 32
+
+theorem expanded (isa : Bool) : ((readerAt (plan isa)).readBuild? (mixed isa) rfl rfl).isSome := by
+  cases isa <;> lem_rfl
+
+theorem inactive (isa : Bool) : ((mixed isa).world.lookup ["Fields", "only"]).isNone = isa := by
+  cases isa <;> lem_rfl
+
+end Mixed
+
 run_elab do
-  for name in [``original, ``residual_only, ``forward_only, ``allocated, ``Bundle.mappedNominal] do
+  for name in [``original, ``residual_only, ``forward_only, ``allocated, ``Bundle.mappedNominal,
+      ``Mixed.normal, ``Mixed.expanded, ``Mixed.inactive] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

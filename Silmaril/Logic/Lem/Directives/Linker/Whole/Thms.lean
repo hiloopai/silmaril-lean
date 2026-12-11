@@ -127,6 +127,22 @@ theorem template_value {P : Whole.Profile} {A : Whole.Alignment P} {ls e}
   letI := N.types
   fun data lists laws => (u.eval data lists laws).symm.trans (funext (applied_eval q b N.terms δ))
 
+/-- In the definitional expansion of any preceding assignment, applying
+the new symbol to the written formals gives the original operand's meaning.
+No replacement equation for this name is assumed. -/
+theorem fresh_value {P : Whole.Profile} {A : Whole.Alignment P} {ls e sig}
+    (b : Body w.frag sig) (q : External.Prefix ls.length) (same : sig = q.scheme)
+    {i : Fin (Whole.operands d.val).length} (u : Reading A s (rhsSlots ls e q (same ▸ b)) i)
+    (N : Interpretation w.frag) (δ : TyEnv q.params.length)
+    (μ : Handler (P.forms w s.visible q.params) (@Site.Value _ N.types δ)) :
+    letI := N.types
+    N.terms.reduct w.data = Data.model → N.terms.reduct w.lists = Lists.model →
+    Realizes N.terms δ (A.code w s.visible q.params) (A.ok w s.visible q.params) μ →
+    u.tree.denote N.terms δ μ = Curried.uncurry δ q.domains q.result
+      ((define b).extend N.terms q.scheme (same ▸ (.inr .fresh : (w.frag.sum (single sig)).Const sig)) δ) := by
+  cases same
+  exact template_value q b u N δ μ
+
 private theorem saved (b : SavedBody w.runtime w.lookup k) {sig} (h : b.scheme = sig) (δ : TyEnv sig.arity) :
     letI := w.types
     (h ▸ b.term : Body w.frag sig).value w.runtime δ = w.runtime sig (h ▸ b.sym) δ := by

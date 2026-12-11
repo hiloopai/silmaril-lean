@@ -32,6 +32,30 @@ theorem realized (e : Extension w u) (f : Extension u v)
   rw [Term.erase_map]
   exact Lowers.map (e.comp f) (ok _ (.head _))
 
+theorem definesPromise {dst x id xs l e} (first : Extension w u) (rest : Extension u v)
+    (h : Installs t w.frame s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p u.frame cs)
+    (key : p.values = [x]) (ok : ∀ c ∈ cs, DeclPremise.Lowered (w := w) c) :
+    DefinesPromise t dst s x id xs e v := by
+  generalize out : u.frame = final at h
+  cases h with
+  | replace => cases key
+  | fresh b plan free count typed den =>
+    cases (List.cons.inj key).1
+    cases plan with
+    | template site =>
+      generalize s.key x = subject at site
+      cases site with
+      | binding h => cases h
+      | fromSpec selected addr args unlocked spec unquoted =>
+        rw [spec.pending] at typed
+        cases Option.some.inj (typed.resolve_left (Option.some_ne_none _))
+        subst final
+        refine ⟨selected, addr, args, unlocked, unquoted, _, spec, count,
+          b.map (first.comp rest).hom, ?_, denotes_map first rest den⟩
+        change Body w.frag _ at b
+        rw [Term.erase_map]
+        exact Lowers.map (first.comp rest) (ok _ (.head _))
+
 theorem preserves_not_template {a y : Frame} (h : Preserves t a s d p y) :
     isTemplate t d.val = false := by
   cases h
