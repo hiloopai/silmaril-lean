@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Inline.Check.Null.Thms
 public import Silmaril.Logic.Lem.Library.Structural.Maybe.Default
 public import Silmaril.Logic.Lem.Library.Word.SizeLink
@@ -229,7 +229,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     protectSites (imports.orElse source)
 
 def Prepared.adapter (p : Prepared t) : Adapter p.rules p.types :=
-  p.adapterWith (Indreln.Source.Adapter.adapter t p.types p.realizer)
+  p.adapterWith (Indreln.Source.Adapter.withPredicates t p.types p.realizer p.predicates?)
 
 def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 

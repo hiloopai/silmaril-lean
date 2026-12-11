@@ -351,7 +351,8 @@ def Publication.valid (p : Publication) (s : Scope) : Bool :=
     p.constructors.all (p.values ++ p.families).contains &&
     p.types.all (fun c => c.modulePath == s.path) &&
     p.typeNames.all (fun x => !s.typeNames.contains x && !s.builtins.contains x &&
-      !(["nat", "bool", "list"] : List String).contains x) &&
+      !(["bool", "list"] : List String).contains x &&
+      (x != "nat" || (!s.path.isEmpty && (p.typeBindings.lookup x).isSome))) &&
     p.subjects.all validKey && p.aliases.all (fun (x, k) => s.available x && validKey k) &&
     p.pending.all (fun (x, ascii, sig) => s.available x && s.validAlias x ascii && decide sig.params.Nodup) &&
     p.pendingAliases.all (fun (y, x) => s.available y && validKey (s.key x) && s.promised x)

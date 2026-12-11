@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Supply
 
 public section
 
@@ -91,5 +91,36 @@ theorem plain_job {D : TypeModel} (hp : (policy t).Included r) (realize : Realiz
   simp only [Elaboration.Hooks.runInstallKeys, Elaboration.Hooks.runInstall, Elaboration.Hooks.forward, logicalHooksIn,
     g.group.original, ↓reduceIte, ran]
   rfl
+
+variable {D : TypeModel} (Q : Full D) (hp : (policy t).Included r) (hr : w.rules = some r)
+
+private theorem withFull_eq (g : Batch t w s d pub) (h : ¬generates g.group.members) :
+    g.withFull Q hp hr h = g.logical hp hr h := by
+  unfold Batch.withFull Batch.logical
+  congr 2 <;> first | exact proof_irrel_heq _ _ | exact fullPackage_eq Q g.group.linked h g.advertised
+
+private theorem install_eq (g : Batch t w s d pub) (h : ¬generates g.group.members)
+    (p : Program g.group.linked) :
+    installation hp hr g.group g.advertised g.published p = g.logical hp hr h := by
+  unfold installation Batch.logical
+  congr 2 <;> first | exact proof_irrel_heq _ _ | exact package_eq_logical p g.advertised h
+
+theorem installWithFull_eq (realize : Realizer w.types) :
+    installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub := by
+  unfold installWithFull logicalInstall
+  cases checkBatch t w s d pub with
+  | error _ => rfl
+  | ok g =>
+    change (match g.executable hp hr realize with
+      | .ok p => Except.ok p
+      | .error e => if h : generates g.group.members then .error e else .ok (g.withFull Q hp hr h)) =
+      if h : generates g.group.members then g.executable hp hr realize else .ok (g.logical hp hr h)
+    by_cases h : generates g.group.members
+    · cases g.executable hp hr realize <;> simp only [h, ↓reduceDIte]
+    · unfold Batch.executable
+      dsimp only
+      cases compile g.group.linked realize d.span (heights g.group.linked g.group.members.length).get with
+      | error e => simp only [h, withFull_eq]; rfl
+      | ok p => simp only [h, install_eq hp hr g h]; rfl
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs

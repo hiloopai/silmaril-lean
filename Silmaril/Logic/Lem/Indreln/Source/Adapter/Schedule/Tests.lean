@@ -129,4 +129,37 @@ private def fails (text reason : String) : Bool :=
 #guard fails (group.replace "forall x y z" "forall x (y:nat) z") "inconsistent"
 #guard fails (group.replace "forall x y z" "forall x z") "y"
 
+-- A nominal nat in an imported module shadows the predefined spelling
+-- only inside the open. Later datatype fields follow the same resolver.
+private def localNat := "type nat = Z | S of nat
+    type box = Box of nat
+    val pred : nat -> nat
+    let pred n = match n with Z -> Z | S m -> m end
+    let b = Box (pred (S Z))
+    assert localNominal : match b with Box Z -> true | _ -> false end"
+private def scopes := "import Peano Num
+    val id : nat -> nat
+    let id n = n
+    val z : Peano.nat
+    let z = Peano.Z
+    module Inner = struct
+      open Peano
+      val v : nat
+      let v = Z
+      type pack = Pack of nat
+      let p = Pack v
+    end
+    val f : nat -> nat
+    let f n = id n
+    assert got : match Inner.p with Inner.Pack Peano.Z -> true | _ -> false end"
+
+private def scopedNat (t : Surface.Target) (suffix : String) :=
+  (Standard.linkSources t [("client.lem", scopes ++ suffix), ("peano.lem", localNat),
+    ("num.lem", "val natLess : nat -> nat -> bool")]).map fun d => d.development.claims.map Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (scopedNat t "").toOption == some [true, true] &&
+    !(scopedNat t " let bad = id z").isOk &&
+    !(scopedNat t " open Peano let bad = Num.natLess Z Z").isOk
+
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Schedule.Tests

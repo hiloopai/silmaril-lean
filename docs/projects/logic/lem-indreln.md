@@ -40,7 +40,7 @@ type and constructor. The linker resolves headers, locals and earlier
 globals in the declaration's scope. Installation checks the complete
 list of new keys against the independent publication and rejects the
 whole batch on any error. Earlier relation keys are collected from
-imported and nested namespaces, including aliases. Both installation
+imported and nested namespaces, including aliases. All installation
 paths use `Elaboration.World.batch` to retain earlier definitions,
 certified inline expansions and typed notes.
 
@@ -146,6 +146,17 @@ For a group requesting any witness, checker or function,
 `logical_generated` proves equality with the ordinary installer,
 including all failures. Both routes satisfy `source_relations`.
 
+Standard uses [`withPredicates`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Supply.lean).
+Without a full predicate supply it keeps the ordinary executor.
+With a supply proven equal to `Compile.quantifierModel`, it first tries
+execution and can retain predicate-only groups symbolically.
+`fullModel_least` proves equality with the least predicates.
+`installWithFull_eq` proves equality of the whole result with
+`logicalInstall`, including every error. In particular a request
+for a function, checker or witness still requires a complete program.
+Use `Standard.mathematical t` for logical linking. Never evaluate
+a symbolic predicate or a claim depending on it in an interpreter.
+
 `checkPlainJob` runs on a checked prefix and a planned declaration.
 Success carries a proof that `Elaboration.compileWith` on that job
 with the logical hooks succeeds, for any fuel and realizer.
@@ -218,7 +229,9 @@ one derivation per source rule, the checked headers and all requested modes.
 - [`Positive` and `Saturated`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Defs.lean)
   are grammars independent of the linking algorithm. A recursive call must
   occupy a whole conjunct and supply every argument. The infix `&&`
-  denotes conjunction and must be unshadowed. Hidden occurrences, recursive
+  must be unbound or resolve to `Bool.&&` at the monomorphic Boolean
+  scheme. In the latter case `Conjunction.imported` certifies the
+  complete truth table at the designated runtime. Hidden occurrences, recursive
   disjunction, binder shadowing and ambiguous locals are rejected.
   `Linked.source_positive` and `all_conjunctive` follow from the linking
   judgments. The linked block API also admits disjunction.
@@ -425,9 +438,19 @@ cover all inputs, including failed queries.
 The original [`indreln2.lem`][arith] requests **no functions**.
 The pinned HOL4 and Isabelle output renames the local type to `nat0`
 and declares two predicates. OCaml emits the datatype and comments
-out the predicates. Standard parses the original but reserves the local
-spelling `nat`. Even with a fresh type name, the automatic predicate
-executor requires equality for nominal arguments.
+out the predicates. Standard links the unchanged file on both targets
+under the mathematical profile. The comparison below uses the unchanged
+pinned `bool.lem` and a `Pervasives_extra` facade containing just
+`include import Bool`. It checks the two active installation jobs,
+the nominal schemes and `Linked.relations` for both source occurrences.
+This test does not certify the whole upstream prelude.
+
+[`BuiltinNat`](../../../Silmaril/Logic/Lem/Elaboration/Signature/Defs.lean)
+requires that no visible type or frozen binding shadows the spelling.
+`Indreln2.nat` has its own nominal head. Qualified lookup and subsequent
+datatype fields respect this binding. The predefined Core natural type
+remains available outside the open module. The executable profile still
+requires equality for the nominal predicate arguments.
 
 [`Examples.Arithmetic`](../../../Silmaril/Logic/Lem/Indreln/Examples/Arithmetic/Thms.lean)
 supplies an explicit executable mode for the two **already typed** blocks.
