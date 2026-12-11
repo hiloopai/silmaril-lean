@@ -1,11 +1,11 @@
 module
 
-public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.NumTypes.Thms
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Install
 import Silmaril.Logic.Lem.Datatype.Source.Whole.Thms
 import Silmaril.Proofs.Logic.Lem.Standard.Declarations
 
-/-! # Source and policy evidence for installed specifications and qualified values -/
+/-! # Source and policy evidence for installed Num types, specifications and qualified values -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Standard.Denotation.Whole

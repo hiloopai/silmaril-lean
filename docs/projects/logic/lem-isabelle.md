@@ -109,6 +109,39 @@ a permitted input and checks the packet slot against the saved source
 body. With that same input the equations, `routed` and `yes` hold,
 while `no` fails. This is semantic transfer checked by Lean.
 
+### Compare separately selected histories
+
+Use [`Lem.CrossTarget.Inputs`](../../../Silmaril/Logic/Lem/CrossTarget/Inputs/Thms.lean)
+when [two selections](lem-cross-target.md) have different jobs, import
+contracts or installation policies. To transfer consequence from left
+to right, supply two kinds of evidence.
+
+1. For each build, a [`Selection`](../../../Silmaril/Logic/Lem/CrossTarget/Inputs/Defs.lean)
+   picks actual obligations. Inline each history’s ordinary definitions
+   with `reduce`. The resulting sentences must be the images of common
+   typed matrices under the two symbol maps. This checks the complete
+   contexts and terms, including dictionary arguments and instantiated
+   widths. The maps preserve schemes and nominal type names. A shared
+   name or family profile alone is insufficient.
+2. For **each permitted right input**, find **one permitted left input**
+   for all the selected premises and the conclusion. On common carriers,
+   `Joint.of_slots` compares just the referenced instances at every
+   pointed type assignment. For different carriers, use
+   [`CoversInstances`](../../../Silmaril/Logic/Lem/Development/Primitives/Reinterpret.lean)
+   from right to left for the premises and left to right for the conclusion.
+
+`Joint.entails` transfers consequence in the linked Lem rooms.
+`Joint.entails_iff` uses coverage in both directions. Compose with
+each build’s target entailment law or, for the original claim trees,
+its own `ToHOL.Shared.Whole.inputs_iff` and lexical realization proofs.
+Neither coverage nor successful lookup establishes model existence.
+
+The [polymorphic test](../../../Silmaril/Logic/Lem/CrossTarget/Inputs/Tests.lean)
+proves consequence and exhibits models on both sides despite disagreement
+at an unused instance. Adding one Isabelle input makes both premises true
+and the conclusion false. Each premise separately still has a HOL partner
+that also matches the conclusion. No single partner works for both.
+
 ### Ground histories and unrestricted models
 
 The [two-file test](../../../Silmaril/Logic/Lem/ToIsabelle/Shared/Tests.lean)

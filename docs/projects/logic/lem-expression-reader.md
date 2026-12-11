@@ -207,7 +207,8 @@ evaluation with `Combined.Goal.value u δ`. The equivalences
 assignments and local values, including dictionary inputs. The latter
 two use the target models induced by this one link.
 `target_iff` works for any institution comorphism whose model reduct
-is the designated runtime. For other models use
+is the designated runtime. For candidate lexical models see
+[the combined operation laws](#when-earlier-interpretations-vary) and
 [`Development.Target.goal_source_iff`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Source/Thms.lean)
 with the required primitive and local form laws.
 
@@ -328,6 +329,69 @@ and the `.install` callback of
 `(Recursion.Nominal.Mutual.Whole.reader p want).atTypes p.types`.
 See the [composed policy example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/SupplementalTests.lean).
 
+### When earlier interpretations vary
+
+Import [`Read.Combined.Models.Linked`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Linked.lean).
+The original syntax, type table, lexical symbols, dictionary selections and
+ordered child scopes stay fixed. The earlier term table `M` can vary.
+For an open guarded result `x` the application is
+
+```lean
+Guarded.eval_model h M x data lists ops δ
+```
+
+Here `h : w.types = D` and `M : @Core.Model D w.frag`. The two
+ordinary reducts must be `Data.model` and `Lists.model`.
+Supply `ops : x.tree.Meets (Guarded.code p w ns ps) (Guarded.laws p w ns ps h M)`.
+The result identifies Core evaluation with `Tree.denote` using
+`Guarded.meaningAt p w ns ps h M δ` at **every** local environment.
+Source meanings take open child values. They do not evaluate the proposed
+parent implementation.
+
+The [local laws](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Defs.lean)
+apply only at visited tags.
+
+| Form | Additional evidence |
+| --- | --- |
+| Separate or grouped class call | The existing reader evidence. Dictionary values and selected method implementations come from `M`. |
+| Scalar or overloaded literal | The scalar primitive reduct. A selected numeral field is evaluated in `M`. |
+| Inline reference or application | The preferred body equation at the referenced symbol's scheme. Application needs no equation. |
+| Vector operation | The installed vector primitive reduct. |
+| Datatype operation | Alignment of the published constructor or record layout. Splitting the spelling needs no equation. |
+| Pattern or sugar | Preserved [source observations](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Observations.lean) and a local `Models.recheck` witness. |
+
+The last row uses the lexical pattern relations, including erased introductions,
+and preserves the selected bind and any explicit miss at the used instances.
+For a unary let the public spelling must still implement the injection.
+`Models.fixed` suffices when the typed references of the step and each child
+retain their runtime values. For changing inputs, `recheck` permits a
+scheme-preserving renaming into the lexical runtime. The renamed references
+must realize the candidate values at every type assignment. Renaming must
+commute with this step's emission as **syntax**, and the renamed children
+must meet its side condition. `Models.let_hits` proves that the actual
+candidate initializer still hits. This sufficient test can exclude a changed
+input with no representative in that runtime.
+
+* `Guarded.holds_model_iff` and `target_model_iff` reduce the model along
+  the claim's actual extension. They identify truth of this claim with the
+  universally closed source reading. No truth premise is needed.
+* `Guarded.qualified` for the Standard class reader and `Models.qualified`
+  for the component class reader give both `qualifiedEquations` for an
+  admitted final model. Reduce through the suffix and the installation.
+  The fresh definition equation follows from admission. The local laws on
+  the full RHS also justify the focused written operand.
+* For a client taking `Realizes` on **all** ready tags, use
+  `Guarded.realizes_ready` or `Models.realizes_ready` with the stronger
+  implication from readiness to the operation laws. `runtime_laws`
+  supplies that implication at the designated model. Component inclusion
+  alone makes no such promise in a candidate model.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Models/Tests.lean)
+changes an import under an exhaustive match in one parsed claim. A single
+import contract admits both choices. The test proves that the source value
+changes on both selections. A preferred constant-true expansion
+fails the local obligations when the import is identity.
+
 ### Grouped methods and records under binders
 
 An ambiguous class head can require every operand. The
@@ -434,6 +498,8 @@ lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Literals.T
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Inline.Tests +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Tests
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.AlignmentTests
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.AlignmentTests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Tests
+lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Tests
 ```
 
 See the [kernel examples](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Tests.lean)

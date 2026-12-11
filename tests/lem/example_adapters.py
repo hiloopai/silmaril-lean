@@ -52,12 +52,12 @@ def signatures(path, text):
     return f"open import {modules}\n" + "".join(specs).replace("(Basic_classes.Eq 'a) =>", "Basic_classes.Eq 'a =>")
 
 
-def witness_interval(work, src, row, refs, compiled, env):
-    """Compare the same OCaml Light sources under the separate interval policy."""
+def witness_policies(work, src, row, refs, compiled, env):
+    """Check the original OCaml Light installations and the grouped control."""
     # The standalone chain driver also imports checkpoint. Load it only
     # during the example replay, after that module has been initialized.
     sys.path.insert(0, str(HERE / "indreln"))
-    from chain import checker_client, complete_tables, inventory
+    from chain import checker_client, complete_tables, inventory, separate
 
     files = row["closure"]
     if files[0] != LIGHT or len(files) != 18:
@@ -80,10 +80,11 @@ def witness_interval(work, src, row, refs, compiled, env):
     symbols, hints = work / "symbols.lem", work / "hints.lem"
     for path, text in zip((symbols, hints), tables["hol"], strict=True):
         path.write_text(text, encoding="utf-8")
-    # Pass only the named originals as sources. Chain.check batches the
-    # witnessed interval internally. Its scratch allocation is rechecked.
-    output = run(*lean, HERE / "indreln/Chain.lean", "--full", symbols, hints,
-                 *(src / f for f in files), text=True, env=env)
+    driver = [*lean, HERE / "indreln/Chain.lean"]
+    inputs = [symbols, hints, *(src / f for f in files)]
+    sites = separate(driver, inputs, report, env)
+    # The interval control alone applies Chain.check to the originals.
+    output = run(*driver, "--full", *inputs, text=True, env=env)
     for (t, flag), result in zip(TARGETS.items(), output.splitlines(), strict=True):
         heads, rules = inventory(report, refs[LIGHT, t][1])
         schemes = len(tables[t][0].splitlines())
@@ -91,6 +92,11 @@ def witness_interval(work, src, row, refs, compiled, env):
             raise SystemExit(f"missing OCaml Light interval or client checks on {t}")
         checks = [c for _, c in heads.values() if c != "-"]
         children, = [deps for name, _, _, *deps in rules if name == "JdomE_cons"]
+        row[t]["witnessSeparate"] = {
+            "installationLines": sites, "clauses": len(rules), "predicates": list(heads),
+            "schemes": schemes, "checkerGroupings": checks, "JdomE_cons": children,
+            "modelClients": ["idxsub_client", "domain_client"], "producerDomainClient": "rejected",
+        }
         row[t]["witnessInterval"] = {
             "batchedGroups": 31, "clauses": len(rules), "predicates": list(heads),
             "schemes": schemes, "checkerGroupings": checks, "JdomE_cons": children,
@@ -121,9 +127,10 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False):
         requests.append((row["closure"], specs))
     manifest.write_text(json.dumps(requests), encoding="utf-8")
     modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
-               "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms"]
+               "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms",
+               "Indreln.Source.Separate.Standard"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules))
-    hints = [witness_interval(work, src, examples[LIGHT], refs, compiled, env)] if LIGHT in examples else []
+    hints = [witness_policies(work, src, examples[LIGHT], refs, compiled, env)] if LIGHT in examples else []
     run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
         "-o", work / "tests/lem/examples/Recovery.olean", HERE / "examples/Recovery.lean", env=env)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
@@ -198,6 +205,14 @@ def check_light(data):
     for attempt in (r, r["mappedWithoutBatch"]):
         rejection(attempt, LIGHT, 1548, 2, "external relation in a generated block")
     interval = data["witnessInterval"]
+    separate = data["witnessSeparate"]
+    lines = separate["installationLines"]
+    if (len(lines) != 46 or lines != sorted(set(lines)) or lines[:2] != [1476, 1536] or lines[-1] != 3893
+            or separate["clauses"] != 310 or separate["schemes"] != 264 or len(separate["checkerGroupings"]) != 38
+            or separate["modelClients"] != ["idxsub_client", "domain_client"]
+            or separate["producerDomainClient"] != "rejected"
+            or any(separate[k] != interval[k] for k in ("clauses", "schemes", "predicates", "checkerGroupings", "JdomE_cons"))):
+        raise SystemExit("different OCaml Light separate installation or client checks")
     predicates = [name for _, kind, name in data["selectedNames"] if kind == "relation"]
     if (len(data["selectedSites"]["relations"]) != 46 or predicates != interval["predicates"]
             or interval["JdomE_cons"] != ["JdomE", "JdomEB"]):

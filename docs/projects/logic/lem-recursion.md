@@ -302,6 +302,31 @@ make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.Bu
 PYTHONPATH=tests/lem python3 -B -m recursion.written
 ```
 
+### Reading ordinary recursion inside a nominal policy
+
+[`Unfold.Written.Local.input?`](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Read.lean)
+takes a checked installation, its rule equality and `Owns` at its two
+frames, scope, original declaration and publication. Use
+`Owns.source h` for `h : Source.Governed r d.val`. For a whole file,
+compose partial selectors by `Selector.union` and use `pinned?` or
+`bundle`. Both entry points retain the primitive-input law above.
+An inclusion into a larger policy alone cannot establish ownership.
+
+The [nominal selector](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Nominal.lean)
+excludes the written mutual rule by absence of scheme keys. A nominal
+family has a root, so its list of scheme keys cannot be empty. It
+excludes the collector and predicate rules by their required unary
+head with a result annotation. This sufficient test also declines
+ordinary annotated unary functions. The tests use the same policy for
+a nominal walk, a polymorphic list function and a simultaneous list
+group. Only the last two receive ordinary contracts. `Local.multiple`
+separates the interpreted groups from checked joined list folds.
+`Local.read?` declines groups with multiple clauses and saved bodies.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Tests"
+```
+
 ### Bounded iteration and partial tail recursion
 
 The [iteration rule](../../../Silmaril/Logic/Lem/Recursion/Iteration/Elaborate.lean)

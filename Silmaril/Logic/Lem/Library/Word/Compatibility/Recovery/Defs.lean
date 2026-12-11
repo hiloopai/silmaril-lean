@@ -25,12 +25,12 @@ def rules (ops : List BitOp) (p : Standard.Prepared .hol) : Rules where
     s.block.all allowed ∧ Origin .isabelle s e d.val ∧ pub = e.publication ∧
       w.lookup e.key = none ∧ e.Realized p.backend (Standard.wordProfile p.size) p.types v
 
-def wordPart (p : Standard.Prepared .hol) : Component p.wordRules p.rules p.types :=
+def wordPart {t} (p : Standard.Prepared t) : Component p.wordRules p.rules p.types :=
   let lib : Component p.libraryRules p.catalogues p.types :=
-    Component.right (a := Standard.siteRules .hol) (b := p.libraryRules) rfl
+    Component.right (a := Standard.siteRules t) (b := p.libraryRules) rfl
   let keys : Component (p.printerRules.union p.wordRules p.selected.symm) p.libraryRules p.types :=
     Component.left (a := p.printerRules.union p.wordRules p.selected.symm)
-      (b := Library.Collections.rules p.collections .hol) rfl
+      (b := Library.Collections.rules p.collections t) rfl
   (Component.right p.selected.symm).trans (keys.trans (lib.trans p.cataloguePart))
 
 variable (ops : List BitOp) (p : Standard.Prepared .hol) {r : Rules}
