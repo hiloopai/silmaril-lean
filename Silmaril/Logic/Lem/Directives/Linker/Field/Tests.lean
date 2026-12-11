@@ -1,10 +1,12 @@
 module
 
 import all Silmaril.Logic.Lem.Directives.Linker.Field.Thms
+import all Silmaril.Logic.Lem.Directives.Linker.Output.Check
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
 meta import Silmaril.Logic.Lem.Standard.VerifiedTargets.Sites
+meta import Silmaril.Logic.Lem.Directives.Linker.Output.Check
 meta import Lean.Util.CollectAxioms
 
 /-! # Two namespaces and a field replacement that disagrees with projection -/
@@ -97,7 +99,10 @@ private def imported (t : Surface.Target) : Bool := Id.run do
   let some m := ns.moduleAt ["Bridge"] | return false
   let key := ["Base", "flag"]
   let .ok b := Standard.linkAfter a [("client.lem", client)] | return false
-  return m.val.fieldAt ["exposed"] == some key && m.val.values.lookup "exposed" == some key &&
+  let .ok rows := Output.ofBuild b.development | return false
+  return (Output.read rows.val ⟨.field, key⟩).ascii == some (if t == .hol then "display" else "exposed") &&
+    (Output.read rows.val ⟨.function, key⟩).ascii == some "exposed" &&
+    m.val.fieldAt ["exposed"] == some key && m.val.values.lookup "exposed" == some key &&
     (m.val.fieldAt ["display"]).isNone && (m.val.fieldAt ["other"]).isNone &&
     (presentation m.val t ⟨.field, key⟩).ascii == some (if t == .hol then "display" else "exposed") &&
     (presentation m.val t ⟨.function, key⟩).ascii == some "exposed" &&

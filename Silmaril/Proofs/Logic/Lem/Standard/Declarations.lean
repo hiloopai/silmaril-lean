@@ -137,6 +137,7 @@ private theorem mixed {cs} (h : Classes.Adapter.StepRule w s d p v cs) :
         split at eq <;> simp_all [owner, OrdinaryInline, Classes.Adapter.definitionNames]
 
 private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
+    (adm : ∀ sym op, cmd = .admin sym op → Directives.Linker.known w s sym)
     (temp : ∀ k x n e, cmd = .template k x n e →
       match cs with
       | none => False
@@ -145,7 +146,9 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
   cases d
   cases h <;> try trivial
   case spec => exact fun ne => (ne rfl).elim
-  case admin h => cases h <;> trivial
+  case admin h =>
+    have known := adm _ _ rfl
+    cases h <;> trivial
   case typeRep eq =>
     cases eq with
     | mk on addr ps uniq lhs rhs => exact fun _ _ => ⟨_, rfl, .mk on addr ps uniq lhs rhs fun _ => rfl⟩
@@ -170,7 +173,7 @@ private theorem dirs {cmd cs} (h : Directives.Linker.Plans t s d.val cmd)
 private theorem template {cs} (h : Directives.Linker.Installs t w s d p v cs) :
     owner a w s d p v (some cs) := by
   have orig := h
-  cases h <;> refine dirs ‹Directives.Linker.Plans ..› ?_ <;> exact fun _ _ _ _ _ => orig
+  cases h <;> refine dirs ‹Directives.Linker.Plans ..› (by intro _ _ bad; cases bad) ?_ <;> exact fun _ _ _ _ _ => orig
 
 private theorem machine (h : a.wordRules.declaration w s d p v) : owner a w s d p v none := by
   have orig := h
@@ -308,7 +311,9 @@ private theorem direct (a : Prepared t) (h : a.rules.declaration w s d p v) :
     obtain ⟨_, src, _⟩ := rel
     simpa [owner, src.original] using orig
   · cases d; cases ord.1; intro bad; cases bad
-  · cases dir <;> refine dirs ‹Directives.Linker.Plans ..› ?_ <;> intro _ _ _ _ bad <;> cases bad
+  · cases dir <;> refine dirs ‹Directives.Linker.Plans ..› ?_ (by intro _ _ _ _ bad; cases bad) <;>
+      intro _ _ eq <;> cases eq
+    assumption
   · exact tok.elim
   · exact comb.elim
 
