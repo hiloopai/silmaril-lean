@@ -1580,12 +1580,23 @@ dictionary arguments, even if their Core types coincide.
 The [reader](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Classes.lean)
 accepts the actual extension, scope, declaration, publication and
 proofs of the preceding policy and carriers. `read?` uses the ordinary,
-separate and grouped class rules. `Lexical.read?` also licenses
-Standard's preceding inline bodies and pattern views. `readWith?`
-takes a fixed profile and proposals for additional forms. Each
-extended lambda must expose its sole lexical body. Failure is
-inconclusive. In particular these readers do not cover instance
-declarations, recursive groups, numeric families or external values.
+separate and grouped class rules. `Lexical.read?` uses Standard's
+combined rules for the same world, including inline bodies, pattern
+views, scalar literals, datatypes and sugar. `readWith?` takes a
+fixed profile and proposals for additional forms. Each extended
+lambda must expose its sole lexical body. The combined reader
+[proves this property](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Binding.lean)
+for both `At.forms` and `Guarded.Form`. Failure is inconclusive.
+These readers do not cover instance declarations, recursive groups,
+numeric families or external values.
+
+For a prepared Standard link, pass
+[`Lexical.install p`](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Install.lean)
+to `Read.Combined.Guarded.reader p`. This preserves the same expression
+rules for ordinary definitions and claims. Use `InstallReaderAt.union`
+with other installation callbacks at that policy and carrier model.
+`install` handles the class rules alone. `installWith` takes the
+client's profile and step function.
 
 `contractWith` and `lawWith` compose with the common whole-source
 contracts. `Body.installation` supplies the one written operand,
@@ -1606,8 +1617,16 @@ alternative through an alias and a rejected dictionary permutation.
 The lexical profile also handles the original
 [tuple comparisons](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L312-L477).
 
+The [integration tests](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Tests.lean)
+match a complete client of a typed import on HOL4 and Isabelle/HOL.
+The kernel checks that the new batch has one installation, that all
+jobs match and that its assertion evaluates to true. The imported
+class and instance declarations are outside this batch. A separate
+executable check retains both type parameters of a structured formal
+whose method call selects between string literals.
+
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Examples
+lake build --wfail +Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Tests
 ```
 
 ## Build
