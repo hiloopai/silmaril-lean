@@ -1100,9 +1100,10 @@ at [`gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a4
 The [small power fixture](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
 uses that declaration unchanged after a local nine-declaration prelude.
 On this fixture, reduction of the Standard link stops when
-`Recursion.NatMatch.halve` compares the divisor to two. The numeral
-method and payload use scalar inclusions transported across type models.
-The kernel cannot reduce the projection of their homomorphisms.
+`Recursion.NatMatch.halve` compares the divisor to two. The kernel
+finds the symbol for `natFromNumeral` but cannot reduce its value
+through the equality of type models. The numeral payload also depends
+on a transported inclusion.
 
 The [checked client](../../../Silmaril/Logic/Lem/Shallow/HalvingExample.lean)
 imports `Silmaril.Logic.Lem.Shallow.Halving` and opens the
@@ -1120,12 +1121,14 @@ theorem exactLink : Standard.linkSources .hol _ = .ok linked :=
 [`Halving.halve_iff`](../../../Silmaril/Logic/Lem/Shallow/Halving.lean)
 retains rigidity, recovery of the call and verification of the division
 operator. `Halving.primitive_eq` reads a symbol through a proved
-inclusion at its actual type assignment. The command proposes the two
-inclusions, their assignments and the surrounding continuation. The
-kernel checks the exact scalar application and that plugging the
-original test back in gives the requested computation. `cut.property`
-certifies `request = cut.val`. The remaining computation must still
-succeed. A closed compiler batch can be used in place of the file link.
+inclusion at its actual type assignment. If the conversion symbol
+has reduced, `Halving.twoOn` uses its scalar model and carrier
+equality. If both inclusions are still blocked, `Halving.two` uses
+them directly. The kernel checks the exact scalar application and
+that plugging the original test back in gives the requested
+computation. `cut.property` certifies `request = cut.val`. The remaining
+computation must still succeed. A closed compiler batch can be used in
+place of the file link.
 
 This command handles one blocked check in a closed expression. Search
 follows at most 128 recursor arguments and recognizes the combined

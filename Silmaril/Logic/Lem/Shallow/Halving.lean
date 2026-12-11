@@ -88,6 +88,15 @@ def use (w : World) (r : Rules) (base : TypeModel) (hr : w.rules = some r)
 theorem two (conv pay : Use) : some (method conv.i conv.δ (raw pay.i pay.δ 2)) = some 2 := by
   rw [method_eq, raw_eq]; rfl
 
+/-- When the method symbol reduces, its value can still be blocked at
+the carrier equality in the selected basis. -/
+theorem twoOn (base D : TypeModel) (h : Scalar.types base = D) (δ : TyEnv 0) (pay : Use) :
+    let op := (Basis.on (Library.Adapter.model base) D).reference ⟨0, .arr Scalar.numeral .nat⟩
+      ⟨Sum.inl (Scalar.Sym.external (.fromNumeral .nat)), h⟩ δ
+    let convert : Nat → Nat := cast (congrArg (fun T => @Val 0 T δ (.arr Scalar.numeral .nat)) h.symm) op
+    some (convert (raw pay.i pay.δ 2)) = some 2 := by
+  cases h; rw [raw_eq]; rfl
+
 open Lean in
 private meta def reduce (e : Expr) : MetaM Expr := do
   let .ok v := Kernel.whnf (← getEnv) {} e | throwError "kernel reduction failed"
@@ -132,9 +141,14 @@ private meta def propose (lhs : Expr) : MetaM Expr := do
       unless a.isAppOfArity ``Option.some 2 do throwError "no certified division"
       let n ← reduce a.appArg!
       unless n.isApp do throwError "expected a scalar method applied to a numeral"
-      let conv ← site n.appFn!
+      let conv := n.appFn!
       let pay ← site (← reduce n.appArg!)
-      let proof := mkApp2 (mkConst ``two) conv pay
+      let proof ←
+        if conv.isAppOfArity ``Eq.rec 9 && (conv.getArg! 3).isAppOfArity ``Library.Adapter.model 1 then
+          pure (mkApp5 (mkConst ``twoOn) (conv.getArg! 3).appArg! (conv.getArg! 4)
+            (conv.getArg! 5) conv.appArg! pay)
+        else
+          pure (mkApp2 (mkConst ``two) (← site conv) pay)
       let mut body := Expr.bvar 0
       for (v, idx) in frames.reverse do
         body := mkAppN v.getAppFn (v.getAppArgs.set! idx body)
