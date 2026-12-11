@@ -937,6 +937,11 @@ srcDir = "tests/formats/sqlite-whole-image"
 root = "SqliteWholeImage"
 
 [[lean_exe]]
+name = "sqlite-owner-report-regression"
+srcDir = "tests/formats/sqlite-owner-report"
+root = "SqliteOwnerReport"
+
+[[lean_exe]]
 name = "sqlite-clustered-null-regression"
 srcDir = "tests/formats/sqlite-clustered-null"
 root = "SqliteClusteredNull"

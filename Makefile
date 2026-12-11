@@ -48,6 +48,7 @@ CHECK_TARGETS += +Silmaril.Formats.Sqlite.Integrity.Rootless.Thms
 CHECK_TARGETS += sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.Report.Thms
 CHECK_TARGETS += sqlite-clustered-report-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Thms
 CHECK_TARGETS += sqlite-clustered-null-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Diagnostic.Thms
+CHECK_TARGETS += sqlite-owner-report-regression +Silmaril.Formats.Sqlite.Integrity.OwnerReport.Thms
 CHECK_TARGETS += sqlite-result-csv-regression +Silmaril.Formats.Sqlite.ResultInterop.Csv.Checks
 CHECK_TARGETS += sqlite-result-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Parquet.Checks
 CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks
@@ -491,6 +492,7 @@ check-runtime-core:
 	$(if $(filter sqlite-reports-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-reports/check.py)
 	$(if $(filter sqlite-clustered-report-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-clustered-report/check.py)
 	$(if $(filter sqlite-clustered-null-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-clustered-null/check.py)
+	$(if $(filter sqlite-owner-report-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-owner-report/check.py)
 	$(if $(filter sqlite-result-csv-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-csv-regression)
 	$(if $(filter sqlite-result-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-parquet-regression)
 	$(if $(filter sqlite-result-text-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-text-regression)
