@@ -401,6 +401,10 @@ give the same result.
   proves linking, realization and the ordered witness fields of nine
   `JdomEB` rules with 23 original local types. With all 17 imports,
   it tests whole-file preparation and a focused link.
+  [Consecutive witnessed declarations](lem-indreln.md#witnesses-from-earlier-declarations)
+  preserve ordered children across groups. The checker range equals
+  sequential least membership under the checked backward dependency
+  condition. The focused `JdomE` comparison covers both child positions.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which

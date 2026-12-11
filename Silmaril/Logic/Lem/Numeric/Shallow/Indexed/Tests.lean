@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Thms
+import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Symbolic.Tests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.Symbolic.Tests
 import Silmaril.Logic.Lem.Numeric.Shallow.Forward
 import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Operands
 meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Defs
@@ -85,7 +87,7 @@ let pick b u v : pack 'a ''i ''j = if b then mk u else mk v"), true, some []),
      "let mk x : pack 'a ''i ''j = Pack (first x x)", false, none),
    ("groupClash", use decl "let mk x : tag ''n (bool * bool * bool) = Tag (x : vector (bool * (bool * bool)) ''n)",
      false, none),
-   ("grouped", use decl "let mk x : tag ''n (bool * (bool * bool)) = Tag x", true, none),
+   ("grouped", use decl "let mk x : tag ''n (bool * (bool * bool)) = Tag x", true, some []),
    ("hidden", use (decl ++ "
 val payload : forall 'a ''w ''h. vector 'a ''w -> tag ''w 'a
 let payload x = Tag x") wrap, true, none),
@@ -99,7 +101,7 @@ let payload x = Tag x") wrap, true, none),
    ("sumField", use sum raw, true, some []),
    ("shiftField", use shift raw, true, some []),
    ("sum", use sum wrap, false, some []),
-   ("shift", use shift wrap, false, some [])]
+   ("shift", use shift wrap, false, some [])] ++ Adapter.Nominal.Symbolic.cases
 
 private def check (t : Surface.Target) (ss : Sources) (expected : Option (List Bool)) : Bool := Id.run do
   let [lib, user] := ss | return false

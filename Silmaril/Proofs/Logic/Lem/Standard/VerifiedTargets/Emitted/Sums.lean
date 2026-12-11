@@ -105,4 +105,14 @@ theorem ground (ok : w.rules.isSome) (a b c d : Ty 0)
   let σ := args₄ a b c d
   have e : HEq (sumAt L z a b c d) (w.runtime _ z.sym (assign w σ)) := cast_heq _ _
   exact (transport f g e (packs L σ 0 2 x) (packs L σ 1 3 y)).trans (equations L (assign w σ) ok z f g x y)
+
+theorem packAt_surjective (a c : Ty 0) : Function.Surjective (packAt L a c) := by
+  let σ := args₄ a a c c
+  have e : assign w (args₂ a c) = params w.types (assign w σ) 0 2 := by
+    funext k; exact Fin.cases rfl (fun _ => rfl) k
+  have E := congrArg (fun p => (w.types.interpret Library.Structural.Either.head Datatype.Adapter.anchor p).carrier) e
+  intro y
+  obtain ⟨x, h⟩ := (bijective L (assign w σ) 0 2).2 (cast E y)
+  exact ⟨x, eq_of_heq ((packs L σ 0 2 x).trans ((heq_of_eq h).trans (cast_heq _ _)))⟩
+
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Sums.Proofs

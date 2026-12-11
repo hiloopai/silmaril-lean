@@ -20,7 +20,7 @@ def Synth.monoRef {w : World} {ns : Namespace} {e : Surface.ExprNode} :
 /-- Embed resolved names, checked scalar operands and intrinsic syntax
 in a fragment used only by inference. The caller can supply a type
 constraint for each kind of restricted predicate and an optional
-constraint for a set image over pairs. Neither supplies a lowering rule. -/
+set of constraints for set displays and images. None supplies a lowering rule. -/
 def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.frag G)
     (atom : Surface.Expr → Option (Entry w.frag))
     (predicate : (k : Restriction) → Option (G.Const k.scheme))
@@ -53,12 +53,23 @@ def proposalTree {G : Fragment} (w : World) (ns : Namespace) (symbols : Hom w.fr
       let parts ← (l :: r :: xs).mapM go
       let last ← parts.getLast?
       return parts.dropLast.foldr (fun x y => .app (.app (.global (symbols _ (w.data _ .pair))) x) y) last
+    | .set xs =>
+      guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+      let op ← image
+      return .app (.global op.ofList) (← go ⟨e.span, .list xs⟩)
     | .list xs =>
       let parts ← xs.mapM go
       return parts.foldr (fun x ys => .app (.app (.global (symbols _ (w.lists _ .cons))) x) ys)
         (.global (symbols _ (w.lists _ .nil)))
     | .lambda (p :: rest) body =>
+      -- Only a single flat pair here. A longer group still needs
+      -- distinct simple names throughout. The source pattern is rechecked.
+      if let some (x, y) := Restriction.PairImage.pairNames ns p then
+        guard rest.isEmpty
+        let op ← image
+        return .app (.global op.uncurry) (.lam (.lam (← recur (y :: x :: ls) body)))
       let (x, none) ← simple p | none
+      guard (rest.all fun q => (simple q).isSome)
       guard (distinct (p :: rest) ∧ ns.constructorAt [x.val] = none)
       return .lam (← recur (x.val :: ls) (curry rest body))
     | .letIn b body =>

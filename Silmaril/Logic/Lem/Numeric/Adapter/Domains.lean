@@ -31,7 +31,9 @@ def operandType? (ns : Namespace) (ps : Source.Params) (params : List (String ×
 
 /-- Collect domain hints only along unshadowed, canonical family spines.
 Local binders and unknown forms are opaque. The expected result may be
-absent when annotated operands alone determine the whole instance. -/
+absent when annotated operands alone determine the whole instance.
+These are carrier proposals. The original operand boundaries are
+checked by the subsequent source application rule. -/
 def domainsWith (w : Frame) (ns : Namespace) (ps : Source.Params) (params : List (String × Option ps.Ty)) :
     Nat → Surface.Expr → Option ps.Ty → Option (ps.Ty × List (String × ps.Ty))
   | 0, _, _ => none
@@ -44,6 +46,10 @@ def domainsWith (w : Frame) (ns : Namespace) (ps : Source.Params) (params : List
     | .ite c t f =>
       let (a, ts) ← go t expected
       return (a, (← hints c .bool) ++ ts ++ (← hints f a))
+    | .tuple (x :: y :: xs) =>
+      let some (.prod a b) := expected | none
+      let tail := if xs.isEmpty then y else ⟨e.span, .tuple (y :: xs)⟩
+      return (.prod a b, (← hints x a) ++ (← hints tail b))
     | .vector xs =>
       let a ← expected
       let (elem, _) ← a.vector?
@@ -59,7 +65,7 @@ def domainsWith (w : Frame) (ns : Namespace) (ps : Source.Params) (params : List
       let ⟨(ds, r), _⟩ ← splitArrow xs.length f.scheme.body
       let args := xs.map fun x => operandType? ns ps params fuel x.val
       let obs := observe f.scheme.body ⟨args, expected⟩
-      let ⟨u, _⟩ ← determineBy? f.scheme [] obs e.span
+      let ⟨u, _⟩ ← byPivots? f.scheme [] obs e.span
       let found ← (xs.zip ds).mapM fun (x, d) => hints x (d.subst u.types u.sizes)
       return (expected.getD (r.subst u.types u.sizes), found.flatten)
 
@@ -90,7 +96,7 @@ def fromResult? (w : Frame) (ns : Namespace) (ps : Source.Params) (fuel : Nat)
       domainsWith w ns ps known fuel e (some a)
   let ds ← known.mapM fun (x, ann) => ann <|> found.lookup x
   let a := ds.foldr Ty.arr b
-  guard (TupleShape.clear (a.erase (fun _ => 0)))
+  guard (TupleShape.Symbolic.allowed false a)
   return a
 
 end Silmaril.Logic.Lem.Numeric.Adapter

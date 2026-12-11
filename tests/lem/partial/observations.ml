@@ -1,8 +1,20 @@
 (* Exercise the original generated OCaml functions, including Match_failure. *)
 open MachineDefValue
 
+let selected mask x = mask land (1 lsl x) <> 0
+let subset mask = List.filter (selected mask) [0; 1; 2; 3]
+let dict = { Lem_basic_classes.setElemCompare_method = Int.compare }
+
+let filters () =
+  for mask = 0 to 15 do
+    let input = Pset.from_list Int.compare (subset mask) in
+    for keep = 0 to 15 do
+      let got = MachineDefUtils.set_filter dict (selected keep) input in
+      if Pset.elements got <> subset (mask land keep) then failwith "incorrect filter"
+    done
+  done
+
 let optional_images () =
-  let dict = { Lem_basic_classes.setElemCompare_method = Int.compare } in
   (* All functions from four indices to {None, Some 0, Some 1} and
      all subsets of those indices. Distinct inputs can have equal images. *)
   for code = 0 to 80 do
@@ -12,7 +24,7 @@ let optional_images () =
       | n -> Some (n - 1)
     in
     for mask = 0 to 15 do
-      let xs = List.filter (fun x -> mask land (1 lsl x) <> 0) [0; 1; 2; 3] in
+      let xs = subset mask in
       let got = MachineDefUtils.set_option_map dict f (Pset.from_list Int.compare xs) in
       let want = List.sort_uniq Int.compare (List.filter_map f xs) in
       if Pset.elements got <> want then failwith "incorrect guarded image"
@@ -52,4 +64,4 @@ let substitutions () =
     ) cases
   ) entries) entries
 
-let () = optional_images (); operations (); substitutions ()
+let () = filters (); optional_images (); operations (); substitutions ()

@@ -37,10 +37,10 @@ variable {w : World} (b : Scope w) (ps : Needs s)
 inductive Refers (path : Surface.Path) : Use w.frag s → Prop where
   | method {x e} (τ : Fin e.1.arity → s.params.Ty) :
       b.visible.Resolves (components path) x → Classes.Adapter.Exposes w b.ctx x e →
-      Classes.Link.tagged e = true → Refers path (.ofEntry e τ)
+      Classes.Link.tagged e = true → TupleShape.clear e.1.body → Refers path (.ofEntry e τ)
   | sized {x q f τ σ valid} : b.visible.Resolves (components path) x →
       b.table.lookup x = some q → w.familyAt x = some (family q f) →
-      Refers path (useFamily q f τ σ valid)
+      (∀ ν, TupleShape.clear (q.plain.scheme.body.erase ν)) → Refers path (useFamily q f τ σ valid)
 
 def AtUse (ls : Source.Locals s) (u : Use w.frag s) (ν : Assignment s.params.sizes.length)
     (ok : Satisfies s.scheme.ranges ν) (t : Term w.frag (Source.ctx ls ν) (u.type.erase ν)) : Prop :=
@@ -54,7 +54,7 @@ inductive Inserted (ls : Source.Locals s) (path : Surface.Path) :
 
 def resolution : Source.Resolution w.frag s where
   ns := b.visible
-  valid path g := Reference w.frame b.visible path g ∧
+  valid path g k := KeyReference w.frame b.visible path g k ∧
     ∃ x, b.visible.Resolves (components path) x ∧ b.table.lookup x = none ∧
       Classes.Adapter.reserved b.visible (.ident path) = false
   inserted := Inserted b ps
@@ -74,18 +74,18 @@ def insertAt (ν : Assignment s.params.sizes.length) (r : Ref (Classes.source w.
 def checked (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none) (u : Use w.frag s)
     (ref : Refers b p u)
     (ts : ∀ ν ok, {t // AtUse b ps ls u ν ok t}) :
-    Source.SynthIn (resolution b ps) ls (.ident p) :=
-  ⟨u.type, .leaf (fun ν ok => (ts ν ok).val), .inserted free (.mk u ref (fun ν ok => (ts ν ok).property))⟩
+    Source.Grouped (resolution b ps) ls (.ident p) :=
+  ⟨u.type, none, .leaf (fun ν ok => (ts ν ok).val), .inserted free (.mk u ref (fun ν ok => (ts ν ok).property))⟩
 
 /-- Both kinds of reference check the original observations at the
 plain scheme. The dictionary prefix is invisible to type inference. -/
 def identifier (sample : Assignment s.params.sizes.length) (fuel : Nat)
     (ls : Source.Locals s) (p : Surface.Path) (ex : Source.Expected s.params.Ty) :
-    Check (Source.SynthIn (resolution b ps) ls (.ident p)) :=
+    Check (Source.Grouped (resolution b ps) ls (.ident p)) :=
   let sp := p.root.span
   match free : ls.findFinIdx? (fun x => x.1 == p.root.val) with
   | some i =>
-    if plain : p.rest = [] then .ok ⟨_, Source.var ls i, .var plain free⟩
+    if plain : p.rest = [] then .ok ⟨_, none, Source.var ls i, .var plain free⟩
     else reject sp "unsupported projection on a local"
   | none => do
     let ⟨key, hk⟩ ← b.visible.resolve sp (components p)
@@ -95,25 +95,28 @@ def identifier (sample : Assignment s.params.sizes.length) (fuel : Nat)
       | none => reject sp "no preceding definition of qualified numeric family"
       | some a =>
         let some ⟨f, eq⟩ := recover q a | reject sp "qualified family changed type"
+        let clear ← Classes.Adapter.requireClear sp (TupleShape.clear (q.plain.scheme.body.erase (fun _ => 0)))
         let m ← select q.plain.scheme s.scheme.ranges (observe q.plain.scheme.body ex) sp
         let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (q.needs.get i) m.types
         let u := useFamily q f m.types m.sizes m.admitted
-        return checked b ps free u (.sized hk h (eq ▸ hf)) fun ν ok =>
+        return checked b ps free u (.sized hk h (eq ▸ hf)
+          (fun ν => (TupleShape.Symbolic.clear_erase _ ν _).trans clear.down)) fun ν ok =>
           insertAt b ps ν (u.atSize ν ok).val (u.atSize ν ok).property (fun i => ds i ν ok)
     | none =>
       if ordinary : Classes.Adapter.reserved b.visible (.ident p) = false then
         let reserved := fun y => w.rules.any fun r => r.reserved b.visible (.ident y)
-        let ⟨g, hg⟩ ← resolveGuarded w.frame b.visible s reserved p ex
-        return ⟨_, g.expr, .global free ⟨hg, key, hk, h, ordinary⟩⟩
+        let ⟨g, k, hg⟩ ← resolveGuarded w.frame b.visible s reserved p ex
+        return ⟨_, k, g.expr, .global free ⟨hg, key, hk, h, ordinary⟩⟩
       else
         let some ⟨e, he⟩ := Classes.Adapter.expose w b.ctx key | reject sp "missing overloaded symbol"
         if tagged : Classes.Link.tagged e then
+          let clear ← Classes.Adapter.requireClear sp (TupleShape.clear e.1.body)
           let scheme : Scheme e.1.arity 0 := ⟨[], Ty.ofCore .param e.1.body⟩
           let m ← select scheme s.scheme.ranges (observe scheme.body ex) sp
           let needs := Classes.Symbol.needs e.2
           let ds ← Elaboration.gather fun i => prepare ps ls b.entries sample sp fuel (needs.get i) m.types
           let u : Use w.frag s := .ofEntry e m.types
-          return checked b ps free u (.method m.types hk he tagged) fun ν ok =>
+          return checked b ps free u (.method m.types hk he tagged clear.down) fun ν ok =>
             insertAt b ps ν (u.atSize ν ok).val (u.atSize ν ok).property (fun i => ds i ν ok)
         else reject sp "missing class information for overloaded symbol"
 

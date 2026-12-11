@@ -44,6 +44,16 @@ private def fields (P : Datatype.Adapter.Prepared) (ns : Elaboration.Namespace) 
     match e.val with
     | .app f x => fields P ns ls n a f (x :: xs)
     | .paren f | .block f => fields P ns ls n a f xs
+    | .cons h t =>
+      let .list b := a | return []
+      return (← fields P ns ls n b h []) ++ (← fields P ns ls n a t [])
+    | .list ys =>
+      let .list b := a | return []
+      return (← ys.mapM fun y => fields P ns ls n b y []).flatten
+    | .tuple (l :: r :: rest) =>
+      let .prod b c := a | return []
+      let tail := if rest.isEmpty then r else ⟨e.span, .tuple (r :: rest)⟩
+      return (← fields P ns ls n b l []) ++ (← fields P ns ls n c tail [])
     | .ident p =>
       if ls.contains p.root.val then
         return if p.rest.isEmpty && xs.isEmpty then [(p.root.val, a)] else []

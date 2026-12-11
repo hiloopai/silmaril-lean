@@ -119,6 +119,38 @@ theorem checker_node (k : Slot b.block) (h : (rs.get (clause b.block k).head.rel
   · rintro ⟨xs, ⟨hg, hc, rfl⟩, he⟩; exact ⟨hg, hc, he⟩
   · rintro ⟨hg, hc, he⟩; exact ⟨_, ⟨hg, hc, rfl⟩, he⟩
 
+/-- Compare the *returned tuples* of the actual child checkers, in
+premise order. The fields need not already be known to be valid. -/
+theorem checker_equation (values : (x : Item b) → Val δ x.type)
+    (ok : ∀ x, Meaning b C M δ x (values x)) (k : Slot b.block)
+    (h : (rs.get (clause b.block k).head.rel).check.isSome)
+    (ρ : Env δ (clause b.block k).locals.types) (vs : Env δ (childTypes b k))
+    (out : Val δ (bundleTy (b.sig (clause b.block k).head.rel).types)) :
+    let r := clause b.block k
+    let v := Curried.uncurry δ (childTypes b k) (witnessTy b r.head.rel)
+      (Curried.uncurry δ r.locals.types _ (values (.ctor k (b.deps.1 _ h))) ρ) vs
+    (C.results.maybeAt δ _).symm (values (.checker _ h) v) = some out ↔
+      guards M δ ρ r.premise = true ∧
+      (∀ j, (C.results.maybeAt δ _).symm (values (.checker _ ((b.deps.2 k j).2 h)) (vs j)) =
+        some (bundle C.results δ (b.sig (child r j).rel).types ((child r j).fact M δ ρ).2)) ∧
+      bundle C.results δ (b.sig r.head.rel).types (r.head.fact M δ ρ).2 = out :=
+  by
+    let hw := b.deps.1 _ h
+    let enc j := C.wit δ _ ((b.deps.2 k j).1 hw)
+    let sub j := (enc j).symm (vs j)
+    have fields : subValues b C k hw sub = vs := funext fun j => (enc j).apply_symm_apply _
+    have eq := checker_node b C M δ k h (ok (.ctor k hw)) (ok (.checker _ h)) ρ sub out
+    rw [fields] at eq
+    refine eq.trans (and_congr Iff.rfl (and_congr (forall_congr' fun j => ?_) Iff.rfl))
+    let hit := (b.deps.2 k j).2 h
+    let xs := ((child (clause b.block k) j).fact M δ ρ).2
+    have test := ok (.checker _ hit) (sub j) (bundle C.results δ _ xs)
+    rw [show C.wit δ _ _ (sub j) = vs j from (enc j).apply_symm_apply _] at test
+    refine ⟨fun hv => test.mpr ⟨xs, hv, rfl⟩, fun yes => ?_⟩
+    obtain ⟨ys, hy, he⟩ := test.mp yes
+    change Valid M (sub j) xs
+    exact bundle_injective _ _ _ he ▸ hy
+
 theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     (hw : AllowedMode b i j) (xs ys : Args T b.sig δ i) (u v : Witness T δ b.block i)
     (h : encodeRow b C i j hw ((b.mode i j).pack xs u) =

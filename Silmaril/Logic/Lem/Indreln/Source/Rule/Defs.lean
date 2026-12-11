@@ -52,6 +52,7 @@ structure Context (w : World) (ps : List String) (σ : Signature ps.length m) wh
   visible : Namespace
   blocked : List Key
   names : Fin m → String
+  guardBlocked : List Key := []
 
 variable {w : World} {ps : List String} {σ : Signature ps.length m}
   (c : Context w ps σ) (ls : List String) (Γ : Ctx ps.length ls.length)
@@ -71,7 +72,7 @@ inductive Conjunction (w : World) (ns : Namespace) : Prop where
       (∀ a b : Bool, w.runtime _ f Fin.elim0 a b = (a && b)) → Conjunction w ns
 
 inductive PremiseLinks : Surface.ExprNode → Premise w.frag σ Γ → Prop where
-  | test {e t} : TermLinks w c.visible [] (List.ofFn c.names) ps ls Γ e t →
+  | test {e t} : TermLinks w c.visible c.guardBlocked (List.ofFn c.names) ps ls Γ e t →
       PremiseLinks e (.test t)
   | call {e name xs a} : Spine e name xs → AtomLinks c ls Γ name xs a → PremiseLinks e (.call a)
   | both {l op r p q} : op.val = "&&" → Conjunction w c.visible →

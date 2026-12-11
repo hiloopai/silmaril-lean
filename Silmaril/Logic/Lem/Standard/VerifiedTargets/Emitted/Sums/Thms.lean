@@ -43,4 +43,9 @@ theorem ground (z : Saved L) (ok : w.rules.isSome) (a b c d : Ty 0)
         (@Term.value _ w.types _ _ w.runtime (Order.tag L.order .gt) Fin.elim0) f g x y :=
   Proofs.ground L z ok a b c d f g x y
 
+
+/-- Every specialized sum value is a published Left or Right. -/
+theorem packAt_surjective (a c : Ty 0) : Function.Surjective (packAt L a c) :=
+  Proofs.packAt_surjective L a c
+
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Sums

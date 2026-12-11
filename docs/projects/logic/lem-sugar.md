@@ -685,6 +685,77 @@ comprehensions require explicit `MEM` binders. See the reference
 [fold][fold], [restriction][restr] and [do][do] translations, and the
 [dependent collections][collections] and [monad examples][blocks].
 
+## PPC Utils
+
+The [replay](../../../tests/lem/ppc_utils.py) links the unchanged
+[MachineDefUtils](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem)
+and all 28 compiler-selected library files on both prover selections.
+It uses the mathematical profile, the [shared supplements](../../../tests/lem/standard/Supplements.lean)
+and explicit partial matches. No printed signature or custom type guide
+enters the link. A separate parse of the compiler environment checks
+the 34 public value schemes, including class identities and their
+ordered parameters. The OCaml printer supplies a second check of all
+27 dictionary prefixes. The recursion adapter installs `fix` as a
+[bounded loop](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean).
+The other 33 exports have saved bodies. A subsequent file instantiates
+the seven set helpers, including `immediate_predecessors` on
+`bool * nat`, and both body checks run again.
+
+The [class proposals](lem-classes.md) retain `SetType` on the projected
+element. For a guarded image, `Restriction.GuardedImage.codomain?`
+finds the unary and nullary constructors in scope. Both matches must
+inspect the same local application. The input and projected types can
+differ. The original expression goes through the selected pattern
+checker, which refuses the uncovered projection in strict mode.
+A class with no active methods still needs an instance at a concrete
+use site.
+
+The two [certificates](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Defs.lean)
+require an exact class note, public key, type and comparison with the
+saved code. Their [laws](../../../Silmaril/Logic/Lem/Sugar/Examples/PPC/Thms.lean)
+also cover the induced HOL4 and Isabelle readings.
+
+- `PPC.Verified.mem` characterizes `set_filter f xs` on a finite
+  input by membership in `xs` and `f y = true`. The proof uses
+  the actual `Set_helpers.fold` and `Set.insert` installations.
+  `imports` and `orderedImports` establish the catalogue hypothesis
+  for the two supplemented policies. For infinite inputs the export
+  equation retains the configured off-domain fold.
+- `PPC.Guarded.Verified.exported` identifies `set_option_map` with
+  the guarded image at every dictionary argument. By `Guarded.Verified.mem`,
+  the result in the final model contains `y` exactly when some input
+  maps to the allocated `Just y`.
+  The guard rules out every failed projection. The logical image needs
+  no finite-input premise.
+
+The kernel checks reduced imports and rejects exchanged filter
+branches, the dictionary-free image and a client with a missing instance.
+The large replay runs the typed checker without evaluating the
+mathematical operations. It does not kernel-reduce the whole file.
+The [PPC execution test](../../../tests/lem/partial/observations.ml)
+checks the generated OCaml filter against all 256 combinations of an
+input and a predicate on four elements.
+
+With `--hol4 "$HOLDIR" --isabelle`, the replay extracts the complete
+emitted definitions of `set_filter`, `restrict` and `set_option_map`
+into isolated theories. The [HOL4](../../../tests/lem/sugar/utilsScript.sml)
+and [Isabelle](../../../tests/lem/sugar/Utils.thy) kernels both prove
+filter membership for finite input and restriction to pairs whose two
+endpoints are in the supplied set for a finite relation. The native
+HOL4 image law holds on every input. Isabelle emits a fold for the
+image, so its law needs finite input. Both Isabelle folds return the
+empty set on infinite inputs. For example, the emitted image of
+`Some` on all natural numbers omits zero. These native proofs check
+the three original equations and their oracle dependencies. They do
+not load the other declarations of the generated theories.
+
+```sh
+L=Silmaril.Logic.Lem
+make check CHECK_TARGETS="+$L.Classes.Adapter.RestrictionTests +$L.Elaboration.Resolve.Restriction.Thms +$L.Sugar.Examples.PPC.Tests +$L.Sugar.Examples.PPC.GuardTests"
+python3 -B tests/lem/ppc_utils.py
+python3 -B tests/lem/partial_ppc.py --linked
+```
+
 ## Hypotheses and limits
 
 The model must agree with the linked Core data and list operations. Pattern

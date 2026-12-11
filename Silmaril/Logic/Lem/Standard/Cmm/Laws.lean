@@ -24,7 +24,7 @@ variable (c : Certified w) (δ : TyEnv 1) (d : Bool) (e : @Val _ w.types δ eqDi
 def Certified.encode (a : Ty 1) := (members c.inputs.sets.realizes δ a).symm
 
 def Certified.applied : Bool :=
-  c.names.order.value δ d e (c.encode δ elt s) (c.encode δ pair r)
+  c.names.order.value δ e d (c.encode δ elt s) (c.encode δ pair r)
 
 structure Laws : Prop where
   over : c.names.relOver.value δ d (c.encode δ pair r) (c.encode δ elt s) = true ↔ Over s r

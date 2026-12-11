@@ -35,7 +35,7 @@ theorem comparator (δ : Core.TyEnv 4) :
   Sums.equations client.L δ rules client.z
 
 private theorem scalar : payloads client = (tokens bad).map (OptionCompare.token client.L.order) := by lem_rfl
-private theorem calls : linked.development.claims.map (·.run) = values client bad := by lem_rfl
+theorem calls : linked.development.claims.map (·.run) = values client bad := by lem_rfl
 theorem labels : linked.development.claims.map (·.key) = names := by lem_rfl
 theorem results : linked.development.claims.map (·.run) = expected bad :=
   calls.trans (checked client bad rules scalar)
