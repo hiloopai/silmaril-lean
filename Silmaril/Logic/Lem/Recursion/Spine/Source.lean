@@ -108,7 +108,7 @@ theorem Specification.pending {s : Scope} {x sig t} (h : Specification s x sig)
 each arm is a separate obligation under the *active* policy. -/
 structure Plan (w : Elaboration.Frame) (s : Scope) (b : Source.Binding) where
   sig : Elaboration.Signature
-  spec : Specification s (Source.name b) sig
+  specification : Specification s (Source.name b) sig
   fresh : w.lookup (s.key (Source.name b)) = none
   elt : Ty sig.params.length
   pos : Focus elt sig.result
@@ -157,6 +157,14 @@ end Plan
 structure Origin (w : World) (s : Scope) (b : Source.Binding) extends Plan w.frame s b where
   baseChecked : DeclPremise.Lowered (w := w) toPlan.nil
   stepChecked : DeclPremise.Lowered (w := w) toPlan.cons
+
+/-- In a scope with a pending declaration this reduces to equality
+with its prescribed type. Otherwise the origin supplies the checked type. -/
+theorem Origin.spec (o : Origin w s b) :
+    (s.pending.lookup (Source.name b)).getD o.sig = o.sig := by
+  cases h : s.pending.lookup (Source.name b) with
+  | none => rfl
+  | some t => exact (o.specification.pending h).symm
 
 def Origin.world (o : Origin w s b) (u : Elaboration.Body w.frag o.sig.scheme) :=
   w.extend (s.key (Source.name b)) o.sig.scheme u
