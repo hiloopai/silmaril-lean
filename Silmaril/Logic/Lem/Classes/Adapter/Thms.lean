@@ -82,6 +82,28 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
 
+open Inference in
+/-- A rigid application proposal is satisfiable. Every solution of the
+joint equations, under every interpretation of remaining variables,
+gives the same head, operand and result. -/
+theorem Hints.solveArrow_types {n} {l r : Hints n} {b : Pattern n} {dom cod}
+    (h : l.solveArrow r b = some (dom, cod)) :
+    (∃ μ, Solves μ (l.problem r b)) ∧
+    ∀ (σ : Subst (@Head.arity n)), Solves σ (l.problem r b) →
+      ∀ (ρ : Nat → Ty n), Pattern.decode Ty.param ρ (l.type.subst σ) = .arr dom cod ∧
+        Pattern.decode Ty.param ρ (r.type.subst σ) = dom ∧ Pattern.decode Ty.param ρ (b.subst σ) = cod :=
+  Proofs.solveArrow_types h
+
+/-- Recover both checked children and their agreement on source tuple
+grouping. The resulting Core term applies exactly these two terms. -/
+theorem mixedApp_children {ps ls : List String} {Γ : Ctx ps.length ls.length} {δ : Elaboration.Shape.Locals Γ}
+    {fuel f x hint out} (go : Elaboration.Recur w ns ps)
+    (h : mixedApp w ns ps ls Γ ctx go fuel f x hint δ = some (.ok out)) :
+    ∃ (a : Ty ps.length) (fn : Elaboration.Checked w ns ps ls Γ f.val (.arr a out.1))
+        (arg : Elaboration.Checked w ns ps ls Γ x.val a),
+      DomainAgrees w ctx ns ps ls Γ δ f.val x.val a ∧ out.2.term = .app fn.term arg.term :=
+  Proofs.mixed_children go h
+
 theorem SchemeAt.unique {k s} {x y : Elaboration.Shape.Scheme s}
     (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y :=
   Proofs.scheme_unique h j
