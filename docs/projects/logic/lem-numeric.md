@@ -330,7 +330,8 @@ parsed export. They require no new Lem syntax.
 
 These target statements use the internal HOL4 vocabulary and Isabelle/HOL
 translation. The infinite quantification is in Lean. There is no single
-foreign dependent type, generated infinite file or external prover run.
+foreign dependent declaration. The optional external checks below use
+individual widths.
 Equations for a finite list of sizes do not suffice for the converse
 implication on an infinite domain.
 
@@ -375,6 +376,35 @@ implementation also eliminates those slots from the syntax. Whole-program
 replacement of arbitrary nominal types would need a representation
 invariant, including for higher-order inputs. Expanding selectors grows
 the term with the width.
+
+### Replaying vector equations in HOL4 and Isabelle
+
+Run the [optional replay](../../../tests/lem/numeric_vectors/replay.py)
+from the repository root with [HOL4 at b92a6db5](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+and [Isabelle2026](https://www.cl.cam.ac.uk/research/hvg/Isabelle/dist/Isabelle2026_linux.tar.gz)
+(`096842708b28`). The HOL4 standard kernel sequence suffices.
+With Poly/ML 5.9.2 installed, run `poly --script tools/smart-configure.sml`
+and `bin/build --stdknl --seq=tools/sequences/kernel --no-helpdocs`
+in that checkout. Put `isabelle` on `PATH`.
+
+```sh
+HOL=/path/to/HOL python3 -B tests/lem/numeric_vectors/replay.py
+```
+
+For each [sample term](../../../tests/lem/numeric_vectors/Check.lean)
+the Lean kernel checks that the two translations agree on every lambda,
+application, variable position and binder type. The first ground atom
+represents the element parameter. The test printer accepts just this
+fragment and prints the atom as a schematic type variable.
+
+Each prover checks 14 equations with no hypotheses or oracles. Four
+matrix instances compare the row and flat functions and select the
+specified element of a canonical input. Four slices cover zero width,
+the right endpoint, the full vector and a proper interior. Two checks
+prepend to an empty and a nonempty vector. Changing the expected
+coordinate from 4 to 3 must make both provers reject the equation.
+These finite runs check the selector implementation. They leave the
+test printer and the upstream Lem printers outside the Lean proof.
 
 ## Class constraints on symbolic families
 
