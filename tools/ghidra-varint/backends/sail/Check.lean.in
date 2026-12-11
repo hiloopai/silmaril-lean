@@ -1,0 +1,136 @@
+namespace SailLength
+
+open Silmaril.Machine.Ghidra.Varint
+set_option maxRecDepth 4096
+
+/-- The length fixture uses these registers to compute its result and branches.
+All other incoming flags can differ between the two machines. -/
+def agree (r : Regs) (s : Lift.regs) : Prop :=
+  r.rdi = s.r_rdi.toNat ∧ r.rax = s.r_rax.toNat ∧ r.zf = s.r_zf.toNat
+
+def related : Except Fault Flow → Lift.flow → Prop
+  | .ok (.done r), .Done s => agree r s
+  | .ok (.next pc r), .Next (target, s) => target = pc ∧ agree r s
+  | _, _ => False
+
+private theorem shift (r : Regs) (s : Lift.regs) (h : agree r s) :
+    related ((Instr.mk 0 4 ops0).step r) (Lift.Functions.step 0 s) := by
+  refine ⟨rfl, ?_, h.2.1, ?_⟩
+  · change r.rdi / 128 = (s.r_rdi >>> 7).toNat
+    simp [h.1, Nat.shiftRight_eq_div_pow]
+  · change (0 &&& r.zf ||| (1 &&& (if r.rdi / 128 = 0 then 1 else 0))) =
+       (0#8 &&& s.r_zf ||| (1#8 &&& (if (s.r_rdi >>> 7) == 0#64 then 1#8 else 0#8))).toNat
+    simp only [beq_iff_eq, ← BitVec.toNat_inj]
+    simp [h.1, Nat.shiftRight_eq_div_pow]
+    split <;> rfl
+
+-- Preserve the high half at the EAX write, then zero-extend EAX into RAX.
+private def increment (x : BitVec 64) : BitVec 64 :=
+  ((x.extractLsb 63 32 +++ (x.setWidth 32 + 1#32)).setWidth 32).setWidth 64
+
+private def updateLow (x : Nat) : Nat :=
+  (x / 2^32 * 2^32 + (x % 2^32 + 1) % 2^32) % 2^32
+
+private theorem inc (r : Regs) (s : Lift.regs) (h : agree r s) :
+    related ((Instr.mk 16 3 ops16).step r) (Lift.Functions.step 16 s) := by
+  have same : updateLow r.rax = (increment s.r_rax).toNat := by
+    simp only [increment, BitVec.toNat_setWidth, BitVec.toNat_append_eq_mul_add]
+    simp [updateLow, h.2.1]
+    omega
+  refine ⟨rfl, ?_, ?_, ?_⟩
+  · cases r; exact h.1
+  · change updateLow r.rax = (increment s.r_rax).toNat
+    exact same
+  change (if updateLow r.rax % 2^32 = 0 then 1 else 0) =
+    (if (increment s.r_rax).setWidth 32 == 0#32 then 1#8 else 0#8).toNat
+  simp only [beq_iff_eq, ← BitVec.toNat_inj]
+  simp [same, BitVec.toNat_setWidth]
+  split <;> rfl
+
+/-- Check every marker against Sail's generated dispatcher, including offset 26. -/
+theorem steps (i : Instr) (hi : i ∈ code) (r : Regs) (s : Lift.regs) (h : agree r s) :
+    related (i.step r) (Lift.Functions.step i.pc s) := by
+  simp only [code, List.mem_cons, List.not_mem_nil, or_false] at hi
+  rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact shift r s h
+  · exact ⟨rfl, h.1, rfl, h.2.2⟩
+  · change related (.ok (.next (if r.zf = 0 then 11 else 32) r))
+      (if s.r_zf == 0#8 then .Next (11, s) else .Next (32, s))
+    simp only [beq_iff_eq, ← BitVec.toNat_inj]
+    simp only [h.2.2, BitVec.toNat_zero]
+    split <;> exact ⟨rfl, h⟩
+  · exact ⟨rfl, h⟩
+  · exact inc r s h
+  · exact ⟨rfl, (shift r s h).2⟩
+  · change related (.ok (.next (if r.zf ^^^ 1 = 0 then 25 else 16) r))
+      (if s.r_zf ^^^ 1#8 == 0#8 then .Next (25, s) else .Next (16, s))
+    simp only [beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_xor]
+    simp only [h.2.2, BitVec.toNat_zero, show (1#8).toNat = 1 from rfl]
+    split <;> exact ⟨rfl, h⟩
+  · exact h
+  · exact ⟨rfl, h⟩
+  · exact h
+
+/-- The replay counts one generated Sail step per unit of fuel. -/
+def run : Nat → Int → Lift.regs → Except Fault Lift.regs
+  | 0, _, _ => .error .exhausted
+  | n + 1, pc, s =>
+    match Lift.Functions.step pc s with
+    | .Done t => .ok t
+    | .Next (p, t) => run n p t
+    | .BadPC _ => .error .badPC
+
+def result : Except Fault Regs → Except Fault Lift.regs → Prop
+  | .ok r, .ok s => agree r s
+  | .error f, .error g => f = g
+  | _, _ => False
+
+private theorem bad (pc : Nat) (s : Lift.regs)
+    (h : code.find? (·.pc == pc) = none) :
+    Lift.Functions.step pc s = .BadPC () := by
+  simp [List.find?_eq_none, code] at h
+  unfold Lift.Functions.step
+  split <;> first | rfl | omega
+
+theorem simulated (fuel pc : Nat) (r : Regs) (s : Lift.regs) (h : agree r s) :
+    result (execute code fuel pc r) (run fuel pc s) := by
+  induction fuel generalizing pc r s with
+  | zero => rfl
+  | succ n ih =>
+    rw [execute, run]
+    cases e : code.find? (·.pc == pc) with
+    | none => rw [bad pc s e]; rfl
+    | some i =>
+      have hi : i ∈ code := List.mem_of_find?_eq_some e
+      have hp : i.pc = pc := by simpa using List.find?_some e
+      subst pc
+      have step := steps i hi r s h
+      rcases a : i.step r with f | (⟨p, u⟩ | u) <;>
+        rcases b : Lift.Functions.step i.pc s with ⟨q, v⟩ | v | _ <;>
+        simp only [a, b, related] at step <;> simp only [a, bind, Except.bind, pure]
+      · rw [step.1]
+        exact ih p u v step.2
+      · exact step
+
+theorem sail_finished (s : Lift.regs) (fuel : Nat) (enough : budget ≤ fuel) :
+    ∃ final, run fuel 0 s = .ok final ∧
+      final.r_rdi.toNat = 0 ∧ final.r_rax.toNat = groups 10 s.r_rdi.toNat := by
+  let r : Regs := { rdi := s.r_rdi.toNat, rax := s.r_rax.toNat, zf := s.r_zf.toNat }
+  have equal := simulated fuel 0 r s ⟨rfl, rfl, rfl⟩
+  obtain ⟨u, ran, zero, count⟩ := finished r s.r_rdi.isLt fuel enough
+  rw [ran] at equal
+  change result (.ok u) (run fuel 0 s) at equal
+  cases e : run fuel 0 s with
+  | error f => rw [e] at equal; contradiction
+  | ok v =>
+    rw [e] at equal
+    exact ⟨v, rfl, equal.1.symm.trans zero, equal.2.1.symm.trans count⟩
+
+run_cmd do
+  for name in [``steps, ``simulated, ``sail_finished] do
+    let used ← Lean.collectAxioms name
+    for ax in used do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
+    Lean.logInfo m!"{name} depends on {used}"
+end SailLength

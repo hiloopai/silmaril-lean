@@ -1,0 +1,141 @@
+import Dispatch
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint.Codec
+
+abbrev Cell := Option UInt8
+
+/-- Least significant digit first. A missing byte has both digits zero. -/
+def pack (base : Nat) (digit : Cell → Nat) : List Cell → Nat
+  | [] => 0
+  | c :: cs => digit c + base * pack base digit cs
+
+def val (c : Cell) := (c.getD 0).toNat
+def live (c : Cell) := if c.isSome then 1 else 0
+
+theorem packed_append (b : Nat) (f : Cell → Nat) (xs ys : List Cell) :
+    pack b f (xs ++ ys) = pack b f xs + b ^ xs.length * pack b f ys := by
+  induction xs with
+  | nil => simp [pack]
+  | cons x xs ih =>
+    simp only [List.cons_append, pack, ih, List.length_cons, Nat.pow_succ, Nat.mul_add]
+    ac_rfl
+
+theorem packed_lt (b : Nat) (f : Cell → Nat) (small : ∀ x, f x < b) (xs : List Cell) :
+    pack b f xs < b ^ xs.length := by
+  induction xs with
+  | nil => simp [pack]
+  | cons x xs ih =>
+    have h := Nat.mul_le_mul_left b ih
+    simp only [pack, List.length_cons, Nat.pow_succ, Nat.mul_succ] at *
+    rw [Nat.mul_comm (b ^ xs.length)]
+    have := small x
+    omega
+
+def ready := pack 2 live
+def data := pack 256 val
+
+def event (e : Event) : Lift.event :=
+  ⟨match e.kind with | .load => .Load | .store => .Store,
+   match e.tag with | .buffer => .Buffer | .result => .Result | .scratch => .Scratch,
+   e.addr, e.size, e.value⟩
+
+/-- Exact concrete representation including the reverse event stack and count. -/
+def encode (s : State) : Lift.memory :=
+  ⟨s.base, s.bytes.size, ready s.bytes.toList, data s.bytes.toList,
+    s.events.size, s.events.toList.reverse.map event⟩
+
+theorem set_eq (len lo n : Nat) (x : BitVec len) :
+    Sail.set_slice_int len n lo x =
+      (n : Int) - ((n / 2 ^ lo % 2 ^ len * 2 ^ lo : Nat) : Int) + (x.toNat * 2 ^ lo : Nat) := by
+  unfold Sail.set_slice_int
+  rw [show (2 : Int) ^ len = ((2 ^ len : Nat) : Int) by simp]
+  change (n : Int) - ((n >>> lo % 2 ^ len) <<< lo : Nat) + (x.toNat <<< lo : Nat) = _
+  rw [Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
+
+theorem get_eq (len lo n : Nat) :
+    (Sail.get_slice_int len n lo).toNat = n % 2 ^ (lo + len + 1) / 2 ^ lo % 2 ^ len := by
+  simp [Sail.get_slice_int, BitVec.extractLsb'_toNat,
+    Nat.shiftRight_eq_div_pow]
+
+private theorem cells_inj (xs ys : List Cell) (len : xs.length = ys.length)
+    (hr : ready xs = ready ys) (hd : data xs = data ys) : xs = ys := by
+  induction xs generalizing ys with
+  | nil => simpa using len.symm
+  | cons x xs ih =>
+    cases ys with
+    | nil => contradiction
+    | cons y ys =>
+      have rx : live x < 2 := by unfold live; split <;> decide
+      have ry : live y < 2 := by unfold live; split <;> decide
+      have dx : val x < 256 := (x.getD 0).toBitVec.isLt
+      have dy : val y < 256 := (y.getD 0).toBitVec.isLt
+      change live x + 2 * ready xs = live y + 2 * ready ys at hr
+      change val x + 256 * data xs = val y + 256 * data ys at hd
+      have eq : x = y := by
+        have a : live x = live y := by omega
+        have b : val x = val y := by omega
+        cases x <;> cases y <;> simp_all [live, val]
+        exact UInt8.toNat_inj.mp b
+      rw [eq, ih ys (by simpa using len) (by omega) (by omega)]
+
+/-- Restore chronological order without narrowing any field. -/
+def log (m : Lift.memory) := m.events.reverse
+
+theorem log_eq (s : State) : log (encode s) = s.events.toList.map event := by
+  simp [log, encode, ← List.map_reverse]
+
+-- A left inverse used only on the image of event.
+private def normalize (e : Lift.event) : Event :=
+  ⟨match e.kind with | .Load => .load | .Store => .store,
+   match e.tag with | .Buffer => .buffer | .Result => .result | _ => .scratch,
+   e.addr.toNat, e.width.toNat, e.value.toNat⟩
+
+private theorem recover (s : State) : (log (encode s)).map normalize = s.events.toList := by
+  have inv : normalize ∘ event = id := by
+    funext e
+    obtain ⟨k, tag, a, n, v⟩ := e
+    cases k <;> cases tag <;> rfl
+  simp [log_eq, inv]
+
+theorem encode_inj {s t : State} (h : encode s = encode t) : s = t := by
+  have events := congrArg (fun m => (log m).map normalize) h
+  simp only [recover] at events
+  have eq := h
+  simp only [encode, Lift.memory.mk.injEq, Int.ofNat_inj] at eq
+  have bytes := cells_inj _ _ eq.2.1 eq.2.2.1 eq.2.2.2.1
+  cases s; cases t
+  simp_all
+
+def patch (v n : Nat) : List Cell :=
+  (List.range n).map (fun i => some (v / 256 ^ i).toUInt8)
+
+def write (xs : Array Cell) (a n v : Nat) : Array Cell :=
+  (List.range n).foldl (fun t i =>
+    t.setIfInBounds (a + i) (some (v / 256 ^ i).toUInt8)) xs
+
+theorem write_window (xs : Array Cell) (a n v : Nat) (pre old post : List Cell)
+    (hp : pre.length = a) (ho : old.length = n) (h : xs.toList = pre ++ old ++ post) :
+    (write xs a n v).toList = pre ++ patch v n ++ post := by
+  induction n generalizing old post with
+  | zero =>
+    have : old = [] := by simpa using ho
+    simp [write, patch, h, this]
+  | succ n ih =>
+    have ne : old ≠ [] := by intro e; simp [e] at ho
+    have eq := List.dropLast_concat_getLast ne
+    rw [← eq, List.append_assoc] at h
+    have first := ih old.dropLast (old.getLast ne :: post) (by simp [ho]) (by simpa using h)
+    simp only [write, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil,
+      Array.toList_setIfInBounds]
+    change (write xs a n v).toList.set (a + n) _ = _
+    rw [first, List.set_append]
+    simp [hp, patch, List.range_succ]
+
+theorem window (xs : List Cell) (a n : Nat) (h : a + n ≤ xs.length) :
+    ∃ pre old post, pre.length = a ∧ old.length = n ∧ xs = pre ++ old ++ post :=
+  ⟨xs.take a, (xs.drop a).take n, (xs.drop a).drop n,
+    by simp; omega, by simp; omega, by rw [List.append_assoc, List.take_append_drop, List.take_append_drop]⟩
+
+end ShortSail

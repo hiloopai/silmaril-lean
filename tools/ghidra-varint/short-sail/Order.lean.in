@@ -1,0 +1,56 @@
+import Programs
+
+namespace ShortSail
+
+open Silmaril.Machine.Ghidra.Varint
+open Monotonicity
+open CodecOracle (Scoped ShortProgram)
+
+abbrev generated := runs machine
+
+/-- The same input is used on both sides of each behavior inclusion. -/
+theorem order {d : Domain} (scope : ∀ s l, d s l → l = CodecOracle.layout ∧ Scoped p s ∧ Scoped q s) :
+    RefinesOn d (generated p) (generated q) ↔
+      RefinesOn d (runs CodecOracle.oracle p) (runs CodecOracle.oracle q) := by
+  constructor
+  · intro h s l hd y ran
+    obtain ⟨rfl, hp, hq⟩ := scope s l hd
+    exact (oracle_iff hq y).mp (h _ _ hd y ((oracle_iff hp y).mpr ran))
+  · intro h s l hd y ran
+    obtain ⟨rfl, hp, hq⟩ := scope s l hd
+    exact (oracle_iff hq y).mpr (h _ _ hd y ((oracle_iff hp y).mp ran))
+
+theorem pcode_order {d : Domain}
+    (scope : ∀ s l, d s l → l = CodecOracle.layout ∧ Scoped p s ∧ Scoped q s) :
+    RefinesOn d (generated p) (generated q) ↔ RefinesOn d (translated p) (translated q) :=
+  (order scope).trans (CodecOracle.order scope)
+
+theorem ready_order (hp : ShortProgram p) (hq : ShortProgram q) :
+    RefinesOn CodecOracle.ready (generated p) (generated q) ↔
+      RefinesOn CodecOracle.ready (runs CodecOracle.oracle p) (runs CodecOracle.oracle q) :=
+  order (fun _ _ h => ⟨h.1, CodecOracle.ready_scoped hp ⟨rfl, h.2⟩,
+    CodecOracle.ready_scoped hq ⟨rfl, h.2⟩⟩)
+
+theorem choice_mono (hp : RefinesOn d (generated p) (generated p'))
+    (hq : RefinesOn d (generated q) (generated q')) :
+    RefinesOn d (generated (.choice p q)) (generated (.choice p' q')) :=
+  fun s l hd y h => h.imp (hp s l hd y) (hq s l hd y)
+
+theorem sequence_mono (hp : RefinesOn d (generated p) (generated p'))
+    (hq : RefinesOn post (generated q) (generated q'))
+    (reach : ∀ s l, d s l → ∀ ns t, generated p s l (.ok (ns, t)) → post t l) :
+    RefinesOn d (generated (.seq p q)) (generated (.seq p' q')) :=
+  Monotonicity.sequence_mono hp hq reach
+
+/-- On an inhabited common domain an extra alternative strictly adds behavior. -/
+theorem strict_pair :
+    let a := generated (CodecOracle.pair 128)
+    let b := generated (.choice (CodecOracle.pair 128) (CodecOracle.pair 129))
+    RefinesOn CodecOracle.ready a b ∧ ¬ RefinesOn CodecOracle.ready b a := by
+  have hp : ShortProgram (CodecOracle.pair 128) := ⟨by unfold ShortProgram; decide, trivial⟩
+  have hq : ShortProgram (.choice (CodecOracle.pair 128) (CodecOracle.pair 129)) :=
+    ⟨hp, ⟨by unfold ShortProgram; decide, trivial⟩⟩
+  exact ⟨(ready_order hp hq).mpr CodecOracle.strict_pair.1,
+    fun rev => CodecOracle.strict_pair.2 ((ready_order hq hp).mp rev)⟩
+
+end ShortSail

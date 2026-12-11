@@ -1,0 +1,18 @@
+name = "ghidra-varint-codec-backends"
+defaultTargets = ["CodecBackends"]
+
+[leanOptions]
+autoImplicit = false
+
+[[lean_lib]]
+name = "CodecBackends"
+srcDir = "../../../.."
+roots = ["Silmaril.Machine.Ghidra.Backends.Codec"]
+globs = [
+  "Silmaril.Machine.Ghidra.Backends.CFG",
+  "Silmaril.Machine.Ghidra.Backends.Codec.+", "Silmaril.Proofs.Machine.Ghidra.Backends.Codec.+",
+  "Silmaril.Machine.Ghidra.Varint.+", "Silmaril.Proofs.Machine.Ghidra.Varint.+",
+  "Silmaril.SSA.Sail.Defs", "Silmaril.SSA.Isotope.Types.Defs",
+  "Silmaril.SSA.Isotope.LambdaSSA.Defs", "Silmaril.SSA.Isotope.LambdaSSA.Typing.Defs",
+  "Silmaril.Prelude.DeBruijn", "Silmaril.Prelude.DeBruijnTyped",
+]
