@@ -287,6 +287,15 @@ lemma migration_collections:
   by (simp_all add: legacy_at_def legacy_choose_def legacy_size_def legacy_elements_def
     distinct_card[symmetric])
 
+lemma migration_lfp:
+  "legacy_lfp s f = s"
+  unfolding legacy_lfp_def unbounded_lfp_def
+  by (subst while_unfold) simp
+
+lemma migration_not_prefixed:
+  "\<not> {True} \<subseteq> legacy_lfp {} (\<lambda>_. {True})"
+  by (simp add: migration_lfp)
+
 lemma migration_map:
   "legacy_all P m \<longleftrightarrow> (\<forall>k v. m k = Some v \<longrightarrow> P k v)"
   "legacy_exist x y P m \<longleftrightarrow> (\<exists>k v. m k = Some v \<and> P k v)"
@@ -314,7 +323,7 @@ ML \<open>
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
     quote_bytes display_list list_display_collision display_set display_relation display_instances
     ranked_reduction finite_order_reduction trans_triangle pruned_triangle display_triangle migration_option migration_list
-    migration_collections migration_map migration_map_agreement migration_empty_map}
+    migration_collections migration_lfp migration_not_prefixed migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"
 \<close>

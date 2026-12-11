@@ -205,6 +205,23 @@ takes a name supply. The observation specifications are never installed
 over the source definitions. These proofs concern the two specified
 links. The following replay exercises the combined Standard policy.
 
+### Pairs with different element types
+
+[`Strings.PairDisplay.linked_ok`][pairlink] certifies a continuation
+of the same List and String imports with the original pair formatter
+and Show instances for pairs, strings and Booleans. Two clients
+ask for `show` at `string * bool` and `bool * string`.
+
+[`display_eq`][pairs] gives the exact punctuation and both calls to
+the formatters at every assignment of the two element types.
+`stringBool_eq` and `boolString_eq` identify the two linked clients.
+Their realization theorems supply [typed observations][obs].
+Both displays are injective and their ranges are disjoint. The
+Boolean suffix or prefix determines the Boolean value. Cancelling
+the fixed bytes then recovers the whole string. The byte after the
+opening parenthesis distinguishes the orders. These results allow
+arbitrary bytes in the string, even quotes and punctuation.
+
 ### Lists and the boundary between two strings
 
 [`Strings.ListDisplay.linked_ok`][displaylink] continues the
@@ -332,6 +349,43 @@ hold at every common type substitution in the induced models.
 The HOL4 translation takes a vocabulary. The prover runs below
 separately check the printer's choice of argument order.
 
+### Set iteration in Transform
+
+[Transform.Iteration.linked_ok][itdefs] continues the
+[mathematical iteration link][itsource] with the original
+[Set.lfp signature and body][legacyset]. The facade re-exports
+Basic_classes, Set and Set_extra. [`swapped` and `imported`][itthms]
+identify the result with `Set_extra.leastFixedPointUnbounded f x` for
+every element type, dictionary, seed `x` and update `f`. As with
+the fold, `targets` gives both typed equations for every common
+substitution and HOL4 vocabulary.
+
+`trace` gives the result of any finite run. On divergence, `outside`
+identifies the model's result with the designated point at the set
+type. The [iteration guide][iteration] gives the order and termination
+hypotheses for leastness. Monotonicity is unnecessary for the alias
+equation.
+
+The printed backends **disagree** even for Booleans. Start from the
+empty set and use the constant function returning `{True}`.
+
+- HOL4's `migration_lfp_step` proves the recursive equation on every
+  finite element type. A failed inclusion test strictly decreases the
+  size of the complement when the two sets are united. This discharges
+  both hypotheses of the generated recursion theorem.
+  `migration_lfp_result` proves that the result contains the seed
+  and passes the inclusion test. `migration_lfp_agreement` proves
+  that it equals the seed exactly when `f seed` is already a subset
+  of the seed. The Boolean example returns `{True}`.
+- Isabelle's `migration_lfp` proves that the generated client always
+  returns its seed. [The printed loop][isalfp] starts by testing whether
+  the seed is a proper subset of itself. In the example the result is
+  empty and fails the inclusion test.
+
+For any seed in the source termination domain, `returns_seed_iff`
+characterizes agreement with this Isabelle result exactly by the
+initial test `f x subset x`.
+
 ## Verification
 
 ```sh
@@ -341,6 +395,7 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.DecimalDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
 +Silmaril.Logic.Lem.Library.Strings.ListDisplay.Thms \
++Silmaril.Logic.Lem.Library.Strings.PairDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Offset.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
@@ -348,15 +403,19 @@ make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Source.Display \
 +Silmaril.Logic.Lem.Library.Strings.Tests \
 +Silmaril.Logic.Lem.Library.Transform.Fold.Thms \
++Silmaril.Logic.Lem.Library.Transform.Iteration.Thms \
 +Silmaril.Logic.Lem.Library.Transform.Options.Thms \
 +Silmaril.Logic.Lem.Library.Transform.Thms \
 +Silmaril.Logic.Lem.Recursion.Ranked.Tests \
 +Silmaril.Logic.Lem.Standard.Tests"
 python3 -B tests/lem/library/strings/verify.py /path/to/lem standard
+python3 -B tests/lem/library/strings/verify.py /path/to/lem standard --full-list
 ```
 
-The [regressions][tests] continue a linked source chain, run Show with
-embedded quote, zero and high bytes, distinguish a live Isabelle body
+The [regressions][tests] continue a linked source chain and check
+unannotated pair displays with the Boolean and string arguments
+in both orders. They run Show with embedded quote, zero and high
+bytes, distinguish a live Isabelle body
 from the HOL4 decimal external, and reject swapped or mistyped printers.
 The [replay][replay] checks the hashes of the pinned library files.
 It attempts all five original import closures and reports the first
@@ -384,21 +443,40 @@ inspect the first failure for each root and target, run
 
 The string test's `standard` command runs a [second link][full] with the
 [certified mathematical profile][fullmodel] and sliced imports.
-It keeps **all** of String, String_extra and Show on both targets.
-It also retains the full Basic_classes, Bool, Function, Maybe and
-Tuple files. The Num, List and List_extra ranges include the original
-equality and ordering instances, the index and replication recursions
-and the partial lookup. Both targets check all four Show_extra numeric
-instances and the migration client. The test also requires the
-original relation operations for transitivity, transitive closure
-and edge pruning, including their dependencies and selected printers.
+It keeps **all** of String, String_extra, Show and Show_extra on both
+targets. It also retains the full Basic_classes, Bool, Function, Maybe
+and Tuple files. The Num, List and List_extra ranges include the
+original equality and ordering instances, index, replication and
+partial lookup. It checks all five Show_extra instances, including
+clients for sets of Booleans and relations on Booleans.
 
-A separate probe then tries the **whole** [Show_extra file][showextra].
-It requires both unannotated formatters on success. A diagnostic
-in Show_extra is reported with its original location. In particular,
-line 22 requires inference of the set element type and its
-`SetType` constraint. An import failure fails the test. The native
-runs below cover the entire Show_extra file and its dependencies.
+The test requires both inferred formatter signatures and their
+dictionary arguments. For `stringFromSet` the argument formatter
+takes an element and the constraint is SetType. For
+`stringFromRelation` it takes a pair of elements of the same type.
+The constraints are Eq followed by SetType on **the element type**.
+The native runner compares both signatures with Lem's `-print_env`.
+The [class guide][classes] explains why the inferred order differs
+from the explicit order at `Relation.transitiveClosure`.
+
+With `--full-list`, Num, List, List_extra and Sorting are intact.
+This gives String, String_extra and Show their complete original
+imports. The ordinary mathematical profile rejects the unguarded
+[`List_extra.unfoldr`][unfoldr] equation, which has no finite-list
+solution for a producer that repeats its state forever. This mode
+adds the [opt-in checked rule][unfoldadapter] to the Standard plan,
+using the [trace semantics][unfolddomain] and the empty list off
+the termination domain. The driver stores the certified table
+without evaluating it.
+
+The larger mode passes all of Transform except [line 213][find]
+and requires the 14 Set, 7 Pmap and 21 remaining List aliases.
+Its import facade also re-exports the selected Map_extra and
+Set_helpers declarations and Sorting. The Set, Set_helpers,
+Set_extra, Map, Map_extra and Relation dependencies used by
+these tests remain sliced. Coverage of a binding here means that
+it linked at its canonical name. The prover runs below separately
+check selected equations.
 
 The mathematical link checks the names, order and both byte offsets
 of all 28 String and 14 String_extra assertion expressions. It checks
@@ -494,12 +572,14 @@ facade adds the original Basic_classes, Set, Set_extra and Map.
 and checks that `Set.to_list` enumerates a finite set without
 duplicates and has length `Set.cardinal s`.
 
-The mathematical Standard test with sliced imports checks that Set.size, Set_extra.choose,
-Set_extra.toList, Map.lookup, Map.all and Map.any are present after linking the original import declarations.
-It also tries the same larger migration slice and reports diagnostics
-in Transform. The first is at [`cardinal = Set.size`][cardinal]
-(line 96 of the slice). This alias has no explicit specification
-carrying the `SetType` constraint. No specification is inserted.
+The shorter mathematical Standard test requires Set.size, Set_extra.choose,
+Set_extra.toList, Map.lookup, Map.all and Map.any after linking their
+original import declarations. It also checks the same migration slice
+as the native runs and requires all seven collection client exports.
+[`cardinal = Set.size`][cardinal] has no explicit specification.
+The class adapter infers the `SetType` constraint at the original
+binding. The test adds no signature and does not execute collection
+choice or quantification.
 
 [`Pmap.exist p m = any`][pmap] ignores **both** arguments and returns a
 function still expecting a predicate and a map. `migration_map`
@@ -594,3 +674,15 @@ dictionaries or implementation of the other migration aliases.
 [decimalproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/DecimalDisplay.lean
 [frominteger]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2137-L2147
 [linkedparser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Isabelle/Thms.lean
+[unfoldr]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L161-L168
+[unfolddomain]: lem-recursion.md#when-list_extraunfoldr-has-finite-outputs
+[pairlink]: ../../../Silmaril/Logic/Lem/Library/Strings/PairDisplay/Defs.lean
+[pairs]: ../../../Silmaril/Logic/Lem/Library/Strings/PairDisplay/Thms.lean
+[classes]: lem-classes.md
+[unfoldadapter]: lem-lists.md#opt-in-guarded-unfoldr
+[itdefs]: ../../../Silmaril/Logic/Lem/Library/Transform/Iteration/Defs.lean
+[itthms]: ../../../Silmaril/Logic/Lem/Library/Transform/Iteration/Thms.lean
+[itsource]: ../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Thms.lean
+[iteration]: lem-recursion.md#bounded-iteration-and-partial-tail-recursion
+[legacyset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L150-L151
+[isalfp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/isabelle-lib/LemExtraDefs.thy#L436-L438

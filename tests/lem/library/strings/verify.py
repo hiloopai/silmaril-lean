@@ -25,12 +25,29 @@ GENERATED = {
     "hol": "6805cc304f62b8edb9f0f9e5033067144f63d16d64c1828a7284212fbadf8814",
 }
 MIGRATION = {
-    "isa": "955841ac0be478eab569608c882c31e50a28bc095528d538f668ea63a694d64a",
-    "hol": "9180391fedf1bb3dd1c161d993bf42b80ec8dd4f94ed211150ccfde95c21738a",
+    "isa": "cbebfee0ebaec5e5d256c2cae398b85e97fff11873cbc07a1e68185efc0e8df8",
+    "hol": "770a6176fb554969e0eb10c3dcaf722aa23df7b6a022009bc42f1bcaacd14f9e",
 }
 
 
+def check_formatters(printed):
+    """Compare both inferred signatures with the ones required by Logical.lean."""
+    match = re.search(r"^module Show_extra = struct\n(.*?)^end$", printed, re.M | re.S)
+    if not match:
+        raise SystemExit("missing Show_extra in the compiler environment")
+    for name, scheme in [
+        ("stringFromSet", "forall 'a. (Basic_classes.SetType 'a) => ('a -> string) -> (set 'a) -> string"),
+        ("stringFromRelation", "forall 'a. (Basic_classes.Eq 'a) (Basic_classes.SetType 'a) => "
+                               "(('a * 'a) -> string) -> (set ('a * 'a)) -> string"),
+    ]:
+        values = re.findall(rf"^  val {name} : (.*(?:\n    .*)*)", match[1], re.M)
+        if [" ".join(v.split()) for v in values] != [scheme]:
+            raise SystemExit(f"unexpected compiler signature of Show_extra.{name}")
+
+
 def generate(src, dest, target):
+    from standard import migration as migration_sources, usable_migration
+
     lib = src / "library"
     flags = ["-hol", "-hol_remove_matches"] if target == "hol" else ["-isa"]
     env = dict(os.environ, LEMLIB=str(lib))
@@ -43,12 +60,14 @@ def generate(src, dest, target):
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
     cut = dest / "migration"
     cut.mkdir()
-    (cut / "transform.lem").write_bytes(b"".join(lines[:212] + lines[213:]))
+    (cut / "transform.lem").write_bytes(b"".join(usable_migration(lines)))
     subprocess.run([src / "bin/lem", *flags, "-wl", "ign", "transform.lem"],
                    cwd=cut, env=env, check=True)
     print("Pinned Lem rejects transform.lem:213 (unbound find_non_pure). Both remaining blocks accepted.")
-    subprocess.run([*cmd, "-wl_auto_import", "err", "-wl_rename", "err", "-auxiliary_level",
-                    "auto", *(n + ".lem" for n in MODULES)], cwd=lib, env=env, check=True)
+    printed = subprocess.check_output([*cmd, "-wl_auto_import", "err", "-wl_rename", "err",
+                                       "-auxiliary_level", "auto", "-print_env",
+                                       *(n + ".lem" for n in MODULES)], cwd=lib, env=env, text=True)
+    check_formatters(printed)
     labels = {}
     for n, count in [("string", 28), ("string_extra", 14)]:
         labels[n] = re.findall(r"^assert\s+(\w+)\s*:", (lib / (n + ".lem")).read_text(), re.M)
@@ -68,7 +87,6 @@ def generate(src, dest, target):
     # files local selects the very same theory names as the run above.
     # Generating everything together changes Lem's match compilation in
     # several unrelated theories because Transform adds option patterns.
-    from standard import migration as migration_sources
     fixture = dest / "client"
     fixture.mkdir()
     for n in MODULES + ["map"]:
@@ -148,7 +166,11 @@ def main():
     parser.add_argument("lem", type=Path, help="pinned Lem tree with bin/lem built for prover tests")
     parser.add_argument("target", choices=("standard", "isa", "hol"))
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
+    parser.add_argument("--full-list", action="store_true",
+                        help="Standard only. Keep Num, List, List_extra and Sorting with guarded unfoldr.")
     args = parser.parse_args()
+    if args.full_list and args.target != "standard":
+        parser.error("--full-list requires the standard selection")
     src = args.lem.resolve()
     check_bundle(sorted((src / "library").glob("*.lem")), SOURCES)
     with tempfile.TemporaryDirectory() as tmp:
@@ -156,7 +178,7 @@ def main():
         dest.mkdir()
         if args.target == "standard":
             from standard import verify
-            verify(src / "library", dest)
+            verify(src / "library", dest, args.full_list)
             return
         labels = generate(src, dest, args.target)
         if args.target == "isa":

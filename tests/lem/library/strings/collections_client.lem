@@ -11,3 +11,5 @@ val legacy_size : forall 'a. SetType 'a => set 'a -> nat
 let legacy_size s = Transform.Set.cardinal s
 val legacy_at : forall 'a. list 'a -> nat -> 'a
 let legacy_at xs n = Transform.List.nth xs n
+val legacy_lfp : forall 'a. SetType 'a => set 'a -> (set 'a -> set 'a) -> set 'a
+let legacy_lfp s f = Transform.Set.lfp s f

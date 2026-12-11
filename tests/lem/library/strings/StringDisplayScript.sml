@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client collections_client finite_map
+  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client collections_client finite_map lem_set_extra prim_rec
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -283,6 +283,66 @@ Proof
   simp [legacy_at_def, legacy_choose_def, legacy_elements_def, legacy_size_def, SET_TO_LIST_INV, SET_TO_LIST_CARD, CHOICE_DEF]
 QED
 
+Theorem migration_lfp:
+  !s f. legacy_lfp s f = lem_set_extra$leastFixedPointUnbounded f s
+Proof
+  simp [legacy_lfp_def]
+QED
+
+(* Discharge the two generated termination hypotheses on finite element types. *)
+Theorem complement_decreases[local]:
+  FINITE (UNIV : 'a set) ==> !s t : 'a set.
+    ~(t SUBSET s) ==> CARD (UNIV DIFF (t UNION s)) < CARD (UNIV DIFF s)
+Proof
+  rpt strip_tac >>
+  ‘(UNIV DIFF (t UNION s)) PSUBSET (UNIV DIFF s)’ by
+    (fs [PSUBSET_DEF, SUBSET_DEF, EXTENSION] >> metis_tac []) >>
+  metis_tac [FINITE_DIFF, CARD_PSUBSET]
+QED
+
+val closed_step =
+  Q.INST [‘R’ |-> ‘measure (λp. CARD (UNIV DIFF SND p))’]
+    (DISCH_ALL lem_set_extraTheory.leastFixedPointUnbounded_def)
+
+Theorem migration_lfp_step:
+  FINITE (UNIV : 'a set) ==> !s:'a set. !f.
+    legacy_lfp s f = if f s SUBSET s then s else legacy_lfp (f s UNION s) f
+Proof
+  strip_tac >> rewrite_tac [legacy_lfp_def] >>
+  match_mp_tac (SIMP_RULE (srw_ss()) [prim_recTheory.WF_measure, LET_THM] closed_step) >>
+  rw [measure_def, relationTheory.inv_image_def] >>
+  metis_tac [complement_decreases]
+QED
+
+val bool_step = MATCH_MP migration_lfp_step (prove (``FINITE (UNIV : bool set)``, simp [UNIV_BOOL]))
+
+Theorem migration_lfp_bool:
+  legacy_lfp {} (λ_. {T}) = {T}
+Proof
+  once_rewrite_tac [bool_step] >> simp [] >>
+  once_rewrite_tac [bool_step] >> simp []
+QED
+
+Theorem migration_lfp_result:
+  FINITE (UNIV : 'a set) ==> !s:'a set. !f.
+    s SUBSET legacy_lfp s f /\ f (legacy_lfp s f) SUBSET legacy_lfp s f
+Proof
+  strip_tac >> gen_tac >> completeInduct_on ‘CARD (UNIV DIFF s)’ >>
+  rpt gen_tac >> strip_tac >> gen_tac >>
+  Cases_on ‘f s SUBSET s’ >-
+    (‘legacy_lfp s f = s’ by metis_tac [migration_lfp_step] >> simp []) >>
+  ‘legacy_lfp s f = legacy_lfp (f s UNION s) f’ by metis_tac [migration_lfp_step] >>
+  ‘s SUBSET (f s UNION s)’ by simp [SUBSET_DEF] >>
+  metis_tac [complement_decreases, SUBSET_TRANS]
+QED
+
+Theorem migration_lfp_agreement:
+  FINITE (UNIV : 'a set) ==> !s:'a set. !f.
+    (legacy_lfp s f = s <=> f s SUBSET s)
+Proof
+  metis_tac [migration_lfp_result, migration_lfp_step]
+QED
+
 Theorem migration_map:
   (!p m. legacy_all p m <=> (!k v. FLOOKUP m k = SOME v ==> p k v)) /\
   (!x y p m. legacy_exist x y p m <=> (?k v. FLOOKUP m k = SOME v /\ p k v))
@@ -319,4 +379,5 @@ val _ = List.app (fn th =>
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
    quote_bytes, display_list, list_display_collision, display_set, display_relation, display_instances,
    ranked_reduction, finite_order_reduction, pruned_triangle, display_triangle, migration_option, migration_list,
-   migration_collections, migration_map, migration_map_agreement, migration_empty_map]
+   migration_collections, migration_lfp, migration_lfp_step, migration_lfp_bool, migration_lfp_result,
+   migration_lfp_agreement, migration_map, migration_map_agreement, migration_empty_map]

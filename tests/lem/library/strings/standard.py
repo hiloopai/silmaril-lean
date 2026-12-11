@@ -10,21 +10,32 @@ HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
 
 
-def migration(lib, collections=False):
+def usable_migration(lines):
+    """Both original blocks around line 213, which refers to unbound find_non_pure."""
+    return lines[:212] + lines[213:]
+
+
+def migration(lib, collections=False, full_list=False):
     """Use the same source blocks in the native and Standard replays."""
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
-    block = lines[:92]
     facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
               "include import List Maybe Num List_extra\n")
     clients = ["migration_client.lem"]
-    if collections:
+    if collections or full_list:
         facade += "include import Basic_classes Map Set Set_extra\n"
-        block += [lines[i - 1] for i in (131, 132, 133, 138, 146, 147, 172, 174, 176, 177, 187, 188, 192)]
         clients.append("collections_client.lem")
-    block += lines[197:203] + [lines[208]]
-    if collections:
-        block.append(lines[227])
-    block += [lines[i - 1] for i in (229, 257)]
+    if full_list:
+        facade += "include import Sorting Map_extra Set_helpers\n"
+        block = usable_migration(lines)
+    else:
+        block = lines[:92]
+        if collections:
+            sites = (131, 132, 133, 138, 146, 147, 150, 151, 172, 174, 176, 177, 187, 188, 192)
+            block += [lines[i - 1] for i in sites]
+        block += lines[197:203] + [lines[208]]
+        if collections:
+            block.append(lines[227])
+        block += [lines[i - 1] for i in (229, 257)]
     return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + [
         (name, (HERE / name).read_text()) for name in clients]
 
@@ -139,11 +150,12 @@ assert outer : legacy_project true legacy_absent"""
     yield "aliases", trans + [("probe.lem", client)], [], []
 
 
-def verify(lib, dest):
+def verify(lib, dest, full_list=False):
     rows = list(fixtures(lib))
     cases = dest / "cases.json"
     cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs"], check=True)
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
+                    "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter"], check=True)
     log = subprocess.check_output(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                                    "--run", HERE / "Standard.lean", cases], text=True)
     for row, result in zip(rows, map(json.loads, log.splitlines()), strict=True):
@@ -174,7 +186,7 @@ def verify(lib, dest):
     # Use the mathematical profile without installing executable stand-ins
     # for predicate quantification or the collection operations.
     client = dest / "migration.json"
-    client.write_text(json.dumps([migration(lib), migration(lib, collections=True)]))
+    client.write_text(json.dumps(migration(lib, collections=True, full_list=full_list)))
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
     search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
     env = dict(os.environ, LEAN_PATH=search)
@@ -182,5 +194,6 @@ def verify(lib, dest):
         out = (dest / src).with_suffix(".olean")
         out.parent.mkdir(parents=True)
         subprocess.run([*run, "-o", out, src], env=env, check=True)
-    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
+    mode = ["--full-list"] if full_list else []
+    subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", *mode, lib, client],
                    env=env, check=True)
