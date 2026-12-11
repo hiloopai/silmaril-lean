@@ -21,7 +21,7 @@ def Coverage.headFor (id : G.ConstructorId) : letI := observations T; Pattern.He
       let b := {header := H, group := G, law := h, index := id.1, tag := id.2,
                 sizes := inst.sizes, args := inst.args : Focus D n}
       if ok : Tracks h id.1 T then
-        return inst.eq ▸ focused T b ok f
+        return inst.subst_eq ▸ focused T b ok f
       else none }
 
 def Coverage.fieldFor (id : G.FieldId) (t : Ty n) :
@@ -40,7 +40,7 @@ def Coverage.fieldFor (id : G.FieldId) (t : Ty n) :
         field.select u := b.get f u id.slot
         field.law _ _ _ := rfl
         field.route? := some route }
-      return inst.eq ▸ m
+      return inst.subst_eq ▸ m
     else none
 
 def Coverage.head {law : G.Realizes D} (ops : Pattern.Includes M law.model)

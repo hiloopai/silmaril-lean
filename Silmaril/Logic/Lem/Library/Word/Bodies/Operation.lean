@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Padding
-public import Silmaril.Logic.Lem.Library.Word.Bodies.Write
+public import Silmaril.Logic.Lem.Library.Word.Bodies.Arithmetic
 public import Silmaril.Logic.Lem.Library.Word.Bodies.View
 public import Silmaril.Logic.Lem.Library.Word.SequenceOps
 
@@ -14,13 +14,15 @@ open Core Elaboration
 inductive Operation where
   | fromList | clean | invert | shift | resize
   | readList | writeList | read | write
-  | listBits | left | right
+  | listBits | left | right | unaryOp | binaryOp
   deriving DecidableEq
 
 namespace Operation
 variable {base} (s : Representation.Shapes (Scalar.types base)) (t : Surface.Target)
 
 def name : Operation → String
+  | .unaryOp => "bitSeqArithUnaryOp"
+  | .binaryOp => "bitSeqArithBinOp"
   | .fromList => "bitSeqFromBoolList"
   | .listBits => "boolListFrombitSeq"
   | .left => "bitSeqShiftLeft"
@@ -35,6 +37,8 @@ def name : Operation → String
   | .write => "bitSeqFromInteger"
 
 def ty : Operation → Ty 0
+  | .unaryOp => unaryTy
+  | .binaryOp => binaryTy
   | .fromList => bits.arr (opt seq)
   | .clean | .invert => seq.arr seq
   | .listBits => .arr .nat (seq.arr bits)
@@ -46,6 +50,8 @@ def ty : Operation → Ty 0
   | .write => (opt .nat).arr (int.arr seq)
 
 def inputs : Operation → List Surface.File
+  | .unaryOp => Text.bitSeqArithUnaryOp.val
+  | .binaryOp => Text.bitSeqArithBinOp.val
   | .fromList => Text.bitSeqFromBoolList.val
   | .listBits => Text.padSignature.val ++ Text.boolListFrombitSeq.val
   | .left => Text.bitSeqShiftLeft.val
@@ -80,6 +86,8 @@ theorem declared_eq (d : Operation) : d.declared = some (plain d.ty) := by
   apply matched; cases d <;> lem_rfl
 
 def parent : Operation → Site s t
+  | .unaryOp => arithmeticSite s t
+  | .binaryOp => withMax s t
   | .listBits => withPad s t
   | .left | .right => padSite s t
   | .shift | .resize => Compiled.withCleanBitSeq s t
@@ -91,6 +99,8 @@ def parent : Operation → Site s t
 
 def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
   match d with
+  | .unaryOp => unaryBody s t
+  | .binaryOp => binaryBody s t
   | .listBits => toListBody s t
   | .left => shlBody s t
   | .right => shrBody s t
@@ -105,6 +115,8 @@ def term (d : Operation) : Body (d.parent s t).world.frag ⟨0,d.ty⟩ :=
   | .write => writeSeqBody s t
 
 abbrev Native : Operation → Type
+  | .unaryOp => (Int → Int) → BitSeq → BitSeq
+  | .binaryOp => (Int → Int → Int) → BitSeq → BitSeq → BitSeq
   | .fromList => List Bool → Option BitSeq
   | .clean | .invert => BitSeq → BitSeq
   | .listBits => Nat → BitSeq → List Bool
@@ -118,6 +130,8 @@ abbrev Native : Operation → Type
 /-- Read and write functions on any allocation via the constructor bijections. -/
 def view (d : Operation) : d.Native ≃ Den base d.ty :=
   match d with
+  | .unaryOp => (Equiv.refl _).arrowCongr ((iso s).arrowCongr (iso s))
+  | .binaryOp => (Equiv.refl _).arrowCongr ((iso s).arrowCongr ((iso s).arrowCongr (iso s)))
   | .fromList => (Equiv.refl (List Bool)).arrowCongr (((iso s).optionCongr).trans (option s seq))
   | .clean | .invert => (iso s).arrowCongr (iso s)
   | .listBits => (Equiv.refl Nat).arrowCongr ((iso s).arrowCongr (Equiv.refl (List Bool)))
@@ -129,6 +143,8 @@ def view (d : Operation) : d.Native ≃ Den base d.ty :=
 
 def algorithm (d : Operation) : d.Native :=
   match d with
+  | .unaryOp => BitSeq.unary
+  | .binaryOp => BitSeq.binary
   | .fromList => BitSeq.fromBoolList
   | .clean => BitSeq.clean
   | .invert => BitSeq.complement
@@ -144,6 +160,8 @@ def algorithm (d : Operation) : d.Native :=
 
 def reference (d : Operation) : Den base d.ty :=
   match d with
+  | .unaryOp => fun f x => iso s (BitSeq.unary f ((iso s).symm x))
+  | .binaryOp => fun f x y => iso s (BitSeq.binary f ((iso s).symm x) ((iso s).symm y))
   | .fromList => fun xs => option s seq ((BitSeq.fromBoolList xs).map (iso s))
   | .clean => fun x => iso s ((iso s).symm x).clean
   | .invert => fun x => iso s ((iso s).symm x).complement

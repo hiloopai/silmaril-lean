@@ -1,0 +1,20 @@
+open import Bool Basic_classes
+import Either Maybe Function
+let lt x = match x with LT -> true | _ -> false end
+let eq x = match x with EQ -> true | _ -> false end
+let gt x = match x with GT -> true | _ -> false end
+let yes (b : bool) = true
+let no (b : bool) = false
+let compareAt (f : bool -> bool) (g : bool -> bool) = boolCompare (f false) (g false)
+assert absent : eq (Maybe.maybeCompare compareAt Maybe.Nothing Maybe.Nothing)
+assert first : lt (Maybe.maybeCompare compareAt Maybe.Nothing (Maybe.Just no))
+assert last : gt (Maybe.maybeCompare compareAt (Maybe.Just yes) Maybe.Nothing)
+assert payload : lt (Maybe.maybeCompare compareAt (Maybe.Just no) (Maybe.Just yes))
+assert coarse : eq (Maybe.maybeCompare compareAt (Maybe.Just Function.id) (Maybe.Just no))
+assert distinguish : not (Function.id true <-> no true)
+assert left : gt (Either.either_setElemCompare compareAt boolCompare (Either.Left yes) (Either.Left no))
+assert right : lt (Either.either_setElemCompare compareAt boolCompare (Either.Right false) (Either.Right true))
+assert before : lt (Either.either_setElemCompare compareAt boolCompare (Either.Left yes) (Either.Right false))
+assert after : gt (Either.either_setElemCompare compareAt boolCompare (Either.Right false) (Either.Left yes))
+assert nested : lt (Either.either_setElemCompare (Maybe.maybeCompare compareAt) boolCompare
+  (Either.Left Maybe.Nothing) (Either.Left (Maybe.Just Function.id)))

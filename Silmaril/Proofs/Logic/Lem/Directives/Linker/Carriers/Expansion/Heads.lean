@@ -27,6 +27,6 @@ theorem unlisted (bs : List (Binding D heads)) (c : TypeCtor) (miss : ∀ b ∈ 
     type (table bs) (.named c ν args) = .named c ν (fun i => type (table bs) (args i)) := by
   have e := skip bs [] miss ν
   rw [List.append_nil] at e
-  simp only [type, e, table, Ty.subst]
+  simp only [type, e, table, Ty.subst, mappedArgs_eq]
 
 end Silmaril.Logic.Lem.Directives.Linker.Carriers.Expansion.Proofs

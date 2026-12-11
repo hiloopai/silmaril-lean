@@ -2,8 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode
 meta import Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode
-import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
-meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
+import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
+meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
 
 /-! Replay inputs for ordinary polymorphic lambda terms. For these
 instances, the kernel compares the complete translated terms and binder
@@ -146,9 +146,26 @@ private def pass0 (hol : Bool) : IO Goals :=
 private def pass2 (hol : Bool) : IO Goals :=
   passGoal hol (show 1 + 2 ≤ 4 by decide) ⟨rfl, fun _ _ _ => rfl⟩
 
+-- Avoid allocating any target constant. The correspondence check
+-- covers all widths, before the finite external samples are chosen.
+private def normConsumer (w : Nat) : Closed (endo (.arr (code elem w) elem)) :=
+  .lam (.lam (.app (.lam (.var 0)) (.app (.var 1) (.app (.app (mapVector elem w) (.lam (.var 0))) (.var 0)))))
+
+example {G : Lem.Core.Fragment} (D : Lem.Core.Hom Lem.Core.Data.fragment G)
+    (L : Lem.Core.Hom Lem.Core.Lists.fragment G) (w : Nat) :
+    (normConsumer w).map fromPure = normalize D L (.arr (Vector.vec elem w) elem) := rfl
+
+private def normalize0 (hol : Bool) : IO Goals := do
+  let t ← render hol (normConsumer 0) ⟨rfl, fun _ _ _ => rfl⟩
+  return [("normalize0", t ++ " g xs = g " ++ packed hol 0)]
+
+private def normalize2 (hol : Bool) : IO Goals := do
+  let t ← render hol (normConsumer 2) ⟨rfl, fun _ _ _ => rfl⟩
+  return [("normalize2", t ++ " (" ++ t ++ " g) xs = " ++ t ++ " g xs")]
+
 private def goals (hol : Bool) : IO Goals := do
   let cases := [singleCell, firstCell, middleCell, lastCell,
-    noInput, endpoint, full, interior, prepend0, prepend3, pass0, pass2]
+    noInput, endpoint, full, interior, prepend0, prepend3, pass0, pass2, normalize0, normalize2]
   return (← cases.mapM (fun c => c hol)).flatten
 
 public def main (argv : List String) : IO Unit := do

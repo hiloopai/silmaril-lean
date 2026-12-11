@@ -19,7 +19,7 @@ abbrev bitSequence : Ty 0 := (header []).self anchor (0 : Fin 1)
 
 def group (old : List TypeCtor) (mem : maybeHead ∈ old) : Group (header old) :=
   ⟨fun _ => .variant ["BitSeq"] fun _ => Layout.ofList
-    [.atom ⟨.named maybeHead (fun _ => .lit 0) (fun _ => .nat), mem, fun _ => trivial⟩,
+    [.atom ⟨.named maybeHead (Template.lengthArgs []) (fun _ => .nat), mem, fun _ => trivial⟩,
      .atom ⟨.bool, trivial⟩, .atom ⟨.list .bool, trivial⟩]⟩
 
 abbrev natEnv : TyEnv 1 := fun _ => ⟨Nat, 0⟩

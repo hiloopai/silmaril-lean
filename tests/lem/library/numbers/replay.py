@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+READERS = HERE.parents[1] / "emitted"
 MODULES = "bool basic_classes function maybe num tuple list string assert_extra num_extra".split()
 POWERS = ["gen_pow_aux", "rationalPowInteger", "realPowInteger"]
 COUNTS = {"num": 367, "num_extra": 2}
@@ -20,6 +21,10 @@ SOURCES = "d852dce4b15c101f1f24bfbdbe4a748ef0433ece1a66343cc53e6abeea52e69a"
 GENERATED = {
     "isa": "6131b5a814805408b221c7836c2bb60306b888878d283f96210f55b499526fb8",
     "hol": "8ab80c9cb82bf6dab3ca70dcef08687381b67dc98f4b5e756b6a52ad4efaa441",
+}
+READBACK = {
+    "isa": "3b817685f0126f22cbed94f3072ebf0fd7bcd0a1618a86083738e1aa73d3682a",
+    "hol": "283df716c44e3af3375517c4ff5b927c8fa48fe332ab74f9d6f34c93d0271e7f",
 }
 WORD_LIB = "39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b"
 
@@ -60,7 +65,7 @@ def generate(src, target, dest):
     return labels
 
 
-def hol(dest, labels):
+def hol(dest, labels, observe=False):
     # Port the dynamic flag call to the pinned HOL4 API.
     for n in MODULES:
         f = dest / ("lem_" + n + "Script.sml")
@@ -75,6 +80,11 @@ def hol(dest, labels):
         body = f.read_text().replace("open lemLib;", "open lemTheory;")
         start = 'val _ = new_theory "' + name + '"'
         proofs = (HERE / "Assertions.sml").read_text()
+        if observe:
+            reader = (READERS / "observe.sml").read_text()
+            reader = reader.replace('openOut "readback"', f'openOut "{n}.fields"')
+            # Reuse the checked assertion callback before exporting the original term.
+            proofs += "\n" + reader + (HERE / "Readback.sml").read_text()
         laws = ["Powers.sml", "Roots.sml"] if n == "num" else ["Decimal.sml"]
         proofs += "".join((HERE / law).read_text() for law in laws)
         f.write_text(body.replace(start, start + ";\n" + proofs))
@@ -106,7 +116,7 @@ def isa_method(match):
     return statement + method
 
 
-def isabelle(dest, labels, archive):
+def isabelle(dest, labels, archive, observe=False):
     if sha256(archive.read_bytes()).hexdigest() != WORD_LIB:
         raise SystemExit("expected the Word_Lib release for Isabelle2026")
     with tarfile.open(archive) as tf:
@@ -130,6 +140,11 @@ def isabelle(dest, labels, archive):
 \<close>
 end
 """ % " ".join(names)
+        if observe:
+            reader = (READERS / "Readback.ML").read_text()
+            reader = reader.replace('Path.basic "readback"', f'Path.basic "{n}.fields"')
+            export = (HERE / "Readback.ML").read_text()
+            audit = audit.replace(r"\<close>", reader + export + r"\<close>")
         f.write_text(body + audit)
     shutil.copy(HERE / "NumberLaws.thy", dest)
     (dest / "ROOT").write_text("""session Lem_Number_Assertions = HOL +
@@ -139,6 +154,30 @@ end
     subprocess.run(["isabelle", "build", "-d", dest.parent / "Word_Lib", "-d", dest,
                     "Lem_Number_Assertions"], check=True)
     print("Isabelle2026 proved 369 closed assertions without oracles.")
+
+
+def readback(dest, labels, target, out):
+    profile = "hol" if target == "hol" else "isabelle"
+    prefix = "lem_" if target == "hol" else "Lem_"
+    expected = []
+    rows = []
+    for module, names in labels.items():
+        for label in names:
+            if "int32" in label or "int64" in label:
+                continue
+            theory = prefix + module + "Auxiliary"
+            expected.append([profile, "claim", theory, label])
+            if target == "hol" and label in ("rational_test28", "rational_test29"):
+                expected.append([profile, "open", theory, label])
+        rows.extend((dest / (module + ".fields")).read_text().splitlines())
+    headers = [row.split()[:4] for row in rows]
+    if headers != expected or len(rows) != (235 if target == "hol" else 233):
+        raise SystemExit("unexpected numerical readback headers")
+    data = ("\n".join(rows) + "\n").encode()
+    if sha256(data).hexdigest() != READBACK[target]:
+        raise SystemExit("numerical kernel terms differ from the pinned readback")
+    out.write_bytes(data)
+    print(f"Read back {len(rows)} numerical terms from {profile}.")
 
 
 def lean(src, tmp, options, driver="Link.lean"):
@@ -168,7 +207,10 @@ def main():
     parser.add_argument("--powers", nargs="*", choices=POWERS,
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
+    parser.add_argument("--readback", type=Path, help="save native nonword kernel terms to this file")
     args = parser.parse_args()
+    if args.readback and args.target not in GENERATED:
+        parser.error("--readback requires hol or isa")
     if args.target == "agreement":
         if args.powers is not None or args.mode not in (None, "--full-imports"):
             parser.error("agreement accepts only the complete Num or --full-imports")
@@ -189,9 +231,11 @@ def main():
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
         if args.target == "hol":
-            hol(dest, labels)
+            hol(dest, labels, bool(args.readback))
         else:
-            isabelle(dest, labels, args.word_lib)
+            isabelle(dest, labels, args.word_lib, bool(args.readback))
+        if args.readback:
+            readback(dest, labels, args.target, args.readback)
 
 
 if __name__ == "__main__":

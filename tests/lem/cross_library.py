@@ -18,9 +18,37 @@ from cross_target import kernel_bool
 # Counts include dependencies. A schema is not a concrete assertion.
 EXPECTED = {
     "assert_extra": (0, 0), "basic_classes": (31, 0), "bool": (22, 0),
-    "debug": (0, 0), "function": (31, 0), "function_extra": (433, 5), "maybe": (54, 4),
-    "maybe_extra": (54, 4), "num": (398, 0), "set_helpers": (421, 4), "tuple": (38, 3),
+    "debug": (0, 0), "either": (587, 44), "function": (31, 0), "function_extra": (433, 5),
+    "list": (565, 44), "maybe": (54, 4), "maybe_extra": (54, 4),
+    "num": (398, 0), "num_extra": (595, 44), "set_helpers": (421, 4),
+    "show": (593, 44), "sorting": (580, 56), "string": (593, 44), "tuple": (38, 3),
 }
+
+AGREEMENT = {"bool", "basic_classes", "function", "maybe", "maybe_extra", "tuple"}
+
+
+def verify_agreement(row):
+    name = Path(row["sources"][0]).stem
+    if name not in AGREEMENT:
+        return
+    result = row.get("agreement")
+    if not result or "error" in result:
+        raise SystemExit(f"{name} lost comparison of its original claims and definitions: {result}")
+    claims = result["claims"]
+    if not claims or len(claims) != sum(EXPECTED[name]):
+        raise SystemExit(f"missing compound claims in {name}")
+    for key, passes in claims:
+        if passes not in (0, 1, 2):
+            raise SystemExit(f"{name} failed to align {key}")
+    # Replay the named source installation, even if there is a later inline override.
+    definitions = []
+    if name != "bool":
+        definitions = [[["Basic_classes", "pairGreater"], [339, 339]],
+                       [["Basic_classes", "pairGreaterEq"], [340, 340]]]
+    if name in {"maybe", "maybe_extra"}:
+        definitions.append([["Maybe", "maybeEqual"], [44, 44]])
+    if result["definitions"] != definitions:
+        raise SystemExit(f"unexpected final-instance replays in {name}: {result['definitions']}")
 
 
 def closures(work, src):
@@ -64,7 +92,8 @@ def closures(work, src):
 
 def replay(work, src, compiled=False, jobs=1):
     batches, rejected, emitted = closures(work, src)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests",
+        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests")
     env = driver_environment(work)
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
     if compiled:
@@ -88,15 +117,22 @@ def replay(work, src, compiled=False, jobs=1):
     results = [groups[i % jobs][i // jobs] for i in range(len(batches))]
     for r in results:
         root = r["sources"][0]
-        name = Path(root).stem
         r["rootSHA256"] = sha256((src / root).read_bytes()).hexdigest()
         if root in rejected:
             r["referenceError"] = rejected[root]
         else:
             r["emittedSHA256"] = emitted[root]
+    return results
+
+
+def verify(results):
+    # This is a regression condition for the pinned roots. General source
+    # batches can pass both individual links but fail the joint policy.
+    for r in results:
+        name = Path(r["sources"][0]).stem
+        if "comparisonError" in r:
+            raise SystemExit(f"{name} failed joint comparison: {r['comparisonError']}")
         if name in EXPECTED:
-            if "comparisonError" in r:
-                raise SystemExit(f"{name} failed joint comparison: {r['comparisonError']}")
             for t in ["hol", "isa"]:
                 if (r[t].get("closed"), r[t].get("open")) != EXPECTED[name]:
                     raise SystemExit(f"changed obligations in {name} on {t}: {r[t]}")
@@ -112,19 +148,21 @@ def replay(work, src, compiled=False, jobs=1):
                 powers = [["Num", "natPow"], ["Num", "intPow"]]
                 if r["rechecked"] != powers or r["powerImplementations"] != powers:
                     raise SystemExit("lost a power implementation or the signed recheck of its OCaml-only body")
-            chain = name in {"function", "function_extra", "maybe", "maybe_extra", "set_helpers"}
+            chain = "library/function.lem" in r["sources"]
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
+        verify_agreement(r)
     checked = sum("sameTypes" in r for r in results)
     linked = [r for r in results if "error" not in r["hol"] and "error" not in r["isa"]]
-    failed = [r for r in linked if "comparisonError" in r]
-    if checked + len(failed) != len(linked):
+    if checked != len(linked):
         raise SystemExit("incomplete comparison of individually accepted roots")
-    print(f"Lem {REV}: both backends emitted {len(emitted)}/{len(batches)} roots. "
+    emitted = sum("emittedSHA256" in r for r in results)
+    print(f"Lem {REV}: both backends emitted {emitted}/{len(results)} roots. "
           f"Both Standard links succeeded on {len(linked)}. Joint comparison passed on {checked}.")
-    for r in failed:
-        print(f"{r['sources'][0]} failed joint comparison: {r['comparisonError']}")
-    return results
+    aligned = {tuple(k) for r in results if r.get("agreement") for k, _ in r["agreement"]["claims"]}
+    if len(aligned) != 68:
+        raise SystemExit("changed count of aligned claim names")
+    print(f"Compound comparison aligned {len(aligned)} distinct names across {len(AGREEMENT)} whole batches.")
 
 
 if __name__ == "__main__":
@@ -147,5 +185,6 @@ if __name__ == "__main__":
         rows = replay(work, src, args.compiled, args.jobs)
         report = {"lem": REV, "silmaril": revision, "dirty": dirty, "roots": rows}
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        verify(rows)
         if args.kernel_bool:
             kernel_bool(work, src, mathematical=True)
