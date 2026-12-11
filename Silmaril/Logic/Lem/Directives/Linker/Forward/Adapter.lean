@@ -67,7 +67,8 @@ def implement (go : Classes.Adapter.CheckChildren w s.visible) (d : Surface.Decl
   | some (ps, q) =>
     if ok : w.lookup k = none ∧ w.familyAt k = none ∧ a.xs.length ≤ arity q.plain.body then
       (Classes.Adapter.expectedKey s.visible (some k) q.plain d.span).bind fun key =>
-      (Classes.Adapter.checkChild go info.context ps [] a.closed Fin.elim0 q.plain.body key).bind
+      let check := fun ps => representationKeys a.xs (go ps)
+      (Classes.Adapter.checkChild check info.context ps [] a.closed Fin.elim0 q.plain.body key).bind
         fun ⟨(b, c), hb, hc⟩ => do
       let add := Extension.add w k q.lower (abstractBody q b) ok.1
       let note := cls.note hr (.definition k q)

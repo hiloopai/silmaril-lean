@@ -44,6 +44,7 @@ CHECK_TARGETS += +Silmaril.Formats.Car.Thms +Silmaril.Formats.Dasl.Car.Thms
 CHECK_TARGETS += +Silmaril.Formats.Email.Eml.Audits
 CHECK_TARGETS += sqlite-whole-image-regression +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms
 CHECK_TARGETS += sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.Report.Thms
+CHECK_TARGETS += sqlar-lean +Silmaril.Cli.Spec.Sqlar.Thms +Silmaril.Formats.Sqlite.Sqlar.Thms
 CHECK_TARGETS += sqlite-result-csv-regression +Silmaril.Formats.Sqlite.ResultInterop.Csv.Checks
 CHECK_TARGETS += sqlite-result-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Parquet.Checks
 CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks
@@ -521,6 +522,7 @@ check-runtime-core:
 	$(if $(filter sqlite_file_format_compatibility,$(CHECK_TARGETS)),bash tests/formats/sqlite-tranche/run.sh)
 	$(if $(filter sqlite-whole-image-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-whole-image/check.py)
 	$(if $(filter sqlite-reports-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-reports/check.py)
+	$(if $(filter sqlar-lean,$(CHECK_TARGETS)),bash tests/formats/sqlar/reference.sh)
 	$(if $(filter sqlite-result-csv-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-csv-regression)
 	$(if $(filter sqlite-result-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-parquet-regression)
 	$(if $(filter sqlite-result-text-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-text-regression)

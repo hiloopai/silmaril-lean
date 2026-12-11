@@ -124,7 +124,7 @@ def propose (t : Surface.Target) (s : Scope) :
         if free : locked t s.visible p k = false then
           have atKey : Address s.visible .function p k := ok.2.2.1 ▸ addr
           let site := ValueSite.mk (l := l) ok.1 ok.2.1 atKey ok.2.2.2 free
-          let plan := TemplateAt.replacement (xs := []) (e := ⟨l, .backend (token o)⟩) ok.1 atKey rfl free
+          let plan := TemplateAt.replacement (xs := []) (e := ⟨l, .backend (token o)⟩) ok.1 atKey List.nodup_nil free
           return ⟨k, h.symm ▸ .val o l site (.template plan)⟩
         else reject l "duplicate ordering representation"
       else reject l s!"HOL {text} requires the Basic_classes.{name o} constructor"

@@ -38,7 +38,8 @@ def paramsOf (b : Surface.Binding Surface.Expr) : List Surface.Pattern :=
   | .function _ ps => ps
   | .value _ => []
 
-/-- Formal variable candidates cannot name constructors or repeat a binder. -/
+/-- An ordinary parameter pattern must bind a distinct variable. A
+representation declares names directly, so only distinctness applies there. -/
 def formalsOK (ns : Namespace) (ps : List Surface.Pattern) : Bool :=
   decide (distinct ps) && ps.all fun p =>
     (simple p).any fun (n, _) => (ns.constructorAt [n.val]).isNone
@@ -88,11 +89,11 @@ inductive TemplateAt (t : Surface.Target) (s : Scope) :
       TemplateAt t s (.directive (.termRep dst .function p [] (.operator fx text)))
         k none 0 ⟨p.root.span, .backend text⟩
   | replacement {dst p k xs e} : (t == dst) → Address s.visible .function p k →
-      formalsOK s.visible (xs.map variablePattern) → locked t s.visible p k = false →
+      distinct (xs.map variablePattern) → locked t s.visible p k = false →
       TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) k none
         xs.length (curry (xs.map variablePattern) e)
   | fromSpec {dst p x xs e sig} : (t == dst) → Address s.visible .function p (s.key x) →
-      formalsOK s.visible (xs.map variablePattern) → locked t s.visible p (s.key x) = false →
+      distinct (xs.map variablePattern) → locked t s.visible p (s.key x) = false →
       PlainPromise s x sig → Inactive.Replacement.quoted e = false →
       TemplateAt t s (.directive (.termRep dst .function p xs (.replacement e))) (s.key x) (some x)
         xs.length (curry (xs.map variablePattern) e)

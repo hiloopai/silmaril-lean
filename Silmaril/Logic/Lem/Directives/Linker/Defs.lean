@@ -99,7 +99,7 @@ No equality with the other selection or foreign token is required. -/
 def DefinesPromise (t dst : Surface.Target) (s : Scope) (x : String) (id : Surface.Path)
     (xs : List Surface.Name) (e : Surface.Expr) (v : World) : Prop :=
   (t == dst) ∧ Address s.visible .function id (s.key x) ∧
-    formalsOK s.visible (xs.map variablePattern) ∧ locked t s.visible id (s.key x) = false ∧
+    distinct (xs.map variablePattern) ∧ locked t s.visible id (s.key x) = false ∧
     Inactive.Replacement.quoted e = false ∧ ∃ sig, PlainPromise s x sig ∧ xs.length ≤ arity sig.result ∧
       ∃ b : Body v.frag sig.scheme,
         Lowers v s.visible sig.params [] Fin.elim0 (curry (xs.map variablePattern) e).val sig.result b.erase ∧

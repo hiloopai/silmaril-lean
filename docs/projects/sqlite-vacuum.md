@@ -50,11 +50,15 @@ References: [VACUUM](https://www.sqlite.org/lang_vacuum.html),
   Shared errors, admitted source/result carriers, byte helpers and compact-root
   naming live here.
 - Read/interpret: `Silmaril/Formats/Sqlite/Vacuum/Read.lean`. This uses the
-  existing SQLite file, varint, record and freelist codecs to parse the source,
-  classify supported schema rows and check rollback-mode freelist ownership.
+  existing SQLite file, rowid-table cursor, record and freelist codecs to parse
+  the source, classify supported schema rows and check page ownership through
+  the shared ownership classifier.
+- Rowid writer gap filled for this slice:
+  `Silmaril/Formats/Sqlite/BTree/Rowid/Write/Defs.lean` writes compact local
+  rowid-table leaves, or a single table-interior root over compact leaves.
 - Pure rebuild/planning: `Silmaril/Formats/Sqlite/Vacuum/Rebuild.lean`. This
   drops admitted free pages, remaps roots, re-encodes schema rows and lays out
-  compact table leaves.
+  compact rowid-table b-trees within the writer's admitted depth.
 - Verification seam: `Silmaril/Formats/Sqlite/Vacuum/Defs.lean`. `compactInto`
   decodes the source, rebuilds bytes, re-decodes output and returns only when
   the normalized logical observation is unchanged.
@@ -94,17 +98,18 @@ Other refused SQLite options/profiles:
 - WAL or sidecar state; the input must be a clean rollback-mode snapshot;
 - unsupported database profiles listed in the coverage matrix below.
 
-## First expansion and coverage matrix
+## Current expansion and coverage matrix
 
-Exact first expansion after the baseline is rollback-mode freelist compaction for
-leaf-only ordinary-table schemas:
+The frozen first public slice is rollback-mode freelist compaction for leaf-only
+ordinary-table schemas. The stacked widening adds ordinary multi-page rowid
+table input and compact one-interior-root output, still `INTO` only:
 
 | Area | Current support | Refusal / next expansion |
 | --- | --- | --- |
 | Source file mode | Main database file, rollback header (`readVersion = writeVersion = 1`), no sidecars | WAL, hot journals, attached/temp schemas, URI/VFS |
-| Freelist | Parses trunks/leaves with existing `File.freelist?`; roots + freelist pages must account for every non-schema page exactly once; free pages are omitted from output | malformed count/range/cycles/duplicates/overlap/unaccounted pages fail closed |
-| Schema | Ordinary `table` rows only; rootpages remapped densely to `2..N`; schema rows re-encoded | indexes, views, triggers, virtual/system tables |
-| Table storage | Each table root is a single table-leaf page; local payloads only; rowids strictly ordered | interior table b-trees, overflow chains |
+| Freelist | Parses trunks/leaves with existing `File.freelist?`; rowid-table claims + freelist pages must account for every page exactly once via the shared ownership classifier; free pages are omitted from output | malformed count/range/cycles/duplicates/overlap/unaccounted pages fail closed |
+| Schema | Ordinary `table` rows only; `sqlite_schema` is scanned as a rowid table and schema rows are re-encoded with planned root pages | indexes, views, triggers, virtual/system tables |
+| Table storage | Ordinary rowid table b-trees scanned by the shared rowid cursor; compact output is one leaf or one table-interior root over local-payload leaves | overflow chains, output requiring deeper-than-one interior levels |
 | Row model | Decoded records and storage classes preserved at the supported observation boundary; explicit rowids preserved | WITHOUT ROWID, arbitrary implicit-rowid semantics beyond observed rowids |
 | Page options | Existing header page size is reused; freelist/page counts compacted | page-size transitions, auto-vacuum pointer-map modes |
 | Publication | `INTO` new file or explicit empty-existing file; no silent overwrite | in-place publication saved separately, not in first deliverable |
@@ -120,30 +125,30 @@ A source database is admitted only when all of the following hold:
 - no auto-vacuum pointer maps, no reserved page bytes, no trailing physical
   pages, UTF-8 text encoding, schema format 4;
 - rollback-mode freelist trunks and leaves are accepted only when the parsed
-  freelist ownership/accounting is valid and, together with the admitted table
-  roots, accounts for every non-schema page exactly once;
-- page size is whatever the parsed file header admits, but every b-tree in the
-  supported observation is a single table-leaf page with no overflow;
+  freelist ownership/accounting is valid and, together with admitted rowid-table
+  page claims, accounts for every page exactly once;
+- page size is whatever the parsed file header admits, but every admitted rowid
+  payload is local; overflow chains are still refused;
 - `sqlite_schema` contains only ordinary table rows, or is the empty catalog of
   a previously populated rollback database whose now-free pages are accounted for
   by the freelist; no indexes, views, triggers, virtual tables, system tables,
   or `WITHOUT ROWID` tables;
-- table-leaf cells decode as UTF-8 records using the existing record decoder,
-  have non-overlapping local payloads, and appear in strictly increasing rowid
-  order.
+- rowid-table records decode as UTF-8 records through the existing record
+  decoder and appear in strictly increasing rowid order.
 
-Within this slice the rebuild packs each admitted table leaf from decoded rowid
+Within this slice the rebuild packs each admitted rowid table from decoded rowid
 and payload bytes, drops all admitted freelist pages, and remaps table roots to
-the dense sequence `2..N`. The schema rows are re-encoded with the remapped root
-pages. It preserves explicit rowids, table names, SQL text, decoded storage
-classes and table observations at the normalized boundary checked by
+a compact planned page allocation starting at page 2. Multi-page tables and a
+multi-page `sqlite_schema` may use interior roots, so root pages are compact but
+not claimed to be byte-for-byte or rootpage-identical to SQLite's allocator. The
+schema rows are re-encoded with the remapped root pages using the source page's
+local payload limit. It preserves exact raw record payload bytes from the cursor
+traversal for user table cells, explicit rowids, table names, SQL text, decoded
+storage classes and table observations at the normalized boundary checked by
 `Supported.observation`. This is a logical comparison, not upstream physical
-metadata parity. The schema cookie increments modulo 2^32. Change counters, sqlite version-valid fields,
-file bytes, and physical `sqlite_schema` rowids after dropped schema rows are
-not claimed to match SQLite. On a no-freelist input, any changed bytes
-demonstrate page-layout/free-space repacking inside the same page count, not
-file-page-count compaction; file page count decreases only when admitted
-freelist pages are present and dropped.
+metadata parity. The schema cookie increments modulo 2^32. Root placement,
+page counts, schema rowids, counters and file bytes can differ from SQLite.
+Repacking can also reclaim space within and across partially filled pages.
 
 ## Explicit gaps
 
@@ -154,14 +159,43 @@ The implementation refuses rather than silently falling back for:
   support for empty sources is planned as a separate profile widening alongside
   larger-file support;
 - crash-durable replacement, locking and concurrent-writer publication;
-- malformed freelists or files where roots plus freelist pages do not account for
-  every non-schema page exactly once;
-- interior b-trees, overflow chains, indexes and index key order;
+- malformed freelists or files where rowid-table claims plus freelist pages do
+  not account for every page exactly once;
+- overflow chains, output rowid tables requiring deeper-than-one interior levels,
+  indexes and index key order;
 - WAL snapshots, hot-journal recovery, open transactions, attached schemas, temp
   objects or VFS/URI behavior;
 - PRAGMA-driven page-size or auto-vacuum transitions;
 - arbitrary SQL compatibility or behavior of implicit rowids beyond the stated
-  rowid observation in the admitted table-leaf slice.
+  explicit rowid observation in the admitted rowid-table slice.
+
+## Larger/full-support map
+
+These are planned widenings, not claims made by the current executable:
+
+- **Indexes:** read index b-trees with the shared index/interior readers, carry
+  index ownership claims, rebuild index pages with a reusable index writer, and
+  compare logical index/table consistency separately from physical page layout.
+- **WITHOUT ROWID:** model primary-index tables as index b-trees with table
+  payload semantics; add a writer for those b-trees before admitting them at
+  runtime.
+- **Overflow:** reuse the landed overflow-chain reader and ownership chain
+  claims, then add an overflow writer that chooses local/overflow split points
+  compatible with SQLite page geometry. Until then, any spilled payload is a
+  runtime refusal, not a rebuild-correctness claim.
+- **Page sizes and encodings:** the current writer reuses the source page size
+  and admits UTF-8 only. Wider support needs UTF-16 record/schema comparison and
+  explicit page-size transition policy for `VACUUM`.
+- **Auto-vacuum:** pointer-map pages and largest-root rules need ownership plus
+  pointer-map entry validation and a writer that regenerates pointer maps.
+- **Logical metadata:** schema cookies, change counters, version-valid fields,
+  application/user versions, and sqlite version fields are physical metadata
+  policy. They are intentionally separated from the current logical row/schema
+  rebuild check.
+- **SQLite rowid policy:** current comparison preserves explicit rowids observed
+  in rowid-table cells. Broader compatibility must specify when SQLite may
+  change ROWIDs for tables without `INTEGER PRIMARY KEY` and how that is exposed
+  at the logical boundary.
 
 ## Regression
 
@@ -179,6 +213,17 @@ logical boundary and checks:
   (`integrity_check`, `page_size`, `page_count`, `auto_vacuum`,
   `freelist_count`, schema rows, and typed/quoted table rows), compared to both
   the original source observation and the Lean target for the no-freelist case;
+- an ordinary multi-page rowid table fixture: the source has more than one table
+  page, Lean `INTO` rebuilds it through the shared rowid reader/writer path, and
+  pinned SQLite `VACUUM INTO` agrees on the logical/page-count observation;
+- signed boundary rowids (`minInt64`, negative, zero and `maxInt64`) survive the
+  read/rebuild path and match pinned SQLite at the logical boundary;
+- a 40-table fixture forces `sqlite_schema` to become a multi-page rowid tree;
+  the regression compares schema type/name/table/SQL and page counts without
+  claiming native rootpage identity;
+- a 4096-byte-page fixture with schema SQL text longer than 978 bytes checks the
+  schema writer uses the actual page-local payload limit rather than the legacy
+  512-byte helper cap;
 - a genuine freelist compaction fixture (`DROP TABLE` leaves a free page): Lean
   `INTO` and pinned SQLite `VACUUM INTO` must agree on rows/schema,
   `page_count`, and `freelist_count`, and the Lean output must reduce page count

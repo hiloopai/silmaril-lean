@@ -970,6 +970,16 @@ name = "sqlite-pure-propose"
 root = "SqlitePurePropose"
 srcDir = "tools/sqlite-pure-leaf"
 
+[[input_file]]
+name = "sqlarAdapter"
+path = "tools/sqlar-lean/adapter.py"
+
+[[lean_exe]]
+name = "sqlar-lean"
+srcDir = "tools/sqlar-lean"
+root = "SqlarLean"
+needs = ["sqlarAdapter"]
+
 [[lean_exe]]
 name = "sqlite_lean"
 srcDir = "tools/sqlite-lean"

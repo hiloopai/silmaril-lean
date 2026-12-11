@@ -65,7 +65,7 @@ source position, bindings, result and failure of all earlier rows.
 `SameScope.eval_mapped` relates the local telescope to the linker's actual
 term under later extensions. The [declaration rules](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Defs.lean)
 require a single RHS premise, exact publication and `Binds`. The checker
-proves totality by irrefutability or an empty observation cube. It installs
+requires a [proof that the initializer matches](#matching-a-file-initializer). It installs
 fresh definitions of the projections. `Binds.map` and `Binds.value` show
 that the symbol obtained by lookup, even in a later file, agrees with any
 relational match witness. The compiler may evaluate the RHS more than once.
@@ -1565,7 +1565,7 @@ jobs recognized by `Pattern.Linker.lhs?` are eligible. Named equations,
 constrained functions and pattern directives keep their own readers.
 
 The [header](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Defs.lean)
-records the resolved linear pattern, its type, totality, the result
+records the resolved linear pattern, its type, the result
 annotation and all fresh exports in scope order. The plan has one
 operand, the written body in the preceding namespace with the shared
 type parameters and no local value binders. A constructor-headed lhs introduces no lambda around
@@ -1584,7 +1584,7 @@ expression reader must recover the written body at that exact term.
 For **every** binder, `original?` compares its projection, transported
 through the actual symbol map, with the original saved body at the
 canonical key. An inline replacement cannot supply this evidence.
-Missing bodies, unsupported comparisons, unproved totality or an
+Missing bodies, unsupported comparisons, an unproved match or an
 unreadable child stop this reader.
 
 [`Header.Matches.simultaneous`](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Thms.lean)
@@ -1615,6 +1615,47 @@ concern the linked runtime. Neither external prover was run.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Tests +Silmaril.Logic.Lem.Pattern.Source.Whole.MixedTests
+```
+
+#### Matching a file initializer
+
+```lem
+let [x] = [true]
+let [a;b] = [true;false]
+let [f;g] = [(fun x -> x);(fun y -> y)]
+```
+
+[`Linker.Hits p u`](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Defs.lean)
+requires a relational match of the checked initializer in the preceding
+runtime at **every** type assignment. For the exported projections,
+`binds_iff_hits` proves this condition necessary and sufficient.
+`autoHit` accepts a proof of totality or reuses the [list spine
+check](#successful-list-lets). Length alone cannot justify element tests.
+
+For other proofs, implement [`Linker.HitCheck w`](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Check.lean).
+Return evidence for the supplied pattern and term, or decline.
+`hits_iff_test` lets a client prove the full Boolean test at every
+assignment. Pass the same provider to `Pattern.Source.Whole.withHits a inc hooks certify`
+and to `Pattern.Source.Whole.reader a inc extendedHooks R (certify := certify)`
+where `extendedHooks` is the result of `withHits`. The reader checks
+the written operand and each saved projection again. `Original.after`
+preserves those equations. [`Linker.project_targets`](../../../Silmaril/Logic/Lem/Pattern/Linker/Declaration/Targets.lean)
+identifies each slot in the induced HOL4 and Isabelle/HOL models under
+any model-preserving import. Changing the interpretation of an old
+symbol can require a fresh proof.
+
+The [tests](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/HitTests.lean)
+continue with an importing file and prove both functions are identities.
+A monomorphic client proves `let [true;a;b] = [true;false;true]` by
+evaluating the full test. Changing the first element to `false` fails.
+[Pinned Lem](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2409-L2436) typechecks both `let [x] = [true]` and `let [x] = [true;false]`.
+Its OCaml output raises `Match_failure` on the latter. Lean refutes that
+match in every model of the list and pattern operations. No default
+value is installed on a miss. Neither external prover was run.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.HitTests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Whole.HitTests
 ```
 
 #### Polymorphic pattern exports
@@ -1654,7 +1695,7 @@ active hooks recheck the initializer before any binder enters scope.
 `Initializer.quantifies` requires distinct parameters occurring in the
 complete input type for a polymorphic publication. The empty publication
 stays monomorphic. Each projection inherits the same parameters and
-the usual totality, grouping, freshness and saved-body checks.
+the same match, grouping, freshness and saved-body checks.
 `Header` defaults to the empty parameter list. The original
 `destructure`, `checkBindings` and `read?` accept monomorphic inputs.
 

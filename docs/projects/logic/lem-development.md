@@ -423,8 +423,11 @@ under a union of rules would not identify its implementation.
 `standard_foreignSites` shows that the list of recorded foreign sites is
 a prefix of the later list. The [filter](../../../Silmaril/Logic/Lem/Standard/Dispatch.lean)
 includes backend module imports
-and term representations with nonempty metadata. `Linked.replacement` needs both the actual
-installation job and evidence that it is outside the foreign sites.
+and term representations with nonempty metadata. For a defined
+representation outside these sites, `Linked.replacement_cases` classifies
+the actual job. Use `Linked.replacement` for a publication without
+families and [`Sized.linked`](lem-directives.md#size-polymorphic-function-representations)
+for the selected implementation of a pending family.
 Recording a backend import or replacement does not certify its
 interpretation. To use facts from a foreign theory in a semantic
 proof, supply the simultaneous validation required by `Target.borrow`.

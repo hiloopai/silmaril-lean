@@ -56,6 +56,15 @@ theorem considered {reg w fs t} (b : Build t reg w fs) {owner ts ex id xs cs op}
   obtain ⟨_, _, a, ha, h⟩ := Standard.Denotation.installation b job
   exact ⟨a, ha, (congrArg Scope.path (Job.install.inj h).1).trans eq, congrArg (·.val) (Job.install.inj h).2.1⟩
 
+open Pattern in
+theorem rows_iff {n k F} {D : TypeModel} {O : @Observations D} {M : Model F} {l : Locals n} {r : Ty n}
+    (L : Layout n k) {δ : TyEnv n} {ρ : Env δ l.ctx}
+    {make : L.Payload (D := D) δ → Val δ L.carrier} {B : L.Branches (D := D) δ r}
+    {A : Layout.Default L.exhaustive (Val δ r)} {cs : List (Clause M l L.carrier r)}
+    (rows : L.RowsAt δ ρ make B A cs) (sep : L.Separates δ make) (x : Val δ L.carrier) (y : Val δ r) :
+    L.Result δ make x B A y ↔ ∃ i, First δ ρ x cs i y :=
+  Proofs.rows_iff L rows sep x y
+
 namespace Winner
 variable {col t hist} (a : Winner col t hist)
 
@@ -87,13 +96,13 @@ theorem covers (sep : ∀ δ, (a.layout σ).Separates δ (a.checked.make σ (M.r
   intro δ ρ x
   obtain ⟨y, hy, _⟩ := (a.layout σ).unique_result δ _ (sep δ) x
     (fun i => (bs i).eval M δ ρ) (fun h => (alt h).eval M δ ρ)
-  exact ((Proofs.rows_iff a σ rows δ ρ (sep δ) x y).mp hy).imp fun _ hi => ⟨y, hi⟩
+  exact ((rows_iff (a.layout σ) (rows δ ρ) (sep δ) x y).mp hy).imp fun _ hi => ⟨y, hi⟩
 
 theorem first_iff (rows : a.Branches σ bs alt cs) (δ : TyEnv n) (ρ : Env δ l.ctx)
     (ok : a.checked.Realizes σ (M.reduct a.site.through.hom) δ r) (y : Val δ r) :
     (a.call σ has u bs alt).eval M δ ρ = y ↔ ∃ i, First δ ρ (u.eval M δ ρ) cs i y :=
   (a.checked.case_iff σ has a.site.through.hom u bs alt M δ ρ ok y).trans
-    (Proofs.rows_iff a σ rows δ ρ ok.1 _ y)
+    (rows_iff (a.layout σ) (rows δ ρ) ok.1 _ y)
 
 /-- The ordinary decision tree and the selected case split compute
 the same value. No condition on the compiler's fallback is needed. -/
@@ -121,7 +130,7 @@ theorem target_iff (E : Development.Target.EquationCompiler c) (X : B.Mod (c.sig
       ∀ δ ρ, ∃ i, First δ ρ (u.eval N.terms δ ρ) cs i (v.eval N.terms δ ρ)) := by
   intro N O cs ok branches
   refine (a.checked.target_iff σ has a.site.through.hom u bs alt E X v ok).trans ?_
-  exact forall_congr' fun δ => forall_congr' fun ρ => Proofs.rows_iff a σ branches δ ρ (ok δ).1 _ _
+  exact forall_congr' fun δ => forall_congr' fun ρ => rows_iff (a.layout σ) (branches δ ρ) (ok δ).1 _ _
 
 /-- Transport an independently checked row compiler and the winning
 call together. The larger model must restrict to the same table. -/

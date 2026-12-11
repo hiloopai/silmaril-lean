@@ -412,15 +412,37 @@ theorem Linked.fieldRepresentation (d : Linked t ss) {s l dst path xs rep pub}
           (Field.template xs e).val q.sig.result b.erase) :=
   Proofs.fieldRepresentation d job
 
-/-- Every defined term representation outside the reported foreign sites
+/-- Exhaustive split for defined, internal representations. The second
+case identifies precisely the job consumed by `Directives.Linker.Sized.linked`. -/
+theorem Linked.replacement_cases (d : Linked t ss) {s l dst kind path xs rep pub}
+    (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
+    (defined : rep ≠ .undefined)
+    (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites) :
+    (pub.families = [] ∧ Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world) ∨
+      ∃ e x, kind = .function ∧ rep = .replacement e ∧ pub = {families := [x]} := by
+  apply Proofs.replacement_cases d job defined
+  simpa [Linked.foreignSites, job, foreignSite] using internal
+
+/-- Every ordinary defined term representation outside the reported foreign sites
 has a lowering of the original replacement and an equation at every assignment. -/
 theorem Linked.replacement (d : Linked t ss) {s l dst kind path xs rep pub}
     (job : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∈ d.development.files.jobs)
     (defined : rep ≠ .undefined)
-    (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites) :
+    (internal : Elaboration.Job.install s ⟨l, .directive (.termRep dst kind path xs rep)⟩ pub ∉ d.foreignSites)
+    (ordinary : pub.families = []) :
     Directives.Linker.Realized t s (.directive (.termRep dst kind path xs rep)) pub d.development.world := by
-  apply Proofs.replacement d job defined
-  simpa [Linked.foreignSites, job, foreignSite] using internal
+  rcases d.replacement_cases job defined internal with ⟨_, value⟩ | ⟨_, _, _, _, rfl⟩
+  · exact value
+  · cases ordinary
+
+/-- Size-polymorphic replacements have one equation for each admitted
+assignment. They do not allocate an ordinary rank-one symbol. -/
+theorem Prepared.familyRepresentation (a : Prepared t) {w s l dst id xs e p v}
+    (h : a.rules.declaration w s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .directive (.termRep dst .function id xs (.replacement e))⟩ p v cs)
+    (internal : p.metadata = []) (sized : p.families ≠ []) :
+    Numeric.Adapter.Declaration t a.types w s (.directive (.termRep dst .function id xs (.replacement e))) p v :=
+  Proofs.familyRepresentation a h internal sized
 
 /-- An actual single-value publication by a function representation
 recovers the local promise, source checks and final symbol equation. -/

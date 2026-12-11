@@ -56,7 +56,7 @@ theorem Header.Matches.declaration {sp} (ok : h.Matches A f x) (g : Extension v 
     Linker.declaration V w.frame s ⟨sp,.value (.plain ts b)⟩ pub z.frame
       (Linker.child (ps := ps) [] (annotate b.annotation b.body) (x.emit (A.code w s.visible ps))) :=
   ⟨h.lib,h.ev,h.src,_,h.lhs,(f.comp g).types_eq,h.type,h.pat,h.linear,_,h.resolved,
-    h.consistent,h.total,h.published,rfl,ok.binds g⟩
+    h.consistent,ok.hit,h.published,rfl,ok.binds g⟩
 
 /-- In the designated runtime, realization of the child's expression
 forms suffices. A single relational match of its direct source meaning

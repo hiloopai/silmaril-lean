@@ -57,6 +57,11 @@ variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {
 def Total (p : Pat M a) : Prop :=
   ∀ δ x, ∃ σ, p.Matches δ x [] (fun i => i.elim0) σ
 
+/-- The original initializer, before adding any of the fresh binders.
+A different input of the very same type need not match. -/
+def Hits (p : Pat M a) (u : Closed F a) : Prop :=
+  ∀ δ, ∃ σ, p.Matches δ (u.value M δ) [] (fun i => i.elim0) σ
+
 /-- For a single row the empty conjunction certifies that every input matches. -/
 def total? (p : Pat M a) : Bool :=
   p.irrefutable || decide (p.cube = some [])
@@ -89,7 +94,7 @@ def Destructures {ps : List String} (R : Resolver M ps.length) (s : Scope) (src 
     (pub : Publication) (v : Frame) (prem : Premise F ps) : Prop :=
   ∃ hd : v.types = I, ∃ (a : Ty ps.length) (p : Pat M a) (hp : p.Linear) (u : Closed F a),
     R.resolve [] src a = .ok ⟨p, hp⟩ ∧ TupleArity.Consistent (TupleArity.ofPattern src) ∧
-      Total p ∧ pub = publication p ∧
+      Hits p u ∧ pub = publication p ∧
       prem = child (ps := ps) [] rhs u ∧ Binds v hd s p u
 
 end Silmaril.Logic.Lem.Pattern.Linker

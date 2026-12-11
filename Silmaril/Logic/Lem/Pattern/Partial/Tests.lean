@@ -56,7 +56,7 @@ private def bad := [
   "let x = match true with true -> (true,false,true) | true -> (true,(false,true)) end",
   "let x = match [true] with [y] -> y | [] -> y end",
   "val f : list bool -> bool let f = function [x] -> x end",
-  "let [x] = [true]",
+  "let [x] = [true; false]",
   "val f : bool -> bool let rec f b = match b with true -> f b end"]
 
 #guard [Surface.Target.hol, .isabelle].all fun t => bad.all fun src =>
@@ -126,7 +126,7 @@ private def rejected := [
   "val f : (bool -> box bool) -> bool let f Left = let (Variant.Left y) = Left true in y",
   "val f : box bool -> bool let f v = let Left y = v in y",
   "let x = match true with true -> true end",
-  "let [x] = [true]",
+  "let [x] = [true; false]",
   "val f : list bool -> bool let f = function [x] -> x end",
   "val f : bool * bool * list bool -> bool let f (x,(y,[])) = x",
   "val f : bool -> (bool * list bool) -> bool let f x (x,[]) = x",

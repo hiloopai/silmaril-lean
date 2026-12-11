@@ -1,15 +1,16 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Admission
+public import Silmaril.Formats.Sqlite.BTree.Rowid.Defs
+public import Silmaril.Formats.Sqlite.Integrity.Ownership.Defs
 public import Silmaril.Formats.Sqlite.Record.Defs
-public import Silmaril.Formats.Sqlite.Varint.Defs
 
 /-! # Reading and interpreting admitted VACUUM sources
 
-This module interprets a source database for the executable VACUUM slice. It
-admits ordinary table roots and rollback-mode freelist pages only when the file
-accounts for every non-schema page exactly once. Malformed freelist ranges,
-cycles, duplicate ownership and unaccounted pages fail closed.
+This module interprets a source database for the executable VACUUM slice using
+shared SQLite readers. Rowid-table contents are scanned through
+`BTree.Rowid.Cursor`; global page accounting is checked through the shared
+ownership classifier and the landed freelist scanner.
 -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Vacuum
@@ -29,52 +30,46 @@ def sortedInt64Strict : List Int64 → Bool
   | [] => true
   | first :: rest => sortedInt64StrictAux first rest
 
-def intervalsDisjointAux (previousStop : Nat) : List (Nat × Nat) → Bool
-  | [] => true
-  | (start, stop) :: rest => decide (previousStop ≤ start) && intervalsDisjointAux stop rest
+def rowidErrorMessage : BTree.Rowid.Error → String
+  | .formatVersion => "rowid table is not in rollback file format"
+  | .pageReference page => s!"rowid table references invalid or duplicate page {page}"
+  | .pageKind page => s!"page {page} is not an ordinary rowid-table page"
+  | .layout page => s!"rowid table page {page} has unsupported or malformed layout"
+  | .keyOrder page => s!"rowid table page {page} violates rowid order"
+  | .depth page => s!"rowid table below page {page} exceeds admitted depth"
+  | .overflow rowid => s!"row {rowid} uses an unsupported overflow chain"
+  | .record rowid => s!"row {rowid} has an unsupported record payload"
+  | .pageLimit => "rowid table scan exceeded the admitted page limit"
+  | .payloadLimit => "overflow payloads are not admitted in this VACUUM slice"
+  | .headerLimit => "record header exceeds the admitted limit"
 
-def intervalsDisjoint : List (Nat × Nat) → Bool
-  | [] => true
-  | (_, stop) :: rest => intervalsDisjointAux stop rest
+def mapRowid {α : Type} : Except BTree.Rowid.Error α → Except Error α
+  | .ok value => .ok value
+  | .error error => .error (.unsupported (rowidErrorMessage error))
 
-def decodeTableCell? (page : File.View) (usableSize offset : Nat) : Option TableCell := do
-  let usable ← page.sub? 0 usableSize
-  let (length, keyAt) ← Varint.readNat? usable offset
-  let (key, payloadAt) ← Varint.readNat? usable keyAt
-  if length > usableSize - 35 then none else do
-    let payloadView ← usable.sub? payloadAt length
-    let payload := payloadView.materialize
-    let values ← Record.decode? .utf8 payload
-    pure ⟨Int64.ofInt (File.signed 8 key), payload, values.toList⟩
+partial def scanRows (fuel : Nat) (cursor : BTree.Rowid.Cursor) : Except Error (List TableCell × BTree.Rowid.Cursor) := do
+  match fuel with
+  | 0 => throw (.unsupported "rowid table scan exceeded row budget")
+  | fuel + 1 =>
+      let (row?, next) ← mapRowid cursor.nextRawWithCursor
+      match row? with
+      | none => pure ([], next)
+      | some row =>
+          let values ← fromOption (.unsupported s!"row {row.rowid} has values outside UTF-8 record decoding")
+            (row.record.values? .utf8)
+          let (rest, done) ← scanRows fuel next
+          pure ({ rowid := row.rowid, payload := row.payload, values := values.toList } :: rest, done)
 
-def tableCellStop? (page : File.View) (usableSize offset : Nat) : Option Nat := do
-  let usable ← page.sub? 0 usableSize
-  let (length, keyAt) ← Varint.readNat? usable offset
-  let (_, payloadAt) ← Varint.readNat? usable keyAt
-  if length > usableSize - 35 then none else do
-    let stop := max (payloadAt + length) (offset + 4)
-    if stop ≤ usableSize then some stop else none
-
-def readTablePage (image : File.Image) (number : Nat) : Except Error TablePage := do
-  let page ← fromOption Error.malformed (image.page? number)
-  let at_ := if number = 1 then 100 else 0
-  require (page.get? at_ == some 13) (.unsupported s!"page {number} is not a table leaf")
-  require (image.header.reserved == 0) (.unsupported "reserved page bytes are not admitted")
-  let count ← fromOption Error.malformed (page.be? (at_ + 3) 2)
-  require (at_ + 8 + 2 * count ≤ image.header.usableSize) (.unsupported s!"page {number} pointer array exceeds usable bytes")
-  let offsets ← (List.range count).mapM fun i =>
-    fromOption Error.malformed (page.be? (at_ + 8 + 2 * i) 2)
-  let cells ← offsets.mapM fun offset =>
-    match decodeTableCell? page image.header.usableSize offset with
-    | some cell => pure cell
-    | none => throw (.unsupported s!"page {number} has an overflow, malformed, or undecodable table cell")
-  let stops ← offsets.mapM fun offset =>
-    fromOption (.unsupported s!"page {number} has a malformed table cell extent") (tableCellStop? page image.header.usableSize offset)
-  let spans := (offsets.zip stops).mergeSort fun a b => decide (a.1 ≤ b.1)
-  require (intervalsDisjoint spans) (.unsupported s!"page {number} has overlapping cells")
-  require (spans.all fun span => decide (at_ + 8 + 2 * count ≤ span.1)) (.unsupported s!"page {number} has a cell overlapping the page header")
-  require (sortedInt64Strict (cells.map TableCell.rowid)) (.unsupported s!"page {number} rowids are not strictly sorted")
-  pure ⟨number, cells⟩
+def readRowidTable (image : File.Image) (root : Nat) : Except Error Table := do
+  let limits : BTree.Rowid.Limits := {
+    maxPages := image.pageCount
+    maxDepth := 20
+    maxPayloadBytes := image.header.usableSize - 35
+    maxHeaderBytes := image.header.usableSize }
+  let cursor ← mapRowid (BTree.Rowid.openCursor image root limits)
+  let (cells, done) ← scanRows (image.pageCount * image.header.usableSize + 1) cursor
+  require (sortedInt64Strict (cells.map TableCell.rowid)) (.unsupported s!"table rooted at {root} rowids are not strictly sorted")
+  pure ⟨root, done.claimedPages, cells⟩
 
 def schemaRow? (cell : TableCell) : Option SchemaRow :=
   match cell.values with
@@ -91,9 +86,6 @@ def supportedRootPages (rows : List SchemaRow) : Except Error (List Nat) := do
     require (!row.sql.contains "VIRTUAL") (.unsupported s!"virtual table {row.name} is not admitted")
     pure row.rootPage
 
-def disjoint (left right : List Nat) : Bool :=
-  left.all fun value => !right.contains value
-
 def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.header.writeVersion == 1 && image.header.readVersion == 1)
     (.unsupported "WAL-mode or non-rollback journal headers are refused")
@@ -103,23 +95,30 @@ def noSideEffectsHeader (image : File.Image) : Except Error Unit := do
   require (image.header.schemaFormat == 4) (.unsupported "only schema format 4 is admitted")
   require (image.pageCount == image.physicalPageCount) (.unsupported "trailing physical pages are refused")
 
+def treeClaim (table : Table) : Integrity.Ownership.TreeClaim :=
+  { root := table.sourceRoot, pages := table.sourcePages.erase table.sourceRoot }
+
+def requireOwned (image : File.Image) (freelist : File.Freelist) (schema tableTrees : List Table) : Except Error Unit := do
+  let claims : Integrity.Ownership.Claims := {
+    trees := (schema.map treeClaim) ++ (tableTrees.map treeClaim)
+    chains := []
+    freelist := Integrity.Ownership.FreelistClaim.ofFile freelist }
+  match Integrity.Ownership.classify (Integrity.Ownership.Frame.ofImage image) claims with
+  | .owned => pure ()
+  | .invalid _ => throw (.unsupported "invalid page ownership/accounting")
+  | .unsupported _ => throw (.unsupported "unsupported page ownership frame")
+
 def decodeSupported (source : Bytes) : Except Error Supported := do
   let image ← fromOption Error.malformed (File.parse? source)
   noSideEffectsHeader image
   let headerPrefix ← firstPageHeader image
-  let schemaPage ← readTablePage image 1
-  let schemaRows ← schemaPage.cells.mapM fun cell =>
+  let schemaTree ← readRowidTable image 1
+  let schemaRows ← schemaTree.cells.mapM fun cell =>
     fromOption (.unsupported "sqlite_schema contains a row outside the admitted five-column table shape") (schemaRow? cell)
   let roots ← supportedRootPages schemaRows
   let freelist ← fromOption (.unsupported "invalid freelist ownership/accounting") (File.freelist? image)
-  let freePages := freelist.trunks ++ freelist.leaves
-  require (decide roots.Nodup) (.unsupported "duplicate table root pages are refused")
-  require (disjoint roots freePages) (.unsupported "table root page is also on the freelist")
-  let owned := roots ++ freePages
-  require (decide owned.Nodup) (.unsupported "duplicate owned page in roots/freelist")
-  require (owned.length == image.pageCount - 1)
-    (.unsupported "every non-schema page must be either an admitted table root or a freelist page")
-  let pages ← roots.mapM (readTablePage image)
-  pure ⟨image, headerPrefix, schemaRows, pages⟩
+  let tables ← roots.mapM (readRowidTable image)
+  requireOwned image freelist [schemaTree] tables
+  pure ⟨image, headerPrefix, schemaRows, schemaTree.sourcePages, tables⟩
 
 end Silmaril.Formats.Sqlite.Vacuum

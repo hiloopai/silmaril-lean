@@ -37,6 +37,7 @@ can claim a form by returning a result, including a diagnostic.
 | Rename, ASCII, message, termination, flag | Resolve the component and canonical key, then preserve the semantic frame. Only unrestricted ASCII directives introduce a source alias. A flag has no effect. Query `presentation` on a visible or exported namespace. |
 | Inline or unrestricted transformation | Curry the formals around the annotated body in order. Check binder uniqueness, constructor conflicts and arity. A fresh identity discharges its pending signature or uses inferred types. A local ASCII spelling can discharge the original specification. |
 | Pure function representation for a pending local specification | Check the original RHS at the promised scheme. Publish the primary, save its expansion and lock the slot. |
+| Pure function representation for a pending numeric family | Check the original RHS symbolically and install the canonical family for all admissible sizes. |
 | Representation of an existing value or overriding inline | Require the complete scheme. Check the original expression in the declaration's scope. A specific representation locks its slot. A successful equation check permits replacement while preserving the symbol and model. |
 | Infix name | Accept zero formals and require a checked interpretation for the exact backend token, followed by the same equation check. |
 | Source type representation | Check both saturated types with `TypeIn` under the same distinct rigid parameters. Require the same intrinsic type. |
@@ -64,6 +65,15 @@ expression in the preceding world using the frozen signature and tuple
 grouping. The body can take zero or more explicit arguments and return
 a function. A live symbol still needs the equation check below.
 
+As in the [pinned checker][term-source], each explicit name binds the
+next argument of the declared type. For example, prepend `type token = | X`
+and replace both `f x = x` clauses by `f X = X`. The operand then
+refers to the local Boolean `X`. The constructor remains visible.
+[`representationKeys`](../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean)
+opens only the declared prefix, retaining the domain tuple keys.
+Ordinary bindings and patterns inside the operand use their usual rules.
+Duplicate names and excess arguments fail.
+
 Given a Standard link and a function replacement job publishing
 `{values := [x]}`, [`Linked.definesPromise`](../../../Silmaril/Logic/Lem/Standard/Thms.lean)
 recovers the preceding specification, the lowering of the original curried
@@ -75,11 +85,67 @@ chosen expression rules. See the [reader and its limits](#original-directive-ope
 
 Run [`python3 -B tests/lem/paired_source.py`](../../../tests/lem/paired_source.py)
 to compare the [original cases](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/PromiseTests.lean)
-in four stock input-only modes and inspect the four printed assertions.
+in four stock input-only modes and inspect the printed assertions.
 This does not run external prover kernels. The local rule declines
-constructor shadowing and representations in another block. A single
+representations in another block. A single
 Standard selection skips inactive bodies, including faulty ones that
 stock may reject. The paired check requires both active installations.
+
+### Size-polymorphic function representations
+
+```lem
+val f : forall ''n. vector bool ''n -> bool
+declare hol target_rep function f v = true
+declare isabelle target_rep function f v = true
+assert p : f [|true|]
+```
+
+Both selections implement `f` at **every** width, including zero.
+Stock prints `T` and `True` for the given use. Replacing the body by
+`v.[0]` needs a bound such as `''n >= 1` in Silmaril. Stock accepts
+some unsafe indices and even inconsistent ranges at these sites.
+
+The [symbolic operand checker](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Defs.lean)
+opens the same ordered names for active and excluded alternatives.
+The active rule requires a fresh canonical key in the current block,
+an unlocked slot, a pending specification with no class dictionaries,
+an inhabited range, unambiguous tuple grouping and a quotation-free
+operand in the supported numeric fragment. It uses the frozen type
+namespace and the directive's lexical value scope. The witness lets
+the checker propose a typing. `Numeric.Source.Meaning.admits_iff`
+relates the domain of the checked family to **all** written constraints.
+
+* For a Standard job publishing `{families := [x]}`,
+  [`Sized.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Thms.lean)
+  recovers the installation, the definition and the suffix. Use
+  `Definition.later` to follow that suffix. `Definition.computes`
+  proves the equation of the exported family and the original operand
+  trees at every permitted size, type assignment and argument.
+* `Definition.equations_iff` characterizes the same source computation
+  in the reduct of one target model. Use `Development.Target.hol`,
+  `.hol4 V` or `.isabelle`. Supply the lexical and output inclusions,
+  the vector carriers, data and vector laws and agreement on inserted
+  terms (`Meaning.Varying.payloads`). These include numeral payloads
+  and any inserted logical primitives. The equations are additional hypotheses
+  in arbitrary models. The ordinary compiler's finite equation list
+  does not enumerate the primitive family.
+* [`Definition.runtime_equations`](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Runtime.lean)
+  discharges those equations simultaneously. Use the actual step,
+  suffix and incoming vector operations. The target model must reduce
+  to the final runtime. The internal HOL and induced HOL4 models use
+  that table directly. `ToIsabelle.expand` supplies the Isabelle model.
+* `Numeric.Source.Whole.reader` covers the specification and selected
+  representation. Combine its installation callback with
+  `Numeric.Source.Whole.Clients.reader` to recover family calls as well.
+  The [regressions](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Tests.lean)
+  check the complete example and compare both selections, excluded
+  bodies, constraints, aliases and argument order with the pin.
+
+Standard and the mixed expression reader share the vector symbol
+map used by [numeric replay](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Replay.lean).
+`Numeric.Adapter.operationsAt_eq` and `adapterUsing_eq` identify it
+and the hooks with their transports along the carrier equality.
+The kernel can thus compare vector literals at the actual call.
 
 ### Constrained signatures and implementations in another block
 
@@ -808,6 +874,88 @@ lake build --wfail +Silmaril.Logic.Lem.Directives.Family.Priority.Tests
 python3 -B tests/lem/family_priority.py
 ```
 
+### Indexed and class-qualified pattern families
+
+For a selected header **without a named case function**, use
+[`Family.Indexed.extend`][indexed-check] with the prepared policy's
+`p.adapter`, `p.classes` and `p.qualifiedPart`. Registration leaves
+the frame unchanged. It neither installs new names nor licenses
+exhaustiveness. The [pinned checker][indexed-pin] matches the original
+constructor result and then specializes the fields.
+
+```lem
+type box ''n = | Box of vector bool ''n
+declare {hol; isabelle} pattern_match exhaustive box ''n = [Box]
+```
+
+* [`Registration`][indexed-defs] applies the written formals in order
+  before partitioning types and lengths. Each distinct canonical member
+  resolves in the namespace preceding the directive. Its implementation
+  comes from ordinary lookup or the complete numeric family. Any type-class
+  prefix comes from the same policy's declaration notes. The numeric
+  matcher proves that the visible result determines both substitutions
+  and all member ranges hold for **every** header length. Headers cannot
+  introduce extra range assumptions. The field count excludes dictionary
+  arguments and is fixed before substitution.
+* At the match, supply `Priority.column`, the linked prefix's ordered
+  sites and the same class and numeric note projections to `Indexed.choose`.
+  It uses `Priority.latest`, including ordinary competitors.
+  `Winner.exactCheck` records the result of rechecking the winner
+  at its original cut. Failure never reveals an older
+  registration. [`Winner.use?`][indexed-use] takes one length assignment
+  and type substitution. It transports each original symbol and selects
+  evidence from the ordered factories and typed dictionary locals at the
+  use. `sized_after` preserves the whole shallow family.
+* [`Use.eval_ctor`][indexed-thms] relates the lowered member to the
+  independent dictionary interpretation when the model interprets the
+  data primitives correctly. Supply injectivity across tags and fields,
+  surjectivity if exhaustive, and `Layout.RowsAt` for callbacks and
+  defaults. `first_iff` and `compile_iff` then identify the split with
+  the first matching clause at one environment. `target_iff` characterizes
+  the emitted equation in any target model with the stated reduct, given
+  these proofs at every environment of that specialization.
+  `Use.step` also requires a resolver whose located heads represent
+  these injections, exact row alignment, consistent tuple arities and
+  recursive judgments for the scrutinee and all bodies.
+
+The [kernel tests][indexed-tests] link the header above and a constrained
+`wrap x = Box (test x)` on both selections. For the HOL4 selection the
+datatype's own constructor inverse gives a unique split result at every
+width, including zero. For the Isabelle selection a constant method at
+Boolean type collapses two distinct inputs. That dictionary refutes
+separation. A missing instance and an extra written argument are rejected.
+
+The [replay][priority-run] sends the same four source files to both
+printers. Both print the first two. In the box field, HOL4 puts the
+length in a comment, while Isabelle prints a type argument. Isabelle
+also prints a definition with both kinds of parameter and a member
+restricted to positive widths.
+The typed checker accepts the mixed header and rejects the restriction
+because the header includes zero. The pin's HOL4 printer reports
+`Recursive function with nvars` on both numeric definitions. Printer
+success supplies no proof that a prover accepts the output.
+
+This route ends the history at the use. It does not infer inverses,
+handle later changes of winner, or support a named indexed eliminator,
+class methods as heads, classes on lengths, or ambiguous tuple
+groupings. An open dictionary
+can change the injection. To reuse a closed pattern view in `Use.step`,
+prove its agreement for every environment. The pointwise split laws
+remain available when that stronger condition fails.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Family.Indexed.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Family.Indexed.Tests
+python3 -B tests/lem/family_priority.py
+```
+
+[indexed-check]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Check.lean
+[indexed-defs]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Defs.lean
+[indexed-use]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Use.lean
+[indexed-thms]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Thms.lean
+[indexed-tests]: ../../../Silmaril/Logic/Lem/Directives/Family/Indexed/Tests.lean
+[indexed-pin]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast_syntax.ml#L1283-L1303
+
 ### Other directive boundaries
 
 | Form | What the source rules and the pin establish |
@@ -815,7 +963,7 @@ python3 -B tests/lem/family_priority.py
 | `lem_transform` | [Unrestricted transformations](#checking-refactored-lem-source) have typed expansion and comparison rules. The grammar allows target options but both checkers reject them, even on an excluded target. |
 | Function and type rename, `target_sorts` | Renames affect presentation. The [sort adapter](#special-function-formats-and-backend-sorts) checks parameter slots beyond `len`. An actual sort instance or renamed backend symbol still needs interpretation. |
 | Fields | [ASCII names and ordinary selector replacements](lem-field-directives.md) have source rules. The pin accepts selected field renames and special field formats. Those forms lack corresponding linker rules. In a one-field record the special format left the projection unchanged, whereas the rename changed the printed field. |
-| Indexed or qualified families | The pin accepts headers over a length parameter and a constructor with a class constraint. The ordinary family checker declines both. Their case laws would need to quantify over allowed sizes or the actual hidden dictionary. For the polymorphic vector unpacking probe, Isabelle printed a function and HOL4 reported an unimplemented feature. |
+| Indexed or qualified families | [Indexed registrations](#indexed-and-class-qualified-pattern-families) support selected headers without a named case function. Split laws concern the actual member instances and their dictionaries. |
 | Duplicate members | The pin accepted a repeated Boolean head. The typed checker rejects duplicate identities. Two copies of the same nullary constructor would violate separation. |
 
 [priority]: ../../../Silmaril/Logic/Lem/Directives/Family/Priority/Thms.lean

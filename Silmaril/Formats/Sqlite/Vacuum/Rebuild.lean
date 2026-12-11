@@ -1,62 +1,91 @@
 module
 
 public import Silmaril.Formats.Sqlite.Vacuum.Read
+public import Silmaril.Formats.Sqlite.BTree.Rowid.Write.Defs
 public import Silmaril.Formats.Sqlite.Record.Write.Defs
 
 /-! # Pure VACUUM rebuild plan
 
 Given an admitted source interpretation, this module constructs compact bytes:
-it drops admitted freelist pages, remaps roots densely and re-encodes schema rows
-with the remapped rootpages. No filesystem operation is performed here.
+it drops admitted freelist pages, remaps table roots, and re-encodes rowid-table
+b-trees. The writer supports one leaf or one table-interior root over multiple
+leaf pages; deeper output trees and overflow output remain explicit gaps.
 -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Vacuum
 
 open Silmaril.Formats
+structure PlannedTable where
+  table : Table
+  root : Nat
+  plan : BTree.Rowid.Write.Plan
 
-def Supported.observation (db : Supported) : Observation :=
-  { schema := (db.schemaRows.zipIdx.map fun (row, index) =>
-      (row.rowid, row.type, row.name, row.tableName, compactRoot index, row.sql))
-    tables := (db.pages.zipIdx.map fun (page, index) =>
-      { rootPage := compactRoot index
-        rows := page.cells.map fun cell => (cell.rowid, cell.values) }) }
+def writerError : BTree.Rowid.Write.Error → Error
+  | .overflowPayload => .unsupported "overflow payload output is not admitted in this VACUUM slice"
+  | .pageFull page => .pageFull page
+  | .emptyInterior => .unsupported "empty interior rowid table output is not admitted"
+  | .tooManyLeaves => .unsupported "rowid table output needs a deeper interior tree than this slice writes"
 
-def tableCellBytes (cell : TableCell) : List UInt8 :=
-  let data := (Varint.encode (UInt64.ofNat cell.payload.length)).toList ++
-    (Varint.encode cell.rowid.toUInt64).toList ++ cell.payload.toList
-  data ++ List.replicate (4 - data.length) 0
+def mapWriter {α : Type} : Except BTree.Rowid.Write.Error α → Except Error α
+  | .ok value => .ok value
+  | .error error => .error (writerError error)
 
-def layoutTablePage (pageSize number : Nat) (leading : List UInt8) (cells : List TableCell) : Except Error (List UInt8) := do
-  let cellBytes := cells.map tableCellBytes
-  let contents := cellBytes.flatten
-  let start := pageSize - contents.length
-  let used := leading.length + 8 + 2 * cells.length
-  if used + contents.length ≤ pageSize then
-    let offsets := cellBytes.foldl (fun (acc : List Nat × Nat) cell => (acc.1 ++ [acc.2], acc.2 + cell.length)) ([], start) |>.1
-    pure (leading ++ [13, 0, 0] ++ be 2 cells.length ++ be 2 (if pageSize = 65536 ∧ start = 65536 then 0 else start) ++ [0] ++
-      offsets.flatMap (be 2) ++ List.replicate (start - used) 0 ++ contents)
-  else
-    throw (.pageFull number)
+def tableCellBytes (cell : TableCell) : BTree.Rowid.Write.Cell :=
+  { key := cell.rowid, payload := cell.payload }
 
-def compactSchemaCell (row : SchemaRow) (rootPage : Nat) : Except Error TableCell := do
+def planTables (pageSize next : Nat) : List Table → Except Error (List PlannedTable × Nat)
+  | [] => pure ([], next)
+  | table :: rest => do
+      let plan ← mapWriter (BTree.Rowid.Write.encode pageSize next (next + 1) [] (table.cells.map tableCellBytes))
+      let (planned, next) ← planTables pageSize plan.next rest
+      pure ({ table, root := plan.root, plan } :: planned, next)
+
+def compactSchemaCell (pageSize : Nat) (row : SchemaRow) (rootPage : Nat) : Except Error BTree.Rowid.Write.Cell := do
   let payload ← fromOption (.unsupported s!"schema row too large after root remap: {row.name}")
-    (Record.Write.local? [.text row.type, .text row.name, .text row.tableName,
+    (Record.Write.localWithLimit? (pageSize - 35) [.text row.type, .text row.name, .text row.tableName,
       .integer (Int64.ofInt rootPage), .text row.sql])
-  pure { rowid := row.rowid, payload := Bytes.ofList payload, values := [] }
+  pure { key := row.rowid, payload := Bytes.ofList payload }
 
-def normalizedHeader (db : Supported) : List UInt8 :=
+def normalizedHeader (db : Supported) (pageCount : Nat) : List UInt8 :=
   let header := db.headerPrefix.toList
-  let header := writeAt 28 4 (db.pages.length + 1) header
+  let header := writeAt 28 4 pageCount header
   let header := writeAt 32 4 0 header
   let header := writeAt 36 4 0 header
   let header := writeAt 40 4 (db.image.header.schemaCookie + 1) header
   let header := writeAt 92 4 db.image.header.changeCounter header
   header
 
+def plannedTables (db : Supported) : Except Error (List PlannedTable × Nat) :=
+  planTables db.image.header.pageSize 2 db.tables
+
+def Supported.observation (db : Supported) : Except Error Observation := do
+  let (tables, _) ← plannedTables db
+  pure {
+    schema := (db.schemaRows.zip tables).map fun (row, table) =>
+      (row.rowid, row.type, row.name, row.tableName, table.root, row.sql)
+    tables := tables.map fun table =>
+      { rootPage := table.root
+        rows := table.table.cells.map fun cell => (cell.rowid, cell.values) } }
+
+def findPage? (pages : List BTree.Rowid.Write.Page) (number : Nat) : Option (List UInt8) :=
+  match pages.find? (fun page => page.number == number) with
+  | some page => some page.bytes
+  | none => none
+
+def materializePages (pageCount : Nat) (pages : List BTree.Rowid.Write.Page) : Except Error Bytes := do
+  let bytes ← (List.range' 1 pageCount).mapM fun number =>
+    fromOption (.unsupported s!"internal rebuild plan did not produce page {number}") (findPage? pages number)
+  pure (Bytes.ofList bytes.flatten)
+
 def encodeSupported (db : Supported) : Except Error Bytes := do
-  let schemaCells ← db.schemaRows.zipIdx.mapM fun (row, index) => compactSchemaCell row (compactRoot index)
-  let schema ← layoutTablePage db.image.header.pageSize 1 (normalizedHeader db) schemaCells
-  let pages ← db.pages.zipIdx.mapM fun (page, index) => layoutTablePage db.image.header.pageSize (compactRoot index) [] page.cells
-  pure (Bytes.ofList (schema ++ pages.flatten))
+  let pageSize := db.image.header.pageSize
+  let (tables, afterTables) ← plannedTables db
+  let schemaCells ← (db.schemaRows.zip tables).mapM fun (row, table) => compactSchemaCell pageSize row table.root
+  /- First plan with a same-length placeholder header to discover whether the
+     sqlite_schema tree needs child pages after the table plans. -/
+  let schemaProbe ← mapWriter (BTree.Rowid.Write.encode pageSize 1 afterTables (List.replicate 100 0) schemaCells)
+  let pageCount := schemaProbe.next - 1
+  let schema ← mapWriter (BTree.Rowid.Write.encode pageSize 1 afterTables (normalizedHeader db pageCount) schemaCells)
+  materializePages pageCount (schema.pages ++ (tables.flatMap fun table => table.plan.pages))
 
 end Silmaril.Formats.Sqlite.Vacuum

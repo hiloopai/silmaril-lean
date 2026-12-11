@@ -13,6 +13,16 @@ variable {ss : Sources} {t : Surface.Target}
 instance {d : Spine t ss} {path l} (s : Inactive.Site d path l) (k) (q) :
     Decidable (Prior s k q) := by unfold Prior; infer_instance
 
+def checkBody {w} (scope : Numeric.Adapter.Constrained.Scope w) (q : Numeric.Adapter.Constrained.Signature)
+    (ν : Numeric.Assignment q.plain.params.sizes.length) (fuel : Nat) (closed : Surface.Expr) :
+    (u : Input) → Check (u.Checked scope q closed)
+  | .inline .. => do
+    let v ← Numeric.Source.synthUsing {} (identifier scope q.needs ν fuel) fuel
+      (locals [] q.needs) closed {result := some q.plain.scheme.body}
+    Numeric.Source.requireType closed.span q.plain.scheme.body v
+  | .rep _ _ xs e =>
+    Linker.Sized.operand {} (identifier scope (s := q.plain) ⟨[]⟩ ν fuel) fuel e xs [] q.plain.scheme.body
+
 def check (d : Spine t ss) (path : Key) (l : Surface.Span) (u : Input) (fuel := 512) :
     Check (Body d path l u) := do
   let a ← locate d path l fuel
@@ -24,11 +34,7 @@ def check (d : Spine t ss) (path : Key) (l : Surface.Span) (u : Input) (fuel := 
       let some ⟨ν, admitted⟩ := Numeric.Adapter.witness? q.plain.scheme.ranges
         | reject l "no witness for family ranges"
       let ⟨⟨s, hs⟩⟩ ← ((context a).read a.scope.visible l).map ULift.up
-      let needs := u.needs q
-      let hints : Numeric.Source.Hints (resolution s (s := q.plain) needs) := {}
-      let ⟨v⟩ ← (Numeric.Source.synthUsing hints (identifier s needs ν fuel) fuel
-        (locals [] needs) e.rhs { result := some q.plain.scheme.body }).map ULift.up
-      let ⟨b⟩ ← (Numeric.Source.requireType l q.plain.scheme.body v).map ULift.up
+      let ⟨b⟩ ← (checkBody s q ν fuel e.rhs u).map ULift.up
       return ⟨a, e, ok.1, q, hq, valid.1, valid.2, ok.2.1, ok.2.2, ⟨ν, admitted⟩, s, hs, b⟩
     else reject l "invalid family arity, quotation or ambiguous tuple"
   else reject l "excluded alternative needs the original numeric family"

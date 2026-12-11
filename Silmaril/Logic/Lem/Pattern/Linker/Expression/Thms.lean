@@ -62,6 +62,12 @@ theorem denotes_guardedLet {b rhs} (u : Term F l.ctx a) (t : Term F l.ctx r) (c 
   .input u [c] _ (.letIn ..) aligned (fun δ ρ => ⟨c, .head _, ok δ ρ⟩)
     (fun δ ρ => ⟨0, (hit δ ρ).2⟩) arity
 
+theorem list_matches (p : Pat M (.list a)) (u : Term F l.ctx (.list a))
+    {k : Nat} {tests : Cube} (length : HasLength M u k)
+    (cube : p.cube = some tests) (spine : tests ⊆ listSpine k) (δ : TyEnv ps.length) (ρ : Env δ l.ctx) :
+    ∃ σ, p.Matches δ (u.eval M δ ρ) l ρ σ :=
+  Proofs.list_matches p u length cube spine δ ρ
+
 /-- A list of known length satisfies all resolved tests confined to its spine.
 The ordinary pattern selectors supply the original body in binder order. -/
 theorem list_hit (R : Resolver M ps.length) (c : Clause M l (.list a) r) (u : Term F l.ctx (.list a))

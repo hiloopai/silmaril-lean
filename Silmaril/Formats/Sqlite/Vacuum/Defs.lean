@@ -22,10 +22,12 @@ structure Result where
 
 def compactInto (source : Bytes) : Except Error Result := do
   let input ← decodeSupported source
+  let sourceObservation ← input.observation
   let outputBytes ← encodeSupported input
   let output ← decodeSupported outputBytes
-  if h : output.observation = input.observation then
-    pure ⟨outputBytes, input.observation, output.observation, h⟩
+  let outputObservation ← output.observation
+  if h : outputObservation = sourceObservation then
+    pure ⟨outputBytes, sourceObservation, outputObservation, h⟩
   else
     throw .verification
 

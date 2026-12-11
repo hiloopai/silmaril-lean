@@ -48,7 +48,7 @@ def request (a : Inactive.Site d path l) : (u : Input) → Check (Request a u)
       else reject l "invalid excluded family inline"
   | .rep dst p xs e => do
     let ⟨k, hk⟩ ← Linker.address a.scope.visible .function p
-    if h : (t == dst) = false ∧ Linker.formalsOK a.scope.visible (xs.map variablePattern) ∧
+    if h : (t == dst) = false ∧ distinct (xs.map variablePattern) ∧
         Linker.locked dst a.scope.visible p k = false then
       return ⟨k, _, _, .rep h.1 (.replacement (by cases dst <;> rfl) hk h.2.1 h.2.2)⟩
     else reject l "invalid excluded family representation"
@@ -81,6 +81,22 @@ def Prior (a : Inactive.Site d path l) (k : Key) (q : Numeric.Adapter.Constraine
   (a.world.familyAt k).map Numeric.Family.profile = some q.lower.profile ∨
     (k = a.scope.key (k.getLastD "") ∧ a.scope.pendingFamilies.lookup (k.getLastD "") = some q.lower)
 
+open Numeric.Adapter.Constrained (resolution locals)
+
+/-- Ordinary inline parameters are patterns. A representation instead
+has explicit names and a single operand, as on the active path. -/
+def Input.Checked {w} (c : Numeric.Adapter.Constrained.Scope w) (q : Numeric.Adapter.Constrained.Signature)
+    (closed : Surface.Expr) : Input → Type
+  | .inline .. => Numeric.Source.CheckedIn (resolution c (s := q.plain) q.needs)
+      (locals [] q.needs) closed.val q.plain.scheme.body
+  | .rep _ _ xs e => Linker.Sized.Operand (resolution c (s := q.plain) ⟨[]⟩) xs e
+
+def Input.term {w} {c : Numeric.Adapter.Constrained.Scope w} {q : Numeric.Adapter.Constrained.Signature}
+    {closed : Surface.Expr} : (u : Input) → u.Checked c q closed →
+      Linker.Sized.Code w.frag q.plain (locals [] (u.needs q)) q.plain.scheme.body
+  | .inline .., b => b.term
+  | .rep .., b => b.term
+
 structure Body (d : Spine t ss) (path : Key) (l : Surface.Span) (u : Input) where
   site : Inactive.Site d path l
   source : Request site u
@@ -94,7 +110,8 @@ structure Body (d : Spine t ss) (path : Key) (l : Surface.Span) (u : Input) wher
   inhabited : ∃ ν, Numeric.Satisfies sig.plain.scheme.ranges ν
   scope : Numeric.Adapter.Constrained.Scope site.world
   scope_ok : scope.visible = site.scope.visible ∧ scope.ctx = site.info.context ∧ scope.table = (context site).table
-  checked : Numeric.Source.CheckedIn (Numeric.Adapter.Constrained.resolution scope (s := sig.plain) (u.needs sig))
-    (Numeric.Adapter.Constrained.locals [] (u.needs sig)) source.rhs.val sig.plain.scheme.body
+  checked : u.Checked scope sig source.rhs
+
+def Body.term {u} (b : Body d path l u) := u.term b.checked
 
 end Silmaril.Logic.Lem.Directives.Inactive.Family

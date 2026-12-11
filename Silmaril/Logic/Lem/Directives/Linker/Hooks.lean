@@ -1,6 +1,8 @@
 module
 
+public import Silmaril.Logic.Lem.Elaboration.Layout.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Boolean
+public import Silmaril.Logic.Lem.Directives.Linker.Field.Formals
 public import Silmaril.Logic.Lem.Directives.Linker.Plan
 public import Silmaril.Logic.Lem.Directives.Linker.Presentation
 
@@ -132,6 +134,38 @@ a replacement. The required equation is still about this world's runtime. -/
 abbrev SiteVerifier (r : Rules) (D : TypeModel) :=
   (w : World) → w.rules = some r → w.types = D → Scope → VerifierAt w
 
+attribute [local instance] Elaboration.instDecidableEqSpan
+
+/-- Match only the generated prefix, including the source locations.
+Never interpret a lambda inside the operand as representation formals. -/
+def matchFormals : (xs : List Surface.Name) → (ps : List Surface.Pattern) →
+    Option (PLift (ps = xs.map variablePattern))
+  | [], [] => some ⟨rfl⟩
+  | ⟨l, x⟩ :: xs, ⟨m, .app ⟨⟨n, y⟩, []⟩ []⟩ :: ps =>
+    if h : m = l ∧ n = l ∧ y = x then
+      (matchFormals xs ps).map fun eq => ⟨by rw [h.1, h.2.1, h.2.2, eq.down]; rfl⟩
+    else none
+  | _, _ => none
+
+/-- A representation formal binds its declared domain even if its name
+is a constructor. Delegate the intact operand in the *same* namespace,
+so ordinary pattern resolution there is unaffected. -/
+def representationKeys {ns ps} (xs : List Surface.Name) (go : RecurKeys w ns ps) :
+    RecurKeys w ns ps := fun ls Γ δ e hint group =>
+  match xs, e with
+  | x :: xs, ⟨l, .lambda pats rhs⟩ => do
+    let some ⟨eq⟩ := matchFormals (x :: xs) pats | reject l "incorrect representation prefix"
+    let some a := hint | reject l "missing representation signature"
+    if group.isNone && !TupleShape.clear a then reject l "missing representation grouping"
+    let some key := Shape.keyAt a (group.getD a) | reject l "invalid representation grouping"
+    let some args := Field.openFormals (x :: xs) ⟨ls, Γ, a⟩ δ key | reject l "invalid representation prefix"
+    let i := args.input
+    let expected := if TupleShape.clear i.result then none else some args.group.val
+    let b ← requireType l i.result (← go i.locals i.ctx args.keys rhs (some i.result) expected)
+    return ⟨a, args.formals.close b.term, by rw [eq]; exact args.formals.lowers b.term b.lowers⟩
+  | [], e => go ls Γ δ e hint group
+  | _, e => reject e.span "missing representation prefix"
+
 /-- Signed definitions and replacements inherit the grouping of the
 canonical key. Alias spellings must not supply a second scheme. -/
 def templateBodies (scope : Scope) (cmd : Command) (go : (ps : List String) → RecurKeys w scope.visible ps) :
@@ -152,6 +186,9 @@ def installAt (inc : Component (rules t) r D) (agreement : SiteVerifier r D)
     Option (Check (CheckedInstallation w scope decl pub)) :=
   (propose t scope decl.span decl.val).map fun result => result.bind fun ⟨cmd, h⟩ =>
     if same : cmd.publication scope = pub then
+      let go := match decl.val with
+        | .directive (.termRep _ .function _ xs (.replacement _)) => fun ps => representationKeys xs (go ps)
+        | _ => go
       (executeAt inc hr (agreement w hr hd scope) (templateBodies scope cmd go) cmd h).map fun i => same ▸ i
     else reject decl.span "directive publication does not match its source"
 

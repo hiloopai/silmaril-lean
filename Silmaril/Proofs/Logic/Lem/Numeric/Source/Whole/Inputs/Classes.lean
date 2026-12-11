@@ -29,7 +29,7 @@ theorem disjoint_classes (h : contract t T f s d p k) :
     have pub := ordinary_publication x.destination
     cases h with
     | spec => cases spec
-    | binding => cases pub
+    | binding | representation => cases pub
 
 open Classes.Reconstruction.Declarations (class_input_iff)
 variable (a : Standard.Prepared t)

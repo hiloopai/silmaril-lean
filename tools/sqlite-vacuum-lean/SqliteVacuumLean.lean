@@ -12,7 +12,7 @@ private def usage : String :=
   "Native Lean VACUUM INTO slice. INTO creates DEST from SOURCE without mutating SOURCE.\n" ++
   "Existing non-empty destinations are refused. Existing empty destinations require\n" ++
   "--allow-empty-existing. URI filenames, attached schemas, WAL/sidecars,\n" ++
-  "auto_vacuum, indexes, interior pages, overflow and WITHOUT ROWID tables are not\n" ++
+  "auto_vacuum, indexes, overflow, deeper output trees and WITHOUT ROWID tables are not\n" ++
   "implemented.\n"
 
 private def rejectSidecars (path : System.FilePath) : IO Unit := do
@@ -108,7 +108,7 @@ private def runCheck : List String → IO UInt32
       let input ← readSource (System.FilePath.mk sourceText)
       match Vacuum.decodeSupported input with
       | .ok db =>
-          IO.println s!"supported: pages={db.image.pageCount} page_size={db.image.header.pageSize} tables={db.pages.length}"
+          IO.println s!"supported: pages={db.image.pageCount} page_size={db.image.header.pageSize} tables={db.tables.length}"
           return 0
       | .error error =>
           IO.eprintln s!"sqlite_vacuum_lean: {error.message}"

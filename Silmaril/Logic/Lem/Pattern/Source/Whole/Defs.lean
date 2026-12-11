@@ -26,7 +26,6 @@ structure Header (V : Linker.Profile) (w : World) (s : Scope) (ts : Surface.Targ
     letI := V.observations ev
     (V.resolver ev lib s.visible ps).resolve [] src type = .ok ⟨pat,linear⟩
   consistent : TupleArity.Consistent (TupleArity.ofPattern src)
-  total : letI := w.frame.types; letI := V.observations ev; Linker.Total pat
   published : letI := w.frame.types; letI := V.observations ev; pub = Linker.publication pat
   fresh : ∀ x ∈ pub.values, w.lookup (s.key x) = none
 
@@ -76,6 +75,10 @@ structure Header.Matches (A : Alignment P) (f : Extension w v) (x : h.Tree P) : 
   meets : x.Meets (A.code w s.visible ps) (A.ok w s.visible ps)
   checked : Linker.Justified w s.visible
     (Linker.child (ps := ps) [] (annotate b.annotation b.body) (x.emit (A.code w s.visible ps)))
+  hit :
+    letI := w.frame.types
+    letI := V.observations h.ev
+    Linker.Hits h.pat (x.emit (A.code w s.visible ps))
   original :
     letI := w.frame.types
     letI := V.observations h.ev

@@ -97,6 +97,8 @@ polymorphic recursive instantiation, overlapping patterns, multiple
 decreasing columns, escaping peers before the list argument, and
 unproved termination. Other [recursion policies](lem-recursion.md)
 have their own domains.
+For overlapping clauses or a non-list argument, the [supplied clause rule](lem-supplied-clauses.md)
+accepts explicit coverage and simultaneous solution proofs.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Recursion.Spine.Mutual.Tests

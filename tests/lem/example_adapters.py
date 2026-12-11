@@ -28,7 +28,7 @@ READING_MODULES = ["Library.Whole.Supplied", "Library.Word.Installation.Bitwise"
                    "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
                    "Indreln.Source.Separate.Standard", "Indreln.Source.Separate.Whole.Thms",
                    "Standard.Cmm.Parameters.Defs",
-                   "Recursion.Spine.Search.Written.Read"]
+                   "Recursion.Spine.Search.Written.Read", "Recursion.Spine.Clauses.Written.Read"]
 RECOVERED = ["land", "lor", "lxor", "lnot", "lsl", "asr"]
 HOL_REJECTION = (f'File "{VALUE}", line 117, character 56 to line 117, character 61\n'
                  "  Type error: unbound variable for targets {hol}: lxor")
@@ -143,7 +143,7 @@ def replay(work, src, rows, refs, compiled, env, *, recover=False, whole=False):
     manifest.write_text(json.dumps(requests), encoding="utf-8")
     modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
                "Indreln.Source.Chain.Nominal", "Indreln.Source.Mapped.Whole.Inputs.Thms",
-               "Indreln.Source.Separate.Standard"]
+               "Indreln.Source.Separate.Standard", "Recursion.Spine.Environment.Input"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules + READING_MODULES))
     hints = [witness_policies(work, src, examples[LIGHT], refs, compiled, env, hints_only=whole)] if LIGHT in examples else []
     for name in ("Recovery", "Readings"):
@@ -427,6 +427,30 @@ def collect_imports(result, path, closure, unique):
         variant["roots"].append(path)
 
 
+def check_whole(row, target):
+    """Require complete readings on the pin, including every imported job."""
+    path = row["path"]
+    data = row[target]
+    result = data["whole"]
+    if data["upstream"]["phase"] != "checked":
+        if target != "hol" or VALUE not in row["closure"]:
+            raise SystemExit(f"unexpected rejected example {path} on {target}")
+        rejection(result, VALUE, 116, 1, "cannot infer mixed constrained binding")
+        return
+    if result["phase"] != "ok":
+        raise SystemExit(f"lost Whole link for {path} on {target}: {result}")
+    if not result["certificate"]:
+        local = [j["line"] for j in result["root"] if not j["matched"]]
+        imports = [(result["order"][f], j) for f, j, *_, ok in result["imports"] if not ok]
+        raise SystemExit(f"missing Whole certificate for {path} on {target}, "
+                         f"declined root lines {local}, imported jobs {imports}")
+    if path == LIGHT:
+        groups = [(j["line"], j["keys"], j["operands"]) for j in result["root"]
+                  if j["form"] == "value.recursive" and j["line"] in (1322, 1329)]
+        if groups != [(1322, [["Caml_typedef", "num_tv"]], 3), (1329, [["Caml_typedef", "shiftE"]], 2)]:
+            raise SystemExit(f"changed OCaml Light list clauses on {target}: {groups}")
+
+
 def whole_summary(rows):
     """Count only the written root. Imported scripts remain contextual and separate."""
     result = {}
@@ -436,6 +460,7 @@ def whole_summary(rows):
         for row in rows:
             if row["group"] != "examples":
                 continue
+            check_whole(row, t)
             data = row[t]
             positive = data["upstream"]["phase"] == "checked"
             reading = data["whole"]
@@ -450,5 +475,8 @@ def whole_summary(rows):
                     counts = forms.setdefault(job["form"], dict(jobs=0, matched=0))
                     counts["jobs"] += 1
                     counts["matched"] += job["matched"]
+        expected = 511 if t == "hol" else 790
+        if sum(form["jobs"] for form in forms.values()) != expected:
+            raise SystemExit(f"changed positive example job count on {t}, expected {expected}")
         result[t] = dict(links=links, positiveRootForms=forms, imports=imports)
     return result

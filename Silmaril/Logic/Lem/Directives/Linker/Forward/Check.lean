@@ -88,7 +88,9 @@ def checkAt? (d : Spine t ss) {k} (o : Origin d k) (i : Index d) : Option (Equat
     unless TupleShape.clear sig.result || key.isSome do none
     let fuel := 4 * a.decl.span.stop.offset + 1
     let hook := d.hooks.runGroup a.before a.rules a.types
-    let b ← (checkBodyGroup fuel a.before hook a.scope.visible sig src.closed key).toOption
+    let check := representationKeys src.xs (synthGroup a.before hook a.scope.visible sig.params fuel)
+    let term ← (check [] Fin.elim0 (.empty _) src.closed (some sig.result) (key.map Subtype.val)).toOption
+    let b ← (requireType src.closed.span sig.result term).toOption
     let ⟨h⟩ ← added? k q.lower (abstractBody q b.term) a.install.extension
     return ⟨o, i, ok.1, src, ok.2.1, ok.2.2.1, ok.2.2.2.1, b, h, ok.2.2.2.2⟩
   else none

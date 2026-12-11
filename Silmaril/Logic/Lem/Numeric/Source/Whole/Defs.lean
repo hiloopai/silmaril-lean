@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Source.Whole.Binding
+public import Silmaril.Logic.Lem.Directives.Linker.Sized.Semantics
 
 /-! # Whole-source contracts for numeric specifications and definitions -/
 
@@ -13,11 +13,12 @@ variable {t : Surface.Target} {T : Core.TypeModel} {s : Scope}
   {w v : Frame} {d : Surface.Decl} {p : Publication}
 
 /-- Sites owned by the numeric linker, distinct from sized nominal
-constructor publications and backend representations. -/
+constructor publications and foreign representations. -/
 def site (d : Surface.Decl) (p : Publication) : Bool :=
   match d.val with
   | .spec .. => p.pendingFamily.isSome
   | .value (.plain ..) => !p.families.isEmpty
+  | .directive (.termRep _ .function _ _ (.replacement _)) => p.metadata.isEmpty && !p.families.isEmpty
   | _ => false
 
 abbrev Rule (t : Surface.Target) (T : Core.TypeModel) (w : Frame) (s : Scope)
@@ -44,6 +45,9 @@ inductive Clause (t : Surface.Target) (T : Core.TypeModel) (w v : Frame) (s : Sc
   | spec {l x ascii ty p} : Rule t T w s ⟨l, .spec x ascii ty⟩ p v →
       Clause t T w v s ⟨l, .spec x ascii ty⟩ p Fin.elim0
         (fun _ _ _ => ∃ sig, p.pendingFamily = some (x.val, ascii, sig) ∧ WrittenDomain ty sig)
+  | representation {l dst path xs e x} (a : Directives.Linker.Sized.Definition t dst T w v s path xs e x) :
+      Clause t T w v s ⟨l, .directive (.termRep dst .function path xs (.replacement e))⟩ {families := [x]}
+        (fun _ => a.family) (fun ys => a.Computes (ys (0 : Fin 1)))
   | binding {l ts b x rhs} (g : Binding T s x.val b rhs v w) :
       selected t ts = true → bindingRhs b = some (x, rhs) →
       s.visible.constructorAt [x.val] = none → w.lookup (s.key x.val) = none → w.familyAt (s.key x.val) = none →

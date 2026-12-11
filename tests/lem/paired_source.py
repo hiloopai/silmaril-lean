@@ -26,6 +26,8 @@ import Silmaril.Logic.Lem.Pattern.Source.Whole.PhantomTests
 meta import Silmaril.Logic.Lem.Pattern.Source.Whole.PhantomTests
 import Silmaril.Logic.Lem.Directives.Linker.Forward.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.Forward.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Sized.Tests
+meta import Silmaril.Logic.Lem.Directives.Linker.Sized.Tests
 open Silmaril.Logic.Lem.CrossTarget
 open Silmaril.Logic.Lem.Pattern.Source.Whole
 def patterns := (PolymorphicTests.cases ++ PhantomTests.cases).map fun (ss, ok) =>
@@ -33,7 +35,8 @@ def patterns := (PolymorphicTests.cases ++ PhantomTests.cases).map fun (ss, ok) 
 def ordinary := patterns ++ (Patterns.Tests.cases.map fun (ss, stock, _) =>
   (ss, [stock,stock,stock,stock])) ++ Unused.Tests.cases
 open Silmaril.Logic.Lem.Directives.Linker
-#eval IO.println (Lean.toJson (ordinary, Whole.PromiseTests.cases ++ Forward.Tests.cases)).compress
+def promises := Whole.PromiseTests.cases ++ Forward.Tests.cases ++ Sized.Tests.cases
+#eval IO.println (Lean.toJson (ordinary, promises)).compress
 """
 
 
@@ -76,10 +79,11 @@ def replay(work, src):
         "+Silmaril.Logic.Lem.CrossTarget.Unused.Tests", "+Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests",
         "+Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests",
         "+Silmaril.Logic.Lem.Pattern.Source.Whole.PhantomTests",
-        "+Silmaril.Logic.Lem.Directives.Linker.Forward.Tests")
+        "+Silmaril.Logic.Lem.Directives.Linker.Forward.Tests", "+Silmaril.Logic.Lem.Directives.Linker.Sized.Tests")
     ordinary, promises = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
     batches = ordinary + promises
-    pending = {("exact.lem",): "True", ("branch.lem",): "False", ("base.lem", "client.lem"): "False"}
+    pending = {("exact.lem",): "True", ("branch.lem",): "False", ("shadow.lem",): "True",
+               ("base.lem", "client.lem"): "False", ("sizes.lem",): "True"}
     phantom = ("demo.lem", "usepair.lem")
     assertion_count = 2 * len(pending)
     seen_phantom = False

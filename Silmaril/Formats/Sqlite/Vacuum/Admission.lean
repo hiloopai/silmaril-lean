@@ -36,8 +36,9 @@ structure TableCell where
   values : List Value
   deriving DecidableEq
 
-structure TablePage where
-  number : Nat
+structure Table where
+  sourceRoot : Nat
+  sourcePages : List Nat
   cells : List TableCell
   deriving DecidableEq
 
@@ -45,7 +46,8 @@ structure Supported where
   image : File.Image
   headerPrefix : Bytes
   schemaRows : List SchemaRow
-  pages : List TablePage
+  schemaPages : List Nat
+  tables : List Table
 
 structure TableObservation where
   rootPage : Nat

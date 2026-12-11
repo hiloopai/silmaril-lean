@@ -72,6 +72,13 @@ structure Cursor where
   private leafDepth : Option Nat
   private cells : List Cell
 
+/-- Pages claimed so far by this cursor, including visited b-tree pages and any
+visited overflow pages. On the cursor returned by `Cursor.nextWithCursor` with
+`none`, this is the complete page set for the scanned rowid-table tree and its
+admitted overflow chains. -/
+def Cursor.claimedPages (cursor : Cursor) : List Nat :=
+  cursor.pages.toList
+
 private def claim (image : File.Image) (limits : Limits) (pages : Std.TreeSet Nat)
     (number : Nat) : Except Error (Std.TreeSet Nat) := do
   if number == 0 || number > image.pageCount || number == image.header.lockPage ||
@@ -200,16 +207,49 @@ private def payload (c : Cursor) (cell : Cell) : Except Error (File.View × Curs
   if link != 0 || bytes.size != cell.size then throw (.overflow cell.key)
   return (File.View.ofBytes ⟨bytes⟩, { c with pages })
 
-/-- Return the next signed rowid and raw on-disk slots. No alias substitution,
-text decoding, or schema defaults. Only a successful end of scan returns none. -/
-def Cursor.next (cursor : Cursor) : Except Error (Option (Int64 × Record.Parsed × Cursor)) := do
+/-- A rowid-table row as read by the cursor: the signed rowid, the exact record
+payload bytes copied from the cell/overflow traversal, and the parsed record
+view over those same bytes. This is the operation-facing projection for
+rebuilders such as VACUUM: callers must not reconstruct `payload` by
+re-encoding decoded values. -/
+structure RawRecord where
+  rowid : Int64
+  payload : Bytes
+  record : Record.Parsed
+
+/-- Return the next row with its exact record payload bytes, retaining the
+cursor even at end-of-scan so callers can inspect the complete claimed page set.
+No alias substitution, text decoding, or schema defaults. Only a successful end
+of scan returns `none`. -/
+def Cursor.nextRawWithCursor (cursor : Cursor) : Except Error (Option RawRecord × Cursor) := do
   let c ← if cursor.cells.isEmpty then descend cursor else pure cursor
-  let cell :: rest := c.cells | return none
+  let cell :: rest := c.cells | return (none, c)
   let (view, c) ← payload { c with cells := rest } cell
   let some (size, first) := Varint.readNat? view 0 | throw (.record cell.key)
   if size <= first || size > view.length then throw (.record cell.key)
   if size > c.limits.maxHeaderBytes then throw .headerLimit
   let some record := Record.parse? view | throw (.record cell.key)
-  return some (cell.key, record, c)
+  return (some ⟨cell.key, view.materialize, record⟩, c)
+
+/-- Return the next signed rowid and raw on-disk slots, retaining the cursor even
+at end-of-scan so callers can inspect the complete claimed page set. No alias
+substitution, text decoding, or schema defaults. Only a successful end of scan
+returns `none`. Prefer `Cursor.nextRawWithCursor` for rebuilders that need the
+original record payload bytes. -/
+def Cursor.nextWithCursor (cursor : Cursor) : Except Error (Option (Int64 × Record.Parsed) × Cursor) := do
+  let (row?, cursor) ← cursor.nextRawWithCursor
+  match row? with
+  | none => return (none, cursor)
+  | some row => return (some (row.rowid, row.record), cursor)
+
+/-- Return the next signed rowid and raw on-disk slots. No alias substitution,
+text decoding, or schema defaults. Only a successful end of scan returns none.
+Prefer `Cursor.nextRawWithCursor` for rebuilders that need the original record
+payload bytes. -/
+def Cursor.next (cursor : Cursor) : Except Error (Option (Int64 × Record.Parsed × Cursor)) := do
+  let (row?, cursor) ← cursor.nextWithCursor
+  match row? with
+  | none => return none
+  | some (rowid, record) => return some (rowid, record, cursor)
 
 end Silmaril.Formats.Sqlite.BTree.Rowid

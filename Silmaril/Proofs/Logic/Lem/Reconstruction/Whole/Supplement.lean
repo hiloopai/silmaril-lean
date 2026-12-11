@@ -52,6 +52,7 @@ theorem ordered (p : Standard.Prepared .hol) (arb : Ordered.Arbitrary) :
       generalize d.val = node at src form
       cases src
       simp [Op.publication] at form
+    | printer => cases ‹Surface.TermRep› <;> simp [allocation, Numeric.Source.Whole.site, Library.Lists.publication] at form
     | _ => simp [allocation, Numeric.Source.Whole.site] at form
   · exact .inl direct
   · exact no.elim

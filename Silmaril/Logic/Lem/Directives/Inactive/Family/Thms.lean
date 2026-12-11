@@ -55,17 +55,17 @@ variable {t : Surface.Target} {d : Spine t ss} {u : Input} (b : Body d path l u)
 dictionary slots here. A target representation has none. -/
 def Body.specialize :=
   letI := Numeric.Vector.types T
-  b.checked.term.lower D.hom V.hom ν ok
+  b.term.lower D.hom V.hom ν ok
 
 theorem Body.eval_specialize (δ : TyEnv b.sig.plain.params.types.length)
     (ρ : @Env _ _ (Numeric.Vector.types T) δ (Numeric.Source.ctx (locals [] (u.needs b.sig)) ν)) :
     letI := Numeric.Vector.types T
-    (b.specialize D V ν ok).eval M δ ρ = b.checked.term.eval M ν ok δ ρ :=
+    (b.specialize D V ν ok).eval M δ ρ = b.term.eval M ν ok δ ρ :=
   Numeric.Expr.eval_lower D V _ ν ok δ ρ
 
 /-- Close an inline with its ordered dictionary arguments. -/
 def Body.inline {ts f} (b : Body d path l (.inline ts f)) : b.sig.lower.scheme.Body b.site.world.frag :=
-  abstract [] _ b.sig.needs b.checked.term
+  abstract [] _ b.sig.needs b.term
 
 theorem Body.eval_inline {ts f} (b : Body d path l (.inline ts f))
     {M : @Model (Numeric.Vector.types T) b.site.world.frag}
@@ -75,8 +75,8 @@ theorem Body.eval_inline {ts f} (b : Body d path l (.inline ts f))
     letI := Numeric.Vector.types T
     Curried.uncurry δ (fun i => (b.sig.needs.get i).goal.dict) (b.sig.plain.scheme.body.erase ν)
       (erase_arrows b.sig.needs b.sig.plain.scheme.body ν ▸ b.inline.eval M ν ok δ (fun i => i.elim0)) ds =
-        b.checked.term.eval M ν ok δ (supply ν δ [] (fun i => i.elim0) b.sig.needs ds) :=
-  Numeric.Adapter.Constrained.eval_abstract M ν ok δ [] _ _ b.sig.needs b.checked.term ds
+        b.term.eval M ν ok δ (supply ν δ [] (fun i => i.elim0) b.sig.needs ds) :=
+  Numeric.Adapter.Constrained.eval_abstract M ν ok δ [] _ _ b.sig.needs b.term ds
 
 /-- A replacement is checked at the plain type. The public instance
 still accepts its dictionaries, exactly as in the non-numeric case. -/
@@ -85,7 +85,7 @@ def Body.rep {dst p xs e} (b : Body d path l (.rep dst p xs e))
     (ν : Numeric.Assignment b.sig.plain.params.sizes.length) (ok : Numeric.Satisfies b.sig.plain.scheme.ranges ν) :
     Elaboration.Body b.site.world.frag (b.sig.instanceAt ν).lower :=
   Classes.abstractArgs ((b.sig.instanceAt ν).domains Ty.param)
-    (rename (fun i => i.elim0) (b.checked.term.lower A B ν ok))
+    (rename (fun i => i.elim0) (b.term.lower A B ν ok))
 
 /-- Specialization uses the primitive data and vector interpretations.
 No dictionary can affect an unquoted target replacement. -/
@@ -98,10 +98,10 @@ theorem Body.eval_rep {dst p xs e} (b : Body d path l (.rep dst p xs e))
     (ds : @Env _ _ (Numeric.Vector.types T) δ ((b.sig.instanceAt ν).domains Ty.param)) :
     letI := Numeric.Vector.types T
     Curried.uncurry δ _ _ ((b.rep D.hom V.hom ν ok).value M δ) ds =
-      b.checked.term.eval M ν ok δ (fun i => i.elim0) := by
+      b.term.eval M ν ok δ (fun i => i.elim0) := by
   unfold Body.rep Term.value
   erw [Classes.eval_abstractArgs, eval_rename, Numeric.Expr.eval_lower]
-  exact congrArg (b.checked.term.eval M ν ok δ) (funext fun i => i.elim0)
+  exact congrArg (b.term.eval M ν ok δ) (funext fun i => i.elim0)
 
 end Family
 end Silmaril.Logic.Lem.Directives.Inactive

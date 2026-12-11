@@ -59,15 +59,22 @@ theorem spine_sound {α : Type} (elem : α → Bits) (xs : List α) :
     · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp h
       exact ih b hb
 
+theorem list_matches {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
+    (p : Pat M (.list a)) (u : Term F l.ctx (.list a))
+    {k : Nat} {tests : Cube} (length : HasLength M u k)
+    (cube : p.cube = some tests) (spine : tests ⊆ listSpine k) (δ : TyEnv ps.length) (ρ : Env δ l.ctx) :
+    ∃ σ, p.Matches δ (u.eval M δ ρ) l ρ σ := by
+  have h := spine_sound (observe δ a) (u.eval M δ ρ)
+  rw [length δ ρ] at h
+  exact p.cube_sound cube δ (u.eval M δ ρ) ρ (fun t ht => h t (spine ht))
+
 theorem list_hit {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
     (R : Resolver M ps.length) (c : Clause M l (.list a) r) (u : Term F l.ctx (.list a))
     {k : Nat} {tests : Cube} (length : HasLength M u k)
     (cube : c.pat.cube = some tests) (spine : tests ⊆ listSpine k) (δ : TyEnv ps.length) (ρ : Env δ l.ctx) :
     (c.pat.test R.data u).eval M δ ρ = true ∧
       First δ ρ (u.eval M δ ρ) [c] 0 ((c.pat.feed u (c.pat.close l c.body)).eval M δ ρ) := by
-  have h := spine_sound (observe δ a) (u.eval M δ ρ)
-  rw [length δ ρ] at h
-  obtain ⟨σ, m⟩ := c.pat.cube_sound cube δ (u.eval M δ ρ) ρ (fun t ht => h t (spine ht))
+  obtain ⟨σ, m⟩ := list_matches c.pat u length cube spine δ ρ
   exact ⟨(c.pat.test_iff R.data δ u ρ ρ).mpr ⟨σ, m⟩,
     (c.pat.eval_feed δ u c.body ρ σ m).symm ▸ .hit m⟩
 
