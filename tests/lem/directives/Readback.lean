@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Logic.Lem.Directives.Readback.Options
-meta import Silmaril.Logic.Lem.Directives.Readback.Options
+import Silmaril.Logic.Lem.Directives.Readback.Provenance.Maybe
+meta import Silmaril.Logic.Lem.Directives.Readback.Provenance.Maybe
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 
@@ -10,7 +10,7 @@ meta import tests.lem.library.numbers.Logical
 open Silmaril.Logic.Lem Directives.Readback Standard.VerifiedTargets.Emitted
 
 public def main (args : List String) : IO Unit := do
-  let [target, root, path] := args | throw (IO.userError "expected TARGET ROOT FIELDS")
+  let [target, root, path, sigPath] := args | throw (IO.userError "expected TARGET ROOT FIELDS SIGNATURE")
   let t ← match target with
     | "hol" => pure Surface.Target.hol
     | "isabelle" => pure .isabelle
@@ -32,3 +32,20 @@ public def main (args : List String) : IO Unit := do
     unless xs[unused]? == some "true" && (Maybe.check? d L (xs.set unused "false")).isNone do
       throw (IO.userError "changed the discarded default")
     IO.println s!"{target} maybe_3 matches the original sites at {lines}. Changed default rejected."
+
+    let block := rows.drop 31
+    let probes := (← IO.FS.lines sigPath).toList.map (·.splitOn " ")
+    let some batch := Provenance.Maybe.check? d L probes block
+      | throw (IO.userError "Maybe sites, signature or claims disagree")
+    let owned := (Provenance.Maybe.owned d).map (·.decl.span.start.line)
+    unless owned == (if t == .hol then [19,24,29,91,108,121,162,185] else [20,26,31,90,164,183]) &&
+        batch.batch.consumers.length == 23 do
+      throw (IO.userError "incomplete Maybe batch")
+    for forged in [block.drop 1, block.reverse, block.modify 0 (·.set 18 "Other"),
+        block.modify 0 (·.set 2 "Other")] do
+      unless (Provenance.Maybe.check? d L probes forged).isNone do
+        throw (IO.userError "accepted an incomplete, reordered or shadowed batch")
+    unless (Provenance.Maybe.check? d L (probes.modify 1 (·.set 4 "Other")) block).isNone do
+      throw (IO.userError "accepted a signature from another theory")
+    let refs := Provenance.uses (Options.reader d L) batch.batch.consumers
+    IO.println s!"{target} checked sites {owned} against 23 assertions and {refs.length} native constant occurrences."

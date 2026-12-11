@@ -35,18 +35,29 @@ BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
 # Require the upstream environment even when its backend printer fails.
 # Counts are for the original root, independent of jobs in its imports.
 TEST_JOBS = {
+    "tests/backends/classes2.lem": 11,
     "tests/backends/classes3.lem": 4,
     "tests/backends/coq_exps_test.lem": 28,
     "tests/backends/indreln2.lem": 3,
     "tests/backends/pats.lem": 9,
     "tests/backends/types.lem": 17,
+    "tests/ident_backend/basic_type.lem": 25,
     "tests/ident_backend/identifiers.lem": 16,
 }
 POSITIVE_TESTS = TEST_JOBS.keys() | {
-    "tests/backends/classes2.lem", "tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem",
+    "tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem",
     "tests/backends/exps.lem", "tests/backends/pats3.lem", "tests/backends/textests/out10.lem",
-    "tests/ident_backend/basic_exprs.lem", "tests/ident_backend/basic_type.lem",
+    "tests/ident_backend/basic_exprs.lem",
     "tests/ident_backend/basic_typedefs.lem", "tests/ident_backend/do_notation.lem",
+}
+# Additional root-only interpretations, strict guard line and required
+# completed root job count. No point interpretation contributes to supplied-ok.
+ROWS = ["matchPoint", "parameterPoint", "functionPoint"]
+COMPLETIONS = {
+    "tests/backends/exps.lem": (["parameterPoint"], 114, 89),
+    "tests/backends/pats3.lem": (ROWS, 79, 64),
+    "tests/ident_backend/basic_exprs.lem": (ROWS, 28, 72),
+    "tests/ident_backend/do_notation.lem": (["doPoint"], 50, 9),
 }
 CLIENTS = {BITWISE, *TEST_JOBS}
 
@@ -370,9 +381,9 @@ def check_bindings(path, result, bindings, mode):
             raise SystemExit(f"missing or conflated declaration and printer for {path} {name} ({mode})")
 
 
-def check_extra_sites(row, target, by_path):
+def check_extra_sites(row, target, by_path, mode="supplied"):
     data = row[target]
-    result = data["supplied"]
+    result = data[mode]
     sites = result["installations"]
     if "unfoldr" in data["supplies"]:
         # The checked implementation is at the recursive body following the val.
@@ -382,7 +393,7 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing guarded unfoldr in {row['path']} on {target}")
     if "orderedARB" in data["supplies"]:
         check_bindings("library/set_extra.lem", result, {"toOrderedListBy": {"val": 106, "representation": 108}},
-                       "supplied")
+                       mode)
     if "widths" in data["supplies"]:
         path = "library/machine_word.lem"
         widths = [(s["line"], s["name"][0]) for s in by_path[path][target]["inventory"]
@@ -426,17 +437,30 @@ def check_test(row, target, result):
     if result["phase"] != "ok":
         if result["file"] != path:
             raise SystemExit(f"import failure in {path} on {target}: {status(result)}")
-        # Accept later progress or a complete link, but keep the first
-        # diagnostic beyond the overloaded examples through test22.
-        if path == "tests/backends/exps.lem" and (result["phase"] != "link" or result["line"] < 53):
-            raise SystemExit(f"earlier failure in {path} on {target}: {status(result)}")
         return
+    if path in ("tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem"):
+        raise SystemExit(f"unexpected link of a non-realizable free datatype in {path} on {target}")
     if not result["separated"]:
         raise SystemExit(f"runtime binding at a type-only key in {path} on {target}")
     stem = Path(path).stem
     owner = stem[0].upper() + stem[1:]
     sites = [s for s in result["installations"] if s["file"] == path]
     defs = [k[1:] for k in result["definitions"] if k[0] == owner]
+    if path == "tests/backends/classes2.lem":
+        values = {s["line"]: s["values"] for s in sites if s["values"]}
+        if ([s["line"] for s in sites] != [3, 8, 13, 18, 22, 27, 32, 33, 35, 39, 41]
+                or values != {3: ["to_num"], 18: ["Leaf", "Node"], 22: ["to_num_bintree"],
+                              32: ["My_pair"], 33: ["to_num_my_pair"], 39: ["My_pair2"]}
+                or sites[4]["metadata"] != ["#qualified:to_num_bintree"]
+                or any(s["scope"] != [owner] or s["foreign"] for s in sites)):
+            raise SystemExit(f"incorrect Classes2 binary fold or instance sites on {target}")
+    if path == "tests/ident_backend/basic_type.lem":
+        ordinary = [1, 2, 3, 4, 5, 10, 6, 7, 8, 9, 12, 13, 16, 17]
+        families = ["D", "E", "F", "test11", "test14", "test15", "test18", "test19"]
+        if (defs != [[f"test{i}"] for i in ordinary]
+                or [f for s in sites for f in s["families"]] != families
+                or [s["line"] for s in sites] != [3, 5, 7, 9, 11, 13, 35, 41, 43, 49, 51]):
+            raise SystemExit(f"incorrect Basic_type definitions or numeric families on {target}")
     if path == "tests/backends/indreln2.lem" and [s["values"] for s in sites] != [["Z", "S"], ["add"], ["mul"]]:
         raise SystemExit(f"missing original relation declarations on {target}")
     if path == "tests/backends/pats.lem":
@@ -463,6 +487,66 @@ def check_test(row, target, result):
             or [s["line"] for s in sites] != [3, *(line for line, _, _ in inactive), 16]
             or any(s["scope"] != ["Classes3"] or s["foreign"] for s in sites)):
         raise SystemExit(f"incorrect Classes3 method projection or inactive declarations on {target}")
+
+
+def check_completion(row, target):
+    """Each point interpretation has a strict control on the same unmodified closure."""
+    path, data = row["path"], row[target]
+    policies, line, jobs = COMPLETIONS[path]
+    strict, completed = data["supplied"], data["completed"]
+    message = "do pattern requires coverage" if "doPoint" in policies else "pattern coverage unproved"
+    if (strict["phase"] != "link" or strict["file"] != path
+            or strict["line"] != line or strict["message"] != message):
+        raise SystemExit(f"lost strict coverage guard in {path} on {target}: {status(strict)}")
+    check_test(row, target, completed)
+    if completed["phase"] != "ok" or completed["rootJobs"] != jobs:
+        raise SystemExit(f"lost opt-in link of {path} on {target}: {status(completed)}")
+    if path == "tests/backends/pats3.lem":
+        keys = [k[1:] for k in completed["definitions"] if k[0] == "Pats3"]
+        sites = [s for s in completed["installations"] if s["file"] == path]
+        # Three type declarations and four recursive jobs. The last installs two
+        # functions from interleaved clauses. test46 is an inline installation.
+        indices = [*range(1, 41), *range(47, 62)]
+        installed = [(s["line"], s["types"], s["values"]) for s in sites]
+        expected = [(164, ["t1"], ["C1", "C2", "C3"]), (182, ["t2"], ["CC1", "CC2", "CC3"]),
+                    (226, [], ["test41"]), (227, [], ["test42"]), (228, [], ["test43"]),
+                    (230, [], ["test44", "test45"]), (238, [], ["test46"]), (249, ["t3"], [])]
+        if (keys != [[f"test{i}"] for i in indices] + [["test61a"]] or installed != expected
+                or sites[-1]["metadata"] != ["f1", "f2"]
+                or any(s["scope"] != ["Pats3"] or s["foreign"] for s in sites)):
+            raise SystemExit(f"lost Pats3 definitions or recursive clauses on {target}")
+        points = [0, 3, 4, 5, 28, 29, 30, 31, 39, 40, 41, 49, 50, 51]
+
+        def label(x):
+            if x in (4, 29, 30, 40):
+                return f"x = {x}"
+            if x < 30:
+                return "x <> 4 && x <> 29 && x < 30"
+            return "x <> 40 && 31 <= x < 50" if x < 50 else "50 <= x"
+
+        if completed.get("offsetSamples") != [[x, [label(x), label(x)]] for x in points]:
+            raise SystemExit(f"lost distinct Pats3 offset schemes or first-matching rows on {target}")
+    if path == "tests/ident_backend/basic_exprs.lem":
+        keys = [k[1:] for k in completed["definitions"] if k[0] == "Basic_exprs"]
+        # test63 and test64 are interleaved. The vector block 67–82 is a comment.
+        indices = [*range(1, 33), 63, *range(33, 48), 64, *range(48, 53), *range(54, 63), 65, 66, 83]
+        # Like Coq_exps_test.aa, the empty set test53 requires a SetType dictionary.
+        sites = [s for s in completed["installations"] if s["file"] == path]
+        if ([s["line"] for s in sites] != [4, 5, 6, 92] or sites[-1]["values"] != ["test53"]
+                or sites[-1]["metadata"] != ["#qualified:test53"]
+                or any(s["scope"] != ["Basic_exprs"] or s["foreign"] for s in sites)):
+            raise SystemExit(f"lost Basic_exprs qualified empty set on {target}")
+        if (keys != [["M", "v"], ["f"]] + [[f"test{i}"] for i in indices]
+                or completed.get("test58BoolArity") != 1):
+            raise SystemExit(f"lost Basic_exprs partial rows, local functions or quantified Boolean on {target}")
+    if path == "tests/backends/exps.lem":
+        for name in ["test67a", "test81"]:
+            if ["Exps", name] not in completed["definitions"]:
+                raise SystemExit(f"missing original Exps.{name} on {target}")
+    if path == "tests/ident_backend/do_notation.lem":
+        names = [k[1:] for k in completed["definitions"] if k[0] == "Do_notation"]
+        if names != [["M", "return"], ["M", "bind"]] + [[f"test{i}"] for i in range(1, 7)]:
+            raise SystemExit(f"missing original do blocks on {target}")
 
 
 def check_configured(row, target):
@@ -541,8 +625,8 @@ def check_success(row, t, mode, by_path):
             check_bindings(dep, result, by_path[dep][t]["scalarBindings"], mode)
     if BITWISE in row["closure"]:
         check_bitwise(result, t, by_path[BITWISE][t]["inventory"])
-    if mode == "supplied":
-        check_extra_sites(row, t, by_path)
+    if mode in ("supplied", "completed"):
+        check_extra_sites(row, t, by_path, mode)
     if "library/list.lem" in row["closure"]:
         check_list_claims(result, f"{path} on {t} with {mode}")
     # Verify the span-based count independently via the qualified definition
@@ -569,7 +653,14 @@ def check_supplies(row, target, enabled):
             needed.append("widths")
         if target == "hol" and "library/set_extra.lem" in row["closure"]:
             needed.append("orderedARB")
+        if row["path"] == "tests/backends/classes2.lem":
+            needed.append("binaryFold")
+        if row["path"] == "tests/backends/pats3.lem":
+            needed.append("recursiveClauses")
     data = row[target]
+    trial = COMPLETIONS.get(row["path"]) if enabled else None
+    if data.get("completion") != (trial[0] if trial else None) or ("completed" in data) != bool(trial):
+        raise SystemExit(f"wrong pattern completion for {row['path']} on {target}")
     if data.get("supplies", []) != needed or ("supplied" in data) != bool(needed):
         raise SystemExit(f"wrong additional interpretations for {row['path']} on {target}")
     return needed
@@ -617,6 +708,14 @@ def summarize(rows, baseline, *, supplements=False):
                 extra = data["supplied"]["phase"] == "ok"
                 counts["supplied-gained-over-mathematical"] += extra and not control
                 counts["supplied-lost-vs-mathematical"] += control and not extra
+            if "completed" in data:
+                modes["completed"] = None
+                counts["completed-attempts"] += 1
+                strict = data["supplied"]["phase"] == "ok"
+                opt = data["completed"]["phase"] == "ok"
+                counts["completed-gained-over-supplied"] += opt and not strict
+                counts["completed-lost-vs-supplied"] += strict and not opt
+                check_completion(row, t)
             if supplements:
                 check_configured(row, t)
             for mode, before in modes.items():
@@ -643,10 +742,14 @@ def summarize(rows, baseline, *, supplements=False):
     return dict(totals), blockers
 
 
-def compiled_standard(work):
+def compiled_standard(work, *, test_adapters=False):
     """Build one temporary shared library, excluding the interpreter-only test supplies."""
     names = set()
-    for suffix in ("Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"):
+    modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
+    if test_adapters:
+        modules.extend(["Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
+                        "Pattern.Partial.Standard", "Sugar.Standard.Defs"])
+    for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix
         names.add(root)
         names.update(json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports")))
@@ -678,7 +781,8 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
         baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] in groups])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
-    compiled = compiled_standard(work) if native else compiled_libraries()
+    compiled = (compiled_standard(work, test_adapters=supplements and "tests" in groups)
+                if native else compiled_libraries())
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled, "--run", HERE / "Coverage.lean",
                  "--supplements" if supplements else "--checkpoint", src, *roots,
@@ -721,7 +825,8 @@ if __name__ == "__main__":
     scope.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
     scope.add_argument("--tests", action="store_true", help="check the 16 positive tests and the 30 library roots")
     parser.add_argument("--supplements", action="store_true",
-                        help="also try guarded unfoldr, declared word widths and an explicit HOL4 ARB where needed")
+                        help="also try the named supplies, checked recursion adapters and separate root-only "
+                             "pattern completions alongside both regular profiles")
     parser.add_argument("--native", action="store_true",
                         help="build and load the entire Standard checker as a shared library (Linux)")
     args = parser.parse_args()
