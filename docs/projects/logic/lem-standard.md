@@ -428,19 +428,61 @@ requires coverage of refutable formals under this policy.
 * `Prefixes.law` quantifies over predecessors throughout the carrier.
   Only the right endpoint must belong to the set.
 
-The [replay](../../../tests/lem/cmm_order.py) checks both prefixes with all
-imports, continues with a Boolean caller, rejects changes to imported and
-local bodies and reports the complete unmodified closures separately.
-With a built pinned HOL4 checkout it also replays the emitted theory, checks
-[closed native laws](../../../tests/lem/standard/cmmOrderScript.sml) and
-requires the generated caller to fail at the first argument. The original
-theory never calls the order printer. The existing native replay adapts
-only the ML flag API for `apply_tree`. Pinned Lem's Isabelle emitter rejects
-the unrestricted comprehension at line 142. See the
-[shared audit](lem.md) for whole-file coverage.
+### Link the untouched Cmm file
+
+The strict clients reject the [partial parameter of `det_read`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L936-L944).
+To supply a value on a parameter miss, prepare all imports and Cmm with
+the mathematical profile and choose the corresponding
+[parameter adapter](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Defs.lean).
+For example, given the HOL4 plan `p` and parsed files `fs`, use
+
+```lean
+Elaboration.linkFilesWith _ _ (Standard.Cmm.Parameters.hol p).hooks fs
+```
+
+On Isabelle use `Standard.Cmm.Parameters.isabelle p`. Both wrap the
+preceding policy with `p.parameterOver`. The same hooks work with
+`linkAfter`. Neither relaxes coverage of explicit matches. For
+`det_read`, a hit requires a second list entry labeled `"vse"`.
+A miss returns the result carrier's point, here `false`. The source
+row alone specifies no value on a miss.
+
+* [`Parameters.formal?`](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Defs.lean)
+  locates an ordinary structured definition job such as `["Cmm", "det_read"]`.
+  [`hol_denotes` and `isabelle_denotes`](../../../Silmaril/Logic/Lem/Standard/Cmm/Parameters/Thms.lean)
+  identify the final symbol with a checked row at every type assignment.
+  [`Parameter.Step`](../../../Silmaril/Logic/Lem/Pattern/Partial/Parameter/Defs.lean)
+  records the original pattern, checked body and first-hit or point equation.
+  Qualified definitions are installation jobs outside this inversion.
+* `Parameters.verify?` recovers the HOL4 order and predecessor laws
+  after completion. HOL4 uses the two mathematical set operations.
+  Isabelle keeps the selected `true` and identity bodies for
+  `countable` and `minimal_elements` and the abstract carrier choices
+  described above.
+
+The [replay](../../../tests/lem/cmm_order.py) links both unedited import
+closures, checks retained certificates, the final exports and the inferred
+dictionaries. For `consistent_hb`, `Eq` and `SetType` concern the
+relation's element type. For `compose`, the imported pair instance
+requires `SetType` on each output endpoint after `Eq` on the shared
+middle type. The native run compares this order with Lem's
+`-print_env` signatures. The replay requires the strict
+coverage error, continues the prefix with a Boolean caller and rejects
+changed directives and imported bodies. It checks the mathematical
+interpretation without executing noncomputable predicates.
+
+With a built pinned HOL4 checkout, it also checks
+[closed native laws](../../../tests/lem/standard/cmmOrderScript.sml) for
+the order, composition and matching rows. Two completions preserve all
+`det_read` hits yet disagree on an empty list and a wrong label.
+No agreement with the native function on misses is assumed. The original
+theory never calls the order printer. The added caller must fail at its
+first argument. The native replay adapts only the ML flag API for
+`apply_tree`. Pinned Lem's Isabelle emitter rejects the unrestricted
+comprehension at line 142. See the [shared audit](lem.md) for other roots.
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Logic.Lem.Standard.Cmm.Tests
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Standard.Cmm.Tests +Silmaril.Logic.Lem.Standard.Cmm.Parameters.Tests"
 python3 -B tests/lem/cmm_order.py --hol4 "$HOLDIR"
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay both Cmm imports, the source order and its incompatible HOL4 printer."""
+"""Replay both complete Cmm links, the partial equations and the incompatible HOL4 order printer."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -17,10 +17,27 @@ from cmm_printers import CMM, HOL, HOL_REV, emit, pinned, replay
 CALLER = "3e4e193af18627adaab6fac46cd315e251cb8112c4e9d3674185220a32995643"
 
 
+def check_signatures(src, out):
+    """The compiler's 'a is the third domain in consistent_hb and the middle of compose."""
+    text = run(src / "lem", "-wl", "ign", "-outdir", out, "-print_env", "cmm.lem",
+               cwd=src / "examples/cpp", env=dict(os.environ, LEMLIB=str(src / "library")), text=True)
+    printed = " ".join(text.split())
+    for name, signature in (
+        ("consistent_hb", "(Basic_classes.Eq 'a) (Basic_classes.SetType 'a) => "
+                          "('c * 'b * (list (string * (set ('a * 'a))))) -> bool"),
+        ("compose", "(Basic_classes.Eq 'a) (Basic_classes.SetType 'b) (Basic_classes.SetType 'c) => "
+                    "(set ('b * 'a)) -> (set ('a * 'c)) -> set ('b * 'c)"),
+    ):
+        if printed.count(f"val {name} : forall 'a 'b 'c. {signature}") != 1:
+            raise ValueError(f"unexpected compiler signature of Cmm.{name}")
+    print("Pinned compiler confirmed both inferred schemes and the order of their class requirements.")
+
+
 def native(src, out, hol):
     if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
         raise ValueError("expected the pinned HOL4 checkout")
     emit(src, out)
+    check_signatures(src, out)
     cpp = src / "examples/cpp"
     (cpp / "order_use.lem").write_text(
         "open import Pervasives Cmm\n"
@@ -42,7 +59,7 @@ def native(src, out, hol):
     log = failure.stdout + failure.stderr
     if not failure.returncode or b"type-analysis" not in log or b"LocA (13, 72)" not in log:
         raise ValueError("expected a HOL4 typing error at the first actual argument")
-    print("HOL4 proved the comparison and rejected the original printer at the Boolean caller.")
+    print("HOL4 proved the comparison, partial equations and composition, and rejected the order printer at the Boolean caller.")
 
 
 def main():
@@ -51,7 +68,7 @@ def main():
     parser.add_argument("--hol4", type=Path, help="also replay the generated scripts in a built HOL4 checkout")
     args = parser.parse_args()
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Cmm.Tests",
-        "+Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked")
+        "+Silmaril.Logic.Lem.Standard.Cmm.Parameters.Tests", "+Silmaril.Logic.Lem.Recursion.Nominal.Traversal.Linked")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(args.repo.resolve()) if args.repo else URL)
