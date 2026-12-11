@@ -60,6 +60,10 @@ def constrainMixed : Nat → CheckAt n
       let some t := R.annotation? ty | failure
       unify b (encode rigid t)
       go l v b
+    | .app f x =>
+      let a ← fresh
+      go l f (arrow a b)
+      go l x a
     | .list xs =>
       let item ← fresh
       unify b (sequence item)

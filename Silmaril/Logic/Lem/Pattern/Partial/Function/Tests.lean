@@ -114,4 +114,45 @@ example (w : World) (ns : Namespace) :
     ((problem w ns).generalize [(.var 0, Linker.Constraints.sequence (.var 0))]
       (Inference.Pattern.arrow (.var 0) (.var 1))).isSome = false := by lem_rfl
 
+-- A local refutable parameter still needs the separate parameter
+-- policy. The application's argument constrains the initializer.
+namespace Local
+
+private def source := lem_files% ["local.lem" =>
+  "val only : forall 'a. list 'a -> 'a
+   let only xs = let f [x] = x in f xs"]
+private def plan := (lem_prepare% .hol source.val).val
+private def linked := lem_link% source with plan.parameterRules plan.types plan.parameterHooks
+private def pickOne := lem_export% linked.development ["Local", "only"]
+  ⟨1, .arr (.list (.param 0)) (.param 0)⟩
+private def only (A : HOL.Pointed) : List A.carrier → A.carrier := lem_at% pickOne [A]
+
+example (A : HOL.Pointed) (x : A.carrier) : only A [x] = x := by lem_rfl
+example (A : HOL.Pointed) : only A [] = A.point := by lem_rfl
+example (A : HOL.Pointed) (x y : A.carrier) (xs) : only A (x :: y :: xs) = A.point := by lem_rfl
+
+-- Same pin, tests/backends/pats3.lem line 217 with reduced imports.
+private def localFn := "open import Num
+let test36 = let f [x] = x+x in f [(3:nat)]"
+
+private def add := "
+  val natAdd : nat -> nat -> nat
+  class (NumAdd 'a) val (+) : 'a -> 'a -> 'a end
+  instance (NumAdd nat) let (+) = natAdd end"
+
+private def result (t : Surface.Target) (text : String) : Option Nat := do
+  let fs ← (parseSources [("num.lem", numerals ++ add), ("pats3.lem", text)]).toOption
+  let .ok p := Standard.prepare t fs | none
+  let denied := fun {r} (h : Hooks (some r) p.types) =>
+    (linkFilesWith _ _ h fs).mapError Surface.Diagnostic.message matches .error "pattern coverage unproved"
+  guard (denied p.hooks && denied p.functionHooks && denied p.pointHooks)
+  let .ok b := linkFilesWith _ _ p.parameterHooks fs | none
+  let n ← Shallow.value? b ["Pats3", "test36"] ⟨0, .nat⟩
+  return n.apply Fin.elim0
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  result t localFn == some 6 && result t (localFn.replace "[(3:nat)]" "[(3:nat);4]") == some 0
+
+end Local
+
 end Silmaril.Logic.Lem.Pattern.Partial.Function.Tests

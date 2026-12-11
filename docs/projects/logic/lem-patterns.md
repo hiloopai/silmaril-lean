@@ -1293,7 +1293,16 @@ on both selections with reduced imports. `test11` returns 1 on
 `test24` and `test25`. The local functions in `test31`, `test32`
 and `test63` return 1.
 
-The pinned type checker accepts the file. OCaml assigns two
+An application shares one fresh domain between the function and
+the argument. In [Pats3.test36](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L217),
+`let f [x] = x+x in f [(3:nat)]`, the argument fixes the domain
+of the local `f` at `list nat`. The checker sees the original
+refutable lambda. Only the parameter opt-in permits it. Both
+selections give 6. With two elements the chosen result is 0.
+The polymorphic singleton projection in the same tests has kernel
+equations for all input lists, including both forms of miss.
+
+The pinned type checker accepts Basic_exprs. OCaml assigns two
 independent argument types to `test32` and raises `Match_failure`
 on the misses. Both prover printers reject the shadowing in
 `test32` during `remove_let, remove_fun`. On a slice with the
