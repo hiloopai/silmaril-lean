@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Thms
+import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Autocommit.Thms
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Generate
 
 namespace Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
@@ -10,6 +10,10 @@ example : parentInput .null = .error .unsupported := rfl
 example (t : Text) : childInput (.text t) = .error .unsupported := rfl
 
 private def empty : Connection Store := { current := { db := .empty }, enabled := true }
+
+-- Automatic parent id allocation is outside the generator's input profile.
+example : (engine {}).write empty (.insertParent .null) = .error .unsupported :=
+  (engine {}).write_generation_error empty (.insertParent .null) rfl
 
 private def refused (op : Op) : Option Refusal :=
   match write {} empty op with
