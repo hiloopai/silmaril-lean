@@ -343,9 +343,10 @@ about option equality, tag tests, map, bind or identity in this slice.
 The ML readback and the association of imported names with external
 implementations remain part of the replay. Native proofs of the
 equations do not assert them in every deep model. The three batches
-use Boolean payloads. There is no joint model construction across all
-batches, no native readback of the four polymorphic source schemas,
-and no claim about every declaration in the emitted theories.
+use Boolean payloads. The shared model satisfies their observed
+instances. Auxiliary level `auto` omits the four polymorphic
+schemas. The model theorem leaves the other instances and the rest
+of the emitted theories unspecified.
 
 ## Checking a chain of definitions
 
