@@ -431,9 +431,8 @@ The control disables the expression reader at the original declaration.
 It must stop on the first singleton at line 526, column 28. The
 [third check](../../../tests/lem/indreln/storage.py) fetches the pinned
 text into a temporary directory. The scoped command `lem_file` checks
-the entire Storage parse and every source span in the kernel. This
-optional step took about 19 minutes and 49 GiB of resident memory in
-one trial. The [clause proofs](../../../tests/lem/indreln/Storage.lean)
+the entire Storage parse and every source span in the kernel.
+The [clause proofs](../../../tests/lem/indreln/Storage.lean)
 then check all twelve names in order, six arguments per clause, the
 incoming and outgoing displays, the opposite conditional-write
 responses and the absence of recursive premises.
@@ -560,12 +559,17 @@ second run. The second run must reject Thread's declaration at line 798.
 python3 -B tests/lem/indreln/transitions.py Ack
 ```
 
-The 43,290-byte Thread parse used over 160 GiB of resident memory
-in one run. Run the kernel checks separately on a machine with
-sufficient memory. The certificates cover both entire root parses
-and the laws above for any checked development. They do not evaluate
-the 37-file import closure in the kernel. The path law is about instances of the linked clauses. It
-does not independently axiomatize the machine instruction semantics,
+One run of the [staged parser](../../../Silmaril/Logic/Lem/Shallow/Replay.lean)
+took 202 seconds and about 5 GiB of peak resident memory for
+the 43,290-byte Thread file. Storage took 109 seconds and System
+took 43 seconds. These figures exclude compilation of the inputs
+and checking the clause proofs.
+
+The certificates cover each entire root parse and the laws above
+for any checked development. They do not evaluate the 37-file
+import closure in the kernel. The path law describes instances of
+the linked clauses. It does not independently axiomatize the machine
+instruction semantics,
 replace the selected equality or union operations, certify an external
 printer, or show equivalence to a hardware execution. The same
 `lxor` import blocks the pinned HOL4 selection.
