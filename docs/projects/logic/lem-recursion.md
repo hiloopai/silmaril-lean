@@ -374,6 +374,9 @@ a nominal walk, a polymorphic list function and a simultaneous list
 group. Only the last two receive ordinary contracts. `Local.multiple`
 separates the interpreted groups from checked joined list folds.
 `Local.read?` declines groups with multiple clauses and saved bodies.
+Use the [joined-clause reader](#reading-separate-equations-for-a-single-function)
+or the [interleaved-clause reader](#reading-the-original-clause-bodies)
+for those saved definitions.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Tests"
@@ -1180,6 +1183,60 @@ and instances. They omit unrelated library declarations. The
 examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
+
+#### Reading separate equations for a single function
+
+Use [Spine.Clauses.Written.bundle](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Read.lean)
+when a recursive job publishes one function with several clauses and
+a saved fold. Supply the issuing policy's hooks and Standard component.
+
+```lean
+let rows := Recursion.Spine.Clauses.Written.bundle p inc hooks
+let recs := (Recursion.Unfold.Written.Local.bundle pick p.types).union rows
+```
+
+The second reader rechecks the joined list match and the decrease at
+the same type instance. It compares the whole saved definition after
+mapping every old symbol through the actual extension. It grants no
+miss permissions. The [operand projection](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Defs.lean)
+uses the checked head function. A variable lambda has one child.
+A pattern function has one child per head row in source order,
+including overlapping patterns. The projection removes the generated
+lambdas and restores the closed nil body at the position of its
+original pattern. The nil context includes an unused parameter for
+the input list. The closed-base restriction above prevents capture.
+
+[Reading.bodies_eq](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Thms.lean)
+identifies every located operand of the original declaration.
+`Reading.meets` preserves the local conditions of each projected
+tree, so it inherits the lowering and evaluation theorems.
+`Reading.unique` and `Reading.targets_iff` compare the equations
+on the source trees with the unique fold table and the three target
+judgments. They require standard data and lists and a realization of
+the expression rules. The designated interpretation supplies these
+hypotheses. `Reading.runtime` identifies the solution with the
+published symbol. [Reading.valid](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Contract.lean)
+permits any primitive input policy. The target judgments use the
+reduct to the predecessor together with that symbol's table. As in
+`Spine.Arms.Targets`, the HOL4 construction needs a separated library
+and an injective name map. These are model comparisons.
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses/Written/Tests.lean)
+reads two signed groups with a flag before the list. One is
+polymorphic. The other has a nil row between competing cons rows.
+The environment regressions above also require both original
+groups, including all five bodies, in the signed, unsigned, reordered
+and changed-dictionary runs. With the unchanged OCaml Light root,
+all 17 imports, the nominal and relation adapters, and field hints
+from the pinned compiler, the combined reader above found eight
+list jobs and all 11 of their bodies on each selection. This is an
+executable observation. The other 27 recursive groups require
+different readers.
+
+```sh
+n=Silmaril.Logic.Lem.Recursion.Spine
+make check CHECK_TARGETS="+$n.Clauses.Written.Tests +$n.Environment.Thms +$n.Environment.Tests"
+```
 
 ### Inferred signatures and the last element of a list
 
@@ -2056,6 +2113,8 @@ compares each saved definition after embedding the old symbols. It
 then peels only the formal parameters and result annotation. The
 operand plan retains the resulting typed trees in declaration order,
 including the independent definition at its actual position.
+`Single.meets` and `Three.meets` preserve the local rule conditions
+of the projected trees.
 
 [Single.unique and Three.unique][clauses-written-laws] compare the
 denotations of these source trees under candidate assignments with

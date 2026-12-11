@@ -72,4 +72,29 @@ def entries : Entries w s (g.lex.forms s []) (decl loc ts g.rows.bindings) where
     simp only [map_arrange]
 
 end Three
+
+open Expression
+variable {ps : List String} {X : Forms ps} {d : Surface.Decl}
+  {code : Handler X (Site.Code w.frag)} {ok : Condition X w.frag}
+
+private theorem transfer {x y : Surface.ExprNode} (u : Binding.Body w.lookup s.visible X x)
+    (h : x = y) (ready : u.tree.Meets code ok) : (h ▸ u).tree.Meets code ok := by
+  cases h
+  exact ready
+
+theorem Entries.meets (es : Entries w s X d) (i : Fin (Whole.operands d.val).length)
+    (all : ∀ u ∈ es.bodies, u.2.tree.Meets code ok) : (es.body i).tree.Meets code ok := by
+  unfold Entries.body
+  exact transfer _ _ (all _ (List.get_mem _ _))
+
+variable {e : Extension w v}
+theorem Single.meets (g : Single t e s b) :
+    g.operand.body.tree.Meets (g.lex.code s []) (g.lex.ready s []) :=
+  g.operand.under.meets g.full.meets
+
+theorem Three.meets (g : Three t e s) (i : Fin (Whole.operands (Source.Written.decl loc ts g.rows.bindings).val).length) :
+    ((g.entries (loc := loc) (ts := ts)).body i).tree.Meets (g.lex.code s []) (g.lex.ready s []) :=
+  Entries.meets _ i (Position.every g.rows.position g.rows.consFirst
+    (g.base.under.meets g.zero.meets) (g.independent.under.meets g.other.meets) (g.step.under.meets g.more.meets))
+
 end Silmaril.Logic.Lem.Recursion.Clauses.Written
