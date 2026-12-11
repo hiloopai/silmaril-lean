@@ -429,9 +429,10 @@ vocabulary and the induced Isabelle/HOL table. In varying models,
 models of the development contract. Checking a claim adds no premise.
 
 Keep definitions and installations in the imports. The terminal file
-requires an unrestricted leading `forall`, a written size in an
-ascription and enough domain information from ascriptions or their
-function arguments. The numeric checker rechecks the Boolean matrix
+requires a written size in an ascription. The matrix may be closed
+or start with an unrestricted `forall`. Each binder needs domain
+information from ascriptions or their function arguments. The numeric
+checker rechecks the Boolean matrix
 and proves bounds and callee constraints for **all** sizes. There is
 no inference of a positive lower bound, class dictionary or unknown
 binder type. Name restrictions and other selected jobs are declined.
@@ -495,12 +496,92 @@ to an unimported file fails checking.
 
 The mixed history is separate from `Standard.Linked`. It does not
 assert that a fixed-context source link succeeded or that a single
-finite target layout contains infinitely many sizes. The family
+finite target layout contains infinitely many sizes. The default family
 checker has the same domain and syntax limits as the terminal checker.
 Files with name restrictions must use ordinary jobs throughout so
 the existing name inspector can check the complete code. No failed
 family falls back to an ordinary claim. Run
 `lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.History.Tests`.
+
+### Length classes and callee ranges
+
+Use `including_sizes using policy` to select the rules for the whole
+batch. [Policy.component](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Link.lean)
+takes a Standard inclusion, the actual hooks and an optional numeric
+class component. `Policy.lengthClasses` uses `Numeric.Class.standard`.
+`Policy.vectorClasses` installs only the class and numeric adapters,
+on definitionally aligned vector carriers. The generic `Policy`
+requires a numeric inclusion and proof of carrier alignment.
+`History.link` also accepts explicit predicates, reals and a Standard
+profile. `Linked.executed` identifies the scheduled run of the chosen
+policy and reader on the original parse.
+
+Both presets default to every natural assignment. To use the ranges
+required by the source, opt in explicitly. With the same imports as
+above, inside `Silmaril.Logic.Lem.Shallow.Sized.History`, write
+
+```lean
+set_option maxRecDepth 24000
+def vectors {t} (p : Standard.Prepared t) := {Policy.vectorClasses p with ranges := true}
+def files := lem_files% ["mix.lem" =>
+"class (C ''n) val run : vector bool ''n -> bool end
+val first : forall ''w. ''w >= 1 => vector bool ''w -> bool
+let first xs = xs.[0]
+instance (C 2) let run v = v.[1] end
+lemma p : forall v. if first (v : vector bool ''n) then v.[0] else run [|false;true|]"]
+def b := lem_standard% files .isabelle including_sizes using vectors
+attribute [local irreducible] b
+def q := lem_size_goal% b ["Mix", "p"]
+
+theorem first (n : Nat) (h : 1 ≤ n) (_ : Core.TyEnv 0) (v : Fin n → Bool) :
+    (if v ⟨0,h⟩ then v ⟨0,h⟩ else true) = true := by cases v ⟨0,h⟩ <;> rfl
+theorem proved : q.Targets b := (q.targets_iff b).mpr (q.viaCurried b first (by lem_rfl))
+```
+
+The first call requires a nonempty vector. The method call needs an
+instance only at width two. No dictionary is a theorem hypothesis.
+A closed lemma can omit the leading `forall`. Its Lean statement
+still quantifies over every admitted length and pointed type.
+
+* [Demand](../../../Silmaril/Logic/Lem/Shallow/Sized/Conditional/Defs.lean)
+  records a free reference, its preceding numeric family and a written
+  first-argument ascription. The collector descends through applications,
+  conditionals, ascriptions, parentheses, blocks and accesses. It stops
+  at binders. The argument must determine every callee parameter before
+  assuming any range. Only unqualified callees can contribute bounds.
+  An unchecked index cannot introduce a bound.
+* [Body.admits_iff](../../../Silmaril/Logic/Lem/Shallow/Sized/Conditional/Thms.lean)
+  identifies the domain exactly with the existence of a compatible
+  admitted instantiation at each recorded call. A witness is required.
+  The checker rechecks the entire Boolean matrix on this domain.
+  Other calls and indexing must be valid throughout it. The curried
+  statement exposes one premise per substituted range.
+* `Body.factory` identifies the lexical factory and its checked layout
+  for each inserted argument. The checker requires a provably constant
+  instance width throughout the domain. It never restricts the domain
+  to widths with available instances. `Goal.conditional_models_iff`
+  uses the final model's reduct for every admitted grounding.
+  `Linked.targets_iff` still uses the designated runtime.
+
+The [kernel test](../../../Silmaril/Logic/Lem/Shallow/Sized/History/PolicyTests.lean)
+adds a qualified definition, a fixed assertion and an unrestricted
+family. Both selections check with the full class supplement. The
+compact policy proves the entire batch for both selections. Kernel
+conversion of the full supplement's method implementation encounters
+carrier transports. The proof for the compact policy does not
+identify those two runs.
+
+Pinned Lem [adds substituted callee ranges](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L995-L1011)
+during type checking and [drops the resulting ranges at the lemma boundary](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2612-L2632).
+Its `-ident` and `-isa` accept the mixed fixture. Its HOL printer
+reports an unimplemented numeric-variable transformation. All three
+accept the closed lemma and reject a sized assertion, a premature
+instance use and contradictory ranges. The Isabelle printer also
+accepts a varying method call with an unresolved dictionary and emits
+the ranged lemma without a bound. The embedding rejects the former
+and proves the latter only on the displayed domain. These checks do
+not certify external printer output. Run
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.History.PolicyTests`.
 
 ## Polymorphic claims
 
