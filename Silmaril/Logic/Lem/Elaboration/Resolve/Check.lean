@@ -118,6 +118,17 @@ def parameterHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
     {n} (Γ : Ctx n ls.length) (e : Surface.Expr) : Option (Ty n) := do
   inferredMono Γ (← resolveExpr w.signatures ns fuel ls e).val
 
+/-- A local let shares one type across the RHS and every use in the
+continuation. Read that domain from the jointly solved constraints.
+Neither the temporary symbols nor the reconstructed term can escape. -/
+def localHint (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
+    {n} (Γ : Ctx n ls.length) (e : Surface.Expr) (hint : Option (Ty n)) : Option (Ty n) := do
+  let u ← resolveExpr w.signatures ns fuel ls e
+  let r ← Inference.infer Γ u.val hint
+  guard r.residuals.isEmpty
+  let .app (.lam a _) _ := r.link Ty.param (fun _ => .bool) | none
+  return a
+
 /-- Solve at a rigid instance, or infer a monotype when no variables remain. -/
 def checkResolved (Γ : Ctx ps.length ls.length) (u : {u // Resolved w ns ls e u})
     (hint : Option (Ty ps.length)) : Option (Synth w ns ps ls Γ e) := do

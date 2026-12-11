@@ -28,6 +28,21 @@ def checkProposalKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (n
 def checkProposal (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkProposalKeys fuel w hook.withoutKeys.withoutGroup
 
+/-- A registered inline or another reserved occurrence can prevent
+ordinary resolution. Generalize its signature view, then lower the
+whole original RHS under the active hooks. Principality here concerns
+only the resolved view. The hook may elaborate a different term. -/
+def registeredDefinition (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) (bare : Annotation.Source.node e.val = []) :
+    Option (Check {d : Definition w ns e none // Proposed w ns e.val d.sig d.body.term ∧
+      ∃ b, Principal w ns e.val d.sig.scheme b}) := do
+  let u ← resolveExpr w.signatures ns fuel [] e
+  let g ← (generalizeResolved (w := w) e.span ⟨u.val, u.property.of_signatures⟩).toOption
+  guard (g.sig.scheme.arity != 0)
+  return do
+    let ⟨d, eq, valid⟩ ← checkProposalKeys fuel w hook ns e bare g.sig.scheme
+    return ⟨d, valid, eq.symm ▸ Exists.intro g.body.term g.principal⟩
+
 def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (propose : Namespace → Surface.Expr → Option Core.Scheme) (ns : Namespace) (e : Surface.Expr) :
     (spec : Option Signature) → Check (Definition w ns e spec)
@@ -54,6 +69,8 @@ def checkDefinitionKeys (k : Option Key) (fuel : Nat) (w : World) (hook : GroupE
     if bare : annotations = [] then
       if let some scheme := propose ns e then
         return (← checkProposalKeys fuel w hook ns e bare scheme).val
+      if let some checked := registeredDefinition fuel w hook ns e bare then
+        return (← checked).val
     let ps := (Annotation.types annotations).eraseDups
     if ps.isEmpty then
       return mono (← synthUsing w hook ns [] fuel [] Fin.elim0 e none)
@@ -73,6 +90,12 @@ def checkDefinitionUsing (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
 def checkDefinitionWith (fuel : Nat) (w : World) (hook : ExpressionHook w) :=
   checkDefinitionUsing fuel w hook (fun _ _ => none)
 
+def requireInputs {n} (span : Surface.Span) (proposed : Option (List (String × Core.Ty n))) :
+    Check {extra // proposed = some extra} :=
+  match proposed with
+  | none => reject span "unresolved claim dictionary inputs"
+  | some xs => .ok ⟨xs, rfl⟩
+
 /-- Infer a polymorphic context only at the outermost unrestricted
 universal of a logical claim. Recheck the matrix at the rigid domains. -/
 def universalClaimKeys? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
@@ -89,13 +112,13 @@ def universalClaimKeys? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) 
         match domains : inferDomains u.val with
         | none => none
         | some ds => some do
-          let extra := (matrixInputs ds.ctx u.val).eraseDups
+          let ⟨extra, h⟩ ← requireInputs body.span ((matrixInputs ds.ctx u.val).map List.eraseDups)
           if valid : validInputs extra ls then
             let Γ := inputCtx ds.ctx extra
             let t ← requireType body.span .bool
               (← synthUsing w hook ns ds.params fuel (inputNames extra ls) Γ body (some .bool))
             return .schema _ ⟨ds.params, Γ⟩ body.val
-              (.universal head names ok.1 ok.2 u.property domains rfl valid) t
+              (.universal head names ok.1 ok.2 u.property domains h valid) t
           else reject body.span "invalid claim dictionary inputs"
       else some (reject body.span "duplicate or constructor name in universal claim")
 
@@ -127,7 +150,59 @@ def clauseHookKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w) : Gro
           .binop (.app (.app fn.lowers x.lowers) y.lowers)⟩
     | _ => none
 
-def checkClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+/-- Keep the outer policy's priority, including refusals. When it
+declines, recheck the operator and both operands at the inferred
+carrier. No term from the signature view is executable. -/
+def comparisonBody (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (ps ls : List String) (Γ : Core.Ctx ps.length ls.length) (a : Core.Ty ps.length) :
+    Nat → (e : Surface.Expr) → Check (Checked w ns ps ls Γ e.val .bool)
+  | 0, e => reject e.span "comparison depth exhausted"
+  | fuel+1, e => do
+    let go := synthGroup w hook ns ps fuel
+    if let some answer := hook ns ps go ls Γ (.empty Γ) e (some .bool) none then
+      return ← requireType e.span .bool (← answer)
+    let check := fun (x : Surface.Expr) (b : Core.Ty ps.length) =>
+      (go ls Γ (.empty Γ) x (some b) none).bind (requireType x.span b)
+    match (dependent := true) e with
+    | ⟨_, .paren x⟩ =>
+      let t ← comparisonBody w hook ns ps ls Γ a fuel x
+      return ⟨t.term, .paren t.lowers⟩
+    | ⟨_, .block x⟩ =>
+      let t ← comparisonBody w hook ns ps ls Γ a fuel x
+      return ⟨t.term, .block t.lowers⟩
+    | ⟨_, .binop l op r⟩ =>
+      let f ← check ⟨op.span, .ident ⟨op, []⟩⟩ (a.arr (a.arr .bool))
+      let x ← check l a
+      let y ← check r a
+      return ⟨.app (.app f.term x.term) y.term, .binop (.app (.app f.lowers x.lowers) y.lowers)⟩
+    | ⟨_, .app f x⟩ =>
+      let fn ← check f (.arr a .bool)
+      let arg ← check x a
+      return ⟨.app fn.term arg.term, .app fn.lowers arg.lowers⟩
+    | e => reject e.span "expected a binary comparison"
+
+def comparisonClaim? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
+    (e : Surface.Expr) : Option (Check (ClaimBody w ns e.val)) :=
+  let check := fun ls (body : Surface.Expr) (scope : MatrixScope ns e.val ls body.val) => do
+    let c ← inferComparison w ns fuel ls body
+    some do
+      let ⟨extra, h⟩ ← requireInputs body.span ((inputProposals c.matrix).map List.eraseDups)
+      if ok : validInputs extra ls then
+        let t ← comparisonBody w hook ns c.domains.params (inputNames extra ls)
+          (inputCtx c.domains.ctx extra) c.carrier fuel body
+        return ClaimBody.schema _ _ body.val (.comparison c scope h ok) t
+      else reject body.span "invalid comparison dictionary inputs"
+  match head : leadingUniversal e.val with
+  | none => check [] e .closed
+  | some (bs, body) =>
+    match names : universalNames bs with
+    | none => none
+    | some ls =>
+      if ok : ls.Nodup ∧ ∀ x ∈ ls, ns.constructorAt [x] = none then
+        check ls body (.universal head names ok.1 ok.2)
+      else none
+
+def closeClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
   let ps := annotationParams e.val
   if !ps.isEmpty then
@@ -139,15 +214,24 @@ def checkClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
     let params := clauseNames cs
     if !params.isEmpty then
       if distinct : params.Nodup then
-        let extra := clauseExtras cs params
+        let ⟨extra, h⟩ ← requireInputs e.span (clauseExtras cs params)
         if valid : validInputs extra [] then
           let Γ := inputCtx (ls := []) Fin.elim0 extra
           let t ← requireType e.span .bool (← synthUsing w (clauseHookKeys fuel w hook)
             ns params fuel (inputNames extra []) Γ e (some .bool))
-          return .schema _ ⟨params, Γ⟩ e.val (.compound rfl rfl distinct rfl valid) t
+          return .schema _ ⟨params, Γ⟩ e.val (.compound rfl rfl distinct h valid) t
         else reject e.span "invalid claim dictionary inputs"
       else reject e.span "overlapping polymorphic claim scopes"
+    if let some result := comparisonClaim? fuel w hook ns e then return ← result
   return .concrete (← checkBodyGroup fuel w hook ns ⟨[], .bool⟩ e)
+
+/-- A proposed private binder must occur in the actual checked term.
+Untrusted signature hints cannot add unused premises to an obligation. -/
+def checkClaimKeys (fuel : Nat) (w : World) (hook : GroupExpressionHook w)
+    (ns : Namespace) (kind : Surface.ClaimKind) (e : Surface.Expr) : Check (ClaimBody w ns e.val) := do
+  let t ← closeClaimKeys fuel w hook ns kind e
+  if t.usesInputs then return t
+  else reject e.span "unused claim dictionary input"
 
 def clauseHook (fuel : Nat) (w : World) (hook : ExpressionHook w) : ExpressionHook w :=
   fun ns ps go ls Γ e hint =>

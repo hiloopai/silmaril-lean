@@ -528,8 +528,11 @@ term language, [`Native.Optional`][optional] represents `None` by the empty
 predicate and `Some x` by the singleton predicate of `x`. This is an
 injective implementation of the constructor and case equations. It
 doesn't replay the Isabelle datatype package. A predicate true at two
-distinct points is outside the image. Quantification over options would
-have to exclude such predicates.
+distinct points is outside the image. The [checked `domainQuote`][option-domain]
+recognizes exactly the empty predicate and the singletons. `all_eq`
+guards universal quantification by implication and `ex_eq` guards
+existential quantification by conjunction. Both recover the quantifier
+over the entire datatype `Optional.carrier A`.
 
 | Isabelle operation | Executable quotation | Agreement |
 | --- | --- | --- |
@@ -547,6 +550,81 @@ HOL-selected exports. The three evaluation theorems justify
 `case_option`, inequality with `None` and equality with `None` for
 arbitrary payloads. They require only agreement of the case function
 on the encoded inputs. This link covers a source slice.
+
+### Importing Maybe and Basic_classes.ordering
+
+Use the [constructor lookup][variants] for a Standard Isabelle link.
+It checks the top-level variant declaration and compares the whole
+allocated group, including every tag and field. `Standard.Linked.datatypes`
+supplies the final constructor equations. A name in a different module
+or a permutation of the tags cannot justify these imports.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Maybe.Thms
+import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
+
+open Silmaril.Logic.Lem ToIsabelle
+
+def optionImports {ss} (d : Standard.Linked .isabelle ss) :=
+  Variant.exports? d Library.Structural.Maybe.schema
+
+def orderingImports {ss} (d : Standard.Linked .isabelle ss) :=
+  Variant.exports? d Basic.Order.schema
+
+#check Maybe.installed_some
+#check Maybe.Parsed.bind
+#check Basic.Order.cases_eq
+#check Variant.slot_iff
+```
+
+For a result `some g`, `g.property.layout` realizes the group in the
+final world. `g.property.atSymbol` takes a constructor name, its tag
+and a canonical lookup and gives the injection law at **every** pointed
+assignment. The check needs no evaluator for polymorphic operations.
+
+| Qualified Isabelle2026 constants | Lean interpretation and evidence |
+| --- | --- |
+| `Option.option.None`, `Option.option.Some` | [`Maybe.installed_none`, `installed_some`][option-imports] interpret `Nothing` and `Just` in the full linked world. `encoded_none` and `encoded_some` give their values in the shared HOL frame. |
+| `Option.option.case_option`, `Option.option.map_option`, `Option.bind` | [`Maybe.Parsed.case_option`, `map_option`, `bind`][option-operations] transport the entire functions of the pinned slices, including arbitrary continuations. `fromMaybe` uses `case_option` with `Fun.id`. |
+| `HOL.eq` | `Basic.comparator_iff` characterizes native equality. `Maybe.Parsed.equality_iff` requires precisely that the supplied payload method of `maybeEqualBy` recognize equality. For a prover override by structural equality use `Basic.structural?` and the law of the resolved symbol. |
+| `Lem_basic_classes.ordering.LT`, `.EQ`, `.GT` | [`Basic.Order.installed`, `encoded`][order-native] interpret each exported constructor. Isabelle generates this datatype locally. |
+| `Lem_basic_classes.ordering.case_ordering`, `Lem_basic_classes.ordering_cases` | `Basic.Order.test` interprets the generated tag tests. `cases_eq` identifies the nested conditional in [Lem][order-source] with `case_ordering lt eq gt r`. The defined function takes `r` first. |
+
+The [option coordinates][option-coordinates] compose the shared nominal
+view with a payload bijection. `constructors_iff` says exactly which
+bijection on the option atom preserves both constructors. `match_eq`
+uses a selector only after a successful tag test. `embed_eq` connects
+these coordinates to the deep predicate implementation.
+`Maybe.elim_iff` and `Basic.Order.elim_iff` reduce equality with a
+native case function to one equation per constructor, quantified over
+all payloads of `Just`.
+
+For a native readback, check the qualified identifier and **complete**
+type. [`Variant.slot_iff`][variant-slots] uses the slot value and compatible
+carrier conversions to reduce a check in `Representation.ofAtoms` to
+the operation equation at the composed substitution. Function inputs
+travel through the inverse conversion. `every_eq` and `someWhere_eq`
+transport the full unbounded quantifiers along a bijection. Use
+[`represented_valid`][represented] at each assignment to compare Pure
+validity with truth at all local environments. The carriers and their
+conversions may depend on the assignment, including points and phantom
+arguments.
+
+For a different development, the [generic operation laws][option-coordinates]
+require the corresponding branch equations. In particular, checking the
+ordering schema does **not** verify a user definition of `ordering_cases`.
+Check its body and dependencies before using `cases_eq`. The constructor
+lookup does not decode Isabelle terms, verify arbitrary printer overrides
+or establish that every emitted assertion matches its source.
+
+[variants]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Thms.lean
+[variant-slots]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Slots.lean
+[option-imports]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe/Imports.lean
+[option-operations]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe/Thms.lean
+[option-coordinates]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe/Coordinates.lean
+[order-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Order.lean
+[order-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L123
+[represented]: ../../../Silmaril/Logic/Lem/ToIsabelle/Comparison.lean
 
 ### Unique description
 
@@ -584,15 +662,16 @@ sh tests/isabelle/lem-options/replay.sh /path/to/lem
 ```
 
 The [test][option-test] imports the unchanged LemExtraDefs theory and
-checks the option representation, choice on a singleton, map addition
+checks the option representation, guarded binders, choice on a singleton, map addition
 on overlapping domains and the three cases of unique description. It
-checks all 15 theorem objects for premises, hidden hypotheses, extra
+checks all 19 theorem objects for premises, hidden hypotheses, extra
 sorts, pending unification pairs and transitive oracles, and prints
 the full typed propositions. The script verifies the helper's hash and
 release revision and disables quick mode and proof skipping. It needs
 no AFP session. This replay supplies independent evidence for the
 equations. The Lean and Isabelle kernels are separate.
 
+[option-domain]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Domain.lean
 [optional]: ../../../Silmaril/Logic/Isabelle/HOL/Native/Optional/Thms.lean
 [maybe-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maybe.lean
 [map-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Maps.lean

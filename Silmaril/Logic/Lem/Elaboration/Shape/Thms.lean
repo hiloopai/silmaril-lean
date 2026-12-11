@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Layout.Defs
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Source
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lookup
 import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Lists
+import Silmaril.Proofs.Logic.Lem.Elaboration.Shape.Expected
 
 /-! # Exact lookup and shadowing of source type keys -/
 
@@ -128,6 +129,16 @@ theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
       Shape.originalScheme ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
   Shape.Proofs.global_instance free amb h
+
+/-- On constructs which must justify their own key, successful checking
+implies evidence for the exact requested grouping, for any expression hook.
+Vectors, indices, slices, calls and ascriptions satisfy the second premise. -/
+theorem synthGroup_expected {hook : GroupExpressionHook w} {fuel hint} {e : Surface.Expr}
+    {u : Synth w ns ps ls ctx e.val}
+    (ok : synthGroup w hook ns ps fuel ls ctx δ e hint (some k) = .ok u)
+    (checked : ∀ b, passesGrouping b e.val k = false) :
+    TupleShape.Valid k ∧ TupleShape.lower k = u.1 ∧ Shape.Grouping w ns ps ls ctx δ e.val k :=
+  Shape.Proofs.expected ok checked
 
 /-- With no expected key, successful checking of two or more
 ambiguous elements supplies a common source key for *every* element.

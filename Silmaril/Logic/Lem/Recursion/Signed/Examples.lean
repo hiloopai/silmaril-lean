@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Shallow.Standard
+public import Silmaril.Logic.Lem.Recursion.Examples.Catalogue
 public import Silmaril.Logic.Lem.Recursion.Signed.Powers
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Classes.Adapter.Defs
@@ -94,38 +94,9 @@ def ops (isa : Bool) (z : Rat) : Catalogue D :=
   let keys := ["rationalDiv", "rationalFromNumeral", "rationalMult", "realDiv", "realFromNumeral", "realMult"]
   ⟨target isa, ["rational", "real"], (ratOps isa z ++ reals).filter (fun e => keys.contains e.name)⟩
 
-def basic (t : Surface.Target) :=
-  { Basic.rules t with basis := Lem.Standard.predicateBasis (some (Lem.Standard.fullPredicates D)) }
-
-def predicate (t : Surface.Target) : Elaboration.Adapter (basic t) D := fun _ i =>
-  Library.Basic.hooks (t := t) i.rules ((Lem.Standard.predicateMap (some (Lem.Standard.fullPredicates D))).map
-    (includeThrough i.primitives))
-
-def policy (isa : Bool) (z : Rat) :=
-  let t := target isa
-  let x := (ops isa z).rules.union (Recursion.Source.policy t) rfl
-  let y := (Classes.Adapter.rules t).union (Library.Adapter.rules t base) rfl
-  (x.union (basic t) rfl).union y rfl
-
-def hooks (isa : Bool) (z : Rat) : Hooks (some (policy isa z)) D :=
-  let t := target isa
-  let cls := Classes.Adapter.rules t
-  let lib := Library.Adapter.rules t base
-  let x := (ops isa z).rules.union (Recursion.Source.policy t) rfl
-  let both := Component.right (D := D) (a := x.union (basic t) rfl) (b := cls.union lib rfl) rfl
-  let ci := (Component.left (a := cls) (b := lib) rfl).trans both
-  let li := (Component.right (a := cls) (b := lib) rfl).trans both
-  let a := ((ops isa z).adapter.combine (Recursion.Source.adapter t D) rfl).combine (predicate t) rfl
-  let b := (Classes.Adapter.adapter t D).combine (Library.Adapter.adapter t base) rfl
-  (Classes.Adapter.numerals ci li rfl).orElse (a.combine b rfl).hooks
-
-/-- A successful observation requires both the checked parse to link
-and the qualified symbol to resolve at the indicated scheme. -/
 def read {ss} (parsed : Shallow.Parsed ss) (isa : Bool) (z : Rat) (key : String) (a : Ty 0) :
     Option (@V D (type a Scalar.integer)) :=
-  match linkFilesWith (policy isa z) D (hooks isa z) parsed.val with
-  | .error _ => none
-  | .ok b => (Shallow.value? b ["Num", key] ⟨0, type a Scalar.integer⟩).map (fun x => x.apply Fin.elim0)
+  Recursion.Examples.Catalogue.read (ops isa z) parsed ["Num", key] (type a Scalar.integer)
 
 def rational (isa : Bool) (z : Rat) : Option (Rat → Int → Rat) :=
   read rationalFiles isa z "rationalPowInteger" Rational.ty

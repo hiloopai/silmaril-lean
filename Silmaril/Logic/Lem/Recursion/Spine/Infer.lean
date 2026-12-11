@@ -1,0 +1,93 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.Spine.Source
+public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+
+/-! # Signature proposals for unsigned recursive list functions -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Recursion.Spine
+open Core
+
+namespace Infer
+abbrev TypeHint := Inference.Pattern 0
+abbrev Problem := Inference.Equations (@Inference.Head.arity 0)
+abbrev Locals := List (String × TypeHint)
+
+/-- Generate constraints for a result at an expected type. Unresolved
+overloaded operations supply no equations. Only the active checker
+can authorize them once their surrounding types have been inferred. -/
+def constrain (w : Elaboration.World) (ns : Elaboration.Namespace) (ls : Locals)
+    (fuel start : Nat) (e : Surface.Expr) (expected : TypeHint) : Option (Nat × Problem) := do
+  let k + 1 := fuel | none
+  if let some t := Elaboration.resolveExpr w ns fuel (ls.map Prod.fst) e then
+    let g := Inference.generate (fun i => (ls[i.val]'(by simpa using i.isLt)).2) start t.val
+    return (g.next, (g.type, expected) :: g.constraints)
+  let go := constrain w ns ls k
+  match e.val with
+  | .app l r =>
+    let (n, xs) ← go (start + 1) l (Inference.Pattern.arrow (.var start) expected)
+    let (m, ys) ← go n r (.var start)
+    return (m, xs ++ ys)
+  | .ite c t f =>
+    let (n, xs) ← go start c (.con .bool Fin.elim0)
+    let (m, ys) ← go n t expected
+    let (o, zs) ← go m f expected
+    return (o, xs ++ ys ++ zs)
+  | .cons l r => go start ⟨e.span, Elaboration.operatorApp l ⟨l.span, "::"⟩ r⟩ expected
+  | .paren x | .block x => go start x expected
+  | .binop .. | .lit (.num ..) => return (start, [])
+  | _ => none
+
+/-- One monotype for all calls. Metavariables zero and one denote
+the list element and the result. Start global instances after the arguments. -/
+def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
+  let .function fn args := b.head | none
+  let .cases (some ⟨_, .ident ⟨param, []⟩⟩) [u, v] := b.body.val | none
+  let (base, row) := if rowPattern u.1.val matches .list [] then (u, v) else (v, u)
+  let .list [] := rowPattern base.1.val | none
+  let .cons hd tl := rowPattern row.1.val | none
+  let (x, none) ← Elaboration.simple hd | none
+  let (xs, none) ← Elaboration.simple tl | none
+  let fuel := 4 * (b.body.span.stop.offset - b.body.span.start.offset + 1)
+  let args ← args.mapM Elaboration.simple
+  let params ← args.zipIdx.mapM fun ((q, ann), i) => do
+    let t : TypeHint ← match ann with
+      | none => pure (.var (i+2))
+      | some a => do
+        let a ← (Elaboration.lowerTypeIn s.visible [] fuel a).toOption
+        pure (Inference.Pattern.encode Inference.Pattern.rigid a.val)
+    pure (q.val, t)
+  let input ← params.lookup param.val
+  let list : TypeHint := .con .list (fun _ => .var 0)
+  let output : TypeHint := .var 1
+  let self := params.foldr (fun p t => Inference.Pattern.arrow p.2 t) output
+  let ls := params ++ [(fn.val, self)]
+  let go := constrain w.signatures s.visible
+  let (n, baseEq) ← go ls fuel (2 + args.length) base.2 output
+  let (_, stepEq) ← go ((xs.val, list) :: (x.val, .var 0) :: ls) fuel n row.2 output
+  let μ ← Inference.solve ((input, list) :: baseEq ++ stepEq)
+  return Inference.Pattern.scheme (self.subst μ)
+end Infer
+
+/-- Select a type *before* checking the two declaration premises.
+No term or evidence from the proposal world is used to lower a body. -/
+def signature (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) :
+    Elaboration.Check {sig // Specification s (Source.name b) sig} := do
+  let x := Source.name b
+  match spec : s.pending.lookup x with
+  | some sig =>
+    if vis : s.visible.values.lookup x = some (s.key x) then
+      return ⟨sig, .signed spec vis⟩
+    else Elaboration.reject b.body.span "conflicting recursive name"
+  | none =>
+    if ok : s.available x ∧ s.visible.values.lookup x = none ∧ s.visible.constructorAt [x] = none then
+      let some ty := Infer.propose w s b | Elaboration.reject b.body.span "cannot infer recursive list signature"
+      let sig := (Elaboration.asSignature (Elaboration.inferredNames ty.arity) ty
+        (by simp [Elaboration.inferredNames])).val
+      if clear : TupleShape.clear sig.result then
+        return ⟨sig, .inferred spec ok.1 ok.2.1 ok.2.2 clear⟩
+      else Elaboration.reject b.body.span "recursive list signature needs tuple grouping"
+    else Elaboration.reject b.body.span "conflicting unsigned recursive name"
+
+end Silmaril.Logic.Lem.Recursion.Spine

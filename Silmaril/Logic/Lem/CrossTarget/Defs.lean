@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Check
 public import Silmaril.Logic.Lem.CrossTarget.Grouping
 public import Silmaril.Logic.Lem.CrossTarget.Identity
 public import Silmaril.Logic.Lem.CrossTarget.Qualification
@@ -30,6 +31,7 @@ structure Consistent (h : Standard.Linked .hol ss) (i : Standard.Linked .isabell
   names : Unambiguous (aliases h i)
   owners : ∀ j ∈ jobs h ++ jobs i, owns (aliases h i) j
   source : Audit manual [] (rows h i)
+  coverage : ∀ p ∈ declarations h.source.inputs, covered h i p
   qualified : QualifiedMatch h i
   typed : ∀ s ∈ rows h i, Typed s (profile (world h) s.key) (profile (world i) s.key)
     (((qualifications h).lookup s.key).map Qualification.plain) (fun _ => (groupedPair? h i s.key).isSome)
@@ -55,6 +57,7 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
     if e : Unambiguous as then .ok ⟨e⟩ else reject default "conflicting source aliases"
   let sites := (inventory h.source.inputs).map (Site.atPrimary as)
   let src ← audit manual [] sites
+  let cov ← checkAll (checkCoverage h i) (declarations h.source.inputs)
   let a := world h
   let b := world i
   let qualified ← checkQualifications h i sites
@@ -68,15 +71,18 @@ def compare (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (ma
     checkAll (fun k => checkCompatible k (location j) (profile a k) (profile b k)) (published j)) (hs ++ is)
   let scopes ← checkAll (fun j => checkAll (checkScope j) is) hs
   if pub : sameScope (exports h) (exports i) then
-    return ⟨⟨av.down, names.down, owners.down, src.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
+    return ⟨⟨av.down, names.down, owners.down, src.down, cov.down, qualified.down, typed.down, installed.down, pub, scopes.down⟩⟩
   else reject default "HOL4 and Isabelle/HOL export different source namespaces"
 
-/-- Pass the same optional certified predicate interpretation to both
-links. The default keeps the ordinary executable profile. -/
+/-- Select each Standard profile at the corresponding target. The optional
+predicate override applies to both links. Defaults keep the executable models. -/
 def linkSources (ss : Sources) (manual : Bool := false)
-    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) : Check (Linked ss manual) := do
-  let h ← (Standard.linkSources .hol ss full?).mapError fun e => {e with message := "HOL4: " ++ e.message}
-  let i ← (Standard.linkSources .isabelle ss full?).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none)
+    (profile : (t : Surface.Target) → Standard.Profile t := fun _ => {}) : Check (Linked ss manual) := do
+  let h ← (Standard.linkSources .hol ss full? (profile := profile .hol)).mapError fun e =>
+    {e with message := "HOL4: " ++ e.message}
+  let i ← (Standard.linkSources .isabelle ss full? (profile := profile .isabelle)).mapError fun e =>
+    {e with message := "Isabelle/HOL: " ++ e.message}
   match compare h i manual with
   | .error e => .error e
   | .ok ok => .ok ⟨h, i, ok.down⟩

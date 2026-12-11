@@ -6,7 +6,7 @@ and open `Silmaril.Logic.Lem`.
 
 ```sh
 s=Silmaril.Logic.Lem.Sugar
-make check CHECK_TARGETS="+$s +$s.Tests +$s.Adapter.Tests +$s.Examples.Thms +$s.Standard.Thms +$s.MaybeBlock.Thms +$s.Standard.Logical.Thms +$s.Standard.Logical.Backend"
+make check CHECK_TARGETS="+$s +$s.Tests +$s.Adapter.Tests +$s.Examples.Thms +$s.Standard.Thms +$s.Standard.Tests +$s.MaybeBlock.Thms +$s.Standard.Logical.Thms +$s.Standard.Logical.Backend"
 python3 -B tests/lem/sugar.py
 ```
 
@@ -138,6 +138,42 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   Uses in later actions and in the result can determine an earlier
   payload. Each occurrence of a shadowed name has its own slot.
 
+### Tuple grouping in binding forms
+
+A flat triple and a pair with a pair on the right have the same Core
+type. [The file adapter][keys] reads the source grouping of each
+ambiguous action or restriction before extending the local scope.
+It uses the pattern linker's [projections][projects] for the new
+names and preserves keys at unchanged older positions. A tuple
+pattern with the wrong arity fails even if its body ignores all
+the components. A local collection initializer can supply the key
+for a later pattern match. [The regressions][groupchecks] check both
+prover selections after importing signed flat and nested tuples. The
+kernel proves that a block using the imported list monad returns both
+copies of an arbitrary Boolean triple. Further checks recover a
+triple from a constructor argument under a restriction and in a
+completed do block.
+
+[`Sugar.Standard.doAgreement`][docheck] specializes
+`Elaboration.synthGroup_expected` to do blocks. For any expression
+hook, a successful check at a requested key proves that the key is
+valid, lowers to the checked type and agrees with the original block.
+[`Shape.Grouping.do_nil` and `do_cons`][grouping] invert that
+evidence for any key whose grouping is ambiguous. The last expression
+must have the requested key. The ordinary rules can specialize an
+empty list or polymorphic reference at that key. A binder key must come
+from the preceding action, its module's instantiated `t` and a projection
+through the pattern. If the reader cannot recover an input, it can omit names only
+when none would expose an older local, value or module. The term
+checker still checks that action and resolves the pattern. A declaration
+or an annotation on the action can disambiguate missing input types.
+An ambiguous domain, an unsupported projection or an unrecognized
+final expression can still lack evidence.
+
+[`MaybeBlock.grouped`][maybe] proves the flat grouping of the original
+fifth block. The kernel checks the entire ascription. The last
+expression receives the original expected type unchanged.
+
 ### Certifying a logical file
 
 [`Standard.linkSources`][unified] accepts an optional family `q` of
@@ -195,8 +231,8 @@ to the iterator. For the first row `(false,7,8)` the generated
 comprehension skips the row, but the generated universal raises
 `Match_failure`. The reference test checks that distinction. Expect
 partial-match warnings from OCaml for the universal and the fifth do
-block. The logical value theorems concern the two prover selections.
-The reference test does not invoke either external prover.
+block and its modified copy. The logical value theorems concern the two
+prover selections. The reference test does not invoke either external prover.
 
 ### Refutable do patterns
 
@@ -204,7 +240,10 @@ Lem's [do expansion][do] constructs a continuation with a pattern
 parameter. In the pinned [target passes][targets], HOL4 expands the
 last continuation in `test5` to a case with just the `SUC 0` arm.
 The Isabelle printer retains the do block. Neither supplies a monadic
-failure operation. By contrast, restrictions use membership of the
+failure operation. The reference test checks both translations. It also
+imports the original module into a second file and changes the pattern
+from 1 to 2. Calling the modified block raises `Match_failure` in
+generated OCaml. Restrictions use membership of the
 pattern instance. In a universal the membership premise implies the
 body. In an existential it is conjoined with the body. A list
 comprehension keeps the accumulator on a pattern miss.
@@ -381,3 +420,8 @@ or acceptance by every [external backend][targets].
 [replay]: ../../../tests/lem/sugar.py
 [fixture]: ../../../tests/lem/Sugar.lean
 [basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L86-L103
+[keys]: ../../../Silmaril/Logic/Lem/Sugar/Adapter/Keys.lean
+[projects]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Pattern.lean
+[groupchecks]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Tests.lean
+[grouping]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean
+[docheck]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Thms.lean

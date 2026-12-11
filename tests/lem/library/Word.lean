@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
+meta import Silmaril.Logic.Lem.Library.Word.Mixed.Defs
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
 
@@ -260,20 +262,21 @@ let fromBits xs = match bitSeqFromBoolList xs with
 
 /-- The unannotated shorten_opt match begins with a polymorphic Nothing.
 Supply its expected result when the ordinary compiler checks the rows. -/
-private def resizeHint {w : World} (hook : ExpressionHook w) : ExpressionHook w := fun ns ps go ls Γ e hint =>
-  let pair := match e.val with
-    | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
-      components x == ["new_len"] && components y == ["len"]
-    | _ => false
-  let hint := if hint.isNone && pair then
-    some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
-  hook ns ps go ls Γ e hint
+private def resizeHint {w : World} (hook : GroupExpressionHook w) : GroupExpressionHook w :=
+  fun ns ps go ls Γ δ e hint g =>
+    let pair := match e.val with
+      | .cases (some ⟨_, .tuple [⟨_,.ident x⟩, ⟨_,.ident y⟩]⟩) _ =>
+        components x == ["new_len"] && components y == ["len"]
+      | _ => false
+    let hint := if hint.isNone && pair then
+      some (.named Representation.maybeHead Datatype.Adapter.anchor (fun _ => .nat)) else hint
+    hook ns ps go ls Γ δ e hint g
 
 private def withWidths (t : Surface.Target) (files : List Surface.File) :
     Check (Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types files) := do
   let p ← Standard.prepare t files (some Tests.Numbers.predicates)
   let hooks := {p.hooks with
-    expression := fun w hr hd => resizeHint (p.hooks.expression w hr hd)}
+    expressionGroup := fun w hr hd => resizeHint (p.hooks.runGroup w hr hd)}
   return ⟨p, ← linkFilesWith p.rules p.types hooks files⟩
 
 private def checkBodies (t : Surface.Target) (files : List Surface.File) : Check Unit :=
@@ -413,6 +416,11 @@ private def source (dir name hash : String) : IO Surface.File := do
   for (file, literal) in Bodies.Text.excerpts do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
+  for (file, text) in Bodies.Text.original Mixed.client do
+    if file == name then
+      for part in text.splitOn "\n\n" do
+        if part != "open import Num" && !input.contains part then
+          throw (IO.userError s!"missing mixed-width declaration in {name}: {part.take 64}")
   IO.ofExcept ((Surface.parseFileNamed name input).mapError toString)
 
 public def main (args : List String) : IO Unit := do
