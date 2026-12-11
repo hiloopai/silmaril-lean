@@ -21,25 +21,33 @@ def basis (p : Standard.Prepared t) : Library.Adapter.BasisIn p.types p.rules :=
   let i := lib.trans ((Component.left h).trans p.expressionPart)
   includeThrough (p.scalars.eq_types.symm ▸ i.primitives) (Library.Adapter.ownBasis t p.types)
 
-def read (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
+def readAt (p : Standard.Prepared t) {w} (e : Extension (World.start p.rules p.types) w)
     {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : @Val _ (Scalar.types p.types) δ s.body :=
   letI := Scalar.types p.types
-  let hd := b.files.extension.types_eq.trans p.scalars.eq_types.symm
-  let i := includeThrough (b.world.includes b.files.extension.rules_eq hd) (basis p)
-  cast (congrArg (fun T => @Val _ T δ s.body) hd) (b.world.runtime s (i.hom s (.inl op)) δ)
+  let hd := e.types_eq.trans p.scalars.eq_types.symm
+  let i := includeThrough (w.includes e.rules_eq hd) (basis p)
+  cast (congrArg (fun T => @Val _ T δ s.body) hd) (w.runtime s (i.hom s (.inl op)) δ)
 
 private theorem cast_runtime {w : World} {D} (hd : w.types = D) {s} (c : w.frag.Const s) (δ : TyEnv s.arity) :
     cast (congrArg (fun T => @Val _ T δ s.body) hd) (w.runtime s c δ) = w.runtimeAt hd s c δ := by cases hd; rfl
 
-theorem read_eq (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
-    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : read p b op δ = Scalar.model p.types s op δ := by
-  unfold read
+theorem readAt_eq (p : Standard.Prepared t) {w} (e : Extension (World.start p.rules p.types) w)
+    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : readAt p e op δ = Scalar.model p.types s op δ := by
+  unfold readAt
   dsimp only
   rw [cast_runtime]
   let _ := Scalar.types p.types
-  let hd := b.files.extension.types_eq.trans p.scalars.eq_types.symm
-  let i := includeThrough (b.world.includes b.files.extension.rules_eq hd) (basis p)
+  let hd := e.types_eq.trans p.scalars.eq_types.symm
+  let i := includeThrough (w.includes e.rules_eq hd) (basis p)
   exact congrFun (congrFun (congrFun i.agrees s) (.inl op)) δ
+
+def read (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
+    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : @Val _ (Scalar.types p.types) δ s.body :=
+  readAt p b.files.extension op δ
+
+theorem read_eq (p : Standard.Prepared t) {fs} (b : DevelopmentWith p.rules p.types fs)
+    {s} (op : Scalar.Sym s) (δ : TyEnv s.arity) : read p b op δ = Scalar.model p.types s op δ :=
+  readAt_eq p b.files.extension op δ
 
 theorem realize {w : World} {D} (hd : w.types = D) (op : Numbers.Op D)
     (c : w.frag.Const op.scheme) (key : w.lookup op.key = some ⟨_, c⟩)
