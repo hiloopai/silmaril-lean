@@ -13,6 +13,29 @@ variable {T : TypeModel} {w : Elaboration.World} {ns : Elaboration.Namespace} {c
   (v : f.header.Index) (δ : TyEnv f.header.params.types.length) (ds : f.header.Dictionaries (T := T) v δ)
   (h : Monotone (Indreln.Positive.consequencesAt M δ ds (f.group v).clauses)) (i : Fin ms.length)
 
+/-- Sorted HOL expands the compiler's universal quantifiers. The
+original, fully curried family symbol keeps its ordered inputs. -/
+theorem hol_eval_iff (mono : f.Admitted M) {s : Scheme} (z : f.header.fragment.Const s) (η : TyEnv s.arity)
+    (Q : Model ⟨Compile.Quantifier⟩) (free : @HOL.FreeEnv _ (Core.ToHOL.families (Compile.language w.frag) η))
+    (y : @HOL.DenoteTy _ (Core.ToHOL.families (Compile.language w.frag) η) (Core.ToHOL.ty _ s.body)) :
+    @HOL.Eval _ _ (Core.ToHOL.families _ η) (Core.ToHOL.primitives (Indreln.ToHOL.model M Q) η)
+      _ _ free (Core.ToHOL.env (Γ := Fin.elim0) _ η (fun j => j.elim0))
+      (Indreln.ToHOL.checked (f.definitions s z)).tm (Core.ToHOL.ty _ s.body) y ↔
+      y = Core.ToHOL.encode _ η s.body (f.model M mono s z η) := by
+  rw [← f.compiled M mono]
+  exact Indreln.ToHOL.eval_iff M Q η free (f.definitions s z) _ y
+
+open HOL4.FromLem in
+/-- Any expansion of the designated HOL4 parent satisfying the
+fresh symbol's equation has the same value. -/
+theorem hol4_equation (mono : f.Admitted M) {s : Scheme} (z : f.header.fragment.Const s) (η : TyEnv s.arity)
+    (V : Family.Vocabulary s.arity) (stem : String) :
+    let d := Family.define V (f.definitions s z) stem
+    ∀ Y : HOL4.Model d.target, Y.reduct d.inclusion = Family.parent V (f.definitions s z) (Compile.model M) η →
+      (d.equation Fin.elim0).closed Y = true → HEq ((d.ref Fin.elim0).closed Y) (f.model M mono s z η) := by
+  rw [← f.compiled M mono]
+  exact fun Y red eq => Family.defined_value V _ _ _ η Y red eq
+
 theorem hol4 (V : HOL4.FromLem.Family.Vocabulary f.header.params.types.length) :
     Curried.uncurry δ _ _ (HOL4.FromLem.Family.read V (f.term v i) (memberNames ms i) (Compile.model M) δ) ds =
       characteristic (Indreln.Positive.denotesAt M δ ds (f.group v).clauses h) i := by

@@ -195,9 +195,69 @@ let call x = Rel.R x
 private noncomputable def forwarded :=
   (rel.append call).link _ _ (opts t ht) (by rcases ht with rfl | rfl <;> lem_rfl)
 
-private theorem call_profile :
-    (Shallow.family? (forwarded t ht).development ["Client", "call"] profile).isSome := by
+private noncomputable def wrapper :=
+  (Shallow.family? (forwarded t ht).development ["Client", "call"] profile).get
+    (by rcases ht with rfl | rfl <;> lem_rfl)
+
+private theorem ok : Numeric.Satisfies profile.scheme.ranges Fin.elim0 := by simp [profile, Numeric.Satisfies]
+
+/-- Replay the last job on its original scope. The numeric installer
+interprets the term on provably equal vector carriers. -/
+private noncomputable def job := (CrossTarget.Scheduled.sites (forwarded t ht).development.files).getLast
+  (by rcases ht with rfl | rfl <;> decide +kernel)
+
+private abbrev Forward (F : Fragment) := Definitions F profile.scheme.fragment
+
+private def body? {z fs} (p : Standard.Prepared z)
+    (b : Elaboration.DevelopmentWith (rules p) p.types fs) (j : CrossTarget.Scheduled.Site b.world) :
+    Option (Forward j.before.frag) := do
+  let w := j.before
+  let hr := j.through.rules_eq.symm.trans b.files.extension.rules_eq
+  let hd := j.through.types_eq.symm.trans b.files.extension.types_eq
+  let num := p.numericPart.trans ((Numeric.Class.base p).trans (base p))
+  let V := Numeric.Adapter.operations {num with primitives := p.vectors.symm ▸ num.primitives} hr (hd.trans p.vectors.symm)
+  let .value (.plain _ bd) := j.decl.val | none
+  let (x, rhs) ← Elaboration.bindingRhs bd
+  let c := context p (base p) w hr
+  let a ← (Numeric.Class.Qualified.checkBody w c.notes j.scope x.val rhs
+    (4 * j.decl.span.stop.offset + 1) .absent (some c.site)).toOption
+  if eq : a.sig.lower.profile = profile then
+    let D : Definitions w.frag a.sig.lower.profile.scheme.fragment :=
+      Numeric.Adapter.definitions (w.dataIncludes hr V.types) V.vec a.sig.lower.scheme a.term
+    return cast (congrArg (fun (s : Numeric.FamilyProfile) => Definitions w.frag s.scheme.fragment) eq) D
+  else none
+
+private noncomputable def impl := (body? (prep t ht) (forwarded t ht).development (job t ht)).get
+  (by rcases ht with rfl | rfl <;> lem_rfl)
+
+section
+attribute [local irreducible] job impl prep forwarded linked
+private noncomputable def parent := (job t ht).before
+private theorem same : (parent t ht).types = Numeric.Vector.types (prep t ht).types :=
+  (job t ht).through.types_eq.symm.trans ((forwarded t ht).development.files.extension.types_eq.trans (prep t ht).vectors.symm)
+
+private def table {A B : TypeModel} {F : Fragment} (h : A = B) (M : @Model A F) (q : Forward F)
+    (δ : TyEnv 1) : ((δ 0).carrier → Bool) × Bool → (δ 0).carrier → Bool :=
+  (h.symm ▸ (@Definitions.model B _ _ q (h ▸ M)) : @Model A profile.scheme.fragment) _ (.mk Fin.elim0 ok) δ
+
+private theorem transport {A B : TypeModel} {F : Fragment} (h : A = B) (M : @Model A F) (q : Forward F)
+    (δ : TyEnv 1) : table h M q δ = table rfl M q δ := by cases h; rfl
+
+private noncomputable def replay (δ : TyEnv 1) := table (same t ht) (parent t ht).runtime (impl t ht) δ
+private noncomputable def uncast (δ : TyEnv 1) := table rfl (parent t ht).runtime (impl t ht) δ
+
+private theorem issued (δ : TyEnv 1) : (wrapper t ht).apply Fin.elim0 ok δ = replay t ht δ := by
   rcases ht with rfl | rfl <;> lem_rfl
+
+private theorem evaluated (δ : TyEnv 1) : uncast t ht δ = (value t ht).apply Fin.elim0 ok (fun _ => δ 0) := by
+  rcases ht with rfl | rfl <;> lem_rfl
+
+private theorem forwarding (δ : TyEnv 1) :
+    (wrapper t ht).apply Fin.elim0 ok δ = (value t ht).apply Fin.elim0 ok δ := by
+  have eq : (fun _ : Fin 1 => δ 0) = δ := funext fun i => congrArg δ (Fin.eq_zero i).symm
+  rw [← eq]
+  exact (issued t ht (fun _ => δ 0)).trans ((transport (same t ht) _ _ _).trans (evaluated t ht _))
+end
 
 /-- A dictionary-independent predicate cannot satisfy these method
 equations at the same carrier for both lexical arguments. -/
@@ -208,9 +268,9 @@ private theorem no_common (b : Bool) :
 
 run_cmd do
   for n in [``Headers.constraints, ``Family.fromReader_exact, ``Family.specifies_iff, ``Family.leastAt, ``Family.hol4,
-      ``Family.isabelle_at, ``Family.isabelle, ``Evidence.tree_at, ``Evidence.linked,
+      ``Family.hol_eval_iff, ``Family.hol4_equation, ``site_admitted, ``Family.isabelle_at, ``Family.isabelle, ``Evidence.tree_at, ``Evidence.linked,
       ``Indreln.Positive.Compile.withInputs_map, ``Batch.generic_least, ``Batch.recorded,
-      ``linked_ok, ``matched, ``strict, ``imported, ``distinguishes, ``ground, ``call_profile, ``no_common, ``hol4, ``isabelle, ``rejected] do
+      ``linked_ok, ``matched, ``strict, ``imported, ``distinguishes, ``ground, ``forwarding, ``no_common, ``hol4, ``isabelle, ``rejected] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

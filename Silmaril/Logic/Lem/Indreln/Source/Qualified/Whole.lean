@@ -64,16 +64,29 @@ theorem Evidence.linked {z : World} (tail : Extension v z) :
   ⟨fun i => tail.family (a.found i), (congrArg (Interpretation.reduct a.symbols) (runtime_reduct tail)).trans a.assigned⟩
 
 def meaning (p : Standard.Prepared t) : Standard.Denotation.Whole.Meaning (contract p) :=
-  fun {w v e s d pub} x N => ∃ a : Evidence p w.frame v.frame s d pub, x = a.installation e ∧
-    N.reduct e.hom = runtime w ∧ N.reduct a.symbols = ⟨a.prev.types, a.batch.package.reference⟩ ∧
-    a.batch.family.Specifies a.prev.runtime a.batch.package.reference
+  fun {w v e s d pub} x N =>
+    (∃ a : Evidence p w.frame v.frame s d pub, x = a.installation e) ∧
+    N.reduct e.hom = runtime w ∧
+    ∀ a : Evidence p w.frame v.frame s d pub, x = a.installation e →
+      N.reduct a.symbols = ⟨a.prev.types, a.batch.package.reference⟩ ∧
+        a.batch.family.Specifies a.prev.runtime a.batch.package.reference
 
 def alignment (p : Standard.Prepared t) : Whole.Alignment {Whole.Profile.ordinary with install := contract p} :=
   ⟨Whole.Alignment.ordinary.code, Whole.Alignment.ordinary.ok, Standard.Denotation.Whole.inputLaw pinned (meaning p)⟩
 
 theorem Evidence.input (batch : installs e = true) : (alignment p).install (a.installation e) :=
   (Standard.Denotation.Whole.pinned_input_iff _ batch).mpr
-    ⟨a, rfl, runtime_reduct e, a.assigned, a.batch.specifies (by simp [a.on])⟩
+    ⟨⟨a, rfl⟩, runtime_reduct e, fun b _ => ⟨b.assigned, b.batch.specifies (by simp [b.on])⟩⟩
+
+/-- In any admitted final model with pinned installations, read the
+whole table through the actual suffix of this job. -/
+theorem site_admitted {r D fs} {b : Elaboration.DevelopmentWith r D fs}
+    (j : CrossTarget.Scheduled.Site b.world) (mem : j ∈ CrossTarget.Scheduled.sites b.files)
+    (a : Evidence p j.before.frame j.after.frame j.scope j.decl j.pub)
+    (batch : installs j.install.extension = true) (B) (N : (linked b pinned B).Model) :
+    N.val.reduct (a.symbols.comp j.suffix.hom) = ⟨a.prev.types, a.batch.package.reference⟩ ∧
+      a.batch.family.Specifies a.prev.runtime a.batch.package.reference :=
+  (Standard.Denotation.Whole.site_admitted j mem _ (a.input batch) B N).2.2 a rfl
 
 theorem ready {span ts ms rs} (on : w.rules = some (rules p))
     (i : CheckedInstallation w s ⟨span, .relations ts ms rs⟩ pub)

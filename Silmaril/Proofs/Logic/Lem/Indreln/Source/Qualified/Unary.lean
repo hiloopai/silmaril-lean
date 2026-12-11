@@ -29,4 +29,13 @@ theorem step (X : Relations T (b.header.sig v) δ) (i : Fin 1) (xs : Args T (b.h
     apply congrArg (Sigma.mk (0 : Fin 1))
     funext j; cases Fin.eq_zero j; rfl
 
+include data lists in
+theorem value (h : u.family.Admitted M) :
+    b.header.observe v δ (u.family.definitions.model (Compile.model M)) ds 0 = u.method v M δ ds := by
+  erw [u.family.compiled M h, u.family.read]
+  apply applyPred_ext; intro xs
+  change xs ∈ relations (characteristic _) 0 ↔ _
+  erw [relations_characteristic, ← Indreln.Positive.unfoldAt]
+  exact step u M data lists v δ ds _ 0 xs
+
 end Silmaril.Logic.Lem.Indreln.Source.Qualified.Unary.Proofs

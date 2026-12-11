@@ -19,11 +19,7 @@ theorem admitted : u.family.Admitted M :=
     ((Proofs.step u M data lists v δ ds X i xs).mp h)
 
 theorem value (v : b.header.Index) (δ : TyEnv b.base.params.types.length) (ds : b.header.Dictionaries (T := T) v δ) :
-    b.header.observe v δ (u.family.definitions.model (Compile.model M)) ds 0 = u.method v M δ ds := by
-  erw [u.family.compiled M (u.admitted M data lists), u.family.read]
-  apply applyPred_ext; intro xs
-  change xs ∈ relations (characteristic _) 0 ↔ _
-  erw [relations_characteristic, ← Indreln.Positive.unfoldAt]
-  exact Proofs.step u M data lists v δ ds _ 0 xs
+    b.header.observe v δ (u.family.definitions.model (Compile.model M)) ds 0 = u.method v M δ ds :=
+  Proofs.value u M data lists v δ ds (u.admitted M data lists)
 
 end Silmaril.Logic.Lem.Indreln.Source.Qualified.Unary.Guard
