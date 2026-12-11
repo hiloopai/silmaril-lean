@@ -185,14 +185,15 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
     | .comprehension false elem bs pred => do
-      guard nested
+      let constrained := hasMetadata setTypeKey ns
+      guard (nested || constrained)
       -- Reserve a guarded payload image before either case expression
       -- could send a qualified definition to an ordinary scheme guide.
-      if (elem.val matches .cases ..) && (pred.val matches .cases ..) && hasMetadata setTypeKey ns then
+      if nested && constrained && (elem.val matches .cases ..) && (pred.val matches .cases ..) then
         return true
       let gs ← Elaboration.Restriction.PairImage.read ns bs
-      let used ← group (gs.map (·.domain) ++ [pred, elem])
-      return used || hasMetadata setTypeKey ns
+      let used ← group (gs.filterMap (·.domain?) ++ [pred, elem])
+      return used || constrained
     | .quant _ bs body => do
       guard (nested && !bs.isEmpty)
       let args ← bs.mapM (Elaboration.Restriction.read ns)

@@ -280,7 +280,7 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
       fun _ => .plain (.inr ([], none))
     let op : Elaboration.Restriction.PairImage.Ops (source (w.frag.sum Elaboration.claimSymbols)) := {
-      bind := hint _, bindOne := hint _, uncurry := hint _
+      bind := hint _, bindOne := hint _, uncurry := hint _, members := hint _, univ := hint _
       finish := ctx.imageResult w.frag
       ofList := ctx.setResult w.frag Elaboration.Restriction.PairImage.display.body }
     Elaboration.proposalTree v ns (Symbol.map lift) atom

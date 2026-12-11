@@ -48,15 +48,15 @@ private def expected : List Scheme :=
 
 private def mono (a : Ty 0) : Scheme := ⟨0, a⟩
 private def pair : Ty 2 := .prod (.param 0) (.param 1)
-private abbrev emptySet := Library.Collections.Op.empty.profile.lower
+private abbrev anySet := Library.Collections.Op.empty.profile.lower
 private def tests (s : Scheme) (ids : List Nat) := ids.map fun i => ("test" ++ toString i, s)
 
 -- Use the original nodes, offsets and module names, including the
 -- parameter hidden by the Boolean result of test58.
 private def basic :=
   tests ⟨1,.list (.param 0)⟩ [35] ++ tests (mono (.list .nat)) [36,37,38,39,43] ++
-  tests ⟨1, Sugar.Sets.ty (.param 0)⟩ [48,49] ++ tests emptySet [53] ++ tests ⟨2, Sugar.Sets.ty pair⟩ [50] ++
-  tests ⟨2,.arr (Sugar.Sets.ty (.param 0)) (.arr (.list (.param 1)) (Sugar.Sets.ty pair))⟩ [51] ++
+  tests anySet [48,49,53] ++ tests (Tests.SugarReading.setProfile Tests.SugarReading.pairs).lower [50] ++
+  tests (Tests.SugarReading.setProfile Tests.SugarReading.mixed).lower [51] ++
   tests (mono (Sugar.Sets.ty .nat)) [52,54,55,56,66] ++ tests (mono .bool) [57,59,60,61] ++
   tests ⟨1, .bool⟩ [58] ++
   tests ⟨3,.arr (.param 0) (.arr (.list (.prod (.param 1) (.param 2))) (.list (.param 2)))⟩ [62]
@@ -69,7 +69,7 @@ private def exps :=
   tests (mono (.list .nat)) [29,52,53,54,55,56,57,58] ++
   tests (mono (.list (.prod (.list .nat) .nat))) [31] ++
   tests (mono .bool) [34,35,36,37,38,39,40,41,46,47,48,49,60,78,79,80] ++
-  tests (mono (.arr (.list (.list .nat)) .bool)) [71] ++ tests emptySet [82,83,84]
+  tests (mono (.arr (.list (.list .nat)) .bool)) [71] ++ tests anySet [82,83,84]
 
 private def cross (args : Ty 2) : Scheme := ⟨2, .arr (.arr pair args) (.arr (.list pair) .bool)⟩
 
@@ -90,7 +90,7 @@ private def slices : List (String × List (Nat × Nat) × List (String × Scheme
 -- numeral instance. Give only its two data sources natural types.
 private def setNames :=
   let s := Sugar.Sets.ty (n := 0) .nat
-  [("s1",emptySet), ("inc2_set",mono (.arr .nat s))] ++
+  [("s1",anySet), ("inc2_set",mono (.arr .nat s))] ++
     ["s2","s6","s7","s9b"].map (fun k => (k,mono s)) ++
     ["s8","s9a"].map (fun k => (k,mono (Sugar.Sets.ty (.prod .nat .nat))))
 

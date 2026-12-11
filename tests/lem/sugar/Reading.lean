@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Standard
-public import Silmaril.Logic.Lem.Classes.Reconstruction.Body
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Expression.Standard
 
@@ -13,9 +13,29 @@ open Core Elaboration Reconstruction.Expression
 variable {t : Surface.Target} (p : Standard.Prepared t) {r : Rules}
     (inc : Component p.rules r p.types) {fs : List Surface.File} (d : DevelopmentWith r p.types fs)
 
--- An unsigned empty display is installed with the class prefix. The
--- erased dictionary's Core type alone cannot establish its identity.
-private def empty? (path : Key) : Option Unit := do
+open Classes.Reconstruction.Linked (qualified namedTerm namedTerm_eval locals)
+
+/-- Each parameter of these three shapes occurs in the projected
+element. The compiler lists the requirements in parameter order. -/
+public def setProfile (sig : Signature) :=
+  qualified sig (List.ofFn fun i => ⟨Classes.Adapter.emptyClass Library.Collections.setType, i⟩)
+
+public def single : Signature := ⟨["#0"], Sugar.Sets.ty (.param 0)⟩
+public abbrev pairs : Signature := ⟨["#0","#1"], Sugar.Sets.ty (.prod (.param 0) (.param 1))⟩
+public def mixed : Signature :=
+  ⟨pairs.params, .arr (Sugar.Sets.ty (.param 0)) (.arr (.list (.param 1)) pairs.result)⟩
+
+include inc in
+private theorem inlineIncluded : (Directives.Linker.rules t).Included r := by
+  have h := Read.Combined.includesInline p
+  refine ⟨h.1.trans inc.rules.1, ?_, ?_, ?_⟩
+  · intros; apply inc.rules.2.1; apply h.2.1; assumption
+  · intros; apply inc.rules.2.2.1; apply h.2.2.1; assumption
+  · intros; apply inc.rules.2.2.2; apply h.2.2.2; assumption
+
+-- Check the actual class and its ordered indices. Different erased
+-- dictionaries can have identical Core types.
+private def collection? (hooks : Hooks (some r) p.types) (path : Key) (sig : Signature) : Option Unit := do
   let w := d.world
   let hr : w.rules = some r := d.files.extension.rules_eq
   let hd := d.files.extension.types_eq
@@ -25,33 +45,33 @@ private def empty? (path : Key) : Option Unit := do
       guard (scope.key x.val == path)
       return (scope.visible, e)
     | _ => none
-  guard (rhs.val matches .set [])
-  let q := Library.Collections.Op.empty.profile
+  guard ((Annotation.formals rhs.val).2 matches .set [] | .comprehension false ..)
+  guard (sig.params == inferredNames sig.params.length)
+  let q := setProfile sig
   let ctx := (Classes.Adapter.inventory ((p.classes.trans inc).readNotes hr) ns).context
   guard (ctx.qualified.lookup path == some q)
   let v ← Shallow.value? d path q.lower
   guard (v.key == path)
   if h : (w.bodyAt v.key).isSome then
     let u ← Classes.Reconstruction.openArgs? (a := q.plain.body) (q.domains Ty.param) (v.saved h)
-    let prop := Sugar.Source.Meaning.standard p inc w hr hd ns ["a"]
-    let some z := Read.read w ns _ _ prop.step 1 (Classes.Adapter.slots q) q.ctx rhs.val u.val | none
-    have _ := z.lowers (Sugar.Source.Meaning.standard_licensed p inc w hr ns ["a"] _)
+    let go := synthUsing w (hooks.runGroup w hr hd) ns sig.params 128
+    let atom := (Classes.Reconstruction.proposer w ctx ns).sum (Read.Inline.proposer t go)
+    let prop := (Sugar.Source.Meaning.standard p inc w hr hd ns sig.params).sum atom
+    let some z := Read.read w ns _ _ prop.step 128 (Classes.Adapter.slots q) (locals q)
+      rhs.val (namedTerm q u.val) | none
+    have _ := z.lowers (Licensed.sum (Sugar.Source.Meaning.standard_licensed p inc w hr ns sig.params _)
+      (Licensed.sum (Classes.Reconstruction.licensed (p.classes.trans inc) hr rfl)
+        (Read.Inline.licensed (inlineIncluded p inc) hr)))
     let _ := p.types
     let laws := Read.Mixed.constructorsAt w hd hr
-    have _ := fun (δ : TyEnv 1) (ds : Env δ (q.domains Ty.param)) =>
+    have _ := fun (δ : TyEnv sig.params.length) (ds : Env δ (q.domains Ty.param)) =>
       (congrArg (fun f => Curried.uncurry δ (q.domains Ty.param) q.plain.body f ds) (v.saved_eq h δ).symm).trans
         ((Classes.Reconstruction.eval_open _ (v.saved h) u (w.runtimeAt hd) δ (fun i => i.elim0) ds).trans
-          (congrFun (z.eval laws.1 laws.2 (Sugar.Source.Meaning.realizesAt (ps := ["a"]) _ hd δ)) _))
+          ((namedTerm_eval q u.val _ δ ds).symm.trans
+            (congrFun (z.eval laws.1 laws.2 (Realizes.sum (Sugar.Source.Meaning.realizesAt _ hd δ)
+              (Realizes.sum (Classes.Reconstruction.realizes _ δ laws.1) (Read.Inline.realizesAt hd δ)))) _)))
     return ()
   else none
-
-include inc in
-private theorem inlineIncluded : (Directives.Linker.rules t).Included r := by
-  have h := Read.Combined.includesInline p
-  refine ⟨h.1.trans inc.rules.1, ?_, ?_, ?_⟩
-  · intros; apply inc.rules.2.1; apply h.2.1; assumption
-  · intros; apply inc.rules.2.2.1; apply h.2.2.1; assumption
-  · intros; apply inc.rules.2.2.2; apply h.2.2.2; assumption
 
 private def definition? (hooks : Hooks (some r) p.types) (miss : Option (d.world.frag.Const Sugar.arbitraryScheme))
     (path : Key) (s : Scheme) : Option Unit := do
@@ -106,8 +126,12 @@ public def verify (hooks : Hooks (some r) p.types) (miss : Option ((r.basis p.ty
   let embed := (d.world.includes d.files.extension.rules_eq d.files.extension.types_eq).hom
   for (k,s) in keys do
     let path := [owner,k]
-    let result := if s == Library.Collections.Op.empty.profile.lower then empty? p inc d path
-      else definition? p inc d hooks (miss.map (embed _)) path s
+    let result := match [single, pairs, mixed].find? (fun sig => (setProfile sig).lower == s) with
+      | some sig => collection? p inc d hooks path sig
+      | none =>
+        definition? p inc d hooks (miss.map (embed _)) path s <|> match s with
+        | ⟨0, a⟩ => collection? p inc d hooks path ⟨[], a⟩
+        | _ => none
     unless result.isSome do reject default ("cannot reconstruct the original " ++ owner ++ "." ++ k)
 
 end Silmaril.Logic.Lem.Tests.SugarReading

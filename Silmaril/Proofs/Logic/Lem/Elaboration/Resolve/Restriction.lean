@@ -161,8 +161,8 @@ theorem callback_iff (Γ : Ctx n d) (op : PairImage.Ops F) (body : Inference.Exp
     let σ : Fin 3 → Ty n := fun i => if i.val = 0 then a else if i.val = 1 then b else c
     exact ⟨.arr a (.arr b c), ⟨σ, rfl⟩, (lam ..).mpr ((lam ..).mpr hb)⟩
 
-theorem display_iff (Γ : Ctx n d) (op : Ops F) (xs : Inference.Expr F d) (out : Ty n) :
-    (∃ l, Inference.forget l = .app (.global op.ofList) xs ∧ HasType F Γ l out) ↔
+theorem display_iff (Γ : Ctx n d) (c : F.Const display) (xs : Inference.Expr F d) (out : Ty n) :
+    (∃ l, Inference.forget l = .app (.global c) xs ∧ HasType F Γ l out) ↔
       ∃ a, out = Sugar.Sets.ty a ∧ ∃ l, Inference.forget l = xs ∧ HasType F Γ l (.list a) := by
   change Typed Γ _ out ↔ ∃ a, out = Sugar.Sets.ty a ∧ Typed Γ xs (.list a)
   simp only [app, global]
@@ -173,6 +173,30 @@ theorem display_iff (Γ : Ctx n d) (op : Ops F) (xs : Inference.Expr F d) (out :
     exact ⟨_, ret, hx⟩
   · rintro ⟨a, rfl, hx⟩
     exact ⟨.list a, ⟨fun _ => a, rfl⟩, hx⟩
+
+theorem input_iff (op : Ops F) (child : Child F) (ls : List String) (Γ : Ctx n ls.length)
+    (a : Ty n) (r : Input) :
+    Reconstructs Γ (r.tree op child ls) (Sugar.Sets.ty a) ↔ r.Admits child ls Γ a := by
+  cases r with
+  | full =>
+    obtain ⟨l, h, ht⟩ := (global Γ op.univ (Sugar.Sets.ty a)).mpr ⟨fun _ => a, rfl⟩
+    exact ⟨fun _ => trivial, fun _ => ⟨l, congrArg some h.symm, ht⟩⟩
+  | set xs => rfl
+  | list xs =>
+    simp only [Input.tree, Input.Admits]
+    cases child ls xs with
+    | none => simp [Reconstructs]
+    | some term =>
+      constructor
+      · rintro ⟨l, h, ht⟩
+        obtain ⟨v, e, l, he, hv⟩ :=
+          (display_iff Γ op.members term _).mp ⟨l, (Option.some.inj h).symm, ht⟩
+        have av : a = v := congrFun (eq_of_heq (Ty.named.inj e).2.2) 0
+        exact ⟨l, congrArg some he.symm, av.symm ▸ hv⟩
+      · rintro ⟨l, h, ht⟩
+        obtain ⟨z, hz, ht⟩ :=
+          (display_iff Γ op.members term _).mpr ⟨a, rfl, l, (Option.some.inj h).symm, ht⟩
+        exact ⟨z, congrArg some hz.symm, ht⟩
 
 theorem sequence (op : Ops F) (child : Child F) (pred elem : Surface.Expr)
     (ls : List String) (Γ : Ctx n ls.length) (gs : List Generator) (out : Ty n) :
@@ -202,19 +226,19 @@ theorem sequence (op : Ops F) (child : Child F) (pred elem : Surface.Expr)
         obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
       · obtain ⟨a, t, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
           (generator Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
-        exact .step ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
+        exact .step ((input_iff ..).mp ⟨_, hx, tx⟩) ((ih ..).mp ⟨_, hb, tb⟩)
       · obtain ⟨a, v, rfl, ⟨_, rfl, tx⟩, ⟨_, rfl, tb⟩⟩ :=
           (one Γ op x b out).mp ⟨l, (Option.some.inj h).symm, ht⟩
-        exact .one ⟨_, hx, tx⟩ ((ih ..).mp ⟨_, hb, tb⟩)
+        exact .one ((input_iff ..).mp ⟨_, hx, tx⟩) ((ih ..).mp ⟨_, hb, tb⟩)
     · intro h
       cases h with
       | one x b =>
-        obtain ⟨x, hx, tx⟩ := x
+        obtain ⟨x, hx, tx⟩ := (input_iff op ..).mpr x
         obtain ⟨b, hb, tb⟩ := (ih ..).mpr b
         obtain ⟨l, eq, ht⟩ := (one Γ op _ _ _).mpr ⟨_, _, rfl, ⟨x, rfl, tx⟩, ⟨b, rfl, tb⟩⟩
         exact ⟨l, by simp only [tree, hx, hb, bind, Option.bind_some, pure, eq], ht⟩
       | step x b =>
-        obtain ⟨x, hx, tx⟩ := x
+        obtain ⟨x, hx, tx⟩ := (input_iff op ..).mpr x
         obtain ⟨b, hb, tb⟩ := (ih ..).mpr b
         obtain ⟨l, eq, ht⟩ := (generator Γ op _ _ _).mpr ⟨_, _, _, rfl, ⟨x, rfl, tx⟩, ⟨b, rfl, tb⟩⟩
         exact ⟨l, by simp only [tree, hx, hb, bind, Option.bind_some, pure, eq], ht⟩
@@ -226,11 +250,11 @@ theorem imageSource {w : World} {ns : Namespace} (symbols : Hom w.frag F)
     (bs : List (Surface.Binder Surface.Expr)) (pred elem : Surface.Expr) (out : Ty n) :
     Reconstructs Γ (proposalTree w ns symbols atom predicate (fuel+1) ls
         ⟨span, .comprehension false elem bs pred⟩ op) out ↔
-    op.isSome ∧ ∃ gs, PairImage.read ns bs = some gs ∧
+    op.isSome ∧ ∃ gs, PairImage.read ns (Sugar.Source.setBinders ns ls elem bs) = some gs ∧
       Typing (fun names src => proposalTree w ns symbols atom predicate fuel names src op)
         pred elem ls Γ gs out := by
   rw [proposalTree]
-  cases op <;> cases h : PairImage.read ns bs <;> simp [Reconstructs, h]
+  cases op <;> cases h : PairImage.read ns (Sugar.Source.setBinders ns ls elem bs) <;> simp [Reconstructs, h]
   exact sequence ..
 
 end Silmaril.Logic.Lem.Elaboration.Restriction.Proofs

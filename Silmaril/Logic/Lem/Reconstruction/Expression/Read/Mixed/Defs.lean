@@ -50,12 +50,26 @@ def code : Handler (forms i ps ns) (Site.Code b.world.frag) :=
 def ready : Condition (forms i ps ns) b.world.frag :=
   Condition.sum (Pattern.Source.strict (R := resolver i ps ns)) (Vectors.ready (w := b.world) (ps := ps))
 
+/-- A constructor can leave a payload type undetermined until a later
+arm is checked. Only the scrutinee is requested without a type hint.
+All arms still use their original scopes and the supplied result type. -/
+def patternInput (go : Recur b.world ns ps) (q : Site ps) : Pattern.Expression.Lower b.world.frag ps.length :=
+  let plain := Pattern.Linker.lower go
+  match q.node with
+  | .cases (some _) rows => fun l src hint =>
+    match plain l src hint, hint with
+    | .error _, none =>
+      Pattern.Linker.withInput (resolver i ps ns) go l none src rows src.span (some q.type)
+        (fun a _ u _ _ => .ok ⟨a, u⟩)
+    | result, _ => result
+  | _ => plain
+
 def proposer (fuel : Nat) : Proposer b.world (code i ps ns) (ready i ps ns) :=
   let hr := b.rules_eq
-  let hd := b.types_eq
-  let go := Pattern.Linker.lower (synthUsing b.world (i.hooks.runGroup b.world hr hd) ns ps fuel)
-  let pat := Pattern.Source.propose (resolver i ps ns) (b.world.listsIncludes hr rfl) go
-  pat.sum (Vectors.proposer (embed i))
+  let go := synthUsing b.world (i.hooks.runGroup b.world hr b.types_eq) ns ps fuel
+  let pat := fun q => Pattern.Source.propose (resolver i ps ns) (b.world.listsIncludes hr rfl)
+    (patternInput i ps ns go q) q
+  Proposer.sum pat (Vectors.proposer (embed i))
 
 end Local
 
