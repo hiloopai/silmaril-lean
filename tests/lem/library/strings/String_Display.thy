@@ -145,6 +145,65 @@ lemma display_relation:
      else stringFromSet f r)"
   by (auto simp add: stringFromRelation_def Let_def)
 
+lemma display_instances:
+  "show_method instance_Show_Show_bool_dict b = (if b then ''true'' else ''false'')"
+  "show_method (instance_Show_Show_Maybe_maybe_dict d) None = ''Nothing''"
+  "show_method (instance_Show_Show_Maybe_maybe_dict d) (Some x) = ''Just ('' @ show_method d x @ '')''"
+  "show_method (instance_Show_Show_tup2_dict d e) (x, y) =
+    ''('' @ show_method d x @ '', '' @ show_method e y @ '')''"
+  "show_method (instance_Show_Show_list_dict d) xs = stringFromList (show_method d) xs"
+  "show_method (instance_Show_Show_set_dict d) s = stringFromSet (show_method d) s"
+  by (simp_all add: instance_Show_Show_bool_dict_def instance_Show_Show_Maybe_maybe_dict_def
+    instance_Show_Show_tup2_dict_def instance_Show_Show_list_dict_def instance_Show_Show_set_dict_def)
+
+text \<open>Every edge has another vertex between its endpoints. Pruning drops
+  all edges, even though the original relation is finite and transitive.\<close>
+
+abbreviation triangle :: "(nat \<times> nat) set" where
+  "triangle \<equiv> {0,1,2} \<times> {0,1,2}"
+
+lemma trans_triangle: "trans triangle"
+proof -
+  have "trans (s \<times> s)" for s :: "nat set" by (auto simp: trans_def)
+  then show ?thesis by blast
+qed
+
+lemma pruned_triangle:
+  "without_trans_edges triangle = {}"
+proof (rule equals0I)
+  fix edge :: "nat \<times> nat"
+  obtain x y where xy: "edge = (x,y)" by (cases edge)
+  assume "edge \<in> without_trans_edges triangle"
+  then have both: "(x,y) \<in> triangle \<and>
+    (\<forall>z \<in> snd ` triangle. x \<noteq> z \<and> y \<noteq> z \<longrightarrow>
+      \<not> ((x,z) \<in> triangle \<and> (z,y) \<in> triangle))"
+    unfolding xy without_trans_edges_def Let_def trancl_id[OF trans_triangle]
+    by (simp only: mem_Collect_eq split_conv; iprover)
+  note endpoints = both[THEN conjunct1] and middle = both[THEN conjunct2]
+  have "\<exists>z \<in> {0,1,2}. x \<noteq> z \<and> y \<noteq> z"
+    by (simp; presburger)
+  then obtain z where z: "z \<in> {0,1,2}" and diffs: "x \<noteq> z \<and> y \<noteq> z" by (elim bexE)
+  have range: "z \<in> snd ` triangle" using z by simp
+  have path: "(x,z) \<in> triangle \<and> (z,y) \<in> triangle"
+    using endpoints z by (simp only: mem_Sigma_iff; iprover)
+  show False using middle[THEN bspec, OF range] diffs path by iprover
+qed
+
+lemma display_triangle:
+  "finite triangle \<and> trans triangle"
+  "stringFromRelation f triangle = ''trancl of {}''"
+  "(without_trans_edges triangle)\<^sup>+ \<noteq> triangle"
+proof -
+  show "finite triangle \<and> trans triangle" by (intro conjI) (simp, rule trans_triangle)
+  have empty: "list_of_set {} = []" using list_of_set_in[of "{}"] by simp
+  have braces: "stringFromSet f {} = ''{}''" by (simp add: stringFromSet_def empty)
+  show "stringFromRelation f triangle = ''trancl of {}''"
+    unfolding display_relation pruned_triangle
+    by (simp only: trans_triangle braces; simp)
+  show "(without_trans_edges triangle)\<^sup>+ \<noteq> triangle"
+    unfolding pruned_triangle by simp
+qed
+
 lemma migration_option:
   "legacy_absent = None"
   "legacy_present x = Some x"
@@ -194,7 +253,8 @@ lemma migration_empty_map:
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list display_set display_relation migration_option migration_list
+    quote_bytes display_list display_set display_relation display_instances
+    trans_triangle pruned_triangle display_triangle migration_option migration_list
     migration_collections migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"

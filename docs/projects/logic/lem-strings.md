@@ -295,7 +295,7 @@ The five complete closures and the probes for list display and decimal
 recursion are diagnostic.
 
 The same command runs a [second link][full] with the
-[certified full predicate interpretation][fullnum]. It takes declaration
+[certified mathematical profile][fullmodel]. It takes declaration
 ranges from the original parse and keeps all of Basic_classes, Bool,
 Function, Maybe, Tuple and String. It includes the original Num equality
 and ordering instances, List's index and replication recursions,
@@ -335,10 +335,11 @@ runner. The generated definitions and assertion terms stay unchanged.
 The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
 codes, the empty separator, the boundary between nonempty lists,
 repetition and valid byte offsets, comparisons, list and string display,
-numeric dictionary agreement and the relation formatter. Set display
-has a distinct enumeration witness for finite sets. Its order is
-unspecified. HOL4 discharges the two helper termination conditions by
-the measure of the first argument and proves agreement with
+and the original display dictionaries for Booleans, options, pairs,
+lists, sets and numbers. Set display has a distinct enumeration witness
+for finite sets. Its order is unspecified. HOL4 discharges the two
+helper termination conditions by the measure of the first argument
+and proves agreement with
 `num_to_dec_string` for every input. Isabelle proves the two live
 helper bodies agree and finishes the list recursion proofs.
 `signed_roundtrip` and `integer_roundtrip` prove that the actual
@@ -347,6 +348,16 @@ dictionaries back to the original integer for every input. The
 Isabelle proof uses the [generated parser laws][ilaws] and a fold
 invariant for every accumulator. HOL4 uses the native decimal
 inversion and digit theorems.
+
+`display_relation` describes exactly when the formatter prints
+`trancl of ` and uses the smaller set. `display_triangle` refutes
+an unconditional reading of that label. Take all nine directed edges
+on vertices 0, 1 and 2, including the self-loops. For each edge
+there is an intermediate vertex different from its endpoints.
+[Pruning][edges] removes every edge. For every element formatter
+the resulting string is `trancl of {}`. The closure of the empty
+relation is empty, although the input is finite, transitive and
+nonempty. This also refutes the adjacent closure lemma as written.
 
 The pinned compiler rejects [Transform.List.find][find] on both
 selections because `find_non_pure` is unbound. The driver checks this
@@ -373,6 +384,13 @@ facade adds the original Basic_classes, Set, Set_extra and Map.
 `Set.choose s d` ignores `d` and selects a member when `s` is nonempty,
 and checks that `Set.to_list` enumerates a finite set without
 duplicates and has length `Set.cardinal s`.
+
+The mathematical Standard test checks that Set.size, Set_extra.choose,
+Set_extra.toList, Map.lookup, Map.all and Map.any are present after linking the original import declarations.
+It also tries the same larger migration slice and reports diagnostics
+in Transform. The first is at [`cardinal = Set.size`][cardinal]
+(line 96 of the slice). This alias has no explicit specification
+carrying the `SetType` constraint. No specification is inserted.
 
 [`Pmap.exist p m = any`][pmap] ignores **both** arguments and returns a
 function still expecting a predicate and a map. `migration_map`
@@ -438,7 +456,7 @@ dictionaries or implementation of the other migration aliases.
 [listlaw]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Thms.lean
 [client]: ../../../tests/lem/library/strings/migration_client.lem
 [full]: ../../../tests/lem/library/strings/Logical.lean
-[fullnum]: ../../../tests/lem/library/numbers/Logical.lean
+[fullmodel]: ../../../tests/lem/standard/Logical.lean
 [makebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Defs.lean
 [makelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Thms.lean
 [repeatlaw]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean
@@ -453,3 +471,5 @@ dictionaries or implementation of the other migration aliases.
 [collections]: ../../../tests/lem/library/strings/collections_client.lem
 [pmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L187-L188
 [mapall]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L232-L243
+[edges]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L689-L698
+[cardinal]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L138
