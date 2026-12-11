@@ -50,3 +50,34 @@ rank-one Core types. An erased product type alone cannot certify
 source tuple grouping or choose between dictionaries for different
 groupings. The [shape judgment](lem-classes.md#grouping-on-original-typed-expressions)
 is additional evidence.
+
+## Signatures, instances and directives
+
+An atomic installation has two checks. Its header determines the
+publication, successor store and an indexed family of demands for
+each original operand. The expression judgment applies to **every**
+member of **every** family in the preceding scope.
+
+* [Qualified.Rule](../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Defs.lean)
+  checks class headers, instance slots, pending signatures and value
+  bindings. [Construction](../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Realization.lean)
+  proves the selector, dictionary and open body equations. The
+  [tests](../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Tests.lean)
+  distinguish equal dictionary carriers at different widths. An
+  omitted method body is still typed. These rules use the live
+  namespace for that check and literal widths for length instances.
+* [Settings.Rule](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Defs.lean)
+  distinguishes a new definition, an override, a printer and a field
+  selector. [Opening](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Thms.lean)
+  closes the written operand under the actual formals. A live
+  replacement must agree with the preceding symbol at all assignments.
+  [External obligations](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Meaning.lean)
+  name the modules, quotations, format holes, sorts or carriers
+  requiring interpretation. A termination setting proves no equation.
+* [Family registration](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Families.lean)
+  separates hidden dictionaries from constructor fields. Its
+  [case law](../../../Silmaril/Logic/Lem/Reconstruction/Language/Settings/Cases.lean)
+  requires the advertised constructor and eliminator laws, uniformly
+  in the width and dictionary tuple. See also
+  [pattern families](lem-pattern-families.md) for the backend-specific
+  certificates and their conditions.
