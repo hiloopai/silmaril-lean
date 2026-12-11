@@ -93,4 +93,29 @@ theorem rigid (t : Tree get ns ps X ls Γ e a) (u : Rigid t)
     obtain ⟨_, rfl, v, w⟩ := g
     exact u.elim (fun a => congrArg list (i a x v)) (fun b => l b y w)
 
+theorem rigid_app_iff {f x : Surface.Expr} {b : Ty ps.length} {d : TupleShape.Key b}
+    {fn : Tree get ns ps X ls Γ f.val (.arr b a)} (h : Tracks keys R fn δ (arrow d k))
+    (fixed : Rigid fn) (arg : Tree get ns ps X ls Γ x.val b) :
+    Tracks keys R (.app fn arg) δ j ↔ j = k ∧ Tracks keys R arg δ d := by
+  constructor
+  · rintro ⟨c, head, operand⟩
+    have eq := Ty.arr.inj (congrArg Subtype.val (rigid fn fixed head h))
+    exact ⟨Subtype.ext eq.2, (show c = d from Subtype.ext eq.1) ▸ operand⟩
+  · rintro ⟨rfl, operand⟩
+    exact ⟨d, h, operand⟩
+
+theorem lambda_iff {p rest x rhs} {b : Ty ps.length} {d : TupleShape.Key b}
+    (names : distinct (p :: rest)) (binder : DomainIn ns ps p x b)
+    (body : Tree get ns ps X (x :: ls) (Γ.push b) (curry rest rhs).val a) :
+    Tracks keys R (.lam names binder body) δ (arrow d k) ↔
+      Binder ns ps p d.val ∧ Tracks keys R body (δ.push b (some d)) k := by
+  constructor
+  · rintro ⟨c, r, eq, valid, below⟩
+    obtain ⟨hd, hr⟩ := Ty.arr.inj (congrArg Subtype.val eq)
+    cases (show d = c from Subtype.ext hd)
+    cases (show k = r from Subtype.ext hr)
+    exact ⟨valid, below⟩
+  · rintro ⟨valid, below⟩
+    exact ⟨d, k, rfl, valid, below⟩
+
 end Silmaril.Logic.Lem.Reconstruction.Shape.Proofs
