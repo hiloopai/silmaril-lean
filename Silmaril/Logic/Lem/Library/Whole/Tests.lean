@@ -5,6 +5,7 @@ import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
 import all Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered
+import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 meta import Lean.Util.CollectAxioms
 
 /-! # Mixed jobs under the two policies used for original library batches -/
@@ -25,7 +26,11 @@ val ($>) [`rev_apply`] : forall 'a 'b. 'a -> ('a -> 'b) -> 'b
 let rev_apply x f = f x",
   "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
   "function_extra.lem" => "open import Maybe val THE : forall 'a. ('a -> bool) -> maybe 'a",
-  "client.lem" => "open import Bool Num let half x y = natDiv x y assert negative : not true"]
+  "client.lem" => "open import Bool Num
+class (C 'a) val tag : 'a -> bool end
+instance (C bool) let tag b = b end
+let half x y = natDiv x y
+assert negative : not (tag true)"]
 
 noncomputable section
 set_option maxRecDepth 65536
@@ -70,9 +75,9 @@ private def checked (isa : Bool) :=
   (read isa).certificate (linked isa).development rfl rfl
     (((read isa).report_all _ rfl rfl).symm.trans (covered isa))
 
--- The same history contains nine installations, an ordinary
+-- The same history contains eleven installations, an ordinary
 -- definition and a false claim. The report justifies an entire tree.
-example (isa : Bool) : (rows isa).length = 11 ∧ (linked isa).development.claims.map (·.run) = [false] := by
+example (isa : Bool) : (rows isa).length = 13 ∧ (linked isa).development.claims.map (·.run) = [false] := by
   cases isa <;> constructor <;> lem_rfl
 
 example (isa : Bool) : (checked isa).tree.Matches
