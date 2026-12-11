@@ -28,6 +28,15 @@ def Scheme.body? (s : Scheme n k) (D : Hom Core.Data.fragment F) (V : Hom Vector
   if ok : Satisfies s.ranges ν then some ⟨⟨n, s.body.erase ν⟩, body.lower D V ν ok⟩
   else none
 
+/-- Recover the inclusion at a complete profile. Matching only the
+arrow at one assignment would lose phantom indices and constraints. -/
+def Family.atProfile (u : Family F) (q : FamilyProfile) :
+    Option {f : Hom q.scheme.fragment F // u = ⟨_, _, q.scheme, f⟩} :=
+  if h : u.profile = q then
+    let f := cast (congrArg (fun p : FamilyProfile => Hom p.scheme.fragment F) h) u.hom
+    some ⟨f, by cases u; cases h; rfl⟩
+  else none
+
 /-- A reference supplied by name resolution, with a checked instance at every admitted size. -/
 structure Global (F : Fragment) (n : Nat) (cs : List (Constraint k)) where
   type : Ty n k

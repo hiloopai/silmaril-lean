@@ -206,6 +206,11 @@ def check_indexed(src, work):
         "hidden": "forall ''a ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "noRange": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "nominal": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (Nodes.tag ''j 'b) -> Nodes.tag ''j 'b",
+        "symbolicFlat": "forall ''n. bool -> Nodes.t ''n",
+        "symbolicPair": "forall ''n. bool -> Nodes.t ''n",
+        "symbolicRow": "forall ''i ''j 'a. (vector bool ''j) -> 'a -> (vector bool ''i) -> Nodes.box ''i 'a ''j",
+        "qualifiedBound": "forall ''n 'a. Tag 'a => vector 'a ''n -> box ''n 'a ''n",
+        "qualifiedRow": "forall ''n 'a. Tag 'a; ''n >= 1 => vector 'a ''n -> box ''n 'a ''n",
         "joint": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (vector 'b ''j) -> Nodes.tag ''j 'b",
         "operand": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> Nodes.tag ''i 'a",
         "noResult": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> vector 'a ''i",
@@ -245,7 +250,7 @@ def check_indexed(src, work):
                 theory = (work / "Client.thy").read_text()
                 if "('a list),_)vector" not in theory or "Pack (Tag x)" not in theory:
                     raise SystemExit("pinned Isabelle application or erased width changed")
-    if differences != {"grouped", "hidden", "noRange", "sum", "shift"}:
+    if differences != {"hidden", "noRange", "sum", "shift", "qualifiedBound"}:
         raise SystemExit(f"unexpected indexed acceptance differences {sorted(differences)}")
     print(f"{len(cases)} two-file indexed clients on both Standard targets, "
           f"{len(differences)} expected typing differences, both pinned printers checked")

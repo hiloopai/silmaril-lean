@@ -16,13 +16,17 @@ theorem clear_erase (a : Ty n k) (u v : Assignment k) :
     TupleShape.clear (a.erase u) = TupleShape.clear (a.erase v) :=
   TupleShape.Symbolic.clear_erase a u v
 
-/-- The observations uniquely determine both substitutions on the
-caller's entire admitted domain. The instantiated type also determines
-its source tuple boundaries. -/
+/-- The sizes and ordinary substitutions are determined even if the
+carrier does not determine the grouping of a tuple. -/
+def Match.Unique {s : Scheme m l} {cs : List (Constraint k)} {obs : Observations m l n k}
+    (u : Match s cs obs) : Prop :=
+  ∀ ν, Satisfies cs ν → ∀ μ τ, (∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) →
+    μ = (fun i => (u.sizes i).eval ν) ∧ τ = (fun i => (u.types i).erase ν)
+
+/-- Uniqueness including all source tuple boundaries. -/
 structure Match.Determines {s : Scheme m l} {cs : List (Constraint k)} {obs : Observations m l n k}
     (u : Match s cs obs) : Prop where
-  unique : ∀ ν, Satisfies cs ν → ∀ μ τ, (∀ e ∈ obs, (e.1.erase μ).subst τ = e.2.erase ν) →
-    μ = (fun i => (u.sizes i).eval ν) ∧ τ = (fun i => (u.types i).erase ν)
+  unique : u.Unique
   clear : ∀ ν, TupleShape.clear ((s.body.subst u.types u.sizes).erase ν)
 
 theorem Match.unique_observations {s : Scheme m l} {cs : List (Constraint k)} {obs : Observations m l n k}
@@ -35,19 +39,23 @@ theorem Match.unique_observations {s : Scheme m l} {cs : List (Constraint k)} {o
 
 /-- Independent pivots and type coverage may come from different operands
 or the expected result. Agreement still requires *all* observations. -/
-def determineBy? (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
-    (sp : Surface.Span) : Option {u : Match s cs obs // u.Determines} := do
+def byPivots? (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (sp : Surface.Span) : Option {u : Match s cs obs // u.Unique} := do
   let slots := collectAll obs
   match eq : Solver.solve? cs slots.sizes with
   | none => none
   | some σ =>
     if all : ∀ i, i ∈ slots.types.map Prod.fst then do
       let u ← (checkMatch s cs obs slots σ sp).toOption
-      if clear : TupleShape.clear ((s.body.subst u.types u.sizes).erase (fun _ => 0)) then
-        return ⟨u, u.unique_observations (Option.isSome_iff_exists.mpr ⟨σ, eq⟩) all,
-          fun ν => (clear_erase _ ν (fun _ => 0)).trans clear⟩
-      else none
+      return ⟨u, u.unique_observations (Option.isSome_iff_exists.mpr ⟨σ, eq⟩) all⟩
     else none
+
+def determineBy? (s : Scheme m l) (cs : List (Constraint k)) (obs : Observations m l n k)
+    (sp : Surface.Span) : Option {u : Match s cs obs // u.Determines} := do
+  let ⟨u, unique⟩ ← byPivots? s cs obs sp
+  if clear : TupleShape.clear ((s.body.subst u.types u.sizes).erase (fun _ => 0)) then
+    return ⟨u, unique, fun ν => (clear_erase _ ν (fun _ => 0)).trans clear⟩
+  else none
 
 /-- Specialize the inversion argument to a single observed type. -/
 theorem Match.unique_result {s : Scheme m l} {cs : List (Constraint k)} {a : Ty m l} {b : Ty n k}
