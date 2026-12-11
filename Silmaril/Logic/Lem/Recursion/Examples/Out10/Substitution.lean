@@ -19,11 +19,11 @@ abbrev valueTest : Value w.types → Bool := z.isVal.value Fin.elim0
 
 /-- Necessary laws for free variables and capture-avoiding substitution
 of a value. No condition on the behavior of substitution on closed terms. -/
-def PreservesFree : Prop :=
+def PreservesFree (f : @Val _ w.types Fin.elim0 substitution := substitute z) : Prop :=
   ∃ free : Name w.types → Value w.types → Prop,
     (∀ x y, free x (variableOf z y) ↔ x = y) ∧
     (∀ x y a, free x (lambda z y a) ↔ x ≠ y ∧ free x a) ∧
-    ∀ u a x y, valueTest z u → free x a → free y u → free y (substitute z u x a)
+    ∀ u a x y, valueTest z u → free x a → free y u → free y (f u x a)
 
 def Captures (x y : Name w.types) : Prop :=
   let u := lambda z x (variableOf z y)

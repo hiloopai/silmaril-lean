@@ -30,14 +30,14 @@ def replay(work, remote):
     if len(paths) != 18 or len(set(paths)) != 18 or ROOT not in paths:
         raise ValueError("incomplete original import closure")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
-        "+Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked")
+        "+Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets", "+Silmaril.Logic.Lem.Recursion.Spine.Search.Site")
     ast = ast_hashes(src, paths)
     if any(tree is None for tree in ast.values()) or ast[ROOT]["declarations"] != 6:
         raise ValueError("missing projected syntax")
     runtime = compiled_standard(work)
     data = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
                           *runtime, "--run", HERE / "recursion/Out10.lean", src, *paths,
-                          env=driver_environment(work, coverage=True)))
+                          env=driver_environment(work)))
     for t in TARGETS:
         if sorted(data[t]["files"]) != sorted(paths) or data[t]["refuted"] != "Out10.eval":
             raise ValueError(f"incomplete or different refutation for {t}")

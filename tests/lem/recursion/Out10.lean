@@ -3,6 +3,8 @@ module
 import Lean.Data.Json
 import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
 meta import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
+import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
+meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Site
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 
@@ -46,6 +48,20 @@ private def witnesses {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : O
     (check (g.value Fin.elim0 a src dst base)).isNone &&
     (check (make.value Fin.elim0 x arg a)).isNone
 
+/-- Recheck in the original predecessor, where the new names are still
+fresh. In the third rule the second premise alone drops the value guard. -/
+private def clauses {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Check Unit := do
+  let b := r.development
+  let some ⟨q, _⟩ := Recursion.Spine.Search.Site.find? (key "reduce") b.files |
+    reject default "missing reduction installation"
+  let .relations ts ms [ax, l, g] := q.decl.val | reject default "different relation job"
+  unless (inspect t q.before q.scope q.decl).isOk do reject q.decl.span "cannot recheck original job"
+  for rs in [[ax,l], [ax,g,l], [ax,l,{g with premise := l.premise}]] do
+    let d : Surface.Decl := ⟨q.decl.span, .relations ts ms rs⟩
+    unless (Indreln.Source.Adapter.checkBatch t q.before q.scope d (publication q.scope d)).isOk do
+      reject q.decl.span "altered rules should still type-check"
+    if (inspect t q.before q.scope d).isOk then reject q.decl.span "accepted altered reduction rules"
+
 private def verify {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Check Lean.Json := do
   let b := r.development
   let a := r.site
@@ -56,6 +72,7 @@ private def verify {t fs} {p : Standard.Prepared t} (r : Refutation p fs) : Chec
       a.pub.values == ["reduce", "reduce_check", "ax_app_witness", "ctx_app_fun_witness", "ctx_app_arg_witness"] &&
       a.clauses.length == 3 && b.separated do reject a.loc "wrong Out10 sites or symbols"
   unless witnesses r == some true do reject a.loc "incorrect substitution or witness result"
+  clauses r
   let hooks := (adapter p).hooks
   let client ← parseSources [("client.lem","open import Out10\nlet ok (x : var) = reduce_check (ax_app_witness x (T_var x) (T_lam x (T_var x)))")]
   unless (linkAfter hooks b client).toOption.any (fun v => (site? p v).isSome) do
