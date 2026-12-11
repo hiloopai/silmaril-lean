@@ -134,11 +134,13 @@ private def client5 := "
   let triple x = match x with Nothing -> [] | Just (a,b,c) -> [a;b;c] end
   assert found : exists (1::1::1::[] MEM [triple test5]). true"
 
+private def naturalNumerals := "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+    val natFromNumeral : numeral -> nat
+    instance (Numeral nat) let fromNumeral n = natFromNumeral n end"
+
 private def sources (src : String) : Sources := [
   ("pervasives_extra.lem", "type maybe 'a = Nothing | Just of 'a"),
-  ("num.lem", "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
-    val natFromNumeral : numeral -> nat
-    instance (Numeral nat) let fromNumeral n = natFromNumeral n end"),
+  ("num.lem", naturalNumerals),
   ("blocks.lem", prefix5 ++ src ++ client5)]
 
 private def completeFiles (t : Surface.Target) (fs : Sources) : Check (List Bool) :=
@@ -354,5 +356,49 @@ private def why (t : Surface.Target) (body : String) :=
     some "full quantification is unavailable at this type" &&
   why t (signed.replace "forall 'a." "forall 'a 'b.") == some free &&
   why t (signed.replace "exists x y . x" "exists x y . if x then y else x") == none
+
+-- The operator is resolved through a re-export. The flat head and
+-- both lists are inferred. The other head has a signed nested pair.
+private def listImports : Sources := [
+  ("list.lem", "val (::) : forall 'a. 'a -> list 'a -> list 'a
+    declare ascii_rep function (::) = `cons`
+    declare hol target_rep function cons = infix `::`
+    declare isabelle target_rep function cons = infix `#`"),
+  ("num.lem", naturalNumerals),
+  ("keys.lem", "include import List Num
+    let flat = (true,false,true)
+    val nested : bool * (bool * bool)
+    let nested = (true,(false,true))
+    let fs = flat::[]
+    let ns = nested::[]")]
+
+private def consChecks (t : Surface.Target) : Check (List (Option (List Bool))) :=
+  (Lem.Standard.linkSources t listImports).map fun lib =>
+    let run := fun src =>
+      ((Lem.Standard.linkAfter lib [("client.lem", "open import Keys " ++ src)]).map
+        fun d => d.development.claims.map Claim.run).toOption
+    let shadow := "val (::) : bool * bool * bool -> list (bool * (bool * bool)) -> bool
+      let (::) _ _ = true assert ok : "
+    [run "let test8 = 1::(2:nat)::[3;4;5;]
+       assert good : exists ([1;2;3;4;5] MEM [test8]). true
+       val a : list (bool * bool * bool)
+       let a = flat::fs
+       let b = nested::ns
+       let c = []::[fs]
+       assert first : exists ((x,y,z) MEM a). x
+       assert last : exists ((x,(y,z)) MEM b). z",
+     run (shadow ++ "flat::ns"),
+     run (shadow ++ "nested::ns"),
+     run (shadow ++ "flat::fs"),
+     run "let bad = 1::2::[3]",
+     run "let bad = 1::(2:nat)::[false]",
+     run "let bad = flat::ns",
+     run "let bad = nested::fs",
+     run "val bad : list (bool * (bool * bool)) let bad = flat::[]",
+     run "let bad = if true then flat::[] else nested::[]",
+     run "let ignore x = true let bad = ignore ((true,true,true)::[(true,(true,true))])"]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (consChecks t).toOption == some ([some [true,true,true], some [true]] ++ List.replicate 9 none)
 
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

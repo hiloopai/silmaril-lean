@@ -158,6 +158,16 @@ theorem synthGroup_list_agreement {hook : GroupExpressionHook w} {fuel hint span
       ∀ i, Shape.Grouping w ns ps ls ctx δ ((y :: xs).get i).val item.val :=
   Shape.Proofs.listAgreement ok amb
 
+/-- Cons has the grouping of its scoped operator application, also
+when a hook supplies the term or the operator is rebound. The witness
+has the inferred carrier and agrees with any requested key. -/
+theorem synthGroup_cons_agreement {hook : GroupExpressionHook w} {fuel hint span h t group}
+    {u : Synth w ns ps ls ctx (.cons h t)}
+    (ok : synthGroup w hook ns ps fuel ls ctx δ ⟨span, .cons h t⟩ hint group = .ok u) :
+    ∃ key : TupleShape.Key u.1, (∀ g ∈ group, key.val = g) ∧
+      Shape.Grouping w ns ps ls ctx δ (operatorApp h ⟨h.span, "::"⟩ t) key.val :=
+  Shape.Proofs.consAgreement ok
+
 theorem Shape.Locals.forward_self : δ.forward (ls := ls) ls ctx = δ :=
   Shape.Proofs.forward_self
 
