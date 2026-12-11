@@ -60,3 +60,14 @@ lake --wfail build +Silmaril.Formats.Sqlite.RollbackJournal.Thms +Silmaril.Forma
 [Fixture instructions and hashes](data/README.md) distinguish stock bytes
 from synthetic variations. The evaluated regression checks are separate
 from the kernel proofs.
+
+## Sparse page projection
+
+[`Journal.pageRead`](PageRead/Thms.lean) exposes the stored pages via
+`Silmaril.PageRead`. For a valid journal, equality with a supplied reader
+is equivalent to agreement on each record and coverage of every page exposed
+by the reader. Neither premise follows from the checksum or original size.
+
+```sh
+lake --wfail build +Silmaril.Formats.Sqlite.RollbackJournal.PageRead.Thms +Silmaril.Formats.Sqlite.RollbackJournal.PageRead.Checks
+```

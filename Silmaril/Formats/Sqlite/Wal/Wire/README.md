@@ -34,3 +34,15 @@ a spill and a shrinking commit. Checks also use a fixed big-endian vector.
 ```sh
 lake --wfail build +Silmaril.Formats.Sqlite.Wal.Wire.Thms +Silmaril.Formats.Sqlite.Wal.Wire.Checks +Silmaril.Formats.Sqlite.Wal.Fixtures.Examples
 ```
+
+## Full-page projection
+
+[`Snapshot.pageRead`](../PageRead/Thms.lean) uses the shared
+`Silmaril.PageRead`. Coherence gives `HasCount` and exact agreement with
+the latest raw frame or the base reader. Trimming at the end mark preserves
+every page observation. The regression compares stock checkpoint captures
+at every page and both boundaries.
+
+```sh
+lake --wfail build +Silmaril.Formats.Sqlite.Wal.PageRead.Thms +Silmaril.Formats.Sqlite.Wal.PageRead.Checks
+```
