@@ -60,18 +60,24 @@ abbrev Raw (w : World) := Core.Linked w.frag 0 0
 
 /-- Candidate list spine only. The final comparison checks the cons
 and nil symbols, nominal box, literal encoding and all element terms. -/
-def items? {d} (Γ : Ctx 0 d) : Core.Linked w.frag 0 d → Option (List (Term w.frag Γ .nat))
+def itemsAt? {d} (Γ : Ctx 0 d) (a : Ty 0) : Core.Linked w.frag 0 d → Option (List (Term w.frag Γ a))
   | .global _ => some []
   | .app (.app _ x) xs => do
-    return (← x.check Γ .nat) :: (← items? Γ xs)
+    return (← x.check Γ a) :: (← itemsAt? Γ a xs)
   | _ => none
+
+def items? {d} (Γ : Ctx 0 d) : Core.Linked w.frag 0 d → Option (List (Term w.frag Γ .nat)) :=
+  itemsAt? Γ .nat
 
 /-- The empty display uses a constant-false predicate. A nonempty
 display boxes the union of singletons over a list literal. -/
-def display? : Raw w → Option (List (Closed w .nat))
-  | .app _ (.lam .nat (.bool false)) => some []
-  | .app _ (.app (.app _ (.app _ (.app _ xs))) _) => items? Fin.elim0 xs
+def displayAt? {d} (Γ : Ctx 0 d) (a : Ty 0) : Core.Linked w.frag 0 d → Option (List (Term w.frag Γ a))
+  | .app _ (.lam t (.bool false)) => if a = t then some [] else none
+  | .app _ (.app (.app _ (.app _ (.app _ xs))) _) => itemsAt? Γ a xs
   | _ => none
+
+def display? : Raw w → Option (List (Closed w .nat)) :=
+  displayAt? Fin.elim0 .nat
 
 def body? : Sentence w.frag → Option (Raw w)
   | ⟨0, 0, _, x⟩ => some x.erase
