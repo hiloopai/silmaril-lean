@@ -64,6 +64,60 @@ relevant edges and supply the complete candidate index list for negative tests.
   catalog callback. Unsupported active comparisons or disagreement yield
   `none`. The generic `diagnostics` trusts the callback.
 
+## From resolved tables to integer writes
+
+[BoundWrites](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/BoundWrites/Defs.lean)
+connects the [name and key binder](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Resolved/README.md)
+to the existing single-key integer editor. `prepare? schema declarations`
+requires a resolved schema and the complete FK declarations for the same
+database. In this profile the list contains exactly
+`[("c", explicit IntegerWrites.fk policy)]`. The returned `Ready` value
+provides `write connection op`. It takes no policy override. Use
+`validate? schema declarations cached` when reusing a configuration.
+An admission refusal returns `none` before any write. It is separate
+from a SQLite statement or commit error.
+
+Only the following two ordinary tables are admitted. The policy can
+select timing and actions on this one reference.
+
+```sql
+CREATE TABLE p(id INTEGER PRIMARY KEY) STRICT;
+CREATE TABLE c(k INTEGER REFERENCES p(id)) STRICT;
+```
+
+The adapter checks the exact normalized names, both column positions,
+STRICT INTEGER types, effective BINARY collation and ordinary rowid
+layouts. It requires supplied columns with no declared default,
+collation or NOT NULL modifier. SET DEFAULT therefore uses NULL.
+Extra FKs, omitted parent columns, extra tables, indexes, checks,
+views, triggers and generated columns are outside the profile.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/BoundWrites/Thms.lean) | Result |
+| --- | --- |
+| `prepare_iff`, `selected`, `declaration_agrees` | Admission is equivalent to the existence of the certificate. Slot zero binds across every stored row population. Lookup from the supplied declaration yields that same binding, the editor's key pair and its policy. |
+| `config_of`, `validate_iff`, `mismatch` | The executor configuration is derived from the declaration. A different timing, action or default prevents reuse. |
+| `comparison`, `satisfaction_iff` | The bound parent comparison agrees with scalar lookup. NULL exemption or a matching parent is equivalent to the D2 FK check. |
+| `write_of`, `write_iff`, `commit_holds` | Execution equals the existing editor, including refusals. Accepted writes agree with the recount gate. An enabled, initially tracked write trace and successful commit imply satisfaction. |
+
+**Policy provenance.** [Resolved.Table](../../Silmaril/Semantics/SQLite/Relational/Schema/Resolved/Defs.lean)
+has no FK field. D2 retains the child key and parent names. Neither
+representation retains actions or initial timing. `policy_independent`
+proves that the very same resolved schema can admit another policy
+when the supplied declaration changes. To recover SQL policy, an upstream
+producer must return the complete ordered declarations for each owner
+with evidence that each slot retains its source key, ON DELETE,
+ON UPDATE and initial timing. This adapter trusts that input.
+
+The pinned source records [actions and initial timing](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L130572-L130618)
+separately. [foreign_key_list](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L146828-L146865)
+shows the actions and omits the timing. The
+[test vectors](BoundVectors.lean) vary timing and both actions independently
+between NO ACTION and CASCADE. Each build compares 24 statement and
+commit probes, then checks that each of 24 rejected cache mismatches
+would predict a different result. SQLite never receives the cache.
+Run `lake --wfail build +Silmaril.Semantics.SQLite.Relational.ForeignKey.BoundWrites.Thms`
+and `tools/sqlite-foreign-key/check.sh`.
+
 ## Enforcement
 
 [Control.lean](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Control.lean)
