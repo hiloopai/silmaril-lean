@@ -28,9 +28,12 @@ def indexTy (O : TypeOps) : Nat → Ty (ops O) 0
   | 0 => .op one 0 rfl (by decide)
   | k + 1 => .arg (.op bit0 1 rfl (by decide)) (indexTy O k)
 
+def cartTy {n} (t : Ty (ops O) n) : Ty (ops O) n :=
+  .arg (.arg (.op cart 2 rfl (by decide)) .bool) t
+
 /-- A saturated Cartesian product of booleans indexed by a type of size `2^k`. -/
 def wordTy (O : TypeOps) (k : Nat) : Ty (ops O) 0 :=
-  .arg (.arg (.op cart 2 rfl (by decide)) .bool) (indexTy O k)
+  cartTy (indexTy O k)
 
 def free (O : TypeOps) : Prop := ∀ q ∈ heads, O q = none
 
@@ -90,6 +93,22 @@ def bits (k : Nat) (x : BitVec (2 ^ k)) : Value (families H) (wordTy O k) :=
 def fromBits (k : Nat) (y : Value (families H) (wordTy O k)) : BitVec (2 ^ k) :=
   let g := (Equiv.cast (word_carrier H k).symm).symm y
   BitVec.cast List.length_ofFn (BitVec.ofBoolListLE (List.ofFn fun i => g ((ord H k).symm i)))
+
+abbrev Vector (k : Nat) := Value (families H) (wordTy O k)
+
+def get (k : Nat) (x : Vector H k) (i : Fin (2 ^ k)) : Bool :=
+  (Equiv.cast (word_carrier H k)) x ((ord H k).symm i)
+
+theorem get_bits (k : Nat) (x : BitVec (2 ^ k)) (i : Fin (2 ^ k)) :
+    get H k (bits H k x) i = x.getLsbD i.val := by
+  simp only [get, bits, Equiv.cast_apply, cast_cast, cast_eq, Equiv.apply_symm_apply]
+
+theorem ext (k : Nat) {x y : Vector H k} (eq : ∀ i, get H k x i = get H k y i) : x = y := by
+  apply (Equiv.cast (word_carrier H k)).injective
+  funext i
+  simpa only [get, Equiv.symm_apply_apply] using eq (ord H k i)
+
+def msbIndex (k : Nat) : Fin (2 ^ k) := ⟨2 ^ k - 1, Nat.sub_lt (Nat.two_pow_pos _) (by decide)⟩
 
 inductive Width
   | w32 | w64

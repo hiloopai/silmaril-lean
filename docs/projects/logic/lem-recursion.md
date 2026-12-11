@@ -626,8 +626,8 @@ These statements use the carriers allocated for this source slice.
 ### Curried comparisons of two lists
 
 The [four comparison functions][comparisons] match two lists after
-one or two method arguments. For this form the [checker][orderedcheck]
-requires all four disjoint rows, in order. The first three test
+one or two method arguments. In these functions the [checker][orderedcheck]
+reads four disjoint rows in order. The first three test
 nil/nil, nil/cons and cons/nil without binding variables. The last
 binds both heads and tails. Parentheses around the tests are allowed.
 Each column must name a distinct parameter of list type. The columns
@@ -661,9 +661,58 @@ comparisons, the ordering datatype and the checked Boolean operators.
 They test a reversed column order with a changing argument between
 the two lists. The lexicographic examples have the general row theorem
 and finite runtime checks. No order law, external printer contract or
-successful link of the entire List module follows. A different row
-order, overlapping patterns and implicit class parameters fall outside
-this four-row rule.
+successful link of the entire List module follows. A single `([], _)`
+can cover the first two cells. [`Opening.shared`][orderedshape] requires
+one source arm, and the checker shares its elaboration. Other overlaps
+and permutations of the four tests are outside this rule.
+
+### Structural recursion with a class constraint
+
+The original [`List.isPrefixOf`][prefixsource] matches a pair of lists
+with a shared opening row. [`List.allDistinct`][distinctsource] matches
+one list and calls the qualified `elem` on its tail. Their signatures
+require `Eq 'a`. The recursive name in each body has the plain function
+type. The exported Core symbol takes a dictionary first.
+
+`Standard.linkSources` passes the existing class component's note map
+to `Recursion.Source.hooksUsing`. [`Qualified.lower`][qcheck] checks
+the pending signature against one frozen class and parameter at the
+canonical key. Each child uses the ordinary expression rules with the
+dictionary and recursive name in scope. Substitution supplies the same
+dictionary to the oracle, including under inner binders. The spine
+checker then verifies descent on the bound tail. It rejects a surviving
+use of the oracle in the nil row or at the original list. This rule
+covers one function and one constraint, with a single list split or
+the two-column matrix above. It does not infer class constraints or
+certify polymorphic recursion.
+
+[`Clauses.selected`][qdefs] interprets the checked rows directly at a
+candidate function and dictionary. [`Clauses.step_eq`][orderedthms]
+justifies substitution for every candidate. `Template.solution_iff`
+identifies the unique solution. `Slot.recorded` gives the published
+qualified scheme. `Clauses.portable` follows the new symbol and the
+source and target equations through later declarations and primitive
+imports. It requires an admitted final model with standard data and
+list operations. These equations need no equality law.
+
+The [literal programs][qinput] and [proofs][qlists] distinguish two
+imports. With just the bare class, both algorithms use the dictionary's
+first method. In the second program the pinned [Basic_classes inline][eqinline]
+selects structural equality on both targets. This program uses the full
+mathematical predicate supply. For either import, each algorithm
+recognizes the mathematical relation on all lists **if and only if**
+the selected method recognizes equality on elements. Singleton pairs
+and two-element lists witness necessity. `prefix_iff` and `distinct_iff`
+discharge this condition for the inline.
+
+`Op.identity` checks both final keys and qualified schemes. `Op.after`
+preserves the observed algorithms. `Op.no_self` excludes references of
+the exported scheme from each saved body. `Op.hol4_generated` and
+`isabelle` interpret these bodies in generated target models. Given
+separated type constructors and injective symbol names, `hol4_model`
+realizes both named exports simultaneously. These results concern
+linked excerpts and the translated Core terms. The native printer sites
+have [separate contracts](lem-lists.md).
 
 ### Paired lists, reconstructed tails and wrappers
 
@@ -1141,6 +1190,7 @@ example (m n : Nat) : Ackermann.compute (m, n) = ack m n :=
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Targets.Examples +Silmaril.Logic.Lem.Recursion.Nominal.Count.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Unfold.Examples'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Compare.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Lists.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Qualified.Lists.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Partition.Thms +Silmaril.Logic.Lem.Library.Structural.Tests'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Source.Standard +Silmaril.Logic.Lem.Recursion.Source.StandardTests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Tests +Silmaril.Logic.Lem.Recursion.Spine.Ordered.Zip.Thms +Silmaril.Logic.Lem.Recursion.Spine.Ordered.ListExtra.Thms'
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Spine.Tests +Silmaril.Logic.Lem.Recursion.Reify.Tests +Silmaril.Logic.Lem.Recursion.Source +Silmaril.Logic.Lem.Recursion.Source.Tests +Silmaril.Logic.Lem.Recursion.Source.Targets.Examples'
@@ -1272,6 +1322,14 @@ This replay inspects generated scripts without running either prover.
 [splitat]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L623-L647
 [orderedcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Check.lean
 [ordereddefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Defs.lean
+[orderedshape]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Shape.lean
+[prefixsource]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L743-L751
+[distinctsource]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L1001-L1009
+[eqinline]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L77
+[qcheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Check.lean
+[qdefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Defs.lean
+[qinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Lists/Input.lean
+[qlists]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Qualified/Lists/Thms.lean
 [orderedthms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Thms.lean
 [orderedtests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Ordered/Tests.lean
 [extraeq]: ../../../Silmaril/Logic/Lem/Library/Lists/Extra/Thms.lean

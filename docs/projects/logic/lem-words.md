@@ -89,8 +89,29 @@ proves that Standard links the three-width sources on both selections.
 It resolves all four client functions and recovers the exact signed
 and unsigned primitive functions for **every** type assignment from
 the two accepted jobs. This theorem needs no input job or lookup
-hypotheses. The client-body equality above uses `Clients.link`.
-Standard chooses its own HOL4 field index.
+hypotheses. Standard chooses its own HOL4 field index.
+
+[`Mixed.standard_casts`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Standard/Casts/Thms.lean)
+identifies the four **Standard client functions** and their two target
+readbacks on every byte. The proof uses the declared schemes to infer
+the two type arguments. It retrieves the generated Size dictionary
+at the position of the original instance. The kernel compares the
+resolved function in the final world with the instantiated primitive
+applied to that dictionary. The installation theorem identifies the
+function independently of the dictionary's value.
+
+`standard_eq_iff` distinguishes widening from narrowing. The two
+narrowing functions agree everywhere. Byte 130 separates the two
+widening functions. `joint` proves that the Standard links also pass
+the joint CrossTarget audit. `cast_binding` and `primitive_binding`
+supply every named client and both polymorphic primitives.
+`reduct_casts` gives equality of the source interpretations restricted
+to these symbols. `satisfaction_casts` gives the same truth value in
+the two induced target models for each translated sentence.
+`entails_casts` proves both directions of entailment under arbitrary
+translated premises. The successful joint link is their only source
+hypothesis. All these results refer to the
+three quoted files and their declared imports.
 
 The pinned replay also checks all 312 type declarations, instances
 and active representations **together**, with the primitive catalogue,
@@ -163,6 +184,21 @@ update, agreement at **every** endpoint holds exactly when the
 original word has one bit. `Symbol.agree_iff` gives the same criterion
 for any shared positive length profile, including `dimindex`.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Agreement.Tests`.
+
+For a [joint development](lem-cross-target.md),
+[`Agreement.entails`](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Joint/Thms.lean)
+gives two-way entailment of arbitrary translated sentences over the
+installed common primitives. The two witness layouts and optional
+word configurations must match. `Agreement.declares` tests the job
+and scoped name on each side. `Agreement.portable` requires the
+one-bit condition at every assignment for unrestricted extraction
+and update. It imposes no width bound on the other operations.
+`binding` and `value` recover actual symbols and equal values on
+a common carrier table. `reduct` identifies the restricted interpretations.
+`satisfaction` transfers truth in the two induced models.
+Entailment uses the designated development
+contracts. It makes no assertion about other globals or arbitrary
+theories in either prover.
 
 ## Reference equations
 
@@ -333,7 +369,7 @@ With a checkout of Lem at the revision linked above, run
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
   +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
-  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
@@ -658,9 +694,30 @@ models at any positive width profile, including HOL4's `dimindex`.
 
 The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
 use two distinct dimensions in one mathematical profile.
-The native prover replays independently prove the same cast criterion
-for all types. Widening the four-bit word 15 to a byte through the
-generated sequence functions gives 255. Zero extension gives 15.
+The [HOL4](../../../tests/lem/library/words/WordLawsScript.sml) and
+[Isabelle2026](../../../tests/lem/library/words/WordLaws.thy) replays
+prove the following laws directly about the generated definitions.
+
+* `resize_multiple` works at every strictly positive natural width.
+  It expresses the old signed value as the new one plus an integer
+  multiple of 2 raised to that width. The induction reads the low
+  bit first and treats the last retained bit as the new sign.
+* `resize_signed` and `write_signed` identify the exact integer
+  returned by the reader with the native signed interpretation after
+  wrapping. The cleaned prefix fits below the sign bit, so the result
+  lies in the signed range.
+* `project_represent`, `represent_project` and `exact_iff` give
+  both round trips and the condition for preservation of the whole
+  input constructor. Redundant sign bits and the length tag matter.
+* `resize_cast` and `resize_unsigned_iff` prove the same two cast
+  laws as the Lean comparison. Widening the four-bit word 15 to a
+  byte through the generated sequence functions gives 255. Zero
+  extension gives 15.
+
+The machine widths are arbitrary HOL4 type dimensions and Isabelle
+type lengths in class `len`. Neither proof assumes a clean input or
+an existing finite length. The release runner audits these conclusions
+alongside the claims. Each kernel checks its own equations.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
 
 ### Bitwise operations

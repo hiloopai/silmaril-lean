@@ -121,24 +121,27 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
       · rfl⟩ }
   (j.trans (Component.right (a := p.numberRules) (b := p.externalRules) rfl)).trans p.externalPart
 
-/-- Numerals require the scalar payload and the class inventory in the
-same world. Both inclusions follow the ones used by the installers. -/
+/-- Numerals and qualified recursion read the class log through the
+same inclusion as the class installer. -/
 def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types)
     (qualified : Hooks (some r) p.types)
     (full : Option (@Sugar.Full p.types _ (r.basis p.types).reference) := none) : Hooks (some r) p.types :=
-  let lists := (Library.Lists.adapter t p.types).combine (Recursion.Source.adapter t p.types) rfl
-  let core := p.libraryDispatch.combine lists rfl
   let a := (p.groups.adapter t).combine p.numericDispatch rfl
   let h : p.coreRules.target = p.termRules.target := rfl
-  let lib : Component (Library.Adapter.rules t p.types) p.coreRules p.types :=
-    Component.left (a := Library.Adapter.rules t p.types) (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl
-  let scalar := lib.trans ((Component.left h).trans i)
+  let l : (Library.Lists.rules t).target = (Recursion.Source.policy t).target := rfl
+  let k : (Library.Adapter.rules t p.types).target = ((Library.Lists.rules t).union (Recursion.Source.policy t) l).target := rfl
+  let corePart := (Component.left h).trans i
+  let scalar := (Component.left k).trans corePart
   let cls := p.classPart.trans i
+  let listPart := (Component.right k).trans corePart
+  let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
+  let functions := Recursion.Source.hooksUsing ((Component.right l).trans listPart) (some cls.notes)
+  let core := (p.libraryDispatch r scalar).orElse (lists.orElse functions)
   let numbers := Classes.Adapter.numerals cls scalar p.scalars.eq_types.symm
   let casesPart := p.viewHooks a (p.syntaxPart i) (p.stringViews scalar) full
   let classes := Classes.Adapter.adapter t p.types
   let bindings := qualified.orElse (casesPart.orElse (classes r cls))
-  numbers.orElse ((core r ((Component.left h).trans i)).orElse bindings)
+  numbers.orElse (core.orElse bindings)
 
 def Prepared.expressions (p : Prepared t) : Adapter (p.coreRules.union p.termRules rfl) p.types :=
   fun _ i => p.expressionHooks i {}

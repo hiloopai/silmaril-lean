@@ -37,6 +37,11 @@ theorem Split.scan_nil {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val 
 
 variable {w v : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding} (o : Origin w s b)
 
+theorem Focus.restore_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) (shadow : Bool)
+    {d : Nat} {Γ : Ctx n d} (z : Term F Γ (p.stepType shadow)) (ρ : Env δ Γ) :
+    (p.restore shadow z).eval M δ ρ = p.restoreValue shadow (z.eval M δ ρ) :=
+  Proofs.restore_eval M δ p shadow z ρ
+
 theorem bindSelf_eval {d : Nat} {Γ : Ctx n d} (z : Term F (Γ.push t) t)
     (N : Model (F.sum (decl t))) (δ : TyEnv n) (ρ : Env δ Γ) :
     (bindSelf z).eval N δ ρ = z.eval (N.reduct Hom.left) δ (ρ.push (N _ (.inr .fresh) δ)) :=

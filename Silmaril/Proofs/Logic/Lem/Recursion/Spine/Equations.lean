@@ -89,7 +89,7 @@ private theorem insert_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) {d : Na
     erw [eval_rename]
     rfl
 
-private theorem restore_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) (shadow : Bool)
+theorem restore_eval (M : Model F) (δ : TyEnv n) (p : Focus a t) (shadow : Bool)
     {d : Nat} {Γ : Ctx n d} (z : Term F Γ (p.stepType shadow)) (ρ : Env δ Γ) :
     (p.restore shadow z).eval M δ ρ = p.restoreValue shadow (z.eval M δ ρ) :=
   match shadow with
