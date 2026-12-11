@@ -62,7 +62,7 @@ class (Show 'a) val show : 'a -> string end
 instance (Show bool) let show x = if x then \"yes\" else \"\" end
 instance (Show string) let show x = x end
 instance forall 'a 'b. Show 'a, Show 'b => (Show ('a * 'b))
-  let show (x,y) = match toCharList (show y) with [] -> show x | _ -> show y end
+  let show = fun (x,y) -> match toCharList (show y) with [] -> show x | _ -> show y end
 end
 "
 
