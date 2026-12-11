@@ -28,4 +28,15 @@ theorem doAgreement {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx
     TupleShape.Valid key ∧ TupleShape.lower key = u.1 ∧ Shape.Grouping w ns ps ls Γ δ (.doBlock m bs r) key :=
   synthGroup_expected ok (fun _ => rfl)
 
+/-- Even a delegated comprehension must agree with the requested key.
+For an ambiguous carrier, `Shape.Grouping.comprehension_element` recovers
+the derivation at the original element and each preceding restriction. -/
+theorem comprehensionAgreement {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {δ : Shape.Locals Γ} {hook : GroupExpressionHook w} {fuel s isList elem bs pred hint key}
+    {u : Synth w ns ps ls Γ (.comprehension isList elem bs pred)}
+    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨s,.comprehension isList elem bs pred⟩ hint (some key) = .ok u) :
+    TupleShape.Valid key ∧ TupleShape.lower key = u.1 ∧
+      Shape.Grouping w ns ps ls Γ δ (.comprehension isList elem bs pred) key :=
+  synthGroup_expected ok (fun _ => rfl)
+
 end Silmaril.Logic.Lem.Sugar.Standard

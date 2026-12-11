@@ -48,6 +48,9 @@ assert a5 : tag c
 val z : bool * (bool * bool) let z = kept.[0]
 assert b6 : tag z
 assert a7 : tag bind
+assert direct : tag kept.[0]
+assert sliced : tag (xs.[1 .. 2]).[0]
+assert localKey : let kept = xs in tag kept.[1]
 "
 
 private def run (t : Surface.Target) (s : String) : Elaboration.Check (List Bool) :=
@@ -86,8 +89,11 @@ private def notes (t : Surface.Target) : Bool := Id.run do
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   notes t &&
-  (run t ok).toOption == some [false, true, true, false, true, false, true, false, true] &&
+  (run t ok).toOption == some [false, true, true, false, true, false, true, false, true, false, true, true] &&
   conflict.all (fun c => isConflict (run t c)) &&
+  !(run t "assert bad : tag [|flat|].[1]").isOk &&
+  !(run t "assert bad : tag [|flat; nested|].[0]").isOk &&
+  !(run t "assert bad : tag ([|nested|].[0] : bool * bool * bool)").isOk &&
   !(run t "val v : bool * bool * bool let v = [|flat|].[1]").isOk &&
   !(run t "val v : vector (bool * bool * bool) 1 let v = [|flat|].[1 .. 0]").isOk &&
   !(run t "val v : bool * bool * bool let v = pick [|flat|] nested").isOk

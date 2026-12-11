@@ -92,4 +92,10 @@ theorem trans_iff :
     (∀ xs, isSortedBy p xs = true ↔ xs.Pairwise (R p)) ↔ IsTrans α (R p) :=
   Proofs.trans_iff p
 
+/-- For adjacent sortedness as in Sorting.insertBy_1, totality
+is necessary and sufficient, even without transitivity. -/
+theorem insert_preserves_iff :
+    (∀ e xs, isSortedBy p xs = true → isSortedBy p (insertBy p e xs) = true) ↔ Std.Total (R p) :=
+  Proofs.insert_preserves_iff p
+
 end Silmaril.Logic.Lem.Library.Lists.Sorting

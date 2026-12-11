@@ -5,6 +5,8 @@ public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Family
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+public import Silmaril.Logic.Lem.Sugar.Sets.Head
+public import Silmaril.Logic.Lem.Sugar.Source.Names
 
 /-! # Evidence of source grouping at a checked expression type -/
 
@@ -50,7 +52,7 @@ instance {ns ls x} : Decidable (Fresh ns ls x) := inferInstanceAs (Decidable (_ 
 
 open Pattern.Linker in
 /-- Each new key has a path through the original pattern, starting
-at the payload of the preceding action. -/
+at the element of the preceding collection or the payload of an action. -/
 inductive Projected (w : World) (ns : Namespace) (ps : List String) (p : Surface.Pattern) (item : Ty ps.length) :
     List String → DoScope ps.length → DoScope ps.length → Prop where
   | nil {s} : Projected w ns ps p item [] s s
@@ -70,6 +72,19 @@ def project {w ns ps p item} (keys : Pattern.Linker.Keys.Hints w ns ps p (some i
       if h : TupleShape.Valid k.val then
         (project keys xs (s.push x k.val h)).map fun v => ⟨v.val, .cons h k.property v.property⟩
       else none
+
+def collection {n} (isList : Bool) (a : Ty n) : Ty n :=
+  if isList then .list a else Sugar.Sets.ty a
+
+def restriction (isList : Bool) (p : Surface.Pattern) (e : Surface.Expr) : Surface.Binder Surface.Expr :=
+  if isList then .list p e else .set p e
+
+/-- Close implicit names exactly once, in the scope outside the comprehension. -/
+def domains (ns : Namespace) (ls : List String) (isList : Bool) (e : Surface.Expr)
+    (bs : List (Surface.Binder Surface.Expr)) :=
+  if isList then bs else Sugar.Source.setBinders ns ls e bs
+
+mutual
 
 /-- This records grouping at an independently checked carrier.
 Local binders shadow canonical keys. All occurrences of a scheme
@@ -92,6 +107,12 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
   | nil {ls Γ δ a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
   | list {ls Γ δ e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
       (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
+  | set {ls Γ δ es a} : Grouping w ns ps ls Γ δ (.list es) (.list a) →
+      Grouping w ns ps ls Γ δ (.set es) (Sugar.Sets.ty a)
+  | comprehension {ls Γ δ isList elem bs pred a} {s : DoScope ps.length} :
+      DomainScope w ns ps (domains ns ls isList elem bs) ⟨ls, Γ, δ⟩ s →
+      Grouping w ns ps s.names s.ctx s.keys elem.val a →
+      Grouping w ns ps ls Γ δ (.comprehension isList elem bs pred) (collection isList a)
   | tuple {ls Γ δ} {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
       2 ≤ es.length → (∀ i, Grouping w ns ps ls Γ δ (es.get i).val (ks i)) →
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
@@ -123,7 +144,31 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       Grouping w ns ps s.names s.ctx s.keys (.doBlock m bs r) a →
       Grouping w ns ps ls Γ δ (.doBlock m ((p,e) :: bs) r) a
 
+/-- Each restriction projects from its own collection in the preceding
+scope. An unrestricted name without a key must hide no earlier binding. -/
+inductive DomainScope (w : World) (ns : Namespace) (ps : List String) :
+    List (Surface.Binder Surface.Expr) → DoScope ps.length → DoScope ps.length → Prop where
+  | nil {s} : DomainScope w ns ps [] s s
+  | name {x bs s t} : Fresh ns s.names x.val → DomainScope w ns ps bs s t →
+      DomainScope w ns ps (.name x :: bs) s t
+  | bind {isList p e a bs s v t} :
+      Grouping w ns ps s.names s.ctx s.keys e.val (collection isList a) →
+      Projected w ns ps p a (patternNames p) s v → DomainScope w ns ps bs v t →
+      DomainScope w ns ps (restriction isList p e :: bs) s t
+
+end
+
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- Ambiguous result grouping comes from the original element in the
+scope of all preceding restrictions, including implicit set binders. -/
+theorem Grouping.comprehension_element {δ isList elem bs pred k} (ambiguous : ¬TupleShape.clear k)
+    (h : Grouping w ns ps ls Γ δ (.comprehension isList elem bs pred) k) :
+    ∃ s a, k = collection isList a ∧ DomainScope w ns ps (domains ns ls isList elem bs) ⟨ls, Γ, δ⟩ s ∧
+      Grouping w ns ps s.names s.ctx s.keys elem.val a := by
+  cases h with
+  | clear c => exact (ambiguous c).elim
+  | comprehension inputs item => exact ⟨_, _, rfl, inputs, item⟩
 
 /-- An ambiguous result needs evidence at the original final expression. -/
 theorem Grouping.do_nil {δ m e a} (ambiguous : ¬TupleShape.clear a)
@@ -266,6 +311,55 @@ def itemKey {n} {c : Ty n} (a : Ty n) (x : TupleShape.Key c) : Option (TupleShap
   let .list item := x.val | none
   keyAt a item
 
+/-- Check the whole constructor, including its identity for a nominal set. -/
+def collectionItem {n} (isList : Bool) (whole : Ty n) :
+    Option {a // whole = collection isList a} := do
+  let a ← argumentAt 0 (collection isList (.param 0 : Ty 1)) whole
+  if same : whole = collection isList a then return ⟨a, same⟩ else none
+
+def projectInput (w : World) (ns : Namespace) (ps : List String) (fuel : Nat)
+    (s : DoScope ps.length) (p : Surface.Pattern) (k : Ty ps.length) :
+    Option {v // Projected w ns ps p k (patternNames p) s v} := do
+  let binder := fun (x : Surface.Name) => s.names.contains x.val || (ns.constructorAt [x.val]).isNone
+  let ks ← (Pattern.Linker.Keys.read w ns ps binder fuel p (some k)).toOption
+  project ks (patternNames p) s
+
+/-- A carrier proposal only. The reader must establish grouping for
+the entire domain, including every literal element and both branches. -/
+def domainType (w : World) (ns : Namespace) (ps : List String) (s : DoScope ps.length) :
+    Nat → Surface.Expr → Option (Ty ps.length)
+  | 0, _ => none
+  | fuel+1, e =>
+    let go := domainType w ns ps s fuel
+    match e.val with
+    | .paren x | .block x => go x
+    | .list xs => (xs.findSome? go).map Ty.list
+    | .set xs => (xs.findSome? go).map Sugar.Sets.ty
+    | .ite _ t f => go t <|> go f
+    | _ => headType w ns ps s.names s.ctx fuel e.val <|> parameterHint w ns fuel s.names s.ctx e
+
+def readDomains (w : World) (ns : Namespace) (ps : List String) (fuel : Nat)
+    (child : (s : DoScope ps.length) → (e : Surface.ExprNode) → (a : Ty ps.length) →
+      Option {x : TupleShape.Key a // Of w ns ps s.names s.ctx s.keys e x}) :
+    (bs : List (Surface.Binder Surface.Expr)) → (s : DoScope ps.length) →
+      Option {t // DomainScope w ns ps bs s t}
+  | [], s => some ⟨s, .nil⟩
+  | b :: bs, s =>
+    let next := readDomains w ns ps fuel child bs
+    let bind := fun (isList : Bool) (p : Surface.Pattern) (e : Surface.Expr) =>
+      (show Option {t // DomainScope w ns ps (restriction isList p e :: bs) s t} from do
+        let whole ← domainType w ns ps s fuel e
+        let ⟨key, hk⟩ ← child s e.val whole
+        let ⟨item, eq⟩ ← collectionItem isList key.val
+        let ⟨v, hv⟩ ← projectInput w ns ps fuel s p item
+        let ⟨t, ht⟩ ← next v
+        return ⟨t, .bind (eq ▸ hk) hv ht⟩)
+    match b with
+    | .name x =>
+      if free : Fresh ns s.names x.val then (next s).map fun t => ⟨t.val, .name free t.property⟩ else none
+    | .list p e => bind true p e
+    | .set p e => bind false p e
+
 /-- An erased action type can determine an overloaded operand's *type*.
 Read the key from that operand and specialize the original function.
 Neither the operand nor the result takes a grouping hint from the block. -/
@@ -354,6 +448,25 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
           if eq : y.val = x then return ⟨eq ▸ y.property⟩
           else reject default "conflicting list element grouping").toOption
       pack a _ (Grouping.list hx fun i => (rest i).down)
+    | .set es => do
+      let ⟨b, _⟩ ← collectionItem false a
+      let candidate := hint.bind fun k => do
+        let ⟨item, _⟩ ← collectionItem false k.val
+        keyAt (.list b) (.list item)
+      let ⟨x, hx⟩ ← recur (.list es) (.list b) candidate
+      let ⟨item, eq⟩ ← collectionItem true x.val
+      have eq : x.val = .list item := eq
+      pack a _ (Grouping.set (a := item) (eq ▸ hx))
+    | .comprehension isList elem bs pred => do
+      let ⟨b, _⟩ ← collectionItem isList a
+      let child := fun (s : DoScope ps.length) => readExpected w ns ps s.names s.ctx s.keys fuel
+      let ⟨s, hs⟩ ← readDomains w ns ps fuel (fun v e t => child v e t none)
+        (domains ns ls isList elem bs) ⟨ls, Γ, δ⟩
+      let candidate := hint.bind fun k => do
+        let ⟨item, _⟩ ← collectionItem isList k.val
+        keyAt b item
+      let ⟨x, hx⟩ ← child s elem.val b candidate
+      pack a _ (Grouping.comprehension (pred := pred) hs hx)
     | .tuple es =>
       if width : 2 ≤ es.length then do
         let ts ← split es.length a
@@ -404,9 +517,7 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
           (recur (.doBlock m bs r) a hint).map fun v => ⟨v.val, .doFresh free v.property⟩
         else none
       | some ⟨(_, k), hv, hk⟩ => do
-        let binder := fun (x : Surface.Name) => ls.contains x.val || (ns.constructorAt [x.val]).isNone
-        let ks ← (Pattern.Linker.Keys.read w ns ps binder fuel p (some k)).toOption
-        let ⟨s, hs⟩ ← project ks (patternNames p) ⟨ls, Γ, δ⟩
+        let ⟨s, hs⟩ ← projectInput w ns ps fuel ⟨ls, Γ, δ⟩ p k
         let ⟨t, ht⟩ ← readExpected w ns ps s.names s.ctx s.keys fuel (.doBlock m bs r) a hint
         return ⟨t, .doBind hv hk hs ht⟩
     | _ => none

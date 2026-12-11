@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Core.Defs
 
-/-! # The nominal set constructor shared by type inference and sugar -/
+/-! # The set constructor shared by source grouping and interpretation -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Sugar.Sets

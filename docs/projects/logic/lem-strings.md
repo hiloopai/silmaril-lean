@@ -49,11 +49,56 @@ The prover runs below separately check the round-trip for the actual
 generated definitions.
 
 The [recursion adapter][ranked] handles the original tail calls
-with a changing accumulator. Its tests provide explicit executable
-arithmetic and equality dictionaries. For any represented instance,
-`Ranked.Arms.decimal` needs the recursive equation, the zero test
-and return value, division by ten and the digit pushed onto the
-accumulator. The termination check alone does not imply these laws.
+with a changing accumulator. [`Ranked.Digits.nat_eq` and
+`natural_eq`][digits] identify the two checked helper exports with
+`Strings.digits` on every input and suffix under either selection.
+These proofs link the original helper bodies with a short prelude
+that names the methods directly. The [recursion replay][digitstest]
+executes the helpers with the original Eq and Num instances and
+sliced imports. The specialization of the certified zero guard
+applies inside the recursion. Ordinary use of the polymorphic Eq
+dictionary still needs the full predicate interpretation.
+
+### Linked decimal conversions
+
+[Strings.DecimalDisplay][decimaldisplay] checks the four bindings
+under both selections. The [source batches][decimalfiles] use
+the two method preludes above, signed numeral instances, explicit
+less-than methods and the imported List and String append bodies.
+`isa` selects Isabelle when true and HOL4 when false. `big` selects
+the `natural` and `integer` pair when true and `nat` and `int`
+when false. These four Lem types have unbounded carriers here.
+
+`signed_absent` and `unsigned_selection` check which wrappers
+are in the numeric catalogue. The [proof][decimalproof] recovers
+the substitution at the helper call in each live unsigned wrapper.
+It characterizes the full predicate guard by taking the predicate
+that recognizes the input. It also reads the two calls in the
+signed body and reduces the negative branch to a minus byte
+followed by the display of the absolute value.
+[Num's compile message][frominteger] warns about negative inputs
+to `naturalFromInteger`. Both selected printers explicitly take
+the absolute value.
+
+- `unsigned_eq` and `signed_eq` identify the actual exports in
+  these four links. `agreement` equates the selected functions
+  on the common carriers.
+- `hol4_decimal` and `read_unsigned` give agreement with the
+  HOL4 decimal representation and inversion for every natural
+  number. `read_signed` gives both parser inverses for every
+  integer and every Isabelle failure value.
+- `parse_unsigned` and `parse_signed` compose these linked
+  displays with **both** [original Num_extra signed parsers][linkedparser].
+  Either parser recovers the integer, including for an unsigned
+  display of a natural. The HOL4 parser's division and remainder
+  parameters at zero are arbitrary. The links share byte strings
+  as a carrier and need no common choice on malformed input.
+- `unsigned_realized` and `signed_realized` give canonical
+  lookup and the assignment equations for [typed observations][obs].
+
+These proofs use a short prelude with explicit methods and no
+evaluator for the full quantifier. The mathematical Standard
+replay below checks the original class instances with sliced imports.
 
 ## Printer obligations and source bodies
 
@@ -66,8 +111,8 @@ spellings, including the empty Isabelle backend head applied to `s`.
 The printer for `stringAppend` belongs to the canonical operator `^`.
 Isabelle's `case_list` takes the empty branch, cons branch and input in
 that order. HOL4 `SUB` takes the **pair** of string and index.
-`Strings.nth_eq` applies the existing List_extra equation at offsets
-strictly below byte length. Neither arbitrary printer text nor a scheme
+`Strings.Offset.hol4_iff` and `Strings.Offset.isabelle_iff` give the
+agreement conditions below. Neither arbitrary printer text nor a scheme
 match proves semantic agreement with a backend library.
 
 - Both prover selections of [stringCompare][extra] always yield `EQ`.
@@ -120,10 +165,18 @@ cases. The checker requires a live `string_case` at the expected type.
 It compiles patterns with the verified selectors and never assumes that
 an arbitrary replacement body implements case analysis.
 
-For the eight prover-unavailable names, [Transform.unavailable][absent]
-takes a successful Standard link and a type-only publication in its
-jobs. It recovers the source specification and checked type and excludes
-both ordinary and numeric-family implementations throughout the chain.
+For either prover, [Transform.Specifications.linked_ok][specs] checks
+the original `num` alias, eight specifications and both Lem-only
+printers. The slice needs no additional imports. [`published`][absent]
+identifies the complete registry of unavailable names, including
+their types and order. Only `tc` quantifies over an element type.
+`absent` excludes ordinary and numeric-family implementations of
+each of the eight canonical keys throughout that link.
+
+For a larger batch, [`Transform.unavailable`][absent] takes a
+successful Standard link under any profile and a type-only
+publication in its jobs. It recovers the declaration and checked
+type from the original scope and gives the same absence guarantee.
 
 ## Equations of parsed source definitions
 
@@ -151,6 +204,33 @@ and the expansion of the linked runtime. The HOL4 translation also
 takes a name supply. The observation specifications are never installed
 over the source definitions. These proofs concern the two specified
 links. The following replay exercises the combined Standard policy.
+
+### Lists and the boundary between two strings
+
+[`Strings.ListDisplay.linked_ok`][displaylink] continues the
+same List and String slices with [the original Show class, list
+formatter and both instances][show]. The cons pattern binds `x`
+to the head, shadowing the list parameter. The [proof][displayproof]
+reads the compiled fold, including its test for a singleton, and
+reuses `Source.append_eq`.
+
+For either selection, [`aux_eq` and `display_eq`][displaylaw] hold
+at every element type assignment, for all lists and formatters.
+The first result intercalates bytes 59 and 32 between the formatted
+items. The second adds brackets. `client_eq` specializes the
+original list and string instances, and `realized` gives the
+[typed observations][obs] of that client.
+
+`eq_iff` proves that two lists of strings display equally exactly
+when the lists agree, provided that every string in both lists
+excludes byte 34. There is no such guarantee for arbitrary bytes.
+For any two strings `x` and `y`, `collision` identifies the display
+of `[x, y]` with that of the singleton containing the bytes
+`x ++ [34, 59, 32, 34] ++ y`. For example, two empty strings and
+the one string containing `"; "` both print `[""; ""]`.
+`list_display_collision` checks the same equation on both native
+dictionaries. The Standard executable replay checks the example
+through the whole Show file with sliced imports.
 
 ### Concatenation in Standard
 
@@ -208,6 +288,32 @@ for concatenation. The proof reads the conversion in the original
 List world and specializes the imported replication theorem at
 `UInt8`. No printer replaces the body in this link.
 
+### Byte offsets
+
+[Strings.Offset.linked_ok][offset] continues the [Standard List and
+List_extra link][index] with the original conversion and
+[`String_extra.nth`][offsetsource]. It returns a compiled index and
+identifies both the final world and the exported names. The prior
+imports use full predicates for the polymorphic equality declaration.
+`specialized` reads the two substitutions from the checked body and
+identifies the result with the actual list operation at `UInt8`.
+`realized` gives the same typed observation and extension laws as
+for concatenation.
+
+For any compiled index from this link, `nth_eq` gives the byte at a
+valid offset and zero on failure. Zero is the point of the selected
+character carrier. Each of the following conditions is necessary
+and sufficient for agreement at a string `s` and offset `n`.
+
+| Target | Assumptions | Agreement |
+| --- | --- | --- |
+| [HOL4 SUB][sub] | `HD (x :: xs) = x` and the HOL4 definitions of `EL` and `TL` | `n < s.length` or `HD [] = 0` |
+| [Isabelle List.nth][isanth] | The zero and successor equations on nonempty lists | `n < s.length` or `nth [] (n - s.length) = 0` |
+
+The examples use bytes 195 and 169, the UTF-8 encoding of U+00E9.
+Offset 1 returns 169. Offset 2 separates the linked result from a
+completion with `HD [] = 255`. Neither prover requires that choice.
+
 ### Transform's right fold
 
 [Transform.Fold.linked_ok][migrationdefs] checks a Standard batch
@@ -232,8 +338,11 @@ separately check the printer's choice of argument order.
 make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Compare.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Concat.Thms \
++Silmaril.Logic.Lem.Library.Strings.DecimalDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
++Silmaril.Logic.Lem.Library.Strings.ListDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
++Silmaril.Logic.Lem.Library.Strings.Offset.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Pattern.Tests \
 +Silmaril.Logic.Lem.Library.Strings.Signed.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Source.Display \
@@ -254,36 +363,51 @@ It attempts all five original import closures and reports the first
 link failure for each selection. [Separate fixtures][fixtures] replay
 unaltered declaration ranges with imports cut down to their dependencies.
 Transform's import facade re-exports the needed original declarations.
-The runner checks option and pair display, concatenation, the comparison
-counterexample, repetition of byte 255 and of a matched head, nested option patterns, the reordered fold and all four
-HOL4 numeric display instances. The numeric fixture retains just the
+The runner checks list, option and pair display, concatenation, the comparison
+counterexample, repetition of byte 255 and of a matched head, nested
+option patterns, the reordered fold and all four HOL4 numeric display
+instances. The numeric fixture retains just the
 less-than field of the imported signed orderings. It exercises zero,
 positive and negative inputs. The same reduced imports omit equality,
 which the live Isabelle wrappers require. A separate probe retains the
 original Basic_classes equality section, Num instances, both helpers,
 all four wrappers and their 14 assertions. The executable profile rejects
 the polymorphic equality specification at Basic_classes line 55.
-The five complete closures and the probes for list display and decimal
-recursion are diagnostic.
+The five complete closures and the probe for decimal recursion are
+diagnostic.
 
-The same command runs a [second link][full] with the
-[certified full predicate interpretation][fullnum]. It takes declaration
-ranges from the original parse and keeps all of Basic_classes, Bool,
-Function, Maybe, Tuple and String. It includes the original Num equality
-and ordering instances, List's index and replication recursions,
-List_extra's partial lookup, String_extra's byte offset, the option and
-pair displays and the migration client. Standard elaborates all 28
-original String assertions on each target. The HOL4 slice also checks all 14
-String_extra assertions. It exercises all four numeric display
-dictionaries through Show_extra, including both signs of `10^40 + 9`.
+The [corpus replay][checkpoint] tries the unmodified import graphs
+under both the executable and mathematical profiles. It includes
+Transform even though the pinned compiler rejects that file. To
+inspect the first failure for each root and target, run
+`python3 -B tests/lem/checkpoint.py --out /tmp/lem-checkpoint.json`.
 
-This link compares names, order and both byte offsets of the assertion
-expressions. It never evaluates the predicate quantifier or runs those
-assertions. Both slices omit the two decimal helpers because the
-recursion checker evaluates the polymorphic equality guard at zero.
-The Isabelle slice also omits the wrappers, their assertions and the
-numeric instance declarations that depend on the live helpers.
-The native runs below prove all 42 assertions.
+The string test's `standard` command runs a [second link][full] with the
+[certified mathematical profile][fullmodel] and sliced imports.
+It keeps **all** of String, String_extra and Show on both targets.
+It also retains the full Basic_classes, Bool, Function, Maybe and
+Tuple files. The Num, List and List_extra ranges include the original
+equality and ordering instances, the index and replication recursions
+and the partial lookup. Both targets check all four Show_extra numeric
+instances and the migration client. The test also requires the
+original relation operations for transitivity, transitive closure
+and edge pruning, including their dependencies and selected printers.
+
+A separate probe then tries the **whole** [Show_extra file][showextra].
+It requires both unannotated formatters on success. A diagnostic
+in Show_extra is reported with its original location. In particular,
+line 22 requires inference of the set element type and its
+`SetType` constraint. An import failure fails the test. The native
+runs below cover the entire Show_extra file and its dependencies.
+
+The mathematical link checks the names, order and both byte offsets
+of all 28 String and 14 String_extra assertion expressions. It checks
+that both decimal helpers and the signed wrappers are live, and that
+only HOL4 selects unsigned externals. The HOL4 client evaluates all
+four methods, including both signs of `10^40 + 9`. The Isabelle
+client typechecks. Applying its unsigned wrappers would require
+evaluating full predicate equality. The runner does not replace that
+equality or run the assertions. Both native provers prove all 42.
 
 ### Generated prover theories
 
@@ -307,10 +431,11 @@ runner. The generated definitions and assertion terms stay unchanged.
 The [HOL4][hdisplay] and [Isabelle][idisplay] proofs cover character
 codes, the empty separator, the boundary between nonempty lists,
 repetition and valid byte offsets, comparisons, list and string display,
-numeric dictionary agreement and the relation formatter. Set display
-has a distinct enumeration witness for finite sets. Its order is
-unspecified. HOL4 discharges the two helper termination conditions by
-the measure of the first argument and proves agreement with
+and the original display dictionaries for Booleans, options, pairs,
+lists, sets and numbers. Set display has a distinct enumeration witness
+for finite sets. Its order is unspecified. HOL4 discharges the two
+helper termination conditions by the measure of the first argument
+and proves agreement with
 `num_to_dec_string` for every input. Isabelle proves the two live
 helper bodies agree and finishes the list recursion proofs.
 `signed_roundtrip` and `integer_roundtrip` prove that the actual
@@ -319,6 +444,29 @@ dictionaries back to the original integer for every input. The
 Isabelle proof uses the [generated parser laws][ilaws] and a fold
 invariant for every accumulator. HOL4 uses the native decimal
 inversion and digit theorems.
+
+`display_relation` describes exactly when the formatter prints
+`trancl of ` and uses the smaller set. Both provers check when that label
+correctly describes the relation.
+
+- `ranked_reduction` assumes transitivity and a natural-number
+  rank that strictly increases on every edge between distinct
+  vertices. The transitive closure of the pruned relation is then
+  the original relation. Each removed edge splits into two with
+  smaller rank differences. Self-loops are allowed.
+- `finite_order_reduction` derives the rank for every finite,
+  transitive, antisymmetric relation by counting strict predecessors.
+  These are sufficient conditions. They give no ordering or
+  injectivity guarantee for the printed enumeration.
+
+`display_triangle` shows why finiteness and transitivity alone
+are insufficient. Take all nine directed edges
+on vertices 0, 1 and 2, including the self-loops. For each edge
+there is an intermediate vertex different from its endpoints.
+[Pruning][edges] removes every edge. For every element formatter
+the resulting string is `trancl of {}`. The closure of the empty
+relation is empty, although the input is finite, transitive and
+nonempty. This also refutes the adjacent closure lemma as written.
 
 The pinned compiler rejects [Transform.List.find][find] on both
 selections because `find_non_pure` is unbound. The driver checks this
@@ -336,6 +484,40 @@ and the fold for every input. HOL4 prints `FOLDR f z xs`. Isabelle
 prints `List.foldr f xs z`. Standard folds two distinct Booleans into
 a nonempty list accumulator and checks the order and seed. These checks
 cover the selected declarations and do not verify the compiler.
+
+### Migration aliases for collections
+
+The native runs also compile a [second client][collections]. Its
+facade adds the original Basic_classes, Set, Set_extra and Map.
+`migration_collections` gives the printed list index, proves that
+`Set.choose s d` ignores `d` and selects a member when `s` is nonempty,
+and checks that `Set.to_list` enumerates a finite set without
+duplicates and has length `Set.cardinal s`.
+
+The mathematical Standard test with sliced imports checks that Set.size, Set_extra.choose,
+Set_extra.toList, Map.lookup, Map.all and Map.any are present after linking the original import declarations.
+It also tries the same larger migration slice and reports diagnostics
+in Transform. The first is at [`cardinal = Set.size`][cardinal]
+(line 96 of the slice). This alias has no explicit specification
+carrying the `SetType` constraint. No specification is inserted.
+
+[`Pmap.exist p m = any`][pmap] ignores **both** arguments and returns a
+function still expecting a predicate and a map. `migration_map`
+describes the resulting four-argument function and `Pmap.for_all`
+on the actual printed map. Both tests range over entries in the map.
+The [written Map.all][mapall] instead requires *every* key and value
+to satisfy both the predicate and the lookup equality. Map.any
+negates that condition for the complemented predicate.
+
+`migration_map_agreement` compares the printed and written conditions
+using mathematical equality and total quantifiers. They agree if
+every key maps to every value. Otherwise the universal tests agree
+exactly when the printed test is false, and the existential tests
+exactly when the printed test is true. `migration_empty_map` gives a
+counterexample to each unconditional agreement for every predicate.
+These statements compare the generated client with the displayed
+formulas. They make no assumption about arbitrary Lem equality
+dictionaries or implementation of the other migration aliases.
 
 [pin]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library
 [standard]: lem-standard.md
@@ -357,11 +539,13 @@ cover the selected declarations and do not verify the compiler.
 [kit]: ../../../Silmaril/Logic/Lem/Library/Strings/Pattern/Defs.lean
 [firstmatch]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Standard/Thms.lean
 [absent]: ../../../Silmaril/Logic/Lem/Library/Transform/Thms.lean
+[specs]: ../../../Silmaril/Logic/Lem/Library/Transform/Specifications/Defs.lean
 [display]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Display.lean
 [batch]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Defs.lean
 [equations]: ../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean
 [replay]: ../../../tests/lem/library/strings/verify.py
 [fixtures]: ../../../tests/lem/library/strings/standard.py
+[checkpoint]: ../../../tests/lem/checkpoint.py
 [setup]: lem-numbers.md#all-generated-assertions
 [hdisplay]: ../../../tests/lem/library/strings/StringDisplayScript.sml
 [idisplay]: ../../../tests/lem/library/strings/String_Display.thy
@@ -383,10 +567,30 @@ cover the selected declarations and do not verify the compiler.
 [listlaw]: ../../../Silmaril/Logic/Lem/Library/Lists/Fold/Literal/Thms.lean
 [client]: ../../../tests/lem/library/strings/migration_client.lem
 [full]: ../../../tests/lem/library/strings/Logical.lean
-[fullnum]: ../../../tests/lem/library/numbers/Logical.lean
+[fullmodel]: ../../../tests/lem/standard/Logical.lean
 [makebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Defs.lean
 [makelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Make/Thms.lean
 [repeatlaw]: ../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean
 [comparebatch]: ../../../Silmaril/Logic/Lem/Library/Strings/Compare/Defs.lean
 [comparelaw]: ../../../Silmaril/Logic/Lem/Library/Strings/Compare/Thms.lean
 [compareproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/Compare.lean
+[offset]: ../../../Silmaril/Logic/Lem/Library/Strings/Offset/Thms.lean
+[offsetsource]: ../../../Silmaril/Logic/Lem/Library/Strings/Offset/Defs.lean
+[index]: ../../../Silmaril/Logic/Lem/Library/Lists/Index/Thms.lean
+[sub]: https://github.com/HOL-Theorem-Prover/HOL/blob/b92a6db59ff2b41870fb3481adec0323bdb8803f/src/string/stringScript.sml#L253
+[isanth]: https://isabelle.in.tum.de/repos/isabelle/file/Isabelle2026/src/HOL/List.thy
+[collections]: ../../../tests/lem/library/strings/collections_client.lem
+[pmap]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L187-L188
+[mapall]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L232-L243
+[edges]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L689-L698
+[cardinal]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L138
+[digits]: ../../../Silmaril/Logic/Lem/Recursion/Ranked/Digits.lean
+[digitstest]: ../../../tests/lem/recursion/Digits.lean
+[displaylink]: ../../../Silmaril/Logic/Lem/Library/Strings/ListDisplay/Defs.lean
+[displayproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/ListDisplay.lean
+[displaylaw]: ../../../Silmaril/Logic/Lem/Library/Strings/ListDisplay/Thms.lean
+[decimaldisplay]: ../../../Silmaril/Logic/Lem/Library/Strings/DecimalDisplay/Thms.lean
+[decimalfiles]: ../../../Silmaril/Logic/Lem/Library/Strings/DecimalDisplay/Defs.lean
+[decimalproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/DecimalDisplay.lean
+[frominteger]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2137-L2147
+[linkedparser]: ../../../Silmaril/Logic/Lem/Library/Numbers/Decimal/Isabelle/Thms.lean

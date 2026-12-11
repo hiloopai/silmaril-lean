@@ -37,6 +37,10 @@ these tags. Type variables and other operators are outside this profile. -/
 def readType : Nat → Fields → Option (Ty 0 × Fields)
   | _ + 1, "bool" :: xs => some (.bool, xs)
   | _ + 1, "nat" :: xs => some (.nat, xs)
+  | _ + 1, "ordering" :: xs => some (Library.Collections.ordering, xs)
+  | n + 1, "option" :: xs => do
+      let (A, xs) ← readType n xs
+      return (Library.Structural.Maybe.ty A, xs)
   | n + 1, "list" :: xs => do
       let (A, xs) ← readType n xs
       return (.list A, xs)
@@ -85,6 +89,8 @@ def typeFields : Ty 0 → Fields
   | .list A => "list" :: typeFields A
   | .arr A B => "arr" :: typeFields A ++ typeFields B
   | .prod A B => "prod" :: typeFields A ++ typeFields B
+  | .named ⟨["Basic_classes"], "ordering", 0, 0⟩ .. => ["ordering"]
+  | .named ⟨["Maybe"], "maybe", 1, 0⟩ _ args => "option" :: typeFields (args 0)
   | .param _ | .named .. => ["unsupported"]
 
 def bodyFields (I : ImportsTable F) : {d : Nat} → Core.Linked F 0 d → Fields

@@ -1,5 +1,5 @@
 theory String_Display
-  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws Migration_client
+  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws Migration_client Collections_client
 begin
 
 termination Lem_string.concat by lexicographic_order
@@ -132,6 +132,12 @@ proof -
   then show ?thesis by (simp add: stringFromList_def)
 qed
 
+lemma list_display_collision:
+  "show_method (instance_Show_Show_list_dict instance_Show_Show_string_dict)
+     [x @ [CHR 0x22] @ ''; '' @ [CHR 0x22] @ y] =
+   show_method (instance_Show_Show_list_dict instance_Show_Show_string_dict) [x, y]"
+  by (simp add: instance_Show_Show_list_dict_def display_list quote_bytes)
+
 lemma display_set:
   assumes "finite s"
   shows "\<exists>xs. set xs = s \<and> distinct xs \<and>
@@ -144,6 +150,118 @@ lemma display_relation:
      then ''trancl of '' @ stringFromSet f (without_trans_edges r)
      else stringFromSet f r)"
   by (auto simp add: stringFromRelation_def Let_def)
+
+lemma display_instances:
+  "show_method instance_Show_Show_bool_dict b = (if b then ''true'' else ''false'')"
+  "show_method (instance_Show_Show_Maybe_maybe_dict d) None = ''Nothing''"
+  "show_method (instance_Show_Show_Maybe_maybe_dict d) (Some x) = ''Just ('' @ show_method d x @ '')''"
+  "show_method (instance_Show_Show_tup2_dict d e) (x, y) =
+    ''('' @ show_method d x @ '', '' @ show_method e y @ '')''"
+  "show_method (instance_Show_Show_list_dict d) xs = stringFromList (show_method d) xs"
+  "show_method (instance_Show_Show_set_dict d) s = stringFromSet (show_method d) s"
+  by (simp_all add: instance_Show_Show_bool_dict_def instance_Show_Show_Maybe_maybe_dict_def
+    instance_Show_Show_tup2_dict_def instance_Show_Show_list_dict_def instance_Show_Show_set_dict_def)
+
+text \<open>When every edge between distinct vertices advances in rank,
+  the closure named by the shorter display recovers the input.\<close>
+
+lemma ranked_reduction:
+  fixes h :: "'a \<Rightarrow> nat"
+  assumes T: "trans r" and rank: "\<And>x y. (x,y) \<in> r \<Longrightarrow> x \<noteq> y \<Longrightarrow> h x < h y"
+  shows "(without_trans_edges r)\<^sup>+ = r"
+proof -
+  let ?s = "without_trans_edges r"
+  have step: "(x,y) \<in> r \<Longrightarrow>
+    (x,y) \<in> ?s \<or> (\<exists>z. x \<noteq> z \<and> z \<noteq> y \<and> (x,z) \<in> r \<and> (z,y) \<in> r)" for x y
+    unfolding without_trans_edges_def Let_def trancl_id[OF T] by auto
+  have path: "h y - h x = n \<Longrightarrow> (x,y) \<in> r \<Longrightarrow> (x,y) \<in> ?s\<^sup>+" for n x y
+  proof (induction n arbitrary: x y rule: less_induct)
+    case (less n x y)
+    show ?case
+    proof (cases "(x,y) \<in> ?s")
+      case True
+      then show ?thesis by simp
+    next
+      case False
+      obtain z where edges: "(x,z) \<in> r" "(z,y) \<in> r" and distinct: "x \<noteq> z" "z \<noteq> y"
+        using False step[OF less.prems(2)] by blast
+      have a: "h z - h x < n" and b: "h y - h z < n"
+        using rank[OF edges(1) distinct(1)] rank[OF edges(2) distinct(2)] less.prems(1) by arith+
+      show ?thesis
+        using less.IH[OF a refl edges(1)] less.IH[OF b refl edges(2)] by (rule trancl_trans)
+    qed
+  qed
+  have "?s \<subseteq> r" by (auto simp: without_trans_edges_def Let_def)
+  then have "?s\<^sup>+ \<subseteq> r" using trancl_mono trancl_id[OF T] by blast
+  moreover have "r \<subseteq> ?s\<^sup>+" using path[OF refl] by auto
+  ultimately show ?thesis by blast
+qed
+
+lemma finite_order_reduction:
+  assumes "finite r" "trans r" "antisym r"
+  shows "(without_trans_edges r)\<^sup>+ = r"
+proof -
+  let ?pred = "\<lambda>x. {z. (z,x) \<in> r \<and> z \<noteq> x}"
+  let ?height = "\<lambda>x. card (?pred x)"
+  show ?thesis
+  proof (rule ranked_reduction[OF assms(2), where h="?height"])
+    fix x y
+    assume edge: "(x,y) \<in> r" "x \<noteq> y"
+    have "?pred y \<subseteq> fst ` r" by force
+    then have "finite (?pred y)" using assms(1) finite_subset by blast
+    moreover have "?pred x \<subset> ?pred y"
+      using edge assms(2,3) by (auto simp: trans_def antisym_def; blast)
+    ultimately show "?height x < ?height y" by (rule psubset_card_mono)
+  qed
+qed
+
+text \<open>Every edge has another vertex between its endpoints. Pruning drops
+  all edges, even though the original relation is finite and transitive.\<close>
+
+abbreviation triangle :: "(nat \<times> nat) set" where
+  "triangle \<equiv> {0,1,2} \<times> {0,1,2}"
+
+lemma trans_triangle: "trans triangle"
+proof -
+  have "trans (s \<times> s)" for s :: "nat set" by (auto simp: trans_def)
+  then show ?thesis by blast
+qed
+
+lemma pruned_triangle:
+  "without_trans_edges triangle = {}"
+proof (rule equals0I)
+  fix edge :: "nat \<times> nat"
+  obtain x y where xy: "edge = (x,y)" by (cases edge)
+  assume "edge \<in> without_trans_edges triangle"
+  then have both: "(x,y) \<in> triangle \<and>
+    (\<forall>z \<in> snd ` triangle. x \<noteq> z \<and> y \<noteq> z \<longrightarrow>
+      \<not> ((x,z) \<in> triangle \<and> (z,y) \<in> triangle))"
+    unfolding xy without_trans_edges_def Let_def trancl_id[OF trans_triangle]
+    by (simp only: mem_Collect_eq split_conv; iprover)
+  note endpoints = both[THEN conjunct1] and middle = both[THEN conjunct2]
+  have "\<exists>z \<in> {0,1,2}. x \<noteq> z \<and> y \<noteq> z"
+    by (simp; presburger)
+  then obtain z where z: "z \<in> {0,1,2}" and diffs: "x \<noteq> z \<and> y \<noteq> z" by (elim bexE)
+  have range: "z \<in> snd ` triangle" using z by simp
+  have path: "(x,z) \<in> triangle \<and> (z,y) \<in> triangle"
+    using endpoints z by (simp only: mem_Sigma_iff; iprover)
+  show False using middle[THEN bspec, OF range] diffs path by iprover
+qed
+
+lemma display_triangle:
+  "finite triangle \<and> trans triangle"
+  "stringFromRelation f triangle = ''trancl of {}''"
+  "(without_trans_edges triangle)\<^sup>+ \<noteq> triangle"
+proof -
+  show "finite triangle \<and> trans triangle" by (intro conjI) (simp, rule trans_triangle)
+  have empty: "list_of_set {} = []" using list_of_set_in[of "{}"] by simp
+  have braces: "stringFromSet f {} = ''{}''" by (simp add: stringFromSet_def empty)
+  show "stringFromRelation f triangle = ''trancl of {}''"
+    unfolding display_relation pruned_triangle
+    by (simp only: trans_triangle braces; simp)
+  show "(without_trans_edges triangle)\<^sup>+ \<noteq> triangle"
+    unfolding pruned_triangle by simp
+qed
 
 lemma migration_option:
   "legacy_absent = None"
@@ -160,10 +278,43 @@ lemma migration_list:
   "legacy_folded f xs z = List.foldr f xs z"
   by (simp_all add: legacy_both_def legacy_first_def legacy_rest_def legacy_folded_def)
 
+lemma migration_collections:
+  "legacy_at xs n = List.nth xs n"
+  "legacy_choose s d = set_choose s"
+  "s \<noteq> {} \<Longrightarrow> legacy_choose s d \<in> s"
+  "finite s \<Longrightarrow> set (legacy_elements s) = s \<and> distinct (legacy_elements s) \<and>
+    length (legacy_elements s) = legacy_size s"
+  by (simp_all add: legacy_at_def legacy_choose_def legacy_size_def legacy_elements_def
+    distinct_card[symmetric])
+
+lemma migration_map:
+  "legacy_all P m \<longleftrightarrow> (\<forall>k v. m k = Some v \<longrightarrow> P k v)"
+  "legacy_exist x y P m \<longleftrightarrow> (\<exists>k v. m k = Some v \<and> P k v)"
+  by (auto simp add: legacy_all_def legacy_exist_def map_to_set_def)
+
+text \<open>The imported Map.all conjoins the lookup with the predicate.
+  Compare it and its negated dual with the actual printed aliases.\<close>
+
+lemma migration_map_agreement:
+  "(legacy_all P m = (\<forall>k v. P k v \<and> m k = Some v)) \<longleftrightarrow>
+    (\<forall>k v. m k = Some v) \<or> \<not> legacy_all P m"
+  "(legacy_exist x y P m = (\<not> (\<forall>k v. \<not> P k v \<and> m k = Some v))) \<longleftrightarrow>
+    (\<forall>k v. m k = Some v) \<or> legacy_exist x y P m"
+  unfolding migration_map by blast+
+
+lemma migration_empty_map:
+  "legacy_all P Map.empty"
+  "\<not> legacy_exist x y P Map.empty"
+  "\<not> (\<forall>k v. P k v \<and> Map.empty k = Some v)"
+  "\<not> (\<forall>k v. \<not> P k v \<and> Map.empty k = Some v)"
+  by (simp_all add: migration_map)
+
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list display_set display_relation migration_option migration_list}
+    quote_bytes display_list list_display_collision display_set display_relation display_instances
+    ranked_reduction finite_order_reduction trans_triangle pruned_triangle display_triangle migration_option migration_list
+    migration_collections migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"
 \<close>

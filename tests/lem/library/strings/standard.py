@@ -10,15 +10,23 @@ HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
 
 
-def migration(lib):
-    """Shared input for Standard and the pinned compiler's two backends."""
+def migration(lib, collections=False):
+    """Use the same source blocks in the native and Standard replays."""
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
-    block = lines[:92] + lines[197:203] + [lines[i - 1] for i in (209, 229, 257)]
-    return [("pervasives_extra.lem",
-             "declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
-             "include import List Maybe Num List_extra\n"),
-            ("transform.lem", b"".join(block).decode()),
-            ("migration_client.lem", (HERE / "migration_client.lem").read_text())]
+    block = lines[:92]
+    facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
+              "include import List Maybe Num List_extra\n")
+    clients = ["migration_client.lem"]
+    if collections:
+        facade += "include import Basic_classes Map Set Set_extra\n"
+        block += [lines[i - 1] for i in (131, 132, 133, 138, 146, 147, 172, 174, 176, 177, 187, 188, 192)]
+        clients.append("collections_client.lem")
+    block += lines[197:203] + [lines[208]]
+    if collections:
+        block.append(lines[227])
+    block += [lines[i - 1] for i in (229, 257)]
+    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + [
+        (name, (HERE / name).read_text()) for name in clients]
 
 
 def fixtures(lib):
@@ -55,7 +63,7 @@ def fixtures(lib):
     extra = [lines("assert_extra"), lines("tuple", 7), lines("list_extra", (16, 30), (39, 46))]
     strings = common + extra + [lines("string", (1, 31), (50, 54), (59, 63), (73, 78), (88, 92),
                                        (102, 107), (116, 128), (133, 134), (139, 151), (160, 171))]
-    show = lines("show", (1, 25), (45, 55))
+    show = lines("show")
     compare = lines("string_extra", (1, 35), (119, 154))
     client = '''open import String String_extra Maybe Show
 let opt = show (Just true)
@@ -67,14 +75,18 @@ let zeroBytes = makeString 0 #'\\xFF'
 let restored = match "abc" with empty_string -> "" | cons_string c cs -> makeString 5 c ^ cs end
 let boundary = concat "," ["a";"";"b"]
 let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
+let displayNone = show ([] : list bool)
+let displayMany = show [true;false;true]
+let displayOne = show ["\\"; \\""]
+let displayTwo = show ["";""]
 assert le : stringLessEq "z" "a"
 assert lt : stringLess "a" "z"
 '''
     yield ("display", strings + [show, compare, ("probe.lem", client)],
-           ["opt", "pair", "joined", "flat", "boundary", "high", "repeated", "zeroBytes", "restored"],
+           ["opt", "pair", "joined", "flat", "boundary", "high", "repeated", "zeroBytes", "restored",
+            "displayNone", "displayMany", "displayOne", "displayTwo"],
            [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", b"a,,b", bytes([34, 255, 34, 0, 34]),
-            bytes([255] * 3), b"", b"aaaaabc"])
-    yield "show with thin imports", strings + [lines("show")], [], None
+            bytes([255] * 3), b"", b"aaaaabc", b"[]", b"[true; false; true]", b'[""; ""]', b'[""; ""]'])
 
     # Of Ord, the signed wrappers use only (<). Keep exactly this field
     # in Basic_classes and in both original signed Num instances.
@@ -159,15 +171,16 @@ def verify(lib, dest):
                     or (name == "aliases" and sorted(data["unavailable"]) != missing)):
                 raise SystemExit(f"unexpected Standard result for {name} ({t})")
 
-    # Use the certified full predicate interpretation from the Num tests
-    # without adding any logical evaluator to the executable profile.
+    # Use the mathematical profile without installing executable stand-ins
+    # for predicate quantification or the collection operations.
     client = dest / "migration.json"
-    client.write_text(json.dumps(migration(lib)))
-    src = Path("tests/lem/library/numbers/Logical.lean")
-    out = (dest / src).with_suffix(".olean")
-    out.parent.mkdir(parents=True)
+    client.write_text(json.dumps([migration(lib), migration(lib, collections=True)]))
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
-    subprocess.run([*run, "-o", out, src], check=True)
     search = os.pathsep.join(filter(None, [str(dest), os.getenv("LEAN_PATH")]))
+    env = dict(os.environ, LEAN_PATH=search)
+    for src in [Path("tests/lem/library/numbers/Logical.lean"), Path("tests/lem/standard/Logical.lean")]:
+        out = (dest / src).with_suffix(".olean")
+        out.parent.mkdir(parents=True)
+        subprocess.run([*run, "-o", out, src], env=env, check=True)
     subprocess.run([*run, "-DautoImplicit=false", "--run", HERE / "Logical.lean", lib, client],
-                   env=dict(os.environ, LEAN_PATH=search), check=True)
+                   env=env, check=True)

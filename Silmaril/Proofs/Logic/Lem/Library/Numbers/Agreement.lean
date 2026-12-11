@@ -117,6 +117,19 @@ private theorem installed {t ss} (b : Standard.Linked t ss) {k} (h : provided b 
   rw [← name] at mem
   exact ⟨e, found, key, (b.number mem (localKey.symm ▸ found)).2⟩
 
+public theorem holOnly_spec {ss manual} (d : Linked ss manual) {k} (h : holOnly d k) :
+    ∃ e, d.hol.prepared.numbers.lookup k = some e ∧ e.key = k ∧ e.Realized (world d.hol).frame ∧
+      Sites.unavailable .isabelle k = some e.ty ∧
+      (k, ⟨[], e.ty⟩) ∈ d.isa.development.exports.unavailable := by
+  unfold holOnly at h
+  cases found : d.hol.prepared.numbers.lookup k with
+  | none => simp [found] at h
+  | some op =>
+    simp only [found, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨e, hit, key, value⟩ := installed d.hol h.1 (by simp [found])
+    cases Option.some.inj (found.symm.trans hit)
+    exact ⟨op, rfl, key, value, h.2⟩
+
 private theorem scalar {t ss} (b : Standard.Linked t ss) (o : Scalar.External) (h : provided b o.key) :
     (Adapter.Symbol.scalar o).Realized b.prepared.types (world b).frame := by
   obtain ⟨s, l, x, ty, key, job⟩ := site b h

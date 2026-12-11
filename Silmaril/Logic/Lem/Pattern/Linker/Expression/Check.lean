@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Thms
-public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
 public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Check
 
 /-! # Pattern expression steps using the linker's recursive checker -/
@@ -64,7 +64,8 @@ def resultTypeWith (body : Surface.Pattern → Recur w ns ps) (a : Ty ps.length)
   match Expression.resultTypeWith R (fun p => lower (body p)) l a rows span hint with
   | .ok r => .ok r
   | .error err =>
-    match Constraints.resultHint R ns l a rows with
+    let mixed := fun () => (Constraints.mixedHints R ns l rows none (some a) hint).map Prod.snd
+    match (Constraints.resultHint R ns l a rows).orElse mixed with
     | some r => .ok r
     | none => .error err
 
@@ -83,7 +84,8 @@ def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (
       -- An overloaded RHS can be outside ordinary inference even
       -- when the scrutinee has a unique monotype on its own.
       let mono := fun () => parameterHint w ns (src.span.stop.offset + 1) _ (scope l).val src
-      match (Constraints.inputHint R ns l src rows resultHint).orElse mono with
+      let mixed := fun () => (Constraints.mixedHints R ns l rows (some src) none resultHint).map Prod.fst
+      match ((Constraints.inputHint R ns l src rows resultHint).orElse mono).orElse mixed with
       | some a =>
         -- Do not erase conflicting groups by retrying at a common
         -- Core type, for example on a list of flat and nested triples.
@@ -132,7 +134,13 @@ def checkParametersWith (keys : Option (Keys.Context w ns ps))
     | .ok v => pure v
     | .error err =>
       if hint.isSome then .error err
-      else match (Constraints.parameterType R ns l (qs.length + 1) rows).bind Constraints.known with
+      else
+        let mixed := fun () => do
+          guard qs.isEmpty
+          let (a, b) ← Constraints.mixedHints R ns l rows none none none
+          return Ty.arr a b
+        let ordinary := (Constraints.parameterType R ns l (qs.length + 1) rows).bind Constraints.known
+        match ordinary.orElse mixed with
         | some a => Expression.domains R (p :: qs) (some a)
         | none => .error err
   checkAtWith R go l keys ts rows h span result
@@ -148,8 +156,11 @@ def guidedWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) :
     (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node))
   | .lambda (p :: qs) rhs => do
     guard ((p :: qs).any fun q => (Expression.annotated R q).isNone)
-    let ts ← matchDomains? R ns (l.map Prod.fst) (p :: qs) rhs
-    return checkAtWith R go l keys ts [(Expression.params p qs, rhs)] (.lambda ..) span none
+    let rows := [(Expression.params p qs, rhs)]
+    if let some ts := matchDomains? R ns (l.map Prod.fst) (p :: qs) rhs then
+      return checkAtWith R go l keys ts rows (.lambda ..) span none
+    let ty ← Constraints.mixedType R ns l (p :: qs) rhs
+    return checkParametersWith R go l keys p qs rows (.lambda ..) span (some ty)
   | _ => none
 
 def guided? (span : Surface.Span) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node)) :=

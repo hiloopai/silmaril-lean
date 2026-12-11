@@ -234,6 +234,50 @@ theorem pairLetHint_iff (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
     · simp only [Inference.forget, pairLetHint, hx, ht, r]
     · simp [inputProposals, pairLetInputs, r, clear, hu, hv]
 
+open Elaboration in
+theorem quantifierInputs_iff {w : World} {ns : Namespace} {ls : List String} {n}
+    (Γ : Ctx n ls.length) (s : Surface.Span) (all : Bool) (x : Surface.Name)
+    (bs : List (Surface.Binder Surface.Expr)) (body : Surface.Expr) (fuel : Nat) (xs : List (String × Ty n)) :
+    (∃ l, matrixHint w ns ls (fuel+1) ⟨s, .quant all (.name x :: bs) body⟩ = some (Inference.forget l) ∧
+      HasType claimSymbols Γ l .bool ∧ inputProposals l = some xs) ↔
+    ns.constructorAt [x.val] = none ∧ ∃ a t,
+      matrixHint w ns (x.val :: ls) fuel (if bs.isEmpty then body else ⟨s, .quant all bs body⟩) =
+        some (Inference.forget t) ∧ HasType claimSymbols (Γ.push a) t .bool ∧ inputProposals t = some xs := by
+  let q : Scheme := ⟨1, .arr (.arr (.param 0) .bool) .bool⟩
+  constructor
+  · rintro ⟨l, hl, ht, hp⟩
+    rw [matrixHint] at hl
+    obtain ⟨z0, hg, hb⟩ := Option.bind_eq_some_iff.mp hl
+    have ok : ns.constructorAt [x.val] = none := by simpa [guard] using hg
+    obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.mp hb
+    have h : Inference.forget l = .app (.global (s := q) ([], none)) (.lam u) := (Option.some.inj he).symm
+    clear he hg hl hb z0
+    cases l <;> simp only [Inference.forget, reduceCtorEq] at h
+    rename_i f z
+    obtain ⟨hf, hz⟩ := Inference.Expr.app.inj h
+    cases f <;> simp only [Inference.forget, reduceCtorEq] at hf
+    rename_i r
+    cases z <;> simp only [Inference.forget, reduceCtorEq] at hz
+    rename_i a t
+    obtain ⟨sig, sym, σ⟩ := r
+    dsimp only [q] at hf
+    cases hf
+    cases ht with
+    | app head lam =>
+      rw [(Ty.arr.inj (head.unique (.global _))).1] at lam
+      cases lam with
+      | lam hbody =>
+        refine ⟨ok, _, t, ?_, hbody, ?_⟩
+        · rwa [Inference.Expr.lam.inj hz]
+        · simpa [inputProposals] using hp
+  · rintro ⟨ok, a, t, hu, ht, hp⟩
+    let r : Ref claimSymbols n := ⟨q, ([], none), fun _ => a⟩
+    refine ⟨.app (.global r) (.lam a t), ?_, .app (.global r) (.lam ht), ?_⟩
+    · rw [matrixHint]
+      simp only [hu, ok]
+      rfl
+    · simp [inputProposals, r, hp]
+
 theorem inspected_argument (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)
     (ht : HasType claimSymbols Γ m .bool) :
     ∃ (ops : List (Ref claimSymbols n)) (f : Linked claimSymbols n d) (r : Ref claimSymbols n),

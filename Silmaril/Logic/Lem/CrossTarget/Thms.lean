@@ -60,32 +60,63 @@ theorem datatypePlan_eq (t u : Surface.Target) (I : Core.TypeModel) (fs : List S
       Datatype.Adapter.prepareOver u I fs heads builtins external :=
   Proofs.prepareOver_eq u t fs builtins external
 
-/-- Witness constructors are the only target-dependent input to carrier
-allocation. This law concerns whole batches, not separately started prefixes. -/
+/-- Independent preparations may use different predicate, real and other
+operation interpretations. Only layouts and word widths constrain allocation. -/
+theorem prepared_same {fs t u} {p : Standard.Prepared t} {q : Standard.Prepared u}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.prepare t fs f r a = .ok p)
+    (right : Standard.prepare u fs g s b = .ok q)
+    (layouts : p.layouts = q.layouts) (words : a.words? = b.words? := by rfl) :
+    p.types = q.types ∧ HEq p.results? q.results? :=
+  Proofs.prepared_same left right layouts words
+
+/-- For two whole-source links the parser already supplies the common batch.
+Neither joint acceptance nor agreement of the installed functions is required. -/
+theorem linked_prepared_same {t u} {p : Standard.Linked t ss} {q : Standard.Linked u ss}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.linkSources t ss f r a = .ok p)
+    (right : Standard.linkSources u ss g s b = .ok q)
+    (layouts : p.prepared.layouts = q.prepared.layouts) (words : a.words? = b.words? := by rfl) :
+    p.prepared.types = q.prepared.types ∧ HEq p.prepared.results? q.prepared.results? := by
+  have h := Standard.linkSources_prepared left
+  rw [Except.ok.inj (p.source.parsed.symm.trans q.source.parsed)] at h
+  exact prepared_same h (Standard.linkSources_prepared right) layouts words
+
+theorem linked_types_eq {t u} {p : Standard.Linked t ss} {q : Standard.Linked u ss}
+    {a : Standard.Profile t} {b : Standard.Profile u} {f g r s}
+    (left : Standard.linkSources t ss f r a = .ok p)
+    (right : Standard.linkSources u ss g s b = .ok q)
+    (layouts : p.prepared.layouts = q.prepared.layouts) (words : a.words? = b.words? := by rfl) :
+    (world p).types = (world q).types :=
+  p.development.files.extension.types_eq.trans
+    ((linked_prepared_same left right layouts words).1.trans q.development.files.extension.types_eq.symm)
+
+/-- Whole batches allocate the same carriers when witness constructors
+and optional word length configurations agree. -/
 theorem Linked.preparation (d : Linked ss manual) {full? profile}
     (ok : linkSources ss manual full? profile = .ok d)
-    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts) :
-    d.hol.prepared.types = d.isa.prepared.types ∧ HEq d.hol.prepared.results? d.isa.prepared.results? := by
-  have h := Standard.linkSources_prepared (runs ok).1
-  rw [d.inputs_eq] at h
-  exact Proofs.prepared_same h (Standard.linkSources_prepared (runs ok).2) witnesses
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
+    d.hol.prepared.types = d.isa.prepared.types ∧ HEq d.hol.prepared.results? d.isa.prepared.results? :=
+  linked_prepared_same (runs ok).1 (runs ok).2 witnesses words
 
 theorem Linked.types_eq (d : Linked ss manual) {full? profile}
     (ok : linkSources ss manual full? profile = .ok d)
-    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts) :
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
     (world d.hol).types = (world d.isa).types :=
-  d.hol.development.files.extension.types_eq.trans
-    ((d.preparation ok witnesses).1.trans d.isa.development.files.extension.types_eq.symm)
+  linked_types_eq (runs ok).1 (runs ok).2 witnesses words
 
 /-- No decision procedure for equality of interpretations or witness trees
 is needed in batches without generated relation witnesses. -/
 @[expose] def Linked.typesEq? (d : Linked ss manual) {full? profile}
-    (ok : linkSources ss manual full? profile = .ok d) :
+    (ok : linkSources ss manual full? profile = .ok d)
+    (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
     Option (PLift ((world d.hol).types = (world d.isa).types)) :=
   if h : d.hol.prepared.layouts.isEmpty && d.isa.prepared.layouts.isEmpty then
     some ⟨d.types_eq ok (by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      exact h.1.trans h.2.symm)⟩
+      exact h.1.trans h.2.symm) words⟩
   else none
 
 theorem declarations_iff {fs k node} :

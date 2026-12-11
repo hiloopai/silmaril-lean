@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Operators.Defs
-public import Silmaril.Logic.Lem.Sugar.Sets.Type
+public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
 /-! # A nominal set type at the source boundary -/
 

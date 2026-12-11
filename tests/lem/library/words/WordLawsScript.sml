@@ -403,12 +403,227 @@ Proof
     intLib.ARITH_PROVE ``~(~(i + 1) + 1) = (i : int)``]
 QED
 
+Theorem signed_nil:
+  integerFromBoolList (s,[]) = if s then -1 else 0
+Proof
+  simp[signed_list,unsigned_def,integerFromBoolListAux_def]
+QED
+
+Theorem signed_cons:
+  integerFromBoolList (s,b::bs) =
+    integerFromBoolList (s,bs) * 2 + (if b then 1 else 0)
+Proof
+  Cases_on `s` >> Cases_on `b` >> simp[signed_list,unsigned_cons] >> intLib.ARITH_TAC
+QED
+
+Theorem signed_bound:
+  !k bs. LENGTH bs <= k ==>
+    ~&(2 ** k) <= integerFromBoolList (s,bs) /\ integerFromBoolList (s,bs) < &(2 ** k)
+Proof
+  Induct >> Cases >> simp[signed_nil,signed_cons,arithmeticTheory.EXP]
+  >> rw[] >> TRY res_tac >> simp[DECIDE ``1n <= x <=> 0 < x``]
+  >> REWRITE_TAC [GSYM integerTheory.INT_MUL]
+  >> metis_tac[intLib.ARITH_PROVE ``-m <= (i:int) /\ i < m ==>
+       -(2*m) <= i*2 /\ -(2*m) <= i*2+1 /\ i*2 < 2*m /\ i*2+1 < 2*m``]
+QED
+
+Theorem trim_length:
+  !xs p. LENGTH (list$dropWhile p xs) <= LENGTH xs
+Proof
+  Induct >> simp[] >> rw[] >> first_x_assum (qspec_then `p` mp_tac) >> decide_tac
+QED
+
+Theorem trimmed_length:
+  LENGTH (trimmed (SOME n) s bs) <= n - 1
+Proof
+  simp[trimmed_def] >>
+  mp_tac (Q.ISPECL [`REVERSE (TAKE (n-1) (bs:bool list))`, `(<=>) s`] trim_length) >>
+  rw[listTheory.LENGTH_TAKE_EQ]
+QED
+
+Theorem trimmed_short:
+  LENGTH bs <= n - 1 ==>
+    integerFromBoolList (s,trimmed (SOME n) s bs) = integerFromBoolList (s,bs)
+Proof
+  simp[trimmed_def,trim_signed,listTheory.TAKE_LENGTH_TOO_LONG]
+QED
+
+(* Retain at most k+1 bits and read the last one as the new sign. *)
+Definition cut_def:
+  cut k s bs = let ys = TAKE (SUC k) (bs ++ [s]) in integerFromBoolList (LAST ys, FRONT ys)
+End
+
+Theorem cut_multiple:
+  !k bs. ?d. integerFromBoolList (s,bs) = cut k s bs + &(2 ** SUC k) * d
+Proof
+  Induct >> Cases
+  >- (qexists_tac `0` >> simp[cut_def])
+  >- (qexists_tac `integerFromBoolList (s,t) + (if h then 1 else 0)` >>
+      Cases_on `h` >> simp[cut_def,signed_nil,signed_cons] >> intLib.ARITH_TAC)
+  >- (qexists_tac `0` >> simp[cut_def]) >>
+  `cut (SUC k) s (h::t) = cut k s t * 2 + (if h then 1 else 0)` by
+    (Cases_on `t` >> simp[cut_def,signed_cons]) >>
+  first_x_assum (qspec_then `t` strip_assume_tac) >>
+  qexists_tac `d` >> simp[signed_cons,arithmeticTheory.EXP] >>
+  REWRITE_TAC [GSYM integerTheory.INT_MUL, GSYM integerTheory.INT_MUL_ASSOC,
+    intLib.ARITH_PROVE ``(x + 2*y)*2+z = x*2+z+4*y:int``]
+QED
+
+Theorem cut_fits:
+  TAKE (SUC k) (bs ++ [s]) <> [] /\ LENGTH (FRONT (TAKE (SUC k) (bs ++ [s]))) <= k
+Proof
+  `TAKE (SUC k) (bs ++ [s]) <> []` by (Cases_on `bs` >> simp[]) >>
+  simp[listTheory.LENGTH_FRONT,listTheory.LENGTH_TAKE_EQ] >> rw[] >> decide_tac
+QED
+
+Theorem resize_multiple:
+  ?d. integerFromBitSeq x =
+      integerFromBitSeq (resizeBitSeq (SOME (SUC k)) x) + &(2 ** SUC k) * d
+Proof
+  Cases_on `x` >> rename1 `BitSeq len s bs` >>
+  Cases_on `len` >> rw[resize_sequence,cut_fits] >>
+  simp[read_sequence,trimmed_short,trimmed_length,cut_fits] >>
+  TRY (irule (SIMP_RULE (srw_ss()) [cut_def,LET_THM] cut_multiple)) >>
+  `LENGTH (trimmed (SOME x) s bs) <= k` by
+    (mp_tac (Q.INST [`n` |-> `x`] trimmed_length) >> decide_tac) >>
+  qexists_tac `0` >> simp[trimmed_short]
+QED
+
+Theorem resize_word:
+  (i2w (integerFromBitSeq (resizeBitSeq (SOME (dimindex (:'a))) x)) : 'a word) =
+    i2w (integerFromBitSeq x)
+Proof
+  `?k. dimindex (:'a) = SUC k` by (Cases_on `dimindex (:'a)` >> fs[]) >>
+  strip_assume_tac resize_multiple >>
+  `(i2w (&(2 ** SUC k)) : 'a word) = 0w` by
+    (`2 ** SUC k = dimword (:'a)` by simp[dimword_def] >> simp[i2w_pos]) >>
+  simp[GSYM word_i2w_add, GSYM word_i2w_mul]
+QED
+
+Theorem resized_length:
+  ?s bs. resizeBitSeq (SOME (SUC k)) x = BitSeq (SOME (SUC k)) s bs
+Proof
+  Cases_on `x` >> rw[resize_sequence,cut_fits] >> simp[]
+QED
+
+Theorem signed_width:
+  w2i (i2w (integerFromBitSeq (BitSeq (SOME (dimindex (:'a))) s bs)) : 'a word) =
+    integerFromBitSeq (BitSeq (SOME (dimindex (:'a))) s bs)
+Proof
+  irule w2i_i2w >>
+  simp[integer_wordTheory.INT_MIN_def, integer_wordTheory.INT_MAX_def,wordsTheory.INT_MIN_def,read_sequence] >>
+  mp_tac (Q.SPECL [`dimindex (:'a) - 1`, `trimmed (SOME (dimindex (:'a))) s bs`] signed_bound) >>
+  simp[trimmed_length] >> intLib.ARITH_TAC
+QED
+
+Theorem resize_signed:
+  integerFromBitSeq (resizeBitSeq (SOME (dimindex (:'a))) x) = w2i (i2w (integerFromBitSeq x) : 'a word)
+Proof
+  `?k. dimindex (:'a) = SUC k` by (Cases_on `dimindex (:'a)` >> fs[]) >>
+  metis_tac[resized_length,signed_width,resize_word]
+QED
+
+Theorem write_signed:
+  integerFromBitSeq (bitSeqFromInteger (SOME (dimindex (:'a))) i) = w2i (i2w i : 'a word)
+Proof
+  Cases_on `boolListFromInteger i` >>
+  simp[bitSeqFromInteger_def,resize_signed,read_sequence,trimmed_def,trim_signed] >>
+  metis_tac[signed_roundtrip]
+QED
+
+Theorem resize_cast:
+  (i2w (integerFromBitSeq (resizeBitSeq (SOME (dimindex (:'b)))
+      (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word))))) : 'b word) = sw2sw x
+Proof
+  simp[resize_word,write_signed,casts]
+QED
+
+Theorem drop_twice:
+  !xs. list$dropWhile p (list$dropWhile p xs) = list$dropWhile p xs
+Proof
+  Induct >> simp[] >> rw[] >> simp[]
+QED
+
+Theorem trimmed_again:
+  trimmed NONE s (trimmed l s bs) = trimmed l s bs
+Proof
+  simp[trimmed_def,drop_twice]
+QED
+
+Theorem trimmed_inside:
+  LENGTH xs <= n - 1 ==> trimmed (SOME n) s xs = trimmed NONE s xs
+Proof
+  simp[trimmed_def,listTheory.TAKE_LENGTH_TOO_LONG]
+QED
+
+Theorem trimmed_le:
+  m <= n ==> trimmed (SOME n) s (trimmed (SOME m) s bs) = trimmed (SOME m) s bs
+Proof
+  strip_tac >>
+  `LENGTH (trimmed (SOME m) s bs) <= n - 1` by
+    (mp_tac (Q.INST [`n` |-> `m`] trimmed_length) >> decide_tac) >>
+  simp[trimmed_inside,trimmed_again]
+QED
+
+(* Recover the entire cleaned constructor, including its length and prefix. *)
+Theorem write_read:
+  bitSeqFromInteger (SOME (SUC k)) (integerFromBitSeq (BitSeq (SOME (SUC k)) s bs)) =
+    cleanBitSeq (BitSeq (SOME (SUC k)) s bs)
+Proof
+  `LENGTH (trimmed (SOME (SUC k)) s bs) <= k` by
+    (mp_tac (Q.INST [`n` |-> `SUC k`] trimmed_length) >> simp[]) >>
+  simp[read_sequence,bitSeqFromInteger_def,list_roundtrip,trimmed_again,
+       resize_sequence,clean_sequence,listTheory.TAKE_LENGTH_TOO_LONG,trimmed_le] >>
+  simp[GSYM listTheory.SNOC_APPEND,trimmed_le]
+QED
+
+Theorem resize_clean:
+  cleanBitSeq (resizeBitSeq (SOME (SUC k)) x) = resizeBitSeq (SOME (SUC k)) x
+Proof
+  Cases_on `x` >> rename1 `BitSeq len s bs` >> Cases_on `len` >>
+  rw[resize_sequence,cut_fits] >> simp[clean_sequence,trimmed_le]
+QED
+
+Theorem represent_project:
+  bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (i2w (integerFromBitSeq x) : 'a word)) =
+    resizeBitSeq (SOME (dimindex (:'a))) x
+Proof
+  `?k. dimindex (:'a) = SUC k` by (Cases_on `dimindex (:'a)` >> fs[]) >>
+  metis_tac[resize_signed,resized_length,write_read,resize_clean]
+QED
+
+Theorem project_represent:
+  i2w (integerFromBitSeq (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word)))) = x
+Proof
+  simp[write_signed]
+QED
+
+Theorem exact_iff:
+  bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (i2w (integerFromBitSeq x) : 'a word)) = x <=>
+    cleanBitSeq x = x /\ ?s bs. x = BitSeq (SOME (dimindex (:'a))) s bs
+Proof
+  rewrite_tac[represent_project] >>
+  `?k. dimindex (:'a) = SUC k` by (Cases_on `dimindex (:'a)` >> fs[]) >>
+  eq_tac >- metis_tac[resized_length,resize_clean] >>
+  strip_tac >> fs[resize_sequence,clean_sequence]
+QED
+
+Theorem resize_unsigned_iff:
+  (i2w (integerFromBitSeq (resizeBitSeq (SOME (dimindex (:'b)))
+      (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word))))) : 'b word) = w2w x <=>
+    dimindex (:'b) <= dimindex (:'a) \/ ~word_msb x
+Proof
+  rewrite_tac[resize_cast,cast_agreement]
+QED
+
 val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
   signed_roundtrip, unbounded, write_zero, signed_division, narrow_field,
   left_sequence, logical_sequence, logical_difference, padded_list, bits_aux,
-  bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update]
+  bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update,
+  resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
+  project_represent, represent_project, exact_iff]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws

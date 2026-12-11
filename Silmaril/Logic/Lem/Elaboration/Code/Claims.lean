@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
-public import Silmaril.Logic.Lem.Sugar.Sets.Type
+public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
 /-! # Closing source claims over ordinary type parameters and universal binders -/
 

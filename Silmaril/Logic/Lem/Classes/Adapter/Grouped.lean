@@ -67,7 +67,15 @@ def proposeArgs (w : World) (ctx : Context) (ns : Namespace) (ps ls : List Strin
   for x in xs.reverse do
     let a := hints w ctx ns ps ls Γ fuel next x
     next := a.next
-    ex := Inference.Pattern.arrow a.type ex
+    -- An unrecognized operand (e.g. vector access) contributes only a
+    -- fresh variable. Recover its carrier without choosing a tuple key.
+    -- keyedApp still checks the complete operand, bounds and source key.
+    let dom := match a.type, a.equations with
+      | .var _, [] =>
+        ((Elaboration.Shape.headType w ns ps ls Γ fuel x.val).map
+          (Inference.Pattern.encode Inference.Pattern.rigid)).getD a.type
+      | _, _ => a.type
+    ex := Inference.Pattern.arrow dom ex
     eqs := a.equations ++ eqs
   let μ ← Inference.solve ((Inference.instantiate s 0, ex) :: eqs)
   guard ((List.range s.arity).all fun i => (μ i).vars.isEmpty)

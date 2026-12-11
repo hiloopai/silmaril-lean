@@ -1,0 +1,3 @@
+open import Num
+let narrow (x : int64) = int32FromInt64 x
+let widen (x : int32) = int64FromInt32 x

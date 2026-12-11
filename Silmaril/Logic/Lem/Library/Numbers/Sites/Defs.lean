@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Numbers.Thms
 public import Silmaril.Logic.Lem.Library.Numbers.Printers
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
 
 /-! # Checking numerical printer obligations without changing a frame -/
 
@@ -28,24 +29,24 @@ def Catalogue.withFloatHeads (C : Catalogue D) : Catalogue D :=
 
 namespace Sites
 
-/-- These are present as specifications but have no Isabelle meaning.
-Use metadata, with no key to look up or to call. -/
+/-- These specifications have no Isabelle implementation. The source
+names must still resolve to their original, type-only signatures. -/
 def unavailable : Surface.Target → Key → Option (Ty 0)
   | .isabelle, ["Num_extra", "naturalOfString"] => some (.arr Scalar.string Scalar.natural)
   | .isabelle, ["Num_extra", "integerDiv_t"] | .isabelle, ["Num_extra", "integerRem_t"]
   | .isabelle, ["Num_extra", "integerRem_f"] => some (binary Scalar.integer)
   | _, _ => none
 
-def missingSite (x : String) : Publication := {metadata := ["unavailable " ++ x]}
+def missingSite (x : String) (a : Ty 0) : Publication := Unavailable.specPub x none ⟨[], a⟩
 def warningSite (x : String) : Publication := {metadata := ["warning " ++ x]}
 
 inductive Records (C : Catalogue D) (w : Frame) (s : Scope) :
     Surface.DeclNode → Publication → Prop where
-  | missing {x ty sig a} : unavailable C.target (s.key x.val) = some a →
-      s.available x.val = true → SpecifiesIn s.visible ty sig → sig.scheme = ⟨0, a⟩ →
-      w.lookup (s.key x.val) = none → Records C w s (.spec x none ty) (missingSite x.val)
-  | warning {ts x msg} : selected C.target ts → (unavailable C.target (s.key x.val)).isSome →
-      (s.exports.symbols.sources.lookup (s.key ("unavailable " ++ x.val))).isSome →
+  | missing {x ty a} : unavailable C.target (s.key x.val) = some a →
+      s.available x.val = true → SpecifiesIn s.visible ty ⟨[], a⟩ →
+      w.lookup (s.key x.val) = none → Records C w s (.spec x none ty) (missingSite x.val a)
+  | warning {ts x msg a} : selected C.target ts → unavailable C.target (s.key x.val) = some a →
+      s.exports.unavailableAt (s.key x.val) = some ⟨[], a⟩ →
       w.lookup (s.key x.val) = none → Records C w s (.directive (.compileMessage ts ⟨x, []⟩ msg)) (warningSite x.val)
   | termPrinter {dst x xs rhs a rep} : selected C.target (.only [dst]) →
       C.printer (s.key x.val) = some (a, rep) → s.visible.Resolves [x.val] (s.key x.val) →
@@ -69,9 +70,7 @@ def rules : Rules where
 replacements to the shared directive checker. -/
 def proposal (s : Scope) (d : Surface.DeclNode) : Option Publication := do
   match d with
-  | .spec x .. =>
-    guard (unavailable C.target (s.key x.val)).isSome
-    return missingSite x.val
+  | .spec x .. => return missingSite x.val (← unavailable C.target (s.key x.val))
   | .directive (.compileMessage ts ⟨x, []⟩ _) =>
     guard (selected C.target ts && (unavailable C.target (s.key x.val)).isSome)
     return warningSite x.val
@@ -101,21 +100,19 @@ def install {r : Rules} (inc : (rules C).Included r) (w : World) (hr : w.rules =
     (signatureIn s.visible (1 + (span.stop.offset - span.start.offset)) ty).bind fun ⟨sig, hs⟩ =>
     match found : unavailable C.target (s.key x.val), fresh : w.lookup (s.key x.val) with
     | some a, none =>
-      letI := Adapter.sameScheme
-      if ok : s.available x.val = true ∧ sig.scheme = ⟨0, a⟩ ∧ p = missingSite x.val then
-        record C inc w hr s _ p (ok.2.2.symm ▸ .missing found ok.1 hs ok.2.1 fresh)
+      if ok : s.available x.val = true ∧ sig = ⟨[], a⟩ ∧ p = missingSite x.val a then
+        record C inc w hr s _ p (ok.2.2.symm ▸ .missing found ok.1 (ok.2.1 ▸ hs) fresh)
       else reject span "incorrect unavailable number specification"
     | _, _ => reject span "unexpected unavailable number operation"
   | ⟨span, .directive (.compileMessage ts ⟨x, []⟩ msg)⟩ =>
-    match fresh : w.lookup (s.key x.val) with
-    | none =>
-      if ok : selected C.target ts ∧ (unavailable C.target (s.key x.val)).isSome ∧
-          (s.exports.symbols.sources.lookup (s.key ("unavailable " ++ x.val))).isSome ∧
+    match found : unavailable C.target (s.key x.val), fresh : w.lookup (s.key x.val) with
+    | some a, none =>
+      if ok : selected C.target ts ∧ s.exports.unavailableAt (s.key x.val) = some ⟨[], a⟩ ∧
           p = warningSite x.val then
         record C inc w hr s ⟨span, .directive (.compileMessage ts ⟨x, []⟩ msg)⟩ p
-          (ok.2.2.2.symm ▸ .warning ok.1 ok.2.1 ok.2.2.1 fresh)
+          (ok.2.2.symm ▸ .warning ok.1 found ok.2.1 fresh)
       else reject span "unresolved number warning"
-    | _ => reject span "unexpected linked number operation"
+    | _, _ => reject span "unexpected linked number operation"
   | ⟨span, .directive (.termRep dst .function ⟨x, []⟩ xs rhs)⟩ =>
     match found : C.printer (s.key x.val), s.visible.resolve span [x.val] with
     | some (a, rep), .ok ⟨k, resolves⟩ =>
