@@ -50,6 +50,50 @@ examples. Signed widening gives 65410 (−126) and unsigned widening
 gives 130. Both narrowing operations give 2. This development uses
 the mathematical profile and a smaller policy than Standard.
 
+### Selecting widths in Standard
+
+Set `Standard.Profile.words?` to `some c` before calling
+`Standard.linkSources` or `Standard.linkFiles`. The default is
+`none`. Standard then requires a single declared width for machine
+operations. For a supplied positive interpretation `P`, use
+`let c ← P.select [7,8,16]` in the check monad. An invalid request
+returns an error before any attempt to link.
+`Configuration.release` selects all 312 widths using `dimindex`.
+
+* [`Profile.select_iff`](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Thms.lean)
+  checks that the list is nonempty, distinct, in the release and
+  admitted by `P`. `Configuration.lookup_iff` and `heads_nodup`
+  identify the exact protected names and rule out collisions.
+* [`Configuration.declared_iff`](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Standard.lean)
+  gives the exact language of the default width detector.
+  `automatic` recovers the first-width policy. `singleton_fixed`
+  equates the explicitly selected singleton with the corresponding
+  fixed interpretation.
+* `Configuration.carrier` proves that if the named sources link
+  successfully with `some c`, every `n` in `c.sizes` gives the
+  carrier `BitVec n` in the same final type table. Reserving a head
+  does not make its spelling available. Ordinary type, printer and
+  dictionary checks still apply. A cast uses the destination type's
+  dimension independently of a dictionary's numeric payload.
+
+[`Mixed.standard`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Standard/Thms.lean)
+proves that Standard links the three-width sources on both selections.
+It resolves all four client functions and recovers the exact signed
+and unsigned primitive functions for **every** type assignment from
+the two accepted jobs. This theorem needs no input job or lookup
+hypotheses. The client-body equality above uses `Clients.link`.
+Standard chooses its own HOL4 field index.
+
+The pinned replay also checks all 312 type declarations, instances
+and active representations **together**, with the primitive catalogue,
+the four original cast claims, twelve comparison claims and four client
+functions. It retains Bool and Basic_classes and narrows the Num and
+Machine_word imports. This is a link check. The
+[interpreter supply](../../../tests/lem/library/words/Logical.lean)
+is proved equal to the mathematical release model and has no foreign
+evaluator for finite cardinalities. The one-width clients below run
+on the executable profile. The native prover checks are independent.
+
 ## Numerical and bit equations
 
 * `Arithmetic.correct` gives unbounded arithmetic followed by conversion
@@ -273,7 +317,8 @@ With a checkout of Lem at the revision linked above, run
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
-  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 

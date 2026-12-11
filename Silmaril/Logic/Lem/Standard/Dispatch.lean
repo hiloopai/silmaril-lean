@@ -172,7 +172,7 @@ def libraryPrinter (xs : List Surface.Name) (rhs : Surface.TermRep) : Bool :=
 
 /-- A protected qualified head can only be introduced as its exact opaque
 type. The default model of an unallocated head is never a source import. -/
-def allowedType (size : Option Width) (owner : Key) (x : Surface.TypeDef) : Bool :=
+def allowedType (size : WordSelection) (owner : Key) (x : Surface.TypeDef) : Bool :=
   match (fixed ++ widthHeads size).find? (fun c => c.modulePath == owner && c.name == x.name.val) with
   | none => !(x.body matches .opaque) && !(owner == ["Machine_word"] && (declaredWidth? x.name.val).isSome)
   | some c => (x.body matches .opaque) && x.nameSection.isNone &&

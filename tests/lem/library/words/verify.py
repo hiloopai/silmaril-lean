@@ -138,14 +138,15 @@ end
 
 
 def lean(src, tmp):
-    """Use Num's checked predicate supply for the unused three-way comparison."""
+    """Install checked mathematical supplies for the link-only parts of the replay."""
     repo = HERE.parents[3]
     library = HERE.parent.relative_to(repo)
-    supply = library / "numbers" / "Logical.lean"
-    out = tmp / supply.with_suffix(".olean")
-    out.parent.mkdir(parents=True)
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
-    subprocess.run([*run, "-o", out, supply], cwd=repo, check=True)
+    for component in ("numbers", "words"):
+        supply = library / component / "Logical.lean"
+        out = tmp / supply.with_suffix(".olean")
+        out.parent.mkdir(parents=True)
+        subprocess.run([*run, "-o", out, supply], cwd=repo, check=True)
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
     subprocess.run([*run, "--run", library / "Word.lean", src], cwd=repo,
                    env=dict(os.environ, LEAN_PATH=search), check=True)
