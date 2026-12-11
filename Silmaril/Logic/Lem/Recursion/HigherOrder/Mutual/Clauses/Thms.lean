@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Defs
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Body
 import Silmaril.Proofs.Logic.Lem.Recursion.HigherOrder.Mutual.Clauses.Equations
 
 /-! # First-match source equations and the three closed target interpretations -/
