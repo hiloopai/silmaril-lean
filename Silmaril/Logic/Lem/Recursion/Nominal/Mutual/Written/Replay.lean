@@ -54,6 +54,8 @@ private def rejected (t : Surface.Target) (lib text : String) : Bool :=
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   let lib := Library.Lists.Mapping.Tests.source
   (run t lib decls true).toOption == some [[false,true], [false,true,true]] &&
+    (run t lib (decls.replace "Tip b -> [b]" "Tip b -> (match b with true -> [false] | _ -> [true] end)") true).toOption
+      == some [[true,false], [false,true,true]] &&
     rejected t lib (decls.replace "(k, fill b x)" "(b, fill b x)") &&
     rejected t lib (decls.replace "walk x)" "walk t)") &&
     rejected t (lib.replace "count_map f l 0" "[]") decls

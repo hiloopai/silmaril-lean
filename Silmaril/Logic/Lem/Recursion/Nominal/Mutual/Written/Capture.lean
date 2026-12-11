@@ -23,11 +23,11 @@ variable {x : Layout P t s d} {q : Elaboration.Frame} {b : x.Terms q.frag}
 def forms (u : Capture x q b) : Forms [] := by
   cases u with | read w v b m law c => exact v.forms s.visible
 
-def trees (u : Capture x q b) : Trees x.rows q.lookup u.forms :=
-  by cases u with | read w v b m law c => exact c.trees
+def trees (u : Capture x q b) : Trees x.rows q.lookup u.forms := by
+  cases u with | read w v b m law c => exact c.trees
 
-noncomputable def meaning (u : Capture x q b) (δ : TyEnv 0) : Handler u.forms (@Site.Value [] q.types δ) :=
-  by cases u with | read w v b m law c => exact v.meaning s.visible δ
+noncomputable def meaning (u : Capture x q b) (δ : TyEnv 0) : Handler u.forms (@Site.Value [] q.types δ) := by
+  cases u with | read w v b m law c => exact v.meaning s.visible δ
 
 variable (u : Capture x q b) (h : x.family.G.Realizes q.types) (δ : TyEnv 0)
   (f : x.family.Table (I := q.types) δ) (i : x.family.Id) (c : x.family.G.Tag i)

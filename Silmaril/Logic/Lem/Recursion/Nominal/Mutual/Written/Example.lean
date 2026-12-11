@@ -23,4 +23,32 @@ No map, library axioms or assumption about a returned value. -/
 theorem equations : Nonempty (Solution (visit isa) (Mutual.Example.prepared isa).groups) :=
   linked (visit isa) (.adapter _)
 
+namespace InlineTest
+
+def inputs := lem_files% [
+  "flags.lem" => "let inline yes = true let inline no = false",
+  "code.lem" => "open import Flags
+type tree = Tip of bool | Fork of tree
+let rec walk (t:tree) : bool = match t with
+| Tip b -> if b then Flags.no else yes
+| Fork x -> walk x
+end",
+  "client.lem" => "open import Code
+let observations = [walk (Tip true); walk (Fork (Tip false))]"]
+
+def p := (Shallow.success (Standard.prepare .hol inputs.val) (by lem_rfl)).val
+def choose (k : Elaboration.Key) := k == ["Code","walk"]
+def checked := inputs.link _ _ (adapterFor p choose).hooks (by lem_rfl)
+def site := (site? checked.development ["Code","walk"]).get (by lem_rfl)
+theorem valid : Nonempty (Solution site p.groups) := linkedAt site (.adapterFor p choose) rfl
+
+private def expanded? (b : Bool) :=
+  let w := checked.development.world
+  let e : Surface.ExprNode := .ident ⟨⟨default,"yes"⟩, []⟩
+  (Expanded.propose .hol w site.scope.visible [] ⟨[], Fin.elim0, e, .bool⟩ (.bool b)).isSome
+
+example : expanded? true = true := by lem_rfl
+example : expanded? false = false := by lem_rfl
+
+end InlineTest
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Example
