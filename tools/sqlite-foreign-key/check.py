@@ -290,8 +290,62 @@ def nested(default):
             ])
 
 
+def outer(default):
+    endings = [
+        ["INSERT INTO p VALUES(2,1)", "RELEASE root"],
+        ["ROLLBACK TO ROOT", "RELEASE b", "RELEASE root"],
+        ["ROLLBACK"],
+    ]
+    for force, ending in product(range(2), endings):
+        with database(default) as db:
+            yield two_keys(db, "NO ACTION", False, True, [
+                "INSERT INTO p VALUES(1,2)", "SAVEPOINT root",
+                f"PRAGMA defer_foreign_keys={force}", "INSERT INTO c VALUES(2,1)",
+                "SAVEPOINT Root", "INSERT INTO c VALUES(1,2)", "RELEASE ROOT",
+                "SAVEPOINT b", "INSERT INTO p VALUES(8,9)", "RELEASE root",
+                "ROLLBACK TO b", "RELEASE root",
+            ] + ending + ["BEGIN", "ROLLBACK TO b", "RELEASE root", "COMMIT"])
+    with database(default) as db:
+        yield two_keys(db, "CASCADE", False, True, [
+            "INSERT INTO p VALUES(1,1)", "INSERT INTO c VALUES(1,1)", "BEGIN",
+            "SAVEPOINT a", "UPDATE p SET a=1,b=2 WHERE rowid=1", "COMMIT", "ROLLBACK",
+        ])
+
+
 def boundaries(default):
     """SQLite-only controls outside the vector grids."""
+    with database(default) as db:
+        # A storage-capacity failure during a write can lose the transaction.
+        # Constrain only this in-memory database, without exhausting host space.
+        db.execute("CREATE TABLE t(x)")
+        pages = value(db, "PRAGMA page_count")
+        assert value(db, f"PRAGMA max_page_count={pages}") == pages
+        db.execute("SAVEPOINT root")
+        db.execute("INSERT INTO t VALUES(1)")
+        try:
+            db.execute("INSERT INTO t VALUES(zeroblob(131072))")
+        except sqlite3.OperationalError as err:
+            assert err.sqlite_errorname == "SQLITE_FULL"
+        else:
+            raise AssertionError("expected a page limit failure")
+        assert not db.in_transaction and value(db, "SELECT count(*) FROM t") == 0
+
+    with database(default) as db:
+        # Full rollback restores even a dirty origin. RELEASE need not detect it.
+        db.execute("CREATE TABLE p(k INTEGER PRIMARY KEY)")
+        db.execute("CREATE TABLE c(k REFERENCES p)")
+        db.execute("PRAGMA foreign_keys=OFF")
+        db.execute("INSERT INTO c VALUES(1)")
+        db.execute("PRAGMA foreign_keys=ON")
+        assert value(db, "PRAGMA foreign_keys") == 1
+        db.execute("SAVEPOINT root")
+        db.execute("INSERT INTO p VALUES(1)")
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        db.execute("ROLLBACK")
+        db.execute("SAVEPOINT root")
+        db.execute("RELEASE root")
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == [("c", 1, "p", 0)]
+
     with database(default) as db:
         # These successful operations are outside Savepoint.step's profile.
         db.execute("SAVEPOINT a")
@@ -400,11 +454,11 @@ def main():
     vectors = json.loads(Path(sys.argv[1]).read_text())
     default = int(sys.argv[2])
     vectors.update(json.loads(Path(sys.argv[3]).read_text()))
-    for cases in (names, indices, scalars, actions, edits, generated, composite, nested):
+    for cases in (names, indices, scalars, actions, edits, generated, composite, nested, outer):
         key = cases.__name__
         expected = vectors[key]
         for i, (lean, sqlite) in enumerate(zip(expected, cases(default), strict=True)):
-            if cases in (generated, composite, nested):
+            if cases in (generated, composite, nested, outer):
                 for step, (left, right) in enumerate(zip(lean, sqlite, strict=True)):
                     assert left == right, (key, i, step, left, right)
             else:
