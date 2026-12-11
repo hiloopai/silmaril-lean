@@ -661,6 +661,12 @@ The usual instance search decomposes a pair goal using the preceding
 A standalone mathematical fragment without this class gets the plain
 result constraint. It does not represent the full library environment.
 
+Flat and structured function parameters use the same image constraints.
+For example, in `let seconds (_,r) = { y | forall ((x,y) IN r) | true }`,
+the wildcard, `x` and `y` have independent types. Only the type of `y`
+requires `SetType`. The [regression](../../../Silmaril/Logic/Lem/Classes/Adapter/RestrictionTests.lean)
+checks this scheme on both targets without an explicit class method in the body.
+
 Both membership tests and the projected pair in the filter require the same
 `Basic_classes.SetType` parameter. Its only method is inactive in
 both selections, leaving a Boolean dictionary slot. For arbitrary

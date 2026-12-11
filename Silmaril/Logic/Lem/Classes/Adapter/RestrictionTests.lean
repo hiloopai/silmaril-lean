@@ -194,4 +194,25 @@ example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (Standard.linkFiles t forward.val (some q)).toOption.isNone := by
   rcases ok with rfl | rfl <;> refine ⟨?_, ?_, ?_⟩ <;> lem_rfl
 
+-- The anonymous image result is the only constrained occurrence.
+-- The wildcard forces the structured route and keeps its independent type.
+private def withWildcard := lem_files% ["basic_classes.lem" =>
+  "class (SetType 'a) val {ocaml} compareItem : 'a -> 'a -> bool end
+   let seconds (_,r) = { y | forall ((x,y) IN r) | true }"]
+
+private def inspectWildcard {t : Surface.Target} {inputs} (p : Standard.Prepared t)
+    (linked : Elaboration.DevelopmentWith p.rules p.types inputs) : Bool :=
+  let notes := p.classes.readNotes (w := linked.world) linked.files.extension.rules_eq
+  let k := ["Basic_classes","seconds"]
+  let q := (inventory notes (publicNames linked.exports)).context.qualified.lookup k
+  let rel := Sugar.Sets.ty (.prod (.param (1 : Fin 3)) (.param 2))
+  q.any fun v =>
+    decide (v.plain = ⟨3, .arr (.prod (.param 0) rel) (Sugar.Sets.ty (.param 2))⟩) &&
+      v.needs.map (fun r => (r.cls.path, r.param.val)) == [(["Basic_classes","SetType"], 2)]
+
+example (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
+    (q : (D : Core.TypeModel) → Standard.Predicates D) :
+    ((Standard.linkFiles t withWildcard.val (some q)).map fun b => inspectWildcard b.1 b.2) = .ok true := by
+  rcases ok with rfl | rfl <;> lem_rfl
+
 end Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests
