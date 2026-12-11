@@ -89,11 +89,27 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
 /-- Strict joint checking under independently chosen policies. Final
 instance replay remains a separate, per-definition check. -/
 structure Strict (manual : Bool) : Prop extends SelectionChecks h i manual where
+  instances : h.finalInventory.context.factories = i.finalInventory.context.factories
   coverage : ∀ p ∈ declarations h.source.inputs, Accounted h i p
+
+attribute [local instance] Private.profileEq
 
 def checkStrict (manual := true) : Check (PLift (Strict h i manual)) :=
   let result := checkSelections h i manual fun _ => checkAll (checkAccounted h i) (declarations h.source.inputs)
-  result.map fun x => ⟨⟨x.property, x.val.down⟩⟩
+  result.bind fun x =>
+    if tables : h.finalInventory.context.factories = i.finalInventory.context.factories then
+      .ok ⟨⟨x.property, tables, x.val.down⟩⟩
+    else reject default "different ordered instance declarations in the two selections"
+
+/-- A client can recover witnesses for the very RHS at this occurrence.
+Use `inputs_eq` to obtain the Isabelle layout as well. -/
+theorem Strict.excluded {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l ts b}
+    (ok : Strict h i manual) (src : (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations h.source.inputs)
+    (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
+    ∃ n rhs, bindingRhs b = some (n, rhs) ∧
+      (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
+        (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs))) := by
+  simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
 
 end Spine
 end Silmaril.Logic.Lem.CrossTarget

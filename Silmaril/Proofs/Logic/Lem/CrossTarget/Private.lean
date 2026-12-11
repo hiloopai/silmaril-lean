@@ -16,7 +16,7 @@ private theorem code_sites {w v js} (c : Code w js v) {a : Anchor} (mem : a ∈ 
     exact ⟨.tail _ m, e⟩
   | defn sig body _ fresh _ ih =>
     obtain ⟨m, ⟨e⟩, endSite⟩ := ih mem
-    exact ⟨.tail _ m, ⟨.comp (.add _ _ sig.scheme body.term fresh.1) e⟩, endSite⟩
+    exact ⟨.tail _ m, ⟨.comp (.add _ _ sig.scheme body.term fresh.1 _) e⟩, endSite⟩
   | install i _ rest ih =>
     rcases List.mem_cons.mp mem with rfl | mem
     · exact ⟨.head _, ⟨i.extension⟩, ⟨rest.extension⟩⟩

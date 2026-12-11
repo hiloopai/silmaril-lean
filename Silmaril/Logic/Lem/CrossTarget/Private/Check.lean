@@ -77,16 +77,27 @@ def check (d : Spine t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) (fu
     else reject l "private alternative requires the preceding and final symbol at the declared type"
   else reject l "ambiguous location or missing preceding local val"
 
+/-- Compare the ordered canonical factories, including default status and
+prerequisites. Equality of their bodies requires a separate check. -/
+@[instance_reducible] def profileEq : DecidableEq Classes.Profile
+  | ⟨c, q, f⟩, ⟨a, p, g⟩ => decidable_of_iff (c = a ∧ q = p ∧ f = g) (by simp)
+
+attribute [local instance] profileEq
+
+def Body.instances {d : Spine t ss} {k l rhs} (a : Body d k l rhs) :=
+  (visible d a.anchor.world a.bodyRules a.scope.visible).context.factories
+
 abbrev Pair (h : Spine .hol ss) (i : Spine .isabelle ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) :=
   {p : Body h k l rhs × Body i k l rhs // p.1.spec.qualified = p.2.spec.qualified ∧
-    sameScope p.1.scope.visible p.2.scope.visible}
+    sameScope p.1.scope.visible p.2.scope.visible ∧ p.1.instances = p.2.instances}
 
 def checkPair (h : Spine .hol ss) (i : Spine .isabelle ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr) :
     Check (Pair h i k l rhs) := do
   let a ← (check h k l rhs).mapError fun e => {e with message := "HOL4: " ++ e.message}
   let b ← (check i k l rhs).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
-  if eq : a.spec.qualified = b.spec.qualified ∧ sameScope a.scope.visible b.scope.visible then
+  if eq : a.spec.qualified = b.spec.qualified ∧ sameScope a.scope.visible b.scope.visible ∧
+      a.instances = b.instances then
     return ⟨(a, b), eq⟩
-  else reject l "different private signatures or lexical scopes"
+  else reject l "different private signatures, lexical scopes or instance tables"
 
 end Silmaril.Logic.Lem.CrossTarget.Private
