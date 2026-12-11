@@ -546,6 +546,11 @@ lemma unary_sequence:
     bitSeqFromInteger l (f (integerFromBitSeq (BitSeq l s xs)))"
   by (simp add: bitSeqArithUnaryOp_def)
 
+lemma power_sequence:
+  "bitSeqPow (BitSeq l s xs) n =
+    bitSeqFromInteger l (integerFromBitSeq (BitSeq l s xs) ^ n)"
+  by (simp add: bitSeqPow_def unary_sequence)
+
 lemma binary_sequence:
   "bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys) =
     bitSeqFromInteger (if l = None \<or> r = None then None else Some (max (the l) (the r)))
@@ -650,7 +655,7 @@ ML \<open>
     bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update
     resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
     project_represent represent_project exact_iff
-    unary_sequence binary_sequence binary_signed binary_unbounded division_difference
+    unary_sequence power_sequence binary_sequence binary_signed binary_unbounded division_difference
     integer_operators binary_projection division_machine_iff division_machine_zero
     paired_bits bitwise_sequence bitwise_operators}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws

@@ -24,13 +24,15 @@ structure Readback = struct
       theory :: x :: xs => [theory, Long_Name.implode (x :: xs)]
     | _ => error "unqualified name")
 
-  fun expr (Const ("HOL.True", Type ("HOL.bool", []))) = ["true"]
-    | expr (Const ("HOL.False", Type ("HOL.bool", []))) = ["false"]
-    | expr (Const (name, a)) = "const" :: qualified name @ typ a
-    | expr (Abs (_, a, b)) = "abs" :: typ a @ expr b
-    | expr (Bound i) = ["bound", string_of_int i]
-    | expr (f $ x) = "app" :: expr f @ expr x
-    | expr _ = error "free or schematic variable"
+  fun exprWith typ (Const ("HOL.True", Type ("HOL.bool", []))) = ["true"]
+    | exprWith typ (Const ("HOL.False", Type ("HOL.bool", []))) = ["false"]
+    | exprWith typ (Const (name, a)) = "const" :: qualified name @ typ a
+    | exprWith typ (Abs (_, a, b)) = "abs" :: typ a @ exprWith typ b
+    | exprWith typ (Bound i) = ["bound", string_of_int i]
+    | exprWith typ (f $ x) = "app" :: exprWith typ f @ exprWith typ x
+    | exprWith typ _ = error "free or schematic variable"
+
+  val expr = exprWith typ
 
   fun proposition th =
     if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso

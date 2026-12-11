@@ -489,10 +489,13 @@ original scoped policy at every listed name.
 
 Relative to the baseline, both profiles gained display 41 for HOL4
 and 7 for Isabelle.
-[Display 43](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18)
-still lacks the required `Map` owner under its standalone filename.
-A separate replay under `map.lem` linked the type and retained its
-printer. It is excluded from the counts.
+Under its standalone filename, [display 43][display43] declares
+`Display43.map`. Both profiles still reject this unknown opaque type.
+The [explicit client interpretation](lem-shallow.md#supplying-an-opaque-type)
+links the unchanged display on both targets. Only the supplemental
+checkpoint reports this result.
+
+[display43]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L731-L735
 
 ## Measured baseline
 

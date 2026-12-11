@@ -58,7 +58,7 @@ theorem fold_make (i : H.Index) (c : G.Tag i) (xs : Curried.Args δ (G.args ν i
   refine congrArg (b i c) (funext fun j => ?_)
   rw [fold_field h, show h.fieldEquiv ν δ _ (ts j) = xs j from Equiv.apply_symm_apply ..]
 
-private theorem congr_map {f g : (i : H.Index) → Val δ (H.self ν i) → R i}
+theorem congr_map {f g : (i : H.Index) → Val δ (H.self ν i) → R i}
     (s : Field H) (x : Val δ (s.type ν))
     (same : Field.All ν δ (fun i v => f i v = g i v) s x) :
     Field.mapChildren ν δ f s x = Field.mapChildren ν δ g s x := by

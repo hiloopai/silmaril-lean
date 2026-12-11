@@ -137,12 +137,15 @@ probes observe the results. In addition to the six probes above, test 6
 applied to a function incrementing each argument returns `Just 14`
 from 3. Two other inputs reach `Nothing` at different actions.
 
-The base uses the mathematical Standard profile, release word widths,
+The base uses the [shared library supplements][supplies]. They provide
+the mathematical Standard profile, release word widths,
 guarded `unfoldr` with an empty list off the termination domain, and an
 explicit empty-list interpretation of HOL4's arbitrary ordered-list
 function. No sorting or enumeration law follows from that choice.
-`replay_eq` identifies the stored interpreter supplies with those
-mathematical interpretations. The test does not execute them, discharge
+The driver checks that the dependency list enables exactly the required
+supplements. Given enabled word widths, `replay_eq` identifies the
+stored supplies with these mathematical interpretations. The test
+does not execute the noncomputable operations, discharge
 the imported claims, or claim that every external site has a source body.
 Test 5 is the only reason for specifying the additional completion of
 an unmatched do pattern. Strict linking reports the location of that
@@ -171,6 +174,14 @@ dependency list and separate results for the following checks.
   or operator is supplied by the test. The reserved Boolean conjunction
   in test 61 constrains both empty domains through its installed type.
   The original arguments and operator are still checked.
+* `expsSubset` repeats the 46 scheme and 15 value checks with every
+  declaration of `exps` except [test 67a][justlet] and [test 81][emptyformal].
+  The 87 jobs retain the earlier declarations and all their effects on
+  scope. The `Just` let pattern matches the particular constructor
+  supplied to it. The function pattern in test 81 accepts only pairs
+  whose second component is an empty list. Neither pattern covers its
+  whole input type. The driver records both omissions by name and
+  reports the untouched file independently in `wholeRoots`.
 * `lists` observes 15 `exps` exports. The two numeric cons chains
   both yield `[1,2,3,4,5]`. All nine list comprehensions preserve order
   and multiplicity, including the empty results for nonmatching list
@@ -275,7 +286,18 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   type under every substitution. The hint pass instantiates a fresh
   selector type at each occurrence. The fields of one pattern constrain
   the same record. Aliases inside a field type keep their declaration-time
-  meaning. The pattern resolver and child checker still check each use.
+  meaning. When record hints are available, the pass also visits
+  explicit matches. Each arm starts with the enclosing names and adds
+  the bindings of its own pattern. All arms constrain the same
+  scrutinee and result. Only the accumulated constraints cross arms.
+  The pattern resolver and child checker still check each use.
+  A [three-file regression](../../../Silmaril/Logic/Lem/Standard/LocalMatch/RecordTests.lean)
+  uses the unsigned [PPC register read](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L102-L112)
+  with small local types and a one-cell map. On both targets, kernel
+  conversion checks the exported arrow, saved body, three obligations,
+  and strict rejection for missing coverage. The test opts into
+  [partial matches](lem-patterns.md) and runs the client on matching
+  inputs. The covered variant also links under the strict policy.
   [`Expr.quant_field_iff`][finite] proves that, for
   either quantifier and any domain, a restriction on one field tests
   the payload pattern against the getter. Other fields impose no
@@ -716,3 +738,6 @@ or acceptance by every [external backend][targets].
 [keyproof]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean
 [whole]: ../../../tests/lem/sugar/Whole.lean
 [compiler]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[supplies]: ../../../tests/lem/standard/Supplements.lean
+[justlet]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L53
+[emptyformal]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L114

@@ -2,14 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Sugar.Standard.Defs
 meta import Silmaril.Logic.Lem.Sugar.Standard.Defs
-import tests.lem.standard.Logical
-meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
-meta import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
-import tests.lem.library.words.Logical
-meta import tests.lem.library.words.Logical
-import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
-meta import Silmaril.Logic.Lem.Library.Collections.Ordered.Defs
+import tests.lem.standard.Supplements
+meta import tests.lem.standard.Supplements
 import Silmaril.Logic.Lem.Shallow.Defs
 meta import Silmaril.Logic.Lem.Shallow.Defs
 import Lean.Data.Json
@@ -23,17 +17,7 @@ the Maybe probes and list-based queries. The other probes resolve exports.
 open Silmaril.Logic.Lem Core Elaboration Library.Lists
 open Lean (Json toJson)
 
-private def outside : Unfoldr.Outside := fun _ _ _ _ => []
-
--- Store the guarded recurrence. No runtime implementation of this
--- operation is linked, so forcing the classical result would fail.
-@[extern "lem_test_no_unfoldr_evaluator"]
-private def atSeed (prior : List TypeCtor) (T : TypeModel)
-    (δ : TyEnv 2) (f : Recursion.Unfold.State δ → @Val 2 T δ Recursion.Unfold.output)
-    (x : Recursion.Unfold.State δ) : List (Recursion.Unfold.Item δ) :=
-  Unfoldr.table outside prior T δ f x
-
-private def supplied : Unfoldr.Supply outside := ⟨atSeed, rfl⟩
+open Tests.Supplements (outside arb guarded)
 
 -- Opt in to a total case model at every carrier. This value has no
 -- source name. The strict check must still refuse test5.
@@ -175,6 +159,24 @@ private def crossProducts {r D fs} (d : DevelopmentWith r D fs) : Check Json := 
     reject default "wrong Pats3 quantifier results"
   return Json.mkObj [("test54", toJson left), ("test55", toJson right)]
 
+-- Keep the full declaration order and scope except for two refutable
+-- patterns outside the collection section. Record both omissions.
+private def expsSubset {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith r D fs)
+    (f : Surface.File) : Check Json := do
+  let omitted := ["test67a", "test81"]
+  let name := fun (d : Surface.Decl) =>
+    match d.val with
+    | .value (.plain _ binding) => (bindingRhs binding).map (·.1.val)
+    | _ => none
+  let (removed, kept) := f.decls.partition fun d => (name d).any (omitted.contains ·)
+  unless removed.filterMap name == omitted do reject default "unexpected Exps declarations"
+  (linkAfter h base [{f with decls := kept}]).bind fun d => do
+    verify d "Exps" exps
+    let _ ← lists d
+    let jobs := d.files.jobs.length - base.files.jobs.length
+    unless jobs == 87 do reject default "unexpected Exps subset job count"
+    return Json.mkObj [("omitted", toJson omitted), ("jobs", toJson jobs)]
+
 private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith r D fs)
     (more : List Surface.File) : Check Json := do
   let mut outcomes := []
@@ -206,6 +208,7 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
     let got ← checked owner spans "" keys
     if owner == "Exps" then values := got
     if owner == "Pats3" then products := got
+  let larger ← expsSubset h base (← fileOf "Exps")
   let unsigned := fun owner spans keys =>
     match checked owner spans "" keys with
     | .ok _ => "same schemes"
@@ -225,7 +228,8 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
   (linkAfter h base [focus spec spans]).bind fun d => verify d "Holtest" names
   let test11 := Json.mkObj [("original", toJson (unsigned "Holtest" spans names)), ("withNat", toJson "bool")]
   let labels := fun (keys : List (String × Scheme)) => toJson (keys.map Prod.fst)
-  return Json.mkObj [("wholeRoots", Json.mkObj outcomes), ("lists", values), ("crossProducts", products),
+  return Json.mkObj [("wholeRoots", Json.mkObj outcomes), ("expsSubset", larger),
+    ("lists", values), ("crossProducts", products),
     ("slices", Json.mkObj (slices.map fun (owner, _, keys) => (owner, labels keys))),
     ("withoutSignatures", Json.mkObj errors), ("Holtest.test11", test11),
     ("addedSignatures", Json.mkObj (signed.map fun (owner, _, _, keys) => (owner, labels keys)))]
@@ -260,34 +264,29 @@ private def prepared {t : Surface.Target} (p : Standard.Prepared t) {r : Rules}
   inspect strict cases src probe fs more
 
 private def checkWith (t : Surface.Target) (profile : Standard.Profile t)
-    (words : Library.Word.Configuration) (table : Unfoldr.Supply outside)
-    (src : Surface.File) (fs more : List Surface.File) : Check Json :=
+    (table : Unfoldr.Supply outside) (src : Surface.File) (fs more : List Surface.File) : Check Json :=
   (Surface.parseFileNamed "samples.lem" client).bind fun probe =>
-  let prof := {profile with words? := some words}
-  (Standard.prepare t (fs ++ [src, probe] ++ more) (profile := prof)).bind fun p =>
+  (Standard.prepare t (fs ++ [src, probe] ++ more) (profile := profile)).bind fun p =>
+  -- The host must run at the enlarged primitive basis. Use the
+  -- supplements' adapters and inclusions before specializing the hooks.
   match t, p with
   | .hol, p =>
     let u := Unfoldr.adapterWith table .hol p.groups
-    let arb : Library.Collections.Ordered.Arbitrary := fun _ _ _ => []
-    let a := Library.Collections.Ordered.adapter p arb
-    let inc : Component p.rules (Library.Collections.Ordered.policy p arb) p.types :=
-      Component.right (b := p.rules) (a := Library.Collections.rules (Library.Collections.Ordered.supply p arb) .hol) rfl
-    let route := inc.trans (Component.right (b := Library.Collections.Ordered.policy p arb)
-      (a := Unfoldr.rules .hol) rfl)
-    prepared p (u.combine a rfl) route src probe fs more
+    let inc := (Indreln.Source.Comparison.Setup.overOrdered p arb u rfl).incl
+    prepared p (u.combine (Library.Collections.Ordered.adapter p arb) rfl) inc src probe fs more
   | t, p =>
     let u := Unfoldr.adapterWith table t p.groups
-    prepared p (u.combine p.adapter rfl)
-      (Component.right (b := p.rules) (a := Unfoldr.rules t) rfl) src probe fs more
+    prepared p (u.combine p.adapter rfl) (Indreln.Source.Comparison.Setup.combined p u rfl).incl
+      src probe fs more
 
-private def replay (t : Surface.Target) :=
-  checkWith t (Tests.Standard.mathematical t) Tests.Words.release supplied
+private def replay (t : Surface.Target) (paths : List String) :=
+  checkWith t (Tests.Supplements.profile t paths) guarded
 
-private theorem replay_eq (t : Surface.Target) :
-    replay t = checkWith t (Standard.mathematical t) Library.Word.Configuration.release
+private theorem replay_eq (t : Surface.Target) (paths : List String)
+    (widths : (Tests.Supplements.extras t paths).contains "widths" = true) :
+    replay t paths = checkWith t {Standard.mathematical t with words? := some Library.Word.Configuration.release}
       ⟨Unfoldr.table outside, rfl⟩ := by
-  unfold replay
-  rw [Tests.Standard.mathematical_eq, Tests.Words.release_eq]
+  simp only [replay, Tests.Supplements.profile_eq, Tests.Supplements.options, widths, ↓reduceIte]
   rfl
 
 public def main (args : List String) : IO Unit := do
@@ -302,5 +301,8 @@ public def main (args : List String) : IO Unit := do
     ["exps", "sets", "holtest", "pats3", "typing_problems", "warn"].map ("tests/backends/" ++ · ++ ".lem")
   let xx ← extras.mapM read
   let more ← IO.ofExcept ((parseSources xx).mapError toString)
-  let report ← IO.ofExcept ((replay (if which == "hol" then .hol else .isabelle) src fs more).mapError toString)
+  let t : Surface.Target := if which == "hol" then .hol else .isabelle
+  let required := ["unfoldr", "widths"] ++ if t == .hol then ["orderedARB"] else []
+  unless Tests.Supplements.extras t deps == required do throw (IO.userError "unexpected library supplements")
+  let report ← IO.ofExcept ((replay t deps src fs more).mapError toString)
   IO.println report.compress

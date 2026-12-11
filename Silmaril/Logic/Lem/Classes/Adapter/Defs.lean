@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Claims
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
-public import Silmaril.Logic.Lem.Classes.Adapter.Keys
+public import Silmaril.Logic.Lem.Classes.Adapter.Reference
 public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
@@ -11,10 +11,11 @@ public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 namespace Silmaril.Logic.Lem.Classes.Adapter
 open Elaboration (Frame World Rules Namespace Scope Publication Extension NoteMap Component reject)
 
-/-- Replay the typed component log in declaration order. Visibility
-restricts factory search without changing the order of the remaining entries. -/
-def inventory (notes : List Note) (ns : Namespace) : Inventory :=
-  (notes.foldr (fun n info => info.add n) ({} : Inventory)).visible ns
+/-- Replay the preceding component history. Lem restricts source module
+names per file, but carries all earlier instances into each checking job.
+The namespace argument keeps the same interface as lexical clients. -/
+def inventory (notes : List Note) (_ns : Namespace) : Inventory :=
+  notes.foldr (fun n info => info.add n) ({} : Inventory)
 
 /-- Recheck a qualified installation job with updated choices. Pass the
 inventory visible at the intended cutoff and the original job scope.
@@ -64,6 +65,11 @@ inductive ApplicationRule :
       KeyedApplication w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ
         (Inputs w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ) δ (.app f x) key t cs →
       ApplicationRule w.frame ns ps ls Γ (.app f x) a t cs
+  | reference {policy : Rules} (w : World) (hr : w.rules = some policy) (m : NoteMap Note policy.Note)
+      {ns ps ls Γ δ f x b}
+      (ref : KeyedReference w (inventory ((w.notesFor hr).filterMap m.get?) ns).context ns ps ls Γ δ f x b)
+      (head : Core.Term w.frag Γ (.arr (ref.scheme.body.subst ref.args) b)) :
+      ApplicationRule w.frame ns ps ls Γ (.app f x) b (ref.apply head) [⟨ls, Γ, f.val, _, head⟩]
 
 /-- Preserve the definition note used by qualification clients. The
 extra note carries grouping only when the source justifies it. -/
@@ -131,6 +137,8 @@ def expressionKeys {t policy D} (inc : Component (rules t) policy D) (fuel : Nat
     | ⟨span, .app f x⟩ =>
       keyedApp ctx go (inputReader ctx fuel) δ fuel hr f x
         (fun _ _ _ _ h => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.mk w hr inc.notes h)) hint <|>
+      referenceApp ctx go δ fuel hr f x
+        (fun _ ref head => inc.rules.2.2.2 _ _ _ _ _ _ _ _ _ (.reference w hr inc.notes ref head)) <|>
       ordinary ⟨span, .app f x⟩
     | t => ordinary t
 

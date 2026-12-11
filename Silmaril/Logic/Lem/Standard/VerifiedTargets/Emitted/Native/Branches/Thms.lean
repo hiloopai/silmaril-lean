@@ -61,6 +61,25 @@ theorem hol4_equations_iff {primitive base bs I} (T : @Model D (fragment A))
 end Ground
 end
 
+/-- One interpretation, also for overlapping batches. Compatibility
+includes collisions *within* each table (take i = j). -/
+theorem HOL4Batch.realize {ι : Type} (b : ι → HOL4Batch D B S)
+    (ok : ∀ i j, (b i).Compatible (b j)) (sep : B.Separated) :
+    ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K :=
+  HOL4Batch.Proofs.realize b ok sep
+
+/-- A visible scheme uses all its parameters. Matching its qualified
+name and result type therefore fixes the full HOL4 instance. -/
+theorem HOL4Batch.compatible_of_aligned {a c : HOL4Batch D B S} {K : HOL4.KernelModel O}
+    (h : @HOL4.FromLem.Standard _ D B K.families) (ha : a.Aligned K) (hc : c.Aligned K) :
+    a.Compatible c :=
+  HOL4Batch.Proofs.compatible h ha hc
+
+theorem HOL4Batch.realizable_iff {ι : Type} (b : ι → HOL4Batch D B S) (sep : B.Separated) :
+    (∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧ ∀ i, (b i).Aligned K) ↔
+      ∀ i j, (b i).Compatible (b j) :=
+  ⟨fun ⟨_, h, a⟩ i j => compatible_of_aligned h (a i) (a j), fun ok => realize b ok sep⟩
+
 namespace Ground
 variable {α : Type} {A : α → Ty 0} {I : ImportsTable (fragment A)}
   (M : @Model D (fragment A)) (g : Globals B (fragment A) S 0) {prim}
@@ -73,8 +92,10 @@ theorem realize (sep : B.Separated) (names : Named g I prim)
     (known : ∀ N : HOL4.Model S, @HOL4.FromLem.Standard _ D B N.families →
       ∀ r ∈ prim, Globals.AgreesAt g M N Fin.elim0 r) :
     ∃ K : HOL4.KernelModel O, @HOL4.FromLem.Standard _ D B K.families ∧
-      ∀ r ∈ I.instances, Globals.AgreesAt g M (K.restrict S) Fin.elim0 r :=
-  Proofs.realize M g sep names inj known
+      ∀ r ∈ I.instances, Globals.AgreesAt g M (K.restrict S) Fin.elim0 r := by
+  let b : HOL4Batch D B S := ⟨_, I, M, g, prim, names, known⟩
+  obtain ⟨K, h, same⟩ := HOL4Batch.realize (fun _ : Unit => b) (fun _ _ => b.compatible_self inj) sep
+  exact ⟨K, h, same ()⟩
 
 end Ground
 
@@ -101,6 +122,10 @@ theorem ClaimTable.hol4_branches_iff {primitive base bs}
 
 namespace Ground
 variable (B) {α : Type} {A : α → Ty 0} (I : ImportsTable (fragment A)) {primitive : List α}
+
+theorem name_mem [DecidableEq α] {r} (hr : r ∈ I.instances ∧ r ∉ primitive.map (ref A)) :
+    I.name r ∈ externalNames I primitive :=
+  List.mem_map_of_mem (Proofs.external_mem I r hr)
 
 /-- Distinct external names suffice for instance separation. -/
 theorem injective [DecidableEq α] (ok : (externalNames I primitive).Nodup) :
@@ -134,6 +159,11 @@ theorem Instances.ofSlots_eq (unique : b.refs.Nodup)
     (v : Instances D F) (ok : v.Slots b A) {r} (hr : r ∈ b.refs) :
     ofSlots b A r = v r :=
   Proofs.ofSlots_eq b A unique v ok hr
+
+theorem ImportsTable.canonical_alignment (I : ImportsTable F) (locals : List (Ty 0)) (M : @Model D F) :
+    ∃ E : AtomEquiv D (I.layout locals) Fin.elim0 ((I.binding locals).model M Fin.elim0),
+      ∀ r ∈ I.instances, (Instances.ofSlots (I.binding locals) E).agrees M r :=
+  Proofs.canonical_alignment M I locals
 
 /-- The same standard model satisfies the premises and gives the pulled-back
 slot values at every instance, including any initial instances in the table. -/

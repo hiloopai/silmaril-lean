@@ -131,4 +131,35 @@ theorem keyed {ctx ns R locals e cs a key} {t : Term w.frag Γ a}
     rw [← Symbol.eval_lower (w.dataLaw enabled) u σ ts ρ]
     exact applied operands _ _ ρ
 
+section
+variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {locals : Elaboration.Shape.Locals Γ}
+  {f x : Surface.Expr} {b : Ty ps.length}
+
+variable {ctx : Context} {ns : Elaboration.Namespace}
+
+theorem reference_domain (ref : KeyedReference w ctx ns ps ls Γ locals f x b)
+    (τ : Fin ref.scheme.arity → Ty ps.length) :
+    ref.body.val.subst τ = ref.domain.val ↔ τ = fun i => (ref.inst.args i).val := by
+  constructor
+  · intro h
+    exact ref.inst.determined τ ref.domain.val ⟨h, by simp⟩
+  · rintro rfl
+    exact ref.inst.fits.1.trans (ref.inst.fits.2 _ (by simp))
+
+theorem reference_eval (ref : KeyedReference w ctx ns ps ls Γ locals f x b)
+    (head : Term w.frag Γ (.arr (ref.scheme.body.subst ref.args) b))
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    ∃ ds : Env δ (ref.symbol.signature.domains ref.args),
+      (∀ i v, ValueAt w.runtime δ ρ (dictionaries ls Γ).env ref.entries (ref.symbol.signature.goals ref.args i)
+        (ref.inst.args (ref.symbol.needs.get i).param) v ↔ v = ds i) ∧
+      (ref.apply head).eval w.runtime δ ρ =
+        head.eval w.runtime δ ρ (ref.symbol.meaning w.runtime δ ref.args ds) := by
+  let _ := w.types
+  refine ⟨fun i => (ref.dicts i).eval w.runtime δ ρ, fun i v => chosen_eval (ref.chosen i) _ _ ρ v, ?_⟩
+  rw [← Symbol.eval_lower (w.dataLaw enabled) ref.symbol ref.args ref.dicts ρ]
+  rfl
+
+end
+
 end Silmaril.Logic.Lem.Classes.Adapter.Proofs

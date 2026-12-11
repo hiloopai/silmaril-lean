@@ -56,14 +56,25 @@ def arguments (fs : List (Visit n)) : Collect n (List (TypeExpr n) × Bindings n
 
 variable (R : @Resolver w.types obs _ w.runtime n) (ns : Namespace)
 
+/-- The constraint pass reads types only. Pattern specialization and coverage
+must still use the enclosing policy's actual operations. -/
+structure Queries (n : Nat) where
+  arity? : Surface.Path → Option Nat
+  literal? : Surface.Literal → Option (Ty n)
+  annotation? : Surface.Ty → Option (Ty n)
+
+def queries : Queries n :=
+  let _ := w.types
+  ⟨fun p => (R.head? p).map (·.arity), literalType? R, R.annotation?⟩
+
 /-- This uses only visible ordinary constructor schemes. The policy still
 has to supply a certified view when checking the proposed type. -/
-def application (outer : List String) (path : Surface.Path) (fs : List (Visit n)) : Visit n := fun a => do
-  let _ := w.types
+def applicationUsing (w : World) (ns : Namespace) (q : Queries n) (outer : List String)
+    (path : Surface.Path) (fs : List (Visit n)) : Visit n := fun a => do
   let bare := path.rest.isEmpty
-  let head := if bare && outer.contains path.root.val then none else R.head? path
-  if let some h := head then
-    if h.arity == fs.length then
+  let head := if bare && outer.contains path.root.val then none else q.arity? path
+  if let some arity := head then
+    if arity == fs.length then
       let some k := ns.constructorAt (components path) | failure
       let some ⟨s, _⟩ := w.lookup k | failure
       let ctor := Inference.instantiate s (← reserve s.arity)
@@ -73,41 +84,47 @@ def application (outer : List String) (path : Surface.Path) (fs : List (Visit n)
   guard (bare && fs.isEmpty)
   return [(path.root.val, a)]
 
+def application (outer : List String) (path : Surface.Path) (fs : List (Visit n)) : Visit n :=
+  applicationUsing w ns (queries R) outer path fs
+
 /-- All siblings see the same inherited names. Only the arm body sees
 new binders. Unsupported forms decline the entire proposal. -/
-def visitWith (numeric : Bool) (outer : List String) (p : Surface.Pattern) : Visit n :=
+def visitUsing (w : World) (ns : Namespace) (read : Queries n) (numeric : Bool)
+    (outer : List String) (p : Surface.Pattern) : Visit n :=
   match p with
   | ⟨_, .wild⟩ => fun _ => pure []
   | ⟨_, .lit (.num ..)⟩ => fun _ => do guard numeric; return []
   | ⟨_, .add x _⟩ => fun a => do guard numeric; return [(x.val, a)]
   | ⟨_, .lit lit⟩ => fun a => do
-    let some t := literalType? R lit | failure
+    let some t := read.literal? lit | failure
     unify a (encode rigid t)
     return []
-  | ⟨_, .paren q⟩ => visitWith numeric outer q
+  | ⟨_, .paren q⟩ => visitUsing w ns read numeric outer q
   | ⟨_, .typed q ty⟩ => fun a => do
-    let _ := w.types
-    let some t := R.annotation? ty | failure
+    let some t := read.annotation? ty | failure
     unify a (encode rigid t)
-    visitWith numeric outer q a
-  | ⟨_, .alias q x⟩ => fun a => do return (x.val, a) :: (← visitWith numeric outer q a)
-  | ⟨_, .app path args⟩ => application R ns outer path (args.map (visitWith numeric outer))
+    visitUsing w ns read numeric outer q a
+  | ⟨_, .alias q x⟩ => fun a => do return (x.val, a) :: (← visitUsing w ns read numeric outer q a)
+  | ⟨_, .app path args⟩ => applicationUsing w ns read outer path (args.map (visitUsing w ns read numeric outer))
   | ⟨_, .tuple ps⟩ => fun a => do
-    let (ts, bs) ← arguments (ps.map (visitWith numeric outer))
+    let (ts, bs) ← arguments (ps.map (visitUsing w ns read numeric outer))
     let some t := product ts | failure
     unify a t
     return bs
   | ⟨_, .list ps⟩ => fun a => do
     let b ← fresh
     unify a (sequence b)
-    return (← (ps.map (visitWith numeric outer)).mapM (· b)).reverse.flatten
+    return (← (ps.map (visitUsing w ns read numeric outer)).mapM (· b)).reverse.flatten
   | ⟨_, .cons h t⟩ => fun a => do
     let b ← fresh
     unify a (sequence b)
-    let xs ← visitWith numeric outer h b
-    return (← visitWith numeric outer t a) ++ xs
+    let xs ← visitUsing w ns read numeric outer h b
+    return (← visitUsing w ns read numeric outer t a) ++ xs
   | _ => fun _ => failure
 termination_by sizeOf p
+
+def visitWith (numeric : Bool) (outer : List String) (p : Surface.Pattern) : Visit n :=
+  visitUsing w ns (queries R) numeric outer p
 
 /-- Quantified proposals cannot defer an overloaded numeral or offset. -/
 def visit (outer : List String) (p : Surface.Pattern) : Visit n :=

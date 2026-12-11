@@ -92,8 +92,24 @@ derivation. Layouts support multiple constructors and recursive children.
 [The OCaml Light test](../../../tests/lem/IndrelnScope.lean) prepares the
 unchanged [Caml_typedef](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1476-L1532)
 and all 17 imports reported by the pinned Lem compiler on both prover selections.
-It compares all nine `JdomEB` layouts, including the two `EB_vn` operands
-and the list inside `Typexprs_inj`. This checks preparation only.
+It checks the ordered fields of all nine `JdomEB` constructors, including
+the two `EB_vn` operands and the list inside `Typexprs_inj`. On this same
+plan, `Prepared.start` links the original datatype prefix (lines 1–304)
+and relation (1476–1532) with the same imports. The pinned compiler
+also checks and emits both inputs. The successful focused link supplies
+`Linked.relations` at this occurrence. The test applies each constructor
+to its fields' carrier points and checks both returned tags. The large
+runs are executable observations.
+
+The [same test command](../../../tests/lem/indreln.py) closes
+[`JdomEB.Verified`](../../../tests/lem/indreln/JdomEB.lean) by kernel
+reduction on both selections. This smaller input contains the nine
+original rules and 23 preceding local type declarations, with no imports.
+The result gives a successful `Standard.linkSources` with
+`fullPredicates`, realization at the active source occurrence and
+equality with the expected witness layout. It checks the same field
+order as the larger test. Whole-file linking and correctness of
+external emission are separate obligations.
 
 ```sh
 python3 tests/lem/indreln.py --scope
@@ -105,6 +121,12 @@ carriers, `ls.extend base` adds just the registered witness heads.
 `Layouts.realizeIn` uses `Datatype.Agrees` on `ls.heads` and
 `Results D` for the designated type model `D`.
 `Layouts.extend_agrees` proves preservation on unregistered heads.
+These standalone helpers accept structural fields. Standard allocates
+`ls.over D` **after** preparing the datatypes. Each stored point retains
+the seed's tree shape and uses field values from `D`.
+[`Layouts.over_agrees` and `over_realizes`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Witness/Thms.lean)
+justify `carriersOver` when allocation preserves the old heads, the
+linked shape equals the proposal and all local types use only old heads.
 A custom `Realizer` can instead supply isomorphisms for the full
 indexed witness family. These inputs concern types only. Generated
 value guarantees apply to the designated runtime. In the generic
@@ -142,7 +164,7 @@ the upstream `tc2` scheme. The common linker currently rejects inactive
 groups with generated symbols. External backend execution and general
 source pattern matching on witnesses remain outside this adapter.
 
-### Logical interpretation of predicate-only groups
+### Logical predicates and witness checkers
 
 Import [`Source.Adapter.Logical.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean)
 and select `Indreln.Source.Adapter.logical` in a noncomputable
@@ -157,22 +179,38 @@ identifies this table with the characteristic functions of the least
 rule-closed family. It needs neither decidable argument equality nor
 a terminating search. `Program.package_eq_logical` proves agreement
 of the entire primitive tables whenever an executable program exists.
-For a group requesting any witness, checker or function,
-`logical_generated` proves equality with the ordinary installer,
-including all failures. Both routes satisfy `source_relations`.
+For a generated group, `logical_generated` guarantees agreement on
+every executable success. If **any member** requests a search function,
+the routes also agree on failure. Both satisfy `source_relations`.
 
 Standard uses [`withPredicates`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Supply.lean).
 Without a full predicate supply it keeps the ordinary executor.
 With a supply proven equal to `Compile.quantifierModel`, it first tries
-execution and can retain predicate-only groups symbolically.
+execution and can retain predicates symbolically.
 `fullModel_least` proves equality with the least predicates.
 `installWithFull_eq` proves equality of the whole result with
 `logicalInstall`, including every error. `withPredicates_some`
 lifts the equality to the adapter and hence the combined Standard hooks.
-A request
-for a function, checker or witness still requires a complete program.
-Use `Standard.mathematical t` for logical linking. Never evaluate
-a symbolic predicate or a claim depending on it in an interpreter.
+Use `Standard.mathematical t` for logical linking.
+
+When every member has zero function requests (`NoModes`),
+[`Program.checkers`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Defs.lean)
+combines the quantified least predicates with the usual witnessed rules.
+It requires the same complete carrier realization. Checking recurses
+on the supplied finite tree. `Full.test_iff` proves equality of child
+argument tuples by quantifying over all Boolean predicates on tuples.
+Never execute that symbolic comparison, a quantified predicate or a guard
+depending on either. Leaves with executable guards and head expressions
+need no such comparison.
+
+[`checker_node`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Generated/Thms.lean)
+gives the exact result on a particular generated constructor. A successful
+check requires the guards, valid children at the required arguments, and
+returns the instantiated head tuple. `checker_exact` characterizes membership
+by existence of a successful witness. For a small guarded nominal family,
+[`Examples.Checkers.hol` and `isabelle`](../../../Silmaril/Logic/Lem/Indreln/Examples/Checkers.lean)
+prove successful source linking and realization in the returned world by
+kernel reduction on both targets.
 
 `checkPlainJob` runs on a checked prefix and a planned declaration.
 Success carries a proof that `Elaboration.compileWith` on that job

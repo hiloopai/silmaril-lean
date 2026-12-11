@@ -9,13 +9,14 @@ import shutil
 
 from check import HERE, run
 from structural_native import emit
+import emitted_schemas
 
 MODULES = ["bool", "basic_classes", "function", "maybe"]
 CLAIMS = ["bool", "basic_classes", "maybe"]
 TEMPLATES = HERE / "emitted"
 
 
-def hol4(out, hol, replace_once):
+def hol4(out, hol, replace_once, statements=()):
     rows = []
     for name in CLAIMS:
         theory = f"lem_{name}Auxiliary"
@@ -27,24 +28,28 @@ def hol4(out, hol, replace_once):
         if name == "basic_classes":
             code += (TEMPLATES / "branches.sml").read_text()
         text = replace_once(text, start, start + "\n" + code)
+        extra = emitted_schemas.hol4(statements) if statements and name == "maybe" else ""
         path.write_text(replace_once(text, "val _ = export_theory()",
-                                     "val _ = TextIO.closeOut out\nval _ = export_theory()"))
+                                     extra + "val _ = TextIO.closeOut out\nval _ = export_theory()"))
         run(hol / "bin/Holmake", "-I", hol / "src/sort", f"{theory}Theory.uo", cwd=out)
         rows.extend((out / "readback").read_text().splitlines())
     return rows
 
 
-def isabelle(out):
+def isabelle(out, statements=()):
     theories = [f"Lem_{name}Auxiliary" for name in CLAIMS]
     labels = [f"{thy}.{name}" for thy in theories
               for name in re.findall(r"^lemma (\w+)\s*:", (out / f"{thy}.thy").read_text(), re.M)]
     (out / "Readback.ML").write_bytes((TEMPLATES / "Readback.ML").read_bytes())
     (out / "Branches.thy").write_bytes((TEMPLATES / "Branches.thy").read_bytes())
     (out / "ROOT").write_text("session LemEmitted = HOL +\n  theories Claims\n")
+    extra = emitted_schemas.isabelle(out, statements) if statements else ""
+    prologue = 'ML_file "Schema.ML"\n' if extra else ""
+    schemas = " @ map schema @{thms " + extra + "}" if extra else ""
     (out / "Claims.thy").write_text(
-        "theory Claims imports Branches begin\n"
+        "theory Claims imports Branches begin\n" + prologue +
         r'ML_val \<open>Readback.write (map (Readback.claim @{context} @{thms ordering_cases_def})'
-        ' @{thms ' + " ".join(labels) + r'})\<close>' + "\nend\n")
+        ' @{thms ' + " ".join(labels) + "}" + schemas + r')\<close>' + "\nend\n")
     run("isabelle", "build", "-c", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     return (out / "readback").read_text().splitlines()
 
@@ -166,9 +171,11 @@ end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
             list(pool.map(compile_module, ((out, name) for name in names for out in native.values())))
         checks = {"hol": "HOL4Batch", "isabelle": "IsabelleBatch"}
         list(pool.map(compile_module, ((out, checks[target]) for target, out in native.items())))
+        list(pool.map(compile_module, ((out, "SchemaBatch") for out in native.values())))
     for target in native:
         print(target, "kernel checked 54 expression comparisons, 58 source obligations and"
-              " conditional target satisfaction of all 54 readbacks", flush=True)
+              " one aligned model satisfying every imported equation and all 54 readbacks."
+              " Checked all four polymorphic readbacks in the target family.", flush=True)
 
 
 def retain(output, source, native):
@@ -184,7 +191,7 @@ def retain(output, source, native):
                     artifact = path.with_suffix(suffix)
                     if artifact.is_file():
                         shutil.copyfile(artifact, dest / artifact.name)
-        for name in ["all", "equations"]:
+        for name in ["all", "equations", "schemas"]:
             shutil.copyfile(folder / name, dest / name)
 
 
@@ -200,7 +207,11 @@ def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1, output
         out = work / (target + "_structural")
         out.mkdir()
         emit(src, out, flag, MODULES, "auto")
-        rows = hol4(out, hol, replace_once) if target == "hol" else isabelle(out)
+        goals = emitted_schemas.goals(src, out, target) if whole else ()
+        rows = hol4(out, hol, replace_once, goals) if target == "hol" else isabelle(out, goals)
+        if whole:
+            emitted_schemas.collect(out, target, rows[54:])
+            rows = rows[:54]
         path = out / "all"
         path.write_text("\n".join(rows) + "\n")
         print(target, "structural readback", hashlib.sha256(path.read_bytes()).hexdigest(), flush=True)
@@ -212,6 +223,7 @@ def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1, output
         if kernel:
             kernel_bool(src, out, target, rows[:22])
     if whole:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.Schemas.Tests")
         kernel_maybe(src, work, native, jobs)
         if output:
             retain(output, work / "source", native)

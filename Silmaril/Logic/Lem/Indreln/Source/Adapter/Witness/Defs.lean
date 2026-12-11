@@ -14,13 +14,32 @@ open Core Generation
 local instance {d : Nat} {α : Type} [DecidableEq α] : DecidableEq (Fin d → α) :=
   fun _ _ => decidable_of_iff _ funext_iff.symm
 
-deriving instance DecidableEq for Telescope, Constructor, Shape
+-- Transport only the finite dimensions. Extensional equality of the
+-- computed fields need not reduce to reflexivity in the kernel.
+instance {n} : DecidableEq (Telescope n)
+  | ⟨a, xs⟩, ⟨b, ys⟩ =>
+    if h : a = b then by subst b; exact decidable_of_iff (xs = ys) (by simp)
+    else isFalse fun e => h (congrArg Telescope.arity e)
+
+instance {n m} : DecidableEq (Constructor n m)
+  | ⟨i, x, a, xs⟩, ⟨j, y, b, ys⟩ =>
+    if h : a = b then by subst b; exact decidable_of_iff (i = j ∧ x = y ∧ xs = ys) (by simp)
+    else isFalse fun e => h (congrArg Constructor.count e)
+
+instance {n m} : DecidableEq (Shape n m)
+  | ⟨a, xs⟩, ⟨b, ys⟩ =>
+    if h : a = b then by subst b; exact decidable_of_iff (xs = ys) (by simp)
+    else isFalse fun e => h (congrArg Shape.count e)
 
 structure Layout where
   members : Nat
   group : Shape 0 members
   index : Fin members
-  deriving DecidableEq
+
+instance : DecidableEq Layout
+  | ⟨a, s, i⟩, ⟨b, t, j⟩ =>
+    if h : a = b then by subst b; exact decidable_of_iff (s = t ∧ i = j) (by simp)
+    else isFalse fun e => h (congrArg Layout.members e)
 
 abbrev Layout.value (l : Layout) := l.group.value .unit Fin.elim0 l.index
 
@@ -50,6 +69,27 @@ def Layouts.heads (ls : Layouts) : List TypeCtor :=
 def Layouts.results (ls : Layouts) (base : TypeModel := .unit) : Results (ls.types base) where
   unit := Equiv.refl _
   maybe _ := Equiv.refl _
+
+/-- Retain a seed's tree shape, filling its fields with points of the
+actual preceding datatype carriers. A seed need not satisfy any guard. -/
+def repoint (D : TypeModel) {m} {s : Shape 0 m} :
+    {i : Fin m} → s.value .unit Fin.elim0 i → s.value D Fin.elim0 i
+  | _, .node k _ sub =>
+    .node k (fun j => (@Ty.denote 0 D Fin.elim0 ((s.ctor k).locals.types j)).point)
+      (fun j => repoint D (sub j))
+
+@[instance_reducible] def Layouts.over (ls : Layouts) (D : TypeModel) : TypeModel :=
+  ⟨fun c sizes args => match ls.lookup c with
+    | some r => ⟨r.layout.group.value D Fin.elim0 r.layout.index, repoint D r.point⟩
+    | none => D.interpret c sizes args⟩
+
+/-- Supported fields have the same interpretation inside the witness
+carrier and in the final model used for the rule. -/
+def Layouts.Realizes (ls : Layouts) (old : List TypeCtor) (D : TypeModel) : Prop :=
+  ∀ path x {m} {s : Shape 0 m} {i : Fin m} {r : Registered},
+    ls.lookup (nullary path x) = some r → r.layout = ⟨m, s, i⟩ → nullary path x ≠ unitHead →
+    (∀ k j, Datatype.Supported old ((s.ctor k).locals.types j)) →
+    ∀ δ, s.value D δ i = @Val 0 D δ (named path x)
 
 /-- Structural fields retain their values across type model extensions. -/
 abbrev uniform (a : Ty 0) : Prop := Datatype.Supported [] a

@@ -18,14 +18,18 @@ private theorem cast_run {s t : Ty 0} (e : s = t) (u v : Term K Γ s) (ρ : Env 
 variable {b : Focus D 0} (f : Includes M b) (ρ : Env Fin.elim0 Γ)
 
 include f in
-theorem construct (z : Constructor M b) (xs : ∀ j, Term K Γ (b.arg j)) :
-    run M ((z.term M b).apps xs) ρ = b.build Fin.elim0 (fun j => run M (xs j) ρ) := by
+theorem introduction (z : Constructor M b) (ys : Curried.Args Fin.elim0 b.arg) :
+    Curried.uncurry Fin.elim0 b.arg b.self (run M (z.term M b) ρ) ys = b.build Fin.elim0 ys := by
   have e : run M (z.term M b) ρ = run M (b.intro f) ρ := by
     apply cast_run
     have u := congrFun (congrFun f.agrees _) (b.law.symbol b.index b.sizes b.tag .ctor)
     exact congrArg (cast _) (congrFun (z.law.trans u.symm) (b.params Fin.elim0))
-  unfold run at e ⊢
-  rw [Term.eval_apps, e, b.introduction]
+  rw [e]; exact b.introduction f Fin.elim0 ρ ys
+
+include f in
+theorem construct (z : Constructor M b) (xs : ∀ j, Term K Γ (b.arg j)) :
+    run M ((z.term M b).apps xs) ρ = b.build Fin.elim0 (fun j => run M (xs j) ρ) := by
+  unfold run; rw [Term.eval_apps]; exact introduction f ρ z _
 
 theorem isTag_eval (x : Term K Γ b.self) : run M (isTag b f x) ρ = tagAt b (run M x ρ) := by
   let s := b.law.symbol b.index b.sizes b.tag .test

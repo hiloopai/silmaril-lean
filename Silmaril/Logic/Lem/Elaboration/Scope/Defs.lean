@@ -50,6 +50,8 @@ The source declarations allow specialized adapters to recover their metadata. -/
 structure Symbols where
   types : List (String × Core.TypeCtor) := []
   constructors : List Key := []
+  /-- Installed primary families. Resolve spellings before consulting these planning hints. -/
+  families : List Key := []
   unavailable : List (Key × Signature) := []
   sources : List (Key × Surface.DeclNode) := []
   /-- An explicit absence masks older entries for the same canonical key. -/
@@ -57,6 +59,8 @@ structure Symbols where
   typeBindings : List (String × Datatype.Source.Entry) := []
   /-- Record selectors have their own namespace, separate from values. -/
   fieldKeys : List (Key × Shape.Binding) := []
+  /-- Classes share the type namespace. Preserve the defining key through reexports. -/
+  typeReservations : List (String × Key) := []
   indexedFields : List (Key × Shape.IndexedMember) := []
   indexedConstructors : List (Key × Shape.IndexedMember) := []
 
@@ -85,8 +89,10 @@ def symbols : Namespace → Symbols
 def overlay (before incoming : Namespace) : Namespace :=
   .table before.identity (incoming.values ++ before.values) (incoming.modules ++ before.modules)
     {types := incoming.symbols.types ++ before.symbols.types.filter
-        (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone)
+        (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone &&
+          (incoming.symbols.typeReservations.lookup b.1).isNone)
      constructors := incoming.symbols.constructors ++ before.symbols.constructors
+     families := incoming.symbols.families ++ before.symbols.families
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
      schemeKeys := incoming.symbols.schemeKeys ++ before.symbols.schemeKeys
      fieldKeys := incoming.symbols.fieldKeys ++ before.symbols.fieldKeys
@@ -94,7 +100,11 @@ def overlay (before incoming : Namespace) : Namespace :=
      indexedConstructors := incoming.symbols.indexedConstructors ++ before.symbols.indexedConstructors
      sources := incoming.symbols.sources ++ before.symbols.sources
      typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
-        (fun b => (incoming.symbols.types.lookup b.1).isNone)}
+        (fun b => (incoming.symbols.types.lookup b.1).isNone &&
+          (incoming.symbols.typeReservations.lookup b.1).isNone)
+     typeReservations := incoming.symbols.typeReservations ++ before.symbols.typeReservations.filter
+        (fun b => (incoming.symbols.types.lookup b.1).isNone &&
+          (incoming.symbols.typeBindings.lookup b.1).isNone)}
 
 /-- Module paths consult only the module namespace. -/
 inductive ContainsModule : Namespace → Key → Namespace → Prop where
@@ -476,8 +486,10 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     indexedFields := p.indexedFields.map fun (x, b) => (s.key x, b)
     indexedConstructors := p.indexedConstructors.map fun (x, b) => (s.key x, b)
     typeBindings := p.typeBindings
+    typeReservations := p.typeReservations.map fun x => (x, s.key x)
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
+    families := p.families.map s.key
     sources := subjects.map fun k => (k, d)}
   let reserved := p.pendingFamily.toList.flatMap fun (x, ascii, _) =>
     (x :: ascii.toList).map fun y => (y, s.key x)

@@ -24,10 +24,14 @@ val _ = law "signed_word"
   mp_tac wordsTheory.ZERO_LT_INT_MIN >> mp_tac wordsTheory.ZERO_LT_dimword >>
   intLib.ARITH_TAC)
 
-val _ = law "integer_word"
+val integer_word = law "integer_word"
   ``!i. int32FromInteger i = i2w i /\ int64FromInteger i = i2w i``
   (rw[lem_numTheory.int32FromInteger_def, lem_numTheory.int64FromInteger_def,
      integer_wordTheory.i2w_def, integerTheory.INT_ABS] >> gvs[])
+
+val _ = law "int_word"
+  ``!i. int32FromInt i = i2w i /\ int64FromInt i = i2w i``
+  (simp[lem_numTheory.int32FromInt_def, lem_numTheory.int64FromInt_def, integer_word])
 
 val _ = law "signed_cast"
   ``!x : 'a word. (sw2sw x : 'b word) = i2w (w2i x)``

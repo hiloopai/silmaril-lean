@@ -116,4 +116,64 @@ private def badJobs := [
   conflicts.all (fun c => !(run t ("assert bad : " ++ c)).isOk) &&
   badJobs.all fun job => !(run t job).isOk
 
+namespace HigherOrder
+
+-- The two functions have the same Core carrier. The source domain
+-- selects different dictionaries, even through an import and alias.
+private def source := "
+class (Tag 'a) val tag [`which`] : 'a -> bool end
+instance forall 'a 'b. (Tag ('a * 'b)) let tag t = false end
+instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag t = true end
+val sameType : forall 'a. Tag 'a => ('a * 'a) -> bool
+let sameType (x,_) = tag x
+type flat = bool * bool * bool
+type nest = bool * (bool * bool)
+type tree = Leaf of (flat -> bool) | Node of (nest -> bool)
+val read : tree -> bool
+let read t = match t with
+  | Leaf p -> p (true,true,true)
+  | Node p -> p (true,(true,true))
+end
+type repeated = Same of (flat * flat -> bool) | Different of (flat * nest -> bool)
+val pick : forall 'a 'b 'c. Tag 'a, Tag 'c => ('a * 'b * 'c) -> bool
+let pick (x,_,z) = if tag x then false else tag z
+type both = Left of (flat * bool * nest -> bool) | Right of (nest * bool * flat -> bool)
+val readBoth : both -> bool
+let readBoth v = match v with
+  | Left p -> p ((true,true,true),true,(true,(true,true)))
+  | Right p -> p ((true,(true,true)),true,(true,true,true))
+end
+"
+
+private def client := "
+open import Source
+let one = Leaf (Source.tag)
+let two = Node which
+let three = Same sameType
+val shadow : (flat -> bool) -> tree
+let shadow tag = Leaf tag
+let first = read one
+let second = read two
+let third = read (shadow (fun (x : flat) -> false))
+let fourth = readBoth (Left pick)
+let fifth = readBoth (Right pick)
+"
+
+private def run (t : Surface.Target) (extra : String) : Elaboration.Check (List Bool) :=
+  (Standard.linkSources t [("source.lem", source), ("client.lem", client ++ extra)]).map
+    fun b => b.development.claims.map Elaboration.Claim.run
+
+private def rejects (t : Surface.Target) (extra expected : String) : Bool :=
+  match run t extra with
+  | .error e => e.message == expected
+  | .ok _ => false
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t "assert a : first assert b : second assert c : third assert d : fourth assert e : fifth").toOption == some [true,false,false,false,true] &&
+  rejects t "class (Missing 'a) val absent : 'a -> bool end assert bad : read (Leaf absent)"
+    "missing dictionary for source tuple grouping" &&
+  rejects t "let bad = Different sameType" "conflicting source grouping for overloaded operand" &&
+  rejects t "val bad : (nest -> bool) -> tree let bad tag = Leaf tag" "conflicting source tuple grouping"
+
+end HigherOrder
 end Silmaril.Logic.Lem.Classes.Adapter.KeyTests

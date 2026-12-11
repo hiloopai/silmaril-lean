@@ -295,21 +295,44 @@ let scan buf =
   in
   `List (next ())
 
-let parse lexical file =
+(* Keep declaration boundaries in a separate projection. Do not normalize
+   the separator flag or use a module's extent for its children. *)
+let range = function
+  | Range (a,b) -> pair (`Int a.Lexing.pos_cnum) (`Int b.Lexing.pos_cnum)
+  | _ -> failwith "missing source range"
+
+let rec sites (Defs ds) =
+  let named x = range (xl_to_l x) in
+  let typed (Typ_l (_,loc)) = range loc in
+  let site (Def_l (d,loc),_,sep) =
+    let content = match d with
+      | Module (_,x,_,_,ds,_) -> [named x; sites ds]
+      | Rename (_,x,_,_) -> [named x]
+      | Class (_,_,x,_,_,ms,_) ->
+        let field (_,_,n,_,_,ty,_) = pair (named n) (typed ty) in
+        [named x; list field ms]
+      | Spec_def (Val_spec (_,x,_,_,Ts (_,ty))) -> [named x; typed ty]
+      | _ -> [] in
+    `List (range loc :: bool sep :: content) in
+  list site ds
+
+let parse mode file =
   let ic = open_in_bin file in
   let buf = Lexing.from_channel ic in
   let result = try
-    if lexical then Some (`Scanned (scan buf))
+    if mode = "--lex" then Some (`Scanned (scan buf))
     else Some (`Parsed (fst (Parser.file (Lexer.token []) buf)))
   with
     | Parsing.Parse_error | Parse_error_locn _ | Lexer.LexError _
     | Reporting_basic.Fatal_error _ | Scanf.Scan_failure _ | Z.Overflow -> None
     | Failure msg when msg = "int_of_string" -> None in
   close_in ic;
-  match result with None -> `Null | Some (`Scanned ts) -> ts | Some (`Parsed ds) -> defs ds
+  match result with None -> `Null | Some (`Scanned ts) -> ts | Some (`Parsed ds) ->
+    if mode = "--sites" then sites ds else defs ds
 
 let () =
-  let lexical = Array.length Sys.argv > 1 && Sys.argv.(1) = "--lex" in
-  for i = (if lexical then 2 else 1) to Array.length Sys.argv - 1 do
-    print_endline (Yojson.Safe.to_string (parse lexical Sys.argv.(i)))
+  let mode = if Array.length Sys.argv > 1 then Sys.argv.(1) else "" in
+  let skip = mode = "--lex" || mode = "--sites" in
+  for i = (if skip then 2 else 1) to Array.length Sys.argv - 1 do
+    print_endline (Yojson.Safe.to_string (parse mode Sys.argv.(i)))
   done

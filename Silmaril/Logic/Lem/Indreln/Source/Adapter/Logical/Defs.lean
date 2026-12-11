@@ -53,6 +53,36 @@ noncomputable def logicalPackage (ha : Advertised b) : Primitives w where
   correct := (least_eq_logical b plain).symm
   abstractModel := fun [_] => logicalModel b plain w.model
 
+/-- Leibniz equality on a whole argument tuple. It is used only when
+checking a child against its required arguments. -/
+def Full.test {D} (Q : Full D) {α : Type} (x y : α) : Bool :=
+  Q.val _ .all (fun _ => ⟨α → Bool, fun _ => false⟩) (fun f => f x == f y)
+
+private theorem separates {α : Type} (x y : α) :
+    (∀ f : α → Bool, (f x == f y) = true) ↔ x = y := by
+  classical
+  simp only [beq_iff_eq]
+  exact ⟨fun h => by simpa using (h (fun z => decide (x = z))).symm, fun h f => congrArg f h⟩
+
+theorem Full.test_iff {D} (Q : Full D) {α : Type} (x y : α) : Q.test x y = true ↔ x = y := by
+  classical
+  unfold test; rw [Q.property]
+  exact decide_eq_true_iff.trans (separates x y)
+
+@[instance_reducible] def Full.eqArgs {D} (Q : Full D) {n m} (σ : Signature n m) (T : TypeModel) (δ : TyEnv n) :
+    Generation.EqualArgs T σ δ :=
+  fun _ x y => decidable_of_iff (Q.test x y = true) (Q.test_iff x y)
+
+/-- Checking recurses on the finite witness tree. With no function
+request there is no search to certify. Predicates use full quantification. -/
+def Program.checkers (Q : Full w.types) (C : Carriers b w.types) (no : NoModes rs) : Program b where
+  strategy := .quantified Q no
+  eqs := Q.eqArgs b.sig
+  carriers _ := C
+  level _ := 0
+  ready i j := (j.cast (no i)).elim0
+  total _ i j := (j.cast (no i)).elim0
+
 variable {t : Surface.Target} {r : Rules} {d : Surface.Decl} {pub : Publication}
 
 noncomputable def Batch.logical (g : Batch t w s d pub) (hp : (policy t).Included r)
@@ -62,13 +92,26 @@ noncomputable def Batch.logical (g : Batch t w s d pub) (hp : (policy t).Include
   justified := ⟨r, hr, hp.2.2.1 _ _ _ _ _
     ⟨w, g.group, _, rfl, g.published, g.advertised, logical_interprets _ h, rfl⟩⟩
 
+/-- Retain every executable success and every search-mode diagnostic.
+The symbolic fallback requires the complete, checked witness family. -/
+def Batch.generated (g : Batch t w s d pub) (Q : Full w.types) (hp : (policy t).Included r)
+    (hr : w.rules = some r) (realize : Realizer w.types) : Elaboration.Check (Installation w s d pub) :=
+  match g.executable hp hr realize with
+  | .ok i => .ok i
+  | .error e =>
+    if no : NoModes g.group.members then
+      match realize g.group.linked with
+      | none => Elaboration.reject d.span "unrealized generated value carriers"
+      | some C => .ok (installation hp hr g.group g.advertised g.published (.checkers _ Q C no))
+    else .error e
+
 /-- This opt-in route uses full function spaces. Generated batches still
 require a complete program and validated carriers. -/
 noncomputable def logicalInstall (hp : (policy t).Included r) (hr : w.rules = some r)
     (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
     Elaboration.Check (Installation w s d pub) := do
   let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
-  if h : generates g.group.members then g.executable hp hr realize
+  if h : generates g.group.members then g.generated ⟨Compile.quantifierModel, rfl⟩ hp hr realize
   else return g.logical hp hr h
 
 noncomputable def logicalHooksIn (hp : (policy t).Included r) (D : TypeModel)

@@ -152,9 +152,11 @@ it. `pickReady` exposes the earlier first-ready policy.
 
 Matching the schedule leaves a separate backend difference. In the
 example, let the client import only `Left`, with `Right` still in the
-batch. Standard [filters factories by visibility][factory] and gets
-`true`. The pinned compiler [transforms using the final environment][final]
-and can emit `false` even when `Right` comes *after* the client.
+batch. Standard uses [all preceding factories][factory]. If `Right`
+comes between `Left` and the client, the call returns `false`. If
+`Right` comes after the client, the installed answer is `true`.
+The pinned compiler [transforms using the final environment][final]
+and emits `false` in both orders.
 
 An [unimported prefix][isolate] leaves the client's initial scope and
 executable layout unchanged. With common prepared carriers, policy and
@@ -197,8 +199,11 @@ group in the **original** scope before applying any changes. In the
 [reference checker][scope-check], each [union][scope-union] prefers the
 incoming binding. `Namespace.overlay_values` and `overlay_modules`
 therefore search from right to left and fall back to the previous
-table. `overlay_types` covers shadowing between nominal heads and
-type abbreviations.
+table. `overlay_typeSlots` selects a class reservation, nominal head
+and type binding together. `overlay_types` projects this choice to
+the two type lookups. A class alone hides both older entries.
+`overlay_types_of_unreserved` recovers the two-way shadowing rule
+when the incoming spelling has no class reservation.
 
 | Source action | Opens names locally | Re-exports names | Records a resolved import |
 |---|---|---|---|
@@ -371,7 +376,7 @@ give the same result.
 | §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. `Covers` suffices to discard fallback. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend exhaustiveness and justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
-| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies symbolic predicate-only linking with a full quantifier. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
+| §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) independently re-link emitted or edited Lem, compare canonical values and named claims, recover fresh constructors and their numerical families on shared variant layouts, and refute a variable capture in the pinned output. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Extend refactoring checks to distinct carrier layouts, further primitive imports and other numerical families. |
 
 ## Which models and which proofs?
@@ -392,6 +397,10 @@ give the same result.
   The [full import replay](lem-indreln.md#all-original-imports) checks
   this property on both targets with additional interpretations.
   Its success on all 29 original files is an executable observation.
+  The [OCaml Light test](lem-indreln.md#carriers-and-execution-limits)
+  proves linking, realization and the ordered witness fields of nine
+  `JdomEB` rules with 23 original local types. With all 17 imports,
+  it tests whole-file preparation and a focused link.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which
@@ -486,7 +495,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [iso-standard]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Standard.lean
 [iso-test]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Tests.lean
 [priority]: ../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean
-[factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean
+[factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/History/Thms.lean
 [final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
 [schedule]: ../../../Silmaril/Logic/Lem/Scheduling/Thms.lean
 [schedule-std]: ../../../Silmaril/Logic/Lem/Scheduling/Standard.lean

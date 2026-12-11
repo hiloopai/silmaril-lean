@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Dispatch
+public import Silmaril.Logic.Lem.Standard.LocalMatch.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Coverage.Resolver
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Guard
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.StringLiteral.Defs
@@ -127,6 +129,19 @@ def fullThrough {D : TypeModel} {F G} {M : @Model D F} {N : @Model D G}
     (i : @Pattern.Includes D _ _ M N) (q : @Sugar.Full D _ N) : @Sugar.Full D _ M :=
   ⟨q.hom.comp i.hom, (includeThrough i q).agrees⟩
 
+/-- A written flat tuple fixes an arity that cannot be recovered from
+the lowered product alone. Infer domains separately with the existing
+record and collection hints, then pack them at the written widths.
+No grouping key or replacement body is supplied to the checker. -/
+def Prepared.tupleProposal (w : World) (ns : Namespace) (e : Surface.Expr) : Option Scheme := do
+  let (ps, body) := Annotation.formals e.val
+  let groups := ps.map fun x => match x.val with
+    | .tuple xs | .paren ⟨_, .tuple xs⟩ => xs
+    | _ => [x]
+  guard (groups.any (·.length > 2))
+  let s ← Sugar.Adapter.proposeBinding p.sugar w ns (curry groups.flatten ⟨e.span, body⟩)
+  return ⟨s.arity, ← Classes.Adapter.regroup (groups.map List.length) s.body⟩
+
 /-- Both consumers see the same nominal observations and vector operators.
 The enclosing component supplies their reference inclusions after every import. -/
 def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.syntaxRules r p.types)
@@ -138,13 +153,29 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
   let casesPart := p.casePart i
   let collections := (Component.right eq₂).trans i
   let owner := (Component.left eq₁).trans casesPart
-  let patterns := Pattern.Linker.hooksWith ((Component.right eq₁).trans casesPart) (views owner)
-  ((a r owner).orElse patterns).orElse (Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
+  let inc := (Component.right eq₁).trans casesPart
+  let data := (Component.left (a := p.groups.rules t) (b := Numeric.Adapter.rules t p.types) rfl).trans owner
+  let patterns := Pattern.Linker.hooksWith inc (views owner)
+    (fun w hr hd => some (Datatype.Adapter.Runtime.maker (w := w) (P := p.groups) ⟨t, r, hr, hd, hd.symm ▸ data⟩))
+  let guided := { patterns with
+    propose := fun w hr hd ns e =>
+      patterns.propose w hr hd ns e <|> (do
+        guard (LocalMatch.candidate (Annotation.formals e.val).2)
+        let R := p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []
+        LocalMatch.propose R ns p.groups e) }
+  let sugar := Sugar.Adapter.hooks (p := p.sugar) (target := t) collections.rules fun w hr hd =>
     let v := views owner w hr hd
     let seed := includeThrough (collections.includes hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
     let k := Sugar.Adapter.worldKit (views := p.sugar.views) w hr hd p.sets seed
       (full.map (fullThrough (w.includes hr hd)))
-    some {k with observations := v.observations, views? := some ⟨v, rfl⟩})
+    some {k with observations := v.observations, views? := some ⟨v, rfl⟩}
+  let proposed := { sugar with
+    propose := fun w hr hd ns e => do
+      let s ← p.tupleProposal w ns e <|> sugar.propose w hr hd ns e
+      if s.arity == 0 then return s
+      let R := p.patterns.resolver (views owner w hr hd) (Pattern.Linker.imports inc hr hd) ns []
+      return (LocalMatch.refineLiterals R ns e s).getD s }
+  ((a r owner).orElse guided).orElse proposed
 
 def Prepared.withViews (a : Adapter p.viewRules p.types) : Adapter p.syntaxRules p.types :=
   fun _ i => p.viewHooks a i p.views

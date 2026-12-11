@@ -287,24 +287,7 @@ theorem right_shifts_eq_iff :
   have logical : readShift d .right hd r x k = Shift.right.run x k.toNat :=
     congrFun (congrFun (vr Fin.elim0) x) k
   rw [arith, logical]
-  constructor
-  · intro eq
-    by_cases h : k.toNat = 0
-    · exact Or.inl h
-    right
-    have high := congrArg (fun v : BitVec 32 => v.getLsbD 31) eq
-    rw [Shift.bit _ _ _ 31 (by decide), Shift.bit _ _ _ 31 (by decide)] at high
-    simpa only [show ¬ k.toNat + 31 < 32 by omega, ↓reduceIte,
-      BitVec.getLsbD_of_ge x (k.toNat + 31) (by omega)] using high
-  · intro h
-    apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    rw [Shift.bit _ _ _ i hi, Shift.bit _ _ _ i hi]
-    by_cases inRange : k.toNat + i < 32
-    · simp only [inRange, ↓reduceIte]
-    rcases h with hk | hx
-    · omega
-    · simp only [inRange, ↓reduceIte, hx, BitVec.getLsbD_of_ge x (k.toNat + i) (by omega)]
+  exact Shift.right_eq_iff x k.toNat
 
 -- Observe these particular claims separately from the kernel certificate.
 #guard ((Standard.linkFiles .isabelle inputs.val).toOption.map

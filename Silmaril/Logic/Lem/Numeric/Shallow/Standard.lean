@@ -80,7 +80,7 @@ inductive Published (path : Key) (s : Scope) (x : String) (rhs : Surface.Expr) :
       (v : FamilyValue d.development path b.sig.profile) :
       Adapter.agreesWithSpec s x b.sig → v.key = s.key x →
       v.atModel (d.development.files.extension.types_eq.trans d.prepared.vectors.symm) =
-        b.sig.scheme.denote (w.runtimeAt hd) b.checked.term → Published path s x rhs
+        b.sig.scheme.denote (w.runtimeAt hd) b.term → Published path s x rhs
   | qualified (w : World) (i : Adapter.Constrained.Site w) (b : Adapter.Constrained.Body i s x rhs)
       (hd : w.types = Vector.types d.prepared.types)
       (v : FamilyValue d.development path b.sig.lower.profile) :
@@ -91,7 +91,7 @@ inductive Published (path : Key) (s : Scope) (x : String) (rhs : Surface.Expr) :
 theorem Published.of_plain {s : Scope} {x rhs path w} (key : (publicNames d.development.exports).Resolves path (s.key x))
     (h : Adapter.Defines d.prepared.types w s x rhs d.development.world.frame) : Published d path s x rhs := by
   let _ := Vector.types d.prepared.types
-  obtain ⟨_, _, _, b, hd, _, agrees, i, found⟩ := h
+  obtain ⟨_, _, _, b, hd, _, agrees, _, i, found⟩ := h
   exact .plain w b hd ⟨_, key, i.hom, found⟩ agrees rfl i.denote
 
 theorem Published.of_qualified {s : Scope} {x rhs path w} {i : Adapter.Constrained.Site w}

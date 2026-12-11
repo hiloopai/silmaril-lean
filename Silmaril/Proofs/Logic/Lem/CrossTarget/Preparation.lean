@@ -152,9 +152,10 @@ public theorem prepared_same {fs t u} {p : Standard.Prepared t} {q : Standard.Pr
   rw [hl] at left
   rw [il] at right
   simp only [Except.bind] at left right
+  rw [prepareOver_eq t u] at right
   split at left
-  · rename_i ok
-    rw [dite_eq_left ok, prepareOver_eq t u] at right
+  · rename_i plan ok
+    simp only [ok] at right
     obtain ⟨x, hx, rfl⟩ := map_inv left
     rw [hx] at right
     cases right

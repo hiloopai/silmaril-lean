@@ -185,6 +185,9 @@ proposition using the successful comparisons. In the generated
 row of the corresponding batch. They use the equations decoded from
 the same prover run. They require neither an expression comparison nor
 the truth of the source assertion as an extra hypothesis.
+On each profile, **`Paired.joint`** supplies one aligned model for
+all three batches, every imported branch equation and all 54
+propositions. It has no model or source-truth hypotheses.
 
 The conversion checks Bool, the keys and ordering together, then
 checks up to four Maybe propositions per declaration. Lean proves
@@ -201,6 +204,72 @@ Lean file, import `HOL4Batch` with
 For Isabelle use `IsabelleBatch` and `/tmp/checked/isabelle` instead.
 Keep only one profile on the search path. Both use the same module
 names for their respective literal data and comparisons.
+
+#### Four polymorphic kernel propositions
+
+The pinned compiler emits the four [Maybe lemmas][maybe4] at auxiliary
+level `all`. Level `auto` omits them. The `--kernel-maybe` replay
+[extracts their original quotations][schema-replay] from a separate
+`all` emission of Maybe. It checks that the primary theory is
+unchanged up to Isabelle's session qualifiers, then proves the
+quotations in the same auxiliary theory as the assertions. This
+supplies proof scripts for the selected goals, including HOL4's
+unfinished tactic placeholders. It leaves unrelated goals at level
+`all` out of scope.
+
+| Source key in Maybe | Line | Independent type parameters | Residual source dictionaries |
+| --- | ---: | ---: | ---: |
+| `isJustNothing` | 128 | 3 | 0 |
+| `fromMaybe` | 146 | 2 | 2 |
+| `maybe_map` | 167 | 4 | 2 |
+| `maybe_bind` | 187 | 4 | 2 |
+
+The [HOL4][schema-hol] and [Isabelle][schema-isa] readers number
+type variables on first occurrence. Isabelle accepts only the
+ordinary `HOL.type` sort. The [intrinsically typed Core terms][schema-defs]
+retain each qualified symbol, its full instantiated type and every
+binder. For example, map on `None` quantifies over functions from
+parameter 0 to 1. Map on `Some` independently uses parameters 2
+and 3. Passing the two clauses at the same types alone would leave
+part of the statement unchecked. HOL4 tests option tags and passes
+the scrutinee first to `option_CASE`. Isabelle compares with
+`None` and passes the scrutinee last to `case_option`.
+
+Import [`SchemaBatch`][schema-batch] with either profile above.
+`Paired.schemaFields` proves ordered equality of the four complete
+readbacks with the fields generated from the typed terms.
+`schemaKeys` and `schemaLookup` identify the statements of the
+unchanged four-file link. `schemaModel_eq` uses uniqueness of its
+allocated Maybe group to recover the representation used by
+`Paired.joint`. [`Options.Schemas.import_agrees`][schema-laws]
+identifies the names, types and values of **every** ground option
+import at its specialization, including both equality instances.
+`typed_key_injective` shows that the qualified name and instantiated
+type determine the full instance in this fragment. Thus `agrees_of_key`
+also applies to any other occurrence at the same name and type.
+`hol4_overlap` applies the agreement returned by `Paired.joint`
+under arbitrary binders. `isabelle_overlap` reads the operation
+from the common signature using its single carrier identification.
+
+`Options.Schemas.comparison` compares the quantified bodies by
+transporting option constructors, elimination, map and bind along
+the carrier bijection. The source comparator denotes equality
+independently of the residual dictionaries. Their carriers are
+inhabited, so quantifying over these unused inputs preserves truth.
+The comparison `Paired.law_iff` applies before using the independent
+proof of each source obligation. `law_sat` gives satisfaction by
+name and `schemas_sat` covers every row. The [negative checks][schema-tests]
+detect tied type parameters and refute a well-typed equation of
+different option constructors at every assignment.
+
+These four propositions hold at **every assignment of small pointed
+carriers** in the HOL4 specialization family or the Isabelle/HOL
+expansion of that interpretation. The 54 ground assertions and
+their equations use a single deep model per prover. The four
+polymorphic proofs use the existing indexed target models and agree
+with the ground operations on the overlap. They do not extend a
+single deep signature to all possible types or verify the external
+parsers, readers or printer.
 
 ### Declarations and equations in the consumer's model
 
@@ -243,8 +312,13 @@ at every binder depth. The translation expands the logical
 primitives into HOL4's equality fragment and proves their meanings. With standard pointed carriers, supply agreement
 at the closed constructor instances and satisfaction of the native
 equations in the kernel model. `declared_iff` then compares the
-consumer with the source. The [model witnesses][witness] exhibit
-signatures and kernel models satisfying each table separately.
+consumer with the source. [`Joint.available`][witness] pins both type operators and
+checks the declarations in one signature. `Joint.hol4` supplies
+a standard kernel model for **any** such separated library, visible
+signature and pair of datatype bijections. The named external
+operations of the two batches are disjoint. Shared Boolean primitives
+are interpreted by the same derived connectives. The paired theorem
+takes both bijections from the original link.
 
 **Isabelle/HOL.** [`ImportsTable.batchDomains`][slots] collects the
 binder types for all equations and propositions of a batch.
@@ -258,6 +332,40 @@ representation of its logical primitives. `ImportsTable.isabelle_exists`
 provides a standard model with the required slot values and equations.
 The signature uses numbered, specialized HOL slots. The theorem
 does not identify it with Isabelle's complete polymorphic theory.
+
+### Sharing specialized operations
+
+[`HOL4Batch.realizable_iff`][deep] applies to any indexed family of
+batches in one separated library and signature. Each batch proves
+its primitive laws in standard models and supplies visible declarations
+for its remaining references. A single aligned standard kernel model
+exists exactly when references to the same qualified external constant
+at the same HOL4 type demand the same value. Include self-comparisons.
+For necessity, HOL4 schemes use every parameter, so visibility, name
+and type determine the full instance. For sufficiency the construction
+chooses any demand for each such instance. Unused instances get
+default values. This alone says nothing about their equations.
+
+On Isabelle, [`ImportsTable.Placement`][placements] preserves the
+qualified name, scheme, type arguments and term structure.
+`Placement.sentence_iff` and `equation_iff` require only agreement
+on the batch's imports and a representation of the common table.
+For a ground table with injective typed keys,
+[`Ground.slots_realizable_iff`][compatibility] gives the exact
+criterion for any indexed set of requests, including repeats.
+One model and one carrier identification realize the requests iff
+equal typed keys demand equal values. `slot_eq_iff` identifies
+precisely which occurrences share a slot.
+
+The [Maybe table][joint] places 20 entries in 17 slots. The three
+duplicates are Boolean conjunction, negation and equality. The
+option instance of `HOL.eq` occupies a different slot. The
+[regressions][audits] also rule out assigning both identity and
+negation to the same Boolean operation. `Paired.native` uses the
+union of the binder types for all three batches. `claimIn` and
+`equationIn` compile the checked expressions into that signature.
+The existence results concern the observed fragment. They impose
+no axioms from the rest of either prover's libraries.
 
 ### Using just the operations in one expression
 
@@ -301,9 +409,10 @@ about option equality, tag tests, map, bind or identity in this slice.
 The ML readback and the association of imported names with external
 implementations remain part of the replay. Native proofs of the
 equations do not assert them in every deep model. The three batches
-use Boolean payloads. There is no joint model construction across all
-batches, no native readback of the four polymorphic source schemas,
-and no claim about every declaration in the emitted theories.
+use Boolean payloads. The shared model satisfies their observed
+instances. Auxiliary level `auto` omits the four polymorphic
+schemas. The model theorem leaves the other instances and the rest
+of the emitted theories unspecified.
 
 ## Checking a chain of definitions
 
@@ -676,3 +785,15 @@ conditions.
 [rdecl]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Branches/HOL4.lean
 [slots]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Isabelle.lean
 [witness]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Examples.lean
+[placements]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Defs.lean
+[compatibility]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Thms.lean
+[joint]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Joint/Maybe.lean
+[audits]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Audits.lean
+[maybe4]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L128-L190
+[schema-replay]: ../../../tests/lem/emitted_schemas.py
+[schema-hol]: ../../../tests/lem/emitted/schema.sml
+[schema-isa]: ../../../tests/lem/emitted/Schema.ML
+[schema-defs]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Schemas/Defs.lean
+[schema-laws]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Schemas/Thms.lean
+[schema-batch]: ../../../tests/lem/emitted/SchemaBatch.lean
+[schema-tests]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Schemas/Tests.lean
