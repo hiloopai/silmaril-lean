@@ -354,6 +354,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   The [Whole audit](../../../tests/lem/examples/Readings.lean) uses
   each closure's actual hooks. It extends the library bundle with
   PPC relation readings and mutual nominal equations for OCaml Light.
+  It reads [HOL4 bitwise reservations](../../../Silmaril/Logic/Lem/Library/Word/Installation/Bitwise.lean),
+  the [orders supplied on imports](../../../Silmaril/Logic/Lem/Library/Whole/Supplied.lean)
+  and [Cmm representation requests](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Read.lean)
+  at their original installation sites. A reservation provides no
+  operation. A representation still needs the corresponding target
+  interpretation to justify an equation about generated code.
   [Single](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
   reads the Cmm traversal and the OCaml Light collection and predicate
   folds. The [local selector](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Defs.lean)
@@ -361,7 +367,9 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   issue the given group. It declines if their syntax may apply.
   Cmm keeps the target-specific traversal and parameter patterns.
   OCaml Light installs witnesses in their written order, with checked
-  binder proposals from the pin. PPC keeps guarded library operations,
+  binder proposals from the pin. Its [relation reader](../../../Silmaril/Logic/Lem/Indreln/Source/Separate/Whole/Thms.lean)
+  recovers the written operands under the direct, mapped or separate
+  contract. PPC keeps guarded library operations,
   partial patterns, search and type-only signatures. It never recovers
   operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
   also checks refutable parameters in Cmm and partial matches in

@@ -2,13 +2,16 @@ module
 
 public import tests.lem.examples.Recovery
 public import tests.lem.standard.Report
-public import Silmaril.Logic.Lem.Library.Whole.Defs
+public import Silmaril.Logic.Lem.Library.Whole.Supplied
+public import Silmaril.Logic.Lem.Library.Word.Installation.Bitwise
+public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Read
 public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
-public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
 public import Silmaril.Logic.Lem.Recursion.Unfold.Written.Local.Nominal
 public import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
+public import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
+public import Silmaril.Logic.Lem.Indreln.Source.Separate.Whole.Thms
 public import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Defs
 
 /-! # Whole readings at the policies of the intact example closures -/
@@ -17,30 +20,41 @@ public section
 namespace Silmaril.Logic.Lem.Tests.ExampleReadings
 open Elaboration Reconstruction.Whole Supplement Recursion.Nominal Indreln.Source
 open Lem.Standard.Denotation.Whole (PreservesDescription)
-open CrossTarget.Scheduled (SpecPolicy)
+open Library.Whole (Supplied)
 open Recursion.Unfold.Written (Governed)
 open Recursion.Unfold.Written.Local (Selector)
 open Lean (Json toJson)
-variable {t : Surface.Target} {a b r : Rules} (p : Lem.Standard.Prepared t)
+variable {t : Surface.Target} {a r : Rules}
 
-private theorem description {c : Rules} (h : PreservesDescription a b) (i : PreservesHeaders b c) :
-    PreservesDescription a c :=
-  fun w s l x ty v path ok => h w s l x ty v path (i _ _ _ _ _ rfl ok)
+-- The HOL4 ordered symbol belongs to the supplement. Its inclusion
+-- must traverse the outer example rules as well as any list supply.
+section
+attribute [local irreducible] Lem.Standard.Prepared.rules Library.Collections.Ordered.policy
+private def addOrdered {q : Lem.Standard.Prepared t} :
+    Supplied q a → Component a r q.types → Bundle (some r) q.types → Bundle (some r) q.types
+  | .standard _, _, B | .unfoldr _, _, B => B
+  | .ordered v arb, j, B => B.union (Library.Collections.Installation.ordered v arb j)
+  | .overOrdered v arb, j, B =>
+    let i := Component.right (a := Library.Lists.Unfoldr.rules .hol)
+      (b := Library.Collections.Ordered.policy v arb) (D := v.types) (by rfl')
+    B.union (Library.Collections.Installation.ordered v arb (i.trans j))
+end
 
-private theorem setupBack (add : List String) :
+variable (p : Lem.Standard.Prepared t)
+
+private def supplies (add : List String) :
     let c := Supplements.setup add Supplements.guarded t p
-    PreservesAllocations c.prepared.rules c.rules ∧ SpecPolicy c.prepared c.rules ∧ Governed c.rules := by
+    Supplied c.prepared c.rules := by
   unfold Supplements.setup
   split
   · split <;> split
-    · exact ⟨(ordered _ _).trans (unfoldr _), SpecPolicy.unfoldr (SpecPolicy.ordered _ _) rfl,
-        (Governed.ordered _ _).unfoldr⟩
-    · exact ⟨ordered _ _, SpecPolicy.ordered _ _, .ordered _ _⟩
-    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl, (Governed.standard _).unfoldr⟩
-    · exact ⟨.refl _, SpecPolicy.standard _, .standard _⟩
+    · exact .overOrdered _ _
+    · exact .ordered _ _
+    · exact .unfoldr _
+    · exact .standard _
   · split
-    · exact ⟨unfoldr _, SpecPolicy.unfoldr (SpecPolicy.standard _) rfl, (Governed.standard _).unfoldr⟩
-    · exact ⟨.refl _, SpecPolicy.standard _, .standard _⟩
+    · exact .unfoldr _
+    · exact .standard _
 
 private theorem searchBack (P : Pattern.Linker.Profile) (eq : t = r.target) :
     PreservesHeaders r ((Recursion.Spine.Search.rules P t).union r eq) := by
@@ -73,12 +87,14 @@ private theorem ppcBack (paths : List String) :
     PreservesAllocations c.prepared.rules (PPC.policies paths p) ∧
       PreservesDescription c.prepared.rules (PPC.policies paths p) := by
   let c := PPC.setup paths p
-  obtain ⟨back, spec, _⟩ := setupBack p (Supplements.extras t paths)
+  have mode := supplies p (Supplements.extras t paths)
   have partials : PreservesHeaders c.rules (Pattern.Partial.rules c.prepared.patterns c.rules) :=
     fun _ _ _ _ _ _ => id
   have more := partials.trans (searchBack c.prepared.patterns (PPC.component paths p).rules.1)
-  exact ⟨(back.trans more.allocations).trans (signaturesBack _ rfl),
-    signaturesDesc _ rfl (description (Library.Whole.preservesDescription spec) more)⟩
+  have desc := Library.Whole.preservesDescription mode.specs
+  exact ⟨(mode.allocations.trans more.allocations).trans (signaturesBack _ rfl),
+    signaturesDesc _ rfl (fun w s l x ty v path ok =>
+      desc w s l x ty v path (more _ _ _ _ _ rfl ok))⟩
 
 open Indreln.Source.Adapter (OwnsRelations) in
 private theorem ppcRelations (paths : List String) : OwnsRelations (PPC.policies paths p) := by
@@ -136,7 +152,7 @@ private def searchSelector (P : Pattern.Linker.Profile) : Selector (Recursion.Sp
 private def ordinaryPPC (paths : List String) : Selector (PPC.policies paths p) :=
   let c := PPC.setup paths p
   have g : Governed (Pattern.Partial.rules c.prepared.patterns c.rules) :=
-    (setupBack p (Supplements.extras t paths)).2.2
+    (supplies p (Supplements.extras t paths)).governs
   let v : Selector (Unavailable.Signatures.rules t ["MachineDefTypes"]) :=
     fun _ _ _ _ _ _ _ => some ⟨⟨(fun h => by cases h.1), fun _ h => h.elim⟩⟩
   ((searchSelector c.prepared.patterns).union (.global g) (PPC.component paths p).rules.1).union v rfl
@@ -225,7 +241,7 @@ private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r 
 
 private def headerBundle (i : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
     (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
-  Library.Whole.bundleWith p i hooks back.allocations (description (Library.Whole.preservesDescription (SpecPolicy.standard p)) back)
+  Library.Whole.bundleWith p i hooks back.allocations back.description
 
 private theorem parameters (P : Pattern.Linker.Profile) (q : Rules) :
     PreservesHeaders q (Pattern.Partial.Parameter.rules P q) :=
@@ -265,7 +281,8 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let i := (Lem.Standard.Cmm.standardPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
     let h := (Lem.Standard.Cmm.Parameters.hol q).hooks
     let back := (printers q).trans (traversal q (r := Lem.Standard.Cmm.printers q) rfl)
-    let common := headerBundle q i h (back.trans (parameters q.patterns _))
+    let headers := headerBundle q i h (back.trans (parameters q.patterns _))
+    let common := (Bundle.ofInstall (Directives.Cmm.Whole.reader q i)).union headers
     let a := (Lem.Standard.Cmm.traversalPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
     let sel := (traversalSelector q).union (.global (cmmBase q)) rfl
     let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
@@ -313,20 +330,29 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let single := (Single.bundle (Single.collect? coll)).union (Single.bundle (Single.predicate? pred))
   let pick := (separateSelector q).union ((Bundle.mappedSelector (t := t) level).union (.nominal p) rfl) rfl
   let ordinary := Recursion.Unfold.Written.Local.bundle pick p.types
-  check p root ss last hooks (((common.union nominal).union single).union ordinary)
+  have own : Indreln.Source.Adapter.OwnsRelations T :=
+    Indreln.Source.Adapter.OwnsRelations.predicate.union
+      (Indreln.Source.Adapter.OwnsRelations.collect.union (Mutual.Written.ownsRelations.union p.ownsRelations rfl) rfl) rfl
+  let relations := Bundle.ofReader (Separate.Coverage.combined own level q.codec) p.types
+  let bodies := (nominal.union single).union ordinary
+  check p root ss last hooks ((common.union bodies).union relations)
+
+private def ppcPart (paths : List String) :
+    let c := PPC.setup paths p
+    Component (Pattern.Partial.rules c.prepared.patterns c.rules) (PPC.policies paths p) c.prepared.types :=
+  let c := PPC.setup paths p
+  let left := Recursion.Spine.Search.rules c.prepared.patterns t
+  let right := Pattern.Partial.rules c.prepared.patterns c.rules
+  let i := Component.right (a := left) (b := right) (D := c.prepared.types) (PPC.component paths p).rules.1
+  i.trans (Component.left (a := left.union right (PPC.component paths p).rules.1)
+    (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) rfl)
 
 -- Grant a point on match failure only. Parameter and function-pattern
 -- completions are different rules and are absent from the PPC policy.
 private def ppcPermit (paths : List String) :
     Pattern.Source.Completion.Permit (PPC.setup paths p).prepared.patterns (PPC.policies paths p) :=
-  let c := PPC.setup paths p
-  let left := Recursion.Spine.Search.rules c.prepared.patterns t
-  let right := Pattern.Partial.rules c.prepared.patterns c.rules
-  let i := Component.right (a := left) (b := right) (D := c.prepared.types) (PPC.component paths p).rules.1
-  let j := i.trans (Component.left (a := left.union right (PPC.component paths p).rules.1)
-    (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) rfl)
   fun
-    | .cases (some _) _ => some ⟨c.rules, j.rules⟩
+    | .cases (some _) _ => some ⟨(PPC.setup paths p).rules, (ppcPart p paths).rules⟩
     | _ => none
 
 def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Surface.Ty)) : Json :=
@@ -350,8 +376,12 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         let i := PPC.incl paths q
         let h := (PPC.full paths q).hooks
         have back := ppcBack q paths
-        let common := Library.Whole.bundleWith c.prepared i h back.1 back.2
-        let relations := Bundle.ofReader (Coverage.reader (ppcRelations q paths)) c.prepared.types
+        let j := (Pattern.Partial.component c.prepared.patterns c.rules c.prepared.types).trans (ppcPart q paths)
+        let base := Library.Whole.bundleWith c.prepared i h back.1 back.2
+        let collections := addOrdered (supplies q (Supplements.extras target paths)) j base
+        let reserved := Bundle.ofInstall (Library.Word.Installation.Bitwise.unavailable c.prepared i)
+        let common := reserved.union collections
+        let relations := Bundle.ofReader (Coverage.Inputs.reader (ppcRelations q paths)) c.prepared.types
         let ordinary := Recursion.Unfold.Written.Local.bundle (ordinaryPPC q paths) c.prepared.types
         check c.prepared root ss i h ((common.union relations).union ordinary) (some (ppcPermit q paths))
 
