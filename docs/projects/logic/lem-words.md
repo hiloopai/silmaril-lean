@@ -84,6 +84,43 @@ The last one is deliberately false. The replay checks the resulting
 exit status and all three names and values. It does not run either
 prover or compare the partial functions elsewhere in the imports.
 
+### Whole example checkpoint
+
+[The checkpoint](../../../tests/lem/checkpoint.py) can check just the
+[12 pinned examples](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples)
+and the 30 library roots. Each link uses only the transitive sources
+of that root. The compiler, tree comparison, scheduling, supplies and
+per-job checks are the same as in the [full corpus run](lem.md#whole-file-checkpoint).
+On Linux, from the repository root, run
+
+```sh
+python3 -B tests/lem/checkpoint.py --examples --supplements --native --out /tmp/examples.json
+```
+
+An optional path to a Git checkout supplies the pinned objects.
+The ledger includes every root, even when the compiler rejects a
+selection. HOL4 rejects seven closures at `MachineDefValue.lxor`.
+Isabelle checks all twelve but fails to emit Cmm at its unrestricted
+comprehension. The other selections emit. Only Cmm contains claims,
+15 theorems on each selection.
+
+In each example's target entry, `selectedSites` groups zero-based
+declaration indices by syntax kind. For example, `value.plain` and
+`value.recursive` distinguish source bodies from specifications,
+directives and claims. A recursive or inductive group counts once.
+The inventory names the obligations. A successful profile lists
+runtime definitions, installations (including type-only signatures)
+and open and closed claims for the entire closure. An error reports
+the first failing site, possibly in an import.
+
+The selected indices describe the source even on failure. They do
+not certify the bodies. In particular, BitwiseCompatibility has
+seven specifications and no Lem function bodies. Only Isabelle
+selects the seven printers. The checkpoint checks each installation
+or unavailable signature and checks runtime separation. Neither
+target emission nor successful linking establishes agreement between
+the targets or proves the collected claims.
+
 ## Carriers
 
 [Machine_word](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem)
