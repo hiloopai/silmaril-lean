@@ -10,7 +10,7 @@ public import Silmaril.Logic.Lem.Elaboration.Shape.Family
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 public import Silmaril.Logic.Lem.Sugar.Sets.Head
-public import Silmaril.Logic.Lem.Sugar.Source.Names
+public import Silmaril.Logic.Lem.Sugar.Adapter.Constraints
 
 /-! # Evidence of source grouping at a checked expression type -/
 
@@ -19,10 +19,6 @@ namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ctx Ty)
 open Numeric.Adapter (vectorParts closedSize ClosedSize)
 open Numeric.Vector (vec)
-
-/-- A module's unary action type, read in that module's own scope. -/
-def unaryT : Surface.Ty :=
-  ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
 
 /-- The payload must occur in the action type. All occurrences must
 agree before lowering, even under a transparent alias. -/
