@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Thms
-public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
+public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Guard
 public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Declaration
 
 /-! # Simultaneous destructuring by conservative Core definitions -/
@@ -105,8 +105,30 @@ def inputPlan (view : (ps : List String) → @Resolver w.types obs _ w.runtime p
     return ⟨sig.params,some sig.result⟩
   return ⟨ps,none⟩
 
+/-- A client may prove a match of the resolved pattern on the actual
+term in the preceding world. Syntax can guide the proof but cannot
+substitute a different operand, type assignment or projection. -/
+abbrev HitCheck (w : World) :=
+  (s : Scope) → (ps : List String) → Surface.Pattern → Surface.Expr →
+    {o : @Observations w.types} → {a : Ty ps.length} →
+    (p : @Pat w.types o _ _ w.runtime a) → (u : Closed w.frag a) →
+    Option (PLift (@Hits w.types o _ _ _ _ p u))
+
+def autoHit (w : World) : HitCheck w := fun _ ps _ rhs {o a} p u =>
+  letI := w.types
+  letI := o
+  if h : total? p then some ⟨(total_sound p h).hits u⟩
+  else match a, p, u with
+    | .list _, pat, term => do
+      let ⟨ok⟩ ← listGuard? (ps := ps) (l := []) rhs term pat
+      return ⟨by
+        obtain ⟨_, _, length, cube, spine⟩ := ok
+        exact fun δ => list_matches (ps := ps) (l := []) pat term length cube spine δ _⟩
+    | _, _, _ => none
+
 def destructureAt (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub : Publication)
-    (go : Recur w s.visible ps) (hint : Option (Ty ps.length)) : Check (DestructuredAt R s src rhs pub) :=
+    (go : Recur w s.visible ps) (hint : Option (Ty ps.length))
+    (certify : HitCheck w := autoHit w) : Check (DestructuredAt R s src rhs pub) :=
   letI := w.types
   (checkRowShape src rhs).bind fun _ =>
   (TupleArity.check src.span (TupleArity.ofPattern src)).bind fun arities =>
@@ -117,15 +139,15 @@ def destructureAt (s : Scope) (src : Surface.Pattern) (rhs : Surface.Expr) (pub 
     | .error e => .error e
     | .ok ⟨p, hp⟩ =>
       if ok : pub = publication p then
-        if cov : total? p = true then
+        match certify s ps src rhs p u with
+        | some ⟨hit⟩ =>
           (Keys.checkBindingsAt ps R s src rhs a (p.scope [])).bind fun grouped => do
-            let total := total_sound p cov
             let out ← installAll s (project p u) (fun i => (grouped i).group) src.span (List.finRange (p.scope []).length)
-            let bindings := binds_of_projections total (fun i => out.values i (List.mem_finRange i))
+            let bindings := (binds_iff_hits (fun i => out.values i (List.mem_finRange i))).mpr hit
             return ⟨out.world, out.extension, _, hu,
-              ⟨out.extension.types_eq, a, p, hp, u, h, arities.down, total, ok, rfl, bindings⟩,
+              ⟨out.extension.types_eq, a, p, hp, u, h, arities.down, hit, ok, rfl, bindings⟩,
               ⟨⟨p, hp⟩, h, fun i => ⟨grouped i, out.keys i (List.mem_finRange i)⟩⟩⟩
-        else reject src.span "pattern coverage unproved"
+        | none => reject src.span "pattern coverage unproved"
       else reject src.span "publication disagrees with typed pattern binders"
 
 abbrev Destructured (view : @Resolver w.types obs _ w.runtime 0) := DestructuredAt (ps := []) view

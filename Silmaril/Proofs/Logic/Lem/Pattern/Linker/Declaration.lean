@@ -34,10 +34,10 @@ theorem export_new (f : Extension w v) (k : Key) (t : Body w.frag sig) :
   exact (applied w.types f.types_eq).trans (by simp only [Term.value, Term.eval_map, f.runtime_reduct])
 
 theorem binds {v : Frame} {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F a}
-    (h : Total p) (values : ∀ i, Export v hd (key s (p.scope []) i) (project p u i) M) :
+    (h : Hits p u) (values : ∀ i, Export v hd (key s (p.scope []) i) (project p u i) M) :
     Binds v hd s p u := by
   intro δ
-  obtain ⟨σ, hs⟩ := h δ (u.value M δ)
+  obtain ⟨σ, hs⟩ := h δ
   refine ⟨σ, hs, fun i => ?_⟩
   obtain ⟨c, hc, eq⟩ := values i
   exact ⟨c, hc, (eq δ).trans (p.eval_feed (l := []) δ u (.var i) _ σ hs)⟩

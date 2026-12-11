@@ -226,7 +226,8 @@ def expressionHookKeys (i : Component (rulesWith P target D) r D) (hr : w.rules 
 
 def hooksWith (i : Component (rulesWith P target D) r D)
     (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame)
-    (maker : (w : World) → w.rules = some r → w.types = D → Option (Maker w) := fun _ _ _ => none) :
+    (maker : (w : World) → w.rules = some r → w.types = D → Option (Maker w) := fun _ _ _ => none)
+    (certify : (w : World) → w.rules = some r → w.types = D → HitCheck w := fun w _ _ => autoHit w) :
     Hooks (some r) D where
   plan := plan
   installStep w hr hd s d p go :=
@@ -237,7 +238,7 @@ def hooksWith (i : Component (rulesWith P target D) r D)
       let h := evidence w hr hd
       let view := P.resolver h lib s.visible
       let ⟨ps,hint⟩ := inputPlan view s src rhs p
-      let v ← destructureAt (view ps) s src rhs p (go ps) hint
+      let v ← destructureAt (view ps) s src rhs p (go ps) hint (certify w hr hd)
       let .isTrue used := (inferInstance : Decidable (Quantifies p ps v.premise.type))
         | reject src.span "unused type parameter in pattern initializer"
       let cs : List (DeclPremise w.frag) := [⟨s.visible, ps, v.premise⟩]

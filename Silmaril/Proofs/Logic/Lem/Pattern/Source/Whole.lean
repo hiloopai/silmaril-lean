@@ -46,7 +46,7 @@ theorem binds (ok : h.Matches A f x) (g : Extension v z) :
     letI := w.frame.types
     letI := V.observations h.ev
     Linker.Binds z.frame (f.comp g).types_eq s h.pat (x.emit (A.code w s.visible ps)) :=
-  Linker.binds_of_projections h.total (fun i => exported (after (ok.original i) g))
+  (Linker.binds_iff_hits (fun i => exported (after (ok.original i) g))).mpr ok.hit
 
 theorem simultaneous (ok : h.Matches A f x) (g : Extension v z)
     (active : w.rules.isSome) (δ : TyEnv ps.length)

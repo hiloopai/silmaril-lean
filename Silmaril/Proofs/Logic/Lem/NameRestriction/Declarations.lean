@@ -84,7 +84,7 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
       lhs? s.visible d = some (src,rhs) ∧ (P.resolver ev lib s.visible []).resolve [] src a = .ok ⟨p,hp⟩ ∧
       InputNames (n := 0) rs [] Fin.elim0 rhs.val ∧ Justified w s.visible (child (ps := []) [] rhs u) ∧
       pub = publication p ∧
-      Total p ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name := by
+      Hits p u ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name := by
   obtain ⟨w,i,after,_⟩ := job
   obtain ⟨q,h,rule⟩ := i.justified
   let f := i.extension.comp after
@@ -93,7 +93,7 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
   · exact (only.direct bad).elim
   obtain ⟨⟨ps,c,used⟩,rfl,decl⟩ := only.children step
   have checked : Justified w s.visible c := children _ (.head _)
-  obtain ⟨lib,ev,src,rhs,lhs,hd,a,p,hp,u,res,_,total,published,prem,law⟩ := declaration_after decl after
+  obtain ⟨lib,ev,src,rhs,lhs,hd,a,p,hp,u,res,_,hit,published,prem,law⟩ := declaration_after decl after
   let _ := w.frame.types
   let _ := P.observations ev
   have mono : ps = [] := by
@@ -113,7 +113,7 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
   subst ps
   change c = _ at prem
   rw [prem] at checked
-  exact ⟨w,f,lib,ev,src,rhs,a,p,hp,u,lhs,res,input_names ok lhs,checked,published,total,law,
+  exact ⟨w,f,lib,ev,src,rhs,a,p,hp,u,lhs,res,input_names ok lhs,checked,published,hit,law,
     pattern_binders (published ▸ ok) law⟩
 
 end Silmaril.Logic.Lem.NameRestriction.Proofs

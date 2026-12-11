@@ -81,7 +81,9 @@ private def continued : Option (List Bool) :=
 #guard values "let (x, y) = match true with true -> (true,false) | false -> (false,true) end
   assert a : x assert b : y" == some [true, false]
 #guard values "let _ = false let (_, _) = (false,true) assert yes : true" == some [true]
-#guard fails "let [b] = [true] assert a : b" "coverage"
+#guard values "let [b] = [true] assert a : b" == some [true]
+#guard fails "let [b] = [true;false] assert a : b" "coverage"
+#guard fails "let [x] = [x]" "unbound"
 #guard fails "let (true, b) = (true, true)" "coverage"
 #guard fails "let (b, b) = (true, false)" "publication"
 #guard fails "let ((x,y) as x) = (false,true)" "publication"

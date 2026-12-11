@@ -78,6 +78,24 @@ def literalLength? : Surface.ExprNode → Option Nat
   | _ => none
 termination_by structural node => node
 
+/-- Certify all resolved tests from the length of this exact term.
+Used by both local and file-level pattern bindings. -/
+def listGuard? (src : Surface.Expr) (u : Term w.frag l.ctx (.list a))
+    (p : @Pat w.types obs _ _ w.runtime (.list a)) :
+    letI := w.types
+    letI := obs
+    Option (PLift (∃ k tests, HasLength w.runtime u k ∧ p.cube = some tests ∧ tests ⊆ listSpine k)) := do
+  let _ := w.types
+  let _ := obs
+  let k ← literalLength? src.val
+  if enabled : w.rules.isSome then
+    let ⟨length⟩ ← listLength? ⟨w.lists, w.listsLaw enabled⟩ w.symbolEq k u
+    match cube : p.cube with
+    | some tests =>
+      if spine : tests ⊆ listSpine k then return ⟨k, tests, length, cube, spine⟩ else none
+    | none => none
+  else none
+
 def listRow (src : Surface.Expr) (u : Term w.frag l.ctx a)
     (c : @Clause w.types obs _ _ w.runtime l a r) :
     letI := w.types
@@ -87,16 +105,10 @@ def listRow (src : Surface.Expr) (u : Term w.frag l.ctx a)
   letI := obs
   match a, c, u with
   | .list _, c, u => do
-    let k ← literalLength? src.val
-    if enabled : w.rules.isSome then
-      let ⟨length⟩ ← listLength? ⟨w.lists, w.listsLaw enabled⟩ w.symbolEq k u
-      match cube : c.pat.cube with
-      | some tests =>
-        if spine : tests ⊆ listSpine k then
-          return ⟨_, list_hit R c u length cube spine⟩
-        else none
-      | none => none
-    else none
+    let ⟨ok⟩ ← listGuard? (ps := ps) (l := l) src u c.pat
+    return ⟨c.pat.feed u (c.pat.close l c.body), by
+      obtain ⟨_, _, length, cube, spine⟩ := ok
+      exact list_hit R c u length cube spine⟩
   | _, _, _ => none
 
 def checkLetWith (go : Recur w ns ps) (l : Locals ps.length) (keys : Option (Keys.Context w ns ps))

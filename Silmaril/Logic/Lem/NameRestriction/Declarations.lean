@@ -42,7 +42,7 @@ theorem PatternOK.installed {rules : Rules} {P : Profile} {d : Surface.DeclNode}
       lhs? s.visible d = some (src,rhs) ∧ (P.resolver ev lib s.visible []).resolve [] src a = .ok ⟨p,hp⟩ ∧
       InputNames (n := 0) rs [] Fin.elim0 rhs.val ∧ Justified w s.visible (child (ps := []) [] rhs u) ∧
       pub = publication p ∧
-      Total p ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name :=
+      Hits p u ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name :=
   Proofs.installed_pattern ok job active only
 
 end Silmaril.Logic.Lem.NameRestriction
