@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.CrossTarget.Patterns.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Defs
 public import Silmaril.Logic.Lem.Elaboration.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
@@ -28,15 +29,15 @@ public theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss 
 
 public theorem aligned (d : Linked ss manual) {k : Key}
     {ts us : Surface.Targets} {b c : Surface.Binding Surface.Expr} {x y e f}
-    (left : InSources d.hol.source.inputs k (.value (.plain ts b)))
-    (right : InSources d.hol.source.inputs k (.value (.plain us c)))
+    (left : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain ts b)))
+    (right : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain us c)))
     (hb : bindingRhs b = some (x, e)) (hc : bindingRhs c = some (y, f))
     (same : d.owner (k ++ [x.val]) = d.owner (k ++ [y.val]))
     (onH : selected .hol ts) (onI : selected .isabelle us) :
     ∃ p, profile (world d.hol) (d.owner (k ++ [x.val])) = some p ∧
       profile (world d.isa) (d.owner (k ++ [y.val])) = some p := by
-  obtain ⟨l, hl⟩ := ordinary left hb
-  obtain ⟨r, hr⟩ := ordinary right hc
+  obtain ⟨l, hl⟩ := left.row hb
+  obtain ⟨r, hr⟩ := right.row hc
   have a := d.consistent.typed _ (List.mem_map_of_mem hl)
   have b := d.consistent.typed _ (List.mem_map_of_mem hr)
   have lh := a.hol rfl onH
@@ -106,7 +107,7 @@ public theorem saved {D : Core.TypeModel} {F G H : Core.Fragment} {M : @Core.Mod
   exact Core.Term.eval_map_of_agree f (N.reduct g) M agree _ _ _
 
 public theorem covered (d : Linked ss manual) {k ts b}
-    (src : InSources d.hol.source.inputs k (.value (.plain ts b))) :
+    (src : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain ts b))) :
     ∃ x rhs, bindingRhs b = some (x, rhs) ∧
       (selected .hol ts ∨ selected .isabelle ts ∨
         ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
@@ -114,13 +115,13 @@ public theorem covered (d : Linked ss manual) {k ts b}
             a.sig.scheme = i.sig.scheme) := by
   cases h : bindingRhs b with
   | none =>
-    obtain ⟨l, hl⟩ := sources.mp src
-    have mem : Site.mk k l .unsupported ts ∈ inventory d.hol.source.inputs :=
-      List.mem_flatMap.mpr ⟨_, hl, by simp [sites, inactiveBindings, h]⟩
+    obtain ⟨l, hl, ah, ai⟩ := src
+    have mem : Site.mk k l .unsupported ts ∈ Spine.jointInventory (.standard d.hol) (.standard d.isa) :=
+      List.mem_flatMap.mpr ⟨_, hl, by simp [jointSites, ah, ai, sites, inactiveBindings, h]⟩
     exact False.elim (d.consistent.source.named _ (List.mem_map_of_mem mem) rfl)
   | some p =>
     obtain ⟨x, e⟩ := p
-    obtain ⟨l, hl⟩ := sources.mp src
+    obtain ⟨l, hl, ah, ai⟩ := src
     have c := d.consistent.coverage _ hl
     simp only [CrossTarget.covered, h, Option.any, Bool.or_eq_true] at c
     refine ⟨x, e, rfl, ?_⟩

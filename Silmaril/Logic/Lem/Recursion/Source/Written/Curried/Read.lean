@@ -14,6 +14,13 @@ open Elaboration (World Scope Extension Publication)
 variable {w v : World} {s : Scope} {b : Source.Binding} {pub : Publication}
   {span : Surface.Span} {ts : Surface.Targets} (f : Extension w v)
 
+/-- In a larger policy, isolate the exact step with its checked operands. -/
+theorem step_job {t cs} (std : Standard w.frame) (ok : readable w.frame v.frame s b)
+    (st : Step t w.frame s (decl span ts [b]) pub v.frame cs)
+    (checked : ∀ c ∈ cs, c.Lowered (w := w)) :
+    ∃ x : Whole.Installation (all t) f s (decl span ts [b]) pub, Matches t x :=
+  Proofs.step f std ok st checked
+
 theorem job {r} (hr : w.rules = some r) (only : Governed r (.value (.recursive ts [b])))
     (ok : readable w.frame v.frame s b) (auth : Authorized w v s (decl span ts [b]) pub) :
     ∃ x : Whole.Installation (all r.target) f s (decl span ts [b]) pub, Matches r.target x :=

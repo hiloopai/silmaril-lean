@@ -5,6 +5,7 @@ import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Models
 import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
 import Silmaril.Logic.Lem.Reconstruction.Whole.Union
+import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -65,6 +66,19 @@ private theorem qualified (structured : Bool) :
       (Reconstruction.eraseBuild (mixed ht structured)), x.Matches (alignment (base ht).prepared) :=
   (reader (base ht).prepared).covers _ (base ht).development.files.extension.rules_eq
     (by cases structured <;> rcases ht with rfl | rfl <;> lem_rfl)
+
+/-- Include the original class and dictionary definition in the same
+whole-source certificate as the constrained family. -/
+private theorem qualifiedBatch (structured : Bool) :
+    let a := base ht
+    let b := a.development.append (mixed ht structured)
+    let alg := (alignment a.prepared).union (Classes.Reconstruction.Declarations.law a.prepared.classes)
+    ∃ x : BatchTree _ a.prepared.rules.target (a.source.inputs ++ input structured) (Reconstruction.eraseBuild b),
+      x.Matches alg :=
+  let a := base ht
+  let num := (reader a.prepared).atTypes a.prepared.types
+  let all := num.union (Classes.Reconstruction.Declarations.installReader a.prepared)
+  all.covers _ rfl rfl (by cases structured <;> rcases ht with rfl | rfl <;> lem_rfl)
 
 private def jobs (js : List Elaboration.Job) :=
   js.filterMap fun
@@ -136,7 +150,7 @@ run_cmd do
       ``Meaning.Number.closedAt, ``of_rule, ``linked, ``read_iff, ``Ready.includeIn, ``contract_domain,
       ``impossible, ``Adapter.Constrained.Signature.dictionaryEquiv_apply, ``Clause.equation,
       ``Binding.computes_iff, ``Binding.reference, ``Binding.unique, ``Matches.pinned,
-      ``accepts, ``qualified, ``combined, ``inconsistent, ``rejected] do
+      ``accepts, ``qualified, ``qualifiedBatch, ``combined, ``inconsistent, ``rejected] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

@@ -44,11 +44,26 @@ def ready : Condition (v.forms ns) w.frag :=
     (@Condition.sum [] (Labels.Form ns) (v.patterns ns) _ (Labels.ok v.profile.patterns w) Pattern.Source.strict)
     (@Condition.sum [] (v.calls ns) (v.imports ns) _ Classes.Reconstruction.ready Read.Inline.ready)
 
-noncomputable def meaning (δ : TyEnv 0) : Handler (v.forms ns) (@Site.Value [] w.types δ) :=
+/-- Keep the declared views. Read inline symbols and dictionaries
+in the preceding model of the installation. -/
+noncomputable def meaningAt (M : @Model w.types w.frag) (δ : TyEnv 0) : Handler (v.forms ns) (@Site.Value [] w.types δ) :=
   Handler.sum
     (@Handler.sum [] (Labels.Form ns) (v.patterns ns) _ (Labels.meaning δ) (Pattern.Source.meaning (ps := []) δ))
     (@Handler.sum [] (v.calls ns) (v.imports ns) _
-      (Classes.Reconstruction.meaning (ps := []) w.runtime δ) (Read.Inline.meaning (ps := []) w.runtime δ))
+      (Classes.Reconstruction.meaning (ps := []) M δ) (Read.Inline.meaning (ps := []) M δ))
+
+noncomputable def meaning (δ : TyEnv 0) : Handler (v.forms ns) (@Site.Value [] w.types δ) :=
+  v.meaningAt ns w.runtime δ
+
+/-- The resolver still uses the declared views. Inline expansions must
+implement their named symbols in the candidate, and strict patterns
+must implement those views. Class arguments use the candidate model. -/
+structure Laws (M : @Model w.types w.frag) : Prop where
+  data : @Model.reduct w.types _ _ w.data M = @Data.model w.types
+  lists : @Model.reduct w.types _ _ w.lists M = @Lists.model w.types
+  patterns : ∀ δ, @Realizes [] (v.patterns ns) w.types _ M δ
+    (Pattern.Source.code v.lists) Pattern.Source.strict (Pattern.Source.meaning (ps := []) δ)
+  imports : ∀ e ∈ Read.Inline.equations w v.target ns, ToHOL.family.holds ⟨w.types, M⟩ e
 
 def propose (go : Recur w ns []) : Read.Proposer w (v.code ns) (v.ready ns) :=
   let lib := v.profile.patternImports v.part w v.active v.carriers

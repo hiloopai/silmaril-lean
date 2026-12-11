@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Check
 public import Silmaril.Logic.Lem.CrossTarget.Grouping
-public import Silmaril.Logic.Lem.CrossTarget.Identity
+public import Silmaril.Logic.Lem.CrossTarget.Patterns.Defs
 public import Silmaril.Logic.Lem.CrossTarget.Qualification
 
 /-! # Joint checking of the HOL4 and Isabelle/HOL selections of a Lem batch -/
@@ -23,7 +23,7 @@ def aliases (h : Spine .hol ss) (i : Spine .isabelle ss) : Aliases :=
   specAliases h.source.inputs ++ (jobs h ++ jobs i).flatMap jobAliases
 
 def rows (h : Spine .hol ss) (i : Spine .isabelle ss) :=
-  (inventory h.source.inputs).map (Site.atPrimary (aliases h i))
+  (jointInventory h i).map (Site.atPrimary (aliases h i))
 
 /-- Scope, identity and signature checks for two selections. Ordinary
 alternatives excluded by both selections require a separate recheck. -/
@@ -50,7 +50,7 @@ def checkSelections {α : Type} (h : Spine .hol ss) (i : Spine .isabelle ss)
   let as := aliases h i
   let names : PLift (Unambiguous as) ←
     if e : Unambiguous as then .ok ⟨e⟩ else reject default "conflicting source aliases"
-  let sites := (inventory h.source.inputs).map (Site.atPrimary as)
+  let sites := (jointInventory h i).map (Site.atPrimary as)
   let src ← audit manual [] sites
   let cov ← coverage ()
   let a := world h

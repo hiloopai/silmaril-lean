@@ -97,7 +97,7 @@ def certify(work, remote, name):
     if name in ("Thread", "Ack"):
         helpers.append("Acknowledge")
     if name == "Ack":
-        roots.append("Indreln.Source.Coverage.Thms")
+        roots.append("Indreln.Source.Coverage.Inputs.Thms")
     subprocess.run(["lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + t for t in roots)],
                    cwd=ROOT, check=True)
     env = driver_environment(work, coverage=True, ppc=name == "Ack")

@@ -13,6 +13,17 @@ open Reconstruction.Whole (Plan Contract operands)
 variable {t : Surface.Target} {P : Datatype.Adapter.Prepared} {w v : World} {s : Scope}
     {d : Surface.Decl} {p : Publication} {ps : List String} {text : String} {n : Nat}
 
+/-- At this transition no direct rule can skip the field check. Every
+step must justify the field with the very premises lowered by the linker. -/
+def OwnsAt (P : Datatype.Adapter.Prepared) (r : Rules) (w : Frame) (s : Scope)
+    (d : Surface.Decl) (p : Publication) (v : Frame) : Prop :=
+  ¬ r.declaration w s d p v ∧
+    ∀ cs, r.declarationStep w s d p v cs → Step P r.target w s d.val p v cs
+
+/-- A mixed policy may freely handle other declarations. -/
+def Owns (P : Datatype.Adapter.Prepared) (r : Rules) : Prop :=
+  ∀ w s d p v, IsDirective d.val → OwnsAt P r w s d p v
+
 /-- A backend literal can name one instantiated symbol in the preceding
 fragment. Local formals do not affect this assignment. -/
 abbrev Assignment := (w : World) → Surface.Target → String → (n : Nat) → Option (Ref w.frag n)

@@ -6,8 +6,11 @@ public import Silmaril.Logic.Lem.Datatype.Source.Whole.Standard
 public import Silmaril.Logic.Lem.Pattern.Source.Whole.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Install
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
@@ -25,8 +28,29 @@ namespace Bundle
 
 abbrev Prepared (p : Standard.Prepared t) := Bundle (some p.rules) p.types
 
+/-- A component supplies the imports for interpreting expressions.
+Installation contracts must already be justified at the larger policy. -/
+def readerWith {r} (inc : Component p.rules r p.types) (B : Bundle (some r) p.types) (fuel := 256)
+    (hooks : Hooks (some r) p.types := p.adapter r inc) :
+    ReaderAt (Guarded.alignment p B.law) (some r) p.types :=
+  Guarded.readerWith p inc B.install fuel hooks
+
+/-- Wrapper equations use the incoming operation. Description requires
+an independent policy on the fresh primitive at the prepared carriers. -/
+def specifications {I} (ref : Standard.Denotation.Whole.ReferenceAt I Library.Structural.Description.key) :
+    Prepared p :=
+  (ofInstall (Standard.Denotation.Whole.specificationReader p ref)).restrict (· matches .spec ..)
+
+def pending {r} (inc : Component (Classes.Adapter.rules t) r p.types) : Bundle (some r) p.types :=
+  (ofInstall (Classes.Reconstruction.Whole.Specification.install inc)).restrict (· matches .spec ..)
+
 def reader (B : Prepared p) (fuel := 256) : ReaderAt (Guarded.alignment p B.law) (some p.rules) p.types :=
   Guarded.reader p B.install fuel
+
+/-- Compare the original Boolean operand with the actual definition.
+No inversion of the enclosing policy is needed. -/
+def booleans {r : Rules} {D : Core.TypeModel} : Bundle (some r) D :=
+  (ofInstall Library.Boolean.Installation.reader).restrict (· matches .value (.plain ..) | .value (.inline ..))
 
 def qualifiedValues (fuel := 256) : Prepared p :=
   (ofInstall (Classes.Reconstruction.Whole.Lexical.install p fuel)).restrict
@@ -70,12 +94,27 @@ open Recursion.Source.Written.Curried in
 def recursion : Prepared p :=
   ⟨all t, Matches t, fun hr _ i => Recursion.Source.Written.Curried.standardReader p hr i⟩
 
+/-- Check the actual installation instead of inverting an arbitrary
+union. These cases need only forward inclusion and the supplied
+expression proposals. A shadowed declaration may still decline. -/
+def component {r} (inc : Component p.rules r p.types) (fuel := 256)
+    (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
+  let R := Guarded.expressionsWith p inc fuel hooks
+  let pattern := ofInstall (Pattern.Source.Whole.reader p inc hooks R fuel)
+  let templates := directives (directiveConfig p inc hooks) R
+  let values := (ofInstall (Classes.Reconstruction.Whole.install (p.classes.trans inc) fuel)).restrict
+    (· matches .value (.plain ..) | .value (.inline ..) | .value (.transform ..))
+  let specs := (pending p (p.classes.trans inc)).union (catalogue p inc)
+  (specs.union (booleans.union values)).union (pattern.union templates)
+
 def standard (fuel := 256) : Prepared p :=
   let types := ofReader (Datatype.Source.Whole.reader p) p.types
   let relations := ofReader (Indreln.Source.Coverage.reader p.ownsRelations) p.types
   let numeric := ofReader (Numeric.Source.Whole.reader p) p.types
-  let declarations := (types.union relations).union (numeric.union (catalogue p (.refl _)))
-  let values := ((recursion p).union (qualifiedValues p fuel)).union (patterns p fuel)
+  let external := (catalogue p (.refl _)).union (specifications p (Standard.Denotation.Whole.fresh_at _))
+  let specs := (pending p p.classes).union external
+  let declarations := (types.union relations).union (numeric.union specs)
+  let values := ((recursion p).union booleans).union ((qualifiedValues p fuel).union (patterns p fuel))
   let other := (classes p).union (fields p Directives.Linker.Field.Whole.unassigned)
   let templates := directives (directiveConfig p (.refl _) p.hooks) (Guarded.expressions p fuel)
   (declarations.union values).union (other.union templates)
@@ -101,5 +140,16 @@ theorem reportLinked_all {ss} (d : Standard.Linked t ss) (fuel := 256) :
     (reportLinked d fuel).all JobResult.accepted = (readLinked? d fuel).isSome :=
   ((standardReader d.prepared fuel).report_all _ rfl rfl).trans
     ((standardReader d.prepared fuel).readBuild_isSome _ rfl rfl).symm
+
+variable {P : Profile} {A : Alignment P} {r : Option Rules} {D : Core.TypeModel} {R : ReaderAt A r D}
+    {reg w fs} {b : Build t reg w fs}
+
+open Standard.Denotation.Whole in
+/-- Verification on restored primitive inputs suffices in all lexical
+reducts, including for non-pinned initial interpretations. -/
+theorem Certificate.justified (u : Certificate R b) {I : Development.InstallPolicy} {M : Meaning P.install}
+    (checks : ∀ {w v} {f : Extension w v} {s d pub} (x : Installation P.install f s d pub),
+      A.install x → inputLaw I M x) : Justified A M b I :=
+  aligned ((build_ready_iff b).mpr ⟨u.tree, u.matches⟩) checks
 
 end Silmaril.Logic.Lem.Reconstruction.Whole

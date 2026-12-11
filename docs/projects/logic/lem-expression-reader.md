@@ -215,6 +215,43 @@ reads an open polymorphic theorem and a false assertion that use
 the same inline function. A Boolean case split proves the theorem,
 and the empty assignment refutes the assertion.
 
+### Comparing two links
+
+Import [`Read.Combined.Alignment`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Alignment.lean).
+The following equivalences connect the
+[typed Core comparisons](../../../Silmaril/Logic/Lem/CrossTarget/Compound/Check.lean)
+to the direct meanings of two recovered source trees.
+
+* `Under.agree_iff` applies at open sites with the same typed inputs
+  and result, and with equal carrier tables. The expressions, names
+  in scope, policies and primitive symbols can differ.
+* `Goal.aligned_iff` needs equal final carrier tables. Alignment of
+  the linked sentences is equivalent to equality of their telescopes
+  and equality of the **whole functions** `Goal.value u` and
+  `Goal.value v`. The telescope retains the parameter count and
+  every local type, including unused or implicit arguments.
+* `registered_iff_denote` characterizes the existence of a
+  `Compound.Registered` symbol pair for two public definitions at
+  the same canonical key and signature. Given such a pair, use
+  `publicPair? d f pair sig fuel` to recover both located definitions
+  and a proof of equality of their meanings.
+  `registered_iff_targets` gives the characterization for the
+  induced HOL4 reading of one body and the induced Isabelle/HOL
+  reading of the other, for any HOL4 vocabulary and stem.
+
+The function equalities use `HEq` because their types refer to
+different worlds. The goal proof transports evaluation through each
+claim's extension and uses both trees in their original lexical
+scopes. The comparisons are semantic. To assert that both selections
+refer to the same written claim, also identify the occurrences.
+
+In the [kernel test](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/AlignmentTests.lean)
+the two selections name a polymorphic function's parameter differently.
+They agree on the function and on a matrix that applies it. A second
+matrix applies the identity on HOL4 and negation on Isabelle. Both
+universal closures fail, but on a constant-false predicate the matrices
+return different Booleans. The test proves the two tree functions unequal.
+
 ### Whole developments
 
 Import [`Read.Combined.Guarded`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Guarded.lean)
@@ -393,6 +430,8 @@ lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Test
 lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Tests
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Literals.Tests
 lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Inline.Tests +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Tests
+lake build --wfail +Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.AlignmentTests
+lake env leanchecker Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.AlignmentTests
 ```
 
 See the [kernel examples](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Tests.lean)

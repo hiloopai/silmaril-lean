@@ -122,6 +122,47 @@ A supplied entry interprets the text in this model only. It gives no
 proof of the backend name's meaning in an external prover, no
 equation with the selector, and no permission to change the projection.
 
+## Field jobs in an extended linker policy
+
+[OwnsAt][profile] concerns one declaration, publication, scope and
+pair of frames. It excludes direct authorization and requires that
+each rule step implies a field step on the **same list of premises**.
+With that inversion, the actual policy and authorization,
+[`covered_iff_suppliedAt` and `readyAt`][coverage] give the same
+assignment criterion and matching guarantee as for Standard.
+For any particular field step with lowered premises and the
+required assignment, `matches_step` gives an origin with exactly
+those premises and matching trees. This includes the open term
+of a Lem replacement. There is no second lookup of that term.
+
+For a whole link, `Owns` requires this inversion at field sites only.
+`OwnsAt.union_iff` requires it on **both** sides of a policy union.
+Forward inclusion of Standard allows additional rules, including
+ones that could omit an operand. Import [Field.Whole.Supplement][supplement]
+for the two policies restricted to recursive values and mapped
+relations. For a prepared Standard policy `p` and the requested
+recursive keys `want`, use the following in the field namespace.
+
+```lean
+let own := (Owns.written want).union (.standard p) rfl
+let fields := Reconstruction.Whole.Bundle.ofReader (readerWith own assignment) p.types
+(Reconstruction.Whole.Bundle.nominal p want).union fields
+```
+
+For `Bundle.mappedNominal` use `(Owns.mapped level).union own rfl`.
+Pass the combined installation callback to `Guarded.readerWith`.
+The Standard reader specializes the same check. The field reader
+does not authorize new rules or change the scheduled program.
+
+The [two-file test][supplement-tests] checks a written tree traversal,
+an ASCII alias, a Lem replacement using the traversal via a Boolean
+helper and a quoted replacement. The kernel checks the selected
+jobs and matching batch on both targets. Omitting the quotation's
+assignment or assigning the traversal itself at the wrong type
+loses exactly that site. A competing rule that drops a Lem premise
+cannot satisfy `Owns`. The imported projection returns true and
+the candidate returns false in the executable Lean and OCaml checks.
+
 ## Combining field and function directives
 
 [Field.Whole.Union][separation] proves that the
@@ -167,7 +208,8 @@ Lem substitutions have a separate [private check][private].
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Field.Tests \
   +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Tests \
-  +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed
+  +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Mixed \
+  +Silmaril.Logic.Lem.Directives.Linker.Field.Whole.SupplementTests
 python3 -B tests/lem/field_directives.py
 ```
 
@@ -184,7 +226,7 @@ tree for the whole parsed file. With no assignment there is no
 whole-file typing under this union, independently of reader search.
 [The comparison][oracle] builds the pinned Lem
 compiler and uses the same inputs. It checks printed projections and
-updates, executes the standalone OCaml example and checks seven
+updates, executes two OCaml examples and checks seven
 diagnostics, including incompatible nested and flat tuple arguments. It does not submit generated code to either prover.
 
 [standard]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
@@ -195,6 +237,8 @@ diagnostics, including incompatible nested and flat tuple arguments. It does not
 [profile]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Defs.lean
 [values]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Values.lean
 [coverage]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Thms.lean
+[supplement]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Supplement.lean
+[supplement-tests]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/SupplementTests.lean
 [reader]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean
 [example]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Tests.lean
 [union]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean

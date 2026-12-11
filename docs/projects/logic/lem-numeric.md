@@ -215,8 +215,9 @@ The [tests](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Tests.lean)
 prove batch coverage on both selections for an imported forward through
 a module alias and an ASCII name, two qualified clients with ordinary
 and structured binders, and an imported nominal constructor applied to
-a captured vector suffix. The latter uses the union of the datatype and
-numeric readers on the prepared carriers. The qualified pattern binds
+a captured vector suffix. The certificates include the original class,
+instance and datatype jobs through unions with their respective readers
+on the prepared carriers. The qualified pattern binds
 a variable-width middle and indexes it under a positive lower bound.
 For a structured numeric parameter,
 [`captureDomain_eq`](../../../Silmaril/Logic/Lem/Numeric/Source/Thms.lean)
@@ -234,6 +235,76 @@ the definition on both selections.
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Whole.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Whole.Tests
+```
+
+### Which primitive inputs preserve a family?
+
+An ordinary definition produces an equation. A numeric definition
+installs a table, with a separate symbol for each admitted size
+assignment. Solving the ordinary equations alone leaves these primitive
+inputs open. The following results apply to the actual extension and
+its canonical family keys.
+
+* [`ReferenceFamilyAt P k`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Inputs/Defs.lean)
+  requires a batch advertising `k` to preserve the prepared carriers
+  and the reference interpretation along that family's inclusion.
+  [`family_reduct`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Inputs/Thms.lean)
+  transports that table through the history when `k` was initially
+  absent. Both `pinned` and `freshReference` satisfy this condition.
+  In a complete Standard link, `forwarded_at` proves agreement for
+  an unsigned forward with no free size annotations if the policy
+  preserves the original and the new key.
+* For a fresh key with a reference assignment and matching source
+  trees, `Binding.reference_iff` characterizes when the equation
+  holds. The direct source function on the candidate's preceding
+  table must equal its value on the runtime table. This criterion
+  compares entire functions, including type and dictionary arguments.
+* [`Matches.input` and `pinnedReader`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Inputs/Standard.lean)
+  use Standard's [input law](../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean).
+  A promise preserves the written domain at any carriers. A binding
+  requires the source equation on the actual trees.
+  `pinned_site` applies to numeric jobs even in a mixed link with
+  other jobs outside the reader's coverage.
+* [`Scheme.equations_iff` and `comparison_iff`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Equations.lean)
+  characterize the table by a possibly infinite schema of equations
+  in a single target model. `comparison_at_iff` observes one size
+  assignment at every type assignment. These results use the existing
+  `Development.Target.EquationCompiler`. They add no implicit
+  equations to the compiler's finite output.
+
+For ordinary saved expressions that specialize an unqualified family,
+use [`Clients.reader p bundle.install`](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Clients.lean)
+with `bundle := Reconstruction.Whole.Bundle.standard p`.
+`readerWith` accepts a Standard component in a larger policy.
+These readers compose `Meaning.Instances.proposer` with the guarded
+expression reader and retain the supplied installation callback.
+A size hint must pass the declared constraints and identify the exact
+symbol. The class reader retains responsibility for hidden dictionaries.
+
+The [two-file example](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Inputs/Example.lean)
+imports `Size.head`, forwards it as `Use.copy` through a module alias
+and specializes it at width one as `Use.sample`. The ordinary equation
+list contains precisely the key for `sample`.
+[The kernel tests](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Inputs/Tests.lean)
+reject a width-two hint and prove two results in the HOL4 and
+Isabelle/HOL models.
+
+1. With fixed initial imports and pinned batches, one model satisfies
+   the whole history, all three numeric installation laws and the
+   forwarding comparison at every positive width.
+2. Start the client with the width-one Boolean function of `Size.head`
+   complemented. A model with fresh reference assignments solves the
+   client equation and falsifies the forwarding comparison at width one.
+   This changed import is outside the pinned history of the first file.
+
+The example uses an expression ascription. A separate `val` of the
+same nominal type can leave a cast that the kernel cannot reduce by
+reflexivity. Pinned Lem accepts the two files with `-ident` and
+`-isa`. Its HOL printer fails on numeric variables.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Source.Whole.Inputs.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Whole.Inputs.Tests
 ```
 
 ## Symbolic types and length solving
