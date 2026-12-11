@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Source.Defs
+public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Defs
 public import Silmaril.Logic.Lem.Numeric.Link.Defs
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 
@@ -10,12 +10,6 @@ public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 namespace Silmaril.Logic.Lem.Numeric.Source
 
 variable {s : Signature} {F : Core.Fragment}
-
-abbrev Locals (s : Signature) := List (String × s.params.Ty)
-
-def ctx : (ls : Locals s) → Context s.params.types.length s.params.sizes.length ls.length
-  | [] => fun _ => Fin.elim0
-  | (_, a) :: ls => (ctx ls).push a
 
 theorem ctx_get (ls : Locals s) (i : Fin ls.length) (ν : Assignment s.params.sizes.length) :
     ctx ls ν i = (ls.get i).2.erase ν := by
@@ -71,9 +65,24 @@ inductive LowersIn (gs : Resolution F s) :
       LowersIn gs ls x (a := b) (.convert e same)
   | app {ls f x a b u v} : LowersIn gs ls f.val (a := .arr a b) u → LowersIn gs ls x.val v →
       LowersIn gs ls (.app f x) (.app u v)
-  | lam {ls p rest x e a b t} : Elaboration.distinct (p :: rest) → DomainIn gs.ns s.params p x a →
+  | lam {ls p rest x e a b t} : Linear gs.ns (p :: rest) → DomainIn gs.ns s.params p x a →
       LowersIn gs ((x, a) :: ls) (Elaboration.curry rest e).val (a := b) t →
       LowersIn gs ls (.lambda (p :: rest) e) (.lam t)
+  | patternLam {ls p rest e a b} {c : Capture s a} {t} :
+      Linear gs.ns (p :: rest) → Captures gs.ns s p c →
+      LowersIn gs (c.scope ls) (Elaboration.curry rest e).val (a := b) t →
+      LowersIn gs ls (.lambda (p :: rest) e) (c.lambda ls t)
+  | patternLet {ls binding p body a b u} {c : Capture s a} {v} :
+      binding.head = .value p → Linear gs.ns [p] → Captures gs.ns s p c →
+      LowersIn gs ls (Elaboration.annotate binding.annotation binding.body).val u →
+      LowersIn gs (c.scope ls) body.val (a := b) v →
+      LowersIn gs ls (.letIn binding body) (.app (c.lambda ls v) u)
+  | matchOne {ls x p e a b u} {c : Capture s a} {v} :
+      Linear gs.ns [p] → Captures gs.ns s p c → LowersIn gs ls x.val u →
+      LowersIn gs (c.scope ls) e.val (a := b) v →
+      LowersIn gs ls (.cases (some x) [(p, e)]) (.app (c.lambda ls v) u)
+  | functionOne {ls p e a t} : LowersIn gs ls (.lambda [p] e) (a := a) t →
+      LowersIn gs ls (.cases none [(p, e)]) t
   | letIn {ls b x rhs body a t u v} :
       Elaboration.bindingRhs b = some (x, rhs) → gs.ns.constructorAt [x.val] = none →
       LowersIn gs ls rhs.val (a := a) u → LowersIn gs ((x.val, a) :: ls) body.val (a := t) v →

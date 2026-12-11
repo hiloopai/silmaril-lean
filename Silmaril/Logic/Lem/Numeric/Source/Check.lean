@@ -1,13 +1,14 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Expression
+public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Check
 
 /-! # Checking symbolic vector expressions before choosing any lengths -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Numeric.Source
 
-open Elaboration (Check reject simple distinct curry)
+open Elaboration (Check reject simple curry)
 
 variable {s : Signature} {F : Core.Fragment} {gs : Resolution F s} {ls : Locals s} {e : Surface.ExprNode}
 
@@ -136,15 +137,43 @@ def synthWith (name : (ls : Locals s) → (p : Surface.Path) →
         | none => check a x
       return ⟨b, .app u.term v.term, .app u.lowers v.lowers⟩
     | .lambda (p :: rest) e =>
-      if h : distinct (p :: rest) then do
+      if h : Linear gs.ns (p :: rest) then do
         let (dom, cod) := match hint with | some (.arr a b) => (some a, some b) | _ => (none, none)
-        let ⟨(x, a), ha⟩ ← domainIn gs.ns s.params fuel p dom
-        let ⟨b, t, ht⟩ ← synthWith name fuel ((x, a) :: ls) (curry rest e) { result := cod }
-        return ⟨.arr a b, .lam t, .lam h ha ht⟩
+        if (simple p).isSome then
+          let ⟨(x, a), ha⟩ ← domainIn gs.ns s.params fuel p dom
+          let ⟨b, t, ht⟩ ← synthWith name fuel ((x, a) :: ls) (curry rest e) { result := cod }
+          return ⟨.arr a b, .lam t, .lam h ha ht⟩
+        else
+          let a ← match dom, annotation p with
+            | some a, _ => pure a
+            | none, some t => (lowerTypeIn gs.ns s.params fuel t).map Subtype.val
+            | _, _ => reject p.span "missing pattern domain"
+          let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
+          let ⟨b, t, ht⟩ ← synthWith name fuel (c.scope ls) (curry rest e) { result := cod }
+          return ⟨.arr a b, c.lambda ls t, .patternLam h hc ht⟩
       else reject p.span "duplicate parameter"
+    | .cases (some x) [(p, e)] =>
+      if h : Linear gs.ns [p] then do
+        let ⟨a, u, hu⟩ ← go x none
+        let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
+        let ⟨b, v, hv⟩ ← synthWith name fuel (c.scope ls) e ex
+        return ⟨b, .app (c.lambda ls v) u, .matchOne h hc hu hv⟩
+      else reject p.span "duplicate pattern binding"
+    | .cases none [(p, e)] => do
+      let ⟨a, t, h⟩ ← recur ⟨sp, .lambda [p] e⟩ ex
+      return ⟨a, t, .functionOne h⟩
     | .letIn b body =>
       match h : Elaboration.bindingRhs b with
-      | none => reject sp "unsupported local binding pattern"
+      | none =>
+        match h' : b.head with
+        | .value p =>
+          if lin : Linear gs.ns [p] then do
+            let ⟨a, u, hu⟩ ← go (Elaboration.annotate b.annotation b.body) none
+            let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
+            let ⟨t, v, hv⟩ ← synthWith name fuel (c.scope ls) body ex
+            return ⟨t, .app (c.lambda ls v) u, .patternLet h' lin hc hu hv⟩
+          else reject p.span "duplicate pattern binding"
+        | _ => reject sp "unsupported local binding pattern"
       | some (x, rhs) =>
         if free : gs.ns.constructorAt [x.val] = none then do
           let ⟨a, u, hu⟩ ← go rhs none
