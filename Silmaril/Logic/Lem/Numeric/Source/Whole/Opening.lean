@@ -21,7 +21,8 @@ theorem Outer.binding {b name rhs} (h : bindingRhs b = some (name, rhs)) : Outer
 /-- The checked function encloses a lowering for the exact expression
 written after the equal sign. -/
 theorem open_body (h : LowersIn gs ls e t k) (outer : Outer raw e) :
-    ∃ (u : OpenTerm F s) (j : s.params.Ty), Shell gs.ns raw u ls e t ∧ LowersIn gs u.locals raw u.term j :=
+    ∃ (u : OpenTerm F s) (j : s.params.Ty) (hdr : Header gs.ns raw u.locals u.type ls e a),
+      LowersIn gs u.locals raw u.term j ∧ hdr.Agrees (u := u) t :=
   Proofs.open_body h outer
 
 /-- Recover free header arguments even when an unsigned forward
