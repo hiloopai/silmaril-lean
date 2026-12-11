@@ -7,10 +7,14 @@ public import Silmaril.Logic.Lem.Pattern.Source.Whole.Read
 public import Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Word.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Word.Installation.Unavailable
 public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Basic.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Installation.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.NumExtra.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Under
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
@@ -18,6 +22,7 @@ public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Check
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Read
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
+public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Read
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Inactive.Whole
 public import Silmaril.Logic.Lem.Indreln.Source.Coverage.Thms
 public import Silmaril.Logic.Lem.Recursion.Source.Written.Curried.Read
@@ -130,14 +135,40 @@ def librarySites {r} (inc : Component p.rules r p.types) : Bundle (some r) p.typ
   let headers := ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t inc.rules.1.symm p.machine)
   (patterns.union headers).restrict (· matches .directive ..)
 
+/-- The protected Num and word headers have their own transition and
+carrier checks. Word definitions also check the imported slot and Size note. -/
+def protectedHeaders {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
+  let num := ofInstall (Standard.Denotation.Whole.NumTypes.reader p (r := r))
+  let word := ofInstall (Library.Word.Installation.reader p inc)
+  let reserved := ofInstall (Library.Word.Installation.Unavailable.reader p inc)
+  (num.union (word.union reserved)).restrict (· matches .types .. | .spec ..)
+
+/-- Try the existing interpreted templates before recovering an
+external printer with typed interpretation requests. -/
+def presentations {r P} {A : Alignment P} (inc : Component p.rules r p.types)
+    (hooks : Hooks (some r) p.types) (R : ReaderAt A (some r) p.types) (fuel := 256) :
+    Bundle (some r) p.types :=
+  let templates := directives (directiveConfig p inc hooks) R
+  let foreign := (ofInstall (Directives.Linker.Whole.Printers.reader p inc hooks fuel)).restrict
+    (· matches .backendModules .. | .directive (.typeRep ..) | .directive (.termRep _ .function ..) | .value (.inline ..))
+  ((librarySites p inc).union templates).union foreign
+
+/-- Structural equality uses the incoming basis. A type-only comparison
+creates no callable symbol. -/
+def comparisons {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
+  let eq := ofInstall (Library.Basic.Installation.reader p inc Development.freshReference)
+  let pair := ofInstall (Library.Basic.Installation.Pair.reader (r := r) (D := p.types))
+  (eq.union pair).restrict (· matches .spec ..)
+
 /-- Headers with a pending class implementation, a type-only inactive
 sibling, or a saved definition have separate contracts. -/
 def signatures {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
   let inactive := ofInstall (Unavailable.Inactive.Whole.install (r := r) (D := p.types))
-  let headers := (pending p (p.classes.trans inc)).union inactive
+  let missing := ofInstall (Standard.Denotation.Whole.NumExtra.reader (r := r) (D := p.types))
+  let headers := (pending p (p.classes.trans inc)).union (inactive.union missing)
   let definitions := (ofInstall Library.Lists.Installation.reader).union (catalogue p inc)
   let collections := Library.Collections.Installation.standard p inc
-  ((headers.union definitions).union collections).restrict (· matches .spec ..)
+  ((headers.union definitions).union (collections.union (comparisons p inc))).restrict (· matches .spec ..)
 
 open Recursion.Source.Written.Curried in
 def recursion : Prepared p :=
@@ -150,23 +181,22 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
     (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
   let R := Guarded.expressionsWith p inc fuel hooks
   let pattern := ofInstall (Pattern.Source.Whole.reader p inc hooks R fuel)
-  let templates := directives (directiveConfig p inc hooks) R
   let wrappers := ofInstall (Standard.Denotation.Whole.wrapperReaderWith p inc Development.freshReference)
   let specs := (signatures p inc).union (wrappers.restrict (· matches .spec ..))
   let values := (booleans.union (qualifiedWith p inc fuel hooks)).union pattern
-  let decls := specs.union (classesWith p inc (hooks := hooks))
-  (decls.union values).union ((librarySites p inc).union templates)
+  let decls := (specs.union (protectedHeaders p inc)).union (classesWith p inc (hooks := hooks))
+  (decls.union values).union (presentations p inc hooks R fuel)
 
 def standard (fuel := 256) : Prepared p :=
   let types := ofReader (Datatype.Source.Whole.reader p) p.types
   let relations := ofReader (Indreln.Source.Coverage.reader p.ownsRelations) p.types
   let numeric := ofReader (Numeric.Source.Whole.reader p) p.types
   let specs := (signatures p (.refl _)).union (specifications p (Standard.Denotation.Whole.fresh_at _))
-  let declarations := (types.union relations).union (numeric.union specs)
+  let declarations := (types.union relations).union (numeric.union (specs.union (protectedHeaders p (.refl _))))
   let values := ((recursion p).union booleans).union ((qualifiedValues p fuel).union (patterns p fuel))
   let other := (classes p).union (fields p Directives.Linker.Field.Whole.unassigned)
-  let templates := directives (directiveConfig p (.refl _) p.hooks) (Guarded.expressions p fuel)
-  (declarations.union values).union (other.union ((librarySites p (.refl _)).union templates))
+  let printers := presentations p (.refl _) p.hooks (Guarded.expressions p fuel) fuel
+  (declarations.union values).union (other.union printers)
 
 end Bundle
 

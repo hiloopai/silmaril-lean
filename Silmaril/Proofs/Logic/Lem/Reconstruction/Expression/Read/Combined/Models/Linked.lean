@@ -1,29 +1,12 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Thms
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Meaning
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Models
 
 public section
 namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Models.Proofs
 open Core Elaboration
-variable {t : Surface.Target} {p : Standard.Prepared t} {v : World}
-    {C : Whole.Contract} {L : Whole.Contract.Law C}
-
-theorem origin (x : Whole.GoalTree (Guarded.alignment p L) v) (N : Interpretation x.claim.origin.frag)
-    (h : x.claim.origin.types = N.types)
-    (data : (N.reduct x.claim.origin.data).terms = @Data.model N.types)
-    (lists : (N.reduct x.claim.origin.lists).terms = @Lists.model N.types)
-    (ops : x.tree.Meets (Guarded.code p _ _ _) (Guarded.laws p _ _ _ h N.terms)) :
-    x.claim.body.sentence.holds N ↔ x.Holds N (Guarded.meaningAt p _ _ _ h N.terms) := by
-  obtain ⟨⟨k, kind, e, ns, w, b, f⟩, tree, agrees⟩ := x
-  cases b <;> rename_i term
-  all_goals
-    let _ := N.types
-    refine forall_congr' fun δ => forall_congr' fun ρ => ?_
-    have sem := tree.eval_emit data lists (Guarded.realizes_model p _ _ _ h N.terms data δ) ops
-    erw [agrees.emits (c := term.term) rfl] at sem
-    exact iff_of_eq (congrArg (· = true) (congrFun sem ρ))
+variable {t : Surface.Target}
 
 open Development
 open Classes.Reconstruction.Whole (Header Profile Body)

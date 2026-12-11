@@ -8,16 +8,18 @@ public import Silmaril.Logic.Lem.Core.Defs
 
 namespace Silmaril.Logic.Lem.Core
 
+universe u
+
 variable {n d : Nat} {F : Fragment} {Γ : Ctx n d}
 
 /-- Prepend one dependent argument. A lookup calls the tail at most once.
 Nested `Fin.cases` evaluate unused induction steps in compiled code. -/
-def consArg {k : Nat} {A : Fin (k + 1) → Type} (x : A 0) (xs : (j : Fin k) → A j.succ) :
+def consArg {k : Nat} {A : Fin (k + 1) → Type u} (x : A 0) (xs : (j : Fin k) → A j.succ) :
     (i : Fin (k + 1)) → A i
   | ⟨0, _⟩ => x
   | ⟨j + 1, h⟩ => xs ⟨j, Nat.lt_of_succ_lt_succ h⟩
 
-theorem consArg_eq_cases {k : Nat} {A : Fin (k + 1) → Type} (x : A 0) (xs : (j : Fin k) → A j.succ) :
+theorem consArg_eq_cases {k : Nat} {A : Fin (k + 1) → Type u} (x : A 0) (xs : (j : Fin k) → A j.succ) :
     consArg x xs = Fin.cases x xs :=
   funext (Fin.cases rfl fun _ => rfl)
 

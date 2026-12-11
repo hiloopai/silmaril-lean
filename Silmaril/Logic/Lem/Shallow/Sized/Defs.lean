@@ -110,12 +110,15 @@ abbrev operations := (Reconstruction.Expression.Read.Mixed.standard d).vectors
 
 abbrev File.lookup {d : Standard.Linked t ss} (file : File (more := more) d) (key : Key) := file.claims.find? (·.key == key)
 
+variable {w : World} {T : Core.TypeModel}
+
 /-- Interpret every size, pointed type argument and local in the
 lexical model, before any later installation. -/
-def Claim.Holds (q : Claim d.development.world) : Prop :=
-  letI := Numeric.Vector.types d.prepared.types
-  ∀ ν δ ρ, q.body.checked.term.eval (d.development.world.runtimeAt (operations d).types)
-    ν (unrestricted ν) δ ρ = true
+def Claim.holdsAt (q : Claim w) (hd : w.types = Numeric.Vector.types T) : Prop :=
+  letI := Numeric.Vector.types T
+  ∀ ν δ ρ, q.body.checked.term.eval (w.runtimeAt hd) ν (unrestricted ν) δ ρ = true
+
+def Claim.Holds (q : Claim d.development.world) : Prop := q.holdsAt (operations d).types
 
 /-- Transport one instantiated value at a time for kernel reduction. -/
 def nativeModel (w : World) {D : Core.TypeModel} (hd : w.types = D) : @Core.Model D w.frag :=
@@ -124,11 +127,12 @@ def nativeModel (w : World) {D : Core.TypeModel} (hd : w.types = D) : @Core.Mode
 theorem nativeModel_eq (w : World) {D : Core.TypeModel} (hd : w.types = D) :
     nativeModel w hd = w.runtimeAt hd := by cases hd; rfl
 
-def Claim.curried (q : Claim d.development.world) : Prop :=
-  letI := Numeric.Vector.types d.prepared.types
+def Claim.curriedAt (q : Claim w) (hd : w.types = Numeric.Vector.types T) : Prop :=
+  letI := Numeric.Vector.types T
   allArgs (fun _ : Fin q.body.params.sizes.length => Nat) fun ν =>
     ∀ δ, allArgs (fun i => Core.Val δ (Numeric.Source.ctx q.body.locals ν i)) fun ρ =>
-      q.body.checked.term.eval (nativeModel d.development.world (operations d).types)
-        ν (unrestricted ν) δ ρ = true
+      q.body.checked.term.eval (nativeModel w hd) ν (unrestricted ν) δ ρ = true
+
+def Claim.curried (q : Claim d.development.world) : Prop := q.curriedAt (operations d).types
 
 end Silmaril.Logic.Lem.Shallow.Sized

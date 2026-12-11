@@ -79,51 +79,66 @@ private theorem data_at {D r} (hr : w.rules = some r) (hd : w.types = D) :
     @Model.reduct D _ _ w.data (w.runtimeAt hd) = @Data.model D := by
   cases hd; exact w.dataLaw (by rw [hr]; rfl)
 
-variable (d : Standard.Linked t ss) (p : Claim d.development.world)
+variable (hd : w.types = Numeric.Vector.types T)
 
 open Numeric.Source.Meaning Reconstruction.Expression in
 /-- Direct meaning of the selected intrinsic reading of each original
 matrix. The lexical reindexing `env` is an equivalence. -/
-def SourceHolds : Prop :=
-  letI := Numeric.Vector.types d.prepared.types
-  let h := (operations d).types
-  ∀ ν δ ρ, ((p.reads h ν).choose).denote (d.development.world.runtimeAt h) δ
-    (direct (unrestricted ν) (values (w := d.development.world.frame) (ns := p.scope)
-      h (unrestricted ν) (fun _ => noForms)) δ) (env ν δ p.body.locals ρ) = true
+def sourceAt : Prop :=
+  letI := Numeric.Vector.types T
+  ∀ ν δ ρ, ((q.reads hd ν).choose).denote (w.runtimeAt hd) δ
+    (direct (unrestricted ν) (values (w := w.frame) (ns := q.scope)
+      hd (unrestricted ν) (fun _ => noForms)) δ) (env ν δ q.body.locals ρ) = true
 
-theorem source_iff : p.SourceHolds d ↔ p.Holds d :=
+theorem sourceAt_iff : q.sourceAt hd ↔ q.holdsAt hd :=
   forall_congr' fun ν => forall_congr' fun δ => forall_congr' fun ρ =>
-    iff_of_eq (congrArg (· = true) ((p.reads (operations d).types ν).choose_spec δ ρ))
+    iff_of_eq (congrArg (· = true) ((q.reads hd ν).choose_spec δ ρ))
 
-def atSize :=
-  letI := Numeric.Vector.types d.prepared.types
-  p.ground (operations d).vec.hom
+theorem curriedAt_eq : q.curriedAt hd = q.holdsAt hd := by
+  simp only [curriedAt, allArgs_iff]
+  rw [nativeModel_eq w hd]; rfl
 
-theorem holds_iff : p.Holds d ↔ ∀ ν, (p.atSize d ν).holds (Development.runtime d.development.world) := by
-  rw [runtime_at (w := d.development.world) (operations d).types]
-  exact forall_congr' fun ν => (p.ground_iff _ (data_at (operations d).policy (operations d).types)
-    (operations d).vec ν).symm
+variable {r : Rules} (op : Numeric.Adapter.Operations T w r)
 
-theorem curried_eq : p.curried d = p.Holds d := by
-  simp only [curried, allArgs_iff]
-  rw [nativeModel_eq d.development.world (operations d).types]; rfl
+def groundAt :=
+  letI := Numeric.Vector.types T
+  q.ground op.vec.hom
+
+theorem holdsAt_iff : q.holdsAt op.types ↔ ∀ ν, (q.groundAt op ν).holds (Development.runtime w) := by
+  rw [runtime_at op.types]
+  exact forall_congr' fun ν => (q.ground_iff _ (data_at op.policy op.types) op.vec ν).symm
+
+variable (d : Standard.Linked t ss) (p : Claim d.development.world)
+
+def SourceHolds : Prop := p.sourceAt (operations d).types
+
+theorem source_iff : p.SourceHolds d ↔ p.Holds d := p.sourceAt_iff (operations d).types
+
+def atSize := p.groundAt (operations d)
+
+theorem holds_iff : p.Holds d ↔ ∀ ν, (p.atSize d ν).holds (Development.runtime d.development.world) :=
+  p.holdsAt_iff (operations d)
+
+theorem curried_eq : p.curried d = p.Holds d := p.curriedAt_eq (operations d).types
 
 theorem viaCurried {P : Prop} (hp : P) (eq : p.curried d = P) : p.Holds d :=
   (p.curried_eq d).mp (eq.mpr hp)
 
-/-- All target components share the imported runtime. -/
-def Targets : Prop :=
-  let M := Development.runtime d.development.world
-  ∀ ν, let s := p.atSize d ν
-    ToHOL.family.holds M (ToHOL.sentence s) ∧
-    (∀ V, HOL4.FromLem.Family.family.holds M (HOL4.FromLem.Family.sentence V s)) ∧
-    (ToIsabelle.translate s).holds (ToIsabelle.expand M)
+/-- All target components share one interpretation. -/
+def targetTruth {F : Fragment} (M : Interpretation F) (s : Sentence F) : Prop :=
+  ToHOL.family.holds M (ToHOL.sentence s) ∧
+  (∀ V, HOL4.FromLem.Family.family.holds M (HOL4.FromLem.Family.sentence V s)) ∧
+  (ToIsabelle.translate s).holds (ToIsabelle.expand M)
 
-theorem targets_iff : p.Targets d ↔ p.Holds d := by
-  rw [holds_iff]
-  simp only [Targets, ToHOL.sat_iff, HOL4.FromLem.Family.sat_iff, ToIsabelle.satisfaction, ToIsabelle.restrict_expand]
-  exact forall_congr' fun _ => ⟨And.left, fun h => ⟨h, fun _ => h, h⟩⟩
+theorem targetTruth_iff {F : Fragment} (M : Interpretation F) (s : Sentence F) :
+    targetTruth M s ↔ s.holds M := by
+  simp only [targetTruth, ToHOL.sat_iff, HOL4.FromLem.Family.sat_iff, ToIsabelle.satisfaction, ToIsabelle.restrict_expand]
+  exact ⟨And.left, fun h => ⟨h, fun _ => h, h⟩⟩
+
+def Targets : Prop := ∀ ν, targetTruth (Development.runtime d.development.world) (p.atSize d ν)
+
+theorem targets_iff : p.Targets d ↔ p.Holds d :=
+  (forall_congr' fun _ => targetTruth_iff _ _).trans (p.holds_iff d).symm
 
 end Claim
-
 end Silmaril.Logic.Lem.Shallow.Sized

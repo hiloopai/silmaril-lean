@@ -58,6 +58,13 @@ def Realized (N : Interpretation x.claim.origin.frag) (μ : x.Meaning N.types) :
   N.terms.reduct x.claim.origin.data = Data.model ∧ N.terms.reduct x.claim.origin.lists = Lists.model ∧
     ∀ δ, Realizes N.terms δ (A.code _ _ _) (A.ok _ _ _) (μ δ)
 
+/-- For each type assignment, justify the forms and child terms used by
+this tree. The reader's licensing checks remain in `agrees`. -/
+def LocallyRealized (N : Interpretation x.claim.origin.frag) (μ : x.Meaning N.types) : Prop :=
+  letI := N.types
+  N.terms.reduct x.claim.origin.data = Data.model ∧ N.terms.reduct x.claim.origin.lists = Lists.model ∧
+    ∀ δ, ∃ ok, x.tree.Meets (A.code _ _ _) ok ∧ Realizes N.terms δ (A.code _ _ _) ok (μ δ)
+
 /-- Evaluate the *source tree*, with universal closure over every
 pointed type assignment and every displayed local. -/
 def Holds (N : Interpretation x.claim.origin.frag) (μ : x.Meaning N.types) : Prop :=

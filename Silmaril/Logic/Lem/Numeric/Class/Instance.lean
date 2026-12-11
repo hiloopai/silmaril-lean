@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Class.Selector
+public import Silmaril.Logic.Lem.Numeric.Class.Qualified.Signature
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
 
 /-! # Numeric instance heads and ordered dictionary bodies -/
@@ -16,10 +17,22 @@ inductive Note where
   | header (c : Header)
   | method (c : Header) (i : c.Index)
   | factory (cls : Key) (width : Nat) (key : Key)
+  | pending (key : Key) (q : Qualified)
+  | signature (key : Key) (q : Qualified)
 
 def Note.inputs : Note → Option (Key × Elaboration.FamilyInputs)
   | .method c i => some (c.key i, c.inputs i)
+  | .signature k q => some (k, q.inputs)
   | _ => none
+
+def signatures (ns : List Note) : List (Key × Qualified) :=
+  ns.filterMap fun n => match n with
+    | .method c i => some (c.key i, c.qualified i)
+    | .signature k q => some (k, q)
+    | _ => none
+
+def specifications (ns : List Note) : List (Key × Qualified) :=
+  ns.filterMap fun n => match n with | .pending k q => some (k, q) | _ => none
 
 def headers (ns : List Note) : List (Key × Header) :=
   ns.filterMap fun n => match n with | .header c => some (c.path, c) | _ => none

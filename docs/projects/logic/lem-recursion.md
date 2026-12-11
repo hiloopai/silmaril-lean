@@ -1991,15 +1991,50 @@ rejects the emitted group for binding `test44` twice. The HOL4 and
 Isabelle printers defer termination for this group. The Lean proofs
 use structural descent independently of the auxiliary scripts.
 
+#### Reading the original clause bodies
+
+[Clauses.Written.bundle][clauses-written] takes the prepared profile,
+Standard component and hooks of the containing policy. It has no
+permission for a parameter miss by default. Pass
+`Pattern.Source.Completion.parameter part.rules` for a component
+`part` of the parameter policy. Only patterns in the issuing file
+can use the extra permission. The reader rechecks the full lambdas
+and both list rows in the predecessor, verifies the publication and
+compares each saved definition after embedding the old symbols. It
+then peels only the formal parameters and result annotation. The
+operand plan retains the resulting typed trees in declaration order,
+including the independent definition at its actual position.
+
+[Single.unique and Three.unique][clauses-written-laws] compare the
+denotations of these source trees under candidate assignments with
+the installed definitions. They require the standard data and list
+operations and a realization of the local expression rules.
+`designated` supplies these hypotheses at the reference inputs.
+`Single.valid` and `Three.valid` apply to any primitive input policy.
+The saved bodies recompute at changed imports. The source equations
+and the three comparisons for a group require the hypotheses above.
+With a permitted miss the equation is for the selected completion.
+
+The kernel checks the three single declarations with and without
+the permission and a strict Boolean group with cons first. The
+executable checks include the literal arithmetic group in all six
+orders and a changed dictionary. The unchanged root with 28 imports
+gave six operand readings across four jobs on both selections. Only
+`test42` declined when the reader withheld permission. This last
+observation and the arithmetic group's reader acceptance use compiled
+evaluation. The all-input arithmetic laws above have kernel proofs.
+
 ```sh
 n=Silmaril.Logic.Lem.Recursion.Clauses
-make check CHECK_TARGETS="+$n.Examples +$n.Tests"
+make check CHECK_TARGETS="+$n.Examples +$n.Tests +$n.Written.Tests"
 ```
 
 [clauses-src]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L226-L232
 [clauses-api]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Adapter.lean
 [clauses-laws]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Thms.lean
 [clauses-test]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Examples.lean
+[clauses-written]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Read.lean
+[clauses-written-laws]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Thms.lean
 [clauses-sum]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Linked.lean
 
 ## What the linker supplies

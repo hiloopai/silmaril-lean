@@ -2,7 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Examples
 import all Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Pinned
-import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
+import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Replay
+import Silmaril.Logic.Lem.Reconstruction.Whole.Standard
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -70,10 +71,44 @@ private def expanded (isa : Bool) :=
 
 theorem read_expansion (isa : Bool) : expanded isa = some true := by cases isa <;> lem_rfl
 
+-- Check the shared installation callback at every selected source cut,
+-- including the imports, and recover the corresponding source equations.
+open Lem.Reconstruction.Whole (Bundle)
+
+private def Checked {t r ss} (p : Standard.Prepared t) (inc : Elaboration.Component p.rules r p.types)
+    (hooks : Elaboration.Hooks (some r) p.types) (b : Elaboration.SourceDevelopmentWith r p.types ss) : Prop :=
+  let d := Spine.ofCombined p inc hooks b
+  ∀ a ∈ declarations b,
+    ((Bundle.classesWith p inc 512 hooks).install (a.rules (d := d)) (a.types (d := d)) a.install).isSome ∧
+    ∃ g, scheduledWith? p inc b a (hooks := hooks) = some g ∧
+      g.Agrees ((Development.runtime b.development.world).reduct a.suffix.hom)
+
+private theorem checked {t r ss} (p : Standard.Prepared t) (inc : Elaboration.Component p.rules r p.types)
+    (hooks : Elaboration.Hooks (some r) p.types) (b : Elaboration.SourceDevelopmentWith r p.types ss)
+    (ok : (observedWith p inc hooks b).all Option.isSome) : Checked p inc hooks b := fun a ha =>
+  let g := evidenceAt p inc hooks b ok a ha
+  have got : scheduledWith? p inc b a (hooks := hooks) = some g := (Option.some_get _).symm
+  ⟨(congrArg Option.isSome (ite_eq_left (List.mem_filter.mp ha).2)).trans
+      (Option.isSome_map.trans (congrArg Option.isSome got)), g, got,
+    by rw [Development.runtime_reduct]; exact g.designated⟩
+
+open Recursion.Nominal in
+theorem binary_methods (isa : Bool) :
+    let p := Binary.Classes2.prepared isa
+    Checked p (Binary.Classes2.std isa) (Binary.adapter p).hooks (Binary.Classes2.source isa) :=
+  checked _ _ _ _ (by rw [Pinned.classes2]; rfl)
+
+theorem target_methods (isa : Bool) :
+    let b := Adapter.TargetValues.project isa
+    Checked b.prepared (.refl _) b.prepared.hooks b.source :=
+  checked _ _ _ _ (by change (observed _).all _ = true; rw [Pinned.classes3]; cases isa <;> rfl)
+
 run_elab do
   for name in [``installReader, ``covered_iff, ``matched_iff, ``Method.lowers, ``Method.agrees, ``Inactive.denotes, ``Factory.written_once,
       ``Factory.active_once, ``Factory.equation, ``Evidence.designated, ``Evidence.unique, ``bijective,
       ``Evidence.equations, ``interprets, ``source_equations, ``scheduled, ``linked, ``covers, ``permutation,
+      ``Replay.imports_eq, ``Replay.convert_eq, ``Replay.numerals_eq, ``Replay.adapter_eq, ``Replay.read,
+      ``Pinned.classes2, ``Pinned.classes3, ``evidenceAt, ``binary_methods, ``target_methods,
       ``Pinned.selected, ``client_coverage, ``read_expansion, ``use_values, ``refuses] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

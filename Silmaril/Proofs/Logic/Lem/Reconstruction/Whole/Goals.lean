@@ -26,7 +26,7 @@ theorem file_goals {t reg fs out} (c : Files t reg w fs out v) (x : ChainTree P 
     exact congrArg (_ ++ ·) (ih x.2 h.2)
 
 theorem origin (x : GoalTree A v) (N : Interpretation x.claim.origin.frag)
-    (μ : x.Meaning N.types) (law : x.Realized N μ) :
+    (μ : x.Meaning N.types) (law : x.LocallyRealized N μ) :
     x.claim.body.sentence.holds N ↔ x.Holds N μ := by
   obtain ⟨⟨k, kind, e, ns, w, b, f⟩, tree, agrees⟩ := x
   cases b <;> rename_i term
@@ -34,7 +34,8 @@ theorem origin (x : GoalTree A v) (N : Interpretation x.claim.origin.frag)
     let _ := N.types
     have eq := agrees.emits (c := term.term) rfl
     refine forall_congr' fun δ => forall_congr' fun ρ => ?_
-    have sem := tree.eval_emit law.1 law.2.1 (law.2.2 δ) agrees.2
+    obtain ⟨_, used, step⟩ := law.2.2 δ
+    have sem := tree.eval_emit law.1 law.2.1 step used
     erw [eq] at sem
     exact iff_of_eq (congrArg (· = true) (congrFun sem ρ))
 

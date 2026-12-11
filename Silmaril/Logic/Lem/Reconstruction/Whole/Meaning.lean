@@ -16,17 +16,26 @@ theorem goals_eq {t reg w fs} (b : Build t reg w fs)
     (goals b x h).map GoalTree.claim = b.obligations :=
   Proofs.file_goals b.files x.files h
 
+theorem GoalTree.Realized.toLocal {x : GoalTree A v} {N : Interpretation x.claim.origin.frag}
+    {μ : x.Meaning N.types} (law : x.Realized N μ) : x.LocallyRealized N μ :=
+  ⟨law.1, law.2.1, fun δ => ⟨_, x.agrees.2, law.2.2 δ⟩⟩
+
 theorem GoalTree.origin_iff (x : GoalTree A v) (N : Interpretation x.claim.origin.frag)
     (μ : x.Meaning N.types) (law : x.Realized N μ) :
     x.claim.body.sentence.holds N ↔ x.Holds N μ :=
-  Proofs.origin x N μ law
+  Proofs.origin x N μ law.toLocal
 
 /-- No pinned-runtime or model-admission premise. The primitive and
 form laws must hold in the reduct along the actual obligation map. -/
+theorem GoalTree.holds_iff_of_local (x : GoalTree A v) (M : Interpretation v.frag)
+    (μ : x.Meaning M.types) (law : x.LocallyRealized (M.reduct x.claim.extension.hom) μ) :
+    x.claim.sentence.holds M ↔ x.Holds (M.reduct x.claim.extension.hom) μ :=
+  (Sentence.holds_map _ M _).trans (Proofs.origin x (M.reduct x.claim.extension.hom) μ law)
+
 theorem GoalTree.holds_iff (x : GoalTree A v) (M : Interpretation v.frag)
     (μ : x.Meaning M.types) (law : x.Realized (M.reduct x.claim.extension.hom) μ) :
     x.claim.sentence.holds M ↔ x.Holds (M.reduct x.claim.extension.hom) μ :=
-  (Sentence.holds_map _ M _).trans (x.origin_iff (M.reduct x.claim.extension.hom) μ law)
+  x.holds_iff_of_local M μ law.toLocal
 
 /-- The adapted institution pins the imports and primitive batches.
 Entailment here concerns the two induced target rooms. -/

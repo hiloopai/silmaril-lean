@@ -1218,15 +1218,13 @@ read the above client on both Standard selections. With explicit
 vector carriers they also prove the result is the second element
 for every input, including both induced target readings. Executable
 tests cover multiple methods, reordered bodies, aliases, imports,
-overrides, shadowing, width zero and rejection cases. Ambiguous
-tuple grouping, abstract numeric class constraints and inferred
-polymorphic forwarding are outside this supplement's coverage.
+overrides, shadowing, width zero and rejection cases.
 
 The [pinned checker][numericinstance] rejects variable or default
 numeric instances. Its generated module name ends in `const`,
 so two literal instances of one class need distinct modules.
 The header passes `-ident`, `-isa` and `-hol`. The width-two,
-multi-module and explicit-bit clients pass `-ident` and `-isa`.
+multi-module and signed explicit-bit clients pass `-ident` and `-isa`.
 Their HOL runs exceeded a 12-second limit. The original
 [`classes.lem`][numericclassfixture] fails at `0b0000` with an
 unsatisfied vector numeral constraint. The separate signed client
@@ -1235,10 +1233,76 @@ instance alone but reports free variables on the empty-vector
 assertion. It accepts an index equal to the width, which the
 embedding rejects to keep element selection in bounds.
 These comparisons do not establish foreign printer correctness.
+### Signatures constrained by a length class
+
+```lem
+class (C ''n) val run : vector bool ''n -> bool end
+let alias xs = run xs
+val f : forall ''w. C ''w => vector bool ''w -> bool
+let f xs = alias xs
+instance (C 2) let run v = v.[1] end
+let test = (f : vector bool 2 -> bool)
+```
+
+Neither definition requires a preceding concrete instance. The
+[composed family test](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Tests.lean)
+proves in the kernel that for **every** natural width, vector and
+supplied method, the linked `f` applies that method to the vector.
+It also reads the width-two client in both Standard selections and
+proves the second-element equation for both induced target readings
+with explicit carriers.
+
+* [`Class.Qualified.hooks`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Install.lean)
+  takes the class and numeric components, alignment of the vector
+  carriers and an optional numeral reader. `Class.standard` supplies
+  Standard's class numeral reader. Put the original `Class.hooks`
+  first for direct calls to concrete methods.
+* [`Specifies`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Signature.lean)
+  records the ordinary type parameters, numeric ranges and ordered
+  length predicates. Each predicate binds a canonical class and
+  a size slot. The lowered scheme adds one dictionary arrow per
+  predicate. `admits_iff` recovers all written ranges.
+  [`Origin`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Body.lean)
+  checks the frozen signature or a free canonical forward with
+  distinct unannotated operands in order. Both routes check the
+  entire RHS. A definition needs a witness of its size constraints.
+* [`Use`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Use.lean)
+  retains the full installed profile and a substitution satisfying the
+  callee ranges throughout the caller domain. [`prepare`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Symbolic.lean)
+  checks the lexical slot, class, width equality and layout throughout
+  that domain. A concrete factory requires a provably constant width.
+  Plain numeric resolution refuses a marked qualified family, so a
+  written tuple cannot impersonate its implicit dictionary.
+* [`reads`, `source`, `installed` and `targets`](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Thms.lean)
+  reuse the common symbolic reader. Their [source forms](../../../Silmaril/Logic/Lem/Numeric/Class/Qualified/Meaning.lean)
+  interpret only the reference, using the preceding family and
+  dictionary values. Written applications, vectors and binders keep
+  their own trees. `source` needs the vector carrier equality.
+  `installed` uses the realization supplied by the binding rule.
+  `targets` needs the data and vector model inclusions supplied at
+  installation. Equality holds for arbitrary dictionary values.
+
+The pinned `-ident` and `-isa` accept the example, the two-class
+composition and both `parse_vec` clients with four explicit bits.
+The bit version uses a single unterminated line because a newline
+makes `#0` start a line directive in both lexers. The HOL printer
+reports an [unimplemented transformation for numeric variables](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/def_trans.ml#L555-L560).
+Pinned Lem accepts a contradictory range and unguarded first-element
+access in definitions that the embedding rejects. The embedding
+also rejects wrong-class, phantom-width, duplicate, unbound and
+missing instance controls, as does pinned Lem.
+
+The checker still needs enough observations to determine the sizes.
+It declines ambiguous tuple groupings, general implicit constraint
+inference and a single signature mixing ordinary class dictionaries
+with length class dictionaries. Ordinary type parameters can occur
+alongside length predicates.
+
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Tests
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Tests +Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
 ```
 
 [numericinstance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3310-L3371
