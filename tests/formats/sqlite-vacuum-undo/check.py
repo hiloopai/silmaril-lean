@@ -1,6 +1,9 @@
 """Run python3 tests/formats/sqlite-vacuum-undo/check.py [--unix] from the root."""
+from contextlib import ExitStack
 from pathlib import Path
 import argparse
+import errno
+import select
 import os
 import subprocess
 import tempfile
@@ -13,137 +16,229 @@ SOURCE = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c
 
 def sql(shell, db, stmt, trace=False):
     flags = ["-vfstrace"] if trace else []
-    return subprocess.check_output([shell, *flags, "-batch", "-bail", db, stmt],
+    return subprocess.check_output([shell, *flags, "-batch", "-bail", "-init", "/dev/null", db, stmt],
                                    stderr=subprocess.STDOUT, text=True)
 
 
-class InjectedError(OSError):
-    """Only deliberately injected failures may be caught by the experiment."""
+# Independent expected trace and failure classes for the Lean controller.
+STOPS = {
+    "lock": "refused", "checkSource": "refused",
+    "create": "untouched", "writeBody": "untouched", "syncBody": "untouched", "syncCreate": "untouched",
+    "activate": "inspectJournal",
+    "syncActive": "recover", "closeJournal": "recover",
+    "writeDb": "recover", "truncateDb": "recover", "syncDb": "recover",
+    "unlink": "uncertain", "syncDelete": "uncertain",
+}
+ORDER = list(STOPS)
+
+
+def drive(process, perform):
+    """The Lean controller requests operations. The backend acknowledges each."""
+    print("run", file=process.stdin, flush=True)
+    calls = []
+    while True:
+        if not select.select([process.stdout], [], [], 30)[0]:
+            raise TimeoutError("rollback controller did not respond")
+        line = process.stdout.readline()
+        match [part.rsplit(".", 1)[-1] for part in line.split()]:
+            case ["op", name]:
+                assert name == ORDER[len(calls)], (name, calls)
+                calls.append(name)
+                print("ok" if perform(name) else "fail", file=process.stdin, flush=True)
+            case ["stop", name, status]:
+                assert name == calls[-1]
+                return calls, status
+            case ["committed"]:
+                return calls, "committed"
+            case _:
+                raise ValueError(f"unexpected controller reply {line!r}")
+
+
+class Scratch:
+    """Unix backend. The caller supplies bytes only. No external filename."""
+
+    def __init__(self, stack, original, replacement, undo):
+        self.stack = stack
+        folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.path = folder / "trial"
+        self.hot = folder / "trial-journal"
+        self.directory = os.open(folder, os.O_DIRECTORY)
+        stack.callback(os.close, self.directory)
+        self.db = stack.enter_context(self.path.open("x+b", buffering=0))
+        self.inode = os.fstat(self.db.fileno()).st_ino
+        self.preimage = original
+        self.replacement = replacement
+        self.undo = undo
+        self.locked = False
+        self.journal = None
+        if self.db.write(original) != len(original):
+            raise OSError("short write creating scratch database")
+        os.fsync(self.db.fileno())
+        os.fsync(self.directory)
+
+    def perform(self, op, short=False):
+        import fcntl
+
+        def write(file, data):
+            part = data[:len(data) // 2] if short else data
+            return os.pwrite(file.fileno(), part, 0) == len(data)
+
+        if op == "lock":
+            try:
+                fcntl.lockf(self.db, fcntl.LOCK_EX | fcntl.LOCK_NB, 512, 1 << 30)
+            except OSError as err:
+                if err.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                return False
+            self.locked = True
+            return True
+
+        assert self.locked
+        match op:
+            case "checkSource":
+                self.db.seek(0)
+                return self.db.read() == self.preimage
+            case "create":
+                try:
+                    self.journal = self.stack.enter_context(self.hot.open("xb", buffering=0))
+                except FileExistsError:
+                    return False
+            case "writeBody":
+                # hasHotJournal screens on byte zero. Sync the rest of the
+                # magic, count, original size and records before activating.
+                return write(self.journal, b"\0" + self.undo[1:])
+            case "syncBody" | "syncActive":
+                os.fsync(self.journal.fileno())
+            case "syncCreate" | "syncDelete":
+                os.fsync(self.directory)
+            case "activate":
+                return write(self.journal, self.undo[:1])
+            case "closeJournal":
+                self.journal.close()
+            case "writeDb":
+                return write(self.db, self.replacement)
+            case "truncateDb":
+                os.ftruncate(self.db.fileno(), len(self.replacement))
+            case "syncDb":
+                os.fsync(self.db.fileno())
+            case "unlink":
+                self.hot.unlink()
+            case _:
+                raise ValueError(op)
+        return True
+
+    def release(self):
+        if self.journal is not None:
+            self.journal.close()
+        self.db.close()  # Also releases the POSIX lock. Never discard undo here.
+
+
+def trial(controller, shell, reopen, original, replacement, undo, fault, when):
+    with ExitStack() as stack:
+        backend = Scratch(stack, original, replacement, undo)
+        path, hot = backend.path, backend.hot
+        if when in ("reader", "writer"):
+            reader = stack.enter_context(subprocess.Popen(
+                [shell, "-batch", "-bail", "-init", "/dev/null", path], stdin=subprocess.PIPE, stdout=subprocess.PIPE))
+            begin = b"begin" if when == "reader" else b"begin immediate"
+            reader.stdin.write(begin + b"; select count(*) from sqlite_schema;\n")
+            reader.stdin.flush()
+            assert select.select([reader.stdout], [], [], 10)[0]
+            assert reader.stdout.readline().strip().isdigit()
+        elif when == "stale":
+            backend.preimage = original[:-1] + bytes([original[-1] ^ 1])
+        elif when == "exists":
+            hot.write_bytes(b"\0existing")
+
+        def perform(op):
+            if op == fault and when == "before":
+                return False
+            ok = backend.perform(op, short=(op == fault and when == "short"))
+            if op == fault and when == "after":
+                assert ok
+                return False
+            return ok
+
+        calls, outcome = drive(controller, perform)
+        expected = ORDER if fault is None else ORDER[:ORDER.index(fault) + 1]
+        assert calls == expected and outcome == STOPS.get(fault, "committed"), (fault, when, calls, outcome)
+        if when in ("reader", "writer"):
+            assert not backend.locked
+            reader.communicate(b"rollback;\n", timeout=10)
+            assert reader.returncode == 0
+        if backend.locked:
+            blocked = subprocess.run([shell, "-bail", "-init", "/dev/null", path, "pragma schema_version"],
+                                     capture_output=True, timeout=10)
+            assert blocked.returncode != 0 and b"locked" in blocked.stderr
+        backend.release()
+
+        # Independently predict disk state, including errors reported *after*
+        # activation or unlink. The failed op is never acknowledged by Lean.
+        effected = calls if fault is None or when == "after" else calls[:-1]
+        deleted = "unlink" in effected
+        active = "activate" in effected and not deleted
+        if when == "exists":
+            assert hot.read_bytes() == b"\0existing"
+        elif deleted or "create" not in effected:
+            assert not hot.exists()
+        elif active:
+            assert hot.read_bytes() == undo
+        else:
+            staged = b"\0" + undo[1:]
+            if fault == "writeBody" and when == "short":
+                assert hot.read_bytes() == staged[:len(staged) // 2]
+            else:
+                assert hot.read_bytes() == (staged if "writeBody" in effected else b"")
+
+        if "truncateDb" in effected:
+            expected_bytes = replacement
+        elif "writeDb" in effected:
+            expected_bytes = replacement + original[len(replacement):]
+        elif fault == "writeDb" and when == "short":
+            n = len(replacement) // 2
+            expected_bytes = replacement[:n] + original[n:]
+        else:
+            expected_bytes = original
+        assert path.read_bytes() == expected_bytes, (fault, when)
+
+        # A failed recovery attempt must leave the active journal available.
+        # Only the injected pager reopens the file after lock release.
+        if active:
+            refused = reopen(path, readonly=True)
+            assert refused.returncode and "readonly" in refused.stdout
+            assert hot.read_bytes() == undo and path.read_bytes() == expected_bytes
+        result = reopen(path, readonly=False)
+        result.check_returncode()
+        trace = result.stdout
+        assert "ok" in trace.splitlines()
+        if active:
+            assert "xLock(trial,EXCLUSIVE)" in trace and "xWrite(trial," in trace and "xSync(trial," in trace
+            assert not hot.exists()
+        else:
+            assert "xWrite(trial," not in trace
+        assert path.stat().st_ino == backend.inode
+        assert path.read_bytes() == (replacement if deleted else original), (fault, when)
 
 
 def unix_trials(shell, original, replacement, undo):
-    """Exercise DELETE journal ordering in a fresh directory for each fault."""
-    import errno
-    import fcntl
-    import select
+    def reopen(path, *, readonly):
+        flags = ["-readonly"] if readonly else ["-vfstrace"]
+        return subprocess.run([shell, "-batch", "-bail", "-init", "/dev/null",
+                               *flags, path, "pragma integrity_check"], timeout=20,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    def exclusive(file):
-        # Locking.Defs gives the pending byte, reserved byte and 510 shared
-        # bytes. This experiment acquires them atomically in one request.
-        fcntl.lockf(file, fcntl.LOCK_EX | fcntl.LOCK_NB, 512, 1 << 30)
-
-    with tempfile.TemporaryDirectory() as directory:
-        db = Path(directory) / "busy"
-        db.write_bytes(original)
-        with subprocess.Popen([shell, "-batch", "-bail", db], stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE) as reader:
-            reader.stdin.write(b"begin; select count(*) from sqlite_schema;\n")
-            reader.stdin.flush()
-            assert select.select([reader.stdout], [], [], 10)[0], "reader did not respond"
-            assert reader.stdout.readline().strip().isdigit()
-            with db.open("r+b", buffering=0) as file:
-                try:
-                    exclusive(file)
-                except OSError as exc:
-                    assert exc.errno in (errno.EACCES, errno.EAGAIN)
-                else:
-                    raise AssertionError("exclusive lock succeeded during a SQLite read")
-                reader.communicate(b"rollback;\n", timeout=10)
-                assert reader.returncode == 0
-                exclusive(file)
-                assert file.read() == original and not db.with_name("busy-journal").exists()
-
-    # The expected state when the lock is released. A failed last directory
-    # sync leaves a visible commit with unknown persistence across power loss.
-    cases = {
-        "stale": "refused",
-        "write-body": "unchanged",
-        "sync-body": "unchanged",
-        "sync-create": "unchanged",
-        "activate": "unchanged",
-        "sync-active": "recover",
-        "write-db": "recover",
-        "truncate": "recover",
-        "sync-db": "recover",
-        "unlink": "recover",
-        "sync-delete": "uncertain",
-        None: "committed",
-    }
-    for fault, expected in cases.items():
-        with tempfile.TemporaryDirectory() as directory:
-            db = Path(directory) / "trial"
-            hot = db.with_name("trial-journal")
-            db.write_bytes(original)
-            inode = db.stat().st_ino
-            state = "refused"
-
-            def before(call):
-                if call == fault:
-                    raise InjectedError(call)
-
-            def write(file, data, call):
-                # Force a real partial overwrite, including a torn magic
-                # during activation. Unrelated short writes fail the test.
-                length = len(data) // 2 if call == fault else len(data)
-                if os.pwrite(file.fileno(), data[:length], 0) != length:
-                    raise OSError("unexpected short write")
-                if length != len(data):
-                    raise InjectedError(call)
-
-            def sync_directory(call):
-                before(call)
-                fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    os.fsync(fd)
-                finally:
-                    os.close(fd)
-
-            with db.open("r+b", buffering=0) as file:
-                exclusive(file)
-                preimage = bytes([original[0] ^ 1]) + original[1:] if fault == "stale" else original
-                if file.read() == preimage:
-                    state = "unchanged"
-                    try:
-                        with hot.open("xb", buffering=0) as journal:
-                            write(journal, bytes(12) + undo[12:], "write-body")
-                            before("sync-body")
-                            os.fsync(journal.fileno())
-                            sync_directory("sync-create")
-                            write(journal, undo[:12], "activate")
-                            state = "recover"
-                            before("sync-active")
-                            os.fsync(journal.fileno())
-                            write(file, replacement, "write-db")
-                            before("truncate")
-                            file.truncate(len(replacement))
-                            before("sync-db")
-                            os.fsync(file.fileno())
-                        before("unlink")
-                        hot.unlink()
-                        state = "uncertain"
-                        sync_directory("sync-delete")
-                        state = "committed"
-                    except InjectedError as exc:
-                        assert str(exc) == fault
-                assert state == expected, (fault, state)
-                reader = subprocess.run([shell, "-bail", db, "pragma schema_version"],
-                                        capture_output=True, timeout=10)
-                assert reader.returncode != 0 and b"locked" in reader.stderr, fault
-
-            if state in ("refused", "unchanged"):
-                assert db.read_bytes() == original, fault
-            if state == "refused":
-                assert not hot.exists()
-            if state == "recover":
-                assert hot.read_bytes() == undo
-            trace = sql(shell, db, "pragma integrity_check", trace=True)
-            assert "ok" in trace.splitlines(), fault
-            if state == "recover":
-                assert "xWrite(trial," in trace and "xSync(trial," in trace, fault
-                assert not hot.exists()
-            visible = replacement if state in ("uncertain", "committed") else original
-            assert db.stat().st_ino == inode and db.read_bytes() == visible, fault
-    return 1 + len(cases)
+    cases = [(op, when) for op in ORDER for when in ("before", "after")]
+    cases += [(op, "short") for op in ("writeBody", "activate", "writeDb")]
+    cases += [("lock", "reader"), ("lock", "writer"), ("checkSource", "stale"),
+              ("create", "exists"), (None, "success")]
+    driver = DRIVER.with_name("Drive.lean")
+    with subprocess.Popen([LAKE, "env", "lean", "-DwarningAsError=true", "--run", driver],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as controller:
+        for fault, when in cases:
+            trial(controller, shell, reopen, original, replacement, undo, fault, when)
+        controller.stdin.close()
+        assert controller.wait(timeout=10) == 0
+    return len(cases)
 
 
 def exercise(shell, tmp, size, sector, target_size, unix):
@@ -157,6 +252,13 @@ def exercise(shell, tmp, size, sector, target_size, unix):
         insert into t values(-123,randomblob({size + 1}));
         drop table gone;
     """)
+    observe = """
+        pragma user_version;
+        select type,name,tbl_name,sql from sqlite_schema order by name;
+        select k,typeof(x),hex(x) from t order by k;
+    """
+    assert sql(shell, src, "pragma integrity_check") == "ok\n"
+    rows = sql(shell, src, observe)
     original = src.read_bytes()
     encoded = tmp / f"undo-{size}"
     subprocess.run([LAKE, "env", "lean", "-DwarningAsError=true", "--run",
@@ -165,9 +267,10 @@ def exercise(shell, tmp, size, sector, target_size, unix):
     journal = encoded.read_bytes()
     assert len(journal) == sector + (size + 8) * (len(original) // size) + 8
     sql(shell, src, f"pragma page_size={target_size};vacuum;")
+    assert sql(shell, src, "pragma integrity_check") == "ok\n"
+    assert sql(shell, src, observe) == rows
     compact = src.read_bytes()
-    # Simulate states after an undo file is durable. Nothing here implements
-    # journal activation, commit, a power failure or a live locking protocol.
+    # Isolate pager playback from the optional Unix ordering trials below.
     for damaged in [
         original,
         compact[:size + 137] + original[size + 137:],
@@ -194,8 +297,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--unix", action="store_true", help="test POSIX locking and injected I/O faults")
     args = parser.parse_args()
-    subprocess.run([LAKE, "build", "--wfail", "+Silmaril.Formats.Sqlite.Vacuum.Undo.Defs"],
-                   check=True)
+    targets = ["+Silmaril.Formats.Sqlite.Vacuum.Undo.Defs"]
+    if args.unix:
+        targets.append("+Silmaril.Formats.Sqlite.Vacuum.Rollback.Thms")
+    subprocess.run([LAKE, "build", "--wfail", *targets], check=True)
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         shell = tmp / "sqlite3"
