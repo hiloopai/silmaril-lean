@@ -64,6 +64,24 @@ def elaborateWith (w : World) (s : Scope) (go : Elaboration.Recur w s.visible []
       Signed.checkBody w s go b a i.val (.inferred spec ok.1 ⟨ok.2.1.1, noSelf⟩ ok.2.2.1 ok.2.2.2)
     else reject span "ambiguous indexed function name or tuple shape"
 
+/-- Retain the original typed body and its equation in the preceding world.
+The certificate includes the quotient rank and correspondence of both arms. -/
+def primitives (o : Signed.Origin w s b) (q : Checked w o.body) : Elaboration.Primitives w :=
+  letI := w.types
+  { o.batch (table w.runtime q.arms q.checked.ranks) with
+    fixedBody? := some ⟨_, o.fixedBody⟩
+    fixedLaw := by
+      rintro _ ⟨⟩
+      exact (solves_iff w.runtime q.arms q.checked.ranks q.corresponds _).mpr rfl }
+
+theorem retained (o : Signed.Origin w s b) (q : Checked w o.body) :
+    (primitives o q).fixedBody? = some ⟨o.ty, o.fixedBody⟩ := rfl
+
+/-- Only the installation certificate changes. -/
+theorem install_eq (o : Signed.Origin w s b) (q : Checked w o.body) :
+    letI := w.types
+    w.install (primitives o q) = w.install (o.batch (table w.runtime q.arms q.checked.ranks)) := rfl
+
 def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d : Surface.Decl)
     (p : Publication) (go : Elaboration.Recur w s.visible []) (b : Source.Binding)
     (src : d.val = .value (.recursive ts [b])) (sel : Elaboration.selected t ts = true)
@@ -76,7 +94,7 @@ def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d 
     match compile w on o.body with
     | none => reject b.body.span "cannot certify the accumulator-first quotient call"
     | some q =>
-      let f := Elaboration.Extension.install w (o.batch (table w.runtime q.arms q.checked.ranks)) on
+      let f := Elaboration.Extension.install w (primitives o q) on
       .ok (Elaboration.Installation.step f hr [o.premise]
         (inc _ _ ⟨ts, b, o.toPlan, src, sel, pub, rfl, q.arms, q.checked.ranks, q.corresponds, rfl⟩)
         (fun _ h => (List.mem_singleton.mp h).symm ▸ o.checked))

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Classes.Interpretation.Thms
 public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Grouped
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Targets
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Notes
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Claims
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Bodies
@@ -226,6 +227,51 @@ theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (
       (s.pending.lookup y).isSome :=
   Proofs.primary_eq_iff ne
 
+/-- Recover the selected original method names and their types, in
+source order, from the fields of the runtime dictionary. -/
+theorem targetClass_fields {path flag name p ms c}
+    (h : Source.ClassIn ns path (.classDef flag name (.ty p) ms) c) (t : Surface.Target) :
+    Source.FieldsIn ns p.val (activeMethods t ms)
+      (targetClass c (activeFields t (.classDef flag name (.ty p) ms) c)).methods :=
+  Proofs.targetFields h t
+
+/-- A proper selection is recorded under the complete class descriptor. -/
+theorem selection_add (info : Inventory) (c : Class) (is : List c.Field) (h : properSelection c is) :
+    (info.add (.cls c is)).context.selection? c = some is := by
+  simp [Inventory.add, Context.selection?, h, Fin.cast_refl]
+
+/-- The indices that need a hidden check are exactly those that cannot
+be observed at any position of the restricted dictionary. -/
+theorem otherFields_iff (c : Class) (is : List c.Field) (i : c.Field) :
+    i ∈ otherFields c is ↔ ¬∃ j, sourceField c is j = i := by
+  rw [Proofs.sourceField_mem]
+  simp [otherFields]
+
+/-- Specialization and body selection refer to the same original field. -/
+theorem restrictInstance_field (a : Source.ParsedInstance) (is : List a.profile.cls.Field)
+    (j : (restrictClass a.profile.cls is).Field) :
+    let r := a.profile
+    let i := sourceField r.cls is j
+    (restrictInstance a is).profile.cls.field r.spec.plain.body j = r.cls.field r.spec.plain.body i ∧
+      (restrictInstance a is).bodies j = a.bodies i := by
+  exact ⟨congrArg (fun x => x.2.subst (fun _ => a.profile.spec.plain.body)) (restrictClass_get _ _ j), rfl⟩
+
+/-- Selecting fields preserves the instance head, prerequisites and default status. -/
+theorem FactoryFields.profile {raw a cs} (h : FactoryFields w ctx ns raw a cs) :
+    a.profile.cls = ctx.carrierClass raw.profile.cls ∧ a.profile.spec = raw.profile.spec ∧
+    a.profile.isDefault = raw.profile.isDefault ∧ a.params = raw.params :=
+  Proofs.factoryProfile h
+
+/-- Each omitted body has a private typing and dictionary insertion, or
+an independent lowering in the preceding composed policy. -/
+theorem Hidden.checked {a B js cs} (h : Hidden w ctx ns a B js cs)
+    (hc : ∀ c ∈ cs, c.Lowered (w := w)) (i : a.profile.cls.Field) (hi : i ∈ js) :
+    InactiveField w ctx ns ns.unavailable a B i ∨
+      ∃ (u : Term w.frag a.profile.spec.ctx (a.profile.cls.field a.profile.spec.plain.body i))
+        (c : Elaboration.DeclPremise w.frag),
+        ChildOf ns a.params (slots a.profile.spec) (a.bodies i).val u c ∧ c.Lowered (w := w) :=
+  Proofs.hidden h hc i hi
+
 /-- Every new definition keeps its interpretation through arbitrary
 later linker extensions, including continuation from typed imports. -/
 theorem installed_value {v : World} (k : Key) (s : Core.Scheme) (t : Body w.frag s)
@@ -262,6 +308,17 @@ theorem Context.unavailable_symbol {k : Key} {sig : Scheme}
 
 /-- The source body has a unique meaning for *each* interpretation
 of the private symbols. No such interpretation is exported. -/
+theorem InactiveField.denotes {unavailable a B i} (h : InactiveField w ctx ns unavailable a B i)
+    (enabled : w.rules.isSome) (he : B.data = w.data) :
+    letI := w.types
+    let r := a.profile
+    ∃ (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
+      TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
+        ∃! x, Denotes (w.runtime.sum extra) (B.instances.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
+          t (fun j => j.elim0) x :=
+  Proofs.inactive_denotes h enabled he
+
 theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)
     (enabled : w.rules.isSome) (i : a.profile.cls.Field) :
     letI := w.types
@@ -272,8 +329,10 @@ theorem InactiveFields.denotes {unavailable a} (h : InactiveFields w ctx ns unav
       TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
       ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         ∃! x, Denotes (w.runtime.sum extra) (rs.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
-          t (fun j => j.elim0) x :=
-  Proofs.inactive_denotes h enabled i
+          t (fun j => j.elim0) x := by
+  obtain ⟨B, he, hr, fields⟩ := h
+  obtain ⟨t, ht, hu⟩ := (fields i).denotes enabled he
+  exact ⟨B.instances, t, hr, ht, hu⟩
 
 theorem Projections.lookup_eval {v z : World} {c : Class} {is : List c.Field} (h : Projections c w is v)
     (enabled : w.rules.isSome) (ext : Extension v z) (i : c.Field) (hi : i ∈ is) :

@@ -2,6 +2,12 @@ theory Inspect
   imports Client
 begin
 
+lemma rise_selector: "(case Rise p of Leaf _ \<Rightarrow> None | Rise y \<Rightarrow> Some y) = Some p"
+  by simp
+
+lemma back_selector: "(case Back xs of Load _ \<Rightarrow> None | Back ys \<Rightarrow> Some ys) = Some xs"
+  by simp
+
 lemma read_bud: "Client.read (bud x) = x"
   by (simp add: bud_def)
 
@@ -14,8 +20,8 @@ lemma hit: "Client.read (bud True)"
 lemma miss: "\<not> Client.read fallen"
   by (simp add: fallen_def)
 
-thm vine2.case knot3.case read_bud read_back hit miss
-thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss
+thm vine2.case knot3.case read_bud read_back hit miss rise_selector back_selector
+thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector
 
 ML_val \<open>
   fun expected p th =
@@ -27,6 +33,10 @@ ML_val \<open>
   val _ = expected @{prop "Client.read (Client.bud True)"} @{thm hit}
   val _ = expected @{prop "Client.fallen = Vine.Rise (True, Vine.Back [Vine.Leaf True])"} @{thm fallen_def}
   val _ = expected @{prop "\<not> Client.read Client.fallen"} @{thm miss}
+  val _ = expected @{prop "(case Vine.Rise (p::bool * Vine.knot3) of
+    Vine.Leaf _ \<Rightarrow> None | Vine.Rise y \<Rightarrow> Some y) = Some p"} @{thm rise_selector}
+  val _ = expected @{prop "(case Vine.Back (xs::Vine.vine2 list) of
+    Vine.Load _ \<Rightarrow> None | Vine.Back ys \<Rightarrow> Some ys) = Some xs"} @{thm back_selector}
   fun inspect th =
     let val n = Thm_Name.print (Thm.get_name_hint th)
     in if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso
@@ -34,7 +44,7 @@ ML_val \<open>
       then n ^ " " ^ ML_Syntax.print_term (Thm.full_prop_of th) ^ "\n"
       else error ("Unexpected dependencies in " ^ n)
     end
-  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss}
+  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector}
   val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.ext "txt" (Path.basic "terms")))
     (String.concat (map inspect facts))
 \<close>

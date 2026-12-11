@@ -16,7 +16,7 @@ import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Indexed.Example
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -215,6 +215,16 @@ run_elab do
     ``Variant.Indexed.holds_iff, ``Variant.Indexed.view_judgment_iff, ``Variant.Indexed.linked_iff,
     ``Variant.Indexed.Example.linked, ``Variant.Indexed.Example.argument_eq, ``Variant.Indexed.Example.ground,
     ``Variant.Indexed.Example.equation, ``Variant.Indexed.Example.judgments, ``Variant.Indexed.Example.assertions,
+    ``Datatype.Indexed.Ground.resolve, ``Datatype.Indexed.Ground.specialize, ``Datatype.Indexed.Ground.Fields.name,
+    ``Datatype.Indexed.Ground.Checked.retains, ``Datatype.Indexed.Ground.bijective, ``Datatype.Indexed.Ground.member,
+    ``Datatype.Indexed.Ground.back_make, ``Datatype.Indexed.Ground.split, ``Datatype.Indexed.Ground.test,
+    ``Datatype.Indexed.Ground.select, ``Datatype.Indexed.Ground.model_eq,
+    ``Variant.Ground.exports?, ``Variant.Ground.published, ``Variant.Ground.constructors, ``Variant.Ground.installed,
+    ``Variant.Ground.reduct, ``Variant.Ground.judgment_iff, ``Variant.Ground.linked_iff,
+    ``Variant.Ground.Example.exact_request, ``Variant.Ground.Example.generated, ``Variant.Ground.Example.linked,
+    ``Variant.Ground.Example.exports, ``Variant.Ground.Example.same, ``Variant.Ground.Example.judgments,
+    ``Variant.Ground.Example.open_rejected, ``Variant.Ground.Example.mismatch_rejected,
+    ``Variant.Ground.Example.hit_holds, ``Variant.Ground.Example.equation, ``Variant.Ground.Example.read_returned,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,
