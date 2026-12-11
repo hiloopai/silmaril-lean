@@ -74,12 +74,42 @@ typed development at any file boundary. `Chain.typed_append_iff`
 requires the suffix to start at the prefix's exact exports and world.
 `Batch.link_recover` proves that [renaming the erased bodies][recon-link]
 computes the linker's symbol map and **all** its obligations in order.
-[`Batch.source_iff`][recon-src] adds successful lexing and the mixed
-declaration grammar on each input in its original position.
+[`Batch.source_iff`][recon-src] requires the character grammar
+and the mixed declaration grammar through EOF for each named input in
+its original position. Locations count UTF-8 bytes over Lean strings.
 [`parsed_after`][recon-std] decomposes successful `Standard.linkAfter`
 calls. `goal_holds` gives satisfaction under reduct for any interpretation.
 `Batch.goal_targets` relates validity in the induced HOL4 and Isabelle
 institutions to the original universally closed goal in the pinned runtime.
+
+Import [`Silmaril.Logic.Lem.Reconstruction.Meaning.Thms`][recon-meaning]
+for the complete source interface.
+
+- Given a prepared policy, `List.Forall₂ FileGrammar ss fs` and
+  `b.Typed p.rules.target fs`, `b.standard p hf hb` recovers a
+  `Standard.Linked`. Use `Batch.standard_eq` to identify it with a
+  computed result by comparing erased candidates.
+- `linkSources_meaning` takes a successful run with any profile. It
+  recovers preparation, the priority schedule, the exact result and its
+  ordered projection. `linkAfter_meaning` gives the grammatical and
+  independently typed suffix, its schedule over the prefix registry,
+  composition of the symbol maps and goals, and bijective model reduct.
+  This uses one fixed plan. A fresh link of the concatenated inputs
+  could choose another plan or schedule.
+- `Batch.source_value` takes a selected plain binding, its extracted
+  RHS and a public path resolving to its canonical key. An ordinary
+  definition yields a successful native lookup and an evaluation equation
+  at every type assignment. Installer cases carry the separate `Adapted`
+  judgment. `ordinary_value` takes direct evidence of a definition.
+- `Batch.source_claim` takes a selected claim in the original files,
+  including nested blocks. It locates that obligation and its closed
+  projection and identifies both target entailments with runtime truth
+  at the declaration. These are the induced models of one development.
+
+[The three-file example][meaning-ex] supplies a relay before its
+dependency, resumes with a client and recovers the same linked object.
+It proves the polymorphic equation through a module alias and refutes
+the client's projected assertion in the induced Isabelle institution.
 
 [The import proof][recon-ex] constructs both files independently, forces
 the exact reference for `Dep.flag` and identifies the computed
@@ -452,3 +482,5 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [recon-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Examples/Thms.lean
 [recon-test]: ../../../Silmaril/Logic/Lem/Reconstruction/Tests.lean
 [recon-src]: ../../../Silmaril/Logic/Lem/Reconstruction/Source/Thms.lean
+[recon-meaning]: ../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Thms.lean
+[meaning-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Meaning/Examples.lean
