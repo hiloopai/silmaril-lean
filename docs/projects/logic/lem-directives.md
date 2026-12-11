@@ -148,6 +148,31 @@ foreign quotations, length families, existing definitions and dedicated
 primitive installations. It does not register an inline expansion,
 validate emitted target terms or assert agreement of distinct targets.
 
+An ordinary `let {isabelle} f x = tag x` **can** use the declared
+dictionary. Link that selection with Standard and use the supplement
+only on the side with the pure representation. The mixed regression
+passes `Spine.checkStrict`.
+
+For an ordinary `let {ocaml} f x = tag x` between the constrained
+`val` and both representations, neither prover installs the binding.
+The existing strict check for a private alternative requires a live
+symbol at that point. [`Forward.checkJoint`](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Joint.lean)
+reuses the manual selection checks and `Spine.checkAccounted`. Only
+an OCaml-only ordinary binding can use the additional rule. Both
+sites must have the **vacant** primary, the original preceding local
+signature, the frozen qualification and an unambiguous plain type.
+The rule checks the original binding with the ordered dictionary
+locals in each actual world, comparing the scopes and loading matching
+instance tables there and at the end. An instance registered later
+cannot discharge a ground call here.
+
+`Alternative.Pair.atSource` identifies the original binding on both
+sides. `Alternative.Body.stable` transports its checked term's value
+without installing it or equating it to either representation.
+`joint_iff_strict` recovers the strict manual policy when there are
+no such additional witnesses. The inactive rule gives no OCaml
+execution semantics.
+
 ### Representing an existing value
 
 The default `verifyStored` uses the original definition at the canonical
