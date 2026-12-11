@@ -720,7 +720,10 @@ These equations hold in the designated linked runtime.
   recursive groups, intervening declarations, qualified signatures,
   length parameters and ambiguous tuples. An unselected inline may remain
   when the name has an installed profile, as with [`Bool.imp`][bool]. Use [`Spine.checkStrict`](lem-directives.md#inlines-excluded-from-a-link)
-  for a paired lowering certificate of each inline skipped by both links. A target-private binding without a `val` can be
+  for a paired lowering certificate of each inline skipped by both links.
+  It also [checks excluded quotation-free function representations](lem-directives.md#function-representations-excluded-from-a-link).
+  `Directives.Inactive.Replacement.outstanding` lists excluded foreign
+  representations. A target-private binding without a `val` can be
   used privately. Standard may reject an undischarged `val` that the
   reference permits when unused. Standard also requires a checked equation
   for an inline replacement of an existing value.

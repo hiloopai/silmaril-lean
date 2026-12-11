@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check excluded inline bodies against pinned Lem and both linked selections."""
+"""Check excluded inlines and term replacements against pinned Lem and both selections."""
 
 import argparse
 import os
@@ -8,13 +8,30 @@ import subprocess
 import tempfile
 
 from check import HERE, REV, URL, fetch, run
+from checkpoint import compiled_standard
 from coverage import compiled_libraries, driver_environment
 
 BASE = "val f : bool -> bool\nlet f x = x\nlet inline {ocaml} f x = "
 CLASSES = "class (Tag 'a) val tag : 'a -> bool end\nclass (Req 'a) val req : 'a -> bool end\n"
 INSTANCE = "instance (Req bool) let req x = x end\n"
-USE = "val test : forall 'a. Tag 'a => 'a -> bool\nlet test x = tag x\nlet inline {ocaml} test x = req true\n"
+SIGNED = "val test : forall 'a. Tag 'a => 'a -> bool\nlet test x = tag x\n"
+USE = SIGNED + "let inline {ocaml} test x = req true\n"
+REP = "val f : bool -> bool\nlet f x = x\ndeclare coq target_rep function "
+REQ = SIGNED + "declare coq target_rep function test x = "
 CASES = {
+    "different_rep": (REP + "f x = false", True),
+    "no_formals": (REP + "f = fun x -> x", True),
+    "partial_rep": ("val f : bool -> bool -> bool\nlet f x y = y\n"
+                    "declare ocaml target_rep function f x = fun y -> x", True),
+    "rep_alias": ("val f [`keep`] : bool -> bool\nlet f x = x\ndeclare coq target_rep function keep x = x", True),
+    "arity": (REP + "f x y = x", False),
+    "wrong_subject": (REP + "g x = x", False),
+    "wrong_type": (REP + "f x = fun y -> y", False),
+    "rep_later": (REP + "f x = later\nlet later = true", False),
+    "unused_dict": (CLASSES + REQ + "true", True),
+    "unsatisfied": (CLASSES + REQ + "tag x", False),
+    "resolved": (CLASSES + INSTANCE + REQ + "req true", True),
+    "late_rep_instance": (CLASSES + REQ + "req true\n" + INSTANCE, False),
     "different": (BASE + "false", True),
     "missing": (BASE + "missing", False),
     "later": (BASE + "missing\nlet missing = true", False),
@@ -32,9 +49,25 @@ HOL = [SHARED[0], ("Basic_classes.minByLessEqual", 232, 0), ("Basic_classes.maxB
        *SHARED[1:], ("Function.flip", 68, 0), ("Tuple.swap", 83, 0)]
 
 
-def replay(src, work, compiled):
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Inactive.Tests")
-    libs = compiled_libraries() if compiled else []
+def replacements(extended):
+    shared = [("Basic_classes.defaultCompare", 175, 0, "unavailable")]
+    hol = [("Maybe.isJust", 110, 0, "typed"), ("Maybe.isNothing", 123, 0, "typed")]
+    if extended:
+        shared.append(("Relation.relFromSet", 38, 2, "proved"))
+        ops = ["Lnot", "Lor", "Lxor", "Land", "Lsl", "Lsr", "Asr"]
+        lines = {32: [524, 535, 545, 555, 565, 575, 586], 64: [628, 638, 648, 658, 668, 678, 688]}
+        for width, rows in lines.items():
+            shared.extend((f"Word.int{width}{op}", line, 0, "refuted")
+                          for op, line in zip(ops, rows, strict=True))
+    return sorted(f"{target}\t{key}\t{line}\t{n}\t{label}"
+                  for target, sites in [("hol", shared + hol), ("isabelle", shared)]
+                  for key, line, n, label in sites)
+
+
+def replay(src, work, compiled, extended=False):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Inactive.Tests",
+        "+Silmaril.Logic.Lem.Directives.Inactive.Replacement.Tests")
+    libs = compiled_standard(work) if extended else compiled_libraries() if compiled else []
     env = driver_environment(work)
     tool = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *libs, "--run",
             HERE / "directives/Inactive.lean"]
@@ -58,12 +91,19 @@ def replay(src, work, compiled):
         raise SystemExit(f"unexpected probe results: {rows}")
     print(f"Lem {REV}, both single checks and the strict pair agree on {len(rows)} probes.")
 
+    files = FILES + (["num.lem", "list.lem", "set_helpers.lem", "set.lem", "relation.lem", "word.lem"] if extended else [])
     for flag in ["-hol", "-isa"]:
-        reference(src / "library", flag, FILES, True)
-    rows = run(*tool, src / "library", *FILES, text=True, env=env).splitlines()
+        reference(src / "library", flag, files, True)
+    rows = run(*tool, src / "library", *files, text=True, env=env).splitlines()
+    inline = [row for row in rows if row.count("\t") == 3]
+    reps = [row for row in rows if row.count("\t") == 4]
+    if len(rows) != len(inline) + len(reps) or sorted(reps) != replacements(extended):
+        raise SystemExit(f"unexpected excluded replacements: {rows}")
+    original = {name.split(".")[0].capitalize() for name in FILES}
+    inline = [row for row in inline if row.split("\t")[1].split(".")[0] in original]
     wanted = [f"{target}\t{key}\t{line}\t{needs}" for target, sites in [("hol", HOL), ("isabelle", SHARED)]
               for key, line, needs in sites]
-    if rows != wanted:
+    if inline != wanted:
         raise SystemExit(f"unexpected excluded sites: {rows}")
     print("\n".join(rows))
 
@@ -72,9 +112,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
     parser.add_argument("--compiled", action="store_true", help="load the common linker's native libraries")
+    parser.add_argument("--extended", action="store_true", help="compile Standard and include Relation, Word and their imports")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(args.repository.resolve()) if args.repository else URL)
         run("make", "bin/lem", cwd=src)
-        replay(src, work, args.compiled)
+        replay(src, work, args.compiled, args.extended)
