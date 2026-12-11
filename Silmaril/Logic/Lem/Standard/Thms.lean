@@ -61,13 +61,18 @@ rules. Ordinary list literals have more than one lowering. -/
 theorem Prepared.governsSugar (p : Prepared t) : Sugar.Adapter.Governed p.sugar p.rules :=
   Proofs.sugar p
 
+/-- At these nodes only the pattern component can supply a step. -/
+theorem Prepared.governsPatterns (p : Prepared t) {e} (he : Pattern.Linker.needsStep e) :
+    Pattern.Linker.GovernedExpr p.patterns p.rules e :=
+  Proofs.patterns p he
+
 /-- An actual lowering of a case or a non-simple binder retains the original
 first-match derivation and lowerings for every child in the final frame. -/
 theorem Prepared.patternOrigin (p : Prepared t) {v : Elaboration.World} {ns ps ls Γ e a code}
     (hr : v.rules = some p.rules) (he : Pattern.Linker.needsStep e)
     (h : Elaboration.Lowers v ns ps ls Γ e a code) :
     Pattern.Linker.Origin p.patterns v ns ps ls Γ e a code :=
-  Proofs.pattern p hr he h
+  Pattern.Linker.origin_in h hr (p.governsPatterns he) he
 
 /-- An immediately interpreted specification has an exact library meaning.
 Pending specifications alone do not establish this equation. -/
