@@ -277,6 +277,7 @@ This presentation keeps those judgments stable as catalogues grow. -/
 abbrev Prepared.externalRules (p : Prepared t) : Rules :=
   { p.libraryRules with
     Note := p.catalogues.Note
+    claimScheme := p.catalogues.claimScheme
     expression := p.numberRules.expression
     step := p.numberRules.step
     declarationStep := fun _ _ _ _ _ _ => False

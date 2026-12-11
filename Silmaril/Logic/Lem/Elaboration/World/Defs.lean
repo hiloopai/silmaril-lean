@@ -103,6 +103,10 @@ component proposes the extra universally quantified inputs at a use. -/
 abbrev SourceInputs (s : Scheme) :=
   {n : Nat} → (Fin s.arity → Ty n) → List (String × Ty n)
 
+/-- A failed search refuses the whole use, including composite prerequisites. -/
+abbrev ClaimInputs (s : Scheme) :=
+  {n : Nat} → (Fin s.arity → Ty n) → Option (List (String × Ty n))
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
@@ -114,6 +118,10 @@ structure Rules where
   /-- Recover a public scheme from a visible declaration and its current
   installed scheme. Used only to propose type arguments in claims. -/
   sourceScheme : Namespace → Key → Scheme → Option (Σ s, SourceInputs s) := fun _ _ _ => none
+  /-- Project the history at this job. A component may recover the
+  original qualification even when the spelling has since changed. -/
+  claimScheme : List Note → Frame → Namespace → Key → Scheme → Option (Σ s, ClaimInputs s) :=
+    fun _ _ ns k s => (sourceScheme ns k s).map fun ⟨q, args⟩ => ⟨q, fun σ => some (args σ)⟩
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
   reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false
