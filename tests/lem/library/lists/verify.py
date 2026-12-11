@@ -1,4 +1,4 @@
-"""Check the pinned list assertions, named lemmas and printer equations in both native provers."""
+"""Check the pinned list libraries with the common Lean linker or either native prover."""
 
 import argparse
 from hashlib import sha256
@@ -144,15 +144,45 @@ def hol(dest, labels, proofs):
             raise SystemExit(f"missing or reordered HOL4 proofs in {n}")
 
 
+def link(src, work):
+    """Check every selected list claim and foreign site after a complete mathematical link."""
+    from coverage import driver_environment
+
+    lib = src / "library"
+    check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
+    root = "+Silmaril.Logic.Lem.Library.Lists."
+    deps = ("Sorting.Check.Tests", "Sorting.Literal.Defs", "Tests", "Unfoldr.Adapter")
+    subprocess.run(["lake", "build", "--wfail", *(root + m for m in deps)], check=True)
+    result = subprocess.run(
+        ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
+         "--run", HERE / "Link.lean", lib, *MODULES], env=driver_environment(work),
+        stdout=subprocess.PIPE, text=True)
+    output = result.stdout
+    if result.returncode:
+        raise SystemExit(f"Lean replay failed ({result.returncode})\n{output}")
+    expected = [
+        "hol List 174 137 25 1", "hol List_extra 21 17 6 0", "hol Sorting 27 15 3 1",
+        "isa List 174 137 29 1", "isa List_extra 21 17 5 0", "isa Sorting 27 15 5 2",
+    ]
+    if output.splitlines() != expected:
+        raise SystemExit("unexpected linked claims or foreign sites\n" + output)
+    print("target module claims closed printers theory_imports")
+    print(output, end="")
+    print("Both linked worlds certified both folds, four sorting functions and the refutation of insertBy_1.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lem", type=Path, help="pinned Lem checkout with bin/lem built")
-    parser.add_argument("target", choices=("isa", "hol"))
+    parser.add_argument("lem", type=Path, help="pinned Lem checkout (native checks also need bin/lem)")
+    parser.add_argument("target", choices=("isa", "hol", "link"))
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib archive")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / args.target
         dest.mkdir()
+        if args.target == "link":
+            link(args.lem.resolve(), dest)
+            return
         labels, proofs = generate(args.lem.resolve(), dest, args.target)
         if args.target == "isa":
             isabelle(dest, labels, proofs, args.word_lib)

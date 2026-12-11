@@ -30,7 +30,7 @@ not establish its contents.
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests +$root.Sorting.Literal.Thms"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests +$root.Sorting.Check.Tests +$root.Sorting.Literal.Thms"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both
@@ -52,6 +52,48 @@ and Maybe head. It does not elaborate the whole dependency closure.
 [thms]: ../../../Silmaril/Logic/Lem/Library/Lists/Thms.lean
 [tests]: ../../../Silmaril/Logic/Lem/Library/Lists/Tests.lean
 [cons]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Import.lean
+
+## Linking the unmodified library
+
+Run the [whole-file regression][replay] with a checkout of the pinned
+sources. This command needs Lean and the library sources only.
+
+```sh
+python3 -B tests/lem/library/lists/verify.py /path/to/lem link
+```
+
+The driver checks the digest of all ten files. The common file linker
+reads Bool, Basic_classes, Function, Maybe, Tuple, Num, Assert_extra
+and the three list modules in that order. It uses the [mathematical
+Standard profile][profile] and the [guarded unfoldr adapter](#opt-in-guarded-unfoldr).
+For this replay the off-domain completion is the empty list. The
+driver stores the mathematical operators without calling the producer
+or running a universal quantifier.
+
+| Module | Claims on each selection | Closed | HOL4 theory imports | Isabelle theory imports |
+|---|---:|---:|---:|---:|
+| List | 174 | 137 | 1 | 1 |
+| List_extra | 21 | 17 | 0 | 0 |
+| Sorting | 27 | 15 | 1 | 2 |
+
+The driver checks each claim's name, kind, position and closure and
+the ordered printers and theory imports above. The 169 closed claims
+are the 168 assertions and the false lemma `List.list_update_index`.
+Here closed means that no free term or type parameter remains. It
+implies neither truth nor executability.
+
+In each final world the driver requires [certificates for both folds][savedfold],
+[all four Sorting functions and the negation of the actual insertion claim][savedSorting].
+It also calls the partial selectors on a nonempty list and distinguishes
+the source sort from a sort that reverses ties. These are executable
+tests of linking and certificate discovery. Lean checks the proofs in
+the certificate procedures and separately checks the literal excerpts
+below. The full ten-file computation is outside the kernel. All
+foreign printer jobs remain visible.
+
+[replay]: ../../../tests/lem/library/lists/Link.lean
+[profile]: ../../../tests/lem/standard/Logical.lean
+[savedSorting]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Thms.lean
 
 ## Native prover checks
 
@@ -520,6 +562,34 @@ wrappers. See the [pinned Sorting source][sorigin].
   models by the pinned development contract. These translations interpret
   the source, which keeps its own insertion order on both selections.
   The separate prover checks test the output of the foreign printers.
+
+### Checking a later world
+
+[Sorting.Check.resolved?][savedSorting] takes the pattern primitives
+of the linked world and evidence of an active policy. It compiles
+[typed templates][sortTemplates] with the usual list recursion compiler
+and compares the saved bodies using the world's symbol comparison.
+It checks the scoped cons, the left fold at a list accumulator,
+the comparison and recursive call, the two inner patterns and the alias.
+The result records the canonical symbols and all four equations at
+every type assignment. `Resolved.after` retains them under extension.
+The [regression][sortMutations] rejects reversed comparison arguments
+and an ignored accumulator even when the original printers still link.
+
+In the full library the selected Bool overrides expand conjunction and
+implication into conditionals. `refuted?` locates `Sorting.insertBy_1`
+and compares the complete typed sentence after beta contraction with
+a template using the observed full quantifier and the standard Boolean
+connectives. `matrix_iff` proves that the quantified formula at each
+carrier holds exactly if every transitive comparator there is total.
+The empty relation violates totality even on the distinguished point.
+Success gives a named obligation and a proof of its negation. The
+[link regression][replay] also changes the premise to refer to the
+result of insertion. The checker declines to refute this implication.
+Failure to find any certificate is inconclusive.
+
+[sortTemplates]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Defs.lean
+[sortMutations]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Check/Tests.lean
 
 [sortlit]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Literal/Thms.lean
 [sortrows]: ../../../Silmaril/Logic/Lem/Library/Lists/Sorting/Literal/Defs.lean
