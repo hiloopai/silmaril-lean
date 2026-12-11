@@ -23,11 +23,12 @@ private def program {F : Fragment} (c : F.Const ordScheme) : Inference.Expr F 0 
   .lam (.lam (.global c))
 private def check? {F : Fragment} (c : F.Const ordScheme) (a : Ty 0) :=
   Inference.check Fin.elim0 (program c) (res a)
-private def actual := (check? (eqRef t on).symbol (result t on)).get
-  (by rcases on with rfl | rfl <;> lem_rfl)
 private theorem hd : (before t on).development.world.types = D t on :=
   (before t on).development.files.extension.types_eq
-attribute [local irreducible] before
+attribute [local irreducible] before eqRef result
+private theorem present {F : Fragment} (c : F.Const ordScheme) : (check? c orderTy).isSome := by lem_rfl
+private def actual := (check? (eqRef t on).symbol (result t on)).get
+  (by rw [result_eq]; exact present _)
 private noncomputable def modelBefore : @Model (D t on) (before t on).development.world.frag :=
   (before t on).development.world.runtimeAt (hd t on)
 private noncomputable def interpreted (δ : TyEnv 0) :=
