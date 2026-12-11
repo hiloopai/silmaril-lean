@@ -20,7 +20,7 @@ private theorem type_exact (ok : readType n xs = some (A, ys)) : xs = typeFields
     · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨⟨a, rest⟩, h, eq⟩ := Option.bind_eq_some_iff.mp ok
       cases eq; rw [ih h]; rfl
-    · rename_i op zs _ _ _ _ _ _ _ _ _ _ eqN
+    · rename_i op zs _ _ _ _ _ _ _ _ _ _ _ _ eqN
       cases Nat.succ.inj eqN
       obtain ⟨_, test, more⟩ := Option.bind_eq_some_iff.mp ok
       obtain ⟨⟨a, mid⟩, h, more⟩ := Option.bind_eq_some_iff.mp more

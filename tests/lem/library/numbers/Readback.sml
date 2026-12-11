@@ -15,8 +15,7 @@ fun lem_assertion name raw = let
   val _ = if valid then () else raise Fail ("unexpected projection parameters for " ^ name)
   val body = proposition (DB.fetch (current_theory ()) name)
 in
-  if String.isSubstring "int32" name orelse String.isSubstring "int64" name then ()
-  else (writeClaim "claim" name body;
-        if projected then writeClaim "open" name (list_mk_abs (params, raw)) else ();
-        TextIO.flushOut out)
+  writeClaim "claim" name body;
+  if projected then writeClaim "open" name (list_mk_abs (params, raw)) else ();
+  TextIO.flushOut out
 end
