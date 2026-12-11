@@ -18,7 +18,7 @@ from cross_target import kernel_bool
 # Counts include dependencies. A schema is not a concrete assertion.
 EXPECTED = {
     "assert_extra": (0, 0), "basic_classes": (31, 0), "bool": (22, 0),
-    "debug": (0, 0), "function": (31, 0), "maybe": (54, 4),
+    "debug": (0, 0), "function": (31, 0), "function_extra": (433, 5), "maybe": (54, 4),
     "maybe_extra": (54, 4), "num": (398, 0), "set_helpers": (421, 4), "tuple": (38, 3),
 }
 
@@ -102,13 +102,17 @@ def replay(work, src, compiled=False, jobs=1):
                     raise SystemExit(f"changed obligations in {name} on {t}: {r[t]}")
                 if name == "num" and (r[t]["rootDecls"], r[t]["rootClosed"]) != (1428, 367):
                     raise SystemExit(f"missing original Num declarations or claims on {t}")
+                if name == "function_extra" and (
+                    r[t]["rootClosed"] != 12 or r[t]["rootOpen"] != [["Function_extra", "THE_spec"]]
+                ):
+                    raise SystemExit(f"missing Function_extra assertion or open THE_spec on {t}")
             if not r["manual"]:
                 raise SystemExit(f"a tagged definition lost its preceding val in {name}")
             if name == "num":
                 powers = [["Num", "natPow"], ["Num", "intPow"]]
                 if r["rechecked"] != powers or r["powerImplementations"] != powers:
                     raise SystemExit("lost a power implementation or the signed recheck of its OCaml-only body")
-            chain = name in {"function", "maybe", "maybe_extra", "set_helpers"}
+            chain = name in {"function", "function_extra", "maybe", "maybe_extra", "set_helpers"}
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
     checked = sum("sameTypes" in r for r in results)

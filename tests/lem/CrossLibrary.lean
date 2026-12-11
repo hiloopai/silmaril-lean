@@ -16,11 +16,14 @@ private def summary {t ss} : Elaboration.Check (Standard.Linked t ss) → Json
   | .ok d =>
     let root := d.source.inputs.head?
     let name := root.bind Elaboration.moduleName
+    let obligations := d.development.obligations
     let claims := d.development.claims
+    let rootOpen := obligations.filter fun c => c.concrete?.isNone && c.key.head? == name
     .mkObj [("rootDecls", toJson (root.map fun f => f.decls.length)),
       ("rootClosed", toJson (claims.countP fun c => c.key.head? == name)),
+      ("rootOpen", toJson (rootOpen.map (·.key))),
       ("jobs", toJson (jobs d).length), ("closed", toJson claims.length),
-      ("open", toJson (d.development.obligations.length - claims.length)),
+      ("open", toJson (obligations.length - claims.length)),
       ("typeOnly", toJson ((d.development.exports.unavailable.map Prod.fst).eraseDups)),
       ("qualified", toJson ((qualifications d).map Prod.fst).eraseDups.length)]
 

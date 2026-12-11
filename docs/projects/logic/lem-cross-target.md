@@ -517,7 +517,7 @@ script and Isabelle theory. It records SHA-256 hashes of the original
 root and both outputs. It retains each target's first diagnostic, even
 when that root cannot reach joint comparison. Each successful Standard
 link reports counts of closed claims, open claims and qualified keys,
-plus the names with type-only signatures. A successful comparison
+plus the root’s open claim keys and the names with type-only signatures. A successful comparison
 identifies the rechecked alternatives and the common collection keys.
 It also records whether the carrier and four Function agreement checks
 succeeded. A declined check leaves equality open.
@@ -533,6 +533,13 @@ that recover both installed powers. See
 the [numerical replay][numbers-replay] for the assertion positions
 and selected power implementations.
 
+For Function_extra, the check requires all 12 original assertions and
+the open [THE_spec][the-spec] schema on both sides. With the imports
+that is 433 closed and five open obligations per target. The four
+ordinary Function operations still pass the agreement check in the
+larger worlds. This run leaves the unique-description lemma open.
+
+[the-spec]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L35-L41
 [numbers-replay]: ../../../tests/lem/library/numbers/Link.lean
 
 The [checking profile][checking] is proved equal to
