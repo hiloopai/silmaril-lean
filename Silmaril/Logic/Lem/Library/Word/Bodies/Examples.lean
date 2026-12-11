@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Word.Bodies.Source
+public import Silmaril.Logic.Lem.Library.Word.Bodies.DivisionLaws
 public import Silmaril.Logic.Lem.Standard.Carriers
 
 /-! # A datatype allocation and discriminating uses of the Word certificates -/
@@ -57,6 +57,28 @@ example (t) :
       (iso shapes ⟨some 3,true,[]⟩) (iso shapes ⟨some 5,false,[true,true,true]⟩)) = -8 := by
   rw [binary_finite shapes t (· - ·) _ _ (n := 3) (m := 5) rfl rfl (by decide)]
   decide +kernel
+
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    Division.rem.hol4 shapes (.hol id id) V = Division.rem.isabelle shapes .isabelle ∧
+    Division.quot.hol4 shapes (.hol id id) V ≠ Division.quot.isabelle shapes .isabelle := by
+  rw [Division.cross_target_iff, ne_eq, Division.cross_target_iff]
+  exact ⟨rfl, fun h => Int.one_ne_zero (congrFun h 1)⟩
+
+example (p : Numbers.Profile) :
+    Transfer.project shapes p.target 8 (Division.quot.run shapes p
+      (Transfer.represent shapes p.target (-11#8)) (Transfer.represent shapes p.target 4#8)) ≠
+        Arithmetic.signedDivide.run (-11#8) 4#8 := by
+  rw [ne_eq, Division.machine_iff shapes p (by decide) _ _ (by decide)]
+  decide +kernel
+
+/-- A choice of 256 at a zero divisor disappears in a byte. -/
+example (x : BitVec 8) :
+    let p := Numbers.Profile.hol (fun _ => 256) id
+    Transfer.project shapes p.target 8 (Division.quot.run shapes p
+      (Transfer.represent shapes p.target x) (Transfer.represent shapes p.target (0 : BitVec 8))) =
+        Arithmetic.signedDivide.run x 0 := by
+  intro p
+  exact (Division.machine_zero_iff shapes p (by decide) x).mpr (dvd_refl 256)
 
 /-- The signed list reader is accepted for every HOL4 vocabulary. -/
 example (V : HOL4.FromLem.Family.Vocabulary 0) :

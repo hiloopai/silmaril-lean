@@ -357,7 +357,7 @@ private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit :
   pure ()
 
 open Core Library.Word.Bodies in
-/-- Compare all seventeen Word terms before evaluating the original
+/-- Compare all nineteen Word terms before evaluating the original
 functional steps and signed conversions. Reject a well-typed mutation. -/
 private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
   let s := Examples.shapes
@@ -380,6 +380,15 @@ private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Che
     must ((iso s).symm (uop u (iso s x)) == BitSeq.unary u x) "wrong unary width"
     for y in inputs do
       must ((iso s).symm (bop f (iso s x) (iso s y)) == BitSeq.binary f x y) "wrong binary width or order"
+  let p : Library.Numbers.Profile := if t == .hol then .hol (fun _ => 7) (fun _ => -4) else .isabelle
+  for d in ([.quot, .rem] : List Division) do
+    let v ← d.replay s p fs
+    let algorithm := Division.decode s ((d.parent s p).eval v.val)
+    for n in ([none, some 3, some 8] : List (Option Nat)) do
+      for (i,j) in ([(-11,4), (12,-4), (-128,-1), (14,0)] : List (Int × Int)) do
+        let a := BitSeq.fromInteger n i
+        let b := BitSeq.fromInteger n j
+        must (algorithm a b == BitSeq.binary (d.op p) a b) ("wrong " ++ d.name)
   let rpad := Recurrence.padding
   let p : Pad → Pad := (rpad.parent s t).eval (← rpad.replay s t fs).val
   let cb (n : Nat) (b : Bool) (xs : List Bool) := (n == 1) :: b :: xs
@@ -430,7 +439,8 @@ private def source (dir name hash : String) : IO Surface.File := do
   let result ← IO.Process.run {cmd := "sha256sum", args := #[path.toString]}
   unless result.startsWith (hash ++ " ") do throw (IO.userError ("wrong pin for " ++ name))
   let input ← IO.FS.readFile path
-  for (file, literal) in Bodies.Text.excerpts do
+  let extra := Bodies.Text.original Bodies.Division.divSource ++ Bodies.Text.original Bodies.Division.modSource
+  for (file, literal) in Bodies.Text.excerpts ++ extra do
     if file == name && !input.contains literal then
       throw (IO.userError s!"missing literal in {name}: {literal.take 64}")
   for (file, text) in Bodies.Text.original Mixed.client ++ Bodies.Text.original FromNumbers.client do
@@ -466,6 +476,6 @@ public def main (args : List String) : IO Unit := do
     IO.ofExcept ((checkLists b.target ls).mapError toString)
     IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)
-    IO.println s!"{repr b.target} matched seventeen Word terms and checked ten signed conversions at six lengths"
+    IO.println s!"{repr b.target} matched nineteen Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"

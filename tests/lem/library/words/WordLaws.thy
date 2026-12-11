@@ -571,6 +571,50 @@ lemma division_difference:
    sint ((-11 :: 8 word) sdiv 4) = -2"
   by code_simp
 
+lemma integer_operators:
+  "bitSeqDiv x y = bitSeqArithBinOp (div) x y \<and> bitSeqMod x y = bitSeqArithBinOp (mod) x y"
+  by (simp add: bitSeqDiv_def bitSeqMod_def)
+
+lemma div_agrees:
+  "j \<noteq> 0 \<longrightarrow>
+    ((word_of_int (i div j) :: 'a::len word) = word_of_int (i sdiv j) \<longleftrightarrow>
+      j dvd i \<or> (0 \<le> i \<longleftrightarrow> 0 \<le> j))"
+  by (subst divide_int_eq_signed_divide_int) (auto simp: sgn_if of_bool_def)
+
+lemma written_length:
+  "\<exists>s xs. bitSeqFromInteger (Some LENGTH('a::len)) i = BitSeq (Some LENGTH('a)) s xs"
+proof -
+  obtain k where e: "LENGTH('a) = Suc k" by (cases "LENGTH('a)") simp_all
+  show ?thesis by (cases "boolListFromInteger i") (simp add: bitSeqFromInteger_def e resized_length)
+qed
+
+lemma binary_projection:
+  "(word_of_int (integerFromBitSeq (bitSeqArithBinOp f
+       (bitSeqFromInteger (Some LENGTH('a)) (sint x))
+       (bitSeqFromInteger (Some LENGTH('a)) (sint y)))) :: 'a word) =
+    word_of_int (f (sint x) (sint y))"
+  for x y :: "'a::len word"
+proof -
+  let ?w = "bitSeqFromInteger (Some LENGTH('a))"
+  have pair: "bitSeqArithBinOp f (?w i) (?w j) =
+    ?w (f (integerFromBitSeq (?w i)) (integerFromBitSeq (?w j)))" for i j
+  proof -
+    obtain s xs where a: "?w i = BitSeq (Some LENGTH('a)) s xs" using written_length by blast
+    obtain t ys where b: "?w j = BitSeq (Some LENGTH('a)) t ys" using written_length by blast
+    show ?thesis by (simp add: a b binary_sequence)
+  qed
+  show ?thesis by (simp add: pair write_signed)
+qed
+
+lemma division_machine_iff:
+  "y \<noteq> 0 \<longrightarrow>
+   (word_of_int (integerFromBitSeq (bitSeqDiv
+     (bitSeqFromInteger (Some LENGTH('a)) (sint x))
+     (bitSeqFromInteger (Some LENGTH('a)) (sint y)))) = x sdiv y \<longleftrightarrow>
+    sint y dvd sint x \<or> (0 \<le> sint x \<longleftrightarrow> 0 \<le> sint y))"
+  for x y :: "'a::len word"
+  by (simp add: bitSeqDiv_def binary_projection signed_division div_agrees)
+
 ML \<open>
   val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
@@ -580,7 +624,8 @@ ML \<open>
     bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update
     resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
     project_represent represent_project exact_iff
-    unary_sequence binary_sequence binary_signed binary_unbounded division_difference}
+    unary_sequence binary_sequence binary_signed binary_unbounded division_difference
+    integer_operators binary_projection division_machine_iff}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

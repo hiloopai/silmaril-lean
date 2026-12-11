@@ -399,8 +399,8 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 
 The [HOL4 script](../../../tests/lem/library/words/WordLawsScript.sml)
 and [Isabelle theory](../../../tests/lem/library/words/WordLaws.thy)
-prove equations for the three recursive helpers and all fourteen public operations
-in `Bodies.Operation`. They reduce the generated list helpers to native
+prove equations for the three recursive helpers and the sixteen public operations
+in `Bodies.Operation` and `Bodies.Division`. They reduce the generated list helpers to native
 folds, last elements and prefix operations. The resize equation covers
 every optional width and raw sequence. Both provers also check signed
 division, both casts at arbitrary source and result widths, and extraction
@@ -683,6 +683,49 @@ eight-bit encodings of −11 and 4 returns −3. The native machine
 signed quotient returns −2. The generic arithmetic law alone
 does not establish which integer function an overload selects.
 
+### Which divisions agree?
+
+The release [`bitSeqDiv` and `bitSeqMod` bindings](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L362-L378)
+select `Num.integerDiv` and `Num.integerMod`.
+[`Division.found`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Division.lean)
+checks the typed entries in [Num](lem-numbers.md) for the supplied
+profile. The compiler receives their references and the checked
+binary binding. [`Division.replayed`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/DivisionLaws.lean)
+uses the same source, scheme and term comparison as `Operation`.
+It recovers the lowering derivation and the entire function on raw
+sequences. The tests supply different zero-divisor functions to
+the two selections.
+
+`hol4_eq` reads the conservative ground definition in the supplied
+vocabulary. `isabelle_eq` reads the translated term in the encoded
+import table. Both transport the result back to the independent
+sequence representation. The two allocations may differ.
+
+* `cross_nonzero` gives agreement on any raw inputs whose second
+  signed integer is nonzero.
+* `cross_target_iff` gives agreement on **all** inputs exactly when
+  HOL4's choice for this operator agrees with Isabelle at zero.
+  For quotient it must always return zero. For remainder it must
+  return the dividend. Untagged sequences can expose a discrepancy
+  at any integer.
+* `project_eq` sends the result back to a machine word. At a common
+  positive width, `machine_iff` identifies exactly when the projected
+  quotient agrees with machine signed division for a nonzero divisor.
+  The signed dividend must be divisible by the divisor or the two
+  operands must have the same sign. A rounding difference of one
+  survives wrapping at every positive width.
+* At divisor zero, `machine_zero_iff` requires only that the chosen
+  integer quotient be a multiple of 2 raised to the width. A choice
+  of 256 disappears in a byte. This does not entail agreement on
+  unbounded sequences.
+
+The native proofs `integer_operators`, `binary_projection` and
+`division_machine_iff` use the original generated functions. They
+cover all operands at a common machine width. The last requires a
+nonzero divisor and proves the same divisibility and sign criterion
+in each kernel. Neither proof chooses a value for HOL4's integer
+division or remainder by zero.
+
 ### From the release binding to the target equation
 
 Import [`Word.Bodies.Source`](../../../Silmaril/Logic/Lem/Library/Word/Bodies/Source.lean).
@@ -701,7 +744,7 @@ signature and binding, their typing and lowering derivations and the
 all-input meaning. `Recurrence.replayed` recovers the original recursive
 binding, its lowering derivation with the recursive name in scope, and
 the unique solution. The release test runs the comparisons on all
-seventeen Word terms and eighteen List dependencies. It also typechecks
+nineteen Word terms and eighteen List dependencies. It also typechecks
 `let bitSeqNot x = x` and verifies that this change fails replay.
 Checking the release hashes and running the comparison on those files
 are executable tests. The quoted bindings and the replay implications

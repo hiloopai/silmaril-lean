@@ -656,6 +656,66 @@ Proof
   EVAL_TAC
 QED
 
+Theorem integer_operators:
+  bitSeqDiv x y = bitSeqArithBinOp (/) x y /\ bitSeqMod x y = bitSeqArithBinOp (%) x y
+Proof
+  simp[bitSeqDiv_def,bitSeqMod_def]
+QED
+
+Theorem near_ne[local]:
+  (i2w (i + -1) : 'a word) <> i2w i
+Proof
+  rewrite_tac[GSYM word_i2w_add,i2w_minus_1] >> simp[]
+QED
+
+Theorem div_agrees:
+  j <> 0 ==> (((i2w (i / j) : 'a word) = i2w (i quot j)) <=>
+     j int_divides i \/ ((0 <= i) <=> (0 <= j)))
+Proof
+  STRUCT_CASES_TAC (Q.SPEC `i` INT_NUM_CASES) >>
+  STRUCT_CASES_TAC (Q.SPEC `j` INT_NUM_CASES) >>
+  simp[INT_DIVIDES_NEG] >>
+  simp[int_div,int_quot,INT_DIVIDES_MOD0,INT_MOD] >>
+  rw[] >> simp[near_ne]
+QED
+
+Theorem written_length:
+  ?s xs. bitSeqFromInteger (SOME (dimindex (:'a))) i = BitSeq (SOME (dimindex (:'a))) s xs
+Proof
+  `?k. dimindex (:'a) = SUC k` by (Cases_on `dimindex (:'a)` >> fs[]) >>
+  Cases_on `boolListFromInteger i` >> simp[bitSeqFromInteger_def,resized_length]
+QED
+
+Theorem written_pair[local]:
+  bitSeqArithBinOp f (bitSeqFromInteger (SOME (dimindex (:'a))) i)
+    (bitSeqFromInteger (SOME (dimindex (:'a))) j) =
+  bitSeqFromInteger (SOME (dimindex (:'a)))
+    (f (integerFromBitSeq (bitSeqFromInteger (SOME (dimindex (:'a))) i))
+       (integerFromBitSeq (bitSeqFromInteger (SOME (dimindex (:'a))) j)))
+Proof
+  strip_assume_tac (Q.INST [`i` |-> `j`] written_length) >> strip_assume_tac written_length >>
+  simp[binary_sequence]
+QED
+
+Theorem binary_projection:
+  (i2w (integerFromBitSeq (bitSeqArithBinOp f
+    (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word)))
+    (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (y : 'a word))))) : 'a word) =
+     i2w (f (w2i x) (w2i y))
+Proof
+  simp[written_pair,write_signed]
+QED
+
+Theorem division_machine_iff:
+  (y : 'a word) <> 0w ==>
+   (i2w (integerFromBitSeq (bitSeqDiv
+     (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i (x : 'a word)))
+     (bitSeqFromInteger (SOME (dimindex (:'a))) (w2i y)))) = word_quot x y <=>
+     w2i y int_divides w2i x \/ ((0 <= w2i x) <=> (0 <= w2i y)))
+Proof
+  simp[bitSeqDiv_def,binary_projection,signed_division,div_agrees,w2i_eq_0]
+QED
+
 val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
@@ -664,7 +724,8 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update,
   resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
   project_represent, represent_project, exact_iff,
-  unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference]
+  unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference,
+  integer_operators, binary_projection, division_machine_iff]
 
 val _ = if List.all (fn th => null (hyp th) andalso
           List.all (fn t => t = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))) laws
