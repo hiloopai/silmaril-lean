@@ -40,6 +40,15 @@ include same in
 theorem completes : g.Completes M δ v.eval := Mutual.completes same v.solves
 
 include same in
+/-- Restricting the unique table to the original domain recovers exactly
+the least graph. The domain condition cannot be dropped. -/
+theorem graph_iff (x : Key S δ) (y : Result x) :
+    y ∈ g.denote M δ x ↔ (g.denote M δ x).Dom ∧ v.eval x = y := by
+  refine ⟨fun h => ⟨h.1, v.completes same x y h⟩, fun ⟨dom, eq⟩ => ?_⟩
+  have mem := Part.get_mem dom
+  exact eq ▸ (v.completes same x _ mem).symm ▸ mem
+
+include same in
 theorem solution_eq (total : g.Total M δ) : v.eval = g.solution M δ total :=
   total.solves_iff.mp (show g.step M v.eval = v.eval from same ▸ v.solves)
 

@@ -68,9 +68,17 @@ theorem cyclic_iff :
     Nonempty (Descent (origin isa true).bodies ((applyDefs isa).extend M) δ) ↔ Subsingleton (δ 0).carrier :=
   Proofs.cyclic_iff δ _ (agreement isa true M δ hd hl)
 
-theorem no_program : ¬ Nonempty (Program (origin isa true)) := by
+include hd hl in
+theorem cyclic_solution_iff :
+    Nonempty (Solution (origin isa true).bodies ((applyDefs isa).extend M) δ) ↔ Subsingleton (δ 0).carrier :=
+  Proofs.cyclic_solution_iff δ _ (agreement isa true M δ hd hl)
+
+theorem no_implementation : ¬ Nonempty (Implementation (previous isa) (origin isa true).bodies) := by
   rintro ⟨q⟩
-  have h := (cyclic_iff isa (start isa).runtime (fun _ => ⟨Bool,false⟩) rfl rfl).mp ⟨q.runtime _⟩
+  have h := (cyclic_solution_iff isa (start isa).runtime (fun _ => ⟨Bool,false⟩) rfl rfl).mp ⟨q.runtime _⟩
   exact Bool.false_ne_true (h.elim false true)
+
+theorem no_program : ¬ Nonempty (Program (origin isa true)) :=
+  fun q => no_implementation isa (q.map Program.implementation)
 
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Pick
