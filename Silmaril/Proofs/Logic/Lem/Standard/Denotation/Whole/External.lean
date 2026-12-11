@@ -103,12 +103,8 @@ public theorem wrapper_covered {t ss k} {d : CrossTarget.Spine t ss} (b : Catalo
     rw [cut.hom] at h
     erw [← Term.map_comp]
     exact h
-  have out : (Reconstruction.Whole.operands b.site.decl.val).length = 0 := by
-    have h := b.spec
-    generalize b.site.decl.val = src at h ⊢
-    cases h; rfl
   have wrap : Wrapper b.site.install.extension b.site.scope b.site.decl b.site.pub :=
     ⟨b.op, b.spec, pub, b.key.symm ▸ free, slots, y, b.key.symm ▸ hy, b.key.symm ▸ saved⟩
-  exact ⟨fun i => (Fin.cast out i).elim0, ⟨wrap⟩, fun i => (Fin.cast out i).elim0⟩
+  exact (Reconstruction.Whole.covered_iff _).mpr ⟨wrap.installation⟩
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole.Proofs

@@ -16,12 +16,21 @@ open Core Elaboration CrossTarget.Scheduled Reconstruction.Expression
 
 variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss} {k : Key} {a : Origin d k}
 
+/-- Track the chosen component through any history, including when
+several copies of the scalar basis have identical reference values. -/
+theorem libraryHereWith_along (p : Prepared t) {r : Rules} (inc : Component p.rules r p.types)
+    {w v : World} (hr : w.rules = some r) (hd : w.types = p.types) (e : Extension w v) :
+    letI := Library.Scalar.types p.types
+    (libraryHereWith p inc (e.rules_eq.trans hr) (e.types_eq.trans hd)).hom =
+      (libraryHereWith p inc hr hd).hom.comp e.hom :=
+  Proofs.libraryHereWith_along p inc hr hd e
+
 /-- The scalar inclusion used in an intermediate world refers to the
 original input symbols, even after a carrier transport. -/
 theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
     letI := Library.Scalar.types p.types
     (libraryHere p e.rules_eq e.types_eq).hom = (libraryImports p).comp e.hom :=
-  Proofs.libraryAlong_hom p e
+  libraryHereWith_along p (.refl _) rfl rfl e
 
 /-- In the designated input, the scalar and Boolean primitives have
 the prescribed interpretation. Other inputs must establish this law
