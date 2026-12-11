@@ -96,6 +96,19 @@ each admitted old model with standard data, and `Origin.portable` carries
 the equations into admitted continuations. Simultaneous HOL4 realization
 requires separated type operators and injective symbol names.
 
+[Order laws](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Thms.lean)
+give a stronger conclusion. Supply an observation `v` into a
+join-semilattice and an operation `F` there. `Loop.Grows` requires that
+the test recognize `F (v x) ≤ v x` and that a failed test update the
+observation to `F (v x) ⊔ v x`. Well-founded strict ascent then suffices
+for termination. Separately, if `F` is monotone, a finite return is
+the least pre-fixed point of `F` above the initial observation. On a
+complete lattice this is the parameterized least fixed point of
+`z ↦ F z ⊔ v initial`. [`Sets.domain_iff`](../../../Silmaril/Logic/Lem/Recursion/Iteration/Sets/Ordered.lean)
+requires some finite budget to reach that value. The
+[extended-natural example](../../../Silmaril/Logic/Lem/Recursion/Iteration/Ordered/Examples.lean)
+has a fixed point at infinity and never reaches it from zero.
+
 **Native printer discrepancy.** The pinned HOL4 printer emits
 `Hol_defn` for both functions. Its auxiliary scripts use `cheat` for
 termination. Isabelle emits `fun` for the countdown, but redirects the
@@ -107,7 +120,8 @@ the initial source test succeeds. The link checks the printer metadata.
 The target theorems concern the Core equations and induced models.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Iteration.Sets.Targets +Silmaril.Logic.Lem.Recursion.Iteration.Examples +Silmaril.Logic.Lem.Recursion.Iteration.Tests'
+i=Silmaril.Logic.Lem.Recursion.Iteration
+make check CHECK_TARGETS="+$i.Sets.Targets +$i.Sets.Ordered +$i.Ordered.Examples +$i.Examples +$i.Tests"
 ```
 
 ### Literal and offset matches on a polymorphic function's nat argument
