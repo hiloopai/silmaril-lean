@@ -288,6 +288,24 @@ theorem Linked.datatypes (d : Linked t ss) {k ds}
     Datatype.Adapter.Declared d.prepared.groups d.development.world k ds :=
   Proofs.types d src localType localWord
 
+/-- Retain the precise promise and frame transition of a numeric specification. -/
+theorem Prepared.familySpec (a : Prepared t) {w s l x ascii ty p v}
+    (h : a.rules.declaration w s ⟨l, .spec x ascii ty⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .spec x ascii ty⟩ p v cs)
+    (site : p.pendingFamily.isSome) :
+    Numeric.Adapter.Declaration t a.types w s (.spec x ascii ty) p v ∨
+      Numeric.Adapter.Constrained.Declaration t a.types w s (.spec x ascii ty) p v :=
+  Proofs.familySpec a h site
+
+/-- Project the numeric body rule at the actual preceding and succeeding frames. -/
+theorem Prepared.familyBinding (a : Prepared t) {w s l ts b p v}
+    (h : a.rules.declaration w s ⟨l, .value (.plain ts b)⟩ p v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .value (.plain ts b)⟩ p v cs)
+    (site : p.families ≠ []) :
+    Numeric.Adapter.Declaration t a.types w s (.value (.plain ts b)) p v ∨
+      Numeric.Adapter.Constrained.Declaration t a.types w s (.value (.plain ts b)) p v :=
+  Proofs.familyBinding a h site
+
 /-- The defining namespace, ordered parameters, written ranges and symbolic
 body determine the family profile, even after shadowing or re-export. -/
 theorem Linked.numericSpec (d : Linked t ss) {k ns ty}

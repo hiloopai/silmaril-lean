@@ -402,7 +402,7 @@ by first occurrence in the traversal and shared across parameters,
 local lets, annotations and adapter children. Each definition starts
 a fresh scope. The checker passes these rigid names to the composed
 expression checker. A preceding `val` supplies its own parameter scope
-instead. Assertions have no parameters. The pinned checker likewise
+instead. For the separate claim rules see [polymorphic claims](lem-shallow.md#polymorphic-claims). The pinned checker
 [checks free variables at the binding boundary][free].
 
 `Annotated` requires the exact list of names, no duplicates and an
@@ -411,6 +411,31 @@ requires lowering at that signature. [`Annotated.unique_args`][laws]
 proves that two substitutions yielding the same type agree on every
 slot. This rule rejects hidden annotation variables. It does not
 generalize additional unknowns or establish principality for mixed forms.
+
+#### Joint inference with written types
+
+For `let k (x : 'a) y = x` the first domain and the result share a
+rigid parameter. The second domain is independent. When ordinary
+synthesis and eligible adapter proposals do not supply a type,
+[`Annotation.inferFormals`](../../../Silmaril/Logic/Lem/Elaboration/Code/Formals.lean)
+uses the registered signatures to solve for the simple domains, any
+outer result annotation and the resolvable body together. It rejects
+hidden instance variables. The [checker][body-check] then lowers the
+original function with the active hooks at the complete signature.
+A preceding `val` bypasses this fallback.
+
+`InferredFormals` requires all annotations to form in the original
+rigid scope, all parameters to occur, and either unique grouping or
+a grouping witness from this source. [`Annotation.formal_instances`][laws]
+characterizes the instances of the generalized type for any successful
+unification and fixed substitution on the written slots.
+`InferredFormals.unique_args` recovers the entire substitution from
+an instance. Neither result asserts principality for arbitrary source
+hooks. The [two-file example](../../../Silmaril/Logic/Lem/Elaboration/Examples/Formals.lean)
+proves the exported function equation for arbitrary pointed carriers and
+checks both a true assertion and a false theorem.
+
+#### Adapter proposals
 
 An expression adapter can supply [`Hooks.propose w hr hd ns rhs`][hooks]
 for forms such as the unsigned constructor matches in
@@ -821,8 +846,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **41 assertion values
-across 13 developments**, including false results, and checks **43 matching
+It compiles Lem's generated OCaml and compares **51 assertion values
+across 16 developments**, including false results, and checks **53 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 

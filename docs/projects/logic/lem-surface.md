@@ -85,6 +85,40 @@ semantic actions remains a separate [C1 question](#c1-status-of-numbered-file-de
 See [language and proof coverage](lem-coverage.md) for limitations in
 elaboration and execution after parsing.
 
+### Following a parsed declaration
+
+Use the [whole-file checkpoint](lem.md#whole-file-checkpoint) for original
+import closures and the [declaration inventory](lem-coverage.md#declaration-inventory)
+for per-form obligations. Four checks matter when applying the manual.
+
+- **Files (§§6.1, 7.10, 7.17).** [`SourceDevelopmentWith.numbered`](../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean)
+  covers the input order. [`sources_eraseBuild`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Files.lean)
+  recovers complete files in dependency order from the saved scopes, even
+  skipped definitions inside modules. A single prover selection can skip
+  `let {ocaml} x : bool = []` even though the pinned checker rejects its
+  body. Use [paired checking](lem-cross-target.md#bodies-excluded-by-both-selections)
+  for additional typing evidence. A bare erased Core term carries no such file history.
+- **Implicit types (§§7.3–5, 7.8, 9).** [Ordinary inference](lem-elaboration.md#joint-inference-with-written-types)
+  shares rigid annotations across a definition, instantiates global schemes
+  freshly and keeps local lets monomorphic. An ascription checks a type.
+  It cannot coerce `bool` to `list bool`. Overloaded numerals, dictionary
+  selection and length entailments have [separate rules](lem-coverage.md#obligations-by-construct).
+  Pinned positives still outside ordinary inference include `let z = (true : _)`
+  and `let f x y = (x, (y : 'a))`.
+- **Backend operations (§§7.9, 7.13–14, 8).** Renames and printer fixities leave
+  the source tree intact. [Typed expansion](lem-directives.md#typed-expansion)
+  requires agreement to replace a live body. The pin accepts `val f : bool -> bool`,
+  `let f x = x`, `let lem_transform f x = false` in sequence. There is no
+  such agreement at `true`. Foreign code, opaque carriers and termination
+  requests need their own interpretations or proofs.
+- **Claims (§§6.4, 7.11).** [Shallow obligations](lem-shallow.md#polymorphic-claims)
+  retain selected assertions, lemmas and theorems. A closed Boolean can
+  compute to false. An open matrix needs proof at every allowed input.
+  The [pinned assertion check](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2589-L2642)
+  rejects `assert p : (fun (g : 'a -> 'a) -> true) (fun x -> x)` but accepts
+  the corresponding lemma. Silmaril keeps both as schemas outside the
+  concrete claim list. Linking either proves no claim and runs no external prover.
+
 ### Decisions that affect the tree
 
 - Long identifiers remain unresolved. `x.y` is one path, whereas `(x).y` is
