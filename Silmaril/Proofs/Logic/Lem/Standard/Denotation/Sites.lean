@@ -98,4 +98,16 @@ public theorem introduction (e : Extension w z) {k s} {c : z.frag.Const s}
       | primitive l p ok x r cut name eq =>
         exact .primitive l p ok x (r.comp b) ⟨(append cut b).hom, (append cut b).contract⟩ name (congrArg (b.hom _) eq)
 
+public theorem published {z} (a : Site z) {x} (hx : x ∈ a.pub.values) :
+    ∃ (s : Scheme) (c : a.after.frag.Const s), Introduction a.install.extension (a.scope.key x) s c ∧
+      z.lookup (a.scope.key x) = some ⟨s, a.suffix.hom s c⟩ := by
+  have h := a.provided
+  simp only [Publication.provided, Bool.and_eq_true] at h
+  have hv := Bool.and_eq_true_iff.mp (List.all_eq_true.mp h.1.1 x hx)
+  cases eq : a.after.lookup (a.scope.key x) with
+  | none => rw [eq] at hv; cases hv.2
+  | some v =>
+    obtain ⟨s, c⟩ := v
+    exact ⟨s, c, introduction _ (Option.isNone_iff_eq_none.mp hv.1) eq, a.suffix.lookup eq⟩
+
 end Silmaril.Logic.Lem.Standard.Denotation.Proofs

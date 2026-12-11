@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Denotation.Defs
+public import Silmaril.Logic.Lem.Development.Coverage.Thms
 import Silmaril.Logic.Lem.Classes.Interpretation.Thms
 import Silmaril.Logic.Lem.CrossTarget.Scheduled.Thms
 import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Admission
@@ -53,6 +54,24 @@ public theorem qualified (o : Original a) :
   unfold RHS.Agrees
   rw [value]
   exact h
+
+open Development in
+public theorem expand (d : CrossTarget.Spine t ss) (P : InstallPolicy) (C : Contract (World.start d.policy d.types).frag)
+    (M : (Development.Signature.mk _ C).Model) (data : HasData (World.start d.policy d.types) M.val) :
+    M.val ∈ canExtend P d.development.files.extension Set.univ ↔
+      ∃ N : (linked d.development P C).Model, N.val.reduct d.development.files.extension.hom = M.val ∧
+        ∀ k (a : Origin d k) (o : Original a), ∃ r : RHS o.source o.body.mixed, r.Agrees N.val := by
+  let e := d.development.files.extension
+  have iff := canExtend_image P e C Set.univ
+  rw [Set.inter_univ] at iff
+  constructor
+  · intro live
+    obtain ⟨N, hn, eq⟩ := (Set.ext_iff.mp iff _).mpr ⟨M.property, live⟩
+    refine ⟨⟨N, hn⟩, eq, fun _ _ o => ?_⟩
+    obtain ⟨r, h⟩ := qualified o
+    exact ⟨r, h P C ⟨N, hn⟩ ((data_iff e N).mp (eq.symm ▸ data))⟩
+  · rintro ⟨N, eq, _⟩
+    exact ((Set.ext_iff.mp iff _).mp ⟨N.val, N.property, eq⟩).2
 
 variable {D : TypeModel} {n l k : Nat} {δ : TyEnv n} {η : TyEnv l}
 

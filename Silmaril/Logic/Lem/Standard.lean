@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Thms
-public import Silmaril.Logic.Lem.Standard.Denotation.Thms
+public import Silmaril.Logic.Lem.Standard.Denotation.External
+public import Silmaril.Logic.Lem.Standard.Denotation.Recursive
 public import Silmaril.Logic.Lem.Standard.Description
 public import Silmaril.Logic.Lem.Standard.GenericCompare.Thms
 public import Silmaril.Logic.Lem.Standard.TheSpec.Thms

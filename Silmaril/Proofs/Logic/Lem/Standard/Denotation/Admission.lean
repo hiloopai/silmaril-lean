@@ -25,6 +25,17 @@ public theorem reduce (P : InstallPolicy) (e : Extension w z) (C : Contract w.fr
   rw [← inclusion_hom P e C]
   exact ((inclusion P e C).reduct ⟨N, h⟩).property
 
+public theorem defined (P : InstallPolicy) (C : Contract w.frag)
+    {e : Extension w z} {pre : Extension w u} {b : Body u.frag s} {fresh : u.lookup k = none}
+    {g : Option (Shape.Scheme s)} {post : Extension (u.extend k s b g) z}
+    (cut : Cut e pre ((Extension.add u k s b fresh g).comp post))
+    {N : Interpretation z.frag} (h : N ∈ (follow P e C).admitted) :
+    letI := N.types
+    N.terms _ (post.hom s (.inr .fresh)) = b.value (N.terms.reduct (Hom.left.comp post.hom)) := by
+  rw [cut.contract] at h
+  have before := reduce P post ((follow P pre C).define (define b)) h
+  exact (definition_iff (define b) (N.reduct post.hom) s .fresh).mp (before.2 _ (.inr ⟨s, .fresh, rfl⟩))
+
 private theorem opaque_key (e : Extension u v) {x} (h : u.lookup k = some x)
     (empty : u.bodyAt k = none) : v.bodyAt k = none := by
   induction e with
@@ -52,10 +63,7 @@ public theorem stored (P : InstallPolicy) (e : Extension w z) (C : Contract w.fr
   | @defined u pre rhs fresh g post cut eq =>
     have hb : Stored (u.extend k s rhs g) k (s := s) (rhs.map Hom.left) := World.saves _ k s rhs
     have matching := unique_term saved (hb.map post)
-    rw [cut.contract] at h
-    have before := reduce P post ((follow P pre C).define (define rhs)) h
-    have eqn := (definition_iff (define rhs) (N.reduct post.hom) s .fresh).mp
-      (before.2 _ (.inr ⟨s, .fresh, rfl⟩))
+    have eqn := defined P C cut h
     rw [matching, eq]
     funext δ
     erw [Term.value, Term.eval_map, Term.eval_map]

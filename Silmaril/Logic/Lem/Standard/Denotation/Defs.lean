@@ -53,16 +53,9 @@ def arguments (q : Classes.Qualified) (σ : Fin q.plain.arity → Ty n) (δ : Ty
     (ds : Env δ (q.domains σ)) : Env (fun i => (σ i).denote δ) (q.domains Ty.param) :=
   fun i => atScheme _ σ δ ((domain_subst q σ i).symm ▸ ds i)
 
-end Silmaril.Logic.Lem.Standard.Denotation
-
-namespace Silmaril.Logic.Lem.Standard.Denotation
-open Core Elaboration CrossTarget.Scheduled
-variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss}
-  {k : Key} {a : Origin d k} {x : Input a} {m : Bool}
-
 /-- Evaluate the source in the lexical reduct, but read the implementation
 at the *final* canonical symbol. Quantification includes phantom parameters. -/
-def RHS.Agrees (r : RHS x m) (N : Interpretation d.world.frag) : Prop :=
+def RHS.Agrees {x : Input a} {m : Bool} (r : RHS x m) (N : Interpretation d.world.frag) : Prop :=
   letI := N.types
   ∀ δ ds v, r.denotes (N.terms.reduct a.site.through.hom) δ ds v ↔
     v = Curried.uncurry δ (a.q.domains Ty.param) a.q.plain.body (N.terms _ a.final δ) ds
