@@ -64,6 +64,14 @@ def Mapping (a : Family) (w : Elaboration.Frame) : Prop :=
   a.maps → ∃ sym : w.frag.Const ⟨2, Library.Lists.Mapping.mapTy⟩,
     w.lookup ["List","map"] = some ⟨_, sym⟩ ∧ ∀ δ, w.runtime _ sym δ = List.map
 
+/-- At any carriers the map used at a recursive callback is the
+polymorphic operation resolved in the body, including on labeled pairs. -/
+theorem Mapping.instantiated {u : Elaboration.Frame} {a : Family} (check : Mapping a u) (on : a.maps) :
+    ∃ sym : u.frag.Const ⟨2, Library.Lists.Mapping.mapTy⟩, u.lookup ["List","map"] = some ⟨_, sym⟩ ∧
+      ∀ x y, u.runtime _ sym (Collect.env₂ x y) = Collect.standard.map x y := by
+  obtain ⟨sym, hit, eq⟩ := check on
+  exact ⟨sym, hit, fun x y => eq (Collect.env₂ x y)⟩
+
 def mapping? (a : Family) (w : World) (on : w.rules.isSome) : Option (PLift (Mapping a w.frame)) := do
   if h : a.maps then
     let u ← Library.Lists.Mapping.map? w on

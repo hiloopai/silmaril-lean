@@ -71,24 +71,45 @@ def plain (hidden : List String) : Nat → ExprNode → Bool
   | n+1, .ite b x y => plain hidden n b.val && plain hidden n x.val && plain hidden n y.val
   | _, _ => false
 
-/-- A paired callback can preserve the label only in position one. -/
-def callback (paired keep : Bool) (fn : String) (e : Expr) : Bool :=
-  match grouped e.val with
+/-- A callback selects its bound child. If it reconstructs a pair,
+the first position must still be the original label. -/
+inductive Callback (fn : String) (e : Expr) : Bool → Bool → Prop where
+  | forwarded : calls e fn u.args.reverse → Callback fn e false false
+  | project {paired p body y labels} : grouped e.val = .lambda [p] body →
+      childBinders ns paired p = some (y, labels) → (y :: labels ++ u.all).Nodup →
+      calls body fn (y :: u.args.reverse) → Callback fn e paired false
+  | keep {p body y label l r} : grouped e.val = .lambda [p] body →
+      childBinders ns true p = some (y, [label]) → (y :: label :: u.all).Nodup →
+      grouped body.val = .tuple [l, r] → localName l = some label → calls r fn (y :: u.args.reverse) →
+      Callback fn e true true
+
+def callback? (fn : String) (e : Expr) (paired keep : Bool) : Option (PLift (Callback ns u fn e paired keep)) :=
+  match lam : grouped e.val with
   | .lambda [p] body =>
-    match childBinders ns paired p with
-    | some (y, labels) =>
-      let arguments := y :: u.args.reverse
-      decide ((y :: labels ++ u.all).Nodup) &&
-        if keep then match grouped body.val with
-          | .tuple [l, r] => labels.head? == localName l && calls r fn arguments
-          | _ => false
-        else calls body fn arguments
-    | none => false
-  | _ => !paired && calls e fn u.args.reverse
+    match paired, keep with
+    | paired, false =>
+      match binds : childBinders ns paired p with
+      | some (y, labels) =>
+        if h : (y :: labels ++ u.all).Nodup ∧ calls body fn (y :: u.args.reverse) then
+          some ⟨.project lam binds h.1 h.2⟩
+        else none
+      | none => none
+    | true, true =>
+      match binds : childBinders ns true p, rhs : grouped body.val with
+      | some (y, [label]), .tuple [l, r] =>
+        if h : (y :: label :: u.all).Nodup ∧ localName l = some label ∧ calls r fn (y :: u.args.reverse) then
+          some ⟨.keep lam binds h.1 rhs h.2.1 h.2.2⟩
+        else none
+      | _, _ => none
+    | false, true => none
+  | _ =>
+    match paired, keep with
+    | false, false => if h : calls e fn u.args.reverse then some ⟨.forwarded h⟩ else none
+    | _, _ => none
 
 inductive MapCall (x fn : String) (paired keep : Bool) : ExprNode → Prop where
   | mk {p loc loc' cb xs} : a.maps → ns.Resolves (components p) ["List","map"] → p.root.val ∉ u.all →
-      callback ns u paired keep fn cb → localName xs = some x →
+      Callback ns u fn cb paired keep → localName xs = some x →
       MapCall x fn paired keep (.app ⟨loc, .app ⟨loc', .ident p⟩ cb⟩ xs)
 
 def mapCall? (x fn : String) (paired keep : Bool) :
@@ -96,9 +117,9 @@ def mapCall? (x fn : String) (paired keep : Bool) :
   | .app ⟨_, .app ⟨_, .ident p⟩ cb⟩ xs => do
     let allowed ← if h : a.maps then some (PLift.up h) else none
     let k ← (ns.resolve p.root.span (components p)).toOption
-    if h : k.val = ["List","map"] ∧ p.root.val ∉ u.all ∧
-        callback ns u paired keep fn cb ∧ localName xs = some x then
-      return ⟨.mk allowed.down (h.1 ▸ k.property) h.2.1 h.2.2.1 h.2.2.2⟩
+    if h : k.val = ["List","map"] ∧ p.root.val ∉ u.all ∧ localName xs = some x then
+      let call ← callback? ns u fn cb paired keep
+      return ⟨.mk allowed.down (h.1 ▸ k.property) h.2.1 call.down h.2.2⟩
     else none
   | _ => none
 
@@ -135,7 +156,7 @@ def Read.isDirect : {s : Datatype.Field a.H} → Read a s → Bool
 
 inductive Body : Expr → Expr → Prop where
   | unchanged {e fuel} : plain u.hidden fuel e.val → Body e e
-  | child {e j r} : Local.call j r ∈ u.slots → Uses ns u (u.field j) e r →
+  | child {e j r} : Local.call j r ∈ u.slots → TupleShape.clear r.yields → Uses ns u (u.field j) e r →
       Body e (forward e.span (u.spelling (.call j r)) u.args)
   | invoke {l f x j r g} : Local.call j r ∈ u.slots → r.isDirect →
       localName x = some (u.field j) →
@@ -149,7 +170,10 @@ inductive Body : Expr → Expr → Prop where
 
 def child? (e : Expr) : Option {r // Body ns u e r} :=
   u.slots.attach.findSome? fun
-    | ⟨.call j r, mem⟩ => (uses? ns u (u.field j) e r).map fun h => ⟨_, .child mem h.down⟩
+    | ⟨.call j r, mem⟩ =>
+      if clear : TupleShape.clear r.yields then
+        (uses? ns u (u.field j) e r).map fun h => ⟨_, .child mem clear h.down⟩
+      else none
     | _ => none
 
 def invoke? (loc : Span) (f x : Expr) : Option {y // Body ns u ⟨loc, .app f x⟩ y} :=
