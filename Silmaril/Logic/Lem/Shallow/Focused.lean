@@ -21,6 +21,28 @@ theorem holds_origin (q : Obligation w) :
     q.sentence.holds ⟨w.types, w.runtime⟩ = originHolds q :=
   propext (Development.obligation_origin q)
 
+/-- Quantify over an environment one local at a time in index order.
+Only closed indices into the inferred context are reduced. -/
+def allArgs : {n : Nat} → (A : Fin n → Type) → (((i : Fin n) → A i) → Prop) → Prop
+  | 0, _, p => p (fun i => i.elim0)
+  | _ + 1, A, p => ∀ x : A 0, allArgs (fun i => A i.succ) (fun tail => p (consArg x tail))
+
+theorem allArgs_iff {n} (A : Fin n → Type) (p : ((i : Fin n) → A i) → Prop) :
+    allArgs A p ↔ ∀ xs, p xs := by
+  induction n with
+  | zero => exact ⟨fun h xs => (Subsingleton.elim (fun i => i.elim0) xs) ▸ h, fun h => h _⟩
+  | succ n ih => simp only [allArgs, ih, consArg_eq_cases, Fin.forall_fin_succ_pi]; rfl
+
+/-- Type parameters remain universal. Dictionary locals are ordinary arguments. -/
+def curriedOrigin (q : Obligation w) : Prop :=
+  let s := q.body.sentence
+  letI := q.origin.types
+  ∀ δ : TyEnv s.params, allArgs (fun i => Val δ (s.ctx i))
+    fun ρ => s.body.eval q.origin.runtime δ ρ = true
+
+theorem curriedOrigin_eq (q : Obligation w) : curriedOrigin q = originHolds q := by
+  simp only [curriedOrigin, allArgs_iff]; rfl
+
 variable {t : Surface.Target} {reg : Registry} {fs : List Surface.File}
 variable {b : Build t reg w fs} {key : Key}
 
@@ -38,6 +60,14 @@ def ClaimView.of (q : Obligation w) : ClaimView :=
 
 def views (b : Build t reg w fs) (keep : Obligation b.world → Bool) :=
   (b.obligations.filter keep).map ClaimView.of
+
+/-- A table of native statements for several named claims in one conversion. -/
+def curriedViews (b : Build t reg w fs) (keep : Obligation b.world → Bool) :=
+  (b.obligations.filter keep).map fun q => {ClaimView.of q with statement := curriedOrigin q}
+
+theorem curriedViews_eq (b : Build t reg w fs) (keep : Obligation b.world → Bool) :
+    curriedViews b keep = views b keep := by
+  simp only [curriedViews, curriedOrigin_eq]; rfl
 
 def ClaimView.lookup (xs : List ClaimView) (key : Key) :=
   (xs.find? fun x => x.key == key).map ClaimView.statement
@@ -75,6 +105,10 @@ theorem NamedObligation.via (q : NamedObligation b key) {p : Prop} (hp : p)
     (e : originHolds q.claim = p) : q.Holds :=
   ((holds_origin q.claim).trans e).mpr hp
 
+theorem NamedObligation.viaCurried (q : NamedObligation b key) {p : Prop} (hp : p)
+    (e : curriedOrigin q.claim = p) : q.Holds :=
+  q.via hp ((curriedOrigin_eq _).symm.trans e)
+
 open Lean Elab Tactic in
 /-- Simplify only the native right side. Submit the reverse equality
 for kernel conversion without asking the elaborator to reduce the link. -/
@@ -91,6 +125,14 @@ scoped elab "lem_rfl" " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tac
 /-- Infer the native statement from an ordinary Lean theorem. -/
 scoped macro "lem_apply " hp:term : tactic =>
   `(tactic| exact NamedObligation.via _ $hp (by lem_rfl))
+
+/-- Accept a theorem with individual Lean arguments in place of an environment. -/
+scoped macro "lem_apply_curried " hp:term : tactic =>
+  `(tactic| exact NamedObligation.viaCurried _ $hp (by lem_rfl))
+
+/-- Rewrite the native theorem under its individual binders. -/
+scoped macro "lem_apply_curried " hp:term " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
+  `(tactic| exact NamedObligation.viaCurried _ $hp (by lem_rfl using [$eqs,*]))
 
 /-- Use proved function equations under the theorem's binders. -/
 scoped macro "lem_apply " hp:term " using " "[" eqs:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>

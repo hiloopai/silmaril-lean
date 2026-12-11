@@ -31,6 +31,8 @@ structure Symbols where
   typeBindings : List (String × Datatype.Source.Entry) := []
   /-- Record selectors have their own namespace, separate from values. -/
   fieldKeys : List (Key × Shape.Binding) := []
+  /-- Classes share the type namespace. Preserve the defining key through reexports. -/
+  typeReservations : List (String × Key) := []
 
 inductive Namespace where
   | table (identity : Key) (values : List (String × Key))
@@ -57,7 +59,8 @@ def symbols : Namespace → Symbols
 def overlay (before incoming : Namespace) : Namespace :=
   .table before.identity (incoming.values ++ before.values) (incoming.modules ++ before.modules)
     {types := incoming.symbols.types ++ before.symbols.types.filter
-        (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone)
+        (fun b => (incoming.symbols.typeBindings.lookup b.1).isNone &&
+          (incoming.symbols.typeReservations.lookup b.1).isNone)
      constructors := incoming.symbols.constructors ++ before.symbols.constructors
      families := incoming.symbols.families ++ before.symbols.families
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
@@ -65,7 +68,11 @@ def overlay (before incoming : Namespace) : Namespace :=
      fieldKeys := incoming.symbols.fieldKeys ++ before.symbols.fieldKeys
      sources := incoming.symbols.sources ++ before.symbols.sources
      typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
-        (fun b => (incoming.symbols.types.lookup b.1).isNone)}
+        (fun b => (incoming.symbols.types.lookup b.1).isNone &&
+          (incoming.symbols.typeReservations.lookup b.1).isNone)
+     typeReservations := incoming.symbols.typeReservations ++ before.symbols.typeReservations.filter
+        (fun b => (incoming.symbols.types.lookup b.1).isNone &&
+          (incoming.symbols.typeBindings.lookup b.1).isNone)}
 
 /-- Module paths consult only the module namespace. -/
 inductive ContainsModule : Namespace → Key → Namespace → Prop where
@@ -409,6 +416,7 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
       p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
     fieldKeys := p.fieldKeys.map fun (x, b) => (s.key x, b)
     typeBindings := p.typeBindings
+    typeReservations := p.typeReservations.map fun x => (x, s.key x)
     types := p.types.map fun c => (c.name, c)
     constructors := p.constructors.map s.key
     families := p.families.map s.key

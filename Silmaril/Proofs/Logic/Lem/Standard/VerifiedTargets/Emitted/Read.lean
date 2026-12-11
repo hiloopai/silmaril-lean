@@ -33,7 +33,7 @@ private theorem type_exact (ok : readType n xs = some (A, ys)) : xs = typeFields
       cases eq
       rw [ih h, ih g]
       simp [guard] at test
-      rcases or_iff_not_imp_left.mpr test with rfl | rfl <;> simp [typeFields]
+      rcases or_iff_not_imp_left.mpr test with rfl | rfl <;> simp [typeFields, typeFieldsAt]
     · cases ok
 
 private def resolved (I : ImportsTable F) : {d : Nat} → Core.Linked F 0 d → Prop
@@ -58,7 +58,7 @@ private theorem body_exact {x : Core.Linked F 0 d} (ok : readBody I n d xs = som
     · obtain ⟨i, h, eq⟩ := Option.bind_eq_some_iff.mp ok
       cases eq
       have test := List.find?_some h
-      exact ⟨by rw [bodyFields, of_decide_eq_true test]; rfl, trivial⟩
+      exact ⟨by rw [bodyFields, bodyFieldsAt, of_decide_eq_true test]; rfl, trivial⟩
     · obtain ⟨⟨a, rest⟩, h, more⟩ := Option.bind_eq_some_iff.mp ok
       obtain ⟨r, found, eq⟩ := Option.bind_eq_some_iff.mp more
       cases eq
@@ -66,18 +66,18 @@ private theorem body_exact {x : Core.Linked F 0 d} (ok : readBody I n d xs = som
       have test := (List.mem_filter.mp (mem.symm ▸ List.mem_singleton_self r)).2
       have both := of_decide_eq_true test
       refine ⟨?_, ?_⟩
-      · rw [type_exact h, bodyFields, both.1, both.2]; rfl
+      · rw [type_exact h, bodyFields, bodyFieldsAt, both.1, both.2]; rfl
       · rw [resolved, both.1, both.2]; exact found
     · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨⟨a, mid⟩, h, more⟩ := Option.bind_eq_some_iff.mp ok
       obtain ⟨⟨b, rest⟩, g, eq⟩ := Option.bind_eq_some_iff.mp more
       cases eq; refine ⟨?_, (ih g).2⟩
-      rw [type_exact h, (ih g).1]; simp [bodyFields]
+      rw [type_exact h, (ih g).1]; simp [bodyFields, bodyFieldsAt, typeFields]
     · cases Nat.succ.inj ‹n + 1 = _›
       obtain ⟨⟨f, mid⟩, h, more⟩ := Option.bind_eq_some_iff.mp ok
       obtain ⟨⟨y, rest⟩, g, eq⟩ := Option.bind_eq_some_iff.mp more
       cases eq; refine ⟨?_, (ih h).2, (ih g).2⟩
-      rw [(ih h).1, (ih g).1]; simp [bodyFields]
+      rw [(ih h).1, (ih g).1]; simp [bodyFields, bodyFieldsAt]
     · cases ok
 
 theorem read_exact {header : Fields} {x : Term F Fin.elim0 A} (ok : read I header A xs = some x) :

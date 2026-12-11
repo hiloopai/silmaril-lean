@@ -29,15 +29,17 @@ fun typ a =
 fun index x [] = raise Fail "free variable"
   | index x (v::vs) = if aconv x v then 0 else 1 + index x vs
 
-fun expr vs t =
+fun exprWith typ vs t =
   if is_var t then ["bound", Int.toString (index t vs)]
   else if is_abs t then
-    let val (x,b) = dest_abs t in "abs" :: typ (type_of x) @ expr (x::vs) b end
-  else if is_comb t then "app" :: expr vs (rator t) @ expr vs (rand t)
+    let val (x,b) = dest_abs t in "abs" :: typ (type_of x) @ exprWith typ (x::vs) b end
+  else if is_comb t then "app" :: exprWith typ vs (rator t) @ exprWith typ vs (rand t)
   else if aconv t boolSyntax.T then ["true"]
   else if aconv t boolSyntax.F then ["false"]
   else let val {Thy,Name,Ty} = dest_thy_const t
        in ["const", Thy, Name] @ typ Ty end
+
+val expr = exprWith typ
 
 fun proposition th =
   if null (hyp th) andalso

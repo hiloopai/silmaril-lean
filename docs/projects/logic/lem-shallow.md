@@ -435,6 +435,10 @@ functions and qualified claims.
   append to `List.++`. `lem_rfl using [f_eq, g_eq]` does the same for
   the right side of an equality. The bracketed arguments follow
   `simp only` syntax, including `←` for the reverse direction.
+* `lem_apply_curried hp` and `lem_apply_curried hp using [f_eq]` accept
+  separate Lean arguments in context-index order. For example, the
+  theorem `join_empty` takes a type assignment and an ordinary list.
+  Include any dictionary arguments even when the proof ignores them.
 * `lem_apply hp via eq` uses `eq : proposition? b key = some p` and
   `hp : p`. This can reuse a proof from another development whose
   carriers, imports or declaration offsets differ. The equation has to
@@ -457,6 +461,11 @@ obligation, even when keys repeat. Given one equation of the form
 `r.toOption.map inspect = some rows`, `accepted_of_view` and
 `success_view` recover success and the observation of that successful
 result without a second kernel evaluation of the link.
+
+Use `curriedViews b keep` to check a table of statements with individual
+binders. `allArgs_iff` covers every dependent environment, including the
+empty one. `curriedOrigin_eq` and `curriedViews_eq` identify these
+statements with the original ones. The same lookup and proof rules apply.
 
 ### Saving the typed link between kernel checks
 
@@ -665,6 +674,75 @@ prefix and measure before increasing the number of cuts. A batch
 adding the original Tuple file to Maybe exhausted the process memory
 limit even with five cuts. These measurements give no bound for
 complete List or Num links.
+
+#### Tuple with its own imports
+
+```sh
+LEAN_NUM_THREADS=3 python3 -B tests/lem/shallow/maybe.py --root tuple --out /tmp/tuple
+```
+
+The [Tuple plan][tuple-plan] uses exactly `bool.lem`, `basic_classes.lem`
+and `tuple.lem` at the [library pin][whole-pin]. Use `--root both` to
+share the two imported parse certificates with the Maybe replay.
+`AST.inputs` still denotes the four-file Maybe batch.
+`Inputtuple` exports the singleton parse certificate `cert_tuple`.
+
+For either `.hol` or `.isabelle`, [`Whole.replay`][tuple-original]
+proves that `Standard.linkSources` on those literal named texts with
+`some Standard.fullPredicates` and the remaining defaults returns
+exactly `linked t ht`. It uses the prepared rules, carriers and hooks,
+including the default views and ordering policy. Each selection checks
+one table of open claims in their declaration frames. `all_schemas`
+proves all three by pair reconstruction and the native curry and
+uncurry equations under structural equality. The two or three pointed
+type parameters and all residual dictionaries are universally quantified.
+`hol4_valid` and `isabelle_valid` transport each row to the corresponding
+institutional room for the pinned runtime. The HOL4 theorem accepts any
+family supply. Both use the existing model expansiveness theorems.
+There are 41 obligations per selection. This proof leaves 38 concrete
+claims and the 8 HOL or 6 Isabelle foreign sites to separate checks.
+
+With the output directory on `LEAN_PATH`, a client needs only the
+public import. The lookup equation checks the qualified name against the
+small certified table. It avoids reducing the compiler again.
+
+```lean
+module
+import TupleOriginal
+open Silmaril.Logic.Lem Shallow TupleClaims.Whole
+variable (t : Surface.Target) (ht : t = .hol ∨ t = .isabelle)
+
+example : (curryGoal t ht).Holds := curryProof t ht
+
+example : proposition? (linked t ht).development ["Tuple", "fst_snd"] = some reconstruct :=
+  (lookup t ht _ (by decide +kernel)).trans (by lem_rfl)
+```
+
+Repeated unifier substitutions under rigid type constructors were
+expensive even with short imports. The common solver now keeps unaffected
+trees and returns the remaining substitution directly at unbound indices.
+[`Unify.sharedLoop_eq`][unify] proves equality with the original loop
+for any constraints and budget, including failure and the whole
+substitution on success. It requires only decidable equality on rigid
+heads. `solve_eq_loop` gives the original variable-count budget.
+
+Sample kernel checks of the same HOL `fst_snd` observation on quoted
+ASTs, in wall seconds and peak resident GiB. These exclude literal
+parsing. The base revisions also changed between runs.
+
+| Imports before intact Tuple | Original solver | Revised solver |
+| --- | ---: | ---: |
+| Two short excerpts from `StandardClaims.Tuple.files` | timeout at 340 s / 19.9 | 16 s / 4.5 |
+| Complete Bool and Basic_classes | memory limit at 216 s / 29.5 | 209 s / 22.8 |
+
+With the revised solver the three-claim table took 188 s / 22.9 GiB
+on HOL and 209 s / 22.8 GiB on Isabelle. The public client above took
+under two seconds. The complete three-file replay is optional.
+The regular build exercises the solver and both tactic forms on small inputs.
+
+[tuple-plan]: ../../../tests/lem/shallow/TupleWhole.lean
+[tuple-original]: ../../../tests/lem/shallow/TupleOriginal.lean
+[unify]: ../../../Silmaril/Logic/Lem/Inference/Unify/Thms.lean
 
 [cache-client]: ../../../tests/lem/shallow/CacheClient.lean
 [extra-client]: ../../../tests/lem/shallow/ExtraClient.lean

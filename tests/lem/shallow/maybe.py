@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kernel-check the four polymorphic claims of the complete pinned Maybe import closure."""
+"""Kernel-check the open claims of the pinned Maybe or Tuple import closures."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,8 @@ HASHES = {
     "function": "9026f7685c436069388d85d325e280d1c2775232a58d98f9489994c383c787e0",
     "maybe": "c77455792cf7a2f999809105126e886b3b79847ece2e6b9b7c069f11ec0e3340",
 }
+
+TUPLE = "fe6161fbc2c10a93e14a6cc2fd88270fd491cd95a17d743cb746bbdd2df19ad3"
 
 EXTRA = {
     "assert_extra": "8754afc0467bbafd3130e58a32ec41613f9cd5353791cc58bcacbbfd5e79e428",
@@ -82,7 +84,27 @@ end {ns}
     return f"public import {ns}", attrs, f"{ns}.verified"
 
 
-def generate(work, library, cuts=None, extra=False):
+def generate_tuple(work, library, replay_header):
+    literal = quote(library, "tuple", TUPLE)
+    (work / "Inputtuple.lean").write_text(f"""module
+public import Silmaril.Logic.Lem.Shallow.Replay
+{replay_header}lem_file cert_tuple "tuple.lem" => {literal}
+""")
+    for name in ("TupleWhole", "TupleOriginal"):
+        shutil.copyfile(HERE / f"{name}.lean", work / f"{name}.lean")
+    for target, side in (("hol", "inl"), ("isabelle", "inr")):
+        title = target.capitalize()
+        (work / f"Tuple{title}.lean").write_text(f"""module
+public import TupleWhole
+import all Silmaril.Logic.Lem.Shallow.Standard
+set_option maxRecDepth 1000000
+set_option maxHeartbeats 20000000
+open Silmaril.Logic.Lem Shallow TupleClaims.Whole
+public theorem tuple{title} : evidence .{target} (Or.{side} rfl) := by lem_rfl
+""")
+
+
+def generate(work, library, cuts=None, extra=False, root="maybe"):
     ast = """module
 
 public import Silmaril.Logic.Lem.Shallow.Notation
@@ -107,6 +129,10 @@ public import AST
 """)
     ast += "def inputs := [fbool, fbasic_classes, ffunction, fmaybe]\nend AST\n"
     (work / "AST.lean").write_text(ast)
+    if root != "maybe":
+        generate_tuple(work, library, replay_header)
+    if root == "tuple":
+        return
     for name in ("Whole", "Original"):
         shutil.copyfile(HERE / f"{name}.lean", work / f"{name}.lean")
     for name, side in (("hol", "inl"), ("isabelle", "inr")):
@@ -140,7 +166,9 @@ open Silmaril.Logic.Lem Shallow MaybeClaims.Whole
 def replay(work, jobs):
     staged = (work / "CacheClient.lean").is_file()
     extra = (work / "ExtraClient.lean").is_file()
-    modules = ["Focused", "Replay", "MaybeClaims"]
+    maybe = (work / "Whole.lean").is_file()
+    tuples = (work / "TupleWhole.lean").is_file()
+    modules = ["Focused", "Replay", "MaybeClaims" if maybe else "Manual"]
     if staged or extra:
         modules.append("Checkpoint")
     subprocess.run(["lake", "build", "--wfail", *("+Silmaril.Logic.Lem.Shallow." + m for m in modules)],
@@ -161,10 +189,20 @@ def replay(work, jobs):
         print(f"Checked {name} in {time.monotonic() - start:.1f}s", flush=True)
 
     compile_module("AST")
-    compile_module("Whole")
+    checks = ["Inputbasic_classes", "Inputbool"]
+    if maybe:
+        compile_module("Whole")
+        checks.extend(["Hol", "Isabelle", "Inputfunction", "Inputmaybe"])
+    if tuples:
+        compile_module("Inputtuple")
+        compile_module("TupleWhole")
+        checks.extend(["TupleHol", "TupleIsabelle"])
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(compile_module, ["Inputbasic_classes", "Hol", "Isabelle", "Inputbool", "Inputfunction", "Inputmaybe"]))
-    compile_module("Original")
+        list(pool.map(compile_module, checks))
+    if tuples:
+        compile_module("TupleOriginal")
+    if maybe:
+        compile_module("Original")
     if staged:
         compile_module("CacheClient")
     if extra:
@@ -174,6 +212,8 @@ def replay(work, jobs):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--root", choices=["maybe", "tuple", "both"], default="maybe",
+                      help="select the closed source batches, sharing the two common parse proofs")
     args.add_argument("--library", type=Path, help="read the checked files locally instead of fetching the pin")
     args.add_argument("--out", type=Path, help="preserve the generated Lean modules in a new directory")
     args.add_argument("--jobs", type=int, default=1, help="maximum simultaneous kernel checks")
@@ -182,12 +222,14 @@ def main():
     args.add_argument("--maybe-extra", action="store_true",
                       help="also prove the four claims on the six-file HOL closure with five 32-job checkpoints")
     opts = args.parse_args()
+    if opts.root == "tuple" and (opts.checkpoints or opts.maybe_extra):
+        args.error("--checkpoints and --maybe-extra require a Maybe replay")
     if opts.checkpoints and (opts.checkpoints[0] < 0 or opts.checkpoints[1] < 1):
         args.error("SIZE must be nonnegative and COUNT positive")
     with tempfile.TemporaryDirectory() as tmp:
         work = opts.out.resolve() if opts.out else Path(tmp) / "proof"
         work.mkdir()
-        generate(work, opts.library or fetch(Path(tmp), URL) / "library", opts.checkpoints, opts.maybe_extra)
+        generate(work, opts.library or fetch(Path(tmp), URL) / "library", opts.checkpoints, opts.maybe_extra, opts.root)
         replay(work, opts.jobs)
 
 
