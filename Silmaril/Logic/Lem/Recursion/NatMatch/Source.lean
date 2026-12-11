@@ -41,7 +41,7 @@ def offset : Surface.Pattern → Option (String × Nat)
 
 /-- Disjoint cases on Core nat. The last row binds exactly the
 remainder. The arguments, their annotations and the row order survive. -/
-structure Split (s : Scope) (b : Source.Binding) (k : Kind) where
+structure Split (s : Scope) (b : Source.Binding) (k : Kind) (count : Nat := k.arity) where
   args : List Surface.Pattern
   base : Fin k.offset → Row
   step : Row
@@ -49,7 +49,7 @@ structure Split (s : Scope) (b : Source.Binding) (k : Kind) where
   head : ∃ f, b.head = .function f args
   shape : ∃ e x, b.body.val = .cases (some e) (List.ofFn base ++ [step]) ∧
     parameter s.visible e.val = some x ∧ args[k.index]?.bind Spine.binder = some x.val
-  arity : args.length = k.arity
+  arity : args.length = count
   simple : ∀ p ∈ args, (Spine.binder p).isSome
   distinct : (Source.name b :: pred :: args.filterMap Spine.binder).Nodup
   binders : ∀ x ∈ pred :: args.filterMap Spine.binder, s.visible.constructorAt [x] = none
@@ -58,7 +58,7 @@ structure Split (s : Scope) (b : Source.Binding) (k : Kind) where
 
 variable {w : World} {s : Scope} {b : Source.Binding} {k : Kind}
 
-def Split.rhs (a : Split s b k) (r : Row) :=
+def Split.rhs {count} (a : Split s b k count) (r : Row) :=
   Elaboration.curry a.args (Elaboration.annotate b.annotation r.2)
 
 structure Plan (v : Elaboration.Frame) (s : Scope) (b : Source.Binding) where

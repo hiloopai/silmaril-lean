@@ -14,6 +14,13 @@ private theorem noList (k : Kind) {sig : Elaboration.Signature} {x : String}
   subst sig
   cases k <;> repeat' cases ‹Spine.Focus _ _›
 
+private theorem noIteration (k : Kind) (j : Iteration.Kind) {ps : List String}
+    {a d : Ty ps.length} {x : String}
+    (eq : (⟨ps, .arr d (j.type a)⟩ : Elaboration.Signature) = ⟨[x], k.type⟩) : False := by
+  have hp : ps = [x] := congrArg Elaboration.Signature.params eq
+  subst ps
+  cases k <;> cases j <;> cases eq
+
 private theorem kind_eq {x y : String} {k k' : Kind}
     (h : (⟨[x], k.type⟩ : Elaboration.Signature) = ⟨[y], k'.type⟩) : k = k' := by
   have eq := congrArg Elaboration.Signature.scheme h
@@ -25,7 +32,7 @@ private theorem classify {span ts p t after}
     (pending : s.pending.lookup (Source.name b) = some ⟨[x], k.type⟩)
     (decl : Source.Declares t w s ⟨span, .value (.recursive ts [b])⟩ p after) :
     ∃ (o : Origin w s b), o.kind = k ∧ o.Admitted after := by
-  rcases decl with hg | hc | ho | hr | hn | hs
+  rcases decl with hg | hc | ho | hr | hn | hs | hi
   · obtain ⟨_, _, _, h, _, _, eq, _⟩ := hg
     cases eq
     obtain ⟨i, hi⟩ := List.get_of_mem (h.covers b (.head _))
@@ -47,6 +54,9 @@ private theorem classify {span ts p t after}
   · obtain ⟨_, _, o, eq, _⟩ := hs
     cases eq
     cases o.spec.symm.trans pending
+  · obtain ⟨_, ⟨_, _, o, eq, _⟩, _⟩ := hi
+    cases eq
+    exact (noIteration k o.kind (Option.some.inj (o.spec.symm.trans pending))).elim
 
 theorem follow {v z : World} (tail : Extension v z)
     (h : NativeAt w s b k v.frame) : NativeAt w s b k z.frame := by

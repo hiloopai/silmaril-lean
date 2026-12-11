@@ -23,7 +23,7 @@ def rows : (k : Kind) → (rs : List Row) →
   | .square, [z, o, s] => some ⟨(Fin.cases z (fun _ => o), s), rfl⟩
   | _, _ => none
 
-def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Split s b k) := do
+def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) (count : Nat := k.arity) : Option (Split s b k count) := do
   match head : b.head, tree : b.body.val with
   | .function f args, .cases (some e) rs =>
     guard (!(w.rules.any fun r => r.reserved s.visible e.val))
@@ -33,7 +33,7 @@ def split (w : World) (s : Scope) (b : Source.Binding) (k : Kind) : Option (Spli
       let ⟨(base, step), eq⟩ ← rows k rs
       let (y, _) ← offset step.1
       let names := y :: args.filterMap Spine.binder
-      if argsOk : args[k.index]?.bind Spine.binder = some x.val ∧ args.length = k.arity ∧
+      if argsOk : args[k.index]?.bind Spine.binder = some x.val ∧ args.length = count ∧
           ∀ p ∈ args, (Spine.binder p).isSome then
         if fresh : (Source.name b :: names).Nodup ∧ ∀ n ∈ names, s.visible.constructorAt [n] = none then
           if pats : (∀ i, literal s.visible (base i).1 = some i.val) ∧ offset step.1 = some (y, k.offset) then
