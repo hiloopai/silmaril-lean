@@ -59,6 +59,24 @@ theorem seed_iff (ν : Sizes H.lengths) (δ : TyEnv H.params) (s : Field H) :
   ⟨Nonempty.map (Tree.map (fun a _ => (@Ty.denote _ I δ (a.val.erase ν)).point)),
     Nonempty.map (Tree.map (fun _ _ => ()))⟩
 
+theorem search_complete {k : Nat} {S : Fin k → Type} (grow : Table S → Table S)
+    (keep : ∀ p i, (p i).isSome → (grow p i).isSome)
+    (stable : ∀ p, (∀ i, (grow p i).isSome → (p i).isSome) → ∀ i, S i → (p i).isSome)
+    (i : Fin k) (x : S i) : (search grow k i).isSome :=
+  Proofs.search_complete grow keep stable i x
+
+theorem tryNodes_iff {S : H.Index → Type} (p : Table S) (i : H.Index)
+    {A : (c : G.Tag i) → G.Slot i c → Type}
+    (field : ∀ c j, Option (A c j)) (node : ∀ c, (∀ j, A c j) → S i) :
+    (G.tryNodes p i field node).isSome ↔ (p i).isSome ∨ ∃ c, ∀ j, (field c j).isSome :=
+  Proofs.tryNodes_iff p i field node
+
+/-- Completeness for one member even when other members lack witnesses. -/
+theorem searchWith_iff {V : H.Atom → Type} (leaf : ∀ a, Option (V a))
+    (supply : ∀ a, V a → (leaf a).isSome) (i : H.Index) :
+    (search (G.stepWith leaf) H.names.length i).isSome ↔ Nonempty (G.Tree V (.member i)) :=
+  ⟨fun h => ⟨Option.get _ h⟩, fun h => h.elim (Proofs.searchWith_complete leaf supply i)⟩
+
 /-- Witness search depends on field shapes, independently of head arities. -/
 theorem pool_iff :
     (∀ i, (G.pool H.names.length i).isSome) ↔ ∀ i, Nonempty (G.Seed (.member i)) :=
