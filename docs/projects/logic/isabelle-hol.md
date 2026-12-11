@@ -977,30 +977,120 @@ example : sourceHolds law ∧ targetHolds law := higherOrder
 example : ¬sourceHolds miss ∧ ¬targetHolds miss := miss_false
 ```
 
-These are simultaneous elaborations at ground types. There is no
-automatic translation of arbitrary linked globals, recursion, partial
-matches or polymorphic schemas. Comparing the example computations by
-evaluation does not identify the two elaborators' syntax trees.
+These simultaneous elaborations use ground types. Comparing their
+values does not identify the linked syntax trees.
+
+#### Translate an existing definition
+
+Use [`checkSaved?`][saved-api] to compare two definitions at a single
+qualified key. Supply a shape for the result, the plan's `Names` and
+a list of certified reference bindings. The checker loads the two
+`bodyAt` entries, requires monomorphic schemes at the requested types,
+and runs [`translate?`][saved-translate] on the erased source alone.
+It translates variables, Booleans, abstractions and applications, and
+replaces registered global references. It then compares the generated
+term with the erased destination. Symbol comparison includes the
+scheme and **all** type arguments. Application checks the identity of
+the domain's carrier map through its shape.
+
+* [`checkSaved?_generated`][saved-law] proves that the translation
+  yields the exact destination syntax. The certificate retains both
+  `lookup` and `bodyAt` equalities. Its `program` uses those saved
+  bodies and has the rechecking and satisfaction laws above.
+* `Certificate.symbols` compares the linked values through the carrier
+  equivalence, including entire functions. [`saved_value`][client-isa]
+  gives the corresponding equation for two Isabelle body interpretations.
+  [`Certificate.binding`][saved-bindings] makes the pair of published
+  names available when translating a later definition.
+* The [Standard constructor bindings][saved-ctor] need both exports,
+  agreement on old heads and a shape matching each field map.
+  The constructor equation comes from the layout at **all** argument
+  tuples, so a constructor can also be partially applied. The checker
+  runs without evaluating the bijections or the linked implementations.
+
+The [Garden module][saved-example] has exactly the same text in both
+developments. In its imports, `bud` and `fallen` have the same
+expressions but different declared result types. Their sized
+constructor applications use the original adapter's introduction
+symbols. The ground link uses the published constructors.
+`adapter_eq` proves agreement with the published source family.
+`identifyAdapter?` checks the exact symbol and type arguments at the
+incoming width vector and compares the widths pointwise with the plan.
+Using only the published identities on the source fails this check.
+
+```lem
+open import Client
+let plant (b : bool) = if b then bud true else fallen
+let swap (b : bool) = if b then fallen else bud true
+```
+
+[Lean checks][saved-check] both imports, then uses their certificates and
+the conditional rule for both Garden definitions.
+The [specialized reader][saved-obs] distinguishes their results on
+every Boolean input by the earlier hit and miss theorems.
+`garden_distinct` uses the two certificates to prove the same
+distinction in the original link. `garden_false` refutes the Isabelle
+function equation between the saved bodies in both interpretations.
+
+Crossing the two same-typed bodies fails syntax comparison. An
+incorrect result site also fails. Both `read` bodies load at the
+requested types, but translation of the source alone declines.
+Its pattern observations have no registered interpretation. The
+guarded `caseField` rule above remains available for explicit
+elaborations.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
+
+open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Saved
+attribute [local irreducible] before after
+
+#check bud_generated
+#check plant_eq
+#check garden_distinct
+#check garden_false
+#check plant.program.checked
+example : crossed? = some false := crossed_rejected
+```
+
+The local attribute keeps Lean from unfolding the two complete
+developments while printing signatures. It does not change kernel checking.
+
+The rule table is explicit. The checker does not discover proofs for
+arbitrary global implementations, infer recursive equations, translate
+polymorphic definitions or prove that a selector occurs under its
+guard. An unknown identity or unsupported interpretation can cause
+rejection even when the two terms have equal values.
 
 #### Native replay
 
-The [driver][indexed-test] updates two client type spellings and compares
-both files with the certified literals. This checks Vine's particular
-input to the pinned Lem printer. The [restricted renderer][ground-render]
-has no general text correctness theorem.
+The [driver][indexed-test] updates two client type spellings, compares
+both files with the certified literals and copies Garden unchanged.
+This checks the particular input to the pinned Lem printer. The
+[restricted renderer][ground-render] has no general text correctness
+theorem.
 
-[`Inspect.thy`][indexed-inspect] imports the unchanged generated
-`Client.thy` and `Vine.thy`. Isabelle2026 checks the nested case
-equation, both read branches, the true claim, the negation of the
-false claim, two guarded selectors and the higher-order equation.
-The replay checks the full propositions of 17 facts including the
-native case and function equations, with both proof-skipping options
-disabled. It rejects oracles, hidden hypotheses, extra sort hypotheses,
-premises and unresolved pairs. It omits the auxiliary file requesting
-a proof of the false claim. The Lean theorems do not certify the
-external printer, Isabelle datatype package, proof scripts or ML
-term readbacks.
+[`Inspect.thy`][indexed-inspect] imports the generated `Garden.thy`,
+`Client.thy` and `Vine.thy` without edits. Isabelle2026 checks the
+nested case equation, both read branches, the true claim, the negation
+of the false claim, two guarded selectors and the higher-order equation.
+It also proves `read (plant b) = b`, `read (swap b) = (¬ b)` and
+`plant b ≠ swap b`. The replay checks the full propositions of 22
+facts including the native case and function equations, with both
+proof-skipping options disabled. It rejects oracles, hidden hypotheses,
+extra sort hypotheses, premises and unresolved pairs. It omits the
+auxiliary file requesting a proof of the false claim. The Lean theorems
+cover Core syntax and interpretations. They do not certify the external
+printer, Isabelle datatype package, proof scripts or ML term readbacks.
 
+[saved-api]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Saved.lean
+[saved-translate]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Translate.lean
+[saved-law]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Thms.lean
+[saved-bindings]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Check/Bindings.lean
+[saved-obs]: ../../../Silmaril/Proofs/Logic/Lem/ToIsabelle/Variant/Ground/Saved.lean
+[saved-ctor]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Saved.lean
+[saved-example]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Saved.lean
+[saved-check]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Ground/Certificate.lean
 [client-api]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Thms.lean
 [client-lib]: ../../../Silmaril/Logic/Lem/Datatype/Indexed/Ground/Client/Library.lean
 [client-names]: ../../../Silmaril/Logic/Lem/Standard/Variant/Indexed/Client.lean

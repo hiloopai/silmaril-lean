@@ -52,6 +52,15 @@ theorem routed_eq {p : TypeCtor} {x : Point p} {s} {a : Label heads p s} {b : Fi
     routed same h r m v = fieldBack same anchor Fin.elim0 h r m v :=
   Proofs.routed_eq same h r m v
 
+include f g in
+/-- The bare references correspond on every tuple of fields. -/
+theorem constructor_back (a : Constructor M (indexed h k c)) (b : Constructor N (regular r k c))
+    (ρ : @Env _ _ J Fin.elim0 Γ.dst) (ys : @Curried.Args _ J _ Fin.elim0 (regular r k c).arg) :
+    (object same h r k).back (@Curried.uncurry _ J Fin.elim0 _ _ _ (run N (b.term N _) ρ) ys) =
+      @Curried.uncurry _ D Fin.elim0 _ _ _ (run M (a.term M _) (Γ.env ρ)) (fun j => (field same h r k c j).back (ys j)) :=
+  (congrArg _ (Proofs.introduction g ρ b ys)).trans
+    ((Proofs.build same h r k c ys).trans (Proofs.introduction f (Γ.env ρ) a _).symm)
+
 /-- Apply the two constructor symbols to all the elaborated fields. -/
 def make (a : Constructor M (indexed h k c)) (b : Constructor N (regular r k c))
     (xs : ∀ j, Program M N Γ (field same h r k c j)) : Program M N Γ (object same h r k) :=

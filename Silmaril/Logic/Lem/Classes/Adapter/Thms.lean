@@ -250,6 +250,32 @@ theorem KeyedApplication.denotes {ps ls : List String} {Γ : Ctx ps.length ls.le
     KeyedValue w ctx ns ps ls Γ R locals e cs δ ρ key (t.eval w.runtime δ ρ) :=
   Proofs.keyed h enabled δ ρ
 
+section
+variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {locals : Elaboration.Shape.Locals Γ}
+  {f x : Surface.Expr} {b : Ty ps.length}
+
+/-- In the language of source types the entire referenced scheme has
+exactly one substitution at the receiving domain. -/
+theorem KeyedReference.domain_iff (ref : KeyedReference w ctx ns ps ls Γ locals f x b)
+    (τ : Fin ref.scheme.arity → Ty ps.length) :
+    ref.body.val.subst τ = ref.domain.val ↔ τ = fun i => (ref.inst.args i).val :=
+  Proofs.reference_domain ref τ
+
+/-- Evaluate the original symbol at the uniquely interpreted factory
+arguments and supply its value to the receiving function. -/
+theorem KeyedReference.denotes (ref : KeyedReference w ctx ns ps ls Γ locals f x b)
+    (head : Term w.frag Γ (.arr (ref.scheme.body.subst ref.args) b))
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    ∃ ds : Env δ (ref.symbol.signature.domains ref.args),
+      (∀ i v, ValueAt w.runtime δ ρ (dictionaries ls Γ).env ref.entries (ref.symbol.signature.goals ref.args i)
+        (ref.inst.args (ref.symbol.needs.get i).param) v ↔ v = ds i) ∧
+      (ref.apply head).eval w.runtime δ ρ =
+        head.eval w.runtime δ ρ (ref.symbol.meaning w.runtime δ ref.args ds) :=
+  Proofs.reference_eval ref head enabled δ ρ
+
+end
+
 /-- A different binding name discharges exactly the pending local
 key selected by the visible ASCII alias. -/
 theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :

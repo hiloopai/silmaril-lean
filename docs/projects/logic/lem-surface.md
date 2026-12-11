@@ -101,7 +101,8 @@ no production here.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
-  +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
+  +Silmaril.Logic.Lem.Surface.Parser.Precedence.Thms +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms \
+  +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
 python3 tests/lem/check.py
 ```
 
@@ -117,6 +118,8 @@ before typechecking and records reductions with `OCAMLRUNPARAM=p`.
 | All tracked `.lem` files | 73 | 2 |
 | [Upstream type-error suite][errors] with its prelude | 170 | 1 |
 | Local cases | 61 | 88 |
+| All ordered infix terminal pairs with two choices of final operand | 528 | 50 |
+| Nested declarations, class fields, selectors and conflict cases | 26 | 20 |
 
 The 73 files have 7,213 top-level declarations and cover 321 source rules.
 The local positives bring coverage to **369 of 369**. The two rejected files
@@ -126,8 +129,15 @@ type syntax `'a list` and fails to parse.
 
 The [OCaml adapter](../../../tests/lem/reference.ml) and [Lean projection](../../../tests/lem/Compare.lean)
 compare ordered constructor trees, paths, literals, annotations, binding heads,
-rules and directives. They omit source ranges, trivia, separator flags and
-prefix-name punctuation. Rejection comparisons check failure only. The Lean
+rules and directives. A separate `--sites` projection checks the physical
+start and end of **every** declaration, including inside modules, and
+whether it is followed by `;;`. It also checks module, class, method and
+specification name ranges and the type ranges of methods and specifications.
+Lean obtains the separator from the next token across intervening trivia.
+OCaml stores it on the declaration. Both projections agree on 858 files
+and 161 rejections. They omit other ranges, trivia, optional punctuation
+inside declarations and the spelling of prefix names. Rejections check
+failure only. The Lean
 lexer runs before parsing, so error selection and wording can differ from
 upstream. The input is a Lean UTF-8 string. Fixity and line directive numbers
 use the nonnegative range of a 64-bit OCaml int. The implementation uses
@@ -568,6 +578,63 @@ grammatical parse at an admissible boundary. The equivalence concerns
 the Lean token grammar. Agreement with OCaml tokenization and grammar
 conflicts, including malformed cases, is tested separately.
 
+#### Comparing the grammar to ocamlyacc
+
+[Precedence.Derives][precedence] interprets a supplied list of
+[upstream productions][op-rules]. Each ordinary nonterminal ends in
+an application. Its right-atomic counterpart ends in a bare conditional,
+quantifier, lambda or local let. The list specifies both operand levels
+and the result for each binary alternative. Only `ColonColon` builds a
+cons node. The reference has no right-atomic alternative for `GtEq` or
+`GtEqX`. Thus `x >= y + if c then p else q` is rejected, while
+`x >= y = if c then p else q` has `x >= y` as its left subtree.
+
+In the [theorem header][precedence-thms], `tiers` proves equivalence
+to `InfixSyntax` for any application and right-atomic leaf relations,
+arbitrary token arrays and levels 1 through 10. Level 10 denotes the
+leaves. `terminal_spec` checks the binding power, associativity,
+right-atomic permission and cons spelling. `reads_iff` and `unique`
+give the exact tree and end at an `ExprEnd` boundary. `whole_iff`
+requires only successful lexing of the expression.
+
+The [replay][rule-check] translates rules 129–180 from `ocamlyacc -v`
+and checks the constructor templates in `parser.mly`. It rejects shapes
+the Lean grammar cannot represent. Lean's kernel checks equality of
+the **ordered** extracted table with `Precedence.productions` and
+specializes `reads_iff` to that table. It also checks terminal recovery
+for 40 spellings traced by the original lexer. For all pairs of the
+17 terminal classes, the test tries both parenthesizations using the
+original productions. It compares the predicted whole assertion or
+rejection with both parsers. The last operand is either a name or
+a bare conditional.
+
+For the [declaration cases][rule-check] the original parser trace
+witnesses the winning action at all four conflicts.
+
+| Lookahead | Action | Effect |
+| --- | --- | --- |
+| `]` after a relation witness clause | Shift | Close the header without a check clause. |
+| `let` after a term representation's `=` | Shift | Parse a local let. Use `;;` to end an undefined representation before a let declaration. |
+| `;` after `forall … . T 'a` | Reduce rule 22 | Read a constraint variable. A range and `=>` must follow. |
+| `;` after `forall … . T ''n` | Reduce rule 23 | Same choice for a length variable. |
+
+Parentheses around the type application in a relation header allow an
+unconstrained scheme before `;`. Other controls check empty bodies,
+misplaced selectors and separators. Explicit trees for a class inside
+two modules check method order, inline status, the length parameter,
+ASCII names, repeated and empty target lists, field representations
+and an alias. This detects omissions shared by both projections.
+
+The proofs use the Lean leaf relations and located symbol tokens.
+The translation from the external grammar, OCaml action checks and
+parser traces are executable checks. They do not verify ocamlyacc,
+all OCaml actions or token classification on arbitrary source bytes.
+
+[precedence]: ../../../Silmaril/Logic/Lem/Surface/Parser/Precedence/Defs.lean
+[precedence-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Precedence/Thms.lean
+[rule-check]: ../../../tests/lem/grammar.py
+[op-rules]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L507-L647
+
 ### Whole module files
 
 For any successful `parseFileNamed` call,
@@ -860,7 +927,8 @@ grammatical block in a lexed file. The earlier `file_program` and
 original module-only judgment and symbol filter.
 
 The equivalence uses the Lean grammars, including their classification
-tables, precedence and stopping rules. Formal equivalence with the
+tables and stopping rules. The [infix correspondence](#comparing-the-grammar-to-ocamlyacc)
+covers both families of precedence productions. Formal equivalence with the
 OCaml lexer, parser conflict decisions and UTF-8 validator remains open.
 The differential suite measures agreement on the inputs above.
 

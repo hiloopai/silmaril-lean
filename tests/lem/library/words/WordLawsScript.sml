@@ -623,6 +623,13 @@ Proof
   simp[bitSeqArithUnaryOp_def]
 QED
 
+Theorem power_sequence:
+  bitSeqPow (BitSeq l s xs) n =
+    bitSeqFromInteger l (integerFromBitSeq (BitSeq l s xs) ** n)
+Proof
+  simp[bitSeqPow_def,unary_sequence]
+QED
+
 Theorem binary_sequence:
   bitSeqArithBinOp f (BitSeq l s xs) (BitSeq r t ys) =
     bitSeqFromInteger (if l = NONE \/ r = NONE then NONE else SOME (MAX (THE l) (THE r)))
@@ -768,7 +775,7 @@ val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involut
   bits_length, list_roundtrip, extract_bit, casts, cast_agreement, resize_byte, update_bit, coordinate, narrow_update,
   resize_multiple, resize_word, resize_signed, write_signed, resize_cast, resize_unsigned_iff,
   project_represent, represent_project, exact_iff,
-  unary_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference,
+  unary_sequence, power_sequence, binary_sequence, binary_signed, binary_unbounded, division_difference,
   integer_operators, binary_projection, division_machine_iff, division_machine_zero,
   paired_bits, bitwise_sequence, bitwise_operators]
 

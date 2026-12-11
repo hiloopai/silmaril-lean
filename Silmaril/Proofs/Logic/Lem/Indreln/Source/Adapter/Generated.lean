@@ -98,6 +98,27 @@ theorem checker_exact (i : Fin rs.length) (h : (rs.get i).check.isSome)
   · rintro ⟨u, hu⟩
     exact ⟨enc u, (ok u _).mpr ⟨xs, hu, rfl⟩⟩
 
+theorem checker_node (k : Slot b.block) (h : (rs.get (clause b.block k).head.rel).check.isSome)
+    {make : Val δ (Item.ctor (b := b) k (b.deps.1 _ h)).type}
+    {test : Val δ (Item.checker (b := b) _ h).type}
+    (hm : Meaning b C M δ (.ctor k (b.deps.1 _ h)) make) (ht : Meaning b C M δ (.checker _ h) test)
+    (ρ : Env δ (clause b.block k).locals.types)
+    (sub : ∀ j, Witness T δ b.block (child (clause b.block k) j).rel)
+    (out : Val δ (bundleTy (b.sig (clause b.block k).head.rel).types)) :
+    let r := clause b.block k
+    let v := Curried.uncurry δ (childTypes b k) (witnessTy b r.head.rel)
+      (Curried.uncurry δ r.locals.types _ make ρ) (subValues b C k (b.deps.1 _ h) sub)
+    (C.results.maybeAt δ _).symm (test v) = some out ↔
+      guards M δ ρ r.premise = true ∧ (∀ j, Valid M (sub j) ((child r j).fact M δ ρ).2) ∧
+        bundle C.results δ (b.sig r.head.rel).types (r.head.fact M δ ρ).2 = out := by
+  dsimp only
+  rw [hm ρ sub, ht (.node k ρ sub) out]
+  simp only [Valid, ← rule_iff M δ (clause b.block k) ρ (fun _ => Set.univ),
+    Fact.holds, Set.mem_univ, implies_true, and_true]
+  constructor
+  · rintro ⟨xs, ⟨hg, hc, rfl⟩, he⟩; exact ⟨hg, hc, he⟩
+  · rintro ⟨hg, hc, he⟩; exact ⟨_, ⟨hg, hc, rfl⟩, he⟩
+
 theorem encodeRow_injective (i : Fin rs.length) (j : Functions rs i)
     (hw : AllowedMode b i j) (xs ys : Args T b.sig δ i) (u v : Witness T δ b.block i)
     (h : encodeRow b C i j hw ((b.mode i j).pack xs u) =

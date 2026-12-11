@@ -142,24 +142,25 @@ public theorem installed {t} (d : Standard.Linked t ss) {k node}
     obtain ⟨s, l, p, eq, _, mem⟩ := d.development.adaptedJob src on needs
     exact ⟨s, l, p, eq, mem, d.development.installed mem⟩
 
-private theorem claim_job {t} {d : Standard.Linked t ss} {c : Obligation (world d)}
-    (h : c ∈ d.development.obligations) : c.job ∈ jobs d := by
+private theorem claim_job {t} {d : Spine t ss} {c : Obligation d.world}
+    (h : c ∈ d.development.obligations) : c.job ∈ d.jobs := by
   have mem := List.mem_map_of_mem (f := Obligation.job) h
   rw [d.development.obligations_eq] at mem
   exact (List.mem_filter.mp mem).1
 
-public theorem claimed (d : Linked ss manual) {k kind ts n e}
-    (src : InSources d.hol.source.inputs k (.claim kind ts n e))
+public theorem claimed {hol : Spine .hol ss} {isa : Spine .isabelle ss}
+    (ok : Spine.SelectionChecks hol isa manual) {k kind ts n e}
+    (src : InSources hol.source.inputs k (.claim kind ts n e))
     (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts)) :
-    ∃ a ∈ d.hol.development.obligations, ∃ b ∈ d.isa.development.obligations,
+    ∃ a ∈ hol.development.obligations, ∃ b ∈ isa.development.obligations,
       a.key = k ++ [n.val] ∧ b.key = k ++ [n.val] ∧ a.source = e ∧ b.source = e ∧
       a.kind = kind ∧ b.kind = kind ∧ sameScope a.scope b.scope := by
-  have parsed := Except.ok.inj (d.hol.source.parsed.symm.trans d.isa.source.parsed)
-  obtain ⟨a, ha, ka, ta, ea⟩ := d.hol.development.claimed src h
-  obtain ⟨b, hb, kb, tb, eb⟩ := d.isa.development.claimed (parsed ▸ src) i
+  have parsed := Except.ok.inj (hol.source.parsed.symm.trans isa.source.parsed)
+  obtain ⟨a, ha, ka, ta, ea⟩ := hol.development.claimed src (hol.target_eq.symm ▸ h)
+  obtain ⟨b, hb, kb, tb, eb⟩ := isa.development.claimed (parsed ▸ src) (isa.target_eq.symm ▸ i)
   have eq : position a.job = position b.job := by simp [position, location, Obligation.job, ea, eb]
   exact ⟨a, ha, b, hb, ka, kb, ea, eb, ta, tb,
-    d.consistent.frozen _ (claim_job ha) _ (claim_job hb) eq⟩
+    ok.frozen _ (claim_job ha) _ (claim_job hb) eq⟩
 
 public theorem require_iff (u v : World) (a b : Namespace) (name : Key) (sp : Surface.Span) :
     (CrossTarget.require u v a b name sp).isOk ↔

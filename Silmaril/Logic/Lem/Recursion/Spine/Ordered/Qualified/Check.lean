@@ -34,32 +34,41 @@ def read (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.fram
 
 /-- Propose a plain scheme using the original method types. Only the
 scheme crosses this boundary. The same log must contain the guard's
-exact homogeneous binary signature and one residual requirement. -/
+exact binary signature and one residual requirement. -/
 def inferSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :
     Option (Σ ps t, {slot : Slot w.frame s src ps t // slot.map = m}) := do
   let info := inventory (w.frame.notes.filterMap m.get?) s.visible
   let x := Source.name src
   if fresh : info.specs.lookup (s.key x) = none ∧ s.pending.lookup x = none then
     guard (s.visible.values.lookup x).isNone
-    match hg : guard? s src with
-    | none => none
-    | some g =>
-      let hints := Classes.Adapter.hintWorld w info.context
-      let ⟨sig, cert⟩ ← (Spine.signature hints s src).toOption
-      match ha : domain? sig.result g.arg with
-      | none => none
-      | some a =>
-        let q ← g.signature info.context
-        let [r] := q.needs | none
-        if i : r.param.val < sig.params.length then
-          let req : Classes.Requirement sig.params.length := ⟨r.cls, ⟨r.param.val, i⟩⟩
-          if ok : (Elaboration.Signature.mk sig.params a).UsesParams ∧
-              g.signature info.context = some (scheme req (.arr a (.arr a .bool))) ∧
-              (scheme req sig.result).Valid then
-            return ⟨sig.params, sig.result,
-              ⟨m, req, .inferred g a fresh.1 fresh.2 cert hg ha ok.1 ok.2.1, ok.2.2⟩, rfl⟩
-          else none
+    let hints := Classes.Adapter.hintWorld w info.context
+    let ⟨sig, cert⟩ ← (Spine.signature hints s src).toOption
+    let check := fun (g : Guard) (a b : Ty sig.params.length)
+        (basis : ∀ req, (Elaboration.Signature.mk sig.params a).UsesParams →
+          g.signature info.context = some (scheme req (.arr a (.arr b .bool))) →
+          Basis info s src sig.params sig.result req) => do
+      let q ← g.signature info.context
+      let [r] := q.needs | none
+      if i : r.param.val < sig.params.length then
+        let req : Classes.Requirement sig.params.length := ⟨r.cls, ⟨r.param.val, i⟩⟩
+        if ok : (Elaboration.Signature.mk sig.params a).UsesParams ∧
+            g.signature info.context = some (scheme req (.arr a (.arr b .bool))) ∧
+            (scheme req sig.result).Valid then
+          let slot : Slot w.frame s src sig.params sig.result := ⟨m, req, basis req ok.1 ok.2.1, ok.2.2⟩
+          return (⟨slot, rfl⟩ : {u : Slot w.frame s src sig.params sig.result // u.map = m})
         else none
+      else none
+    let slot ← match hg : comparison? s src with
+      | some g =>
+        match ha : domain? sig.result g.arg with
+        | some a => check g a a fun _ => .inferred g a fresh.1 fresh.2 cert hg ha
+        | none => none
+      | none => do
+        let ⟨g, hm⟩ ← membership? s src
+        match ha : domain? sig.result g.arg with
+        | some (.list a) => check g a (.list a) fun _ => .member g a fresh.1 fresh.2 cert hm ha
+        | _ => none
+    return ⟨sig.params, sig.result, slot⟩
   else none
 
 def resolveSlot (w : World) (s : Scope) (src : Source.Binding) (m : NoteMap Note w.frame.Note) :=

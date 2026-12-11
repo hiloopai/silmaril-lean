@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Source
+public import Silmaril.Logic.Lem.Directives.Inactive.TypeRep.Defs
+public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Field
+public import Silmaril.Logic.Lem.Directives.Inactive.Family.Check
 public import Silmaril.Logic.Lem.Classes.Adapter.Private.Thms
 
 /-! # Checking excluded function representations at their original scopes -/
@@ -120,11 +122,40 @@ def assess (targets : List Surface.Target) {W : Input → Type u} (f : ∀ x, Ch
     else if q : quoted x.rhs then .ok ⟨.inr (.inl q)⟩
     else (f x).map fun b => ⟨.inr (.inr ⟨b⟩)⟩
 
+/-- An ordinary value, a family and a record selector have different
+identity and typing evidence. A field cannot justify a function site. -/
+inductive Checked (ordinary family selector : Type 1) : Surface.Component → Type 1 where
+  | value : ordinary → Checked ordinary family selector .function
+  | sized : family → Checked ordinary family selector .function
+  | field : selector → Checked ordinary family selector .field
+
+def dispatch {A B C : Type 1} (l : Surface.Span)
+    (ordinary : Unit → Check A) (family : Unit → Check B) (selector : Unit → Check C) :
+    (kind : Surface.Component) → Check (Checked A B C kind)
+  | .function => match ordinary () with
+    | .ok a => .ok (.value a)
+    | .error err => match family () with
+      | .ok b => .ok (.sized b)
+      | .error other => reject l (err.message ++ ", family: " ++ other.message)
+  | .field => (selector ()).map Checked.field
+  | _ => reject l "expected a function or field representation"
+
+abbrev Witness (d : Spine t ss) (path : Key) (l : Surface.Span) (dst : Surface.Target)
+    (kind : Surface.Component) (id : Surface.Path) (xs : List Surface.Name) (rhs : Surface.Expr) :=
+  Checked (Body d path l dst .function id xs rhs) (Family.Body d path l (.rep dst id xs rhs))
+    (Field.Body d path l dst id xs rhs) kind
+
+def checkWitness (d : Spine t ss) (k : Key) (l : Surface.Span) (dst : Surface.Target)
+    (kind : Surface.Component) (id : Surface.Path) (xs : List Surface.Name) (rhs : Surface.Expr) :
+    Check (Witness d k l dst kind id xs rhs) :=
+  dispatch l (fun _ => check d k l dst .function id xs rhs)
+    (fun _ => Family.check d k l (.rep dst id xs rhs)) (fun _ => Field.check d k l dst id xs rhs) kind
+
 def Covered (d : Spine t ss) (p : Key × Surface.Decl) : Prop :=
-  Coverage [t] (fun x => Body d p.1 p.2.span x.dst x.kind x.id x.xs x.rhs) (input? p.2.val)
+  Coverage [t] (fun x => Witness d p.1 p.2.span x.dst x.kind x.id x.xs x.rhs) (input? p.2.val)
 
 def checkOne (d : Spine t ss) (p : Key × Surface.Decl) : Check (PLift (Covered d p)) :=
-  assess [t] (fun x => check d p.1 p.2.span x.dst x.kind x.id x.xs x.rhs) (input? p.2.val)
+  assess [t] (fun x => checkWitness d p.1 p.2.span x.dst x.kind x.id x.xs x.rhs) (input? p.2.val)
 
 /-- The coverage statement keeps the foreign case distinct from
 evidence of a typed Lem replacement. -/
@@ -150,10 +181,43 @@ def checkPair (k : Key) (l : Surface.Span) (dst : Surface.Target) (kind : Surfac
     return ⟨(a, c), ok⟩
   else reject l "different excluded representation subjects, schemes, scopes or instances"
 
-def Joint (path : Key) (l : Surface.Span) (j : Surface.Directive) : Prop :=
-  Coverage [.hol, .isabelle] (fun x => Pair h i path l x.dst x.kind x.id x.xs x.rhs) (input? (.directive j))
+abbrev Paired (k : Key) (l : Surface.Span) (dst : Surface.Target) (kind : Surface.Component)
+    (id : Surface.Path) (xs : List Surface.Name) (rhs : Surface.Expr) :=
+  Checked (Pair h i k l dst .function id xs rhs) (Family.Pair h i k l (.rep dst id xs rhs))
+    (Field.Pair h i k l dst id xs rhs) kind
 
-def checkJoint (path : Key) (l : Surface.Span) (j : Surface.Directive) : Check (PLift (Joint h i path l j)) :=
-  assess [.hol, .isabelle] (fun x => checkPair h i path l x.dst x.kind x.id x.xs x.rhs) (input? (.directive j))
+def checkPaired (k : Key) (l : Surface.Span) (dst : Surface.Target) (kind : Surface.Component)
+    (id : Surface.Path) (xs : List Surface.Name) (rhs : Surface.Expr) :
+    Check (Paired h i k l dst kind id xs rhs) :=
+  dispatch l (fun _ => checkPair h i k l dst .function id xs rhs)
+    (fun _ => Family.checkPair h i k l (.rep dst id xs rhs)) (fun _ => Field.checkPair h i k l dst id xs rhs) kind
+
+def Joint (path : Key) (l : Surface.Span) : Surface.Directive → Prop
+  | .typeRep dst p xs rhs => TypeRep.Covered [.hol, .isabelle] dst rhs (TypeRep.Pair h i path l dst p xs rhs)
+  | j => Coverage [.hol, .isabelle] (fun x => Paired h i path l x.dst x.kind x.id x.xs x.rhs) (input? (.directive j))
+
+def checkJoint (path : Key) (l : Surface.Span) : (j : Surface.Directive) → Check (PLift (Joint h i path l j))
+  | .typeRep dst p xs rhs => TypeRep.assess [.hol, .isabelle] dst rhs fun _ => TypeRep.checkPair h i path l dst p xs rhs
+  | .termRep dst kind id xs rep =>
+    assess [.hol, .isabelle] (fun x => checkPaired h i path l x.dst x.kind x.id x.xs x.rhs)
+      (input? (.directive (.termRep dst kind id xs rep)))
+  | .compileMessage .. | .renameModule .. | .rename .. | .asciiRep .. | .sorts .. | .flag ..
+  | .termination .. | .patternMatch .. => .ok ⟨trivial⟩
 
 end Silmaril.Logic.Lem.Directives.Inactive.Replacement
+
+namespace Silmaril.Logic.Lem.Directives.Inactive
+open Elaboration CrossTarget
+variable {ss : Sources} {t : Surface.Target} (d : Spine t ss)
+
+/-- Single-selection counterpart of the directive checks in the strict
+pair. Selected declarations and native syntax keep separate obligations. -/
+def checkTemplates : Check (PLift (∀ p ∈ declarations d.source.inputs,
+    InlineChecked d p ∧ Replacement.Covered d p ∧ TypeRep.One d p)) :=
+  checkAll (fun p => do
+    let a ← checkInlineAt d p
+    let b ← Replacement.checkOne d p
+    let c ← TypeRep.checkOne d p
+    return ⟨a.down, b.down, c.down⟩) (declarations d.source.inputs)
+
+end Silmaril.Logic.Lem.Directives.Inactive

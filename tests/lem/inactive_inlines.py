@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check excluded inlines and term replacements against pinned Lem and both selections."""
+"""Check excluded inlines and representations against pinned Lem and both selections."""
 
 import argparse
 import os
@@ -108,14 +108,75 @@ def replay(src, work, compiled, extended=False):
     print("\n".join(rows))
 
 
+def templates(src, work):
+    """Compare formation separately from backend emission and carrier equality."""
+    modules = "Silmaril.Logic.Lem.Directives.Inactive."
+    run("lake", "build", "--wfail", "+" + modules + "TypeRep.Tests", "+" + modules + "Family.Tests")
+    family = "val ident : forall 'a ''w. vector 'a ''w -> vector 'a ''w\nlet ident v = v\n"
+    mixed = ("class (C 'a) val ok : 'a -> bool end\n"
+             "val test : forall 'a ''w. C 'a; ''w >= 1 => vector 'a ''w -> bool\n"
+             "let test v = ok v.[0]\n")
+    record = "type row = <| flag : bool; other : bool |>\n"
+    rep = "declare coq target_rep "
+    # Keep the original line numbers and all six carrier operands.
+    cmm = (src / "examples/cpp/cmm.lem").read_text().splitlines(keepends=True)
+    cases = {
+        "family": (family + rep + "function ident v = v", True),
+        "inline_family": (family + "let inline {coq} ident v = v", True),
+        "qualified": (mixed + rep + "function test v = true", True),
+        "unsatisfied": (mixed + rep + "function test v = ok v.[0]", False),
+        "qualified_inline": (mixed + "let inline {coq} test v = ok v.[0]", True),
+        "other": (record + rep + "field flag r = r.other", True),
+        "same": (record + rep + "field flag r = r.flag", True),
+        "wrong_space": (record + rep + "function flag r = true", False),
+        "wrong_type": (record + rep + "field flag r = r", False),
+        "longer": (rep + "type vector 'a ''n = vector 'a (''n + 1)", True),
+        "swapped": (rep + "type vector ''n 'a = vector 'a ''n", False),
+        "cmm": ("\n" * 173 + "".join(cmm[173:197]), True),
+    }
+    expected = []
+    paths = []
+    for name, (text, good) in cases.items():
+        path = work / (name + ".lem")
+        path.write_text(text + "\n", encoding="utf-8")
+        paths.append(path)
+        expected.append(f"{path.name}\t{str(good).lower()}")
+        for flag in ([], ["-hol"], ["-isa"]):
+            r = subprocess.run([src / "bin/lem", *flag, "-wl", "ign", path.name], cwd=work,
+                               env=dict(os.environ, LEMLIB=str(src / "library")), capture_output=True,
+                               text=True, timeout=120)
+            if flag == ["-hol"] and good and text.startswith((family, mixed)):
+                ok = r.returncode == 1 and "unimplemented feature Recursive function with nvars" in r.stderr
+            elif good or name == "swapped":
+                ok = r.returncode == 0
+            else:
+                ok = r.returncode == 1 and "Type error" in r.stderr
+            if not ok:
+                raise SystemExit(f"unexpected Lem result for {path.name} {flag}: {r.stderr}")
+    for target in ["hol", "isabelle"]:
+        for name, wrapper, line in [("tid", "tid", 188), ("location", "location", 192), ("cvalue", "location", 196)]:
+            expected.append(f"{target}\t{line}\t{name}\t{wrapper}_ocaml\t1\tfalse")
+            if target == "isabelle":
+                expected.append(f"{target}\t{line + 1}\t{name}\t{wrapper}_hol\t0\ttrue")
+    rows = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
+               HERE / "directives/Substitutions.lean", *paths, text=True).splitlines()
+    if rows != expected:
+        raise SystemExit(f"unexpected template checks: {rows}")
+    print(f"Lem {REV} accepts swapped kinds. HOL4 emission fails on four numeric probes.")
+    print("\n".join(rows))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
     parser.add_argument("--compiled", action="store_true", help="load the common linker's native libraries")
     parser.add_argument("--extended", action="store_true", help="compile Standard and include Relation, Word and their imports")
+    parser.add_argument("--templates", action="store_true", help="also compare types, numeric families and fields")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, str(args.repository.resolve()) if args.repository else URL)
         run("make", "bin/lem", cwd=src)
         replay(src, work, args.compiled, args.extended)
+        if args.templates:
+            templates(src, work)

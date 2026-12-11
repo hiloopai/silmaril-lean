@@ -75,8 +75,8 @@ theorem Linked.inactiveSpec (b : Linked t ss) {s d x ascii sig prior}
         Unavailable.Inactive.Origin t x ascii rest :=
   Proofs.inactiveSpec b job ordinary checked ext
 
-/-- Full-space semantics for plain predicates, under the very same rules.
-Generated witnesses and modes still need executable implementations. -/
+/-- Full-space semantics for predicates and witness checkers.
+Search functions still need executable implementations. -/
 noncomputable def Prepared.logicalHooks (p : Prepared t) :=
   (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
 
@@ -181,6 +181,12 @@ theorem Prepared.collections_foreign (p : Prepared t) {m o} (given : p.collectio
   rw [p.collections_eq given, p.carriers.foreign_eq _ _ _ foreign]
   simp [partialChoices, foreign]
 
+/-- Exclude competing installations of structural equality. This also
+lets clients check a policy extended with disjoint declarations. -/
+theorem Prepared.governsStructural (p : Prepared t) {s l x ascii ty} (scope : s.path = ["Basic_classes"]) :
+    Library.Basic.Governed p.rules s ⟨l, .spec x ascii ty⟩ Library.Basic.structuralSite :=
+  Proofs.basic p scope
+
 /-- Structural equality in the final world characterizes Lean equality
 at every pointed carrier, including function spaces. -/
 theorem Linked.structural (d : Linked t ss) {s l x ascii ty}
@@ -188,7 +194,7 @@ theorem Linked.structural (d : Linked t ss) {s l x ascii ty}
     (scope : s.path = ["Basic_classes"]) :
     Library.Basic.Specifies s .structural (.spec x ascii ty) ∧
       Library.Basic.Op.structural.Realized d.development.world.frame :=
-  (Library.Basic.installed d.development (Proofs.basic _ scope) job).2
+  (Library.Basic.installed d.development (d.prepared.governsStructural scope) job).2
 
 /-- A published number operation denotes its selected catalogue value even
 after other imports. The catalogue keys exclude all competing installations. -/

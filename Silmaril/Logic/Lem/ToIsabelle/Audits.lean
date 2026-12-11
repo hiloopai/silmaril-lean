@@ -17,6 +17,7 @@ meta import Silmaril.Logic.Lem.ToIsabelle.Basic.Order
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Readback
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
 import Silmaril.Logic.Lem.ToIsabelle.Maps
 import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
 meta import Silmaril.Logic.Lem.ToIsabelle.Tuple.Example
@@ -246,6 +247,22 @@ run_elab do
     ``Variant.Ground.Example.Programs.source_readback, ``Variant.Ground.Example.Programs.target_readback,
     ``Variant.Ground.Example.Programs.higherOrder, ``Variant.Ground.Example.Programs.claim_readback,
     ``Variant.Ground.Example.Programs.parsed_iff,
+    ``Datatype.Indexed.Ground.Client.Names.plan_maps, ``Datatype.Indexed.Ground.Client.translate?,
+    ``Datatype.Indexed.Ground.Client.Translation.checked, ``Datatype.Indexed.Ground.Client.Elaborates.program,
+    ``Datatype.Indexed.Ground.Client.Generated.elaborates, ``Datatype.Indexed.Ground.Client.checkSaved?,
+    ``Datatype.Indexed.Ground.Client.checkSaved?_generated, ``Datatype.Indexed.Ground.Client.Certificate.program,
+    ``Datatype.Indexed.Ground.Client.Certificate.symbols, ``Datatype.Indexed.Ground.Client.Certificate.binding,
+    ``Datatype.Indexed.Ground.Client.Binding.pair, ``Datatype.Indexed.Ground.Client.Binding.cons,
+    ``Datatype.Indexed.Ground.Client.Binding.nil, ``Datatype.Indexed.Ground.Client.Binding.cond,
+    ``Datatype.Indexed.Ground.Client.constructor_back, ``Datatype.Indexed.Ground.Client.ctor,
+    ``Standard.Variant.Indexed.Ground.binding, ``Standard.Variant.Indexed.Ground.identifyAdapter?,
+    ``Standard.Variant.Indexed.Ground.adapter_eq, ``Variant.Ground.saved_value, ``Variant.Ground.Example.Saved.linked,
+    ``Variant.Ground.Example.Saved.accepted, ``Variant.Ground.Example.Saved.bud_generated,
+    ``Variant.Ground.Example.Saved.plant_generated, ``Variant.Ground.Example.Saved.garden_distinct,
+    ``Variant.Ground.Example.Saved.garden_false,
+    ``Variant.Ground.Example.Saved.plant_eq, ``Variant.Ground.Example.Saved.wrong_channel,
+    ``Variant.Ground.Example.Saved.wrong_type, ``Variant.Ground.Example.Saved.crossed_rejected,
+    ``Variant.Ground.Example.Saved.reader_rejected, ``Variant.Ground.Example.Saved.unsupported,
     ``Variant.exports?, ``Variant.Exported.atSymbol, ``Variant.slot_iff,
     ``Basic.Order.coordinates, ``Basic.Order.installed, ``Basic.Order.encoded, ``Basic.Order.elim_iff, ``Basic.Order.cases_eq,
     ``Maybe.embed_eq, ``Maybe.constructors_iff, ``Maybe.elim_iff, ``Maybe.match_eq, ``Maybe.encoded_none, ``Maybe.encoded_some,

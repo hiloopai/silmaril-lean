@@ -1,6 +1,9 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Library.Strings.Emitted.Thms
+meta import Silmaril.Logic.Lem.Library.Strings.Emitted.Batch
+meta import Silmaril.Logic.Lem.Library.Strings.Emitted.Imports
 import Silmaril.Logic.Lem.Library.Transform.Specifications.Defs
 meta import Silmaril.Logic.Lem.Library.Transform.Specifications.Defs
 import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link
@@ -110,9 +113,10 @@ private def formatters {t r fs} (p : Standard.Prepared t) (part : Component p.ru
     unless recorded && decide ((d.world.lookup key).map Sigma.fst = some q.lower) do
       reject default s!"incorrect inferred or lowered signature for {key}"
 
-private def checked {t r fs} (p : Standard.Prepared t) (part : Component p.rules r p.types)
-    (d : DevelopmentWith r p.types fs) (fullImports : Bool) : Check Unit := do
+private def assertions {r D fs} (t : Surface.Target) (d : DevelopmentWith r D fs) : Check Unit := do
   unless d.separated do reject default "overlapping registry"
+  unless (Library.Strings.Emitted.obligations d).length == 42 do
+    reject default "unexpected String or Show obligation"
   for (owner, count) in [("String", 28), ("String_extra", 14)] do
     let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
     let labels := f.decls.filterMap fun decl => match decl.val with
@@ -123,6 +127,10 @@ private def checked {t r fs} (p : Standard.Prepared t) (part : Component p.rules
     let actual := claims.map fun c => (c.key, c.source.span.start.offset, c.source.span.stop.offset)
     unless actual == labels && actual.length == count do
       reject default s!"missing, added or changed {owner} assertions"
+
+private def checked {t r fs} (p : Standard.Prepared t) (part : Component p.rules r p.types)
+    (d : DevelopmentWith r p.types fs) (fullImports : Bool) : Check Unit := do
+  assertions t d
   -- Both helpers are live. The two unsigned wrappers switch from
   -- external values on HOL4 to live definitions on Isabelle.
   for name in ["stringFromNatHelper", "stringFromNaturalHelper", "stringFromNat", "stringFromNatural",
@@ -236,7 +244,74 @@ private def check (t : Surface.Target) (fs : List Surface.File) (fullImports : B
     relation p.adapter.hooks d
     checked p (.refl _) d false
 
+namespace Readback
+open Library.Strings
+open Standard.VerifiedTargets.Emitted (Fields)
+
+/-- Exercise order and meaning independently. In particular the renamed
+row is true and well typed. Dropping the negation gives a well-typed false row. -/
+private def negatives {r D fs} (d : DevelopmentWith r D fs) (b : Emitted.Source.Inputs d.world D)
+    (rows : List Fields) : Check Unit := do
+  let x :: y :: tail := rows | reject default "missing character assertions"
+  let isa := r.target == .isabelle
+  let truth := (Emitted.table isa).truth? Emitted.model
+  let other := x.take 4 ++ y.drop 4
+  let positive := x.take 5 ++ x.drop 12
+  let changed := if isa then (String.intercalate " " x).replace "true true false false" "true true false true"
+                 else (String.intercalate " " x).replace "BIT2 arr nat nat const arithmetic ZERO"
+                   "BIT1 arr nat nat const arithmetic ZERO"
+  let changed := changed.splitOn " "
+  unless truth other == some true && truth changed == some true && truth positive == some false do
+    reject default "unexpected type or truth of a negative example"
+  for bad in [y :: x :: tail, x :: x :: tail, y :: tail, other :: y :: tail,
+              changed :: y :: tail, positive :: y :: tail] do
+    if (Emitted.check d b bad).isOk then reject default "accepted changed assertion"
+  if !isa then
+    -- The low eight bits agree. CHR cannot be justified by HOL4's inverse law here.
+    let bits := "app const arithmetic BIT2 arr nat nat " ++
+      "app const arithmetic BIT1 arr nat nat app const arithmetic BIT1 arr nat nat "
+    let wide := ((String.intercalate " " x).replace "const arithmetic ZERO nat"
+      (bits ++ "const arithmetic ZERO nat")).splitOn " "
+    unless truth wide == some true && !(Emitted.check d b (wide :: y :: tail)).isOk do
+      reject default "accepted out-of-range CHR"
+
+open Library.Lists in
+private def run (t : Surface.Target) (fs : List Surface.File) (rows : List Fields) : Check Unit :=
+  (Standard.prepare t fs (profile := Tests.Standard.mathematical t)).bind fun p =>
+  let supply : Unfoldr.Supply (fun _ _ _ _ => []) := ⟨atSeed, rfl⟩
+  let a := (Unfoldr.adapterWith supply t p.groups).combine p.adapter rfl
+  (linkFilesWith _ p.types a.hooks fs).bind fun d => do
+    assertions t d
+    let some b := Emitted.Source.guarded? p d | reject default "missing structural equality"
+    match h : Emitted.check d b rows with
+    | .error e => reject default e
+    | .ok _ =>
+      have ok : (Emitted.check d b rows).isOk := by rw [h]; rfl
+      have _ := @Emitted.selected_sentence _ _ _ _ d b rows ok
+      negatives d b rows
+
+def replay (args : List String) : IO Unit := do
+  let [target, lib, output] := args | throw (IO.userError "expected target, library and export directory")
+  let t ← match target with
+    | "isa" => pure Surface.Target.isabelle
+    | "hol" => pure Surface.Target.hol
+    | _ => throw (IO.userError "unknown selection")
+  let files := ["bool","basic_classes","maybe","function","tuple","num","list","assert_extra",
+                "list_extra","string","show","string_extra"]
+  let fs ← files.mapM fun n => do
+    let name := n ++ ".lem"
+    let src ← IO.FS.readFile (System.FilePath.mk lib / name)
+    IO.ofExcept ((Surface.parseFileNamed name src).mapError toString)
+  let read := fun n => IO.FS.lines (System.FilePath.mk output / (n ++ ".fields"))
+  let rows := ((← read "string") ++ (← read "string_extra")).toList.map (·.splitOn " ")
+  let result := Task.spawn fun _ => run t fs rows
+  IO.ofExcept (result.get.mapError toString)
+  IO.println s!"{target}: matched all 28 + 14 native propositions to the selected sentences and rejected mutations"
+
+end Readback
+
 public def main (args : List String) : IO Unit := do
+  if args.head? == some "--sentences" then return ← Readback.replay (args.drop 1)
   let fullImports := args.head? == some "--full-list"
   let [dir, path] := (if fullImports then args.drop 1 else args) |
     throw (IO.userError "expected Lem library and migration input JSON")

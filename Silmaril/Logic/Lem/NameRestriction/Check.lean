@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.NameRestriction.Defs
+public import Silmaril.Logic.Lem.Numeric.Adapter.Names
 
 /-! # Validate source variable sites after ordinary expression inference -/
 
@@ -111,11 +111,11 @@ def checkBody (rs : Table) (fuel : Nat) (span : Surface.Span) :
 def checkCode {w v : World} (rs : Table) (fuel : Nat) {jobs} :
     (c : Code w jobs v) → Check (PLift (CodeOK rs c))
   | .done _ => .ok ⟨True.intro⟩
-  | .install (d := d) _ _ more => do
-    if ok : noValues d.val then
-      let h ← checkCode rs fuel more
-      return ⟨ok, h.down⟩
-    else reject d.span "cannot check restricted variable names in an adapted declaration"
+  | .install (s := s) (d := d) (p := p) i _ more => do
+    let h ← if ok : noValues d.val then .ok (PLift.up (Or.inl ok))
+      else Numeric.Adapter.Names.installed rs fuel s d p i.world
+    let g ← checkCode rs fuel more
+    return ⟨h.down, g.down⟩
   | .defn (ns := ns) (e := e) _ b _ _ more => do
     let h ← validate ns rs fuel [] Fin.elim0 e b.term.erase
     let g ← checkCode rs fuel more

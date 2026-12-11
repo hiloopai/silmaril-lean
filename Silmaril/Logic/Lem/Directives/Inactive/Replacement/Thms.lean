@@ -84,7 +84,7 @@ theorem Covered.excluded {ss t path l dst kind id xs rhs} {d : Spine t ss}
     (src : (path, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈ declarations d.source.inputs)
     (off : [t].contains dst = false) :
     (path, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈ outstanding d.source.inputs [t] ∨
-      Nonempty (Body d path l dst kind id xs rhs) := by
+      Nonempty (Witness d path l dst kind id xs rhs) := by
   simp only [Covered, input?, Coverage, off, Bool.false_eq_true, false_or] at ok
   exact ok.imp_left fun q => outstanding_iff.mpr ⟨src, off, q⟩
 

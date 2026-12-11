@@ -34,6 +34,18 @@ def check_instance_order(directory, names):
         raise SystemExit(f"unexpected Isabelle instance at Client.answer in {names}")
 
 
+def check_private_order(directory):
+    # Both final environments contain Right. At the original source
+    # sites, only preceding registrations are available.
+    hol = (directory / "numScript.sml").read_text(encoding="utf-8")
+    isa = (directory / "Num.thy").read_text(encoding="utf-8")
+    for name, args in (("chosen", r"dict_Base_Flag_a\s+x"), ("other", "x")):
+        if not re.search(rf"\({name}:[^)]*\)\s*{args}\s*=\s*F\s*\)", hol):
+            raise SystemExit(f"missing final HOL4 value of {name}")
+        if not re.search(rf"\b{name}\s+{args}\s*=\s*\(\s*False\s*\)", isa):
+            raise SystemExit(f"missing final Isabelle value of {name}")
+
+
 def check_library(directory, labels):
     for module in ("Bool", "Basic_classes"):
         stem = module.lower()
@@ -48,7 +60,7 @@ def check_library(directory, labels):
 
 def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Tests",
-        "+Silmaril.Logic.Lem.CrossTarget.Audits")
+        "+Silmaril.Logic.Lem.CrossTarget.Audits", "+Silmaril.Logic.Lem.CrossTarget.Private.Tests")
     # Reuse the proved interpreter-only predicate supply for Basic_classes.
     logical = (HERE / "library/numbers/Logical.lean").relative_to(ROOT)
     obj = work / logical.with_suffix(".olean")
@@ -59,6 +71,7 @@ def replay(work, src):
     cases, labels = json.loads(run(*lean, "--run", HERE / "CrossTarget.lean", src / "library",
                                    env=dict(os.environ, LEAN_PATH=search)))
     failures = 0
+    providers = set()
     for i, (ss, diagnostic) in enumerate(cases):
         directory = work / f"case-{i}"
         directory.mkdir()
@@ -70,7 +83,8 @@ def replay(work, src):
         library = names == ["bool.lem", "basic_classes.lem", "function.lem"]
         auxiliary = ["-auxiliary_level", "auto"] if library else []
         ordered = set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}
-        priority = ["-no_dep_reorder"] if ordered else []
+        private = set(names) == {"base.lem", "right.lem", "num.lem"}
+        priority = ["-no_dep_reorder"] if ordered or private else []
         result = subprocess.run(
             [src / "bin/lem", "-wl", "ign", "-hol", "-isa", *auxiliary, *priority, *names],
             cwd=directory, capture_output=True, text=True, env=dict(os.environ, LEMLIB=str(src / "library")))
@@ -82,6 +96,9 @@ def replay(work, src):
             check_library(directory, labels)
         if ordered:
             check_instance_order(directory, names)
+        if private:
+            check_private_order(directory)
+            providers.add(tuple(names))
         failures += bool(diagnostic)
         if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
             stem = Path(ss[0][0]).stem
@@ -96,6 +113,9 @@ def replay(work, src):
                 i_pattern = r"flag\s*=\s*\(\s*False\b"
             if not re.search(h, hol) or not re.search(i_pattern, isa):
                 raise SystemExit(f"expected the two different definitions of {stem}.flag")
+    if providers != {("base.lem", "num.lem", "right.lem"), ("base.lem", "right.lem", "num.lem")}:
+        raise SystemExit("missing private supplier order")
+    print("Checked emitted chosen and other definitions with early and late Right")
     print(f"Lem {REV}: {len(cases) - failures} accepted batches, {failures} expected errors")
     print("Checked both dictionary projections and Client.answer in four instance orders")
     print("Checked both emissions of Branch.flag, Dispatch.flag and Prereq.flag and 22 linked Bool claims per target")

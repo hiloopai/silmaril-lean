@@ -17,6 +17,8 @@ def Types.inScope (ns : Elaboration.Namespace) : Types :=
 
 namespace Adapter
 
+mutual
+
 /-- Include canonical keys below qualified imports and aliases too. -/
 def earlier : Elaboration.Namespace → List Key
   | .table _ _ ms info =>
@@ -24,10 +26,19 @@ def earlier : Elaboration.Namespace → List Key
       match d with
       | .relations _ rs _ => if rs.any (fun r => k.getLast? == some r.name.val) then some k else none
       | _ => none) ++
-      ms.flatMap fun m => earlier m.2
-decreasing_by
-  have h := List.sizeOf_lt_of_mem ‹m ∈ ms›
-  rcases m with ⟨x, ns⟩; change 1 + sizeOf x + sizeOf ns < sizeOf ms at h; simp_wf; omega
+      earlierModules ms
+
+def earlierModules : List (String × Elaboration.Namespace) → List Key
+  | [] => []
+  | (_, ns) :: ms => earlier ns ++ earlierModules ms
+
+end
+
+theorem earlierModules_eq (ms : List (String × Elaboration.Namespace)) :
+    earlierModules ms = ms.flatMap (fun m => earlier m.2) := by
+  induction ms with
+  | nil => rfl
+  | cons x xs ih => cases x; simp [earlierModules, ih]
 
 def environment (s : Scope) : Environment :=
   {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible}

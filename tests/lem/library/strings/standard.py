@@ -154,16 +154,20 @@ assert outer : legacy_project true legacy_absent"""
     yield "aliases", trans + [("probe.lem", client)], [], []
 
 
-def verify(lib, dest, full_list=False):
-    rows = list(fixtures(lib))
-    cases = dest / "cases.json"
-    cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Standard.Defs",
+def build_driver():
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Strings.Emitted.Thms",
                     "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter",
                     "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs",
                     "+Silmaril.Logic.Lem.Library.Transform.Specifications.Defs",
                     "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Link",
                     "+Silmaril.Logic.Lem.Directives.Refactoring.Imports.Thms"], check=True)
+
+
+def verify(lib, dest, full_list=False):
+    rows = list(fixtures(lib))
+    cases = dest / "cases.json"
+    cases.write_text(json.dumps([(n, (ss, names)) for n, ss, names, _ in rows]))
+    build_driver()
     log = subprocess.check_output(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                                    "--run", HERE / "Standard.lean", cases], text=True)
     for row, result in zip(rows, map(json.loads, log.splitlines()), strict=True):

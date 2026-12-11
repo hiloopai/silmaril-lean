@@ -57,16 +57,18 @@ section Isabelle
 
 variable (K : @Core.Model (world true).types (world true).frag)
 
-def isaLibraryStep := (curryCert true).inlineStep (Development.adaptedModel (build true)).property equality
+-- These rows use the same noncomputable world as equality. Mark them
+-- explicitly to avoid unfolding the link during code generation.
+noncomputable def isaLibraryStep := (curryCert true).inlineStep (Development.adaptedModel (build true)).property equality
   ((binding _).representation K Fin.elim0) library_lookup
 
-def isaDistinctStep := (distinctCert true).inlineStep (Development.adaptedModel (build true)).property equality
+noncomputable def isaDistinctStep := (distinctCert true).inlineStep (Development.adaptedModel (build true)).property equality
   ((binding _).representation K Fin.elim0) (by lem_rfl)
 
-def isaClientStep := (testCert true).inlineStep (Development.adaptedModel (build true)).property equality
+noncomputable def isaClientStep := (testCert true).inlineStep (Development.adaptedModel (build true)).property equality
   ((binding _).representation K Fin.elim0) client_lookup
 
-def isaSteps := [isaLibraryStep K, isaClientStep K]
+noncomputable def isaSteps := [isaLibraryStep K, isaClientStep K]
 
 theorem isa_ordered : Equation.check (world true).symbolEq [pairRef true] (isaSteps K)
     (binding (claimCert true).term).refs := by lem_rfl

@@ -54,13 +54,17 @@ def generate(src, dest, target):
         shutil.copy(path, dest)
 
 
-def isabelle(dest, archive):
+def prepare_isabelle(dest, archive):
     if subprocess.check_output(["isabelle", "version", "-i"], text=True).strip() != ISA_REV:
         raise SystemExit("expected Isabelle2026")
     if not archive or sha256(archive.read_bytes()).hexdigest() != WORD_LIB:
         raise SystemExit("expected the Isabelle2026 Word_Lib release")
     with tarfile.open(archive) as tf:
         tf.extractall(dest.parent, filter="data")
+
+
+def isabelle(dest, archive):
+    prepare_isabelle(dest, archive)
     script = "theory FixedPoints imports Lem_set_extra begin\n"
     for n in range(1, 6):
         script += rf"""
@@ -96,7 +100,7 @@ qed
     print("Isabelle proved 9 assertions and refuted Set_extra.lfp_saturate_neg and lfp_saturate_mod.")
 
 
-def hol(dest):
+def prepare_hol(dest):
     root = Path(os.environ["HOLDIR"]).resolve()
     if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != HOL_REV:
         raise SystemExit("expected the pinned HOL4 checkout")
@@ -107,6 +111,11 @@ def hol(dest):
             "HOLFlags.with_bflags [(computeLib.auto_import_definitions, false)]"))
     includes = (HERE.parent / "numbers/Holmakefile").read_text().strip()
     (dest / "Holmakefile").write_text(includes + " $(HOLDIR)/src/real/analysis $(HOLDIR)/src/sort\n")
+    return root
+
+
+def hol(dest):
+    root = prepare_hol(dest)
     script = (HERE / "FixedPoints.sml").read_text()
     for module, names in NAMES.items():
         body = (dest / f"lem_{module}AuxiliaryScript.sml").read_text()

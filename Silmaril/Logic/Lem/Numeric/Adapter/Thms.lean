@@ -76,7 +76,7 @@ theorem Defines.eval_import {T : Core.TypeModel} {v : Elaboration.World} {s : El
       agreesWithSpec s x b.sig ∧ ∃ ok : Satisfies b.sig.scheme.ranges ν,
         a = (b.sig.scheme.body.erase ν).subst τ ∧
         HEq (u.term.value (v.runtimeAt hv) Fin.elim0)
-          (b.checked.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) :=
+          (b.term.eval (w.runtimeAt hd) ν ok (fun i => (τ i).denote Fin.elim0) (fun i => i.elim0)) :=
   Proofs.eval_import h key u
 
 open Elaboration

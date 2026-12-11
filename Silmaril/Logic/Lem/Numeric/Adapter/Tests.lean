@@ -142,7 +142,7 @@ private def hd := "val head : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a let
 #guard rejects (hd ++ "val f : forall ''w. vector bool ''w -> bool let f v = head v") "constraints"
 #guard rejects (hd ++ "val f : bool let f = head [|#1|]") "type arguments"
 #guard rejects "val f : forall ''n. ''n = 0, ''n >= 1 => bool let f = true" "witness"
-#guard rejects "val f : forall ''n. nat let f = ''n let x = f" "undetermined"
+#guard rejects "val f : forall ''n. nat let f = ''n val x : nat let x = f" "undetermined"
 #guard rejects "val f : forall ''n. bool let {ocaml} f = true" "definition"
 #guard rejects "val f : forall ''n. bool module M = struct let f = true end" "definition"
 #guard rejects "val f : forall ''n. bool let f = f" "preceding"
@@ -159,11 +159,11 @@ private def external : Bool := Id.run do
     let ok = true"
   let .ok typed := linkSourcesWith (rules .hol D) (Vector.types D) (adapter .hol D).hooks
     [("a.lem", source)] | return false
-  let .ok files := Elaboration.parseSources [("b.lem", "include import A let later = ok")] | return false
+  let .ok files := Elaboration.parseSources [("b.lem", "include import A let later = ok let sizeOf = size")] | return false
   let .ok dev := Elaboration.linkAfter (adapter .hol D).hooks typed.development files | return false
-  let use := fun (sizes : List Nat) (types : List (Core.Ty 0)) => do
+  let use := fun name (sizes : List Nat) (types : List (Core.Ty 0)) => do
     let e ← (specialize (Elaboration.Component.refl (D := Vector.types D) _).rules dev
-      (path "B" "size") sizes types .nat).toOption
+      (path "B" name) sizes types .nat).toOption
     return (show Nat from @Core.Term.value _ dev.world.types _ _ dev.world.runtime e.term Fin.elim0)
   let pick := fun (i width : Nat) => do
     let e ← (specialize (Elaboration.Component.refl (D := Vector.types D) _).rules dev
@@ -172,8 +172,8 @@ private def external : Bool := Id.run do
       e.term Fin.elim0
     return (show Nat from f (fun j => 5 + j.val))
   return pick 1 3 == some 6 && pick 2 3 == some 7 && (pick 3 3).isNone && (pick 2 4).isNone &&
-    use [1] [] == some 1 && use [37] [] == some 37 &&
-    (use [0] []).isNone && (use [] []).isNone && (use [1] [.nat]).isNone
+    ["size", "sizeOf"].all fun name => use name [1] [] == some 1 && use name [37] [] == some 37 &&
+      (use name [0] []).isNone && (use name [] []).isNone && (use name [1] [.nat]).isNone
 
 #guard external
 

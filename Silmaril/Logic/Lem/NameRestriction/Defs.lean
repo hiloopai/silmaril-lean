@@ -127,9 +127,44 @@ def noValues : Surface.DeclNode → Bool
   | .types .. | .spec .. => true
   | _ => false
 
+/-- Leaves and applications with no further term binders. In particular,
+an ascription or vector access cannot hide a lambda, let or match. -/
+inductive FamilyTail : Surface.ExprNode → Prop where
+  | name (p) : FamilyTail (.ident p)
+  | lit (x) : FamilyTail (.lit x)
+  | size (x) : FamilyTail (.lengthVar x)
+  | paren {src} : FamilyTail src.val → FamilyTail (.paren src)
+  | block {src} : FamilyTail src.val → FamilyTail (.block src)
+  | typed {src t} : FamilyTail src.val → FamilyTail (.typed src t)
+  | access {src i j} : FamilyTail src.val → FamilyTail (.access src i j)
+  | app {src u} : FamilyTail src.val → FamilyTail u.val → FamilyTail (.app src u)
+  | ite {c src u} : FamilyTail c.val → FamilyTail src.val → FamilyTail u.val → FamilyTail (.ite c src u)
+  | vector {xs} : (∀ i, FamilyTail (xs.get i).val) → FamilyTail (.vector xs)
+
+/-- Every term binder comes from a written lambda and consumes the
+corresponding domain of the installed arrow, even if it is unused. -/
+inductive FamilySafe (rs : Table) (ns : Namespace) : Ty n → Surface.ExprNode → Prop where
+  | tail {a src} : FamilyTail src → FamilySafe rs ns a src
+  | lam {a b p rest body x ann} : simple p = some (x, ann) → ns.constructorAt [x.val] = none →
+      Allowed rs a x.val → FamilySafe rs ns b (curry rest body).val →
+      FamilySafe rs ns (.arr a b) (.lambda (p :: rest) body)
+
+def FamilyOK (rs : Table) (ns : Namespace) (rhs : Surface.Expr) (f : Numeric.FamilyProfile) : Prop :=
+  (∃ ν, Numeric.Satisfies f.scheme.ranges ν) ∧
+  ∀ ν, Numeric.Satisfies f.scheme.ranges ν → ∀ m (τ : Fin f.arity → Ty m),
+    FamilySafe rs ns ((f.scheme.body.erase ν).subst τ) rhs.val
+
+/-- Only a plain single-family job can expose its installed arrow this
+way. A hidden dictionary would shift the correspondence with binders. -/
+def InstallOK (rs : Table) (s : Scope) (d : Surface.DeclNode) (p : Publication) (v : World) : Prop :=
+  noValues d ∨ ∃ ts b x rhs f, d = .value (.plain ts b) ∧ bindingRhs b = some (x, rhs) ∧
+    p = {families := [x.val]} ∧ v.lookup (s.key x.val) = none ∧
+    v.familyAt (s.key x.val) = some f ∧ Shape.familyNotes v.rules v.notes (s.key x.val) = [] ∧
+    FamilyOK rs s.visible rhs f.profile
+
 def CodeOK {w v : World} (rs : Table) {jobs} : Code w jobs v → Prop
   | .done _ => True
-  | .install (d := d) _ _ more => noValues d.val ∧ CodeOK rs more
+  | .install (s := s) (d := d) (p := p) i _ more => InstallOK rs s d.val p i.world ∧ CodeOK rs more
   | .defn (ns := ns) (e := e) _ b _ _ more =>
       Safe rs ns [] Fin.elim0 e.val b.term.erase ∧ CodeOK rs more
   | .claim b more => BodyOK rs b ∧ CodeOK rs more

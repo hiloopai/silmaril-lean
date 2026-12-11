@@ -12,6 +12,50 @@ open Core Elaboration
 variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
 
+section
+variable {a b : Ty ps.length}
+
+/-- A demand for a name bound by this row must come from a projection
+through that row. A missing hint cannot reveal an older spelling. -/
+theorem demand_origin {p g names outer y} {hints : Option (Hints w ns ps p g)}
+    (bound : y ∈ names) (h : Shape.Demand.shadow names outer hints y = some k) :
+    Projects w ns ps p g y k := by
+  rw [Shape.Demand.shadow, ite_eq_left bound, Option.map_eq_some_iff] at h
+  obtain ⟨u, _, rfl⟩ := h
+  exact u.property
+
+/-- Selection requires a nonempty set of lexical uses agreeing on
+exactly one valid grouping at the given carrier. -/
+theorem demand_iff (fuel : Nat) (key : TupleShape.Key a) :
+    Shape.Demand.domain w ns ps ls δ fuel a rows = some key ↔
+      key.val ∈ Shape.Demand.requirements w ns ps ls δ fuel rows ∧
+      ∀ u ∈ Shape.Demand.requirements w ns ps ls δ fuel rows, u = key.val :=
+  Proofs.agree_iff _ key
+
+/-- At an ambiguous carrier, both routes through the ordinary argument
+checker require the grouped arrow to use the key of the nearest local.
+This also applies when the result of the call is uniquely grouped. -/
+theorem local_argument {hook : GroupExpressionHook w} {fuel f s p} {i : Fin ls.length}
+    {fn : Checked w ns ps ls Γ f.val (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (bare : p.rest = []) (shadow : ls.finIdxOf? p.root.val = some i)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ f ⟨s, .ident p⟩ fn previous = .ok arg) :
+    ∃ k r, δ i = some k ∧ ¬ TupleShape.clear k.val ∧ TupleShape.lower k.val = a ∧
+      Shape.Grouping w ns ps ls Γ δ f.val (.arr k.val r) :=
+  Proofs.local_argument amb bare shadow ok
+
+/-- For two bare locals such as a projected function and an outer
+parameter, the actual keys in both lexical slots must agree on the
+domain. The carrier alone cannot discharge this check. -/
+theorem local_call {hook : GroupExpressionHook w} {fuel s t f x} {i j : Fin ls.length}
+    {fn : Checked w ns ps ls Γ (.ident ⟨f, []⟩) (.arr a b)} {previous arg}
+    (amb : ¬ TupleShape.clear a) (callee : ls.finIdxOf? f.val = some i) (user : ls.finIdxOf? x.val = some j)
+    (ok : checkArgument fuel (synthGroup w hook ns ps fuel) δ
+      ⟨s, .ident ⟨f, []⟩⟩ ⟨t, .ident ⟨x, []⟩⟩ fn previous = .ok arg) :
+    ∃ key dom r, δ i = some key ∧ δ j = some dom ∧ key.val = .arr dom.val r ∧ TupleShape.lower dom.val = a :=
+  Proofs.local_call amb callee user ok
+
+end
+
 /-- After any number of later files, every unshadowed spelling that
 resolves to this identity has exactly the grouped instances of the
 original export. Plain Core equality cannot move a tuple boundary. -/
@@ -135,6 +179,40 @@ theorem Selects.instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : 
     (known : ns.HasSelector r ⟨⟨c.arity, body⟩, f⟩)
     (decl : f.val = .arr (.named c sizes Ty.param) item) :
     Selects ns r (.named c sizes τ) b ↔ (∀ i, TupleShape.Valid (τ i)) ∧ b = item.subst τ :=
-  Proofs.instantiated_iff known decl
+  Proofs.instance_at (known.at _) decl
+
+/-- At a fixed parent, ordinary and indexed lookup determine one scheme. -/
+theorem selectorAt_unique {n p f g} {a : Ty n}
+    (hf : ns.HasSelectorAt p a f) (hg : ns.HasSelectorAt p a g) : f = g :=
+  Proofs.selectorAt_unique hf hg
+
+/-- Every size assignment and valid grouped parameter substitution
+determines exactly the declared field. Phantom sizes need no inference. -/
+theorem Selects.indexed_iff {n} {r : Surface.Path} {k : Key} {m : Namespace} {x : Shape.IndexedMember}
+    (label : ns.fieldAt (components r) = some k) (scope : ns.ContainsModule (components r).dropLast m)
+    (fresh : m.symbols.fieldKeys.lookup k = none) (found : m.symbols.indexedFields.lookup k = some x)
+    {item : Numeric.Ty x.parent.arity x.parent.numArity}
+    (decl : x.key.val = .arr (.named x.parent NumExpr.var Numeric.Ty.param) item)
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n) (b : Ty n) :
+    Selects ns r (.named x.parent ν τ) b ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ b = (item.erase ν).subst τ :=
+  Proofs.indexed_iff label scope fresh found decl ν τ b
+
+/-- Lexical constructor, installed scheme and nominal sizes determine
+one binding in either the ordinary or indexed table. -/
+theorem ConstructorScheme.unique {n p f g} {a : Ty n}
+    (hf : ConstructorScheme w ns p a f) (hg : ConstructorScheme w ns p a g) : f = g :=
+  Proofs.constructor_unique hf hg
+
+/-- At an installed constructor with its original symbolic payloads,
+there is exactly one ordered list of domains, including their arity. -/
+theorem Domains.indexed_iff {n} {r : Surface.Path} {x : Shape.IndexedMember}
+    {items : List (Numeric.Ty x.parent.arity x.parent.numArity)}
+    (decl : x.key.val = items.foldr Numeric.Ty.arr (.named x.parent NumExpr.var Numeric.Ty.param))
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n)
+    (known : ConstructorScheme w ns r (.named x.parent ν τ) (x.specialize ν)) (ds : List (Ty n)) :
+    Domains w ns r (.named x.parent ν τ) ds ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ ds = items.map (fun a => (a.erase ν).subst τ) :=
+  Proofs.domains_indexed_iff decl ν τ known ds
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys
