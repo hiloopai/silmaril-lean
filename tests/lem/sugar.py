@@ -133,7 +133,7 @@ def native(work, src, definitions, projection, hol, isabelle):
 
     def emit(target, lines, fails=False):
         path.write_text("open import Pervasives_extra\n" + "\n".join(lines), encoding="utf-8")
-        r = subprocess.run([src / "bin/lem", "-" + target, "-print_env", "-wl", "ign", path.name],
+        r = subprocess.run([src / "lem", "-" + target, "-print_env", "-wl", "ign", path.name],
                            cwd=work, env=env, text=True, capture_output=True)
         if "module Printed = struct" not in r.stdout:
             raise ValueError(f"failed to check original set definitions on {target}")
