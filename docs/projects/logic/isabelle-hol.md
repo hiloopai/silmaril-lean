@@ -1043,6 +1043,7 @@ elaborations.
 import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
 
 open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Saved
+attribute [local irreducible] before after
 
 #check bud_generated
 #check plant_eq
@@ -1051,6 +1052,9 @@ open Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example.Saved
 #check plant.program.checked
 example : crossed? = some false := crossed_rejected
 ```
+
+The local attribute keeps Lean from unfolding the two complete
+developments while printing signatures. It does not change kernel checking.
 
 The rule table is explicit. The checker does not discover proofs for
 arbitrary global implementations, infer recursive equations, translate
