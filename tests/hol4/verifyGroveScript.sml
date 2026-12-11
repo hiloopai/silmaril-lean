@@ -17,12 +17,13 @@ fun matches goal th =
         check (t,goal) andalso check (goal,t)
      then () else raise Fail "different proposition" end
 
-val _ = matches
+val recursion =
   ``!tip fork bud link. ?(t:'a grove$tree -> 'b) (b:'a grove$branch -> 'c).
     (!x. t (grove$Tip x) = tip x) /\
     (!p. t (grove$Fork p) = fork p (t (FST p), MAP b (SND p))) /\
     (b grove$Bud = bud) /\
-    (!k x. b (grove$Link k x) = link k x (t x))`` tree_Axiom
+    (!k x. b (grove$Link k x) = link k x (t x))``
+val _ = matches recursion tree_Axiom
 
 val _ = matches
   ``!P Q. (!a. P (grove$Tip a)) /\
@@ -62,6 +63,28 @@ val _ = checkGoal (
     (!a t b u. grove$Link a t = grove$Link b u <=> a = b /\ t = u) /\
     (!a t. grove$Bud <> grove$Link a t)``,
   simp [tree_11,tree_distinct,branch_11,branch_distinct])
+
+(* Reuse the four clauses from the proposition matched above. *)
+val clauses =
+  let val (steps,body) = strip_forall recursion
+      val (fs,eqs) = strip_exists body
+  in list_mk_abs (steps @ fs,eqs) end
+
+val _ = checkGoal (
+  ``!tip fork bud link t b u v.
+    ^clauses tip fork bud link t b /\ ^clauses tip fork bud link u v ==>
+    t = u /\ b = v``,
+  rpt gen_tac >> BETA_TAC >> strip_tac >> rewrite_tac [FUN_EQ_THM] >>
+  ho_match_mp_tac tree_induction >> simp [] >>
+  rpt strip_tac >> Cases_on `p` >> fs [] >>
+  `MAP b r = MAP v r` by simp [listTheory.MAP_EQ_f] >> simp [])
+
+val _ = checkGoal (
+  ``!tip fork bud link t b. ^clauses tip fork bud link t b ==>
+      !x. t (client$request x) =
+        fork (grove$Tip x, [grove$Link ternaryComparisons$GREATER (grove$Tip x); grove$Bud])
+          (tip x, [link ternaryComparisons$GREATER (grove$Tip x) (tip x); bud])``,
+  BETA_TAC >> rewrite_tac [request_def] >> rpt strip_tac >> simp [])
 
 (* Only one type parameter in each exported scheme. *)
 fun typ a =

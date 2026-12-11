@@ -1122,13 +1122,17 @@ directions, checking hypotheses and tags. Only empty tags and HOL4's
 stored-theorem marker are accepted. The package's `tree_Axiom` is a
 proved existence theorem. Its `Fork` clause reads
 `t (Fork p) = fork p (t (FST p), MAP b (SND p))`.
-The original product is one argument. `Link` takes two.
+The original product is one argument. `Link` takes two. From these
+same clauses and the simultaneous induction theorem the replay proves
+that any two solutions agree as functions. At `request x` it proves
+that `fork` receives the original payload and the pair
+`(tip x, [link GREATER (Tip x) (tip x); bud])`.
 
 The [Lean test](../../../tests/hol4/Grove.lean) checks the seven live
 schemes against the linked declarations, including the imported
 `ternaryComparisons$ordering`. It checks the three typed client bodies
 and the original ordering directives without evaluating logical
-primitives. On success it proves the recursion clause at `request x`,
+primitives. On success it proves the expanded recursion equation at `request x`,
 both polymorphic lookup laws, and the value of a generated HOL4
 definition composing two instances of `pick` in one table. Whole-file
 acceptance is an executable regression. The two kernels check their

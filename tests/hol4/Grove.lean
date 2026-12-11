@@ -287,12 +287,31 @@ private theorem request_rec (N : HOL4.Model v.published.intro.target)
     ∀ (s : Step (H := H v.old) (I := d.development.world.types) anchor θ (group v.valid) R) (x : (θ 0).carrier),
       let f := recursor (H := H v.old) anchor θ v.published.exported.layout s
       let p := payload v θ x
+      let tip := s 0 (0 : Fin 2) (fun _ => x) (fun _ => x)
+      let args := Datatype.Payload.decode θ ((group v.valid).args anchor 1 (1 : Fin 2)) (greater v, leaf v θ x)
+      let link := s 1 (1 : Fin 2) args (Fin.cons (greater v) (Fin.cons tip (fun j => j.elim0)))
+      let bud := s 1 (0 : Fin 2) (fun j : Fin 0 => j.elim0) (fun j : Fin 0 => j.elim0)
       f 0 (d.development.world.runtime _ v.request.symbol θ x) =
-        s 0 (1 : Fin 2) (fun _ => p) (fun _ => (f 0 p.1, p.2.map (f 1))) := by
-  intro θ s x f p
-  have eq := recursor_clauses v.published.intro.bindings N std σ _ ok s 0 (1 : Fin 2) (fun _ => p)
-  erw [request_shape, ← make_eq v.published.intro.bindings _ _ std σ ok 0 (1 : Fin 2) (fun _ => p)]
-  exact eq
+        s 0 (1 : Fin 2) (fun _ => p) (fun _ => (tip, [link, bud])) := by
+  let _ := d.development.world.types
+  intro θ s x f p tip args link bud
+  have law := recursor_clauses v.published.intro.bindings N std σ _ ok s
+  simp only [Clauses, make_eq v.published.intro.bindings _ N std σ ok] at law
+  have t : f 0 (leaf v θ x) = tip := law 0 (0 : Fin 2) (fun _ => x)
+  have b : f 1 (last v θ) = bud := by
+    refine (law 1 (0 : Fin 2) (fun j : Fin 0 => j.elim0)).trans (congrArg _ ?_)
+    exact funext fun j : Fin 0 => j.elim0
+  have k : f 1 (cell v θ x) = link := by
+    refine (law 1 (1 : Fin 2) args).trans (congrArg _ ?_)
+    funext j
+    rcases (by decide : ∀ i : Fin 2, i = 0 ∨ i = 1) j with rfl | rfl
+    · rfl
+    · exact t
+  erw [request_shape]
+  refine (law 0 (1 : Fin 2) (fun _ => p)).trans (congrArg _ ?_)
+  change (fun _ => (f 0 (leaf v θ x), [f 1 (cell v θ x), f 1 (last v θ)])) = _
+  rw [t, k, b]
+  rfl
 
 private theorem hit (x : (δ 0).carrier) (l : Pattern.Locals 1)
     (ρ : @Env _ _ d.development.world.types δ l.ctx) :
