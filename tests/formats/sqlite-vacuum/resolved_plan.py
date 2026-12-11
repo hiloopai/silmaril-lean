@@ -54,10 +54,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert sql(stock, observation) == sql(stock_after, observation)
     for db in (stock, stock_after, folder / "explicit-asc", folder / "different"):
         assert sql(db, "pragma integrity_check") == b"ok\n"
+    plain, plain_stock, plain_out = (folder / p for p in ("plain", "plain-stock", "plain-out"))
+    sql(plain, """CREATE TABLE "u"("x" ANY) STRICT;
+                  insert into u(rowid,x) values(-9,7),(0,7),(2,NULL),(17,char(65,0,66)),(28,X'410042')""")
+    plain_stock.write_bytes(plain.read_bytes())
+    sql(plain_stock, "vacuum")
     inputs = {p: p.read_bytes() for p in folder.iterdir()}
     subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
                     "--run", Path(__file__).with_name("ResolvedPlan.lean"), shell, tmp], check=True)
     assert all(p.read_bytes() == image for p, image in inputs.items())
+    for path in (plain, plain_out, plain_stock):
+        assert sql(path, "pragma integrity_check") == b"ok\n"
+    content = """select type,name,tbl_name,sql from sqlite_schema order by name;
+                 select typeof(x),hex(x) from u order by 1,2"""
+    identity = "select rowid,typeof(x),hex(x) from u order by rowid"
+    assert sql(plain, content) == sql(plain_out, content) == sql(plain_stock, content)
+    assert sql(plain, identity) == sql(plain_out, identity) != sql(plain_stock, identity)
     for name in ("ordinary", "mapped"):
         src, out = folder / name, folder / (name + "-out")
         ref = folder / (name + "-stock")

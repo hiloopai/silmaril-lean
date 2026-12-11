@@ -44,6 +44,8 @@ python3 -I tests/formats/sqlite-vacuum/resolved_plan.py "$shell"
 
 The test queries catalog, index_list and index_xinfo on each disposable
 file. It compares native proposals with stock VACUUM and separately
-replays a stock mapped image with no catalog rowid gap. Negative cases
-distinguish binding, reader limits, full index diagnostics and a change
-of data that passes both integrity checks.
+replays a stock mapped image with no catalog rowid gap. A table-only
+test supplies no metadata. Stock VACUUM renumbers its implicit rowids
+while preserving the typed multiset. Replay refuses that transition.
+Negative cases distinguish binding, reader limits, full index diagnostics
+and a change of data that passes both integrity checks.

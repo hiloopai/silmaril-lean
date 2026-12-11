@@ -74,3 +74,11 @@ public def main (args : List String) : IO Unit := do
   let dst := dir / "stock-after"
   let before ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile src⟩ (← metadata shell src)).mapError reprStr)
   let _ ← IO.ofExcept ((replay before ⟨← IO.FS.readBinFile dst⟩ (← metadata shell dst)).mapError reprStr)
+  -- A table-only catalog needs no witnesses. The stock result checks
+  -- cleanly on its own but renumbers implicit rowids in this example.
+  let plain ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile (dir / "plain")⟩ []).mapError reprStr)
+  let out ← IO.ofExcept ((propose plain).mapError reprStr)
+  let _ ← IO.ofExcept ((replay plain out []).mapError reprStr)
+  IO.FS.withFile (dir / "plain-out") .writeNew fun f => f.write out.data
+  let .error (.vacuum .transition) := replay plain ⟨← IO.FS.readBinFile (dir / "plain-stock")⟩ []
+    | throw (IO.userError "expected implicit rowid renumbering to fail preservation")
