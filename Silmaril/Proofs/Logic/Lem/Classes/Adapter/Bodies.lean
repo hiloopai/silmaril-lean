@@ -88,7 +88,7 @@ theorem inactive_denotes {unavailable a B i} (h : InactiveField w ctx ns unavail
     letI := w.types
     let r := a.profile
     ∃ (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
-      TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
+      TypedAt (ctx.checkView w ns unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
       ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
         ∃! x, Denotes (w.runtime.sum extra) (B.instances.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
           t (fun j => j.elim0) x := by

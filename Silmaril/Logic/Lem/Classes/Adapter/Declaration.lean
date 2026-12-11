@@ -16,6 +16,7 @@ inductive Note where
   | factory (k : Key) (r : Profile) (overridden : Option Profile)
   | specification (k : Key) (q : Spec)
   | definition (k : Key) (q : Qualified)
+  | typeOnly (k : Key) (q : Qualified)
   | inferred (k : Key) (x : Elaboration.Shape.Binding)
   | replacement (k : Key)
 
@@ -41,6 +42,7 @@ def Inventory.add (info : Inventory) : Note → Inventory
   | .factory k r _ => { info with context.factories := (k, r) :: info.context.factories }
   | .specification k q => { info with specs := (k, q) :: info.specs }
   | .definition k q => { info with context.qualified := (k, q) :: info.context.qualified }
+  | .typeOnly k q => { info with context.typeOnly := (k, q) :: info.context.typeOnly }
   | .inferred k x => { info with context.inferred := (k, x) :: info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 

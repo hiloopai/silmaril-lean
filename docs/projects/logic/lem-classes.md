@@ -656,8 +656,52 @@ lock the selected empty representation. The
 [pinned default](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L267-L269)
 can then use `defaultCompare` at its original scheme in that private
 scope. `Context.unavailable_symbol` identifies the private symbol by
-canonical key, including for an imported alias. No runtime symbol
-implements the unavailable comparison.
+canonical key when the specification is plain and there is no private
+class note. No runtime symbol implements the unavailable comparison.
+
+### Constraints of type-only imports
+
+The [pinned Set extrema](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L571-L591)
+require `SetType 'a` and `Eq 'a`. Even a Coq-only method forwarding to
+`findMin` needs both on HOL4 and Isabelle. Lem
+[checks instance prerequisites](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2563-L2574)
+after intersecting the method's target set with the selected targets.
+
+To support an unused foreign operation with a class prefix, a policy
+must check the original classes in the declaring scope, publish the
+type-only specification, and record `.typeOnly key projected` with
+the existing Classes component. In the
+[Collections installer](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Extrema.lean),
+`Recorded.spec` requires the exact `Origin` in the preceding
+inventory and a vacant key. `typeOnly_note` recovers the projected
+scheme and proves both lookup channels unchanged.
+
+`Context.checkView` takes the original namespace as well as the
+unavailable lookup. After resolving the spelling, `constraintCount?`
+finds the original `val` by canonical key, looking past directives and
+through modules. The count distinguishes a plain specification from
+one that needs a typed note. The declaring policy certifies the class
+identities, positions and order in that note. The checker never
+resolves the class names again in the caller's scope. A missing
+specification, missing required note or incompatible scheme fails.
+
+The [private checking laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Private/Thms.lean)
+characterize this lookup. `InactiveField.forward` inverts a typing of
+a method whose body is an identifier resolving to a type-only key
+with no callable or private method entry. It recovers one substitution
+for the result and every requirement, and selected evidence whose
+residual constraints belong to the instance prefix.
+`Inserts.parameter` and `InactiveField.parameters` show that a
+specialized bare-parameter requirement must occur in the prefix, even
+under lambdas and applications. These results need neither a private
+interpretation nor a search termination hypothesis.
+
+[Tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Private/Tests.lean)
+exercise both targets with direct references, a re-export and an ASCII
+alias. They reject each missing prerequisite, an incompatible result,
+and a class with the same spelling in the client's scope. Pinned Lem
+can emit an active call using the foreign printer. Standard rejects
+active calls unless the profile supplies a runtime interpretation.
 
 ### Numeric literals
 
@@ -849,5 +893,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```
