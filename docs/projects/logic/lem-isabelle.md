@@ -1,16 +1,20 @@
 # From linked Lem declarations to Isabelle/HOL
 
-A [Lem core](lem-core.md) term compiles to checked HOL object syntax.
-A Boolean assertion becomes a [Pure](isabelle-institutions.md) sentence
-by applying `Trueprop` and binding its locals. A nonrecursive definition
-becomes a named equation. These outputs can be inspected without running
-a model. The semantics uses the existing full-function HOL models.
+For a checked file or batch `b`, use
+[`Development.Target.compileIsabelle b`](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean).
+Inspect `.equations` for named ordinary definitions and `.goals` for
+selected claims. Each row carries a [Pure](isabelle-institutions.md)
+formula and the binding that gives its HOL slots meaning. Constructing
+the syntax requires no evaluation of polymorphic values.
 
-For [native Isabelle/HOL object terms and a parsed equality proof](isabelle-hol.md),
-use `Lem.ToIsabelle.Boolean`. It compiles resolved Bool operations
-without user constants. `Inlined.compare` proves agreement with the
-general compiler described here. The native theory admits the same
-standard models as the four-rule presentation used below.
+* [Whole developments](../logic-hol.md#what-transfers-from-lem) compare
+  entailment in HOL, HOL4 and Isabelle/HOL. The [linking tutorial](lem-link-equations.md)
+  works through actual files, primitive installations and goals.
+* [Individual terms](#compile-and-interpret) and [proof transfer](#definitions-consequence-and-proof-transfer)
+  explain the component models used by that theorem.
+* [Native operations](isabelle-hol.md) give alternatives to linked slots
+  with proofs of agreement. [Artifact checks](lem-emitted.md) compare
+  particular emitted terms with their source.
 
 ## Use the shallow API
 
@@ -22,23 +26,11 @@ for object terms, including lambda, application, equality and quantifiers.
 `Quote.eq` expresses Pure equality. Applying `isa_prop%` to an object
 equality expresses a Boolean comparison under the judgment.
 
-```lean
-module
-import Silmaril.Logic.Isabelle.HOL.Shallow.Thms
-
-open Silmaril.Logic
-open scoped Silmaril.Logic.Isabelle.HOL.Shallow
-
--- ⋀x :: bool. Trueprop x ⟹ Trueprop (x = True)
-noncomputable def quoted (S : Institution.Metatheory.HolSig) :=
-  let wf : HOLLight.Ty.bool.WellFormed S.sig.tyOps := trivial
-  let x := HOLLight.Shallow.Quote.bvar.{0} (sig := S.sig) (Γ := [.bool]) 0 rfl wf
-  let eq := HOLLight.Shallow.Quote.eqConst (sig := S.sig) (Γ := [.bool]) wf
-  isa_all% wf (isa_prop% x ⟹ᵢ isa_prop% (isa_app% eq [x, HOLLight.Shallow.Quote.truth]))
-```
-
-[The example proof](../../../Silmaril/Logic/Isabelle/HOL/Shallow/Examples.lean)
-uses `Quote.valid_iff` to establish validity in arbitrary model universes.
+For example, write `isa%[S | ⋀x :: bool. x ⟹ x = True]` using the
+[quotation syntax](isabelle-quotations.md#try-both-backends).
+[`eqTrue_valid`](../../../Silmaril/Logic/Isabelle/HOL/Shallow/Examples.lean)
+builds this judgment with the individual constructors and uses
+`Quote.valid_iff` to prove validity in arbitrary model universes.
 `Quote.sound` takes a Pure derivation over `Isabelle.HOL.axioms` and truth
 of the local hypotheses at the valuation of the conclusion.
 
@@ -125,7 +117,11 @@ takes a `Lem.ToHOL.Represents` derivation and context coverage.
 representation-based `Lem.ToHOL.lowerVia`. For two terms of the same
 type, `pairFrame` uses `Lem.ToHOL.Equation.layout` and `binding`.
 `equation_compare` proves the corresponding validity equivalence in
-every Pure model, including for equations between functions.
+every Pure model, including for equations between functions. Thus
+`Target.hol.post ToIsabelle.fromHOL` and `Target.isabelle` in
+`Lem.Development` agree on the truth of the linked rows when evaluated
+from the same interpretation. Only the sequent route literally applies
+the [HOL sequent embedding](isabelle-institutions.md#the-isabellehol-fragment).
 
 An **independent** Isabelle/HOL model can live in a larger universe
 than the source. `represented_valid` and `represented_equation` take
@@ -135,11 +131,6 @@ application, and checks the primitive at each linked slot. The four
 schemas fix the judgment. For `entails_of_realizable_proof`, every
 source model of the premises must have such a realization at each
 assignment satisfying all the additional HOL sequent premises together.
-
-For low-level clients, `term X k t` now takes the typed `Core.Term` directly.
-Construct a `Frame` from a layout and binding, or use `frame` and
-[`pairFrame`](../../../Silmaril/Logic/Lem/ToIsabelle/Equations.lean).
-Raw slot and type indices depend on the layout.
 
 ## Definitions, consequence and proof transfer
 
@@ -162,20 +153,20 @@ uses the following two scopes for consequence.
   every assignment. Fragment maps relink the frame, keep its deep indices
   fixed and restrict the table. The comorphism has the identity functor on
   fragment signatures, natural sentence and model maps, and the satisfaction
-  law. Restriction and expansion are inverse. `entails_iff` preserves and
-  reflects consequence for arbitrary premise sets.
+  law. `expand` and `restrict` are inverse on interpretations.
+  `entails_iff` compares Core and target consequence.
+  `Development.isabelle_entails` does the same with the history and
+  its import contract in force. Premises and goals may use different
+  frames and have different numbers of parameters.
 * **One Isabelle/HOL room.** `entails_of_room` and `entails_of_derives`
   transfer a room consequence or a `Pure.Derives` certificate to semantic
   consequence in Lem. Premises and conclusion must fit the same frame and
   parameter list. Their local contexts can differ. `holds_of_derives`
   accepts other target premises if they are valid at every specialization
-  of the given interpretation. A general HOL model of this signature can
-  interpret repeated slots independently or choose other data carriers.
-  The [graph counterexample](../../../Silmaril/LogicGraph/Consequence/Isabelle/Defs.lean)
-  links both Boolean slots to one primitive. The first then entails the
-  second. An unrestricted model assigning true and false refutes that
-  implication. `Targets.Family.entails_at_iff` gives a sufficient
-  theory-coverage hypothesis for reflection at a binding.
+  of the given interpretation. The reverse inference can fail for
+  [independently interpreted slots](../../../Silmaril/LogicGraph/Consequence/Isabelle/Defs.lean).
+  [`Targets.Family.entails_at_iff`](../../../Silmaril/Logic/Lem/Targets/Thms.lean)
+  gives a sufficient hypothesis for both directions at a fixed binding.
 
 [The Lean examples](../../../Silmaril/Logic/Lem/ToIsabelle/Examples.lean)
 check both nested binders in `keep`, its equation, specialization to
@@ -293,6 +284,8 @@ lemma agrees_true: "agrees"
 
 lemma specialize: "(\<And>x. P x) \<Longrightarrow> P True"
   by assumption
+
+thm_oracles keep_first selected_true agrees_true specialize
 end
 ```
 
@@ -303,11 +296,13 @@ corresponding `lem` and `isabelle` executables on the search path.
 export LEMLIB
 echo 'session LemBindings = HOL + theories Check' > ROOT
 lem -isa -outdir . -auxiliary_level none "$LEMLIB/bool.lem" "$LEMLIB/basic_classes.lem" Bindings.lem
-isabelle build -D .
+isabelle build -D . -o quick_and_dirty=false -o skip_proofs=false
 ```
 
-Lem warns that `y` is unused. Isabelle accepted the unedited theories and
-all four lemmas. The generated `Bindings.thy` has SHA-256
+Lem warns that `y` is unused. Isabelle2026 accepted the unedited
+generated theories. All four lemmas have the stated propositions,
+no hidden hypotheses and no transitive oracles. Only `specialize` has
+an explicit premise. The generated `Bindings.thy` has SHA-256
 `769f06177d7ee29f1a088b186d71a8395ad596e2c6b00ae4c62772b6cbeaf73e`.
 It declares a polymorphic `keep x = (λy. x)`. The Lean bridge
 uses equations on the entire function and a family of finite signatures.
@@ -339,20 +334,16 @@ backend-specific. The Lean binding retains the qualified source identity.
 
 ## Fidelity limits
 
-The general compiler starts with typed Core. The import and relation examples use the
-file linker and the separate hook for inductive declarations. Parity and
-Peano multiplication start from typed groups. These examples do not
-verify Isabelle's function or inductive packages, the whole Lem front
-end or the Isar generator.
-Opaque types receive no Isabelle library laws. The
-[native object API](isabelle-hol.md#what-the-theory-presents) explains
-which definitions are shared with HOL Light, the distinct expansion of
-conjunction, and the use of selection on the unique conditional branch.
+The [mathematical lowering](../logic-hol.md#what-transfers-from-lem)
+applies to every checked history. Reading a goal as the original source
+expression additionally requires [lexical and primitive laws](lem-link-equations.md#compare-the-output-to-source-expressions).
+An opaque type or a resolved name by itself gives no Isabelle library law.
+Even a checked datatype can be [rejected by the stock package](isabelle-hol.md#indexed-client-and-printer-checks).
 
 The [Pure kernel](https://isabelle.in.tum.de/repos/isabelle/file/096842708b28/src/Pure/thm.ML)
 checks certified terms, performs conversion and tracks sorts. The Lean
-certificate in this example models universal elimination by typed,
-capture-avoiding substitution. The computed definition examples use the
-semantic preservation theorem. They do not replay Isabelle's `simp` proof
-or certify its definition package, kernel, parser or Lem's text generator.
+certificate for `specialize` models universal elimination by typed,
+capture-avoiding substitution. The computed definition examples use
+semantic preservation. They leave the correctness of Lem's text generator
+and Isabelle's parser, packages, tactics and kernel open.
 See the [scope of the Pure deduction rules](isabelle-institutions.md#boundaries-and-sources).

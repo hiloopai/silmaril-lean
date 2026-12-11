@@ -2,10 +2,8 @@ module
 
 import tests.lem.standard.Report
 meta import tests.lem.standard.Report
-import tests.lem.examples.PPC
-meta import tests.lem.examples.PPC
-import Silmaril.Logic.Lem.Recursion.Spine.Search.Adapter
-meta import Silmaril.Logic.Lem.Recursion.Spine.Search.Adapter
+import tests.lem.examples.Recovery
+meta import tests.lem.examples.Recovery
 import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
@@ -42,12 +40,15 @@ private def exports {r D fs} (b : DevelopmentWith r D fs) (f : Surface.File) : L
 
 private def observe {r D} (hooks : Hooks (some r) D) (root : Surface.File) (ss : Sources)
     (printed : List (String × String) := [])
+    (words : ∀ {fs}, DevelopmentWith r D fs → List String := fun _ => [])
     (info : ∀ {fs}, DevelopmentWith r D fs → Classes.Adapter.Inventory := fun _ => {}) : Json :=
   match linkSourcesWith r D hooks ss with
   | .error e => Tests.Report.failure "link" e
   | .ok d =>
     let data := Tests.Report.outcome root.filename (.ok d.development) false
     let data := data.mergeObj (.mkObj [("exports", toJson (exports d.development root))])
+    let names := words d.development
+    let data := if names.isEmpty then data else data.mergeObj (.mkObj [("certifiedWords", toJson names)])
     if printed.isEmpty then data else Id.run do
       let inventory := info d.development
       let mut interfaces := []
@@ -63,8 +64,29 @@ private def observe {r D} (hooks : Hooks (some r) D) (root : Surface.File) (ss :
           interfaces := (path, toJson details) :: interfaces
       return data.mergeObj (.mkObj [("checkedSchemes", .mkObj interfaces)])
 
+private def inventory {t r fs} {p : Standard.Prepared t} (inc : Component p.rules r p.types)
+    (b : DevelopmentWith r p.types fs) : Classes.Adapter.Inventory :=
+  let notes := (p.classes.trans inc).readNotes (w := b.world) b.files.extension.rules_eq
+  Classes.Adapter.inventory notes (publicNames b.exports)
+
+open Library.Word.Compatibility.Recovery in
+private def recovered (paths : List String) (p : Standard.Prepared .hol) (root : Surface.File)
+    (ss : Sources) (printed : List (String × String)) : Json :=
+  let cfg := Tests.PPC.setup paths p
+  let inc := Tests.PPC.incl paths p
+  let base := Tests.PPC.full paths p
+  let r := rules Tests.PPC.operations cfg.prepared
+  let ext := extend Tests.PPC.operations cfg.prepared inc base
+  let i := inc.trans (Component.right (a := r) (b := Tests.PPC.policies paths p) inc.rules.1)
+  let data := observe ext.hooks root ss printed (Tests.PPC.recovered paths p) (inventory i)
+  if moduleName root == some "MachineDefValue" then
+    let xor := extend [.logic .lxor] cfg.prepared inc base
+    data.mergeObj (.mkObj [("xorOnly", observe xor.hooks root ss)])
+  else data
+
 open Recursion.Nominal in
-private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String × String)) : Json :=
+private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String × String))
+    (words : Bool) : Json :=
   match parseSources ss with
   | .error e => Tests.Report.failure "parse" e
   | .ok [] => Json.null
@@ -82,16 +104,18 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
       | "examples/ocaml_light/caml_typedef.lem" =>
         observe (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks root ss
       | _ =>
-        let cfg := Tests.PPC.setup paths p
         let i := Tests.PPC.component paths p
         let partials := Tests.PPC.patterns paths p
         let types := Tests.PPC.types paths p
-        let search := Recursion.Spine.Search.extend cfg.prepared i partials
-        let j := i.trans (Component.right (a := Recursion.Spine.Search.rules cfg.prepared.patterns t) i.rules.1)
-        let cls := cfg.prepared.classes.trans (j.trans
-          (Component.left (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) j.rules.1.symm))
-        let data := observe (search.combine types rfl).hooks root ss printed fun b =>
-          Classes.Adapter.inventory (cls.readNotes (w := b.world) b.files.extension.rules_eq) (publicNames b.exports)
+        let search := Tests.PPC.search paths p
+        let base := Tests.PPC.full paths p
+        let data :=
+          if !words then observe base.hooks root ss printed (info := inventory (Tests.PPC.incl paths p))
+          else match t, p with
+          | .hol, q => recovered paths q root ss printed
+          | .isabelle, q => observe (Tests.PPC.full paths q).hooks root ss printed
+              (Tests.PPC.selected paths q) (inventory (Tests.PPC.incl paths q))
+          | _, _ => Json.null
         -- Isolate each additional rule in the first closure needing it.
         if t != .isabelle then data
         else if moduleName root == some "MachineDefTypes" then
@@ -120,14 +144,18 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
 
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
 public def main (args : List String) : IO Unit := do
-  let [dir, manifest] := args | throw (IO.userError "expected corpus directory and closure manifest")
+  let [dir, manifest, mode] := args | throw (IO.userError "expected corpus directory, closure manifest and replay mode")
+  unless mode == "selected" || mode == "recover" do throw (IO.userError "unknown example policy")
   let text ← IO.FS.readFile manifest
   let paths : List (List String × List (String × String)) ← IO.ofExcept (Json.parse text >>= Lean.fromJson?)
   let mut tasks := #[]
   for (files, spec) in paths do
     let some root := files.head? | throw (IO.userError "empty closure")
     let ss ← files.mapM fun (f : String) => return (f, ← IO.FS.readFile (System.FilePath.mk dir / f))
-    for (name, t) in [("hol", Surface.Target.hol), ("isabelle", .isabelle)] do
-      let printed := if t == .isabelle then spec else []
-      tasks := tasks.push (Task.spawn fun _ => (toJson (root, name, adapted t ss printed)).compress)
+    let recover := mode == "recover" && files.contains "examples/ppcmem-model/machineDefValue.lem"
+    let targets := [("hol", Surface.Target.hol, false), ("isabelle", .isabelle, recover)]
+    let variants := if recover then targets ++ [("recovered", .hol, true)] else targets
+    for (name, t, words) in variants do
+      let printed := if t == .isabelle || words then spec else []
+      tasks := tasks.push (Task.spawn fun _ => (toJson (root, name, adapted t ss printed words)).compress)
   for task in tasks do IO.println task.get

@@ -42,9 +42,8 @@ def collect (ns : Namespace) : Nat → (ls : List String) → (Γ : Ctx n ls.len
   | k+1, ls, Γ, .lambda (p :: rest) e, .lam a t =>
     match h : simple p with
     | some (x, _) => do
-      let .isTrue var := (inferInstance : Decidable (ns.constructorAt [x.val] = none)) | none
       let b ← collect ns k (x.val :: ls) (Γ.push a) (curry rest e).val t
-      return ⟨⟨x, a⟩ :: b.val, .lam h var b.property⟩
+      return ⟨⟨x, a⟩ :: b.val, .lam h b.property⟩
     | none => none
   | k+1, ls, Γ, .letIn b e, .app (.lam a t) u =>
     match h : bindingRhs b with
@@ -80,15 +79,24 @@ def collect (ns : Namespace) : Nat → (ls : List String) → (Γ : Ctx n ls.len
   | k+1, ls, Γ, .access src _ _, .app (.global _) t => do
     let a ← collect ns k ls Γ src.val t
     return ⟨a.val, .access a.property⟩
+  | k+1, ls, Γ, .cases none rows, .app _ (.lam a t) => do
+    let b ← collect ns k ("" :: ls) (Γ.push a) (parameters rows) t
+    return ⟨b.val, .function b.property⟩
+  | k+1, ls, Γ, .lambda (p :: rest) e, .app _ (.lam a t) => do
+    let b ← collect ns k ("" :: ls) (Γ.push a) (parameters [(Pattern.Expression.params p rest, e)]) t
+    return ⟨b.val, .patterned b.property⟩
+  | k+1, ls, Γ, .letIn b e, .app (.app (.app (.global f) test) hit) rest => do
+    let sub ← collect ns k ls Γ (localCases ns b e) (.app (.app (.app (.global f) test) hit) rest)
+    return ⟨sub.val, .letCases sub.property⟩
   | _+1, ls, Γ, .cases (some src) [], _ =>
     match h : scrutinee? ls Γ src with
     | none => none
     | some xs => some ⟨xs, .endRows h⟩
   | k+1, ls, Γ, .cases (some src) ((p, rhs) :: rows), .app (.app (.app (.global _) _) hit) rest =>
-    match h : stripArgs (rowParams ns p).length hit with
+    match h : stripArgs (rowParams ns p ls).length hit with
     | none => none
     | some u => do
-      let a ← collect ns k ls Γ (curry (rowParams ns p) rhs).val u
+      let a ← collect ns k ls Γ (curry (rowParams ns p ls) rhs).val u
       let b ← collect ns k ls Γ (.cases (some src) rows) rest
       return ⟨a.val ++ b.val, .row h a.property b.property⟩
   | _, _, _, _, _ => none

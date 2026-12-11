@@ -56,13 +56,9 @@ private noncomputable def direct : (A.carrier → Bool) → Bool :=
     (Handler.sum (valueAt (cfg target ok q) hd (fun _ => A))
       (Read.Mixed.meaning (other target ok q) (result target ok q).ns (fun _ => A))) (fun i => i.elim0)
 
-private theorem laws {W : World} {D : TypeModel} {r : Rules} (hr : W.rules = some r) (hd : W.types = D) :
-    (W.runtimeAt hd).reduct W.data = Data.model ∧ (W.runtimeAt hd).reduct W.lists = Lists.model := by
-  cases hd; exact ⟨W.dataLaw (by simp [hr]), W.listsLaw (by simp [hr])⟩
-
 private theorem exported : (result target ok q).value.apply (fun _ => A) = direct target ok q A :=
   letI := (p target ok q).types
-  let hs := laws (b target ok q).files.extension.rules_eq (b target ok q).files.extension.types_eq
+  let hs := Read.Mixed.constructorsAt _ (b target ok q).files.extension.types_eq (b target ok q).files.extension.rules_eq
   (result target ok q).denotes _ _ hs.1 hs.2
     (Realizes.sum (realizesAt (cfg target ok q) _ (fun _ => A)) (Read.Mixed.realizes (other target ok q) _ _))
 

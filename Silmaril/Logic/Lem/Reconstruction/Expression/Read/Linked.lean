@@ -28,7 +28,7 @@ structure Definition where
 
 /-- Resolve the export once. Only original jobs at its canonical key
 are candidates. Use the definition's visibility even in a later file. -/
-def definition? (ext : ∀ ns, Step b.world ns (code ns) (ok ns)) (fuel : Nat) :
+def definitionWith? (root : Key → ∀ ns, Reader b.world ns (code ns) (ok ns)) :
     Option (Definition b path sig code ok) := do
   let some v := Shallow.value? b path sig.scheme | none
   if h : (b.world.bodyAt v.key).isSome then
@@ -37,12 +37,17 @@ def definition? (ext : ∀ ns, Step b.world ns (code ns) (ok ns)) (fuel : Nat) :
       | ⟨.definition k ns spec rhs, job⟩ => do
         if e : k = v.key then
           if s : spec = none ∨ spec = some sig then
-            let u ← read b.world ns (code ns) (ok ns) (ext ns) fuel [] Fin.elim0 rhs.val body
+            let u ← root k ns [] Fin.elim0 rhs.val body
             return ⟨v, ns, spec, rhs, e ▸ job, s, h, u⟩
           else none
         else none
       | _ => none
   else none
+
+/-- Use the ordinary term-guided traversal with one extension step. -/
+def definition? (ext : ∀ ns, Step b.world ns (code ns) (ok ns)) (fuel : Nat) :
+    Option (Definition b path sig code ok) :=
+  definitionWith? b path sig code ok (fun _ ns => read b.world ns (code ns) (ok ns) (ext ns) fuel)
 
 /-- Check a definition using ordinary forms only. -/
 def ordinaryDefinition? (fuel : Nat) :=

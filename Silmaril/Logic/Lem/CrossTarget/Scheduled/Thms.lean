@@ -15,8 +15,12 @@ open Core Elaboration
 
 variable {t : Surface.Target} {ss : Sources} {d : Spine t ss} {k : Key} {a : Origin d k}
 
+/-- Every scheduled site is an actual installation job, including metadata-only declarations. -/
+theorem Site.job_mem {t reg w fs out v} {sitesOf : Files t reg w fs out v} {a : Site v}
+    (h : a ∈ sites sitesOf) : a.job ∈ sitesOf.jobs := Proofs.file_job _ h
+
 theorem Origin.job (a : Origin d k) : a.site.job ∈ d.jobs :=
-  Proofs.file_job _ a.scheduled
+  Site.job_mem a.scheduled
 
 theorem Origin.active (a : Origin d k) :
     InSources d.source.inputs a.site.scope.path a.site.decl.val ∧ Elaboration.active t a.site.decl.val := by

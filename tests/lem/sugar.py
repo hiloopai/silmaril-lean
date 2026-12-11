@@ -229,14 +229,50 @@ def native(work, src, definitions, projection, unused, pair_queries, hol, isabel
         print("Isabelle proved agreement for test 51 iff the set is finite or the list is empty.")
 
 
+def set_profiles(work, src):
+    """Read the source constraints before the prover backends erase methods."""
+    examples = [("ident_backend/basic_exprs", ("test48", "test49", "test50", "test51", "test53")),
+                ("backends/exps", ("test82", "test83", "test84")), ("backends/sets", ("s1",))]
+    decls = []
+    for source, names in examples:
+        lines = (src / f"tests/{source}.lem").read_text(encoding="utf-8").splitlines()
+        for name in names:
+            decl, = (line for line in lines if line.startswith(f"let {name} "))
+            decls.append(decl)
+    path = work / "collectiontypes.lem"
+    path.write_text("open import Pervasives_extra\n" + "\n".join(decls), encoding="utf-8")
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    printed = run(src / "lem", "-wl", "ign", "-print_env", path, cwd=work, env=env, text=True)
+    block = printed.split("module Collectiontypes = struct\n")[1].split("\nend", 1)[0]
+    singles = ("s1", "test48", "test49", "test53", "test82", "test83", "test84")
+    expected = {key: "forall 'a. (Basic_classes.SetType 'a) => set 'a" for key in singles}
+    pair = "forall 'a 'b. (Basic_classes.SetType 'a) (Basic_classes.SetType 'b) => "
+    expected["test50"] = pair + "set ('a * 'b)"
+    expected["test51"] = pair + "(set 'a) -> (list 'b) -> set ('a * 'b)"
+    actual = dict(val.strip().split(" : ", 1) for val in " ".join(block.split()).split("val ")[1:])
+    if actual != expected:
+        raise ValueError(f"unexpected class constraints for pinned collections: {actual}")
+    return actual
+
+
 def whole(work, src):
-    """Run the original do file and check collection schemes under the full import closure."""
+    """Check original do and collection bodies under the full import closure."""
     from concurrent.futures import ThreadPoolExecutor
     from checkpoint import compiled_standard
     from coverage import TARGETS, driver_environment, reference as upstream
 
     run("make", "bin/lem", cwd=src)
+    profiles = set_profiles(work, src)
     env = driver_environment(work, coverage=True)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Source.Meaning.Standard",
+        "+Silmaril.Logic.Lem.Classes.Reconstruction.Body",
+        "+Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms",
+        "+Silmaril.Logic.Lem.Datatype.Source.Expression.Standard")
+    helper = Path("tests/lem/sugar/Reading.lean")
+    output = work / helper.with_suffix(".olean")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    run("lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
+        "-o", output, helper, env=env)
     cmd = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true",
            *compiled_standard(work), "--run", Path(__file__).resolve().parent / "sugar/Whole.lean"]
     files = {p.stem.capitalize(): p.relative_to(src).as_posix() for p in (src / "library").glob("*.lem")}
@@ -252,7 +288,10 @@ def whole(work, src):
             raise ValueError(f"unexpected Do_notation closure on {t}")
         imports = sorted(files[k] for k in modules if k != "Do_notation")
         report = json.loads(run(*cmd, src, t, *imports, env=env))
-        report.update(target=t, dependencies=imports, lem=REV, silmaril=revision, dirty=dirty)
+        if report["readBodies"] != 90:
+            raise ValueError(f"unexpected saved body count on {t}")
+        report.update(target=t, dependencies=imports, lem=REV, silmaril=revision, dirty=dirty,
+                      compilerSetProfiles=profiles)
         for name, outcome in report["wholeRoots"].items():
             check, _ = upstream(src, name, t)
             if "modules" in check:

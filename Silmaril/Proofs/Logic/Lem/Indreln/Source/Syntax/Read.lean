@@ -11,7 +11,7 @@ open Core Reconstruction.Expression
 variable {w : Elaboration.World} {ps ls : List String} {m : Nat} {σ : Signature ps.length m}
   {c : Context w ps σ} {Γ : Ctx ps.length ls.length}
 
-private theorem operand_iff {blocked e a} {t : Term w.frag Γ a} :
+theorem operand_iff {blocked e a} {t : Term w.frag Γ a} :
     ExpressionLinks w c.visible blocked (List.ofFn c.names) ps ls c.noModes Γ e t ↔
       ∃ u : Operand c ls Γ blocked e a, u.tree.emit Installed.code = t := by
   constructor
@@ -22,7 +22,7 @@ private theorem operand_iff {blocked e a} {t : Term w.frag Γ a} :
   · rintro ⟨u, rfl⟩
     exact ⟨u.ordinary, u.tree.lowers Installed.licensed u.valid, u.allowed⟩
 
-private theorem atom_iff {name xs a} : AtomLinks c ls Γ name xs a ↔
+theorem atom_iff {name xs a} : AtomLinks c ls Γ name xs a ↔
     ∃ v : Atom c ls Γ name xs, v.emit = a := by
   constructor
   · rintro ⟨hn, ar, args⟩
@@ -32,7 +32,7 @@ private theorem atom_iff {name xs a} : AtomLinks c ls Γ name xs a ↔
   · rintro ⟨u, rfl⟩
     exact ⟨u.named, u.arity, fun j => operand_iff.mpr ⟨u.args j, rfl⟩⟩
 
-private theorem premise_iff {e p} : PremiseLinks c ls Γ e p ↔
+theorem premise_iff {e p} : PremiseLinks c ls Γ e p ↔
     ∃ v : Premise c ls Γ e, v.emit = p := by
   constructor
   · intro h

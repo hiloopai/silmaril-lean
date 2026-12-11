@@ -35,7 +35,7 @@ theorem premise {e} (v : Premise c ls Γ e) :
       Premise.children, l.1, l.2, r.1, r.2, and_self]
   | paren _ ih | block _ ih => exact ih
 
-private theorem supports {e} (v : Premise c ls Γ e) (js : List (Fact T σ δ)) :
+theorem supports {e} (v : Premise c ls Γ e) (js : List (Fact T σ δ)) :
     v.emit.supports M δ ρ js ↔ v.enabled M δ h ρ = true ∧ v.children M δ h ρ = js := by
   induction v generalizing js with
   | test t =>

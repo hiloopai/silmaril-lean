@@ -80,10 +80,10 @@ when the two lexical passes agree on the bare names of these rows. -/
 theorem Aligned.allowed (h : Aligned R rows cs) {ns : Elaboration.Namespace} {rs : NameRestriction.Table}
     {ls : List String} {Γ : Ctx ps.length ls.length} (s : SameScope l ls Γ)
     (src : Surface.Expr) (u : Term F l.ctx a) (full : Covers cs)
-    (lexical : ∀ row ∈ rows, names ns row.1 = Expression.namesWith (R.bindsName l) row.1)
+    (lexical : ∀ row ∈ rows, NameRestriction.rowNames ns ls row.1 = Expression.namesWith (R.bindsName l) row.1)
     (safe : NameRestriction.Safe rs ns ls Γ (.cases (some src) rows) (s.outward (compileTotal R.data u cs full)).erase) :
     ∀ c ∈ cs, ∀ b ∈ c.pat.scope [], NameRestriction.Allowed rs b.2 b.1 :=
-  NameRestriction.all_rows src R.data s u full ((h.names_iff (names ns)).mpr lexical) safe
+  NameRestriction.all_rows src R.data s u full ((h.names_iff (NameRestriction.rowNames ns ls)).mpr lexical) safe
 
 /-- Every slot of the winning body has a unique origin. Earlier rows
 must fail even if some of their individual tests succeed. -/

@@ -44,12 +44,12 @@ def displayOf? (test : Test w a) (read : Reader w a) (s : Closed w (set a)) : Op
   have X : Members h (box L k test xs) (xs.map value) := box_spec h L k (Recursion.emptyEnv _) test xs
   fit? h s (ys.property ▸ X)
 
-def pair? (first : Reader w .nat) (second : Reader w a) : Reader w (.prod .nat a) := fun p => do
+def pair? {b : Ty 0} (first : Reader w b) (second : Reader w a) : Reader w (.prod b a) := fun p => do
   let _ := w.types
   let .app (.app _ u) v := p.erase | none
-  let u ← u.check Fin.elim0 .nat
+  let u ← u.check Fin.elim0 b
   let v ← v.check Fin.elim0 a
-  let op : Closed w (.arr .nat (.arr a (.prod .nat a))) := (Data.pair .nat a).map L.data.hom
+  let op : Closed w (.arr b (.arr a (.prod b a))) := (Data.pair b a).map L.data.hom
   let ⟨eq⟩ ← sameValue? p (lem_app% op [u,v])
   let x ← first u
   let y ← second v

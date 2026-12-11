@@ -6,7 +6,7 @@ import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Shallow.Notation
 meta import Lean.Util.CollectAxioms
 
-/-! # Reading an erased argument and a nested use of four installed profiles -/
+/-! # Reading an erased argument and nested uses of installed profiles -/
 
 namespace Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Tests
 open Elaboration Core
@@ -28,6 +28,37 @@ private def inspect (target : Surface.Target) := (Standard.linkSources target ba
 
 #guard (inspect .hol).toOption == some (true, false)
 #guard (inspect .isabelle).toOption == some (true, false)
+
+private def base := "type row = <| value : bool; flag : bool |>
+  class (Tag 'a) val tag : 'a -> bool end
+  instance forall 'a 'b. (Tag ('a * 'b)) let tag x = false end
+  instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x = true end
+  val keep : forall 'a 'b. 'a -> 'b -> 'a
+  let inline keep x y = x"
+
+private def run (name bits : String) :=
+  "val " ++ name ++ " : list bool
+  let " ++ name ++ " = [(<| old with flag = false; value =
+       match old.flag with true -> [| keep (tag " ++ bits ++ ") old.value; false |].[0] | _ -> false end
+     |>).value | forall (old MEM [<| flag = true; value = false |>]) | true]\n"
+
+private def profiles : Sources :=
+  [("client.lem", "open import Base\n" ++ run "flat" "(true,false,true)" ++ run "nested" "(true,(false,true))"),
+   ("base.lem", base)]
+
+private def grouping (target : Surface.Target) : Option (List Bool × List Bool × Bool × Bool) := do
+  let .ok d := Standard.linkSources target profiles | none
+  let sig : Elaboration.Signature := ⟨[], .list .bool⟩
+  let some f := public? d ["Client", "flat"] sig | none
+  let some n := public? d ["Client", "nested"] sig | none
+  let swapped := reader d [] f.ns 32 [] Fin.elim0 n.rhs.val (f.value.saved f.available)
+  let foreign := reader d [] f.ns 32 [] Fin.elim0 (.backend "tag") (f.value.saved f.available)
+  return (f.value.apply Fin.elim0, n.value.apply Fin.elim0, swapped.isSome, foreign.isSome)
+
+-- The dictionary distinguishes two identically erased tuple operands
+-- under a comprehension, full overwrite, pattern, vector and inline.
+#guard grouping .hol == some ([true], [false], false, false)
+#guard grouping .isabelle == some ([true], [false], false, false)
 
 private def raw := lem_files% ["sample.lem" =>
   "val const : bool -> bool

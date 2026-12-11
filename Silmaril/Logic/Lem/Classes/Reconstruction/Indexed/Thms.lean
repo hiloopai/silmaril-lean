@@ -28,6 +28,15 @@ theorem Operands.eval_apply (o : Operands ps a xs b) (u : Term F Γ a) (us : ∀
     (o.apply u us).eval M δ ρ = o.values δ (u.eval M δ ρ) (fun i => (us i).eval M δ ρ) :=
   Proofs.eval_apply o u us M δ ρ
 
+/-- The same selected head at the given ordered operand judgments. -/
+theorem Call.application {f x : Surface.Expr} (c : Call w ctx ns ps ls Γ f x b)
+    (us : ∀ i, Term w.frag Γ (c.operands.domain i))
+    {R : Elaboration.Shape.Judgment Γ} {δ : Elaboration.Shape.Locals Γ}
+    (ok : Adapter.Domains R δ (c.ref.scheme.body.subst c.ref.args) c.args c.domains b) :
+    Adapter.KeyedApplication w ctx ns ps ls Γ R δ (.app f x)
+      c.inst.result (c.operands.apply (c.ref.dicts.code w.data) us) (c.operands.premises us) :=
+  Proofs.rule c us ok
+
 theorem Call.rule {f x : Surface.Expr} (c : Call w ctx ns ps ls Γ f x b)
     (us : ∀ i, Term w.frag Γ (c.operands.domain i)) (ok : ready (.call c) us) :
     Adapter.KeyedApplication w ctx ns ps ls Γ (Adapter.Inputs w ctx ns ps ls Γ) (.empty Γ) (.app f x)

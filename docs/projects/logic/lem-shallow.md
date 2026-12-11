@@ -104,7 +104,7 @@ For a different model, `imported.admitted` identifies the exported symbol
 with the interpretation of the same tree in that model. It requires
 membership in the linked contract, a key absent from the starting world,
 and standard data and list operations. The model may interpret other
-imports differently. [Admission by source clauses](https://github.com/hiloopai/silmaril-lean/pull/11302)
+imports differently. [Admission by source clauses](../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Thms.lean)
 requires permitted primitive inputs, realization laws for the chosen clauses,
 their source equations and every uncovered history equation. For goal
 transfer to another realization of the runtime,
@@ -791,6 +791,54 @@ then passed in 96 s / 18.79 GiB. The complete `compileWith` success
 test failed kernel conversion at 122 s / 21.08 GiB. The Isabelle
 mathematical plan passed preparation. Neither a whole Num or List
 link nor the truth of their claims follows from these checks.
+
+#### Resume a scalar halving check
+
+A later HOL run certified the first 73 Num jobs and located the next
+at [`gen_pow_aux`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L366-L375).
+The [small power fixture](../../../Silmaril/Logic/Lem/Recursion/NatMatch/Examples.lean)
+uses that declaration unchanged after a local nine-declaration prelude.
+On this fixture, reduction of the Standard link stops when
+`Recursion.NatMatch.halve` compares the divisor to two. The numeral
+method and payload use scalar inclusions transported across type models.
+The kernel cannot reduce the projection of their homomorphisms.
+
+The [checked client](../../../Silmaril/Logic/Lem/Shallow/HalvingExample.lean)
+imports `Silmaril.Logic.Lem.Shallow.Halving` and opens the
+`Shallow.Halving` scope. With the certified `files` from the fixture,
+it uses the following steps.
+
+```lean
+lem_halve cut := Standard.linkFiles .hol files.val
+noncomputable def batch := Shallow.success cut.val (by lem_rfl)
+noncomputable def linked := Standard.Linked.mk batch.val.1 ⟨_, files.property, batch.val.2⟩
+theorem exactLink : Standard.linkSources .hol _ = .ok linked :=
+  Standard.linkSources_of_files files.property (cut.property.trans batch.property)
+```
+
+[`Halving.halve_iff`](../../../Silmaril/Logic/Lem/Shallow/Halving.lean)
+retains rigidity, recovery of the call and verification of the division
+operator. `Halving.primitive_eq` reads a symbol through a proved
+inclusion at its actual type assignment. The command proposes the two
+inclusions, their assignments and the surrounding continuation. The
+kernel checks the exact scalar application and that plugging the
+original test back in gives the requested computation. `cut.property`
+certifies `request = cut.val`. The remaining computation must still
+succeed. A closed compiler batch can be used in place of the file link.
+
+This command handles one blocked check in a closed expression. Search
+follows at most 128 recursor arguments and recognizes the combined
+scalar model's natural conversion and numeral payload. A different
+reduction shape can defeat the search. The general `Halving.resume`
+theorem accepts another proof of the same observation. Use ordinary
+reduction when the carriers already agree definitionally.
+
+Build the HOL smoke test with
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.HalvingExample`.
+For the optional Isabelle run, change the two `.hol` selections in a
+copy to `.isabelle`. Both selections certified the source link and the
+polymorphic exponent-one equation on the small fixture. This leaves
+the full Num closure, its other recursive jobs and its claims open.
 
 [large-inputs]: ../../../tests/lem/shallow/LibraryInputs.lean
 

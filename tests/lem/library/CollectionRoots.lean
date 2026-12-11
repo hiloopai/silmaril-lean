@@ -4,12 +4,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.SetModule.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.SetModule.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms
 meta import Lean.Util.CollectAxioms
@@ -23,7 +19,12 @@ run_elab do
   for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle,
       ``Client.Schemas.Finite.decide?, ``Client.Schemas.Finite.Choice.prove?, ``Client.Schemas.Finite.Cases.decide?,
       ``Client.Schemas.Finite.Comprehension.prove?, ``Client.Schemas.Finite.Comprehension.decide?,
-      ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList] do
+      ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList,
+      ``Client.Schemas.Finite.Iteration.decide?, ``Client.Schemas.Finite.Split.decide?,
+      ``Client.Schemas.Finite.Split.member_reverses, ``Client.Schemas.Finite.Split.member_spec,
+      ``Client.Schemas.SetModule.read?, ``Client.Schemas.SetModule.verify,
+      ``Client.Schemas.SetModule.Verified.atSource, ``Client.Schemas.SetModule.Verified.certificate,
+      ``Client.Schemas.SetModule.Verified.hol4, ``Client.Schemas.SetModule.Verified.isabelle] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {name}"
@@ -143,7 +144,7 @@ private def certify {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
 
 open Client.Schemas in
 private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
-    (part : Component p.rules r p.types) (imports : Imports p b) (extra : Bool) : IO Unit := do
+    (part : Component p.rules r p.types) (imports : Imports p b) : IO Unit := do
   for s in [Site.refl, .irrefl, .strict, .pointwise .union, .pointwise .inter, .pointwise .diff] do
     certify b (prove? b imports s)
   let some u := b.obligation? (Site.pointwise .union).key | throw (IO.userError "missing union")
@@ -164,14 +165,6 @@ private def setLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.
     certify b (equation .insert ["Set", n])
   for n in ["fromList_1", "fromList_2", "fromList_3"] do
     certify b (equation .fromList ["Set", n])
-  if extra then
-    for n in ["choose_0", "choose_1", "choose_2"] do
-      certify b (equation .choose ["Set_extra", n])
-    certify b (literal .choice ["Set_extra", "choose_3"])
-    if t == .hol then
-      certify b (prove? b imports .univ)
-      for n in ["in_univ_0", "in_univ_1"] do
-        certify b (literal .universal ["Set_extra", n])
 
 open Client.Schemas in
 private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok d) : IO Unit := do
@@ -319,6 +312,52 @@ private def comprehensionSlice (ss : Sources) (t : Surface.Target) : IO Unit := 
   IO.println "  refuted four changed equations and rejected three changed statements or definitions"
 
 open Client.Schemas in
+private def splitLaw {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (expected : Option Bool := some true) (original := true) : IO Unit := do
+  let key := ["Set","split_simple"]
+  unless (b.obligation? key).isSome do throw (IO.userError "missing split_simple")
+  let result := Finite.Split.decide? b part h (List.range 8) key
+  unless result.map (·.2.val) == expected do throw (IO.userError s!"unexpected split result {result.map (·.2.val)}")
+  if original then
+    let some ⟨q,v,iff⟩ := result | throw (IO.userError "unrecognized split")
+    if yes : v then certify b (some ⟨q,iff.mpr yes⟩)
+    else throw (IO.userError "false split claim")
+    unless (Finite.Split.variants? b part imports).isSome do
+      throw (IO.userError "unrecognized split or splitMember")
+
+private def splitSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let run := fun (input : Sources) (expected : Option Bool) => do
+    let result := link t input
+    let .ok d := result | requireOK (result.map fun _ => ())
+    let h := d.development.files.extension.types_eq.symm ▸ d.prepared.carriers
+    splitLaw d.development (.refl _) (Client.Schemas.standard d) h expected (input == ss)
+    let read := Client.Schemas.SetModule.read? d.development (.refl _) (Client.Schemas.standard d)
+      (CrossTarget.Scheduled.SpecPolicy.standard _) h none
+    unless (Client.Schemas.SetModule.verify d.development read ["Set"]).isOk == (expected == some true) do
+      throw (IO.userError "incorrect module result for split")
+  run ss (some true)
+  let cases := [
+    ("set.lem", "(4, 0)", "(3, 1)", some true),
+    ("set.lem", "(4, 0)", "(3, 0)", some false),
+    ("basic_classes.lem", "let (>)  = pairGreater", "let (>)  = pairLess", some false),
+    ("set.lem", "((>) p) s, filter ((<) p)", "((<) p) s, filter ((>) p)", none),
+    ("basic_classes.lem", "&& (x2 < y2)", "&& (x2 <= y2)", none),
+    ("num.lem", "let (<=) = naturalLessEqual", "let (<=) = naturalGreaterEqual", none)]
+  for (file, old, new, expected) in cases do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed expected
+  let swapped := ss.map fun (k,x) =>
+    (k,x.replace "((<) p) s, p IN s, filter ((>) p)" "((>) p) s, p IN s, filter ((<) p)")
+  unless swapped != ss do throw (IO.userError "missing splitMember mutation")
+  let result := link t swapped
+  let .ok d := result | requireOK (result.map fun _ => ())
+  unless (Client.Schemas.Finite.Split.variants? d.development (.refl _) (Client.Schemas.standard d)).isNone do
+    throw (IO.userError "accepted swapped splitMember")
+  IO.println "  proved a second-coordinate split, refuted two variants and refused four changed definitions"
+
+open Client.Schemas in
 private def iterationLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (gov : CrossTarget.Scheduled.SpecPolicy p r)
     (h : Carriers b.world.types) (extra : Bool) (mutation : Option (Key × Option Bool) := none) : IO Unit := do
@@ -361,8 +400,30 @@ private def iterationSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
   IO.println "  refuted three iteration claims and refused four changed operations or traces"
 
 open Client.Schemas in
+private def verifySet {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (gov : CrossTarget.Scheduled.SpecPolicy p r)
+    (h : Carriers b.world.types) (order : Option (Enumeration.Inputs b.world × Enumeration.Conversion h)) : IO Unit := do
+  let read := SetModule.read? b part imports gov h order
+  unless (Finite.Split.variants? b part imports).isSome do
+    throw (IO.userError "unrecognized split or splitMember")
+  let some i := b.obligation? (Site.pointwise .inter).key | throw (IO.userError "missing intersection")
+  if (SetModule.occurrence b read {i with key := (Site.pointwise .union).key}).isOk then
+    throw (IO.userError "used the union proof for an intersection")
+  for name in (if order.isSome then ["Set","Set_extra"] else ["Set"]) do
+    let path := [name]
+    let ⟨verified⟩ ← requireOK (SetModule.verify b read path)
+    let rows := SetModule.goals b path
+    unless some rows.length == inventory r.target name do throw (IO.userError s!"wrong goal count in {name}")
+    for q in rows do
+      if ok : q.key.dropLast = path ∧ (b.obligation? q.key).isSome then
+        certify b (some (verified.certificate (Shallow.namedObligation b q.key ok.2) ok.1))
+      else throw (IO.userError s!"missing canonical lookup for {q.key}")
+    IO.println s!"  verified {name} at all {rows.length} linked occurrences"
+
+open Client.Schemas in
 private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (gov : CrossTarget.Scheduled.SpecPolicy p r) (whole : Bool)
     (inputs : Option (Enumeration.Inputs b.world)) (ordinary : Option (Enumeration.Conversion h))
     (negative : Option Mutation := none) : IO Unit := do
   if let some (.predicate k expected) := negative then
@@ -384,40 +445,37 @@ private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWi
       throw (IO.userError s!"mutation did not invalidate {key}")
     return
   IO.println "  checked lexicographicCompareBy, ordering constructors, setCompareBy, setCompare and toOrderedList"
+  if whole then return ← verifySet b part imports gov h (some (T,u))
   for n in [0,1,2] do
     certify b (read ["Set_extra", s!"toList_{n}"])
     certify b (read ["Set_extra", s!"toOrderedList_{n}"])
   finiteLaws b part imports h true
 
-private def checkIsa {ss} (d : Standard.Linked .isabelle ss) (negative : Option Mutation := none) : IO Unit :=
+private def checkIsa {ss} (d : Standard.Linked .isabelle ss) (whole : Bool) (negative : Option Mutation := none) : IO Unit :=
   let h := d.development.files.extension.types_eq.symm ▸ d.prepared.carriers
   conversionLaws d.development (.refl _) (Client.Schemas.standard d) h
-    (Standard.VerifiedTargets.Emitted.Order.inputs? d) (Client.Schemas.Enumeration.isabelle? d h) negative
+    (CrossTarget.Scheduled.SpecPolicy.standard _) whole (Standard.VerifiedTargets.Emitted.Order.inputs? d)
+    (Client.Schemas.Enumeration.isabelle? d h) negative
 
 private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : Bool) : IO Unit := do
   match h : link t ss with
   | .error e => requireOK (.error e)
   | .ok d =>
+    checked d.development root slice
     if root == "Set_extra" then
       match t, d with
-      | .isabelle, linked => checkIsa linked
+      | .isabelle, linked => checkIsa linked true
       | _, _ => throw (IO.userError "expected explicit HOL4 ARB supply")
-    if !slice && root == "Set" then
-      finiteLaws d.development (.refl _) (Client.Schemas.standard d)
-        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) false
-    if slice || root == "Set" || root == "Set_extra" then
+    else if slice then
       patternLaws d.development (.refl _) (Client.Schemas.standard d)
         (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
-    if !slice && (root == "Set" || root == "Set_extra") then
-      comprehensionLaws d.development (.refl _) (Client.Schemas.standard d)
-        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
-      iterationLaws d.development (.refl _) (Client.Schemas.standard d) (CrossTarget.Scheduled.SpecPolicy.standard _)
-        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) (root == "Set_extra")
-    if slice then changedPatterns ss t
-    if slice then mutations ss t
-    checked d.development root slice
-    if !slice && root != "Set_helpers" then
-      setLaws d.development (Component.refl _) (Client.Schemas.standard d) (root == "Set_extra")
+      changedPatterns ss t
+      mutations ss t
+    else if root == "Set" then
+      verifySet d.development (.refl _) (Client.Schemas.standard d) (CrossTarget.Scheduled.SpecPolicy.standard _)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) none
+    else if root != "Set_helpers" then
+      setLaws d.development (Component.refl _) (Client.Schemas.standard d)
     if root == "Map" || root == "Map_extra" then mapLaws d h
 
 /-- Use the empty-list counterexample for this replay only. The link
@@ -435,12 +493,8 @@ private def checkARB (ss : Sources) (root : String) (slice := false) (negative :
     Component.right (a := rules (Ordered.supply p arb) .hol) (b := p.rules) rfl
   let imports := Client.Schemas.ordered p arb b
   let h : Carriers b.world.types := b.files.extension.types_eq.symm ▸ p.carriers
-  conversionLaws b part imports h (Ordered.Lex.holInputs? p arb b) (Client.Schemas.Enumeration.hol? b imports h) negative
-  unless slice do
-    patternLaws b part imports h
-    comprehensionLaws b part imports h
-    iterationLaws b part imports (CrossTarget.Scheduled.SpecPolicy.ordered p arb) h true
-    setLaws b part imports true
+  conversionLaws b part imports h (CrossTarget.Scheduled.SpecPolicy.ordered p arb) (!slice)
+    (Ordered.Lex.holInputs? p arb b) (Client.Schemas.Enumeration.hol? b imports h) negative
 
 open Client.Schemas.Enumeration in
 private theorem example_tag : List.compareLex natCmp (canonical [6,1,2]) (canonical [1,3]) = .lt := by
@@ -509,7 +563,7 @@ private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
     else
       let result := link .isabelle ss
       let .ok d := result | requireOK (result.map fun _ => ())
-      checkIsa d negative
+      checkIsa d false negative
   run ss none
   comparisonExample ss t
   let sorted := ["Set_extra","toOrderedList_1"]
@@ -549,6 +603,9 @@ public def main (args : List String) : IO Unit := do
     | "hol" => pure .hol
     | "isabelle" => pure .isabelle
     | _ => throw (IO.userError "unknown target")
+  if name == "split" then
+    IO.println s!"split {backend}"
+    return ← splitSlice (← sourcesFor dir [] ["Set"]) t
   if name == "iteration" then
     IO.println s!"iteration {backend}"
     return ← iterationSlice (← sourcesFor dir [] ["Set_extra"]) t

@@ -679,8 +679,9 @@ about finite sets or other recursive shapes.
 ## Recursive functions over a linked datatype
 
 The [OCaml Light replay](../../../tests/lem/recursion/Collect.lean)
-uses three opt-in components in `Recursion.Nominal`. After
-`Standard.prepare`, pass the combined hooks to the usual file linker.
+combines three opt-in components in `Recursion.Nominal`. The hooks
+for checking residuals after `Standard.prepare` are shown below. The
+replay additionally requires original RHSs as described in the next section.
 
 ```lean
 let hooks := (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks
@@ -729,6 +730,91 @@ result still depends on the linked implementation of map.
   identifies the constructor in the final runtime given the original
   type group, matching names, policy ownership and a unique schema.
 
+### Equations on the original right-hand sides
+
+Import [Mutual.Written.Linked](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Linked.lean)
+and use `Mutual.Written.adapter p` in place of `Mutual.adapter p`
+to require a typed source tree for every row of every nominal traversal.
+Both use the same installer. `Written.adapterFor p want` checks all
+rows of a group if **any** of its public keys satisfies `want`.
+Unselected groups keep the ordinary residual checks. A selected group
+with even one unreadable RHS fails installation.
+
+Given `site : Mutual.Site dev k`, `Written.linked site (.adapter p)`
+proves existence of a `Solution` in the development linked with the
+strict adapter. For the selective adapter use
+`Written.linkedAt site (.adapterFor p want) selected`, where
+`selected : want k`. `Written.Owns.union` combines ownership proofs
+including `.predicate` and `.collect`. The site identifies an active
+source installation and its canonical public export.
+[`Written.Relations`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Relations.lean)
+provides `Written.ownsRelations` and `Written.Owns.mapped` when
+combining original nominal equations with mapped inductive groups.
+
+- `Written.covers` accounts for every binding occurrence and match row.
+  `Solution.origin` locates each RHS in the actual job. In split rows
+  `Rows.rhs` abstracts the trailing parameters over the written body.
+- `Solution.typed` uses the common source judgment on those expressions.
+  `Capture.lowers` gives each erased term in the reader’s world.
+  `Capture.frame_eq` identifies its frozen frame with the original installation.
+  Their locals are the group functions, parameters, constructor bindings
+  and any named scrutinee. `Trees.rhs` interprets each tree on an
+  arbitrary table of candidate functions. In particular a callback
+  binds the actual label and child, and an application evaluates its
+  written arguments. There are no fold slots in this interpretation.
+- `Solution.exact` and `Solution.final_iff` identify the unique
+  simultaneous solution with the functions in the final runtime.
+  `Solution.inductionOn` uses the original RHS in the constructor step.
+  [`Solution.public_row`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Constructors.lean)
+  additionally identifies the public constructor under the same
+  type declaration, names, ownership and uniqueness hypotheses as
+  `Linked.public_row`.
+
+[`Written.read?`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Check.lean)
+takes a common `Reconstruction.Expression.Read.Step` for any joint
+profile. Its guide substitutes the declared functions for the fold
+slots and contracts applications introduced by substitution. The
+reader must recover the original source at that exact term, with
+matching symbols and type arguments. An artificial map for unused
+slots must disappear before reading. The
+[installed profile](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Scope.lean)
+combines labeled callbacks, strict first-match clauses, qualified
+class references and [marked inline uses](lem-expression-reader.md). Marked identifiers
+are interpreted at their public symbol. The code uses the saved typed
+body and its existing agreement proof. All children use the joint
+profile, including underneath newly bound variables.
+
+[`Certificate.lowers`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Thms.lean)
+requires local licensing. `Certificate.evaluate`, `local_on` and
+`equations_iff` work at any interpretation realizing the nominal
+carriers, the data and list primitives, the chosen map if present,
+and the local form laws. `ScopeData.licensed` and `ScopeData.realizes`
+prove the form laws for the installed profile. The readback checks
+syntax only. It never tests the result of a recursive computation.
+
+The first replay below checks **220 RHSs for 45 nominal functions in
+15 signed groups**, including
+[filtered substitution under binders](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1021-L1072).
+It also checks the four predicates and two collectors separately.
+The second checks **64 RHSs for 11 functions in six split groups**.
+Both check import resolution, declaration lines and client results on
+HOL4 and Isabelle. The bulk replays are executable tests. Small
+[kernel examples](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Example.lean)
+cover a changing parameter and imported inline references.
+[Callback tests](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Tests.lean)
+reject a same-typed label swap. The
+[executable client](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Replay.lean)
+also checks nested matches, ordered results, a parent call and a
+replacement for the linked map.
+
+The checker has bounded search and tries one plain callback spelling
+at a time per row. More general combinations of explicit and
+partially applied callbacks, complex inline substitutions and
+indexed recursive groups can require other derivations. This result
+concerns the linked mathematical runtime and its chosen lexical
+interpretations. It does not prove termination or correctness of
+generated native programs.
+
 ```sh
 python3 -B tests/lem/recursion/collect.py --mutual --full
 python3 -B tests/lem/recursion/collect.py --equations
@@ -738,9 +824,9 @@ Both commands check clients importing the complete pinned file in Lem.
 The first checks the unchanged prefix through line 1251, compares
 selected results with generated OCaml, then reports diagnostics for
 the full file. The second checks the original type definitions and
-lines 1273–1321 and 1334–1470. Both use the actual transitive library
-imports. Native termination and agreement with a prover's datatype
-implementation require separate evidence.
+lines 1273–1321 and 1334–1470. Both use all 17 transitive library
+imports. The result for the split fragment does not imply a complete
+link of the original file.
 
 ## Reproduce
 

@@ -113,7 +113,8 @@ def alternatives? : List (List Char) → Option Rule
 
 /-- Lem's Surface string keeps both backslashes of the escaped Str alternation. -/
 def alternatives (pattern : String) : List (List Char) :=
-  (pattern.splitOn "\\\\|").map String.toList
+  let cs := pattern.toList
+  if cs.contains '|' then (pattern.splitOn "\\\\|").map String.toList else [cs]
 
 def rule? (pattern : String) : Option Rule := alternatives? (alternatives pattern)
 

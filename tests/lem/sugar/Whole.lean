@@ -6,12 +6,15 @@ import tests.lem.standard.Supplements
 meta import tests.lem.standard.Supplements
 import Silmaril.Logic.Lem.Shallow.Defs
 meta import Silmaril.Logic.Lem.Shallow.Defs
+import tests.lem.sugar.Reading
+meta import tests.lem.sugar.Reading
 import Lean.Data.Json
 
 /-! # Pinned do and collection clients with the original imports
 
 Install mathematical supplies without calling them. Evaluate only
-the Maybe probes and list-based queries. The other probes resolve exports.
+the Maybe probes and list-based queries. Read the original RHSs
+against the complete saved terms and resolve the public exports.
 -/
 
 open Silmaril.Logic.Lem Core Elaboration Library.Lists
@@ -45,14 +48,14 @@ private def expected : List Scheme :=
 
 private def mono (a : Ty 0) : Scheme := ⟨0, a⟩
 private def pair : Ty 2 := .prod (.param 0) (.param 1)
-private def emptySet : Scheme := ⟨1, Sugar.Sets.ty (.param 0)⟩
+private abbrev emptySet := Library.Collections.Op.empty.profile.lower
 private def tests (s : Scheme) (ids : List Nat) := ids.map fun i => ("test" ++ toString i, s)
 
 -- Use the original nodes, offsets and module names, including the
 -- parameter hidden by the Boolean result of test58.
 private def basic :=
   tests ⟨1,.list (.param 0)⟩ [35] ++ tests (mono (.list .nat)) [36,37,38,39,43] ++
-  tests emptySet [48,49,53] ++ tests ⟨2, Sugar.Sets.ty pair⟩ [50] ++
+  tests ⟨1, Sugar.Sets.ty (.param 0)⟩ [48,49] ++ tests emptySet [53] ++ tests ⟨2, Sugar.Sets.ty pair⟩ [50] ++
   tests ⟨2,.arr (Sugar.Sets.ty (.param 0)) (.arr (.list (.param 1)) (Sugar.Sets.ty pair))⟩ [51] ++
   tests (mono (Sugar.Sets.ty .nat)) [52,54,55,56,66] ++ tests (mono .bool) [57,59,60,61] ++
   tests ⟨1, .bool⟩ [58] ++
@@ -177,7 +180,8 @@ private def expsSubset {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith r
     unless jobs == 87 do reject default "unexpected Exps subset job count"
     return Json.mkObj [("omitted", toJson omitted), ("jobs", toJson jobs)]
 
-private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith r D fs)
+private def collections {r D fs} (h : Hooks (some r) D) (read : Tests.SugarReading.Audit r D)
+    (base : DevelopmentWith r D fs)
     (more : List Surface.File) : Check Json := do
   let mut outcomes := []
   for f in more do
@@ -189,7 +193,7 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
     let some f := more.find? (fun f => f.filename.endsWith ("/" ++ owner.toLower ++ ".lem"))
       | reject default ("missing " ++ owner)
     return f
-  let checked := fun (owner : String) (spans : List (Nat × Nat)) (specs : String)
+  let checked := fun (reconstruct : Bool) (owner : String) (spans : List (Nat × Nat)) (specs : String)
       (keys : List (String × Scheme)) => do
     let file := focus (← fileOf owner) spans
     let first :: bodies := file.decls | reject default "missing module import"
@@ -198,6 +202,7 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
       pure {file with decls := first :: (extra.decls ++ bodies)}
     (linkAfter h base [client]).bind fun d => do
       verify d owner keys
+      if reconstruct then read d owner keys
       match owner with
       | "Exps" => lists d
       | "Pats3" => crossProducts d
@@ -205,18 +210,18 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
   let mut values := Json.null
   let mut products := Json.null
   for (owner, spans, keys) in slices do
-    let got ← checked owner spans "" keys
+    let got ← checked true owner spans "" keys
     if owner == "Exps" then values := got
     if owner == "Pats3" then products := got
   let larger ← expsSubset h base (← fileOf "Exps")
   let unsigned := fun owner spans keys =>
-    match checked owner spans "" keys with
+    match checked false owner spans "" keys with
     | .ok _ => "same schemes"
     | .error e => toString e
   let mut errors := []
   for (owner, spans, specs, keys) in signed do
     errors := (owner, toJson (unsigned owner spans keys)) :: errors
-    let _ ← checked owner spans specs keys
+    let _ ← checked (owner == "Sets") owner spans specs keys
   -- A result signature of bool cannot fix the type of this hidden
   -- numeral. Report the original separately from the nat specialization.
   let f ← fileOf "Holtest"
@@ -234,7 +239,8 @@ private def collections {r D fs} (h : Hooks (some r) D) (base : DevelopmentWith 
     ("withoutSignatures", Json.mkObj errors), ("Holtest.test11", test11),
     ("addedSignatures", Json.mkObj (signed.map fun (owner, _, _, keys) => (owner, labels keys)))]
 
-private def inspect {r D} (strict covered : Hooks (some r) D) (src probe : Surface.File)
+private def inspect {r D} (strict covered : Hooks (some r) D)
+    (read completed : Tests.SugarReading.Audit r D) (src probe : Surface.File)
     (fs more : List Surface.File) : Check Json :=
   (linkFilesWith _ _ strict fs).bind fun base => do
     unless base.order.length == 28 do reject default "unexpected import closure"
@@ -244,24 +250,32 @@ private def inspect {r D} (strict covered : Hooks (some r) D) (src probe : Surfa
     (linkAfter covered base [src,probe]).bind fun d => do
       let six := expected.zipIdx.map fun (s,i) => ("test" ++ toString (i+1),s)
       verify d "Do_notation" six
+      completed d "Do_notation" six
+      let (partialDo, totalDo) := six.partition (fun (name, _) => name == "test5")
+      read d "Do_notation" totalDo
+      if (read d "Do_notation" partialDo).isOk then
+        reject default "strict reader accepted the completed do pattern"
       let some v := Shallow.value? d ["Samples","samples"] (mono (.list (.list .nat)))
         | reject default "missing do probes"
       let got : List (List Nat) := v.apply Fin.elim0
       unless got == [[4],[],[],[3],[1,1,1],[10],[14],[],[]] do reject default "wrong do results"
-      let report ← collections strict base more
+      let report ← collections strict read base more
+      let count := six.length + (slices.map (fun (_, _, keys) => keys.length)).sum + setNames.length
       return report.mergeObj (.mkObj [("imports", toJson fs.length), ("importJobs", toJson base.files.jobs.length),
-        ("strict", toJson (toString stop)), ("do", toJson got)])
+        ("strict", toJson (toString stop)), ("do", toJson got), ("readBodies", toJson count)])
 
 private def prepared {t : Surface.Target} (p : Standard.Prepared t) {r : Rules}
     (impl : Elaboration.Adapter r p.types) (inc : Component p.rules r p.types)
     (src probe : Surface.File) (fs more : List Surface.File) : Check Json :=
   let _ := p.types
   let miss := Sugar.Standard.completion p uncovered
-  let b := Basis.on miss
+  let b := Basis.onWith miss (Single.symbolEq Sugar.arbitraryScheme)
+  let c : (b p.types).frag.Const Sugar.arbitraryScheme := ⟨.fresh, rfl⟩
   let strict := impl _ (Sugar.Standard.original b r)
-  let cases := Sugar.Standard.completeDo p b ((Basis.onSelf miss).hom _ .fresh)
-    (Sugar.Standard.extendComponent b inc) strict
-  inspect strict cases src probe fs more
+  let cases := Sugar.Standard.completeDo p b c (Sugar.Standard.extendComponent b inc) strict
+  let host := inc.trans (Sugar.Standard.original b r)
+  inspect strict cases (Tests.SugarReading.verify p host strict none)
+    (Tests.SugarReading.verify p host cases (some (.inr c))) src probe fs more
 
 private def checkWith (t : Surface.Target) (profile : Standard.Profile t)
     (table : Unfoldr.Supply outside) (src : Surface.File) (fs more : List Surface.File) : Check Json :=

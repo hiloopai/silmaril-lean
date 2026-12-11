@@ -130,13 +130,67 @@ private def casesWith (x : String) : List String := [
   let ss := [("sample.lem", typeDecl "x" ++ " assert {ocaml} p : (fun x -> true) X")]
   (Standard.linkSources t ss).toOption.any (·.development.obligations.isEmpty)
 
+-- All occurrences of xyz have static type t, even through alias u.
+-- Include unused and unreachable fields, wrappers and nested packed arguments.
+private def nominal := typeDecl "x" ++ " type u = t type box = | Box of u "
+private def adapted := [
+  "val f : box -> bool let f = function _ -> true | Box xyz -> false end",
+  "val f : box -> bool let f b = let (Box (xyz : t)) = b in true",
+  "val f : box -> bool let f b = let Box xyz = b in true",
+  "val f : box -> bool let f (Box (xyz : u)) = true",
+  "val f : t * t -> u let f = function (X,xyz) -> xyz end",
+  "val f : t -> t let f (_ as xyz) = xyz",
+  "val f : bool -> box -> bool let f b (Box xyz) = b",
+  "val f : t * bool -> bool let f = (fun (xyz,b) -> b : t * bool -> bool)",
+  "val f : t -> t let f xyz = ((fun (x0,_) -> xyz) (X,false) : t)",
+  "type r = <| slot : u ; active : bool |> val f : r -> bool let f <|slot=xyz;active=b|> = b",
+  "val f : vector t 2 -> t let f [|xyz;_|] = xyz",
+  "val f : list t -> t let f = function [] -> X | xyz :: _ -> xyz end",
+  "val f : list t -> bool let f = function [xyz] -> true | _ -> false end",
+  "val f : t * bool -> bool let f ((xyz,b) : u * bool) = b",
+  "val f : t -> t let f x = match ((x : u) : t) with (xyz : u) -> xyz end"]
+
+#guard both fun t => adapted.all fun e =>
+  (error? t (nominal ++ e)).isNone &&
+  error? t (nominal ++ e.replace "xyz" "y") == some "variable name y is restricted at Sample.t"
+
+-- A bare Box binds a variable because the constructor takes an argument.
+-- A bare X is a nullary constructor. A closed value y has no restriction.
+#guard both fun t =>
+  ["val f : t -> bool let f x = match x with Box -> true end",
+   "val f : box -> bool let f b = match b with Box Box -> true end",
+   "val f : t -> bool let f Box = true"].all fun e =>
+    error? t (nominal ++ e) == some "variable name Box is restricted at Sample.t"
+
+#guard both fun t =>
+  ["val f : t -> bool let f X = true", "val f : bool -> bool let f Box = Box",
+   "let y = (X : u) let z = match y with X -> true end"].all fun e =>
+    (error? t (nominal ++ e)).isNone
+
+-- Even an unused alias is checked here. Pinned Lem checks it only on use.
+#guard both fun t =>
+  error? t (nominal ++ "val f : t -> bool let f (_ as y) = true") ==
+    some "variable name y is restricted at Sample.t" &&
+  error? t (nominal ++ "val f : t * bool -> bool let f ((xyz,b) : bool * bool) = b") ==
+    some "pattern annotation mismatch"
+
+#guard both fun t =>
+  let base := ("base.lem", nominal)
+  let mid := ("mid.lem", "include import Base")
+  let client := fun name => ("use.lem", "open import Mid val f : box -> bool let f = function Box (" ++
+    name ++ " : u) -> true end")
+  (Standard.linkSources t [base,mid,client "xyz"]).isOk &&
+    match Standard.linkSources t [base,mid,client "y"] with
+    | .ok _ => false
+    | .error err => err.message == "variable name y is restricted at Base.t"
+
 run_elab do
   for name in [``Datatype.Source.DeclaresAll.supportedSection, ``Standard.Linked.supportedSection,
       ``strip_feed, ``row_iff, ``compiled_iff, ``closed_binders, ``all_rows,
       ``Trace.locate, ``file_alternative, ``file_inactive,
       ``class?_iff, ``CharClass.matches_iff, ``Rule.fromClass_iff, ``atom?_iff, ``rule?_iff,
       ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
-      ``Safe.letIn, ``CodeOK.obligation, ``CodeOK.claim, ``CodeOK.definition, ``local_entry,
+      ``Safe.global_iff, ``Safe.typed_iff, ``Safe.letIn, ``CodeOK.obligation, ``CodeOK.claim, ``CodeOK.definition, ``local_entry,
       ``imported, ``registered, ``file_checked, ``Standard.Linked.client_checked] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

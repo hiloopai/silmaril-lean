@@ -20,6 +20,17 @@ theorem Operand.typing {blocked e a} (u : Operand c ls Γ blocked e a) :
     Typed (registered w.lookup) c.visible ps (Installed w c.visible ps) ls Γ e a :=
   u.tree.typing
 
+theorem operand_iff {blocked e a} {t : Term w.frag Γ a} :
+    ExpressionLinks w c.visible blocked (List.ofFn c.names) ps ls c.noModes Γ e t ↔
+      ∃ u : Operand c ls Γ blocked e a, u.tree.emit Installed.code = t :=
+  Proofs.operand_iff
+
+theorem atom_iff {name xs a} : AtomLinks c ls Γ name xs a ↔ ∃ v : Atom c ls Γ name xs, v.emit = a :=
+  Proofs.atom_iff
+
+theorem premise_iff {e p} : PremiseLinks c ls Γ e p ↔ ∃ v : Premise c ls Γ e, v.emit = p :=
+  Proofs.premise_iff
+
 /-- Exact emit image for an individual clause. This characterizes
 the linking judgment independently of search and its fuel. -/
 theorem links_iff {types r v} : RuleLinks c types r v ↔ ∃ u : Clause c types r, u.emit = v :=
@@ -31,6 +42,11 @@ variable {δ : TyEnv ps.length} {h : Meaning c δ}
 theorem Atom.fact_emit {name xs} (a : Atom c ls Γ name xs) (law : Laws M δ h) (ρ : Env δ Γ) :
     a.emit.fact M δ ρ = a.fact M δ h ρ :=
   Proofs.fact law ρ a
+
+theorem Premise.supports_emit {e} (p : Premise c ls Γ e) (law : Laws M δ h)
+    (ρ : Env δ Γ) (js : List (Fact T σ δ)) :
+    p.emit.supports M δ ρ js ↔ p.enabled M δ h ρ = true ∧ p.children M δ h ρ = js :=
+  Proofs.supports law ρ p js
 
 /-- The exact ordered list records repeated calls separately. -/
 theorem Premise.eval_emit {e} (p : Premise c ls Γ e) (law : Laws M δ h) (ρ : Env δ Γ) :

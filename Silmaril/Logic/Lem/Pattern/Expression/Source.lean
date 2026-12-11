@@ -19,6 +19,10 @@ def localBindingWith (constructor : Surface.Path → Bool) (b : Surface.Binding 
     if constructor id then (⟨name.span, .app id ps⟩, rhs)
     else (⟨name.span, .app id []⟩, Elaboration.curry ps rhs)
 
+/-- A single product pattern enforces linearity across all parameters. -/
+def params (p : Surface.Pattern) (ps : List Surface.Pattern) : Surface.Pattern :=
+  if ps.isEmpty then p else ⟨p.span, .tuple (p :: ps)⟩
+
 /-- Discover names in scope order. Only unqualified bare names
 need disambiguation. An alias always introduces a binder. -/
 def namesWith (binder : Surface.Name → Bool) (pat : Surface.Pattern) : List String :=

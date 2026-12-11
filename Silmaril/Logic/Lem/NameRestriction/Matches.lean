@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.NameRestriction.Binders
 public import Silmaril.Logic.Lem.Pattern.Thms
-public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Defs
+public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Defs
 
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Matches
 
@@ -23,7 +23,7 @@ theorem strip_feed (p : Pat M a) (u : Term F Γ a) (f : Term F Γ (p.arrows r)) 
 theorem row_iff {ls : List String} {C : Ctx n ls.length} {src rhs : Surface.Expr} {p rows}
     {f : Ref F n} {test hit rest : Linked F n ls.length} :
     Safe rs ns ls C (.cases (some src) ((p, rhs) :: rows)) (.app (.app (.app (.global f) test) hit) rest) ↔
-      (∃ u, stripArgs (rowParams ns p).length hit = some u ∧ Safe rs ns ls C (curry (rowParams ns p) rhs).val u) ∧
+      (∃ u, stripArgs (rowParams ns p ls).length hit = some u ∧ Safe rs ns ls C (curry (rowParams ns p ls) rhs).val u) ∧
       Safe rs ns ls C (.cases (some src) rows) rest :=
   Proofs.row_iff
 
@@ -35,10 +35,10 @@ variable {ls : List String} {C : Ctx n ls.length} (src : Surface.Expr)
 /-- Given the binder counts, the test on the compiled term is exactly the test
 on the scrutinee and all abstracted rows. It is independent of the fallback. -/
 theorem compiled_iff
-    (counts : List.Forall₂ (fun row c => (rowParams ns row.1).length = (c.pat.scope []).length) rows cs) :
+    (counts : List.Forall₂ (fun row c => (rowParams ns row.1 ls).length = (c.pat.scope []).length) rows cs) :
     Safe rs ns ls C (.cases (some src) rows) (Pattern.compileWith D lift u fallback cs).value.erase ↔
       (∃ xs, scrutinee? ls C src = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ∧
-      List.Forall₂ (fun row c => Safe rs ns ls C (curry (rowParams ns row.1) row.2).val
+      List.Forall₂ (fun row c => Safe rs ns ls C (curry (rowParams ns row.1 ls) row.2).val
         (lift (c.pat.close l c.body)).erase) rows cs :=
   Proofs.compiled_iff src D lift u fallback counts
 
@@ -46,19 +46,38 @@ theorem compiled_iff
 theorem closed_binders (p : Pat M a) (b : Term F (p.scope l).ctx r) {pat : Surface.Pattern} {rhs : Surface.Expr}
     {z : Linked F n ls.length} (eq : ls.length = l.length)
     (code : HEq z (p.close l b).erase)
-    (names : Pattern.Linker.names ns pat = (p.scope []).map Prod.fst)
-    (safe : Safe rs ns ls C (curry (rowParams ns pat) rhs).val z) :
+    (names : rowNames ns ls pat = (p.scope []).map Prod.fst)
+    (safe : Safe rs ns ls C (curry (rowParams ns pat ls) rhs).val z) :
     ∀ x ∈ p.scope [], Allowed rs x.2 x.1 :=
   Proofs.closed_binders p b eq code names safe
 
 open Pattern.Linker (SameScope)
 
+/-- Coverage is immaterial to the spelling check. The last branch
+can be any completion, including an unreachable one. -/
+theorem input_rows (s : SameScope l ls C) (x : Term F l.ctx a) (z : Term F l.ctx r)
+    (names : List.Forall₂ (fun row c => rowNames ns ls row.1 = (c.pat.scope []).map Prod.fst) rows cs)
+    (safe : Safe rs ns ls C (.cases (some src) rows) (s.outward (Pattern.compile D x z cs).value).erase) :
+    ∀ c ∈ cs, ∀ b ∈ c.pat.scope [], Allowed rs b.2 b.1 :=
+  Proofs.input_rows src D s x z names safe
+
+/-- Neither currying nor shifting the body past the packed input
+changes any of the binder domains recovered from the matrix. -/
+theorem parameter_rows (s : SameScope l ls C) {node arity b}
+    (h : Pattern.Linker.Parameters node arity rows)
+    (cur : Term F l.ctx (.arr (.arr a r) b)) (z : Term F (l.ctx.push a) r)
+    (names : List.Forall₂ (fun row c => rowNames ns ("" :: ls) row.1 = (c.pat.scope []).map Prod.fst) rows cs)
+    (safe : Safe rs ns ls C node (s.outward (.app cur (.lam (Pattern.compileWith D
+      (fun y => Indreln.Binders.rename (Directives.Inline.shift l.ctx a) y) (.var 0) z cs).value))).erase) :
+    ∀ c ∈ cs, ∀ x ∈ c.pat.scope [], Allowed rs x.2 x.1 :=
+  Proofs.parameter_rows D s h cur z names safe
+
 /-- Every typed pattern binding in a covered match passes the check, even in
 unreachable arms. Lexical and typed names must agree in scope order. -/
 theorem all_rows (s : SameScope l ls C) (x : Term F l.ctx a) (covers : Covers cs)
-    (names : List.Forall₂ (fun row c => Pattern.Linker.names ns row.1 = (c.pat.scope []).map Prod.fst) rows cs)
+    (names : List.Forall₂ (fun row c => rowNames ns ls row.1 = (c.pat.scope []).map Prod.fst) rows cs)
     (safe : Safe rs ns ls C (.cases (some src) rows) (s.outward (compileTotal D x cs covers)).erase) :
     ∀ c ∈ cs, ∀ b ∈ c.pat.scope [], Allowed rs b.2 b.1 :=
-  Proofs.all_rows src D s x covers names safe
+  input_rows src D s x _ names safe
 
 end Silmaril.Logic.Lem.NameRestriction

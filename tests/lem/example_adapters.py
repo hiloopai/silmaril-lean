@@ -18,6 +18,7 @@ INSTRUCTION = PPC + "machineDefInstructionSemantics.lem"
 STORAGE = PPC + "machineDefStorageSubsystem.lem"
 SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
+RECOVERED = ["land", "lor", "lxor", "lnot", "lsl", "asr"]
 HOL_REJECTION = (f'File "{VALUE}", line 117, character 56 to line 117, character 61\n'
                  "  Type error: unbound variable for targets {hol}: lxor")
 
@@ -49,7 +50,7 @@ def signatures(path, text):
     return f"open import {modules}\n" + "".join(specs).replace("(Basic_classes.Eq 'a) =>", "Basic_classes.Eq 'a =>")
 
 
-def replay(work, src, rows, refs, compiled, env):
+def replay(work, src, rows, refs, compiled, env, *, recover=False):
     examples = {r["path"]: r for r in rows if r["group"] == "examples"}
     manifest = work / "examples.json"
     requests = []
@@ -69,17 +70,27 @@ def replay(work, src, rows, refs, compiled, env):
                             specs.append((dep, signatures(dep, interface)))
         requests.append((row["closure"], specs))
     manifest.write_text(json.dumps(requests), encoding="utf-8")
-    modules = ["Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
+    modules = ["Library.Word.Compatibility.Recovery.Thms", "Standard.Cmm.Parameters.Defs", "Recursion.Spine.Search.Adapter",
                "Recursion.Nominal.Collect.Adapter", "Recursion.Nominal.Mutual.Adapter",
                "Recursion.Nominal.Predicate.Adapter"]
     run("lake", "build", "--wfail", *("+Silmaril.Logic.Lem." + name for name in modules))
+    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+        "-o", work / "tests/lem/examples/Recovery.olean", HERE / "examples/Recovery.lean", env=env)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                 *compiled, "--run", HERE / "examples/Whole.lean", src, manifest, env=env)
-    expected = [(path, t) for path in examples for t in TARGETS]
+                 *compiled, "--run", HERE / "examples/Whole.lean", src, manifest,
+                 "recover" if recover else "selected", env=env)
+    expected = []
+    for path, row in examples.items():
+        expected.extend((path, t) for t in TARGETS)
+        if recover and VALUE in row["closure"]:
+            expected.append((path, "recovered"))
     for (path, t), (root, (target, data)) in zip(expected, map(json.loads, output.splitlines()), strict=True):
         if (root, target) != (path, t):
             raise SystemExit(f"different example replay at {path} on {t}")
-        examples[path][t]["adapted"] = data
+        if t == "recovered":
+            examples[path]["hol"]["recovered"] = data
+        else:
+            examples[path][t]["adapted"] = data
 
 
 def names(ast, indices):
@@ -104,11 +115,10 @@ def names(ast, indices):
                 yield i, "relation", rel["name"]
 
 
-def check_schemes(path, data):
+def check_schemes(path, result, printed):
     """Check the pin's actual order and the two nontrivial Thread interfaces."""
-    rows = data["adapted"]["checkedSchemes"][path]
-    public = [x["name"] for x in data["adapted"]["exports"]]
-    printed = data["upstream"]["printedValues"]
+    rows = result["checkedSchemes"][path]
+    public = [x["name"] for x in result["exports"]]
     if path == THREAD:
         if public[-1] != "thread_trans":
             raise SystemExit("expected the final Thread predicate")
@@ -148,8 +158,21 @@ def check(row, t, by_path):
         if data["upstream"] != {"phase": "type", "message": HOL_REJECTION}:
             raise SystemExit(f"changed compiler rejection in {label}")
         rejection(r, VALUE, 116, 1, "cannot infer mixed constrained binding")
-        return
-    printed = set(data["upstream"]["printedValues"])
+        if "recovered" not in data:
+            return
+        r = data["recovered"]
+        other = row["isabelle"]["adapted"]
+        if r.get("certifiedWords") != RECOVERED or other.get("certifiedWords") != RECOVERED:
+            raise SystemExit(f"incomplete public word certificates in {label}")
+        if r.get("checkedSchemes") != other.get("checkedSchemes"):
+            raise SystemExit(f"different recovered comparison to Isabelle in {label}")
+        if path == VALUE:
+            rejection(r["xorOnly"], VALUE, 159, 19,
+                      'unavailable on the selected target: ["BitwiseCompatibility", "land"]')
+    # HOL4 has no printed environment for a rejected root. In recovery mode
+    # the comparison is explicitly against the Isabelle environment.
+    reference = row["isabelle"] if "recovered" in data else data
+    printed = set(reference["upstream"]["printedValues"])
     if any(name not in printed for _, _, name in data["selectedNames"]):
         raise SystemExit(f"selected declaration missing from the producer's environment in {label}")
     if r["phase"] != "ok":
@@ -172,14 +195,15 @@ def check(row, t, by_path):
     if interfaces.keys() != expected:
         raise SystemExit(f"incomplete comparisons in {label}")
     if path in SCHEMES:
-        check_schemes(path, data)
+        check_schemes(path, r, reference["upstream"]["printedValues"])
+    mode = "recovered" if "recovered" in data else "adapted"
     for dep in expected - {path}:
-        if interfaces[dep] != by_path[dep][t]["adapted"]["checkedSchemes"][dep]:
+        if interfaces[dep] != by_path[dep][t][mode]["checkedSchemes"][dep]:
             raise SystemExit(f"changed installed interface of {dep} in {label}")
-    if path == TYPES:
+    if path == TYPES and t == "isabelle":
         rejection(r["withoutTypes"], TYPES, 1, 1,
                   'no active definition for ["MachineDefTypes", "compare_instruction_instance"]')
-    if path == INSTRUCTION:
+    if path == INSTRUCTION and t == "isabelle":
         rejection(r["withoutSearch"], INSTRUCTION, 426, 2, "cannot infer recursive list signature")
     module = owner(path)
     for x in exports:

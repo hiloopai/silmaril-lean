@@ -23,6 +23,16 @@ variable {B : Silmaril.Inst.Institution.{U, V, 0, 0, 1}} {c : Comorphism Core.in
   {e : Extension w z} {pre : Extension w u} {p : Primitives u} {enabled : u.rules.isSome}
   {post : Extension (u.install p) z} (cut : Cut e pre ((Extension.install u p enabled).comp post))
 
+include cover in
+/-- Validate a declaration referring to existing symbols, even when it
+adds no primitives. Test exactly the preceding models that survive the suffix. -/
+theorem EquationCompiler.site_iff {rest : Extension u z} (h : Cut e pre rest)
+    (R : Interpretation u.frag → Prop) :
+    (∀ X : B.Mod (c.sig z.frag), E.Solves e X →
+      permitted P e C ((c.mod _ X).reduct (includeImports e)) → R ((c.mod _ X).reduct rest.hom)) ↔
+      ∀ M ∈ (reachable P rest (follow P pre C)).admitted, R M :=
+  Proofs.site_iff E cover P C h R
+
 include cover cut in
 /-- A supply condition holds throughout the target room exactly when
 it holds at each prefix model and fresh table that can finish the link. -/

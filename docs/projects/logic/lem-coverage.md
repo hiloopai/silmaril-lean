@@ -41,7 +41,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | The numbered correspondence covers names, paths, lengths and types. Extend it to arbitrary patterns. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. [Lexical projection](#public-names-across-different-elaborations) derives ordered exports and privacy before code generation. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
-| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See file reconstruction below. Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
+| Resolved → typed term (§§7.1, 7.3, 7.5) | [`Resolved`][resolved] fixes locals and globals before inference. [`Lowers`][lowers] relates a source node to explicit `Core.Linked` syntax. [`hasType_iff_infer`, `Term.recover_erase`][core] give exact recovery between extrinsic `HasType` and intrinsic `Term`. | Erasure recovers the linked term. It cannot recover spelling, grouping, sugar or inactive declarations. See [whole-source typing](#typing-every-selected-source-site). Full manual coverage, elaboration completeness and preservation of an independent whole-language evaluation relation remain open. |
 
 [Standard.linkSources][stddefs] retains the parse equation, inputs and
 typed file chain. `Standard.linkFiles` starts with supplied ASTs. Scheduling uses
@@ -203,6 +203,75 @@ active source nodes. See [production coverage](lem-surface.md#language-coverage)
   declaration obligations. A surface type or per-selection value does
   not establish a common implementation across incompatible targets.
   Retaining an inactive declaration does not assign it a value.
+
+### Typing every selected source site
+
+Use [`Reconstruction.Whole.Thms`][whole] with a fixed candidate, target,
+registry and [profile][whole-def]. `fileTyped_iff` and `batchTyped_iff`
+characterize existence of intrinsic source trees by two checks. The
+original candidate must type. Each scheduled job must also have a
+declarative source derivation in its preceding world. The latter check
+does not ask whether inference succeeds or whether a target model exists.
+
+* `FileTree.erase_eq` rebuilds the original located declaration blocks
+  with the file name and text. `ChainTree.get` projects a file by index
+  in dependency order, including its imports and both worlds.
+  `BatchTree.input_permutation` accounts for the input order.
+* `ChainTree.jobs_eq` and `operands_eq` give list equalities with the
+  actual jobs and the [independent traversal of the selected AST][whole-syntax].
+  They preserve multiplicity and order. `FileTree.position` ties a job
+  index to its exact declaration, checked rule and matching tree.
+  Ordinary definitions use `bindingRhs`, including the original parameters
+  and annotations. A schema uses `Closes` on the written claim and
+  types the displayed matrix in its own context.
+* [`Alignment`][whole-match] additionally checks the emitted term,
+  every form condition and the installation law on the chosen trees.
+  `build_ready_iff` says exactly when a checked build admits these
+  witnesses. [`Reader.covers`][whole-read] is a sufficient executable
+  test. It calls existing term readers and an installation callback.
+  Declining leaves existence open. `BatchTree.matches_append` composes
+  certificates over the same profile and exact intermediate exports and world.
+* [`goals_eq`][whole-meaning] projects precisely the linker's ordered
+  obligations. `GoalTree.holds_iff` identifies satisfaction with the
+  chosen source denotation at **all** type and local assignments if the
+  lexical reduct interprets data, lists and the admitted forms correctly.
+  `GoalTree.targets` specializes to the two induced rooms with pinned
+  imports. [Admission by equations](lem-standard.md) and validation of
+  varying primitive interpretations remain separate.
+
+[The two-file example][whole-ex] checks both Standard selections. One
+nested datatype installs a fresh primitive batch, two ordinary definitions
+are used, and the two claims have respectively zero and one type and
+local parameters. The declaration tree retains an inactive OCaml binding.
+The [tests][whole-tests] prove that omitting the installation contract
+makes the same batch untypable, even though the type group has no RHS.
+
+| Installation | Evidence required in addition to the linker's authorization |
+| --- | --- |
+| [Datatype groups][whole-dt] | The supplied reader inverts the allocation and constructor publication outside `Num` and `Machine_word`. Its laws follow constructors through every continuation in the designated runtime. |
+| Plain adapter, inline, transform, recursive group, instance | One family per written body, including every clause and method. Supply the binder scopes, dictionaries, grouping, instance domains and implementation laws. [Nominal row trees](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Written/Source.lean) need a rule relating the full match or trailing parameters to those rows. |
+| Inductive relations | Each rule's premise followed by all head arguments. Supply the signature, scope, [positive premise trees](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tree/Thms.lean) and relation semantics. |
+| Directives, signatures, classes and other installations | Replacement bodies and special-format operands need trees. Even zero-operand jobs need a header/publication contract and a law for the actual transition. An external token or unavailable value gains no implementation by being retained. |
+
+Each installation operand has a nonempty family of contexts.
+`Family.sized` covers all assignments satisfying the supplied predicate.
+The contract must justify that predicate and the contexts from the
+declaration. A supplied form must account for its own children and
+meaning. Arbitrary profiles need not do so. Inactive **declarations**
+have no job. A selected instance still includes all its written method
+bodies, even if some require type-only evidence. Absent layout derivations and
+jobs without a typing derivation admit no certificate for that candidate. No general
+translation of all adapters or proof of checker completeness follows.
+
+[whole]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Thms.lean
+[whole-def]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Defs.lean
+[whole-syntax]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Syntax.lean
+[whole-match]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Matching.lean
+[whole-read]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean
+[whole-meaning]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean
+[whole-dt]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Datatypes.lean
+[whole-ex]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Examples.lean
+[whole-tests]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Tests.lean
 
 ### Scheduling and reordering files
 
@@ -448,6 +517,12 @@ shape typing implies the reader's grouping judgment. A rigid operand
 determines at most one restored choice. A tuple factory must match the
 written arity. Equal **typed terms** can still require different keys,
 and ungrouped source typing admits conflicting conditionals.
+The [scoped definition reader](lem-classes.md#reading-a-saved-definition-with-scoped-keys)
+checks the tree of the actual translation against these constraints,
+including ordered class operands under a let or a lambda. Its test
+recovers opposite factory choices at the same carrier and rejects a
+forged key on an unused initializer. It returns a certificate of
+source typing, lowering and denotation when successful.
 Completeness of key inference, shape rules for other extension forms
 and general agreement with pinned search remain open.
 
@@ -482,17 +557,43 @@ the symbol's implementation at all type assignments. `CodeOK.claim`
 covers the renamed term. [`hidden_nameRules`][isolate] excludes
 unrelated files even on continuation.
 
-For a covered compiled match, [`compiled_iff`][match-names] recovers
-the check on the scrutinee and every abstracted row given equal binder
-counts. `all_rows` gives the rule at each typed pattern binder, including
-unused ones, when lexical and typed names agree in scope order. The
-scrutinee must belong to the binder-free fragment of `scrutinee?`.
-[`Resolver.occurrence_names` and `Aligned.names_iff`][occurrences]
-reduce name agreement to comparing the two lexical traversals of the
-original patterns. The resolver accounts for local shadowing and constructor
-arity. `Aligned.allowed` uses that comparison and `Safe` for the scope-
-transported term. Agreement with a separate namespace classifier still
-needs checking where a bare name might denote a constructor.
+A bare name can denote either a variable or a constructor. For
+`type box = | Box of t`, the argument of `Box Box` is a binder named
+`Box`. The [file pass][sites] uses the canonical constructor declaration
+and the incoming locals. Only an unshadowed nullary constructor can
+suppress a bare binder. `Safe.global_iff` distinguishes a constant
+from a local and `Safe.typed_iff` exposes the expression inside a type
+ascription. A pattern annotation is checked against the input type by
+the pattern resolver. Neither kind of annotation exempts variables
+from the rule.
+
+For compiled matches and local pattern bindings,
+[`compiled_iff`][match-names] recovers the checks on the scrutinee and
+all abstracted rows given equal binder counts. `input_rows` and
+`parameter_rows` recover the allowed names at their actual types,
+including when a multi-argument lambda or `function` shifts the row
+bodies past the unnamed packed input. They require equal lexical
+and typed names in scope order. Neither reachability nor the choice
+of completion matters. The scrutinee must belong to the binder-free
+fragment of `scrutinee?`.
+
+[`Pattern.Source.Form.named_of_safe`][typed-names] applies to all four
+direct forms. It requires `Safe` on the emitted term and the executable
+lexical comparison `Form.agrees`. For a mixed source reader, wrap the
+pattern proposer with [`Pattern.Source.withNames rs`][reader-names].
+It checks the actual typed scopes and retains strict coverage, without
+a namespace agreement hypothesis. `Arms.named_iff` covers every typed
+occurrence, even in unreachable arms. `Arms.named_bindings` gives the
+name, static type and unique value of each new slot on the first hit.
+[An imported example][typed-name-tests] changes only the rule to refute
+admission of the same checked function. This condition concerns new
+pattern binders. It imposes no laws on unrelated extension forms.
+
+There is a deliberate stricter case. With the restriction above, the
+pin accepts `val f : t -> bool let f (_ as y) = true`. Its check visits
+`P_var` and expression `Var`. Using `y` in the body fails. Here every
+alias introduces a checked slot even when unused. Run the pin on the
+consumer as an output root to exercise its spelling check.
 
 The [pinned pass][name-pass] traverses [typed alternatives][name-walk]
 before target filtering. [`file_inactive`][binders] locates excluded
@@ -516,7 +617,7 @@ give the same result.
 | Manual | Established result | Next obligation |
 | --- | --- | --- |
 | §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles a successfully generalized rank-one implicit tree. [`Classes.resolve_iff`][class] uses a fixed ordered instance table and non-exhausted search. [`Numeric.Solver.sound`][size] proves entailment of a checked length constraint. [`AtUse.denotes` and `Applies.denotes`][mixed] justify dictionary insertion at checked numeric calls. | Extend [class-qualified numeric calls](lem-numeric.md#class-constraints-on-symbolic-families) to nested varying sizes and defaults with prerequisites. Prove instance preservation under the intended imports or account for overrides. Local lets have monomorphic binders. |
-| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
+| §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the checks to more installer-owned bodies and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
 | §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. [`admitWith_iff`][finite-matrix] characterizes strict admission for finite observation matrices. [`RowMatrix.reduction` and `Aligned.first_binds`][occurrences] recover the original body and every binder at its unique input occurrence. A hit is independent of the miss value. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend the [finite tests](lem-patterns.md#automatic-coverage) to refutable vector segments and other views lacking routes. Justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
@@ -572,7 +673,10 @@ combinations of arguments or equivalence with the pinned checker.
   covers both child positions, lookup, index, kind and store clauses.
   The [mapped premise extension](lem-indreln.md#mapped-premises-in-ocaml-light)
   proves exactness for finite evidence, including the recursive facts
-  omitted by the pin's witness layout. The nominal checker uses full
+  omitted by the pin's witness layout. [Typed callback trees](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Syntax/Thms.lean)
+  preserve row order and multiplicity. Under the earlier runtime laws,
+  finite source derivations characterize named predicates and checker
+  ranges in the designated model. The nominal checker uses full
   quantification for those facts. With checked binder proposals and
   nominal recursion the full replay links all 310 original clauses on
   both selections and compares all 264 lowered value schemes plus the
@@ -742,6 +846,9 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 
 [occurrences]: ../../../Silmaril/Logic/Lem/Pattern/Occurrence/Thms.lean
 [finite-matrix]: ../../../Silmaril/Logic/Lem/Pattern/Coverage/Finite/Thms.lean
+[typed-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Thms.lean
+[reader-names]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Defs.lean
+[typed-name-tests]: ../../../Silmaril/Logic/Lem/Pattern/Source/Names/Tests.lean
 [match-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Matches.lean
 [inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
 [name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250

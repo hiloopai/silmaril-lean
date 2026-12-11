@@ -1,31 +1,23 @@
 # Isabelle/Pure and axiom extensions
 
-This development models a fragment of Pure over Silmaril's HOL term language.
-Each choice of object axioms gives an institution and a sound deduction system.
-Adding axioms restricts models. The four-schema Isabelle/HOL presentation
-admits a translation of the existing HOL Light sequent institution.
-The [native extension](isabelle-hol.md) adds extensionality, Boolean
-cases, definite description and Hilbert choice. Its inclusion induces
-an isomorphism of institutions over the same standard models.
+Here **Isabelle/X** means a fragment of Pure over [HOL terms](../logic-hol.md),
+with a family X of object axioms. It has an institution describing truth
+and a sound deduction system describing proofs. Adding axioms restricts
+models and lets old proofs use the larger theory.
 
-To vary the object logic, see [Isabelle/X dialects](isabelle-dialects.md).
-That construction makes the family part of a signature or a model,
-recovers these fixed-family rooms and relates proof to model consequence.
+* To write a judgment, use [quotations](isabelle-quotations.md).
+* To change X, see [axiom inclusion](#two-ways-to-extend-a-logic),
+  [proof translations](derivation-translations.md) and [varying dialects](isabelle-dialects.md).
+* For HOL, see the [sequent embedding](#the-isabellehol-fragment),
+  [object operations](isabelle-hol.md) and [Lem lowering](lem-isabelle.md).
+  For other choices of X, see the [object logic catalogue](isabelle-logics.md).
 
 Import [`Silmaril.Logic.Isabelle.Institution.Thms`](../../../Silmaril/Logic/Isabelle/Institution/Thms.lean).
 Names below are relative to `Silmaril.Logic.Isabelle`, except for the generic
 [`Institution.AxiomFamily`](../../../Silmaril/Logic/Institution/AxiomFamily/Thms.lean)
 in `Silmaril.Logic`.
 
-The [shallow Isabelle/HOL API and Lem translation](lem-isabelle.md) use
-these rooms to interpret checked expressions, definition equations and
-universally closed assertions. That guide distinguishes proof transfer in a
-single room from consequence across coherent families of specializations.
-
 ## Two levels of proposition
-
-The [quotation guide](isabelle-quotations.md) shows how to write these
-judgments in Lean and obtain either checked syntax or its shallow meaning.
 
 [`Pure.Formula`](../../../Silmaril/Logic/Isabelle/Pure/Defs.lean) represents
 syntax of type `prop`. `Pure.Sentence S` requires a well-formed formula with
@@ -97,10 +89,28 @@ lifts under both meta-binders and object lambdas.
 
 `Pure.Derives.sound` requires a derivation, a model validating every member
 of `E` at all valuations, and truth of `H` at the valuation of the conclusion.
-`logic_sound A` packages soundness for global premises in the restricted
-rooms, in every model universe. `inclusion h` also preserves derivations.
-Arbitrary added axioms can have no models. Soundness alone gives no consistency
-or conservativity guarantee for them.
+`logic_sound A` gives semantic entailment from global derivability in
+every model universe. An extension can have no models. Soundness alone
+establishes neither consistency nor conservativity.
+
+### How the functors agree
+
+For a declared inclusion `A ≤ B`,
+[`Derivation.liftedFamily`](../../../Silmaril/Logic/Isabelle/Derivation/Translation/Thms.lean)
+acts on proof trees and models. Its projections are exactly `proofFamily`
+and `Isabelle.family`, including on composites.
+[`deductiveFamily`](../../../Silmaril/Logic/Isabelle/Derivation/Institution/Thms.lean)
+also extends `family`. It allows each axiom of A to be proved in B without
+premises. Soundness justifies the reduct. For a syntax-changing proof
+translation, `Presented.Hom` additionally requires an agreeing comorphism.
+
+In [`Dialect.inst`](isabelle-dialects.md), a signature includes the
+chosen axioms. Fixing them recovers `rooms A`. In `Dialect.modelInst`
+the model chooses a label B and satisfies its axioms. Requiring `A ≤ B`
+recovers ordinary consequence for A (`assuming_iff`). Omitting the
+requirement recovers base Pure. The proof system `Dialect.pi` records
+derivability, which can be [strictly weaker](isabelle-dialects.md#where-the-distinctions-matter)
+than semantic consequence.
 
 ## The Isabelle/HOL fragment
 
@@ -119,10 +129,23 @@ Universal closure applies to the entire chain, keeping the local hypotheses
 at the same valuation as the conclusion. The reduct forgets the judgment.
 Every source model expands (`HOL.modelExpansive`), so `HOL.entails_iff`
 preserves and reflects **semantic** consequence of sequents.
-`HOL.derivable_sound` transfers HOL Light kernel soundness to semantic
-consequence in the target. The [sequent comparison](isabelle-logics.md#hol-sequents)
-identifies the native institution with the image of this translation in
-the extended HOL presentation. Neither result translates HOL Light proof trees.
+`HOL.derivable_sound` yields target entailment from a kernel derivation.
+
+The [additional HOL rules](isabelle-hol.md#what-the-theory-presents)
+hold in the very same expanded models. Thus `HOL.Native.inclusion_isIso`
+compares two presentations on **all modeled Pure sentences**.
+[`Logics.HOL.fragmentIso`](isabelle-logics.md#hol-sequents) identifies
+the HOL sequent institution with **only the sequent image** in the
+enlarged presentation. [`Dialect.HOL.labelledIso`](isabelle-dialects.md#recover-the-hol-sequent-institution)
+uses that image and the exact HOL label. Merely requiring the HOL axioms
+still gives sequent consequence equivalence by `Dialect.hol_iff`.
+None of these comparisons reconstructs HOL Light proof trees in Pure.
+
+[Lem](lem-isabelle.md#two-ways-to-close-the-same-assertion) uses this
+sequent map in each component of a coherent family. Its direct compiler
+binds the locals in Pure. The two closures agree in validity.
+The [whole-development consequence theorem](../logic-hol.md#what-transfers-from-lem)
+keeps the common interpretation across components.
 
 ## Checked examples
 

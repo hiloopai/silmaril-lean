@@ -44,7 +44,7 @@ theorem Safe_lambda {p rest body a t' x ty} (spell : simple p = some (x, ty))
     Allowed rs a x.val ∧ Safe rs ns (x.val :: ls) (Γ.push a) (curry rest body).val t' := by
   obtain ⟨_, sites, ok⟩ := h
   cases sites with
-  | lam eq _ sub =>
+  | lam eq sub =>
     cases Option.some.inj (spell.symm.trans eq)
     exact ⟨ok _ (.head _), _, sub, fun site mem => ok site (.tail _ mem)⟩
 
