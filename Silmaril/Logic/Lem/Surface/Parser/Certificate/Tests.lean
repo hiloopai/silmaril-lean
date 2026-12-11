@@ -1,6 +1,6 @@
 module
 import Silmaril.Logic.Lem.Surface.Parser.Certificate.Thms
-meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Defs
+meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Thms
 meta import Lean
 
 /-! # Untrusted traces and mutations of the located candidate -/
@@ -18,7 +18,8 @@ private def steps :=
 -- at a time, two modules deep, without sending the candidate to the parser.
 private def mutations : Bool := Id.run do
   let some w := decode steps | return false
-  let some f := parse "nested.lem" nested w | return false
+  let .ok selected := parseCertified "nested.lem" nested | return false
+  let f := selected.val
   let [⟨s,.moduleDef a [⟨t,.moduleDef b [⟨u,.classDef true c p [m]⟩]⟩]⟩] := f.decls | return false
   let .arrow x y := m.ty.val | return false
   let candidate (i : Bool) (method : Method) : File :=
@@ -71,6 +72,7 @@ private def reduceFirst :=
   [0,0,260,0,0,268,0,1,20,19,291,0,286,301,335,0,263,0,1,20,19,62,77,79,195,0,0,48,103,
    115,122,129,133,139,145,149,155,167,171,175,180,206,311,323,371,373,375,0,376]
 
+#guard (parseCertified "" conflict).toOption.isNone
 #guard derives conflict reduceFirst
 #guard (parseFileNamed "" conflict).toOption.isNone
 #guard ((decode reduceFirst).bind (parse "" conflict)).isNone
@@ -80,7 +82,10 @@ run_elab do
       ``reconstruct_iff, ``check_iff, ``check_exists_iff, ``check_decls_iff, ``parse_iff,
       ``parse_exists_iff, ``parse_unique, ``Builds.append, ``extent_eq, ``name_builds,
       ``path_builds, ``type_builds, ``length_builds, ``ty_certificate, ``Item.moduleDef,
-      ``Item.ofModule, ``Item.spec, ``file_builds, ``parse_of_items, ``module_fragment_iff] do
+      ``parseFileNamed_selected_iff, ``parseCertified, ``parseCertified_erase, ``parse_certificate_iff,
+      ``parseFileNamed_builds, ``selected_iff, ``no_unit_token,
+      ``scheme_builds, ``typeDef_builds, ``targets_builds, ``pattern_builds, ``expr_builds,
+      ``field_builds, ``Item.ofProgram, ``program_builds, ``Item.ofModule, ``Item.spec, ``file_builds, ``parse_of_items, ``module_fragment_iff] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on unapproved axiom {ax}"

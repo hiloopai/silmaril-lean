@@ -4,10 +4,10 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Enumeration.Comparison
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms
 meta import Lean.Util.CollectAxioms
@@ -18,7 +18,9 @@ open Silmaril.Logic.Lem Elaboration Library.Collections
 
 open Client.Schemas.Maps in
 run_elab do
-  for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle] do
+  for name in [``Client.Schemas.Maps.check, ``Certificate.atOrigin, ``Certificate.hol4, ``Certificate.isabelle,
+      ``Client.Schemas.Finite.decide?, ``Client.Schemas.Finite.Choice.prove?, ``Client.Schemas.Finite.Cases.decide?,
+      ``Client.Schemas.Finite.Laws.prove?, ``Client.Schemas.Finite.quantified_toList] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {name}"
@@ -189,11 +191,71 @@ private def mapLaws {ss t} (d : Standard.Linked t ss) (linked : link t ss = .ok 
       throw (IO.userError s!"unexpected sentence or result for {q.key}")
     IO.println s!"  {if c.result then "proved" else "refuted"} {q.key}"
 
+private inductive Mutation where
+  | conversion (k : Key)
+  | predicate (k : Key) (expected : Option Bool)
+
+open Client.Schemas in
+private def patternLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types) : IO Unit := do
+  let read := Finite.Cases.decide? b imports part h (List.range 6)
+  for i in List.range 11 do
+    let key := ["Set", s!"set_patterns_{i}"]
+    let some ⟨q,v,iff⟩ := read 16 key | throw (IO.userError s!"unrecognized {key}")
+    if yes : v then certify b (some ⟨q, iff.mpr yes⟩)
+    else throw (IO.userError s!"false claim {key}")
+  unless (read 0 ["Set","set_patterns_9"]).isNone do
+    throw (IO.userError "exhausted search assigned a truth value")
+
+private def changedPatterns (ss : Sources) (t : Surface.Target) : IO Unit := do
+  for (i, old, new) in [(6, "{3;3;3}", "{3;3;4}"), (8, ": set nat), false", ": set nat), true"),
+      (9, "singleton (x + 3)", "singleton (x + 2)")] do
+    let bad := ss.map fun (f, x) => (f, if f == "set.lem" then x.replace old new else x)
+    unless bad != ss do throw (IO.userError s!"missing mutation at {old}")
+    let result := link t bad
+    let .ok d := result | requireOK (result.map fun _ => ())
+    let h := d.development.files.extension.types_eq.symm ▸ d.prepared.carriers
+    let read := Client.Schemas.Finite.Cases.decide? d.development (Client.Schemas.standard d) (.refl _) h (List.range 6) 16
+    unless (read ["Set", s!"set_patterns_{i}"]).map (·.2.val) == some false do
+      throw (IO.userError s!"mutation at {old} was not refuted")
+  IO.println "  refuted three changed pattern assertions"
+
+open Client.Schemas in
+private def finiteLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
+    (extra : Bool) (negative : Option (Key × Option Bool) := none) : IO Unit := do
+  let read := Finite.decide? b imports part h (List.range 11)
+  let choice := Finite.Choice.prove? b imports part
+  let laws := [Finite.Laws.Site.nullSize, .singletonSize, .subsetEq, .subsetDef, .filterEmpty, .filterInsert]
+  let proveLaw := Finite.Laws.prove? b imports part
+  if let some (key, expected) := negative then
+    unless (b.obligation? key).isSome do throw (IO.userError s!"mutation removed {key}")
+    let answer := if key == Finite.Choice.Site.member.key then (choice .member).map (fun _ => true)
+      else if key == Finite.Choice.Site.sing.key then (choice .sing).map (fun _ => true)
+      else if let some site := laws.find? (fun s => s.key == key) then (proveLaw site).map (fun _ => true)
+      else (read key).map (·.2.val)
+    unless answer == expected do throw (IO.userError s!"mutation at {key}: got {answer}, expected {expected}")
+    return
+  for key in ["in_2", "in_3", "nin_1", "nin_2", "nin_3", "nin_4", "isProperSubsetOf_1", "isProperSubsetOf_2",
+      "isProperSubsetOf_3", "null_1", "null_2", "singleton_1", "singleton_2", "singleton_3", "singleton_4",
+      "difference_1", "intersection_1", "any_0", "any_1", "all_0", "all_1", "filter_1", "filter_2"] do
+    let some ⟨q,v,iff⟩ := read ["Set",key] | throw (IO.userError s!"unrecognized {key}")
+    if yes : v then certify b (some ⟨q, iff.mpr yes⟩)
+    else throw (IO.userError s!"false claim {key}")
+  for site in laws do certify b (proveLaw site)
+  for n in [1,2,3,4,5] do
+    certify b (certify? b ["Set", s!"size_{n}"] (Enumeration.sizeRule? b imports part h (List.range 10)))
+  if extra then
+    certify b (choice .member)
+    certify b (choice .sing)
+
 open Client.Schemas in
 private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
     (inputs : Option (Enumeration.Inputs b.world)) (ordinary : Option (Enumeration.Conversion h))
-    (negative : Option Key := none) : IO Unit := do
+    (negative : Option Mutation := none) : IO Unit := do
+  if let some (.predicate k expected) := negative then
+    return ← finiteLaws b part imports h true (some (k, expected))
   let some T := inputs | throw (IO.userError "missing original Basic_classes.ordering")
   unless (Ordered.Lex.check? T).isSome do throw (IO.userError "unrecognized List.lexicographicCompareBy body")
   let some eq := Ordered.Consumer.orderingEq? fs | throw (IO.userError "missing Eq ordering factory")
@@ -206,17 +268,17 @@ private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWi
     Enumeration.sizeRule? b imports part h hints
     else if (key.getLastD "").startsWith "toOrderedList" then Enumeration.orderedRule? b part h hints T u
     else Enumeration.unorderedRule? b imports part h hints)
-  if let some key := negative then
+  if let some (.conversion key) := negative then
     unless (b.obligation? key).isSome && (read key).isNone do
       throw (IO.userError s!"mutation did not invalidate {key}")
     return
   IO.println "  checked lexicographicCompareBy, ordering constructors, setCompareBy, setCompare and toOrderedList"
-  for n in [1,2,3,4,5] do certify b (read ["Set", s!"size_{n}"])
   for n in [0,1,2] do
     certify b (read ["Set_extra", s!"toList_{n}"])
     certify b (read ["Set_extra", s!"toOrderedList_{n}"])
+  finiteLaws b part imports h true
 
-private def checkIsa {ss} (d : Standard.Linked .isabelle ss) (negative : Option Key := none) : IO Unit :=
+private def checkIsa {ss} (d : Standard.Linked .isabelle ss) (negative : Option Mutation := none) : IO Unit :=
   let h := d.development.files.extension.types_eq.symm ▸ d.prepared.carriers
   conversionLaws d.development (.refl _) (Client.Schemas.standard d) h
     (Standard.VerifiedTargets.Emitted.Order.inputs? d) (Client.Schemas.Enumeration.isabelle? d h) negative
@@ -229,6 +291,13 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
       match t, d with
       | .isabelle, linked => checkIsa linked
       | _, _ => throw (IO.userError "expected explicit HOL4 ARB supply")
+    if !slice && root == "Set" then
+      finiteLaws d.development (.refl _) (Client.Schemas.standard d)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) false
+    if slice || root == "Set" || root == "Set_extra" then
+      patternLaws d.development (.refl _) (Client.Schemas.standard d)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
+    if slice then changedPatterns ss t
     if slice then mutations ss t
     checked d.development root slice
     if !slice && root != "Set_helpers" then
@@ -237,7 +306,7 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
 
 /-- Use the empty-list counterexample for this replay only. The link
 does not evaluate the supplied function. -/
-private def checkARB (ss : Sources) (root : String) (slice := false) (negative : Option Key := none) : IO Unit := do
+private def checkARB (ss : Sources) (root : String) (slice := false) (negative : Option Mutation := none) : IO Unit := do
   let fs ← requireOK (parseSources ss)
   let prep := Standard.prepare .hol fs (profile := Tests.Standard.mathematical .hol)
   let .ok p := prep | requireOK (prep.map fun _ => ())
@@ -251,7 +320,9 @@ private def checkARB (ss : Sources) (root : String) (slice := false) (negative :
   let imports := Client.Schemas.ordered p arb b
   let h : Carriers b.world.types := b.files.extension.types_eq.symm ▸ p.carriers
   conversionLaws b part imports h (Ordered.Lex.holInputs? p arb b) (Client.Schemas.Enumeration.hol? b imports h) negative
-  unless slice do setLaws b part imports true
+  unless slice do
+    patternLaws b part imports h
+    setLaws b part imports true
 
 open Client.Schemas.Enumeration in
 private theorem example_tag : List.compareLex natCmp (canonical [6,1,2]) (canonical [1,3]) = .lt := by
@@ -315,7 +386,7 @@ assert first : setCompare {(6:nat);1;2} {1;3} = LT")]
     else throw (IO.userError "missing ordered import")
 
 private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
-  let run := fun (ss : Sources) (negative : Option Key) => do
+  let run := fun (ss : Sources) (negative : Option Mutation) => do
     if t == .hol then checkARB ss "Set_extra" true negative
     else
       let result := link .isabelle ss
@@ -333,8 +404,25 @@ private def conversionSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
   for (file, old, new, key) in edits do
     let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
     unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
-    run changed (some key)
+    run changed (some (.conversion key))
   IO.println s!"  refused {edits.length} well-typed mutations"
+
+  let cases := [
+    ("num.lem", "let (>) = natGreater", "let (>) = natLess", ["Set","any_1"], some false),
+    ("set.lem", "3 NIN (singleton", "2 NIN (singleton", ["Set","singleton_4"], some false),
+    ("set.lem", "intersection {1;2;3}", "difference {1;2;3}", ["Set","intersection_1"], some false),
+    ("set.lem", "notMember e s = not (e IN s)", "notMember e s = (e IN s)", ["Set","nin_1"], none),
+    ("set.lem", "null s = (s = {})", "null s = (s = s)", ["Set_extra","choose_in"], none),
+    ("set.lem", "size (singleton x) = 1", "size (singleton x) = 0", ["Set","null_singleton"], none),
+    ("basic_classes.lem", "let (=) = equiv", "let (=) x y = true", ["Set","isSubsetOf_def"], none),
+    ("set.lem", "e IN s1 --> e IN s2", "e IN s2 --> e IN s1", ["Set","isSubsetOf_def"], none),
+    ("set.lem", "(if (P e) then insert", "(if not (P e) then insert", ["Set","filter_insert"], none),
+    ("set_extra.lem", "choose {x} = x", "choose {x} <> x", ["Set_extra","choose_sing"], none)]
+  for (file, old, new, key, expected) in cases do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed (some (.predicate key expected))
+  IO.println "  refuted three changed predicates and rejected seven changed statements or definitions"
 
 public def main (args : List String) : IO Unit := do
   let [dir, name, backend] := args

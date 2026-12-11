@@ -648,10 +648,70 @@ the ownership premise of the component theorem. The target statements use
 semantic models whose reduct satisfies the linked contract. They certify
 neither external kernel executions nor agreement with an upstream printer.
 
+## Varying the input interpretation
+
+Use [`Standard.Denotation`](../../../Silmaril/Logic/Lem/Standard/Denotation/Thms.lean)
+with `CrossTarget.Spine.standard linked`. Keep the linked program fixed.
+A [development](lem-development.md) admits models via
+`Development.follow P linked.development.files.extension C`. The input
+contract `C` and batch policy `P` may admit several interpretations,
+including different nominal carriers. Admission does not establish claims
+in the input files.
+
+* `installation` locates a scheduled installation in the active sources.
+  `published` classifies **each canonical callable** in its publication
+  as a fresh definition or primitive inside that job. `site_cut` and
+  `Cut.inside` factor both the actual symbol map and the contract, even
+  for a multi-symbol job. Numeric families, aliases, type bindings and
+  printer metadata are outside this classification.
+* `Cut.defined` gives the equation at the defining scope. `stored`
+  derives the final equation for a fresh symbol from its original
+  `bodyAt`. An `inlineAt` replacement can rely on the reference runtime
+  and has no such general guarantee. A body equation by itself says
+  nothing about agreement with the intended source operation.
+* For qualified definitions run `CrossTarget.Scheduled.origin? spine key`
+  and `Origin.check`. A successful `Original` identifies the declaration,
+  scheme, dictionary order, original instance inventory and exact stored
+  syntax. `qualified` fixes one reading before varying the admitted
+  model. It requires the standard data operations. `RHS.Agrees.apply`
+  covers arbitrary type substitutions and dictionary terms in an open
+  caller environment. Direct readings use the independent
+  `Classes.Denotes` evidence semantics. For mixed readings this theorem
+  reaches the typed child in the lexical dictionary slots. Independent
+  semantics for that child's extension forms requires additional laws.
+  Neither the recheck's success on every job nor equality after
+  reselecting instances in a later scope is implicit.
+* `Cut.primitive_iff` takes any independently specified relation between
+  the old interpretation and the fresh table. It holds in every final
+  model exactly when it holds at **every admitted join that can finish
+  the suffix**. A stronger, often simpler installer contract enforces the
+  relation on every admitted join. Separately, `expand` gives simultaneous
+  qualified equations above a given data-preserving input exactly when
+  it belongs to `canExtend`. Stepwise coverage suffices for existence
+  above every admitted input. An empty contract establishes no existence.
+
+For [ranked recursive groups](../../../Silmaril/Logic/Lem/Standard/Denotation/Recursive.lean),
+the checked rank yields a unique solution at each old model.
+`Cut.recursive_iff` characterizes clause validity by recomputation there.
+`recursive_source` requires identification of the selected batch in the
+job and a policy admitting only that solution. Other recursion schemes
+need their own equation and existence laws. The
+[counterexample](../../../Silmaril/Logic/Lem/Standard/Denotation/RecursiveTests.lean)
+changes an imported Boolean function. Keeping the reference table
+admits a model in which the original recursive equations fail.
+
+For a [catalogue wrapper](../../../Silmaril/Logic/Lem/Standard/Denotation/External.lean),
+`external` requires the actual specification job, canonical owner,
+exact template syntax and the library's scalar and primitive basis on
+the incoming reduct. It derives the operation's catalogue meaning for
+all assignments. An opaque foreign batch instead needs its own relation
+for the external operation, including any domain restrictions or choices.
+Printer text supplies no runtime law.
+
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
