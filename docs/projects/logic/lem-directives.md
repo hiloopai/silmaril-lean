@@ -591,7 +591,7 @@ polymorphic `const`.
 [Manual §10](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/refactoring.md)
 describes `lem -lem input.lem`. Treat `input-processed.lem` as a proposed
 source edit. Use the intended module filename for the edited bytes.
-[Two kernel examples](../../../Silmaril/Logic/Lem/Directives/Refactoring/Examples.lean)
+[Three kernel examples](../../../Silmaril/Logic/Lem/Directives/Refactoring/Examples.lean)
 show why upstream type checking and semantic agreement are separate tests.
 
 Import [Refactoring.Thms](../../../Silmaril/Logic/Lem/Directives/Refactoring/Thms.lean).
@@ -621,10 +621,14 @@ Use `b.validate history` for a manual or nonlocal correspondence.
   Otherwise each side unfolds its own definition equations and projects
   the result onto the starting vocabulary. It compares typed syntax there
   after eta expansion and a beta pass. All binders and type arguments count.
+  `compareAt?` normalizes each term at its own type, then uses type
+  equality in the proof. This lets the kernel compare nominal argument
+  vectors that agree pointwise but reduce to different functions.
 * [`Compared.eval`](../../../Silmaril/Logic/Lem/Directives/Refactoring/Meaning.lean)
   gives equal values for every type assignment and local environment in
   two admitted models on common carriers with equal import reducts.
-  The designated runtimes meet these conditions. `Validated.apply` gives
+  The designated runtimes meet these conditions. `Validated.scheme`
+  gives equality of the published schemes. `Validated.apply` gives
   equality of whole exported functions. `Validated.holds`, `.concrete`
   and `.entails` transfer truth and refutation of the corresponding claims
   in the pinned institutions. Open matrices are checked at matching contexts
@@ -658,7 +662,7 @@ module example uses capitalized identifiers as required by Lem.
 | `lem_transform` | The call drops an unused argument. The [library fold](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L209) exchanges the list and accumulator using [the recursive equations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L344) with explicit client and alias signatures. |
 | Partial application | `partial a = first a` passes. With the outer binder named `y`, Lem emits `fun y -> choose y y`. Both texts typecheck but two assertions change truth in opposite directions. `Examples.Capture.captured` refutes validation. A fresh binder restores agreement. |
 | Function or module rename | The function output retains a stale Lem-only rename. Upstream rejects it although both prover selections agree. The module output refers to the new name but still defines the old module. Both linkers reject it. The edited candidates pass. A HOL-only rename leaves the Lem spelling unchanged. |
-| Types | The [library `num` substitution](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L21-L22) and `nat` rename pass. The manual's `SET NAT NAT` needs explicit aliases. With those aliases, kernel replay proves scheme and grouping equality. The value comparison for this case runs only as an executable check. |
+| Types | The [library `num` substitution](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L21-L22) and `nat` rename pass. The manual's `SET NAT NAT` requires explicit types. With `type NAT = nat` and `type SET 'a 'b = set 'a`, the kernel proves agreement of the scheme, grouping and value of `copy`. Changing the first actual argument to `bool` still links. `Examples.SetAlias.incompatible` refutes validation by a difference in the installed schemes. |
 
 ## Consequence
 

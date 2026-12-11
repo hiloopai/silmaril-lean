@@ -37,12 +37,19 @@ Compare the typed expressions over the starting vocabulary. -/
 def Compared (e : Extension w u) (f : Extension w v) (x : Term u.frag Γ a) (y : Term v.frag Γ a) : Prop :=
   ∃ p q, Expanded e x p ∧ Expanded f y q ∧ Linker.beta (Inline.eta p) = Linker.beta (Inline.eta q)
 
-def compare? (e : Extension w u) (f : Extension w v) (x : Term u.frag Γ a) (y : Term v.frag Γ a) :
-    Option (PLift (Compared e f x y)) := do
+/-- Normalize each term at its own type before aligning the results.
+Two nominal types can agree pointwise without reducing to the same
+argument vector. Eliminate their equality only in the proof. -/
+def compareAt? {a' : Ty n} (e : Extension w u) (f : Extension w v) (x : Term u.frag Γ a) (y : Term v.frag Γ a')
+    (h : a' = a) : Option (PLift (Compared e f x (h ▸ y))) := do
   let ⟨p, hp⟩ ← project? e (unfoldTerm e primitivesOnly x)
   let ⟨q, hq⟩ ← project? f (unfoldTerm f primitivesOnly y)
   let ⟨eq⟩ ← Linker.sameSyntaxWith w.symbolEq (Linker.beta (Inline.eta p)).erase (Linker.beta (Inline.eta q)).erase
-  return ⟨p, q, hp, hq, Term.erase_injective eq⟩
+  return ⟨by cases h; exact ⟨p, q, hp, hq, Term.erase_injective eq⟩⟩
+
+def compare? (e : Extension w u) (f : Extension w v) (x : Term u.frag Γ a) (y : Term v.frag Γ a) :
+    Option (PLift (Compared e f x y)) :=
+  compareAt? e f x y rfl
 
 /-- Agreement of the matrices, including their free type and term
 contexts. For closed claims agreement of the two Boolean runs suffices. -/

@@ -4,11 +4,12 @@ public import Silmaril.Logic.Lem.Directives.Refactoring.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Directives.Refactoring.Thms
 
-/-! # Two outputs of Lem's refactoring backend
+/-! # Three outputs of Lem's refactoring backend
 
-The first removes one stale rename from the output. The second retains
-the original emitted lambda. See `tests/lem/refactoring.py` for the
-command, upstream re-check and replay on both prover selections.
+The function example removes a stale rename. The set and partial
+application examples use the emitted bytes unchanged.
+`tests/lem/refactoring.py` runs the command, re-checks the output
+upstream and replays both prover selections.
 -/
 
 @[expose] public section
@@ -42,6 +43,57 @@ theorem validated : b.Validated (renames src.val) :=
   ((b.validate (renames src.val)).toOption.get (by lem_rfl)).down
 
 end Rename
+
+namespace SetAlias
+
+def src := lem_files% ["prelude.lem" => "type NAT = nat\ntype SET 'a 'b = set 'a\n",
+  "example.lem" => "open import Prelude
+declare {lem} rename type nat = NAT
+declare lem target_rep type set 'a = `SET` 'a 'a
+val copy : set nat -> set nat
+let copy x = x
+"]
+
+def dst := lem_files% ["prelude.lem" => "type NAT = nat\ntype SET 'a 'b = set 'a\n",
+  "example.lem" => "open import Prelude
+declare {lem} rename type nat = NAT
+declare lem target_rep type set 'a =`SET` 'a 'a
+val copy : SET NAT NAT -> SET NAT NAT
+let copy x=  x
+"]
+
+def plan := success (Standard.prepare .hol src.val) (by lem_rfl)
+def linked := Relinked.parsed src dst plan (by lem_rfl) (by lem_rfl)
+abbrev b := linked.val
+def names := renames src.val
+
+/-- With the explicit aliases in Prelude, the emitted declaration of
+`copy` preserves its type, source grouping and meaning. -/
+theorem validated : b.Validated names := ((b.validate names).toOption.get (by lem_rfl)).down
+
+def bad := lem_files% ["prelude.lem" => "type NAT = nat\ntype SET 'a 'b = set 'a\n",
+  "example.lem" => "open import Prelude
+declare {lem} rename type nat = NAT
+declare lem target_rep type set 'a =`SET` 'a 'a
+val copy : SET bool NAT -> SET bool NAT
+let copy x=  x
+"]
+def wrong := (Relinked.parsed src bad plan (by lem_rfl) (by lem_rfl)).val
+def key := ["Example", "copy"]
+
+theorem different : (wrong.before.world.lookup key).map Sigma.fst ≠
+    (wrong.after.world.lookup (valueName names key)).map Sigma.fst := by
+  let _ := Library.Adapter.sameScheme
+  exact of_decide_eq_false (by lem_rfl)
+
+/-- Changing the first actual parameter changes the element type.
+Both files still link, but they cannot satisfy the observation contract. -/
+theorem incompatible : ¬ wrong.Validated names :=
+  fun h => different (h.scheme (p := key) (of_decide_eq_true (by lem_rfl)))
+
+example : (wrong.validate names).isOk = false := by lem_rfl
+
+end SetAlias
 
 namespace Capture
 

@@ -57,21 +57,36 @@ structure Values (p q : Key) (s : Scheme) where
   rightShape : Shape.originalScheme (publicNames b.after.exports) right.key s = some shape
   same : left.apply = right.apply
 
+/-- Recover the output symbol at its own scheme body. Only the number
+of type parameters must agree for this lookup. -/
+def outputValue? (q : Key) (n : Nat) : Option (Σ a : Ty n, Shallow.Value b.after q ⟨n, a⟩) := do
+  let k ← ((publicNames b.after.exports).resolve default q).toOption
+  match h : b.after.world.lookup k.val with
+  | none => none
+  | some ⟨⟨m, a⟩, c⟩ =>
+    if eq : m = n then by subst m; exact some ⟨a, k.val, k.property, c, h⟩
+    else none
+
 /-- A successful certificate covers the entire function at every assignment.
 A shared chain is optional. Expansion works across renamings. -/
 def value? (p q : Key) (s : Scheme) (shared : Option b.Common := none) : Option (b.Values p q s) := do
   let x ← Shallow.value? b.before p s
-  let y ← Shallow.value? b.after q s
-  match l : Shape.originalScheme (publicNames b.before.exports) x.key s with
-  | none => none
-  | some shape =>
-    if r : Shape.originalScheme (publicNames b.after.exports) y.key s = some shape then
-      if let some u := shared then
-        if let some eq := u.property.value? x y then return ⟨x, y, shape, l, r, eq_of_heq eq.down⟩
-      let ⟨ok⟩ ← compare? (Γ := Fin.elim0) b.before.files.extension b.after.files.extension
-        (Indreln.Binders.global (n := s.arity) x.symbol) (Indreln.Binders.global y.symbol)
-      return ⟨x, y, shape, l, r, ok.symbols⟩
-    else none
+  let ⟨c, y⟩ ← b.outputValue? q s.arity
+  if h : c = s.body then
+    let z : Shallow.Value b.after q ⟨s.arity, s.body⟩ :=
+      ⟨y.key, y.resolves, h ▸ y.symbol, by subst c; exact y.found⟩
+    match l : Shape.originalScheme (publicNames b.before.exports) x.key s with
+    | none => none
+    | some shape =>
+      if r : Shape.originalScheme (publicNames b.after.exports) y.key s = some shape then
+        if let some u := shared then
+          if let some eq := u.property.value? x z then
+            return ⟨x, z, shape, l, r, eq_of_heq eq.down⟩
+        let ⟨ok⟩ ← compareAt? (Γ := Fin.elim0) b.before.files.extension b.after.files.extension
+          (Indreln.Binders.global (n := s.arity) x.symbol) (Indreln.Binders.global y.symbol) h
+        return ⟨x, z, shape, l, r, by unfold z; subst c; exact ok.symbols⟩
+      else none
+  else none
 
 /-- Evidence for the actual sentences, including their kind and contexts. -/
 structure Claims (p q : Key) where

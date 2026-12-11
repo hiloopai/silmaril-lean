@@ -12,6 +12,13 @@ open Elaboration Shallow Lem.Development
 variable {t : Surface.Target} {ss ps : Sources} {b : Relinked t ss ps}
   {names : Linker.Output.History} {p : Key}
 
+/-- A different scheme at a published value refutes validation. -/
+theorem Validated.scheme (h : b.Validated names) (hp : p ∈ values b.before) :
+    (b.before.world.lookup p).map Sigma.fst = (b.after.world.lookup (valueName names p)).map Sigma.fst := by
+  obtain ⟨a, c, l, r⟩ := h.meanings p hp
+  simpa only [l, r] using (congrArg (Option.map Sigma.fst) c.left.found).trans
+    (congrArg (Option.map Sigma.fst) c.right.found).symm
+
 /-- Compare arbitrary projections of corresponding published values.
 The conclusion is extensional in all type and term arguments. -/
 theorem Validated.apply (h : b.Validated names) {s : Core.Scheme} (hp : p ∈ values b.before)

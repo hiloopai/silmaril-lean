@@ -78,7 +78,6 @@ def proof(case, target, src, dst, imports):
 import Silmaril.Logic.Lem.Directives.Refactoring.Examples
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Directives.Refactoring.Thms
-meta import Silmaril.Logic.Lem.Directives.Refactoring.Thms
 open Silmaril.Logic.Lem Elaboration Shallow Directives.Refactoring
 set_option maxRecDepth 131072
 set_option maxHeartbeats 8000000
@@ -97,8 +96,9 @@ def linked := Relinked.parsed src dst plan (by lem_rfl) (by lem_rfl)
 abbrev b := linked.val
 def names := renames src.val
 """
-    if case in ("functions_fixed", "capture"):
-        fixture = "Rename" if case == "functions_fixed" else "Capture"
+    fixtures = {"functions_fixed": "Rename", "sets": "SetAlias", "capture": "Capture"}
+    if case in fixtures:
+        fixture = fixtures[case]
         header += f"""
 def texts {{s : Sources}} (_ : Parsed s) := s
 example : texts src = texts Directives.Refactoring.Examples.{fixture}.src := rfl
@@ -118,20 +118,6 @@ theorem refuted : ¬ b.Validated names := by
   rw [show names = [] by lem_rfl]
   exact fun h => Bool.noConfusion (flipped.1.symm.trans
     ((h.concrete x y (c := p.claim) (d := q.claim) (by lem_rfl) (by lem_rfl)).trans flipped.2))
-"""
-    if case == "sets":
-        return "scheme proved, value executable", header + """
-def k := ["Example", "copy"]
-def scheme (w : World) := (w.lookup k).map Sigma.fst
-def s := (scheme b.before.world).get (by lem_rfl)
-theorem sameScheme : scheme b.after.world = some s := by
-  let _ := Library.Adapter.sameScheme
-  exact of_decide_eq_true (by lem_rfl)
-def grouping (ns : Namespace) := Shape.originalScheme ns k s
-example : (grouping (publicNames b.before.exports)).isSome = true := by lem_rfl
-example : grouping (publicNames b.before.exports) = grouping (publicNames b.after.exports) :=
-  of_decide_eq_true (by lem_rfl)
-#guard (b.validate names).isOk
 """
     return "validated", header + """
 theorem validated : b.Validated names := ((b.validate names).toOption.get (by lem_rfl)).down

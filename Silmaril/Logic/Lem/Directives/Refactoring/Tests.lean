@@ -60,7 +60,8 @@ private def chain : Bool := Id.run do
 run_elab do
   for decl in [``Compared.eval, ``Compared.run, ``Corresponds.holds, ``Relinked.parsed,
       ``check, ``Relinked.Validated.apply, ``Relinked.Validated.entails, ``Relinked.Validated.concrete,
-      ``Examples.Rename.validated, ``Examples.Capture.captured] do
+      ``Relinked.Validated.scheme, ``Examples.Rename.validated, ``Examples.Capture.captured,
+      ``Examples.SetAlias.validated, ``Examples.SetAlias.incompatible] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{decl} depends on {ax}"
