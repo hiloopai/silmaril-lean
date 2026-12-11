@@ -14,10 +14,11 @@ inductive Issue where
   | check (table : String) (ordinal : Nat)
   | missing (index : String) (ordinal : Nat)
   | duplicate (index : String) (ordinal : Nat)
+  | primaryOrder (table : String) (ordinal : Nat)
   deriving DecidableEq, Repr
 
 def Issue.shared : Issue → Bool
-  | .missing .. | .duplicate .. => false
+  | .missing .. | .duplicate .. | .primaryOrder .. => false
   | _ => true
 
 def project : Profile → List Issue → List Issue
@@ -101,6 +102,7 @@ def Issue.message : Issue → String
   | .check t _ => s!"CHECK constraint failed in {t}"
   | .missing idx n => s!"row {n} missing from index {idx}"
   | .duplicate idx _ => s!"non-unique entry in index {idx}"
+  | .primaryOrder t _ => s!"row not in PRIMARY KEY order for {t}"
 
 def Issue.btree : Issue → Bool
   | .ownership _ => true
