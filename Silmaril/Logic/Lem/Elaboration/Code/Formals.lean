@@ -176,6 +176,9 @@ def inferFormals (fuel : Nat) (w : World) (ns : Namespace) (e : Surface.Expr)
   let ps := annotationParams e.val
   let spine := formals e.val
   if h : ts ≠ [] ∧ (spine.1 ≠ [] ∨ partialResult e.val) then
+    -- Keep the original arity and coverage diagnostics for fully
+    -- written compound patterns, which already have a checking path.
+    unless spine.1.all (fun p => (simple p).isSome) || ts.any partialType do throw original
     let some (domains, slots) := (spine.1.reverse.mapM (formalDomain (n := ps.length) fuel)) {} | throw original
     let ls := slots.names.reverse
     let (body, ret) := resultType spine.2
