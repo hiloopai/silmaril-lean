@@ -176,6 +176,16 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
   let patterns := Pattern.Linker.hooksWith inc (views owner)
     (fun w hr hd => some (Datatype.Adapter.Runtime.maker (w := w) (P := p.groups) ⟨t, r, hr, hd, hd.symm ▸ data⟩))
   let guided := { patterns with
+    expressionGroup := fun w hr hd ns ps go ls Γ δ e hint group =>
+      -- The patterned-lambda checker commits to the whole binder list.
+      -- An earlier, unannotated parameter may need a field in the body.
+      let inferred := do
+        guard hint.isNone
+        let .lambda args _ := e.val | none
+        guard (args.any fun a => (simple a).isNone)
+        let ty ← Sugar.Adapter.fieldArrow w ns ps ls Γ e p.sugar.records?
+        return go ls Γ δ e (some ty) group
+      inferred <|> patterns.expressionGroup w hr hd ns ps go ls Γ δ e hint group
     propose := fun w hr hd ns e =>
       patterns.propose w hr hd ns e <|> (do
         guard (LocalMatch.candidate (Annotation.formals e.val).2)
