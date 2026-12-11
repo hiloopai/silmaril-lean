@@ -1,4 +1,4 @@
-# Pure replay for one clustered primary tree
+# Pure VACUUM for one clustered primary tree
 
 [Vacuum.Clustered.replay](Defs.lean) checks supplied bytes for a fixed
 in-place NONE → INCREMENTAL request without resize. It refuses INTO.
@@ -51,25 +51,57 @@ declared row at that position. Replay.lookup preserves signed tuple
 lookups. reject_records rules out even an independently clean change
 to the record stream. These results depend on the shared readers and
 decoder. They imply no physical layout parity or general SQLite
-behavior. The module generates no image and authorizes no writes.
+behavior.
+
+## Candidate generation
+
+[Vacuum.Clustered.prepare](Prepare.lean) takes source bytes, reader
+limits and INTO intent. It checks the same source profile before
+allocation. The caller owes the same request and snapshot premises
+as for replay. No CLI path calls this function.
+
+[framePlan](../Rebuild.lean) uses the existing detached rebuild's
+index encoder on the ordered primary records. Root ordinal 2 maps to
+page 3, leaving page 2 for the pointer map. The catalog root is
+rewritten to the assigned page. [populateMaps](../WholePlan/Maps.lean)
+derives immediate parents from the provisional image. After advancing
+the counter the builder calls the unchanged replay on the final bytes.
+
+Candidate.verified and Candidate.generated link those bytes to the
+source and the three construction steps. Candidate.replayed records
+the successful call, so Candidate.checked carries all the preservation
+and physical evidence above. There is no guarantee of success for
+every verified input. In particular, packing can reduce the height
+below three. Neither API authorizes writes.
 
 ## Reproduce
 
 The [test](../../../../../tests/formats/sqlite-vacuum/clustered.py) pins
-SQLite 3.54.1 and three SHA-256 hashes. Run from the repository root.
+SQLite 3.54.1 and four SHA-256 hashes. Run from the repository root.
 
 ```sh
 tmp=$(mktemp -d)
 src=corpus/sqlite/upstream/sqlite-amalgamation-3540100
 gcc -O0 -DSQLITE_THREADSAFE=1 -I "$src" "$src/shell.c" "$src/sqlite3.c" -ldl -lm -lpthread -o "$tmp/sqlite3"
-lake build --wfail +Silmaril.Formats.Sqlite.Vacuum.Clustered.Thms
+lake build --wfail +Silmaril.Formats.Sqlite.Vacuum.Clustered.Thms +Silmaril.Formats.Sqlite.Vacuum.Clustered.Prepare
 python3 -I tests/formats/sqlite-vacuum/clustered.py "$tmp/sqlite3"
 ```
 
-The stock transition retains all 480 rows, including signed limits
-and NULL tails. Interior counts change from 24 to 22 and the four free
-pages disappear. These counts are fixture observations. The test
-compares the declared projection to ordered SELECT results.
+The test runs the Lean builder before creating the stock VACUUM
+output. Both retain all 480 records, including signed limits and
+NULL tails, and pass SQLite's full check and ordered typed SELECT
+comparison. The following counts are specific to this fixture.
+
+| Image | Pages | Free pages | Interior records |
+| --- | ---: | ---: | ---: |
+| Source | 33 | 4 | 24 |
+| Lean | 29 | 0 | 23 |
+| SQLite | 28 | 0 | 22 |
+
+Changing the parent of Lean leaf 4 from page 28 to root 3 fails both
+replay and SQLite's full check. Deleting the 240 positive-a rows in a
+copy of the source leaves three levels. The packed tree has two, so
+prepare returns an output profile error.
 
 A one-byte edit of interior row 378 changes v from 4473 to 4472.
 Stock and clustered full checks still pass. Replay refuses preservation.
