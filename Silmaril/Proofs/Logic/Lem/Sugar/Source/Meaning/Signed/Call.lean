@@ -10,6 +10,16 @@ variable {t : Surface.Target} {p : Lem.Standard.Prepared t} {r : Rules}
     {inc : Component p.rules r p.types} {jobs : List Job} {file : String}
     {w : World} {ns : Namespace} {ps : List String}
 
+theorem keys_heq {h : Header jobs file ns ps} {q : Site ps} (u : Focus w h q) :
+    HEq u.keys u.scope.keys := by
+  obtain ⟨ls, Γ, e, a⟩ := q
+  obtain ⟨⟨xs, Δ, keys⟩, path, names, carriers⟩ := u
+  change xs = ls at names
+  subst xs
+  have eq : Δ = Γ := List.ofFn_injective carriers
+  subst Δ
+  exact heq_of_eq (Shape.Locals.forward_self (ls := ls) (δ := keys))
+
 theorem licensed : Licensed w ns (X := Form p inc jobs file w ns ps) code ready := by
   intro q n qs tag cs _ children
   cases tag with

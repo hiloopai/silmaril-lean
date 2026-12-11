@@ -73,7 +73,8 @@ private def seek (fuel : Nat) : Nat → (s : Scope ps) → (key : Option (Ty ps.
   | k+1, s, key, active, e, path => do
     let go := seek fuel k
     if hit : active = true ∧ key = none ∧ s.names = q.locals ∧ e = q.node ∧ List.ofFn s.ctx = List.ofFn q.ctx then
-      return ⟨s, by simpa only [hit.1, hit.2.1, hit.2.2.2.1] using path, hit.2.2.1, hit.2.2.2.2⟩
+      have ⟨reached, consumed, names, node, carriers⟩ := hit
+      return ⟨s, by simpa only [reached, consumed, node] using path, names, carriers⟩
     let plain := fun _ : Unit => (operands e).attach.findSome? fun u =>
       go s none active u.val (.operand path u.property)
     match hk : key, ha : active, he : e with
@@ -82,7 +83,8 @@ private def seek (fuel : Nat) : Nat → (s : Scope ps) → (key : Option (Ty ps.
         let ⟨(x, t), hx⟩ ← (domainIn ns fuel ps p (some (TupleShape.lower a))).toOption
         let ⟨ann⟩ ← annotation? ns ps fuel a ((simple p).bind Prod.snd)
         if same : t = TupleShape.lower a then
-          go (s.push x a valid) (some b) false (curry qs body).val (.formal valid (by rwa [hk, ha, he] at path) (same ▸ hx) ann)
+          go (s.push x a valid) (some b) false (curry qs body).val
+            (.formal valid (by rwa [hk, ha, he] at path) (same ▸ hx) ann)
         else none
       else none
     | _, _, .letIn b body => plain () <|> do

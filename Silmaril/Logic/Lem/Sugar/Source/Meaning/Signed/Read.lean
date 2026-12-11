@@ -63,7 +63,7 @@ def reader {C : Whole.Contract} {L : Whole.Contract.Law C}
     let ordinary : Proposer w (emit p inc jobs file w ns ps) (meets p inc jobs file w ns ps) :=
       fun q u => ((base.sum opt) q u).map Proposal.left
     fun ls Γ e {a} u => Read.read w ns _ _ ordinary.step fuel ls Γ e u <|> do
-      if !ls.isEmpty then none else
+      let [] := ls | none
       let some h := header? jobs file ns ps e a | none
       let ext := proposer p inc jobs file w ns ps hr hd hooks h.val fuel
       let both : Read.Step w ns _ _ := fun go xs Δ v {_} t =>
