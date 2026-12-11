@@ -319,6 +319,11 @@ in the source. The absolute value of the exponent decreases.
 the checked equation at a fixed interpretation of the imports.
 `Recursion.Signed.targets_iff` compares the corresponding HOL4 and
 Isabelle equations under that interpretation.
+The [signed kernel examples](../../../Silmaril/Logic/Lem/Recursion/Signed/Examples.lean)
+identify both selected exports with the solutions above. Their
+preludes use explicit aliases for the arithmetic and comparison methods
+and allow every HOL4 rational inverse of zero. The full replay below
+checks the original instances together in the standard interpretation.
 
 ## Printer sites and absent operations
 
