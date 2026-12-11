@@ -2,6 +2,7 @@
 
 import argparse
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -137,6 +138,23 @@ end
                     "-d", dest.parent / "Word_Lib", "-D", dest], check=True)
 
 
+def compiled_matcher(repo, tmp):
+    """Compile the matcher without linking interpreter-only mathematical supplies."""
+    def query(names):
+        return subprocess.check_output(["lake", "-q", "--wfail", "query", "--json", *names], cwd=repo)
+
+    root = "Silmaril.Logic.Lem.Library.Word.Agreement.Selected.Thms"
+    modules = [*json.loads(query([f"+{root}:transImports"])), root]
+    paths = query([f"+{name}:o.export" for name in modules]).splitlines()
+    if len(paths) != len(modules):
+        raise SystemExit("incomplete word checker build")
+    rsp = tmp / "objects.rsp"
+    rsp.write_text("\n".join(json.dumps(json.loads(p), ensure_ascii=False) for p in paths))
+    lib = tmp / "words.so"
+    subprocess.run(["lake", "env", "leanc", "-shared", "-o", lib, f"@{rsp}"], cwd=repo, check=True)
+    return f"--load-dynlib={lib}"
+
+
 def lean(src, tmp, mode):
     """Install checked mathematical supplies for the link-only parts of the replay."""
     repo = HERE.parents[3]
@@ -146,6 +164,11 @@ def lean(src, tmp, mode):
     if mode != "lean":
         check_bundle([src / "library" / (n + ".lem") for n in MODULES], SOURCES)
         supplies.append(library.parent / "standard" / "Logical.lean")
+    dll = []
+    if mode == "lean-selected":
+        subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Catalog.Thms",
+                        "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms"], cwd=repo, check=True)
+        dll.append(compiled_matcher(repo, tmp))
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
     env = dict(os.environ, LEAN_PATH=search)
     for supply in supplies:
@@ -153,18 +176,20 @@ def lean(src, tmp, mode):
         out.parent.mkdir(parents=True)
         subprocess.run([*run, "-o", out, supply], cwd=repo, env=env, check=True)
     entry = library / ("Word.lean" if mode == "lean" else "words/Machine.lean")
+    if mode == "lean-selected":
+        entry = library / "words/Selected.lean"
     flags = ["--word"] if mode == "lean-roots" else []
-    subprocess.run([*run, "--run", entry, src, *flags], cwd=repo, env=env, check=True)
+    subprocess.run([*run, *dll, "--run", entry, src, *flags], cwd=repo, env=env, check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
-    parser.add_argument("target", choices=[*GENERATED, "lean", "lean-machine", "lean-roots"])
+    parser.add_argument("target", choices=[*GENERATED, "lean", "lean-machine", "lean-roots", "lean-selected"])
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        if args.target in ("lean", "lean-machine", "lean-roots"):
+        if args.target in ("lean", "lean-machine", "lean-roots", "lean-selected"):
             lean(args.lem.resolve(), Path(tmp), args.target)
             return
         dest = Path(tmp) / args.target

@@ -27,14 +27,18 @@ REQUIRED = {
     "standard": EXECUTABLE,
     "mathematical": EXECUTABLE | {
         "basic_classes", "either", "function", "function_extra", "list", "maybe", "maybe_extra",
-        "num", "num_extra", "set_helpers", "show", "sorting", "string", "tuple",
+        "map", "map_extra", "num", "num_extra", "pervasives", "relation", "set", "set_helpers",
+        "show", "sorting", "string", "tuple", "word",
     },
 }
+BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
+CLIENTS = {BITWISE, "tests/backends/indreln2.lem", "tests/backends/types.lem",
+           "tests/ident_backend/identifiers.lem"}
 
 
-def selection(src, work, jobs):
+def selection(src, work, jobs, *, libraries=False):
     """Keep all genuine library/example inputs, including compiler rejections."""
-    groups = {"library", "examples", "tests", "manual", "context"}
+    groups = {"library"} if libraries else {"library", "examples", "tests", "manual", "context"}
     sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
     pairs = [(p, t) for p in sources for t in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
@@ -174,7 +178,9 @@ def check_library(row, target):
         return
     for mode, names in REQUIRED.items():
         outcome = row[target][mode]
-        if Path(path).stem in names and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
+        required = Path(path).stem in names or (
+            mode == "mathematical" and target == "isabelle" and path == "library/set_extra.lem")
+        if required and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
             raise SystemExit(f"lost {mode} link of {path} on {target}: {status(outcome)}")
     result = row[target]["mathematical"]
     if path in OPEN_LEMMAS:
@@ -235,17 +241,78 @@ def check_primitives(path, data, printed, catalog):
         raise SystemExit(f"incomplete scalar catalogue for {path}")
     data["scalarBindings"] = bindings
     for mode in POLICIES:
-        result = data[mode]
-        if result["phase"] != "ok":
-            continue
-        sites = [s for s in result["installations"] if s["file"] == path]
-        scope = [Path(path).stem.capitalize()]
-        for name, signature in bindings.items():
-            values = [(s["line"], s["scope"], s["foreign"]) for s in sites for k in s["values"] if k == name]
-            printers = [(s["scope"], s["foreign"], s["values"]) for s in sites
-                        if s["line"] == signature["representation"]]
-            if values != [(signature["val"], scope, False)] or printers != [(scope, True, [])]:
-                raise SystemExit(f"missing or conflated scalar declaration and printer for {path} {name} ({mode})")
+        if data[mode]["phase"] == "ok":
+            check_bindings(path, data[mode], bindings, mode)
+
+
+def check_bindings(path, result, bindings, mode):
+    sites = [s for s in result["installations"] if s["file"] == path]
+    stem = Path(path).stem
+    scope = [stem[0].upper() + stem[1:]]
+    for name, signature in bindings.items():
+        values = [(s["line"], s["scope"], s["foreign"]) for s in sites for k in s["values"] if k == name]
+        printers = [(s["scope"], s["foreign"], s["values"]) for s in sites
+                    if s["line"] == signature["representation"]]
+        if values != [(signature["val"], scope, False)] or printers != [(scope, True, [])]:
+            raise SystemExit(f"missing or conflated declaration and printer for {path} {name} ({mode})")
+
+
+def check_extra_sites(row, target, by_path):
+    data = row[target]
+    result = data["supplied"]
+    sites = result["installations"]
+    if "unfoldr" in data["supplies"]:
+        # The checked implementation is at the recursive body following the val.
+        values = [(s["line"], s["scope"], s["foreign"]) for s in sites if s["file"] == "library/list_extra.lem"
+                  for name in s["values"] if name == "unfoldr"]
+        if values != [(162, ["List_extra"], False)]:
+            raise SystemExit(f"missing guarded unfoldr in {row['path']} on {target}")
+    if "orderedARB" in data["supplies"]:
+        check_bindings("library/set_extra.lem", result, {"toOrderedListBy": {"val": 106, "representation": 108}},
+                       "supplied")
+    if "widths" in data["supplies"]:
+        path = "library/machine_word.lem"
+        widths = [(s["line"], s["name"][0]) for s in by_path[path][target]["inventory"]
+                  if s["kind"] == "opaque" and s["name"][0].startswith("ty")]
+        actual = [(s["line"], name) for s in sites if s["file"] == path and s["scope"] == ["Machine_word"]
+                  and not s["foreign"] for name in s["types"] if name.startswith("ty")]
+        if len(widths) != 312 or actual != widths:
+            raise SystemExit(f"missing declared widths in {row['path']} on {target}")
+
+
+def check_configured(row, target):
+    """Protect all 29 positive library links and the first four original clients."""
+    path, data = row["path"], row[target]
+    result = data.get("supplied", data["mathematical"])
+    if path == "library/transform.lem":
+        # The OCaml compiler and both selections reject the original unbound alias.
+        if (data["upstream"]["phase"] != "type" or "find_non_pure" not in data["upstream"]["message"]
+                or result["phase"] != "link" or result["file"] != path or result["line"] != 213
+                or "find_non_pure" not in result["message"]):
+            raise SystemExit(f"changed rejection of original Transform on {target}")
+    elif row["group"] == "library" or path in CLIENTS:
+        if data["upstream"]["phase"] != "checked" or result["phase"] != "ok" or result["rootJobs"] == 0:
+            raise SystemExit(f"lost configured link of {path} on {target}: {status(result)}")
+
+
+def check_bitwise(result, target, inventory):
+    specs = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "valWithoutBody"}
+    printers = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "termRep"}
+    sites = [s for s in result["installations"] if s["file"] == BITWISE]
+    if set(specs) != {"land", "lor", "lxor", "lnot", "lsl", "lsr", "asr"}:
+        raise SystemExit("incomplete bitwise specifications")
+    unavailable = [(s["line"], s["scope"], s["unavailable"]["name"], s["unavailable"]["type"])
+                   for s in sites if s["unavailable"]]
+    if target == "hol":
+        expected = [(line, ["BitwiseCompatibility"], k, " -> ".join(["Num.int32"] * (2 if k == "lnot" else 3)))
+                    for k, line in specs.items()]
+        if printers or unavailable != expected or any(s["values"] or s["foreign"] for s in sites):
+            raise SystemExit("expected seven type-only HOL4 bitwise operations")
+    else:
+        if unavailable or printers.keys() != specs.keys():
+            raise SystemExit("incomplete Isabelle bitwise operations")
+        bindings = {k: {"val": line, "representation": printers[k]} for k, line in specs.items()}
+        check_bindings(BITWISE, result, bindings, target)
 
 
 def check_success(row, t, mode, by_path):
@@ -255,6 +322,13 @@ def check_success(row, t, mode, by_path):
             or any(by_path[p]["ast"] is None for p in row["closure"])):
         raise SystemExit(f"incomplete named link in {path} on {t}")
     check_jobs(row, t, mode, by_path, observe=False)
+    for dep in row["closure"][1:]:
+        if dep in ("library/num.lem", "library/string.lem"):
+            check_bindings(dep, result, by_path[dep][t]["scalarBindings"], mode)
+    if BITWISE in row["closure"]:
+        check_bitwise(result, t, by_path[BITWISE][t]["inventory"])
+    if mode == "supplied":
+        check_extra_sites(row, t, by_path)
     if "library/list.lem" in row["closure"]:
         check_list_claims(result, f"{path} on {t} with {mode}")
     # Verify the span-based count independently via the qualified definition
@@ -269,7 +343,23 @@ def check_success(row, t, mode, by_path):
         raise SystemExit(f"inconsistent root job count for {path} on {t}")
 
 
-def summarize(rows, baseline):
+def check_supplies(row, target, enabled):
+    """Reserve the extra run for named dependencies with an explicit additional interpretation."""
+    needed = []
+    if enabled:
+        if "library/list_extra.lem" in row["closure"]:
+            needed.append("unfoldr")
+        if "library/machine_word.lem" in row["closure"]:
+            needed.append("widths")
+        if target == "hol" and "library/set_extra.lem" in row["closure"]:
+            needed.append("orderedARB")
+    data = row[target]
+    if data.get("supplies", []) != needed or ("supplied" in data) != bool(needed):
+        raise SystemExit(f"wrong additional interpretations for {row['path']} on {target}")
+    return needed
+
+
+def summarize(rows, baseline, *, supplements=False):
     totals, blocked = defaultdict(Counter), defaultdict(list)
     by_path = {r["path"]: r for r in rows}
     previous = {r["path"]: r for r in baseline["roots"]} if baseline else {}
@@ -302,10 +392,20 @@ def summarize(rows, baseline):
             counts["emitted"] += ref.get("emitted", False)
             check_library(row, t)
             check_manual_import(row, t)
-            for mode, before in POLICIES.items():
+            modes = dict(POLICIES)
+            if check_supplies(row, t, supplements):
+                modes["supplied"] = None
+                counts["supplied-attempts"] += 1
+                control = data["mathematical"]["phase"] == "ok"
+                extra = data["supplied"]["phase"] == "ok"
+                counts["supplied-gained-over-mathematical"] += extra and not control
+                counts["supplied-lost-vs-mathematical"] += control and not extra
+            if supplements:
+                check_configured(row, t)
+            for mode, before in modes.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
-                if old:
+                if old and before:
                     prev = status(old[t][before])
                     data.setdefault("baseline", {})[before] = prev
                     counts[mode + "-gained"] += ok and prev["phase"] != "ok"
@@ -326,19 +426,44 @@ def summarize(rows, baseline):
     return dict(totals), blockers
 
 
-def checkpoint(work, remote, jobs, baseline):
+def compiled_standard(work):
+    """Build one temporary shared library, excluding the interpreter-only test supplies."""
+    names = set()
+    for suffix in ("Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"):
+        root = "Silmaril.Logic.Lem." + suffix
+        names.add(root)
+        names.update(json.loads(run("lake", "-q", "query", "--json", f"+{root}:transImports")))
+    objects = run("lake", "-q", "--wfail", "query", "--json",
+                  *(f"+{name}:o.export" for name in sorted(names))).splitlines()
+    if len(objects) != len(names):
+        raise SystemExit("incomplete Standard object build")
+    # A response file also works with long checkout paths and spaces.
+    rsp = work / "objects.rsp"
+    rsp.write_text("\n".join(json.dumps(json.loads(p), ensure_ascii=False) for p in objects), encoding="utf-8")
+    dll = work / "standard.so"
+    run("lake", "env", "leanc", "-shared", "-o", dll, f"@{rsp}")
+    return [f"--load-dynlib={dll}"]
+
+
+def checkpoint(work, remote, jobs, baseline, *, libraries=False, supplements=False, native=False):
     rev = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     if baseline and (baseline["schema"] != 3 or baseline["lem"] != REV or baseline["manual"] != MANUAL_SHA):
         raise SystemExit("incompatible coverage baseline")
     src = checkout(work, remote)
     run("make", "bin/lem", cwd=src)
-    roots, refs, omitted = selection(src, work, jobs)
+    roots, refs, omitted = selection(src, work, jobs, libraries=libraries)
+    if supplements and not libraries and not CLIENTS <= roots.keys():
+        raise SystemExit(f"missing positive clients: {sorted(CLIENTS - roots.keys())}")
+    if libraries and baseline:
+        baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] == "library"])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
+    compiled = compiled_standard(work) if native else compiled_libraries()
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                 *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
-                 src, *roots, env=driver_environment(work))
+                 *compiled, "--run", HERE / "Coverage.lean",
+                 "--supplements" if supplements else "--checkpoint", src, *roots,
+                 env=driver_environment(work, coverage=True))
     (owners, catalog), *rows = map(json.loads, output.splitlines())
     if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
         raise SystemExit("the protected module names differ from the pinned library")
@@ -352,11 +477,12 @@ def checkpoint(work, remote, jobs, baseline):
             row[t]["upstream"], printed = refs[path, t]
             if path in ("library/num.lem", "library/string.lem"):
                 check_primitives(path, row[t], printed, catalog)
-    summary, blockers = summarize(rows, baseline)
+    summary, blockers = summarize(rows, baseline, supplements=supplements)
     if rev != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril changed during the replay")
     return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
+                librariesOnly=libraries, supplements=supplements, nativeStandard=native,
                 summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
 
 
@@ -366,11 +492,17 @@ if __name__ == "__main__":
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
+    parser.add_argument("--supplements", action="store_true",
+                        help="also try guarded unfoldr, declared word widths and an explicit HOL4 ARB where needed")
+    parser.add_argument("--native", action="store_true",
+                        help="build and load the entire Standard checker as a shared library (Linux)")
     args = parser.parse_args()
     remote = str(args.repository.resolve()) if args.repository else URL
     base = json.loads(args.baseline.read_bytes()) if args.baseline else None
     with tempfile.TemporaryDirectory() as tmp:
-        ledger = checkpoint(Path(tmp), remote, args.jobs, base)
+        ledger = checkpoint(Path(tmp), remote, args.jobs, base,
+                            libraries=args.libraries, supplements=args.supplements, native=args.native)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))

@@ -36,15 +36,16 @@ private theorem selected {t} (p : Setup t) (on : p.prepared.predicates?.isSome)
       some ((Adapter.logicalInstall (included p) hr (hd.symm ▸ p.prepared.realizer) s d pub).map
         Elaboration.Installation.checked) := by
   obtain ⟨Q, hq⟩ := Option.isSome_iff_exists.mp on
-  unfold Setup.hooks Standard.Prepared.adapter
+  rw [p.onRelations w hr hd s d pub go ts rs rules node]
+  unfold Standard.Prepared.adapter
   rw [hq, Adapter.withPredicates_some]
   have h := dispatch p.prepared p.incl (included p) w hr hd s pub d go ts rs rules node
   cases prev : p.prior? with
   | none =>
-    simp only [Setup.usingAdapter, prev] at alt ⊢
+    simp only [Setup.usingAdapter, withPrior, prev] at alt ⊢
     exact h alt
   | some first =>
-    simp only [Setup.usingAdapter, prev, Elaboration.Hooks.runInstallKeys_orElse, decline] at alt ⊢
+    simp only [Setup.usingAdapter, withPrior, prev, Elaboration.Hooks.runInstallKeys_orElse, decline] at alt ⊢
     rw [alt.1, left, h alt.2]
 
 theorem full {t} (p : Standard.Prepared t) (h : p.predicates?.isSome) : p.hooks = p.logicalHooks := by

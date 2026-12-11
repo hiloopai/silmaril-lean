@@ -28,7 +28,7 @@ theorem value {D : TypeModel} (hu : (world d.hol).types = D) (hv : (world d.isa)
     (size : d.hol.prepared.size = d.isa.prepared.size)
     (s) (x : (fragment d).Const s) (δ : TyEnv s.arity) :
     (world d.hol).runtimeAt hu s x.hol δ = (world d.isa).runtimeAt hv s x.isa δ :=
-  Proofs.value d hu hv size s x δ
+  Proofs.value d.hol d.isa hu hv size s x δ
 
 theorem size_eq {full? profile} (ok : linkSources ss manual full? profile = .ok d)
     (words : (profile .hol).words? = (profile .isabelle).words? := by rfl) :
@@ -47,6 +47,16 @@ theorem reduct_of_values {D : TypeModel} {keys : Key → Prop}
       (Development.runtime (world d.isa)).reduct toIsa := by
   rw [runtime _ hu, runtime _ hv]
   exact congrArg (Interpretation.mk D) (funext fun s => funext fun x => funext (eq s x))
+
+/-- Comparing only the installed symbols does not require the joint audit
+of source alternatives excluded by both targets. -/
+theorem reductOf (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle ss)
+    (types : (world hol).types = (world isa).types) (size : hol.prepared.size = isa.prepared.size) :
+    (Development.runtime (world hol)).reduct (toHOL : Hom (dependencies _ _ (keysOf hol isa)) _) =
+      (Development.runtime (world isa)).reduct toIsa := by
+  rw [runtime _ (rfl : (world hol).types = _), runtime _ types.symm]
+  exact congrArg (Interpretation.mk _) (funext fun s => funext fun x =>
+    funext (Proofs.value hol isa rfl types.symm size s x))
 
 /-- The two interpretations become equal on the common primitive fragment. -/
 theorem reduct {full? profile} (ok : linkSources ss manual full? profile = .ok d)

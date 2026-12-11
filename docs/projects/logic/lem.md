@@ -230,7 +230,7 @@ substitute dependencies.
   Metadata counts as a job.
 - For Num and String, `scalarBindings` records each primitive's
   signature and both source locations after comparison with the
-  pinned compiler. A successful root must publish the value exactly
+  pinned compiler. A successful link containing that file must publish the value exactly
   once at its specification. The selected printer site must be
   foreign and publish no value. On a blocked root only the
   signature and lexical sites have been compared.
@@ -240,7 +240,7 @@ substitute dependencies.
   `mathematicalSources_eq` proves equality to the named link with
   `Standard.mathematical` for all inputs, using the
   [shared checking profile](../../../tests/lem/standard/Logical.lean).
-  The replay uses the compiled datatype and file checkers and the
+  By default the replay uses the compiled datatype and file checkers and the
   interpreter for the remaining code. Neither profile runs claims here.
 - The comparison checks root and module sets, byte hashes, dependency
   closures and reference decisions. Each target retains its old status.
@@ -248,9 +248,105 @@ substitute dependencies.
   target, policy, location and message. A failure in an import can
   conceal later blockers.
 
+### Optional interpretations
+
+```sh
+python3 -B tests/lem/checkpoint.py --native --supplements --out /tmp/supplied.json
+jq -r '.roots[] | select(.hol.supplied) |
+  [.path, (.hol.supplies|join(" ")), .hol.mathematical.phase,
+   .hol.supplied.phase, .hol.supplied.file, .hol.supplied.line] | @tsv' /tmp/supplied.json
+```
+
+Add `--libraries` to check just the 30 library roots. On Linux,
+`--native` asks Lake to compile the Standard checker and its transitive
+imports, then loads them as one temporary shared library. The driver and
+its mathematical supplies still use the interpreter. The ordinary build
+compiles just the datatype and file checkers. The reported links are
+observations of Lean code. Neither mode runs a native prover.
+
+`--supplements` keeps both normal results. For each closure containing
+one of the modules below, it records the applicable `supplies` and
+makes one additional `supplied` attempt with **all** of them. The
+summary compares these attempts with the mathematical results at the
+**same revision**. The historical `--baseline` comparison still
+applies only to the two normal profiles. An absent `supplied` field
+means there was no additional attempt.
+
+| Dependency | Supply | Interpretation |
+| --- | --- | --- |
+| [List_extra](../../../Silmaril/Logic/Lem/Library/Lists/Unfoldr/Defs.lean) | `unfoldr` | A finite trace implies that the returned list equals the trace output. The chosen value outside the termination domain is `[]`. |
+| [Machine_word](../../../Silmaril/Logic/Lem/Library/Word/Configuration/Thms.lean) | `widths` | `Configuration.release` provides all 312 declared widths. `lookup_iff` identifies the admitted names and sizes. |
+| [Set_extra](../../../Silmaril/Logic/Lem/Library/Collections/Ordered/Thms.lean) on HOL4 | `orderedARB` | Interpret `ARB` at the entire ordered-list function type by the constant empty list. This choice does **not** satisfy the expected enumeration behavior on nonempty sets. |
+
+The [driver](../../../tests/lem/Coverage.lean) uses `Standard.prepare`,
+composes the existing declaration adapters on the same carriers and calls
+`Elaboration.linkSourcesWith` on the original named sources.
+`supplied_eq` identifies the report for every target and batch with
+the one using the mathematical definitions. The checker requires
+the recursive publication at the original body, the ordered-list
+specification and separate printer, and the width declarations at
+the sites in the source inventory. Successful importers must also
+retain all the Num and String primitive publications.
+
+The checked declaration of `unfoldr` requires the original arms,
+a realized Maybe layout, the pending signature and the checked cons
+operation. It gives no unconditional recursion equation. For
+`toOrderedListBy`, agreement at every operand requires the target's
+arbitrary function to agree with the chosen function at that type.
+A job under a union of rules does not by itself prove which rule
+licensed it. See [library contracts](#library-contracts) for the
+inversion hypotheses. Even when both selections link,
+[excluded source bodies](lem-cross-target.md) can prevent a joint link.
+
+### Results with applicable supplies
+
+On the [clean 92-root revision](https://github.com/hiloopai/silmaril-lean/commit/3af0e0835d38089232f9e0fe8a4a1dcadd994a0c)
+based on [this checker](https://github.com/hiloopai/silmaril-lean/commit/b231163ebcd7874ad98355cb381aa7b3c96adeed),
+all 7,058 declarations and both selections matched the preceding
+checkpoint. Pairs show HOL4 / Isabelle. The last two columns take
+the supplied result where applicable and the ordinary mathematical
+result elsewhere. The executable profile still linked three libraries.
+
+| Roots | Files | Mathematical links | Additional attempts | Additional links | With applicable supplies | With root jobs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Library | 30 | 23 / 24 | 7 / 6 | 6 / 5 | 29 / 29 | 29 / 29 |
+| Examples | 12 | 0 / 0 | 10 / 10 | 1 / 1 | 1 / 1 | 1 / 1 |
+| Positive tests | 16 | 0 / 0 | 13 / 13 | 3 / 3 | 3 / 3 | 3 / 3 |
+| Manual | 26 | 11 / 13 | 1 / 1 | 1 / 1 | 12 / 14 | 6 / 6 |
+| Combined displays | 8 | 5 / 6 | 0 / 0 | 0 / 0 | 5 / 6 | 5 / 4 |
+
+Compared with [#10744](#measured-baseline), these mathematical models
+gained 15 / 16 library links. With the applicable supplies the gain
+was 21 each. No links were lost. The replay requires all 29 libraries
+accepted by the pinned compiler to link under these interpretations.
+Both selections and the compiler reject
+[Transform's unbound alias](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213).
+The [repaired migration trial](https://github.com/hiloopai/silmaril-lean/pull/11061)
+is separate.
+
+- The [PPC bitwise module](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem)
+  has seven type-only HOL4 specifications. Isabelle publishes all seven
+  values and retains their printers. The checkpoint checks this
+  distinction in each successful import. The three linked tests are
+  `backends/indreln2`, `backends/types` and `ident_backend/identifiers`.
+- Nine examples stopped at [`set_option_map`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37-L39).
+  This unsigned set comprehension uses a guard and a partial `Just`
+  match. Two HOL4 and nine Isabelle inputs in this group passed
+  reference typechecking. A [43-root replay](https://github.com/hiloopai/silmaril-lean/commit/8b77072a974688691a722627c7e52ff6545728bd)
+  reproduced every record for the libraries, ten PPC examples and
+  three linked tests. It included [the checker for later recursive
+  declarations](https://github.com/hiloopai/silmaril-lean/pull/11089)
+  and preceded [comprehension inference](https://github.com/hiloopai/silmaril-lean/pull/11107).
+- Displays 11 and 12 now import Pervasives and Pervasives_extra with
+  zero root jobs. The 4 / 6 inactive standalone displays also have
+  zero jobs. Combining display 11 with 8, 18, 22 or 46–47 yields
+  root jobs on both targets. Combining it with 19 adds a job on
+  HOL4 only. Isabelle selects just an import in the combinations
+  with 19 and 23. The reference rejects the combination with 23.
+
 ### Results on complete files
 
-The [clean replay](https://github.com/hiloopai/silmaril-lean/commit/2f0cfec1ef23a14f938a454f7bdfb659be76235a)
+The earlier [clean replay](https://github.com/hiloopai/silmaril-lean/commit/2f0cfec1ef23a14f938a454f7bdfb659be76235a)
 used the [checker on main](https://github.com/hiloopai/silmaril-lean/commit/3cc1b6bd77e9c638a30058df6c8feb6f051c5b10).
 All 92 roots had matching syntax trees. Of 7,058 top-level declarations,
 5,550 / 5,496 were active. The pairs show HOL4 / Isabelle.
@@ -266,8 +362,9 @@ All 92 roots had matching syntax trees. Of 7,058 top-level declarations,
 No links were lost against the [baseline](#measured-baseline).
 The mathematical profile gained Either, Function_extra, List, Num,
 Num_extra, Set_helpers, Show, Sorting and String on both targets.
-The replay now requires root jobs for each of the 17 mathematical
-and three executable library successes. It allows new links.
+The [later replay](#results-with-applicable-supplies) requires these
+links, additional mathematical successes and the first four original
+clients with the applicable supplies.
 Both profiles linked 4 / 6 wholly inactive manual displays, including
 2 / 4 rejected by the reference.
 

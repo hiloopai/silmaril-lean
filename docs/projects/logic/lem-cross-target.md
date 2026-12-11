@@ -89,6 +89,23 @@ Standard can still differ in what they accept.
 
 ### When both selections link but comparison fails
 
+For a combined adapter, construct a [`Spine.ofCombined`][spine]
+from the preparation, the embedding of Standard into the combined
+policy, the actual hooks and the returned `SourceDevelopmentWith`.
+Use `Spine.standard` for an ordinary Standard result. The two
+inputs must index the same original sources. Each component reads its
+own typed log. `Spine.target_eq` identifies the selected target.
+
+`Spine.checkSelections` is the common check of declarations,
+qualifications, implementations and scopes. Its return type includes
+these requirements. `Spine.checkSelections_ok` gives the converse
+when its supplied coverage procedure succeeds. The selection checks
+alone leave excluded ordinary bodies open. `Spine.checkFinal`
+separately rechecks a named installation at both final instance
+tables, with the same denotation guarantee as the Standard API.
+
+[spine]: ../../../Silmaril/Logic/Lem/CrossTarget/Spine.lean
+
 Call `inspectCoverage h i manual` on the two original Standard results.
 In place of stopping at the first excluded ordinary body that cannot
 be rechecked, it collects every such declaration in source order.

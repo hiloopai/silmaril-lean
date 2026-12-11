@@ -8,7 +8,7 @@ namespace Silmaril.Logic.Lem.CrossTarget
 run_elab do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in [
-      ``runs, ``linkSources_iff, ``compare_iff, ``compare_manual, ``checkAvailability_iff,
+      ``Spine.checkSelections_ok, ``runs, ``linkSources_iff, ``compare_iff, ``compare_manual, ``checkAvailability_iff,
       ``inspectCoverage, ``inspectCoverage_iff, ``coverage_gap, ``inspection_strict, ``linkSources_inspected,
       ``prepared_same, ``linked_prepared_same, ``linked_types_eq,
       ``datatypePlan_eq, ``Linked.preparation, ``Linked.types_eq, ``Linked.typesEq?,

@@ -212,7 +212,7 @@ def check_jobs(row, target, mode, by_path, *, observe=True):
     """Count every job and recover the selected claims, including their kinds when recorded."""
     result = row[target][mode]
     label = f"{row['path']} on {target} with {mode}"
-    if mode in ("standard", "logical", "mathematical") and not result["separated"]:
+    if mode in ("standard", "logical", "mathematical", "supplied") and not result["separated"]:
         raise SystemExit(f"runtime value at an unavailable key in {label}")
     expected = [(name, s["kind"], s["scope"] + s["name"]) for name in row["closure"]
                 for s in by_path[name][target]["inventory"] if s["kind"] in ("assert", "lemma", "theorem")]
@@ -309,12 +309,17 @@ def compiled_libraries():
     return ["--load-dynlib=" + json.loads(path) for path in paths]
 
 
-def driver_environment(work):
+def driver_environment(work, *, coverage=False):
     """Build the shared, proof-carrying interpreter supplies outside the checkout."""
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Catalog.Thms")
     search = os.pathsep.join(filter(None, [str(work), os.getenv("LEAN_PATH")]))
     env = dict(os.environ, LEAN_PATH=search)
-    for name in ("library/numbers", "standard"):
+    modules = ["library/numbers", "standard"]
+    if coverage:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms",
+            "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter", "+Silmaril.Logic.Lem.Library.Collections.Ordered.Defs")
+        modules.append("library/words")
+    for name in modules:
         module = Path("tests/lem") / name / "Logical.lean"
         output = work / module.with_suffix(".olean")
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -328,7 +333,7 @@ def audit(src, work, jobs, compiled=False, logical_prefix=False):
     roots = inputs(src, work)
     libraries = compiled_libraries() if compiled else []
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *libraries,
-                 "--run", HERE / "Coverage.lean", src, *roots, env=driver_environment(work))
+                 "--run", HERE / "Coverage.lean", src, *roots, env=driver_environment(work, coverage=True))
     catalog, *rows = map(json.loads, output.splitlines())
     if [r["path"] for r in rows] != list(roots) or len(catalog) != 37:
         raise SystemExit("incomplete Lean audit")

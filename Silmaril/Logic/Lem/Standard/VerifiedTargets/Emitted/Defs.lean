@@ -53,6 +53,8 @@ def readType : Nat → Fields → Option (Ty 0 × Fields)
   | _ + 1, "bool" :: xs => some (.bool, xs)
   | _ + 1, "nat" :: xs => some (.nat, xs)
   | _ + 1, "int" :: xs => some (Library.Scalar.integer, xs)
+  | _ + 1, "word32" :: xs => some (Library.Numbers.FixedTypes.int32, xs)
+  | _ + 1, "word64" :: xs => some (Library.Numbers.FixedTypes.int64, xs)
   | _ + 1, "rat" :: xs => some (Library.Numbers.Rational.ty, xs)
   | _ + 1, "real" :: xs => some (Library.Scalar.atom ["Num"] "real", xs)
   | _ + 1, "char" :: xs => some (Library.Scalar.char, xs)
@@ -110,6 +112,8 @@ def typeFields : Ty 0 → Fields
   | .arr A B => "arr" :: typeFields A ++ typeFields B
   | .prod A B => "prod" :: typeFields A ++ typeFields B
   | .named ⟨["Num"], "integer", 0, 0⟩ .. => ["int"]
+  | .named ⟨["Num"], "int32", 0, 0⟩ .. => ["word32"]
+  | .named ⟨["Num"], "int64", 0, 0⟩ .. => ["word64"]
   | .named ⟨["Num"], "rational", 0, 0⟩ .. => ["rat"]
   | .named ⟨["Num"], "real", 0, 0⟩ .. => ["real"]
   | .named ⟨[], "char", 0, 0⟩ .. => ["char"]

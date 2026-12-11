@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Body
+public import Silmaril.Logic.Lem.Classes.Adapter.Private
 
 /-! # Checking instance fields unavailable on the selected target -/
 
@@ -26,7 +27,7 @@ def checkWorld (w : World) : World :=
 
 /-- Resolve a private method at its original type. Even when the
 dictionary is empty, this use must discharge the class constraint. -/
-def Context.checkNames (ctx : Context) (w : World) (unavailable : Key → Option Scheme) :
+def Context.checkNames (ctx : Context) (w : World) (ns : Namespace) (unavailable : Key → Option Scheme) :
     Link.Globals (w.frag.sum privateNames) := fun k =>
   match ctx.inactive.lookup k with
   | some ⟨c, i⟩ =>
@@ -35,24 +36,27 @@ def Context.checkNames (ctx : Context) (w : World) (unavailable : Key → Option
   | none =>
     match ctx.names w k with
     | some e => some (e.map (Symbol.map Hom.left))
-    | none => (unavailable k).map fun s => ⟨_, .qualified ⟨s, []⟩ (.inr k)⟩
+    | none => do
+      let s ← unavailable k
+      let q ← ctx.privateSpec ns k s
+      return ⟨_, .qualified q (.inr k)⟩
 
-def Context.checkView (ctx : Context) (w : World) (unavailable : Key → Option Scheme) :=
-  Link.view (checkWorld w) (ctx.checkNames w unavailable)
+def Context.checkView (ctx : Context) (w : World) (ns : Namespace) (unavailable : Key → Option Scheme) :=
+  Link.view (checkWorld w) (ctx.checkNames w ns unavailable)
 
 /-- A private field must type-check, including the original dictionary
 requirements. Its checking signature is never used for an active field. -/
 def InactiveField (w : World) (ctx : Context) (ns : Namespace) (unavailable : Key → Option Scheme)
     (v : Source.ParsedInstance) (B : Backend w.frag) (i : v.profile.cls.Field) : Prop :=
   ∃ (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (v.profile.cls.field v.profile.spec.plain.body i)), ∃ u,
-    TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) v.params (v.bodies i).val _ t ∧
+    TypedAt (ctx.checkView w ns unavailable) (ctx.inactiveScope ns) v.params (v.bodies i).val _ t ∧
     Inserts (B.map Hom.left) v.profile.spec t u
 
 def checkInactiveField (w : World) (ctx : Context) (ns : Namespace) (unavailable : Key → Option Scheme)
     (v : Source.ParsedInstance) (B : Backend w.frag) (i : v.profile.cls.Field) (fuel : Nat) :
     Check (PLift (InactiveField w ctx ns unavailable v B i)) := do
   let ext := B.map (Hom.left (G := privateNames))
-  let view := ctx.checkView w unavailable
+  let view := ctx.checkView w ns unavailable
   let scope := ctx.inactiveScope ns
   let r := v.profile
   let ⟨t, ht⟩ ← checkAt view scope v.params (v.bodies i) fuel (r.cls.field r.spec.plain.body i)

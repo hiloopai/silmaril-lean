@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Compare scheduled modes against the pinned Lem backends and generated OCaml."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
 from check import HERE, URL, fetch, run
-from coverage import driver_environment
+from coverage import compiled_libraries, driver_environment, reference
 
 
 RUNNER = r"""
@@ -116,9 +116,39 @@ def compare(work, remote):
     print("Pinned converter rejected split arithmetic modes, the option join and the distinct witness join.")
 
 
+def guarded(work, remote, target):
+    """Link with the guarded list adapter. No noncomputable value is run."""
+    src = fetch(work, remote)
+    root = "tests/backends/indreln2.lem"
+    run("make", "bin/lem", cwd=src)
+    checked, _ = reference(src, root, target)
+    names = checked.get("modules", [])
+    if not checked.get("emitted") or len(names) != 29 or len(set(names)) != 29 or "Indreln2" not in names:
+        raise ValueError("incomplete reference environment or failed emission")
+    inputs = [src / root, *(src / "library" / (name.lower() + ".lem") for name in names if name != "Indreln2")]
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Examples.Arithmetic.Source.Linked",
+        "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered",
+        "+Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter", "+Silmaril.Logic.Lem.Library.Word.Configuration.Thms")
+    env = driver_environment(work)
+    module = Path("tests/lem/library/words/Logical.lean")
+    output = work / module.with_suffix(".olean")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    lean = ["lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false"]
+    run(*lean, "-o", output, module, env=env)
+    result = run(*lean, *compiled_libraries(), "--run", HERE / "IndrelnImports.lean",
+                 target, *inputs, env=env, text=True)
+    print(result.strip())
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 -B tests/lem/indreln.py [local Lem repository]")
-    remote = str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", help="local Lem repository containing the pin")
+    parser.add_argument("--guarded", choices=("hol", "isabelle"),
+                        help="check the 29 unchanged files with the guarded list adapter and all word widths")
+    args = parser.parse_args()
+    remote = str(Path(args.repository).resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as directory:
-        compare(Path(directory), remote)
+        if args.guarded:
+            guarded(Path(directory), remote, args.guarded)
+        else:
+            compare(Path(directory), remote)

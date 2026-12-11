@@ -254,10 +254,21 @@ def requirementOrder {n} (x y : Requirement n) : Bool :=
     | .gt => false
     | .eq => x.param.val ≤ y.param.val
 
-def orderedRequirements {n} (xs : List (Requirement n)) := xs.mergeSort requirementOrder
+/-- Small dictionary tables reduce directly in kernel proofs of linked exports. -/
+def orderedRequirements {n} (xs : List (Requirement n)) :=
+  match xs with
+  | [] | [_] => xs
+  | [x, y] => if requirementOrder x y then xs else [y, x]
+  | _ => xs.mergeSort requirementOrder
+
+theorem orderedRequirements_eq {n} (xs : List (Requirement n)) :
+    orderedRequirements xs = xs.mergeSort requirementOrder := by
+  unfold orderedRequirements
+  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair]
 
 theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
-    (orderedRequirements xs).Perm xs := List.mergeSort_perm ..
+    (orderedRequirements xs).Perm xs := by
+  rw [orderedRequirements_eq]; exact List.mergeSort_perm ..
 
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :

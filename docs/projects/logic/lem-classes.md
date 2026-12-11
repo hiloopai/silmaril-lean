@@ -85,6 +85,66 @@ There is no global coherence or assumption that a table extension preserves
 previous choices. Numeric parameters, symbolic length constraints and
 target-specific class transformations are outside this fragment.
 
+### A sufficient search depth
+
+The [bound](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Defs.lean)
+and its [laws](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Thms.lean)
+apply to the existing resolver. `resolve_of_class_order` shows that two
+tables with the same ordered entries for each class produce identical
+results at every budget. This includes repeated entries, nested factory
+identities, misses and exhaustion. It models the ordering of the pinned
+compiler's [per-class lists](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1014-L1091)
+on resolved, normalized goals.
+
+Assign each class a rank in `Fin N`. The decidable `RankedDefaults rs rank`
+requires each prerequisite of each **default** to have lower rank than
+the default's class. Ordinary instances may raise the rank. Every
+quantified parameter occurs in their rigid heads, so an ordinary step
+consumes at least one constructor along a path in the wanted type.
+For a parameter goal, `Search.bound rank g` is zero. For a rigid goal
+of height `H` and rank `r`, it is `(H - 1) * N + r + 1`.
+Height counts rigid constructors along the longest path, including
+nominal type arguments. The bound measures recursive depth. It does
+not bound the number of candidates tried.
+
+- At or above this bound, `RankedDefaults.decides` rules out exhaustion.
+  `derivable_iff` characterizes a hit by finite Horn derivability.
+  `resolve_iff` and `synth_iff` characterize the ordered evidence and
+  its construction with the given parameter dictionaries. `registers`
+  identifies the override warning at the new head. It needs the
+  ranking only for the preceding table.
+- Given a `Grouping.Table`, `Table.ranked` transfers the ranking and
+  `Table.choose_isSome` decides derivability **on the indexed table**.
+  Compute the bound on the shape key. `Grouping.Choice.complete`
+  recovers the exact restored evidence at the erased type.
+- In the pinned libraries, assign rank one to
+  [`Basic_classes.OrdMaxMin`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L246-L250)
+  and [`Map.MapKeyType`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L44-L50),
+  and zero to the others. Their default prerequisites are `Ord` and
+  `SetType`, respectively. The `Eq` and `SetType` defaults have no
+  prerequisites. A client adding defaults must check its own table.
+
+The rank condition is sufficient. A cycle elsewhere in the table
+need not affect a particular lookup. For an actual blocking case,
+`resolve_self_prerequisite` proves exhaustion at **every** depth if the
+first entry matches a rigid goal and its first prerequisite repeats
+that goal. The [kernel tests](../../../Silmaril/Logic/Lem/Classes/Resolution/Bound/Tests.lean)
+include such a table with an older ordinary derivation. Pinned Lem
+accepts the following declarations on HOL4 and Isabelle.
+
+```lem
+class (C 'a) val test : 'a -> bool end
+instance (C bool) let test x = x end
+default_instance forall 'a. C 'a => (C 'a) let test x = false end
+```
+
+Adding `let later = test true` overflows the reference compiler's
+stack on both targets with OCaml 5.3 and `OCAMLRUNPARAM=l=128k`.
+The bounded resolver never falls through to the older instance.
+These results leave Standard's configured budgets and [time of
+dictionary insertion](#when-to-insert-dictionaries) unchanged.
+They do not assert equivalence with all phases of the reference compiler.
+
 ## From declarations to executable definitions
 
 The [linker](lem-elaboration.md) can supply a class lookup and resolve
@@ -442,10 +502,33 @@ dictionary requirements reach the original body checker.
 [`Restriction.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
 characterizes typed reconstructions of this input in terms of the
 two children. The inference route handles simple variables under
-compound expressions. Quantifier-headed definitions, unbounded
-binders and pattern restrictions remain with other policies.
+compound expressions, including the body of a function with at
+least one parameter. Grouping alone does not turn a bare quantifier
+into a nested expression. Unbounded binders and pattern restrictions
+remain with other policies.
 `Classes.Adapter.RestrictionTests` checks both polarities, shared
-binder scope and the need for full predicates over arbitrary sets.
+binder scope, method shadowing and the need for full predicates over
+arbitrary sets.
+
+[Cmm.inj_on](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L128)
+has two nested restricted universals as its entire function body.
+The [kernel fixture](../../../tests/lem/examples/Injectivity.lean)
+links this declaration with the original Eq header and Boolean implication
+in three reduced files. On either selection, with full predicate
+quantification, `preserves` characterizes the actual export for
+arbitrary dictionaries. If each first method decides equality on its
+carrier, `inj_on_iff` identifies the result with injectivity of the
+argument function on the given set. The carriers may differ and the
+set need not be finite. The fixture does not check the rest of Cmm.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/lem/examples/Injectivity.lean
+```
+
+To compare the slices and both inferred signatures with a built
+checkout of the pin, insert `--run` before the filename and append
+`"$LEM"` after it.
 
 Run `python3 -B tests/lem/library/strings/verify.py "$LEM" standard`
 with the pinned checkout. The mathematical probe links the intact
@@ -455,8 +538,10 @@ same type and the input is a set of such pairs. The compiler's
 `-print_env` lists `Eq` followed by `SetType` on that element type.
 Lem [enumerates an ordered set of residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1898).
 The nested predicate fallback orders requirements by module path,
-class name and inferred parameter index. `orderedRequirements_perm`
-ensures it preserves every requirement. Declared signatures retain
+class name and inferred parameter index. `orderedRequirements_eq`
+proves equality to the stable merge sort even when the kernel reduces
+a short list directly. `orderedRequirements_perm` ensures it
+preserves every requirement. Declared signatures retain
 their written order. Other inference routes keep their existing order.
 
 The same binding rules cover the unrestricted
@@ -656,8 +741,52 @@ lock the selected empty representation. The
 [pinned default](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L267-L269)
 can then use `defaultCompare` at its original scheme in that private
 scope. `Context.unavailable_symbol` identifies the private symbol by
-canonical key, including for an imported alias. No runtime symbol
-implements the unavailable comparison.
+canonical key when the specification is plain and there is no private
+class note. No runtime symbol implements the unavailable comparison.
+
+### Constraints of type-only imports
+
+The [pinned Set extrema](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L571-L591)
+require `SetType 'a` and `Eq 'a`. Even a Coq-only method forwarding to
+`findMin` needs both on HOL4 and Isabelle. Lem
+[checks instance prerequisites](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2563-L2574)
+after intersecting the method's target set with the selected targets.
+
+To support an unused foreign operation with a class prefix, a policy
+must check the original classes in the declaring scope, publish the
+type-only specification, and record `.typeOnly key projected` with
+the existing Classes component. In the
+[Collections installer](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Extrema.lean),
+`Recorded.spec` requires the exact `Origin` in the preceding
+inventory and a vacant key. `typeOnly_note` recovers the projected
+scheme and proves both lookup channels unchanged.
+
+`Context.checkView` takes the original namespace as well as the
+unavailable lookup. After resolving the spelling, `constraintCount?`
+finds the original `val` by canonical key, looking past directives and
+through modules. The count distinguishes a plain specification from
+one that needs a typed note. The declaring policy certifies the class
+identities, positions and order in that note. The checker never
+resolves the class names again in the caller's scope. A missing
+specification, missing required note or incompatible scheme fails.
+
+The [private checking laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Private/Thms.lean)
+characterize this lookup. `InactiveField.forward` inverts a typing of
+a method whose body is an identifier resolving to a type-only key
+with no callable or private method entry. It recovers one substitution
+for the result and every requirement, and selected evidence whose
+residual constraints belong to the instance prefix.
+`Inserts.parameter` and `InactiveField.parameters` show that a
+specialized bare-parameter requirement must occur in the prefix, even
+under lambdas and applications. These results need neither a private
+interpretation nor a search termination hypothesis.
+
+[Tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Private/Tests.lean)
+exercise both targets with direct references, a re-export and an ASCII
+alias. They reject each missing prerequisite, an incompatible result,
+and a class with the same spelling in the client's scope. Pinned Lem
+can emit an active call using the foreign printer. Standard rejects
+active calls unless the profile supplies a runtime interpretation.
 
 ### Numeric literals
 
@@ -849,5 +978,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Private.Thms +Silmaril.Logic.Lem.Classes.Adapter.Private.Tests +Silmaril.Logic.Lem.Classes.Adapter.TargetTests +Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Resolution.Bound.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

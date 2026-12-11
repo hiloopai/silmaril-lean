@@ -47,6 +47,16 @@ def instanceArgs (s : Scheme) (hint : Option (Ty ps.length)) (span : Surface.Spa
   let some a := hint | reject span "polymorphic reference requires a complete type instance"
   return (← arguments s a span).val
 
+/-- A curried monomorphic constructor can return a nominal type under
+several arrows. Match the pattern hint only for the resolved constructor.
+Keep the original reduction of ordinary and polymorphic references. -/
+def constructorArgs {m n : Nat} (ns : Namespace) (path key : Key) (args : Fin m → Ty n) : Fin m → Ty n :=
+  if m == 0 && ns.constructorAt path == some key then rigidArgs args else args
+
+theorem constructorArgs_eq {m n : Nat} (ns : Namespace) (path key : Key) (args : Fin m → Ty n) :
+    constructorArgs ns path key args = args := by
+  simp only [constructorArgs, rigidArgs_eq, ite_self]
+
 def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (p : Surface.Path) (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.ident p)) :=
   match hl : ls.finIdxOf? p.root.val with
@@ -61,7 +71,7 @@ def identifier (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.l
       else reject p.root.span s!"no preceding definition of {repr k}"
     | some ⟨s, c⟩ =>
       let args ← instanceArgs (ps := ps) s hint p.root.span
-      let r : Ref w.frag ps.length := ⟨s, c, args⟩
+      let r : Ref w.frag ps.length := ⟨s, c, constructorArgs ns (components p) k args⟩
       return ⟨r.type, .global r, .global r hl hk h⟩
 
 def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Pattern) (hint : Option (Ty ps.length)) :
