@@ -140,6 +140,54 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
+def check_displays(row, target):
+    """Keep root participation, reference typechecking and target jobs distinct."""
+    if row["group"] not in ("manual", "context"):
+        return
+    path = row["path"]
+    data = row[target]
+    blocks = tuple(row["blocks"])
+    ref = data["upstream"]
+    label = f"{path} on {target}"
+    # The standalone recursive field is well-formed. The longer example
+    # has a separate upstream error (unbound setCompareBy).
+    if blocks in ((48,), (11, 48, 49, 50)):
+        standalone = blocks == (48,)
+        if (ref["phase"] == "checked") != standalone:
+            raise SystemExit(f"unexpected compiler decision in {label}")
+        line = 2 if standalone else 3
+        for mode in POLICIES:
+            r = data[mode]
+            if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("prepare", path, line, 13)
+                    or "no injective constructor" not in r.get("message", "")):
+                raise SystemExit(f"lost full-set obstruction in {label} with {mode}")
+        return
+    if ref["phase"] != "checked":
+        for mode in (*POLICIES, "supplied"):
+            r = data.get(mode, {})
+            if r.get("phase") == "ok" and (r["rootJobs"] or data["selection"] == "active"):
+                raise SystemExit(f"active link of reference-rejected display {label} with {mode}")
+        return
+    if blocks == (43,) and data["mathematical"]["phase"] != "ok":
+        return  # The opaque map family needs an explicit interpretation.
+    if blocks == (12,) and "supplied" not in data:
+        return  # Pervasives_extra needs the extra library interpretations.
+    r = data.get("supplied", data["mathematical"])
+    if r["phase"] != "ok" or (r["rootJobs"] > 0) != (data["selection"] == "active"):
+        raise SystemExit(f"incomplete manual link in {label}: {status(r)}")
+    if blocks == (11, 20, 21):
+        sites = [(s["line"], s["values"], s["foreign"]) for s in r["installations"] if s["file"] == path]
+        if r["rootJobs"] != 3 or sites != [(2, ["even", "odd"], False), (6, [], False), (7, [], False)]:
+            raise SystemExit(f"lost recursive group or termination declarations in {label}")
+    if blocks == (11, 8):
+        claims = [c for c in r["openClaims"] if c["file"] == path]
+        if (r["rootJobs"] != 1 or len(claims) != 1 or claims[0]["key"] != ["Display11_8", "unzip_zip"]
+                or len(claims[0]["params"]) != 2
+                or [name for name, _ in claims[0]["binders"]][2:] != ["l1", "l2"]
+                or any(not name.startswith("#dictionary:") for name, _ in claims[0]["binders"][:2])):
+            raise SystemExit(f"expected the open two-dictionary unzip_zip obligation in {label}")
+
+
 def check_manual_import(row, target):
     """The other selection must have no jobs. A theory import has no source bindings."""
     sites = {"manual/display7.lem": ("isabelle", "$LIB_DIR/Lem"),
@@ -294,6 +342,7 @@ def summarize(rows, baseline):
                 if ref["modules"] != sorted(p[0].upper() + p[1:] for p in modules):
                     raise SystemExit(f"reference module closure differs for {path} on {t}")
             data["selection"] = classify(row, t)
+            check_displays(row, t)
             counts = totals[row["group"] + "/" + t]
             counts["roots"] += 1
             counts["ast"] += row["ast"] is not None

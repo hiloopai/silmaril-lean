@@ -241,6 +241,93 @@ and refutes it with the Boolean identity function.
   needs sentences mapped from a common fragment, equal carrier
   interpretations and agreement on its globals at every assignment.
 
+### Manual displays and the unequal-length counterexample
+
+In the [manual's lemma][unzip-lemma], the unrestricted conclusion fails
+on `[true]` and `[]`. The [original zip][zip-def] discards the unmatched
+suffix. Unzipping the empty result gives two empty lists.
+
+[Shallow.Manual.Zip][manual-zip] checks the exact client text, including
+`open import Pervasives`. Its small kernel replay uses the existing Bool,
+Basic_classes and Tuple declarations in `StandardClaims.Tuple.files`,
+the List declarations at lines 34, 86–105, 959–967 and 978–986, and a
+reduced list of imports and exports. With full predicate quantification,
+`linked_ok` proves success of `Standard.linkSources` for the whole batch
+under either selection. `reexports` identifies both canonical List names.
+
+- `zip_linked` and `unzip_linked` identify the two functions on every
+  pair of pointed element types. `recover_iff` proves the round trip
+  returns both input lists exactly when their lengths agree.
+- `comparison` inspects the actual named obligation at its four binders.
+  The pair comparison uses structural equality independently of the
+  two Eq dictionaries. `true_iff` gives the same length condition for
+  the checked Boolean expression, for every assignment and environment.
+- `refuted` uses ordinary Boolean dictionaries. `refuted_after` preserves
+  this counterexample along a checked world extension. `hol4_invalid`
+  takes a HOL4 family supply. It and `isabelle_invalid` rule out
+  entailment from empty assumptions in the respective induced target
+  rooms. These statements concern the internal interpretations.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Shallow.Manual.Zip.Thms
+```
+
+#### Whole files
+
+The [checkpoint][manual-check] keeps the full unchanged dependencies.
+It extracts the decoded text of the pinned HTML `pre` elements and
+joins related displays with one newline. The compiler checks and emits
+12 of the 26 individual inputs and six of the eight combinations for
+each target. All 34 complete syntax trees agree with the reference
+parser. Templates 15–17 are separate syntax errors.
+
+The following results use [Silmaril 9394d742ae][manual-sha] with the
+mathematical profile and, for display 12 only, the [extra library
+interpretations][manual-supplies]. They count only reference-accepted
+inputs. A root job belongs to the displayed file. It may be a foreign
+obligation, class declaration or claim.
+
+| Inputs | Reference checked | With root jobs, HOL4 / Isabelle | Scope only | Inactive | Blocked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | 12 | 6 / 6 | 2 / 2 | 2 / 2 | 2 / 2 |
+| Combined | 6 | 6 / 5 | 0 / 1 | 0 / 0 | 0 / 0 |
+
+- Among the individual displays, 13, 42 and 44–46 have jobs on both
+  selections. The [theory imports](lem.md#client-theory-imports) 7 and
+  41 have one job on Isabelle and HOL4 respectively. The opposite
+  selections and 51 are inactive. 11 and 12 change scope only.
+- Display 43 needs an interpretation of the opaque map family in the
+  client's own namespace. Display 48 is well-formed. In the full-set
+  interpretation [no injective constructor exists][set-obstruction].
+  These are distinct limits of the measured profile.
+- Prefixing 8, 18, 19, 20 + 21, 22 or 46 + 47 with display 11 links on
+  both selections. Isabelle skips the HOL-only body in 19. The
+  [mutual group](lem-recursion.md) negates **both** recursive calls.
+  Its three jobs are the group and two termination directives. The linked
+  functions and the original OCaml output returned true for `even` and
+  false for `odd` on inputs 0 through 12. In 11 + 8, the complete
+  18-file closure retains the lemma. Its two re-exported functions
+  reproduce the unequal-length counterexample on both selections.
+- Lem rejects individual displays 8, 14, 18–23, 47, 49, 50 and 52–54
+  in isolation. It rejects 11 + 23 at `isSymmetric` and 11 + 48 + 49 + 50
+  at `setCompareBy`. The full-set model encounters the recursive field
+  earlier. Inactive 52 and 54 have no jobs on either selection, as
+  do 19, 23 and 11 + 23 on Isabelle. None count as reference successes.
+
+The ordinary executable profile links eight individual reference
+positives and no combinations. The mathematical profile alone links
+nine individual positives and all six combinations. These observations
+do not prove all claims of the 18 original files or establish external
+printer agreement.
+
+[unzip-lemma]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L270-L272
+[zip-def]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L958-L987
+[manual-zip]: ../../../Silmaril/Logic/Lem/Shallow/Manual/Zip/Thms.lean
+[manual-check]: ../../../tests/lem/checkpoint.py
+[manual-sha]: https://github.com/hiloopai/silmaril-lean/commit/9394d742ae5ec6ff5095bd22e7928ea3292c4aff
+[manual-supplies]: https://github.com/hiloopai/silmaril-lean/pull/11091
+[set-obstruction]: ../../../Silmaril/Logic/Lem/Datatype/Source/FullSet/Thms.lean
+
 ### Proving several named goals from one batch
 
 Import [Shallow.Batch][batch] to reuse a lookup and its native statement.
