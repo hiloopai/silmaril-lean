@@ -293,10 +293,14 @@ def main():
     parser.add_argument("--full-list", "--full-imports", action="store_true",
                         help="Standard only. Keep every display import with guarded unfoldr and an explicit HOL4 ARB.")
     parser.add_argument("--keep-readback", type=Path, metavar="DIR",
-                        help="Save the two exports and checked Lean file under DIR/hol or DIR/isa.")
+                        help="Save the two exports and checked Lean files under DIR/hol or DIR/isa.")
+    parser.add_argument("--original-declarations", action="store_true",
+                        help="Also kernel-check the source order and ten expression spans in the four original files.")
     args = parser.parse_args()
     if args.keep_readback and args.target == "standard":
         parser.error("--keep-readback requires hol or isa")
+    if args.original_declarations and args.target == "standard":
+        parser.error("--original-declarations requires hol or isa")
     if args.full_list and args.target != "standard":
         parser.error("--full-list requires the standard selection")
     src = args.lem.resolve()
@@ -314,10 +318,15 @@ def main():
         else:
             hol(dest, labels)
         replay(src / "library", dest, args.target)
+        evidence = ["string.fields", "string_extra.fields", "StringReadback.lean"]
+        if args.original_declarations:
+            import declarations
+            declarations.check(src / "library", dest, args.target)
+            evidence.append("StringDeclarations.lean")
         if args.keep_readback:
             out = args.keep_readback / args.target
             out.mkdir(parents=True)
-            for name in ("string.fields", "string_extra.fields", "StringReadback.lean"):
+            for name in evidence:
                 shutil.copyfile(dest / name, out / name)
         print(f"{args.target}: proved 42 closed assertions and the display and migration laws without oracles.")
 
