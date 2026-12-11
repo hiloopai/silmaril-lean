@@ -3,6 +3,7 @@ module
 public import tests.lem.examples.Recovery
 public import tests.lem.standard.Report
 public import Silmaril.Logic.Lem.Library.Whole.Defs
+public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
 public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
@@ -210,12 +211,16 @@ private def rootRow (f : Surface.File) (x : JobResult) : Json :=
     ("keys", toJson keys), ("operands", toJson operands), ("matched", toJson x.accepted)]
 
 private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r p.types)
-    (hooks : Hooks (some r) p.types) (B : Bundle (some r) p.types) : Json :=
+    (hooks : Hooks (some r) p.types) (B : Bundle (some r) p.types)
+    (allow : Option (Pattern.Source.Completion.Permit p.patterns r) := none) : Json :=
   match linkSourcesWith r p.types hooks ss with
   | .error e => Report.failure "link" e
   | .ok b =>
-    let R := B.readerWith p i 256 hooks
-    let rows := R.report b.development rfl rfl
+    let rows := match allow with
+      | none => (B.readerWith p i 256 hooks).report b.development rfl rfl
+      | some grant =>
+        let R := Pattern.Source.Completion.Scoped.reader p i root.filename B.install hooks grant none
+        R.report b.development rfl rfl
     let (localRows, imported) := rows.partition (·.filename == root.filename)
     let imports := imported.map fun x => Json.arr #[toJson x.fileIndex, toJson x.jobIndex,
       toJson (kind x.job), toJson x.span.start.offset, toJson x.span.stop.offset, toJson x.accepted]
@@ -270,6 +275,7 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let sel := (traversalSelector q).union (.global (cmmBase q)) rfl
     let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
     check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
+      (some (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
   | .isabelle, q =>
     let trav := Component.right (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl
     let i := trav.trans (Pattern.Partial.Parameter.component q.patterns _ q.types)
@@ -280,6 +286,7 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let sel := (traversalSelector q).union (.global (Governed.standard q)) rfl
     let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
     check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
+      (some (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
   | _, _ => Report.failure "prepare" ⟨default, "expected HOL4 or Isabelle"⟩
 
 -- The separate-witness extension retains the original declaration order.
@@ -313,6 +320,20 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let ordinary := Recursion.Unfold.Written.Local.bundle pick p.types
   check p root ss last hooks (((common.union nominal).union single).union ordinary)
 
+-- Grant a point on match failure only. Parameter and function-pattern
+-- completions are different rules and are absent from the PPC policy.
+private def ppcPermit (paths : List String) :
+    Pattern.Source.Completion.Permit (PPC.setup paths p).prepared.patterns (PPC.policies paths p) :=
+  let c := PPC.setup paths p
+  let left := Recursion.Spine.Search.rules c.prepared.patterns t
+  let right := Pattern.Partial.rules c.prepared.patterns c.rules
+  let i := Component.right (a := left) (b := right) (D := c.prepared.types) (PPC.component paths p).rules.1
+  let j := i.trans (Component.left (a := left.union right (PPC.component paths p).rules.1)
+    (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) rfl)
+  fun
+    | .cases (some _) _ => some ⟨c.rules, j.rules⟩
+    | _ => none
+
 def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Surface.Ty)) : Json :=
   match parseSources ss with
   | .error e => Report.failure "parse" e
@@ -337,6 +358,6 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         let common := Library.Whole.bundleWith c.prepared i h back.1 back.2
         let relations := Bundle.ofReader (Coverage.reader (ppcRelations q paths)) c.prepared.types
         let ordinary := Recursion.Unfold.Written.Local.bundle (ordinaryPPC q paths) c.prepared.types
-        check c.prepared root ss i h ((common.union relations).union ordinary)
+        check c.prepared root ss i h ((common.union relations).union ordinary) (some (ppcPermit q paths))
 
 end Silmaril.Logic.Lem.Tests.ExampleReadings

@@ -363,7 +363,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   OCaml Light installs witnesses in their written order, with checked
   binder proposals from the pin. PPC keeps guarded library operations,
   partial patterns, search and type-only signatures. It never recovers
-  operations unavailable on HOL4. `--native` compiles the checker.
+  operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
+  also checks refutable parameters in Cmm and partial matches in
+  PPC. These permissions apply only in the issuing root and only
+  to the forms licensed by that link. An import can thus have a
+  different result from the same file read as a root.
+  `--native` compiles the checker.
   The reference selections are HOL4 and Isabelle/HOL.
 
   Each `whole.root` row identifies one issued job, its source

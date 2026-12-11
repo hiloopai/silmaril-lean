@@ -20,7 +20,8 @@ INSTRUCTION = PPC + "machineDefInstructionSemantics.lem"
 STORAGE = PPC + "machineDefStorageSubsystem.lem"
 SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
-READING_MODULES = ["Library.Whole.Defs", "CrossTarget.Scheduled.Supplied.Thms", "Recursion.Nominal.Mutual.Whole.Inputs.Read",
+READING_MODULES = ["Library.Whole.Defs", "CrossTarget.Scheduled.Supplied.Thms", "Pattern.Source.Completion.Whole",
+                   "Recursion.Nominal.Mutual.Whole.Inputs.Read",
                    "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
                    "Indreln.Source.Separate.Standard", "Standard.Cmm.Parameters.Defs",
                    "Recursion.Spine.Search.Adapter"]
