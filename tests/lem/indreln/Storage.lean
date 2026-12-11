@@ -1,11 +1,7 @@
 module
 
 public import StorageParse
-public import tests.lem.standard.Supplements
-public import Silmaril.Logic.Lem.Standard.Thms
-public import Silmaril.Logic.Lem.Pattern.Partial.Standard
-public import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms
-public import Silmaril.Logic.Lem.Library.Lists.Unfoldr.Adapter
+public import tests.lem.indreln.PPC
 public import Silmaril.Logic.Lem.Datatype.Adapter.Standard.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
@@ -50,45 +46,14 @@ theorem configured_eq (p : Standard.Prepared .isabelle) {paths : List String}
   simp only [Tests.Supplements.setup, h, ↓reduceIte]
   rfl
 
-private theorem partialOwn {p q} (h : Source.Adapter.OwnsRelations q) :
-    Source.Adapter.OwnsRelations (Pattern.Partial.rules p q) := h
+theorem owns (p : Standard.Prepared .isabelle) : Source.Adapter.OwnsRelations (policy p) :=
+  (PPCRules.partial_owns p).union PPCRules.types_owns rfl
 
-theorem owns (p : Standard.Prepared .isabelle) : Source.Adapter.OwnsRelations (policy p) := by
-  have hu : Source.Adapter.OwnsRelations (Library.Lists.Unfoldr.rules .isabelle) := by
-    intro w s span ts rs rules pub v _ h
-    cases h with
-    | inl h => exact (Bool.false_ne_true h.2.1).elim
-    | inr h => exact h.choose_spec.elim
-  have ht : Source.Adapter.OwnsRelations (Unavailable.Signatures.rules .isabelle ["MachineDefTypes"]) := by
-    intro w s span ts rs rules pub v _ h
-    cases h with
-    | inl h => cases h.1
-    | inr h => exact h.choose_spec.elim
-  have hm : Source.Adapter.OwnsRelations
-      (Pattern.Partial.rules p.patterns ((Library.Lists.Unfoldr.rules .isabelle).union p.rules rfl)) :=
-    partialOwn (hu.union p.ownsRelations rfl)
-  unfold policy; exact hm.union ht rfl
-
-/-- A canonical final predicate and the exact graph of its truth set.
-Earlier terms are interpreted by the preserved runtime. -/
-def Enabled (v : World) (path : Key) (rs : List Surface.Relation) (rules : List Surface.Rule) : Prop :=
-  ∃ (w : World) (s : Scope) (b : Source.Linked (Source.Adapter.environment s) w s rs rules)
-    (e : v.types = w.types) (f : Hom (w.frag.sum (Source.Adapter.fragment b)) v.frag),
-    s.path = path ∧
-    letI := w.types
-    let Y := (v.frame.runtimeAt e).reduct (Hom.right.comp f)
-    (v.frame.runtimeAt e).reduct (Hom.left.comp f) = w.runtime ∧
-    (∀ i, v.lookup (s.key (Source.memberNames rs i)) =
-      some (Entry.map (Hom.right.comp f) ⟨_, .rel i⟩)) ∧
-    ∀ δ (i : Fin rs.length) (xs : Args w.types b.sig δ i),
-      Binders.applyPred (b.sig i).types (Y _ (.rel i) δ) xs = true ↔ ∃ k ρ,
-        Generation.guards w.runtime δ ρ (b.clauses k).premise = true ∧
-        (b.clauses k).head.fact w.runtime δ ρ = ⟨i, xs⟩
+abbrev Enabled := PPCRules.Enabled
 
 theorem enabled {v path rs rules} (real : Source.Adapter.Realized v path rs rules)
-    (no : GuardsOnly rs rules) : Enabled v path rs rules := by
-  obtain ⟨w, s, b, hp, ha, e, f, hold, hi, hk⟩ := real
-  exact ⟨w, s, b, e, f, hp, hold, fun i => hk ⟨_, .rel i⟩, hi.guards_iff no⟩
+    (no : GuardsOnly rs rules) : Enabled v path rs rules :=
+  PPCRules.enabled real no
 
 end
 
@@ -114,18 +79,21 @@ theorem plain : generates members = false := by lem_rfl
 theorem guards_only : GuardsOnly members rules :=
   ((checkGuardsOnly members rules).toOption.get (by lem_rfl)).down
 
-private theorem occurs {ds : List Surface.Decl} (h : decl ∈ ds) :
-    Occurs decl.val path ds path := by
-  induction h with
-  | head => exact .head
-  | tail _ _ ih => exact .tail ih
-
 theorem active {inputs} (present : file ∈ inputs) :
     InSources inputs path (.relations site.1 members rules) := by
   have last : file.decls.getLast? = some decl := by lem_rfl
   have shape : decl.val = .relations site.1 members rules := by lem_rfl
   exact ⟨file, present, "MachineDefStorageSubsystem", by lem_rfl,
-    shape ▸ occurs (List.mem_of_getLast? last)⟩
+    shape ▸ PPCRules.occurs (List.mem_of_getLast? last)⟩
+
+/-- Also applies when Storage is imported under the System policy. -/
+theorem typed_from_source {r : Rules} {T ss} (h : r.target = .isabelle)
+    (own : Adapter.OwnsRelations r) (d : SourceDevelopmentWith r T ss)
+    (present : (file.filename, file.source) ∈ ss) :
+    Nonempty (Syntax.Group r d.development.world path members rules) := by
+  have on : selected r.target site.1 := by rw [h]; lem_rfl
+  exact Syntax.source_relations own d.development
+    (active (PPCRules.contains_file present parsed.parse d.parsed)) on
 
 theorem installed {r : Rules} {T fs} (h : r.target = .isabelle)
     (own : Adapter.OwnsRelations r) (d : DevelopmentWith r T fs) (present : file ∈ fs) :
@@ -143,19 +111,6 @@ theorem storage_iff {p : Standard.Prepared .isabelle} {T fs}
 /-! ## From supplied texts to the final symbol -/
 
 section
-variable {src : String × String} {f : Surface.File}
-
-private theorem contains_file {ss inputs} (hs : src ∈ ss) (hf : Surface.parseFileNamed src.1 src.2 = .ok f)
-    (h : parseSources ss = .ok inputs) : f ∈ inputs := by
-  obtain ⟨l, r, rfl⟩ := List.append_of_mem hs
-  obtain ⟨n, t⟩ := src
-  rw [parseSources, List.mapM_append, List.mapM_cons, ← parseSources.eq_1, ← parseSources.eq_1] at h
-  dsimp only at h hf
-  rw [hf] at h
-  cases hl : parseSources l <;> cases hr : parseSources r <;> rw [hl, hr] at h
-  all_goals cases h
-  simp
-
 /-- For the original named text wherever it occurs in a checked development. -/
 theorem from_source {p : Standard.Prepared .isabelle} {T ss paths}
     (lists : "library/list_extra.lem" ∈ paths)
@@ -165,7 +120,7 @@ theorem from_source {p : Standard.Prepared .isabelle} {T ss paths}
   generalize hr : configured p paths = r at d
   rw [configured_eq p lists] at hr
   cases hr
-  exact storage_iff d.development (contains_file hsrc parsed.parse d.parsed)
+  exact storage_iff d.development (PPCRules.contains_file hsrc parsed.parse d.parsed)
 
 end
 
@@ -269,23 +224,8 @@ variable (p : Standard.Prepared .isabelle) {w : World} {s : Scope}
   (k : Fin rules.length)
 
 include hr
-/-- For each clause, the ordered context is shared with the premise.
-Every display in the conclusion has a Standard source interpretation
-for the corresponding typed argument of the very same clause. -/
-theorem message_meaning :
-    let r := rules.get k
-    let c := context (Adapter.environment s) w s members b.ps b.sig
-    ∃ Γ premise a, b.clauses k = ⟨r.name.val, ⟨(localNames r).length, Γ⟩, premise, a⟩ ∧
-      LocalScope c (localNames r) ∧ PremiseLinks c (localNames r) Γ r.premise.val premise ∧
-      ∃ h : r.args.length = (b.sig a.rel).arity,
-        ∀ j xs, (r.args.get (j.cast h.symm)).val = .set xs →
-          Sugar.Adapter.Origin p.sugar w s.visible b.ps (localNames r) Γ
-            (.set xs) ((b.sig a.rel).types j) (a.args j).erase := by
-  obtain ⟨Γ, prem, a, eq, hs, _, hp, _, ar, args⟩ := (b.links k).scoped
-  refine ⟨Γ, prem, a, eq, hs, hp, ar, fun j xs shape => ?_⟩
-  have low := (args j).lowers
-  rw [shape] at low
-  exact sets p hr low
+theorem message_meaning : PPCRules.DisplayMeaning p b k :=
+  PPCRules.display_meaning p b hr (sugar p) k
 
 end
 
@@ -369,7 +309,7 @@ theorem no_link {E w s} : ¬ Nonempty (Linked E w s members (changed :: rules.ta
     (b.source_positive changed List.mem_cons_self).2
 
 run_elab do
-  for n in [``parsed.parse, ``predicate_name, ``ordered, ``arities, ``plain, ``guards_only, ``from_source,
+  for n in [``parsed.parse, ``predicate_name, ``ordered, ``arities, ``plain, ``guards_only, ``typed_from_source, ``from_source,
       ``message_sets, ``write_messages, ``conditional_responses, ``message_meaning,
       ``first_names, ``receiver, ``write_projection, ``no_link] do
     for ax in ← Lean.collectAxioms n do
