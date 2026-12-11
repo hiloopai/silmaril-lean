@@ -61,8 +61,27 @@ private def nested (t : Surface.Target) : Option (Bool × List Bool) := do
 #guard nested .hol == some (true, [true, false])
 #guard nested .isabelle == some (true, [true, false])
 
+-- The constructor determines only one of the two type arguments.
+-- Both rows contribute to typing the same scrutinee.
+private def branches := lem_files% ["branch.lem" => "type choice 'a 'b = | InL of 'a | InR of 'b
+  val neg : bool -> bool
+  let neg b = if b then false else true
+  assert yes : (match (InL true) with InL x -> x | InR y -> neg y end)
+  assert no : (match (InR true) with InL x -> x | InR y -> neg y end)"]
+
+private def branchLink (isa : Bool) :=
+  branches.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+private def completeBranch (isa : Bool) : Bool :=
+  let d := branchLink isa
+  let a := d.prepared
+  let R := Guarded.reader a ((Datatypes.reader a).atTypes a.types).install 24
+  (R.files? d.development.files rfl rfl).isSome
+
+private theorem bothBranches (isa : Bool) : completeBranch isa = true := by cases isa <;> lem_rfl
+
 run_cmd do
-  for n in [``Guarded.reader, ``Guarded.licensed, ``Guarded.realizes, ``Guarded.targets, ``covered] do
+  for n in [``Guarded.reader, ``Guarded.licensed, ``Guarded.realizes, ``Guarded.targets, ``covered, ``bothBranches] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

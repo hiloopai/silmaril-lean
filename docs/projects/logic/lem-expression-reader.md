@@ -113,6 +113,14 @@ on all its children. This includes shadowed arms. The two local
 interpretations are transported to the build's carriers by proved type
 model equalities.
 
+For a match such as `match (Left true) with Left x -> x | Right y -> not y end`,
+the scrutinee alone leaves the type of the right payload open.
+If that check fails, `Mixed.patternInput` asks
+[`Pattern.Linker.withInput`](../../../Silmaril/Logic/Lem/Pattern/Linker/Expression/Check.lean)
+for the typed scrutinee using the original rows and expected result.
+The pattern reader still checks coverage, arm order and exact code,
+and the joint reader checks each child.
+
 For a returned certificate `u`, `Mixed.lowers u` proves lowering at the
 job's namespace. `Mixed.denotes u δ` proves that the public value equals
 `Mixed.denote u δ` at every type assignment. The latter interprets
@@ -413,3 +421,11 @@ for name in library/numbers library/words standard; do
 done
 lean -DwarningAsError=true --run tests/lem/LibraryReader.lean "$LEM/library"
 ```
+
+Pass `--extended` after the library path to check the lexical
+expression callback on 23 unchanged files. This adds the remaining
+imports of `Pervasives` and five extra files. It checks the original
+[four Either assertions](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82)
+and compares the number of visited expressions with the definition
+and obligation inventory. This mode skips the separate public
+export lookup and uses the issued signature of each definition.
