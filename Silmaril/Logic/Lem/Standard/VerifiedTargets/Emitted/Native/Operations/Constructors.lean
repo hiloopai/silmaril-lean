@@ -77,18 +77,39 @@ theorem ClaimTable.hol4_ordered_iff {base}
     (Instances.hol4_iff g _ h _ x).mp fun Δ η => Equation.discharge (check Δ η)
       (fun y hy => (Instances.hol4_iff g _ h _ y).mpr (initial y hy) Δ η) (laws Δ η) x hx)
 
+/-- A candidate schedule may cover many more operations than the claim.
+Use only the leaf agreements and equations reached by this readback. -/
+theorem ClaimTable.hol4_slice_iff {base}
+    (rows : ∀ Δ η, List (Equation ((Instances.hol4 g (N.restrict S) h Δ η).agrees T.model)))
+    (check : ∀ Δ η, Equation.check T.compare base (rows Δ η) (Lem.ToHOL.refs c.checked.term))
+    (laws : ∀ Δ η,
+      let s := Equation.slice T.compare (rows Δ η) (Lem.ToHOL.refs c.checked.term)
+      (∀ r ∈ s.1, (Instances.hol4 g (N.restrict S) h Δ η).agrees T.model r) ∧ ∀ row ∈ s.2, row.holds) :
+    (HOL4.kernelRoom O).Sat (.mk N)
+      (translateWith (Δ := []) g c.checked.term (fun i => i.elim0)).lower ↔ q.Holds :=
+  T.hol4_iff c g N h ((Mapping.onUses_iff _ _).mpr fun x hx =>
+    (Instances.hol4_iff g _ h _ x).mp fun Δ η => Equation.discharge
+      (Equation.check_slice (check Δ η)).2.2 (laws Δ η).1 (laws Δ η).2 x hx)
+
 end HOL4
 
 universe u
+
+/-- The observed native slots evaluate to the encoded ground values
+under each HOL type valuation. -/
+abbrev Instances.Slots {l : Lem.ToHOL.Layout 0} (b : Lem.ToHOL.Binding F l)
+    {N : HOLLight.Model.{u} l.sig} (A : Lem.ToHOL.AtomEquiv D l Fin.elim0 N)
+    (read : Instances D F) : Prop :=
+  ∀ ρ {j} {r : Ref F 0} (hr : b.refs[j]? = some r),
+    HOLLight.ConstEval N ρ (.user j []) (Lem.ToHOL.ty l.types r.type)
+      (A.encode ρ r.type (b.covers (List.mem_of_getElem? hr)) (read r))
 
 /-- Construct the occurrence representation without assigning unused slots
 or interpreting a polymorphic constant at every substitution. -/
 def Instances.representation {l : Lem.ToHOL.Layout 0} (b : Lem.ToHOL.Binding F l)
     {N : HOLLight.Model.{u} l.sig} (A : Lem.ToHOL.AtomEquiv D l Fin.elim0 N)
     (read : Instances D F) (M : @Model D F)
-    (slots : ∀ ρ {j} {r : Ref F 0} (hr : b.refs[j]? = some r),
-      HOLLight.ConstEval N ρ (.user j []) (Lem.ToHOL.ty l.types r.type)
-        (A.encode ρ r.type (b.covers (List.mem_of_getElem? hr)) (read r)))
+    (slots : read.Slots b A)
     (same : ∀ r ∈ b.refs, read.agrees M r) :
     Lem.ToHOL.Representation b M Fin.elim0 N :=
   .ofAtoms b M A (fun ρ _ r hr => (same r (List.mem_of_getElem? hr)) ▸ slots ρ hr)
@@ -106,5 +127,24 @@ theorem ClaimTable.isabelle_ordered_iff {ss k xs} {d : Standard.Linked .isabelle
     Isabelle.Pure.Valid N.obj.as (ToIsabelle.fits c.checked.term).sentence ↔ q.Holds :=
   c.checked.isabelle_claim (Development.adaptedModel d.development).property
     (fun x _ => T.law x) N (transferSlots R (Equation.discharge check initial laws))
+
+/-- Use the observed slots, without requiring a Core interpretation of
+the native constants at all type assignments. -/
+theorem ClaimTable.isabelle_slice_iff {ss k xs} {d : Standard.Linked .isabelle ss}
+    (T : ClaimTable d.development.world F) {q : Shallow.NamedClaim d.development k}
+    (c : T.Observation q xs)
+    (N : ((Isabelle.rooms.{u} Isabelle.HOL.axioms).obj (ToIsabelle.frame c.checked.term).sig).Mod)
+    (A : Lem.ToHOL.AtomEquiv d.development.world.types (ToIsabelle.frame c.checked.term).layout
+      Fin.elim0 N.obj.as.object)
+    (read : Instances d.development.world.types F)
+    (slots : read.Slots (ToIsabelle.frame c.checked.term).binding A)
+    {base} {rows : List (Equation (read.agrees T.model))}
+    (check : Equation.check T.compare base rows (Lem.ToHOL.refs c.checked.term))
+    (laws : let s := Equation.slice T.compare rows (Lem.ToHOL.refs c.checked.term)
+      (∀ r ∈ s.1, read.agrees T.model r) ∧ ∀ row ∈ s.2, row.holds) :
+    Isabelle.Pure.Valid N.obj.as (ToIsabelle.fits c.checked.term).sentence ↔ q.Holds :=
+  c.checked.isabelle_claim (Development.adaptedModel d.development).property (fun x _ => T.law x) N
+    (read.representation (ToIsabelle.frame c.checked.term).binding A T.model slots
+      (Equation.discharge (Equation.check_slice check).2.2 laws.1 laws.2))
 
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted

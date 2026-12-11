@@ -82,10 +82,20 @@ theorem checked_claim (L : Inputs d.development.world)
     (hit : xs ∈ options) (accepted : ((reader d L).observe? q xs).isSome) : q.Holds :=
   (reader d L).holds_of_batch q hit accepted (values L.view)
 
+/-- Check the slice of the actual maybe_3 kernel term. The unused
+map, bind and tag tests require no branch equations. -/
+private theorem maybe_slice (v : Instances D fragment) :
+    (options[6]?.bind fun xs => (read (table isa) (xs.take 4) .bool xs).map fun term =>
+      let s := Equation.slice Ground.symbolEq (steps e v isa) (Lem.ToHOL.refs term)
+      (xs[3]?, s.1, s.2)) =
+    some (some "maybe_3", [ref .absent, ref .present, ref .equiv] ++
+      (if isa then [ref .neg, ref .present] else [ref .present, ref .neg]),
+      [if isa then lastStep e v else firstStep e v]) := by lem_rfl
+
 end Options
 
 run_elab do
-  for decl in [``Boolean.checked_claim, ``Order.checked_claim, ``Options.checked_claim] do
+  for decl in [``Boolean.checked_claim, ``Order.checked_claim, ``Options.checked_claim, ``Options.maybe_slice] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax}"

@@ -88,6 +88,7 @@ run_elab do
       ``Subject.resolved, ``Subject.uses, ``Equation.check_read, ``Equation.byCases, ``Instances.hol4_iff,
       ``ClaimTable.observed, ``ClaimTable.holds_of_batch, ``Instances.representation, ``ClaimTable.result?, ``ClaimTable.ordered, ``ClaimTable.hol4_iff, ``ClaimTable.isabelle_iff,
       ``ClaimTable.canonical_hol4_iff, ``ClaimTable.hol4_ordered_iff, ``ClaimTable.isabelle_ordered_iff,
+      ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,
       ``Options.hol4_iff, ``Order.hol4_iff, ``Options.reader?, ``Options.eq_iff, ``Options.steps, ``Options.covers, ``Order.reader?, ``Order.steps, ``Order.covers,
       ``Boolean.result?, ``Boolean.hol4_iff, ``Boolean.isabelle_iff] do
     for ax in ← Lean.collectAxioms decl do

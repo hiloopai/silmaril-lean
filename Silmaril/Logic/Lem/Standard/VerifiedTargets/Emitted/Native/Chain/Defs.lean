@@ -34,6 +34,19 @@ def check (eq : F.SymbolEq) (known : List (Ref F 0)) :
   | [], goal => covers eq known goal
   | d :: ds, goal => covers eq known d.uses && check eq (d.lhs :: known) ds goal
 
+/-- Work backwards from the actual uses in a decoded term. A matching
+row replaces the occurrences it supplies with its own dependencies.
+Keep their order, and leave an unresolved requirement as an import. -/
+def slice (eq : F.SymbolEq) : List (Equation ok) → List (Ref F 0) →
+    List (Ref F 0) × List (Equation ok)
+  | [], goal => (goal, [])
+  | d :: ds, goal =>
+    let later := slice eq ds goal
+    let hit := fun r => (Directives.Linker.sameRef eq r d.lhs).isSome
+    if later.1.any hit then
+      (d.uses ++ later.1.filter (!hit ·), d :: later.2)
+    else later
+
 variable {eq : F.SymbolEq} {imports goal : List (Ref F 0)}
 
 theorem covers_subset (h : covers eq imports goal) : goal ⊆ imports := by

@@ -176,6 +176,16 @@ for each profile.
   accepted observation** in the canonical models. These allocate
   occurrence slots or fresh names.
 
+Use `ClaimTable.hol4_slice_iff` or `ClaimTable.isabelle_slice_iff`
+to limit the required laws to one readback. On Isabelle, `Instances.Slots`
+identifies the observed slots through the carrier conversions. The
+candidate need only interpret ground instances. For `Maybe.maybe_3`
+the [kernel test][kvalues] finds exactly **one** equation row on each
+target, the corresponding option eliminator. It requires the two
+constructor interpretations, Boolean equality and negation. The
+HOL4 equality fragment supplies the last two. There is no assumption
+about option equality, tag tests, map, bind or identity in this slice.
+
 The proof starts at the typed fields. The ML readback and the association
 of imported names with external implementations remain part of the
 replay. Native proofs of the branch equations do not automatically
@@ -344,6 +354,19 @@ or `transferSlots` on Isabelle. The [assertion proofs][chain] do this
 for the actual decoded claim. A successful dependency check alone does
 not prove any equation. An instance listed as an initial import still
 requires independent evidence, even if a later row defines it.
+
+[`Equation.slice`][rows] walks a schedule backwards from the required
+instances. It selects the last matching row, replaces all occurrences
+that row supplies with its dependencies and continues through earlier
+rows. It returns the remaining imports and the selected rows in
+dependency order. Repeated imports are allowed. [`slice_iff`][batch]
+characterizes success on the selected rows by coverage of the remaining
+imports. `check_slice` shows that after a successful check both lists
+are subsets of the originals and the new schedule passes. Apply
+`discharge` to that check. The [recursive test][rectests] drops the
+unused natural-number instance but keeps Boolean conjunction. Moving
+conjunction after the recursive equation leaves it as an import. The
+procedure does not search for the shortest possible proof.
 
 ## What the kernel proves
 
