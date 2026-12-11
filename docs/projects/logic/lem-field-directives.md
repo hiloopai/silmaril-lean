@@ -73,6 +73,10 @@ with the [Whole reader][whole]. Its declaration callback uses the
 actual `CheckedInstallation` and extension. It declines unrelated
 declarations. `contract` and `law` describe, respectively, the
 allowed typing plans and the match required of the chosen trees.
+To retain a client’s expression reader, use
+`client.union (Field.Whole.reader prepared assignment).install`.
+[Reader.union][union] requires the chosen component to authorize
+the plan and justify the same trees.
 
 [Standard.Prepared.fieldPolicy][standard] rules out competing direct
 declaration rules and recovers the dedicated step with its exact
@@ -136,6 +140,9 @@ checked executably. The [whole-source tests][example] certify the
 three selected field sites on each target. They interpret HOL4 `F`
 and Isabelle `False` using a preceding Boolean definition, prove
 its value, and reject a missing or list-valued assignment.
+Composing this callback with the datatype reader yields a matching
+tree for the whole parsed file. With no assignment there is no
+whole-file typing under this union, independently of reader search.
 [The comparison][oracle] builds the pinned Lem
 compiler and uses the same inputs. It checks printed projections and
 updates, executes the standalone OCaml example and checks seven
@@ -151,6 +158,7 @@ diagnostics, including incompatible nested and flat tuple arguments. It does not
 [coverage]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Thms.lean
 [reader]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Check.lean
 [example]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Whole/Tests.lean
+[union]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean
 [whole]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Read.lean
 [hooks]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Hooks.lean
 [thms]: ../../../Silmaril/Logic/Lem/Directives/Linker/Field/Thms.lean
