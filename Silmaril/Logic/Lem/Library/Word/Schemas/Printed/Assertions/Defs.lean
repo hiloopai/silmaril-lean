@@ -12,15 +12,17 @@ abbrev Kind := Numbers.Emitted.Arithmetic.Kind
 variable {ss : Sources} {t : Surface.Target} (d : Standard.Linked t ss)
 variable {a b : Ty 0} (c : Linked.Certificate d) (C : Linked.Ctors d c.shapes)
 
+def digitNames (t : Surface.Target) :=
+  if isa t then
+      ["num.One", "num.Bit0", "num.Bit1", "numeral_class.numeral", "zero_class.zero",
+       "one_class.one", "uminus_class.uminus", "ring_1_class.of_int"]
+    else ["0", "ZERO", "BIT1", "BIT2", "NUMERAL", "int_of_num", "int_neg", "n2w", "word_2comp"]
+
 /-- Restrict the Num replay to digit constructors, injections and negation.
 A Word operation cannot be replaced by a numeric evaluation rule. -/
 def numTable : Standard.VerifiedTargets.Emitted.ImportsTable Numbers.Emitted.Arithmetic.F :=
   let base := Numbers.Emitted.Arithmetic.table (isa t)
-  let names := if isa t then
-      ["num.One", "num.Bit0", "num.Bit1", "numeral_class.numeral", "zero_class.zero",
-       "one_class.one", "uminus_class.uminus", "ring_1_class.of_int"]
-    else ["0", "ZERO", "BIT1", "BIT2", "NUMERAL", "int_of_num", "int_neg", "n2w", "word_2comp"]
-  { base with instances := base.instances.filter fun r => names.contains ((base.name r).getLast?.getD "") }
+  { base with instances := base.instances.filter fun r => (digitNames t).contains ((base.name r).getLast?.getD "") }
 abbrev numeric (k : Kind) := Closed Numbers.Emitted.Arithmetic.F k.ty
 
 /-- Instantiate the numerical table only at these six Lem types. -/

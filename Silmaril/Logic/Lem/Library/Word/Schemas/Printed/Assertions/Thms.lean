@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Batch
+public import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Coverage
 import Silmaril.Proofs.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Alignment
 
 /-! # Source and target satisfaction for checked Word assertions -/
@@ -78,8 +79,8 @@ theorem selected {rd rows ts n b} (ok : (check d c C rd rows).isOk)
     (src : InSources d.source.inputs ["Word"] (.claim .assertion ts n b))
     (sel : Elaboration.selected t (claimTargets .assertion ts)) :
     ∃ xs ∈ rows, ∃ m : Match d c C n.val xs, m.source.claim.source = b ∧ readValue d c C m.printed = true := by
-  obtain ⟨row, mem, o, original, yes⟩ := Proofs.selected ok src sel
-  exact ⟨row, mem, o, original, o.value.trans yes⟩
+  obtain ⟨row, mem, ⟨o, yes⟩, original⟩ := Order.selected (ordered d c C ok) src sel
+  exact ⟨row, mem, o, original o.source, o.value.trans yes⟩
 
 theorem cross_target {h : Standard.Linked .hol ss} {i : Standard.Linked .isabelle ss}
     {a b A B xs ys types} (p : Match h a A k xs) (q : Match i b B k ys)

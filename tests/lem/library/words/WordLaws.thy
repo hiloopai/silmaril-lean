@@ -2,6 +2,11 @@ theory WordLaws
 imports Lem_word Lem_machine_word
 begin
 
+lemma machine_sizes:
+  "size_itself (x :: 'a::len itself) = LENGTH('a)"
+  "size_test_fn (w :: 'a::len word) = LENGTH('a)"
+  by (simp_all add: size_itself_def size_test_fn_def)
+
 lemma accumulator_fold:
   "integerFromBoolListAux a bs = foldl (\<lambda>i b. 2*i + (if b then 1 else 0)) a bs"
   by (induction a bs rule: integerFromBoolListAux.induct) (simp_all add: mult.commute)
@@ -647,7 +652,7 @@ lemma bitwise_operators:
   by (simp add: bitSeqAnd_def bitSeqOr_def bitSeqXor_def)
 
 ML \<open>
-  val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
+  val laws = @{thms machine_sizes accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
     signed_digits read_sequence write_sequence constructor_empty signed_list
     signed_roundtrip unbounded write_zero signed_division narrow_field
