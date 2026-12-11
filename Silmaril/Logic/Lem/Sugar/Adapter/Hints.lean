@@ -218,18 +218,55 @@ def localHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
   let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 0} e (ty.map rigid)
   determined ((← Inference.solve acc.equations) 0)
 
+/-- Reserve an input slot for every action. Equate the whole action
+with the instantiated module type before binding the payload. -/
+private def actionScope (w : World) (ns : Namespace) (ps : List String)
+    (s : Search ps.length) (m : Ty 1) (bs : List (Surface.Pattern × Surface.Expr))
+    (result : Surface.Expr) (ty : Option (Ty ps.length)) :
+    Option (Search ps.length × Inference.Pattern ps.length) := do
+  let first := s.acc.next
+  let atType := fun a => Inference.Pattern.encode (fun _ => a) m
+  let start := {s with acc := {s.acc with next := first + bs.length}}
+  let s ← bs.zipIdx.foldlM (fun s ((p, e), i) =>
+    let a := Inference.Mono.var (first + i)
+    let acc := constrain w ns ps 256 s.names s.types s.acc e (some (atType a))
+    pattern w ns ps s.names p a {s with acc}) start
+  let out := (ty.map rigid).getD (atType (.var s.acc.next))
+  let acc := constrain w ns ps 256 s.names s.types {s.acc with next := s.acc.next + 1} result (some out)
+  return ({s with acc}, out)
+
+/-- Generalize the exported arrow only. Remaining internal holes have
+to be solved during the rigid body check. No term crosses this boundary. -/
+def proposeBinding (p : Profile) (w : World) (ns : Namespace) (rhs : Surface.Expr) : Option Scheme := do
+  let (params, body) := Elaboration.Annotation.formals rhs.val
+  guard (body matches .doBlock .. | .quant .. | .comprehension true ..)
+  let start : Search 0 := ⟨[], Fin.elim0, {next := params.length}⟩
+  let s ← params.zipIdx.foldlM (fun s (q, i) => pattern w ns [] s.names q (.var i) s) start
+  let (s, out) ← match body with
+    | .doBlock path bs result => do
+      let m ← p.resolveMonad w.frame ns path
+      actionScope w ns [] s m.t bs result none
+    | _ =>
+      let out := Inference.Mono.var s.acc.next
+      let acc := constrain w ns [] 256 s.names s.types {s.acc with next := s.acc.next + 1}
+        ⟨rhs.span, body⟩ (some out)
+      pure ({s with acc}, out)
+  let μ ← Inference.solve s.acc.equations
+  let arrow := (List.range params.length).foldr (fun i t => Inference.Pattern.arrow (.var i) t) out
+  let scheme := Inference.Pattern.scheme (arrow.subst μ)
+  guard (TupleShape.clear scheme.body)
+  return scheme
+
 /-- Each domain or action sees the previous scope. Uses in the body,
 element or result can constrain earlier inputs, even across shadowing. -/
 def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (src : Surface.Expr) (element ty : Option (Ty ps.length)) (monad? : Surface.Path → Option (Ty 1)) :
     List (Option (Ty ps.length)) := Id.run do
-  let start := fun count => (⟨ls, fun i => rigid (Γ i), {next := count}⟩ : Search ps.length)
+  let start : Search ps.length := ⟨ls, fun i => rigid (Γ i), {next := 0}⟩
   let expr := fun (s : Search ps.length) e a =>
     {s with acc := constrain w ns ps 256 s.names s.types s.acc e a}
-  let extend := fun s i p rhs input =>
-    pattern w ns ps s.names p (.var i) (expr s rhs (some input))
   let query := fun (bs : List Source.Binder) guard (elem : Option Surface.Expr) => do
-    let s ← queryScope w ns ps expr (start 0) bs
+    let s ← queryScope w ns ps expr start bs
     let s := expr s guard (some (rigid .bool))
     let s := (elem.map fun e => expr s e (element.map rigid)).getD s
     return s.solve bs.length
@@ -238,11 +275,7 @@ def binderTypes (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.
     | .comprehension false e bs g => query (Source.setBinders ns ls e bs) g (some e)
     | .comprehension true e bs g => query bs g (some e)
     | .doBlock path bs result => do
-      let m ← monad? path
-      let atType := fun a => Inference.Pattern.encode (fun _ => a) m
-      let s ← bs.zipIdx.foldlM (fun s ((p, e), i) => extend s i p e (atType (.var i))) (start bs.length)
-      let out := (ty.map rigid).getD (atType (.var s.acc.next))
-      let s := expr {s with acc.next := s.acc.next + 1} result (some out)
+      let (s, _) ← actionScope w ns ps start (← monad? path) bs result ty
       return s.solve bs.length
     | _ => none
   return result.getD []

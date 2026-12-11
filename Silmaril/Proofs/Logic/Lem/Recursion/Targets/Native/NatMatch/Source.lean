@@ -37,16 +37,15 @@ private theorem classify {span ts p t after}
     exact (noList k (o.specification.pending pending) o.pos).elim
   · obtain ⟨_, ⟨_, _, o, _, eq, _⟩, _⟩ := ho
     cases eq
-    exact (noList k (Option.some.inj (o.spec.symm.trans pending)) o.code.arms.pos).elim
+    exact (noList k (o.specification.pending pending) o.code.arms.pos).elim
   · obtain ⟨_, _, o, eq, _⟩ := hr
     cases eq
     cases o.spec.symm.trans pending
   · obtain ⟨_, _, o, eq, _, _, ok⟩ := hn
     cases eq
     exact ⟨o, kind_eq (Option.some.inj (o.spec.symm.trans pending)), ok⟩
-  · obtain ⟨_, _, o, eq, _⟩ := hs
-    cases eq
-    cases o.spec.symm.trans pending
+  · rcases hs with ⟨_, _, o, eq, _⟩ | ⟨_, _, o, eq, _⟩ <;> cases eq <;>
+      cases o.specification.pending pending
 
 theorem follow {v z : World} (tail : Extension v z)
     (h : NativeAt w s b k v.frame) : NativeAt w s b k z.frame := by

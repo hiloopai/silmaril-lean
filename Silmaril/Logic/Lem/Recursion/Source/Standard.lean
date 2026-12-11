@@ -19,7 +19,8 @@ theorem standard_targets {t ss} (d : Lem.Standard.Linked t ss) {path ts bs}
       s.path = path ∧ w.rules = some d.prepared.rules ∧ Standard w.frame ∧
       (GroupRealized s bs f.reductFrame ∨ Spine.RealizedAt w s bs f.reductFrame ∨
         Spine.Ordered.RealizedAt w s bs f.reductFrame ∨ RankedRealizedAt w s bs f.reductFrame ∨
-        NatMatch.RealizedAt w s bs f.reductFrame ∨ Signed.RealizedAt w s bs f.reductFrame) := by
+        NatMatch.RealizedAt w s bs f.reductFrame ∨ Signed.RealizedAt w s bs f.reductFrame ∨
+        Ranked.Accumulator.RealizedAt w s bs f.reductFrame) := by
   obtain ⟨s, _, _, w, v, f, hp, hr, st, hd⟩ :=
     declaredIn d.development (d.prepared.governsRecursion ts bs) src on
   exact ⟨s, w, v, f, hp, hr, st, hd.realizedAt st⟩

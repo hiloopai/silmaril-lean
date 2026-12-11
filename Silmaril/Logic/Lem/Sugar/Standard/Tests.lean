@@ -177,4 +177,65 @@ private def rejects (t : Surface.Target) (src : String) : Bool :=
     rejects t (fifth.replace "x,y,z" "x,(y,z)") &&
     rejects t (fifth.replace "nat * nat * nat" "nat * (nat * nat)")
 
+-- Ground annotations constrain the actions while the remaining
+-- exported slots generalize. The second action sees the new x.
+private def inferred := "open import Lib
+  let empty = do L x <- [(true:bool)]; y <- []; in y end
+  let step f x = do L x <- f (x:bool); y <- f x; in [y] end
+  let every xs = forall (xs MEM xs) (x MEM xs). (x:bool)
+  let project unused xs = [y | forall ((x,y) MEM xs) | true]"
+
+private def inferChecks (t : Surface.Target) : Check Bool :=
+  (Lem.Standard.linkSources t [("lib.lem",lib), ("actions.lem",inferred)]).bind fun d =>
+    (Lem.Standard.linkAfter d [("use.lem", "open import Actions
+      val left : list bool let left = empty
+      val right : list (list bool) let right = empty
+      let flip x = if x then [false] else [true]
+      assert twice : exists (b MEM step flip true). b
+      assert positive : every [[true];[]]
+      assert negative : every [[true];[false]]
+      assert picked : exists (b MEM project true [([false],true)]). b")]).map fun a =>
+      let f : Core.Ty 0 := .arr .bool (.list .bool)
+      let has := fun key sig => (d.development.world.lookup ["Actions",key]).any (fun e => decide (e.1 = sig))
+      has "empty" ⟨1,.list (.param 0)⟩ && has "step" ⟨0,.arr f f⟩ &&
+        has "every" ⟨0,.arr (.list (.list .bool)) .bool⟩ &&
+        has "project" ⟨3,.arr (.param 0) (.arr (.list (.prod (.param 1) (.param 2))) (.list (.param 2)))⟩ &&
+        a.development.claims.map Claim.run == [true, true, false, true]
+
+-- Offer a bad scheme even when it should never be requested.
+private def overrideBinding (t : Surface.Target) (scheme : Core.Scheme) (src : String) : Check Unit :=
+  (parseSources [("lib.lem",lib), ("client.lem","open import Lib " ++ src)]).bind fun fs =>
+    (Lem.Standard.prepare t fs).bind fun p =>
+      let hooks := {p.hooks with propose := fun w hr hd ns e =>
+        if Annotation.bindingHead e.val then some scheme else p.hooks.propose w hr hd ns e}
+      (linkFilesWith _ _ hooks fs).map fun _ => ()
+
+#guard [Surface.Target.hol,.isabelle].all fun t =>
+  let bad := overrideBinding t ⟨1,.bool⟩
+  let needsType := "let f x = do L in [(x:bool)] end"
+  (inferChecks t).toOption == some true &&
+  (bad "let b = do L in [(true:bool)] end").isOk &&
+  (bad "let id (x:'a) = do L in [x] end").isOk &&
+  !(bad needsType).isOk &&
+  !(overrideBinding t ⟨0,.arr (.list .bool) (.list .bool)⟩ needsType).isOk &&
+  !(overrideBinding t ⟨0,.arr triple (.list .bool)⟩ needsType).isOk &&
+  !(overrideBinding t ⟨0,.arr (.list .bool) .bool⟩
+    "let f xs = forall (xs MEM xs) (x MEM xs). (x:bool)").isOk &&
+  !(checks t "let f xs = forall (x MEM xs) (flat MEM [nested]). if (x:bool) then true else tag flat").isOk &&
+  !(checks t "let f xs = forall (x MEM xs). (x:'a)").isOk &&
+  !(checks t "let f xs = [flat | forall (flat MEM [nested]) | tag flat]").isOk &&
+  !(checks t "let f x = do L in if true then [(x:bool)] else [[x]] end").isOk &&
+  !(checks t "let f x = do L y <- []; in [(x:bool)] end").isOk
+
+private def ground (ty : String) : Option Bool := do
+  let [f] ← (parseSources [("action.lem", "let f x = do L in [(x : " ++ ty ++ ")] end")]).toOption | none
+  let .value (.plain _ b) := (← f.decls.head?).val | none
+  let (_, e) ← bindingRhs b
+  return (groundBinding? Numeric.Source.initial 128 e.val).isSome
+
+#guard ground "vector bool (1 + 2)" == some true
+#guard ground "vector bool (1 + ''n)" == some false
+#guard ground "list 'a" == some false
+#guard ground "missing" == some false
+
 end Silmaril.Logic.Lem.Sugar.Standard.Tests

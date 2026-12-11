@@ -18,7 +18,7 @@ def Agrees : Option Signature → Signature → Prop
 at the rigid parameters of this type. This makes no principality claim. -/
 structure Proposed (w : World) (ns : Namespace) (e : Surface.ExprNode)
     (sig : Signature) (b : Body w.frag sig.scheme) : Prop where
-  unannotated : Annotation.Source.node e = []
+  annotations : Annotation.Proposable ns e sig.scheme
   used : sig.UsesParams
   lowers : Lowers w ns sig.params [] Fin.elim0 e sig.result b.erase
 

@@ -60,6 +60,19 @@ theorem comparison_operands {ls e} (c : Elaboration.Comparison w ns ls e) :
 
 open Elaboration (claimSymbols pairLetHint inputProposals Inspects)
 
+/-- A typed proposal for a nominal set is equivalent to separate
+typings of all its elements at one type, with exactly the dictionary
+premises of the elements concatenated in source order. -/
+theorem setHint_iff {n d} (Γ : Ctx n d) (xs : List (Inference.Expr claimSymbols d))
+    (a : Ty n) (extra : List (String × Ty n)) :
+    (∃ u, Inference.forget u = Elaboration.setHint xs ∧ HasType claimSymbols Γ u (Sugar.Sets.ty a) ∧
+      inputProposals u = some extra) ↔
+    ∃ ts : List (Linked claimSymbols n d × List (String × Ty n)),
+      ts.map (fun p => Inference.forget p.1) = xs ∧
+      (∀ p ∈ ts, HasType claimSymbols Γ p.1 a ∧ inputProposals p.1 = some p.2) ∧
+      ts.flatMap Prod.snd = extra :=
+  Proofs.setHint_iff Γ xs a extra
+
 /-- A pair pattern has one right-hand side, two ordered monomorphic
 locals and exactly the inputs from the two children. -/
 theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)

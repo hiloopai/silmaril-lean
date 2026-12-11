@@ -43,7 +43,7 @@ def PrincipalType (w : World) (ns : Namespace) (e : Surface.ExprNode)
 def SignatureOK (w : World) (ns : Namespace) (e : Surface.ExprNode) (spec : Option Signature)
     (sig : Signature) (b : Linked w.frag sig.params.length 0) : Prop :=
   Agrees spec sig ∨ (spec = none ∧ (PrincipalType w ns e sig.scheme b ∨ Annotated e sig ∨
-    (Annotation.Source.node e = [] ∧ sig.UsesParams)))
+    (Annotation.Proposable ns e sig.scheme ∧ sig.UsesParams)))
 
 /-- Any interpretation of this linked body as a Core term must give the
 indicated world. `lowers` proves existence independently of this condition. -/

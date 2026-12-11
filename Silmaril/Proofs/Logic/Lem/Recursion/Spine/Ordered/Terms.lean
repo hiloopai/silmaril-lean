@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Defs
 public import Silmaril.Logic.Lem.Recursion.Spine.Targets
 import Silmaril.Logic.Lem.Directives.Inline.Thms
+import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Boundary.Thms
+import Silmaril.Logic.Lem.Recursion.Spine.Ordered.Guarded.Thms
 
 public section
 
@@ -192,6 +194,56 @@ theorem valid_iff (c : Clauses slot a) (hd : N.reduct (v.data.comp Hom.left) = D
 
 end Qualified
 
+section
+variable {v : Elaboration.Frame} {s : Elaboration.Scope} {src : Source.Binding}
+    {ps : List String} {a b t : Ty ps.length} (k : Boundary.Rows v s src ps a b t)
+    (N : Model (v.frag.sum (decl t)))
+    (hdN : N.reduct (v.data.comp Hom.left) = Data.model) (hlN : N.reduct (v.lists.comp Hom.left) = Lists.model)
+
+include hdN hlN in
+private theorem boundary_value (δ : TyEnv ps.length) (xs : List (Val δ a)) :
+    k.original.value N δ xs = k.right.diagonal (k.value N δ xs) := by
+  cases xs <;> simp only [Boundary.Rows.original, Boundary.dispatch, Boundary.Rows.inner,
+    Arms.value, Term.value, dispatchAt_eval _ _ N hdN hlN] <;>
+    apply congrArg k.right.diagonal <;> funext ys <;> cases ys <;>
+    simp only [Boundary.Rows.value, Term.eval, bindSelf_eval, supply_eval] <;> first | rfl | exact supply_eval N δ _ _ _
+
+include hdN hlN in
+private theorem boundary_original : k.original.Valid N ↔ k.Equations N := by
+  unfold Arms.Valid Boundary.Rows.Equations
+  simp only [boundary_value k N hdN hlN]
+  rfl
+
+include hdN hlN in
+private theorem boundary_valid (q : Boundary.Checked v.lists k.left k.inner) :
+    (k.arms q).Valid N ↔ k.original.Valid N := by
+  let M := N.reduct Hom.left
+  let f := N.reduct Hom.right
+  have sum : M.sum f = N := by funext w c; cases c <;> rfl
+  have orig (δ) : k.original.value N δ [] = k.inner.pos.diagonal (k.inner.value (M.sum f) δ) := by
+    rw [sum, boundary_value k N hdN hlN]
+    apply congrArg k.right.diagonal
+    funext ys
+    cases ys <;> simp only [Boundary.Rows.inner, Arms.value, Boundary.Rows.value, Term.value,
+      bindSelf_eval, supply_eval]
+    rfl
+  have body (δ) : (k.arms q).value N δ [] = q.fold.implementation M _ .fresh δ := by
+    simp only [Boundary.Rows.arms, Arms.value, Term.value, Term.eval_map]
+    exact congrFun (congrFun (congrFun (q.fold.body_eq _ _ M hdN hlN) _) .fresh) δ
+  have eq := q.boundary_iff M hlN f
+  simp only [← body, ← orig] at eq
+  constructor
+  · intro h δ xs
+    cases xs with
+    | nil => exact eq.mpr (fun ε => h ε []) δ
+    | cons x xs => exact h δ (x :: xs)
+  · intro h δ xs
+    cases xs with
+    | nil => exact eq.mp (fun ε => h ε []) δ
+    | cons x xs => exact h δ (x :: xs)
+
+end
+
 theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t)
     (N : Model (v.frag.sum (decl t)))
     (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model) :
@@ -205,6 +257,8 @@ theorem original_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps 
     change (∀ δ xs, N _ (.inr .fresh) δ xs = (paired _ _ z w c).value N δ xs xs) ↔ _
     exact ⟨fun h δ xs ys => (congrFun (h δ xs) ys).trans (pair_eval _ _ N hd hl z w c δ xs ys),
       fun h δ xs => funext fun ys => (h δ xs ys).trans (pair_eval _ _ N hd hl z w c δ xs ys).symm⟩
+  | guarded r => exact r.valid_iff N hd
+  | boundary k _ => exact boundary_original k N hd hl
   | qualified c => exact Qualified.valid_iff N c hd hl
   | matrix l r d nn nc cn cc _ =>
     change (∀ δ xs, l.At xs _ ((Ordered.matrix _ _ l r nn nc cn cc).value N δ xs)) ↔ _
@@ -221,7 +275,8 @@ theorem valid_iff {v s src ps} {a t : Ty ps.length} (k : Template v s src ps a t
     (law : k.Laws (N.reduct Hom.left)) : k.arms.Valid N ↔ k.Equations N := by
   have orig := original_iff k N hd hl
   cases k with
-  | whole | pair | matrix | qualified => exact orig
+  | whole | pair | matrix | qualified | guarded => exact orig
+  | boundary k q => exact (boundary_valid k N hd hl q).trans orig
   | nested d z u c =>
     have h := fun δ xs => nested_eval _ _ N hd hl z u c.source c.reduced δ xs (long_eval c _ law δ)
     exact ⟨fun ok δ xs => (ok δ xs).trans (h δ xs), fun ok δ xs => (ok δ xs).trans (h δ xs).symm⟩
