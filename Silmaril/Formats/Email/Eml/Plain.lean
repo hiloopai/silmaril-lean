@@ -65,17 +65,33 @@ def mailbox? (s : Octets) : Option Wire.Mailbox := do
   let before := if pad.isEmpty then none else some (Wire.CFWS.fws ⟨pad, []⟩)
   return .bare ⟨.dotAtom { localDot with before }, .dotAtom (Wire.simpleDotAtom a.domain)⟩
 
-def unstructured? (s : Octets) : Option Unstructured := do
-  let mut text : List (Option Octets × Visible) := []
-  let mut space : List Wsp := []
-  for b in s do
-    if h : wsp b then space := ⟨b, h⟩ :: space
-    else if h : vchar b then
-      let ws := if space.isEmpty then none else some (space.reverse.map Subtype.val)
-      text := (ws, ⟨b, h⟩) :: text
-      space := []
-    else return ← none
-  return .modern text.reverse space.reverse
+def unstructured? (s : Octets) : Option Unstructured := go s [] []
+where
+  go : Octets → Octets → List (Option Octets × Visible) → Option Unstructured
+    | [], space, text => do
+      let trailing ← space.reverse.mapM fun b => if h : wsp b then some (⟨b, h⟩ : Wsp) else none
+      return .modern text.reverse trailing
+    | 13 :: 10 :: rest, space, text =>
+      if rest.head?.any wsp then go rest (10 :: 13 :: space) text else none
+    | b :: rest, space, text =>
+      if wsp b then go rest (b :: space) text
+      else if h : vchar b then
+        let ws := if space.isEmpty then none else some space.reverse
+        go rest [] ((ws, ⟨b, h⟩) :: text)
+      else none
+
+def fwsClaim? (c : Claim) :
+    Option {_w : Wire.Folding // (Wire.lexicon .ascii).reads .modern c.kind
+      c.token.source c.token.content} := do
+  if kind : c.kind = .fws then
+    let lines := Wire.splitLines c.token.source
+    let all := lines.complete ++ [lines.finalLine]
+    let w : Wire.Folding := ⟨all.headD [], all.tail⟩
+    if h : (Wire.leafPiece .ascii .fws w).Reads .modern c.token.source c.token.content then
+      return ⟨w, kind ▸ (Or.inl ⟨w, h⟩ :
+        (Wire.lexicon .ascii).reads .modern .fws c.token.source c.token.content)⟩
+    else none
+  else none
 
 abbrev Match (r : Rule) (s : Octets) :=
   {w : r.Witness // r.Matches Wire.grammar .modern s w}
@@ -102,8 +118,9 @@ def value? (s : Octets) : (r : Rule) → Option (Match r s)
   | .blind => if h : s = [] then some ⟨.blank none, h.symm, Or.inl rfl, nofun⟩ else none
   | .text => do
     let t ← unstructured? s
-    if h : t.surface.bytes = s ∧ t.surface.obsolete = false ∧ t.surface.claims.all Wire.simpleClaim then
-      return ⟨t, h.1, Or.inl h.2.1, fun c hc => Wire.simple_claim (List.all_eq_true.mp h.2.2 c hc)⟩
+    if h : t.surface.bytes = s ∧ t.surface.obsolete = false ∧ t.surface.claims.all (fun c => (fwsClaim? c).isSome) then
+      return ⟨t, h.1, Or.inl h.2.1, fun c hc =>
+        ((fwsClaim? c).get (List.all_eq_true.mp h.2.2 c hc)).property⟩
     else none
   | _ => none
 

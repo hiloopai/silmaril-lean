@@ -1,0 +1,28 @@
+Date: Fri, 21 Nov 1997 10:15:06 -0600
+From: alice@example.org
+To: bob@example.net
+Subject: November report
+MIME-Version: 1.0
+Content-Type: Multipart/Mixed;
+ Boundary="monthly-report-1997"
+
+The report has plain text, HTML and attachment parts.
+--monthly-report-1997 	
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: 7bit
+
+The November summary is ready.
+--monthly-report-1997
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>The November summary is ready =E2=80=94 thank you.</p>
+--monthly-report-1997
+Content-Type: application/octet-stream
+Content-Disposition: attachment;
+ filename="report.txt"
+Content-Transfer-Encoding: base64
+
+Tm92ZW1iZXIgcmVwb3J0Cg==
+--monthly-report-1997--
+End of the monthly report message.

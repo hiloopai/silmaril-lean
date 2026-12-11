@@ -296,6 +296,8 @@ CHECK_TARGETS += $(SQLITE_SEAM_CHECK_TARGETS)
 check-sqlite-seams:
 	$(MAKE) check CHECK_TARGETS='$(SQLITE_SEAM_CHECK_TARGETS)'
 
+CHECK_TARGETS += silmaril-parse elf-staged +Silmaril.Formats.Email.Partition.Thms +Silmaril.Elf.Staged.Partition.Thms
+
 # The release suites run when CHECK_TARGETS holds the executables. A change scoped to a library
 # that wasm-opt imports puts only wasm-opt in scope, so the other release binaries are built first.
 RELEASE_BINARIES := wasm-opt wasm-as wasm-dis wasm-merge wasm-shell wasm-ctor-eval wasm-metadce wasm-shell-lean
@@ -812,6 +814,7 @@ check-integrations-release: check-integrations-release-core
 check-integrations-release-core:
 	$(if $(filter wasm-opt,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) $(RELEASE_BINARIES) && $(MAKE) release-check)
 	$(if $(filter elf-pages,$(CHECK_TARGETS)),$(MAKE) elf-check)
+	$(if $(filter silmaril-parse,$(CHECK_TARGETS)),$(PYTHON) -B -m unittest discover -s tests/tools/binja-silmaril -v)
 	$(if $(filter sqlelf-pages,$(CHECK_TARGETS)),$(MAKE) sqlelf-check)
 
 check-integrations-explorer:

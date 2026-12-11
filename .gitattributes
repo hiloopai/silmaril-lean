@@ -36,6 +36,9 @@ Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Extended.lean linguist-generate
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Default.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Extended.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/*/DiscoveryData.lean linguist-generated
+
+# Preserve significant CRLF bytes and MIME delimiter transport padding.
+tools/binja-silmaril/fixtures/*.eml -text whitespace=cr-at-eol,-blank-at-eol
 # The Explorer shell's build (tools/silmaril-project/explore-app: `npm run build`; CI rebuilds it and
 # fails on any difference), the recorded statements explore precomputes, and the pinned libraries
 # the explorer writes next to its page (explore/vendor/README.md has their versions and hashes).
