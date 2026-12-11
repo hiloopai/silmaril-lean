@@ -1,0 +1,65 @@
+module
+
+public import Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Source
+import Silmaril.Proofs.Logic.Lem.Recursion.HigherOrder.Mutual.Family.Equations
+
+/-! # Simultaneous source equations and conservative export at public schemes -/
+
+public section
+namespace Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family
+open Core
+
+variable {D : TypeModel} {n k : Nat} {F G : Fragment} {S : Signature n k}
+  (a : Instances G S) (u : Bodies F S)
+
+theorem targets_iff (N : Model (F.sum G)) :
+    ClosedTargets (sides a u) N ↔ solutions a u ⟨D, N.reduct Hom.left⟩ (N.reduct Hom.right) :=
+  Proofs.targets_iff a u N
+
+/-- Restoring the original uniform symbols gives exactly the original equations. -/
+theorem uniform (old : Interpretation F) (v : @Model old.types S.fragment) :
+    solutions (fun i => S.function i) u old v ↔ Mutual.solutions u old v :=
+  letI := old.types
+  (targets_iff _ _ (old.terms.sum v)).symm.trans (Mutual.targets_iff _ _)
+
+theorem completes (M : Model F) (v : Model G) (ok : solutions a u ⟨D, M⟩ v)
+    (δ : TyEnv n) (g : Group F S) (same : step u M δ = g.step (m := Id) M) :
+    g.Completes M δ (table a v δ) :=
+  Mutual.completes same (ok δ)
+
+variable {a u}
+
+theorem Solution.solves {M : Model F} (q : Solution a u M) : solutions a u ⟨D, M⟩ q.model :=
+  (q.solves_iff _).mpr rfl
+
+theorem Solution.unique_expansion (C : Development.Contract F) (old : Interpretation F) (ok : old ∈ C.admitted)
+    (q : letI := old.types; Solution a u old.terms) :
+    ∃! N ∈ (C.extend Hom.left (Development.primitives (solutions a u))).admitted, N.reduct Hom.left = old :=
+  letI := old.types
+  Development.primitives_unique C _ old ok ⟨q.model, q.solves, fun v h => (q.solves_iff v).mp h⟩
+
+variable {ps : List String} {T : Signature ps.length k} (e : Exports ps T)
+
+/-- Every public assignment is reached, even for a monomorphic member. -/
+theorem table_injective : Function.Injective (table (D := D) e.instances) :=
+  Proofs.table_injective e
+
+/-- Reuse descent, curried ranks or bounded evaluation. The proposed
+public model must realize the local solutions simultaneously. -/
+@[expose] def ofInstances {b : Bodies F T} {M : Model F} (all : ∀ δ, Mutual.Solution b M δ)
+    (v : Model e.fragment) (agree : ∀ δ, table e.instances v δ = (all δ).eval) : Solution e.instances b M :=
+  ⟨v, fun _ => ⟨fun h => table_injective e (funext fun δ => (((all δ).solves_iff _).mp (h δ)).trans (agree δ).symm),
+    fun eq δ => by rw [eq, agree]; exact (all δ).solves⟩⟩
+
+variable {w : Elaboration.World} {s : Elaboration.Scope} {xs : List String}
+  {R : Signature ps.length xs.length} {p : Exports ps R} (o : Origin w s ps xs R p)
+
+theorem targets_source_iff (N : Model (w.frag.sum p.fragment))
+    (hd : (N.reduct Hom.left).reduct w.data = Data.model)
+    (hl : (N.reduct Hom.left).reduct w.lists = Lists.model) :
+    ClosedTargets (sides p.instances o.bodies) N ↔ ∀ δ, let f := table p.instances (N.reduct Hom.right) δ
+      o.denote (N.reduct Hom.left) δ f = f := by
+  rw [targets_iff]; unfold solutions
+  exact forall_congr' fun δ => by rw [o.step_eq _ δ hd hl]
+
+end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Family
