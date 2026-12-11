@@ -46,6 +46,8 @@ def Inventory.add (info : Inventory) : Note → Inventory
   | .inferred k x => { info with context.inferred := (k, x) :: info.context.inferred }
   | .replacement k => { info with context.replacements := (k, alternative k) :: info.context.replacements }
 
+/-- Restrict to factories with reachable source declarations for a lexical
+report. Instance resolution uses the whole preceding inventory. -/
 def Inventory.visible (info : Inventory) (ns : Namespace) : Inventory :=
   { info with context.factories := info.context.factories.filter (fun f => hasMetadata f.1 ns) }
 

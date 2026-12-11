@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.CrossTarget.Defs
+public import Silmaril.Logic.Lem.Classes.Interpretation.Defs
 
 /-! # Rechecking one Lem definition against the final instance table -/
 
@@ -31,6 +32,24 @@ structure Replay (d : Spine t ss) (k : Key) where
   owner : (binding decl.val).map (fun p => scope.key (Classes.Adapter.primary scope p.1)) = some k
   out : Classes.Backend.Declaration (world d).frag
   translated : Retranslated (world d) (finalInventory d) scope decl out
+
+open Core in
+/-- Denotation of the original source at the final instance table
+and the name resolution saved with the installation. -/
+def Replay.SourceValue {d : Spine t ss} {k : Key} (r : Replay d k)
+    (f : (δ : TyEnv r.out.1.lower.arity) → @Val _ d.world.types δ r.out.1.lower.body) : Prop :=
+  let w := d.world
+  let info := d.finalInventory
+  let q := r.out.1
+  letI := w.types
+  ∃ (x : Surface.Name) (rhs : Surface.Expr) (ps : List String) (B : Classes.Backend w.frag)
+      (src : Body (Classes.source w.frag) q.plain),
+    Classes.Adapter.binding r.decl.val = some (x, rhs) ∧ r.scope.key (Classes.Adapter.primary r.scope x) = k ∧
+    info.original r.scope k = some (ps, q) ∧ Classes.Adapter.Installed w info.context.factories B.instances ∧
+    Classes.Adapter.Admitted w info.context r.scope.visible rhs (some (ps, q)) B q src ∧
+    ∀ (δ : TyEnv q.plain.arity) (ds : Env δ (q.domains Ty.param)) v,
+      Classes.Denotes w.runtime B.instances δ (q.arguments ds) src (fun i => i.elim0) v ↔
+      v = Curried.uncurry δ (q.domains Ty.param) q.plain.body (f δ) ds
 
 def replay (d : Spine t ss) (k : Key) (fuel := 512) : Check (Replay d k) :=
   let attempt : {j // j ∈ jobs d} → Option (Check (Replay d k))

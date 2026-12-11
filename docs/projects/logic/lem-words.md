@@ -84,6 +84,48 @@ The last one is deliberately false. The replay checks the resulting
 exit status and all three names and values. It does not run either
 prover or compare the partial functions elsewhere in the imports.
 
+### A shift client with every original import
+
+[The importing client](../../../tests/lem/ppc.py) uses the pinned
+compiler's full environment. These declarations are in a new
+`shiftClient.lem`. BitwiseCompatibility and its 28 library inputs
+are unchanged.
+
+```lem
+open import BitwiseCompatibility
+
+let signed (k:word) (x:word) : word = x asr k
+let unsigned k x = x lsr k
+let reversed k x = k asr x
+```
+
+Run `python3 -B tests/lem/ppc.py --imports --native` on Linux.
+Omit `--native` to use the interpreter. The [runner](../../../tests/lem/examples/ShiftImports.lean)
+uses the [shared supplements](../../../tests/lem/standard/Supplements.lean)
+and checks Isabelle's two exported functions. The arithmetic shift check
+rejects both `unsigned` and the well-typed `reversed` control. The
+Python test also checks the three printed Isabelle equations. The pinned
+compiler and Lean both reject the HOL4 selection at `asr`.
+
+[Compatibility.client?](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Thms.lean)
+takes a prepared development and evidence that competing rules defer to
+Standard on the selected compatibility shift installations. The runner proves this for the
+Isabelle setup. The checker finds the installed shift by its job and
+scoped catalogue key. It resolves the client's public name at the
+two-argument type and compares the saved body with a term that applies
+the installed operator to the second and then the first variable.
+`Client.native` identifies the exported function. `Client.targets`
+identifies its saved body in both induced models of **that same link**.
+`agree_iff` proves the two results equal exactly when the count is zero
+or the high bit of the operand is clear.
+The underlying `Shift.right_eq_iff` holds at every width and natural count.
+
+Lean checks this proof for arbitrary inputs to the verifier. Its success
+type includes the source parse, preparation, link and both named
+equations. The 30-file acceptance check is an execution. No closed
+kernel reduction of that batch, evaluation of the supplied mathematical
+operations, or native prover execution is claimed.
+
 ### Whole example checkpoint
 
 [The checkpoint](../../../tests/lem/checkpoint.py) can check just the
@@ -668,6 +710,58 @@ the specified imports. The native runs prove their original printed
 propositions. The compiled eleven-file check is evidence of success
 of a Lean function whose soundness the kernel checks. It does not
 add a literal eleven-file kernel proof or import native proof objects.
+
+#### The five quantified equations
+
+`lean-selected` also checks the
+[typed matrix](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Defs.lean)
+of each original lemma against the following equations. The functions
+in the right column come from the exact named exports. In particular
+`Nothing`, `isNothing` and the four list operations have their
+**linked** values.
+
+| Word lemma | Condition equivalent to truth in the linked institution |
+|---|---|
+| [`boolListFrombitSeq_len`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L45) | The length after padding to `n` is `n`, for every count and raw sequence. |
+| [`bitSeqFromBoolList_nothing`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L59) | Testing the constructed optional sequence for absence equals testing the input list for emptiness. |
+| [`boolListFromInteger_inverse_1`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L216) | Reading the signed list written from an integer returns that integer. |
+| [`boolListFromInteger_inverse_2`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L217-L218) | Writing a read pair returns its sign and the result of reversing, dropping the initial bits equal to the sign and reversing again. |
+| [`integerFromBitSeq_inv`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L247) | Decoding a sequence encoded at the `Nothing` width returns the original integer. |
+
+[`Schemas.match?`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Check.lean)
+checks the kind, complete typed context and body. It preserves the
+Word exports, expands the certified `List.null` alternative when
+available, opens the class dictionaries and contracts beta redexes.
+`Match.aligned` is pointwise. `Match.trimmed` proves independence
+from the third local and its type. Both printers retain the unused
+quantifier. Standard represents it by a type parameter and a local.
+The other four statements use full predicate quantification inside
+closed Boolean terms. The checker recovers the universal operator's
+law from its installation, without sampling predicates. The pair
+comparison uses structural equality and the sign comparison uses
+Boolean equivalence.
+
+[`Match.native_iff`, `Match.hol4` and `Match.isabelle`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Thms.lean)
+preserve and reflect the equations under the constructor bijections
+for Word and Maybe. The runner also checks `methods` at **all twelve**
+export schemes. `readback_eq` identifies their two function tables
+when transported to the same carrier interpretation and constructor
+coordinates. It is an equality of functions on all inputs.
+
+There is a separate positive result. `compiled_eq` identifies the
+six [compiled sequence bodies](#certified-sequence-definitions) in
+their certified import contexts with the independent `BitSeq`
+algorithms, using native list and option operations. `compiled_law`
+proves all five equations there. `untrimmed_fails` refutes the
+alternative which retains redundant sign bits. The replay also rejects
+confusing the signed-list inverse with the unbounded-sequence inverse.
+
+The twelve functions read from the **two complete links** agree with
+one another. Their equality to the functions from the **smaller
+certified import contexts** remains unproved. The criteria describe
+exactly what remains to show for unconditional full-link truth of the
+five lemmas. Each native kernel independently proves the original
+printed propositions as described above.
 
 ### Unchanged Machine_word and all its imports
 

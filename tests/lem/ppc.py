@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Check the PPC kernel fixture and compare its clients with the pinned Lem compiler."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
-from check import URL, fetch, run
+from check import HERE, URL, fetch, run
+from checkpoint import BITWISE, compiled_standard
+from coverage import driver_environment
 
 
 def compare(work, src, results):
@@ -80,8 +82,56 @@ def check(work, remote):
     compare(work, src, results)
 
 
+def imported_client(work, src):
+    """Use the pinned compiler's transitive inputs, with no replacement modules."""
+    client = "examples/ppcmem-model/shiftClient.lem"
+    (src / client).write_text(
+        "open import BitwiseCompatibility\n\n"
+        "let signed (k:word) (x:word) : word = x asr k\n"
+        "let unsigned k x = x lsr k\n"
+        "let reversed k x = k asr x\n", encoding="utf-8")
+    cmd = [src / "bin/lem", "-print_env", "-wl", "ign", "-outdir", work]
+    env = dict(os.environ, LEMLIB="library")
+    output = run(*cmd, "-isa", client, cwd=src, env=env, text=True)
+    names = re.findall(r"^module (\w+) = struct$", output, re.M)
+    modules = set(names)
+    ppc = {"BitwiseCompatibility", "ShiftClient"}
+    if len(names) != 30 or len(modules) != 30 or not ppc <= modules:
+        raise ValueError("different PPC client closure")
+    theory = " ".join((work / "ShiftClient.thy").read_text().split())
+    for equation in ("signed0 (k::word0) (x::word0) = ( x >>> (unat k))", "unsigned0 k x = ( x >> (unat k))",
+                     "reversed k x = ( k >>> (unat x))"):
+        if theory.count(equation) != 1:
+            raise ValueError(f"missing Isabelle equation {equation}")
+    result = subprocess.run([*cmd, "-hol", client], cwd=src, env=env, capture_output=True, text=True)
+    if (result.returncode != 1 or "unbound variable for targets {hol}: asr" not in result.stderr
+            or "shiftClient.lem" not in result.stderr or "line 3" not in result.stderr):
+        raise ValueError(f"unexpected HOL4 result: {result.stderr}")
+    return [client, BITWISE, *(f"library/{s[0].lower()}{s[1:]}.lem" for s in sorted(modules - ppc))]
+
+
+def original_imports(work, remote, native):
+    src = fetch(work, remote)
+    run("make", "bin/lem", cwd=src)
+    paths = imported_client(work, src)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Word.Compatibility.Thms")
+    compiled = compiled_standard(work) if native else []
+    print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *compiled,
+              "--run", HERE / "examples/ShiftImports.lean", src, *paths, text=True,
+              env=driver_environment(work, coverage=True)), end="")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
-        raise SystemExit("usage: python3 -B tests/lem/ppc.py [LEM_GIT_REPOSITORY]")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path)
+    parser.add_argument("--imports", action="store_true", help="run the shift client with all original imports")
+    parser.add_argument("--native", action="store_true", help="load the compiled Standard checker (Linux)")
+    args = parser.parse_args()
+    if args.native and not args.imports:
+        parser.error("--native requires --imports")
+    remote = str(args.repository.resolve()) if args.repository else URL
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp), str(Path(sys.argv[1]).resolve()) if len(sys.argv) == 2 else URL)
+        if args.imports:
+            original_imports(Path(tmp), remote, args.native)
+        else:
+            check(Path(tmp), remote)

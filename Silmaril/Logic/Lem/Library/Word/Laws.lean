@@ -56,10 +56,13 @@ theorem Shift.bit (op : Shift) (x : BitVec w) (k i : Nat) (hi : i < w) :
     (op.run x k).getLsbD i = match op with
       | .left => !decide (i < k) && x.getLsbD (i-k)
       | .right => x.getLsbD (k+i)
-      | .arithmetic => if k+i < w then x.getLsbD (k+i) else x.msb := by
-  cases op <;> simp only [run, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight,
-    BitVec.getLsbD_sshiftRight, hi, show ¬ w ≤ i by omega, decide_true, decide_false,
-    Bool.not_false, Bool.true_and]
+      | .arithmetic => if k+i < w then x.getLsbD (k+i) else x.msb :=
+  Proofs.shift_bit op x k i hi
+
+/-- The comparison includes zero width and counts at or above the width. -/
+theorem Shift.right_eq_iff (x : BitVec w) (k : Nat) :
+    Shift.arithmetic.run x k = Shift.right.run x k ↔ k = 0 ∨ x.msb = false :=
+  Proofs.right_shifts x k
 
 theorem length_toBl (x : BitVec w) : (toBl x).length = w := by simp [toBl]
 

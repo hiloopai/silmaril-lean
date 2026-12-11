@@ -296,14 +296,50 @@ Planning uses source scopes. Installation rechecks the proposal against the
 class descriptors frozen at their declarations. A missing definition or
 a mismatch, including one caused by shadowing during planning, is an error.
 
-Abstract goals need supplied dictionaries. Rigid goals use the factories
-in the current file and reachable imports, newest registration first.
+Abstract goals need supplied dictionaries. Rigid goals use all factories
+registered by preceding jobs, newest first. The pinned
+[file driver](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L413-L437)
+filters the file's module names and carries the instance table forward.
+[Leaving a submodule](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L227)
+also retains its registrations. An instance in an earlier, unimported
+file can satisfy a goal without bringing any of that file's source
+names into scope. `Inventory.visible` is an optional lexical report.
+Use `inventory` on the **preceding** component history for checking
+and for override warnings.
 The [reference](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3348-L3372)
 checks for an override and generates an instance module name from the
 class and type head. The adapter checks collisions with earlier instances
 and module names in the same scope. `Classes.Adapter.overrides` reads
 warnings from `inc.readNotes`. Each associates the new factory key with
 the previously selected ordinary profile. The factory itself is private.
+
+[The history laws](../../../Silmaril/Logic/Lem/Classes/Adapter/History/Thms.lean)
+connect the component notes to the executable resolver.
+
+- `inventory_factories` retains just the registrations, in order.
+  `Installed.load` proves that valid profiles with the indicated
+  typed symbols suffice to load the exact table. `Installed.registrations`
+  relates each class's ordered keys to its actual typed factories.
+- `resolve_history` gives identical evidence at every depth in a
+  fixed world if each class's ordered key/profile list is unchanged.
+  The premise covers classes used by recursive prerequisites.
+- With ranked defaults and enough depth, `RankedDefaults.root_iff`
+  characterizes selection by a rigid goal, a match with finitely
+  derivable prerequisites and no earlier such candidate.
+  `RankedDefaults.swap_changes` proves that exchanging two distinct
+  viable entries at the front changes the search result. The entries
+  may return equal values.
+
+The [source scheduler](../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean)
+moves missing dependencies ahead of the blocked file and resumes that
+file before later independent providers. Check `development.order`
+when supplying independent files with overlapping instances.
+[History.Tests](../../../Silmaril/Logic/Lem/Classes/Adapter/History/Tests.lean)
+checks both orders, nested modules, a reexport, a conditional default
+and a private method. A provider scheduled after an otherwise
+unsatisfied call cannot rescue it. Use `-no_dep_reorder` in Lem on an
+already topological sequence to compare cutoffs. Different valid
+schedules need not agree.
 
 In the [reference matcher](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999)
 two tuple heads must have the same arity. At registration the source
@@ -945,6 +981,16 @@ For a concrete method use on each side of a later conditional default,
 the pinned OCaml output can use the default at **both** sites.
 Ending the file before the default can change the earlier result.
 
+The same distinction applies across files on HOL4 and Isabelle.
+In `History.Tests`, placing `Later` after `Direct` leaves the installed
+HOL4 value true. The reference printer emits false using the final
+instance. Rechecking the earlier `Use.Reader.seen` against the final
+table also gives false. A direct call can inline the selected field,
+whereas printing a constrained call can fail to name an unimported
+dictionary after typechecking succeeds. Standard can evaluate it
+using the typed factory. These checks establish neither printability
+nor equivalence to final-table translation of the whole program.
+
 A target-selected inline binding of an existing local method or qualified
 function installs a private, separately checked body at the original
 qualified scheme. Put the class hook before the generic replacement hook.
@@ -968,7 +1014,7 @@ false to true when comparing the prefix with the full file.
 
 For an earlier value job `Job.install s d p`, call
 `Classes.Adapter.retranslate w info s d` with the later world and
-inventory visible at the desired cutoff. This checks the original syntax
+inventory at the desired cutoff. This checks the original syntax
 at its original qualified scheme, using the job's lexical namespace for
 names and the supplied inventory for dictionary and replacement choices.
 The result contains a `Retranslated` certificate and satisfies
