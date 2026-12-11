@@ -44,7 +44,7 @@ private def read (a : Site b.development.world) :=
   let bundle := Reconstruction.Whole.Bundle.ofInstall (reader b.prepared (.refl _))
   bundle.install (a.rules (d := .standard b)) (a.types (d := .standard b)) a.install
 
-/-- Change only the alleged header, leaving the preceding world intact. -/
+/-- Keep the original job available while changing one premise at a time. -/
 private def controls (a : Site b.development.world) : Bool :=
   let test (node : Surface.DeclNode) := (issued? b.prepared a.install.extension a.scope
     {a.decl with val := node} a.pub).isNone
@@ -54,16 +54,20 @@ private def controls (a : Site b.development.world) : Bool :=
     test (.directive (.patternMatch ts flag id ps names.reverse elim)) &&
     test (.directive (.patternMatch ts flag id ps names none)) &&
     (issued? b.prepared a.install.extension a.scope a.decl {}).isNone &&
+    (issued? b.prepared (a.install.extension.comp (.id _)) a.scope a.decl a.pub).isNone &&
+    (flag || (issued? {b.prepared with collections? := none} a.install.extension a.scope a.decl a.pub).isNone) &&
     (issued? b.prepared a.install.extension {a.scope with path := ["Other"]} a.decl a.pub).isNone
   | _ => false
 
 private def report :=
   (cuts b).map fun a => (a.scope.path, (read b a).isSome, controls b a)
 
-private theorem certified_site (k : Key) (ok : report b = [(k, true, true)]) :
-    ∃ a ∈ cuts b, a.scope.path = k ∧
-      ∃ x : Reconstruction.Whole.Installation (contract b.prepared) a.install.extension a.scope a.decl a.pub,
-        law b.prepared (.refl _) x := by
+private def Recovered (k : Key) : Prop :=
+  ∃ a ∈ cuts b, a.scope.path = k ∧
+    ∃ x : Reconstruction.Whole.Installation (contract b.prepared) a.install.extension a.scope a.decl a.pub,
+      law b.prepared (.refl _) x
+
+private theorem certified_site (k : Key) (ok : report b = [(k, true, true)]) : Recovered b k := by
   have mem : (k, true, true) ∈ report b := by rw [ok]; exact List.mem_singleton_self _
   obtain ⟨a, ha, eq⟩ := List.mem_map.mp mem
   exact ⟨a, ha, congrArg Prod.fst eq, ((read b a).get (congrArg (·.2.1) eq)).down⟩
@@ -78,8 +82,13 @@ private theorem bytes_ok : report (bytesDev t on) = [(["String"], true, true)] :
 private theorem sets_ok : report (Collections.Client.SetPatterns.linked t on) = [(["Set"], true, true)] := by
   rcases on with rfl | rfl <;> lem_rfl
 
+private theorem recovered :
+    Recovered (bytesDev t on) ["String"] ∧ Recovered (Collections.Client.SetPatterns.linked t on) ["Set"] :=
+  ⟨certified_site _ _ (bytes_ok t on), certified_site _ _ (sets_ok t on)⟩
+
 run_elab do
-  for n in [``reader, ``Registered.meaning, ``certified_site, ``bytes_ok, ``sets_ok] do
+  for n in [``reader, ``Registered.meaning, ``Header.bindings, ``Cases.Inverse.matches_empty, ``Cases.Inverse.matches_more,
+      ``Cases.Inverse.miss, ``bytes_exhaustive, ``recovered] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {n}"

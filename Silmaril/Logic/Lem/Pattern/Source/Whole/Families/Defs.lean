@@ -25,6 +25,16 @@ def sets (h : Collections.Carriers D) (a : Ty n) : Cases D (Collections.set a) a
   empty δ x := h.elts δ a x = ∅
   more δ x y := h.elts δ a x = {y}
 
+/-- Test and projection equations for both cases on arbitrary open inputs.
+The selector has no specified behavior on a miss. -/
+def Cases.Inverse {obs : @Observations D} {F : Fragment} {M : @Model D F} (c : Cases D a b)
+    (k : @Constant D obs F n M a) {make : Closed F (.arr b a)} (v : @View D obs F n a b M (.ctor make)) : Prop :=
+  letI := D
+  letI := obs
+  ∀ {d} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Γ a),
+    ((k.test u).eval M δ ρ = true ↔ c.empty δ (u.eval M δ ρ)) ∧
+    ∀ y, ((v.test u).eval M δ ρ = true ∧ (v.select u).eval M δ ρ = y ↔ c.more δ (u.eval M δ ρ) y)
+
 /-- Both named heads must exist and specialize. On a hit the payload
 is exactly the one supplied to the subpatterns. -/
 def Recognizes {obs : @Observations D} {F : Fragment} {M : @Model D F}
@@ -36,12 +46,27 @@ def Recognizes {obs : @Observations D} {F : Fragment} {M : @Model D F}
     e = some z ∧ m = some h ∧ z.arity = 0 ∧ h.arity = extra + 1 ∧
     z.instantiate a = some (.constant k) ∧ h.instantiate a = some (.applied extra b make v) ∧
     k.route?.isSome = routes ∧ v.route?.isSome = routes ∧
-    ∀ {d} {Γ : Ctx n d} (δ : TyEnv n) (ρ : Env δ Γ) (u : Term F Γ a),
-      ((k.test u).eval M δ ρ = true ↔ c.empty δ (u.eval M δ ρ)) ∧
-      ∀ y, ((v.test u).eval M δ ρ = true ∧ (v.select u).eval M δ ρ = y ↔ c.more δ (u.eval M δ ρ) y)
+    c.Inverse k v
 
 inductive Kind where
   | bytes | sets
+
+/-- The lexical reference reaches the locally defined value at its
+complete scheme, including any dictionary arguments. -/
+def Bound (f : Frame) (s : Scope) (x : String) (sig : Scheme) : Prop :=
+  s.visible.values.lookup x = some (s.key x) ∧
+  (f.lookup (s.key x)).map Sigma.fst = some sig ∧ (f.bodyAt (s.key x)).isSome
+
+def Bindings (f : Frame) (s : Scope) : Kind → Prop
+  | .bytes =>
+    let x : Ty 1 := .param 0
+    s.path = ["String"] ∧ Bound f s "empty_string" ⟨0, string⟩ ∧
+      Bound f s "cons_string" ⟨0, char.arr (string.arr string)⟩ ∧
+      Bound f s "string_case" ⟨1, string.arr (x.arr ((char.arr (string.arr x)).arr x))⟩
+  | .sets =>
+    s.path = ["Set"] ∧ Bound f s "empty" Collections.Op.empty.profile.lower ∧
+      Bound f s "singleton" Collections.Patterns.singletonSlot.selected.lower ∧
+      Bound f s "set_case" Collections.Op.cases.profile.lower
 
 /-- These equations also cover qualified uses through imports. -/
 def Registered (ns : Namespace) (e m : Surface.Path) : Kind → Prop

@@ -1483,6 +1483,58 @@ concern the linked runtime. Neither external prover was run.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Tests +Silmaril.Logic.Lem.Pattern.Source.Whole.MixedTests
 ```
 
+### Registered String and Set pattern families
+
+The pinned [String declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/string.lem#L144)
+is exhaustive. The [Set declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L220)
+is inexhaustive. Standard publishes the family in the namespace and
+leaves the runtime world unchanged. Neither directive contains an
+expression operand.
+
+For a prepared Standard policy `p` included in the active rules by
+`inc`, add the [installation reader](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Read.lean)
+to the existing bundle. Keep the enclosing expression hooks.
+
+```lean
+bundle.union (Reconstruction.Whole.Bundle.ofInstall
+  (Pattern.Source.Whole.Families.reader p inc))
+```
+
+The reader checks the actual identity extension, exact metadata,
+family spelling and flag, the existing library checks on the preceding
+definitions, and registration of the written names in the resulting
+scope. Set also requires the mathematical collection supply.
+[`Header.bindings`](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Thms.lean)
+recovers the lexical keys, complete schemes and availability of saved
+bodies for both constructors and the case function.
+
+`Registered.meaning` applies again in a later world with the same
+rules and carriers when the two names resolve to the family there.
+It gives both specialized heads of the actual Standard resolver at
+every lexical type arity. An empty byte list or a first byte and tail
+accounts for every string. The two string views have coverage routes.
+The set views have none. They recognize exactly the empty set and
+singletons at any element type. Both tests fail on every other set,
+including infinite sets.
+
+`Cases.Inverse.matches_empty` preserves the input environment.
+`matches_more` passes the exact payload to an arbitrary subpattern
+and retains all of its bindings. `miss` is independent of the selector
+default. These laws use the primitive inclusions in the preceding
+world. A printer token or a live scheme gives no equation for an
+arbitrary named eliminator. For the specific parsed String equations,
+see [`Strings.Source.case_eq` and `pattern_agreement`](../../../Silmaril/Logic/Lem/Library/Strings/Source/Thms.lean).
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Families/Tests.lean)
+read both directives with reduced imports for both target selections.
+They also change the flag, order, eliminator, owner, publication,
+transition or Set support, and require rejection.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Tests
+```
+
 ## Explicit partial matches
 
 Standard and the standalone pattern linker require coverage for explicit matches.
