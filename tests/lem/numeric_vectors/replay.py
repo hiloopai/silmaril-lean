@@ -22,7 +22,7 @@ in print ("Proved " ^ name ^ "\n") end;
 
 ISA_CHECK = r"""ML \<open>
 val proofs = @{thms %s}
-val _ = if length proofs = 14 andalso null (Thm_Deps.all_oracles proofs) andalso
+val _ = if length proofs = 16 andalso null (Thm_Deps.all_oracles proofs) andalso
   forall (null o Thm.hyps_of) proofs andalso forall (null o Thm.prems_of) proofs
   then () else error "unexpected oracle or hypothesis"
 \<close>
@@ -32,8 +32,8 @@ end
 
 def inputs(path):
     rows = [line.split("\t") for line in path.read_text().splitlines()]
-    if len(rows) != 14 or len(dict(rows)) != 14:
-        raise ValueError(f"Expected 14 distinct checks in {path.name}")
+    if len(rows) != 16 or len(dict(rows)) != 16:
+        raise ValueError(f"Expected 16 distinct checks in {path.name}")
     return dict(rows)
 
 
@@ -78,7 +78,7 @@ def check(directory, hol_root):
     if proved != ["Proved " + k for k in hol]:
         raise RuntimeError("Incomplete HOL4 replay")
     run(isa_cmd, directory)
-    print("HOL4 and Isabelle each proved 14 equations without hypotheses or oracles.")
+    print("HOL4 and Isabelle each proved 16 equations without hypotheses or oracles.")
 
     # Require a failure at the altered coordinate, after the fusion check.
     for rows in (hol, isa):
@@ -104,6 +104,7 @@ if __name__ == "__main__":
     rev = subprocess.check_output(["isabelle", "version", "-i"], text=True)
     if rev.strip() != ISABELLE_REVISION:
         raise SystemExit(f"Use Isabelle2026 at {ISABELLE_REVISION}")
-    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode"], check=True)
+    subprocess.run(["lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Shallow.MatrixCode",
+                    "+Silmaril.Logic.Lem.Numeric.Vector.Church.Inline"], check=True)
     with tempfile.TemporaryDirectory() as tmp:
         check(Path(tmp), hol_root)
