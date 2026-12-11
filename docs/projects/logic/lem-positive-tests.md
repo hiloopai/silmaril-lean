@@ -193,9 +193,28 @@ equations at the selected class dictionary. Replacing the recursive
 call on the left child by a call on the parent would admit no total
 solution when some leaf has positive weight.
 
-The remaining inputs exercise other boundaries.
+## Refuted obligations
 
-- `out10` uses a locally declared term type in a relation with a witness.
+The remaining three roots have a separate `refutation` record on
+each selection with `--supplements`. The reader requires
+`phase = refuted` and preserves the actual strict diagnostics.
+It counts one `refuted-with-witnesses` and two `refuted-datatypes`.
+These counts are disjoint from all strict links and pattern completions.
+Of the nine strict links, one uses the ordinary mathematical profile
+and eight use the explicitly listed additional interpretations.
+No interpretation of a refuted obligation is supplied.
+
+- [`out10`](lem-recursion.md#substitution-and-reduction-in-out10)
+  requests a pure `eval : input -> output`. Both printers stop at
+  `ctx_app_arg`. The ordinary link stops earlier at the substitution.
+  Using the same mathematical preparation on all 18 inputs,
+  `Out10.linkRefuted` checks the original substitution, three rules
+  and witness package. The reader checks the jobs of this partial
+  development, including the predicate, witness constructors and
+  checker, and requires `eval` to be absent from both runtime tables
+  and public resolution. Only applications can step. A variable
+  therefore refutes a selector required to return a successor on
+  every input, including in the two induced target interpretations.
 - In [`coq_backend_skips`][skips], `C2` takes a Boolean and `C3`
   takes a function on the datatype itself. [`noFullC3`][limits]
   applies the existing Cantor obstruction. If `C2` is injective,
@@ -207,10 +226,22 @@ The remaining inputs exercise other boundaries.
   can have a point. The earlier name conflict and the absence of
   a free inhabited model are independent.
 
-The checkpoint requires both datatype tests to fail within their
-original root. These mathematical obstructions concern the stated
-interpretations. They do not rule out other function spaces or
-non-inductive semantics.
+The [datatype checks][refutations] inspect the active final group
+directly in each original parse. They run `declareAll` and
+`lowerType` in an isolated scope with the standard Boolean type
+and the group's own heads. `arrow?` certifies formation of the
+two obstructing fields and rules out joint injectivity.
+`mutual?` checks that the two unary constructors are the only
+alternatives and keep the same parameter. It rules out simultaneous
+induction for pointed Core carriers. The [kernel tests][ref-tests]
+include nearby groups that do not meet these criteria.
+These checks neither install the groups nor certify the preceding
+declarations. In `coq_test` the diagnostic at line 40 and the
+checked group at line 61 refer to different declarations.
+The results leave other function spaces and non-inductive semantics open.
+
+[refutations]: ../../../Silmaril/Logic/Lem/Datatype/Source/Refutations/Defs.lean
+[ref-tests]: ../../../Silmaril/Logic/Lem/Datatype/Source/Refutations/Tests.lean
 
 ## What fixes the arithmetic types
 
@@ -332,7 +363,7 @@ Run the proof examples independently with
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
-  +Silmaril.Logic.Lem.Datatype.Source.BackendTests \
+  +Silmaril.Logic.Lem.Datatype.Source.Refutations.Tests +Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets \
   +Silmaril.Logic.Lem.Standard.Opaque.Examples +Silmaril.Logic.Lem.Standard.Opaque.Tests
 ```
 
