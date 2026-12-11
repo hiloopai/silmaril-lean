@@ -17,7 +17,7 @@ private theorem read (hd : w.types = Vector.types T) (inh : Populated sig)
     (body : ∀ ν ok, Meaning.Reads w.lookup ns (w.runtimeAt hd) ok
       (values (ns := ns) hd ok (μ ν ok)) u.locals raw u.term) :
     ∃ (a : Operand ns sig initial raw e) (ys : Trees w ns raw (a.family w inh X)),
-      ∀ ν ok δ ρ, a.value hd μ ys ν ok δ ρ = t.eval (w.runtimeAt hd) ν ok δ ρ := by
+      ∀ ν ok δ ρ, a.value hd w.runtime μ ys ν ok δ ρ = t.eval (w.runtimeAt hd) ν ok δ ρ := by
   let _ := Vector.types T
   refine ⟨⟨u.locals, u.type, h⟩, fun i => (body i.val i.property).choose, ?_⟩
   intro ν ok δ ρ
@@ -28,7 +28,7 @@ variable {b : Surface.Binding Surface.Expr} {x : Surface.Name} {rhs : Surface.Ex
 
 private theorem prefixValue {qs} {f : Adapter.Forward w ns e sig} (a : Prefix f qs raw)
     (hd : w.types = Vector.types T) (inh : Populated sig) :
-    ∃ ys : Trees w ns raw (a.family inh), a.value hd ys = f.family.denote (w.runtimeAt hd) := by
+    ∃ ys : Trees w ns raw (a.family inh), a.value hd w.runtime ys = f.family.denote (w.runtimeAt hd) := by
   let _ := Vector.types T
   refine ⟨fun _ => .form .applied (fun i => i.elim0), ?_⟩
   funext ν ok δ
@@ -38,7 +38,7 @@ private theorem prefixValue {qs} {f : Adapter.Forward w ns e sig} (a : Prefix f 
       (Core.Curried.curry δ _ _ (a.meaning ν M ok δ .applied (fun j => j.elim0))) (a.arrow_at ν).symm =
       M _ (f.family.symbol ν ok) δ := by
     rw [h]; exact eq_of_heq ((eqRec_heq _ _).trans (eqRec_heq _ _))
-  exact congrArg _ endval
+  exact congrArg (cast (congrArg HOL.Pointed.carrier (sig.scheme.body.denote_erase ν δ))) endval
 
 theorem plain (eq : bindingRhs b = some (x, rhs)) (defn : Adapter.Defines T w s x.val rhs v) :
     ∃ (g : Binding T s x.val b rhs v w) (ys : g.Forest), g.Matches ys := by
@@ -76,8 +76,9 @@ theorem qualified (eq : bindingRhs b = some (x, rhs)) (defn : Adapter.Constraine
   refine ⟨g, Eq.ndrec (motive := trees) ys body.context.1, ?_⟩
   have cancel : Eq.ndrec (motive := trees) (Eq.ndrec (motive := trees) ys body.context.1)
     body.context.1.symm = ys := eq_of_heq ((eqRec_heq _ _).trans (eqRec_heq (φ := trees) body.context.1 ys))
-  change body.sig.uncurry out.value = a.qualified hd _
-  refine Eq.trans ?_ (congrArg (a.qualified hd) cancel.symm)
+  apply (body.sig.dictionaryEquiv _).eq_symm_apply.mpr
+  change body.sig.uncurry out.value = a.qualified hd z.runtime _
+  refine Eq.trans ?_ (congrArg (a.qualified hd z.runtime) cancel.symm)
   apply ((congrArg body.sig.uncurry m.denote).trans (body.uncurry_denote hd)).trans
   funext ν ok δ ds
   exact congrArg (cast (congrArg HOL.Pointed.carrier (body.sig.plain.scheme.body.denote_erase ν δ)))

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Operand
+public import Silmaril.Logic.Lem.Numeric.Source.Whole.Dictionaries
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Public
 
 /-! # Lexical numeric profiles and equations for the chosen operand trees -/
@@ -59,15 +60,22 @@ def family : {w : Frame} → Binding T s x b rhs v w → Reconstruction.Whole.Fa
 
 abbrev Forest (g : Binding T s x b rhs v w) := Trees w s.visible b.body.val g.family
 
-/-- Compare whole functions. The RHS uses the chosen trees at the preceding
-interpretation. Class arguments range over every type-correct dictionary. -/
-def Matches : {w : Frame} → (g : Binding T s x b rhs v w) → g.Forest → Prop
-  | _, .plain _ hd _ z u .., ys => z.value = u.plain hd ys
-  | _, .forward _ hd _ z _ u .., ys => z.value = u.value hd ys
-  | _, .qualified (w := w) _ q c hd h z u _ _ _ ctx, ys =>
-    q.uncurry z.value = u.qualified hd
+def output : {w : Frame} → (g : Binding T s x b rhs v w) → Export T v (s.key x) g.signature
+  | _, .plain _ _ _ z .. | _, .forward _ _ _ z .. | _, .qualified _ _ _ _ _ z .. => z
+
+/-- A native function from the chosen source trees. Its lexical
+globals, family symbols and dictionaries use the incoming model. -/
+noncomputable def value : {w : Frame} → (g : Binding T s x b rhs v w) → g.Forest →
+    @Core.Model w.types w.frag → g.signature.scheme.Values (Vector.types T)
+  | _, .plain _ hd _ _ u .., ys, M => u.plain hd M ys
+  | _, .forward _ hd _ _ _ u .., ys, M => u.value hd M ys
+  | _, .qualified (w := w) _ q c hd h _ u _ _ _ ctx, ys, M =>
+    (q.dictionaryEquiv (Vector.types T)).symm (u.qualified hd M
       (Eq.ndrec (motive := fun ns => Trees w.frame ns b.body.val (u.family w.frame h (Meaning.Methods c q.needs)))
-        ys ctx.1.symm)
+        ys ctx.1.symm))
+
+/-- Compare whole functions, including every type-correct dictionary. -/
+def Matches (ys : g.Forest) : Prop := g.output.value = g.value ys w.runtime
 
 theorem domain : g.family.Index = {ν // Satisfies g.signature.scheme.ranges ν} := by
   cases g <;> rfl
