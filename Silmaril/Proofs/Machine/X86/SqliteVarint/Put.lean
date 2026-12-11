@@ -66,8 +66,7 @@ theorem putOne (lo : x.toNat < 128) (hw : Ext.storeN m 16 1 (byteWord x.toBitVec
   rw [ite_eq_left lo]
   let q := ip (headPut x) 248
   apply storeStep (s := q) (dest := 251) d248 rfl (.inl rfl) rfl hw hv (by omega)
-  apply quiet (t := ip (q.write .rax 1) 256) d251 (by decide) rfl rfl
-  exact ret d256 rfl rfl hl
+  exact quietNext d251 (ret d256 rfl rfl hl)
 
 private def secondPut (x : UInt64) := cmp (headPut x) 16383 205
 
@@ -84,9 +83,6 @@ private theorem enterTwo {es n} (hi : 128 ≤ x.toNat) (short : x.toNat < 16384)
     simp [show x.toNat ≤ 16383 by omega, secondPut, ip, cmp]
   · simp [Ext.exec, Ext.aluStep, Ext.retire, Ext.readRM, Ext.Sz.read,
       secondPut, cmp, ip, State.read, Ext.AluOp.flagsN]
-
-private def logic (s : State) (r : Reg) (v : BitVec 32) (dest : Word) :=
-  { s.write r (v.setWidth 64) with rip := dest, flags := Ext.logicFlagsN v }
 
 private def low (x : UInt64) := x.toBitVec.setWidth 32 &&& 127#32
 private def high (x : UInt64) := (x.toBitVec >>> 7).setWidth 32 ||| 0xffffff80#32
@@ -121,25 +117,13 @@ theorem putTwo (hi : 128 ≤ x.toNat) (short : x.toNat < 16384)
     (hl : PopOK u) :
     Path 16 (start (.put x)) m [putB 17 (x.toNat % 128), putB 16 (128 + x.toNat / 128)] 2 u := by
   apply enterTwo hi short
-  let a := ip ((secondPut x).write .rax x.toBitVec) 219
-  let b := logic a .rsi (low x) 222
-  let c := { b.write .rax (x.toBitVec >>> 7) with
-             rip := 226
-             flags := Ext.ShiftOp.shr.flags x.toBitVec 7 b.flags }
-  let d := logic c .rax (high x) 233
-  apply quiet (t := a) d216 (by decide) ?_ rfl
-  · apply quiet (t := b) d219 (by decide) rfl rfl
-    apply quiet (t := c) d222 (by decide) ?_ rfl
-    · have lowByte : byteWord (c.read .rsi) = BitVec.ofNat 64 (x.toNat % 128) := by
-        rw [← lowNat x, BitVec.ofNat_toNat]; rfl
-      apply storeStep (s := c) (dest := 230) d226 rfl (.inr rfl) rfl (by rw [lowByte]; exact hw) hv (by omega)
-      apply quiet (t := d) d230 (by decide) rfl rfl
-      have highByte : byteWord (d.read .rax) = BitVec.ofNat 64 (128 + x.toNat / 128) := by
-        rw [← highNat short, BitVec.ofNat_toNat]; rfl
-      apply storeStep (s := d) (dest := 235) d233 rfl (.inl rfl) rfl (by rw [highByte]; exact hw') hv' (by omega)
-      apply quiet (t := ip (d.write .rax 2) 240) d235 (by decide) rfl rfl
-      exact ret d240 rfl rfl hl
-    · rfl
-  · rfl
+  rw [← lowNat x, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hw
+  rw [← highNat short, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hw'
+  -- Split the value before the low-byte store.
+  refine quietNext d216 <| quietNext d219 <| quietNext d222 ?_
+  refine storeStep (a := 17) (dest := 230) d226 rfl (.inr rfl) rfl hw hv (by omega) ?_
+  refine quietNext d230 ?_
+  refine storeStep (a := 16) (dest := 235) d233 rfl (.inl rfl) rfl hw' hv' (by omega) ?_
+  exact quietNext d235 (ret d240 rfl rfl hl)
 
 end Silmaril.Proofs.Machine.X86.SqliteVarint

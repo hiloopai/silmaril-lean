@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.X86.SqliteVarint.Short.Defs
+public import Silmaril.X86.SegVC
 
 @[expose] public section
 
@@ -36,6 +37,15 @@ theorem quiet (hd : instruction codecImage s.rip = some (i, len)) (hr : i ≠ .r
     (he : Ext.exec i s m len = .ok t m) (ha : MemEvent.extAccesses i s len = [])
     (h : Path fuel t m es n u) : Path (fuel+1) s m es n u :=
   prefixStep (xs := []) hd hr he (by simp [effects, ha]) h
+
+/-- Continue from the computed post-state of a decoded, non-returning instruction with no accesses. -/
+theorem quietNext (hd : instruction codecImage s.rip = some (i, len))
+    (k : SegVC.onOk (fun t v => Path fuel t v es n u) (Ext.exec i s m len))
+    (hr : i ≠ .ret := by decide) (ha : MemEvent.extAccesses i s len = [] := by rfl) :
+    Path (fuel+1) s m es n u := by
+  cases he : Ext.exec i s m len <;> rw [he] at k
+  case ok t v => exact prefixStep (xs := []) hd hr he (by simp [effects, ha]) k
+  all_goals exact False.elim k
 
 def PopOK (m : Memory) := m.readBytes 72 8 = some (Silmaril.Machine.LittleEndian.encodeWords [4096])
 
