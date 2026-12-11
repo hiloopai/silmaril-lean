@@ -1,6 +1,8 @@
 module
 
-import Silmaril.Logic.Lem.Standard.Defs
+import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Library.Structural.Either.Defs
+meta import Silmaril.Logic.Lem.Library.Structural.Either.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Mixed application hints in an imported scope on both targets -/
@@ -52,5 +54,26 @@ private def run (t : Surface.Target) (s : String) : Check (List Bool) :=
     !(run t (client.replace "fun b -> (Nothing" "fun (b : list bool) -> (Nothing")).isOk &&
     !(run t (client.replace "Just b :" "Just z :")).isOk &&
     !(run t (client.replace "(true:bool)) false" "(true:bool)) Nothing")).isOk
+
+open scoped Shallow
+
+private def higher := lem_files% ["client.lem" => "open import Either
+let call (f : bool -> bool) = f true
+let ignore (b : bool) = false
+assert yes: either call ignore (Left (fun b -> b))
+assert no: either call ignore (Right true)"]
+
+-- Link the certified Either declarations at distinct payload types.
+-- Inspect the names in the kernel and the two return values in the evaluator.
+private def inputs := Either.Source.files.val ++ higher.val
+
+set_option maxRecDepth 65536 in
+example (t : Surface.Target) (on : t = .hol ∨ t = .isabelle) :
+    (Standard.linkFiles t inputs).toOption.map (fun p => p.snd.claims.map (·.key)) =
+      some [["Client", "yes"], ["Client", "no"]] := by
+  rcases on with rfl | rfl <;> lem_rfl
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (Standard.linkFiles t inputs).toOption.map (fun p => p.snd.claims.map Claim.run) == some [true, false]
 
 end Silmaril.Logic.Lem.Library.Structural.ApplicationTests

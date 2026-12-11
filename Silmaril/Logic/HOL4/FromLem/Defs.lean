@@ -58,7 +58,7 @@ def ty : Core.Ty n → Ty O n
 
 theorem ty_subst (a : Core.Ty n) (σ : Fin n → Core.Ty m) :
     ty B (a.subst σ) = (ty B a).subst (fun i => ty B (σ i)) := by
-  induction a <;> simp [ty, Core.Ty.subst, subst_saturate, Fam.subst, *]
+  induction a <;> simp [ty, Core.Ty.subst, Core.mappedArgs_eq, subst_saturate, Fam.subst, *]
 
 def scheme (s : Core.Scheme) (h : ∀ i, i ∈ (ty B s.body).vars) : Scheme O :=
   ⟨s.arity, ty B s.body, h⟩
