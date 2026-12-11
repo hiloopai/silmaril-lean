@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Adapter.Claims
 public import Silmaril.Logic.Lem.Classes.Adapter.Mixed
-public import Silmaril.Logic.Lem.Classes.Adapter.Reference
+public import Silmaril.Logic.Lem.Classes.Adapter.Receiver
 public import Silmaril.Logic.Lem.Classes.Adapter.Numerals
 
 /-! # Type classes in the standard Lem file linker -/
@@ -179,6 +179,12 @@ def hooks {t policy D} (inc : Component (rules t) policy D) (fuel := 512) :
           return Elaboration.Installation.step (f.comp ext) hr cs (inc.declarationStep _ _ _ _ _ _ decl) ok
         else reject d.span "publication disagrees with the checked class body"
     else none
+  expressionGroup _ hr _ ns _ go _ _ δ e hint _ :=
+    match e with
+    | ⟨_, .app f x⟩ => if bareCallback x.val then
+        callbackApp (inventory (inc.readNotes hr) ns).context go δ fuel f x hint
+      else none
+    | _ => none
   expressionKeys w hr _ := expressionKeys inc fuel w hr
   expression w hr _ ns ps go ls Γ := expressionKeys inc fuel w hr ns ps go ls Γ (.empty Γ)
 

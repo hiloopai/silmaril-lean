@@ -1408,7 +1408,7 @@ with a Standard link, public path, requested signature and depth bound.
 It can read a class call on a local tuple even when the Core type does
 not determine the immediate tuple width. It checks an **existing**
 `Job.definition` translation. For class-managed `Job.install` sites,
-see [the exported definition reader](#reading-an-exported-definition).
+use [`Scoped.installed?`](#propagating-a-receiver-domain-into-a-callback).
 
 The [term reader](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Read.lean)
 finds the original job in its lexical namespace and reads the exact
@@ -1465,6 +1465,62 @@ to unrestricted upstream elaboration follows.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Classes.Grouping.Scoped.Tests
+```
+
+### Propagating a receiver domain into a callback
+
+Consider two functions taking a callback, one at
+`(bool * bool * bool) -> bool`, the other at
+`(bool * (bool * bool)) -> bool`. The callback
+`(fun x -> tag x x)` needs the grouping of `x` to select the
+instance. The erased carrier of the receiver leaves this open.
+
+* During linking, [`Adapter.callbackApp`](../../../Silmaril/Logic/Lem/Classes/Adapter/Receiver.lean)
+  handles a bare lambda on an ordinary monomorphic named receiver
+  when the first callback parameter has an ambiguous carrier.
+  The existing mixed-application constraints must give the same
+  Core arrow. `receiving` reads the scoped arrow and preserves any
+  independently available operand key. Only if that key is absent
+  does it try checking the operand at the receiver's domain.
+  `Receiving.agrees` derives the mixed application's original
+  `DomainAgrees` requirement. Both children are then checked
+  through the active policy with their keys. A failed check
+  commits to the diagnostic.
+* During readback, the receiver supplies a tentative domain at the
+  operand site. [`Tracks.rigid_app_iff`](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Thms.lean)
+  explains why this works. For **any** fixed rigid receiver tracked
+  at a grouped arrow, tracking the application is equivalent to
+  checking the argument at that domain and returning that result key.
+  `Tracks.lambda_iff` then requires agreement with the written
+  parameter and checks the body in the extended scope. These laws
+  allow arbitrary extension rules. They do not rely on which instance
+  has priority.
+* Use [`Scoped.installed?`](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Installed.lean)
+  for a `Job.install` with indexed calls under such binders. It uses
+  [`Linked.source?`](#reading-an-exported-definition), the original
+  job's key, and its ordered dictionary slots **before** any later
+  instances. `Installed.typed` and `Installed.lowers` concern the
+  original RHS in that frame. `source.saved` identifies the transported
+  term at the export. `Installed.denotes` gives the public value
+  at every type and dictionary assignment using the original
+  runtime. The profile supports ordinary nodes and indexed calls.
+  A missing root key or unsupported child can still prevent readback.
+
+The [continuation test](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/ReceiverTests.lean)
+imports the previous two files. On both Standard targets, the two
+receivers are equal functions at the erased carrier, with distinct
+source domains. The same bare lambda in the two calls selects
+different factories and returns opposite answers. The kernel also
+checks the diagnostics for five independent continuations that
+disagree with the receiver or the second operand. At the
+[pinned revision](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+the compiler accepts the calls and rejects these five conflicts.
+The generated HOL4 and Isabelle definitions agree on the receiver
+equality and the distinct Boolean results. This comparison is
+specific to these inputs.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Grouping.Scoped.ReceiverTests
 ```
 
 ### Reading an exported definition
