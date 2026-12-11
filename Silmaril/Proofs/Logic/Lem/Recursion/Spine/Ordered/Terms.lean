@@ -45,7 +45,7 @@ theorem supply_eval (N : Model (F.sum (decl t))) (δ : TyEnv n)
   exact Fin.cases rfl (fun k => k.elim0) j
 
 include hd hl in
-private theorem dispatchAt_eval (p : Focus b t) (δ : TyEnv n) (ρ : Env δ Γ)
+theorem dispatchAt_eval (p : Focus b t) (δ : TyEnv n) (ρ : Env δ Γ)
     (z : Term F Γ t) (c : Term F Γ (branch b t)) :
     (dispatchAt data lists p z c).eval M δ ρ =
       p.diagonal (fun ys => List.casesOn ys (z.eval M δ ρ) (c.eval M δ ρ)) := by

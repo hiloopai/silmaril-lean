@@ -37,12 +37,10 @@ def rows? (s : Scope) : (bs : List Binding) → Option {m : Rows s // m.bindings
 
 open Pattern.Linker.Constraints
 
-/-- Share exactly one monotype per primary across all clauses. A
-numeral supplies no default. Even hidden variables must be determined
-before any expression is checked in the actual predecessor. -/
-def propose {obs : @Pattern.Observations w.types}
+/-- One constraint problem over all written parameter and result patterns. -/
+def problem {obs : @Pattern.Observations w.types}
     (R : @Pattern.Resolver w.types obs _ w.runtime 0) (ns : Namespace) (bs : List Binding) :
-    Option (List (String × Ty 0)) := do
+    Option (Shape 0) := do
   let names := (bs.map name).eraseDups
   let locals : Bindings 0 := names.zipIdx.map fun (x, i) => (x, .var i)
   let collect : Collect 0 Unit := do
@@ -50,7 +48,16 @@ def propose {obs : @Pattern.Observations w.types}
       let some e := rhs row | failure
       let some t := locals.lookup (name row) | failure
       constrainMixed R ns (4 * e.span.stop.offset + 1) locals e t
-  let sol ← (← collect {next := names.length}).2.solveClosed
+  return (← collect {next := names.length}).2
+
+/-- Share exactly one monotype per primary across all clauses. A
+numeral supplies no default. Even hidden variables must be determined
+before any expression is checked in the actual predecessor. -/
+def propose {obs : @Pattern.Observations w.types}
+    (R : @Pattern.Resolver w.types obs _ w.runtime 0) (ns : Namespace) (bs : List Binding) :
+    Option (List (String × Ty 0)) := do
+  let names := (bs.map name).eraseDups
+  let sol ← (← problem R ns bs).solveClosed
   names.zipIdx.mapM fun (x, i) => do return (x, ← known (sol.subst i))
 
 /-- Derive the full lambda with the group in scope. Only an exact

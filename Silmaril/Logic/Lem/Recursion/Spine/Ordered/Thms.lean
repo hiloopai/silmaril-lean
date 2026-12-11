@@ -19,6 +19,15 @@ theorem inspect_eval {I : TypeModel} {F : Fragment} {n d} {Γ : Ctx n d} {a r : 
     (inspect data lists a r).eval M δ ρ xs z c = List.casesOn xs z c :=
   Proofs.inspect_eval data lists M hd hl δ ρ xs z c
 
+/-- Dispatch over the selected parameter at any curried argument position. -/
+theorem dispatchAt_eval {I : TypeModel} {F : Fragment} {n d} {Γ : Ctx n d} {a t : Ty n}
+    (data : Hom Data.fragment F) (lists : Hom Lists.fragment F) (M : Model F)
+    (hd : M.reduct data = Data.model) (hl : M.reduct lists = Lists.model)
+    (p : Focus a t) (δ : TyEnv n) (ρ : Env δ Γ) (z : Term F Γ t) (c : Term F Γ (branch a t)) :
+    (dispatchAt data lists p z c).eval M δ ρ =
+      p.diagonal (fun xs => List.casesOn xs (z.eval M δ ρ) (c.eval M δ ρ)) :=
+  Proofs.dispatchAt_eval data lists M hd hl p δ ρ z c
+
 variable {I : TypeModel} {v : Elaboration.Frame} {s : Elaboration.Scope} {src : Source.Binding}
   {ps : List String} {a t : Ty ps.length} (k : Template v s src ps a t) (N : Model (v.frag.sum (decl t)))
   (hd : N.reduct (v.data.comp Hom.left) = Data.model) (hl : N.reduct (v.lists.comp Hom.left) = Lists.model)
