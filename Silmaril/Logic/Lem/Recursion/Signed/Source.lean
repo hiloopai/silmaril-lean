@@ -91,9 +91,25 @@ def Origin.batch (o : Origin w s b) (table : @Model w.types (Spine.decl o.ty)) :
     reference := table, implementation := table, correct := rfl
     abstractModel := fun [_] ty _ δ => (ty.body.denote δ).point }
 
+/-- Keep the pre-install body for clients that recheck the selected operations. -/
+def Origin.fixedBody (o : Origin w s b) (q : Checked w o.body) :
+    letI := w.types
+    Elaboration.FixedBody w (q.program.table w.runtime q.carrier) o.ty :=
+  letI := w.types
+  ⟨.fresh, o.body, (Program.solves_iff q.validates _).mpr rfl⟩
+
 def Origin.primitives (o : Origin w s b) (q : Checked w o.body) : Elaboration.Primitives w :=
   letI := w.types
-  o.batch (q.program.table w.runtime q.carrier)
+  { o.batch (q.program.table w.runtime q.carrier) with fixedBody? := some ⟨_,o.fixedBody q⟩ }
+
+theorem Origin.retained (o : Origin w s b) (q : Checked w o.body) :
+    (o.primitives q).fixedBody? = some ⟨o.ty,o.fixedBody q⟩ := rfl
+
+/-- The witness is metadata on the installation. The resulting world
+and implementation are exactly the original ones. -/
+theorem Origin.install_eq (o : Origin w s b) (q : Checked w o.body) :
+    letI := w.types
+    w.install (o.primitives q) = w.install (o.batch (q.program.table w.runtime q.carrier)) := rfl
 
 def install {t rules ts} (w : World) (hr : w.rules = some rules) (s : Scope) (d : Surface.Decl)
     (p : Publication) (go : Elaboration.Recur w s.visible []) (b : Source.Binding)
