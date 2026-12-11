@@ -9,32 +9,44 @@ import all Silmaril.Logic.Lem.Shallow.Standard
 namespace Silmaril.Logic.Lem.Shallow.Sized
 open Elaboration
 
-def checkBody (w : World) (ns : Namespace) (fuel : Nat) (e : Surface.Expr) :
-    Check (ClaimBody w ns e.val) :=
-  match head : leadingUniversal e.val with
-  | none => reject e.span "expected a leading forall"
-  | some (bs, body) =>
-    match names : universalNames bs with
-    | none => reject e.span "restricted quantifier in a sized claim"
-    | some xs =>
-      let ps := parameters e.val
-      if h : ps.sizes ≠ [] ∧ ps.types.Nodup ∧ ps.sizes.Nodup then
+/-- Common closure for all-size and range-dependent checks. A closed
+matrix introduces no locals, so every free head must resolve globally. -/
+structure Matrix (ns : Namespace) (e : Surface.ExprNode) where
+  params : Numeric.Source.Params
+  locals : Domains params
+  body : Surface.Expr
+  closes : Closes ns e params locals body
+
+def matrix (ns : Namespace) (fuel : Nat) (e : Surface.Expr) : Check (Matrix ns e.val) :=
+  let ps := parameters e.val
+  if h : ps.sizes ≠ [] ∧ ps.types.Nodup ∧ ps.sizes.Nodup then
+    match head : leadingUniversal e.val with
+    | none => .ok ⟨ps, [], e, ⟨.closed, rfl, h.1, h.2, fuel, rfl⟩⟩
+    | some (bs, body) =>
+      match names : universalNames bs with
+      | none => reject e.span "restricted quantifier in a sized claim"
+      | some xs =>
         if valid : xs.Nodup ∧ ∀ x ∈ xs, ns.constructorAt [x] = none then
           match ds : domains? ns ps fuel xs body.val with
           | none => reject body.span "missing ascription for quantified sized domain"
           | some ls =>
-            if order : ls.map Prod.fst = xs then do
-              if Numeric.Adapter.Constrained.uses ns fuel xs body.val then
-                reject body.span "overload or unsupported syntax in a sized claim"
-              let reserved := fun path => w.rules.any fun r => r.reserved ns (.ident path)
-              let resolve := Numeric.Adapter.resolveGuarded w.frame ns (signature ps) reserved
-              let u ← Numeric.Source.synthIn resolve fuel ls body { result := some .bool }
-              let checked ← Numeric.Source.requireType body.span .bool u
+            if order : ls.map Prod.fst = xs then
               let scope := MatrixScope.universal head names valid.1 valid.2
-              return ⟨ps, ls, body, ⟨order.symm ▸ scope, rfl, h.1, h.2, fuel, by rw [order]; exact ds⟩, checked⟩
+              .ok ⟨ps, ls, body, ⟨order.symm ▸ scope, rfl, h.1, h.2, fuel, by rw [order]; exact ds⟩⟩
             else reject body.span "incorrect binder order"
-        else reject body.span "duplicate or constructor name in a universal claim"
-      else reject e.span "expected distinct parameters and at least one written size"
+        else reject e.span "duplicate or constructor name in a universal claim"
+  else reject e.span "expected distinct parameters and at least one written size"
+
+def checkBody (w : World) (ns : Namespace) (fuel : Nat) (e : Surface.Expr) :
+    Check (ClaimBody w ns e.val) := do
+  let ⟨ps, ls, body, closes⟩ ← matrix ns fuel e
+  if Numeric.Adapter.Constrained.uses ns fuel (ls.map Prod.fst) body.val then
+    reject body.span "overload or unsupported syntax in a sized claim"
+  let reserved := fun path => w.rules.any fun r => r.reserved ns (.ident path)
+  let resolve := Numeric.Adapter.resolveGuarded w.frame ns (signature ps) reserved
+  let u ← Numeric.Source.synthIn resolve fuel ls body { result := some .bool }
+  let checked ← Numeric.Source.requireType body.span .bool u
+  return ⟨ps, ls, body, closes, checked⟩
 
 def logicalDec : (k : Surface.ClaimKind) → Decidable (k ≠ .assertion)
   | .lemma | .theorem => .isTrue (by intro h; cases h)
