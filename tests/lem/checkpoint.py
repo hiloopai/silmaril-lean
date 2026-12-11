@@ -501,9 +501,12 @@ def check_completion(row, target):
     check_test(row, target, completed)
     if jobs is not None and (completed["phase"] != "ok" or completed["rootJobs"] != jobs):
         raise SystemExit(f"lost opt-in link of {path} on {target}: {status(completed)}")
-    if path == "tests/backends/pats3.lem" and completed["phase"] != "ok":
-        if completed["phase"] != "link" or completed["line"] < 212:
-            raise SystemExit(f"lost pattern inference in {path} on {target}: {status(completed)}")
+    if path == "tests/backends/pats3.lem":
+        if completed["phase"] == "ok":
+            if not completed.get("offsetSchemes"):
+                raise SystemExit(f"lost the distinct nat and Num.natural offset schemes on {target}")
+        elif completed["phase"] != "link" or completed["line"] != 315:
+            raise SystemExit(f"lost pattern inference or recursion in {path} on {target}: {status(completed)}")
     if path == "tests/ident_backend/basic_exprs.lem":
         keys = [k[1:] for k in completed["definitions"] if k[0] == "Basic_exprs"]
         # test63 and test64 are interleaved. The vector block 67–82 is a comment.
@@ -627,6 +630,8 @@ def check_supplies(row, target, enabled):
             needed.append("orderedARB")
         if row["path"] == "tests/backends/classes2.lem":
             needed.append("binaryFold")
+        if row["path"] == "tests/backends/pats3.lem":
+            needed.append("recursiveClauses")
     data = row[target]
     trial = COMPLETIONS.get(row["path"]) if enabled else None
     if data.get("completion") != (trial[0] if trial else None) or ("completed" in data) != bool(trial):
@@ -717,7 +722,8 @@ def compiled_standard(work, *, test_adapters=False):
     names = set()
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
-        modules.extend(["Recursion.Nominal.Binary.Adapter", "Pattern.Partial.Standard", "Sugar.Standard.Defs"])
+        modules.extend(["Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
+                        "Pattern.Partial.Standard", "Sugar.Standard.Defs"])
     for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix
         names.add(root)
@@ -794,7 +800,7 @@ if __name__ == "__main__":
     scope.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
     scope.add_argument("--tests", action="store_true", help="check the 16 positive tests and the 30 library roots")
     parser.add_argument("--supplements", action="store_true",
-                        help="also try the named supplies, the Classes2 binary fold and separate root-only "
+                        help="also try the named supplies, checked recursion adapters and separate root-only "
                              "pattern completions alongside both regular profiles")
     parser.add_argument("--native", action="store_true",
                         help="build and load the entire Standard checker as a shared library (Linux)")

@@ -38,7 +38,9 @@ the shared guarded `unfoldr`, 312 Machine_word widths and, on HOL4,
 the arbitrary ordered-list function. Off the finite-trace domain
 `unfoldr` returns the empty list. The chosen HOL4 function always
 returns the empty list, so it does not enumerate nonempty sets.
-The `classes2` trial also enables the checked binary fold.
+The `classes2` trial enables the checked binary fold and `pats3` enables
+checked unsigned recursive clauses. Each adapter handles declarations
+only in its own root.
 
 For four tests, `completion` names additional interpretations of
 pattern misses. They apply only in the named test file. The same
@@ -102,7 +104,7 @@ The reader counts those runs under
 | --- | --- | --- |
 | [exps][exps] | Line 114, parameter `(x, [])` | 89 jobs including `test67a` and `test81` |
 | [do_notation][do] | Line 50, do pattern | Nine jobs including all six do blocks |
-| [pats3][annotated] | Line 79, Boolean match | Reaches at least the singleton let on line 212 |
+| [pats3][annotated] | Line 79, Boolean match | Reaches the final `natural` offsets on line 315 or links with both offset schemes |
 | [basic_exprs][exprs] | Line 28, single-row function | 72 jobs, including the one-parameter Boolean body of `test58` |
 
 The guarded constructor let on line 53 of `exps` needs no fallback.
@@ -120,6 +122,14 @@ the arity and Boolean result of the saved body without evaluating
 it. The [independent proof](lem-sugar.md#a-type-parameter-absent-from-the-boolean-result)
 uses the carrier’s point for the second witness. A diagnostic
 position alone does not certify the preceding declarations.
+
+For `pats3` the [authenticated singleton let][singleton] gives 4
+on its literal initializer. The [clause proof][clauses] checks the
+interleaved definitions of `test44` and `test45`. The [last
+declaration][offset] uses `Num.natural`, a distinct type from `nat`
+even though both have natural-number carriers. If the whole file links,
+the reader requires the two distinct domains and the string result
+type in the saved bodies of `test61` and `test61a`.
 
 The [binary fold comparison][count-proof] proves the leaf and node
 equations at the selected class dictionary. Replacing the recursive
@@ -182,6 +192,9 @@ intact executable observations above.
 [classes2]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem
 [do]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem
 [exprs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem
+[singleton]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Pats3.lean
+[clauses]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Pats3.lean
+[offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L303-L323
 [count-proof]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Named.lean
 [guarded]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Exps.lean
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests

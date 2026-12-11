@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
+meta import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
 import Silmaril.Logic.Lem.Pattern.Partial.Standard
@@ -176,7 +178,10 @@ open Tests.Supplements (outside guarded options setup)
 private def extras (t : Surface.Target) (paths : List String) : List String :=
   if paths == ["manual/display43.lem"] then ["Display43.map"]
   else Tests.Supplements.extras t paths ++
-    if paths.head? == some "tests/backends/classes2.lem" then ["binaryFold"] else []
+    match paths.head? with
+    | some "tests/backends/classes2.lem" => ["binaryFold"]
+    | some "tests/backends/pats3.lem" => ["recursiveClauses"]
+    | _ => []
 
 -- The client supplies a distinct qualified head. The printer text in
 -- the report comes from the linked job, never the operator's meaning.
@@ -228,7 +233,12 @@ private def reportLink {r D} (root : String) (ss : Sources) (hooks : Hooks (some
   | .error e => failure "link" e
   | .ok b =>
     let data := outcome root (.ok b.development) false
-    if root != "tests/ident_backend/basic_exprs.lem" then data else
+    if root == "tests/backends/pats3.lem" then
+      let check := fun (name : String) (a : Core.Ty 0) =>
+        decide ((b.development.world.bodyAt ["Pats3", name]).map (·.scheme) =
+          some ⟨0, .arr a Scalar.string⟩)
+      data.mergeObj (.mkObj [("offsetSchemes", toJson (check "test61" .nat && check "test61a" Scalar.natural))])
+    else if root != "tests/ident_backend/basic_exprs.lem" then data else
     -- The unused existential binder does not occur in the result type.
     -- Read the arity of the saved Boolean body without evaluating it.
     let arity := (b.development.world.bodyAt ["Basic_exprs", "test58"]).bind fun v =>
@@ -258,6 +268,16 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
     let part := Pattern.Partial.Parameter.component p.patterns r p.types
     reportLink root ss (atRoot root (base _ part) (p.parameterOver inc base).hooks)
 
+private def tryPolicy {t r} (policy : Option Completion) (root : String) (ss : Sources)
+    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) :=
+  match policy with
+  | some mode => completedLink mode root ss p inc base
+  | none => reportLink root ss base.hooks
+
+private def rootAdapter {a b D} (root : String) (rest : Component a b D)
+    (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
+  fun _ i => declarationsAt root (base _ (rest.trans i)) (opt _ i)
+
 private def extraLink (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File)
     (base : Standard.Profile t) (words : Word.Configuration) (u : Unfoldr.Supply outside) : Json :=
   let ss := fs.map fun f => (f.filename, f.source)
@@ -269,14 +289,15 @@ private def extraLink (policy : Option Completion) (t : Surface.Target) (root : 
   | .ok p =>
     let cfg := setup add u t p
     let prior := (Tests.Supplements.composable add u t p).adapter
-    match policy with
-    | some mode => completedLink mode root ss cfg.prepared cfg.incl prior
-    | none =>
-      if add.contains "binaryFold" then
-        let b := Recursion.Nominal.Binary.extend cfg.prepared cfg.incl prior
-        let rest := Component.right (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
-        reportLink root ss (declarationsAt root (prior _ rest) b.hooks)
-      else reportLink root ss cfg.hooks
+    if add.contains "recursiveClauses" then
+      let r := Recursion.Clauses.extend cfg.prepared cfg.incl prior
+      let rest := Component.right (a := Recursion.Clauses.rules t) cfg.incl.rules.1
+      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior r)
+    else if add.contains "binaryFold" then
+      let b := Recursion.Nominal.Binary.extend cfg.prepared cfg.incl prior
+      let rest := Component.right (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
+      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior b)
+    else tryPolicy policy root ss cfg.prepared cfg.incl prior
 
 private def supplied (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :=
   extraLink policy t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
