@@ -115,13 +115,13 @@ def read (I : ImportsTable F) (header : Fields) (A : Ty 0) (xs : Fields) :
   let (e, []) ← readBody I xs.length 0 xs | none
   e.check Fin.elim0 A
 
-/-- Canonical readback of the supported ground types. -/
-def typeFields : Ty 0 → Fields
+/-- Canonical readback with explicit parameter indices. The ground decoder still rejects parameters. -/
+def typeFieldsAt {n : Nat} : Ty n → Fields
   | .bool => ["bool"]
   | .nat => ["nat"]
-  | .list A => "list" :: typeFields A
-  | .arr A B => "arr" :: typeFields A ++ typeFields B
-  | .prod A B => "prod" :: typeFields A ++ typeFields B
+  | .list A => "list" :: typeFieldsAt A
+  | .arr A B => "arr" :: typeFieldsAt A ++ typeFieldsAt B
+  | .prod A B => "prod" :: typeFieldsAt A ++ typeFieldsAt B
   | .named ⟨["Num"], "integer", 0, 0⟩ .. => ["int"]
   | .named ⟨["Num"], "int32", 0, 0⟩ .. => ["word32"]
   | .named ⟨["Num"], "int64", 0, 0⟩ .. => ["word64"]
@@ -130,16 +130,21 @@ def typeFields : Ty 0 → Fields
   | .named ⟨[], "char", 0, 0⟩ .. => ["char"]
   | .named ⟨[], "numeral", 0, 0⟩ .. => ["num"]
   | .named ⟨["Basic_classes"], "ordering", 0, 0⟩ .. => ["ordering"]
-  | .named ⟨["Either"], "either", 2, 0⟩ _ args => "sum" :: typeFields (args 0) ++ typeFields (args 1)
-  | .named ⟨["Maybe"], "maybe", 1, 0⟩ _ args => "option" :: typeFields (args 0)
-  | .param _ | .named .. => ["unsupported"]
+  | .named ⟨["Either"], "either", 2, 0⟩ _ args => "sum" :: typeFieldsAt (args 0) ++ typeFieldsAt (args 1)
+  | .named ⟨["Maybe"], "maybe", 1, 0⟩ _ args => "option" :: typeFieldsAt (args 0)
+  | .param i => ["param", toString i.val]
+  | .named .. => ["unsupported"]
 
-def bodyFields (I : ImportsTable F) : {d : Nat} → Core.Linked F 0 d → Fields
+abbrev typeFields : Ty 0 → Fields := typeFieldsAt
+
+def bodyFieldsAt {n : Nat} (name : Ref F n → Key) : {d : Nat} → Core.Linked F n d → Fields
   | _, .bool b => [if b then "true" else "false"]
   | _, .var i => ["bound", toString i.val]
-  | _, .global r => "const" :: I.name r ++ typeFields r.type
-  | _, .lam A b => "abs" :: typeFields A ++ bodyFields I b
-  | _, .app f x => "app" :: bodyFields I f ++ bodyFields I x
+  | _, .global r => "const" :: name r ++ typeFieldsAt r.type
+  | _, .lam A b => "abs" :: typeFieldsAt A ++ bodyFieldsAt name b
+  | _, .app f x => "app" :: bodyFieldsAt name f ++ bodyFieldsAt name x
+
+abbrev bodyFields (I : ImportsTable F) {d : Nat} (x : Core.Linked F 0 d) := bodyFieldsAt I.name x
 
 /-- Partial structural equality. Two missing identities never match. -/
 def agrees {w : World} (ids : w.Identities) :
