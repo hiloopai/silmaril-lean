@@ -8,8 +8,20 @@ import all Silmaril.Logic.Lem.Shallow.Standard
 public section
 namespace Silmaril.Logic.Lem.Sugar.MaybeBlock
 open scoped Silmaril.Logic.Lem.Shallow
+open Elaboration
 
 variable (choose : (A : HOL.Pointed) → A.carrier)
+
+private def group := (Shape.readNode (w choose) ns [] [] Fin.elim0 (.empty _) 40 expr.val resultTy).get
+  (by lem_rfl)
+
+/-- The original ascribed block has a flat triple payload. The typed
+rule requires the same key for the annotation and the block. -/
+theorem grouped : Shape.Grouping (w choose) ns [] [] Fin.elim0 (.empty _) expr.val
+    (Source.applyT t (TupleShape.tuple [.nat,.nat,.nat])) := by
+  have eq : (group choose).val.val = Source.applyT t (TupleShape.tuple [.nat,.nat,.nat]) :=
+    of_decide_eq_true (by lem_rfl)
+  exact eq ▸ (group choose).property
 
 /-- The full ascribed source body checks under the declared option
 operations and gives this value for every interpretation of the miss. -/

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Defs
 public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
+public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Lookup
 
 /-! # Source rules for specialized introductions and record observations -/
 
@@ -11,11 +12,11 @@ open Core Elaboration
 
 variable {D : TypeModel} {n : Nat}
 
-def Registered (P : Prepared) (b : Branch D n) : Prop :=
-  ∃ g ∈ P.families, g.schema = ⟨b.header, b.group⟩
+def Registered (P : Prepared) (b : Focus D n) : Prop :=
+  b.law.registered P
 
 structure Record (P : Prepared) (D : TypeModel) (n : Nat) where
-  branch : Branch D n
+  branch : Focus D n
   registered : Registered P branch
   label : branch.Slot → String
   single : ∀ c, c = branch.tag
@@ -80,7 +81,7 @@ inductive Step (P : Prepared) (w : Frame) (ns : Namespace) (ps ls : List String)
       Term w.frag Γ a → List (Premise w.frag ps) → Prop where
   | split {e a} (child : Child w.frag Γ a) : Projects ns ls e child.1.val →
       Step P w ns ps ls Γ e a child.2 [premise child]
-  | ctor (b : Branch w.types ps.length) {p x} (t : Term w.frag Γ (Ty.arrows b.arg b.self)) :
+  | ctor (b : Focus w.types ps.length) {p x} (t : Term w.frag Γ (Ty.arrows b.arg b.self)) :
       Registered P b → ls.finIdxOf? p.root.val = none →
       ctorKey ns p = some (b.header.modulePath ++ [x]) →
       (b.group.body b.index).constructorName b.tag = some x →

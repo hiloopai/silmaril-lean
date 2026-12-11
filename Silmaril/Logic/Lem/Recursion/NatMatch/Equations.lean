@@ -16,11 +16,12 @@ variable {F : Fragment} {k : Kind} {d : Nat} {Γ : Ctx 1 d}
 /-- Reorder the inputs only to quantify the other arguments extensionally. -/
 def Kind.pinTerm : (k : Kind) → Term F Γ (.arr .nat (.arr k.type k.rest))
   | .repeat => .lam (.lam (.app (.var 0) (.var 1)))
+  | .generate => .lam (.lam (.lam (.app (.app (.var 1) (.var 0)) (.var 2))))
   | .square => .lam (.lam (.lam (.lam (.lam
       (.app (.app (.app (.app (.var 3) (.var 2)) (.var 1)) (.var 0)) (.var 4))))))
 
 def Kind.add (g : Hom Data.fragment F) : Kind → Term F (one (.nat : Ty 1)) .nat
-  | .repeat => .app (Data.succ.map g) (.var 0)
+  | .repeat | .generate => .app (Data.succ.map g) (.var 0)
   | .square => .app (Data.succ.map g) (.app (Data.succ.map g) (.var 0))
 
 abbrev RowId (k : Kind) := Option (Fin k.offset)

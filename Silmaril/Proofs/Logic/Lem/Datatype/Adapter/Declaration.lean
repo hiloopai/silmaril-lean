@@ -19,20 +19,28 @@ theorem publish_lookup {α β : Type} [BEq α] [LawfulBEq α] {x : α} {y : β}
       cases h : f k <;> simp [h, List.lookup_cons, show (x == k) = false by simp [e], rest]
 
 theorem binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
-    (a : Allocation P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
-    let out := s.install (publication a.batch) (.types ds)
+    (a : Assigned P s ds) (d : Surface.TypeDef) (mem : d ∈ ds) :
+    let out := s.install a.pub (.types ds)
     ∃ e, P.ledger.visible.lookup (s.key d.name.val) = some e ∧
       a.batch.scope.visible.lookup (s.key d.name.val) = some e ∧
       out.visible.typeBindingAt [d.name.val] = some e ∧ out.exports.typeBindingAt [d.name.val] = some e := by
-  obtain ⟨present, same⟩ := a.bindings d mem
+  have agree : BindingsMatch P.ledger a.batch.scope s.path ds := by
+    cases a with
+    | regular a => exact a.bindings
+    | indexed a => exact a.bindings
+  obtain ⟨present, same⟩ := agree d mem
   obtain ⟨e, found⟩ := Option.isSome_iff_exists.mp present
   have bound := same.trans found
-  have pub : (publication a.batch).typeBindings.lookup d.name.val = some e :=
-    publish_lookup (f := fun x => a.batch.scope.visible.lookup (s.path ++ [x])) bound
+  have keys : a.pub.typeBindings = publishKeys (ds.map (·.name.val))
+      (fun x => a.batch.scope.visible.lookup (s.path ++ [x])) := by
+    cases a <;> rfl
+  have pub : a.pub.typeBindings.lookup d.name.val = some e := by
+    rw [keys]; exact publish_lookup (f := fun x => a.batch.scope.visible.lookup (s.path ++ [x])) bound
       (List.mem_map.mpr ⟨d, mem, rfl⟩)
+  have ready : a.pub.pending = none := by cases a <;> rfl
   refine ⟨e, found, bound, ?_, ?_⟩ <;>
-    simp only [Scope.install, Scope.publish, Namespace.typeBindingAt, Namespace.overlay,
-      Namespace.symbols, publication, List.lookup_append] at * <;> simp [pub]
+    simp [Scope.install, ready, Scope.publish, Namespace.typeBindingAt, Namespace.overlay,
+      Namespace.symbols, List.lookup_append, pub]
 
 theorem exposes (w : World) {H : Header} {G : Group H} (ks : List Key)
     (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (h : G.Realizes w.types)
@@ -72,5 +80,28 @@ theorem exports (w : World) {H : Header} {G : Group H} (ks fs : List Key)
     exact exposes w ks fresh h i c x name ok fs
   · rw [ite_eq_right sized] at ok ⊢
     exact exposesFamily w ks fs fresh free h i c x name ok
+
+theorem mixedExports (w : World) {H : Header} {G : Group H} {heads : H.Index → TypeCtor}
+    {L : Indexed.Labels G heads} (ks fs : List Key)
+    (fresh : ∀ k ∈ ks, (w.lookup k).isNone) (free : ∀ k ∈ fs, (w.familyAt k).isNone)
+    (h : L.Realizes w.types) (i : H.Index) (c : G.Tag i) (x : String)
+    (name : (G.body i).constructorName c = some x)
+    (ok : Presents (if (heads i).numArity = 0 then ks else fs) G i c) :
+    Mixed.Exports (w.install (Mixed.primitives L ks fs w fresh h)).frame h i c x := by
+  let k := H.modulePath ++ [x]
+  let p := Mixed.primitives L ks fs w fresh h
+  let _ := w.types
+  let f : Pattern.Includes (w.install p).runtime h.model := ⟨(Mixed.keyed L k).comp Hom.right, rfl⟩
+  refine ⟨f, ?_⟩
+  simp only [Presents, name] at ok
+  split <;> rename_i e
+  · rw [ite_eq_left e] at ok
+    simp only [World.frame, World.install, World.batch, Mixed.primitives, Mixed.names, ok.1, ok.2, ↓reduceIte]
+    rfl
+  · rw [ite_eq_right e] at ok
+    have found : p.families.lookup k = some ((L.ctorFamily i c).map (Mixed.keyed L k)) := by
+      apply publish_lookup _ ok.1
+      simp [k, ok.2]; rfl
+    exact World.install_family p (Option.isNone_iff_eq_none.mp (free k ok.1)) found
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Proofs

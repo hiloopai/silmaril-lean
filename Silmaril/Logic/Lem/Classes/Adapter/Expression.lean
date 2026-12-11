@@ -83,7 +83,14 @@ def tryExpr (depth : Nat)
       unless p.residuals.isEmpty do reject e.span "ambiguous overloaded application"
       pure (Inference.Pattern.decode Ty.param (fun _ => .bool) p.type)
   match h : Inference.check Γ u.val a with
-  | none => reject e.span "ambiguous or ill-typed overloaded expression"
+  | none =>
+    -- An enclosing logical comparison may know an operand type which
+    -- does not occur in the Boolean result. Defer only unresolved
+    -- compound nodes, never an inconsistent constraint or missing leaf.
+    if (e.val matches .binop .. | .app .. | .paren .. | .block ..) &&
+        (Inference.infer Γ u.val (some a)).any (fun p => !p.residuals.isEmpty) then
+      return none
+    else reject e.span "ambiguous or ill-typed overloaded expression"
   | some t =>
     if hc : clearUses t then
       let B : Backend w.frag := ⟨w.data, rs, depth⟩

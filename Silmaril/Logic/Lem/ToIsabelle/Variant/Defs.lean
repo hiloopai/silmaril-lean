@@ -23,13 +23,10 @@ def declares (g : Schema) (f : Surface.File) : Bool :=
 
 /-- A matching name must determine the complete layout, including tag
 order, parameter kinds, fields and the surrounding nominal environment. -/
-def Unique (p : Prepared) (g : Schema) : Prop :=
-  ∀ f ∈ p.families, f.schema.header.modulePath = g.header.modulePath →
-    f.schema.header.names = g.header.names → f.schema = g
+def Unique (p : Prepared) (g : Schema) : Prop := UniqueAt p g
 
 instance (p : Prepared) (g : Schema) : Decidable (Unique p g) :=
   letI : DecidableEq Schema := Library.Structural.Source.layoutEq
-  inferInstanceAs (Decidable (∀ f ∈ p.families, f.schema.header.modulePath = g.header.modulePath →
-    f.schema.header.names = g.header.names → f.schema = g))
+  inferInstanceAs (Decidable (UniqueAt p g))
 
 end Silmaril.Logic.Lem.ToIsabelle.Variant
