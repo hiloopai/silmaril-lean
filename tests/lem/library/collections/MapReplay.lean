@@ -36,7 +36,7 @@ attribute [local irreducible] linked
 theorem inventory : (linked isa).development.obligations.map (·.key) = rows.map Prod.fst := by
   cases isa <;> lem_rfl
 
-theorem signs : results (linked isa) (linked_ok isa) rows = rows.map (fun row => some row.2) := by
+theorem signs : results (linked isa) (linked_ok isa) candidates rows = rows.map (fun row => some row.2) := by
   cases isa <;> lem_rfl
 
 /-- Includes evidence of lookup, validity or refutation and internal target transfer. -/

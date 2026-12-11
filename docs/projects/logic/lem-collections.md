@@ -971,15 +971,41 @@ The interpreter's success is not a kernel proof of success on the
 complete literal files. No classical collection operation is executed
 and no compiler result is used as a proof.
 
+The separate [kernel replay][map-batches] extracts the original
+assertions and lemmas from the same pin, keeping the relevant
+definitions and signatures with reduced imports. The commented-out
+examples for `Map_extra.fromSet` and `fold` are outside the inventory.
+The script proposes keys, signs and numeral candidates. For each
+batch and both selections [`linked_ok`, `inventory`, `signs` and
+`certified`][map-replay] prove the Standard source link, the exact
+ordered inventory, the signed results and the existence of a
+certificate for every row. These proofs cover the literal batches.
+They do not identify a reduced world with an intact world.
+
+The [replay helpers][map-helpers] put the carrier equality inside
+the evidence for scalar symbols. This allows the kernel to compare
+numeral payloads and the string literal in the unselected failure
+branch of `find`. They prove equality with the original Standard hooks
+on **all** inputs before substituting them. The replay audits the
+transitive axioms of linking, coverage and target transfer.
+
 ```sh
 python3 -B tests/lem/collection_roots.py --check Map Map_extra --jobs 2
+LEAN_NUM_THREADS=3 python3 -B tests/lem/map_claims.py
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Thms'
 ```
+
+The kernel command runs one batch at a time. Use `--group laws find`
+for just the four polymorphic lemmas and the two Map_extra claims.
+Both scripts accept the path to a local Lem Git repository.
 
 [map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
 [map-extra-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L26
 [map-from-list]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L146-L156
 [map-client]: ../../../tests/lem/library/CollectionRoots.lean
+[map-batches]: ../../../tests/lem/map_claims.py
+[map-replay]: ../../../tests/lem/library/collections/MapReplay.lean
+[map-helpers]: ../../../tests/lem/library/collections/MapCertificates.lean
 [map-check]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Thms.lean
 [map-certificate]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Maps/Certificate.lean
 [map-poly]: ../../../Silmaril/Proofs/Logic/Lem/Library/Collections/Client/Schemas/Maps/Polymorphic.lean

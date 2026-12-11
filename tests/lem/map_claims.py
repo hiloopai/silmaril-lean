@@ -56,6 +56,7 @@ def batch(src, group):
         files["Map_extra"] = ("Bool Basic_classes Num Maybe Assert_extra Map", [(17, 18), (25, 26)])
     inputs = []
     sites = []
+    candidates = []
     for module, (imports, spans) in files.items():
         path = module.lower() + ".lem"
         source = (src / path).read_text(encoding="utf-8").splitlines()
@@ -64,6 +65,9 @@ def batch(src, group):
         text = "\n".join(lines)
         inputs.append(f'"{path}" => {json.dumps(text, ensure_ascii=False)}')
         sites.extend((module, name) for name in CLAIM.findall(text))
+        if module in ("Map", "Map_extra"):
+            candidates.extend(int(n) for n in re.findall(r"\b[0-9]+\b", text))
+    candidates = list(dict.fromkeys(candidates))
     rows = [f'(["{mod}", "{key}"], {str(key not in REFUTED).lower()})' for mod, key in sites]
     return sites, """module
 public import Silmaril.Logic.Lem.Shallow.Batch
@@ -72,7 +76,8 @@ namespace Silmaril.Logic.Lem.Tests.Maps
 open scoped Shallow
 set_option maxRecDepth 150000
 @[expose] public def files := lem_files% [
-""" + ",\n".join(inputs) + """]
+""" + ",\n".join(inputs) + f"""]
+@[expose] public def candidates : List Nat := {candidates}
 @[expose] public def rows : List (Elaboration.Key × Bool) := [
 """ + ",\n".join(rows) + "]\nend Silmaril.Logic.Lem.Tests.Maps\n"
 
@@ -117,12 +122,18 @@ def main():
             rows, source = batches[group]
             file = directory / "MapInput.lean"
             file.write_text(source, encoding="utf-8")
-            run(*LEAN, "-R", directory, "-o", file.with_suffix(".olean"), file, directory=directory)
-            run(*LEAN, HERE / "library/collections/MapReplay.lean", directory=directory)
+            try:
+                run(*LEAN, "-R", directory, "-o", file.with_suffix(".olean"), file, directory=directory)
+                run(*LEAN, HERE / "library/collections/MapReplay.lean", directory=directory)
+            except subprocess.CalledProcessError:
+                return group
             print(f"{group}: kernel checked {len(rows)} signs on each target", flush=True)
+            return None
 
         with ThreadPoolExecutor(args.jobs) as pool:
-            list(pool.map(check, dict.fromkeys(args.group)))
+            failures = list(filter(None, pool.map(check, dict.fromkeys(args.group))))
+        if failures:
+            raise SystemExit("Failed Map batches: " + ", ".join(failures))
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@ public import Silmaril.Logic.Lem.Shallow.Batch
 
 /-! # Kernel conversion of Map claims with reduced imports
 
-The numeral hook is definitionally the standard one when the carrier
-equality is reflexive. Move that equality inside symbol evidence so
+The numeral and scalar literal hooks reduce to the Standard hooks
+when the carrier equality is reflexive. Move that equality inside symbol evidence so
 the checker can reduce on the prepared, extensionally equal carriers.
 All other hooks are unchanged. A change in the Standard hook or its
-precedence must still pass both equality proofs.
+precedence must still pass the equality proofs.
 -/
 
 @[expose] public section
@@ -33,6 +33,22 @@ def digits (cls : Component (Classes.Adapter.rules t) r D) (fuel : Nat) : Hooks 
 theorem digits_eq (cls : Component (Classes.Adapter.rules t) r D) (k : Nat) :
     Classes.Adapter.numerals cls scalar eq k = digits scalar eq cls k := by cases eq; rfl
 
+/-- Preserve the literal in the unselected failwith branch. -/
+def library (eq : D = Library.Scalar.types B) : Adapter (Library.Adapter.rules t B) D :=
+  fun r i =>
+    let k := (Standard.atCarriers (Library.Adapter.adapter t B) eq.symm).val r i
+    {k with expression w hr hd ns ps _ ls Γ e _ :=
+      if !Library.Adapter.reserved e.val then none else some do
+        let ⟨⟨a, u⟩, hu⟩ ← Library.Adapter.lowerLiteral w (scalarImports i eq hr hd) Γ e
+        let proof := i.rules.2.1 w.frame ns ps ls Γ e.val a u ⟨hd.trans eq, hu⟩
+        return ⟨a, Checked.adapt u hr proof⟩ }
+
+theorem library_eq (t : Surface.Target) (e : Library.Scalar.types B = D) :
+    (Standard.atCarriers (Library.Adapter.adapter t B) e).val = library e.symm := by cases e; rfl
+
+theorem prepared_eq (p : Standard.Prepared t) : p.library.val = library p.scalars.eq_types.symm :=
+  library_eq t p.scalars.eq_types
+
 variable (p : Standard.Prepared t)
 
 /-- Derive the reducible hooks by rewriting the public Standard implementation. -/
@@ -42,8 +58,8 @@ def hooks : {f // f = p.hooks} := by
   symm
   conv_lhs =>
     unfold Standard.Prepared.hooks Adapter.hooks Standard.Prepared.adapter Standard.Prepared.adapterWith
-      Standard.Prepared.expressionHooks
-    simp only [digits_eq]
+      Standard.Prepared.expressionHooks Standard.Prepared.libraryDispatch
+    simp only [digits_eq, prepared_eq]
 
 variable {ss : Sources} (fs : Shallow.Parsed ss)
     (out : {f // f = p.hooks}) (ok : (linkFilesWith p.rules p.types out.val fs.val).toOption.isSome)
@@ -58,11 +74,11 @@ theorem start_ok {m : Standard.Profile t} (ready : Standard.prepare t fs.val (pr
 variable (d : Standard.Linked t ss) (linked : Standard.linkSources t ss
   (profile := Standard.mathematical t) = .ok d)
 
-noncomputable def results (rows : List (Key × Bool)) :=
-  let inspect := check d linked [0, 1, 2, 3, 4, 5, 7, 8, 16, 25, 36, 42]
+noncomputable def results (candidates : List Nat) (rows : List (Key × Bool)) :=
+  let inspect := check d linked candidates
   rows.map fun row => (inspect row.1).map (·.result)
 
-theorem covered {rows} (h : results d linked rows = rows.map (fun row => some row.2))
+theorem covered {candidates rows} (h : results d linked candidates rows = rows.map (fun row => some row.2))
     (row : Key × Bool) (mem : row ∈ rows) : ∃ c : Certificate d row.1, c.result = row.2 := by
   have obs := List.map_eq_map_iff.mp h row mem
   obtain ⟨c, _, eq⟩ := Option.map_eq_some_iff.mp obs
