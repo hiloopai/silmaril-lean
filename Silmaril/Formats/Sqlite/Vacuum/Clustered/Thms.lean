@@ -73,7 +73,7 @@ theorem Replay.pageSize (c : Replay before output into? rule size catalog) :
 
 /-- The sole allocated root agrees with the independently bound output. -/
 theorem Replay.allocation (c : Replay before output into? rule size catalog) :
-    let h := WholePlan.targetHeader before.db .incremental
+    let h := WholePlan.targetHeader before.db .incremental before.db.image.header.pageSize
     h.largestRoot = c.after.binding.tree.assembly.root ∧
       pageAddress h 2 = c.after.binding.tree.assembly.root := by
   rw [c.fresh.2.2.2.2.1]

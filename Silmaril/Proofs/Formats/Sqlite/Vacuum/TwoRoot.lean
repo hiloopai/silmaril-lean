@@ -54,7 +54,7 @@ theorem largest (v : Certificate file limits .target) (ha : v.db.image.header.au
     WholeImage.Forest.trees, v.binding.objects, root, v.snapshot.forest.schemaRoot, hp, hj, Side.primary]
 
 theorem plan (v : Certificate file limits .source) :
-    let h := Vacuum.WholePlan.targetHeader v.db .incremental
+    let h := Vacuum.WholePlan.targetHeader v.db .incremental v.db.image.header.pageSize
     h.largestRoot = 4 ∧ Vacuum.pageAddress h 2 = 3 ∧ Vacuum.pageAddress h 3 = 4 := by
   have hs : v.db.image.header.pageSize = 1024 := v.profile.1
   have hz : v.db.image.header.reserved = 0 := v.profile.2.1

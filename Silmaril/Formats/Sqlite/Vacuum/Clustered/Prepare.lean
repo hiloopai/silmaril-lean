@@ -23,7 +23,7 @@ structure Candidate (source : Bytes) (limits : Limits) (into? : Option String)
   verified : verify source limits = .ok before
   bytes : Bytes
   generated : ∃ framed mapped,
-    framePlan (catalog.plan before) (WholePlan.targetHeader before.db .incremental) = .ok framed ∧
+    framePlan (catalog.plan before) (WholePlan.targetHeader before.db .incremental before.db.image.header.pageSize) = .ok framed ∧
     WholePlan.populateMaps framed limits = .ok mapped ∧
     bytes = InPlace.advanceCounter before.db.image.header.changeCounter mapped
   checked : Replay before bytes into? rule (pages.size before.db.image.header) catalog
@@ -42,7 +42,7 @@ def prepareCatalog {rule : HeightRule} (catalog : CatalogRule rule) (pages : Pag
     let db := before.db
     unless Profile before .off (catalog.root before) rule (pages.size db.image.header) catalog.key do
       throw (.input .profile)
-    match hf : framePlan (catalog.plan before) (WholePlan.targetHeader db .incremental) with
+    match hf : framePlan (catalog.plan before) (WholePlan.targetHeader db .incremental db.image.header.pageSize) with
     | .error e => throw (.layout e)
     | .ok framed =>
       match hm : WholePlan.populateMaps framed limits with

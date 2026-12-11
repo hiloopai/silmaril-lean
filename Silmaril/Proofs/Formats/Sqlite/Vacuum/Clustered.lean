@@ -113,9 +113,9 @@ private theorem address (h : File.Header) (av : h.autoVacuum = true)
   simp [Vacuum.pageAddress, av, lock]
 
 theorem allocation (v : Verified file limits) (hs : File.validPageSize v.db.image.header.pageSize = true) :
-    let h := Vacuum.WholePlan.targetHeader v.db .incremental
+    let h := Vacuum.WholePlan.targetHeader v.db .incremental v.db.image.header.pageSize
     h.largestRoot = 3 ∧ Vacuum.pageAddress h 2 = 3 := by
-  let h := Vacuum.WholePlan.targetHeader v.db .incremental
+  let h := Vacuum.WholePlan.targetHeader v.db .incremental v.db.image.header.pageSize
   let m := { v.db.image.header with largestRoot := 1, incrementalVacuum := true }
   have hl : h.largestRoot = 3 := by
     change Vacuum.pageAddress m 2 = 3

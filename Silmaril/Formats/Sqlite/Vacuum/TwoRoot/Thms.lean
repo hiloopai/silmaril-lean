@@ -68,7 +68,7 @@ theorem Certificate.roots (v : Certificate file limits side) :
   obtain ⟨_, _, _, _, _, _, a, b⟩ := v.profile; omega
 
 theorem Certificate.allocation (v : Certificate file limits .source) :
-    let h := WholePlan.targetHeader v.db .incremental
+    let h := WholePlan.targetHeader v.db .incremental v.db.image.header.pageSize
     h.largestRoot = 4 ∧ pageAddress h 2 = 3 ∧ pageAddress h 3 = 4 :=
   Proofs.Formats.Sqlite.Vacuum.TwoRoot.plan v
 

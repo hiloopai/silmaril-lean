@@ -19,7 +19,7 @@ structure Candidate (source : Bytes) (limits : Limits) (into? : Option String) w
   certified : certify source limits .source = .ok before
   bytes : Bytes
   generated : ∃ framed mapped,
-    framePlan before.db (WholePlan.targetHeader before.db .incremental) = .ok framed ∧
+    framePlan before.db (WholePlan.targetHeader before.db .incremental before.db.image.header.pageSize) = .ok framed ∧
     WholePlan.populateMaps framed limits = .ok mapped ∧
     bytes = InPlace.advanceCounter before.db.image.header.changeCounter mapped
   checked : Replay before bytes into?
@@ -33,7 +33,7 @@ def prepare (source : Bytes) (limits : Limits) (into? : Option String) :
   | .error e => throw (.input e)
   | .ok before =>
     let db := before.db
-    match hf : framePlan db (WholePlan.targetHeader db .incremental) with
+    match hf : framePlan db (WholePlan.targetHeader db .incremental db.image.header.pageSize) with
     | .error e => throw (.layout e)
     | .ok framed =>
       match hm : WholePlan.populateMaps framed limits with
