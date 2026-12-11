@@ -40,6 +40,30 @@ clears counters and the override. Zero counters track the restored rows
 only if the origin satisfies all edges. The gate proofs make no claim
 about SQLite's state after an error, storage failures or rollback success.
 
+## Supplying events with a typed plan
+
+Import [Statement.Planned.Thms](Planned/Thms.lean) for `statement_of_plan`.
+Pass a [`Plan s.current.db b edges`](../../../../Relational/ForeignKey/Incremental/Defs.lean)
+with the mode, tracking and initial immediate satisfaction premises above.
+[`Plan.events_eq`](../../../../Relational/ForeignKey/Incremental/Thms.lean)
+discharges event exactness for all three results. The events come from the
+typed edits. Commit is tested directly on the accepted successor.
+
+The caller must justify the completed candidate, including local constraints
+and any induced actions, and supply an edit of the actual projections for
+every edge occurrence. A parent scan requires `Exclusive`. For example,
+[`duplicate_parent_not_exclusive`](../Incremental/Examples.lean) rules out
+that scan when a witness survives. Failure to produce a candidate or plan
+leaves this theorem inapplicable. With a plan in hand, `none` from
+`statement` is a gate refusal.
+
+The [three-edge update plan](Planned/Examples.lean) removes and reinserts
+the child on each projection. `planned_seed` reaches the initial deferred
+violation. `planned_gate` applies the combined theorem for every candidate
+key, and `planned_attempt_eq` identifies the whole optional successor with
+the reference recount. The pinned runner uses the plan's events for the
+three probes below.
+
 ## Pinned controls
 
 Run [`tools/sqlite-foreign-key/check.sh`](../../../../../../tools/sqlite-foreign-key/check.sh)
