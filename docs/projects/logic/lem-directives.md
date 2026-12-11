@@ -586,6 +586,80 @@ in the induced model. Typing alone cannot discharge the agreement premise.
 The tests refute it for a well-typed but incorrect interpretation of
 polymorphic `const`.
 
+## Checking refactored Lem source
+
+[Manual §10](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/refactoring.md)
+describes `lem -lem input.lem`. Treat `input-processed.lem` as a proposed
+source edit. Use the intended module filename for the edited bytes.
+[Two kernel examples](../../../Silmaril/Logic/Lem/Directives/Refactoring/Examples.lean)
+show why upstream type checking and semantic agreement are separate tests.
+
+Import [Refactoring.Thms](../../../Silmaril/Logic/Lem/Directives/Refactoring/Thms.lean).
+In `Silmaril.Logic.Lem.Directives.Refactoring`, the entry point is
+
+```lean
+check .hol [("demo.lem", "let id x = x declare {lem} rename function id = keep")]
+           [("demo.lem", "let keep a = a")]
+```
+
+`link` parses and links each batch starting from an empty source namespace.
+Both use the first batch's Standard preparation, optionally with a certified
+`profile`. `relink` takes an existing Standard link. `Relinked.parsed` stages
+the two certified parses and proves that the string entry point returns
+that very pair. A proposed local name correspondence uses Lem-selected
+renames even when comparing the HOL4 or Isabelle/HOL source selections.
+Use `b.validate history` for a manual or nonlocal correspondence.
+
+* [Coverage](../../../Silmaril/Logic/Lem/Directives/Refactoring/Validate.lean)
+  requires a nonempty set of observations. The renamed canonical value
+  keys and claim labels must match the output in both directions with
+  multiplicities. Both public paths must resolve to their intended primary.
+  Value schemes and source tuple grouping agree. Claims keep their kind.
+* [Comparison](../../../Silmaril/Logic/Lem/Directives/Refactoring/Check.lean)
+  can use `b.shared? keys` in dependency order through the existing
+  [shared definition checker](lem-cross-target.md#checking-dependencies-by-name).
+  Otherwise each side unfolds its own definition equations and projects
+  the result onto the starting vocabulary. It compares typed syntax there
+  after eta expansion and a beta pass. All binders and type arguments count.
+* [`Compared.eval`](../../../Silmaril/Logic/Lem/Directives/Refactoring/Meaning.lean)
+  gives equal values for every type assignment and local environment in
+  two admitted models on common carriers with equal import reducts.
+  The designated runtimes meet these conditions. `Validated.apply` gives
+  equality of whole exported functions. `Validated.holds`, `.concrete`
+  and `.entails` transfer truth and refutation of the corresponding claims
+  in the pinned institutions. Open matrices are checked at matching contexts
+  before universal closure. Agreement alone proves neither claim true.
+
+The certificate concerns published canonical values and named claims.
+It excludes new carrier allocations, numerical families, unavailable
+declarations and active foreign printer or import sites. It does not
+certify all namespace aliases, type exports, effects or generated prover
+text. Fresh primitive references can block projection. A failed comparison
+alone is inconclusive. Inactive Lem-backend strings may remain in the
+text under a prover selection. Their contents supply no equations.
+
+### Replaying the refactoring command
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Directives.Refactoring.Tests"
+python3 tests/lem/refactoring.py --out /tmp/lem-output
+```
+
+The [replay](../../../tests/lem/refactoring.py) fetches the pinned source,
+builds Lem with OCaml, ocamlbuild and ocamlfind, runs `-lem`, then re-checks
+each candidate with `-i` under the original filename. It also feeds the
+exact strings to Lean under both prover selections. The optional output
+directory holds the raw sources, separate repairs and Lean proofs.
+The manual displays are completed with declarations and calls. The
+module example uses capitalized identifiers as required by Lem.
+
+| Edit | What the replay checks |
+| --- | --- |
+| `lem_transform` | The call drops an unused argument. The [library fold](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L209) exchanges the list and accumulator using [the recursive equations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L339-L344) with explicit client and alias signatures. |
+| Partial application | `partial a = first a` passes. With the outer binder named `y`, Lem emits `fun y -> choose y y`. Both texts typecheck but two assertions change truth in opposite directions. `Examples.Capture.captured` refutes validation. A fresh binder restores agreement. |
+| Function or module rename | The function output retains a stale Lem-only rename. Upstream rejects it although both prover selections agree. The module output refers to the new name but still defines the old module. Both linkers reject it. The edited candidates pass. A HOL-only rename leaves the Lem spelling unchanged. |
+| Types | The [library `num` substitution](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L21-L22) and `nat` rename pass. The manual's `SET NAT NAT` needs explicit aliases. With those aliases, kernel replay proves scheme and grouping equality. The value comparison for this case runs only as an executable check. |
+
 ## Consequence
 
 `corridor defs` eliminates defined symbols from sentences and extends

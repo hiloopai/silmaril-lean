@@ -36,7 +36,7 @@ def operations (ns : Namespace) (t : Surface.Target) (sym : Subject) : List Admi
 /-- Read each setting independently from a newest-first history. -/
 def latest (kind : Surface.Component) (ops : List Admin) : Presentation :=
   { renamed := ops.findSome? fun
-      | .rename name => some (if kind == .mod then name.capitalize else name)
+      | .rename name => some (renameSpelling kind name)
       | _ => none
     message := ops.findSome? fun | .message msg => some msg | _ => none
     automatic := ops.findSome? fun | .termination auto => some auto | _ => none

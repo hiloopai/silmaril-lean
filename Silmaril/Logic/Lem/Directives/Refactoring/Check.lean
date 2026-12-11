@@ -1,0 +1,118 @@
+module
+
+public import Silmaril.Logic.Lem.Directives.Refactoring.Meaning
+public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
+
+/-! # Re-link the actual output with the same Standard interpretation -/
+
+@[expose] public section
+namespace Silmaril.Logic.Lem.Directives.Refactoring
+
+open Core Elaboration CrossTarget
+variable {t : Surface.Target} {ss ps : Sources}
+
+section
+attribute [local irreducible] Standard.Prepared.rules
+
+/-- Two independent source developments. Neither can resolve a name
+from the other. Both retain the exact parses and installation histories. -/
+structure Relinked (t : Surface.Target) (ss ps : Sources) where
+  original : Standard.Linked t ss
+  processed : SourceDevelopmentWith original.prepared.rules original.prepared.types ps
+
+end
+
+def relink (src : Standard.Linked t ss) (ps : Sources) : Check (Relinked t ss ps) :=
+  (linkSourcesWith src.prepared.rules src.prepared.types src.prepared.hooks ps).map (Relinked.mk src)
+
+def link (t : Surface.Target) (ss ps : Sources) (profile : Standard.Profile t := {}) :
+    Check (Relinked t ss ps) :=
+  (Standard.linkSources t ss (profile := profile)).bind (relink · ps)
+
+namespace Relinked
+variable (b : Relinked t ss ps)
+
+abbrev before := b.original.development
+abbrev after := b.processed.development
+
+abbrev Common := {u // AgreesOn u b.before.world b.after.world}
+
+/-- Unchanged definitions can use the existing dependency-chain checker.
+No agreement of scopes across the two source texts is assumed. -/
+def shared? (keys : List Key) (fuel := 512) : Option b.Common := do
+  let ⟨u, chain⟩ ← Scheduling.Isolation.shared? World.initial b.before.files.jobs
+    b.before.world b.after.world keys fuel
+  have hl : b.before.world.rules.isSome := by rw [b.before.files.extension.rules_eq]; rfl
+  have hr : b.after.world.rules.isSome := by rw [b.after.files.extension.rules_eq]; rfl
+  have types := b.before.files.extension.types_eq.trans b.after.files.extension.types_eq.symm
+  return ⟨u, (AgreesOn.initial hl hr types).extend hl hr chain⟩
+
+/-- Check a pair of public paths, which may denote different keys. Keep
+evidence about both lookups, the common source grouping and the meaning. -/
+structure Values (p q : Key) (s : Scheme) where
+  left : Shallow.Value b.before p s
+  right : Shallow.Value b.after q s
+  shape : Shape.Scheme s
+  leftShape : Shape.originalScheme (publicNames b.before.exports) left.key s = some shape
+  rightShape : Shape.originalScheme (publicNames b.after.exports) right.key s = some shape
+  same : left.apply = right.apply
+
+/-- A successful certificate covers the entire function at every assignment.
+A shared chain is optional. Expansion works across renamings. -/
+def value? (p q : Key) (s : Scheme) (shared : Option b.Common := none) : Option (b.Values p q s) := do
+  let x ← Shallow.value? b.before p s
+  let y ← Shallow.value? b.after q s
+  match l : Shape.originalScheme (publicNames b.before.exports) x.key s with
+  | none => none
+  | some shape =>
+    if r : Shape.originalScheme (publicNames b.after.exports) y.key s = some shape then
+      if let some u := shared then
+        if let some eq := u.property.value? x y then return ⟨x, y, shape, l, r, eq_of_heq eq.down⟩
+      let ⟨ok⟩ ← compare? (Γ := Fin.elim0) b.before.files.extension b.after.files.extension
+        (Indreln.Binders.global (n := s.arity) x.symbol) (Indreln.Binders.global y.symbol)
+      return ⟨x, y, shape, l, r, ok.symbols⟩
+    else none
+
+/-- Evidence for the actual sentences, including their kind and contexts. -/
+structure Claims (p q : Key) where
+  left : Shallow.NamedObligation b.before p
+  right : Shallow.NamedObligation b.after q
+  kind : left.claim.kind = right.claim.kind
+  same : Corresponds b.before.files.extension b.after.files.extension left.claim.sentence right.claim.sentence
+
+theorem obligation_eq {w : World} {c : Obligation w} {x : Claim w}
+    (h : c.concrete? = some x) : x.obligation = c := by
+  obtain ⟨k, i, src, ns, o, body, f⟩ := c
+  cases body <;> cases h
+  rfl
+
+def closed? (x : Claim b.before.world) (y : Claim b.after.world) (shared : Option b.Common) :
+    Option (PLift (x.run = y.run)) := do
+  if let some u := shared then
+    if let some eq := u.property.claim? x y then return eq
+  let ⟨ok⟩ ← compare? b.before.files.extension b.after.files.extension x.term y.term
+  return ⟨ok.claims⟩
+
+/-- For concrete claims the dependency-chain check can avoid unfolding.
+Otherwise compare the universally closed matrices without running them. -/
+def claim? (p q : Key) (shared : Option b.Common := none) : Option (b.Claims p q) :=
+  if l : (b.before.obligation? p).isSome then
+    if r : (b.after.obligation? q).isSome then
+      let x := Shallow.namedObligation b.before p l
+      let y := Shallow.namedObligation b.after q r
+      letI : DecidableEq Surface.ClaimKind := fun a b => by
+        cases a <;> cases b <;> first | exact isTrue rfl | exact isFalse nofun
+      if kind : x.claim.kind = y.claim.kind then
+        match a : x.claim.concrete?, c : y.claim.concrete? with
+        | some l, some r => (b.closed? l r shared).map fun eq =>
+            ⟨x, y, kind, by rw [← obligation_eq a, ← obligation_eq c]; exact .closed eq.down⟩
+        | none, none =>
+            (sentences? b.before.files.extension b.after.files.extension x.claim.sentence y.claim.sentence).map
+              fun ok => ⟨x, y, kind, ok.down⟩
+        | _, _ => none
+      else none
+    else none
+  else none
+
+end Relinked
+end Silmaril.Logic.Lem.Directives.Refactoring

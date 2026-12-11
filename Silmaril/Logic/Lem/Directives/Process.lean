@@ -67,11 +67,20 @@ def prepare (env : Resolver) (current : Key) (d : Decl) : Check (List Update) :=
   | .value (.plain ..) | .value (.recursive ..) | .types .. | .claim .. | .relations ..
   | .modules .. | .moduleAlias .. | .moduleDef .. => return []
 
+/-- Lem capitalizes the first character of module renames. Use the
+same character operation as file names so literal paths reduce in the kernel. -/
+def renameSpelling (k : Component) (name : String) : String :=
+  if k == .mod then
+    match name.toList with
+    | [] => ""
+    | c :: cs => String.ofList (c.toUpper :: cs)
+  else name
+
 def Presentation.update (p : Presentation) (span : Span) (k : Component) :
     Admin → Check Presentation
   | .rename x =>
     if k == .mod && p.renamed.isSome then reject span "duplicate module rename"
-    else .ok {p with renamed := some (if k == .mod then x.capitalize else x)}
+    else .ok {p with renamed := some (renameSpelling k x)}
   | .ascii x _ => .ok {p with ascii := some x}
   | .message msg => .ok {p with message := some msg}
   | .termination auto => .ok {p with automatic := some auto}
