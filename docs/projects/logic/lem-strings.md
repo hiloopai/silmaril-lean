@@ -59,6 +59,41 @@ sliced imports. The specialization of the certified zero guard
 applies inside the recursion. Ordinary use of the polymorphic Eq
 dictionary still needs the full predicate interpretation.
 
+### Linked decimal conversions
+
+[Strings.DecimalDisplay][decimaldisplay] checks the four bindings
+under both selections. The [source batches][decimalfiles] use
+the two method preludes above, signed numeral instances, explicit
+less-than methods and the imported List and String append bodies.
+`isa` selects Isabelle when true and HOL4 when false. `big` selects
+the `natural` and `integer` pair when true and `nat` and `int`
+when false. These four Lem types have unbounded carriers here.
+
+`signed_absent` and `unsigned_selection` check which wrappers
+are in the numeric catalogue. The [proof][decimalproof] recovers
+the substitution at the helper call in each live unsigned wrapper.
+It characterizes the full predicate guard by taking the predicate
+that recognizes the input. It also reads the two calls in the
+signed body and reduces the negative branch to a minus byte
+followed by the display of the absolute value.
+[Num's compile message][frominteger] warns about negative inputs
+to `naturalFromInteger`. Both selected printers explicitly take
+the absolute value.
+
+- `unsigned_eq` and `signed_eq` identify the actual exports in
+  these four links. `agreement` equates the selected functions
+  on the common carriers.
+- `hol4_decimal` and `read_unsigned` give agreement with the
+  HOL4 decimal representation and inversion for every natural
+  number. `read_signed` gives both parser inverses for every
+  integer and every Isabelle failure value.
+- `unsigned_realized` and `signed_realized` give canonical
+  lookup and the assignment equations for [typed observations][obs].
+
+These proofs use a short prelude with explicit methods and no
+evaluator for the full quantifier. The mathematical Standard
+replay below checks the original class instances with sliced imports.
+
 ## Printer obligations and source bodies
 
 The [list policy][sites] checks the exact ordered printer arguments and
@@ -289,6 +324,7 @@ separately check the printer's choice of argument order.
 make check CHECK_TARGETS="\
 +Silmaril.Logic.Lem.Library.Strings.Compare.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Concat.Thms \
++Silmaril.Logic.Lem.Library.Strings.DecimalDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Linked.Thms \
 +Silmaril.Logic.Lem.Library.Strings.ListDisplay.Thms \
 +Silmaril.Logic.Lem.Library.Strings.Make.Thms \
@@ -512,3 +548,7 @@ dictionaries or implementation of the other migration aliases.
 [displaylink]: ../../../Silmaril/Logic/Lem/Library/Strings/ListDisplay/Defs.lean
 [displayproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/ListDisplay.lean
 [displaylaw]: ../../../Silmaril/Logic/Lem/Library/Strings/ListDisplay/Thms.lean
+[decimaldisplay]: ../../../Silmaril/Logic/Lem/Library/Strings/DecimalDisplay/Thms.lean
+[decimalfiles]: ../../../Silmaril/Logic/Lem/Library/Strings/DecimalDisplay/Defs.lean
+[decimalproof]: ../../../Silmaril/Proofs/Logic/Lem/Library/Strings/DecimalDisplay.lean
+[frominteger]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2137-L2147
