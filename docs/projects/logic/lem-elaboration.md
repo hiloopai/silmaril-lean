@@ -528,7 +528,9 @@ pairs a checked instance with the boundaries of the original type.
 require one key per written component and agreement from the child
 when grouping is ambiguous. The checker follows parentheses, arrows,
 lists and products. [Typed patterns](../../../Silmaril/Logic/Lem/Pattern/Linker/Thms.lean)
-can use a known input type and check against its key.
+can use a known input type and check against its key. Unsigned
+ordinary functions with partially annotated tuple parameters record
+the key of the entire arrow for subsequent imports.
 
 For `(x : vector _ ''n)`, the [symbolic checker](../../../Silmaril/Logic/Lem/Numeric/Source/Partial.lean)
 numbers only ordinary holes. It forms the template in the original
@@ -543,7 +545,8 @@ The [checked examples](../../../Silmaril/Logic/Lem/Elaboration/Examples/Structur
 read both tuple keys and their original denotations, prove the
 polymorphic triple equation, and identify the vector identity at all
 widths. `Vectors.original` gives the whole-file source law with pinned
-imports on the HOL4 and Isabelle/HOL selections. The pinned compiler
+imports on the HOL4 and Isabelle/HOL selections. The examples also
+transport both equations to the induced prover models. The pinned compiler
 typechecks the vector example for both, but its HOL4 transformation fails.
 
 A hole cannot choose an ambiguous grouping by itself. The ordinary

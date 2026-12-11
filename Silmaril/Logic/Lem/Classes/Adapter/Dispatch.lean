@@ -174,6 +174,13 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
         guard (!nested && ps.all (patternProposal n))
         let overloaded ← implicitUseIn ns true n body
         guard (overloaded || ps.any partialFormal)
+        -- An ordinary definition with grouped simple domains needs
+        -- the full arrow key, including any result projected from them.
+        -- The linker infers and publishes it from the original RHS.
+        if !overloaded && ps.all (fun p => (Elaboration.simple p).isSome) then
+          let grouped := ps.any fun p => ((Elaboration.simple p).bind Prod.snd).any fun ty =>
+            (Elaboration.PartialDomain.read ns n ty).any fun u => !TupleShape.clear u.val.result
+          if grouped then return false
         return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
