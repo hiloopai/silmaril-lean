@@ -70,9 +70,13 @@ def qualifiedWith {r} (inc : Component p.rules r p.types) (fuel := 256)
 def patterns (fuel := 256) : Prepared p :=
   ofInstall (Pattern.Source.Whole.standard p (Guarded.expressions p fuel) fuel)
 
-def classes (fuel := 512) : Prepared p :=
-  (ofInstall (Classes.Reconstruction.Declarations.installReader p fuel)).restrict
+def classesWith {r} (inc : Component p.rules r p.types) (fuel := 512)
+    (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
+  (ofInstall (Classes.Reconstruction.Declarations.installReaderWith p inc fuel hooks)).restrict
     (· matches .classDef .. | .instanceDef ..)
+
+def classes (fuel := 512) : Prepared p :=
+  classesWith p (.refl _) fuel p.hooks
 
 /-- Require inversion on the same field premises even in a larger
 policy. A backend assignment is always explicit. -/
@@ -135,7 +139,8 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
   let templates := directives (directiveConfig p inc hooks) R
   let specs := signatures p inc
   let values := (booleans.union (qualifiedWith p inc fuel hooks)).union pattern
-  (specs.union values).union ((librarySites p inc).union templates)
+  let decls := specs.union (classesWith p inc (hooks := hooks))
+  (decls.union values).union ((librarySites p inc).union templates)
 
 def standard (fuel := 256) : Prepared p :=
   let types := ofReader (Datatype.Source.Whole.reader p) p.types

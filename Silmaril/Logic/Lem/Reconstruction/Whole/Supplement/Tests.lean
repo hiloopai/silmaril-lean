@@ -70,6 +70,10 @@ namespace Mixed
 
 private def rows := lem_files% ["fields.lem" => "
     type row = <| flag : bool; spare : bool |>
+    class (C 'a) val ok : 'a -> bool end
+    instance (C bool) let ok b = b end
+    val either : forall 'a. C 'a => ('a * 'a) -> bool
+    let either (x,y) = if ok x then true else ok y
     val only : bool -> bool
     let {hol} only x = x
     val keep : bool -> bool
@@ -78,7 +82,7 @@ private def rows := lem_files% ["fields.lem" => "
     declare hol target_rep field flag r = keep r.spare
     declare isabelle target_rep field flag r = keep r.spare
     let v = <| flag = true; spare = false |>
-    assert seen : v.flag
+    assert seen : either (v.flag, v.spare)
     assert different : keep v.spare"]
 
 private def link (isa : Bool) := rows.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
