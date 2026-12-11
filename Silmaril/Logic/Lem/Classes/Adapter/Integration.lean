@@ -88,7 +88,8 @@ assert more : boxed (true,(true,true,true))
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (mixedRun t (tags ++ tagUses)).toOption == some [true,false,true,false,true,false,true,true,false,false,true] &&
   !(mixedRun t (pairTag ++ "assert bad : tag (true,true,true)")).isOk &&
-  !(mixedRun t (tags ++ "let x = (true,true,true) assert bad : tag x")).isOk &&
+  (mixedRun t (tags ++ "let x = (true,true,true) assert inferred : tag x")).toOption == some [true] &&
+  (mixedRun t (tags ++ "let x = (true,(true,true)) assert inferred : tag x")).toOption == some [false] &&
   !(mixedRun t (tags ++ "assert bad : boxed (true,true,true)")).isOk &&
   !(mixedRun t (tags ++ "assert bad : both (true,true,true) (true,(true,true))")).isOk &&
   !(mixedRun t (tags ++ "assert bad : other (true,true,true) [(true,(true,true))]")).isOk &&
