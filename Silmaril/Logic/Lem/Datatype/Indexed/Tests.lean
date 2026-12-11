@@ -106,9 +106,10 @@ private def count (t : Surface.Target) (defs use : String) : Option Nat :=
   count t schemas (program ++ " let x (n : nat) = tree") == some 5
 
 private def rejected (defs use msg : String) :=
-  match run .hol false defs use with
-  | .ok _ => false
-  | .error e => e.message.contains msg
+  [Surface.Target.hol, .isabelle].all fun t =>
+    match run t false defs use with
+    | .ok _ => false
+    | .error e => e.message.contains msg
 
 private def cycle := "type x 'a =
   | N of y 'a
@@ -122,6 +123,73 @@ and y 'a =
 #guard rejected schemas (program ++ " let bad = <| r with mark = true; mark = true |>") "duplicate"
 #guard rejected schemas (program ++ " val bad : pulse 3 let bad = r.state") "mismatch"
 #guard rejected source (branches ++ " assert bad : match z with | J _ -> true | L _ -> true end") "coverage unproved"
+
+-- The earlier mutual group has one optional and one mandatory member.
+-- Only the first can witness an outer sort that has no base constructor.
+private def opt := "type opt 'a = Absent | Present of 'a
+and box 'a = Box of 'a
+type link 'a = opt (box 'a)"
+
+private def optional := "type tree = Branch of link tree"
+
+private def links := "
+val leaf : tree
+let leaf = Branch Absent
+let top = Branch (Present (Box leaf))
+let x (n : nat) = top
+assert some : match top with | Branch (Present (Box (Branch Absent))) -> true | _ -> false end
+assert none : match leaf with | Branch (Present _) -> true | Branch Absent -> false end"
+
+-- Separate tip positions may hold different outer constructors.
+private def bin := "type bin 'a = Tip of 'a | Fork of bin 'a * bin 'a"
+
+private def binary := "type tree = Leaf of bool | Roll of bin tree"
+
+private def fork := "
+let branch = Fork (Tip (Leaf false)) (Tip (Roll (Tip (Leaf true))))
+let x (n : nat) = Roll branch
+assert first : match branch with | Fork (Tip (Leaf b)) _ -> b | _ -> true end
+assert second : match Roll branch with | Roll (Fork _ (Tip (Roll (Tip (Leaf b))))) -> b | _ -> false end"
+
+private def nested (t : Surface.Target) (wrapper defs use : String) (flags : List Bool) (n : Nat) :=
+  let both := wrapper ++ "\n" ++ defs
+  let opens := "open import Schema\n"
+  (run t false wrapper (opens ++ defs ++ use)).toOption == some flags &&
+  (run t true both (opens ++ use)).toOption == some flags &&
+  count t both (opens ++ use) == some n
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  nested t opt optional links [true, false] 2 && nested t bin binary fork [false, true] 4
+
+#guard rejected opt "open import Schema type tree = Branch of box tree" "finite constructor"
+#guard rejected bin "open import Schema type tree = Branch of bin tree" "finite constructor"
+#guard rejected "type sink 'a = Sink of ('a -> bool)"
+  "open import Schema type t = Done | Next of sink t" "unsupported recursive"
+#guard rejected "type foreign 'a"
+  "open import Schema type t = Done | Next of foreign t" "unsupported recursive"
+#guard rejected opt "open import Schema type t = Done | Next of opt (t -> bool)" "unsupported recursive"
+
+private def sized := "type sized ''w 'a = Box of 'a
+type steps ''n = Leaf of bool | Next of sized (''n + 1) (steps (''n + 2))"
+
+private def sizes := "open import Schema
+val x : steps 1
+let x = Next (Box (Leaf true))
+assert ok : match x with | Next (Box (Leaf b)) -> b | _ -> false end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (run t false sized sizes).toOption == some [true]
+#guard rejected sized (sizes ++ " val y : steps 2 let y = x") "mismatch"
+
+-- Rebuilding the carrier table for the Cmm substitution must also
+-- re-establish the old wrapper's realization. The pattern runs after rebuilding.
+private def rebuilt (t : Surface.Target) :=
+  let text := "type tid_hol = Tid_hol of nat type tid
+    declare hol target_rep type tid = tid_hol\n" ++ opt ++ "\n" ++ optional ++ links
+  (Standard.linkSources t [("cmm.lem", text)]).map fun d =>
+    (d.prepared.abstracts.length, d.substitutions.length, d.development.claims.map Claim.run)
+
+#guard (rebuilt .hol).toOption == some (1, 1, [true, false])
+#guard (rebuilt .isabelle).toOption == some (1, 0, [true, false])
 
 -- A regular schema witness must exclude an indexed allocation at the
 -- same path and names, without excluding unrelated declarations.

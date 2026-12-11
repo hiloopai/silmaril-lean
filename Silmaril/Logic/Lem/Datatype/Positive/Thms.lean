@@ -13,6 +13,9 @@ variable {H : Header} {G : Group H} {s : Field H} {A B C : Type}
 theorem mem_positions (t : G.Seed s) (p : Pos t) : p ∈ positions t :=
   Proofs.mem_positions t p
 
+theorem positions_nodup (t : G.Seed s) : (positions t).Nodup :=
+  Proofs.positions_nodup t
+
 theorem fill_split {V : H.Atom → Type} (ok : Uniform G)
     (param : ∀ a, uniform (.atom a) → V a = A) (v : G.Tree V s) (h : uniform s) :
     fill ok param (split ok param v h).1 (split ok param v h).2 h = v :=

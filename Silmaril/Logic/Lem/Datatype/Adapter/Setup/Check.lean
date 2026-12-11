@@ -51,7 +51,9 @@ def Protected.advance (Q : Protected I heads) (s : Scope) (k : Key) (ds : List S
   agrees c hc := (Q.plan.advance_agrees s k ds b c (Q.within hc)).trans (Q.agrees c hc)
 
 def Protected.advanceIndexed (Q : Protected I heads) (s : Scope) (k : Key) (ds : List Surface.TypeDef)
-    (b : Indexed.Batch s.path (environment Q.plan.ledger s.visible ds) ds) : Protected I heads :=
+    (batch : {b : Indexed.Batch s.path (environment Q.plan.ledger s.visible ds) ds //
+      ∀ D, Q.plan.prior.Realizes D → b.labels.Ready D}) : Protected I heads :=
+  let b := batch.val
   let P := Q.plan
   let D := b.labels.install P.types b.checked
   have agree : Agrees P.ledger.heads D P.types :=
@@ -62,8 +64,8 @@ def Protected.advanceIndexed (Q : Protected I heads) (s : Scope) (k : Key) (ds :
   let plan : Prepared := { R with
     ledger := rememberIndexed b P.ledger
     covers := fun g hg _ hc => sub (R.covers g hg hc)
-    indexed := ⟨k, P.ledger, b.schema⟩ :: P.indexed
-    realizesIndexed := List.forall_mem_cons.mpr ⟨b.labels.realizes _ _, R.realizesIndexed⟩
+    indexed := ⟨k, P.ledger, b.schema, P.prior⟩ :: P.indexed
+    realizesIndexed := List.forall_mem_cons.mpr ⟨b.labels.realizes _ _ (batch.property _ P.realizesPrior), R.realizesIndexed⟩
     coversIndexed := List.forall_mem_cons.mpr ⟨fun _ hc => hc, fun g hg _ hc => sub (P.coversIndexed g hg hc)⟩ }
   ⟨plan, fun _ hc => sub (Q.within hc), fun c hc => (agree c (Q.within hc)).trans (Q.agrees c hc)⟩
 
@@ -90,8 +92,8 @@ def prepareScope (target : Surface.Target) : Nat → Protected I heads → Scope
         let p := publication b
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
         prepareScope target n (P.advance s key ds b) (s.install p d.val) rest
-      | .error _ => (Indexed.elaborate s.path E ds).bind fun b => do
-        let p := indexedPublication b
+      | .error _ => (P.plan.elaborateIndexed s.path E ds).bind fun b => do
+        let p := indexedPublication b.val
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
         prepareScope target n (P.advanceIndexed s key ds b) (s.install p d.val) rest
     | _ => prepareScope target n P s rest

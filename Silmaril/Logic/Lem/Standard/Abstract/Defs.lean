@@ -72,13 +72,14 @@ def Plan.regular (q : Plan I hs) (g : Datatype.Adapter.Family) : Option (Plan I 
 
 def Plan.indexed (p : Plan I hs) (g : Indexed.Family) : Option (Plan I hs) := do
   let G := g.schema
-  let some ok := Indexed.Labels.check? G.group G.heads | none
+  let some ok := G.labels.check? | none
+  let some ready := p.plan.ready? G | none
   if keeps : p.plan.ledger.heads ⊆ G.header.old then
     let r := p.extend (G.labels.install p.plan.types ok) G.protectedHeads
       (fun _ h => List.mem_append_right _ (keeps h)) (fun c h => G.labels.agrees _ ok c (keeps h))
     return { r with plan := { r.plan with
       indexed := g :: r.plan.indexed
-      realizesIndexed := List.forall_mem_cons.mpr ⟨G.labels.realizes _ ok, r.plan.realizesIndexed⟩
+      realizesIndexed := List.forall_mem_cons.mpr ⟨G.labels.realizes _ ok ready.down, r.plan.realizesIndexed⟩
       coversIndexed := List.forall_mem_cons.mpr ⟨fun _ h => h, r.plan.coversIndexed⟩ } }
   else none
 

@@ -21,11 +21,6 @@ structure Schema where
 private local instance {n : Nat} {α : Type} [DecidableEq α] : DecidableEq (Fin n → α) :=
   fun f g => decidable_of_iff (∀ i, f i = g i) funext_iff.symm
 
-deriving instance DecidableEq for Header
-deriving instance DecidableEq for Field
-deriving instance DecidableEq for Layout
-deriving instance DecidableEq for Body
-deriving instance DecidableEq for Group
 deriving instance DecidableEq for Schema
 deriving instance DecidableEq for Indexed.Schema
 deriving instance DecidableEq for Interpretation
@@ -67,6 +62,56 @@ def Prepared.rebase (P : Prepared) (D : TypeModel) (same : Agrees P.ledger.heads
     realizesIndexed := fun g mem =>
       (P.realizesIndexed g mem).congr (fun c hc => same c (P.coversIndexed g mem (List.mem_append_right _ hc)))
         (fun i => same _ (P.coversIndexed g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
+
+/-- Only realized regular groups supply positive wrappers. A spelling
+or a foreign type interpretation alone never licenses recursion. -/
+def Prepared.wrapper? (P : Prepared) (c : TypeCtor) :
+    Option {w : Positive.Wrapper // w.head = c ∧ w.Realizes P.types} :=
+  P.families.attach.findSome? fun f =>
+    let g := f.val.schema
+    (List.finRange g.header.names.length).findSome? fun i =>
+      if e : g.header.head i = c then
+        if one : g.header.params = 1 then
+          if slots : Positive.Uniform g.group then
+            if seed : (g.group.pool g.header.names.length i).isSome then
+              some ⟨⟨_, g.group, i, one, slots, seed⟩, e, fun ν δ => P.realizes _ f.property ν δ i⟩
+            else none
+          else none
+        else none
+      else none
+
+def Prepared.prior (P : Prepared) : Indexed.Prior := fun c =>
+  (P.wrapper? c).map fun w => ⟨w.val, w.property.1⟩
+
+theorem Prepared.realizesPrior (P : Prepared) : P.prior.Realizes P.types := by
+  intro c w e
+  obtain ⟨v, _, rfl⟩ := Option.map_eq_some_iff.mp e
+  exact v.property.2
+
+def Prepared.elaborateIndexed (P : Prepared) (path : Key) (E : Source.Env) (ds : List Surface.TypeDef) :=
+  Indexed.elaborateUsing P.prior path E ds
+
+/-- Re-establish realization in a rebuilt carrier table (for example,
+after an abstract type has been assigned a source representation). -/
+def Prepared.readyLabel? (P : Prepared) {H : Header} {heads : H.Index → TypeCtor} {p : TypeCtor} :
+    {s : Field H} → (a : Indexed.Label heads p s) → Option (PLift (a.Ready P.types))
+  | _, .atom _ | _, .child .. => some ⟨trivial⟩
+  | _, .prod x y => do
+    let a ← P.readyLabel? x
+    let b ← P.readyLabel? y
+    return ⟨a.down, b.down⟩
+  | _, .list x => P.readyLabel? x
+  | _, .wrap w _ _ x => do
+    let v ← P.wrapper? w.head
+    if e : v.val = w then
+      let a ← P.readyLabel? x
+      return ⟨e ▸ v.property.2, a.down⟩
+    else none
+
+def Prepared.ready? (P : Prepared) (g : Indexed.Schema) : Option (PLift (g.labels.Ready P.types)) :=
+  let valid := fun i c j => P.readyLabel? (g.labels.slot i c j)
+  if ok : ∀ i c j, (valid i c j).isSome then some ⟨fun i c j => ((valid i c j).get (ok i c j)).down⟩
+  else none
 
 /-- The realization witness is propositional. The whole schema determines
 which group the operator belongs to. -/

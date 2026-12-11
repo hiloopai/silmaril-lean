@@ -22,11 +22,18 @@ structure Family where
   first : Elaboration.Key
   before : Source.Env
   schema : Schema
+  prior : Prior
 
 private local instance {n} {A : Fin n → Type} [∀ i, DecidableEq (A i)] :
     DecidableEq ((i : Fin n) → A i) :=
   fun f g => decidable_of_iff (∀ i, f i = g i) funext_iff.symm
 
+deriving instance DecidableEq for Header
+deriving instance DecidableEq for Field
+deriving instance DecidableEq for Layout
+deriving instance DecidableEq for Body
+deriving instance DecidableEq for Group
+deriving instance DecidableEq for Positive.Wrapper
 deriving instance DecidableEq for Label
 deriving instance DecidableEq for Labels
 
