@@ -108,7 +108,7 @@ inductive EnclosedOrigin (P : Profile) (v : World) (ns : Namespace) (ps : List S
   | block {ls e} {Γ : Ctx ps.length ls.length} {a} {u : Term v.frag Γ a} :
       EnclosedOrigin P v ns ps ls e.val u → EnclosedOrigin P v ns ps ls (.block e) u
   | typed {ls e ty} {Γ : Ctx ps.length ls.length} {a} {u : Term v.frag Γ a} :
-      TypeIn ns ps ty.val a → EnclosedOrigin P v ns ps ls e.val u →
+      Annotation.Fits ns ps ty a → EnclosedOrigin P v ns ps ls e.val u →
       EnclosedOrigin P v ns ps ls (.typed e ty) u
 
 def declaration {ps : List String} (P : Profile) (f : Frame) (s : Scope) (d : Surface.Decl) (p : Publication)

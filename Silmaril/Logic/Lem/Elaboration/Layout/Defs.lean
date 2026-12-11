@@ -95,9 +95,10 @@ def requiresAdapter : Surface.DeclNode → Bool
 source val must retain its primary and ASCII spellings. -/
 def Publication.matchesSpec (p : Publication) : Surface.DeclNode → Bool
   | .spec n ascii _ =>
+    p.forwardSpec.all (fun (x, y) => x == n.val && y == ascii) &&
     p.pending.all (fun (x, y, _) => x == n.val && y == ascii) &&
     p.pendingFamily.all (fun (x, y, _) => x == n.val && y == ascii)
-  | _ => true
+  | _ => p.forwardSpec.isNone
 
 /-- Parentheses and blocks preserve a whole-definition ascription.
 A curried function result or an annotation inside its body does not

@@ -76,11 +76,102 @@ chosen expression rules. See the [reader and its limits](#original-directive-ope
 Run [`python3 -B tests/lem/paired_source.py`](../../../tests/lem/paired_source.py)
 to compare the [original cases](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/PromiseTests.lean)
 in four stock input-only modes and inspect the four printed assertions.
-This does not run external prover kernels. Stock can check a representation
-in a child module for a parent promise, or allow a formal to shadow a
-constructor. This rule declines both. A single Standard selection skips
-inactive bodies, including faulty ones that stock may reject. The paired
-check requires both active installations.
+This does not run external prover kernels. The local rule declines
+constructor shadowing and representations in another block. A single
+Standard selection skips inactive bodies, including faulty ones that
+stock may reject. The paired check requires both active installations.
+
+### Constrained signatures and implementations in another block
+
+Stock Lem accepts the following two files. The [checker][term-source]
+resolves the subject, takes the written formals from its **plain** type
+and rejects unsatisfied class constraints in the RHS.
+
+```lem
+(* base.lem *)
+class (Tag 'a) val tag : 'a -> bool end
+instance (Tag bool) let tag x = x end
+val f [`alt`] : forall 'a. Tag 'a => 'a -> bool
+```
+
+```lem
+(* client.lem *)
+import Base
+declare hol target_rep function Base.alt x = true
+declare isabelle target_rep function Base.f x = false
+assert p : Base.alt true
+```
+
+The call requires a `Tag bool` instance even though neither body uses
+it. A body can call `Base.tag true` with the preceding instance.
+`Base.tag x` fails at the rigid type variable. Adding a formal for the
+dictionary also fails. In the example stock prints `T` and `False`.
+The Lean regression proves the two observations and the equation for
+arbitrary carriers, dictionary fields and arguments.
+
+Import [`Directives.Linker.Forward.Thms`](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Thms.lean).
+Use `Forward.linkSources t ss [["Base","f"]]` or `Forward.linkParsed`
+with the original batch. Supply canonical keys, even when a directive
+uses an ASCII alias. The [supplement](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Adapter.lean)
+reserves spellings at the original `val`, retaining its tuple shape,
+rigid type parameters and ordered class constraints. No symbol exists
+until the selected definition. The later directive can be in the same,
+parent, child or sibling module or an importing file. It checks the
+curried RHS in that scope with **no** dictionary locals. It then
+abstracts over the required dictionaries and records the qualification
+for ordinary class application. Other keys use the existing policies.
+
+The [batch check](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Check.lean)
+requires a duplicate-free list matching all reservations. For each key
+`Linked.equation` recovers the two ordered installations, the frozen
+scheme, the checked RHS and the matching definition in the linked
+code. The low-level hooks alone do not guarantee discharge.
+
+* `Equation.sources`, `.lowers` and `.runtime` tie the original
+  declarations to the final term and runtime symbol.
+* `Added.bijective` gives unique expansion for this definition and its
+  note. `Equation.models` gives the equation for every type assignment
+  and dictionary tuple in every final model of the contract obtained by
+  following the actual definition and suffix. The body is evaluated in
+  the reduct at the directive. The prefix contract and installation
+  policy are parameters.
+* `Equation.eval` additionally takes a matching intrinsic reader tree
+  and the data, list and expression laws in that reduct. It gives the
+  same equation for the tree's independent denotation.
+
+The [examples](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Tests.lean)
+use `CrossTarget.Spine.checkStrict` on both links and the same
+`paired_source.py` runner. An unused bare `val` may pass stock but
+cannot discharge a requested key. An invalid Coq-only body may pass
+both selected links and fail strict checking. The supplement excludes
+foreign quotations, length families, existing definitions and dedicated
+primitive installations. It does not register an inline expansion,
+validate emitted target terms or assert agreement of distinct targets.
+
+An ordinary `let {isabelle} f x = tag x` **can** use the declared
+dictionary. Link that selection with Standard and use the supplement
+only on the side with the pure representation. The mixed regression
+passes `Spine.checkStrict`.
+
+For an ordinary `let {ocaml} f x = tag x` between the constrained
+`val` and both representations, neither prover installs the binding.
+The existing strict check for a private alternative requires a live
+symbol at that point. [`Forward.checkJoint`](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Joint.lean)
+reuses the manual selection checks and `Spine.checkAccounted`. Only
+an OCaml-only ordinary binding can use the additional rule. Both
+sites must have the **vacant** primary, the original preceding local
+signature, the frozen qualification and an unambiguous plain type.
+The rule checks the original binding with the ordered dictionary
+locals in each actual world, comparing the scopes and loading matching
+instance tables there and at the end. An instance registered later
+cannot discharge a ground call here.
+
+`Alternative.Pair.atSource` identifies the original binding on both
+sides. `Alternative.Body.stable` transports its checked term's value
+without installing it or equating it to either representation.
+`joint_iff_strict` recovers the strict manual policy when there are
+no such additional witnesses. The inactive rule gives no OCaml
+execution semantics.
 
 ### Representing an existing value
 

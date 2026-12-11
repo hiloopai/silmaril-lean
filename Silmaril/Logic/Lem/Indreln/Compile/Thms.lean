@@ -20,9 +20,20 @@ generated higher-order quantifiers. -/
     relations (characteristic X) = X :=
   Proofs.relations_characteristic δ X
 
+/-- Truth on the full argument telescope determines a curried predicate. -/
+theorem applyPred_ext {δ : TyEnv n} {f g : @Val n T δ (predTy Γ)}
+    (h : ∀ xs, applyPred Γ f xs = true ↔ applyPred Γ g xs = true) : f = g :=
+  Proofs.applyPred_ext δ h
+
 namespace Compile
 
 variable (M : Model F) (δ : TyEnv n)
+
+theorem eval_premise {k} {Δ : Ctx n k} (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ)
+    (b : Premise F σ Γ) (ρ : Env δ Δ) :
+    (premise p v b).eval (model M) δ ρ = true ↔
+      b.holds M δ (relations (p.pull ρ)) (v.pull ρ) :=
+  Proofs.eval_premise M δ p v b ρ
 
 theorem eval_clause (p : Ren (predicateTypes σ) Γ) (r : Rule F σ) (ρ : Env δ Γ) :
     (clause p r).eval (model M) δ ρ = true ↔ r.closed M δ (relations (p.pull ρ)) :=

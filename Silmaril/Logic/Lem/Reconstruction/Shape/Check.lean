@@ -38,14 +38,17 @@ def written? (ns : Namespace) (ps : List String) (fuel : Nat)
   let ⟨x, hx⟩ ← Elaboration.Shape.annotation ns ps fuel t a
   if eq : x = k then some ⟨eq ▸ hx⟩ else none
 
+def ascription? (ns : Namespace) (ps : List String) (fuel : Nat)
+    (t : Surface.Ty) {a} (k : TupleShape.Key a) : Option (PLift (Ascription ns ps t k.val)) :=
+  (written? ns ps fuel t k).map (fun g => ⟨.inl g.down⟩) <|>
+  (PartialDomain.checkIn ns ps fuel t a).map (fun g => ⟨.inr (k.property.2.symm ▸ g.down)⟩)
+
 def binder? (ns : Namespace) (ps : List String) (fuel : Nat)
     (p : Surface.Pattern) {a} (k : TupleShape.Key a) : Option (PLift (Binder ns ps p k.val)) :=
   match h : simple p with
   | none | some (_, none) => some ⟨by intro _ _ e; rw [h] at e; cases e⟩
   | some (_, some t) => do
-    let ok : PLift (Elaboration.Shape.TypeOf ns ps t.val k.val ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower k.val)) ←
-      (written? ns ps fuel t k).map (fun g => ⟨.inl g.down⟩) <|>
-      (PartialDomain.checkIn ns ps fuel t a).map (fun g => ⟨.inr (k.property.2.symm ▸ g.down)⟩)
+    let ok ← ascription? ns ps fuel t k
     return ⟨by intro _ _ e; cases h.symm.trans e; exact ok.down⟩
 
 def instance? (keys : Schemes) (name : Key) (s : Core.Scheme)
@@ -90,7 +93,7 @@ def check? (keys : Schemes) (guess : Hint ps) (plan : Plan R) (fuel : Nat)
   | .bool, _, k => some ⟨k.eq_of_clear rfl⟩
   | .paren u, δ, k | .block u, δ, k | .binop u, δ, k | .cons u, δ, k => check? keys guess plan fuel u δ k
   | .typed (t := ty) _ u, δ, k => do
-    let h ← written? ns ps fuel ty k
+    let h ← ascription? ns ps fuel ty k
     let t ← check? keys guess plan fuel u δ k
     return ⟨h.down, t.down⟩
   | .app (a := d) (f := fn) (x := arg) f x, δ, k => do

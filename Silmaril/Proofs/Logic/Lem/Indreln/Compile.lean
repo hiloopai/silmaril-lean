@@ -73,7 +73,7 @@ private theorem eval_atom (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ) (a : 
   simp only [eval_expr]
   rfl
 
-private theorem eval_premise (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ)
+theorem eval_premise (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ)
     (t : Premise F σ Γ) (ρ : Env δ Δ) :
     (Compile.premise p v t).eval (Compile.model M) δ ρ = true ↔
       t.holds M δ (relations (p.pull ρ)) (v.pull ρ) := by
@@ -111,7 +111,7 @@ theorem eval_declaration (B : Block F σ) (i : Fin m) (xs : Args T σ δ i) :
     rwa [relations_characteristic] at hx
   · exact fun h ps => h (relations ps)
 
-private theorem applyPred_ext {f g : Val δ (predTy Δ)}
+theorem applyPred_ext {f g : Val δ (predTy Δ)}
     (h : ∀ xs, applyPred Δ f xs = true ↔ applyPred Δ g xs = true) : f = g := by
   induction k with
   | zero => exact Bool.eq_iff_iff.mpr (h (fun i => i.elim0))

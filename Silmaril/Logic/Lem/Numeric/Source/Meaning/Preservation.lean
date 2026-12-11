@@ -4,7 +4,6 @@ public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Family
 
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Family
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.References
-import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Symbolic
 
 /-! # From checked symbolic bodies to the direct meaning of the written source -/
 
@@ -34,8 +33,7 @@ theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
       Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
     (h : LowersIn gs ls e u k) :
     Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u :=
-  Proofs.read (fun _ p g key free v => Proofs.reference hd ok μ free (global p g key v))
-    use (fun ls raw n a t v => Proofs.numeral hd ok μ (nums ls raw n a t v)) h
+  Proofs.read_using hd ok μ global nums use h
 
 /-- Each typed open tree is independent of the ordinary type and local value assignments. -/
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)

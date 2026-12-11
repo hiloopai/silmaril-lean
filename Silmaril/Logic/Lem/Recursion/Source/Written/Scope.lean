@@ -19,7 +19,7 @@ inductive Scoped (h : Header w env bs ps) : Forms ps where
   | ref {ls Γ p k} (r : Ref (w.frag.sum h.sig.fragment) ps.length) :
       ls.finIdxOf? p.root.val = none → env.visible.Resolves (Elaboration.components p) k →
       h.declarations.lookup k = some ⟨r.scheme, r.sym⟩ → Scoped h ⟨ls, Γ, .ident p, r.type⟩ Fin.elim0
-  | typed {ls Γ e t a} : Elaboration.TypeIn env.visible ps t.val a →
+  | typed {ls Γ e t a} : Elaboration.Annotation.Fits env.visible ps t a →
       Scoped h ⟨ls, Γ, .typed e t, a⟩ (fun _ : Fin 1 => ⟨ls, Γ, e.val, a⟩)
   | lam {ls Γ p rest x e a b} : Elaboration.distinct (p :: rest) → Elaboration.DomainIn env.visible ps p x a →
       Scoped h ⟨ls, Γ, .lambda (p :: rest) e, .arr a b⟩

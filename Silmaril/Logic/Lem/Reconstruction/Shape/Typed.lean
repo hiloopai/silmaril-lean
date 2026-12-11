@@ -29,7 +29,7 @@ inductive Typed (known : Elaboration.Key → Core.Scheme → Prop) (keys : Schem
       Typed known keys ns ps R ls Γ δ (.paren e) k
   | block {ls Γ δ e a} {k : TupleShape.Key a} : Typed known keys ns ps R ls Γ δ e.val k →
       Typed known keys ns ps R ls Γ δ (.block e) k
-  | typed {ls Γ δ e t a} {k : TupleShape.Key a} : TypeOf ns ps t.val k.val →
+  | typed {ls Γ δ e t a} {k : TupleShape.Key a} : Ascription ns ps t k.val →
       Typed known keys ns ps R ls Γ δ e.val k → Typed known keys ns ps R ls Γ δ (.typed e t) k
   | app {ls Γ δ f x a b} {d : TupleShape.Key a} {k : TupleShape.Key b} :
       Typed known keys ns ps R ls Γ δ f.val (arrow d k) → Typed known keys ns ps R ls Γ δ x.val d →
