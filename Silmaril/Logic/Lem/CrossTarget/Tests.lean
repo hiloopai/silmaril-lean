@@ -29,6 +29,24 @@ example : (compare splitH splitI false).isOk = false := by decide +kernel
 example : (world splitH).types = (world splitI).types :=
   linked_types_eq (splitBatch.standard_ok _) (splitBatch.standard_ok _) (by lem_rfl)
 
+example : (inspectCoverage splitH splitI).isOk = false := by lem_rfl
+
+private def gaps := lem_files% ["branch.lem" => "val flag : bool
+let {hol;isabelle} flag = true
+let {ocaml} flag = false
+assert ok : flag"]
+private def gapsH := lem_standard% gaps .hol
+private def gapsI := lem_standard% gaps .isabelle
+private def inspected := (Shallow.success (inspectCoverage gapsH gapsI true) (by lem_rfl)).val
+private theorem gap : inspected.val.map (fun p => p.2.span.start.line) = [3] := by lem_rfl
+
+example : ¬(compare gapsH gapsI true).isOk := by
+  intro ok
+  have e := inspected.property.1.trans ((inspection_strict _ _ _).mp ok).2
+  have line := gap
+  rw [e] at line
+  cases line
+
 private def overlap := "val flag : bool let {hol;ocaml} flag = true let {isabelle;ocaml} flag = false"
 private def locked := "val flag : bool
   let inline {hol;ocaml} flag = true let inline {isabelle;ocaml} flag = false"
