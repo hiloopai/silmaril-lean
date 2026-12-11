@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
-public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
+public import Silmaril.Logic.Lem.Elaboration.Code.Phantom
 public import Silmaril.Logic.Lem.Sugar.Sets.Head
 
 /-! # Closing source claims over ordinary type parameters and universal binders -/
@@ -507,6 +507,8 @@ inductive Closes (w : World) (ns : Namespace) :
       MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
       validInputs extra ls →
       Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body
+  | phantom {e ps} (t : Checked w ns ps [] Fin.elim0 e .bool) :
+      Phantom.Forwarded w ns e ps t.term.erase → Closes w ns e [] ⟨ps, Fin.elim0⟩ e
   | rigid {e} : Closes w ns e [] ⟨annotationParams e, Fin.elim0⟩ e
   | compound {e s fuel cs ps extra} : clauses w ns fuel e s = cs →
       clauseNames cs = ps → ps.Nodup → clauseExtras cs ps = some extra → validInputs extra [] →

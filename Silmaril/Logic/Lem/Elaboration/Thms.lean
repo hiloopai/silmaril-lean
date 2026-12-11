@@ -74,7 +74,7 @@ theorem fits_complete {t : Surface.Ty}
     (h : ∀ u k, PartialDomain.numberWith (PartialDomain.written t) t 0 = some (u, k) → k = 0) :
     Fits ns ps t a ↔ TypeIn ns ps t.val a := by
   refine ⟨fun ok => ok.resolve_right ?_, Or.inl⟩
-  rintro ⟨_, v, _⟩; obtain ⟨u, k, run, nz, _⟩ := v.formed.2
+  rintro ⟨_, _, v, _⟩; obtain ⟨u, k, run, nz, _⟩ := v.formed.2
   exact nz (h u k run)
 
 theorem slot_context {n} {ts : List (Ty n)} {a : Ty n} {i}

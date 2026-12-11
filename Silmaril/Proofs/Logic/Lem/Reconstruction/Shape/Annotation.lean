@@ -5,7 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public section
 namespace Silmaril.Logic.Lem.Reconstruction.Shape.Proofs
 open Core TupleShape
-open Elaboration.Shape (TypeOf)
+open Elaboration.Shape (TypeLayout)
 variable {n m l : Nat}
 
 private theorem ofFn_inj {f g : Fin m → Ty n} (h : List.ofFn f = List.ofFn g) : f = g := by
@@ -81,9 +81,9 @@ private theorem template_inj (t : Numeric.Ty m l) {ν μ : Numeric.Assignment l}
     rw [sizes, funext fun i => ih i (slots i)]
 
 variable {ns : Elaboration.Namespace} {ps : List String}
-    {t : Surface.TypeNode} {a b : Ty ps.length}
+    {t : Surface.TypeNode} {a b : Ty ps.length} {R S : Surface.TypeNode → Ty ps.length → Prop}
 
-theorem valid (h : TypeOf ns ps t a) : Valid a := by
+theorem valid (h : TypeLayout ns ps R t a) : Valid a := by
   induction h with
   | clear _ h => exact (ordinary (clear_ordinary h)).1
   | paren _ ih | list _ _ ih => exact ih
@@ -95,13 +95,13 @@ theorem valid (h : TypeOf ns ps t a) : Valid a := by
     apply (valid_tuple _).mpr
     simpa using And.intro width ih
 
-private theorem clear_eq (h : clear a) (j : TypeOf ns ps t b) (eq : lower a = lower b) :
+private theorem clear_eq (h : clear a) (j : TypeLayout ns ps S t b) (eq : lower a = lower b) :
     a = b := by
   have same := (ordinary (clear_ordinary h)).2
   let x : Key a := ⟨b, valid j, eq.symm.trans same⟩
   exact (congrArg Subtype.val (x.eq_of_clear h)).symm
 
-theorem annotation_unique (h : TypeOf ns ps t a) (j : TypeOf ns ps t b) (eq : lower a = lower b) :
+theorem annotation_unique (h : TypeLayout ns ps R t a) (j : TypeLayout ns ps S t b) (eq : lower a = lower b) :
     a = b := by
   induction h generalizing b with
   | clear _ cl => exact clear_eq cl j eq

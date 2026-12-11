@@ -23,7 +23,7 @@ theorem clauses : PreservesHeaders r ((Recursion.Clauses.rules t).union r h) := 
   rintro w s ⟨l, d⟩ pub v form ((no | direct) | ⟨cs, step | std⟩)
   · exact no.elim
   · exact .inl direct
-  · cases step <;> contradiction
+  · cases step.1 <;> contradiction
   · exact .inr ⟨cs, std⟩
 
 theorem binary (g : Datatype.Adapter.Prepared) :
@@ -160,11 +160,59 @@ def sites (root : String) (R : ReaderAt A (some r) D)
     if f.filename == root then (some (rootReport R a.code hr hd idx root), rest.2)
     else (rest.1, (f.filename, (R.code? a.code hr hd).isSome) :: rest.2)
 
+/-- The file summary for a successful traversal. Only `inspect` tests
+whether the history admits this summary. -/
+def completeView (root : String) {w v reg out fs} :
+    Files t reg w fs out v → Option Root × List (String × Bool)
+  | .nil .. => (none, [])
+  | .cons (f := f) a tail =>
+    let rest := completeView root tail
+    if f.filename == root then (some ⟨true, a.jobs.length, []⟩, rest.2)
+    else (rest.1, (f.filename, true) :: rest.2)
+
+private theorem completeView_eq (root : String) (R : ReaderAt A (some r) D) {w v reg out fs}
+    (chain : Files t reg w fs out v) (hr : w.rules = some r) (hd : w.types = D) (idx : Nat)
+    (ok : (R.readFiles? chain hr hd).isSome) : completeView root chain = sites root R chain hr hd idx := by
+  induction chain generalizing idx with
+  | nil => rfl
+  | cons a tail ih =>
+    have compact := (R.readFiles_isSome (.cons a tail) hr hd).symm.trans ok
+    cases x : R.code? a.code hr hd with
+    | none => simp [ReaderAt.files?, x] at compact
+    | some v =>
+      cases y : R.readings? a.code hr hd with
+      | none => simp [ReaderAt.readFiles?, y] at ok; cases ok
+      | some z =>
+        let hr' := a.code.extension.rules_eq.trans hr
+        let hd' := a.code.extension.types_eq.trans hd
+        have rest : (R.readFiles? tail hr' hd').isSome := by
+          cases h : R.readFiles? tail hr' hd' with
+          | none => simp [ReaderAt.readFiles?, y, h] at ok; cases ok
+          | some _ => rfl
+        simp [completeView, sites, rootReport, ih hr' hd' (idx+1) rest, x, y]
+
+/-- Request a data-retaining certificate on the original build. If it
+declines, inspect each file independently, including the root. -/
+def inspect {fs} (root : String) (R : ReaderAt A (some r) D) (b : DevelopmentWith r D fs) :=
+  let ok := (R.readBuild? b rfl rfl).isSome
+  (ok, if ok then completeView root b.files else sites root R b.files rfl rfl)
+
+theorem inspect_eq {fs} (root : String) (R : ReaderAt A (some r) D) (b : DevelopmentWith r D fs) :
+    inspect root R b = ((R.readBuild? b rfl rfl).isSome, sites root R b.files rfl rfl) := by
+  simp only [inspect]
+  split
+  · rename_i h
+    have ok : (R.readFiles? b.files rfl rfl).isSome := by simpa [ReaderAt.readBuild?] using h
+    rw [completeView_eq root R b.files rfl rfl 0 ok]
+  · rfl
+
 def report {fs} (root : String) (R : ReaderAt A (some r) D) (b : DevelopmentWith r D fs) : Json :=
-  match sites root R b.files rfl rfl with
+  let (ok, files) := inspect root R b
+  match files with
   | (none, _) => .mkObj []
   | (some jobs, deps) => .mkObj [("typed", .mkObj [
       ("rootRead", toJson jobs.complete), ("rootMatched", toJson jobs.matched),
-      ("exceptions", toJson (jobs.declines.map exception)), ("imports", toJson deps), ("truth", .null)])]
+      ("exceptions", toJson (jobs.declines.map exception)), ("imports", toJson deps),
+      ("certificate", toJson ok), ("truth", .null)])]
 
 end Silmaril.Logic.Lem.Tests.Positive

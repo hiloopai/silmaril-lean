@@ -25,6 +25,7 @@ def Imports.resolver {f : Frame} (lib : Imports f) (ns : Namespace) (ps : List S
   { data := ⟨f.data, lib.dataLaw⟩
     primitives := lib.tests
     annotation? := fun t => (lowerTypeIn ns ps (t.span.stop.offset + 1) t).toOption.map (·.val)
+    partialAnnotation := fun t a => (Annotation.check ns ps (t.span.stop.offset + 1) t a).isSome
     head? := fun p => (ns.constructorAt (components p)).map fun _ => ⟨0, fun _ => none⟩ }
 
 /-- A policy fixes the interpretation of additional pattern names before

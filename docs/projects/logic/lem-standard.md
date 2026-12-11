@@ -373,21 +373,23 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   partial patterns, [recursive search](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Written/Read.lean)
   and type-only signatures. The search equations leave exhaustion
   unconstrained. This link selects the designated result. It never
-  recovers operations unavailable on HOL4. The [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
-  also checks refutable parameters in Cmm and partial matches in
-  PPC. [Class-managed definitions](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
-  receive the same permissions and check the grouped arguments of
-  constrained callbacks. After an ordinary decline in a closed
-  definition, the [signed reader](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Thms.lean)
+  recovers operations unavailable on HOL4. Cmm uses the
+  [scoped reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Whole.lean)
+  for refutable parameters in the root alone. Its
+  [signed reader](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Signed/Thms.lean)
   can recover tuple grouping in a quantifier or comprehension
   from a unique original signature and its local context.
+  In PPC the [listed reader](../../../Silmaril/Logic/Lem/Pattern/Source/Completion/Listed.lean)
+  permits explicit matches in the linked input files. It checks
+  membership by exact filename and both endpoints of the scrutinee
+  and each arm. It grants no function, parameter or do-pattern rule.
+  [Class-managed definitions](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Scoped.lean)
+  are installations. Only the root and the exact imported
+  [Utils path](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37)
+  can use the scoped class reader. It checks the declaration filename,
+  pattern locations and grouped arguments of constrained callbacks.
   The [type-only signature reader](../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Signatures/Whole.lean)
-  checks the identity transition and absent implementation in
-  MachineDefTypes. Ordinary pattern permissions apply only in the
-  issuing root. When the closure imports the exact PPC Utils path,
-  its class-managed values can also use the explicit match grant.
-  Both declaration endpoints must belong to the issuing file.
-  Other imported jobs can differ from their readings at the root.
+  checks the identity transition and absent implementation in MachineDefTypes.
   `--native` compiles the checker.
   The reference selections are HOL4 and Isabelle/HOL.
 
@@ -409,7 +411,15 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   root totals. A match means the reader justified the original job
   under the indicated policy. A claim match covers its matrix and
   says nothing about its truth. `allMatched` requires every job of
-  the entire closure, including imports.
+  the entire closure, including imports. On the same linked history
+  and reader, `certificate` records whether
+  [`ReaderAt.readBuild?`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Readings.lean)
+  returned a certificate containing the readings. The checkpoint
+  rejects disagreement with `allMatched`, as justified by
+  [`report_all`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean)
+  and [`readBuild_isSome`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Checked.lean).
+  The ledger records the Boolean observations. It does not serialize
+  the certificate or prove a given run by kernel reduction.
 - The [example checkpoint](../../../tests/lem/checkpoint.py) accepts a
   separate, optional policy for the twelve complete pinned example roots.
   Run it from the repository root with the [compiler prerequisites](../../../tests/lem/check.py).

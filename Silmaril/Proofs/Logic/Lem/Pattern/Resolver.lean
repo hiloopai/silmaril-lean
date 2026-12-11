@@ -103,9 +103,9 @@ private theorem resolve_iff (p : Surface.Pattern) (v : {t : Pat M a // t.Linear}
 
 theorem resolve_typed_iff (p : Surface.Pattern) (ty : Surface.Ty) (v : {t : Pat M a // t.Linear}) :
     R.resolve l ⟨s, .typed p ty⟩ a = .ok v ↔
-      Resolver.agreesOnTuples p ty = true ∧ R.annotation? ty = some a ∧ R.resolve l p a = .ok v := by
+      Resolver.agreesOnTuples p ty = true ∧ R.annotationAt? ty a = some a ∧ R.resolve l p a = .ok v := by
   rw [resolve_iff, Resolver.check]
-  cases Resolver.agreesOnTuples p ty <;> by_cases h : R.annotation? ty = some a <;>
+  cases Resolver.agreesOnTuples p ty <;> by_cases h : R.annotationAt? ty a = some a <;>
     simp [h, resolve_iff, Resolver.fail]
 
 theorem resolve_pair_iff (p q : Surface.Pattern) (v : {t : Pat M (.prod a b) // t.Linear}) :

@@ -37,7 +37,7 @@ including any initial lexical dictionaries. -/
 inductive Header (ns : Namespace) (raw : ExprNode) (inside : Locals s) (result : s.params.Ty) :
     Locals s → ExprNode → s.params.Ty → Type where
   | raw : Header ns raw inside result inside raw result
-  | typed {ls x t a} : TypeIn ns s.params t.val a → Header ns raw inside result ls x.val a →
+  | typed {ls x t a} : Ascribed ns s.params t a → Header ns raw inside result ls x.val a →
       Header ns raw inside result ls (.typed x t) a
   | convert {ls e a b} : (∀ ν, Satisfies s.scheme.ranges ν → a.erase ν = b.erase ν) →
       Header ns raw inside result ls e a → Header ns raw inside result ls e b

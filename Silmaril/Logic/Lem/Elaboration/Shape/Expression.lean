@@ -185,7 +185,7 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       Grouping w ns ps ls Γ δ (.field e p) b
   | paren {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
-  | typed {ls Γ δ e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
+  | typed {ls Γ δ e t a} : AscribedType ns ps t a → Grouping w ns ps ls Γ δ e.val a →
       Grouping w ns ps ls Γ δ (.typed e t) a
   | record {ls Γ δ a} {base : Option Surface.Expr} {fs : List (Surface.Path × Surface.Expr)}
       (ks : Fin fs.length → Ty ps.length) :
@@ -316,13 +316,6 @@ theorem Grouping.do_cons {δ m p e bs r a} (ambiguous : ¬TupleShape.clear a)
 
 def Of (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Judgment Γ := fun δ e _ x => Grouping w ns ps ls Γ δ e x.val
-
-/-- Split only as many products as the original source arity requires.
-The last component may itself be a tuple. -/
-def split {n} : Nat → Ty n → Option (List (Ty n))
-  | 1, a => some [a]
-  | k+2, .prod a b => (split (k+1) b).map (a :: ·)
-  | _, _ => none
 
 def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) (p : Surface.Path) (a : Ty ps.length) (hint : Option (TupleShape.Key a) := none) :
@@ -570,7 +563,7 @@ def doValue (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.leng
     | .paren t => (go t.val).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (go t.val).map fun x => ⟨x.val, .block x.property⟩
     | .typed t ty => child (.typed t ty) a <|> do
-      let ⟨k, hk⟩ ← annotation ns ps fuel ty a
+      let ⟨k, hk⟩ ← ascribedKey? ns ps fuel ty a
       let ⟨x, hx⟩ ← go t.val
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
     | .ite c t f => child (.ite c t f) a <|> do
@@ -593,7 +586,7 @@ def armDomain (ns : Namespace) (ps : List String) :
   | 0, _, _ => none
   | fuel+1, a, p =>
     recover a <|> match p.val with
-    | .typed _ t => (annotation ns ps fuel t a).map Subtype.val
+    | .typed _ t => (ascribedKey? ns ps fuel t a).map Subtype.val
     | .paren q | .alias q _ => armDomain ns ps fuel a q
     | .tuple qs => do
       let ts ← split qs.length a
@@ -771,7 +764,7 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
     | .paren t => (recur t.val a hint).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (recur t.val a hint).map fun x => ⟨x.val, .block x.property⟩
     | .typed e t => do
-      let ⟨k, hk⟩ ← annotation ns ps fuel t a
+      let ⟨k, hk⟩ ← ascribedKey? ns ps fuel t a
       let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
     | .record base fs => do
@@ -984,7 +977,7 @@ enclosing arrow. Conflicting written groupings are an error. -/
 def domainKey (ns : Namespace) (ps : List String) (fuel : Nat) (p : Surface.Pattern)
     (a : Ty ps.length) (expected : Option (Ty ps.length)) : Check (Option (TupleShape.Key a)) := do
   let ann := (simple p).bind Prod.snd
-  let written := ann.bind fun t => (annotation ns ps fuel t a).map Subtype.val
+  let written := ann.bind fun t => (ascribedKey? ns ps fuel t a).map Subtype.val
   let given := expected.bind (keyAt a)
   if !TupleShape.clear a && ann.isSome && written.isNone then
     reject p.span "unknown tuple grouping on parameter"

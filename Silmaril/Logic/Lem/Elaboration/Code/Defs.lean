@@ -65,7 +65,7 @@ def Admitted (w : World) (ns : Namespace) (e : Surface.ExprNode)
   Agrees spec sig ∨ (spec = none ∧
     (Principal w ns e sig.scheme b ∨ (Annotated e sig ∨ InferredFormals w ns e sig) ∨ Proposed w ns e sig b ∨
       (QuantifiedProjection e sig ∧ QuantifiedProjection.binds b.erase) ∨ SchemeAlias w ns e sig.scheme b.erase ∨
-      AppliedScheme w ns e sig b.erase))
+      AppliedScheme w ns e sig b.erase ∨ Phantom.Forwarded w ns e sig.params b.erase))
 
 /-- Every recorded key in the incoming world describes a bound symbol. -/
 def World.inferredBound (w : World) : Prop :=

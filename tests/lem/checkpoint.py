@@ -661,8 +661,6 @@ def check_readings(row, t, counts):
         if ([f for f, _ in imports] != [f for f in result["order"] if f != path]
                 or any(type(ok) is not bool for _, ok in imports)):
             raise SystemExit(f"incomplete import readings for {path} on {t} with {mode}")
-        if partial and not all(ok for _, ok in imports):
-            raise SystemExit(f"incomplete imports of the Out10 refutation on {t}")
         if (typed["truth"] is not None or "claims" in result
                 or any(c["file"] == path for c in result["closedClaims"] + result["openClaims"])):
             raise SystemExit(f"unexpected claim or evaluation in {path} on {t}")
@@ -678,7 +676,14 @@ def check_readings(row, t, counts):
         counts[policy + "-issued-root-jobs"] += n
         counts[policy + "-read-root-jobs"] += matched
         counts[policy + "-read-entire-root"] += not missing
-        counts[policy + "-read-entire-closure"] += not missing and all(ok for _, ok in imports)
+        complete = not missing and all(ok for _, ok in imports)
+        if typed.get("certificate") is not complete:
+            raise SystemExit(f"Whole certificate disagrees with file readings for {path} on {t} with {mode}")
+        if not complete:
+            declined = [f for f, ok in imports if not ok]
+            raise SystemExit(f"no Whole certificate for {path} on {t} with {mode}, declined imports {declined}")
+        counts[policy + "-read-entire-closure"] += complete
+        counts[policy + "-certified"] += typed["certificate"]
 
 
 def check_success(row, t, mode, by_path):
@@ -872,7 +877,7 @@ def compiled_standard(work, *, test_adapters=False, example_readings=False):
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
         modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Written.Read", "Recursion.Nominal.Binary.Written.Read",
-                        "Pattern.Source.Completion.Whole", "Library.Whole.Supplied",
+                        "Pattern.Source.Completion.Whole", "Library.Whole.Supplied", "Recursion.Unfold.Written.Local.Read",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked",
                         "Recursion.Examples.Out10.Written.Read"])

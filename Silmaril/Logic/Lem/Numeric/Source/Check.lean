@@ -83,7 +83,7 @@ def domainIn (ns : Elaboration.Namespace) (ps : Params) (fuel : Nat) (p : Surfac
         | none => reject p.span "missing parameter type"
         | some a => .ok ⟨(x.val, a), free, x, none, h, rfl, by simp⟩
       | some t => do
-        let ⟨a, ha⟩ ← lowerTypeIn ns ps fuel t
+        let ⟨a, ha⟩ ← ascribed ns ps fuel t hint
         return ⟨(x.val, a), free, x, some t, h, rfl, by simpa using ha⟩
     else reject p.span "constructor pattern in numeric function"
 
@@ -169,10 +169,16 @@ def synthNode (hints : Hints gs)
     | .lengthVar x => do
       let ⟨w, hw⟩ ← length s.params.sizes ⟨sp, .var x⟩
       return ⟨.nat, .size w, .size hw⟩
-    | .typed x t => do
-      let ⟨a, ha⟩ ← lowerTypeIn gs.ns s.params fuel t
-      let v ← check a x
-      return ⟨a, v.term, .typed ha v.lowers⟩
+    | .typed x t =>
+      match lowerTypeIn gs.ns s.params fuel t with
+      | .ok ⟨a, ha⟩ => do
+        let v ← check a x
+        return ⟨a, v.term, .typed (.inl ha) v.lowers⟩
+      | .error err => do
+        let some u := Partial.template? gs.ns s.params fuel t | throw err
+        let ⟨a, v⟩ ← recur x ex
+        let inst ← u.check a
+        return ⟨a, v.term, .typed (.inr ⟨inst⟩) v.lowers⟩
     | .lambda (p :: rest) e =>
       if h : Linear gs.ns (p :: rest) then do
         let (dom, cod) := match hint with | some (.arr a b) => (some a, some b) | _ => (none, none)

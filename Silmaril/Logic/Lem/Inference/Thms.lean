@@ -34,6 +34,11 @@ theorem Pattern.decode_eq_iff (p : Pattern n) (δ : Fin n → Core.Ty m)
     Pattern.decode δ ρ p = Pattern.decode δ τ p ↔ ∀ x ∈ p.vars, ρ x = τ x :=
   Proofs.decode_eq_iff δ ρ τ p
 
+/-- Instantiating a decoded pattern substitutes in its residual variables. -/
+theorem Pattern.decode_instance {k} (p : Pattern 0) (ρ : Nat → Core.Ty m) (σ : Fin m → Core.Ty k) :
+    (Pattern.decode Fin.elim0 ρ p).subst σ = Pattern.decode Fin.elim0 (fun x => (ρ x).subst σ) p :=
+  Proofs.decode_instance ρ p σ
+
 /-- Quantifying all distinct variables of a closed type pattern loses
 no assignments and adds no new types. -/
 theorem Pattern.scheme_instances (p : Pattern 0) (a : Core.Ty m) :

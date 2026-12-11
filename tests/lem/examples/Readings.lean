@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Library.Word.Installation.Bitwise
 public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Read
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Signed.Thms
+public import Silmaril.Logic.Lem.Pattern.Source.Completion.Listed
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Whole
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
@@ -224,36 +225,51 @@ private def rootRow (f : Surface.File) (x : JobResult) : Json :=
     ("start", toJson span.start.offset), ("stop", toJson span.stop.offset),
     ("keys", toJson keys), ("operands", toJson operands), ("matched", toJson x.accepted)]
 
+-- Both observations use the same alignment, preceding worlds and checked build.
+private def history {P : Reconstruction.Whole.Profile} {A : Alignment P} {D fs}
+    (root : Surface.File) (b : DevelopmentWith r D fs) (R : ReaderAt A (some r) D) : Json :=
+  let rows := R.report b rfl rfl
+  let (localRows, imported) := rows.partition (·.filename == root.filename)
+  let imports := imported.map fun x => Json.arr #[toJson x.fileIndex, toJson x.jobIndex,
+    toJson (kind x.job), toJson x.span.start.offset, toJson x.span.stop.offset, toJson x.accepted]
+  .mkObj [("phase", .str "ok"), ("order", toJson (b.order.map (·.filename))),
+    ("jobs", toJson b.files.jobs.length), ("root", toJson (localRows.map (rootRow root))),
+    ("imports", toJson imports), ("allMatched", toJson (rows.all (·.accepted))),
+    ("certificate", toJson (R.readBuild? b rfl rfl).isSome)]
+
 -- A dictionary-abstracted value is an installation. Consult its scoped
 -- reader only at the issuing declaration. It checks the file again at
 -- each expression that uses the grant.
 private def classValues (i : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
     (grant : Pattern.Source.Completion.Permit p.patterns r) (file : String) : Bundle (some r) p.types :=
-  let B := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i file hooks grant)
+  let localGrant := fun e => if Pattern.Source.Completion.Listed.Located e file then grant e else none
+  let B := Bundle.ofInstall (Classes.Reconstruction.Whole.Scoped.install p i file hooks localGrant)
   { B with install := fun {_ _ d _} hr hd job =>
       if (d.val matches .value (.plain ..)) && d.span.start.file == file && d.span.stop.file == file then
         B.install hr hd job
       else none }
 
+private inductive Permissions (grant : Type) where
+  | ordinary
+  | root (allow : grant)
+  | closure (allow : grant)
+
 private def check (root : Surface.File) (ss : Sources) (i : Component p.rules r p.types)
     (hooks : Hooks (some r) p.types) (B : Bundle (some r) p.types)
-    (allow : Option (Pattern.Source.Completion.Permit p.patterns r) := none) : Json :=
+    (mode : Permissions (Pattern.Source.Completion.Permit p.patterns r) := .ordinary) : Json :=
   match linkSourcesWith r p.types hooks ss with
   | .error e => Report.failure "link" e
-  | .ok b =>
-    let rows := match allow with
-      | none => (B.readerWith p i 256 hooks).report b.development rfl rfl
-      | some grant =>
-        let localValues := classValues p i hooks grant root.filename
-        let R := Sugar.Source.Meaning.Signed.reader p i b.development.files.jobs root.filename
-          (B.union localValues).install hooks grant none
-        R.report b.development rfl rfl
-    let (localRows, imported) := rows.partition (·.filename == root.filename)
-    let imports := imported.map fun x => Json.arr #[toJson x.fileIndex, toJson x.jobIndex,
-      toJson (kind x.job), toJson x.span.start.offset, toJson x.span.stop.offset, toJson x.accepted]
-    .mkObj [("phase", .str "ok"), ("order", toJson (b.development.order.map (·.filename))),
-      ("jobs", toJson b.development.files.jobs.length), ("root", toJson (localRows.map (rootRow root))),
-      ("imports", toJson imports), ("allMatched", toJson (rows.all (·.accepted)))]
+  | .ok s =>
+    let b := s.development
+    match mode with
+    | .ordinary => history root b (B.readerWith p i 256 hooks)
+    | .root grant =>
+      let opts := B.union (classValues p i hooks grant root.filename)
+      history root b (Sugar.Source.Meaning.Signed.reader p i b.files.jobs root.filename opts.install hooks grant none)
+    | .closure grant =>
+      let files := s.inputs.map Surface.File.filename
+      let opts := B.union (classValues p i hooks grant root.filename)
+      history root b (Pattern.Source.Completion.Listed.reader p i files opts.install hooks grant none)
 
 private def headerBundle (i : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
     (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
@@ -303,7 +319,7 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let sel := (traversalSelector q).union (.global (cmmBase q)) rfl
     let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
     check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
-      (some (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
+      (.root (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
   | .isabelle, q =>
     let trav := Component.right (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl
     let i := trav.trans (Pattern.Partial.Parameter.component q.patterns _ q.types)
@@ -314,7 +330,7 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let sel := (traversalSelector q).union (.global (Governed.standard q)) rfl
     let ordinary := Recursion.Unfold.Written.Local.bundle (parameterSelector q.patterns sel) q.types
     check q root ss i h ((common.union (Single.bundle (Single.traversal? a))).union ordinary)
-      (some (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
+      (.root (Pattern.Source.Completion.parameter (Component.refl (D := q.types) _).rules))
   | _, _ => Report.failure "prepare" ⟨default, "expected HOL4 or Isabelle"⟩
 
 -- The separate-witness extension retains the original declaration order.
@@ -410,6 +426,6 @@ def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Sur
         let utils := "examples/ppcmem-model/machineDefUtils.lem"
         let withImports := if root.filename != utils && paths.contains utils then
           B.union (classValues c.prepared i h grant utils) else B
-        check c.prepared root ss i h withImports (some grant)
+        check c.prepared root ss i h withImports (.closure grant)
 
 end Silmaril.Logic.Lem.Tests.ExampleReadings

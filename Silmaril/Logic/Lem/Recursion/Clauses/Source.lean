@@ -100,8 +100,28 @@ inductive Step (t : Surface.Target) (v : Elaboration.Frame) (s : Scope) :
       Step t v s (.value (.recursive ts m.bindings)) (publication m.bindings)
         (m.output v e u) (m.premises e)
 
-def rules (t : Surface.Target) : Elaboration.Rules where
+/-- The reference steps, including independent clauses that a
+different search strategy might handle. -/
+def reference (t : Surface.Target) : Elaboration.Rules where
   target := t
   declarationStep v s d := Step t v s d.val
+
+/-- The single-clause adapter leaves recursive matches and conditional
+chains to other readers. Groups retain the full step judgment. -/
+def eligible : Surface.DeclNode → Bool
+  | .value (.recursive _ [b]) => !(b.body.val matches .cases .. | .ite ..)
+  | _ => true
+
+def rules (t : Surface.Target) : Elaboration.Rules :=
+  { reference t with declarationStep := fun w s d p v cs => Step t w s d.val p v cs ∧ eligible d.val }
+
+theorem Rows.eligible (m : Rows s) (ts : Surface.Targets) :
+    Clauses.eligible (.value (.recursive ts m.bindings)) := by
+  unfold Rows.bindings Position.arrange
+  cases m.position <;> rfl
+
+/-- Erase only the search restriction, keeping the same source operands. -/
+def forgetSearch (t : Surface.Target) (D : TypeModel) : Component (rules t) (reference t) D :=
+  { Component.refl (D := D) (reference t) with declarationStep := fun _ _ _ _ _ _ h => h.1 }
 
 end Silmaril.Logic.Lem.Recursion.Clauses

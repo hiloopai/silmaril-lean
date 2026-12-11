@@ -52,14 +52,20 @@ theorem governs : Supplied p r → Governed r
 
 attribute [local irreducible] Standard.Prepared.rules Collections.Ordered.policy
 
-/-- A definition over the supplemental slot needs the inclusion of
-the ordered policy itself, through Unfoldr when both are present. -/
-def withOrdered : Supplied p r → Bundle (some r) p.types → Bundle (some r) p.types
-  | .standard _ => id
-  | .unfoldr _ => id
-  | .ordered p arb => fun b => b.union (Collections.Installation.ordered p arb (.refl _))
-  | .overOrdered p arb => fun b => b.union (Collections.Installation.ordered p arb
-      (Component.right (a := Lists.Unfoldr.rules .hol) (b := Collections.Ordered.policy p arb) (by rfl')))
+/-- Carry the actual ordered operation into a containing policy,
+through Unfoldr when both supplements are present. -/
+def withOrderedOver {q : Rules} : Supplied p r → Component r q p.types →
+    Bundle (some q) p.types → Bundle (some q) p.types
+  | .standard _ => fun _ => id
+  | .unfoldr _ => fun _ => id
+  | .ordered p arb => fun inc b => b.union (Collections.Installation.ordered p arb inc)
+  | .overOrdered p arb => fun inc b =>
+      let h := Component.right (a := Lists.Unfoldr.rules .hol) (b := Collections.Ordered.policy p arb)
+        (D := p.types) (by rfl')
+      b.union (Collections.Installation.ordered p arb (h.trans inc))
+
+def withOrdered (a : Supplied p r) : Bundle (some r) p.types → Bundle (some r) p.types :=
+  a.withOrderedOver (.refl r)
 
 def extra (a : Supplied p r) : Bundle (some r) p.types :=
   a.withOrdered (Recursion.Unfold.Written.Inputs.bundle r p.types a.governs)

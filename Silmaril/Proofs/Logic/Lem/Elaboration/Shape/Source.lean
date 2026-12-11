@@ -75,10 +75,10 @@ theorem bound_key {p ts e} (table : tableType p ts) (found : ns.typeBindingAt (c
   · rintro ⟨_, hs, ok, width, ks, _, hc, rfl, keys, agree⟩
     exact .binding ok ks table found hs hc width keys agree
 
-theorem annotation_tuple {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
-    TypeOf ns ps (.tuple ts) k ↔
+theorem annotation_tuple {R : Surface.TypeNode → Ty ps.length → Prop} {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
+    TypeLayout ns ps R (.tuple ts) k ↔
       2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
-        k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, TypeOf ns ps (ts.get i).val (ks i) := by
+        k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, TypeLayout ns ps R (ts.get i).val (ks i) := by
   constructor
   · intro h
     cases h with
@@ -197,7 +197,7 @@ theorem priority {α} (x a y b : Option α) :
 
 theorem typed {e t} (amb : ¬ TupleShape.clear k) :
     Grouping w ns ps ls Γ δ (.typed e t) k ↔
-      TypeOf ns ps t.val k ∧ Grouping w ns ps ls Γ δ e.val k := by
+      AscribedType ns ps t k ∧ Grouping w ns ps ls Γ δ e.val k := by
   constructor
   · intro h
     cases h with

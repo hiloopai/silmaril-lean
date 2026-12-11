@@ -33,26 +33,35 @@ def tableType (p : Surface.Path) (ts : List Surface.Ty) : Bool :=
   | [_] => components p != ["list"]
   | _ => true
 
-/-- Read each component at its own source position. An ordinary carrier
-is sufficient by itself only when the grouping is unique. -/
-inductive TypeOf (ns : Namespace) (ps : List String) : Surface.TypeNode → Ty ps.length → Prop where
-  | clear {t a} : TypeIn ns ps t a → TupleShape.clear a → TypeOf ns ps t a
-  | paren {t a} : TypeOf ns ps t.val a → TypeOf ns ps (.paren t) a
-  | arrow {t u a b} : TypeOf ns ps t.val a → TypeOf ns ps u.val b → TypeOf ns ps (.arrow t u) (.arr a b)
-  | list {p t a} : components p = ["list"] → TypeOf ns ps t.val a → TypeOf ns ps (.app p [t]) (.list a)
+/-- At an unambiguous component the key is forced by the carrier.
+The leaf premise distinguishes complete type formation from reading
+boundaries in a separately checked instance. -/
+inductive TypeLayout (ns : Namespace) (ps : List String) (leaf : Surface.TypeNode → Ty ps.length → Prop) :
+    Surface.TypeNode → Ty ps.length → Prop where
+  | clear {t a} : leaf t a → TupleShape.clear a → TypeLayout ns ps leaf t a
+  | paren {t a} : TypeLayout ns ps leaf t.val a → TypeLayout ns ps leaf (.paren t) a
+  | arrow {t u a b} : TypeLayout ns ps leaf t.val a → TypeLayout ns ps leaf u.val b → TypeLayout ns ps leaf (.arrow t u) (.arr a b)
+  | list {p t a} : components p = ["list"] → TypeLayout ns ps leaf t.val a → TypeLayout ns ps leaf (.app p [t]) (.list a)
   | named {p ts c sizes ks} : tableType p ts → ns.typeBindingAt (components p) = none →
       ns.typeAt (components p) = some c → c.name ≠ "#tuple" → c.numArity = 0 →
-      (width : c.arity = ts.length) → (∀ i, TypeOf ns ps (ts.get (i.cast width)).val (ks i)) →
-      TypeOf ns ps (.app p ts) (.named c sizes ks)
+      (width : c.arity = ts.length) → (∀ i, TypeLayout ns ps leaf (ts.get (i.cast width)).val (ks i)) →
+      TypeLayout ns ps leaf (.app p ts) (.named c sizes ks)
   | binding {p ts e args k} (ok : Arg.Fits args e.params) (ks : Fin e.params.types.length → Ty ps.length) :
       tableType p ts → ns.typeBindingAt (components p) = some e → TypeArgs ns ps ts args →
       e.HasKey k → (width : e.params.types.length = (slots ts).length) →
-      (∀ i, TypeOf ns ps ((slots ts).get (i.cast width)).val (ks i)) →
+      (∀ i, TypeLayout ns ps leaf ((slots ts).get (i.cast width)).val (ks i)) →
       (∀ i, TupleShape.lower (ks i) = actual e args ok i) →
-      TypeOf ns ps (.app p ts) ((k.val.erase (sizes e args ok)).subst ks)
+      TypeLayout ns ps leaf (.app p ts) ((k.val.erase (sizes e args ok)).subst ks)
   | tuple {ts : List Surface.Ty} (ks : Fin ts.length → Ty ps.length) :
-      2 ≤ ts.length → (∀ i, TypeOf ns ps (ts.get i).val (ks i)) →
-      TypeOf ns ps (.tuple ts) (TupleShape.tuple (List.ofFn ks))
+      2 ≤ ts.length → (∀ i, TypeLayout ns ps leaf (ts.get i).val (ks i)) →
+      TypeLayout ns ps leaf (.tuple ts) (TupleShape.tuple (List.ofFn ks))
+
+/-- Grouping and formation of a complete type. -/
+abbrev TypeOf (ns : Namespace) (ps : List String) := TypeLayout ns ps (TypeIn ns ps)
+
+/-- Grouping alone. Partial annotations also require a checked instance
+of the complete numbered template. An ambiguous wildcard has no rule. -/
+abbrev Boundaries (ns : Namespace) (ps : List String) := TypeLayout ns ps (fun _ a => TupleShape.Ordinary a)
 
 /-- Check a proposed key against its actual carrier before any use. -/
 def pack {n} {R : Ty n → Prop} (a : Ty n) (k : Ty n) (h : R k) :
@@ -128,6 +137,47 @@ def annotation (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty)
     Option {x : TupleShape.Key a // TypeOf ns ps t.val x.val} := do
   let ⟨k, h⟩ ← typeKeys ns ps fuel t
   pack a k h
+
+/-- Split only as many products as the original source arity requires.
+The last component may itself be a tuple. -/
+def split {n} : Nat → Ty n → Option (List (Ty n))
+  | 1, a => some [a]
+  | k+2, .prod a b => (split (k+1) b).map (a :: ·)
+  | _, _ => none
+
+/-- Reconstruct boundaries at the supplied carrier. Split the right
+spine according to the written arity, including under lists and arrows.
+An unknown component cannot choose a flat or nested representation. -/
+def boundaries? (ns : Namespace) (ps : List String) :
+    Nat → (t : Surface.Ty) → (a : Ty ps.length) → Option {k : TupleShape.Key a // Boundaries ns ps t.val k.val}
+  | 0, _, _ => none
+  | fuel+1, ⟨sp, t⟩, a =>
+    if h : TupleShape.clear a then
+      some ⟨TupleShape.ofClear a h, .clear (TupleShape.clear_ordinary h) h⟩
+    else
+      let go := boundaries? ns ps fuel
+      match t, a with
+      | .paren t, a => (go t a).map fun k => ⟨k.val, .paren k.property⟩
+      | .arrow t u, .arr a b => do
+        let x ← go t a
+        let y ← go u b
+        pack (.arr a b) _ (.arrow x.property y.property)
+      | .app p [t], .list a =>
+        if name : components p = ["list"] then do
+          let x ← go t a
+          pack (.list a) _ (.list name x.property)
+        else none
+      | .tuple ts, a =>
+        if width : 2 ≤ ts.length then do
+          let args ← split ts.length a
+          let get := fun i : Fin ts.length => do
+            let b ← args[i.val]?
+            let k ← go (ts.get i) b
+            return (⟨k.val.val, k.property⟩ : {x // Boundaries ns ps (ts.get i).val x})
+          let ks ← (gather fun i => (get i).elim (reject sp "unknown tuple component grouping") Except.ok).toOption
+          pack a _ (.tuple (fun i => (ks i).val) width (fun i => (ks i).property))
+        else none
+      | _, _ => none
 
 /-- Reuse the type derivation from the signature check whenever grouping
 is uniquely determined. Avoid a second pass over ordinary library types. -/

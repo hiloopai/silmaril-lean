@@ -388,7 +388,9 @@ use. It solves application, conditional, tuple, list and local-binding
 constraints together. At an unsigned declaration boundary, principal
 inference generalizes in order of first occurrence in the result type.
 A phantom parameter or hidden variable absent from that type makes
-implicit instantiation ambiguous.
+implicit instantiation ambiguous. A separate rule for
+[closed global applications](lem-patterns.md#hidden-type-arguments-in-assertions)
+retains the hidden instances in unsigned definitions and Boolean claims.
 Local bindings remain monomorphic. Signed bodies and claims check at a
 rigid type. Fully determined atoms keep their explicit instances.
 
@@ -516,11 +518,45 @@ the two inputs can have different types.
   at a given carrier.
 
 This follows the pin's [fresh wildcards and pattern annotations][wild]
-and [equations for typed expressions][typed]. A partial annotation
-requires unambiguous grouping. For example, the checker still declines
-`let f x y = ((x,y,x) : _ * _ * _)`. An alias must preserve all
-template parameters. Inference inside arbitrary adapter forms and
-local lambda applications remains incomplete. A `val` still needs a
+and [equations for typed expressions][typed].
+
+#### Tuple boundaries and symbolic lengths in partial annotations
+
+`let f x y = ((x,y,x) : _ * _ * _)` returns a flat triple.
+`bool * _ * bool` and `bool * (_ * bool)` can yield the same Core
+carrier, but they require different source keys. `PartialDomain.AtKey`
+pairs a checked instance with the boundaries of the original type.
+[`Boundaries.tuple_iff` and `Grouping.typed_iff`](../../../Silmaril/Logic/Lem/Elaboration/Shape/Thms.lean)
+require one key per written component and agreement from the child
+when grouping is ambiguous. The checker follows parentheses, arrows,
+lists and products. [Typed patterns](../../../Silmaril/Logic/Lem/Pattern/Linker/Thms.lean)
+can use a known input type and check against its key. Unsigned
+ordinary functions with partially annotated tuple parameters record
+the key of the entire arrow for subsequent imports.
+
+For `(x : vector _ ''n)`, the [symbolic checker](../../../Silmaril/Logic/Lem/Numeric/Source/Partial.lean)
+numbers only ordinary holes. It forms the template in the original
+length scope, recovers the ordinary arguments from the operand or
+pattern domain and fixes written names by lookup. It compares the
+entire substituted type with the observed type **before** choosing
+widths. [`Partial.Instance.erase`](../../../Silmaril/Logic/Lem/Numeric/Source/Thms.lean)
+proves agreement at every assignment, including zero.
+`ascribed_complete` recovers complete formation when numbering adds no slots.
+
+The [checked examples](../../../Silmaril/Logic/Lem/Elaboration/Examples/Structured.lean)
+read both tuple keys and their original denotations, prove the
+polymorphic triple equation, and identify the vector identity at all
+widths. `Vectors.original` gives the whole-file source law with pinned
+imports on the HOL4 and Isabelle/HOL selections. The examples also
+transport both equations to the induced prover models. The pinned compiler
+typechecks the vector example for both, but its HOL4 transformation fails.
+
+A hole cannot choose an ambiguous grouping by itself. The ordinary
+boundary reader can still decline partial applications of named types
+with ambiguous arguments. An alias must preserve all template parameters.
+The symbolic check requires exact size expressions and a determined type.
+It does not infer missing lengths. Inference inside arbitrary adapter forms
+and local lambda applications remains incomplete. A `val` still needs a
 complete scheme.
 
 [wild]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1013-L1045

@@ -726,6 +726,9 @@ and refutes it with the Boolean identity function.
   links of the same texts. Transport between propositionally equal
   scalar models obstructs direct kernel conversion of the Standard
   exports. The Standard certificates here establish linkage and scope.
+* An [assertion with hidden global type arguments](lem-patterns.md#hidden-type-arguments-in-assertions)
+  can retain them as independent parameters. Its linked sentence
+  quantifies over every assignment. Retrieve it with `lem_goal%`.
 * Outside these forms inference requires an annotation-free resolvable
   matrix and rejects ambiguous hidden instances. Monomorphic quantifiers,
   existentials, restricted binders and expressions requiring adapters

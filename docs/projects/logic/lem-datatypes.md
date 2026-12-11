@@ -937,17 +937,63 @@ also cover multiple nested heads, indexed and regular neighbours,
 a qualified module alias, distinct type projections, Cmm carrier
 rebuilding, missing imports and invalid declarations or payloads.
 
-This rule does not cover mutual nesting. For unary members, ordered
-lists of heads could replace depths. Substitution would concatenate a
-slot's list with the remaining outer list. A model would need inverse
-cut and substitution operations, typed field equations and a finite
-inhabitant for every member. Several independent parameters would
-also require simultaneous substitution of type expressions. No
-recursive function rule or positivity assumption is added.
+#### Simultaneous nested variants
+
+Use [`Nested.Mutual.elaborate`](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Source.lean)
+and `prepare` to interpret a group with two or more members and at
+least one group head inside another's type arguments. This is an
+opt-in policy. The Standard fallback above and the earlier-head
+condition on indexed substitutions are unchanged.
+
+The shared header allows any common positive parameter count. After
+lexical lookup and abbreviation expansion, each field must be a
+parameter or an application of a group member to an ordered vector
+of such expressions. Parameters may be permuted, repeated or unused.
+Each member needs a constructor with only parameter fields, possibly
+none. These constructors supply inhabitants at every pointed
+assignment. The rule excludes differing arities, numeric widths,
+external wrappers and arrows. It adds no recursive function rule.
+
+The [model](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Model.lean)
+uses well-founded trees indexed by type expressions. At a node, the
+children's indices substitute the actual type arguments into the
+declared fields. `Tree.substEquiv` joins trees at parameter leaves
+and cuts them apart using the original expression. No inverse of a
+type abbreviation or of the substitution is needed.
+[`rebase_eq`](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Thms.lean)
+proves that the change of assignment transports each child by type
+equality alone. `make_iff` preserves and reflects the constructor,
+tag and fields. `induction_iff` gives simultaneous induction even
+when a child's type expression grows.
+
+The supplied branching adapter rechecks the declaration in its actual
+scope, comparing the layout and every argument of every slot.
+[`installed` and `linked_iff`](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Whole.lean)
+use the final world's qualified lookups. Every constructor must
+be present. Closure at those runtime operations and the parameter
+leaves is equivalent to the predicate holding throughout the family.
+`agrees` protects earlier heads, and `realizes_of` permits later
+allocations that retain the group's meanings.
+
+The [parsed client](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Example.lean)
+uses `Across (L (U true)) : upper bool`, where the payload of
+`Across` has type `lower (upper 'a)` and that of `Back` has type
+`upper (lower 'a)`. For each selection, `whole` supplies one
+matching source history. Matching the innermost `U b` and returning
+`b` is true. Matching an inner `Across _` is false. The two
+translations are entailed exactly for the true claim in the linked
+HOL4 and Isabelle/HOL institutions. The
+[regressions](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Tests.lean)
+also check binary formation and reject reuse after a swap or collapse
+of inner arguments. The whole-file observation proof is unary.
+
+```sh
+lake --wfail build +Silmaril.Logic.Lem.Datatype.Nested.Mutual.Tests
+```
 
 #### Native output
 
-Printing the nested sources with the pinned Lem compiler succeeds for both targets.
+Printing the singleton nested sources with the pinned Lem compiler succeeds for both targets.
 Loading the output is a different check. Isabelle2026 rejects the
 recursive type arguments. HOL4 installs
 `More : 'a -> 'a nest -> 'a nest`, losing one application. Appending
@@ -955,6 +1001,16 @@ recursive type arguments. HOL4 installs
 analysis to fail. The inferred and annotated clients with the two
 assertions also fail to load in both provers. These observations do not certify the external
 datatype packages or either printer.
+
+For the simultaneous example, save the source string from
+`Mutual.Example.src` as `pair.lem`. [Lem at `3802cb04`](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+prints it with `lem -hol -isa pair.lem`. Both selections reject
+`U (L true)` and `L true` in place of `L (U true)`.
+The HOL4 script prints only `Across of lower` and `Back of upper`.
+With [HOL4 at `b92a6db5`](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f),
+`Holmake pairTheory.uo` fails in `Thm.setCT`. Isabelle2026 rejects
+the recursive type arguments in `Pair.thy`. Neither native kernel
+establishes these observations.
 
 ## Recursive functions over a linked datatype
 

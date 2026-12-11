@@ -11,6 +11,21 @@ variable {P : Profile} {r : Rules} {D : TypeModel} {v : World}
   {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {e : Surface.ExprNode} {a : Ty ps.length} {code : Linked v.frag ps.length ls.length}
 
+theorem annotation_fits {f : Frame} (lib : Imports f) (obs : @Observations f.types)
+    {t : Surface.Ty} (h : letI := f.types; letI := obs; (lib.resolver ns ps obs).annotationAt? t a = some a) :
+    Annotation.Fits ns ps t a := by
+  let depth := t.span.stop.offset + 1
+  change ((lowerTypeIn ns ps depth t).toOption.map Subtype.val <|>
+    if (Annotation.check ns ps depth t a).isSome then some a else none) = some a at h
+  cases g : (lowerTypeIn ns ps depth t).toOption with
+  | some v =>
+    rw [g] at h
+    exact .inl (Option.some.inj h ▸ v.property)
+  | none =>
+    cases j : Annotation.check ns ps depth t a with
+    | none => simp [g, j] at h
+    | some ok => exact ok.down
+
 theorem origin_in (h : Lowers v ns ps ls Γ e a code) (hr : v.rules = some r) (only : GovernedExpr P r e)
     (he : needsStep e) : Origin P v ns ps ls Γ e a code := by
   cases h with

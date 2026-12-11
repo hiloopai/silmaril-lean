@@ -44,7 +44,7 @@ def Globals.resolution (gs : Globals F s) : Resolution F s :=
 def DomainIn (ns : Elaboration.Namespace) (ps : Params) (p : Surface.Pattern)
     (x : String) (a : ps.Ty) : Prop :=
   ns.constructorAt [x] = none ∧
-    ∃ n ann, Elaboration.simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, TypeIn ns ps t.val a
+    ∃ n ann, Elaboration.simple p = some (n, ann) ∧ n.val = x ∧ ∀ t ∈ ann, Ascribed ns ps t a
 
 abbrev Domain := DomainIn initial
 
@@ -71,7 +71,7 @@ inductive LowersIn (gs : Resolution F s) :
   | size {ls x w} : LengthOf s.params.sizes (.var x) w → LowersIn gs ls (.lengthVar x) (.size w)
   | paren {ls x a e k} : LowersIn gs ls x.val (a := a) e k → LowersIn gs ls (.paren x) e k
   | block {ls x a e k} : LowersIn gs ls x.val (a := a) e k → LowersIn gs ls (.block x) e k
-  | typed {ls x t a e} : TypeIn gs.ns s.params t.val a → LowersIn gs ls x.val (a := a) e →
+  | typed {ls x t a e} : Ascribed gs.ns s.params t a → LowersIn gs ls x.val (a := a) e →
       LowersIn gs ls (.typed x t) e
   | convert {ls x a b e same} : LowersIn gs ls x (a := a) e →
       LowersIn gs ls x (a := b) (.convert e same)

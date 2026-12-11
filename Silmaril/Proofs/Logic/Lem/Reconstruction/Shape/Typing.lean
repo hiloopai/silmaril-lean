@@ -15,7 +15,7 @@ variable {F : Fragment} {get : Lookup F} {ns : Namespace} {ps ls : List String}
     {keys : Schemes} {R : Rule X}
 
 theorem fits {t} (h : Ascription ns ps t k.val) : Annotation.Fits ns ps t a :=
-  k.property.2 ▸ h.imp_left fun ht => ht.lowers
+  h.elim (fun ht => .inl (k.property.2 ▸ ht.lowers)) (fun inst => .inr ⟨k, inst⟩)
 
 theorem erase (h : Typed known keys ns ps R ls Γ δ e k) :
     Expression.Typed known ns ps X ls Γ e a := by

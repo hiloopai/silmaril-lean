@@ -37,6 +37,8 @@ structure Resolver (M : Model F) (n : Nat) where
   head? : Surface.Path → Option (Head M n) := fun _ => none
   member? : Surface.Path → (t : Ty n) → Option (Member M t) := fun _ _ => none
   annotation? : Surface.Ty → Option (Ty n) := fun _ => none
+  /-- Check a partial annotation only when the caller has determined the input type. -/
+  partialAnnotation : Surface.Ty → Ty n → Bool := fun _ _ => false
   constant? : Surface.Literal → (t : Ty n) → Option (Constant M t) := fun _ _ => none
   offset? : Nat → (t : Ty n) → Option (Shift M t) := fun _ _ => none
   vector? : (t : Ty n) → Option (VectorInfo M t) := fun _ => none
@@ -47,6 +49,10 @@ structure Resolver (M : Model F) (n : Nat) where
 namespace Resolver
 
 variable (R : Resolver M n)
+
+/-- A partial annotation cannot override a fully formed type. -/
+@[expose] def annotationAt? (ty : Surface.Ty) (a : Ty n) : Option (Ty n) :=
+  R.annotation? ty <|> if R.partialAnnotation ty a then some a else none
 
 private abbrev Check (M : Model F) (n : Nat) := (t : Ty n) → Result (Pat M t)
 
@@ -151,7 +157,7 @@ private def check (l : Locals n) (src : Surface.Pattern) (t : Ty n) : Result (Pa
   | ⟨_, .paren p⟩ => check l p t
   | ⟨_, .typed p ty⟩ =>
     if !agreesOnTuples p ty then fail ty.span "pattern tuple arity mismatch"
-    else if R.annotation? ty = some t then check l p t else fail ty.span "pattern annotation mismatch"
+    else if R.annotationAt? ty t = some t then check l p t else fail ty.span "pattern annotation mismatch"
   | ⟨_, .alias p name⟩ => do return (← check l p t).alias name.val
   | ⟨s, .lit v⟩ => R.literal s v t
   | ⟨s, .add name k⟩ => match t with

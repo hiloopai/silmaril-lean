@@ -69,8 +69,16 @@ The same command requests a [Whole reading][read-positive] of each
 successful test history, including the partial Out10 history in
 `refutation`. A rejected datatype group has no such history. Source
 selection, named supplies, optional `completion` and `phase` retain
-their meanings. An incomplete reading does not undo a link.
+their meanings. The checkpoint requires complete readings for all
+13 successful links, including their imports. It also requires a
+certificate on the separate, restricted Out10 history. Neither
+rejected datatype group receives a certificate.
 
+* `typed.certificate` records whether [`ReaderAt.readBuild?`][build-read]
+  returns a `Whole.Certificate` for this exact build. The certificate
+  retains the reader's chosen terms and trees for values and claim
+  bodies. For installations it certifies the existence of matching
+  operands satisfying the selected contract.
 * `typed.rootRead` records whether `ReaderAt.readings?` returns the
   issuing file's complete set of typed readings. For a decline the
   [shared report][read-jobs] visits every job in its preceding world.
@@ -85,8 +93,12 @@ their meanings. An incomplete reading does not undo a link.
 
 The [checkpoint assertions][bounds] verify the import order and account
 for every issued root job. For each policy the summary distinguishes
-reading the whole root from reading the entire closure.
-The partial counts concern only Out10's reduced interface.
+reading the whole root from reading the entire closure and counts
+successful certificates. `inspect_eq` proves for every reader and
+linked build that the observed flag and file results equal the
+independent certificate and file checks. On success one traversal
+suffices. On failure the checker still visits each file. The
+partial counts concern only Out10's reduced interface.
 
 The checkpoint requires every job of each of the 13 linked test
 roots. The [local binding reader][local-lets] recovers
@@ -101,12 +113,18 @@ parameter grant is available to that reader. Both extra readers
 are restricted to the issuing file by `inFile_outside`. The
 [Out10 reader](lem-recursion.md#substitution-and-reduction-in-out10)
 covers the substitution and all the original reduction operands.
-The checkpoint requires all five root jobs and all 17 imports of this partial history.
+The checkpoint uses `Out10.Written.withOrdinary` to check all five
+root jobs and all 17 imports of this partial history.
 It keeps the total selector refutation separate from successful links.
 
 The [kernel regression][boundary] withholds the reader for an
 imported type and still checks the client and the following library
-value. The runs on the intact corpus are executable observations.
+value. Restoring the reader recovers the certificate on both
+selections. Another import has a signed fold and an unsigned
+recursive match. The client gives an independent unsigned clause
+the same name as the match. Both readers are needed for the
+certificate. The runs on the intact corpus
+are executable observations.
 For a successful root check, `rootReady` uses `Row.Reading.matched`
 to prove that every root job has a matching source tree. Using this
 result in a kernel proof also requires evidence of that computation.
@@ -116,11 +134,26 @@ The ordinary profiles use the Standard installation bundle and the
 family, inferred sizes and emitted symbol at a use of a sized function.
 
 The [library bundle][bundle] uses the actual prepared carriers, policy
-component and hooks. Under the unextended supplied rules the
-[shared supplements][supplied-read] provide the recursion and
-ordered conversion checks as well. The extra recursive policies
-preserve Standard authorization of headers. Pattern completions and the do primitive
-change no declaration rules. The [relation permissions][relation-policy]
+component and hooks. [`Supplied.withOrderedOver`][supplied-read]
+carries the original ordered operation through the inclusion into
+the containing policy. The [test selectors][selectors] authorize
+the [shared recursion reader][local-rec] at an individual installation.
+A binary fold needs a unary leaf and a binary node in that order.
+Unsigned clauses require every member's name to be available. The
+[installation policy][clause-policy] also records the adapter's
+existing exclusion of a match or conditional as a singleton body.
+This matters for the unsigned helpers in List and Word. In particular
+[`integerFromBoolListAux`][word-aux] has a monomorphic saved body.
+`Clauses.reference` retains the full `Step` judgment.
+`forgetSearch` embeds the installation policy into this reference
+policy. `Rows.eligible` covers every interleaving of a group.
+The selectors decline when these necessary conditions hold.
+`binary_declines` and `clauses_declines` prove that an installation
+admitted by the competing rule cannot pass its selector. Neither
+selector uses a filename or a list of permitted identifiers.
+The extra recursive policies preserve Standard authorization of
+headers. Pattern completions and the do primitive change no
+declaration rules. The [relation permissions][relation-policy]
 prove that the shared library supplements cannot override an inductive
 declaration. They do not authorize Out10's refuted total mode.
 
@@ -134,12 +167,17 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
    elif .supplied then "supplied" else "mathematical" end) as $p |
   .[$p] as $s | $s.typed as $q |
   [$r.path, $t, $p, $s.phase, ($s.kind // ""), (.completion // [] | join(",")),
-   $q.rootMatched, $s.rootJobs, ($q.exceptions | tojson),
+   $q.certificate, $q.rootMatched, $s.rootJobs, ($q.exceptions | tojson),
    ([$q.imports[]? | select(.[1] == false) | .[0]] | join(",")),
    ($q.truth | tojson)] | @tsv' /tmp/positive.json
 ```
 
 [read-positive]: ../../../tests/lem/positive/Reading.lean
+[build-read]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Readings.lean
+[selectors]: ../../../tests/lem/positive/Imports.lean
+[local-rec]: ../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Local/Read.lean
+[clause-policy]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Source.lean
+[word-aux]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L173-L178
 [read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
 [bounds]: ../../../tests/lem/checkpoint.py
 [clause-read]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Read.lean

@@ -1682,16 +1682,65 @@ annotations and `val` promises. The paired replay checks the same
 sources, the five printed schemes and both printers with pinned Lem.
 
 The direct application rule requires unambiguous tuple grouping and
-a ground argument. For example, pinned Lem accepts `f (g true)` but
-this checker cannot synthesize the inner phantom instance. General
-principal inference still rejects instances it cannot determine.
-The optional restricted-name pass for file patterns requires
-monomorphic exports. Both upstream printers emit the two-file
-example. External prover acceptance of those files is unverified.
+a ground argument. The optional restricted-name pass for file patterns
+requires monomorphic exports.
+
+### Hidden type arguments in assertions
+
+The default reader checks this entire file on both selections.
+
+```lem
+let (f,g) = ((fun x -> x),(fun x -> x))
+let u = f ()
+assert p : f true
+```
+
+`u` and `p` use the same scheme for `f`. Their instances are
+`[unit, α]` and `[bool, β]`, respectively. The assertion is a schema
+in `development.obligations`. It binds one type parameter and no
+term inputs. Use `Shallow.namedObligation` to retrieve it.
+`development.claims` contains only concrete observations.
+
+[An importing client](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/PhantomTests.lean)
+defines `nested = f (g true)` and asserts the same expression. The
+outer reference uses `[bool, α]`, the inner one `[β, bool]`. The
+reader checks both occurrences independently even for `f (f false)`.
+The first two assertions hold at all pointed carriers in the linked
+runtime. The last assertion is false. The test proves the same results
+for the induced HOL4 and Isabelle sentences.
+
+For closed expressions, [`Phantom.application?`](../../../Silmaril/Logic/Lem/Elaboration/Code/Application.lean)
+uses the existing resolution and inference rules. Every remaining type
+variable must occur in its own hidden argument position of the typed
+tree. The visible types must be ground and have unambiguous grouping.
+A reservation or an active hook at any node prevents this route from
+taking over. It handles global references, Boolean literals, applications,
+parentheses and blocks. The direct rule still handles `f ()`. Mixed
+nested calls requiring a literal hook, an annotation, class resolution
+or local binders are outside this joint rule.
+
+The [instance theorems](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Phantom/Thms.lean)
+use the solution of the joint constraints and the ordered hidden slots
+of the actual term. Every well-typed resolution of the same source
+arises from exactly one substitution. Each substitution gives back its
+full argument vector, and evaluation agrees at those arguments in
+every model. Given an exact match between the lexical claim and
+`Phantom.claim?`, `Phantom.claim_holds_iff` equates linked satisfaction
+with satisfaction of all typed resolutions in the restricted model.
+The result does not require parametricity.
+
+A test model of a fresh Boolean function negates its input when the
+hidden carrier has more than one element. Two calls cancel when
+both use the same carrier. They do not cancel at `Unit` and `Bool`.
+The paired replay also checks the original sources, rejected applications,
+the inferred schemes and all three printed assertions in order. External
+prover acceptance of the generated files is unverified.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests \
+  +Silmaril.Logic.Lem.Pattern.Source.Whole.PhantomTests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Whole.PhantomTests
 python3 -B tests/lem/paired_source.py /path/to/lem
 ```
 
