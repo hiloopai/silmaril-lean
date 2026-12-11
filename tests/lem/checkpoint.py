@@ -641,6 +641,64 @@ def check_bitwise(result, target, inventory, *, recovered=False):
         check_bindings(BITWISE, result, bindings, target)
 
 
+# Declines are bounds, not requirements. A reader may cover more original
+# jobs. It may not drop a previously read job or count a declined import
+# as a missing root job. Each site records the zero-based job index,
+# one-based source line and column, and the issued job kind.
+TEST_DECLINES = {
+    # Local tuple and function lets.
+    "tests/backends/coq_exps_test.lem": [(22, 47, 9, "definition"), (23, 48, 9, "definition")],
+    "tests/backends/exps.lem": [(26, 48, 14, "definition"), (28, 50, 14, "definition")],
+    "tests/ident_backend/basic_exprs.lem": [
+        (35, 59, 14, "definition"), (36, 60, 14, "definition"), (37, 61, 14, "definition")],
+    "tests/backends/pats3.lem": [
+        (35, 213, 14, "definition"), (36, 216, 14, "definition"),
+        (37, 217, 14, "definition"), (38, 218, 14, "definition"),
+        (42, 226, 1, "install"), (43, 227, 1, "install"), (44, 228, 1, "install"), (45, 230, 1, "install")],
+    # Checked recursion and Out10's restricted relation.
+    "tests/backends/classes2.lem": [(4, 22, 1, "install")],
+    OUT10: [(3, 29, 1, "install"), (4, 38, 1, "install")],
+}
+
+
+def check_readings(row, t, counts):
+    path, data = row["path"], row[t]
+    for mode in ("standard", "mathematical", "supplied", "completed", "refutation"):
+        if mode not in data:
+            continue
+        result = data[mode]
+        partial = mode == "refutation" and path == OUT10
+        linked = result["phase"] == "ok" or partial
+        if ("typed" in result) != linked:
+            raise SystemExit(f"unexpected or absent reading for {path} on {t} with {mode}")
+        if not linked:
+            continue
+        typed = result["typed"]
+        imports = typed["imports"]
+        if ([f for f, _ in imports] != [f for f in result["order"] if f != path]
+                or any(type(ok) is not bool for _, ok in imports)):
+            raise SystemExit(f"incomplete import readings for {path} on {t} with {mode}")
+        if (typed["truth"] is not None or "claims" in result
+                or any(c["file"] == path for c in result["closedClaims"] + result["openClaims"])):
+            raise SystemExit(f"unexpected claim or evaluation in {path} on {t}")
+        n, matched, missing = result["rootJobs"], typed["rootMatched"], typed["exceptions"]
+        indices = [site["index"] for site in missing]
+        if (typed.get("rootRead") is not (not missing) or type(matched) is not int
+                or matched + len(missing) != n or matched < 0 or indices != sorted(set(indices))
+                or any(i < 0 or i >= n for i in indices)):
+            raise SystemExit(f"incomplete root readings for {path} on {t} with {mode}")
+        allowed = TEST_DECLINES.get(path, ())
+        for site in missing:
+            position = site["index"], site["line"], site["column"]
+            if any(type(v) is not int for v in position) or (*position, site["kind"]) not in allowed:
+                raise SystemExit(f"new reading decline in {path} on {t} with {mode} at {site}")
+        policy = "partial" if partial else mode
+        counts[policy + "-issued-root-jobs"] += n
+        counts[policy + "-read-root-jobs"] += matched
+        counts[policy + "-read-entire-root"] += not missing
+        counts[policy + "-read-entire-closure"] += not missing and all(ok for _, ok in imports)
+
+
 def check_success(row, t, mode, by_path):
     path = row["path"]
     result = row[t][mode]
@@ -793,6 +851,8 @@ def summarize(rows, baseline, *, supplements=False):
             refuted = check_refutation(row, t, by_path, supplements)
             if refuted:
                 counts[refuted] += 1
+            if row["group"] == "tests":
+                check_readings(row, t, counts)
             if "adapted" in data:
                 modes["adapted"] = None
                 counts["adapted-attempts"] += 1
@@ -830,7 +890,8 @@ def compiled_standard(work, *, test_adapters=False):
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
         modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
-                        "Pattern.Partial.Standard", "Sugar.Standard.Defs",
+                        "Pattern.Source.Completion.Whole", "Library.Whole.Defs",
+                        "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])
     for suffix in modules:
         root = "Silmaril.Logic.Lem." + suffix
@@ -868,9 +929,13 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False,
         baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] in groups])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
-    compiled = (compiled_standard(work, test_adapters=supplements and "tests" in groups)
+    compiled = (compiled_standard(work, test_adapters="tests" in groups)
                 if native else compiled_libraries())
     env = driver_environment(work, coverage=True, ppc=adapters)
+    if "tests" in groups:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard")
+        run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+            HERE / "positive/Boundary.lean", env=env)
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled, "--run", HERE / "Coverage.lean",
                  "--supplements" if supplements else "--checkpoint", src, *roots,

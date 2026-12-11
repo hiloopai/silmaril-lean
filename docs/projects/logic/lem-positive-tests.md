@@ -63,6 +63,73 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
    $m, $s.phase, $s.rootJobs, $s.jobs, $s.file, $s.line, $s.message] | @tsv' /tmp/positive.json
 ```
 
+## Typed readings
+
+The same command requests a [Whole reading][read-positive] of each
+successful test history, including the partial Out10 history in
+`refutation`. A rejected datatype group has no such history. Source
+selection, named supplies, optional `completion` and `phase` retain
+their meanings. An incomplete reading does not undo a link.
+
+* `typed.rootRead` records whether `ReaderAt.readings?` returns the
+  issuing file's complete set of typed readings. For a decline the
+  [shared report][read-jobs] visits every job in its preceding world.
+  `rootMatched` counts the jobs that matched. `exceptions` lists
+  the other jobs by zero-based index, kind, source line and column.
+* `typed.imports` gives each dependency's filename and the result
+  of `ReaderAt.code?` in link order. A false entry means at least
+  one job in that file lacks a reading with this reader. It does
+  not identify all the missing jobs of that file.
+* `typed.truth` is null. No claim is issued in these test roots.
+  Imported claims are neither evaluated nor assumed true.
+
+The checkpoint rejects new root declines outside its [site bounds][bounds].
+The checks allow an existing decline to disappear. They verify the
+import order and account for every issued root job. For each policy the summary
+distinguishes reading the whole root from reading the entire closure.
+The partial counts concern only Out10's reduced interface.
+
+The [kernel regression][boundary] withholds the reader for an
+imported type and still checks the client and the following library
+value. The runs on the intact corpus are executable observations.
+For a successful root check, `rootReady` uses `Row.Reading.matched`
+to prove that every root job has a matching source tree. Using this
+result in a kernel proof also requires evidence of that computation.
+
+The ordinary profiles use the Standard installation bundle and the
+[numeric client reader][numeric-client] for expressions. It checks the
+family, inferred sizes and emitted symbol at a use of a sized function.
+
+The [library bundle][bundle] uses the actual prepared carriers, policy
+component and hooks. The extra recursive policies preserve Standard
+authorization of headers. Pattern completions and the do primitive
+change no declaration rules. The [relation permissions][relation-policy]
+prove that the shared library supplements cannot override an inductive
+declaration. They do not authorize Out10's refuted total mode.
+
+To inspect the effective policy and the outstanding work per selection,
+run
+
+```sh
+jq -r '.roots[] | select(.group == "tests") | . as $r |
+  ("hol","isabelle") as $t | .[$t] |
+  (if .refutation then "refutation" elif .completed then "completed"
+   elif .supplied then "supplied" else "mathematical" end) as $p |
+  .[$p] as $s | $s.typed as $q |
+  [$r.path, $t, $p, $s.phase, ($s.kind // ""), (.completion // [] | join(",")),
+   $q.rootMatched, $s.rootJobs, ($q.exceptions | tojson),
+   ([$q.imports[]? | select(.[1] == false) | .[0]] | join(",")),
+   ($q.truth | tojson)] | @tsv' /tmp/positive.json
+```
+
+[read-positive]: ../../../tests/lem/positive/Reading.lean
+[read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
+[bounds]: ../../../tests/lem/checkpoint.py
+[boundary]: ../../../tests/lem/positive/Boundary.lean
+[bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
+[numeric-client]: ../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Clients.lean
+[relation-policy]: ../../../tests/lem/positive/Relations.lean
+
 ## Assertions on original sources
 
 The supplemented run requires every remaining test diagnostic to be
