@@ -21,6 +21,12 @@ theorem Selection.excludesGlobal {p} (h : Selection ns ls (.ident p)) :
       (∀ k, ¬ns.Resolves (components p) k) ∧ ctorKey ns p = none) :=
   Proofs.unqualified h
 
+theorem Projects.resolved {p k} (free : ls.finIdxOf? p.root.val = none)
+    (path : ns.Resolves (components p) k) : Projects.Terminal ns ls (.ident p) := by
+  intro _ split
+  cases split with
+  | value h => exact ((Selection.path h).excludesGlobal.2 free).1 _ path
+
 /-- Any two complete decompositions end at the same operand and field. -/
 theorem Projects.unique_terminal {ns ls e x y}
     (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)

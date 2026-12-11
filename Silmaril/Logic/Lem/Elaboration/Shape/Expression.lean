@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 public import Silmaril.Logic.Lem.Pattern.Expression.Source
@@ -174,6 +175,13 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
       w.lookup k = some entry → sourceScheme w ns k entry.1 = some x →
       (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
+  | valuePath {ls Γ δ p next a} : Datatype.Adapter.Projects ns ls (.ident p) next →
+      Grouping w ns ps ls Γ δ next a → Grouping w ns ps ls Γ δ (.ident p) a
+  | fieldPath {ls Γ δ e p next a} : Datatype.Adapter.Projects ns ls (.field e p) next →
+      Grouping w ns ps ls Γ δ next a → Grouping w ns ps ls Γ δ (.field e p) a
+  | field {ls Γ δ e p a b} : Datatype.Adapter.Projects.Terminal ns ls (.field e p) →
+      Grouping w ns ps ls Γ δ e.val a → Pattern.Linker.Keys.Selects ns p a b →
+      Grouping w ns ps ls Γ δ (.field e p) b
   | paren {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
   | typed {ls Γ δ e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
@@ -330,13 +338,39 @@ or an annotation. The reader checks the original head at this type. -/
 def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Nat → Surface.ExprNode → Option (Ty ps.length)
   | 0, _ => none
-  | _+1, .ident p => do
+  | fuel+1, .ident p => do
+    if let some next := Datatype.Adapter.project ns ls (.ident p) then
+      return ← headType w ns ps ls Γ fuel next.val
     if let some i := ls.finIdxOf? p.root.val then
       guard p.rest.isEmpty
       return Γ i
     let ⟨k, _⟩ ← (ns.resolve p.root.span (components p)).toOption
     let ⟨⟨0, a⟩, _⟩ ← w.lookup k | none
     return a.subst Fin.elim0
+  | fuel+1, .field e p => do
+    if let some next := Datatype.Adapter.project ns ls (.field e p) then
+      return ← headType w ns ps ls Γ fuel next.val
+    let ⟨f, _⟩ ← ns.fieldBinding p
+    let .arr dom cod := f.scheme.body | none
+    let a ← headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e
+    let σ ← (arguments ⟨_, dom⟩ a e.span).toOption
+    return cod.subst σ.val
+  | fuel+1, .record (some e) _ =>
+    headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e
+  | fuel+1, .record none fs => do
+    let (path, _) ← fs.head?
+    let ⟨f, _⟩ ← ns.fieldBinding path
+    let .arr dom _ := f.scheme.body | none
+    let candidates := fs.filterMap fun (p, rhs) => do
+      let ⟨g, _⟩ ← ns.fieldBinding p
+      let .arr _ cod := g.scheme.body | none
+      let t ← headType w ns ps ls Γ fuel rhs.val <|> parameterHint w ns fuel ls Γ rhs
+      if same : f.scheme.arity = g.scheme.arity then
+        return fun (i : Fin f.scheme.arity) => argumentAt (i.cast same) cod t
+      else none
+    let σ ← (gather fun i : Fin f.scheme.arity => (candidates.findSome? (· i)).elim
+      (reject path.root.span "unknown record parameter") Except.ok).toOption
+    return dom.subst (rigidArgs σ)
   | fuel+1, .typed _ t => (lowerTypeIn ns ps fuel t).toOption.map Subtype.val
   | fuel+1, .paren t | fuel+1, .block t => headType w ns ps ls Γ fuel t.val
   | fuel+1, .vector (x :: xs) => do
@@ -684,7 +718,18 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
     let recur := readExpected w ns ps ls Γ δ fuel
     let go := fun t b => recur t b none
     match e with
-    | .ident p => reference w ns ps ls Γ δ p a hint
+    | .ident p =>
+      match Datatype.Adapter.project ns ls (.ident p) with
+      | some next => (recur next.val a hint).map fun x => ⟨x.val, .valuePath next.property x.property⟩
+      | none => reference w ns ps ls Γ δ p a hint
+    | .field e p =>
+      match last : Datatype.Adapter.project ns ls (.field e p) with
+      | some next => (recur next.val a hint).map fun x => ⟨x.val, .fieldPath next.property x.property⟩
+      | none => do
+        let t ← armCarrier w ns ps fuel ls Γ e
+        let ⟨base, hb⟩ ← go e.val t
+        let ⟨b, h⟩ ← Pattern.Linker.Keys.selector ns p base.val
+        pack a b (Grouping.field (Datatype.Adapter.Projects.terminal last) hb h)
     | .paren t => (recur t.val a hint).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (recur t.val a hint).map fun x => ⟨x.val, .block x.property⟩
     | .typed e t => do
