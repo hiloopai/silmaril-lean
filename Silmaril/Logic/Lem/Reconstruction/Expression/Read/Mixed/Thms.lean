@@ -22,29 +22,34 @@ theorem realizes_onTypes {w : World} {c : Handler X (Site.Code w.frag)} {p : Con
     @Realizes ps X D _ (w.runtimeAt d) δ c p (onTypes (a.symm.trans d) m) := by
   cases a; cases d; exact h
 
-variable {r : Rules} {T : TypeModel} {fs : List Surface.File} {b : DevelopmentWith r D fs}
-  (i : Inputs b T) (ns : Namespace)
+variable {r : Rules} {T : TypeModel}
+
+section Local
+variable {b : WorldAt r D} (i : InputsAt b T) (ns : Namespace)
 
 /-- Least matching arm in the actual lexical context, and direct vector
 positions. Neither handler inspects the emitted Core body. -/
 noncomputable def meaning (δ : TyEnv ps.length) : Handler (forms i ps ns) (@Site.Value ps D δ) :=
-  let h := b.files.extension.types_eq
+  let h := b.types_eq
   Handler.sum (Pattern.Source.meaningAt (resolver i ps ns) h δ)
     (onTypes (i.vectors.types.symm.trans h) (Vectors.value T δ))
 
 theorem licensed : Licensed b.world ns (code i ps ns) (ready i ps ns) :=
-  Licensed.sum (Pattern.Source.licensed i.included b.files.extension.rules_eq i.imports i.views
-    (b.world.listsIncludes b.files.extension.rules_eq rfl)) (Vectors.licensed i.vectors Vectors.ready)
+  Licensed.sum (Pattern.Source.licensed i.included b.rules_eq i.imports i.views
+    (b.world.listsIncludes b.rules_eq rfl)) (Vectors.licensed i.vectors Vectors.ready)
 
 theorem realizes (δ : TyEnv ps.length) :
     letI := D
-    Realizes (b.world.runtimeAt b.files.extension.types_eq) δ (code i ps ns) (ready i ps ns) (meaning i ns δ) :=
-  let hd := b.files.extension.types_eq
+    Realizes (b.world.runtimeAt b.types_eq) δ (code i ps ns) (ready i ps ns) (meaning i ns δ) :=
+  let hd := b.types_eq
   letI := D
-  Realizes.sum (Pattern.Source.realizesAt (resolver i ps ns) hd (b.world.listsIncludes b.files.extension.rules_eq rfl) δ)
+  Realizes.sum (Pattern.Source.realizesAt (resolver i ps ns) hd (b.world.listsIncludes b.rules_eq rfl) δ)
     (realizes_onTypes i.vectors.types hd (Vectors.realizes i.vectors.vec δ Vectors.ready))
 
-variable {path : Key} {sig : Elaboration.Signature} {i}
+end Local
+
+variable {fs : List Surface.File} {b : DevelopmentWith r D fs} {i : Inputs b T}
+variable {path : Key} {sig : Elaboration.Signature}
 
 noncomputable def denote (u : Certificate i path sig) (δ : TyEnv sig.params.length) : @Val _ D δ sig.result :=
   letI := D

@@ -72,6 +72,23 @@ Rigidity by itself implies neither typability nor successful search. -/
 theorem Tracks.unique {t : Tree get ns ps X ls Γ e a} (h : Tracks keys R t δ k)
     (g : Tracks keys R t δ j) (u : Rigid t) : k = j := Proofs.rigid t u h g
 
+/-- A rigid receiver fixes the key of its argument, even when that
+argument alone admits several refinements. -/
+theorem Tracks.rigid_app_iff {f x : Surface.Expr} {b : Ty ps.length} {d : TupleShape.Key b}
+    {fn : Tree get ns ps X ls Γ f.val (.arr b a)} (h : Tracks keys R fn δ (arrow d k))
+    (fixed : Rigid fn) (arg : Tree get ns ps X ls Γ x.val b) :
+    Tracks keys R (.app fn arg) δ j ↔ j = k ∧ Tracks keys R arg δ d :=
+  Proofs.rigid_app_iff h fixed arg
+
+/-- At the receiver's arrow, the callback checks at the exact
+extended scope, including in profiles with class calls. -/
+theorem Tracks.lambda_iff {p rest x rhs} {b : Ty ps.length} {d : TupleShape.Key b}
+    (names : distinct (p :: rest)) (binder : DomainIn ns ps p x b)
+    (body : Tree get ns ps X (x :: ls) (Γ.push b) (curry rest rhs).val a) :
+    Tracks keys R (.lam names binder body) δ (arrow d k) ↔
+      Binder ns ps p d.val ∧ Tracks keys R body (δ.push b (some d)) k :=
+  Proofs.lambda_iff names binder body
+
 theorem Typed.tuple_shape {es : List Surface.Expr}
     (h : Typed known keys ns ps ordinary ls Γ δ (.tuple es) k) :
     ∃ xs, xs.length = es.length ∧ 2 ≤ xs.length ∧ k.val = TupleShape.tuple xs :=
