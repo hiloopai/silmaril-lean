@@ -95,8 +95,7 @@ composes with the vector proposer. It matches the entire specialized
 scheme before type substitution, rechecks the ranges and compares the
 actual symbol and every argument. A caller can supply a size candidate
 when inference is incomplete. The family comparator distinguishes
-phantom sizes with identical erased types. Marked class references
-need the class-aware profile. Missing symbol comparators can prevent
+phantom sizes with identical erased types. Missing symbol comparators can prevent
 executable readback. `Instances.of_call` recovers the exact symbol
 from a certified call independently of that search.
 
@@ -109,6 +108,22 @@ with admitted references. Pass its `.step` with `code i ps` and
 the numeric policy). `realizes` gives the model law for
 `Read.Definition.denotes`. Each pattern arm is checked in its own
 lexical context, including calls under vector operations.
+
+For marked families use
+[`Meaning.Constrained.proposer i ns`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Constrained/Read.lean)
+with the installed `Adapter.Constrained.Site`. Combine it with the
+other proposers by `.sum`. The saved head type suggests a specialization.
+Recheck ranges, lexical resolution, every original operand key, the
+installed factory table and the entire implicit dictionary application.
+Only the written operands become children. Unknown grouping of a local,
+ambiguous partial application or unresolved width can prevent readback.
+`Constrained.licensed` uses the qualified policy inclusion.
+`Constrained.realizes` uses the data law for dictionary projection.
+`Call.evidence_unique` includes nested factories at the same operand
+keys. The [regressions](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Constrained/Tests.lean)
+interpret a slice and distinguish flat and nested tuple instances
+across imports and an ASCII alias. Exchanging their terms fails even
+though both tuple types erase to the same carrier.
 
 The [kernel examples](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/FamilyTests.lean)
 recover the nonlinear matrix binding and a qualified family with
@@ -134,6 +149,7 @@ variables. These tests do not rely on either printer.
 ```sh
 lake build --wfail Silmaril.Logic.Lem.Numeric.Source.Meaning.Tests \
   Silmaril.Logic.Lem.Numeric.Source.Meaning.CallTests \
+  Silmaril.Logic.Lem.Numeric.Source.Meaning.Constrained.Tests \
   Silmaril.Logic.Lem.Numeric.Source.Meaning.MixedTests \
   Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Source.Meaning.FamilyTests
