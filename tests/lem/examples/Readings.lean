@@ -5,6 +5,7 @@ public import tests.lem.standard.Report
 public import Silmaril.Logic.Lem.Library.Whole.Defs
 public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Inputs.Read
+public import Silmaril.Logic.Lem.Recursion.Nominal.Single.Read
 public import Silmaril.Logic.Lem.Indreln.Source.Separate.Standard
 public import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Defs
 
@@ -197,12 +198,17 @@ private def cmm (root : Surface.File) (ss : Sources) : Json :=
     let i := (Lem.Standard.Cmm.standardPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
     let h := (Lem.Standard.Cmm.Parameters.hol q).hooks
     let back := (printers q).trans (traversal q (r := Lem.Standard.Cmm.printers q) rfl)
-    check q root ss i h (headerBundle q i h (back.trans (parameters q.patterns _)))
+    let common := headerBundle q i h (back.trans (parameters q.patterns _))
+    let a := (Lem.Standard.Cmm.traversalPart q).trans (Pattern.Partial.Parameter.component q.patterns _ _)
+    check q root ss i h (common.union (Single.bundle (Single.traversal? a)))
   | .isabelle, q =>
     let trav := Component.right (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl
     let i := trav.trans (Pattern.Partial.Parameter.component q.patterns _ q.types)
     let h := (Lem.Standard.Cmm.Parameters.isabelle q).hooks
-    check q root ss i h (headerBundle q i h ((traversal q (r := q.rules) rfl).trans (parameters q.patterns _)))
+    let common := headerBundle q i h ((traversal q (r := q.rules) rfl).trans (parameters q.patterns _))
+    let a := (Component.left (a := Traversal.rules q.groups .isabelle) (b := q.rules) rfl).trans
+      (Pattern.Partial.Parameter.component q.patterns _ q.types)
+    check q root ss i h (common.union (Single.bundle (Single.traversal? a)))
   | _, _ => Report.failure "prepare" ⟨default, "expected HOL4 or Isabelle"⟩
 
 -- The separate-witness extension retains the original declaration order.
@@ -219,16 +225,20 @@ private def light (q : Separate.Prepared t) (root : Surface.File) (ss : Sources)
   let S := (Collect.rules p.groups t).union R rfl
   let T := (Predicate.rules p.groups t).union S rfl
   let second : Component p.rules S p.types := first.trans (Component.right (a := Collect.rules p.groups t) (b := R) rfl)
-  let third : Component p.rules T p.types := second.trans (Component.right (a := Predicate.rules p.groups t) (b := S) rfl)
-  let fourth := third.trans (Bundle.mappedComponent _ level p.types)
-  let last := fourth.trans (Component.right (a := Separate.policy t q.codec) (b := Bundle.mappedRules T level) rfl)
+  let toPred : Component S T p.types := Component.right (a := Predicate.rules p.groups t) (b := S) rfl
+  let suffix := (Bundle.mappedComponent T level p.types).trans
+    (Component.right (a := Separate.policy t q.codec) (b := Bundle.mappedRules T level) rfl)
+  let last := (second.trans toPred).trans suffix
   have back := ((Supplement.nominal (r := p.rules) p.groups (fun _ => true)).trans
     (collectors p (r := R) rfl)).trans (Supplement.mapped level)
   let common := headerBundle p last hooks (back.trans (separate q (r := Bundle.mappedRules T level) rfl))
   have owner := (owns q).union ((Mutual.Written.Owns.mapped level).union
     (Mutual.Written.Owns.predicate.union (Mutual.Written.Owns.collect.union (.adapter p) rfl) rfl) rfl) rfl
   let nominal := Bundle.ofInstall (InstallReader.atTypes (Mutual.Whole.Inputs.pinned? owner) p.types)
-  check p root ss last hooks (common.union nominal)
+  let coll := (Component.left (a := Collect.rules p.groups t) (b := R) rfl).trans (toPred.trans suffix)
+  let pred := (Component.left (a := Predicate.rules p.groups t) (b := S) rfl).trans suffix
+  let single := (Single.bundle (Single.collect? coll)).union (Single.bundle (Single.predicate? pred))
+  check p root ss last hooks ((common.union nominal).union single)
 
 def audit (target : Surface.Target) (ss : Sources) (fields : List (String × Surface.Ty)) : Json :=
   match parseSources ss with
