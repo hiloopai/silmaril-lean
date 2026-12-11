@@ -134,6 +134,25 @@ theorem order_mapM {ts : List Pair} (h : order items = .ok ts)
     ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.order_mapM h f hv
 
+/-- In the expanded branch, indexes affect admission but do not
+contribute slots or change the traversal of the same table pairs. -/
+theorem order_expanded {ts : List Pair} (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (h : order items = .ok ts) :
+    supported [] items = true ∧ ts = (firstResize (pairs items)).filterMap id :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.order_expanded lo h
+
+/-- The expanded profile requires exact binding to an earlier owner. -/
+theorem supported_index {o : Object} {a : BTree.Wire.Tree.Assembly} {i : IndexDef}
+    (hi : o.definition = .index i) (left right : List (Object × BTree.Wire.Tree.Assembly))
+    (h : supported [] (left ++ (o, a) :: right) = true) :
+    o.row.name = i.name ∧ o.row.tableName = i.table ∧ o.row.rootPage = a.root ∧
+      ∃ t ∈ pairs left, t.1.name = i.table :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.supported_index hi left right h
+
+theorem supported_limit (h : supported [] items = true) : items.length + 1 ≤ 10000000 := by
+  simp only [supported, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
+
 /-- The capped request never rebuilds a 64-bucket list, even when the
 growth condition is true. -/
 theorem resize_capped (alloc : Allocation) (s : Traversal) (h : s.size = 64) :
@@ -175,7 +194,64 @@ theorem orderFor_binding {allocation : Option Allocation} {ts : List Pair}
   rw [(orderFor_perm h).mem_iff]
   simp [pairs, List.mem_filterMap, Prod.exists, Option.map_eq_some_iff]
 
+/-- Both expanded paths require the same owner and schema limit checks. -/
+theorem orderFor_supported {a : Option Allocation} {ts : List Pair}
+    (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length)
+    (h : orderFor a items = .ok ts) : supported [] items = true :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.orderFor_supported lo h
+
+/-- Once admitted, indexes contribute no slots at any resize. -/
+theorem orderFor_iterative (alloc : Allocation)
+    (lo : 4 ≤ (tablesOf (items.map Prod.fst)).length) (h : supported [] items = true) :
+    orderFor (some alloc) items = .ok ((traverse alloc (pairs items)).slots.filterMap id) := by
+  have hn : ¬ (tablesOf (items.map Prod.fst)).length ≤ 3 := by omega
+  simp only [orderFor, ite_eq_right hn, ite_eq_left h]
+
 end TableOrder
+
+namespace IndexOrder
+
+variable (owner : String) (items : List (Object × BTree.Wire.Tree.Assembly))
+
+/-- Executable traversal equals successive per-owner prepends during
+catalog loading, regardless of interleaving with other owners. -/
+theorem select_links :
+    select owner (pairs items.reverse) = (pairs items).foldl (link owner) [] :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_links owner items
+
+theorem select_reverse :
+    select owner (pairs items.reverse) = (select owner (pairs items)).reverse :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_reverse owner items
+
+theorem select_perm :
+    (select owner (pairs items.reverse)).Perm (select owner (pairs items)) := by
+  rw [select_reverse]
+  exact List.reverse_perm _
+
+theorem select_binding (i : IndexDef) (a : BTree.Wire.Tree.Assembly) :
+    (i, a) ∈ select owner (pairs items.reverse) ↔
+      (∃ o, (o, a) ∈ items ∧ o.index? = some i) ∧ SameName owner i.table := by
+  simp [select, pairs, List.mem_filterMap, Prod.exists, Option.map_eq_some_iff]
+
+theorem select_mapM (f : Pair → Except Stop Report.IndexData)
+    {vs : List Report.IndexData} (hv : (select owner (pairs items.reverse)).mapM f = .ok vs) :
+    ∃ ws, (select owner (pairs items)).mapM f = .ok ws ∧ vs.Perm ws :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.IndexOrder.select_mapM owner items f hv
+
+end IndexOrder
+
+theorem index_binding {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data : Report.IndexData}
+    (h : indexData? a idx = some data) : data.spec = idx ∧ data.claim = a.treeClaim :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.index_binding h
+
+/-- Only the index list of the indicated table varies. Both logical
+predicates are insensitive to the permutation of complete index data. -/
+theorem logical_indexes (before after : List Report.TableData) (t : Report.TableData)
+    {is : List Report.IndexData} (h : t.indexes.Perm is) (p : Profile) :
+    Logical p schema (before ++ t :: after) ↔
+      Logical p schema (before ++ {t with indexes := is} :: after) := by
+  cases p <;> simp only [Logical, Quick, Full, List.forall_mem_append, List.forall_mem_cons,
+    Corresponds, h.mem_iff]
 
 /-- Permuting complete table data preserves both predicates. Diagnostic
 order and the visible messages under a cap can change. -/
@@ -204,6 +280,25 @@ theorem materialize_perm {s : Snapshot file limits} {a b : Option TableOrder.All
     xs.Perm ys :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.materialize_perm hx hy
 
+/-- Interpretation preserves the entire forest in order, including index assemblies. -/
+theorem catalogItems_binding {s : Snapshot file limits}
+    {items : List (Object × BTree.Wire.Tree.Assembly)}
+    (h : catalogItems schema s.forest.objects = .ok items) :
+    items.map (fun p => (some p.1, p.2)) =
+      s.forest.objects.map (fun p => (objectOf? schema.interp p.1, p.2.assembly)) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.catalogItems_binding h
+
+/-- Each scheduled table carries its own claim and the exact ordered index
+definitions and claims linked during interpretation of the same catalog. -/
+theorem Checked.bindings {a : Option TableOrder.Allocation} (c : Checked schema file limits a) :
+    ∃ items ts, catalogItems schema c.snapshot.forest.objects = .ok items ∧
+      TableOrder.orderFor a items = .ok ts ∧ ts.Perm (TableOrder.pairs items) ∧
+      c.tables.map (fun t => (t.spec, t.claim, t.indexes.map fun i => (i.spec, i.claim))) =
+        ts.map (fun pair => (pair.1, pair.2.treeClaim,
+          ((IndexOrder.pairs items).foldl (IndexOrder.link pair.1.name) []).map
+            fun j => (j.1, j.2.treeClaim))) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.checked_bindings c
+
 theorem inspect_snapshot {a : Option TableOrder.Allocation} {s : Snapshot file limits}
     {c : Checked schema file limits a} (h : inspect schema s a = .ok c) : c.snapshot = s :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.inspect_snapshot h
@@ -216,6 +311,12 @@ theorem Checked.trace_agree {alloc : TableOrder.Allocation}
     (hi : (tablesOf (items.map Prod.fst)).length ≤ 29) (ok : 5 ∉ alloc.denied) :
     c.trace = d.trace :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.trace_agree alloc c d h hc hi ok
+
+/-- A completed inspection can be repeated on the same snapshot with
+any explicit schedule. Omitting the schedule can still refuse large catalogs. -/
+theorem Checked.reschedule {a : Option TableOrder.Allocation} (c : Checked schema file limits a)
+    (b : TableOrder.Allocation) : ∃ d, inspect schema c.snapshot (some b) = .ok d :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.reschedule c b
 
 /-- The complete issue multiset per profile is invariant. This does not
 assert equality of order, or of the issues visible at a finite limit. -/
