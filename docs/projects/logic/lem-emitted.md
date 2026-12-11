@@ -7,6 +7,113 @@ or assertion after native elaboration**. The two readers extract kernel
 terms from the generated theories. Lean checks the terms against the
 linked source and interprets them using the [native target proofs](lem-verified-targets.md).
 
+## When the compiler changes an operation
+
+Use [`checkExpansion`][expansion] if one symbol map cannot describe
+both expressions. Supply a typed Core term and two
+`Directives.Inline.Templates` tables. Each table turns a ground
+reference of the proposed term into a closed expression of the same
+type. For example, one table can select a dictionary field and the
+other can apply an imported operation with its arguments permuted.
+
+Lean reads the kernel fields before using the proposal. It checks the
+source expansion against the linked body and the output expansion
+against the read term after head beta contraction. A definition cannot
+refer to its own emitted name. The original term remains available
+through `Expanded.fields`. `Expanded.value` requires agreement on
+the template pairs used in the proposal. [`Expanded.ordered`][laws]
+derives it from an ordered check, independently justified imports and
+the equations for the rows. The proof covers open applications and
+lambda bodies under every environment. The readback itself is closed.
+
+There are two lists of obligations. One concerns the template pairs
+used by the witness. The other concerns the native operations in the
+decoded term. [`Expanded.hol4_mixed`][targets] uses the same names as
+the HOL4 mixed reader. `Expanded.hol4` allows other interpretations,
+whose association with kernel names must be justified by the caller.
+`Expanded.isabelle_claim` takes a representation of the decoded term
+in the chosen Isabelle model.
+
+A definition checked this way yields an [ordinary dependency row][echain].
+Use `Expanded.mixedStep` for the HOL4 equation with the qualified
+left-hand side and original decoded right-hand side. Use
+`Expanded.inlineStep` for the Isabelle equation after inlining the
+checked equality instance. Both schedule the remaining native operations
+even when head beta contraction discards a subterm. In the [curry
+client][compose], either row can follow a directly checked library
+definition and supply the consumer of `matches`.
+
+### Where the equations come from
+
+| Constructor | Evidence used in place of an assignment to the whole function |
+| --- | --- |
+| [`Equation.ofUnique`][laws] | Prove the source solves a system of equations and solutions are unique. Check the native equations with parameters computed from earlier rows. |
+| [`Equation.namedLaw`, `slotLaw`][steps] | The same reasoning for the HOL4 `Required` and Isabelle `slotAgrees` predicates. These rows can precede `mixedStep` and `inlineStep`. |
+| [`Equation.method`][method] | With standard products, projecting a packed dictionary requires only the selected method. The other fields need no native counterparts. |
+| [`Equation.comparator`][comparator] | The [HOL4 comparator checker][compread] identifies the public value, selected implementation and qualified generated name. The native equation at the composed type arguments suffices in any larger plan and signature containing the declaration. |
+| [`Equation.variant`, `nothing`, `just`, `ordering`][variant] | The [Isabelle variant reader][variants] recovers a constructor and its coordinates from a unique allocated layout. `variant_holds` accepts independent slot evaluation under aligned coordinates, even in a different layout from a later use. |
+
+The [recursive example][rec] uses the existing Standard link of
+[pinned `List.listEqualBy`][listcmp] and Boolean conjunction. Four
+constructor equations determine the entire higher-order function for
+**every** comparator. The recursive candidate is bound in these
+equations. Its own value is never an initial import. On Isabelle,
+`listStep` needs `andStep` first. On HOL4, `hol4Step` uses ordinary
+conjunction. [Kernel tests][rectests] reject the wrong order and a
+natural-number instance used for Boolean lists. These are semantic
+clause conditions. The tests do not read a recursive definition from
+the native kernel. The source uses the original declarations in a
+projection.
+
+`selected_iff` shows precisely when it is safe to print a call to
+`listEqualBy cmp` as list equality. The selected `cmp` must recognize
+element equality. The constant-true method violates this condition.
+Recursion alone gives no such law. Partial recursion without a unique
+total solution needs a domain restriction before it can supply a row.
+
+### Complete Maybe import chain
+
+The [regression][structural] emits the complete pinned `Bool`,
+`Basic_classes`, `Function` and `Maybe` modules with auxiliary level
+`auto`. Both kernels prove and return all 54 propositions. On Isabelle
+the reader reproves the stored propositions without oracles. On HOL4
+it replaces the auxiliary script’s assertion callback and checks the
+theorem tags. The
+[Lean driver][sdriver] links the same inputs with full predicates,
+checks the order of labels and runs the following comparison.
+
+| Module | Emitted assertions per target | Paired expression checks per target |
+| --- | ---: | ---: |
+| Bool | 22 | 22 |
+| Basic_classes | 9 | 0 |
+| Function | 0 | 0 |
+| Maybe | 23 | 0 |
+
+[`Boolean.result?`][boolcheck] uses independent truth tables.
+The Boolean decision trees, including xor printed as negated
+equivalence, have proved template laws. A successful check returns
+the value with a proof of equality to the linked claim. A refutable
+claim can return `some false`. Reversing the operands of the first
+xor or substituting bare truth in any of the 22 rows fails. The HOL4
+interpretation uses derived connectives in the equality fragment.
+`Boolean.hol4_iff` needs standard carriers but no imported constant
+equations. `Boolean.isabelle_iff` uses the canonical HOL model of
+the independent truth tables.
+
+Add `--kernel-bool` to the replay below to check all 22 actual
+readbacks, labels and values in Lean's kernel against the complete
+original Bool file, and audit the proof dependencies. This optional
+check uses more memory than the executable four-file regression.
+
+The other 32 readbacks contain ordering case trees or option
+operations and dictionary projections. Their [native proofs][structguide]
+and source proofs are separate from this expression comparison. To
+extend the table, match each original stored body and selected dictionary
+to the appropriate constructor, case and comparison laws. Keep the
+scrutinee first for HOL4 `option_CASE` and last for Isabelle
+`case_option`. Checking the 54 labels or proving all the propositions
+true on both sides would not check this permutation.
+
 ## Checking a chain of definitions
 
 The [three-file client][curry] imports the original polymorphic
@@ -109,7 +216,10 @@ infix certificate. The Lean source theorem concerns the infix client.
 2. Extract the resolved kernel term. The [HOL4][holml] and [Isabelle][isaml]
    examples walk typed terms and reject free or schematic variables.
    After the header, write the type and expression in prefix order.
-   Type tags are `bool`, `nat`, `list`, `prod` and `arr`. Expression
+   Type tags are `bool`, `nat`, `list`, `prod`, `arr`, `option` and
+   `ordering`. The last two require the exact Lem nominal heads
+   `Maybe.maybe` and `Basic_classes.ordering` and the corresponding
+   qualified native operators. Expression
    tags are `true`, `false`, `bound i`, `const theory name type`,
    `abs type body` and `app function argument`. Binder zero is
    innermost. Qualified operators determine the type tags.
@@ -277,7 +387,7 @@ It does not establish correctness of Lem's printer, arbitrary imported
 theories or all output declarations. The specialization checks cover
 individual substitutions. The [HOL4][closehol] and [Isabelle][closeisa]
 readers close the single argument of `curry` by kernel inference.
-General left-hand patterns, uninstantiated schematic types, custom type
+General left-hand patterns, uninstantiated schematic types, other nominal type
 operators and other changes of shape need further rules. Additional
 library axioms and partial operations still require their own model
 conditions.
@@ -315,3 +425,21 @@ conditions.
 [list]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L14-L40
 [holpin]: https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f
 [isapin]: https://isabelle.in.tum.de/repos/isabelle/rev/096842708b28
+[expansion]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Defs.lean
+[laws]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Thms.lean
+[targets]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Targets.lean
+[steps]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Steps.lean
+[method]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Dictionary.lean
+[comparator]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Comparator.lean
+[variant]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Variant.lean
+[rec]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Lists/Comparison/Thms.lean
+[rectests]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Lists/Comparison/Tests.lean
+[boolcheck]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Boolean/Thms.lean
+[compread]: ../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Comparator/Thms.lean
+[variants]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Thms.lean
+[listcmp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L86-L105
+[structural]: ../../../tests/lem/emitted_structural.py
+[sdriver]: ../../../tests/lem/emitted/Structural.lean
+[structguide]: lem-structural.md
+[echain]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Chain.lean
+[compose]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Composition.lean
