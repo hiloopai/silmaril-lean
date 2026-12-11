@@ -1,6 +1,6 @@
 module
-import Silmaril.Logic.Lem.Indreln.Source.Coverage.Thms
-meta import Silmaril.Logic.Lem.Indreln.Source.Coverage.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Thms
 import tests.lem.indreln.Acknowledge
 meta import tests.lem.indreln.Acknowledge
 import tests.lem.indreln.Transitions
@@ -19,7 +19,7 @@ private def covered {r D} (own : Indreln.Source.Adapter.OwnsRelations r) (h : Ho
   {h with installKeys := fun w hr hd s d pub go =>
     if d.val matches .relations .. then
       (h.runInstallKeys w hr hd s d pub go).map fun x => x.bind fun i =>
-        if (Indreln.Source.Coverage.install? own hr i).isSome then .ok i
+        if ((Indreln.Source.Coverage.Inputs.reader own).install hr i).isSome then .ok i
         else reject d.span "unaligned relation installation"
     else h.installKeys w hr hd s d pub go}
 
@@ -73,7 +73,7 @@ public def main (args : List String) : IO Unit := do
   | .ok n =>
     unless n == 37 do throw (IO.userError s!"Unexpected import count {n}")
     IO.println s!"Linked {n} original modules under PPCRules.configured and checked the acknowledgement"
-    IO.println "Aligned 301 original operands of 49 rules in seven PPC groups"
+    IO.println "Aligned 301 original operands of 49 rules in seven PPC groups with pinned input laws"
   match control.get with
   | .error e =>
     unless e.span.start.file == source && e.span.start.line == 798 &&

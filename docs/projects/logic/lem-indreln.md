@@ -1171,7 +1171,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Coverage.Tests
 ```
 
 The optional [PPC replay](../../../tests/lem/indreln/Ack.lean)
-runs the same installation callback in the supplemented Isabelle System
+runs the installation callback with the pinned input law in the supplemented Isabelle System
 link. It checks the order, rule counts and operand counts for all seven
 groups. There are 84 operands in Storage, 88 in Thread and 129 in
 System. This executable replay checks the selected relation jobs in
