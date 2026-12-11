@@ -12,7 +12,7 @@ open Core Standard.VerifiedTargets.Emitted
 
 theorem equal_eq (k : Kind) :
     eval (equal k) = fun (x y : k.carrier) => decide (x = y) := by
-  rcases k with ⟨_|_|_⟩ | _ <;> rfl
+  rcases k with ⟨_|_|_|_|_⟩ | _ <;> rfl
 
 variable {t ss} (d : Standard.Linked t ss) {key} (q : Shallow.NamedClaim d.development key)
 
