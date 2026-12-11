@@ -646,17 +646,9 @@ def check_bitwise(result, target, inventory, *, recovered=False):
 # as a missing root job. Each site records the zero-based job index,
 # one-based source line and column, and the issued job kind.
 TEST_DECLINES = {
-    # Local tuple and function lets.
-    "tests/backends/coq_exps_test.lem": [(22, 47, 9, "definition"), (23, 48, 9, "definition")],
-    "tests/backends/exps.lem": [(26, 48, 14, "definition"), (28, 50, 14, "definition")],
-    "tests/ident_backend/basic_exprs.lem": [
-        (35, 59, 14, "definition"), (36, 60, 14, "definition"), (37, 61, 14, "definition")],
+    # Recursion and Out10's restricted relation.
     "tests/backends/pats3.lem": [
-        (35, 213, 14, "definition"), (36, 216, 14, "definition"),
-        (37, 217, 14, "definition"), (38, 218, 14, "definition"),
         (42, 226, 1, "install"), (43, 227, 1, "install"), (44, 228, 1, "install"), (45, 230, 1, "install")],
-    # Checked recursion and Out10's restricted relation.
-    "tests/backends/classes2.lem": [(4, 22, 1, "install")],
     OUT10: [(3, 29, 1, "install"), (4, 38, 1, "install")],
 }
 
@@ -889,7 +881,7 @@ def compiled_standard(work, *, test_adapters=False):
     names = set()
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
-        modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Adapter",
+        modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Written.Read",
                         "Pattern.Source.Completion.Whole", "Library.Whole.Defs",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])

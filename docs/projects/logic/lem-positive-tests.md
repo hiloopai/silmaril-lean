@@ -89,6 +89,16 @@ import order and account for every issued root job. For each policy the summary
 distinguishes reading the whole root from reading the entire closure.
 The partial counts concern only Out10's reduced interface.
 
+The checkpoint requires every ordinary value expression in every
+linked test root. The [local binding reader][local-lets] recovers
+the original tuple and function lets. In `pats3.test36` the local
+function has a refutable singleton-list parameter. The grant applies
+to that parameter, leaving the local binding itself strict. The
+[binary fold reader][binary-read] checks the `classes2` recursive
+installation with its preceding dictionary and fold components.
+Only installation jobs in `pats3` and the partial Out10 history
+can still decline.
+
 The [kernel regression][boundary] withholds the reader for an
 imported type and still checks the client and the following library
 value. The runs on the intact corpus are executable observations.
@@ -125,6 +135,8 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
 [read-positive]: ../../../tests/lem/positive/Reading.lean
 [read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
 [bounds]: ../../../tests/lem/checkpoint.py
+[binary-read]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean
+[local-lets]: ../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Original.lean
 [boundary]: ../../../tests/lem/positive/Boundary.lean
 [bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
 [numeric-client]: ../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Clients.lean

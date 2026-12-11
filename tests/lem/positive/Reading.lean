@@ -7,7 +7,7 @@ public import Silmaril.Logic.Lem.Numeric.Source.Whole.Clients
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
 public import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
-public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Adapter
+public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
 
 /-! # Reading the original test file independently of its imports -/
 
@@ -54,7 +54,6 @@ theorem out10 (p : Lem.Standard.Prepared t) : PreservesHeaders p.rules (Out10.ru
 open Tests.Supplements (setup)
 open Lem.Standard.Denotation.Whole (PreservesDescription)
 open Lean (Json toJson)
-open Indreln.Source.Adapter (OwnsRelations)
 
 variable (p : Lem.Standard.Prepared t)
 
@@ -90,14 +89,14 @@ theorem policy (add u t p) :
     · exact (Authority.standard _).unfoldr
     · exact .standard _
 
-/-- Read the exact hooks of the larger policy. Relation declarations
-need their own authority. Out10 deliberately lacks this authority. -/
+/-- The additional reader, when present, must justify its installation
+in the same containing policy and carriers. -/
 def bundle (inc : Component p.rules r p.types) (proof : Authority p r) (hooks : Hooks (some r) p.types)
-    (own : Option (PLift (OwnsRelations r))) : Bundle (some r) p.types :=
+    (extra : Option (Bundle (some r) p.types)) : Bundle (some r) p.types :=
   let B := Library.Whole.bundleWith p inc hooks proof.back proof.desc
-  match own with
+  match extra with
   | none => B
-  | some h => B.union (Bundle.ofReader (Indreln.Source.Coverage.Inputs.reader h.down) p.types)
+  | some more => B.union more
 
 def partialReader :=
   let inc : Component p.rules (Out10.rules p) p.types :=

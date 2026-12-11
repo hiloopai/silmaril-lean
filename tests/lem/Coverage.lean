@@ -173,11 +173,11 @@ private def offsetSamples {t r fs} (p : Standard.Prepared t) (d : DevelopmentWit
     return (x, left, right)
 
 open Tests.Positive (Authority)
-open Indreln.Source.Adapter (OwnsRelations)
+open Reconstruction.Whole (Bundle)
 
 private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sources)
     (inc : Component p.rules r p.types) (auth : Authority p r) (hooks : Hooks (some r) p.types)
-    (own : Option (PLift (OwnsRelations r)) := none)
+    (extra : Option (Bundle (some r) p.types) := none)
     (allow : Pattern.Source.Completion.Permit p.patterns r := fun _ => none)
     (miss : Option (Pattern.Source.Completion.Point p r) := none) : Json :=
   match linkSourcesWith r p.types hooks ss with
@@ -185,7 +185,7 @@ private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sou
   | .ok b =>
     let result := outcome root (.ok b.development) false
     if !(root.startsWith "tests/") then result else
-    let B := Tests.Positive.bundle p inc auth hooks own
+    let B := Tests.Positive.bundle p inc auth hooks extra
     let R := Pattern.Source.Completion.Scoped.reader p inc root B.install hooks allow miss
     let data := result.mergeObj (Tests.Positive.report root R b.development)
     if root == "tests/backends/pats3.lem" then
@@ -229,10 +229,10 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
 
 private def tryPolicy {t r} (policy : Option Completion) (root : String) (ss : Sources)
     (p : Standard.Prepared t) (inc : Component p.rules r p.types) (auth : Authority p r)
-    (base : Elaboration.Adapter r p.types) (own : Option (PLift (OwnsRelations r)) := none) :=
+    (base : Elaboration.Adapter r p.types) (extra : Option (Bundle (some r) p.types) := none) :=
   match policy with
   | some mode => completedLink mode root ss p inc auth base
-  | none => reportLink p root ss inc auth base.hooks own
+  | none => reportLink p root ss inc auth base.hooks extra
 
 private def rootAdapter {a b D} (root : String) (rest : Component a b D)
     (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
@@ -303,9 +303,14 @@ private def extraLink (policy : Option Completion) (t : Surface.Target) (root : 
     else if add.contains "binaryFold" then
       let b := Recursion.Nominal.Binary.extend cfg.prepared cfg.incl prior
       let rest := Component.right (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
-      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest)
-        (auth.extend (Tests.Positive.binary cfg.incl.rules.1 _)) (rootAdapter root rest prior b)
-    else tryPolicy policy root ss cfg.prepared cfg.incl auth prior (some ⟨Tests.Supplements.ownsRelations add u t p⟩)
+      let std := cfg.incl.trans rest
+      let bin := Component.left (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
+      let fold := Recursion.Nominal.Binary.Written.bundle bin (cfg.prepared.classes.trans std)
+      tryPolicy policy root ss cfg.prepared std (auth.extend (Tests.Positive.binary cfg.incl.rules.1 _))
+        (rootAdapter root rest prior b) (some fold)
+    else
+      let relations := Indreln.Source.Coverage.Inputs.reader (Tests.Supplements.ownsRelations add u t p)
+      tryPolicy policy root ss cfg.prepared cfg.incl auth prior (some (Bundle.ofReader relations cfg.prepared.types))
 
 private def supplied (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :=
   extraLink policy t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
