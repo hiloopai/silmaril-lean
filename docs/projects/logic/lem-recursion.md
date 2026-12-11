@@ -615,7 +615,8 @@ unrecognized field implementations are outside this rule.
 Each missing signature needs a Boolean literal base and a domain fixed
 by a typed zero or by passing the predecessor directly to a member with
 a known natural domain. The candidate `nat -> bool` is private to the
-group. `Inputs.key` preserves every lexical key. The original clauses
+group. `Inputs.key` preserves every lexical key and `Inputs.pending`
+preserves every earlier signature. The original clauses
 must typecheck and the combined rank must decrease. This is a restricted
 proposal with no claim of principal inference. The [manual's mutual
 group](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/own_lem_files.md#L84-L96)

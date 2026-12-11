@@ -8,6 +8,22 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Proofs
 
 open Core
 
+theorem pending {w s bs env x sig} {h : Header w env bs} (ok : Inputs w s bs h)
+    (found : s.pending.lookup x = some sig) : env.pending.lookup x = some sig := by
+  cases ok with
+  | lists => exact found
+  | naturals =>
+    have absent : ((Naturals.missing s bs).map (·, Naturals.predicate)).lookup x = none := by
+      apply List.lookup_eq_none_iff.mpr
+      intro a ha
+      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ha
+      have miss := (List.mem_filter.mp hy).2
+      apply bne_iff_ne.mpr
+      intro e
+      change x = y at e
+      simp [← e, found] at miss
+    simp [Naturals.scope, List.lookup_append, absent, found]
+
 theorem groupTargets {I : TypeModel} {n k : Nat} {F : Fragment} {S : Signature n k}
     {g : Group F S} {N : Model (F.sum S.fragment)} (v : g.Valid N) : GroupTargets g N :=
   ⟨(ToHOL.Recursive.equations_iff g _).mpr v, (g.isabelle_iff _).mpr v,
