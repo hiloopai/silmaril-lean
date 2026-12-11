@@ -30,13 +30,20 @@ def replay(work, src):
     _, *rows = files["client.lem"].replace("Flags.", "").splitlines()
     late = "\n".join([files["flags.lem"], both, *rows, single])
     (work / "late.lem").write_text(late, encoding="utf-8")
-    for name in ("client", "late"):
+    qualified = files["client.lem"].replace("open import Flags Registry", "import Registry Flags")
+    qualified = qualified.replace("with yes ->", "with Flags.yes ->")
+    (work / "qualified.lem").write_text(qualified, encoding="utf-8")
+    for name in ("client", "qualified", "late"):
         for target in ("hol", "isa"):
             output, _ = emit(name, target)
             hits = re.findall(r"(?<![\w$.])((?:flags\$|Flags\.)?(?:single|both))\s+b\s+(T F|True False)\b", output)
-            prefix = ("flags$" if target == "hol" else "Flags.") if name == "client" else ""
-            ops = ("single", "both") if target == "hol" else ("both", "both")
-            if hits != [(prefix + op, "T F" if target == "hol" else "True False") for op in ops]:
+            ops = ["single", "both"] if target == "hol" else ["both", "both"]
+            if name == "qualified":
+                ops = [("flags$" if target == "hol" else "Flags.") + op for op in ops]
+            elif name == "client" and target == "hol":
+                # Registry.single shadows the imported eliminator's spelling.
+                ops[0] = "flags$single"
+            if hits != [(op, "T F" if target == "hol" else "True False") for op in ops]:
                 raise SystemExit(f"unexpected choices in {name} on {target}: {hits}")
             print(name, target, *[op for op, _ in hits])
 

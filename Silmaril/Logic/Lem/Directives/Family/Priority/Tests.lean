@@ -27,8 +27,8 @@ declare {hol} pattern_match inexhaustive bool = [ yes ] single
 let single = false"]
 
 private def client := lem_files% [
-  "client.lem" => "import Registry Flags
-let part (b : bool) = match b with Flags.yes -> true | _ -> false end
+  "client.lem" => "open import Flags Registry
+let part (b : bool) = match b with yes -> true | _ -> false end
 let all (b : bool) = match b with Flags.yes -> true | Flags.no -> false end"]
 
 private def combined (t : Surface.Target) :=
@@ -210,7 +210,7 @@ private def imports : Pattern.Linker.Imports b.world.frame :=
 private theorem payload (i : Fin q.paths.length) : q.payloadType τ i = .bool := by
   rw [only i]; lem_rfl
 
-private abbrev base := imports.resolver ns []
+private abbrev base : Pattern.Resolver M 0 := imports.resolver ns []
 private theorem fields (i : Fin q.paths.length) (δ : TyEnv 0) : q.Realizes τ prev δ (q.payloadType τ i) :=
   (payload i).symm ▸ law δ
 private def miss (i : Fin q.paths.length) : Pattern.Op b.world.frag L.carrier (q.payloadType τ i) :=
@@ -234,12 +234,20 @@ private theorem ctor : named.instantiate L.carrier = some (.constant value) := b
   rw [only (win.member req _).val]
   lem_rfl
 
+/-- Registration alone leaves this bare occurrence a variable. -/
+private theorem binderWithoutView :
+    base.resolve ls first L.carrier = .ok ⟨.bind "yes", by simp [Pattern.Pat.Linear, Pattern.Pat.scope]⟩ := by
+  have shape : first = ⟨first.span, .app spelling []⟩ := by lem_rfl
+  unfold Pattern.Resolver.resolve
+  erw [shape, Pattern.Resolver.check]
+  lem_rfl
+
 private theorem readFirst : resolver.resolve ls first L.carrier = .ok ⟨value.pat, .nil⟩ := by
   have shape : first = ⟨first.span, .app spelling []⟩ := by lem_rfl
   unfold Pattern.Resolver.resolve
   rw [shape, Pattern.Resolver.check]
   simp only [List.map_nil, Pattern.Resolver.application, found,
-    show spelling.rest.isEmpty = false by lem_rfl, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+    show (ls.lookup spelling.root.val).isSome = false by lem_rfl, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
     show named.arity = 0 by rfl, List.length_nil, beq_self_eq_true, ctor]
   lem_rfl
 
@@ -335,7 +343,7 @@ run_elab do
       ``considered, ``Column.request_origin, ``Winner.recognized, ``Winner.origin, ``Winner.unique_site,
       ``Winner.lookup_member, ``Winner.untouched, ``Winner.selected_head, ``Winner.specialize, ``Winner.head_arity,
       ``Winner.step, ``Winner.covers, ``Winner.first_iff, ``Winner.compile_eq, ``Winner.target_iff, ``Winner.agree_after,
-      ``bothTargets, ``holModel, ``IsabelleChoice.model, ``changed_default, ``rejects] do
+      ``bothTargets, ``holModel, ``IsabelleChoice.model, ``changed_default, ``binderWithoutView, ``rejects] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {n}"

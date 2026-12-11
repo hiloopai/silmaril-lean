@@ -788,9 +788,13 @@ when the larger model restricts to the original table. These laws
 supply neither arbitrary case equations nor a proof of printer output.
 
 The [kernel example][priority-tests] links two files, then reads the
-definition jobs of an importing client. HOL4 selects the singleton
-for the first match and the older pair for the second. Isabelle
-selects the pair twice. The HOL4 example derives the singleton law,
+definition jobs of an importing client. On the same occurrence of
+bare `yes`, `binderWithoutView` proves the base resolver binds a
+variable and `readFirst` proves the family resolver matches the
+imported value. A variable would make the wildcard unreachable.
+HOL4 selects the singleton for this match and the older pair for
+the qualified two-head match. Isabelle selects the pair twice.
+The HOL4 example derives the singleton law,
 row order, scoped step and agreement with the ordinary decision tree.
 A changed default violates the row obligation. The Isabelle example
 proves that the first wide call returns its input. Both model
