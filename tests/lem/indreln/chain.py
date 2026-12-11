@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare OCaml Light relation requests, witness constructors and independent reduction groups."""
+"""Check OCaml Light relation requests, generated symbols and least interpretations."""
 import argparse
 import os
 from pathlib import Path
@@ -12,6 +12,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check import HERE, URL, fetch, run
 from checkpoint import compiled_standard
 from coverage import driver_environment, reference
+
+
+def symbols(printed):
+    mod = printed.split("module Caml_typedef = struct\n", 1)[1]
+    rows = re.findall(r"^  val (\w+) : ([^\n]*(?:\n {4,}[^\n]*)*)", mod[mod.index("  val JdomEB :"):], re.M)
+    vals = {name: " ".join(ty.split()).split(" -> ") for name, ty in rows}
+    if len(rows) != len(vals):
+        raise ValueError("duplicate printed symbols")
+    return vals
 
 
 def inventory(report, printed):
@@ -37,9 +46,8 @@ def inventory(report, printed):
     mod = printed.split("module Caml_typedef = struct\n", 1)[1]
     if set(re.findall(r"^  type (\w*witness)\b", mod, re.M)) != ws:
         raise ValueError("different witness types")
-    rows = re.findall(r"^  val (\w+) : ([^\n]*(?:\n {4,}[^\n]*)*)", mod[mod.index("  val JdomEB :"):], re.M)
-    vals = {name: " ".join(ty.split()).split(" -> ") for name, ty in rows}
-    if len(rows) != len(vals) or len(vals) != len(heads) + len(ws) + 173:
+    vals = symbols(printed)
+    if len(vals) != len(heads) + len(ws) + 173:
         raise ValueError("unexpected generated symbols")
     for name, (wit, chk) in heads.items():
         if vals.pop(name)[-1] != "bool":
@@ -57,9 +65,38 @@ def inventory(report, printed):
             raise ValueError(f"different direct children of {name}")
     if vals:
         raise ValueError("unaccounted generated keys")
+    return heads, rules
 
 
-def replay(work, remote, count):
+def complete_tables(work, lines, lem, flag, env, report, printed):
+    """Ask for missing binder types in a scratch copy. Only the original file is linked."""
+    heads, rules = inventory(report, printed)
+    companion = work / "fields" / "caml_typedef.lem"
+    companion.parent.mkdir(exist_ok=True)
+    source = b"".join(lines).decode("utf-8")
+    for name, (wit, _) in heads.items():
+        if wit == "-":
+            pattern = r"^(\[" + re.escape(name) + r" : [^\n]* -> bool)\]$"
+            source, n = re.subn(pattern, rf"\1 witness type {name}_fields;]", source, flags=re.M)
+            if n != 1:
+                raise ValueError(f"expected one predicate-only header for {name}")
+    companion.write_text(source, encoding="utf-8")
+    extended = run(lem, flag, "-print_env", "-wl", "ign", "-outdir", companion.parent,
+                   companion, cwd=work, env=env, text=True)
+    vals, extra = symbols(printed), symbols(extended)
+    proposals = []
+    for name, head, size, *_ in rules:
+        table = extra if heads[head][0] == "-" else vals
+        fields = table[name + "_witness"]
+        if len(fields) <= int(size):
+            raise ValueError(f"incomplete binder proposal for {name}")
+        ty = " -> ".join(fields[:int(size)] + ["bool"]).replace("Caml_typedef.", "")
+        proposals.append(f"val {name} : {ty}\n")
+    expected = [f"val {name} : {' -> '.join(ty)}\n" for name, ty in vals.items()]
+    return "".join(sorted(expected)), "".join(proposals)
+
+
+def replay(work, remote, count, full):
     src = fetch(work, remote)
     root = "examples/ocaml_light/caml_typedef.lem"
     lines = (src / root).read_bytes().splitlines(keepends=True)
@@ -74,7 +111,8 @@ def replay(work, remote, count):
     if count >= 5:
         selected.append("JTtps_kind")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Chain.Tests",
-        "+Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal")
+        "+Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal",
+        "+Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests")
     lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
     report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
     env = dict(os.environ, LEMLIB=str(src / "library"))
@@ -82,6 +120,7 @@ def replay(work, remote, count):
     lem = src / "bin/lem"
     expected = []
     names = None
+    complete = []
     for flag, target in [("-hol", "hol"), ("-isa", "isabelle")]:
         tables = []
         for path in [src / root, focus]:
@@ -94,7 +133,10 @@ def replay(work, remote, count):
             names = modules
             printed = run(lem, flag, "-print_env", "-wl", "ign", "-outdir", work, path, cwd=work, env=env, text=True)
             if path == src / root:
-                inventory(report, printed)
+                if full:
+                    complete.append(complete_tables(work, lines, lem, flag, env, report, printed))
+                else:
+                    inventory(report, printed)
             rows = re.findall(r"^  val (\w+_witness : [^\n]*(?:\n {4,}[^\n]*)*)", printed, re.M)
             rows = [row for row in rows if row.startswith(tuple(selected))]
             tables.append(sorted(flag + " " + " ".join(r.split()) for r in rows))
@@ -130,13 +172,23 @@ def replay(work, remote, count):
 
     inputs = [src / root, *(src / "library" / (m.lower() + ".lem") for m in names if m != "Caml_typedef")]
     env = driver_environment(work)
-    out = run(*lean, *compiled_standard(work),
-              "--run", HERE / "indreln/Chain.lean", str(count), *inputs, text=True, env=env)
+    driver = [*lean, *compiled_standard(work), "--run", HERE / "indreln/Chain.lean"]
+    out = run(*driver, str(count), *inputs, text=True, env=env)
     if sorted(out.splitlines()) != sorted(expected):
         raise ValueError("installed constructors differ from the pinned environments")
     print(f"Both selections linked {count} groups with all 17 imports and matched {constructors} constructor schemes.")
     if count >= 4:
         print("Both selections linked 15 original reduction and store rules in four groups.")
+    if full:
+        if complete[0] != complete[1]:
+            raise ValueError("different generated schemes or binder types across selections")
+        paths = [work / "symbols.lem", work / "hints.lem"]
+        for path, text in zip(paths, complete[0]):
+            path.write_text(text, encoding="utf-8")
+        out = run(*driver, "--full", *paths, *inputs, text=True, env=env)
+        if out.splitlines() != ["-hol 310 264", "-isa 310 264"]:
+            raise ValueError("incomplete OCaml Light link")
+        print("Both selections linked all 46 original groups and 310 clauses and matched 264 symbol schemes.")
 
 
 if __name__ == "__main__":
@@ -144,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--remote", default=URL, help="repository containing the Lem pin")
     parser.add_argument("--groups", type=int, choices=[2, 4, 5], default=2,
                         help="end the witness interval at domain, index or kind")
+    parser.add_argument("--full", action="store_true", help="also link all clauses with the mapped adapter")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        replay(Path(tmp), args.remote, args.groups)
+        replay(Path(tmp), args.remote, args.groups, args.full)
