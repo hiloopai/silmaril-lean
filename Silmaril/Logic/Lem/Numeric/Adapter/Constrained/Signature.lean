@@ -36,6 +36,18 @@ namespace Signature
 def lower (q : Signature) : Source.Signature :=
   ⟨q.plain.params, q.plain.scheme.ranges, arrows q.needs q.plain.scheme.body⟩
 
+def inputs (q : Signature) : Elaboration.FamilyInputs :=
+  ⟨q.plain.profile, q.needs.map fun p => Ty.ofCore .param p.goal.dict⟩
+
+private theorem prefix_arrows (ps : List (Requirement n)) (a : Ty n k) :
+    (ps.map fun p => Ty.ofCore .param p.goal.dict).foldr Ty.arr a = arrows ps a := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => exact congrArg (Ty.arr (Ty.ofCore .param p.goal.dict)) ih
+
+theorem inputs_lower (q : Signature) : q.inputs.lower = q.lower.profile :=
+  congrArg (fun body => FamilyProfile.mk _ _ ⟨q.plain.scheme.ranges, body⟩) (prefix_arrows q.needs _)
+
 def instanceAt (q : Signature) (ν : Assignment q.plain.params.sizes.length) : Qualified :=
   ⟨⟨_, q.plain.scheme.body.erase ν⟩, q.needs⟩
 
