@@ -116,19 +116,11 @@ def hook : ExpressionHook (w choose) :=
 
 def resultTy : Ty 0 := Source.applyT t (.prod .nat (.prod .nat .nat))
 
-/-- Retain the same nominal type vectors when checking the ascription.
-Only the type formation proof is transported. The nested block and all
-its operands go to the common checker, with no prescribed input types. -/
+/-- Check the original ascription and its inner grouping with the
+ordinary expression checker. No input types or tuple keys are supplied. -/
 def checkTyped (e : Surface.Expr) : Check (Checked (w choose) ns [] [] Fin.elim0 e.val resultTy) :=
-  match e with
-  | ⟨_, .typed body ty⟩ => do
-    checkTupleShape 40 ty body
-    let ⟨a, ha⟩ ← lowerTypeIn ns [] 40 ty
-    if h : a = resultTy then
-      let v ← checkBodyWith 40 (w choose) (hook choose) ns ⟨[], resultTy⟩ body
-      return ⟨v.term, .typed (h ▸ ha) v.lowers⟩
-    else reject ty.span "expected a Maybe triple"
-  | _ => reject e.span "missing ascription"
+  if e.val matches .typed .. then checkBodyWith 40 (w choose) (hook choose) ns ⟨[], resultTy⟩ e
+  else reject e.span "missing ascription"
 
 def block := Shallow.success (checkTyped choose expr) (by lem_rfl)
 def probe := Shallow.success (checkTyped choose missExpr) (by lem_rfl)

@@ -160,6 +160,7 @@ private def allSix : String := {json.dumps(blocks)}
   (completed t (allSix.replace "1 <-" "2 <-") ["fifth"]).toOption == some [[]]
 """, encoding="utf-8")
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Adapter.Tests",
+        "+Silmaril.Logic.Lem.Sugar.Standard.Tests",
         "+Silmaril.Logic.Lem.Sugar.MaybeBlock.Thms", "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Backend",
         "+Silmaril.Logic.Lem.Sugar.Standard.Logical.Thms")
     if with_reference:

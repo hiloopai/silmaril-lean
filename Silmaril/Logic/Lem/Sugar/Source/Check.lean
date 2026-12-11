@@ -16,7 +16,20 @@ abbrev Recur (C : Child F n) :=
   (l : Locals n) → (src : Surface.Expr) → Option (Ty n) →
     Result (Σ a, {t : Term F l.ctx a // C l src a t})
 
-variable (R : Config M n) (go : Recur C)
+/-- The original domain or action, before any pattern name enters scope. -/
+inductive Input (n : Nat)
+  | domain (b : Binder)
+  | action (m : Surface.Path) (p : Surface.Pattern) (rhs : Surface.Expr) (whole : Ty n)
+
+/-- The same child judgment holds in every scope. Enter a binder only
+after checking its input and resolving the pattern at the payload type. -/
+structure Scoped (C : Child F n) (σ : Type) where
+  recur : σ → Recur C
+  enter : σ → Input n → Ty n → Locals n → Result σ
+
+def Recur.plain (go : Recur C) : Scoped C Unit := ⟨fun _ => go, fun _ _ _ _ => .ok ()⟩
+
+variable (R : Config M n) (go : Recur C) {σ : Type}
 
 private def child (l : Locals n) (src : Surface.Expr) (a : Ty n) :
     Result {t : Term F l.ctx a // C l src a t} := do
@@ -156,18 +169,19 @@ private def wrap {l : Locals n} {seen : List String} {src : Binder} {bs : List B
     | _, _ => reject (location src) "list comprehension requires MEM binders"
 
 /-- Delay the result type until the final scope. Each domain is elaborated once. -/
-private def query (hint : Hints n) (listOnly : Bool) {α : Type}
+private def query (children : Scoped C σ) (ctx : σ) (hint : Hints n) (listOnly : Bool) {α : Type}
     (out : α → Ty n) (q : (i : α) → Query (out i))
-    (leaf : (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
+    (leaf : Recur C → (l : Locals n) → (seen : List String) → Result (Σ i, {e // QueryOf R C l seen [] (q i) e}))
     (l : Locals n) (seen : List String) (inputs : List (Option (Ty n))) :
     (bs : List Binder) → Result (Σ i, {e // QueryOf R C l seen bs (q i) e})
-  | [] => leaf l seen
+  | [] => leaf (children.recur ctx) l seen
   | src :: bs => do
     if listOnly && !(src matches .list ..) then
       reject (location src) "list comprehension requires MEM binders"
-    let ⟨_, _, p, h⟩ ← range R go hint inputs.head?.join l src
+    let ⟨a, _, p, h⟩ ← range R (children.recur ctx) hint inputs.head?.join l src
     if fresh : (introduced p seen).Nodup then
-      let ⟨i, next⟩ ← query hint listOnly out q leaf (p.scope l) (introduced p seen) inputs.tail bs
+      let ctx ← children.enter ctx (.domain src) a (p.scope l)
+      let ⟨i, next⟩ ← query children ctx hint listOnly out q leaf (p.scope l) (introduced p seen) inputs.tail bs
       return ⟨i, ← wrap R h fresh (q i) next⟩
     else reject (location src) "duplicate comprehension or quantifier binding"
 
@@ -186,27 +200,40 @@ private def payload (m : MonadInfo F) (span : Surface.Span) (a : Ty n)
   if h : applyT m.t b = a then return ⟨b, h⟩
   else reject span "inconsistent monad parameter"
 
-private def actions (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
+/-- An equal instance can have a different nominal argument vector.
+Keep the module's representation so the checked bind reduces in the kernel. -/
+def resultHint (t : Ty 1) (b : Ty n) : Ty n :=
+  match Elaboration.argumentAt 0 t b with
+  | some a => if applyT t a = b then applyT t a else b
+  | none => b
+
+theorem resultHint_eq (t : Ty 1) (b : Ty n) : resultHint t b = b := by
+  unfold resultHint
+  split <;> simp_all
+
+private def actions (children : Scoped C σ) (ctx : σ) (path : Surface.Path)
+    (types : Hints n) (m : MonadInfo F) (expected : Option (Ty n)) (result : Surface.Expr)
     (l : Locals n) (inputs : List (Option (Ty n))) :
     (bs : List (Surface.Pattern × Surface.Expr)) → Result (Σ b, {e // DoOf R C m b result l bs e})
   | [] => do
-    let ⟨u, v⟩ ← go l result expected
+    let ⟨u, v⟩ ← children.recur ctx l result (expected.map (resultHint m.t))
     let ⟨b, eq⟩ ← payload m result.span u none
     let ⟨t, ht⟩ := eq.symm ▸ v
     return ⟨b, .core t, .done ht⟩
   | (src, rhs) :: bs => do
     let hint := rangeHint R types src <|> inputs.head?.join
-    let ⟨u, t⟩ ← go l rhs (hint.map (applyT m.t))
+    let ⟨u, t⟩ ← children.recur ctx l rhs (hint.map (applyT m.t))
     let ⟨a, eq⟩ ← payload m rhs.span u hint
     let ⟨action, ha⟩ := eq.symm ▸ t
     let ⟨⟨p, _⟩, hp⟩ ← resolve R l src a
+    let ctx ← children.enter ctx (.action path src rhs u) a (p.scope l)
     if total : p.irrefutable = true then
-      let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) inputs.tail bs
+      let ⟨b, rest, he⟩ ← actions children ctx path types m expected result (p.scope l) inputs.tail bs
       return ⟨b, .bind (m.op a b) action p total rest, .bind ha hp he⟩
     else match hc : R.arbitrary? with
       | none => reject src.span "do pattern requires coverage"
       | some c =>
-        let ⟨b, rest, he⟩ ← actions types m expected result (p.scope l) inputs.tail bs
+        let ⟨b, rest, he⟩ ← actions children ctx path types m expected result (p.scope l) inputs.tail bs
         return ⟨b, .bindCase (m.op a b) action p c rest, .bindCase ha hp hc he⟩
 
 private def boolean (l : Locals n) (span : Surface.Span) (src : Surface.ExprNode) :
@@ -238,27 +265,27 @@ private def listHint : Option (Ty n) → Option (Ty n)
 
 /-- Optional monotypes of whole inputs, in binder order. Domains,
 actions and patterns are still checked in the preceding scope. -/
-def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
+def synthScoped (children : Scoped C σ) (ctx : σ) (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
     (expected : Option (Ty n)) : (src : Surface.ExprNode) → Result (Synth R C l src)
   | .list es => do
-    let ⟨a, ts, hs⟩ ← elements go l span (listHint expected) es
+    let ⟨a, ts, hs⟩ ← elements (children.recur ctx) l span (listHint expected) es
     return ⟨.list a, .list ts, .list hs⟩
   | .set [] => do
     let some a := expected.bind R.sets.element? | reject span "empty literal needs an element type"
     return ⟨R.sets.type a, R.sets.pack (.empty a), .empty⟩
   | .set es => do
-    let ⟨a, ts, hs⟩ ← elements go l span (expected.bind R.sets.element?) es
+    let ⟨a, ts, hs⟩ ← elements (children.recur ctx) l span (expected.bind R.sets.element?) es
     let Q ← equalityAt R span a
     return ⟨R.sets.type a, R.sets.pack (.set Q ts), .set hs⟩
   | .quant u (b :: bs) body => do
-    let ⟨_, e, h⟩ ← query R go hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
-      (fun l _ => do
+    let ⟨_, e, h⟩ ← query R children ctx hint false (fun _ : Unit => .bool) (fun _ => .quant u body)
+      (fun go l _ => do
         let ⟨t, ht⟩ ← child go l body .bool
         return ⟨(), .core t, .test ht⟩) l [] inputs (b :: bs)
     return ⟨.bool, e, .quant (by simp) h⟩
   | .comprehension true elem (b :: bs) pred => do
-    let ⟨a, e, h⟩ ← query R go hint true Ty.list (fun a => .list a elem pred)
-      (fun l _ => do
+    let ⟨a, e, h⟩ ← query R children ctx hint true Ty.list (fun a => .list a elem pred)
+      (fun go l _ => do
         let ⟨a, t, ht⟩ ← go l elem (listHint expected)
         let ⟨g, hg⟩ ← child go l pred .bool
         return ⟨a, .guard g (.list [t]) (.list []), .list ht hg⟩) l [] inputs (b :: bs)
@@ -266,8 +293,8 @@ def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (s
   | .comprehension false elem bs pred => do
     let names := setBinders R.ns (l.map Prod.fst) elem bs
     let infer := fun x => hint x <|> (expected.bind R.sets.element?).bind (fun a => elementHint elem a x)
-    let ⟨a, e, h⟩ ← query R go infer false setTy (fun a => .set a elem pred)
-      (fun l _ => do
+    let ⟨a, e, h⟩ ← query R children ctx infer false setTy (fun a => .set a elem pred)
+      (fun go l _ => do
         let ⟨a, t, ht⟩ ← go l elem (expected.bind R.sets.element?)
         let ⟨g, hg⟩ ← child go l pred .bool
         let Q ← equalityAt R span a
@@ -277,10 +304,14 @@ def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (s
     match hm : R.monad? path with
     | none => reject path.root.span "expected a module with unary t, return and bind"
     | some m => do
-      let ⟨b, e, he⟩ ← actions R go hint m expected result l inputs bs
+      let ⟨b, e, he⟩ ← actions R children ctx path hint m expected result l inputs bs
       return ⟨applyT m.t b, e, .action hm he⟩
   | .quant _ [] _ | .comprehension true _ [] _ => reject span "expected binders"
-  | src => do return ⟨.bool, ← boolean R go l span src⟩
+  | src => do return ⟨.bool, ← boolean R (children.recur ctx) l span src⟩
+
+def synthWith (hint : Hints n) (inputs : List (Option (Ty n))) (l : Locals n) (span : Surface.Span)
+    (expected : Option (Ty n)) (src : Surface.ExprNode) : Result (Synth R C l src) :=
+  synthScoped R go.plain () hint inputs l span expected src
 
 /-- The expected type guides synthesis. Use check to enforce it. -/
 def synth (hint : Hints n) (l : Locals n) (span : Surface.Span) (expected : Option (Ty n))
