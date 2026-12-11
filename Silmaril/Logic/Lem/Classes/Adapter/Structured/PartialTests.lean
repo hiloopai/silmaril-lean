@@ -9,6 +9,10 @@ namespace Silmaril.Logic.Lem.Classes.Adapter.Structured.PartialTests
 open Elaboration
 open scoped Shallow
 
+-- Declining a template with a rigid parameter must compute in kernel replay.
+example (s : Surface.Span) (x : String) (b : Surface.Ty) :
+    PartialDomain.hasHoles ⟨s, .arrow ⟨s, .var x⟩ b⟩ = false := by cases b; rfl
+
 -- Lem 3802cb04, tests/ident_backend/basic_type.lem:15.
 private def input := lem_files% ["basic_type.lem" => "let test1 ( x : _ ) = x"]
 private def h := lem_standard% input .hol

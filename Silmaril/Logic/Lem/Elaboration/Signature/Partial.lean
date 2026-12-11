@@ -22,21 +22,25 @@ mutual
 
 /-- Replace each hole by a fresh ordinary parameter, in written order.
 Reject source variables so the private parameter list cannot capture one.
-Size arguments still have to form in the empty numeric context. -/
-def number : Surface.Ty → StateT Nat Option Surface.Ty
-  | ⟨s, .wild⟩ => fun i => some (⟨s, .var ("#" ++ toString i)⟩, i + 1)
-  | ⟨s, .app p ts⟩ => do return ⟨s, .app p (← numbers ts)⟩
-  | ⟨s, .paren t⟩ => do return ⟨s, .paren (← number t)⟩
-  | ⟨s, .arrow t u⟩ => do return ⟨s, .arrow (← number t) (← number u)⟩
-  | ⟨s, .tuple ts⟩ => do return ⟨s, .tuple (← numbers ts)⟩
-  | ⟨s, .length x⟩ => pure ⟨s, .length x⟩
-  | _ => failure
+Recurse on type nodes so that even a declined proposal reduces in the
+kernel without computing the size of a source variable. -/
+def numberNode : Surface.TypeNode → StateT Nat Option Surface.TypeNode
+  | .wild => fun i => some (.var ("#" ++ toString i), i + 1)
+  | .app p ts => do return .app p (← numbers ts)
+  | .paren ⟨s, t⟩ => do return .paren ⟨s, ← numberNode t⟩
+  | .arrow ⟨s, t⟩ ⟨r, u⟩ => do return .arrow ⟨s, ← numberNode t⟩ ⟨r, ← numberNode u⟩
+  | .tuple ts => do return .tuple (← numbers ts)
+  | .length x => pure (.length x)
+  | .var _ | .backend .. => fun _ => none
 
 def numbers : List Surface.Ty → StateT Nat Option (List Surface.Ty)
   | [] => pure []
-  | t :: ts => do return (← number t) :: (← numbers ts)
+  | ⟨s, t⟩ :: ts => do return ⟨s, ← numberNode t⟩ :: (← numbers ts)
 
 end
+
+def number (t : Surface.Ty) : StateT Nat Option Surface.Ty := do
+  return ⟨t.span, ← numberNode t.val⟩
 
 def hasHoles (t : Surface.Ty) : Bool := (number t 0).any (·.2 != 0)
 
