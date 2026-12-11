@@ -398,9 +398,9 @@ most eight. See the [OCaml pattern compilation test][ocamlpat].
 ### Curried structural functions
 
 The same adapter uses [`Spine.lowerWith`][spinelower] for a single binding
-with quantified types, multiple parameters or patterns on list heads.
-The function needs a preceding `val`, variable parameters and an
-immediate match on a list parameter. For example,
+with variable parameters and an immediate match on a list parameter.
+It accepts a preceding `val` or checks an inferred scheme for a
+two-row match with variable binders. For example,
 Lem’s [left fold][listfold] updates its second argument and decreases
 its third.
 
@@ -412,12 +412,16 @@ let rec foldl f b l = match l with
 end
 ```
 
-After the nil row, one or more cons rows can inspect the head.
-They must all use the same tail name. For example, the [token traversal][standardtests]
+Exactly one nil row can occur anywhere among the cons rows. Grouping
+parentheses are transparent. [`Split.scan_nil` and `Split.scan_cons`][spinetargets]
+recover the empty arm and preserve the first successful result of any
+cons-row scan that misses the empty pattern. Each remaining row must
+match cons. The rows must all use the same tail name. For example, the [token traversal][standardtests]
 handles `Skip :: xs`, `Item b :: xs` and finally `_ :: xs`.
 The wildcard overlaps both earlier rows. Removing it leaves `End` uncovered.
 The result can itself be a function. The tail may reuse the matched
 parameter's name, as in `match xs with [] -> … | x :: xs -> … end`.
+The head may instead bind that name if it does so in every cons row.
 The cons arm then loses access to the whole list. Its exported function
 still takes a list at the original position. All other pattern and
 parameter names must be distinct. The pattern cannot bind the function's
@@ -511,6 +515,47 @@ and instances. They omit unrelated library declarations. The
 examples traverse user datatypes **in lists**. The
 automatic decrease check does not admit descent via a datatype child,
 curried mutual recursion or unresolved numerical descent.
+
+### Inferred signatures and the last element of a list
+
+[The pinned helper and wrapper][destsite] have different names. The
+pending `val dest_init` constrains the wrapper only. For the unsigned
+`dest_init_aux`, [`Spine.Infer.propose`][inferrec] builds one monotype
+for all calls, generates constraints with the existing rank-one
+resolver and generalizes the unifier's result. Unresolved operators
+and numerals may contribute no constraints. The proposal is only a
+type hint. Both complete arms must check under the active policy at
+that single scheme, then pass the usual descent proof.
+`Specification.pending` rules out overriding a pending type. Inference
+requires a fresh, unambiguous name and unambiguous tuple grouping.
+It is incomplete and gives no principality guarantee.
+
+The [literal source][destdefs] includes the original `reverseAppend`,
+`reverse`, helper and wrapper, and the `Maybe` declaration. It
+shortens the imports and selects only these definitions and the scoped
+cons signature. [`Spine.DestInit.linked_ok`][destproof] checks both
+Standard selections. At **every** element type, `linked` splits
+`acc.reverse ++ y :: xs` into its prefix and last element. The proof
+reconstructs the list from the result by induction on the third
+argument. `dest_init_nil` and `dest_init_snoc` give the two source
+laws using the constructors of the same link.
+
+`no_self` and `body_value` concern the saved fold. `hol4_body`
+requires a standard type interpretation and agreement on the imports
+used in that fold. `after` transports the wrapper through later linker
+extensions. `hol4_generated` and `isabelle` interpret the saved wrapper
+in constructed target models, including the checked helper. These
+results cover the mathematical translations. The native backends
+emit `Define` and `fun` for the helper with its automatic termination
+request. For `mapiAux`, which has no request, they emit `Hol_defn`
+and `function (sequential,domintros)`. Neither directive supplies
+the proof of descent here.
+
+The [regressions][desttests] exercise `findIndices_aux` and `mapiAux`
+with annotated counters and their original wrappers, the grouped
+constructor patterns of `catMaybes`, and overlapping cons rows.
+They check both kinds of shadowing and reject repeated nil rows,
+incomplete matches, ill-typed operations and reconstructed inputs.
 
 ### Partitioning a list of sums
 
@@ -1007,6 +1052,11 @@ This replay inspects generated scripts without running either prover.
 [partinput]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Input.lean
 [partition]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean
 [local]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Local.lean
+[destsite]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L438-L457
+[destdefs]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Defs.lean
+[destproof]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Thms.lean
+[desttests]: ../../../Silmaril/Logic/Lem/Recursion/Spine/DestInit/Tests.lean
+[inferrec]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Infer.lean
 [spinelower]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Elaborate.lean
 [spinecheck]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Check.lean
 [spinethms]: ../../../Silmaril/Logic/Lem/Recursion/Spine/Thms.lean

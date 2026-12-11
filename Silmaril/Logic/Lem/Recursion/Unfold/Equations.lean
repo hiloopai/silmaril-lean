@@ -23,7 +23,7 @@ theorem domain_iff (x : A) : Acc (Follows p) x ↔ ∃ ys, Trace p x ys :=
 variable (isa : Bool) (δ : TyEnv 2) (g : Candidate isa δ) (f : Producer isa δ)
 
 theorem rejected : Lem.Standard.linkSources (target isa) sources =
-    .error ⟨binding.body.span, "expected a parameter match with nil then cons"⟩ :=
+    .error ⟨binding.body.span, "expected a list parameter as the scrutinee"⟩ :=
   Proofs.rejected isa
 
 /-- One unfolding of the actual checked term, including the allocated
