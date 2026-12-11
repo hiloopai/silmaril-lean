@@ -89,8 +89,26 @@ proves that Standard links the three-width sources on both selections.
 It resolves all four client functions and recovers the exact signed
 and unsigned primitive functions for **every** type assignment from
 the two accepted jobs. This theorem needs no input job or lookup
-hypotheses. The client-body equality above uses `Clients.link`.
-Standard chooses its own HOL4 field index.
+hypotheses. Standard chooses its own HOL4 field index.
+
+[`Mixed.standard_casts`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Standard/Casts/Thms.lean)
+identifies the four **Standard client functions** and their two target
+readbacks on every byte. The proof uses the declared schemes to infer
+the two type arguments. It retrieves the generated Size dictionary
+at the position of the original instance. The kernel compares the
+resolved function in the final world with the instantiated primitive
+applied to that dictionary. The installation theorem identifies the
+function independently of the dictionary's value.
+
+`standard_eq_iff` distinguishes widening from narrowing. The two
+narrowing functions agree everywhere. Byte 130 separates the two
+widening functions. `joint` proves that the Standard links also pass
+the joint CrossTarget audit. `cast_binding` and `primitive_binding`
+supply every named client and both polymorphic primitives.
+`entails_casts` proves both directions of entailment over this
+fragment under arbitrary translated premises. The successful joint
+link is its only source hypothesis. All these results refer to the
+three quoted files and their declared imports.
 
 The pinned replay also checks all 312 type declarations, instances
 and active representations **together**, with the primitive catalogue,
@@ -163,6 +181,19 @@ update, agreement at **every** endpoint holds exactly when the
 original word has one bit. `Symbol.agree_iff` gives the same criterion
 for any shared positive length profile, including `dimindex`.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Agreement.Tests`.
+
+For a [joint development](lem-cross-target.md),
+[`Agreement.entails`](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Joint/Thms.lean)
+gives two-way entailment of arbitrary translated sentences over the
+installed common primitives. The two witness layouts and optional
+word configurations must match. `Agreement.declares` tests the job
+and scoped name on each side. `Agreement.portable` requires the
+one-bit condition at every assignment for unrestricted extraction
+and update. It imposes no width bound on the other operations.
+`binding` and `value` recover actual symbols and equal values on
+a common carrier table. Entailment uses the designated development
+contracts. It makes no assertion about other globals or arbitrary
+theories in either prover.
 
 ## Reference equations
 
@@ -333,7 +364,7 @@ With a checkout of Lem at the revision linked above, run
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
   +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms \
-  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
+  +Silmaril.Logic.Lem.Library.Word.Mixed.Standard.Casts.Thms +Silmaril.Logic.Lem.Library.Word.Configuration.Tests
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 
