@@ -23,4 +23,10 @@ def VariableBinders {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surfa
   | .app x y | .pair x y | .tuple x y | .list x y => VariableBinders x ∧ VariableBinders y
   | .ite c t f => VariableBinders c ∧ VariableBinders t ∧ VariableBinders f
 
+/-- An ordinary operand judgment in the interface used by grouped applications. -/
+def Scoped (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
+    Elaboration.Shape.Judgment Γ :=
+  fun δ e {a} k => ∃ t : Tree w.lookup ns ps (Expression.ordinary ps) ls Γ e a,
+    VariableBinders t ∧ Tracks (Elaboration.Shape.sourceScheme w ns) Shape.ordinary t δ k
+
 end Silmaril.Logic.Lem.Reconstruction.Shape

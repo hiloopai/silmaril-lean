@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Logic.Lem.Reconstruction.Shape.Grouping
 public import Silmaril.Logic.Lem.Reconstruction.Shape.Determination
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Weakening
+import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Renaming
+import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Collision
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Annotation
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Typing
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Determination
@@ -79,6 +82,40 @@ expression. The additional check is lexical, independent of the result. -/
 theorem Tracks.grouping {w : World} {t : Tree w.lookup ns ps (Expression.ordinary ps) ls Γ e a}
     (h : Tracks (sourceScheme w ns) ordinary t δ k) (v : VariableBinders t) :
     Elaboration.Shape.Of w ns ps ls Γ δ e k := Proofs.grouping t v h
+
+/-- Transport through the existing capture-free move. Local lookups,
+including the clear-carrier fallback, must agree at the moved indices. -/
+theorem move_iff (t : Tree get ns ps X ls Γ e a) {S : String → Prop} (plain : t.UsesOnly S)
+    (r : Expression.Move ls Γ) (p : t.Plan r) {δ' : Locals r.ctx}
+    (slots : ∀ i, ((r.ren i).2 ▸ δ'.get (r.ren i).val) = δ.get i) :
+    Tracks keys R (t.move r p) δ' k ↔ Tracks keys R t δ k :=
+  Proofs.move t plain r p slots
+
+theorem weaken_iff (t : Tree get ns ps X ls Γ e a) (x : String) (b : Ty ps.length)
+    (unused : t.UsesOnly (· ≠ x)) (d : Option (TupleShape.Key b)) :
+    Tracks keys R (t.weaken x b unused) (δ.push b d) k ↔ Tracks keys R t δ k :=
+  move_iff t unused (Expression.Move.insert ls Γ x b) _ (fun _ => rfl)
+
+/-- Moving one tuple boundary preserves the entire typed Core term.
+This holds already for closed, rigid, ordinary expressions. -/
+theorem collision (w : World) (ns : Namespace) :
+    ∃ (a : Ty 0) (e f : Surface.ExprNode) (x : Tree w.lookup ns [] (Expression.ordinary []) [] Fin.elim0 e a)
+      (y : Tree w.lookup ns [] (Expression.ordinary []) [] Fin.elim0 f a) (k j : TupleShape.Key a),
+      x.emit Expression.noForms = y.emit Expression.noForms ∧ Rigid x ∧ Rigid y ∧
+      Tracks (Elaboration.Shape.sourceScheme w ns) ordinary x (fun i => i.elim0) k ∧
+      Tracks (Elaboration.Shape.sourceScheme w ns) ordinary y (fun i => i.elim0) j ∧ k ≠ j :=
+  Proofs.collision w ns
+
+/-- Even with the carrier, implementation and enclosing namespace,
+a decoder cannot recover the source key from the typed Core term. -/
+theorem no_decoder (w : World) (ns : Namespace) :
+    ¬ ∃ decode : ∀ a, Term w.frag (Fin.elim0 : Ctx 0 0) a → Ty 0,
+      ∀ {e a} (t : Tree w.lookup ns [] (Expression.ordinary []) [] Fin.elim0 e a) (k : TupleShape.Key a),
+        Rigid t → Tracks (sourceScheme w ns) ordinary t (fun i => i.elim0) k →
+        decode a (t.emit Expression.noForms) = k.val := by
+  rintro ⟨decode, h⟩
+  obtain ⟨_, _, _, x, y, _, _, eq, rx, ry, hx, hy, ne⟩ := collision w ns
+  exact ne (Subtype.ext ((h x _ rx hx).symm.trans ((congrArg (decode _) eq).trans (h y _ ry hy))))
 
 end Reconstruction.Shape
 end Silmaril.Logic.Lem
