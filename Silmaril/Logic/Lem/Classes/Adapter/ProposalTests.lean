@@ -54,4 +54,39 @@ private def rejected := [
     !(run t migration (client.replace "render true" "render [true]")).isOk &&
     rejected.all fun bad => !(run t bad client).isOk
 
+-- The pair and byte string from the Standard display client. The local
+-- pair instance selects its first string only when the second is empty.
+private def display := "
+open import String
+class (Show 'a) val show : 'a -> string end
+instance (Show bool) let show x = if x then \"yes\" else \"\" end
+instance (Show string) let show x = x end
+instance forall 'a 'b. Show 'a, Show 'b => (Show ('a * 'b))
+  let show (x,y) = match toCharList (show y) with [] -> show x | _ -> show y end
+end
+"
+
+private def probe := "
+open import String Display
+let pair = show (\"abc\", false)
+let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
+let both x = show (\"a\", x)
+let select x = let s = if x then \"a\" else \"b\" in show (s, x)
+assert pair_size : match toCharList pair with [a;b;c] -> true | _ -> false end
+assert high_size : match toCharList high with [a;b;c] -> true | _ -> false end
+assert both_size : match toCharList (both false) with [a] -> true | _ -> false end
+assert changed : match toCharList (both true) with [a] -> true | _ -> false end
+assert local_size : match toCharList (select false) with [a] -> true | _ -> false end
+"
+
+private def shown (t : Surface.Target) (body : String) :=
+  (Standard.linkSources t [
+    ("string.lem", "val toCharList : string -> list char val toString : list char -> string"),
+    ("display.lem", display), ("probe.lem", body)]).map fun b => b.development.claims.map Elaboration.Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (shown t probe).toOption == some [true, true, true, false, true] &&
+    !(shown t (probe.replace "both false" "both [false]")).isOk &&
+    !(shown t (probe.replace "#'\\x22'" "false")).isOk
+
 end Silmaril.Logic.Lem.Classes.Adapter.ProposalTests

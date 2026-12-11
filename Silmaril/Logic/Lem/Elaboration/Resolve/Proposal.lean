@@ -16,8 +16,8 @@ def Synth.monoRef {w : World} {ns : Namespace} {e : Surface.ExprNode} :
   | ⟨_, .global r, h⟩ => if hs : r.scheme.arity = 0 then some ⟨r, hs, h⟩ else none
   | _ => none
 
-/-- Keep ordinary resolution for every supported subtree. Across application
-and lambda nodes we may also use monomorphic globals supplied by the
+/-- Keep ordinary resolution for every supported subtree. In compound
+expressions we may also use monomorphic globals supplied by the
 literal checker. This tree is an input to generalization only. In
 particular it cannot establish `Resolved` or `Lowers` for the original
 expression. -/
@@ -35,10 +35,25 @@ def literalProposal (w : World) (ns : Namespace) (atom : Surface.Expr → Option
     | .paren x | .block x => go x
     | .app f x => return .app (← go f) (← go x)
     | .binop l op r => go ⟨e.span, operatorApp l op r⟩
+    | .cons l r => go ⟨e.span, operatorApp l ⟨l.span, "::"⟩ r⟩
+    | .ite c t f =>
+      return .app (.app (.app (.global (w.data _ .cond)) (← go c)) (← go t)) (← go f)
+    | .tuple (l :: r :: xs) =>
+      let parts ← (l :: r :: xs).mapM go
+      let last ← parts.getLast?
+      return parts.dropLast.foldr (fun x y => .app (.app (.global (w.data _ .pair)) x) y) last
+    | .list xs =>
+      let parts ← xs.mapM go
+      return parts.foldr (fun x ys => .app (.app (.global (w.lists _ .cons)) x) ys)
+        (.global (w.lists _ .nil))
     | .lambda (p :: rest) body =>
       let (x, none) ← simple p | none
       guard (distinct (p :: rest) ∧ ns.constructorAt [x.val] = none)
       return .lam (← literalProposal w ns atom k (x.val :: ls) (curry rest body))
+    | .letIn b body =>
+      let (x, rhs) ← bindingRhs b
+      guard (ns.constructorAt [x.val]).isNone
+      return .letIn (← go rhs) (← literalProposal w ns atom k (x.val :: ls) body)
     | _ => none
 
 end Silmaril.Logic.Lem.Elaboration

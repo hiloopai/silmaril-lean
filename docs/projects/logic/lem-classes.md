@@ -422,8 +422,9 @@ The adapter inserts dictionaries eagerly, as described below.
 
 [Show_extra.stringFromSet](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/show_extra.lem#L22-L23)
 needs the constraint of `Set_extra.toList` and contains two string
-literals. `proposeWith` can cross applications, infix operators,
-grouping and ordinary lambdas to reach a scalar literal. The composed
+literals. `proposeWith` can reach scalar literals through applications,
+infix operators, grouping, tuples, lists, conditionals, simple local
+bindings and ordinary lambdas. The composed
 checker must supply a closed monomorphic reference at that literal.
 `Elaboration.Synth.monoRef` retains its source derivation. Only the
 reference enters the inference tree. There is no synthetic global
