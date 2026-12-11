@@ -843,8 +843,10 @@ The `Mutual.Whole` namespace provides the following entry points.
   contract, using ordinary expression rules for other definitions and
   claims. It declines special type allocations in `Num` and
   `Machine_word`, other installation kinds and unselected groups.
-  `Reader.covers` checks every job. The nominal callback can also be
-  used with more expressive readers.
+  `Reader.covers` checks every job. `install? owner` is a shared
+  `InstallReader`. Use `Reader.union` to add it to a more expressive
+  reader. `InstallReader.atTypes` adapts it to `ReaderAt.union` while
+  preserving the other reader's expression handlers.
 - `linked` and `linkedAt` recover the declaring step and its continuation
   from a public site. `Group.inhabited` proves there is an operand.
   `order` gives a bijection with the positions in the original
