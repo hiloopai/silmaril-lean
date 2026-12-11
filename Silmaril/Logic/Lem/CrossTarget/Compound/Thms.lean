@@ -61,4 +61,29 @@ theorem compared {types : l.types = r.types} {key s} {x : Body l.frag s} {y : Bo
     HEq (l.runtime s left.symbol) (r.runtime s right.symbol) :=
   Proofs.compared left right ok
 
+variable {types : (world b.hol).types = (world b.isa).types}
+
+/-- If both developments use distinct labels, the named comparison
+is of this very source occurrence, with its two frozen namespaces. -/
+theorem Named.atSource {kind ts path n e} (src : InSources b.hol.source.inputs path (.claim kind ts n e))
+    (h : selected .hol (claimTargets kind ts)) (i : selected .isabelle (claimTargets kind ts))
+    (l : (b.hol.development.obligations.map (·.key)).Nodup)
+    (r : (b.isa.development.obligations.map (·.key)).Nodup)
+    (q : Named b types (path ++ [n.val])) :
+    q.hol.claim.source = e ∧ q.isa.claim.source = e ∧ q.hol.claim.kind = kind ∧ q.isa.claim.kind = kind ∧
+      sameScope q.hol.claim.scope q.isa.claim.scope :=
+  Proofs.atSource src h i l r q
+
+/-- Compare target entailment from any indexed family of actual named
+premises. Each premise may use its own expansions and certified pairs. -/
+theorem Named.entails {ι : Type*} {keys : ι → Key} (ps : (i : ι) → Named b types (keys i))
+    (q : Named b types k) (V : HOL4.FromLem.Family.Supply) :
+    ((Development.hol4 V).I.obj b.hol.signature).Entails
+      (HOL4.FromLem.Family.sentence V '' Set.range (fun i => (ps i).hol.claim.sentence))
+      (HOL4.FromLem.Family.sentence V q.hol.claim.sentence) ↔
+    (Development.isabelle.I.obj b.isa.signature).Entails
+      (ToIsabelle.translate '' Set.range (fun i => (ps i).isa.claim.sentence))
+      (ToIsabelle.translate q.isa.claim.sentence) :=
+  Proofs.entails ps q V
+
 end Silmaril.Logic.Lem.CrossTarget.Compound

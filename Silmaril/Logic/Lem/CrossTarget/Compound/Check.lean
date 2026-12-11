@@ -94,12 +94,6 @@ def sentence? (pairs : List (Pair l r)) (types : l.types = r.types)
 
 variable (b : Linked ss manual) (types : (world b.hol).types = (world b.isa).types)
 
-/-- Both lookups are over the full list, including nonexecutable lemmas. -/
-structure Named (key : Key) where
-  hol : Shallow.NamedObligation b.hol.development key
-  isa : Shallow.NamedObligation b.isa.development key
-  aligned : Aligned types hol.claim.sentence isa.claim.sentence
-
 def named? (pairs : List (Pair (world b.hol) (world b.isa))) (key : Key) (passes := 0) :
     Option (Named b types key) :=
   match h : b.hol.development.obligation? key, i : b.isa.development.obligation? key with
