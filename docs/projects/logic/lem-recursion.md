@@ -1375,6 +1375,58 @@ in both targets. The Lean results concern the stated models and
 make no claim about equivalence with a native prover's domain
 predicate or the success of its termination tactics.
 
+### Reading recursive jobs with guarded library imports
+
+[Unfold.Written.standardReader and orderedReader](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Read.lean)
+are Whole installation readers. Use the first with `Unfoldr.rules` over
+Standard and the second with the HOL ordered-set supplement underneath
+that rule. Their shared `contract t` and `law t` combine the
+[curried reader](#curried-functions-at-the-original-installation) with
+the guarded contract. `Governed` restricts both plain and operand-bearing
+rules at recursive declarations. The ordered-set rule contributes no
+recursive jobs. Only the existing `List_extra.unfoldr` opt-in can
+authorize the guarded clause. Neither reader changes the linker.
+
+The [tree](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Tree.lean)
+reads the two formals, pending polymorphic scheme, recursive key, visible
+cons symbol, ordered constructor keys and pair binders in the original
+scope. Its match has three children. The scrutinee and empty arm use
+the formal context. The emitting arm adds the item and successor.
+All references, applications, cons and the empty list use ordinary
+expression rules. Only the match needs an interpretation of the
+allocated Maybe group. No opaque operand interpretation is needed here.
+
+With that realization and standard behavior of the visible cons,
+[guarded_iff](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Thms.lean)
+identifies the guarded tree equation with agreement on finite traces.
+`expansive` extends each such model. `determined_iff` proves that all
+guarded assignments agree at exactly the accessible inputs. At any
+other input two assignments can return the empty list and a singleton.
+`total_iff` requires well-founded descent for an equation at **every**
+seed of one producer. `Installed.after` preserves the source equation
+and lookup through further file extensions.
+
+At the pinned imports [checked_step](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Targets.lean)
+compares the tree with the independently elaborated open term at
+every candidate. `targets_iff` transfers the guarded equation to the
+target models above. `guarded_only` pairs the actual linked assignment
+with a counterexample to its unguarded equation.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Logic.Lem.Recursion.Unfold.Written.Tests"
+PYTHONPATH=tests/lem python3 -B -m recursion.written
+```
+
+The [replay](../../../tests/lem/recursion/written.py) accepts a local Lem
+repository as an optional argument. It fetches the pin and compares all
+52 recursive installation groups in 29 unchanged library files with the
+written declarations on both selections. It excludes
+[Transform's unbound alias](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213).
+It uses the shared mathematical, word and guarded supplies and the HOL
+ordered-set supplement. It inspects reader success without evaluating
+the linked functions. This inventory does not certify every other job,
+printer equivalence or the truth of the files' claims.
+
 ### Well-founded descent on user datatypes
 
 For a linked group use [`Nominal.order`][nominal] with a realization of the
