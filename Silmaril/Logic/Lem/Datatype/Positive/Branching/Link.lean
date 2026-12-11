@@ -6,7 +6,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Defs
 public import Silmaril.Logic.Lem.Pattern.Linker.Defs
 import Silmaril.Proofs.Logic.Lem.Datatype.Positive.Branching.Schema
 
-/-! # Opt-in installation of a supplied regular W-type schema -/
+/-! # Opt-in installation of a supplied W-type schema -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching
