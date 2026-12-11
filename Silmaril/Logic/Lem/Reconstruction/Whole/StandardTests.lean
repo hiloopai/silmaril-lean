@@ -69,6 +69,7 @@ theorem tooShallow (isa : Bool) : (readLinked? (project isa) 0).isNone := by
 def methods := lem_files% ["calls.lem" => "
   class (C 'a) val tag : 'a -> bool end
   instance (C bool) let tag b = b end
+  val keep : forall 'a. C 'a => 'a -> bool
   let keep x = tag x
   assert use : keep true"]
 

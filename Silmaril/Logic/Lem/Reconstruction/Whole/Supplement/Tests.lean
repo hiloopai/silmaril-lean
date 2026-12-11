@@ -14,7 +14,7 @@ set_option maxRecDepth 65536
 
 def reader {t} (p : Standard.Prepared t) (want : Elaboration.Key → Bool) :=
   let B := Bundle.nominal p want
-  ((Reader.ordinary (some (Bundle.nominalRules p want))).atTypes p.types).union B.install
+  B.readerWith p (Bundle.nominalComponent p want)
 
 theorem original (isa : Bool) :
     let p := Mutual.Example.prepared isa
