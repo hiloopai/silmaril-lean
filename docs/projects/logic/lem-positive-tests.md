@@ -95,7 +95,7 @@ explains how all source fields are checked before projection.
 
 On each selection eight intact tests are required to link with strict
 coverage. Four others must fail at a specific refutable pattern with
-these same rules. Three of the four must link under their separate opt-in policies.
+these same rules. All four must link under their separate opt-in policies.
 The reader counts those runs under
 `completed-attempts`, `completed-ok` and
 `completed-gained-over-supplied` in the per-group summary.
@@ -104,7 +104,7 @@ The reader counts those runs under
 | --- | --- | --- |
 | [exps][exps] | Line 114, parameter `(x, [])` | 89 jobs including `test67a` and `test81` |
 | [do_notation][do] | Line 50, do pattern | Nine jobs including all six do blocks |
-| [pats3][annotated] | Line 79, Boolean match | Reaches the final `natural` offsets on line 315 or links with both offset schemes |
+| [pats3][annotated] | Line 79, Boolean match | 64 jobs with all 62 values and both offset schemes |
 | [basic_exprs][exprs] | Line 28, single-row function | 72 jobs, including the one-parameter Boolean body of `test58` |
 
 The guarded constructor let on line 53 of `exps` needs no fallback.
@@ -127,9 +127,17 @@ For `pats3` the [authenticated singleton let][singleton] gives 4
 on its literal initializer. The [clause proof][clauses] checks the
 interleaved definitions of `test44` and `test45`. The [last
 declaration][offset] uses `Num.natural`, a distinct type from `nat`
-even though both have natural-number carriers. If the whole file links,
-the reader requires the two distinct domains and the string result
-type in the saved bodies of `test61` and `test61a`.
+even though both have natural-number carriers. The reader checks
+the installation sites of all three type declarations and all four
+recursive jobs, the inline `test46` and the 56 ordinary definitions
+in source order.
+It resolves `test61 : nat -> string` and `test61a : Num.natural -> string`
+at their canonical keys and checks their saved schemes. It evaluates
+both scalar functions at 14 boundary inputs and compares the strings
+to an independent partition of the domain. At 40 the literal row
+wins over the offset 31. At 50 the first offset wins. The
+[ascription and matching laws][offset-proof] explain the domain
+selection and each offset guard.
 
 The [binary fold comparison][count-proof] proves the leaf and node
 equations at the selected class dictionary. Replacing the recursive
@@ -194,6 +202,7 @@ intact executable observations above.
 [exprs]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem
 [singleton]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Pats3.lean
 [clauses]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Pats3.lean
+[offset-proof]: ../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean
 [offset]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L303-L323
 [count-proof]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Classes2/Named.lean
 [guarded]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Exps.lean

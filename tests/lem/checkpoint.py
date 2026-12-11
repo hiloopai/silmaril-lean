@@ -55,7 +55,7 @@ POSITIVE_TESTS = TEST_JOBS.keys() | {
 ROWS = ["matchPoint", "parameterPoint", "functionPoint"]
 COMPLETIONS = {
     "tests/backends/exps.lem": (["parameterPoint"], 114, 89),
-    "tests/backends/pats3.lem": (ROWS, 79, None),
+    "tests/backends/pats3.lem": (ROWS, 79, 64),
     "tests/ident_backend/basic_exprs.lem": (ROWS, 28, 72),
     "tests/ident_backend/do_notation.lem": (["doPoint"], 50, 9),
 }
@@ -499,14 +499,33 @@ def check_completion(row, target):
             or strict["line"] != line or strict["message"] != message):
         raise SystemExit(f"lost strict coverage guard in {path} on {target}: {status(strict)}")
     check_test(row, target, completed)
-    if jobs is not None and (completed["phase"] != "ok" or completed["rootJobs"] != jobs):
+    if completed["phase"] != "ok" or completed["rootJobs"] != jobs:
         raise SystemExit(f"lost opt-in link of {path} on {target}: {status(completed)}")
     if path == "tests/backends/pats3.lem":
-        if completed["phase"] == "ok":
-            if not completed.get("offsetSchemes"):
-                raise SystemExit(f"lost the distinct nat and Num.natural offset schemes on {target}")
-        elif completed["phase"] != "link" or completed["line"] != 315:
-            raise SystemExit(f"lost pattern inference or recursion in {path} on {target}: {status(completed)}")
+        keys = [k[1:] for k in completed["definitions"] if k[0] == "Pats3"]
+        sites = [s for s in completed["installations"] if s["file"] == path]
+        # Three type declarations and four recursive jobs. The last installs two
+        # functions from interleaved clauses. test46 is an inline installation.
+        indices = [*range(1, 41), *range(47, 62)]
+        installed = [(s["line"], s["types"], s["values"]) for s in sites]
+        expected = [(164, ["t1"], ["C1", "C2", "C3"]), (182, ["t2"], ["CC1", "CC2", "CC3"]),
+                    (226, [], ["test41"]), (227, [], ["test42"]), (228, [], ["test43"]),
+                    (230, [], ["test44", "test45"]), (238, [], ["test46"]), (249, ["t3"], [])]
+        if (keys != [[f"test{i}"] for i in indices] + [["test61a"]] or installed != expected
+                or sites[-1]["metadata"] != ["f1", "f2"]
+                or any(s["scope"] != ["Pats3"] or s["foreign"] for s in sites)):
+            raise SystemExit(f"lost Pats3 definitions or recursive clauses on {target}")
+        points = [0, 3, 4, 5, 28, 29, 30, 31, 39, 40, 41, 49, 50, 51]
+
+        def label(x):
+            if x in (4, 29, 30, 40):
+                return f"x = {x}"
+            if x < 30:
+                return "x <> 4 && x <> 29 && x < 30"
+            return "x <> 40 && 31 <= x < 50" if x < 50 else "50 <= x"
+
+        if completed.get("offsetSamples") != [[x, [label(x), label(x)]] for x in points]:
+            raise SystemExit(f"lost distinct Pats3 offset schemes or first-matching rows on {target}")
     if path == "tests/ident_backend/basic_exprs.lem":
         keys = [k[1:] for k in completed["definitions"] if k[0] == "Basic_exprs"]
         # test63 and test64 are interleaved. The vector block 67–82 is a comment.

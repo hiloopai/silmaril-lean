@@ -228,16 +228,32 @@ private def completion? : String → Option Completion
   | "tests/backends/pats3.lem" | "tests/ident_backend/basic_exprs.lem" => some .rows
   | _ => none
 
-private def reportLink {r D} (root : String) (ss : Sources) (hooks : Hooks (some r) D) : Json :=
-  match linkSourcesWith r D hooks ss with
+-- Only evaluate the two scalar functions. All linked claims remain unevaluated.
+open Core in
+private def offsetSamples {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.types fs) :
+    Option (List (Nat × String × String)) := do
+  let rt := d.world.runtimeAt (d.files.extension.types_eq.trans p.scalars.eq_types.symm)
+  let read (name : String) (a : Ty 0) : Option (@Val 0 (Scalar.types p.types) Fin.elim0 (.arr a Scalar.string)) := do
+    let k := ["Pats3", name]
+    let s : Scheme := ⟨0, .arr a Scalar.string⟩
+    let v ← Shallow.value? d k s
+    guard (v.key == k && decide ((d.world.bodyAt k).map (·.scheme) = some s))
+    return rt s v.symbol Fin.elim0
+  let f : Nat → List UInt8 ← read "test61" .nat
+  let g : Nat → List UInt8 ← read "test61a" Scalar.natural
+  ([0, 3, 4, 5, 28, 29, 30, 31, 39, 40, 41, 49, 50, 51] : List Nat).mapM fun x => do
+    let left ← String.fromUTF8? ⟨(f x).toArray⟩
+    let right ← String.fromUTF8? ⟨(g x).toArray⟩
+    return (x, left, right)
+
+private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sources)
+    (hooks : Hooks (some r) p.types) : Json :=
+  match linkSourcesWith r p.types hooks ss with
   | .error e => failure "link" e
   | .ok b =>
     let data := outcome root (.ok b.development) false
     if root == "tests/backends/pats3.lem" then
-      let check := fun (name : String) (a : Core.Ty 0) =>
-        decide ((b.development.world.bodyAt ["Pats3", name]).map (·.scheme) =
-          some ⟨0, .arr a Scalar.string⟩)
-      data.mergeObj (.mkObj [("offsetSchemes", toJson (check "test61" .nat && check "test61a" Scalar.natural))])
+      data.mergeObj (.mkObj [("offsetSamples", toJson (offsetSamples p b.development))])
     else if root != "tests/ident_backend/basic_exprs.lem" then data else
     -- The unused existential binder does not occur in the result type.
     -- Read the arity of the saved Boolean body without evaluating it.
@@ -255,7 +271,7 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
     let host := base _ (Sugar.Standard.original b r)
     let opt := Sugar.Standard.completeDo p b ((Basis.onSelf m).hom _ .fresh)
       (Sugar.Standard.extendComponent b inc) host
-    reportLink root ss (atRoot root host opt)
+    reportLink p root ss (atRoot root host opt)
   | .rows =>
     let matchPart := Pattern.Partial.component p.patterns r p.types
     let params := Pattern.Partial.Parameter.component p.patterns _ p.types
@@ -263,16 +279,16 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
     let combined := matchPart.trans params
     let functions := Pattern.Partial.Function.component p.patterns _ p.types
     let allRows := p.functionOver (inc.trans combined) opt
-    reportLink root ss (atRoot root (base _ (combined.trans functions)) allRows.hooks)
+    reportLink p root ss (atRoot root (base _ (combined.trans functions)) allRows.hooks)
   | .parameter =>
     let part := Pattern.Partial.Parameter.component p.patterns r p.types
-    reportLink root ss (atRoot root (base _ part) (p.parameterOver inc base).hooks)
+    reportLink p root ss (atRoot root (base _ part) (p.parameterOver inc base).hooks)
 
 private def tryPolicy {t r} (policy : Option Completion) (root : String) (ss : Sources)
     (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) :=
   match policy with
   | some mode => completedLink mode root ss p inc base
-  | none => reportLink root ss base.hooks
+  | none => reportLink p root ss base.hooks
 
 private def rootAdapter {a b D} (root : String) (rest : Component a b D)
     (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
