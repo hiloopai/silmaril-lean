@@ -622,6 +622,25 @@ lemma division_machine_zero:
   for x :: "'a::len word"
   by (simp only: bitSeqDiv_def binary_projection signed_division) simp
 
+lemma paired_bits:
+  "bitSeqBinopAux f s xs t ys =
+    map2 f (xs @ replicate (length ys - length xs) s)
+           (ys @ replicate (length xs - length ys) t)"
+  by (induction f s xs t ys rule: bitSeqBinopAux.induct) simp_all
+
+lemma bitwise_sequence:
+  "cleanBitSeq x = BitSeq l s xs \<and> cleanBitSeq y = BitSeq r t ys \<longrightarrow>
+    bitSeqBinop f x y =
+      cleanBitSeq (BitSeq (if l = None \<or> r = None then None else Some (max (the l) (the r)))
+        (f s t) (map2 f (xs @ replicate (length ys - length xs) s)
+                         (ys @ replicate (length xs - length ys) t)))"
+  by (cases l; cases r) (simp_all add: bitSeqBinop_def paired_bits)
+
+lemma bitwise_operators:
+  "bitSeqAnd = bitSeqBinop (\<and>) \<and> bitSeqOr = bitSeqBinop (\<or>) \<and>
+   bitSeqXor = bitSeqBinop (\<lambda>a b. a \<noteq> b)"
+  by (simp add: bitSeqAnd_def bitSeqOr_def bitSeqXor_def)
+
 ML \<open>
   val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
@@ -632,7 +651,8 @@ ML \<open>
     resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
     project_represent represent_project exact_iff
     unary_sequence binary_sequence binary_signed binary_unbounded division_difference
-    integer_operators binary_projection division_machine_iff division_machine_zero}
+    integer_operators binary_projection division_machine_iff division_machine_zero
+    paired_bits bitwise_sequence bitwise_operators}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

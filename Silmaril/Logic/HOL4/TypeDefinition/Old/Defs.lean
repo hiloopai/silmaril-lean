@@ -53,4 +53,21 @@ def Model.AgreeOutside (q : QName) (M N : Model S) : Prop :=
   M.families.AgreeOutside q N.families ∧ ∀ (c : Instance O 0) h, c.type.avoids q →
     HEq (M.value c.key c.scheme h c.args) (N.value c.key c.scheme h c.args)
 
+/-- Fresh operator slots may include several mutually recursive types. -/
+def Families.AgreeOff (U : Set QName) (H J : Families O) : Prop :=
+  ∀ r l h e, r ∉ U → H.op r l h e = J.op r l h e
+
+/-- Retain the values of all ground instances outside these slots. -/
+def Model.AgreeOff (U : Set QName) (M N : Model S) : Prop :=
+  M.families.AgreeOff U N.families ∧ ∀ (c : Instance O 0) h, (∀ q ∈ U, c.type.avoids q) →
+    HEq (M.value c.key c.scheme h c.args) (N.value c.key c.scheme h c.args)
+
+theorem Families.agreeOff_singleton {q : QName} {H J : Families O} :
+    H.AgreeOff {q} J ↔ H.AgreeOutside q J := by
+  simp only [AgreeOff, AgreeOutside, Set.mem_singleton_iff, ne_eq, eq_comm (a := q)]
+
+theorem Model.agreeOff_singleton {q : QName} {M N : Model S} :
+    M.AgreeOff {q} N ↔ M.AgreeOutside q N := by
+  simp only [AgreeOff, AgreeOutside, Families.agreeOff_singleton, Set.mem_singleton_iff, forall_eq]
+
 end Silmaril.Logic.HOL4

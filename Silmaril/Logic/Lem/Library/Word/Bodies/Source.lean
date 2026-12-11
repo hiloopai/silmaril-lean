@@ -25,7 +25,7 @@ def bindings (fs : List Surface.File) (recursive : Bool) : List Recursion.Source
     | _, _ => none
 
 def occurrences (fs : List Surface.File) (recursive : Bool) (name : String) :=
-  (bindings fs recursive).filter fun b => Recursion.Source.name b == name
+  (bindings fs recursive).filter fun b => boundName? b == some name
 
 /-- Require exactly one original binding and compare symbols, type
 instances and binders. Opaque symbols can decline comparison. -/
@@ -89,6 +89,7 @@ def names : Operation → Namespace
   | .read | .readList => visible true
   | .write | .writeList => writeNames true
   | .unaryOp | .binaryOp => opNames
+  | .combine => combineNames
   | _ => visible false
 
 def lower (b : Recursion.Source.Binding) := (d.parent s t).check b d.ty false d.names

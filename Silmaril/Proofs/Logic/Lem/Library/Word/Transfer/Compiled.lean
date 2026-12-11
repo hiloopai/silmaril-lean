@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Library.Word.Transfer.Defs
 public import Silmaril.Logic.Lem.Library.Word.StandardValues
 import Silmaril.Logic.Lem.Library.Word.Bodies.DivisionLaws
+import Silmaril.Logic.Lem.Library.Word.Bodies.CombineLaws
 import Silmaril.Proofs.Logic.Lem.Library.Word.Transfer.Sequence
 
 public section
@@ -83,6 +84,20 @@ theorem comparison (a : Conversion) (P : Profile) (D : TypeModel) (b : Backend)
     intro dict x
     rw [recast_eq s t x (P.positive _) (P.positive _)]
     exact Word.Proofs.casts_iff x _
+  case bitwise op =>
+    cases op with
+    | logic o => exact fun x y => Bitwise.project_eq s t o _ x y
+    | neg =>
+      intro x n
+      obtain ⟨y,rfl⟩ := (iso s).surjective x
+      simp only [invert_eq, project, readSeq_eq]
+      exact BitSeq.complement_machine y n
+    | shift k =>
+      intro x i n v hx
+      cases k <;> dsimp only [v] <;> simp only [shl_eq, shr_eq, shift_eq, project, readSeq_eq]
+      case left => exact BitSeq.shiftLeft_iff x i hx (P.positive _)
+      case right => exact BitSeq.shiftLogical_iff x i hx
+      case arithmetic => exact BitSeq.shiftArithmetic_machine x i hx
   case signedDivision =>
     intro p x y n
     by_cases h : y.toInt = 0

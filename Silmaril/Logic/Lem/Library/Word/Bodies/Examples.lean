@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Word.Bodies.CombineLaws
 public import Silmaril.Logic.Lem.Library.Word.Bodies.DivisionLaws
 public import Silmaril.Logic.Lem.Standard.Carriers
 
@@ -89,6 +90,23 @@ example (x : BitVec 8) :
         Arithmetic.signedDivide.run x 0 := by
   intro p
   exact (Division.machine_zero_iff shapes p (by decide) x).mpr (dvd_refl 256)
+
+/-- The first operand has no explicit prefix. Its sign supplies every
+missing bit. A symmetric operator could hide a reversal of the inputs. -/
+example (t) :
+    (iso shapes).symm (combine shapes t (fun a b => a && !b)
+      (iso shapes ⟨none,true,[]⟩) (iso shapes ⟨some 4,false,[true]⟩)) =
+        ⟨none,true,[false]⟩ := by
+  rw [combine_eq, Equiv.symm_apply_apply]; rfl
+
+/-- Substituting OR for XOR fails the translated definition. -/
+example (t) :
+    ¬(ToIsabelle.Declaration.equation (Elaboration.define (Bitwise.term shapes t .lxor)) _ .fresh).valid
+      (ToIsabelle.encodeTable ((Bitwise.parent shapes t).candidate
+        (binaryView shapes (BitSeq.combine (BitSeq.logical .lor))))) := by
+  rw [Bitwise.isabelle_iff]
+  intro h
+  cases congrArg (fun f => (f ⟨none,true,[]⟩ ⟨none,true,[]⟩).sign) h
 
 /-- The signed list reader is accepted for every HOL4 vocabulary. -/
 example (V : HOL4.FromLem.Family.Vocabulary 0) :
