@@ -13,10 +13,14 @@ open Core Elaboration Expression
 def Variable (g : Store) (ns : Namespace) (ls : List String) (x : String) : Prop :=
   Patterns.Binder ns g.values ls ⟨default, x⟩
 
+/-- Pinned Lem [classifies a function-shaped let](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1691-L1711)
+by the visible declaration before checking locals and argument count.
+A shadowed or unsaturated constructor application cannot fall back to
+a local function. Bare value patterns use the separate variable rule. -/
 def Named (g : Store) (ns : Namespace) (ls : List String) (h : Surface.BindingHead) (x : String) : Prop :=
   match h with
   | .value _ => Variable g ns ls x
-  | .function .. => True
+  | .function name _ => ns.constructorAt [name.val] = none
 
 /-- Ordinary globals admit instantiation. Generated polymorphic functions
 and checkers require their original rigid parameters, even through a
