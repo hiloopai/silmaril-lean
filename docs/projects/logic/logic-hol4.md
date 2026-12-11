@@ -1268,10 +1268,17 @@ rules out even an injective constructor from the full predicate space
 on label–tree pairs into trees. Under injectivity the diagonal predicate
 at `(ARB, node d)` would hold exactly when it fails. HOL types are
 inhabited. The [source obstruction](../../../Silmaril/Logic/Lem/Datatype/Source/FullSet/Thms.lean)
-uses the same nonempty label hypothesis. Restricting the field to finite subsets changes the problem.
+uses the same nonempty label hypothesis.
+[`FullSet.rejected`](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Indexed/FullSet.lean)
+transports the recognized field to a negative sentence in the sorted
+HOL kernel for standard carriers interpreting Lem's full sets.
+`FullSet.predicate` states it directly for the product-to-Boolean
+function space, without assuming any nominal set interpretation.
+The sentence quantifies over functions in the empty constant signature.
+Restricting the field to finite subsets changes the problem.
 
 ```sh
-lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
+lake build --wfail +Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.FullSet
 LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/full-set.sh
 ```
 
