@@ -41,8 +41,16 @@ theorem function_hit {k} (ts : Ctx ps.length (k+1)) (h : Parameters e (k+1) rows
     (A : Arms R l (packed ts) rows) (rhs : ∀ i, (A.sites r i).Value δ)
     (ρ : Env δ Γ) (xs : Env δ ts) {i σ} (hit : A.Priority δ (s.env δ ρ) (pack δ ts xs) i σ) :
     Curried.uncurry δ ts r (meaning δ (.function s ts h A) rhs ρ) xs =
-      rhs i (toScope (scope _).property δ σ) :=
-  by erw [meaning, Curried.uncurry_curry]; exact A.select_eq hit rhs _
+      rhs i (toScope (scope _).property δ σ) := by
+  erw [meaning, Curried.uncurry_curry]
+  exact A.select_eq hit rhs _
+
+/-- Exact agreement with the ordinary compiler, including unreachable code. -/
+theorem functionCode_eq {k} {ts : Ctx ps.length (k+1)} (L : Includes M Lists.model)
+    {go : Surface.Pattern → Resolver.Body F r} (m : Pattern.Expression.RowMatrix R l (packed ts) r go rows)
+    (ok : covered m.clauses = true) : functionCode R L ts m.clauses = m.curried := by
+  rw [functionCode, dite_eq_left ok]
+  rfl
 
 /-- At the resolver's model, even the off-domain branches agree with
 the designated point. Permission for such a miss is a separate question. -/
@@ -54,6 +62,22 @@ theorem evaluation (L : Includes M Lists.model) (δ : TyEnv ps.length) {q : Site
 theorem realizes (L : Includes M Lists.model) (δ : TyEnv ps.length) :
     Realizes M δ (code (R := R) L) strict (meaning δ) :=
   fun tag bs _ => evaluation L δ tag bs
+
+section Transport
+variable {w : Elaboration.World} {obs : @Observations w.types}
+    (view : @Resolver w.types obs w.frag w.runtime ps.length) (hd : w.types = D)
+
+/-- Reindex the direct interpretation when another profile presents
+the very same carriers by a type-model equality. -/
+@[expose] noncomputable def meaningAt (δ : TyEnv ps.length) : Handler (Form view) (Site.Value δ) :=
+  fun {q n qs} => hd ▸ @meaning w.types obs w.frag w.runtime ps view δ q n qs
+
+theorem realizesAt (L : @Includes w.types _ _ w.runtime (@Lists.model w.types)) (δ : TyEnv ps.length) :
+    Realizes (w.runtimeAt hd) δ (code (R := view) L) strict (meaningAt view hd δ) := by
+  cases hd
+  exact realizes (R := view) L δ
+
+end Transport
 
 open Elaboration in
 /-- The containing policy need only include the strict pattern rules.

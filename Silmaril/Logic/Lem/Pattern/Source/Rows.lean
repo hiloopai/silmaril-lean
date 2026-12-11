@@ -14,6 +14,12 @@ variable {D : TypeModel} {O : @Observations D} {F : Fragment} {M : Model F}
   {R : Resolver M ps.length} {rows : Pattern.Expression.Rows} (A : Arms R l a rows)
   {δ : TyEnv ps.length} {ρ : Env δ l.ctx} {x : Val δ a}
 
+/-- Children retain even unused binders and locals shadowed by the pattern. -/
+theorem Arms.locals (i : Fin rows.length) :
+    (A.sites r i).locals = Pattern.Expression.namesWith (R.bindsName l) (rows.get i).1 ++ l.map Prod.fst := by
+  change ((A.pat i).scope l).map _ = _
+  rw [Pat.scope_eq, List.map_append, R.resolve_names (A.resolved i)]
+
 theorem Arms.hit_iff : A.Hits δ ρ x ↔ ∃ i σ, A.Priority δ ρ x i σ :=
   ⟨Proofs.priority A, fun ⟨i,σ,h⟩ => ⟨i,σ,h.1⟩⟩
 

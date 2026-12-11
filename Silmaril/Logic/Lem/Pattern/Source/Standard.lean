@@ -22,7 +22,7 @@ def resolver :=
 The reader still visits every original RHS, including shadowed arms. -/
 def standard (hooks : Hooks (some r) p.types) (fuel := 256) :
     Read.Proposer w (code (R := resolver p inc w hr hd ns ps) (w.listsIncludes hr rfl)) strict :=
-  propose _ _ (Linker.lower (synthUsing w (hooks.expressionGroup w hr hd) ns ps fuel))
+  propose _ _ (Linker.lower (synthUsing w (hooks.runGroup w hr hd) ns ps fuel))
 
 /-- Composition may add rules and primitive imports without weakening
 the per-node proof of priority and coverage. -/
