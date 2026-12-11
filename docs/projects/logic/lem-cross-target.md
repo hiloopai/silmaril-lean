@@ -821,6 +821,15 @@ The reduced wordFromNatural example in [Private.Tests][private-tests]
 proves acceptance, the adjacent check's refusal and absence of the
 injection from both linked worlds by kernel conversion.
 
+`excludedInlines` records 35 inline occurrences with 32 distinct
+spellings excluded on both sides. Relation.transitiveClosure,
+Set.fromList and Set.sigma each have two such alternatives.
+The checker also covers Machine_word.wordFromNumeral at line 1659.
+This is separate from the seven ordinary Machine_word bodies.
+[`Spine.Strict.excludedInline`](lem-directives.md#inlines-excluded-from-a-link)
+provides private typing in both selections. The driver compares the
+locations and spellings in the union with those in the root files.
+
 `finalChecks` requires separate retranslation of Basic_classes.pairGreater,
 pairGreaterEq and Maybe.maybeEqual whenever their modules occur. Each
 success certifies preservation in its own target by `Spine.Replay.denotes`.

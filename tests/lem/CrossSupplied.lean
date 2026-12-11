@@ -85,6 +85,14 @@ private def alternatives {ss} (h : Spine .hol ss) (i : Spine .isabelle ss) (keep
         ("anchors", toJson [left.anchor.decl.span.start.line, right.anchor.decl.span.start.line]),
         ("needs", toJson (left.spec.qualified.needs.map fun n => (n.cls.path, n.param.val)))])
 
+-- Record spellings and locations, since disjoint inlines can share a
+-- name. Strict.excludedInline provides the paired evidence at each site.
+private def excludedInlines (fs : List Surface.File) (keep : Key → Bool) : List (Key × Nat) :=
+  (inventory fs).filterMap fun s =>
+    if s.kind = .inline ∧ keep s.key ∧ !s.on .hol ∧ !s.on .isabelle then
+      some (s.key, s.span.start.line)
+    else none
+
 -- One separate final-instance check on each side for every requested
 -- definition. Keep the distinction between a declined replay and a
 -- counterexample to preservation.
@@ -151,6 +159,7 @@ private def inspect (ss : Sources) (whole : Bool) : Json := Id.run do
   | .ok _ =>
     return row.mergeObj (.mkObj [("strict", toJson true), ("sameTypes", toJson (sameTypes a b).isSome),
       ("classReplays", toJson (classReplays h i keep)),
+      ("excludedInlines", toJson (excludedInlines fs keep)),
       ("alternatives", toJson (alternatives h i keep)), ("finalChecks", toJson (finalChecks h i))])
 
 public def main (args : List String) : IO Unit := do

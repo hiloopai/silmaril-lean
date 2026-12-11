@@ -237,6 +237,12 @@ def verify_supplied(rows, whole):
     excluded = sorted((a for r in positive for a in r["alternatives"]), key=order)
     if excluded != sorted(whole["alternatives"], key=order):
         raise SystemExit("changed excluded definitions across batches")
+    inlines = sorted((tuple(k), line) for k, line in whole["excludedInlines"])
+    if inlines != sorted((tuple(k), line) for r in positive for k, line in r["excludedInlines"]):
+        raise SystemExit("changed excluded inline occurrences across batches")
+    if (len(inlines) != 35 or len(set(inlines)) != 35 or len({k for k, _ in inlines}) != 32
+            or (("Machine_word", "wordFromNumeral"), 1659) not in inlines):
+        raise SystemExit("missing excluded inline alternatives")
     expected = {("Num", "natPow"): (384, "adjacent"), ("Num", "intPow"): (713, "adjacent")}
     expected.update({("Machine_word", k): (line, "private") for line, k in WORD_GAPS})
     if len(excluded) != len(expected) or {tuple(a["key"]): (a["line"], a.get("check")) for a in excluded} != expected:
