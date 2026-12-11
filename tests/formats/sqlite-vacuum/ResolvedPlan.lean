@@ -1,9 +1,64 @@
 module
 
+import Silmaril.Formats.Sqlite.Vacuum.CatalogRowid.Defs
+meta import Silmaril.Formats.Sqlite.Vacuum.CatalogRowid.Defs
 import Lean.Data.Json
 import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Defs
 meta import Lean.Data.Json
 meta import Silmaril.Formats.Sqlite.Vacuum.ResolvedPlan.Defs
+
+open Silmaril.Formats Silmaril.Formats.Sqlite Vacuum Vacuum.ResolvedPlan in
+private def catalogRowids (metadata : System.FilePath → IO Metadata) (dir : System.FilePath) :
+    IO Unit := do
+  let path := fun (name : String) => dir / ("catalog-" ++ name)
+  let bytes := fun (name : String) => do return Bytes.mk (← IO.FS.readBinFile (path name))
+  let cases : List (String × List (Int × Int) × List (Nat × Nat)) :=
+    [("one", [(2,1)], [(3,2)]), ("indexed", [(2,1),(3,2)], [(3,2),(4,3)]),
+     ("interior-gap", [(1,1),(3,2)], [(2,2),(4,3)])]
+  for (name, keys, roots) in cases do
+    let old ← if name == "one" then pure [] else metadata (path name)
+    let before ← IO.ofExcept ((verify (← bytes name) old).mapError reprStr)
+    let dst := name ++ "-stock"
+    let out ← bytes dst
+    let fresh ← if name == "one" then pure [] else metadata (path dst)
+    let c ← IO.ofExcept ((CatalogRowid.replay before out fresh none).mapError reprStr)
+    unless c.keyMap == keys && c.rootMap == roots do throw (IO.userError s!"wrong maps for {name}")
+    let .error (.vacuum .transition) := replay before out fresh
+      | throw (IO.userError "exact replay accepted a catalog key change")
+    let .error .into := CatalogRowid.replay before out fresh (some "destination")
+      | throw (IO.userError "accepted INTO intent")
+    if name != "one" then
+      let .error (.verification (.binding (.observation "tv"))) :=
+          CatalogRowid.replay before out old none
+        | throw (IO.userError "accepted stale index metadata")
+
+  -- Generate a clean [1,3] result with the very same index metadata as
+  -- the [1,2] result. It is an exact proposal for a different source.
+  let alt ← IO.ofExcept ((verify (← bytes "interior-gap") (← metadata (path "interior-gap"))).mapError reprStr)
+  let partialBytes ← IO.ofExcept ((propose alt).mapError reprStr)
+  IO.FS.withFile (path "partial") .writeNew fun f => f.write partialBytes.data
+  let fresh ← metadata (path "partial")
+  let exact ← IO.ofExcept ((replay alt partialBytes fresh).mapError reprStr)
+  let indexed ← IO.ofExcept ((verify (← bytes "indexed") (← metadata (path "indexed"))).mapError reprStr)
+  unless CatalogRowid.keys exact.after.db.observation == [1,3] &&
+      CatalogRowid.withoutKeys exact.after.db.observation == CatalogRowid.withoutKeys indexed.db.observation &&
+      decide (CatalogRowid.Headers indexed.db.image.header exact.after.db.image.header ∧
+        indexed.declarations = exact.after.declarations) do throw (IO.userError "wrong partial control")
+  let .error .transition := CatalogRowid.replay indexed partialBytes fresh none
+    | throw (IO.userError "accepted partial catalog change")
+  for edit in ["rekey", "value"] do
+    let .error .transition := CatalogRowid.replay indexed (← bytes edit) (← metadata (path edit)) none
+      | throw (IO.userError s!"accepted indexed user edit: {edit}")
+  for name in ["user-rank", "resize", "two-gaps", "no-gap"] do
+    let v ← IO.ofExcept ((verify (← bytes name) []).mapError reprStr)
+    let .error .transition := CatalogRowid.replay v (← bytes (name ++ "-stock")) [] none
+      | throw (IO.userError s!"expected transition refusal: {name}")
+  let one ← IO.ofExcept ((verify (← bytes "one") []).mapError reprStr)
+  for name in ["interleaved-stock", "unique", "mapped"] do
+    let m ← if name == "mapped" then pure [] else metadata (path name)
+    let .error .profile := CatalogRowid.replay one (← bytes name) m none
+      | throw (IO.userError s!"expected profile refusal: {name}")
+  IO.println "catalog rowid maps and refusal controls passed"
 
 open Silmaril.Formats Silmaril.Formats.Sqlite
 open Vacuum.ResolvedPlan
@@ -67,6 +122,7 @@ public def main (args : List String) : IO Unit := do
       let bad := dir / "stale-index"
       let .error (.vacuum (.issues _)) := replay before ⟨← IO.FS.readBinFile bad⟩ (← metadata shell bad)
         | throw (IO.userError "accepted a quick-clean stale index")
+  catalogRowids (metadata shell) dir
   let wider := dir / "explicit-asc"
   let .error (.binding (.syntax "tv")) := verify ⟨← IO.FS.readBinFile wider⟩ (← metadata shell wider)
     | throw (IO.userError "accepted noncanonical ASC syntax")
