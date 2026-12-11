@@ -12,7 +12,7 @@ Reduced numeral imports. See NOTICES/Lem/LICENSE.
 -/
 
 public section
-namespace Silmaril.Logic.Lem.Pattern.Partial.Pats3
+namespace Silmaril.Logic.Lem.Pattern.Partial.BooleanGap
 open Core Elaboration
 open scoped Shallow
 
@@ -77,4 +77,4 @@ theorem miss_targets (B : HOL4.FromLem.Family.Vocabulary 0) :
   rw [Shallow.Value.readHOL4_eq, Shallow.Value.readIsabelle_eq]
   exact ⟨miss isa last, miss isa last⟩
 
-end Silmaril.Logic.Lem.Pattern.Partial.Pats3
+end Silmaril.Logic.Lem.Pattern.Partial.BooleanGap

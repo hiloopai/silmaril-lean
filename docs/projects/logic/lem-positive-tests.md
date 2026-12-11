@@ -261,12 +261,12 @@ target interpretations on reduced numeral imports.
 Run the proof examples independently with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Pats3 \
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.BooleanGap \
   +Silmaril.Logic.Lem.Datatype.Source.BackendTests
 ```
 
 [limits]: ../../../Silmaril/Logic/Lem/Datatype/Source/BackendTests.lean
 [mutual]: lem-datatypes.md#changing-parameters-in-a-recursive-group
-[gap]: ../../../Silmaril/Logic/Lem/Pattern/Partial/Pats3.lean
+[gap]: ../../../Silmaril/Logic/Lem/Pattern/Partial/BooleanGap.lean
 [annotated]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L22-L105
 [arm-tests]: ../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean
