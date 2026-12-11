@@ -67,11 +67,37 @@ private def chain : Bool := Id.run do
 
 #guard chain
 
+-- Pattern tests and constructors come from different parts of the
+-- world. Refute changing even one constructor at an identical scheme.
+private def variant (edit : String) : String :=
+  "type side 'a = Left of 'a | Right of 'a
+   val make : forall 'a. 'a -> side 'a
+   let make x = " ++ edit ++ " x
+   val left : forall 'a. side 'a -> bool
+   let left s = match s with Left _ -> true | Right _ -> false end
+   assert concrete : left (make true)
+   lemma all : forall x. left (make x)"
+
+private def variantChecks (t : Surface.Target) : Bool := Id.run do
+  let ss := [("m.lem", variant "Left")]
+  let .ok a := link t ss ss | return false
+  let .ok b := link t ss [("m.lem", variant "Right")] | return false
+  let k := ["M", "concrete"]
+  let some x := b.before.claim? k | return false
+  let some y := b.after.claim? k | return false
+  return a.constructors.length == 2 && (a.validate []).isOk &&
+    x.run && !y.run && !(b.validate []).isOk && (b.claim? k k).isNone
+
+#guard variantChecks .hol
+#guard variantChecks .isabelle
+#guard !(test "type t = First | Second" "type t = Second | First").isOk
+
 run_elab do
   for decl in [``Compared.eval, ``Compared.run, ``Corresponds.holds, ``Relinked.parsed,
       ``check, ``Relinked.Validated.apply, ``Relinked.Validated.entails, ``Relinked.Validated.concrete,
       ``Relinked.Validated.scheme, ``Examples.Rename.validated, ``Examples.Capture.captured,
-      ``Examples.SetAlias.validated, ``Examples.SetAlias.incompatible] do
+      ``Examples.SetAlias.validated, ``Examples.SetAlias.incompatible,
+      ``Variants.published, ``Variants.symbols?, ``Relinked.represented?, ``Examples.Box.validated] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{decl} depends on {ax}"

@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Word.Bodies.Source
+public import Silmaril.Logic.Lem.Library.Word.Bodies.CombineLaws
+public import Silmaril.Logic.Lem.Library.Word.Bodies.DivisionLaws
 public import Silmaril.Logic.Lem.Standard.Carriers
 
 /-! # A datatype allocation and discriminating uses of the Word certificates -/
@@ -57,6 +58,55 @@ example (t) :
       (iso shapes ⟨some 3,true,[]⟩) (iso shapes ⟨some 5,false,[true,true,true]⟩)) = -8 := by
   rw [binary_finite shapes t (· - ·) _ _ (n := 3) (m := 5) rfl rfl (by decide)]
   decide +kernel
+
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    Division.rem.hol4 shapes (.hol id id) V = Division.rem.isabelle shapes .isabelle ∧
+    Division.quot.hol4 shapes (.hol id id) V ≠ Division.quot.isabelle shapes .isabelle := by
+  rw [Division.cross_target_iff, ne_eq, Division.cross_target_iff]
+  exact ⟨rfl, fun h => Int.one_ne_zero (congrFun h 1)⟩
+
+/-- With a divergent zero-divisor choice the HOL4 implementation
+passes its own equation and fails the actual Isabelle equation. -/
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    let g := Division.quot.hol4 shapes (.hol id id) V
+    Division.quot.hol4Accepts shapes (.hol id id) V g ∧
+      ¬Division.quot.isabelleAccepts shapes .isabelle g := by
+  dsimp only
+  rw [Division.hol4_accepts_iff, Division.isabelle_accepts_iff, Division.cross_target_iff]
+  exact ⟨rfl, fun h => Int.one_ne_zero (congrFun h 1)⟩
+
+example (p : Numbers.Profile) :
+    Transfer.project shapes p.target 8 (Division.quot.run shapes p
+      (Transfer.represent shapes p.target (-11#8)) (Transfer.represent shapes p.target 4#8)) ≠
+        Arithmetic.signedDivide.run (-11#8) 4#8 := by
+  rw [ne_eq, Division.machine_iff shapes p (by decide) _ _ (by decide)]
+  decide +kernel
+
+/-- A choice of 256 at a zero divisor disappears in a byte. -/
+example (x : BitVec 8) :
+    let p := Numbers.Profile.hol (fun _ => 256) id
+    Transfer.project shapes p.target 8 (Division.quot.run shapes p
+      (Transfer.represent shapes p.target x) (Transfer.represent shapes p.target (0 : BitVec 8))) =
+        Arithmetic.signedDivide.run x 0 := by
+  intro p
+  exact (Division.machine_zero_iff shapes p (by decide) x).mpr (dvd_refl 256)
+
+/-- The first operand has no explicit prefix. Its sign supplies every
+missing bit. A symmetric operator could hide a reversal of the inputs. -/
+example (t) :
+    (iso shapes).symm (combine shapes t (fun a b => a && !b)
+      (iso shapes ⟨none,true,[]⟩) (iso shapes ⟨some 4,false,[true]⟩)) =
+        ⟨none,true,[false]⟩ := by
+  rw [combine_eq, Equiv.symm_apply_apply]; rfl
+
+/-- Substituting OR for XOR fails the translated definition. -/
+example (t) :
+    ¬(ToIsabelle.Declaration.equation (Elaboration.define (Bitwise.term shapes t .lxor)) _ .fresh).valid
+      (ToIsabelle.encodeTable ((Bitwise.parent shapes t).candidate
+        (binaryView shapes (BitSeq.combine (BitSeq.logical .lor))))) := by
+  rw [Bitwise.isabelle_iff]
+  intro h
+  cases congrArg (fun f => (f ⟨none,true,[]⟩ ⟨none,true,[]⟩).sign) h
 
 /-- The signed list reader is accepted for every HOL4 vocabulary. -/
 example (V : HOL4.FromLem.Family.Vocabulary 0) :

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Elaboration.Unavailable
+import Silmaril.Proofs.Logic.Lem.Elaboration.Unavailable.Origin
 
 /-! # Provenance and absence of implementations for unavailable Lem names -/
 
@@ -73,6 +74,28 @@ theorem Build.unavailableAlias (b : Build t reg w fs) {name}
       (k, sig) ∈ b.exports.unavailable :=
   Proofs.unavailable_alias b job h
 
+/-- Exact registry membership when all imports belong to the checked
+development. Nested modules and re-exports may repeat an entry. -/
+theorem Build.unavailable_iff (b : Build t [] w fs) :
+    (k, sig) ∈ b.exports.unavailable ↔ Issued b.files.jobs k sig :=
+  Proofs.unavailable_iff b
+
+/-- Every type-only signature read by an installer originates strictly
+before this occurrence in dependency order, even for equal source spans. -/
+theorem Build.unavailableBefore (b : Build t [] w fs) {pre post}
+    (atJob : b.files.jobs = pre ++ Job.install s d p :: post)
+    (found : s.visible.unavailableAt k = some sig) : Issued pre k sig :=
+  Proofs.unavailable_before b atJob found
+
+/-- The type-only alias is backed by an earlier plain or qualified val,
+including when the alias refers to a re-export from a different file. -/
+theorem Build.unavailableAliasBefore (b : Build t [] w fs) {pre post y}
+    (atJob : b.files.jobs = pre ++ Job.install s d p :: post) (alias : (y, k) ∈ p.unavailableAliases) :
+    ∃ sig, s.visible.unavailableAt k = some sig ∧ Issued pre k sig := by
+  have job : Job.install s d p ∈ b.files.jobs := by rw [atJob]; simp
+  obtain ⟨_, sig, _, found, _⟩ := b.unavailableAlias job alias
+  exact ⟨sig, found, b.unavailableBefore atJob found⟩
+
 /-- An awaited val needs an actual selected empty directive in its own block.
 Its spelling resolves to that val and its formals fit the original scheme. -/
 theorem Build.confirmedUndefined (b : Build t reg w fs) {x ascii}
@@ -112,6 +135,15 @@ theorem Build.noImplementation (b : Build t reg w fs) (checked : b.separated)
     (recorded : (k, sig) ∈ b.exports.unavailable) (prior : Extension v b.world) :
     v.lookup k = none ∧ v.familyAt k = none :=
   Proofs.vacant_before prior (List.all_eq_true.mp checked _ recorded)
+
+/-- Lookup from the public root or any nested module recovers a checked
+source signature and excludes both runtime channels throughout the chain. -/
+theorem Build.publicUnavailable (b : Build t [] w fs) (checked : b.separated) {path ns}
+    (scope : (publicNames b.exports).ContainsModule path ns)
+    (found : ns.unavailableAt k = some sig) (prior : Extension v b.world) :
+    Issued b.files.jobs k sig ∧ v.lookup k = none ∧ v.familyAt k = none := by
+  have issued := Proofs.public_unavailable b scope found
+  exact ⟨issued, b.noImplementation checked (b.unavailable_iff.mpr issued) prior⟩
 
 /-- No installer, including one operating after this publication, can
 place a callable homonym at the canonical key in a separated chain. -/

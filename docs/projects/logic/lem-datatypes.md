@@ -89,14 +89,14 @@ linker admits the first group and rejects the second.
 
 Preparation tries `Source.elaborate` first. Its regular groups retain
 their tree representation, Core symbols and `Prepared.families` entries.
-Otherwise [`Indexed.elaborate`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Source.lean)
+Otherwise [`Indexed.elaborateUsing`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Source.lean)
 uses the same scope, alias expansion and type formation rules.
 `Indexed.Batch.bodies` relates every label to the original field at
 its original position. A recursive label gives the destination head and
 its type and numeric arguments in the parent's parameters.
 
 The [indexed carrier](../../../Silmaril/Logic/Lem/Datatype/Indexed/Defs.lean)
-pairs a finite shape from the regular group's witness search with the
+pairs a finite shape from the labeled group's witness search with the
 values at its leaves. Traversing an edge computes the next assignment.
 The type environments themselves can live in a larger universe than
 the stored values. The following laws are in `Indexed.Labels`.
@@ -105,7 +105,8 @@ the stored values. The following laws are in `Indexed.Labels`.
   characterizes success by distinct, fresh heads and internal nonemptiness
   of each member at any chosen pointed assignment. `seed_iff` shows why
   the same finite shape works for every assignment.
-- `realizes` proves the constructed table implements these carriers.
+- `realizes` proves the constructed table implements these carriers
+  when the input model realizes the earlier wrappers in the labels.
   `agrees` preserves the old heads. `Realizes.congr` transports the
   realization when both old and allocated heads keep their meanings.
 - `Realizes.out` decomposes an instance into its tag and typed slots.
@@ -160,6 +161,89 @@ must equal `S` and no indexed allocation may compete. Given an actual
 `Declared` occurrence and the matching member names, `Declared.regular`
 recovers realization of `S` and every constructor export. Word and the
 Isabelle variant adapter share this inversion.
+
+### Recursive positions inside earlier nominal types
+
+Standard also accepts the following group without a separate base
+constructor for `tree`.
+
+```text
+type opt 'a = Absent | Present of 'a
+type bin 'a = Tip of 'a | Fork of bin 'a * bin 'a
+type kids 'a = opt (bin 'a)
+type tree = Roll of kids tree
+let leaf = Roll Absent
+let branch = Roll (Present (Fork (Tip leaf) (Tip leaf)))
+```
+
+`Prepared.wrapper?` recognizes an earlier realized regular member with
+one type parameter, any number of length parameters, a finite shape,
+and [uniform fields](../../../Silmaril/Logic/Lem/Datatype/Positive/Defs.lean)
+throughout its group. Every external atom must be the parameter itself.
+Member references, structural pairs and structural lists are allowed.
+This is a sufficient positivity test. For example, an independent
+Boolean slot, a compound type stored as an external atom, or a function
+slot currently excludes that group as a wrapper. Such fields are still
+allowed where no recursive occurrence needs to pass through them.
+
+[`Positive.Wrapper.equiv`](../../../Silmaril/Logic/Lem/Datatype/Positive/Thms.lean)
+splits an actual value into its earlier constructor tree and a function
+from positions in the tree to values of the type argument.
+`mem_positions` and `positions_nodup` justify visiting each occurrence
+once. A second run of the finite witness search suppresses parameter
+leaves. `empty_iff` and `nonempty_iff` show that a wrapper is inhabited
+over a possibly empty argument exactly when it has a parameter-free
+shape or the argument is inhabited. `Absent` supplies such a shape.
+Replacing `kids tree` by `bin tree` alone would require a child and
+leave `tree` without a finite witness.
+
+`Prepared.elaborateIndexed` uses `Indexed.elaborateUsing` with a
+lookup keyed by the full nominal head. The check requires that the
+head and its earlier dependencies are protected. Declaration rechecking
+uses the saved lookup and resolves the original source types again.
+`Prepared.ready?` checks the wrapper realizations again if abstract
+type substitution rebuilds the carrier table.
+
+`L.form i c j` describes the actual shape of a labeled slot.
+`L.check?` searches these shapes, including mandatory children. The
+unlabeled layout alone would treat all variable-length slots as lists.
+`Indexed.Labels.erase_wrap` preserves the nominal application at every
+width. `Realizes.unpack_field` connects decomposition of that Core
+value to the recursive interpretation at each position.
+`h.ready i c j` supplies the earlier realizations for `fieldEquiv`,
+`Label.All` and `Label.mapChildren`. A fold returns the same wrapper
+shape with results in its positions. The constructor count in the
+example is three for `branch`, counting each occurrence of `leaf`.
+
+For a target representation, construct
+[`Indexed.Coordinates.Maps L D R`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Defs.lean)
+as `⟨h.ready, e⟩` where `h : L.Realizes D` and `e` gives a carrier
+equivalence at each member and assignment. `Coordinates.carrier h`
+supplies the canonical maps. `Coordinates.field` uses the earlier
+realizations to expose the wrapper shape and maps its positions
+individually. For an exhaustive constructor view `v`,
+[`view_iff`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Coordinates/Thms.lean)
+characterizes the existence of constructor-preserving maps by
+surjectivity of the fold from finite trees. Injectivity follows
+by induction, including at every position in a wrapper.
+
+[`Indexed.Example.Nested`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Example.lean)
+proves an assertion about a parsed `Branch (Present leaf)` by inverting
+both constructors. `inHOL4` takes a HOL4 symbol supply and `inIsabelle`
+uses the Isabelle translation. They prove entailment in the target
+institutions restricted to the linked development's model contract.
+
+Native datatype packages have separate admission rules. For example,
+the [record test](../../../Silmaril/Logic/Lem/Datatype/Indexed/Tests.lean)
+uses `type branches 'a = <| west : 'a; east : 'a |>` and
+`type tree = Leaf of bool | Node of branches tree`. Both Standard
+profiles evaluate the nested record update. With
+[Lem at the test revision](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd),
+[HOL4](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+also accepts the emitted types. Isabelle2026 rejects the emitted
+`datatype` because the record extension `branches_ext` is unregistered
+as a bounded natural functor. The checked model and the judgment
+translation do not supply that registration.
 
 ## Standard file linker
 
@@ -432,8 +516,9 @@ preserving each slot after alias expansion. The indexed API also
 accepts different counts and changing arguments. Both admit recursion
 directly and through lists and products. Type arguments on recursive
 edges may mention parameters and previously available heads. Recursive
-occurrences inside those arguments, under arrows or under other nominal
-operators are unsupported. Dependent result indices and open length
+occurrences inside those arguments or under arrows are unsupported.
+Only the indexed API traverses earlier nominal wrappers, subject to
+the uniformity check above. Dependent result indices and open length
 constraints are outside this fragment. Acceptance of a parameter-changing
 group by a native prover's datatype package is a separate obligation.
 
@@ -499,3 +584,12 @@ declarations. The replay supplies empty pervasives interfaces, vector,
 integer and string carriers,
 and a fixture interpreting numerals as naturals. Sets, arithmetic, recursive
 OCaml Light functions and the real pervasives libraries are outside this replay.
+
+The same command links the pinned [Maybe declaration and directives](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L15-L32)
+and [binary tree](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/classes.lem#L15-L17)
+with a new recursive client. It distinguishes two opposite orders of
+the leaves on both profiles. The [record replay](../../../tests/lem/DatatypeRecords.lean)
+executes the original PPC write, release-write and barrier builders
+and the Cmm flags literal with source dependency slices. The probes
+and updates are test clients. These checks exercise values and
+diagnostics on selected inputs.

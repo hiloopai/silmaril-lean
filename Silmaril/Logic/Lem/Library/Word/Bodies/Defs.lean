@@ -9,11 +9,17 @@ public import Silmaril.Logic.Lem.Recursion.Spine.Targets
 namespace Silmaril.Logic.Lem.Library.Word.Bodies
 open Core Elaboration Recursion.Spine Shallow
 
+/-- Include value aliases without a separate specification as well as parameterized definitions. -/
+def boundName? (b : Recursion.Source.Binding) : Option String :=
+  match b.head with
+  | .function x _ => some x.val
+  | .value p => (simple p).map (fun x => x.1.val)
+
 /-- Retain the parsed binding, including its parameter patterns. -/
 def binding? {ss} (f : Parsed ss) (name : String) : Option Recursion.Source.Binding :=
   f.val.findSome? fun file => file.decls.findSome? fun d => match d.val with
     | .value (.plain .all b) | .value (.inline .all b) | .value (.recursive .all [b]) =>
-      if Recursion.Source.name b == name then some b else none
+      if boundName? b == some name then some b else none
     | _ => none
 
 abbrev plain (a : Ty 0) : Signature := ⟨[], a⟩

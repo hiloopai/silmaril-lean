@@ -45,27 +45,8 @@ theorem expand {F} (L : Link B F U) (inc : S ≤ U)
   · intro s c σ
     simpa only [X, free, reduceCtorEq, dite_false] using a s c σ
 
-/-- Replace one reserved operator, keeping all models of the old language. -/
-theorem changeSlot {I : Lem.Core.TypeModel} (x : Nominal) (sep : B.Separated)
-    (same : ∀ y : Nominal, y ≠ x → I.interpret y.1 y.2 = T.interpret y.1 y.2)
-    (M : Model S) (std : @Standard O T B M.families) :
-    ∃ N : Model S, M.AgreeOutside (B.name x) N ∧ @Standard O I B N.families := by
-  let op := Lem.Core.ToHOL.curry x.1.arity (I.interpret x.1 x.2)
-  let J := M.families.install (B.name x) (B.arity x) op
-  have outside : M.families.AgreeOutside (B.name x) J := M.families.install_agrees _ _ _
-  refine ⟨M.reassign J outside, M.reassign_agrees J outside, ?_⟩
-  rcases std with ⟨num, list, prod, named⟩
-  change @Standard O I B J
-  refine ⟨(outside _ _ _ _ (sep.num x)).symm.trans num,
-    (outside _ _ _ _ (sep.list x)).symm.trans list,
-    (outside _ _ _ _ (sep.prod x)).symm.trans prod, ?_⟩
-  intro y
-  by_cases e : y = x
-  · subst y; exact M.families.installed _ _ _ _
-  · rw [← outside _ _ _ _ (fun h => e (sep.inj h.symm)), named y, same y e]
-
 open Lem.Datatype (Header Group Sizes)
-open Silmaril.Logic.HOL4.FromLem.Datatype.Generated (Introduction)
+open Silmaril.Logic.HOL4.FromLem.Datatype.Generated (Introduction region slots)
 
 variable {H : Header} {G : Group H} {ν : Sizes H.lengths} {thy us old p}
   (g : Introduction G ν B thy us old p S)
@@ -77,24 +58,65 @@ theorem expands (M : Model S) (std : Standard B M.families) (h : G.Realizes T) :
   rintro _ ⟨i, c⟩
   exact (g.permitted.2.2 _ (g.bindings i c).listed).2
 
+theorem region_eq_slots (noLengths : H.lengths = 0) :
+    region H B = {q | q ∈ slots ν B} := by
+  ext q
+  constructor
+  · rintro ⟨i, μ, rfl⟩
+    have eq : μ = ν := funext fun j => (j.cast noLengths).elim0
+    subst μ; exact List.mem_ofFn.mpr ⟨i, rfl⟩
+  · intro m
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp m
+    exact ⟨i, ν, rfl⟩
+
+private theorem changeSlots (g : G.Checked) (M : Model S) (std : @Standard O T B M.families) (sep : B.Separated) :
+    ∃ N : Model S, M.AgreeOff (region H B) N ∧ @Standard O (g.install T) B N.families := by
+  classical
+  obtain ⟨F, all⟩ := realize_types sep (g.install T)
+  let J : Families O := ⟨fun q k h e =>
+    if q ∈ region H B then F.op q k h e else M.families.op q k h e⟩
+  have outside : M.families.AgreeOff (region H B) J := fun _ _ _ _ h => (ite_eq_right h).symm
+  refine ⟨M.reassignMany J outside, M.reassignMany_agrees J outside, ?_⟩
+  change @Standard O (g.install T) B J
+  rcases std with ⟨num, list, prod, named⟩
+  rcases all with ⟨_, _, _, ops⟩
+  have old {q : QName} (h : ∀ x, B.name x ≠ q) : q ∉ region H B := by
+    rintro ⟨i, μ, eq⟩; exact h _ eq
+  refine @FromLem.Standard.mk O (g.install T) B J ?_ ?_ ?_ ?_
+  · exact (outside _ _ _ _ (old sep.num)).symm.trans num
+  · exact (outside _ _ _ _ (old sep.list)).symm.trans list
+  · exact (outside _ _ _ _ (old sep.prod)).symm.trans prod
+  intro x
+  by_cases m : B.name x ∈ region H B
+  · exact (ite_eq_left m).trans (ops x)
+  · rw [← outside _ _ _ _ m, named x, g.install_other T x.1]
+    rcases x with ⟨c, μ⟩
+    intro i eq
+    change H.head i = c at eq
+    subst c
+    exact m ⟨i, μ, rfl⟩
+
+theorem simultaneous (M : Model S) (std : @Standard O T B M.families) (sep : B.Separated) :
+    ∃ X : Model g.target, M.AgreeOff (region H B) (X.reduct g.inclusion) ∧
+      @Standard O (g.checked.install T) B X.families ∧
+      Agrees g.bindings.link
+        (@Lem.Core.Model.reduct (g.checked.install T) _ _ (includeCtors G ν) (g.checked.realizes T).model) X := by
+  obtain ⟨N, keep, h⟩ := changeSlots g.checked M std sep
+  obtain ⟨X, red, agrees⟩ := expands g N h (g.checked.realizes T)
+  have fam : X.families = N.families := congrArg Model.families red
+  exact ⟨X, red.symm ▸ keep, fam.symm ▸ h, agrees⟩
+
 theorem single (i : H.Index) (one : ∀ j, j = i) (noLengths : H.lengths = 0)
     (M : Model S) (std : @Standard O T B M.families) (sep : B.Separated) :
     ∃ X : Model g.target, M.AgreeOutside (B.name ⟨H.head i, ν⟩) (X.reduct g.inclusion) ∧
       @Standard O (g.checked.install T) B X.families ∧
       Agrees g.bindings.link
         (@Lem.Core.Model.reduct (g.checked.install T) _ _ (includeCtors G ν) (g.checked.realizes T).model) X := by
-  let I := g.checked.install T
-  have same : ∀ y : Nominal, y ≠ ⟨H.head i, ν⟩ → I.interpret y.1 y.2 = T.interpret y.1 y.2 := by
-    rintro ⟨c, μ⟩ ne
-    apply congrFun (g.checked.install_other T c ?_) μ
-    intro j eq
-    rw [one j] at eq
-    subst c
-    apply ne
-    exact congrArg (Sigma.mk _) (funext fun k => (k.cast noLengths).elim0)
-  obtain ⟨N, keep, h⟩ := changeSlot _ sep same M std
-  obtain ⟨X, red, agrees⟩ := expands g N h (g.checked.realizes T)
-  have fam : X.families = N.families := congrArg Model.families red
-  exact ⟨X, red.symm ▸ keep, fam.symm ▸ h, agrees⟩
+  have e : region H B = {B.name ⟨H.head i, ν⟩} := by
+    rw [region_eq_slots (ν := ν) noLengths]
+    ext q
+    simp only [slots, Set.mem_ofPred_eq, List.mem_ofFn, Set.mem_singleton_iff]
+    exact ⟨fun ⟨j, h⟩ => (one j ▸ h).symm, fun h => ⟨i, h.symm⟩⟩
+  simpa only [e, Model.agreeOff_singleton] using simultaneous g M std sep
 
 end Silmaril.Proofs.Logic.HOL4.FromLem.Datatype.Generated

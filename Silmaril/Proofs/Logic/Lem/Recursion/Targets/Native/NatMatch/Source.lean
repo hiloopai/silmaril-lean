@@ -54,7 +54,7 @@ private theorem classify {span ts p t after}
   · rcases hs with ⟨_, _, o, eq, _⟩ | ⟨_, _, o, eq, _⟩ | ⟨_, ⟨_, _, o, eq, _⟩, _⟩ <;> cases eq
     · cases o.specification.pending pending
     · cases o.specification.pending pending
-    · exact (noIteration k o.kind (Option.some.inj (o.spec.symm.trans pending))).elim
+    · exact (noIteration k o.kind (o.slot.basis.pending pending)).elim
 
 theorem follow {v z : World} (tail : Extension v z)
     (h : NativeAt w s b k v.frame) : NativeAt w s b k z.frame := by
