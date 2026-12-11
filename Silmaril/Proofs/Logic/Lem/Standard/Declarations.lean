@@ -650,6 +650,15 @@ public theorem inlineDefault {ss l} (b : Linked t ss)
 
 end
 
+public theorem datatypeDecl (a : Prepared t) {w s l ds pub v}
+    (h : a.rules.declaration w s ⟨l, .types ds⟩ pub v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .types ds⟩ pub v cs)
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c)
+    (localWord : s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) :
+    Datatype.Adapter.Declaration a.groups w s ⟨l, .types ds⟩ pub v := by
+  obtain ⟨_, law⟩ := dispatch a h
+  exact law localType localWord
+
 public theorem types {ss} (d : Linked t ss) {k ds}
     (src : InSources d.source.inputs k (.types ds))
     (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares k x c)

@@ -1237,6 +1237,83 @@ application raises `Match_failure`. The logical point assigns a value
 on an input left unspecified by the equation. It makes no claim
 about OCaml failure or either native prover's choice of value.
 
+### Ordered rows in a partial `function`
+
+Use `p.functionRules` and `p.functionHooks` to allow a miss in a
+nonempty `function` expression. The strict, explicit-match and
+parameter policies still require coverage for these rows. For a
+client that also needs a point for explicit matches, compose the
+two rules on the same prepared carriers.
+
+```lean
+let inc := Pattern.Partial.component p.patterns p.rules p.types
+let hooks := (p.functionOver inc p.pointAdapter).hooks
+let development ← Elaboration.linkFilesWith _ _ hooks files
+```
+
+A function takes one argument, including when the pattern is a
+tuple. [`Prepared.functionOrigin`](../../../Silmaril/Logic/Lem/Pattern/Partial/Policy.lean)
+recovers the checked rows, their lexical body obligations and the
+world extension from a lowering at `p.functionRules`. The
+[rule](../../../Silmaril/Logic/Lem/Pattern/Partial/Function/Defs.lean)
+requires `Returns` at every type assignment, environment and input.
+The first matching row supplies the value. If there is no match, the
+value is the point of the instantiated result type. If coverage
+succeeds the checker uses the usual exhaustive compilation.
+[`Function.origin`](../../../Silmaril/Logic/Lem/Pattern/Partial/Function/Thms.lean)
+requires that the prior policy governs the source node.
+`governedPoint` and `governedParameter` preserve that premise.
+
+An unsigned match or function can have a polymorphic type even
+with ground annotations. This also applies to a definition with
+no outer formals headed by a local function with a patterned
+argument. The local uses still share a single type. The [mixed collector](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Mixed.lean)
+visits the local initializer in the outer scope and each arm in
+its own extended scope. All list elements constrain the same item
+type, including when a later element fixes that type. Ordinary and
+mixed proposals use the same generalization rule.
+[`Table.generalize_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+proves that this rule succeeds exactly when the collected equations
+have a solution and agreement on the entire exported type implies
+agreement at every allocated slot. `Solution.visible_iff` gives the
+determination criterion for arbitrary unifiers and fixed enclosing
+parameters. `Table.generalize_instances` characterizes the scheme's
+instances.
+[`Proposed.ground_binding`](../../../Silmaril/Logic/Lem/Elaboration/Thms.lean)
+gives unambiguous grouping of the proposed type and formation of
+every written annotation with no type or length parameters. The proposal alone never admits the declaration. The
+linker checks the original body, grouping and instance uses.
+
+The [examples](../../../Silmaril/Logic/Lem/Pattern/Partial/Function/Tests.lean)
+prove singleton priority, a later hit and an empty-list miss for
+every pointed carrier. They also link and evaluate six unsigned
+bindings from [Basic_exprs](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L28-L61)
+on both selections with reduced imports. `test11` returns 1 on
+`[1]`. The chosen points give 0 on a miss and empty lists at
+`test24` and `test25`. The local functions in `test31`, `test32`
+and `test63` return 1.
+
+An application shares one fresh domain between the function and
+the argument. In [Pats3.test36](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L217),
+`let f [x] = x+x in f [(3:nat)]`, the argument fixes the domain
+of the local `f` at `list nat`. The checker sees the original
+refutable lambda. Only the parameter opt-in permits it. Both
+selections give 6. With two elements the chosen result is 0.
+The polymorphic singleton projection in the same tests has kernel
+equations for all input lists, including both forms of miss.
+
+The pinned type checker accepts Basic_exprs. OCaml assigns two
+independent argument types to `test32` and raises `Match_failure`
+on the misses. Both prover printers reject the shadowing in
+`test32` during `remove_let, remove_fun`. On a slice with the
+other five bindings they leave the three incomplete cases in the
+output. No printer agreement on a missing case is assumed.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Function.Tests \
+  +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Linker.Constraints.Thms
+```
+
 ### Two PPC source slices
 
 [`MachineDefUtils.set_option_map`][ppcImage] uses a partial projection

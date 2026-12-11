@@ -104,25 +104,44 @@ private def ordinary : (k : Nat) → HOL.DenoteKind (kind k)
   | 2 => Core.prodCarrier
   | k + 3 => fun _ => ordinary (k + 2)
 
-theorem realize_types (sep : B.Separated) (T : Core.TypeModel) :
-    ∃ H : Families O, @Standard _ T B H := by
+theorem joint_standard_iff {ι : Type} (B : ι → Library O) (T : ι → Core.TypeModel)
+    (sep : ∀ i, (B i).Separated) :
+    (∃ H : Families O, ∀ i, @Standard _ (T i) (B i) H) ↔
+      ∀ i j x y, (B i).name x = (B j).name y →
+        HEq (Core.ToHOL.curry x.1.arity ((T i).interpret x.1 x.2))
+          (Core.ToHOL.curry y.1.arity ((T j).interpret y.1 y.2)) := by
   classical
-  let val (x : Nominal) := Core.ToHOL.curry x.1.arity (T.interpret x.1 x.2)
+  constructor
+  · rintro ⟨H, std⟩ i j x y eq
+    rw [← @Standard.named _ (T i) _ _ (std i) x, ← @Standard.named _ (T j) _ _ (std j) y]
+    have same (q q' : QName) (k k' : Nat) (h : O q = some k) (h' : O q' = some k')
+        (e : q.thy ≠ "min") (e' : q'.thy ≠ "min") (eq : q = q') :
+        HEq (H.op q k h e) (H.op q' k' h' e') := by
+      subst q'; cases Option.some.inj (h.symm.trans h'); rfl
+    exact same _ _ _ _ _ _ _ _ eq
+  intro agrees
+  let val i (x : Nominal) := Core.ToHOL.curry x.1.arity ((T i).interpret x.1 x.2)
   have existsOp (q : QName) (k : Nat) (h : O q = some k) :
       ∃ v : HOL.DenoteKind (kind k),
-        (∀ x, B.name x = q → HEq v (val x)) ∧ ((∀ x, B.name x ≠ q) → v = ordinary k) := by
-    by_cases named : ∃ x, B.name x = q
-    · obtain ⟨x, rfl⟩ := named
-      have eq : x.1.arity = k := Option.some.inj ((B.arity x).symm.trans h)
+        (∀ i x, (B i).name x = q → HEq v (val i x)) ∧ ((∀ i x, (B i).name x ≠ q) → v = ordinary k) := by
+    by_cases named : ∃ i x, (B i).name x = q
+    · obtain ⟨i, x, rfl⟩ := named
+      have eq : x.1.arity = k := Option.some.inj (((B i).arity x).symm.trans h)
       subst k
-      exact ⟨val x, fun y hy => by cases sep.inj hy; rfl, fun ne => (ne x rfl).elim⟩
-    · exact ⟨ordinary k, fun x hx => (named ⟨x, hx⟩).elim, fun _ => rfl⟩
+      exact ⟨val i x, fun j y hy => agrees i j x y hy.symm, fun ne => (ne i x rfl).elim⟩
+    · exact ⟨ordinary k, fun i x hx => (named ⟨i, x, hx⟩).elim, fun _ => rfl⟩
   let H : Families O := ⟨fun q k h _ => Classical.choose (existsOp q k h)⟩
-  refine ⟨H, ?_, ?_, ?_, ?_⟩
-  · exact (Classical.choose_spec (existsOp _ _ B.num)).2 sep.num
-  · exact (Classical.choose_spec (existsOp _ _ B.list)).2 sep.list
-  · exact (Classical.choose_spec (existsOp _ _ B.prod)).2 sep.prod
-  · exact fun x => eq_of_heq ((Classical.choose_spec (existsOp _ _ (B.arity x))).1 x rfl)
+  refine ⟨H, fun i => @Standard.mk _ (T i) _ _ ?_ ?_ ?_ ?_⟩
+  · exact (Classical.choose_spec (existsOp _ _ (B i).num)).2 (fun j => (sep j).num)
+  · exact (Classical.choose_spec (existsOp _ _ (B i).list)).2 (fun j => (sep j).list)
+  · exact (Classical.choose_spec (existsOp _ _ (B i).prod)).2 (fun j => (sep j).prod)
+  · exact fun x => eq_of_heq ((Classical.choose_spec (existsOp _ _ ((B i).arity x))).1 i x rfl)
+
+theorem realize_types (sep : B.Separated) (T : Core.TypeModel) :
+    ∃ H : Families O, @Standard _ T B H := by
+  obtain ⟨H, std⟩ := (joint_standard_iff (fun _ : Unit => B) (fun _ => T) (fun _ => sep)).mpr
+    (fun _ _ _ _ h => by cases sep.inj h; rfl)
+  exact ⟨H, std ()⟩
 
 theorem reflect (sep : B.Separated) (inj : Function.Injective L.name)
     (E : Set (Core.Sentence F)) (p : Core.Sentence F) (P : Parameters B p.params)

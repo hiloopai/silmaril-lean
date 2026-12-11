@@ -333,6 +333,16 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   conditions. Domains are resolved in successive scopes.
   Constraints from nested quantifiers and
   comprehensions can determine outer types without exporting inner names.
+  When a lambda has no expected type, `Adapter.fieldArrow` can
+  infer its argument and result types from field uses. This covers
+  local functions such as [PPC's `barriers_sent_to`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem#L49-L58)
+  and anonymous callbacks.
+  This route requires a resolved field, no unsolved type variables
+  and unambiguous tuple grouping. A
+  [three-file test](../../../Silmaril/Logic/Lem/Standard/LocalMatch/FieldTests.lean)
+  proves on both selections that a shadowing local function and a
+  partially applied callback agree with the direct projection on
+  every record and Boolean argument.
   `Adapter.localHint` also proposes a type for a local collection
   from its uses. The initializer and body are checked in their own
   scopes using the existing `Lowers.letIn` rule. A reserved class method

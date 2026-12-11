@@ -31,6 +31,22 @@ theorem model_map (f : Hom F G) (N : Model G) (δ : TyEnv n) :
   exact eq_of_heq ((constant_heq _ N δ hr' s hs args).trans
     (constant_heq b (N.reduct f) δ hr s hs args).symm)
 
+theorem model_reduct {l' : Layout n} (c : Binding G l') (f : Hom F G)
+    (types : l.types = l'.types) (slots : (b.map f).refs <+: c.refs)
+    (inc : l.sign ≤ l'.sign) (M : Model F) (N : Model G) (δ : TyEnv n)
+    (ok : ∀ r ∈ b.refs, (r.map f).eval N δ = r.eval M δ) :
+    Institution.Metatheory.HOL.Model.reduct inc (c.model N δ) = b.model M δ := by
+  cases l; cases l'; cases types
+  apply congrArg (HOLLight.Model.mk _)
+  funext k s hs args
+  let r := b.refs[k]'(b.bound hs)
+  have hit : b.refs[k]? = some r := List.getElem?_eq_getElem (b.bound hs)
+  have mapped : c.refs[k]? = some (r.map f) :=
+    Institution.Metatheory.HOL.lookup_of_prefix slots (by simp only [Binding.map, List.getElem?_map, hit, Option.map_some])
+  have same := constant_heq c N δ mapped s (Institution.Metatheory.HOL.lookup_of_prefix inc.2 hs) args
+  rw [ok r (List.mem_of_getElem? hit)] at same
+  exact eq_of_heq (same.trans (constant_heq b M δ hit s hs args).symm)
+
 private theorem const_convert {sig : HOLLight.Signature} {N : HOLLight.Model.{0} sig}
     {ρ : HOLLight.TypeValuation} {c : HOLLight.Const} {a a' : HOLLight.Ty}
     {x : HOLLight.Value N ρ a} {y : HOLLight.Value N ρ a'} (e : HOLLight.ConstEval N ρ c a x)

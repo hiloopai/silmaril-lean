@@ -45,6 +45,19 @@ theorem Solution.determines (a : TypeExpr n) (h : s.visible a) (σ : Nat → Ty 
     ∀ i < t.next, s.assign δ ρ i = s.assign δ σ i :=
   Proofs.determines s δ ρ a h σ eq
 
+/-- For every principal solution, visibility is equivalent to determination
+by the whole proposed type under arbitrary solutions and assignments.
+The enclosing type parameters are shared. -/
+theorem Solution.visible_iff (a : TypeExpr n) : s.visible a ↔ t.DeterminedBy extra a :=
+  Proofs.visible_iff s a
+
+/-- At file scope, the collected equations must also have a solution.
+All lexical children, coverage and overload choices are checked separately. -/
+theorem Table.generalize_iff (t : Table w ns 0 rows) (extra : Equations 0) (a : TypeExpr 0) :
+    (t.generalize extra a).isSome ↔ (∃ μ, Inference.Solves μ (extra ++ t.equations)) ∧
+      t.DeterminedBy extra a :=
+  Proofs.generalize_iff t extra a
+
 /-- Local inference accepts only a visible type with no residual variables.
 Every allocated variable then has a unique interpretation for the given rigid parameters. -/
 theorem Solution.determined_of_closed (a : TypeExpr n) (h : s.visible a)
@@ -63,6 +76,15 @@ theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}
     ∃ ρ : Nat → Ty ps.length, decode Fin.elim0 (s.assign Fin.elim0 ρ) a =
       (Inference.Pattern.scheme (a.subst s.subst)).body.subst args :=
   Proofs.specialize s a args
+
+/-- For ordinary and mixed pattern proposals alike, the exported
+scheme admits exactly the interpretations of unifiers of the collected
+equations. This statement does not assert coverage or instance availability. -/
+theorem Table.generalize_instances {t : Table w ns 0 rows} {extra : Equations 0}
+    {u : TypeExpr 0} {sig : Scheme} (ok : t.generalize extra u = some sig) {m : Nat} (a : Ty m) :
+    (∃ args, sig.body.subst args = a) ↔
+      ∃ μ ρ, Inference.Solves μ (extra ++ t.equations) ∧ Inference.Pattern.decode Fin.elim0 ρ (u.subst μ) = a :=
+  Proofs.generalize_instances ok a
 
 /-- Destructuring a local value and matching it in one arm give the
 same constraints, fresh-variable interval and failure behavior. -/
