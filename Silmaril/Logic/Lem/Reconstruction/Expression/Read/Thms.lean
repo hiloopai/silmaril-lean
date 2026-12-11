@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Defs
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Forms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 
 /-! # Reading derivations from original syntax and an existing Core term -/
