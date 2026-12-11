@@ -262,6 +262,37 @@ callbacks are outside the model. PRAGMA changes and full rollback are
 outside the mixed trace. Neither the initial tracking assumption nor name
 normalization is checked by `step`.
 
+## Full rollback and transaction savepoints
+
+The [savepoint API](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Defs.lean)
+also provides `advance` for transactions opened by either BEGIN or
+SAVEPOINT. `step` retains its explicit-BEGIN restriction and delegates
+to `advance`. A SAVEPOINT opened in autocommit is a **transaction
+savepoint**. Even the first SAVEPOINT inside BEGIN is nested.
+
+`Live` specializes `Tracked` to a fixed transaction origin and optional
+outer name. The origin must satisfy the covered FKs with zero counters.
+Current and nested frames may still have pending violations. These
+conditions are proof assumptions. Opening a transaction does not scan
+the database. `Closed` records zero counters, no transaction, no
+deferral override, enabled enforcement and tracking of the final rows.
+
+| [Theorem](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Savepoint/Thms.lean) | Result |
+| --- | --- |
+| `save_live`, `begin_live` | Establish the origin and tracking when starting clean, with enforcement on and zero counters. |
+| `outer_hit`, `nested_hit` | The newest nested match shadows the outer name. Otherwise outer RELEASE uses the commit gate. ROLLBACK TO the outer name restores the origin, clears the nested stack and keeps the transaction and override. |
+| `deferred_iff`, `outer_attempt` | An unshadowed outer release reports `.deferred` exactly when the covered edges are unsatisfied. Under the retry policy this leaves the entire input intact. Success closes with the current rows. |
+| `advance_preserves`, `attempts_preserve` | Generated writes, savepoints and retries preserve either the live transaction with the same origin and mode or a closed state. Attempts after closure are outside the profile. |
+| `full_rollback`, `closed_valid` | Full ROLLBACK from a live state closes with the original rows, even with pending debt. Every such closed state satisfies the covered edges. |
+
+In the pin, [outer RELEASE](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100345-L100371)
+checks [both deferred counters](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L90776-L90784)
+before changing autocommit or popping entries.
+[Full ROLLBACK](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L100444-L100489)
+closes the savepoints and [clears both counters and the override](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L189901-L189904).
+The retry policy retains input for modeled refusals only. Busy, storage
+and I/O failures have no modeled successor or retention guarantee.
+
 ## Reproduce
 
 From the project root on Linux with the pinned Lean toolchain, a C compiler,
@@ -290,12 +321,17 @@ foreign_key_list, compares both edges separately and includes savepoint
 rollback, failed commits and repair. Two nested traces add 44 observations
 per build. They set the override once on an empty transaction, exercise
 duplicate names (A/a), repeated rollback, release through a newer name,
-missing names, immediate rejection, failed commits and repair. Both
-composite suites partition diagnostic rows by declaration and override
+missing names, immediate rejection, failed commits and repair.
+Seven more traces add 115 observations per build. A nested name shadows
+the transaction savepoint. An FK-blocked outer release preserves a
+newer savepoint. The client then repairs and retries, rolls back to
+the outer name, or rolls back fully. A BEGIN trace undoes a cascade.
+All composite suites partition diagnostic rows by declaration and override
 to compare all three modeled counters. SQLite's internal counters are
-unobserved. Additional SQLite-only
-controls cover diagnostics, transaction repair, resets, dirty data, trigger
-timing and recursive cascade rollback. The script is opt-in.
+unobserved. SQLite-only controls show full rollback restoring a
+pre-existing orphan and a page-limited write returning SQLITE_FULL
+and losing the transaction. Other controls cover diagnostics, resets,
+trigger timing and recursive cascade rollback. The script is opt-in.
 
 [Examples](../../Silmaril/Semantics/SQLite/Relational/ForeignKey/Examples.lean)
 include kernel proofs `partial_null_exempt`, `split_witness_rejected`,

@@ -24,8 +24,8 @@ theorem begin_tracked (on : s.enabled = true)
   · cases begun
     exact ⟨on, rfl, initial, _, rfl, rfl, by simp [Saved]⟩
 
-theorem save_tracked (h : Tracked edges force s) (name : String) :
-    Tracked edges force (s.save name) := by
+theorem save_tracked {root : DB → Option String → Prop} (h : Tracked edges force s root)
+    (name : String) : Tracked edges force (s.save name) root := by
   obtain ⟨tx, ht, outer, saved⟩ := h.nested
   simp only [Connection.save, ht]
   refine ⟨h.enabled, h.mode, h.current, _, rfl, outer, ?_⟩
@@ -34,7 +34,7 @@ theorem save_tracked (h : Tracked edges force s) (name : String) :
   · exact h.current
   · exact saved entry mem
 
-private theorem retained {entries : List (String × Frame DB)}
+theorem retained {entries : List (String × Frame DB)}
     (h : Saved edges entries) (name : String) :
     Saved edges (entries.dropWhile (fun entry => entry.1 != name)) :=
   fun x hx => h x (List.dropWhile_subset _ hx)
@@ -63,12 +63,12 @@ theorem release_tracked (h : Tracked edges force s) (name : String)
     rw [found] at saved
     exact ⟨h.enabled, h.mode, h.current, _, rfl, outer, fun x hx => saved x (.tail _ hx)⟩
 
-theorem commit_iff (h : Tracked edges force s) :
+theorem commit_iff {root : DB → Option String → Prop} (h : Tracked edges force s root) :
     s.commit.isSome = true ↔ Valid edges s.current.db := by
   obtain ⟨tx, ht, _⟩ := h.nested
   simp [Connection.commit, ht, h.current.2, ← total_zero_iff]
 
-private theorem absent {xs : List (String × Frame DB)} (name : String) :
+theorem absent {xs : List (String × Frame DB)} (name : String) :
     xs.dropWhile (fun x => x.1 != name) = [] ↔ ∀ x ∈ xs, x.1 ≠ name := by
   induction xs with
   | nil => simp
@@ -105,11 +105,13 @@ theorem outsideProfile_iff (e : Engine DB Op) (cmd : Command Op) :
   unfold step
   split
   · rename_i h
+    obtain ⟨on, tx, ht, outer⟩ := guard.mp h
+    simp [advance, on, ht, outer]
     cases cmd with
-    | write op => cases w : e.write s op <;> simp [w, h, Except.mapError]
-    | save n => simp [h]
-    | rollbackTo n => cases w : s.rollbackTo n <;> simp [w, h]
-    | release n => cases w : s.release n <;> simp [w, h]
+    | write op => cases w : e.write s op <;> simp [w, Except.mapError]
+    | save n => simp
+    | rollbackTo n => cases w : s.rollbackTo n <;> simp [w]
+    | release n => cases w : s.release n <;> simp [w]
   · simp_all
 
 theorem missing_iff (e : Engine DB Op) (name : String) (tx : Transaction DB)
@@ -118,10 +120,11 @@ theorem missing_iff (e : Engine DB Op) (name : String) (tx : Transaction DB)
     (step e s (.release name) = .error (.missing name) ↔ ∀ x ∈ tx.nested, x.1 ≠ name) := by
   rw [← absent]
   cases found : tx.nested.dropWhile (fun entry => entry.1 != name) <;>
-    simp [step, on, ht, outer, Connection.rollbackTo, Connection.release, found]
+    simp [step, advance, on, ht, outer, Connection.rollbackTo, Connection.release, found]
 
-theorem write_tracked (e : Engine DB Op) (h : Tracked e.edges force s)
-    (op : Op) (ok : e.write s op = .ok t) : Tracked e.edges force t := by
+theorem write_tracked {root : DB → Option String → Prop} (e : Engine DB Op)
+    (h : Tracked e.edges force s root) (op : Op) (ok : e.write s op = .ok t) :
+    Tracked e.edges force t root := by
   obtain ⟨x, _, gate⟩ := (e.write_iff s t op).mp ok
   have current := statement_tracks e.edges h.enabled h.current gate
   obtain ⟨tx, ht, outer, frames⟩ := h.nested
@@ -132,7 +135,7 @@ theorem write_tracked (e : Engine DB Op) (h : Tracked e.edges force s)
 theorem step_tracked (e : Engine DB Op) (h : Tracked e.edges force s)
     (cmd : Command Op) (ok : step e s cmd = .ok t) : Tracked e.edges force t := by
   obtain ⟨tx, ht, outer, _⟩ := h.nested
-  simp [step, h.enabled, ht, outer] at ok
+  simp [step, advance, h.enabled, ht, outer] at ok
   cases cmd with
   | write op =>
     cases w : e.write s op <;> simp [w, Except.mapError] at ok

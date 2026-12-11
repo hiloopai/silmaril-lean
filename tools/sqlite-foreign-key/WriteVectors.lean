@@ -17,23 +17,26 @@ open Lean (Json toJson)
 
 inductive Command (Op : Type) where
   | put (op : Op)
-  | beginTx | commit
+  | beginTx | commit | rollback
+  | openSave (name : String)
   | nested (cmd : Savepoint.Command Op)
   | force (on : Bool)
 
 def step {D O : Type} (e : Engine D O) (s : Connection D) :
     Command O → Except Savepoint.Failure (Connection D)
   | .put op =>
-    if s.tx.isSome then Savepoint.step e s (.write op)
+    if s.tx.isSome then Savepoint.advance e s (.write op)
     else (e.write s op).mapError .write
-  | .nested cmd => Savepoint.step e s cmd
+  | .nested cmd => Savepoint.advance e s cmd
   | .beginTx => s.beginTx.elim (.error .outsideProfile) .ok
-  | .commit => s.commit.elim (.error (.write .foreignKey)) .ok
+  | .openSave name => if s.tx.isNone then .ok (s.save name) else .error .outsideProfile
+  | .commit => if s.tx.isSome then s.commit.elim (.error .deferred) .ok else .error .outsideProfile
+  | .rollback => s.rollback.elim (.error .outsideProfile) .ok
   | .force on => .ok (s.deferForeignKeys on)
 
 def status {D : Type} : Except Savepoint.Failure (Connection D) → String
   | .ok _ => "ok"
-  | .error (.write .foreignKey) => "fk"
+  | .error .deferred | .error (.write .foreignKey) => "fk"
   | .error (.write .restricted) => "restrict"
   | .error (.write .localConstraint) => "local"
   | .error (.write .unsupported) => "unsupported"
@@ -155,10 +158,31 @@ def nested (force : Bool) : List Json :=
     .nested (.save "b"), .nested (.release "a"), .nested (.rollbackTo "b"),
     .nested (.rollbackTo "a"), .put (.insertParent 2 (k 2 1)), .commit])
 
+/-- RELEASE first hits a shadowing nested name. Both attempts at the
+transaction savepoint then fail. The newer snapshot b must survive. -/
+def outer : List (List Json) := do
+  let force ← [false, true]
+  let ending ← ([
+    [.put (.insertParent 2 (k 2 1)), .nested (.release "root")],
+    [.nested (.rollbackTo "root"), .nested (.release "b"), .nested (.release "root")],
+    [.rollback]] : List (List (Command Composite.Op)))
+  return trace { passive := { deferred := true } } ([
+    .put (.insertParent 1 (k 1 2)), .openSave "root", .force force,
+    .put (.insertChild 1 (k 2 1)), .nested (.save "root"), .put (.insertChild 2 (k 1 2)),
+    .nested (.release "root"), .nested (.save "b"), .put (.insertParent 2 (k 8 9)),
+    .nested (.release "root"), .nested (.rollbackTo "b"), .nested (.release "root")] ++ ending ++
+    [.beginTx, .nested (.rollbackTo "b"), .nested (.release "root"), .commit])
+
+def rollbackCascade : List Json :=
+  trace { active := { onUpdate := .cascade }, passive := { deferred := true } } [
+    .put (.insertParent 1 (k 1 1)), .put (.insertChild 1 (k 1 1)), .beginTx,
+    .nested (.save "a"), .put (.changeParent 1 (some (k 1 2))), .commit, .rollback]
+
 end TwoKeys
 
 #eval IO.println (Json.mkObj [
   ("generated", toJson (actionTraces ++ [repairTrace])),
   ("composite", toJson (TwoKeys.actions ++
     [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent])),
-  ("nested", toJson [TwoKeys.nested false, TwoKeys.nested true])]).compress
+  ("nested", toJson [TwoKeys.nested false, TwoKeys.nested true]),
+  ("outer", toJson (TwoKeys.outer ++ [TwoKeys.rollbackCascade]))]).compress
