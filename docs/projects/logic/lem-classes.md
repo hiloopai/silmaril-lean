@@ -453,8 +453,13 @@ Run `python3 -B tests/lem/library/strings/verify.py "$LEM" standard`
 with the pinned checkout. The mathematical probe links the intact
 `Show_extra` using selected import declarations. In
 `stringFromRelation` the formatter takes a pair of elements of the
-same type and the input is a set of such pairs. Its constraints are
-`SetType` and `Eq` on the element type, in that order.
+same type and the input is a set of such pairs. The compiler's
+`-print_env` lists `Eq` followed by `SetType` on that element type.
+Lem [enumerates an ordered set of residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1898).
+The nested predicate fallback orders requirements by module path,
+class name and inferred parameter index. `orderedRequirements_perm`
+ensures it preserves every requirement. Declared signatures retain
+their written order. Other inference routes keep their existing order.
 
 The same binding rules cover the unrestricted
 [`let lem_transform cardinal = Set.size`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L131-L138).

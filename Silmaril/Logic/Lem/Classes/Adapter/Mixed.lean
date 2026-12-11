@@ -170,6 +170,22 @@ def inferGroups {F : Fragment} (B : Backend F) (widths : List Nat)
   let ty ← regroup widths sig.body
   return ⟨⟨sig.arity, ty⟩, needs.eraseDups⟩
 
+/-- Lem enumerates residual constraints by module path, class name
+and parameter. Parameters here use their inferred indices. -/
+def requirementOrder {n} (x y : Requirement n) : Bool :=
+  match compare x.cls.path.dropLast y.cls.path.dropLast with
+  | .lt => true
+  | .gt => false
+  | .eq => match compare x.cls.path.getLast? y.cls.path.getLast? with
+    | .lt => true
+    | .gt => false
+    | .eq => x.param.val ≤ y.param.val
+
+def orderedRequirements {n} (xs : List (Requirement n)) := xs.mergeSort requirementOrder
+
+theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
+    (orderedRequirements xs).Perm xs := List.mergeSort_perm ..
+
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified := do
@@ -190,7 +206,8 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
     let expr ← Elaboration.proposalTree v ns (Symbol.map lift) atom
       (fun _ => some (.plain (.inr ([], none)))) fuel [] input
-    inferGroups (B.map lift) widths expr
+    let q ← inferGroups (B.map lift) widths expr
+    return {q with needs := orderedRequirements q.needs}
 
 def propose (w : World) (ctx : Context) (ns : Namespace) (fuel : Nat) (rhs : Surface.Expr) :
     Option Qualified :=

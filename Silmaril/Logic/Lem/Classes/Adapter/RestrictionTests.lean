@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Init.Data.List.Sort.Basic
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Unsigned constrained bodies with nested quantifiers -/
@@ -53,6 +54,34 @@ private def invalid := [
     (observed t (choose.replace "forall" "exists") client).toOption == some (true, [false, true, true]) &&
     !(observed t choose (client.replace "[[true]]" "[[[true]]]")).isOk &&
     invalid.all fun bad => !(observed t bad client).isOk
+
+-- Both dictionaries have the same Core type. Exchanging them reverses
+-- the two outcomes. The unsigned and signed definitions use opposite
+-- orders, even though they have identical source bodies.
+private def two := "
+class (Z 'a) val pos : 'a -> bool end
+instance (Z bool) let pos x = x end
+class (A 'a) val neg : 'a -> bool end
+instance (A bool) let neg x = if x then false else true end
+"
+
+private def ordered (t : Surface.Target) (spec : String) :=
+  let body := "open import Two " ++ spec ++ "
+    let test xs = if (forall (x MEM xs). pos x) then (exists (x MEM xs). neg x) else true"
+  let use := "open import Test Two assert yes : test [true] assert no : test [false]"
+  (Standard.linkSources t [("two.lem", two), ("test.lem", body), ("use.lem", use)]).map fun d =>
+    let b := d.development
+    let notes := d.prepared.classes.readNotes (w := b.world) b.files.extension.rules_eq
+    let info := inventory notes (publicNames b.exports)
+    let q := info.context.qualified.lookup ["Test", "test"]
+    (q.map (fun t => t.needs.map (·.cls.path)), b.claims.map Claim.run)
+
+private def signed := "val test : forall 'a. Z 'a, A 'a => list 'a -> bool"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  let keys := [["Two", "A"], ["Two", "Z"]]
+  (ordered t "").toOption == some (some keys, [false, true]) &&
+    (ordered t signed).toOption == some (some keys.reverse, [false, true])
 
 -- Planning this fallback never reserves a quantifier at the root.
 example (ns : Namespace) (s : Surface.Span) (all : Bool) (bs : List (Surface.Binder Surface.Expr))
