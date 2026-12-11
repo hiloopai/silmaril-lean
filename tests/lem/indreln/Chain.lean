@@ -1,10 +1,10 @@
 module
 
 import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
-import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Thms
 import Silmaril.Logic.Lem.Standard.Thms
 import tests.lem.standard.Logical
-meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 meta import Silmaril.Logic.Lem.Standard.Thms
 meta import tests.lem.standard.Logical
@@ -100,6 +100,26 @@ private def propose {f : Surface.File} (c : Chain.Run f)
     return {r with binders := (r.binders.zip as).map fun ((x, _),ty) => (x, some ty)}
   return {f with decls := c.before ++ [⟨c.declaration.span, .relations .all c.relations cs⟩]}
 
+-- Probe only the installation reader on the issued jobs. The other
+-- declarations and ordinary expressions need their own Whole contracts.
+private def matchedCode {P A policy w js v} (R : @Reconstruction.Whole.Reader P A policy)
+    (c : Code w js v) (hr : w.rules = policy) : List (Nat × Nat) :=
+  match c with
+  | .done _ => []
+  | .defn _ _ _ _ tail | .claim _ tail => matchedCode R tail hr
+  | .install (d := d) i _ tail =>
+    let later := matchedCode R tail (i.extension.rules_eq.trans hr)
+    if (R.install hr i).isSome then (d.span.start.line, (Reconstruction.Whole.operands d.val).length) :: later
+    else later
+
+private def matchedFiles {P A policy t reg w fs out v} (R : @Reconstruction.Whole.Reader P A policy)
+    (c : Files t reg w fs out v) (hr : w.rules = policy) : List (Nat × Nat) :=
+  match c with
+  | .nil .. => []
+  | .cons a tail =>
+    (if a.name == "Caml_typedef" then matchedCode R a.code hr else []) ++
+      matchedFiles R tail (a.code.extension.rules_eq.trans hr)
+
 private def complete (t : Surface.Target) (f hints table : Surface.File) (rest clients : List Surface.File) : Check Unit :=
   let start := f.decls.findIdx (·.span.start.line == 1476)
   let anns := hints.decls.filterMap fun d => match d.val with
@@ -119,6 +139,16 @@ private def complete (t : Surface.Target) (f hints table : Surface.File) (rest c
       if on : selected t .all ∧ moduleName f = some "Caml_typedef" ∧
           Mapped.hasNested c.relations c.clauses then
         have _ := Mapped.interval c (owns p) dev (.head _) on.2.1 on.1 on.2.2
+        have _ := Mapped.Coverage.operands_eq c
+        have _ := Mapped.Coverage.source_nested (owns p) dev (c.source (.head _) on.2.1) on.1 on.2.2
+        let reader := Mapped.Coverage.reader (owns p) (Chain.layer c.groups)
+        unless matchedFiles reader dev.files rfl == [(1476,724), (2898,36), (2990,48)] do
+          reject default "different mapped installation positions or operand counts"
+        let combined := Mapped.Coverage.combined (owns p) (Chain.layer c.groups)
+        let positions := (c.declaration :: c.after).map fun x =>
+          (x.span.start.line, (Reconstruction.Whole.operands x.val).length)
+        unless matchedFiles combined dev.files rfl == positions && (positions.map Prod.snd).sum == 1306 do
+          reject default "missing relation operands in combined coverage"
         let mut nested := []
         for item in c.file.decls.attach do
           if item.val.span.start.line ≥ 2898 then
@@ -129,7 +159,7 @@ private def complete (t : Surface.Target) (f hints table : Surface.File) (rest c
                 ⟨c.file, .head _, _, on.2.1, hd ▸ occurs item.property⟩
               have _ := Mapped.source_relations (owns p) dev src on.1
               if hit : Mapped.hasNested [rel] rules then
-                have _ := Mapped.source_nested (owns p) dev src on.1 hit
+                have _ := Mapped.Coverage.source_nested (owns p) dev src on.1 hit
                 nested := nested ++ [rel.name.val]
             | _ => reject item.val.span "expected a reduction group"
         unless nested == ["JM_matchP", "JM_match"] && c.after.length == 15 &&

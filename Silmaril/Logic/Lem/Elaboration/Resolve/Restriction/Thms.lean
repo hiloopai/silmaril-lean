@@ -54,7 +54,14 @@ homogeneous list proposal, including for an empty display. -/
 theorem PairImage.display_iff (Γ : Ctx n d) (op : PairImage.Ops F) (xs : Inference.Expr F d) (out : Ty n) :
     (∃ l, Inference.forget l = .app (.global op.ofList) xs ∧ HasType F Γ l out) ↔
       ∃ a, out = Sugar.Sets.ty a ∧ ∃ l, Inference.forget l = xs ∧ HasType F Γ l (.list a) :=
-  Proofs.display_iff Γ op xs out
+  Proofs.display_iff Γ op.ofList xs out
+
+/-- An unrestricted name permits any input type. IN and MEM require
+a source set and list respectively with exactly that element type. -/
+theorem PairImage.input_iff (op : PairImage.Ops F) (child : PairImage.Child F) (ls : List String)
+    (Γ : Ctx n ls.length) (a : Ty n) (r : PairImage.Input) :
+    PairImage.Reconstructs Γ (r.tree op child ls) (Sugar.Sets.ty a) ↔ r.Admits child ls Γ a :=
+  Proofs.input_iff op child ls Γ a r
 
 /-- All and only typed domain, predicate and projection reconstructions
 in the successive lexical scopes of the generators. -/
@@ -65,7 +72,7 @@ theorem PairImage.tree_iff (op : PairImage.Ops F) (child : PairImage.Child F) (p
   Proofs.sequence op child pred elem ls Γ gs out
 
 /-- Applications of the anonymous inference symbols impose exactly the
-set and Boolean types required by the source, for successive names and pairs. -/
+input, guard and projection types after closing the implicit names in scope. -/
 theorem PairImage.proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
     (atom : Surface.Expr → Option (Entry w.frag))
     (predicate : (k : Restriction) → Option (F.Const k.scheme)) (op : Option (PairImage.Ops F))
@@ -73,7 +80,7 @@ theorem PairImage.proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.fra
     (bs : List (Surface.Binder Surface.Expr)) (pred elem : Surface.Expr) (out : Ty n) :
     PairImage.Reconstructs Γ (proposalTree w ns symbols atom predicate (fuel+1) ls
         ⟨span, .comprehension false elem bs pred⟩ op) out ↔
-    op.isSome ∧ ∃ gs, PairImage.read ns bs = some gs ∧
+    op.isSome ∧ ∃ gs, PairImage.read ns (Sugar.Source.setBinders ns ls elem bs) = some gs ∧
       PairImage.Typing (fun names src => proposalTree w ns symbols atom predicate fuel names src op)
         pred elem ls Γ gs out :=
   Proofs.imageSource symbols atom predicate op fuel ls Γ span bs pred elem out

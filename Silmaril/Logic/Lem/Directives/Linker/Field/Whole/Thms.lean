@@ -15,6 +15,26 @@ open Reconstruction.Whole (Covered covered_iff)
 variable {t : Surface.Target} {P : Datatype.Adapter.Prepared} {w v : World} {s : Scope}
     {d : Surface.Decl} {p : Publication} {A : Assignment} {text : String} {n : Nat} {a : Ty n}
 
+section Installation
+variable {r : Rules} (inc : Component (rules P t) r P.types) (data : Component (P.rules t) r P.types)
+    (hr : w.rules = some r) (hd : w.types = P.types)
+    (go : (ps : List String) → RecurKeys w s.visible ps) {i : CheckedInstallation w s d p}
+
+/-- The field hook returns the same world and the identity on all its
+symbols. Lexical effects are applied separately by scope publication. -/
+theorem install_identity (ok : install inc data hr hd p go d = some (.ok i)) :
+    (⟨i.world, i.extension⟩ : Σ v, Extension w v) = ⟨w, .id w⟩ :=
+  Proofs.identity inc data hr hd go ok
+
+/-- Any assignment agrees across this field installation, including
+missing entries and backend names on other targets. -/
+theorem assignment_install (ok : install inc data hr hd p go d = some (.ok i))
+    (table : Assignment) (dst : Surface.Target) (text : String) (n : Nat) :
+    table i.world dst text n = (table w dst text n).map (Ref.map i.extension.hom) :=
+  Proofs.assignment inc data hr hd go ok table dst text n
+
+end Installation
+
 /-- Missing assignments and assignments at the wrong type both fail. -/
 theorem assign_iff : (assign? A w t text a).isSome ↔ Nonempty (Assigned A w t text a) :=
   Proofs.available
