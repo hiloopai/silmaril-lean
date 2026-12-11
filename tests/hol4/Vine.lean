@@ -47,7 +47,8 @@ private theorem origin {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k
     records specialized after (pins B hv hk).library (published B hv hk).intro.target = some ground := by lem_rfl
 
 run_elab do
-  for n in [``origin, ``interpretable, ``judgments, ``specialized_equation, ``kernel, ``rejects] do
+  for n in [``origin, ``interpretable, ``judgments, ``specialized_equation, ``kernel, ``rejects,
+      ``constructor_keys, ``bud_eq, ``reader_back, ``fallen_eq, ``hit_valid, ``miss_invalid] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {n}"
