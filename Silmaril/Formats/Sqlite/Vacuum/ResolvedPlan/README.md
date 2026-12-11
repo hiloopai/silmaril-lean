@@ -27,6 +27,15 @@ records the requested mode and size in its type. Its transition checks
 the effective size, including that adjustment. Neither call interprets
 pending pragmas or accounts for separate transactions that change them.
 
+Take the preimage after any preceding pragma transaction. In the pinned
+DELETE fixtures, setting FULL or INCREMENTAL on an already mapped file
+increments the change counter even when the mode stays the same.
+VACUUM increments it again. All nine mode pairs replay from the
+post-assignment snapshot. The four mapped-to-mapped pairs fail the
+single-increment check on the earlier image. The test copies the file
+between statements in a private scratch directory under exclusive
+control. This is unsafe as a general live snapshot technique.
+
 [Theorems](Thms.lean) recover the canonical full verdict and predicate
 on each side, equality of interpretation for every SQL string and
 refusal when the supplied index catalog records do not match the

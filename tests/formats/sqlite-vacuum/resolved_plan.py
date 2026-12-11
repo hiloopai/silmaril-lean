@@ -12,6 +12,36 @@ def sql(db, *args):
     return subprocess.check_output([shell, "-batch", "-bail", "-init", "/dev/null", db, *args])
 
 
+def pragma_preimages(folder):
+    def counter(path):
+        return int.from_bytes(path.read_bytes()[24:28], "big")
+
+    for i in range(3):
+        src = folder / f"mode-{i}"
+        sql(src, f"""pragma journal_mode=delete; pragma page_size=512; pragma auto_vacuum={i};
+            CREATE TABLE "t"("id" INTEGER PRIMARY KEY, "v" INT) STRICT;
+            CREATE INDEX "tv" ON "t"("v");
+            insert into t values(-8,NULL),(7,99);""")
+        assert int(sql(src, "pragma auto_vacuum")) == i
+        assert sql(src, "pragma integrity_check") == b"ok\n"
+        for j in range(3):
+            dst = folder / f"mode-{i}-{j}"
+            start = folder / f"mode-{i}-{j}-start"
+            dst.write_bytes(src.read_bytes())
+            # One connection so pending settings survive. Only this shell
+            # has access to the scratch file. Bind after the shell exits.
+            sql(dst, f"""pragma auto_vacuum={j};
+                select writefile(file || '-start',readfile(file))
+                  from pragma_database_list where name='main';
+                vacuum;""")
+            assert counter(start) == counter(src) + int(i != 0 and j != 0), (i, j)
+            assert counter(dst) == counter(start) + 1, (i, j)
+            assert int(sql(start, "pragma auto_vacuum")) == (j if i and j else i)
+            assert int(sql(dst, "pragma auto_vacuum")) == j
+            for path in (start, dst):
+                assert sql(path, "pragma integrity_check") == b"ok\n"
+
+
 assert sql(":memory:", "select sqlite_source_id()").strip().endswith(
     b"555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76")
 terms = ', '.join(['"v"'] * 14)
@@ -72,6 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ref = folder / (name + "-target")
         ref.write_bytes((folder / name).read_bytes())
         sql(ref, f"pragma page_size={size}; pragma auto_vacuum={mode}; vacuum")
+    pragma_preimages(folder)
     inputs = {p: p.read_bytes() for p in folder.iterdir()}
     subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
                     "--run", Path(__file__).with_name("ResolvedPlan.lean"), shell, tmp], check=True)
@@ -114,3 +145,4 @@ with tempfile.TemporaryDirectory() as tmp:
         assert sql(src, reads) == sql(out, reads) == sql(ref, reads)
         assert sql(out, "pragma schema_version") == sql(ref, "pragma schema_version")
     print("three independently bound native and stock size/mode transitions passed")
+    print("nine post-pragma preimages passed, four earlier preimages refused")

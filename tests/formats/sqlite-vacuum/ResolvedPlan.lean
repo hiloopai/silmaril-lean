@@ -70,6 +70,30 @@ private def resize (shell : String) (dir : System.FilePath) (name : String)
   let _ ← IO.ofExcept ((replayMode before ⟨← IO.FS.readBinFile ref⟩ (← metadata shell ref)
     mode (some size)).mapError reprStr)
 
+/-- The pragma can commit before VACUUM starts, even on reassignment.
+Resolve all three closed snapshots separately. -/
+private def pragmaPreimages (shell : String) (dir : System.FilePath) : IO Unit := do
+  let modes : List Vacuum.WholePlan.Mode := [.off, .full, .incremental]
+  for i in List.range 3 do
+    let src := dir / s!"mode-{i}"
+    let early ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile src⟩ (← metadata shell src)).mapError reprStr)
+    for (mode, j) in modes.zipIdx do
+      let start := dir / s!"mode-{i}-{j}-start"
+      let dst := dir / s!"mode-{i}-{j}"
+      let prior ← metadata shell start
+      let v ← IO.ofExcept ((verify ⟨← IO.FS.readBinFile start⟩ prior).mapError reprStr)
+      let out : Bytes := ⟨← IO.FS.readBinFile dst⟩
+      let fresh ← metadata shell dst
+      let _ ← IO.ofExcept ((replayMode v out fresh mode).mapError reprStr)
+      if (i == 0) != (j == 0) then
+        let .error (.binding (.observation "tv")) := replayMode v out prior mode
+          | throw (IO.userError s!"expected relocated index on {i} → {j}")
+      if i != 0 && j != 0 then
+        let .error (.vacuum .transition) := replayMode early out fresh mode
+          | throw (IO.userError s!"expected pre-pragma refusal on {i} → {j}")
+      else
+        let _ ← IO.ofExcept ((replayMode early out fresh mode).mapError reprStr)
+
 public def main (args : List String) : IO Unit := do
   let [shell, folder] := args | throw (IO.userError "expected pinned shell and scratch directory")
   let dir := System.FilePath.mk folder
@@ -122,3 +146,4 @@ public def main (args : List String) : IO Unit := do
   resize shell dir "stock" .off 65536
   resize shell dir "wide" .incremental 512
   resize shell dir "reserve" .full 512
+  pragmaPreimages shell dir
