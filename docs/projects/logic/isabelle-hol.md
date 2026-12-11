@@ -278,8 +278,29 @@ The native proof has one local premise and no global premises.
 
 For external replay, generate Bool and Basic_classes in separate Lem
 invocations with auxiliary levels `all` and `auto` respectively.
-At `all` the generated Basic_classes inequality lemma contains a malformed
-chain of equalities. Isabelle2026 checked the generated client definitions
+With Lem's `-auxiliary_level all`, Isabelle2026 rejects two additional
+statements before proof checking. In `Lem_basic_classesAuxiliary.thy`
+the inner syntax error is at `≠ y` (line 63). In
+`Lem_maybeAuxiliary.thy` it is at `¬ (mb = None)` (line 127).
+Neither original statement has a theorem object. In a separate theory
+importing the generated definitions these parenthesized statements
+have oracle-free proofs.
+
+```isabelle
+lemma unsafe_structural_inequality_def_lemma:
+  "\<forall>y x. (\<not> (x = y)) = (x \<noteq> y)"
+  by auto
+
+lemma isJust_def_lemma:
+  "\<forall>mb. (case mb of Some _ => True | None => False) = (\<not> (mb = None))"
+  by (simp split: option.splits)
+```
+
+The printed `by auto` on the parenthesized second statement leaves the
+obligation to exhibit `y` with `mb = Some y` when the case returns true.
+The split resolves it. These proofs concern the two new propositions.
+
+Isabelle2026 checked the generated client definitions
 and the two product assertions. On that release the generated
 `by ((auto; fail) | normalization)` uses the
 `normalization_by_evaluation` oracle for both product assertions and
@@ -625,6 +646,102 @@ or establish that every emitted assertion matches its source.
 [order-native]: ../../../Silmaril/Logic/Lem/ToIsabelle/Basic/Order.lean
 [order-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L123
 [represented]: ../../../Silmaril/Logic/Lem/ToIsabelle/Comparison.lean
+
+### Simultaneous regular datatypes
+
+The [regular group bridge][regular] uses the [Standard allocation](lem-datatypes.md).
+All members share a parameter and width profile. Recursive positions may
+nest under products and lists. Other fields, including previously imported
+nominal types, are external leaves.
+
+```lean
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Regular.Linked
+
+open Silmaril.Logic.Lem ToIsabelle Variant.Regular
+
+def groupModel {H : Datatype.Header} {G : Datatype.Group H} {D : Core.TypeModel}
+    (h : G.Realizes D) : Target G.fragment :=
+  ⟨D, table h (nativeLeaves D)⟩
+
+#check cases_curried
+#check requested
+#check operation
+#check linked_iff
+```
+
+The [carrier][regular-defs] is the shared finite, sorted tree at the chosen
+leaf types. `out` is a bijection to a constructor tag and its ordered
+arguments. It exposes ordinary products and lists between recursive
+occurrences. `ctor` inverts it. `cases` applies the selected branch to
+those arguments. The [transport laws][regular-laws] give the following
+ways to use the model.
+
+- `coordinates` uses the checked group realization and leaf bijections
+  at **one** pointed assignment and width vector. Relabeling preserves
+  identity and composition. `make` and `split` commute with these
+  coordinates. Different specializations can use different carriers.
+- `cases_curried` applies each branch at its declared arity.
+  `cases_hit` relates a successful pattern test and selector to this case.
+  `elim_iff` characterizes any other candidate eliminator by its behavior
+  on the injections. `fold` transports a simultaneous structural fold,
+  visiting recursive positions even inside a list of products.
+- The [table][regular-table] defines all seven Core operations from this
+  decomposition. On a tag mismatch the total selector uses Core's chosen
+  points. A proof about an independent HOL selector needs agreement only
+  on the matching tag if the selector is guarded.
+- `Variant.exports?` covers top-level variants and simultaneous groups.
+  For nested modules, pass the lexical `Declared` witness, ordered names
+  and `UniqueAt` to `Variant.Exported.ofDeclared`. `requested` handles
+  published curried constructors at the full substitution, `sized` the
+  numeric families, and `operation` anonymous pattern primitives.
+- `reduct` identifies the group's table inside the final linked model.
+  `judgment_iff` preserves and reflects every well-formed Pure judgment
+  along that inclusion. `linked_iff` does the same for translated Core
+  sentences. The proof uses no per-constructor semantics hypothesis.
+
+[Run the comparison][regular-test] from the repository root with a built
+[pinned Lem](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+and [Isabelle2026](https://isabelle.in.tum.de/repos/isabelle/rev/096842708b28) on the path.
+
+```sh
+sh tests/lem/isabelle_variant/replay.sh /path/to/lem
+```
+
+The test links the complete Bool and Basic_classes files before [Grove][grove].
+`Fork` takes one product containing a tree and a list of branches.
+`Link` takes an ordering and a tree as two arguments. The [client][grove-client]
+uses both and instantiates `request` again at the tree type.
+[Lean][grove-check] compares all three linked bodies. On success it
+identifies the entire native request, including `GT`, and proves
+`pick d (request x) = x` and `pick (request d) (twice x) = request x`
+in the Isabelle room for every assignment. Changing the tag, reversing
+the list pattern or splitting the product into two fields still links
+but fails the comparison.
+
+[Isabelle][grove-inspect] independently checks the unmodified generated
+theories, compares the two definition equations and two client laws with
+the expected typed propositions, and inspects all 21 theorem objects.
+The replay checks a digest of their qualified names and complete terms
+and requires empty transitive oracle lists, no premises, hidden hypotheses,
+extra sort hypotheses or pending unification pairs.
+
+The Lean proof establishes satisfaction in the linked interpretation.
+Checker success on the full files is observed by running the test.
+Neither the Isabelle datatype package nor the Lem printer is verified here.
+A different prover model still needs compatible slot values and carrier
+conversions. The bridge covers regular groups. Standard's indexed groups
+with varying parameter profiles and printer support for numeric parameters
+are separate questions.
+
+[regular]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Linked.lean
+[regular-defs]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Defs.lean
+[regular-laws]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Thms.lean
+[regular-table]: ../../../Silmaril/Logic/Lem/ToIsabelle/Variant/Regular/Model.lean
+[regular-test]: ../../../tests/lem/isabelle_variant/replay.sh
+[grove]: ../../../tests/lem/isabelle_variant/grove.lem
+[grove-client]: ../../../tests/lem/isabelle_variant/client.lem
+[grove-check]: ../../../tests/lem/isabelle_variant/Check.lean
+[grove-inspect]: ../../../tests/lem/isabelle_variant/Inspect.thy
 
 ### Unique description
 
