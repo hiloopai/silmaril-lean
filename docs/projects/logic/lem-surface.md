@@ -27,7 +27,9 @@ in the name value.
 
 The optional [file theorem header](../../../Silmaril/Logic/Lem/Surface/Parser/Source/Thms.lean)
 characterizes success and rejection for the [whole grammar](#mixed-files-and-whole-source-equivalence).
-It covers every declaration constructor at every module depth.
+It covers every declaration constructor at every module depth. The
+[numbered certificate](#c1-status-of-numbered-file-derivations) connects
+that parser to the source productions and checks all fields of its tree.
 
 ## Reference
 
@@ -101,7 +103,7 @@ no production here.
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.Logic.Lem.Surface.Thms +Silmaril.Logic.Lem.Surface.Tests \
-  +Silmaril.Logic.Lem.Surface.Parser.Precedence.Thms +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms \
+  +Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests +Silmaril.Logic.Lem.Surface.Parser.Literals.Thms \
   +Silmaril.Proofs.Logic.Lem.Surface.Parser.Examples"
 python3 tests/lem/check.py
 ```
@@ -931,6 +933,87 @@ tables and stopping rules. The [infix correspondence](#comparing-the-grammar-to-
 covers both families of precedence productions. Formal equivalence with the
 OCaml lexer, parser conflict decisions and UTF-8 validator remains open.
 The differential suite measures agreement on the inputs above.
+
+## C1 status of numbered file derivations
+
+Use [Certificate.Defs][certificate] to check a proposed derivation against a
+`Surface.File`. Use [Certificate.Thms][cert-thms] for the proofs. The existing
+parser and linker do not require a witness.
+
+```lean
+module
+import Silmaril.Logic.Lem.Surface.Parser.Certificate.Thms
+meta import Silmaril.Logic.Lem.Surface.Parser.Certificate.Defs
+
+open Silmaril.Logic.Lem.Surface Parser.Certificate
+
+#guard ((decode [0,0,1,232,351,355,322,371,375,0,376]).bind
+  (parse "t.lem" "type t")).isSome
+
+example {w f} (h : check w f = true) : ∃ ts : Array Lexer.Token,
+    Lexer.ScanSyntax {file := f.filename} .adjacent f.source.toList (.ok ts.toList) ∧
+    Builds grammar ts ["file"] 0 [.decls f.decls] ts.size ∧
+    Generates grammar ts ["file"] 0 ts.size := by
+  obtain ⟨ts, lex, tree⟩ := check_exists_iff.mp ⟨w, h⟩
+  exact ⟨ts, lex, tree, tree.generates⟩
+```
+
+The decoder takes postorder shifts (0) and numbered reductions (1–376).
+It builds a forest recording only shifts, production numbers and child
+boundaries. Neither the decoder nor the trace producer is a proof premise.
+`replay` follows the forest by structural recursion. It checks the expected
+symbol, consumes the next original token on a shift and interprets each
+reduction on the values of its exact RHS. The [table][cert-table] reuses the
+infix grammar above. It also checks prefix spacing, module capitalization,
+instance constraints, target names and the precedence bound. The final rule
+consumes EOF. The original tree is never printed back into tokens.
+
+| Boundary | Proved | Remaining gap |
+| --- | --- | --- |
+| Text to tokens | `Lexer.tokenize_iff` gives a unique `ScanSyntax` outcome including gaps and locations. [Terminal classification][cert-tags] keeps escaped names, infix symbols and integer bases distinct. | Equivalence with ocamllex, validation of arbitrary byte input and upstream diagnostic locations. |
+| Numbered grammar to tree | `replay_exists_iff` characterizes every `Builds` forest. `Builds.generates` erases actions to leftmost context-free rewriting. `Generates.bounds` rules out consuming past the array. `check_decls_iff` excludes every unequal tree for fixed text, filename and successful witness. | The Lean actions describe the **Surface** tree. The raw OCaml AST also retains trivia, separators and additional locations. Agreement of all OCaml actions with this interpretation is open. |
+| Ordinary parser to numbered grammar | `name_builds`, `path_builds`, `length_builds`, `type_builds` translate the positive grammars at every level. `ty_certificate` needs only parser success. `module_fragment_iff` needs successful lexing and [the module filter][module-defs]. It covers unquantified specs, all type and length forms, aliases, source and backend imports and arbitrary nesting. | Automatic existence for all mixed-file parses, especially expressions, patterns, quantified schemes, type definitions, classes, relations and directives. |
+| Mixed files | `Item.moduleDef`, `file_builds` and `parse_of_items` assemble interval proofs. `parse_exists_iff` characterizes the common located tree of the two grammars on the **same** input array. `parse_unique` allows different witnesses. | The existence result for mixed files requires numbered derivations. It does not prove grammar unambiguity, equality with the LR automaton or that every derivable tree is selected. |
+
+There is no additional replay fuel. The ordinary parser's input-derived
+bounds are accounted for by `parseFileNamed_source_iff`. The
+[regressions][cert-tests] separate grammar derivability from parser selection.
+For `declare hol target_rep function f = let x = true`, an empty reduction
+at rule 286 permits two declarations. The reference shifts `Let_` and
+expects `in`. `Certificate.parse` rejects this input because the ordinary
+parser rejects it. To end the directive before `let`, insert `;;`.
+
+The [replay script][cert-script] extracts ordered LHS/RHS pairs from the
+pinned `ocamlyacc -v` output. Lean checks the entire table by definitional
+equality and transports the tree and erasure theorems to the extracted
+array. The pin, extraction and OCaml execution are external to the proof.
+Executable checks consumed **879,190** shifts and reductions for **858**
+accepted inputs, including all 73 accepted original files. They match every
+field and span of the original **Lean** tree and exercise all 369 reachable
+rules. Rejected inputs have no successful reference trace.
+
+Separately, the script uses [`lem_file`][cert-replay] and kernel conversion
+on five complete pinned originals (`coq_backend_skips`, `let_rec`,
+`classes3`, `indreln2` and `pervasives`) and one nested module example.
+Each proof checks the literal source, scanned tokens, selected AST and
+numbered reconstruction. The remaining executable checks do not generate
+individual kernel proofs. The [axiom audit and mutation tests][cert-tests]
+also exercise incorrect numbers, delimiters, inner method fields, type
+order, aliases, locations, literals and trailing input.
+
+These are syntax guarantees. For example, the name-section string of a
+type is preserved even when it uses an unsupported OCaml Str expression.
+An opaque type still requires an interpretation. [Elaboration
+coverage](lem-coverage.md) tracks these boundaries and the separate
+obligations for tuple grouping and target-dependent meanings.
+
+[certificate]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Defs.lean
+[cert-thms]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Thms.lean
+[cert-table]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Table.lean
+[cert-tags]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Terminals.lean
+[cert-tests]: ../../../Silmaril/Logic/Lem/Surface/Parser/Certificate/Tests.lean
+[cert-script]: ../../../tests/lem/certificates.py
+[cert-replay]: ../../../Silmaril/Logic/Lem/Shallow/Replay.lean
 
 ## Handoff to linking and elaboration
 
