@@ -1,10 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Thms
-public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms
-public import Silmaril.Logic.Lem.Pattern.Source.Binding.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Binding
 
-/-! # Whole class bodies with structured formals and preceding inline expansions -/
+/-! # Whole class bodies with the combined Standard expression rules -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Classes.Reconstruction.Whole
@@ -22,40 +21,29 @@ variable {t : Surface.Target} (p : Standard.Prepared t) {w v : World}
 theorem inline_exposes : Binding.Exposes (Read.Inline.Form w t ns ps) := by
   intro q n qs h; cases h <;> trivial
 
-/-- Use the views, definitions, and method registrations of the
-installation's preceding world, including in nested pattern lets. -/
-def profile : Profile p.rules p.types := fun w hr hd ns ps =>
-  let R := Pattern.Source.resolver p (.refl _) w hr hd ns ps
-  let pat : Expressions w ns ps :=
-    ⟨Pattern.Source.Form R, Pattern.Source.code (w.listsIncludes hr rfl), Pattern.Source.strict,
-      Pattern.Source.binding_exposes R, Pattern.Source.standard_licensed p (.refl _) w hr hd ns ps⟩
-  let inl : Expressions w ns ps :=
-    ⟨Read.Inline.Form w t ns ps, Read.Inline.code, Read.Inline.ready, inline_exposes ns ps,
-      Read.Inline.licensed (Read.Combined.includesInline p) hr⟩
-  (classes p.classes w hr hd ns ps).sum (inl.sum pat)
+/-- All expression jobs and dictionary bodies use the same guarded
+rules, instantiated in the world immediately before installation. -/
+def profile : Profile p.rules p.types := fun w _ _ ns ps =>
+  { forms := Read.Combined.Guarded.Form p w ns ps
+    code := Read.Combined.Guarded.code p w ns ps
+    ready := Read.Combined.Guarded.ready p w ns ps
+    exposes := Read.Combined.Guarded.binding_exposes p w ns ps
+    licensed := Read.Combined.Guarded.licensed p w ns ps }
 
 def proposer (fuel : Nat) : Read.Proposer w (profile p w hr hd ns ps).code (profile p w hr hd ns ps).ready :=
-  let go := synthUsing w (p.hooks.runGroup w hr hd) ns ps fuel
-  let pat := Pattern.Source.standard p (.refl _) w hr hd ns ps p.hooks fuel
-  (propose p.classes hr hd ns ps fuel).sum ((Read.Inline.proposer t go).sum pat)
+  Read.Combined.Guarded.proposer p w ns ps hr hd fuel
 
 def read? (f : Extension w v) (s : Scope) (d : Surface.Decl) (pub : Publication) (fuel := 256) :=
   readWith? p.classes f s d pub hr hd (profile p) (fun ps => (proposer p hr hd s.visible ps fuel).step) fuel
 
 noncomputable def meaning (δ : TyEnv ps.length) :
     Handler (profile p w hr hd ns ps).forms (@Site.Value ps w.types δ) :=
-  letI := w.types
-  Handler.sum (Whole.meaning p.classes hr hd ns w.runtime δ)
-    (Handler.sum (Read.Inline.meaning w.runtime δ)
-      (Pattern.Source.meaning (R := Pattern.Source.resolver p (.refl _) w hr hd ns ps) δ))
+  Read.Combined.Guarded.meaning p w ns ps δ
 
 theorem realizes (δ : TyEnv ps.length) :
     letI := w.types
     Realizes w.runtime δ (profile p w hr hd ns ps).code (profile p w hr hd ns ps).ready (meaning p hr hd ns ps δ) :=
-  letI := w.types
-  Realizes.sum (Whole.realizes p.classes hr hd ns w.runtime δ (w.dataLaw (by simp [hr])))
-    (Realizes.sum (Read.Inline.realizesAt rfl δ)
-      (Pattern.Source.realizes (R := Pattern.Source.resolver p (.refl _) w hr hd ns ps) (w.listsIncludes hr rfl) δ))
+  Read.Combined.Guarded.realizes p w ns ps δ
 
 theorem denotes {f : Extension w v} {s d pub} {x : Header p.classes f s d pub}
     (b : Body (profile p) x) {c : v.frag.Const x.q.lower} (hc : v.lookup x.key = some ⟨x.q.lower, c⟩)
