@@ -63,7 +63,7 @@ private def calls := "
 let before = tag (keep (threeVal : first))
 let after = let x = threeVal in let x = keep twoVal in tag (if true then x else twoVal)
 assert a : before
-assert b : after
+assert b : if after then false else true
 "
 
 private def run (t : Surface.Target) (instances extra : String) : Elaboration.Check (List Bool) :=
@@ -76,9 +76,9 @@ private def conflicts := [
   "let bad = let x = threeVal in let x = keep twoVal in tag (x : first)"]
 
 #guard [Surface.Target.hol, .isabelle].all fun t =>
-  (run t (pairOnly ++ triple) calls).toOption == some [true, false] &&
-  (run t (triple ++ pairOnly) calls).toOption == some [true, false] &&
-  (run t pairOnly "assert a : tag twoVal").toOption == some [false] &&
+  (run t (pairOnly ++ triple) calls).toOption == some [true, true] &&
+  (run t (triple ++ pairOnly) calls).toOption == some [true, true] &&
+  (run t pairOnly "let after = tag twoVal assert a : if after then false else true").toOption == some [true] &&
   !(run t pairOnly "let bad = tag threeVal").isOk &&
   conflicts.all fun s => !(run t (pairOnly ++ triple) s).isOk
 

@@ -146,4 +146,16 @@ theorem tuple_shape {known keys} {es : List Surface.Expr}
     obtain ⟨xs, _, size, eq⟩ := more
     exact ⟨_, by simp [size], by simp [size], eq⟩
 
+theorem ite_width {known keys c u v} {xs ys : List Surface.Expr}
+    (h : Typed known keys ns ps ordinary ls Γ δ (.ite c ⟨u, .tuple xs⟩ ⟨v, .tuple ys⟩) k) :
+    xs.length = ys.length := by
+  cases h with
+  | form op => exact nomatch op
+  | ite _ x y =>
+    obtain ⟨us, lu, hu, eu⟩ := tuple_shape x
+    obtain ⟨vs, lv, hv, ev⟩ := tuple_shape y
+    have eq := congrArg parts (eu.symm.trans ev)
+    rw [parts_tuple us hu, parts_tuple vs hv] at eq
+    exact lu.symm.trans ((congrArg List.length (Option.some.inj eq)).trans lv)
+
 end Silmaril.Logic.Lem.Reconstruction.Shape.Proofs

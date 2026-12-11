@@ -391,8 +391,16 @@ and `Choice.unique`][grouping] cover shape-indexed search and restoration
 of the original factories throughout the evidence tree. [Source scheme
 keys][shape] keep grouping for scoped bindings. [`Shape.Fits.determined`][fits]
 gives uniqueness when solving a grouped call fixes every type argument.
-Complete propagation through annotations, aliases and arbitrary
-expressions, and agreement with the pinned search, remain to be proved.
+The [source shape judgment](lem-classes.md#grouping-on-original-typed-expressions)
+retains these keys on the original typed expressions. Annotation keys
+are unique at a given carrier, including through aliases. For ordinary
+trees with variable binders disjoint from constructor names, full
+shape typing implies the reader's grouping judgment. A rigid operand
+determines at most one restored choice. A tuple factory must match the
+written arity. Equal **typed terms** can still require different keys,
+and ungrouped source typing admits conflicting conditionals.
+Completeness of key inference, shape rules for other extension forms
+and general agreement with pinned search remain open.
 
 ### Variable names on nominal types (§7.7)
 

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Shape.Determination
+import Silmaril.Proofs.Logic.Lem.Reconstruction.Shape.Grouping
 
 public section
 namespace Silmaril.Logic.Lem.Reconstruction.Shape.Proofs
@@ -46,5 +47,16 @@ theorem collision :
       _, _, rfl, rfl, rfl⟩
   · intro eq
     cases congrArg Subtype.val eq
+
+theorem typing_loses_shape :
+    ∃ (e : Surface.ExprNode) (a : Ty 0),
+      Expression.Typed (Expression.registered w.lookup) ns [] (Expression.ordinary []) [] Fin.elim0 e a ∧
+      ∀ b (k : TupleShape.Key b), ¬ Typed (Expression.registered w.lookup)
+        (Elaboration.Shape.sourceScheme w ns) ns [] ordinary [] Fin.elim0 (fun i => i.elim0) e k := by
+  let e := Surface.ExprNode.ite b ⟨default, .tuple [b, b, two]⟩ ⟨default, .tuple [b, three]⟩
+  refine ⟨e, four, .ite .bool (before w ns).typing (after w ns).typing, ?_⟩
+  intro _ _ h
+  have := ite_width h
+  contradiction
 
 end Silmaril.Logic.Lem.Reconstruction.Shape.Proofs

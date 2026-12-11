@@ -117,5 +117,18 @@ theorem no_decoder (w : World) (ns : Namespace) :
   obtain ⟨_, _, _, x, y, _, _, eq, rx, ry, hx, hy, ne⟩ := collision w ns
   exact ne (Subtype.ext ((h x _ rx hx).symm.trans ((congrArg (decode _) eq).trans (h y _ ry hy))))
 
+theorem Typed.ite_width {c u v} {xs ys : List Surface.Expr}
+    (h : Typed known keys ns ps ordinary ls Γ δ (.ite c ⟨u, .tuple xs⟩ ⟨v, .tuple ys⟩) k) :
+    xs.length = ys.length := Proofs.ite_width h
+
+/-- The converse of typing erasure fails even on a closed conditional.
+No different choice of specialization or carrier repairs the expression. -/
+theorem typing_loses_shape (w : World) (ns : Namespace) :
+    ∃ (e : Surface.ExprNode) (a : Ty 0),
+      Expression.Typed (registered w.lookup) ns [] (Expression.ordinary []) [] Fin.elim0 e a ∧
+      ∀ b (k : TupleShape.Key b), ¬ Typed (registered w.lookup)
+        (sourceScheme w ns) ns [] ordinary [] Fin.elim0 (fun i => i.elim0) e k :=
+  Proofs.typing_loses_shape w ns
+
 end Reconstruction.Shape
 end Silmaril.Logic.Lem
