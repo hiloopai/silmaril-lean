@@ -4,7 +4,6 @@ public import Silmaril.Logic.Lem.Library.Word.Agreement.Joint.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Library.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 public import Silmaril.Logic.Lem.Directives.Refactoring.Imports.Defs
-import Silmaril.Proofs.Logic.Lem.Library.Word.Agreement.Selected.Values
 
 /-! # Comparing the selected word operations in two independent links -/
 
@@ -22,25 +21,6 @@ def word? (e : Symbol) : Option (Compound.Registered (world hol) (world isa) e.k
       intro δ
       cases e <;> first | exact trivial | exact (ok.2.2.1 rfl).elim | exact (ok.2.2.2 rfl).elim
     Compound.registered? (reductOf hol isa types size) e.key ⟨e, ⟨ok.1, ok.2.1, bound⟩, rfl⟩
-  else none
-
-theorem saved {l r : World} {s : Scheme} {types : l.types = r.types} {x : Body l.frag s} {y : Body r.frag s}
-    {a : l.frag.Const s} {b : r.frag.Const s}
-    (left : ∀ δ, l.runtime s a δ = @Term.value _ l.types _ _ l.runtime x δ)
-    (right : ∀ δ, r.runtime s b δ = @Term.value _ r.types _ _ r.runtime y δ)
-    (h : Compound.Agree types x y) : HEq (l.runtime s a) (r.runtime s b) :=
-  Proofs.saved left right h
-
-/-- The key selects two saved bodies. The comparison checks the complete
-scheme and all actual symbols, including generated dictionary bindings. -/
-def method? {l r : World} (types : l.types = r.types) (ps : List (Compound.Pair l r))
-    (k : Key) (passes := 0) (keep : List Key := []) : Option (Compound.Registered l r k) := do
-  let ⟨s, a, ha, x, hx⟩ ← l.bodyAt k
-  let ⟨t, b, hb, y, hy⟩ ← r.bodyAt k
-  if eq : t = s then (by
-    subst t
-    exact (Compound.term? ps types x y passes keep).map fun h =>
-      ⟨⟨s, a, b, saved hx hy h.down⟩, ha, hb⟩)
   else none
 
 /-- Actual typed obligations, including polymorphic lemmas. -/

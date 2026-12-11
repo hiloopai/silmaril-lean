@@ -41,7 +41,6 @@ theorem null_aligned (types : l.types = r.types) (ps : List (Compound.Pair l r))
     Compound.Aligned types p q :=
   Proofs.null_aligned types ps p q eq
 
-
 def null? (types : l.types = r.types) (pairs : List (Compound.Pair l r))
     (p : Sentence l.frag) (q : Sentence r.frag) : Option (PLift (Compound.Aligned types p q)) := do
   let ps := Compound.withUniversal pairs p.body q.body
@@ -62,8 +61,8 @@ def Table.visit (types : l.types = r.types) (t : Table l r) (fuel : Nat) (k : Ke
   let some b := l.bodyAt k | return t
   let u := (uses l b.term).foldl (fun z j => z.visit types fuel j) t
   -- Isabelle inlines the min/max helpers whereas HOL4 retains calls.
-  let next := method? types u.pairs k <|> if k.head? == some "Basic_classes" then
-    method? types u.pairs k 1 else none
+  let next := Compound.savedPair? u.pairs types k <|> if k.head? == some "Basic_classes" then
+    Compound.savedPair? u.pairs types k 1 else none
   match next with
   | some p => return ⟨k :: u.keep, p.val :: u.pairs⟩
   | none => return u
@@ -92,9 +91,29 @@ def compare? (t : Table (world hol) (world isa)) (p : Shallow.NamedObligation ho
   let some ⟨eq⟩ := Compound.sentence? t.pairs types x y <|> null? types t.pairs x y | none
   return ⟨p, q, eq⟩
 
-def claim? (t : Table (world hol) (world isa)) (k : Key) : Option (Match hol isa types k) :=
-  match h : hol.development.obligation? k, i : isa.development.obligation? k with
-  | some x, some y => compare? hol isa types t ⟨x,h⟩ ⟨y,i⟩
-  | _, _ => none
+/-- Materialize obligations once for a batch. The certificates still refer
+to the linker's lookup over the full list. -/
+def lookup {t ss} (d : Standard.Linked t ss)
+    (os : List (Obligation (world d))) (eq : d.development.obligations = os) (k : Key) :
+    Option (Shallow.NamedObligation d.development k) :=
+  match h : os.find? (·.key == k) with
+  | none => none
+  | some o => some ⟨o, by rw [Build.obligation?, eq, h]⟩
+
+def claim? (t : Table (world hol) (world isa)) (k : Key) : Option (Match hol isa types k) := do
+  let x ← lookup hol hol.development.obligations rfl k
+  let y ← lookup isa isa.development.obligations rfl k
+  compare? hol isa types t x y
+
+/-- Check every requested matrix. Missing keys on either side fail the batch. -/
+def check (t : Table (world hol) (world isa)) (ks : List Key) :
+    Check (PLift (∀ k ∈ ks, Nonempty (Match hol isa types k))) :=
+  let left := hol.development.obligations
+  let right := isa.development.obligations
+  checkAll (fun k => do
+    let some x := lookup hol left rfl k | reject default s!"missing HOL4 claim {k}"
+    let some y := lookup isa right rfl k | reject default s!"missing Isabelle claim {k}"
+    let some m := compare? hol isa types t x y | reject default s!"unmatched word claim {k}"
+    return ⟨⟨m⟩⟩) ks
 
 end Silmaril.Logic.Lem.Library.Word.Agreement.Selected

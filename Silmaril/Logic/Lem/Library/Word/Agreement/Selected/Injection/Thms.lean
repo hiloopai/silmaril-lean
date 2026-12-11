@@ -37,7 +37,7 @@ def pair? (i : Standard.Linked .isabelle ss) (types : (world h).types = (world i
       subst s
       have lhs := meaning h ok.1 ok.2.1 ok.2.2 z.property x.property a.property
       exact (Compound.term? ps types (proxy x.val a.val) body 1 [Symbol.fromInt.key, widenKey]).map fun eq =>
-        ⟨⟨_, z.val, y, saved (congrFun lhs) vy eq.down⟩, z.property, fy⟩)
+        ⟨⟨_, z.val, y, Compound.symbols_agree lhs (funext vy) eq.down⟩, z.property, fy⟩)
     else none
   else none
 

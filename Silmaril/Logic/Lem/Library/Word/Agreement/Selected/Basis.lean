@@ -11,30 +11,20 @@ namespace Silmaril.Logic.Lem.Library.Word.Agreement.Selected
 open Core CrossTarget Elaboration
 variable {ss : Sources} {s : Scheme}
 
-/-- Actual unnamed operations in the pattern component. -/
-def patternSymbol {t} (d : Standard.Linked t ss) (x : Pattern.Primitives.Sym s) :
-    {a : (world d).frag.Const s // HEq ((world d).runtime s a) (@Pattern.Primitives.model d.prepared.types s x)} :=
-  let p := d.prepared
-  letI := p.types
-  let owner := (Component.right (a := p.viewRules) (b := Pattern.Linker.rulesWith p.patterns t p.types) rfl).trans
-    (p.casePart (p.syntaxPart p.expressionPart))
-  let hd := d.development.files.extension.types_eq
-  let i := owner.includes (w := world d) d.development.files.extension.rules_eq hd
-  let c : ((Pattern.Linker.rulesWith p.patterns t p.types).basis p.types).frag.Const s := ⟨x,rfl⟩
-  ⟨i.hom s c, by
-    have tr {D : TypeModel} (e : (world d).types = D) (y : (world d).frag.Const s) :
-        HEq ((world d).runtime s y) ((world d).runtimeAt e s y) := by cases e; rfl
-    exact (tr hd _).trans (heq_of_eq (congrFun (congrFun i.agrees s) c))⟩
-
 variable (hol : Standard.Linked .hol ss) (isa : Standard.Linked .isabelle ss)
   (types : (world hol).types = (world isa).types)
 
 def pattern (x : Pattern.Primitives.Sym s) : Compound.Pair (world hol) (world isa) :=
-  let a := patternSymbol hol x
-  let b := patternSymbol isa x
-  have same : HEq (@Pattern.Primitives.model hol.prepared.types s x)
-      (@Pattern.Primitives.model isa.prepared.types s x) := by cases x <;> rfl
-  ⟨s, a.val, b.val, a.property.trans (same.trans b.property.symm)⟩
+  letI := (world hol).types
+  let l := (Compound.literalTests hol).tests
+  let a := l.hom s x
+  have left := congrFun (congrFun l.agrees s) x
+  letI := (world isa).types
+  let r := (Compound.literalTests isa).tests
+  have right := congrFun (congrFun r.agrees s) x
+  have same : HEq (@Pattern.Primitives.model (world hol).types s x)
+      (@Pattern.Primitives.model (world isa).types s x) := by cases x <;> rfl
+  ⟨s, a, r.hom s x, (heq_of_eq left).trans (same.trans (heq_of_eq right.symm))⟩
 
 theorem size_eq {a b f g r u} (l : Standard.linkSources .hol ss f r a = .ok hol)
     (i : Standard.linkSources .isabelle ss g u b = .ok isa) (words : a.words? = b.words?) :

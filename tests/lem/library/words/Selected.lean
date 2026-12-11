@@ -33,15 +33,6 @@ private def literals (ss : Sources) : List Nat :=
     (((Surface.Lexer.tokenize path text).toOption.getD #[]).toList.filterMap fun x =>
       match x.kind with | .literal (.num _ n) => some n | _ => none)).eraseDups
 
-/-- Materialize the transported obligations once. The certificate still
-identifies exactly the result of the linker's full canonical lookup. -/
-private def lookup {t ss} (d : Standard.Linked t ss)
-    (os : List (Obligation (world d))) (eq : d.development.obligations = os) (k : Key) :
-    Option (Shallow.NamedObligation d.development k) :=
-  match h : os.find? (·.key == k) with
-  | none => none
-  | some o => some ⟨o, by rw [Build.obligation?, eq, h]⟩
-
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
 
 private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
@@ -74,12 +65,24 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
-      for key in keys do
+      for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
+        unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
+          throw (IO.userError s!"missing typed method {n}")
+      let normalized := ["Word","bitSeqFromBoolList_nothing"]
+      let some a := lookup h hs rfl normalized | throw (IO.userError "missing null lemma")
+      let some b := lookup i is rfl normalized | throw (IO.userError "missing null lemma")
+      unless (Compound.sentence? ps.pairs types a.claim.sentence b.claim.sentence).isNone &&
+          (null? types [] a.claim.sentence b.claim.sentence).isNone do
+        throw (IO.userError "unchecked null expansion")
+      let _ ← IO.ofExcept ((Agreement.Selected.check h i types ps
+        (keys.filter (!fields.contains ·))).mapError toString)
+      for key in fields do
         let some x := lookup h hs rfl key | throw (IO.userError "missing HOL4 claim")
         let some y := lookup i is rfl key | throw (IO.userError "missing Isabelle claim")
-        let ok := (compare? h i types ps x y).isSome
-        unless ok == !fields.contains key do throw (IO.userError s!"unexpected comparison of {key}")
-        IO.println s!"{String.intercalate "." key} {if ok then "paired" else "field"}"
+        if (compare? h i types ps x y).isSome then throw (IO.userError s!"unexpected unrestricted match {key}")
+      for key in keys do
+        let kind := if fields.contains key then "field" else if normalized == key then "inline" else "paired"
+        IO.println s!"{String.intercalate "." key} {kind}"
       IO.println "Machine_word.size_test Isabelle-only"
     else throw (IO.userError "incompatible Num profiles")
   else throw (IO.userError "unexpected witness layouts")
