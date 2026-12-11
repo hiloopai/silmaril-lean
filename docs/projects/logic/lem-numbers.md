@@ -104,12 +104,21 @@ lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Agreement.Tests
 python3 tests/lem/library/numbers/replay.py /path/to/lem agreement
 ```
 
-The kernel example discharges carrier equality and both installation
-checks for a parsed and jointly linked signed division. The pinned
-replay independently checks all 106 common keys in the complete Num
-links and prints the result of the separate whole-source audit. That
-audit rejects the [OCaml-only body of natPow](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L384).
-Carrier equality remains a hypothesis of the general theorem.
+The kernel example proves carrier equality and both installations
+for a parsed and jointly linked signed division. The pinned
+[agreement replay](../../../tests/lem/library/numbers/Agreement.lean)
+jointly checks the complete Bool, Basic_classes and Num sources.
+The [joint check](lem-cross-target.md#bodies-excluded-by-both-selections)
+also typechecks the excluded OCaml power bodies without installing them.
+
+The replay uses `CrossTarget.Linked.typesEq?` for batches without
+generated relation witnesses. Its success type carries equality of
+the prepared carriers, matching real availability and a common binding
+for each of 106 distinct keys. These discharge the hypotheses of
+`Agreement.entails`. The kernel checks the success contract for any
+input. Running the interpreter on the pinned sources checks acceptance.
+The general agreement theorem also applies to independent source
+batches with equal prepared carriers.
 
 ## Changing word width
 
@@ -478,8 +487,8 @@ printer sites, opaque declarations and theory imports. It checks 68 HOL4
 and 62 Isabelle exports beyond Scalar, including rationals. It compares the residual
 specifications without bodies against the kernel-checked real slice and
 the four unmapped Isabelle declarations. It compares the kernel
-examples' rational, real, word power, cast, division and Num_extra
-declarations against the original source spans.
+examples' rational, real, word order, power, cast, division and
+Num_extra declarations against the original source spans.
 `Standard.linkFiles` then checks 696 HOL4 and 706 Isabelle Num nodes
 and 16 Num_extra nodes on each target. These counts include nodes
 inactive at the selected target. The tests use the original classes,
@@ -542,7 +551,7 @@ mode stops at the first rejected declaration of each target. The
 declarations. Neither mode replaces a failed job.
 
 Use `--focus` for just the numerical prelude and ten downstream power
-assertions. Both modes check the polymorphic schemes of
+assertions. Each numerical replay checks the polymorphic schemes of
 [gen_pow_aux and gen_pow][genpow], the three recursive installation
 sites and the absence of primitive replacements there. They check the
 selected word and field power schemes, ordinary bodies, printers and
