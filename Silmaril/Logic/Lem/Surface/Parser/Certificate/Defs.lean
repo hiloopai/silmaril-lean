@@ -1,6 +1,7 @@
 module
 public import Silmaril.Logic.Lem.Surface.Defs
-public import Silmaril.Logic.Lem.Surface.Parser.Modules.Defs
+public import Silmaril.Logic.Lem.Surface.Parser.Program.Defs
+public import Silmaril.Logic.Lem.Surface.Lexer.Grammar.Defs
 public import Silmaril.Logic.Lem.Surface.Parser.Certificate.Table
 public import Silmaril.Logic.Lem.Surface.Parser.Certificate.Equality
 
@@ -48,6 +49,15 @@ inductive Generates (g : Array Production) (ts : Array Token) :
       Generates g ts syms (i+1) j → Generates g ts (sym :: syms) i j
   | expand {n lhs rhs syms i j} : rule? g n = some (lhs, rhs) →
       Generates g ts (rhs ++ syms) i j → Generates g ts (lhs :: syms) i j
+
+/-- Character partition, ordinary selection constraints and numbered
+construction of the same located tree. The input pair is filename and
+source, in the linker's order. Neither parser nor replay occurs here. -/
+def Selected (g : Array Production) (src : String × String) (f : File) : Prop :=
+  f.filename = src.1 ∧ f.source = src.2 ∧ f.decls ≠ [] ∧
+    ∃ ts : Array Token, ScanSyntax {file := src.1} .adjacent src.2.toList (.ok ts.toList) ∧
+      Series Eq (ProgramItem ts) 0 f.decls (ts.size-1) ∧
+      Builds g ts ["file"] 0 [.decls f.decls] ts.size
 
 def lengthSymbol : LengthLevel → String
   | .atom => "atomic_nexp" | .product => "star_nexp" | .sum => "nexp"

@@ -85,12 +85,32 @@ theorem parse_certificate_iff :
     (∃ w, parse filename source w = some f) ↔ parseFileNamed filename source = .ok f :=
   Proofs.Logic.Lem.Surface.Parser.Certificate.parse_certificate
 
+/-- Both grammars and the original characters determine the selected file.
+The reverse implication uses the ordinary selection constraints. -/
+theorem parseFileNamed_selected_iff :
+    parseFileNamed filename source = .ok f ↔ Selected grammar (filename,source) f :=
+  parse_certificate_iff.symm.trans parse_exists_iff
+
+/-- Parse once, retaining evidence about the located tree. The proof is
+erased at runtime. No trace is calculated, stored or requested. -/
+@[expose] def parseCertified (filename source : String) :
+    Except Diagnostic {f // Selected grammar (filename,source) f} :=
+  match h : parseFileNamed filename source with
+  | .error d => .error d
+  | .ok f => .ok ⟨f, parseFileNamed_selected_iff.mp h⟩
+
+/-- Erasure preserves every result, including the original diagnostic. -/
+theorem parseCertified_erase :
+    (parseCertified filename source).map Subtype.val = parseFileNamed filename source := by
+  unfold parseCertified
+  split <;> simp_all [Except.map]
+
 /-- One-way soundness for the independent numbered grammar. A successful
 ordinary parse suffices, with no supplied witness or fuel hypothesis. -/
 theorem parseFileNamed_builds (h : parseFileNamed filename source = .ok f) :
     ∃ ts : Array Token, ScanSyntax {file := filename} .adjacent source.toList (.ok ts.toList) ∧
       Builds grammar ts ["file"] 0 [.decls f.decls] ts.size ∧ Generates grammar ts ["file"] 0 ts.size := by
-  obtain ⟨_,_,_,ts,hs,_,ht⟩ := parse_exists_iff.mp (parse_certificate_iff.mpr h)
+  obtain ⟨_,_,_,ts,hs,_,ht⟩ := parseFileNamed_selected_iff.mp h
   exact ⟨ts,hs,ht,ht.generates⟩
 
 /-- With fixed input, no alternative witness can certify a mutation of
