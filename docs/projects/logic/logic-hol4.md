@@ -1233,8 +1233,20 @@ other is `knot 3 (bool * bool)`. The original and specialized HOL
 links agree on earlier heads. Lean constructs a single model of the
 qualified `vine$Leaf`, `vine$Rise`, `vine$Load` and `vine$Back`
 satisfying `kernel_iff` for all constructor sentences. It proves the
-open client equation, the positive assertion and the negative branch
-on any list in the regular allocation.
+open client equation and the negative branch on any list in the
+regular allocation. The [monomorphic constructor substitution](../../../Silmaril/Logic/Lem/Elaboration/Expression/Check.lean)
+lets Lean reduce typed calls at the published schemes. The shallow
+`Leaf`, `Rise`, `Load` and `Back` use the linked symbols.
+`constructor_keys` matches their canonical keys to the four routes.
+
+- `bud_eq` proves `bud x = Rise (false, Load (true, x))`.
+- `fallen_eq` proves `fallen = Rise (true, Back [Leaf true])`.
+- `returned_eq` identifies the shared regular construction with
+  `Rise (b, Back xs)`. For any flag and list, `reader_back` proves
+  that the room definition of `read` returns false there.
+- `miss_eq` connects the named assertion to the linked `read` and
+  `fallen`. `hit_valid` and `miss_invalid` prove both assertion
+  outcomes in the HOL4 family.
 
 ```sh
 LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/indexed.sh
@@ -1245,7 +1257,10 @@ The [replay](../../../tests/hol4/indexed.sh) runs the
 requiring an Isabelle installation. It checks source mutations, open
 plans and both assertion outcomes. For the raw groups it emits only
 the declarations. A separate 90-second trial of Lem on the original
-Vine client timed out without producing a client script.
+Vine client timed out without producing a client script. The
+[conversion of internal types](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typed_ast.ml#L2518-L2549)
+returns a wildcard for a numeric argument. The [HOL printer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1415-L1420)
+retries on the same type. The ground declarations have no width arguments.
 
 For the ground pair, the replay hashes and builds both unmodified
 scripts. [HOL4](../../../tests/hol4/verifyVineScript.sml) checks exact
@@ -1254,9 +1269,9 @@ proves uniqueness from the same four recursion clauses, expands the
 recursor at `fallen` and proves both `read (bud T)` and
 `~read fallen`. [Lean](../../../tests/hol4/Vine.lean) checks the seven
 live qualified schemes against a table proved equal to the linked
-declarations. Each kernel checks its own proofs. The Lean check of
-the *named ground* negative assertion is executable. There is no
-general client rewriting theorem, proof import or printer certificate.
+declarations. Each kernel checks its own proofs, including the
+refutation of the named ground assertion. There is no general client
+rewriting theorem, proof import or printer certificate.
 
 #### Recursion through a full set
 

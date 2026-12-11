@@ -22,6 +22,9 @@ records. There are no rewritten tests or import facades in this run.
 
 A positive is a test for which the pinned compiler prints its checked
 environment. HOL4 and Isabelle each accept the same 16 of 33 tests.
+The reader checks the identities of the 16, the emission decisions,
+all 415 top-level declaration sites and the excluded indices. It
+does this independently of the link policy. All 16 roots are active.
 `omittedTests` records both decisions for the other 17, including
 `basic_pats`. The printers emit 13 of the 16 on HOL4 and 14 on
 Isabelle. Both fail to emit `out10` and `basic_exprs`. HOL4 also
@@ -29,6 +32,7 @@ fails to emit `basic_type`. Printer success says nothing about
 acceptance by a target kernel.
 
 The two regular profiles remain in `standard` and `mathematical`.
+Neither links an intact positive test at the [arithmetic revision][revision].
 Use `supplied` only for a closure with the named additional
 interpretations. These include guarded `unfoldr` with the empty list
 off its termination domain, all 312 Machine_word widths, and on HOL4
@@ -138,6 +142,7 @@ uses a separate interpretation and is excluded from the shared
 count. The diagnostic line is only a regression check. It does
 not certify the preceding declarations.
 
+[revision]: https://github.com/hiloopai/silmaril-lean/commit/dde192e1101cbcf40404dbf1eca8dbf77acc2d2a
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests
 [manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L344-L474
 [classes3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes3.lem

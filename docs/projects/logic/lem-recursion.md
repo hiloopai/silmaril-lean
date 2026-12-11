@@ -1198,6 +1198,72 @@ automatic linker still rejects a recursive declaration on this type,
 even with a termination directive. It lacks a translation of nominal
 patterns and calls to a guarded `Body` with evidence of descent.
 
+### Recursive predicates under a linked traversal
+
+[Cmm's `apply_tree`][cpp] has a predicate leaf and a node containing
+a list of labeled subtrees. It forwards the same execution to every
+child. Import [`Recursion.Nominal.Traversal.Targets`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Targets.lean)
+for the following opt-in component. All names below are relative to
+`Recursion.Nominal.Traversal`.
+
+* `adapter p` extends a Standard plan. `extend p std base` layers the
+  same hook over a larger policy with Standard component `std`. For
+  HOL4 this can include the [Cmm set printers](lem-directives.md#cmm-set-operations).
+* [`Site` and `Visits`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Source.lean)
+  require both original arms, no capture, the right argument positions
+  and lexical resolution of the traversal in the node arm. The installer
+  compares the entire ordered family and both preceding constructor
+  schemes. The label and predicate domain come from the allocated fields.
+  [`Layout.grouping_of_leaf`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Adapter.lean)
+  shows that a frozen `(X → bool) → tree` key on the lexical leaf
+  gives exactly `tree → X → bool` in the publication. This preserves
+  tuple boundaries inside `X`. It never infers an ambiguous grouping
+  from the erased product.
+* [`All.check?`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/All/Thms.lean)
+  checks the saved [`List.all`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L395-L401)
+  against the certified left fold. With the selected Bool printers the
+  accumulator update uses the intrinsic conditional. For an unexpanded
+  conjunction the checker verifies its identity and exhausts all four
+  Boolean inputs. The resulting polymorphic law
+  proves `All.local_on`. For arbitrary regular groups, `member`,
+  `member_snd` and `All.mapChildren` handle recursive positions in lists.
+* [`check? inc b key`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Linked.lean)
+  uses the traversal component, completed development and canonical
+  public key. It retrieves an original active installation, checks the
+  saved fold and resolves both symbols again. `Exports.equations` uses
+  that very traversal on the original pairs. `Exports.node_of_smaller`
+  allows any callback agreeing on strict children. `Exports.node_true`
+  gives the universal test on members and `Exports.unique` identifies
+  the only solution. `Exports.after` preserves the equations through
+  subsequent checked extensions.
+
+`Linked.targets` uses the Standard datatype and projection interpretations
+for both closed equations. It gives satisfaction in the induced HOL and
+Isabelle families and simultaneous ground realization for a separated
+HOL4 library with injective naming. Termination comes from the datatype
+fold. The Coq-only shallow length measure plays no role. The pinned HOL4
+printer saves a `Hol_defn` using `EVERY`. Its auxiliary termination
+script contains `cheat`. Isabelle prints a domain-qualified `function`
+with bounded universal quantification and proposes `lexicographic_order`
+on the focused slice. The Lean proofs use neither script and do not
+discharge native prover obligations.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Examples.lean)
+retains [Cmm lines 174–298](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L298)
+including the original carrier declarations, execution records, aliases
+and recursive source, with reduced imports. The [clients and controls](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Tests.lean)
+run the imported predicate at two flat triples, reject the nested pair
+and check the plain and paired [OCaml Light callbacks](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L447-L457).
+The installer covers one unsigned monomorphic, two-argument predicate
+with the two ordered constructors above. Installing all OCaml Light
+clauses or allowing arbitrary higher-order calls requires further rules.
+
+```sh
+T=Silmaril.Logic.Lem.Recursion.Nominal.Traversal
+make check CHECK_TARGETS="+$T.Examples +$T.Tests"
+lake env leanchecker --fresh "$T.Examples"
+```
+
 ## What the linker supplies
 
 [Source syntax](lem-surface.md) retains the targets and ordered bindings in
@@ -1589,7 +1655,7 @@ This replay inspects generated scripts without running either prover.
 [nominal]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Thms.lean
 [occurs]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Defs.lean
 [family]: ../../../Silmaril/Logic/Lem/Datatype/Induction/Thms.lean
-[cpp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L283-L298
+[cpp]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L282-L298
 [bintree]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/classes2.lem#L18-L25
 [countdef]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Defs.lean
 [count]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Count/Thms.lean

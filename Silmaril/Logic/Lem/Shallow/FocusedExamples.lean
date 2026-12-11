@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Shallow.Focused
 public import Silmaril.Logic.Lem.Shallow.Manual
 import all Silmaril.Logic.Lem.Shallow.Replay
+import all Silmaril.Logic.Lem.Shallow.Checkpoint
 
 /-! # Reusing the imported list equations and a handwritten proof -/
 
@@ -78,3 +79,49 @@ example : Surface.parseFileNamed "tiny.lem" "(* Unicode λ *) let x = true" ≠
   exact absurd bad (by decide +kernel)
 
 end Silmaril.Logic.Lem.Shallow.FocusedExamples
+end
+
+namespace Silmaril.Logic.Lem.Shallow.FocusedExamples.Batches
+set_option maxRecDepth 8192
+noncomputable section
+
+-- The ordinary scheduler must process Lib first. Each definition and
+-- each goal occupies a distinct batch.
+def inputs := lem_files% ["main.lem" => "open import Lib
+theorem yes : forall x. keep true (id x)
+assert no : keep false ([] : list 'a)", "lib.lem" => "val id : forall 'a. 'a -> 'a
+let id x = x
+let keep b y = b"]
+def prep := lem_prepare% .hol inputs.val
+def begin := Checkpoint.start 1 prep.val inputs.val
+lem_checkpoint cutOne from begin
+lem_cache batch from cutOne
+def linked := inputs.cached prep.val batch
+example : Standard.linkSources .hol _ = .ok linked := inputs.cached_ok prep.val batch prep.property
+def yes := lem_goal% linked.development ["Main", "yes"]
+def no := lem_goal% linked.development ["Main", "no"]
+private theorem holds (δ : Core.TyEnv 1) (_ : Fin 1 → (δ 0).carrier) : true = true := rfl
+example : yes.Holds := by lem_apply holds
+example : ¬no.Holds := by
+  lem_show ¬ ∀ (δ : Core.TyEnv 1) (_ : @Core.Env 1 0 linked.development.world.types δ Fin.elim0), false = true
+  exact fun h => Bool.noConfusion (h (fun _ => ⟨Bool, false⟩) (fun i => i.elim0))
+
+-- Continue with the same carriers and policy, saving one entire file.
+def extra := lem_files% ["more.lem" => "open import Lib
+theorem again : forall x. keep true (id x)"]
+def cursor := Checkpoint.continueFrom 0 linked extra.val
+lem_cache suffix from cursor
+def combined := extra.cachedAfter linked suffix
+example : Standard.linkAfter linked _ = .ok combined := extra.cachedAfter_ok linked suffix
+def again := lem_goal% combined.development ["More", "again"]
+example : again.Holds := by lem_apply holds
+
+def rejected := lem_files% ["test.lem" => "let id x = x
+assert bad : id unknown"]
+def pending := Checkpoint.start 1 prep.val rejected.val
+lem_checkpoint prefixOK from pending
+example : (Elaboration.linkFilesWith prep.val.rules prep.val.types prep.val.hooks rejected.val).isOk = false := by
+  rw [prefixOK.same]; lem_rfl
+
+end
+end Silmaril.Logic.Lem.Shallow.FocusedExamples.Batches

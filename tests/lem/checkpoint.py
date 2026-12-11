@@ -51,11 +51,22 @@ POSITIVE_TESTS = TEST_JOBS.keys() | {
 CLIENTS = {BITWISE, *TEST_JOBS}
 
 
-def selection(src, work, jobs, *, libraries=False, tests=False):
-    """Keep all genuine library/example inputs, including compiler rejections."""
-    groups = {"library"} if libraries else {"library", "examples", "tests", "manual", "context"}
+def replay_groups(libraries, examples, tests):
+    """CLI subsets keep every library. The same filter applies to a supplied baseline."""
+    if sum((libraries, examples, tests)) > 1:
+        raise ValueError("conflicting checkpoint scopes")
+    if libraries:
+        return {"library"}
+    if examples:
+        return {"library", "examples"}
     if tests:
-        groups = {"library", "tests"}
+        return {"library", "tests"}
+    return {"library", "examples", "tests", "manual", "context"}
+
+
+def selection(src, work, jobs, *, libraries=False, examples=False, tests=False):
+    """Keep all genuine library/example inputs, including compiler rejections."""
+    groups = replay_groups(libraries, examples, tests)
     sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
     pairs = [(p, t) for p in sources for t in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
@@ -97,6 +108,19 @@ def check_projection(row, ast, target):
     actions = sum("modules" in ast[i] for i in indices)
     if data.get("participation") != dict(active=indices, declarations=len(ast), moduleActions=actions):
         raise SystemExit(f"selection differs from the projected AST for {path} on {target}")
+
+    if path.startswith("examples/"):
+        # Indices of source declarations, before any jobs are installed.
+        # A recursive or relation group counts once, even with multiple members.
+        sites = defaultdict(list)
+        for i in indices:
+            d = ast[i]
+            kind, = d
+            if kind == "value":
+                binding, = d[kind]["defn"]
+                kind = "value." + binding
+            sites[kind].append(i)
+        data["selectedSites"] = dict(sites)
 
     def obligations(decls, scope):
         for d in decls:
@@ -161,6 +185,65 @@ def classify(row, target):
     return "scope-only" if len(active) == participation["moduleActions"] else "active"
 
 
+def eq_binder(index, param):
+    """The two comparisons and Boolean tail of Basic_classes.Eq."""
+    cmp = f"('{param} -> '{param} -> bool)"
+    return [f"#dictionary:13:Basic_classes2:Eq:{index}", f"({cmp} * ({cmp} * bool))"]
+
+
+def check_displays(row, target):
+    """Keep root participation, reference typechecking and target jobs distinct."""
+    if row["group"] not in ("manual", "context"):
+        return
+    path = row["path"]
+    data = row[target]
+    blocks = tuple(row["blocks"])
+    ref = data["upstream"]
+    label = f"{path} on {target}"
+    # The standalone recursive field is well-formed. The longer example
+    # has a separate upstream error (unbound setCompareBy).
+    if blocks in ((48,), (11, 48, 49, 50)):
+        standalone = blocks == (48,)
+        if (ref["phase"] == "checked") != standalone:
+            raise SystemExit(f"unexpected compiler decision in {label}")
+        line = 2 if standalone else 3
+        for mode in POLICIES:
+            r = data[mode]
+            if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("prepare", path, line, 13)
+                    or "no injective constructor" not in r.get("message", "")):
+                raise SystemExit(f"lost full-set obstruction in {label} with {mode}")
+        return
+    if ref["phase"] != "checked":
+        for mode in (*POLICIES, "supplied"):
+            r = data.get(mode, {})
+            if r.get("phase") == "ok" and (r["rootJobs"] or data["selection"] == "active"):
+                raise SystemExit(f"active link of reference-rejected display {label} with {mode}")
+        return
+    r = data.get("supplied", data["mathematical"])
+    if blocks == (43,) and r["phase"] != "ok":
+        if ((r["phase"], r.get("file"), r.get("line"), r.get("column")) != ("link", path, 1, 6)
+                or "opaque" not in r.get("message", "")):
+            raise SystemExit(f"expected an unsupplied opaque map family in {label}: {status(r)}")
+        return
+    if blocks == (12,) and "supplied" not in data and r["phase"] != "ok":
+        return  # Pervasives_extra needs the extra library interpretations.
+    if r["phase"] != "ok" or (r["rootJobs"] > 0) != (data["selection"] == "active"):
+        raise SystemExit(f"incomplete manual link in {label}: {status(r)}")
+    if blocks == (11, 20, 21):
+        sites = [(s["line"], s["values"], s["foreign"]) for s in r["installations"] if s["file"] == path]
+        if r["rootJobs"] != 3 or sites != [(2, ["even", "odd"], False), (6, [], False), (7, [], False)]:
+            raise SystemExit(f"lost recursive group or termination declarations in {label}")
+    if blocks == (11, 8):
+        claims = [c for c in r["openClaims"] if c["file"] == path]
+        if (r["rootJobs"] != 1 or len(claims) != 1 or claims[0]["key"] != ["Display11_8", "unzip_zip"]
+                or claims[0]["kind"] != "lemma" or claims[0]["line"] != 3
+                or len(claims[0]["params"]) != 2 or len(set(claims[0]["params"])) != 2):
+            raise SystemExit(f"expected the open two-parameter unzip_zip lemma in {label}")
+        a, b = claims[0]["params"]
+        if claims[0]["binders"] != [eq_binder(0, a), eq_binder(1, b), ["l1", "list '" + a], ["l2", "list '" + b]]:
+            raise SystemExit(f"incorrect dictionary or list inputs for unzip_zip in {label}")
+
+
 def check_manual_import(row, target):
     """The other selection must have no jobs. A theory import has no source bindings."""
     sites = {"manual/display7.lem": ("isabelle", "$LIB_DIR/Lem"),
@@ -223,9 +306,7 @@ def check_library(row, target):
         if (lemma["key"] != ["Function_extra", "THE_spec"] or lemma["kind"] != "lemma"
                 or len(lemma["params"]) != 1 or lemma["line"] != 41):
             raise SystemExit(f"missing polymorphic THE_spec on {target}")
-        a = "'" + lemma["params"][0]
-        comparator = f"({a} -> {a} -> bool)"
-        if lemma["binders"] != [["#dictionary:13:Basic_classes2:Eq:0", f"({comparator} * ({comparator} * bool))"]]:
+        if lemma["binders"] != [eq_binder(0, lemma["params"][0])]:
             raise SystemExit(f"incorrect Eq input for THE_spec on {target}")
         if result.get("theSpecValidated") is not True:
             raise SystemExit(f"no certificate for the original THE_spec on {target}")
@@ -297,6 +378,31 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing declared widths in {row['path']} on {target}")
 
 
+def check_test_selection(rows, omitted):
+    """Keep reference acceptance, emission and source participation independent of link policy."""
+    roots = {r["path"]: r for r in rows if r["group"] == "tests"}
+    if roots.keys() != POSITIVE_TESTS:
+        raise SystemExit(f"changed positive test inputs: {sorted(roots.keys() ^ POSITIVE_TESTS)}")
+    if len(omitted) != 17:
+        raise SystemExit(f"expected 17 reference-negative tests, found {len(omitted)}")
+    if (any(r["ast"] is None for r in roots.values())
+            or sum(r["ast"]["declarations"] for r in roots.values()) != 415):
+        raise SystemExit("incomplete pinned test declarations")
+    for t in TARGETS:
+        no_output = {"tests/backends/textests/out10.lem", "tests/ident_backend/basic_exprs.lem"}
+        if t == "hol":
+            no_output.add("tests/ident_backend/basic_type.lem")
+        for path, row in roots.items():
+            data = row[t]
+            ref = data["upstream"]
+            if ref["phase"] != "checked" or ref["emitted"] != (path not in no_output):
+                raise SystemExit(f"changed reference result for {path} on {t}")
+            excluded = set(range(row["ast"]["declarations"])) - set(data["participation"]["active"])
+            expected = ({5} if t == "hol" else {3, 5}) if path == "tests/backends/classes3.lem" else set()
+            if excluded != expected:
+                raise SystemExit(f"changed inactive declarations in {path} on {t}")
+
+
 def check_test(row, target, result):
     """Check the target-visible jobs of intact tests under the common supplies."""
     path = row["path"]
@@ -312,7 +418,8 @@ def check_test(row, target, result):
         return
     if not result["separated"]:
         raise SystemExit(f"runtime binding at a type-only key in {path} on {target}")
-    owner = Path(path).stem.capitalize()
+    stem = Path(path).stem
+    owner = stem[0].upper() + stem[1:]
     sites = [s for s in result["installations"] if s["file"] == path]
     defs = [k[1:] for k in result["definitions"] if k[0] == owner]
     if path == "tests/backends/indreln2.lem" and [s["values"] for s in sites] != [["Z", "S"], ["add"], ["mul"]]:
@@ -353,6 +460,33 @@ def check_configured(row, target):
     elif row["group"] == "library" or path in CLIENTS:
         if data["upstream"]["phase"] != "checked" or result["phase"] != "ok" or result["rootJobs"] == 0:
             raise SystemExit(f"lost configured link of {path} on {target}: {status(result)}")
+
+
+def check_examples(rows):
+    """The pin has 12 real example roots, including seven rejected HOL4 closures."""
+    roots = [r for r in rows if r["group"] == "examples"]
+    cmm = "examples/cpp/cmm.lem"
+    value = "examples/ppcmem-model/machineDefValue.lem"
+    if (len(roots) != 12 or any(r["ast"] is None for r in roots)
+            or sum(r["ast"]["declarations"] for r in roots) != 902
+            or sum(value in r["closure"] for r in roots) != 7):
+        raise SystemExit("incomplete pinned example closures")
+    for row in roots:
+        path = row["path"]
+        for target in TARGETS:
+            data = row[target]
+            ref = data["upstream"]
+            if target == "hol" and value in row["closure"]:
+                ok = ref["phase"] == "type" and "unbound variable for targets {hol}: lxor" in ref["message"]
+            elif target == "isabelle" and path == cmm:
+                ok = (ref["phase"] == "checked" and not ref["emitted"]
+                      and "unrestricted set comprehension" in ref["message"])
+            else:
+                ok = ref["phase"] == "checked" and ref["emitted"]
+            if not ok:
+                raise SystemExit(f"changed reference result for {path} on {target}")
+            if len(data["selectedSites"].get("claim", [])) != (15 if path == cmm else 0):
+                raise SystemExit(f"changed selected example claims for {path} on {target}")
 
 
 def check_bitwise(result, target, inventory):
@@ -444,6 +578,7 @@ def summarize(rows, baseline, *, supplements=False):
                 if ref["modules"] != sorted(p[0].upper() + p[1:] for p in modules):
                     raise SystemExit(f"reference module closure differs for {path} on {t}")
             data["selection"] = classify(row, t)
+            check_displays(row, t)
             counts = totals[row["group"] + "/" + t]
             counts["roots"] += 1
             counts["ast"] += row["ast"] is not None
@@ -505,25 +640,19 @@ def compiled_standard(work):
     return [f"--load-dynlib={dll}"]
 
 
-def checkpoint(work, remote, jobs, baseline, *, libraries=False, tests=False, supplements=False, native=False):
+def checkpoint(work, remote, jobs, baseline, *, libraries=False, examples=False, tests=False,
+               supplements=False, native=False):
     rev = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     if baseline and (baseline["schema"] != 3 or baseline["lem"] != REV or baseline["manual"] != MANUAL_SHA):
         raise SystemExit("incompatible coverage baseline")
     src = checkout(work, remote)
     run("make", "bin/lem", cwd=src)
-    roots, refs, omitted = selection(src, work, jobs, libraries=libraries, tests=tests)
-    if supplements and not libraries:
-        for t in TARGETS:
-            checked = {p for p in roots if roots[p]["group"] == "tests" and refs[p, t][0]["phase"] == "checked"}
-            if checked != POSITIVE_TESTS:
-                raise SystemExit(f"changed upstream test selection on {t}: {sorted(checked ^ POSITIVE_TESTS)}")
-        if len(omitted) != 17:
-            raise SystemExit(f"expected 17 reference-negative tests, found {len(omitted)}")
-        if not tests and not CLIENTS <= roots.keys():
-            raise SystemExit(f"missing positive clients: {sorted(CLIENTS - roots.keys())}")
-    if (libraries or tests) and baseline:
-        groups = {"library", "tests"} if tests else {"library"}
+    roots, refs, omitted = selection(src, work, jobs, libraries=libraries, examples=examples, tests=tests)
+    groups = replay_groups(libraries, examples, tests)
+    if supplements and "examples" in groups and BITWISE not in roots:
+        raise SystemExit(f"missing positive client: {BITWISE}")
+    if (libraries or examples or tests) and baseline:
         baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] in groups])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
@@ -545,12 +674,17 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, tests=False, su
             row[t]["upstream"], printed = refs[path, t]
             if path in ("library/num.lem", "library/string.lem"):
                 check_primitives(path, row[t], printed, catalog)
+    if examples or any(r["group"] == "examples" for r in rows):
+        check_examples(rows)
+    if "tests" in groups:
+        check_test_selection(rows, omitted)
     summary, blockers = summarize(rows, baseline, supplements=supplements)
     if rev != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril changed during the replay")
     return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
-                librariesOnly=libraries, librariesAndTests=tests, supplements=supplements, nativeStandard=native,
+                librariesOnly=libraries, examplesOnly=examples, librariesAndTests=tests,
+                supplements=supplements, nativeStandard=native,
                 summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
 
 
@@ -560,9 +694,10 @@ if __name__ == "__main__":
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--baseline", type=Path)
-    subset = parser.add_mutually_exclusive_group()
-    subset.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
-    subset.add_argument("--tests", action="store_true", help="run the upstream positive tests and all library roots")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--examples", action="store_true", help="check all 12 examples and the 30 library roots")
+    scope.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
+    scope.add_argument("--tests", action="store_true", help="check the 16 positive tests and the 30 library roots")
     parser.add_argument("--supplements", action="store_true",
                         help="also try guarded unfoldr, declared word widths and an explicit HOL4 ARB where needed")
     parser.add_argument("--native", action="store_true",
@@ -572,7 +707,8 @@ if __name__ == "__main__":
     base = json.loads(args.baseline.read_bytes()) if args.baseline else None
     with tempfile.TemporaryDirectory() as tmp:
         ledger = checkpoint(Path(tmp), remote, args.jobs, base,
-                            libraries=args.libraries, tests=args.tests, supplements=args.supplements, native=args.native)
+                            libraries=args.libraries, examples=args.examples, tests=args.tests,
+                            supplements=args.supplements, native=args.native)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))

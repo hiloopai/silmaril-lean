@@ -5,6 +5,9 @@ linking its imports, evaluating its claims and proving them in a target
 theory are separate tasks. The [coverage audit][audit] runs the file linker
 and the pinned compiler on the same roots for HOL4 and Isabelle/HOL.
 The [language and proof map](lem-coverage.md) gives the hypotheses behind each step.
+The [manual display audit](lem-shallow.md#manual-displays-and-the-unequal-length-counterexample)
+separates active examples, excluded bodies and modeling limits. It
+includes a kernel refutation of the unrestricted `unzip_zip` lemma.
 
 ## Link named sources
 

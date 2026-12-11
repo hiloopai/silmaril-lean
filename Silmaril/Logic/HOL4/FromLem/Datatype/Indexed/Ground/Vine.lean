@@ -4,6 +4,7 @@ public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Ground.Thms
 public import Silmaril.Logic.HOL4.FromLem.Datatype.Indexed.Vine
 public import Silmaril.Logic.HOL4.FromLem.Names.Pin
 public import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
+import all Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Example
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 @[expose] public section
@@ -53,6 +54,7 @@ theorem specialized_equation (V : Family.Vocabulary 0) :
   lem_show Reads ToIsabelle.Variant.Ground.Example.world ToIsabelle.Variant.Ground.Example.lhs
   exact (ToIsabelle.comparison_iff ..).mp ToIsabelle.Variant.Ground.Example.equation
 
+def miss := Shallow.namedClaim specialized.development ["Client", "miss"] (by lem_rfl)
 def hit := Shallow.namedClaim specialized.development ["Client", "hit"] (by lem_rfl)
 
 theorem hit_holds : hit.Holds := by
@@ -86,19 +88,76 @@ theorem rejects (V : Family.Vocabulary 0) (b : Bool) (xs : List Input) :
   exact (congrFun (eq_of_heq ((Core.Ref.mk _ after.read.symbol Core.Ty.param).eval_term
     _ _ Fin.elim0 _)) _).trans (negative b xs)
 
+/-! The constructor schemes use the empty identity substitution. Keep
+the assignment chosen by the client so the calls reduce in the kernel. -/
+
+abbrev vineHead : Core.TypeCtor := ⟨["Vine"], "vine2", 0, 0⟩
+abbrev knotHead : Core.TypeCtor := ⟨["Vine"], "knot3", 0, 0⟩
+abbrev vine2 : Core.Ty 0 := .named vineHead anchor .param
+abbrev knot3 : Core.Ty 0 := .named knotHead anchor .param
+
+def leaf :=
+  lem_export% specialized.development ["Vine", "Leaf"] ⟨0, .arr .bool vine2⟩
+def rise :=
+  lem_export% specialized.development ["Vine", "Rise"] ⟨0, .arr (.prod .bool knot3) vine2⟩
+def load :=
+  lem_export% specialized.development ["Vine", "Load"] ⟨0, .arr (.prod .bool .bool) knot3⟩
+def back :=
+  lem_export% specialized.development ["Vine", "Back"] ⟨0, .arr (.list vine2) knot3⟩
+
+abbrev groundEnv : Core.TyEnv 0 := fun _ => ⟨Bool, false⟩
+abbrev Child := @Core.Val _ specialized.development.world.types groundEnv knot3
+
+noncomputable def Leaf : Bool → Input :=
+  cast (by lem_rfl) (specialized.development.world.runtime _ leaf.symbol groundEnv)
+noncomputable def Rise : Bool × Child → Input :=
+  cast (by lem_rfl) (specialized.development.world.runtime _ rise.symbol groundEnv)
+noncomputable def Load : Bool × Bool → Child :=
+  specialized.development.world.runtime _ load.symbol groundEnv
+noncomputable def Back : List Input → Child :=
+  cast (by lem_rfl) (specialized.development.world.runtime _ back.symbol groundEnv)
+
+/-- Identify the shared regular allocation with the published constructors. -/
+theorem returned_eq (b : Bool) (xs : List Input) : returned b xs = Rise (b, Back xs) := by lem_rfl
+
+theorem reader_back (V : Family.Vocabulary 0) (b : Bool) (xs : List Input) :
+    reader V (Rise (b, Back xs)) = false :=
+  (congrArg (reader V) (returned_eq b xs).symm).trans (rejects V b xs)
+
+theorem bud_eq (x : Bool) : specialized.development.world.runtime _ after.bud.symbol Fin.elim0 x =
+    Rise (false, Load (true, x)) := by lem_rfl
+
+theorem fallen_eq : specialized.development.world.runtime _ after.fallen.symbol Fin.elim0 =
+    Rise (true, Back [Leaf true]) := by lem_rfl
+
+theorem miss_eq : miss.claim.run = specialized.development.world.runtime _ after.read.symbol
+    Fin.elim0 (specialized.development.world.runtime _ after.fallen.symbol Fin.elim0) := by lem_rfl
+
+theorem miss_false : miss.claim.run = false :=
+  miss_eq.trans ((congrArg (specialized.development.world.runtime _ after.read.symbol Fin.elim0)
+    (fallen_eq.trans (returned_eq true [Leaf true]).symm)).trans (negative true [Leaf true]))
+
+theorem miss_invalid (V : Family.Supply) :
+    ¬Family.family.holds (Development.runtime specialized.development.world) (Family.claim V miss.claim) := by
+  rw [Development.runtime, Family.claim_run_iff, miss_false]
+  exact Bool.false_ne_true
+
 def v : QName := ⟨"vine", "vine2"⟩
 def k : QName := ⟨"vine", "knot3"⟩
 
 variable {O : TypeOps} (B : Library O) (hv : O v = none) (hk : O k = none)
 
 def vp : B.Pin :=
-  ⟨⟨⟨["Vine"], "vine2", 0, 0⟩, anchor⟩, v, by decide, by decide, by decide, by decide, hv⟩
+  ⟨⟨vineHead, anchor⟩, v, by decide, by decide, by decide, by decide, hv⟩
 
 def pins : (vp B hv).library.Pin :=
-  ⟨⟨⟨["Vine"], "knot3", 0, 0⟩, anchor⟩, k, by decide, by decide, by decide, by decide, hk⟩
+  ⟨⟨knotHead, anchor⟩, k, by decide, by decide, by decide, by decide, hk⟩
 
 def routes : Mapping.Plan :=
   ⟨["Leaf", "Rise", "Load", "Back"].map fun x => ⟨["Vine", x], ⟨"vine", x⟩, .generated⟩, by decide⟩
+
+/-- Canonical keys of the four typed resolutions, in route order. -/
+theorem constructor_keys : [leaf.key, rise.key, load.key, back.key] = routes.val.map (·.source) := by lem_rfl
 
 def published := (Generated.published? specialized (schema checked) (pins B hv hk).library
   "vine" [] routes (.empty _)).get (by lem_rfl)
