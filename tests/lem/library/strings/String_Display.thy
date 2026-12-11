@@ -1,5 +1,5 @@
 theory String_Display
-  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws Migration_client
+  imports Lem_show_extra Lem_stringAuxiliary Lem_string_extraAuxiliary NumberLaws Migration_client Collections_client
 begin
 
 termination Lem_string.concat by lexicographic_order
@@ -160,10 +160,42 @@ lemma migration_list:
   "legacy_folded f xs z = List.foldr f xs z"
   by (simp_all add: legacy_both_def legacy_first_def legacy_rest_def legacy_folded_def)
 
+lemma migration_collections:
+  "legacy_at xs n = List.nth xs n"
+  "legacy_choose s d = set_choose s"
+  "s \<noteq> {} \<Longrightarrow> legacy_choose s d \<in> s"
+  "finite s \<Longrightarrow> set (legacy_elements s) = s \<and> distinct (legacy_elements s) \<and>
+    length (legacy_elements s) = legacy_size s"
+  by (simp_all add: legacy_at_def legacy_choose_def legacy_size_def legacy_elements_def
+    distinct_card[symmetric])
+
+lemma migration_map:
+  "legacy_all P m \<longleftrightarrow> (\<forall>k v. m k = Some v \<longrightarrow> P k v)"
+  "legacy_exist x y P m \<longleftrightarrow> (\<exists>k v. m k = Some v \<and> P k v)"
+  by (auto simp add: legacy_all_def legacy_exist_def map_to_set_def)
+
+text \<open>The imported Map.all conjoins the lookup with the predicate.
+  Compare it and its negated dual with the actual printed aliases.\<close>
+
+lemma migration_map_agreement:
+  "(legacy_all P m = (\<forall>k v. P k v \<and> m k = Some v)) \<longleftrightarrow>
+    (\<forall>k v. m k = Some v) \<or> \<not> legacy_all P m"
+  "(legacy_exist x y P m = (\<not> (\<forall>k v. \<not> P k v \<and> m k = Some v))) \<longleftrightarrow>
+    (\<forall>k v. m k = Some v) \<or> legacy_exist x y P m"
+  unfolding migration_map by blast+
+
+lemma migration_empty_map:
+  "legacy_all P Map.empty"
+  "\<not> legacy_exist x y P Map.empty"
+  "\<not> (\<forall>k v. P k v \<and> Map.empty k = Some v)"
+  "\<not> (\<forall>k v. \<not> P k v \<and> Map.empty k = Some v)"
+  by (simp_all add: migration_map)
+
 ML \<open>
   val proofs = @{thms byte_codes empty_separator concat_boundary byte_offset replicated_byte comparisons decimal_helpers decimal_dictionaries
     decimal_digit parse_acc decimal_unsigned signed_roundtrip integer_roundtrip
-    quote_bytes display_list display_set display_relation migration_option migration_list}
+    quote_bytes display_list display_set display_relation migration_option migration_list
+    migration_collections migration_map migration_map_agreement migration_empty_map}
   val _ = if forall (null o Thm.hyps_of) proofs andalso null (Thm_Deps.all_oracles proofs)
           then () else error "unexpected hypothesis or oracle"
 \<close>

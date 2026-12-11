@@ -25,8 +25,8 @@ GENERATED = {
     "hol": "6805cc304f62b8edb9f0f9e5033067144f63d16d64c1828a7284212fbadf8814",
 }
 MIGRATION = {
-    "isa": "6f77a2598928157e0eb14390e9fc684a3d5d1efb6efa102b7c7f34cbdc8201ed",
-    "hol": "601fafc75c3341aff1271d5078a175bd0ad009f0a993c096c472cd8311c2d6f1",
+    "isa": "955841ac0be478eab569608c882c31e50a28bc095528d538f668ea63a694d64a",
+    "hol": "9180391fedf1bb3dd1c161d993bf42b80ec8dd4f94ed211150ccfde95c21738a",
 }
 
 
@@ -71,14 +71,15 @@ def generate(src, dest, target):
     from standard import migration as migration_sources
     fixture = dest / "client"
     fixture.mkdir()
-    for n in MODULES:
+    for n in MODULES + ["map"]:
         shutil.copy(lib / (n + ".lem"), fixture)
-    batch = migration_sources(lib)
+    subprocess.run([*cmd, "-wl_rename", "err", "map.lem"], cwd=fixture, env=env, check=True)
+    batch = migration_sources(lib, collections=True)
     for name, text in batch:
         (fixture / name).write_text(text)
     subprocess.run([*cmd, "-wl_rename", "err", *(name for name, _ in batch)],
                    cwd=fixture, env=env, check=True)
-    names = ("lem_pervasives_extra", "migration_client", "pervasives_extra")
+    names = ("lem_map", "lem_pervasives_extra", "pervasives_extra", "migration_client", "collections_client")
     paths = [dest / (n.capitalize() + ".thy" if target == "isa" else n + "Script.sml")
              for n in names]
     check_bundle(paths, MIGRATION[target])
@@ -119,7 +120,7 @@ end
 
 
 def hol(dest, labels):
-    for n in MODULES:
+    for n in MODULES + ["map"]:
         path = dest / ("lem_" + n + "Script.sml")
         path.write_text(path.read_text().replace(
             "Lib.with_flag (computeLib.auto_import_definitions, false)",

@@ -1,7 +1,7 @@
 Theory StringDisplay
 Ancestors
   lem_show_extra lem_show lem_string_extra lem_relation lem_basic_classes string list pred_set lem_string
-  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client
+  arithmetic ASCIInumbers numposrep integer lem_num_extra migration_client collections_client finite_map
 
 Theorem byte_codes:
   (!c. CHR (ORD c) = c) /\
@@ -175,6 +175,43 @@ Proof
   simp [legacy_both_def, legacy_first_def, legacy_rest_def, legacy_folded_def]
 QED
 
+Theorem migration_collections:
+  (!xs n. legacy_at xs n = EL n xs) /\
+  (!s d. legacy_choose s d = CHOICE s) /\
+  (!s d. s <> {} ==> legacy_choose s d IN s) /\
+  (!s. FINITE s ==> set (legacy_elements s) = s /\ ALL_DISTINCT (legacy_elements s) /\
+    LENGTH (legacy_elements s) = legacy_size s)
+Proof
+  simp [legacy_at_def, legacy_choose_def, legacy_elements_def, legacy_size_def, SET_TO_LIST_INV, SET_TO_LIST_CARD, CHOICE_DEF]
+QED
+
+Theorem migration_map:
+  (!p m. legacy_all p m <=> (!k v. FLOOKUP m k = SOME v ==> p k v)) /\
+  (!x y p m. legacy_exist x y p m <=> (?k v. FLOOKUP m k = SOME v /\ p k v))
+Proof
+  simp [legacy_all_def, legacy_exist_def, FEVERY_DEF, FLOOKUP_DEF,
+        pairTheory.UNCURRY_DEF] >> metis_tac []
+QED
+
+(* Map.all conjoins the lookup with the predicate. Compare the
+   printed tests with that unrestricted conjunction and its dual. *)
+Theorem migration_map_agreement:
+  (!p m. (legacy_all p m <=> (!k v. p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ ~legacy_all p m) /\
+  (!x y p m. (legacy_exist x y p m <=> ~(!k v. ~p k v /\ FLOOKUP m k = SOME v)) <=>
+     (!k v. FLOOKUP m k = SOME v) \/ legacy_exist x y p m)
+Proof
+  rewrite_tac [migration_map] >> metis_tac []
+QED
+
+Theorem migration_empty_map:
+  !x y p. legacy_all p FEMPTY /\ ~legacy_exist x y p FEMPTY /\
+    ~(!k v. p k v /\ FLOOKUP FEMPTY k = SOME v) /\
+    ~(!k v. ~p k v /\ FLOOKUP FEMPTY k = SOME v)
+Proof
+  simp [migration_map]
+QED
+
 val _ = List.app (fn th =>
   if null (hyp th) andalso null (free_vars (concl th)) andalso
      List.all (fn tag => tag = "DISK_THM") (fst (Tag.dest_tag (Thm.tag th)))
@@ -182,4 +219,5 @@ val _ = List.app (fn th =>
   [byte_codes, empty_separator, concat_boundary, byte_offset, replicated_byte, comparisons,
    decimal_helper, decimal_helpers, decimal_printed,
    decimal_dictionaries, decimal_unsigned, read_unsigned, signed_roundtrip, integer_roundtrip,
-   quote_bytes, display_list, display_set, display_relation, migration_option, migration_list]
+   quote_bytes, display_list, display_set, display_relation, migration_option, migration_list,
+   migration_collections, migration_map, migration_map_agreement, migration_empty_map]

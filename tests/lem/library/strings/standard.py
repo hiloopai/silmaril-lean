@@ -10,15 +10,23 @@ HERE = Path(__file__).resolve().parent
 ROOTS = ("string", "string_extra", "show", "show_extra", "transform")
 
 
-def migration(lib):
-    """Shared input for Standard and the pinned compiler's two backends."""
+def migration(lib, collections=False):
+    """The native replay also includes the aliases with mathematical imports."""
     lines = (lib / "transform.lem").read_bytes().splitlines(keepends=True)
-    block = lines[:92] + lines[197:203] + [lines[i - 1] for i in (209, 229, 257)]
-    return [("pervasives_extra.lem",
-             "declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
-             "include import List Maybe Num List_extra\n"),
-            ("transform.lem", b"".join(block).decode()),
-            ("migration_client.lem", (HERE / "migration_client.lem").read_text())]
+    block = lines[:92]
+    facade = ("declare {isabelle;hol;ocaml;coq} rename module = Lem_pervasives_extra\n"
+              "include import List Maybe Num List_extra\n")
+    clients = ["migration_client.lem"]
+    if collections:
+        facade += "include import Basic_classes Map Set Set_extra\n"
+        block += [lines[i - 1] for i in (131, 132, 133, 138, 146, 147, 172, 174, 176, 177, 187, 188, 192)]
+        clients.append("collections_client.lem")
+    block += lines[197:203] + [lines[208]]
+    if collections:
+        block.append(lines[227])
+    block += [lines[i - 1] for i in (229, 257)]
+    return [("pervasives_extra.lem", facade), ("transform.lem", b"".join(block).decode())] + [
+        (name, (HERE / name).read_text()) for name in clients]
 
 
 def fixtures(lib):
