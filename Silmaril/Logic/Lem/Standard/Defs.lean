@@ -196,7 +196,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let views v w hr hd := { p.stringViews scalar v w hr hd with
     sets? := sets.bind (fun c => p.setPatterns c w hr hd) }
   let casesPart := p.viewHooks a (p.syntaxPart i) views full
-  let classes := Classes.Adapter.adapter t p.types r cls
+  let classes := Classes.Adapter.hooks cls
   let more := classes.orElse (LocalMatch.Qualified.hooks p cls (p.syntaxPart i) views)
   let applications := (p.fieldArguments cls).orElse
     {classes with plan := more.plan, installKeys := more.installKeys, propose := more.propose}
