@@ -290,9 +290,11 @@ They contain a tuple whose grouping is lost, a hidden size, a missing
 lower bound, a noninjective sum, or an unobserved ordinary parameter.
 The pin introduces a fresh hidden parameter in one printed scheme and
 omits the lower bound in another. Conversely, its
-[numeric comparison][sizecompare] reports a mismatch for two child
-indices `w + j` and `w + 1`. Standard checks the specialized child
-widths against the original fields. The pinned HOL printer reports
+[numeric comparison][sizecompare] reports a mismatch at child
+indices `w + j` and `w + 1` in `Pack (payload x)`. With identical
+declarations it accepts `Pack x` and prints the expected field indices
+in both schemes. Standard checks the nested applications at those
+widths and rejects a specialization at the outer width alone. The pinned HOL printer reports
 `Recursive function with nvars` on the reference-positive clients.
 The Isabelle printer writes underscores for the lengths of `mk`.
 The model theorems make no claim about loading those generated files

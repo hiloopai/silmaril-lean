@@ -197,6 +197,8 @@ def check_indexed(src, work):
         "basic": "forall ''n. (vector bool ''n) -> Nodes.t4 ''n",
         "lists": "forall ''n 'a. (vector (list 'a) ''n) -> Nodes.pack 'a ''n",
         "phantom": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
+        "sumField": "forall ''n ''p 'a. (Nodes.tag (''n + ''p) 'a) -> Nodes.pack 'a ''n ''p",
+        "shiftField": "forall ''n ''p 'a. (Nodes.tag (1 + ''n) 'a) -> Nodes.pack 'a ''n ''p",
         "scale": "forall ''n. (vector bool (''n * 2)) -> vector bool (''n * 2)",
         "hidden": "forall ''a ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "noRange": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",

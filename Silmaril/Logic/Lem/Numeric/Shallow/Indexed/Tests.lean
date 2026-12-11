@@ -19,6 +19,9 @@ and pack 'a ''w ''j = Pack of tag ''w 'a"
 private def payload := decl ++ "
 let payload x : tag ''n 'a = Tag x"
 private def wrap := "let mk x : pack 'a ''n ''p = Pack (payload x)"
+private def raw := "let mk x : pack 'a ''n ''p = Pack x"
+private def sum := payload.replace "of tag ''w 'a" "of tag (''w + ''j) 'a"
+private def shift := payload.replace "of tag ''w 'a" "of tag (''w + 1) 'a"
 private def forwarded := wrap ++ "
 let pass v : pack 'a ''i ''j = mk v
 let read (p : pack bool 2 7) = match p with Pack (Tag xs) -> xs.[1] end
@@ -62,8 +65,10 @@ let payload x = Tag x") wrap, true, none),
      "let mk x : vector bool (''n + (2 * ''k)) = keep x", true, none),
    ("extra", use "let keep (v : vector bool ''w) (a : 'a) = v"
      "let mk x y : vector bool ''n = keep x y", true, none),
-   ("sum", use (payload.replace "of tag ''w 'a" "of tag (''w + ''j) 'a") wrap, false, some []),
-   ("shift", use (payload.replace "of tag ''w 'a" "of tag (''w + 1) 'a") wrap, false, some [])]
+   ("sumField", use sum raw, true, some []),
+   ("shiftField", use shift raw, true, some []),
+   ("sum", use sum wrap, false, some []),
+   ("shift", use shift wrap, false, some [])]
 
 private def check (t : Surface.Target) (ss : Sources) (expected : Option (List Bool)) : Bool := Id.run do
   let [lib, user] := ss | return false
@@ -104,8 +109,7 @@ private def slots (t : Surface.Target) : Bool := Id.run do
 -- Check the actual input inferred across each arithmetic edge. Merely
 -- accepting a function whose domain discarded the extra size would fail.
 private def widths (t : Surface.Target) : Bool := Id.run do
-  for (edge, size) in [("''w + ''j", 12), ("''w + 1", 6)] do
-    let lib := payload.replace "of tag ''w 'a" ("of tag (" ++ edge ++ ") 'a")
+  for (lib, size) in [(sum, 12), (shift, 6)] do
     let .ok d := Standard.linkSources t (use lib wrap) | return false
     let b : Core.Ty 0 := .named ⟨["Nodes"], "pack", 1, 2⟩ (Fin.cases 5 (fun _ => 7)) (fun _ => .nat)
     let admit := fun n => (d.specialize name [5, 7] [.nat] (.arr (Vector.vec .nat n) b)).isOk
