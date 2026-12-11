@@ -77,6 +77,7 @@ private theorem table (b : Backend) :
     (checked b).toOption.map (fun d => grid (read d)) =
     (checked b).toOption.map (fun d => grid (invoke d)) := by
   cases b <;> lem_rfl
+
 private theorem both (base : TypeModel) (wide : Bool) (a : Nat × Bool) :
     boxed (SizeOp.meaning selected.profile base .signExtend (params (selected.profile.types base) wide) a) =
         boxed (operation wide true) ∧
@@ -268,6 +269,15 @@ private theorem agree {D : TypeModel} (hu : (world d.hol).types = D) (hv : (worl
   rw [z]
   apply eq_of_heq
   exact (across hu _ _ _).trans (ha.trans (ib.symm.trans (across _ hv _ _)))
+
+include ok in
+theorem reduct_casts :
+    (Development.runtime (world d.hol)).reduct (toHOL : Hom (castFragment d) _) =
+      (Development.runtime (world d.isa)).reduct toIsa := by
+  obtain ⟨a,r,eq⟩ := joint
+  cases Except.ok.inj (ok.symm.trans r)
+  have same := d.types_eq ok eq
+  exact Agreement.reduct_of_values d rfl same.symm (agree ok rfl same.symm)
 
 include ok in
 theorem entails_casts (ps : Set (Sentence (castFragment d))) (q : Sentence (castFragment d))

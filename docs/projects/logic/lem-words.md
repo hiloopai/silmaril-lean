@@ -105,9 +105,12 @@ narrowing functions agree everywhere. Byte 130 separates the two
 widening functions. `joint` proves that the Standard links also pass
 the joint CrossTarget audit. `cast_binding` and `primitive_binding`
 supply every named client and both polymorphic primitives.
-`entails_casts` proves both directions of entailment over this
-fragment under arbitrary translated premises. The successful joint
-link is its only source hypothesis. All these results refer to the
+`reduct_casts` gives equality of the source interpretations restricted
+to these symbols. `satisfaction_casts` gives the same truth value in
+the two induced target models for each translated sentence.
+`entails_casts` proves both directions of entailment under arbitrary
+translated premises. The successful joint link is their only source
+hypothesis. All these results refer to the
 three quoted files and their declared imports.
 
 The pinned replay also checks all 312 type declarations, instances
@@ -191,7 +194,9 @@ and scoped name on each side. `Agreement.portable` requires the
 one-bit condition at every assignment for unrestricted extraction
 and update. It imposes no width bound on the other operations.
 `binding` and `value` recover actual symbols and equal values on
-a common carrier table. Entailment uses the designated development
+a common carrier table. `reduct` identifies the restricted interpretations.
+`satisfaction` transfers truth in the two induced models.
+Entailment uses the designated development
 contracts. It makes no assertion about other globals or arbitrary
 theories in either prover.
 

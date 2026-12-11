@@ -51,6 +51,22 @@ theorem primitive_binding (sign : Bool) :
   Proofs.primitive_binding ok sign
 
 include ok in
+/-- The two compiled interpretations agree on the entire cast fragment. -/
+theorem reduct_casts :
+    (Development.runtime (world d.hol)).reduct (toHOL : Hom (castFragment d) _) =
+      (Development.runtime (world d.isa)).reduct toIsa :=
+  Proofs.reduct_casts ok
+
+include ok in
+/-- Satisfaction in the two target models, for any common sentence. -/
+theorem satisfaction_casts (q : Sentence (castFragment d)) (V : HOL4.FromLem.Family.Supply) :
+    HOL4.FromLem.Family.family.holds (Development.runtime (world d.hol))
+        (HOL4.FromLem.Family.sentence V (q.map toHOL)) ↔
+      (ToIsabelle.translate (q.map toIsa)).holds (ToIsabelle.expand (Development.runtime (world d.isa))) := by
+  rw [HOL4.FromLem.Family.sat_iff, ToIsabelle.satisfaction, ToIsabelle.restrict_expand,
+    q.holds_map, q.holds_map, reduct_casts ok]
+
+include ok in
 /-- Two-way entailment over the four compiled functions and the
 portable primitives in the same link. -/
 theorem entails_casts (ps : Set (Sentence (castFragment d))) (q : Sentence (castFragment d))
