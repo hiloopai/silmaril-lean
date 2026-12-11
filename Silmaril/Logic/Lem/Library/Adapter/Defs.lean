@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Elaboration.World.Carriers
 public import Silmaril.Logic.Lem.Library.Adapter.Equations
 public import Silmaril.Logic.Lem.Library.Adapter.Source
 public import Silmaril.Logic.Lem.Library.Scalar.Symbols
@@ -129,13 +130,27 @@ def ownBasis (target : Surface.Target) (base : TypeModel) : BasisIn base (rules 
 variable {t : Surface.Target} {base : TypeModel} {r : Rules}
   (inc : (rules t base).Included r) (basis : BasisIn base r)
 
-def expression (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+def importsAt {D : TypeModel} (h : Scalar.types base = D) (i : Component (rules t base) r D)
+    {w : World} (hr : w.rules = some r) (hd : w.types = D) : Imports base w (hd.trans h.symm) :=
+  Basis.includeAt (model base) h hd (i.includes hr hd)
+
+theorem importsAt_eq {D : TypeModel} (h : Scalar.types base = D) (i : Component (rules t base) r D)
+    {w : World} (hr : w.rules = some r) (hd : w.types = D) :
+    importsAt h i hr hd =
+      includeThrough ((cast (congrArg (Component (rules t base) r) h.symm) i).includes hr (hd.trans h.symm))
+        (ownBasis t base) := by cases h; rfl
+
+def expressionUsing (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base)
+    (i : Imports base w hd) :
     ExpressionHook w := fun ns ps _ ls Γ e _ =>
   if !reserved e.val then none else some do
-    let i := includeThrough (w.includes hr hd) basis
     let ⟨⟨a, u⟩, hu⟩ ← lowerLiteral w i Γ e
     let proof := inc.2.1 w.frame ns ps ls Γ e.val a u ⟨hd, hu⟩
     return ⟨a, Checked.adapt u hr proof⟩
+
+def expression (w : World) (hr : w.rules = some r) (hd : w.types = Scalar.types base) :
+    ExpressionHook w :=
+  expressionUsing inc w hr hd (includeThrough (w.includes hr hd) basis)
 
 def representation? (s : Scope) (p : Surface.Path) : Option Symbol := do
   let k ← (s.visible.resolve p.root.span (components p)).toOption

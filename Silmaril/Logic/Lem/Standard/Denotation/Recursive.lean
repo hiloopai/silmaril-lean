@@ -11,7 +11,7 @@ public section
 namespace Silmaril.Logic.Lem.Standard.Denotation
 open Core Elaboration Development Recursion.Source
 
-variable {w u z : World} {ns : Scope} {bs : List Binding} (q : Accepted u ns bs)
+variable {w u z : World} {ns : Scope} {bs : List Binding} {ps : List String} (q : Accepted u ns bs ps)
 
 /-- An executable construction of the unique fresh table for this particular rule.
 The rank check works independently of the preceding interpretation. -/
@@ -42,8 +42,8 @@ theorem Cut.recursive_iff (P : InstallPolicy) (C : Contract w.frag)
 /-- For a selected installation using the checked group batch, each
 original clause or list case has its source equation in the *actual*
 reduct. This uses the same clauses as `Accepted.defines`. -/
-theorem recursive_source {t reg fs} (b : Build t reg w fs) (a : CrossTarget.Scheduled.Site b.world)
-    (job : a ∈ CrossTarget.Scheduled.sites b.files) (checked : Selected a.before a.scope t a.decl)
+theorem recursive_source {t reg fs ps} (b : Build t reg w fs) (a : CrossTarget.Scheduled.Site b.world)
+    (job : a ∈ CrossTarget.Scheduled.sites b.files) (checked : Selected a.before a.scope t a.decl ps)
     {ok : a.before.rules.isSome} (tail : Extension checked.accepted.world a.after)
     (batch : Cut a.install.extension (.id _) ((Extension.install _ checked.accepted.primitives ok).comp tail))
     (P : InstallPolicy) (C : Contract w.frag)

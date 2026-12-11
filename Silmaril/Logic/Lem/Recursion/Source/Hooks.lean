@@ -27,7 +27,7 @@ variable {w : World} {s : Scope} {bs : List Binding}
 
 /-- The reference executes well-founded recursion. The implementation
 uses bounded evaluation. Both agree with the least partial graph. -/
-def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
+def Accepted.primitives {ps} (q : Accepted w s bs ps) : Elaboration.Primitives w :=
   letI := w.types
   let g := q.group
   let S := q.header.sig
@@ -44,7 +44,7 @@ def Accepted.primitives (q : Accepted w s bs) : Elaboration.Primitives w :=
       (q.eval_eq w.runtime δ).trans (g.evalWF_eq _ δ _ _).symm)
     abstractModel := fun [_] => S.model (q.eval w.model) }
 
-theorem Accepted.install_eq (q : Accepted w s bs) : w.install q.primitives = q.world := rfl
+theorem Accepted.install_eq {ps} (q : Accepted w s bs ps) : w.install q.primitives = q.world := rfl
 
 /-- Semantic policy independent of the recognizer and termination checker.
 The installed table is the unique total solution of the *least* partial
@@ -52,9 +52,9 @@ semantics. Clause correspondence includes ordinary expression formation. -/
 def GroupDeclares (target : Surface.Target) (before : Elaboration.Frame) (s : Scope)
     (d : Surface.Decl) (p : Publication) (after : Elaboration.Frame) : Prop :=
   ∃ (w : World) (ts : Surface.Targets) (bs : List Binding)
-    (table : Σ env : Scope, Header w env bs) (g : Group w.frag table.2.sig),
+    (table : Σ ps : List String, Σ env : Scope, Header w env bs ps) (g : Group w.frag table.2.2.sig),
     w.frame = before ∧ d.val = .value (.recursive ts bs) ∧ Elaboration.selected target ts = true ∧
-    let h := table.2
+    let h := table.2.2
     p = {values := h.names} ∧ Inputs w s bs h ∧
     (∀ i, Rows h (h.bindings i) (g.rules i)) ∧
     letI := w.types
@@ -128,11 +128,11 @@ def Governed (r : Elaboration.Rules) (d : Surface.DeclNode) : Prop :=
   (∀ w s span p v cs, r.declarationStep w s ⟨span, d⟩ p v cs →
     (policy r.target).declarationStep w s ⟨span, d⟩ p v cs)
 
-theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
+theorem Selected.declares {t d ps} (x : Selected w s t d ps) {p : Publication}
     (hp : p = {values := x.accepted.header.names}) :
     GroupDeclares t w.frame s d p x.accepted.world.frame := by
   let _ := w.types
-  exact ⟨w, _, _, ⟨s, x.accepted.header⟩, _, rfl, x.source, x.active, hp, .lists _ x.lists, x.accepted.source, _,
+  exact ⟨w, _, _, ⟨ps, s, x.accepted.header⟩, _, rfl, x.source, x.active, hp, .lists _ x.lists, x.accepted.source, _,
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
@@ -153,7 +153,9 @@ def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy
     (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication) :
     Elaboration.Check (Elaboration.Installation w s d p) := do
   let fuel := 4 * (d.span.stop.offset - d.span.start.offset) + 1
-  (check w s t fuel d).bind fun x => do
+  -- The first name proposes a scope. Each member checks its own pending signature.
+  let ps := ((p.values.head?.bind (fun x => s.pending.lookup x)).map (·.params)).getD []
+  (check w s t fuel d ps).bind fun x => do
     if hp : p = {values := x.accepted.header.names} then
       return ⟨w.install x.accepted.primitives, .install w _ (by simp [hr]), r, hr, by
         rw [x.accepted.install_eq]
@@ -181,7 +183,7 @@ def installNaturals {t r D ts bs} (component : Elaboration.Component (policy t) 
         (Naturals.methods map imports on s.visible d.span).bind fun ⟨laws⟩ => do
           let _ := w.types
           have rule : GroupDeclares t w.frame s d p q.world.frame :=
-            ⟨w, _, _, ⟨_, q.header⟩, _, rfl, src, ok.1, ok.2.1, .naturals _ supported laws ok.2.2, q.source, _,
+            ⟨w, _, _, ⟨[], _, q.header⟩, _, rfl, src, ok.1, ok.2.1, .naturals _ supported laws ok.2.2, q.source, _,
               congrArg q.header.interpreted (q.expand_eq w.runtime)⟩
           return ⟨w.install q.primitives, .install w _ on, r, hr, component.rules.2.2.1 _ _ _ _ _ (.inl rule)⟩
       else Elaboration.reject d.span "expected an active group of natural-number functions"

@@ -7,7 +7,7 @@ namespace Silmaril.Logic.Lem.Pattern.Linker.Proofs
 
 open Core Elaboration
 
-variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {a : Ty 0}
+variable {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F} {n : Nat} {a : Ty n}
   {w v z : World} {k : Key} {sig : Scheme}
 
 theorem total (p : Pat M a) (h : total? p = true) : Total p := by
@@ -53,7 +53,7 @@ theorem map_bindings {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F 
     (congrFun (congrFun (congrFun (f.runtimeAt_reduct hd) _) c) δ).trans eq⟩
 
 theorem value {v : Frame} {hd : v.types = I} {s : Scope} {p : Pat M a} {u : Closed F a}
-    (h : Binds v hd s p u) (δ : TyEnv 0) {σ : Env δ (p.scope []).ctx}
+    (h : Binds v hd s p u) (δ : TyEnv n) {σ : Env δ (p.scope []).ctx}
     (hm : p.Matches δ (u.value M δ) [] (fun i => i.elim0) σ)
     (i : Fin (p.scope []).length) (c : v.frag.Const (scheme (p.scope []) i))
     (hc : v.lookup (key s (p.scope []) i) = some ⟨_, c⟩) :

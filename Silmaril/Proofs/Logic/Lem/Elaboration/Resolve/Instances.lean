@@ -9,6 +9,45 @@ namespace Silmaril.Logic.Lem.Elaboration.Proofs.Instances
 open Core Directives.Inline
 variable {F : Fragment} {n m d : Nat}
 
+private theorem used_eq {a : Ty n} {σ τ : Fin n → Ty d} (eq : a.subst σ = a.subst τ)
+    (i : Fin n) (used : i ∉ remaining a) : σ i = τ i := by
+  let lift := fun (ρ : Fin n → Ty d) (x : Nat) => if h : x < n then ρ ⟨x,h⟩ else .bool
+  let p := Inference.instantiate (n := 0) ⟨n,a⟩ 0
+  have inst (ρ : Fin n → Ty d) : Inference.Pattern.decode Fin.elim0 (lift ρ) p = a.subst ρ := by
+    rw [show p = Inference.instantiate _ _ from rfl, Inference.decode_instantiate]
+    simp [lift]
+  have mem : i.val ∈ p.vars := by simpa [remaining,p] using used
+  have h := (Inference.Pattern.decode_eq_iff p Fin.elim0 _ _).mp
+    ((inst σ).trans (eq.trans (inst τ).symm)) i.val mem
+  simpa [lift] using h
+
+theorem forwards {a : Ty n} {u : Ty 0} {args : Fin n → Ty m} (h : Forwards a u args)
+    (σ : Fin n → Ty d) :
+    a.subst σ = u.subst Fin.elim0 ↔
+      ∃ τ : Fin m → Ty d, (∀ i, (args i).subst τ = σ i) ∧
+        ∀ ρ, (∀ i, (args i).subst ρ = σ i) → ρ = τ := by
+  have domain (τ : Fin m → Ty d) : a.subst (fun i => (args i).subst τ) = u.subst Fin.elim0 := by
+    rw [← Ty.subst_comp, h.domain_eq, Ty.subst_comp]
+    exact congrArg u.subst (funext fun i => i.elim0)
+  constructor
+  · intro eq
+    let τ := fun j : Fin m => σ ((remaining a).get (j.cast h.arity.symm))
+    refine ⟨τ, ?_, ?_⟩
+    · intro i
+      by_cases absent : i ∈ remaining a
+      · obtain ⟨j,rfl⟩ := List.get_of_mem absent
+        rw [h.fresh, Ty.subst]
+        rfl
+      · exact used_eq ((domain τ).trans eq.symm) i absent
+    · intro ρ all
+      funext j
+      have e := all ((remaining a).get (j.cast h.arity.symm))
+      rw [h.fresh, Ty.subst] at e
+      exact e
+  · rintro ⟨τ,eq,_⟩
+    rw [← funext eq]
+    exact domain τ
+
 private theorem cast_forget {Γ : Ctx m d} {a b : Ty m} (eq : a = b) (t : Term F Γ a) :
     Inference.forget (eq ▸ t : Term F Γ b).erase = Inference.forget t.erase := by cases eq; rfl
 

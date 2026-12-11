@@ -86,7 +86,7 @@ theorem SameScope.hol_iff {l : Locals ps.length} (s : SameScope l ls Γ)
 
 /-- Useful also when a larger policy admits steps of other adapters. -/
 theorem declaration_after {w z : World} {s : Scope} {d : Surface.Decl} {p : Publication}
-    {c : Premise w.frag []} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
+    {c : Premise w.frag ps} (h : declaration P w.frame s d p v.frame c) (f : Extension v z) :
     declaration P w.frame s d p z.frame c :=
   Proofs.declaration_after h f
 

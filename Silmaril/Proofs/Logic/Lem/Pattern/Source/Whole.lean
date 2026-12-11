@@ -34,8 +34,8 @@ theorem exported (ok : Original f k u) : Linker.Export v.frame f.types_eq k u w.
     refine ⟨sym,found, fun δ => ?_⟩
     exact (law δ).trans (by simp only [Term.value, Term.eval_map, f.runtime_reduct])
 
-variable {V : Linker.Profile} {s : Scope} {ts b pub} {P : Profile}
-    {A : Alignment P} {h : Header V w s ts b pub} {x : h.Tree P}
+variable {V : Linker.Profile} {s : Scope} {ts b pub} {ps : List String} {P : Profile}
+    {A : Alignment P} {h : Header V w s ts b pub ps} {x : h.Tree P}
 
 theorem registered_after (ok : h.Registered v) (g : Extension v z) : h.Registered z := by
   intro i
@@ -45,16 +45,16 @@ theorem registered_after (ok : h.Registered v) (g : Extension v z) : h.Registere
 theorem binds (ok : h.Matches A f x) (g : Extension v z) :
     letI := w.frame.types
     letI := V.observations h.ev
-    Linker.Binds z.frame (f.comp g).types_eq s h.pat (x.emit (A.code w s.visible [])) :=
+    Linker.Binds z.frame (f.comp g).types_eq s h.pat (x.emit (A.code w s.visible ps)) :=
   Linker.binds_of_projections h.total (fun i => exported (after (ok.original i) g))
 
 theorem simultaneous (ok : h.Matches A f x) (g : Extension v z)
-    (active : w.rules.isSome) (δ : TyEnv 0)
-    (μ : Handler (P.forms w s.visible []) (@Site.Value [] w.types δ))
-    (ext : letI := w.types; Realizes (ps := []) w.runtime δ (A.code w s.visible []) (A.ok w s.visible []) μ) :
+    (active : w.rules.isSome) (δ : TyEnv ps.length)
+    (μ : Handler (P.forms w s.visible ps) (@Site.Value ps w.types δ))
+    (ext : letI := w.types; Realizes (ps := ps) w.runtime δ (A.code w s.visible ps) (A.ok w s.visible ps) μ) :
     letI := w.frame.types
     letI := V.observations h.ev
-    let y := x.denote (ps := []) w.frame.runtime δ μ (fun i => i.elim0)
+    let y := x.denote (ps := ps) w.frame.runtime δ μ (fun i => i.elim0)
     ∃ σ, h.pat.Matches δ y [] (fun i => i.elim0) σ ∧ h.pat.Binds δ y [] (fun i => i.elim0) σ ∧
       (∀ τ, h.pat.Matches δ y [] (fun i => i.elim0) τ → τ = σ) ∧
       ∀ i, ∃ op : z.frag.Const (Linker.scheme (h.pat.scope []) i),
@@ -65,7 +65,7 @@ theorem simultaneous (ok : h.Matches A f x) (g : Extension v z)
   obtain ⟨σ,hit,values⟩ := binds ok g δ
   have eval := x.eval_emit (w.dataLaw active) (w.listsLaw active) ext ok.meets
   have e := congrFun eval (fun i => i.elim0)
-  have got : h.pat.Matches δ (x.denote (ps := []) w.frame.runtime δ μ (fun i => i.elim0)) [] (fun i => i.elim0) σ :=
+  have got : h.pat.Matches δ (x.denote (ps := ps) w.frame.runtime δ μ (fun i => i.elim0)) [] (fun i => i.elim0) σ :=
     e ▸ hit
   exact ⟨σ, got, h.pat.matches_binds got, fun _ hm => h.pat.matches_unique δ _ _ hm got, values⟩
 

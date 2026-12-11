@@ -401,7 +401,7 @@ an explicit foreign assignment and a later success after a decline.
 | [Word types and operations](../../../Silmaril/Logic/Lem/Library/Word/Installation/Thms.lean) | Check the configured opaque head or the saved wrapper and its incoming word slot. A Size wrapper also requires the exact dictionary and class note. Any admitted interpretation uses that slot. Identity at a type header leaves the candidate's carriers unchanged. |
 | [Numeric families](../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Thms.lean) | A pending header can specify an empty domain. A definition requires a populated domain, all permitted size assignments, the original operand, dictionaries where applicable and its runtime equation. |
 | [Classes and instances](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Standard.lean), [qualified values](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Install.lean) | Check the registration, selected dictionary, slots, written bodies and their incoming lexical scopes. Inactive method rows of a selected instance require typing but have no selected implementation. |
-| [Pattern exports](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Read.lean) | One monomorphic initializer, a checked total pattern and the projections of each published binder. |
+| [Pattern exports](../../../Silmaril/Logic/Lem/Pattern/Source/Whole/Read.lean) | One initializer, a checked total pattern and every saved projection at the [shared type parameters](lem-patterns.md#polymorphic-pattern-exports). |
 | [Recursive values](../../../Silmaril/Logic/Lem/Recursion/Source/Written/Curried/Read.lean) | Check eligible curried and simultaneous jobs. The law distinguishes ranked, ordered and interpreted bodies. A partial solution does not license unconditional total equations. |
 | [Positive relations](../../../Silmaril/Logic/Lem/Indreln/Source/Coverage/Thms.lean) | Each rule premise followed by its head arguments in source order, the predicate and generated exports. Mapped callbacks use the separate extended policy. |
 | [Directives and templates](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Thms.lean) | Check the exact addition, replacement or unchanged frame, publication and operand terms. Interpret only supported tokens. Sorts and format slots retain presentation obligations. A separate format policy needs its own component. |
@@ -942,6 +942,7 @@ the justified initializer, totality, and one simultaneous match for all
 published symbols at each type assignment. The name of every typed
 occurrence is allowed. The proof reads the monomorphic types from the
 canonical exports, so no agreement of lexical traversals is required.
+This optional pass rejects polymorphic pattern exports.
 The [kernel example][typed-name-tests] checks the imported rule, the
 publication and a client's Boolean result.
 

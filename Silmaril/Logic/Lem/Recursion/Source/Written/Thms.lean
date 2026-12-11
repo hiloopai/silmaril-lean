@@ -13,18 +13,24 @@ namespace Silmaril.Logic.Lem.Recursion.Source.Written
 open Core Reconstruction.Expression
 open Elaboration (World Scope Namespace)
 
-variable {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs}
-  {I : TypeModel} {ns : Namespace} {X : Forms []} {ls : List String} {Γ : Ctx 0 ls.length}
-  {e : Surface.ExprNode} {a : Ty 0} {g : Group w.frag h.sig}
+variable {ps : List String} {w : World} {env : Scope} {bs : List Binding} {h : Header w env bs ps}
+  {I : TypeModel} {ns : Namespace} {X : Forms ps} {ls : List String} {Γ : Ctx ps.length ls.length}
+  {e : Surface.ExprNode} {a : Ty ps.length} {g : Group w.frag h.sig}
 
 /-- Other profiles keep their own handlers and may bind locals. -/
-theorem denote_enclose (t : Tree h.declarations.lookup env.visible [] X ls Γ e a)
-    (N : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv 0) (other : Handler X (Site.Value δ)) :
-    (enclose (ns := ns) t).denote (ps := []) (N.reduct Hom.left) δ (Handler.sum (Scoped.meaning N δ) other) =
-      t.denote (ps := []) N δ other :=
+theorem denote_enclose (t : Tree h.declarations.lookup env.visible ps X ls Γ e a)
+    (N : Model (w.frag.sum h.sig.fragment)) (δ : TyEnv ps.length) (other : Handler X (Site.Value δ)) :
+    (enclose (ns := ns) t).denote (ps := ps) (N.reduct Hom.left) δ (Handler.sum (Scoped.meaning N δ) other) =
+      t.denote (ps := ps) N δ other :=
   Proofs.denote_enclose t N δ other
 
-variable (rows : ∀ i, Rows h (h.bindings i) (g.rules i)) {src : Binding} {δ : TyEnv 0}
+variable (rows : ∀ i, Rows h (h.bindings i) (g.rules i)) {src : Binding} {δ : TyEnv ps.length}
+
+/-- The written head has one argument, even when its result is a function. -/
+theorem At.unary {i} (r : At h g src i ls Γ) : ∃ n p, src.head = .function n [p] := by
+  cases r with
+  | row _ u => obtain ⟨n, p, e, _⟩ := u.head; exact ⟨n, p, e⟩
+  | cases _ c => obtain ⟨n, p, e, _⟩ := c.parameter; exact ⟨n, p, e⟩
 
 include rows in
 theorem jobs (mem : src ∈ bs) : Nonempty (Job h g src) := Proofs.covered rows mem
@@ -77,7 +83,7 @@ theorem assignment_iff (old : N.reduct Hom.left = M) :
   exact ⟨g.extend_unique N M total old, fun eq => eq ▸ g.extend_valid M total⟩
 
 include hd hl in
-theorem accepted (q : Accepted w env bs) : Equations ns q.group (q.expand M) :=
+theorem accepted (q : Accepted w env bs ps) : Equations ns q.group (q.expand M) :=
   (equations_iff q.source (N := q.expand M) hd hl ns).mpr (q.expand_valid M)
 
 end Silmaril.Logic.Lem.Recursion.Source.Written
