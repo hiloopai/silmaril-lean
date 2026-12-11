@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Core.Curried.Defs
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 
@@ -9,7 +10,7 @@ public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 namespace Silmaril.Logic.Lem.Elaboration
 open Core
 
-abbrev claimSymbols : Fragment := ⟨fun s => Key × Option (SourceInputs s)⟩
+abbrev claimSymbols : Fragment := ⟨fun s => Key × Option (ClaimInputs s)⟩
 
 /-- Keep canonical identities, using the plain source scheme of a
 dictionary-taking symbol when its declaring component recognizes it.
@@ -20,7 +21,9 @@ def World.claimSignatures (w : World) (ns : Namespace) : World where
   lists := fun _ _ => ([], none)
   lookup k := do
     let ⟨s, _⟩ ← w.lookup k
-    let plain := w.rules.bind fun r => r.sourceScheme ns k s
+    let plain := match h : w.rules with
+      | none => none
+      | some r => r.claimScheme (w.notesFor h) w.frame ns k s
     if let some ⟨sig, args⟩ := plain then return ⟨sig, k, some args⟩
     return ⟨s, k, none⟩
   model := fun s _ δ => (s.body.denote δ).point
@@ -58,11 +61,11 @@ def inferDomains {F : Fragment} {d} (u : Inference.Expr F d) : Option (Domains d
   return ⟨ps, (show xs.length = ps.length by simp [ps]) ▸ Γ⟩
 
 /-- Only the type instances of source-facing symbols cross this boundary. -/
-def inputProposals {n : Nat} : {d : Nat} → Linked claimSymbols n d → List (String × Ty n)
-  | _, .global r => (r.sym.2.map fun propose => propose r.args).getD []
-  | _, .app f x => inputProposals f ++ inputProposals x
+def inputProposals {n : Nat} : {d : Nat} → Linked claimSymbols n d → Option (List (String × Ty n))
+  | _, .global r => (r.sym.2.map fun propose => propose r.args).getD (some [])
+  | _, .app f x => do return (← inputProposals f) ++ (← inputProposals x)
   | _, .lam _ e => inputProposals e
-  | _, _ => []
+  | _, _ => some []
 
 def hasProposals : {d : Nat} → Inference.Expr claimSymbols d → Bool
   | _, .global c => c.2.isSome
@@ -71,11 +74,11 @@ def hasProposals : {d : Nat} → Inference.Expr claimSymbols d → Bool
   | _, _ => false
 
 def matrixInputs {n d : Nat} (Γ : Ctx n d) (u : Inference.Expr claimSymbols d) :
-    List (String × Ty n) :=
-  if !hasProposals u then [] else
-  match Inference.infer Γ u (some .bool) with
-  | some p => if p.residuals.isEmpty then inputProposals (p.link Ty.param fun _ => .bool) else []
-  | none => []
+    Option (List (String × Ty n)) := do
+  unless hasProposals u do return []
+  let p ← Inference.infer Γ u (some .bool)
+  guard p.residuals.isEmpty
+  inputProposals (p.link Ty.param fun _ => .bool)
 
 def inputNames {n : Nat} (extra : List (String × Ty n)) (ls : List String) :=
   extra.map Prod.fst ++ ls
@@ -97,7 +100,7 @@ disjoint names, even when they use the same source binder spelling. -/
 structure ClauseInputs where
   params : List String
   types : List (Ty params.length)
-  extra : {n : Nat} → (Fin params.length → Ty n) → List (String × Ty n)
+  extra : {n : Nat} → (Fin params.length → Ty n) → Option (List (String × Ty n))
 
 def ClauseInputs.names (c : ClauseInputs) (span : Surface.Span) : List String :=
   c.params.map fun p => "#claim:" ++ toString span.start.offset ++ ":" ++ p
@@ -173,7 +176,9 @@ def nullaryInput (w : World) (ns : Namespace) (fuel : Nat) (src : Surface.Expr) 
   let a := (show xs.length = ps.length by simp [ps]) ▸ r.type
   guard (Signature.UsesParams ⟨ps, a⟩)
   let b := Inference.Pattern.decode Fin.elim0 (fun _ => .bool) p.type
-  return ⟨ps, [a, b], fun _ => []⟩
+  let ρ : Nat → Ty ps.length := (show xs.length = ps.length by simp [ps]) ▸ Inference.Pattern.quantify xs
+  return ⟨ps, [a, b], fun σ =>
+    if hasProposals u.val then inputProposals (p.link Fin.elim0 fun i => (ρ i).subst σ) else some []⟩
 
 /-- A scalar observation compared with a numeral. Do not cross arbitrary
 non-Boolean operators or introduce parameters in open scopes. -/
@@ -203,8 +208,10 @@ def clauses (w : World) (ns : Namespace) (fuel : Nat) :
 def clauseNames (cs : List (Surface.Span × ClauseInputs)) :=
   cs.flatMap fun (s, c) => c.names s
 
-def clauseExtras (cs : List (Surface.Span × ClauseInputs)) (ps : List String) :=
-  (cs.flatMap fun (s, c) => ((c.indices s ps).map c.extra).getD []).eraseDups
+def clauseExtras (cs : List (Surface.Span × ClauseInputs)) (ps : List String) :
+    Option (List (String × Ty ps.length)) := do
+  let extras ← cs.mapM fun (s, c) => (c.indices s ps).bind c.extra
+  return extras.flatten.eraseDups
 
 /-- Only use nested binder proposals in a closed claim scope. -/
 def claimBinderTypes (w : World) (ns : Namespace) (ps ls : List String) (src : Surface.Expr) :
@@ -213,18 +220,75 @@ def claimBinderTypes (w : World) (ns : Namespace) (ps ls : List String) (src : S
   let c ← universalInputs w ns (4 * src.span.stop.offset + 1) src
   return (← c.embed src.span ps).map some
 
+/-- Strip only the leading unrestricted universal. Compound connectives,
+existentials and restrictions retain their own scope. -/
+inductive MatrixScope (ns : Namespace) (e : Surface.ExprNode) :
+    List String → Surface.ExprNode → Prop where
+  | closed : MatrixScope ns e [] e
+  | universal {bs body ls} : leadingUniversal e = some (bs, body) →
+      universalNames bs = some ls → ls.Nodup → (∀ x ∈ ls, ns.constructorAt [x] = none) →
+      MatrixScope ns e ls body.val
+
+/-- A carrier visible in both operands may have a free parameter even
+when the result is Boolean and no universal binder mentions it. -/
+structure Comparison (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode) where
+  domains : Domains ls.length
+  carrier : Ty domains.params.length
+  matrix : Linked claimSymbols domains.params.length ls.length
+  resolved : Resolved (w.claimSignatures ns) ns ls e (Inference.forget matrix)
+  typed : HasType claimSymbols domains.ctx matrix .bool
+  operator : ∃ r x y, matrix = .app (.app (.global r) x) y ∧
+    r.sym.2.isSome ∧ r.type = carrier.arr (carrier.arr .bool)
+  clear : TupleShape.clear carrier
+  visible : Signature.UsesParams ⟨domains.params, Ty.arrows domains.ctx carrier⟩
+
+/-- Retain the joint substitution through the operator and both operands.
+A hidden global argument occurring in neither domain cannot generalize. -/
+def inferComparison (w : World) (ns : Namespace) (fuel : Nat) (ls : List String) (e : Surface.Expr) :
+    Option (Comparison w ns ls e.val) := do
+  let u ← resolveExpr (w.claimSignatures ns) ns fuel ls e
+  let .app (.app (.global f) _) _ := u.val | none
+  guard f.2.isSome
+  let locals : Fin ls.length → Inference.Pattern 0 := fun i => .var i.val
+  let g := Inference.generate locals ls.length u.val
+  let μ ← Inference.solve (g.problem (some .bool))
+  let xs := (Inference.Result.mk g μ).residuals
+  guard (!xs.isEmpty)
+  let ps := xs.map fun i => "#comparison:" ++ toString i
+  let φ : Nat → Ty ps.length := (show xs.length = ps.length by simp [ps]) ▸ Inference.Pattern.quantify xs
+  let ρ := fun i => Inference.Pattern.decode Fin.elim0 φ (μ i)
+  let Γ : Ctx ps.length ls.length := fun i => ρ i.val
+  let m : Linked claimSymbols ps.length ls.length := g.link ρ
+  have hm : Inference.forget m = u.val := Inference.generate_forget locals ls.length u.val ρ
+  match form : m with
+  | .app (.app (.global r) x) y =>
+    let .arr a _ := r.type | none
+    if op : r.sym.2.isSome ∧ r.type = a.arr (a.arr .bool) then
+      if ok : TupleShape.clear a ∧ Signature.UsesParams ⟨ps, Ty.arrows Γ a⟩ then
+        if ht : (m.check Γ .bool).isSome then
+          return ⟨⟨ps, Γ⟩, a, m, hm.symm ▸ u.property, check_isSome_iff.mp ht,
+            ⟨r, x, y, form, op⟩, ok.1, ok.2⟩
+        else none
+      else none
+    else none
+  | _ => none
+
 /-- Evidence for the exact source syntax represented by an open Boolean
 matrix. Existentials and restrictions are never erased. -/
 inductive Closes (w : World) (ns : Namespace) :
     Surface.ExprNode → (ls : List String) → Domains ls.length → Surface.ExprNode → Prop where
+  | comparison {e ls body} (c : Comparison w ns ls body) {extra : List (String × Ty c.domains.params.length)} :
+      MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
+      validInputs extra ls →
+      Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body
   | rigid {e} : Closes w ns e [] ⟨annotationParams e, Fin.elim0⟩ e
   | compound {e s fuel cs ps extra} : clauses w ns fuel e s = cs →
-      clauseNames cs = ps → ps.Nodup → clauseExtras cs ps = extra → validInputs extra [] →
+      clauseNames cs = ps → ps.Nodup → clauseExtras cs ps = some extra → validInputs extra [] →
       Closes w ns e (inputNames extra []) ⟨ps, inputCtx (ls := []) Fin.elim0 extra⟩ e
   | universal {e bs ls ds body u extra} : leadingUniversal e = some (bs, body) →
       universalNames bs = some ls → ls.Nodup →
       (∀ x ∈ ls, ns.constructorAt [x] = none) → Resolved (w.claimSignatures ns) ns ls body.val u →
-      inferDomains u = some ds → (matrixInputs ds.ctx u).eraseDups = extra → validInputs extra ls →
+      inferDomains u = some ds → (matrixInputs ds.ctx u).map List.eraseDups = some extra → validInputs extra ls →
       Closes w ns e (inputNames extra ls) ⟨ds.params, inputCtx ds.ctx extra⟩ body.val
 
 inductive ClaimBody (w : World) (ns : Namespace) (e : Surface.ExprNode) where
@@ -241,5 +305,17 @@ def ClaimBody.params : ClaimBody w ns e → List String
 def ClaimBody.locals : ClaimBody w ns e → List String
   | .concrete _ => []
   | .schema ls .. => ls
+
+/-- Free de Bruijn occurrence, shifting under each lambda. -/
+def readsInput {F : Fragment} {n : Nat} : {d : Nat} → Linked F n d → Nat → Bool
+  | _, .var j, i => i == j.val
+  | _, .lam _ t, i => readsInput t (i + 1)
+  | _, .app f x, i => readsInput f i || readsInput x i
+  | _, _, _ => false
+
+def ClaimBody.usesInputs : ClaimBody w ns e → Bool
+  | .concrete _ => true
+  | .schema ls _ _ _ t =>
+    ls.zipIdx.all fun (x, i) => !dictionaryInput x || readsInput t.term.erase i
 
 end Silmaril.Logic.Lem.Elaboration
