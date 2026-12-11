@@ -82,7 +82,7 @@ def compare(work, src, body):
         "machineDefValue.ml", "observations.ml", "-o", "observations", cwd=work)
     run(work / "observations", cwd=work)
     print("PPC slices and both printers checked. OCaml passed 256 filters, 1,296 images, "
-          "7 unary, 49 binary and 100 substitution cases.")
+          "2,048 predecessor and closure pairs, 7 unary, 49 binary and 100 substitution cases.")
 
 
 def parameters(work, src, inputs):
@@ -156,7 +156,8 @@ def linked(work, src, body):
             data = body.encode()
         (stage / (n + ".lem")).write_bytes(data)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms",
-        "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Thms")
+        "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Source",
+        "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Consumer")
     env = driver_environment(work, coverage=True)
     print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
               *compiled_standard(work), "--run", HERE / "partial/Linked.lean",

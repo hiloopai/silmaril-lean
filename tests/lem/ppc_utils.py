@@ -17,6 +17,16 @@ from structural_native import HOL_REV, ISA_REV
 ROOT = "examples/ppcmem-model/machineDefUtils.lem"
 
 
+def check_fixture(src):
+    """Check both aliases and the three unsigned bodies in the kernel link."""
+    lean = HERE.parents[1] / "Silmaril/Logic/Lem/Sugar/Examples/PPC/Down/Tests.lean"
+    excerpt, = re.findall(r'"machineDefUtils[.]lem" => "([^"]+)"', lean.read_text(encoding="utf-8"))
+    lines = (src / ROOT).read_text(encoding="utf-8").splitlines()
+    wanted = lines[:1] + lines[69:76] + lines[97:115]
+    if excerpt.splitlines() != [line.rstrip() for line in wanted]:
+        raise ValueError("downward closure fixture differs from the pinned declarations")
+
+
 def signatures(output):
     """Convert the printer's juxtaposed constraints to syntax the parser accepts."""
     section, = re.findall(r"^module MachineDefUtils = struct\n(.*?)^end$", output, re.M | re.S)
@@ -81,47 +91,72 @@ def reference(work, src):
 
 
 def native(work, hol, isabelle):
-    """Prove membership for the compiler's three self-contained equations."""
+    """Check the emitted equations in isolation, including termination of fix."""
     out = work / "sets"
     out.mkdir()
 
-    def definitions(file, pattern, restrict):
+    def definitions(file, ordinary, loop, proof, names):
         text = (work / file).read_text(encoding="utf-8")
-        blocks = []
-        for name in ("set_option_map", "set_filter", restrict):
-            eq, = re.findall(pattern.format(name), text, re.M | re.S)
-            blocks.append(eq)
+
+        def block(pattern):
+            value, = re.findall(pattern, text, re.M | re.S)
+            return value
+
+        restrict, ran = names
+        blocks = [block(ordinary.format(n)) for n in ("set_option_map", "set_filter", restrict, "domain0", ran)]
+        blocks.extend([block(loop), proof])
+        blocks.extend(block(ordinary.format(n)) for n in ("immediate_predecessors", "down_closure"))
         return "\n\n".join(blocks)
 
     if hol:
         if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
             raise ValueError("expected the pinned HOL4 checkout")
-        eqs = definitions("machineDefUtilsScript.sml", r"^val _ = Define `\s*\(\({}:.*?`;", "restrict")
+        # The old save_defn flag API changed. Prove the printed Hol_defn
+        # directly instead of importing the unproved auxiliary termination goal.
+        eqs = definitions("machineDefUtilsScript.sml", r"^val _ = Define `\s*\(\({}:.*?`;",
+                          r'^ *val fix_defn = Hol_defn "fix" .*?`;',
+                          'val (eq, _) = Defn.tprove (fix_defn, WF_REL_TAC `measure FST`);\n'
+                          'val _ = save_thm ("fix_rw", eq);', ("restrict", "range0"))
+        (out / "lem_relationScript.sml").write_text(
+            'open HolKernel Parse boolLib bossLib;\nval _ = new_theory "lem_relation";\n'
+            "val _ = type_abbrev (\"rel\", ``:'a # 'b -> bool``);\nval _ = export_theory();\n", encoding="utf-8")
         (out / "printedScript.sml").write_text(
-            'open HolKernel Parse boolLib bossLib;\nval _ = new_theory "printed";\n'
-            + eqs + "\nval _ = export_theory();\n", encoding="utf-8")
-        shutil.copy(HERE / "sugar/utilsScript.sml", out)
-        run(hol / "bin/Holmake", "utilsTheory.uo", cwd=out)
-        print("HOL4 proved finite filter and restriction membership and unrestricted image membership.")
+            'open HolKernel Parse boolLib bossLib set_relationTheory lem_relationTheory;\n'
+            'val _ = new_theory "printed";\n' + eqs + "\nval _ = export_theory();\n", encoding="utf-8")
+        for file in ("utilsScript.sml", "downScript.sml"):
+            shutil.copy(HERE / "sugar" / file, out)
+        run(hol / "bin/Holmake", "utilsTheory.uo", "downTheory.uo", cwd=out)
+        print("HOL4 proved finite filter, restriction and closure, unrestricted image and predecessors, "
+              "and a missed infinite-chain path.")
     if isabelle:
         if run("isabelle", "version", "-i", text=True).strip() != ISA_REV:
             raise ValueError("expected Isabelle2026")
-        eqs = definitions("MachineDefUtils.thy", r"^definition {} +:: .*?(?=\n\n)", "restrict0")
-        (out / "Printed.thy").write_text("theory Printed imports Main begin\n" + eqs + "\nend\n", encoding="utf-8")
-        shutil.copy(HERE / "sugar/Utils.thy", out)
-        (out / "ROOT").write_text("session LemPPCSets = HOL +\n  theories Utils\n", encoding="utf-8")
+        eqs = definitions("MachineDefUtils.thy", r"^definition {} +:: .*?(?=\n\n)",
+                          r"^function \(sequential,domintros\) +fix0 .*?^by pat_completeness auto$",
+                          "termination fix0 by lexicographic_order", ("restrict0", "range"))
+        (out / "Lem_relation.thy").write_text(
+            "theory Lem_relation imports Main begin\n"
+            "type_synonym ('a,'b) rel = \"('a \\<times> 'b) set\"\nend\n", encoding="utf-8")
+        (out / "Printed.thy").write_text("theory Printed imports Lem_relation begin\n" + eqs + "\nend\n",
+                                         encoding="utf-8")
+        for file in ("Utils.thy", "Down.thy"):
+            shutil.copy(HERE / "sugar" / file, out)
+        (out / "ROOT").write_text("session LemPPCSets = HOL +\n  theories Utils Down\n", encoding="utf-8")
         run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
-        print("Isabelle proved all three finite laws and empty filter and image results on infinite inputs.")
+        print("Isabelle proved finite membership and closure, empty folds on infinite domains, "
+              "and a missed edge on infinite endpoints.")
 
 
 def check(work, remote, hol, isabelle):
     src = fetch(work, remote)
+    check_fixture(src)
     libs, printed = reference(work, src)
     if hol or isabelle:
         native(work, hol, isabelle)
     spec = work / "profiles.lem"
     spec.write_text(printed, encoding="utf-8")
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Thms",
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Source",
+        "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Consumer",
         "+Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms")
     env = driver_environment(work, coverage=True)
     print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *compiled_standard(work),
