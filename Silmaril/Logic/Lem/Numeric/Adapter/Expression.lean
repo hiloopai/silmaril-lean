@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
 public import Silmaril.Logic.Lem.Numeric.Source.Thms
 public import Silmaril.Logic.Lem.Numeric.Vector.Thms
@@ -17,9 +18,6 @@ variable {T : TypeModel} {F : Fragment} {ps ls : List String}
 
 /-- A premise records the actual source child, lexical context and elaborated term. -/
 def child (e : Surface.Expr) (u : Term F Γ a) : Premise F ps := ⟨ls, Γ, e.val, a, u⟩
-
-abbrev ClosedSize (x : Surface.Length) (v : Nat) :=
-  ∃ p, Source.LengthOf [] x.val p ∧ p.eval Fin.elim0 = v
 
 def eval {n d : Nat} {G : Ctx n d} {b : Core.Ty n} (M : @Model (Vector.types T) F)
     (t : Term F G b) (δ : TyEnv n) (ρ : @Env _ _ (Vector.types T) δ G) :=

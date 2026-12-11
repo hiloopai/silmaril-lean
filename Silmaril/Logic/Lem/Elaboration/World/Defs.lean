@@ -107,6 +107,15 @@ abbrev SourceInputs (s : Scheme) :=
 abbrev ClaimInputs (s : Scheme) :=
   {n : Nat} → (Fin s.arity → Ty n) → Option (List (String × Ty n))
 
+/-- A qualified family can expose an explicit prefix of hidden arguments.
+The reader checks the reconstructed profile against the installed family. -/
+structure FamilyInputs where
+  plain : Numeric.FamilyProfile
+  hidden : List (Numeric.Ty plain.arity plain.lengths)
+
+def FamilyInputs.lower (x : FamilyInputs) : Numeric.FamilyProfile :=
+  ⟨_, _, x.plain.scheme.ranges, x.hidden.foldr Numeric.Ty.arr x.plain.scheme.body⟩
+
 /-- Fix admissible source rules *before* running a checker. Rules are
 predicates on actual syntax, scope, symbols and the designated model. -/
 structure Rules where
@@ -122,6 +131,8 @@ structure Rules where
   original qualification even when the spelling has since changed. -/
   claimScheme : List Note → Frame → Namespace → Key → Scheme → Option (Σ s, ClaimInputs s) :=
     fun _ _ ns k s => (sourceScheme ns k s).map fun ⟨q, args⟩ => ⟨q, fun σ => some (args σ)⟩
+  /-- Project the original qualified family from a typed declaration note. -/
+  familyInputs : Note → Option (Key × FamilyInputs) := fun _ => none
   /-- Reserve overlapping forms (such as overloaded names) for recursive
   hook dispatch even when a surrounding tree could be inferred in one pass. -/
   reserved : Namespace → Surface.ExprNode → Bool := fun _ _ => false

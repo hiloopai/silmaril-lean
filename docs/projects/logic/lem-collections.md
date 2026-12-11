@@ -213,14 +213,29 @@ qualified homonym from another module remains usable. The local name
 cannot fall back to that earlier import.
 
 [`eligible_iff` and `count`](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean)
-characterize the 24 slots on both targets. Extrema, ordered conversion,
-off-domain parameters and operations with internal meanings stay with
-the collection installer. `candidate_missing` excludes supplied imports.
+characterize the 24 slots on both targets. `candidate_missing` excludes supplied imports.
 `checked` and `preserves` give lexical type formation, the common
 publication rule and an unchanged frame. `absent` uses the original
 job and `Build.separated` to rule out both a constant and a numeric
 family at its key in the final world and every preceding world.
 The common source and continuation checks establish separation.
+
+Standard uses [`extendedHooks`](../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Extrema.lean)
+to retain the two [Set extrema][extrema] as well when no interpretation
+is supplied. The linker checks both the original SetType and Eq
+requirements in order and the target projection. The underlying
+signature goes in the type-only registry. The locked source retains
+its full prefix. HOL4 selects `ARB` and Isabelle selects named
+printers. Each printer is checked against the preceding local entry.
+The class requirements supply no order on elements.
+
+`Extrema.checked` and `Extrema.retained` recover the source and printer
+conditions. `Build.qualifiedUnavailable` recovers type formation and
+the registry entry from an installation job. Given separation and an
+extension to the final world, `Build.qualifiedAbsent` excludes both
+runtime bindings at that key. [The source client](../../../Silmaril/Logic/Lem/Library/Collections/Client/Extrema.lean)
+checks both targets, mutations and attempted calls from a later file.
+Ordered conversion remains a real dependency of `setCompareBy`.
 
 [unavailable]: ../../../Silmaril/Logic/Lem/Elaboration/Unavailable/Thms.lean
 

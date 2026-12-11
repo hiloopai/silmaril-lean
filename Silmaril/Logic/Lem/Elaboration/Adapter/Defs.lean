@@ -175,6 +175,7 @@ def Rules.union (a b : Rules) (_ : a.target = b.target) : Rules where
   claimScheme notes w ns k s :=
     a.claimScheme (notes.filterMap (Sum.elim some (fun _ => none))) w ns k s <|>
     b.claimScheme (notes.filterMap (Sum.elim (fun _ => none) some)) w ns k s
+  familyInputs := Sum.elim a.familyInputs b.familyInputs
   reserved ns e := a.reserved ns e || b.reserved ns e
   expression w ns ps ls Γ e t term :=
     a.expression w ns ps ls Γ e t term ∨ b.expression w ns ps ls Γ e t term

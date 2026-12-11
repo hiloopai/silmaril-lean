@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Shallow.Qualified
+public import Silmaril.Logic.Lem.Numeric.Shallow.Application
 public import Silmaril.Logic.Lem.Standard.Thms
 
 /-! # From source installation jobs and imports to named native functions -/

@@ -33,114 +33,44 @@ open import Basic_classes Observe
 assert composed : sameFunction (fun (b : bool) -> unsafe_structural_equality (b, true) (true, true)) (fun b -> b)
 assert different : sameFunction (fun (b : bool) -> unsafe_structural_equality (b, false) (true, true)) (fun b -> b)
 LEM
-"$LEM/bin/lem" -hol observe.lem dispatch.lem client.lem
-(cd "$LEMLIB" && "$LEM/bin/lem" -hol -outdir "$dir" -auxiliary_level none bool.lem basic_classes.lem)
-sha256sum -c - <<'HASH'
+cat >combined.lem <<'LEM'
+open import Basic_classes Observe
+assert together : equal (unequal (true, false) (false, true), samePair (true, false) (true, false))
+                        (true, sameFunction (fun (b : bool) -> b) (fun b -> b))
+LEM
+"$LEM/bin/lem" -hol observe.lem dispatch.lem client.lem combined.lem
+# Generate each assertion suite without the unfinished proof templates.
+for file in bool.lem basic_classes.lem; do
+  (cd "$LEMLIB" && "$LEM/bin/lem" -hol -outdir "$dir" -auxiliary_level auto "$file")
+done
+cat >scripts.sha256 <<'HASH'
 8da6a70f6b685d7bf70b5a2738edc263e78a5af81ca469b603e143e9ecd76640  lem_boolScript.sml
+46bb7648cb87f9082d7b1ee3c3c7790e4ab1ba105a1418372c1e34a306639500  lem_boolAuxiliaryScript.sml
 b6b304d843aaeb4817d883470aa0c56498790db2757729ecebcb9604dc0eb95a  lem_basic_classesScript.sml
+1d0b9ff18d6d08ee472e967c830297c248517a47faf36ca630405b261ee6776e  lem_basic_classesAuxiliaryScript.sml
 d86045ba8245a2991246c3394046ef1968a4f149e9fac721b9bd7a20d70fca6a  observeScript.sml
 2df2388f29e4c96246a6bb25cdf5579c6617fc7108b9536c24d776cf9b3cac72  observeAuxiliaryScript.sml
 99a23a385139a2b84eccd396af97f489bca2b867438510dc2516cc3511d9d868  dispatchScript.sml
 ee55ca3a86e4fe202f75669208ff47fd408046da712ffb39842e49bb4171ce63  clientScript.sml
 469ae4c8fc06fb50fd44c3030cd62b522cf18aba90bcee4c2b94b880459db6eb  clientAuxiliaryScript.sml
+156f8541a2dfadf2aff0cfcdff81516fca9f7c7c8ead631e1c6b880926674312  combinedScript.sml
+db9a8d09e9716be6d970002f1f4d09997291ce3d3c95c8718fa8b0a37082133f  combinedAuxiliaryScript.sml
 HASH
+sha256sum -c scripts.sha256
 
-cat >verifyScript.sml <<'HOL'
-open HolKernel Parse boolLib bossLib observeTheory dispatchTheory
-val _ = new_theory "verify"
-val {Thy,Tyop,Args} = Type.dest_thy_type ``:bool # bool``
-val _ = if (Thy,Tyop,length Args) = ("pair","prod",2) then () else raise Fail "type"
-fun check (thy,name,expected) =
-  let val stored = type_of (prim_mk_const {Thy=thy,Name=name})
-  in ignore (Type.match_type stored expected);
-     ignore (Type.match_type expected stored) end
-val _ = List.app check
-  [("observe","equal", ``:bool # bool -> bool # bool -> bool``),
-   ("observe","unequal", ``:bool # bool -> bool # bool -> bool``),
-   ("observe","samePair", ``:bool # bool -> bool # bool -> bool``),
-   ("observe","sameFunction", ``:('a -> 'b) -> ('a -> 'b) -> bool``),
-   ("dispatch","agrees", ``:'a -> 'a -> bool``),
-   ("dispatch","disagrees", ``:'a -> 'a -> bool``),
-   ("bool","~", ``:bool -> bool``),
-   ("min","=", ``:'a -> 'a -> bool``), ("pair",",", ``:'a -> 'b -> 'a # 'b``),
-   ("pair","FST", ``:'a # 'b -> 'a``), ("pair","SND", ``:'a # 'b -> 'b``)]
-fun exactGoal (tm,tac) =
-  let val th = prove (tm,tac)
-  in if aconv tm (concl th) then th else raise Fail "unexpected theorem conclusion" end
-val law = exactGoal (``(!x y a b. observe$equal (x,y) (a,b) <=> x = a /\ y = b) /\
-    (!p q. observe$samePair p q <=> FST p = FST q /\ SND p = SND q) /\
-    (!p q. observe$unequal p q <=> ~observe$equal p q) /\
-    (!(f:'a -> 'b) g. observe$sameFunction f g <=> !x. f x = g x)``,
-  REWRITE_TAC [equal_def,samePair_def,unequal_def,sameFunction_def,
-               pairTheory.PAIR_FST_SND_EQ, pairTheory.FST, pairTheory.SND, FUN_EQ_THM])
-HOL
-# Read the emitted quotations without running the assertion driver.
-sed -nE 's/^val _ = lem_assertion "(yes|no|composed|different)" (.*);$/val \1 = \2;/p' \
-  observeAuxiliaryScript.sml clientAuxiliaryScript.sml >>verifyScript.sml
-cat >>verifyScript.sml <<'HOL'
-fun head tm =
-  let val {Thy,Name,Ty} = Term.dest_thy_const (fst (strip_comb tm))
-  in (Thy,Name) end
-fun shape tm =
-  if head tm = ("min","=") andalso head (lhs tm) = ("pair",",") andalso
-     head (rhs tm) = ("pair",",") andalso type_of (lhs tm) = ``:(bool -> bool) # bool``
-  then () else raise Fail "assertion"
-val _ = List.app shape [yes,no]
-fun mixed (tm, v) =
-  let val (f, [g,_]) = strip_comb tm
-      val (_,cmp) = dest_abs g
-      val expanded = ``observe$sameFunction
-        (\(b:bool). (\p q. p = q) (b,^v) (T,T)) (\b. b)``
-      val beta = DEPTH_CONV BETA_CONV expanded
-  in if head f = ("observe","sameFunction") andalso head cmp = ("min","=")
-        andalso head (lhs cmp) = ("pair",",") andalso head (rhs cmp) = ("pair",",")
-        andalso aconv tm (rhs (concl beta)) then beta else raise Fail "linked call" end
-val reductions = List.map mixed [(composed,``T``),(different,``F``)]
-fun inspect (expected,neg,th) =
-  let val (_,eq) = strip_forall (concl th)
-      val (name,[x,y]) = strip_comb (lhs eq)
-      val both = mk_eq (x,y)
-      val body = if neg then mk_neg both else both
-  in if head name = expected andalso is_var x andalso is_var y andalso not (aconv x y)
-        andalso head both = ("min","=") andalso (not neg orelse head body = ("bool","~"))
-        andalso aconv (rhs eq) body then () else raise Fail "comparison definition" end
-val _ = List.app inspect
-  [(("observe","equal"),false,equal_def), (("observe","unequal"),true,unequal_def),
-   (("observe","samePair"),false,samePair_def), (("observe","sameFunction"),false,sameFunction_def),
-   (("dispatch","agrees"),false,agrees_def), (("dispatch","disagrees"),true,disagrees_def)]
-val expansion = exactGoal (``(dispatch$agrees = (\(x:'a) y. x = y)) /\
-                           (dispatch$disagrees = (\(x:'a) y. (x = y) = F))``,
-  simp [FUN_EQ_THM, agrees_def, disagrees_def])
-fun checked th =
-  if null (hyp th) andalso (Tag.isEmpty (Thm.tag th) orelse Tag.isDisk (Thm.tag th))
-  then () else raise Fail "hypotheses or tags"
-val _ = List.app checked reductions
-val _ = List.app checked [pairTheory.FST, pairTheory.SND, pairTheory.PAIR, sameFunction_def, law,
-  boolTheory.NOT_DEF, equal_def, unequal_def, samePair_def, agrees_def, disagrees_def, expansion,
-  exactGoal (yes, simp []), exactGoal (mk_neg no, simp []),
-  exactGoal (composed, simp [sameFunction_def, FUN_EQ_THM]),
-  exactGoal (mk_neg different, simp [sameFunction_def, FUN_EQ_THM])]
-val _ = export_theory()
-HOL
-"$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo
-
-# Reuse the native reader functions before the driver opens its output or runs tests.
-sed '/^val /,$d' "$repo/tests/lem/emitted/observe.sml" > reader.sml
-cat >>reader.sml <<'HOL'
-fun lem_assertion name tm =
-  let val thy = current_theory ()
-      val out = TextIO.openAppend (thy ^ ".fields")
-  in TextIO.output (out, row (["hol", "claim", thy, name] @ typ (type_of tm) @ expr [] tm));
-     TextIO.closeOut out end
-HOL
-for module in observe client; do
-  f=${module}AuxiliaryScript.sml
-  sed -i -e '/^open lemLib;$/r reader.sml' -e '/^open lemLib;$/d' "$f"
-done
-"$HOL/bin/Holmake" -I "$HOL/src/sort" observeAuxiliaryTheory.uo clientAuxiliaryTheory.uo
+# Reuse the shared field format. Supply a test lemLib without editing the generated files.
+{
+  echo 'structure reader = struct open HolKernel Parse boolLib bossLib'
+  sed '/^val /,$d' "$repo/tests/lem/emitted/observe.sml"
+  echo end
+} >reader.sml
+cp "$repo/tests/hol4/lemLib.sml" "$repo/tests/hol4/verifyScript.sml" .
+"$HOL/bin/Holmake" -I "$HOL/src/sort" verifyTheory.uo lem_boolAuxiliaryTheory.uo lem_basic_classesAuxiliaryTheory.uo
+sha256sum --quiet -c scripts.sha256
 (
   cd "$repo"
-  lake build --wfail Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
+  lake build --wfail Silmaril.Logic.HOL4.Definition.Parallel.Tests \
+    Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Tests \
     Silmaril.Logic.HOL4.FromLem.Basic.Lowering.Readback.Examples
   logical=tests/lem/library/numbers
   mkdir -p "$dir/$logical"
@@ -162,4 +92,4 @@ for fn in defaultCompare defaultLess defaultLessEq defaultGreater defaultGreater
 done
 reject "pairEqualBy unsafe_structural_equality unsafe_structural_equality (x,x) (x,x)" \
        "unbound variable for targets {hol}: pairEqualBy"
-echo 'Verified class dispatch, the function wrapper and four native claims. Rejected five undefined operations and one unavailable operation.'
+echo 'Verified class dispatch, ordering and five native client claims. Rejected five undefined operations and one unavailable operation.'

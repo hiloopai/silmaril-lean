@@ -130,6 +130,14 @@ def matrixHint (w : World) (ns : Namespace) (ls : List String) :
     let go := matrixHint w ns ls k
     match e.val with
     | .lit (.num ..) => some (.global (s := ⟨1, .param 0⟩) ([], none))
+    | .quant all (.name x :: bs) body => do
+      guard (ns.constructorAt [x.val]).isNone
+      let rest := if bs.isEmpty then body else ⟨e.span, .quant all bs body⟩
+      let u ← matrixHint w ns (x.val :: ls) k rest
+      -- Anonymous type constraint for one quantifier over the new local.
+      -- Retain the entire body, including its dictionary requirements.
+      let q : Scheme := ⟨1, .arr (.arr (.param 0) .bool) .bool⟩
+      return .app (.global (s := q) ([], none)) (.lam u)
     | .app f x => do return .app (← go f) (← go x)
     | .binop l op r => go ⟨e.span, operatorApp l op r⟩
     | .paren x | .block x => go x

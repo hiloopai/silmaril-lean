@@ -304,13 +304,16 @@ determined only by an ambiguous result carrier also lacks sufficient
 evidence. The rules do not establish source typing for arbitrary Core
 computations.
 
-`Numeric.Adapter.Constrained.insert` receives only the specialized
-Core types. It rejects ambiguous constrained parameters both in source
-family calls and in `Standard.Linked.specializeQualified`. The stable
+At a [numeric family call](lem-numeric.md#tuple-grouping-in-numeric-calls),
+`Numeric.Adapter.Constrained.choose` can recover the original tuple
+keys from the operands and select the corresponding dictionaries.
+`Standard.Linked.specializeQualified` supplies only Core types to
+`insert`, which rejects ambiguous constrained parameters. The stable
 branch of `prepare` applies the same test to a size-independent goal
 inside a numeric body. Its varying branch admits only a sized nominal
 head with a prerequisite-free default. `Classes.Adapter.Specialization`
-checks these boundaries and an ordinary binary pair. The low-level
+checks these boundaries and evaluates calls on a pair, a nested pair
+and a flat triple. The low-level
 Core resolver still operates on binary products when used directly.
 
 `Grouping.Table` indexes each flat tuple instance by its arity,
