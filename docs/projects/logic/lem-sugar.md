@@ -243,6 +243,29 @@ dependency list and separate results for the following checks.
   or operator is supplied by the test. The reserved Boolean conjunction
   in test 61 constrains both empty domains through its installed type.
   The original arguments and operator are still checked.
+* `readBodies` counts 90 exact source readings per selection. These
+  cover the 76 unsigned slice exports, all six do blocks, and the eight
+  bodies in the `Sets` slice with two added signatures. The
+  [reader fixture](../../../tests/lem/sugar/Reading.lean) combines the
+  [sugar forms](#reading-the-original-expression) with scalar literals,
+  class references, marked inlines and records under the supplemented
+  policy. It applies the lowering and designated interpretation laws
+  to each successful certificate. A comparison on the extra primitive
+  identifies the completion in the saved fifth block. Omitting that
+  symbol rejects just that block. These are executable checks of
+  certificate search. No claim that the kernel reduces the entire
+  import closure or that native backends agree on infinite sets follows.
+* `compilerSetProfiles` lists the pinned source constraints for nine
+  polymorphic definitions. The five empty displays in `Basic_exprs`,
+  `Exps` and `Sets` carry one `Basic_classes.SetType` requirement on
+  parameter zero. The fixture checks the class identity in the scope,
+  opens exactly its dictionary prefix, and reads the empty display for
+  every dictionary argument. The comparison method is inactive on both
+  prover targets. For `Basic_exprs.test48` through `test51`, the pin
+  requires `SetType` on each parameter in source order. The current
+  logical linker infers unqualified images in those four cases.
+  Their readings establish the linked bodies' meanings at those
+  unqualified schemes.
 * `expsSubset` repeats the 46 scheme and 15 value checks with every
   declaration of `exps` except [test 67a][justlet] and [test 81][emptyformal].
   The 87 jobs retain the earlier declarations and all their effects on
@@ -260,7 +283,7 @@ dependency list and separate results for the following checks.
   pairs. It checks the empty domain, a singleton and two domains of
   two distinct pairs. A pair of rows agreeing only at the first
   component distinguishes the two predicates. The remaining exports
-  are checked at their schemes without executing their bodies.
+  undergo signature and source checks without executing their bodies.
 * `withoutSignatures` records the original results before any hints.
   `addedSignatures` checks ten more exports separately.
   In `typing_problems` test 2 the two predicates receive the same
@@ -707,6 +730,11 @@ entire re-emission with `Read.same?`. The common reader checks each
 child, even in an unselected branch. Ordinary list rules take precedence.
 Calling the proposer directly gives one aggregate node with all the
 written elements in order.
+
+For a plain Standard link, [`Read.Combined.public?`](lem-expression-reader.md)
+includes sugar by default. The [whole-import trial](#checking-the-original-imports)
+assembles the required readers under a larger policy with an optional
+completion.
 
 The [form indices](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Defs.lean)
 retain the patterns, source wrappers and written binder list.
