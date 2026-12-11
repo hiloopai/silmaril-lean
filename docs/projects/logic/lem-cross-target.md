@@ -508,16 +508,20 @@ The [runner][corpus] uses the same checking profile as the
 [Standard checkpoint][checkpoint]. It invokes the pinned
 compiler with `-hol -isa` together, then passes each unchanged library
 root and its import closure to Standard. The root comes first, followed
-by the other modules from the printed environment in filename order. The compiler rejects
-[Transform][transform] before printing its environment. Its single
-import supplies the closure for the independent Silmaril check.
-The runner checks both emitted files for each accepted root and
-records SHA-256 hashes of the original root and both outputs. It
-retains each target's first diagnostic, including on roots
-that cannot reach joint comparison. Successful runs record closed and
-open claim counts, qualified and unavailable names, the carrier check,
-the four Function bodies, rechecked alternatives and common collection
-keys. The `manual` field checks `Preceded` on the normalized rows.
+by the other modules from the printed environment in filename order.
+Lem rejects [Transform][transform] before printing its environment.
+Its single import supplies the closure for the Silmaril check.
+
+For each successful emission, the runner requires a nonempty HOL4
+script and Isabelle theory. It records SHA-256 hashes of the original
+root and both outputs. It retains each target's first diagnostic, even
+when that root cannot reach joint comparison. Each successful Standard
+link reports counts of closed claims, open claims and qualified keys,
+plus the names with type-only signatures. A successful comparison
+identifies the rechecked alternatives and the common collection keys.
+It also records whether the carrier and four Function agreement checks
+succeeded. A declined check leaves equality open.
+The `manual` field checks `Preceded` on the normalized rows.
 `compare_manual` proves this is equivalent to acceptance in manual mode
 for such a pair.
 
@@ -531,8 +535,10 @@ and selected power implementations.
 
 [numbers-replay]: ../../../tests/lem/library/numbers/Link.lean
 
-The checking-only profile is proved equal to `Standard.mathematical`.
-The corpus run does not evaluate the claims. The optional kernel check
+The [checking profile][checking] is proved equal to
+`Standard.mathematical`. Its interpreter supplies have no runtime
+evaluators for noncomputable operations. The corpus run checks
+installations without evaluating claims. The optional kernel check
 separately proves the complete original Bool link under this profile,
 equal carrier interpretations and all 22 Boolean assertions per target.
 The report distinguishes pinned emission, separate Standard links and joint
@@ -547,6 +553,7 @@ modes use kernel reduction for the optional proof.
 [transform]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
 [corpus]: ../../../tests/lem/cross_library.py
 [checkpoint]: ../../../tests/lem/checkpoint.py
+[checking]: ../../../tests/lem/standard/Logical.lean
 [defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
 [identity]: ../../../Silmaril/Logic/Lem/CrossTarget/Identity.lean
