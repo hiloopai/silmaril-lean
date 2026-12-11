@@ -22,6 +22,34 @@ pointed carrier, with the correct lengths on admitted nominal indices. The
 executable `fixed` profile specializes all parameters to one width. For HOL4
 use it only at instances of that dimension.
 
+### Several widths in one model
+
+`Profile.lookup_iff` characterizes accepted names on **all** input
+strings. They are exactly the canonical decimal spellings with prefix
+`ty` of the release widths admitted by the profile. Matching the whole
+name rules out an extra digit or a leading zero.
+`dimindex_word_width` gives all 312 carrier equations in a single table.
+
+The [parsed client](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Defs.lean)
+uses the release declarations for `ty7`, `ty8`, `ty16`, `Size`, the
+two casts and the nat numeral instance. Replay checks the declaration
+blocks against the pinned files. The client and narrowed imports are
+local. `Clients.link` composes the Word, Num, class, scalar and pattern
+adapters with one profile. For either prover selection and every HOL4
+index choice, [`Mixed.value_eq`](../../../Silmaril/Logic/Lem/Library/Word/Mixed/Thms.lean)
+identifies the four resolved functions on **all** bytes.
+`Mixed.targets` proves existence of the development and the typed
+symbols, with equality in the induced HOL4 and Isabelle/HOL models.
+The kernel reduces the linker and lookup, leaving the cardinalities
+symbolic. The profile's size theorem identifies them with 7, 8 and 16.
+
+`byte130` and `short130` reproduce the
+[unsigned](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1590)
+and [signed](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1696)
+examples. Signed widening gives 65410 (−126) and unsigned widening
+gives 130. Both narrowing operations give 2. This development uses
+the mathematical profile and a smaller policy than Standard.
+
 ## Numerical and bit equations
 
 * `Arithmetic.correct` gives unbounded arithmetic followed by conversion
@@ -245,7 +273,7 @@ With a checkout of Lem at the revision linked above, run
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Word.StandardValues +Silmaril.Logic.Lem.Library.Word.Tests \
   +Silmaril.Logic.Lem.Library.Word.SizeTests +Silmaril.Logic.Lem.Library.Word.SequenceTests \
-  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples
+  +Silmaril.Logic.Lem.Library.Word.Bodies.Examples +Silmaril.Logic.Lem.Library.Word.Mixed.Thms
 python3 -B tests/lem/library/words/verify.py /path/to/lem lean
 ```
 

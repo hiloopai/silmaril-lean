@@ -788,6 +788,28 @@ private def stale (t : Surface.Target) (override : String) : Check Bool := do
 
 end Overrides
 
+namespace Nested
+open scoped Shallow
+
+-- The outer x ranges over the parameter, while the inner x is Boolean.
+private noncomputable def domains {ss} (fs : Shallow.Parsed ss) : Option (List Nat) :=
+  (linkFiles .hol fs.val (some fullPredicates)).toOption.map
+    fun d => d.2.obligations.map (·.body.params.length)
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall x. both x true))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (exists y. p y))"]) = some [1] := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. both (p y) missing))"]) = none := by lem_rfl
+
+example : domains (lem_files% ["scope.lem" => "val both : bool -> bool -> bool let both a b = if a then b else false
+    lemma nested : (forall p x. both (p x) (forall y. p))"]) = none := by lem_rfl
+
+end Nested
+
 namespace Mathematical
 open scoped Shallow
 open Library.Numbers

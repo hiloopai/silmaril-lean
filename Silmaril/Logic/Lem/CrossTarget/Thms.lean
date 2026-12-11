@@ -12,6 +12,7 @@ import Silmaril.Proofs.Logic.Lem.CrossTarget.Qualification
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Scope
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Compare
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Entailment
+import Silmaril.Proofs.Logic.Lem.CrossTarget.Preparation
 
 /-! # Source, signature and semantic guarantees of joint Lem checking -/
 
@@ -22,8 +23,9 @@ open Elaboration
 variable {ss : Sources} {manual : Bool}
 
 /-- No pruning or rewriting of either set of inputs. -/
-theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
-    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
+theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss manual full? profile = .ok d) :
+    Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa :=
   Proofs.runs ok
 
 /-- Exact for this joint policy, including when the jobs came from resumed developments. -/
@@ -39,13 +41,51 @@ theorem compare_manual (h : Standard.Linked .hol ss) (i : Standard.Linked .isabe
 
 /-- Any consistent pair obtained by these two runs is the combined result. -/
 theorem linkSources_iff (d : Linked ss manual)
-    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none) :
-    linkSources ss manual full? = .ok d ↔
-      Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa :=
+    (full? : Option ((D : Core.TypeModel) → Standard.Predicates D) := none)
+    (profile : (t : Surface.Target) → Standard.Profile t := fun _ => {}) :
+    linkSources ss manual full? profile = .ok d ↔
+      Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa :=
   ⟨runs, fun ⟨h, i⟩ => Proofs.link_ok h i⟩
 
 theorem Linked.inputs_eq (d : Linked ss manual) : d.hol.source.inputs = d.isa.source.inputs :=
   Except.ok.inj (d.hol.source.parsed.symm.trans d.isa.source.parsed)
+
+/-- The datatype allocation pass has identical results, including errors,
+on any two targets. Only lexical hints for empty representations vary. -/
+theorem datatypePlan_eq (t u : Surface.Target) (I : Core.TypeModel) (fs : List Surface.File)
+    (heads builtins : List Core.TypeCtor) (external : Datatype.Source.Env) :
+    Datatype.Adapter.prepareOver t I fs heads builtins external =
+      Datatype.Adapter.prepareOver u I fs heads builtins external :=
+  Proofs.prepareOver_eq u t fs builtins external
+
+/-- Witness constructors are the only target-dependent input to carrier
+allocation. This law concerns whole batches, not separately started prefixes. -/
+theorem Linked.preparation (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d)
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts) :
+    d.hol.prepared.types = d.isa.prepared.types ∧ HEq d.hol.prepared.results? d.isa.prepared.results? := by
+  have h := Standard.linkSources_prepared (runs ok).1
+  rw [d.inputs_eq] at h
+  exact Proofs.prepared_same h (Standard.linkSources_prepared (runs ok).2) witnesses
+
+theorem Linked.types_eq (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d)
+    (witnesses : d.hol.prepared.layouts = d.isa.prepared.layouts) :
+    (world d.hol).types = (world d.isa).types :=
+  d.hol.development.files.extension.types_eq.trans
+    ((d.preparation ok witnesses).1.trans d.isa.development.files.extension.types_eq.symm)
+
+/-- No decision procedure for equality of interpretations or witness trees
+is needed in batches without generated relation witnesses. -/
+@[expose] def Linked.typesEq? (d : Linked ss manual) {full? profile}
+    (ok : linkSources ss manual full? profile = .ok d) :
+    Option (PLift ((world d.hol).types = (world d.isa).types)) :=
+  if h : d.hol.prepared.layouts.isEmpty && d.isa.prepared.layouts.isEmpty then
+    some ⟨d.types_eq ok (by
+      simp only [Bool.and_eq_true, List.isEmpty_iff] at h
+      exact h.1.trans h.2.symm)⟩
+  else none
 
 theorem declarations_iff {fs k node} :
     InSources fs k node ↔ ∃ span, (k, ⟨span, node⟩) ∈ declarations fs := Proofs.sources
@@ -212,6 +252,17 @@ theorem checkAvailability_iff : (checkAvailability a b).isOk ↔ Availability a 
 
 theorem Availability.swap (av : Availability a b) : Availability b a :=
   ⟨av.right, av.left, fun p h => (av.schemes p (List.mem_append.mpr (List.mem_append.mp h).symm)).symm⟩
+
+/-- A type-only qualified job retains its original constraints. Both
+selections know the plain scheme. Use `swap` for the opposite direction. -/
+theorem Availability.qualified (ok : Availability a b) {s d p x sig}
+    (job : Job.install s d p ∈ a.files.jobs) (issued : p.qualifiedUnavailable = some (x, sig)) :
+    ∃ n ty, n.val = x ∧ InSources xs s.path (.spec n none ty) ∧ Classes.Source.predicates ty ≠ [] ∧
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig ∧
+      (s.key x, sig) ∈ a.exports.unavailable ∧
+      declared a (s.key x) = some (.value sig.scheme) ∧ declared b (s.key x) = some (.value sig.scheme) := by
+  obtain ⟨n, ty, val, name, preds, valid, _, mem⟩ := a.qualifiedUnavailable job issued
+  exact ⟨n, ty, name, val ▸ (a.install_origin job).1, preds, valid, mem, ok.schemes _ (List.mem_append_left _ mem)⟩
 
 /-- Apply to `d.consistent.availability` or its swap. A selected empty
 representation came from a checked val in the original scope. No earlier
