@@ -767,7 +767,7 @@ pinned compiler environments. For the 38 checkers it also compares the
 source tuple boundaries.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Mapped.Tests +Silmaril.Logic.Lem.Indreln.Source.Mapped.Syntax.Tests
 python3 -B tests/lem/indreln/chain.py --groups 5 --full
 ```
 
@@ -783,6 +783,29 @@ for these calls. An empty list imposes no such obligation.
 | [`Source.Mapped.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Thms.lean) | `Each.run_eq` uses laws for the actual scoped `List.map` and `List.all`. `Body.holds_iff` separates the ordinary premise and every required row. `Group.least` and `verify_iff` refer to the original typed source clauses. |
 | [`Source.Mapped.Model.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Model/Thms.lean) | Given checked nominal codecs and full quantification, `Group.make_eq` specifies the ordered constructor fields. `checker_iff` characterizes a particular encoded witness by a complete certificate erasing to it. `checker_exact` identifies the checker's range. |
 | [`Source.Mapped.Link.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Link/Thms.lean) | `Mapped.extend` composes with the file compiler. `source_relations` recovers either policy's interpretation under base ownership. A detected nested member excludes the ordinary policy by `no_direct`. `interval` then gives unique sequential leastness at the original group ranks. `Represents.checker_exact` gives the range at the requested key. `Represents.sentences` preserves satisfaction in the final designated model. |
+
+[`Mapped.Syntax.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Syntax/Thms.lean)
+extends [positive premise trees](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tree/Thms.lean).
+The parent retains the original expression. The children of a traversal
+are the list and one projection per argument, each formed by closing
+that argument under the original callback pattern. `Each.read` recovers
+trees emitting exactly the checked terms. `Body.tree_iff` works for any
+Boolean test of recursive facts. Direct calls and rows occur in source
+order, including duplicates. With `Laws` for ordinary expressions in
+the earlier runtime, `Body.tree_holds` identifies this truth condition
+with the scoped operations on every candidate family.
+
+`Group.ground` uses the evaluated trees for tests, premises and heads.
+`Group.derives_iff` identifies finite derivations with least membership.
+`Group.certificate_iff` requires tuple equality. Given the mapped
+realization, `Represents.predicate_derives` and `checker_derives` give
+predicate truth and checker range at the actual keys in the later runtime.
+The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Syntax/Tests.lean)
+checks the [original substitution callback](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1967-L1977)
+in isolation under the pattern adapter. For any interpretation of
+`Caml_typedef.typexpr` and any target, the facts for rows `(x,y)` carry
+exactly `(t_list,x,y)`. This proves the projections for arbitrary lists
+without deciding whether the resulting recursive facts hold.
 
 The [reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Check.lean)
 admits a whole positive conjunct with the identity test and a saturated

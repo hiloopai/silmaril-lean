@@ -578,7 +578,10 @@ combinations of arguments or equivalence with the pinned checker.
   covers both child positions, lookup, index, kind and store clauses.
   The [mapped premise extension](lem-indreln.md#mapped-premises-in-ocaml-light)
   proves exactness for finite evidence, including the recursive facts
-  omitted by the pin's witness layout. The nominal checker uses full
+  omitted by the pin's witness layout. [Typed callback trees](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Syntax/Thms.lean)
+  preserve row order and multiplicity. Under the earlier runtime laws,
+  finite source derivations characterize named predicates and checker
+  ranges in the designated model. The nominal checker uses full
   quantification for those facts. With checked binder proposals and
   nominal recursion the full replay links all 310 original clauses on
   both selections and compares all 264 lowered value schemes plus the
