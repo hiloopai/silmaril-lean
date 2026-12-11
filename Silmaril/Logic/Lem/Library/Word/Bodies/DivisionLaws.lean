@@ -102,4 +102,37 @@ theorem cross_nonzero (x y : BitSeq) (h : y.toInteger ≠ 0) :
   rw [hol4_eq, isabelle_eq]
   cases d <;> simp [BitSeq.binary, op, Numbers.Profile.quotient, Numbers.Profile.remainder, h]
 
+/-- Transport any proposed implementation, including one that is wrong at zero. -/
+def view : (BitSeq → BitSeq → BitSeq) ≃ Den base ty :=
+  (iso s).arrowCongr ((iso s).arrowCongr (iso s))
+
+private theorem view_eq (g) (f : Den base ty) : view s g = f ↔ g = decode s f :=
+  (view s).eq_symm_apply.symm
+
+def hol4Accepts (g : BitSeq → BitSeq → BitSeq) : Prop :=
+  let u := d.term s p
+  let X := (d.parent s p).groundModel u d.name V (view s g)
+  (HOL4.kernelRoom V.ops).Sat (.mk X.toKernel) ((HOL4.FromLem.Family.define V u d.name).equation Fin.elim0).lower
+
+def isabelleAccepts (g : BitSeq → BitSeq → BitSeq) : Prop :=
+  let M := (d.parent s p).candidate (view s g)
+  (ToIsabelle.Declaration.equation (define (d.term s p)) _ .fresh).valid (ToIsabelle.encodeTable M)
+
+theorem hol4_accepts_iff (g) : d.hol4Accepts s p V g ↔ g = d.hol4 s p V := by
+  erw [hol4Accepts, HOL4.sat_lower, HOL4.Model.restrict_toKernel, Site.ground_iff, hol4_eq, ← meaning]
+  exact view_eq s g (d.run s p)
+
+theorem isabelle_accepts_iff (g) : d.isabelleAccepts s p g ↔ g = d.isabelle s p := by
+  erw [isabelleAccepts, Site.isabelle_candidate, isabelle_eq, ← meaning]
+  exact view_eq s g (d.run s p)
+
+/-- The two translated definitions accept the same candidates precisely
+when their integer operators have the same zero-divisor behavior. -/
+theorem satisfaction_iff :
+    (∀ g, d.hol4Accepts s (.hol q r) V g ↔ d.isabelleAccepts a .isabelle g) ↔
+      (match d with | .quot => q = fun _ => 0 | .rem => r = id) := by
+  simp only [hol4_accepts_iff, isabelle_accepts_iff]
+  rw [← cross_target_iff s d V a q r]
+  exact ⟨fun h => (h _).mp rfl, fun h g => by rw [h]⟩
+
 end Silmaril.Logic.Lem.Library.Word.Bodies.Division

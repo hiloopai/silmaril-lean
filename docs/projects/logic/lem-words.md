@@ -708,6 +708,11 @@ sequence representation. The two allocations may differ.
   For quotient it must always return zero. For remainder it must
   return the dividend. Untagged sequences can expose a discrepancy
   at any integer.
+* `satisfaction_iff` proves that the same condition is necessary
+  and sufficient for the two target equations to accept exactly
+  the same candidate functions. The models install each candidate
+  over the two import tables. This includes candidates that satisfy
+  only one equation or neither equation.
 * `project_eq` sends the result back to a machine word. At a common
   positive width, `machine_iff` identifies exactly when the projected
   quotient agrees with machine signed division for a nonzero divisor.
@@ -768,7 +773,9 @@ supplied named link if its names are injective and the type library is
 separated. It constructs a model for every candidate. The examples
 reject identity as complement and an empty writer as the digit
 recurrence. The comparison concerns satisfaction of these seventeen
-equations under the indicated imports. It does not identify arbitrary
+equations under the indicated imports. For the remaining two equations,
+[division and remainder](#which-divisions-agree), the equivalence depends
+on HOL4’s specified choice at zero. The results do not identify arbitrary
 Standard runs, whole target institutions, or pre-existing symbols
 by their printer names.
 
@@ -863,6 +870,12 @@ models at any positive width profile, including HOL4's `dimindex`.
 | `bitlistFromWord` | Read at the machine width, then reverse | Always |
 | `signExtend` | Represent, resize, then project | Always |
 | `zeroExtend` | Represent, resize, then project | Exactly under the cast criterion above |
+| `signedDivide` | Represent both operands, apply `bitSeqDiv`, then project | [Divisibility and sign for nonzero divisors, modular criterion at zero](#which-divisions-agree) |
+
+The comparison for signed division quantifies over every Num profile
+for the sequence computation. Its selection supplies the matching
+reader and writer. The machine side always uses the native operation
+from the specified job.
 
 The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
 use two distinct dimensions in one mathematical profile.

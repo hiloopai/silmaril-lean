@@ -472,7 +472,9 @@ public def main (args : List String) : IO Unit := do
     IO.println s!"{repr b.target} linked all 312 widths, 16 Machine_word claims and four typed casts together"
     IO.ofExcept ((runWidths b.target m num).mapError toString)
     IO.ofExcept ((sequenceSlice b.target maybeFile w).mapError toString)
-    IO.println s!"{repr b.target} checked BitSeq, 312 separate width clients, {(catalogue.filter (·.enabled b.target)).length} externals, twelve release assertions and fourteen client assertions"
+    let count := (catalogue.filter fun e => e.enabled b.target &&
+      (e.owner == ["Word"] || e.owner == ["Machine_word"])).length
+    IO.println s!"{repr b.target} checked BitSeq, 312 separate width clients, {count} externals, twelve release assertions and fourteen client assertions"
     IO.ofExcept ((checkLists b.target ls).mapError toString)
     IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)

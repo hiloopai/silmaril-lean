@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Word.Transfer.Defs
 public import Silmaril.Logic.Lem.Library.Word.StandardValues
+import Silmaril.Logic.Lem.Library.Word.Bodies.DivisionLaws
 import Silmaril.Proofs.Logic.Lem.Library.Word.Transfer.Sequence
 
 public section
@@ -82,6 +83,15 @@ theorem comparison (a : Conversion) (P : Profile) (D : TypeModel) (b : Backend)
     intro dict x
     rw [recast_eq s t x (P.positive _) (P.positive _)]
     exact Word.Proofs.casts_iff x _
+  case signedDivision =>
+    intro p x y n
+    by_cases h : y.toInt = 0
+    · rw [ite_eq_left h]
+      have e : y = 0 := BitVec.toInt_inj.mp (h.trans BitVec.toInt_zero.symm)
+      subst y
+      exact Division.machine_zero_iff s p (P.positive _) x
+    · rw [ite_eq_right h]
+      exact Division.machine_iff s p (P.positive _) x y h
 
 theorem standard {u inputs sc span name ty} (a : Conversion) (d : Standard.Linked u inputs)
     (job : Job.install sc ⟨span, .spec name none ty⟩ a.symbol.publication ∈ d.development.files.jobs)

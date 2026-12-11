@@ -64,6 +64,16 @@ example (V : HOL4.FromLem.Family.Vocabulary 0) :
   rw [Division.cross_target_iff, ne_eq, Division.cross_target_iff]
   exact ⟨rfl, fun h => Int.one_ne_zero (congrFun h 1)⟩
 
+/-- With a divergent zero-divisor choice the HOL4 implementation
+passes its own equation and fails the actual Isabelle equation. -/
+example (V : HOL4.FromLem.Family.Vocabulary 0) :
+    let g := Division.quot.hol4 shapes (.hol id id) V
+    Division.quot.hol4Accepts shapes (.hol id id) V g ∧
+      ¬Division.quot.isabelleAccepts shapes .isabelle g := by
+  dsimp only
+  rw [Division.hol4_accepts_iff, Division.isabelle_accepts_iff, Division.cross_target_iff]
+  exact ⟨rfl, fun h => Int.one_ne_zero (congrFun h 1)⟩
+
 example (p : Numbers.Profile) :
     Transfer.project shapes p.target 8 (Division.quot.run shapes p
       (Transfer.represent shapes p.target (-11#8)) (Transfer.represent shapes p.target 4#8)) ≠
