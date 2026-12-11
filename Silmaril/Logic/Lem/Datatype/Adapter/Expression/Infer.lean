@@ -32,20 +32,21 @@ private def inferRecord (p : Surface.Path) (fs : Fields) :
   return R
 
 def recordExpr (span : Surface.Span) (base : Option Surface.Expr) (fs : Fields)
-    (hint : Option (Ty ps.length)) : Check (Synth w ns ps ls Γ (.record base fs)) := do
+    (hint : Option (Ty ps.length)) (δ : Shape.Locals Γ := .empty _) (group : Option (Ty ps.length) := none) :
+    Check (Synth w ns ps ls Γ (.record base fs)) := do
   let some (p, _) := fs.head? | reject span "empty record"
   match hb : base with
   | none =>
     let R ← match hint with
       | some ty => (C.recordAt (ns := ns) p ty).map (·.val)
       | none => inferRecord C go Γ p fs
-    let v ← C.assemble (Γ := Γ) go R fs none span (by simp [Lowered])
+    let v ← C.assemble (Γ := Γ) go R fs none span (by simp [Lowered]) δ group
     return hb.symm ▸ (⟨_, v⟩ : Synth w ns ps ls Γ (.record none fs))
   | some e =>
     let ⟨ty, v⟩ ← go ls Γ e hint
     let ⟨R, eq⟩ ← C.recordAt (ns := ns) p ty
     let u : Checked w ns ps ls Γ e.val R.branch.self := eq.symm ▸ v
-    let result ← C.assemble go R fs (some (e, u.term)) span (lowerOne e u)
+    let result ← C.assemble go R fs (some (e, u.term)) span (lowerOne e u) δ group
     return hb.symm ▸ (⟨_, result⟩ : Synth w ns ps ls Γ (.record (some e) fs))
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Runtime

@@ -34,13 +34,36 @@ private def input (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) 
     return ⟨.supplied k ok v.term, lowerOne e v⟩
   else reject span "record field name mismatch"
 
+/-- A fixed field may contain a triple even when the record has no
+parameters. Check supplied slots in their original lexical context. -/
+def GroupedFields (δ : Shape.Locals Γ) {fs : Fields} {base : Option (Child w.frag Γ R.branch.self)}
+    (xs : Inputs R ns fs base) : Prop :=
+  (∀ j, (xs.slots j).position.isSome → TupleShape.clear (R.branch.arg j)) ∨
+  ∃ k : TupleShape.Key R.branch.self, ∃ ks,
+    Shape.Supplied w ns ps ls Γ δ (base.map Prod.fst) fs k.val ks ∧
+    ∀ j i, (xs.slots j).position = some i → TupleShape.lower (ks i) = R.branch.arg j
+
+def checkFields (δ : Shape.Locals Γ) {fs : Fields} {base : Option (Child w.frag Γ R.branch.self)}
+    (xs : Inputs R ns fs base) (span : Surface.Span) (group : Option (Ty ps.length)) :
+    Check (PLift (GroupedFields R δ xs)) := do
+  if h : ∀ j, (xs.slots j).position.isSome → TupleShape.clear (R.branch.arg j) then return ⟨.inl h⟩
+  let hint := group.bind (Shape.keyAt R.branch.self)
+  let some v := Shape.readRecord w ns ps ls Γ δ (base.map Prod.fst) fs R.branch.self hint
+      (Shape.readExpected w ns ps ls Γ δ (span.stop.offset + 1))
+    | reject span "unknown or conflicting source grouping for record fields"
+  if ok : ∀ j i, (xs.slots j).position = some i → TupleShape.lower (v.val.2 i) = R.branch.arg j then
+    return ⟨.inr ⟨v.val.1, v.val.2, v.property, ok⟩⟩
+  else reject span "record selector grouping disagrees with the field type"
+
 def assemble (fs : Fields) (base : Option (Child w.frag Γ R.branch.self)) (span : Surface.Span)
-    (lower : Lowered w ns ps (base.toList.map premise)) :
+    (lower : Lowered w ns ps (base.toList.map premise))
+    (δ : Shape.Locals Γ := .empty _) (group : Option (Ty ps.length) := none) :
     Check (Checked w ns ps ls Γ (.record (base.map Prod.fst) fs) R.branch.self) := do
   if ne : fs ≠ [] then
     let slots ← Source.collect (input go R fs base span)
     if ok : ((List.finRange _).filterMap fun j => (slots j).val.position).Perm (List.finRange fs.length) then
       let xs : Inputs R ns fs base := ⟨fun j => (slots j).val, ok, ne⟩
+      let _ ← checkFields R δ xs span group
       let f := C.use R.branch
       let children : Lowered w ns ps xs.children := by
         simp only [Lowered, Inputs.children, List.forall_mem_append, List.forall_mem_flatMap]

@@ -1,6 +1,9 @@
 module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Datatype.Adapter.Defs
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Record
+import all Silmaril.Logic.Lem.Datatype.Adapter.Expression.Infer
 meta import Silmaril.Logic.Lem.Standard.Defs
 
 /-! # Imported signatures, ordered arms and different instances at the same carrier -/
@@ -377,6 +380,7 @@ namespace Members
 
 public def producer := "
   type fixed = <| pos : bool * bool * bool |>
+  type alike 'a = <| one : 'a; two : 'a |>
   type cell 'a = <| value : 'a |>
   type box = Box of (bool * bool * bool)
   type wrap = Wrap of box
@@ -402,6 +406,18 @@ let part = match fixed with <| M.pos = p |> -> p end
 let (Box bound) = item"
 
 public def probes : List (String × String) := [
+  ("match Box (false,true,false) with Box (_,b,_) -> b end",
+   "match Box (false,(true,false)) with Box (_,b,_) -> b end"),
+  ("match <| pos = flat |> with <| pos = (_,b,_) |> -> b end",
+   "match <| pos = nest |> with <| pos = (_,b,_) |> -> b end"),
+  ("match <| fixed with pos = flat |> with <| pos = (_,b,_) |> -> b end",
+   "match <| fixed with pos = nest |> with <| pos = (_,b,_) |> -> b end"),
+  ("match <| M.value = flat |> with <| M.value = (_,b,_) |> -> b end",
+   "match <| M.value = nest |> with <| M.value = (_,b,_) |> -> b end"),
+  ("match <| two = flat; one = flat |> with <| two = (_,b,_) |> -> b end",
+   "match <| two = flat; one = nest |> with <| two = (_,b,_) |> -> b end"),
+  ("let y = nest in match <| R.pos = y |> with <| R.pos = (_,(b,_)) |> -> b end",
+   "let y = flat in match <| R.pos = y |> with <| R.pos = (_,(b,_)) |> -> b end"),
   ("match M.other with <| M.R.pos = (_,(b,_)) |> -> b end",
    "match M.other with <| M.R.pos = (_,b,_) |> -> b end"),
   ("match part with (_,b,_) -> b end",
@@ -459,6 +475,19 @@ private def conflict := lem_files% ["cell.lem" => "
 
 private theorem rejects_field :
     diagnostic conflict.val = some "conflicting tuple grouping on pattern input" := by lem_rfl
+
+-- These formerly passed without any consumer or signature.
+private def constructorRhs := lem_files% ["box.lem" =>
+  "type box = Box of (bool * bool * bool) let x = Box (true,(true,false))"]
+
+private def recordRhs := lem_files% ["cell.lem" =>
+  "type cell = <| pos : bool * bool * bool |> let x = <| pos = (true,(true,false)) |>"]
+
+private theorem rejects_constructor_value :
+    diagnostic constructorRhs.val = some "conflicting source tuple grouping" := by lem_rfl
+
+private theorem rejects_record_value :
+    diagnostic recordRhs.val = some "unknown or conflicting source grouping for record fields" := by lem_rfl
 
 end Members
 

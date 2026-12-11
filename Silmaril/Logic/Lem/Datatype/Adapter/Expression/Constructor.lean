@@ -56,6 +56,9 @@ def application (go : Recur w ns ps) (fn x : Surface.Expr) (hint : Option (Ty ps
   let inst ← arguments? (g.law.head i) (resultType ty)
   let b := g.focus i c inst.sizes inst.args
   let .arr a r ← residual k (Ty.arrows b.arg b.self) | none
+  -- Erased specialization cannot validate a grouped operand. Leave
+  -- those domains to the ordinary source scheme and application rule.
+  guard (TupleShape.clear a)
   return do
     let u ← requireType fn.span (.arr a r) (← go ls Γ fn (some (.arr a r)))
     let v ← requireType x.span a (← go ls Γ x (some a))

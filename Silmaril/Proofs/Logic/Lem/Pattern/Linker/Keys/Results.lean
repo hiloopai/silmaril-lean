@@ -34,6 +34,17 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
   · rintro ⟨τ, valid, eq⟩
     exact ⟨name, _, g, τ, path, lookup, key, valid, eq⟩
 
+theorem record_iff {base fs} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.record base fs) k ↔
+      ∃ ks, Shape.Supplied w ns ps ls Γ δ base fs k ks := by
+  constructor
+  · intro h
+    cases h with
+    | clear c => exact (amb c).elim
+    | record keys src sel vals => exact ⟨keys, src, fun i => ⟨sel i, vals i⟩⟩
+  · rintro ⟨ks, before, fields⟩
+    exact .record ks before (fun i => (fields i).1) (fun i => (fields i).2)
+
 theorem match_iff (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls Γ δ (.cases (some src) rows) k ↔ ∃ a ss,
       Shape.Grouping w ns ps ls Γ δ src.val a ∧ Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧
