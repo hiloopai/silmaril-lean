@@ -2,8 +2,8 @@ module
 
 import Silmaril.Logic.Lem.Numeric.Link.Thms
 import Silmaril.Logic.Lem.Numeric.Word.Thms
-import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
-meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Inline
+import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
+meta import Silmaril.Logic.Lem.Numeric.Vector.Church.Canonical.Defs
 import Silmaril.Logic.Lem.Numeric.Source.Check
 import Silmaril.Logic.Lem.Inference.Thms
 import Silmaril.Logic.Lem.Surface.Defs
@@ -260,21 +260,25 @@ private def via := "val via : forall ''n.
 let via [| [|x|] middle [|y|] |] f =
   [| if x then #1 else #0; if f middle then #1 else #0; if y then #1 else #0 |]"
 
-private def roundTrip (w : Nat) : Option (List Bool) := do
+private def roundTrip (canonical : Bool) (w : Nat) : Option (List Bool) := do
   let ⟨s, e⟩ ← (closed via).toOption
   let ⟨sch, t⟩ ← s.scheme.body? Core.Hom.left Core.Hom.right e (fun _ => w)
-  let program := Vector.Church.Inline.closed Vector.Church.data.withVectors t
+  let raw := Vector.Church.Inline.closed Vector.Church.data.withVectors t
+  let program := raw.map (Core.Hom.left (G := Core.Lists.fragment))
+  let program :=
+    if canonical then .app (Vector.Church.normalize Core.Hom.left Core.Hom.right sch.body) program
+    else program
   let vec := fun k => Vector.Church.code .bool k
   let ty := Core.Ty.arr (vec (w+2)) (.arr (.arr (vec w) .bool) (vec 3))
   let term ← program.erase.check Fin.elim0 ty
   letI := Core.TypeModel.unit
   let δ : Core.TyEnv sch.arity := fun _ => ⟨Unit, ()⟩
-  let f := term.value Core.Data.model δ
+  let f := term.value (Core.Data.model.sum Core.Lists.model) δ
   let xs := Vector.Church.encode .bool (w+2) δ (fun i => i.val == 0 || i.val == 2)
   let predicate := fun v => (show List Bool from List.ofFn (Vector.Church.decode .bool w δ v)).contains true
   return List.ofFn (Vector.Church.decode .bool 3 δ (f xs predicate))
 
-#guard [0, 1, 2, 4].map roundTrip ==
+#guard [false, true].all fun canonical => [0, 1, 2, 4].map (roundTrip canonical) ==
   [some [true, false, false], some [true, false, true], some [true, true, false], some [true, true, false]]
 
 /-- Exact inputs and expected acceptance by the pinned identity backend.
