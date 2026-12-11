@@ -1847,6 +1847,18 @@ private theorem tmps_find_none_of_rel {e : EmitL} {g : Vex.Guest} {env : Vex.Tem
       sf = s0 ∧ pc' = vpc ∧ LengthGuestRel r' gf
     | .inr (.done _ _) => False
 
+private theorem prependPure {e mid fin : EmitL} {xs sc sc' s ft dst res}
+    (hr : runPureOps xs sc = .ok sc')
+    (k : StmtSimPost mid fin ft dst sc' s res)
+    (he : mid.ops = e.ops ++ xs) : StmtSimPost e fin ft dst sc s res := by
+  obtain ⟨ys, pc, r, ops, noLoad, exec, post⟩ := k
+  refine ⟨xs ++ ys, pc, r, by rw [ops, he, List.append_assoc], ?_,
+    by rw [executeOps_pure_append hr, exec], post⟩
+  intro op h
+  rcases List.mem_append.mp h with hx | hy
+  · exact pure_ops_no_load hr op hx
+  · exact noLoad op hy
+
 theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
     {stmts : List Vex.Raw.Stmt} {e e' : EmitL}
     {g : Vex.Guest} {env : Vex.TempEnv} {sc : Scratch} {s0 : State}
@@ -1973,16 +1985,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                             obtain ⟨tv, hlu'⟩ := htk; exact ⟨tv, (lookupTemp_cons_ne hkid).trans hlu'⟩
                           | staleCCReg =>
                             obtain ⟨tw, tv, hlu'⟩ := htk; exact ⟨tw, tv, (lookupTemp_cons_ne hkid).trans hlu'⟩
-                    obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih e2 _ _ _ hrel2 hdo hex
                     have hrun12 : runPureOps (ops1 ++ [.unary .COPY (.u e1.nextU bytes) vn]) sc = .ok sc2 := by
                       rw [runPureOps_append hrun1, hrun2]
-                    refine ⟨(ops1 ++ [.unary .COPY (.u e1.nextU bytes) vn]) ++ opsR, pc', r',
-                      by rw [hoR]; dsimp [e2, EmitL.freshU, EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                      fun o hm => by
-                        rcases List.mem_append.mp hm with hm12 | hmR
-                        · exact pure_ops_no_load hrun12 o hm12
-                        · exact hnlR o hmR,
-                      by rw [executeOps_pure_append hrun12, hexR], hpost⟩
+                    refine prependPure hrun12 (ih hrel2 hdo hex) ?_
+                    simp [e2, EmitL.freshU, EmitL.addOp, ho1, List.append_assoc]
               · simp [hwd, throw, throwThe, MonadExceptOf.throw] at hdo
           -- Helper for CC register marker binding
           have hCCMark : ∀ (off : Nat) (mk : TmpBinding) (v : Nat),
@@ -2237,16 +2243,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                                   (fun _ _ h => by cases h; exact hoff')).trans hrd')⟩
                             | ccOpReg | ccDep1Reg | ccDep2Reg => exact False.elim hnoCC
                             | ccNdepReg | staleCCReg => exact htk
-                      obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih e3 _ _ _ hrel3 hlo hex
                       have hrun123 : runPureOps (ops1 ++ [.unary .COPY (.u e1.nextU 8) vn] ++ ops3) sc = .ok sc3 := by
                         rw [runPureOps_append (by rw [runPureOps_append hrun1, hrun2]), hrun3]
-                      refine ⟨(ops1 ++ [.unary .COPY (.u e1.nextU 8) vn] ++ ops3) ++ opsR, pc', r',
-                        by rw [hoR, ho3]; dsimp [e2, EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                        fun o hm => by
-                          rcases List.mem_append.mp hm with hm1 | hmR
-                          · exact pure_ops_no_load hrun123 o hm1
-                          · exact hnlR o hmR,
-                        by rw [executeOps_pure_append hrun123, hexR], hpost⟩
+                      refine prependPure hrun123 (ih hrel3 hlo hex) ?_
+                      rw [ho3]; simp [e2, EmitL.addOp, ho1, List.append_assoc]
                   · simp only [hcopy, Bool.false_eq_true, ↓reduceIte] at hlo
                     have hshr : opCode = Vex.ccOpShrQ := by
                       rcases hpendG.2 with rfl | h
@@ -2277,16 +2277,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                               (he12.readOld (.u toff tb') (fun _ _ h => by cases h; exact hoff')).trans hrd'⟩
                           | ccOpReg | ccDep1Reg | ccDep2Reg => exact False.elim hnoCC
                           | ccNdepReg | staleCCReg => exact htk
-                    obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih e3 _ _ _ hrel3 hlo hex
                     have hrun12 : runPureOps (ops1 ++ [.unary .COPY (.u e1.nextU 8) vn]) sc = .ok sc2 := by
                       rw [runPureOps_append hrun1, hrun2]
-                    refine ⟨(ops1 ++ [.unary .COPY (.u e1.nextU 8) vn]) ++ opsR, pc', r',
-                      by rw [hoR]; dsimp [e3, e2, EmitL.freshU, EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                      fun o hm => by
-                        rcases List.mem_append.mp hm with hm1 | hmR
-                        · exact pure_ops_no_load hrun12 o hm1
-                        · exact hnlR o hmR,
-                      by rw [executeOps_pure_append hrun12, hexR], hpost⟩
+                    refine prependPure hrun12 (ih hrel3 hlo hex) ?_
+                    simp [e3, e2, EmitL.addOp, ho1, List.append_assoc]
               · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
       simp only [hccd1, Bool.false_eq_true, ↓reduceIte] at hlo
       by_cases hccd2 : (off == Vex.offCCDep2) = true
@@ -2376,16 +2370,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                                   (fun _ _ h => by cases h; exact hoff')).trans hrd')⟩
                             | ccOpReg | ccDep1Reg | ccDep2Reg => exact False.elim hnoCC
                             | ccNdepReg | staleCCReg => exact htk
-                      obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih e3 _ _ _ hrel3 hlo hex
                       have hrun123 : runPureOps (ops1 ++ [.unary .COPY (.u e1.nextU 8) vn] ++ ops3) sc = .ok sc3 := by
                         rw [runPureOps_append (by rw [runPureOps_append hrun1, hrun2]), hrun3]
-                      refine ⟨(ops1 ++ [.unary .COPY (.u e1.nextU 8) vn] ++ ops3) ++ opsR, pc', r',
-                        by rw [hoR, ho3]; dsimp [e2, EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                        fun o hm => by
-                          rcases List.mem_append.mp hm with hm1 | hmR
-                          · exact pure_ops_no_load hrun123 o hm1
-                          · exact hnlR o hmR,
-                        by rw [executeOps_pure_append hrun123, hexR], hpost⟩
+                      refine prependPure hrun123 (ih hrel3 hlo hex) ?_
+                      rw [ho3]; simp [e2, EmitL.addOp, ho1, List.append_assoc]
                 · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
       simp only [hccd2, Bool.false_eq_true, ↓reduceIte] at hlo
       by_cases hrdi : (off == Vex.offRDI) = true
@@ -2416,16 +2404,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                 refine ⟨hrel1.nextU_mod, hrel1.tempsBound, rfl, hrel1.rax_eq, hvlt, hrel1.rax_lt,
                   hrel1.cf_lt, hrel1.of_lt, hrel1.sf_lt, hrel1.pf_lt, hrel1.zf_lt, hrel1.ccBounds,
                   hrel1.pendingRel, hrel1.tmpsRel⟩
-              obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih (e1.addOp (.unary .COPY .RDI vn)) _ _ _ hrel2 hlo hex
               have hrun12 : runPureOps (ops1 ++ [.unary .COPY .RDI vn]) sc = .ok sc2 := by
                 rw [runPureOps_append hrun1, hrun2]
-              refine ⟨(ops1 ++ [.unary .COPY .RDI vn]) ++ opsR, pc', r',
-                by rw [hoR]; dsimp [EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                fun o hm => by
-                  rcases List.mem_append.mp hm with hm1 | hmR
-                  · exact pure_ops_no_load hrun12 o hm1
-                  · exact hnlR o hmR,
-                by rw [executeOps_pure_append hrun12, hexR], hpost⟩
+              refine prependPure hrun12 (ih hrel2 hlo hex) ?_
+              simp [EmitL.addOp, ho1, List.append_assoc]
           · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
       simp only [hrdi, Bool.false_eq_true, ↓reduceIte] at hlo
       by_cases hrax : (off == Vex.offRAX) = true
@@ -2455,16 +2437,10 @@ theorem lowerStmtsL_sim {types : List Nat} {blockEnd nextTarget : Nat}
                 refine ⟨hrel1.nextU_mod, hrel1.tempsBound, hrel1.rdi_eq, rfl, hrel1.rdi_lt, hvlt,
                   hrel1.cf_lt, hrel1.of_lt, hrel1.sf_lt, hrel1.pf_lt, hrel1.zf_lt, hrel1.ccBounds,
                   hrel1.pendingRel, hrel1.tmpsRel⟩
-              obtain ⟨opsR, pc', r', hoR, hnlR, hexR, hpost⟩ := @ih (e1.addOp (.unary .COPY .RAX vn)) _ _ _ hrel2 hlo hex
               have hrun12 : runPureOps (ops1 ++ [.unary .COPY .RAX vn]) sc = .ok sc2 := by
                 rw [runPureOps_append hrun1, hrun2]
-              refine ⟨(ops1 ++ [.unary .COPY .RAX vn]) ++ opsR, pc', r',
-                by rw [hoR]; dsimp [EmitL.addOp]; rw [ho1]; simp [List.append_assoc],
-                fun o hm => by
-                  rcases List.mem_append.mp hm with hm1 | hmR
-                  · exact pure_ops_no_load hrun12 o hm1
-                  · exact hnlR o hmR,
-                by rw [executeOps_pure_append hrun12, hexR], hpost⟩
+              refine prependPure hrun12 (ih hrel2 hlo hex) ?_
+              simp [EmitL.addOp, ho1, List.append_assoc]
           · simp [hw64, throw, throwThe, MonadExceptOf.throw] at hlo
       simp [hrax, throw, throwThe, MonadExceptOf.throw] at hlo
     | store _ _ _ => simp only [lowerStmtsL] at hlo; split at hlo <;> cases hlo
