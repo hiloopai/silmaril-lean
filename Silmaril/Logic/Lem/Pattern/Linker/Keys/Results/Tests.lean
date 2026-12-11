@@ -250,6 +250,25 @@ private def first := lem_export% checked.development ["Client","first"] ⟨0, .b
 
 private theorem first_eq : (lem_at% first []) = true := by lem_rfl
 
+private def pairKey : Shape.Binding := ⟨⟨0, triple⟩, ⟨triple, rfl, rfl⟩⟩
+
+private theorem saved :
+    checked.development.world.inferred.lookup ["Producer","p"] = some pairKey := by lem_rfl
+
+private def name? : Job → Option Key
+  | .definition k _ none _ => some k
+  | _ => none
+
+private theorem declared :
+    ∃ ns rhs, Shape.InferredOrigin checked.development.world ["Producer","p"] ns rhs pairKey := by
+  have job : checked.development.files.jobs.head?.bind name? = some ["Producer","p"] := by lem_rfl
+  obtain ⟨j, hj, hn⟩ := Option.bind_eq_some_iff.mp job
+  unfold name? at hn
+  split at hn
+  · cases hn
+    exact ⟨_, _, checked.development.inferred_origin (World.start_inferredBound _ _) (List.mem_of_head? hj) saved⟩
+  · cases hn
+
 private def mismatch := lem_files% [
   "producer.lem" => "let p = (true,(false,true))",
   "client.lem" => "import Producer let first = match Producer.p with (x,_,z) -> x end"]
@@ -268,6 +287,8 @@ public def producer := "module N = struct
   let skip (x,y,z) = true
   let skip2 (x,(y,z)) = true
   let same x y = if true then x else y
+  let yes x y = true
+  let bothWays f x y = if f x y then true else f y x
 end"
 
 public def bridge := "open import Start
@@ -286,6 +307,8 @@ public def probes : List (String × String) := [
    "skip (flat,(nest,true))"),
   ("skip2 (flat,(nest,true))",
    "skip2 (flat,nest,true)"),
+  ("bothWays yes flat flat",
+   "bothWays yes flat nest"),
   ("match same flat flat with (x,_,_) -> x end",
    "match same flat nest with (x,_,_) -> x end"),
   ("let flat = nest in match flat with (a,_) -> a end",

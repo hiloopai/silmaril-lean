@@ -825,7 +825,11 @@ order. A new reference must resolve in its own lexical scope.
   the lowered instance. A local hiding the path uses the local rule.
 - For a polymorphic call with a tuple inside a type argument,
   `Shape.atOperand` checks the actual operand key against the original
-  arrow. For a qualified application, `Shape.QualifiedFit` requires
+  arrow. A later operand can determine the domains of earlier ones,
+  as in [`genericCompare`][genericKeys] on triples. `Shape.arrowProposal`
+  uses the remaining arrows to suggest a substitution. The composed
+  checker rechecks the function prefix and operand at their full
+  types and groups. For a qualified application, `Shape.QualifiedFit` requires
   the registered plain scheme, its declared key and an exact hidden
   arrow prefix in the installed scheme. The class checker supplies
   the dictionaries. An unknown pattern input is rejected.
@@ -983,10 +987,12 @@ those types. The vector fixtures are outside the OCaml comparison.
 
 The `--inferred` replay keeps three source files. A module alias
 and `include` expose unsigned polymorphic functions, matches and
-simultaneous bindings. It checks 15 observations against pinned OCaml
-and 15 paired conflicts against the pinned type checker. The kernel
-regressions also check both versions of the `Producer.p` example.
+simultaneous bindings. It checks 16 observations against pinned OCaml
+and 16 paired conflicts against the pinned type checker. The kernel
+regressions check both versions of the `Producer.p` example and
+derive `Shape.InferredOrigin` for its retained pair key.
 
+[genericKeys]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
 [tupleRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1107-L1115
 [vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148
 [as3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L27-L30
