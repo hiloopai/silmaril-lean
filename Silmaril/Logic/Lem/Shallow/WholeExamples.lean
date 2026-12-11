@@ -115,9 +115,27 @@ theorem holds : ok.Holds := by lem_apply_curried identity
 theorem original : whole.SourceHolds ok := (whole.source_iff ok).mpr holds
 theorem classTargets : TargetsHold gates.development := by lem_targets [holds]
 
+-- A new Boolean instance changes the answer to valid true. Keep the
+-- earlier proof at its original scope and check only the new jobs.
+def provider := lem_files% ["provider.lem" => "open import Gate
+instance (Test bool) let accepts b = false end
+assert changed : if valid true then false else true"]
+def suffix := lem_suffix% gates provider gates.prepared.hooks
+def extended := provider.cachedAfter gates ⟨_, suffix.property⟩
+example : Standard.linkAfter gates _ = .ok extended := provider.cachedAfter_ok gates ⟨_, suffix.property⟩
+def later := lem_certificate% suffix.val after gates using (Whole.standardReader gates.prepared 64)
+noncomputable def joined := whole.append (MatchedBuild.ofCertificate later)
+def changed := lem_goal% suffix.val ["Provider", "changed"]
+theorem nowFalse : changed.Holds := by
+  lem_apply_curried (show ∀ _ : TyEnv 0, true = true from fun _ => rfl)
+theorem allScopes : TargetsHold extended.development :=
+  (TargetsHold.append_iff _ _).mpr ⟨classTargets, by lem_targets [nowFalse]⟩
+def saved := NamedObligation.ofEquation (ok.append_eq suffix.val)
+theorem beforeOverride : joined.SourceHolds saved := (joined.source_iff saved).mpr (allScopes.goal saved)
+
 run_cmd do
   for n in [``exactLink, ``checked, ``Matched.lookup, ``Matched.targets_iff, ``Matched.source_iff, ``intrinsic, ``targets, ``reused,
-      ``forged, ``accepts, ``original, ``classTargets] do
+      ``forged, ``accepts, ``original, ``classTargets, ``beforeOverride] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"

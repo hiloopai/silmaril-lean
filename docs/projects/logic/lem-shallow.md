@@ -281,7 +281,10 @@ Standard prefix `d`, pass `d.prepared.hooks` to `lem_suffix%` and use
   proof even if other obligations remain open.
 
 The laws use the saved lexical bodies, including their chosen dictionaries.
-They do not reselect instances in the final world. First-hit lookup gives
+The [Gate continuation](../../../Silmaril/Logic/Lem/Shallow/WholeExamples.lean)
+checks a second instance that changes the answer to `valid true`. The
+old theorem still holds in the joined tree without reselecting its
+instance. First-hit lookup gives
 no proof of later occurrences. The guarded `.source_iff` and
 `.targets_iff` require an enabled initial policy, automatic for a
 `DevelopmentWith`. A suffix starting in an abstract world can supply
