@@ -62,19 +62,22 @@ private def discrete {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO
   IO.println s!"{reprStr t} matched {eqs} equalities and {ords} order claims"
 
 private def reals {t ss} (d : Standard.Linked t ss) (rows : List Fields) : IO Unit := do
-  let bs := Reals.bindings d
-  unless bs.length == 13 do throw (IO.userError "missing real primitive")
+  let some p := Reals.power? d | throw (IO.userError "unverified realPowInteger")
+  let ops := p.pos.site.program p.checked
+  if (Reals.method? d ops.mul p.div.term).isSome || (Reals.method? d ops.div p.mul.term).isSome then
+    throw (IO.userError "accepted swapped power operations")
+  let bs := p.inputs
+  unless bs.primitives.length == 13 do throw (IO.userError "missing real primitive")
   let mut checked := 0
   for xs in rows do
     let some label := xs[3]? | throw (IO.userError "missing name")
     unless label.startsWith "real_test" || label == "integer_test29" do continue
-    if label.startsWith "real_test5" then continue
     let some c := Reals.observe? d bs ["Num",label] xs
       | throw (IO.userError s!"failed real comparison at {label}")
     unless c.predicate.run do throw (IO.userError s!"matched a false real assertion at {label}")
     checked := checked + 1
-  unless checked == 34 do throw (IO.userError "incomplete real observations")
-  for (label,other) in [("real_test7","real_test8"),("real_test28","real_test29")] do
+  unless checked == 38 do throw (IO.userError "incomplete real observations")
+  for (label,other) in [("real_test5a","real_test5b"),("real_test7","real_test8"),("real_test28","real_test29")] do
     let [xs] := rows.filter (fun xs => xs[3]? == some other) | throw (IO.userError s!"missing {other}")
     unless (Reals.observe? d bs ["Num",label] (xs.set 3 label)).isNone do
       throw (IO.userError s!"accepted {other} at {label}")

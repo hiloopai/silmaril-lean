@@ -793,12 +793,13 @@ functions. The full links and checks run in the Lean interpreter.
 ### Comparing mathematical real observations
 
 [Reals.Thms](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reals/Thms.lean)
-adds 34 rows per prover. This brings paired coverage to 229 of 233.
+adds 38 rows per prover. This brings paired coverage to all 233
+nonword claims from the two modules.
 Run the same `paired` commands after building
 `+Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests`.
-The remaining four rows involve signed recursion, including one
-power with a natural exponent. The native interpreter handles the
-powers, but the source inspection here returns unknown for that batch.
+The [four power claims](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L2028-L2031)
+include a natural exponent and both signs of the base at negative
+exponents. Their left operands give 49, 1/8, −1/8 and 1/4.
 
 - `Binding.eq` requires the actual primitive, scheme, installation job,
   prover and presence of a certified real supply. It identifies each
@@ -815,6 +816,19 @@ powers, but the source inspection here returns unknown for that batch.
   −3. On 5 both give 2. The original `integerSqrt` source body is
   unfolded, as are the ordinary fraction, predecessor, absolute value
   and extremum bodies.
+- [`Reals.power?`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Reals/Power.lean)
+  locates the signed recursion in the actual installation chain. Its
+  final symbol must be the public `Num.realPowInteger`. The checker
+  recompiles the retained [source body](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1686-L1699)
+  in the preceding world. `Site.solution` uses uniqueness of the
+  signed recursion and preservation of its initial value and two
+  methods along the intervening extensions. The initial value must
+  resolve to 1. The two methods must reduce to the installed
+  `Num.realMult` and `Num.realDiv` at their original schemes.
+  `Power.eq` and `Power.native_eq` give agreement on **all** real
+  bases and integer exponents. `Power.inputs` supplies this proven
+  operation when interpreting the claims. The source `realPowNat`
+  body is expanded, including its conversion of the exponent.
 - `Reals.observe?` requires the same nonconstant predicate, including
   both operands and any negation, from the two independent readings.
   The source check verifies the selected equality or interprets the
@@ -822,8 +836,9 @@ powers, but the source inspection here returns unknown for that batch.
   theorems relate the real semantics of the original native expression
   to the linked assertion, with the same model hypotheses as above.
 
-The test rejects exchanging strict and non-strict order and replacing
-a floor claim with the true ceiling claim. No result identifies a
+The test rejects exchanging the multiplication and division methods,
+substituting a different true power claim, exchanging strict and
+non-strict order, and substituting a ceiling claim for a floor claim. No result identifies a
 general real number with a rational. The mathematical carrier is
 unchanged throughout.
 
