@@ -28,7 +28,7 @@ theorem equation {o : Shift} (f : Shallow.Value b k ⟨0, ty⟩)
   unfold Agreement.declares at hs
   split at hs
   · obtain ⟨rfl, key⟩ := of_decide_eq_true hs
-    obtain ⟨_, hd, c, found, law⟩ := p.wordIn b hj key (fun w v => policy w _ _ _ _ _ v)
+    obtain ⟨_, hd, c, found, law⟩ := p.wordIn b hj key (fun w v => policy w _ _ _ _ _ v ⟨o, key, rfl⟩)
     cases eq_of_heq (Sigma.mk.inj (Option.some.inj (found.symm.trans g.found))).2
     intro count x
     exact (congrFun (congrFun (flip_eq hd ⟨f.symbol, f.found⟩ g saved) count) x).trans

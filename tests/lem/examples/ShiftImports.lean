@@ -19,13 +19,13 @@ private theorem delegates (p : Lem.Standard.Prepared .isabelle) (add : List Stri
   simp only [setup]
   split
   next h =>
-    rintro w s l x a pub v ((h | h) | ⟨cs, h | h⟩)
+    rintro w s l x a pub v _ ((h | h) | ⟨cs, h | h⟩)
     · have bad := h.2.1
       cases bad
     · exact Or.inl h
     · exact h.elim
     · exact Or.inr ⟨cs, h⟩
-  next h => exact fun _ _ _ _ _ _ _ e => e
+  next h => exact fun _ _ _ _ _ _ _ _ e => e
 
 private def name (n : String) : Key := ["ShiftClient", n]
 

@@ -109,7 +109,7 @@ compiler and Lean both reject the HOL4 selection at `asr`.
 
 [Compatibility.client?](../../../Silmaril/Logic/Lem/Library/Word/Compatibility/Thms.lean)
 takes a prepared development and evidence that competing rules defer to
-Standard on unrenamed specifications. The runner proves this for the
+Standard on the selected compatibility shift installations. The runner proves this for the
 Isabelle setup. The checker finds the installed shift by its job and
 scoped catalogue key. It resolves the client's public name at the
 two-argument type and compares the saved body with a term that applies

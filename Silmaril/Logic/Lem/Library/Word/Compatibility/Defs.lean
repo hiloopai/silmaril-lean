@@ -23,9 +23,10 @@ def flipped (x : Binding w k) : Body w.frag ⟨0, ty⟩ :=
 variable {t : Surface.Target} (p : Standard.Prepared t)
   {r : Rules} {fs : List Surface.File} (b : DevelopmentWith r p.types fs)
 
-/-- Competing adapters must defer on unrenamed value specifications. -/
+/-- The combined policy agrees with Standard at the selected compatibility shifts. -/
 def Delegates (r : Rules) : Prop :=
   ∀ w s l x a pub v,
+    (∃ o, find? t (s.key x.val) = some (shift o) ∧ pub = (shift o).publication) →
     (r.declaration w s ⟨l, .spec x none a⟩ pub v ∨
       ∃ cs, r.declarationStep w s ⟨l, .spec x none a⟩ pub v cs) →
     (p.rules.declaration w s ⟨l, .spec x none a⟩ pub v ∨
