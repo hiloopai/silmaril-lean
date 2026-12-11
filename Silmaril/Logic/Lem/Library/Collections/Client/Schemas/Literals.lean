@@ -15,14 +15,16 @@ variable {t : Surface.Target} (p : Standard.Prepared t) {r : Rules} {fs : List S
 abbrev Codec (w : World) := @Sugar.Sets.Codec w.types _ w.runtime
 
 /-- Use the same nominal box and equality test as the source sugar. -/
-def codec (part : Component p.rules r p.types) : Codec b.world :=
+def kit (part : Component p.rules r p.types) : Sugar.Adapter.Kit b.world.frame p.sugar.views :=
   let syntaxPart := p.syntaxPart (p.expressionPart.trans part)
   let seedPart := (Component.right (a := p.viewRules.union (Pattern.Linker.rulesWith p.patterns t p.types) rfl)
     (b := Sugar.Adapter.standardRules t p.sets p.sugar) rfl).trans syntaxPart
   let hr := b.files.extension.rules_eq
   let hd := b.files.extension.types_eq
   let seed := includeThrough (seedPart.includes (w := b.world) hr hd) (Basis.onSelf (Sugar.Adapter.seedModel p.sets))
-  (Sugar.Adapter.worldKit (views := p.sugar.views) b.world hr hd p.sets seed).sets
+  Sugar.Adapter.worldKit (views := p.sugar.views) b.world hr hd p.sets seed
+
+def codec (part : Component p.rules r p.types) : Codec b.world := (kit p b part).sets
 
 abbrev Closed (w : World) := Term w.frag (Fin.elim0 : Ctx 0 0)
 
