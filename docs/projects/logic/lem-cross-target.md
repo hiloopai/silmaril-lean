@@ -291,6 +291,9 @@ For a whole-batch result `ok : linkSources ss manual full? profile = .ok d`,
 neither selection created relation witnesses. More generally,
 `d.preparation ok layouts` and `d.types_eq ok layouts` take equality
 of the two witness layout lists, including their designated points.
+All three also require equal [word configurations](lem-words.md#selecting-widths-in-standard).
+The default proof by reflexivity suffices for standard and mathematical profiles
+and for an explicit shared configuration.
 The proof shows that the datatype planner returns identical results
 for fixed inputs and initial carriers on *any* two targets. It follows
 nested modules and imports and proves that differences in the hint

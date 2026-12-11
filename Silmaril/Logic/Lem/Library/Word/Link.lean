@@ -46,7 +46,7 @@ def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
     (hr : w.rules = some r) (hd : w.types = P.types D) (s : Scope) (d : Surface.Decl)
     (p : Publication) : Check (Installation w s d p) :=
   letI := P.types D
-  if d.val matches .spec .. then
+  if (d.val matches .spec ..) && p.unavailable.isNone then
     (checkSpec b.target s d).bind fun ⟨e, origin⟩ =>
     if pub : p = e.publication then
       match fresh : w.lookup e.key with
@@ -62,7 +62,9 @@ def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
   else
     match found : site? b.target P s d.val with
     | some (q, check) =>
-      if p.metadata.any (fun k => (s.exports.symbols.sources.lookup (s.key k)).isSome) then
+      if p.unavailable.any (fun (x, _, _) => !w.vacant (s.key x)) then
+        reject d.span "conflicting unavailable word specification"
+      else if p.metadata.any (fun k => (s.exports.symbols.sources.lookup (s.key k)).isSome) then
         reject d.span "duplicate word metadata"
       else if ok : p = q ∧ p.values = [] ∧
           ∀ e ∈ check, (w.lookup e.key).map Sigma.fst = some e.scheme then

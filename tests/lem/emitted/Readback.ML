@@ -1,6 +1,8 @@
 structure Readback = struct
   fun typ (Type ("HOL.bool", [])) = ["bool"]
     | typ (Type ("Nat.nat", [])) = ["nat"]
+    | typ (Type ("Option.option", [a])) = "option" :: typ a
+    | typ (Type ("Lem_basic_classes.ordering", [])) = ["ordering"]
     | typ (Type ("List.list", [a])) = "list" :: typ a
     | typ (Type ("Product_Type.prod", [a,b])) = "prod" :: typ a @ typ b
     | typ (Type ("fun", [a,b])) = "arr" :: typ a @ typ b

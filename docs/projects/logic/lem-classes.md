@@ -556,6 +556,28 @@ assignment and local environment in the enabled scalar model.
 Numeric patterns, length arithmetic and backend-specific literal
 printing are outside this rule.
 
+### Independent result parameters
+
+In [Machine_word.extract_concat_test](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1491-L1496),
+the two input widths of `word_concat` leave the output width undetermined.
+The other operand of equality fixes the outer result at `ty16`. An
+annotation fixes the inner result at `ty11`. For an ordinary curried
+application with an open result, `Adapter.mixedArrow` tries the expected
+result before checking the partial application. It requires a rigid
+arrow and unambiguous tuple grouping. An already determined ordinary
+application stays with the existing checker.
+
+`Hints.solveArrow_types` proves that the joint constraints admit a
+solution and that every solution gives the same function, argument and
+result types whenever the solver returns an arrow. Unhandled syntax
+may contribute only a fresh variable. `mixedApp_children` recovers
+independent source typings under the composed rules, agreement on
+domain grouping and the exact Core application of the two terms.
+[OperandTests](../../../Silmaril/Logic/Lem/Classes/Adapter/OperandTests.lean)
+checks the original assertion syntax and both directions of propagation
+with a nominal family of Boolean cells. Word operations and length
+arithmetic belong to the word model.
+
 ## Examples
 
 `Examples.runEq` accepts the parsed [Eq class](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L22),

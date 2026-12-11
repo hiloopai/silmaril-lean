@@ -19,6 +19,12 @@ variable {O : HOL4.TypeOps} {p : Mapping.Plan} {B : HOL4.FromLem.Library O} {S :
   (adm : Development.runtime b.world ∈ (Development.linked b P C).contract.admitted)
   {N : HOL4.Model S} (std : @HOL4.FromLem.Standard O b.world.types B N.families)
 
+/-- A named occurrence at its actual, composed type assignment. -/
+theorem named_global_iff {F : Fragment} {D : TypeModel} (L : Link B F S) (M : Model F) (K : HOL4.Model S)
+    (standard : @HOL4.FromLem.Standard _ D B K.families) (r : Ref F 0) :
+    HEq ((L.globals [] r).closed K) (r.eval M Fin.elim0) ↔ AgreesAt L M K Fin.elim0 r :=
+  Proofs.global_iff L M K standard r
+
 /-- One standard interpretation for *all* routes and type instances,
 including the intrinsic pair constructor. This witness is a model of
 the signature. Other imported theories can impose additional laws. -/
@@ -39,6 +45,18 @@ theorem Checked.hol4_mixed (c : Checked s retain (mixedTable rs) (Basic.Lowering
   rw [show params N.families (Fin.elim0 : Fin 0 → _) = Fin.elim0 from funext fun i => i.elim0] at h
   exact h.trans (heq_of_eq (c.mappedValue adm))
 
+include std in
+/-- Shared by direct and expanded readbacks of a named declaration. -/
+theorem named_equation_iff
+    {k sig} {v : Shallow.Value b k sig} {args : Fin sig.arity → Ty 0}
+    (u : Mapping.Visible p b.world B S sig) (key : u.route.source = v.key)
+    (rhs : HOL4.Term S [] (ty B (sig.body.subst args)))
+    (h : letI := b.world.types
+      HEq (rhs.closed N) ((Ref.mk sig v.symbol args).eval b.world.runtime Fin.elim0)) :
+    (((Mapping.link p b.world B S).globals [] ⟨sig, u, args⟩).eq rhs).closed N = true ↔
+      Required N Fin.elim0 ⟨sig, .named u, args⟩ :=
+  Proofs.named_equation_iff std u key rhs h
+
 include adm std in
 /-- The defining equation for this exact instance replaces the
 agreement check on a later use. Only uses in the earlier RHS remain. -/
@@ -48,7 +66,7 @@ theorem Checked.mixed_local_iff {k sig} {v : Shallow.Value b k sig} {job} {args 
       (["hol", "def", u.route.target.thy, u.route.target.name] ++ xs) expand)
     (uses : OnUses (Required N Fin.elim0) rhs.term) :
     (rhs.mixedEquation u).closed N = true ↔ Required N Fin.elim0 ⟨sig, .named u, args⟩ :=
-  Proofs.mixed_local_iff std u key rhs (rhs.hol4_mixed adm std uses)
+  named_equation_iff std u key _ (rhs.hol4_mixed adm std uses)
 
 include adm in
 theorem Checked.hol4_mixed_claim {k} {q : Shallow.NamedClaim b k}
