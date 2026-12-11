@@ -349,15 +349,68 @@ checks the order of both sets of slots. `world_eq` and `value_eq`
 prove agreement with the explicitly annotated client in both Standard
 targets for all pairs of sizes and pointed carriers.
 
+#### Forwarding a canonical family
+
+An unsigned definition can forward an entire family without solving for
+particular sizes. For example, with the [two original indexed
+declarations][sizeddecls] in `nodes.lem`,
+
+```lem
+import Nodes
+module Q = Nodes
+let tag = Q.E
+let box x = Q.F x
+```
+
+An include or module alias keeps the original canonical identity.
+A definition like `box` installs a fresh family. The planner resolves
+the source spelling before consulting the namespace's family markers.
+[The installer](../../../Silmaril/Logic/Lem/Numeric/Adapter/Forward.lean)
+checks the actual preceding family, availability, absence of an ordinary
+entry and absence of a dictionary prefix. Qualified forwards still
+require a specification. Both kinds of pending signature take precedence.
+
+The source rule `ForwardForm` admits a free name or a spine forwarding
+distinct bare parameters once each in written order. There must be
+enough arrows. A local spelling cannot shadow the root of the path.
+The new profile keeps both slot orders, all ranges and a checked
+inhabitant. A slot can be absent from every operand and the result.
+An inferred signature uses internal names for unnamed positions.
+
+With a symbolic result annotation the usual inference runs first.
+The forwarding fallback checks the exact residual type at the original
+slot order and requires its grouping to be unique. This handles a
+renamed `n + 2*k` and an ordinary parameter present only in an
+operand. No inference of two numbers from their sum is involved.
+Unannotated nested applications and argument permutations are outside
+this rule. An explicit signature can supply their domains.
+
+[The preservation theorems](../../../Silmaril/Logic/Lem/Numeric/Shallow/Forward.lean)
+connect the source rule to the installed symbols and native values.
+
+- `Adapter.Forward.eval_eta` compares the identity reference with
+  abstraction and ordered application of the original symbol at every
+  admitted size and every ordinary carrier environment.
+- `Numeric.forwarded` takes an actual Standard family job, the source
+  binding, absence of a signature and free size annotations, and public
+  resolution of the new name. It yields two distinct keys in the final
+  world, one inhabited profile and equality of their complete native
+  functions. The retained old interpretation also covers nominal
+  constructors. The equality rewrites symbolic pullbacks and typed
+  imports via `Shallow.FamilyValue.imported`.
+- `Numeric.family_markers` identifies both updated scope tables and
+  proves each new marker of a linked job has an exclusive family in
+  the final world.
+
 [The differential tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Tests.lean)
-cover 29 two-file clients, including the [original declarations of E
+cover 37 two-file clients, including the [original declarations of E
 and F][sizeddecls], with both `linkSources` and `linkAfter`. They also
 exercise a second size present only in a nominal result, forwarding
 through imported functions, and a positive affine pivot.
 
-The pinned typechecker accepts five cases that the fallback declines.
-They contain a tuple whose grouping is lost, a hidden size, a missing
-lower bound, a noninjective sum, or an unobserved ordinary parameter.
+The pinned typechecker accepts three cases that the fallback declines.
+They involve an ambiguously grouped domain or a nested call with a
+hidden size or a missing lower bound.
 The pin introduces a fresh hidden parameter in one printed scheme and
 omits the lower bound in another. Conversely, its
 [numeric comparison][sizecompare] reports a mismatch at child
