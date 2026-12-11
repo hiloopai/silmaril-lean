@@ -10,6 +10,10 @@ open Core Elaboration Library.Numbers
 variable {t : Surface.Target} {w v : World} {f : Extension w v} {s : Scope}
   {d : Surface.Decl} {pub : Publication}
 
+theorem Header.isabelle (h : Header t f s d pub) : t = .isabelle := by
+  have yes := h.missing
+  cases t <;> simp_all [Sites.unavailable]
+
 /-- Recover the numerical site's existing source rule. -/
 theorem Header.recorded {D} (C : Catalogue D) (h : Header C.target f s d pub) :
     Sites.Records C w.frame s d.val pub := by
