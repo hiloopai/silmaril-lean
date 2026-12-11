@@ -713,6 +713,14 @@ the element grouping of an earlier empty list. Every original body
 must check at the chosen key. A local let checks its initializer
 outside the new scope. A lambda introduces one parameter at a time.
 
+In [`Set_extra.chooseAndSplit`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set_extra.lem#L52-L59),
+`Set.split element s` has implicit dictionary arguments.
+`Shape.armCarrier` can infer the initializer's type using the plain
+signatures in `World.claimSignatures`. This supplies no term or key.
+The checker still lowers the original call and projects the pair in the
+declaring world. The result must contain a triple, so writing
+`Just (lt,(element,gt))` would conflict with the signature.
+
 The pinned [`test_as3`][as3] immediately matches one unsigned
 parameter against two nested pairs with aliases. `Keys.inferParameter`
 can propose a grouped arrow in this case. Only the new parameter

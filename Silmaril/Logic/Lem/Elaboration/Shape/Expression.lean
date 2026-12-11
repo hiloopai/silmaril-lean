@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 public import Silmaril.Logic.Lem.Pattern.Expression.Source
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Family
@@ -466,6 +467,11 @@ def armCarrier (w : World) (ns : Namespace) (ps : List String) :
     headType w ns ps ls ctx (fuel+1) e.val <|> parameterHint w ns (fuel+1) ls ctx e <|>
     match e.val with
     | .paren x | .block x => armCarrier w ns ps fuel ls ctx x
+    | .app .. =>
+      -- Qualified applications have implicit dictionary operands. Solve
+      -- at the plain signatures in this scope. Only a closed carrier
+      -- crosses this boundary. The reader checks grouping in `w`.
+      parameterHint (w.claimSignatures ns) ns (fuel+1) ls ctx e
     | .cases (some _) rows => rows.findSome? fun (p, rhs) => do
       guard (armNames w ns ls p).isEmpty
       armCarrier w ns ps fuel ls ctx rhs
