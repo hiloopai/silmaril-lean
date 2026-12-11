@@ -498,6 +498,7 @@ both modes. Basic_classes took 1,011 seconds and 12.5 GiB.
 | Four Maybe lemmas, HOL | 245 / 32.0 | 622 / 15.4 | 220 / 24.7 |
 | Four Maybe lemmas, Isabelle | 236 / 31.4 | 1,313 / 16.1 | 258 / 23.3 |
 | Function.comb, HOL | 417 / 31.4 | same HOL prefix | 299 / 24.1 |
+| Six-file Maybe_extra closure, HOL | 277 / 32.3 | 614 / 15.4 | 227 / 25.0 |
 
 After building the client, use its equation without importing the
 implementation. This check took under two seconds in the same run.
@@ -514,13 +515,29 @@ example (δ : Core.TyEnv 3) (f : (δ 1).carrier → (δ 2).carrier)
   rfl
 ```
 
-The saved prefix modules occupy about 12 and 13 MiB respectively,
+Add `--maybe-extra` to run the [six-file client][extra-client].
+It appends the complete original `assert_extra.lem` and
+`maybe_extra.lem` texts and proves that preparation on all six
+inputs returns the same HOL plan. It builds **new** cuts for that
+input list. The table reports separate measurements of those cuts
+and the observation. The client checks them in a single module.
+`ExtraClient.replay` certifies `Standard.linkSources` on all six
+texts. `equation` checks the qualified lookup and native statement,
+then `proved` applies the four-file `named` theorem with
+`lem_apply … via`. There are still 58 obligations and 54 concrete
+claims. The larger closure retains 14 foreign sites.
+
+The four-file prefix modules occupy about 12 and 13 MiB respectively,
 including private declarations. Rechecking the proposed typed code
 can be more expensive than running its compiler. In a separate HOL
 run, the sixth cut alone exceeded 40 minutes. Start with a bounded
-prefix and measure before increasing the number of cuts.
+prefix and measure before increasing the number of cuts. A batch
+adding the original Tuple file to Maybe exhausted the process memory
+limit even with five cuts. These measurements give no bound for
+complete List or Num links.
 
 [cache-client]: ../../../tests/lem/shallow/CacheClient.lean
+[extra-client]: ../../../tests/lem/shallow/ExtraClient.lean
 [checkpoint-rev]: https://github.com/hiloopai/silmaril-lean/commit/a22f71c8f6e2fbb64e08d8caeeda35959fa6b917
 [tuple-method]: ../../../Silmaril/Logic/Lem/Classes/Adapter/TupleMethod.lean
 [whole-driver]: ../../../tests/lem/shallow/maybe.py
