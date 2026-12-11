@@ -118,7 +118,13 @@ def replay(work, library):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Standard",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Primitives",
         "+Silmaril.Logic.Lem.Library.Collections.Client.Equality",
-        "+Silmaril.Logic.Lem.Library.Collections.Client.Entries")
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Entries",
+        "+Silmaril.Logic.Lem.Library.Collections.Client.Extrema")
+    check_literal(work, library, "Extrema", {
+        "basic_classes.lem": ("", [(22, 25), (86, 86), (263, 265)]),
+        "maybe.lem": ("", [(15, 17)]),
+        "set.lem": ("open import Basic_classes Maybe\n", [(571, 572), (582, 583), (586, 587), (589, 590)]),
+    })
     check_literal(work, library, "Equality", {
         "basic_classes.lem": ("", [(22, 25), (55, 60), (86, 86), (263, 265)]),
         "set.lem": ("open import Basic_classes\n", [(48, 54)]),

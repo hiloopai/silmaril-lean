@@ -6,7 +6,7 @@ public import Silmaril.Logic.Lem.Elaboration.File.Defs
 
 /-! # Propose witness layouts before choosing the file compiler's type model
 
-Only head variables and the sequence of subgoals are needed. Guards may
+Variables in heads and subgoals suggest field types. Guards may
 refer to later-resolved imports. Installation checks the proposal against
 the complete typed rules and checks every guard in its actual scope.
 -/
@@ -17,7 +17,7 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter
 
 open Elaboration (Key Check reject)
 
-private def subgoals {m : Nat} (names : Fin m → String) : Nat → Surface.Expr → Check (List (Fin m))
+private def subgoals {m : Nat} (names : Fin m → String) : Nat → Surface.Expr → Check (List (Fin m × List Surface.Expr))
   | 0, e => reject e.span "witness premise depth exhausted"
   | fuel+1, e =>
     match e.val with
@@ -27,20 +27,21 @@ private def subgoals {m : Nat} (names : Fin m → String) : Nat → Surface.Expr
       return (← subgoals names fuel a) ++ (← subgoals names fuel b)
     | _ =>
       let member := (spine (fuel+1) e).bind fun v =>
-        (List.finRange m).find? fun i => names i == v.val.1
+        ((List.finRange m).find? fun i => names i == v.val.1).map fun i => (i, v.val.2)
       .ok member.toList
 
 private def propose {m : Nat} (names : Fin m → String) (sig : Signature 0 m)
     (r : Surface.Rule) : Check (Generation.Constructor 0 m) := do
   let some i := (List.finRange m).find? fun i => names i == r.relation.val
     | reject r.relation.span "unknown relation in witness rule"
-  let args := r.args.zip (List.ofFn (sig i).types)
+  let goals ← subgoals names 256 r.premise
+  let args := ((i, r.args) :: goals).flatMap fun (j, xs) => xs.zip (List.ofFn (sig j).types)
   let ts := r.binders.map fun (x, _) =>
     let pat := args.find? fun (arg, _) =>
       (spine 256 arg).any fun a => a.val.1 == x.val && a.val.2.isEmpty
-    -- The finite strategy only admits Boolean locals without head patterns.
+    -- The finite strategy may also bind Boolean locals absent from every pattern.
     (pat.map Prod.snd).getD .bool
-  let deps ← subgoals names 256 r.premise
+  let deps := goals.map Prod.fst
   return ⟨i, ⟨ts.length, ts.get⟩, deps.length, deps.get⟩
 
 def Layouts.group (path : Key) (rs : List Surface.Relation) (rules : List Surface.Rule)

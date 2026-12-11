@@ -10,6 +10,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 meta import Silmaril.Logic.Lem.Library.Numbers.Fields.Fractions
 import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
 meta import Silmaril.Logic.Lem.Library.Numbers.Powers.Examples
+import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
 import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 
@@ -246,18 +248,22 @@ private def standard (t : Surface.Target) (num ext : Surface.File) : Check (Nat 
       reject default ("bad answers under the standard policy: " ++ reprStr result)
     return (f.decls.length, g.decls.length)
 
--- The two kernel excerpts preserve every selected declaration except
--- for the explicit narrowing of the String module's imports.
+-- Check the prelude aliases and narrowed imports as well as the
+-- complete original bodies recorded in the kernel excerpts.
 private def checkExcerpt (originals excerpt : List Surface.File) : Check Unit := do
   for f in excerpt do
     let some original := originals.find? fun o => moduleName o == moduleName f
-      | reject default "missing original file for signed conversion"
+      | reject default s!"missing original {f.filename}"
     let lines := original.decls.map (declarationText original)
     for d in f.decls do
       let s := declarationText f d
-      let full := if moduleName f == some "String" && s == "open import List"
-                  then "open import Bool Basic_classes List" else s
-      unless lines.contains full do reject d.span ("unexpected signed conversion declaration: " ++ s)
+      let found := match moduleName f, s with
+        | some "String", "open import List" => lines.contains "open import Bool Basic_classes List"
+        | some "Num", "open import Basic_classes" => lines.contains "open import Bool Basic_classes"
+        | some "Num", "let (<) = natLess" => lines.any fun block =>
+          block.startsWith "instance (Ord nat)\n" && (block.splitOn "\n").contains ("  " ++ s)
+        | _, _ => lines.contains s
+      unless found do reject d.span ("unexpected numerical declaration: " ++ s)
 
 private def keep (f : Surface.File) (lines : List Nat) :=
   { f with decls := f.decls.filter fun d => lines.contains d.span.start.line }
@@ -300,8 +306,8 @@ public def main (args : List String) : IO Unit := do
   let classes ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
   let lists ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
   let strings ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
-  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val] do
-    IO.ofExcept ((checkExcerpt [num, ext, err, lists, strings] fs).mapError toString)
+  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val, Powers.HOL4.files.val] do
+    IO.ofExcept ((checkExcerpt [classes, num, ext, err, lists, strings] fs).mapError toString)
   IO.ofExcept ((checkReal num).mapError toString)
   IO.ofExcept ((checkRational num).mapError toString)
   IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)

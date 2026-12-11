@@ -48,8 +48,7 @@ noncomputable def represents (same : ∀ r ∈ Lem.ToHOL.refs x,
     letI := (world true).types
     r.eval operations Fin.elim0 = r.eval (world true).runtime Fin.elim0) :
     Lem.ToHOL.Representation (Lem.ToHOL.binding x) (world true).runtime Fin.elim0 (model x) :=
-  let R := (Lem.ToHOL.binding x).representation operations Fin.elim0
-  ⟨R.encode, R.bool, R.app, fun ρ _ r hr => (same r (List.mem_of_getElem? hr)) ▸ R.slot ρ hr⟩
+  transferSlots ((Lem.ToHOL.binding x).representation operations Fin.elim0) same
 
 noncomputable def addRep := represents (addCert true).term (by
   rw [add_uses]
