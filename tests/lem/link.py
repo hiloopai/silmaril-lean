@@ -19,7 +19,8 @@ import Silmaril.Logic.Lem.Elaboration.Examples.Defs
 meta import Silmaril.Logic.Lem.Elaboration.Tests
 meta import Silmaril.Logic.Lem.Elaboration.Examples.Defs
 open Silmaril.Logic.Lem.Elaboration
-#eval IO.println (Lean.toJson (Examples.sources, Tests.accepted, Tests.rejected)).compress
+#eval IO.println (Lean.toJson
+  ((Examples.sources, Tests.accepted, Tests.rejected), Tests.moduleOrder, Tests.moduleErrors)).compress
 """
 
 
@@ -100,7 +101,7 @@ def check(work, remote):
     run("make", "bin/lem", cwd=src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Elaboration.Tests",
         "+Silmaril.Logic.Lem.Elaboration.Examples.Thms", "+Silmaril.Logic.Lem.Elaboration.Adapter.Tests")
-    demo, (good, bad) = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
+    (demo, (good, bad)), (order, errors) = json.loads(run("lake", "env", "lean", "--stdin", input=CASES))
     good.append((demo, [[["B", "p"], True], [["B", "q"], True]]))
     good.extend(library(work, src))
     for i, (sources, expected) in enumerate(good):
@@ -114,6 +115,18 @@ def check(work, remote):
         if r.returncode != 1 or not any(msg in r.stderr for msg in
                 ("Type error", "Unknown dependency", "Circular build")):
             raise SystemExit(f"bad-{i} expected a type or dependency error\n{r.stderr}")
+    sources, expected = order
+    r = translate(src, work / "order", sources, "-ident")
+    actual = re.findall(r"\(\* ([a-z]+\.lem) \*\)", r.stdout)
+    if r.returncode or actual != expected:
+        raise SystemExit(f"expected order {expected}, got {actual}\n{r.stderr}")
+    for i, (text, (start, stop)) in enumerate(errors):
+        r = translate(src, work / f"path-{i}", [("test.lem", text)], "-hol")
+        # Single-line fixtures. Lem prints one-based inclusive positions.
+        where = f'File "test.lem", line 1, character {start + 1} to line 1, character {stop}'
+        if r.returncode != 1 or where not in r.stderr or "unknown module: Hidden" not in r.stderr:
+            raise SystemExit(f"path-{i} expected an unknown module at {where}\n{r.stderr}")
+    print(f"{len(expected)} files in matching dependency order, {len(errors)} matching module error spans")
     count = sum(len(expected) for _, expected in good)
     print(f"{len(good)} OCaml developments, {count} matching assertion values, "
           f"{len(bad)} matching HOL-target rejections")

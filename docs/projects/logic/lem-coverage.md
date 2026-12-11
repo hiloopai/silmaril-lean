@@ -188,6 +188,59 @@ through two further definitions. Switching the target changes the answer.
 This result leaves independent carrier preparation, adapter installations
 and changing dictionaries open.
 
+### Which names a module exposes
+
+[The module theorems][scope-thms] apply to any planner and target.
+`Action.modules_iff` and `ModuleGroup.action_checked` resolve a whole
+group in the **original** scope before applying any changes. In the
+[reference checker][scope-check], each [union][scope-union] prefers the
+incoming binding. `Namespace.overlay_values` and `overlay_modules`
+therefore search from right to left and fall back to the previous
+table. `overlay_types` covers shadowing between nominal heads and
+type abbreviations.
+
+| Source action | Opens names locally | Re-exports names | Records a resolved import |
+|---|---|---|---|
+| `import` | No | No | Yes |
+| `open` | Yes | No | No |
+| `open import` | Yes | No | Yes |
+| `include` | Yes | Yes | No |
+| `include import` | Yes | Yes | Yes |
+
+`Scope.useModules_effects` gives all five cases. An alias publishes the
+same module table and canonical identity. A [nested block][scope-ctxt]
+inherits visibility, starts with empty exports and returns only its
+exports under the child name. Claim labels remain file-wide.
+`Layout.local_modules` identifies the duplicate-check list in reverse
+declaration order. Without an include in that block, only its immediate
+aliases and module definitions add exported module names. A later
+include can shadow an earlier binding. `Scope.leave_resolves_iff`
+requires that no value blocks the module prefix.
+
+The [driver][scope-driver] distinguishes the [written imports][scope-ast]
+used to select files from the [resolved paths][scope-resolved] passed
+to clients. `fileScope_lookup` and `mem_accessible_iff` identify the
+visible roots and transitive requirements. For example, `import A.N`
+schedules `A` but needs a way to see `A`, such as a separate `import A`.
+An alias named `A` can redirect the import. `TypedFile.requests_length`
+counts exactly the top-level source requests, including duplicates.
+Imports inside children add no requests to the parent.
+
+`Files.keep_resolution` and `Build.append_value` apply to the **public
+registry** across fresh file extensions. Given a successful continuation
+and an old value, [`Development.standard_value`][scope-continue]
+guarantees a new lookup at the same path and scheme with the same key
+and denotation. The next file's private scope still depends on its imports.
+
+[The replay][scope-replay] compares assertion values, rejections,
+dependency order and the [last-component diagnostic][scope-lookup].
+The alias target and child layout are checked before duplicate names.
+The five-file `-ident` example uses different types for competing
+bindings. Some grouped opens with shadowing typecheck upstream but
+yield unbound names in its generated OCaml. The proofs concern source
+lookup. External code generation, exact diagnostic wording and the
+order of errors across distinct checking passes remain outside them.
+
 ### Where uniqueness holds
 
 [Resolution.Thms][resolution] proves complete module and value lookup for
@@ -406,6 +459,16 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [program]: ../../../Silmaril/Logic/Lem/Surface/Parser/Program/Thms.lean
 [parse-types]: ../../../Silmaril/Logic/Lem/Surface/Parser/Types/Thms.lean
 [parse-length]: ../../../Silmaril/Logic/Lem/Surface/Parser/Thms.lean
+[scope-thms]: ../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean
+[scope-continue]: ../../../Silmaril/Logic/Lem/Development/Continuation/Standard.lean
+[scope-replay]: ../../../tests/lem/link.py
+[scope-check]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3100-L3149
+[scope-union]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/finite_map.ml#L103-L104
+[scope-ctxt]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck_ctxt.ml#L209-L226
+[scope-driver]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L421-L445
+[scope-ast]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast_util.ml#L207-L213
+[scope-resolved]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend_common.ml#L343-L354
+[scope-lookup]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L233-L240
 [imports]: ../../../Silmaril/Logic/Lem/Surface/Thms.lean
 [files]: ../../../Silmaril/Logic/Lem/Elaboration/File/Defs.lean
 [layout]: ../../../Silmaril/Logic/Lem/Elaboration/Layout/Defs.lean

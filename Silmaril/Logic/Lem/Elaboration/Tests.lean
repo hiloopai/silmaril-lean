@@ -122,6 +122,13 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   (annotated, [(["Client", "priority"], true), (["Client", "fresh"], true),
     (["Client", "product"], true), (["Client", "shadow"], false)]),
   (inferred, [(["Client", "yes"], true), (["Client", "local_id"], true), (["Client", "no"], false)]),
+  ([("c.lem", "import B assert inherited : B.M.N.x assert copied : B.M.x"),
+    ("b.lem", "import A module M = struct module N = A import A let x = N.x end"), base],
+    [(["C", "inherited"], true), (["C", "copied"], true)]),
+  (one "module M = struct let x = true end
+    module Before = struct let x = false include M end
+    module After = struct include M let x = false end
+    assert included : Before.x assert local : After.x", [(["Test", "included"], true), (["Test", "local"], false)]),
   (chain, [(["C", "alias"], true), (["C", "included"], true), (["C", "transitive"], true)]),
   (one poly, [(["Test", "yes"], true)]),
   (one different, [(["Test", "main"], false)]),
@@ -160,6 +167,32 @@ public def accepted : List (Sources × List (Key × Bool)) := [
   module N = struct module M = struct let x = false end let x = false end
   open N M assert first : x assert second : M.x")).toOption ==
   some [(["Test", "first"], true), (["Test", "second"], false)]
+
+/-- Distinct types make both the grouped lookup and the shadowed module
+observable to the reference typechecker. File markers survive `-ident`. -/
+public def moduleOrder : Sources × List String := ([
+  ("client.lem", "(* client.lem *) import Z A open A open N M assert p : x assert q : M.x true"),
+  ("free.lem", "(* free.lem *) let f = true"),
+  ("z.lem", "(* z.lem *) let z = true"),
+  ("a.lem", "(* a.lem *) import Dep module M = struct let x = Dep.flag end
+    module N = struct module M = struct let x b = b end let x b = b end"),
+  ("dep.lem", "(* dep.lem *) let flag = true")],
+  ["dep.lem", "a.lem", "z.lem", "client.lem", "free.lem"])
+
+#guard (linkSources .hol moduleOrder.1).toOption.map (fun d => d.development.order.map (·.filename)) ==
+  some moduleOrder.2
+
+/-- The missing component has half-open byte range [start, stop). -/
+public def moduleErrors : List (String × Nat × Nat) :=
+  [("open Missing.", ""), ("module M = struct let x = true end open M M.", ""),
+   ("module M = struct let x = true end module M = M.", ""),
+   ("module M = struct let x = true end module M = struct open M.", " end")].map fun (pre, post) =>
+    (pre ++ "Hidden" ++ post, pre.utf8ByteSize, pre.utf8ByteSize + 6)
+
+#guard moduleErrors.all fun (s, start, stop) =>
+  match linkSources .hol (one s) with
+  | .ok _ => false
+  | .error e => e.message.contains "unknown module" && e.span.start.offset == start && e.span.stop.offset == stop
 
 -- Source tree and local resolution survive inactive backend fixity declarations.
 #guard (values (one (ops ++ "
@@ -253,6 +286,12 @@ public def rejected : List (Sources × String) := [
   (one "val x : bool let x = []", "requires a list type"),
   (one "val x : bool let x = x", "no preceding definition"),
   (one "let x = true let x = false", "duplicate active"),
+  (one "module N = struct module M = struct let x = true end end open N M", "unknown module"),
+  (one "let x = true module M = struct let y = x end assert inherited : M.x", "unbound value"),
+  ([base, ("b.lem", "module M = struct import A end")], "unknown module"),
+  -- The imported path resolves to the local alias, not the scheduled file.
+  ([base, ("d.lem", "let x = false"), ("b.lem", "import D module A = D import A"),
+    ("c.lem", "import B assert p : A.x")], "unbound module"),
   (one "module M = struct let x = true end module M = M", "duplicate module"),
   (one "assert l : true module A = struct assert l : false end", "duplicate claim"),
   (one "assert bad : true false", "non-function"),
@@ -269,11 +308,7 @@ public def rejected : List (Sources × String) := [
 #guard fails [base, ("b.lem", "import A"), ("c.lem", "import B assert p : B.A.x")] "unbound module"
 #guard (values [("b.lem", "import A include import A.N assert p : y"), base]).toOption ==
   some [(["B", "p"], true)]
--- The imported path resolves to the local alias, not the scheduled file.
-#guard fails [base, ("d.lem", "let x = false"), ("b.lem", "import D module A = D import A"),
-  ("c.lem", "import B assert p : A.x")] "unbound module"
 #guard fails [base, ("b.lem", "open import A let {ocaml} x = false assert p : x")] "no preceding"
-#guard fails [base, ("b.lem", "module M = struct import A end")] "unknown module"
 #guard fails [base, ("b.lem", "import A assert q : let A = true in A.x")] "field projection"
 #guard fails [base, ("b.lem", "import A let A = true assert q : A.x")] "field projection"
 #guard fails [base, ("dir/A.lem", "let x = false")] "duplicate file module"
