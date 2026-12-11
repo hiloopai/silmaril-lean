@@ -10,10 +10,13 @@ namespace Silmaril.Logic.Lem.Numeric.Source
 
 open Elaboration (Namespace Check reject)
 
-def annotation : Surface.Pattern → Option Surface.Ty
-  | ⟨_, .typed _ t⟩ => some t
-  | ⟨_, .alias p _⟩ | ⟨_, .paren p⟩ => annotation p
-  | _ => none
+def annotation (p : Surface.Pattern) := go p.val
+where
+  go : Surface.PatternNode → Option Surface.Ty
+    | .typed _ t => some t
+    | .alias ⟨_, p⟩ _ | .paren ⟨_, p⟩ => go p
+    | _ => none
+  termination_by structural p => p
 
 variable (ns : Namespace) (s : Signature)
 

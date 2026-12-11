@@ -9,7 +9,7 @@ import Silmaril.Logic.Lem.Numeric.Source.Pattern.Thms
 /-! # Total vector patterns and polymorphic calls through the standard linker
 
 Original bindings from reMs Lem 3802cb04, tests/ident_backend
-(basic_pats.lem, basic_type.lem and basic_typedefs.lem, NOTICES/Lem/LICENSE).
+(basic_pats.lem, basic_exprs.lem, basic_type.lem and basic_typedefs.lem, NOTICES/Lem/LICENSE).
 -/
 
 namespace Silmaril.Logic.Lem.Numeric.Source.PatternTests
@@ -95,7 +95,12 @@ val split : forall ''n ''m. vector bool (''m + ''n) -> vector bool ''m -> vector
 let split [| (xs : vector bool ''m) ys |] _ = ys
 assert g : (split [|true;false|] [|true|]).[0]"
 
-private def bad : List String := [
+-- The vector block of basic_exprs.lem is commented out. Its weak
+-- inequality admits equal widths, including two empty inputs.
+private def weak := "val test81 : forall ''x ''y . ''x >= ''y => vector bit ''x -> vector bit ''y -> bit
+let test81 v _ = v.[''y]"
+
+private def bad : List String := [weak,
   "val f : forall ''w. vector bool ''w -> bool let f [|x|] = x",
   "val f : forall ''w. vector bool (''w + 2) -> bool let f [|x;y|] = x",
   "val f : forall ''w. vector bool ''w -> bool let f [| xs ys |] = true",
@@ -111,9 +116,10 @@ private def bad : List String := [
 
 #guard [Surface.Target.hol, .isabelle].all original
 #guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t [("strict.lem", weak.replace ">= ''y" ">= ''y + 1")]).isOk &&
   (run t [("client.lem", patterns)]).toOption == some [false, true, true, false, true, true, false] &&
   (bad.map fun s => match run t [("bad.lem", s)] with | .error d => d.message | .ok _ => "") ==
-    ["unproved vector pattern element bound", "vector pattern does not fill its input",
+    ["unproved strict index bound", "unproved vector pattern element bound", "vector pattern does not fill its input",
      "ambiguous vector pattern widths", "unproved strict index bound",
      "unsupported or refutable numeric pattern", "numeric pattern annotation mismatch",
      "duplicate parameter", "duplicate parameter", "constructor in numeric pattern",
