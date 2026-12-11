@@ -51,6 +51,7 @@ where
     | ⟨_, .paren e⟩ | ⟨_, .block e⟩ => ascribed e
     | ⟨_, .typed _ ty⟩ => letI := w.types; R.annotation? ty
     | _ => none
+  termination_by e => sizeOf e
   collect (suggest : Surface.Pattern → Option (Ty ps.length)) :
       (qs : List Surface.Pattern) → Option (Ctx ps.length qs.length)
     | [] => some Fin.elim0

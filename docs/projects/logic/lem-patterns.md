@@ -657,6 +657,16 @@ use the same unary observations and limit. Here `0 | x + 2 | x + 1`
 covers every input. On 27 the second row binds 25. Its binder retains
 the nominal type, including in a nested product.
 
+In [Pats3.test61a](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L314-L323)
+only the scrutinee `(x:natural)` has a written type. The first row
+`n + 50` suggests builtin `nat`. For an unsigned function, `matchDomains?`
+prefers the resolved scrutinee annotation in this case. `ascribed_offset`
+proves the domain choice for a single bare parameter with the same spelling
+and no constructor binding. The checker still verifies the original scrutinee,
+every row and the coverage obligation. The [regression](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Tests.lean)
+checks the exported nominal type and the first matching row across all interval
+boundaries on both targets.
+
 [`Pattern.NominalNat.extend`](../../../Silmaril/Logic/Lem/Pattern/NominalNat/Adapter.lean)
 uses the scalar library's numeral conversion, both order comparisons,
 addition and truncated subtraction. `observed` proves the required
