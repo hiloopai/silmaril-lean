@@ -1016,9 +1016,13 @@ They do not identify a reduced world with an intact world.
 The [replay helpers][map-helpers] put the carrier equality inside
 the evidence for scalar symbols. This allows the kernel to compare
 numeral payloads and the string literal in the unselected failure
-branch of `find`. They prove equality with the original Standard hooks
-on **all** inputs before substituting them. The replay audits the
-transitive axioms of linking, coverage and target transfer.
+branch of `find`. When the class adapter infers `bool -> bool`, the
+helpers pass the literal pair of Boolean types to the operand check.
+This avoids repeatedly reducing the outer negation's type inference
+inside the nested updates of `commutative_insert_2`. They prove
+equality with the original Standard hooks on **all** inputs before
+substituting them. The replay audits the transitive axioms of linking,
+coverage and target transfer.
 
 ```sh
 python3 -B tests/lem/collection_roots.py --check Map Map_extra --jobs 2

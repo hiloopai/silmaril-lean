@@ -8,8 +8,8 @@ public import Silmaril.Logic.Lem.Shallow.Batch
 The numeral and scalar literal hooks reduce to the Standard hooks
 when the carrier equality is reflexive. Move that equality inside symbol evidence so
 the checker can reduce on the prepared, extensionally equal carriers.
-All other hooks are unchanged. A change in the Standard hook or its
-precedence must still pass the equality proofs.
+For a Boolean endofunction, pass literal type constructors to the
+operand check. Prove equality with Standard before linking.
 -/
 
 @[expose] public section
@@ -49,6 +49,18 @@ theorem library_eq (t : Surface.Target) (e : Library.Scalar.types B = D) :
 theorem prepared_eq (p : Standard.Prepared t) : p.library.val = library p.scalars.eq_types.symm :=
   library_eq t p.scalars.eq_types
 
+open Classes.Adapter in
+/-- Avoid carrying the entire inferred Boolean arrow into the checks
+of nested operands. Retain the original answer at every other type. -/
+def compactArrow (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (ctx : Context) (fuel : Nat) (f x : Surface.Expr) (hint : Option (Ty ps.length)) :=
+  let q := mixedArrow w ns ps ls Γ ctx fuel f x hint
+  if q = some (.bool, .bool) then some (.bool, .bool) else q
+
+theorem mixedArrow_eq : @Classes.Adapter.mixedArrow = @compactArrow := by
+  funext w ns ps ls Γ ctx fuel f x hint
+  dsimp only [compactArrow]; split <;> first | assumption | rfl
+
 variable (p : Standard.Prepared t)
 
 /-- Derive the reducible hooks by rewriting the public Standard implementation. -/
@@ -60,6 +72,8 @@ def hooks : {f // f = p.hooks} := by
     unfold Standard.Prepared.hooks Adapter.hooks Standard.Prepared.adapter Standard.Prepared.adapterWith
       Standard.Prepared.expressionHooks Standard.Prepared.libraryDispatch
     simp only [digits_eq, prepared_eq]
+    unfold Classes.Adapter.hooks Classes.Adapter.expressionKeys Classes.Adapter.expressionWith Classes.Adapter.mixedApp
+    simp only [mixedArrow_eq]
 
 variable {ss : Sources} (fs : Shallow.Parsed ss)
     (out : {f // f = p.hooks}) (ok : (linkFilesWith p.rules p.types out.val fs.val).toOption.isSome)
