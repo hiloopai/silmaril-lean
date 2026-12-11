@@ -88,9 +88,10 @@ def domainIn (ns : Namespace) (fuel : Nat) (ps : List String) (p : Surface.Patte
     | .error err => do
       let some a := hint | throw err
       let some u := PartialDomain.template? ns ps fuel t | throw err
-      let some ha := u.check a
+      let some ha := u.key? fuel a
         | reject t.span "partial parameter disagrees with the required domain or tuple grouping"
-      return ⟨(x.val, a), x, some t, h, rfl, by simpa using Or.inr ha.down⟩
+      have fits : Annotation.Fits ns ps t a := .inr ⟨ha.val, ha.property⟩
+      return ⟨(x.val, a), x, some t, h, rfl, by simpa using fits⟩
 
 abbrev domain := domainIn (.mk [] [] [])
 
@@ -185,9 +186,13 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       | .error err =>
         let some template := PartialDomain.template? ns ps fuel ty | throw err
         let ⟨a, t, child⟩ ← recur ls Γ δ e hint group
-        let some h := template.check a
+        let some h := template.key? fuel a
           | reject ty.span "partial ascription disagrees with the child type or tuple grouping"
-        return ⟨a, t, .typed (.inr h.down) child⟩
+        if !TupleShape.clear a then
+          let some found := Shape.readExpected w ns ps ls Γ δ fuel e.val a (some h.val)
+            | reject ty.span "unknown tuple grouping in ascribed child"
+          unless found.val == h.val do reject ty.span "conflicting tuple grouping in partial ascription"
+        return ⟨a, t, .typed (.inr ⟨h.val, h.property⟩) child⟩
     | .app f x => do
       if let some u := resolveExpr w ns fuel ls f then
         if let some p := (if implicitTypes u.val then Inference.infer Γ u.val else none) then

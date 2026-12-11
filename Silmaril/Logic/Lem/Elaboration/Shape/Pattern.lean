@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Check
-public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Elaboration.Signature.Partial
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
 
 /-! # Source keys for the binders of an original Lem pattern -/
@@ -261,8 +261,13 @@ def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Stri
     | .alias p _, none => return (← go p none).lift .inner
     | .paren p, g => return (← go p g).lift .paren
     | .typed p ty, some k => do
-      if let some written := Shape.typeKeys ns ps (ty.span.stop.offset + 1) ty then
+      let depth := ty.span.stop.offset + 1
+      if let some written := Shape.typeKeys ns ps depth ty then
         if written.val ≠ k then reject s "conflicting tuple grouping on pattern annotation"
+      else if let some u := PartialDomain.template? ns ps depth ty then
+        let some written := u.key? depth (TupleShape.lower k)
+          | reject s "unknown tuple grouping on partial pattern annotation"
+        if written.val.val ≠ k then reject s "conflicting tuple grouping on partial pattern annotation"
       return (← go p (some k)).lift .typed
     | .typed p ty, none => do
       match Shape.typeKeys ns ps (ty.span.stop.offset + 1) ty with

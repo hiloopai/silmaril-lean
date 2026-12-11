@@ -32,7 +32,12 @@ def widthWith (slot : Surface.Pattern → Option (Width s)) : Nat → Surface.Pa
   | 0, _ => none
   | fuel+1, p => match p.val with
     | .vector ps => some (.lit ps.length)
-    | .typed _ t => do return (← (← (lowerTypeIn ns s.params fuel t).toOption).val.vector?).2
+    | .typed _ t =>
+      match lowerTypeIn ns s.params fuel t with
+      | .ok a => a.val.vector?.map Prod.snd
+      | .error _ => do
+        let u ← Partial.template? ns s.params fuel t
+        return (← u.body.vector?).2
     | .paren p | .alias p _ => widthWith slot fuel p
     | .vectorConcat ps => do return totalWidth (← ps.mapM (widthWith slot fuel))
     | _ => slot p
@@ -86,7 +91,7 @@ def readCaptureWith (slot : Surface.Pattern → Option (Width s)) : Nat → Read
       let ⟨c, hc⟩ ← go p a
       return ⟨.both c (.bind x.val), .alias hc⟩
     | .typed p t => do
-      let ⟨b, hb⟩ ← lowerTypeIn ns s.params fuel t
+      let ⟨b, hb⟩ ← ascribed ns s.params fuel t (some a)
       if h : Solver.compatible s.scheme.ranges b a then
         let ⟨c, hc⟩ ← go p a
         return ⟨c, .typed hb (Solver.compatible_sound h) hc⟩

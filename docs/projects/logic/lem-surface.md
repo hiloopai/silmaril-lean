@@ -106,9 +106,9 @@ for per-form obligations. Four checks matter when applying the manual.
   Independent holes in formal and expression types work together.
   The [example](../../../Silmaril/Logic/Lem/Elaboration/Examples/Formals.lean)
   proves the equation for `let f x = ((x,x) : _ * _)`.
-  Pinned positives still outside ordinary inference include
-  `let f x y = ((x,y,x) : _ * _ * _)`
-  and `let f x y = (fun z -> (x : 'a)) y`.
+  [Structured annotations](lem-elaboration.md#tuple-boundaries-and-symbolic-lengths-in-partial-annotations)
+  preserve the arity of `_ * _ * _` and the bound length in `vector _ ''n`.
+  Ordinary inference still declines `let f x y = (fun z -> (x : 'a)) y`.
 - **Backend operations (§§7.9, 7.13–14, 8).** Renames and printer fixities leave
   the source tree intact. [Typed expansion](lem-directives.md#typed-expansion)
   requires agreement to replace a live body. The pin accepts `val f : bool -> bool`,

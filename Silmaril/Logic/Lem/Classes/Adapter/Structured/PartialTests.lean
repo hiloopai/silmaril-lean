@@ -40,6 +40,7 @@ let keep x = (x : _)
 let independent (x : _) (y : _) = x
 let free (r : Methods.edge _ _) = r
 let nested (x : list (_ * bool)) = x
+let right (r : _ * (_ * _)) = r
 let diagonal (r : Methods.edge _ _) =
   let reversed = Methods.reverse r in
   Methods.observe reversed
@@ -69,7 +70,7 @@ private def bad := [
   "let bad (r : missing _ _) = r",
   "type hidden 'a = bool let bad (r : hidden _) = r",
   "val bad : bool -> bool let bad (r : list _) = r",
-  "let bad (r : _ * (_ * _)) = r",
+  "val bad : bool * bool * bool -> bool let bad (r : _ * (_ * _)) = true",
   "val bad : _ -> bool let bad x = true",
   "val bad : bool -> list bool let bad x = (x : _)"]
 

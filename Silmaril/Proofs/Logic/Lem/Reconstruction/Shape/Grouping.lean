@@ -112,13 +112,7 @@ theorem grouping (t : Tree w.lookup ns ps (Expression.ordinary ps) ls Γ e a)
   | bool => rw [show _ = boolean from h]; exact .clear rfl
   | paren _ ih => exact .paren (ih v h)
   | block _ ih => exact .block (ih v h)
-  | typed _ _ ih =>
-    rcases h.1 with full | inst
-    · exact .typed full (ih v h.2)
-    · rename_i k
-      have cl := k.property.2 ▸ inst.1
-      rw [k.eq_of_clear cl]
-      exact .clear cl
+  | typed _ _ ih => exact .typed h.1 (ih v h.2)
   | binop _ ih => exact .binop (ih v h)
   | cons _ ih => exact .cons (ih v h)
   | app _ _ i j =>

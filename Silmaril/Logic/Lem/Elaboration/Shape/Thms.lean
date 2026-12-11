@@ -120,6 +120,13 @@ theorem Shape.TypeOf.tuple_iff {ts : List Surface.Ty} (amb : ¬ TupleShape.clear
         k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, Shape.TypeOf ns ps (ts.get i).val (ks i) :=
   Shape.Proofs.annotation_tuple amb
 
+/-- Even with holes, ambiguous tuples require one key per original component. -/
+theorem Shape.Boundaries.tuple_iff {ts : List Surface.Ty} (amb : ¬ TupleShape.clear k) :
+    Shape.Boundaries ns ps (.tuple ts) k ↔
+      2 ≤ ts.length ∧ ∃ ks : Fin ts.length → Ty ps.length,
+        k = TupleShape.tuple (List.ofFn ks) ∧ ∀ i, Shape.Boundaries ns ps (ts.get i).val (ks i) :=
+  Shape.Proofs.annotation_tuple amb
+
 theorem Shape.Grouping.tuple_iff {es : List Surface.Expr} (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls ctx δ (.tuple es) k ↔
       2 ≤ es.length ∧ ∃ ks : Fin es.length → Ty ps.length,
@@ -206,7 +213,7 @@ theorem Hooks.runExpression_orElse {r D} (a b : Hooks r D) (hr : w.rules = r) (h
 /-- An annotation cannot establish an ambiguous key by itself. -/
 theorem Shape.Grouping.typed_iff {e t} (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls ctx δ (.typed e t) k ↔
-      Shape.TypeOf ns ps t.val k ∧ Shape.Grouping w ns ps ls ctx δ e.val k :=
+      Shape.AscribedType ns ps t k ∧ Shape.Grouping w ns ps ls ctx δ e.val k :=
   Shape.Proofs.typed amb
 
 theorem Shape.Grouping.list_iff {e es} (amb : ¬ TupleShape.clear k) :

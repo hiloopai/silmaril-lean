@@ -53,7 +53,7 @@ def beneath (ns : Namespace) (guess : Hint ps) (fuel : Nat) (δ : Locals Γ)
     else none
     (δ.forward q.locals q.ctx, input)
   | .typed _ t, a, _, q =>
-    (δ.forward q.locals q.ctx, (Elaboration.Shape.annotation ns ps fuel t a).map fun k => k.val.val)
+    (δ.forward q.locals q.ctx, (Elaboration.Shape.ascribedKey? ns ps fuel t a).map fun k => k.val.val)
   | .paren _, _, _, q | .block _, _, _, q | .ite .., _, _, q =>
     (δ.forward q.locals q.ctx, expected)
   | _, _, _, q => (δ.forward q.locals q.ctx, none)

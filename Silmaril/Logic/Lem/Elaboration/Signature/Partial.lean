@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Signature.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
 public import Silmaril.Logic.Lem.Inference.Defs
 
 /-! # Recovering anonymous ordinary type arguments on formal parameters -/
@@ -138,33 +138,60 @@ def pattern (start : Nat) : Inference.Pattern ps.length :=
 
 end Template
 
-/-- A partial annotation is checked by matching the entire template. The
-instance fixes the written names and uniquely determines every hole. -/
+/-- The entire instance fixes written names and determines every hole. -/
+def Instance (ns : Namespace) (ps : List String) (t : Surface.Ty) (a : Core.Ty ps.length) : Prop :=
+  ∃ u : Template ns ps t, ∃ σ, u.Fixed σ ∧ u.sig.result.subst σ = a
+
+def Template.instance? {ns ps t} (u : Template ns ps t) (a : Core.Ty ps.length) :
+    Option (PLift (Instance ns ps t a)) := do
+  let ⟨σ, eq⟩ ← (arguments u.sig.scheme a t.span).toOption
+  if fixed : u.Fixed σ then return ⟨u, σ, fixed, eq⟩ else none
+
+/-- The carrier-only check remains available to clients without source keys. -/
 def FitsIn (ns : Namespace) (ps : List String) (t : Surface.Ty) (a : Core.Ty ps.length) : Prop :=
-  TupleShape.clear a ∧ ∃ u : Template ns ps t, ∃ σ, u.Fixed σ ∧ u.sig.result.subst σ = a
+  TupleShape.clear a ∧ Instance ns ps t a
 
 def Template.check {ns ps t} (u : Template ns ps t) (a : Core.Ty ps.length) :
-    Option (PLift (FitsIn ns ps t a)) := do
-  if clear : TupleShape.clear a then
-    let ⟨σ, eq⟩ ← (arguments u.sig.scheme a t.span).toOption
-    if fixed : u.Fixed σ then return ⟨clear, u, σ, fixed, eq⟩ else none
-  else none
+    Option (PLift (FitsIn ns ps t a)) :=
+  if h : TupleShape.clear a then (u.instance? a).map fun e => ⟨h, e.down⟩ else none
 
 def checkIn (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a : Core.Ty ps.length) :
     Option (PLift (FitsIn ns ps t a)) :=
   (template? ns ps fuel t).bind (·.check a)
 
+/-- The type and grouping judgments refer to the same source and carrier. -/
+def AtKey (ns : Namespace) (ps : List String) (t : Surface.Ty) (k : Core.Ty ps.length) : Prop :=
+  Shape.Boundaries ns ps t.val k ∧ Instance ns ps t (TupleShape.lower k)
+
+def Template.key? {ns ps t} (u : Template ns ps t) (fuel : Nat) (a : Core.Ty ps.length) :
+    Option {k : TupleShape.Key a // AtKey ns ps t k.val} := do
+  let h ← u.instance? a
+  let ⟨k, layout⟩ ← Shape.boundaries? ns ps fuel t a
+  return ⟨k, layout, k.property.2.symm ▸ h.down⟩
+
 end PartialDomain
 
-/-- A parameter or expression annotation at its checked type. The
-second case demands a formed template and a name-preserving instance. -/
+/-- Erased formation retains a witness of the original annotation's grouping. -/
 abbrev Annotation.Fits (ns : Namespace) (ps : List String) (t : Surface.Ty) (a : Core.Ty ps.length) : Prop :=
-  TypeIn ns ps t.val a ∨ PartialDomain.FitsIn ns ps t a
+  TypeIn ns ps t.val a ∨ ∃ k : TupleShape.Key a, PartialDomain.AtKey ns ps t k.val
 
 def Annotation.check (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a : Core.Ty ps.length) :
     Option (PLift (Fits ns ps t a)) :=
   match lowerTypeIn ns ps fuel t with
   | .ok ⟨b, hb⟩ => if eq : b = a then some ⟨.inl (eq ▸ hb)⟩ else none
-  | .error _ => (PartialDomain.checkIn ns ps fuel t a).map fun h => ⟨.inr h.down⟩
+  | .error _ => do
+    let u ← PartialDomain.template? ns ps fuel t
+    let k ← u.key? fuel a
+    return ⟨.inr ⟨k.val, k.property⟩⟩
+
+abbrev Shape.AscribedType (ns : Namespace) (ps : List String) (t : Surface.Ty) (k : Core.Ty ps.length) :=
+  Shape.TypeOf ns ps t.val k ∨ PartialDomain.AtKey ns ps t k
+
+def Shape.ascribedKey? (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a : Core.Ty ps.length) :
+    Option {k : TupleShape.Key a // AscribedType ns ps t k.val} :=
+  (annotation ns ps fuel t a).map (fun k => ⟨k.val, .inl k.property⟩) <|> do
+    let u ← PartialDomain.template? ns ps fuel t
+    let k ← u.key? fuel a
+    return ⟨k.val, .inr k.property⟩
 
 end Silmaril.Logic.Lem.Elaboration

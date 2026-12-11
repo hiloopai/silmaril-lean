@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Source.Defs
+public import Silmaril.Logic.Lem.Numeric.Source.Partial
 public import Silmaril.Logic.Lem.Numeric.Expression.Defs
 public import Silmaril.Logic.Lem.Pattern.Linker.Scope.Names
 
@@ -90,7 +90,7 @@ inductive Captures (ns : Elaboration.Namespace) (s : Signature) :
   | paren {sp p a c} : Captures ns s p (a := a) c → Captures ns s ⟨sp, .paren p⟩ c
   | alias {sp p x a c} : Captures ns s p (a := a) c →
       Captures ns s ⟨sp, .alias p x⟩ (.both c (.bind x.val))
-  | typed {sp p t a b c} : TypeIn ns s.params t.val b →
+  | typed {sp p t a b c} : Ascribed ns s.params t b →
       (∀ ν, Satisfies s.scheme.ranges ν → b.erase ν = a.erase ν) →
       Captures ns s p (a := a) c → Captures ns s ⟨sp, .typed p t⟩ c
   | vector {sp ps a w c} : Fills ns s false a w (.lit 0) ps c →

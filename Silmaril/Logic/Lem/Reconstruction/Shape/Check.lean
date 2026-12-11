@@ -39,9 +39,9 @@ def written? (ns : Namespace) (ps : List String) (fuel : Nat)
   if eq : x = k then some ⟨eq ▸ hx⟩ else none
 
 def ascription? (ns : Namespace) (ps : List String) (fuel : Nat)
-    (t : Surface.Ty) {a} (k : TupleShape.Key a) : Option (PLift (Ascription ns ps t k.val)) :=
-  (written? ns ps fuel t k).map (fun g => ⟨.inl g.down⟩) <|>
-  (PartialDomain.checkIn ns ps fuel t a).map (fun g => ⟨.inr (k.property.2.symm ▸ g.down)⟩)
+    (t : Surface.Ty) {a} (k : TupleShape.Key a) : Option (PLift (Ascription ns ps t k.val)) := do
+  let ⟨x, hx⟩ ← Elaboration.Shape.ascribedKey? ns ps fuel t a
+  if eq : x = k then some ⟨eq ▸ hx⟩ else none
 
 def binder? (ns : Namespace) (ps : List String) (fuel : Nat)
     (p : Surface.Pattern) {a} (k : TupleShape.Key a) : Option (PLift (Binder ns ps p k.val)) :=

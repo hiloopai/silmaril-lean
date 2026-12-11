@@ -39,7 +39,7 @@ inductive Scoped (ns : Elaboration.Namespace) (s : Signature) (ν : Assignment s
     Site s.params.types → {n : Nat} → (Fin n → Site s.params.types) → Type 1 where
   | size {ls x} (w : Width s) : LengthOf s.params.sizes (.var x) w →
       Scoped ns s ν (place ν ls (.lengthVar x) .nat) Fin.elim0
-  | typed {ls x t a} : TypeIn ns s.params t.val a →
+  | typed {ls x t a} : Ascribed ns s.params t a →
       Scoped ns s ν (place ν ls (.typed x t) a) (fun _ : Fin 1 => place ν ls x.val a)
   | lam {ls p rest x e a b} : Linear ns (p :: rest) → DomainIn ns s.params p x a →
       Scoped ns s ν (place ν ls (.lambda (p :: rest) e) (.arr a b))

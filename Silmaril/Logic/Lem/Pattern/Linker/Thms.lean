@@ -15,6 +15,12 @@ variable {r : Rules} {P : Profile} {target : Surface.Target} {D : TypeModel} {v 
   {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
   {e : Surface.ExprNode} {a : Ty ps.length} {code : Linked v.frag ps.length ls.length}
 
+/-- The base pattern resolver checks the original annotation under the same
+namespace and rigid parameters as the expression checker. -/
+theorem Imports.annotation_fits {f : Frame} (lib : Imports f) (obs : @Observations f.types)
+    {t : Surface.Ty} (h : letI := f.types; letI := obs; (lib.resolver ns ps obs).annotationAt? t a = some a) :
+    Annotation.Fits ns ps t a := Proofs.annotation_fits lib obs h
+
 /-- Every derivation in a policy governed at this node has a first-match origin. -/
 theorem origin_in (h : Lowers v ns ps ls Γ e a code) (hr : v.rules = some r) (only : GovernedExpr P r e)
     (he : needsStep e) : Origin P v ns ps ls Γ e a code :=

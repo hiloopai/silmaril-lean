@@ -17,11 +17,14 @@ private theorem clear {n} {b : Ty n} (h : TupleShape.clear b) (x y : TupleShape.
     x = y := (x.eq_of_clear h).trans (y.eq_of_clear h).symm
 
 theorem ascription_unique {t} (h : Ascription ns ps t k.val) (g : Ascription ns ps t j.val) : k = j := by
-  rcases h with full | inst
-  · rcases g with full' | inst'
-    · exact Subtype.ext (annotation_unique full full' (k.property.2.trans j.property.2.symm))
-    · exact clear (j.property.2 ▸ inst'.1) _ _
-  · exact clear (k.property.2 ▸ inst.1) _ _
+  have layout : ∀ {x : Ty ps.length}, Ascription ns ps t x →
+      ∃ leaf, Elaboration.Shape.TypeLayout ns ps leaf t.val x := by
+    rintro _ (full | inst)
+    · exact ⟨_, full⟩
+    · exact ⟨_, inst.1⟩
+  obtain ⟨_, left⟩ := layout h
+  obtain ⟨_, right⟩ := layout g
+  exact Subtype.ext (annotation_unique left right (k.property.2.trans j.property.2.symm))
 
 private theorem byDomain (t : Tree get ns ps X ls Γ e a) (u : ByDomain t)
     (h : Tracks keys R t δ k) (g : Tracks keys R t δ j)

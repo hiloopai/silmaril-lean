@@ -34,7 +34,7 @@ expected Core type. It leaves the resolved pattern and scope unchanged. -/
 theorem resolve_typed_iff (R : Resolver M n) (l : Locals n) (s : Surface.Span)
     (p : Surface.Pattern) (ty : Surface.Ty) (v : {t : Pat M a // t.Linear}) :
     R.resolve l ⟨s, .typed p ty⟩ a = .ok v ↔
-      Resolver.agreesOnTuples p ty = true ∧ R.annotation? ty = some a ∧ R.resolve l p a = .ok v :=
+      Resolver.agreesOnTuples p ty = true ∧ R.annotationAt? ty a = some a ∧ R.resolve l p a = .ok v :=
   Proofs.resolve_typed_iff R l s p ty v
 
 /-- Both components resolve in the original scope. The combined pattern

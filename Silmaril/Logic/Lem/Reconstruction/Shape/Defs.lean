@@ -47,10 +47,8 @@ def Instance (keys : Schemes) (name : Elaboration.Key) (s : Core.Scheme)
 
 variable {ps : List String} {X Y : Forms ps}
 
-/-- A fully written type determines the key. An instance of a
-partial type is only admitted when the carrier has unique grouping. -/
-abbrev Ascription (ns : Namespace) (ps : List String) (t : Surface.Ty) (x : Ty ps.length) : Prop :=
-  TypeOf ns ps t.val x ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower x)
+/-- Original grouping and the independently formed instance. -/
+abbrev Ascription := Elaboration.Shape.AscribedType
 
 /-- A whole wildcard is treated as omitted by `simple`. -/
 def Binder (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : Ty ps.length) : Prop :=
