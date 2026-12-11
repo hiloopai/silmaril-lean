@@ -137,4 +137,59 @@ private def tags := "class (Tag 'a) val tag : 'a -> bool end
 #guard rejects "type t 'a = None | Some of 'a
   let f x = match x with None -> true | Some y -> missing y end"
 
+-- A rigid annotation fixes just the middle leaf of a nested parameter.
+-- Other leaves generalize independently, even when a leaf is unused.
+private def partialType := lem_files% ["p.lem" =>
+  "let first = fun ((x,(y:nat)),z) -> x"]
+private def mixed := lem_standard% partialType .hol
+private def firstRef := lem_export% mixed.development ["P", "first"]
+  ⟨2, .arr (.prod (.prod (.param 0) .nat) (.param 1)) (.param 0)⟩
+private def first (A B : HOL.Pointed) :
+    ((A.carrier × Nat) × B.carrier) → A.carrier := lem_at% firstRef [A, B]
+
+example (A B : HOL.Pointed) (x : A.carrier) (n : Nat) (z : B.carrier) :
+    first A B ((x,n),z) = x := by lem_rfl
+
+private def num := "class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+  val natFromNumeral : numeral -> nat
+  instance (Numeral nat) let fromNumeral n = natFromNumeral n end"
+
+private def numbered (t : Surface.Target) (src : String) : Check (List Bool) :=
+  (Standard.linkSources t [("num.lem", num), ("test.lem", "open import Num " ++ src)]).map
+    fun d => d.development.claims.map Claim.run
+
+-- Two occurrences of 1 in the same input can select different dictionaries.
+-- The first row wins on overlap. The other rows still constrain the input.
+private def examples := "
+  instance (Numeral bool) let fromNumeral n = true end
+  let first = fun ((x,(y:nat)),z) -> x
+  assert a : first ((true,1),false)
+  assert b : first ((false,1),[true])
+  assert c : match ((1:nat),true,1) with
+    (x,_,(1:nat)) -> true | (_,x,_) -> false end
+  assert d : match ((1:nat),true,2) with
+    (x,_,(1:nat)) -> true | (_,x,_) -> false end
+  assert e : match ((1:nat),true,1) with
+    (_,_,(b:bool)) -> b | _ -> false end
+  assert f : match ((1:nat),true,1) with
+    _ -> false | (_,_,(b:bool)) -> b end"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (numbered t examples).toOption == some [true, false, true, false, true, false]
+
+-- Missing or unconstrained dictionary, conflicting types, different
+-- source groups at the same Core type and duplicate pattern variables.
+private def invalid := [
+  "let f = match ((1:nat),true,1) with (_,_,(b:bool)) -> b end",
+  "let f = match ((1:nat),true,1) with (_,_,_) -> true end",
+  "let f = match ((1:nat),true,1) with (_,_,(x:nat)) -> true | (_,_,(x:bool)) -> x end",
+  "let f = match ((1:nat),true,1) with (_,(y,(x:nat))) -> y end",
+  "let first = fun ((x,(y:nat)),x) -> y",
+  "let first = fun ((x,(y:missing)),z) -> x",
+  "let first = fun ((x,(y:nat)),z) -> (y:bool)"]
+
+#guard invalid.all fun src =>
+  (Surface.parseFileNamed "test.lem" src).isOk &&
+    [Surface.Target.hol, .isabelle].all (fun t => !(numbered t src).isOk)
+
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints.Tests

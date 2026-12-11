@@ -313,6 +313,32 @@ for arbitrary pointed carriers. See the [constrained comparison](../../../Silmar
 for the separate class route. Removing a dictionary constraint or an
 arm needed for coverage makes that file fail to link.
 
+### Partially typed tuples
+
+Lem [permits typed patterns](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/built-doc/lem-manual.html#L422-L432)
+and [equates all match domains with the input type](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1317-L1334).
+In [`pats.test6`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats.lem#L37-L41),
+the last numeral in `((1:nat),true,1)` gets its type from the pattern
+`(x,_,(1:nat))`. The mixed collector visits each tuple component
+separately, then uses the same product as the pattern collector.
+[`product_eq_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
+proves that at equal arity, for every interpretation of type variables,
+equality of the products is equivalent to componentwise equality in order.
+Grouping, the actual numeral instances and all rows are checked on the
+original syntax. No numeral defaults to the type of its neighbour.
+
+In [`exps.test64`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/exps.lem#L16)
+and [`coq_exps_test.f`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/coq_exps_test.lem#L14),
+`fun ((x,(y:nat)),z) -> x` has type `(('a * nat) * 'b) -> 'a`.
+When monomorphic synthesis fails and annotations occur only on formal
+patterns, the existing [ground binding check](lem-elaboration.md)
+permits a proposal with independent parameters for `x` and `z`.
+Each annotation must form with empty parameter contexts. The exported
+type must determine its grouping and use every proposed parameter.
+The [regression](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Tests.lean)
+proves the projection for arbitrary pointed carriers and exercises
+dictionary choice, row priority and conflicting annotations on both targets.
+
 ### Nested constructor matches with overloaded arms
 
 The [pinned backend example][cc3] is missing the last row below.
