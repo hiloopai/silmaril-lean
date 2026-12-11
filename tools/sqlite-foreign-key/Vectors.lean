@@ -2,12 +2,12 @@ module
 
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Incremental.Examples
 meta import Lean.Data.Json
-meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Statement.Examples
+meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Statement.Planned.Examples
 
 open Silmaril.SQLite.Relational.ForeignKey.Examples
 
 private meta def statementCase (k : Nat) : Lean.Json :=
-  let t := ThreeEdges.attempt k
+  let t := ThreeEdges.plannedAttempt k
   Lean.Json.mkObj [
     ("key", Lean.toJson k),
     ("before", Lean.toJson (ThreeEdges.counts 1)),
