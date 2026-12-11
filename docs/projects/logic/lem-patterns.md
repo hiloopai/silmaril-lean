@@ -1300,8 +1300,10 @@ then identifies the direct meaning of the whole tree with evaluation of
 the exact saved term.
 
 The [kernel example](../../../Silmaril/Logic/Lem/Pattern/Source/Example.lean)
-reads `function (true,y) -> y | (x,y) -> x end` and proves the
-Boolean conjunction equation for its direct meaning. Both rows match
+uses `Read.definition?` through a module alias. It recovers the
+original export key, file and RHS, reads
+`function (true,y) -> y | (x,y) -> x end` and proves the Boolean
+conjunction equation for the symbol's direct source meaning. Both rows match
 `(true,false)` and disagree on its answer. The
 [linked tests](../../../Silmaril/Logic/Lem/Pattern/Source/Tests.lean)
 exercise generated variants, polymorphic shadowing, imports, parameters and tuple
@@ -1318,9 +1320,38 @@ reconstruction. Source types here are the linker's lowered types.
 Original tuple grouping is checked separately during file elaboration.
 The syntax reader makes no completeness or native backend claim.
 
+### Recovering an installed step
+
+When exact re-emission fails, a derivation may already contain the
+required premises. Import
+[`Pattern.Source.Installed`](../../../Silmaril/Logic/Lem/Pattern/Source/Installed.lean).
+`installed` recovers the original `Form` at the exact ordered sites of
+any strict `Linker.Denotes` derivation. It proves `strict` there and
+identifies the implemented value with the direct source meaning after
+any faithful model inclusion. Each open child meaning must agree with
+its mapped term. The proof uses the winning row and rebuilds an
+indexed family of patterns from the alignment of the two lists.
+
+For a required pattern node, `Linker.origin_in` and
+`Linker.GovernedExpr.standard` can recover the origin from `Lowers`.
+`Pattern.Source.origin` supplies the interpretation above in the
+later runtime and a lowering for every child in that world.
+`Reconstruction.Expression.lowers_iff` can recover their derivations.
+These are existence results. They require no symbol comparison, depth
+limit, automatic coverage decision or agreement with the canonical
+parent code. They do require the strict rule at the original node.
+
+The [guarded let example](../../../Silmaril/Logic/Lem/Pattern/Source/InstalledTests.lean)
+checks `let [x;y] = [false;true] in y` after import. The list pattern
+misses on an empty list. The kernel verifies that the strict proposer
+declines the saved body, that the guarded checker justifies that exact
+body, and that its recovered source rule returns true.
+
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Example +Silmaril.Logic.Lem.Pattern.Source.Tests
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.InstalledTests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Example
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.InstalledTests
 ```
 
 ## Explicit partial matches
