@@ -203,6 +203,18 @@ def status(result):
     return {k: result[k] for k in ("phase", "file", "line", "column", "message", "rootJobs") if k in result}
 
 
+def check_list_claims(result, label):
+    """The refuted update law is a closed Nat lemma. Closure alone cannot establish truth."""
+    path = "library/list.lem"
+    closed = [c for c in result["closedClaims"] if c["file"] == path]
+    opened = [c for c in result["openClaims"] if c["file"] == path]
+    lemmas = [(c["key"], c["line"]) for c in closed if c["kind"] == "lemma"]
+    if (Counter(c["kind"] for c in closed) != {"assert": 136, "lemma": 1}
+            or lemmas != [(["List", "list_update_index"], 786)]
+            or Counter(c["kind"] for c in opened) != {"lemma": 37}):
+        raise SystemExit(f"changed List obligations in {label}")
+
+
 def check_success(row, t, mode, by_path):
     path = row["path"]
     result = row[t][mode]
@@ -210,6 +222,8 @@ def check_success(row, t, mode, by_path):
             or any(by_path[p]["ast"] is None for p in row["closure"])):
         raise SystemExit(f"incomplete named link in {path} on {t}")
     check_jobs(row, t, mode, by_path, observe=False)
+    if "library/list.lem" in row["closure"]:
+        check_list_claims(result, f"{path} on {t} with {mode}")
     # Verify the span-based count independently via the qualified definition
     # keys and the reported claim and installation sites. A closure can have
     # hundreds of jobs even when its root has none.

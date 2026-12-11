@@ -304,6 +304,15 @@ pattern. A focused replay at `aeb20c11330e93a9dc4853451a4146da0630c446`
 then reached [List.isPrefixOf](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L743-L751)
 on both targets. These library runs give no new total for examples or tests.
 
+For every successful closure containing List, the checkpoint requires
+136 closed assertions, 37 open lemmas and one closed lemma,
+[`List.list_update_index`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787).
+The fallback uses the inserted element as an index. This fixes the
+element type to `nat` and gives a false equation. The
+[native prover checks](lem-lists.md#native-prover-checks) give a
+counterexample in each kernel. The checkpoint keeps the original
+obligation unevaluated.
+
 ### Client theory imports
 
 The client policy also handles the
