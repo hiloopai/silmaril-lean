@@ -56,9 +56,33 @@ def application (go : Recur w ns ps) (fn x : Surface.Expr) (hint : Option (Ty ps
   let inst ← arguments? (g.law.head i) (resultType ty)
   let b := g.focus i c inst.sizes inst.args
   let .arr a r ← residual k (Ty.arrows b.arg b.self) | none
+  -- Erased specialization cannot validate a grouped operand. Leave
+  -- those domains to the ordinary source scheme and application rule.
+  guard (TupleShape.clear a)
   return do
     let u ← requireType fn.span (.arr a r) (← go ls Γ fn (some (.arr a r)))
     let v ← requireType x.span a (← go ls Γ x (some a))
     return ⟨r, .app u.term v.term, .app u.lowers v.lowers⟩
+
+/-- The last operand alone need not determine every parameter. Read
+the complete application when an earlier slot fixes a different one.
+The ordinary checker rechecks the prefix and operand at the proposal. -/
+def groupedApplication (go : RecurKeys w ns ps) (δ : Shape.Locals Γ)
+    (fn x : Surface.Expr) (hint group : Option (Ty ps.length)) :
+    Option (Check (Synth w ns ps ls Γ (.app fn x))) := do
+  let (p, k) ← spine fn.val
+  guard (k > 0 && !(ls.contains p.root.val) && (ctorKey ns p).isSome)
+  let fuel := 4 * x.span.stop.offset + 1
+  let e : Surface.Expr := ⟨fn.span, .app fn x⟩
+  let b ← hint <|> parameterHint w ns fuel ls Γ e
+  guard (!TupleShape.clear b)
+  let out ← group <|> (Shape.readNode w ns ps ls Γ δ fuel e.val b).map fun v => v.val.val
+  let (a, r) ← Shape.arrowProposal w ns ls fuel fn.val none (some out)
+  guard (r == out && (Shape.keyAt b out).isSome)
+  return do
+    let u ← requireType fn.span (.arr (TupleShape.lower a) b)
+      (← go ls Γ δ fn (some (.arr (TupleShape.lower a) b)) (some (.arr a out)))
+    let v ← requireType x.span (TupleShape.lower a) (← go ls Γ δ x (some (TupleShape.lower a)) (some a))
+    return ⟨b, .app u.term v.term, .app u.lowers v.lowers⟩
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Runtime

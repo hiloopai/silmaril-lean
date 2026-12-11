@@ -69,6 +69,27 @@ imports through re-exports. The [kernel replay][std-example] derives
 natural-number order for all inputs of a re-exported `Num.natLess`.
 These results use the designated runtime.
 
+When another adapter can intercept a declaration, a job alone may
+leave its meaning undetermined. Use `Adapter.verifySymbol? plan component
+development symbol` from the same header. The component embeds the
+prepared rules and basis into the final policy. The checker resolves
+the canonical key at its exact scheme and uses the
+[saved-body comparison](../../../Silmaril/Logic/Lem/Library/Lists/Inline/Check/Defs.lean)
+to compare its body with the library definition in the final frame.
+On success the enclosed `Symbol.Realized` proof gives the equation
+for every type assignment. Pass it to `Symbol.shallow_eq_at` for a
+typed re-export, to `Symbol.hol_iff` for a sorted HOL reference, or
+to `Symbol.Realized.map` for a subsequent extension. `Symbol.verify?`
+takes just the basis inclusion and world equalities.
+
+This route needs no governance hypothesis. It certifies the runtime
+meaning only. Use the [installation theorems](#library-contracts)
+to recover a source origin. A missing saved body or a failed comparison
+leaves the equation unverified. The comparison can reject extensionally
+equal bodies. The [re-export regression][std-example] proves the entire
+`Bool.not` function on both selections and rejects a `Num.natLess`
+binding of the right type that always returns false.
+
 For a closed claim, [`Standard.Linked.named_targets`][standard-laws]
 takes the qualified key and its Boolean observation in the linked claim
 list. It gives the named assertion and characterizes its validity in
@@ -290,6 +311,25 @@ the recursive publication at the original body, the ordered-list
 specification and separate printer, and the width declarations at
 the sites in the source inventory. Successful importers must also
 retain all the Num and String primitive publications.
+
+To check the primitive equations together, run the
+[complete import regression](../../../tests/lem/library/primitive_imports.py)
+on Linux with the checkpoint prerequisites.
+
+```sh
+PYTHONPATH=tests/lem python3 -B -m library.primitive_imports > /tmp/primitives.json
+```
+
+Both reference selections must give the same 28-file closure for
+`Pervasives_extra`. The test compares every projected AST with the
+pinned parser, uses the [combined adapters](../../../tests/lem/library/PrimitiveImports.lean)
+with the interpretations above and calls `Adapter.verifyCatalogue?`.
+It requires every symbol in `Adapter.symbols` to pass the final body
+comparison. That includes 34 Num operations, three String operations,
+the six Boolean operations and polymorphic `Assert_extra.failwith`.
+The JSON records the source and AST hashes, the link order and all
+44 keys. It records an execution of the proof-producing checker.
+It contains no kernel proof of success on the entire batch.
 
 The checked declaration of `unfoldr` requires the original arms,
 a realized Maybe layout, the pending signature and the checked cons

@@ -204,31 +204,55 @@ def lean(src, tmp, options, driver="Link.lean"):
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
-def kernel_projections(tmp, target, data):
-    """Convert the actual ordered fields, including the two open terms, in the kernel."""
-    dest = tmp / "Projections.lean"
-    script = """module
+def kernel_claims(tmp, target, data):
+    """Prove the interpretation of every literal native row in Lean's kernel."""
+    dest = tmp / "Numbers.lean"
+    script = ["""module
 
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Thms
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Library.Numbers.Emitted.Defs
 import all Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Defs
+import all Init.Data.Repr
 
 open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
 open scoped Shallow
-"""
+set_option maxRecDepth 16384
+@[expose] public section
+"""]
     isa = "true" if target == "isa" else "false"
-    for line in data.decode().splitlines():
+    namespace = "NumReadback." + target
+    script.append(f"namespace {namespace}")
+    rows = data.decode().splitlines()
+    for line in rows:
         xs = line.split()
-        if xs[3] not in ("rational_test28", "rational_test29"):
-            continue
-        c = ".negative" if xs[3] == "rational_test28" else ".reduced"
-        ty, term = ("openTy", "Native.raw") if xs[1] == "open" else (".bool", f"Native.closed {isa}")
-        script += (f"\nexample : read (Native.table {isa}) {json.dumps(xs[:4])} {ty} "
-                   f"{json.dumps(xs)} = some ({term} {c}) := by lem_rfl\n")
-    dest.write_text(script)
-    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "-DmaxRecDepth=16384", dest],
-                   cwd=HERE.parents[3], check=True)
+        _, kind, _, label = xs[:4]
+        name = f"{kind}_{label}"
+        fields = "fields_" + name
+        script.append(f"def {fields} : Fields := {json.dumps(xs)}")
+        if label in ("rational_test28", "rational_test29"):
+            c = ".negative" if label == "rational_test28" else ".reduced"
+            if kind == "open":
+                script.append(f"theorem {name} : Native.readOpen {c} {fields} = "
+                              f"some (Native.raw {c}) := by lem_rfl")
+            else:
+                script.append(f"theorem read_{name} : read (Native.table {isa}) ({fields}.take 4) .bool "
+                              f"{fields} = some (Native.closed {isa} {c}) := by lem_rfl")
+                script.append(f"theorem {name} (z : Rat) : (Native.table {isa}).truth? "
+                              f"(Native.model {isa} z) {fields} = some true := by\n"
+                              f"  rw [ImportsTable.truth?, read_{name}]; exact congrArg some (Native.closed_eq {c} z {isa})")
+        elif label.startswith("real_test") or label == "integer_test29":
+            script.append(f"theorem {name} : (Reals.table {isa}).truth? (Reals.model {isa}) "
+                          f"{fields} = some true := Reals.readTruth_eq (by lem_rfl)")
+        else:
+            script.append(f"theorem {name} : (Arithmetic.table {isa}).truth? Arithmetic.model "
+                          f"{fields} = some true := by lem_rfl")
+    script.append(f"end {namespace}")
+    dest.write_text("\n\n".join(script) + "\n")
+    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "--root=" + str(tmp),
+                    "-o", dest.with_suffix(".olean"), dest], cwd=HERE.parents[3], check=True)
+    print(f"Lean kernel checked {len(rows)} native rows for {target}.", flush=True)
+    return dest
 
 
 def main():
@@ -246,7 +270,10 @@ def main():
     parser.add_argument("--readback", type=Path, help="save native nonword kernel terms to this file")
     parser.add_argument("--include-words", action="store_true", help="include all 136 int32 and int64 claims in --readback")
     parser.add_argument("--fields", type=Path, help="pinned native readback to check against the source")
+    parser.add_argument("--certificate", type=Path, help="save the replayable Lean kernel proofs for --fields")
     args = parser.parse_args()
+    if args.certificate and args.target != "paired":
+        parser.error("--certificate requires paired")
     if (args.target == "paired") != (args.fields is not None):
         parser.error("paired requires --fields, which only applies to paired")
     if args.include_words and not args.readback:
@@ -266,13 +293,17 @@ def main():
         if args.target == "paired":
             fields = args.fields.read_bytes()
             digest = sha256(fields).hexdigest()
-            target = next((k for k, v in READBACK.items() if v == digest), None)
+            full = digest in FULL_READBACK.values()
+            hashes = FULL_READBACK if full else READBACK
+            target = next((k for k, v in hashes.items() if v == digest), None)
             if not target:
                 raise SystemExit("expected one complete pinned HOL4 or Isabelle numerical readback")
             checked = Path(tmp) / "native.fields"
-            kernel_projections(Path(tmp), target, fields)
+            certificate = kernel_claims(Path(tmp), target, fields)
             checked.write_bytes(fields)
-            lean(args.lem.resolve(), Path(tmp), [target, checked], driver="Paired.lean")
+            lean(args.lem.resolve(), Path(tmp), [target, checked, "full" if full else "nonword"], driver="Paired.lean")
+            if args.certificate:
+                shutil.copyfile(certificate, args.certificate)
             return
         if args.target == "lean":
             powers = POWERS if args.powers is None else args.powers

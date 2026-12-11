@@ -4,8 +4,8 @@ import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Library.Word.Agreement.Selected.Thms
-meta import Silmaril.Logic.Lem.Library.Word.Agreement.Selected.Thms
+import Silmaril.Logic.Lem.Library.Word.Observations.Thms
+meta import Silmaril.Logic.Lem.Library.Word.Observations.Thms
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -34,6 +34,17 @@ private def literals (ss : Sources) : List Nat :=
       match x.kind with | .literal (.num _ n) => some n | _ => none)).eraseDups
 
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
+
+private def operands {ss t} (d : Standard.Linked t ss) : IO Unit := do
+  let some atom := Observations.prepare? d | throw (IO.userError "missing comparison methods")
+  let v := Observations.visit d (fun r => Observations.machine? d r <|> atom r)
+  for (k,z) in fields.zip [1234#16,1106#16] do
+    let some q := d.development.claim? k | throw (IO.userError "missing field assertion")
+    let es := (ToHOL.refs q.term).foldl (fun xs r => v xs 40 r) []
+    let rd := Observations.get d es
+    unless (Observations.field? d rd q z).isSome &&
+        (Observations.field? d rd q (z+1)).isNone do
+      throw (IO.userError s!"unexpected operands at {k}")
 
 private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
     (l : Standard.linkSources .hol ss (profile := preset .hol) = .ok h)
@@ -76,14 +87,27 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
         throw (IO.userError "unchecked null expansion")
       let _ ← IO.ofExcept ((Agreement.Selected.check h i types ps
         (keys.filter (!fields.contains ·))).mapError toString)
-      for key in fields do
-        let some x := lookup h hs rfl key | throw (IO.userError "missing HOL4 claim")
-        let some y := lookup i is rfl key | throw (IO.userError "missing Isabelle claim")
-        if (compare? h i types ps x y).isSome then throw (IO.userError s!"unexpected unrestricted match {key}")
+      unless (hs.filter Observations.selected).length == 261 && (is.filter Observations.selected).length == 262 do
+        throw (IO.userError "unexpected closed assertion counts")
+      match l : Observations.verify h, r : Observations.verify i with
+      | .error e, _ | _, .error e => throw (IO.userError (toString e))
+      | .ok _, .ok _ =>
+        for key in fields do
+          let some x := lookup h hs rfl key | throw (IO.userError "missing HOL4 claim")
+          let some y := lookup i is rfl key | throw (IO.userError "missing Isabelle claim")
+          if (compare? h i types ps x y).isSome then throw (IO.userError s!"unexpected unrestricted match {key}")
+          if hx : Observations.selected x.claim ∧ Observations.selected y.claim then
+            let m := Observations.matched h i types (by rw [l]; rfl) (by rw [r]; rfl) x y hx.1 hx.2
+            unless m.left.claim.key == key && m.right.claim.key == key do
+              throw (IO.userError "missing closed assertion comparison")
+          else throw (IO.userError "unselected field claim")
+      operands h
+      operands i
       for key in keys do
         let kind := if fields.contains key then "field" else if normalized == key then "inline" else "paired"
-        IO.println s!"{String.intercalate "." key} {kind}"
-      IO.println "Machine_word.size_test Isabelle-only"
+        let closed := (hs.find? (·.key == key)).any Observations.selected
+        IO.println s!"{String.intercalate "." key} {kind} {if closed then "true" else "lemma"}"
+      IO.println "Machine_word.size_test Isabelle-only true"
     else throw (IO.userError "incompatible Num profiles")
   else throw (IO.userError "unexpected witness layouts")
 

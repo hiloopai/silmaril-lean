@@ -706,24 +706,28 @@ constructors over `Numeral_Type.num1`. The tags `word32` and
 `word64` select the existing Num types at the exact widths.
 The script verifies both the full and the filtered exports before
 writing either file. There are 371 full HOL4 rows and 369 Isabelle
-rows. Use the filtered export for the paired commands below.
+rows. The paired commands accept either export.
 
 ### Checking the ordered numerical batch
 
-Use the two outputs of `--readback` in the following commands.
+Use the two outputs of `--readback FILE --include-words` for the
+whole development. The two smaller exports still work. The optional
+`--certificate` files can be checked again with `lake env lean`
+and imported as ordinary Lean modules.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Library.Numbers.Emitted.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Tests \
   +Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Tests
-python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields
-python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields
+python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields hol.fields --certificate HolNum.lean
+python3 tests/lem/library/numbers/replay.py /path/to/lem paired --fields isa.fields --certificate IsaNum.lean
 ```
 
 [`Batch.check`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Batch/Defs.lean)
-uses the actual linked source claims. It selects the two module
-names and excludes labels containing `int32` or `int64`, as in
-the native export. On HOL4 it inserts the two open reads directly
+uses the actual linked source claims. `Batch.numerical` selects
+both modules with every label. The original `Batch.selected`
+excludes labels containing `int32` or `int64`. The driver chooses
+the selection from the digest of the export. On HOL4 it inserts the two open reads directly
 after their closed instances. The numerical comparisons below can
 pair false propositions too. The batch accepts only true closed
 claims and checks the additional functions separately.
@@ -734,7 +738,8 @@ claims and checks the additional functions separately.
   counts and rejects swapped, duplicated and missing rows.
 - `Batch.claim` gives, for **every selected source job**, a matching
   row, the typed comparison, source truth and native truth in the
-  corresponding interpretation. `Batch.origin` gives truth in the
+  corresponding interpretation. `Batch.complete` specializes this to
+  all labels in either module. `Batch.origin` gives truth in the
   assertion's original world. `Batch.targets` gives satisfaction of
   the linked source assertion in both induced institutions for every
   HOL4 name supply. `Batch.raw` identifies the additional HOL4
@@ -742,7 +747,13 @@ claims and checks the additional functions separately.
 - The hypothesis is success of the executable batch check. The
   complete ten-file run tests success in the Lean interpreter.
   The theorems about successful checks are kernel proofs. The
-  driver also verifies the source and readback bundle hashes.
+  driver checks **each literal native row** separately in the kernel,
+  independently of linking. The generated `NumReadback.hol` and
+  `NumReadback.isa` namespaces expose `fields_claim_<label>` and
+  `claim_<label>`. For real claims, `Reals.readTruth_eq` proves
+  that evaluation of the exact predicate gives the value over ℝ.
+  The two HOL4 open reads have separate syntax equations.
+  The driver also verifies the source and readback bundle hashes.
   No result here equates the two native proof kernels or certifies
   the external compiler.
 
@@ -781,8 +792,8 @@ are therefore false. Isabelle calls the two projections of
 require the usual carrier and symbol agreements at the used HOL4
 instances or an Isabelle representation of the actual term.
 
-The replay checks the six *literal* kernel exports in Lean's kernel,
-then links all ten unchanged inputs. The resulting expression checks
+The replay checks these six literal rows along with every other
+native assertion, then links all ten unchanged inputs. The resulting expression checks
 are interpreter runs of proof-producing functions with the success
 types `Paired` and `OpenPair`. Lean does not reduce the entire
 ten-file link in the kernel. Swapping the free functions or
@@ -792,8 +803,8 @@ tested separately. These results do not certify the upstream compiler.
 
 ### Comparing discrete numerical observations
 
-The same `paired` commands also compare 153 equalities and 40
-order tests in the complete imports, including both
+Of the unbounded numerical claims, the `paired` commands compare
+153 equalities and 40 order tests in the complete imports, including both
 [`integerOfString` claims][extra]. Together with the two reconstruction
 claims this covers 195 of the 233 nonword rows on each target. The
 other 38 use mathematical reals, including `integer_test29`.
@@ -830,6 +841,53 @@ This is agreement at the observed operands. Distinct computations with
 the same values can match. It does not compare all intermediate steps,
 prove arbitrary compiler rewrites or supply a model for unlisted native
 functions. The full links and checks run in the Lean interpreter.
+
+### Fixed-width assertions
+
+All 136 fixed-width claims are in [Num][num]. The 29 arithmetic and
+order assertions at each width and 78 conversion assertions give
+118 equalities and 18 signed comparisons. Both native kernels prove
+all 136 as printed. Including these gives 271 discrete equalities,
+58 order comparisons, 38 real claims and two rational reconstructions
+in each complete link. No additional projection substitutions are
+needed. The regressions reject a width change, a change of sign, a
+different conversion result and a strict comparison replaced by a
+non-strict one.
+
+[Fixed.operations](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Fixed.lean)
+uses the arithmetic modulo the word size, unsigned division and
+remainder, and signed order, extrema, absolute value and projection.
+The word-to-word entries use the existing [signed casts][conversions].
+For Isabelle the name `Word.ring_1_class.signed` occurs both at an
+integer result and at each destination word width. The typed reader
+requires the exact instance. The order check unfolds the two
+ordinary reversed comparisons at each width on Isabelle. On HOL4
+it checks the four installed methods.
+
+Both [ordinary HOL4 power bodies][genpow] give 49 on base 7 and
+exponent 2. They use structural equality through the linked class
+dictionary. The [power observer](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Square/Thms.lean)
+selects applications by type and shape, unfolds the actual method
+and checks its guards. `Square.equation` specializes the named
+polymorphic `gen_pow_aux` recovered from the installation chain.
+`Square.run?` checks the retained equality at every visited
+exponent and preserves the order of multiplication. It needs no
+monoid or parity assumption. Isabelle uses the installed power.
+The native table interprets both as modular exponentiation with
+an unbounded natural exponent. The native scripts independently
+prove the [HOL4 power equations](../../../tests/lem/library/numbers/Powers.sml).
+
+The literal certificates interpret qualified operations on Lean
+carriers. A HOL4 satisfaction theorem for a decoded operand
+comparison requires standard carriers and agreement of the supplied
+globals with the table at **each used instance** under each bound
+environment. On Isabelle it requires the carrier bijections and
+encoded slot values for that expression. A type tag, printer rule
+or matching theorem name supplies none of these model laws.
+The [HOL4 Cartesian word representation](logic-hol4.md#signed-casts-through-a-shared-primitive)
+gives a bijection for the words and a coordinate law for signed
+casts. The assertions do not establish all possible word operations
+at every input, or certify Machine_word or Word.
 
 ### Comparing mathematical real observations
 

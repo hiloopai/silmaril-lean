@@ -116,26 +116,29 @@ theorem Shape.Grouping.tuple_iff {es : List Surface.Expr} (amb : ¬ TupleShape.c
 /-- Even a qualified reference cannot borrow an imported key through
 a local binder with the same spelling. -/
 theorem Shape.Grouping.local_iff {p : Surface.Path} {i : Fin ls.length}
-    (shadow : ls.finIdxOf? p.root.val = some i) (amb : ¬ TupleShape.clear k) :
+    (shadow : ls.finIdxOf? p.root.val = some i) (amb : ¬ TupleShape.clear k)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       p.rest = [] ∧ ∃ x, δ i = some x ∧ k = x.val :=
-  Shape.Proofs.local_key shadow amb
+  Shape.Proofs.local_key shadow amb last
 
 theorem Shape.Grouping.global_iff {p : Surface.Path}
-    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
     Shape.Grouping w ns ps ls ctx δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
         Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ :=
-  Shape.Proofs.global_key free amb
+  Shape.Proofs.global_key free amb last
 
 /-- The same substitution explains the source grouping and the entire Core instance. -/
 theorem Shape.Of.global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
     (h : Shape.Of w ns ps ls ctx δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
       Shape.sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
       x.val = f.val.subst τ ∧ a = entry.1.body.subst (fun i => TupleShape.lower (τ i)) :=
-  Shape.Proofs.global_instance free amb h
+  Shape.Proofs.global_instance free amb last h
 
 /-- On constructs which must justify their own key, successful checking
 implies evidence for the exact requested grouping, for any expression hook.

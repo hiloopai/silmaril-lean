@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 public import Silmaril.Logic.Lem.Pattern.Expression.Source
@@ -174,10 +175,23 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
       w.lookup k = some entry → sourceScheme w ns k entry.1 = some x →
       (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
+  | valuePath {ls Γ δ p next a} : Datatype.Adapter.Projects ns ls (.ident p) next →
+      Grouping w ns ps ls Γ δ next a → Grouping w ns ps ls Γ δ (.ident p) a
+  | fieldPath {ls Γ δ e p next a} : Datatype.Adapter.Projects ns ls (.field e p) next →
+      Grouping w ns ps ls Γ δ next a → Grouping w ns ps ls Γ δ (.field e p) a
+  | field {ls Γ δ e p a b} : Datatype.Adapter.Projects.Terminal ns ls (.field e p) →
+      Grouping w ns ps ls Γ δ e.val a → Pattern.Linker.Keys.Selects ns p a b →
+      Grouping w ns ps ls Γ δ (.field e p) b
   | paren {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
   | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
   | typed {ls Γ δ e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
       Grouping w ns ps ls Γ δ (.typed e t) a
+  | record {ls Γ δ a} {base : Option Surface.Expr} {fs : List (Surface.Path × Surface.Expr)}
+      (ks : Fin fs.length → Ty ps.length) :
+      (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val a) →
+      (∀ i, Pattern.Linker.Keys.Selects ns (fs.get i).1 a (ks i)) →
+      (∀ i, Grouping w ns ps ls Γ δ (fs.get i).2.val (ks i)) →
+      Grouping w ns ps ls Γ δ (.record base fs) a
   | nil {ls Γ δ a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
   | list {ls Γ δ e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
       (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
@@ -329,18 +343,44 @@ def reference (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.le
           let τ := fun i => (fit.args i).val
           pack a (x.val.subst τ) (Grouping.globalKey τ hl hk found hx (fun i => (fit.args i).property.1))
 
-/-- Propose a function carrier from a local, a monomorphic global
-or an annotation. The reader checks the original head at this type. -/
+/-- Propose a carrier from the visible names, including record
+selectors. The reader checks the original expression at this type. -/
 def headType (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Nat → Surface.ExprNode → Option (Ty ps.length)
   | 0, _ => none
-  | _+1, .ident p => do
+  | fuel+1, .ident p => do
+    if let some next := Datatype.Adapter.project ns ls (.ident p) then
+      return ← headType w ns ps ls Γ fuel next.val
     if let some i := ls.finIdxOf? p.root.val then
       guard p.rest.isEmpty
       return Γ i
     let ⟨k, _⟩ ← (ns.resolve p.root.span (components p)).toOption
     let ⟨⟨0, a⟩, _⟩ ← w.lookup k | none
     return a.subst Fin.elim0
+  | fuel+1, .field e p => do
+    if let some next := Datatype.Adapter.project ns ls (.field e p) then
+      return ← headType w ns ps ls Γ fuel next.val
+    let ⟨f, _⟩ ← ns.fieldBinding p
+    let .arr dom cod := f.scheme.body | none
+    let a ← headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e
+    let σ ← (arguments ⟨_, dom⟩ a e.span).toOption
+    return cod.subst σ.val
+  | fuel+1, .record (some e) _ =>
+    headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e
+  | fuel+1, .record none fs => do
+    let (path, _) ← fs.head?
+    let ⟨f, _⟩ ← ns.fieldBinding path
+    let .arr dom _ := f.scheme.body | none
+    let candidates := if f.scheme.arity == 0 then [] else fs.filterMap fun (p, rhs) => do
+      let ⟨g, _⟩ ← ns.fieldBinding p
+      let .arr _ cod := g.scheme.body | none
+      let t ← headType w ns ps ls Γ fuel rhs.val <|> parameterHint w ns fuel ls Γ rhs
+      if same : f.scheme.arity = g.scheme.arity then
+        return fun (i : Fin f.scheme.arity) => argumentAt (i.cast same) cod t
+      else none
+    let σ ← (gather fun i : Fin f.scheme.arity => (candidates.findSome? (· i)).elim
+      (reject path.root.span "unknown record parameter") Except.ok).toOption
+    return dom.subst (rigidArgs σ)
   | fuel+1, .typed _ t => (lowerTypeIn ns ps fuel t).toOption.map Subtype.val
   | fuel+1, .paren t | fuel+1, .block t => headType w ns ps ls Γ fuel t.val
   | fuel+1, .vector (x :: xs) => do
@@ -626,6 +666,64 @@ def readArms (w : World) (ns : Namespace) (ps : List String) (s : DoScope ps.len
     return ⟨key, ss, ⟨ne, k.property.1, fun i => (arms i).property⟩, fun i => (results i).down⟩
   else none
 
+/-- Each supplied value must instantiate its own declared selector at
+one common record key. An update keeps the key of the preceding value. -/
+def Supplied (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (base : Option Surface.Expr) (fs : List (Surface.Path × Surface.Expr))
+    (a : Ty ps.length) (ks : Fin fs.length → Ty ps.length) : Prop :=
+  (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val a) ∧
+  ∀ i, Pattern.Linker.Keys.Selects ns (fs.get i).1 a (ks i) ∧
+    Grouping w ns ps ls Γ δ (fs.get i).2.val (ks i)
+
+/-- A field may determine an otherwise ambiguous parameter of the
+record. All selectors and values are checked again at the proposal. -/
+def recordCandidate {n} (ns : Namespace) (fs : List (Surface.Path × Surface.Expr)) (a : Ty n)
+    (child : Surface.ExprNode → Ty n → Option (Ty n)) : Option (TupleShape.Key a) := do
+  let .named c sz ts := a | none
+  let inputs := fs.filterMap fun (p, e) => do
+    let ⟨f, _⟩ ← ns.fieldBinding p
+    let .arr src dst := f.key.val | none
+    let σ ← (arguments ⟨_, TupleShape.lower src⟩ a p.root.span).toOption
+    let value ← child e.val ((TupleShape.lower dst).subst σ.val)
+    if h : c.arity = f.scheme.arity then
+      return fun (i : Fin c.arity) => argumentAt (i.cast h) dst value
+    else none
+  let params ← (gather fun i : Fin c.arity =>
+    ((recover (ts i)).map Subtype.val <|> inputs.findSome? (· i)).elim
+      (reject default "unknown grouping of record parameter") Except.ok).toOption
+  keyAt a (.named c sz (rigidArgs params))
+
+/-- Also used when the record head is clear but a fixed field is
+ambiguous. A clear result alone cannot justify a supplied value. -/
+def readRecord (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (base : Option Surface.Expr) (fs : List (Surface.Path × Surface.Expr))
+    (a : Ty ps.length) (hint : Option (TupleShape.Key a))
+    (child : (t : Surface.ExprNode) → (b : Ty ps.length) → Option (TupleShape.Key b) →
+      Option {x : TupleShape.Key b // Of w ns ps ls Γ δ t x}) :
+    Option {v : TupleShape.Key a × (Fin fs.length → Ty ps.length) //
+      Supplied w ns ps ls Γ δ base fs v.1.val v.2} := do
+  let k ← hint <|> recover a <|> (base.bind fun e => (child e.val a none).map Subtype.val) <|>
+    recordCandidate ns fs a fun t b => (child t b none).map fun x => x.val.val
+  let check := fun (e : Surface.Expr) (key : Ty ps.length) => do
+    let lower := TupleShape.lower key
+    let candidate ← keyAt lower key
+    let x ← child e.val lower (some candidate)
+    if eq : x.val.val = key then
+      some (⟨eq ▸ x.property⟩ : PLift (Grouping w ns ps ls Γ δ e.val key))
+    else none
+  let original ← (show Option (PLift (∀ e ∈ base, Grouping w ns ps ls Γ δ e.val k.val)) from
+    match base with
+    | none => some ⟨by simp⟩
+    | some e => (check e k.val).map fun h => ⟨by simpa using h.down⟩)
+  let xs ← (gather (α := fun i : Fin fs.length =>
+      {b // Pattern.Linker.Keys.Selects ns (fs.get i).1 k.val b ∧
+        Grouping w ns ps ls Γ δ (fs.get i).2.val b}) fun i => do
+    let f := fs.get i
+    let some b := Pattern.Linker.Keys.selector ns f.1 k.val | reject f.1.root.span "unknown field grouping"
+    let some v := check f.2 b.val | reject f.2.span "conflicting field grouping"
+    return ⟨b.val, b.property, v.down⟩).toOption
+  return ⟨(k, fun i => (xs i).val), original.down, fun i => (xs i).property⟩
+
 def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -635,13 +733,27 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
     let recur := readExpected w ns ps ls Γ δ fuel
     let go := fun t b => recur t b none
     match e with
-    | .ident p => reference w ns ps ls Γ δ p a hint
+    | .ident p =>
+      match Datatype.Adapter.project ns ls (.ident p) with
+      | some next => (recur next.val a hint).map fun x => ⟨x.val, .valuePath next.property x.property⟩
+      | none => reference w ns ps ls Γ δ p a hint
+    | .field e p =>
+      match last : Datatype.Adapter.project ns ls (.field e p) with
+      | some next => (recur next.val a hint).map fun x => ⟨x.val, .fieldPath next.property x.property⟩
+      | none => do
+        let t ← armCarrier w ns ps fuel ls Γ e
+        let ⟨base, hb⟩ ← go e.val t
+        let ⟨b, h⟩ ← Pattern.Linker.Keys.selector ns p base.val
+        pack a b (Grouping.field (Datatype.Adapter.Projects.terminal last) hb h)
     | .paren t => (recur t.val a hint).map fun x => ⟨x.val, .paren x.property⟩
     | .block t => (recur t.val a hint).map fun x => ⟨x.val, .block x.property⟩
     | .typed e t => do
       let ⟨k, hk⟩ ← annotation ns ps fuel t a
       let ⟨x, hx⟩ ← recur e.val a (some k)
       if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .record base fs => do
+      let v ← readRecord w ns ps ls Γ δ base fs a hint recur
+      return ⟨v.val.1, .record v.val.2 v.property.1 (fun i => (v.property.2 i).1) (fun i => (v.property.2 i).2)⟩
     | .vector [] => do
       let (b, _) ← vectorParts (← hint).val
       if valid : TupleShape.Valid b then pack a _ (Grouping.emptyVector valid) else none

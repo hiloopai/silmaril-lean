@@ -1248,6 +1248,26 @@ lets Lean reduce typed calls at the published schemes. The shallow
   `fallen`. `hit_valid` and `miss_invalid` prove both assertion
   outcomes in the HOL4 family.
 
+The same two linked claims also have **qualified** translations.
+`Vine.Named.positive` and `negative` use
+[`Mapping.checkClaim`](../../../Silmaril/Logic/HOL4/FromLem/Mapping/Source.lean)
+on the actual terms. `Named.interpretable` supplies one standard
+interpretation of the four constructors and the three client names.
+`Named.outcomes` proves both kernel judgments in any such model.
+Its constructor laws also discharge `Ground.kernel_iff` at every
+selected instance.
+
+The [model construction](../../../Silmaril/Logic/HOL4/FromLem/Datatype/Generated/Linked/Client.lean)
+applies to any published regular group. `Published.withClient`
+assumes separated type names. It chooses the interpretations of
+visible client symbols from the linked runtime, then expands the
+model to include the fresh constructors. This is an order of
+model construction. The source still declares the datatype first.
+In an independently supplied expansion, `Published.client_iff`
+requires standard carriers and agreement at the actual occurrences
+of the claim. A check of names and types alone cannot establish this
+agreement or certify an external primitive.
+
 ```sh
 LEM=/path/to/lem HOL=/path/to/HOL bash tests/hol4/indexed.sh
 ```
@@ -1268,8 +1288,8 @@ case, simultaneous induction, recursion and client equations. It
 proves uniqueness from the same four recursion clauses, expands the
 recursor at `fallen` and proves both `read (bud T)` and
 `~read fallen`. [Lean](../../../tests/hol4/Vine.lean) checks the seven
-live qualified schemes against a table proved equal to the linked
-declarations. Each kernel checks its own proofs, including the
+live qualified schemes against a table proved equal to both the
+linked declarations and the entries in the joint signature. Each kernel checks its own proofs, including the
 refutation of the named ground assertion. There is no general client
 rewriting theorem, proof import or printer certificate.
 

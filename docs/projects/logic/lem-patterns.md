@@ -818,8 +818,8 @@ uses the typed resolver at the actual dimensions and splits constructor
 arguments by arity. Each field or argument must have unique grouping.
 These erased types provide no binder projection witness. A single
 ambiguous argument is rejected even if its pattern happens to use the
-intended grouping. This check covers patterns. It does not establish
-grouping for dotted selections, field initializers or updates.
+intended grouping. The [datatype expression checks](lem-datatypes.md#tuple-grouping-in-constructors-projections-and-updates)
+cover dotted selections, field initializers and updates.
 
 #### Simultaneous bindings
 
@@ -890,6 +890,8 @@ recover all the row judgments and the keys at the checked result
 type. `local_result` recovers a known enclosing key from a row
 without binders. `shadow_result` requires a projection in this row
 when its result name shadows a local, visible value or module.
+Both name laws require a terminal identifier. A path with a value
+prefix uses the datatype projection rule.
 These laws supplement the typing, coverage and first-match proofs.
 
 The reader can use an input annotation, tuple or list destructuring,
@@ -1241,9 +1243,11 @@ and 16 paired conflicts against the pinned type checker. The kernel
 regressions check both versions of the `Producer.p` example and
 derive `Shape.InferredOrigin` for its retained pair key.
 
-The `--members` replay checks 12 more paired programs through an
+The `--members` replay checks 36 more paired programs through an
 import, module alias and include. It covers both spellings of fields,
 nested constructors, substitution, shadowing and reexported projections.
+It also rejects 16 invalid constructions and updates in files without
+any use of the result, including a function field with the wrong domain.
 The original Isabelle emitter cannot print a record pattern on a file
 binding. The replay uses a one-arm match there. Both internal targets
 also check the separate file binding and all its clients.

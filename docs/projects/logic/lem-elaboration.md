@@ -485,6 +485,9 @@ give the following guarantees.
   distinguish a bound spelling from a resolved canonical reference.
   `Of.global_instance` relates the key substitution to the complete
   Core type instance for an unshadowed path at an ambiguous carrier.
+  These three name laws require a terminal identifier. For paths
+  that split into field selections, use
+  [`Projects.grouping_iff`](lem-datatypes.md#tuple-grouping-in-constructors-projections-and-updates).
 - `Grouping.typed_iff` requires the same ambiguous key for the original
   expression and its annotation. `Grouping.list_iff` requires all
   elements of a nonempty list at the same ambiguous element key.

@@ -26,7 +26,7 @@ def z {k : Nat} (e : k = 1) : Fin k := ⟨0, e ▸ Nat.zero_lt_one⟩
 def one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) (j : Fin k) : a j := by
   subst k; exact consArg v (fun j => j.elim0) j
 
-@[simp] private theorem at_one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) :
+@[simp] theorem at_one {k} (e : k = 1) (a : Fin k → Type) (v : a (z e)) :
     one e a v (z e) = v := by subst k; rfl
 
 section

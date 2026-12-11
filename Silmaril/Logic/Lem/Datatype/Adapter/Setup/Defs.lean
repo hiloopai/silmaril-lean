@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Paths
 public import Silmaril.Logic.Lem.Datatype.Shape.Thms
 public import Silmaril.Logic.Lem.Datatype.Indexed.Schema
 public import Silmaril.Logic.Lem.Datatype.Indexed.Operators
@@ -188,6 +189,5 @@ abbrev localField := Namespace.localField
 abbrev fieldAt := Namespace.fieldAt
 
 def ctorKey (ns : Namespace) (p : Surface.Path) := ns.constructorAt (components p)
-def fieldKey (ns : Namespace) (p : Surface.Path) := fieldAt ns (components p)
 
 end Silmaril.Logic.Lem.Datatype.Adapter

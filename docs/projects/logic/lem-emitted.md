@@ -130,13 +130,17 @@ statements with bare truth fails.
 1. **Native proofs.** Both provers check the original propositions.
    The replay also proves the [HOL4][hbranches] and [Isabelle][ibranches]
    branch equations at arbitrary Boolean arguments and functions.
+   Each prover abstracts the same arguments on both sides and returns
+   both closed terms with their types.
    It checks both the generated `ordering_cases` and the datatype
    eliminator. See also the [independent structural proofs][structguide].
 2. **Native fields in Lean.** The [kernel test][kvalues] takes only
    the target and the actual field lists. It proves that all 54
    decode and evaluate to true for every carrier with the indicated
    option or ordering bijection. It audits the theorem dependencies.
-   This calculation alone does not check a source key or expression.
+   The [equation check][nativebranches] independently verifies every
+   equation in order against a typed pair of expressions. These
+   calculations alone do not check a source key or expression.
 3. **Source comparison.** The driver runs the paired checker on all
    54 fields in the unchanged four-file link. The [`ClaimTable`][tables]
    API returns the actual decoded term, a successful lookup at the
@@ -174,14 +178,88 @@ institution pins the linked runtime. No native equations or source
 claim truths are assumed in these theorems. Transferring that result
 to other interpretations requires the operation laws below.
 
+The final step [selects the typed consumer][consumers] for each
+proposition using the successful comparisons. In the generated
+[HOL4][hbatch] or [Isabelle][ibatch] module, `Paired.bool_sat`,
+`order_sat` and `option_sat` conclude target satisfaction for **every**
+row of the corresponding batch. They use the equations decoded from
+the same prover run. They require neither an expression comparison nor
+the truth of the source assertion as an extra hypothesis.
+
 The conversion checks Bool, the keys and ordering together, then
 checks up to four Maybe propositions per declaration. Lean proves
 that the six groups concatenate to the original readback. The
 [parse and link](lem-shallow.md#larger-literal-files) alone can use
-tens of GiB. The default runs one check at a time. `--jobs N` permits
-concurrent checks and can increase peak memory substantially.
+tens of GiB. In one grouped run, the largest single expression
+check used about 90 GiB of resident memory. The default runs one
+check at a time. `--jobs N` permits concurrent checks and can
+increase peak memory substantially.
+Add `--out /tmp/checked` to keep the checked modules and fields in
+a new directory. To use the concrete theorems from a downstream
+Lean file, import `HOL4Batch` with
+`LEAN_PATH=/tmp/checked/hol:/tmp/checked/source lake env lean MyFile.lean`.
+For Isabelle use `IsabelleBatch` and `/tmp/checked/isabelle` instead.
+Keep only one profile on the search path. Both use the same module
+names for their respective literal data and comparisons.
 
-### Using the equations in another model
+### Declarations and equations in the consumer's model
+
+| Native equations | HOL4 | Isabelle/HOL |
+| --- | ---: | ---: |
+| Boolean identity | 1 | 1 |
+| Option elimination, map and bind | 6 | 6 |
+| Option tag tests | 4 | 0 |
+| Ordering elimination and generated `ordering_cases` | 6 | 6 |
+| Total | **17** | **13** |
+
+Isabelle prints the tag tests using equality and negation.
+For example, the map equation on a present value compares
+`λx f. OPTION_MAP f (SOME x)` with `λx f. SOME (f x)` on HOL4.
+The input may be any Boolean function. Together with the equation
+on `NONE` these two laws determine the value of `OPTION_MAP` on
+the entire aligned option carrier.
+
+1. [`Branch.read?`][branch] checks two closed terms at one type.
+   `fields_eq` recovers both complete inputs and `resolved` gives
+   the qualified instance of every reference. The tests reject
+   a different theory and distinguish a well-typed change to a
+   projection on the right. `nativeEquations` identifies the decoded
+   list with the [option][optlaws] or [ordering][ordlaws] equations.
+2. `Branch.Specifies` expresses a characterization of the operations.
+   For each table, `specifies` proves this characterization from the
+   exhaustive constructor cases and the earlier dependency schedules.
+   It quantifies over **all** interpretations of the ground operations.
+3. [`Ground.hol4_equations_iff` and `Ground.isabelle_equations_iff`][deep]
+   pull the values back from the target model. Once the initial
+   operations agree, joint satisfaction of the equations is
+   equivalent to agreement on the entire table. The target model
+   and translation stay fixed when interpreting a consumer.
+
+**HOL4.** [`Options.declared`][odecl] and [`Order.declared`][rdecl]
+check the type operator, visible qualified constants and the result
+of substituting Boolean types into their schemes. Missing declarations
+and wrong substitutions fail. `declaredGlobals` uses these constants
+at every binder depth. The translation expands the logical
+primitives into HOL4's equality fragment and proves their meanings. With standard pointed carriers, supply agreement
+at the closed constructor instances and satisfaction of the native
+equations in the kernel model. `declared_iff` then compares the
+consumer with the source. The [model witnesses][witness] exhibit
+signatures and kernel models satisfying each table separately.
+
+**Isabelle/HOL.** [`ImportsTable.batchDomains`][slots] collects the
+binder types for all equations and propositions of a batch.
+`name_slot` identifies each ground slot by the qualified name and
+type in the readback. `Instances.ofSlots` recovers its actual
+denotation through the carrier bijections. The option and ordering
+theorems require those bijections, agreement on the constructors and
+logical primitives, and Pure validity of the equations in that
+model of the HOL judgment rules. The Boolean batch uses only a
+representation of its logical primitives. `ImportsTable.isabelle_exists`
+provides a standard model with the required slot values and equations.
+The signature uses numbered, specialized HOL slots. The theorem
+does not identify it with Isabelle's complete polymorphic theory.
+
+### Using just the operations in one expression
 
 `Subject.resolved` proves that every decoded reference, even under a
 binder, is the unique match at its qualified name and ground type.
@@ -220,12 +298,12 @@ constructor interpretations, Boolean equality and negation. The
 HOL4 equality fragment supplies the last two. There is no assumption
 about option equality, tag tests, map, bind or identity in this slice.
 
-The proof starts at the typed fields. The ML readback and the association
-of imported names with external implementations remain part of the
-replay. Native proofs of the branch equations do not automatically
-assert them in every deep model. These 54 observations use Boolean
-payloads. They do not certify every definition or all polymorphic
-instances in the four modules.
+The ML readback and the association of imported names with external
+implementations remain part of the replay. Native proofs of the
+equations do not assert them in every deep model. The three batches
+use Boolean payloads. There is no joint model construction across all
+batches, no native readback of the four polymorphic source schemas,
+and no claim about every declaration in the emitted theories.
 
 ## Checking a chain of definitions
 
@@ -586,3 +664,15 @@ conditions.
 [batchproof]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Operations/Batch.lean
 [paired]: ../../../tests/lem/emitted/Compared.lean
 [discharged]: ../../../tests/lem/emitted/Discharged.lean
+[nativebranches]: ../../../tests/lem/emitted/NativeBranches.lean
+[consumers]: ../../../tests/lem/emitted/Consumers.lean
+[hbatch]: ../../../tests/lem/emitted/HOL4Batch.lean
+[ibatch]: ../../../tests/lem/emitted/IsabelleBatch.lean
+[branch]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Defs.lean
+[optlaws]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Branches/Defs.lean
+[ordlaws]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Branches/Defs.lean
+[deep]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Thms.lean
+[odecl]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Options/Branches/HOL4.lean
+[rdecl]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Order/Branches/HOL4.lean
+[slots]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Isabelle.lean
+[witness]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Branches/Examples.lean

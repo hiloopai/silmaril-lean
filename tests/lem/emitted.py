@@ -146,9 +146,12 @@ def main():
     parser.add_argument("--kernel-bool", action="store_true", help="also certify all original Bool readbacks in Lean")
     parser.add_argument("--kernel-maybe", action="store_true", help="kernel check the full four-file comparison and all 58 obligations")
     parser.add_argument("--jobs", type=int, default=1, help="maximum concurrent Lean checks for --kernel-maybe")
+    parser.add_argument("--out", type=Path, help="retain the checked --kernel-maybe modules in a new directory")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    if args.out and (not args.kernel_maybe or args.out.exists()):
+        parser.error("--out requires --kernel-maybe and a new directory")
     if not (args.hol4 or args.isabelle):
         parser.error("choose --hol4, --isabelle or both")
     hol = args.hol4 and args.hol4.resolve()
@@ -164,7 +167,7 @@ def main():
         run("make", "bin/lem", cwd=src)
         check(src, work, hol, args.isabelle)
         emitted_structural.check(src, work, hol, args.isabelle, args.kernel_bool, replace_once,
-                                 args.kernel_maybe, args.jobs)
+                                 args.kernel_maybe, args.jobs, args.out)
 
 
 if __name__ == "__main__":

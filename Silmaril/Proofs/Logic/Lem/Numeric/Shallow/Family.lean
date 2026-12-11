@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Numeric.Adapter.Match
 public import Silmaril.Logic.Lem.Numeric.Shallow.Defs
 public import Silmaril.Logic.Lem.Resolution.Thms
 
@@ -7,6 +8,18 @@ public section
 namespace Silmaril.Logic.Lem.Numeric.Proofs
 open Core (TypeModel TyEnv Fragment Model NumExpr)
 variable {n k m l : Nat} {T : TypeModel} {F : Fragment}
+
+theorem pull_at {s : Scheme m l} {cs : List (Constraint k)}
+    {obs : Adapter.Observations m l n k} (u : Adapter.Match s cs obs)
+    (v : s.Values T) (ν : Assignment k) (ok : Satisfies cs ν) (δ : TyEnv n) :
+    letI := T
+    HEq (Scheme.Values.pull v u.types u.sizes u.admitted ν ok δ)
+      (v _ (u.admitted ν ok) (fun j => ((u.types j).erase ν).denote δ)) := by
+  let _ := T
+  have env : (fun j => ((u.types j).erase ν).denote δ) = (fun j => (u.types j).denote ν δ) :=
+    funext fun j => (u.types j).denote_erase ν δ
+  rw [env]
+  exact cast_heq _ _
 
 theorem pull (f : Family F) (M : @Model (Vector.types T) F)
     {cs : List (Constraint l)} (τ : Fin f.arity → Ty m l) (σ : Fin f.lengths → NumExpr l)

@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Logic.Lem.CrossTarget.Private.Thms
 import all Silmaril.Logic.Lem.Shallow.Standard
+import all Init.Data.List.SplitOn.Basic
 meta import Silmaril.Logic.Lem.CrossTarget.Private.Thms
 import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
 meta import Silmaril.Logic.Lem.CrossTarget.Examples.Defs
@@ -27,22 +28,28 @@ example : (Spine.checkStrict (.standard h) (.standard i)).isOk := by lem_rfl
 private def injection := "val ocaml_inject : forall 'a. nat * natural -> mword 'a
 declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`"
 
-private def word := "open import Num
+private def source := lem_files% [
+"num.lem" => "type natural type integer val integerFromNatural : natural -> integer",
+"machine_word.lem" => "open import Num
 type mword 'a
 type ty8
 class (Size 'a) val size : nat end
-" ++ injection ++ "
+val ocaml_inject : forall 'a. nat * natural -> mword 'a
+declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`
 val proverWordFromInteger : forall 'a. integer -> mword 'a
 val wordFromInteger : forall 'a. Size 'a => integer -> mword 'a
 let inline {isabelle;hol;coq} wordFromInteger i = proverWordFromInteger i
 val wordFromNatural : forall 'a. Size 'a => natural -> mword 'a
 declare hol target_rep function wordFromNatural = `words$n2w`
 let inline {isabelle} wordFromNatural n = wordFromInteger (integerFromNatural n)
-let {ocaml} wordFromNatural n = ocaml_inject (size, n)"
+let {ocaml} wordFromNatural n = ocaml_inject (size, n)"]
+private def wh := lem_standard% source .hol
+private def wi := lem_standard% source .isabelle
 
-private def files (text : String) : Sources :=
-  [("num.lem", "type natural type integer val integerFromNatural : natural -> integer"),
-   ("machine_word.lem", text)]
+private theorem wordAccepted : (Spine.checkStrict (.standard wh) (.standard wi)).isOk := by lem_rfl
+example : (compare wh wi true).isOk = false := by lem_rfl
+example : wh.development.world.vacant ["Machine_word", "ocaml_inject"] := by lem_rfl
+example : wi.development.world.vacant ["Machine_word", "ocaml_inject"] := by lem_rfl
 
 private def inspect (ss : Sources) (name : Key) : Option (Bool × Bool × Bool) := do
   let .ok h := Standard.linkSources .hol ss | none
@@ -50,15 +57,19 @@ private def inspect (ss : Sources) (name : Key) : Option (Bool × Bool × Bool) 
   let strict := Spine.checkStrict (.standard h) (.standard i)
   return ((compare h i true).isOk, strict.isOk, h.development.world.vacant name && i.development.world.vacant name)
 
-private def machine (s : String) := inspect (files s) ["Machine_word", "ocaml_inject"]
+private def machine (edit : String → String) :=
+  let ss := source.val.map fun f => (f.filename, if f.filename == "machine_word.lem" then edit f.source else f.source)
+  inspect ss ["Machine_word", "ocaml_inject"]
 
-#guard machine word == some (false, true, true)
-#guard machine (word.replace "(size, n)" "(true, n)") == some (false, false, true)
-#guard machine (word.replace "ocaml_inject (size, n)" "wordFromNatural n") == some (false, false, true)
-#guard machine (word.replace "declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`" "") ==
+#guard machine id == some (false, true, true)
+#guard machine (fun word => word.replace "(size, n)" "(true, n)") == some (false, false, true)
+#guard machine (fun word => word.replace "ocaml_inject (size, n)" "wordFromNatural n") == some (false, false, true)
+#guard machine (fun word => word.replace "declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`" "") ==
   some (false, false, true)
-#guard machine (word.replace injection "" ++ "\n" ++ injection) == some (false, false, true)
-#guard machine (word ++ "\nval leak : nat * natural -> mword ty8 let leak x = ocaml_inject x") == none
+#guard machine (fun word => word.replace "Lem.machine_word_inject" "Lem..machine_word_inject") ==
+  some (false, false, true)
+#guard machine (fun word => word.replace injection "" ++ "\n" ++ injection) == some (false, false, true)
+#guard machine (fun word => word ++ "\nval leak : nat * natural -> mword ty8 let leak x = ocaml_inject x") == none
 
 private def classes (early late : String) : Sources :=
   [("tag.lem", "class (Tag 'a) val tag : 'a -> bool end
@@ -83,8 +94,10 @@ private def factory := "instance (Req bool) let req x = x end"
       !(Spine.checkFinal (.standard d.hol) (.standard d.isa) ["Client", "answer"]).isOk
 
 run_elab do
-  for name in [``Spine.checkStrict, ``Spine.Strict.excluded, ``Private.Body.atSource, ``Private.Body.preceded,
-      ``Private.Body.foreignPreceded, ``view_fresh, ``view_hidden, ``Spine.Replay.denotes] do
+  for name in [``wordAccepted, ``Spine.checkStrict, ``Spine.Strict.excluded, ``Private.Body.atSource,
+      ``Private.Body.preceded, ``Private.Body.foreignPreceded, ``view_fresh, ``view_hidden, ``Spine.Replay.denotes,
+      ``Private.Pair.factories, ``Factories.Table.derivable_iff, ``Factories.Table.exists_selected_iff,
+      ``Factories.Table.selected_iff] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

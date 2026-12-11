@@ -6,15 +6,13 @@ meta import Silmaril.Logic.Lem.Standard.Defs
 /-! # Reordering a checked batch and observing incompatible instance priorities -/
 
 namespace Silmaril.Logic.Lem.Elaboration.Scheduling
-open Indreln.Source.Adapter (Layouts)
 
 -- Resubmitting the checked order reproduces the complete development.
 example {t xs} {d : Σ p : Standard.Prepared t, DevelopmentWith p.rules p.types xs}
-    (ok : Standard.linkFiles t xs = .ok d)
-    (same : Layouts.prepare t d.2.order = Layouts.prepare t xs) :
+    (ok : Standard.linkFiles t xs = .ok d) :
     Standard.linkFiles t d.2.order = .ok ⟨d.1, Build.reindex d.2.perm.symm d.2⟩ := by
   have s := Standard.linkFiles_schedule ok
-  rw [Standard.linkFiles_eq_of_schedule (.of_ordered s.ordered) s same, ok]
+  rw [Standard.linkFiles_eq_of_schedule (.of_ordered s.ordered) s, ok]
   rfl
 
 -- Executable regressions on parsed source. Measure the same qualified

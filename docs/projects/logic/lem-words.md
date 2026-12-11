@@ -555,7 +555,7 @@ selected in each parsed source. It prints one row per key.
 | Word, both | 211 assertions and 4 quantified lemmas | Equal typed matrices after checked symbol renaming and beta reduction |
 | Word, both | `bitSeqFromBoolList_nothing` | Equal matrices after also expanding Isabelle's certified `List.null` alternative |
 | Machine_word, both | 48 assertions including `size_itself_test` | Equal typed matrices after renaming and beta reduction |
-| Machine_word, both | `extract_concat_test`, `update_test` | Unrestricted symbol comparison declines both |
+| Machine_word, both | `extract_concat_test`, `update_test` | Equal closed matrices and operands. Unrestricted method comparison declines both |
 | Machine_word, Isabelle only | `size_test` | No HOL4 obligation |
 
 [Selected.check](../../../Silmaril/Logic/Lem/Library/Word/Agreement/Selected/Thms.lean)
@@ -612,6 +612,62 @@ use fitting widths. An unrestricted method comparison must also
 cover nonfitting widths, where the targets can disagree. No common
 method is assumed for an arbitrary HOL4 out-of-range coordinate or
 for Isabelle's placeholder `wordToHex`.
+
+#### Truth of the closed assertions
+
+The same replay also runs
+[`Observations.verify`](../../../Silmaril/Logic/Lem/Library/Word/Observations/Thms.lean)
+on each of the two independent developments. The counts are 261 under
+HOL4 and 262 under Isabelle. A schema in place of a closed assertion,
+a false result or missing Word setup fails the check. The runner compares
+the counts, order and keys with both parsed selections. Each output
+row distinguishes a true assertion from a compared quantified lemma.
+
+* On success, `atSource` proves that every selected assertion at an
+  original Word or Machine_word source occurrence has a true matrix
+  in the final world. It uses the parsed declaration, its target
+  selector and the successful check. It requires no name uniqueness.
+  `hol4` and `isabelle` prove empty-premise entailment of each named
+  selected assertion in its linked institution.
+* [`compute`](../../../Silmaril/Logic/Lem/Library/Word/Observations/Read.lean)
+  preserves the value of the actual typed term. Each cached reading
+  names a full symbol and type substitution. Structural comparisons
+  use decidable equality, including the proved carrier equivalence
+  for raw sequences. Dictionary and dispatcher replacements require
+  comparison of unfolded typed bodies. The digit helper uses the
+  proved fixed-point equation at every iteration, starting from the
+  installed solution. Lookup misses keep their original interpretation.
+  Execution requires computational readings for all mathematical
+  operations that would otherwise be forced.
+* [`instance?`](../../../Silmaril/Logic/Lem/Library/Word/Observations/Machine.lean)
+  uses the nominal length theorem for the selected configuration.
+  It specializes the actual backend at each argument and result width.
+  The replay evaluates no mathematical cardinality, classical equality
+  or arbitrary choice.
+* `matched` recovers pointwise agreement from the two closed truth
+  checks. `field?` separately checks the equality operator and both
+  operands after beta reduction. In `extract_concat_test` they are
+  both 1234. In `update_test` they are both 1106. The check in each
+  selection also rejects a value one higher. `Field.run` derives
+  truth from this certificate alone.
+
+HOL4 prints the high endpoint first in `word_extract` and
+`bit_field_insert`. Isabelle prints `slice` with only the low
+endpoint and the result type, and `Lem.word_update` in source
+order. `Field.extract` and `Field.update` identify the observed
+left operands with the respective backend expressions for **every**
+coordinate choice. `reassemble_eq` proves the identity for every
+16-bit input using widths 5, 7, 4, 11 and 16. `update_eq` uses
+interval 1 through 8 and the 8-bit replacement 41. These facts
+use the bounds above and leave the nonfitting counterexamples intact.
+
+This gives all 266 shared claims a comparison. The closed truth
+checker excludes the five quantified lemmas. The [compiled sequence
+proofs](#certified-sequence-definitions) establish their laws with
+the specified imports. The native runs prove their original printed
+propositions. The compiled eleven-file check is evidence of success
+of a Lean function whose soundness the kernel checks. It does not
+add a literal eleven-file kernel proof or import native proof objects.
 
 ### Unchanged Machine_word and all its imports
 

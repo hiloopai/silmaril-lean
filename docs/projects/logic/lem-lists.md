@@ -26,11 +26,36 @@ do not prove that a source definition agrees with a backend constant.
 Retain these jobs as foreign obligations. A named import of a theory does
 not establish its contents.
 
+## Recognizing the linked map and concatenation
+
+[Lists.Mapping](../../../Silmaril/Logic/Lem/Library/Lists/Mapping/Thms.lean)
+checks the saved definitions at a particular world. `map?` certifies
+[List.map, count_map and map_tr](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L261-L289).
+It checks the actual constructor and both reversing functions. `concat?`
+takes the checked append symbol and verifies the right fold and
+[its application](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L360-L365).
+No imported printer establishes any of these values.
+
+The initial list counter is supplied by an ordinary term. Its test
+and next value are recovered as typed expressions under the inner
+binders. The checker reinserts them into the cons arm of the existing
+structural compiler and compares the whole saved expansion. Both
+possible tails compute the ordered map, so the result holds for all
+counters, independent of the dictionary implementations. The proof
+does not establish that the test implements any particular cutoff.
+
+Every certificate contains typed lookup and equality to the indicated
+Lean function at every type assignment. `Certified.after` transports
+both facts through a checked extension. A caller must also resolve the
+actual names in its lexical scope. Missing expansions or incomparable
+symbols can prevent recognition. The [tests](../../../Silmaril/Logic/Lem/Library/Lists/Mapping/Tests.lean)
+exercise both selections and well-typed edits of the dependencies.
+
 ## Reproduction
 
 ```sh
 root=Silmaril.Logic.Lem.Library.Lists
-make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests +$root.Sorting.Check.Tests +$root.Sorting.Literal.Thms"
+make check CHECK_TARGETS="+$root.Thms +$root.Tests +$root.Mapping.Tests +$root.Fold.Tests +$root.Fold.Literal.Thms +$root.Inline.Literal.Thms +$root.Inline.Null.Thms +$root.Inline.Check.Tests +$root.Inline.Check.Null.Tests +$root.Extra.Tests +$root.Extra.Literal.Thms +$root.Extra.Printers.Thms +$root.Index.Thms +$root.Unfoldr.Tests +$root.Sorting.Tests +$root.Sorting.Check.Tests +$root.Sorting.Literal.Thms"
 ```
 
 The [tests][tests] link recursive library excerpts and a client with both

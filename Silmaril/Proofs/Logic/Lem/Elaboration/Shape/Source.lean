@@ -100,13 +100,15 @@ theorem expression_tuple {es : List Surface.Expr} (amb : ¬ TupleShape.clear k) 
     exact .tuple ks hn hs
 
 theorem local_key {p : Surface.Path} {i : Fin ls.length}
-    (shadow : ls.finIdxOf? p.root.val = some i) (amb : ¬ TupleShape.clear k) :
+    (shadow : ls.finIdxOf? p.root.val = some i) (amb : ¬ TupleShape.clear k)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
     Grouping w ns ps ls Γ δ (.ident p) k ↔
       p.rest = [] ∧ ∃ x, δ i = some x ∧ k = x.val := by
   constructor
   · intro h
     cases h with
     | clear hc => exact (amb hc).elim
+    | valuePath split _ => exact (last _ split).elim
     | localKey hl hp hx =>
       cases Option.some.inj (hl.symm.trans shadow)
       exact ⟨hp, _, hx, rfl⟩
@@ -115,7 +117,8 @@ theorem local_key {p : Surface.Path} {i : Fin ls.length}
     exact .localKey shadow hp hx
 
 theorem global_key {p : Surface.Path}
-    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k) :
+    (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear k)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p)) :
     Grouping w ns ps ls Γ δ (.ident p) k ↔
       ∃ key entry x σ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
         Shape.sourceScheme w ns key entry.1 = some x ∧ (∀ i, TupleShape.Valid (σ i)) ∧ k = x.val.subst σ := by
@@ -123,6 +126,7 @@ theorem global_key {p : Surface.Path}
   · intro h
     cases h with
     | clear hc => exact (amb hc).elim
+    | valuePath split _ => exact (last _ split).elim
     | localKey hl _ _ => simp [free] at hl
     | globalKey σ _ hk he hx ha => exact ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
   · rintro ⟨_, _, _, σ, hk, he, hx, ha, rfl⟩
@@ -130,6 +134,7 @@ theorem global_key {p : Surface.Path}
 
 theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     (free : ls.finIdxOf? p.root.val = none) (amb : ¬ TupleShape.clear a)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident p))
     (h : Of w ns ps ls Γ δ (.ident p) x) :
     ∃ key entry f τ, ns.Resolves (components p) key ∧ w.lookup key = some entry ∧
       sourceScheme w ns key entry.1 = some f ∧ (∀ i, TupleShape.Valid (τ i)) ∧
@@ -138,7 +143,7 @@ theorem global_instance {p : Surface.Path} {a} {x : TupleShape.Key a}
     intro hc
     have eq : a = x.val := x.property.2.symm.trans (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2
     exact amb (eq.symm ▸ hc)
-  obtain ⟨key, entry, f, τ, hk, he, hf, ha, eq⟩ := (global_key free unknown).mp h
+  obtain ⟨key, entry, f, τ, hk, he, hf, ha, eq⟩ := (global_key free unknown last).mp h
   refine ⟨key, entry, f, τ, hk, he, hf, ha, eq, ?_⟩
   calc
     a = TupleShape.lower x.val := x.property.2.symm

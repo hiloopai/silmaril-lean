@@ -21,11 +21,26 @@ theorem Selection.excludesGlobal {p} (h : Selection ns ls (.ident p)) :
       (∀ k, ¬ns.Resolves (components p) k) ∧ ctorKey ns p = none) :=
   Proofs.unqualified h
 
+theorem Projects.resolved {p k} (free : ls.finIdxOf? p.root.val = none)
+    (path : ns.Resolves (components p) k) : Projects.Terminal ns ls (.ident p) := by
+  intro _ split
+  cases split with
+  | value h => exact ((Selection.path h).excludesGlobal.2 free).1 _ path
+
 /-- Any two complete decompositions end at the same operand and field. -/
 theorem Projects.unique_terminal {ns ls e x y}
     (l : Relation.ReflTransGen (Projects ns ls) e x) (lx : Projects.Terminal ns ls x)
     (r : Relation.ReflTransGen (Projects ns ls) e y) (ry : Projects.Terminal ns ls y) : x = y :=
   Proofs.unique_terminal l lx r ry
+
+/-- At the same terminal operand and label used by field evaluation,
+an ambiguous key comes exactly from the original grouped selector. -/
+theorem Projects.grouping_iff {src p} {δ : Shape.Locals Γ} {k : Ty ps.length}
+    (splits : Relation.ReflTransGen (Projects ns ls) e (.field src p))
+    (last : Projects.Terminal ns ls (.field src p)) (amb : ¬TupleShape.clear k) :
+    Shape.Grouping v ns ps ls Γ δ e k ↔
+      ∃ u, Shape.Grouping v ns ps ls Γ δ src.val u ∧ Pattern.Linker.Keys.Selects ns p u k :=
+  Proofs.projection_iff splits last amb
 
 theorem Prepared.governsRecords (P : Prepared) (target : Surface.Target) :
     GovernsRecords P (P.rules target) :=

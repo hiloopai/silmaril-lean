@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Defs
 public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
+import Silmaril.Logic.Lem.Datatype.Adapter.Observation.Thms
 import Silmaril.Logic.Lem.Resolution.Thms
 
 /-! # Grouping of original pattern results -/
@@ -24,7 +25,7 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
     (Shape.sourceScheme_inferred kept ns s g).mpr rfl
   have lookup := f.lookup found
   change v.lookup name = some ⟨s, f.hom s c⟩ at lookup
-  rw [Shape.Grouping.global_iff free amb]
+  rw [Shape.Grouping.global_iff free amb (Datatype.Adapter.Projects.resolved free path)]
   constructor
   · rintro ⟨id, entry, x, σ, hp, he, hx, valid, eq⟩
     cases path.unique hp
@@ -33,6 +34,17 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
     exact ⟨σ, valid, eq⟩
   · rintro ⟨τ, valid, eq⟩
     exact ⟨name, _, g, τ, path, lookup, key, valid, eq⟩
+
+theorem record_iff {base fs} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.record base fs) k ↔
+      ∃ ks, Shape.Supplied w ns ps ls Γ δ base fs k ks := by
+  constructor
+  · intro h
+    cases h with
+    | clear c => exact (amb c).elim
+    | record keys src sel vals => exact ⟨keys, src, fun i => ⟨sel i, vals i⟩⟩
+  · rintro ⟨ks, before, fields⟩
+    exact .record ks before (fun i => (fields i).1) (fun i => (fields i).2)
 
 theorem match_iff (amb : ¬ TupleShape.clear k) :
     Shape.Grouping w ns ps ls Γ δ (.cases (some src) rows) k ↔ ∃ a ss,
@@ -79,7 +91,8 @@ theorem local_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ it
     (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
     (i : Fin rows.length) {path : Surface.Path} {j : Fin ls.length} {x : TupleShape.Key (Γ j)}
     (blank : Shape.armNames w ns ls (rows.get i).1 = []) (body : (rows.get i).2.val = .ident path)
-    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x) : k = x.val := by
+    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident path)) : k = x.val := by
   have hx := hs.2.2 i
   dsimp only at hx
   rw [blank] at hx
@@ -88,7 +101,7 @@ theorem local_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ it
       v = ⟨ls, Γ, δ⟩ := by cases h; rfl
   have hb := hr i
   rw [empty hx, body] at hb
-  obtain ⟨_, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb).mp hb
+  obtain ⟨_, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb last).mp hb
   exact he.trans (congrArg Subtype.val (Option.some.inj (hy.symm.trans known)))
 
 private def Slot (w : World) (ns : Namespace) (ps : List String)
@@ -127,12 +140,13 @@ theorem shadow_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ i
     (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
     (i : Fin rows.length) {path : Surface.Path} (body : (rows.get i).2.val = .ident path)
     (mem : path.root.val ∈ Shape.armNames w ns ls (rows.get i).1)
-    (old : ¬ Shape.Fresh ns ls path.root.val) :
+    (old : ¬ Shape.Fresh ns ls path.root.val)
+    (last : Datatype.Adapter.Projects.Terminal ns (ss i).names (.ident path)) :
     path.rest = [] ∧ Projects w ns ps (rows.get i).1 (some item) path.root.val k := by
   obtain ⟨j, x, idx, known, origin⟩ := projected_slot (hs.2.2 i) (.inl ⟨mem, old⟩)
   have hb := hr i
   rw [body] at hb
-  obtain ⟨bare, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb).mp hb
+  obtain ⟨bare, y, hy, he⟩ := (Shape.Grouping.local_iff idx amb last).mp hb
   rw [he, Option.some.inj (hy.symm.trans known)]
   exact ⟨bare, origin⟩
 

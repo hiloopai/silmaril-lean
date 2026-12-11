@@ -2,6 +2,7 @@
 """Check complete pinned roots and a separate pattern slice using Standard.mathematical."""
 
 import argparse
+import json
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
@@ -32,10 +33,45 @@ def patterns(work, src):
     return dest
 
 
+def kernel(work, src, run):
+    """Reparse selected declarations with both Boolean printer directives."""
+    spans = {
+        "bool": [(15, 19), (21, 21), (23, 23), (35, 39), (41, 41), (43, 43),
+                 (58, 62), (64, 64), (66, 66), (105, 110), (112, 113)],
+        "basic_classes": [(86, 86), (166, 166), (173, 174), (263, 265), (267, 269)],
+        "num": [(33, 35), (233, 233), (239, 241)],
+        "set": [(113, 113), (119, 120), (124, 124), (127, 127), (316, 316), (318, 319),
+                (326, 326), (393, 394), (397, 398), (405, 406), (415, 418), (425, 426),
+                (476, 476), (478, 479), (487, 487), (493, 493), (497, 498), (506, 506)],
+        "set_extra": [(20, 21), (23, 24), (33, 33), (68, 76)],
+    }
+    imports = {"set": "Bool Basic_classes Num", "set_extra": "Basic_classes Num Set"}
+    inputs = []
+    for name, ranges in spans.items():
+        path = name + ".lem"
+        lines = (src / "library" / path).read_bytes().decode().splitlines()
+        rows = [f"open import {imports[name]}"] if name in imports else []
+        rows.extend(line for a, b in ranges for line in lines[a - 1:b])
+        text = json.dumps("\n".join(rows), ensure_ascii=False)
+        inputs.append(f'"{path}" => {text}')
+    file = work / "CollectionInput.lean"
+    file.write_text("""module
+public import Silmaril.Logic.Lem.Shallow.Standard
+import all Silmaril.Logic.Lem.Shallow.Standard
+namespace Silmaril.Logic.Lem.Tests.Collections
+open scoped Shallow
+set_option maxRecDepth 60000
+@[expose] public def files := lem_files% [
+""" + ",\n".join(inputs) + "]\nend Silmaril.Logic.Lem.Tests.Collections\n", encoding="utf-8")
+    run(*LEAN, "-R", work, "-o", file.with_suffix(".olean"), file)
+    run(*LEAN, HERE / "library/collections/Certificates.lean")
+    print("Kernel checked 15 HOL4 and 12 Isabelle collection claims with reduced imports.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", nargs="?", help="local upstream Git repository")
-    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns"), nargs="+",
+    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "kernel"), nargs="+",
                         default=["Relation", "Set_extra_isa", "Set_extra_arb", "Map_extra",
                                  "Map", "Set", "Set_helpers", "patterns"])
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent root links")
@@ -52,8 +88,14 @@ def main():
             subprocess.run(args, cwd=ROOT, env=env, check=True)
 
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Library.Collections.Client.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Thms",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Equations.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
+        if "kernel" in args.check:
+            run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")
+            kernel(work, src, run)
+            args.check = [name for name in args.check if name != "kernel"]
+            if not args.check:
+                return
         for name in ("tests/lem/library/numbers/Logical", "tests/lem/standard/Logical"):
             output = work / f"{name}.olean"
             output.parent.mkdir(parents=True, exist_ok=True)

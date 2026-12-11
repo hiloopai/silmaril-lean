@@ -4,9 +4,8 @@ import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
-import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.HOL4
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Branches.Examples
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Tests
-import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Options.HOL4
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Tests
@@ -91,6 +90,12 @@ run_elab do
       ``ClaimTable.observed, ``ClaimTable.holds_of_batch, ``Instances.representation, ``ClaimTable.result?, ``ClaimTable.ordered, ``ClaimTable.hol4_iff, ``ClaimTable.isabelle_iff,
       ``ClaimTable.canonical_hol4_iff, ``ClaimTable.hol4_ordered_iff, ``ClaimTable.isabelle_ordered_iff,
       ``Equation.slice_iff, ``Equation.check_slice, ``ClaimTable.hol4_slice_iff, ``ClaimTable.isabelle_slice_iff,
+      ``Branch.fields_eq, ``Branch.resolved, ``ImportsTable.name_slot, ``ImportsTable.consistent, ``Instances.ofSlots_ok,
+      ``Instances.ofSlots_eq, ``ImportsTable.isabelle_exists,
+      ``Ground.hol4_equations_iff, ``Ground.isabelle_equations_iff, ``Ground.realize, ``ClaimTable.Observation.domains,
+      ``ClaimTable.hol4_branches_iff, ``ClaimTable.isabelle_branches_iff,
+      ``Options.exists_model, ``Options.available, ``Options.consistent, ``Options.specifies, ``Options.declared_iff,
+      ``Order.exists_model, ``Order.available, ``Order.consistent, ``Order.specifies, ``Order.declared_iff,
       ``Options.hol4_iff, ``Order.hol4_iff, ``Options.reader?, ``Options.eq_iff, ``Options.steps, ``Options.covers, ``Order.reader?, ``Order.steps, ``Order.covers,
       ``Boolean.result?, ``Boolean.hol4_iff, ``Boolean.isabelle_iff] do
     for ax in ← Lean.collectAxioms decl do

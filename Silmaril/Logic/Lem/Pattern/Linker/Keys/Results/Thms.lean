@@ -24,6 +24,13 @@ theorem imported_iff {v : World} (f : Extension w v) {name : Key} {p : Surface.P
       ∃ τ : Fin s.arity → Ty ps.length, (∀ i, TupleShape.Valid (τ i)) ∧ k = g.val.subst τ :=
   Proofs.imported_iff f found stored free path amb
 
+/-- A grouped record uses one record type for its update base and
+every supplied selector and value, irrespective of source order. -/
+theorem record_iff {base fs} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.record base fs) k ↔
+      ∃ ks, Shape.Supplied w ns ps ls Γ δ base fs k ks :=
+  Proofs.record_iff amb
+
 /-- All rows produce one source type. Each sees only its own projections
 and the outer locals. This applies even to a shadowed or unreachable arm. -/
 theorem match_iff (amb : ¬ TupleShape.clear k) :
@@ -56,8 +63,9 @@ theorem local_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ it
     (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
     (i : Fin rows.length) {path : Surface.Path} {j : Fin ls.length} {x : TupleShape.Key (Γ j)}
     (blank : Shape.armNames w ns ls (rows.get i).1 = []) (body : (rows.get i).2.val = .ident path)
-    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x) : k = x.val :=
-  Proofs.local_result hs hr amb i blank body idx known
+    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x)
+    (last : Datatype.Adapter.Projects.Terminal ns ls (.ident path)) : k = x.val :=
+  Proofs.local_result hs hr amb i blank body idx known last
 
 /-- In any row, a result shadowing a local, imported value or module
 comes from that row's pattern. A qualified spelling cannot borrow an
@@ -66,9 +74,10 @@ theorem shadow_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ i
     (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
     (i : Fin rows.length) {path : Surface.Path} (body : (rows.get i).2.val = .ident path)
     (mem : path.root.val ∈ Shape.armNames w ns ls (rows.get i).1)
-    (old : ¬ Shape.Fresh ns ls path.root.val) :
+    (old : ¬ Shape.Fresh ns ls path.root.val)
+    (last : Datatype.Adapter.Projects.Terminal ns (ss i).names (.ident path)) :
     path.rest = [] ∧ Projects w ns ps (rows.get i).1 (some item) path.root.val k :=
-  Proofs.shadow_result hs hr amb i body mem old
+  Proofs.shadow_result hs hr amb i body mem old last
 
 /-- Delegated local lets require independent grouping at ambiguous
 carriers. So do delegated lambdas with an ambiguous final result. -/

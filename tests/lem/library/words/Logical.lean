@@ -6,7 +6,8 @@ public import Silmaril.Logic.Lem.Library.Word.Configuration.Thms
 
 No external implementation is provided. The linker can install the
 polymorphic word operations without evaluating finite cardinalities.
-Never run claims or force values with this supply.
+To run closed word claims, first specialize each width with a proof
+from the selected interpretation, as in `Word.Observations`.
 -/
 
 namespace Silmaril.Logic.Lem.Tests.Words

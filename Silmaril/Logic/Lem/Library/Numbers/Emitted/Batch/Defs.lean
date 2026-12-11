@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reals.Thms
 public import Mathlib.Data.List.Forall2
 
-/-! # Compare the ordered nonword numerical claims in a linked batch
+/-! # Compare the ordered numerical claims in a linked batch
 
 The schedule comes from the checked source assertions. A HOL4
 projection claim needs a second read of the function of its free
@@ -15,14 +15,18 @@ namespace Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch
 open Elaboration (Key)
 open Standard.VerifiedTargets.Emitted (Fields)
 
-def selected : Key → Bool
-  | [owner,name] => (owner == "Num" || owner == "Num_extra") &&
-      !name.contains "int32" && !name.contains "int64"
+/-- Both numerical modules, with no exclusions by label. -/
+def numerical : Key → Bool
+  | [owner,_] => owner == "Num" || owner == "Num_extra"
   | _ => false
+
+/-- The original nonword selection for the two smaller exports. -/
+def selected (key : Key) : Bool :=
+  numerical key && !((key.getLastD "").contains "int32" || (key.getLastD "").contains "int64")
 
 variable {t ss} (d : Standard.Linked t ss)
 
-def keys : List Key := (d.development.claims.map (·.key)).filter selected
+def keys (which : Key → Bool := selected) : List Key := (d.development.claims.map (·.key)).filter which
 
 inductive Request where
   | claim (key : Key)
@@ -37,7 +41,7 @@ def projection? (k : Key) : Option {c : Claim // c.key = k} :=
 def requests (t : Surface.Target) (k : Key) : List Request :=
   .claim k :: if t == .hol then ((projection? k).map (fun p => Request.raw p.val)).toList else []
 
-def expected : List Request := (keys d).flatMap (requests t)
+def expected (which : Key → Bool := selected) : List Request := (keys d which).flatMap (requests t)
 
 inductive Kind where
   | equality | order | real | projected | raw
@@ -83,10 +87,10 @@ def compareRows (b : Reals.Inputs d) : (rs : List Request) → (xs : List Fields
 
 /-- Reject duplicate source keys and require every closed or open
 read exactly where the actual claims prescribe it. -/
-def check (b : Reals.Inputs d) (xs : List Fields) :
-    Except String {_kinds : List Kind // (keys d).Nodup ∧ List.Forall₂ (Compared d) (expected d) xs} :=
-  if h : (keys d).Nodup then
-    (compareRows d b (expected d) xs).map (fun v => ⟨v.val,h,v.property⟩)
+def check (b : Reals.Inputs d) (xs : List Fields) (which : Key → Bool := selected) :
+    Except String {_kinds : List Kind // (keys d which).Nodup ∧ List.Forall₂ (Compared d) (expected d which) xs} :=
+  if h : (keys d which).Nodup then
+    (compareRows d b (expected d which) xs).map (fun v => ⟨v.val,h,v.property⟩)
   else .error "ambiguous numerical claim"
 
 /-- The independent native observations have three different typed
