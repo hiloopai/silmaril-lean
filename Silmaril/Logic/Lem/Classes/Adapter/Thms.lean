@@ -389,6 +389,15 @@ theorem Converted.denotes {base} {hd : w.types = Library.Scalar.types base} {lib
         u.eval (w.runtimeAt hd) δ ρ = (Dictionary.get δ v conversion : Nat → Val δ a) k :=
   Proofs.converted h enabled
 
+/-- An instance of the plain type fixes every implicit argument of
+an unsigned mixed binding, including parameters used in dictionaries.
+This does not assert principality for the proposed source scheme. -/
+theorem Destination.unsigned_unique_args {s info node x rhs ps q k p n}
+    (h : Destination w s info node rhs (ps, q) k p (.definition k q))
+    (src : binding node = some (x, rhs)) (unsigned : info.spec s (primary s x) = none)
+    {σ τ : Fin q.plain.arity → Ty n} (eq : q.plain.body.subst σ = q.plain.body.subst τ) : σ = τ :=
+  Proofs.uniqueUnsigned h src unsigned eq
+
 theorem Mixed.realizes {s d info p v note cs z} (h : Mixed w s d info p v note cs)
     (hc : ∀ c ∈ cs, Elaboration.DeclPremise.Lowered (w := w) c)
     (enabled : w.rules.isSome) (ext : Elaboration.Extension v z) :
