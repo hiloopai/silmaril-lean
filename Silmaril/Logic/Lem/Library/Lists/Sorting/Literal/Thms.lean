@@ -83,6 +83,12 @@ theorem obligation_iff : (obligation isa).Holds ↔
 singleton [false] produces two incomparable elements. -/
 theorem refuted : ¬ (obligation isa).Holds := Proofs.refuted isa
 
+/-- Later files preserve the same countermodel at the original declaration. -/
+theorem refuted_after {w : World} (e : Extension (linked isa).development.world w) :
+    ¬ ((obligation isa).claim.map e).sentence.holds (Development.runtime w) :=
+  fun h => refuted isa ((Development.obligation_origin (obligation isa).claim).mpr
+    ((Development.obligation_origin ((obligation isa).claim.map e)).mp h))
+
 open Development in
 theorem hol4_invalid (V : HOL4.FromLem.Family.Supply) :
     ¬ ((hol4 V).I.obj (adapted (linked isa).development)).Entails ∅

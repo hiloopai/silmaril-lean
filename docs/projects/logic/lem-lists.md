@@ -352,6 +352,7 @@ wrappers. See the [pinned Sorting source][sorigin].
   Boolean values.
 - `obligation_iff` recovers the actual quantified statement at
   `Sorting.insertBy_1`. `refuted` uses the empty relation on Bool.
+  `refuted_after` retains the counterexample in later files.
   `hol4_invalid` and `isabelle_invalid` transfer this countermodel by
   model expansiveness, for any HOL4 name supply. Their rooms restrict
   models by the pinned development contract. These translations interpret
