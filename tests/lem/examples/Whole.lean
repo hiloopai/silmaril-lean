@@ -172,12 +172,13 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   let job := Json.obj s
   return (job.getObjValAs? String "kind").toOption == some "claim" &&
     (job.getObjValAs? Nat "decl").toOption == some 1 &&
-    (row.getObjValAs? Bool "allMatched").toOption == some true
+    (row.getObjValAs? Bool "allMatched").toOption == some true &&
+    (row.getObjValAs? Bool "certificate").toOption == some true
 
 #guard Id.run do
   let row := Tests.ExampleReadings.audit .isabelle [("client.lem", "let bad = missing")] []
   return (row.getObjValAs? String "phase").toOption == some "link" &&
-    (row.getObjVal? "root").toOption.isNone
+    (row.getObjVal? "root").toOption.isNone && (row.getObjVal? "certificate").toOption.isNone
 
 -- Reading a reserved type gives no callable implementation to a later file.
 #guard Id.run do
@@ -186,9 +187,37 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   let use := Tests.ExampleReadings.audit .isabelle
     [("client.lem", "open import MachineDefTypes let bad = hole"), sig] []
   let some [job] := (decl.getObjValAs? (List Json) "root").toOption | return false
-  return (job.getObjValAs? Bool "matched").toOption == some true &&
+  return (decl.getObjValAs? Bool "certificate").toOption == some true &&
+    (job.getObjValAs? Bool "matched").toOption == some true &&
     (job.getObjValAs? Nat "operands").toOption == some 0 &&
     (use.getObjValAs? String "phase").toOption == some "link"
+
+-- A partial match can occur in a definition or in an installation.
+-- Both paths below belong to their respective closures. Only the
+-- first has permission for a class-managed import.
+#guard [.hol, .isabelle].all fun target => Id.run do
+  let imported := "class (Tag 'a) val tag : 'a -> bool end
+    val run : forall 'a. Tag 'a => list 'a -> bool
+    let run xs = match xs with x::_ -> tag x end
+    let pick b = match b with true -> true end"
+  let read := fun file => Tests.ExampleReadings.audit target
+    [("client.lem", "open import MachineDefUtils let ok = pick true"), (file, imported)] []
+  let allowed := read "examples/ppcmem-model/machineDefUtils.lem"
+  let other := read "other/machineDefUtils.lem"
+  let some jobs := (other.getObjValAs? (List (List Json)) "imports").toOption | return false
+  return (allowed.getObjValAs? Bool "certificate").toOption == some true &&
+    (other.getObjValAs? Bool "certificate").toOption == some false &&
+    jobs.map List.getLast? == [some (.bool true), some (.bool true), some (.bool false), some (.bool true)]
+
+-- Cmm's parameter grant stays with the root. A successful local
+-- reading alone cannot give a certificate for the history.
+#guard Id.run do
+  let row := Tests.ExampleReadings.audit .hol
+    [("examples/cpp/cmm.lem", "open import Earlier let ok = true"),
+     ("earlier.lem", "let get (x::_) = x")] []
+  let some [job] := (row.getObjValAs? (List Json) "root").toOption | return false
+  return (job.getObjValAs? Bool "matched").toOption == some true &&
+    (row.getObjValAs? Bool "certificate").toOption == some false
 
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
 -- Standalone callers may omit the control using OCaml Light binder proposals.

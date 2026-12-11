@@ -22,7 +22,7 @@ SCHEMES = {INSTRUCTION: 74, STORAGE: 45, THREAD: 54, SYSTEM: 6}
 UTILS = PPC + "machineDefUtils.lem"
 READING_MODULES = ["Library.Whole.Supplied", "Library.Word.Installation.Bitwise",
                    "Directives.Cmm.Whole.Read", "Classes.Reconstruction.Whole.Scoped",
-                   "Sugar.Source.Meaning.Signed.Thms",
+                   "Sugar.Source.Meaning.Signed.Thms", "Pattern.Source.Completion.Listed",
                    "Elaboration.Unavailable.Signatures.Whole",
                    "Recursion.Nominal.Mutual.Whole.Inputs.Read",
                    "Recursion.Nominal.Single.Read", "Recursion.Unfold.Written.Local.Nominal",
@@ -405,6 +405,7 @@ def collect_imports(result, path, closure, unique):
     imports = result.pop("imports")
     if (sorted(order) != sorted(closure) or order[-1] != path or not root
             or result["jobs"] != len(root) + len(imports)
+            or type(result["certificate"]) is not bool or result["certificate"] is not result["allMatched"]
             or result["allMatched"] != (all(s["matched"] for s in root) and all(x[-1] for x in imports))):
         raise SystemExit(f"incomplete Whole history for {path}")
     grouped = {f: [] for f in order[:-1]}
