@@ -3,6 +3,7 @@ module
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Generate
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Composite.Generate
 meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.Savepoint.Defs
+meta import Silmaril.Semantics.SQLite.Relational.ForeignKey.IntegerWrites.Distinct.Defs
 meta import Lean.Data.Json
 
 /-! Observations of actual generated writes. Failed statements and failed
@@ -180,9 +181,45 @@ def rollbackCascade : List Json :=
 
 end TwoKeys
 
+namespace NamedParents
+
+def observe (s : Connection Distinct.Store) (result : String) : Json :=
+  let d := s.current.db
+  let ids (n : Distinct.Name) := ((d.atParent n).rows.map fun r =>
+    (show Int64 from r.rowId).toInt).mergeSort (· ≤ ·)
+  let cs := d.c.rows.map fun r =>
+    ((show Int64 from r.rowId).toInt, (model.asRowId (r.get 0)).map Int64.toInt)
+  let bad (n : Distinct.Name) : Option (List Int) := do
+    let rows ← diagnostics model sem d.snapshot [] "c" d.c (explicit (Distinct.key n)) 0
+    let rowids ← rows.mapM fun (r : Diagnostic) => r.rowId.map Int64.toInt
+    return rowids.mergeSort (· ≤ ·)
+  let k := s.current.counters
+  Json.mkObj [
+    ("status", toJson result), ("tx", toJson s.tx.isSome), ("force", toJson s.force),
+    ("p", toJson (ids .p)), ("q", toJson (ids .q)), ("c", toJson (cs.mergeSort fun a b => a.1 ≤ b.1)),
+    ("bad", toJson [bad .p, bad .q]), ("counters", toJson [k.immediate, k.declared, k.forced])]
+
+def traces : List (List Json) := do
+  let p ← [false, true]
+  let q ← [false, true]
+  let force ← [false, true]
+  let timing : Distinct.Timing := fun n => if n == .p then p else q
+  let putParent (n : String) (id : Int64) := Command.put (Distinct.Op.parent n (.insert id))
+  return runTrace (Distinct.engine timing) Distinct.empty observe ([
+    putParent "p" 7, putParent "q" 9, .put (.insertChild 1 none), .beginTx, .force force,
+    .put (.changeChild 1 (some (some 7))), .put (.changeChild 1 (some (some 9))),
+    putParent "p" 9, putParent "q" 7, .put (.changeChild 1 (some (some 7))),
+    .put (.insertChild 2 (some 7)), .put (.parent "p" (.change 7 none)),
+    .put (.parent "q" (.change 7 (some 11))), putParent "p" 11] ++
+    (if p || q || force then [.commit] else []) ++ [
+    putParent "p" 7, putParent "q" 7, .put (.changeChild 2 none), .commit])
+
+end NamedParents
+
 #eval IO.println (Json.mkObj [
   ("generated", toJson (actionTraces ++ [repairTrace])),
   ("composite", toJson (TwoKeys.actions ++
     [TwoKeys.transfer false, TwoKeys.transfer true, TwoKeys.sameParent])),
   ("nested", toJson [TwoKeys.nested false, TwoKeys.nested true]),
-  ("outer", toJson (TwoKeys.outer ++ [TwoKeys.rollbackCascade]))]).compress
+  ("outer", toJson (TwoKeys.outer ++ [TwoKeys.rollbackCascade])),
+  ("distinct", toJson NamedParents.traces)]).compress
