@@ -6,6 +6,97 @@ counterexamples. The equations below are Lean proofs about the specified
 interpretations of the foreign operations. There is no import of proof objects
 from an external prover.
 
+## Original word headers in Whole reconstruction
+
+Import [`Library.Word.Installation.Thms`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Thms.lean)
+and [`Reconstruction.Whole.Standard`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean).
+For a prepared Standard policy `p`, its component inclusion `inc` in
+the active policy and that policy's `hooks`, extend the installation
+bundle while retaining the expression reader.
+
+```lean
+let B := Reconstruction.Whole.Bundle.component p inc fuel hooks
+let W := Reconstruction.Whole.Bundle.ofInstall (Library.Word.Installation.reader p inc)
+(B.union W).readerWith p inc fuel hooks
+```
+
+The [reader](../../../Silmaril/Logic/Lem/Library/Word/Installation/Read.lean)
+uses the original declaration, preceding scope, publication and issued
+extension. These headers have no expression operands.
+
+* A singleton opaque type in `Machine_word` must have a configured width,
+  a valid publication of exactly the recognized head and an identity
+  extension. `Carrier.realized` gives the prepared bit-vector operator
+  for `mword`, the singleton for `itself`, or the index for an admitted
+  `tyN`. In another model the incoming carrier assignment is unchanged.
+* A catalogue `val` needs the original typed signature, target eligibility
+  and a fresh definition at its exact key. The stored term must refer to
+  the same imported operation with every type argument in order.
+  `Binding.recorded` additionally recovers the preceding class derivation
+  and exactly one new class definition note for a Size operation. For
+  [`zeroExtend`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L1568)
+  the requirement is on the result width. Moving it to the input width
+  leaves the lowered Core type unchanged and fails the note check.
+
+`Binding.saved` gives the mathematical interpretation in the designated
+runtime. `valid` and `linked` equate the exported function with the
+incoming slot in every admitted model, including every dictionary
+argument. Its mathematical value in another model depends on the
+assignment to that slot. `assignment` gives a unique permitted input
+table for every preceding model under any primitive policy because
+neither header installs a primitive batch. These results require no
+priority assumption about other adapters and imply no equality between
+different backends' interpretations.
+
+[`Basis.includeAt`](../../../Silmaril/Logic/Lem/Elaboration/World/Carriers.lean)
+keeps carrier equality in the proof attached to each input symbol.
+`Word.adapterOn_eq` and `Word.sizeHooksOn_eq` justify this transport.
+The word comparator can then inspect the operation during kernel replay.
+
+With the [library supplements](../../../tests/lem/standard/Supplements.lean),
+the combined 29-file input at `3802cb04` gives the following successful
+word callbacks. The counts are executable observations. The
+[kernel regression](../../../Silmaril/Logic/Lem/Library/Word/Installation/Tests.lean)
+uses small parsed files and altered transitions.
+
+| Original installation | HOL4 | Isabelle |
+| --- | ---: | ---: |
+| Machine_word opaque types | 314 | 314 |
+| Machine_word plain external specifications | 36 | 35 |
+| Machine_word Size external specifications | 5 | 4 |
+| Word fixed-width specifications | 14 | 14 |
+
+Isabelle selects source bodies for `wordToHex` and `wordFromNatural`.
+Ordinary bodies, pending class specifications, type-only reservations,
+datatypes and backend printers require their own readers.
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Installation.Tests`.
+
+### The OCaml-only injection
+
+The adjacent OCaml printer for
+[`Machine_word.ocaml_inject`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L30-L31)
+names `Lem.machine_word_inject`. The ordinary inactive reader accepts
+only bare foreign names. Add
+[`Library.Word.Installation.Unavailable.reader p inc`](../../../Silmaril/Logic/Lem/Library/Word/Installation/Unavailable.lean)
+using `Bundle.ofInstall` to cover this reservation on either prover.
+The callback requires the exact qualified OCaml token and checks for
+later competing declarations in the same block using the existing
+inactive policy. It leaves that policy unchanged.
+
+`Unavailable.typed` recovers the source derivation of
+`forall 'a. nat * natural -> mword 'a` and its unavailable publication
+from the word policy. The key must be vacant and the extension must be
+the identity. `preserves` gives unchanged assignments for every model.
+For a job in the build, `recorded` puts the signature in the final
+unavailable registry. With `Build.separated`, `absent` rules out both
+ordinary and indexed implementations even in earlier worlds.
+This adds one type-only specification on each target, separate from the
+55 and 53 executable specifications above. It gives no interpretation
+of the OCaml implementation.
+
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Installation.UnavailableTests`
+for parsed imports and rejection controls on both targets.
+
 ## PPC bitwise compatibility
 
 [BitwiseCompatibility](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem)

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Source
+public import Silmaril.Logic.Lem.Elaboration.World.Carriers
 
 /-! # Conservative installation in the ordinary Lem linker -/
 
@@ -24,9 +25,21 @@ inductive Declaration (w : Frame) (s : Scope) (d : Surface.Decl) : Publication �
   | site {p check} : site? b.target P s d.val = some (p, check) → p.values = [] →
       (∀ e ∈ check, (w.lookup e.key).map Sigma.fst = some e.scheme) → Declaration w s d p w
 
+/-- Compare operation identities even when the supplied scheme was reindexed. -/
+def Primitive.same? : {a c : Scheme} → (x : Primitive a) → (y : Primitive c) → Option (PLift (HEq x y))
+  | _, _, .symbol x, .symbol y => if eq : x = y then some ⟨by cases eq; rfl⟩ else none
+
+def symbolEq : fragment.SymbolEq := fun _ x y =>
+  (Primitive.same? x y).map fun e => ⟨eq_of_heq e.down⟩
+
+theorem symbolEq_iff (s : Scheme) (x y : Primitive s) : (symbolEq s x y).isSome ↔ x = y := by
+  constructor
+  · exact fun h => ((symbolEq s x y).get h).down
+  · rintro rfl; cases x; simp [symbolEq, Primitive.same?]
+
 def rules : Rules where
   target := b.target
-  basis := Basis.on (model b P D)
+  basis := Basis.onWith (model b P D) symbolEq
   declaration := Declaration b P D
 
 variable {b P D}
@@ -45,8 +58,15 @@ theorem Symbol.realize {w : World} {hd : w.types = P.types D}
   exact (congrFun (congrFun (congrFun (runtime_extend w hd e.key _ _) _) _) δ).trans
     ((i.eval δ e.body _).trans (e.eval b P D δ))
 
-def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
-    (hr : w.rules = some r) (hd : w.types = P.types D) (s : Scope) (d : Surface.Decl)
+/-- Put the carrier equality in the refinement on each symbol. Casting
+the entire inclusion would hide its homomorphism from kernel reduction. -/
+def inputs {T r} (kept : P.types D = T) (c : Component (rules b P D) r T)
+    {w : World} (hr : w.rules = some r) (hd : w.types = T) :
+    @Pattern.Includes (P.types D) _ _ (w.runtimeAt (hd.trans kept.symm)) (model b P D) :=
+  Basis.includeAt (model b P D) kept hd (c.includes hr hd)
+
+def installOn {T r} (kept : P.types D = T) (c : Component (rules b P D) r T) (w : World)
+    (hr : w.rules = some r) (hd : w.types = T) (s : Scope) (d : Surface.Decl)
     (p : Publication) : Check (Installation w s d p) :=
   letI := P.types D
   if p.unavailable.any (fun (x, _, _) => inactiveKey b.target (s.key x)) then do
@@ -66,7 +86,7 @@ def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
       match fresh : w.lookup e.key with
       | some _ => reject d.span "duplicate word external"
       | none =>
-        let i := includeThrough (c.includes hr hd) (Basis.onSelf (model b P D))
+        let i := inputs kept c hr hd
         let u := e.body.map i.hom
         let v := w.extend e.key e.scheme u
         have law : Declaration b P D w.frame s d p v.frame :=
@@ -88,11 +108,24 @@ def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
       else reject d.span "unexpected word site or scheme"
     | none => reject d.span "unrecognized word metadata"
 
-def adapter (b : Backend) (P : Profile) (D : TypeModel) :
-    Elaboration.Adapter (rules b P D) (P.types D) := fun _ c => {
+def install {r} (c : Component (rules b P D) r (P.types D)) (w : World)
+    (hr : w.rules = some r) (hd : w.types = P.types D) (s : Scope) (d : Surface.Decl)
+    (p : Publication) : Check (Installation w s d p) :=
+  installOn rfl c w hr hd s d p
+
+def adapterOn {T} (b : Backend) (kept : P.types D = T) :
+    Elaboration.Adapter (rules b P D) T := fun _ c => {
   plan := fun t => Word.plan t P
   install := fun w hr hd s d p _ =>
-    if proposal b.target P s d == some p then some (install c w hr hd s d p) else none
+    if proposal b.target P s d == some p then some (installOn kept c w hr hd s d p) else none
 }
+
+def adapter (b : Backend) (P : Profile) (D : TypeModel) :
+    Elaboration.Adapter (rules b P D) (P.types D) :=
+  adapterOn b rfl
+
+theorem adapterOn_eq {T} (kept : P.types D = T) :
+    adapterOn b kept = cast (congrArg (Elaboration.Adapter (rules b P D)) kept) (adapter b P D) := by
+  cases kept; rfl
 
 end Silmaril.Logic.Lem.Library.Word

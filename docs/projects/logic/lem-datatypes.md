@@ -304,13 +304,64 @@ recurses through `set ('a * tree 'a)`. Both stock packages reject the
 printed type. A representation by finite sets would require separate
 justification.
 
-Both provers accept `type choice = Done | Ask of (bool -> choice)`
-and `type fan 'a = Stop | Children of ('a -> fan 'a)`. Standard
-declines both. A Boolean domain admits two ordered positions. An
-arbitrary domain need not admit a finite enumeration, so the existing
-natural-number constructor count cannot justify general traversal.
-Datatype formation and termination of recursive function bodies are
-separate obligations.
+### Positive function results
+
+```text
+type tree = Leaf | Fork of (bool -> tree)
+type board 'a = Tile of 'a | Four of ((bool * bool) -> board 'a)
+type layers = Node of (bool -> bool -> list layers)
+```
+
+For a recursive field, [`Input.read?`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Input.lean)
+checks that the expanded domain consists of Booleans and binary
+products of supported domains. Its result includes equality to the
+original template. `Input.equiv` identifies indices with **all** typed
+inputs at every assignment. `mem_enum` and `nodup` cover each once.
+The codomain is classified recursively. Domain occurrences, including
+ones hidden under a second arrow, fail the check.
+
+[`Seed.power`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Defs.lean)
+is a well-founded tree with a subtree at each input. Since the domain
+is inhabited, a power has a witness exactly when its codomain does.
+An empty list suffices for `layers`. Deleting `Leaf` from `tree` leaves
+no witness. The indexed shape has a distinct power tag even though
+the unlabeled slot layout uses a list. The regular ground checker
+declines this slot.
+
+[`erase_power` and `Realizes.apply_field`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Thms.lean)
+preserve the typed arrow and identify application at an input with
+interpretation of its subtree. The same constructor inversion,
+exhaustiveness and selection laws apply. [`inductionOn`, `fold_eq`,
+`fold_unique` and `child_lt`](../../../Silmaril/Logic/Lem/Datatype/Indexed/Fold/Thms.lean)
+now give induction hypotheses at every input, a pointwise fold and a
+strict count bound at every recursive position. Equal values returned
+at different inputs are counted separately.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Indexed.Power.Example +Silmaril.Logic.Lem.Datatype.Indexed.Tests
+```
+
+The [Boolean example](../../../Silmaril/Logic/Lem/Datatype/Indexed/Power/Example.lean)
+reads the complete linked source and proves the two Boolean results
+by constructor inversion. Each translated assertion is entailed in
+the linked target institution exactly when its tested input is true.
+The executable import tests check the two board observations and
+count five nodes in both the board and the curried list example.
+
+For a separate native test, save `src` as `branch.lem` and concatenate
+`board` and `squares` from the executable tests as `square.lem`.
+Print with `lem -hol -isa`. In each prover, import the generated
+primary theories and negate the second auxiliary proposition
+(`no` or `right`). The same simplifications as above prove these
+signed observations, omitting `tip_def` for the board. Function
+extensionality and datatype injectivity give equality of the two
+branches exactly when they agree at every input.
+
+Both provers also accept `type fan 'a = Stop | Children of ('a -> fan 'a)`.
+Standard declines it. An arbitrary domain need not admit a finite
+enumeration. Earlier nominal domains and arrows inside a wrapper's
+external slot are also outside this check. No rule for recursive
+function bodies follows from datatype formation.
 
 ## Standard file linker
 
@@ -711,7 +762,9 @@ preserving each slot after alias expansion. The indexed API also
 accepts different counts and changing arguments. Both admit recursion
 directly and through lists and products. Type arguments on recursive
 edges may mention parameters and previously available heads. Recursive
-occurrences inside those arguments or under arrows are unsupported.
+occurrences inside those arguments are unsupported. The indexed API
+also admits [positive function results](#positive-function-results)
+over closed Boolean products.
 Only the indexed API traverses earlier nominal wrappers, subject to
 the polynomial field check above. Dependent result indices and open length
 constraints are outside this fragment. Acceptance of a parameter-changing
@@ -742,6 +795,66 @@ subset, so an injective constructor would contradict Cantor's theorem.
 The recognizer requires the expanded nominal set head, a product and
 the exact recursive instance at the checked sizes. It makes no claim
 about finite sets or other recursive shapes.
+
+### Iterated applications of the same unary type
+
+```text
+type nest 'a = Stop | More of 'a * nest (nest 'a)
+```
+
+Here the head being defined occurs *inside* a recursive argument.
+Neither an earlier wrapper nor an external argument to
+`Indexed.Label.child` can represent that occurrence. Standard still
+declines this declaration on both selections. A separate
+[formation check](../../../Silmaril/Logic/Lem/Datatype/Nested/Source.lean)
+supplies a typed declaration and an independent model.
+
+`Nested.check path E d` uses the ordinary lexical declarations and
+type lookup for one variant with one type parameter and no numeric
+parameters. Each field must expand to the parameter under zero or
+more applications of the **same** head. One constructor must use
+only depth-zero fields. The check retains the names, order and full
+source types. `Typed.fields` requires formation and equality with the
+reconstructed Core type at every slot. The check compares expanded
+types and never relies on injectivity of an abbreviation.
+
+The [trees](../../../Silmaril/Logic/Lem/Datatype/Nested/Defs.lean)
+at level zero store an argument. At level `n + 1` the children of a
+constructor have levels `d + n` for their respective field depths
+`d`. The [shift equivalence](../../../Silmaril/Logic/Lem/Datatype/Nested/Thms.lean)
+moves one level into the type argument, preserving the tag and
+shifting every child. Its inverse substitutes trees for argument
+leaves. The recursion is structural even when a child's level grows.
+
+[`Family.install`](../../../Silmaril/Logic/Lem/Datatype/Nested/Model.lean)
+gives a pointed interpretation at every assignment and preserves
+earlier heads. For any model realizing it, `levels` identifies the
+interpretation of an iterated Core type with the corresponding tree.
+The [operators](../../../Silmaril/Logic/Lem/Datatype/Nested/Operators.lean)
+use the existing curried constructor and method vocabulary.
+Constructor inversion, disjointness, selection,
+[simultaneous induction and fold uniqueness](../../../Silmaril/Logic/Lem/Datatype/Nested/Induction.lean)
+hold at the stated levels. The local Core fragment has no Standard
+publication or whole-file installation rule yet.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Datatype.Nested.Tests
+```
+
+The [kernel tests](../../../Silmaril/Logic/Lem/Datatype/Nested/Tests.lean)
+distinguish the original constructor scheme from the collapsed one,
+construct a value corresponding to `More true (More Stop Stop)` in
+every realizing model, and invert its outer constructor. They also
+check a third nesting level, two abbreviations that discard different
+arguments, and unsupported fields and missing witnesses.
+
+Printing with the pinned Lem compiler succeeds for both targets.
+Loading the output is a different check. Isabelle2026 rejects the
+recursive type arguments. HOL4 installs
+`More : 'a -> 'a nest -> 'a nest`, losing one application. Appending
+`let tip : nest bool = More true (More Stop Stop)` causes HOL4 type
+analysis to fail. These observations do not certify the external
+datatype packages or either printer.
 
 ## Recursive functions over a linked datatype
 
@@ -1234,3 +1347,48 @@ as `tree`. The installed type is `'a tree -> 'a branch`. HOL4
 proves `Link (Tip (0:num)) <> Link (Tip 1)` by simplification. The
 source constructor has no parameters and takes only Boolean trees.
 Neither native result certifies the original mixed signature.
+
+### Single nominal match operands
+
+[Single.Read](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Read.lean)
+exports `collect? inc`, `predicate? inc` and `traversal? inc`.
+Each needs a component map from its existing rules to the actual link
+policy. `Single.bundle` adds the input law and composes with the other
+Whole readers. It checks the entire original layout, imports, publication
+and exact saved definition. An overlapping policy or an unrecognized
+symbol can make the comparison decline. No exclusive control of
+recursive declarations is needed.
+
+[Matrix.Form](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Source.lean)
+covers the unique written match of a single monomorphic clause. The
+existing `Site` judgments specify a closed grammar for every arm.
+The form consequently has no open expression holes. The parameter,
+candidate recursive function and optional forwarded argument are locals.
+[The direct meaning](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Meaning.lean)
+decomposes the original input by the realized datatype isomorphism.
+It reads the selected fields, applies the candidate to the specified
+children and uses the preceding model's library operations and prior
+predicate. The constructor import checks establish schemes. Interpreting
+calls to public constructors by the same isomorphism requires the
+datatype installation law.
+
+[Matrix.equations](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Thms.lean)
+characterizes all solutions by the existing fold or paramorphism. It
+requires standard list operations for collection, conjunction and
+universal list testing for predicates, or universal list testing for
+traversal. The earlier predicate can vary arbitrarily. `Job.runtime_inputs`
+and `Job.runtime` discharge the hypotheses for the linked runtime.
+For any installation policy, `input_law` entails the saved defining
+equation at all admitted inputs. Source uniqueness for the actual
+export also requires the prepared carriers and the specified unnamed
+fold slot in the preceding reduct. No value of the new function is
+assumed. This is a definitional installation, so pinning only fresh
+batches at this site would leave its incoming operations unconstrained.
+
+The [kernel fixtures](../../../Silmaril/Logic/Lem/Recursion/Nominal/Single/Tests.lean)
+recover concrete scheduled jobs on both targets from the existing
+collector, predicate and labeled-tree programs. Run them with
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Nominal.Single.Tests
+```

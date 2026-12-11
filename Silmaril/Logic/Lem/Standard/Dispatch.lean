@@ -113,7 +113,7 @@ def Prepared.wordRules (p : Prepared t) := Library.Word.rules p.backend (wordPro
 
 def Prepared.wordAdapter (p : Prepared t) :
     {a : Adapter p.wordRules p.types // a = Library.Word.adapterAt p.backend _ p.machine} :=
-  atCarriers (Library.Word.adapter p.backend (wordProfile p.size) p.types) p.machine.eq_types
+  ⟨Library.Word.adapterOn p.backend p.machine.eq_types, Library.Word.adapterOn_eq p.machine.eq_types⟩
 
 /-- Never give mword a width by guessing. Fixed Word operations do not
 require the Machine_word file or a phantom type. -/

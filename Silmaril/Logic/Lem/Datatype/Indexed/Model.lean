@@ -30,6 +30,14 @@ def manyEquiv {a} (v : Context heads a) :
   left_inv := by rintro ⟨t, x⟩; cases t; rfl
   right_inv _ := rfl
 
+/-- Each possible input has its own subtree and payload. -/
+def powerEquiv (d : Input) {a} (u : Context heads a) :
+    L.Value I (.power d a) u ≃ (d.Index → L.Value I a u) where
+  toFun | ⟨.power _ xs, vs⟩ => fun j => ⟨xs j, vs j⟩
+  invFun f := ⟨.power d (fun j => (f j).1), fun j => (f j).2⟩
+  left_inv := by rintro ⟨t, x⟩; cases t; rfl
+  right_inv _ := rfl
+
 def wrapEquiv (w : Positive.Wrapper) {a} (u : Context heads a) :
     L.Value I (.wrap w a) u ≃ w.Applied (L.Value I a u) where
   toFun | ⟨.wrapped _ t xs, vs⟩ => ⟨t, fun j => ⟨xs j, vs j⟩⟩
@@ -60,6 +68,8 @@ def fieldEquiv {p : TypeCtor} (q : Instance p) : {s : Field H} → (a : Label he
   | _, .prod x y, r => (L.pairEquiv I _ _).trans ((fieldEquiv q x r.1).prodCongr (fieldEquiv q y r.2))
   | _, .list x, r =>
     ((L.manyEquiv I _).trans List.equivSigmaTuple.symm).trans (fieldEquiv q x r).listEquivOfEquiv
+  | _, .power d x, r =>
+    (L.powerEquiv I d _).trans ((d.equiv I q.1 q.2).arrowCongr (fieldEquiv q x r))
   | _, .wrap w _ ws x, r =>
     ((L.wrapEquiv I w _).trans (Positive.Polynomial.Layer.congr (fieldEquiv q x r.2))).trans
       (Label.unpack q w ws x r.1).symm

@@ -825,14 +825,99 @@ The replay compares the ordered, located declarations in each parsed file
 with the issued jobs. It checks 147 HOL4 and 102 Isabelle administrative
 directives and 314 word type printers per selection in the configured
 29-root union. It requires the word reader itself to justify each carrier.
-The optional TSV lists successes and misses by selection, file, line and
-form for non-field directives other than pattern families. A miss means
-this pair of readers supplied no evidence. Other library contracts can
-apply. Only a successful check of every job certifies a whole development.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Tests
+python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directives.tsv
+```
+
+### Selected external requests in Whole
+
+Extend a bundle with the [printer callback](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Read.lean)
+using the Standard component and the active hooks of the containing
+policy. Keep the other callbacks for interpreted expressions, type
+declarations and specifications.
+
+```lean
+open Silmaril.Logic.Lem Elaboration Reconstruction.Whole
+
+example {t : Surface.Target} (p : Standard.Prepared t) {r : Rules}
+    (inc : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
+    (B : Bundle (some r) p.types) : Bundle (some r) p.types :=
+  B.union (.ofInstall (Directives.Linker.Whole.Printers.reader p inc hooks))
+```
+
+The [contract](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Defs.lean)
+requires the original declaration at the head of the remaining block,
+the actual authorized transition and publication, and a matching
+`Entry`. Its law fixes the plan and each operand tree. The identity
+steps leave the runtime alone. The three HOL4 ordering replacements
+change the preferred expansion only. `ordering_value` derives their
+meaning in any assignment by comparing the saved code with the actual
+constructor of the declared variant. `bijective` preserves primitive
+assignments for every case.
+
+| Original form | Evidence at the declaration |
+|---|---|
+| Backend import group | Selected module, exact ordered names and matching publication |
+| Type printer | Scoped source application and scheme, backend head, literal width if present, implicit or explicit formals |
+| Operator or replacement | Canonical key, public scheme including any frozen class profile, fresh publication, declared formal prefix and residual type |
+| Num comparison default | Pending specification, instance of a vacant reference and immediately following selected override |
+| Unimplemented Set extremum | Existing qualified extremum check, exact printer and vacant value and family slots |
+
+The last two cases supply **no runtime value**. A foreign printer for a
+live function likewise leaves its ordinary implementation intact.
+An import request provides no evidence that a native theory exports
+a given symbol. Qualified operations still require the dictionaries
+for the particular use.
+
+The [operand reader](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Operands.lean)
+reconstructs applications, pairs, parentheses, annotations and a
+single restricted binder. The range is read in the outer context and
+the Boolean test under the fresh variable. It reads source subterms
+with the guarded reader at the cut. Intermediate type hints for nested
+applications specify typed requests. They do not infer the signature
+of an external language.
+
+The [interpretation laws](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Thms.lean)
+separate several obligations.
+
+* `TypeRequest.Agrees` asks for a carrier interpretation at the exact
+  target, token, literal and arity. Agreement transports under
+  substitution and later extensions. Num's float placeholders share
+  a token on each target. No float interpretation is supplied.
+* `Operations` is a single partial table indexed by target, token and
+  ground type. An operator requests its full public type. A replacement
+  requires all entries in its tree, including empty printed heads.
+  `Template.local_value` proves independence from all other entries.
+  `app_value` composes calls. `source_value` and `Template.after` use
+  the same preceding primitive assignment. `Template.call` needs
+  realization of the emitted forms and a successful syntax comparison
+  after beta reduction against the open body. It covers arbitrary
+  caller substitutions.
+* [Machine_word lines 24–26](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/machine_word.lem#L24-L26)
+  refer to the quoted type `itself` before the source type is declared.
+  The binder comes from the preceding `val`. `Size.table` supplies both
+  heads and witnesses for every ground instance of a chosen width
+  profile. `Size.implements` needs the realized Word symbol, the
+  witness and the local width equation. Actual HOL4 dimensions,
+  Isabelle length classes and imported token provenance require their
+  respective model or readback proofs.
+
+The pinned union regression requires all 806 HOL4 and 759 Isabelle
+non-field directives outside pattern families, all 17/9 backend import
+groups and all eight deferred inlines per target. It compares the
+ordered declarations against the parsed inputs and checks identity
+inline jobs in the schedule. The optional TSV records each match.
+These finite results certify the indicated forms at their jobs.
+Completing the entire linked development also requires all other jobs.
+The [kernel tests](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Tests.lean)
+cover both selections, missing operation entries and altered declarations.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
 python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directives.tsv
 ```
 

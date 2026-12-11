@@ -246,12 +246,13 @@ whole list with that interpretation on every carrier table.
 `RealModel.eq_full` and `Predicates.eq_full` identify certified supplies
 with the canonical ones.
 
-The `Num.real` head always denotes Lean's `ℝ`. Without the supply,
+In a prepared model `Num.real` denotes Lean's `ℝ`. Without the supply,
 checking an external real specification fails. The unused `float32`
 and `float64` heads denote bit patterns of their respective widths.
 The original unresolved type printers are retained in `foreignSites`.
 No floating-point arithmetic or native interpretation of those printers
-is provided.
+is provided. [The type-header laws](#num-type-headers) describe which
+admitted models retain these choices.
 
 ## Carriers and dispatch
 
@@ -403,6 +404,16 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   The printed `JdomE_cons_witness` needs a recursive `JdomE` child
   followed by a child from the **earlier** `JdomEB` declaration.
   Treating that second call as a Boolean guard would lose a field.
+
+  `witnessSeparate` uses the [opt-in separate installer](lem-indreln.md#separate-installations)
+  on the untouched root and 17 imports. It checks all 46 issued
+  declarations in order, all 310 clauses, the 264 symbol schemes and
+  38 checker groupings. The domain client accepts the correct
+  `JdomE_cons` witness and rejects a wrong second tuple component
+  from either child. It also runs the substitution client below.
+  The producer rejects the domain client's `JdomE_cons_witness`
+  expression. This additional policy leaves the `adapted-ok` counts
+  and both first-rejection controls unchanged.
 
   `witnessInterval` runs the [existing interval checker](lem-indreln.md#mapped-premises-in-ocaml-light)
   on the same root and 17 imports. It contributes **no** `adapted-ok`
@@ -1039,24 +1050,87 @@ p.rules r`, the following also checks type groups and numeric families.
 Use the hooks of the original link.
 
 ```lean
-open Reconstruction.Whole Standard.Denotation.Whole in
-let back : PreservesDescription p.rules r := fun w s _ _ _ v _ => all w s _ _ v rfl
-let B := Bundle.ofInstall (specificationReaderWith p inc back (fresh_at _))
-(B.withHeaders p all).readerWith p inc 256 hooks
+open Reconstruction.Whole in
+let B := Bundle.headers p inc all 256 hooks
+B.readerWith p inc 256 hooks
 ```
 
-Where the larger policy can shadow other headers, use
-`PreservesDescription.collections` and `PreservesDescription.unfoldr`
+With the weaker allocation and description premises, use
+[`Library.Whole.bundleWith`][library-bundle]. For the description
+premise, use `PreservesDescription.collections` and `PreservesDescription.unfoldr`
 for the respective rule unions. Compose them with `.trans`. These
 proofs leave the meanings of the extra operations to their own contracts.
-To include pending class signatures and qualified values, form another
-bundle with [`Classes.Reconstruction.Whole.withSignatures`][class-inputs]
-applied to `Development.freshReference` and
+`Bundle.headers` includes the component’s pending class signatures
+and qualified values. For an installation-specific input check, use
+[`Classes.Reconstruction.Whole.withSignatures`][class-inputs] with
+`Development.freshReference` and
 `Classes.Reconstruction.Whole.Under.install p inc 256 hooks`.
-Use `B.union` to retain the successful reader's evidence.
 The [component tests][component-tests] check both sides of a duplicated
 addition table and a three-file mathematical description link with an
 admitted model on each target.
+
+#### Num type headers
+
+For the [original opaque declarations][num-source], extend any bundle
+`B` over the prepared table. The same [callback][num-laws] works with
+additional declaration rules and the hooks used by the link.
+
+```lean
+open Reconstruction.Whole Standard.Denotation.Whole in
+let types := Bundle.ofInstall (NumTypes.reader p)
+(B.union types).readerWith p inc 256 hooks
+```
+
+The reader checks the singleton declaration in `Num`, the complete
+publication, the transition and both namespace views. The original
+headers have no expression operands. `Header.typed` derives the
+source type in the resulting scope. `Represents.interpret` proves
+the pointed carrier from `Prepared.retained`. All points are zero.
+
+| Names in `Num` | Prepared carriers | Transition |
+| --- | --- | --- |
+| `natural`, `int`, `integer` | `Nat`, `Int`, `Int` | Identity |
+| `int32`, `int64`, `rational`, `real` | `BitVec 32`, `BitVec 64`, `Rat`, `ℝ` | One batch per nominal |
+| `float32`, `float64` | `BitVec 32`, `BitVec 64` | One batch per nominal |
+
+For a candidate interpretation, `Header.linked_iff` reduces the law
+at every type assignment to the initial operator for that single head.
+`Header.inputs_iff` gives the corresponding test on permitted primitive
+assignments for one job. No term operation or native printer is certified
+by a type header.
+
+A batch **anywhere** in the link suffices under `freshReference` or
+`pinned` (`fresh_linked`, `pinned_linked`). With no batch, constrain the
+incoming operator explicitly. The [kernel examples][num-tests] construct
+a target model on each profile for all nine headers and a client of
+`Num.int32`. For `type natural` alone, they exhibit an admitted model
+with point 1 for the same exported head under any installation policy.
+
+#### Num_extra signatures without an Isabelle implementation
+
+For [these four declarations][num-extra-source], the selected target
+determines whether there is an operation to interpret.
+
+| Target | Whole callback | Obligation |
+| --- | --- | --- |
+| HOL4 | `Library.Numbers.Installation.reader p inc` | The canonical export refers to a checked incoming operation. Its reference equation requires that slot to have the designated meaning. |
+| Isabelle/HOL | [`NumExtra.reader`][num-extra-laws] | The source type and full publication match `Numbers.Sites.unavailable`. Both runtime channels are vacant. The transition is the identity. |
+
+The names are `naturalOfString`, `integerDiv_t`, `integerRem_t` and
+`integerRem_f`. For bundles lacking the second check, use
+`B.union (Bundle.ofInstall Standard.Denotation.Whole.NumExtra.reader)`.
+The target comes from the active rules. A later competing declaration
+or printer prevents acceptance. `Header.recorded` recovers the
+numerical catalogue rule. For a scheduled job, `Header.registered` places
+its signature in the final registry. Given separation, which a successful
+source link checks, `Header.absent` excludes both callable values
+and numeric families throughout the link. Every incoming interpretation
+is preserved. No foreign equation is required for these unavailable
+signatures.
+
+See the [comparison of the target operations](lem-numbers.md#operations-available-only-in-hol4)
+and the [kernel examples][num-extra-tests] for a client call accepted
+only on HOL4.
 
 #### Remaining supply laws
 
@@ -1083,6 +1157,13 @@ These callbacks leave other supply laws to their subject contracts.
 
 [class-inputs]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean
 [class-declarations]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
+[library-bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
+[num-extra-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Thms.lean
+[num-extra-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Tests.lean
+[num-extra-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L16-L78
+[num-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L123-L217
+[num-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumTypes/Thms.lean
+[num-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumTypes/Tests.lean
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
 [whole-defs]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean
@@ -1093,7 +1174,7 @@ These callbacks leave other supply laws to their subject contracts.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.ComponentTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.ComponentTests +Silmaril.Logic.Lem.Standard.Denotation.Whole.NumTypes.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.NumExtra.Tests'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental

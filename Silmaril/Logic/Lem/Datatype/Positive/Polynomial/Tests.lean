@@ -53,14 +53,14 @@ private theorem noPositions (hol : Bool) :
     (Standard.linkFiles (target hol) negative.val).toOption.isSome = false := by cases hol <;> lem_rfl
 
 -- Both native provers accept these strictly positive codomains.
--- The finite position checker does not interpret function fields.
+-- Only the Boolean domain has a certified finite enumeration here.
 private def choice := lem_files% ["expo.lem" =>
   "type choice = Done | Ask of (bool -> choice)"]
 private def fan := lem_files% ["infinite.lem" =>
   "type fan 'a = Stop | Children of ('a -> fan 'a)"]
 
-private theorem noArrow (hol : Bool) :
-    (Standard.linkFiles (target hol) choice.val).toOption.isSome = false ∧
+private theorem arrowDomains (hol : Bool) :
+    (Standard.linkFiles (target hol) choice.val).toOption.isSome = true ∧
     (Standard.linkFiles (target hol) fan.val).toOption.isSome = false := by
   cases hol <;> constructor <;> lem_rfl
 

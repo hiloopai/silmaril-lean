@@ -1370,6 +1370,46 @@ lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
 ```
 
+#### Inferring a local initializer from its uses
+
+The [pinned local binding rule](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1673-L1711)
+checks the initializer before [extending the scope of the body](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1337-L1341).
+All names from a tuple enter scope together. A local function has one
+arrow type for all its uses, even when the whole definition generalizes.
+
+```text
+val pair : bool -> list bool
+let pair x = let (x,y) = ([],x) in if y then x else [y]
+let keep = let f _ f = f in f
+```
+
+In `pair` the second initializer component refers to the outer Boolean.
+The body fixes the empty list's element type. In `keep` the initializer
+returns its second argument, and the body returns the function.
+[Kernel tests](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Tests.lean)
+recover both exact bodies and prove the results, including `keep` at
+every assignment of its two type parameters.
+
+When synthesis without a type hint fails, [`Mixed.patternInput`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Mixed/Defs.lean)
+reuses `Linker.withInput` with the original binding and body as a
+single row and the issued result type. This changes only the search
+for a child term. All children and the exact matrix or selector still
+need certificates. Missing or ambiguous proposals can still decline.
+
+[`Guard.local_binding`](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Thms.lean)
+derives a unique matching environment, the occurrence of each
+binder and the body's value there for arbitrary child meanings on a hit.
+`Guard.eval_local_binding` derives the hit from the strict condition
+for the emitted local node. In the [eleven original bindings](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Original.lean),
+only [Pats3.test36](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L217)
+requires a separate file-scoped grant. Its local function takes a
+singleton list pattern. The one call on a singleton cannot establish
+totality on all lists.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Tests +Silmaril.Logic.Lem.Pattern.Source.Guard.Local.Original
+```
+
 ### Recovering an installed step
 
 When exact re-emission fails, a derivation may already contain the
