@@ -4,6 +4,13 @@ Ancestors
 Libs
   wordsLib intLib intReduce
 
+Theorem machine_sizes:
+  (!x : 'a itself. size_itself x = dimindex (:'a)) /\
+  (!w : 'a word. size_test_fn w = dimindex (:'a))
+Proof
+  simp[size_itself_def, size_test_fn_def]
+QED
+
 Theorem accumulator_fold:
   !bs a. integerFromBoolListAux a bs =
     FOLDL (\i b. i * 2 + (if b then 1 else 0)) a bs
@@ -767,7 +774,7 @@ Proof
   simp[bitSeqAnd_def,bitSeqOr_def,bitSeqXor_def]
 QED
 
-val laws = [accumulator_fold, digit_accumulator, resize_zero, complement_involution,
+val laws = [machine_sizes, accumulator_fold, digit_accumulator, resize_zero, complement_involution,
   from_list, clean_sequence, shift_sequence, complement, resize_sequence,
   signed_digits, read_sequence, write_sequence, constructor_empty, signed_list,
   signed_roundtrip, unbounded, write_zero, signed_division, narrow_field,

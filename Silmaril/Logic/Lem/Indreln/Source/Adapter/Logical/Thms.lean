@@ -53,8 +53,8 @@ def checkPlainJob {D : TypeModel} (hp : (policy t).Included r) (ext : Elaboratio
 /-- At every publication, including generated requests and failures, the
 executable-first route has the same result as logical installation. -/
 theorem installWithFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Included r)
-    (hr : w.rules = some r) (realize : Realizer w.types) :
-    installWithFull Q hp hr realize s d pub = logicalInstall hp hr realize s d pub :=
+    (hr : w.rules = some r) (realize : Realizer w.types) {go? : Option (Reader w s.visible)} :
+    installWithFull Q hp hr realize s d pub go? = logicalInstall hp hr realize s d pub go? :=
   Proofs.installWithFull_eq Q hp hr realize
 
 theorem Batch.withFull_eq {D : TypeModel} (Q : Full D) (hp : (policy t).Included r)

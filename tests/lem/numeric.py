@@ -30,6 +30,14 @@ meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
 #eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Indexed.cases).compress
 """
 
+GROUPED = b"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests
+#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests.cases).compress
+"""
+
 CLASSES = r"""
 module
 meta import Lean.Data.Json
@@ -256,6 +264,47 @@ def check_indexed(src, work):
           f"{len(differences)} expected typing differences, both pinned printers checked")
 
 
+def check_grouped(src, work):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests")
+    cases = json.loads(run("lake", "env", "lean", "--stdin", input=GROUPED))
+    zero = {"zero", "scalarZero"}
+    if not zero.issubset(name for name, _ in cases):
+        raise SystemExit("missing zero-width constructor comparison")
+    for name, (inputs, observations) in cases:
+        args = []
+        for filename, source in inputs:
+            (work / filename).write_text(source, encoding="utf-8")
+            args.extend(["-i", filename])
+        # Input-only mode exercises each target's typechecker. The pinned
+        # HOL printer can hang when emitting a fixed-size constructor.
+        for target in ("-ident", "-hol", "-isa"):
+            p = subprocess.run([src / "bin/lem", target, "-print_env", "-wl", "ign", *args],
+                               cwd=work, env=dict(os.environ, LEMLIB=str(src / "library")),
+                               capture_output=True, timeout=60, text=True)
+            if name in zero:
+                error = "= 0 is required by let definition but not implied by val specification"
+                if observations is None or p.returncode != 1 or error not in p.stderr:
+                    raise SystemExit(f"{name} unexpected {target} zero-width result\n{p.stderr}")
+            elif observations is None:
+                error = {"width": "Constraints, including", "sharedWidth": "Constraints, including",
+                         "shadow": "unbound field name"}.get(
+                    name, "type mismatch: application expression")
+                if p.returncode != 1 or f"Type error: {error}" not in p.stderr:
+                    raise SystemExit(f"{name} expected a {target} {error} error\n{p.stderr}")
+            else:
+                result = "Nodes.t 1"
+                if name in ("rows", "partial", "inferred"):
+                    result = "Nodes.packet 1 bool 2"
+                if name in ("operands", "indexed"):
+                    result = "Nodes.box 1 bool 2"
+                if name == "inferredPrefix":
+                    result = "Nodes.box 2 bool"
+                if p.returncode or f"val q : {result}" not in map(str.strip, p.stdout.splitlines()):
+                    raise SystemExit(f"{name} missing grouped result at {target}\n{p.stderr}")
+    print(f"{len(cases)} indexed constructor clients on both Standard targets, "
+          f"{len(zero)} expected zero-width differences from pinned input-only checking")
+
+
 def check_classes(src, work, translate):
     module = "+Silmaril.Logic.Lem.Numeric.Adapter.Constrained"
     run("lake", "build", "--wfail", module + ".Tests", module + ".Integration",
@@ -342,6 +391,7 @@ def check(work, remote):
     run(lib / "probe", cwd=lib)
     print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
     check_indexed(src, work)
+    check_grouped(src, work)
     check_classes(src, work, translate)
 
 

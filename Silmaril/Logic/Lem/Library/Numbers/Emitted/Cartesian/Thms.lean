@@ -41,6 +41,17 @@ claims. This asserts no further laws for unobserved constants. -/
 theorem models (A : Carriers B H) : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs), x.agrees A m :=
   Proofs.models A
 
+theorem value_parent {n : Meaning H} {P : HOL4.Signature (ops O)}
+    (e : (kernel m).restrict P = (kernel n).restrict P) {c : HOL4.Instance (ops O) 0} (vis : c.visible P) :
+    valueOf m c = valueOf n c := Proofs.value_parent e vis
+
+theorem restrict_keep (P : HOL4.Signature (ops O)) (m n : Meaning H) :
+    (kernel (keep P m n)).restrict P = (kernel m).restrict P := Proofs.restrict_keep P m n
+
+theorem value_other (P : HOL4.Signature (ops O)) (m n : Meaning H)
+    {c : HOL4.Instance (ops O) 0} (vis : ¬ c.visible P) :
+    valueOf (keep P m n) c = valueOf n c := Proofs.value_other P m n vis
+
 /-- Extend a given interpretation without changing its reduct to P.
 Agreement on the used declarations already visible in P is necessary
 and sufficient. No condition is needed on unrelated declarations. -/

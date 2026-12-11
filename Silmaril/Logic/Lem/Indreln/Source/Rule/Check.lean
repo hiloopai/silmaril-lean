@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Rule.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Expression.Thms
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
+public import Silmaril.Logic.Lem.Elaboration.Expression.Check
+public import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
 /-! # Infer the universally bound locals jointly, then replay each expression -/
 
@@ -32,14 +33,20 @@ def spine : Nat → (e : Surface.Expr) → Option {v : String × List Surface.Ex
       return ⟨v, .block h⟩
     | _ => none
 
-abbrev Obligation (F : Fragment) (n d : Nat) := Inference.Expr F d × Ty n
+/-- Proposed types from a source-facing scheme never provide a Core term. -/
+inductive Obligation (F : Fragment) (n d : Nat) where
+  | term (e : Inference.Expr F d) (a : Ty n)
+  | hint (e : Inference.Expr Elaboration.claimSymbols d) (a : Ty n)
 
 /-- Local variables occupy the first d indices. Each expression allocates
 its own fresh variables above the previous high-water mark. -/
 def constraints {F : Fragment} {n d : Nat} (start : Nat) :
     List (Obligation F n d) → Inference.Equations (@Inference.Head.arity n)
   | [] => []
-  | (e, a) :: rest =>
+  | .term e a :: rest =>
+    let g := Inference.generate (fun i => .var i.val) start e
+    g.problem (some a) ++ constraints g.next rest
+  | .hint e a :: rest =>
     let g := Inference.generate (fun i => .var i.val) start e
     g.problem (some a) ++ constraints g.next rest
 
@@ -62,19 +69,44 @@ def Prepared.map {F : Fragment} {n d : Nat} {α β : Ctx n d → Type}
 
 variable (c : Context w ps σ) (ls : List String)
 
+abbrev Reader (w : World) (ns : Elaboration.Namespace) :=
+  (ps : List String) → Elaboration.Recur w ns ps
+
+/-- Prepare a guard or argument. Keep ordinary resolution and its uniqueness
+check. For adapted syntax, infer with types only and replay the entire
+original tree under the inferred context, before installing any member. -/
+def prepareTerm (go? : Option (Reader w c.visible)) (blocked : List Elaboration.Key)
+    (k : Nat) (e : Surface.Expr) (a : Ty ps.length) :
+    Check (Prepared w.frag fun Γ => {t : Term w.frag Γ a //
+      ExpressionLinks w c.visible blocked (List.ofFn c.names) ps ls c.plain Γ e.val t}) := do
+  match resolve w c.visible blocked (List.ofFn c.names) ls k e with
+  | .ok draft =>
+    return ⟨[.term draft.expr a], fun Γ => do
+      let ⟨t, h⟩ ← draft.check Γ e.span a
+      return ⟨t, h.1, h.2.2.1, .inl h⟩⟩
+  | .error err =>
+    let some go := go? | .error err
+    if allow : c.plain = true ∧ blocked = [] ∧ hasAdapterForm ls e.val = true then
+      let checked ← ordinary (List.ofFn c.names) k e
+      let hint := Elaboration.matrixHint w c.visible ls k e
+      return ⟨hint.toList.map (fun u => .hint u a), fun Γ => do
+        let v ← Elaboration.requireType e.span a (← go ps ls Γ e (some a))
+        return ⟨v.term, checked.down, v.lowers, .inr allow⟩⟩
+    else .error err
+
 abbrev AtomPlan (s : String) (xs : List Surface.Expr) :=
   Prepared w.frag fun Γ => {a // AtomLinks c ls Γ s xs a}
 
-def prepareAtom (k : Nat) (span : Surface.Span) (s : String) (xs : List Surface.Expr) :
+def prepareAtom (go? : Option (Reader w c.visible)) (k : Nat) (span : Surface.Span) (s : String) (xs : List Surface.Expr) :
     Check (AtomPlan c ls s xs) := do
   let some i := (List.finRange m).find? (fun i => c.names i == s)
     | reject span "conclusion is not a member of this group"
   if hi : s = c.names i then
     if h : xs.length = (σ i).arity then
       let arg := fun j : Fin (σ i).arity => xs.get (j.cast h.symm)
-      let ds ← gather fun j => resolve w c.visible c.blocked (List.ofFn c.names) ls k (arg j)
-      return ⟨List.ofFn fun j => ((ds j).expr, (σ i).types j), fun Γ => do
-        let ts ← gather fun j => (ds j).check Γ (arg j).span ((σ i).types j)
+      let ds ← gather fun j => prepareTerm c ls go? c.blocked k (arg j) ((σ i).types j)
+      return ⟨(List.ofFn fun j => (ds j).obligations).flatten, fun Γ => do
+        let ts ← gather fun j => (ds j).finish Γ
         return ⟨⟨i, fun j => (ts j).val⟩, hi, h, fun j => (ts j).property⟩⟩
     else reject span "relation argument count does not match declaration"
   else reject span "unknown relation"
@@ -82,15 +114,13 @@ def prepareAtom (k : Nat) (span : Surface.Span) (s : String) (xs : List Surface.
 abbrev PremisePlan (e : Surface.ExprNode) :=
   Prepared w.frag fun Γ => {p // PremiseLinks c ls Γ e p}
 
-def prepareLeaf (k : Nat) (e : Surface.Expr) : Check (PremisePlan c ls e.val) := do
+def prepareLeaf (go? : Option (Reader w c.visible)) (k : Nat) (e : Surface.Expr) : Check (PremisePlan c ls e.val) := do
   if let some ⟨(s, xs), hs⟩ := spine k e then
     if s ∈ List.ofFn c.names then
-      let a ← prepareAtom c ls k e.span s xs
+      let a ← prepareAtom c ls go? k e.span s xs
       return a.map fun _ v => ⟨.call v.val, .call hs v.property⟩
-  let t ← resolve w c.visible c.guardBlocked (List.ofFn c.names) ls k e
-  return ⟨[(t.expr, .bool)], fun Γ => do
-    let v ← t.check Γ e.span .bool
-    return ⟨.test v.val, .test v.property⟩⟩
+  let t ← prepareTerm c ls go? c.guardBlocked k e .bool
+  return t.map fun _ v => ⟨.test v.val, .test v.property⟩
 
 def conjunction? (w : World) (ns : Elaboration.Namespace) : Option (PLift (Conjunction w ns)) :=
   if empty : ns.values.lookup "&&" = none then some ⟨.syntax empty⟩
@@ -107,28 +137,28 @@ def conjunction? (w : World) (ns : Elaboration.Namespace) : Option (PLift (Conju
       else none
   else none
 
-def preparePremise : Nat → (e : Surface.Expr) → Check (PremisePlan c ls e.val)
+def preparePremise (go? : Option (Reader w c.visible)) : Nat → (e : Surface.Expr) → Check (PremisePlan c ls e.val)
   | 0, e => reject e.span "premise depth exhausted"
   | k+1, ⟨span, node⟩ =>
     match node with
     | .paren e => do
-      let a ← preparePremise k e
+      let a ← preparePremise go? k e
       return a.map fun _ v => ⟨v.val, .paren v.property⟩
     | .block e => do
-      let a ← preparePremise k e
+      let a ← preparePremise go? k e
       return a.map fun _ v => ⟨v.val, .block v.property⟩
     | .binop l op r =>
       if ho : op.val = "&&" then
         if let some ⟨hv⟩ := conjunction? w c.visible then do
-          let a ← preparePremise k l
-          let b ← preparePremise k r
+          let a ← preparePremise go? k l
+          let b ← preparePremise go? k r
           return ⟨a.obligations ++ b.obligations, fun Γ => do
             let p ← a.finish Γ
             let q ← b.finish Γ
             return ⟨.both p.val q.val, .both ho hv p.property q.property⟩⟩
         else reject op.span "shadowed conjunction"
-      else prepareLeaf c ls (k+1) ⟨span, .binop l op r⟩
-    | other => prepareLeaf c ls (k+1) ⟨span, other⟩
+      else prepareLeaf c ls go? (k+1) ⟨span, .binop l op r⟩
+    | other => prepareLeaf c ls go? (k+1) ⟨span, other⟩
 
 def prepareAnnotation (types : Types) (k : Nat) (i : Fin ls.length) (opt : Option Surface.Ty) :
     Check (Prepared w.frag fun Γ : Ctx ps.length ls.length =>
@@ -137,17 +167,17 @@ def prepareAnnotation (types : Types) (k : Nat) (i : Fin ls.length) (opt : Optio
   | none => .ok ⟨[], fun _ => .ok ⟨fun _ h => nomatch h⟩⟩
   | some t => do
     let ⟨a, ha⟩ ← types.lower ps k t
-    return ⟨[(.var i, a)], fun Γ =>
+    return ⟨[.term (.var i) a], fun Γ =>
       if h : a = Γ i then .ok ⟨fun _ he => Option.some.inj he ▸ h ▸ ha⟩
       else reject t.span "inconsistent local annotation"⟩
 
-def linkRule (types : Types) (fuel : Nat) (r : Surface.Rule) :
+def linkRule (types : Types) (fuel : Nat) (r : Surface.Rule) (go? : Option (Reader w c.visible) := none) :
     Check {v // RuleLinks c types r v} := do
   let ls := localNames r
   if scope : LocalScope c ls then
     let ann ← gather fun i => prepareAnnotation (w := w) (ps := ps) ls types fuel i (annotation r i)
-    let a ← prepareAtom c ls fuel r.relation.span r.relation.val r.args
-    let p ← preparePremise c ls fuel r.premise
+    let a ← prepareAtom c ls go? fuel r.relation.span r.relation.val r.args
+    let p ← preparePremise c ls go? fuel r.premise
     let Γ ← inferLocals r.name.span
       ((List.ofFn fun i => (ann i).obligations).flatten ++ a.obligations ++ p.obligations)
     let hs ← gather fun i => (ann i).finish Γ

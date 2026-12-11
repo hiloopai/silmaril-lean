@@ -276,11 +276,13 @@ one derivation per source rule, the checked headers and all requested modes.
   A pending value specification must match the resulting Core scheme.
 - [Ordinary expressions](../../../Silmaril/Logic/Lem/Indreln/Source/Expression/Defs.lean)
   allow variables, earlier globals, Boolean literals, applications, binary
-  operators, lists, tuples and grouping. The linker solves constraints jointly over the
-  head, premise and local annotations. It rejects residual local type
-  variables and rechecks each term with `Inference.check`. `TermLinks`
-  includes `Elaboration.Lowers` and unambiguous recovery at that local
-  context and expected type.
+  operators, lists, tuples, grouping, set displays and record selections. The linker
+  solves constraints jointly over the head, premise and local annotations.
+  It rejects residual local type variables. Direct resolution rechecks
+  each term with `Inference.check`. Its `TermLinks` certificate includes
+  `Elaboration.Lowers` and unambiguous recovery at the inferred context
+  and expected type. Predicate-only groups also have the adapted route
+  described below.
 - [`Positive` and `Saturated`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Defs.lean)
   are grammars independent of the linking algorithm. A recursive call must
   occupy a whole conjunct and supply every argument. The infix `&&`
@@ -306,6 +308,73 @@ certify the surface parser. It exports predicates as Core symbols. The
 generated witness types and functions have a separate typed Lean interface.
 Their value names are reserved in the resulting scope to prevent accidental
 resolution to an earlier import.
+
+### Predicates with set arguments and record guards
+
+The [first PPC Storage clause](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem#L517-L526)
+introduces four locals in order. The message `{Coherence_last ws}`
+constrains the type of `ws`. The guard `ws = coherence_lasts s w.w_thread`
+uses the field of the local write and the visible equality operation.
+The six arguments keep the incoming and outgoing message sets separate.
+
+The file hooks supply `Source.Reader` from the actual preceding world and
+namespace. Standalone clients can pass it to `linkDecl` with
+`go? := some reader`. `Adapter.checkBatch_preserved` keeps every successful
+direct check. `checkBatch_generated` preserves even the diagnostics when
+a group requests witnesses, checkers or functions.
+
+For a predicate-only group, [`prepareTerm`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Check.lean)
+can delegate an unresolved expression containing a display, a field
+selection or `=`. It checks the **original tree** first.
+`Ordinary.excludes` rules out every current member at a value reference,
+including operators, dotted receivers and elements of nested displays.
+A field label belongs to the record namespace. A saturated call can
+still occupy a whole conjunct. The same restrictions apply inside its
+arguments.
+
+`Elaboration.matrixHint` supplies only type constraints. When it cannot
+describe a projection, other uses or an annotation must determine the
+binder types. The file checker must then lower the entire original
+expression at the required type. `RuleLinks.scoped` gives the common
+ordered context, scope and annotations. `ExpressionLinks.lowers` retains
+the derivation for the actual typed term. Under Standard,
+[`Sugar.Adapter.origin_of_governed`](../../../Silmaril/Logic/Lem/Sugar/Adapter/Thms.lean)
+gives the display's source meaning and checked elements.
+[`GovernsRecords.select`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Observation/Thms.lean)
+identifies the named field for every assignment. Equality uses the
+selected method or inline definition. No rule equates an arbitrary
+method with Lean equality. The adapted route makes no uniqueness
+claim about erasing type arguments from adapter-generated Core terms.
+
+All twelve [Storage premises](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem#L517-L598)
+contain only guards. `Source.checkGuardsOnly rs rules` can certify this
+from syntax alone. `RuleLinks.noCalls` then excludes recursive children.
+For every member, argument tuple and type assignment,
+[`Linked.guards_iff`](../../../Silmaril/Logic/Lem/Indreln/Source/Thms.lean)
+characterizes least-predicate membership by an original clause index and
+a local assignment with true guards and exactly that conclusion.
+[`Interprets.guards_iff`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Thms.lean)
+gives the same equivalence for the installed predicate. This does not
+require decidable equality on messages or a finite state space.
+
+The [focused tests](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Tests.lean)
+kernel-check a full-predicate link with a record and two sets and the
+results of a deliberately nonstandard equality instance, for both
+selections. Executable tests distinguish a changed field and an empty
+display and reject hidden calls, mistyped elements and ambiguous locals.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Rule.Tests
+```
+
+The [whole-file replay](https://github.com/hiloopai/silmaril-lean/pull/11249)
+checks Isabelle Storage with the 33 original imports and the printed
+predicate signature. It uses the mathematical library profile and
+explicit completions for partial matches and type-only specifications.
+It does not evaluate the full transition relation. Pinned Lem rejects
+the HOL4 import [MachineDefValue](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L116-L117)
+at `lxor` before Storage. The link and clause theorem do not establish
+external prover correctness or PPC state-machine safety.
 
 ## Witnesses and functions
 

@@ -13,11 +13,17 @@ open Core Adapter Elaboration
 
 /-- Success identifies the output of the source-only translation, including
 every instantiated reference and binder, with the saved destination. -/
+theorem checkSavedWith?_generated {w v : World} {n} (ids : Names w.types v.types n) (go : Translator (w := w) (v := v) ids)
+    (k : Key) (a : Shape n) (c : Certificate w v k (a.types ids.maps))
+    (h : checkSavedWith? ids go k a = some c) :
+    GeneratedBy ids go a c.src.body.erase c.dst.body.erase :=
+  Proofs.generated ids go k a c h
+
 theorem checkSaved?_generated {w v : World} {n} (ids : Names w.types v.types n) (rs : List (Binding w v ids))
     (k : Key) (a : Shape n) (c : Certificate w v k (a.types ids.maps))
     (h : checkSaved? ids rs k a = some c) :
     Generated ids rs a c.src.body.erase c.dst.body.erase :=
-  Proofs.generated ids rs k a c h
+  checkSavedWith?_generated ids (translate? ids rs Fin.elim0) k a c h
 
 variable {w v : World} {H : Header} {G : Group H} {heads : H.Index → TypeCtor}
   {P : Plan heads} {L : Labels G heads} {F : Fields P L}

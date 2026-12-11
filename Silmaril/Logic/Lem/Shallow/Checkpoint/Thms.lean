@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Shallow.Checkpoint.Defs
 public import Silmaril.Logic.Lem.Shallow.Batch
+public import Silmaril.Logic.Lem.Scheduling.Thms
 import Silmaril.Proofs.Logic.Lem.Shallow.Checkpoint
 
 /-! # Exact compiler batches and source-linked checkpoints -/
@@ -54,10 +55,63 @@ def Cursor.finish (c : Cursor r) (h : (run c.steps).toOption.isSome) : {x // r =
   let b := success _ h
   ⟨b.val, c.same.trans b.property⟩
 
+/-- The two successful calls suffice. Neither input list has to be sorted.
+All checks of the full link, including the final availability check, agree. -/
+theorem append_ok {r D h xs ys} {a : DevelopmentWith r D xs} {b : DevelopmentWith r D (xs ++ ys)}
+    (pre : linkFilesWith r D h xs = .ok a) (post : linkAfter h a ys = .ok b) :
+    linkFilesWith r D h (xs ++ ys) = .ok b :=
+  Proofs.append_ok pre post
+
+/-- The whole typed result on a fixed carrier plan, as returned by `Cursor.finish`. -/
+abbrev Cache {t} (p : Standard.Prepared t) (fs : List Surface.File) :=
+  {b // linkFilesWith p.rules p.types p.hooks fs = .ok b}
+
+variable {t : Surface.Target} {plan : Standard.Prepared t} {xs ys : List Surface.File}
+
+/-- The same prefix may be extended any number of times on this plan. -/
+def Cache.append (a : Cache plan xs) (b : {v // linkAfter plan.hooks a.val ys = .ok v}) :
+    Cache plan (xs ++ ys) :=
+  ⟨b.val, append_ok a.property b.property⟩
+
+/-- The successful link itself witnesses the scheduler's choice. -/
+theorem Cache.scheduled (a : Cache plan xs) : Scheduling.Schedule [] xs a.val.order :=
+  Proofs.scheduled a.property
+
+/-- Change the supplied order only with evidence of a common priority schedule. -/
+def Cache.reindex (a : Cache plan xs) (other : Scheduling.Schedule [] ys a.val.order) : Cache plan ys :=
+  let s := a.scheduled
+  let move := Build.reindex (t := plan.rules.target) (reg := []) (w := World.start plan.rules plan.types)
+    (other.perm.trans s.perm.symm)
+  ⟨move a.val, (other.linkAfter_eq (imports := empty plan.rules plan.types) (adapter := plan.hooks) s).trans
+    (congrArg (Except.map move) a.property)⟩
+
+variable {ss more : Sources} {d : Standard.Linked t ss} {next : Standard.Linked t (ss ++ more)}
+
+/-- A linked value already carries an exact parse. Recover or supply the
+file equation for its own carrier table, even when later files need it. -/
+theorem start_iff :
+    d.prepared.start ss = .ok d ↔
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development :=
+  Proofs.start_iff
+
+/-- Recover the file cache from an existing source replay. In the reverse
+direction both checks concern precisely the stored inputs. -/
+theorem source_iff {full rr profile} :
+    Standard.linkSources t ss full rr profile = .ok d ↔
+    Standard.prepare t d.source.inputs full rr profile = .ok d.prepared ∧
+    linkFilesWith d.prepared.rules d.prepared.types d.prepared.hooks d.source.inputs = .ok d.development :=
+  Proofs.source_iff
+
+/-- Compose existing Standard certificates without reducing either link.
+The result serves as the prefix for another segment. -/
+theorem extend_ok (pre : d.prepared.start ss = .ok d) (post : Standard.linkAfter d more = .ok next) :
+    next.prepared.start (ss ++ more) = .ok next :=
+  start_iff.mpr (Proofs.after_link (start_iff.mp pre) post)
+
 end Checkpoint
 
 variable {ss : Sources} {t : Surface.Target} (p : Parsed ss) (plan : Standard.Prepared t)
-  (cache : {b // linkFilesWith plan.rules plan.types plan.hooks p.val = .ok b})
+  (cache : Checkpoint.Cache plan p.val)
 
 /-- Keep the cached development as the data used by all later projections. -/
 def Parsed.cached : Standard.Linked t ss :=
@@ -72,10 +126,8 @@ theorem Parsed.cached_eq_start (h : (linkFilesWith plan.rules plan.types plan.ho
 /-- Preparation must be for exactly the certified input list and profile. -/
 theorem Parsed.cached_ok {full reals profile}
     (e : Standard.prepare t p.val full reals profile = .ok plan) :
-    Standard.linkSources t ss full reals profile = .ok (p.cached plan cache) := by
-  have h : (linkFilesWith plan.rules plan.types plan.hooks p.val).toOption.isSome := by rw [cache.property]; rfl
-  rw [p.cached_eq_start plan cache h]
-  exact p.start_standard_ok e h
+    Standard.linkSources t ss full reals profile = .ok (p.cached plan cache) :=
+  Checkpoint.source_iff.mpr ⟨e, cache.property⟩
 
 variable {prev : Sources} (imports : Standard.Linked t prev)
   (suffix : {b // linkAfter imports.prepared.hooks imports.development p.val = .ok b})

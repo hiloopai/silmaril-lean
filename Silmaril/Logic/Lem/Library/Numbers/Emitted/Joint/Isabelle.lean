@@ -75,10 +75,13 @@ private theorem valid (hit : p ∈ rows) (yes : p.value? true .bool = some true)
   obtain ⟨v,e,_⟩ := Option.map_eq_some_iff.mp yes
   exact ⟨v,e,(iff (alignment rows) hit e).mpr yes⟩
 
-theorem joint (cs : List Certified) : ∃ N, Satisfied.{0} (cs.map Subtype.val) N := by
-  refine ⟨witness _,⟨alignment _⟩,fun p hit => ?_⟩
+theorem witness_satisfied (cs : List Certified) : Satisfied (cs.map Subtype.val) (witness _) := by
+  refine ⟨⟨alignment _⟩,fun p hit => ?_⟩
   obtain ⟨c,_,rfl⟩ := List.mem_map.mp hit
   exact valid hit c.property
+
+theorem joint (cs : List Certified) : ∃ N, Satisfied.{0} (cs.map Subtype.val) N :=
+  ⟨witness _,witness_satisfied cs⟩
 
 theorem complete {ss} {d : Standard.Linked .isabelle ss} {b} (cs : List Certified)
     (ok : check d b (cs.map Subtype.val)) :

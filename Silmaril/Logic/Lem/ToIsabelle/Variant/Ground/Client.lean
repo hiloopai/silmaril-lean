@@ -25,13 +25,26 @@ theorem client_equation_iff {D J : TypeModel} {F G : Fragment} {M : @Model D F} 
   refine forall_congr' fun δ => ?_
   cases Subsingleton.elim δ Fin.elim0; exact Γ.env.forall_congr (x.equation y)
 
+/-- Evaluate a linked assertion in the pinned runtime. -/
+theorem claim_run_iff {w : Elaboration.World} (p : Elaboration.Claim w) :
+    (translate (Development.assertion p)).holds (expand (Development.runtime w)) ↔ p.run = true := by
+  rw [satisfaction, restrict_expand]; exact Development.assertion_iff _ _
+
+/-- Compare the values of closed Core programs, including instantiated
+definitions, in the two induced Isabelle tables. -/
+theorem client_value {D J : TypeModel} {F G : Fragment} {M : @Model D F} {N : @Model J G}
+    {a : Types D J} (p : Program M N .empty a) :
+    a.back ((nativeEquiv J Fin.elim0 a.dst).symm (value (encodeTable N) p.dst Fin.elim0)) =
+      (nativeEquiv D Fin.elim0 a.src).symm (value (encodeTable M) p.src Fin.elim0) := by
+  erw [value_eq, value_eq, decodeTable_encodeTable, decodeTable_encodeTable, Equiv.symm_apply_apply, Equiv.symm_apply_apply]
+  exact (p.commutes (fun i => i.elim0)).trans (congrArg (run M p.src) (funext fun i => i.elim0))
+
 /-- The two saved bodies, read in the induced Isabelle interpretations,
 denote corresponding values even when their result carriers differ. -/
 theorem saved_value {w v : Elaboration.World} {k : Elaboration.Key} {a : Types w.types v.types}
     (c : Certificate w v k a) :
     a.back ((nativeEquiv v.types Fin.elim0 a.dst).symm (value (encodeTable v.runtime) c.dst.body Fin.elim0)) =
-      (nativeEquiv w.types Fin.elim0 a.src).symm (value (encodeTable w.runtime) c.src.body Fin.elim0) := by
-  simp only [value_eq, decodeTable_encodeTable, Equiv.symm_apply_apply]
-  rw [← c.src.agrees, ← c.dst.agrees]; exact c.symbols
+      (nativeEquiv w.types Fin.elim0 a.src).symm (value (encodeTable w.runtime) c.src.body Fin.elim0) :=
+  client_value c.program
 
 end Silmaril.Logic.Lem.ToIsabelle.Variant.Ground

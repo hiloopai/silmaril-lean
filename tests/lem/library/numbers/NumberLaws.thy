@@ -33,6 +33,12 @@ qed
 declare rationalPowInteger.simps [simp del]
 declare realPowInteger.simps [simp del]
 
+lemma rational_projections:
+  "0 < snd (quotient_of r)"
+  "coprime (fst (quotient_of r)) (snd (quotient_of r))"
+  "Fract (fst (quotient_of r)) (snd (quotient_of r)) = r"
+  by (rule quotient_of_denom_pos', rule quotient_of_coprime[where r = r], simp_all)
+
 lemma rational_power:
   "rationalPowInteger b (int n) = b ^ n \<and>
    rationalPowInteger b (- int n) = (inverse b) ^ n"
@@ -123,7 +129,7 @@ lemma malformed:
   by (simp add: integerOfString_def integerOfChar_def; presburger)
 
 ML \<open>
-  val laws = @{thms rational_power real_power binary_power word_power
+  val laws = @{thms rational_projections rational_power real_power binary_power word_power
                      signed_cast word_abs minimum_abs
                      digit helper signed_decimal malformed
                      nonnegative_root negative_root different_roots}

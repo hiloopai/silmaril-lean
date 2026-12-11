@@ -31,8 +31,9 @@ def Header (ps : List String) (r : Surface.Relation) (t : Telescope ps.length) :
     E.types.forms ps r.scheme.body.val (Binders.predTy t.types)
 
 def context (ps : List String) (σ : Signature ps.length rs.length) : Context w ps σ :=
-  ⟨s.visible, if generates rs then E.relations else [], memberNames rs,
-    if (witnessNames rs).isEmpty then [] else E.witnessed⟩
+  { visible := s.visible, blocked := if generates rs then E.relations else [], names := memberNames rs
+    guardBlocked := if (witnessNames rs).isEmpty then [] else E.witnessed
+    plain := !generates rs }
 
 variable {n : Nat} {σ : Signature n rs.length}
 

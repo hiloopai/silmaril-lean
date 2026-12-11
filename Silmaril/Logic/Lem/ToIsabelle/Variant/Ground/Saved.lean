@@ -55,11 +55,15 @@ abbrev Rule := Binding sw tw ids
 variable {i : plan.header.Index} (c : grp.Tag i) {name : String} (pub : named c name)
   (a : T) (ok : Programs.arg c = a.types (object same Programs.S Programs.R))
 
+include ok in
+theorem fieldAt (j : grp.Slot i c) :
+    a.types (object agree indexed.layout regular.layout) = field agree indexed.layout regular.layout i c j := by
+  have e : j = slot c := Fin.ext (Nat.lt_one_iff.mp (lt_of_lt_of_eq j.isLt (unary i c)))
+  subst j; lem_show a.types (object same Programs.S Programs.R) = Programs.arg c; exact ok.symm
+
 def constructor (channel : Standard.Variant.Indexed.Ground.Channel) : Rule :=
   Standard.Variant.Indexed.Ground.binding checked i c pub before after indexed regular agree
-    (fun _ => a) (fun j => by
-      have e : j = slot c := Fin.ext (Nat.lt_one_iff.mp (lt_of_lt_of_eq j.isLt (unary i c)))
-      rw [e]; lem_show a.types (object same Programs.S Programs.R) = Programs.arg c; exact ok.symm) channel
+    (fun _ => a) (fieldAt c a ok) channel
 
 def constructors (channel : Standard.Variant.Indexed.Ground.Channel) : List Rule :=
   [constructor leaf names.1 .bool Programs.leafType channel,

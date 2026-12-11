@@ -6,8 +6,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
 meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
-import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Thms
-meta import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Assertions.Thms
+import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Machine.Thms
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Printed.Machine.Thms
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -38,8 +38,45 @@ private def literals (ss : Sources) : List Nat :=
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
 
 open Schemas.Printed in
+private def machineRows {ss t} (d : Standard.Linked t ss) (c : Schemas.Linked.Certificate d)
+    (rd : Observations.Reader d) (path : String) : IO Unit := do
+  let rows := (← IO.FS.lines path).toList.map (·.splitOn " ")
+  let n := if t == .hol then 50 else 51
+  unless rows.length == n do throw (IO.userError "unexpected Machine_word count")
+  let _ ← IO.ofExcept (Machine.check d c rd rows)
+  let tab := Machine.table d c
+  let row := fun k => rows.find? (fun xs => xs[3]? == some k)
+  let rejectedTrue := fun k xs =>
+    match Machine.decode d tab k xs with
+    | some p => Machine.value d c p.val && (Machine.match? d c rd tab k xs).isNone
+    | none => false
+  for (k, z) in [("extract_concat_test", 1234#16), ("update_test", 1106#16)] do
+    let some xs := row k | throw (IO.userError k)
+    let some m := Machine.match? d c rd tab k xs | throw (IO.userError k)
+    let q := m.source.claim
+    unless (Machine.pair? d c rd (Directives.Linker.beta q.term) (Machine.reduced d m.printed)).isSome &&
+        (Observations.field? d rd q z).isSome do throw (IO.userError s!"unmatched printed field operands at {k}")
+  -- On identical operands signed and unsigned strict order have the
+  -- same result. Preserve the operands and change the entire relation.
+  let name := "signedLess_test_3"
+  let some xs := row name | throw (IO.userError name)
+  let op := Machine.orderName (t == .isabelle)
+  let wrong := String.intercalate " " (op .unsignedLess)
+  let bad := ((String.intercalate " " xs).replace (String.intercalate " " (op .signedLess)) wrong).splitOn " "
+  unless rejectedTrue name bad do
+    throw (IO.userError "confused signed and unsigned order")
+  -- Both field equations are true and have the same relation and width.
+  -- Substituting the other proposition changes both operand values.
+  let expected := "update_test"
+  let some xs := row "extract_concat_test" | throw (IO.userError "missing extraction")
+  let bad := xs.map (fun x => if x == "extract_concat_test" then expected else x)
+  unless rejectedTrue expected bad do
+    throw (IO.userError "accepted different field operands")
+  IO.println s!"{if t == .hol then "hol" else "isa"} matched {n} Machine_word propositions and rejected two true substitutes"
+
+open Schemas.Printed in
 private def readback {ss t} (d : Standard.Linked t ss) (c : Schemas.Linked.Certificate d)
-    (path : String) : IO Unit := do
+    (path : String) (machine : Option String) : IO Unit := do
   let rows := (← IO.FS.lines path).toList.map (·.splitOn " ")
   unless rows.length == 216 do throw (IO.userError "expected all 216 Word claims")
   let assertions := rows.take 211
@@ -61,9 +98,11 @@ private def readback {ss t} (d : Standard.Linked t ss) (c : Schemas.Linked.Certi
       throw (IO.userError s!"undetected edit of {k}")
   IO.println s!"{if t == .hol then "hol" else "isa"} matched all 216 stored Word propositions and rejected three changes"
 
-private def equations {ss t} (d : Standard.Linked t ss) (file : Option String) : IO Unit := do
+  if let some file := machine then machineRows d c rd file
+
+private def equations {ss t} (d : Standard.Linked t ss) (file machine : Option String) : IO Unit := do
   let some c := Schemas.Linked.verify? d | throw (IO.userError "unverified Word methods or equations")
-  if let some path := file then readback d c path
+  if let some path := file then readback d c path machine
   let some ops := Schemas.Linked.Operators.check? d c
     | throw (IO.userError "unverified Word arithmetic")
   let div := ops.binary (.division .quot)
@@ -127,8 +166,8 @@ private def replay (files : List String) {ss} (h : Standard.Linked .hol ss) (i :
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
-      equations h files[0]?
-      equations i files[1]?
+      equations h files[0]? files[2]?
+      equations i files[1]? files[3]?
       let _ ← IO.ofExcept ((Schemas.methods ps.pairs).mapError toString)
       for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
         unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
@@ -167,7 +206,7 @@ private def replay (files : List String) {ss} (h : Standard.Linked .hol ss) (i :
 
 public def main (args : List String) : IO Unit := do
   let dir :: files := args | throw (IO.userError "expected the pinned checkout")
-  unless files.isEmpty || files.length == 2 do throw (IO.userError "expected both HOL4 and Isabelle readbacks")
+  unless [0, 2, 4].contains files.length do throw (IO.userError "expected both HOL4 and Isabelle readbacks")
   let names := ["bool","basic_classes","function","maybe","num","tuple","list","string","show","word","machine_word"]
   let ss ← names.mapM fun n => do
     let name := n ++ ".lem"

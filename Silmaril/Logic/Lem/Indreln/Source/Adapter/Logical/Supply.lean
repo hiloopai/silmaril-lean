@@ -59,9 +59,10 @@ def Batch.withFull (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : w.
 /-- Only after checking the source and its complete publication may a
 batch without requested modes fall back to the logical interpretation. -/
 def installWithFull (hp : (policy t).Included r) (hr : w.rules = some r)
-    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
+    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication)
+    (go? : Option (Reader w s.visible) := none) :
     Elaboration.Check (Installation w s d pub) := do
-  let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
+  let ⟨g⟩ ← (checkBatch t w s d pub go?).map ULift.up
   if hg : generates g.group.members then
     g.generated ⟨Q.specialize w.types, Q.specialize_eq _⟩ hp hr realize
   else
@@ -74,9 +75,9 @@ def withPredicates (t : Surface.Target) (D : TypeModel) (realize : Realizer D) :
   | none => adapter t D realize
   | some Q => fun _ i => {
       plan := plan
-      install w hr hd s d pub _ :=
+      install w hr hd s d pub go :=
         if d.val matches .relations .. then
-          some (installWithFull (w := w) Q i.rules hr (hd.symm ▸ realize) s d pub)
+          some (installWithFull (w := w) Q i.rules hr (hd.symm ▸ realize) s d pub (some go))
         else none }
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter

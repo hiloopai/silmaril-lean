@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Source.Expression.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
 
 /-! # Check name exclusion before delegating to the file's expression rules -/
 
@@ -17,6 +18,13 @@ def ordinary (ban : List String) : Nat → (e : Surface.Expr) → Check (PLift (
     | .ident p =>
       if h : p.root.val ∉ ban then .ok ⟨.ident h⟩
       else reject span ("forbidden relation or generated name " ++ p.root.val)
+    | .field e _ => do return ⟨.field (← go e).down⟩
+    | .set xs => do
+      let hs ← Generation.gather fun i => go (xs.get i)
+      return ⟨.set (by
+        intro x hx
+        obtain ⟨i, rfl⟩ := List.mem_iff_get.mp hx
+        exact (hs i).down)⟩
     | .lit (.bool _) => .ok ⟨.bool⟩
     | .lit (.num ..) => .ok ⟨.num⟩
     | .lit (.str ..) => .ok ⟨.str⟩

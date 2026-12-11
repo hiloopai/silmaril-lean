@@ -90,11 +90,18 @@ include std in
 lookups can come from a qualified binding and a saved-body
 certificate. Its symbol need not have definitionally equal type
 argument vectors to the reference in the dependency schedule. -/
+theorem lookup_iff {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
+    {k : Elaboration.Key} (name : d.development.world.lookup k = some ⟨r.scheme, f _ r.sym⟩)
+    (saved : d.development.world.lookup k = some ⟨_, c⟩) :
+    HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) ↔ Required d L f K r :=
+  Proofs.lookup_iff std name saved
+
+include std in
 theorem lookup_value {a : Core.Ty 0} {c : d.development.world.frag.Const ⟨0, a⟩} {r : Core.Ref F 0}
     {k : Elaboration.Key} (name : d.development.world.lookup k = some ⟨r.scheme, f _ r.sym⟩)
     (saved : d.development.world.lookup k = some ⟨_, c⟩) (ok : Required d L f K r) :
     HEq ((L.globals [] r).closed (K.restrict S)) (d.development.world.runtime _ c Fin.elim0) :=
-  Proofs.lookup_value std name saved ok
+  (lookup_iff std name saved).mpr ok
 
 section Declaration
 
@@ -111,16 +118,25 @@ def Row.rebound {m} (Γ : Context w.types d.development.world.types m) :
     (dst ▸ ((matches? _ (u.ref.map f) u.key (u.rhs.map f)).get u.checked).down) Γ
 
 include std body src dst in
+/-- A checked defining equation characterizes the original instance
+at the qualified name. Other type instances may be interpreted differently. -/
+theorem Row.rebound_iff (uses : ∀ z ∈ Lem.ToHOL.refs u.rhs, Required d L f K z) :
+    (kernelRoom O).Sat (.mk K) u.equation.lower ↔
+      HEq ((L.globals [] u.ref).closed (K.restrict S)) (e.symm (@Core.Ref.eval _ w.types _ w.runtime Fin.elim0 r)) := by
+  have h := heq_of_eq (e.eq_symm_apply.mpr ((u.rebound r body src dst .empty).commutes (fun i => i.elim0)))
+  let _ := d.development.world.types
+  exact ((Proofs.row_iff std u uses).trans
+    (Lem.Standard.VerifiedTargets.Emitted.named_global_iff L _ _ std u.ref).symm).trans
+    ⟨fun x => x.trans h, fun x => x.trans h.symm⟩
+
+include std body src dst in
 /-- The independently interpreted, qualified target constant itself
 has the original value in the new coordinates. The RHS occurrences can
 be discharged from earlier rows. -/
 theorem Row.rebound_value (uses : ∀ z ∈ Lem.ToHOL.refs u.rhs, Required d L f K z)
     (law : (kernelRoom O).Sat (.mk K) u.equation.lower) :
-    HEq ((L.globals [] u.ref).closed (K.restrict S)) (e.symm (@Core.Ref.eval _ w.types _ w.runtime Fin.elim0 r)) := by
-  let _ := d.development.world.types
-  have h := (Lem.Standard.VerifiedTargets.Emitted.named_global_iff L (d.development.world.runtime.reduct f)
-    (K.restrict S) std u.ref).mpr ((Proofs.row_iff std u uses).mp law)
-  exact h.trans (heq_of_eq (e.eq_symm_apply.mpr ((u.rebound r body src dst .empty).commutes (fun i => i.elim0))))
+    HEq ((L.globals [] u.ref).closed (K.restrict S)) (e.symm (@Core.Ref.eval _ w.types _ w.runtime Fin.elim0 r)) :=
+  (Row.rebound_iff std u r body src dst uses).mp law
 
 end Declaration
 
@@ -134,6 +150,14 @@ theorem equations_iff (h : Equation.check eq initial (rows.map (Row.step std)) g
       (∀ u ∈ rows, Required d L f K u.ref) ∧ ∀ r ∈ goal, Required d L f K r := by
   simpa only [List.forall_mem_map, Row.step] using Equation.holds_iff h base
 
+/-- When every checked declaration is requested, the equations
+characterize agreement on exactly the requested instances. -/
+theorem declarations_iff (h : Equation.check eq initial (rows.map (Row.step std)) goal)
+    (base : ∀ r ∈ initial, Required d L f K r) (cover : rows.map Row.ref ⊆ goal) :
+    (∀ u ∈ rows, (kernelRoom O).Sat (.mk K) u.equation.lower) ↔ ∀ r ∈ goal, Required d L f K r :=
+  (equations_iff std h base).trans
+    ⟨And.right, fun all => ⟨fun u hu => all _ (cover (List.mem_map.mpr ⟨u, hu, rfl⟩)), all⟩⟩
+
 /-- A single interpretation satisfies the equations for every checked
 row of an injective link. This witness imposes no imported theory. -/
 theorem consistent (sep : B.Separated) (inj : Function.Injective L.name) :
@@ -143,6 +167,22 @@ theorem consistent (sep : B.Separated) (inj : Function.Injective L.name) :
 
 variable {D : Core.TypeModel} {G : Core.Fragment} {M : @Core.Model D G}
   {m} {Γ : Context D d.development.world.types m} {a : Types D d.development.world.types}
+
+include std in
+/-- Value of a qualified open operand in the independent model.
+Inputs travel to the original carriers and the output travels back.
+The schedule need only cover this operand. -/
+theorem value (p : Program M d.development.world.runtime Γ a)
+    (u : Core.Term F Γ.dst a.dst) (mapped : u.map f = p.dst)
+    (ok : ∀ r ∈ Lem.ToHOL.refs u, Required d L f K r) {Δ} (v : Slots B Γ.dst Δ)
+    (ρ : @Core.Env _ _ d.development.world.types Fin.elim0 Γ.dst)
+    (η : Env K.families (Δ.map (Fam.subst Fin.elim0)))
+    (vars : ∀ i, HEq ((Term.var ((v i).subst Fin.elim0)).denote (K.restrict S) η) (ρ i)) :
+    HEq (((translate L u v).subst Fin.elim0).denote (K.restrict S) η)
+      (a.back.symm (run M p.src (Γ.env ρ))) := by
+  have h := Proofs.eval_map std u ok v ρ η vars
+  rw [mapped] at h
+  exact h.trans (heq_of_eq (a.back.eq_symm_apply.mpr (p.commutes ρ)))
 
 include std in
 /-- A qualified specialization compared with the original sorted

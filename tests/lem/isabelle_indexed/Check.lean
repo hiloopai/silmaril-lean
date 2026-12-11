@@ -1,7 +1,11 @@
 module
 
-import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
-meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Certificate
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Matches
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Matches
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Refusals
+import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
+meta import Silmaril.Logic.Lem.ToIsabelle.Variant.Ground.Instances
 
 /-! Replay the exact kernel-checked source bytes and their checked ground specialization. -/
 
@@ -55,7 +59,21 @@ private def clients : IO Unit := do
       (check? rules "bud" (.arr .bool child)).isNone &&
       reader? == some false && (check? readerRules "read" (.arr root .bool)).isNone do
     throw (IO.userError "unexpected saved translation")
-  IO.println "Translated bud, fallen, plant and swap. Rejected changed branches, identity, type and unsupported reader."
+  unless read?.isSome && (claim? true).isSome && (claim? false).isSome &&
+      outerOnly? == some false && probe? 0 && !probe? 1 do
+    throw (IO.userError "unexpected pattern guard check")
+  IO.println "Translated the saved reader and claims. Rejected a missing inner guard and a guard on another variable."
+
+open ToIsabelle.Variant.Ground.Example.Sprout in
+private def instances : IO (String × String) := do
+  let [("sprout.lem", before)] := files poly | throw (IO.userError "unexpected original scheme client")
+  let after := ((before.replace "forall 'a. " "").replace "vine 2 'a" "vine2").replace "'a" "bool"
+  unless [("sprout.lem", after)] == files mono &&
+      (tip? [.bool]).isSome && (pick? [.bool]).isSome && got?.isSome &&
+      (pick? []).isNone && (pick? [.nat]).isNone && (pick? [.bool, .bool]).isNone do
+    throw (IO.userError "unexpected specialization of a saved scheme")
+  IO.println "Translated tip and pick at bool and their linked use. Rejected wrong type and arity."
+  return (before, after)
 
 public def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "expected a replay directory")
@@ -69,6 +87,7 @@ public def main (args : List String) : IO Unit := do
   let imported ← IO.FS.readFile (root / "imported.lem")
   requests
   clients
+  let (sprout, specializedSprout) ← instances
   let [("garden.lem", garden)] := files ToIsabelle.Variant.Ground.Example.Saved.garden
     | throw (IO.userError "unexpected client module")
   for t in [Surface.Target.isabelle, .hol] do
@@ -103,5 +122,6 @@ public def main (args : List String) : IO Unit := do
           rejected "missing specialization" (specialized f.schema [member "tree" .bool, member "branch" (.list .bool)] false)
   IO.println "Both Standard selections checked Vine, its specialization, schema mutations, wrappers and two more indexed groups."
   for (file, body) in files src ++ [("grove.lem", grove),
+      ("sprout.lem", sprout), ("ground/sprout.lem", specializedSprout),
       ("garden.lem", garden), ("ground/garden.lem", garden), ("ground/vine.lem", ground), ("ground/client.lem", useGround)] do
     IO.FS.writeFile (root / file) body

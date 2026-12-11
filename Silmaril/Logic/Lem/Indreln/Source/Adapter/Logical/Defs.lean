@@ -108,17 +108,25 @@ def Batch.generated (g : Batch t w s d pub) (Q : Full w.types) (hp : (policy t).
 /-- This opt-in route uses full function spaces. Generated batches still
 require a complete program and validated carriers. -/
 noncomputable def logicalInstall (hp : (policy t).Included r) (hr : w.rules = some r)
-    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
+    (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication)
+    (go? : Option (Reader w s.visible) := none) :
     Elaboration.Check (Installation w s d pub) := do
-  let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
+  let ⟨g⟩ ← (checkBatch t w s d pub go?).map ULift.up
   if h : generates g.group.members then g.generated ⟨Compile.quantifierModel, rfl⟩ hp hr realize
   else return g.logical hp hr h
+
+theorem logicalInstall_preserved (hp : (policy t).Included r) (hr : w.rules = some r)
+    (realize : Realizer w.types) {g : Batch t w s d pub} (checked : checkBatch t w s d pub = .ok g)
+    (go : Reader w s.visible) :
+    logicalInstall hp hr realize s d pub (some go) = logicalInstall hp hr realize s d pub := by
+  unfold logicalInstall
+  rw [checkBatch_preserved checked go, checked]
 
 noncomputable def logicalHooksIn (hp : (policy t).Included r) (D : TypeModel)
     (realize : Realizer D := fun _ => none) : Elaboration.Hooks (some r) D where
   plan := plan
-  install w hr hd s d pub _ :=
-    if d.val matches .relations .. then some (logicalInstall (w := w) hp hr (hd.symm ▸ realize) s d pub)
+  install w hr hd s d pub go :=
+    if d.val matches .relations .. then some (logicalInstall (w := w) hp hr (hd.symm ▸ realize) s d pub (some go))
     else none
 
 noncomputable def logical (t : Surface.Target) (D : TypeModel) (realize : Realizer D := fun _ => none) :

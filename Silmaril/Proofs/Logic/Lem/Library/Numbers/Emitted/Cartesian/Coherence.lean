@@ -78,20 +78,13 @@ public theorem models : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs), x.agr
 
 variable {P : HOL4.Signature (ops O)}
 
-private def valueOf (m : Meaning H) (c : HOL4.Instance (ops O) 0) : HOL4.Value (families H) c.type :=
-  @HOL.TermModel.denote _ _ _ m (.const c) _ rfl
-
 private theorem law_iff {r} (x : Declaration B S r) {m n : Meaning H}
     (e : valueOf m x.const = valueOf n x.const) (A : Carriers B H) :
     x.Law A m ↔ x.Law A n := by
-  have casted {a b : HOL4.Ty (ops O) 0} (t : HOL4.Term S [] a) (h : a = b)
-      (he : t.closed ((kernel m).restrict S) = t.closed ((kernel n).restrict S)) :
-      (h ▸ t : HOL4.Term S [] b).closed ((kernel m).restrict S) =
-        (h ▸ t : HOL4.Term S [] b).closed ((kernel n).restrict S) := by cases h; exact he
   unfold Declaration.Law Declaration.term
-  rw [casted (.const x.const x.visible) x.type e]; rfl
+  rw [closed_cast_eq (m := m) (n := n) (.const x.const x.visible) x.type e]; rfl
 
-private theorem value_parent {m n : Meaning H}
+public theorem value_parent {m n : Meaning H}
     (e : (kernel m).restrict P = (kernel n).restrict P)
     {c : HOL4.Instance (ops O) 0} (vis : c.visible P) :
     valueOf m c = valueOf n c := by
@@ -100,14 +93,7 @@ private theorem value_parent {m n : Meaning H}
 
 variable (P) (m n : Meaning H)
 
-@[instance_reducible] private noncomputable def keep : Meaning H := by
-  classical
-  letI := (families H).toHOL
-  exact { denote := fun
-    | .const c, t, h =>
-      @HOL.TermModel.denote _ _ _ (if c.visible P then m else n) (.const c) t h }
-
-private theorem restrict_keep : (kernel (keep P m n)).restrict P = (kernel m).restrict P := by
+public theorem restrict_keep : (kernel (keep P m n)).restrict P = (kernel m).restrict P := by
   classical
   unfold HOL4.KernelModel.restrict
   congr 1
@@ -115,6 +101,12 @@ private theorem restrict_keep : (kernel (keep P m n)).restrict P = (kernel m).re
   let c : HOL4.Instance (ops O) 0 := ⟨q,s,σ⟩
   change valueOf (if c.visible P then m else n) c = valueOf m c
   rw [ite_eq_left (show c.visible P from h)]
+
+public theorem value_other {c : HOL4.Instance (ops O) 0} (vis : ¬ c.visible P) :
+    valueOf (keep P m n) c = valueOf n c := by
+  classical
+  change valueOf (if c.visible P then m else n) c = _
+  rw [ite_eq_right vis]
 
 variable {m n P}
 public theorem extend_iff (A : Carriers B H) (m : Meaning H) (P : HOL4.Signature (ops O))
@@ -131,9 +123,6 @@ public theorem extend_iff (A : Carriers B H) (m : Meaning H) (P : HOL4.Signature
     let u := (x j).imports r h
     by_cases vis : u.const.visible P
     · exact (law_iff _ (value_parent (restrict_keep P m n) vis) A).mpr (ok j r h vis)
-    · have e : valueOf (keep P m n) u.const = valueOf n u.const := by
-        change valueOf (if u.const.visible P then m else n) u.const = _
-        rw [ite_eq_right vis]
-      exact (law_iff u e A).mpr (hn (x j) r h)
+    · exact (law_iff u (value_other P m n vis) A).mpr (hn (x j) r h)
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Proofs
