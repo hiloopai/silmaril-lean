@@ -289,6 +289,50 @@ make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Adapter.Tests 
 [find]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map_extra.lem#L17-L24
 [convert]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L36
 
+### Checking the original installation in other models
+
+[Collections.Installation.Thms](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Thms.lean)
+supplies Whole callbacks for the six collection modules. For a linked
+setup `c`, combine `Installation.standard c.prepared c.incl` with
+the other bundles using `Bundle.union`. Keep `c.hooks` when calling
+`readerWith`. If HOL4 uses `Ordered.policy p arb`, include
+`Installation.ordered p arb incOrdered` as well. The latter requires
+the inclusion of that policy in the active one. Under an outer
+`Unfoldr.rules` use `Component.right` for this inclusion.
+
+The [live checker](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Defs.lean)
+validates the scoped signature, ASCII alias, publication, projected
+class requirements in order, exact polymorphic input and single
+definition note. `Binding.input` identifies the same symbol in the
+initial component. `linked` requires an occurrence in the actual
+history and an admitted model. `target_exports` instead takes a target
+model satisfying the compiled defining equations. Both give equality
+of the export and the incoming symbol through the actual suffix.
+
+By `Exports.reference_iff`, a lifted implementation describes the
+export exactly when it describes that symbol. `Exports.apply` then
+removes the ordered dictionary prefix. Arbitrary candidate inputs may
+depend on those dictionaries. In the designated runtime,
+`Binding.realized` gives the supplied operation directly. The
+[map union biases](#finite-maps-and-the-two-unions), finiteness
+conditions and [HOL4 choice of an arbitrary function](#hol4-arbitrary-ordered-conversion)
+still apply.
+
+The [type-only checker](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Unavailable.lean)
+requires a missing supply and checks either an unchanged world for
+a comparison specification or a single qualified note for an extremum.
+`typeOnly_valid` gives unchanged lookups and interpretations.
+`Missing.absent` rules out both ordinary and specialized symbols
+throughout a separated build containing the job.
+
+The [kernel fixture](../../../Silmaril/Logic/Lem/Library/Collections/Installation/Tests.lean)
+reads both supplemented profiles and rejects a same-scheme substitution,
+a changed note, reordered requirements and an extra step.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Installation.Tests'
+```
+
 ## Bounded and unbounded set iteration
 
 [Set.leastFixedPoint][set-bounded] returns the current set at zero

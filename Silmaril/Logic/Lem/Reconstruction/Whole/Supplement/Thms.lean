@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Defs
+public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Supplement
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Whole.Supplement
 
 /-! # Reusing checks at the extended policy of a Lem link -/
@@ -22,6 +23,10 @@ theorem Supplement.mapped (level : String → Nat) :
 theorem Supplement.PreservesHeaders.allocations {base : Rules} (back : PreservesHeaders base r) :
     PreservesAllocations base r :=
   fun w s d pub v h => back w s d pub v (Supplement.Proofs.alloc_header h)
+
+theorem Supplement.PreservesHeaders.description {base : Rules} (back : PreservesHeaders base r) :
+    Standard.Denotation.Whole.PreservesDescription base r :=
+  fun w s _ _ _ v _ => back w s _ _ v rfl
 
 theorem Supplement.unfoldr (r : Rules) :
     PreservesAllocations r ((Library.Lists.Unfoldr.rules r.target).union r rfl) :=
@@ -69,7 +74,7 @@ def withAllocations (B : Bundle (some r) p.types) (back : PreservesAllocations p
   ((ofInstall types).union (ofInstall numeric)).union B
 
 def withHeaders (B : Bundle (some r) p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
-  B.withAllocations p back.allocations
+  (B.withAllocations p back.allocations).withDescription p back.description
 
 def headers (inc : Component p.rules r p.types) (back : PreservesHeaders p.rules r)
     (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=
@@ -101,14 +106,17 @@ def nominal (want : Key → Bool := fun _ => true) (fuel := 256)
   let relations := ofReader (Indreln.Source.Coverage.reader own) p.types
   let body := written p (.adapterFor p want)
   let base := headers p (nominalComponent p want) (Supplement.nominal p.groups want) fuel hooks
-  base.union (relations.union body)
+  let ownFields := (Directives.Linker.Field.Whole.Owns.written want).union (.standard p) rfl
+  base.union ((relations.union body).union (fieldsWith p ownFields))
 
 /-- Preserve direct and mapped alternatives at the same relation job. -/
 def mapped (level : String → Nat) (fuel := 256)
     (hooks : Hooks (some (mappedRules p.rules level)) p.types := p.adapter _ (mappedComponent p.rules level p.types)) :
     Bundle (some (mappedRules p.rules level)) p.types :=
   let base := headers p (mappedComponent p.rules level p.types) (Supplement.mapped level) fuel hooks
-  base.union (ofReader (Indreln.Source.Mapped.Coverage.combined p.ownsRelations level) p.types)
+  let relations := ofReader (Indreln.Source.Mapped.Coverage.combined p.ownsRelations level) p.types
+  let ownFields := (Directives.Linker.Field.Whole.Owns.mapped level).union (.standard p) rfl
+  base.union (relations.union (fieldsWith p ownFields))
 
 /-- Mapped policy outside the written nominal policy, in that order. -/
 def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true) (fuel := 256)
@@ -123,7 +131,10 @@ def mappedNominal (level : String → Nat) (want : Key → Bool := fun _ => true
   let inc := mappedNominalComponent p level want
   let back : PreservesHeaders p.rules (mappedRules (nominalRules p want) level) :=
     (Supplement.nominal p.groups want).trans (Supplement.mapped level)
-  (headers p inc back fuel hooks).union (relations.union body)
+  let ownFields := (Directives.Linker.Field.Whole.Owns.mapped level).union
+    ((Directives.Linker.Field.Whole.Owns.written want).union (.standard p) rfl) rfl
+  let base := headers p inc back fuel hooks
+  base.union ((relations.union body).union (fieldsWith p ownFields))
 
 end Bundle
 end Silmaril.Logic.Lem.Reconstruction.Whole

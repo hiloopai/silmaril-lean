@@ -43,9 +43,9 @@ def binder? (ns : Namespace) (ps : List String) (fuel : Nat)
   match h : simple p with
   | none | some (_, none) => some ⟨by intro _ _ e; rw [h] at e; cases e⟩
   | some (_, some t) => do
-    let ok : PLift (Elaboration.Shape.TypeOf ns ps t.val k.val ∨ PartialDomain.Fits ns t (TupleShape.lower k.val)) ←
+    let ok : PLift (Elaboration.Shape.TypeOf ns ps t.val k.val ∨ PartialDomain.FitsIn ns ps t (TupleShape.lower k.val)) ←
       (written? ns ps fuel t k).map (fun g => ⟨.inl g.down⟩) <|>
-      (PartialDomain.check ns fuel t a).map (fun g => ⟨.inr (k.property.2.symm ▸ g.down)⟩)
+      (PartialDomain.checkIn ns ps fuel t a).map (fun g => ⟨.inr (k.property.2.symm ▸ g.down)⟩)
     return ⟨by intro _ _ e; cases h.symm.trans e; exact ok.down⟩
 
 def instance? (keys : Schemes) (name : Key) (s : Core.Scheme)

@@ -1,4 +1,4 @@
-"""Require a Whole reader witness for every pinned library let rec on both selections."""
+"""Require Whole trees with a primitive-input law for every pinned library let rec on both selections."""
 
 import argparse
 import json
@@ -22,7 +22,7 @@ def replay(work, remote):
     if len(files) != 29 or len(expected) != 52:
         raise ValueError("unexpected pinned library inventory")
     paths = [p.relative_to(src).as_posix() for p in files]
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Unfold.Written.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Recursion.Unfold.Written.Inputs.BundleTests")
     env = driver_environment(work, coverage=True)
     rows = run("lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false",
                *compiled_standard(work), "--run", HERE / "recursion/Written.lean", src, *paths, env=env)

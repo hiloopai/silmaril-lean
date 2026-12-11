@@ -103,8 +103,9 @@ for per-form obligations. Four checks matter when applying the manual.
   freshly and keeps local lets monomorphic. An ascription checks a type.
   It cannot coerce `bool` to `list bool`. Overloaded numerals, dictionary
   selection and length entailments have [separate rules](lem-coverage.md#obligations-by-construct).
+  Inner annotations and independent holes in formal types work together.
   Pinned positives still outside ordinary inference include `let z = (true : _)`
-  and `let f x y = (x, (y : 'a))`.
+  and `let f x y = (fun z -> (x : 'a)) y`.
 - **Backend operations (§§7.9, 7.13–14, 8).** Renames and printer fixities leave
   the source tree intact. [Typed expansion](lem-directives.md#typed-expansion)
   requires agreement to replace a live body. The pin accepts `val f : bool -> bool`,
