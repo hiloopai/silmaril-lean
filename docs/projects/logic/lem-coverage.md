@@ -388,6 +388,9 @@ give the same result.
   discharge link and comparison for both targets with a local import
   facade. On numeral inputs, the installed addition and multiplication
   predicates hold exactly of the scheduled outputs.
+  The [full import replay](lem-indreln.md#all-original-imports) checks
+  this property on both targets with additional interpretations.
+  Its success on all 29 original files is an executable observation.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which

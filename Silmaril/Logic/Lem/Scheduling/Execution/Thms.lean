@@ -26,6 +26,11 @@ theorem linkFilesWith_executed {r D} {h : Hooks (some r) D} {b : DevelopmentWith
     (ok : linkFilesWith r D h fs = .ok b) : b.files.Executed h :=
   Scheduling.Execution.Proofs.link ok
 
+/-- Recover the exact file entry point from the original text, for any policy. -/
+theorem linkSourcesWith_files {r D h ss} {d : SourceDevelopmentWith r D ss}
+    (ok : linkSourcesWith r D h ss = .ok d) : linkFilesWith r D h d.inputs = .ok d.development :=
+  Scheduling.Execution.Proofs.sources ok
+
 theorem compileWith_install_tail {fuel s d p jobs} {i : CheckedInstallation w s d p} {provided}
     {rest : Code i.world jobs v}
     (h : compileWith fuel w hooks (.install s d p :: jobs) = .ok ⟨v, .install i provided rest⟩) :

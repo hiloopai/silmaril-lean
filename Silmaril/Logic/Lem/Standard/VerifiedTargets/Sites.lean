@@ -66,7 +66,7 @@ theorem definition_job (a : Build t reg w fs) (P : Development.InstallPolicy) (C
     {ns : Namespace} {spec : Option Signature} {rhs : Surface.Expr}
     (job : Job.definition k ns spec rhs ∈ a.files.jobs) :
     ∃ (u : World) (sig : Signature) (b : Checked u ns sig.params [] Fin.elim0 rhs.val sig.result)
-      (tail : Extension (u.extend k sig.scheme b.term) a.world),
+      (tail : Extension (u.extend k sig.scheme b.term (Shape.exportKey u ns spec rhs sig)) a.world),
       u.lookup k = none ∧ Admitted u ns rhs.val spec sig b.term ∧
       a.world.lookup k = some ⟨sig.scheme, tail.hom _ (.inr .fresh)⟩ ∧
       ToHOL.equation ((Indreln.Binders.global (F := u.frag.sum (single sig.scheme)) (Sum.inr Single.fresh)).map tail.hom)

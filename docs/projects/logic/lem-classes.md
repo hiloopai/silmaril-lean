@@ -442,10 +442,33 @@ dictionary requirements reach the original body checker.
 [`Restriction.proposal_iff`](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Restriction/Thms.lean)
 characterizes typed reconstructions of this input in terms of the
 two children. The inference route handles simple variables under
-compound expressions. Quantifier-headed definitions, unbounded
-binders and pattern restrictions remain with other policies.
+compound expressions, including the body of a function with at
+least one parameter. Grouping alone does not turn a bare quantifier
+into a nested expression. Unbounded binders and pattern restrictions
+remain with other policies.
 `Classes.Adapter.RestrictionTests` checks both polarities, shared
-binder scope and the need for full predicates over arbitrary sets.
+binder scope, method shadowing and the need for full predicates over
+arbitrary sets.
+
+[Cmm.inj_on](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L128)
+has two nested restricted universals as its entire function body.
+The [kernel fixture](../../../tests/lem/examples/Injectivity.lean)
+links this declaration with the original Eq header and Boolean implication
+in three reduced files. On either selection, with full predicate
+quantification, `preserves` characterizes the actual export for
+arbitrary dictionaries. If each first method decides equality on its
+carrier, `inj_on_iff` identifies the result with injectivity of the
+argument function on the given set. The carriers may differ and the
+set need not be finite. The fixture does not check the rest of Cmm.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/lem/examples/Injectivity.lean
+```
+
+To compare the slices and both inferred signatures with a built
+checkout of the pin, insert `--run` before the filename and append
+`"$LEM"` after it.
 
 Run `python3 -B tests/lem/library/strings/verify.py "$LEM" standard`
 with the pinned checkout. The mathematical probe links the intact
@@ -455,8 +478,10 @@ same type and the input is a set of such pairs. The compiler's
 `-print_env` lists `Eq` followed by `SetType` on that element type.
 Lem [enumerates an ordered set of residual constraints](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1892-L1898).
 The nested predicate fallback orders requirements by module path,
-class name and inferred parameter index. `orderedRequirements_perm`
-ensures it preserves every requirement. Declared signatures retain
+class name and inferred parameter index. `orderedRequirements_eq`
+proves equality to the stable merge sort even when the kernel reduces
+a short list directly. `orderedRequirements_perm` ensures it
+preserves every requirement. Declared signatures retain
 their written order. Other inference routes keep their existing order.
 
 The same binding rules cover the unrestricted

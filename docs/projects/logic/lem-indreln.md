@@ -628,6 +628,51 @@ another relation handler first. It links the same source, but the
 comparison declines both targets. Replacing it with a handler that
 abstains restores the certificate.
 
+For original texts, use
+[`Elaboration.linkSourcesWith_files`](../../../Silmaril/Logic/Lem/Scheduling/Execution/Thms.lean).
+It recovers the precise file-link equation with the supplied hooks and
+the parse stored in the returned development. Thus if `ok` records a
+successful `linkSourcesWith`, pass `Elaboration.linkSourcesWith_files ok`
+to `linkedFiles?` and `linkedFiles_outputs`.
+
+An adapter may change unrelated declarations. `AgreesOnRelations`
+requires equal installation results for every relation declaration,
+including with the actual recursive expression checker. Its `prepend`
+theorem preserves this agreement under a common earlier handler.
+[`Setup.overOrdered_hooks`](../../../Silmaril/Logic/Lem/Indreln/Source/Comparison/Standard/Ordered.lean)
+identifies the hooks with `(a.combine (Ordered.adapter p arb) h).hooks`.
+The HOL4 ordered-list installer handles a value specification, so it
+defers to Standard on every relation. The check still tests `a` for
+priority on both jobs.
+
+#### All original imports
+
+The [optional replay](../../../tests/lem/IndrelnImports.lean) uses the
+pinned compiler's printed module list to load the arithmetic file and
+all 28 library dependencies unchanged. It keeps the mathematical
+profile, enables the [312 release word widths](lem-words.md), and uses
+the [guarded unfoldr adapter](lem-lists.md#opt-in-guarded-unfoldr).
+HOL4 also needs an interpretation of the
+[arbitrary ordered-list function](lem-collections.md#hol4-arbitrary-ordered-conversion).
+Here it returns `[]` for every argument. No ordering law follows.
+
+Ordinary Standard rejects the unrestricted `List_extra.unfoldr`.
+The guarded interpretation satisfies its recursion equation on terminating
+inputs and returns `[]` off that domain. On a self-loop this choice
+[differs from native HOL4](lem-lists.md#native-unfoldr).
+
+```sh
+python3 -B tests/lem/indreln.py --guarded hol
+python3 -B tests/lem/indreln.py --guarded isabelle
+```
+
+Each run checks preparation, the original source link and both final
+predicates. Its successful branch has type `PLift (Recovered …)`
+for the stated mathematical supplies. Success on all 29 files is an
+executable observation. Only the smaller inputs above have closed
+kernel proofs of success. No import claim or mathematical operation
+is evaluated.
+
 #### Pinned comparison
 
 The [differential test](../../../tests/lem/indreln.py) checks the original

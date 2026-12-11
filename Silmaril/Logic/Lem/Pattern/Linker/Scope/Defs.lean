@@ -112,7 +112,9 @@ def constructorDomain? {obs : @Observations w.types}
   guard (head.arity == argc)
   let key ← ns.constructorAt (components path)
   let ⟨⟨0, a⟩, _⟩ ← w.lookup key | none
-  applied? argc (a.subst Fin.elim0)
+  -- Use the same empty substitution as the monomorphic constructor identifier.
+  -- `rigidArgs_eq` preserves the inferred type, including under a nominal binder.
+  applied? argc (a.subst (rigidArgs Fin.elim0))
 where
   applied? : Nat → Ty n → Option (Ty n)
     | 0, a => some a

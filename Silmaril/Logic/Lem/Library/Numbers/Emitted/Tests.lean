@@ -7,6 +7,11 @@ meta import Lean.Util.CollectAxioms
 namespace Silmaril.Logic.Lem.Library.Numbers.Emitted
 open Native Standard.VerifiedTargets.Emitted
 
+example : readType 2 ["arr","word32","word64"] =
+    some (Core.Ty.arr FixedTypes.int32 FixedTypes.int64, []) := by decide +kernel
+
+example : readType 3 ["word16"] = none := by decide +kernel
+
 private def rawFields (c : Claim) :=
   ["hol", "open", "lem_numAuxiliary", c.label] ++ typeFields openTy ++ bodyFields (table false) (raw c).erase
 

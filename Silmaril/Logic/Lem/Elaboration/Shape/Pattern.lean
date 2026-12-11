@@ -14,6 +14,13 @@ unspecialized scheme has unique grouping. -/
 def originalScheme (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
   ns.schemeKey k s <|> recover s.body
 
+/-- Layout freezes signed keys. Inferred values acquire their keys at
+installation. The latter are authoritative at the exact checked scheme. -/
+def sourceScheme (w : World) (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
+  match w.inferred.lookup k with
+  | some b => b.at? s
+  | none => originalScheme ns k s
+
 /-- The immediate components of a source tuple key. -/
 def parts {n} : Ty n → Option (List (Ty n))
   | .prod a b => some [a, b]

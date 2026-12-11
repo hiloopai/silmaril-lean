@@ -27,6 +27,10 @@ READBACK = {
     "isa": "3b817685f0126f22cbed94f3072ebf0fd7bcd0a1618a86083738e1aa73d3682a",
     "hol": "283df716c44e3af3375517c4ff5b927c8fa48fe332ab74f9d6f34c93d0271e7f",
 }
+FULL_READBACK = {
+    "isa": "d51331e269c0491d25869b689ca4a7632cd80b27eabd56d523c6567b6acb763a",
+    "hol": "192f564f974b2b2f795cb6eea0fd6176ce0bf78cd0a19d49402369e4d3ff0501",
+}
 WORD_LIB = "39e11c2136077e8187f0b29fcf1c8e4698b0108eabc77ee1389633a80024908b"
 
 
@@ -157,28 +161,32 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
-def readback(dest, labels, target, out):
+def readback(dest, labels, target, out, include_words=False):
     profile = "hol" if target == "hol" else "isabelle"
     prefix = "lem_" if target == "hol" else "Lem_"
     expected = []
     rows = []
     for module, names in labels.items():
         for label in names:
-            if "int32" in label or "int64" in label:
-                continue
             theory = prefix + module + "Auxiliary"
             expected.append([profile, "claim", theory, label])
             if target == "hol" and label in ("rational_test28", "rational_test29"):
                 expected.append([profile, "open", theory, label])
         rows.extend((dest / (module + ".fields")).read_text().splitlines())
     headers = [row.split()[:4] for row in rows]
-    if headers != expected or len(rows) != (235 if target == "hol" else 233):
+    if headers != expected or len(rows) != (371 if target == "hol" else 369):
         raise SystemExit("unexpected numerical readback headers")
-    data = ("\n".join(rows) + "\n").encode()
-    if sha256(data).hexdigest() != READBACK[target]:
-        raise SystemExit("numerical kernel terms differ from the pinned readback")
-    out.write_bytes(data)
-    print(f"Read back {len(rows)} numerical terms from {profile}.")
+    def checked(lines, expected_hash):
+        data = ("\n".join(lines) + "\n").encode()
+        if sha256(data).hexdigest() != expected_hash:
+            raise SystemExit("numerical kernel terms differ from the pinned readback")
+        return data
+
+    full = checked(rows, FULL_READBACK[target])
+    nonword = [row for row, h in zip(rows, headers) if "int32" not in h[3] and "int64" not in h[3]]
+    subset = checked(nonword, READBACK[target])
+    out.write_bytes(full if include_words else subset)
+    print(f"Read back {len(rows if include_words else nonword)} numerical terms from {profile}.")
 
 
 def lean(src, tmp, options, driver="Link.lean"):
@@ -236,10 +244,13 @@ def main():
                         help="restrict the Lean replay to these recursive groups (default: all)")
     parser.add_argument("--word-lib", type=Path, help="Isabelle2026 Word_Lib tar.gz")
     parser.add_argument("--readback", type=Path, help="save native nonword kernel terms to this file")
+    parser.add_argument("--include-words", action="store_true", help="include all 136 int32 and int64 claims in --readback")
     parser.add_argument("--fields", type=Path, help="pinned native readback to check against the source")
     args = parser.parse_args()
     if (args.target == "paired") != (args.fields is not None):
         parser.error("paired requires --fields, which only applies to paired")
+    if args.include_words and not args.readback:
+        parser.error("--include-words requires --readback")
     if args.readback and args.target not in GENERATED:
         parser.error("--readback requires hol or isa")
     if args.target == "agreement":
@@ -277,7 +288,7 @@ def main():
         else:
             isabelle(dest, labels, args.word_lib, bool(args.readback))
         if args.readback:
-            readback(dest, labels, args.target, args.readback)
+            readback(dest, labels, args.target, args.readback, args.include_words)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ theorem recover_matrix (c : ClaimBody w ns e) : (eraseMatrix c).recover (matrix_
 
 private theorem cast_defn {k ns spec src sig} (b : Checked w ns sig.params [] Fin.elim0 src.val sig.result)
     (ok : Admitted w ns src.val spec sig b.term) (fresh : w.lookup k = none ∧ w.familyAt k = none)
-    (hu : w.extend k sig.scheme b.term = u) (tail : Code u jobs v) :
+    (hu : w.extend k sig.scheme b.term (Shape.exportKey w ns spec src sig) = u) (tail : Code u jobs v) :
     eraseCode (.defn (k := k) (e := src) sig b ok fresh (hu.symm ▸ tail)) =
       .defn sig b.term.erase (eraseCode tail) := by cases hu; rfl
 
@@ -35,8 +35,8 @@ theorem erase_code (s : Script w jobs v) (h : s.Typed) : eraseCode (s.recover h)
 
 private theorem congr_defn {k ns spec src sig} {b c : Checked w ns sig.params [] Fin.elim0 src.val sig.result}
     (h : b = c) (a : Admitted w ns src.val spec sig b.term) (a' : Admitted w ns src.val spec sig c.term)
-    (fresh : w.lookup k = none ∧ w.familyAt k = none) (tail : Code (w.extend k sig.scheme c.term) jobs v) :
-    Code.defn (e := src) sig b a fresh ((congrArg (fun t => w.extend k sig.scheme t.term) h).symm ▸ tail) =
+    (fresh : w.lookup k = none ∧ w.familyAt k = none) (tail : Code (w.extend k sig.scheme c.term (Shape.exportKey w ns spec src sig)) jobs v) :
+    Code.defn (e := src) sig b a fresh ((congrArg (fun t => w.extend k sig.scheme t.term (Shape.exportKey w ns spec src sig)) h).symm ▸ tail) =
       .defn sig c a' fresh tail := by cases h; rfl
 
 theorem recover_code (c : Code w jobs v) : (eraseCode c).recover (code_typed c) = c := by

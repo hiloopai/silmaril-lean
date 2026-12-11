@@ -157,6 +157,7 @@ def patternPair {ss m} (b : Linked ss m) (types : (world b.hol).types = (world b
     erw [lEq, rEq]
     exact congrArg (fun D => (⟨D, @Pattern.Primitives.model D⟩ : Interpretation _)) types) z
 
+set_option maxHeartbeats 600000 in
 /-- Retain each selection's original job and certificate of local final
 instance fidelity alongside the agreement at the shared public key. -/
 structure Final (name : Key) where

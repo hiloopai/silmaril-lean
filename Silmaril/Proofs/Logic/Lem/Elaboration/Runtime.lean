@@ -66,14 +66,14 @@ private theorem preserves {x : Key} (alt : Bool) (f : Extension u v)
       have ne : k ≠ x := fun e => safe rfl (by simp [Extension.replaced, e])
       simp only [saved, ↓reduceIte, World.replace, dite_eq_right ne]
       exact h
-  | add w k s t fresh =>
+  | add w k s t fresh group =>
     have ne : x ≠ k := by
       intro eq
       subst x
       have g := b.found
       rw [fresh] at g
       cases g
-    have same : saved alt (w.extend k s t) x = w.extendAt k s t (saved alt w) x := by
+    have same : saved alt (w.extend k s t group) x = w.extendAt k s t (saved alt w) x := by
       cases alt <;> rfl
     simp only [same, World.extendAt, dite_eq_right ne, h, Option.map_some]
     exact ⟨_, rfl, rfl⟩

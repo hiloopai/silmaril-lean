@@ -159,8 +159,9 @@ File patterns can use pending monomorphic signatures. Destructuring exports mono
 symbols. This profile handles active plain bindings only. It leaves
 recursive groups, overloaded expression literals and type declarations
 to other adapters. Inactive patterns with no supported lexical reservation
-are rejected. There is no default value for unproved coverage, even
-when a particular scrutinee would match.
+are rejected. The default policy requires coverage even when a
+particular scrutinee would match. See [explicit partial
+matches](#explicit-partial-matches) for the separate opt-in.
 
 ### Unit and destructuring lets
 
@@ -709,10 +710,11 @@ gives equality for two tuple rows. `Rows.agree` and
 `TupleArity.component_iff` apply to nested positions.
 
 The positional check does not expand type aliases or identify alternate
-spellings of constructors or fields. The standard linker also carries
-source grouping from signed values and local binders. When the grouping
-is unknown, a single pattern can still conflict with the original
-declaration. Core matching uses the right-associated layout.
+spellings of constructors or fields. For a match or destructuring let,
+the standard linker also checks the input key, using signatures, local
+binders and [inferred exports](#inferred-exports-and-reexports). It
+rejects an ambiguous input whose grouping cannot be recovered, even
+for a single row. Core matching uses the right-associated layout.
 
 [VectorFamily](../../../Silmaril/Logic/Lem/Pattern/Vector/Defs.lean) requires
 extensionality by position and a law that index `i` in a slice reads index
@@ -773,9 +775,11 @@ For simultaneous file bindings, `Destructured.grouped` records
 for every resolved binder. Each key promised by a local signature must
 match the complete monomorphic scheme. An ambiguous carrier requires
 grouping evidence for the preceding RHS and a projection from its key.
-An unsigned binder receives no new scheme key. These checks supplement
-the first-match and simultaneous-value rules. They do not establish
-grouping for arbitrary inferred expressions.
+`Keys.BinderKey` requires a key for each ambiguous binder, even
+without a signature. Its `origin` relates the projection to the
+initializer in the scope preceding **all** the binders.
+`Destructured.grouped` locates these keys in the resulting world.
+These checks supplement the first-match and simultaneous-value rules.
 
 ### Results of pattern expressions
 
@@ -838,9 +842,57 @@ These laws supplement the typing, coverage and first-match proofs.
 The reader can use an input annotation, tuple or list destructuring,
 or a binder-free arm of a nested scrutinee to guide its search.
 It can still reject well-typed programs if it cannot independently
-recover the input or a common result key. A `val` signature preserves
-grouping for later imports. Checking an unsigned match does not by
-itself publish its inferred key.
+recover the input or a common result key.
+
+### Inferred exports and reexports
+
+In `producer.lem` write `let p = (true,(false,true))`. This client
+passes on both Standard targets.
+
+```lem
+import Producer
+let first = match Producer.p with (x,(_,z)) -> x end
+```
+
+Changing the row to `(x,_,z)` fails. The old linker accepted both rows.
+The pinned [tuple pattern rule][tupleRows] equates the type of a
+pattern with a tuple of exactly its written width. A pair with a
+pair inside it and a flat triple can denote the same Core data.
+
+After layout, the [ordinary checker](../../../Silmaril/Logic/Lem/Elaboration/Code/Check.lean)
+reads each ambiguous unsigned scheme in the preceding world. It rejects
+an unknown grouping. `World.inferred` retains the key at the complete
+scheme, indexed by canonical identity. Signed keys are still available
+in the namespace. Unique keys require no stored entry.
+`Shape.sourceScheme` checks the arity and body including parameter
+order. A new reference must resolve in its own lexical scope.
+
+- [`Build.inferred_origin`](../../../Silmaril/Logic/Lem/Elaboration/Thms.lean)
+  takes an unsigned definition job and any key recorded for it. It
+  recovers the preceding world, the lowered source at its admitted
+  scheme, grouping with no locals and the final symbol. Its incoming
+  invariant `World.inferredBound` holds at both linker starts and
+  survives every extension.
+- [`Keys.imported_iff`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+  applies to an installed symbol with a stored key, any later extension
+  and any unshadowed spelling resolving to that identity. At ambiguous
+  grouping, the possible keys are exactly the valid substitutions into
+  the original scheme. `Shape.Of.global_instance` also identifies
+  the lowered instance. A local hiding the path uses the local rule.
+- For a polymorphic call with a tuple inside a type argument,
+  `Shape.atOperand` checks the actual operand key against the original
+  arrow. A later operand can determine the domains of earlier ones,
+  as in [`genericCompare`][genericKeys] on triples. `Shape.arrowProposal`
+  uses the remaining arrows to suggest a substitution. The composed
+  checker rechecks the function prefix and operand at their full
+  types and groups. For a qualified application, `Shape.QualifiedFit` requires
+  the registered plain scheme, its declared key and an exact hidden
+  arrow prefix in the installed scheme. The class checker supplies
+  the dictionaries. An unknown pattern input is rejected.
+
+These are laws about the source keys used by the linker. They do
+not establish principality of grouped types. An expression for which
+the reader cannot recover a key can still need a signature.
 
 ## What is proved
 
@@ -931,6 +983,93 @@ or emitted syntax follows from a source type signature.
 lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.Policy +Silmaril.Logic.Lem.Pattern.Partial.Targets \
   +Silmaril.Logic.Lem.Pattern.Partial.Image +Silmaril.Logic.Lem.Pattern.Partial.Tests
 ```
+
+### Two PPC source slices
+
+[`MachineDefUtils.set_option_map`][ppcImage] uses a partial projection
+inside a guarded set comprehension. In
+[`OptionMap`](../../../Silmaril/Logic/Lem/Pattern/Partial/OptionMap/Defs.lean)
+the local `guide` proposes a polymorphic signature for the unsigned
+two-argument set comprehension with matches in its element and guard.
+It supplies no lowering or coverage evidence. Both matches are checked
+in the original expression.
+The imported `Maybe` declaration supplies the actual constructors.
+`repr` identifies their allocated carrier with Lean's `Option`. The
+set carrier represents arbitrary Boolean predicates under
+`Standard.fullPredicates`. This two-parameter Core scheme has no
+ordering dictionary. The OCaml comparison supplies `Int.compare`
+for the finite integer sets.
+
+[`OptionMap.mem`](../../../Silmaril/Logic/Lem/Pattern/Partial/OptionMap/Thms.lean)
+proves that `y` belongs to the linked result exactly when some input
+member `x` satisfies `f x = some y`. Both occurrences of `f x` denote
+the same value. The guard rejects `Nothing`, so the completion of the
+projection contributes no element. `image_eq` compares this result with
+any guarded projection selecting those payloads, even on infinite inputs.
+`fold_eq` compares with insertion into an initially empty set
+given a list enumerating exactly the input members. It only requires
+the projection to return the payload on visited `Just` inputs.
+
+[`MachineDefValue.unop` and `binop`][ppcOps] have no such guard.
+[`MachineValue`](../../../Silmaril/Logic/Lem/Pattern/Partial/MachineValue/Defs.lean)
+links the original types, `intToV` and both selectors at their inferred
+schemes. `word_carrier` identifies `word` with `BitVec 32`.
+[`unop_concrete` and `binop_concrete`](../../../Silmaril/Logic/Lem/Pattern/Partial/MachineValue/Thms.lean)
+apply any word operation to the payloads in source order. The second law
+quantifies over the unused polymorphic tag. An input outside the range
+of `intToV` takes the designated point in this interpretation.
+`misses_exist` exhibits distinct misses of the outer and inner
+constructor tests. The commented-out arms are inactive.
+
+The same batch checks [`is_determined` and `subst_var`][ppcSubst]
+with the original `Map.member` definition and the lookup, domain and
+set membership imports of `Standard.mathematical`. Here the solution
+carrier is a table from natural numbers to optional machine values.
+`determined_iff` partitions **all** inputs into rigid values and
+the range of the exported, injective `Flexible` constructor.
+`subst_determined` fixes rigid values. `subst_flexible` returns the
+binding if present and the original variable otherwise. The domain
+test and lookup use the same table entry, so the inner `Just` arm
+cannot miss. The [proof](../../../Silmaril/Proofs/Logic/Lem/Pattern/Partial/MachineValue.lean)
+allows any fallback in that projected branch. There is no recursive
+substitution or finiteness condition. Interpreting the table as a
+native HOL4 finite map requires finite support.
+
+For a monomorphic constructor, the [identifier checker](../../../Silmaril/Logic/Lem/Elaboration/Expression/Check.lean)
+and [pattern hint](../../../Silmaril/Logic/Lem/Pattern/Linker/Scope/Defs.lean)
+use the same empty type substitution. This lets the kernel reduce the
+casts in a curried constructor application and a product scrutinee.
+`Elaboration.constructorArgs_eq` and `rigidArgs_eq` prove equality
+of the instance vectors. The identifier change requires a constructor
+lookup at the very key obtained by resolving the source path.
+
+Both slices use reduced imports and a local `Pervasives_extra`
+re-export. [The PPC theorems](../../../Silmaril/Logic/Lem/Pattern/Partial/PPC.lean)
+check rejection of each batch under the ordinary policy and read the
+named definitions on either selection.
+[`Shallow.Value.saved`](../../../Silmaril/Logic/Lem/Shallow/Targets.lean)
+retrieves the installed body at the exported scheme. `readHOL4_eq` uses a fresh
+ground definition with global slots bound to the linked runtime.
+`readIsabelle_eq` uses the induced frame and converts the result back
+to the source carriers. Thus the equations hold for the entire functions
+at each assignment of pointed carriers.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Partial.PPC
+python3 -B tests/lem/partial_ppc.py
+```
+
+The [optional replay](../../../tests/lem/partial_ppc.py) compares the
+selected bytes with the pin, then builds the original dependencies and
+the selected value declarations. HOL4 prints a comprehension and
+incomplete cases. Isabelle prints a finite-set fold and equations on
+concrete operands. Both print a map domain test before the projection.
+The replay inspects these forms and runs OCaml on 1,296 guarded images,
+seven unary inputs, 49 ordered pairs and 100 substitutions. It
+observes `Match_failure` on uncovered machine inputs. These finite
+observations do not prove correspondence with the emitted HOL code.
+In particular, the mathematical fold law does not specify a native
+fold on an infinite set.
 
 ## Reference and limits
 
@@ -1042,6 +1181,15 @@ also evaluate five vector assertions and reject five conflicts about
 element grouping. The pinned [vector checker][vectorRows] compares
 those types. The vector fixtures are outside the OCaml comparison.
 
+The `--inferred` replay keeps three source files. A module alias
+and `include` expose unsigned polymorphic functions, matches and
+simultaneous bindings. It checks 16 observations against pinned OCaml
+and 16 paired conflicts against the pinned type checker. The kernel
+regressions check both versions of the `Producer.p` example and
+derive `Shape.InferredOrigin` for its retained pair key.
+
+[genericKeys]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
+[tupleRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1107-L1115
 [vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148
 [as3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L27-L30
 [functionRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1255-L1269
@@ -1056,6 +1204,9 @@ those types. The vector fixtures are outside the OCaml comparison.
 [eiCompare]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L69
 [eiPatterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L79-L82
 [lem]: https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd
+[ppcImage]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefUtils.lem#L37-L39
+[ppcOps]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L88-L104
+[ppcSubst]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L170-L186
 [comparisons]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L86-L489
 [tuples]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L968-L999
 [grammar]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/parser.mly#L342-L389

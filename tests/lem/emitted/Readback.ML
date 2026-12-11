@@ -1,7 +1,13 @@
 structure Readback = struct
+  fun wordBits (Type ("Numeral_Type.num1", [])) = 1
+    | wordBits (Type ("Numeral_Type.bit0", [a])) = 2 * wordBits a
+    | wordBits _ = error "unsupported word index"
+
   fun typ (Type ("HOL.bool", [])) = ["bool"]
     | typ (Type ("Nat.nat", [])) = ["nat"]
     | typ (Type ("Int.int", [])) = ["int"]
+    | typ (Type ("Word.word", [a])) =
+        (case wordBits a of 32 => ["word32"] | 64 => ["word64"] | _ => error "unsupported word width")
     | typ (Type ("Rat.rat", [])) = ["rat"]
     | typ (Type ("Real.real", [])) = ["real"]
     | typ (Type ("String.char", [])) = ["char"]

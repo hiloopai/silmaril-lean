@@ -18,7 +18,7 @@ theorem finalFactories (d : Standard.Linked t ss) :
     (finalInventory d).context.factories = (classNotes d).filterMap (fun
       | .factory x q _ => some (x, q)
       | _ => none) :=
-  Proofs.finalFactories d
+  Proofs.finalFactories (Spine.standard d)
 
 /-- Every confirmed body denotes the registered symbol at its full scheme. -/
 theorem Compared.value {w : World} {s} {b : Body w.frag s} (c : Compared w k b) :
@@ -28,9 +28,9 @@ theorem Compared.value {w : World} {s} {b : Body w.frag s} (c : Compared w k b) 
 
 /-- For each type and dictionary assignment the original body, interpreted
 at the final table, has exactly the value of the eagerly installed symbol. -/
-theorem Replay.denotes (r : Replay d k) (ok : Compared (world d) k r.out.2) :
-    let w := world d
-    let info := finalInventory d
+theorem Spine.Replay.denotes {d : Spine t ss} (r : Spine.Replay d k) (ok : Compared (d.world) k r.out.2) :
+    let w := d.world
+    let info := d.finalInventory
     let q := r.out.1
     letI := w.types
     InSources d.source.inputs r.scope.path r.decl.val ∧ active t r.decl.val ∧
@@ -44,5 +44,9 @@ theorem Replay.denotes (r : Replay d k) (ok : Compared (world d) k r.out.2) :
         Classes.Denotes w.runtime B.instances δ (q.arguments ds) src (fun i => i.elim0) v ↔
         v = Curried.uncurry δ (q.domains Ty.param) q.plain.body (w.runtime q.lower ok.symbol δ) ds :=
   Proofs.Replay_denotes r ok
+
+namespace Replay
+export Spine.Replay (denotes)
+end Replay
 
 end Silmaril.Logic.Lem.CrossTarget

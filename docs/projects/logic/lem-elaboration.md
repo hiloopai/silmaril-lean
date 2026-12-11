@@ -430,6 +430,14 @@ proofs of validity and equality of its lowering with the Core carrier.
 For example, `bool * bool * bool` has three immediate components,
 whereas `bool * (bool * bool)` has two. No tag enters the runtime type.
 
+The layout pass runs before type inference. When an ordinary unsigned
+job has an ambiguous scheme, the checker requires a grouped key for
+the entire original RHS in its declaring namespace. `World.inferred`
+keeps that key under the canonical name across ordinary definitions,
+primitive installations and later files. `Shape.sourceScheme` reads
+it at the exact scheme. See [inferred exports and reexports](lem-patterns.md#inferred-exports-and-reexports)
+for the origin and scope theorems and an imported counterexample.
+
 This distinction survives a resolved nominal head such as
 [`maybe (nat * nat * nat)`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/do_notation.lem#L44-L53).
 The checker keeps the declared argument order, specializes fixed lengths
@@ -502,11 +510,9 @@ When a signed result or an explicit type annotation requires ambiguous
 grouping, the checker requires independent evidence or an ordinary rule
 that checks the result positions recursively. A delegated lambda with
 grouped arguments and a uniquely grouped result leaves binder checking
-to the adapter. Ambiguous unsigned exports, type abbreviations without
-keys, unsupported adapter forms and undetermined type arguments can cause
-rejection of valid source. For instance, a triple constructor exported
-without a signature may need a `val` to pass its result to a signed
-consumer. There is no general source inference completeness or
+to the adapter. Type abbreviations without keys, unsupported adapter
+forms and undetermined type arguments can cause rejection of valid
+source. There is no general source inference completeness or
 principality theorem for grouped types. The [hook regressions](../../../Silmaril/Logic/Lem/Elaboration/Shape/SourceTests.lean)
 cover checked installations, missing evidence, nested shadowing and
 competing callbacks.

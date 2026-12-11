@@ -1,9 +1,20 @@
 (* In place of open lemLib, prove and inspect the actual assertion term. *)
+fun wordBits a =
+  case dest_thy_type a of
+    {Thy="one", Tyop="one", Args=[]} => 1
+  | {Thy="fcp", Tyop="bit0", Args=[x]} => 2 * wordBits x
+  | _ => raise Fail "unsupported word index"
+
 fun typ a =
   case dest_thy_type a of
     {Thy="min", Tyop="bool", Args=[]} => ["bool"]
   | {Thy="num", Tyop="num", Args=[]} => ["nat"]
   | {Thy="integer", Tyop="int", Args=[]} => ["int"]
+  | {Thy="fcp", Tyop="cart", Args=[b,n]} =>
+      (case (dest_thy_type b, wordBits n) of
+        ({Thy="min", Tyop="bool", Args=[]}, 32) => ["word32"]
+      | ({Thy="min", Tyop="bool", Args=[]}, 64) => ["word64"]
+      | _ => raise Fail "unsupported Cartesian product")
   | {Thy="rat", Tyop="rat", Args=[]} => ["rat"]
   | {Thy="realax", Tyop="real", Args=[]} => ["real"]
   | {Thy="string", Tyop="char", Args=[]} => ["char"]

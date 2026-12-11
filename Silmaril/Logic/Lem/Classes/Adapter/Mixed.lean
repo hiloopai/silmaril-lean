@@ -155,7 +155,13 @@ variable {w : World} {s : Scope} {d : Surface.Decl} {info : Inventory}
 def mixedValue (go : CheckChildren w s.visible) (name : Option Elaboration.Key) {e ps q k p note}
     (h : Destination w s info d.val e (ps, q) k p note) : Check (CheckedChange w s d info) :=
   if hv : q.Valid ∧ (w.lookup k).isNone then
-    (expectedKey s.visible name q.plain e.span).bind fun key =>
+    (expectedKey s.visible name q.plain e.span).bind fun signed =>
+    -- Use the same source evidence as the inferred interface note
+    -- while checking the fresh formals of an unsigned permutation.
+    let key := if name.isNone && !TupleShape.clear q.plain.body then
+      let src := interfaceSource e.val
+      (inferKey info.context s.visible src.1 src.2 q.plain).map Subtype.val
+      else signed
     (checkChild go info.context ps (slots q) e q.ctx q.plain.body key).bind fun ⟨(t, c), ht, hc⟩ => do
     have hf := Option.isNone_iff_eq_none.mp hv.2
     return ⟨_, .add w k _ _ hf, _, _, _, .value t h hv.1 hf ht, by simpa using hc⟩
@@ -248,10 +254,21 @@ def requirementOrder {n} (x y : Requirement n) : Bool :=
     | .gt => false
     | .eq => x.param.val ≤ y.param.val
 
-def orderedRequirements {n} (xs : List (Requirement n)) := xs.mergeSort requirementOrder
+/-- Small dictionary tables reduce directly in kernel proofs of linked exports. -/
+def orderedRequirements {n} (xs : List (Requirement n)) :=
+  match xs with
+  | [] | [_] => xs
+  | [x, y] => if requirementOrder x y then xs else [y, x]
+  | _ => xs.mergeSort requirementOrder
+
+theorem orderedRequirements_eq {n} (xs : List (Requirement n)) :
+    orderedRequirements xs = xs.mergeSort requirementOrder := by
+  unfold orderedRequirements
+  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair]
 
 theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
-    (orderedRequirements xs).Perm xs := List.mergeSort_perm ..
+    (orderedRequirements xs).Perm xs := by
+  rw [orderedRequirements_eq]; exact List.mergeSort_perm ..
 
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :

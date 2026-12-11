@@ -10,7 +10,8 @@ variable {w u v : World} {k : Key} {ns : Namespace} {e : Surface.Expr} {s : Sche
     {z : Inference.Expr w.frag 0} {a : Body w.frag s}
 
 private theorem aligned_body {sig : Signature} (b : Checked u ns sig.params [] Fin.elim0 e.val sig.result)
-    (fresh : u.lookup k = none) (tail : Extension (u.extend k sig.scheme b.term) v)
+    {group : Option (Shape.Scheme sig.scheme)}
+    (fresh : u.lookup k = none) (tail : Extension (u.extend k sig.scheme b.term group) v)
     (i : ScopeMap w v) (h : Resolved w ns [] e.val z) {a : Body w.frag sig.scheme}
     (ok : Inference.check Fin.elim0 z sig.result = some a) (ordinary : OrdinaryBody v k ns e) :
     b.term.map (Hom.left.comp tail.hom) = a.map i.hom := by
@@ -18,13 +19,14 @@ private theorem aligned_body {sig : Signature} (b : Checked u ns sig.params [] F
   apply ((Resolved.check_iff_unique (ps := sig.params) move (a.map i.hom)).mp
     (Inference.check_map i.hom ok) _).mp
   rcases ordinary with stock | saved
-  · let f := (Extension.add u k sig.scheme b.term fresh).comp tail
+  · let f := (Extension.add u k sig.scheme b.term fresh group).comp tail
     have low := b.lowers.map f
     have eq := ((move.lowers_iff stock).mp low).2
     rw [Term.erase_map]
     change Resolved v ns [] e.val (Inference.forget (b.term.erase.map f.hom))
     rw [eq]; exact move
-  · obtain ⟨d, hd, body⟩ := u.saves k sig.scheme b.term
+  · obtain ⟨d, hd, body⟩ : ∃ d, (u.extend k sig.scheme b.term group).bodyAt k = some d ∧
+        d.expansion = ⟨sig.scheme, b.term.map Hom.left⟩ := u.saves k sig.scheme b.term
     obtain ⟨c, hc, eq⟩ := tail.body d hd
     rw [body, Expansion.map] at eq
     change c.expansion = ⟨sig.scheme, (b.term.map Hom.left).map tail.hom⟩ at eq

@@ -16,9 +16,11 @@ theorem fileSpecs_mem {t reg w fs out v} (c : Files t reg w fs out v) {a : SpecS
     (m : a ∈ fileSpecs c) : a.job ∈ c.jobs ∧ Nonempty (Extension w a.before) ∧ Nonempty (Extension a.before v) :=
   Proofs.file_sites c m
 
+namespace Spine
+
 /-- Look only at a live specification directly before this occurrence.
 Return the linker's own diagnostic when the type or RHS does not check. -/
-def checkOtherBody (d : Standard.Linked t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr)
+def checkOtherBody (d : Spine t ss) (k : Key) (l : Surface.Span) (rhs : Surface.Expr)
     (fuel := 512) : Check (OtherBody d k l rhs) :=
   let attempt (site : {a // a ∈ fileSpecs d.development.files}) : Option (Check (OtherBody d k l rhs)) :=
     let a := site.val
@@ -31,29 +33,41 @@ def checkOtherBody (d : Standard.Linked t ss) (k : Key) (l : Surface.Span) (rhs 
         if h : a.fresh ∧ (atSpan d.source.inputs l).length = 1 then
           if ty : TupleShape.clear sig.result ∧ profile d.development.world k = some (.value sig.scheme) then
             have ext := (fileSpecs_mem d.development.files site.property).2.1
-            have hr : w.rules = some d.prepared.rules := ext.elim fun e => e.rules_eq
-            have hd : w.types = d.prepared.types := ext.elim fun e => e.types_eq
-            let ⟨body⟩ ← (checkBodyGroup fuel w (d.prepared.hooks.runGroup w hr hd) ns sig rhs).map ULift.up
+            have hr : w.rules = some d.policy := ext.elim fun e => e.rules_eq
+            have hd : w.types = d.types := ext.elim fun e => e.types_eq
+            let ⟨body⟩ ← (checkBodyGroup fuel w (d.hooks.runGroup w hr hd) ns sig rhs).map ULift.up
             return ⟨a, site.property, ok.1, ok.2.1, h.1, h.2, ok.2.2, sig, valid, ty.1, body, ty.2⟩
           else reject l "expected one unambiguous plain scheme at the val and the final symbol"
         else reject l "shadowed spelling or ambiguous declaration location"
     else none
   ((fileSpecs d.development.files).attach.findSome? attempt).getD (reject l "expected an immediately preceding live val")
 
-abbrev OtherPair (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (k : Key)
+abbrev OtherPair (h : Spine .hol ss) (i : Spine .isabelle ss) (k : Key)
     (l : Surface.Span) (rhs : Surface.Expr) :=
   {p : OtherBody h k l rhs × OtherBody i k l rhs // p.1.sig.scheme = p.2.sig.scheme}
 
-def checkOtherPair (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (k : Key)
+def checkOtherPair (h : Spine .hol ss) (i : Spine .isabelle ss) (k : Key)
     (l : Surface.Span) (rhs : Surface.Expr) : Check (OtherPair h i k l rhs) := do
   let a ← (checkOtherBody h k l rhs).mapError fun e => {e with message := "HOL4: " ++ e.message}
   let b ← (checkOtherBody i k l rhs).mapError fun e => {e with message := "Isabelle/HOL: " ++ e.message}
   if e : a.sig.scheme = b.sig.scheme then return ⟨(a, b), e⟩
   else reject l "different specification types on HOL4 and Isabelle/HOL"
 
-def otherPair? (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) (k : Key)
+def otherPair? (h : Spine .hol ss) (i : Spine .isabelle ss) (k : Key)
     (l : Surface.Span) (rhs : Surface.Expr) : Option (OtherPair h i k l rhs) :=
   (checkOtherPair h i k l rhs).toOption
+
+end Spine
+
+abbrev checkOtherBody (d : Standard.Linked t ss) := Spine.checkOtherBody (Spine.standard d)
+abbrev OtherPair (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.OtherPair (Spine.standard h) (Spine.standard i)
+
+abbrev checkOtherPair (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.checkOtherPair (Spine.standard h) (Spine.standard i)
+
+abbrev otherPair? (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
+  Spine.otherPair? (Spine.standard h) (Spine.standard i)
 
 def covered (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : Key × Surface.Decl → Bool
   | (k, ⟨l, .value (.plain ts b)⟩) =>

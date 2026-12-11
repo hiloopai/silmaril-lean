@@ -173,6 +173,9 @@ structure World where
   inlineAt : (k : Key) → Option (SavedBody runtime lookup k) := bodyAt
   rules : Option Rules := none
   notes : List (NoteType rules) := []
+  /-- Groupings established after layout. Visibility still requires a
+  resolution in the current namespace. Store only ambiguous schemes. -/
+  inferred : List (Key × Shape.Binding) := []
   families : FamilyTable frag := []
   dataLaw : rules.isSome → @Model.reduct types _ _ data runtime = @Data.model types :=
     by intro h; cases h
@@ -265,7 +268,11 @@ def World.extendAt (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
       rfl⟩
   else (saved x).map fun b => b.map ⟨Hom.left, rfl⟩ (by simp [h, b.found, Entry.map])
 
-def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World where
+def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
+    (group : Option (Shape.Scheme s) := none) : World where
+  inferred := match group with
+    | none => w.inferred
+    | some x => (k, ⟨s, x⟩) :: w.inferred
   frag := w.frag.sum (single s)
   symbolEq := w.symbolEq.sum (Single.symbolEq s)
   data := w.data.comp Hom.left
@@ -347,6 +354,7 @@ def World.batch (w : World) {F : Fragment} (names : Key → Option (Entry F))
   runtime := @Model.sum w.types _ _ w.runtime M
   observe := w.observe.sum .unknown
   families := mapFamilies Hom.left w.families ++ mapFamilies Hom.right families
+  inferred := w.inferred
   bodyAt := w.batchAt names M w.bodyAt
   inlineAt := w.batchAt names M w.inlineAt
   rules := w.rules
@@ -366,7 +374,7 @@ inductive Extension : World → World → Type 1 where
   | note (w : World) (n : NoteType w.rules) : Extension w (w.prepend n)
   | replace (w : World) (k : Key) (b : SavedBody w.runtime w.lookup k) : Extension w (w.replace k b)
   | add (w : World) (k : Key) (s : Scheme) (t : Body w.frag s)
-      (fresh : w.lookup k = none) : Extension w (w.extend k s t)
+      (fresh : w.lookup k = none) (group : Option (Shape.Scheme s) := none) : Extension w (w.extend k s t group)
   | install (w : World) (p : Primitives w) (enabled : w.rules.isSome) :
       Extension w (w.install p)
   | comp {u v w} : Extension u v → Extension v w → Extension u w

@@ -15,7 +15,7 @@ private theorem code_sites {w v js} (c : Code w js v) {a : SpecSite} (mem : a �
     exact ⟨.tail _ m, e⟩
   | defn sig body _ fresh _ ih =>
     obtain ⟨m, ⟨e⟩, endSite⟩ := ih mem
-    exact ⟨.tail _ m, ⟨.comp (.add _ _ sig.scheme body.term fresh.1) e⟩, endSite⟩
+    exact ⟨.tail _ m, ⟨.comp (.add _ _ sig.scheme body.term fresh.1 _) e⟩, endSite⟩
   | install i _ rest ih =>
     simp only [codeSpecs] at mem
     split at mem
@@ -55,7 +55,7 @@ private theorem in_block {k ds path bs} (h : BlockIn k ds path bs) : block path 
   | root => exact fun _ mem => mem
   | child _ mem ih => exact fun _ h => ih (nested mem h)
 
-public theorem next {ss t k l rhs} {d : Standard.Linked t ss} (a : OtherBody d k l rhs)
+public theorem next {ss t k l rhs} {d : Spine t ss} (a : Spine.OtherBody d k l rhs)
     {path node} (mem : (path, ⟨l, node⟩) ∈ declarations d.source.inputs) :
     a.site.scope.path = path ∧ a.site.scope.remaining[1]? = some ⟨l, node⟩ := by
   obtain ⟨f, hf, n, hn, _, blockIn, before, rest, _, _, hb, hs, _⟩ :=

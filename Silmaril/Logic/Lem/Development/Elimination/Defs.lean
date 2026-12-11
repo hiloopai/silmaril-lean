@@ -17,7 +17,7 @@ def eliminate {u v : World} (e : Extension u v) (h : installs e = false) :
     Sentence v.frag → Sentence u.frag :=
   match e with
   | .id _ | .note .. | .replace .. => id
-  | .add _ _ _ t _ => Directives.Inline.eliminate (Elaboration.define t)
+  | .add _ _ _ t .. => Directives.Inline.eliminate (Elaboration.define t)
   | .install .. => nomatch h
   | .comp a b => eliminate a (Bool.or_eq_false_iff.mp h).1 ∘ eliminate b (Bool.or_eq_false_iff.mp h).2
 
@@ -28,7 +28,7 @@ def eliminate? {u v : World} (e : Extension u v) :
     Sentence v.frag → Option (Sentence u.frag) :=
   match e with
   | .id .. | .note .. | .replace .. => some
-  | .add _ _ _ t _ => some ∘ Directives.Inline.eliminate (Elaboration.define t)
+  | .add _ _ _ t .. => some ∘ Directives.Inline.eliminate (Elaboration.define t)
   | .install .. => fun p => (Recursion.Reify.oldTerm p.ctx .bool p.body.erase).map fun t => t.val.close
   | .comp a b => fun p => (eliminate? b p).bind (eliminate? a)
 

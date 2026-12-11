@@ -55,6 +55,33 @@ private def invalid := [
     !(observed t choose (client.replace "[[true]]" "[[[true]]]")).isOk &&
     invalid.all fun bad => !(observed t bad client).isOk
 
+-- In the first restriction, the domain sees the parameter. Its binder shadows it.
+-- A parameter named good hides the class method throughout its scope.
+private def direct := "open import Lib
+let direct rows = (forall (rows MEM rows) (x MEM rows). good x)
+let shadow good rows = exists (row MEM rows). (exists (x MEM row). good x)"
+
+private def directClient := "open import Lib Pick
+assert empty : direct ([] : list (list bool))
+assert yes : direct [[true]]
+assert no : direct [[false]]
+assert hidden : shadow (fun (x : bool) -> true) [[false]]
+assert miss : shadow (fun (x : bool) -> false) [[true]]"
+
+private def results (t : Surface.Target) (body : String) :=
+  (Standard.linkSources t [("use.lem", directClient), ("pick.lem", body), ("lib.lem", lib)]).map fun d =>
+    let b := d.development
+    let notes := d.prepared.classes.readNotes (w := b.world) b.files.extension.rules_eq
+    let table := (inventory notes (publicNames b.exports)).context.qualified
+    let needs name := (table.lookup ["Pick", name]).map (·.needs.length)
+    (b.claims.map Claim.run, needs "direct", needs "shadow")
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (results t direct).toOption == some ([true, true, false, true, false], some 1, some 0) &&
+  !(results t (direct.replace "rows MEM rows" "rows MEM x")).isOk &&
+  !(results t (direct.replace "x MEM rows" "x MEM false")).isOk &&
+  !(results t (direct.replace "x MEM rows" "rows MEM rows")).isOk
+
 -- Both dictionaries have the same Core type. Exchanging them reverses
 -- the two outcomes. The unsigned and signed definitions use opposite
 -- orders, even though they have identical source bodies.
@@ -83,7 +110,7 @@ private def signed := "val test : forall 'a. Z 'a, A 'a => list 'a -> bool"
   (ordered t "").toOption == some (some keys, [false, true]) &&
     (ordered t signed).toOption == some (some keys.reverse, [false, true])
 
--- Planning this fallback never reserves a quantifier at the root.
+-- Bare quantifiers still go to the ordinary binder checker.
 example (ns : Namespace) (s : Surface.Span) (all : Bool) (bs : List (Surface.Binder Surface.Expr))
     (body : Surface.Expr) (fuel : Nat) :
     implicitUse ns fuel ⟨s, .quant all bs body⟩ = none := by cases fuel <;> rfl

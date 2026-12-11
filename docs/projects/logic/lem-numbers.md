@@ -697,6 +697,17 @@ checks the exact two free names and types, then abstracts
 `Numerator` first and `Denominator` second over the original term.
 The resulting function has no theorem asserting its universal truth.
 
+Use `--readback FILE --include-words` for the complete native
+export. It includes 136 additional Num claims. The shared readers
+recognize only two fixed widths. HOL4 uses a Boolean `fcp.cart`
+indexed by five or six `fcp.bit0` constructors over `one.one`.
+Isabelle uses `Word.word` at five or six `Numeral_Type.bit0`
+constructors over `Numeral_Type.num1`. The tags `word32` and
+`word64` select the existing Num types at the exact widths.
+The script verifies both the full and the filtered exports before
+writing either file. There are 371 full HOL4 rows and 369 Isabelle
+rows. Use the filtered export for the paired commands below.
+
 ### Checking the ordered numerical batch
 
 Use the two outputs of `--readback` in the following commands.

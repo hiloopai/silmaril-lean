@@ -108,4 +108,14 @@ theorem install_tail {fuel s d p jobs} {i : CheckedInstallation w s d p} {provid
         · split at h <;> cases h
   next => cases h
 
+theorem sources {r D h ss} {d : SourceDevelopmentWith r D ss}
+    (ok : linkSourcesWith r D h ss = .ok d) : linkFilesWith r D h d.inputs = .ok d.development := by
+  unfold linkSourcesWith at ok
+  split at ok
+  · cases ok
+  rename_i fs _
+  cases e : linkFilesWith r D h fs with
+  | error => rw [e] at ok; cases ok
+  | ok b => rw [e] at ok; cases Except.ok.inj ok; exact e
+
 end Silmaril.Logic.Lem.Elaboration.Scheduling.Execution.Proofs
