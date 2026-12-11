@@ -658,9 +658,30 @@ models at any positive width profile, including HOL4's `dimindex`.
 
 The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
 use two distinct dimensions in one mathematical profile.
-The native prover replays independently prove the same cast criterion
-for all types. Widening the four-bit word 15 to a byte through the
-generated sequence functions gives 255. Zero extension gives 15.
+The [HOL4](../../../tests/lem/library/words/WordLawsScript.sml) and
+[Isabelle2026](../../../tests/lem/library/words/WordLaws.thy) replays
+prove the following laws directly about the generated definitions.
+
+* `resize_multiple` works at every strictly positive natural width.
+  It expresses the old signed value as the new one plus an integer
+  multiple of 2 raised to that width. The induction reads the low
+  bit first and treats the last retained bit as the new sign.
+* `resize_signed` and `write_signed` identify the exact integer
+  returned by the reader with the native signed interpretation after
+  wrapping. The cleaned prefix fits below the sign bit, so the result
+  lies in the signed range.
+* `project_represent`, `represent_project` and `exact_iff` give
+  both round trips and the condition for preservation of the whole
+  input constructor. Redundant sign bits and the length tag matter.
+* `resize_cast` and `resize_unsigned_iff` prove the same two cast
+  laws as the Lean comparison. Widening the four-bit word 15 to a
+  byte through the generated sequence functions gives 255. Zero
+  extension gives 15.
+
+The machine widths are arbitrary HOL4 type dimensions and Isabelle
+type lengths in class `len`. Neither proof assumes a clean input or
+an existing finite length. The release runner audits these conclusions
+alongside the claims. Each kernel checks its own equations.
 Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
 
 ### Bitwise operations

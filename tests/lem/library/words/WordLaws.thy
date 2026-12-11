@@ -306,13 +306,250 @@ lemma list_roundtrip:
   "boolListFromInteger (integerFromBoolList (s,bs)) = (s,trimmed None s bs)"
   by (cases s) (auto simp: signed_digits signed_list unsigned_magnitude digits_magnitude trim_flip)
 
+lemma signed_nil: "integerFromBoolList (s,[]) = (if s then -1 else 0)"
+  by (simp add: signed_list unsigned_def)
+
+lemma signed_cons:
+  "integerFromBoolList (s,b#bs) = 2 * integerFromBoolList (s,bs) + (if b then 1 else 0)"
+  by (auto simp: signed_list)
+
+lemma signed_bound:
+  "length bs \<le> k \<Longrightarrow>
+    - (2 ^ k) \<le> integerFromBoolList (s,bs) \<and> integerFromBoolList (s,bs) < 2 ^ k"
+proof (induction k arbitrary: bs)
+  case 0
+  then show ?case by (simp add: signed_nil)
+next
+  case (Suc k)
+  show ?case
+  proof (cases bs)
+    case Nil
+    have "0 < (2::int) ^ Suc k" by simp
+    then show ?thesis unfolding Nil signed_nil by (split if_split; linarith)
+  next
+    case (Cons b xs)
+    then have "length xs \<le> k" using Suc.prems by simp
+    from Suc.IH [OF this] show ?thesis by (auto simp: Cons signed_cons power_Suc)
+  qed
+qed
+
+lemma trimmed_length: "length (trimmed (Some n) s bs) \<le> n - 1"
+  using length_dropWhile_le [of "((=) s)" "rev (take (n - 1) bs)"] by (simp add: trimmed_def)
+
+lemma trimmed_short:
+  "length bs \<le> n - 1 \<Longrightarrow>
+    integerFromBoolList (s,trimmed (Some n) s bs) = integerFromBoolList (s,bs)"
+  by (simp add: trimmed_def trim_signed flip: drop_while)
+
+(* Retain at most k+1 bits and read the last one as the new sign. *)
+definition cut :: "nat \<Rightarrow> bool \<Rightarrow> bool list \<Rightarrow> int" where
+  "cut k s bs = (let ys = take (Suc k) (bs @ [s]) in integerFromBoolList (last ys, butlast ys))"
+
+lemma cut_multiple:
+  "\<exists>d. integerFromBoolList (s,bs) = cut k s bs + 2 ^ Suc k * d"
+proof (induction k arbitrary: bs)
+  case 0
+  then show ?case
+  proof (cases bs)
+    case Nil
+    then show ?thesis by (intro exI[of _ 0]) (simp add: cut_def)
+  next
+    case (Cons b xs)
+    then show ?thesis
+      by (intro exI[of _ "integerFromBoolList (s,xs) + (if b then 1 else 0)"])
+         (auto simp: cut_def signed_nil signed_cons)
+  qed
+next
+  case (Suc k)
+  show ?case
+  proof (cases bs)
+    case Nil
+    then show ?thesis by (intro exI[of _ 0]) (simp add: cut_def)
+  next
+    case (Cons b xs)
+    obtain d where eq: "integerFromBoolList (s,xs) = cut k s xs + 2 ^ Suc k * d"
+      using Suc.IH by blast
+    have "cut (Suc k) s (b#xs) = 2 * cut k s xs + (if b then 1 else 0)"
+      by (cases xs) (simp_all add: cut_def Let_def signed_cons)
+    then show ?thesis by (intro exI[of _ d]) (simp add: Cons signed_cons eq power_Suc algebra_simps)
+  qed
+qed
+
+lemma cut_fits:
+  "length (butlast (take (Suc k) (bs @ [s]))) \<le> k"
+  by simp
+
+lemma read_trimmed:
+  "length xs \<le> n - 1 \<Longrightarrow> integerFromBitSeq (BitSeq (Some n) s (trimmed (Some n) s xs)) =
+    integerFromBoolList (s,xs)"
+  by (metis read_sequence trimmed_short trimmed_length)
+
+lemma resize_multiple:
+  "\<exists>d. integerFromBitSeq x = integerFromBitSeq (resizeBitSeq (Some (Suc k)) x) + 2 ^ Suc k * d"
+proof (cases x)
+  case (BitSeq len s bs)
+  let ?xs = "trimmed len s bs"
+  show ?thesis
+  proof (cases "\<exists>m. len = Some m \<and> m \<le> Suc k")
+    case True
+    then obtain m where m: "len = Some m" "m \<le> Suc k" by blast
+    have "length ?xs \<le> k" using m trimmed_length [of m s bs] by simp
+    then show ?thesis by (intro exI[of _ 0]) (simp add: BitSeq resize_sequence read_sequence m trimmed_short)
+  next
+    case False
+    let ?ys = "take (Suc k) (?xs @ [s])"
+    have y: "?ys \<noteq> []" by (cases ?xs) auto
+    have short: "length (butlast ?ys) \<le> Suc k - 1" by (simp add: cut_fits)
+    have "integerFromBitSeq (resizeBitSeq (Some (Suc k)) x) = cut k s ?xs"
+      using False y read_trimmed [OF short, of "last ?ys"] by (cases len)
+        (auto simp: BitSeq resize_sequence Let_def cut_def)
+    then show ?thesis using cut_multiple [of s ?xs k] BitSeq read_sequence by metis
+  qed
+qed
+
+lemma resize_word:
+  "(word_of_int (integerFromBitSeq (resizeBitSeq (Some LENGTH('a)) x)) :: 'a::len word) =
+    word_of_int (integerFromBitSeq x)"
+proof -
+  obtain k where k: "LENGTH('a) = Suc k" by (cases "LENGTH('a)") simp_all
+  obtain d where eq: "integerFromBitSeq x =
+    integerFromBitSeq (resizeBitSeq (Some LENGTH('a)) x) + 2 ^ LENGTH('a) * d"
+    using resize_multiple [of x k] by (simp only: k) blast
+  show ?thesis by (simp add: word_of_int_eq_iff take_bit_eq_mod eq)
+qed
+
+lemma resized_length:
+  "\<exists>s bs. resizeBitSeq (Some (Suc k)) x = BitSeq (Some (Suc k)) s bs"
+proof (cases x)
+  case (BitSeq len s bs)
+  have "take (Suc k) (trimmed len s bs @ [s]) \<noteq> []" by simp
+  then show ?thesis by (auto simp: BitSeq resize_sequence Let_def)
+qed
+
+lemma signed_width:
+  "sint (word_of_int (integerFromBitSeq (BitSeq (Some LENGTH('a)) s bs)) :: 'a::len word) =
+   integerFromBitSeq (BitSeq (Some LENGTH('a)) s bs)"
+proof -
+  let ?i = "integerFromBitSeq (BitSeq (Some LENGTH('a)) s bs)"
+  let ?k = "LENGTH('a) - 1"
+  have bound: "-(2 ^ ?k) \<le> ?i \<and> ?i < 2 ^ ?k"
+    unfolding read_sequence by (rule signed_bound [OF trimmed_length])
+  have "2 ^ LENGTH('a) = 2 * (2 :: int) ^ ?k" by (cases "LENGTH('a)") auto
+  then have "0 \<le> ?i + 2 ^ ?k" "?i + 2 ^ ?k < 2 ^ LENGTH('a)" using bound by linarith+
+  then show ?thesis by (simp add: int_word_sint)
+qed
+
+lemma resize_signed:
+  "integerFromBitSeq (resizeBitSeq (Some LENGTH('a)) x) =
+    sint (word_of_int (integerFromBitSeq x) :: 'a::len word)"
+proof -
+  obtain k where "LENGTH('a) = Suc k" by (cases "LENGTH('a)") simp_all
+  then obtain s bs where "resizeBitSeq (Some LENGTH('a)) x = BitSeq (Some LENGTH('a)) s bs"
+    using resized_length [of k x] by metis
+  then show ?thesis by (metis signed_width resize_word)
+qed
+
+lemma write_signed:
+  "integerFromBitSeq (bitSeqFromInteger (Some LENGTH('a)) i) = sint (word_of_int i :: 'a::len word)"
+proof -
+  obtain s bs where eq: "boolListFromInteger i = (s,bs)" by (cases "boolListFromInteger i") auto
+  have "integerFromBitSeq (BitSeq None s bs) = integerFromBoolList (s,bs)"
+    by (simp add: read_sequence trimmed_def trim_signed flip: drop_while)
+  then show ?thesis using signed_roundtrip [of i]
+    by (simp add: bitSeqFromInteger_def eq resize_signed)
+qed
+
+lemma resize_cast:
+  "(word_of_int (integerFromBitSeq (resizeBitSeq (Some LENGTH('b))
+     (bitSeqFromInteger (Some LENGTH('a)) (sint x)))) :: 'b::len word) = scast x"
+  for x :: "'a::len word"
+  by (simp only: resize_word write_signed scast_eq) simp
+
+lemma resize_unsigned_iff:
+  "(word_of_int (integerFromBitSeq (resizeBitSeq (Some LENGTH('b))
+     (bitSeqFromInteger (Some LENGTH('a)) (sint x)))) :: 'b::len word) = ucast x \<longleftrightarrow>
+    LENGTH('b) \<le> LENGTH('a) \<or> \<not> bit x (LENGTH('a) - 1)"
+  for x :: "'a::len word"
+  by (simp only: resize_cast cast_agreement)
+
+lemma drop_twice: "List.dropWhile p (List.dropWhile p xs) = List.dropWhile p xs"
+  by (induction xs) auto
+
+lemma trimmed_again:
+  "trimmed None s (trimmed l s bs) = trimmed l s bs"
+  by (simp add: trimmed_def drop_twice)
+
+lemma trimmed_inside:
+  "length xs \<le> n - 1 \<Longrightarrow> trimmed (Some n) s xs = trimmed None s xs"
+  by (simp add: trimmed_def)
+
+lemma trimmed_twice:
+  "trimmed (Some n) s (trimmed (Some n) s bs) = trimmed (Some n) s bs"
+  by (metis trimmed_inside trimmed_again trimmed_length)
+
+(* Recover the entire cleaned constructor, including its length and prefix. *)
+lemma write_read:
+  "bitSeqFromInteger (Some (Suc k)) (integerFromBitSeq (BitSeq (Some (Suc k)) s bs)) =
+    cleanBitSeq (BitSeq (Some (Suc k)) s bs)"
+proof -
+  let ?xs = "trimmed (Some (Suc k)) s bs"
+  have "length ?xs \<le> k" using trimmed_length [of "Suc k" s bs] by simp
+  then have take: "take (Suc k) (?xs @ [s]) = ?xs @ [s]" by simp
+  show ?thesis
+    by (simp add: read_sequence bitSeqFromInteger_def list_roundtrip trimmed_again resize_sequence
+                  clean_sequence Let_def take trimmed_twice del: take_append)
+qed
+
+lemma resize_clean:
+  "cleanBitSeq (resizeBitSeq (Some (Suc k)) x) = resizeBitSeq (Some (Suc k)) x"
+proof (cases x)
+  case (BitSeq len s bs)
+  have "take (Suc k) (trimmed len s bs @ [s]) \<noteq> []" by simp
+  moreover have "trimmed (Some (Suc k)) s (trimmed (Some m) s bs) = trimmed (Some m) s bs"
+    if "m \<le> Suc k" for m
+  proof -
+    have "length (trimmed (Some m) s bs) \<le> Suc k - 1"
+      using trimmed_length [of m s bs] that by arith
+    then show ?thesis by (simp only: trimmed_inside trimmed_again)
+  qed
+  ultimately show ?thesis
+    by (cases len) (auto simp: BitSeq clean_sequence resize_sequence Let_def trimmed_twice)
+qed
+
+lemma represent_project:
+  "bitSeqFromInteger (Some LENGTH('a)) (sint (word_of_int (integerFromBitSeq x) :: 'a::len word)) =
+    resizeBitSeq (Some LENGTH('a)) x"
+proof -
+  obtain k where "LENGTH('a) = Suc k" by (cases "LENGTH('a)") simp_all
+  then show ?thesis
+    using resized_length [of k x] resize_signed [where 'a='a, of x]
+    by (metis write_read resize_clean)
+qed
+
+lemma project_represent:
+  "word_of_int (integerFromBitSeq (bitSeqFromInteger (Some LENGTH('a)) (sint x))) = x"
+  for x :: "'a::len word"
+  by (simp add: write_signed)
+
+lemma exact_iff:
+  "bitSeqFromInteger (Some LENGTH('a)) (sint (word_of_int (integerFromBitSeq x) :: 'a::len word)) = x
+     \<longleftrightarrow> cleanBitSeq x = x \<and> (\<exists>s bs. x = BitSeq (Some LENGTH('a)) s bs)"
+proof -
+  obtain k where "LENGTH('a) = Suc k" by (cases "LENGTH('a)") simp_all
+  then show ?thesis
+    unfolding represent_project
+    by (intro iffI) (metis resized_length resize_clean, auto simp: resize_sequence clean_sequence)
+qed
+
 ML \<open>
   val laws = @{thms accumulator_fold digit_accumulator resize_zero complement_involution
     from_list clean_sequence shift_sequence complement resize_sequence
     signed_digits read_sequence write_sequence constructor_empty signed_list
     signed_roundtrip unbounded write_zero signed_division narrow_field
     left_sequence logical_sequence logical_difference padded_list bits_aux
-    bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update}
+    bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update
+    resize_multiple resize_word resize_signed write_signed resize_cast resize_unsigned_iff
+    project_represent represent_project exact_iff}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"
