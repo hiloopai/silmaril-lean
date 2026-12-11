@@ -99,12 +99,14 @@ theorem grammar_iff (b : ByteArray) (he : Encodes b.data.toList (core ms gs)) :
   (RoundTrip.pipeline_iff_bytes (Decode.decodeModule_complete he (by simp [core]))).symm.trans
     (pipeline_iff ms gs)
 
-/-- The Core writer succeeds exactly at the two count and two payload bounds. -/
+/-- If every memory in `ms` is valid, the Core writer succeeds exactly when both
+entry counts and both section payload lengths fit in u32. -/
 theorem encode_iff (hv : ∀ mt ∈ ms, mt.Valid) (bs : List UInt8) :
     encodeModule? (core ms gs) = .ok bs ↔ Fits ms gs ∧ bs = bytes ms gs :=
   Proofs.Wasm.Wax.Full.Decompile.Sections.Declarations.encode_iff ms gs hv bs
 
-/-- All grammar inputs compile back exactly. Re-encoding agrees with canonicalization. -/
+/-- If every memory in `ms` is valid, every grammar encoding of `core ms gs` compiles
+back to that exact Core module. Re-encoding agrees with canonicalization. -/
 theorem grammar (hv : ∀ mt ∈ ms, mt.Valid) (b : ByteArray)
     (he : Encodes b.data.toList (core ms gs)) :
     ∃ s p, Convert.decompileBytes b = .ok (ast ms gs) ∧
