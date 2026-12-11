@@ -119,10 +119,12 @@ not prove inconsistency.
 
 The general construction supports simultaneous recursion at a common
 type and size assignment. It does not provide recursion across
-different instantiations, dictionary-qualified headers, generated
-witnesses or functions, a complete expression checker, or automatic
+different instantiations, generated witnesses or functions, a complete
+expression checker, or automatic
 proofs of monotonicity. Supplying types or successful samples at
-finitely many lengths cannot fill the remaining instances.
+finitely many lengths cannot fill the remaining instances. Use the
+[class-qualified policy](lem-qualified-relations.md) for predicates with
+ordinary or length-class requirements.
 
 ## Comparisons with HOL
 

@@ -15,7 +15,10 @@ of a local telescope, an open Boolean premise and a saturated conclusion.
 The premise and **all** head arguments have the same context.
 `Binders.extend (characteristic X) ρ` supplies curried predicate values
 for the candidate family `X` in member order, then pushes the rule
-locals in binder order. The last local is nearest.
+locals in binder order. The last local is nearest. With an additional
+fixed input telescope, `consequencesAt` binds those inputs between
+the candidates and locals. [Class-qualified relations](lem-qualified-relations.md)
+use this form to keep the same dictionaries throughout the closure.
 
 Fix a model `M` of the earlier symbols and a type assignment `δ`.
 `consequences M δ rs X` collects precisely the heads of rules enabled
