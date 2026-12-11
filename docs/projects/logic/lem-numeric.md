@@ -225,6 +225,36 @@ this value in a retained carrier model for any family at the resolved key.
 This handles a parameter absent from the type, such as the index in a polymorphic
 `nth`. The ordinary Core table has no distinguished default instance.
 
+### Variable name restrictions
+
+A file can impose spelling rules on variables of a nominal type, as
+in the [two name sections of `basic_type.lem`][nameSections]. With
+nontrivial rules in scope, the linker checks a plain numeric definition
+against the exclusive family published by its own job. It requires
+the exact single-name publication, an inhabited profile and no hidden
+dictionary. Module aliases and transparent type abbreviations retain
+the restricted nominal head.
+
+[The checker](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names.lean)
+consumes each leading simple parameter at the corresponding arrow
+domain. The remaining expression may use names, literals, size
+variables, applications, conditionals, vectors, indexing and slicing.
+An ascription or parenthesis cannot conceal another binder.
+Unsupported patterns, inner lets, matches and qualified installations
+still fail when name restrictions apply.
+
+[`NameRestriction.family_checked`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Thms.lean)
+takes a job in a typed file, the original binding, a nonempty visible
+restriction table and any subsequent extension. It identifies the
+installed family in the extended world and proves `FamilySafe` at
+every admitted length assignment and every ordinary type substitution.
+`FamilySafe.lambda` yields `Allowed` for the next domain, even if
+the body ignores that argument. A bare type parameter could become
+any restricted head, so its spelling must satisfy every visible rule.
+This last check can be stricter than a check on an open type alone.
+
+[nameSections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L11-L13
+
 ### Inferring domains from sized results
 
 An unsigned function can omit named parameter types when its result
