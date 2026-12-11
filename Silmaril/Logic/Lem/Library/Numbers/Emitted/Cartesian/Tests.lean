@@ -23,6 +23,15 @@ private def claim : Certified := ⟨narrowZero, by lem_rfl, by lem_rfl⟩
 
 example : ∃ m, Satisfied [claim] m := joint [claim]
 
+-- Preserve any interpretation of an unrelated signature.
+example (rows : List Certified) (m : Meaning standard)
+    (P : HOL4.Signature (HOL4.FromLem.Word.ops scalarHeads))
+    (separate : ∀ q s, (signature scalar).lookup q = some s → P.lookup q ≠ some s) :
+    ∃ n, (kernel n).restrict P = (kernel m).restrict P ∧ Satisfied rows n := by
+  apply (extend_joint_iff rows m P).mpr
+  intro c _ r h vis
+  exact (separate _ _ (c.read.imports r h).visible vis).elim
+
 -- Require the original signed cast and the ordered pair of index types.
 example : principal? ⟨"words","sw2sw"⟩ =
     some ["min","fun","2","fcp","cart","2","min","bool","0","param","0",
@@ -55,7 +64,7 @@ private theorem refuted {m} (h : wrong.agrees carriers m) :
 example (rows : List Certified) :
     ∃ m, Satisfied rows m ∧ ¬(HOL4.kernelRoom _).Sat (.mk (kernel m)) wrong.sentence.lower := by
   obtain ⟨m,h⟩ := models (S := signature scalar) carriers
-  exact ⟨m,fun c _ => ⟨h c.read,(c.read.iff (h c.read)).mpr c.observed⟩,refuted (h wrong)⟩
+  exact ⟨m,satisfied_iff.mpr (fun c _ => h c.read),refuted (h wrong)⟩
 
 -- Isabelle prints the same name for narrowing and for reading a signed
 -- integer. Keep these distinct even when both inputs and results are zero.
@@ -82,7 +91,7 @@ example {r s} (hr : r ∈ signedUses) (hs : s ∈ signedUses) (hne : r.type ≠ 
 
 run_elab do
   for n in [``resolve?, ``Code.value, ``Resolved.iff, ``Resolved.source_iff, ``models,
-      ``widen_iff, ``narrow_iff, ``shared_sources, ``joint, ``Slots.slot_iff, ``Slots.iff,
+      ``widen_iff, ``narrow_iff, ``shared_sources, ``joint, ``extend_iff, ``extend_joint_iff, ``Slots.slot_iff, ``Slots.iff,
       ``Slots.source_iff, ``Slots.shared_sources, ``Slots.joint] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

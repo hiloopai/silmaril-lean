@@ -943,6 +943,15 @@ Without it the checks still use this signature.
   signed comparison `0 < -1` in the same model as any batch of
   true claims. Other tests reject an unsigned cast, a wrong
   width and a signature missing its declarations.
+- `Cartesian.extend_joint_iff` characterizes when such a model
+  can preserve a given interpretation on a parent signature.
+  Each used declaration already visible there must satisfy its
+  law at the used ground instances. This is also sufficient.
+  The model keeps **every** parent declaration at **all**
+  substitutions and assigns the other declarations coherently.
+  `extend_iff` gives the same criterion for alignment of any
+  indexed collection of resolved terms, including false ones.
+  Truth of a few samples alone need not imply alignment.
 
 **Isabelle/HOL.** [`Slots.used`](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Models.lean)
 collects the actual occurrences. `slot_iff` proves that two use

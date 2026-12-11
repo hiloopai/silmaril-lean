@@ -16,9 +16,6 @@ variable {O : HOL4.TypeOps} {B : Scalars O} {H : HOL4.Families O}
 
 def Resolved.sentence (x : Resolved B S xs) : HOL4.Sentence S := x.code.lower x.imports
 
-def Resolved.agrees (x : Resolved B S xs) (A : Carriers B H) (m : Meaning H) : Prop :=
-  ∀ r h, (x.imports r h).Law A m
-
 theorem Code.value {a} {s : Shape a} {u : Closed F a}
     (c : Code u s) (i : Imports B S c.inputs) (A : Carriers B H) (m : Meaning H)
     (ok : ∀ r h, (i r h).Law A m) :
@@ -41,9 +38,17 @@ theorem Resolved.source_iff {ss k} {d : Standard.Linked .hol ss}
 
 /-- There is a single model of the signature for all the resolved
 claims. This asserts no further laws for unobserved constants. -/
-theorem models (A : Carriers B H) : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs), x.agrees A m := by
-  obtain ⟨m,h⟩ := Proofs.models (S := S) A
-  exact ⟨m,fun x => h x (Standard.VerifiedTargets.Emitted.read_exact x.decoded).2.2⟩
+theorem models (A : Carriers B H) : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs), x.agrees A m :=
+  Proofs.models A
+
+/-- Extend a given interpretation without changing its reduct to P.
+Agreement on the used declarations already visible in P is necessary
+and sufficient. No condition is needed on unrelated declarations. -/
+theorem extend_iff (A : Carriers B H) (m : Meaning H) (P : HOL4.Signature (ops O))
+    {ι : Type} {fs : ι → Fields} (rows : (j : ι) → Resolved B S (fs j)) :
+    (∃ n, (kernel n).restrict P = (kernel m).restrict P ∧ ∀ j, (rows j).agrees A n) ↔
+      ∀ j, (rows j).compatible A m P :=
+  Proofs.extend_iff A m P rows
 
 /-- The same model preserves and reflects the original source value
 for every compared proposition, including false ones. -/
@@ -67,9 +72,21 @@ def Certified.read (c : Certified) := (resolve? scalar (signature scalar) c.fiel
 def Satisfied (rows : List Certified) (m : Meaning standard) : Prop :=
   ∀ c ∈ rows, c.read.agrees carriers m ∧ (HOL4.kernelRoom _).Sat (.mk (kernel m)) c.read.sentence.lower
 
+theorem satisfied_iff {rows m} :
+    Satisfied rows m ↔ ∀ c ∈ rows, c.read.agrees carriers m :=
+  ⟨fun h c hc => (h c hc).1, fun h c hc => ⟨h c hc,(c.read.iff (h c hc)).mpr c.observed⟩⟩
+
 /-- One interpretation, including both widths and both casts simultaneously. -/
 theorem joint (rows : List Certified) : ∃ m, Satisfied rows m := by
   obtain ⟨m,h⟩ := models (S := signature scalar) carriers
-  exact ⟨m,fun c _ => ⟨h c.read,(c.read.iff (h c.read)).mpr c.observed⟩⟩
+  exact ⟨m,satisfied_iff.mpr (fun c _ => h c.read)⟩
+
+/-- In particular, the aligned model for the certified assertions
+can preserve a parent interpretation exactly under the overlap laws. -/
+theorem extend_joint_iff (rows : List Certified) (m : Meaning standard) (P : HOL4.Signature (ops scalarHeads)) :
+    (∃ n, (kernel n).restrict P = (kernel m).restrict P ∧ Satisfied rows n) ↔
+      ∀ c ∈ rows, c.read.compatible carriers m P := by
+  simpa only [satisfied_iff, Subtype.forall] using
+    extend_iff carriers m P (fun c : {c // c ∈ rows} => c.val.read)
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian

@@ -95,4 +95,13 @@ def resolve? (S : HOL4.Signature (ops O)) (xs : Fields) : Option (Resolved B S x
     return ⟨r,fun x hx => (declaration? B S x).get (List.all_eq_true.mp ok x hx)⟩
   else none
 
+variable {B} {S : HOL4.Signature (ops O)} {H : HOL4.Families O} {xs : Fields}
+
+def Resolved.agrees (x : Resolved B S xs) (A : Carriers B H) (m : Meaning H) : Prop :=
+  ∀ r h, (x.imports r h).Law A m
+
+def Resolved.compatible (x : Resolved B S xs) (A : Carriers B H) (m : Meaning H)
+    (P : HOL4.Signature (ops O)) : Prop :=
+  ∀ r h, (x.imports r h).const.visible P → (x.imports r h).Law A m
+
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian

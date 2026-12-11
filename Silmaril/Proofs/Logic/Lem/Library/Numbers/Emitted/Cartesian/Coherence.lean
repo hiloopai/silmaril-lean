@@ -72,9 +72,68 @@ private theorem declared {r} (x : Declaration B S r)
         (t.closed ((kernel (interpretation A)).restrict S)) := by cases e; rfl
   exact eq_of_heq ((casted (.const x.const x.visible) x.type).trans value)
 
-public theorem models : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs),
-    (∀ r ∈ Lem.ToHOL.refs x.term, (table false).find ((table false).name r) r.type = some r) →
-    ∀ r h, (x.imports r h).Law A m :=
-  ⟨interpretation A,fun x ok r h => declared A (x.imports r h) (ok r.1 (inputs x.code r h))⟩
+public theorem models : ∃ m : Meaning H, ∀ {xs} (x : Resolved B S xs), x.agrees A m :=
+  ⟨interpretation A,fun x r h => declared A (x.imports r h)
+    ((Standard.VerifiedTargets.Emitted.read_exact x.decoded).2.2 r.1 (inputs x.code r h))⟩
+
+variable {P : HOL4.Signature (ops O)}
+
+private def valueOf (m : Meaning H) (c : HOL4.Instance (ops O) 0) : HOL4.Value (families H) c.type :=
+  @HOL.TermModel.denote _ _ _ m (.const c) _ rfl
+
+private theorem law_iff {r} (x : Declaration B S r) {m n : Meaning H}
+    (e : valueOf m x.const = valueOf n x.const) (A : Carriers B H) :
+    x.Law A m ↔ x.Law A n := by
+  have casted {a b : HOL4.Ty (ops O) 0} (t : HOL4.Term S [] a) (h : a = b)
+      (he : t.closed ((kernel m).restrict S) = t.closed ((kernel n).restrict S)) :
+      (h ▸ t : HOL4.Term S [] b).closed ((kernel m).restrict S) =
+        (h ▸ t : HOL4.Term S [] b).closed ((kernel n).restrict S) := by cases h; exact he
+  unfold Declaration.Law Declaration.term
+  rw [casted (.const x.const x.visible) x.type e]; rfl
+
+private theorem value_parent {m n : Meaning H}
+    (e : (kernel m).restrict P = (kernel n).restrict P)
+    {c : HOL4.Instance (ops O) 0} (vis : c.visible P) :
+    valueOf m c = valueOf n c := by
+  let t := (HOL4.Term.const c vis : HOL4.Term P [] c.type)
+  exact eq_of_heq ((congrArg (fun M => HEq (t.closed ((kernel m).restrict P)) (t.closed M)) e).mp .rfl)
+
+variable (P) (m n : Meaning H)
+
+@[instance_reducible] private noncomputable def keep : Meaning H := by
+  classical
+  letI := (families H).toHOL
+  exact { denote := fun
+    | .const c, t, h =>
+      @HOL.TermModel.denote _ _ _ (if c.visible P then m else n) (.const c) t h }
+
+private theorem restrict_keep : (kernel (keep P m n)).restrict P = (kernel m).restrict P := by
+  classical
+  unfold HOL4.KernelModel.restrict
+  congr 1
+  funext q s h σ
+  let c : HOL4.Instance (ops O) 0 := ⟨q,s,σ⟩
+  change valueOf (if c.visible P then m else n) c = valueOf m c
+  rw [ite_eq_left (show c.visible P from h)]
+
+variable {m n P}
+public theorem extend_iff (A : Carriers B H) (m : Meaning H) (P : HOL4.Signature (ops O))
+    {ι : Type} {xs : ι → Standard.VerifiedTargets.Emitted.Fields} (x : (j : ι) → Resolved B S (xs j)) :
+    (∃ n, (kernel n).restrict P = (kernel m).restrict P ∧ ∀ j, (x j).agrees A n) ↔
+      ∀ j, (x j).compatible A m P := by
+  classical
+  constructor
+  · rintro ⟨n,hp,hx⟩ j r h hv
+    exact (law_iff _ (value_parent hp hv) A).mp (hx j r h)
+  · intro ok
+    obtain ⟨n,hn⟩ := models (S := S) A
+    refine ⟨keep P m n,restrict_keep P m n,fun j r h => ?_⟩
+    let u := (x j).imports r h
+    by_cases vis : u.const.visible P
+    · exact (law_iff _ (value_parent (restrict_keep P m n) vis) A).mpr (ok j r h vis)
+    · have e : valueOf (keep P m n) u.const = valueOf n u.const := by
+        change valueOf (if u.const.visible P then m else n) u.const = _
+        rw [ite_eq_right vis]
+      exact (law_iff u e A).mpr (hn (x j) r h)
 
 end Silmaril.Logic.Lem.Library.Numbers.Emitted.Cartesian.Proofs
