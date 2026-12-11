@@ -1,8 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Classes.Adapter.Expression
+public import Silmaril.Logic.Lem.Classes.Passing.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
-public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 
 /-! # Joint inference of qualified functions with pattern parameters -/
 
@@ -17,14 +16,10 @@ variable {F : Fragment}
 /-- Only constructor tags from this scope may introduce a constructor
 equation. These hints grant no literal, constructor or coverage rule. -/
 def signatures (w : World) (ns : Namespace) (fuel : Nat) : Constraints.Queries 0 where
-  arity? := fun p => (ns.constructorAt (Elaboration.components p)).map fun k =>
-    ((w.lookup k).map fun e => Directives.arity e.1.body).getD 0
-  literal? := fun
-    | .bool _ => some .bool
-    | .unit => some Library.Scalar.unit
-    | .char .. => some Library.Scalar.char
-    | .str .. => some Library.Scalar.string
-    | _ => none
+  arity? := fun p => do
+    let k ← ns.constructorAt (Elaboration.components p)
+    return Directives.arity (← w.lookup k).1.body
+  literal? := fun l => (Library.Scalar.literal? (Fin.elim0 : Ctx 0 0) l).map (·.1)
   annotation? := fun t => (Elaboration.lowerTypeIn ns [] fuel t).toOption.map (·.val)
 
 /-- Keep domains in written order, including wildcards. Only named
@@ -35,13 +30,12 @@ structure Problem (F : Fragment) where
   shape : Constraints.Shape 0
   body : Inference.Expr (source F) (locals.map Prod.fst).length
 
-def collect (w : World) (ctx : Context) (ns : Namespace)
-    (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat)
-    (ps : List Surface.Pattern) (e : Surface.Expr) : Option (Problem w.frag) := do
+def collect (w : World) (ns : Namespace) (fuel : Nat) (ps : List Surface.Pattern)
+    (body : (names : List String) → Option (Inference.Expr (source F) names.length)) : Option (Problem F) := do
   let visit := Constraints.visitUsing w ns (signatures w ns fuel) false []
   let ((ds, bs), st) ← Constraints.arguments (ps.map visit) {next := 0}
   guard (bs.map Prod.fst).Nodup
-  let t ← Elaboration.literalProposal (hintWorld w ctx) ns atom fuel (bs.map Prod.fst) e
+  let t ← body (bs.map Prod.fst)
   return ⟨ds, bs, st, t⟩
 
 def Problem.generated (p : Problem F) :=

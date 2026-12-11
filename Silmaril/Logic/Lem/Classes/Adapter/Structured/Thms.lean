@@ -8,7 +8,6 @@ import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Structured
 public section
 namespace Silmaril.Logic.Lem.Classes.Adapter.Structured
 open Core
-open Inference.Pattern (decode)
 open Pattern.Linker.Constraints (context)
 variable {F : Fragment} {p : Problem F} (s : Solved p) {m : Nat}
 
@@ -16,13 +15,13 @@ variable {F : Fragment} {p : Problem F} (s : Solved p) {m : Nat}
 interpreting unifiers of the joint pattern and body equations. -/
 theorem Solved.instances (a : Ty m) :
     (∃ args, s.scheme.body.subst args = a) ↔
-      ∃ μ ρ, Inference.Solves μ p.equations ∧ decode Fin.elim0 ρ (p.arrow.subst μ) = a :=
+      ∃ μ ρ, Inference.Solves μ p.equations ∧ Inference.Pattern.decode Fin.elim0 ρ (p.arrow.subst μ) = a :=
   Proofs.instances s a
 
 /-- Every assignment to residual variables satisfies the pattern
 equations and types the original open inference tree. -/
 theorem Solved.typed (ρ : Nat → Ty m) :
-    let τ := decode Fin.elim0 (s.assign ρ)
+    let τ := Inference.Pattern.decode Fin.elim0 (s.assign ρ)
     let l := p.generated.link (s.assign ρ)
     (∀ c ∈ p.shape.equations, τ c.1 = τ c.2) ∧ Inference.forget l = p.body ∧
       HasType (source F) (fun i => τ (context p.locals i)) l (τ p.generated.type) :=
@@ -31,7 +30,8 @@ theorem Solved.typed (ρ : Nat → Ty m) :
 /-- Agreement on the full arrow forces identical lambda domains and
 global type arguments throughout the recovered body. -/
 theorem Solved.determines (ρ τ : Nat → Ty m)
-    (eq : decode Fin.elim0 ρ (p.arrow.subst s.subst) = decode Fin.elim0 τ (p.arrow.subst s.subst)) :
+    (eq : Inference.Pattern.decode Fin.elim0 ρ (p.arrow.subst s.subst) =
+      Inference.Pattern.decode Fin.elim0 τ (p.arrow.subst s.subst)) :
     p.generated.link (s.assign ρ) = p.generated.link (s.assign τ) :=
   Proofs.determines s ρ τ eq
 
