@@ -14,6 +14,12 @@ open Elaboration (Frame Scope World Rules Publication)
 variable {D : TypeModel} {L : Dialect D} {t : Surface.Target} {w : World}
   {s : Scope} {d : Surface.Decl} {pub : Publication} (b : Batch L t w s d pub)
 
+theorem member_lookup {ms : List Surface.Relation} (members : (ms.map (·.name.val)).Nodup)
+    {α : Type} (scope : Elaboration.Scope) (val : Fin ms.length → α) (i : Fin ms.length) :
+    let key := fun j => scope.key (memberNames ms j)
+    ((List.finRange ms.length).map fun j => (key j, val j)).lookup (key i) = some (val i) :=
+  Proofs.member_lookup members scope val i
+
 namespace Batch
 
 theorem specifies_iff (on : w.rules.isSome) (Y : @Model w.types b.header.fragment) :
@@ -35,8 +41,9 @@ noncomputable def package : Elaboration.Primitives w where
   abstractModel := fun [_] => b.family.definitions.model (Compile.model w.model)
 
 theorem installed (i : Fin b.ms.length) :
-    (w.install b.package).familyAt (b.key i) = some ((b.header.family i).map Hom.right) :=
-  World.install_family b.package (b.fresh i).2 (Proofs.lookup b i)
+    (w.install b.package).familyAt (b.key i) = some ((b.header.family i).map Hom.right) := by
+  obtain ⟨v⟩ := b.family.populated
+  exact World.install_family b.package (b.fresh i).2 (member_lookup (b.family.group v).members s _ i)
 
 /-- At a different carrier the abstract installed value still has the
 source law wherever agreement and monotonicity hold. Both hypotheses

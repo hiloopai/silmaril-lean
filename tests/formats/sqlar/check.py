@@ -1,5 +1,6 @@
 """Black-box contract tests. No imports from the adapter or generated expectations."""
 import contextlib
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -19,9 +20,9 @@ BIG = bytes(range(256)) * 64
 SCHEMA = "CREATE TABLE sqlar(name TEXT PRIMARY KEY,mode INT,mtime INT,sz INT,data BLOB)"
 
 
-def run(*args, status=0, cwd="."):
+def run(*args, status=0, cwd=".", env=None):
     global COUNT
-    p = subprocess.run(args, cwd=cwd, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+    p = subprocess.run(args, cwd=cwd, env=env, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
     assert p.returncode == status, (args, p.returncode, p.stdout, p.stderr)
     assert (p.stderr and not p.stdout) if status else not p.stderr, (args, p.stdout, p.stderr)
     COUNT += 1
@@ -85,6 +86,103 @@ def fixture():
                 run(SQLITE, db, ".ar -t" + v).splitlines(), key=lambda s: s[s.index("folder"):])
     assert cli("-lv", "mixed.db") == cli("-lv", "pure.db")
     shutil.copyfile("mixed.db", "mine.db")
+
+
+def native_matrix():
+    # The opt-in path must work without Python, SQLite, or zlib commands.
+    def native(*args, **kw):
+        return run(LEAN, *args, env=dict(os.environ, PATH="/dev/null"), **kw)
+
+    shutil.copyfile("mixed.db", "deep.db")
+    # Force an interior catalog, a relocated SQLAR root and an archive
+    # overflow chain. The invalid UTF-8 is in an unrelated table only.
+    run(SQLITE, "deep.db", "DROP TABLE sqlar;" +
+        "".join(f"CREATE TABLE t{i}(a TEXT);" for i in range(30)) +
+        "INSERT INTO t1 VALUES(CAST(X'ff' AS TEXT));", ".ar -c folder")
+    assert sql("deep.db", "SELECT rootpage FROM sqlite_schema WHERE name='sqlar'")[0][0] != 2
+    assert Path("deep.db").read_bytes()[100] == 5
+    fixed = zlib.compressobj(strategy=zlib.Z_FIXED)
+    packed = fixed.compress(BIG) + fixed.flush()
+    for name, raw, stored in [("fixed", BIG, packed), ("raw", BIG, BIG),
+                              ("looks-packed", packed, packed)]:
+        sql("deep.db", "INSERT INTO sqlar VALUES(?,33152,-1,?,?)", name, len(raw), stored)
+        assert run(SQLITE, "deep.db", "SELECT hex(sqlar_uncompress(data,sz)) FROM sqlar "
+                   f"WHERE name='{name}'").strip() == raw.hex().upper()
+
+    databases = ["pure.db", "mixed.db", "deep.db"]
+    if SQLAR:
+        run(SQLAR, "native-ref.db", "folder")
+        databases.append("native-ref.db")
+    for db in databases:
+        before = Path(db).read_bytes()
+        for v in ("", "v"):
+            args = ("-l" + v, db)
+            result = native("--native", *args)
+            assert result == cli(*args)
+            if SQLAR:
+                assert result == run(SQLAR, *args)
+            args = ("-t" + v + "f", db)
+            actual = native("ar", "--native", *args)
+            assert actual == cli("ar", *args)
+            # SQLite sometimes returns insertion order, e.g. for -tv.
+            assert sorted(actual.splitlines()) == sorted(run(SQLITE, db, ".ar -t" + v).splitlines())
+        assert Path(db).read_bytes() == before
+
+    assert native("ar", "--native", "-tgnf", "mixed.db", "*/[bz]*") == cli(
+        "ar", "-tgnf", "mixed.db", "*/[bz]*")
+    assert native("--native", "-l", "mixed.db", "absent") == ""
+    native("ar", "--native", "-tf", "mixed.db", "absent", status=1)
+    run(SQLITE, "mixed.db", ".ar -t absent", status=1)
+    for flags in ["-cf", "-if", "-uf", "-rf", "-xf", "-xnf"]:
+        native("ar", "--native", flags, "mixed.db", "folder", status=2)
+    for args in [["never", "folder"], ["-x", "mixed.db"], ["-d", "mixed.db", "folder"]]:
+        native("--native", *args, status=2)
+    native("--native", "-l", "never", status=1)
+    assert not Path("never").exists()
+
+    # Alias an unrelated catalog root to a non-root SQLAR child. Both
+    # cursor scans can succeed independently. Partial ownership must fail.
+    db = "overlap.db"
+    shutil.copyfile("mixed.db", db)
+    buf = Path(db).read_bytes()
+    root = sql(db, "SELECT rootpage FROM sqlite_schema WHERE name='sqlar'")[0][0]
+    offset = (root - 1) * int.from_bytes(buf[16:18], "big")
+    assert buf[offset] == 5
+    child = int.from_bytes(buf[offset + 8:offset + 12], "big")
+    with contextlib.closing(sqlite3.connect(db)) as c, c:
+        c.execute("PRAGMA writable_schema=ON")
+        c.execute("UPDATE sqlite_schema SET rootpage=? WHERE name='notes'", (child,))
+    native("--native", "-l", db, status=1)
+
+    db = "clean.db"
+    shutil.copyfile("pure.db", db)
+    sql(db, "DELETE FROM sqlar")
+    assert sql(db, "PRAGMA freelist_count")[0][0] > 0
+    assert native("--native", "-l", db) == ""
+    sql(db, "INSERT INTO sqlar VALUES('bad',33152,0,100,X'ff')")
+    native("--native", "-l", db, status=1)
+    cli("-l", db, status=1)
+    run(SQLITE, db, "SELECT sqlar_uncompress(data,sz) FROM sqlar", status=1)
+    # Valid but outside the native compressed-input budget.
+    large = hashlib.shake_128(b"sqlar").digest(18000) * 2
+    enc = zlib.compress(large)
+    assert 16384 < len(enc) < len(large)
+    sql(db, "UPDATE sqlar SET sz=?,data=?", len(large), enc)
+    native("--native", "-l", db, status=1)
+    assert cli("-l", db) == "bad\n"
+
+    for suffix in ("-journal", "-shm", "-wal"):
+        p = Path("mixed.db" + suffix)
+        p.symlink_to("absent")
+        native("--native", "-l", "mixed.db", status=1)
+        p.unlink()
+    Path("aliased").symlink_to("mixed.db")
+    native("--native", "-l", "aliased", status=1)
+    Path("trailing").write_bytes(Path("pure.db").read_bytes() + bytes(512))
+    native("--native", "-l", "trailing", status=1)
+    run(SQLITE, "no-sqlar", "CREATE TABLE unrelated(x)")
+    native("--native", "-l", "no-sqlar", status=1)
+    run(SQLITE, "no-sqlar", ".ar -t", status=1)
 
 
 def operation_matrix():
@@ -233,12 +331,15 @@ def malformed():
         sql(db, "DELETE FROM sqlar")
         sql(db, "INSERT INTO sqlar VALUES(?,?,?,?,?)", *row)
         cli("-xC", "sandbox", db, status=1)
+        cli("--native", "-l", db, status=1)
     sql(db, "DELETE FROM sqlar")
     sql(db, "INSERT INTO sqlar VALUES(CAST(X'ff' AS TEXT),33152,0,0,X'')")
     cli("-l", db, status=1)
+    cli("--native", "-l", db, status=1)
     sql(db, "DELETE FROM sqlar")
     sql(db, "INSERT INTO sqlar VALUES('a',41471,0,-1,'b'),('a/x',33152,0,0,X'')")
     cli("-l", db, status=1)
+    cli("--native", "-l", db, status=1)
     assert not list(Path("sandbox").iterdir())
     sql(db, "DELETE FROM sqlar")
     sql(db, "INSERT INTO sqlar VALUES('plain',?,0,?,?)", reg | 0o6000, len(compressed), compressed)
@@ -248,8 +349,10 @@ def malformed():
     sql(db, "DROP TABLE sqlar")
     sql(db, SCHEMA.replace("PRIMARY KEY", "PRIMARY KEY COLLATE NOCASE"))
     cli("-l", db, status=1)
+    cli("--native", "-l", db, status=1)
     Path("broken").write_bytes(b"not SQLite")
     cli("-l", "broken", status=1)
+    cli("--native", "-l", "broken", status=1)
 
 
 def standalone():
@@ -279,6 +382,7 @@ with tempfile.TemporaryDirectory() as tmp:
     os.chdir(tmp)
     os.umask(0o022)
     fixture()
+    native_matrix()
     operation_matrix()
     refusals()
     malformed()

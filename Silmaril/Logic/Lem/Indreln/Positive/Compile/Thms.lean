@@ -13,6 +13,11 @@ open Core Binders
 variable {T : TypeModel} {n m : Nat} {F : Fragment} {σ : Signature n m}
   (M : Model F) (δ : TyEnv n) (rs : List (Clause F σ))
 
+theorem eval_clausesAt {I : Telescope n} (ds : Env δ I.types) (cs : List (Clause F σ I))
+    (ps : Env δ (predicateTypes σ)) :
+    (clauses cs).eval (Indreln.Compile.model M) δ (extend ps ds) = true ↔ ClosedAt M δ ds cs (relations ps) :=
+  Proofs.eval_clausesAt M δ ds cs ps
+
 /-- Exact even for candidate-dependent heads and higher-order uses
 of candidates. Testing closedness does not require monotonicity. -/
 theorem eval_clauses (ps : Env δ (predicateTypes σ)) :

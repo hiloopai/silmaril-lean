@@ -9,6 +9,7 @@ def exits : List (Nat × String) :=
   [(0, "success"), (1, "archive, selection or I/O error"), (2, "usage error")]
 
 def common : List Opt := [
+  flag "native" [] "List with the immutable Lean reader (restricted profile)",
   flag "verbose" ["v"] "Show metadata or processed names",
   opt "directory" .path ["C"] "Existing source or extraction root",
   flag "extract" ["x"] "Extract under the root without replacing existing paths"]

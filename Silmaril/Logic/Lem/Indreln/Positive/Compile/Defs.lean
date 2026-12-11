@@ -13,13 +13,13 @@ open Indreln.Compile (Formula cond alls language intersection)
 variable {n m : Nat} {F : Fragment} {σ : Signature n m}
 
 /-- Both operands are already in the context of the candidate followed
-by the rule locals. Only the predicate applied to the head is weakened. -/
-def clause (r : Clause F σ) : Formula F (predicateTypes σ) :=
-  let p := outer (predicateTypes σ) r.locals.types
+by the fixed inputs and rule locals. Only the head predicate is weakened. -/
+def clause {I : Telescope n} (r : Clause F σ I) : Formula F (under (predicateTypes σ) I.types) :=
+  let p := (outer (predicateTypes σ) I.types).comp (outer _ r.locals.types)
   let head := Indreln.Compile.atom p (fun j => ⟨j, rfl⟩) r.head
   alls r.locals.types (cond (r.premise.map Hom.left) head (.bool true))
 
-def clauses : List (Clause F σ) → Formula F (predicateTypes σ)
+def clauses {I : Telescope n} : List (Clause F σ I) → Formula F (under (predicateTypes σ) I.types)
   | [] => .bool true
   | r :: rs => cond (clause r) (clauses rs) (.bool false)
 

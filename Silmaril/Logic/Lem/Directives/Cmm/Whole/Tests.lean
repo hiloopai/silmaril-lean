@@ -64,7 +64,8 @@ private theorem controls : cuts.all refuses := by decide +kernel
 end
 
 run_elab do
-  for n in [``reader, ``reader_iff, ``qualified_lower, ``bijective, ``defined_denotes, ``linked, ``set_iff,
+  for n in [``printerAllocations, ``printerDescription,
+      ``reader, ``reader_iff, ``qualified_lower, ``bijective, ``defined_denotes, ``linked, ``set_iff,
       ``prefixes_iff, ``order_missing, ``two, ``installed, ``controls] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do

@@ -70,4 +70,46 @@ theorem distinctRules (isa : Bool) :
     checks (if isa then .isabelle else .hol) = .ok (false, false, true) := by
   cases isa <;> lem_rfl
 
+-- In the split source each body starts in the root. Only the
+-- closing parenthesis of its refutable parameter is elsewhere.
+private def inputs (split : Bool) := if split then
+  (lem_files% ["tests/use.lem" => "
+let pick (true
+# 1 \"other.lem\"
+)
+# 1 \"tests/use.lem\"
+= true
+let rec again (true
+# 1 \"other.lem\"
+)
+# 1 \"tests/use.lem\"
+= true"]).val
+else (lem_files% ["tests/use.lem" => "let pick (true) = true let rec again (true) = true"]).val
+
+private theorem parameterAuthority {t r} {p : Lem.Standard.Prepared t} (a : Authority p r) :
+    Authority p (Pattern.Partial.Parameter.rules p.patterns r) := ⟨a.back, a.desc⟩
+
+private def parameters (isa split : Bool) : Check (Bool × Option (List Nat)) :=
+  let t := if isa then Surface.Target.isabelle else .hol
+  let fs := inputs split
+  (Lem.Standard.prepare t fs).bind fun p =>
+    let inc := Component.right (a := Recursion.Clauses.rules t) (b := p.rules) (D := p.types) rfl
+    let std := inc.trans (Pattern.Partial.Parameter.component p.patterns _ p.types)
+    let hooks := (p.parameterOver inc (Recursion.Clauses.adapter p)).hooks
+    (linkFilesWith _ _ hooks fs).map fun b =>
+      let root := "tests/use.lem"
+      let auth := (Authority.standard p).extend (clauses (t := t) (r := p.rules) rfl)
+      let permit := (Component.refl (D := p.types) _).rules
+      let extra := Recursion.Clauses.Written.bundle p std hooks (clausePermit p root permit)
+      let R := reader p root std (parameterAuthority auth) hooks (some (inFile root extra))
+        (Pattern.Source.Completion.parameter permit) none
+      let (ok, focus, _) := inspect root R b
+      (ok, focus.map fun x => x.declines.map (·.jobIndex))
+
+theorem bothParameters (isa : Bool) : parameters isa false = .ok (true, some []) := by
+  cases isa <;> lem_rfl
+
+theorem foreignEndpoints (isa : Bool) : parameters isa true = .ok (false, some [0, 1]) := by
+  cases isa <;> lem_rfl
+
 end Silmaril.Logic.Lem.Tests.Positive.Boundary

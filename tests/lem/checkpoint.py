@@ -877,7 +877,7 @@ def compiled_standard(work, *, test_adapters=False, example_readings=False):
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
         modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Written.Read", "Recursion.Nominal.Binary.Written.Read",
-                        "Pattern.Source.Completion.Whole", "Library.Whole.Supplied", "Recursion.Unfold.Written.Local.Read",
+                        "Pattern.Source.Completion.Listed", "Library.Whole.Supplied", "Recursion.Unfold.Written.Local.Read",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked",
                         "Recursion.Examples.Out10.Written.Read"])

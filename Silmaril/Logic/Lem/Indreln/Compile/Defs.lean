@@ -83,15 +83,21 @@ abbrev Test (F : Fragment) (σ : Signature n m) :=
   ∀ {d} {Γ : Ctx n d}, Ren (predicateTypes σ) Γ → Formula F Γ
 
 /-- Membership in every family satisfying the test. -/
-def intersection (test : Test F σ) (i : Fin m) :
-    Term (language F) (Fin.elim0 : Ctx n 0) (predicateTypes σ i) :=
+def intersectionIn (Γ : Ctx n d)
+    (test : ∀ {l} {Ξ : Ctx n l}, Ren Γ Ξ → Ren (predicateTypes σ) Ξ → Formula F Ξ) (i : Fin m) :
+    Term (language F) Γ (predicateTypes σ i) :=
   let ts := (σ i).types
   let ps := predicateTypes σ
-  let ctx := under Fin.elim0 ts
+  let ctx := under Γ ts
   let preds := inner ctx ps
-  let args := (inner Fin.elim0 ts).comp (outer ctx ps)
+  let env := (outer Γ ts).comp (outer ctx ps)
+  let args := (inner Γ ts).comp (outer ctx ps)
   let conclusion := Term.apps (as := ts) (preds.var i) args.var
-  lams ts (alls ps (cond (test preds) conclusion (.bool true)))
+  lams ts (alls ps (cond (test env preds) conclusion (.bool true)))
+
+def intersection (test : Test F σ) (i : Fin m) :
+    Term (language F) (Fin.elim0 : Ctx n 0) (predicateTypes σ i) :=
+  intersectionIn Fin.elim0 (fun _ p => test p) i
 
 /-- The closed Core term for the ith member of the block. -/
 def declaration (B : Block F σ) (i : Fin m) :

@@ -149,6 +149,7 @@ public theorem closed :
   · intro c r mem
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp mem
     intro ρ on
+    change ((b.rule i).result M δ Y ρ).holds Y
     rw [result ok Y i ρ]
     exact c i ρ ((enabled ok Y i ρ).mp on)
 

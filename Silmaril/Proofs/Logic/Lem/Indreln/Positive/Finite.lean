@@ -11,11 +11,13 @@ variable {T : TypeModel} {n m : Nat} {F : Fragment} {σ : Signature n m}
   (M : Model F) (δ : TyEnv n) (r : Rule F σ) (X : Relations T σ δ) (ρ : Env δ r.locals.types)
 
 private theorem on : (ofRule r).enabled (Compile.model M) δ X ρ ↔ r.premise.holds M δ X ρ := by
-  simp only [Clause.enabled, ofRule, Compile.eval_premise, pull_outer, pull_inner,
+  change (Compile.premise (outer (predicateTypes σ) _) (inner (predicateTypes σ) _) r.premise).eval (Compile.model M) δ (extend (characteristic X) ρ) = true ↔ _
+  simp only [Compile.eval_premise, pull_outer, pull_inner,
     relations_characteristic]
 
 private theorem head : (ofRule r).result (Compile.model M) δ X ρ = r.head.fact M δ ρ := by
-  simp only [Clause.result, ofRule, Atom.fact, Compile.expr, Term.eval_map, eval_rename, pull_inner]
+  change (Atom.mk r.head.rel (fun j => Compile.expr (inner (predicateTypes σ) _) (r.head.args j))).fact (Compile.model M) δ (extend (characteristic X) ρ) = _
+  simp only [Atom.fact, Compile.expr, Term.eval_map, eval_rename, pull_inner]
   rfl
 
 theorem consequences_ofRule (B : Block F σ) :

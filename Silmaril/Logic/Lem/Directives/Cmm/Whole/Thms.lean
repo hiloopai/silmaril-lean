@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Directives.Cmm.Whole.Defs
 public import Silmaril.Logic.Lem.Standard.Cmm.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Defs
 import Silmaril.Proofs.Logic.Lem.Directives.Cmm.Whole.Meaning
 
 /-! # Interpreting the original Cmm operand at one ground use -/
@@ -11,6 +12,17 @@ import Silmaril.Proofs.Logic.Lem.Directives.Cmm.Whole.Meaning
 @[expose] public section
 namespace Silmaril.Logic.Lem.Directives.Cmm.Whole
 open Core Elaboration Linker.Whole.Printers
+
+/-- Cmm's HOL4 function replacements carry foreign metadata. Numeric
+allocations and datatype groups still require a Standard rule. -/
+theorem printerAllocations (p : Standard.Prepared .hol) :
+    Reconstruction.Whole.Supplement.PreservesAllocations p.rules (Standard.Cmm.printers p) :=
+  Proofs.printerAllocations p
+
+/-- The printer extensions cannot issue the Function_extra.THE specification. -/
+theorem printerDescription (p : Standard.Prepared .hol) :
+    Standard.Denotation.Whole.PreservesDescription p.rules (Standard.Cmm.printers p) :=
+  Proofs.printerDescription p
 
 variable {p : Standard.Prepared .hol} {r : Rules} {inc : Component p.rules r p.types}
   {w v : World} {s : Scope} {hr : w.rules = some r} {f : Extension w v} {d : Surface.Decl} {pub : Publication}

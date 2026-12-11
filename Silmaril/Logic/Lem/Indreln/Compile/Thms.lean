@@ -63,6 +63,16 @@ theorem eval_atom (p : Ren (predicateTypes σ) Δ) (v : Ren Γ Δ) (a : Atom F �
       (a.fact M δ (v.pull ρ)).holds (relations (p.pull ρ)) :=
   Proofs.eval_atom M δ p v a ρ
 
+theorem eval_intersectionIn
+    (test : ∀ {l} {Ξ : Ctx n l}, Ren Γ Ξ → Ren (predicateTypes σ) Ξ → Formula F Ξ)
+    (P : Env δ Γ → Relations T σ δ → Prop)
+    (h : ∀ {l} {Ξ : Ctx n l} (r : Ren Γ Ξ) (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
+      (test r p).eval (model M) δ ρ = true ↔ P (r.pull ρ) (relations (p.pull ρ)))
+    (η : Env δ Γ) (i : Fin m) (xs : Args T σ δ i) :
+    applyPred (σ i).types ((intersectionIn Γ test i).eval (model M) δ η) xs = true ↔
+      ∀ X, P η X → xs ∈ X i :=
+  Proofs.eval_intersectionIn M δ test P h η i xs
+
 theorem eval_intersection (test : Test F σ) (P : Relations T σ δ → Prop)
     (h : ∀ {l} {Ξ : Ctx n l} (p : Ren (predicateTypes σ) Ξ) (ρ : Env δ Ξ),
       (test p).eval (model M) δ ρ = true ↔ P (relations (p.pull ρ)))
