@@ -10,6 +10,21 @@ open Silmaril.SQLite.Relational
 open Silmaril.SQLite.Relational.ForeignKey
 open Silmaril.SQLite.Relational.ForeignKey.IntegerWrites
 
+theorem perm_valid (t : TableSchema Affinity Unit) {xs ys : List (TableRow model t)}
+    (h : t.TableValid model sem xs) (perm : xs.Perm ys) : t.TableValid model sem ys := by
+  refine ⟨fun r m => h.1 r (perm.mem_iff.mpr m), perm.pairwise h.2 ?_⟩
+  intro x y
+  have swap (k : Key t.Index) : t.keyConflict model sem k x y = t.keyConflict model sem k y x := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [TableSchema.keyConflict, sem, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+    grind
+  have ids : (x.rowId?.isNone || x.rowId? != y.rowId?) =
+      (y.rowId?.isNone || y.rowId? != x.rowId?) := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [Bool.or_eq_true, bne_iff_ne]
+    grind
+  simp only [TableSchema.distinctRows, swap, ids, imp_self]
+
 theorem coherentKey (t : TableSchema Affinity Unit) (k : Key t.Index) : Coherent model sem t k := by
   intro i _ c p q _ _ _ ep eq
   simp only [sem, decide_eq_true_eq] at *
@@ -28,9 +43,10 @@ theorem admitted (v : SqlValue)
   cases v <;> simp [DeclaredColumnType.accepts, model, ValueModel.sqlValue,
     SqlValue.storageClass, StrictType.accepts] at *
 
-theorem agrees (cs : List Child) (ps : List Parent) :
-    comparisonsAgree sem pairs cs ps = true := by
-  simp only [comparisonsAgree, pairs, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
+theorem agreesWith (refs : List (ForeignKey (Fin 1)))
+    (cs : List (TableRow model (childWith refs))) (ps : List Parent) :
+    comparisonsAgree (child := childWith refs) (parent := parent) sem [(0, 0)] cs ps = true := by
+  simp only [comparisonsAgree, List.all_eq_true, List.any_eq_true, Bool.or_eq_true,
     List.mem_singleton, beq_iff_eq, forall_eq, exists_eq_left]
   intro c _
   rcases admitted (c.get 0) (c.cell 0).property with h | ⟨a, hc⟩

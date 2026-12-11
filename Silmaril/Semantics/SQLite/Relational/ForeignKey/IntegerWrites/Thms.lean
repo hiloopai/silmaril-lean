@@ -21,6 +21,17 @@ theorem Engine.writeAll_local {DB Command : Type} (e : Engine DB Command) (s t :
     LocalWrites e.edges e.editor 0 s t :=
   Proofs.SQLite.Relational.ForeignKey.IntegerWrites.Generic.writeAll_local e s t ops on ok
 
+theorem Engine.two_event_gate {DB Command : Type} (e : Engine DB Command) (s : Connection DB)
+    (op : Command) (x : e.Candidate s.current.db) (a b : Silmaril.Relational.ForeignKey.Change)
+    (generated : e.generate s.enabled s.force s.current.db op = .ok x)
+    (events : (e.plan x).events = [a, b])
+    (enabled : s.enabled = true) (openTx : s.tx.isSome = true)
+    (fresh : s.current.counters.immediate = 0) :
+    (e.write s op).isOk = true ↔ s.force = true ∨
+      (if a.deferred then 0 else a.delta) + (if b.deferred then 0 else b.delta) = 0 :=
+  Proofs.SQLite.Relational.ForeignKey.IntegerWrites.Generic.two_event_gate
+    e s op x a b generated events enabled openTx fresh
+
 variable (cfg : Config) (s t : Connection Store)
 
 theorem pick_miss {α : Type} (test : α → Bool) (xs : List α) :

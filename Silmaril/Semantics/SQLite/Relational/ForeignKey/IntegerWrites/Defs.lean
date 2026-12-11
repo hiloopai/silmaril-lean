@@ -26,7 +26,7 @@ abbrev parent : TableSchema Affinity Unit where
 
 def fk : ForeignKey (Fin 1) := ⟨⟨0, []⟩, "p", ⟨"id", []⟩⟩
 
-abbrev child : TableSchema Affinity Unit where
+abbrev childWith (refs : List (ForeignKey (Fin 1))) : TableSchema Affinity Unit where
   mode := .strict
   width := 1
   column _ := { name := "k", type := .strict .integer }
@@ -37,7 +37,9 @@ abbrev child : TableSchema Affinity Unit where
   inputsSupplied := by simp
   primaryKeySupplied := by simp
   organizationKey := trivial
-  foreignKeys := [fk]
+  foreignKeys := refs
+
+abbrev child := childWith [fk]
 
 abbrev model := ValueModel.sqlValue
 
@@ -51,10 +53,13 @@ def sem : TableSemantics SqlValue Affinity Unit where
 abbrev Child := TableRow model child
 abbrev Parent := TableRow model parent
 
-def childRow (id : Int64) (key : Option Int64) : Child :=
+def childRowWith (refs : List (ForeignKey (Fin 1))) (id : Int64) (key : Option Int64) :
+    TableRow model (childWith refs) :=
   TableRow.ofCells id fun _ => match key with
     | none => ⟨.null, rfl⟩
     | some v => ⟨.integer v, rfl⟩
+
+def childRow (id : Int64) (key : Option Int64) : Child := childRowWith [fk] id key
 
 def parentRow (id : Int64) : Parent :=
   TableRow.ofCells id fun _ => ⟨.integer id, rfl⟩
