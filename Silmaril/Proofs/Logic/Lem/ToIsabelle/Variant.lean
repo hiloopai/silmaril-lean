@@ -33,8 +33,12 @@ public theorem exported {ss} (d : Standard.Linked .isabelle ss) (g : Schema)
     have declared := d.datatypes orig
       (by intro y c eq decl; cases List.singleton_inj.mp eq; cases decl)
       (fun eq => (ordinary eq).elim)
-    obtain ⟨h, exp⟩ := declared.regular (S := g) (eq_of_beq name).symm unique
-    exact ⟨h, exp⟩
+    exact Exported.ofDeclared declared (eq_of_beq name).symm unique
+  next x y ds =>
+    have orig : InSources d.source.inputs g.header.modulePath (.types (x :: y :: ds)) :=
+      ⟨f, mem, m, modName, (eq_of_beq path).symm ▸ occurs atDecl [m]⟩
+    have declared := d.datatypes orig (by simp) (by simp)
+    exact Exported.ofDeclared declared (eq_of_beq name).symm unique
   next => cases name
 
 end Silmaril.Logic.Lem.ToIsabelle.Variant.Proofs
