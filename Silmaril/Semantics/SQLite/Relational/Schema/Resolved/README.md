@@ -47,6 +47,10 @@ The [single-table view profile](../ViewOutput/README.md) checks the source
 and its ordered column names, derives view outputs from SELECT projections
 and gives INSTEAD OF triggers a target with that output width.
 
+The [trigger binding profile](../TriggerBinding/README.md) checks OLD/NEW
+reads in WHEN and scalar SELECT steps. It retains unmatched UPDATE OF names
+and characterizes overlap with named SET targets.
+
 ## Coverage against SQLite 3.54.1
 
 Reference build [3540100](../../../../../../corpus/sqlite/releases.toml),

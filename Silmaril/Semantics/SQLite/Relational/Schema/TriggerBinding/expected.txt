@@ -1,0 +1,28 @@
+UPDATE counter SET b=1;
+UPDATE counter SET a=a;
+-- TRIGGER mixed;
+UPDATE counter SET a=2;
+-- TRIGGER mixed;
+-- SELECT OLD.a;
+-- SELECT NEW.a;
+UPDATE counter SET a=NULL;
+-- TRIGGER mixed;
+UPDATE counter SET rowid=rowid;
+-- TRIGGER by_rowid;
+-- SELECT NEW.b;
+INSERT INTO counter VALUES(9,2);
+-- TRIGGER ins;
+-- SELECT NEW.a;
+DELETE FROM counter WHERE a=9;
+-- TRIGGER del;
+-- SELECT OLD.b;
+INSERT INTO v VALUES(42);
+-- TRIGGER see;
+-- SELECT NEW.total;
+UPDATE counter SET ghost=7;
+-- TRIGGER dormant;
+-- SELECT NEW.b;
+UPDATE counter SET b=1;
+-- TRIGGER wildcard;
+-- SELECT OLD.b;
+7
