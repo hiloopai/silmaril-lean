@@ -42,6 +42,75 @@ resulting declarations can use ordinary imports. Expose definitions if
 subsequent modules need to reduce them. Prove equations once and use
 `rw` or `simp` on those equations in larger proofs.
 
+## Read an imported definition and prove the whole link
+
+[ReadingExamples](../../../Silmaril/Logic/Lem/Shallow/ReadingExamples.lean)
+is a runnable two-file tutorial. Build it with
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.ReadingExamples`.
+Use `import all Silmaril.Logic.Lem.Shallow.Reading` in the file that
+checks the literals and `open scoped Silmaril.Logic.Lem.Shallow`.
+The client imports a polymorphic conditional and proves a theorem about
+an arbitrary predicate on its arguments.
+
+```lean
+def sig : Elaboration.Signature := ⟨["a"], .arr .bool (.arr (.param 0) (.arr (.param 0) (.param 0)))⟩
+def imported := lem_read% linked.development ["Choice", "pick"] sig
+def pickNat : Bool → Nat → Nat → Nat := lem_at% imported.value [⟨Nat, 0⟩]
+example : pickNat false 3 5 = 5 := by lem_rfl
+
+def goal := lem_goal% linked.development ["Client", "prefer"]
+theorem proved : goal.Holds := by lem_apply_curried prefer
+theorem transferred : Shallow.TargetsHold linked.development := by lem_targets [proved]
+```
+
+Here `linked` comes from `lem_standard%` and `prefer` is a handwritten
+Lean theorem using the imported function equations. The tutorial certifies
+the exact `Standard.linkSources` result. `Reconstruction.sources_eraseBuild`
+recovers every input file in dependency order, including the text and spans.
+In this example the scheduler reverses the two files.
+
+The [reading](../../../Silmaril/Logic/Lem/Shallow/Reading.lean) retains
+the canonical public value, the located `.rhs`, the defining namespace
+and job, and the intrinsic `.result.tree`. Its `.result.emits` certifies
+equality with the saved Core term. Rewrite with `imported.meaning_eq δ`
+to use native function equations on the source tree at any type assignment.
+This requires an enabled policy, as supplied by Standard. The ordinary
+[reader](lem-expression-reader.md) checks parameter names on signed jobs.
+The default depth is 64. Supply `depth n` to change it. An exhausted
+search, unsupported form, absent saved body or wrong signature can prevent
+reading even when the link succeeds. Inspect `Read.ordinaryDefinition?`
+for an optional result. Custom forms use `Read.definition?` with their
+own handlers and realization laws.
+
+For cases and vector positions, `lem_import% linked ["Flag", "flip"] flipSig`
+uses `Read.Mixed.public?` with the profiles from `Read.Mixed.standard linked`.
+The tutorial shows the ordinary reader declining a Boolean match and the
+mixed reader certifying its first matching arm on the Isabelle selection.
+`Read.Mixed.denotes` identifies the native function with this source
+meaning. `Read.Mixed.hol4` and `Read.Mixed.isabelle` identify the induced
+target values. Use `Read.Mixed.public?` directly to vary the depth or inputs.
+
+`lem_targets [h₁, h₂]` checks the full ordered list of obligations against
+the claims proved by the supplied `.Holds` theorems. A name collision
+cannot hide a different body. For larger proofs use `Shallow.targets_iff`
+with coverage by membership. The [whole-link laws](../../../Silmaril/Logic/Lem/Development/Targets/Equations/Instances.lean)
+give all equations and goals in internal standard HOL, every supplied HOL4
+vocabulary and the induced Isabelle/HOL model. All three interpret **one**
+selected link in its designated runtime. This does not run external provers
+or change source target selection. The tutorial refutes a well-typed
+assertion in a continuation and proves that the extended transfer is false.
+
+For a different model, `imported.admitted` identifies the exported symbol
+with the interpretation of the same tree in that model. It requires
+membership in the linked contract, a key absent from the starting world,
+and standard data and list operations. The model may interpret other
+imports differently. [Admission by source clauses](https://github.com/hiloopai/silmaril-lean/pull/11302)
+requires permitted primitive inputs, realization laws for the chosen clauses,
+their source equations and every uncovered history equation. For goal
+transfer to another realization of the runtime,
+`EquationCompiler.runtime_goals_at` requires all compiled equations and
+agreement on the entire primitive input table, including carriers.
+
 ## Standard imports
 
 [Shallow.Standard][standard-client] uses the [standard linker][standard].

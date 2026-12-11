@@ -68,7 +68,14 @@ def group? (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scope) (d :
     Option (Layout P t s d) :=
   layout? P t s d <|> Split.layout? P t s d
 
-def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types) : Hooks (some r) P.types where
+/-- Replace only the designated implementation. The source derivation,
+equations and all other primitive fields remain unchanged. -/
+abbrev Implementation (P : Datatype.Adapter.Prepared) :=
+  ∀ (w : World), w.rules.isSome → w.types = P.types → Scope → (a : Family) →
+    (b : Code w.frag a) → (h : a.G.Realizes w.types) → {M // M = b.runtime h}
+
+def hooksWith (P : Datatype.Adapter.Prepared) (impl : Implementation P)
+    (inc : Component (rules P t) r P.types) : Hooks (some r) P.types where
   propose w _ _ ns e := Split.wrapper? P ns e <|> Split.labeled? w ns e
   plan target s d := (group? P target s d.val).map fun x => .ok x.publication
   installStep w hr hd s d pub go := (group? P t s d.val).map fun (x : Layout P t s d.val) => do
@@ -79,11 +86,19 @@ def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types
       | .error e => .error e
       | .ok ⟨b, lowered⟩ =>
         have h : x.family.G.Realizes w.types := hd.symm ▸ x.realizes P
-        let f := Extension.install w ((x.code b).batch h ok.2.1) on
-        let u := (x.code b).exports h ok.2.1
+        let M := impl w on hd s x.family (x.code b) h
+        let batch := { (x.code b).batch h ok.2.1 with implementation := M.val, correct := M.property }
+        have eq : batch = (x.code b).batch h ok.2.1 := by
+          unfold batch; simp only [M.property]; rfl
+        let f := Extension.install w batch on
+        let u : Exports w.frame (w.install batch).frame s (x.code b) h :=
+          eq.symm ▸ (x.code b).exports h ok.2.1
         return Installation.step f hr (x.premises b)
           (inc.declarationStep _ _ _ _ _ _ ⟨x, b, h, ok.1, rfl, ok.2.1, ok.2.2, lib.down, ⟨u⟩⟩) lowered
     else reject d.span "conflicting traversal or constructor imports"
+
+def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types) : Hooks (some r) P.types :=
+  hooksWith P (fun _ _ _ _ _ b h => ⟨b.runtime h, rfl⟩) inc
 
 def extend (q : Standard.Prepared t) (eq : t = r.target) (base : Adapter r q.types) :
     Adapter ((rules q.groups t).union r eq) q.types :=
