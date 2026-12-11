@@ -116,7 +116,8 @@ two-argument type and compares the saved body with a term that applies
 the installed operator to the second and then the first variable.
 `Client.native` identifies the exported function. `Client.targets`
 identifies its saved body in both induced models of **that same link**.
-`agree_iff` gives the exact equality criterion above for the two clients.
+`agree_iff` proves the two results equal exactly when the count is zero
+or the high bit of the operand is clear.
 The underlying `Shift.right_eq_iff` holds at every width and natural count.
 
 Lean checks this proof for arbitrary inputs to the verifier. Its success

@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 
 from check import HERE, URL, fetch, run
-from checkpoint import BITWISE, compiled_standard, driver_environment
+from checkpoint import BITWISE, compiled_standard
+from coverage import driver_environment
 
 
 def compare(work, src, results):
@@ -98,7 +99,7 @@ def imported_client(work, src):
     if len(names) != 30 or len(modules) != 30 or not ppc <= modules:
         raise ValueError("different PPC client closure")
     theory = " ".join((work / "ShiftClient.thy").read_text().split())
-    for equation in ("signed0 k x = ( x >>> (unat k))", "unsigned0 k x = ( x >> (unat k))",
+    for equation in ("signed0 (k::word0) (x::word0) = ( x >>> (unat k))", "unsigned0 k x = ( x >> (unat k))",
                      "reversed k x = ( k >>> (unat x))"):
         if theory.count(equation) != 1:
             raise ValueError(f"missing Isabelle equation {equation}")
