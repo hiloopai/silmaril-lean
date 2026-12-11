@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Classes.Adapter.Declaration
 public import Silmaril.Logic.Lem.Classes.Adapter.TupleMethod
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Proposal
 public import Silmaril.Logic.Lem.Elaboration.Code.Claims
+import all Init.Data.List.Sort.Basic
 
 /-! # Qualified declarations with premises checked by the enclosing policy -/
 
@@ -254,21 +255,45 @@ def requirementOrder {n} (x y : Requirement n) : Bool :=
     | .gt => false
     | .eq => x.param.val ≤ y.param.val
 
+def orderedRequirements.triple {α} (le : α → α → Bool) (x y z : α) : List α :=
+  let insert := fun a b => if le a z then a :: (if le b z then [b,z] else [z,b]) else [z,a,b]
+  if le x y then insert x y else insert y x
+
+private theorem order3 {α} (le : α → α → Bool) (x y z : α) :
+    [x,y,z].mergeSort le = orderedRequirements.triple le x y z := by
+  rw [show [x,y,z] = [x,y] ++ [z] from rfl, List.mergeSort_append _ _ (by simp) (by simp),
+    List.mergeSort_pair, List.mergeSort_singleton]
+  unfold orderedRequirements.triple; split <;> simp [List.merge]
+
 /-- Small dictionary tables reduce directly in kernel proofs of linked exports. -/
 def orderedRequirements {n} (xs : List (Requirement n)) :=
   match xs with
   | [] | [_] => xs
   | [x, y] => if requirementOrder x y then xs else [y, x]
+  | [x, y, z] => orderedRequirements.triple requirementOrder x y z
   | _ => xs.mergeSort requirementOrder
 
 theorem orderedRequirements_eq {n} (xs : List (Requirement n)) :
     orderedRequirements xs = xs.mergeSort requirementOrder := by
   unfold orderedRequirements
-  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair]
+  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair, order3]
 
 theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
     (orderedRequirements xs).Perm xs := by
   rw [orderedRequirements_eq]; exact List.mergeSort_perm ..
+
+/-- The result of a set image requires SetType of the *projected*
+element. Let ordinary instance search discharge or decompose that
+goal. If Basic_classes.SetType is absent, only the plain type is proposed. -/
+def Context.imageResult (ctx : Context) (F : Fragment) :
+    Symbol (F.sum Elaboration.claimSymbols) Elaboration.Restriction.PairImage.result :=
+  match ctx.setType? with
+  | none => .plain (.inr ([], none))
+  | some c => .qualified ⟨Elaboration.Restriction.PairImage.result, [⟨c, (0 : Fin 1)⟩]⟩ (.inr ([], none))
+
+theorem Context.imageResult_needs (ctx : Context) (F : Fragment) :
+    (ctx.imageResult F).needs = ctx.setType?.toList.map (fun c => ⟨c, (0 : Fin 1)⟩) := by
+  unfold Context.imageResult; cases ctx.setType? <;> rfl
 
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
@@ -285,13 +310,13 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
   if let some expr := Elaboration.literalProposal v ns atom fuel [] input then
     inferGroups B widths expr
   else
-    -- Keep anonymous predicate constraints outside the executable
-    -- fragment, just as in a claim matrix. They require no dictionary.
+    -- Keep anonymous constraints outside the executable fragment.
+    -- Only the image result contributes a class requirement.
     let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
     let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
       fun _ => .plain (.inr ([], none))
     let expr ← Elaboration.proposalTree v ns (Symbol.map lift) atom
-      (fun _ => some (hint _)) fuel [] input (some ⟨hint _, hint _⟩)
+      (fun _ => some (hint _)) fuel [] input (some ⟨hint _, ctx.imageResult w.frag⟩)
     let q ← inferGroups (B.map lift) widths expr
     return {q with needs := orderedRequirements q.needs}
 

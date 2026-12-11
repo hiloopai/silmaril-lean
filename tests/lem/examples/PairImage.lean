@@ -2,6 +2,7 @@ module
 
 import Lean.Data.Json
 import all Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Shallow.Batch
 import Silmaril.Logic.Lem.Shallow.Targets
 import all Silmaril.Logic.Lem.Sugar.Source.Names
 import all Init.Data.List.Sort.Basic
@@ -26,15 +27,30 @@ open Core Elaboration
 set_option maxRecDepth 10000
 set_option Elab.async false
 
-private def query := lem_files% ["machineDefAxiomaticCore.lem" =>
+private def basic := lem_files% ["basic_classes.lem" =>
+"class ( Eq 'a )\x20
+  val (=) [`isEqual`] : 'a -> 'a -> bool
+  val (<>) [`isInequal`] : 'a -> 'a -> bool
+end
+type ordering = LT | EQ | GT
+class ( SetType 'a )\x20
+  val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering
+end
+val pairCompare : forall 'a 'b. ('a -> 'a -> ordering) -> ('b -> 'b -> ordering) -> ('a * 'b) -> ('a * 'b) -> ordering
+let pairCompare cmpa cmpb (a1, b1) (a2, b2) =
+  match cmpa a1 a2 with
+    | LT -> LT
+    | GT -> GT
+    | EQ -> cmpb b1 b2
+  end
+instance forall 'a 'b. SetType 'a, SetType 'b => (SetType ('a * 'b))
+  let setElemCompare = pairCompare setElemCompare setElemCompare
+end"]
+
+private def ppc := lem_files% ["machineDefAxiomaticCore.lem" =>
   "open import Set Bool
 let restrict_relation_set rel s =\x20
   { (x,x') | forall ((x,x') IN rel) | x IN s && x' IN s }",
-  "basic_classes.lem" =>
-"type ordering = LT | EQ | GT
-class ( SetType 'a )\x20
-  val {ocaml;coq} setElemCompare : 'a -> 'a -> ordering
-end",
   "set.lem" =>
 "open import Basic_classes
 val (IN) [`member`] : forall 'a. SetType 'a => 'a -> set 'a -> bool\x20
@@ -46,6 +62,8 @@ let (&&) b1 b2 = match (b1, b2) with
   | (true, true) -> true
   | _ -> false
 end"]
+
+private def query := basic.append ppc
 
 def key := ["MachineDefAxiomaticCore", "restrict_relation_set"]
 
@@ -142,14 +160,11 @@ end
 
 open Classes.Adapter
 
-private def composition := lem_files% ["cmm.lem" => "open import Basic_classes
+private def cmm := lem_files% ["cmm.lem" => "open import Basic_classes
 let compose R1 R2 =
-    { (w,z) | forall ((w,x) IN R1) ((y,z) IN R2) | (x = y) }",
-"basic_classes.lem" =>
-"class ( Eq 'a )\x20
-  val (=) [`isEqual`] : 'a -> 'a -> bool
-  val (<>) [`isInequal`] : 'a -> 'a -> bool
-end"]
+    { (w,z) | forall ((w,x) IN R1) ((y,z) IN R2) | (x = y) }"]
+
+private def composition := basic.append cmm
 
 private def compositionSig : Core.Scheme :=
   let r := fun (i j : Fin 3) => Sugar.Sets.ty (.prod (.param i) (.param j))
@@ -162,7 +177,8 @@ private def inspectComposition {t : Surface.Target} {inputs} (p : Standard.Prepa
   let q := (inventory notes (publicNames linked.exports)).context.qualified.lookup key
   q.any fun v =>
     (linked.world.bodyAt key).isSome && decide (v.plain = compositionSig) &&
-      v.needs.map (fun r => (r.cls.path, r.param.val)) == [(["Basic_classes", "Eq"], 1)]
+      v.needs.map (fun r => (r.cls.path, r.param.val)) ==
+        [(["Basic_classes", "Eq"], 1), (["Basic_classes", "SetType"], 0), (["Basic_classes", "SetType"], 2)]
 
 theorem compose_inferred (t : Surface.Target) (ok : t = .hol ∨ t = .isabelle)
     (q : (D : Core.TypeModel) → Standard.Predicates D) :
@@ -181,4 +197,4 @@ end Silmaril.Logic.Lem.Tests.PairImage
 
 open Silmaril.Logic.Lem.Tests.PairImage in
 public def main : IO Unit :=
-  IO.println (Lean.toJson (sources query)).compress
+  IO.println (Lean.toJson (sources query ++ sources cmm)).compress

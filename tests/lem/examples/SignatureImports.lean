@@ -1,8 +1,10 @@
 module
 
 import tests.lem.standard.Supplements
+import Silmaril.Logic.Lem.Shallow.Defs
 import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms
 meta import tests.lem.standard.Supplements
+meta import Silmaril.Logic.Lem.Shallow.Defs
 meta import Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms
 
 /-! # Check the unused comparison in the complete MachineDefTypes source
@@ -19,6 +21,21 @@ private def sig : Signature :=
   let a := Library.Scalar.atom path "instruction_instance"
   ⟨[], a.arr (a.arr (Library.Scalar.atom ["Basic_classes"] "ordering"))⟩
 
+private def extra := "limited/machineDefAxiomaticCore.lem"
+
+private def axiomatic {t reg w files} (b : Build t reg w files) : Bool :=
+  let owner := "MachineDefAxiomaticCore"
+  let names := ["thread_of_axiomatic_instruction", "ioid_of_axiomatic_instruction", "restrict_relation_set",
+    "restrict_axiomatic_candidate_execution", "de_other", "is_read", "is_write", "is_isync",
+    "ctrlisync_of", "ctrlRW_of", "de_isync"]
+  let a := Core.Ty.param (0 : Fin 1)
+  let r := Sugar.Sets.ty (.prod a a)
+  let filter : Core.Scheme := ⟨1, .arr .bool (.arr r (.arr (Sugar.Sets.ty a) r))⟩
+  (Shallow.value? b [owner, "restrict_relation_set"] filter).isSome && names.all fun n =>
+    let k := [owner, n]
+    ((publicNames b.exports).resolve default k).toOption.map Subtype.val == some k &&
+      (b.world.lookup k).isSome && (b.world.bodyAt k).isSome
+
 private def traced {r D} (hooks : Hooks (some r) D) (ss : Sources) : Prop :=
   ∃ b, linkSourcesWith r D hooks ss = .ok b ∧
     Signatures.Absent b.development path name sig
@@ -28,7 +45,9 @@ private def verify {r D} (hooks : Hooks (some r) D) (ss : Sources) (client : Sur
   match linked : linkSourcesWith r D hooks ss with
   | .error e => .error e
   | .ok b =>
-    if h : b.development.files.jobs.any (Signatures.issued path name sig) then
+    if ss.any (fun f => f.1 == extra) && !axiomatic b.development then
+      reject default "incorrect filter scheme or missing AxiomaticCore body"
+    else if h : b.development.files.jobs.any (Signatures.issued path name sig) then
       match linkAfter hooks b.development [client] with
       | .ok _ => reject default "accepted a use of the unimplemented comparison"
       | .error err =>
@@ -66,4 +85,6 @@ public def main (args : List String) : IO Unit := do
   for (n, task) in tasks do
     match task.get with
     | .error e => throw (IO.userError (toString e))
-    | .ok _ => IO.println s!"{n} retained only the comparison signature in {ss.length} inputs with two PPC slices"
+    | .ok _ =>
+      IO.println s!"{n} retained only the comparison signature in {ss.length} inputs with two PPC slices"
+      if paths.contains extra then IO.println s!"{n} found the pair filter and all 11 named AxiomaticCore bodies"

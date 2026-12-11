@@ -620,7 +620,15 @@ fragment. The common checker still checks the original syntax, source
 grouping, dictionaries and set semantics. This route does not infer
 implicit generators, mixed binder forms or arbitrary patterns.
 
-Both membership tests in the filter require the same
+A set comprehension [requires](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1439-L1449)
+`Basic_classes.SetType` on the **projected element**.
+`Context.imageResult_needs` identifies this goal when the class is registered.
+The usual instance search decomposes a pair goal using the preceding
+[pair instance](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L350-L352).
+A standalone mathematical fragment without this class gets the plain
+result constraint. It does not represent the full library environment.
+
+Both membership tests and the projected pair in the filter require the same
 `Basic_classes.SetType` parameter. Its only method is inactive in
 both selections, leaving a Boolean dictionary slot. For arbitrary
 pointed carriers, relations, sets and slot values, the
@@ -628,16 +636,29 @@ pointed carriers, relations, sets and slot values, the
 proves membership exactly when the relation holds and both endpoints
 belong to the set. `targets` transfers this result to the two induced
 readings of each saved body.
-The unsigned `compose` definition has three type parameters.
-Only the middle one requires `Basic_classes.Eq`.
-The examples use reduced files.
+For composition `('a * 'b), ('b * 'c) ↦ ('a * 'c)`,
+`compose_inferred` checks the saved body and the inferred constraints
+`Eq 'b`, `SetType 'a` and `SetType 'c`. The kernel tests use original
+declarations in reduced files. They do not certify a complete Cmm link
+or the semantics of its other declarations.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.RestrictionTests \
   +Silmaril.Logic.Lem.Elaboration.Resolve.Restriction.Thms \
   +Silmaril.Logic.Lem.Pattern.Partial.Image +Silmaril.Logic.Lem.Shallow.Targets
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/lem/examples/PairImage.lean
+python3 -B tests/lem/signatures.py --images --native
 ```
+
+The [replay](../../../tests/lem/signatures.py) compares the fixture
+lines and inferred schemes with the pin, accounting for type variable
+renaming. The compiler typechecks complete Cmm on both targets.
+Isabelle emission fails on an unrestricted comprehension at line 142.
+The larger Lean trial uses complete AxiomaticCore, 28 library inputs
+and the [signature fallback](lem-elaboration.md#opting-in-to-a-signature-block)
+on MachineDefTypes. **MachineDefUtils and MachineDefValue are slices.**
+The trial checks the exported filter type and all eleven named bodies.
+It is outside the intact example checkpoint.
 
 ### Polymorphic claims
 
