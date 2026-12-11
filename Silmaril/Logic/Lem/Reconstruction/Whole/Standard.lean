@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Bundle
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Readings
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Checked
+public import Silmaril.Logic.Lem.Datatype.Source.Whole.Standard
+public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
+public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.GuardedTargets
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Lexical
 public import Silmaril.Logic.Lem.Directives.Linker.Field.Whole.Check
@@ -38,11 +40,17 @@ def qualifiedValues (fuel := 256) : Prepared p where
 def fields (assign : Directives.Linker.Field.Whole.Assignment) : Prepared p :=
   ofReader (Directives.Linker.Field.Whole.reader p assign) p.types
 
+/-- Validate a catalogue specification against the actual incoming slot,
+including when the Standard basis is part of a larger policy. -/
+def catalogue {r} (i : Component p.rules r p.types) : Bundle (some r) p.types :=
+  (ofInstall (Library.Numbers.Installation.reader p i)).restrict (· matches .spec ..)
+
 def standard (fuel := 256) : Prepared p :=
-  let types := ofReader (Datatypes.reader p) p.types
+  let types := ofReader (Datatype.Source.Whole.reader p) p.types
   let relations := ofReader (Indreln.Source.Coverage.reader p.ownsRelations) p.types
   let recursion := ofReader (Recursion.Source.Written.standardReader p) p.types
-  (types.union relations).union ((recursion.union (qualifiedValues p fuel)).union
+  let numeric := ofReader (Numeric.Source.Whole.reader p) p.types
+  ((types.union relations).union (numeric.union (catalogue p (.refl _)))).union ((recursion.union (qualifiedValues p fuel)).union
     (fields p Directives.Linker.Field.Whole.unassigned))
 
 end Bundle

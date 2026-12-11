@@ -18,6 +18,9 @@ structure Bundle (r : Option Rules) (D : Core.TypeModel) where
 namespace Bundle
 variable {r : Option Rules} {D : Core.TypeModel} {P : Profile} {A : Alignment P}
 
+def ofInstall {C : Contract} {L : Contract.Law C} (check : InstallReaderAt L r D) : Bundle r D :=
+  ⟨C, L, check⟩
+
 def ofReader (R : Reader A r) (D : Core.TypeModel) : Bundle r D :=
   ⟨P.install, A.install, InstallReader.atTypes R.install D⟩
 
