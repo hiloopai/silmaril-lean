@@ -33,6 +33,26 @@ inductive Symbol (C : Catalogue D) : Scheme → Type where
 
 def Catalogue.fragment (C : Catalogue D) : Fragment := ⟨Symbol C⟩
 
+private theorem unique_op {C : Catalogue D} {e f : Op D}
+    (a : e ∈ C.operations) (b : f ∈ C.operations) (key : e.key = f.key)
+    (one : (C.operations.filter (fun o => decide (o.key = e.key))).length = 1) : e = f := by
+  obtain ⟨x, hx⟩ := List.length_eq_one_iff.mp one
+  have hit {y : Op D} (m : y ∈ C.operations) (h : y.key = e.key) : y = x :=
+    List.mem_singleton.mp (hx ▸ List.mem_filter.mpr ⟨m, decide_eq_true h⟩)
+  exact (hit a rfl).trans (hit b key.symm).symm
+
+/-- Compare keys only when that key occurs once in this catalogue.
+Values can contain functions or noncomputable real operations. -/
+def Symbol.same? {C : Catalogue D} :
+    {s t : Scheme} → (x : Symbol C s) → (y : Symbol C t) → Option (PLift (HEq x y))
+  | _, _, .op e a, .op f b =>
+    if h : e.key = f.key ∧ (C.operations.filter (fun o => decide (o.key = e.key))).length = 1 then
+      some ⟨by cases unique_op a b h.1 h.2; rfl⟩
+    else none
+
+def Catalogue.symbolEq (C : Catalogue D) : C.fragment.SymbolEq := fun _ x y =>
+  (Symbol.same? x y).map fun h => ⟨eq_of_heq h.down⟩
+
 def Catalogue.model (C : Catalogue D) : @Model D C.fragment
   | _, .op e _, δ => e.run δ
 
@@ -78,7 +98,8 @@ variable (C : Catalogue D)
 
 def rules : Rules where
   target := C.target
-  basis := Basis.observed C.model C.observations
+  basis T := {Basis.observed C.model C.observations T with
+    symbolEq := (Basis.onWith C.model C.symbolEq T).symbolEq}
   declaration w s d p v := Declaration C w s d.val p v
 
 /-- The general directives adapter retains target representations. Text
