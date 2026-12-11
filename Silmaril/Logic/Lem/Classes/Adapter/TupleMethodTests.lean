@@ -19,6 +19,8 @@ end"
 private def uses := "open import P
 let rel (a,b,c) (d,e,f) = test (a,(b,c)) (d,(e,f))
 let rev (a,b,c) (d,e,f) = P.test (d,(e,f)) (a,(b,c))
+let perm (a,b,c) (d,e,f) = test (b,(a,c)) (e,(d,f))
+assert fallback : perm (false,true,false) (true,false,true)
 assert normal : rel (true,[false],true) (false,[true],false)
 assert reverse : rev (true,[false],true) (false,[true],false)"
 
@@ -48,7 +50,7 @@ private def check (t : Surface.Target) : Check (List Bool × List Bool) :=
         decline.all noHint
     (b.claims.map Claim.run, hints)
 
-#guard (check .hol).toOption == some ([true, false], [true, true])
-#guard (check .isabelle).toOption == some ([true, false], [true, true])
+#guard (check .hol).toOption == some ([true, true, false], [true, true])
+#guard (check .isabelle).toOption == some ([true, true, false], [true, true])
 
 end Silmaril.Logic.Lem.Classes.Adapter.TupleMethodTests

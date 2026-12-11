@@ -396,8 +396,10 @@ binary pairs. It asks the existing backend for prerequisites. The
 original body must pass the ordinary mixed definition checks. Failed
 or inapplicable hints fall back to general inference.
 
-The computation of the whole link is expensive. Keep the compiled
-modules when reusing the results. The driver audits transitive axioms.
+In one sample, each link check took about four minutes with 31 GiB
+peak resident memory. Checking the parse of Basic_classes took
+about eighteen minutes. Budget extra memory for Lake and other
+processes. Keep the compiled modules when reusing the results. The driver audits transitive axioms.
 The [ground Maybe replay][ground-maybe] covers assertions separately.
 Counting the 54 concrete claims here does not establish their truth.
 
