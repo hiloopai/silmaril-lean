@@ -22,7 +22,18 @@ def imports {n d : Nat} {Γ : Ctx n d} {a : Ty n} (x : Term l.frag Γ a) : List 
     return .ofReduct e.hom f.hom ((Development.runtime_reduct e).trans (Development.runtime_reduct f).symm) g.sym
 
 variable {t : Surface.Target} {ss ps : Sources} (x : Standard.Linked t ss) (y : Standard.Linked t ps)
-  (types : x.development.world.types = y.development.world.types)
+
+/-- Recover the same allocated layout from two independent source declarations. -/
+def layouts? (g : Schema) :
+    Option (PLift (Exported x.development.world g ∧ Exported y.development.world g)) :=
+  if h : g.header.modulePath ≠ ["Machine_word"] ∧ x.source.inputs.any (Standard.Variant.declares g) ∧
+      y.source.inputs.any (Standard.Variant.declares g) ∧ Standard.Variant.Unique x.prepared.groups g ∧
+      Standard.Variant.Unique y.prepared.groups g then
+    some ⟨Standard.Variant.exported x g h.2.1 h.1 h.2.2.2.1,
+      Standard.Variant.exported y g h.2.2.1 h.1 h.2.2.2.2⟩
+  else none
+
+variable (types : x.development.world.types = y.development.world.types)
 
 def constructorsOf (g : Schema) (size : g.header.lengths = 0)
     (left : Exported x.development.world g) (right : Exported y.development.world g) :
@@ -42,12 +53,9 @@ def published : List (Pair x.development.world y.development.world) :=
   x.prepared.groups.families.flatMap fun family =>
     let g := family.schema
     if size : g.header.lengths = 0 then
-      if h : g.header.modulePath ≠ ["Machine_word"] ∧ x.source.inputs.any (Standard.Variant.declares g) ∧
-          y.source.inputs.any (Standard.Variant.declares g) ∧ Standard.Variant.Unique x.prepared.groups g ∧
-          Standard.Variant.Unique y.prepared.groups g then
-        constructorsOf x y types g size (Standard.Variant.exported x g h.2.1 h.1 h.2.2.2.1)
-          (Standard.Variant.exported y g h.2.2.1 h.1 h.2.2.2.2)
-      else []
+      match layouts? x y g with
+      | some ok => constructorsOf x y types g size ok.down.1 ok.down.2
+      | none => []
     else []
 
 variable {s : Scheme}
