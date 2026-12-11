@@ -27,7 +27,9 @@ private theorem specialize (δ : TyEnv n) (σ : Fin m → Ty n) (t : Ty m) :
   | list _ ih => exact congrArg list ih
   | prod _ _ l r => exact congrArg₂ prod l r
   | arr _ _ l r => exact congrArg₂ arr l r
-  | named c ν _ ih => exact congrArg (named O c ν) (funext ih)
+  | named c ν _ ih =>
+    rw [Ty.subst, mappedArgs_eq]
+    exact congrArg (named O c ν) (funext ih)
 
 theorem read_subst (δ : TyEnv n) (σ : Fin m → Ty n) (t : Ty m)
     (x : Val δ (t.subst σ)) (y : Val (fun i => (σ i).denote δ) t) (same : HEq x y) :

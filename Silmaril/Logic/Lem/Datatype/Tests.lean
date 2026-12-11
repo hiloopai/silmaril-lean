@@ -95,4 +95,17 @@ private def ordering (ps : List String) : Ty ps.length :=
 example (ps qs : List String) (σ : Fin ps.length → Ty qs.length) :
     (ordering ps).subst σ = ordering qs := rfl
 
+private abbrev binary : Source.Profile := ⟨[.ty, .ty], ["a", "b"], []⟩
+
+private def eitherAt (ps : List String) (x y : Fin ps.length) : Ty ps.length :=
+  let p : Source.Profile := ⟨ps.map fun _ => .ty, ps, []⟩
+  let args : List (Source.Arg p) := [.ty (.param x), .ty (.param y)]
+  (Source.Arg.expand (binary.nominal ["Either"] "either") args ⟨rfl, rfl, rfl⟩).erase Fin.elim0
+
+-- Either's instance is used in a larger parameter context and the
+-- selector can permute the two parameters. Compare the whole vectors.
+example {n : Nat} (σ : Fin 3 → Ty n) :
+    (eitherAt ["a", "b", "c"] 2 0).subst σ =
+      .named (binary.head ["Either"] "either") Adapter.anchor (Core.args₂ (σ 2) (σ 0)) := rfl
+
 end Silmaril.Logic.Lem.Datatype.Tests

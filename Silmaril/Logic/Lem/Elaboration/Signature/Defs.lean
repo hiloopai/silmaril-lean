@@ -86,8 +86,8 @@ def nominalType (ns : Namespace) (ps : List String)
             .named found numeric arity (fun i => (i.cast empty).elim0)⟩
         let xs ← gather fun (i : Fin c.arity) => go (ts.get (i.cast arity))
         let args := fun i => (xs i).1
-        return ⟨.named c sizes (Core.unaryArgs args), by
-          rw [Core.unaryArgs_eq]
+        return ⟨.named c sizes (Core.nominalArgs .bool args), by
+          rw [Core.nominalArgs_eq]
           exact .named found numeric arity (fun i => (xs i).2)⟩
       else reject p.root.span "type constructor arity mismatch"
     else reject p.root.span "unsupported numeric type argument"
@@ -116,8 +116,14 @@ def namedType (ns : Namespace) (ps : List String)
   | some e => do
     let ⟨args, hs⟩ ← typeArguments ns ps go ts
     if ok : Datatype.Source.Arg.Fits args e.params then
-      let a := (Datatype.Source.Arg.expand e args ok).erase Fin.elim0
-      have eq : a = bindingType e args ok := Datatype.Source.Arg.expand_erase e args ok Fin.elim0
+      -- Instantiate the erased body. This tabulates the resulting type
+      -- arguments even when the syntax uses a reordered profile or alias.
+      let ws := Datatype.Template.lengthArgs (Datatype.Source.Arg.lengths args)
+      let as := Datatype.Template.arguments (Datatype.Source.Arg.types args)
+      let a := (e.body.erase fun i => (ws (i.cast ok.lengths.symm)).eval Fin.elim0).subst
+        (fun i => (as (i.cast ok.types.symm)).erase Fin.elim0)
+      have eq : a = bindingType e args ok := by
+        simp only [a, ws, as, Datatype.Template.lengthArgs_eq, Datatype.Template.arguments_eq, bindingType]
       return ⟨a, eq.symm ▸ TypeIn.binding found hs ok⟩
     else reject p.root.span s!"wrong argument kinds or arity for {repr (components p)}"
 

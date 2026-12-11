@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Core.Families.Defs
+public import Silmaril.Logic.Lem.Core.Arguments
 
 /-!
 # Linked, total Lem expressions
@@ -70,7 +71,7 @@ def Ty.specialize {k : Nat} (c : TypeCtor) (sizes : Fin c.numArity → NumExpr k
   .named c (fun i => (sizes i).eval ν) args
 
 def Ty.subst (σ : Fin m → Ty n) : Ty m → Ty n
-  | .named c sizes args => .named c sizes (fun i => (args i).subst σ)
+  | .named c sizes args => .named c sizes (mappedArgs fun i => (args i).subst σ)
   | .param i => σ i
   | .bool => .bool
   | .nat => .nat
@@ -104,7 +105,7 @@ abbrev Val (δ : TyEnv n) (a : Ty n) := (a.denote δ).carrier
 
 theorem Ty.denote_subst (a : Ty m) (σ : Fin m → Ty n) (δ : TyEnv n) :
     (a.subst σ).denote δ = a.denote (fun i => (σ i).denote δ) := by
-  induction a <;> simp only [subst, denote, *]
+  induction a <;> simp only [subst, denote, mappedArgs_eq, *]
 
 /-- Unconstrained prenex quantification. Arity zero is monomorphic. -/
 structure Scheme where

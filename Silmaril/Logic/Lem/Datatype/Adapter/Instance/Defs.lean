@@ -26,14 +26,18 @@ abbrev fields := b.group.args b.sizes b.index b.tag
 abbrev arg (j : b.Slot) := (b.fields j).subst b.args
 abbrev params (δ : TyEnv n) : TyEnv b.header.params := fun j => (b.args j).denote δ
 
+theorem self_carrier (δ : TyEnv n) :
+    Val δ b.self = Val (b.params δ) (b.header.self b.sizes b.index) :=
+  congrArg HOL.Pointed.carrier ((b.header.self b.sizes b.index).denote_subst b.args δ)
+
 /-- Shallow interpretation through the tree isomorphism, independent of Core code. -/
 def build (δ : TyEnv n) (xs : Curried.Args δ b.arg) : Val δ b.self :=
-  b.law.make b.sizes (b.params δ) b.index b.tag (fun j =>
+  cast (b.self_carrier δ).symm <| b.law.make b.sizes (b.params δ) b.index b.tag (fun j =>
     cast (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ)) (xs j))
 
 def project (δ : TyEnv n) (x : Val δ b.self) (j : b.Slot) : Val δ (b.arg j) :=
   cast (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ)).symm
-    (b.law.select b.sizes (b.params δ) b.index b.tag x j)
+    (b.law.select b.sizes (b.params δ) b.index b.tag (cast (b.self_carrier δ) x) j)
 
 variable {F : Fragment} {M : @Model D F} (f : Pattern.Includes M b.law.model)
   {Γ : Ctx n d}

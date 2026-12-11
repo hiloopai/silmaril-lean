@@ -48,18 +48,18 @@ theorem introduction (xs : Curried.Args δ b.arg) :
     (cast_heq (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ)) (xs j)).symm)
   change HEq _ (Curried.uncurry _ _ _ (Curried.curry _ _ _ _) _) at u
   rw [Curried.uncurry_curry] at u
-  exact eq_of_heq u
+  exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
 theorem selection (x : Term F Γ b.self) (j : b.Slot) :
     (b.get f x j).eval M δ ρ = b.project δ (x.eval M δ ρ) j := by
-  have u := app rfl (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
-    (op b f δ ρ (.get j)) (HEq.rfl (a := x.eval M δ ρ))
+  have u := app (b.self_carrier δ) (congrArg HOL.Pointed.carrier ((b.fields j).denote_subst b.args δ))
+    (op b f δ ρ (.get j)) (cast_heq (b.self_carrier δ) (x.eval M δ ρ)).symm
   exact eq_of_heq (u.trans (cast_heq _ _).symm)
 
 theorem eta (single : ∀ c, c = b.tag) (x : Val δ b.self) :
     b.build δ (b.project δ x) = x := by
   unfold build project
   simp only [cast_cast, cast_eq]
-  exact b.law.record_eta _ _ _ _ _ single
+  rw [b.law.record_eta _ _ _ _ _ single, cast_cast, cast_eq]
 
 end Silmaril.Logic.Lem.Datatype.Adapter.Branch.Proofs

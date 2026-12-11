@@ -91,7 +91,10 @@ structure Instance (H : Header) (i : H.Index) {n : Nat} (t : Ty n) where
 
 def Header.instance? (H : Header) (i : H.Index) {n : Nat} : (t : Ty n) → Option (Instance H i t)
   | .named c ns ts =>
-    if e : c = H.head i then by subst c; exact some ⟨ns, ts, rfl⟩ else none
+    if e : c = H.head i then by
+      subst c
+      exact some ⟨ns, ts, by simp only [Ty.subst, mappedArgs_eq]⟩
+    else none
   | _ => none
 
 end Silmaril.Logic.Lem.Datatype

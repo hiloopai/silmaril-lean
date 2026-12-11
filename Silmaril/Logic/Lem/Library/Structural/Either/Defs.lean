@@ -50,8 +50,7 @@ variable {D : TypeModel} (h : (group old).Realizes D)
 
 def components := ((check.plan h).withPatterns .hol).combine (Directives.Linker.adapter .hol D) rfl
 def dev := files.link _ D (components h).hooks (by lem_rfl)
-def args (k : Nat) (i : Fin 2) : Ty (k+2) :=
-  (([.param 0, .param 1] : List (Numeric.Ty (k+2) 0)).get i).erase Fin.elim0
+def args (k : Nat) : Fin 2 → Ty (k+2) := Core.args₂ (.param 0) (.param 1)
 
 def nominal (k : Nat) : Ty (k+2) := .named Either.head sizes (args k)
 

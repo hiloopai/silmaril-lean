@@ -42,8 +42,9 @@ theorem Op.eval_term (o : G.Op ν i c a) (σ : Fin H.params → Ty n) (δ : TyEn
 
 theorem ctor_type (σ : Fin H.params → Ty n) :
     (Op.ref (G := G) (ν := ν) (i := i) (c := c) .ctor σ).type =
-      Ty.arrows (fun j => (G.args ν i c j).subst σ) (.named (H.head i) ν σ) :=
-  Ty.subst_arrows _ _ _
+      Ty.arrows (fun j => (G.args ν i c j).subst σ) (.named (H.head i) ν σ) := by
+  change (Ty.arrows (G.args ν i c) (H.self ν i)).subst σ = _
+  simp only [Ty.subst_arrows, Header.self, Ty.subst, mappedArgs_eq]
 
 namespace Realizes
 variable (ν) (δ : TyEnv H.params) (i) (c) (xs : Curried.Args δ (G.args ν i c))

@@ -35,24 +35,27 @@ private theorem tag {k : Nat} (c d : Fin k) (s : Nat → Bits) (h : (guard c).ac
 variable {D : TypeModel} {n : Nat} (T : Table D) (b : Branch D n)
   (ok : Tracks b.law b.index T) (δ : TyEnv n) (x : Val δ b.self)
 
+private abbrev value := cast (b.self_carrier δ) x
+
 private abbrev payload (c : b.group.Tag b.index) :=
   contents b.law b.index (observations T) b.sizes (b.params δ)
-    (fun j => @Pattern.observe D (observations T) n δ (b.args j)) c x
+    (fun j => @Pattern.observe D (observations T) n δ (b.args j)) c (value b δ x)
 
 include ok in
 private theorem observation :
-    let c := (b.law.out b.sizes (b.params δ) b.index x).1
+    let c := (b.law.out b.sizes (b.params δ) b.index (value b δ x)).1
     @Pattern.observe D (observations T) n δ b.self x = code c (payload T b δ x c) := by
   have e : (observations T).named (b.header.head b.index) = member b.law b.index (observations T) := by
     rw [unfolding T]
     unfold step
     change T _ = some _ at ok
     simp only [ok]
-  exact congrFun (congrFun (congrFun (congrFun e b.sizes) (b.params δ)) _) x
+  exact (read_subst (observations T) δ b.args _ _ _ (cast_heq (b.self_carrier δ) x).symm).trans
+    (congrFun (congrFun (congrFun (congrFun e b.sizes) (b.params δ)) _) (value b δ x))
 
 include ok in
 private theorem selected (hit : (guard b.tag).accepts (@Pattern.observe D (observations T) n δ b.self x)) :
-    (b.law.out b.sizes (b.params δ) b.index x).1 = b.tag := by
+    (b.law.out b.sizes (b.params δ) b.index (value b δ x)).1 = b.tag := by
   rw [observation T b ok] at hit
   exact tag _ _ _ hit
 
@@ -60,9 +63,9 @@ variable {F : Fragment} {M : @Model D F} (f : Pattern.Includes M b.law.model)
 
 private theorem apply_op {t : Ty b.header.params}
     (o : b.group.Op b.sizes b.index b.tag (.arr (b.header.self b.sizes b.index) t)) :
-    HEq ((Group.useOp f _ _ _ b.args o).value M δ x) (b.law.evalOp (b.params δ) o x) :=
-  Branch.Proofs.app rfl (congrArg HOL.Pointed.carrier (t.denote_subst b.args δ))
-    (Branch.Proofs.op b f δ (Γ := Fin.elim0) (fun i => i.elim0) o) HEq.rfl
+    HEq ((Group.useOp f _ _ _ b.args o).value M δ x) (b.law.evalOp (b.params δ) o (value b δ x)) :=
+  Branch.Proofs.app (b.self_carrier δ) (congrArg HOL.Pointed.carrier (t.denote_subst b.args δ))
+    (Branch.Proofs.op b f δ (Γ := Fin.elim0) (fun i => i.elim0) o) (cast_heq _ x).symm
 
 include ok in
 private theorem test (hit : (guard b.tag).accepts (@Pattern.observe D (observations T) n δ b.self x)) :
@@ -93,7 +96,7 @@ theorem field (single : ∀ d, d = b.tag) (j : b.Slot) (p : Path) :
     letI := observations T
     Pattern.observe δ (b.arg j) ((Group.useOp f b.sizes b.index b.tag b.args (.get j)).value M δ x) p =
       Pattern.observe δ b.self x (slotPath (j.val+1) ++ p) := by
-  rw [observation T b ok, single (b.law.out b.sizes (b.params δ) b.index x).1, address]
+  rw [observation T b ok, single (b.law.out b.sizes (b.params δ) b.index (value b δ x)).1, address]
   simp only [payload, contents, dite_eq_left j.isLt]
   exact congrFun (read_subst (observations T) δ b.args _ _ _ (apply_op b δ x f (.get j))) p
 

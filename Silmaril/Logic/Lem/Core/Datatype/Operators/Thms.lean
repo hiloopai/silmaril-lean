@@ -15,17 +15,17 @@ variable (D : Decl) {n d : Nat} (args : Fin D.params → Ty n) (b : Ty n) {Γ : 
 
 @[simp] theorem ctorRef_type (i : D.Index) : (D.ctorRef args i).type = D.ctorTy args i := by
   simp only [Ref.type, ctorRef, ctorScheme, ctorTy, branchTy, Ty.subst_arrows, fields, children,
-    self, Ty.subst]
+    self, Ty.subst, mappedArgs_eq]
   rfl
 
 @[simp] theorem caseRef_type : (D.caseRef args b).type = D.caseTy args b := by
   simp only [Ref.type, caseRef, caseScheme, caseTy, branchTy, Ty.subst_arrows, fields, children,
-    paramsUp, self, Ty.subst]
+    paramsUp, self, Ty.subst, mappedArgs_eq]
   rfl
 
 @[simp] theorem foldRef_type : (D.foldRef args b).type = D.foldTy args b := by
   simp only [Ref.type, foldRef, foldScheme, foldTy, branchTy, Ty.subst_arrows, fields, children,
-    paramsUp, self, Ty.subst]
+    paramsUp, self, Ty.subst, mappedArgs_eq]
   rfl
 
 def ctorTerm (i : D.Index) : Term D.fragment Γ (D.ctorTy args i) :=
