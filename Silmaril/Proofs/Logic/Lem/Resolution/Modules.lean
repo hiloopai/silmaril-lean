@@ -307,17 +307,25 @@ theorem requests_length {f} (a : TypedFile t reg w f v) : a.finalScope.requests.
   change a.finalScope.requests.length = 0 + f.imports.length at h
   exact h.trans (Nat.zero_add _)
 
+theorem overlay_typeSlots (ns m : Namespace) (x : String) :
+    let slots := fun (u : Namespace) => (u.symbols.typeReservations.lookup x, u.typeAt [x], u.typeBindingAt [x])
+    slots (ns.overlay m) =
+      bif (m.symbols.typeReservations.lookup x).isSome || (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome
+      then slots m else slots ns := by
+  simp only [Namespace.typeAt, Namespace.typeBindingAt, Namespace.overlay, Namespace.symbols.eq_1, List.lookup_append]
+  rw [filtered _ (fun k => (m.symbols.types.lookup k).isNone && (m.symbols.typeBindings.lookup k).isNone),
+      filtered _ (fun k => (m.symbols.typeBindings.lookup k).isNone && (m.symbols.typeReservations.lookup k).isNone),
+      filtered _ (fun k => (m.symbols.types.lookup k).isNone && (m.symbols.typeReservations.lookup k).isNone)]
+  cases m.symbols.typeReservations.lookup x <;> cases m.symbols.types.lookup x <;>
+    cases m.symbols.typeBindings.lookup x <;> rfl
+
 theorem overlay_types (ns m : Namespace) (x : String) :
     ((ns.overlay m).typeAt [x], (ns.overlay m).typeBindingAt [x]) =
-      if (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome then (m.typeAt [x], m.typeBindingAt [x])
-      else (ns.typeAt [x], ns.typeBindingAt [x]) := by
-  simp only [Namespace.typeAt, Namespace.typeBindingAt, Namespace.overlay, Namespace.symbols.eq_1, List.lookup_append]
-  rw [filtered _ (fun k => (m.symbols.typeBindings.lookup k).isNone),
-      filtered _ (fun k => (m.symbols.types.lookup k).isNone)]
-  have mask {α β : Type} (a a' : Option α) (b b' : Option β) :
-      (a.or (if b.isNone then a' else none), b.or (if a.isNone then b' else none)) =
-        if a.isSome || b.isSome then (a, b) else (a', b') := by cases a <;> cases b <;> rfl
-  exact mask _ _ _ _
+      if (m.symbols.typeReservations.lookup x).isSome || (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome
+      then (m.typeAt [x], m.typeBindingAt [x]) else (ns.typeAt [x], ns.typeBindingAt [x]) := by
+  have h := congrArg Prod.snd (overlay_typeSlots ns m x)
+  cases e : ((m.symbols.typeReservations.lookup x).isSome || (m.typeAt [x]).isSome || (m.typeBindingAt [x]).isSome) <;>
+    simpa [e] using h
 
 theorem leave_iff (s : Scope) (x : String) (inner : Scope) (p k : Key) (hne : p ≠ []) :
     (s.leave x inner).exports.Resolves (x :: p) k ↔ s.exports.values.lookup x = none ∧ inner.exports.Resolves p k := by

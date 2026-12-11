@@ -17,7 +17,9 @@ noncomputable section
 
 attribute [local irreducible] project
 
-def equality := (equalityAt? (project true) (table true) bits).get (by lem_rfl)
+-- Explicit modifiers on equality and operations keep the code generator
+-- from unfolding the linked world to infer noncomputability.
+noncomputable def equality := (equalityAt? (project true) (table true) bits).get (by lem_rfl)
 
 theorem wrong_name {ss} (d : Linked .isabelle ss) (I : ImportsTable d.development.world.frag) :
     (equalityAt? d { I with name := fun _ => ["Other", "eq"] } bits).isNone := by
@@ -40,7 +42,7 @@ theorem client_lookup :
 
 /-- Only the three remaining schemes matter. Interpret them by pairing,
 currying and a Boolean truth function. HOL.eq has no user slot. -/
-def operations : @Model (world true).types (world true).frag :=
+noncomputable def operations : @Model (world true).types (world true).frag :=
   letI := (world true).types
   fun s _ =>
     if h : s = HOL4.FromLem.Basic.Lowering.pairScheme then h.symm ▸ (fun _ a b => (a,b))
