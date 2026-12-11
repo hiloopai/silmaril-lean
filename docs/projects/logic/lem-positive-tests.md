@@ -83,21 +83,24 @@ their meanings. An incomplete reading does not undo a link.
 * `typed.truth` is null. No claim is issued in these test roots.
   Imported claims are neither evaluated nor assumed true.
 
-The checkpoint rejects new root declines outside its [site bounds][bounds].
-The checks allow an existing decline to disappear. They verify the
-import order and account for every issued root job. For each policy the summary
-distinguishes reading the whole root from reading the entire closure.
+The [checkpoint assertions][bounds] verify the import order and account
+for every issued root job. For each policy the summary distinguishes
+reading the whole root from reading the entire closure.
 The partial counts concern only Out10's reduced interface.
 
-The checkpoint requires every ordinary value expression in every
-linked test root. The [local binding reader][local-lets] recovers
+The checkpoint requires every job of each of the 13 linked test
+roots. The [local binding reader][local-lets] recovers
 the original tuple and function lets. In `pats3.test36` the local
 function has a refutable singleton-list parameter. The grant applies
 to that parameter, leaving the local binding itself strict. The
 [binary fold reader][binary-read] checks the `classes2` recursive
 installation with its preceding dictionary and fold components.
-Only installation jobs in `pats3` and the partial Out10 history
-can still decline.
+The [clause reader][clause-read] checks the three independent
+functions and the interleaved group in `pats3`. Only the
+parameter grant is available to that reader. Both extra readers
+are restricted to the issuing file by `inFile_outside`. The only allowed root declines
+are the two installations at lines 29 and 38 of the partial Out10
+history. Either of those declines may disappear.
 
 The [kernel regression][boundary] withholds the reader for an
 imported type and still checks the client and the following library
@@ -111,8 +114,10 @@ The ordinary profiles use the Standard installation bundle and the
 family, inferred sizes and emitted symbol at a use of a sized function.
 
 The [library bundle][bundle] uses the actual prepared carriers, policy
-component and hooks. The extra recursive policies preserve Standard
-authorization of headers. Pattern completions and the do primitive
+component and hooks. Under the unextended supplied rules the
+[shared supplements][supplied-read] provide the recursion and
+ordered conversion checks as well. The extra recursive policies
+preserve Standard authorization of headers. Pattern completions and the do primitive
 change no declaration rules. The [relation permissions][relation-policy]
 prove that the shared library supplements cannot override an inductive
 declaration. They do not authorize Out10's refuted total mode.
@@ -135,9 +140,11 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
 [read-positive]: ../../../tests/lem/positive/Reading.lean
 [read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
 [bounds]: ../../../tests/lem/checkpoint.py
+[clause-read]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Read.lean
 [binary-read]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean
 [local-lets]: ../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Original.lean
 [boundary]: ../../../tests/lem/positive/Boundary.lean
+[supplied-read]: ../../../Silmaril/Logic/Lem/Library/Whole/Supplied.lean
 [bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
 [numeric-client]: ../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Clients.lean
 [relation-policy]: ../../../tests/lem/positive/Relations.lean

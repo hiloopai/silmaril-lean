@@ -641,16 +641,10 @@ def check_bitwise(result, target, inventory, *, recovered=False):
         check_bindings(BITWISE, result, bindings, target)
 
 
-# Declines are bounds, not requirements. A reader may cover more original
-# jobs. It may not drop a previously read job or count a declined import
-# as a missing root job. Each site records the zero-based job index,
-# one-based source line and column, and the issued job kind.
-TEST_DECLINES = {
-    # Recursion and Out10's restricted relation.
-    "tests/backends/pats3.lem": [
-        (42, 226, 1, "install"), (43, 227, 1, "install"), (44, 228, 1, "install"), (45, 230, 1, "install")],
-    OUT10: [(3, 29, 1, "install"), (4, 38, 1, "install")],
-}
+# Require all issued jobs of every successful test root. Only the
+# partial Out10 history may still lack readings. A missing import
+# cannot excuse a root decline. Allow these two gaps to close.
+OUT10_DECLINES = {(3, 29, 1, "install"), (4, 38, 1, "install")}
 
 
 def check_readings(row, t, counts):
@@ -679,7 +673,7 @@ def check_readings(row, t, counts):
                 or matched + len(missing) != n or matched < 0 or indices != sorted(set(indices))
                 or any(i < 0 or i >= n for i in indices)):
             raise SystemExit(f"incomplete root readings for {path} on {t} with {mode}")
-        allowed = TEST_DECLINES.get(path, ())
+        allowed = OUT10_DECLINES if partial else ()
         for site in missing:
             position = site["index"], site["line"], site["column"]
             if any(type(v) is not int for v in position) or (*position, site["kind"]) not in allowed:
@@ -881,8 +875,8 @@ def compiled_standard(work, *, test_adapters=False):
     names = set()
     modules = ["Standard.TheSpec.Thms", "Library.Lists.Unfoldr.Adapter", "Library.Collections.Ordered.Defs"]
     if test_adapters:
-        modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Adapter", "Recursion.Nominal.Binary.Written.Read",
-                        "Pattern.Source.Completion.Whole", "Library.Whole.Defs",
+        modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Written.Read", "Recursion.Nominal.Binary.Written.Read",
+                        "Pattern.Source.Completion.Whole", "Library.Whole.Supplied",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
                         "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])
     for suffix in modules:

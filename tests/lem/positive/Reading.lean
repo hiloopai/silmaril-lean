@@ -1,12 +1,12 @@
 module
 
 public import tests.lem.positive.Relations
-public import Silmaril.Logic.Lem.Library.Whole.Defs
+public import Silmaril.Logic.Lem.Library.Whole.Supplied
 public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Clients
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
-public import Silmaril.Logic.Lem.Recursion.Clauses.Adapter
+public import Silmaril.Logic.Lem.Recursion.Clauses.Written.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
 
 /-! # Reading the original test file independently of its imports -/
@@ -67,27 +67,38 @@ theorem Authority.extend {p : Lem.Standard.Prepared t} {a b}
 
 theorem Authority.standard : Authority p p.rules := ⟨.refl _, .refl _⟩
 
-theorem Authority.ordered (q : Lem.Standard.Prepared .hol) (arb : Library.Collections.Ordered.Arbitrary) :
-    Authority q (Library.Collections.Ordered.policy q arb) :=
-  ⟨Supplement.ordered q arb, .collections _ _⟩
-
-theorem Authority.unfoldr {p : Lem.Standard.Prepared t} {a}
-    (prev : Authority p a) : Authority p ((Library.Lists.Unfoldr.rules a.target).union a rfl) :=
-  ⟨prev.back.trans (Supplement.unfoldr _), prev.desc.trans (.unfoldr _)⟩
-
-theorem policy (add u t p) :
+/-- Identify the existing supply dispatch. The witness carries the
+chosen operation on HOL4 and gives independent inversion proofs. -/
+def supply (add u t p) :
     let c := setup add u t p
-    Authority c.prepared c.rules := by
+    Library.Whole.Supplied c.prepared c.rules := by
   unfold setup
   split
   · split <;> split
-    · exact (Authority.ordered _ _).unfoldr
+    · exact .overOrdered _ _
     · exact .ordered _ _
-    · exact (Authority.standard _).unfoldr
+    · exact .unfoldr _
     · exact .standard _
   · split
-    · exact (Authority.standard _).unfoldr
+    · exact .unfoldr _
     · exact .standard _
+
+theorem policy (add u t p) :
+    let c := setup add u t p
+    Authority c.prepared c.rules :=
+  let a := supply add u t p
+  ⟨a.allocations, Library.Whole.preservesDescription a.specs⟩
+
+/-- Installation permissions for the extra test syntax do not apply
+to imported jobs. Keep the component's exact contract and law. -/
+def inFile {D} (root : String) (B : Bundle (some r) D) : Bundle (some r) D :=
+  { B with install := fun {_ _ d _} hr hd i =>
+    if d.span.start.file == root then B.install hr hd i else none }
+
+theorem inFile_outside {D w s d pub} (root : String) (B : Bundle (some r) D)
+    (hr : w.rules = some r) (hd : w.types = D) (i : CheckedInstallation w s d pub)
+    (away : d.span.start.file ≠ root) : (inFile root B).install hr hd i = none := by
+  simp [inFile, away]
 
 /-- The additional reader, when present, must justify its installation
 in the same containing policy and carriers. -/

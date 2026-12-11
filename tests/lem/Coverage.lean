@@ -219,8 +219,10 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
     let allRows := p.functionOver (inc.trans combined) opt
     let grant := Pattern.Source.Completion.rows (params.trans functions).rules functions.rules
       (Component.refl (D := p.types) _).rules
-    reportLink p root ss (inc.trans (combined.trans functions)) ⟨auth.back, auth.desc⟩
-      (atRoot root (base _ (combined.trans functions)) allRows.hooks) (allow := grant)
+    let std := inc.trans (combined.trans functions)
+    let hooks := atRoot root (base _ (combined.trans functions)) allRows.hooks
+    let recs := Recursion.Clauses.Written.bundle p std hooks (Pattern.Source.Completion.parameter functions.rules)
+    reportLink p root ss std ⟨auth.back, auth.desc⟩ hooks (some (Tests.Positive.inFile root recs)) (allow := grant)
   | .parameter =>
     let part := Pattern.Partial.Parameter.component p.patterns r p.types
     reportLink p root ss (inc.trans part) ⟨auth.back, auth.desc⟩
@@ -276,7 +278,8 @@ private def typedefs (t : Surface.Target) (fs : List Surface.File) (root : Strin
     | .error e => failure "link" e
     | .ok b =>
       let d := b.development
-      let B := Tests.Positive.bundle _ cfg.incl (Tests.Positive.policy add u t p.val) h none
+      let lib := (Tests.Positive.supply add u t p.val).extra
+      let B := Tests.Positive.bundle _ cfg.incl (Tests.Positive.policy add u t p.val) h (some lib)
       let data := (outcome root (.ok d) false).mergeObj (Tests.Positive.report root (B.readerWith _ cfg.incl 256 h) d)
       data.mergeObj (.mkObj [
         ("opaqueHeads", toJson (Standard.Opaque.published cs d.exports)),
@@ -307,10 +310,12 @@ private def extraLink (policy : Option Completion) (t : Surface.Target) (root : 
       let bin := Component.left (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
       let fold := Recursion.Nominal.Binary.Written.bundle bin (cfg.prepared.classes.trans std)
       tryPolicy policy root ss cfg.prepared std (auth.extend (Tests.Positive.binary cfg.incl.rules.1 _))
-        (rootAdapter root rest prior b) (some fold)
+        (rootAdapter root rest prior b) (some (Tests.Positive.inFile root fold))
     else
       let relations := Indreln.Source.Coverage.Inputs.reader (Tests.Supplements.ownsRelations add u t p)
-      tryPolicy policy root ss cfg.prepared cfg.incl auth prior (some (Bundle.ofReader relations cfg.prepared.types))
+      let lib := (Tests.Positive.supply add u t p).extra
+      let extra := lib.union (Bundle.ofReader relations cfg.prepared.types)
+      tryPolicy policy root ss cfg.prepared cfg.incl auth prior (some extra)
 
 private def supplied (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :=
   extraLink policy t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
