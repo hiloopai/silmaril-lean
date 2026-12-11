@@ -76,7 +76,7 @@ theorem repeat_ne : g (repeatState isa δ) x ≠ step isa δ g (repeatState isa 
 
 theorem rejected :
     Lem.Standard.linkSources (target isa) sources =
-      .error ⟨binding.body.span, "expected a parameter match with nil then cons"⟩ := by
+      .error ⟨binding.body.span, "expected a list parameter as the scrutinee"⟩ := by
   unfold Lem.Standard.linkSources; split
   · rename_i e eq; cases eq.symm.trans inputs.property
   · rename_i fs eq; cases Except.ok.inj (eq.symm.trans inputs.property)
