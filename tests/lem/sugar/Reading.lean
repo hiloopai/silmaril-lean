@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Standard
-public import Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Defs
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Linked.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Expression.Standard
 
@@ -13,7 +13,7 @@ open Core Elaboration Reconstruction.Expression
 variable {t : Surface.Target} (p : Standard.Prepared t) {r : Rules}
     (inc : Component p.rules r p.types) {fs : List Surface.File} (d : DevelopmentWith r p.types fs)
 
-open Classes.Reconstruction.Linked (qualified namedTerm namedValues locals)
+open Classes.Reconstruction.Linked (qualified namedTerm namedTerm_eval locals)
 
 /-- Each parameter of these three shapes occurs in the projected
 element. The compiler lists the requirements in parameter order. -/
@@ -24,14 +24,6 @@ public def single : Signature := ⟨["#0"], Sugar.Sets.ty (.param 0)⟩
 public abbrev pairs : Signature := ⟨["#0","#1"], Sugar.Sets.ty (.prod (.param 0) (.param 1))⟩
 public def mixed : Signature :=
   ⟨pairs.params, .arr (Sugar.Sets.ty (.param 0)) (.arr (.list (.param 1)) pairs.result)⟩
-
-private theorem eval_named {T : TypeModel} {F : Fragment} (M : @Model T F)
-    (q : Classes.Qualified) (δ : TyEnv q.plain.arity) (v : Term F q.ctx q.plain.body)
-    (ds : Env δ (q.domains Ty.param)) :
-    (namedTerm q v).eval M δ (namedValues q ds) = v.eval M δ (Indreln.Binders.extend (fun i => i.elim0) ds) := by
-  unfold namedTerm namedValues locals
-  generalize (Classes.Adapter.slots q).length = k, Classes.Reconstruction.Linked.slots_depth q = e
-  cases e; rfl
 
 include inc in
 private theorem inlineIncluded : (Directives.Linker.rules t).Included r := by
@@ -75,7 +67,7 @@ private def collection? (hooks : Hooks (some r) p.types) (path : Key) (sig : Sig
     have _ := fun (δ : TyEnv sig.params.length) (ds : Env δ (q.domains Ty.param)) =>
       (congrArg (fun f => Curried.uncurry δ (q.domains Ty.param) q.plain.body f ds) (v.saved_eq h δ).symm).trans
         ((Classes.Reconstruction.eval_open _ (v.saved h) u (w.runtimeAt hd) δ (fun i => i.elim0) ds).trans
-          ((eval_named _ q δ u.val ds).symm.trans
+          ((namedTerm_eval q u.val _ δ ds).symm.trans
             (congrFun (z.eval laws.1 laws.2 (Realizes.sum (Sugar.Source.Meaning.realizesAt _ hd δ)
               (Realizes.sum (Classes.Reconstruction.realizes _ δ laws.1) (Read.Inline.realizesAt hd δ)))) _)))
     return ()
