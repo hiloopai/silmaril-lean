@@ -36,13 +36,14 @@ val observe : forall 'a. Probe 'a => edge 'a 'a -> bool
 let observe (x,y) = probe x"
 
 private def client := "
+let keep x = (x : _)
 let independent (x : _) (y : _) = x
 let free (r : Methods.edge _ _) = r
 let nested (x : list (_ * bool)) = x
 let diagonal (r : Methods.edge _ _) =
   let reversed = Methods.reverse r in
   Methods.observe reversed
-assert a : independent true [true]
+assert a : independent (keep true) (keep [true])
 assert b : match free (false,[true]) with (x,_) -> x end
 assert c : diagonal (false,true)
 assert d : diagonal (true,false)"
@@ -70,7 +71,7 @@ private def bad := [
   "val bad : bool -> bool let bad (r : list _) = r",
   "let bad (r : _ * (_ * _)) = r",
   "val bad : _ -> bool let bad x = true",
-  "let bad x = (x : _)"]
+  "val bad : bool -> list bool let bad x = (x : _)"]
 
 #guard [Surface.Target.hol, .isabelle].all fun t => bad.all fun src =>
   (Surface.parseFileNamed "test.lem" src).isOk && !(run t src).isOk

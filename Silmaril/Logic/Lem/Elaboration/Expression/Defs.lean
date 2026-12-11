@@ -64,7 +64,7 @@ def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surf
 
 def DomainIn (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
   ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧
-    ∀ t ∈ ann, TypeIn ns ps t.val a ∨ PartialDomain.FitsIn ns ps t a
+    ∀ t ∈ ann, Annotation.Fits ns ps t a
 
 abbrev Domain := DomainIn (.mk [] [] [])
 
@@ -89,7 +89,7 @@ inductive Lowers (w : World) (ns : Namespace) (ps : List String) :
   | bool {ls Γ b} : Lowers w ns ps ls Γ (.lit (.bool b)) .bool (.bool b)
   | paren {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.paren e) a u
   | block {ls Γ e a u} : Lowers w ns ps ls Γ e.val a u → Lowers w ns ps ls Γ (.block e) a u
-  | typed {ls Γ e t a u} : TypeIn ns ps t.val a → Lowers w ns ps ls Γ e.val a u →
+  | typed {ls Γ e t a u} : Annotation.Fits ns ps t a → Lowers w ns ps ls Γ e.val a u →
       Lowers w ns ps ls Γ (.typed e t) a u
   | app {ls Γ e f a b u v} : Lowers w ns ps ls Γ e.val (.arr a b) u →
       Lowers w ns ps ls Γ f.val a v → Lowers w ns ps ls Γ (.app e f) b (.app u v)

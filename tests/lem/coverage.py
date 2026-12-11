@@ -329,6 +329,13 @@ def driver_environment(work, *, coverage=False, ppc=False):
             "+Silmaril.Logic.Lem.Sugar.Standard.Defs",
             "+Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered")
         modules.extend(["library/words/Logical", "standard/Supplements", "standard/Report"])
+    if coverage:
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Source.Completion.Whole",
+            "+Silmaril.Logic.Lem.Numeric.Source.Whole.Clients", "+Silmaril.Logic.Lem.Library.Whole.Supplied",
+            "+Silmaril.Logic.Lem.Recursion.Clauses.Written.Read",
+            "+Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read",
+            "+Silmaril.Logic.Lem.Indreln.Source.Coverage.Inputs.Thms")
+        modules.extend(["positive/Relations", "positive/Reading"])
     if ppc:
         run("lake", "build", "--wfail",
             "+Silmaril.Logic.Lem.Elaboration.Unavailable.Signatures.Thms", "+Silmaril.Logic.Lem.CrossTarget.Order.Export")

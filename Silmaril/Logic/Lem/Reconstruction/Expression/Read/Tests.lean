@@ -75,6 +75,16 @@ private def pair {a b} (u : Closed a) (v : Closed b) : Closed (.prod a b) :=
 private def cond (f : Closed (.arr .bool (.arr .bool (.arr .bool .bool)))) : Closed .bool :=
   .app (.app (.app f (.bool true)) (.bool true)) (.bool true)
 
+private def hole : Surface.Ty := ⟨default, .wild⟩
+private def tupleAnn (right : Surface.Ty) : Surface.ExprNode :=
+  .typed ⟨default, .tuple [b, ⟨default, .list [b]⟩]⟩ ⟨default, .tuple [hole, right]⟩
+
+-- The partial annotation constrains the carrier and the child must
+-- still emit the supplied term. Mutate each independently.
+example : accepts (tupleAnn hole) (pair (.bool true) list) = true := by lem_rfl
+example : accepts (tupleAnn (ty "bool")) (pair (.bool true) list) = false := by lem_rfl
+example : accepts (tupleAnn hole) (pair (.bool false) list) = false := by lem_rfl
+
 example : accepts (.tuple [b, b, ⟨default, .list [b]⟩])
     (pair (.bool true) (pair (.bool true) list)) = true := by lem_rfl
 example : accepts (.ite b b b) (cond ((Data.cond .bool).map w.data)) = true := by lem_rfl

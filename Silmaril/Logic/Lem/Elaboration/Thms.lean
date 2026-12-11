@@ -70,12 +70,28 @@ end PartialDomain.Template
 
 namespace Annotation
 
+/-- If numbering cannot introduce a hole, the ordinary formation
+judgment is necessary as well as sufficient. -/
+theorem fits_complete {t : Surface.Ty}
+    (h : ∀ u k, PartialDomain.numberWith (PartialDomain.written t) t 0 = some (u, k) → k = 0) :
+    Fits ns ps t a ↔ TypeIn ns ps t.val a := by
+  refine ⟨fun ok => ok.resolve_right ?_, Or.inl⟩
+  rintro ⟨_, v, _⟩; obtain ⟨u, k, run, nz, _⟩ := v.formed.2
+  exact nz (h u k run)
+
 theorem slot_context {n} {ts : List (Ty n)} {a : Ty n} {i}
     (h : ascriptionSlot ts (withAscriptions ls ts).length a = some i) :
     constraintContext ls ts i = Inference.Pattern.encode Inference.Pattern.rigid (.arr a a) :=
   Proofs.slot_context h
 
-theorem slot_push {n d} {ts : List (Ty n)} {a : Ty n} {i : Fin d}
+/-- A site in the partial-annotation proposal constrains the child
+and result to the same pattern from that source position. -/
+theorem inner_context {n} {ts : List (Nat × Inference.Pattern n)} {pos} {i}
+    (h : ascriptionSlot (ts.map Prod.fst) (withAscriptions ls ts).length pos = some i) :
+    ∃ a, (pos, a) ∈ ts ∧ slotContext ls ts Prod.snd i = Inference.Pattern.arrow a a :=
+  Proofs.inner_context h
+
+theorem slot_push {α : Type} [BEq α] {d} {ts : List α} {a : α} {i : Fin d}
     (h : ascriptionSlot ts d a = some i) :
     ascriptionSlot ts (d+1) a = some i.succ :=
   Proofs.slot_push h

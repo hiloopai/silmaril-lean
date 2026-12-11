@@ -103,8 +103,11 @@ for per-form obligations. Four checks matter when applying the manual.
   freshly and keeps local lets monomorphic. An ascription checks a type.
   It cannot coerce `bool` to `list bool`. Overloaded numerals, dictionary
   selection and length entailments have [separate rules](lem-coverage.md#obligations-by-construct).
-  Inner annotations and independent holes in formal types work together.
-  Pinned positives still outside ordinary inference include `let z = (true : _)`
+  Independent holes in formal and expression types work together.
+  The [example](../../../Silmaril/Logic/Lem/Elaboration/Examples/Formals.lean)
+  proves the equation for `let f x = ((x,x) : _ * _)`.
+  Pinned positives still outside ordinary inference include
+  `let f x y = ((x,y,x) : _ * _ * _)`
   and `let f x y = (fun z -> (x : 'a)) y`.
 - **Backend operations (§§7.9, 7.13–14, 8).** Renames and printer fixities leave
   the source tree intact. [Typed expansion](lem-directives.md#typed-expansion)

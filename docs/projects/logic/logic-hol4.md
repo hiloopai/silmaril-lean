@@ -13,8 +13,10 @@ has a finite vocabulary. Components share one interpretation across
 pointed type assignments. To borrow a consequence, the relevant source
 models must have expansions satisfying the target premises together.
 For a checked link, the [joint translation](#one-hol4-signature-for-a-checked-history)
-also realizes every defining equation and the truth or falsity of every
-claim in a single polymorphic HOL4 model.
+also realizes the ordinary defining equations and claims retained in
+its rows in a single polymorphic HOL4 model. [Length-polymorphic
+sources](#lexical-claims-and-definitions-at-arbitrary-lengths) use
+the family translation at each admitted assignment.
 The [native replays](#replaying-the-indexed-and-ground-examples) check
 particular emitted declarations and theorem statements in pinned HOL4.
 They cannot establish that coverage or certify the printer.
@@ -491,6 +493,82 @@ equations, 609 claims and 14,900 uses of 708 declarations. This part
 inspects syntax without evaluating primitives. The separate native
 comparison and cast checks cover the eight client definitions. The
 counts do not classify the 609 claims as true.
+
+## Lexical claims and definitions at arbitrary lengths
+
+Two applications of `Matrix.cell` can have the same type
+`vector bool 4 -> bool` and select different elements. Keep the
+callee's size arguments even when they disappear from the result.
+The [numeric reader](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Thms.lean)
+chooses one intrinsically typed tree for the original expression at
+each admitted size assignment **before** the lexical model, pointed
+type arguments or local values are supplied. For a family reference,
+[`occurrence_code`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Occurrence.lean)
+identifies the exact symbol at the evaluated size substitution and the
+instantiated type arguments. For a successful explicit Standard import,
+[`specialize_code`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Imports.lean)
+identifies the returned term from the two ordered argument lists.
+Its value law even allows a change of carriers.
+
+For the following source laws, fix the prepared vector carriers. Use
+one final model whose Core reduct realizes the lexical data and vector
+operations. Interpret incoming symbols by restriction along the actual
+suffix of the history. Imported functions and dictionary values can
+vary. The additional [`payloads` test](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Defs.lean)
+preserves the raw scalar in an inserted numeral conversion and the
+data operations used for projection. It checks all leaves of that
+syntactic shape, including any unrelated ones. A bare global imposes
+no such condition.
+
+* [`Claim.matrixHolds_target_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Claims.lean)
+  identifies satisfaction with the original matrix closed over its
+  written binders at one arbitrary natural size assignment.
+  [`Goal.family_target_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/History.lean)
+  does this for the entire sentence set of an interleaved sized claim.
+  Both the source and target use the symbols visible at that cut.
+  The [history checker](../../../Silmaril/Logic/Lem/Shallow/Sized/History/Thms.lean)
+  proves placement and coverage. [`Goal.family_entails_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Consequence.lean)
+  transfers the all-length conclusion in both directions with arbitrary
+  Core premises. It needs expansion of the admitted models and the
+  lexical basis laws in the premise models. Each of the three
+  [room maps](../../../Silmaril/Logic/Lem/Development/Targets/Instances.lean)
+  supplies expansion. Checking a claim does not prove it.
+* [`Varying.linked`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Linked.lean)
+  recovers a Standard family installation with trees for the operand
+  after the equal sign. Use the installation followed by the suffix for
+  the RHS, and the suffix alone for the export. By
+  [`Definition.equations_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Equations.lean),
+  the model satisfies every additional equation exactly when its export
+  computes the source function on every admitted input.
+  [`runtime_equations`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Runtime.lean)
+  gives a simultaneous witness in the expansion of the final runtime.
+* [`Class.Qualified.equations_varying_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Classes.lean)
+  uses [`Class.Whole.value`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Defs.lean)
+  on the operands of a checked length-qualified definition. Supply
+  `Outer.binding` and the export at its key. Each inserted head retains
+  the lexical dictionary slot or factory selected at the required class
+  and width. Projection or a user-defined method law requires its own
+  justification. The [source rules](lem-numeric.md) still determine
+  which declarations and calls are accepted.
+
+Use `Development.Target.hol`, `.hol4 V` or `.isabelle` as the equation
+compiler. These results concern satisfaction in coherent families.
+They neither add infinitely many rows to the joint signature nor
+generate a finite prover script for all lengths.
+
+```sh
+v=Silmaril.Logic.Lem.Numeric.Source.Meaning.Varying
+lake build --wfail +$v.Tests +$v.HiddenTests
+```
+
+The first test varies an imported predicate only at length one and
+tracks the change in all three rooms, including the unchanged result
+at zero. Such a candidate need not solve the import's definition.
+The second checks two successful imports of the parsed matrix for
+both backend selections. With row one and column zero, shapes
+`1 × 4` and `2 × 2` select positions one and two. Each target refutes
+the equation identifying those functions. Both tests audit transitive
+axioms.
 
 ## Checking named library uses
 

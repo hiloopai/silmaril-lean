@@ -456,9 +456,11 @@ synthesis and eligible adapter proposals do not supply a type,
 uses the registered signatures to solve for the simple domains, any
 outer result annotation and the ordinary body together. It rejects
 hidden instance variables. The [checker][body-check] then lowers the
-original function with the active hooks at the complete signature.
+original definition with the active hooks at the complete signature.
 A preceding `val` bypasses this fallback.
 
+A definition without formals can use the same fallback when its outer
+result has a hole, as in `let empty = ([] : list _)`.
 `InferredFormals` requires all annotations to form in the original
 rigid scope, all parameters to occur, and either unique grouping or
 a grouping witness from this source. [`Annotation.formal_instances`][laws]
@@ -475,28 +477,45 @@ the input of `g` and the inner annotation share a named type. Its
 result becomes a fresh parameter. The example above also proves
 `apply g x = g x` at arbitrary input and output carriers.
 
+For `let f x = ((x,x) : _ * _)`, the two holes are independent
+until the repeated use of `x` forces them to agree.
+`Duplicate.f_eq` in the same example proves `f x = (x, x)` for
+every pointed carrier. With `let f x y = ((x : _), (y : _))`
+the two inputs can have different types.
+
 - [Inner ascriptions](../../../Silmaril/Logic/Lem/Elaboration/Resolve/Proposal.lean)
-  constrain the child and its result to one rigid type. The temporary
-  inference context includes a private function slot of type `a → a`
-  for this purpose. `Annotation.slot_context` and `slot_push` track
-  it under local binders. `ascribed_iff` identifies the typed
-  reconstructions of the application. The slot has no runtime value.
-- [Partial formal types](../../../Silmaril/Logic/Lem/Elaboration/Signature/Partial.lean)
-  resolve the written variables by name, even with a differently
-  ordered `val`. Each occurrence of `_` gets its own index. Each
-  domain reserves a fresh block after the body and previous domains.
+  use a private function slot of type `a → a` to constrain both the
+  child and its result. For complete types, `Annotation.slot_context`
+  identifies the rigid type. With holes, `innerConstraints` allocates
+  variables for each occurrence before generating body constraints.
+  Distinct physical byte offsets select these slots. `inner_context`
+  identifies their patterns and `slot_push` tracks them under a binder.
+  `ascribed_iff` characterizes the typed reconstructions of the
+  application. The slots exist only in the inference problem.
+- [Partial annotations](../../../Silmaril/Logic/Lem/Elaboration/Signature/Partial.lean)
+  resolve written names even with a differently ordered `val`.
+  Each `_` gets its own index. The outer result and each formal
+  reserve fresh blocks after the body variables.
   `PartialDomain.Template.instances` identifies the solutions with
   unique name-preserving instances. `holes_eq` proves that two
-  assignments give the same domain exactly when they agree on that
-  block. `fits_closed` recovers the old anonymous-only relation.
-  The body checker and the source shape reader both use `FitsIn`.
+  assignments give the same type exactly when they agree on that block.
+- [Ordinary source typing](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean)
+  retains the original annotation. `Typed.ascription_iff` requires
+  `Annotation.Fits` and a typed child at the same carrier.
+  `Annotation.fits_complete` recovers the original `TypeIn` rule
+  when numbering introduces no holes. The
+  term reader rechecks the supplied child. The [shape reader](../../../Silmaril/Logic/Lem/Reconstruction/Shape/Thms.lean)
+  also checks its tuple boundaries. `Ascription.unique` proves that
+  the full or partial annotation determines at most one grouping
+  at a given carrier.
 
 This follows the pin's [fresh wildcards and pattern annotations][wild]
-and [equations for typed expressions][typed]. The new path requires
-unambiguous tuple grouping in partial domains. It declines when an
-alias hides an argument of the template. Expression ascriptions
-themselves still require complete types. Inference inside arbitrary
-adapter forms and local lambda applications remains incomplete.
+and [equations for typed expressions][typed]. A partial annotation
+requires unambiguous grouping. For example, the checker still declines
+`let f x y = ((x,y,x) : _ * _ * _)`. An alias must preserve all
+template parameters. Inference inside arbitrary adapter forms and
+local lambda applications remains incomplete. A `val` still needs a
+complete scheme.
 
 [wild]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1013-L1045
 [typed]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1331-L1341
@@ -912,8 +931,8 @@ targets, source ranges, typed function and list evaluation, and failures.
 The [optional replay][replay] fetches the pinned revision into a temporary
 directory. It needs Git, Python 3.10+, Make, OCaml, ocamlbuild, ocamlfind
 and Zarith. An optional local Git repository path replaces the remote.
-It compiles Lem's generated OCaml and compares **55 assertion values
-across 17 developments**, including false results, and checks **59 matching
+It compiles Lem's generated OCaml and compares **60 assertion values
+across 18 developments**, including false results, and checks **64 matching
 rejections** by the HOL-target compiler. This is a finite test of acceptance
 and computation. The HOL rejection test does not compare diagnostic text.
 

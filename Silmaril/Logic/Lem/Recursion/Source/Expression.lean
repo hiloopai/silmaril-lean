@@ -53,7 +53,7 @@ def expression : Nat → (ls : List String) → (Γ : Ctx ps.length ls.length) �
       let ⟨a, ha⟩ ← Elaboration.lowerTypeIn s.visible ps fuel ty
       if eq : a = b then
         let v ← expression fuel ls Γ e b
-        return ⟨⟨v.rhs.term, .typed (eq ▸ ha) v.rhs.lowers⟩, v.body, v.demand⟩
+        return ⟨⟨v.rhs.term, .typed (.inl (eq ▸ ha)) v.rhs.lowers⟩, v.body, v.demand⟩
       else reject ty.span "recursive result type mismatch"
     | .ite c t f => do
       let pred ← expression fuel ls Γ c .bool

@@ -398,6 +398,9 @@ structure Publication where
   /-- Fresh spelling and local primary. Immediate aliases still require a
   preceding symbol or one supplied by this very job. -/
   pendingAliases : List (String × String) := []
+  /-- Reserve only the spellings of an original val. A cross-block
+  representation policy must prove discharge at the batch boundary. -/
+  forwardSpec : Option (String × Option String) := none
   /-- Only on an original val. The source type is checked in the preceding scope. -/
   unavailable : Option (String × Option String × Signature) := none
   /-- Unaliased class-qualified val. The original constraints remain in
@@ -432,7 +435,8 @@ def Publication.spellings (p : Publication) : List String :=
     (p.pendingFamily.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.pending.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
     (p.unavailable.toList.flatMap fun (x, ascii, _) => x :: ascii.toList) ++
-    p.qualifiedUnavailable.toList.map Prod.fst ++ p.unavailableAliases.map Prod.fst
+    p.qualifiedUnavailable.toList.map Prod.fst ++ p.unavailableAliases.map Prod.fst ++
+    p.forwardSpec.toList.flatMap (fun (x, y) => x :: y.toList)
 
 /-- A key can only describe a primary introduced by this job.
 A signed value inherits the original grouping, including its absence. -/
@@ -444,13 +448,14 @@ def Publication.validKeys (p : Publication) (s : Scope) : Bool :=
   p.indexedConstructors.all (fun (x, m) =>
     p.constructors.contains x && p.families.contains x && p.types.contains m.parent) &&
   decide (p.schemeKeys.map Prod.fst).Nodup && p.schemeKeys.all (fun (x, _) =>
-    (p.pending.map Prod.fst == some x) ||
+    (p.pending.map Prod.fst == some x) || (p.forwardSpec.map Prod.fst == some x) ||
       (p.values.contains x && (s.pending.lookup x).isNone))
 
 def Publication.valid (p : Publication) (s : Scope) : Bool :=
   decide p.spellings.Nodup && decide p.typeNames.Nodup &&
     (p.spellings ++ p.typeNames ++ p.metadata).all (!·.isEmpty) &&
     p.validBindings s && p.validKeys s &&
+    p.forwardSpec.all (fun (x, y) => validKey (s.key x) && s.available x && s.validAlias x y) &&
     p.unavailable.all (fun (x, ascii, sig) => validKey (s.key x) && s.available x &&
       s.validAlias x ascii && decide sig.params.Nodup) &&
     p.qualifiedUnavailable.all (fun (x, sig) => validKey (s.key x) && s.available x &&
@@ -494,7 +499,7 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
   let fields := s.visible.aliasFieldKeys d p.subjects
   let symbols : Symbols := {
     unavailable := unavailable
-    schemeKeys := (primary.map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
+    schemeKeys := ((p.forwardSpec.toList.map Prod.fst ++ primary).map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
       p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
     fieldKeys := fields.1 ++ p.fieldKeys.map fun (x, b) => (s.key x, b)
     indexedFields := fields.2 ++ p.indexedFields.map fun (x, b) => (s.key x, b)
@@ -510,12 +515,13 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
   let alts := p.pendingFamily.toList.flatMap fun e => e.2.1.toList
   let aliases := p.aliases ++ p.pendingAliases.map (fun (y, x) => (y, s.key x)) ++
     p.unavailableAliases ++ p.unavailable.toList.flatMap (fun (x, ascii, _) => ascii.toList.map (·, s.key x))
-  let values := primary.map (fun x => (x, s.key x)) ++ aliases ++ reserved
+  let forward := p.forwardSpec.toList.flatMap fun (x, y) => (x :: y.toList).map (·, s.key x)
+  let values := primary.map (fun x => (x, s.key x)) ++ aliases ++ reserved ++ forward
   let out := s.publish (.table [] values [] symbols)
   let out := {out with
     typeNames := p.typeNames ++ s.typeNames
-    defined := primary ++ s.defined
-    aliases := aliases.map Prod.fst ++ alts ++ s.aliases
+    defined := p.forwardSpec.toList.map Prod.fst ++ primary ++ s.defined
+    aliases := aliases.map Prod.fst ++ alts ++ (p.forwardSpec.bind Prod.snd).toList ++ s.aliases
     pendingKeys := s.pendingKeys.filter (fun e => !p.values.contains e.1)
     pendingTypes := s.pendingTypes.filter (fun e => !p.values.contains e.1)
     pending := s.pending.filter (fun e => !p.values.contains e.1)}
