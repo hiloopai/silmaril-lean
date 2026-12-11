@@ -27,7 +27,8 @@ REQUIRED = {
     "standard": EXECUTABLE,
     "mathematical": EXECUTABLE | {
         "basic_classes", "either", "function", "function_extra", "list", "maybe", "maybe_extra",
-        "num", "num_extra", "set_helpers", "show", "sorting", "string", "tuple",
+        "map", "map_extra", "num", "num_extra", "pervasives", "relation", "set", "set_helpers",
+        "show", "sorting", "string", "tuple", "word",
     },
 }
 
@@ -174,7 +175,9 @@ def check_library(row, target):
         return
     for mode, names in REQUIRED.items():
         outcome = row[target][mode]
-        if Path(path).stem in names and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
+        required = Path(path).stem in names or (
+            mode == "mathematical" and target == "isabelle" and path == "library/set_extra.lem")
+        if required and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
             raise SystemExit(f"lost {mode} link of {path} on {target}: {status(outcome)}")
     result = row[target]["mathematical"]
     if path in OPEN_LEMMAS:
@@ -241,7 +244,8 @@ def check_primitives(path, data, printed, catalog):
 
 def check_bindings(path, result, bindings, mode):
     sites = [s for s in result["installations"] if s["file"] == path]
-    scope = [Path(path).stem.capitalize()]
+    stem = Path(path).stem
+    scope = [stem[0].upper() + stem[1:]]
     for name, signature in bindings.items():
         values = [(s["line"], s["scope"], s["foreign"]) for s in sites for k in s["values"] if k == name]
         printers = [(s["scope"], s["foreign"], s["values"]) for s in sites
@@ -273,6 +277,46 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing declared widths in {row['path']} on {target}")
 
 
+BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
+CLIENTS = {BITWISE, "tests/backends/indreln2.lem", "tests/backends/types.lem",
+           "tests/ident_backend/identifiers.lem"}
+
+
+def check_configured(row, target):
+    """Protect all 29 positive library links and the first four original clients."""
+    path, data = row["path"], row[target]
+    result = data.get("supplied", data["mathematical"])
+    if path == "library/transform.lem":
+        # The OCaml compiler and both selections reject the original unbound alias.
+        if (data["upstream"]["phase"] != "type" or "find_non_pure" not in data["upstream"]["message"]
+                or result["phase"] != "link" or result["file"] != path or result["line"] != 213
+                or "find_non_pure" not in result["message"]):
+            raise SystemExit(f"changed rejection of original Transform on {target}")
+    elif row["group"] == "library" or path in CLIENTS:
+        if data["upstream"]["phase"] != "checked" or result["phase"] != "ok" or result["rootJobs"] == 0:
+            raise SystemExit(f"lost configured link of {path} on {target}: {status(result)}")
+
+
+def check_bitwise(result, target, inventory):
+    specs = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "valWithoutBody"}
+    printers = {s["name"][0]: s["line"] for s in inventory if s["kind"] == "termRep"}
+    sites = [s for s in result["installations"] if s["file"] == BITWISE]
+    if set(specs) != {"land", "lor", "lxor", "lnot", "lsl", "lsr", "asr"}:
+        raise SystemExit("incomplete bitwise specifications")
+    unavailable = [(s["line"], s["scope"], s["unavailable"]["name"], s["unavailable"]["type"])
+                   for s in sites if s["unavailable"]]
+    if target == "hol":
+        expected = [(line, ["BitwiseCompatibility"], k, " -> ".join(["Num.int32"] * (2 if k == "lnot" else 3)))
+                    for k, line in specs.items()]
+        if printers or unavailable != expected or any(s["values"] or s["foreign"] for s in sites):
+            raise SystemExit("expected seven type-only HOL4 bitwise operations")
+    else:
+        if unavailable or printers.keys() != specs.keys():
+            raise SystemExit("incomplete Isabelle bitwise operations")
+        bindings = {k: {"val": line, "representation": printers[k]} for k, line in specs.items()}
+        check_bindings(BITWISE, result, bindings, target)
+
+
 def check_success(row, t, mode, by_path):
     path = row["path"]
     result = row[t][mode]
@@ -283,6 +327,8 @@ def check_success(row, t, mode, by_path):
     for dep in row["closure"][1:]:
         if dep in ("library/num.lem", "library/string.lem"):
             check_bindings(dep, result, by_path[dep][t]["scalarBindings"], mode)
+    if BITWISE in row["closure"]:
+        check_bitwise(result, t, by_path[BITWISE][t]["inventory"])
     if mode == "supplied":
         check_extra_sites(row, t, by_path)
     if "library/list.lem" in row["closure"]:
@@ -356,6 +402,8 @@ def summarize(rows, baseline, *, supplements=False):
                 extra = data["supplied"]["phase"] == "ok"
                 counts["supplied-gained-over-mathematical"] += extra and not control
                 counts["supplied-lost-vs-mathematical"] += control and not extra
+            if supplements:
+                check_configured(row, t)
             for mode, before in modes.items():
                 result = data[mode]
                 ok = result["phase"] == "ok"
