@@ -667,6 +667,10 @@ specializes the constructor's original scheme at the grouped result.
 `Projects.argument_iff` traces each field through the same canonical
 constructor and installed scheme in the preceding world. This applies
 recursively, even for a constructor that permutes its parameters.
+For the standard sized vector, `Projects.vector_iff` and
+`Projects.segment_iff` preserve the element key through indexing
+and segmentation. The segment widths must sum to the original width.
+The reader can recover one missing width from the rest.
 Ambiguous fixed fields lacking a scheme key and record projections
 still need separate source information.
 
@@ -878,8 +882,12 @@ the value and client declarations in that order. The `--results`
 replay keeps the two files separate on both systems. It compares
 24 observations and 22 type errors with distinct pair and triple
 instances, signed and unsigned definitions, nullary constructors,
-shadowing, nested initializers and ordered rows.
+shadowing, nested initializers and ordered rows. Both Standard targets
+also evaluate five vector assertions and reject five conflicts about
+element grouping. The pinned [vector checker][vectorRows] compares
+those types. The vector fixtures are outside the OCaml comparison.
 
+[vectorRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1124-L1148
 [as3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats-demo.lem#L27-L30
 [functionRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1255-L1269
 [matchRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1317-L1341

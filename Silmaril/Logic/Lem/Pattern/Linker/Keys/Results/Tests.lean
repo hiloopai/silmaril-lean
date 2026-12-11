@@ -168,19 +168,47 @@ public def conflicts : List String := [
    let f b = match (match b with true -> nest | false -> nest end) with t -> t end"
 ]
 
+public def vectors : List String := [
+  "val first : bool * bool * bool
+   let first = match [|flat|] with [|a|] -> a end
+   assert via : tag first",
+  "val seg : bool * (bool * bool)
+   let seg = match [|nest;nest|] with [|[|a|] [|b|]|] -> b end
+   assert parts : if tag seg then false else true",
+  "val tail : bool * bool * bool
+   let tail = match [|flat;flat|] with [|[|a|] xs|] -> xs.[0] end
+   assert rem : tag tail",
+  "val at : bool -> bool * bool * bool
+   let at b = match b with true -> [|flat|].[0] | false -> flat end
+   assert pos : tag (at true)",
+  "val v : vector (bool * bool * bool) 1
+   let v = match true with true -> [|flat|] | false -> [|flat|] end
+   assert vec : match v with [|a|] -> tag a end"]
+
+public def vectorConflicts : List String := [
+  "let v = function true -> [|flat|] | false -> [|nest|] end",
+  "let v = match [|nest|] with [|a|] -> match a with (x,_,_) -> x end end",
+  "let v = match [|flat;flat|] with [|[|a|] [|(_,(_,z))|]|] -> z end",
+  "let v = match [|flat;flat|] with [|[|a|] xs|] -> match xs with [|(x,(y,z))|] -> x end end",
+  "val v : bool * (bool * bool) let v = match [|flat|] with [|a|] -> a end"]
+
 public def client (text : String) : String := "open import Defs\n" ++ text
 
 public def accepted := client (String.intercalate "\n" observations)
 
+public def vectorClient := client (String.intercalate "\n" vectors)
+
 private def check (t : Surface.Target) : Check Bool :=
   (Standard.linkSources t [("defs.lem", library)]).bind fun imports =>
-  (Standard.linkAfter imports [("use.lem", accepted)]).map fun dev =>
-  let rejects := conflicts.all fun bad =>
+  (Standard.linkAfter imports [("use.lem", accepted)]).bind fun dev =>
+  (Standard.linkAfter imports [("vectors.lem", vectorClient)]).map fun vs =>
+  let rejects := (conflicts ++ vectorConflicts).all fun bad =>
     let files := [("bad.lem", client bad)]
     (parseSources files).isOk && match Standard.linkAfter imports files with
       | .error e => e.message.contains "grouping" || e.message.contains "tuple arity"
       | .ok _ => false
-  dev.development.claims.map Claim.run == List.replicate observations.length true && rejects
+  dev.development.claims.map Claim.run == List.replicate observations.length true &&
+    vs.development.claims.map Claim.run == List.replicate vectors.length true && rejects
 
 public def passes : Bool := [Surface.Target.hol, .isabelle].all fun t => (check t).toOption == some true
 

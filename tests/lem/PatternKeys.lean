@@ -1,9 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
-meta import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
-
 import Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
+meta import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
 meta import Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
 
 /-! # Compare the original tuple grouping probes with the pinned Lem checker -/
@@ -20,10 +19,12 @@ public def main : List String → IO Unit
     let path := System.FilePath.mk dir
     IO.FS.writeFile (path / "defs.lem") Results.Tests.library
     IO.FS.writeFile (path / "use.lem") Results.Tests.accepted
-    for (text, i) in Results.Tests.conflicts.zipIdx do
+    IO.FS.writeFile (path / "vectors.lem") Results.Tests.vectorClient
+    let errors := Results.Tests.conflicts ++ Results.Tests.vectorConflicts
+    for (text, i) in errors.zipIdx do
       IO.FS.writeFile (path / s!"conflict{i}.lem") (Results.Tests.client text)
-    IO.println s!"Both targets checked {Results.Tests.observations.length} imported results and rejected \
-      {Results.Tests.conflicts.length} grouping conflicts."
+    IO.println s!"Both targets checked {Results.Tests.observations.length} imported results, \
+      {Results.Tests.vectors.length} vector results and rejected {errors.length} grouping conflicts."
   | [_] => do
     unless passes do throw (IO.userError "a grouped pattern probe disagreed")
     IO.println s!"Both standard targets checked ten signed observations and rejected {conflicts.length} conflicts."

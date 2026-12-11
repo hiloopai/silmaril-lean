@@ -351,6 +351,10 @@ def armDomain (ns : Namespace) (ps : List String) :
       let .list b := a | none
       let k ← qs.findSome? (armDomain ns ps fuel b)
       keyAt a (.list k.val)
+    | .vector qs => do
+      let (b, _) ← vectorParts a
+      let k ← qs.findSome? (armDomain ns ps fuel b)
+      keyAt a (vec k.val qs.length)
     | .cons h t =>
       (do
         let .list b := a | none
