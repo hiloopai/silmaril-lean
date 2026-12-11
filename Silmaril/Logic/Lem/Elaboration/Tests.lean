@@ -37,6 +37,14 @@ example (span : Surface.Span) :
 example (span : Surface.Span) :
     (arguments identityScheme (.arr .nat .bool : Core.Ty 0) span).isOk = false := rfl
 
+example (span : Surface.Span) :
+    ((arguments ⟨0, .nat⟩ (.nat : Core.Ty 1) span).toOption.map Subtype.val)
+      = some (fun _ => .bool) := rfl
+
+-- A missing argument of a positive-arity scheme still fails recovery.
+example (span : Surface.Span) :
+    (arguments ⟨1, .nat⟩ (.nat : Core.Ty 1) span).isOk = false := rfl
+
 private def poly := "val id [`same`] : forall 'a. 'a -> 'a
   let id x = x
   val wrap : forall 'b. 'b -> 'b

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Join
 public import Silmaril.Logic.Lem.Indreln.Compile.Defs
 
 /-! # Interpreting predicate symbols by terminating ground search -/
@@ -44,6 +44,23 @@ def Ordered (level : Fin m → Nat) : Prop :=
 instance (level : Fin m → Nat) : Decidable (Ordered B level) := by
   unfold Ordered Slot Child
   infer_instance
+
+namespace Schedule
+
+/-- The ground mode may itself need premise outputs to recover
+existential intermediates absent from the rule head. -/
+def Grounded (level : Fin m → Nat) : Prop :=
+  ∀ i, bounded B (level i + 1) i (fun _ => true) = true
+
+instance (level : Fin m → Nat) : Decidable (Grounded B level) := by
+  unfold Grounded; infer_instance
+
+def model (eqs : ∀ δ, EqualArgs T σ δ) (level : Fin m → Nat) (_h : Grounded B level) :
+    Model (declarations σ)
+  | _, .rel i, δ => Curried.curry δ (σ i).types .bool fun xs =>
+      (run M (eqs δ) B (level i + 1) i (ground xs)).toOption.any (!·.isEmpty)
+
+end Schedule
 
 /-- Built-in first-order values admit executable equality in every model. -/
 def valueEq : (a : Ty n) → Option ((T : TypeModel) → (δ : TyEnv n) → DecidableEq (@Val n T δ a))

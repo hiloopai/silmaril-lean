@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Replay complete pinned Lem files and manual displays using two Standard profiles.
+
+Run from the checkout with python3 -B tests/lem/checkpoint.py --out /tmp/live.json.
+The compiler, parser and build prerequisites are those of tests/lem/coverage.py.
+Pass a schema 3 coverage report to --baseline to compare with its executable
+and logical profiles. The mathematical profile adds description and collections.
+"""
+
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+import json
+from pathlib import Path
+import tempfile
+
+from check import HERE, REV, URL, checkout, run
+from coverage import (
+    MANUAL_SHA, OPEN_LEMMAS, TARGETS, check_jobs, check_structural, compiled_libraries,
+    driver_environment, inputs, reference,
+)
+
+POLICIES = {"standard": "standard", "mathematical": "logical"}
+
+
+def selection(src, work, jobs):
+    """Keep all genuine library/example inputs, including compiler rejections."""
+    groups = {"library", "examples", "tests", "manual", "context"}
+    sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
+    pairs = [(p, t) for p in sources for t in TARGETS]
+    with ThreadPoolExecutor(jobs) as pool:
+        results = pool.map(lambda x: reference(src, *x)[0], pairs)
+        refs = dict(zip(pairs, results, strict=True))
+    # Positive means checked for at least one selection. Report emitter
+    # failures and disagreements between selections independently.
+    omitted = {p: {t: refs[p, t]["phase"] for t in TARGETS} for p, x in sources.items()
+               if x["group"] == "tests" and all(refs[p, t]["phase"] != "checked" for t in TARGETS)}
+    return {p: x for p, x in sources.items() if p not in omitted}, refs, omitted
+
+
+def ast_hashes(src, paths):
+    """Compare the entire location-free syntax tree, before target selection."""
+    files = [src / p for p in paths]
+    cases, *trees = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                        "--run", HERE / "Compare.lean", *files).splitlines()
+    trees = trees[sum(map(len, json.loads(cases))):]  # skip Compare's local fixtures
+    oracle = run(src / "src/reference.native", *files).splitlines()
+    hashes = {}
+    for path, actual, expected in zip(paths, trees, oracle, strict=True):
+        ast = json.loads(actual)
+        if ast != json.loads(expected):
+            raise SystemExit(f"projected AST differs from compiler for {path}")
+        if ast is None:
+            hashes[path] = None
+        else:
+            body = json.dumps(ast, sort_keys=True, separators=(",", ":")).encode()
+            hashes[path] = {"sha256": sha256(body).hexdigest(), "declarations": len(ast)}
+    return hashes
+
+
+def classify(row, target):
+    """Classify the root itself, independently of the link or imported jobs."""
+    participation = row[target].get("participation")
+    if row["ast"] is None:
+        if participation is not None or row[target]["upstream"]["phase"] == "checked":
+            raise SystemExit(f"missing syntax tree for {row['path']}")
+        return "parse-error"
+    if participation is None:
+        raise SystemExit(f"missing named parse for {row['path']}")
+    n = row["ast"]["declarations"]
+    active = participation["active"]
+    if (participation["declarations"] != n or active != sorted(set(active))
+            or any(i < 0 or i >= n for i in active) or participation["moduleActions"] > len(active)):
+        raise SystemExit(f"inconsistent source indices for {row['path']} on {target}")
+    if not active:
+        return "inactive"
+    return "scope-only" if len(active) == participation["moduleActions"] else "active"
+
+
+def check_library(row, target):
+    path = row["path"]
+    result = row[target]["mathematical"]
+    if path in OPEN_LEMMAS:
+        check_structural(path, result, target)
+    if path not in ("library/num.lem", "library/set_helpers.lem"):
+        return
+    if result["phase"] != "ok":
+        raise SystemExit(f"failed mathematical {path} link on {target}: {result}")
+    sites = [s for s in result["installations"] if s["file"] == path]
+    publications = [(s["line"], key) for s in sites if not s["foreign"] for key in s["values"]]
+    if path == "library/num.lem":
+        expected = [(367, "gen_pow_aux"), (1506, "rationalPowInteger"), (1687, "realPowInteger")]
+        assertions = [c for c in result["closedClaims"] if c["file"] == path and c["kind"] == "assert"]
+        if (row["ast"]["declarations"] != 1428 or len(assertions) != 367
+                or any(publications.count(site) != 1 for site in expected)):
+            raise SystemExit(f"incomplete original Num on {target}")
+    else:
+        foreign = [s["line"] for s in sites if s["foreign"]]
+        if publications != [(34, "fold")] or foreign != [37 if target == "hol" else 38]:
+            raise SystemExit(f"missing Set_helpers.fold or its foreign printer on {target}")
+
+
+def status(result):
+    return {k: result[k] for k in ("phase", "file", "line", "column", "message", "rootJobs") if k in result}
+
+
+def check_success(row, t, mode, by_path):
+    path = row["path"]
+    result = row[t][mode]
+    if (sorted(result["order"]) != sorted(row["closure"])
+            or any(by_path[p]["ast"] is None for p in row["closure"])):
+        raise SystemExit(f"incomplete named link in {path} on {t}")
+    check_jobs(row, t, mode, by_path, observe=False)
+    # Verify the span-based count independently via the qualified definition
+    # keys and the reported claim and installation sites. A closure can have
+    # hundreds of jobs even when its root has none.
+    name = Path(path).stem
+    owner = name[0].upper() + name[1:]
+    direct = sum(key[0] == owner for key in result["definitions"])
+    for field in ("closedClaims", "openClaims", "installations"):
+        direct += sum(site["file"] == path for site in result[field])
+    if direct != result["rootJobs"] or (direct and row[t]["selection"] != "active"):
+        raise SystemExit(f"inconsistent root job count for {path} on {t}")
+
+
+def summarize(rows, baseline):
+    totals, blocked = defaultdict(Counter), defaultdict(list)
+    by_path = {r["path"]: r for r in rows}
+    previous = {r["path"]: r for r in baseline["roots"]} if baseline else {}
+    if baseline:
+        positives = {p for p, x in previous.items()
+                     if x["group"] in ("library", "examples", "manual", "context")
+                     or (x["group"] == "tests" and any(x[t]["upstream"]["phase"] == "checked" for t in TARGETS))}
+        if positives != by_path.keys():
+            raise SystemExit(f"different checkpoint roots: {sorted(positives ^ by_path.keys())}")
+    for path, row in by_path.items():
+        old = previous[path] if baseline else None
+        if old and (old["sha256"] != row["sha256"] or old["closure"] != row["closure"]):
+            raise SystemExit(f"different source or dependency closure for {path}")
+        for t in TARGETS:
+            data = row[t]
+            ref = data["upstream"]
+            if old and (ref["phase"], ref.get("emitted")) != (
+                    old[t]["upstream"]["phase"], old[t]["upstream"].get("emitted")):
+                raise SystemExit(f"different compiler decision for {path} on {t}")
+            if ref["phase"] == "checked":
+                modules = [Path(p).stem for p in row["closure"]]
+                if ref["modules"] != sorted(p[0].upper() + p[1:] for p in modules):
+                    raise SystemExit(f"reference module closure differs for {path} on {t}")
+            data["selection"] = classify(row, t)
+            counts = totals[row["group"] + "/" + t]
+            counts["roots"] += 1
+            counts["ast"] += row["ast"] is not None
+            counts[data["selection"]] += 1
+            counts["checked"] += ref["phase"] == "checked"
+            counts["emitted"] += ref.get("emitted", False)
+            check_library(row, t)
+            for mode, before in POLICIES.items():
+                result = data[mode]
+                ok = result["phase"] == "ok"
+                if old:
+                    prev = status(old[t][before])
+                    data.setdefault("baseline", {})[before] = prev
+                    counts[mode + "-gained"] += ok and prev["phase"] != "ok"
+                    counts[mode + "-lost"] += not ok and prev["phase"] == "ok"
+                if ok:
+                    check_success(row, t, mode, by_path)
+                    counts[mode + "-ok"] += 1
+                    counts[mode + "-with-root-jobs"] += result["rootJobs"] > 0
+                    counts[mode + "-reference-rejected"] += ref["phase"] != "checked"
+                else:
+                    counts[mode + "-dependency"] += result["file"] in row["closure"][1:]
+                    key = (t, mode, result["phase"], result["file"], result["line"], result["message"])
+                    blocked[key].append(path)
+    blockers = []
+    for (t, mode, phase, name, line, message), paths in sorted(blocked.items(), key=lambda x: (-len(x[1]), x[0])):
+        blockers.append(dict(target=t, policy=mode, phase=phase, file=name, line=line, message=message,
+                             groups=dict(Counter(by_path[p]["group"] for p in paths)), paths=paths))
+    return dict(totals), blockers
+
+
+def checkpoint(work, remote, jobs, baseline):
+    rev = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
+    if baseline and (baseline["schema"] != 3 or baseline["lem"] != REV or baseline["manual"] != MANUAL_SHA):
+        raise SystemExit("incompatible coverage baseline")
+    src = checkout(work, remote)
+    run("make", "bin/lem", cwd=src)
+    roots, refs, omitted = selection(src, work, jobs)
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
+        "+Silmaril.Logic.Lem.Standard.Defs", "+Silmaril.Logic.Lem.Library.Tests")
+    ast = ast_hashes(src, roots)
+    output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                 *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
+                 src, *roots, env=driver_environment(work))
+    rows = list(map(json.loads, output.splitlines()))
+    if [r["path"] for r in rows] != list(roots):
+        raise SystemExit("incomplete named-source replay")
+    for row in rows:
+        path = row["path"]
+        row.update(roots[path], sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])
+        for t in TARGETS:
+            row[t]["upstream"] = refs[path, t]
+    summary, blockers = summarize(rows, baseline)
+    if rev != run("git", "rev-parse", "HEAD", text=True).strip():
+        raise SystemExit("Silmaril changed during the replay")
+    return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
+                lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
+                summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--baseline", type=Path)
+    args = parser.parse_args()
+    remote = str(args.repository.resolve()) if args.repository else URL
+    base = json.loads(args.baseline.read_bytes()) if args.baseline else None
+    with tempfile.TemporaryDirectory() as tmp:
+        ledger = checkpoint(Path(tmp), remote, args.jobs, base)
+    args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    for group, counts in ledger["summary"].items():
+        print(group, dict(counts))

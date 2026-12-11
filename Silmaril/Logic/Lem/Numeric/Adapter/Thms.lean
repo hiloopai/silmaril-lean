@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
+public import Silmaril.Logic.Lem.Numeric.Adapter.Result
 public import Silmaril.Logic.Lem.Elaboration.Defs
 import Silmaril.Proofs.Logic.Lem.Numeric.Adapter
 import Silmaril.Logic.Lem.Elaboration.Thms
@@ -17,6 +18,15 @@ open Core (Ctx Term TyEnv Env)
 variable {w : Frame}
     {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
     {e : Surface.ExprNode} {a : Core.Ty ps.length} {t : Term w.frag Γ a}
+
+/-- An ambiguous nonempty literal has one valid element key at every
+position, including when the vector is never consumed by a family. -/
+theorem Operations.vector_agreement {w : Elaboration.World} {ns ps ls Γ T r sp x xs hint δ go u} (o : Operations T w r)
+    (h : o.hookKeys ns ps go ls Γ δ ⟨sp, .vector (x :: xs)⟩ hint = some (.ok u))
+    (amb : ¬ TupleShape.clear u.1) :
+    ∃ k, TupleShape.Valid k ∧ u.1 = Vector.vec (TupleShape.lower k) (x :: xs).length ∧
+      ∀ i, Group w ns ps ls Γ δ ((x :: xs).get i).val k :=
+  Proofs.vector_agreement o h amb
 
 /-- The same assignment and ordinary arguments work in every environment.
 Heterogeneous equality accounts for Core's carrier transport at instantiation. -/

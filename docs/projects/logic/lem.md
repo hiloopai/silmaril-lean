@@ -192,6 +192,83 @@ jq -r '.roots[] | select(.group=="library") | . as $r |
   with `lemma test : forall f x. f x`. A constantly false function
   refutes the latter at any pointed type.
 
+## Whole-file checkpoint
+
+Use the [compiled checkpoint](../../../tests/lem/checkpoint.py) for a
+comparison of the current named-source client with the schema 3 baseline.
+It uses the same pinned compiler and prerequisites as the audit above.
+The baseline argument is optional. To regenerate the baseline, run
+`coverage.py --compiled --out /tmp/baseline.json` in a checkout of
+`92ee4f72ea9b593f036eca62f2271077b9ff371d`.
+
+```sh
+python3 -B tests/lem/checkpoint.py --out /tmp/live.json --baseline /tmp/baseline.json
+jq -r '.blockers[] | select(.policy=="mathematical") |
+  [.target, (.paths | length), .phase, .file, .line, .message] | @tsv' /tmp/live.json
+```
+
+This replay takes every library and example, every tracked test file
+that the reference typechecks for either selection, and the manual and
+context groups above. `omittedTests` records the other test files.
+The reference can still fail during emission. The original sources
+retain their own imports. Contexts combine complete displays and are
+counted separately. The run includes no slices, added signatures or
+substitute dependencies.
+
+- The [parser comparison](../../../tests/lem/Compare.lean) checks the
+  entire location-free AST against OCaml before selecting a target.
+  `sha256` identifies the source bytes and `ast.sha256` the agreed
+  projection. `participation.active` gives zero-based indices in the
+  original declaration list. The summary separates inactive roots,
+  roots selecting only module actions and other active roots.
+  `with-root-jobs` counts only links with a job from the root itself.
+  Metadata counts as a job.
+- Both profiles use `Standard.linkSources`. The mathematical one adds
+  [unique description and collections](lem-standard.md#select-mathematical-interpretations)
+  to classical predicates and exact reals. The driver's
+  `mathematicalSources_eq` proves equality to the named link with
+  `Standard.mathematical` for all inputs, using the
+  [shared checking profile](../../../tests/lem/standard/Logical.lean).
+  The replay uses the compiled datatype and file checkers and the
+  interpreter for the remaining code. Neither profile runs claims here.
+- The comparison checks root and module sets, byte hashes, dependency
+  closures and reference decisions. Each target retains its old status.
+  `blockers` groups first failures, including preparation errors, by
+  target, policy, location and message. A failure in an import can
+  conceal later blockers.
+
+At `76f054c8461d31fc1e054b954ca90a5169cc6dad` on
+`885bc69f84a9cb42f650f1fd43b6f5b921363e28`, all 92 roots had
+matching syntax trees. The pairs show HOL4 / Isabelle.
+
+| Roots | Files | AST declarations | Reference checks | Default links | Mathematical links | With root jobs (mathematical) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Library | 30 | 5666 | 29 / 29 | 3 / 3 | 10 / 10 | 10 / 10 |
+| Examples | 12 | 902 | 5 / 12 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Positive tests | 16 | 415 | 16 / 16 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Manual | 26 | 51 | 12 / 12 | 9 / 11 | 9 / 11 | 5 / 5 |
+| Combined displays | 8 | 24 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+No links were lost against the earlier baseline. The two gains on
+each target are [Num](lem-numbers.md#powers) and
+[Set_helpers](lem-collections.md#characteristic-functions-and-partial-operations).
+Num contributes 857 / 861 jobs, including 367 closed assertions and
+all three recursive power definitions. Set_helpers contributes four
+jobs, including the fold specification and its selected foreign
+printer. Rechecking both with the earlier logical profile at the
+same revision succeeded for Num and failed for the missing
+interpretation of `fold`. A finite set and commuting actions suffice
+for independence of traversal order. Neither link validates the printers.
+
+On each target, 27 mathematical closures first stopped at
+[List.concat_emp_thm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372)
+and 25 at [Function_extra.THE_spec](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L41).
+These account for all 20 library failures, 11 examples and 12 positive
+tests. The remaining example and four tests fail during preparation.
+The executable profile needs full predicate equality in 59 closures.
+Both profiles linked 4 / 6 wholly inactive manual displays, including
+2 / 4 rejected by the reference. They contribute no jobs.
+
 ## Measured baseline
 
 This run used Silmaril `92ee4f72ea9b593f036eca62f2271077b9ff371d`
@@ -257,12 +334,11 @@ The remaining example failed to resolve `environment_binding` at
 A follow-up at `f4330c07e8903fc9cb1f88717043e07089745720` includes
 the [halving rule](lem-recursion.md#a-changing-accumulator-and-a-quotient).
 It checked the eight successful libraries again, plus Num, List and
-String. All three now reach [Num, line 1507][num-signed] under the
+String. All three then reached [Num, line 1507][num-signed] under the
 logical policy on each target. `rationalPowInteger` branches on the
 sign of its exponent and recurs towards zero. The [power laws](lem-numbers.md#powers)
-give the mathematical solution. Checking the source requires a rule
-for multiplying or dividing the recursive result and a proof of
-decrease under the scoped integer operators. The table above excludes
+give the mathematical solution. The later [whole-file checkpoint](#whole-file-checkpoint)
+includes the signed recursion rule and checks the whole of Num. The table above excludes
 this smaller run. Early failures leave later declarations untested.
 
 Both logical links of the real slice check `realFromFrac` and

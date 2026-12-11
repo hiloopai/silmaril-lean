@@ -35,12 +35,11 @@ fun row fields =
   if List.exists (fn s => s = "" orelse List.exists Char.isSpace (String.explode s)) fields
   then raise Fail "invalid field" else String.concatWith " " fields ^ "\n"
 
-val _ = proposition (prove (``client$addbits_h T F [] = [T; F]``, simp [addbits_h_def]))
 val out = TextIO.openOut "readback"
-val _ = List.app (fn th => TextIO.output (out, row (definition th))) [addbits_h_def, keepbit_def]
+fun definitions defs = List.app (fn th => TextIO.output (out, row (definition th))) defs
 
-fun lem_assertion name tm =
-  let val body = proposition (prove (tm, simp [keepbit_def]))
+fun assertion simps name tm =
+  let val body = proposition (prove (tm, simp simps))
   in if aconv body tm then
        TextIO.output (out, row (["hol","claim",current_theory (),name] @ typ (type_of body) @ expr [] body))
      else raise Fail "different assertion" end

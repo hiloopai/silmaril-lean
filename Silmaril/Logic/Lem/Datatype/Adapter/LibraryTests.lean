@@ -24,6 +24,21 @@ example (ps : List String) :
 
 #guard !(lowerTypeIn num [] 2 (integerRef [integerRef []])).isOk
 
+private abbrev setHead : Core.TypeCtor := ⟨[], "set", 1, 0⟩
+
+private def sets : Namespace := .table [] [] [] {types := [("set", setHead)]}
+
+private def setRef (args : List Surface.Ty) : Surface.Ty :=
+  ⟨default, .app ⟨⟨default, "set"⟩, []⟩ args⟩
+
+-- Without a profile binding, the formal parameter must still reduce under
+-- the nominal argument binder when the declared type is instantiated.
+example {n} (a : Core.Ty n) :
+    ((lowerTypeIn sets ["a"] 2 (setRef [⟨default, .var "a"⟩])).toOption.map
+      (fun t => t.val.subst (fun _ => a))) = some (.named setHead Fin.elim0 (fun _ => a)) := rfl
+
+#guard !(lowerTypeIn sets [] 2 (setRef [])).isOk
+
 private def run (t : Surface.Target) (ss : Sources) : Check (List Bool) := do
   let files ← parseSources ss
   (prepareOver t (Scalar.types .unit) files Scalar.heads).bind fun p =>

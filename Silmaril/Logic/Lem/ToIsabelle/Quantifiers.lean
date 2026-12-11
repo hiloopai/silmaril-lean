@@ -47,6 +47,20 @@ theorem unbounded_ex :
   (Sugar.eval_someWhere L δ xs _ p).trans
     ⟨fun ⟨x, _, h⟩ => ⟨x, h⟩, fun ⟨x, h⟩ => ⟨x, trivial, h⟩⟩
 
+/-- Whole quantifier values in native coordinates. Function arguments
+range over the complete predicate space, even for an abstract datatype. -/
+theorem every_eq {D : Carrier.{u}} (i : Val δ a ≃ D.val) :
+    (i.arrowCongr Equiv.ulift.symm).arrowCongr Equiv.ulift.symm
+      (((Sugar.Domain.unbounded Q).every L).eval M δ xs) = Carrier.all D := by
+  funext f; apply Carrier.bool_ext
+  exact (unbounded_all xs L Q).trans ((i.forall_congr (fun _ => Iff.rfl)).trans (Carrier.truth_all D f).symm)
+
+theorem someWhere_eq {D : Carrier.{u}} (i : Val δ a ≃ D.val) :
+    (i.arrowCongr Equiv.ulift.symm).arrowCongr Equiv.ulift.symm
+      (((Sugar.Domain.unbounded Q).someWhere L).eval M δ xs) = Carrier.ex D := by
+  funext f; apply Carrier.bool_ext
+  exact (unbounded_ex xs L Q).trans ((i.exists_congr (fun _ => Iff.rfl)).trans (Carrier.truth_ex D f).symm)
+
 include hp hf in
 /-- Also covers the Boolean implementation by enumeration. -/
 theorem every_eval :

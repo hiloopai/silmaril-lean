@@ -75,6 +75,26 @@ theorem validateRepeat (e : Arms F .repeat) (l : Hom Lists.fragment F) (std : M.
     simp only [extend, Term.eval, Term.eval_map, std, Lists.eval_cons]
     rfl
 
+private theorem put_eval (put : Term F Fin.elim0 combine) (δ : TyEnv 1) (ρ : Env δ genCtx) :
+    (rename closedPut put).eval M δ ρ = put.value M δ := by
+  rw [eval_rename, Term.value]
+  exact congrArg _ (funext fun i => i.elim0)
+
+theorem validateGenerate (e : Arms F .generate) (l : Hom Lists.fragment F) (std : M.reduct l = Lists.model)
+    (put : Term F Fin.elim0 combine) (z : Linker.beta (e.base ⟨0, by decide⟩) = zeroList l)
+    (s : Linker.beta e.step = Linker.beta (nextList put)) : (Program.generate put).Validates M e := by
+  intro δ f
+  constructor
+  · unfold Arms.small
+    rw [← Linker.eval_beta, z]
+    simp only [zeroList, Term.eval, Term.eval_map, std, Lists.eval_nil]
+    rfl
+  · intro j
+    unfold Arms.large
+    rw [← Linker.eval_beta, s, Linker.eval_beta]
+    simp only [nextList, Term.eval, put_eval]
+    rfl
+
 private theorem exponent_eval {a : Ty 1} (t : Input F a) (δ : TyEnv 1) (ρ : Env δ inputs) :
     (rename exponent t).eval M δ ρ = t.eval M δ ((emptyEnv δ).push (a := .nat) (ρ 0)) := by
   rw [eval_rename]

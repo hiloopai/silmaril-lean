@@ -9,13 +9,14 @@ namespace Silmaril.Logic.Lem.CrossTarget.Proofs
 open Elaboration
 variable {ss : Sources} {manual : Bool}
 
-public theorem runs {full?} {d : Linked ss manual} (ok : linkSources ss manual full? = .ok d) :
-    Standard.linkSources .hol ss full? = .ok d.hol ∧ Standard.linkSources .isabelle ss full? = .ok d.isa := by
+public theorem runs {full? profile} {d : Linked ss manual} (ok : linkSources ss manual full? profile = .ok d) :
+    Standard.linkSources .hol ss full? (profile := profile .hol) = .ok d.hol ∧
+      Standard.linkSources .isabelle ss full? (profile := profile .isabelle) = .ok d.isa := by
   unfold CrossTarget.linkSources at ok
-  cases h : Standard.linkSources .hol ss full? with
+  cases h : Standard.linkSources .hol ss full? (profile := profile .hol) with
   | error e => rw [h] at ok; cases ok
   | ok hol =>
-    cases i : Standard.linkSources .isabelle ss full? with
+    cases i : Standard.linkSources .isabelle ss full? (profile := profile .isabelle) with
     | error e => rw [h, i] at ok; cases ok
     | ok isa =>
       rw [h, i] at ok
@@ -106,17 +107,28 @@ public theorem saved {D : Core.TypeModel} {F G H : Core.Fragment} {M : @Core.Mod
 
 public theorem covered (d : Linked ss manual) {k ts b}
     (src : InSources d.hol.source.inputs k (.value (.plain ts b))) :
-    ∃ x rhs, bindingRhs b = some (x, rhs) ∧ (selected .hol ts ∨ selected .isabelle ts) := by
+    ∃ x rhs, bindingRhs b = some (x, rhs) ∧
+      (selected .hol ts ∨ selected .isabelle ts ∨
+        ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
+          ∃ (a : OtherBody d.hol (k ++ [x.val]) l rhs) (i : OtherBody d.isa (k ++ [x.val]) l rhs),
+            a.sig.scheme = i.sig.scheme) := by
   cases h : bindingRhs b with
   | none =>
     obtain ⟨l, hl⟩ := sources.mp src
     have mem : Site.mk k l .unsupported ts ∈ inventory d.hol.source.inputs :=
       List.mem_flatMap.mpr ⟨_, hl, by simp [sites, inactiveBindings, h]⟩
-    exact False.elim ((d.consistent.source.covered _ (List.mem_map_of_mem mem)).1 rfl)
+    exact False.elim (d.consistent.source.named _ (List.mem_map_of_mem mem) rfl)
   | some p =>
     obtain ⟨x, e⟩ := p
-    obtain ⟨l, hl⟩ := ordinary src h
-    exact ⟨x, e, rfl, (d.consistent.source.covered _ (List.mem_map_of_mem hl)).2 rfl⟩
+    obtain ⟨l, hl⟩ := sources.mp src
+    have c := d.consistent.coverage _ hl
+    simp only [CrossTarget.covered, h, Option.any, Bool.or_eq_true] at c
+    refine ⟨x, e, rfl, ?_⟩
+    rcases c with (h | i) | other
+    · exact .inl h
+    · exact .inr (.inl i)
+    · let pair := (otherPair? d.hol d.isa (k ++ [x.val]) l e).get other
+      exact .inr (.inr ⟨l, hl, pair.val.1, pair.val.2, pair.property⟩)
 
 public theorem installed {t} (d : Standard.Linked t ss) {k node}
     (needs : requiresAdapter node) :

@@ -126,14 +126,17 @@ theorem Selected.declares {t d} (x : Selected w s t d) {p : Publication}
     congrArg x.accepted.header.interpreted
       (x.accepted.expand_eq w.runtime)⟩
 
-/-- Select the premise-bearing rules for a singleton with type parameters,
-extra arguments or patterns on the heads of a list. -/
+/-- Use the active checker for unsigned, polymorphic and curried
+singletons, and for matches that need a head matrix or start with cons. -/
 def curried (s : Scope) (b : Binding) : Bool :=
   (b.head matches .function _ (_ :: _ :: _)) ||
-    (s.pending.lookup (name b)).any (fun sig => !sig.params.isEmpty) ||
+    !(s.pending.lookup (name b)).any (fun sig => sig.params.isEmpty) ||
     match b.body.val with
-    | .cases (some _) (_ :: (⟨_, .cons h _⟩, _) :: rest) =>
-      !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+    | .cases (some _) ((p, _) :: (q, _) :: rest) =>
+      match Spine.rowPattern p.val, Spine.rowPattern q.val with
+      | .cons .., _ => true
+      | _, .cons h _ => !rest.isEmpty || Lem.Pattern.Linker.needsPattern s.visible h
+      | _, _ => false
     | _ => false
 
 def installRecursive (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Included r)

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Defs
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Join
 
 /-! # Generated function signatures
 
@@ -58,17 +58,26 @@ def pack (xs : Args T σ δ i) (w : Witness T δ B i) : mode.Payload T δ B :=
 
 variable (M : Model F) (eqs : EqualArgs T σ δ)
 
+/-- Preserve the original search and ordering exactly on covered modes. -/
+def search (B : Block F σ) (d : Nat) (ys : mode.Tuple T δ true) :=
+  if mode.Covered B then run M eqs B d i (mode.inputs ys)
+  else Schedule.run M eqs B d i (mode.inputs ys)
+
+noncomputable def forest (B : Block F σ) (d : Nat) (ys : mode.Tuple T δ true) :=
+  if mode.Covered B then derivations M B d i (mode.inputs ys)
+  else Schedule.derivations M B d i (mode.inputs ys)
+
 /-- Projection of an ordered forest, retaining duplicate outputs. -/
 noncomputable def rowsAt (B : Block F σ) (d : Nat) (ys : mode.Tuple T δ true) :
     List (mode.Payload T δ B) :=
-  (derivations M B d i (mode.inputs ys)).map fun w => mode.pack (conclusion M w) w
+  (mode.forest M B d ys).map fun w => mode.pack (conclusion M w) w
 
 def outputs (ws : List (Witness T δ B i)) : List (mode.Payload T δ B) :=
   ws.filterMap fun w => (check M eqs w).map (fun xs => mode.pack xs w)
 
 def answers (B : Block F σ) (fuel : Nat) (xs : mode.Tuple T δ true) :
     Except Failure (List (mode.Payload T δ B)) := do
-  let ws ← run M eqs B fuel i (mode.inputs xs)
+  let ws ← mode.search M eqs B fuel xs
   return mode.outputs M eqs ws
 
 /-- Optional choice takes the first successful result. A pure function is

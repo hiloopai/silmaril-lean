@@ -304,13 +304,16 @@ determined only by an ambiguous result carrier also lacks sufficient
 evidence. The rules do not establish source typing for arbitrary Core
 computations.
 
-`Numeric.Adapter.Constrained.insert` receives only the specialized
-Core types. It rejects ambiguous constrained parameters both in source
-family calls and in `Standard.Linked.specializeQualified`. The stable
+At a [numeric family call](lem-numeric.md#tuple-grouping-in-numeric-calls),
+`Numeric.Adapter.Constrained.choose` can recover the original tuple
+keys from the operands and select the corresponding dictionaries.
+`Standard.Linked.specializeQualified` supplies only Core types to
+`insert`, which rejects ambiguous constrained parameters. The stable
 branch of `prepare` applies the same test to a size-independent goal
 inside a numeric body. Its varying branch admits only a sized nominal
 head with a prerequisite-free default. `Classes.Adapter.Specialization`
-checks these boundaries and an ordinary binary pair. The low-level
+checks these boundaries and evaluates calls on a pair, a nested pair
+and a flat triple. The low-level
 Core resolver still operates on binary products when used directly.
 
 `Grouping.Table` indexes each flat tuple instance by its arity,
@@ -416,6 +419,50 @@ fragment the guarantee is checking and evaluation at the proposed
 scheme. Recursive constrained declarations, mixed inactive-field
 references and constraints on symbolic lengths remain outside these rules.
 The adapter inserts dictionaries eagerly, as described below.
+
+### Polymorphic claims
+
+The pinned [claim checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2613-L2631)
+requires a Boolean body and checks assertions for free variables. A lemma
+can quantify a type which occurs only in a comparison, as in
+[`concat [] = []`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372).
+The common checker keeps those claims as open obligations.
+
+`Rules.claimScheme` receives the component history and frame at the
+claim site. The Classes adapter uses the canonical method slot or
+qualified value. In the presence of a specification it checks the
+entire qualification, including class identities and parameter positions.
+Empty dictionaries can have the same Core type. `Frozen` and
+`claimScheme_admissible` require the installed signature and an ordered
+table of actual factory symbols in that frame. Failure to load the
+table or resolve any premise refuses the proposal.
+
+Only leaves of the selected trees become private binders. In
+[`relToSet_inv`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L49),
+equality on a set of pairs selects `SetType` for each component.
+[`lookup_empty`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L132)
+needs `MapKeyType` on the key and `Eq` on the optional value's payload.
+
+- `ClaimLeaves.unique` fixes the ordered prefix given the table, scheme
+  and substitution. `ClaimLeaves.realized` builds a selected typed
+  dictionary at every position in any collision-free input context
+  containing these slots.
+- `Comparison` records the resolved Boolean matrix and a typing with
+  all parameters visible in the universal domains or the common
+  operand type. `comparison_operands` recovers both operand typings.
+  The composed policy rechecks the source before any term is installed.
+- `checked_inputs` guarantees each private binder occurs free in the
+  checked term. A method can still ignore a dictionary it receives.
+  `Obligation` retains the original scope under subsequent installations.
+
+The additional comparison rule covers ordinary type parameters in
+homogeneous overloaded comparisons, optionally under an unrestricted
+leading universal. It declines uncertain product grouping, hidden
+arguments and exhausted instance search. Generalization by this rule
+is unavailable to assertions. Solving a claim's constraints gives
+neither its truth nor a class law. Run the signed, inferred, override,
+shadowing and malformed-prefix regressions with
+`lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.ClaimTests`.
 
 ### Classes without methods on the target
 
