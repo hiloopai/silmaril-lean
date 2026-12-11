@@ -18,7 +18,7 @@ import tempfile
 from check import HERE, REV, URL, checkout, run
 from coverage import (
     MANUAL_SHA, OPEN_LEMMAS, TARGETS, check_jobs, check_structural, compiled_libraries,
-    driver_environment, inputs, reference,
+    driver_environment, inputs, reference, scalar_bindings,
 )
 
 POLICIES = {"standard": "standard", "mathematical": "logical"}
@@ -30,12 +30,12 @@ def selection(src, work, jobs):
     sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
     pairs = [(p, t) for p in sources for t in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
-        results = pool.map(lambda x: reference(src, *x)[0], pairs)
+        results = pool.map(lambda x: reference(src, *x), pairs)
         refs = dict(zip(pairs, results, strict=True))
     # Positive means checked for at least one selection. Report emitter
     # failures and disagreements between selections independently.
-    omitted = {p: {t: refs[p, t]["phase"] for t in TARGETS} for p, x in sources.items()
-               if x["group"] == "tests" and all(refs[p, t]["phase"] != "checked" for t in TARGETS)}
+    omitted = {p: {t: refs[p, t][0]["phase"] for t in TARGETS} for p, x in sources.items()
+               if x["group"] == "tests" and all(refs[p, t][0]["phase"] != "checked" for t in TARGETS)}
     return {p: x for p, x in sources.items() if p not in omitted}, refs, omitted
 
 
@@ -215,6 +215,26 @@ def check_list_claims(result, label):
         raise SystemExit(f"changed List obligations in {label}")
 
 
+def check_primitives(path, data, printed, catalog):
+    """Match the original signatures, then distinguish value sites from printer obligations."""
+    bindings = scalar_bindings(path, data, printed, catalog)
+    if len(bindings) != (34 if path == "library/num.lem" else 3):
+        raise SystemExit(f"incomplete scalar catalogue for {path}")
+    data["scalarBindings"] = bindings
+    for mode in POLICIES:
+        result = data[mode]
+        if result["phase"] != "ok":
+            continue
+        sites = [s for s in result["installations"] if s["file"] == path]
+        scope = [Path(path).stem.capitalize()]
+        for name, signature in bindings.items():
+            values = [(s["line"], s["scope"], s["foreign"]) for s in sites for k in s["values"] if k == name]
+            printers = [(s["scope"], s["foreign"], s["values"]) for s in sites
+                        if s["line"] == signature["representation"]]
+            if values != [(signature["val"], scope, False)] or printers != [(scope, True, [])]:
+                raise SystemExit(f"missing or conflated scalar declaration and printer for {path} {name} ({mode})")
+
+
 def check_success(row, t, mode, by_path):
     path = row["path"]
     result = row[t][mode]
@@ -306,7 +326,7 @@ def checkpoint(work, remote, jobs, baseline):
     output = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
                  *compiled_libraries(), "--run", HERE / "Coverage.lean", "--checkpoint",
                  src, *roots, env=driver_environment(work))
-    owners, *rows = map(json.loads, output.splitlines())
+    (owners, catalog), *rows = map(json.loads, output.splitlines())
     if sorted(owners) != sorted(Path(p).stem.capitalize() for p in roots if roots[p]["group"] == "library"):
         raise SystemExit("the protected module names differ from the pinned library")
     if [r["path"] for r in rows] != list(roots):
@@ -316,7 +336,9 @@ def checkpoint(work, remote, jobs, baseline):
         path = row["path"]
         row.update(roots[path], sha256=sha256((src / path).read_bytes()).hexdigest(), ast=ast[path])
         for t in TARGETS:
-            row[t]["upstream"] = refs[path, t]
+            row[t]["upstream"], printed = refs[path, t]
+            if path in ("library/num.lem", "library/string.lem"):
+                check_primitives(path, row[t], printed, catalog)
     summary, blockers = summarize(rows, baseline)
     if rev != run("git", "rev-parse", "HEAD", text=True).strip():
         raise SystemExit("Silmaril changed during the replay")

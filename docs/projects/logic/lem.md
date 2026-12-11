@@ -228,6 +228,12 @@ substitute dependencies.
   roots selecting only module actions and other active roots.
   `with-root-jobs` counts only links with a job from the root itself.
   Metadata counts as a job.
+- For Num and String, `scalarBindings` records each primitive's
+  signature and both source locations after comparison with the
+  pinned compiler. A successful root must publish the value exactly
+  once at its specification. The selected printer site must be
+  foreign and publish no value. On a blocked root only the
+  signature and lexical sites have been compared.
 - Both profiles use `Standard.linkSources`. The mathematical one adds
   [unique description and collections](lem-standard.md#select-mathematical-interpretations)
   to classical predicates and exact reals. The driver's
