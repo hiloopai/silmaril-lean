@@ -164,7 +164,7 @@ In the second case the checker reads the ordered constraints in the
 specification's own class environment. The qualified type must agree
 between selections and lower to the actual scheme both at the body
 and in each final world. The two body scopes must agree on resolution
-and on the ordered visible instance table. The original RHS supplies
+and on the ordered preceding instance table. The original RHS supplies
 a mixed class declaration premise in each private world, using just
 the declared dictionary locals and the preceding policy and hooks.
 This supports the phantom parameter of `size` and overloaded zero.
@@ -647,14 +647,16 @@ in Left and Right return true and false respectively.
 | Order after Base | Client imports | Linked answer | Replayed answer and both emitted answers |
 | --- | --- | --- | --- |
 | Left, Client, Right | Left | true | false |
-| Left, Right, Client | Left | true | false |
+| Left, Right, Client | Left | false | false |
 | Right, Left, Client | Left | true | true |
 | Left, Right, Client | Left and Right | false | false |
 
 [`Examples.hiddenInstance`][example] proves the first row's joint link,
 both observations, both replay values and the failed comparison in the
 kernel. The [differential runner][replay] separately inspects the emitted
-HOL4 and Isabelle definitions in all four cases.
+HOL4 and Isabelle definitions with `-no_dep_reorder` in all four cases.
+Both Standard selections check the same file order. Unimported
+instances already registered at the call participate in its translation.
 
 Call [`d.checkFinal name`][final-check] after joint linking to test a
 particular public spelling. It resolves the primary and invokes the

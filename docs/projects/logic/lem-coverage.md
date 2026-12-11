@@ -152,9 +152,11 @@ it. `pickReady` exposes the earlier first-ready policy.
 
 Matching the schedule leaves a separate backend difference. In the
 example, let the client import only `Left`, with `Right` still in the
-batch. Standard [filters factories by visibility][factory] and gets
-`true`. The pinned compiler [transforms using the final environment][final]
-and can emit `false` even when `Right` comes *after* the client.
+batch. Standard uses [all preceding factories][factory]. If `Right`
+comes between `Left` and the client, the call returns `false`. If
+`Right` comes after the client, the installed answer is `true`.
+The pinned compiler [transforms using the final environment][final]
+and emits `false` in both orders.
 
 An [unimported prefix][isolate] leaves the client's initial scope and
 executable layout unchanged. With common prepared carriers, policy and
@@ -486,7 +488,7 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [iso-standard]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Standard.lean
 [iso-test]: ../../../Silmaril/Logic/Lem/Scheduling/Isolation/Tests.lean
 [priority]: ../../../Silmaril/Logic/Lem/Scheduling/Priority/Defs.lean
-[factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/Declaration.lean
+[factory]: ../../../Silmaril/Logic/Lem/Classes/Adapter/History/Thms.lean
 [final]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L467-L476
 [schedule]: ../../../Silmaril/Logic/Lem/Scheduling/Thms.lean
 [schedule-std]: ../../../Silmaril/Logic/Lem/Scheduling/Standard.lean
