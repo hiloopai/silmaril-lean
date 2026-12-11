@@ -24,6 +24,10 @@ theorem Supplement.PreservesHeaders.allocations {base : Rules} (back : Preserves
     PreservesAllocations base r :=
   fun w s d pub v h => back w s d pub v (Supplement.Proofs.alloc_header h)
 
+theorem Supplement.PreservesHeaders.description {base : Rules} (back : PreservesHeaders base r) :
+    Standard.Denotation.Whole.PreservesDescription base r :=
+  fun w s _ _ _ v _ => back w s _ _ v rfl
+
 theorem Supplement.unfoldr (r : Rules) :
     PreservesAllocations r ((Library.Lists.Unfoldr.rules r.target).union r rfl) :=
   Supplement.Proofs.unfoldr r
@@ -70,7 +74,7 @@ def withAllocations (B : Bundle (some r) p.types) (back : PreservesAllocations p
   ((ofInstall types).union (ofInstall numeric)).union B
 
 def withHeaders (B : Bundle (some r) p.types) (back : PreservesHeaders p.rules r) : Bundle (some r) p.types :=
-  B.withAllocations p back.allocations
+  (B.withAllocations p back.allocations).withDescription p back.description
 
 def headers (inc : Component p.rules r p.types) (back : PreservesHeaders p.rules r)
     (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Bundle (some r) p.types :=

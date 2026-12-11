@@ -342,7 +342,7 @@ R.readBuild? b rfl rfl
 ```
 
 The component checks pending and inactive headers, catalogue and list
-specifications, classes, instances, qualified and Boolean definitions,
+specifications, scalar wrappers, classes, instances, qualified and Boolean definitions,
 pattern projections, library directives and templates, including plain
 bindings of ASCII aliases. Class operands use the supplied hooks in
 their preceding worlds. Even when the larger policy reuses all the
@@ -364,8 +364,15 @@ the same link. The backward law leaves the ordered function `arb`
 unconstrained. Checking a recursive operand still requires the
 [recursive installer](../../../Silmaril/Logic/Lem/Recursion/Unfold/Written/Read.lean).
 
+For unique description use `B.withDescription p desc` with
+[`desc : Standard.Denotation.Whole.PreservesDescription p.rules r`][whole-input].
+This law delegates the selected publication of `Function_extra.THE`
+to Standard. Its reader fixes the fresh primitive with `freshReference`.
+The [test][whole-standard-tests] reads the same two jobs with only
+allocation inversion and then with this extra check.
+
 `PreservesHeaders` also covers all specifications and plain bindings.
-`B.withHeaders p back` uses its allocation consequence.
+`B.withHeaders p back` uses both `back.allocations` and `back.description`.
 [`Bundle.nominal p want`, `Bundle.mapped p level` and
 `Bundle.mappedNominal p level want`][whole-supplement] add direct or
 mapped relations and, where selected, original nominal recursive bodies.

@@ -1,6 +1,6 @@
 module
 
-import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Thms
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Library.Structural.Combinators
@@ -166,11 +166,28 @@ private theorem originalDescription (isa : Bool) :
 
 theorem described (isa : Bool) : (readLinked? (description isa)).isSome := by cases isa <;> lem_rfl
 
+private def part (isa : Bool) :=
+  Bundle.mappedComponent (description isa).prepared.rules (fun _ => 0) (description isa).prepared.types
+
+private def extended (isa : Bool) :=
+  descFiles.link _ _ ((description isa).prepared.adapter _ (part isa)) (by cases isa <;> lem_rfl)
+
+/-- Compare the same two installations. Allocation inversion alone leaves THE open. -/
+private def report (isa addDescription : Bool) :=
+  let p := (description isa).prepared
+  let back := Supplement.mapped (r := p.rules) (fun _ => 0)
+  let B := (Bundle.component p (part isa)).withAllocations p back.allocations
+  let B := if addDescription then B.withDescription p back.description else B
+  ((B.readerWith p (part isa)).report (extended isa).development rfl rfl).map JobResult.accepted
+
+theorem descriptionCheck (isa : Bool) : report isa false = [true, false] ∧ report isa true = [true, true] := by
+  cases isa <;> constructor <;> lem_rfl
+
 end
 
 run_elab do
   for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
-      ``aliased, ``originalDescription, ``described, ``boolean, ``booleanInputs, ``Certificate.justified,
+      ``aliased, ``originalDescription, ``described, ``descriptionCheck, ``boolean, ``booleanInputs, ``Certificate.justified,
       ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

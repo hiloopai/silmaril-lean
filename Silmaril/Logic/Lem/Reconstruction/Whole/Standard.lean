@@ -44,6 +44,13 @@ def specifications {I} (ref : Standard.Denotation.Whole.ReferenceAt I Library.St
     Prepared p :=
   (ofInstall (Standard.Denotation.Whole.specificationReader p ref)).restrict (· matches .spec ..)
 
+/-- Add only the description check. An extension may authorize other
+specifications without consulting Standard. -/
+def withDescription {r} (B : Bundle (some r) p.types)
+    (back : Standard.Denotation.Whole.PreservesDescription p.rules r) : Bundle (some r) p.types :=
+  B.union (ofInstall (Standard.Denotation.Whole.descriptionReaderWith p back
+    (Standard.Denotation.Whole.fresh_at _)))
+
 def pending {r} (inc : Component (Classes.Adapter.rules t) r p.types) : Bundle (some r) p.types :=
   (ofInstall (Classes.Reconstruction.Whole.Specification.install inc)).restrict (· matches .spec ..)
 
@@ -138,7 +145,8 @@ def component {r} (inc : Component p.rules r p.types) (fuel := 256)
   let R := Guarded.expressionsWith p inc fuel hooks
   let pattern := ofInstall (Pattern.Source.Whole.reader p inc hooks R fuel)
   let templates := directives (directiveConfig p inc hooks) R
-  let specs := signatures p inc
+  let wrappers := ofInstall (Standard.Denotation.Whole.wrapperReaderWith p inc Development.freshReference)
+  let specs := (signatures p inc).union (wrappers.restrict (· matches .spec ..))
   let values := (booleans.union (qualifiedWith p inc fuel hooks)).union pattern
   let decls := specs.union (classesWith p inc (hooks := hooks))
   (decls.union values).union ((librarySites p inc).union templates)
