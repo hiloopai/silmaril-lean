@@ -1050,14 +1050,14 @@ p.rules r`, the following also checks type groups and numeric families.
 Use the hooks of the original link.
 
 ```lean
-open Reconstruction.Whole Standard.Denotation.Whole in
-let back : PreservesDescription p.rules r := fun w s _ _ _ v _ => all w s _ _ v rfl
-let B := Bundle.ofInstall (specificationReaderWith p inc back (fresh_at _))
-(B.withHeaders p all).readerWith p inc 256 hooks
+open Reconstruction.Whole in
+let B := Bundle.headers p inc all 256 hooks
+B.readerWith p inc 256 hooks
 ```
 
-Where the larger policy can shadow other headers, use
-`PreservesDescription.collections` and `PreservesDescription.unfoldr`
+With the weaker allocation and description premises, use
+[`Library.Whole.bundleWith`][library-bundle]. For the description
+premise, use `PreservesDescription.collections` and `PreservesDescription.unfoldr`
 for the respective rule unions. Compose them with `.trans`. These
 proofs leave the meanings of the extra operations to their own contracts.
 `Bundle.headers` includes the component’s pending class signatures
@@ -1121,8 +1121,8 @@ The names are `naturalOfString`, `integerDiv_t`, `integerRem_t` and
 `B.union (Bundle.ofInstall Standard.Denotation.Whole.NumExtra.reader)`.
 The target comes from the active rules. A later competing declaration
 or printer prevents acceptance. `Header.recorded` recovers the
-numerical catalogue rule. `Header.registered` places the original
-signature in the final registry. Given separation, which a successful
+numerical catalogue rule. For a scheduled job, `Header.registered` places
+its signature in the final registry. Given separation, which a successful
 source link checks, `Header.absent` excludes both callable values
 and numeric families throughout the link. Every incoming interpretation
 is preserved. No foreign equation is required for these unavailable
@@ -1157,6 +1157,7 @@ These callbacks leave other supply laws to their subject contracts.
 
 [class-inputs]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean
 [class-declarations]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
+[library-bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
 [num-extra-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Thms.lean
 [num-extra-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/NumExtra/Tests.lean
 [num-extra-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L16-L78
