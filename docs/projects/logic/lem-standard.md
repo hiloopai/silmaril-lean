@@ -465,8 +465,10 @@ closures, checks retained certificates, the final exports and the inferred
 dictionaries. For `consistent_hb`, `Eq` and `SetType` concern the
 relation's element type. For `compose`, the imported pair instance
 requires `SetType` on each output endpoint after `Eq` on the shared
-middle type. The native run compares this order with Lem's
-`-print_env` signatures. The replay requires the strict
+middle type. Each saved body must have the public scheme with those
+leading arguments. The native run checks Lem's `-print_env`
+signatures and the actual dictionary order in the OCaml output.
+The replay requires the strict
 coverage error, continues the prefix with a Boolean caller and rejects
 changed directives and imported bodies. It checks the mathematical
 interpretation without executing noncomputable predicates.

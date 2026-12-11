@@ -5,6 +5,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,19 +19,28 @@ CALLER = "3e4e193af18627adaab6fac46cd315e251cb8112c4e9d3674185220a32995643"
 
 
 def check_signatures(src, out):
-    """The compiler's 'a is the third domain in consistent_hb and the middle of compose."""
-    text = run(src / "lem", "-wl", "ign", "-outdir", out, "-print_env", "cmm.lem",
-               cwd=src / "examples/cpp", env=dict(os.environ, LEMLIB=str(src / "library")), text=True)
+    """Check both the types and the actual leading arguments of the emitted functions."""
+    cmd = [src / "lem", "-wl", "ign", "-outdir", out, "-auxiliary_level", "none"]
+    cpp = src / "examples/cpp"
+    env = dict(os.environ, LEMLIB=str(src / "library"))
+    text = run(*cmd, "-print_env", "cmm.lem", cwd=cpp, env=env, text=True)
     printed = " ".join(text.split())
-    for name, signature in (
-        ("consistent_hb", "(Basic_classes.Eq 'a) (Basic_classes.SetType 'a) => "
-                          "('c * 'b * (list (string * (set ('a * 'a))))) -> bool"),
-        ("compose", "(Basic_classes.Eq 'a) (Basic_classes.SetType 'b) (Basic_classes.SetType 'c) => "
-                    "(set ('b * 'a)) -> (set ('a * 'c)) -> set ('b * 'c)"),
+    run(*cmd, "-ocaml", "cmm.lem", cwd=cpp, env=env)
+    emitted = (out / "cmm.ml").read_text(encoding="utf-8")
+    for name, needs, body in (
+        ("consistent_hb", [("Eq", "a"), ("SetType", "a")],
+         "('c * 'b * (list (string * (set ('a * 'a))))) -> bool"),
+        ("compose", [("Eq", "a"), ("SetType", "b"), ("SetType", "c")],
+         "(set ('b * 'a)) -> (set ('a * 'c)) -> set ('b * 'c)"),
     ):
-        if printed.count(f"val {name} : forall 'a 'b 'c. {signature}") != 1:
+        context = " ".join(f"(Basic_classes.{cls} '{var})" for cls, var in needs)
+        if printed.count(f"val {name} : forall 'a 'b 'c. {context} => {body}") != 1:
             raise ValueError(f"unexpected compiler signature of Cmm.{name}")
-    print("Pinned compiler confirmed both inferred schemes and the order of their class requirements.")
+        args = re.findall(rf"^let {name}\s+((?:dict_\w+\s+)*)", emitted, re.MULTILINE)
+        expected = [f"dict_Basic_classes_{cls}_{var}" for cls, var in needs]
+        if len(args) != 1 or args[0].split() != expected:
+            raise ValueError(f"unexpected emitted dictionary arguments of Cmm.{name}")
+    print("Pinned compiler confirmed both inferred schemes and the emitted dictionary order.")
 
 
 def native(src, out, hol):
