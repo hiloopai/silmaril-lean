@@ -102,8 +102,81 @@ theorem uniqueLeaves {rs : List (Entry F)} {q : Qualified} {σ : Fin q.plain.ari
   obtain ⟨fs, hf, rfl⟩ := hy
   rw [show es = fs from funext fun i => (he i).2.unique (hf i).2]
 
-open Elaboration (pairLetType pairLetHint pairLetInputs inputProposals Inspects)
+open Elaboration (setHint inputProposals)
 variable {d : Nat}
+
+private theorem set_inj {a b : Ty n} (e : Sugar.Sets.ty a = Sugar.Sets.ty b) : a = b :=
+  congrFun (eq_of_heq (Ty.named.inj e).2.2) 0
+
+theorem setHint_iff (Γ : Ctx n d) (xs : List (Inference.Expr claimSymbols d))
+    (a : Ty n) (extra : List (String × Ty n)) :
+    (∃ u, Inference.forget u = setHint xs ∧ HasType claimSymbols Γ u (Sugar.Sets.ty a) ∧
+      inputProposals u = some extra) ↔
+    ∃ ts : List (Linked claimSymbols n d × List (String × Ty n)),
+      ts.map (fun p => Inference.forget p.1) = xs ∧
+      (∀ p ∈ ts, HasType claimSymbols Γ p.1 a ∧ inputProposals p.1 = some p.2) ∧
+      ts.flatMap Prod.snd = extra := by
+  induction xs generalizing extra with
+  | nil =>
+    constructor
+    · rintro ⟨u, h, ht, hp⟩
+      clear ht
+      cases u <;> simp only [Inference.forget, setHint, reduceCtorEq] at h
+      rename_i r
+      obtain ⟨s, c, σ⟩ := r
+      cases h
+      simp [inputProposals] at hp
+      exact ⟨[], rfl, by simp, hp.symm⟩
+    · rintro ⟨ts, he, _, rfl⟩
+      cases ts <;> simp at he
+      let r : Ref claimSymbols n := ⟨⟨1, Sugar.Sets.ty (.param 0)⟩, ([], none), fun _ => a⟩
+      exact ⟨.global r, rfl, .global r, rfl⟩
+  | cons x xs ih =>
+    constructor
+    · rintro ⟨u, h, ht, hp⟩
+      cases u <;> simp only [Inference.forget, setHint, reduceCtorEq] at h
+      rename_i f rest
+      obtain ⟨hf, hr⟩ := Inference.Expr.app.inj h
+      clear h
+      cases f <;> simp only [Inference.forget, reduceCtorEq] at hf
+      rename_i op item
+      obtain ⟨ho, hi⟩ := Inference.Expr.app.inj hf
+      clear hf
+      cases op <;> simp only [Inference.forget, reduceCtorEq] at ho
+      rename_i r
+      obtain ⟨s, c, σ⟩ := r
+      cases ho
+      cases ht with
+      | app first tail =>
+        cases first with
+        | app head arg =>
+          obtain ⟨e, t⟩ := Ty.arr.inj (head.unique (.global _))
+          obtain ⟨v, ret⟩ := Ty.arr.inj t
+          have hσ : a = σ 0 := set_inj ret
+          rw [e] at arg
+          rw [v] at tail
+          change HasType _ _ _ (σ 0) at arg
+          change HasType _ _ _ (Sugar.Sets.ty (σ 0)) at tail
+          rw [← hσ] at arg tail
+          cases ha : inputProposals item <;> cases hb : inputProposals rest <;>
+            simp [inputProposals, ha, hb] at hp
+          obtain ⟨ts, hs, hall, hflat⟩ := (ih _).mp ⟨rest, hr, tail, hb⟩
+          exact ⟨(item, _) :: ts, by simp [hi, hs],
+            List.forall_mem_cons.mpr ⟨⟨arg, ha⟩, hall⟩, by simpa [hflat] using hp⟩
+    · rintro ⟨ts, hs, hall, rfl⟩
+      cases ts with
+      | nil => cases hs
+      | cons p ts =>
+        obtain ⟨he, hes⟩ := List.cons.inj hs
+        obtain ⟨⟨hu, hp⟩, hts⟩ := List.forall_mem_cons.mp hall
+        obtain ⟨rest, hr, ht, hb⟩ := (ih _).mpr ⟨ts, hes, hts, rfl⟩
+        let set := Sugar.Sets.ty (.param (0 : Fin 1))
+        let r : Ref claimSymbols n := ⟨⟨1, .arr (.param 0) (.arr set set)⟩, ([], none), fun _ => a⟩
+        refine ⟨.app (.app (.global r) p.1) rest, ?_, .app (.app (.global r) hu) ht, ?_⟩
+        · simp only [Inference.forget, setHint, r, set, he, hr]
+        · simp [inputProposals, r, hp, hb]
+
+open Elaboration (pairLetType pairLetHint pairLetInputs inputProposals Inspects)
 
 theorem pairLetHint_iff (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
     (body : Inference.Expr claimSymbols (d + 2)) (c : Ty n) (xs : List (String × Ty n)) :
