@@ -54,7 +54,7 @@ theorem lowers (u : Certificate i path sig) :
     Lowers b.world u.ns sig.params [] Fin.elim0 u.rhs.val sig.result (u.value.saved u.available).erase :=
   u.result.lowers (licensed i u.ns)
 
-private theorem constructorsAt (w : World) (h : w.types = D) (hr : w.rules = some r) :
+theorem constructorsAt (w : World) (h : w.types = D) (hr : w.rules = some r) :
     letI := D
     (w.runtimeAt h).reduct w.data = Data.model ∧ (w.runtimeAt h).reduct w.lists = Lists.model := by
   cases h
