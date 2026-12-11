@@ -35,6 +35,15 @@ theorem rejects (cs : List Hol.Certified) :
   obtain ⟨m,h⟩ := Hol.joint cs (raw .negative) (raw .reduced)
   exact ⟨m,h,fun yes => Bool.noConfusion (Option.some.inj (no.symm.trans ((negative.iff (h.1.aligned _)).mp yes)))⟩
 
+/-- An accepted batch containing this false row must identify a false
+claim in its original source world. -/
+example {ss ps} {d : Standard.Linked .hol ss} {b}
+    (ok : check d b ps) (hit : wrong ∈ ps) :
+    ∃ k ∈ Batch.keys d Batch.numerical, ∃ q : Shallow.NamedClaim d.development k,
+      original q.claim = false := by
+  obtain ⟨k,hk,q,_,v⟩ := check_named ok hit
+  exact ⟨k,hk,q,Option.some.inj (v.symm.trans no)⟩
+
 example : (Hol.resolve? ⟨.projection,rawFields .negative⟩ .bool).isNone := by lem_rfl
 
 example : (Hol.resolve? {wrong with fields := wrong.fields.set 18 "other"} .bool).isNone := by lem_rfl
@@ -56,6 +65,7 @@ example : ¬ ∃ f : Int → Int, Operation.integerRoot.Law false f ∧ Operatio
 run_elab do
   for n in [``Row.exact, ``Row.value_eq, ``Compared.origin, ``common_inverse, ``hol_fraction_all, ``realPower_eq,
       ``rationalPower_eq, ``realFraction_eq, ``integerRoot_eq, ``Source.Shape.recover,
+      ``check_ordered, ``check_named, ``check_projection,
       ``Hol.shared_sources, ``Slots.shared_sources, ``Hol.Raw.instantiated,
       ``rationalFraction_eq, ``Slots.slot_iff, ``Slots.source_iff, ``Slots.consistent, ``Slots.ofEquations,
       ``Slots.complete, ``Hol.Resolved.source_iff, ``Hol.aligned_iff, ``Hol.Raw.iff, ``Hol.complete, ``rejects] do

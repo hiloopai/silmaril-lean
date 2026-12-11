@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Compare the original OCaml Light domain relations and their generated constructors."""
+"""Compare OCaml Light relation requests, witness constructors and independent reduction groups."""
 import argparse
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -13,12 +14,69 @@ from checkpoint import compiled_standard
 from coverage import driver_environment, reference
 
 
-def replay(work, remote):
+def inventory(report, printed):
+    """Names, requests and *direct* child fields only. This does not check hidden recursive calls."""
+    heads = {}
+    rules = []
+    groups = set()
+    for line in report.splitlines():
+        kind, *rest = line.split()
+        if kind == "member":
+            site, name, wit, chk, mode = rest
+            if name in heads or mode != "0" or (wit == "-") != (chk == "-"):
+                raise ValueError(f"unexpected relation requests at {site}")
+            heads[name] = (wit, chk)
+            groups.add(int(site))
+        elif kind == "rule":
+            rules.append(rest)
+        else:
+            raise ValueError(f"unknown row {kind}")
+    ws = {w for w, _ in heads.values() if w != "-"}
+    if (len(groups), len(heads), len(ws), len(rules)) != (46, 53, 38, 310):
+        raise ValueError("incomplete request inventory")
+    mod = printed.split("module Caml_typedef = struct\n", 1)[1]
+    if set(re.findall(r"^  type (\w*witness)\b", mod, re.M)) != ws:
+        raise ValueError("different witness types")
+    rows = re.findall(r"^  val (\w+) : ([^\n]*(?:\n {4,}[^\n]*)*)", mod[mod.index("  val JdomEB :"):], re.M)
+    vals = {name: " ".join(ty.split()).split(" -> ") for name, ty in rows}
+    if len(rows) != len(vals) or len(vals) != len(heads) + len(ws) + 173:
+        raise ValueError("unexpected generated symbols")
+    for name, (wit, chk) in heads.items():
+        if vals.pop(name)[-1] != "bool":
+            raise ValueError(f"wrong result on {name}")
+        if chk != "-":
+            arg, result = vals.pop(chk)
+            if arg != "Caml_typedef." + wit or not result.startswith("Maybe.maybe "):
+                raise ValueError(f"wrong checker on {name}")
+    for name, head, size, *deps in rules:
+        if heads[head][0] == "-":
+            continue
+        fields = vals.pop(name + "_witness")
+        tail = ["Caml_typedef." + heads[j][0] for j in [*deps, head]]
+        if fields[int(size):] != tail:
+            raise ValueError(f"different direct children of {name}")
+    if vals:
+        raise ValueError("unaccounted generated keys")
+
+
+def replay(work, remote, count):
     src = fetch(work, remote)
     root = "examples/ocaml_light/caml_typedef.lem"
     lines = (src / root).read_bytes().splitlines(keepends=True)
     focus = work / "caml_typedef.lem"
-    focus.write_bytes(b"".join(lines[:304] + lines[1475:1550]))
+    pre = lines[:304]
+    kind = lines[1251:1257]
+    shifts = lines[1275:1321]
+    end, constructors = {2: (1550, 11), 4: (1605, 17), 5: (1617, 18)}[count]
+    before = pre + (kind if count >= 5 else []) + (shifts if count >= 4 else [])
+    focus.write_bytes(b"".join(before + lines[1475:end]))
+    selected = ["JdomE"] + (["Jlookup_EB", "Jidx_bound"] if count >= 4 else [])
+    if count >= 5:
+        selected.append("JTtps_kind")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Chain.Tests",
+        "+Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal")
+    lean = ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
+    report = run(*lean, "--run", HERE / "indreln/Requests.lean", src / root, text=True)
     env = dict(os.environ, LEMLIB=str(src / "library"))
     run("make", "bin/lem", cwd=src)
     lem = src / "bin/lem"
@@ -35,12 +93,19 @@ def replay(work, remote):
                 raise ValueError("different import closures")
             names = modules
             printed = run(lem, flag, "-print_env", "-wl", "ign", "-outdir", work, path, cwd=work, env=env, text=True)
-            rows = re.findall(r"^  val (JdomE\w+_witness : [^\n]*(?:\n {4,}[^\n]*)*)", printed, re.M)
+            if path == src / root:
+                inventory(report, printed)
+            rows = re.findall(r"^  val (\w+_witness : [^\n]*(?:\n {4,}[^\n]*)*)", printed, re.M)
+            rows = [row for row in rows if row.startswith(tuple(selected))]
             tables.append(sorted(flag + " " + " ".join(r.split()) for r in rows))
-        if len(set(tables[0])) != 11 or tables[0] != tables[1]:
+        if len(set(tables[0])) != constructors or tables[0] != tables[1]:
             raise ValueError("different or incomplete constructor tables")
         expected.extend(tables[0])
 
+    print("Matched 53 predicates, all 38 witness/checker requests and the direct child fields "
+          "of 173 constructors. No modes were requested.", flush=True)
+    # The pin emits repeated OCaml shiftt bindings. Run the independent groups without shift or lookup.
+    focus.write_bytes(b"".join(pre + kind + lines[1475:1550] + lines[1582:1617]))
     run("make", "-C", "library", "ocaml-libs", cwd=src, env=env)
     run("make", "-C", "ocaml-lib", "extract_zarith", cwd=src)
     lib = src / "ocaml-lib/_build_zarith"
@@ -49,20 +114,36 @@ def replay(work, remote):
     run("ocamlfind", "ocamlopt", "-package", "zarith", "-linkpkg", "-I", lib, "-I", lib / "num_impl_zarith",
         lib / "extract.cmxa", "caml_typedef.ml", "domain.ml", "-o", "domain", cwd=work)
     run(work / "domain", cwd=work)
-    print("Pinned OCaml accepted the nested binding and rejected both mismatched children.", flush=True)
+    print("Pinned OCaml passed all ten domain, index and kind observations.", flush=True)
+
+    # A failed compiler invocation alone is not evidence of either specific defect.
+    focus.write_bytes(b"".join(pre + lines[1926:1978]))
+    for path, diagnostic in [(src / root, r"shiftt.*bound several times"),
+                             (focus, r"Unbound value.*jTidxsub")]:
+        run(lem, "-ocaml", "-wl", "ign", "-outdir", work, path, cwd=work, env=env)
+        result = subprocess.run(["ocamlfind", "ocamlopt", "-package", "zarith", "-I", lib,
+                                 "-I", lib / "num_impl_zarith", "-c", "caml_typedef.ml"],
+                                cwd=work, capture_output=True, text=True)
+        if result.returncode == 0 or not re.search(diagnostic, result.stderr):
+            raise ValueError(f"unexpected compilation result for {path.name}")
+    print("Confirmed repeated shiftt and unbound jTidxsub in the two OCaml emissions.", flush=True)
 
     inputs = [src / root, *(src / "library" / (m.lower() + ".lem") for m in names if m != "Caml_typedef")]
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Indreln.Source.Chain.Tests")
     env = driver_environment(work)
-    out = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", *compiled_standard(work),
-              "--run", HERE / "indreln/Chain.lean", *inputs, text=True, env=env)
+    out = run(*lean, *compiled_standard(work),
+              "--run", HERE / "indreln/Chain.lean", str(count), *inputs, text=True, env=env)
     if sorted(out.splitlines()) != sorted(expected):
         raise ValueError("installed constructors differ from the pinned environments")
-    print("Both selections linked the focused groups with all 17 imports and matched all 11 constructor schemes.")
+    print(f"Both selections linked {count} groups with all 17 imports and matched {constructors} constructor schemes.")
+    if count >= 4:
+        print("Both selections linked 15 original reduction and store rules in four groups.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remote", default=URL, help="repository containing the Lem pin")
+    parser.add_argument("--groups", type=int, choices=[2, 4, 5], default=2,
+                        help="end the witness interval at domain, index or kind")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        replay(Path(tmp), parser.parse_args().remote)
+        replay(Path(tmp), args.remote, args.groups)

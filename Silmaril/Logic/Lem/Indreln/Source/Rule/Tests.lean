@@ -130,4 +130,34 @@ private def rejects (target : Surface.Target) (src expected : String) : Bool :=
   rejects target "indreln [P : bool -> bool; f : input -> list] c : forall x. x = true ==> P x"
     "reserved rule expression"
 
+-- The checker has no search request. Its ordinary guard must use the
+-- actual instance, which accepts false and rejects true on the left.
+private def client := lem_files% ["check.lem" => "
+class (Eq 'a) val (=) : 'a -> 'a -> bool end
+instance (Eq bool) let (=) x y = if x then false else y end
+indreln [P : bool -> bool witness type W; check pc;]
+  proof : forall x. x = true ==> P x
+let answers = [pc (proof_witness true); pc (proof_witness false)]
+"]
+
+private def results (t : Surface.Target) : Check (List (Option Bool)) :=
+  (Standard.linkFiles t client.val).bind fun ⟨p, d⟩ => do
+    let some R := p.results? | reject default "missing result carriers"
+    let sig : Core.Scheme := ⟨0, .list (Adapter.maybeTy .bool)⟩
+    let some ⟨s, v⟩ := d.world.lookup ["Check", "answers"] | reject default "missing checker client"
+    if h : s = sig then
+      let vs := d.world.runtimeAt d.files.extension.types_eq sig (h ▸ v) Fin.elim0
+      return List.map (R.maybeAt Fin.elim0 .bool).symm vs
+    else reject default "wrong answer scheme"
+
+private theorem checked (t : Surface.Target) (h : t = .hol ∨ t = .isabelle) :
+    (Standard.linkFiles t client.val).toOption.isSome = true := by
+  rcases h with rfl | rfl <;> lem_rfl
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (results t).toOption == some [none, some false] &&
+  ["(forall z. P z)", "((fun z -> P z) x)"].all fun bad =>
+    rejects t ("indreln [P : bool -> bool witness type W; check pc;] c : forall x. " ++
+      bad ++ " ==> P x") "forbidden relation"
+
 end Silmaril.Logic.Lem.Indreln.Source.GuardTests

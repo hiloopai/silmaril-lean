@@ -33,15 +33,23 @@ def ids := Lem.Datatype.Indexed.Ground.Client.Names.plan same exports.layout Tab
 abbrev Rule := Lem.Datatype.Indexed.Ground.Client.Binding sw tw ids
 
 open ToIsabelle.Variant.Ground.Example in
-/-- Reuse the field coordinates for this plan. Look up the original
-sized introduction and regular published constructor in the HOL links. -/
+/-- The constructor and its guarded payload use the same field map. -/
+theorem fieldAt {i : plan.header.Index} (c : Programs.grp.Tag i)
+    (a : T) (ok : Programs.arg c = a.types (object ToIsabelle.Variant.Ground.Example.same Programs.S Programs.R))
+    (j : Programs.grp.Slot i c) :
+    a.types (object Vine.same Indexed.Vine.exports.layout Table.exported.layout) =
+      field Vine.same Indexed.Vine.exports.layout Table.exported.layout i c j := by
+  have e : j = Programs.slot c := Fin.ext (Nat.lt_one_iff.mp (lt_of_lt_of_eq j.isLt (Programs.unary i c)))
+  rw [e]; lem_show a.types (object ToIsabelle.Variant.Ground.Example.same Programs.S Programs.R) = Programs.arg c
+  exact ok.symm
+
+open ToIsabelle.Variant.Ground.Example in
+/-- Look up the original sized introduction and regular published
+constructor in the HOL links. -/
 def constructor {i : plan.header.Index} (c : Programs.grp.Tag i) {x} (pub : Programs.named c x)
     (a : T) (ok : Programs.arg c = a.types (object ToIsabelle.Variant.Ground.Example.same Programs.S Programs.R)) : Rule :=
   Lem.Standard.Variant.Indexed.Ground.binding checked i c pub Indexed.Vine.original specialized Indexed.Vine.exports
-    Table.exported Vine.same (fun _ => a) (fun j => by
-      have e : j = Programs.slot c := Fin.ext (Nat.lt_one_iff.mp (lt_of_lt_of_eq j.isLt (Programs.unary i c)))
-      rw [e]; lem_show a.types (object ToIsabelle.Variant.Ground.Example.same Programs.S Programs.R) = Programs.arg c
-      exact ok.symm) .adapter
+    Table.exported Vine.same (fun _ => a) (fieldAt c a ok) .adapter
 
 open Lem.ToIsabelle.Variant.Ground.Example in
 /-- No client is assumed to be an imported primitive of the source

@@ -19,8 +19,8 @@ variable {w : World} {ns : Namespace} {blocked : List Key} {names ps ls : List S
 theorem Ordinary.excludes (ok : Ordinary names e) {z} (ref : Refers z e) : z ∉ names :=
   Proofs.excludes ref ok
 
-theorem ExpressionLinks.lowers {plain} {t : Term w.frag Γ a}
-    (h : ExpressionLinks w ns blocked names ps ls plain Γ e t) : Lowers w ns ps ls Γ e a t.erase :=
+theorem ExpressionLinks.lowers {noModes} {t : Term w.frag Γ a}
+    (h : ExpressionLinks w ns blocked names ps ls noModes Γ e t) : Lowers w ns ps ls Γ e a t.erase :=
   h.2.1
 
 theorem ExpressionLinks.generated {t : Term w.frag Γ a}

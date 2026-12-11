@@ -1,4 +1,4 @@
-"""Certify the two rational projections on a dependency slice of the pinned sources."""
+"""Certify the two rational projections on ordered links and a checked source slice."""
 
 # Inclusive lines, in source order. Keep the original declarations, class
 # instances, bodies and claims. The complete link runs separately.
@@ -17,7 +17,7 @@ import all Silmaril.Logic.Lem.Directives.Linker.Output.Defs
 import all Init.Data.String.Modify"""
 
 
-def proof(lib, target, numerical):
+def proof(lib, target):
     """Use the same closed fields as the full native certificate."""
     files = []
     for name, spans in SPANS.items():
@@ -60,7 +60,7 @@ def paired29 : Paired d .reduced fields_claim_rational_test29 :=
 theorem named : q28.Holds ∧ q29.Holds := ⟨paired28.source.holds,paired29.source.holds⟩
 
 {agreement}
-{joint(target, numerical)}
+{slice_joint(target)}
 end
 end Projection"""
 
@@ -82,41 +82,78 @@ def paired(target, n, claim):
 """
 
 
-def joint(target, numerical):
-    """Recover the projection functions in the model for the complete batch."""
+def joint_statement(target, claims):
+    """Shared conclusion for the complete link and the literal slice."""
     if target == "hol":
-        return """open Joint.Hol
-
-theorem joint :
-    ∃ m, Joint.Hol.Satisfied numerical raw_negative raw_reduced m ∧
+        left, right = claims
+        return f"""∃ m, Joint.Hol.Satisfied numerical raw_negative raw_reduced m ∧
       (fun r => (ratN.pull m r,Int.ofNat (ratD.pull m r))) = Joint.Coordinates.installed paired28.source.L ∧
       (fun r => (ratN.pull m r,Int.ofNat (ratD.pull m r))) = Joint.Coordinates.installed paired29.source.L ∧
       raw_negative.term.lower.closed ((Joint.Hol.kernel m).restrict Joint.Hol.signature)
-        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original q28.claim ∧
+        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original {left}.claim ∧
       raw_reduced.term.lower.closed ((Joint.Hol.kernel m).restrict Joint.Hol.signature)
-        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original q29.claim := by
-  obtain ⟨m,h⟩ := numerical_joint
+        (ratN.pull m) (fun r => Int.ofNat (ratD.pull m r)) = Joint.original {right}.claim"""
+    return """let rows := numerical.map Subtype.val
+    let N := Joint.Slots.witness rows
+    ∃ E, Joint.Slots.Satisfied rows N ∧
+      (∀ r ∈ (Joint.Slots.used rows).instances, Joint.Equations true r (Joint.Slots.pull N E r)) ∧
+      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired28.source.L ∧
+      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired29.source.L"""
+
+
+def installations(target, numerical):
+    """Retrieve both named installations from the single full-batch comparison."""
+    hits = []
+    if target == "hol":
+        prover, rows = "hol", "numerical.map Joint.Hol.Certified.row"
+        attributes = "open Joint.Hol\nattribute [local irreducible] raw_negative raw_reduced numerical"
+        body = """  obtain ⟨m,h⟩ := numerical_joint
   exact ⟨m,h,
     projections_source paired28 row_rational_test28.read (h.1.aligned _) ratN ratD,
     projections_source paired29 row_rational_test29.read (h.1.aligned _) ratN ratD,
     raw_negative.projected paired28 row_rational_test28.read (h.1.aligned _) (h.1.aligned _) ratN ratD,
     raw_reduced.projected paired29 row_rational_test29.read (h.1.aligned _) (h.1.aligned _) ratN ratD⟩"""
-    hits = []
+    else:
+        prover, rows = "isabelle", "numerical.map Subtype.val"
+        attributes = "attribute [local irreducible] numerical"
+        body = """  obtain ⟨E,h⟩ := Joint.Slots.consistent (numerical.map Subtype.val)
+  exact ⟨E,Joint.Slots.witness_satisfied numerical,h,
+    Joint.Slots.quotient_source paired28 Projection.hit28 _ E h,
+    Joint.Slots.quotient_source paired29 Projection.hit29 _ E h⟩"""
     for n in [28, 29]:
         row = f"row_rational_test{n}"
-        hits.append(f"""theorem hit{n} : {row}.val ∈ numerical.map Subtype.val :=
+        field = "row" if target == "hol" else "val"
+        hits.append(f"""theorem Projection.hit{n} : {row}.{field} ∈ {rows} :=
   List.mem_map_of_mem (List.mem_of_getElem? (show numerical[{numerical.index(row)}]? = some {row} from rfl))""")
-    return "\n\n".join(hits) + """
+    named = joint_statement(target, ("paired28.named", "paired29.named"))
+    return "\n\n".join(hits) + f"""
 
-attribute [local irreducible] d q28 q29 paired28 paired29 numerical
+section
+{attributes}
+variable {{ss}} {{d : Standard.Linked .{prover} ss}}
+
+theorem numerical_projections
+    (paired28 : Paired d .negative fields_claim_rational_test28)
+    (paired29 : Paired d .reduced fields_claim_rational_test29) :
+    {named} := by
+{body}
+
+theorem numerical_installations {{b}} (ok : Joint.check d b ({rows})) :
+    (Batch.keys d Batch.numerical).length = 369 ∧ Joint.Verified d ({rows}) ∧
+    ∃ (paired28 : Paired d .negative fields_claim_rational_test28)
+      (paired29 : Paired d .reduced fields_claim_rational_test29),
+    {named} := by
+  obtain ⟨p⟩ := Joint.check_projection (c := .negative) ok Projection.hit28 rfl
+  obtain ⟨q⟩ := Joint.check_projection (c := .reduced) ok Projection.hit29 rfl
+  refine ⟨?_,(numerical_sources ok).1,p,q,numerical_projections p q⟩
+  rw [(Joint.check_ordered ok).2.length_eq,List.length_map,numerical_count]
+end"""
+
+
+def slice_joint(target):
+    names = "open Joint.Hol\n" if target == "hol" else ""
+    return f"""{names}attribute [local irreducible] numerical
 
 theorem joint :
-    let rows := numerical.map Subtype.val
-    let N := Joint.Slots.witness rows
-    ∃ E, Joint.Slots.Satisfied rows N ∧
-      (∀ r ∈ (Joint.Slots.used rows).instances, Joint.Equations true r (Joint.Slots.pull N E r)) ∧
-      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired28.source.L ∧
-      Joint.Slots.pull N E Joint.Coordinates.pair = Joint.Coordinates.installed paired29.source.L := by
-  obtain ⟨E,h⟩ := Joint.Slots.consistent (numerical.map Subtype.val)
-  exact ⟨E,Joint.Slots.witness_satisfied numerical,h,
-    Joint.Slots.quotient_source paired28 hit28 _ E h, Joint.Slots.quotient_source paired29 hit29 _ E h⟩"""
+    {joint_statement(target, ("q28", "q29"))} :=
+  numerical_projections paired28 paired29"""

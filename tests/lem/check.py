@@ -147,6 +147,7 @@ def compare_lexer(work, exe):
 def check(work, remote):
     import grammar
     import certificates
+    import mly
 
     src = checkout(work, remote)
     paths = run("git", "ls-files", "*.lem", cwd=src).decode().splitlines()
@@ -155,7 +156,11 @@ def check(work, remote):
     snippets = type_errors(src, work)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Surface.Parser.Precedence.Thms",
-        "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests", "+Silmaril.Logic.Lem.Shallow.Replay")
+        "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Tests",
+        "+Silmaril.Logic.Lem.Surface.Parser.Certificate.Mly.Tests", "+Silmaril.Logic.Lem.Shallow.Replay")
+    mly.verify(run, work, src)
+    run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", HERE / "Conflict.lean")
+    print("Rule 286: certified derivation and ordinary rejection on the same source")
     expected = grammar.probes(run, work, src)
     inputs = [src / p for p in paths] + snippets + list(expected)
     rows = run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",

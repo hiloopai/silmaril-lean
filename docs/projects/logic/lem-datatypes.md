@@ -676,6 +676,72 @@ The recognizer requires the expanded nominal set head, a product and
 the exact recursive instance at the checked sizes. It makes no claim
 about finite sets or other recursive shapes.
 
+## Recursive functions over a linked datatype
+
+The [OCaml Light replay](../../../tests/lem/recursion/Collect.lean)
+uses three opt-in components in `Recursion.Nominal`. After
+`Standard.prepare`, pass the combined hooks to the usual file linker.
+
+```lean
+let hooks := (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks
+let dev ← linkFilesWith _ _ hooks fs
+```
+
+Import [Mutual.Linked](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Linked.lean)
+for simultaneous recursion over a ground regular group. Each sort has
+one function. An annotated function matches its last argument and
+lists every constructor in declaration order. Unsigned equations may
+put that constructor before other binders and may reorder the arms.
+They must cover every constructor exactly once and return the
+corresponding sort. The unsigned recursive schemes are monomorphic proposals.
+Installation checks every body in the preceding world.
+
+Direct calls can change parameters. A callback over a list of children
+must forward the parameters unchanged. The adapter checks the
+meaning of the imported `List.map`. It supports both plain children
+and labeled pairs, including reconstruction with the original label.
+
+A non-recursive wrapper such as
+[`shiftTsig`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1334)
+can map an earlier traversal over labeled children. `Split.labeled?`
+proposes a scheme with a polymorphic label from the actual symbol.
+`Split.labeledType_subst` gives its types at every label assignment.
+Only a type crosses the proposal boundary. The ordinary checker
+elaborates the original map and callback at that scheme, so the
+result still depends on the linked implementation of map.
+
+- `Mutual.site? dev key` finds a public name and its original job.
+  `Site.linked` recovers all the lowered bodies and equations in the
+  client runtime under `Owns`. The adapter and the components above
+  have ownership proofs. `Rows.annotated` recovers the matched family
+  and `Rows.unsigned` identifies the equation for an unsigned position.
+- `Exports.inductionOn` proves an invariant relating each input to
+  the public function on that input, for all extra parameters. The
+  constructor step may assume the invariant on the recursive children
+  of each field. It uses the checked residual in the declaring scope.
+- The [small OCaml Light example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Split/Example.lean)
+  recovers the original `definitions_snoc` equations with a reduced
+  payload type. Executable guards check the order in an importing module.
+- [`Code.local_on` and `Code.unique`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Thms.lean)
+  establish dependence only on strict children and uniqueness of the
+  simultaneous solution on the realized carriers.
+- [`Linked.public_row`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Mutual/Constructors.lean)
+  identifies the constructor in the final runtime given the original
+  type group, matching names, policy ownership and a unique schema.
+
+```sh
+python3 -B tests/lem/recursion/collect.py --mutual --full
+python3 -B tests/lem/recursion/collect.py --equations
+```
+
+Both commands check clients importing the complete pinned file in Lem.
+The first checks the unchanged prefix through line 1251, compares
+selected results with generated OCaml, then reports diagnostics for
+the full file. The second checks the original type definitions and
+lines 1273–1321 and 1334–1470. Both use the actual transitive library
+imports. Native termination and agreement with a prover's datatype
+implementation require separate evidence.
+
 ## Reproduce
 
 ```sh

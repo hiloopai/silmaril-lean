@@ -53,26 +53,6 @@ theorem skip_eq (r : rev d) : (skip d r).closed = List.dropWhile := by
       split <;> first | exact ih _ | rfl
   exact funext fun p => funext fun xs => hr p xs []
 
-theorem mapTail_eq (r : rev d) : (mapTail d r).closed =
-    (fun (ys : Bs) (p : Fn) (xs : Bs) => ys.reverse ++ xs.map p) := by
-  let f := fun b xs (g : Bs → Fn → Bs → Bs) ys (p : Fn) (_ : Bs) => g (p b :: ys) p xs
-  let z := fun (ys : Bs) (_ : Fn) (_ : Bs) => ys.reverse
-  have hr (ys : Bs) (p : Fn) (xs : Bs) : recOn f z xs ys p xs = ys.reverse ++ xs.map p := by
-    induction xs generalizing ys with
-    | nil => exact (List.append_nil _).symm
-    | cons b xs ih => rw [recur]; simp [f, ih]
-  exact funext fun ys => funext fun p => funext fun xs => hr ys p xs
-
-theorem mapped_eq (tr : tail d) : (mapped d tr).closed = List.map := by
-  let f := fun b xs (g : Fn → Bs → Nat → Bs) (p : Fn) (_ : Bs) (i : Nat) =>
-    p b :: (if decide (i < 5000) then g p xs (i + 1) else xs.map p)
-  let z := fun (_ : Fn) (_ : Bs) (_ : Nat) => ([] : Bs)
-  have hr (p : Fn) (xs : Bs) (i : Nat) : recOn f z xs p xs i = xs.map p := by
-    induction xs generalizing i with
-    | nil => rfl
-    | cons b xs ih => rw [recur]; simp only [f, ih, ite_self, List.map_cons]
-  exact funext fun p => funext fun xs => hr p xs 0
-
 theorem accumulator_eq : (accumulator d).closed = acc := by
   let A := Int → Bs → Int
   let f := fun (b : Bool) (xs : Bs) (g : A) =>

@@ -60,11 +60,11 @@ theorem portable {w v : Elaboration.World} {s : Elaboration.Scope} {bs : List Bi
 theorem curriedRealized {s t span ts bs p w after}
     (d : Spine.Declares t w s ⟨span, .value (.recursive ts bs)⟩ p after)
     (std : Standard w.frame) : Spine.RealizedAt w s bs after := by
-  obtain ⟨_, b, o, u, eq, _, _, cert, ok, ha⟩ := d
+  obtain ⟨_, _, b, o, u, eq, form, _, _, cert, ok, ha⟩ := d
   cases eq
   let _ := w.types
   have valid : o.arms.Valid (o.world u).runtime := (ok _ _ std.1 std.2 _).mpr rfl
-  exact ⟨b, o, u, rfl, ha, o.forms u, cert, ok, (o.valid_iff _).mp valid,
+  exact ⟨b, o, u, form, ha, o.forms u, cert, ok, (o.valid_iff _).mp valid,
     (o.arms.targets_iff w.lists (o.world u).runtime std.2).mpr valid⟩
 
 theorem orderedRealized {s t span ts bs p w after}

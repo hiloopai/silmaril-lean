@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Defs
+public import Silmaril.Logic.Lem.Library.Lists.Mapping.Thms
 
 /-! # Boolean specializations of the list functions used by Word -/
 
@@ -22,7 +23,6 @@ def reverse : T0 d (bits.arr bits) :=
 abbrev pred : Ty 0 := .arr .bool .bool
 abbrev lists := (bits (n := 0)).prod bits
 abbrev mapping := pred.arr (bits.arr bits)
-abbrev mapTR := bits.arr mapping
 abbrev rev := Known d (bits.arr bits) (@List.reverse Bool)
 
 def skip (r : rev d) : T0 d mapping :=
@@ -34,28 +34,24 @@ def skip (r : rev d) : T0 d mapping :=
     (lam pred (lam bits (lam bits (((use r).ap (var 0)).pair nil))))
     (var 0)).ap2 (var 1) (var 0)).ap nil).snd))
 
-def mapTail (r : rev d) : T0 d mapTR :=
-  lam bits (lam pred (lam bits (((spine d mapTR
-    (lam bits (lam pred (lam bits
-      (((var 3).snd.ap2 (cons ((var 1).ap (var 4)) (var 2)) (var 1)).ap (var 3).fst))))
-    (lam bits (lam pred (lam bits ((use r).ap (var 2)))))
-    (var 0)).ap2 (var 2) (var 1)).ap (var 0))))
-
-abbrev tail := Known d mapTR (fun (ys : Bs) (f : Bool → Bool) (xs : Bs) => ys.reverse ++ xs.map f)
-/-- The release switches to the tail-recursive helper at a depth of 5000. -/
-def mapped (tr : tail d) : T0 d mapping :=
-  let ty := pred.arr (bits.arr (.arr .nat bits))
-  lam pred (lam bits (((spine d ty
-    (lam pred (lam bits (lam .nat (cons ((var 2).ap (var 4))
-      (cond ((op (.comparison .nat .lt)).ap2 (var 0) (nat 5000))
-        (((var 3).snd.ap2 (var 2) (var 3).fst).ap ((op (.arithmetic .nat .add)).ap2 (var 0) (nat 1)))
-        (((use tr).ap2 nil (var 2)).ap (var 3).fst))))))
-    (lam pred (lam bits (lam .nat nil)))
-    (var 0)).ap2 (var 1) (var 0)).ap (nat 0)))
-
 abbrev Fn := Bool → Bool
 
 abbrev mapper := Known d mapping (@List.map Bool Bool)
+
+/-- Specialize the checked polymorphic export at Boolean input and output.
+The term still refers to the two-parameter symbol in the final world. -/
+def mapBool (g : Library.Lists.Mapping.MapLaw (world d)) : mapper d :=
+  let σ := fun _ : Fin 2 => Ty.bool (n := 0)
+  let u : T0 d mapping := inst d g.val.sym σ rfl (@List.map Bool Bool)
+    ((tr (carriers d) g.val.sym (env d σ)).symm.trans (heq_of_eq (g.property (env d σ))))
+  ⟨u.term, u.law _⟩
+
+theorem mapBool_ref (g : Library.Lists.Mapping.MapLaw (world d)) :
+    atBool d ["List", "map"] mapping = some (mapBool d g).val := by
+  unfold atBool
+  rw [g.val.found]
+  rfl
+
 variable (e : Exports (world d))
 structure Lists where
   length : (fns d e).length = List.length

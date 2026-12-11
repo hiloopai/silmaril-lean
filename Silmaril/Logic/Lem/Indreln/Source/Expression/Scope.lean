@@ -28,6 +28,8 @@ def ordinary (ban : List String) : Nat → (e : Surface.Expr) → Check (PLift (
     | .lit (.bool _) => .ok ⟨.bool⟩
     | .lit (.num ..) => .ok ⟨.num⟩
     | .lit (.str ..) => .ok ⟨.str⟩
+    | .lambda _ e => do return ⟨.lambda (← go e).down⟩
+    | .quant _ [.name _] e => do return ⟨.quant (← go e).down⟩
     | .paren e => do return ⟨.paren (← go e).down⟩
     | .block e => do return ⟨.block (← go e).down⟩
     | .app f x => do return ⟨.app (← go f).down (← go x).down⟩

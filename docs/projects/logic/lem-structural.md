@@ -478,6 +478,89 @@ and import `OrderingHOL4` or `OrderingIsabelle` to reuse
 `Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.OrderingClient.Native.joint`.
 The JSON report includes both sides of every exported equation.
 
+#### Polymorphic kernel equations
+
+To inspect the **stored** equations before ground specialization, run
+
+```sh
+python3 -B tests/lem/ordering.py --hol4 /path/to/HOL --isabelle \
+  --polymorphic --report ordering.json --out certificates
+```
+
+Either native flag also works alone. This option uses the same isolated
+theories and declaration slices as the ordering replay. It adds a
+`polymorphic` field to each selected native report. Import
+`OrderingPolymorphic` from one client directory to use the
+[checked statements](../../../tests/lem/library/structural/OrderingPolymorphic.lean)
+in `Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.OrderingClient.Schemas`.
+
+- [HOL4](../../../tests/lem/library/structural/OrderingSchemas.sml) exports
+  the entire conclusion of `either_setElemCompare_def`. Its four universal
+  binders enclose an equality with a pair case and nested sum cases. The
+  two method variables occur at depths 7 and 6 in the innermost branches.
+  Four separately proved constructor consequences follow the definition.
+- [Isabelle/HOL](../../../tests/lem/library/structural/OrderingSchemas.thy)
+  takes both sides of each installed `either_setElemCompare.simps` theorem,
+  abstracts its two method variables and two payloads, and proves the
+  universal closure. The wildcard payloads stay bound. Only type variables
+  of sort `HOL.type` are admitted.
+
+In both streams type parameters are numbered by first occurrence in each
+proposition. For the [printed scheme][either-order] the order is
+`'d, 'b, 'c, 'a`. Calling their carriers `A, B, C, D`, the methods have
+inputs `A, B` and `C, D`. The two sums are `A + C` and `B + D`.
+Uniform renaming preserves the statement. Exchanging arguments at a
+particular occurrence or identifying two parameters changes it.
+
+The [quantified reader](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Quantified/Read.lean)
+takes ordered global occurrences and binder types. It reconstructs
+applications and variable indices from the fields, compares the entire
+encoding, then runs the Core type checker. It uses the supplied nominal
+types and the supported native type tags. It does not infer arbitrary
+nominal families from strings.
+[`read_exact`](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Quantified/Thms.lean)
+proves exact field, reference and binder recovery. `read_reduct` transports
+the resulting slot model along a signature inclusion with equal type
+layouts, a matching slot prefix and agreement at these occurrences.
+`Law.transfer` compares the quantified term with equality under all
+assignments to its bound variables. It requires agreement only where
+operations occur, including equality and universal quantification.
+
+In the [Either fragment](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Polymorphic/Defs.lean)
+a qualified name and instantiated type determine the reference and all
+type arguments. [`assignment_iff` and `principal_iff`](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Polymorphic/Thms.lean)
+align only the observed non-comparator operations. HOL4 needs the pair
+and case operations and the two order tokens. Isabelle needs the sum
+injections and tokens. Both need the logical operations. The proof
+derives equality with the linked principal method for every assignment
+of four pointed carriers, without any law on the payload methods.
+
+One Core interpretation of each checked link satisfies both presentations
+simultaneously. The HOL4 and Isabelle/HOL satisfaction theorems use the
+indexed target translations, which can change the room or interpretation
+with the assignment. They do not construct one deep native kernel model
+for all polymorphic occurrences. `overlap` checks the qualified name,
+type and value at the three instances in the ground models above.
+The 56 signed observations still refer to those four ground batches.
+Native extraction and printer correctness remain outside Lean.
+
+Both provers emit six [controls](../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Sums/Polymorphic/Tests.lean)
+after the positive equations. Three true equations swap the methods,
+collapse four types to two, or reverse the payload binders. None decodes
+as the original Left/Left equation. Two more true equations have identical
+binder types and globals but choose different bound variables of the
+same type on **both** sides. The reader recovers the changed term.
+Moving only the right-hand occurrence falsifies the equation at Boolean
+payloads. Each kernel proves its negation and Lean refutes the decoded
+body in the linked interpretation. Foreign names, out-of-scope indices,
+ill-typed uses and trailing fields are separate Lean-side mutations.
+
+The [common-prefix replay](lem-shallow.md#optional-mathematical-tuple-and-function-benchmark)
+can reuse completed file links on a checked carrier plan. The eight
+intact mathematical imports still receive a separate executable comparison.
+The ordering value proofs use slices. The full Num and List layouts and
+the link of the intact client remain kernel proof obligations.
+
 [bool-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L280-L285
 [maybe-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L60-L65
 [either-order]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/either.lem#L59-L65

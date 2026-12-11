@@ -51,10 +51,10 @@ private theorem installed {s d p} (h : Elaboration.Installed b.world s d p) (onl
         · exact .inr (.inr ⟨cs, h, children⟩)
     simp only [Spine.Step] at h
     erw [eq] at h
-    obtain ⟨b, plan, u, rfl, sel, pub, pcs, cert, impl, out⟩ := h
+    obtain ⟨b, plan, u, form, sel, pub, pcs, cert, impl, out⟩ := h
     rw [pcs] at children
     let o : Spine.Origin w s b := ⟨plan, children _ (.head _), children _ (.tail _ (.head _))⟩
-    exact .inl (.inr (.inl ⟨ts, b, o, u, eq, sel, pub, cert, impl, out⟩))
+    exact .inl (.inr (.inl ⟨ts, _, b, o, u, eq, form, sel, pub, cert, impl, out⟩))
 
 theorem declaredAt {s span ts bs p}
     (only : Governed r (.value (.recursive ts bs)))
@@ -90,7 +90,7 @@ theorem requestedIn {path ts name auto}
   obtain ⟨w, v, f, _, _, (hg | hc | ho | hr | hn | hs | ha | it) | hd | hi⟩ := installed b hj only
   · obtain ⟨_, _, _, _, _, _, bad, _⟩ := hg
     cases bad
-  · obtain ⟨_, _, _, _, bad, _⟩ := hc
+  · obtain ⟨_, _, _, _, _, bad, _⟩ := hc
     cases bad
   · obtain ⟨_, ⟨_, _, _, _, bad, _⟩, _⟩ := ho
     cases bad

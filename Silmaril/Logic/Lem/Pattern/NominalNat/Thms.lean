@@ -10,6 +10,24 @@ namespace Silmaril.Logic.Lem.Pattern.NominalNat
 open Core Elaboration Library Datatype.Adapter
 open Scalar (natural)
 
+open Pattern.Linker in
+/-- In an unsigned unary match with an initial offset, a named binder
+receives the scrutinee's resolved annotation. Only the proposal defaults
+to builtin nat when this lookup fails. -/
+theorem ascribed_offset {ps : List String} {w : World} {obs : @Observations w.types}
+    (R : @Resolver w.types obs _ w.runtime ps.length) (ns : Namespace) (ls : List String)
+    (x useName y : Surface.Name) (k : Nat) (s t u v z : Surface.Span) (ty : Surface.Ty)
+    (rhs : Surface.Expr) (rows : Expression.Rows) (same : useName.val = x.val)
+    (free : ns.constructorAt [x.val] = none) :
+    letI := w.types
+    let arg : Surface.Expr := ⟨t, .typed ⟨u, .ident ⟨useName, []⟩⟩ ty⟩
+    matchDomains? R ns ls [⟨s, .app ⟨x, []⟩ []⟩]
+      ⟨v, .cases (some arg) ((⟨z, .add y k⟩, rhs) :: rows)⟩ =
+        some (Fin.cases ((R.annotation? ty).getD .nat) Fin.elim0) := by
+  dsimp only
+  simp [matchDomains?, matchBody?, rowDomain, domainWith?, matchDomains?.ascribed,
+    inputHints, matchDomains?.collect, constructorDomain?, components, free, same]
+
 variable {base : TypeModel} {f : Frame} {n : Nat}
   (s : Linker.ImportAt f (Scalar.model base)) (T : Coverage.Table f.types)
   (r : @Resolver f.types (observations s T) _ f.runtime n)

@@ -202,11 +202,18 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       here next x (some (.var acc.next))
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
     | ⟨span, .cons h t⟩ => here acc ⟨span, Elaboration.operatorApp h ⟨h.span, "::"⟩ t⟩ hint
-    | ⟨_, .cases (some scrutinee) rows⟩ =>
+    | ⟨_, .cases scrutinee rows⟩ =>
       if acc.records?.isNone then acc.skip else
       let a := Inference.Mono.var acc.next
-      let b := hint.getD (.var (acc.next + 1))
-      let start := here {acc with next := acc.next + 2} scrutinee (some a)
+      let b := Inference.Mono.var (acc.next + 1)
+      let start := {acc with next := acc.next + 2}
+      -- In a function expression the common scrutinee is the domain.
+      -- In a match the hint constrains only the codomain.
+      let (start, b) := match scrutinee with
+        | some e => (here start e (some a), hint.getD b)
+        | none =>
+          let eqs := hint.toList.map fun fn => (fn, Inference.Pattern.arrow a b)
+          ({start with equations := eqs ++ start.equations}, b)
       -- Only equations and fresh slots cross rows. Each pattern starts
       -- with the original locals and constrains the same scrutinee.
       rows.foldl (fun current (pat, rhs) =>
