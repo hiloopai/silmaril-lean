@@ -37,21 +37,30 @@ def form (S : Family) (ledger : Source.Env) (s : Scope) (d : Surface.TypeDef) :
   else reject d.name.span "inconsistent nested datatype layout or duplicate name"
 
 /-- Hooks for one family. No additional expression or recursion rules. -/
-def hooks {S : Family} {D : TypeModel} (h : S.Realizes D) (ledger : Source.Env) (t : Surface.Target) :
-    Hooks (some (rules S ledger t)) D where
+def hooksFor {S : Family} {D : TypeModel} (h : S.Realizes D) (ledger : Source.Env) (r : Rules)
+    (accept : Publication → Bool)
+    (permit : ∀ w s decl p v, accept p → Installed S ledger s decl p v → r.declaration w s decl p v) :
+    Hooks (some r) D where
   plan _ s decl := match decl.val with
     | .types [d] => some ((form S ledger s d).map fun b => publication b.val.val)
     | _ => none
   install w hr hd s decl p _ := match shape : decl.val with
     | .types [d] => some <| (form S ledger s d).bind fun b => do
+      let .isTrue yes := (inferInstance : Decidable (accept p = true))
+        | reject decl.span "different nested constructor names"
       if pub : p = publication b.val.val then
         if fresh : ∀ c, (w.lookup (b.val.val.key c)).isNone then
           let a : b.val.val.family.Realizes w.types := by rw [b.property.1, hd]; exact h
           let e := Extension.install w (primitives b.val.val w a fresh) (by simp [hr])
-          return ⟨_, e, _, hr, d, shape, b, pub, exposes w a fresh b.property.2.2⟩
+          return ⟨_, e, _, hr, permit _ _ _ _ _ yes
+            ⟨d, shape, b, pub, exposes w a fresh b.property.2.2⟩⟩
         else reject decl.span "existing nested constructor"
       else reject decl.span "incorrect nested datatype publication"
     | _ => none
+
+def hooks {S : Family} {D : TypeModel} (h : S.Realizes D) (ledger : Source.Env) (t : Surface.Target) :
+    Hooks (some (rules S ledger t)) D :=
+  hooksFor h ledger _ (fun _ => true) (fun _ _ _ _ _ _ ok => ok)
 
 /-- Recover the installed operations at an actual module-qualified occurrence. -/
 theorem declaredIn {S ledger t D inputs} (dev : DevelopmentWith (rules S ledger t) D inputs)
