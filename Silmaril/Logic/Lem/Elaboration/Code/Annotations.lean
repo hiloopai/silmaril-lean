@@ -121,10 +121,19 @@ def formals : Surface.ExprNode → List Surface.Pattern × Surface.ExprNode
     (ps ++ qs, body)
   | e => ([], e)
 
-/-- Only these two binding forms can request a proposal after ground
-monomorphic synthesis fails. -/
+/-- Parentheses and aliases do not hide an ascription on a whole formal. -/
+def ascribed : Surface.PatternNode → Bool
+  | .typed .. => true
+  | .paren ⟨_, p⟩ | .alias ⟨_, p⟩ _ => ascribed p
+  | _ => false
+
+/-- Ground annotations on formal patterns can leave other leaves
+polymorphic. Outside do and quantifier bodies, allow that fallback
+only when every written annotation belongs to a formal. -/
 def bindingHead (e : Surface.ExprNode) : Bool :=
-  (formals e).2 matches .doBlock .. | .quant ..
+  let (ps, body) := formals e
+  (body matches .doBlock .. | .quant ..) ||
+    (ps.any (fun p => !ascribed p.val) && !(Source.patterns ps).isEmpty && (Source.node body).isEmpty)
 
 /-- All written types must form in the original namespace with *both*
 parameter contexts empty. In particular, `TypeArgs.size` requires

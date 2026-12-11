@@ -9,6 +9,7 @@ public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Pattern.NominalNat.Thms
 public import Silmaril.Logic.Lem.Pattern.Optional.Thms
 public import Silmaril.Logic.Lem.Pattern.Resolver.Thms
+public import Silmaril.Logic.Lem.Pattern.StringLiteral.Thms
 public import Silmaril.Logic.Lem.Pattern.ToHOL.Thms
 public import Silmaril.Logic.Lem.Pattern.UnitLiteral.Thms
 
