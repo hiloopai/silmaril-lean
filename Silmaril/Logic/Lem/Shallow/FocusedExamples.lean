@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Shallow.Focused
 public import Silmaril.Logic.Lem.Shallow.Manual
+public import Silmaril.Logic.Lem.Shallow.Replay
 import all Silmaril.Logic.Lem.Shallow.Replay
 import all Silmaril.Logic.Lem.Shallow.Checkpoint
 import all Silmaril.Logic.Lem.Standard.Carriers

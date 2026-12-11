@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Shallow.Notation
+public import Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Shallow.Notation
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
 import all Silmaril.Logic.Lem.Surface.Parser.Basic
