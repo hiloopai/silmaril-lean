@@ -10,6 +10,8 @@ import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Collect.Adapter
 import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Adapter
 meta import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Adapter
+import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Defs
+meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Link.Defs
 import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Defs
 meta import Silmaril.Logic.Lem.Standard.Cmm.Parameters.Defs
 
@@ -84,9 +86,24 @@ private def recovered (paths : List String) (p : Standard.Prepared .hol) (root :
     data.mergeObj (.mkObj [("xorOnly", observe xor.hooks root ss)])
   else data
 
-open Recursion.Nominal in
+-- Use the same binder proposals as the interval replay, but preserve all
+-- original declaration boundaries in preparation and in linkSourcesWith.
+open Recursion.Nominal Indreln.Source in
+private def light {t} (p : Standard.Prepared t) (root : Surface.File) (ss : Sources)
+    (fields : List (String × Surface.Ty)) : Json :=
+  let base := Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))
+  let data := observe base.hooks root ss
+  if fields.isEmpty then data else
+  match p.predicates?, p.results? with
+  | some q, some r =>
+    let supply : Mapped.Supply p.types := ⟨q, p.layouts, p.witnessFields, p.witnesses, r⟩
+    let ext := Mapped.extend (Chain.layer root.decls) supply
+      (fun s _ => s.path == ["Caml_typedef"]) (fun rule => fields.lookup rule.name.val) base
+    data.mergeObj (.mkObj [("mappedWithoutBatch", observe ext.hooks root ss)])
+  | _, _ => Tests.Report.failure "prepare" ⟨default, "missing OCaml Light predicate model or result codec"⟩
+
 private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String × String))
-    (words : Bool) : Json :=
+    (words : Bool) (fields : List (String × Surface.Ty)) : Json :=
   match parseSources ss with
   | .error e => Tests.Report.failure "parse" e
   | .ok [] => Json.null
@@ -97,12 +114,14 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
     | .ok p =>
       match root.filename with
       | "examples/cpp/cmm.lem" =>
-        match t, p with
-        | .hol, p => observe (Standard.Cmm.Parameters.hol p).hooks root ss
-        | .isabelle, p => observe (Standard.Cmm.Parameters.isabelle p).hooks root ss
-        | _, _ => Json.null
-      | "examples/ocaml_light/caml_typedef.lem" =>
-        observe (Predicate.extend p rfl (Collect.extend p rfl (Mutual.adapter p))).hooks root ss
+        let (data, strict) := match t, p with
+          | .hol, p => (observe (Standard.Cmm.Parameters.hol p).hooks root ss,
+              observe (Standard.Cmm.adapter p).hooks root ss)
+          | .isabelle, p => (observe (Standard.Cmm.Parameters.isabelle p).hooks root ss,
+              observe (Standard.Cmm.isabelle p).hooks root ss)
+          | _, _ => (Json.null, Json.null)
+        data.mergeObj (.mkObj [("withoutParameters", strict)])
+      | "examples/ocaml_light/caml_typedef.lem" => light p root ss fields
       | _ =>
         let i := Tests.PPC.component paths p
         let partials := Tests.PPC.patterns paths p
@@ -143,11 +162,21 @@ private def adapted (t : Surface.Target) (ss : Sources) (printed : List (String 
   return check "val yes : bool val no : bool" && !check "val no : bool val yes : bool"
 
 -- Each request pairs a root-first path list with the printed interfaces in that closure.
+-- Standalone callers may omit the control using OCaml Light binder proposals.
 public def main (args : List String) : IO Unit := do
-  let [dir, manifest, mode] := args | throw (IO.userError "expected corpus directory, closure manifest and replay mode")
+  let dir :: manifest :: mode :: extra := args
+    | throw (IO.userError "expected corpus directory, closure manifest and replay mode")
   unless mode == "selected" || mode == "recover" do throw (IO.userError "unknown example policy")
   let text ← IO.FS.readFile manifest
   let paths : List (List String × List (String × String)) ← IO.ofExcept (Json.parse text >>= Lean.fromJson?)
+  let fields ← match extra with
+    | [] => pure []
+    | [hints] => do
+      let f ← IO.ofExcept (Surface.parseFileNamed hints (← IO.FS.readFile hints))
+      f.decls.mapM fun d => do
+        let .spec x none ty := d.val | throw (IO.userError "expected a binder proposal")
+        return (x.val, ty.body)
+    | _ => throw (IO.userError "expected one OCaml Light proposal file")
   let mut tasks := #[]
   for (files, spec) in paths do
     let some root := files.head? | throw (IO.userError "empty closure")
@@ -157,5 +186,5 @@ public def main (args : List String) : IO Unit := do
     let variants := if recover then targets ++ [("recovered", .hol, true)] else targets
     for (name, t, words) in variants do
       let printed := if t == .isabelle || words then spec else []
-      tasks := tasks.push (Task.spawn fun _ => (toJson (root, name, adapted t ss printed words)).compress)
+      tasks := tasks.push (Task.spawn fun _ => (toJson (root, name, adapted t ss printed words fields)).compress)
   for task in tasks do IO.println task.get
