@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Whole.Signed
+public import Silmaril.Logic.Lem.Reconstruction.Expression.Binding.Thms
 
 /-! # Binding the original parameters of a split nominal equation -/
 
@@ -12,23 +13,18 @@ variable {F : Fragment} {get : Lookup F} {ns : Namespace} {X : Forms []}
   {e : Surface.Expr} {ps : List Surface.Pattern} {ls : List String} {Γ : Ctx 0 ls.length} {a : Ty 0}
   {t : Tree get ns [] X ls Γ (curry ps e).val a} {I : TypeModel}
 
-/-- The locals and type immediately inside the introduced lambdas. -/
-structure Inner where
-  locals : List String
-  ctx : Ctx 0 locals.length
-  type : Ty 0
+/-- A focused path follows just the introduced ordinary binders. This
+lets the shared binding laws transfer lowering and evaluation premises. -/
+def focus {ps ls Γ a} {t : Tree get ns [] X ls Γ (curry ps e).val a} :
+    Boundary get ns X e ps t → Binding.Focus t e.val
+  | .done z => ⟨⟨_, _, _, z⟩, .here⟩
+  | .lam _ _ b => ⟨(focus b).body, .lam (focus b).under⟩
 
-def inner {ps ls Γ a} {t : Tree get ns [] X ls Γ (curry ps e).val a} : Boundary get ns X e ps t → Inner
-  | .done _ => ⟨ls, Γ, a⟩
-  | .lam _ _ b => inner b
+abbrev inner (b : Boundary get ns X e ps t) := (focus b).body
+abbrev bare (b : Boundary get ns X e ps t) := (inner b).tree
 
 def context (b : Boundary get ns X e ps t) : Reconstruction.Whole.Context :=
   ⟨[], (inner b).locals, (inner b).ctx, (inner b).type, X⟩
-
-def bare {ps ls Γ a} {t : Tree get ns [] X ls Γ (curry ps e).val a} : (b : Boundary get ns X e ps t) →
-    Tree get ns [] X (inner b).locals (inner b).ctx e.val (inner b).type
-  | .done z => z
-  | .lam _ _ b => bare b
 
 /-- Bind exactly the remaining parameters in written order. Works for
 any interpretation of the body in the extended scope. -/
