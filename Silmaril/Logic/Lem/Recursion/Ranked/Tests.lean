@@ -109,4 +109,15 @@ private def parity (t : Surface.Target) : Check Bool :=
   fails t num (halve.replace "n = 0" "acc") "guard depends on accumulator" &&
   fails t num (halve.replace "n / 2" "if acc then n else n / 2") "input depends on accumulator"
 
+/-- A name is no equality certificate. This instance stops at
+positive inputs too. Only the guard in the source has that behavior. -/
+private def early (t : Surface.Target) : Check Bool :=
+  let prelude := num.replace
+    "if natLessEqual x y then natLessEqual y x else false" "natLessEqual x 3"
+  (Lem.Standard.linkSources t (sources prelude halve)).bind fun d => do
+    let f : Nat → Bool → Bool ← read d "parity" (.arr .nat (.arr .bool .bool))
+    return !f 1 false && f 3 true && f 4 false && !f 8 false
+
+#guard [Surface.Target.hol, .isabelle].all fun t => (early t).toOption == some true
+
 end Silmaril.Logic.Lem.Recursion.Ranked.Tests
