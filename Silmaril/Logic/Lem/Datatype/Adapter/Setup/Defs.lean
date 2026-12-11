@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
+public import Silmaril.Logic.Lem.Datatype.Indexed.Schema
+public import Silmaril.Logic.Lem.Datatype.Indexed.Operators
 public import Silmaril.Logic.Lem.Elaboration.Defs
 
 /-! # Datatype carriers prepared before file linking -/
@@ -25,6 +27,8 @@ deriving instance DecidableEq for Layout
 deriving instance DecidableEq for Body
 deriving instance DecidableEq for Group
 deriving instance DecidableEq for Schema
+deriving instance DecidableEq for Indexed.Schema
+deriving instance DecidableEq for Interpretation
 
 def schema {path E ds} (b : Source.Batch path E ds) : Schema := ⟨_, b.group⟩
 
@@ -44,10 +48,25 @@ structure Prepared where
   families : List Family
   realizes : ∀ g ∈ families, g.schema.group.Realizes types
   covers : ∀ g ∈ families, g.schema.protectedHeads ⊆ ledger.heads
+  indexed : List Indexed.Family
+  realizesIndexed : ∀ g ∈ indexed, g.schema.labels.Realizes types
+  coversIndexed : ∀ g ∈ indexed, g.schema.protectedHeads ⊆ ledger.heads
 
 def Prepared.empty (I : TypeModel) (E : Source.Env := .initial)
     (builtins : List TypeCtor := scalarTypes) : Prepared :=
-  ⟨I, builtins, E, [], by simp, by simp⟩
+  ⟨I, builtins, E, [], by simp, by simp, [], by simp, by simp⟩
+
+/-- Clients can add new interpretations before startup, provided all
+previously protected interpretations stay the same. -/
+def Prepared.rebase (P : Prepared) (D : TypeModel) (same : Agrees P.ledger.heads D P.types) : Prepared :=
+  { P with
+    types := D
+    realizes := fun g mem =>
+      (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
+        (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩))))
+    realizesIndexed := fun g mem =>
+      (P.realizesIndexed g mem).congr (fun c hc => same c (P.coversIndexed g mem (List.mem_append_right _ hc)))
+        (fun i => same _ (P.coversIndexed g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
 
 /-- The realization witness is propositional. The whole schema determines
 which group the operator belongs to. -/
@@ -65,16 +84,40 @@ def Primitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s) :
   decidable_of_iff (x.1.val = y.1.val ∧ x.2.code = y.2.code)
     ⟨fun h => Primitive.ext (Subtype.ext h.1) h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
 
+abbrev IndexedPrimitive (D : TypeModel) (s : Scheme) :=
+  Σ g : {g : Indexed.Schema // g.labels.Realizes D}, g.val.labels.Sym s
+
+theorem IndexedPrimitive.ext {D : TypeModel} {s : Scheme} {x y : IndexedPrimitive D s}
+    (h : x.1 = y.1) (e : x.2.code = y.2.code) : x = y := by
+  rcases x with ⟨g, x⟩; rcases y with ⟨k, y⟩; cases h
+  cases eq_of_heq (x.code_inj y rfl e); rfl
+
+def IndexedPrimitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (IndexedPrimitive D s) := fun x y =>
+  decidable_of_iff (x.1.val = y.1.val ∧ x.2.code = y.2.code)
+    ⟨fun h => IndexedPrimitive.ext (Subtype.ext h.1) h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
+
+def primitiveDecEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s ⊕ IndexedPrimitive D s) :=
+  letI := Primitive.decEq (D := D) s
+  letI := IndexedPrimitive.decEq (D := D) s
+  inferInstance
+
 /-- Every operation lives in the common basis, including all size instances
 and the unnamed pattern destructors. Its use still requires lexical resolution. -/
 def basis (D : TypeModel) : Basis D where
-  frag := ⟨Primitive D⟩
-  symbolEq := .ofDecidable Primitive.decEq
-  reference s c := c.1.property.model s c.2
+  frag := ⟨fun s => Primitive D s ⊕ IndexedPrimitive D s⟩
+  symbolEq := .ofDecidable primitiveDecEq
+  reference s
+    | .inl c => c.1.property.model s c.2
+    | .inr c => c.1.property.model s c.2
 
 def inclusion {D : TypeModel} {H : Header} {G : Group H} (h : G.Realizes D) :
     Pattern.Includes (basis D).reference h.model :=
-  ⟨fun _ c => ⟨⟨⟨H, G⟩, h⟩, c⟩, rfl⟩
+  ⟨fun _ c => .inl ⟨⟨⟨H, G⟩, h⟩, c⟩, rfl⟩
+
+def indexedInclusion {D : TypeModel} {H : Header} {G : Group H} {heads : H.Index → TypeCtor}
+    {L : Indexed.Labels G heads} (h : L.Realizes D) :
+    Pattern.Includes (basis D).reference h.model :=
+  ⟨fun _ c => .inr ⟨⟨⟨H, G, heads, L⟩, h⟩, c⟩, rfl⟩
 
 def fieldNames (ds : List Surface.TypeDef) : List String :=
   ds.flatMap fun d => match d.body with | .record xs => Source.names xs | _ => []

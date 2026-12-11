@@ -70,13 +70,6 @@ instance (a b : Site) : Decidable (a.Separate b) := by
   unfold Site.Separate
   infer_instance
 
-def Site.Covered (s : Site) : Prop :=
-  s.kind ≠ .unsupported ∧ (s.kind = .ordinary → s.on .hol = true ∨ s.on .isabelle = true)
-
-instance (s : Site) : Decidable s.Covered := by
-  unfold Site.Covered
-  infer_instance
-
 /-- Optional §6.2.2 discipline for ordinary lets. The pinned checker
 permits a fresh target-specific name without a val. -/
 def Preceded (specs : List Key) : List Site → Prop
@@ -84,8 +77,18 @@ def Preceded (specs : List Key) : List Site → Prop
   | s :: ss => (s.kind = .ordinary → s.tagged → s.key ∈ specs) ∧
       Preceded (if s.kind = .spec then s.key :: specs else specs) ss
 
+/-- After a joint link, `compare_manual` reduces the stricter check
+to this one walk. There is no need to repeat either link or recheck. -/
+instance precededDecidable (specs : List Key) : (xs : List Site) → Decidable (Preceded specs xs)
+  | [] => isTrue trivial
+  | s :: ss =>
+    let next := if s.kind = .spec then s.key :: specs else specs
+    letI := precededDecidable next ss
+    (inferInstance : Decidable ((s.kind = .ordinary → s.tagged → s.key ∈ specs) ∧ Preceded next ss))
+termination_by structural xs => xs
+
 structure Audit (manual : Bool) (specs : List Key) (ss : List Site) : Prop where
-  covered : ∀ s ∈ ss, s.Covered
+  named : ∀ s ∈ ss, s.kind ≠ .unsupported
   separate : ss.Pairwise Site.Separate
   preceded : manual → Preceded specs ss
 
@@ -114,13 +117,12 @@ def audit (manual : Bool) (specs : List Key) : (ss : List Site) → Check (PLift
   | [] => .ok ⟨⟨by simp, .nil, fun _ => trivial⟩⟩
   | s :: ss => do
     let sep ← checkAll (checkSeparate s) ss
-    if h : s.Covered then
+    if h : s.kind ≠ .unsupported then
       if pre : manual → s.kind = .ordinary → s.tagged → s.key ∈ specs then
         let more ← audit manual (if s.kind = .spec then s.key :: specs else specs) ss
-        return ⟨⟨List.forall_mem_cons.mpr ⟨h, more.down.covered⟩, .cons sep.down more.down.separate,
+        return ⟨⟨List.forall_mem_cons.mpr ⟨h, more.down.named⟩, .cons sep.down more.down.separate,
           fun m => ⟨pre m, more.down.preceded m⟩⟩⟩
       else reject s.span s!"no preceding val for target-specific {repr s.key}"
-    else if s.kind = .unsupported then reject s.span "expected named top-level bindings"
-    else reject s.span s!"ordinary body of {repr s.key} selected by neither HOL4 nor Isabelle/HOL"
+    else reject s.span "expected named top-level bindings"
 
 end Silmaril.Logic.Lem.CrossTarget

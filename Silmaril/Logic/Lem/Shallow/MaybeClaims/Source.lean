@@ -140,7 +140,8 @@ def prepared := success (Standard.prepare t files.val (some Standard.fullPredica
 def family := (prepared t ht).val.groups.families[0]'(by rcases ht with rfl | rfl <;> decide +kernel)
 def prior := (family t ht).schema.header.old
 def checked : Source.Checked (prepared t ht).val.groups (Maybe.header (prior t ht)) (Maybe.group (prior t ht)) :=
-  ⟨family t ht, by rcases ht with rfl | rfl <;> lem_rfl, by rcases ht with rfl | rfl <;> lem_rfl,
+  ⟨family t ht, by rcases ht with rfl | rfl <;> lem_rfl,
+    by rcases ht with rfl | rfl <;> lem_rfl, by rcases ht with rfl | rfl <;> lem_rfl,
     Source.shape_injective (by rcases ht with rfl | rfl <;> lem_rfl)⟩
 
 end

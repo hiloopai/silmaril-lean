@@ -169,7 +169,12 @@ def synthNodeKeys (w : World) (ns : Namespace) (ps : List String)
       | none => reject span "unsupported local binding pattern"
       | some (x, rhs) => do
         if (ns.constructorAt [x.val]).isSome then reject x.span "unsupported constructor binding"
-        let ⟨a, u, hu⟩ ← go rhs none
+        let ⟨a, u, hu⟩ ← match go rhs none with
+          | .ok t => pure t
+          | .error err =>
+            match localHint w ns (fuel+1) ls Γ ⟨span, .letIn binding body⟩ hint with
+            | none => throw err
+            | some dom => go rhs (some dom)
         let key := (Shape.readNode w ns ps ls Γ δ fuel rhs.val a).map Subtype.val
         let ⟨b, v, hv⟩ ← recur (x.val :: ls) (Γ.push a) (δ.push a key) body hint group
         return ⟨b, u.letIn v, .letIn h hu hv⟩

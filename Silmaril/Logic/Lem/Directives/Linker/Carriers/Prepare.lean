@@ -26,7 +26,8 @@ def Prepared.bind (p : Prepared) (c : TypeCtor) (a : Ty c.arity)
   let sub : p.groups.ledger.heads ⊆ c :: p.groups.ledger.heads := fun _ h => List.mem_cons_of_mem _ h
   let groups : Datatype.Adapter.Prepared := {q with
     ledger := {q.ledger with heads := c :: q.ledger.heads}
-    covers := fun g mem _ h => sub (q.covers g mem h)}
+    covers := fun g mem _ h => sub (q.covers g mem h)
+    coversIndexed := fun g mem _ h => sub (q.coversIndexed g mem h)}
   ⟨groups, Binding.fresh a fresh safe :: p.bindings.map (·.extend sub keep)⟩
 
 /-- Only adjacent representations of the current opaque declaration.

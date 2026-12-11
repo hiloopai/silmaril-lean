@@ -125,4 +125,25 @@ theorem recover (h : Resolved w ns ls e u) {Γ : Ctx ps.length ls.length}
     rw [one σ]
     exact .ite (ih hc ec) (ik hl el) (im hr er)
 
+variable {w : World} {ns : Namespace} {ls : List String} {e : Surface.ExprNode}
+
+theorem registered {u : Inference.Expr w.signatures.frag ls.length} (h : Resolved w.signatures ns ls e u) :
+    Resolved w ns ls e u := by
+  induction h with
+  | var rest idx => exact .var rest idx
+  | global c shadow known active => exact .global (w := w) c shadow known active
+  | bool => exact .bool
+  | paren _ ih => exact .paren ih
+  | block _ ih => exact .block ih
+  | app _ _ ih jh => exact .app ih jh
+  | binop _ ih => exact .binop ih
+  | cons _ ih => exact .cons ih
+  | lam d p free _ ih => exact .lam d p free ih
+  | letIn x free _ _ ih jh => exact .letIn x free ih jh
+  | ite _ _ _ a b c => exact .ite a b c
+  | pair _ _ ih jh => exact .pair ih jh
+  | tuple _ _ ih jh => exact .tuple ih jh
+  | nil => exact .nil
+  | list _ _ ih jh => exact .list ih jh
+
 end Silmaril.Logic.Lem.Elaboration.Proofs

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Elaboration.Shape.Annotation
+public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Family
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
@@ -13,53 +13,137 @@ namespace Silmaril.Logic.Lem.Elaboration.Shape
 open Core (Ctx Ty)
 open Numeric.Adapter (vectorParts closedSize ClosedSize)
 open Numeric.Vector (vec)
-variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
 
-/-- A missing scheme key can be recovered only when the entire
-unspecialized scheme has unique grouping. -/
-def originalScheme (ns : Namespace) (k : Key) (s : Core.Scheme) : Option (Scheme s) :=
-  ns.schemeKey k s <|> recover s.body
+/-- A module's unary action type, read in that module's own scope. -/
+def unaryT : Surface.Ty :=
+  ⟨default, .app ⟨⟨default, "t"⟩, []⟩ [⟨default, .var "a"⟩]⟩
+
+/-- The payload must occur in the action type. All occurrences must
+agree before lowering, even under a transparent alias. -/
+def Payload {n} (ns : Namespace) (m : Surface.Path) (whole item : Ty n) : Prop :=
+  ∃ md t, ns.ContainsModule (components m) md ∧ TypeOf md ["a"] unaryT.val t ∧
+    argumentAt 0 t whole = some item ∧ t.subst (fun _ => item) = whole
+
+def payload {n} (ns : Namespace) (m : Surface.Path) (whole : Ty n) :
+    Option {k // Payload ns m whole k} := do
+  let ⟨md, hm⟩ ← ns.moduleAt (components m)
+  let ⟨t, ht⟩ ← typeKeys md ["a"] 2 unaryT
+  match atKey : argumentAt 0 t whole with
+  | none => none
+  | some k =>
+    if all : t.subst (fun _ => k) = whole then return ⟨k, md, t, hm, ht, atKey, all⟩ else none
+
+/-- A scope for reading grouping, independent of the term checker. -/
+structure DoScope (n : Nat) where
+  names : List String
+  ctx : Ctx n names.length
+  keys : Locals ctx
+
+def DoScope.push {n} (s : DoScope n) (x : String) (k : Ty n) (h : TupleShape.Valid k) : DoScope n :=
+  ⟨x :: s.names, s.ctx.push (TupleShape.lower k), s.keys.push _ (some ⟨k, h, rfl⟩)⟩
+
+/-- Omitting an unknown slot must not uncover an older key. -/
+def Fresh (ns : Namespace) (ls : List String) (x : String) : Prop :=
+  x ∉ ls ∧ (ns.values.lookup x).isNone ∧ (ns.modules.lookup x).isNone
+
+instance {ns ls x} : Decidable (Fresh ns ls x) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+
+open Pattern.Linker in
+/-- Each new key has a path through the original pattern, starting
+at the payload of the preceding action. -/
+inductive Projected (w : World) (ns : Namespace) (ps : List String) (p : Surface.Pattern) (item : Ty ps.length) :
+    List String → DoScope ps.length → DoScope ps.length → Prop where
+  | nil {s} : Projected w ns ps p item [] s s
+  | cons {x xs s v k} (h : TupleShape.Valid k) : Keys.Projects w ns ps p (some item) x k →
+      Projected w ns ps p item xs (s.push x k h) v → Projected w ns ps p item (x :: xs) s v
+  | fresh {x xs s v} : Fresh ns s.names x → Projected w ns ps p item xs s v →
+      Projected w ns ps p item (x :: xs) s v
+
+def project {w ns ps p item} (keys : Pattern.Linker.Keys.Hints w ns ps p (some item)) :
+    (xs : List String) → (s : DoScope ps.length) → Option {v // Projected w ns ps p item xs s v}
+  | [], s => some ⟨s, .nil⟩
+  | x :: xs, s =>
+    match keys x with
+    | none =>
+      if h : Fresh ns s.names x then (project keys xs s).map fun v => ⟨v.val, .fresh h v.property⟩ else none
+    | some k =>
+      if h : TupleShape.Valid k.val then
+        (project keys xs (s.push x k.val h)).map fun v => ⟨v.val, .cons h k.property v.property⟩
+      else none
 
 /-- This records grouping at an independently checked carrier.
 Local binders shadow canonical keys. All occurrences of a scheme
 parameter share one valid source key. -/
-inductive Grouping (w : World) (ns : Namespace) (ps ls : List String)
-    (Γ : Ctx ps.length ls.length) (δ : Locals Γ) : Surface.ExprNode → Ty ps.length → Prop where
-  | clear {e a} : TupleShape.clear a → Grouping w ns ps ls Γ δ e a
-  | localKey {p i x} : ls.finIdxOf? p.root.val = some i → p.rest = [] → δ i = some x →
+inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
+    (ls : List String) → (Γ : Ctx ps.length ls.length) → Locals Γ → Surface.ExprNode → Ty ps.length → Prop where
+  | clear {ls Γ δ e a} : TupleShape.clear a → Grouping w ns ps ls Γ δ e a
+  | localKey {ls : List String} {Γ : Ctx ps.length ls.length} {δ : Locals Γ} {p i x} :
+      ls.finIdxOf? p.root.val = some i → p.rest = [] → δ i = some x →
       Grouping w ns ps ls Γ δ (.ident p) x.val
-  | globalKey {p k entry x} (σ : Fin entry.1.arity → Ty ps.length) :
+  | globalKey {ls : List String} {Γ : Ctx ps.length ls.length} {δ : Locals Γ} {p k entry x}
+      (σ : Fin entry.1.arity → Ty ps.length) :
       ls.finIdxOf? p.root.val = none → ns.Resolves (components p) k →
       w.lookup k = some entry → originalScheme ns k entry.1 = some x →
       (∀ i, TupleShape.Valid (σ i)) → Grouping w ns ps ls Γ δ (.ident p) (x.val.subst σ)
-  | paren {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
-  | block {e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
-  | typed {e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
+  | paren {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.paren e) a
+  | block {ls Γ δ e a} : Grouping w ns ps ls Γ δ e.val a → Grouping w ns ps ls Γ δ (.block e) a
+  | typed {ls Γ δ e t a} : TypeOf ns ps t.val a → Grouping w ns ps ls Γ δ e.val a →
       Grouping w ns ps ls Γ δ (.typed e t) a
-  | nil {a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
-  | list {e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
+  | nil {ls Γ δ a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.list []) (.list a)
+  | list {ls Γ δ e a} {es : List Surface.Expr} : Grouping w ns ps ls Γ δ e.val a →
       (∀ i, Grouping w ns ps ls Γ δ (es.get i).val a) → Grouping w ns ps ls Γ δ (.list (e :: es)) (.list a)
-  | tuple {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
+  | tuple {ls Γ δ} {es : List Surface.Expr} (ks : Fin es.length → Ty ps.length) :
       2 ≤ es.length → (∀ i, Grouping w ns ps ls Γ δ (es.get i).val (ks i)) →
       Grouping w ns ps ls Γ δ (.tuple es) (TupleShape.tuple (List.ofFn ks))
-  | app {f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ x.val a →
+  | app {ls Γ δ f x a b} : Grouping w ns ps ls Γ δ f.val (.arr a b) → Grouping w ns ps ls Γ δ x.val a →
       Grouping w ns ps ls Γ δ (.app f x) b
-  | familyApp {f x d ds b} (u : FamilyFit w ns ls f.val (d :: ds) b) :
+  | familyApp {ls Γ δ} {f x d ds b} (u : FamilyFit w ns ls f.val (d :: ds) b) :
       Grouping w ns ps ls Γ δ x.val d →
       Grouping w ns ps ls Γ δ (.app f x) (ds.foldr Ty.arr u.fit.result.val)
-  | emptyVector {a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.vector []) (vec a 0)
-  | vector {xs : List Surface.Expr} {a} : 0 < xs.length →
+  | emptyVector {ls Γ δ} {a} : TupleShape.Valid a → Grouping w ns ps ls Γ δ (.vector []) (vec a 0)
+  | vector {ls Γ δ} {xs : List Surface.Expr} {a} : 0 < xs.length →
       (∀ i, Grouping w ns ps ls Γ δ (xs.get i).val a) →
       Grouping w ns ps ls Γ δ (.vector xs) (vec a xs.length)
-  | index {x first a n lo} : Grouping w ns ps ls Γ δ x.val (vec a n) →
+  | index {ls Γ δ} {x first a n lo} : Grouping w ns ps ls Γ δ x.val (vec a n) →
       ClosedSize first lo → lo < n → Grouping w ns ps ls Γ δ (.access x first none) a
-  | slice {x first last a n lo hi} : Grouping w ns ps ls Γ δ x.val (vec a n) →
+  | slice {ls Γ δ} {x first last a n lo hi} : Grouping w ns ps ls Γ δ x.val (vec a n) →
       ClosedSize first lo → ClosedSize last hi → lo ≤ hi → hi ≤ n →
       Grouping w ns ps ls Γ δ (.access x first (some last)) (vec a (hi-lo))
-  | binop {l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
+  | binop {ls Γ δ l op r a} : Grouping w ns ps ls Γ δ (operatorApp l op r) a →
       Grouping w ns ps ls Γ δ (.binop l op r) a
-  | ite {c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
+  | ite {ls Γ δ c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
       Grouping w ns ps ls Γ δ (.ite c t f) a
+  | doDone {ls Γ δ m r a} : Grouping w ns ps ls Γ δ r.val a → Grouping w ns ps ls Γ δ (.doBlock m [] r) a
+  | doFresh {ls : List String} {Γ : Ctx ps.length ls.length} {δ : Locals Γ} {m p e bs r a} :
+      (∀ x ∈ patternNames p, Fresh ns ls x) → Grouping w ns ps ls Γ δ (.doBlock m bs r) a →
+      Grouping w ns ps ls Γ δ (.doBlock m ((p,e) :: bs) r) a
+  | doBind {ls Γ δ m p e bs r whole item a} {s : DoScope ps.length} :
+      Grouping w ns ps ls Γ δ e.val whole → Payload ns m whole item →
+      Projected w ns ps p item (patternNames p) ⟨ls, Γ, δ⟩ s →
+      Grouping w ns ps s.names s.ctx s.keys (.doBlock m bs r) a →
+      Grouping w ns ps ls Γ δ (.doBlock m ((p,e) :: bs) r) a
+
+variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+
+/-- An ambiguous result needs evidence at the original final expression. -/
+theorem Grouping.do_nil {δ m e a} (ambiguous : ¬TupleShape.clear a)
+    (h : Grouping w ns ps ls Γ δ (.doBlock m [] e) a) : Grouping w ns ps ls Γ δ e.val a := by
+  cases h with
+  | clear c => exact (ambiguous c).elim
+  | doDone he => exact he
+
+/-- At each step, either none of the potential binders can expose an
+older key, or the new scope is justified by this very action and pattern. -/
+theorem Grouping.do_cons {δ m p e bs r a} (ambiguous : ¬TupleShape.clear a)
+    (h : Grouping w ns ps ls Γ δ (.doBlock m ((p,e) :: bs) r) a) :
+    ((∀ x ∈ patternNames p, Fresh ns ls x) ∧ Grouping w ns ps ls Γ δ (.doBlock m bs r) a) ∨
+    ∃ whole item s, Grouping w ns ps ls Γ δ e.val whole ∧ Payload ns m whole item ∧
+      Projected w ns ps p item (patternNames p) ⟨ls, Γ, δ⟩ s ∧
+      Grouping w ns ps s.names s.ctx s.keys (.doBlock m bs r) a := by
+  cases h with
+  | clear c => exact (ambiguous c).elim
+  | doFresh free next => exact .inl ⟨free, next⟩
+  | doBind hw hk hs next => exact .inr ⟨_, _, _, hw, hk, hs, next⟩
 
 def Of (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length) :
     Judgment Γ := fun δ e _ x => Grouping w ns ps ls Γ δ e x.val
@@ -182,6 +266,35 @@ def itemKey {n} {c : Ty n} (a : Ty n) (x : TupleShape.Key c) : Option (TupleShap
   let .list item := x.val | none
   keyAt a item
 
+/-- An erased action type can determine an overloaded operand's *type*.
+Read the key from that operand and specialize the original function.
+Neither the operand nor the result takes a grouping hint from the block. -/
+def doValue (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (δ : Locals Γ) (child : (e : Surface.ExprNode) → (a : Ty ps.length) →
+      Option {k : TupleShape.Key a // Of w ns ps ls Γ δ e k}) (a : Ty ps.length) :
+    Nat → (e : Surface.ExprNode) → Option {k : TupleShape.Key a // Of w ns ps ls Γ δ e k}
+  | 0, _ => none
+  | fuel+1, e =>
+    let go := doValue w ns ps ls Γ δ child a fuel
+    match e with
+    | .paren t => (go t.val).map fun x => ⟨x.val, .paren x.property⟩
+    | .block t => (go t.val).map fun x => ⟨x.val, .block x.property⟩
+    | .typed t ty => child (.typed t ty) a <|> do
+      let ⟨k, hk⟩ ← annotation ns ps fuel ty a
+      let ⟨x, hx⟩ ← go t.val
+      if eq : x = k then return ⟨k, .typed hk (eq ▸ hx)⟩ else none
+    | .ite _ t f => do
+      let ⟨x, h⟩ ← go t.val
+      let ⟨y, g⟩ ← go f.val
+      if eq : y = x then return ⟨x, .ite h (eq ▸ g)⟩ else none
+    | .app f arg => child (.app f arg) a <|> do
+      let u ← resolveExpr w.signatures ns fuel ls f
+      let b ← argumentType Γ u.val a
+      let ⟨k, hk⟩ ← child arg.val b
+      let ⟨v, hv⟩ ← spine w ns ps ls Γ δ child a fuel f.val [k.val]
+      return ⟨v, .app hv hk⟩
+    | node => child node a
+
 def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -268,7 +381,36 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let ⟨x, h⟩ ← go t.val a
       let ⟨y, g⟩ ← go f.val a
       if eq : y = x then return ⟨x, .ite h (eq ▸ g)⟩ else none
+    | .doBlock _ [] result =>
+      -- The ordinary reader can specialize a polymorphic value or an
+      -- empty list. Either route must supply evidence for the last node.
+      let out := doValue w ns ps ls Γ δ go a fuel result.val <|>
+        hint.bind fun k => recur result.val a (some k)
+      out.map fun v => ⟨v.val, .doDone v.property⟩
+    | .doBlock m ((p,e) :: bs) r =>
+      let action : Option {z : Ty ps.length × Ty ps.length //
+          Grouping w ns ps ls Γ δ e.val z.1 ∧ Payload ns m z.1 z.2} := do
+        let b ← headType w ns ps ls Γ fuel e.val <|> parameterHint w ns fuel ls Γ e <|> do
+          let .app f arg := e.val | none
+          let x ← headType w ns ps ls Γ fuel arg.val
+          let u ← resolveExpr w.signatures ns fuel ls f
+          appliedType Γ u.val x none
+        let v ← doValue w ns ps ls Γ δ go b fuel e.val
+        let k ← payload ns m v.val.val
+        pure ⟨(v.val.val, k.val), v.property, k.property⟩
+      match action with
+      | none =>
+        if free : ∀ x ∈ patternNames p, Fresh ns ls x then
+          (recur (.doBlock m bs r) a hint).map fun v => ⟨v.val, .doFresh free v.property⟩
+        else none
+      | some ⟨(_, k), hv, hk⟩ => do
+        let binder := fun (x : Surface.Name) => ls.contains x.val || (ns.constructorAt [x.val]).isNone
+        let ks ← (Pattern.Linker.Keys.read w ns ps binder fuel p (some k)).toOption
+        let ⟨s, hs⟩ ← project ks (patternNames p) ⟨ls, Γ, δ⟩
+        let ⟨t, ht⟩ ← readExpected w ns ps s.names s.ctx s.keys fuel (.doBlock m bs r) a hint
+        return ⟨t, .doBind hv hk hs ht⟩
     | _ => none
+termination_by structural fuel => fuel
 
 def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) (fuel : Nat) (e : Surface.ExprNode) (a : Ty ps.length) :=
@@ -277,12 +419,6 @@ def readNode (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
 def read (fuel : Nat) : Reader w ns ps ls Γ (Of w ns ps ls Γ) :=
   fun δ e a _ => readNode w ns ps ls Γ δ fuel e a
 
-/-- The immediate components of a source tuple key. -/
-def parts {n} : Ty n → Option (List (Ty n))
-  | .prod a b => some [a, b]
-  | .named c _ ts => if TupleShape.tagged c then some (List.ofFn ts) else none
-  | _ => none
-
 /-- Grouping of the next argument of a checked function. -/
 def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f (.arr a b)) :
     Option (Ty ps.length) := do
@@ -290,19 +426,6 @@ def operand {f a b} (fuel : Nat) (δ : Locals Γ) (fn : Checked w ns ps ls Γ f 
   let k ← fn.shape (read fuel) δ
   let .arr u _ := k.val.val | none
   return u
-
-/-- A legacy recursive hook may add locals. Preserve a key only for
-an unchanged trailing environment and recheck each requested carrier.
-New locals never inherit the key of a shadowed spelling. -/
-def Locals.forward {n} {ls : List String} {Γ : Ctx n ls.length} (δ : Locals Γ)
-    (names : List String) (ctx : Ctx n names.length) : Locals ctx := fun i => do
-  let extra := names.length - ls.length
-  guard (extra ≤ i.val && names.drop extra == ls)
-  if ok : i.val - extra < ls.length then
-    let j : Fin ls.length := ⟨i.val - extra, ok⟩
-    let k ← δ j
-    if h : Γ j = ctx i then return ⟨k.val, k.property.1, k.property.2.trans h⟩ else none
-  else none
 
 /-- A parameter can carry grouping from its own annotation or the
 enclosing arrow. Conflicting written groupings are an error. -/

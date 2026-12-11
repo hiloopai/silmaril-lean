@@ -7,6 +7,7 @@ public import Silmaril.Logic.Lem.Classes.Grouping.Thms
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Grouped
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Projections
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Notes
+import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Claims
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Bodies
 import Silmaril.Proofs.Logic.Lem.Classes.Adapter.Coverage
 
@@ -28,6 +29,73 @@ namespace Adapter
 open Elaboration (World Key Namespace Extension)
 
 variable {w : World} {ctx : Context} {ns : Namespace}
+
+/-- Each successful class input belongs to the actual symbol and the
+ordered factories visible in the preceding world. -/
+theorem claimScheme_admissible {t notes f k s n} {p : Σ a, Elaboration.ClaimInputs a}
+    (h : (rules t).claimScheme notes f ns k s = some p)
+    {σ : Fin p.1.arity → Ty n} {xs} (ok : p.2 σ = some xs) :
+    AdmissibleInputs f (inventory notes ns) k s p.1 σ xs := Proofs.offered h ok
+
+/-- Selection fixes the entire prefix, including order and multiplicity. -/
+theorem ClaimLeaves.unique {rs : List (Entry F)} {q : Qualified} {n} {σ : Fin q.plain.arity → Ty n}
+    {xs ys} (hx : ClaimLeaves rs q σ xs) (hy : ClaimLeaves rs q σ ys) : xs = ys :=
+  Proofs.uniqueLeaves hx hy
+
+/-- The checked scope can actually supply a Core dictionary at every
+position. No inhabitance or coherence postulate is needed. -/
+theorem ClaimLeaves.realized {rs : List (Entry F)} {q : Qualified} {n} {σ : Fin q.plain.arity → Ty n}
+    {xs extra : List (String × Ty n)} (h : ClaimLeaves rs q σ xs) {ls : List String} (Γ : Ctx n ls.length)
+    (valid : Elaboration.validInputs extra ls) (covers : xs ⊆ extra) (i : Fin q.needs.length) :
+    ∃ e : Evidence F (q.goals σ i), ∃ t, Selected rs e ∧
+      Builds (dictionaries (Elaboration.inputNames extra ls) (Elaboration.inputCtx Γ extra)).env e t :=
+  Proofs.realized h Γ valid covers i
+
+/-- The proposed carrier types both operands in the resolved source view. -/
+theorem comparison_operands {ls e} (c : Elaboration.Comparison w ns ls e) :
+    ∃ r x y, c.matrix = .app (.app (.global r) x) y ∧ r.sym.2.isSome ∧
+      r.type = c.carrier.arr (c.carrier.arr .bool) ∧
+      HasType Elaboration.claimSymbols c.domains.ctx x c.carrier ∧
+      HasType Elaboration.claimSymbols c.domains.ctx y c.carrier := Proofs.operands c
+
+open Elaboration (claimSymbols pairLetHint inputProposals Inspects)
+
+/-- A pair pattern has one right-hand side, two ordered monomorphic
+locals and exactly the inputs from the two children. -/
+theorem pairLetHint_iff {n d : Nat} (Γ : Ctx n d) (rhs : Inference.Expr claimSymbols d)
+    (body : Inference.Expr claimSymbols (d + 2)) (c : Ty n) (xs : List (String × Ty n)) :
+    (∃ l, Inference.forget l = pairLetHint rhs body ∧
+      HasType claimSymbols Γ l c ∧ inputProposals l = some xs) ↔
+    (∃ a b x t us vs, TupleShape.clear (.prod a b) ∧
+      Inference.forget x = rhs ∧ HasType claimSymbols Γ x (.prod a b) ∧
+      Inference.forget t = body ∧ HasType claimSymbols ((Γ.push a).push b) t c ∧
+      inputProposals x = some us ∧ inputProposals t = some vs ∧ xs = us ++ vs) :=
+  Proofs.pairLetHint_iff Γ rhs body c xs
+
+/-- Recover the actual qualified symbol and the consuming predicate,
+even under a sequence of unary Boolean operations. -/
+theorem inspected_argument {n d : Nat} (Γ : Ctx n d) {m k a} (h : @Inspects n d m k a)
+    (ht : HasType claimSymbols Γ m .bool) :
+    ∃ (ops : List (Ref claimSymbols n)) (f : Linked claimSymbols n d) (r : Ref claimSymbols n),
+      m = ops.foldr (fun op t => .app (.global op) t) (.app f (.global r)) ∧
+      (∀ op ∈ ops, op.type = .arr .bool .bool) ∧ HasType claimSymbols Γ f (.arr a .bool) ∧
+      r.sym.1 = k ∧ k ≠ [] ∧ r.sym.2.isSome ∧ r.type = a :=
+  Proofs.inspected_argument Γ h ht
+
+/-- The leading domains and the operand fix every free type argument. -/
+theorem predicate_determines {ls e n} (p : Elaboration.QualifiedPredicate w ns ls e)
+    (σ τ : Fin p.domains.params.length → Ty n)
+    (domains : ∀ i, (p.domains.ctx i).subst σ = (p.domains.ctx i).subst τ)
+    (operand : p.carrier.subst σ = p.carrier.subst τ) : σ = τ := by
+  apply Elaboration.Signature.UsesParams.unique_args p.visible
+  simp only [Ty.subst_arrows, domains, operand]
+
+/-- The final matrix reads every private input, even for an arbitrary
+composed hook and regardless of the origin of its proposals. -/
+theorem checked_inputs (fuel : Nat) (hook : Elaboration.GroupExpressionHook w)
+    (k : Surface.ClaimKind) (e : Surface.Expr) {c : Elaboration.ClaimBody w ns e.val}
+    (h : Elaboration.checkClaimKeys fuel w hook ns k e = .ok c) :
+    c.usesInputs := Proofs.checked_inputs fuel w hook ns k e h
 
 /-- A selected dictionary denotes exactly the value of the original
 factory tree, including the original symbol at every prerequisite. -/

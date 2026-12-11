@@ -18,6 +18,11 @@ theorem solves : e.Solves M δ (p.value M δ) := by
     · intro i; cases (show i = ⟨0, by decide⟩ from Fin.eq_zero i); exact hz.symm
     · intro j
       exact (funext fun x => List.replicate_succ (a := x) (n := j)).trans (hs j).symm
+  | generate put =>
+    obtain ⟨hz, hs⟩ := ok δ (generate (put.value M δ))
+    constructor
+    · intro i; cases (show i = ⟨0, by decide⟩ from Fin.eq_zero i); exact hz.symm
+    · intro j; exact (hs j).symm
   | square test =>
     obtain ⟨hz, ho, hs⟩ := ok δ (square (predicate M δ test))
     constructor
@@ -39,6 +44,14 @@ theorem unique {f g : Val δ k.type} (hf : e.Solves M δ f) (hg : e.Solves M δ 
       have h := (hf.2 j).trans ((ok δ f).2 j)
       rw [ih] at h
       exact h.trans ((hg.2 j).trans ((ok δ g).2 j)).symm
+  | generate put =>
+    funext mk n
+    induction n with
+    | zero =>
+      exact congrFun (((hf.1 _).trans (ok δ f).1).trans ((hg.1 _).trans (ok δ g).1).symm) mk
+    | succ j ih =>
+      exact (congrFun ((hf.2 j).trans ((ok δ f).2 j)) mk).trans
+        ((congrArg (put.value M δ (mk j)) ih).trans (congrFun ((hg.2 j).trans ((ok δ g).2 j)) mk).symm)
   | square test =>
     have same (n : Nat) : Kind.square.pin n f = Kind.square.pin n g := by
       induction n using Nat.strongRecOn with

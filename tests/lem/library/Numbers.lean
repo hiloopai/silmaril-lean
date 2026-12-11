@@ -1,5 +1,7 @@
 module
 
+import Silmaril.Logic.Lem.Library.Numbers.WordOrder.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.WordOrder.Defs
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 import Silmaril.Logic.Lem.Library.Numbers.Extra
@@ -14,7 +16,8 @@ import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
 meta import Silmaril.Logic.Lem.Library.Numbers.Powers.HOL4.Defs
 import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
 meta import Silmaril.Logic.Lem.Library.Numbers.Division.Literals
-
+import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
+meta import Silmaril.Logic.Lem.Library.Numbers.Conversions.Source.Defs
 import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 meta import Silmaril.Logic.Lem.Library.Numbers.Decimal.Source
 
@@ -257,11 +260,15 @@ private def checkExcerpt (originals excerpt : List Surface.File) : Check Unit :=
     let lines := original.decls.map (declarationText original)
     for d in f.decls do
       let s := declarationText f d
+      let field (kind : String) := lines.any fun block =>
+        block.startsWith ("instance (Ord " ++ kind ++ ")\n") && (block.splitOn "\n").contains ("  " ++ s)
       let found := match moduleName f, s with
         | some "String", "open import List" => lines.contains "open import Bool Basic_classes List"
         | some "Num", "open import Basic_classes" => lines.contains "open import Bool Basic_classes"
-        | some "Num", "let (<) = natLess" => lines.any fun block =>
-          block.startsWith "instance (Ord nat)\n" && (block.splitOn "\n").contains ("  " ++ s)
+        | some "Num", "let (<) = natLess" => field "nat"
+        | some "Num", "let (<) = integerLess" => field "integer"
+        | some "Num", "let (<=) = int32LessEqual" => field "int32"
+        | some "Num", "let (<=) = int64LessEqual" => field "int64"
         | _, _ => lines.contains s
       unless found do reject d.span ("unexpected numerical declaration: " ++ s)
 
@@ -306,8 +313,11 @@ public def main (args : List String) : IO Unit := do
   let classes ← source path "basic_classes.lem" "5a0f9abe297be8ea1b7922014cacba9754ea9d7e32e3347d208be671e7bc6c79"
   let lists ← source path "list.lem" "93ef11dbc89df5fb7fec9e598b743b93691179a5c5548c7d6e70fafa758fc04e"
   let strings ← source path "string.lem" "e2fa8c6695b2e9c6f1190a39ae164d76a7a2cd39fffeff7d74bc0866b3483319"
-  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val, Powers.HOL4.files.val] do
+  for fs in [Decimal.Source.Digits.files.val, Decimal.Source.HOL4.files.val,
+      Conversions.Source.files.val, Powers.HOL4.files.val] do
     IO.ofExcept ((checkExcerpt [classes, num, ext, err, lists, strings] fs).mapError toString)
+  for fs in [WordOrder.files32.val, WordOrder.files64.val] do
+    IO.ofExcept ((checkExcerpt [num] fs).mapError toString)
   IO.ofExcept ((checkReal num).mapError toString)
   IO.ofExcept ((checkRational num).mapError toString)
   IO.ofExcept ((checkPower num "int32" Powers.Examples.files32.val).mapError toString)
