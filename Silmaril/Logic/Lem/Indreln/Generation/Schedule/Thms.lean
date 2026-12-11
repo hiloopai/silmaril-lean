@@ -48,6 +48,12 @@ theorem infer_complete (B : Block F σ) : Complete M (inferPlan (δ := δ) B) :=
 
 variable {plan : Planner T δ B}
 
+/-- Even an incomplete producer cannot return a false witness. -/
+theorem runWith_sound {fuel : Nat} {q : Inputs T σ δ i} {ws}
+    (h : runWith M eqs plan fuel i q = .ok ws) (w : Witness T δ B i) (hw : w ∈ ws) :
+    ∃ xs, Valid M w xs ∧ Fits q xs :=
+  Proofs.runWith_sound M eqs h w hw
+
 /-- Exactness requires local coverage and a successful run. Descending
 requests alone give no guarantee that the inversion was complete. -/
 theorem runWith_iff (complete : Complete M plan) {fuel : Nat} {q : Inputs T σ δ i} {ws}
@@ -71,10 +77,36 @@ theorem runWith_derivations {fuel : Nat} {q : Inputs T σ δ i} {ws}
     derivationsWith M plan d i q = ws :=
   Proofs.runWith_derivations M eqs h hd
 
-theorem terminatesWith (complete : Complete M plan) (R : RankingWith M eqs plan)
+section
+variable (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel)
+  {P : ∀ j, Inputs T σ δ j → Prop}
+
+theorem Recipe.requests_nil (p : Recipe T δ (clause B k)) (h : p.order = []) :
+    (p.start M eqs k q).requests M P :=
+  Proofs.requests_nil M eqs k q p h
+
+theorem Recipe.requests_one (p : Recipe T δ (clause B k)) (j : Child (clause B k)) (h : p.order = [j])
+    (ok : ∀ ρ, p.seed = some ρ → P _ (query M (child (clause B k) j) p.mask ρ)) :
+    (p.start M eqs k q).requests M P :=
+  Proofs.requests_one M eqs k q p j h ok
+end
+
+theorem terminatesWith (R : RankingWith M eqs plan)
     (fuel : Nat) (q : Inputs T σ δ i) (hq : R.domain i q) (hf : R.rank i q < fuel) :
     ∃ ws, runWith M eqs plan fuel i q = .ok ws :=
-  Proofs.terminatesWith M eqs complete R fuel q hq hf
+  Proofs.terminatesWith M eqs R fuel q hq hf
+
+/-- Use the certified measure as fuel. The result carries the successful
+run, so it can feed another rule without turning exhaustion into failure. -/
+@[expose] def RankingWith.solve (R : RankingWith M eqs plan)
+    (q : Inputs T σ δ i) (hq : R.domain i q) :
+    {ws // runWith M eqs plan (R.rank i q + 1) i q = .ok ws} :=
+  match h : runWith M eqs plan (R.rank i q + 1) i q with
+  | .ok ws => ⟨ws, rfl⟩
+  | .error _ => False.elim (by
+      obtain ⟨ws, ok⟩ := terminatesWith M eqs R _ q hq (Nat.lt_succ_self _)
+      rw [h] at ok
+      cases ok)
 
 theorem run_iff {fuel : Nat} {q : Inputs T σ δ i} {ws} (h : run M eqs B fuel i q = .ok ws)
     (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, Valid M w xs ∧ Fits q xs :=
@@ -105,7 +137,7 @@ theorem bounded_total (t : Nat) (q : Inputs T σ δ i)
 
 theorem terminates (R : Ranking M eqs B) (fuel : Nat) (q : Inputs T σ δ i)
     (hq : R.domain i q) (hf : R.rank i q < fuel) : ∃ ws, run M eqs B fuel i q = .ok ws :=
-  terminatesWith M eqs (infer_complete M B) R fuel q hq hf
+  terminatesWith M eqs R fuel q hq hf
 
 /-- Reuse an existing descent proof with exactly the same domain and rank. -/
 @[expose] def ofRanking (R : Generation.Ranking (δ := δ) M B) : Ranking M eqs B :=

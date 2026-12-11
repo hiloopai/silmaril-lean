@@ -123,7 +123,7 @@ def Join.eval (rec : Search T δ B) (q : Inputs T σ δ i) :
     let ws ← rec j p
     collect (fun w => (more w).eval rec q) ws
 
-def step (plan : Planner T δ B) (rec : Search T δ B) (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel) :
+def stepWith (plan : Planner T δ B) (rec : Search T δ B) (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel) :
     Except Failure (List (Witness T δ B (clause B k).head.rel)) :=
   let r := clause B k
   if conjunctive r.premise then
@@ -132,13 +132,19 @@ def step (plan : Planner T δ B) (rec : Search T δ B) (k : Slot B) (q : Inputs 
     | none => .error (.undetermined r.name)
   else .error (.disjunction r.name)
 
-def branch (plan : Planner T δ B) (rec : Search T δ B) (q : Inputs T σ δ i) (k : Slot B) :
+def branchWith (plan : Planner T δ B) (rec : Search T δ B) (q : Inputs T σ δ i) (k : Slot B) :
     Except Failure (List (Witness T δ B i)) :=
-  if h : (clause B k).head.rel = i then h ▸ step M eqs plan rec k (h.symm ▸ q) else .ok []
+  if h : (clause B k).head.rel = i then h ▸ stepWith M eqs plan rec k (h.symm ▸ q) else .ok []
 
 def runWith (plan : Planner T δ B) : Nat → Search T δ B
   | 0, _, _ => .error .depth
-  | k+1, _, q => collect (branch M eqs plan (runWith plan k) q) (List.finRange B.rules.length)
+  | k+1, _, q => collect (branchWith M eqs plan (runWith plan k) q) (List.finRange B.rules.length)
+
+abbrev step (rec : Search T δ B) (k : Slot B) (q : Inputs T σ δ (clause B k).head.rel) :=
+  stepWith M eqs (inferPlan B) rec k q
+
+abbrev branch (rec : Search T δ B) (q : Inputs T σ δ i) (k : Slot B) :=
+  branchWith M eqs (inferPlan B) rec q k
 
 abbrev run (B : Block F σ) := runWith M eqs (inferPlan B)
 
