@@ -17,6 +17,13 @@ variable {s : Signature} {w : World} {notes : List Note} {ns : Namespace} {ds : 
   (ok : Satisfies s.scheme.ranges ν) {ls : Locals s} {a k : s.params.Ty} {e : Surface.ExprNode}
   {v : Expr w.frag s.scheme.ranges (ctx ls) a}
 
+/-- Reclose the ordered dictionary binders at any admitted assignment. -/
+theorem curry_eq (δ : TyEnv s.params.types.length) (ds : List (Need s)) (ls : Locals s)
+    (u : Expr w.frag s.scheme.ranges (ctx (locals ls ds)) a) (ρ : @Core.Env _ _ (Vector.types T) δ (ctx ls ν)) :
+    curry ν δ ls a ds (fun xs => u.eval (w.runtimeAt hd) ν ok δ xs) ρ =
+      (abstract ls a ds u).eval (w.runtimeAt hd) ν ok δ ρ :=
+  Proofs.curry_eq hd ok δ ds ls u ρ
+
 /-- Open expressions, including the original tree below source binders. -/
 theorem reads (h : Source.LowersIn (resolution w notes ns ds) ls e v k) :
     Reads w.lookup ns (w.runtimeAt hd) ok (values (w := w.frame) (ns := ns) hd ok

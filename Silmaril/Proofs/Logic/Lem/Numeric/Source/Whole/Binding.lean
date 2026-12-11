@@ -11,7 +11,7 @@ variable {T : Core.TypeModel} {w v : Frame} {ns : Namespace} {sig : Signature}
   {initial : Locals sig} {raw e : Surface.ExprNode} {X : DomainForms sig}
   {t : Expr w.frag sig.scheme.ranges (ctx initial) sig.scheme.body}
 
-private theorem read (hd : w.types = Vector.types T) (inh : Populated sig)
+theorem read (hd : w.types = Vector.types T) (inh : Populated sig)
     (μ : ∀ ν ok, Meanings (Vector.types T) (X ν ok)) {u : OpenTerm w.frag sig}
     (h : Header ns raw u.locals u.type initial e sig.scheme.body) (close : h.Agrees (u := u) t)
     (body : ∀ ν ok, Meaning.Reads w.lookup ns (w.runtimeAt hd) ok

@@ -27,7 +27,7 @@ theorem reads (h : Source.LowersIn (resolution w notes ns ds) ls e v k) :
       exact ⟨.form (.inr (.inr (.inr (.inr tag)))) (fun i => i.elim0),
         fun δ ρ => (u.correct ν ok (args ν ok) _ δ ρ).symm⟩
 
-private theorem curry_eq (δ : TyEnv s.params.types.length) (ds : List (Need s)) (ls : Locals s)
+theorem curry_eq (δ : TyEnv s.params.types.length) (ds : List (Need s)) (ls : Locals s)
     (u : Expr w.frag s.scheme.ranges (ctx (locals ls ds)) a) (ρ : @Core.Env _ _ (Vector.types T) δ (ctx ls ν)) :
     curry ν δ ls a ds (fun xs => u.eval (w.runtimeAt hd) ν ok δ xs) ρ =
       (abstract ls a ds u).eval (w.runtimeAt hd) ν ok δ ρ := by

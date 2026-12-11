@@ -13,6 +13,9 @@ open Elaboration (World Namespace Extension Rules NoteMap Key)
 open Reconstruction.Expression (Forms Site Condition Handler Realizes)
 variable {w v z : World} {r : Rules} {m : NoteMap Note r.Note} {c : Header} {is : List c.Index}
 
+theorem Selectors.conservative (h : Selectors c m w is v) : Nonempty (Extension w v) :=
+  ⟨(Proofs.selectors h).choose⟩
+
 /-- Agreement of the *whole* selector family, including width zero.
 No previous class instance or distinguished input dictionary is required. -/
 theorem Selectors.realized (h : Selectors c m w is v) (f : Extension w v) :
