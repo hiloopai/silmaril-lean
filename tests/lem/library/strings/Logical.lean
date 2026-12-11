@@ -25,9 +25,9 @@ private def ranges (t : Surface.Target) : List (String × List (Nat × Nat)) :=
   [("bool", []), ("basic_classes", []), ("maybe", []), ("function", []), ("tuple", []),
    ("num", [(1, 95), (123, 123), (137, 137), (150, 150), (233, 363), (418, 561),
             (587, 655), (1154, 1229), (2137, 2143), (2180, 2185), (2191, 2195)]),
-   ("list", [(1, 41), (183, 196), (316, 328), (339, 349), (468, 478)]), ("assert_extra", []),
+   ("list", [(1, 41), (183, 196), (316, 328), (339, 349), (468, 478), (593, 602)]), ("assert_extra", []),
    ("list_extra", [(1, 30), (39, 46), (97, 99), (111, 125)]),
-   ("string", [(1, 72), (83, 152), (159, 171)]),
+   ("string", []),
    ("show", [(1, 25), (45, 55)]),
    ("string_extra", [(1, 35), (107, 154)] ++ if t == .hol then [(49, 58), (69, 106)] else [])] ++
   if t == .hol then
@@ -75,7 +75,7 @@ private def numeric {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.
 private def check (t : Surface.Target) (fs : List Surface.File) : Check Unit :=
   (link t fs).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
-    for (owner, count) in [("String", 24), ("String_extra", if t == .hol then 14 else 0)] do
+    for (owner, count) in [("String", 28), ("String_extra", if t == .hol then 14 else 0)] do
       let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
       let labels := f.decls.filterMap fun decl => match decl.val with
         | .claim .assertion ts name e =>
@@ -86,7 +86,7 @@ private def check (t : Surface.Target) (fs : List Surface.File) : Check Unit :=
       unless actual == labels && actual.length == count do
         reject default s!"missing, added or changed {owner} assertions"
     if t == .hol then numeric p d
-    for key in [["String_extra", "nth"], ["String_extra", "stringLess"], ["Show", "stringFromMaybe"],
+    for key in [["String", "makeString"], ["String_extra", "nth"], ["String_extra", "stringLess"], ["Show", "stringFromMaybe"],
                 ["Show", "stringFromPair"], ["Transform", "List", "fold_right"], ["Migration_client", "legacy_project"]] do
       unless (d.world.lookup key).isSome do reject default s!"missing value {key}"
 
@@ -99,4 +99,4 @@ public def main (args : List String) : IO Unit := do
   for t in [Surface.Target.hol, .isabelle] do
     let fs ← read dir t
     IO.ofExcept ((check t (fs ++ client ++ if t == .hol then [probe] else [])).mapError toString)
-    IO.println s!"{repr t} elaborated 24 String and {if t == .hol then 14 else 0} String_extra assertions"
+    IO.println s!"{repr t} elaborated 28 String and {if t == .hol then 14 else 0} String_extra assertions"

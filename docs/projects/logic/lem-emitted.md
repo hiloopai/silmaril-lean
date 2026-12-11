@@ -1,12 +1,68 @@
 # Checking an emitted Lem definition or assertion
 
-Use [`Standard.VerifiedTargets.Emitted.Thms`][api] when checking an actual
+Use [`Standard.VerifiedTargets.Emitted.Native.Thms`][native] when checking an actual
 output of the [standard linker](lem-standard.md) and the pinned Lem compiler.
-The unit of verification is a **closed monomorphic definition RHS or
-assertion after native elaboration**. The two native readers extract kernel
-terms from the generated theories. Lean checks their complete structure
-against the selected source and interprets them using the
-[existing native target proofs](lem-verified-targets.md).
+The unit of verification is a **closed ground instance of a definition
+or assertion after native elaboration**. The two readers extract kernel
+terms from the generated theories. Lean checks the terms against the
+linked source and interprets them using the [native target proofs](lem-verified-targets.md).
+
+## Checking a chain of definitions
+
+The [three-file client][curry] imports the original polymorphic
+[`Function.curry`][function] and [structural equality][basic].
+The two library projections also keep the module renames on line 7.
+Unlike the list example below, they omit the intervening lines.
+The replay checks the projection bytes. The only foreign term site
+is `Basic_classes.unsafe_structural_equality`. Both links enable
+`some fullPredicates` and leave the optional real operations off.
+
+```lem
+open import Basic_classes Function
+val matches : bool -> bool -> bool
+let matches = Function.curry (fun p -> unsafe_structural_equality p (true, false))
+assert different : matches true false
+```
+
+| Native name | HOL4 | Isabelle/HOL |
+| --- | --- | --- |
+| Library definition | `lem_function$curry` | `Lem_function.curry` |
+| Anonymous pair | `pair$,` | `Product_Type.Pair` |
+| Structural equality | `min$=` | `HOL.eq` |
+| Client definition | `client$matches` | `Client.matches` |
+
+The kernels specialize `curry f = (λa b. f (a,b))` twice and prove the
+closed equations with `f` abstracted. [Lean checks][csource] both
+substitutions, `[bool, bool, bool]` and `[bool, list bool, nat]`.
+The client uses the first. The second has three distinct parameter
+types and cannot be certified with the first readback.
+
+1. Pair construction suffices to check the library RHS. Its equation
+   supplies the value of `curry` for the next definition.
+2. The client needs that library instance and pairing. Native equality
+   compares two Boolean pairs under a lambda. Standard has already
+   expanded this comparison into quantification over predicates in
+   the saved body. With `expand := true`, Lean unfolds the comparator
+   on the readback side for comparison, keeping `Function.curry`
+   opaque. Native evaluation still uses the original decoded term.
+3. The equation for `matches` then discharges the only constant in the
+   assertion. [`hol4_claim` and `isabelle_claim`][chain] prove the
+   result. The source [`matches_iff`][csource] characterizes every
+   input. The assertion contributes no premise.
+
+The [dependency check][ordered] accepts the two equations used by the
+assertion. It also accepts the batch with **both** instances of
+`curry`. It fails if `matches` comes first, or if the only library
+equation is for `[bool, list bool, nat]`. Both pair constructors
+are available in the latter test. [`hol4_equations` and
+`isabelle_equations`][chain] give a joint interpretation of all
+three equations on each target.
+
+Reversing the equality operands in the generated client still lets both
+kernels prove the assertion. Lean rejects the changed RHS. It also
+rejects a well-typed swap of the pair coordinates and a self-reference.
+Success proves agreement. Failure can mean a different but equivalent
+expression.
 
 ## What changed when we swapped two arguments?
 
@@ -43,9 +99,10 @@ infix certificate. The Lean source theorem concerns the infix client.
 
 ## How to check another expression
 
-1. Link for the selected target. Use `Subject.definition` with a public
-   value at the declared scheme and a definition job for its canonical
-   key, or `Subject.claim` with a successful named lookup. The header
+1. Link for the selected target. Use `Subject.specialize` with a public
+   value at the declared scheme, a definition job for its canonical
+   key and a full substitution into ground types. `Subject.definition`
+   handles arity zero. Use `Subject.claim` for a named assertion. The header
    uses [`Output.ofBuild`][output] on the final build. It checks the
    target, definition versus claim, theory and name. This profile uses
    flat paths, ordinary renames and the auxiliary theory for assertions.
@@ -62,26 +119,94 @@ infix certificate. The Lean source theorem concerns the infix client.
    expected expression. `Core.Linked.check` checks application domains
    and the whole result type. Missing or ambiguous entries, out-of-scope
    binders, a different header and trailing fields fail.
-4. [`validate`][check] compares the result with the unfolded source.
-   Choose which earlier equations to retain, typically starting with
-   `retainSites d.foreignSites`. A definition cannot retain itself.
-   Use `b.files.extension.trackKeys` or another certified reverse lookup.
-   Missing canonical identities fail. Equality checks all type arguments.
-   HOL4 uses `hol4Table` and `Mapping.forget`. Isabelle uses the
-   source vocabulary and the identity map.
+4. [`validateSymbols`][check] compares the result with the unfolded
+   source using the world's symbol test, including anonymous basis
+   symbols. Choose which earlier equations to retain. Leave `expand`
+   off for a direct syntax check. Turn it on to unfold unretained
+   definitions and contract head beta redexes on the readback side too.
+   The subject's own key cannot be retained on the source side or
+   unfolded on the readback side. Calls to the emitted name of the
+   definition being checked are rejected. Symbols remaining in the
+   comparison must match at every type argument, including phantom ones.
+   The original `validate` uses a certified reverse key lookup and
+   requires a name at every occurrence. For that mode start with
+   `retainSites d.foreignSites` and `b.files.extension.trackKeys`.
 5. Use the returned `Checked` certificate. `decoded` records successful
    reading, `unique` rules out a second result and `fields` reconstructs
-   the exact header, type and ordered body fields. `source` gives typed
-   structural equality after erasing route evidence. Supply the primitive
-   equations for that expression in the chosen native model.
+   the exact header, type and ordered body fields. `compared` gives typed
+   structural equality after removing routes and applying the chosen
+   comparison. In direct mode, `source` rewrites the mapped term
+   itself. Supply model equations for the original readback.
+
+## Discharging dependencies in a batch
+
+Use [`Equation.check`][rows] for an ordered list of ground definitions.
+Each row contains the declared instance, the references it
+uses and a proposition stating its native equation. The constructors
+prove the local equivalence from the checked body.
+
+| Target | Construct a row | Identity test | Final references to check |
+| --- | --- | --- | --- |
+| HOL4 | `Checked.mixedStep` | `mixedSymbolEq` | `Lem.ToHOL.refs c.term` |
+| Isabelle/HOL | `Checked.inlineStep` | `b.world.symbolEq` | `(Inline.binding b.world.symbolEq e.val A c.term).refs` |
+
+Start with the primitive instances whose laws have independent proofs.
+For each row, the checker looks for every dependency among those imports
+and earlier results. Only then does it add the declared instance.
+Finally it checks the references of the expression or assertion.
+`Directives.Linker.sameRef` tests the symbol, scheme and entire
+substitution. A symbol with an inconclusive identity test may be rejected.
+
+Given success and agreement at the initial imports, [`Equation.holds_iff`][batch]
+shows that all the native equations hold exactly when all declared and
+requested instances agree. Apply `Equation.discharge` to proofs of those
+equations. The resulting obligations feed `Mapping.onUses_iff` on HOL4
+or `transferSlots` on Isabelle. The [assertion proofs][chain] do this
+for the actual decoded claim. A successful dependency check alone does
+not prove any equation. An instance listed as an initial import still
+requires independent evidence, even if a later row defines it.
 
 ## What the kernel proves
 
-The semantic results hold in **any admitted source model**. For the
-pinned runtime use `Development.adaptedModel b`.
+[`Checked.mappedValue`][api] applies in **any admitted source model**
+in either comparison mode. The native replacement theorems below
+use the designated runtime and its installation laws. Supply
+`(Development.adaptedModel b).property` for runtime admission.
+
+- [HOL4][mixed] uses `mixedTable` and `Basic.Lowering.forget`.
+  [`imports_eq_mixedTable`][names] identifies the table from the
+  [HOL4 assertion reader][hreader] with `mixedTable` at its resolved
+  instances. Both use the same qualified kernel names.
+  `Checked.hol4_mixed` interprets the decoded expression in standard
+  pointed carriers. The HOL4 term for `min$=` is the function
+  `λx y. x = y`. `Required` checks named imports at the composed
+  substitution, structural equality by its source realization law,
+  and pairs by the ordinary coordinate law. Abstract projection laws
+  alone do not identify the coordinates of a pair value.
+  `mixed_local_iff` exchanges a typed `mixedEquation` in the same
+  model for the corresponding named obligation. `hol4_mixed_claim`
+  compares kernel satisfaction with the linked assertion.
+  `mixed_model` realizes all these obligations jointly given separated
+  type names, a world with rules and the structural equality law.
+  [`Curry.hol4_witness`][chain] supplies the signature and model.
+- [Isabelle][inlined] uses the identity map. `equalityAt?` checks
+  the installation, symbol and `HOL.eq` spelling at one chosen
+  instance. `Checked.isabelle_inline` and `isabelle_inline_claim`
+  use the native comparator. Other occurrences require slots.
+  `inlineEquation` looks up the exact declared reference by header
+  and monotype and compares its encoded value with the inlined RHS.
+  `inline_local_iff` discharges that reference once the residual
+  slots agree. `transferSlots` carries these checks into the next
+  layout. The [example][cisa] shares one independent interpretation
+  of currying, pairing and `a && !b` across the layouts. It proves
+  both equations and supplies all remaining slots.
+
+For ordinary named imports the [original API][api] also works with
+other admitted source models.
 
 - `Checked.hol4` compares the native denotation with the source value
-  under standard pointed carriers and `Mapping.Compatible`.
+  under standard pointed carriers and `Mapping.Compatible`. Use
+  `hol4Table`, `Mapping.forget` and direct comparison.
   `compatible_iff` limits the checks to actual occurrences.
   `hol4_local_iff` handles a later use of a monomorphic definition.
   The source key and emitted theory/constant must match. Given agreement
@@ -115,7 +240,9 @@ The first command needs only the repository toolchain. The
 ocamlfind, checks the [HOL4 revision][holpin] and [Isabelle2026][isapin]
 on `PATH`, and prints SHA-256 hashes of the generated files. Each flag
 can be used separately. An optional positional argument specifies a local
-Lem repository from which to fetch the same pin.
+Lem repository from which to fetch the same pin. For a partial HOL4
+build, run `../../bin/Holmake ternaryComparisonsTheory.uo` in
+`HOL/src/sort` first.
 
 The replay loads the emitted definitions and checks the resulting
 theorems. HOL4 replaces the auxiliary testing helper with a kernel proof
@@ -125,18 +252,53 @@ reproves the stored proposition by simplification, checks the conclusion
 and audits the new proof for oracles and hypotheses. The original
 Isabelle theories are unchanged.
 
+The replay also generates and loads the complete pinned `Bool`,
+`Basic_classes` and `Function` libraries, with auxiliary output enabled
+only for the client. The Isabelle imports use the replay's
+`LemEmitted` session. All four native observations must match the
+fields of the projected example. The [full-link test][full] runs
+`Standard.linkSources` on these entire files and the client, checks
+the definition jobs, equality installation and foreign site, and runs
+`validateSymbols` on those same observations. It also checks rejection
+of the wrong specialization and reversed comparison. The [test
+predicate supply][logical] is provably equal to `fullPredicates` and
+has no external evaluator. The checker needs syntax only.
+
 The Lean theorem begins at the fields. Native parsing, kernel access,
 the ML readers and the external byte comparison are outside that proof.
 A fabricated readback alone gives no evidence about a file. The replay
-checks the actual readback against the kernel-checked fields and runs
-the validator on it. Use the replay only on trusted scripts, since native
+compares the actual readback with the kernel-checked fields. It also
+runs the executable validator on the list readback. The concrete Lean
+model and equation proofs for `curry` use the projected sources.
+The complete library link is an executable regression. Use the replay
+only on trusted scripts, since native
 theories can execute ML. This check covers individual observations.
 It does not establish correctness of Lem's printer, arbitrary imported
-theories or all output declarations. Schematic types, custom type
-operators, free arguments on definition left sides, unsupported syntax
-and changes of term shape during elaboration need further rules.
+theories or all output declarations. The specialization checks cover
+individual substitutions. The [HOL4][closehol] and [Isabelle][closeisa]
+readers close the single argument of `curry` by kernel inference.
+General left-hand patterns, uninstantiated schematic types, custom type
+operators and other changes of shape need further rules. Additional
+library axioms and partial operations still require their own model
+conditions.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Thms.lean
+[native]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Thms.lean
+[mixed]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/HOL4.lean
+[inlined]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Isabelle.lean
+[curry]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Defs.lean
+[csource]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Source.lean
+[chain]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Thms.lean
+[ordered]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Chain.lean
+[rows]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Chain/Defs.lean
+[batch]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Chain/Thms.lean
+[names]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Native/Defs.lean
+[hreader]: ../../../Silmaril/Logic/HOL4/FromLem/Basic/Lowering/Readback.lean
+[cisa]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Curry/Isabelle.lean
+[closehol]: ../../../tests/lem/emitted/curry.sml
+[closeisa]: ../../../tests/lem/emitted/ObserveCurry.thy
+[function]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function.lem#L74-L75
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L55-L60
 [reader]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Defs.lean
 [check]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Check.lean
 [output]: ../../../Silmaril/Logic/Lem/Directives/Linker/Output/Check.lean
@@ -146,8 +308,10 @@ and changes of term shape during elaboration need further rules.
 [hol]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Lists/Thms.lean
 [isa]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Lists/Isabelle.lean
 [holml]: ../../../tests/lem/emitted/observe.sml
-[isaml]: ../../../tests/lem/emitted/Observe.thy
+[isaml]: ../../../tests/lem/emitted/Readback.ML
 [run]: ../../../tests/lem/emitted.py
+[full]: ../../../tests/lem/emitted/Full.lean
+[logical]: ../../../tests/lem/library/numbers/Logical.lean
 [list]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L14-L40
 [holpin]: https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f
 [isapin]: https://isabelle.in.tum.de/repos/isabelle/rev/096842708b28

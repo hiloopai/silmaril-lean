@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
+public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Extrema
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Logical
 
@@ -12,8 +12,8 @@ open Elaboration
 
 variable {t : Surface.Target}
 
-/-- Partial operations, extrema and HOL's ordered-list ARB remain genuine
-imports. No operation with an internal meaning is treated as absent. -/
+/-- The original policy covers unqualified comparisons only. Unavailable
+extrema have a separate policy, guarded by their complete class prefix. -/
 theorem eligible_iff (o : Op) (prover : t = .hol ∨ t = .isabelle) :
     eligible t o = true ↔ o.needs t = .foreign ∧ o ≠ .findMin ∧ o ≠ .findMax ∧ o ≠ .ordered := by
   rcases prover with rfl | rfl <;> cases o <;> decide +kernel
@@ -50,5 +50,24 @@ theorem absent {w v reg fs} (b : Build t reg w fs) {s d sig x} {o : Op}
     v.lookup o.slot.key = none ∧ v.familyAt o.slot.key = none := by
   obtain ⟨_, _, _, _, _, _, mem⟩ := b.unavailableSpec job (x := x) (ascii := none) (sig := sig) rfl
   exact b.noImplementation separated (key ▸ mem) prior
+
+/-- Recover the exact class profile and the parameter names. The
+independent origin rule checks the source and projected requirements. -/
+theorem Extrema.checked {w s x ascii ty p}
+    (h : Extrema t w s (.spec x ascii ty) p) :
+    ascii = none ∧ ∃ o info sig, extremum t o = true ∧ Origin t s info o (.spec x none ty) ∧
+      sig.scheme = o.slot.profile.plain ∧ p = Elaboration.Unavailable.qualifiedPub x.val sig ∧
+      w.lookup o.slot.key = none ∧ w.familyAt o.slot.key = none := by
+  cases h with
+  | spec o on src _ eq hv hf => exact ⟨rfl, o, _, _, on, src, eq, rfl, hv, hf⟩
+
+theorem Extrema.retained {w s dst id xs rhs p}
+    (h : Extrema t w s (.directive (.termRep dst .function id xs rhs)) p) :
+    ∃ o pr, extremum t o = true ∧ s.visible.Resolves (components id) o.slot.key ∧
+      s.exports.unavailable o.slot.key = some o.slot.profile.plain ∧
+      printer? t o.slot.key = some pr ∧ matchesSite t s id xs rhs o.slot pr = true ∧
+      p = Lists.publication o.slot.key ∧ w.lookup o.slot.key = none ∧ w.familyAt o.slot.key = none := by
+  cases h with
+  | printer o on _ key sig rep shape _ hv hf => exact ⟨o, _, on, key, sig, rep, shape, rfl, hv, hf⟩
 
 end Silmaril.Logic.Lem.Library.Collections.Unavailable

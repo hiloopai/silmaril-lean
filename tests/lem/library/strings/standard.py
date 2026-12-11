@@ -49,11 +49,11 @@ def fixtures(lib):
         yield root, closure(root), [], None
 
     common = [lines("bool"), lines("basic_classes", 5, 86, (103, 107), (142, 148)),
-              lines("list", (34, 40), (183, 196), (339, 349)), lines("maybe", (15, 17)),
+              lines("list", (34, 40), (183, 196), (339, 349), (593, 602)), lines("maybe", (15, 17)),
               lines("num", (33, 35), (52, 54), 123, 137, 150, (233, 241), (292, 300),
                     (312, 317), (418, 426))]
     extra = [lines("assert_extra"), lines("tuple", 7), lines("list_extra", (16, 30), (39, 46))]
-    strings = common + extra + [lines("string", (1, 31), (50, 54), (59, 63), (88, 92),
+    strings = common + extra + [lines("string", (1, 31), (50, 54), (59, 63), (73, 78), (88, 92),
                                        (102, 107), (116, 128), (133, 134), (139, 151), (160, 171))]
     show = lines("show", (1, 25), (45, 55))
     compare = lines("string_extra", (1, 35), (119, 154))
@@ -62,16 +62,19 @@ let opt = show (Just true)
 let pair = show ("abc", false)
 let joined = concat "," ["a";"b";"c"]
 let flat = stringConcat ["ab";"c"]
+let repeated = makeString 3 #'\\xFF'
+let zeroBytes = makeString 0 #'\\xFF'
+let restored = match "abc" with empty_string -> "" | cons_string c cs -> makeString 5 c ^ cs end
 let boundary = concat "," ["a";"";"b"]
 let high = show (toString [#'\\xFF'; #'\\x22'; #'\\x00'])
 assert le : stringLessEq "z" "a"
 assert lt : stringLess "a" "z"
 '''
     yield ("display", strings + [show, compare, ("probe.lem", client)],
-           ["opt", "pair", "joined", "flat", "boundary", "high"],
-           [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", b"a,,b", bytes([34, 255, 34, 0, 34])])
+           ["opt", "pair", "joined", "flat", "boundary", "high", "repeated", "zeroBytes", "restored"],
+           [b"Just (true)", b'("abc", false)', b"a,b,c", b"abc", b"a,,b", bytes([34, 255, 34, 0, 34]),
+            bytes([255] * 3), b"", b"aaaaabc"])
     yield "show with thin imports", strings + [lines("show")], [], None
-    yield "replicate", common[:2] + [lines("list", (34, 40), (593, 602))], [], None
 
     # Of Ord, the signed wrappers use only (<). Keep exactly this field
     # in Basic_classes and in both original signed Num instances.

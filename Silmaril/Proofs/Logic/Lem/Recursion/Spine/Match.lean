@@ -11,6 +11,34 @@ namespace Silmaril.Logic.Lem.Recursion.Spine.Proofs
 open Core
 open Silmaril.Logic.Lem.Pattern (Pat Includes Observations)
 
+section
+variable {ns ix b} (d : Split ns b ix) {e rs} (shape : b.body.val = .cases (some e) rs)
+include shape
+
+theorem scan_cons {α : Type} (test : Row → Option α)
+    (miss : ∀ p, rowPattern p.val = .list [] → test (p, d.base) = none) :
+    rs.findSome? test = (d.rows.map ConsArm.row).findSome? test := by
+  obtain ⟨_, _, z, pre, post, tree, order, _, _, empty, _⟩ := d.shape
+  have hr := (Surface.ExprNode.cases.inj (shape.symm.trans tree)).2
+  rw [hr, order, List.findSome?_append, List.findSome?_append]
+  simp [miss z empty]
+
+theorem scan_nil :
+    (rs.findSome? fun r => if rowPattern r.1.val matches .list [] then some r.2 else none) = some d.base := by
+  obtain ⟨_, _, z, pre, post, tree, order, _, _, empty, _⟩ := d.shape
+  have hr := (Surface.ExprNode.cases.inj (shape.symm.trans tree)).2
+  let test := fun r : Row => if rowPattern r.1.val matches .list [] then some r.2 else none
+  have hn : pre.findSome? test = none := List.findSome?_eq_none_iff.mpr (by
+    intro r h
+    have mem : r ∈ d.rows.map ConsArm.row := order.symm ▸ List.mem_append_left post h
+    obtain ⟨c, _, rfl⟩ := List.mem_map.mp mem
+    obtain ⟨t, _, eq, _⟩ := c.shape
+    simp [test, eq])
+  change rs.findSome? test = _
+  rw [hr, List.findSome?_append, hn]
+  simp [test, empty]
+end
+
 variable {w : Elaboration.World} {s : Elaboration.Scope} {b : Source.Binding} (o : Origin w s b)
     {I : TypeModel} [Observations] (N : Model (w.frag.sum (decl o.sig.result)))
     (std : N.reduct (w.data.comp Hom.left) = Data.model)

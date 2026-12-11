@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Indreln.Generation.Mode.Defs
-public import Silmaril.Logic.Lem.Indreln.Generation.Search.Thms
+public import Silmaril.Logic.Lem.Indreln.Generation.Schedule.Thms
 
 public section
 
@@ -27,10 +27,36 @@ theorem fits_iff (ys : mode.Tuple T δ true) (xs : Args T σ δ i) :
 
 variable {fuel : Nat} {ys : mode.Tuple T δ true} {rows : List (mode.Payload T δ B)}
 
+private theorem search_iff {ws} (h : mode.search M eqs B fuel ys = .ok ws)
+    (w : Witness T δ B i) : w ∈ ws ↔ ∃ xs, check M eqs w = some xs ∧ Fits (mode.inputs ys) xs := by
+  unfold search at h
+  split at h
+  · exact run_iff M eqs h w
+  · simpa only [check_valid] using Schedule.run_iff M eqs h w
+
+private theorem search_forest {ws} (h : mode.search M eqs B fuel ys = .ok ws)
+    {d : Nat} (hd : fuel ≤ d) : mode.forest M B d ys = ws := by
+  unfold search at h
+  unfold forest
+  split at h
+  · rw [ite_eq_left ‹_›]; exact run_derivations M eqs h hd
+  · rw [ite_eq_right ‹_›]; exact Schedule.run_derivations M eqs h hd
+
+theorem answers_terminate (R : Ranking (δ := δ) M B) (hq : R.domain i (mode.inputs ys))
+    (hf : R.rank i (mode.inputs ys) < fuel) : ∃ rows, mode.answers M eqs B fuel ys = .ok rows := by
+  have ok : ∃ ws, mode.search M eqs B fuel ys = .ok ws := by
+    unfold search
+    split
+    · exact terminates M eqs R fuel _ hq hf
+    · exact Schedule.terminates M eqs (Schedule.ofRanking M eqs R) fuel _ hq hf
+  obtain ⟨_, hw⟩ := ok
+  rw [answers, hw]
+  exact ⟨_, rfl⟩
+
 theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payload T δ B) :
     a ∈ rows ↔ ∃ xs w, mode.project true xs = ys ∧ check M eqs w = some xs ∧ mode.pack xs w = a := by
   unfold answers at h
-  cases he : run M eqs B fuel i (mode.inputs ys) with
+  cases he : mode.search M eqs B fuel ys with
   | error _ => rw [he] at h; cases h
   | ok ws =>
       rw [he] at h
@@ -38,24 +64,24 @@ theorem answers_iff (h : mode.answers M eqs B fuel ys = .ok rows) (a : mode.Payl
       simp only [outputs, List.mem_filterMap, Option.map_eq_some_iff]
       constructor
       · rintro ⟨w, hw, xs, hx, rfl⟩
-        obtain ⟨zs, hz, hf⟩ := (run_iff M eqs he w).mp hw
+        obtain ⟨zs, hz, hf⟩ := (search_iff mode M eqs he w).mp hw
         cases Option.some.inj (hz.symm.trans hx)
         exact ⟨_, w, (fits_iff mode _ _).mp hf, hx, rfl⟩
       · rintro ⟨xs, w, hfit, hw, rfl⟩
-        exact ⟨w, (run_iff M eqs he w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
+        exact ⟨w, (search_iff mode M eqs he w).mpr ⟨xs, hw, (fits_iff mode _ _).mpr hfit⟩, xs, hw, rfl⟩
 
 theorem answers_rowsAt (h : mode.answers M eqs B fuel ys = .ok rows) {d : Nat} (hd : fuel ≤ d) :
     mode.rowsAt M B d ys = rows := by
   unfold answers at h
-  cases he : run M eqs B fuel i (mode.inputs ys) with
+  cases he : mode.search M eqs B fuel ys with
   | error _ => rw [he] at h; cases h
   | ok ws =>
     rw [he] at h
     cases Except.ok.inj h
-    rw [rowsAt, run_derivations M eqs he hd, outputs, ← List.filterMap_eq_map']
+    rw [rowsAt, search_forest mode M eqs he hd, outputs, ← List.filterMap_eq_map']
     apply List.filterMap_congr
     intro w hw
-    obtain ⟨xs, hv, _⟩ := (run_iff M eqs he w).mp hw
+    obtain ⟨xs, hv, _⟩ := (search_iff mode M eqs he w).mp hw
     have heq : conclusion M w = xs := by
       cases w with
       | node k ρ sub => exact ((node_iff M eqs k ρ sub xs).mp hv).2.2
@@ -121,8 +147,20 @@ theorem execute_ordered (level : Fin m → Nat)
     simp only [directions, ↓reduceDIte] at hj
     simp [inputs, hj]
   obtain ⟨ws, hw⟩ := terminates M eqs R fuel _ hi hf
-  unfold execute answers
-  rw [hw]
+  unfold execute answers search
+  rw [ite_eq_left hb, hw]
+  exact select_total _ _ _ hs
+
+theorem execute_scheduled (hb : ¬mode.Covered B) (h : Schedule.bounded B fuel i mode.input = true)
+    (hs : mode.choice = .list ∨ mode.choice = .option)
+    (xs : mode.Tuple T δ true) : ∃ v, mode.execute M eqs B fuel xs = .ok v := by
+  have eq : Schedule.present (mode.inputs xs) = mode.input := by
+    funext j
+    unfold Schedule.present inputs
+    split <;> simp_all
+  obtain ⟨_, hw⟩ := Schedule.bounded_total M eqs fuel (mode.inputs xs) (by rwa [eq]) le_rfl
+  unfold execute answers search
+  rw [ite_eq_right hb, hw]
   exact select_total _ _ _ hs
 
 end Silmaril.Logic.Lem.Indreln.Generation.Mode.Proofs
