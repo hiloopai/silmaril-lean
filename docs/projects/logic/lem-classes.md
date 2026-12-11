@@ -461,6 +461,36 @@ and `Table.restore_isSome` prove that any tree selected from an
 indexed table survives restoration at the lowered goal. No bound on
 search or assumption of successful restoration enters these laws.
 
+### Classes share the type namespace
+
+The [reference checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3296-L3311)
+registers the class path in the same environment as type constructors.
+For example, after `open import Base` and `type C = bool`, an
+instance of the imported class must use `Base.C`. Plain `C` is
+a type abbreviation. Reversing the declarations can hide the
+unqualified type while leaving `Base.C` available as a type.
+
+`Publication.typeReservations` introduces the spelling.
+`Symbols.typeReservations` retains the spelling and canonical key
+through module aliases and reexports. The complete source metadata
+remains available to check declarations, including those hidden by a
+later open. Class lookup consults the current reservation before
+reading the frozen descriptor.
+
+The [name laws](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Thms.lean)
+give the exact rule for each spelling. `overlay_slots` takes the class
+key, nominal head and type binding together from the incoming
+namespace whenever it supplies any of them. It specializes
+[`Namespace.overlay_typeSlots`](../../../Silmaril/Logic/Lem/Resolution/Modules/Thms.lean)
+to class lookup. `qualified_slots` keeps
+qualified lookups intact when the first module name is unchanged.
+`installed_slots` identifies both visible and exported bindings of a
+class. `lookupClass_iff` requires a reachable module, its reservation
+and the first matching canonical descriptor. The
+[Standard tests](../../../Silmaril/Logic/Lem/Classes/Adapter/Names/Tests.lean)
+cover both directions, a reexport and opposite open orders in nested
+scopes on HOL4 and Isabelle.
+
 ### What a successful link guarantees
 
 - `declared` covers every class, instance and explicitly constrained

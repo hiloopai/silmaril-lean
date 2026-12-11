@@ -199,8 +199,11 @@ group in the **original** scope before applying any changes. In the
 [reference checker][scope-check], each [union][scope-union] prefers the
 incoming binding. `Namespace.overlay_values` and `overlay_modules`
 therefore search from right to left and fall back to the previous
-table. `overlay_types` covers shadowing between nominal heads and
-type abbreviations.
+table. `overlay_typeSlots` selects a class reservation, nominal head
+and type binding together. `overlay_types` projects this choice to
+the two type lookups. A class alone hides both older entries.
+`overlay_types_of_unreserved` recovers the two-way shadowing rule
+when the incoming spelling has no class reservation.
 
 | Source action | Opens names locally | Re-exports names | Records a resolved import |
 |---|---|---|---|
