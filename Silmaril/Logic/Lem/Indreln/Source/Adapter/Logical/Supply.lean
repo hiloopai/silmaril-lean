@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Logical.Defs
 
 /-! # Using a supplied interpretation of full quantification
 
-Predicate-only groups can be linked symbolically. The parameter supplies
+Groups without search functions can be linked symbolically. The parameter supplies
 the full operator itself, never a finite sampling of its argument.
 -/
 
@@ -15,17 +15,7 @@ namespace Silmaril.Logic.Lem.Indreln.Source.Adapter
 open Core
 open Elaboration (Scope World Publication Rules Primitives Installation)
 
-abbrev Full (D : TypeModel) := {Q : @Model D ⟨Compile.Quantifier⟩ // Q = @Compile.quantifierModel D}
-
 variable {D : TypeModel} (Q : Full D)
-
-/-- Quantification over a type parameter is independent of nominal carriers. -/
-def Full.specialize (T : TypeModel) : @Model T ⟨Compile.Quantifier⟩
-  | _, .all, δ => Q.val _ .all δ
-
-theorem Full.specialize_eq (T : TypeModel) : Q.specialize T = @Compile.quantifierModel T := by
-  funext _ c δ; cases c
-  unfold specialize; rw [Q.property]; rfl
 
 variable {w : World} {s : Scope} {rs : List Surface.Relation} {rules : List Surface.Rule}
   (b : Linked (environment s) w s rs rules) (plain : ¬ generates rs)
@@ -67,16 +57,17 @@ def Batch.withFull (g : Batch t w s d pub) (hp : (policy t).Included r) (hr : w.
   justified := by rw [fullPackage_eq]; exact (g.logical hp hr h).justified
 
 /-- Only after checking the source and its complete publication may a
-plain batch fall back to the logical interpretation. -/
+batch without requested modes fall back to the logical interpretation. -/
 def installWithFull (hp : (policy t).Included r) (hr : w.rules = some r)
     (realize : Realizer w.types) (s : Scope) (d : Surface.Decl) (pub : Publication) :
     Elaboration.Check (Installation w s d pub) := do
   let ⟨g⟩ ← (checkBatch t w s d pub).map ULift.up
-  match g.executable hp hr realize with
-  | .ok p => return p
-  | .error e =>
-    if hg : generates g.group.members then throw e
-    else return g.withFull Q hp hr hg
+  if hg : generates g.group.members then
+    g.generated ⟨Q.specialize w.types, Q.specialize_eq _⟩ hp hr realize
+  else
+    match g.executable hp hr realize with
+    | .ok p => return p
+    | .error _ => return g.withFull Q hp hr hg
 
 def withPredicates (t : Surface.Target) (D : TypeModel) (realize : Realizer D) :
     Option (Full D) → Elaboration.Adapter (policy t) D

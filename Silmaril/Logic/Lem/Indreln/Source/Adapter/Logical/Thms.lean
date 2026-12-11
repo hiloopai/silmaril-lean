@@ -28,12 +28,13 @@ theorem Batch.logical_provided (g : Batch t w s d pub) (hp : (policy t).Included
     pub.provided s w (g.logical hp hr plain).world :=
   Proofs.logical_provided g hp hr plain
 
-/-- No generated request can be dropped or bypass execution checks.
-This equality also covers errors and malformed publications. -/
+/-- Preserve every successful executable installation. If any function
+is requested the two routes also agree on errors. -/
 theorem logical_generated (hp : (policy t).Included r) (hr : w.rules = some r)
-    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs) :
+    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs)
+    (strict : ¬ NoModes rs ∨ (install hp hr realize s d pub).isOk) :
     logicalInstall hp hr realize s d pub = install hp hr realize s d pub :=
-  Proofs.logical_generated hp hr realize hd hg
+  Proofs.logical_generated hp hr realize hd hg strict
 
 /-- Computable certificate that the standard job compiler will install a
 predicate-only batch after any checked prefix. No predicate is evaluated.

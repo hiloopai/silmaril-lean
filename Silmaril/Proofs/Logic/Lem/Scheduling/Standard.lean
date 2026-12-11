@@ -82,14 +82,6 @@ theorem wordSize_perm (names : (xs.map moduleName).Nodup) (perm : xs.Perm ys) :
   unfold machine at same
   rw [same]
 
-private theorem map_plans {α : Type 1} {a b : List Core.TypeCtor}
-    {E : Datatype.Source.Env} {J : Core.TypeModel} {u : Protected I a → α} {v : Protected J b → α}
-    (tables : I = J) (eq : a = b) (same : ∀ x y, x.plan = y.plan → u x = v y) :
-    (prepareOver t I ys a builtins E).map u = (prepareOver t J ys b builtins E).map v := by
-  cases tables
-  cases eq
-  rw [show u = v from funext fun x => same x x rfl]
-
 open Indreln.Source.Adapter (Layouts)
 
 theorem layouts_eq (h : Schedule [] xs order) (h' : Schedule [] ys order) :
@@ -110,16 +102,8 @@ theorem prepare_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
   have hw := wordSize_perm (permutation_iff.mp ⟨_, schedule_ordered h⟩).1.distinct perm
   unfold Standard.prepare
   rw [witnesses]
-  simp only [prepare_over_eq h h', hr, hw]
-  congr 1
-  funext backend
-  congr 1
-  funext ls
-  split <;> try rfl
-  apply map_plans (by rw [hw]) (by rw [hw, hr])
-  rintro ⟨a, ha⟩ ⟨b, hb⟩ eq
-  cases eq
-  rfl
+  simp only [prepare_over_eq h h']
+  rw [hw, hr]
 
 theorem standard_eq (h : Schedule [] xs order) (h' : Schedule [] ys order)
     (witnesses : Layouts.prepare t xs = Layouts.prepare t ys) (p : xs.Perm ys) :

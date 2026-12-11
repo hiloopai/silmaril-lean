@@ -712,6 +712,49 @@ The kernel checks the soundness of the Lean functions. Running them
 on the eleven pinned files supplies executable evidence of success.
 The kernel does not reduce that whole link or import native proof objects.
 
+#### Linked sequence arithmetic
+
+Import [`Word.Schemas.Linked.OperatorLaws`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/OperatorLaws.lean).
+`Operators.check?` starts with the [certificate for a single link](#proving-the-equations-on-each-complete-link).
+It checks the two higher-order operators and the **16 named functions**
+in [Word's arithmetic examples](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L255-L419).
+Each entry in `Methods` includes a qualified lookup, exact scheme
+and value at the exported symbol. The checked reductions unfold
+the original class dispatchers. The lifting proof interprets the
+two optional tags and the source's comparison in `defaultMax`.
+`unary_compiled` and `binary_compiled` identify both operators with
+the separately checked source bodies for every integer callback.
+
+| Original `bitSequence_test` suffixes | Equation on the whole linked function |
+|---|---|
+| 1–4, 17–22 | `run_eq` applies integer addition, subtraction, multiplication, minimum or maximum at the joined width. |
+| 5 | `raised_eq` applies `Num.integerPow` to the signed base and natural exponent, then writes at the input width. |
+| 6, 6a, 7, 7a, 8, 8a | Both division instances call `bitSeqDiv`. `division` identifies the linked quotient and remainder with the compiled floor operations. |
+| 9–16 | `test_eq` compares the two signed integers under the indicated strict or weak order. |
+| 23–26 and negative operands | `step_eq` gives successor, predecessor and arithmetic negation. `numeral_eq` writes a numeral with no width bound. |
+
+`power_finite` gives the signed wrapped result at positive width.
+`power_unbounded` handles an absent tag and the exceptional zero
+width. The inputs can have redundant sign bits. This power uses
+[integer exponentiation](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1286-L1293).
+The [fixed-width Num powers](lem-numbers.md) have separate contracts.
+
+`Named.hol4_eq` and `Named.isabelle_eq` recover each function in the
+induced target models. `power_cross` and `binary_cross` compare two
+successful checks in raw coordinates. They allow distinct allocations,
+machine width profiles and sources. Standard chooses quotient zero and
+remainder equal to the dividend at divisor zero. `choices_iff` compares
+the linked Isabelle method with the compiled HOL4 body for **arbitrary**
+choices. Equality on all inputs holds precisely when the corresponding
+choice agrees. `nonzero` removes the choice condition for every nonzero
+signed divisor. This includes the six examples with divisor four.
+
+`lean-selected` requires both checks and rejects a power that ignores
+its exponent and exchanging quotient with remainder. Both prover
+replays check `power_sequence` and `integer_operators` on the
+generated Word functions themselves. No general choice at divisor
+zero is inferred from the external HOL4 proof.
+
 #### The five quantified equations
 
 `lean-selected` also checks the
@@ -1229,7 +1272,9 @@ zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
 and the machine quotient is −2. `SequenceTests` also checks the source's
 padding for an empty prefix in `setBit` and an oversized logical shift.
 The generic compiled laws above apply for any choice of integer operations.
-Correspondence for the full collection of overloaded instances remains open.
+The [linked arithmetic check](#linked-sequence-arithmetic) identifies
+the named operations used in tests 1 through 26. Other overloaded
+instances need their own comparisons.
 
 ## When do sequence and machine operations agree?
 

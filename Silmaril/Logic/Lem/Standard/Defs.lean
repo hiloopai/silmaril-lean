@@ -20,7 +20,7 @@ open Core Elaboration
 variable {t : Surface.Target}
 
 def Prepared.realizer (p : Prepared t) : Indreln.Source.Adapter.Realizer p.types :=
-  fun b => p.results?.bind fun results => p.layouts.realizeIn (base p.size) p.witnesses results b
+  fun b => p.results?.bind fun results => p.layouts.carriersOver p.witnesses results b
 
 def Prepared.coreRules (p : Prepared t) :=
   (Library.Adapter.rules t p.types).union ((Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl

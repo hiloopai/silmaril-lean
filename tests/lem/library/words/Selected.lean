@@ -4,8 +4,8 @@ import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Thms
-meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Thms
+import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.OperatorLaws
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -37,6 +37,17 @@ private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","
 
 private def equations {ss t} (d : Standard.Linked t ss) : IO Unit := do
   let some c := Schemas.Linked.verify? d | throw (IO.userError "unverified Word methods or equations")
+  let some ops := Schemas.Linked.Operators.check? d c
+    | throw (IO.userError "unverified Word arithmetic")
+  let div := ops.binary (.division .quot)
+  let rem := ops.binary (.division .rem)
+  let deps := [Schemas.Linked.Operators.binaryKey, ["Num", "integerDiv"], ["Num", "integerMod"]]
+  unless (Schemas.Reduction.matches? d deps (Schemas.mono div.symbol) (Schemas.mono rem.symbol)).isNone do
+    throw (IO.userError "confused quotient with remainder")
+  let noExponent : Schemas.Closed (world d).frag Schemas.Linked.Operators.powTy := .lam (.lam (.var 1))
+  unless (Schemas.Reduction.matches? d [Schemas.Linked.Operators.unaryKey]
+      (Schemas.mono ops.power.symbol) noExponent).isNone do
+    throw (IO.userError "accepted power that ignores the exponent")
   let e := c.exports
   let some rs := Schemas.lookup d Schemas.Linked.sizeKey ⟨0, Schemas.Linked.sizeTy⟩
     | throw (IO.userError "missing resizeBitSeq")

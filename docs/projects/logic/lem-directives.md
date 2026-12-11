@@ -338,13 +338,14 @@ link can retain an ordinary `f` and skip `let inline {ocaml} f x = missing`.
 Selection and checking the name's profile alone miss the unbound variable.
 
 - [`Directives.Inactive.checkInlines`][inline-check] checks every excluded
-  inline of one `CrossTarget.Spine`. Pass `.standard linked` for a
+  inline of one `CrossTarget.Spine` using ordinary schemes.
+  For numeric schemes use `checkTemplates` below. Pass `.standard linked` for a
   Standard development. This check leaves all publications and jobs
   unchanged. It does not perform the joint selection or instance checks.
 - [`CrossTarget.Spine.checkStrict`][strict-inline] requires private checks
   on both spines when **neither** selected an inline. `Strict.excludedInline`
-  gives the pair for the original occurrence. Both have the same canonical
-  primary, qualified scheme, lexical resolution and ordered visible
+  gives an ordinary or numeric pair for the original occurrence. Both
+  sides have the same primary, scheme, lexical resolution and preceding
   factories. If one backend selects the binding, it already has a job.
 - Use `checkInline d path span targets binding` for a particular original
   occurrence. [`Site.atSource`][inline-site] uses its membership in
@@ -380,7 +381,7 @@ and values of the supplied arguments. The result can itself be a
 function. There is no assumption that two selections have the same
 implementation.
 
-The check can decline a valid inline without a preceding local scheme,
+The ordinary check can decline a valid inline without a preceding local scheme,
 with length parameters or ambiguous tuple grouping, with a reference to
 its own earlier implementation, or requiring a return from another
 module inside the lexical walk. It does not reinterpret foreign strings.
@@ -422,7 +423,8 @@ from a comparison of the two prover job lists.
 
 In [`Directives.Inactive.Replacement`][rep-check], use
 `checkReplacements (.standard linked)` for a single selection or
-`check` for the original path, span and replacement operands.
+`checkWitness` for the original path, span and replacement operands.
+The ordinary function case remains available as `check`.
 `Spine.checkStrict` requires a pair when both selections skip a
 quotation-free term replacement. `Strict.excludedReplacement` recovers
 either the pair or the exact outstanding foreign occurrence. The pair
@@ -495,12 +497,12 @@ about the Core interpretations. The full-file replay executes
 proof-producing checks at the individual occurrences. It does not
 execute or certify generated Coq code.
 
-The check shares the inline cursor's lexical, self-reference and tuple
-limits. It declines numeric families and quotation-free field replacements.
+The ordinary function check shares the inline cursor's lexical,
+self-reference and tuple limits.
 It does not collect previously skipped writes in the namespace. The
 [separate overlap audit](lem-cross-target.md#limits-and-checks) covers
-local spellings and known aliases. Excluded type substitutions, special
-format arguments and other directive kinds need their own checks.
+local spellings and known aliases. Special format arguments and other
+directive kinds need their own checks.
 
 [term-manual]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/doc/manual/backend_linking.md#simple-target-representations
 [term-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2698-L2814
@@ -513,6 +515,78 @@ format arguments and other directive kinds need their own checks.
 [rep-maybe]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L103-L123
 [rep-relation]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/relation.lem#L32-L38
 [rep-word]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L520-L688
+
+## Excluded types, families and fields
+
+Use `Directives.Inactive.checkTemplates (.standard linked)` on a single
+selection. For declarations skipped by both selections, use
+`Spine.checkStrict`. Each candidate comes from `Inactive.locate` at the
+original scope and world. These checks allocate no symbols or carriers.
+In particular they cannot make a type-only signature callable.
+
+- [`Strict.excludedType`][type-alt] gives a pair for a plain RHS or
+  membership in [`Directives.Readback.sites`][native-sites]. Check
+  both saturated operands under the same distinct type and length
+  parameters in their declared order. The private pair compares the
+  two symbolic operands separately. `TypeRep.Body.identity?` proves
+  carrier equality at all sizes for identical types. `agreement?`
+  also tries the supplied carrier bindings at one size.
+  `TypeRep.Agrees.subst` and `trans` transport and compose equations
+  valid at every type and size assignment.
+- [`Family.Body`][family-alt] retains the installed or pending family
+  profile, original specification or frozen constraints, a witness
+  that the ranges are inhabited, and symbolic lowering before erasure.
+  The paired check compares the full profiles, numeric constraint
+  tables and ordered preceding class instances. An inline may consume
+  its subject's dictionaries. A replacement must resolve any class
+  operation without them. `eval_inline`, `eval_rep` and
+  `eval_specialize` relate the candidate to the lowered term for
+  **any admitted size**, given the data and vector interpretations.
+  Use `Linker.insertBody_apps_iff` on the resulting Core instance.
+  `InlinePair.ordinary` and `Replacement.Paired.ordinary` recover
+  the old pair for a value scheme.
+- [`Field.Body`][field-alt] requires the field binding, including
+  the grouping and selector scheme. The first argument is the record.
+  A same-named value remains available independently. Given the
+  allocated field signature, matching scheme and included datatype
+  operations, `project_iff` compares substitution on that receiver
+  to projection through the tree isomorphism. A replacement selecting
+  another field of the same type can type-check.
+
+The [pinned type checker][type-source] treats a bare quoted type name
+without formals as a rename, even at positive arity. A substitution
+has to supply the full arity. A quoted name anywhere in a type, including
+inside a function argument, remains in the list of native sites. That
+branch alone establishes neither formation nor agreement.
+Types and fields check earlier writes in the same block. Collisions
+across scopes and aliases are outside that check. The family checker
+requires a signature and support in the symbolic expression checker.
+Fields require a non-indexed selector scheme with unambiguous grouping.
+
+```sh
+I=Silmaril.Logic.Lem.Directives.Inactive
+lake build --wfail "+$I.TypeRep.Tests" "+$I.Family.Tests"
+python3 -B tests/lem/inactive_inlines.py --extended --templates
+```
+
+The [template replay][inline-replay] adds eleven probes and the exact
+[Cmm carrier declarations][cmm-types] at their original line numbers.
+It checks source acceptance, HOL4 and Isabelle emission, each private
+link and the strict pair separately. The pin accepts a reversed type
+and length parameter for `vector`. The strict check rejects it.
+The pin type-checks four numeric probes but fails during HOL4 emission.
+The two models both have carrier evidence for all three HOL
+substitutions in Cmm, even though Isabelle selects none. Neither
+model's binding table proves the three OCaml equations. The actual
+replacement for `cvalue` names `location_hol` or
+`location_ocaml string`. The replay uses lines 174–197 only.
+
+[type-alt]: ../../../Silmaril/Logic/Lem/Directives/Inactive/TypeRep/Thms.lean
+[family-alt]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Family/Thms.lean
+[field-alt]: ../../../Silmaril/Logic/Lem/Directives/Inactive/Replacement/FieldUse.lean
+[native-sites]: ../../../Silmaril/Logic/Lem/Directives/Readback/Sites.lean
+[type-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L2816-L2867
+[cmm-types]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L197
 
 ## Source type substitutions
 

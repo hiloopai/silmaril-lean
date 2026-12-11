@@ -257,10 +257,10 @@ is provided.
 
 The [prepass][carriers] fixes the scalar library, length-indexed vectors,
 characteristic sets, partial maps, exact rationals and 32- and 64-bit words.
-It selects the declared machine-word width, reserves
-relation witness layouts, then uses
-`Datatype.Adapter.prepareOver` to allocate nominal groups, records and
-transparent aliases in dependency order. Only declared names enter scope.
+It selects the machine-word width and proposes [witness layouts](lem-indreln.md#carriers-and-execution-limits)
+in lexical scope. `Datatype.Adapter.prepareOver` allocates nominal groups,
+records and transparent aliases in dependency order. `Standard.allocate`
+then builds the witness types over those carriers. Only declared names enter scope.
 Agreement proofs refer to the final table. `Prepared.maps` and
 `Prepared.words` retain the qualified heads without publishing their names.
 The map carrier includes infinite domains. Its [finite-map comparison](lem-collections.md)

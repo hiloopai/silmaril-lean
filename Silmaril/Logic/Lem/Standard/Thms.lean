@@ -75,8 +75,8 @@ theorem Linked.inactiveSpec (b : Linked t ss) {s d x ascii sig prior}
         Unavailable.Inactive.Origin t x ascii rest :=
   Proofs.inactiveSpec b job ordinary checked ext
 
-/-- Full-space semantics for plain predicates, under the very same rules.
-Generated witnesses and modes still need executable implementations. -/
+/-- Full-space semantics for predicates and witness checkers.
+Search functions still need executable implementations. -/
 noncomputable def Prepared.logicalHooks (p : Prepared t) :=
   (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
 
