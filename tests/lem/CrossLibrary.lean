@@ -1,11 +1,13 @@
 module
 
-import Silmaril.Logic.Lem.CrossTarget.Collections.Thms
-meta import Silmaril.Logic.Lem.CrossTarget.Collections.Thms
+import Silmaril.Logic.Lem.CrossTarget.Compound.Library.Thms
+meta import Silmaril.Logic.Lem.CrossTarget.Compound.Library.Thms
 import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 meta import Silmaril.Logic.Lem.CrossTarget.Compound.Variants
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
+import Silmaril.Logic.Lem.Surface.Lexer.Defs
+meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 import Lean.Data.Json
 
 /-! Inspect joint links without evaluating any mathematical primitive or claim. -/
@@ -43,21 +45,33 @@ private def checkedPowers {ss} (d : Linked ss) : List Elaboration.Key :=
     guard ((p.val.1.power? (.inl rfl)).isSome && (p.val.2.power? (.inr rfl)).isSome)
     return k
 
+private def sharedLabels (fs : List Surface.File) : List Elaboration.Key :=
+  (declarations fs).filterMap fun (path, x) => match x.val with
+    | .claim k ts n _ =>
+      let ts := Elaboration.claimTargets k ts
+      if Elaboration.selected .hol ts && Elaboration.selected .isabelle ts then some (path ++ [n.val]) else none
+    | _ => none
+
+-- Named.atSource uses uniqueness in the whole development. Restrict
+-- only the coverage check to the root when its imports have other labels.
+private def covers (src h i : List Elaboration.Key) (inScope : Elaboration.Key → Bool := fun _ => true) : Bool :=
+  decide (src.Nodup ∧ h.Nodup ∧ i.Nodup) &&
+    src.length == h.countP inScope && src.length == i.countP inScope &&
+    src.all (fun k => inScope k && h.contains k && i.contains k)
+
+example : covers [["A"]] [["A"], ["B"]] [["A"]] (· == ["A"]) := by decide +kernel
+example : covers [["A"]] [["A"], ["B"], ["B"]] [["A"]] (· == ["A"]) = false := by decide +kernel
+
 -- These closures have no one-sided claims. Walk the original declarations,
 -- not just the closed assertions. Never accept first-match shadowing.
 private def agreement {ss} (d : Linked ss) (eq : (world d.hol).types = (world d.isa).types) : Json := Id.run do
   let names := d.hol.source.inputs.filterMap Elaboration.moduleName
   unless names.head?.any (["Bool", "Basic_classes", "Function", "Tuple", "Maybe", "Maybe_extra"].contains ·) do
     return .null
-  let src := (declarations d.hol.source.inputs).filterMap fun (path, x) => match x.val with
-    | .claim k ts n _ =>
-      let ts := Elaboration.claimTargets k ts
-      if Elaboration.selected .hol ts && Elaboration.selected .isabelle ts then some (path ++ [n.val]) else none
-    | _ => none
+  let src := sharedLabels d.hol.source.inputs
   let h := d.hol.development.obligations.map (·.key)
   let i := d.isa.development.obligations.map (·.key)
-  unless decide src.Nodup && src.length == h.length && src.length == i.length &&
-      src.all (fun k => h.contains k && i.contains k) do
+  unless covers src h i do
     return .mkObj [("error", toJson "claim labels do not uniquely cover both selections")]
   let mut pairs := Compound.basis d eq ++ Compound.variants d eq
   let mut definitions := #[]
@@ -74,6 +88,49 @@ private def agreement {ss} (d : Linked ss) (eq : (world d.hol).types = (world d.
     (k, passes)
   return .mkObj [("definitions", toJson definitions), ("claims", toJson claims)]
 
+-- Compare the original root obligations, including those with free
+-- parameters. A missing comparison is inconclusive. Do not evaluate
+-- the mathematical dictionaries or foreign implementations.
+private def libraryAgreement {ss} (d : Linked ss)
+    (ok : linkSources ss (profile := Standard.mathematical) = .ok d) : Json := Id.run do
+  let some file := d.hol.source.inputs.head? | return .null
+  let some name := Elaboration.moduleName file | return .null
+  unless ["Num", "Set", "Map"].contains name do return .null
+  let some (path, text) := ss.head? | return .null
+  let .ok tokens := Surface.Lexer.tokenize path text | return .null
+  let values := (tokens.toList.filterMap fun x => match x.kind with
+      | .literal (.num _ n) => some n
+      | _ => none).eraseDups
+  let labels := sharedLabels [file]
+  let inRoot (k : Elaboration.Key) := k.head? == some name
+  let l := d.hol.development.obligations.map (·.key)
+  let r := d.isa.development.obligations.map (·.key)
+  unless covers labels l r inRoot do return .mkObj [("error", toJson "missing root or nonunique claim labels")]
+  if ls : d.hol.prepared.layouts.isEmpty && d.isa.prepared.layouts.isEmpty then
+    have layouts : d.hol.prepared.layouts = d.isa.prepared.layouts := by
+      simp only [Bool.and_eq_true, List.isEmpty_iff] at ls
+      exact ls.1.trans ls.2.symm
+    if on : d.hol.prepared.reals?.isSome = d.isa.prepared.reals?.isSome then
+      let ty := d.types_eq ok layouts
+      let carriers := (d.preparation ok layouts).1
+      let nk := Library.Scalar.externals.map (·.key) ++ d.hol.prepared.numbers.operations.map (·.key)
+      let nums := nk.eraseDups.filterMap fun k =>
+        (Compound.number? d.hol d.isa carriers on k).map fun x => (k, x.val)
+      let coll := Library.Collections.catalog.filterMap fun o =>
+        (Compound.collection? d ok layouts o).map fun x => (o.slot.key, x.val)
+      let eq := (Compound.structural? d.hol d.isa).toList.map Subtype.val
+      let literals := values.map fun n => Compound.scalar d.hol d.isa carriers (.numeral n)
+      let prim := Library.Scalar.externals.map fun e => Compound.scalar d.hol d.isa carriers (.external e)
+      let pairs := Compound.basis d ty values ++ literals ++ prim ++ eq ++ Compound.variants d ty ++
+        nums.map Prod.snd ++ coll.map Prod.snd
+      let keep := nums.map Prod.fst ++ coll.map Prod.fst
+      let claims := labels.map fun k =>
+        (k, [0, 1, 2, 3].find? fun n => (Compound.named? d ty pairs k n keep).isSome)
+      return .mkObj [("numbers", toJson (nums.map Prod.fst)), ("collections", toJson (coll.map Prod.fst)),
+        ("claims", toJson claims)]
+    else return .mkObj [("error", toJson "incompatible real catalogues")]
+  else return .mkObj [("error", toJson "expected empty witness layouts")]
+
 -- Require a genuine mathematical link. Use the equal executable
 -- profile for the carrier check so Lean can compile the driver.
 private def report {ss} (d : Linked ss)
@@ -87,6 +144,7 @@ private def report {ss} (d : Linked ss)
     | _ => none
   .mkObj [("sameTypes", toJson types.isSome), ("functionChain", toJson chain.isSome),
     ("agreement", (types.map fun h => agreement d h.down).getD .null),
+    ("libraryAgreement", libraryAgreement d ok),
     ("manual", toJson (decide (Preceded [] (rows d.hol d.isa)))),
     ("rechecked", toJson others),
     ("powerImplementations", toJson (checkedPowers d)),

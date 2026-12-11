@@ -83,21 +83,18 @@ theorem installed_empty {z : World} (k : Elaboration.Key) (r : Profile)
   erw [he δ, Term.value, emptyBody, eval_abstractArgs]
   rfl
 
-theorem inactive_denotes {unavailable a} (h : InactiveFields w ctx ns unavailable a)
-    (enabled : w.rules.isSome) (i : a.profile.cls.Field) :
+theorem inactive_denotes {unavailable a B i} (h : InactiveField w ctx ns unavailable a B i)
+    (enabled : w.rules.isSome) (he : B.data = w.data) :
     letI := w.types
     let r := a.profile
-    ∃ (rs : List (Entry w.frag))
-      (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
-      Installed w ctx.factories rs ∧
+    ∃ (t : Term (source (w.frag.sum privateNames)) Fin.elim0 (r.cls.field r.spec.plain.body i)),
       TypedAt (ctx.checkView w unavailable) (ctx.inactiveScope ns) a.params (a.bodies i).val _ t ∧
       ∀ (extra : Model privateNames) (δ : TyEnv r.spec.plain.arity) (ds : Env δ (r.spec.domains Ty.param)),
-        ∃! x, Denotes (w.runtime.sum extra) (rs.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
+        ∃! x, Denotes (w.runtime.sum extra) (B.instances.map (Entry.map Hom.left)) δ (r.spec.arguments ds)
           t (fun j => j.elim0) x := by
   let _ := w.types
-  obtain ⟨B, he, hr, fields⟩ := h
-  obtain ⟨t, u, ht, hu⟩ := fields i
-  refine ⟨B.instances, t, hr, ht, fun extra δ ds => ?_⟩
+  obtain ⟨t, u, ht, hu⟩ := h
+  refine ⟨t, ht, fun extra δ ds => ?_⟩
   let ρ : Env δ a.profile.spec.ctx := extend (fun j => j.elim0) ds
   have eq : (outer Fin.elim0 (a.profile.spec.domains Ty.param)).pull ρ = (fun j => j.elim0) :=
     funext fun j => j.elim0
@@ -123,10 +120,11 @@ theorem mixed {s d info p v note cs z} (h : Mixed w s d info p v note cs)
   | inactive a xs children ha he _ _ ho hfields =>
     exact ⟨ext.types_eq, .inactive a xs children ha he ho
       (fun i => ⟨hfields i, hc _ (List.mem_ofFn.mpr ⟨i, rfl⟩)⟩) (installed_empty _ _ ext)⟩
-  | factory a xs children _ _ _ _ ho hfields =>
+  | factory a xs children src sel _ _ ho hfields =>
     obtain ⟨sym, hk, he⟩ := installed _ _ _ ext
-    refine ⟨ext.types_eq, .factory a xs children sym (by assumption) ho
-      (fun i => ⟨hfields i, hc _ (List.mem_ofFn.mpr ⟨i, rfl⟩)⟩) hk ?_⟩
+    refine ⟨ext.types_eq, .factory a xs children sym src sel
+      (fun c h => hc c (List.mem_append_left _ h)) ho
+      (fun i => ⟨hfields i, hc _ (List.mem_append_right _ (List.mem_ofFn.mpr ⟨i, rfl⟩))⟩) hk ?_⟩
     intro r δ ds i
     erw [he δ, Term.value, eval_abstractArgs, Dictionary.get_pack _ _ _ _ (w.dataLaw enabled)]
     rfl

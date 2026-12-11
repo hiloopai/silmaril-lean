@@ -28,6 +28,13 @@ def Prepared.coreRules (p : Prepared t) :=
 def Prepared.termRules (p : Prepared t) :=
   p.syntaxRules.union (Classes.Adapter.rules t) rfl
 
+/-- Keep the ordinary numeral hook's association of primitive inclusions. -/
+def Prepared.scalarPart (p : Prepared t) {r} (i : Component (p.coreRules.union p.termRules rfl) r p.types) :
+    Component (Library.Adapter.rules t p.types) r p.types :=
+  (Component.left (a := Library.Adapter.rules t p.types)
+    (b := (Library.Lists.rules t).union (Recursion.Source.policy t) rfl) rfl).trans
+    ((Component.left (a := p.coreRules) (b := p.termRules) rfl).trans i)
+
 def Prepared.classPart (p : Prepared t) :
     Component (Classes.Adapter.rules t) (p.coreRules.union p.termRules rfl) p.types :=
   (Component.right (a := p.syntaxRules) (b := Classes.Adapter.rules t) rfl).trans
@@ -150,7 +157,7 @@ def Prepared.expressionHooks (p : Prepared t) {r} (i : Component (p.coreRules.un
   let l : (Library.Lists.rules t).target = (Recursion.Source.policy t).target := rfl
   let k : (Library.Adapter.rules t p.types).target = ((Library.Lists.rules t).union (Recursion.Source.policy t) l).target := rfl
   let corePart := (Component.left h).trans i
-  let scalar := (Component.left k).trans corePart
+  let scalar := p.scalarPart i
   let cls := p.classPart.trans i
   let listPart := (Component.right k).trans corePart
   let lists := Library.Lists.adapter t p.types r ((Component.left l).trans listPart)
@@ -218,6 +225,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let inventory := p.classes.trans i
     let qualified := Numeric.Adapter.Constrained.hooks (p.numericPart.trans i)
       inventory (p.qualifiedPart.trans i) p.vectors.symm
+      (payload := some ⟨p.types, p.scalarPart (p.expressionPart.trans i), p.scalars.eq_types.symm⟩)
     let numPart : Component p.numberRules p.rules p.types :=
       (Component.left (a := p.numberRules) (b := p.externalRules) rfl).trans p.externalPart
     let num := p.numberAdapter r (numPart.trans i)
@@ -229,11 +237,11 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let reps := Directives.Linker.Carriers.adapter t (if t == .hol then p.abstracts else [])
       r ((Component.left both).trans policy)
     let unavailablePart := (Component.right both).trans policy
-    let targets : (Unavailable.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
-    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.rules t).union _ targets).target := rfl
+    let targets : (Unavailable.Inactive.rules t).target = (Library.Collections.Unavailable.extendedRules t).target := rfl
+    let fallback : (Directives.Linker.Fallback.rules t).target = ((Unavailable.Inactive.rules t).union _ targets).target := rfl
     let wait := Directives.Linker.Fallback.adapter t p.types r ((Component.left fallback).trans unavailablePart)
     let absent := (Component.right fallback).trans unavailablePart
-    let missing := Unavailable.adapter t p.types r ((Component.left targets).trans absent)
+    let missing := Unavailable.Inactive.adapter t p.types r ((Component.left targets).trans absent)
     let unavailable := Library.Collections.Unavailable.extendedHooks p.collections
       ((Component.right targets).trans absent) inventory
     let lib := (Component.right same).trans catalogues

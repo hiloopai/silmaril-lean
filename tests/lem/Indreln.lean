@@ -67,6 +67,20 @@ private def certificates {t ss} (d : Standard.Linked t ss) :
       else none
     | _ => none
 
+-- Both compositions link the same file. Only the declining handler
+-- lets the checker attribute the two jobs to Standard.
+private def priority {t ss} (d : Standard.Linked t ss) : IO Unit := do
+  let p := d.prepared
+  let first := Source.Adapter.withPredicates t p.types p.realizer p.predicates?
+  let skip : Elaboration.Adapter (Source.Adapter.policy t) p.types := fun _ _ => {}
+  for takeJob in [true, false] do
+    let cfg := Source.Comparison.Setup.combined p (if takeJob then first else skip) rfl
+    match ok : Elaboration.linkFilesWith cfg.rules cfg.prepared.types cfg.hooks d.source.inputs with
+    | .error e => throw (IO.userError (toString e))
+    | .ok _ =>
+      unless (linkedFiles? cfg ok).isSome == !takeJob do
+        throw (IO.userError "wrong priority for predicate jobs")
+
 private def predicates (t : Surface.Target) (source bool : String) : IO Unit := do
   let sources (text : String) := [("indreln2.lem", text),
     ("pervasives_extra.lem", "include import Bool"), ("bool.lem", bool)]
@@ -74,6 +88,7 @@ private def predicates (t : Surface.Target) (source bool : String) : IO Unit := 
   | .error e => throw (IO.userError (toString e))
   | .ok d =>
     unless (linked? ok).isSome do throw (IO.userError "cannot identify both predicates in the final world")
+    priority d
     let peano := Source.Adapter.named ["Indreln2"] "nat" (n := 0)
     let ternary : Core.Scheme := ⟨0, .arr peano (.arr peano (.arr peano .bool))⟩
     let scheme x := (d.development.world.lookup ["Indreln2", x]).map Sigma.fst

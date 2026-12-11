@@ -11,13 +11,6 @@ namespace Silmaril.Logic.HOL4.FromLem.Word.Signed.Ordinary
 
 open Lem
 
-open Lem.Library.Scalar in
-example : (scalarCmp _ (.external (.comparison .integer .lt)) (.external (.comparison .integer .gt))).isNone :=
-  rfl
-
-example : (scalarCmp _ (.numeral 0) (.numeral 1)).isNone := rfl
-example : (scalarCmp _ (.numeral 0) (.numeral 0)).isSome := rfl
-
 variable {ss : Elaboration.Sources} {d : Lem.Standard.Linked .hol ss} {w : Width}
   {c : (world d).frag.Const (Client.scheme w)}
 

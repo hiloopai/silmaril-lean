@@ -898,9 +898,10 @@ leaves named. The proof follows three dictionaries.
    against integer less-than. The four other methods may be arbitrary
    typed terms. The checker reconstructs the entire packed dictionary.
 2. Check the Numeral projection, its integer coercion and the literal zero,
-   and the NumNegate projection at the output width. A positive comparison
-   of scalar tokens and numeral payloads supplements Standard's symbol
-   comparison. No function or quantifier is evaluated by these checks.
+   and the NumNegate projection at the output width. The linked world uses
+   [`Scalar.symbolEq`](../../../Silmaril/Logic/Lem/Library/Scalar/Symbols.lean)
+   to compare operation tags and numeral payloads. These checks do not
+   evaluate functions or quantifiers.
 3. Require the canonical keys, schemes and actual installation jobs
    for the signed input reading, absolute magnitude, word construction
    and negation. `Linked.number` supplies the selected catalogue values.
@@ -919,10 +920,12 @@ The replay runs the proof-producing checker on complete files. The
 soundness theorem is kernel checked for any returned certificate.
 Acceptance of the literal seven-file batch is observed by execution.
 There is no kernel reduction of the entire input, certification of the
-emitter, or claim about unused primitives. Changing only the less-than
-field to greater-than in a temporary Num input keeps the source bodies
-and prints the same operation. The wrapper check succeeds, the ordinary
-check fails, and widening now maps 1 to −1.
+emitter, or claim about unused primitives. Two temporary changes to Num
+leave the widening wrapper and its HOL representation intact. In both
+cases the wrapper check succeeds and widening maps 1 to −1.
+Changing the integer less-than field to greater-than fails both ordinary
+cast checks. Changing the threshold from 0 to 2 in `int64FromInteger`
+fails the widening check and leaves narrowing certified.
 
 ## Named datatypes and imported options
 

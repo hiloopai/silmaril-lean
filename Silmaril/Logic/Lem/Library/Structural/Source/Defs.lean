@@ -14,13 +14,7 @@ namespace Silmaril.Logic.Lem.Library.Structural.Source
 open Core Datatype
 variable {H : Header}
 
-def fields (l : Layout H) := List.ofFn l.field
-
-def body : Body H → (List String × List (List (Field H))) ⊕ (List String × List (Field H))
-  | .variant names bs => .inl (names, List.ofFn (fields ∘ bs))
-  | .record names fs => .inr (names, List.ofFn fs)
-
-def shape (G : Datatype.Group H) := List.ofFn (body ∘ G.body)
+export Datatype.Shape (fields body shape)
 
 variable {G A : Datatype.Group H} {D : TypeModel} (h : G.Realizes D)
   (e : G = A) (ν : Sizes H.lengths) (δ : TyEnv H.params)

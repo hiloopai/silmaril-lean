@@ -13,7 +13,7 @@ public import Silmaril.Logic.Lem.Library.Numbers.Sites.Defs
 public import Silmaril.Logic.Lem.Library.Structural.Adapter
 public import Silmaril.Logic.Lem.Library.Structural.Logical
 public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Defs
-public import Silmaril.Logic.Lem.Elaboration.Unavailable.Defs
+public import Silmaril.Logic.Lem.Elaboration.Unavailable.Inactive
 public import Silmaril.Logic.Lem.Library.Collections.Catalog.Executable
 public import Silmaril.Logic.Lem.Library.Collections.Unavailable.Extrema
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Import
@@ -291,7 +291,7 @@ def Prepared.libraryRules (p : Prepared t) :=
   (p.printerRules.union p.wordRules p.selected.symm).union (Library.Collections.rules p.collections t) rfl
 
 def unavailableRules (t : Surface.Target) :=
-  (Directives.Linker.Fallback.rules t).union ((Unavailable.rules t).union (Library.Collections.Unavailable.extendedRules t) rfl) rfl
+  (Directives.Linker.Fallback.rules t).union ((Unavailable.Inactive.rules t).union (Library.Collections.Unavailable.extendedRules t) rfl) rfl
 
 def siteRules (t : Surface.Target) :=
   (Directives.Linker.Carriers.rules t).union (unavailableRules t) rfl

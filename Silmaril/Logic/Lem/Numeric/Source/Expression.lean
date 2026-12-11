@@ -29,6 +29,8 @@ candidate search. A single spelling can have several admitted instances. -/
 structure Resolution (F : Core.Fragment) (s : Signature) where
   ns : Elaboration.Namespace
   valid : Surface.Path → Global F s.params.types.length s.scheme.ranges → Prop
+  numeral : (ls : Locals s) → String → Nat → (a : s.params.Ty) →
+    Expr F s.scheme.ranges (ctx ls) a → Prop := fun _ _ _ _ _ => False
   /-- Some references need arguments from the lexical context, such as a dictionary. -/
   inserted : (ls : Locals s) → Surface.Path → (a : s.params.Ty) →
     Expr F s.scheme.ranges (ctx ls) a → Prop := fun _ _ _ _ => False
@@ -56,6 +58,7 @@ inductive LowersIn (gs : Resolution F s) :
       gs.inserted ls p a t → LowersIn gs ls (.ident p) t
   | bool {ls b} : LowersIn gs ls (.lit (.bool b)) (.leaf (a := .bool) fun _ _ => .bool b)
   | bit {ls b} : LowersIn gs ls (.lit (.bit b)) (.bit b)
+  | numeral {ls raw k a t} : gs.numeral ls raw k a t → LowersIn gs ls (.lit (.num raw k)) t
   | size {ls x w} : LengthOf s.params.sizes (.var x) w → LowersIn gs ls (.lengthVar x) (.size w)
   | paren {ls x a e} : LowersIn gs ls x.val (a := a) e → LowersIn gs ls (.paren x) e
   | block {ls x a e} : LowersIn gs ls x.val (a := a) e → LowersIn gs ls (.block x) e

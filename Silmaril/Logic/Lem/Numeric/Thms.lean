@@ -25,6 +25,10 @@ theorem Ty.erase_ofCore (a : Core.Ty m) (τ : Fin m → Ty n k) (ν : Assignment
     (Ty.ofCore τ a).erase ν = a.subst (fun i => (τ i).erase ν) := by
   induction a <;> simp only [ofCore, erase, Core.Ty.specialize, Core.Ty.subst, Core.mappedArgs_eq, NumExpr.eval, *]
 
+theorem Ty.erase_rigid (a : Core.Ty n) (ν : Assignment k) :
+    (Ty.ofCore .param a).erase ν = a :=
+  (Ty.erase_ofCore a .param ν).trans (Core.Ty.subst_id a)
+
 theorem Ty.erase_subst (a : Ty n k) (τ : Fin n → Ty m l)
     (σ : Fin k → NumExpr l) (ν : Assignment l) :
     (a.subst τ σ).erase ν =

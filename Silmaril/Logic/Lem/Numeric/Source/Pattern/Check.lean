@@ -20,16 +20,24 @@ where
 
 variable (ns : Namespace) (s : Signature)
 
+/-- Lem associates the independent segment widths to the right. -/
+def totalWidth {k} : List (Core.NumExpr k) → Core.NumExpr k
+  | [] => .lit 0
+  | [w] => w
+  | w :: v :: ws => .add w (totalWidth (v :: ws))
+
 /-- Only a proposal. In particular, annotations are checked again
 in the original scope, even when they do not contribute a width. -/
-def knownWidth : Nat → Surface.Pattern → Option (Width s)
+def widthWith (slot : Surface.Pattern → Option (Width s)) : Nat → Surface.Pattern → Option (Width s)
   | 0, _ => none
-  | fuel+1, ⟨_, p⟩ => match p with
+  | fuel+1, p => match p.val with
     | .vector ps => some (.lit ps.length)
     | .typed _ t => do return (← (← (lowerTypeIn ns s.params fuel t).toOption).val.vector?).2
-    | .paren p | .alias p _ => knownWidth fuel p
-    | .vectorConcat ps => do return (← ps.mapM (knownWidth fuel)).foldl .add (.lit 0)
-    | _ => none
+    | .paren p | .alias p _ => widthWith slot fuel p
+    | .vectorConcat ps => do return totalWidth (← ps.mapM (widthWith slot fuel))
+    | _ => slot p
+
+def knownWidth := widthWith ns s (fun _ => none)
 
 abbrev ReadCapture := (p : Surface.Pattern) → (a : s.params.Ty) →
   Check {c : Capture s a // Captures ns s p c}
@@ -61,11 +69,11 @@ def fill (sp : Surface.Span) (width : Surface.Pattern → Option (Width s))
       return ⟨.both (.part i k (Solver.sound h) c) cs, .part hc hs⟩
     else reject p.span "unproved vector pattern segment bound"
 
-def readCapture : Nat → ReadCapture ns s
+def readCaptureWith (slot : Surface.Pattern → Option (Width s)) : Nat → ReadCapture ns s
   | 0, p, _ => reject p.span "pattern depth exhausted"
   | fuel+1, ⟨sp, node⟩, a =>
-    let go := readCapture fuel
-    let parts := fill ns s sp (knownWidth ns s fuel) go
+    let go := readCaptureWith slot fuel
+    let parts := fill ns s sp (widthWith ns s slot fuel) go
     match node with
     | .wild => .ok ⟨.wild, .wild⟩
     | .app ⟨x, []⟩ [] =>
@@ -96,5 +104,7 @@ def readCapture : Nat → ReadCapture ns s
         return h ▸ ⟨c, .concat hc⟩
       else reject sp "invalid vector profile"
     | _ => reject sp "unsupported or refutable numeric pattern"
+
+def readCapture := readCaptureWith ns s (fun _ => none)
 
 end Silmaril.Logic.Lem.Numeric.Source

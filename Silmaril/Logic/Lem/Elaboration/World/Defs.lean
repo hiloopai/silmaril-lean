@@ -286,6 +286,19 @@ def World.extend (w : World) (k : Key) (s : Scheme) (t : Body w.frag s) : World 
     letI := w.types
     includeThrough (N := w.runtime) ⟨Hom.left, rfl⟩ (w.basis r hr)
 
+/-- Optional evidence for an installed monomorphic fixed point.
+The checked body lives in the preceding world with just the recursive
+function bound. The law names the actual implementation symbol. -/
+structure FixedBody (w : World) (F : Fragment) (a : Ty 0) where
+  sym : F.Const ⟨0,a⟩
+  body : Term w.frag (Ctx.push Fin.elim0 a) a
+
+def FixedBody.Equation {w : World} {F : Fragment} {a : Ty 0}
+    (b : FixedBody w F a) (M : @Model w.types F) : Prop :=
+  letI := w.types
+  let f := M _ b.sym Fin.elim0
+  f = (Term.lam b.body).value w.runtime Fin.elim0 f
+
 /-- A batch of fresh primitives. Its implementation must equal the
 reference on *all* symbols and type assignments. The adapter rule must
 justify that reference against the source at the selected target. -/
@@ -302,6 +315,9 @@ structure Primitives (w : World) where
   Evaluation of adapted sources uses the designated implementation. -/
   abstractModel : [TypeModel] → Model frag
   families : FamilyTable frag := []
+  /-- Retain a proved equation without changing lookup, reduction or runtime. -/
+  fixedBody? : Option (Σ a, FixedBody w frag a) := none
+  fixedLaw : ∀ x ∈ fixedBody?, x.2.Equation reference := by simp
 
 def World.batchAt (w : World) {F : Fragment} (names : Key → Option (Entry F)) (M : @Model w.types F)
     (saved : (x : Key) → Option (SavedBody w.runtime w.lookup x)) (x : Key) :
