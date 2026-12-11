@@ -120,9 +120,9 @@ private theorem carry {w v : World} (e : Extension w v) {r D} (hr : w.rules = so
 
 public theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
     letI := Library.Scalar.types p.types
-    (libraryAlong p e).hom = (libraryImports p).comp e.hom := by
+    (libraryHere p e.rules_eq e.types_eq).hom = (libraryImports p).comp e.hom := by
   let _ := Library.Scalar.types p.types
-  unfold libraryImports libraryAt libraryAlong
+  unfold libraryImports libraryAt libraryHere
   dsimp only [includeThrough]
   erw [carry e rfl p.scalars.eq_types.symm]
   rfl

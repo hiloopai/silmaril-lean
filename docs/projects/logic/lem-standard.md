@@ -942,6 +942,23 @@ runtime. A job consisting only of definitions does not impose this pin.
 | `Function_extra.THE` | `description_covered` uses `Linked.descriptionAt`, the exact Maybe allocation, publication and absence of an original definition. `ReferenceAt P Description.key` suffices for `description_at`. Both default primitive policies preserve this slot. `Description.spec` and `missing` characterize the result at every assignment. |
 | Catalogue wrapper | `wrapper_covered` reflects a `Catalogue` and its publication to the lexical site. Under any policy, `wrapper_valid` identifies the exported value with the incoming slot. Its independent specification holds exactly when that slot realizes the named operation. `libraryAlong_hom` identifies the same slot after earlier installations. |
 
+For a Standard plan `p`, extend a Whole reader on the same carriers
+with the [specification callback][whole-read].
+
+```lean
+let r := (Reconstruction.Whole.Datatypes.reader p).atTypes p.types
+let combined := r.union (Standard.Denotation.Whole.specificationReader p
+  (Standard.Denotation.Whole.fresh_at _))
+```
+
+`combined.files?` uses the existing traversal. The datatype component
+supplies its designated-runtime law. Use `named_datatype` as above
+for the varying-model obligation. The specification component supplies
+both the contract and input law. `descriptionReader` and
+`wrapperReader` can also be used separately. The wrapper comparator
+can cross a type transport that blocks kernel reduction. In that case
+check the stored syntax directly and use `wrapper_covered`.
+
 The [kernel regression][whole-tests] links `Maybe` and resumes with
 `Num` and `Function_extra`. It matches the entire three-file batch.
 HOL4 and Isabelle/HOL each admit models above two different inputs.
@@ -959,6 +976,7 @@ call-site equation alone does not reconstruct the individual operands
 with their original binders and dictionaries.
 
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
+[whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
 [whole-defs]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean
 [whole-claims]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean
 [whole-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Tests.lean

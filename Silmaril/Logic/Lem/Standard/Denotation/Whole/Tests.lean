@@ -1,11 +1,11 @@
 module
 
-import all Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
+import all Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.Standard.Carriers
 import Silmaril.Logic.Lem.Shallow.Batch
 import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
-meta import Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
+meta import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
 meta import Lean.Util.CollectAxioms
 
 /-! # One joint assignment for a linked datatype and two library specifications -/
@@ -21,8 +21,23 @@ private def more := lem_files% [
   "function_extra.lem" => "open import Maybe Num
 val THE : forall 'a. ('a -> bool) -> maybe 'a"]
 
-noncomputable section
 private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
+-- The scalar comparator crosses a type transport. Exercise the
+-- executable reader after a datatype, then prove the syntax below.
+private def arith := base.append (lem_files% ["num.lem" =>
+  "import Maybe
+val natAdd : nat -> nat -> nat
+let copy = natAdd"])
+private def readArithmetic (isa : Bool) : Bool :=
+  let link := arith.standard (target isa) (by cases isa <;> decide +kernel)
+  let p := link.prepared
+  let r := (Reconstruction.Whole.Datatypes.reader p).atTypes p.types
+  let full := r.union (specificationReader p (fresh_at _))
+  (r.files? link.development.files rfl rfl).isNone && (full.files? link.development.files rfl rfl).isSome
+
+#guard readArithmetic true && readArithmetic false
+
+noncomputable section
 private def prepared (isa : Bool) := Shallow.success (Standard.linkFiles (target isa) base.val
   (profile := mathematical (target isa))) (by cases isa <;> lem_rfl)
 private def first (isa : Bool) := Linked.mk (prepared isa).val.1 ⟨base.val, base.property, (prepared isa).val.2⟩
@@ -48,6 +63,11 @@ attribute [local irreducible] first next
 
 open Reconstruction.Whole (Covered covered_iff)
 private abbrev plan (isa : Bool) := (first isa).prepared.groups
+
+private theorem readsTHE (isa : Bool) :
+    let site : Site (d isa).world := theSite isa
+    (specificationReader (first isa).prepared (fresh_at _) 512 site.rules site.types site.install).isSome := by
+  cases isa <;> lem_rfl
 
 private theorem theCovered (isa : Bool) :
     Covered (description (plan isa)) (theSite isa).install.extension (theSite isa).scope
@@ -84,8 +104,9 @@ private theorem storedAdd (isa : Bool) :
       (op.body.map ((libraryImports (first isa).prepared).comp (d isa).development.files.extension.hom)) := by
   let _ := Library.Scalar.types (first isa).prepared.types
   have eq : (libraryImports (first isa).prepared).comp (d isa).development.files.extension.hom =
-      (libraryAlong (first isa).prepared (b isa).files.extension).hom.comp (next isa).files.extension.hom := by
-    rw [libraryAlong_hom]
+      (libraryHere (first isa).prepared (b isa).files.extension.rules_eq (b isa).files.extension.types_eq).hom.comp
+        (next isa).files.extension.hom := by
+    rw [libraryAlong_hom (first isa).prepared (b isa).files.extension]
     cases isa <;> lem_rfl
   erw [eq]
   let a := ((d isa).world.bodyAt key).get (by cases isa <;> lem_rfl)
@@ -320,7 +341,7 @@ run_elab do
       ``site_inputs, ``site_iff, ``site_admitted, ``ready_installations_iff, ``aligned, ``matched, ``no_body,
       ``fresh_at, ``pinned_at, ``opaque_value, ``named_datatype, ``pinned_datatype,
       ``description_covered, ``description_valid, ``description_at, ``wrapper_covered, ``wrapper_valid,
-      ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
+      ``specificationReader, ``readsTHE, ``assignment, ``fresh_assignment, ``Justified.joint, ``Justified.target, ``started, ``resumed,
       ``exactSource, ``justified, ``pinFails, ``hol4Case, ``isabelleCase] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

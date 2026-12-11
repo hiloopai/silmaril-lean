@@ -20,7 +20,7 @@ variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss} {k : K
 original input symbols, even after a carrier transport. -/
 theorem libraryAlong_hom (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
     letI := Library.Scalar.types p.types
-    (libraryAlong p e).hom = (libraryImports p).comp e.hom :=
+    (libraryHere p e.rules_eq e.types_eq).hom = (libraryImports p).comp e.hom :=
   Proofs.libraryAlong_hom p e
 
 /-- In the designated input, the scalar and Boolean primitives have

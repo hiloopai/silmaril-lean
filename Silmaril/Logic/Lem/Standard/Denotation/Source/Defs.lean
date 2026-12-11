@@ -105,17 +105,17 @@ structure Catalogue (d : CrossTarget.Spine t ss) (k : Key) where
   saved : Stored d.world k (s := op.scheme) (op.body.map (incoming.comp d.development.files.extension.hom))
 
 /-- Reproduce the carrier transport used by the scalar installer. -/
-def libraryAlong (p : Prepared t) {w : World} (e : Extension (World.start p.rules p.types) w) :
-    Library.Adapter.Imports p.types w (e.types_eq.trans p.scalars.eq_types.symm) :=
+def libraryHere (p : Prepared t) {w : World} (hr : w.rules = some p.rules) (hd : w.types = p.types) :
+    Library.Adapter.Imports p.types w (hd.trans p.scalars.eq_types.symm) :=
   let h := p.scalars.eq_types.symm
   let lib := Library.Adapter.rules t p.types
   let part : Component lib p.rules p.types := p.scalarPart p.expressionPart
   let b := h ▸ part.primitives
-  includeThrough (w.includes e.rules_eq (e.types_eq.trans h)) (includeThrough b (Library.Adapter.ownBasis t p.types))
+  includeThrough (w.includes hr (hd.trans h)) (includeThrough b (Library.Adapter.ownBasis t p.types))
 
 def libraryAt (p : Prepared t) :
     Library.Adapter.Imports p.types (World.start p.rules p.types) p.scalars.eq_types.symm :=
-  libraryAlong p (.id _)
+  libraryHere p rfl rfl
 
 /-- The original scalar and Boolean symbol slots of a Standard link. -/
 def libraryImports (p : Prepared t) : Hom Library.Adapter.fragment (World.start p.rules p.types).frag :=
