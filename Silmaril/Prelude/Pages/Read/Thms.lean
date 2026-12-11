@@ -52,6 +52,14 @@ theorem Consistent.success {size number : Nat} {r : PageRead} {bs : List UInt8}
   let ⟨hs, hn, hl, _⟩ := (ofReader_eq_some_iff size f number bs).mp (hf _ _ hr)
   ⟨hs, hn, hl⟩
 
+/-- At one width, distinct positive page numbers cover disjoint byte intervals.
+Exact successful reads therefore admit a common sparse byte image. This gives
+no extent, density or agreement with readers at other widths. -/
+theorem consistent_of_success {size : Nat} {r : PageRead}
+    (h : ∀ p bs, r p = some bs → 0 < size ∧ 0 < p ∧ bs.length = size) :
+    Consistent size r :=
+  Proofs.Prelude.Pages.Read.consistent_of_success h
+
 /-- Two successes at different widths must agree at every shared absolute address. -/
 theorem overlap [Source α] [LawfulSource α] (src : α)
     {s t p q i j : Nat} {xs ys : List UInt8}

@@ -61,6 +61,19 @@ theorem ofReader_eq_some_iff (size : Nat) (byte? : Nat → Option UInt8)
     simp only [show 0 < size by omega, show 0 < number by omega, true_and]
     exact readExact?_eq_some_iff byte? _ _ _
 
+theorem consistent_of_success {size : Nat} {r : PageRead}
+    (h : ∀ p bs, r p = some bs → 0 < size ∧ 0 < p ∧ bs.length = size) :
+    Consistent size r := by
+  let byte? (a : Nat) := (r (a / size + 1)).bind fun bs => bs[a % size]?
+  refine ⟨byte?, fun p bs hr => ?_⟩
+  obtain ⟨hs, hp, hl⟩ := h p bs hr
+  apply (ofReader_eq_some_iff ..).mpr
+  refine ⟨hs, hp, hl, fun i hi => ?_⟩
+  have page : ((p - 1) * size + i) / size + 1 = p := by
+    rw [Nat.mul_comm (p - 1), Nat.mul_add_div hs, Nat.div_eq_of_lt hi, Nat.add_zero]
+    omega
+  simp only [byte?, page, hr, Option.bind_some, Nat.mul_add_mod_of_lt hi]
+
 theorem dense_hasCount [Extent α] {src : α} (h : Dense src) {size : Nat} (hs : 0 < size) :
     HasCount (Source.pages size src) (Extent.length src / size) := by
   intro number
