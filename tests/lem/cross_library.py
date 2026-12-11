@@ -50,7 +50,7 @@ def closures(work, src):
     return batches, rejected
 
 
-def replay(work, src):
+def replay(work, src, compiled=False):
     batches, rejected = closures(work, src)
     manifest = work / "batches.json"
     manifest.write_text(json.dumps(batches), encoding="utf-8")
@@ -63,6 +63,9 @@ def replay(work, src):
         obj = work / source.with_suffix(".olean")
         obj.parent.mkdir(parents=True, exist_ok=True)
         run(*lean, "-o", obj, source, env=env)
+    if compiled:
+        from coverage import compiled_libraries
+        lean.extend(compiled_libraries())
     rows = run(*lean, "--run", HERE / "CrossLibrary.lean", src, manifest, text=True, env=env)
     results = [json.loads(row) for row in rows.splitlines()]
     if [r["sources"] for r in results] != batches:
@@ -71,9 +74,9 @@ def replay(work, src):
         name = Path(r["sources"][0]).stem
         if r["sources"][0] in rejected:
             r["referenceError"] = rejected[r["sources"][0]]
-        if "comparisonError" in r:
-            raise SystemExit(f"{name} failed joint comparison: {r['comparisonError']}")
         if name in EXPECTED:
+            if "comparisonError" in r:
+                raise SystemExit(f"{name} failed joint comparison: {r['comparisonError']}")
             for t in ["hol", "isa"]:
                 if (r[t].get("closed"), r[t].get("open")) != EXPECTED[name]:
                     raise SystemExit(f"changed obligations in {name} on {t}: {r[t]}")
@@ -89,14 +92,17 @@ if __name__ == "__main__":
     parser.add_argument("repository", nargs="?", type=Path, help="optional local Lem repository")
     parser.add_argument("--output", type=Path, required=True, help="per-root counts and first diagnostics")
     parser.add_argument("--kernel-bool", action="store_true", help="prove the entire Bool batch on this profile")
+    parser.add_argument("--compiled", action="store_true", help="load the file checker's compiled libraries for replay")
     args = parser.parse_args()
     remote = str(args.repository.resolve()) if args.repository else URL
+    revision = run("git", "rev-parse", "HEAD", text=True).strip()
+    dirty = bool(run("git", "status", "--porcelain"))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         src = fetch(work, remote)
         run("make", "bin/lem", cwd=src)
-        rows = replay(work, src)
-        report = {"lem": REV, "silmaril": run("git", "rev-parse", "HEAD", text=True).strip(), "roots": rows}
+        rows = replay(work, src, args.compiled)
+        report = {"lem": REV, "silmaril": revision, "dirty": dirty, "roots": rows}
         args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         if args.kernel_bool:
             kernel_bool(work, src, mathematical=True)

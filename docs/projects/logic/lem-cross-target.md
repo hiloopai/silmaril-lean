@@ -443,7 +443,7 @@ memory than the ordinary replay. It leaves the repository unchanged.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests
-python3 -B tests/lem/cross_library.py --output /tmp/lem-library.json --kernel-bool
+python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
 ```
 
 The [runner][corpus] invokes the pinned compiler with both selections,
@@ -461,7 +461,9 @@ The checking-only profile is proved equal to `Standard.mathematical`.
 The corpus run does not evaluate the claims. The optional kernel check
 separately proves the complete original Bool link under this profile,
 equal carrier interpretations and all 22 Boolean assertions per target.
-The report distinguishes pinned emission from successes in the joint checker.
+The report distinguishes pinned emission, separate Standard links and joint
+acceptance. Drop `--compiled` to interpret the whole file checker. Both
+modes use kernel reduction for the optional proof.
 
 [collections]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Thms.lean
 [collections-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Tests.lean
