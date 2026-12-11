@@ -193,16 +193,16 @@ theorem clearFlags_defined : X86FlagChoices.Defined clearFlags := ⟨rfl, rfl, r
 
 /-- **LPS resumes an `fsSt` at a `syscall`** at the next offset, with `rax` the answer, `rcx` the
 return address (the new `rip`) and `r11 = flagsImg`, for every flag choice and every effect
-without memory writes. -/
+without memory or permission changes. -/
 theorem fs_resume {o o' : Nat} (k : X86FlagChoices.Choice) (eff : SyscallEffect)
     (ha : a ≠ 158#64) (hw : eff.writes = []) (hz : eff.zeros = []) (hu : eff.unmaps = [])
-    (hc : eff.copies = [])
+    (hc : eff.copies = []) (hp : eff.protects = [])
     (hr : codeBase + BitVec.ofNat 64 o + 2#64 = codeBase + BitVec.ofNat 64 o') :
     resume (trapAt (fsSt o a c d s di r11) k) eff =
       fsSt o' eff.ret (codeBase + BitVec.ofNat 64 o') d s di flagsImg := by
   have hfl := X86FlagChoices.completeFlags_eq_self clearFlags k clearFlags_defined
   have hm : applyMemoryEffect fsMem eff = fsMem := by
-    simp [applyMemoryEffect, hw, hz, hu, hc]
+    simp [applyMemoryEffect, hw, hz, hu, hc, hp]
   simp only [resume, x86AdvancePastSvc, x86ApplyEffectNative, trapAt, trapped,
     X86FlagChoices.completeState, fsSt, hfl, hm, State.read, fsRegs, Option.some.injEq,
     State.write]
@@ -233,7 +233,7 @@ theorem fs_written {segs : List Segment} (k : X86FlagChoices.Choice) :
   have h0 : resume (trapAt fsWriteSt k) (fileWEff segs (trapAt fsWriteSt k) hiBytes) =
       fsSt 22 (lenWord hiBytes) rcWrite 2#64 dataBase outFd flagsImg :=
     fs_resume (o := 20) (o' := 22) (a := 1#64) (c := 0) (d := 2#64) (s := dataBase) (di := outFd)
-      (r11 := 0) k (fileWEff segs (trapAt fsWriteSt k) hiBytes) (by decide) rfl rfl rfl rfl
+      (r11 := 0) k (fileWEff segs (trapAt fsWriteSt k) hiBytes) (by decide) rfl rfl rfl rfl rfl
       (by decide)
   have h1 := movRax_step (o := 22) (o' := 27) (a := lenWord hiBytes) (c := rcWrite) (d := 2#64)
     (s := dataBase) (di := outFd) (r11 := flagsImg) 3#32 3#64 (by decide) (by decide) (by decide)
@@ -251,7 +251,7 @@ theorem fs_closed (k : X86FlagChoices.Choice) :
   have h0 : resume (trapAt fsCloseSt k) (mkEffect 0 [] []) =
       fsSt 34 0 rcClose 2#64 dataBase outFd flagsImg :=
     fs_resume (o := 32) (o' := 34) (a := 3#64) (c := rcWrite) (d := 2#64) (s := dataBase)
-      (di := outFd) (r11 := flagsImg) k (mkEffect 0 [] []) (by decide) rfl rfl rfl rfl (by decide)
+      (di := outFd) (r11 := flagsImg) k (mkEffect 0 [] []) (by decide) rfl rfl rfl rfl rfl (by decide)
   have h1 := movRax_step (o := 34) (o' := 39) (a := 0) (c := rcClose) (d := 2#64)
     (s := dataBase) (di := outFd) (r11 := flagsImg) 60#32 60#64 (by decide) (by decide) (by decide)
     (by decide)

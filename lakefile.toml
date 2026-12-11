@@ -904,6 +904,12 @@ name = "elf-staged"
 root = "ElfStaged"
 srcDir = "tools/elf-staged"
 
+# Verified STORELD1 preflight in front of upstream storeld-run (docs/projects/formats/storeld.md).
+[[lean_exe]]
+name = "storeld-preflight"
+root = "StoreldPreflight"
+srcDir = "tools/storeld-preflight"
+
 # The explorer's ELF tab data (tools/elf-pages, docs/projects/systems/elf-reader.md).
 [[lean_exe]]
 name = "elf-pages"
