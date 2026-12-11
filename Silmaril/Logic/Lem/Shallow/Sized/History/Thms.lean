@@ -46,10 +46,7 @@ variable {ss : Sources} (b : Linked t ss) (q : Goal b.world)
 theorem Linked.found {key} (h : b.lookup key = some q) : q ∈ b.files.goals ∧ q.key = key :=
   ⟨List.mem_of_find?_eq_some h, eq_of_beq (List.find?_some (p := fun x : Goal _ => x.key == key) h)⟩
 
-theorem Goal.curried_eq : q.curried b = q.Holds b := by
-  cases q with
-  | fixed x => exact curriedOrigin_eq x
-  | family x f => exact (x.curriedAt_eq _).trans (propext (x.sourceAt_iff (b.operations f).types).symm)
+theorem Goal.curried_eq : q.curried b = q.Holds b := Proofs.curried_eq b q
 
 theorem Goal.viaCurried {P : Prop} (hp : P) (eq : q.curried b = P) : q.Holds b :=
   (q.curried_eq b).mp (eq.mpr hp)

@@ -6,6 +6,7 @@ public import Silmaril.Logic.Lem.Pattern.Source.Completion.Whole
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Clients
 public import Lean.Data.Json
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
+public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Read
 public import Silmaril.Logic.Lem.Recursion.Clauses.Written.Read
 public import Silmaril.Logic.Lem.Recursion.Nominal.Binary.Written.Read
 
@@ -110,12 +111,10 @@ def bundle (inc : Component p.rules r p.types) (proof : Authority p r) (hooks : 
   | some more => B.union more
 
 def partialReader :=
-  let inc : Component p.rules (Out10.rules p) p.types :=
-    (Component.right (a := Recursion.Nominal.Mutual.rules p.groups t) (b := p.rules) rfl).trans
-      (Component.right (a := Out10.policy t) (b := (Recursion.Nominal.Mutual.rules p.groups t).union p.rules rfl) rfl)
+  let inc := Out10.standard p
   let normal := Authority.standard p
   let hooks := (Out10.adapter p).hooks
-  (bundle p inc (normal.extend (out10 p)) hooks none).readerWith p inc 256 hooks
+  (bundle p inc (normal.extend (out10 p)) hooks (some (Out10.Written.withOrdinary p))).readerWith p inc 256 hooks
 
 def exception (x : JobResult) : Json :=
   let kind := match x.job with

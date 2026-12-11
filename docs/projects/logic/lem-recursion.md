@@ -2025,10 +2025,11 @@ result are needed. `r.origin` identifies the active source job.
 `r.site.unresolved` and `r.absent` establish that `Out10.eval` is
 unavailable in the final public namespace and both runtime tables.
 
-- `r.site.substitution` recovers the nominal fold and its equations
+- `r.site.written` recovers the original branch trees and
+  `r.site.substitution` recovers the nominal fold and its equations
   for `tsubst_term replacement name subject`. Recursive calls descend
   into the lambda body or the two application children. The first two
-  arguments remain available in each arm. `Nominal.Mutual.hooksWith`
+  arguments remain available in each arm. `Nominal.Mutual.hooksUsing`
   requires an equality proof for any replacement implementation.
   [The executable specialization][outexec] expands saved terms and
   recognizes the closed Leibniz comparison on byte strings. The
@@ -2069,17 +2070,55 @@ Isabelle/HOL models. `NoTotal.targets` excludes a total selector there.
 the linked symbol in the parent interpretation. These results do not
 certify an external printer or prover run.
 
+To read the two installations, use [`Out10.Written.bundle p`][outbundle]
+with `Out10.standard p` and `(Out10.adapter p).hooks`. The callback
+at line 29 reuses `Nominal.Mutual.Whole.Inputs.pinned?`. It checks
+the primitive step and recovers the selected source equations from
+the defining policy. At line 38 `Reading.operand` locates each of
+the three premises and six head arguments in the original declaration.
+The request for `eval` stays on that declaration. The
+[contract][outspec] also requires that the name be vacant.
+
+Use `Out10.Written.withOrdinary p` for an importing development.
+The reduction policy cannot authorize recursive definitions, and
+the nominal policy always publishes scheme keys. At declarations
+without those keys, `Written.selector` enables the existing
+ordinary recursion checks. This lets the [test checkpoint](lem-positive-tests.md)
+require all five Out10 jobs and all 17 original imports. The
+mathematical histories cover 2,583 jobs for HOL4 and 2,537 for
+Isabelle/HOL. Both keep the selector refutation.
+
+`Reading.facts_eq` identifies finite derivations from these original
+trees with those of the witness batch in any preceding model with
+standard data and list operations. Other imported values may vary.
+`Reading.specification_iff` proves that the existing witness contract
+already implements this least predicate, including the checked
+operations at a common witness encoding. `Reading.no_selector`
+proves impossibility for the original trees at the designated
+interpretation of the completed link. No arbitrary value is supplied.
+
+[`Written.scheduled`][outschedule] recovers both readings from the
+issued jobs alone. The public substitution table uniquely solves the
+source equations. The reduction and witnesses refer to the same
+preceding functions. `Written.at_inputs` transfers both facts to any
+target model solving the translated definitions and agreeing on the
+initial signature and primitive batches. `Written.hol4` and
+`Written.isabelle` exhibit such a model for each checked refutation.
+They impose no truth condition on imported claims.
+
 Run the [intact replay][outreplay] from the checkout root. An optional
 last argument names a local Lem Git repository containing the pin.
 The driver compares the projected syntax of all 18 files to the
-reference parser, checks both printer diagnostics and exercises every
-witness, a later client and negative cases. It records source and
+reference parser, checks both printer diagnostics, requires both Whole
+readings and exercises every witness, a later client and negative cases. It records source and
 syntax hashes. It does not force full quantification or discharge
-imported claims. Lean checks the soundness of the certificates.
-The full file replay is an executable test.
+imported claims. The [kernel regression][outtests] checks a smaller
+Boolean free-variable traversal and rejects a call on the parent.
+It also audits the source and target theorems. The intact Out10 link
+and reader decisions are executable observations.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Split.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Recursion.Examples.Out10.Targets +Silmaril.Logic.Lem.Recursion.Examples.Out10.Written.Tests +Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Split.Tests'
 PYTHONPATH=tests/lem python3 -B -m recursion.out10
 ```
 
@@ -2093,6 +2132,10 @@ PYTHONPATH=tests/lem python3 -B -m recursion.out10
 [outthms]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Thms.lean
 [outcapture]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Substitution.lean
 [outtargets]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Targets.lean
+[outtests]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Written/Tests.lean
+[outbundle]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Written/Read.lean
+[outspec]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Written/Defs.lean
+[outschedule]: ../../../Silmaril/Logic/Lem/Recursion/Examples/Out10/Written/Thms.lean
 [outreplay]: ../../../tests/lem/recursion/out10.py
 
 ### Class-constrained binary folds

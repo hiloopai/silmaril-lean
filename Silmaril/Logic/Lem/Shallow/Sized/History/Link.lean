@@ -49,7 +49,8 @@ structure CheckedFile (t : Surface.Target) (reg : Registry) (w : World) (hooks :
   names : Names trace (nameRules reg f trace.selected.val.2) code
   goals : List (Goal v)
   placed : goals.map Goal.site = path.sites code
-  checked : fill (fileBudget f) (path.sites code) = .ok ⟨goals, placed⟩
+  reader : Reader w
+  checked : fill (reader.forward code.extension) (fileBudget f) (path.sites code) = .ok ⟨goals, placed⟩
 
 abbrev CheckedFile.jobs (a : CheckedFile t reg w hooks f v) := a.trace.selected.val.2
 
@@ -58,7 +59,7 @@ def CheckedFile.register (a : CheckedFile t reg w hooks f v) : Registry :=
   (a.name, ⟨scope.exports, accessible reg scope.requests, a.jobs.flatMap NameRestriction.introduced⟩) :: reg
 
 def check (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w.types)
-    (f : Surface.File) (ready : Ready reg f) : Check (Σ v, CheckedFile t reg w h f v) :=
+    (read : Reader w) (f : Surface.File) (ready : Ready reg f) : Check (Σ v, CheckedFile t reg w h f v) :=
   match named : moduleName f with
   | none => reject (origin f) "invalid Lem module filename"
   | some name =>
@@ -71,11 +72,11 @@ def check (t : Surface.Target) (reg : Registry) (w : World) (h : Hooks w.rules w
         | .error err => .error err
         | .ok ⟨v, code⟩ =>
           (inspect tr (nameRules reg f tr.selected.val.2) path.2 code h).bind fun ok =>
-            match checked : fill (fileBudget f) (path.2.sites code) with
+            match checked : fill (read.forward code.extension) (fileBudget f) (path.2.sites code) with
             | .error err => .error err
             | .ok qs =>
               .ok ⟨v, name, named, fresh, ready, tr, plan, path.1, path.2, code, run, ok.down,
-                qs.val, qs.property, checked⟩
+                qs.val, qs.property, read, checked⟩
     else reject (origin f) "duplicate module name"
 
 /-- The input index is the original queue. Each node witnesses the
@@ -109,7 +110,7 @@ def Chain.goals {reg w h fs out v} : Chain t reg w h fs out v → List (Goal v)
   | .nil .. => []
   | .next _ _ a rest => a.goals.map (Goal.map rest.extension) ++ rest.goals
 
-def run (t : Surface.Target) (reg : Registry) (w : World) (hooks : Hooks w.rules w.types) :
+def run (t : Surface.Target) (reg : Registry) (w : World) (hooks : Hooks w.rules w.types) (read : Reader w) :
     Nat → (fs : List Surface.File) → Check (Σ out v, Chain t reg w hooks fs out v)
   | _, [] => .ok ⟨reg, w, .nil ..⟩
   | 0, f :: _ => reject (origin f) "file budget exhausted"
@@ -117,36 +118,82 @@ def run (t : Surface.Target) (reg : Registry) (w : World) (hooks : Hooks w.rules
     match picked : pick reg (f :: fs) with
     | none => reject (origin f) "cyclic dependencies"
     | some p => do
-      let ⟨v, a⟩ ← check t reg w hooks p.file p.ready
-      let ⟨out, z, rest⟩ ← run t a.register v (hooks.forward a.code.extension) n p.rest
+      let ⟨v, a⟩ ← check t reg w hooks read p.file p.ready
+      let ⟨out, z, rest⟩ ← run t a.register v (hooks.forward a.code.extension) (read.forward a.code.extension) n p.rest
       return ⟨out, z, .next p picked a rest⟩
 
 attribute [local irreducible] Standard.Prepared.rules
+
+/-- The supplied rules must include the numeric interpretation on
+carriers equal to Standard's. Hooks are those of the actual run. -/
+structure Policy (p : Standard.Prepared t) where
+  rules : Rules
+  types : Core.TypeModel
+  aligned : types = Numeric.Vector.types p.types
+  numeric : Component (Numeric.Adapter.rules t p.types) rules (Numeric.Vector.types p.types)
+  hooks : Hooks (some rules) types
+  classes? : Option (Component (Numeric.Class.rules t) rules types) := none
+  ranges : Bool := false
+
+/-- Use a Standard supplement and its actual hooks. -/
+def Policy.component (p : Standard.Prepared t) {r}
+    (inc : Component p.rules r p.types) (hooks : Hooks (some r) p.types)
+    (classes? : Option (Component (Numeric.Class.rules t) r p.types) := none) : Policy p :=
+  let num := cast (congrArg (Component (Numeric.Adapter.rules t p.types) r) p.vectors.symm)
+    (p.numericPart.trans inc)
+  ⟨r, p.types, p.vectors.symm, num, hooks, classes?, false⟩
+
+def Policy.standard (p : Standard.Prepared t) := Policy.component p (.refl _) p.hooks
+
+def Policy.lengthClasses (p : Standard.Prepared t) :=
+  Policy.component p (Numeric.Class.base p) (Numeric.Class.standard p).hooks (some (Numeric.Class.part p))
+
+/-- Numeric and class adapters alone, on definitionally aligned
+vector carriers. This intentionally has fewer rules than Standard. -/
+def Policy.vectorClasses (p : Standard.Prepared t) : Policy p :=
+  let eq : (Numeric.Class.rules t).target = (Numeric.Adapter.rules t p.types).target := rfl
+  let cls := Elaboration.Component.left (D := Numeric.Vector.types p.types) eq
+  let num := Elaboration.Component.right (D := Numeric.Vector.types p.types) eq
+  let h := (Numeric.Class.hooks cls).orElse
+    ((Numeric.Class.Qualified.hooks cls num rfl).orElse (Numeric.Adapter.adapter t p.types _ num))
+  ⟨_, _, rfl, num, h, some cls, false⟩
+
+def Policy.reader {p : Standard.Prepared t} (a : Policy p) : Reader (World.start a.rules a.types) :=
+  fun _ hr => match a.classes? with
+    | some cls => some (.installed cls hr, a.ranges)
+    | none => if a.ranges then some (.empty, true) else none
 
 structure Linked (t : Surface.Target) (ss : Sources) where
   parsed : Parsed ss
   prepared : Standard.Prepared t
   preparation : ∃ full reals profile, Standard.prepare t parsed.val full reals profile = .ok prepared
-  valid : prepared.rules.validTypes = true
+  policy : Policy prepared
+  valid : policy.rules.validTypes = true
   exports : Registry
   world : World
-  files : Chain t [] (World.start prepared.rules prepared.types) prepared.hooks parsed.val exports world
+  files : Chain t [] (World.start policy.rules policy.types) policy.hooks parsed.val exports world
+  executed : run t [] (World.start policy.rules policy.types) policy.hooks policy.reader
+    parsed.val.length parsed.val = .ok ⟨exports, world, files⟩
   separated : exports.unavailable.all (fun (k, _) => world.vacant k) = true
 
 variable {ss : Sources}
 
 def link (p : Parsed ss) (t : Surface.Target)
     (full : Option ((D : Core.TypeModel) → Standard.Predicates D) := none)
-    (reals : Option (Standard.RealModel t) := none) (profile : Standard.Profile t := {}) :
+    (reals : Option (Standard.RealModel t) := none) (profile : Standard.Profile t := {})
+    (usingPolicy : (p : Standard.Prepared t) → Policy p := Policy.standard) :
     Check (Linked t ss) :=
   match prep : Standard.prepare t p.val full reals profile with
   | .error err => .error err
   | .ok plan =>
-    if valid : plan.rules.validTypes then (validateInputs p.val).bind fun _ => do
-      let ⟨reg, w, files⟩ ← run t [] (World.start plan.rules plan.types) plan.hooks p.val.length p.val
-      if ok : reg.unavailable.all (fun (k, _) => w.vacant k) then
-        return ⟨p, plan, ⟨full, reals, profile, prep⟩, valid, reg, w, files, ok⟩
-      else reject default "unavailable signature has a runtime implementation"
+    let a := usingPolicy plan
+    if valid : a.rules.validTypes then (validateInputs p.val).bind fun _ =>
+      match executed : run t [] (World.start a.rules a.types) a.hooks a.reader p.val.length p.val with
+      | .error err => .error err
+      | .ok ⟨reg, w, files⟩ =>
+        if ok : reg.unavailable.all (fun (k, _) => w.vacant k) then
+          .ok ⟨p, plan, ⟨full, reals, profile, prep⟩, a, valid, reg, w, files, executed, ok⟩
+        else reject default "unavailable signature has a runtime implementation"
     else reject default "conflicting or malformed built-in type namespace"
 
 def Linked.lookup (b : Linked t ss) (key : Key) := b.files.goals.find? (·.key == key)
@@ -160,5 +207,8 @@ scoped macro "lem_standard% " p:term:max t:term:max " including_sizes" : term =>
 
 scoped macro "lem_standard% " p:term:max t:term:max " with " full:term:max " including_sizes" : term =>
   `((success (Sized.History.link $p $t (some $full)) (by as_aux_lemma => lem_rfl)).val)
+
+scoped macro "lem_standard% " p:term:max t:term:max " including_sizes" " using " policy:term:max : term =>
+  `((success (Sized.History.link $p $t (usingPolicy := $policy)) (by as_aux_lemma => lem_rfl)).val)
 
 end Silmaril.Logic.Lem.Shallow

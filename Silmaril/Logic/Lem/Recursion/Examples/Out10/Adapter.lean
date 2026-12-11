@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Execute
+public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Adapter
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Linked
 
 /-! # An opt-in Out10 link retaining a refuted search request -/
@@ -151,14 +152,34 @@ def component (p : Standard.Prepared t) : Elaboration.Adapter (policy t) p.types
     else none }
 
 abbrev rules (p : Standard.Prepared t) :=
-  (policy t).union ((Nominal.Mutual.rules p.groups t).union p.rules rfl) rfl
+  (policy t).union ((Nominal.Mutual.Written.rules p.groups t).union p.rules rfl) rfl
+
+def standard (p : Standard.Prepared t) : Elaboration.Component p.rules (rules p) p.types :=
+  let nom := Nominal.Mutual.Written.rules p.groups t
+  (Elaboration.Component.right (a := nom) (b := p.rules) rfl).trans
+    (Elaboration.Component.right (a := policy t) (b := nom.union p.rules rfl) rfl)
+
+open Nominal.Mutual in
+/-- Require a reading of every original branch while retaining the executable
+implementation of string comparisons. Both use the same checked residuals. -/
+def approve (p : Standard.Prepared t) {r} (std : Elaboration.Component p.rules r p.types)
+    (inc : Elaboration.Component (Written.rules p.groups t) r p.types) : Approve p.groups t r :=
+  fun w hr hd _ d x b h free imp lib go =>
+    match Written.checkRows p std w hr hd x b go with
+    | none => reject d.span "cannot read the original Out10 recursive RHS"
+    | some cert => .ok ⟨inc.declarationStep _ _ _ _ _ _
+        ⟨x, b, h, rfl, rfl, free, imp, lib, ⟨(x.code b).exports h free⟩, fun _ => ⟨cert⟩⟩⟩
 
 def adapter (p : Standard.Prepared t) : Elaboration.Adapter (rules p) p.types :=
-  let nominal : Elaboration.Adapter (Nominal.Mutual.rules p.groups t) p.types :=
-    fun _ i =>
-      let h := Nominal.Mutual.hooksWith p.groups (Execute.implementation p) i
+  let nom := Nominal.Mutual.Written.rules p.groups t
+  let nominal : Elaboration.Adapter (nom.union p.rules rfl) p.types := fun r i =>
+    let std := (Elaboration.Component.right (a := nom) (b := p.rules) rfl).trans i
+    let own := (Elaboration.Component.left (a := nom) (b := p.rules) rfl).trans i
+    let h := Nominal.Mutual.hooksUsing p.groups (approve p std own) (Execute.implementation p)
+    let localHooks : Elaboration.Hooks (some r) p.types :=
       { plan t s d := if s.path == ["Out10"] then h.plan t s d else none
         installStep w hr hd s d pub go := if s.path == ["Out10"] then h.installStep w hr hd s d pub go else none }
-  (component p).combine (nominal.combine p.adapter rfl) rfl
+    localHooks.orElse (p.adapter _ std)
+  (component p).combine nominal rfl
 
 end Silmaril.Logic.Lem.Recursion.Examples.Out10

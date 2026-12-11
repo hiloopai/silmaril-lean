@@ -23,8 +23,8 @@ private theorem occurs {d : Surface.Decl} {ds : List Surface.Decl} (mem : d ∈ 
 private theorem foreign {v s d pub u} (h : (policy t).declaration v s d pub u) :
     request s d := h.choose_spec.choose.site
 
-public theorem owns (p : Standard.Prepared t) : Nominal.Mutual.Owns p.groups (rules p) := by
-  apply Nominal.Mutual.Owns.union _ (.adapter p)
+public theorem owns (p : Standard.Prepared t) : Nominal.Mutual.Written.Owns p.groups (rules p) := by
+  apply Nominal.Mutual.Written.Owns.union _ (.adapter p)
   intro _ _ _ _ _ _ _ _
   exact ⟨fun h => Bool.noConfusion (foreign h), fun _ bad => bad.elim⟩
 
@@ -102,23 +102,38 @@ include a in
 public theorem no_selector (z : Symbols b.world) : NoTotal (block z) :=
   no_total z (apart _ _ (constructors a))
 
+public theorem justified (p : Standard.Prepared t) {w v : World} {s d pub ts ms rs}
+    (hr : w.rules = some (rules p)) (src : d.val = .relations ts ms rs)
+    (metadata : pub.metadata = ["eval"]) (origin : Reconstruction.Authorized w v s d pub) :
+    Justified t w.frame s d pub v.frame := by
+  obtain ⟨r, on, hj⟩ := origin
+  cases Option.some.inj (on.symm.trans hr)
+  obtain ⟨span, node⟩ := d
+  cases src
+  have base := (Nominal.Mutual.Written.ownsRelations (P := p.groups) (want := fun _ => true)).union p.ownsRelations rfl
+  have excluded : ¬ Indreln.Source.Adapter.Justified t w.frame s ⟨span, .relations ts ms rs⟩ pub v.frame := by
+    rintro ⟨_, _, _, _, publication, _⟩
+    cases metadata.symm.trans (congrArg Publication.metadata publication)
+  rcases hj with ((yes | h) | ⟨_, bad | h, _⟩)
+  · exact yes
+  · exact (excluded (base _ _ _ _ _ _ _ _ (.inl h))).elim
+  · contradiction
+  · exact (excluded (base _ _ _ _ _ _ _ _ (.inr ⟨_, h⟩))).elim
+
+include a in
+public theorem before_no_total {w v : World} {s d} (e : Evidence t v s d) (same : w.frame = v.frame)
+    (f : Extension w b.world) :
+    NoTotal (Indreln.Source.Comparison.reindex e.sourceRules.profile e.original.group.linked.block) := by
+  rw [e.sourceRules.clauses]
+  apply no_total
+  rw [← same]
+  exact pull f (apart _ _ (constructors a))
+
 public theorem realized : a.Realized ∧ ∀ z : Symbols b.world, ∃ r : Named b.world "reduce" reduction, Exact z r := by
   obtain ⟨w, job, ext, _⟩ := b.installed a.job
-  obtain ⟨r, hr, hj⟩ := job.justified
-  have rule : some (rules p) = some r :=
-    b.files.extension.rules_eq.symm.trans (ext.rules_eq.trans (job.extension.rules_eq.trans hr))
-  cases Option.some.inj rule
-  have base := Indreln.Source.Adapter.OwnsRelations.mutualRec (P := p.groups) |>.union p.ownsRelations rfl
-  have exceptional : Justified t w.frame a.scope a.decl a.pub job.world.frame := by
-    have excluded : ¬ Indreln.Source.Adapter.Justified t w.frame a.scope a.decl a.pub job.world.frame := by
-      rintro ⟨_, _, _, _, pub, _⟩
-      have e := a.metadata.symm.trans (congrArg Publication.metadata pub)
-      cases e
-    rcases hj with ((yes | h) | ⟨args, bad | h, _⟩)
-    · exact yes
-    · exact (excluded (base _ _ _ _ _ _ _ _ (.inl h))).elim
-    · contradiction
-    · exact (excluded (base _ _ _ _ _ _ _ _ (.inr ⟨args, h⟩))).elim
+  have hr := (job.extension.comp ext).rules_eq.symm.trans b.files.extension.rules_eq
+  have exceptional : Justified t w.frame a.scope a.decl a.pub job.world.frame :=
+    justified p hr rfl a.metadata job.justified
   obtain ⟨v, e, Y, before, _, ok, after⟩ := exceptional
   have localRep : Represents e.witnesses.group.linked job.world.frame := by
     rw [after]
@@ -127,10 +142,6 @@ public theorem realized : a.Realized ∧ ∀ z : Symbols b.world, ∃ r : Named 
       Indreln.Source.Adapter.lookup_exact _ e.witnesses.advertised c]
     rfl
   have rep := preserved _ ext localRep
-  refine ⟨⟨v, e, rep, ?_⟩, named e rep (job.extension.comp ext) before⟩
-  rw [e.sourceRules.clauses]
-  apply no_total
-  rw [← before]
-  exact pull job.extension (pull ext (apart _ _ (constructors a)))
+  exact ⟨⟨v, e, rep, before_no_total a e before (job.extension.comp ext)⟩, named e rep (job.extension.comp ext) before⟩
 
 end Silmaril.Logic.Lem.Recursion.Examples.Out10.Proofs

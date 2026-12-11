@@ -643,12 +643,7 @@ def check_bitwise(result, target, inventory, *, recovered=False):
         check_bindings(BITWISE, result, bindings, target)
 
 
-# Require all issued jobs of every successful test root. Only the
-# partial Out10 history may still lack readings. A missing import
-# cannot excuse a root decline. Allow these two gaps to close.
-OUT10_DECLINES = {(3, 29, 1, "install"), (4, 38, 1, "install")}
-
-
+# The refutation must also read every issued job of the original root.
 def check_readings(row, t, counts):
     path, data = row["path"], row[t]
     for mode in ("standard", "mathematical", "supplied", "completed", "refutation"):
@@ -666,6 +661,8 @@ def check_readings(row, t, counts):
         if ([f for f, _ in imports] != [f for f in result["order"] if f != path]
                 or any(type(ok) is not bool for _, ok in imports)):
             raise SystemExit(f"incomplete import readings for {path} on {t} with {mode}")
+        if partial and not all(ok for _, ok in imports):
+            raise SystemExit(f"incomplete imports of the Out10 refutation on {t}")
         if (typed["truth"] is not None or "claims" in result
                 or any(c["file"] == path for c in result["closedClaims"] + result["openClaims"])):
             raise SystemExit(f"unexpected claim or evaluation in {path} on {t}")
@@ -675,11 +672,8 @@ def check_readings(row, t, counts):
                 or matched + len(missing) != n or matched < 0 or indices != sorted(set(indices))
                 or any(i < 0 or i >= n for i in indices)):
             raise SystemExit(f"incomplete root readings for {path} on {t} with {mode}")
-        allowed = OUT10_DECLINES if partial else ()
-        for site in missing:
-            position = site["index"], site["line"], site["column"]
-            if any(type(v) is not int for v in position) or (*position, site["kind"]) not in allowed:
-                raise SystemExit(f"new reading decline in {path} on {t} with {mode} at {site}")
+        if missing:
+            raise SystemExit(f"reading decline in {path} on {t} with {mode} at {missing[0]}")
         policy = "partial" if partial else mode
         counts[policy + "-issued-root-jobs"] += n
         counts[policy + "-read-root-jobs"] += matched
@@ -887,7 +881,8 @@ def compiled_standard(work, *, test_adapters=False, example_readings=False):
         modules.extend(["Standard.Opaque.BasicTypedefs", "Recursion.Clauses.Written.Read", "Recursion.Nominal.Binary.Written.Read",
                         "Pattern.Source.Completion.Whole", "Library.Whole.Supplied", "Recursion.Unfold.Written.Local.Read",
                         "Indreln.Source.Coverage.Inputs.Thms", "Numeric.Source.Whole.Clients",
-                        "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked"])
+                        "Datatype.Source.Refutations.Defs", "Recursion.Examples.Out10.Checked",
+                        "Recursion.Examples.Out10.Written.Read"])
     if example_readings:
         modules.extend(example_adapters.READING_MODULES)
     for suffix in modules:

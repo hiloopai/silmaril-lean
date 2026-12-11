@@ -35,8 +35,7 @@ def build :=
 def client := (Shallow.success (build ht) (by rcases ht with rfl | rfl <;> lem_rfl)).val
 def batch := (seed ht).development.append (client ht)
 
-abbrev arg : Ty 0 1 :=
-  .named vectorHead ([.var 0] : List (Core.NumExpr 1)).get (Datatype.Template.arguments ([.bool] : List (Ty 0 1)))
+abbrev arg : Ty 0 1 := .vector .bool (.var 0)
 abbrev sig : FamilyProfile := ⟨0, 1, ⟨[.le (.lit 1) (.var 0)], .arr arg .bool⟩⟩
 
 def src := (Shallow.family? (seed ht).development ["Size", "head"] sig).get

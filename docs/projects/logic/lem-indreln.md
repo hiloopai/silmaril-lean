@@ -1,7 +1,7 @@
 # Linked Lem inductive relations
 
 Import [`Silmaril.Logic.Lem.Indreln`](../../../Silmaril/Logic/Lem/Indreln.lean)
-for positive, mutually recursive rules over [Lem Core](lem-core.md). For a
+for finite positive, mutually recursive rules over [Lem Core](lem-core.md). For a
 given interpretation of the earlier symbols, the following describe the same
 facts.
 
@@ -17,6 +17,130 @@ to install these symbols in the standard Lem file compiler.
 For a child from an earlier declaration, see [separate installations](#separate-installations).
 For recursive calls under a list traversal, see the
 [mapped premise policy](#mapped-premises-in-ocaml-light).
+
+## Whole premises and monotone closure
+
+Use [`Indreln.Source.Positive`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/)
+for predicate-only groups whose rules need open expressions. The
+[least-model construction](lem-positive-relations.md) uses the complete
+lattice of simultaneous predicate families. For example, a premise
+`(forall n. seen false n)` over all naturals can first enable a rule
+after infinitely many stages. Finite derivability is a characterization
+for the older rule fragment.
+
+```lean
+import Silmaril.Logic.Lem.Indreln.Source.Positive.Read
+import Silmaril.Logic.Lem.Indreln.Source.Positive.Whole
+
+open Silmaril.Logic.Lem.Indreln.Source.Positive
+
+#check readGroup?
+#check Group.Agrees.contributes
+#check Group.Agrees.member
+#check Proposal.check?
+#check Batch.generic_member
+#check Batch.issued
+#check site_admitted
+```
+
+- [`Group`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Defs.lean)
+  indexes each rule by position. Its trees read the complete premise and
+  all written arguments of the named, saturated head. Members are locals
+  in header order, preceded by the rule binders in reverse order. A
+  recursive occurrence can be a function value, including under nested
+  binders. Names in the initial context must be distinct. The judgments
+  for binder annotations and expression forms are parameters, so the
+  same rules can be specialized at different size assignments.
+- [`Group.Agrees`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Thms.lean)
+  requires the earlier model's data and list laws, realization of the
+  extension forms, and their side conditions on these very trees.
+  `contributes` characterizes one application of the Core operator by
+  evaluating the source at any candidate and local assignment.
+  `isLeast` and `member` identify the compiled predicates by closure of
+  those trees. Monotonicity is required for the **whole operator**.
+  Monotone premises and stable enabled heads suffice by `monotone_of`.
+- [`Proposal.check?`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Read.lean)
+  replays proposed types and Core clauses through the existing expression
+  reader. It checks ordinary headers, rule scopes, annotations, target,
+  publication, and freshness. Success proves equality of the emitted
+  clauses with the proposal. The proof of monotonicity must cover every
+  assignment of the shared ordinary type parameters. The checker can
+  decline a valid group, for instance if the reader runs out of fuel.
+- [`policy` and `hooks`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Install.lean)
+  are opt-in. The policy fixes the source forms and their value handler
+  in the preceding frame. The supplier proves their realization and
+  monotonicity. The installer uses the quantified Core definitions and
+  proves agreement with the unique table characterized by
+  `Batch.Specifies`. It accepts no proposed predicate values. Witness,
+  checker and mode requests require a different installer.
+- [`Evidence.tree_at`](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Whole.lean)
+  identifies the trees at the original Whole operand positions.
+  `reader` recovers jobs when the policy entails this interpretation of
+  relation groups. `Batch.issued` also works in a mixed policy.
+  `site_admitted` gives the source characterization through the actual
+  suffix in every admitted pinned model, and `Evidence.canonical` tracks
+  the exported names. For changed imports or carriers, re-establish
+  the operand laws and monotonicity there. `Batch.generic_member`
+  gives the membership law for the generic world at each such
+  carrier and assignment.
+
+### Paired source check
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Indreln/Source/Positive/Tests.lean)
+links the following three complete files and a client importing `Yes`
+on both selections. The client precedes its dependency in the input.
+The proofs establish that `Yes.yes` is the Boolean identity,
+`Singleton.singleton` holds on **every** length-one Boolean vector,
+and the named client assertion holds. The two-rule `Carry` example
+passes the candidate predicate to a lambda whose parameter shadows
+its name. The seed and follow rules together establish `carry b` for
+every Boolean. The example supplies three monotone proposals.
+Changing a premise or vector child, adding a
+witness request or giving the wrong annotation invalidates these proposals.
+
+```lem
+indreln [yes : bool -> bool]
+  intro : forall x. (x : bool) ==> yes x
+```
+
+```lem
+indreln [singleton : vector bool 1 -> bool]
+  intro : forall x. true ==> singleton [| x |]
+```
+
+```lem
+indreln [carry : bool -> bool]
+  seed : forall. true ==> carry true
+and follow : forall x. (fun carry -> carry true) carry ==> carry x
+```
+
+The [pinned compiler](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+accepts the three groups on both targets and renames the shadowing
+lambda parameter to `carry1`. Its Isabelle output keeps
+`singleton [| x |]`. Its [HOL4 printer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L1231-L1232)
+omits the vector delimiters and emits `singleton x`. This comparison
+checks compiler acceptance and emitted syntax only. The Lean
+[target theorems](../../../Silmaril/Logic/Lem/Indreln/Positive/Compile/Targets.lean)
+concern the interpretations induced by the typed Core definitions.
+No external prover replay or agreement with these emitted files is assumed.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Positive.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Indreln.Source.Positive.Tests
+```
+
+To compare the original text, save the three snippets as `yes.lem`,
+`singleton.lem` and `carry.lem` in an empty directory. With `LEM` set to the absolute
+path of a built checkout at the pin, run the following there.
+
+```sh
+export LEMLIB="$LEM/library"
+for f in yes.lem singleton.lem carry.lem; do
+  "$LEM/lem" -hol "$f" && "$LEM/lem" -isa "$f" || exit 1
+done
+grep -A1 Hol_reln *Script.sml
+grep -A2 '^inductive ' *.thy
+```
 
 ## Compiling files
 

@@ -1,8 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Recursion.Examples.Out10.Adapter
+public import Silmaril.Logic.Lem.Reconstruction.Defs
 public import Silmaril.Logic.Lem.Standard.Variant.Thms
-public import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
+public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Relations
 
 /-! # Evidence required in the completed Out10 development -/
 

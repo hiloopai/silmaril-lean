@@ -72,10 +72,10 @@ theorem entails_iff {B : Silmaril.Inst.Institution.{u, v, 0, 0, 1}}
     ∀ ν, ((Development.Target.plain c).room S).Entails (c.sen S.frag '' ps) (c.sen S.frag (p.ground V ν)) :=
   forall_congr' fun ν => Development.Target.entails_iff c S ps (p.ground V ν) cover
 
-private theorem runtime_at {D : TypeModel} (hd : w.types = D) :
+theorem runtime_at {D : TypeModel} (hd : w.types = D) :
     Development.runtime w = ⟨D, w.runtimeAt hd⟩ := by cases hd; rfl
 
-private theorem data_at {D r} (hr : w.rules = some r) (hd : w.types = D) :
+theorem data_at {D r} (hr : w.rules = some r) (hd : w.types = D) :
     @Model.reduct D _ _ w.data (w.runtimeAt hd) = @Data.model D := by
   cases hd; exact w.dataLaw (by rw [hr]; rfl)
 

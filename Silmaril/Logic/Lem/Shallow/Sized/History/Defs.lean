@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Shallow.Sized.Check
+public import Silmaril.Logic.Lem.Shallow.Sized.Conditional.Defs
 public import Silmaril.Logic.Lem.Scheduling.Execution.Defs
 
 /-! # Length-polymorphic obligations at cuts in the ordinary Lem compiler history -/
@@ -61,10 +61,13 @@ def Route.sites {xs ys : List Job} {w v : World} : Route xs ys → Code w ys v �
 inductive Goal (v : World) where
   | fixed (q : Obligation v)
   | family {origin : World} (q : Sized.Claim origin) (suffix : Extension origin v)
+  | conditional {w : World} (k : Key) (ns : Namespace) (kind : Surface.ClaimKind) (logical : kind ≠ .assertion)
+      (e : Surface.Expr) (body : Conditional.Body w ns e.val) (suffix : Extension w v)
 
 def Goal.site : Goal v → Site v
   | .fixed q => .fixed q
   | .family q ext => .family q.key q.scope q.kind q.source _ ext
+  | .conditional k ns kind _ e _ ext => .family k ns kind e _ ext
 
 def Site.map (f : Extension v z) : Site v → Site z
   | .fixed q => .fixed (q.map f)
@@ -79,26 +82,40 @@ def Goal.job (x : Goal v) := x.site.job
 def Goal.key : Goal v → Key
   | .fixed q => q.key
   | .family q _ => q.key
+  | .conditional k .. => k
 
 def Goal.map (f : Extension v z) : Goal v → Goal z
   | .fixed q => .fixed (q.map f)
   | .family q ext => .family q (ext.comp f)
+  | .conditional k ns kind h e q ext => .conditional k ns kind h e q (ext.comp f)
 
 theorem Goal.map_job (f : Extension v z) (x : Goal v) : (x.map f).job = x.job := by cases x <;> rfl
 
 theorem Goal.map_site (f : Extension v z) (x : Goal v) : (x.map f).site = x.site.map f := by cases x <;> rfl
 
-def fill (fuel : Nat) : (sites : List (Site v)) → Check {xs : List (Goal v) // xs.map Goal.site = sites}
+/-- The reader can inspect the notes at the site, never those of the final world. -/
+abbrev Reader (v : World) := (w : World) → w.rules = v.rules → Option (Conditional.Inventory w × Bool)
+
+def Reader.forward (r : Reader w) (f : Extension w v) : Reader v :=
+  fun x hx => r x (hx.trans f.rules_eq)
+
+def fill (read : Reader v) (fuel : Nat) : (sites : List (Site v)) → Check {xs : List (Goal v) // xs.map Goal.site = sites}
   | [] => .ok ⟨[], rfl⟩
   | .fixed q :: more => do
-    let tail ← fill fuel more
+    let tail ← fill read fuel more
     return ⟨.fixed q :: tail.val, congrArg (List.cons _) tail.property⟩
   | .family k ns kind e atWorld ext :: more =>
     letI := logicalDec kind
     if h : kind ≠ .assertion then do
-      let body ← (checkBody atWorld ns fuel e).map ULift.up
-      let tail ← fill fuel more
-      return ⟨.family ⟨k, ns, kind, h, e, body.down⟩ ext :: tail.val, congrArg (List.cons _) tail.property⟩
+      match read atWorld ext.rules_eq.symm with
+      | some (inv, ranges) =>
+        let body ← Conditional.checkBody atWorld ns fuel e inv ranges
+        let tail ← fill read fuel more
+        return ⟨.conditional k ns kind h e body ext :: tail.val, congrArg (List.cons _) tail.property⟩
+      | none =>
+        let body ← (checkBody atWorld ns fuel e).map ULift.up
+        let tail ← fill read fuel more
+        return ⟨.family ⟨k, ns, kind, h, e, body.down⟩ ext :: tail.val, congrArg (List.cons _) tail.property⟩
     else reject e.span "expected a sized lemma or theorem"
 
 end Silmaril.Logic.Lem.Shallow.Sized.History

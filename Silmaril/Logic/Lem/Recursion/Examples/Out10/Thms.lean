@@ -39,11 +39,29 @@ theorem only_app (z : Symbols w) (xs : Args w.types sig Fin.elim0 0)
 variable {p : Standard.Prepared t} {fs : List Surface.File}
   {b : DevelopmentWith (rules p) p.types fs} (a : Site p b)
 
+theorem justified (p : Standard.Prepared t) {v : World} {pub ts}
+    (hr : w.rules = some (rules p)) (src : d.val = .relations ts ms rs)
+    (metadata : pub.metadata = ["eval"]) (origin : Reconstruction.Authorized w v s d pub) :
+    Justified t w.frame s d pub v.frame :=
+  Proofs.justified p hr src metadata origin
+
+include a in
+theorem Site.before_no_total {v : World} (e : Evidence t v s d) (same : w.frame = v.frame)
+    (f : Elaboration.Extension w b.world) :
+    NoTotal (Comparison.reindex e.sourceRules.profile e.original.group.linked.block) :=
+  Proofs.before_no_total a e same f
+
 theorem Site.constructors : Standard.Variant.Exported b.world (schema a.old) :=
   Proofs.constructors a
 
+theorem owns (q : Standard.Prepared t) : Nominal.Mutual.Written.Owns q.groups (rules q) :=
+  Proofs.owns q
+
+theorem Site.written : Nonempty (Nominal.Mutual.Written.Solution a.recursive p.groups) :=
+  Nominal.Mutual.Written.linked a.recursive (owns p)
+
 theorem Site.substitution : Nonempty (Nominal.Mutual.Linked a.recursive p.groups) :=
-  a.recursive.linked (Proofs.owns p)
+  a.written.map (·.group)
 
 /-- Independently of the selector restriction, a variable has no
 successor in the actual original least relation. Its predicate and

@@ -30,8 +30,7 @@ attribute [local irreducible] d q
 private abbrev w := d.development.world
 private abbrev D := Vector.types d.prepared.types
 private abbrev init := World.start d.prepared.rules d.prepared.types
-private abbrev arg : Ty 0 1 :=
-  .named vectorHead ([.var 0] : List (Core.NumExpr 1)).get (Datatype.Template.arguments ([.bool] : List (Ty 0 1)))
+private abbrev arg : Ty 0 1 := .vector .bool (.var 0)
 private abbrev signal : Scheme 0 1 := ⟨[], .arr arg .bool⟩
 private theorem shape : w.frag = init.frag.sum signal.fragment := by lem_rfl
 private theorem hd : w.types = D := (operations d).types
@@ -94,7 +93,7 @@ private theorem value (changed : Bool) (i : Nat) (δ : Core.TyEnv 0)
   have fn : ((.convert call.expr same : Expr w.frag [] (ctx ls) signal.body).eval (table changed) ν ok δ ρ) =
       (fun _ : Fin i → Bool => answer changed i) := by
     apply eq_of_heq
-    refine ((eqRec_heq _ _).trans obs).trans ?_
+    refine obs.trans ?_
     exact heq_of_eq (by lem_rfl)
   exact congrFun fn _
 

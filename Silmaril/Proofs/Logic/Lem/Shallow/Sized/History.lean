@@ -101,6 +101,12 @@ theorem original_iff (b : Chain t reg w hooks fs out v) {key kind e} :
 
 variable {ss : Sources} (b : Linked t ss) (q : Goal b.world)
 
+theorem curried_eq : q.curried b = q.Holds b := by
+  cases q with
+  | fixed x => exact curriedOrigin_eq x
+  | family x f => exact (x.curriedAt_eq _).trans (propext (x.sourceAt_iff (b.operations f).types).symm)
+  | conditional _ _ _ _ _ x f => exact x.curried_eq (b.operations f)
+
 theorem models_iff :
     Development.runtime b.world ∈ (Core.plain.room b.world.frag).modelsOf (q.sentences b) ↔ q.Holds b := by
   cases q with
@@ -111,5 +117,8 @@ theorem models_iff :
   | family q f =>
     rw [Goal.family_models_iff, Development.runtime_reduct]
     exact (q.holdsAt_iff (b.operations f)).symm.trans (q.sourceAt_iff _).symm
+  | conditional _ _ _ _ _ q f =>
+    rw [Goal.conditional_models_iff, Development.runtime_reduct]
+    exact q.ground_iff (b.operations f)
 
 end Silmaril.Logic.Lem.Shallow.Sized.History.Proofs

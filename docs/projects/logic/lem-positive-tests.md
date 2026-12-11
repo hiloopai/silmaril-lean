@@ -109,9 +109,11 @@ installation with its preceding dictionary and fold components.
 The [clause reader][clause-read] checks the three independent
 functions and the interleaved group in `pats3`. Only the
 parameter grant is available to that reader. Both extra readers
-are restricted to the issuing file by `inFile_outside`. The only allowed root declines
-are the two installations at lines 29 and 38 of the partial Out10
-history. Either of those declines may disappear.
+are restricted to the issuing file by `inFile_outside`. The
+[Out10 reader](lem-recursion.md#substitution-and-reduction-in-out10)
+covers the substitution and all the original reduction operands.
+The checkpoint requires all five root jobs and all 17 imports of this partial history.
+It keeps the total selector refutation separate from successful links.
 
 The [kernel regression][boundary] withholds the reader for an
 imported type and still checks the client and the following library
