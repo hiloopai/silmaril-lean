@@ -157,6 +157,9 @@ theorem refuted : ¬goal.Targets b :=
   let I := Inputs.unused b.world.types
   fun h => (independent I).2 ((matched.targets I (realized I)).mp h)
 
+-- Changing only the keyword cannot turn this schema into a test.
+example (u : Store) : ¬ JobTyped .hol G (.claim q.key q.scope .assertion q.source) u := schema.no_assertion
+
 private abbrev yes : Surface.Expr := ⟨span 67 71, .lit (.bool true)⟩
 private abbrev fixed := Elaboration.Job.claim ["Bounds", "yes"] q.scope .assertion yes
 private abbrev family := Elaboration.Job.claim q.key q.scope q.kind q.source
@@ -228,11 +231,47 @@ theorem swapped (I : Language.Basis b.world.types) :
 
 end
 
+namespace Assertions
+open Elaboration
+
+private abbrev k := ["M", "head"]
+private abbrev ns : Namespace := .mk [] [("head", k)] []
+private abbrev profile : Numeric.Class.Qualified :=
+  ⟨⟨⟨[], ["n"]⟩, [.le (.lit 1) (.var 0)], .arr (.vector .bool (.var 0)) .bool⟩, []⟩
+private abbrev g : Store := {numeric := [.signature k profile]}
+private abbrev p : Surface.Path := ⟨⟨default, "head"⟩, []⟩
+private abbrev singleton : Surface.Expr := ⟨default, .vector [⟨default, .lit (.bool true)⟩]⟩
+private abbrev test : Surface.Expr := ⟨default, .app ⟨default, .ident p⟩ singleton⟩
+
+private theorem one : Numeric.Satisfies profile.plain.scheme.ranges (fun _ => 1) := by
+  intro c h; cases List.mem_singleton.mp h; exact Nat.le_refl _
+
+private def useHead : Qualified.Form g ns [] []
+    ⟨[], Fin.elim0, .ident p, .arr (Numeric.Vector.vec .bool 1) .bool⟩ Fin.elim0 :=
+  .call (ps := []) (ls := []) (p := p) (.family k profile rfl _ one Fin.elim0)
+    (.inl rfl) rfl (.value rfl) (fun i => i.elim0)
+
+-- The written vector selects a concrete instance of a constrained family.
+theorem fixedWidth : JobTyped .hol g (.claim ["M", "test"] ns .assertion test) g := by
+  refine .claim (ds := ⟨[], Fin.elim0⟩) (.written .closed .nil) rfl ?_
+  refine .app (a := Numeric.Vector.vec .bool 1)
+    (.form (.inr (.inr useHead)) (fun i => i.elim0)) (.form (.inr (.inl (.inl (.inr .literal)))) ?_)
+  exact Fin.cases .bool (fun i => i.elim0)
+
+theorem zero : ¬ Numeric.Satisfies profile.plain.scheme.ranges (fun _ => 0) :=
+  fun h => Nat.not_succ_le_zero _ (h _ List.mem_cons_self)
+
+example : ¬ Closure g ns .assertion test [] ⟨["a"], Fin.elim0⟩ test.val :=
+  fun h => List.cons_ne_nil _ _ h.assertion.2
+
+end Assertions
+
 run_cmd do
   for n in [``Call.exact_iff, ``Schema.admits, ``Schema.judges_iff, ``Matches.original,
       ``Matches.induced, ``Matches.targets, ``Matches.curried, ``independent, ``refuted,
       ``Mixed.Visits.sites, ``Mixed.Visits.ready, ``Mixed.Files.sound, ``Mixed.family_iff, ``Mixed.Files.targets,
-      ``realizedDevelopment, ``observed, ``swapped] do
+      ``realizedDevelopment, ``observed, ``swapped, ``JobTyped.assertion, ``Schema.no_assertion,
+      ``Assertions.fixedWidth, ``Assertions.zero] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"
