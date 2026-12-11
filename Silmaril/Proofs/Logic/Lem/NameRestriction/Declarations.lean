@@ -60,6 +60,19 @@ theorem pattern_binders {I : TypeModel} {O : @Observations I} {F : Fragment} {M 
   change Allowed rs ((p.scope []).get i).2 o.name at pass
   rwa [eq] at pass
 
+private theorem input_names {d src rhs} (ok : PatternOK rs s d pub z)
+    (lhs : lhs? s.visible d = some (src,rhs)) : InputNames (n := 0) rs [] Fin.elim0 rhs.val := by
+  obtain ⟨ts,⟨head,ann,body⟩,rfl,bare,init,_⟩ := ok
+  cases head with
+  | function => cases bare
+  | value p =>
+    unfold lhs? at lhs
+    dsimp only at lhs
+    split at lhs
+    · cases Option.some.inj lhs
+      exact (input_iff _).mp ⟨[],init,by simp⟩
+    · cases lhs
+
 theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
     (ok : PatternOK rs s d pub z) (job : Installed z s ⟨span,d⟩ pub)
     (active : z.rules = some rules) (only : Governed P rules d) :
@@ -69,7 +82,8 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
       ∃ (src : Surface.Pattern) (rhs : Surface.Expr) (a : Ty 0)
         (p : Pat w.frame.runtime a) (hp : p.Linear) (u : Closed w.frag a),
       lhs? s.visible d = some (src,rhs) ∧ (P.resolver ev lib s.visible []).resolve [] src a = .ok ⟨p,hp⟩ ∧
-      Justified w s.visible (child (ps := []) [] rhs u) ∧ pub = publication p ∧
+      InputNames (n := 0) rs [] Fin.elim0 rhs.val ∧ Justified w s.visible (child (ps := []) [] rhs u) ∧
+      pub = publication p ∧
       Total p ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name := by
   obtain ⟨w,i,after,_⟩ := job
   obtain ⟨q,h,rule⟩ := i.justified
@@ -81,7 +95,7 @@ theorem installed_pattern {rules : Rules} {P : Profile} {d : Surface.DeclNode}
   have checked : Justified w s.visible c := children _ (.head _)
   obtain ⟨lib,ev,src,rhs,lhs,hd,a,p,hp,u,res,_,total,published,prem,law⟩ := declaration_after decl after
   rw [prem] at checked
-  exact ⟨w,f,lib,ev,src,rhs,a,p,hp,u,lhs,res,checked,published,total,law,
+  exact ⟨w,f,lib,ev,src,rhs,a,p,hp,u,lhs,res,input_names ok lhs,checked,published,total,law,
     pattern_binders (published ▸ ok) law⟩
 
 end Silmaril.Logic.Lem.NameRestriction.Proofs

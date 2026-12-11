@@ -169,8 +169,7 @@ theorem direct_binders (s : SameScope l ls C) {b body} (p : Pat M a)
     (names : rowNames ns ls (Shape.localRow ns b).1 = (p.scope []).map Prod.fst)
     (pat : (bindingRhs b).all fun h => (ns.constructorAt [h.1.val]).isSome)
     (safe : Safe rs ns ls C (.letIn b body) (s.outward (p.feed x (p.close l rhs))).erase) :
-    (∃ xs, scrutinee? ls C (Shape.localRow ns b).2 = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ∧
-    ∀ x ∈ p.scope [], Allowed rs x.2 x.1 := by
+    InputNames rs ls C (Shape.localRow ns b).2.val ∧ ∀ x ∈ p.scope [], Allowed rs x.2 x.1 := by
   have len : (rowParams ns (Shape.localRow ns b).1 ls).length = (p.scope []).length := by
     simp [rowParams, names]
   have eq := strip_out s.types p x (p.close l rhs)
@@ -178,8 +177,8 @@ theorem direct_binders (s : SameScope l ls C) {b body} (p : Pat M a)
   obtain ⟨inp,ok | ok⟩ := direct_sub pat safe eq
   · rw [leading_cast, domains] at ok
     have empty : p.scope [] = [] := by simpa using (List.append_eq_nil_iff.mp ok).1
-    exact ⟨inp, by simp [empty]⟩
-  · exact ⟨inp, leading_binders p rhs (leading_cast s.types _) names ok⟩
+    exact ⟨(input_iff _).mp inp, by simp [empty]⟩
+  · exact ⟨(input_iff _).mp inp, leading_binders p rhs (leading_cast s.types _) names ok⟩
 
 private theorem leading_rename {k} {Γ' : Ctx n k} (f : Indreln.Binders.Ren Γ Γ') (t : Term F Γ a) :
     leading (Indreln.Binders.rename f t).erase = leading t.erase := by

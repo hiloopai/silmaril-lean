@@ -48,9 +48,36 @@ def scrutinee? (ls : List String) (Γ : Ctx n ls.length) (e : Surface.Expr) : Op
   | ⟨_, .lit _⟩ => some []
   | ⟨_, .paren u⟩ | ⟨_, .block u⟩ | ⟨_, .typed u _⟩ | ⟨_, .access u _ _⟩ => scrutinee? ls Γ u
   | ⟨_, .app u v⟩ => do return (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
+  | ⟨_, .ite c u v⟩ => do return (← scrutinee? ls Γ c) ++ (← scrutinee? ls Γ u) ++ (← scrutinee? ls Γ v)
+  | ⟨_, .record none fs⟩ => do return (← fs.mapM fun f => scrutinee? ls Γ f.2).flatten
+  | ⟨_, .record (some u) fs⟩ => do
+    return (← scrutinee? ls Γ u) ++ (← fs.mapM fun f => scrutinee? ls Γ f.2).flatten
   | ⟨_, .tuple xs⟩ | ⟨_, .list xs⟩ | ⟨_, .vector xs⟩ => do return (← xs.mapM (scrutinee? ls Γ)).flatten
   | _ => none
 termination_by sizeOf e
+decreasing_by
+  all_goals first
+    | decreasing_tactic
+    | have := List.sizeOf_lt_of_mem ‹f ∈ fs›; cases f; simp_all; omega
+
+/-- Source inputs with no nested term binders. Local uses, including
+the root of a projected path, respect the nearest lexical domain.
+Global paths and record labels introduce no variables. -/
+inductive InputNames (rs : Table) (ls : List String) (Γ : Ctx n ls.length) : Surface.ExprNode → Prop where
+  | ident {p} : (∀ i, ls.finIdxOf? p.root.val = some i → Allowed rs (Γ i) p.root.val) → InputNames rs ls Γ (.ident p)
+  | lit (x) : InputNames rs ls Γ (.lit x)
+  | paren {u} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.paren u)
+  | block {u} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.block u)
+  | typed {u ty} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.typed u ty)
+  | access {u lo hi} : InputNames rs ls Γ u.val → InputNames rs ls Γ (.access u lo hi)
+  | app {u v} : InputNames rs ls Γ u.val → InputNames rs ls Γ v.val → InputNames rs ls Γ (.app u v)
+  | ite {c u v} : InputNames rs ls Γ c.val → InputNames rs ls Γ u.val → InputNames rs ls Γ v.val →
+      InputNames rs ls Γ (.ite c u v)
+  | record {base fs} : (∀ u ∈ base, InputNames rs ls Γ u.val) → (∀ f ∈ fs, InputNames rs ls Γ f.2.val) →
+      InputNames rs ls Γ (.record base fs)
+  | tuple {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.tuple us)
+  | list {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.list us)
+  | vector {us} : (∀ u ∈ us, InputNames rs ls Γ u.val) → InputNames rs ls Γ (.vector us)
 
 /-- Undo the selector applications in `Pattern.Pat.feed`. The remaining
 lambdas carry the domains of the pattern binders, including unused ones. -/

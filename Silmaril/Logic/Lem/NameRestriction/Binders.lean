@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Proofs.Logic.Lem.NameRestriction.CharacterClasses
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Rules
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Validation
+import Silmaril.Proofs.Logic.Lem.NameRestriction.Input
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Sites
 import Silmaril.Proofs.Logic.Lem.NameRestriction.Inventory
 
@@ -39,6 +40,13 @@ section
 variable {F G : Fragment} {n : Nat} {ls : List String} {ns : Namespace}
     {Γ : Ctx n ls.length} {t : Linked F n ls.length}
     {e : Surface.ExprNode} {xs ys : List (Site n)} {rs : Table}
+
+/-- Even when a pattern ignores the input, each local use in the source
+has its ambient domain. No branch or field can hide an unchecked binder. -/
+theorem input_iff (e : Surface.Expr) :
+    (∃ xs, scrutinee? ls Γ e = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ↔
+      InputNames rs ls Γ e.val :=
+  Proofs.input_iff e
 
 /-- The sites belong to the checked body independently of the traversal budget. -/
 theorem Sites.unique (a : Sites ns ls Γ e t xs) (b : Sites ns ls Γ e t ys) : xs = ys :=

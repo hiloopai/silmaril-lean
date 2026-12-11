@@ -60,8 +60,7 @@ theorem direct_binders (s : SameScope l ls C) {b body} (p : Pat M a)
     (names : rowNames ns ls (Shape.localRow ns b).1 = (p.scope []).map Prod.fst)
     (pat : (bindingRhs b).all fun h => (ns.constructorAt [h.1.val]).isSome)
     (safe : Safe rs ns ls C (.letIn b body) (s.outward (p.feed x (p.close l rhs))).erase) :
-    (∃ xs, scrutinee? ls C (Shape.localRow ns b).2 = some xs ∧ ∀ i ∈ xs, Allowed rs i.type i.name.val) ∧
-    ∀ x ∈ p.scope [], Allowed rs x.2 x.1 :=
+    InputNames rs ls C (Shape.localRow ns b).2.val ∧ ∀ x ∈ p.scope [], Allowed rs x.2 x.1 :=
   Proofs.direct_binders s p x rhs names pat safe
 
 /-- Coverage is immaterial to the spelling check. The last branch

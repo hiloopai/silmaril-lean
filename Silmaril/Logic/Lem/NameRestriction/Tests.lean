@@ -135,6 +135,9 @@ private def casesWith (x : String) : List String := [
 private def nominal := typeDecl "x" ++ " type u = t type box = | Box of u "
 private def adapted := [
   "let (xyz,ok) = (X,true)",
+  "let (xyz,ok) = (if true then X else X,true)",
+  "type r = <|slot : t|> let <|slot=xyz|> = <|slot=X|>",
+  "type r = <|slot : u|> val f : r -> bool let f q = let <|slot=xyz|> = <|q with slot=X|> in true",
   "let (Box (xyz : u)) = Box X",
   "let f = let [xyz] = [X] in true",
   "val f : bool let f = let [(xyz : u);x2] = [X;X] in true",
@@ -163,8 +166,10 @@ private def adapted := [
 -- A selector can lose its entire argument. Reject initializers whose
 -- embedded binders cannot be checked at their inferred static types.
 #guard both fun t =>
-  error? t (nominal ++ "let (xyz,b) = ((let y = X in X),true)") ==
-    some "cannot check restricted variable names in a pattern initializer" &&
+  ["let (xyz,b) = ((let y = X in X),true)",
+   "let (xyz,_) = (X,if true then true else (let y = X in false))",
+   "type r = <|slot : t|> let <|slot=xyz|> = <|slot=(let y = X in X)|>"].all (fun e =>
+    error? t (nominal ++ e) == some "cannot check restricted variable names in a pattern initializer") &&
   error? t (nominal ++ "let f = let [xyz] = [(let y = X in X)] in true") ==
     some "cannot check restricted variable names in this expression"
 
@@ -178,7 +183,7 @@ private def adapted := [
 
 #guard both fun t =>
   ["val f : t -> bool let f X = true", "val f : bool -> bool let f Box = Box",
-   "let y = (X : u) let z = match y with X -> true end"].all fun e =>
+   "let (y : u) = X", "let y = (X : u) let z = match y with X -> true end"].all fun e =>
     (error? t (nominal ++ e)).isNone
 
 -- Even an unused alias is checked here. Pinned Lem checks it only on use.
@@ -202,7 +207,7 @@ run_elab do
   for name in [``Datatype.Source.DeclaresAll.supportedSection, ``Standard.Linked.supportedSection,
       ``strip_feed, ``row_iff, ``compiled_iff, ``closed_binders, ``all_rows,
       ``Trace.locate, ``file_alternative, ``file_inactive, ``direct_binders,
-      ``CodeOK.pattern, ``PatternOK.binders, ``PatternOK.installed,
+      ``input_iff, ``CodeOK.pattern, ``PatternOK.binders, ``PatternOK.installed,
       ``class?_iff, ``CharClass.matches_iff, ``Rule.fromClass_iff, ``atom?_iff, ``rule?_iff,
       ``Sites.unique, ``Sites.map, ``Sites.collect, ``validate_iff, ``Safe.every, ``Safe.map, ``Safe.local, ``Safe.lambda,
       ``Safe.global_iff, ``Safe.typed_iff, ``Safe.letIn, ``CodeOK.obligation, ``CodeOK.claim, ``CodeOK.definition, ``local_entry,

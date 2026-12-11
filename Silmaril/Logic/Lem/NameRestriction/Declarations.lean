@@ -40,7 +40,8 @@ theorem PatternOK.installed {rules : Rules} {P : Profile} {d : Surface.DeclNode}
       ∃ (src : Surface.Pattern) (rhs : Surface.Expr) (a : Ty 0)
         (p : Pat w.frame.runtime a) (hp : p.Linear) (u : Closed w.frag a),
       lhs? s.visible d = some (src,rhs) ∧ (P.resolver ev lib s.visible []).resolve [] src a = .ok ⟨p,hp⟩ ∧
-      Justified w s.visible (child (ps := []) [] rhs u) ∧ pub = publication p ∧
+      InputNames (n := 0) rs [] Fin.elim0 rhs.val ∧ Justified w s.visible (child (ps := []) [] rhs u) ∧
+      pub = publication p ∧
       Total p ∧ Binds z.frame f.types_eq s p u ∧ ∀ o ∈ p.occurrences, Allowed rs o.type o.name :=
   Proofs.installed_pattern ok job active only
 
