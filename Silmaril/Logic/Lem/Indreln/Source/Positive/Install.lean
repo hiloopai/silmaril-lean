@@ -55,6 +55,21 @@ theorem installed (i : Fin b.ms.length) :
     (w.install b.package).lookup (b.key i) = some ((b.symbol i).map Hom.right) := by
   simp only [World.install, World.batch, package, lookup_key]
 
+/-- At another carrier the generic table has the same source
+characterization wherever these operations realize the specified
+handler and the operator is monotone at this assignment. -/
+theorem generic_member {U : TypeModel} (δ : TyEnv b.ps.length)
+    {μ : Reconstruction.Expression.Handler (L.forms w.frame s.visible b.ps)
+      (@Reconstruction.Expression.Site.Value b.ps U δ)}
+    (ok : b.group.Agrees (@World.model w U) δ μ b.ok)
+    (mono : Monotone (Indreln.Positive.consequences (@World.model w U) δ b.group.clauses))
+    (i : Fin b.ms.length) (xs : Args U b.sig δ i) :
+    Binders.applyPred (b.sig i).types (@World.model (w.install b.package) U _ (.inr (.rel i)) δ) xs = true ↔
+      ∀ Y, b.group.Closed (@World.model w U) δ μ Y → xs ∈ Y i := by
+  refine (Indreln.Positive.Compile.eval_declaration _ δ _ mono i xs).trans ?_
+  rw [Indreln.Positive.mem_iff]
+  simp only [ok.closed_iff]
+
 end Batch
 
 /-- The rule constrains both frames. An installation cannot silently
@@ -85,9 +100,19 @@ abbrev Supply (L : Dialect T) (t : Surface.Target) (r : Rules) :=
   (w : World) → w.rules = some r → w.types = T → (s : Scope) → (d : Surface.Decl) →
     (pub : Publication) → Source.Reader w s.visible → Option (Batch L t w s d pub)
 
+/-- Leave generated symbols and numeric family publications to their
+respective adapters even when these hooks are tried first. -/
+def plan (t : Surface.Target) (s : Scope) (d : Surface.Decl) : Option (Elaboration.Check Publication) :=
+  match d.val with
+  | .relations _ ms _ =>
+    if !generates ms && ms.all (fun m => (Elaboration.parameters m.scheme.quant).isSome) then
+      Adapter.plan t s d
+    else none
+  | _ => none
+
 noncomputable def hooks (inc : (policy L t).Included r) (supply : Supply L t r) :
     Elaboration.Hooks (some r) T where
-  plan := Adapter.plan
+  plan := plan
   install w on ht s d pub go :=
     (supply w on ht s d pub go).map fun b => .ok (b.install inc on)
 

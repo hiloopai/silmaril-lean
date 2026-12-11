@@ -38,6 +38,7 @@ open Silmaril.Logic.Lem.Indreln.Source.Positive
 #check Group.Agrees.contributes
 #check Group.Agrees.member
 #check Proposal.check?
+#check Batch.generic_member
 #check Batch.issued
 #check site_admitted
 ```
@@ -79,8 +80,9 @@ open Silmaril.Logic.Lem.Indreln.Source.Positive
   `site_admitted` gives the source characterization through the actual
   suffix in every admitted pinned model, and `Evidence.canonical` tracks
   the exported names. For changed imports or carriers, re-establish
-  the operand laws and monotonicity there. The generic compiler alone
-  does not certify leastness for a nonmonotone reinterpretation.
+  the operand laws and monotonicity there. `Batch.generic_member`
+  gives the membership law for the generic world at each such
+  carrier and assignment.
 
 ### Paired source check
 

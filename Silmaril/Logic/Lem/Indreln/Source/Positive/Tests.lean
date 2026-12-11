@@ -250,7 +250,7 @@ private theorem refuses (i : Bool) :
 
 run_elab do
   for n in [``Group.Agrees.contributes, ``Group.Agrees.closed_iff, ``Group.Agrees.monotone_of, ``Group.Agrees.member,
-      ``Batch.specifies_unique, ``Proposal.check?, ``Evidence.tree_at, ``Batch.issued, ``site_admitted,
+      ``Batch.specifies_unique, ``Batch.generic_member, ``Proposal.check?, ``Evidence.tree_at, ``Batch.issued, ``site_admitted,
       ``source, ``paired, ``yes_value, ``assertion, ``singleton_value, ``carry_value, ``refuses] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
