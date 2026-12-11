@@ -18,7 +18,8 @@ private theorem items {x : Surface.Expr} {xs : List Surface.Expr} {a : Ty ps.len
     have same := (TupleShape.ordinary (TupleShape.clear_ordinary hc)).2
     rw [same] at eq
     exact (amb (by simpa [eq, TupleShape.clear] using hc)).elim
-  | @list _ b _ hh ht =>
+  | list hh ht =>
+    rename_i b
     exact ⟨⟨b, valid, Ty.list.inj eq⟩, hh, ht⟩
 
 theorem listAgreement {hook : GroupExpressionHook w} {fuel hint span x y xs}

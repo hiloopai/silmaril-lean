@@ -61,11 +61,20 @@ def AtomLinks (name : String) (xs : List Surface.Expr) (a : Atom w.frag σ Γ) :
     ∀ j, TermLinks w c.visible c.blocked (List.ofFn c.names) ps ls Γ
       (xs.get (j.cast h.symm)).val (a.args j)
 
+/-- A visible conjunction must resolve to the standard operator and
+compute conjunction on its whole domain at the designated runtime. -/
+inductive Conjunction (w : World) (ns : Namespace) : Prop where
+  | syntax : ns.values.lookup "&&" = none → Conjunction w ns
+  | imported (f : w.frag.Const ⟨0, .arr .bool (.arr .bool .bool)⟩) :
+      ns.values.lookup "&&" = some ["Bool", "&&"] →
+      w.lookup ["Bool", "&&"] = some ⟨_, f⟩ →
+      (∀ a b : Bool, w.runtime _ f Fin.elim0 a b = (a && b)) → Conjunction w ns
+
 inductive PremiseLinks : Surface.ExprNode → Premise w.frag σ Γ → Prop where
   | test {e t} : TermLinks w c.visible c.blocked (List.ofFn c.names) ps ls Γ e t →
       PremiseLinks e (.test t)
   | call {e name xs a} : Spine e name xs → AtomLinks c ls Γ name xs a → PremiseLinks e (.call a)
-  | both {l op r p q} : op.val = "&&" → c.visible.values.lookup "&&" = none →
+  | both {l op r p q} : op.val = "&&" → Conjunction w c.visible →
       PremiseLinks l.val p → PremiseLinks r.val q → PremiseLinks (.binop l op r) (.both p q)
   | paren {e p} : PremiseLinks e.val p → PremiseLinks (.paren e) p
   | block {e p} : PremiseLinks e.val p → PremiseLinks (.block e) p

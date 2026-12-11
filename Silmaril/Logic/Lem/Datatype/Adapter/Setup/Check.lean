@@ -20,6 +20,10 @@ def Prepared.advance (P : Prepared) (s : Scope) (k : Key) (ds : List Surface.Typ
     (b : Source.Batch s.path (environment P.ledger s.visible ds) ds) : Prepared where
   types := b.checked.install P.types
   builtins := P.builtins
+  indexed := P.indexed
+  realizesIndexed := (P.rebase _ (fun c hc =>
+    b.checked.agrees P.types c (Source.Groups.heads b.declared hc))).realizesIndexed
+  coversIndexed g hg _ hc := List.mem_append_right _ (Source.Groups.heads b.declared (P.coversIndexed g hg hc))
   ledger := remember b P.ledger
   families := ⟨k, P.ledger, schema b⟩ :: P.families
   realizes := List.forall_mem_cons.mpr
@@ -46,6 +50,23 @@ def Protected.advance (Q : Protected I heads) (s : Scope) (k : Key) (ds : List S
   within _ hc := List.mem_append_right _ (Source.Groups.heads b.declared (Q.within hc))
   agrees c hc := (Q.plan.advance_agrees s k ds b c (Q.within hc)).trans (Q.agrees c hc)
 
+def Protected.advanceIndexed (Q : Protected I heads) (s : Scope) (k : Key) (ds : List Surface.TypeDef)
+    (b : Indexed.Batch s.path (environment Q.plan.ledger s.visible ds) ds) : Protected I heads :=
+  let P := Q.plan
+  let D := b.labels.install P.types b.checked
+  have agree : Agrees P.ledger.heads D P.types :=
+    fun c hc => b.labels.agrees _ _ c (Source.Groups.heads b.declared hc)
+  have sub : P.ledger.heads ⊆ (rememberIndexed b P.ledger).heads :=
+    fun _ hc => List.mem_append_right _ (Source.Groups.heads b.declared hc)
+  let R := P.rebase D agree
+  let plan : Prepared := { R with
+    ledger := rememberIndexed b P.ledger
+    covers := fun g hg _ hc => sub (R.covers g hg hc)
+    indexed := ⟨k, P.ledger, b.schema⟩ :: P.indexed
+    realizesIndexed := List.forall_mem_cons.mpr ⟨b.labels.realizes _ _, R.realizesIndexed⟩
+    coversIndexed := List.forall_mem_cons.mpr ⟨fun _ hc => hc, fun g hg _ hc => sub (P.coversIndexed g hg hc)⟩ }
+  ⟨plan, fun _ hc => sub (Q.within hc), fun c hc => (agree c (Q.within hc)).trans (Q.agrees c hc)⟩
+
 /-- This pass allocates carriers only. Every original declaration,
 including declarations skipped here, goes to the actual file linker. -/
 def prepareScope (target : Surface.Target) : Nat → Protected I heads → Scope → List Surface.Decl →
@@ -62,10 +83,17 @@ def prepareScope (target : Surface.Target) : Nat → Protected I heads → Scope
         prepareScope target n P next.val.1 rest
     | .types ds =>
       let some first := ds.head? | reject d.span "empty type declaration"
-      (Source.elaborate s.path (environment P.plan.ledger s.visible ds) ds).bind fun b => do
+      let E := environment P.plan.ledger s.visible ds
+      let key := s.key first.name.val
+      match Source.elaborate s.path E ds with
+      | .ok b =>
         let p := publication b
         unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
-        prepareScope target n (P.advance s (s.key first.name.val) ds b) (s.install p d.val) rest
+        prepareScope target n (P.advance s key ds b) (s.install p d.val) rest
+      | .error _ => (Indexed.elaborate s.path E ds).bind fun b => do
+        let p := indexedPublication b
+        unless availableTypes s ds && p.valid s do reject d.span "conflicting datatype publication"
+        prepareScope target n (P.advanceIndexed s key ds b) (s.install p d.val) rest
     | _ => prepareScope target n P s rest
 
 def prepareFiles (target : Surface.Target) (builtins : List TypeCtor) :

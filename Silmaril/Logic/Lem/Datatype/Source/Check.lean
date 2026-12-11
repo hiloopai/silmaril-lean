@@ -43,7 +43,8 @@ private def declare (path : Key) (E : Env) (d : Surface.TypeDef) :
     if unique : all.Nodup then return ⟨{ nominal with ctors := all }, .variant fresh e unique⟩
     else reject span s!"duplicate constructors in {x}"
 
-private def declareAll (path : Key) (E : Env) :
+/-- Check the shared lexical declarations before inspecting any inductive fields. -/
+def declareAll (path : Key) (E : Env) :
     (ds : List Surface.TypeDef) → Check {F // DeclaresAll path E ds F}
   | [] => .ok ⟨E, .nil⟩
   | d :: ds => do

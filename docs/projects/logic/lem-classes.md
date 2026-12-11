@@ -464,6 +464,34 @@ neither its truth nor a class law. Run the signed, inferred, override,
 shadowing and malformed-prefix regressions with
 `lake build --wfail +Silmaril.Logic.Lem.Classes.Adapter.ClaimTests`.
 
+Two more forms arise in the pinned library.
+
+- [`List.splitAt_append` and `splitAt_length`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L654-L661)
+  destructure one result with a local pair pattern. For two distinct,
+  unannotated variable names, `Elaboration.matrixHint` relates both
+  locals to the same product. `pairLetHint_iff` characterizes every
+  successful typing and sequence of dictionary proposals by a typing
+  of the right-hand side and of the body under two monomorphic locals.
+  It requires unambiguous product grouping. Both claims retain one
+  payload parameter. Only the append claim needs `Eq` on it.
+- [`Map.member_empty`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L214-L226)
+  quantifies a key. The map's value type is also free. When a
+  predicate consumes a qualified global, `inspected_argument`
+  recovers the typed predicate, the exact key and carrier of its
+  operand, and the surrounding unary Boolean operators.
+  `predicate_determines` proves that substitutions agreeing on
+  the leading domains and this carrier are identical. The checker
+  supplies the hint only at the matching span and canonical key,
+  with the same parameters and no local shadow. A conflicting
+  expected type is an error. The map has two parameters. All
+  three class premises apply to the key.
+
+The pair pattern stays in the source. The common checker also retains
+nested quantifiers in [`index_list_eq`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L489).
+The comparisons on lists and optional values need the same payload
+dictionary. Claims in which quantifiers remain over arbitrary types
+require the full predicate model.
+
 ### Classes without methods on the target
 
 The [SetType](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L263-L269)

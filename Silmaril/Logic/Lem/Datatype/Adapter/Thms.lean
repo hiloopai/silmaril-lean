@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Observation.Thms
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Regular
 public import Silmaril.Logic.Lem.Elaboration.Thms
 import Silmaril.Proofs.Logic.Lem.Datatype.Adapter.Declared
 
@@ -11,17 +12,30 @@ namespace Silmaril.Logic.Lem.Datatype.Adapter
 open Core Elaboration
 variable (P : Prepared)
 
-/-- Clients can add new interpretations before startup, provided all
-previously protected interpretations stay the same. -/
-@[expose] def Prepared.rebase (D : TypeModel) (same : Agrees P.ledger.heads D P.types) : Prepared :=
-  { P with
-    types := D
-    realizes := fun g mem =>
-      (P.realizes g mem).congr (fun c hc => same c (P.covers g mem (List.mem_append_right _ hc)))
-        (fun i => same _ (P.covers g mem (List.mem_append_left _ (List.mem_ofFn.mpr ⟨i, rfl⟩)))) }
+/-- The source occurrence supplies existence. Uniqueness at its original
+path and ordered member names identifies the carriers and all exports. -/
+theorem Declared.regular {P : Prepared} {v : World} {ds} {S : Schema}
+    (src : Declared P v S.header.modulePath ds)
+    (names : (Source.inductives ds).map (·.name.val) = S.header.names)
+    (same : UniqueAt P S) :
+    ∃ h : S.group.Realizes v.types,
+      ∀ i c x, (S.group.body i).constructorName c = some x → Exports v.frame h i c x :=
+  Proofs.regular src names same
 
 /-- A use of an installed type specializes the original body by
 simultaneous substitution in its separate numeric and ordinary slots. -/
+theorem Assigned.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
+    (a : Assigned P s ds) {d : Surface.TypeDef} (mem : d ∈ ds) {e : Source.Entry}
+    (binding : a.batch.scope.visible.lookup (s.key d.name.val) = some e)
+    {ps : List String} {ts : List Surface.Ty} {args : List (Source.Arg (rigidProfile ps))}
+    (children : TypeArgs (s.install a.pub (.types ds)).visible ps ts args)
+    (ok : Source.Arg.Fits args e.params) :
+    TypeIn (s.install a.pub (.types ds)).visible ps (.app ⟨d.name, []⟩ ts)
+      (bindingType e args ok) := by
+  obtain ⟨_, _, same, lookup, _⟩ := a.binding d mem
+  cases Option.some.inj (same.symm.trans binding)
+  exact TypeIn.binding lookup children ok
+
 theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
     (a : Allocation P s ds) {d : Surface.TypeDef} (mem : d ∈ ds) {e : Source.Entry}
     (binding : a.batch.scope.visible.lookup (s.key d.name.val) = some e)
@@ -29,10 +43,8 @@ theorem Allocation.instantiates {P : Prepared} {s : Scope} {ds : List Surface.Ty
     (children : TypeArgs (s.install (publication a.batch) (.types ds)).visible ps ts args)
     (ok : Source.Arg.Fits args e.params) :
     TypeIn (s.install (publication a.batch) (.types ds)).visible ps (.app ⟨d.name, []⟩ ts)
-      (bindingType e args ok) := by
-  obtain ⟨_, _, same, lookup, _⟩ := a.binding d mem
-  cases Option.some.inj (same.symm.trans binding)
-  exact TypeIn.binding lookup children ok
+      (bindingType e args ok) :=
+  (Assigned.regular a).instantiates mem binding children ok
 
 variable {P} {w v : World} (e : Extension w v) {H : Header} {G : Group H}
 
@@ -71,6 +83,34 @@ theorem ExposesFamily.after {h : G.Realizes w.types} {i : H.Index} {c : G.Tag i}
         (Curried.curry δ _ _ (h.make ν δ i c)) := by
   obtain ⟨f, found⟩ := hc
   exact ⟨e.includes rfl f, e.family found, family_after e rfl h f i c⟩
+
+namespace Mixed.Exports
+variable {heads : H.Index → TypeCtor} {L : Indexed.Labels G heads} {h : L.Realizes w.types}
+  {i : H.Index} {c : G.Tag i} {x : String}
+
+/-- The published ordinary symbol computes the curried tree injection
+at every assignment of the parameters of this member. -/
+theorem ordinary (hc : Mixed.Exports w.frame h i c x) (plain : (heads i).numArity = 0) :
+    letI := w.types
+    ∃ z : w.frag.Const ⟨_, L.ctorTy i c anchor⟩, w.lookup (H.modulePath ++ [x]) = some ⟨_, z⟩ ∧
+      ∀ δ, w.runtime _ z δ = Curried.curry δ _ _ (h.make i (anchor, δ) c) := by
+  obtain ⟨f, found⟩ := hc
+  let _ := w.types; rw [ite_eq_left plain] at found
+  exact ⟨f.hom _ (.ctor i c anchor), found, fun δ => congrFun (congrFun (congrFun f.agrees _) _) δ⟩
+
+/-- A sized member's actual family implements the injection at every width. -/
+theorem family (hc : Mixed.Exports w.frame h i c x) (sized : (heads i).numArity ≠ 0) :
+    letI := w.types
+    ∃ f : Pattern.Includes w.runtime h.model,
+      w.familyAt (H.modulePath ++ [x]) = some ((L.ctorFamily i c).map f.hom) ∧
+      ∀ ν ok δ, HEq (w.runtime _ (((L.ctorFamily i c).map f.hom).symbol ν ok) δ)
+        (Curried.curry δ _ _ (h.make i (ν, δ) c)) := by
+  obtain ⟨f, found⟩ := hc
+  let _ := w.types; rw [ite_eq_right sized] at found
+  exact ⟨f, found, fun ν ok δ => (heq_of_eq ((L.ctorFamily i c).eval_map f.hom _ _ f.agrees ν ok δ)).trans
+    (L.ctorFamily_eval i c ν h δ ok)⟩
+
+end Mixed.Exports
 
 variable {ps ls : List String} {Γ : Ctx ps.length ls.length} {ns : Namespace} {fs : Fields}
   {R : Record P w.types ps.length} {base : Option (Child w.frag Γ R.branch.self)}

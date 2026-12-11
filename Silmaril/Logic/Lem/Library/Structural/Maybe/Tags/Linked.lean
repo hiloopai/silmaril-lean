@@ -51,7 +51,8 @@ def allocated : Datatype.Group (header old) := header_eq ▸ family.schema.group
 
 theorem profile : allocated = group old := shape_injective (by lem_rfl)
 
-def check : Checked base (header old) (group old) := ⟨family, family_eq, header_eq, profile⟩
+def check : Checked base (header old) (group old) :=
+  ⟨family, family_eq, by lem_rfl, header_eq, profile⟩
 
 variable {D : TypeModel} (h : (group old).Realizes D)
 

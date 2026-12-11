@@ -17,7 +17,9 @@ inductive Action where
 
 variable {H : Header} {G : Group H} {ν : Sizes H.lengths} {i : H.Index} {c : G.Tag i}
 
-def Op.action : {a : Ty H.params} → G.Op ν i c a → Action
+variable {n k : Nat} {r : Ty n} {ts : Fin k → Ty n}
+
+def methodAction : {a : Ty n} → Method r ts a → Action
   | _, .ctor => .ctor
   | _, .literal _ => .literal
   | _, .make => .make
@@ -26,10 +28,15 @@ def Op.action : {a : Ty H.params} → G.Op ν i c a → Action
   | _, .get j => .get j.val
   | _, .set j => .set j.val
 
-theorem Op.action_inj {a b : Ty H.params} {x : G.Op ν i c a} {y : G.Op ν i c b}
-    (h : x.action = y.action) : HEq x y := by
-  cases x <;> cases y <;> simp [Op.action] at h <;> try rfl
+theorem methodAction_inj {a b : Ty n} {x : Method r ts a} {y : Method r ts b}
+    (h : methodAction x = methodAction y) : HEq x y := by
+  cases x <;> cases y <;> simp [methodAction] at h <;> try rfl
   all_goals cases Fin.ext h; rfl
+
+abbrev Op.action {a : Ty H.params} (o : G.Op ν i c a) := methodAction o
+
+theorem Op.action_inj {a b : Ty H.params} {x : G.Op ν i c a} {y : G.Op ν i c b}
+    (h : x.action = y.action) : HEq x y := methodAction_inj h
 
 /-- Numeric instance, group member, constructor and operation in declaration order. -/
 def Sym.code : {s : Scheme} → G.Sym s → List Nat × Nat × Nat × Action

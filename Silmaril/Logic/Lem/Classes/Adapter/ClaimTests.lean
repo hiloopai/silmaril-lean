@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
+
 /-! # Dictionary premises of parsed logical claims
 
 The claim sites and signatures use the List, Relation and Map library
@@ -127,6 +128,161 @@ private def invalid := [
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   selected t && collections t && invalid.all fun src =>
     !(Standard.linkSources t [("basic_classes.lem", basics), ("list.lem", list ++ src)]).isOk
+
+-- The index has a rigid nat domain. Its two uses determine the
+-- outer binders even though the inner quantifier hides the result.
+private def indexed := "
+open import Basic_classes List Maybe
+instance forall 'a 'b. Eq 'a, Eq 'b => (Eq ('a * 'b))
+  let (=) x y = false
+end
+val (<->) : bool -> bool -> bool
+let (<->) x y = if x then y else if y then false else true
+val dest_init : forall 'a. list 'a -> maybe (list 'a * 'a)
+let dest_init l = Nothing
+val index : forall 'a. list 'a -> nat -> maybe 'a
+let index l n = Nothing
+val (++) : forall 'a. list 'a -> list 'a -> list 'a
+let (++) xs ys = ys
+val isPrefixOf : forall 'a. Eq 'a => list 'a -> list 'a -> bool
+let isPrefixOf xs ys = xs = ys
+lemma dest_init_nil : (dest_init [] = Nothing)
+"
+
+private def indexEq := "(forall l1 l2. ((forall n. index l1 n = index l2 n) <-> (l1 = l2)))"
+
+private def prefixAlt := "forall l1 l2. isPrefixOf l1 l2 <-> (exists l3. l2 = (l1 ++ l3))"
+
+private def inputs {w} (site : Elaboration.Obligation w) (text : String) :
+    Option Elaboration.ClauseInputs := do
+  let f ← (Surface.parseFileNamed "index.lem" ("lemma p: " ++ text)).toOption
+  let [⟨_, .claim _ _ _ e⟩] := f.decls | none
+  let (bs, body) ← Elaboration.leadingUniversal e.val
+  Elaboration.universalInputs site.origin site.scope 256 ⟨e.span, .quant true bs body⟩
+
+private def indexedScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("list.lem", list), ("maybe.lem", maybe), ("probe.lem", indexed)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d => Id.run do
+    let some site := d.development.obligations.getLast? | return false
+    unless site.key == ["Probe","dest_init_nil"] && site.body.params.length == 1 &&
+      site.body.locals == [eq0] && site.body.usesInputs do return false
+    let shadow := "forall l1 l2. ((exists n l1. index l1 n = index l2 n) <-> (l1 = l2))"
+    for claim in [indexEq, prefixAlt, shadow] do
+      let some c := inputs site claim | return false
+      unless c.params.length == 1 do return false
+      let σ := fun (_ : Fin c.params.length) => Core.Ty.param (0 : Fin 1)
+      let a : Core.Ty 1 := .list (.param 0)
+      unless c.types.map (Core.Ty.subst σ) == [a, a] do return false
+      let some ds := c.extra σ | return false
+      -- Both occurrences require equality on the same list payload.
+      unless ds.map Prod.fst == [eq0, eq0] do return false
+    for bad in ["exists l. l = l",
+                "forall xs. forall n n. index xs n = Nothing",
+                "forall xs. forall Nothing. index xs Nothing = Nothing",
+                "forall xs. forall n. index xs n",
+                "forall xs. forall n. index xs missing = Nothing"] do
+      unless (Surface.parseFileNamed "index.lem" ("lemma p: " ++ bad)).isOk do return false
+      if (inputs site bad).isSome then return false
+    -- The inference symbol cannot replace the real full quantifier.
+    let decl := "open import Basic_classes Probe lemma index_list_eq : " ++ indexEq
+    match Standard.linkSources t (src ++ [("checks.lem", decl)]) with
+    | .ok _ => return false
+    | .error e => return e.message == "full quantification is unavailable at this type"
+
+#guard [Surface.Target.hol, .isabelle].all indexedScope
+
+private def member := "
+let not x = if x then false else true
+val member : forall 'k 'v. MapKeyType 'k, SetType 'k, Eq 'k => 'k -> map 'k 'v -> bool
+let inline member k m = k = k
+lemma member_empty : (forall k. not (member k empty))
+lemma bare : (forall k. member k empty)
+"
+
+-- Inspect the lowered term as well as the printed parameter count.
+-- The empty map must retain two distinct parameters in their original positions.
+private def mapInstance {F : Core.Fragment} : {n d : Nat} → Core.Linked F n d → Bool
+  | _, _, .global r =>
+    match r.type with
+    | .arr _ (.named c _ args) =>
+      c == Library.Collections.mapHead &&
+        (List.ofFn args).map (fun a => match a with | .param i => some i.val | _ => none) == [some 0, some 1]
+    | _ => false
+  | _, _, .app f x => mapInstance f || mapInstance x
+  | _, _, .lam _ t => mapInstance t
+  | _, _, _ => false
+
+private def memberScope (t : Surface.Target) : Bool :=
+  let src := [("basic_classes.lem", basics), ("maybe.lem", maybe), ("map.lem", map ++ member)]
+  let imported := "open import Map lemma use : (forall k. not (not (member k Map.empty)))"
+  match Standard.linkSources t (src ++ [("checks.lem", imported)]) with
+  | .error _ => false
+  | .ok d =>
+    let os := d.development.obligations.drop 1
+    os.map (·.key) == [["Map","member_empty"],["Map","bare"],["Checks","use"]] &&
+      os.all (fun c => match c.body with
+        | .concrete _ => false
+        | .schema ls ds _ _ m =>
+          ds.params.length == 2 && c.body.usesInputs && mapInstance m.term.erase &&
+            ls == ["#dictionary:3:Map10:MapKeyType:0","#dictionary:13:Basic_classes7:SetType:0",eq0,"k"]) &&
+      ["assert bad : not (member true empty)", "lemma bad : forall k. member k missing",
+       "let forget a b = true lemma bad : forall k. forget [] (member k empty)"].all fun bad =>
+        !(Standard.linkSources t (src ++ [("checks.lem", "open import Map " ++ bad)])).isOk
+
+#guard [Surface.Target.hol, .isabelle].all memberScope
+
+private def num := "
+class inline (Numeral 'a) val fromNumeral : numeral -> 'a end
+val natFromNumeral : numeral -> nat
+instance (Numeral nat) let fromNumeral n = natFromNumeral n end
+"
+
+private def split := "
+open import Num Basic_classes List
+instance (Eq nat) let (=) x y = true end
+val (++) : forall 'a. list 'a -> list 'a -> list 'a
+let (++) xs ys = ys
+let (||) x y = if x then true else y
+let (&&) x y = if x then y else false
+val length : forall 'a. list 'a -> nat
+let length xs = 0
+val null : forall 'a. list 'a -> bool
+let null xs = true
+val splitAt : forall 'a. nat -> list 'a -> (list 'a * list 'a)
+let splitAt n xs = ([], xs)
+lemma site : true
+"
+
+private def splitScope (t : Surface.Target) : Bool :=
+  let src := [("num.lem", num), ("basic_classes.lem", basics), ("list.lem", list), ("split.lem", split)]
+  match Standard.linkSources t src with
+  | .error _ => false
+  | .ok d => Id.run do
+    let some site := d.development.obligations.getLast? | return false
+    let bind := "forall n xs. let (xs1,xs2) = splitAt n xs in "
+    for (text, expected) in [(bind ++ "(xs = xs1 ++ xs2)", [eq0]),
+        (bind ++ "((length xs1 = n) || ((length xs1 = length xs) && null xs2))", []),
+        ("forall n xs. let (xs,n) = (n,xs) in (length n = xs)", [])] do
+      let some c := inputs site text | return false
+      unless c.params.length == 1 do return false
+      let σ := fun (_ : Fin c.params.length) => Core.Ty.param (0 : Fin 1)
+      unless c.types.map (Core.Ty.subst σ) == [.nat, .list (.param 0)] do return false
+      let some ds := c.extra σ | return false
+      unless ds.map Prod.fst == expected do return false
+    for bad in [bind ++ "xs1", bind ++ "xs = missing",
+                "forall n xs. let (x,x) = splitAt n xs in x = xs",
+                "forall n xs. let (x,y) = null xs in x = y"] do
+      unless (Surface.parseFileNamed "bad.lem" ("lemma p: " ++ bad)).isOk do return false
+      if (inputs site bad).isSome then return false
+    return true
+
+#guard [Surface.Target.hol, .isabelle].all splitScope
+
+-- A flat triple and a right-nested pair have the same Core carrier.
+example : (Elaboration.pairLetInputs (n := 0)
+    (fun i => if i.val = 1 then .prod .bool .bool else .nat)).isNone := by decide +kernel
 
 -- A generic client cannot add unused premises or impersonate a
 -- source binder. Conflicting types for one private name are rejected.

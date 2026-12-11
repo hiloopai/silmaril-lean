@@ -181,10 +181,47 @@ def comparisonBody (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
       return ⟨.app fn.term arg.term, .app fn.lowers arg.lowers⟩
     | e => reject e.span "expected a binary comparison"
 
+/-- Follow the right argument through applications and transparent grouping.
+Match the resolved key again when passing a hint to the original checker. -/
+def operandSpan : Surface.ExprNode → Surface.Span → Option Surface.Span
+  | .ident _, s => some s
+  | .app _ ⟨s, x⟩, _ | .paren ⟨s, x⟩, _ | .block ⟨s, x⟩, _ => operandSpan x s
+  | _, _ => none
+
+def predicateHook (w : World) (hook : GroupExpressionHook w) (ps : List String)
+    (k : Key) (span : Surface.Span) (a : Core.Ty ps.length) : GroupExpressionHook w :=
+  fun ns qs go ls Γ δ e hint group =>
+    let original := fun h => hook ns qs go ls Γ δ e h group
+    if e.span != span then original hint else
+    let operand : Bool := match e.val with
+      | .ident p => !(ls.contains p.root.val) &&
+          ((ns.resolve p.root.span (components p)).toOption.map Subtype.val == some k)
+      | _ => false
+    if same : operand = true ∧ ps = qs then
+      let b := same.2 ▸ a
+      match hint with
+      | some expected =>
+        if expected = b then original hint else some (reject span "conflicting predicate argument type")
+      | none =>
+        some do
+          let x ← requireType span b (← go ls Γ δ e (some b) group)
+          return ⟨b, x⟩
+    else original hint
+
 def comparisonClaim? (fuel : Nat) (w : World) (hook : GroupExpressionHook w) (ns : Namespace)
     (e : Surface.Expr) : Option (Check (ClaimBody w ns e.val)) :=
   let check := fun ls (body : Surface.Expr) (scope : MatrixScope ns e.val ls body.val) => do
-    let c ← inferComparison w ns fuel ls body
+    let some c := inferComparison w ns fuel ls body | do
+      let span ← operandSpan body.val body.span
+      let c ← inferQualifiedPredicate w ns fuel ls body
+      some do
+        let ⟨extra, h⟩ ← requireInputs body.span ((inputProposals c.matrix).map List.eraseDups)
+        if ok : validInputs extra ls then
+          let forward := predicateHook w hook c.domains.params c.operand span c.carrier
+          let t ← requireType body.span .bool (← synthUsing w forward ns c.domains.params fuel
+            (inputNames extra ls) (inputCtx c.domains.ctx extra) body (some .bool))
+          return ClaimBody.schema _ _ body.val (.predicate c scope h ok) t
+        else reject body.span "invalid predicate dictionary inputs"
     some do
       let ⟨extra, h⟩ ← requireInputs body.span ((inputProposals c.matrix).map List.eraseDups)
       if ok : validInputs extra ls then
