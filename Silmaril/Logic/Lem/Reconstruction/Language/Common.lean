@@ -16,6 +16,8 @@ structure Store where
   values : List (Key × Scheme) := []
   ordinary : List Classes.Adapter.Note := []
   numeric : List Numeric.Class.Note := []
+  /-- Generated families with rigid type, size and dictionary inputs. -/
+  rigidModes : List Key := []
   tokens : List (String × Scheme) := []
   tokenFamilies : List (String × Numeric.Source.Signature) := []
 

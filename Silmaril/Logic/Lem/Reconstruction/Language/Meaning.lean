@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Reconstruction.Language.Thms
 public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesMeaning
-public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Meaning
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Realization
 public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Meaning
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Meaning
 public import Silmaril.Logic.Lem.Reconstruction.Language.RetentionDefs
@@ -25,18 +25,30 @@ structure Basis (D : TypeModel) where
 
 def Basis.inputs (I : Basis D) : Inputs D := ⟨I.external.tokens, I.ops⟩
 
+/-- Rigid generation also observes the ordered recursive calls inside
+the actual trees. A values-only comparison cannot discharge that rule. -/
 def Header.Means (h : Header t g s d p u q) (I : Basis D) (A : Valuation D g) (B : Valuation D u)
-    (operands : q.Value (D := D)) : Prop :=
+    (operands : q.Value (D := D)) (trees : Option (q.Terms g s) := none) : Prop :=
   match h with
   | .input (x := x) sig .. => I.native (s.key x.val) sig.scheme =
       some (B.plain _ ⟨s.key x.val, by simp [Store.known, Store.add]⟩)
   | .types a => a.Means I.inputs B
   | .groups r => r.Means (fun δ => (I.ops δ).patterns) A.plain B.plain A.qualified B.qualified operands
+  | .rigidModes _ m _ => trees.elim False fun xs => m.Means xs I.inputs A B operands
   | .qualified r => r.Means (fun δ => (I.ops δ).patterns) A.qualified B.qualified operands
   | .settings r => r.Means I.external A.plain B.plain A.qualified B.qualified operands
 
 def Installed.Means (x : Installed t g s d p u) (I : Basis D) (A : Valuation D g) (B : Valuation D u) : Prop :=
-  A.Retains B ∧ x.header.Means I A B (Plan.denote (fun i ν => (x.terms i ν).val) I.inputs A)
+  A.Retains B ∧ x.header.Means I A B (Plan.denote (fun i ν => (x.terms i ν).val) I.inputs A) (some x.terms)
+
+/-- Recover the assignment laws for exactly the operand trees of
+the declaration in the file trace. -/
+theorem Installed.rigidModes_iff {ms rs sp ts} (h : Groups.Relations g s ms rs) (m : Groups.Relations.Rigid.Modes h)
+    (on : selected t ts = true) (xs : (h.plan (sp := sp) (ts := ts)).Terms g s)
+    (I : Basis D) (A : Valuation D g) (B : Valuation D m.publish) :
+    (Installed.mk _ (.rigidModes h m on) xs).Means I A B ↔
+      A.Retains B ∧ m.Means xs I.inputs A B (Plan.denote (fun i ν => (xs i ν).val) I.inputs A) :=
+  Iff.rfl
 
 variable {j : Job} {js : List Job}
 

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Scope
+public import Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Rigid
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Default
 
 /-! # Ordered dictionary evidence before choosing implementations -/
@@ -110,22 +110,28 @@ def Head.application : Head g n → Application g n
 def Head.Clear : Head g n → Prop
   | .value k q h σ => Classes.Adapter.clearCall (.qualified q (Slot.value k q h) : Classes.Symbol (fragment g) _) σ
   | .method c j _ σ => Classes.Adapter.clearCall (.method c j : Classes.Symbol (fragment g) _) σ
-  | .family _ q _ ν _ σ => q.needs = [] ∨ TupleShape.clear ((q.plain.scheme.body.erase ν).subst σ)
+  | .family k q _ ν _ σ => if k ∈ g.rigidModes then False
+      else q.needs = [] ∨ TupleShape.clear ((q.plain.scheme.body.erase ν).subst σ)
 
 inductive Form (g : Store) (ns : Namespace) (ps : List String) (ws : List (String × Nat)) : Forms ps where
   | call {ls Γ p} (u : Head g ps.length) (clear : u.Clear) (free : ls.finIdxOf? p.root.val = none)
       (resolved : ns.Resolves (components p) u.application.key)
       (args : ∀ i, Argument g ls Γ ws (u.application.needs i)) :
       Form g ns ps ws ⟨ls, Γ, .ident p, u.application.result⟩ Fin.elim0
+  | rigid {ls Γ p a} (r : RigidRef g ps ws ls Γ a) (free : ls.finIdxOf? p.root.val = none)
+      (resolved : ns.Resolves (components p) r.key) :
+      Form g ns ps ws ⟨ls, Γ, .ident p, a⟩ Fin.elim0
 
 def code {F} (f : Hom (fragment g) F) : Handler (Form g ns ps ws) (Site.Code F)
   | _, _, _, .call u _ _ _ args, _ =>
     (Term.apps (u.application.ref.term u.application.layout) fun i => (args i).term).map f
+  | _, _, _, .rigid r _ _, _ => r.term.map f
 
 def meaning (M : @Model D (fragment g)) (δ : TyEnv ps.length) :
     Handler (Form g ns ps ws) (Site.Value δ)
   | _, _, _, .call u _ _ _ args, _, ρ =>
     Curried.uncurry δ _ _ (u.application.layout ▸ u.application.ref.eval M δ)
       (fun i => (args i).value M δ ρ)
+  | _, _, _, .rigid r _ _, _, ρ => r.value M δ ρ
 
 end Silmaril.Logic.Lem.Reconstruction.Language.Qualified

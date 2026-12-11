@@ -37,6 +37,9 @@ def sizes (q : Numeric.Class.Qualified) (ν : Numeric.Assignment q.plain.params.
     List (String × Nat) :=
   q.plain.params.sizes.zip (List.ofFn ν)
 
+abbrev Width (q : Numeric.Class.Qualified) :=
+  {ν : Numeric.Assignment q.plain.params.sizes.length // Numeric.Satisfies q.plain.scheme.ranges ν}
+
 /-- No facts about implementations enter the symbol space. Two admitted
 widths with identical erased types still denote distinct symbols. -/
 inductive Slot (g : Store) : Scheme → Type where

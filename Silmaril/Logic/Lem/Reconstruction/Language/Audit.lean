@@ -15,7 +15,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Implementation
 public import Silmaril.Logic.Lem.Reconstruction.Language.DatatypesThms
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Emit
 public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Ordered
-public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms
+public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Imports
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Ascii
 public import Silmaril.Logic.Lem.Reconstruction.Language.Settings.Indexed.Thms
 
@@ -341,7 +341,10 @@ def relations (rs : List Surface.Relation) : Report :=
      .rule ``Groups.Relations.Profile.lists, .law ``Groups.Relations.Requests.fixed,
      .law ``Groups.Relations.Exports.of_interprets, .law ``Groups.Relations.Exports.of_program,
      .rule ``Groups.Relations.Rigid.Typed, .law ``Groups.Relations.Rigid.Binding.installed,
-     .limit ``Groups.Relations.Requests "Whole-group exports need ordinary headers. Qualified and sized auxiliaries require a finite presentation and a program at the same rigid assignment."] ++ rs.flatMap auxiliaries
+     .rule ``Header.rigidModes, .rule ``Qualified.Form.rigid, .law ``Installed.rigidModes_iff,
+     .law ``Groups.Relations.Rigid.Modes.sound, .law ``Groups.Relations.Rigid.Modes.Means.read,
+     .law ``Groups.Relations.Rigid.Modes.retained, .law ``Groups.Relations.Rigid.Modes.Saved.chain,
+     .limit ``Groups.Relations.Rigid.Modes "Qualified and sized groups can export witness-free list modes. Each assignment needs open rule agreement and ordered search laws."] ++ rs.flatMap auxiliaries
   else [.rule ``Groups.Relations.Exports.predicates]
 
 def instanceRow : Surface.ValueDef → Report

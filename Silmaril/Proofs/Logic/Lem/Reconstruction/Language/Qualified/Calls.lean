@@ -34,10 +34,19 @@ theorem arg_eval (M : @Model D (fragment g)) (δ : TyEnv n) (ρ : Env δ Γ)
 theorem realizes (f : Hom (fragment g) F) (M : @Model D F) (δ : TyEnv ps.length)
     (ok : Condition (Form g ns ps ws) F) :
     Realizes M δ (code f) ok (meaning (M.reduct f) δ) := by
-  rintro _ _ _ ⟨u, _, _, _, args⟩ _ _
-  funext ρ
-  unfold code meaning
-  rw [Term.eval_map, Term.eval_apps, ref_eval]
-  exact congrArg _ (funext fun i => arg_eval (M.reduct f) δ ρ (args i))
+  intro _ _ _ op _ _
+  cases op with
+  | call u _ _ _ args =>
+    funext ρ
+    unfold code meaning
+    rw [Term.eval_map, Term.eval_apps, ref_eval]
+    exact congrArg _ (funext fun i => arg_eval (M.reduct f) δ ρ (args i))
+  | rigid r _ _ =>
+    funext ρ
+    unfold code meaning RigidRef.term RigidRef.value
+    rw [Term.eval_map, Term.eval_apps]
+    apply congrArg₂ (Curried.uncurry δ _ _)
+    · exact eq_of_heq ((Ref.mk (F := fragment g) _ (rigidSlot r.seen r.site) Ty.param).eval_term _ (M.reduct f) δ ρ)
+    · exact funext fun j => Indreln.Binders.eval_var _ _ _ _ j
 
 end Silmaril.Logic.Lem.Reconstruction.Language.Qualified.Proofs

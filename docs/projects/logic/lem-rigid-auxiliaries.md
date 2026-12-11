@@ -72,12 +72,69 @@ and ranges empty for [constructors][ctor], [checkers][checker] and [modes][mode]
 These trials ran the Lem front end and printers. They establish no execution
 or proof of the emitted code in a native prover.
 
-## Conditional source judgment
+## Whole source files
+
+Import `Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Imports`
+for the source and import laws and `Silmaril.Logic.Lem.Reconstruction.Language.Install`
+for realization. Use `Header.rigidModes h m on` with the usual
+`h.plan` and its scoped terms in an `Installed` node. The
+[ordinary export rule][groups] and the default linker are unchanged.
+
+* [`Rigid.Modes h`][modes] is model independent. It requires a
+  qualified or sized header, at least one mode, no witness or checker,
+  distinct fresh names, decomposable calls, and witness-free list
+  requests. Each mode is indexed by its member and written ordinal.
+  Supply its symbolic result type and prove the complete site agrees
+  with `modeCarrier` at every admitted width. The type parameters,
+  ranges and nominal requirements come directly from the group.
+  The common order of hidden inputs is the one used by the open
+  rules. Public predicates keep their own declared order.
+* [`Installed.rigidModes_iff`][installed] extracts the model law
+  for the exact trees in the file. [`Modes.Means`][realization]
+  requires least public predicates and an ordered finite presentation
+  shared by **all** modes at each assignment. The modes must satisfy
+  the existing [complete search law][meaning], including eventual
+  stability, order and multiplicity. [`Modes.sound`][sound] derives
+  these laws from `Modes.Realized` by matching the public tables to
+  admitted programs. This requires `Presents` and `Ordered` at
+  every point. Values alone cannot certify the recursive occurrences.
+* [`Qualified.Form.rigid`][calls] reads the marked indexed symbol
+  under the original parameter names and width environment. It checks
+  resolution and shadowing, then takes each hidden input from its
+  nearest typed lexical binding. The ordinary family call is blocked
+  for that canonical key. [`Modes.retained`][imports] proves that
+  subsequent typed jobs preserve the signature and this restriction.
+  Start with `m.saved p B` at publication and use `.trace` and
+  `.chain` for modeled continuations. [`Means.read`][sound] then
+  recovers the **unique** assignment, the value at that assignment
+  and its original search law. No fresh instance search is involved.
+
+The [class file][classfile] proves a model for both selections, all
+type interpretations and all dictionaries. An alias reads the two
+different Boolean answers above. A missing or changed dictionary
+fails. The [vector development][sizefile] proves exact erasure and
+a model of the two files at every width. Its second file is
+
+```lem
+import Probe
+val generic : forall ''n. vector bool ''n -> list (vector bool ''n)
+let generic = Probe.solve
+```
+
+Adding `client.lem` after `probe.lem` in the pin commands above
+prints the signature under both selections. Isabelle emits the alias.
+HOL4 reports “Recursive function with nvars” on the last line.
+The kernel tests prove the singleton result in the **source model**.
+The explicit hidden-input convention is a conditional interpretation
+of the ambiguous class mode. It gives no correctness guarantee for
+the free dictionary in the printed code.
+
+## Conditional judgment at one assignment
 
 Import `Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid.Thms`.
 The namespace is `Reconstruction.Language.Groups.Relations.Rigid` under
 `Silmaril.Logic.Lem`. The ordinary `Relations.Requests.plain` and
-`.dicts` requirements, whole-file exports and default linker are unchanged.
+`.dicts` requirements remain local to `Exports.generated`.
 
 1. [`Typed`][defs] checks selection, all original scoped operands of
    `Groups.Relations.plan` at every admitted width, and the finite
@@ -121,11 +178,20 @@ are conditional on a suitable layout and program.
 
 ```sh
 m=Silmaril.Logic.Lem.Reconstruction.Language.Groups.Rigid
-lake build --wfail +$m.Tests +$m.SizeTests
-lake env leanchecker --fresh $m.Tests
-lake env leanchecker --fresh $m.SizeTests
+lake build --wfail +$m.ClassFileTests +$m.SizeFileTests
+lake env leanchecker --fresh $m.ClassFileTests
+lake env leanchecker --fresh $m.SizeFileTests
 ```
 
+[groups]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups.lean
+[modes]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Modes.lean
+[installed]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Meaning.lean
+[realization]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Realization.lean
+[sound]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Soundness.lean
+[calls]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Qualified/Calls.lean
+[imports]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Imports.lean
+[classfile]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/ClassFileTests.lean
+[sizefile]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/SizeFileTests.lean
 [class]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Tests.lean
 [size]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/SizeTests.lean
 [defs]: ../../../Silmaril/Logic/Lem/Reconstruction/Language/Groups/Rigid/Defs.lean

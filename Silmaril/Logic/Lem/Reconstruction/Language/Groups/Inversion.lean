@@ -31,7 +31,8 @@ private theorem extension {g ns ps sizes backend site n} {qs : Fin n → Express
       | value _ => exact fun q => (Datatype.Adapter.Projects.bare q _ e).elim
       | field _ => trivial
   · cases b <;> trivial
-  · cases c with | call _ _ free _ _ => exact fun _ => free
+  · cases c with
+    | call _ _ free _ _ | rigid _ free _ => exact fun _ => free
 
 private theorem bool_type {g ns ps sizes backend ls Γ a b}
     (h : Judges g ns ps (forms g ns ps sizes backend) ls Γ (.lit (.bool b)) a) : a = .bool := by
