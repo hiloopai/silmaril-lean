@@ -2,6 +2,7 @@ module
 
 import Silmaril.Logic.Lem.Directives.Linker.Whole.Thms
 import Silmaril.Logic.Lem.Standard.Thms
+import all Silmaril.Logic.Lem.Reconstruction.Whole.Standard
 import all Silmaril.Logic.Lem.CrossTarget.Private.Thms
 import Silmaril.Logic.Lem.CrossTarget.Scheduled.Defs
 import all Silmaril.Logic.Lem.Shallow.Standard
@@ -57,8 +58,24 @@ private def identity (isa : Bool) := (Shallow.value? (shadowLink isa).developmen
 
 private theorem local_X (isa x : Bool) : (lem_at% (identity isa) []) x = x := by cases isa <;> lem_rfl
 
-example (isa : Bool) : CrossTarget.observations (shadowLink isa) = [(["Shadow","p"],true)] := by
+private theorem observed_X (isa : Bool) : CrossTarget.observations (shadowLink isa) = [(["Shadow","p"],true)] := by
   cases isa <;> lem_rfl
+
+private theorem whole_X (isa : Bool) : (Reconstruction.Whole.readLinked? (shadowLink isa)).isSome := by
+  cases isa <;> lem_rfl
+
+private theorem joint_X :
+    (CrossTarget.Spine.checkStrict (.standard (shadowLink false)) (.standard (shadowLink true))).isOk := by lem_rfl
+
+private theorem targets_X (isa : Bool) :
+    let d := shadowLink isa
+    ∃ p, Development.named d.development ["Shadow","p"] = some p ∧
+      (Development.plain.room d.signature).Entails ∅ p ∧
+      (∀ V, ((Development.hol4 V).I.obj d.signature).Entails ∅ (HOL4.FromLem.Family.sentence V p)) ∧
+      (Development.isabelle.I.obj d.signature).Entails ∅ (ToIsabelle.translate p) := by
+  obtain ⟨p, h, a, b, c⟩ := (shadowLink isa).named_targets (key := ["Shadow","p"]) (b := true)
+    (by change (CrossTarget.observations _).lookup _ = _; rw [observed_X]; rfl)
+  exact ⟨p, h, a.mpr rfl, fun V => (b V).mpr rfl, c.mpr rfl⟩
 
 -- Read the actual installation with the constructor still visible. Its
 -- only operand is the written identifier, at the formal's Boolean type.
@@ -160,6 +177,9 @@ private def examples : List Case := [
     stock := true},
   {files := both "type token = | X val f : bool -> bool -> bool" "f X X = X", stock := false},
   {files := both "type token = | X val f : bool -> token" "f X = X", stock := false},
+  {files := both ("type token = | X " ++ unary) "f X = match X with X -> true end", stock := true},
+  {files := both "type token = | X val f : bool -> token -> bool"
+    "f X t = match t with X -> X end", stock := false},
   {files := both ("type token = | X " ++ unary) "f = fun X -> true", stock := false},
   {files := [("sample.lem", "type token = | X " ++ unary ++ " let f X = true")], stock := false},
   -- These require an equation for an existing subject or foreign-token evidence.
@@ -183,7 +203,8 @@ private def checkCase (e : Case) : Bool :=
 #guard (examples.filter (!checkCase ·)).map (·.files) == []
 
 run_elab do
-  for n in [``equation, ``joint, ``original, ``local_X, ``original_X, ``polymorphic, ``separate,
+  for n in [``equation, ``joint, ``original, ``local_X, ``original_X, ``joint_X, ``whole_X, ``targets_X,
+      ``polymorphic, ``separate,
       ``Installs.definesPromise, ``Standard.Linked.definesPromise, ``fresh_value] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

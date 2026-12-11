@@ -37,6 +37,7 @@ can claim a form by returning a result, including a diagnostic.
 | Rename, ASCII, message, termination, flag | Resolve the component and canonical key, then preserve the semantic frame. Only unrestricted ASCII directives introduce a source alias. A flag has no effect. Query `presentation` on a visible or exported namespace. |
 | Inline or unrestricted transformation | Curry the formals around the annotated body in order. Check binder uniqueness, constructor conflicts and arity. A fresh identity discharges its pending signature or uses inferred types. A local ASCII spelling can discharge the original specification. |
 | Pure function representation for a pending local specification | Check the original RHS at the promised scheme. Publish the primary, save its expansion and lock the slot. |
+| Pure function representation for a pending numeric family | Check the original RHS symbolically and install the canonical family for all admissible sizes. |
 | Representation of an existing value or overriding inline | Require the complete scheme. Check the original expression in the declaration's scope. A specific representation locks its slot. A successful equation check permits replacement while preserving the symbol and model. |
 | Infix name | Accept zero formals and require a checked interpretation for the exact backend token, followed by the same equation check. |
 | Source type representation | Check both saturated types with `TypeIn` under the same distinct rigid parameters. Require the same intrinsic type. |
@@ -64,6 +65,15 @@ expression in the preceding world using the frozen signature and tuple
 grouping. The body can take zero or more explicit arguments and return
 a function. A live symbol still needs the equation check below.
 
+As in the [pinned checker][term-source], each explicit name binds the
+next argument of the declared type. For example, prepend `type token = | X`
+and replace both `f x = x` clauses by `f X = X`. The operand then
+refers to the local Boolean `X`. The constructor remains visible.
+[`representationKeys`](../../../Silmaril/Logic/Lem/Directives/Linker/Hooks.lean)
+opens only the declared prefix, retaining the domain tuple keys.
+Ordinary bindings and patterns inside the operand use their usual rules.
+Duplicate names and excess arguments fail.
+
 Given a Standard link and a function replacement job publishing
 `{values := [x]}`, [`Linked.definesPromise`](../../../Silmaril/Logic/Lem/Standard/Thms.lean)
 recovers the preceding specification, the lowering of the original curried
@@ -75,11 +85,55 @@ chosen expression rules. See the [reader and its limits](#original-directive-ope
 
 Run [`python3 -B tests/lem/paired_source.py`](../../../tests/lem/paired_source.py)
 to compare the [original cases](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/PromiseTests.lean)
-in four stock input-only modes and inspect the four printed assertions.
+in four stock input-only modes and inspect the printed assertions.
 This does not run external prover kernels. The local rule declines
-constructor shadowing and representations in another block. A single
+representations in another block. A single
 Standard selection skips inactive bodies, including faulty ones that
 stock may reject. The paired check requires both active installations.
+
+### Size-polymorphic function representations
+
+```lem
+val f : forall ''n. vector bool ''n -> bool
+declare hol target_rep function f v = true
+declare isabelle target_rep function f v = true
+assert p : f [|true|]
+```
+
+Both selections implement `f` at **every** width, including zero.
+Stock prints `T` and `True` for the given use. Replacing the body by
+`v.[0]` needs a bound such as `''n >= 1` in Silmaril. Stock accepts
+some unsafe indices and even inconsistent ranges at these sites.
+
+The [symbolic operand checker](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Defs.lean)
+opens the same ordered names for active and excluded alternatives.
+The active rule requires a fresh canonical key in the current block,
+an unlocked slot, a pending specification with no class dictionaries,
+an inhabited range, unambiguous tuple grouping and a quotation-free
+operand in the supported numeric fragment. It uses the frozen type
+namespace and the directive's lexical value scope. The witness lets
+the checker propose a typing. `Numeric.Source.Meaning.admits_iff`
+relates the domain of the checked family to **all** written constraints.
+
+* For a Standard job publishing `{families := [x]}`,
+  [`Sized.linked`](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Thms.lean)
+  recovers the installation, the definition and the suffix. Use
+  `Definition.later` to follow that suffix. `Definition.computes`
+  proves the equation of the exported family and the original operand
+  trees at every permitted size, type assignment and argument.
+* `Definition.equations_iff` characterizes the same source computation
+  in the reduct of one target model. Use `Development.Target.hol`,
+  `.hol4 V` or `.isabelle`. Supply the lexical and output inclusions,
+  the vector carriers, data and vector laws and agreement on encountered
+  numeral payloads. These family equations are additional hypotheses
+  in arbitrary models. The ordinary compiler's finite equation list
+  does not enumerate the primitive family.
+* `Numeric.Source.Whole.reader` covers the specification and selected
+  representation. Combine its installation callback with
+  `Numeric.Source.Whole.Clients.reader` to recover family calls as well.
+  The [regressions](../../../Silmaril/Logic/Lem/Directives/Linker/Sized/Tests.lean)
+  check the complete example and compare both selections, excluded
+  bodies, constraints, aliases and argument order with the pin.
 
 ### Constrained signatures and implementations in another block
 

@@ -818,9 +818,12 @@ See the [public statements][thms] for the precise hypotheses.
   interpretation and `Library.Numbers.Sites.Records.body_after` preserves
   the original checked body. `Library.Collections.Declaration.printer_preserves`
   recovers the canonical subject, the checked template and the unchanged frame.
-- `Linked.replacement` needs a defined term-representation job outside
-  `linked.foreignSites`. It yields the lowered right-hand side and the
-  canonical symbol equation at every type assignment.
+- `Linked.replacement_cases` classifies a defined term-representation
+  job outside `linked.foreignSites`. With `pub.families = []`,
+  `Linked.replacement` yields the lowering and the canonical symbol
+  equation at every type assignment. For a single-family publication,
+  [`Sized.linked`](lem-directives.md#size-polymorphic-function-representations)
+  recovers the original operand and its equation at every admitted size.
 - `Linked.inlineBinding` needs an installed `let inline` job,
   `OrdinaryInline` at that job and a binding outside the unrestricted
   bare-reference form. An explicit target list always meets the last

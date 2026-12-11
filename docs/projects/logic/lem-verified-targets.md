@@ -87,7 +87,9 @@ selection, so recheck the unfolded term after continuing.
 1. [`termJob_iff` and `classify`][sites] recover exactly the selected
    term jobs. A foreign job has a `Prepared.Printer` certificate in a
    preceding frame. An internal replacement has a lowering and runtime
-   equation from `Linked.replacement`. The source-origin theorem tracks
+   equation from `Linked.replacement` or, for an indexed family,
+   [`Sized.linked`](lem-directives.md#size-polymorphic-function-representations).
+   The source-origin theorem tracks
    the declaration node and lexical block. It makes no byte-level claim
    about an emitted file.
 2. `termKey?` resolves the subject in that job's saved lexical scope.

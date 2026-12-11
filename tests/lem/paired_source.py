@@ -24,13 +24,16 @@ import Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests
 meta import Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests
 import Silmaril.Logic.Lem.Directives.Linker.Forward.Tests
 meta import Silmaril.Logic.Lem.Directives.Linker.Forward.Tests
+import Silmaril.Logic.Lem.Directives.Linker.Sized.Tests
+meta import Silmaril.Logic.Lem.Directives.Linker.Sized.Tests
 open Silmaril.Logic.Lem.CrossTarget
 def patterns := Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests.cases.map fun (ss, ok) =>
   (ss, [ok,ok,ok,ok])
 def ordinary := patterns ++ (Patterns.Tests.cases.map fun (ss, stock, _) =>
   (ss, [stock,stock,stock,stock])) ++ Unused.Tests.cases
 open Silmaril.Logic.Lem.Directives.Linker
-#eval IO.println (Lean.toJson (ordinary, Whole.PromiseTests.cases ++ Forward.Tests.cases)).compress
+def promises := Whole.PromiseTests.cases ++ Forward.Tests.cases ++ Sized.Tests.cases
+#eval IO.println (Lean.toJson (ordinary, promises)).compress
 """
 
 
@@ -68,11 +71,11 @@ def replay(work, src):
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Patterns.Tests",
         "+Silmaril.Logic.Lem.CrossTarget.Unused.Tests", "+Silmaril.Logic.Lem.Directives.Linker.Whole.PromiseTests",
         "+Silmaril.Logic.Lem.Pattern.Source.Whole.PolymorphicTests",
-        "+Silmaril.Logic.Lem.Directives.Linker.Forward.Tests")
+        "+Silmaril.Logic.Lem.Directives.Linker.Forward.Tests", "+Silmaril.Logic.Lem.Directives.Linker.Sized.Tests")
     ordinary, promises = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
     batches = ordinary + promises
     pending = {("exact.lem",): "True", ("branch.lem",): "False", ("shadow.lem",): "True",
-               ("base.lem", "client.lem"): "False"}
+               ("base.lem", "client.lem"): "False", ("sizes.lem",): "True"}
     assertion_count = 2 * len(pending)
     modes = [[], ["-hol"], ["-isa"], ["-hol", "-isa"]]
     for index, (batch, results) in enumerate(batches):
