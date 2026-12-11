@@ -22,9 +22,6 @@ def Owns (P : Datatype.Adapter.Prepared) (r : Elaboration.Rules) (want : Elabora
 client frame, observe the functions found at the public keys. -/
 structure Solution (l : Mutual.Site dev k) (P : Datatype.Adapter.Prepared) where
   group : Mutual.Linked l P
-  trees : Trees group.layout.rows group.before.lookup (Labels.Form l.scope.visible)
-  exact : ∀ δ f,
-    Equations trees group.before.runtime δ (Labels.meaning δ) group.realization f ↔
-      f = table δ (dev.world.runtimeAt group.exports.same) group.exports.symbol
+  source : Capture group.layout group.before.frame group.terms
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written

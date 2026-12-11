@@ -34,15 +34,6 @@ theorem standard (p : Lem.Standard.Prepared t) : Owns p.groups p.rules want := b
   obtain ⟨dir, st⟩ := Mutual.Proofs.standard_excludes p w s loc ts bs u v ne
   exact ⟨dir, fun cs h => (st cs h).elim⟩
 
-private theorem exact_rhs {s d} {x : Layout P t s d} {w : Elaboration.Frame} {b : x.Terms w.frag}
-    (e : Retained x w b) (h : x.family.G.Realizes w.types) :
-    ∃ trees : Trees x.rows w.lookup (Labels.Form s.visible), ∀ δ f,
-      Equations trees w.runtime δ (Labels.meaning δ) h f ↔ f = (x.code b).run δ w.runtime h := by
-  cases e with
-  | read u on v _ _ map _ cert =>
-    refine ⟨cert.trees, fun δ f => ?_⟩
-    exact cert.equations_iff (u.dataLaw on) (u.listsLaw on) map (Labels.realizes _ (u.dataLaw on) δ) h f
-
 theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Mutual.Site b k) (ok : Owns P r want) (selected : want k) :
     Nonempty (Solution l P) := by
   obtain ⟨w, job, ext, _⟩ := b.installed l.job
@@ -58,7 +49,7 @@ theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Mutual.Site b k) (ok :
   obtain ⟨i, rfl⟩ := List.mem_ofFn.mp nameIn
   let g : Mutual.Linked l P :=
     ⟨x, i, key, pub, w, job.extension.comp ext, terms, (x.all_iff terms).mp lowered, h, imp, lib, exports.after ext⟩
-  obtain ⟨trees, rhs⟩ := exact_rhs (cert (List.any_eq_true.mpr ⟨_, l.member, selected⟩)) h
-  exact ⟨⟨g, trees, fun δ f => (rhs δ f).trans (by erw [g.exports.unique δ]; rfl)⟩⟩
+  obtain ⟨u⟩ := cert (List.any_eq_true.mpr ⟨_, l.member, selected⟩)
+  exact ⟨⟨g, u⟩⟩
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written.Proofs

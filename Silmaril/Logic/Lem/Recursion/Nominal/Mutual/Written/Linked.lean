@@ -48,13 +48,48 @@ values of the client or on successful re-elaboration of a body. -/
 theorem linked (l : Mutual.Site dev k) (owner : Owns P r) : Nonempty (Solution l P) :=
   linkedAt l owner rfl
 
-theorem Solution.typed (u : Solution l P) :
-    Typed u.group.layout.rows (Reconstruction.Expression.registered u.group.before.lookup) (Labels.Form l.scope.visible) :=
-  u.trees.typed
+namespace Solution
+variable (u : Solution l P)
 
-theorem Solution.satisfies (u : Solution l P) (δ : TyEnv 0) :
-    Equations u.trees u.group.before.runtime δ (Labels.meaning δ) u.group.realization
+theorem typed : Typed u.group.layout.rows (Reconstruction.Expression.registered u.group.before.lookup) u.source.forms :=
+  u.source.trees.typed
+
+/-- Every written expression belongs to the declaration at the public site. -/
+theorem origin (i : u.group.layout.family.Id) (c : u.group.layout.family.G.Tag i) :
+    ∃ j : Fin l.bs.length, RHSAt (u.group.layout.family.fn i) (l.bs.get j) (u.group.layout.rows.rhs i c) := by
+  obtain ⟨_, eq, _⟩ := u.group.layout.site
+  have bs := (Surface.ValueDef.recursive.inj (Surface.DeclNode.value.inj eq)).2
+  exact (congrArg (fun b => ∃ j : Fin b.length, RHSAt _ (b.get j) (u.group.layout.rows.rhs i c)) bs).mpr (Written.origin _ i c)
+
+variable (δ : TyEnv 0)
+
+/-- The equations use the original syntax. Their unique solution is
+the whole family visible through the public names in the final runtime. -/
+theorem exact (f : u.group.layout.family.Table (I := u.group.before.types) δ) :
+    Equations u.source.trees u.group.before.runtime δ (u.source.meaning δ) u.group.realization f ↔
+      f = table δ (dev.world.runtimeAt u.group.exports.same) u.group.exports.symbol := by
+  erw [u.group.exports.unique δ]
+  exact u.source.equations_iff u.group.realization δ f
+
+theorem satisfies :
+    Equations u.source.trees u.group.before.runtime δ (u.source.meaning δ) u.group.realization
       (table δ (dev.world.runtimeAt u.group.exports.same) u.group.exports.symbol) :=
   (u.exact δ _).mpr rfl
 
+/-- An induction step on the original expressions. Its hypotheses range
+over the children in all recursive fields and all changed arguments. -/
+theorem inductionOn
+    (Q : (i : u.group.layout.family.Id) → @Val _ u.group.before.types δ (u.group.layout.family.self i) →
+      u.group.layout.family.R (I := u.group.before.types) δ i → Prop)
+    (step : ∀ i c xs (f : u.group.layout.family.Table (I := u.group.before.types) δ),
+      (∀ j, Datatype.Field.All Fin.elim0 δ (fun k y => Q k y (f k y))
+        (u.group.layout.family.G.field i c j) (xs j)) →
+      Q i (u.group.realization.make Fin.elim0 δ i c xs)
+        (u.source.trees.rhs u.group.before.runtime δ (u.source.meaning δ) u.group.realization f i c xs)) :
+    ∀ i x, Q i x (table δ (dev.world.runtimeAt u.group.exports.same) u.group.exports.symbol i x) := by
+  apply u.group.exports.inductionOn δ Q
+  intro i c xs f ih
+  exact funext (u.source.evaluate u.group.realization δ f i c xs) ▸ step i c xs f ih
+
+end Solution
 end Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Written
