@@ -172,6 +172,7 @@ def namedConstructors {g s ds} (w v : World) : Datatype.Adapter.Assigned g s ds 
     S.header.lengths = 0 ∧ ∀ i c x, (S.group.body i).constructorName c = some x →
       let k := S.header.modulePath ++ [x]
       w.lookup k = none ∧ v.bodyAt k = none
+  | .nested a => ∀ c, w.lookup (a.original.key c) = none ∧ v.bodyAt (a.original.key c) = none
   | .indexed _ => False
 
 end Silmaril.Logic.Lem.Standard.Denotation.Whole

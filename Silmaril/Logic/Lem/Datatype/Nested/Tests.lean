@@ -61,8 +61,8 @@ private theorem differentInner : inner h ≠ stopAt h 1 :=
 
 end
 
-private theorem noStandard (hol : Bool) :
-    (Standard.linkFiles (if hol then .hol else .isabelle) original.val).toOption.isSome = false := by
+private theorem standard (hol : Bool) :
+    (Standard.linkFiles (if hol then .hol else .isabelle) original.val).toOption.isSome = true := by
   cases hol <;> lem_rfl
 
 private def negative := lem_files% ["bush.lem" => "type nest 'a = Stop | More of 'a * nest (nest 'a -> bool)"]

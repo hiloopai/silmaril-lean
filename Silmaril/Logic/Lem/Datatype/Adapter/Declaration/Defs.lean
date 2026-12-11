@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Indexed
+public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Nested
 public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Family
 
 /-! # Independent obligations at a datatype declaration -/
@@ -56,20 +57,27 @@ structure Lexical (s : Scope) (ds : List Surface.TypeDef) where
 inductive Assigned (P : Prepared) (s : Scope) (ds : List Surface.TypeDef) where
   | regular (a : Allocation P s ds)
   | indexed (a : IndexedAllocation P s ds)
+  | nested (a : NestedAllocation P s ds)
 
 def Assigned.batch : Assigned P s ds → Lexical s ds
   | .regular a => ⟨a.family.before, a.batch.scope, a.batch.declared⟩
   | .indexed a => ⟨a.family.before, a.batch.scope, a.batch.declared⟩
+  | .nested a => ⟨a.family.before, a.original.scope, by
+      have h := a.original.declared
+      exact Eq.mp (congrArg (fun ds => Source.DeclaresAll s.path
+        (environment a.family.before s.visible ds) ds a.original.scope) a.one.symm) h⟩
 
 def Assigned.pub : Assigned P s ds → Publication
   | .regular a => publication a.batch
   | .indexed a => indexedPublication a.batch
+  | .nested a => typePublication s.path a.original.scope ds (constructorNames ds) []
 
 def Assigned.Meaning (v : Frame) : Assigned P s ds → Prop
   | .regular a => ∃ h : a.batch.group.Realizes v.types,
       ∀ i c x, (a.batch.group.body i).constructorName c = some x → Exports v h i c x
   | .indexed a => ∃ h : a.batch.labels.Realizes v.types,
       ∀ i c x, (a.batch.group.body i).constructorName c = some x → Mixed.Exports v h i c x
+  | .nested a => Nested.Link.Exposes v a.original
 
 def Declaration (P : Prepared) (w : Frame) (s : Scope) (d : Surface.Decl)
     (pub : Publication) (v : Frame) : Prop :=

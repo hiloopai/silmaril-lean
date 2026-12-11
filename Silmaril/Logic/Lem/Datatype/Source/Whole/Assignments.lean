@@ -4,7 +4,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Declaration.Operators
 public import Silmaril.Logic.Lem.Development.Primitives.Thms
 public import Silmaril.Logic.Lem.Development.Source.Defs
 
-/-! # Consistency of the two datatype primitive tables -/
+/-! # Consistency of datatype primitive tables -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Source.Whole
@@ -74,15 +74,23 @@ theorem indexed_runtime (h : L.Realizes w.types) :
     indexed L (runtime w) ((runtime (w.install (Mixed.primitives L ks fs w fresh h))).reduct Hom.right).terms :=
   ⟨h, fun _ => rfl⟩
 
+def nested (S : Nested.Family) : PrimitiveRelation F (Nested.Link.named S) :=
+  fun N table => ∃ h : S.Realizes N.types, table = Nested.Link.reference h
+
+theorem nested_unique (S : Nested.Family) (h : S.Realizes M.types) : ∃! table, nested S M table :=
+  ⟨Nested.Link.reference h, ⟨h, rfl⟩, fun _ ⟨_, e⟩ => e⟩
+
 /-- The supply obligation selected by the actual lexical allocation. -/
 def Consistent {P s ds} (a : Assigned P s ds) (M : Core.Interpretation F) : Prop :=
   match a with
   | .regular b => ∃! table, regular b.batch.group M table
+  | .nested b => ∃! table, nested b.original.family M table
   | .indexed b => ∃! table, indexed b.batch.labels M table
 
 theorem consistent {P s ds} (a : Assigned P s ds) (h : a.Meaning w.frame) : Consistent a (runtime w) := by
   cases a with
   | regular _ => exact regular_unique _ h.choose
+  | nested _ => exact nested_unique _ _ h.choose
   | indexed _ => exact indexed_unique _ _ h.choose
 
 end Silmaril.Logic.Lem.Datatype.Source.Whole

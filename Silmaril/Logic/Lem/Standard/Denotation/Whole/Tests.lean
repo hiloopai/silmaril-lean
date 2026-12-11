@@ -219,6 +219,7 @@ private theorem named (isa : Bool) {ds} (a : Datatype.Adapter.Assigned (plan isa
     cases isa <;> lem_rfl
   have empty (k) := no_body (maybe isa).install.extension (congrFun free k) (by rw [noDefs]; simp)
   cases a with
+  | nested a => exact fun _ => ⟨congrFun free _, empty _⟩
   | indexed a =>
     have ok := a.allocated
     rw [ordinary] at ok

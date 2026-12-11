@@ -14,7 +14,9 @@ theorem ofDeclared {P : Adapter.Prepared} {w : World} {ds} {g : Datatype.Indexed
   obtain ⟨s, path, a, _, meaning⟩ := src
   cases a with
   | regular a =>
-    exact (same.2 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
+    exact (same.2.1 _ a.allocated (by rw [← a.same]; exact path) (by rw [← a.same]; exact names)).elim
+  | nested a =>
+    exact (same.2.2 _ a.allocated (a.path.trans path) (a.members.trans names)).elim
   | indexed a =>
     have eq : a.batch.schema = g := a.same.trans (same.1 _ a.allocated
       (by rw [← a.same]; exact path) (by rw [← a.same]; exact names))

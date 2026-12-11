@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Compare competing family choices with the pinned Lem printers."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from check import HERE, REV, URL, fetch, run
+
+
+def replay(work, src):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Directives.Family.Priority.Tests")
+    files = dict(json.loads(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                                "--run", HERE / "directives/Priority.lean")))
+    for name, text in files.items():
+        (work / name).write_text(text, encoding="utf-8")
+
+    def emit(name, target):
+        result = subprocess.run([src / "bin/lem", "-lib", src / "library", "-" + target, name + ".lem"],
+                                cwd=work, capture_output=True, text=True, check=True)
+        path = name + "Script.sml" if target == "hol" else name.capitalize() + ".thy"
+        return (work / path).read_text(encoding="utf-8"), result.stderr
+
+    # Moving the second registration after the matches in one file
+    # still affects the backend's choice. Keep definitions and arms.
+    _, both, single, _ = files["registry.lem"].splitlines()
+    _, *rows = files["client.lem"].replace("Flags.", "").splitlines()
+    late = "\n".join([files["flags.lem"], both, *rows, single])
+    (work / "late.lem").write_text(late, encoding="utf-8")
+    qualified = files["client.lem"].replace("open import Flags Registry", "import Registry Flags")
+    qualified = qualified.replace("with yes ->", "with Flags.yes ->")
+    (work / "qualified.lem").write_text(qualified, encoding="utf-8")
+    for name in ("client", "qualified", "late"):
+        for target in ("hol", "isa"):
+            output, _ = emit(name, target)
+            hits = re.findall(r"(?<![\w$.])((?:flags\$|Flags\.)?(?:single|both))\s+b\s+(T F|True False)\b", output)
+            ops = ["single", "both"] if target == "hol" else ["both", "both"]
+            if name == "qualified":
+                ops = [("flags$" if target == "hol" else "Flags.") + op for op in ops]
+            elif name == "client" and target == "hol":
+                # Registry.single shadows the imported eliminator's spelling.
+                ops[0] = "flags$single"
+            if hits != [(op, "T F" if target == "hol" else "True False") for op in ops]:
+                raise SystemExit(f"unexpected choices in {name} on {target}: {hits}")
+            print(name, target, *[op for op, _ in hits])
+
+    # A later registration can replace a split, but the parser/typechecker
+    # has already classified this bare occurrence as a variable.
+    premature = "\n".join([files["flags.lem"], rows[0], both, single])
+    (work / "premature.lem").write_text(premature, encoding="utf-8")
+    for target in ("hol", "isa"):
+        output, warning = emit("premature", target)
+        if "unused variable: 'yes'" not in warning or "redundant pattern: '_'" not in warning:
+            raise SystemExit(f"expected binder and unreachable wildcard on {target}")
+        if re.search(r"(both|single)\s+b\s+(T F|True False)\b", output):
+            raise SystemExit(f"unexpected call for unregistered head on {target}")
+        print("premature", target, "binder")
+
+    # Lem emits a raw match with a warning when no family covers the
+    # column. This output supplies no certificate for a case split.
+    (work / "mask.lem").write_text("""type bit = Yes | No
+declare {hol} pattern_match inexhaustive bit = [ Yes ]
+let f b = match b with Yes -> true | No -> false end
+""", encoding="utf-8")
+    for target in ("hol", "isa"):
+        output, warning = emit("mask", target)
+        if ("could not compile the following list of patterns" in warning) != (target == "hol"):
+            raise SystemExit(f"unexpected default family diagnostic on {target}")
+        if target == "hol" and "case b of Yes => T | No => F" not in " ".join(output.split()):
+            raise SystemExit("expected original uncompiled column")
+    print(f"Lem {REV} masked the datatype default only on HOL4.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repository", nargs="?", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        src = fetch(work, args.repository.resolve() if args.repository else URL)
+        run("make", "bin/lem", cwd=src)
+        replay(work, src)

@@ -50,7 +50,7 @@ theorem all_imports (P : InstallPolicy) (C : Contract start.frag) :
 
 /-- Assign the distinguished points to all monomorphic imports.
 This is an alternative interpretation of the lowered terms. -/
-def changed : @Core.Model start.types start.frag :=
+@[macro_inline] def changed : @Core.Model start.types start.frag :=
   letI := start.types
   fun s c δ => if s.arity = 0 then (s.body.denote δ).point else start.runtime s c δ
 

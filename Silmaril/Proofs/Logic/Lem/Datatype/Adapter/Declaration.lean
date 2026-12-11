@@ -28,6 +28,7 @@ theorem binding {P : Prepared} {s : Scope} {ds : List Surface.TypeDef}
     cases a with
     | regular a => exact a.bindings
     | indexed a => exact a.bindings
+    | nested a => exact a.bindings
   obtain ⟨present, same⟩ := agree d mem
   obtain ⟨e, found⟩ := Option.isSome_iff_exists.mp present
   have bound := same.trans found

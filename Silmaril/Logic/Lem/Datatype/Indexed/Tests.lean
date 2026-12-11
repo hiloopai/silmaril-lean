@@ -117,7 +117,13 @@ and y 'a =
   | O of x 'a"
 
 #guard rejected cycle "open import Schema" "finite constructor"
-#guard rejected "type t 'a = Bad of t (t 'a) | End" "open import Schema" "unsupported recursive"
+-- The indexed route still cannot use a current head in its arguments.
+-- A pure unary iteration now goes to its own checked allocation.
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  match Standard.linkSources t [("schema.lem", "type t 'a = Bad of t (t 'a) | End")] with
+  | .ok b => b.prepared.groups.indexed.isEmpty && b.prepared.groups.nested.length == 1
+  | .error _ => false
+#guard rejected "type t 'a = Bad of t (list (t 'a)) | End" "open import Schema" "unsupported recursive"
 #guard rejected "type t 'a = Bad of (t (list 'a) -> bool) | End" "open import Schema" "unsupported recursive"
 #guard rejected "type t ''n = Again of t (''n + 1)" "open import Schema" "finite constructor"
 #guard rejected schemas (program ++ " let bad = <| r with mark = true; mark = true |>") "duplicate"
