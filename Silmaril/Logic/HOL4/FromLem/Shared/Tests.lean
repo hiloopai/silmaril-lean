@@ -212,7 +212,8 @@ private theorem noCollapse (O : TypeOps) (B : Library O) :
 
 run_cmd do
   for n in [``linked, ``labels, ``poly, ``checked, ``distinct, ``reuse, ``joint, ``standard, ``missing, ``noCollapse,
-      ``allocate_inj, ``forget_restrict, ``equation_labels, ``goal_labels, ``goals_eq, ``axioms_iff, ``Port.read_subst, ``sat_iff,
+      ``schema_occurrences, ``sentence_occurrences, ``emit_occurrences,
+      ``allocate_inj, ``names_key, ``compile_prepare, ``forget_restrict, ``equation_labels, ``goal_labels, ``goals_eq, ``axioms_iff, ``Port.read_subst, ``sat_iff,
       ``aligned_iff, ``fits_restore_iff, ``agreement, ``preserves_goal, ``ground_iff, ``expand_at, ``Joint.hol_iff, ``expansive,
       ``nonempty_iff, ``entails_at, ``entails_iff, ``reflect, ``of_proves, ``simultaneous, ``generated,
       ``Represents.uses, ``eval_emit, ``input_iff, ``native_entails_iff, ``adapted_iff, ``original_goals, ``original_iff, ``original_instance,

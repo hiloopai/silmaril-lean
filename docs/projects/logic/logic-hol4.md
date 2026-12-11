@@ -325,11 +325,21 @@ a qualified key and proof of scheme lookup to each used **resolved symbol
 and scheme**. Instantiations reuse that key. Anonymous projections with
 the same type can have different keys. Use `ofLink` or `Port.ofVisible`
 to keep checked external names. To generate a separate signature, check
-`recognized b`, install `equality` on the finite support, then call
-`allocate b Family.Generated.library`. Recognition tests the linker's
+`recognized b`, install `equality` on the finite support, then use
+`(prepare b Family.Generated.library).val`. Recognition tests the linker's
 one-sided comparison on each symbol against itself. This suffices for
 exact deduplication without evaluating the terms. Another sound equality
 on the support also works.
+
+[`prepare`](../../../Silmaril/Logic/HOL4/FromLem/Shared/Ports.lean)
+computes the distinct declarations once. A lookup searches that list and
+uses the corresponding number. `names_key` proves the allocator never
+has to change these spellings in its private signature. `compile_prepare`
+proves equality with the entire result of `compile (allocate b …)`.
+For any scope, `schema_occurrences` and `sentence_occurrences` give the
+exact sequence of qualified constants, schemes and type arguments before
+and after substitution. This also checks the identities in the bodies
+of lambdas and on both sides of equations.
 
 HOL4 [matches a constant instance by its type][terms]. If a scheme hides
 a parameter, the generated declaration takes one extra argument of type
@@ -361,7 +371,8 @@ requires the following.
 `aligned_iff` derives agreement for ordinary definitions by induction
 through the actual history. No native check is needed on unused inputs,
 unobserved primitive instances or calls that pass a function other
-than the identity as the extra argument. The source policy can still constrain those inputs.
+than the identity as the extra argument. The source policy can still
+constrain those inputs.
 `agreement` gives an equivalence at the selected pointed assignment,
 universally over the row's locals. `preserves_goal` transfers a true
 schema to **every** instance in **every** fitting model.
@@ -421,6 +432,14 @@ It skips the unfinished auxiliary proofs. [Statement checks](../../../tests/hol4
 reject specialization, free variables, hypotheses and oracle tags. This
 cross-check exercises HOL4's actual case operator. It does not identify
 those printed terms with the generated selectors or certify text emission.
+
+The [comparison and cast replay](#comparisons-across-different-carriers)
+also compiles seven complete library files and both clients in one
+signature. The [driver](../../../tests/hol4/Domains.lean) checks 512
+equations, 609 claims and 14,900 uses of 708 declarations. This part
+inspects syntax without evaluating primitives. The separate native
+comparison and cast checks cover the eight client definitions. The
+counts do not classify the 609 claims as true.
 
 ## Checking named library uses
 

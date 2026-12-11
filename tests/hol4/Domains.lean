@@ -2,11 +2,32 @@ module
 
 import Silmaril.Logic.HOL4.FromLem.Word.Signed.Ordinary.Thms
 meta import Silmaril.Logic.HOL4.FromLem.Word.Signed.Ordinary.Thms
+import Silmaril.Logic.HOL4.FromLem.Shared.Ports
+meta import Silmaril.Logic.HOL4.FromLem.Shared.Ports
+import Silmaril.Logic.HOL4.FromLem.Family.Generated.Thms
+meta import Silmaril.Logic.HOL4.FromLem.Family.Generated.Thms
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 
 open Silmaril.Logic HOL4 HOL4.FromLem Basic Lowering
 open Word.Signed
+
+open HOL4.FromLem.Shared in
+/-- Compile both clients and the seven unmodified imports in one
+signature. Inspect syntax without forcing any primitive value. -/
+private def joint {t reg w fs} (b : Lem.Elaboration.Build t reg w fs) : Bool :=
+  if ok : recognized b then
+    letI := equality ok
+    let L := (prepare b Family.Generated.library).val
+    let out := compile L
+    let rows := out.equations.map Prod.snd ++ out.goals.map Prod.snd
+    let actual := rows.flatMap (fun row => (occurrences row.2).map (·.key))
+    out.equations.length == 512 && out.goals.length == 609 &&
+      out.equations.map Prod.fst == (Lem.ToHOL.Shared.collect b).equations.map Prod.fst &&
+      rows.map Sigma.fst == (Lem.ToHOL.Shared.entries b).map Sigma.fst &&
+      actual.length == 14900 && actual.eraseDups.length == 708 &&
+      actual == (used b).attach.map (fun k => (L k).key)
+  else false
 
 private def castFields (w : Word.Width) : List String :=
   let D := Word.Signed.client (fun _ => none) w
@@ -65,6 +86,8 @@ public def main (args : List String) : IO Unit := do
     let casts ← IO.FS.readFile (System.FilePath.mk src / "casts.lem")
     let .ok next := Lem.Standard.linkAfter d [("casts.lem", casts)] |
       throw (IO.userError "could not link cast client")
+    unless joint next.development do throw (IO.userError "unexpected joint HOL4 history or declarations")
+    IO.println "Compiled 512 equations and 609 claims. Checked 14,900 uses of 708 HOL4 declarations."
     let some batch := Ordinary.batch? next | throw (IO.userError "failed to certify the eight linked definitions")
     let cs := batch.comparisons
     for i in comparisons do
