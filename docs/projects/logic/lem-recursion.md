@@ -1214,10 +1214,17 @@ for the following opt-in component. All names below are relative to
   and lexical resolution of the traversal in the node arm. The installer
   compares the entire ordered family and both preceding constructor
   schemes. The label and predicate domain come from the allocated fields.
+  [`Layout.grouping_of_leaf`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Adapter.lean)
+  shows that a frozen `(X → bool) → tree` key on the lexical leaf
+  gives exactly `tree → X → bool` in the publication. This preserves
+  tuple boundaries inside `X`. It never infers an ambiguous grouping
+  from the erased product.
 * [`All.check?`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/All/Thms.lean)
   checks the saved [`List.all`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L395-L401)
-  against the certified left fold and the resolved conjunction. The Boolean
-  check exhausts all four input pairs. The resulting polymorphic law
+  against the certified left fold. With the selected Bool printers the
+  accumulator update uses the intrinsic conditional. For an unexpanded
+  conjunction the checker verifies its identity and exhausts all four
+  Boolean inputs. The resulting polymorphic law
   proves `All.local_on`. For arbitrary regular groups, `member`,
   `member_snd` and `All.mapChildren` handle recursive positions in lists.
 * [`check? inc b key`](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Linked.lean)
@@ -1235,14 +1242,18 @@ for both closed equations. It gives satisfaction in the induced HOL and
 Isabelle families and simultaneous ground realization for a separated
 HOL4 library with injective naming. Termination comes from the datatype
 fold. The Coq-only shallow length measure plays no role. The pinned HOL4
-printer saves a `Hol_defn` using `EVERY`. Isabelle prints a domain-qualified
-`function` with bounded universal quantification on the focused slice.
-The model theorem does not discharge native prover obligations.
+printer saves a `Hol_defn` using `EVERY`. Its auxiliary termination
+script contains `cheat`. Isabelle prints a domain-qualified `function`
+with bounded universal quantification and proposes `lexicographic_order`
+on the focused slice. The Lean proofs use neither script and do not
+discharge native prover obligations.
 
 The [kernel example](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Examples.lean)
-retains the exact execution aliases, tree and recursive source with three
-small nominal wrappers and reduced imports. The [client and controls](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Tests.lean)
-also check the plain and paired [OCaml Light callbacks](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L447-L457).
+retains [Cmm lines 174–298](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L174-L298)
+including the original carrier declarations, execution records, aliases
+and recursive source, with reduced imports. The [clients and controls](../../../Silmaril/Logic/Lem/Recursion/Nominal/Traversal/Tests.lean)
+run the imported predicate at two flat triples, reject the nested pair
+and check the plain and paired [OCaml Light callbacks](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L447-L457).
 The installer covers one unsigned monomorphic, two-argument predicate
 with the two ordered constructors above. Installing all OCaml Light
 clauses or allowing arbitrary higher-order calls requires further rules.

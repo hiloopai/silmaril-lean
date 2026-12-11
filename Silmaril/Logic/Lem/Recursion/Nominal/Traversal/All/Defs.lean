@@ -26,11 +26,22 @@ def foldRef (f : Fold.Resolved w .left) : Ref w.frag 1 :=
 
 def andRef (c : Conj w) : Ref w.frag 1 := ⟨_, c.sym, Fin.elim0⟩
 
+abbrev locals := (((one (elem.arr .bool)).push elem.list).push .bool).push elem
+
 /-- In the inner lambda the locals are element, accumulator, list and
-predicate, in that order. Both references retain their symbol identities. -/
-def body (f : Fold.Resolved w .left) (c : Conj w) : Term w.frag Fin.elim0 (ty elem) :=
+predicate, in that order. The left fold keeps its actual symbol. -/
+def viaFold (f : Fold.Resolved w .left) (step : Term w.frag locals .bool) :
+    Term w.frag Fin.elim0 (ty elem) :=
   .lam (.lam (.app (.app (.app ((foldRef f).term (a := Fold.left.ty elem .bool) rfl)
-    (.lam (.lam (.app (.app ((andRef c).term (a := .arr .bool (.arr .bool .bool)) rfl)
-      (.app (.var 3) (.var 0))) (.var 1))))) (.bool true)) (.var 0)))
+    (.lam (.lam step))) (.bool true)) (.var 0)))
+
+def body (f : Fold.Resolved w .left) (c : Conj w) : Term w.frag Fin.elim0 (ty elem) :=
+  viaFold f (.app (.app ((andRef c).term (a := .arr .bool (.arr .bool .bool)) rfl)
+    (.app (.var 3) (.var 0))) (.var 1))
+
+/-- Both selected Bool printers expand conjunction to a conditional. -/
+def inlined (f : Fold.Resolved w .left) : Term w.frag Fin.elim0 (ty elem) :=
+  viaFold f (.app (.app (.app ((Data.cond .bool).map w.data)
+    (.app (.var 3) (.var 0))) (.var 1)) (.bool false))
 
 end Silmaril.Logic.Lem.Recursion.Nominal.Traversal.All

@@ -84,11 +84,38 @@ def Imports (v : Elaboration.Frame) (a : Tree) : Prop :=
   ∃ g : v.frag.Const All.scheme, v.lookup All.key = some ⟨_, g⟩ ∧
     ∀ δ p xs, v.runtime _ g δ p xs = List.all xs p
 
+theorem reverse_arrow {x y p q : Ty 0}
+    (h : TupleShape.Valid (.arr p q) ∧ TupleShape.lower (.arr p q) = .arr x y) :
+    TupleShape.Valid (.arr q p) ∧ TupleShape.lower (.arr q p) = .arr y x :=
+  ⟨(Bool.and_comm _ _).trans h.1, congrArg₂ Ty.arr (Ty.arr.inj h.2).2 (Ty.arr.inj h.2).1⟩
+
+/-- The leaf constructor has type `predicate → tree`. Reverse only
+this outer arrow, retaining any frozen grouping inside the predicate. -/
+def Tree.grouping? (a : Tree) (ns : Namespace) : Option Shape.Binding := do
+  let key ← ns.schemeKey (a.path ++ [a.leaf]) ⟨0, a.result.arr a.self⟩
+  match key with
+  | ⟨.arr p t, h⟩ => return ⟨a.scheme, .arr t p, reverse_arrow h⟩
+  | _ => none
+
+def Layout.publication {P s d} (x : Layout P s d t) : Publication where
+  values := [x.name]
+  schemeKeys := (x.tree.grouping? s.visible).toList.map (x.name, ·)
+
+/-- The published key contains the very predicate shape visible at the
+recursive clause, even when distinct shapes lower to the same carrier. -/
+theorem Layout.grouping_of_leaf {P s d} (x : Layout P s d t) {p q : Ty 0} {h}
+    (key : s.visible.schemeKey (x.tree.path ++ [x.tree.leaf]) ⟨0, x.tree.result.arr x.tree.self⟩ =
+      some ⟨.arr p q, h⟩) :
+    ∃ h', x.publication.schemeKeys = [(x.name, ⟨x.tree.scheme, .arr q p, h'⟩)] := by
+  unfold Layout.publication Tree.grouping?
+  rw [key]
+  exact ⟨reverse_arrow h, rfl⟩
+
 def rules (t : Surface.Target) : Elaboration.Rules where
   target := t
   basis := basis
   declaration w s d pub v := ∃ x : Layout P s d.val t,
-    pub = {values := [x.name]} ∧ w.lookup (s.key x.name) = none ∧ w.familyAt (s.key x.name) = none ∧
+    pub = x.publication ∧ w.lookup (s.key x.name) = none ∧ w.familyAt (s.key x.name) = none ∧
     Imports w x.tree ∧ Nonempty (Exports v (s.key x.name) x.tree)
 
 variable {P} {w : World} {k : Elaboration.Key} {a : Tree}
@@ -124,7 +151,7 @@ def exports {D : TypeModel} {hd : w.types = D}
 variable {r : Elaboration.Rules}
 
 def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types) : Hooks (some r) P.types where
-  plan target s d := (layout? P s d.val target).map fun x => .ok {values := [x.name]}
+  plan target s d := (layout? P s d.val target).map fun x => .ok x.publication
   install w hr hd s d pub _ := (layout? P s d.val t).map fun (x : Layout P s d.val t) => do
     have on : w.rules.isSome := by simp [hr]
     let some g := All.check? w on | reject d.span "cannot certify the scoped List.all traversal"
@@ -132,7 +159,7 @@ def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types
       | reject d.span "expected the predicate constructor at its declared type"
     let some n := Library.Lists.Inline.Check.resolve w (x.tree.path ++ [x.tree.node]) (x.tree.edge.list.arr x.tree.self)
       | reject d.span "expected the child list constructor at its declared type"
-    if ok : pub = {values := [x.name]} ∧ w.lookup (s.key x.name) = none ∧ w.familyAt (s.key x.name) = none then
+    if ok : pub = x.publication ∧ w.lookup (s.key x.name) = none ∧ w.familyAt (s.key x.name) = none then
       letI := P.types
       let i := inc.includes hr hd
       let h := x.realizes P

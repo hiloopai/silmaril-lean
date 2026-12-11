@@ -18,7 +18,7 @@ structure Linked (P : Datatype.Adapter.Prepared) (b : Build t reg w fs) (k : Ela
   layout : Layout P scope decl.val t
   primary : scope.key layout.name = k
   publicKey : (publicNames b.exports).Resolves k k
-  installed : Job.install scope decl {values := [layout.name]} ∈ b.files.jobs
+  installed : Job.install scope decl layout.publication ∈ b.files.jobs
   exports : Exports b.world.frame k layout.tree
 
 theorem Linked.origin {b : Build t reg w fs} (l : Linked P b k) :
@@ -49,7 +49,7 @@ def check? (inc : Component (rules P t) r P.types) (b : DevelopmentWith r P.type
       | ⟨.install s d pub, job⟩ => do
         guard (s.path == k.dropLast)
         let x ← layout? P s d.val r.target
-        if ok : s.key x.name = k ∧ pub = {values := [x.name]} then
+        if ok : s.key x.name = k ∧ pub = x.publication then
           let y ← recover? inc b.files.extension.rules_eq b.files.extension.types_eq (x.realizes P) k
           return ⟨s, d, x, ok.1, (congrArg ((publicNames b.exports).Resolves k) key).mp hit.property, ok.2 ▸ job, y⟩
         else none

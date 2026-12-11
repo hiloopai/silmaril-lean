@@ -15,11 +15,19 @@ theorem body_value {w : World} (f : Fold.Resolved w .left) (c : Conj w)
     @Term.value _ w.types _ _ w.runtime (body f c) δ p xs = xs.all p :=
   Proofs.eval f c law δ p xs
 
+theorem inlined_value {w : World} (f : Fold.Resolved w .left) (on : w.rules.isSome)
+    (δ : TyEnv 1) (p : (δ 0).carrier → Bool) (xs : List (δ 0).carrier) :
+    @Term.value _ w.types _ _ w.runtime (inlined f) δ p xs = xs.all p :=
+  Proofs.eval_inlined f on δ p xs
+
 /-- Certify the saved left fold and the actual reference to it. Only
-the four inputs of the closed Boolean operation are evaluated. -/
+an unexpanded conjunction requires evaluation on the four Boolean inputs. -/
 def check? (w : World) (on : w.rules.isSome) : Option (Resolved w) := do
   let g ← Inline.Check.resolve w key (ty elem)
   let f ← Fold.check? w on .left
+  if let some ⟨eq⟩ := g.check w.symbolEq (inlined f) then
+    return ⟨g, fun δ p xs =>
+      (congrFun (congrFun (congrFun eq.symm δ) p) xs).trans (inlined_value f on δ p xs)⟩
   let c : Conj w ← Inline.Check.resolve w ["Bool", "&&"] _
   let ⟨eq⟩ ← g.check w.symbolEq (body f c)
   let op : Bool → Bool → Bool := c.value Fin.elim0

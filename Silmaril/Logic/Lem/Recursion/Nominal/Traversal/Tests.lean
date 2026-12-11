@@ -39,6 +39,31 @@ private def batch := edit sources "(pre_execution * execution_witness * relation
 
 #guard accepts batch [true, true, false]
 #guard accepts (edit batch "List.all (" "all (") [true, true, false]
+-- Without the printer directives the saved body calls the closed conjunction.
+#guard accepts (batch.map fun (k, text) =>
+  (k, if k == "bool.lem" then (text.splitOn "declare hol").head! else text)) [true, true, false]
+
+private def probe := "open import Cmm
+let x = Node [(\"test\", Leaf (fun e -> match e with (_,_,xs) -> match xs with [] -> true | _ -> false end end))]
+assert passes : apply_tree x (Pre true, Witness true, [])
+assert fails : apply_tree x (Pre true, Witness true, [false])"
+
+-- Small inhabitants for the two records. Spell out the leaf domain so
+-- this test checks publication independently of abbreviation expansion.
+private def triple : Sources :=
+  let suffix := (sources.getLast!.2.splitOn "type named_predicate_tree =").getLast!
+  let cmm := "open import List
+type pre_execution = Pre of bool
+type execution_witness = Witness of bool
+type named_predicate_tree =" ++ suffix.replace "complete_execution" "(pre_execution * execution_witness * list bool)"
+  sources.dropLast ++ [("cmm.lem", cmm), ("client.lem", probe)]
+
+#guard accepts triple [true, false]
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  match run (edit triple "(Pre true, Witness true, [])" "(Pre true, (Witness true, []))") t with
+  | .error e => e.span.start.file == "client.lem" && e.span.start.line == 3 &&
+      e.message == "conflicting source tuple grouping"
+  | .ok _ => false
 
 -- Keep the names, types and printers. The *earlier* files must link and
 -- the recursive site itself must refuse the changed meanings.
