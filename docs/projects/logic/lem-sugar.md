@@ -30,6 +30,22 @@ A list monad test infers the types of unannotated numerals in a pair
 from the result. It shadows a Boolean with a natural number and checks
 the list `[1,3,1,2,2,2]`.
 
+The [pattern examples][pats3] and [warning example][warn] supply
+six more original quantifiers. With a ground natural comparison,
+the replay checks the three kinds of empty domain and two functions
+ranging twice over the same list. Each function holds on a single row
+and fails on a pair of different rows. Zipping the inputs would miss
+the counterexample.
+
+With full quantification, [`Sugar.Standard.Logical.Projection`][backend]
+checks the record and implicit set in [`basic_exprs` test 66][projected].
+Its test prelude installs nominal structural equality and the natural
+numeral instance. `linked_ok` certifies the text entry point and
+`exported` proves the exact monomorphic type `set nat` for either
+target and every full predicate interpretation. The checker never
+invokes the quantifier. The replay compares both declarations at the
+pin. These certificates establish linking and typing only.
+
 The [backend collection examples][collections] add forty definitions.
 The replay links 38 original bodies in one file on each target.
 It uses the original datatype declarations, the catalogued `Set.union`,
@@ -117,8 +133,19 @@ let seq (f:list nat -> bool -> nat) (b:bool) =
   `Profile.hints` can supply monotypes by name and location. The
   [inference pass][hints] reserves a variable for each whole domain element
   or action payload in source order. Tuple, alias, list and constructor
-  patterns relate component types to that variable. Domains are resolved
-  in successive scopes. Constraints from nested quantifiers and
+  patterns relate component types to that variable. Record
+  patterns, projections and literals share the [selector lookup][selectors]
+  and lexical path resolution in `Profile.records?`.
+  `FieldSignature.specializes` identifies the canonical slot and its
+  type under every substitution. The hint pass instantiates a fresh
+  selector type at each occurrence. The fields of one pattern constrain
+  the same record. Aliases inside a field type keep their declaration-time
+  meaning. The pattern resolver and child checker still check each use.
+  [`Expr.quant_field_iff`][finite] proves that, for
+  either quantifier and any domain, a restriction on one field tests
+  the payload pattern against the getter. Other fields impose no
+  conditions. Domains are resolved in successive scopes.
+  Constraints from nested quantifiers and
   comprehensions can determine outer types without exporting inner names.
   `Adapter.localHint` also proposes a type for a local collection
   from its uses. The initializer and body are checked in their own
@@ -407,8 +434,13 @@ and type information. Its default predicate representation erases the
 distinction between sets and functions. Choose `.nominal` to retain that
 distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
 element comparison method for OCaml and Coq. These logical rules make
-no claim about that method or external instance selection. The hint pass
-does not infer through record or vector patterns. An overloaded
+no claim about that method or external instance selection. A selector hint
+requires an unsized record. The proposal supplies no tuple keys, so
+the exported scheme must have unambiguous grouping. A nominal input
+can itself have a unique key while a selected field admits multiple
+groupings. The binder checker rejects these field patterns, including
+a nested pair where the record declares a flat triple. It can still
+use other fields of that record. It does not infer through vector patterns. An overloaded
 argument can require an annotation if the result and the head's
 scheme leave its type underdetermined. A monad must supply unary `t` and the full schemes
 of `return` and `bind`.
@@ -462,3 +494,7 @@ or acceptance by every [external backend][targets].
 [groupchecks]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Tests.lean
 [grouping]: ../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean
 [docheck]: ../../../Silmaril/Logic/Lem/Sugar/Standard/Thms.lean
+[pats3]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/pats3.lem#L240-L269
+[warn]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/backends/warn.lem#L10-L11
+[projected]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_exprs.lem#L106
+[selectors]: ../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Signature.lean

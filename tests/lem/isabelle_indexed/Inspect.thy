@@ -1,0 +1,42 @@
+theory Inspect
+  imports Client
+begin
+
+lemma read_bud: "Client.read (bud x) = x"
+  by (simp add: bud_def)
+
+lemma read_back: "Client.read (Rise (a, Back xs)) = False"
+  by simp
+
+lemma hit: "Client.read (bud True)"
+  by (simp add: read_bud)
+
+lemma miss: "\<not> Client.read fallen"
+  by (simp add: fallen_def)
+
+thm vine2.case knot3.case read_bud read_back hit miss
+thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss
+
+ML_val \<open>
+  fun expected p th =
+    if Logic.varify_global p aconv Thm.prop_of th then ()
+    else error ("Unexpected proposition: " ^ ML_Syntax.print_term (Thm.prop_of th))
+  val _ = expected @{prop "Client.bud (x::bool) = Vine.Rise (False, Vine.Load (True, x))"} @{thm bud_def}
+  val _ = expected @{prop "Client.read (Client.bud (x::bool)) = x"} @{thm read_bud}
+  val _ = expected @{prop "Client.read (Vine.Rise (a, Vine.Back (xs::Vine.vine2 list))) = False"} @{thm read_back}
+  val _ = expected @{prop "Client.read (Client.bud True)"} @{thm hit}
+  val _ = expected @{prop "Client.fallen = Vine.Rise (True, Vine.Back [Vine.Leaf True])"} @{thm fallen_def}
+  val _ = expected @{prop "\<not> Client.read Client.fallen"} @{thm miss}
+  fun inspect th =
+    let val n = Thm_Name.print (Thm.get_name_hint th)
+    in if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso
+        null (Thm.extra_shyps th) andalso null (Thm.tpairs_of th) andalso Thm.nprems_of th = 0
+      then n ^ " " ^ ML_Syntax.print_term (Thm.full_prop_of th) ^ "\n"
+      else error ("Unexpected dependencies in " ^ n)
+    end
+  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss}
+  val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.ext "txt" (Path.basic "terms")))
+    (String.concat (map inspect facts))
+\<close>
+
+end

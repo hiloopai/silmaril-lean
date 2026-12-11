@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Library.Adapter.Equations
 public import Silmaril.Logic.Lem.Library.Adapter.Source
+public import Silmaril.Logic.Lem.Library.Scalar.Symbols
 public import Silmaril.Logic.Lem.Directives.Elaborate
 
 /-! # Standard library policy for the extensible source linker -/
@@ -99,7 +100,8 @@ def scalarObservations (base : TypeModel) : Observe (Scalar.model base)
 
 def rules (target : Surface.Target) (base : TypeModel) : Rules where
   target := target
-  basis := Basis.observed (model base) ((scalarObservations base).sum .unknown)
+  basis D := {Basis.observed (model base) ((scalarObservations base).sum .unknown) D with
+    symbolEq := (Basis.onWith (model base) (Scalar.symbolEq.sum .unknown) D).symbolEq}
   reserved _ node := reserved node
   expression fr _ _ _ Γ node a b :=
     ∃ h : fr.types = Scalar.types base, Literal (fr.runtimeAt h) Γ node a b

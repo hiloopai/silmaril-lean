@@ -212,6 +212,28 @@ the replacement computes structural equality. A key alone is insufficient.
 All of these checks return evidence at the original scheme before the
 linker updates the preferred expansion.
 
+### Basic_classes comparisons
+
+Supply full predicates to link [Basic_classes][basic] and its Bool import.
+`ToIsabelle.Basic.structural?` recovers structural equality at every
+pointed carrier for either target. This includes products and functions.
+The five explicitly undefined default comparisons and `pairEqualBy`
+have checked signatures and no callable implementation on either target.
+
+Use [`Standard.GenericCompare.validate? linked`][cmp] to certify the
+inferred `genericCompare`. For a re-export pass its public path as the
+second argument. The check resolves the canonical key at the one-parameter
+scheme, compares the saved body and recovers the unique ordering layout
+and all three constructor symbols used by the target reader. It never
+runs the supplied predicates. A failed check is inconclusive.
+
+For a certificate `c`, `c.branch δ less equal x y o` characterizes when
+the actual shallow application equals constructor `o`. It returns `LT`
+if `less x y`, `EQ` if only `equal x y` holds, and `GT` if neither
+holds. No comparison laws are needed. This result is independent of
+the predicate supply. The [continued client][cmp-tests] uses the
+selected class equality to prove a priority assertion in both target rooms.
+
 ### Mathematical numbers
 
 The fourth argument of `linkSources`, `linkFiles` and `prepare` selects
@@ -454,7 +476,7 @@ neither external kernel executions nor agreement with an upstream printer.
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
@@ -476,6 +498,9 @@ The external names in these test modules have no runtime implementations.
 operation cannot use this replay method.
 
 [api]: ../../../Silmaril/Logic/Lem/Standard.lean
+[basic]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L198-L204
+[cmp]: ../../../Silmaril/Logic/Lem/Standard/GenericCompare/Thms.lean
+[cmp-tests]: ../../../Silmaril/Logic/Lem/Standard/GenericCompare/Tests.lean
 [client]: ../../../Silmaril/Logic/Lem/Standard/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/Standard/Thms.lean
 [carriers]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean

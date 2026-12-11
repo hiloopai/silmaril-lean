@@ -105,7 +105,7 @@ private theorem site {t ss} (b : Standard.Linked t ss) {k} (h : provided b k) :
     exact ⟨s, l, x, ty, localKey, pub ▸ mem⟩
   · cases hit
 
-private theorem installed {t ss} (b : Standard.Linked t ss) {k} (h : provided b k)
+public theorem installed {t ss} (b : Standard.Linked t ss) {k} (h : provided b k)
     (has : (b.prepared.numbers.lookup k).isSome) :
     ∃ e, b.prepared.numbers.lookup k = some e ∧ e.key = k ∧ e.Realized (world b).frame := by
   obtain ⟨e, found⟩ := Option.isSome_iff_exists.mp has
