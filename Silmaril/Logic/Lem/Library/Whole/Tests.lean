@@ -18,6 +18,11 @@ open scoped Shallow
 private def raw := lem_files% [
   "bool.lem" => "val not : bool -> bool let not x = match x with true -> false | false -> true end",
   "num.lem" => "val natDiv : nat -> nat -> nat",
+  "basic_classes.lem" => "val unsafe_structural_equality : forall 'a. 'a -> 'a -> bool",
+  "function.lem" => "val ($) [`apply`] : forall 'a 'b. ('a -> 'b) -> ('a -> 'b)
+let apply f = (fun x -> f x)
+val ($>) [`rev_apply`] : forall 'a 'b. 'a -> ('a -> 'b) -> 'b
+let rev_apply x f = f x",
   "maybe.lem" => "type maybe 'a = Nothing | Just of 'a",
   "function_extra.lem" => "open import Maybe val THE : forall 'a. ('a -> bool) -> maybe 'a",
   "client.lem" => "open import Bool Num let half x y = natDiv x y assert negative : not true"]
@@ -28,7 +33,8 @@ set_option maxRecDepth 65536
 private def target (isa : Bool) : Surface.Target := if isa then .isabelle else .hol
 
 private def prepared (isa : Bool) :=
-  (Shallow.success (Standard.prepare (target isa) raw.val (profile := Standard.mathematical (target isa))) (by cases isa <;> decide +kernel)).val
+  (Shallow.success (Standard.prepare (target isa) raw.val (profile := Standard.mathematical (target isa)))
+    (by cases isa <;> decide +kernel)).val
 
 attribute [local irreducible] prepared
 
@@ -64,9 +70,9 @@ private def checked (isa : Bool) :=
   (read isa).certificate (linked isa).development rfl rfl
     (((read isa).report_all _ rfl rfl).symm.trans (covered isa))
 
--- The same history contains four installations, an ordinary
+-- The same history contains nine installations, an ordinary
 -- definition and a false claim. The report justifies an entire tree.
-example (isa : Bool) : (rows isa).length = 6 ∧ (linked isa).development.claims.map (·.run) = [false] := by
+example (isa : Bool) : (rows isa).length = 11 ∧ (linked isa).development.claims.map (·.run) = [false] := by
   cases isa <;> constructor <;> lem_rfl
 
 example (isa : Bool) : (checked isa).tree.Matches
@@ -74,10 +80,45 @@ example (isa : Bool) : (checked isa).tree.Matches
       (bundle (setup isa) (allocations isa) (preservesDescription (specs isa))).law) :=
   (checked isa).matches
 
+open Core CrossTarget.Scheduled
+
+private def structural (isa : Bool) :=
+  ((sites (linked isa).development.files).attach.find? (fun z => z.val.pub == Basic.structuralSite)).get
+    (by cases isa <;> lem_rfl)
+
+private def evidence (isa : Bool) :=
+  let z := (structural isa).val
+  let pre := (linked isa).development.files.extension
+  (Basic.Installation.atInstallation? (setup isa).prepared (setup isa).incl
+    (z.through.rules_eq.symm.trans pre.rules_eq) (z.through.types_eq.symm.trans pre.types_eq) z.install).get
+    (by cases isa <;> lem_rfl)
+
+private def ref (isa : Bool) :=
+  (Shallow.value? (linked isa).development Basic.Op.structural.key Basic.Op.structural.scheme).get
+    (by cases isa <;> lem_rfl)
+
+-- Equality on an infinite function space needs no executable comparison.
+example (isa : Bool) (f g : Nat → Bool) :
+    (ref isa).apply (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g = true ↔ f = g :=
+  (Basic.Installation.designated _ (structural isa).property (evidence isa)).shallow
+    (ref isa) (by cases isa <;> lem_rfl) (fun _ => ⟨Nat → Bool, fun _ => false⟩) f g
+
+-- Keep the original specification, publication and scheme but install a wrong body.
+private def wrong (isa : Bool) : Bool :=
+  let z := (structural isa).val
+  let hr := z.through.rules_eq.symm.trans (linked isa).development.files.extension.rules_eq
+  let f := Extension.add z.before Basic.Op.structural.key Basic.Op.structural.scheme
+    (.lam (.lam (.bool true))) (by cases isa <;> lem_rfl)
+  (Basic.Installation.check? hr (evidence isa).full f z.scope z.pub z.decl).isSome
+
+example (isa : Bool) : wrong isa = false := by cases isa <;> lem_rfl
+
 run_elab do
-  for ax in ← Lean.collectAxioms ``checked do
-    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
-      throwError "unexpected axiom {ax}"
+  for n in [``checked, ``evidence, ``Basic.Installation.designated, ``Basic.Installation.target_iff,
+      ``Basic.Installation.Binding.agrees_of_full] do
+    for ax in ← Lean.collectAxioms n do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax}"
 
 end
 end Silmaril.Logic.Lem.Library.Whole.Tests

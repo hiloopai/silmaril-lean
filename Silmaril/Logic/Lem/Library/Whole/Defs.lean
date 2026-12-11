@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Under
+public import Silmaril.Logic.Lem.Library.Basic.Installation.Thms
 import Silmaril.Proofs.Logic.Lem.Library.Whole.Policy
 
 /-! # Reading a Lem development under its library supplements -/
@@ -31,8 +32,14 @@ def bundle (back : Supplement.PreservesAllocations c.prepared.rules c.rules)
   let specs := Bundle.ofInstall (specificationReaderWith c.prepared c.incl desc (fresh_at _))
   let sites := Bundle.ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t c.incl.rules.1.symm c.prepared.machine)
   let values := Bundle.ofInstall (Classes.Reconstruction.Whole.Under.install c.prepared c.incl fuel c.hooks)
-  let extra := (specs.restrict (· matches .spec ..)).union (sites.restrict (· matches .directive ..))
-  (base.union extra).union (values.restrict (· matches .value (.plain ..) | .value (.inline ..)))
+  let equality := Bundle.ofInstall (Basic.Installation.reader c.prepared c.incl Development.freshReference)
+  let cfg := Bundle.directiveConfig c.prepared c.incl c.hooks
+  let aliases := Bundle.ofInstall (Directives.Linker.Whole.builtin cfg).install
+  let headers := ((specs.union equality).restrict (· matches .spec ..)).union
+    (sites.restrict (· matches .directive ..))
+  let bodies := (values.restrict (· matches .value (.plain ..) | .value (.inline ..))).union
+    (aliases.restrict (· matches .value (.plain ..)))
+  base.union (headers.union bodies)
 
 /-- Per-job reporting and whole-history certification both read the
 existing development with the original setup's hooks. -/
