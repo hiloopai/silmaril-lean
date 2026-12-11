@@ -236,6 +236,18 @@ arbitrary Boolean triple. Further checks recover a
 triple from a constructor argument under a restriction and in a
 completed do block.
 
+The input itself can have a unique key even when a fixed record field
+or constructor argument contains a triple. The typed pattern identifies
+these observations recursively. In that case `Source.Scoped.enter`
+receives the binder's position and the plain checker rejects it.
+The file checker uses the original field or constructor declaration
+through the shared pattern reader. [`Adapter.projectBinders`][keys]
+returns a proof for every ambiguous new slot. Its key belongs to the
+slot's carrier and satisfies `Pattern.Linker.Keys.Projects` for this
+pattern, input key and bound name. An older binding of the same name
+cannot supply the key. The tests cover an aliased label, a record under
+a constructor, empty domains and conflicting groups in unused branches.
+
 [`Sugar.Standard.comprehensionAgreement`][docheck] proves validity,
 agreement with the checked Core type and source grouping at the exact
 requested key, for any expression hook. At an ambiguous key,
@@ -549,14 +561,13 @@ distinction, as the file adapter does. Lem's [`SetType`][setclass] has an
 element comparison method for OCaml and Coq. These logical rules make
 no claim about that method or external instance selection. A selector hint
 requires an unsized record. The proposal supplies no tuple keys, so
-the exported scheme must have unambiguous grouping. A nominal input
-can itself have a unique key while a selected field admits multiple
-groupings. The binder checker rejects these field patterns, including
-a nested pair where the record declares a flat triple. It can still
-use other fields of that record. It does not infer through vector patterns. An overloaded
-argument can require an annotation if the result and the head's
-scheme leave its type underdetermined. A monad must supply unary `t` and the full schemes
-of `return` and `bind`.
+the proposed scheme must have unambiguous grouping. Grouped fields
+need a declared selector key. If the resolver has only an erased
+payload type, it needs a unique grouping for that payload. Binder
+inference does not infer element types through vector patterns.
+An overloaded argument can require an annotation if the result and
+the head's scheme leave its type underdetermined. A monad must supply
+unary `t` and the full schemes of `return` and `bind`.
 The [datatype adapter][types] publishes checked declarations and transparent
 aliases for signatures. Both bind parameter orders are checked. An undetermined
 payload is rejected. The natural pattern in the replay uses the shared
