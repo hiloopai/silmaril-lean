@@ -835,8 +835,21 @@ The [term comparison](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Re
 uses the existing verified unfolding, beta reduction and symbol
 comparison. Additional reductions of projections and conditionals
 preserve evaluation under every binder. Retained dependencies have
-their own proofs. The [list inductions](../../../Silmaril/Proofs/Logic/Lem/Library/Word/Schemas/Linked/Lists.lean)
-include the switch to tail recursion at depth 5000 in `List.map`.
+their own proofs.
+
+For `integerFromBoolList` and `boolListFromInteger`, the complete link
+uses [`Lists.Mapping.map?`](../../../Silmaril/Logic/Lem/Library/Lists/Mapping/Thms.lean)
+in the final world. It checks the saved polymorphic bodies of
+[`map_tr`, `count_map` and `map`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L262-L278).
+Both branches of `count_map` compute the same list, so the proof
+needs no assumption about the counter or the switch at 5000.
+[`mapBool_ref`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/Lists.lean)
+identifies the resulting term with lookup of `List.map` at Boolean
+input and output types. Its value is Lean's `List.map` for every
+Boolean function and list. The
+[isolated Word fixture](#certified-sequence-definitions) compiles
+monomorphic list bindings and keeps its own spine inductions.
+
 The digit proof checks the installed functional against division and
 remainder by **two** and uses uniqueness for all natural arguments
 and accumulators. It makes no choice at divisor zero.

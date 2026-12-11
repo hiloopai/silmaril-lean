@@ -8,7 +8,7 @@ public import Silmaril.Logic.Lem.Datatype.Adapter.Expression.Signature
 public import Silmaril.Logic.Lem.Numeric.Adapter.Defs
 public import Silmaril.Logic.Lem.Pattern.StringLiteral.Defs
 public import Silmaril.Logic.Lem.Pattern.UnitLiteral.Defs
-public import Silmaril.Logic.Lem.Pattern.NominalNat.Adapter
+public import Silmaril.Logic.Lem.Pattern.Vector.Coverage.Thms
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Defs
 public import Silmaril.Logic.Lem.Library.Strings.Pattern.Sites
 public import Silmaril.Logic.Lem.Sugar.Adapter.Standard
@@ -32,9 +32,11 @@ structure Views (f : Frame) where
     @Pattern.Includes f.types _ _ f.runtime (@Core.Lists.model f.types)) := none
   sets? : Option (Library.Collections.Patterns.Support f p.carriers p.collections) := none
 
+def Views.vectorTable {p : Prepared t} {f : Frame} (v : Views p f) :=
+  Pattern.Vector.table (Datatype.Adapter.Coverage.table p.groups v.data.types) v.vectors.types
+
 def Views.nominalTable {p : Prepared t} {f : Frame} (v : Views p f) :=
-  Pattern.NominalNat.table (Datatype.Adapter.Coverage.table p.groups v.data.types)
-    (v.data.types.trans p.scalars.eq_types.symm)
+  Pattern.NominalNat.table v.vectorTable (v.data.types.trans p.scalars.eq_types.symm)
 
 def Views.table {p : Prepared t} {f : Frame} (v : Views p f) :=
   Library.Strings.Patterns.table v.nominalTable (v.data.types.trans p.scalars.eq_types.symm)
@@ -63,7 +65,8 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
     Datatype.Adapter.Coverage.head (n := n) v.table
       (includeThrough v.data.includes (Datatype.Adapter.inclusion (v.data.types.symm ▸ p.groups.realizes _ g.property))) id
   let qualified := { ordinary with
-    vector? := vectorInfo p v.vectors v.observations
+    vector? := Pattern.Vector.infoAt v.vectors (Datatype.Adapter.Coverage.table p.groups v.data.types)
+      (v.data.types.trans p.scalars.eq_types.symm)
     head? id := match Library.Strings.Patterns.registered? ns id with
       | some ["String", "empty_string"] => stringHead false
       | some ["String", "cons_string"] => stringHead true
@@ -74,7 +77,7 @@ def Views.extend {p : Prepared t} {f : Frame} (v : Views p f) (ns : Namespace) {
         | none => ordinary.head? id }
   match v.strings? with
   | some (scalar, _) =>
-    let numbers := Pattern.NominalNat.extend scalar (Datatype.Adapter.Coverage.table p.groups v.data.types) qualified
+    let numbers := Pattern.NominalNat.extend scalar v.vectorTable qualified
     let chars := Pattern.Character.extend scalar numbers
     Pattern.UnitLiteral.extend scalar (Pattern.StringLiteral.extend scalar chars)
   | none => qualified
@@ -176,6 +179,16 @@ def Prepared.viewHooks (a : Adapter p.viewRules p.types) {r} (i : Component p.sy
   let patterns := Pattern.Linker.hooksWith inc (views owner)
     (fun w hr hd => some (Datatype.Adapter.Runtime.maker (w := w) (P := p.groups) ⟨t, r, hr, hd, hd.symm ▸ data⟩))
   let guided := { patterns with
+    expressionGroup := fun w hr hd ns ps go ls Γ δ e hint group =>
+      -- The patterned-lambda checker commits to the whole binder list.
+      -- An earlier, unannotated parameter may need a field in the body.
+      let inferred := do
+        guard hint.isNone
+        let .lambda args _ := e.val | none
+        guard (args.any fun a => (simple a).isNone)
+        let ty ← Sugar.Adapter.fieldArrow w ns ps ls Γ e p.sugar.records?
+        return go ls Γ δ e (some ty) group
+      inferred <|> patterns.expressionGroup w hr hd ns ps go ls Γ δ e hint group
     propose := fun w hr hd ns e =>
       patterns.propose w hr hd ns e <|> (do
         guard (LocalMatch.candidate (Annotation.formals e.val).2)

@@ -673,6 +673,42 @@ position, and any recursive use in the nil arm. Both sides of a guard are
 checked. This translation gives total function values. It makes no claim
 about evaluation order, cost or stack usage in an executable backend.
 
+[Equations on the final list argument](../../../Silmaril/Logic/Lem/Recursion/Spine/Clauses.lean)
+can use the same spine when a function has leading parameters or
+matches a structured head. Simple unary groups retain their
+least-graph checker. `Clauses.Input` relates the original group to
+one match. `Clauses.Rows.bodies` preserves the right sides in order,
+including repeated occurrences. Every clause must have the same
+function and unannotated leading parameter names. The cons patterns
+share one tail name. The match uses that name for the list, so the
+nil body must be a literal or empty list under optional parentheses,
+blocks or type ascriptions. The existing split checks coverage,
+shadowing and descent. The declaration and target theorems retain
+the relation to the original clauses.
+
+When the nil body has this closed form and the earlier proposals
+fail, `Spine.Infer.closed?` uses constructor patterns, annotations
+and the visible types of operators across all rows. Every call
+shares one monotype, and the solver must determine even hidden
+instantiations. A bare numeral imposes no choice of carrier. All
+original expressions and dictionaries are checked at the resulting
+type.
+
+[The OCaml Light environment example](../../../Silmaril/Logic/Lem/Recursion/Spine/Environment/Thms.lean)
+links the original [`num_tv` and `shiftE`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1322-L1332)
+on both targets. Its two-constructor binding type and observable
+`shiftEB` make the cutoff testable in isolation. The kernel
+theorems identify the counted constructor with the actual export
+`EB_tv` and characterize each output at its original position.
+Only type variables strictly to its right contribute to the
+cutoff. The example uses the linked natural addition and numeral
+instances. A regression changes addition to the left projection
+and checks that the result changes.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Recursion.Spine.Environment.Thms +Silmaril.Logic.Lem.Recursion.Spine.Environment.Tests +Silmaril.Logic.Lem.Recursion.Source.StandardTests
+```
+
 - [`Spine.Step`][steps] records exactly two typed premises. The common
   linker checks both in the preceding world with a local recursive
   parameter. No recursive value is installed during inference. This

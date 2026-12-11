@@ -5,6 +5,13 @@ import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Compose
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Types
 import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Modules
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Schemes
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.TypeGroups
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Leaves
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Patterns
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Expressions
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Values
+import Silmaril.Proofs.Logic.Lem.Surface.Parser.Certificate.Program
 
 /-! # Reflection of numbered Lem derivations and the selected file AST -/
 
@@ -72,6 +79,46 @@ theorem parse_unique {w' f'} (h : parse filename source w = some f)
 theorem check_decls_iff (h : check w f = true) : check w {f with decls := ds} = true ↔ ds = f.decls :=
   Proofs.Logic.Lem.Surface.Parser.Certificate.mutation h
 
+/-- Ordinary parser success always has a numbered witness for exactly the
+selected tree. The input, declarations and nesting depth are unrestricted. -/
+theorem parse_certificate_iff :
+    (∃ w, parse filename source w = some f) ↔ parseFileNamed filename source = .ok f :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.parse_certificate
+
+/-- Both grammars and the original characters determine the selected file.
+The reverse implication uses the ordinary selection constraints. -/
+theorem parseFileNamed_selected_iff :
+    parseFileNamed filename source = .ok f ↔ Selected grammar (filename,source) f :=
+  parse_certificate_iff.symm.trans parse_exists_iff
+
+/-- Parse once, retaining evidence about the located tree. The proof is
+erased at runtime. No trace is calculated, stored or requested. -/
+@[expose] def parseCertified (filename source : String) :
+    Except Diagnostic {f // Selected grammar (filename,source) f} :=
+  match h : parseFileNamed filename source with
+  | .error d => .error d
+  | .ok f => .ok ⟨f, parseFileNamed_selected_iff.mp h⟩
+
+/-- Erasure preserves every result, including the original diagnostic. -/
+theorem parseCertified_erase :
+    (parseCertified filename source).map Subtype.val = parseFileNamed filename source := by
+  unfold parseCertified
+  split <;> simp_all [Except.map]
+
+/-- One-way soundness for the independent numbered grammar. A successful
+ordinary parse suffices, with no supplied witness or fuel hypothesis. -/
+theorem parseFileNamed_builds (h : parseFileNamed filename source = .ok f) :
+    ∃ ts : Array Token, ScanSyntax {file := filename} .adjacent source.toList (.ok ts.toList) ∧
+      Builds grammar ts ["file"] 0 [.decls f.decls] ts.size ∧ Generates grammar ts ["file"] 0 ts.size := by
+  obtain ⟨_,_,_,ts,hs,_,ht⟩ := parseFileNamed_selected_iff.mp h
+  exact ⟨ts,hs,ht,ht.generates⟩
+
+/-- With fixed input, no alternative witness can certify a mutation of
+the selected file, including positions or nested members. -/
+theorem selected_iff {candidate} (h : parseFileNamed filename source = .ok f) :
+    (∃ w, parse filename source w = some candidate) ↔ candidate = f := by
+  rw [parse_certificate_iff, h, Except.ok.injEq, eq_comm]
+
 section Composition
 variable {k l m : Nat} {s : Span}
 
@@ -100,6 +147,45 @@ theorem type_builds {level t} (h : TypeSyntax ts level i t j) :
 theorem ty_certificate {t} (h : Reads ty ts i t j) :
     ∃ w, replay ts w ["typ"] i = some ([.ty t],j) :=
   replay_exists_iff.mpr (type_builds (ty_sound h).2.1)
+
+theorem scheme_builds {x} (h : SchemeSyntax ts i x j) :
+    Builds grammar ts ["typschm"] i [.scheme x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.scheme h
+
+theorem typeDef_builds {x} (h : TypeDefSyntax ts i x j) :
+    Builds grammar ts ["td"] i [.td x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.typeDef h
+
+theorem targets_builds {x} (h : TargetsSyntax ts i x j) :
+    Builds grammar ts ["targets_opt"] i [.selector x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.selector h
+
+/-- Token arrays supplied by hand can contain a single unit literal.
+Actual Lem sources spell it with two delimiters. -/
+theorem no_unit_token {p gap cs} (h : ScanSyntax p gap cs (.ok ts.toList)) :
+    ∀ i s, ¬ At ts i (.literal .unit) s :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.no_unit h
+
+theorem pattern_builds {l x} (hu : ∀ i s, ¬ At ts i (.literal .unit) s)
+    (h : PatternSyntax ts l i x j) : Builds grammar ts [patternSymbol l] i [.pat x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.pattern hu h
+
+theorem expr_builds {x} (hu : ∀ i s, ¬ At ts i (.literal .unit) s)
+    (h : ExprSyntax ts .full i x j) : Builds grammar ts ["exp"] i [.expr x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.expr hu h
+
+theorem field_builds {x} (hu : ∀ i s, ¬ At ts i (.literal .unit) s)
+    (h : ExprSyntax ts .field i x j) : Builds grammar ts ["field_exp"] i [.expr x] j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.fieldExpr hu h
+
+theorem Item.ofProgram {d} (hu : ∀ i s, ¬ At ts i (.literal .unit) s)
+    (h : ProgramItem ts i d j) : Item ts i d j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.programItem hu h
+
+/-- Preserve every declaration boundary, including optional separators. -/
+theorem program_builds (hu : ∀ i s, ¬ At ts i (.literal .unit) s)
+    (h : Series Eq (ProgramItem ts) i ds j) : Series Eq (Item ts) i ds j :=
+  Proofs.Logic.Lem.Surface.Parser.Certificate.programSeries hu h
 
 theorem Item.spec {x a t} (hv : SymbolAt ts i "val") (hx : NameSyntax ts (i+1) x j)
     (ha : AsciiSyntax ts j a k) (hc : SymbolAt ts k ":")

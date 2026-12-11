@@ -70,20 +70,43 @@ def applied (ns : Namespace) (xs : List String) (e : Surface.Expr) : Bool := Id.
   let d := owner.val.symbols.sources.lookup (k.dropLast ++ [Classes.Adapter.qualifiedTag (k.getLastD "")])
   return d.any (fun node => node matches .value .. | .spec ..)
 
+/-- A nullary constructor row adds no bindings. Its final conjunct may
+compare the result of a parameter with a constructor application.
+Never move a test across a local binder. -/
+def comparison (ns : Namespace) (xs : List String) : Nat → Surface.Expr → Option Surface.Expr
+  | n+1, ⟨_, .paren e⟩ | n+1, ⟨_, .block e⟩ | n+1, ⟨_, .binop _ ⟨_, "&&"⟩ e⟩ => comparison ns xs n e
+  | _+1, e@⟨_, .binop l op r⟩ => do
+    guard (!xs.contains op.val && Classes.Adapter.overloaded ns [op.val])
+    let (f, n) ← Datatype.Adapter.spine l.val
+    let (c, m) ← Datatype.Adapter.spine r.val
+    guard (n > 0 && f.rest.isEmpty && xs.contains f.root.val && m > 0 &&
+      !xs.contains c.root.val && (ns.constructorAt (components c)).isSome)
+    return e
+  | _, _ => none
+
+def rowTests (ns : Namespace) (xs : List String) (rows : Pattern.Expression.Rows) : List Surface.Expr :=
+  rows.filterMap fun (p, body) => do
+    let .app c [] := p.val | none
+    guard (!xs.contains c.root.val && (ns.constructorAt (components c)).isSome)
+    comparison ns xs 512 body
+
+def formalNames (ps : List Surface.Pattern) : Option (List String) :=
+  ps.mapM fun p => do
+    let (y, none) ← simple p | none
+    return y.val
+
 def handles (s : Scope) (d : Surface.DeclNode) : Bool := Id.run do
   let .value (.plain _ b) := d | return false
   let some (x, rhs) := bindingRhs b | return false
   let (ps, body) := Annotation.formals rhs.val
   unless body matches .app _ ⟨_, .lit (.num ..)⟩ | .cases (some _) _ do return false
   if ps.isEmpty || !s.available x.val then return false
-  let some xs := ps.mapM (fun p => do
-    let (y, none) ← simple p | none
-    return y.val) | return false
+  let some xs := formalNames ps | return false
   match body with
   | .app f _ => return applied s.visible xs f
-  | .cases (some scrut) _ =>
+  | .cases (some scrut) rows =>
     let es := match scrut.val with | .tuple es => es | _ => [scrut]
-    return !es.isEmpty && es.all (applied s.visible xs)
+    return (!es.isEmpty && es.all (applied s.visible xs)) || !(rowTests s.visible xs rows).isEmpty
   | _ => return false
 
 /-- Resolve and instantiate the source-facing symbols in each local
@@ -131,14 +154,36 @@ def propose (info : Inventory) (rhs : Surface.Expr) : Option Classes.Qualified :
   let needs ← refs.mapM (fun (f : Need) => f decode)
   return ⟨a.scheme, Classes.Adapter.orderedRequirements needs.flatten.eraseDups⟩
 
+/-- Fix the interface from *all* rows, including their fields. Recheck
+each selected comparison at that interface using the installed names
+and factories. Their residual requirements must suffice to check the
+original match, including the rows outside this proposal. -/
+def proposeRows (p : Sugar.Adapter.Profile) (w : World) (ns : Namespace)
+    (info : Inventory) (rhs : Surface.Expr) : Option Classes.Qualified := do
+  let (ps, .cases (some _) rows) := Annotation.formals rhs.val | none
+  let tests := rowTests ns (← formalNames ps) rows
+  guard (!tests.isEmpty)
+  let sig ← Sugar.Adapter.proposeBinding p w ns rhs
+  let rs ← Classes.Adapter.load w info.context.factories
+  let B := Classes.Backend.mk w.data rs.val 512
+  let needs ← tests.mapM fun test => do
+    let e ← resolveExpr (Classes.Adapter.hintWorld w info.context) ns 512 [] (curry ps test)
+    let sol ← Inference.infer Fin.elim0 e.val (some sig.body)
+    guard sol.residuals.isEmpty
+    let t ← (sol.link Ty.param fun _ => .bool).check Fin.elim0 sig.body
+    B.requirements t
+  return ⟨sig, Classes.Adapter.orderedRequirements needs.flatten.eraseDups⟩
+
 open Classes.Adapter (binding replacement primary mixedValue inferredNote writeNotes)
 
-def check (s : Scope) (d : Surface.Decl) (info : Inventory) (go : Classes.Adapter.CheckChildren w s.visible) :
+def check (s : Scope) (d : Surface.Decl) (info : Inventory) (go : Classes.Adapter.CheckChildren w s.visible)
+    (p? : Option Sugar.Adapter.Profile := none) :
     Check (Classes.Adapter.CheckedChange w s d info) :=
   match hb : binding d.val with
   | none => reject d.span "expected a named function"
   | some (x, rhs) => do
-    let some q := propose R s.visible info rhs | reject d.span "cannot determine the qualified function scheme"
+    let some q := propose R s.visible info rhs <|> p?.bind (proposeRows · w s.visible info rhs)
+      | reject d.span "cannot determine the qualified function scheme"
     if ok : replacement s d.val = none ∧ info.spec s (primary s x) = none ∧
         ∀ i : Fin q.plain.arity, i.val ∈ Classes.parameters q.plain then
       mixedValue go none (.value x rhs _ q hb ok.1 (.inr ⟨ok.2.1, rfl, ok.2.2⟩))
@@ -158,7 +203,7 @@ def hooks {t r} (p : Prepared t) (cls : Component (Classes.Adapter.rules t) r p.
     installKeys := fun w hr hd s d pub go =>
       if handles s d.val then some <| do
         let info := Classes.Adapter.inventory (cls.readNotes hr) s.visible
-        let ⟨v, f, expected, note, cs, h, ok⟩ ← check (resolve w hr hd s.visible) s d info go
+        let ⟨v, f, expected, note, cs, h, ok⟩ ← check (resolve w hr hd s.visible) s d info go (some p.sugar)
         if eq : expected = pub then
           let extra := inferredNote info s d note
           let ⟨u, ext, hu⟩ := writeNotes cls v (f.rules_eq.trans hr) note (extra.map Subtype.val)

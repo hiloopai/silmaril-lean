@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Source
+public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Split
 public import Silmaril.Logic.Lem.Recursion.Nominal.Mutual.Install
 public import Silmaril.Logic.Lem.Recursion.Nominal.Predicate.Library
 public import Silmaril.Logic.Lem.Standard.Defs
@@ -22,15 +22,14 @@ def publication : Publication where
     (x.family.fn i, ⟨x.family.scheme i, TupleShape.ofClear _ (x.clear i)⟩)
 
 abbrev Terms (F : Fragment) := (i : x.family.Id) → (c : x.family.G.Tag i) →
-  Term F ((x.member i).env c).ctx (x.family.out i)
+  Term F (x.rows.env i c).ctx (x.family.out i)
 
 def code (b : x.Terms F) : Code F x.family :=
-  fun i c => ⟨_, ((x.member i).env c).atSlot, b i c⟩
+  fun i c => ⟨_, (x.rows.env i c).atSlot, b i c⟩
 
 def premise (b : x.Terms F) (i : x.family.Id) (c : x.family.G.Tag i) : DeclPremise F :=
-  let m := x.member i
-  let u := m.env c
-  ⟨s.visible, [], u.locals, u.ctx, (m.clauses c).residual.val, x.family.out i, b i c⟩
+  let u := x.rows.env i c
+  ⟨s.visible, [], u.locals, u.ctx, (x.rows.residual i c).val, x.family.out i, b i c⟩
 
 def premises (b : x.Terms F) : List (DeclPremise F) :=
   (List.finRange _).flatMap fun i => List.ofFn (x.premise b i)
@@ -44,8 +43,8 @@ def bodies (go : Recur w s.visible []) :
     Check {b : x.Terms w.frag // ∀ q ∈ x.premises b, q.Lowered (w := w)} := do
   let terms ← Datatype.Source.collect fun i : x.family.Id =>
     Datatype.Source.collect fun c : x.family.G.Tag i => do
-      let u := (x.member i).env c
-      let e := ((x.member i).clauses c).residual
+      let u := x.rows.env i c
+      let e := x.rows.residual i c
       requireType (ps := []) e.span (x.family.out i) (← go u.locals u.ctx e (some (x.family.out i)))
   return ⟨fun i c => (terms i c).term, (x.all_iff _).2 fun i c => (terms i c).lowers⟩
 
@@ -65,9 +64,14 @@ def rules (P : Datatype.Adapter.Prepared) (t : Surface.Target) : Elaboration.Rul
   target := t
   declarationStep := Step P t
 
+def group? (P : Datatype.Adapter.Prepared) (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) :
+    Option (Layout P t s d) :=
+  layout? P t s d <|> Split.layout? P t s d
+
 def hooks (P : Datatype.Adapter.Prepared) (inc : Component (rules P t) r P.types) : Hooks (some r) P.types where
-  plan target s d := (layout? P target s d.val).map fun x => .ok x.publication
-  installStep w hr hd s d pub go := (layout? P t s d.val).map fun (x : Layout P t s d.val) => do
+  propose w _ _ ns e := Split.wrapper? P ns e <|> Split.labeled? w ns e
+  plan target s d := (group? P target s d.val).map fun x => .ok x.publication
+  installStep w hr hd s d pub go := (group? P t s d.val).map fun (x : Layout P t s d.val) => do
     if ok : pub = x.publication ∧ x.family.Available s w.frame ∧ ∀ i, (x.family.member i).imported w.frame then
       let on : w.rules.isSome := by simp [hr]
       let some lib := mapping? x.family w on | reject d.span "cannot certify the linked List.map"

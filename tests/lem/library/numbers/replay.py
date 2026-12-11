@@ -258,8 +258,9 @@ def kernel_claims(tmp, target, data, schemes=None, projection_lib=None):
     dest = tmp / "Numbers.lean"
     full = sha256(data).hexdigest() == FULL_READBACK[target]
     script = ["module"]
-    if projection_lib:
+    if full or projection_lib:
         import projections
+    if projection_lib:
         check_bundle([projection_lib / (n + ".lem") for n in MODULES], SOURCES)
         script.append(projections.IMPORTS)
     if full:
@@ -328,11 +329,12 @@ set_option maxRecDepth 16384
                               f"(Cartesian.signature Cartesian.scalar) {fields}).isSome := by lem_rfl")
     if full:
         script.extend(numerical_model(target, numerical))
+        script.append(projections.installations(target, numerical))
         script.extend(joint_model(target, "fixed", fixed, 136))
         if target == "isa":
             script.extend(joint_model(target, "discrete", discrete, 329))
     if projection_lib:
-        script.append(projections.proof(projection_lib, target, numerical))
+        script.append(projections.proof(projection_lib, target))
     script.append(f"end {namespace}")
     dest.write_text("\n\n".join(script) + "\n")
     stack = ["-s", "256000"] if projection_lib else []

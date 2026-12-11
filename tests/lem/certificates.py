@@ -114,6 +114,7 @@ set_option Elab.async false
         text += f"""
 namespace File{i}
 lem_file original "{path.name}" => {source}
+example : original.ast.source = include_str "{path.relative_to(work).as_posix()}" := rfl
 def witness := (decode {steps}).getD .nil
 theorem reconstructed : reconstruct original.tokens witness = some original.ast.decls := by lem_rfl
 theorem checked : parse original.ast.filename original.ast.source witness = some original.ast :=

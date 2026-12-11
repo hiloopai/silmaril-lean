@@ -19,6 +19,7 @@ The additional bits distinguish empty strings and successive tails. -/
 def table {D base : TypeModel} (T : Coverage.Table D) (h : D = Scalar.types base) :
     Coverage.Table D where
   lookup c := if c == Scalar.head [] "string" || c == Scalar.head [] "char" then none else T c
+  indexed c := if c == Scalar.head [] "string" || c == Scalar.head [] "char" then none else T.indexed c
   fixed c := if e : c = Scalar.head [] "string" then by
       subst c; subst D
       exact fun _ _ => byteBits

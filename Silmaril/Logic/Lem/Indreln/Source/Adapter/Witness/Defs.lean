@@ -99,18 +99,27 @@ instance (a : Ty 0) : Decidable (uniform a) :=
 
 variable {m : Nat} (s : Shape 0 m)
 
-def seeds : Nat → (i : Fin m) → Option (s.value .unit Fin.elim0 i)
-  | 0 => fun _ => none
-  | n+1 =>
-    let prev := seeds n
-    Datatype.Group.tabulate fun i => prev i <|> (List.finRange s.count).findSome? fun k =>
-      let c := s.ctor k
-      if h : c.head = i ∧ ∀ j, (prev (c.child j)).isSome then
-        letI := TypeModel.unit
-        let xs := fun j => ((c.locals.types j).denote Fin.elim0).point
-        let v : s.value .unit Fin.elim0 c.head := .node k xs (fun j => (prev _).get (h.2 j))
-        some (h.1 ▸ v)
-      else none
+abbrev Seeds := (i : Fin m) → Option (s.value .unit Fin.elim0 i)
+
+def seedStep (prev : Seeds s) : Seeds s :=
+  Datatype.Group.tabulate fun i => prev i <|> (List.finRange s.count).findSome? fun k =>
+    let c := s.ctor k
+    if h : c.head = i ∧ ∀ j, (prev (c.child j)).isSome then
+      letI := TypeModel.unit
+      let xs := fun j => ((c.locals.types j).denote Fin.elim0).point
+      let v : s.value .unit Fin.elim0 c.head := .node k xs (fun j => (prev _).get (h.2 j))
+      some (h.1 ▸ v)
+    else none
+
+/-- Materialize the entire preceding table once at each depth. Returning
+a curried function directly can rebuild the table at each child lookup. -/
+def seedTable : Nat → Thunk (Seeds s)
+  | 0 => .pure fun _ => none
+  | n+1 => .pure (seedStep s (seedTable n).get)
+
+def seeds (n : Nat) : Seeds s := (seedTable s n).get
+
+theorem seeds_succ (n : Nat) : seeds s (n+1) = seedStep s (seeds s n) := rfl
 
 def register (names : Fin m → Option TypeCtor) : Option Layouts := do
   let p := seeds s m

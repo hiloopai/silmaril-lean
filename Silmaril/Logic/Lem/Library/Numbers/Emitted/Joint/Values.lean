@@ -48,6 +48,24 @@ theorem common_inverse (z : Rat) :
     Rational.divide Standard.holNumbers z = Rational.divide Standard.holNumbers (0 : Rat) ↔ z = 0 :=
   Proofs.common_inverse z
 
+/-- The comparison checks the order and multiplicity of the selected source keys. -/
+theorem check_ordered {b ps} (ok : check d b ps) :
+    (Batch.keys d Batch.numerical).Nodup ∧ List.Forall₂ (Compared d) (Batch.keys d Batch.numerical) ps :=
+  Proofs.check_ordered ok
+
+/-- Conversely, every emitted row has a named source claim of the same value. -/
+theorem check_named {b ps p} (ok : check d b ps) (hit : p ∈ ps) :
+    ∃ k ∈ Batch.keys d Batch.numerical, ∃ q : Shallow.NamedClaim d.development k,
+      Compared d k p ∧ p.value? (t == .isabelle) .bool = some (original q.claim) :=
+  Proofs.check_named ok hit
+
+/-- Recover the original job, installed functions and exact native term for
+a reconstruction row. The fourth field distinguishes the two claims. -/
+theorem check_projection {b ps xs c} (ok : check d b ps)
+    (hit : Row.mk .projection xs ∈ ps) (label : xs[3]? = some c.label) :
+    Nonempty (Paired d c xs) :=
+  Proofs.check_projection ok hit label
+
 theorem covers {b ps} (ok : check d b ps) {q : Elaboration.Claim d.development.world}
     (hq : q ∈ d.development.claims) (num : Batch.numerical q.key) :
     d.development.claim? q.key = some q ∧ ∃ p ∈ ps, Compared d q.key p :=

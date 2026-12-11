@@ -12,7 +12,7 @@ variable {D : TypeModel} {k : Nat}
 private theorem less {j} {α : Type} {x y : α → Bits} (le : j ≤ k) (h : Same k x y) :
     Same j x y := fun v p hp => h v p (hp.trans le)
 
-private theorem slots_agree {x y : Nat → Bits}
+theorem slots_agree {x y : Nat → Bits}
     (h : ∀ j p, p.length ≤ k → x j p = y j p) (j : Nat) (p : Path) (hp : p.length ≤ k) :
     slots x j p = slots y j p := by
   induction p generalizing j with
@@ -28,7 +28,11 @@ private theorem step_agree (T : Table D) {O Q : @Observations D} (h : Agree k O 
   intro c ν δ xs ys args x p hp
   unfold step
   cases e : T c with
-  | none => simp only [e]
+  | none =>
+    simp only [e]
+    cases T.indexed c with
+    | none => rfl
+    | some r => exact r.bounded _ ν δ xs ys args x _ hp
   | some loc =>
     rcases loc with ⟨⟨H,G⟩, law, i, rfl⟩
     simp only [e]
@@ -47,12 +51,16 @@ private theorem step_agree (T : Table D) {O Q : @Observations D} (h : Agree k O 
         · rfl
 
 private theorem start (T : Table D) (O Q : @Observations D) : Agree 0 (step T O) (step T Q) := by
-  intro c ν δ xs ys _ x p hp
+  intro c ν δ xs ys args x p hp
   have : p = [] := by simpa using hp
   subst p
   unfold step
   cases e : T c with
-  | none => simp only [e]
+  | none =>
+    simp only [e]
+    cases T.indexed c with
+    | none => rfl
+    | some r => exact r.bounded _ ν δ xs ys args x _ hp
   | some loc =>
     rcases loc with ⟨⟨H,G⟩, law, i, rfl⟩
     simp only [e]; rfl

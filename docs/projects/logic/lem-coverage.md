@@ -37,7 +37,7 @@ to the pinned grammar. Three distinctions matter when extending the proofs.
 
 | Boundary | Evidence | What remains to establish |
 | --- | --- | --- |
-| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. [`parseFileNamed_grammar`][program] characterizes acceptance of an exact located file by successful lexing and a nonempty series of mixed declarations up to EOF. The [C1 certificate](lem-surface.md#c1-status-of-numbered-file-derivations) checks the complete tree against all 376 numbered rules. Every successful parse in the module fragment admits a witness. | Prove witness existence for arbitrary mixed files and equivalence of scanning, semantic actions, LR choices and diagnostics with upstream. |
+| Text → raw file (§7) | [`tokenize_stream`, `tokenize_error`][lexer] certify physical ranges, EOF and scanner progress. [`parseFileNamed_grammar`][program] characterizes acceptance of an exact located file by successful lexing and a nonempty series of mixed declarations up to EOF. The [C1 certificate](lem-surface.md#c1-status-of-numbered-file-derivations) checks the complete tree against all 376 numbered rules. Every successful file parse admits a witness. [Linked inputs](../../../Silmaril/Logic/Lem/Elaboration/Grammar/Thms.lean) inherit numbered syntax in source order. | Prove equivalence of scanning, semantic actions, LR choices and diagnostics with upstream. |
 | Tokens → types and patterns (§§7.1, 7.3–4) | [`name_sound`, `path_sound`, `ty_sound`][parse-types] give grammar derivations over the consumed interval on success. [`ty_whole_iff`][type-end], [`length_whole_iff`][parse-length] and [`pat_whole_iff`][pat-end] characterize complete intervals up to EOF after successful tokenization. Type and pattern completeness before the specified delimiters needs at most the interval width as nesting fuel. | The numbered correspondence covers names, paths, lengths and types. Extend it to arbitrary patterns. Track source grouping through elaboration. |
 | One file (§§6.1, 7.10, 7.17) | [`TypedFile`][files] retains the raw file as an index. [`Layout`][layout] relates declarations to a scope and ordered jobs. [`Code`][code] checks those jobs over the preceding world. Grouped actions resolve in the incoming scope. `open` adds visibility and `include` also re-exports. | Agreement with upstream scope effects for every declaration, including inactive definitions, aliases, restricted names and overlapping adapters. |
 | File chain (§§3.2, 5, 6.1) | [`File.mem_imports_iff`][imports] covers top-level source requests. [`Build.ordered`, `obligations_eq`, `Extension.lookup`][elab] give dependency order, claim provenance and persistence. `Build.perm` retains every input. [`linkAfter_continues`][standard] preserves old claims given a successful continuation. | Supply the closure and compatible carriers. The scheduling result below assumes all inputs supplied. File search and agreement with upstream selection remain separate. A blocked dependency leaves its client untested. |
@@ -123,6 +123,71 @@ bodies and primitive implementations. Adapter rules may use intrinsic
 premises. Recovery requires typing evidence and the original source.
 Deriving witnesses for every manual construct, resolving all implicit
 choices and proving that the executable linker finds them remain open.
+
+### Typing before lowering and exact syntax erasure
+
+The [source judgments](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean)
+follow the ordinary rules of `Elaboration.Lowers` for §§7.1, 7.3 and
+7.5. `Expression.Typed known ns ps X ls Γ e a` asks whether the
+original node has type `a`. It needs a lexical namespace, parameter
+and local scopes, a predicate on canonical keys and schemes, and the
+extra forms `X`. It needs no proposed Core body, inference run, model
+or backend. This permits typing a reference against a specification
+before an implementation exists. `ordinary ps` adds no rules.
+
+| Projection | Precisely what survives |
+| --- | --- |
+| [`typed_iff_source`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean) | At a lookup realizing those schemes the typing derivation has an intrinsic tree. Forgetting the tree returns the exact located expression. The tree records explicit global instances and binder types. It retains infix spelling, all tuple boundaries and the original heads of curried and local bindings. |
+| [`File.Typed.source_unique`, `sources_eraseBuild`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Files.lean) | The final scopes in erased files recover the entire original files, including inactive declarations and text. This projection reads no file index. Its order is the link order. Original input order requires the separately retained inputs. |
+| [`lowers_iff`, `checked_tree`, `no_decoder`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Thms.lean) | Valid trees with installed clauses emit exactly the existing lowerings. Each ordered child must reproduce the exact term inspected by the rule in its earlier frame, mapped to the present one. Even a closed Boolean lowering cannot recover its source parentheses. |
+
+`Tree.denote` evaluates the ordinary constructors directly. It
+uses the model only for references and a separate shallow handler for
+extra forms. `Tree.eval_emit` and `linked_eval` require the designated
+data and list primitives and a local `Realizes` law on the admitted
+extension instances. Across files these hypotheses concern the reduct
+of the later model. [`ordinary_denotation`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Linked.lean)
+identifies public shallow lookup with that value for every assignment,
+given a policy-enabled build, `Defines` and a resolving export. The
+[qualified import example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Tests.lean)
+types the original reference using only its supplier's scheme. Changing
+the interpretation while dropping the defining equation changes its truth.
+
+To add a source rule, give its exact parent and ordered child sites in
+`Forms`. Each has its own locals and result type. A handler receives
+**open** child meanings, so a branch can use the values its pattern
+binds. [`Forms.sum`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Profiles.lean)
+retains the chosen rule at each occurrence. `Licensed.sum` and
+`Realizes.sum` combine component laws, including mixed descendants.
+They require no agreement between alternative derivations of the same
+raw term. [`Installed.interpret`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Installed.lean)
+uses the given adapter output under reduct. Its law checks transport.
+Independent correctness of that output requires a source clause and a
+proof of agreement with it.
+
+**Remaining language boundaries.** The [pinned expression and pattern
+constructors](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml#L205-L317)
+have raw counterparts. Optional bars, separators and comments live
+in the file text. Manual §7.12's unused declaration record and Ott's
+bit-vector interpretation of binary and hex tokens have no distinct
+active source nodes. See [production coverage](lem-surface.md#language-coverage).
+
+* The ordinary judgment uses rank-one Core types. A flat triple and
+  a nested pair can still have the same type. It does not enforce all
+  binder restrictions or adapter reservations. Preserve source type
+  shapes and class and length constraints as additional premises before
+  claiming correspondence with the [Ott rules][ott] or the pinned checker.
+* Literals other than Booleans, size variables, vector operations,
+  records and projections need type- and instance-specific rules.
+  Pattern binders, cases, sets, quantifiers, comprehensions and do
+  blocks need the existing binding, ordering and domain laws in their
+  own profiles. A refutable match can have a type before a total
+  interpretation exists. Keep misses and undefined operations explicit.
+* Group formation, recursive admissibility, inductive rules, dictionary
+  selection, foreign quotations and target directives have separate
+  declaration obligations. A surface type or per-selection value does
+  not establish a common implementation across incompatible targets.
+  Retaining an inactive declaration does not assign it a value.
 
 ### Scheduling and reordering files
 
@@ -350,6 +415,12 @@ the check on the scrutinee and every abstracted row given equal binder
 counts. `all_rows` gives the rule at each typed pattern binder, including
 unused ones, when lexical and typed names agree in scope order. The
 scrutinee must belong to the binder-free fragment of `scrutinee?`.
+[`Resolver.occurrence_names` and `Aligned.names_iff`][occurrences]
+reduce name agreement to comparing the two lexical traversals of the
+original patterns. The resolver accounts for local shadowing and constructor
+arity. `Aligned.allowed` uses that comparison and `Safe` for the scope-
+transported term. Agreement with a separate namespace classifier still
+needs checking where a bare name might denote a constructor.
 
 The [pinned pass][name-pass] traverses [typed alternatives][name-walk]
 before target filtering. [`file_inactive`][binders] locates excluded
@@ -374,7 +445,7 @@ give the same result.
 | --- | --- | --- |
 | §§7.3, 7.8, 7.15–16, 9 · Polymorphism | [`generalize_principal`][infer] handles a successfully generalized rank-one implicit tree. [`Classes.resolve_iff`][class] uses a fixed ordered instance table and non-exhausted search. [`Numeric.Solver.sound`][size] proves entailment of a checked length constraint. [`AtUse.denotes` and `Applies.denotes`][mixed] justify dictionary insertion at checked numeric calls. | Extend [class-qualified numeric calls](lem-numeric.md#class-constraints-on-symbolic-families) to nested varying sizes and defaults with prerequisites. Prove instance preservation under the intended imports or account for overrides. Local lets have monomorphic binders. |
 | §§6.3, 7.7 · Types | [`Linked.datatypes`][standard] recovers groups outside the opaque scalar exception. [`ExposesFamily.after`][data] transports constructor equations for every size. | Extend the binder checks above to adapted patterns and justify additional recursive positions beyond uniform groups with direct, list and product recursion. |
-| §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. `Covers` suffices to discard fallback. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend exhaustiveness and justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
+| §§7.2, 7.4–5 · Patterns and expressions | [`Pattern.compile_iff`][pat] identifies the first matching row in a model with the required observations. [`admitWith_iff`][finite-matrix] characterizes strict admission for finite observation matrices. [`RowMatrix.reduction` and `Aligned.first_binds`][occurrences] recover the original body and every binder at its unique input occurrence. A hit is independent of the miss value. [`NominalNat.matches_offset`][offset] gives the exact binding for `x+k` on `Num.natural`. [`Sugar.Adapter.Step.meaning`][sugar] covers checked quantifiers, comprehensions and do blocks. | Extend the [finite tests](lem-patterns.md#automatic-coverage) to refutable vector segments and other views lacking routes. Justify numeric patterns for other instances. Distinguish finite iteration from [logical quantification](lem-sugar.md). Check source and backend behavior on a miss, an out-of-bounds slice or an undefined value. |
 | §§6.2.4–5, 7.14 · Recursive functions | [`Group.mem_denote_iff`][partial] relates the least partial interpretation to finite evaluation depth. Structural checks or well-founded decrease give totality. [`recursive_expansion`][rec] needs it at every type assignment. [`totalSolutions_image`][tot] identifies exactly the admitted imports satisfying this requirement for the terminating interpretation. | Cover more source call patterns and validate external domain and termination obligations. The [automatic setting][termination] requests an attempt for the whole recursive group. Equations alone do not imply termination. |
 | §7.6 · Inductive relations | [`Block.derives_iff`][rel] equates least membership with derivability. [`Schedule.runWith_iff`][search] gives exact witnesses for complete plans on success. Standard binds same-block outputs and checks earlier guards, with up to eight residual Booleans. `Linked.relations` covers active occurrences. [`installWithFull_eq`](../../../Silmaril/Logic/Lem/Indreln/Source/Adapter/Logical/Thms.lean) justifies [symbolic predicates and nominal witness checkers](lem-indreln.md#logical-predicates-and-witness-checkers) with a full quantifier and no requested search modes. [`Arithmetic.linked_outputs`](lem-indreln.md#reconstructing-the-arithmetic-in-the-final-world) identifies scheduled results on nominal numerals in the returned world after successful suffix comparison. | Infer [inverses, earlier producers and decreasing measures](lem-indreln.md#earlier-blocks-and-constructor-inverses) over infinite carriers. The pinned arithmetic comparison uses a reduced prelude and supplies no source modes. Timeout gives no refutation. |
 | §§5, 6.2, 6.5, 7.9, 7.13–14, 8–10 · Library and targets | [`Linked.replacement` and `Linked.printer`][standard] distinguish internal equations from foreign sites. [Typed expansion][inline] requires agreement of replacements. [Library contracts](lem.md#library-contracts) identify designated implementations. [Refactoring checks](lem-directives.md#checking-refactored-lem-source) independently re-link emitted or edited Lem, compare canonical values and named claims, recover fresh constructors and their numerical families on shared variant layouts, and refute a variable capture in the pinned output. | Connect emitted names, types, imports and replacements to actual target interpretations. Prove library laws where needed, including equality, ordering, partial operations and machine widths. Extend refactoring checks to distinct carrier layouts, further primitive imports and other numerical families. |
@@ -404,7 +475,10 @@ give the same result.
   [Consecutive witnessed declarations](lem-indreln.md#witnesses-from-earlier-declarations)
   preserve ordered children across groups. The checker range equals
   sequential least membership under the checked backward dependency
-  condition. The focused `JdomE` comparison covers both child positions.
+  condition. The [OCaml Light comparison](lem-indreln.md#ocaml-light-domains-indices-and-stores)
+  covers both child positions, lookup, index, kind and store clauses. The
+  full inventory compares direct child fields only. The pinned OCaml
+  compiler rejects repeated shift bindings and an unbound mapped predicate.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which
@@ -554,6 +628,8 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Resolution.Audits
 [offset]: ../../../Silmaril/Logic/Lem/Pattern/NominalNat/Thms.lean
 [emitted]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Thms.lean
 
+[occurrences]: ../../../Silmaril/Logic/Lem/Pattern/Occurrence/Thms.lean
+[finite-matrix]: ../../../Silmaril/Logic/Lem/Pattern/Coverage/Finite/Thms.lean
 [match-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Matches.lean
 [inactive-names]: ../../../Silmaril/Logic/Lem/NameRestriction/Inactive.lean
 [name-pass]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L229-L250

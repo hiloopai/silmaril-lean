@@ -216,6 +216,25 @@ def hooksIn (t : Surface.Target) (r : Elaboration.Rules) (inc : (policy t).Inclu
         else Elaboration.reject d.span "invalid termination directive"
     | _ => none
 
+/-- Use the same arm checker and descent certificate for a match
+and for a sequence of equations with a certified match view. -/
+def installSpine {t r D ts bs} (comp : Elaboration.Component (policy t) r D)
+    (w : World) (hr : w.rules = some r) (s : Scope) (d : Surface.Decl) (p : Publication)
+    (go : ∀ ps, Elaboration.Recur w s.visible ps) (b : Binding) (src : d.val = .value (.recursive ts bs))
+    (form : Spine.Clauses.Input bs b) (sel : Elaboration.selected t ts = true) (pub : p = {values := [name b]}) :
+    Elaboration.Check (Elaboration.CheckedInstallation w s d p) :=
+  (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
+    let u := q.body w.data w.lists
+    let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
+    let cs := [o.nil, o.cons]
+    have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
+      unfold Spine.Step
+      rw [src]
+      exact ⟨b, o.toPlan, u, form, sel, pub, rfl, ⟨q⟩, q.implements _ _, rfl⟩
+    .ok (Elaboration.Installation.step f hr cs (comp.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
+      (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
+        (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+
 /-- The standard compiler shares the class component's typed log.
 A standalone adapter without that projection cannot use a class prefix. -/
 def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
@@ -279,19 +298,24 @@ def hooksUsing {t r D} (component : Elaboration.Component (policy t) r D)
               else if Spine.Ordered.handles b then
                 (Spine.Ordered.lowerWith w s go b).bind ordered
               else
-                (Spine.lowerWith w s go b).bind fun ⟨o, q⟩ =>
-                  let u := q.body w.data w.lists
-                  let f := Elaboration.Extension.add w _ o.sig.scheme u o.fresh
-                  let cs := [o.nil, o.cons]
-                  have step : Spine.Step t w.frame s d p (o.world u).frame cs := by
-                    unfold Spine.Step
-                    rw [src]
-                    exact ⟨b, o.toPlan, u, rfl, ok.1, pub, rfl, ⟨q⟩, q.implements _ _, rfl⟩
-                  .ok (Elaboration.Installation.step f hr cs (component.declarationStep _ _ _ _ _ _ ((step_iff src).mpr (.inl step)))
-                    (fun _ hc => (List.mem_cons.mp hc).elim (fun e => e ▸ o.baseChecked)
-                      (fun h => List.mem_singleton.mp h ▸ o.stepChecked)))
+                installSpine component w hr s d p go b src rfl ok.1 pub
             else Elaboration.reject d.span "unexpected recursive class metadata"
           else Elaboration.reject d.span "inactive or mismatched recursive publication"
+      | .value (.recursive ts bs) => do
+        -- Simple unary clauses stay with the least-graph group checker.
+        -- A spine supplies currying or an ordered match on the head.
+        let extended := bs.any fun b => match b.head with
+          | .function _ (_ :: _ :: _) => true
+          | .function _ [a] => match Spine.rowPattern a.val with
+            | .cons h _ => Lem.Pattern.Linker.needsPattern s.visible h
+            | _ => false
+          | _ => false
+        if !extended then none else
+        let some ⟨b, form⟩ := Spine.Clauses.join? d.span bs | none
+        if ok : Elaboration.selected t ts = true ∧ p = {values := [name b]} ∧
+            Spine.Ordered.Qualified.hasSpec s b = false then
+          return installSpine component w hr s d p go b src form ok.1 ok.2.1
+        else return Elaboration.reject d.span "unsupported multi-row recursive specification"
       | _ => none }
 
 def adapter (t : Surface.Target) (D : TypeModel) : Elaboration.Adapter (policy t) D :=

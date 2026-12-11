@@ -10,10 +10,6 @@ namespace Silmaril.Logic.Lem.Recursion.Iteration
 open Core Indreln.Binders
 variable {F : Fragment} {n : Nat} {d a : Ty n}
 
-abbrev endo (a : Ty n) := Ty.arr a a
-abbrev iter (a : Ty n) := endo (endo a)
-abbrev countdown (a : Ty n) := Ty.arr .nat (iter a)
-
 inductive Kind where
   | bounded | unbounded
 
@@ -21,19 +17,12 @@ def Kind.type (a : Ty n) : Kind → Ty n
   | .bounded => countdown a
   | .unbounded => iter a
 
-abbrev inputs (d a : Ty n) := ((one d).push (endo a)).push a
 abbrev Base (F : Fragment) (d t : Ty n) := Term F ((one t).push d) t
 abbrev More (F : Fragment) (d a : Ty n) := Term F (((one .nat).push (countdown a)).push d) (countdown a)
 
 inductive Arms (F : Fragment) (d a : Ty n) : Kind → Type where
   | bounded (zero : Base F d (countdown a)) (succ : More F d a) : Arms F d a .bounded
   | unbounded (body : Base F d (iter a)) : Arms F d a .unbounded
-
-/-- Only the dictionary, transformation and current state can occur
-in these two terms, even under further binders. -/
-structure Kernel (F : Fragment) (d a : Ty n) where
-  stop : Term F (inputs d a) .bool
-  next : Term F (inputs d a) a
 
 abbrev outer (d a : Ty n) := (((((one .nat).push (countdown a)).push d).push .nat).push (endo a)).push a
 abbrev inner (d a : Ty n) := (((one (iter a)).push d).push (endo a)).push a
@@ -55,10 +44,6 @@ def Kernel.body (p : Kernel F d a) (g : Hom Data.fragment F) : Base F d (iter a)
   .lam (.lam (.app (.app (.app ((Data.cond a).map g) (rename keepU p.stop)) (.var 0)) call))
 
 variable {I : TypeModel} (M : Model F) (δ : TyEnv n) (dm : Val δ d) (f : Val δ (endo a))
-
-def Kernel.loop (p : Kernel F d a) : Loop (Val δ a) :=
-  let env := fun x => (((emptyEnv δ).push dm).push f).push x
-  ⟨fun x => p.stop.eval M δ (env x), fun x => p.next.eval M δ (env x)⟩
 
 def small {t : Ty n} (z : Base F d t) (h : Val δ t) := z.eval M δ (((emptyEnv δ).push h).push dm)
 

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 
+import ordering_schemas as schemas
 from check import REV, URL, fetch, run
 from coverage import TARGETS, driver_environment, reference
 from structural import CLIENTS, source
@@ -145,7 +146,7 @@ def client(src, out, name, target):
         "-outdir", out, name + ".lem", cwd=src, env=dict(os.environ, LEMLIB="library"))
 
 
-def isabelle(src, work):
+def isabelle(src, work, polymorphic=False):
     if run("isabelle", "version", "-i", text=True).strip() != ISA_REV:
         raise SystemExit("expected Isabelle2026")
     out = work / "isa"
@@ -181,6 +182,8 @@ def isabelle(src, work):
         labels = LABELS
         if name == "Client":
             body += ISA_LAWS + isa_equations()
+            if polymorphic:
+                body += schemas.isa_script()
             labels = [*labels, "either_rows", "maybe_eq_iff", "either_eq_iff"]
         body += ISA_AUDIT.replace("CHECKS", " ".join(labels))
         flags = " ".join(k for k in LABELS if proved[name][k]["negated"])
@@ -202,10 +205,11 @@ ML_val \<open>
     (out / "ROOT").write_text("session LemOrdering = HOL +\n  theories ClientAuxiliary AlteredAuxiliary\n")
     run("isabelle", "build", "-o", "quick_and_dirty=false", "-o", "skip_proofs=false", "-D", out)
     print(f"Isabelle {ISA_REV} {NATIVE}")
-    return dict(revision=ISA_REV, proved=proved, equations=read_equations(out / "equations"))
+    return dict(revision=ISA_REV, proved=proved, equations=read_equations(out / "equations"),
+                **({"polymorphic": schemas.read(out)} if polymorphic else {}))
 
 
-def hol4(src, work, hol):
+def hol4(src, work, hol, polymorphic=False):
     if run("git", "rev-parse", "HEAD", cwd=hol, text=True).strip() != HOL_REV:
         raise SystemExit("expected the pinned HOL4 checkout")
     out = work / "hol"
@@ -244,6 +248,8 @@ fun observe label negative term =
             script += f'val _ = observe "{key}" {str(refute).lower()} {prop}\n'
         if name == "client":
             script += HOL_LAWS + hol_equations()
+            if polymorphic:
+                script += schemas.hol_script()
         (out / f"{name}AuxiliaryScript.sml").write_text(script + """
 val _ = TextIO.closeOut out
 val _ = new_type ("sum", 2)
@@ -254,7 +260,8 @@ val _ = export_theory ()
 """)
     run(hol / "bin/Holmake", "-I", hol / "src/sort", "clientAuxiliaryTheory.uo", "alteredAuxiliaryTheory.uo", cwd=out)
     print(f"HOL4 {HOL_REV} {NATIVE}")
-    return dict(revision=HOL_REV, proved=proved, equations=read_equations(out / "equations"))
+    return dict(revision=HOL_REV, proved=proved, equations=read_equations(out / "equations"),
+                **({"polymorphic": schemas.read(out)} if polymorphic else {}))
 
 
 def whole(src, filename):
@@ -349,6 +356,9 @@ def certificates(src, work, native, jobs, out=None):
             "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Sums.Branches.Targets",
             "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Thms",
             "+Silmaril.Logic.HOL4.FromLem.Datatype.Maybe.Defs")
+    if any("polymorphic" in batch for batch in native.values()):
+        run("lake", "build", "--wfail",
+            "+Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Sums.Polymorphic.Tests")
     cases = slices(src)
 
     def replay(name, prover, directory, target):
@@ -382,14 +392,22 @@ end Silmaril.Logic.Lem.OrderingInput
             modules += ["OrderingReadback", "OrderingNative", "OrderingRows", "OrderingModel",
                         "OrderingConsumers", "OrderingBatch"]
             modules += ["OrderingIsabelle"] if target == "isabelle" else ["OrderingDeclarations", "OrderingHOL4"]
+        if "polymorphic" in native.get(prover, {}):
+            stream = json.dumps(native[prover]["polymorphic"])
+            (folder / "OrderingSchemaInput.lean").write_text(
+                f"module\n@[expose] public section\ndef schemaInput : List (List String) := {stream}\n",
+                encoding="utf-8")
+            modules += ["OrderingSchemaInput", "OrderingPolymorphic"]
         for mod in modules:
             path = folder / (mod + ".lean")
-            if mod not in ("OrderingInput", "OrderingRows"):
+            if mod not in ("OrderingInput", "OrderingRows", "OrderingSchemaInput"):
                 path.write_bytes((CLIENTS / path.name).read_bytes())
             run(*LEAN, f"--root={folder}", "-o", path.with_suffix(".olean"), path, env=env)
         if out:
             shutil.copytree(folder, out / folder.name)
         model = ", 12 equations and joint model" if prover in native else ""
+        if "OrderingPolymorphic" in modules:
+            model += ", principal equation comparison and six controls"
         print(f"Lean kernel checked {name}/{prover}: saved equations, 14 source values, "
               f"{len(fields)} typed readbacks{model}")
         return dict(client=name, target=prover, source_values=14, fields=fields)
@@ -406,11 +424,15 @@ def main():
     parser.add_argument("repository", type=Path, nargs="?", help="optional local Lem mirror")
     parser.add_argument("--hol4", metavar="HOL", type=Path, help="built HOL4 checkout")
     parser.add_argument("--isabelle", action="store_true", help="use Isabelle2026 on PATH")
+    parser.add_argument("--polymorphic", action="store_true",
+                        help="also check the stored principal Either equations and binding controls")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--out", type=Path, help="keep importable certificates in a new directory")
     parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1,
                         help="maximum concurrent Lean ordering replays")
     args = parser.parse_args()
+    if args.polymorphic and not (args.hol4 or args.isabelle):
+        parser.error("--polymorphic requires --hol4 or --isabelle")
     if args.out:
         args.out.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory() as tmp:
@@ -424,9 +446,9 @@ def main():
         rows, mathematical = lean(src, work)
         native = {}
         if args.hol4:
-            native["hol4"] = hol4(src, work, args.hol4.resolve())
+            native["hol4"] = hol4(src, work, args.hol4.resolve(), args.polymorphic)
         if args.isabelle:
-            native["isabelle"] = isabelle(src, work)
+            native["isabelle"] = isabelle(src, work, args.polymorphic)
         kernel = certificates(src, work, native, args.jobs, args.out)
         if args.report:
             values = {name: dict(hol4=h, isabelle=i)

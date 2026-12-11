@@ -110,7 +110,7 @@ assert wrong : ((0 : nat) = 1)"
   let result : Bool := Arithmetic.eval c.term
   let b : Reals.Inputs d := {primitives := []}
   if (Batch.check d b [row ++ zero ++ one]).isOk then throw (IO.userError "batch accepted a false claim")
-  unless (Joint.compare? d b key ⟨.discrete,row ++ zero ++ one⟩).isSome do
+  unless Joint.check d b [⟨.discrete,row ++ zero ++ one⟩] do
     throw (IO.userError "joint comparison required assertion truth")
   if result || (Arithmetic.observe? d key (row ++ one ++ zero)).isSome then
     throw (IO.userError "incorrect order or value of false claim")

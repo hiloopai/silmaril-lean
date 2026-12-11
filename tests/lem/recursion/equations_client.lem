@@ -1,0 +1,31 @@
+open import Caml_typedef
+
+let label = F_name (FN_id "f")
+let ta = TE_var (TV_ident "a")
+let small = TE_idxvar 1 4
+let big = TE_idxvar 2 5
+let pair = TE_tuple [small;big]
+let scheme = TS_forall pair
+let node = Expr_typed (Expr_location 7) ta
+let tree = Expr_function (PM_pm [PE_inj (P_typed P_any ta) (Expr_record [(label,node)])])
+let first = D_let (LB_simple P_any (Expr_location 3))
+let last = D_let (LB_simple P_any (Expr_location 4))
+
+let inspect = [
+  (match shiftt 2 3 (TE_arrow small big) with TE_arrow (TE_idxvar 1 4) (TE_idxvar 5 5) -> true | _ -> false end);
+  (match shifttes 1 3 (Typexprs_inj [pair]) with
+     Typexprs_inj [TE_tuple [TE_idxvar 4 4; TE_idxvar 5 5]] -> true | _ -> false end);
+  (match shiftts 1 3 scheme with
+     TS_forall (TE_tuple [TE_idxvar 1 4; TE_idxvar 5 5]) -> true | _ -> false end);
+  (match shiftEB 1 3 (EB_l 7 pair) with
+     EB_l 7 (TE_tuple [TE_idxvar 4 4; TE_idxvar 5 5]) -> true | _ -> false end);
+  (match shiftTsig 2 3 [(true,small);(false,big)] with
+     [(true,TE_idxvar 1 4);(false,TE_idxvar 5 5)] -> true | _ -> false end);
+  (match shiftTsig 1 4 [(TV_ident "t",small)] with
+     [(TV_ident "t",TE_idxvar 5 4)] -> true | _ -> false end);
+  (match definitions_snoc (Ds_cons first Ds_nil) last with
+     Ds_cons (D_let (LB_simple P_any (Expr_location 3)))
+       (Ds_cons (D_let (LB_simple P_any (Expr_location 4))) Ds_nil) -> true | _ -> false end);
+  (match remv_tyvar_expr tree with
+     Expr_function (PM_pm [PE_inj (P_typed P_any TE_any)
+       (Expr_record [(F_name (FN_id "f"), Expr_typed (Expr_location 7) TE_any)])]) -> true | _ -> false end)]

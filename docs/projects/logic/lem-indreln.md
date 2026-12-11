@@ -281,7 +281,7 @@ one derivation per source rule, the checked headers and all requested modes.
   It rejects residual local type variables. Direct resolution rechecks
   each term with `Inference.check`. Its `TermLinks` certificate includes
   `Elaboration.Lowers` and unambiguous recovery at the inferred context
-  and expected type. Predicate-only groups also have the adapted route
+  and expected type. Groups without search requests also have the adapted route
   described below.
 - [`Positive` and `Saturated`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Defs.lean)
   are grammars independent of the linking algorithm. A recursive call must
@@ -320,12 +320,15 @@ The six arguments keep the incoming and outgoing message sets separate.
 The file hooks supply `Source.Reader` from the actual preceding world and
 namespace. Standalone clients can pass it to `linkDecl` with
 `go? := some reader`. `Adapter.checkBatch_preserved` keeps every successful
-direct check. `checkBatch_generated` preserves even the diagnostics when
-a group requests witnesses, checkers or functions.
+direct check. `checkBatch_modes` preserves even the diagnostics when
+any group member requests a search function. For witnesses and checkers
+without search, the reader still needs an empty exclusion list for the
+particular operand. It cannot bypass an earlier witnessed dependency.
 
-For a predicate-only group, [`prepareTerm`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Check.lean)
+For a group without search, [`prepareTerm`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Check.lean)
 can delegate an unresolved expression containing a display, a field
-selection or `=`. It checks the **original tree** first.
+selection, a numeral, a string, a lambda, a single-name quantifier,
+`=` or an operation reserved by the surrounding policy. It checks the **original tree** first.
 `Ordinary.excludes` rules out every current member at a value reference,
 including operators, dotted receivers and elements of nested displays.
 A field label belongs to the record namespace. A saturated call can
@@ -367,14 +370,56 @@ display and reject hidden calls, mistyped elements and ambiguous locals.
 lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Rule.Tests
 ```
 
-The [whole-file replay](https://github.com/hiloopai/silmaril-lean/pull/11249)
+The [whole-file replay](../../../tests/lem/ppc_storage.py)
 checks Isabelle Storage with the 33 original imports and the printed
 predicate signature. It uses the mathematical library profile and
 explicit completions for partial matches and type-only specifications.
 It does not evaluate the full transition relation. Pinned Lem rejects
 the HOL4 import [MachineDefValue](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L116-L117)
-at `lxor` before Storage. The link and clause theorem do not establish
-external prover correctness or PPC state-machine safety.
+at `lxor` before Storage.
+
+#### Kernel check of the Storage clauses
+
+Run the three checks from the repository root. Each accepts the path
+to a local Lem Git checkout as an optional argument.
+
+```sh
+python3 -B tests/lem/ppc_storage.py
+python3 -B tests/lem/ppc_storage.py --control
+python3 -B tests/lem/indreln/storage.py
+```
+
+The control disables the expression reader at the original declaration.
+It must stop on the first singleton at line 526, column 28. The
+[third check](../../../tests/lem/indreln/storage.py) fetches the pinned
+text into a temporary directory. The scoped command `lem_file` checks
+the entire Storage parse and every source span in the kernel. This
+optional step took about 19 minutes and 49 GiB of resident memory in
+one trial. The [clause proofs](../../../tests/lem/indreln/Storage.lean)
+then check all twelve names in order, six arguments per clause, the
+incoming and outgoing displays, the opposite conditional-write
+responses and the absence of recursive premises.
+
+- `StorageRules.from_source` takes a checked Isabelle development
+  containing the unchanged named text. Its policy uses the shared
+  supplement selection with `List_extra` among the import paths.
+  The conclusion identifies the canonical final predicate and gives
+  its characterization by enabled clauses, including after later imports.
+- `message_meaning` takes a linked block in a world using this policy.
+  It recovers the source interpretation of each displayed argument in
+  the clause's own binder context. `write_projection` takes a lowering
+  of the first guard's `w.w_thread` in that context. It identifies the
+  named slot for every assignment. The supplements introduce no
+  competing interpretation of either form.
+- `no_link` replaces the first premise by its own six-argument
+  conclusion compared to `true`. It proves the altered tree admits
+  no positive link in any world, even with a different reader.
+
+The executable check witnesses successful linking of the original
+34-file closure. The kernel replay proves the predicate law for
+**any** such development and checks the root file's parse. It does
+not reduce the link of all 34 files in the kernel. Neither check
+establishes external prover correctness or PPC state-machine safety.
 
 ## Witnesses and functions
 
@@ -518,19 +563,45 @@ scope. The procedure does not move declarations across intervening jobs.
   exactly when its guards hold, every child checker returns the required
   tuple, and the result equals the instantiated conclusion.
 
-[`chain.py`](../../../tests/lem/indreln/chain.py) links the original two
-groups after the datatype prefix (1–304) with all 17 imports. It compares
-all 11 installed constructor schemes to the full and focused HOL4 and
-Isabelle environments. The [OCaml client](../../../tests/lem/indreln/domain.ml)
-exercises a nested `EB_vn` and two wrong children in the focused emission.
-The pin rejects direct Lem imports of generated constructor names. Its
-full OCaml emission binds `shiftt` repeatedly and fails to compile.
-The Lean mathematical profile leaves child equality symbolic on these
-nominal values. [Executable tests](../../../Silmaril/Logic/Lem/Indreln/Source/Chain/Tests.lean)
-exercise both orders of children and both failures on Boolean lists.
+### OCaml Light domains, indices and stores
+
+The [pinned source](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1476-L1617)
+has 46 groups, 53 predicates and 310 clauses. Of these, 38 predicates
+request witnesses and checkers. None request search. Some mode declarations
+in the file are comments.
+
+[`chain.py`](../../../tests/lem/indreln/chain.py) checks these requests
+and the direct child fields of all 173 constructors against both printed
+prover environments. It also links focused selections with all 17 imports
+and compares every installed constructor scheme to the full and focused
+environments. The input always includes the original datatype prefix.
+
+| Witness interval | Additional source definitions | Constructors |
+| --- | --- | ---: |
+| `JdomEB`, `JdomE` | None | 11 |
+| Through `Jlookup_EB` and `Jidx_bound` | `shiftt` group and `shiftEB` | 17 |
+| Through `JTtps_kind` | Also `list_distinct` | 18 |
+
+The latter two selections also link 15 original reduction and store
+clauses in `Jfunval`, `JRuprim`, `JSlookup` and `JRstore`. The last
+group tests absence by universal quantification over the **earlier**
+lookup predicate. The [nominal policy lemmas](../../../Silmaril/Logic/Lem/Indreln/Source/Chain/Nominal.lean)
+give `OwnsRelations` under `Collect`, `Predicate` and `Mutual`. On
+successful links the driver obtains `Run.linked` or `source_relations`
+for the original clauses. The mathematical supply leaves nominal
+equality and full quantification symbolic.
+
+The [OCaml client](../../../tests/lem/indreln/domain.ml) exercises
+nested binding, index and kind witnesses in independent groups, including
+mismatched children, a duplicate parameter and a wrong kind. The emitted
+whole file repeats the `shiftt` binding. Even the isolated
+[`JTidxsub` checker](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ocaml_light/caml_typedef.lem#L1927-L1977)
+refers to an unbound `jTidxsub` inside `List.map`. The script requires
+both OCaml compiler diagnostics. A matching direct-field inventory alone
+does not account for these list premises. The test runs neither prover.
 
 ```sh
-python3 tests/lem/indreln/chain.py
+python3 tests/lem/indreln/chain.py --groups 5
 ```
 
 ### Earlier blocks and constructor inverses
