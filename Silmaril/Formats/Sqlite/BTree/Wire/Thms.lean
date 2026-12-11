@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Sqlite.BTree.Wire.Defs
+import Silmaril.Proofs.Formats.Sqlite.BTree.Wire.Coherence
 
 /-!
 # Basic facts for SQLite b-tree wire page views
@@ -16,16 +17,8 @@ namespace Silmaril.Formats.Sqlite.BTree.Wire
 
 /-- Successful page decoding has already passed the executable span/coherence check. -/
 theorem readPage?_coherent {page : File.View} {usableSize number : Nat} {view : PageView}
-    (h : readPage? page usableSize number = some view) : view.coherentOk = true := by
-  unfold readPage? at h
-  cases hp : readPageUnchecked? page usableSize number with
-  | none => simp [hp] at h
-  | some found =>
-      by_cases hc : found.coherentOk = true
-      · simp [hp, hc] at h
-        rw [← h]
-        exact hc
-      · simp [hp, hc] at h
+    (h : readPage? page usableSize number = some view) : view.coherentOk = true :=
+  Silmaril.Proofs.Formats.Sqlite.BTree.Wire.readPage?_coherent h
 
 /-- Successful image-page decoding has already passed the executable span/coherence check. -/
 theorem readImagePage?_coherent {image : File.Image} {number : Nat} {view : PageView}
