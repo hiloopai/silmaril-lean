@@ -1,37 +1,43 @@
 module
 
-public import Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Defs
-public import Silmaril.Logic.Lem.Reconstruction.Whole.Standard
-public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
-public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
+public import Silmaril.Logic.Lem.Indreln.Source.Comparison.Standard.Ordered
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Supplement.Thms
+public import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
+public import Silmaril.Logic.Lem.Directives.Linker.Whole.LibrarySites.Read
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Under
+import Silmaril.Proofs.Logic.Lem.Library.Whole.Policy
 
-/-! # Reading an existing Lem development under its library supplements -/
+/-! # Reading a Lem development under its library supplements -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Library.Whole
-open Reconstruction.Whole Reconstruction.Expression.Read.Combined
+open Reconstruction.Whole Standard.Denotation.Whole
+open CrossTarget.Scheduled (SpecPolicy)
 open Indreln.Source.Comparison (Setup)
 
 variable {t : Surface.Target} (c : Setup t)
 
-/-- The inclusion selects the incoming basis. Each callback checks the
-actual installation. Inversion rules needing priority over the other
-components must be supplied separately. -/
-def bundle (fuel := 256) : Bundle (some c.rules) c.prepared.types :=
-  let b := Bundle.ofInstall Boolean.Installation.reader
-  let catalogue := Bundle.catalogue c.prepared c.incl
-  let cls := c.prepared.classes.trans c.incl
-  let specs := (Bundle.ofInstall (Classes.Reconstruction.Whole.Specification.install cls fuel)).restrict
-    (· matches .spec ..)
-  let values := (Bundle.ofInstall (Classes.Reconstruction.Whole.install cls fuel)).restrict
-    (· matches .value (.plain ..) | .value (.inline ..))
-  let cfg := Bundle.directiveConfig c.prepared c.incl c.hooks
-  let directives := Bundle.directives cfg (Guarded.expressionsWith c.prepared c.incl fuel c.hooks)
-  (b.union catalogue).union ((specs.union values).union directives)
+/-- The extra collection specifications cannot publish a name in
+Function_extra. This does not require priority at other specifications. -/
+theorem preservesDescription {r} {p : Standard.Prepared t} (h : SpecPolicy p r) :
+    PreservesDescription p.rules r := Proofs.description h
 
-/-- Use `report` for per-job diagnostics or `readBuild?` for a certificate.
-Both consume the original build and the same guarded expression reader. -/
-def reader (fuel := 256) :=
-  Guarded.readerWith c.prepared c.incl (bundle c fuel).install fuel c.hooks
+/-- Allocation inversion and description inversion have separate
+premises. Only THE uses the policy on fresh primitive values. -/
+def bundle (back : Supplement.PreservesAllocations c.prepared.rules c.rules)
+    (desc : PreservesDescription c.prepared.rules c.rules) (fuel := 256) :
+    Bundle (some c.rules) c.prepared.types :=
+  let base := (Bundle.component c.prepared c.incl fuel c.hooks).withAllocations c.prepared back
+  let specs := Bundle.ofInstall (specificationReaderWith c.prepared c.incl desc (fresh_at _))
+  let sites := Bundle.ofInstall (Directives.Linker.Whole.LibrarySites.reader _ t c.incl.rules.1.symm c.prepared.machine)
+  let values := Bundle.ofInstall (Classes.Reconstruction.Whole.Under.install c.prepared c.incl fuel c.hooks)
+  let extra := (specs.restrict (· matches .spec ..)).union (sites.restrict (· matches .directive ..))
+  (base.union extra).union (values.restrict (· matches .value (.plain ..) | .value (.inline ..)))
+
+/-- Per-job reporting and whole-history certification both read the
+existing development with the original setup's hooks. -/
+def reader (back : Supplement.PreservesAllocations c.prepared.rules c.rules)
+    (desc : PreservesDescription c.prepared.rules c.rules) (fuel := 256) :=
+  (bundle c back desc fuel).readerWith c.prepared c.incl fuel c.hooks
 
 end Silmaril.Logic.Lem.Library.Whole
