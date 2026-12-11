@@ -199,12 +199,9 @@ def argumentAt (i : Fin m) : Ty m → Ty n → Option (Ty n)
 /-- For a unary scheme, compute the argument even under a variable
 index. A substituted nominal type can then reduce under its binder. -/
 def rigidArgs (σ : Fin m → Ty n) : Fin m → Ty n :=
-  if h : m = 1 then fun _ => σ ⟨0, by omega⟩ else σ
+  Core.unaryArgs σ
 
-theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := by
-  unfold rigidArgs; split
-  · subst m; funext i; rw [show i = 0 by omega]; rfl
-  · rfl
+theorem rigidArgs_eq (σ : Fin m → Ty n) : rigidArgs σ = σ := Core.unaryArgs_eq σ
 
 def arguments (s : Scheme) (a : Ty n) (span : Surface.Span) :
     Check {σ : Fin s.arity → Ty n // s.body.subst σ = a} :=

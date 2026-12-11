@@ -262,24 +262,47 @@ whose right component is a pair. With a method returning false on pairs
 and true on triples, a pinned test returned true on `(true,true,true)`
 and false on `(true,(true,true))`.
 
-The adapter uses `Grouping.clear` to detect ambiguous dictionary goals
-before inserting dictionaries into an erased expression, definition or
-instance method. For applications, `Grouping.Marks` reads the original
-tuple and nonempty list operands. All occurrences of the constrained
-parameter in the supplied domains must be direct and agree, including
-every list element. Unknown grouping (for example through an opaque
-name or a type annotation), conflicting operands and missing instances
-are errors. An unapplied domain containing the parameter cannot witness
-its grouping. This is a local check at the overload, with no claim of
-preserving source grouping across arbitrary Core computations.
+The [file adapter](../../../Silmaril/Logic/Lem/Classes/Adapter/Keys.lean)
+uses the canonical **plain** scheme before adding dictionary arguments.
+Method and qualified specification keys come from the original type in
+the declaring namespace. Both spellings recover the same canonical key.
+An unsigned binding can retain the grouping of its tuple formals.
+A forwarding definition such as
+[`tripleGreater x y = tripleLess y x`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/basic_classes.lem#L370-L382)
+can reuse an earlier interface when it permutes names with their
+respective domain types. `InferredNote` requires the original binding
+and scope. `SchemeAt.unique` fixes the key at one plain scheme and
+canonical name in a given namespace and class inventory.
 
-A method or qualified value's ASCII alias resolves to the same canonical
-key. A name *for the operand* (including a local variable), a call result,
-an explicit annotation or a nominal constructor cannot supply ambiguous
-grouping here. Nested lists work when each ambiguous level is nonempty
-and all elements agree. The reference can also retain grouping across
-names. For example, after `let xyz = (true,true,true)` it accepts
-`tag xyz` at the triple instance. The adapter rejects that call.
+When a concrete call needs source grouping, the enclosing policy checks
+each original operand. The shared `Elaboration.Shape` reader uses the
+same local keys and source symbols as class resolution. It can use signed
+imports, local binders, agreeing annotations, nonempty lists and
+polymorphic call results. An annotation cannot override conflicting
+grouping. `Shape.specialize` requires one substitution for **all**
+operand domains. The parameter may occur directly, inside a constructor,
+or in several domains. Lowering each parameter and the residual result
+must agree with the Core instance. For example, specializing `bool * 'a`
+at a pair still gives a tuple with two components. If an ordinary
+function consumes a qualified expression, `DomainAgrees` checks
+the argument against the original arrow in the same source view.
+
+Signed definitions and factory fields pass the expected key to the
+composed checker. For a bare alias or partially applied comparator,
+[`Forwarded`](../../../Silmaril/Logic/Lem/Classes/Adapter/Interfaces.lean)
+can establish the grouping in advance. It requires the visible symbol,
+its plain scheme key, unambiguous type arguments and supplied domains,
+and exactly the expected grouped result. The original body still has
+to typecheck. `Hooks.installKeys` and `Hooks.expressionKeys` are part
+of the ordinary Classes adapter.
+
+Unknown grouping can still prevent a call. For example, the reference
+can retain a triple across an unsigned ordinary export `let xyz =
+(true,true,true)`. Without a scheme key for that export the class
+adapter rejects `tag xyz`. A bare overload with a dictionary goal
+determined only by an ambiguous result carrier also lacks sufficient
+evidence. The rules do not establish source typing for arbitrary Core
+computations.
 
 `Numeric.Adapter.Constrained.insert` receives only the specialized
 Core types. It rejects ambiguous constrained parameters both in source
@@ -297,12 +320,15 @@ arities, and `Table.origins` recovers the ordered original entries.
 `Restores` requires the very same factory symbol and child positions
 throughout the evidence tree. It rechecks each factory's Core arguments
 without a second search. `Choice.unique` fixes the entire tree for an
-ordered table, shape and Core goal. `Argument.eval_iff` characterizes
-its dictionary value in any model. `Application.denotes` recovers the
-canonical symbol, dictionaries and original operand premises in an
-enabled world, and evaluates the applications in order. The integration
-tests distinguish the two results through an alias, list recursion
-and permuted instance parameters on both targets.
+ordered table, shape and Core goal. `ChosenAt.selected_tree` extends
+this identity to every substitution satisfying the same operand keys
+and result constraint at the declared interface. `ChosenAt.eval_iff`
+identifies the generated dictionary's value with the direct interpretation
+of that tree in any model. `KeyedApplication.denotes` recovers the
+canonical symbol, dictionaries and ordered operand evaluations in an
+enabled world at the supplied grouping judgment and local keys.
+The [source tests](../../../Silmaril/Logic/Lem/Classes/Adapter/KeyTests.lean)
+exercise both targets and reject conflicting declarations and calls.
 
 ### Reusable keys for typed clients
 
@@ -347,7 +373,8 @@ search or assumption of successful restoration enters these laws.
   `reachedIn` covers individual installation jobs, including value bindings.
   `discharged` gives final lookup at the lowered type of a registered spec.
 - `Installs.read_step` says the installing component recovers the new
-  note followed by exactly its previous notes. The policy rules quantify
+  note followed by exactly its previous notes. `read_record` includes
+  the optional inferred key before the declaration note. The policy rules quantify
   over a recovering embedding into the actual log. The concrete hooks
   use the same component throughout. `Installed.unique` and `Reports.unique`
   fix the symbol table and override report for a given inventory.
@@ -558,5 +585,5 @@ replacement, is outside this guarantee.
 ## Build
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Adapter.KeyTests +Silmaril.Logic.Lem.Classes.Adapter.Specialization +Silmaril.Logic.Lem.Classes.Adapter.Tests +Silmaril.Logic.Lem.Classes.Adapter.Integration +Silmaril.Logic.Lem.Classes.Link.Thms +Silmaril.Logic.Lem.Classes.Tests +Silmaril.Logic.Lem.Classes.Resolution.Tests +Silmaril.Logic.Lem.Classes.Interpretation.Tests +Silmaril.Logic.Lem.Inference.Tests'
 ```

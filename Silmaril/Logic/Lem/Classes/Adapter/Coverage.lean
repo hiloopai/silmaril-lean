@@ -116,4 +116,26 @@ def ApplicationValue (w : World) (ctx : Context) (ns : Elaboration.Namespace) (p
     (∀ i x, ArgumentValue w.runtime δ ρ (dictionaries ls Γ).env rs xs u σ i x ↔ x = ds i) ∧
     AppliedValue w.runtime δ ρ _ (u.meaning w.runtime δ σ ds) xs cs a v
 
+/-- Evaluate the dictionary by interpreting the selected original
+factories, independently of building or evaluating the generated code. -/
+def ValueAt (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (env : Given F Γ)
+    (rs : List (Entry F)) (g : Goal n) (k : TupleShape.Key g.arg) (x : Val δ g.dict) : Prop :=
+  ∃ e : Evidence F g, Grouping.Choice rs k.val e ∧
+    e.interpret M δ (fun q => (env q).map fun t => t.eval M δ ρ) = some x
+
+def KeyedValue (w : World) (ctx : Context) (ns : Elaboration.Namespace) (ps ls : List String)
+    (Γ : Ctx ps.length ls.length) (R : Elaboration.Shape.Judgment Γ) (locals : Elaboration.Shape.Locals Γ)
+    (e : Surface.ExprNode) (cs : List (Elaboration.Premise w.frag ps))
+    (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) {a} (key : TupleShape.Key a) (v : @Val _ w.types δ a) : Prop :=
+  letI := w.types
+  ∃ p k xs s, ∃ (u : Symbol w.frag s) (σ : Fin s.arity → Ty ps.length) (rs : List (Entry w.frag))
+    (body : Elaboration.Shape.Scheme s) (ds : List (Ty ps.length))
+    (inst : Elaboration.Shape.Specialization body σ ds a (Elaboration.Shape.recover a)) (dicts : Env δ (u.signature.domains σ)),
+    Spine e p xs ∧ ls.finIdxOf? p.root.val = none ∧ ns.Resolves (Elaboration.components p) k ∧
+    Exposes w ctx k ⟨s, u⟩ ∧ SchemeAt ctx ns k body ∧ Installed w ctx.factories rs ∧
+    Domains R locals (s.body.subst σ) xs ds a ∧ inst.result = key ∧
+    (∀ i x, ValueAt w.runtime δ ρ (dictionaries ls Γ).env rs (u.signature.goals σ i)
+      (inst.args (u.needs.get i).param) x ↔ x = dicts i) ∧
+    AppliedValue w.runtime δ ρ _ (u.meaning w.runtime δ σ dicts) xs cs a v
+
 end Silmaril.Logic.Lem.Classes.Adapter

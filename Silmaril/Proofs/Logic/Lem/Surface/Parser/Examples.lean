@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Logic.Lem.Surface.Parser.Program.Thms
+import Silmaril.Logic.Lem.Surface.Parser.Source.Thms
 import Silmaril.Logic.Lem.Surface.Parser.Literals.Thms
 import all Silmaril.Logic.Lem.Surface.Defs
 import all Silmaril.Logic.Lem.Surface.Lexer.Defs
@@ -43,11 +43,33 @@ private def bodyX : Expr := ⟨span 10 11,.ident ⟨⟨span 10 11,"x"⟩,[]⟩�
 private def functionF : Decl := ⟨span 0 11,
   .value (.plain .all ⟨.function ⟨span 4 5,"f"⟩ [paramX],none,bodyX⟩)⟩
 
-/-- Compute only the lexer. Derive the exact parse, including the
-individual source spans and the function head, from the grammar. -/
+open Lexer in
+private theorem identity_tokens :
+    ScanSyntax {file := "f.lem"} .adjacent "let f x = x".toList (.ok tokens.toList) := by
+  let p (n : Nat) := (span n n).start
+  have ident (c : Char) (xs rest : List Char) (q : Position)
+      (hi : c.isAlpha) (ha : xs.all identChar) (he : rest.head?.any identChar = false) :
+      Lexical q (c::xs) rest (word (String.ofList (c::xs))) := by
+    exact Lexical.ident q ⟨_,_,rfl,by simp [hi],ha⟩ he
+  have sym : Lexical (p 8) ['='] [' ','x'] (.sym "=") := by
+    apply Lexical.atom
+    · simp [Ordinary,horizontal,List.IsPrefix]
+    · have ha := Atom.symbolic (xs := []) (c := '=') (rest := [' ','x']) (by simp [opChar])
+        (by simp [punctuation]) (by simp [NoPair,PairSymbol]) ⟨rfl,by simp [opChar]⟩
+      simpa using ha
+  have step {q g xs rest k ts} (h : Lexical q xs (' '::rest) k)
+      (next : ScanSyntax (after (after q xs) [' ']) .space rest (.ok ts)) :
+      ScanSyntax q g (xs ++ ' '::rest) (.ok (⟨k,⟨q,after q xs⟩,g⟩::ts)) :=
+    .token h (.whitespace (c := ' ') rfl next)
+  have y := ScanSyntax.token (g := Gap.space) (ident 'x' [] [] (p 10) rfl rfl rfl) .eof
+  have eq := step (g := Gap.space) sym y
+  have x := step (g := Gap.space) (ident 'x' [] " = x".toList (p 6) rfl rfl rfl) eq
+  have f := step (g := Gap.space) (ident 'f' [] " x = x".toList (p 4) rfl rfl rfl) x
+  exact step (g := Gap.adjacent) (ident 'l' ['e','t'] " f x = x".toList (p 0) rfl rfl rfl) f
+
+/-- Derive the exact located AST from characters without evaluating the lexer or parser. -/
 private theorem identity_file :
     parseFileNamed "f.lem" "let f x = x" = .ok ⟨"f.lem","let f x = x",[functionF]⟩ := by
-  have hl : Lexer.tokenize "f.lem" "let f x = x" = .ok tokens := by cbv
   have fn : NameSyntax tokens 1 ⟨span 4 5,"f"⟩ 2 := .plain ⟨.space,rfl⟩
   have x : NameSyntax tokens 2 ⟨span 6 7,"x"⟩ 3 := .plain ⟨.space,rfl⟩
   have y : NameSyntax tokens 4 ⟨span 10 11,"x"⟩ 5 := .plain ⟨.space,rfl⟩
@@ -62,10 +84,15 @@ private theorem identity_file :
   have hc : Covers tokens 0 5 (span 0 11) := ⟨by decide,.sym "let",.name "x",span 0 3,span 10 11,
     ⟨.adjacent,rfl⟩,⟨.space,rfl⟩,by simp,by simp,rfl⟩
   have item : ProgramItem tokens 0 functionF 5 := .value hv ⟨hc,.inl rfl⟩
-  exact parseFileNamed_complete hl (.cons rfl item .nil) (by simp)
+  exact parseFileNamed_source_iff.mpr ⟨rfl,rfl,by simp,tokens,identity_tokens,.cons rfl item .nil⟩
 
 run_elab do
   for name in [``Lexer.tokenize_stream, ``Lexer.tokenize_error, ``Lexer.Slice.extract,
+      ``Lexer.tokenize_iff, ``Lexer.ScanSyntax.total, ``Lexer.ScanSyntax.unique, ``Lexer.ScanSyntax.lexeme,
+      ``Lexer.Lexical.ident, ``Lexer.Lexical.numeric, ``Lexer.Slice.unique,
+      ``Lexer.ScanSyntax.error_slice, ``Lexer.Slice.scalars, ``Lexer.byteSize_bounds, ``Lexer.Run.longest,
+      ``parseFileNamed_source_iff, ``parseFileNamed_decl_slice, ``parseFileNamed_lex_error,
+      ``parseFileNamed_rejected_iff, ``Covers.slice,
       ``chainRight_sound, ``chainRight_complete, ``length_source_iff, ``length_whole_iff,
       ``many_series, ``name_sound, ``path_sound, ``ty_sound, ``Covers.bounds,
       ``Reads.unique, ``many_complete, ``name_complete, ``path_complete, ``typeP_complete, ``ty_whole_iff,

@@ -56,7 +56,8 @@ def infixInfo (op : String) : Option (Nat × Bool) :=
     | '=' :: _ | '<' :: _ | '>' :: _ | '|' :: _ | '&' :: _ | '$' :: _ => some (4, false)
     | _ => none
 
-private def word (s : String) : Kind :=
+/-- Keyword and infix-word classification shared with the character grammar. -/
+def word (s : String) : Kind :=
   match s with
   | "true" => .literal (.bool true)
   | "false" => .literal (.bool false)

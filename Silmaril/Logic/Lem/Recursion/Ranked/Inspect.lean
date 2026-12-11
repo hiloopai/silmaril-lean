@@ -114,6 +114,45 @@ def project {a : Ty 0} (t : Term w.frag Fin.elim0 a) (on : w.rules.isSome) :
     return ⟨x', by rw [eq]; exact (first_value w x' y' on).symm⟩
   | _ => none
 
+/-- Agreement on the closed value of a dictionary field. -/
+abbrev Reduced {a : Ty 0} (t : Term w.frag Fin.elim0 a) :=
+  {u : Term w.frag Fin.elim0 a //
+    @Term.value _ w.types _ _ w.runtime u Fin.elim0 = @Term.value _ w.types _ _ w.runtime t Fin.elim0}
+
+def projectTail {a : Ty 0} (t : Term w.frag Fin.elim0 a) (on : w.rules.isSome) :
+    Option (Reduced w t) :=
+  match h : t.erase with
+  | .app p (.app (.app mk x) y) => do
+    let _ := w.types
+    let ⟨b, _⟩ ← x.infer Fin.elim0
+    let ⟨x', hx⟩ ← recover (Γ := Fin.elim0) x b
+    let ⟨y', hy⟩ ← recover (Γ := Fin.elim0) y a
+    let snd := (Data.snd (Γ := Fin.elim0) b a).map w.data
+    let pair := (Data.pair (Γ := Fin.elim0) b a).map w.data
+    let ⟨hp⟩ ← sameSyntaxWith w.symbolEq p snd.erase
+    let ⟨hm⟩ ← sameSyntaxWith w.symbolEq mk pair.erase
+    have eq : t = .app snd (.app (.app pair x') y') :=
+      Term.erase_injective (by simp only [h, hp, hm, Term.erase, hx, hy])
+    return ⟨y', by simp only [eq, snd, pair, Term.value, Term.eval, Term.eval_map, w.dataLaw on]; rfl⟩
+  | _ => none
+
+/-- Follow a spine of projections in a multi-method dictionary. Check
+the pair and the selector at each level, without evaluating any field. -/
+def projections (on : w.rules.isSome) {a : Ty 0} :
+    Nat → (t : Term w.frag Fin.elim0 a) → Reduced w t
+  | k+1, .app f x =>
+    let y := projections on k x
+    let u := Term.app f y.val
+    let r := (project w u on <|> projectTail w u on).getD ⟨u, rfl⟩
+    ⟨r.val, r.property.trans (congrArg (@Term.value _ w.types _ _ w.runtime f Fin.elim0) y.property)⟩
+  | _, t => ⟨t, rfl⟩
+
+def field (on : w.rules.isSome) {a : Ty 0} (t : Term w.frag Fin.elim0 a) : Reduced w t :=
+  letI := w.types
+  let u := Inline.expand (savedRules w).templates t
+  let v := projections w on 8 u
+  ⟨v.val, v.property.trans (Inline.eval_rules w.runtime Fin.elim0 _ (saved_agrees w) t _)⟩
+
 /-- Bounded unfolding of agreeing saved bodies, beta reduction, and
 first projection suffice for ordinary one-method division dictionaries. -/
 def division {a : Ty 0} (on : w.rules.isSome) :

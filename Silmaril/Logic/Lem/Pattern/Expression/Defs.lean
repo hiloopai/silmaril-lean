@@ -22,30 +22,38 @@ def Rows.arities (rows : Rows) : TupleArity.Groups :=
   rows.flatMap fun row => TupleArity.ofPattern row.1
 
 /-- Retain the source grouping, exact arm correspondence and coverage. -/
-structure Matrix (R : Resolver M n) (l : Locals n) (a r : Ty n)
-    (body : Resolver.Body F r) (rows : Rows) where
+structure RowMatrix (R : Resolver M n) (l : Locals n) (a r : Ty n)
+    (body : Surface.Pattern → Resolver.Body F r) (rows : Rows) where
   clauses : List (Clause M l a r)
-  resolved : R.arms l a r body rows = .ok clauses
+  resolved : R.armsWith l a r body rows = .ok clauses
   covers : Covers clauses
   arities : TupleArity.Consistent rows.arities
 
-def admit (R : Resolver M n) (l : Locals n) (a r : Ty n) (body : Resolver.Body F r)
-    (rows : Rows) (span : Surface.Span) : Result (Matrix R l a r body rows) :=
+def admitWith (R : Resolver M n) (l : Locals n) (a r : Ty n) (body : Surface.Pattern → Resolver.Body F r)
+    (rows : Rows) (span : Surface.Span) : Result (RowMatrix R l a r body rows) :=
   (TupleArity.check span rows.arities).bind fun arities =>
-  match h : R.arms l a r body rows with
+  match h : R.armsWith l a r body rows with
   | .error e => .error e
   | .ok cs =>
     if ok : covered cs = true then .ok ⟨cs, h, covered_sound ok, arities.down⟩
     else Elaboration.reject span "pattern coverage unproved"
 
-variable {R : Resolver M n} {body : Resolver.Body F r} {rows : Rows}
+/-- A uniform body callback is the special case independent of the row. -/
+abbrev Matrix (R : Resolver M n) (l : Locals n) (a r : Ty n) (body : Resolver.Body F r)
+    (rows : Rows) := RowMatrix R l a r (fun _ => body) rows
 
-def Matrix.atInput (m : Matrix R l a r body rows) (u : Term F l.ctx a) : Term F l.ctx r :=
+def admit (R : Resolver M n) (l : Locals n) (a r : Ty n) (body : Resolver.Body F r)
+    (rows : Rows) (span : Surface.Span) : Result (Matrix R l a r body rows) :=
+  admitWith R l a r (fun _ => body) rows span
+
+variable {R : Resolver M n} {body : Surface.Pattern → Resolver.Body F r} {rows : Rows}
+
+def RowMatrix.atInput (m : RowMatrix R l a r body rows) (u : Term F l.ctx a) : Term F l.ctx r :=
   compileTotal R.data u m.clauses m.covers
 
 /-- Resolve every RHS *before* introducing the unnamed argument. Shift only the
 abstracted bodies. No synthetic identifier enters source lookup. -/
-def Matrix.fn (m : Matrix R l a r body rows) : Term F l.ctx (.arr a r) :=
+def RowMatrix.fn (m : RowMatrix R l a r body rows) : Term F l.ctx (.arr a r) :=
   let c := m.clauses.head m.covers.ne_nil
   let shift := Directives.Inline.shift l.ctx a
   let u : Term F (l.ctx.push a) a := .var 0
@@ -70,9 +78,23 @@ def currier (D : Includes M Data.model) (r : Ty n) :
     .lam (.lam (.app (currier D r (Fin.tail ts)) (.lam (.app (.var 2)
       (.app (.app ((Data.pair (ts 0) (packed (Fin.tail ts))).map D.hom) (.var 1)) (.var 0))))))
 
-def Matrix.curried {ts : Ctx n (k + 1)} (m : Matrix R l (packed ts) r body rows) :
+def RowMatrix.curried {ts : Ctx n (k + 1)} (m : RowMatrix R l (packed ts) r body rows) :
     Term F l.ctx (Ty.arrows ts r) :=
   .app (currier R.data r ts) m.fn
+
+namespace Matrix
+variable {body : Resolver.Body F r} (m : Matrix R l a r body rows)
+
+abbrev clauses := RowMatrix.clauses m
+theorem resolved : R.arms l a r body rows = .ok m.clauses := RowMatrix.resolved m
+theorem covers : Covers m.clauses := RowMatrix.covers m
+theorem arities (m : Matrix R l a r body rows) : TupleArity.Consistent rows.arities := RowMatrix.arities m
+
+abbrev atInput (u : Term F l.ctx a) := RowMatrix.atInput m u
+abbrev fn := RowMatrix.fn m
+abbrev curried {ts : Ctx n (k + 1)} (m : Matrix R l (packed ts) r body rows) :=
+  RowMatrix.curried m
+end Matrix
 
 /-- Source names resolve through the linker's file-local namespace. -/
 structure Context (M : Model F) (n : Nat) where

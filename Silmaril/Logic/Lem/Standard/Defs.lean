@@ -111,7 +111,7 @@ def Prepared.cataloguePart (p : Prepared t) : Component p.catalogues p.rules p.t
   let j : Component p.catalogues p.externalRules p.types := {
     rules := p.catalogues_included
     declarationStep := by
-      intros; rcases ‹_ ∨ _› with (no | no | no) | ((no | no | no) | no) | no <;> contradiction
+      intros; rcases ‹_ ∨ _› with (no | no | no) | ((no | no | no | no) | no) | no <;> contradiction
     notes := .id
     primitives := ⟨fun _ => Sum.elim (Sum.elim Empty.elim (Sum.elim Empty.elim Empty.elim)) id, by
       funext s x; rcases x with (e | e | e) | x
@@ -186,7 +186,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     Adapter p.rules p.types :=
   let basicAdapter : Adapter p.basicRules p.types := fun _ i =>
     Library.Basic.hooks (t := t) i.rules ((predicateMap p.predicates?).map (fullThrough i.primitives))
-  let basic := basicAdapter.combine (Library.Structural.adapter t p.groups) rfl
+  let basic := basicAdapter.combine p.structural rfl
   let printers := (Library.Numbers.Sites.adapter p.numbers p.types).combine basic rfl
   let prim := printers.combine p.wordDispatch p.selected.symm
   fun r i =>
@@ -213,7 +213,7 @@ def Prepared.adapterWith (p : Prepared t) (relations : Adapter (Indreln.Source.A
     let size := Library.Word.sizeHooksAt p.machine words inventory
     let coll := Library.Collections.hooks p.collections ((Component.right h).trans lib) inventory (some ⟨p.maps⟩)
     let basicPart : Component p.basicRules p.printerRules p.types :=
-      (Component.left (a := p.basicRules) (b := Library.Structural.rules t) rfl).trans
+      (Component.left (a := p.basicRules) (b := structuralRules t) rfl).trans
         (by unfold Prepared.printerRules; apply Component.right)
     let sitesPart := (Component.left (a := p.printerRules) (b := p.wordRules) p.selected.symm).trans keys
     let full := (predicateMap p.predicates?).map (fullThrough (basicPart.trans sitesPart).primitives)
@@ -236,9 +236,9 @@ def Prepared.hooks (p : Prepared t) := p.adapter.hooks
 /-- Entry point for clients that already have a checked parse. -/
 def linkFiles (target : Surface.Target) (fs : List Surface.File)
     (full? : Option ((D : TypeModel) → Predicates D) := none)
-    (reals? : Option (RealModel target) := none) :
+    (reals? : Option (RealModel target) := none) (profile : Profile target := {}) :
     Check (Σ p : Prepared target, DevelopmentWith p.rules p.types fs) := do
-  let p ← prepare target fs full? reals?
+  let p ← prepare target fs full? reals? profile
   return ⟨p, ← linkFilesWith p.rules p.types p.hooks fs⟩
 
 section
@@ -284,15 +284,15 @@ def Linked.specializeQualified (d : Linked t ss) (path : Surface.Path) (sizes : 
     (args : List (Ty 0)) (a : Ty 0) :=
   Numeric.Adapter.Constrained.specialize d.prepared.classes d.prepared.qualifiedPart d.development path sizes args a
 
-/-- The optional interpretation must agree with full universal quantification.
-The checker builds typed terms. It need not evaluate their logical values. -/
+/-- Link named files with independent certified interpretations. Explicit
+predicate and real supplies take precedence over the corresponding profile fields. -/
 def linkSources (target : Surface.Target) (sources : Sources)
     (full? : Option ((D : TypeModel) → Predicates D) := none)
-    (reals? : Option (RealModel target) := none) : Check (Linked target sources) :=
+    (reals? : Option (RealModel target) := none) (profile : Profile target := {}) : Check (Linked target sources) :=
   match h : parseSources sources with
   | .error e => .error e
   | .ok fs => do
-    let ⟨p, b⟩ ← linkFiles target fs full? reals?
+    let ⟨p, b⟩ ← linkFiles target fs full? reals? profile
     return ⟨p, fs, h, b⟩
 
 /-- Start with a subset of a prepared batch, retaining carriers needed later. -/

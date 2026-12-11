@@ -40,7 +40,7 @@ private theorem allocate (ht : Core.HasType F Δ l a) (params : Fin m → Patter
       funext i
       rw [h _ (by omega) (by simp [generate, forget])]
       simp [choices]
-    simp only [Realizes, generate, forget, instantiate, hargs, subst_encode,
+    simp only [Realizes, generate, Core.unaryArgs_eq, forget, instantiate, hargs, subst_encode,
       Mono.subst, Core.Ref.type, encode_subst, Function.comp_apply]
     simp [congrFun hargs, Solves]
   | @lam d Δ a b t ht ih =>

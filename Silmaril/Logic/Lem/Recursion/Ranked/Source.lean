@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Recursion.Source.Batch
 public import Silmaril.Logic.Lem.Recursion.Ranked.Thms
 public import Silmaril.Logic.Lem.Recursion.Source.Clause
 public import Silmaril.Logic.Lem.Elaboration.Adapter.Defs
@@ -62,13 +63,8 @@ def premises : List (DeclPremise v.frag) :=
    p.premise p.split.key (rename r p.arms.next), p.premise p.split.update p.arms.update]
 
 def output (N : @Model v.types (v.frag.sum p.signature.fragment)) : Elaboration.Frame :=
-  let pr : World := {
-    frag := v.frag, data := v.data, lists := v.lists, lookup := v.lookup
-    types := v.types, runtime := v.runtime, bodyAt := v.bodyAt, families := v.families
-    model := fun [_] ty _ δ => (ty.body.denote δ).point }
   letI := v.types
-  let after := pr.batch p.names (N.reduct Hom.right) (fun [_] ty _ δ => (ty.body.denote δ).point)
-  {after.frame with Note := v.Note, notes := v.notes}
+  Source.batch v p.names (N.reduct Hom.right)
 
 end Plan
 

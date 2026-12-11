@@ -46,6 +46,38 @@ theorem Application.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
     ApplicationValue w ctx ns ps ls Γ e cs δ ρ a (t.eval w.runtime δ ρ) :=
   Proofs.application h enabled δ ρ
 
+theorem SchemeAt.unique {k s} {x y : Elaboration.Shape.Scheme s}
+    (h : SchemeAt ctx ns k x) (j : SchemeAt ctx ns k y) : x = y :=
+  Proofs.scheme_unique h j
+
+/-- With the same operand keys and expected result, every substitution
+satisfying the original scheme selects the same entire factory tree. -/
+theorem ChosenAt.selected_tree {ctx : Context} {ns : Elaboration.Namespace} {name : Elaboration.Key}
+    {n d} {Γ : Ctx n d} {s : Scheme} {env : Given F Γ} {rs : List (Entry F)}
+    {body : Elaboration.Shape.Scheme s} {σ : Fin s.arity → Ty n} {ds b expected}
+    (declared : SchemeAt ctx ns name body)
+    (inst : Elaboration.Shape.Specialization body σ ds b expected)
+    (r : Requirement s.arity) {t} (h : ChosenAt env rs (r.at σ) (inst.args r.param) t) :
+    ∃ p : Evidence F (r.at σ), Builds env p t ∧
+      ∀ (other : Elaboration.Shape.Scheme s) τ a, SchemeAt ctx ns name other →
+        Elaboration.Shape.Fits other.val ds (expected.map Subtype.val) τ a →
+        ∀ q : Evidence F (r.at σ), Grouping.Choice rs (τ r.param) q ↔ q = p :=
+  Proofs.selected_tree declared inst r h
+
+theorem ChosenAt.eval_iff {n d} {Γ : Ctx n d} {env : Given F Γ} {rs g k t} (h : ChosenAt env rs g k t)
+    (M : @Model T F) (δ : TyEnv n) (ρ : Env δ Γ) (x) :
+    ValueAt M δ ρ env rs g k x ↔ x = t.eval M δ ρ :=
+  Proofs.chosen_eval h M δ ρ x
+
+/-- Every source operand agrees with the same grouped substitution.
+The selected dictionaries determine the checked term's denotation. -/
+theorem KeyedApplication.denotes {ps ls : List String} {Γ : Ctx ps.length ls.length}
+    {R locals e cs a key} {t : Term w.frag Γ a} (h : KeyedApplication w ctx ns ps ls Γ R locals e key t cs)
+    (enabled : w.rules.isSome) (δ : TyEnv ps.length) (ρ : @Env _ _ w.types δ Γ) :
+    letI := w.types
+    KeyedValue w ctx ns ps ls Γ R locals e cs δ ρ key (t.eval w.runtime δ ρ) :=
+  Proofs.keyed h enabled δ ρ
+
 /-- A different binding name discharges exactly the pending local
 key selected by the visible ASCII alias. -/
 theorem primary_eq_iff {s : Elaboration.Scope} {x : Surface.Name} {y : String} (ne : x.val ≠ y) :
@@ -136,6 +168,15 @@ theorem Installs.read_step {t D r s d p v n} (i : Elaboration.Component (rules t
     let hv := f.rules_eq.trans hr
     i.readNotes (w := v.prepend (i.note hv n)) hv = n :: i.readNotes hr :=
   Proofs.read_step i hr f h
+
+/-- The optional source key and original declaration are retained together. -/
+theorem read_record {t r D} {w : World} (i : Elaboration.Component (rules t) r D)
+    (hr : w.rules = some r) (n : Note) (extra : Option Note) :
+    i.readNotes ((recording w hr i.notes n extra).rules_eq.trans hr) =
+      extra.toList ++ n :: i.readNotes hr := by
+  cases extra with
+  | none => exact i.read_note hr n
+  | some x => exact (i.read_note (w := w.prepend (i.note hr n)) hr x).trans (congrArg (List.cons x) (i.read_note hr n))
 
 theorem Context.exposes {k g} (h : ctx.names w k = some g) : Exposes w ctx k g := by
   obtain ⟨v, _, rfl⟩ := Option.map_eq_some_iff.mp h

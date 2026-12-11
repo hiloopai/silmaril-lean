@@ -39,9 +39,8 @@ theorem test_eq : test h e ν δ i c = (e ▸ h).test ν δ i c := by cases e; r
 
 theorem project_eq : project h e ν δ i c = (e ▸ h).select ν δ i c := by cases e; rfl
 
-/-- Keep the exact parsed scheme for kernel reduction. The empty vector of
-size arguments is written as in numeric type erasure. -/
-def sizes (i : Fin 0) : Nat := (([] : List (NumExpr 0)).get i).eval Fin.elim0
+/-- Use the same empty size vector as parsed nominal types and constructors. -/
+def sizes : Sizes 0 := Datatype.Adapter.anchor
 
 /-- The stock allocator starts with protected builtins and their lexical bindings. -/
 abbrev old := Elaboration.scalarTypes ++ Elaboration.scalarTypes.reverse

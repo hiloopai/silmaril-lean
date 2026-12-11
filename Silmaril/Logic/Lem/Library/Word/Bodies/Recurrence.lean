@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Lem.Library.Word.Bodies.PaddingLaws
 public import Silmaril.Logic.Lem.Library.Word.Bodies.Conversions
 public import Silmaril.Logic.HOL4.FromLem.Family.Definition
 
@@ -14,7 +15,7 @@ def constantModel {base} {a : Ty 0} (f : Den base a) : @Model (Scalar.types base
   | _, .fresh, δ => (Subsingleton.elim empty δ) ▸ f
 
 inductive Recurrence where
-  | accumulator | digits
+  | accumulator | digits | padding
 
 namespace Recurrence
 
@@ -23,27 +24,32 @@ variable {base} (s : Representation.Shapes (Scalar.types base)) (t : Surface.Tar
 def ty : Recurrence → Ty 0
   | .accumulator => auxTy
   | .digits => digitsTy
+  | .padding => padTy
 
 def parent : Recurrence → Site s t
   | .accumulator => integerSite s t
   | .digits => naturalSite s t
+  | .padding => padSite s t
 
 def body (r : Recurrence) : Body (r.parent s t).world.frag ⟨0,r.ty.arr r.ty⟩ :=
   match r with
   | .accumulator => stepTerm s t
   | .digits => digitTerm s t
+  | .padding => padTerm s t
 
 abbrev Native : Recurrence → Type
   | .accumulator => Int → List Bool → Int
   | .digits => Digits
+  | .padding => Pad
 
 def view (base : TypeModel) (r : Recurrence) : r.Native ≃ Den base r.ty :=
   match r with
-  | .accumulator | .digits => Equiv.refl _
+  | .accumulator | .digits | .padding => Equiv.refl _
 
 def algorithm (r : Recurrence) : r.Native :=
   match r with
   | .accumulator => fun (i : Int) (xs : List Bool) => xs.foldl (fun (n : Int) b => n * 2 + b.toInt) i
+  | .padding => fun n b xs => BitSeq.boolList n ⟨none,b,xs⟩
   | .digits => fun (a : List Bool) (n : Nat) => a.reverse ++ BitSeq.digits n
 
 def reference (base : TypeModel) (r : Recurrence) : Den base r.ty := r.view base r.algorithm
@@ -52,9 +58,7 @@ variable (r : Recurrence)
 
 theorem fixed_iff (f : Den base r.ty) :
     (r.parent s t).eval (r.body s t) f = f ↔ f = r.reference base := by
-  cases r
-  · exact step_iff s t f
-  · exact digitStep_iff s t f
+  cases r <;> first | exact step_iff s t f | exact digitStep_iff s t f | exact pad_iff s t f
 
 abbrev extended := (r.parent s t).world.frag.sum (single ⟨0,r.ty⟩)
 

@@ -194,6 +194,42 @@ let bitSeqFromInteger len_opt i =
   let (s, bl) = boolListFromInteger i in
   resizeBitSeq len_opt (BitSeq Nothing s bl)"]
 
+def replicate := lem_files% ["list.lem" =>
+"val replicate : forall 'a. nat -> 'a -> list 'a
+let rec replicate n x =
+  match n with
+    | 0 -> []
+    | n' + 1 -> x :: replicate n' x
+  end"]
+
+def padSignature := lem_files% ["word.lem" =>
+"val boolListFrombitSeq : nat -> bitSequence -> list bool"]
+
+def boolListFrombitSeqAux := lem_files% ["word.lem" =>
+"let rec boolListFrombitSeqAux n s bl =
+  if n = 0 then [] else
+  match bl with
+    | []       -> replicate n s
+    | b :: bl' -> b :: (boolListFrombitSeqAux (n-1) s bl')
+  end"]
+
+def boolListFrombitSeq := lem_files% ["word.lem" =>
+"let boolListFrombitSeq n (BitSeq _ s bl) = boolListFrombitSeqAux n s bl"]
+
+def bitSeqShiftLeft := lem_files% ["word.lem" =>
+"val bitSeqShiftLeft : bitSequence -> nat -> bitSequence
+let bitSeqShiftLeft (BitSeq len s bl) n = cleanBitSeq (BitSeq len s (replicate n false ++ bl))"]
+
+def bitSeqLogicalShiftRight := lem_files% ["word.lem" =>
+"val bitSeqLogicalShiftRight : bitSequence -> nat -> bitSequence
+let bitSeqLogicalShiftRight bs n =\x20
+  if (n = 0) then cleanBitSeq bs else
+  let (BitSeq len s bl) = cleanBitSeq bs in
+  match len with
+    | Nothing -> cleanBitSeq (BitSeq len s (drop n bl))
+    | Just l -> cleanBitSeq (BitSeq len false ((drop n bl) ++ replicate l s))
+  end"]
+
 def naturalNumerals := lem_files% ["num.lem" =>
 "instance (Numeral natural)
   let fromNumeral n = naturalFromNumeral n
@@ -231,6 +267,12 @@ def excerpts := [original reverseAppend,
   original boolListFromNatural,
   original boolListFromInteger,
   original bitSeqFromInteger,
+  original replicate,
+  original padSignature,
+  original boolListFrombitSeqAux,
+  original boolListFrombitSeq,
+  original bitSeqShiftLeft,
+  original bitSeqLogicalShiftRight,
   original naturalNumerals].flatten
 
 end Silmaril.Logic.Lem.Library.Word.Bodies.Text
