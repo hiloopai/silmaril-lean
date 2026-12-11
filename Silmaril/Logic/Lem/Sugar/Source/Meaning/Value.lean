@@ -65,19 +65,23 @@ reversal of the two scheme parameters. No monad laws are postulated. -/
 def bindValue (M : Model F) (m : MonadInfo F) (a b : Ty ps.length) : Val δ (bindTy m.t a b) :=
   cast (congrArg (Val δ) (m.ref_type a b)) ((m.ref a b).eval M δ)
 
-noncomputable def Actions.value {m : MonadInfo F} (cs : Values (T := T) δ qs) :
+noncomputable def Actions.valueIn (N : Model F) {m : MonadInfo F} (cs : Values (T := T) δ qs) :
     {l : Locals ps.length} → {bs : List (Surface.Pattern × Surface.Expr)} →
     Actions qs R m b e l bs → Env δ l.ctx → Val δ (applyT m.t b)
   | _, _, .done x, ρ => x.value δ cs ρ
   | _, _, .bind (a := a) (p := p) x _ h xs, ρ =>
-    bindValue δ M m a b (x.value δ cs ρ) fun y =>
-      xs.value cs (p.matches_of_irrefutable δ y ρ h).choose
+    bindValue δ N m a b (x.value δ cs ρ) fun y =>
+      xs.valueIn N cs (p.matches_of_irrefutable δ y ρ h).choose
   | _, _, .bindCase (a := a) (p := p) miss x _ _ xs, ρ =>
-    bindValue δ M m a b (x.value δ cs ρ) fun y =>
-      onMatch δ p ρ y (xs.value cs) (M arbitraryScheme miss (fun _ => (applyT m.t b).denote δ))
+    bindValue δ N m a b (x.value δ cs ρ) fun y =>
+      onMatch δ p ρ y (xs.valueIn N cs) (N arbitraryScheme miss (fun _ => (applyT m.t b).denote δ))
+
+noncomputable abbrev Actions.value {m : MonadInfo F} (cs : Values (T := T) δ qs)
+    {l : Locals ps.length} {bs : List (Surface.Pattern × Surface.Expr)} (xs : Actions qs R m b e l bs) :=
+  xs.valueIn δ M cs
 
 open Classical in
-noncomputable def Form.value (cs : Values (T := T) δ qs) :
+noncomputable def Form.valueIn (N : Model F) (cs : Values (T := T) δ qs) :
     {node : Surface.ExprNode} → {a : Ty ps.length} → Form qs R l node a → Env δ l.ctx → Val δ a
   | _, _, .list us, ρ => us.values δ cs ρ
   | _, _, .empty, _ => pack δ R.sets (fun _ => false)
@@ -85,12 +89,20 @@ noncomputable def Form.value (cs : Values (T := T) δ qs) :
   | _, _, .quant _ xs, ρ => xs.value δ cs ρ
   | _, _, .collect _ xs, ρ => xs.value δ cs ρ
   | _, _, .image xs, ρ => pack δ R.sets (xs.value δ cs ρ)
-  | _, _, .action _ xs, ρ => xs.value δ cs ρ
+  | _, _, .action _ xs, ρ => xs.valueIn δ N cs ρ
+
+noncomputable abbrev Form.value (cs : Values (T := T) δ qs) {node : Surface.ExprNode} {a : Ty ps.length}
+    (tag : Form qs R l node a) := tag.valueIn δ M cs
+
+/-- Keep the resolved patterns and nominal carriers. Read the do module's
+bind and any licensed completion in the model supplying the children. -/
+noncomputable def valueIn (R : Config M ps.length) (N : Model F) (δ : TyEnv ps.length) :
+    Handler (forms R) (Site.Value δ) := fun {q} {_} {_} tag cs =>
+  cast (congrArg (fun c : Adapter.Context _ => Env δ c.2 → Val δ q.type)
+    (Adapter.locals_context q.locals q.ctx)) (Form.valueIn δ N cs tag)
 
 /-- Direct open denotation in the lexical scope of the source form. -/
 noncomputable def value (R : Config M ps.length) (δ : TyEnv ps.length) :
-    Handler (forms R) (Site.Value δ) := fun {q} {_} {_} tag cs =>
-  cast (congrArg (fun c : Adapter.Context _ => Env δ c.2 → Val δ q.type)
-    (Adapter.locals_context q.locals q.ctx)) (Form.value δ cs tag)
+    Handler (forms R) (Site.Value δ) := valueIn R M δ
 
 end Silmaril.Logic.Lem.Sugar.Source.Meaning

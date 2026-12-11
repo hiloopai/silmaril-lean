@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Code
 public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Value
+public import Silmaril.Logic.Lem.Sugar.Source.Meaning.Operations
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Thms
 
 import Silmaril.Proofs.Logic.Lem.Sugar.Source.Meaning.Licensing
@@ -38,6 +39,13 @@ theorem onMatch_miss (δ : TyEnv ps.length) (p : Pat M a) (ρ : Env δ l.ctx) (x
     (next : Env δ (p.scope l).ctx → Val δ b) (miss : Val δ b)
     (h : ¬ ∃ σ, p.Matches δ x l ρ σ) : onMatch δ p ρ x next miss = miss := by
   rw [onMatch, dite_eq_right h]
+
+/-- Children, bind and explicit completion may vary. At each encountered
+tag, compare only its fixed operations on temporary variables. -/
+theorem realizesIn (R : Config M ps.length) (N : Model F) (δ : TyEnv ps.length)
+    (library : LibraryAt R.library N) :
+    Realizes N δ (code R) (agrees R N δ) (valueIn R N δ) :=
+  Proofs.realizesIn δ library
 
 /-- All operation laws are carried by the configuration and its typed
 witnesses. No relation on the children or law on the module's bind is assumed. -/
@@ -98,6 +106,18 @@ theorem realizesAt (δ : TyEnv ps.length) :
     Realizes (w.runtimeAt hd) δ (code (O := obs) cfg) (ready (O := obs) cfg) (valueAt cfg hd δ) := by
   cases hd
   exact realizes (O := obs) cfg δ
+
+/-- Reinterpret a lexical tag at the candidate's equal carrier table.
+The resolved pattern relation still belongs to the original kit. -/
+@[expose] noncomputable def valueInAt (N : @Model T w.frag) (δ : TyEnv ps.length) :
+    Handler (forms (O := obs) cfg) (Site.Value δ) :=
+  fun {q n qs} => hd ▸ @valueIn ps w.types obs _ w.runtime cfg (hd.symm ▸ N) δ q n qs
+
+theorem realizesInAt (N : @Model T w.frag) (δ : TyEnv ps.length)
+    (library : @LibraryAt _ w.types _ cfg.library (hd.symm ▸ N)) :
+    Realizes N δ (code (O := obs) cfg) (agrees (O := obs) cfg (hd.symm ▸ N) δ) (valueInAt cfg hd N δ) := by
+  cases hd
+  exact realizesIn (O := obs) cfg N δ library
 
 end Transport
 end Silmaril.Logic.Lem.Sugar.Source.Meaning
