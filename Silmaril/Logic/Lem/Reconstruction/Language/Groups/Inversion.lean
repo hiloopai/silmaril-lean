@@ -44,7 +44,7 @@ private theorem local_type {g ns ps sizes backend ls Γ a p i}
     (bare : p.rest = []) (found : ls.finIdxOf? p.root.val = some i) : Γ i = a := by
   cases h with
   | form f _ => exact (Option.some_ne_none _ (found.symm.trans (extension f bare))).elim
-  | global _ free _ _ => exact (Option.some_ne_none _ (found.symm.trans free)).elim
+  | global _ free _ _ _ => exact (Option.some_ne_none _ (found.symm.trans free)).elim
   | var _ ok => exact congrArg Γ (Option.some.inj (found.symm.trans ok))
 
 /-- In *any* lexical context containing a local `f`, the parsed body

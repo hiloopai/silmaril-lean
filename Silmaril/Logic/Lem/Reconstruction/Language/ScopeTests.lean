@@ -1,7 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Reconstruction.Language.Scopes
-import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Thms
+import Silmaril.Logic.Lem.Reconstruction.Language.Extras.Implementation
+meta import Lean.Util.CollectAxioms
 
 /-! # A shadowed list input and a nullary constructor -/
 
@@ -23,8 +24,11 @@ private abbrev src := Surface.ExprNode.comprehension true x [.list p x] x
 private abbrev qs : Fin 3 → Site [] :=
   Fin.cons (atScope l x (.list .bool)) (pairSites inner .bool x x)
 
+private def binding : Patterns.Binds ns [] [] p .bool [("x", .bool)] (l.map Prod.fst) [] :=
+  Patterns.Binds.name (.inl (by simp))
+
 private def range : Ranges {} ns [] [] l [] [.list p x] (.collect .bool x x) qs :=
-  .list (Patterns.Binds.name (.inl (by simp))) (by simp) .collect
+  .list binding (by simp) .collect
 
 private def input : Tree (Store.lookup {}) ns [] (outer.forms {} ns) ["x"] (scope l).val x.val (.list .bool) :=
   .var (i := 0) rfl rfl
@@ -42,6 +46,26 @@ example : outer.Judges {} ns src := Demand.judges_iff.mpr
 example {D : TypeModel} (I : Language.Inputs D) (M : Valuation D {}) :
     Demand.denote tree I M Fin.elim0 (Env.push (fun i => i.elim0) [true, false, true]) = [true, true] := by
   rfl
+
+section
+variable {D : TypeModel} [O : @Pattern.Observations D] {F : Fragment} {M : Model F}
+
+private def inside : Term F (scope inner).val .bool := .var (Γ := (scope inner).val) (0 : Fin 2)
+private def outside : Term F (scope l).val (.list .bool) := .var (Γ := (scope l).val) (0 : Fin 1)
+private def children : Children F qs := Fin.cases outside (Fin.cases inside (fun _ => inside))
+
+private def guarded : Sugar.Expr M inner (.list .bool) := .guard (.var 0) (.list [.var 0]) (.list [])
+private def program : Sugar.Expr M l (.list .bool) := .collect (.var 0) (.bind "x") guarded
+
+theorem lowered (L : Sugar.Library M) (I : Language.Inputs D) (A : Valuation D {}) (xs : List Bool) :
+    (program.lower L).eval M Fin.elim0 (Env.push (fun i => i.elim0) xs) =
+      Demand.denote tree I A Fin.elim0 (Env.push (fun i => i.elim0) xs) := by
+  let ops := (I.ops Fin.elim0).patterns
+  let r : Bound M ops (ps := []) (g := {}) (l := l) binding := ⟨.bind "x", .bind _⟩
+  have h : range.Implements ops children (program (M := M)) := ⟨r, guarded, rfl, rfl⟩
+  exact Ranges.evaluation L (by intros; contradiction) h _
+
+end
 
 private abbrev key := ["Demo", "X"]
 private abbrev visible : Elaboration.Namespace := .table ["Demo"] [("X", key)] [] {constructors := [key]}
@@ -62,5 +86,12 @@ example : demand.Typed store visible (.lambda [pat] body) := Demand.typed_iff.mp
 example : ¬ Scoped capture := fun h =>
   Variable.nullary (g := store) (ns := visible) (ls := []) (x := "X") (k := key)
     (by simp) rfl (show store.known key ⟨0, token⟩ from rfl) h.1
+
+run_cmd do
+  for n in [``Records.agrees, ``Binders.agrees, ``Records.realizes, ``Binders.realizes,
+      ``Ranges.evaluation, ``Lines.evaluation, ``lowered] do
+    for ax in ← Lean.collectAxioms n do
+      unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
+        throwError "unexpected axiom {ax} in {n}"
 
 end Silmaril.Logic.Lem.Reconstruction.Language.ScopeTests

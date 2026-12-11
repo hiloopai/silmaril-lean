@@ -1,8 +1,9 @@
 module
 
 public import Silmaril.Logic.Lem.Reconstruction.Language.Terms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Polymorphic.Reference
 
-/-! # Variable and constructor readings of a simple Lem pattern -/
+/-! # Lexical guards on source bindings and global instantiations -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Reconstruction.Language
@@ -17,9 +18,20 @@ def Named (g : Store) (ns : Namespace) (ls : List String) (h : Surface.BindingHe
   | .value _ => Variable g ns ls x
   | .function .. => True
 
-/-- Restriction of `Expression.Typed` to the lexical variable reading
-of the two ordinary binding rules. Constructor patterns use `Patterns.Form`.
-The proof of scope travels through the children of *every* extension. -/
+/-- Ordinary globals admit instantiation. Generated polymorphic functions
+and checkers require their original rigid parameters, even through a
+module alias. Their internal constructors are unavailable to expressions. -/
+def GlobalArgs (ns : Namespace) (ps : List String) (k : Key) {n : Nat}
+    (args : Fin n → Ty ps.length) : Prop :=
+  match Indreln.Source.Adapter.Polymorphic.atKey k ns with
+  | none => True
+  | some .constructor => False
+  | some (.rigid names) => ∃ e : n = names.length, ∀ i, ∃ j,
+      ps.finIdxOf? (names.get (i.cast e)) = some j ∧ args i = .param j
+
+/-- Restrict `Expression.Typed` to lexical binding and permitted global
+instances. Constructor patterns use `Patterns.Form`. The proof of scope
+travels through the children of *every* extension. -/
 inductive Judges (g : Store) (ns : Namespace) (ps : List String) (X : Forms ps) :
     (ls : List String) → Ctx ps.length ls.length → Surface.ExprNode → Ty ps.length → Prop where
   | form {ls Γ e a n} {qs : Fin n → Site ps} : X ⟨ls, Γ, e, a⟩ qs →
@@ -28,7 +40,7 @@ inductive Judges (g : Store) (ns : Namespace) (ps : List String) (X : Forms ps) 
   | var {ls Γ p i} : p.rest = [] → ls.finIdxOf? p.root.val = some i →
       Judges g ns ps X ls Γ (.ident p) (Γ i)
   | global {ls Γ p k s} (args : Fin s.arity → Ty ps.length) : ls.finIdxOf? p.root.val = none →
-      ns.Resolves (components p) k → g.known k s →
+      ns.Resolves (components p) k → g.known k s → GlobalArgs ns ps k args →
       Judges g ns ps X ls Γ (.ident p) (s.body.subst args)
   | bool {ls Γ b} : Judges g ns ps X ls Γ (.lit (.bool b)) .bool
   | paren {ls Γ e a} : Judges g ns ps X ls Γ e.val a → Judges g ns ps X ls Γ (.paren e) a
@@ -63,7 +75,8 @@ variable {g : Store} {ns : Namespace} {ps ls : List String} {X : Forms ps}
 def Scoped {ls : List String} {Γ : Ctx ps.length ls.length} {e : Surface.ExprNode}
     {a : Ty ps.length} : Expression.Tree g.lookup ns ps X ls Γ e a → Prop
   | .form _ cs => ∀ i, Scoped (cs i)
-  | .var .. | .global .. | .bool | .nil => True
+  | .var .. | .bool | .nil => True
+  | .global (k := k) r _ _ _ => GlobalArgs ns ps k r.args
   | .paren t | .block t | .typed _ t
   | .binop t | .cons t => Scoped t
   | .lam (x := x) _ _ t => Variable g ns ls x ∧ Scoped t

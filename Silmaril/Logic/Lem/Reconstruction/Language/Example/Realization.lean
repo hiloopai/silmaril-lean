@@ -5,6 +5,7 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Targets
 public import Silmaril.Logic.Lem.Reconstruction.Language.Compilation
 public import Silmaril.Logic.Lem.Reconstruction.Language.Empty
 import Silmaril.Proofs.Logic.Lem.Reconstruction.Language.Example
+import all Silmaril.Logic.Lem.Shallow.Notation
 
 /-! # A true imported assertion in the source and in the induced target rooms -/
 
@@ -58,6 +59,16 @@ theorem targets (v : Destination) : targetStatements build v = [(["Client", "see
 theorem compiled : Shallow.TargetsHold build := by
   obtain ⟨_, _, h⟩ := realizes basis
   exact linked.compiled files h (fun _ _ model => by rw [(result model).2]; simp)
+
+open scoped Shallow
+
+def exported := lem_export% build ["Dep", "flag"] Examples.sig.scheme
+
+/-- Project the native value and prove it using the independent equation. -/
+theorem shallow : (lem_at% exported []) = true := by
+  obtain ⟨_, b, h⟩ := realizes basis
+  rw [Symbols.exported (d := build) b exported (by lem_rfl)]
+  exact congrFun (result h.models).1 _
 
 /-- A bare Core model can agree on every symbol in the starting world
 and still falsify the assertion by assigning false to the new export. -/

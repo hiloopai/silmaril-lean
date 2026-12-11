@@ -4,7 +4,8 @@ public import Silmaril.Logic.Lem.Reconstruction.Language.Groups.Members
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Defs
 public import Silmaril.Logic.Lem.Indreln.Source.Coverage.Slots.Thms
 public import Silmaril.Logic.Lem.Indreln.Source.Positive.Defs
-public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Defs
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Thms
+public import Silmaril.Logic.Lem.Indreln.Source.Adapter.Polymorphic.Defs
 
 /-! # Original operands of simultaneous Lem declarations -/
 
@@ -165,9 +166,25 @@ inductive Calls (σ : Indreln.Signature ps.length ms.length) : Surface.ExprNode 
   | paren {x xs} : Calls σ x.val xs → Calls σ (.paren x) xs
   | block {x xs} : Calls σ x.val xs → Calls σ (.block x) xs
 
+/-- Derive the stored fields and ordered children from the typed rule
+variables and the original premise, without compiling the group. -/
+def shape (v : h.header.Index) (children : Fin rs.length → List (Fin ms.length)) :
+    Indreln.Generation.Shape h.params.length ms.length :=
+  ⟨rs.length, fun k => ⟨(h.rule v k).member, ⟨_, (h.rule v k).locals⟩, _, (children k).get⟩⟩
+
+/-- A nullary nominal witness cannot store a varying type parameter.
+Witness-free list modes allow such locals. Search bounds, result
+carriers and argument equality are realization requirements. -/
+inductive Profile (v : h.header.Index) (children : Fin rs.length → List (Fin ms.length))
+    (mode : ∀ i j, Request ms (h.sig v) i j) : Prop where
+  | mono : h.params = [] → Profile v children mode
+  | checkers : Indreln.Source.Adapter.NoModes ms →
+      Indreln.Source.Adapter.Polymorphic.Fixed (h.shape v children) → Profile v children mode
+  | lists : Indreln.Source.witnessNames ms = [] →
+      (∀ i j, (mode i j).val.choice = .list ∧ (mode i j).val.witness = false) → Profile v children mode
+
 structure Requests where
   requested : Indreln.Source.generates ms = true
-  mono : h.params = []
   index : h.header.Index
   plain : h.header = .plain (Indreln.predicateTypes (h.sig index))
   dicts : h.header.dicts index = []
@@ -180,6 +197,7 @@ structure Requests where
     (parent.witness.isSome → (ms.get i).witness.isSome) ∧ (parent.check.isSome → (ms.get i).check.isSome)
   mode : ∀ i j, Request ms (h.sig index) i j
   allowed : ∀ i j, (mode i j).val.witness → (ms.get i).witness.isSome
+  profile : h.Profile index children mode
 
 /-- Source roles determine every extra scheme before any search plan
 or interpretation of a witness type is chosen. -/

@@ -40,18 +40,43 @@ structure Boundary (reg : Registry) (src : Surface.File) (b : Outline) : Prop wh
   fresh : reg.lookup b.name = none
   ready : Ready reg src
 
-/-- One atomic source declaration. Nested modules compose blocks by
-the existing enter/leave rule. -/
-def DeclTyped (t : Surface.Target) (s : Scope) (g : Store) (d : Surface.Decl)
-    (z : Scope) (u : Store) : Prop :=
-  ∃ js, Action t s d.val z js ∧ Whole.Route t s d js ∧ Checks t g js u
+/-- One original declaration. A child module must discharge its
+own promises before the parent sees its published names. -/
+inductive DeclTyped (t : Surface.Target) (s : Scope) (g : Store) :
+    Surface.Decl → Scope → Store → Prop where
+  | atomic {d z u js} : Action t s d.val z js → Whole.Route t s d js → Checks t g js u →
+      DeclTyped t s g d z u
+  | nest {span name body inner js u} : name.val ∉ s.modules →
+      Layout t (s.enter name.val body) body inner js → Checks t g js u →
+      DeclTyped t s g ⟨span, .moduleDef name body⟩ (s.leave name.val inner) u
 
-structure Declaration (t : Surface.Target) (s : Scope) (g : Store) (z : Scope) (u : Store) where
-  source : Surface.Decl
-  jobs : List Job
-  action : Action t s source.val z jobs
-  route : Whole.Route t s source jobs
-  trace : Trace t g jobs u
+inductive Declaration (t : Surface.Target) (s : Scope) (g : Store) : Scope → Store → Type 1 where
+  | atomic {js z u} (source : Surface.Decl) : Action t s source.val z js → Whole.Route t s source js →
+      Trace t g js u → Declaration t s g z u
+  | nest {body inner js u} (span : Surface.Span) (name : Surface.Name) : name.val ∉ s.modules →
+      Whole.Block t (s.enter name.val body) body inner js → Trace t g js u →
+      Declaration t s g (s.leave name.val inner) u
+
+namespace Declaration
+variable {t : Surface.Target} {s z : Scope} {g u : Store}
+
+def source : Declaration t s g z u → Surface.Decl
+  | .atomic d .. => d
+  | .nest span x _ b _ => ⟨span, .moduleDef x b.erase⟩
+
+def jobs : Declaration t s g z u → List Job
+  | .atomic (js := js) .. | .nest (js := js) .. => js
+
+def trace (x : Declaration t s g z u) : Trace t g x.jobs u :=
+  match x with
+  | .atomic _ _ _ h | .nest _ _ _ _ h => h
+
+end Declaration
+
+def Trace.append {t g m u xs ys} : Language.Trace t g xs m → Language.Trace t m ys u →
+    Language.Trace t g (xs ++ ys) u
+  | .nil .., b => b
+  | .cons x xs, b => .cons x (xs.append b)
 
 def FileTyped (a : Selection) (reg : Registry) (g : Store) (src : Surface.File)
     (b : Outline) (u : Store) : Prop :=

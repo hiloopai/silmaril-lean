@@ -68,6 +68,16 @@ theorem targets (Y : Indreln.Relations D (h.sig v) δ)
 
 end Relations.Code
 
+/-- The source witness tree can therefore use
+`Indreln.Source.Adapter.Polymorphic.fixedTree` at every assignment. -/
+theorem Relations.Requests.fixed {ms rs} {h : Relations g s ms rs} (req : h.Requests)
+    (poly : h.params ≠ []) (witness : Indreln.Source.witnessNames ms ≠ []) :
+    Indreln.Source.Adapter.NoModes ms ∧ Indreln.Source.Adapter.Polymorphic.Fixed (h.shape req.index req.children) := by
+  cases req.profile with
+  | mono eq => exact (poly eq).elim
+  | checkers no ok => exact ⟨no, ok⟩
+  | lists eq _ => exact (witness eq).elim
+
 /-- Reuse a finite generator at exactly these original rules, modes
 and public identities. Predicate equality alone cannot justify witnesses. -/
 theorem Relations.Exports.of_interprets {ms rs} {h : Relations g s ms rs} (req : h.Requests)

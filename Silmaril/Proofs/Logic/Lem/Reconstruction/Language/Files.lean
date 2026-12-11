@@ -34,6 +34,42 @@ theorem trace : Checks t g js u ↔ Nonempty (Language.Trace t g js u) := by
     | nil => exact .nil _
     | cons x _ ih => exact .cons (item.mpr ⟨x⟩) ih
 
+theorem declaration {s z d} : DeclTyped t s g d z u ↔ ∃ x : Declaration t s g z u, x.source = d := by
+  constructor
+  · intro h; cases h with
+    | atomic a r ok => exact ⟨.atomic d a r (trace.mp ok).some, rfl⟩
+    | @nest span name body inner js _ fresh layout ok =>
+      obtain ⟨child⟩ := (Whole.block_iff (ds := body) rfl).mp layout
+      refine ⟨.nest span name fresh child (trace.mp ok).some, ?_⟩
+      simp only [Declaration.source, Whole.Block.erase_eq]
+  · rintro ⟨x, rfl⟩; cases x with
+    | atomic d act r ts => exact .atomic act r (trace.mpr ⟨ts⟩)
+    | nest span name fresh child ts =>
+      simp only [Declaration.source, Whole.Block.erase_eq]
+      exact .nest fresh ((Whole.block_iff rfl).mpr ⟨child⟩) (trace.mpr ⟨ts⟩)
+
+private theorem split {xs ys} (h : Language.Trace t g (xs ++ ys) u) :
+    ∃ v, ∃ a : Language.Trace t g xs v, ∃ b : Language.Trace t v ys u, a.append b = h := by
+  induction xs generalizing g with
+  | nil => exact ⟨g, .nil g, h, rfl⟩
+  | cons _ _ ih =>
+    cases h with
+    | cons x xs =>
+      obtain ⟨v, a, b, rfl⟩ := ih xs
+      exact ⟨v, .cons x a, b, rfl⟩
+
+theorem uncons {s z d ds} (block : Whole.Block t s (d :: ds) z js) (h : Language.Trace t g js u) :
+    ∃ m v ys, ∃ x : Declaration t s g m v, ∃ rest : Language.Trace t v ys u,
+      x.source = d ∧ x.jobs ++ ys = js ∧ HEq (x.trace.append rest) h ∧ Nonempty (Whole.Block t m ds z ys) := by
+  cases block with
+  | step d act r rest =>
+    obtain ⟨v, a, b, eq⟩ := split h
+    exact ⟨_, v, _, .atomic d act r a, b, rfl, rfl, heq_of_eq eq, ⟨rest⟩⟩
+  | nest span x fresh child rest =>
+    obtain ⟨v, a, b, eq⟩ := split h
+    refine ⟨_, v, _, .nest span x fresh child a, b, ?_, rfl, heq_of_eq eq, ⟨rest⟩⟩
+    simp only [Declaration.source, Whole.Block.erase_eq]
+
 theorem file : FileTyped a reg g f b u ↔ Nonempty (FileTree a reg g f b u) := by
   unfold FileTyped
   rw [Whole.block_iff (s := a.scope reg f b.name) (ds := f.decls) rfl, trace]

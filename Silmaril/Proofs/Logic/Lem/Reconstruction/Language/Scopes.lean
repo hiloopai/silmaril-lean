@@ -13,7 +13,7 @@ theorem judges (t : Tree g.lookup ns ps X ls Γ e a) (h : Scoped t) :
     Judges g ns ps X ls Γ e a := by
   induction t with
   | global r free res found =>
-    exact .global r.args free res (by rw [← Store.registered, registered, found]; rfl)
+    exact .global r.args free res (by rw [← Store.registered, registered, found]; rfl) h
   | form op _ ih => exact .form op (fun i => ih i (h i))
   | var free loc => exact .var free loc
   | bool => exact .bool
@@ -34,9 +34,9 @@ theorem judges (t : Tree g.lookup ns ps X ls Γ e a) (h : Scoped t) :
 theorem makeScoped (h : Judges g ns ps X ls Γ e a) :
     Nonempty {t : Tree g.lookup ns ps X ls Γ e a // Scoped t} := by
   induction h with
-  | @global ls Γ p k s args free res known =>
+  | @global ls Γ p k s args free res known allowed =>
     let z : g.frag.Const s := ⟨k, known⟩
-    exact ⟨.global ⟨s, z, args⟩ free res (Store.symbol z), trivial⟩
+    exact ⟨.global ⟨s, z, args⟩ free res (Store.symbol z), allowed⟩
   | form op _ ih =>
     let cs := fun i => Classical.choice (ih i)
     exact ⟨.form op (fun i => (cs i).val), fun i => (cs i).property⟩

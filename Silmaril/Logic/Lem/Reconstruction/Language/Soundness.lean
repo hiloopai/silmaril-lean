@@ -27,6 +27,15 @@ theorem stated_map {v} (e : Extension w v) (qs : List (Obligation w)) :
 variable {reg out : Registry} {fs : List Surface.File} {files : ChainTree a reg g fs out u}
     {code : Files a.target reg w fs out z}
 
+/-- Apply to a single file over an existing import interface. Its
+model leaves the truth of the file's typed goals open. -/
+theorem FileTree.sound {src} (first : TypedFile a.target reg w src z)
+    (x : FileTree a reg g src (outline first) u) (h : Run I hd f b x.trace first.code) :
+    (∃ y : Whole.FileTree (profile a.target) a.target reg src (eraseFile first), y.Matches (alignment a.target I)) ∧
+    x.Models I (f.read (w.runtimeAt hd)) (b.read (z.runtimeAt (first.code.extension.types_eq.trans hd)))
+      (stated first.code.obligations) :=
+  ⟨(Whole.file_ready_iff _).mp ⟨file_typed first, h.ready⟩, h.models⟩
+
 theorem History.models (h : History I hd f b files code) :
     files.Models I (f.read (w.runtimeAt hd)) (b.read (z.runtimeAt (code.extension.types_eq.trans hd)))
       (stated code.obligations) :=

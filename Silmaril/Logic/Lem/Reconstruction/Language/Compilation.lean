@@ -30,6 +30,14 @@ theorem Emission.equation_iff (a : Emission t f) (i : Extension w z)
 
 variable {s : Surface.Target} {reg out : Registry} {fs : List Surface.File}
 
+/-- A shallow export reads the same ordinary scheme as the outgoing
+source valuation, even if its public spelling is an alias. -/
+theorem Symbols.exported {d : Build s reg w fs} {path sig} (b : Symbols g d.world)
+    (v : Shallow.Value d path sig) (seen : g.known v.key sig) :
+    v.apply = (b.read (d.world.runtimeAt d.files.extension.types_eq)).plain sig ⟨v.key, seen⟩ := by
+  have eq := Option.some.inj (v.found.symm.trans (b.found (Store.symbol ⟨v.key, seen⟩)))
+  exact congrArg (d.world.runtimeAt d.files.extension.types_eq sig) (eq_of_heq (Sigma.mk.inj eq).2)
+
 /-- The three actual compilations include the equations introduced by
 ordinary definitions. Their goals, in the designated interpretations,
 require exactly the propositions at their lexical origins. -/

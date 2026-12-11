@@ -38,6 +38,24 @@ theorem emit_agrees (ok : ∀ i, (b i v).Realized I M) (δ : TyEnv h.params.leng
     (h.emit b v ds).Agrees M δ (Plan.denote (fun i ν => (xs i ν).val) I (f.read M)) :=
   fun x => read_eval (locate sp ts ms rs) (h.site · v) _ _ M (fun i η => (b i v).eval (ok i) η) x δ
 
+/-- A certified search or checker program fixes all generated values,
+including in later importing worlds. The outgoing symbol map and the
+program must both resolve the same advertised source keys. -/
+theorem Exports.of_program {h : Relations g s ms rs} (req : h.Requests) {names fresh}
+    {b : Indreln.Source.Linked (Indreln.Source.Adapter.environment s) w s ms rs}
+    (prog : Indreln.Source.Adapter.Program b) (adm : Indreln.Source.Adapter.Advertised b)
+    {z : World} (ext : Extension (w.install (prog.package adm)) z)
+    (out : Symbols (Exports.generated req names fresh).publish z)
+    {u : (h.plan (sp := sp) (ts := ts)).Value (D := w.types)} (ok : req.Presents u b w.runtime)
+    (keys : ∀ item : Indreln.Source.Adapter.Item b,
+      (Exports.generated req names fresh).publish.known (s.key item.name) ⟨b.ps.length, item.type⟩) :
+    (Exports.generated req names fresh).Auxiliary u (out.read (z.runtimeAt ext.types_eq)).plain := by
+  apply Exports.of_interprets req b ok (prog.preserved adm ext)
+  intro item
+  have key := out.found (Store.symbol ⟨s.key item.name, keys item⟩)
+  have same := Option.some.inj (key.symm.trans (prog.generated_at adm ext req.requested item).1)
+  exact ⟨keys item, congrArg (z.runtimeAt ext.types_eq _) (eq_of_heq (Sigma.mk.inj same).2)⟩
+
 end Relations
 
 namespace Recursive

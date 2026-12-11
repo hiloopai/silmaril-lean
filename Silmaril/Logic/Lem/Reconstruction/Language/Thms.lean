@@ -16,10 +16,15 @@ theorem jobTyped_iff : JobTyped t g j u ↔ Nonempty (Item t g j u) := Proofs.it
 theorem checks_iff : Checks t g js u ↔ Nonempty (Language.Trace t g js u) := Proofs.trace
 
 theorem declTyped_iff {d : Surface.Decl} :
-    DeclTyped t s g d z u ↔ ∃ x : Declaration t s g z u, x.source = d := by
-  constructor
-  · rintro ⟨ys, act, rt, h⟩; exact ⟨⟨d, ys, act, rt, (checks_iff.mp h).some⟩, rfl⟩
-  · rintro ⟨x, rfl⟩; exact ⟨x.jobs, x.action, x.route, checks_iff.mpr ⟨x.trace⟩⟩
+    DeclTyped t s g d z u ↔ ∃ x : Declaration t s g z u, x.source = d :=
+  Proofs.declaration
+
+/-- Expose the first original declaration, including a module or a
+declaration with no job, and continue from its actual boundary. -/
+theorem uncons {d ds} (block : Whole.Block t s (d :: ds) z js) (h : Language.Trace t g js u) :
+    ∃ m v ys, ∃ x : Declaration t s g m v, ∃ rest : Language.Trace t v ys u,
+      x.source = d ∧ x.jobs ++ ys = js ∧ HEq (x.trace.append rest) h ∧ Nonempty (Whole.Block t m ds z ys) :=
+  Proofs.uncons block h
 
 theorem fileTyped_iff : FileTyped a reg g f b u ↔ Nonempty (FileTree a reg g f b u) := Proofs.file
 
