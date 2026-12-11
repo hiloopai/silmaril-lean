@@ -1312,13 +1312,63 @@ changing or dropping a shadowed arm fails exact comparison. A callback
 that substitutes an old term for an unbound name passes assembly, but
 recursive reading rejects that name in the unreachable RHS.
 
-This reader proposes only matrices certified by `covered`. The local
+The standalone `Pattern.Source.standard` proposes matrices certified by
+`covered`. The local
 strict rule permits a weaker proof for a let whose initializer always
 matches. Specialized guarded-let code, optional point completions,
 unavailable symbol comparisons or missing type hints can still prevent
 reconstruction. Source types here are the linker's lowered types.
 Original tuple grouping is checked separately during file elaboration.
 The syntax reader makes no completeness or native backend claim.
+
+### Reading successful local lets
+
+[`Combined.reader`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/Defs.lean)
+and the whole-file `Combined.Guarded.expressionsWith` also reconstruct
+the selector saved for a successful list or unary constructor let.
+They compare the **exact term** at the parent and recursively check
+both children. No point completion is needed for either rule.
+
+* [`Pattern.Source.Guard.propose`](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Read.lean)
+  keeps the usual pattern node with the initializer and RHS. For a
+  refutable list let, `listRow` certifies the typed list spine and a
+  match at every visited input. `Guard.evaluation` proves that replacing
+  the matrix by this selector preserves the direct priority semantics.
+  The same `strict` condition still applies.
+* [`Guard.Unary.propose`](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Unary/Read.lean)
+  records the original application and the unshadowed constructor path.
+  The resolver must identify the same specialized injection as the
+  pattern. The payload is checked in the outer scope and the RHS in
+  the extended scope. The public constructor symbol can be a different
+  copy from the datatype operation used by the linker. `Runtime.maker`
+  proves the lexical head lowers to an introduction with the required
+  meaning at every type and value assignment. The reader never equates
+  the two symbols.
+
+[`Unary.Row.priority`](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Unary/Thms.lean)
+requires only the resolved row and irrefutability of its inner pattern.
+For any payload, the complete pattern wins with the same bindings.
+`Arms.binds` tracks their occurrences and `Arms.select_eq` allows any
+default on a miss. Both readers supply `licensed` under inclusion of the
+pattern rules, and `realizesAt` in the designated runtime. A custom client
+can use `Mixed.withMaker` or keep `Mixed.proposer`, which has no unary
+maker. Neither extension grants permission to partial cases or functions.
+The [list](#successful-list-lets) and [constructor](#successful-constructor-lets)
+checks are sufficient conditions. A successful let outside those
+conditions may still lack a source tree.
+
+[Tests](../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Tests.lean) run the
+original `Exps.test67a` and `Pats3.test33` with reduced imports on both
+targets. Kernel equations give their recovered meanings as 2 and 4 for
+any certificate at the public names. The kernel constructs a certificate
+for a two-file Boolean identity that nests both lets and rejects changes
+to the tag, payload and selected binder. Executable checks also cover
+a short list, unknown length and a shadowed module name.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Pattern.Source.Guard.Tests
+```
 
 ### Recovering an installed step
 
@@ -1343,7 +1393,7 @@ parent code. They do require the strict rule at the original node.
 
 The [guarded let example](../../../Silmaril/Logic/Lem/Pattern/Source/InstalledTests.lean)
 checks `let [x;y] = [false;true] in y` after import. The list pattern
-misses on an empty list. The kernel verifies that the strict proposer
+misses on an empty list. The kernel verifies that the standalone proposer
 declines the saved body, that the guarded checker justifies that exact
 body, and that its recovered source rule returns true.
 

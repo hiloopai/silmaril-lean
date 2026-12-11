@@ -2,16 +2,19 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Parse.Fields.Defs
 import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Grammar
+import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Quoted
 import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Utf8
 import Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields.Lex
 
 /-! # Parsing located Full Wax field lists
 
 `parseString_eq simple` and `parseBytes_eq simple` cover arbitrary nesting of
-identifier-guarded conditionals with aliases and module annotations. Supply another
+identifier-guarded conditionals with aliases and name-only module annotations.
+Use `withLiterals simple` to include string and character values. Supply another
 `Implements` proof to change the plain productions. The remaining source obligations
-are local longest-match choices and identifier checks in `Lexemes`. Decoding and
-the parser's internal iteration bounds are proved here. No location erasure.
+are local longest-match choices, identifier checks and literal spelling and
+escape conditions in `Lexemes`. Decoding and the parser's internal iteration
+bounds are proved here. No location erasure.
 -/
 
 public section
@@ -21,6 +24,37 @@ namespace Silmaril.Wasm.Wax.Full.Parse.Fields
 variable {cs : List Char} {b : ByteArray} {xs : List LToken} {fs : Module Loc} {G : Grammar}
 
 theorem simple : Implements Simple := Proofs.Wasm.Wax.Full.Parse.Fields.simple
+
+/-- Use with `parseBytes_eq` or `parseString_eq` to mix quoted annotations
+with any implemented field grammar, also inside either conditional branch. -/
+theorem withLiterals (law : Implements G) : Implements (WithLiterals G) :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.withLiterals law
+
+/-- The production string scanner appends exactly the specified bytes and
+stops immediately after the closing quote, whatever the initial buffer. -/
+theorem StringBody.scan {src : LexSource} {i j : Nat} {bs : List UInt8}
+    (h : StringBody src.chars i j bs) (acc : Array UInt8) :
+    Lex.string src i acc = .ok (acc ++ bs.toArray, j) :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.stringBody h acc
+
+/-- Conversely every successful string scan has a derivation, with the
+same payload and end cursor. Set `acc := #[]` for a freshly opened literal. -/
+theorem StringBody.scan_iff {src : LexSource} {i j : Nat} {bs : List UInt8} (acc : Array UInt8) :
+    Lex.string src i acc = .ok (acc ++ bs.toArray, j) ↔ StringBody src.chars i j bs :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.scan_iff acc
+
+theorem Quoted.step {src : LexSource} {i j : Nat} {t : Token}
+    (h : Quoted src.chars i j t) :
+    Lex.step src i = .ok (some ⟨t,src.loc i j⟩, j) :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.quoted h
+
+/-- A scalar window has the byte span of its source spelling, independent of
+the number of bytes in the token payload. This includes a window ending at EOF. -/
+theorem loc (pre literal post : List Char) :
+    (source (pre ++ literal ++ post)).loc pre.length (pre.length + literal.length) =
+      ⟨(pre.flatMap String.utf8EncodeChar).length,
+        (pre.flatMap String.utf8EncodeChar).length + (literal.flatMap String.utf8EncodeChar).length⟩ :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.loc pre literal post
 
 /-- The production decoder agrees with standard UTF-8, including all byte offsets. -/
 theorem decode_eq (h : b.data.toList = cs.flatMap String.utf8EncodeChar) :

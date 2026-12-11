@@ -83,7 +83,7 @@ def Prepared.wrapper? (P : Prepared) (c : TypeCtor) :
     (List.finRange g.header.names.length).findSome? fun i =>
       if e : g.header.head i = c then
         if one : g.header.params = 1 then
-          if slots : Positive.Uniform g.group then
+          if slots : Positive.Polynomial.Slots g.group then
             if seed : (g.group.pool g.header.names.length i).isSome then
               some ⟨⟨_, g.group, i, one, slots, seed⟩, e, fun ν δ => P.realizes _ f.property ν δ i⟩
             else none

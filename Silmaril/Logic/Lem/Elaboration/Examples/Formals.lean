@@ -33,4 +33,17 @@ def second := lem_claim% project.development ["Use","second"]
 theorem first_holds : first.Holds := by lem_rfl
 theorem second_false : second.claim.run = false := by lem_rfl
 
+namespace Application
+
+def source := lem_files% ["mixed.lem" =>
+  "let apply (g : 'a -> _) x = let y = (x : 'a) in g y"]
+def library := lem_link% source
+def scheme : Core.Scheme := ⟨2, .arr (.arr (.param 0) (.param 1)) (.arr (.param 0) (.param 1))⟩
+def value := lem_export% library.development ["Mixed","apply"] scheme
+
+/-- The anonymous result is independent of the rigid input. -/
+theorem apply_eq (A B : HOL.Pointed) (g : A.carrier → B.carrier) (x : A.carrier) :
+    (lem_at% value [A,B]) g x = g x := by lem_rfl
+
+end Application
 end Silmaril.Logic.Lem.Elaboration.Examples.Formals

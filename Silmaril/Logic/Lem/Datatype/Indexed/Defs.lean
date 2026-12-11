@@ -97,7 +97,7 @@ inductive Seed (L : Labels G heads) : Form H → Type
   | node (i : H.Index) (c : G.Tag i) (xs : (j : G.Slot i c) → Seed L (L.form i c j)) : Seed L (.member i)
   | pair {a b} (x : Seed L a) (y : Seed L b) : Seed L (.prod a b)
   | many {a} (n : Nat) (xs : Fin n → Seed L a) : Seed L (.list a)
-  | wrapped {a} (w : Positive.Wrapper) (t : w.Shape) (xs : Positive.Pos t → Seed L a) : Seed L (.wrap w a)
+  | wrapped {a} (w : Positive.Wrapper) (t : w.Shape) (xs : (w.paths t).Index → Seed L a) : Seed L (.wrap w a)
 
 def tuple {α : Type} (a : α → HOL.Pointed) : HOL.Pointed :=
   ⟨(j : α) → (a j).carrier, fun j => (a j).point⟩

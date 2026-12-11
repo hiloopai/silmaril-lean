@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Thms
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Thms
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Union
 import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Thms
 
@@ -54,6 +55,16 @@ public theorem not_values {g : Datatype.Adapter.Prepared} (h : contract inc f s 
     cases spec; cases tag
   · exact not_qualified h val
 
+public theorem not_signed (h : contract inc f s d pub k) :
+    ¬ Contract.union (Classes.Reconstruction.Whole.Specification.contract inc)
+      (Classes.Reconstruction.Whole.contractWith inc Q) f s d pub k := by
+  rintro (spec | val)
+  · obtain ⟨a⟩ := spec
+    have tag := declaration_kind h
+    rw [a.written] at tag
+    cases tag
+  · exact not_qualified h val
+
 public theorem combined (P : InstallPolicy) {R : Meaning (Classes.Reconstruction.Whole.contractWith inc Q)}
     (i : Installation (Contract.union (contract inc) (Classes.Reconstruction.Whole.contractWith inc Q)) f s d pub)
     (qualified : ∀ x : Installation (Classes.Reconstruction.Whole.contractWith inc Q) f s d pub,
@@ -98,6 +109,19 @@ public theorem no_batches {reg fs out target} (b : Files target reg w fs out v)
   obtain ⟨_, ⟨_, g, _⟩ | ⟨_, b, _⟩, _⟩ := h a ha
   · exact g.no_primitives
   · exact b.added.noBatch
+
+public theorem signed_no_batches {reg fs out target} (b : Files target reg w fs out v)
+    (h : ∀ a ∈ sites b, Covered (Contract.union (contract inc)
+      (Contract.union (Classes.Reconstruction.Whole.Specification.contract inc)
+        (Classes.Reconstruction.Whole.contractWith inc Q))) a.install.extension a.scope a.decl a.pub) :
+    Development.installs b.extension = false := by
+  apply files_pure b
+  intro a ha
+  obtain ⟨_, ⟨_, g, _⟩ | sig | ⟨_, body, _⟩, _⟩ := h a ha
+  · exact g.no_primitives
+  · obtain ⟨x⟩ := sig
+    exact x.posted.preserves.1
+  · exact body.added.noBatch
 
 open Development.Target
 universe u₁ u₂

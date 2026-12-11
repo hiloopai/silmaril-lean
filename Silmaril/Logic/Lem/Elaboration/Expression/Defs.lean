@@ -64,7 +64,7 @@ def operatorApp (l : Surface.Expr) (op : Surface.Name) (r : Surface.Expr) : Surf
 
 def DomainIn (ns : Namespace) (ps : List String) (p : Surface.Pattern) (x : String) (a : Ty ps.length) : Prop :=
   ∃ n ann, simple p = some (n, ann) ∧ n.val = x ∧
-    ∀ t ∈ ann, TypeIn ns ps t.val a ∨ PartialDomain.Fits ns t a
+    ∀ t ∈ ann, TypeIn ns ps t.val a ∨ PartialDomain.FitsIn ns ps t a
 
 abbrev Domain := DomainIn (.mk [] [] [])
 

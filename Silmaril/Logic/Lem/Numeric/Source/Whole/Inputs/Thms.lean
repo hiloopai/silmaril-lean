@@ -43,6 +43,12 @@ theorem Clause.issued {plan : Plan d} {eqn : Equation w.frame v.frame s plan}
   | spec _ => obtain ⟨sig, hp, hs⟩ := ok; exact .inl ⟨_, _, _, sig, rfl, hp, hs⟩
   | binding g _ _ _ _ free => exact .inr (family_batch f free g.output.found)
 
+/-- At the designated interpretation the semantic check recovers
+the original matching certificate, also for a metadata-only promise. -/
+theorem runtime_iff (i : Installation (contract t T) f s d p) :
+    Promise d p ∨ Models t T i (runtime v) ↔ Matches t T i :=
+  ⟨fun h => h.elim (Proofs.promise_of_contract i) Proofs.matches_of_models, fun h => .inr h.models⟩
+
 /-- The meaning of a promise is independent of the carriers. A
 pinned batch forces the prepared carriers and the full equation. -/
 theorem Matches.admitted (h : Matches t T i) (C₀ : Development.Contract w.frag)

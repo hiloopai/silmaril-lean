@@ -1010,6 +1010,56 @@ A second check recovers a two-dictionary body before an inline
 replacement. The executable regression combines a scalar wrapper,
 a datatype, a definition and a pattern match in an assertion.
 
+#### Larger declaration policies
+
+For a component `inc : Component p.rules r p.types`, use
+`wrapperReaderWith p inc P` under any primitive policy `P`.
+`readWrapper?` returns the checked operation, its saved template and
+the exact incoming map. `Wrapper.slot_iff` says that a second map
+explains this syntax exactly when it selects the **same symbol** for
+that operation. Agreement on reference values alone is insufficient.
+`libraryHereWith_along` tracks the map through intervening jobs.
+`Wrapper.linked` identifies the final named value with that initial
+slot in every admitted model, including every type assignment.
+`libraryHereWith_basis` proves the reference table at the designated
+runtime. For an open input, the catalogue specification still requires
+the corresponding operation on that slot.
+
+For `THE`, `descriptionReaderWith p back ref` needs two proofs.
+`back : PreservesDescription p.rules r` says that the larger policy
+still requires the Standard rule for the exact publication of a plain
+specification in `Function_extra`. `ref : ReferenceAt P Description.key`
+constrains the fresh primitive in candidate models. Either default
+primitive policy supplies this second proof. Forward inclusion alone
+permits extra rules to shadow the header.
+
+A [Whole bundle](lem-coverage.md#reading-a-standard-link) can combine
+both checks with other readers. Given `all : Supplement.PreservesHeaders
+p.rules r`, the following also checks type groups and numeric families.
+Use the hooks of the original link.
+
+```lean
+open Reconstruction.Whole Standard.Denotation.Whole in
+let back : PreservesDescription p.rules r := fun w s _ _ _ v _ => all w s _ _ v rfl
+let B := Bundle.ofInstall (specificationReaderWith p inc back (fresh_at _))
+(B.withHeaders p all).readerWith p inc 256 hooks
+```
+
+Where the larger policy can shadow other headers, use
+`PreservesDescription.collections` and `PreservesDescription.unfoldr`
+for the respective rule unions. Compose them with `.trans`. These
+proofs leave the meanings of the extra operations to their own contracts.
+To include pending class signatures and qualified values, form another
+bundle with [`Classes.Reconstruction.Whole.withSignatures`][class-inputs]
+applied to `Development.freshReference` and
+`Classes.Reconstruction.Whole.Under.install p inc 256 hooks`.
+Use `B.union` to retain the successful reader's evidence.
+The [component tests][component-tests] check both sides of a duplicated
+addition table and a three-file mathematical description link with an
+admitted model on each target.
+
+#### Remaining supply laws
+
 These callbacks leave other supply laws to their subject contracts.
 
 - Arbitrary foreign implementations and printer tokens need independent
@@ -1031,17 +1081,19 @@ These callbacks leave other supply laws to their subject contracts.
   at the designated runtime. [Instance methods][class-declarations]
   have a separate certificate.
 
+[class-inputs]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Whole/Models.lean
 [class-declarations]: ../../../Silmaril/Logic/Lem/Classes/Reconstruction/Declarations/Thms.lean
 [whole-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Thms.lean
 [whole-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Read.lean
 [whole-defs]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Defs.lean
 [whole-claims]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Meaning.lean
+[component-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/ComponentTests.lean
 [whole-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Whole/Tests.lean
 
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.Tests +Silmaril.Logic.Lem.Standard.Denotation.Whole.ComponentTests'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
