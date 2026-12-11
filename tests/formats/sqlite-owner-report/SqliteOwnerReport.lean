@@ -2,7 +2,7 @@ module
 import Batteries.Data.Except
 import Lean.Data.Json
 import Silmaril.Formats.Sqlite.Integrity.OwnerReport.Defs
-import Silmaril.Formats.Sqlite.Integrity.TreeOrder.Defs
+import Silmaril.Formats.Sqlite.Integrity.TreeOrder.Debit.Defs
 
 open Lean (Json toJson)
 open Silmaril.Formats Silmaril.Formats.Sqlite
@@ -98,11 +98,13 @@ private def probe (file : Bytes) (hints : List Hint) : IO Json := do
     out := (mode, Json.mkObj views) :: out
   return Json.mkObj out
 
+private def budgets : List (String × Budget) :=
+  [("default", .limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
+    (List.range 10).map (fun k => (toString k, .limited k))
+
 private def batchResult (b : Integrity.LeafOrder.Batch) (fields : List (String × Json)) : IO Json := do
   let mut out := fields
   for (mode, p) in [("quick_check", Profile.quick), ("integrity_check", .full)] do
-    let budgets := [("default", Budget.limited Integrity.Report.defaultLimit), ("all", .unlimited)] ++
-      (List.range 10).map (fun k => (toString k, Budget.limited k))
     let views := budgets.map fun (key, m) =>
       let v := b.observe p m
       (key, toJson (v.render, v.atoms.length))
@@ -145,6 +147,23 @@ private def targetProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json
     unless root == (x.catalog.get ⟨pos, x.bound⟩).root do throw (IO.userError "wrong damaged root")
     leafResult x.damage
 
+open Integrity.TreeOrder.Debit
+
+/-- Test-only comparison trace. No logical producer or observation is
+constructed here, even when the boundary comparison emits nothing. -/
+private def debitProbe (file : Bytes) (pos : Nat) : IO Json := do
+  let t ← IO.ofExcept ((Integrity.LeafOrder.prepareWith Integrity.TreeOrder.shape file pos {}).mapError reprStr)
+  let a := t.evidence.tree ⟨pos, t.bound⟩
+  let some vs := Integrity.TreeOrder.route? a.tree | throw (IO.userError "no comparisons")
+  let xs := (steps a.root vs).2
+  let comparisons := xs.map fun s =>
+    let rows := match s.kind with | .last n => n | _ => 0
+    toJson [Int.ofNat s.site.page, Int.ofNat s.site.cell, s.site.rowid.toInt, s.upper, Int.ofNat rows]
+  let views := budgets.map fun (key, m) =>
+    let selected := group xs [] .full m
+    (key, Json.arr #[toJson (visited m xs).length, toJson selected.physical.length, toJson selected.render])
+  return Json.mkObj [("comparisons", toJson comparisons), ("views", Json.mkObj views)]
+
 private def treeProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json := do
   let .error (.base (.physical (.tree 1 (.limit _)))) :=
     Integrity.TreeOrder.inspectTarget file pos (candidates hints) {maxPages := 0}
@@ -163,6 +182,10 @@ private def treeProbe (file : Bytes) (pos : Nat) (hints : List Hint) : IO Json :
     let some (_, issues) := Integrity.TreeOrder.boundaries? root x.path.visits
       | throw (IO.userError "separator check failed")
     unless x.tree.root == root && b.physical == issues do throw (IO.userError "wrong walk")
+    let xs := (steps root x.path.visits).2
+    for p in [Profile.full, .quick] do
+      for (_, m) in budgets do
+        unless group xs b.logical p m == b.observe p m do throw (IO.userError "producer disagrees")
     let visits := x.path.visits.reverse.map fun
       | .leaf r => toJson (r.page, r.ids.map Int64.toInt)
       | .separator page cell key => toJson [Int.ofNat page, Int.ofNat cell, key.toInt]
@@ -180,7 +203,10 @@ public def main (args : List String) : IO Unit := do
   | ["--target", path, slot] =>
     let some k := slot.toNat? | throw (IO.userError "expected slot")
     IO.println (← targetProbe ⟨← IO.FS.readBinFile path⟩ k hints).compress
+  | ["--debit", path, slot] =>
+    let some k := slot.toNat? | throw (IO.userError "expected slot")
+    IO.println (← debitProbe ⟨← IO.FS.readBinFile path⟩ k).compress
   | ["--tree", path, slot] =>
     let some k := slot.toNat? | throw (IO.userError "expected slot")
     IO.println (← treeProbe ⟨← IO.FS.readBinFile path⟩ k hints).compress
-  | _ => throw (IO.userError "expected fixture, --leaf fixture template slot or --target/--tree fixture slot")
+  | _ => throw (IO.userError "expected fixture, --leaf fixture template slot or --target/--tree/--debit fixture slot")

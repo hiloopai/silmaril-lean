@@ -16,7 +16,7 @@ DDL = {"r": 'CREATE TABLE "r"("x" INTEGER NOT NULL) STRICT;',
 COUNT = "wrong # of entries in index ix"
 
 
-def compare(tmp):
+def compare(tmp, verify_steps=None):
     for line in (ORACLE / "SHA256SUMS").read_text().splitlines():
         pin, name = line.split()
         assert sha(ORACLE / name) == pin
@@ -34,7 +34,8 @@ def compare(tmp):
     assert version["id"].endswith(BASE["SOURCE"])
     stats = {"completed": 0, "comparisons": 0, "stops": 0, "leaf comparisons": 0,
              "leaf stops": 0, "target comparisons": 0, "target stops": 0, "outside reference only": 0,
-             "tree comparisons": 0, "tree stops": 0, "tree reference only": 0}
+             "tree comparisons": 0, "tree stops": 0, "tree reference only": 0,
+             "physical projections": 0}
     pins = {n: h for h, n in map(str.split, (HERE / "fixtures.sha256").read_text().splitlines())}
 
     def create(name, ddl, page_size=512):
@@ -384,8 +385,24 @@ def compare(tmp):
             assert observed["sites"] == sites and observed["height"] == height and observed["root"] == 2
         if sites:
             assert sha(f) == pins[f.name]
-            # Stopped inputs have only a binary oracle trace. Caps count
-            # issue atoms even when several errors share the first SQL row.
+            # Project comparisons only. Stopped inputs have no Lean logical tail.
+            trace = json.loads(subprocess.check_output(
+                [LEAN, "--debit", f, "0"], text=True, input="[]", timeout=30))
+            assert sha(f) == before
+            steps = trace["comparisons"]
+            assert len(steps) == (49 if height == 2 else 449)
+            assert sum(s[4] for s in steps) == (40 if height == 2 else 360)
+            assert [s[3] for s in steps] == [2**63-1] + [s[2] for s in steps[:-1]]
+            charged = [j for j, (_, _, key, upper, leaf_rows) in enumerate(steps)
+                       if key > upper or (key == upper and not leaf_rows)]
+            assert [steps[j][:3] for j in charged] == sites
+            if f.name == "branch-separator":
+                assert [trace["views"][k][0] for k in ("1", "2", "3")] == [2, 5, 49]
+                assert steps[1:5] == [[13, 2, 40, 39, 0], [13, 1, 38, 40, 0],
+                                      [13, 0, 37, 38, 0], [2, 8, 37, 37, 0]]
+                assert trace["views"]["1"][2] != trace["views"]["2"][2][:1]
+            if f.name == "branch-hidden":
+                assert steps[3:5] == [[13, 0, 38, 37, 0], [2, 8, 37, 38, 0]]
             physical = [f"Tree 2 page {p} cell {i}: Rowid {x} out of order" for p, i, x in sites]
             for mode in BASE["MODES"]:
                 assert roots_for(f, mode) == ([2, 3, 1] if height == 2 else [2, 1])
@@ -396,7 +413,15 @@ def compare(tmp):
                     limit = 100 if cap in ("default", "0") else 2147483647 if cap == "all" else int(cap)
                     batch = "\n".join(["*** in database main ***", *physical[:limit]])
                     rows = [batch] + tail[:max(0, limit - len(physical))]
-                    assert reference(f, mode, cap) == rows, (f.name, mode, cap)
+                    actual = reference(f, mode, cap)
+                    assert actual == rows, (f.name, mode, cap)
+                    visited, paid, grouped = trace["views"][cap]
+                    end = charged[limit-1]+1 if limit <= len(charged) else len(steps)
+                    assert visited == end and paid == min(limit, len(sites))
+                    assert grouped == actual[:1] and actual[1:] == tail[:limit-paid]
+                    stats["physical projections"] += 1
+                    if verify_steps is not None:
+                        verify_steps(f, mode, cap, limit, steps[:visited], paid, actual)
                     if stop:
                         stats["tree reference only"] += 1
                     else:
