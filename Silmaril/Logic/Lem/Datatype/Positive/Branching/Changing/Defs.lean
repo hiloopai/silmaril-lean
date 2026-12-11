@@ -59,7 +59,7 @@ def type (ν : Sizes (P.localHeader H o).lengths) {s : Field H} (a : Code s) (e 
 
 abbrev described (P : Profiles) : Description P :=
   ⟨fun _ o s => Code s × RouteAt P o s, fun ν _ f => type ν f.1 f.2,
-    fun {_ _ _} f => symbolic f.1 f.2, fun _ _ => rfl⟩
+    fun {_ _ _} f => symbolic f.1 f.2, fun _ _ => rfl, fun _ => true⟩
 
 abbrev indexed := described .common
 

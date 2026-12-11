@@ -39,14 +39,26 @@ def type (ν : Sizes H.lengths) : Shape H → Ty H.params
   | var k => .param k
   | app i xs => .named (H.head i) ν fun k => type ν (xs k)
 
+def template : Shape H → Template H.params H.lengths
+  | var k => .param k
+  | app i xs => .named (H.head i) NumExpr.var (fun k => (xs k).template)
+
+theorem erase_template (ν : Sizes H.lengths) (e : Shape H) : e.template.erase ν = e.type ν := by
+  induction e with
+  | var => rfl
+  | app i xs ih => exact congrArg (Ty.named (H.head i) ν) (funext ih)
+
 def recipe : Shape H → Field H
   | var k => .atom ⟨.param k, trivial⟩
   | app i _ => .member i
 end Shape
 
 def nested : Description where
-  code H s := {e : Shape H // e.recipe = s}
+  code H _ s := {e : Shape H // e.recipe = s}
   ty ν _ e := e.val.type ν
+  template e := e.val.template
+  erased e ν := e.val.erase_template ν
+  admits H := H.lengths == 0
 
 variable {G : Group H} (L : Labels G nested)
 abbrev slot (i : H.Index) (c : G.Tag i) (j : G.Slot i c) := (L.slot i c j).val

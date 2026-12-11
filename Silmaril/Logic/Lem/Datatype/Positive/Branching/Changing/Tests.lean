@@ -149,7 +149,7 @@ private theorem together :
 
 open Elaboration Reconstruction.Whole
 
-example {U : Profiles} {P : Prepared (described U)} {t : Surface.Target} {fs}
+example {U : Profiles} {n : Nat} {P : Prepared (described U) n} {t : Surface.Target} {fs}
     (b : DevelopmentWith (P.policy t) P.types fs)
     (ps : Set (GoalTree (P.alignment t) b.world)) (u : GoalTree (P.alignment t) b.world) :
     let S := Development.adapted b

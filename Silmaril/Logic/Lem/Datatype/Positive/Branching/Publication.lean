@@ -67,14 +67,24 @@ so the constructor law holds at every type argument. -/
 def Exports (v : Frame) (h : L.Realizes v.types) (i : H.Index) (c : G.Tag i) (x : String) : Prop :=
   letI := v.types
   ∃ f : @Pattern.Includes v.types _ _ v.runtime h.model,
+    v.lookup (H.modulePath ++ [x]) = some ((L.ctor i c).map f.hom)
+
+/-- Use the channel indicated by this member's actual numeric arity. -/
+def Published (v : Frame) (h : L.Realizes v.types) (i : H.Index) (c : G.Tag i) (x : String) : Prop :=
+  letI := v.types
+  ∃ f : @Pattern.Includes v.types _ _ v.runtime h.model,
     if (U.head H i).numArity = 0 then v.lookup (H.modulePath ++ [x]) = some ((L.ctor i c).map f.hom)
     else v.familyAt (H.modulePath ++ [x]) = some ((L.ctorFamily i c).map f.hom)
 
 variable {L : Labels G C} {v : Frame} {h : L.Realizes v.types} {i : H.Index} {c : G.Tag i} {x : String}
 
+theorem Published.ordinary (e : L.Published v h i c x) (z : (U.head H i).numArity = 0) :
+    L.Exports v h i c x := by
+  simpa only [Published, Exports, ite_eq_left z] using e
+
 /-- The family at the published name computes the W-type constructor
 for every width and pointed parameter assignment. -/
-theorem Exports.family_eval (e : L.Exports v h i c x) (sized : (U.head H i).numArity ≠ 0) :
+theorem Published.family_eval (e : L.Published v h i c x) (sized : (U.head H i).numArity ≠ 0) :
     letI := v.types
     ∃ f : Hom L.fragment v.frag, v.familyAt (H.modulePath ++ [x]) = some ((L.ctorFamily i c).map f) ∧
       ∀ ν ok δ, HEq (v.runtime _ (((L.ctorFamily i c).map f).symbol ν ok) δ)

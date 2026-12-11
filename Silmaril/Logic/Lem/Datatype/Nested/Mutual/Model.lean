@@ -29,7 +29,7 @@ def Tree.substEquiv (σ : Shape.Sub H) (f : ∀ k, W k ≃ Tree L V (σ k))
 abbrev values (δ : TyEnv H.params) := fun k => (δ k).carrier
 
 instance : Labels.Carriers nested where
-  member L _ _ δ i := Tree L (values δ) (.root i)
+  member L _ i _ δ := Tree L (values δ) (.root i)
 
 /-- Sufficient, not necessary, evidence of inhabitation at every
 assignment. An empty constructor satisfies this condition too. -/
@@ -51,7 +51,7 @@ theorem agrees (ok : G.Checked) : Agrees H.old (install D base) D :=
   fun c hc => bindHeads_other D H.head _ c fun i e => ok.fresh i (e ▸ hc)
 
 theorem realizes (ok : G.Checked) : L.Realizes (install D base) := by
-  intro ν δ i
+  intro i ν δ
   change ((install D base).interpret (H.head i) ν δ).carrier = Tree L (values δ) (.root i)
   rw [install, bindHeads_at _ _ _ (fun {_ _} => ok.distinct _ _)]; rfl
 
@@ -61,7 +61,7 @@ def arguments (D : TypeModel) (ν : Sizes H.lengths) (δ : TyEnv H.params) (σ :
   fun k => (Shape.type ν (σ k)).denote δ
 
 def member (i : H.Index) : Val δ (H.self ν i) ≃ Tree L (values δ) (.root i) :=
-  Equiv.cast (h ν δ i)
+  Equiv.cast (h i ν δ)
 
 /-- The recursion follows the finite written type, not a recursive
 interpretation of the group's heads. -/
@@ -80,7 +80,7 @@ def field (e : Shape H) : Val δ (e.type ν) ≃ Tree L (values δ) (Shape.sub S
   (expand h ν δ e).trans (Equiv.cast (congrArg (Tree L (values δ)) e.sub_id.symm))
 
 instance : Labels.View nested where
-  unfold {_ _ L _} h ν δ i :=
+  unfold {_ _ L _} h i ν δ :=
     ((member h ν δ i).trans (Tree.nodeEquiv i Shape.var)).trans
       (Equiv.sigmaCongrRight fun c => Equiv.piCongrRight fun j => (field h ν δ (slot L i c j)).symm)
 

@@ -944,13 +944,20 @@ of both type and size parameters.
    give `next_safe second (prepare_within first base)` for `extend`.
    Repeat with `extend_within`. Every earlier member and external head
    keeps its entire pointed interpretation. For an independently built
-   table, `rebase` requires this same agreement.
+   table, `rebase` requires this same agreement. Standard's
+   [`Adapter.Protected.agrees`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Setup/Check.lean)
+   supplies it when the protected list includes these heads.
 3. Link the original files with `plan.withPatterns` in that **one**
    table. Each declaration needs a unique schema, the same symbolic
    layout in the current scope, and fresh, unambiguous constructor keys.
    Allocation alone makes no names visible. `Prepared.declaredIn`
-   retains the final lookups. [`Labels.Exports.family_eval`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Publication.lean)
+   retains the final lookups. [`Labels.Published.family_eval`](../../../Silmaril/Logic/Lem/Datatype/Positive/Branching/Publication.lean)
    gives the curried constructor at every numeric and type assignment.
+
+`Prepared C n` carries one primary schema and `n` additional groups.
+The default is zero. The [nested-mutual client](../../../Silmaril/Logic/Lem/Datatype/Nested/Mutual/Whole.lean)
+uses this singleton case and checks an unsized header, so its induction
+theorem still refers to ordinary qualified constructor lookups.
 
 The test reconstructs all bodies, including a guarded application at
 width 3. For the two assertions about an imported value packed and

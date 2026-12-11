@@ -45,6 +45,6 @@ theorem induction_iff (P : Predicate D ν δ) :
 include h in
 /-- Later models need only preserve the meanings of these heads. -/
 theorem realizes_of {J : TypeModel} (kept : ∀ i, J.interpret (H.head i) = D.interpret (H.head i)) :
-    L.Realizes J := fun ν δ i => (congrArg (fun f => (f ν δ).carrier) (kept i)).trans (h ν δ i)
+    L.Realizes J := fun i ν δ => (congrArg (fun f => (f ν δ).carrier) (kept i)).trans (h i ν δ)
 
 end Silmaril.Logic.Lem.Datatype.Nested.Mutual

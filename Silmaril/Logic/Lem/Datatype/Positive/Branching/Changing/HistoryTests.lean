@@ -87,7 +87,7 @@ example (n : Nat) : later n = some (⟨["Branch"], "t", 2, 1⟩, [n + 1]) := by 
 -- and a missing import cannot be rescued by a preallocated carrier.
 example : (elaborate ["Branch"] one.remember second).toOption.isNone := by lem_rfl
 example : (plan.owner? ["Branch", "End"]).isSome := by lem_rfl
-example : ({ plan with others := plan.groups }.owner? ["Branch", "End"]).isNone := by lem_rfl
+example : ({ plan with others := [⟨plan.before, plan.schema, plan.realizes⟩], count := rfl }.owner? ["Branch", "End"]).isNone := by lem_rfl
 example (isa : Bool) :
     (Elaboration.linkFilesWith _ _ (plan.withPatterns (target isa)).hooks (src.val.drop 1)).toOption.isNone := by
   cases isa <;> lem_rfl
@@ -165,7 +165,7 @@ end Local
 
 run_elab do
   for name in [``Batch.head_eq, ``extend_agrees, ``extend_schemas, ``extend_within, ``realizesAt, ``seed_iff,
-      ``Local.readFile, ``Labels.Realizes.ctorFamily_eval, ``Labels.Exports.family_eval, ``Labels.exports, ``Prepared.goal_of_claim, ``whole] do
+      ``Local.readFile, ``Labels.Realizes.ctorFamily_eval, ``Labels.Published.family_eval, ``Labels.exports, ``Prepared.goal_of_claim, ``whole] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

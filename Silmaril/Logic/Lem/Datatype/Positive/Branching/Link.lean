@@ -16,7 +16,7 @@ theorem Labels.exports [Labels.Carriers C] [Labels.View C] (L : Labels G C)
     (free : ∀ k ∈ fs, (w.familyAt k).isNone) (h : L.Realizes w.types) (i : H.Index) (c : G.Tag i)
     (x : String) (name : (G.body i).constructorName c = some x)
     (ok : Adapter.Presents (if (U.head H i).numArity = 0 then ks else fs) G i c) :
-    L.Exports (w.install (L.primitives ks fs w fresh h)).frame h i c x :=
+    L.Published (w.install (L.primitives ks fs w fresh h)).frame h i c x :=
   Proofs.exports L ks fs w fresh free h i c x name ok
 
 def Batch.pub {path E ds} (b : Batch path E ds C) : Publication :=
@@ -38,23 +38,30 @@ structure Supplied (C : Description U) [Labels.Carriers C] (types : TypeModel) w
 
 /-- Every member of every group already has an interpretation in the
 same table. Public names still enter the scope only at installation. -/
-structure Prepared {U} (C : Description U := by exact regular) [Labels.Carriers C] where
+structure Prepared {U} (C : Description U := by exact regular) [Labels.Carriers C] (extra : Nat := 0) where
   before : Source.Env
   schema : Schema C
   types : TypeModel
   realizes : schema.labels.Realizes types
-  others : List (Supplied C types) := []
+  others : List (Supplied C types)
+  count : others.length = extra
 
 def Batch.prepare {path E ds} (b : Batch path E ds) (D : TypeModel) : Prepared :=
-  ⟨E, b.schema, b.schema.labels.install D b.checked, b.schema.labels.realizes D b.checked, []⟩
+  ⟨E, b.schema, b.schema.labels.install D b.checked, b.schema.labels.realizes D b.checked, [], rfl⟩
 
 namespace Prepared
-variable [Labels.Carriers C] (P : Prepared C)
+variable [Labels.Carriers C] {n : Nat} (P : Prepared C n)
 
 def groups : List (Supplied C P.types) := ⟨P.before, P.schema, P.realizes⟩ :: P.others
 
 abbrev Index := Fin P.groups.length
 abbrev group (i : P.Index) := P.groups.get i
+
+/-- With no additional groups, the checked index identifies the original schema. -/
+theorem singleton (P : Prepared C) (i : P.Index) : (P.group i).schema = P.schema := by
+  have len : P.groups.length = 1 := by simp [groups, P.count]
+  have eq : i = ⟨0, by omega⟩ := Fin.ext (Nat.lt_one_iff.mp (i.isLt.trans_eq len))
+  rw [eq]; rfl
 
 def candidates (path : Key) (ds : List Surface.TypeDef) : List P.Index :=
   (List.finRange _).filter fun i =>
@@ -73,6 +80,7 @@ structure Allocation (s : Scope) (ds : List Surface.TypeDef) where
   unique : P.candidates s.path ds = [index]
   batch : Batch s.path (Adapter.environment (P.group index).before s.visible ds) ds C
   same : batch.schema = (P.group index).schema
+  admits : C.admits (P.group index).schema.header
   available : Adapter.availableTypes s ds
   owns : ∀ k ∈ batch.pub.constructors, P.owner? (s.key k) = some index
 
@@ -84,9 +92,11 @@ def allocation (s : Scope) (ds : List Surface.TypeDef) : Check (P.Allocation s d
   match e : P.candidates s.path ds with
   | [i] =>
     let g := P.group i
+    let .isTrue ha := (inferInstance : Decidable (C.admits g.schema.header = true))
+      | reject default "unsupported branching header"
     let b ← elaborateWith C s.path (Adapter.environment g.before s.visible ds) ds
     if h : b.schema = g.schema ∧ ∀ k ∈ b.pub.constructors, P.owner? (s.key k) = some i then
-      return ⟨i, e, b, h.1, avail, h.2⟩
+      return ⟨i, e, b, h.1, ha, avail, h.2⟩
     else reject default "different branching schema or ambiguous constructor"
   | _ => reject default "expected exactly one supplied branching schema"
 
@@ -97,7 +107,7 @@ def Declaration (w : Frame) (s : Scope) (d : Surface.Decl) (p : Publication) (v 
   ∃ ds, d.val = .types ds ∧ ∃ a : P.Allocation s ds, p = a.batch.pub ∧
     let S := (P.group a.index).schema
     ∃ h : S.labels.Realizes v.types, ∀ i c x,
-      (S.group.body i).constructorName c = some x → S.labels.Exports v h i c x
+      (S.group.body i).constructorName c = some x → S.labels.Published v h i c x
 
 def fragment : Fragment := ⟨fun s => Σ i : P.Index, (P.group i).schema.labels.Sym s⟩
 

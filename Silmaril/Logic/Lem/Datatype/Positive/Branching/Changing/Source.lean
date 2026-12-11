@@ -68,6 +68,6 @@ def arities (path : Elaboration.Key) (ds : List Surface.TypeDef) : List (Elabora
     (path ++ [d.name.val], p.types.length, p.lengths.length)
 
 def prepare {path E ds} (b : Batch path E ds (described P)) (D : TypeModel) : Prepared (described P) :=
-  ⟨E, b.schema, install b.schema.labels D b.checked, realizesAt b.schema.labels D b.checked b.fresh, []⟩
+  ⟨E, b.schema, install b.schema.labels D b.checked, realizesAt b.schema.labels D b.checked b.fresh, [], rfl⟩
 
 end Silmaril.Logic.Lem.Datatype.Positive.Branching.Changing

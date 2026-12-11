@@ -59,7 +59,7 @@ def classify (H : Header) (t : Template H.params H.lengths) : Option (Classified
     return ⟨⟨e.recipe, e, rfl⟩, fun ν => by rw [unsized ok.1 ν]; exact ok.2⟩
   else none
 
-instance : Reader nested := ⟨classify⟩
+instance : Reader nested := ⟨fun H _ => classify H⟩
 
 def Shape.variable? (e : Shape H) : Option {k // e = .var k} :=
   match e with
@@ -93,6 +93,6 @@ def elaborate (path : Key) (E : Source.Env) (ds : List Surface.TypeDef) : Check 
   else reject default "expected a nested application in a simultaneous group"
 
 def prepare {path E ds} (b : Formation path E ds) (D : TypeModel) : Prepared nested :=
-  ⟨E, b.batch.schema, install D b.base, realizes D b.base b.batch.checked⟩
+  ⟨E, b.batch.schema, install D b.base, realizes D b.base b.batch.checked, [], rfl⟩
 
 end Silmaril.Logic.Lem.Datatype.Nested.Mutual

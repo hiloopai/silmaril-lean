@@ -25,7 +25,7 @@ theorem exports (ks fs : List Key) (w : World) (fresh : ∀ k ∈ ks, (w.lookup 
     (free : ∀ k ∈ fs, (w.familyAt k).isNone) (h : L.Realizes w.types) (i : H.Index) (c : G.Tag i)
     (x : String) (name : (G.body i).constructorName c = some x)
     (ok : Adapter.Presents (if (U.head H i).numArity = 0 then ks else fs) G i c) :
-    L.Exports (w.install (L.primitives ks fs w fresh h)).frame h i c x := by
+    L.Published (w.install (L.primitives ks fs w fresh h)).frame h i c x := by
   let _ := w.types
   let k := H.modulePath ++ [x]
   refine ⟨⟨(L.keyed k).comp Hom.right, rfl⟩, ?_⟩

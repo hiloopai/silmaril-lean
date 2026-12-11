@@ -31,12 +31,14 @@ theorem installed {P : Prepared nested} {w s d p} (ok : P.Declaration w s d p v)
       ∀ i c, ∃ x, (P.schema.group.body i).constructorName c = some x ∧
         P.schema.labels.Exports v h i c x := by
   obtain ⟨_, _, ds, _, a, _, h, exposed⟩ := ok
-  have names : ∀ i c, ∃ x, (P.schema.group.body i).constructorName c = some x := by
-    rw [← a.property.1]
-    exact fun i c => named (a.val.bodies i) c
+  rw [← P.singleton a.index]
+  have unsized : (P.group a.index).schema.header.lengths = 0 := of_decide_eq_true a.admits
+  have names : ∀ i c, ∃ x, ((P.group a.index).schema.group.body i).constructorName c = some x := by
+    rw [← a.same]
+    exact fun i c => named (a.batch.bodies i) c
   refine ⟨h, fun i c => ?_⟩
   obtain ⟨x, eq⟩ := names i c
-  exact ⟨x, eq, exposed i c x eq⟩
+  exact ⟨x, eq, (exposed i c x eq).ordinary unsized⟩
 
 open Reconstruction.Whole
 variable {C : Description} [Labels.Carriers C] [Labels.View C] {P : Prepared C}
@@ -49,12 +51,8 @@ theorem observation (x : BatchTree (P.source t) t fs (Reconstruction.eraseBuild 
       (u.Holds (Development.runtime u.claim.origin) (Prepared.direct dev u) ↔ b = true) ∧
       (∀ V, ((Development.hol4 V).I.obj S).Entails ∅ (HOL4.FromLem.Family.sentence V u.claim.sentence) ↔ b = true) ∧
       ((Development.isabelle.I.obj S).Entails ∅ (ToIsabelle.translate u.claim.sentence) ↔ b = true) := by
-  have mem := dev.obligation_mem (List.mem_of_find?_eq_some a.found)
-  rw [← goals_eq dev x ok] at mem
-  obtain ⟨u, hu, eq⟩ := List.mem_map.mp mem
-  have truth : u.Holds (Development.runtime u.claim.origin) (Prepared.direct dev u) ↔ b = true := by
-    rw [← u.origin_iff _ _ (Prepared.realized dev u), ← Development.obligation_origin, eq,
-      Development.concrete_iff, run]
+  obtain ⟨u, hu, eq, truth⟩ := Prepared.goal_of_claim dev x ok (List.mem_of_find?_eq_some a.found)
+  rw [run] at truth
   obtain ⟨hl, isa⟩ := u.targets dev _ (Prepared.realized dev u)
   exact ⟨u, hu, eq, truth, fun V => (hl V).trans truth, isa.trans truth⟩
 

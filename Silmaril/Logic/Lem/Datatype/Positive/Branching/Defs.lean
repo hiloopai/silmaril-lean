@@ -64,6 +64,8 @@ structure Description (P : Profiles := .common) where
   template : {H : Header} → {u : P.Owner} → {s : Field H} →
     code H u s → Template (P.localHeader H u).params (P.localHeader H u).lengths
   erased : ∀ {H u s} (a : code H u s) ν, (template a).erase ν = ty ν a
+  /-- Restrictions of the source policy, checked before publication. -/
+  admits : Header → Bool := fun _ => true
 
 def Code.symbolic : {s : Field H} → Code s → Template H.params H.lengths
   | _, .atom a => a.val
@@ -77,7 +79,7 @@ theorem Code.erased {s : Field H} (a : Code s) (ν : Sizes H.lengths) : a.symbol
   rfl
 
 abbrev regular : Description :=
-  ⟨fun _ _ => Code, fun {_ _} => Code.type, fun {_ _} => Code.symbolic, fun {_ _ _} => Code.erased⟩
+  ⟨fun _ _ => Code, fun {_ _} => Code.type, fun {_ _} => Code.symbolic, fun {_ _ _} => Code.erased, fun _ => true⟩
 
 structure Labels (G : Group H) {P : Profiles} (F : Description P := by exact regular) where
   slot (i : H.Index) (c : G.Tag i) (j : G.Slot i c) : F.code H (P.owner H i) (G.field i c j)

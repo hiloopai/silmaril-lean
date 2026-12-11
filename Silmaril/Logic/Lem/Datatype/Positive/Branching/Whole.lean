@@ -12,7 +12,7 @@ import Silmaril.Proofs.Logic.Lem.Datatype.Positive.Branching.Link
 @[expose] public section
 namespace Silmaril.Logic.Lem.Datatype.Positive.Branching.Prepared
 open Elaboration Reconstruction.Whole
-variable {U : Profiles} {C : Description U} [Labels.Carriers C] [Labels.View C] {P : Prepared C} {t : Surface.Target}
+variable {U : Profiles} {C : Description U} [Labels.Carriers C] [Labels.View C] {n : Nat} {P : Prepared C n} {t : Surface.Target}
 
 /-- Recover all tagged constructors at their actual qualified names
 after any later definitions or installations. -/
