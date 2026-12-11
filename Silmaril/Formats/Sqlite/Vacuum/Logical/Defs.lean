@@ -110,4 +110,21 @@ def Related (read : B → O → Prop) (rel : O → O → Prop) (x y : O) : Prop 
 noncomputable def denote (read : B → O → Prop) (view : O → Table) (b : B) :=
   (observe read b).map view
 
+/-- Every declared cell contains either SQL NULL or a signed integer. -/
+def Total (t : Table) : Prop :=
+  ∀ (i : Fin t.count) (j : Fin t.schema.columns.length), (t.cell i j).isSome = true
+
+instance (t : Table) : Decidable (Total t) := by
+  unfold Total
+  infer_instance
+
+/-- Executable projections with erased proofs tying them to the byte contract. -/
+structure Checked (c : Contract Table) (d : B → Option Table) (a b : B) where
+  before : Table
+  after : Table
+  source : d a = some before
+  target : d b = some after
+  accepts : c.Accepts before after
+  defined : Total before ∧ Total after
+
 end Silmaril.Formats.Sqlite.Vacuum.Logical

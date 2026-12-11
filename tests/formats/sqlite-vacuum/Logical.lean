@@ -65,3 +65,38 @@ example {b l side s binding}
     subst binding
     exact bad.elim (fun h => h v.ordered) (fun h => h v.corresponds)
   simp [denote, observe, no]
+
+private def missing : Table := { item 1 none with cell := fun _ _ => none }
+
+example : decide (Total missing) = false ∧ decide (Total (item 1 none)) = true := by decide
+
+example : ¬ Total missing := by
+  intro h
+  have bad := h ⟨0, by decide⟩ ⟨0, by decide⟩
+  simp [missing] at bad
+
+example : ¬ Equivalent missing (item 1 none) := by
+  rintro ⟨f, _, h⟩
+  have bad := h ⟨0, by decide⟩ ⟨0, by decide⟩
+  simp [missing, item] at bad
+
+private def middle (v : Option Int64) := clustered [⟨4, v, 5⟩]
+
+example : ¬ Equivalent (middle none) (middle (some 2)) := by
+  rintro ⟨f, _, h⟩
+  have bad := h ⟨0, by decide⟩ ⟨1, by decide⟩
+  simp [middle, clustered] at bad
+
+private def extra : Table :=
+  { item 1 none with
+    schema := .implicitKey ["CREATE TABLE t(v INT) STRICT"]
+      ((item 1 none).schema.columns ++ [⟨"w", .int, false, false⟩]) }
+
+example : ¬ Equivalent (item 1 none) extra := by
+  rintro ⟨_, h, _⟩
+  have bad := congrArg (fun s : Layout => s.columns.length) h
+  simp [item, extra, Layout.columns] at bad
+
+#print axioms clusteredTotal
+#print axioms checkedCluster
+#print axioms checkedDense?

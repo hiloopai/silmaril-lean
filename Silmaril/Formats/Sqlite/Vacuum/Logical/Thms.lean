@@ -51,4 +51,29 @@ theorem denseReplay {b m l out metadata dest} {v : ResolvedPlan.Verified b m l}
     (denseBridge l).denotation (denseObserved r.fresh),
     (denseBridge l).soundObservation (Proofs.related r)⟩
 
+theorem clusteredTotal (xs : List Schema.Clustered.Row) : Total (clustered xs) := by
+  intro i j
+  have h : j.val < 3 := j.isLt
+  simp [clustered, h]
+
+def checkedCluster {b l out dest} {v : TwoRoot.Certificate b l .source}
+    (r : TwoRoot.Replay v out dest) :
+    Checked (contract (ClusterRead l) clustered .fixed) (denote (ClusterRead l) clustered)
+      (b, .source) (out, .target) :=
+  let hx := (clusterBridge l).denotation (clusterObserved v)
+  let hy := (clusterBridge l).denotation (clusterObserved r.after)
+  ⟨clustered v.rows, clustered r.after.rows, hx, hy,
+    Proofs.projected (clusterReplay r) hx hy, clusteredTotal _, clusteredTotal _⟩
+
+def checkedDense? {b m l out metadata dest} {v : ResolvedPlan.Verified b m l}
+    (r : DenseRowid.Candidate v out metadata dest) :
+    Option (Checked (contract (DenseRead l) Dense.table .dense) (denote (DenseRead l) Dense.table) b out) :=
+  let x := (dense r.old).table
+  let y := (dense r.fresh).table
+  if h : Total x ∧ Total y then
+    let hx := (denseBridge l).denotation (denseObserved r.old)
+    let hy := (denseBridge l).denotation (denseObserved r.fresh)
+    some ⟨x, y, hx, hy, Proofs.projected (denseReplay r) hx hy, h⟩
+  else none
+
 end Silmaril.Formats.Sqlite.Vacuum.Logical

@@ -93,6 +93,9 @@ observation = """
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     dense_rowids(folder)
+    if os.environ.get("VACUUM_LOGICAL") == "1":
+        subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
+                        "--run", Path(__file__).with_name("LogicalSmoke.lean"), folder, "dense"], check=True)
     for name, mode, setup in [
         ("ordinary", "NONE", ddl),
         ("mapped", "INCREMENTAL", ddl),

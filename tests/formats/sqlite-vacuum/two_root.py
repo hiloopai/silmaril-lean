@@ -115,6 +115,9 @@ def check(shell, folder):
     (folder / "primary-order").write_bytes(data)
     assert sql("primary-order", checks) == "ok\nrow not in PRIMARY KEY order for t\n"
     lean("replay")
+    if os.environ.get("VACUUM_LOGICAL") == "1":
+        subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
+                        "--run", Path(__file__).with_name("LogicalSmoke.lean"), folder, "cluster"], check=True)
     assert (folder / "source").read_bytes() == source
 
 

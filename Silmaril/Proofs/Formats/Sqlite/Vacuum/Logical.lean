@@ -65,4 +65,12 @@ theorem accepts {B O : Type} {read : B → O → Prop} {view : O → Table} {p r
   have out : Admitted read view (view y) := ⟨b, y, hb, rfl⟩
   obtain ⟨f, eq, ids⟩ := sound x y r
   exact ⟨⟨a, x, ha, rfl⟩, out, out, out, ⟨f, eq⟩, ⟨f, eq, ids⟩⟩
+
+theorem projected {B : Type} {c : Contract Table} {d : B → Option Table} {a b x y}
+    (h : TopSound c d a b) (hx : d a = some x) (hy : d b = some y) : c.Accepts x y := by
+  obtain ⟨_, _, ha, hb, ok⟩ := h
+  rw [hx] at ha
+  rw [hy] at hb
+  rwa [Option.some.inj ha, Option.some.inj hb]
+
 end Silmaril.Formats.Sqlite.Vacuum.Logical.Proofs
