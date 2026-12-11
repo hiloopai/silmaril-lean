@@ -854,6 +854,19 @@ give one element of this set.
 | `Reading.witness_iff` | Source derivability and existence of a valid finite witness |
 | `Reading.query_iff` | Truth of the expanded query in induced sorted HOL and derivability of the evaluated source atom |
 
+[`Syntax.Tree.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Syntax/Tree/Thms.lean)
+reconstructs an entire premise as one typed expression in the earlier
+world. A new relation is absent from the earlier globals. Its positive
+application has one typed child for every written argument. A checked
+conjunction has two ordered children. Ordinary tests retain their
+installed expression trees. Given **any** Boolean predicate on ground
+facts, `Premise.tree_iff` identifies the value with the ordinary tests
+and membership of all demanded facts in that candidate. With the
+primitive laws, `Premise.holds_iff` gives the same truth condition as
+the emitted premise. This applies before taking a least fixed point.
+`operand_iff`, `atom_iff` and `premise_iff` recover individual trees
+without assuming that the entire group uses this grammar.
+
 For an arbitrary earlier model, `Laws` requires the designated data
 and list primitives and the expression handler's `Realizes` law for
 the given type assignment. A split conjunction has logical conjunction

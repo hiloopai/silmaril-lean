@@ -1,7 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.Shallow.Standard
-import Silmaril.Logic.Lem.Indreln.Source.Syntax.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Syntax.Tree.Thms
 import Silmaril.Logic.Lem.Standard.Thms
 meta import Silmaril.Logic.Lem.Standard.Defs
 meta import Lean.Util.CollectAxioms
@@ -76,6 +76,26 @@ private noncomputable def rules :=
 private theorem mem (q) : q ∈ rules ↔ b.Produces w.runtime δ q.premises q.conclusion :=
   (read b).ground_iff ⟨w.dataLaw rfl, w.listsLaw rfl, Installed.realizes _ _⟩ q
 
+/-- Before taking the least solution, the branch tests the same
+seed twice. Changing its candidate value changes the premise. -/
+private theorem candidate (v : Reading b) :
+    ∃ η, ∀ (X : Fact w.types b.sig δ → Bool),
+      (v.clauses k1).premise.tree.denote w.runtime δ
+        (interpret δ (Installed.interpret w.runtime δ) X) η = true ↔ X (head k0) = true := by
+  have raw : ∃ η, Generation.guards w.runtime δ η (b.clauses k1).premise = true ∧
+      (Generation.calls (b.clauses k1).premise).map (fun a => a.fact w.runtime δ η) = [head k0, head k0] :=
+    ⟨ρ k1, by lem_rfl, branch⟩
+  rw [← v.emits k1] at raw
+  obtain ⟨η, hg, hc⟩ := raw
+  change Env δ (v.clauses k1).ctx at η
+  refine ⟨η, fun X => ?_⟩
+  have law : Laws (c := context {} w s group.members b.ps b.sig)
+      w.runtime δ (Installed.interpret w.runtime δ) :=
+    ⟨w.dataLaw rfl, w.listsLaw rfl, Installed.realizes _ _⟩
+  obtain ⟨guards, calls⟩ := (v.clauses k1).premise.eval_emit law η
+  rw [Premise.tree_iff, guards.symm.trans hg, calls.symm.trans hc]
+  simp
+
 private theorem step : SOS.Derives rules (head k1) := by
   have seed : SOS.Derives rules (head k0) := SOS.Derives.apply (r := ⟨[], head k0⟩)
     ((mem _).mpr ⟨k0, ρ k0, by lem_rfl, by lem_rfl, rfl⟩) (by simp)
@@ -116,7 +136,7 @@ private theorem imported (t : Surface.Target) (h : t = .hol ∨ t = .isabelle) :
     rcases h with rfl | rfl <;> lem_rfl
 
 run_elab do
-  for n in [``names, ``branch, ``step, ``noFalse, ``imported, ``Group.accepts_iff, ``Group.witness_iff] do
+  for n in [``names, ``branch, ``candidate, ``Premise.holds_iff, ``step, ``noFalse, ``imported, ``Group.accepts_iff, ``Group.witness_iff] do
     for ax in ← Lean.collectAxioms n do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{n} depends on {ax}"
