@@ -42,11 +42,12 @@ abbrev config := p.sugar.config site.world.frame ns ps (kit p inc site)
 
 abbrev forms : Forms ps :=
   let w := site.world
-  let cls := Forms.sum (Classes.Reconstruction.Form w (context p inc site ns) ns ps) (Indexed.Form w (context p inc site ns) ns ps)
+  let ctx := context p inc site ns
+  let cls := Forms.sum (Classes.Reconstruction.Form w ctx ns ps) (Indexed.Form w ctx ns ps)
   let basic := Forms.sum (Inline.Form w target ns ps) (Mixed.forms (Mixed.standardWith p inc site) ps ns)
   let more := Forms.sum (Datatype.Source.Expression.Form p.groups.families ns ps)
     (Sugar.Source.Meaning.forms (O := (kit p inc site).observations) (config p inc site ps ns))
-  (cls.sum (Literals.Form (scalars p inc site) (context p inc site ns) ns ps)).sum (basic.sum more)
+  (cls.sum (Literals.Form (scalars p inc site) ctx ns ps)).sum (basic.sum more)
 
 def code : Handler (forms p inc site ps ns) (Site.Code site.world.frag) :=
   Handler.sum (Handler.sum (Handler.sum Classes.Reconstruction.code Indexed.code) Literals.code)
@@ -80,7 +81,8 @@ def records (go : Recur site.world ns ps) :
 /-- Grouped class calls recover operands when the head is ambiguous.
 For inlines in compound claims the clause hook preserves the payload
 parameters of nullary constructors chosen by universal closure. -/
-def proposer (fuel : Nat) (hooks : Hooks (some r) p.types := p.adapter r inc) : Proposer site.world (code p inc site ps ns) (ready p inc site ps ns) :=
+def proposer (fuel : Nat) (hooks : Hooks (some r) p.types := p.adapter r inc) :
+    Proposer site.world (code p inc site ps ns) (ready p inc site ps ns) :=
   let w := site.world
   let hr := site.rules_eq
   let hd := site.types_eq
@@ -95,7 +97,8 @@ def proposer (fuel : Nat) (hooks : Hooks (some r) p.types := p.adapter r inc) : 
   ((cls.sum call).sum lits).sum (basic.sum more)
 
 /-- Check an open expression, including callbacks in new local scopes. -/
-def reader (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) : Reader site.world ns (code p inc site ps ns) (ready p inc site ps ns) :=
+def reader (fuel := 256) (hooks : Hooks (some r) p.types := p.adapter r inc) :
+    Reader site.world ns (code p inc site ps ns) (ready p inc site ps ns) :=
   read _ _ _ _ (proposer p inc site ps ns fuel hooks).step fuel
 
 end Under

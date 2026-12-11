@@ -229,8 +229,9 @@ R.files? d.development.files rfl rfl
 ```
 
 Each expression uses the exact term, parameters and world in the
-issued code. Each extended form retains the two equalities that
-identify the Standard policy and carrier table in that world.
+issued code. Each extended form retains the policy, the Standard
+component and the two equalities identifying the policy and carrier
+table in that world.
 `R.covers d.development rfl rfl success` converts success to a
 matching tree for the entire batch. This requires an installation
 contract, including its law, for **every** selected installation.
@@ -251,6 +252,42 @@ checks coverage by kernel conversion for both selections. Removing
 the datatype reader or removing the pattern profile makes the check
 fail. A separate executable example puts a vector in a nominal
 match and observes two assertions with different truth values.
+
+### Supplemental policies
+
+For a development `b : Elaboration.DevelopmentWith r p.types fs`
+and `inc : Elaboration.Component p.rules r p.types`, use
+
+```lean
+let R := Read.Combined.Guarded.readerWith p inc install 96 (hooks := hooks)
+R.files? b.files rfl rfl
+```
+
+Here `install : Whole.InstallReaderAt L (some r) p.types` checks
+installations authorized by **the active policy**. The result uses
+the same `Guarded.alignment p L` and `Guarded.targets b x` as a
+Standard link. To start with an empty installation contract, use
+`Guarded.expressionsWith p inc 96`. Both accept an optional
+`hooks : Elaboration.Hooks (some r) p.types`. The default is
+`p.adapter r inc`.
+
+For an open site use `Combined.Under.reader p inc ⟨w, hr, hd⟩ ps ns fuel`
+with `hr : w.rules = some r` and `hd : w.types = p.types`. Its
+`Under.licensed` and `Under.realizes` laws use projected class notes,
+installed views and primitives. The supplied hooks can suggest terms
+for operands that are missing from the Core expression. The reader
+checks each operand against the original syntax and compares the
+rebuilt term with the one the active policy issued. An unsupported
+override can cause the reader to decline.
+
+Component inclusion gives one direction of rule transport. A larger
+policy can admit a different installation or give another hook
+priority. Its installation reader needs evidence for the actual
+publication and world extension. For nominal recursion, use
+`Component.right (a := Recursion.Nominal.Mutual.Written.rules p.groups t want) (b := p.rules) rfl`
+and the `.install` callback of
+`(Recursion.Nominal.Mutual.Whole.reader p want).atTypes p.types`.
+See the [composed policy example](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Read/Combined/SupplementalTests.lean).
 
 ### Grouped methods and records under binders
 

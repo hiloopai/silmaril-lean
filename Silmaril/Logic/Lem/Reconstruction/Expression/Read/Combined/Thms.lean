@@ -17,7 +17,8 @@ theorem includesInlineWith (p : Standard.Prepared target) {r : Rules} (inc : Com
     (Directives.Linker.rules target).Included r := by
   obtain ⟨a, b, c, e⟩ := includesInline p
   obtain ⟨x, y, z, w⟩ := inc.rules
-  refine ⟨a.trans x, ?_, ?_, ?_⟩ <;> intros <;> first | apply y; apply b; assumption | apply z; apply c; assumption | apply w; apply e; assumption
+  exact ⟨a.trans x, by intros; apply y; apply b; assumption,
+    by intros; apply z; apply c; assumption, by intros; apply w; apply e; assumption⟩
 
 namespace Under
 variable (p : Standard.Prepared target) {r : Rules} (inc : Component p.rules r p.types)
