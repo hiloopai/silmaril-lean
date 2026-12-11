@@ -37,7 +37,7 @@ def proposer (w : World) (ctx : Adapter.Context) (ns : Namespace) (depth := 128)
         let ref : Reference w ctx ns ps ls Γ p := ⟨k, free, hk, s, u, exposed, needs, σ, entries, installed, ds⟩
         let v : Operand w ctx ns ps ls Γ x b := ⟨p, origin, ref, body, declared, input, output, inst, chosen⟩
         have seen : Elaboration.Shape.Grouping w ns ps ls Γ (.empty Γ) f.val key.val := valid
-        have received : Elaboration.Shape.Grouping w ns ps ls Γ (.empty Γ) f.val (.arr input.val output.val) := eq ▸ seen
+        have received : v.Receives f := by rw [eq] at seen; exact seen
         return ⟨1, _, .pass f v, fun _ => parts.fn, parts.assemble rfl same, received⟩
       else none
     else none

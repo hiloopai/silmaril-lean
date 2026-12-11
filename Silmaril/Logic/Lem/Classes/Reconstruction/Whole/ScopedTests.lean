@@ -4,6 +4,7 @@ import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped
 import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Models
 import all Silmaril.Logic.Lem.Shallow.Standard
 import all Silmaril.Logic.Lem.CrossTarget.Scheduled.Thms
+meta import Lean.Util.CollectAxioms
 
 /-! # A refutable qualified definition and its higher-order client on both targets -/
 
@@ -38,12 +39,12 @@ private def reads (root name : String) (allow : Completion.Permit (p isa).patter
   (CrossTarget.Scheduled.sites (b isa).files).any fun j =>
     let hr := j.through.rules_eq.symm.trans (b isa).files.extension.rules_eq
     let hd := j.through.types_eq.symm.trans (b isa).files.extension.types_eq
-    name ∈ j.pub.values && (Scoped.install (p isa) (inc isa) root (p isa).parameterHooks allow none 24
-      hr hd j.install).isSome
+    name ∈ j.pub.values && (inputReader Development.pinned
+      (Scoped.install (p isa) (inc isa) root (p isa).parameterHooks allow none 24) hr hd j.install).isSome
 
 private theorem granted : reads isa "trial.lem" "consistent" (grant isa) = true := by cases isa <;> lem_rfl
 example : reads isa "trial.lem" "consistent" (fun _ => none) = false := by cases isa <;> lem_rfl
-example : reads isa "trial.lem" "other" (grant isa) = false := by cases isa <;> lem_rfl
+private theorem isolated : reads isa "trial.lem" "other" (grant isa) = false := by cases isa <;> lem_rfl
 example : reads isa "lib.lem" "other" (grant isa) = true := by cases isa <;> lem_rfl
 
 -- Calling the installed definition needs no fresh permission to complete a pattern.
@@ -65,5 +66,11 @@ private theorem miss : (consistent isa).apply δ d (x, y, []) = false := by case
 private def test := (Shallow.value? (b isa) ["Trial","test"] ⟨0, .bool⟩).get (by cases isa <;> lem_rfl)
 
 example : (test isa).apply Fin.elim0 = true := by cases isa <;> lem_rfl
+
+run_cmd do
+  for n in [``granted, ``isolated, ``received, ``hit, ``miss, ``Scoped.denotes, ``Received.Operand.evidence_unique] do
+    for ax in ← Lean.collectAxioms n do
+      unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
+        throwError "unexpected axiom {ax} in {n}"
 
 end Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Scoped.Tests
