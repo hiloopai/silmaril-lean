@@ -239,6 +239,20 @@ does not ask whether inference succeeds or whether a target model exists.
   imports. [Admission by equations](lem-standard.md) and validation of
   varying primitive interpretations remain separate.
 
+For a fixed Standard preparation `a`, use
+`ReaderAt A (some a.rules) a.types`. Both callbacks receive
+`w.rules = some a.rules` and `w.types = a.types` in the **current**
+world. These equalities follow the actual extensions through the
+remaining jobs and files. `R.atTypes a.types` lifts a reader that
+does not need the carrier equality. Import
+[`Whole.Union`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Union.lean)
+to combine installation readers as `R.union S.install`. The expression
+reader stays fixed. Each installation tries the left reader first.
+`Contract.Law.union_iff` requires one component to authorize and justify
+the very same plan and trees. `ChainReady.union` preserves coverage
+of a certified prefix. [Two file-specific readers](../../../Silmaril/Logic/Lem/Reconstruction/Whole/UnionTests.lean)
+each decline a different type group and jointly cover the development.
+
 [The two-file example][whole-ex] checks both Standard selections. One
 nested datatype installs a fresh primitive batch, two ordinary definitions
 are used, and the two claims have respectively zero and one type and
