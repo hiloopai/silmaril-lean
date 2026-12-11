@@ -1019,6 +1019,71 @@ Build the linked values and both sets of controls with
 lake build --wfail +Silmaril.Logic.Lem.Recursion.Examples.Machine.Thms +Silmaril.Logic.Lem.Recursion.Examples.Machine.Tests
 ```
 
+### Searching for a write with no clause for the empty list
+
+The pinned [`find_r` and its caller](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L425-L434)
+illustrate the difference between termination and coverage. Both calls
+recurse on the tail, which shadows the original list. The error for an
+empty list is commented out. There is no source result if the list has
+no matching write, including when all writes are to other registers.
+
+Use [`Recursion.Spine.Search.extend p inc prior`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Adapter.lean)
+to select the result carrier's point on exhaustion. This is a separate
+opt-in. Strict Standard rejects the missing clause. The rule accepts
+a fresh monomorphic function of two arguments, exactly two ordered
+cons patterns and a binary constructor with a certified inverse.
+The original `key = query` guard must lower in the lexical scope. The
+first row returns the second field on success. Both remaining paths
+must pass the shadowing tail and the unchanged query. A closed Core
+right fold builds functions of the query. The constructor test precedes
+selection, and the guard chooses a function before applying it.
+
+[`Searcher.Finds`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Defs.lean)
+describes the first hit by constructor image and the selected guard.
+It has no empty-list case. [`first_iff`, `returns` and `completion`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Thms.lean)
+identify the winning occurrence and characterize *all* total functions
+satisfying the two clauses. At a fixed query each such function uses
+its own empty-list value whenever the search is exhausted. Any function
+of the query supplies a valid fallback. Fixing the point on empty inputs
+uniquely determines the installed function.
+
+[`Search.recover? p b name inc hooks`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Linked.lean)
+finds the installation in the typed file schedule. It rechecks the
+original guard in the world immediately before that job and compares
+the entire mapped fold with the saved public body. `Linked.meaning`,
+`result_iff` and `targets` describe the export and the two induced
+target readings. `Linked.equalKeys?` separately checks the argument
+order and the selected dictionary using `Ranked.equality`. With this
+evidence, [`domain_eq`](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Equality.lean)
+says that the domain consists exactly of lists containing a constructor
+image with the requested key. The other theorems allow even asymmetric
+comparisons.
+
+With the [Storage import profile](../../../tests/lem/examples/Storage.lean),
+extend the combined adapter and retain the inclusion for recovery.
+
+```lean
+let prior := partials.combine types i.rules.1.symm
+let inc := i.trans (Component.left (b := Unavailable.Signatures.rules t ["MachineDefTypes"]) i.rules.1.symm)
+let hooks := (Recursion.Spine.Search.extend cfg.prepared inc prior).hooks
+let incl := inc.trans (Component.right (a := Recursion.Spine.Search.rules cfg.prepared.patterns t) inc.rules.1)
+```
+
+The pinned Isabelle printer emits both cons clauses, `function
+(sequential,domintros)`, `by pat_completeness auto` and an auxiliary
+[termination request](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/backend.ml#L3040-L3048).
+These commands do not establish that the external prover accepts the
+files or chooses the same point. The HOL4 selection of these imports
+fails upstream on [`lxor`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefValue.lem#L117).
+
+The [executable controls](../../../Silmaril/Logic/Lem/Recursion/Spine/Search/Tests.lean)
+use a small action type and vary the comparator, the calls and the
+signature. Run them with
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Logic.Lem.Recursion.Spine.Search.Tests
+```
+
 ### Paired lists, reconstructed tails and wrappers
 
 For [`List.zip`][zip] and [`List_extra.zipSameLength`][zipsame], the

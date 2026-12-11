@@ -68,10 +68,10 @@ def layout? (ns : Namespace) (b : Source.Binding) : Option (Layout ns b) :=
       if ok : local? u = some xs ∧ z = xs ∧ skip q = some xs ∧ local? hit = some v ∧
           call miss = some (f, xs, y) ∧ call next = some (f, xs, y) ∧ comparison test = some (k, y) ∧
           [f, xs, y, k, v, id.root.val, "="].Nodup ∧ ∀ a ∈ [f, xs, y, k, v], ns.constructorAt [a] = none then
+        let ⟨subject, tail, second, payload, failed, skipped, cmp, fresh, binders⟩ := ok
         some ⟨xs, y, k, v, id, test, ha,
-          ⟨u, p, q, branch, hit, miss, next, hb, ok.1, ok.2.1 ▸ hf, ok.2.2.1, hc,
-            ok.2.2.2.1, ok.2.2.2.2.1, ok.2.2.2.2.2.1⟩, ok.2.2.2.2.2.2.1, ok.2.2.2.2.2.2.2.1,
-          ok.2.2.2.2.2.2.2.2⟩
+          ⟨u, p, q, branch, hit, miss, next, hb, subject, tail ▸ hf, second, hc, payload, failed, skipped⟩,
+          cmp, fresh, binders⟩
       else none
     | _, _ => none
   | _, _ => none
