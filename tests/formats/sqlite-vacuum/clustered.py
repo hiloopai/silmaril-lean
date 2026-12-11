@@ -1,4 +1,4 @@
-"""Replay stock SQLite images and fixed interior-cell edits in a scratch directory."""
+"""Generate and replay clustered VACUUM images in a scratch directory."""
 import hashlib
 import os
 from pathlib import Path
@@ -19,6 +19,7 @@ INSERT INTO scratch VALUES(zeroblob(1500));
 DROP TABLE scratch;
 """
 PINS = {
+    "native": "04758e7558d54642d9c4572a62ae39c7aaaecf3b6f0c026d1c1e06803f6242e6",
     "source": "5a1874ea88536ec9f9078d57a2d7d4a41a4daae8469ec29ba47c5811dc9b5b29",
     "mapped": "fb7698c635c58c50b3b5e827c9671e9b51d76366c6441ca9d091ee98cb8c4835",
     "edit": "a45509af2c3a179c8b06392ed86384aa3305b3b0f10bd569f801b8ebccf9f3cf",
@@ -31,11 +32,21 @@ def check(shell, folder):
         return subprocess.check_output(
             [shell, "-batch", "-bail", "-init", "/dev/null", *flags, folder / name, query], text=True)
 
+    def run_lean(driver):
+        before = {p: p.read_bytes() for p in folder.iterdir()}
+        subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
+                        "--run", Path(__file__).with_name(driver), folder], check=True)
+        assert all(p.read_bytes() == data for p, data in before.items())
+
     init = "pragma page_size=512; pragma auto_vacuum=none; pragma journal_mode=delete;"
     sql("source", init + DDL + ROWS, True)
     assert sql("source", "select sqlite_source_id()").strip().endswith(
         "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76")
     raw = (folder / "source").read_bytes()
+    # Generate with Lean before any stock VACUUM output exists.
+    (folder / "thin").write_bytes(raw)
+    sql("thin", "delete from t where a>0", True)
+    run_lean("PrepareClustered.lean")
     for name, pragma in [("mapped", "pragma auto_vacuum=incremental;"),
                          ("mode", "pragma auto_vacuum=full;"),
                          ("size", "pragma auto_vacuum=incremental; pragma page_size=1024;")]:
@@ -64,7 +75,7 @@ def check(shell, folder):
     for name, pin in PINS.items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == pin
     checks = "pragma quick_check; pragma integrity_check"
-    for name in (*PINS, "counter", "mode", "size"):
+    for name in (*PINS, "thin", "counter", "mode", "size"):
         assert sql(name, checks) == "ok\nok\n"
     for name in ("order", "duplicate"):
         assert sql(name, checks) == "ok\nrow not in PRIMARY KEY order for t\n"
@@ -76,10 +87,17 @@ def check(shell, folder):
     assert observed == sql("mapped", query)
     assert sql("edit", query) == observed.replace("|4473|", "|4472|") != observed
     (folder / "rows").write_text(observed)
-    before = {p: p.read_bytes() for p in folder.iterdir()}
-    subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DwarningAsError=true",
-                    "--run", Path(__file__).with_name("Clustered.lean"), folder], check=True)
-    assert all(p.read_bytes() == data for p, data in before.items())
+    run_lean("Clustered.lean")
+
+    typed = "select typeof(a),quote(a),typeof(v),quote(v),typeof(b),quote(b) from t order by b,a"
+    assert sql("source", typed) == sql("native", typed) == sql("mapped", typed)
+    metadata = """pragma page_size; pragma auto_vacuum; pragma freelist_count;
+        pragma schema_version; select rowid,* from sqlite_schema order by rowid"""
+    assert sql("native", metadata) == sql("mapped", metadata)
+    assert sql("native", "pragma page_count") == "29\n"
+    assert sql("mapped", "pragma page_count") == "28\n"
+    assert "Bad ptr map entry key=4 expected=(5,28) got=(5,3)" in sql("parent", "pragma integrity_check")
+    print("SQLite full checks, typed rows and relocated catalog agree for Lean and stock")
 
 
 if __name__ == "__main__":
