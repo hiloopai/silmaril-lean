@@ -1322,7 +1322,9 @@ enabled world preserves their interpretations. Given an earlier
 translation, the later world's data operations and a sufficient search
 budget, **a later translation exists** and agrees on every type and
 local environment. A changed source symbol, such as an inline
-replacement, is outside this guarantee.
+replacement, is outside this guarantee. For a changed table see
+[re-selection at scoped calls](#re-selection-at-the-original-scoped-calls) and
+[agreement of observations](lem-instance-coherence.md).
 
 ## Source trees for constrained applications
 
@@ -1526,6 +1528,69 @@ specific to these inputs.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Classes.Grouping.Scoped.ReceiverTests
+```
+
+### Re-selection at the original scoped calls
+
+To check whether later registrations preserve the dictionaries of a linked
+definition, pass the result of `Scoped.installed?` to
+[`Scoped.Reselection.check?`](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Reselection/Check.lean).
+It traverses the original source tree, including operands and binders.
+Each call supplies its own canonical symbol, grouping keys, ordered
+constraints and evidence from the preceding table. `fresh?` reruns
+indexed search in the final table and checks the required local slots.
+
+* `some (.isTrue h)` proves `Preserved`. Every encountered indexed call
+  retains every factory in the original order, including prerequisites.
+* `some (.isFalse h)` refutes `Preserved`. The check requires successful
+  re-selection and verifies that the symbol comparator recognizes the
+  original tree against itself before using a mismatch as evidence.
+* `none` is inconclusive. Examples include exhausted search, an unavailable
+  local dictionary and an opaque original symbol. `verdict` reflects a
+  successful Boolean observation into a proposition.
+
+[Signature transport](../../../Silmaril/Logic/Lem/CrossTarget/Scheduled/Indexed.lean)
+alone preserves indexed choice (`Grouping.Choice.map`). Given the two
+installed tables and their groupings, `Scheduled.Site.grouped_iff` proves
+that the transported evidence remains selected exactly when no node has
+a distinct viable predecessor in the final indexed table. At a fixed
+source goal, restoring the factory tree to Core reflects its identity.
+[`Reselection.retained_iff`](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Reselection/Thms.lean)
+gets the old indexed witnesses from the checked call. Viability can
+change even among the earlier candidates.
+
+`Retained.supplies` identifies each unique final dictionary value in any
+model with the earlier choice at the reduct. `Preserved.denotes_iff`
+gives existence and uniqueness of the reinterpreted source value at
+every type and dictionary assignment. It equals the installed public
+value. `Preserved.admitted_iff` extends this to admitted linked models
+realizing the original data and list constructors. The
+[source judgment](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Reselection/Defs.lean)
+requires final-table supplies at every encountered call. Other symbols
+keep their interpretations. This result covers the scoped reader's
+ordinary nodes and indexed calls in one fixed schedule. It does not
+recompile dependencies, change lexical name resolution or guarantee
+that the backend can print every newly selected dictionary.
+
+In the [three-file regression](../../../Silmaril/Logic/Lem/Classes/Grouping/Scoped/Reselection/Tests.lean),
+Client imports Base. The later Provider's names stay hidden. Its
+registrations still participate in [ordered lookup](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1016-L1094).
+
+| Client | Effect of adding Provider |
+| --- | --- |
+| `three` | The flat triple keeps its factory and returns true. |
+| `two` | Same lowered carrier, different source key. The pair factory stays. Its prerequisite switches from ordinary `Flag bool` to an earlier default requiring the newly available `Gate bool`. The result changes from true to false. Depth two is inconclusive. |
+| `same` | An ordinary `Echo bool` overrides the previous one. Both calls return true. The [coherence check](lem-instance-coherence.md) establishes agreement of the declaration despite distinct suppliers. |
+| `ask` | The bare parameter keeps the caller's dictionary, even at depth zero. |
+
+Run the exact input strings with `lem -hol -isa -no_dep_reorder -wl_inst_over warn base.lem client.lem`,
+then append `provider.lem`. The pinned compiler emits the results above
+and [reports the ordinary overlap](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3354-L3364)
+only for `Echo`. This [warning is disabled by default](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/reporting.ml#L254).
+Its absence gives no assurance about `Flag`.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Classes.Grouping.Scoped.Reselection.Tests'
 ```
 
 ### Reading an exported definition
