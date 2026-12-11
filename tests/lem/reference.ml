@@ -287,6 +287,16 @@ let scan buf =
       | Char (g, s) -> g, lit (L_char (g, s))
       | HashZero g -> g, lit (L_zero g)
       | HashOne g -> g, lit (L_one g)
+      | True g -> g, lit (L_true g)
+      | False g -> g, lit (L_false g)
+      | StarstarX (g, s) | StarX (g, s) | PlusX (g, s) | AtX (g, s)
+      | GtEqX (g, s) | EqualX (g, s) | Star (g, s) | Plus (g, s) | At (g, s)
+      | GtEq (g, s) | Eq (g, s) | IN (g, s) | MEM (g, s) | ColonColon (g, s)
+      | MinusMinusGt (g, s) | AmpAmp (g, s) | BarBar (g, s) -> g, id "sym" s
+      | Under g | Bar g | Arrow g | EqGt g | EqEqGt g | LtBar g | BarGt g | LeftArrow g
+      | Dot g | Lparen g | Rparen g | Comma g | Colon g | NegLcurly g | Lcurly g | Rcurly g
+      | Semi g | Lsquare g | Rsquare g | SemiSemi g | BraceBar g | BarBrace g | DotBrace g ->
+        g, one "sym" "text" (str (Lexing.lexeme buf))
       | _ -> failwith "unexpected token in lexical probes"
     in
     let range = obj ["start", pos (Lexing.lexeme_start_p buf); "stop", pos (Lexing.lexeme_end_p buf)] in

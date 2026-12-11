@@ -4,8 +4,8 @@ import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Library.Collections.Client.Defs
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Defs
-import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
-meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms
+import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
+meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 meta import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms
@@ -319,6 +319,48 @@ private def comprehensionSlice (ss : Sources) (t : Surface.Target) : IO Unit := 
   IO.println "  refuted four changed equations and rejected three changed statements or definitions"
 
 open Client.Schemas in
+private def iterationLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
+    (part : Component p.rules r p.types) (imports : Imports p b) (gov : CrossTarget.Scheduled.SpecPolicy p r)
+    (h : Carriers b.world.types) (extra : Bool) (mutation : Option (Key × Option Bool) := none) : IO Unit := do
+  let read := Finite.Iteration.decide? b imports part gov h (List.range 13)
+  if let some (key, expected) := mutation then
+    unless (b.obligation? key).isSome do throw (IO.userError s!"mutation removed {key}")
+    let got := (read 3 key).map (·.2.val)
+    unless got == expected do throw (IO.userError s!"mutation at {key}: got {got}, expected {expected}")
+    return
+  let bounded := ["lfp_empty_0","lfp_empty_1","lfp_saturate_neg_1","lfp_saturate_neg_2",
+    "lfp_saturate_mod_3","lfp_saturate_mod_4","lfp_saturate_mod_5","lfp_termination"]
+  let unbounded := if extra then ["lfp_empty","lfp_saturate_neg","lfp_saturate_mod"] else []
+  for key in bounded.map (["Set", ·]) ++ unbounded.map (["Set_extra", ·]) do
+    let some ⟨q,v,iff⟩ := read 3 key | throw (IO.userError s!"unrecognized {key}")
+    if yes : v then certify b (some ⟨q, iff.mpr yes⟩)
+    else throw (IO.userError s!"false claim {key}")
+  if extra && (read 2 ["Set_extra","lfp_saturate_mod"]).isSome then
+    throw (IO.userError "iteration certified without a successful stopping test")
+
+private def iterationSlice (ss : Sources) (t : Surface.Target) : IO Unit := do
+  let run := fun (sources : Sources) (mutation : Option (Key × Option Bool)) => do
+    let result := link t sources
+    let .ok d := result | requireOK (result.map fun _ => ())
+    iterationLaws d.development (.refl _) (Client.Schemas.standard d) (CrossTarget.Scheduled.SpecPolicy.standard _)
+      (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) true mutation
+  run ss none
+  let key := ["Set_extra","lfp_saturate_mod"]
+  let cases := [
+    ("set.lem", "leastFixedPoint 3 (map", "leastFixedPoint 2 (map", ["Set","lfp_saturate_mod_3"], some false),
+    ("set.lem", "5; 7; 9}", "5; 7; 12}", ["Set","lfp_termination"], some false),
+    ("set_extra.lem", "{~3; ~2;", "{~4; ~2;", ["Set_extra","lfp_saturate_neg"], some false),
+    ("set_extra.lem", "fx subset x", "x subset fx", key, none),
+    ("set_extra.lem", "fx union x", "x union x", key, none),
+    ("num.lem", "let (mod) = natMod", "let (mod) = natAdd", key, none),
+    ("set_extra.lem", "(2*x) mod 5", "2+x", key, none)]
+  for (file, old, new, key, expected) in cases do
+    let changed := ss.map fun (k,x) => (k, if k == file then x.replace old new else x)
+    unless changed != ss do throw (IO.userError s!"missing mutation at {old}")
+    run changed (some (key, expected))
+  IO.println "  refuted three iteration claims and refused four changed operations or traces"
+
+open Client.Schemas in
 private def conversionLaws {t r fs} {p : Standard.Prepared t} (b : DevelopmentWith r p.types fs)
     (part : Component p.rules r p.types) (imports : Imports p b) (h : Carriers b.world.types)
     (inputs : Option (Enumeration.Inputs b.world)) (ordinary : Option (Enumeration.Conversion h))
@@ -369,6 +411,8 @@ private def check (ss : Sources) (t : Surface.Target) (root : String) (slice : B
     if !slice && (root == "Set" || root == "Set_extra") then
       comprehensionLaws d.development (.refl _) (Client.Schemas.standard d)
         (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers)
+      iterationLaws d.development (.refl _) (Client.Schemas.standard d) (CrossTarget.Scheduled.SpecPolicy.standard _)
+        (d.development.files.extension.types_eq.symm ▸ d.prepared.carriers) (root == "Set_extra")
     if slice then changedPatterns ss t
     if slice then mutations ss t
     checked d.development root slice
@@ -395,6 +439,7 @@ private def checkARB (ss : Sources) (root : String) (slice := false) (negative :
   unless slice do
     patternLaws b part imports h
     comprehensionLaws b part imports h
+    iterationLaws b part imports (CrossTarget.Scheduled.SpecPolicy.ordered p arb) h true
     setLaws b part imports true
 
 open Client.Schemas.Enumeration in
@@ -504,6 +549,9 @@ public def main (args : List String) : IO Unit := do
     | "hol" => pure .hol
     | "isabelle" => pure .isabelle
     | _ => throw (IO.userError "unknown target")
+  if name == "iteration" then
+    IO.println s!"iteration {backend}"
+    return ← iterationSlice (← sourcesFor dir [] ["Set_extra"]) t
   if name == "comprehension" then
     IO.println s!"comprehension {backend}"
     return ← comprehensionSlice (← sourcesFor dir [] ["Set"]) t

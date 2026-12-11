@@ -1,0 +1,9 @@
+open import Pervasives
+open import Caml_typedef
+open import Idxsub
+
+assert tuple_check : tuple_result (JTinxsub_tuple_witness [] [TE_any])
+assert application_check : application_result (JTinxsub_tc_witness [] [TE_any] TC_int)
+assert free_check : free_result (JTinxsub_any_witness [TE_any])
+(* A tuple node must not match a type constructor. This test must return false. *)
+assert different_check : application_result (JTinxsub_tuple_witness [] [TE_any])

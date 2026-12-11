@@ -13,6 +13,22 @@ open Core Elaboration CrossTarget.Scheduled Indreln.Binders
 variable {t : Surface.Target} {ss : Sources} {d : CrossTarget.Spine t ss}
   {k : Key} {a : Origin d k} {x : Input a}
 
+public theorem inserted {w : World} {B : Classes.Backend w.frag} {q : Classes.Qualified}
+    {src : Body (Classes.source w.frag) q.plain} {u : Term w.frag q.ctx q.plain.body}
+    (ins : Classes.Adapter.Inserts B q src u) (hd : B.data = w.data)
+    (M : Interpretation w.frag) (data : HasData w M)
+    (δ : TyEnv q.plain.arity) (ds : @Env _ _ M.types δ (q.domains Ty.param)) (y : @Val _ M.types δ q.plain.body) :
+    letI := M.types
+    Classes.Denotes M.terms B.instances δ (q.arguments ds) src (fun i => i.elim0) y ↔
+      y = u.eval M.terms δ (extend (fun i => i.elim0) ds) := by
+  let _ := M.types
+  let ρ : Env δ q.ctx := extend (fun i => i.elim0) ds
+  have empty : (outer Fin.elim0 (q.domains Ty.param)).pull ρ = (fun i => i.elim0) :=
+    funext fun i => i.elim0
+  have h := ins.2.eval_iff (M := M.terms) (hd.symm ▸ data) ρ y
+  rw [empty] at h
+  exact h
+
 public theorem reading {fuel} (r : Reading x a.site.before a.site.rules a.site.types fuel) :
     ∃ src : RHS x r.mixed, ∀ (M : Interpretation a.site.before.frag), HasData a.site.before M →
       letI := M.types
@@ -24,11 +40,7 @@ public theorem reading {fuel} (r : Reading x a.site.before a.site.rules a.site.t
     obtain ⟨B, src, u, data, table, _, adm, insertion, body⟩ := h
     refine ⟨.direct B src table adm, fun M hm δ ds v => ?_⟩
     let _ := M.types
-    let ρ : Env δ a.q.ctx := extend (fun i => i.elim0) ds
-    have empty : (outer Fin.elim0 (a.q.domains Ty.param)).pull ρ = (fun i => i.elim0) :=
-      funext fun i => i.elim0
-    have law := insertion.2.eval_iff (M := M.terms) (data.symm ▸ hm) ρ v
-    rw [empty] at law
+    have law := inserted insertion data M hm δ ds v
     have eq := congrArg (fun b : Body _ a.q.lower =>
       Curried.uncurry δ (a.q.domains Ty.param) a.q.plain.body (b.value M.terms δ) ds) body
     have hv := (Classes.eval_abstractArgs M.terms δ u (fun i => i.elim0) ds).symm.trans eq

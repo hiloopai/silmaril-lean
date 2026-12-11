@@ -743,7 +743,7 @@ in the same target model as the ordinary defining equations.
   caller environment. Direct readings use the independent
   `Classes.Denotes` evidence semantics. For mixed readings this theorem
   reaches the typed child in the lexical dictionary slots. Independent
-  semantics for that child's extension forms requires additional laws.
+  semantics for the child's extension forms uses the source clauses below.
   Neither the recheck's success on every job nor equality after
   reselecting instances in a later scope is implicit.
 * `Cut.primitive_iff` takes any independently specified relation between
@@ -773,10 +773,102 @@ all assignments. An opaque foreign batch instead needs its own relation
 for the external operation, including any domain restrictions or choices.
 Printer text supplies no runtime law.
 
+### Replace history equations with source meanings
+
+Use [`Standard.Denotation.admitted_iff`][source-laws] to test an ambient
+target model. Let `d := CrossTarget.Spine.standard linked`. Supply a list
+of canonical keys paired with [`Clause d key`][source-clauses] certificates.
+The certificates fix syntax and scope before the input interpretations vary.
+For each model prove `Clause.laws` in its Lem reduct. Admission is then
+equivalent to **all three** of the following.
+
+1. `Development.Target.permitted` holds on the input reduct. This checks
+   the starting contract and every primitive policy at the reconstructed
+   preceding definitions, including batches with no named exports.
+2. Every selected source clause holds in that same model.
+3. Every emitted history equation whose key is absent from the list holds.
+
+`complete_iff` removes the third test when the list covers all emitted
+keys. It requires no initial agreement on the defined symbols.
+
+Two expansion tests distinguish which interpretations you have fixed.
+
+* **All primitive inputs.** `unique_expansion_iff` checks `permitted`
+  and the local laws in `restore e I`, which recomputes definitions from
+  input table `I`. These conditions are necessary and sufficient for a
+  unique admitted Lem expansion satisfying the laws and all selected
+  source equations. Coverage is optional.
+* **Only the initial model.** With coverage and a model-expansive
+  translation, `source_expansion_iff` characterizes `canExtend` to the
+  locally lawful models by existence of one target model passing the
+  complete test above that initial model. Each fresh primitive table
+  must meet its own policy. It may have several admissible choices.
+
+Claims have a [separate truth test](lem-link-equations.md#compare-the-output-to-source-expressions).
+
+| Clause | How to obtain the syntax | Independent right-hand side |
+| --- | --- | --- |
+| `.ordinary` | `ordinary_tree` on a definition job, or a tree emitting the same lexical body | `Tree.denote` |
+| `.method` | `projection? d key` checks the original class, target-selected fields, publication and selector syntax | The specified dictionary field |
+| `.catalogue` | `catalogue? d (libraryImports linked.prepared) key` checks the original external specification, publication and wrapper syntax | `Library.Adapter.Symbol.meaning` |
+| `.direct` | `direct_clause` on a direct `Original` | `Classes.Denotes` with the original instance table |
+| `.mixed` | `mixed_tree` on a mixed `Original`, or `readMixed?` with a vocabulary for the source forms | `Tree.denote` with the lexical dictionaries |
+
+For a mixed job the [reader][source-read] opens exactly the dictionary
+lambdas and checks the original expression with the
+[shared term-guided reader](lem-expression-reader.md). If
+`readMixed? o code ok step` returns `some r`, construct
+
+```lean
+Clause.mixed o.source r.val code meaning (mixed_saved o r.val r.property.2)
+```
+
+Here `r.property.1` proves the tree meets `ok`. An expression clause
+requires standard data and list operations and a `Realizes` law at
+each type assignment on the lexical reduct. The law describes one
+extension form on its ordered children as functions of their local
+environments. It may restrict attention to the actual uses by choosing
+a condition that the tree meets. The method and direct clauses require
+only standard data. `Clause.admitted` derives each equation separately.
+`mixed_apply` and `mixed_equation_iff` specialize the mixed equation at
+arbitrary types and dictionary terms in the caller's open environment.
+
+Use `(other.sum (Calls.proposer o.source)).step` as the reader step
+to include [qualified references and grouped applications](lem-classes.md#source-trees-for-constrained-applications).
+`withCalls o.source meaning` interprets the selected evidence using
+the inventory at the original installation. Given standard data and lists,
+`mixed_laws` needs a realization proof only for the other forms. The
+reader can decline a call if it cannot recover its operand grouping.
+
+For a certified foreign wrapper, `Catalogue.holds_iff` gives the
+exact condition in an admitted model. The unnamed **input slot** for
+that operation must have its mathematical meaning at every assignment.
+Other operations may vary. `Catalogue.basis_law` derives this condition
+from the full library table, and `library_basis` verifies that table in
+Standard's designated input. The [addition regression][source-tests]
+checks the lookup in execution and proves the wrapper syntax directly
+in the kernel. Changing only its input slot to subtraction yields an
+admitted model satisfying every compiled equation while violating the
+specified meaning of `Num.natAdd`.
+
+The generic `Installed.interpret` evaluates a supplied adapter term.
+Using it leaves that adapter's source meaning unproved. Choose
+independent operations and prove the local laws to discharge this gap.
+The [complete example][source-tests] covers three keys on HOL, HOL4 and
+Isabelle/HOL. It interprets a wildcard by ignoring its argument and a
+qualified reference by passing the lexical dictionary. Every eligible
+input expands uniquely in this example. A model with the same inputs
+and preceding scope that branches on the wildcard is rejected.
+
+Coverage here concerns **definition keys**. Successful linking alone
+does not supply a source certificate for every adapter or a law for every
+form. In particular, opaque installations still use `Cut.primitive_iff`.
+The theorems do not certify native printer output or a prover run.
+
 ## Reproduce the checks
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests'
+make check CHECK_TARGETS='+Silmaril.Logic.Lem.Standard +Silmaril.Logic.Lem.Standard.Tests +Silmaril.Logic.Lem.Standard.Abstract.Tests +Silmaril.Logic.Lem.Standard.TheSpec.Tests +Silmaril.Logic.Lem.Standard.GenericCompare.Tests +Silmaril.Logic.Lem.Standard.Examples.Thms +Silmaril.Logic.Lem.Standard.Denotation.Tests +Silmaril.Logic.Lem.Standard.Denotation.RecursiveTests +Silmaril.Logic.Lem.Standard.Denotation.Source.Tests'
 ```
 
 The [mixed regressions][tests] exercise both targets, fresh and incremental
@@ -821,3 +913,7 @@ operation cannot use this replay method.
 [the-spec]: ../../../Silmaril/Logic/Lem/Standard/TheSpec/Thms.lean
 [the-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L41
 [the-test]: ../../../Silmaril/Logic/Lem/Standard/TheSpec/Tests.lean
+[source-laws]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Thms.lean
+[source-clauses]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Defs.lean
+[source-read]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Read.lean
+[source-tests]: ../../../Silmaril/Logic/Lem/Standard/Denotation/Source/Tests.lean

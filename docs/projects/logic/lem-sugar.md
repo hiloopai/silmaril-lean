@@ -680,6 +680,91 @@ results with the independent quantifier and image rules on a characteristic
 set whenever that interpretation is available. They allow duplicate input
 values, failed patterns, arbitrary guards and dependent inner domains.
 
+### Reading the original expression
+
+Import [`Sugar.Source.Meaning.Standard`](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Standard.lean)
+to read a saved definition with the [term-guided reader](lem-expression-reader.md).
+For a linked development `d`, a public `path`, a declaration signature
+`sig` and a depth limit `fuel`, the following combines sugar with ordered
+pattern cases and vectors. Open `Reconstruction.Expression` and import
+`Silmaril.Logic.Lem.Reconstruction.Expression.Read.Mixed.Thms`.
+
+```lean
+let b := d.development
+let more := Read.Mixed.standard d
+let prop := fun ns =>
+  (Sugar.Source.Meaning.standard d.prepared (.refl _) b.world
+    b.files.extension.rules_eq b.files.extension.types_eq ns sig.params).sum
+    (Read.Mixed.proposer more sig.params ns fuel)
+Read.definition? b path sig _ _ (fun ns => (prop ns).step) fuel
+```
+
+The certificate retains the original located RHS, declaration scope,
+canonical key and exact saved term. For one expression,
+[`propose w cfg`](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Read.lean)
+splits the expansion into typed child occurrences, then checks the
+entire re-emission with `Read.same?`. The common reader checks each
+child, even in an unselected branch. Ordinary list rules take precedence.
+Calling the proposer directly gives one aggregate node with all the
+written elements in order.
+
+The [form indices](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Defs.lean)
+retain the patterns, source wrappers and written binder list.
+`setBinders` supplies implicit names from the element in the original
+scope. A restriction or action sees the preceding scope. Only the tail
+sees the pattern's new slots. Queries require distinct introduced names.
+A later do line may shadow an earlier name.
+
+The [direct interpretation](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Value.lean)
+takes open child functions. It can apply them in different environments.
+Lists preserve order and multiplicity. Sets use membership and existential
+images. Comprehensions discard nonmatches. Universal and existential
+quantifiers range over matching assignments only. A do block applies the
+resolved bind, with its actual type argument order, to the action and
+continuation. A refutable do pattern requires an explicitly selected
+polymorphic completion at the whole result type. A selected miss is
+distinct from a monadic short circuit. No bind or return laws are assumed.
+
+The [composition theorems](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Thms.lean)
+separate three obligations.
+
+* `form_iff` identifies the original `Source.From` rule when its child
+  judgment selects exactly the indicated holes. `licensed` requires the
+  installed policy to include the sugar rules and the configuration to
+  come from the indicated kit and namespace.
+* `realizes` proves equality of open functions under the operation laws
+  carried by the configuration and tag. These include standard data and
+  lists, the set codec where used, exact equality or quantification at
+  the requested types, and the resolver's test and selector laws.
+  `realizesAt` reindexes along an equality of carrier tables.
+  `Licensed.sum` and `Realizes.sum` permit arbitrary mixed children.
+* `observed` recovers one tag and the exact emission from an actual
+  `Adapter.Step`. `installed` gives the same direct reading at every
+  assignment after a symbol map when the reduct agrees with the original
+  runtime and each child is the mapped premise. A checked world extension
+  supplies that model equality.
+
+Recovery from a step is existential. The executable proposer recognizes
+the checker's specific macros and requires successful symbol comparisons.
+It may decline other certified operations, opaque symbols or undetermined
+monad parameters. It checks Core types and lexical slots. Source tuple
+grouping checks remain with the enclosing file checker. Full predicates
+come from the selected link or an explicit inclusion. Their values are
+never run by the reader.
+
+The [kernel example](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Example.lean)
+reads a polymorphic universal quantifier with a tuple match through an
+imported alias while the predicate model is abstract. For any pointed
+carrier it proves the predicate specification of the export and both
+induced target readings. The [regressions](../../../Silmaril/Logic/Lem/Sugar/Source/Meaning/Tests.lean)
+exercise both selections, all forms, mixed pattern and vector children,
+shadowing, changed projections and optional do completion.
+
+```sh
+m=Silmaril.Logic.Lem.Sugar.Source.Meaning
+make check CHECK_TARGETS="+$m.Tests +$m.Example"
+```
+
 ## Single-expression API
 
 * `Sugar.Source.handles` identifies the supported forms. `Source.synth`

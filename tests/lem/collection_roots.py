@@ -84,6 +84,28 @@ def comprehension(work, src):
     return dest
 
 
+def iteration(work, src):
+    """Original set loops, image, dictionaries and eleven closed assertions."""
+    dest = work / "iteration"
+    dest.mkdir()
+    for name, imports, ranges in [
+        ("bool", "", [(15, 19), (21, 21), (23, 23), (35, 39), (41, 41), (43, 43), (105, 110), (112, 113)]),
+        ("basic_classes", "Bool", [(22, 25), (55, 55), (57, 57), (59, 59), (62, 65), (70, 73),
+                                   (77, 78), (86, 86), (166, 166), (173, 174), (263, 269)]),
+        ("num", "Basic_classes Bool", [(33, 35), (43, 45), (52, 54), (62, 64), (81, 83), (123, 125),
+            (137, 140), (233, 241), (292, 300), (331, 339), (355, 363), (418, 426), (479, 487),
+            (587, 595), (647, 655)]),
+        ("set", "Basic_classes Bool Num", [(51, 52), (56, 59), (113, 113), (119, 120), (316, 316),
+            (318, 319), (393, 393), (397, 398), (412, 412), (513, 514), (521, 522), (668, 687)]),
+        ("set_extra", "Basic_classes Num Set", [(146, 152), (156, 158)]),
+    ]:
+        file = dest / f"{name}.lem"
+        write_slice(src, f"library/{name}.lem", file, ranges)
+        if imports:
+            file.write_bytes(f"open import {imports}".encode() + file.read_bytes())
+    return dest
+
+
 def kernel(work, src, run):
     """Reparse selected declarations with both Boolean printer directives."""
     spans = {
@@ -122,7 +144,7 @@ set_option maxRecDepth 60000
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", nargs="?", help="local upstream Git repository")
-    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "enumeration", "comprehension", "kernel"), nargs="+",
+    parser.add_argument("--check", choices=(*ROOTS, "Set_extra_arb", "Set_extra_isa", "patterns", "enumeration", "comprehension", "iteration", "kernel"), nargs="+",
                         default=["Relation", "Set_extra_isa", "Set_extra_arb", "Map_extra",
                                  "Map", "Set", "Set_helpers", "patterns", "enumeration"])
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent root links")
@@ -142,7 +164,7 @@ def main():
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Maps.Lowering.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Cases.Thms",
             "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Laws.Thms",
-            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Comprehension.Closed.Thms",
+            "+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Finite.Iteration.Closed.Thms",
             "+Silmaril.Logic.Lem.Library.Numbers.Fields.Defs")
         if "kernel" in args.check:
             run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Batch")
@@ -157,7 +179,8 @@ def main():
 
         tasks = []
         for name in dict.fromkeys(args.check):
-            slices = {"patterns": patterns, "enumeration": enumeration, "comprehension": comprehension}
+            slices = {"patterns": patterns, "enumeration": enumeration, "comprehension": comprehension,
+                      "iteration": iteration}
             directory = slices[name](work, src) if name in slices else src / "library"
             targets = {"Set_extra_arb": ["hol"], "Set_extra_isa": ["isabelle"]}
             for target in targets.get(name, ["hol", "isabelle"]):

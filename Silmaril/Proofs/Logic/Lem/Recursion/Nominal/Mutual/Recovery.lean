@@ -19,8 +19,10 @@ private theorem qualified (s : Scope) (src : Source.Binding) :
   unfold Spine.Ordered.Qualified.publication
   split <;> rfl
 
-theorem standard {t} (p : Lem.Standard.Prepared t) : Owns p.groups p.rules := by
-  intro w s loc ts bs u v ne
+theorem standard_excludes {t} (p : Lem.Standard.Prepared t) (w s loc ts bs) (u : Publication)
+    (v) (ne : u.schemeKeys ≠ []) :
+    let d := ⟨loc, .value (.recursive ts bs)⟩
+    ¬p.rules.declaration w s d u v ∧ ∀ cs, ¬p.rules.declarationStep w s d u v cs := by
   obtain ⟨direct, step⟩ := p.governsRecursion ts bs
   constructor
   · intro e
@@ -30,7 +32,6 @@ theorem standard {t} (p : Lem.Standard.Prepared t) : Owns p.groups p.rules := by
     · cases bad
     · cases bad
   · intro cs e
-    exfalso
     apply ne
     rcases step _ _ _ _ _ _ e with h | h | h | h | h | h | h
     · obtain ⟨_, _, _, _, _, hp, _⟩ := h
@@ -50,6 +51,11 @@ theorem standard {t} (p : Lem.Standard.Prepared t) : Owns p.groups p.rules := by
       exact congrArg Publication.schemeKeys hp
     · obtain ⟨_, _, _, _, _, hp, _⟩ := h
       exact (congrArg Publication.schemeKeys hp).trans (qualified ..)
+
+theorem standard {t} (p : Lem.Standard.Prepared t) : Owns p.groups p.rules := by
+  intro w s loc ts bs u v ne
+  obtain ⟨dir, st⟩ := standard_excludes p w s loc ts bs u v ne
+  exact ⟨dir, fun cs h => (st cs h).elim⟩
 
 theorem linked {D fs k} {b : DevelopmentWith r D fs} (l : Site b k) (ok : Owns P r) : Nonempty (Linked l P) := by
   obtain ⟨w, job, ext, _⟩ := b.installed l.job

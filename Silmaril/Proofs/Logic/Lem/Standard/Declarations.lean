@@ -370,17 +370,26 @@ private theorem installed {ss} (b : Linked t ss) (h : Installed b.development.wo
   · exact ⟨none, direct b.prepared dec, by simp⟩
   · exact ⟨some cs, step b.prepared dec, fun _ eq => Option.some.inj eq ▸ checked⟩
 
-public theorem number {ss} (d : Linked t ss) {s l x ty e}
-    (job : Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ d.development.files.jobs)
-    (found : d.prepared.numbers.lookup (s.key x.val) = some e) :
-    Library.Numbers.Specifies d.prepared.numbers s e (.spec x none ty) ∧
-      e.Realized d.development.world.frame := by
-  obtain ⟨different, here⟩ := numberKey d.prepared found
+public theorem numberIn (a : Prepared t) {r fs s l x ty e}
+    (b : Elaboration.DevelopmentWith r a.types fs)
+    (job : Elaboration.Job.install s ⟨l, .spec x none ty⟩ e.publication ∈ b.files.jobs)
+    (found : a.numbers.lookup (s.key x.val) = some e)
+    (only : ∀ w v,
+      (r.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, r.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs) →
+      (a.rules.declaration w s ⟨l, .spec x none ty⟩ e.publication v ∨
+        ∃ cs, a.rules.declarationStep w s ⟨l, .spec x none ty⟩ e.publication v cs)) :
+    Library.Numbers.Specifies a.numbers s e (.spec x none ty) ∧ e.Realized b.world.frame := by
+  obtain ⟨different, here⟩ := numberKey a found
   have matchKey := List.find?_some found
   have eq : e.key = s.key x.val := eq_of_beq matchKey
   have name := congrArg (fun k : Key => k.getLastD "") eq
   simp [Scope.key, Library.Numbers.Op.key] at name
-  obtain ⟨w, v, _, tail, _, rule, _⟩ := installed d (d.development.installed job)
+  obtain ⟨w, i, tail, _⟩ := b.installed job
+  have hr : w.rules = some r := (i.extension.comp tail).rules_eq.symm.trans b.files.extension.rules_eq
+  obtain ⟨_, reg, law⟩ := i.justified
+  cases Option.some.inj (reg.symm.trans hr)
+  obtain ⟨_, rule⟩ := dispatch a (only _ _ (law.imp_right fun ⟨cs, step, _⟩ => ⟨cs, step⟩))
   have diff : ∀ z ∈ e.publication.values, s.key z ≠ Recursion.Spine.Cons.key := by
     simp only [Library.Numbers.Op.publication, List.forall_mem_singleton, name]
     exact fun bad => different (bad ▸ List.mem_cons_self ..)
@@ -392,7 +401,8 @@ public theorem number {ss} (d : Linked t ss) {s l x ty e}
       obtain ⟨u, _, eq⟩ := List.mem_map.mp mem
       exact different (eq ▸ symbolKey u)
     exact ((Library.Numbers.scalar_excludes ex _ _).1 scalar).elim
-  · generalize hp : e.publication = pub at arith
+  · generalize i.world = v at arith tail
+    generalize hp : e.publication = pub at arith
     cases arith with
     | symbol spec _ real =>
       have src := spec

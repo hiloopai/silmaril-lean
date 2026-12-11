@@ -30,6 +30,10 @@ theorem Symbol.runtime_eq {w : World} {o : Op} (u : Symbol w o) {f : o.Value w.t
     w.runtime o.profile.lower u.sym δ = lift o f δ :=
   Proofs.law u ok δ
 
+theorem Binary.realized (resolved : Imports p b) (o : Binary) (job : b.files.jobs.any (installs o.op)) :
+    Realized o.op (o.value p.carriers) b.world.frame :=
+  Proofs.binary resolved o job
+
 theorem reflexive_valid (resolved : Imports p b) (z : Symbol b.world .subset)
     (hit : b.files.jobs.any (installs .subset)) :
     (reflexive z).holds (Development.runtime b.world) :=

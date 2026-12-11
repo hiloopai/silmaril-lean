@@ -575,10 +575,12 @@ combinations of arguments or equivalence with the pinned checker.
   omitted by the pin's witness layout. The nominal checker uses full
   quantification for those facts. With checked binder proposals and
   nominal recursion the full replay links all 310 original clauses on
-  both selections and compares all 264 lowered value schemes. This
-  runtime result leaves inference, executable search and type safety
-  open. The pinned OCaml compiler rejects repeated shift bindings and
-  an unbound mapped predicate.
+  both selections and compares all 264 lowered value schemes plus the
+  source grouping of all 38 checkers. The [substitution client](lem-indreln.md#using-a-checker-in-another-file)
+  runs three witnesses with no omitted children and tests a wrong tag.
+  Pinned Lem rejects a constructor reference in the client. Pinned OCaml
+  compilation fails on repeated shift bindings and an unbound mapped
+  predicate. Inference, general executable search and type safety remain open.
 * **A class of implementations.** A [Core sentence][sentence] closes over
   term and type assignments. A [development](lem-development.md) restricts
   interpretations by a contract. [`pinned_range`][models] identifies which
