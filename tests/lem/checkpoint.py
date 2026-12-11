@@ -22,6 +22,14 @@ from coverage import (
 )
 
 POLICIES = {"standard": "standard", "mathematical": "logical"}
+EXECUTABLE = {"assert_extra", "bool", "debug"}
+REQUIRED = {
+    "standard": EXECUTABLE,
+    "mathematical": EXECUTABLE | {
+        "basic_classes", "either", "function", "function_extra", "list", "maybe", "maybe_extra",
+        "num", "num_extra", "set_helpers", "show", "sorting", "string", "tuple",
+    },
+}
 
 
 def selection(src, work, jobs):
@@ -160,14 +168,19 @@ def check_manual_import(row, target):
 
 
 def check_library(row, target):
+    """Preserve the measured full links and allow further gains on either profile."""
     path = row["path"]
+    if row["group"] != "library":
+        return
+    for mode, names in REQUIRED.items():
+        outcome = row[target][mode]
+        if Path(path).stem in names and (outcome["phase"] != "ok" or outcome["rootJobs"] == 0):
+            raise SystemExit(f"lost {mode} link of {path} on {target}: {status(outcome)}")
     result = row[target]["mathematical"]
     if path in OPEN_LEMMAS:
         check_structural(path, result, target)
     if path not in ("library/num.lem", "library/set_helpers.lem", "library/function_extra.lem"):
         return
-    if result["phase"] != "ok":
-        raise SystemExit(f"failed mathematical {path} link on {target}: {result}")
     sites = [s for s in result["installations"] if s["file"] == path]
     publications = [(s["line"], key) for s in sites if not s["foreign"] for key in s["values"]]
     if path == "library/num.lem":

@@ -248,76 +248,74 @@ substitute dependencies.
   target, policy, location and message. A failure in an import can
   conceal later blockers.
 
-At `76f054c8461d31fc1e054b954ca90a5169cc6dad` on
-`885bc69f84a9cb42f650f1fd43b6f5b921363e28`, all 92 roots had
-matching syntax trees. The pairs show HOL4 / Isabelle.
+### Results on complete files
+
+The [clean replay](https://github.com/hiloopai/silmaril-lean/commit/2f0cfec1ef23a14f938a454f7bdfb659be76235a)
+used the [checker on main](https://github.com/hiloopai/silmaril-lean/commit/3cc1b6bd77e9c638a30058df6c8feb6f051c5b10).
+All 92 roots had matching syntax trees. Of 7,058 top-level declarations,
+5,550 / 5,496 were active. The pairs show HOL4 / Isabelle.
 
 | Roots | Files | AST declarations | Reference checks | Default links | Mathematical links | With root jobs (mathematical) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Library | 30 | 5666 | 29 / 29 | 3 / 3 | 10 / 10 | 10 / 10 |
+| Library | 30 | 5666 | 29 / 29 | 3 / 3 | 17 / 17 | 17 / 17 |
 | Examples | 12 | 902 | 5 / 12 | 0 / 0 | 0 / 0 | 0 / 0 |
 | Positive tests | 16 | 415 | 16 / 16 | 0 / 0 | 0 / 0 | 0 / 0 |
-| Manual | 26 | 51 | 12 / 12 | 9 / 11 | 9 / 11 | 5 / 5 |
+| Manual | 26 | 51 | 12 / 12 | 10 / 12 | 10 / 12 | 6 / 6 |
 | Combined displays | 8 | 24 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 |
 
-No links were lost against the earlier baseline. The two gains on
-each target are [Num](lem-numbers.md#powers) and
-[Set_helpers](lem-collections.md#characteristic-functions-and-partial-operations).
-Num contributes 857 / 861 jobs, including 367 closed assertions and
-all three recursive power definitions. Set_helpers contributes four
-jobs, including the fold specification and its selected foreign
-printer. Rechecking both with the earlier logical profile at the
-same revision succeeded for Num and failed for the missing
-interpretation of `fold`. A finite set and commuting actions suffice
-for independence of traversal order. Neither link validates the printers.
-
-On each target, 27 mathematical closures first stopped at
-[List.concat_emp_thm](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L372)
-and 25 at [Function_extra.THE_spec](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/function_extra.lem#L41).
-These account for all 20 library failures, 11 examples and 12 positive
-tests. The remaining example and four tests fail during preparation.
-The executable profile needs full predicate equality in 59 closures.
+No links were lost against the [baseline](#measured-baseline).
+The mathematical profile gained Either, Function_extra, List, Num,
+Num_extra, Set_helpers, Show, Sorting and String on both targets.
+The replay now requires root jobs for each of the 17 mathematical
+and three executable library successes. It allows new links.
 Both profiles linked 4 / 6 wholly inactive manual displays, including
-2 / 4 rejected by the reference. They contribute no jobs.
+2 / 4 rejected by the reference.
 
-### Library follow-up
+On both targets, [List_extra.unfoldr](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list_extra.lem#L161-L168)
+blocked 27 mathematical closures, including 10 examples and 12 tests.
+The [Set pattern declaration](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L220)
+blocked 17, including one example, one test and seven combined displays.
+Word and Machine_word had distinct failures. The remaining example
+and three tests failed during preparation. The executable profile
+needed full predicate equality in 60 closures. These locations
+describe this revision. Later changes include
+[Set patterns](https://github.com/hiloopai/silmaril-lean/pull/10949)
+and [countdown recursion](https://github.com/hiloopai/silmaril-lean/pull/11023).
 
-At `1055186828b6ec337549daea44e40d5711b86e9b`, a replay of all
-30 unmodified library roots reached **11 mathematical links** for
-each selection. It compared their original ASTs, import closures and
-compiler decisions with the full checkpoint. The executable count
-remained three. [Function_extra](lem-structural.md) contributed
-17 jobs. The [joint replay](lem-cross-target.md) also checks this
-root on both targets. The checkpoint requires all 12 closed assertions, the
-`THE` specification, its theory and printer sites, and the open
-`THE_spec` lemma with one type parameter and the Eq dictionary.
+### Which obligations were checked?
 
-On the complete Function_extra root, the checkpoint now also requires
-[`Standard.TheSpec.validate?`](lem-standard.md#checking-the-named-specification)
-to return a certificate. The lemma stays in `openClaims` because
-its statement is polymorphic. `theSpecValidated` reports whether
-the validator returned the named obligation with a proof of `.Holds`.
-The proof uses full predicates and the equations for unique description
-and `Just` at one Maybe layout. It assumes no laws about the Eq input.
-This compiled observation leaves the other claims and the backend
-printers unchecked.
-
-At `10551868` all 19 mathematical failures first reached
-[List.splitAt_append](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L654-L661).
-The subsequent [pair binding rule](https://github.com/hiloopai/silmaril-lean/pull/10976)
-addresses inference of the universal binder types through a pair
-pattern. A focused replay at `aeb20c11330e93a9dc4853451a4146da0630c446`
-then reached [List.isPrefixOf](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L743-L751)
-on both targets. These library runs give no new total for examples or tests.
-
-For every successful closure containing List, the checkpoint requires
-136 closed assertions, 37 open lemmas and one closed lemma,
-[`List.list_update_index`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787).
-The fallback uses the inserted element as an index. This fixes the
-element type to `nat` and gives a false equation. The
-[native prover checks](lem-lists.md#native-prover-checks) give a
-counterexample in each kernel. The checkpoint keeps the original
-obligation unevaluated.
+- The [earlier 92-root checkpoint](https://github.com/hiloopai/silmaril-lean/pull/10922)
+  gained [Num](lem-numbers.md#powers) and
+  [Set_helpers](lem-collections.md#characteristic-functions-and-partial-operations).
+  A control with the baseline logical profile at the same revision
+  linked Num and lacked the required interpretation of `fold`.
+  Num contributes 857 / 861 jobs, including 367 closed assertions
+  and all three recursive power definitions. Set_helpers contributes
+  four jobs. Finite enumeration and commuting actions suffice for
+  independence of fold traversal order.
+- String contributes 50 / 49 jobs including 28 closed assertions.
+  The two selections publish all 34 Num and three String primitives
+  at their original specification sites. The [scalar clients](#client-replays)
+  separately compare finite observations with compiled OCaml.
+- Function_extra contributes 17 jobs, including 12 closed assertions,
+  the specification and printer of `THE` and an open `THE_spec`.
+  The [joint replay](lem-cross-target.md) also covers this root.
+  The checkpoint requires one type parameter, the exact Eq input and a
+  certificate from [`Standard.TheSpec.validate?`](lem-standard.md#checking-the-named-specification).
+  The lemma stays in `openClaims` because it is polymorphic.
+  `theSpecValidated` reports that the validator returned the named
+  obligation with a proof of `.Holds`. It uses full predicates and the
+  equations for unique description and `Just` at one Maybe layout.
+  It assumes no dictionary laws. The
+  [HOL4 printer](lem-structural.md#two-meanings-of-the) has an incompatible type.
+- Every successful closure containing List must retain 136 closed
+  assertions, 37 open lemmas and one closed lemma,
+  [`List.list_update_index`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/list.lem#L786-L787).
+  Its fallback uses the inserted element as an index. This fixes
+  the element type to `nat` and gives a false equation. The
+  [native prover checks](lem-lists.md#native-prover-checks) refute
+  that lemma and the open `Sorting.insertBy_1` in both kernels.
+  Neither closedness nor successful elaboration establishes validity.
 
 ### Client theory imports
 
@@ -347,12 +345,9 @@ exact singleton for that target. The publication is metadata only
 and the frame is unchanged. `theoryImports_library` preserves the
 original scoped policy at every listed name.
 
-A second 92-root replay at
-`970f3482bd1ebfbc9e8832e8aa246a587c5a29ad`, before the library
-follow-up, changed just four of the 368 results. Both profiles
-gained display 41 for HOL4 and 7 for Isabelle. Of all 26 displays,
-10 / 12 linked and six per target had jobs. The other links are
-wholly inactive. [Display 43](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18)
+Relative to the baseline, both profiles gained display 41 for HOL4
+and 7 for Isabelle.
+[Display 43](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem#L14-L18)
 still lacks the required `Map` owner under its standalone filename.
 A separate replay under `map.lem` linked the type and retained its
 printer. It is excluded from the counts.
