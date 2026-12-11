@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Elaboration.Shape.Pattern
+public import Silmaril.Logic.Lem.Pattern.Expression.Source
 public import Silmaril.Logic.Lem.Elaboration.Shape.Result
 public import Silmaril.Logic.Lem.Elaboration.Shape.Family
 public import Silmaril.Logic.Lem.Numeric.Adapter.Position
@@ -71,6 +72,29 @@ def project {w ns ps p item} (keys : Pattern.Linker.Keys.Hints w ns ps p (some i
         (project keys xs (s.push x k.val h)).map fun v => ⟨v.val, .cons h k.property v.property⟩
       else none
 
+/-- A local shadows a constructor. A bare constructor with an arrow
+scheme also binds a variable. A nullary constructor binds nothing. -/
+def armBinder (w : World) (ns : Namespace) (ls : List String) (x : Surface.Name) : Bool :=
+  ls.contains x.val || match ns.constructorAt [x.val] with
+    | none => true
+    | some k => (w.lookup k).any fun v => v.1.body matches .arr ..
+
+def armNames (w : World) (ns : Namespace) (ls : List String) (p : Surface.Pattern) :=
+  (Pattern.Expression.namesWith (armBinder w ns ls) p).reverse
+
+/-- One independently projected scope per original arm, all starting
+from the same outer locals and input grouping. -/
+def ArmScopes (w : World) (ns : Namespace) (ps : List String)
+    (outer : DoScope ps.length) (item : Ty ps.length) (rows : List (Surface.Pattern × Surface.Expr))
+    (scopes : Fin rows.length → DoScope ps.length) : Prop :=
+  0 < rows.length ∧ TupleShape.Valid item ∧ ∀ i,
+    let p := (rows.get i).1
+    Projected w ns ps p item (armNames w ns outer.names p) outer (scopes i)
+
+/-- Resolve the local binding in the incoming namespace. -/
+def localRow (ns : Namespace) :=
+  Pattern.Expression.localBindingWith (fun p => (ns.constructorAt (components p)).isSome)
+
 /-- This records grouping at an independently checked carrier.
 Local binders shadow canonical keys. All occurrences of a scheme
 parameter share one valid source key. -/
@@ -113,6 +137,20 @@ inductive Grouping (w : World) (ns : Namespace) (ps : List String) :
       Grouping w ns ps ls Γ δ (.binop l op r) a
   | ite {ls Γ δ c t f a} : Grouping w ns ps ls Γ δ t.val a → Grouping w ns ps ls Γ δ f.val a →
       Grouping w ns ps ls Γ δ (.ite c t f) a
+  | matchRows {ls Γ δ src rows k b} {ss : Fin rows.length → DoScope ps.length} :
+      Grouping w ns ps ls Γ δ src.val k → ArmScopes w ns ps ⟨ls, Γ, δ⟩ k rows ss →
+      (∀ i, Grouping w ns ps (ss i).names (ss i).ctx (ss i).keys (rows.get i).2.val b) →
+      Grouping w ns ps ls Γ δ (.cases (some src) rows) b
+  | functionRows {ls Γ δ rows k b} {ss : Fin rows.length → DoScope ps.length} :
+      ArmScopes w ns ps ⟨ls, Γ, δ⟩ k rows ss →
+      (∀ i, Grouping w ns ps (ss i).names (ss i).ctx (ss i).keys (rows.get i).2.val b) →
+      Grouping w ns ps ls Γ δ (.cases none rows) (.arr k b)
+  | binding {ls Γ δ x e b} :
+      Grouping w ns ps ls Γ δ (.cases (some (localRow ns x).2) [((localRow ns x).1, e)]) b →
+      Grouping w ns ps ls Γ δ (.letIn x e) b
+  | parameter {ls Γ δ p qs e b} :
+      Grouping w ns ps ls Γ δ (.cases none [(p, curry qs e)]) b →
+      Grouping w ns ps ls Γ δ (.lambda (p :: qs) e) b
   | doDone {ls Γ δ m r a} : Grouping w ns ps ls Γ δ r.val a → Grouping w ns ps ls Γ δ (.doBlock m [] r) a
   | doFresh {ls : List String} {Γ : Ctx ps.length ls.length} {δ : Locals Γ} {m p e bs r a} :
       (∀ x ∈ patternNames p, Fresh ns ls x) → Grouping w ns ps ls Γ δ (.doBlock m bs r) a →
@@ -295,6 +333,84 @@ def doValue (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.leng
       return ⟨v, .app hv hk⟩
     | node => child node a
 
+/-- An unsigned function can get its input grouping from a written
+annotation or from destructuring syntax. A bare name cannot choose
+between a flat tuple and a nested pair. Recheck every row at the key. -/
+def armDomain (ns : Namespace) (ps : List String) :
+    Nat → (a : Ty ps.length) → Surface.Pattern → Option (TupleShape.Key a)
+  | 0, _, _ => none
+  | fuel+1, a, p =>
+    recover a <|> match p.val with
+    | .typed _ t => (annotation ns ps fuel t a).map Subtype.val
+    | .paren q | .alias q _ => armDomain ns ps fuel a q
+    | .tuple qs => do
+      let ts ← split qs.length a
+      let ks ← (ts.zip qs).mapM fun (t, q) => (armDomain ns ps fuel t q).map Subtype.val
+      keyAt a (TupleShape.tuple ks)
+    | .list qs => do
+      let .list b := a | none
+      let k ← qs.findSome? (armDomain ns ps fuel b)
+      keyAt a (.list k.val)
+    | .cons h t =>
+      (do
+        let .list b := a | none
+        let k ← armDomain ns ps fuel b h
+        keyAt a (.list k.val)) <|> armDomain ns ps fuel a t
+    | _ => none
+
+/-- Propose the carrier of a nested scrutinee or initializer. A
+binder-free arm can offer its result type in the current scope. The
+grouping reader must still justify the entire expression at that type. -/
+def armCarrier (w : World) (ns : Namespace) (ps : List String) :
+    Nat → (ls : List String) → Ctx ps.length ls.length → Surface.Expr → Option (Ty ps.length)
+  | 0, _, _, _ => none
+  | fuel+1, ls, ctx, e =>
+    headType w ns ps ls ctx (fuel+1) e.val <|> parameterHint w ns (fuel+1) ls ctx e <|>
+    match e.val with
+    | .paren x | .block x => armCarrier w ns ps fuel ls ctx x
+    | .cases (some _) rows => rows.findSome? fun (p, rhs) => do
+      guard (armNames w ns ls p).isEmpty
+      armCarrier w ns ps fuel ls ctx rhs
+    | .lambda (p :: qs) rhs => do
+      let (x, some ty) ← simple p | none
+      let a ← (lowerTypeIn ns ps fuel ty).toOption
+      let b ← armCarrier w ns ps fuel (x.val :: ls) (ctx.push a.val) (curry qs rhs)
+      return .arr a.val b
+    | _ => none
+
+/-- Independent grouping at each body, including unreachable ones. -/
+def ArmResults (w : World) (ns : Namespace) (ps : List String)
+    (rows : List (Surface.Pattern × Surface.Expr)) (ss : Fin rows.length → DoScope ps.length)
+    (k : Ty ps.length) : Prop :=
+  ∀ i, Grouping w ns ps (ss i).names (ss i).ctx (ss i).keys (rows.get i).2.val k
+
+/-- Use a hint, or let any body propose the shared result. Check every
+body against it, even the proposing one. A later row can type an empty list. -/
+def readArms (w : World) (ns : Namespace) (ps : List String) (s : DoScope ps.length)
+    (fuel : Nat) {a : Ty ps.length} (k : TupleShape.Key a)
+    (rows : List (Surface.Pattern × Surface.Expr)) (b : Ty ps.length) (hint : Option (TupleShape.Key b))
+    (readBody : (v : DoScope ps.length) → (e : Surface.ExprNode) → Option (TupleShape.Key b) →
+      Option {x : TupleShape.Key b // Of w ns ps v.names v.ctx v.keys e x}) :
+    Option {x : TupleShape.Key b // ∃ ss, ArmScopes w ns ps s k.val rows ss ∧
+      ArmResults w ns ps rows ss x.val} :=
+  if ne : 0 < rows.length then do
+    let arms ← (gather (α := fun i : Fin rows.length =>
+        {v // Projected w ns ps (rows.get i).1 k.val (armNames w ns s.names (rows.get i).1) s v}) fun i => do
+      let p := (rows.get i).1
+      let keys ← Pattern.Linker.Keys.readWith true w ns ps (armBinder w ns s.names) fuel p (some k.val)
+      let some v := project keys (armNames w ns s.names p) s | reject p.span "unknown arm scope"
+      return v).toOption
+    let ss := fun i => (arms i).val
+    let body := fun i => readBody (ss i) (rows.get i).2.val
+    let key ← hint <|> (List.finRange rows.length).findSome? fun i => (body i none).map Subtype.val
+    let results ← (gather (α := fun i : Fin rows.length =>
+        PLift (Of w ns ps (ss i).names (ss i).ctx (ss i).keys (rows.get i).2.val key)) fun i => do
+      let some x := body i (some key) | reject (rows.get i).2.span "unknown match result grouping"
+      if eq : x.val = key then return ⟨eq ▸ x.property⟩
+      else reject (rows.get i).2.span "conflicting match result grouping").toOption
+    return ⟨key, ss, ⟨ne, k.property.1, fun i => (arms i).property⟩, fun i => (results i).down⟩
+  else none
+
 def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
     (δ : Locals Γ) : Nat → (e : Surface.ExprNode) → (a : Ty ps.length) → Option (TupleShape.Key a) →
     Option {x : TupleShape.Key a // Of w ns ps ls Γ δ e x}
@@ -381,6 +497,30 @@ def readExpected (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps
       let ⟨x, h⟩ ← go t.val a
       let ⟨y, g⟩ ← go f.val a
       if eq : y = x then return ⟨x, .ite h (eq ▸ g)⟩ else none
+    | .cases (some src) rows => do
+      let b ← armCarrier w ns ps fuel ls Γ src
+      let item ← go src.val b
+      let result ← readArms w ns ps ⟨ls, Γ, δ⟩ fuel item.val rows a hint
+        fun s e => readExpected w ns ps s.names s.ctx s.keys fuel e a
+      return ⟨result.val, by
+        obtain ⟨ss, hs, hr⟩ := result.property
+        exact Grouping.matchRows item.property hs hr⟩
+    | .cases none rows => do
+      let .arr b r := a | none
+      let given := hint.bind fun x =>
+        match x.val with | .arr u v => some (u, v) | _ => none
+      let item ← given.bind (fun x => keyAt b x.1) <|> recover b <|>
+        rows.findSome? fun row => armDomain ns ps fuel b row.1
+      let result ← readArms w ns ps ⟨ls, Γ, δ⟩ fuel item rows r (given.bind fun x => keyAt r x.2)
+        fun s e => readExpected w ns ps s.names s.ctx s.keys fuel e r
+      pack a (.arr item.val result.val.val) (by
+        obtain ⟨ss, hs, hr⟩ := result.property
+        exact Grouping.functionRows hs hr)
+    | .letIn b rhs =>
+      let row := localRow ns b
+      (recur (.cases (some row.2) [(row.1, rhs)]) a hint).map fun k => ⟨k.val, .binding k.property⟩
+    | .lambda (p :: qs) rhs =>
+      (recur (.cases none [(p, curry qs rhs)]) a hint).map fun k => ⟨k.val, .parameter k.property⟩
     | .doBlock _ [] result =>
       -- The ordinary reader can specialize a polymorphic value or an
       -- empty list. Either route must supply evidence for the last node.

@@ -654,7 +654,7 @@ checker retries only when it can recover a key at the proposed type.
 In particular, a list literal with several elements must have a common
 group even when the row supplies an annotation.
 
-[`Linker.Keys.Projects`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Defs.lean)
+[`Linker.Keys.Projects`](../../../Silmaril/Logic/Lem/Elaboration/Shape/Pattern.lean)
 describes binder positions through aliases, annotations, tuples, cons
 and list patterns. [`Hints.origin` and `suffix`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Thms.lean)
 show that a key for a new slot has a path in this row and lowers to
@@ -662,7 +662,7 @@ that slot's carrier. Old slots follow the common linker's forwarding
 rule. A shadowed spelling cannot supply a missing key. A pattern
 annotation alone cannot establish the grouping of an unknown scrutinee.
 When grouping inside a nominal argument is ambiguous,
-[`Keys.domains`](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Constructor.lean)
+[`Keys.domains`](../../../Silmaril/Logic/Lem/Elaboration/Shape/Pattern.lean)
 specializes the constructor's original scheme at the grouped result.
 `Projects.argument_iff` traces each field through the same canonical
 constructor and installed scheme in the preceding world. This applies
@@ -678,6 +678,54 @@ grouping evidence for the preceding RHS and a projection from its key.
 An unsigned binder receives no new scheme key. These checks supplement
 the first-match and simultaneous-value rules. They do not establish
 grouping for arbitrary inferred expressions.
+
+### Results of pattern expressions
+
+The pinned checker equates the types of **every** arm of
+[`function`][functionRows] and [`match`][matchRows]. The standard linker
+uses one source key for an ambiguous result. For example, both rows
+below produce a flat triple, even though the Core carrier is a pair
+whose second component is another pair.
+
+```lem
+val turn : bool -> (bool * bool * bool) -> bool * bool * bool
+let turn b t = match b with
+  | true -> t
+  | false -> let (x,y,z) = t in (z,y,x)
+end
+```
+
+The [kernel regression](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
+proves the result for every Boolean flag and triple. It also
+proves rejection of an unsigned match with an unreachable row that
+returns a nested pair after a row returning a flat triple.
+
+[`Shape.readArms`](../../../Silmaril/Logic/Lem/Elaboration/Shape/Expression.lean)
+starts each arm in the same outer scope. It reads projected keys
+from the input, including constructor fields that shadow older names.
+A nullary constructor introduces no binder. If there is no expected
+result key, any row can propose one. This lets a later row determine
+the element grouping of an earlier empty list. Every original body
+must check at the chosen key. A local let checks its initializer
+outside the new scope. A lambda introduces one parameter at a time.
+
+The [result laws](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Thms.lean)
+invert the grouping judgment for ambiguous keys. `signed_cases`
+applies even if another hook implements the match. `signed_hook`
+covers delegated lets and lambdas for which the common checker
+requires independent grouping. `unsigned_hook` applies to the Pattern
+hook on a match, pattern function or local let with an ambiguous
+result. `local_result` recovers a known enclosing key from a row
+without binders. `shadow_result` requires a projection in this row
+when its result name shadows a local, visible value or module.
+These laws supplement the typing, coverage and first-match proofs.
+
+The reader can use an input annotation, tuple or list destructuring,
+or a binder-free arm of a nested scrutinee to guide its search.
+It can still reject well-typed programs if it cannot independently
+recover the input or a common result key. A `val` signature preserves
+grouping for later imports. Checking an unsigned match does not by
+itself publish its inferred key.
 
 ## What is proved
 
@@ -817,8 +865,14 @@ declarations and runs all six assertions without modifying their text.
 The [grouping replay](../../../tests/lem/PatternKeys.lean) links two signed
 values before checking the client with `Standard.linkAfter`. It compares
 ten observations and fourteen type errors. The OCaml input concatenates
-the value and client declarations in that order.
+the value and client declarations in that order. The `--results`
+replay keeps the two files separate on both systems. It compares
+23 observations and 20 type errors with distinct pair and triple
+instances, signed and unsigned definitions, nullary constructors,
+shadowing, nested initializers and ordered rows.
 
+[functionRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1255-L1269
+[matchRows]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1317-L1341
 [chars]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/lexer.mll#L169-L170
 [curry]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/tuple.lem#L48-L56
 [digits]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num_extra.lem#L27-L60

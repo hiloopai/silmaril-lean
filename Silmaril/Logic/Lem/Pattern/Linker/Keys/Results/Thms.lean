@@ -1,0 +1,90 @@
+module
+
+public import Silmaril.Logic.Lem.Pattern.Linker.Defs
+public import Silmaril.Logic.Lem.Elaboration.Shape.Thms
+import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Keys.Results
+
+/-! # Grouping of original pattern results -/
+
+public section
+namespace Silmaril.Logic.Lem.Pattern.Linker.Keys
+open Core Elaboration
+variable {w : World} {ns : Namespace} {ps ls : List String} {Γ : Ctx ps.length ls.length}
+  {δ : Shape.Locals Γ} {rows : Expression.Rows} {src : Surface.Expr} {k : Ty ps.length}
+
+/-- All rows produce one source type. Each sees only its own projections
+and the outer locals. This applies even to a shadowed or unreachable arm. -/
+theorem match_iff (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.cases (some src) rows) k ↔ ∃ a ss,
+      Shape.Grouping w ns ps ls Γ δ src.val a ∧ Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧
+      Shape.ArmResults w ns ps rows ss k :=
+  Proofs.match_iff amb
+
+/-- A pattern function shares both the domain and the result across its clauses. -/
+theorem function_iff {a b : Ty ps.length} (amb : ¬ TupleShape.clear (.arr a b)) :
+    Shape.Grouping w ns ps ls Γ δ (.cases none rows) (.arr a b) ↔ ∃ ss,
+      Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ a rows ss ∧ Shape.ArmResults w ns ps rows ss b :=
+  Proofs.function_iff amb
+
+/-- The initializer precedes the pattern. Only the continuation sees its bindings. -/
+theorem let_iff {x e} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.letIn x e) k ↔
+      Shape.Grouping w ns ps ls Γ δ (.cases (some (Shape.localRow ns x).2) [((Shape.localRow ns x).1, e)]) k :=
+  Proofs.let_iff amb
+
+/-- A lambda introduces one original parameter at a time. -/
+theorem parameter_iff {p qs e} (amb : ¬ TupleShape.clear k) :
+    Shape.Grouping w ns ps ls Γ δ (.lambda (p :: qs) e) k ↔
+      Shape.Grouping w ns ps ls Γ δ (.cases none [(p, curry qs e)]) k :=
+  Proofs.parameter_iff amb
+
+/-- A binder-free row returning an enclosing local forces that local's
+original key, regardless of source order or reachability. -/
+theorem local_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ item rows ss)
+    (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
+    (i : Fin rows.length) {path : Surface.Path} {j : Fin ls.length} {x : TupleShape.Key (Γ j)}
+    (blank : Shape.armNames w ns ls (rows.get i).1 = []) (body : (rows.get i).2.val = .ident path)
+    (idx : ls.finIdxOf? path.root.val = some j) (known : δ j = some x) : k = x.val :=
+  Proofs.local_result hs hr amb i blank body idx known
+
+/-- In any row, a result shadowing a local, imported value or module
+comes from that row's pattern. A qualified spelling cannot borrow an
+older key. This holds regardless of the other binders in the row. -/
+theorem shadow_result {item ss} (hs : Shape.ArmScopes w ns ps ⟨ls, Γ, δ⟩ item rows ss)
+    (hr : Shape.ArmResults w ns ps rows ss k) (amb : ¬ TupleShape.clear k)
+    (i : Fin rows.length) {path : Surface.Path} (body : (rows.get i).2.val = .ident path)
+    (mem : path.root.val ∈ Shape.armNames w ns ls (rows.get i).1)
+    (old : ¬ Shape.Fresh ns ls path.root.val) :
+    path.rest = [] ∧ Projects w ns ps (rows.get i).1 (some item) path.root.val k :=
+  Proofs.shadow_result hs hr amb i body mem old
+
+/-- Delegated local lets require independent grouping at ambiguous
+carriers. So do delegated lambdas with an ambiguous final result. -/
+theorem signed_hook {hook : GroupExpressionHook w} {fuel e hint}
+    {u : Synth w ns ps ls Γ e.val}
+    (ok : synthGroup w hook ns ps (fuel+1) ls Γ δ e hint (some k) = .ok u)
+    (used : (hook ns ps (synthGroup w hook ns ps fuel) ls Γ δ e hint (some k)).isSome)
+    (required : passesGrouping false e.val k = false) (amb : ¬ TupleShape.clear u.1) :
+    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ e.val key :=
+  Proofs.signed_hook ok used required amb
+
+/-- No expression hook can bypass the signed grouping check for a
+match or a function with an ambiguous carrier. -/
+theorem signed_cases {hook : GroupExpressionHook w} {fuel span input hint}
+    {u : Synth w ns ps ls Γ (.cases input rows)}
+    (ok : synthGroup w hook ns ps fuel ls Γ δ ⟨span, .cases input rows⟩ hint (some k) = .ok u)
+    (amb : ¬ TupleShape.clear u.1) :
+    ∃ key : TupleShape.Key u.1, key.val = k ∧ Shape.Of w ns ps ls Γ δ (.cases input rows) key :=
+  Proofs.signed_cases ok amb
+
+/-- Successful Pattern checking without a signature still yields a
+common source key whenever the result carrier is ambiguous. -/
+theorem unsigned_hook {P : Profile} {t : Surface.Target} {D : TypeModel} {r : Rules}
+    (i : Component (rulesWith P t D) r D) (hr : w.rules = some r) (hd : w.types = D)
+    (ev : P.Evidence w.frame) (go : RecurKeys w ns ps) (e : Surface.Expr) (hint : Option (Ty ps.length))
+    {u : Synth w ns ps ls Γ e.val}
+    (ok : expressionHookKeys i hr hd ev ns ps go ls Γ δ e hint none = some (.ok u)) :
+    HasGrouping δ u :=
+  Proofs.unsigned_hook i hr hd ev go e hint ok
+
+end Silmaril.Logic.Lem.Pattern.Linker.Keys

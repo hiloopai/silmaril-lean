@@ -135,18 +135,19 @@ def Hints.lift {q h} (ks : Hints w ns ps p g)
 
 /-- Extract grouping before lowering erases it. Each returned key has a
 source path. Unknown grouping supplies no key for a whole value. -/
-def read (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
+def readWith (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Name → Bool) :
     Nat → (p : Surface.Pattern) → (g : Option (Ty ps.length)) → Check (Hints w ns ps p g)
   | 0, p, _ => reject p.span "pattern key depth exhausted"
   | fuel+1, ⟨s, node⟩, g =>
-    let go := read w ns ps isBinder fuel
+    let go := readWith inspectClear w ns ps isBinder fuel
     match node, g with
     | .app ⟨x, []⟩ [], some k =>
       return fun y => if h : x.val = y ∧ isBinder x then some ⟨k, h.1 ▸ .name⟩ else none
     | .app path (q :: qs), some k => do
-      if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+      if !inspectClear && TupleShape.clear (TupleShape.lower k) then return fun _ => none
       let some ts := domains w ns path k (q :: qs).length
-        | reject s "unknown source grouping for constructor arguments"
+        | if TupleShape.clear (TupleShape.lower k) then return fun _ => none
+          else reject s "unknown source grouping for constructor arguments"
       let ks ← gather fun i : Fin (q :: qs).length => go ((q :: qs).get i) ts.val[i.val]?
       return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
         (ks i).lift (.argument i ts.property.1 ts.property.2) x
@@ -177,6 +178,10 @@ def read (w : World) (ns : Namespace) (ps : List String) (isBinder : Surface.Nam
       let t ← go q g
       return fun x => t.lift .tail x <|> h.lift .head x
     | _, _ => return fun _ => none
+
+/-- The term checker has the carrier of every local. The standalone
+arm reader also projects clear fields to type shadowing binders. -/
+def read := readWith false
 
 variable {ls : List String} {Γ : Ctx ps.length ls.length}
 

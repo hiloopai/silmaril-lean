@@ -161,7 +161,8 @@ echo "Three simultaneous bindings agree through the standard file linker."
 
 # Replay selected declarations with the complete Bool file. Check the same
 # assertions against the complete OCaml library and its own instances.
-lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests +Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests
+lake build --wfail +Silmaril.Logic.Lem.Pattern.Linker.TupleTests +Silmaril.Logic.Lem.Pattern.Linker.Keys.Tests \
+  +Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Tests
 for client in PatternTuples PatternComparisons PatternOffsets PatternKeys PatternConstructors; do
   mkdir "$work/$client"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run "tests/lem/$client.lean" "$lem/library"
@@ -218,3 +219,26 @@ done
   done
 )
 echo "The pinned type checker rejected all conflicting tuple patterns."
+
+# Keep the import boundary. The client refers to both bare and qualified
+# constructors and selects different instances for the same Core carrier.
+mkdir "$work/results"
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/lem/PatternKeys.lean --results "$work/results"
+(
+  cd "$work/results"
+  export LEMLIB="$lem/library"
+  "$lem/bin/lem" -ocaml -hol -isa -wl ign -auxiliary_level all defs.lem use.lem
+  test -s useAuxiliaryScript.sml && test -s UseAuxiliary.thy
+  ocamlc -o compare defs.ml use.ml useAuxiliary.ml
+  ./compare >results
+  awk '$1 == "assert" {print $2 ": ok"}' use.lem >expected
+  diff -u expected results
+  for file in conflict*.lem; do
+    if "$lem/bin/lem" -hol -isa defs.lem "$file" >diagnostic 2>&1; then
+      echo "Lem unexpectedly accepted $file" >&2
+      exit 1
+    fi
+    grep -q 'Type error: type mismatch' diagnostic
+  done
+  echo "All $(wc -l <expected) imported result probes agree with pinned OCaml. Lem rejected every result conflict."
+)

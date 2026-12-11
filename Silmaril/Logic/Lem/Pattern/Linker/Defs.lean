@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
 public import Silmaril.Logic.Lem.Pattern.Linker.Declaration.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Defs
 public import Silmaril.Logic.Lem.Pattern.Primitives.Symbols
 
 /-! # Pattern rules and hooks for the standard Lem file linker -/
@@ -206,7 +207,8 @@ def expressionHookKeys (i : Component (rulesWith P target D) r D) (hr : w.rules 
     (e : Surface.Expr) (hint group : Option (Ty ps.length)) :
     Option (Check (Synth w ns ps ls Γ e.val)) :=
   let unkeyed : Recur w ns ps := fun xs ctx t a => go xs ctx (δ.forward (ls := ls) xs ctx) t a none
-  expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint
+  Keys.checkResult δ e group <|
+    expressionHookWith i hr hd h ns ps unkeyed (some ⟨go, ls, Γ, δ, group⟩) ls Γ e hint
 
 def hooksWith (i : Component (rulesWith P target D) r D)
     (evidence : (w : World) → w.rules = some r → w.types = D → P.Evidence w.frame) :

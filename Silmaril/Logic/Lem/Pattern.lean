@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.Pattern.Character.Thms
 public import Silmaril.Logic.Lem.Pattern.Coverage.Thms
 public import Silmaril.Logic.Lem.Pattern.Expression.Linked
 public import Silmaril.Logic.Lem.Pattern.Generated.Thms
+public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Results.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Thms
 public import Silmaril.Logic.Lem.Pattern.NominalNat.Thms
 public import Silmaril.Logic.Lem.Pattern.Optional.Thms
