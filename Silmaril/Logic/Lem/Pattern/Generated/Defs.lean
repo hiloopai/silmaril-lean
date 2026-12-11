@@ -9,6 +9,10 @@ namespace Silmaril.Logic.Lem.Pattern.Generated
 open Core Datatype
 variable {I : TypeModel} {n : Nat} (b : Adapter.Branch I n) (δ : TyEnv n)
 
+/-- Move between the specialized pattern and the declared constructor at its payload types. -/
+theorem self_carrier : Val δ b.self = Val (b.params δ) (b.header.self b.sizes b.index) :=
+  b.focus.self_carrier δ
+
 abbrev payloadType := (b.group.payload b.sizes b.index b.tag).subst b.args
 
 /-- Retain the declared arity when specializing. A product supplied as
