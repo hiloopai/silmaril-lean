@@ -67,7 +67,6 @@ recursive model.
 | 1 · Implementation by representation (§8.2) | `val f : bool -> bool`<br>`declare hol target_rep function f x = x`<br>`declare isabelle target_rep function f x = x`<br>`assert p : f true` | [`TemplateAt.replacement`][template] uses an existing slot (`fresh = none`). Discharge the pending signature with the selected, typed RHS and prove the new symbol's equation. The pin substitutes `T` / `True`. Adding `let f b = b` before the directives makes the existing replacement route work. |
 | 1 · Polymorphic pattern exports (§§7.4, 7.14) | `let (f,g) = ((fun x -> x),(fun x -> x))`<br>`let u = f ()`<br>`assert p : f true` | [`Pattern.Source.Whole.Header`][pattern-header] fixes `Ty 0`. Generalize the one typed initializer and relate each exported scheme and instance to its projection. Monomorphic destructuring and a plain polymorphic `let f x = x` work. The pin rejects the analogous polymorphic **local** let. |
 | 1 · Expression ascriptions (§§7.3, 7.5) | `let f x = ((x,x) : _ * _)` | [`Typed.typed`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Defs.lean) requires a complete `TypeIn` derivation. Reuse the [independent holes in formal types](lem-elaboration.md#joint-inference-with-written-types) and retain the original ascription when checking the child. |
-| 2 · Higher-order recursion (§§6.2.4–5) | `let apply f x = f x`<br>`let rec flip b = if b then false else apply flip true` | [`Reifies`][reify] and [`Demand`][demand] can use a saturated recursive **result**. Here the earlier function receives the recursive **function**. Use the equation for the linked `apply` to justify the call at `true` and a rank with `true` below `false`. A rank alone does not justify the rewrite. |
 | 2 · Polymorphic mutual recursion (§7.14) | `val f : forall 'a. list 'a -> bool`<br>`val g : forall 'a. list 'a -> bool`<br>`let rec f l = match l with [] -> true \| x :: xs -> g xs end`<br>`and g l = match l with [] -> false \| x :: xs -> f xs end` | [`Source.Member`][rec-member] fixes monomorphic arrows. Type both written bodies in one simultaneous parameter scope. Calls preserve the type argument and shorten the list. Both selections match the whole group with `list bool` signatures. |
 | 2 · Recursive type positions (§§6.3, 7.7) | `type tree = Leaf \| Fork of (bool -> tree)`<br>Separately, `type nest 'a = Stop \| More of 'a * nest (nest 'a)` | [`Field`][fields] and [`Indexed.Label`][label] lack this positive function field. The second file needs a recursive head **inside** a recursive argument, where `child` requires earlier heads. Establish formation, a pointed carrier and constructor/observer laws. |
 | 3 · Classes indexed by length (§§7.8, 7.15–17) | `class (C ''n) val run : vector bool ''n -> bool end` | [`ClassIn` and `Constraints`][class-in] take a type parameter. Supply a method scheme and dictionary indexed by size. The [pin][pin-class] allows the class parameter as the method's only free parameter. This test establishes header acceptance only. |
@@ -79,6 +78,13 @@ quantification accepts the fixed length `2` and still declines `''n`.
 
 ### Explicit witnesses and limits of automation
 
+* **Higher-order recursion (§§6.2.4–5).** [`Reifies`][reify] and
+  [`Demand`][demand] handle saturated recursive results. Passing the
+  function itself in `if b then false else apply flip true` now has a
+  [proof-supplied installation](lem-recursion.md#passing-the-recursive-function-as-an-argument).
+  `Flip.equation_iff` uses both exports. The preceding `apply` equation
+  and rank of `true` below `false` give uniqueness. With `apply flip b`
+  there are two distinct solutions. Standard declines both files.
 * **Model obstruction.** For the §9.2 tree with a field
   `set ('a * tree 'a)`, [`FullSet.noNode`](lem-datatypes.md#trees-with-a-full-set-of-children)
   rules out an injective constructor for a nonempty label type and
