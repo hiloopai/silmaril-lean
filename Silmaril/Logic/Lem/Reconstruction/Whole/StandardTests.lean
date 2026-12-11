@@ -21,6 +21,7 @@ def files := lem_files% [
   "lib.lem" => "type t = | Tag
     val ok : t -> bool
     let ok x = true
+    let (left,right) : bool * bool = (true,false)
     let {ocaml} inactive = true
     val first : forall 'a ''n. ''n >= 1 => vector 'a ''n -> 'a
     let first xs = xs.[0]
@@ -101,8 +102,19 @@ theorem supplied (isa : Bool) :
     (B.readDevelopment? d.prepared d.development).isSome := by
   cases isa <;> lem_rfl
 
+def templates := lem_files% ["template.lem" => "
+  val first : forall 'a 'b. 'a -> 'b -> 'a
+  let inline first x y = x
+  declare hol target_rep function first = `K`
+  assert seen : first true false"]
+
+def inlineLink (isa : Bool) := templates.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
+
+theorem quotations (isa : Bool) : (readLinked? (inlineLink isa)).isSome := by
+  cases isa <;> lem_rfl
+
 run_elab do
-  for name in [``matched, ``observed, ``projected, ``tooShallow, ``dictionaries, ``declines, ``supplied,
+  for name in [``matched, ``observed, ``projected, ``tooShallow, ``quotations, ``dictionaries, ``declines, ``supplied,
       ``Saved.Reading.unique, ``reportLinked_all, ``ReaderAt.certificate] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
