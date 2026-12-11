@@ -22,6 +22,32 @@ EXPECTED = {
     "maybe_extra": (54, 4), "num": (398, 0), "set_helpers": (421, 4), "tuple": (38, 3),
 }
 
+AGREEMENT = {"bool", "basic_classes", "function", "maybe", "maybe_extra", "tuple"}
+
+
+def verify_agreement(row):
+    name = Path(row["sources"][0]).stem
+    if name not in AGREEMENT:
+        return
+    result = row.get("agreement")
+    if not result or "error" in result:
+        raise SystemExit(f"{name} lost comparison of its original claims and definitions: {result}")
+    claims = result["claims"]
+    if not claims or len(claims) != sum(EXPECTED[name]):
+        raise SystemExit(f"missing compound claims in {name}")
+    for key, passes in claims:
+        if passes not in (0, 1, 2):
+            raise SystemExit(f"{name} failed to align {key}")
+    # Replay the named source installation, even if there is a later inline override.
+    definitions = []
+    if name != "bool":
+        definitions = [[["Basic_classes", "pairGreater"], [339, 339]],
+                       [["Basic_classes", "pairGreaterEq"], [340, 340]]]
+    if name in {"maybe", "maybe_extra"}:
+        definitions.append([["Maybe", "maybeEqual"], [44, 44]])
+    if result["definitions"] != definitions:
+        raise SystemExit(f"unexpected final-instance replays in {name}: {result['definitions']}")
+
 
 def closures(work, src):
     paths = run("git", "ls-files", "library/*.lem", cwd=src, text=True).splitlines()
@@ -64,7 +90,8 @@ def closures(work, src):
 
 def replay(work, src, compiled=False, jobs=1):
     batches, rejected, emitted = closures(work, src)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests",
+        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests")
     env = driver_environment(work)
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
     if compiled:
@@ -115,6 +142,7 @@ def replay(work, src, compiled=False, jobs=1):
             chain = name in {"function", "function_extra", "maybe", "maybe_extra", "set_helpers"}
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
+        verify_agreement(r)
     checked = sum("sameTypes" in r for r in results)
     linked = [r for r in results if "error" not in r["hol"] and "error" not in r["isa"]]
     failed = [r for r in linked if "comparisonError" in r]
@@ -122,6 +150,10 @@ def replay(work, src, compiled=False, jobs=1):
         raise SystemExit("incomplete comparison of individually accepted roots")
     print(f"Lem {REV}: both backends emitted {len(emitted)}/{len(batches)} roots. "
           f"Both Standard links succeeded on {len(linked)}. Joint comparison passed on {checked}.")
+    aligned = {tuple(k) for r in results if r.get("agreement") for k, _ in r["agreement"]["claims"]}
+    if len(aligned) != 68:
+        raise SystemExit("changed count of aligned claim names")
+    print(f"Compound comparison aligned {len(aligned)} distinct names across {len(AGREEMENT)} whole batches.")
     for r in failed:
         print(f"{r['sources'][0]} failed joint comparison: {r['comparisonError']}")
     return results
