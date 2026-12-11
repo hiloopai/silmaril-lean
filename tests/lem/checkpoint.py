@@ -32,13 +32,30 @@ REQUIRED = {
     },
 }
 BITWISE = "examples/ppcmem-model/bitwiseCompatibility.lem"
-CLIENTS = {BITWISE, "tests/backends/indreln2.lem", "tests/backends/types.lem",
-           "tests/ident_backend/identifiers.lem"}
+# Require the upstream environment even when its backend printer fails.
+# Counts are for the original root, independent of jobs in its imports.
+TEST_JOBS = {
+    "tests/backends/classes3.lem": 4,
+    "tests/backends/coq_exps_test.lem": 28,
+    "tests/backends/indreln2.lem": 3,
+    "tests/backends/pats.lem": 9,
+    "tests/backends/types.lem": 17,
+    "tests/ident_backend/identifiers.lem": 16,
+}
+POSITIVE_TESTS = TEST_JOBS.keys() | {
+    "tests/backends/classes2.lem", "tests/backends/coq_backend_skips.lem", "tests/backends/coq_test.lem",
+    "tests/backends/exps.lem", "tests/backends/pats3.lem", "tests/backends/textests/out10.lem",
+    "tests/ident_backend/basic_exprs.lem", "tests/ident_backend/basic_type.lem",
+    "tests/ident_backend/basic_typedefs.lem", "tests/ident_backend/do_notation.lem",
+}
+CLIENTS = {BITWISE, *TEST_JOBS}
 
 
-def selection(src, work, jobs, *, libraries=False):
+def selection(src, work, jobs, *, libraries=False, tests=False):
     """Keep all genuine library/example inputs, including compiler rejections."""
     groups = {"library"} if libraries else {"library", "examples", "tests", "manual", "context"}
+    if tests:
+        groups = {"library", "tests"}
     sources = {p: x for p, x in inputs(src, work).items() if x["group"] in groups}
     pairs = [(p, t) for p in sources for t in TARGETS]
     with ThreadPoolExecutor(jobs) as pool:
@@ -280,10 +297,53 @@ def check_extra_sites(row, target, by_path):
             raise SystemExit(f"missing declared widths in {row['path']} on {target}")
 
 
+def check_test(row, target, result):
+    """Check the target-visible jobs of intact tests under the common supplies."""
+    path = row["path"]
+    if path in TEST_JOBS and (result["phase"] != "ok" or result["rootJobs"] != TEST_JOBS[path]):
+        raise SystemExit(f"lost root jobs in {path} on {target}: {status(result)}")
+    if result["phase"] != "ok":
+        if result["file"] != path:
+            raise SystemExit(f"import failure in {path} on {target}: {status(result)}")
+        # Accept later progress or a complete link, but keep the first
+        # diagnostic beyond the overloaded examples through test22.
+        if path == "tests/backends/exps.lem" and (result["phase"] != "link" or result["line"] < 53):
+            raise SystemExit(f"earlier failure in {path} on {target}: {status(result)}")
+        return
+    if not result["separated"]:
+        raise SystemExit(f"runtime binding at a type-only key in {path} on {target}")
+    owner = Path(path).stem.capitalize()
+    sites = [s for s in result["installations"] if s["file"] == path]
+    defs = [k[1:] for k in result["definitions"] if k[0] == owner]
+    if path == "tests/backends/indreln2.lem" and [s["values"] for s in sites] != [["Z", "S"], ["add"], ["mul"]]:
+        raise SystemExit(f"missing original relation declarations on {target}")
+    if path == "tests/backends/pats.lem":
+        if defs != [[f"test{i}"] for i in range(1, 9)] or [s["constructors"] for s in sites] != [["C1", "C2", "C3"]]:
+            raise SystemExit(f"missing pattern examples on {target}")
+    if path == "tests/backends/coq_exps_test.lem":
+        names = "b c d e f g h i j k l m n o p q u v x y z aa test68 test69 test70".split()
+        if defs != [[n] for n in names] or [s["types"] for s in sites] != [["T1"], ["T2"], ["T3"]]:
+            raise SystemExit(f"missing original Coq_exps_test bindings on {target}")
+    if path != "tests/backends/classes3.lem":
+        return
+    methods = [(s["line"], s["values"]) for s in sites if s["values"]]
+    hidden = [(s["line"], s["unavailable"]["name"], s["unavailable"]["type"])
+              for s in sites if s["unavailable"]]
+    hol = target == "hol"
+    inactive = ([] if hol else [(10, "inst_hol", "bool -> nat")]) + [(13, "inst_coq", "bool -> nat")]
+    if (methods != [(3, ["method_all", "method_hol" if hol else "method_isa"])]
+            or hidden != inactive or defs != ([["inst_hol"]] if hol else [])
+            or [s["line"] for s in sites] != [3, *(line for line, _, _ in inactive), 16]
+            or any(s["scope"] != ["Classes3"] or s["foreign"] for s in sites)):
+        raise SystemExit(f"incorrect Classes3 method projection or inactive declarations on {target}")
+
+
 def check_configured(row, target):
-    """Protect all 29 positive library links and the first four original clients."""
+    """Protect positive library links and the covered original clients."""
     path, data = row["path"], row[target]
     result = data.get("supplied", data["mathematical"])
+    if row["group"] == "tests":
+        check_test(row, target, result)
     if path == "library/transform.lem":
         # The OCaml compiler and both selections reject the original unbound alias.
         if (data["upstream"]["phase"] != "type" or "find_non_pure" not in data["upstream"]["message"]
@@ -445,18 +505,26 @@ def compiled_standard(work):
     return [f"--load-dynlib={dll}"]
 
 
-def checkpoint(work, remote, jobs, baseline, *, libraries=False, supplements=False, native=False):
+def checkpoint(work, remote, jobs, baseline, *, libraries=False, tests=False, supplements=False, native=False):
     rev = run("git", "rev-parse", "HEAD", text=True).strip()
     dirty = bool(run("git", "status", "--porcelain"))
     if baseline and (baseline["schema"] != 3 or baseline["lem"] != REV or baseline["manual"] != MANUAL_SHA):
         raise SystemExit("incompatible coverage baseline")
     src = checkout(work, remote)
     run("make", "bin/lem", cwd=src)
-    roots, refs, omitted = selection(src, work, jobs, libraries=libraries)
-    if supplements and not libraries and not CLIENTS <= roots.keys():
-        raise SystemExit(f"missing positive clients: {sorted(CLIENTS - roots.keys())}")
-    if libraries and baseline:
-        baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] == "library"])
+    roots, refs, omitted = selection(src, work, jobs, libraries=libraries, tests=tests)
+    if supplements and not libraries:
+        for t in TARGETS:
+            checked = {p for p in roots if roots[p]["group"] == "tests" and refs[p, t][0]["phase"] == "checked"}
+            if checked != POSITIVE_TESTS:
+                raise SystemExit(f"changed upstream test selection on {t}: {sorted(checked ^ POSITIVE_TESTS)}")
+        if len(omitted) != 17:
+            raise SystemExit(f"expected 17 reference-negative tests, found {len(omitted)}")
+        if not tests and not CLIENTS <= roots.keys():
+            raise SystemExit(f"missing positive clients: {sorted(CLIENTS - roots.keys())}")
+    if (libraries or tests) and baseline:
+        groups = {"library", "tests"} if tests else {"library"}
+        baseline = dict(baseline, roots=[r for r in baseline["roots"] if r["group"] in groups])
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Surface.Tests",
         "+Silmaril.Logic.Lem.Standard.TheSpec.Thms", "+Silmaril.Logic.Lem.Library.Tests")
     compiled = compiled_standard(work) if native else compiled_libraries()
@@ -482,7 +550,7 @@ def checkpoint(work, remote, jobs, baseline, *, libraries=False, supplements=Fal
         raise SystemExit("Silmaril changed during the replay")
     return dict(silmaril=rev, dirty=dirty or bool(run("git", "status", "--porcelain")),
                 lem=REV, manual=MANUAL_SHA, baseline=baseline["silmaril"] if baseline else None,
-                librariesOnly=libraries, supplements=supplements, nativeStandard=native,
+                librariesOnly=libraries, librariesAndTests=tests, supplements=supplements, nativeStandard=native,
                 summary=summary, blockers=blockers, omittedTests=omitted, roots=rows)
 
 
@@ -492,7 +560,9 @@ if __name__ == "__main__":
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--baseline", type=Path)
-    parser.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--libraries", action="store_true", help="restrict the checkpoint to all 30 library roots")
+    subset.add_argument("--tests", action="store_true", help="run the upstream positive tests and all library roots")
     parser.add_argument("--supplements", action="store_true",
                         help="also try guarded unfoldr, declared word widths and an explicit HOL4 ARB where needed")
     parser.add_argument("--native", action="store_true",
@@ -502,7 +572,7 @@ if __name__ == "__main__":
     base = json.loads(args.baseline.read_bytes()) if args.baseline else None
     with tempfile.TemporaryDirectory() as tmp:
         ledger = checkpoint(Path(tmp), remote, args.jobs, base,
-                            libraries=args.libraries, supplements=args.supplements, native=args.native)
+                            libraries=args.libraries, tests=args.tests, supplements=args.supplements, native=args.native)
     args.out.write_text(json.dumps(ledger, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     for group, counts in ledger["summary"].items():
         print(group, dict(counts))
