@@ -823,6 +823,16 @@ inferred definitions in the original factory environment.
 Completeness of key inference, shape rules for other extension forms
 and general agreement with pinned search remain open.
 
+### Nested type arguments (§7.7)
+
+For `nest (nest 'a)`, the [independent unary formation check and model](lem-datatypes.md#iterated-applications-of-the-same-unary-type)
+retain the full application depth of each constructor field. They
+supply induction, a unique fold and a pointed type interpretation at
+every assignment. Standard publication and whole-file coverage of
+this declaration remain open. With the pinned compiler, Isabelle2026
+rejects the generated declaration and HOL4 installs a different
+constructor type.
+
 ### Variable names on nominal types (§7.7)
 
 The [pinned checker][name-test] normalizes the type head of a variable
