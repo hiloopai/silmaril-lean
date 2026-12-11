@@ -88,12 +88,31 @@ theorem Interprets.hol_iff {Y : @Model w.types (fragment b)} (h : Interprets b Y
   rw [h.1 i δ]
   exact Indreln.ToHOL.eval_declaration_iff w.runtime Q δ ν b.block i y
 
-/-- Ground search may use a value-dependent ranking. Finite
-instantiation also handles cyclic groups and unbound locals. -/
+section
+abbrev Full (D : TypeModel) := {Q : @Model D ⟨Compile.Quantifier⟩ // Q = @Compile.quantifierModel D}
+
+variable {D : TypeModel} (Q : Full D)
+
+/-- Quantification over a type parameter is independent of nominal carriers. -/
+def Full.specialize (T : TypeModel) : @Model T ⟨Compile.Quantifier⟩
+  | _, .all, δ => Q.val _ .all δ
+
+theorem Full.specialize_eq (T : TypeModel) : Q.specialize T = @Compile.quantifierModel T := by
+  funext _ c δ; cases c
+  unfold specialize; rw [Q.property]; rfl
+
+end
+
+abbrev NoModes (rs : List Surface.Relation) :=
+  ∀ i : Fin rs.length, (rs.get i).functions.length = 0
+
+/-- Predicate interpretations from certified search, a finite table,
+or full quantification when no search function is requested. -/
 inductive Strategy where
   | ranked (plan : (T : TypeModel) → (M : @Model T w.frag) → Generation.GroundPlan M b.block)
   | scheduled (level : Fin rs.length → Nat) (ok : Generation.Schedule.Grounded b.block level)
   | finite (assign : ∀ T δ, Generation.Finite.Assignments T δ b.block)
+  | quantified (Q : Full w.types) (no : NoModes rs)
 
 structure Program where
   strategy : Strategy b
@@ -112,6 +131,7 @@ def predicates (T : TypeModel) (M : @Model T w.frag) : @Model T (declarations b.
   | .ranked plan => (plan T M).model
   | .scheduled level ok => Generation.Schedule.model M b.block (p.eqs T) level ok
   | .finite assign => Generation.Finite.model M (assign T) (p.eqs T)
+  | .quantified Q _ => (Compile.definitions b.block).model (M.sum (Data.model.sum (Q.specialize T)))
 
 theorem predicates_eq (T : TypeModel) (M : @Model T w.frag) :
     p.predicates T M = (Compile.definitions b.block).model (Compile.model M) := by
@@ -119,6 +139,7 @@ theorem predicates_eq (T : TypeModel) (M : @Model T w.frag) :
   | ranked plan => exact (plan T M).model_eq
   | scheduled level ok => exact Generation.Schedule.model_eq M b.block b.all_conjunctive (p.eqs T) level ok
   | finite assign => exact Generation.Finite.model_eq M b.all_conjunctive (assign T) (p.eqs T)
+  | quantified Q _ => simp only [Full.specialize_eq, Compile.model]
 
 def runtime : @Model w.types (fragment b)
   | _, .rel i, δ => p.predicates w.types w.runtime _ (.rel i) δ
@@ -143,7 +164,7 @@ def abstractModel (T : TypeModel) : @Model T (fragment b)
   | _, .rel i, δ => p.predicates T w.model _ (.rel i) δ
   | _, .extra _ x, δ => (x.type.denote δ).point
 
-/-- The primitive table stores the executable representative. Its
+/-- The primitive table stores the designated representative. Its
 semantic obligations are discharged by `interprets` in the policy. -/
 def package (ha : Advertised b) : Primitives w where
   frag := fragment b

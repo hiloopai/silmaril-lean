@@ -1,13 +1,35 @@
 module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Check
+public import Silmaril.Logic.Lem.Directives.Linker.Agreement
 import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Expression
 
-/-! # Eliminate a unary constructor let only with a proved introduction -/
+/-! # Local bindings with a proved match on the checked initializer -/
 
 @[expose] public section
 namespace Silmaril.Logic.Lem.Pattern.Linker
 open Core Elaboration
+
+/-- Certify the actual typed nil/cons operations, including their type
+arguments. Source length is only a hint. Opaque symbols can decline. -/
+def listLength? {I : TypeModel} {F : Fragment} {M : @Model I F} {n d : Nat}
+    {Γ : Ctx n d} {a : Ty n} (L : Includes M Lists.model) (cmp : F.SymbolEq) :
+    (k : Nat) → (u : Term F Γ (.list a)) → Option (PLift (HasLength M u k))
+  | 0, u => do
+    let ⟨eq⟩ ← Directives.Linker.sameSyntaxWith cmp u.erase ((Lists.nil (Γ := Γ) a).map L.hom).erase
+    return ⟨by intro δ ρ; rw [Term.erase_injective eq, Includes.eval, Lists.eval_nil]; rfl⟩
+  | k + 1, .app (a := c) (.app (a := b) f _) xs => do
+    if hb : b = a then
+      if hc : c = .list a then
+        let ⟨eq⟩ ← Directives.Linker.sameSyntaxWith cmp f.erase ((Lists.cons (Γ := Γ) a).map L.hom).erase
+        let ⟨rest⟩ ← listLength? L cmp k (hc ▸ xs)
+        return ⟨by
+          cases hb; cases hc; intro δ ρ
+          rw [Term.erase_injective eq, Term.eval, Term.eval, Includes.eval, Lists.eval_cons]
+          exact congrArg Nat.succ (rest δ ρ)⟩
+      else none
+    else none
+  | _ + 1, _ => none
 
 variable {w : World} {ns : Namespace} {ps : List String} {obs : @Observations w.types}
   {l : Locals ps.length} {a b r : Ty ps.length}
@@ -50,6 +72,33 @@ def guardedRow (maker : Maker w) (go : Recur w ns ps) (src : Surface.Expr) :
     else none
   | _, _ => none
 
+def literalLength? : Surface.ExprNode → Option Nat
+  | .list xs => some xs.length
+  | .paren ⟨_, e⟩ | .typed ⟨_, e⟩ _ | .block ⟨_, e⟩ => literalLength? e
+  | _ => none
+termination_by structural node => node
+
+def listRow (src : Surface.Expr) (u : Term w.frag l.ctx a)
+    (c : @Clause w.types obs _ _ w.runtime l a r) :
+    letI := w.types
+    Option {t : Term w.frag l.ctx r // ∀ δ ρ, (c.pat.test R.data u).eval w.runtime δ ρ = true ∧
+      First δ ρ (u.eval w.runtime δ ρ) [c] 0 (t.eval w.runtime δ ρ)} :=
+  letI := w.types
+  letI := obs
+  match a, c, u with
+  | .list _, c, u => do
+    let k ← literalLength? src.val
+    if enabled : w.rules.isSome then
+      let ⟨length⟩ ← listLength? ⟨w.lists, w.listsLaw enabled⟩ w.symbolEq k u
+      match cube : c.pat.cube with
+      | some tests =>
+        if spine : tests ⊆ listSpine k then
+          return ⟨_, list_hit R c u length cube spine⟩
+        else none
+      | none => none
+    else none
+  | _, _, _ => none
+
 def checkLetWith (go : Recur w ns ps) (l : Locals ps.length) (keys : Option (Keys.Context w ns ps))
     (maker : Maker w) (bind : Surface.Binding Surface.Expr) (rhs : Surface.Expr)
     (span : Surface.Span) (hint : Option (Ty ps.length)) : Check (ResultStep R ns l (.letIn bind rhs)) :=
@@ -66,6 +115,9 @@ def checkLetWith (go : Recur w ns ps) (l : Locals ps.length) (keys : Option (Key
       if full : covered [c] = true then
         let m := Expression.RowMatrix.mk [c] resolved (covered_sound full) arities.down
         return ⟨r, m.atInput u, _, denotes_input (.letIn ..) u m, List.forall_mem_cons.mpr ⟨ok, checked⟩⟩
+      if let some ⟨out, hit⟩ := listRow R v.2 u c then
+        let spec := denotes_guardedLet u out c (aligned_of_resolved resolved) arities.down hit
+        return ⟨r, out, _, spec, List.forall_mem_cons.mpr ⟨ok, checked⟩⟩
       let some ⟨(input, out), hi, hit⟩ := guardedRow R maker go v.2 c
         | reject span "pattern coverage unproved"
       let spec := denotes_guardedLet input out c (aligned_of_resolved resolved) arities.down hit

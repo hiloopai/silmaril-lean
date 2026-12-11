@@ -92,7 +92,7 @@ def Accounted : Key × Surface.Decl → Prop
           (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)))
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
   | (k, ⟨l, .value (.inline ts b)⟩) =>
-    selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.Pair h i k l ts b)
+    selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.InlinePair h i k l ts b)
   | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.Joint h i k l j
   | _ => True
 
@@ -123,7 +123,7 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
   | (k, ⟨l, .value (.inline ts b)⟩) =>
     if a : selected .hol ts then .ok ⟨.inl a⟩
     else if a : selected .isabelle ts then .ok ⟨.inr (.inl a)⟩
-    else (Directives.Inactive.checkPair h i k l ts b).map fun p => ⟨.inr (.inr ⟨p⟩)⟩
+    else (Directives.Inactive.checkInlinePair h i k l ts b).map fun p => ⟨.inr (.inr ⟨p⟩)⟩
   | (_, ⟨_, .value (.transform ..)⟩) => .ok ⟨trivial⟩
   | (_, ⟨_, .spec ..⟩) | (_, ⟨_, .types ..⟩) | (_, ⟨_, .moduleDef ..⟩) | (_, ⟨_, .moduleAlias ..⟩)
   | (_, ⟨_, .modules ..⟩) | (_, ⟨_, .backendModules ..⟩) | (_, ⟨_, .relations ..⟩)
@@ -166,7 +166,7 @@ scheme, with its original RHS checked separately on each spine. -/
 theorem Strict.excludedInline {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l ts b}
     (ok : Strict h i manual) (src : (k, ⟨l, .value (.inline ts b)⟩) ∈ declarations h.source.inputs)
     (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
-    Nonempty (Directives.Inactive.Pair h i k l ts b) := by
+    Nonempty (Directives.Inactive.InlinePair h i k l ts b) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
 
 open Directives.Inactive in
@@ -178,7 +178,7 @@ theorem Strict.excludedReplacement {h : Spine .hol ss} {i : Spine .isabelle ss}
     (off : [Surface.Target.hol, .isabelle].contains dst = false) :
     (k, ⟨l, .directive (.termRep dst kind id xs (.replacement rhs))⟩) ∈
         Replacement.outstanding h.source.inputs [.hol, .isabelle] ∨
-      Nonempty (Replacement.Pair h i k l dst kind id xs rhs) := by
+      Nonempty (Replacement.Paired h i k l dst kind id xs rhs) := by
   have c := ok.coverage _ src
   simp only [Accounted, Replacement.Joint, Replacement.input?, Replacement.Coverage, off, Bool.false_eq_true, false_or] at c
   exact c.imp_left fun q => Replacement.outstanding_iff.mpr ⟨src, off, q⟩

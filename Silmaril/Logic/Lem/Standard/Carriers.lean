@@ -168,7 +168,8 @@ structure Prepared (target : Surface.Target) where
   selected : backend.target = target
   retained : Datatype.Agrees fixed groups.types (base size)
   widths : Datatype.Agrees (widthHeads size) groups.types (base size)
-  witnesses : Datatype.Agrees layouts.heads groups.types (layouts.extend (base size))
+  witnessFields : List TypeCtor
+  witnesses : layouts.Realizes witnessFields groups.types
   abstracts : List (Directives.Linker.Carriers.Binding groups.types groups.ledger.heads) := []
   results? : Option (Results groups.types)
   predicates? : Option (Predicates groups.types) := none
@@ -239,19 +240,33 @@ def resultCarriers {D : TypeModel} {size} (u : D.interpret unitHead = (base size
   unit := Equiv.cast (congrArg (fun f : unitHead.Meaning => (f Fin.elim0 Fin.elim0).carrier) u.symm)
   maybe a := Equiv.cast (congrArg (fun f : maybeHead.Meaning => (f Fin.elim0 (fun _ => a)).carrier) m.symm)
 
-/-- Choose any abstract interpretations before constructing the runtime codecs. -/
+/-- Freeze the datatype interpretation before installing nominal witness
+trees. The protected heads include the library and all allocated groups. -/
+structure Allocation (I : TypeModel) (hs : List TypeCtor) (ls : Layouts) extends Abstract.Plan I hs where
+  fields : List TypeCtor
+  realizes : ls.Realizes fields plan.types
+
+def allocate {I : TypeModel} {hs : List TypeCtor} (ls : Layouts) (original : Datatype.Adapter.Protected I hs) :
+    Check (Allocation I hs ls) :=
+  let q := Abstract.allocate original
+  if empty : ls.isEmpty then
+    .ok ⟨q, [], by have := List.isEmpty_iff.mp empty; subst ls; intro _ _ _ _ _ _ h; cases h⟩
+  else
+    let old := q.plan.ledger.heads
+    if fresh : ∀ c ∈ old, (ls.lookup c).isNone then
+      have same := ls.over_agrees q.plan.types old (fun k hk => Option.isNone_iff_eq_none.mp (fresh k hk))
+      let r := q.extend (ls.over q.plan.types) (ls.heads ++ old) (fun _ hc => List.mem_append_right _ hc) same
+      .ok ⟨r, old, ls.over_realizes q.plan.types old same⟩
+    else reject default "relation witness conflicts with a protected type"
+
+/-- Build all runtime codecs at the final carrier interpretation. -/
 def finish (profile : Profile t) (full? : Option ((D : TypeModel) → Predicates D)) (reals? : Option (RealModel t))
     (backend : {b : Word.Backend // b.target = t}) (ls : Layouts) (size : WordSelection)
-    (reserved : List TypeCtor) (plan : Datatype.Adapter.Prepared)
-    (within : fixed ++ (widthHeads size ++ reserved) ++ ls.heads ⊆ plan.ledger.heads)
-    (agrees : Datatype.Agrees (fixed ++ (widthHeads size ++ reserved) ++ ls.heads) plan.types (ls.extend (base size)))
-    (fresh : ∀ c ∈ fixed ++ (widthHeads size ++ reserved), (ls.lookup c).isNone) : Prepared t :=
+    (reserved : List TypeCtor) (a : Allocation (base size) (fixed ++ (widthHeads size ++ reserved)) ls) : Prepared t :=
   let base := Standard.base size
   let hs := fixed ++ (widthHeads size ++ reserved)
-  let q := Abstract.allocate (⟨plan, within, agrees⟩ : Datatype.Adapter.Protected (ls.extend base) (hs ++ ls.heads))
-  have same : Datatype.Agrees hs q.plan.types base := fun c hc =>
-    (q.agrees c (List.mem_append_left _ hc)).trans
-      (ls.extend_agrees base hs (fun k hk => Option.isNone_iff_eq_none.mp (fresh k hk)) c hc)
+  let q := a.toPlan
+  have same : Datatype.Agrees hs q.plan.types base := q.agrees
   have kept : Datatype.Agrees fixed q.plan.types base := fun c hc => same c (List.mem_append_left _ hc)
   { groups := q.plan, abstracts := q.bindings, layouts := ls, retained := kept
     size, backend := backend.val, selected := backend.property
@@ -260,7 +275,7 @@ def finish (profile : Profile t) (full? : Option ((D : TypeModel) → Predicates
     collections? := profile.collections?
     predicates? := (full? <|> profile.predicates?).map (fun model => model q.plan.types)
     widths := fun c hc => same c (List.mem_append_right _ (List.mem_append_left _ hc))
-    witnesses := fun c hc => q.agrees c (List.mem_append_right _ hc)
+    witnessFields := a.fields, witnesses := a.realizes
     results? := if h : maybeHead ∈ hs then
       some (resultCarriers (kept unitHead (by decide)) (same maybeHead h))
     else (Structural.findGroup q.plan Structural.Maybe.schema).map fun g =>
@@ -284,12 +299,10 @@ def prepare (target : Surface.Target) (fs : List Surface.File)
     let size := WordSelection.mk (wordSize fs) profile.words?
     let base := Standard.base size
     let hs := fixed ++ (widthHeads size ++ reservedHeads fs)
-    if fresh : ∀ c ∈ hs, (ls.lookup c).isNone then
-      let initial := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
-      (Datatype.Adapter.prepareOver target (ls.extend base) fs (hs ++ ls.heads) builtins initial).map
-        fun original =>
-          finish profile full? reals? backend ls size (reservedHeads fs) original.plan original.within original.agrees fresh
-    else reject default "relation witness conflicts with a protected library type"
+    let initial := Datatype.Source.Env.initial.external [] "vector" Numeric.Source.vectorProfile
+    match Datatype.Adapter.prepareOver target base fs hs builtins initial with
+    | .ok plan => (allocate ls plan).map (finish profile full? reals? backend ls size (reservedHeads fs))
+    | .error e => .error e
 
 end
 end Silmaril.Logic.Lem.Standard

@@ -60,15 +60,27 @@ theorem logical_provided (g : Batch t w s d pub) (hp : (policy t).Included r)
         exact decide_eq_true hs
 
 theorem logical_generated (hp : (policy t).Included r) (hr : w.rules = some r)
-    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs) :
+    (realize : Realizer w.types) {ts rs rules} (hd : d.val = .relations ts rs rules) (hg : generates rs)
+    (strict : ¬ NoModes rs ∨ (install hp hr realize s d pub).isOk) :
     logicalInstall hp hr realize s d pub = install hp hr realize s d pub := by
   unfold logicalInstall install
-  cases checkBatch t w s d pub with
+  unfold install at strict
+  cases checked : checkBatch t w s d pub with
   | error e => rfl
   | ok g =>
     have he := Surface.DeclNode.relations.inj (g.group.original.symm.trans hd)
     have h : generates g.group.members := he.2.1.symm ▸ hg
-    exact dite_eq_left h
+    rw [checked] at strict
+    change ¬ NoModes rs ∨ (g.executable hp hr realize).isOk at strict
+    change (if _ : generates g.group.members then _ else _) = g.executable hp hr realize
+    rw [dite_eq_left h]
+    unfold Batch.generated
+    cases run : g.executable hp hr realize with
+    | ok => rfl
+    | error e =>
+      have requested : ¬ NoModes g.group.members := by
+        rw [he.2.1]; exact strict.resolve_right (by rw [run]; exact Bool.false_ne_true)
+      exact dite_eq_right requested
 
 private theorem single {hooks : Elaboration.Hooks w.rules w.types} (i : Elaboration.CheckedInstallation w s d pub)
     (ok : pub.provided s w i.world) (run : ∀ go, hooks.runInstallKeys w rfl rfl s d pub go = some (.ok i))
@@ -112,16 +124,16 @@ theorem installWithFull_eq (realize : Realizer w.types) :
   cases checkBatch t w s d pub with
   | error _ => rfl
   | ok g =>
-    change (match g.executable hp hr realize with
-      | .ok p => Except.ok p
-      | .error e => if h : generates g.group.members then .error e else .ok (g.withFull Q hp hr h)) =
-      if h : generates g.group.members then g.executable hp hr realize else .ok (g.logical hp hr h)
-    by_cases h : generates g.group.members
-    · cases g.executable hp hr realize <;> simp only [h, ↓reduceDIte]
-    · unfold Batch.executable
+    change (if h : generates g.group.members then _ else _) =
+      if h : generates g.group.members then _ else _
+    split
+    · rw [show (⟨Q.specialize w.types, Q.specialize_eq _⟩ : Full _) =
+        ⟨Compile.quantifierModel, rfl⟩ from Subtype.ext (Q.specialize_eq w.types)]
+    · rename_i h
+      unfold Batch.executable
       dsimp only
       cases compile g.group.linked realize d.span (heights g.group.linked g.group.members.length).get with
-      | error e => simp only [h, withFull_eq]; rfl
-      | ok p => simp only [h, install_eq hp hr g h]; rfl
+      | error e => simp only [withFull_eq]; rfl
+      | ok p => simp only [install_eq hp hr g h]; rfl
 
 end Silmaril.Logic.Lem.Indreln.Source.Adapter.Proofs

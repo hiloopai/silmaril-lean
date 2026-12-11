@@ -101,8 +101,12 @@ def visitUsing (w : World) (ns : Namespace) (read : Queries n) (numeric : Bool)
     return []
   | ⟨_, .paren q⟩ => visitUsing w ns read numeric outer q
   | ⟨_, .typed q ty⟩ => fun a => do
-    let some t := read.annotation? ty | failure
-    unify a (encode rigid t)
+    if let some t := read.annotation? ty then
+      unify a (encode rigid t)
+    else
+      guard (simple p).isSome
+      let some ⟨sig, _⟩ := PartialDomain.read ns (4 * ty.span.stop.offset + 1) ty | failure
+      unify a (Inference.instantiate sig.scheme (← reserve sig.scheme.arity))
     visitUsing w ns read numeric outer q a
   | ⟨_, .alias q x⟩ => fun a => do return (x.val, a) :: (← visitUsing w ns read numeric outer q a)
   | ⟨_, .app path args⟩ => applicationUsing w ns read outer path (args.map (visitUsing w ns read numeric outer))

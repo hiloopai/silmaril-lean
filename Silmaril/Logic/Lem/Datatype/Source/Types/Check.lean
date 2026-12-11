@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Datatype.Source.Types.Defs
-import Silmaril.Logic.Lem.Core.Curried.Defs
+public import Silmaril.Logic.Lem.Core.Curried.Defs
 
 /-! # Evidence-producing elaboration of type applications -/
 
@@ -11,7 +11,7 @@ open Core
 open Elaboration (components Check reject)
 
 /-- Traverse in declaration order, retaining evidence indexed by the original slot. -/
-def collect : {k : Nat} → {A : Fin k → Type} →
+@[expose] def collect : {k : Nat} → {A : Fin k → Type} →
     ((i : Fin k) → Check (A i)) → Check ((i : Fin k) → A i)
   | 0, _, _ => .ok fun i => i.elim0
   | _+1, _, f => do

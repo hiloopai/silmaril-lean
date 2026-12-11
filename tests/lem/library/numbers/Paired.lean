@@ -2,8 +2,8 @@ module
 
 import tests.lem.library.numbers.Logical
 meta import tests.lem.library.numbers.Logical
-import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Thms
-meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Batch.Thms
+import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Power
+meta import Silmaril.Logic.Lem.Library.Numbers.Emitted.Joint.Power
 
 open Silmaril.Logic.Lem Standard.VerifiedTargets.Emitted Library.Numbers.Emitted
 
@@ -41,6 +41,11 @@ private def batch {t ss} (d : Standard.Linked t ss) (rows : List Fields) (full :
   let ops := p.pos.site.program p.checked
   if (Reals.method? d ops.mul p.div.term).isSome || (Reals.method? d ops.div p.mul.term).isSome then
     throw (IO.userError "accepted swapped power operations")
+  unless (Joint.compositions? d).isSome do throw (IO.userError "unverified realFromFrac or integerSqrt")
+  let some q := Joint.rationalPower? d | throw (IO.userError "unverified rationalPowInteger")
+  let rat := q.pos.site.program q.checked
+  if (Joint.ratCheck? d rat.mul q.div.term).isSome || (Joint.ratCheck? d rat.div q.mul.term).isSome then
+    throw (IO.userError "accepted swapped rational power operations")
   let bs := p.inputs
   unless bs.primitives.length == 13 do throw (IO.userError "missing real primitive")
   let which := if full then Batch.numerical else Batch.selected
@@ -51,6 +56,13 @@ private def batch {t ss} (d : Standard.Linked t ss) (rows : List Fields) (full :
     let openReads := if t == .hol then 2 else 0
     let expected := if full then [271, 58, 38, 2, openReads] else [153, 40, 38, 2, openReads]
     unless counts == expected do throw (IO.userError s!"unexpected counts {counts}")
+    if full then
+      let closed := (result.val.zip rows).filterMap fun (kind,xs) => match kind with
+        | .raw => none
+        | .projected => some (Joint.Row.mk .projection xs)
+        | .real => some ⟨.real,xs⟩
+        | .equality | .order => some ⟨.discrete,xs⟩
+      unless Joint.check d bs closed do throw (IO.userError "failed ordered joint comparison")
     let scope := if full then "369 numerical" else "233 nonword"
     IO.println s!"{reprStr t} paired all {scope} claims in order with {openReads} additional open reads"
   let first :: second :: tail := rows | throw (IO.userError "missing numerical rows")
@@ -98,6 +110,8 @@ assert wrong : ((0 : nat) = 1)"
   let result : Bool := Arithmetic.eval c.term
   let b : Reals.Inputs d := {primitives := []}
   if (Batch.check d b [row ++ zero ++ one]).isOk then throw (IO.userError "batch accepted a false claim")
+  unless (Joint.compare? d b key ⟨.discrete,row ++ zero ++ one⟩).isSome do
+    throw (IO.userError "joint comparison required assertion truth")
   if result || (Arithmetic.observe? d key (row ++ one ++ zero)).isSome then
     throw (IO.userError "incorrect order or value of false claim")
 

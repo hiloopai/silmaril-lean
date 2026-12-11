@@ -202,6 +202,17 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
       here next x (some (.var acc.next))
     | ⟨span, .binop l op r⟩ => here acc ⟨span, Elaboration.operatorApp l op r⟩ hint
     | ⟨span, .cons h t⟩ => here acc ⟨span, Elaboration.operatorApp h ⟨h.span, "::"⟩ t⟩ hint
+    | ⟨_, .cases (some scrutinee) rows⟩ =>
+      if acc.records?.isNone then acc.skip else
+      let a := Inference.Mono.var acc.next
+      let b := hint.getD (.var (acc.next + 1))
+      let start := here {acc with next := acc.next + 2} scrutinee (some a)
+      -- Only equations and fresh slots cross rows. Each pattern starts
+      -- with the original locals and constrains the same scrutinee.
+      rows.foldl (fun current (pat, rhs) =>
+        match pattern w ns ps ls pat a ⟨ls, Γ, current⟩ with
+        | none => current.skip
+        | some nested => (expr nested rhs (some b)).acc) start
     | ⟨_, .letIn b body⟩ =>
       match Elaboration.bindingRhs b with
       | none => acc.skip
@@ -278,6 +289,19 @@ def consHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.len
   let ty ← determined ((← Inference.solve acc.equations) 0)
   guard (TupleShape.clear ty)
   return ty
+
+/-- Guide an unannotated function from fields in its own lexical scope.
+Require a whole arrow with no unresolved variables or ambiguous products.
+The recursive checker validates all original patterns and operands. -/
+def fieldArrow (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
+    (src : Surface.Expr) (records? : Option RecordHints) : Option (Ty ps.length) := do
+  let .lambda qs _ := src.val | none
+  guard (records?.isSome && qs.any (fun q => Elaboration.simple q matches some (_, none)))
+  let acc := constrain w ns ps 256 ls (fun i => rigid (Γ i)) {next := 1, records?} src (some (.var 0))
+  guard acc.usedField
+  let a ← determined ((← Inference.solve acc.equations) 0)
+  guard (TupleShape.clear a)
+  return a
 
 /-- For a local collection or record literal, infer a whole monotype from its uses. Slot
 zero belongs to the outer let. The initializer sees only the old scope. -/

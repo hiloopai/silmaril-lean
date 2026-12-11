@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Reconstruction
+public import Silmaril.Logic.Lem.Library.Numbers.Emitted.Literals
+import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Literals
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Native
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Source
 import Silmaril.Proofs.Logic.Lem.Library.Numbers.Emitted.Reconstruction
@@ -19,6 +20,22 @@ theorem Source.EqualAt.iff {v a} (x : Source.EqualAt d v a) :
 
 theorem Source.Equality.iff {k a} {q : Shallow.NamedClaim d.development k} (x : Source.Equality d q a) :
     q.Holds ↔ Source.eval d x.args.lhs = Source.eval d x.args.rhs := Proofs.equality x
+
+namespace Source
+variable (m : Methods d)
+
+theorem Methods.literal_eq (k : Nat) : eval d (m.literal k) = Int.ofNat k :=
+  Proofs.literal m k
+
+theorem Methods.input_eq (c : Claim) : eval d (m.input c) = c.n := Proofs.input m c
+
+/-- All three remaining tests are on source terms. The values follow
+from the selected methods, the primitive installations and the constructor. -/
+def Shape.recover {c q} (s : Shape d c q) (n : s.args.lhs = m.input c)
+    (b : s.args.rhs = m.literal 4) (r : s.Right m) : Reconstruction d c q :=
+  ⟨s,n ▸ m.input_eq c,b ▸ m.literal_eq 4,by exact Proofs.right m s n b r⟩
+
+end Source
 
 variable {c : Claim} {q : Shallow.NamedClaim d.development c.key}
 

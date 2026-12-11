@@ -98,9 +98,6 @@ theorem symbol_eval {D : Core.TypeModel} (M : @Core.Model D F) (q : Signature)
 
 def recover (q : Signature) (a : Family F) :
     Option {f : Core.Hom q.lower.scheme.fragment F // a = family q f} :=
-  if h : a.profile = q.lower.profile then
-    let f := cast (congrArg (fun p : FamilyProfile => Core.Hom p.scheme.fragment F) h) a.hom
-    some ⟨f, by cases a; cases h; rfl⟩
-  else none
+  a.atProfile q.lower.profile
 
 end Silmaril.Logic.Lem.Numeric.Adapter.Constrained

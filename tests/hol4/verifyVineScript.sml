@@ -73,4 +73,90 @@ fun write thy name =
 val _ = List.app (write "vine") ["Leaf","Rise","Load","Back"]
 val _ = List.app (write "client") ["bud","read","fallen"]
 val _ = TextIO.closeOut rows
+
+(* The linked pattern compiler uses guarded tests and packed selectors.
+   These four definitions belong to the check theory only. *)
+val isRise_def = Define `isRise (Leaf b) = F /\ isRise (Rise p) = T`
+val isLoad_def = Define `isLoad (Load p) = T /\ isLoad (Back xs) = F`
+val riseArg_def = Define `riseArg (Leaf b) = (F, Load (F,F)) /\ riseArg (Rise p) = p`
+val loadArg_def = Define `loadArg (Load p) = p /\ loadArg (Back xs) = (F,F)`
+val _ = List.app checked [isRise_def,isLoad_def,riseArg_def,loadArg_def]
+
+(* Record closed theorem conclusions, including every constant's
+   theory and instantiated type, with de Bruijn indices for binders. *)
+fun bound x [] = raise Fail "free variable"
+  | bound x (y::ys) = if aconv x y then 0 else 1 + bound x ys
+fun fields env tm =
+  if aconv tm boolSyntax.T then ["true"]
+  else if aconv tm boolSyntax.F then ["false"]
+  else if is_var tm then ["bound",Int.toString (bound tm env)]
+  else if is_abs tm then
+    let val (x,b) = dest_abs tm in "abs" :: typ (type_of x) @ fields (x::env) b end
+  else if is_eq tm then "eq" :: fields env (lhs tm) @ fields env (rhs tm)
+  else if is_comb tm then "app" :: fields env (rator tm) @ fields env (rand tm)
+  else let val {Thy,Name,Ty} = dest_thy_const tm in ["const",Thy,Name] @ typ Ty end
+val equations = TextIO.openOut "equations.fields"
+fun record (goal,tac) =
+  let val th = prove (goal,tac)
+  in matches goal th;
+     TextIO.output (equations, String.concatWith " " (fields [] (concl th)) ^ "\n") end
+
+val _ = record (``client$bud = (\x. vine$Rise (F, vine$Load (T, x)))``,
+  simp [FUN_EQ_THM,bud_def])
+val x = ``t:vine$vine2``
+val child = ``SND (riseArg ^x)``
+val value = ``SND (loadArg ^child)``
+fun both p q = boolSyntax.mk_cond (p,q,boolSyntax.F)
+fun tag t p = both t (both (both boolSyntax.T boolSyntax.T) (both boolSyntax.T p))
+val guard = tag ``isRise ^x`` (tag ``isLoad ^child`` boolSyntax.T)
+val _ = record (mk_eq (``client$read``,
+    mk_abs (x, ``if ^guard then ^value else if T then F else ^value``)),
+  rewrite_tac [FUN_EQ_THM] >> Cases >>
+  simp [read_def,isRise_def,riseArg_def] >> Cases_on `p` >>
+  Cases_on `r` >> simp [isLoad_def,loadArg_def] >> Cases_on `p` >> simp [])
+val _ = record (``client$fallen = vine$Rise (T, vine$Back [vine$Leaf T])``, simp [fallen_def])
+(* Term.all closes a predicate by equality to the constant true function. *)
+val _ = record (
+  ``(\xs:vine$vine2 list.
+       (\f:vine$vine2 list -> bool. client$read (client$bud (f xs)) = f xs) = (\f. T)) =
+     (\xs. T)``, simp [FUN_EQ_THM,read_def,bud_def])
+(* The three closed equations quantify all pattern variables via
+   function equality. No verification helper occurs on either side. *)
+val _ = record (
+  ``(\r b. r (vine$Leaf b)) client$read = (\b:bool. F)``,
+  simp [FUN_EQ_THM,read_def])
+val _ = record (
+  ``(\r b c x. r (vine$Rise (b, vine$Load (c,x)))) client$read = (\b c x. x)``,
+  simp [FUN_EQ_THM,read_def])
+val _ = record (
+  ``(\r b xs. r (vine$Rise (b, vine$Back xs))) client$read = (\b xs. F)``,
+  simp [FUN_EQ_THM,read_def])
+
+val _ = checkGoal (
+  ``!r. ((!b. r (vine$Leaf b) = F) /\
+        (!b c x. r (vine$Rise (b, vine$Load (c,x))) = x) /\
+        (!b xs. r (vine$Rise (b, vine$Back xs)) = F)) <=> r = client$read``,
+  gen_tac >> eq_tac >-
+    (strip_tac >> rewrite_tac [FUN_EQ_THM] >> Cases >> simp [read_def] >>
+     Cases_on `p` >> Cases_on `r'` >> simp [] >> Cases_on `p` >> simp []) >>
+  simp [read_def])
+
+(* Omitting the Load clause admits a different function. *)
+val _ = checkGoal (
+  ``?r. (!b. r (vine$Leaf b) = F) /\
+        (!b xs. r (vine$Rise (b, vine$Back xs)) = F) /\ r <> client$read``,
+  qexists_tac `\t. F` >> simp [FUN_EQ_THM] >>
+  qexists_tac `vine$Rise (F, vine$Load (F,T))` >> simp [read_def])
+val _ = TextIO.closeOut equations
+
+val _ = checkGoal (
+  ``!(xs:vine$vine2 list) (f:vine$vine2 list -> bool). client$read (client$bud (f xs)) = f xs``,
+  simp [read_def,bud_def])
+
+(* This change preserves the observed Boolean but violates the defining equation. *)
+val _ = checkGoal (
+  ``!x. client$read (vine$Rise (T, vine$Load (T,x))) = x /\
+        client$bud x <> vine$Rise (T, vine$Load (T,x))``,
+  simp [read_def,bud_def,vine2_11])
+
 val _ = export_theory()

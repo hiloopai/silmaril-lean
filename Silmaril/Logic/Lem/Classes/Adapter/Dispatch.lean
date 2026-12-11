@@ -119,7 +119,12 @@ def formalGroup (p : Surface.Pattern) : Option (List Surface.Pattern) := do
   guard (!xs.isEmpty && xs.all fun x => (Elaboration.simple x).any fun arg => arg.2.isNone)
   return xs
 
-/-- Leave record, vector, numeric and annotated patterns to the
+/-- A partial domain constrains the joint problem even without a method
+use. Leave ordinary annotations and non-variable patterns alone. -/
+def partialFormal (p : Surface.Pattern) : Bool :=
+  ((Elaboration.simple p).bind Prod.snd).any Elaboration.PartialDomain.hasHoles
+
+/-- Leave record, vector, numeric and rigidly annotated patterns to the
 policies that read their fields, lengths or type parameters. -/
 def patternProposal : Nat → Surface.Pattern → Bool
   | 0, _ => false
@@ -128,10 +133,20 @@ def patternProposal : Nat → Surface.Pattern → Bool
     | .wild | .lit (.bool _) | .lit .unit | .lit (.bit ..) | .lit (.char ..) | .lit (.str ..) => true
     | .paren p | .alias p _ => patternProposal k p
     | .tuple ps | .list ps | .app _ ps => ps.all (patternProposal k)
+    | .typed .. => partialFormal p || (formalGroup p).isSome
     | .cons p q => patternProposal k p && patternProposal k q
     | _ => false
 
-/-- Plan implicit generalization only for annotation-free definitions that
+/-- The fixed class label of set construction in the Lem typechecker. -/
+def setTypeKey : Key := ["Basic_classes", "SetType"]
+
+/-- The selected carrier may have no fields. Use its registered descriptor
+even if the local spelling of the class has since been shadowed. -/
+def Context.setType? (ctx : Context) : Option Class :=
+  (ctx.erased.find? (·.path == setTypeKey)).map emptyClass <|>
+    ctx.methods.findSome? fun (_, ⟨c, _⟩) => if c.path == setTypeKey then some c else none
+
+/-- Plan implicit generalization of partial formals or definitions that
 may need dictionaries. The shared resolver checks the actual occurrences
 and all shadowing at installation time. Other forms stay with the linker. -/
 def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Option Bool
@@ -156,13 +171,28 @@ def implicitUseIn (ns : Namespace) (nested : Bool) : Nat → Surface.Expr → Op
       else
         -- Only a leading parameter group can be generalized this way.
         -- Leave ordinary pattern proposals and nested scopes unchanged.
-        guard (!nested && ps.all (patternProposal n) && implicitUseIn ns true n body == some true)
+        guard (!nested && ps.all (patternProposal n))
+        let overloaded ← implicitUseIn ns true n body
+        guard (overloaded || ps.any partialFormal)
         return true
     | .letIn b body => do
       let (_, rhs) ← Elaboration.bindingRhs b
       group [rhs, body]
+    | .set es => do
+      guard (ns.typeAt ["set"] == some Sugar.Sets.head)
+      let used ← group es
+      return used || hasMetadata setTypeKey ns
     | .tuple es | .list es => group es
     | .ite c a b => group [c, a, b]
+    | .comprehension false elem bs pred => do
+      guard nested
+      -- Reserve a guarded payload image before either case expression
+      -- could send a qualified definition to an ordinary scheme guide.
+      if (elem.val matches .cases ..) && (pred.val matches .cases ..) && hasMetadata setTypeKey ns then
+        return true
+      let gs ← Elaboration.Restriction.PairImage.read ns bs
+      let used ← group (gs.map (·.domain) ++ [pred, elem])
+      return used || hasMetadata setTypeKey ns
     | .quant _ bs body => do
       guard (nested && !bs.isEmpty)
       let args ← bs.mapM (Elaboration.Restriction.read ns)

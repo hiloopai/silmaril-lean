@@ -478,10 +478,40 @@ and [common receiver check](https://github.com/rems-project/lem/blob/3802cb04b53
   local and global name laws.
 
 See the [field schemes and pattern rules](lem-patterns.md#datatype-fields).
-Recovery of ambiguous fields requires the original unsized scheme.
-Length-indexed parents and externally supplied entries without a
-key for an ambiguous body can lack that evidence. The checker rejects an ambiguous assignment
-in that case. The [import regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
+For a parent with length parameters, `Namespace.fieldBindingAt`
+specializes the selector at the receiver's sizes. Record literals,
+partial updates and chained projections use the same selector as
+record patterns. The original symbolic key must be available when a
+template has ambiguous grouping. Supplying only its erased type in
+an external environment is insufficient.
+
+For a sized constructor, value and constructor resolution must
+identify the same canonical key. The lookup checks the installed family
+profile. When the nominal result and its grouped parameters are known,
+the checker passes the original domains down the application spine.
+It also checks bare constructors and partial applications at their
+remaining arrow types.
+
+- [`IndexedName.grouping_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Observation/Thms.lean)
+  equates expression grouping with the constructor domains in the
+  pattern rules. It assumes an ambiguous arrow or result and a free
+  indexed name. For an ordinary lookup, `IndexedName.excluded` supplies
+  the extra premise of `Shape.Grouping.global_iff` and
+  `Shape.Of.global_instance`.
+- [`IndexedName.arrow_iff`](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Indexed/Thms.lean)
+  gives those domains explicitly. Given the declared symbolic arrow
+  and the installed binding at the selected sizes, the argument
+  list must specialize every payload in order with one valid type
+  substitution. This check needs a known result, for example from a
+  signature. It cannot infer unconstrained lengths.
+
+The [indexed client](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Indexed/Tests.lean)
+uses a reexported mixed profile, a computed length and two tuple
+groupings with the same Core type. Kernel tests reject unused
+constructions and an update. Run
+`lake build --wfail +Silmaril.Logic.Lem.Datatype.Adapter.Expression.Indexed.Tests`.
+
+The [import regressions](../../../Silmaril/Logic/Lem/Pattern/Linker/Keys/Results/Tests.lean)
 include kernel proofs of rejection at a constructor, a record literal
 and an update. Run `bash tests/lem/patterns.sh` to compare the
 original import clients with the pinned compiler and generated OCaml.

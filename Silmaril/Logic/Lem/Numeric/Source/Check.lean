@@ -27,27 +27,48 @@ structure Expected (α : Type) where
 def Expected.hint {α} (ex : Expected α) (arr : α → α → α) : Option α :=
   ex.args.foldr (fun a b => arr <$> a <*> b) ex.result
 
+/-- Unmarked types are already their own keys. A marked expression
+can leave an application only when the residual key is the carrier. -/
+structure Grouped (gs : Resolution F s) (ls : Locals s) (e : Surface.ExprNode) where
+  type : s.params.Ty
+  key? : Option s.params.Ty
+  checked : CheckedIn gs ls e type (key?.getD type)
+
+def Grouped.plain (u : SynthIn gs ls e) : Grouped gs ls e :=
+  ⟨u.1, none, u.2⟩
+
+def Grouped.close (sp : Surface.Span) : Grouped gs ls e → Check (SynthIn gs ls e)
+  | ⟨a, none, u⟩ => .ok ⟨a, u⟩
+  | ⟨a, some k, u⟩ =>
+    if h : k = a then .ok ⟨a, u.term, by simpa only [Option.getD_some, h] using u.lowers⟩
+    else reject sp "cannot discard symbolic tuple grouping"
+
+structure Named (gs : Resolution F s) (p : Surface.Path) where
+  ref : Global F s.params.types.length s.scheme.ranges
+  key? : Option s.params.Ty
+  valid : gs.valid p ref (key?.getD ref.type)
+
 abbrev Resolve (gs : Resolution F s) :=
-  (p : Surface.Path) → Expected s.params.Ty → Check {g // gs.valid p g}
+  (p : Surface.Path) → Expected s.params.Ty → Check (Named gs p)
 
 def Globals.resolve (refs : Globals F s) : Resolve refs.resolution := fun p _ =>
   match h : refs p with
-  | some ref => .ok ⟨ref, h⟩
+  | some ref => .ok ⟨ref, none, h, rfl⟩
   | none => reject p.root.span "no resolved instance"
 
 def identifierIn (resolve : Resolve gs) (ls : Locals s) (p : Surface.Path)
     (ex : Expected s.params.Ty) :
-    Check (SynthIn gs ls (.ident p)) :=
+    Check (Grouped gs ls (.ident p)) :=
   match h : ls.findFinIdx? (fun x => x.1 == p.root.val) with
   | some i =>
-    if plain : p.rest = [] then .ok ⟨_, var ls i, .var plain h⟩
+    if plain : p.rest = [] then .ok ⟨_, none, var ls i, .var plain h⟩
     else reject p.root.span "unsupported projection on a local"
   | none => do
-    let ⟨ref, valid⟩ ← resolve p ex
-    return ⟨_, ref.expr, .global h valid⟩
+    let ⟨ref, k, valid⟩ ← resolve p ex
+    return ⟨_, k, ref.expr, .global h valid⟩
 
 def identifier (refs : Globals F s) (ls : Locals s) (p : Surface.Path) :=
-  identifierIn refs.resolve ls p {}
+  (identifierIn refs.resolve ls p {}).bind (Grouped.close p.root.span)
 
 def domainIn (ns : Elaboration.Namespace) (ps : Params) (fuel : Nat) (p : Surface.Pattern)
     (hint : Option ps.Ty) : Check {v : String × ps.Ty // DomainIn ns ps p v.1 v.2} :=
@@ -108,18 +129,16 @@ structure Hints (gs : Resolution F s) where
 
 /-- Hints propagate from signatures and annotations. Synthesis alone never
 asserts that the result has the hinted type. -/
-def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path) →
-    Expected s.params.Ty → Check (SynthIn gs ls (.ident p))) :
-    Nat → (ls : Locals s) → (e : Surface.Expr) → Expected s.params.Ty → Check (SynthIn gs ls e.val)
-  | 0, _, e, _ => reject e.span "expression depth exhausted"
-  | fuel+1, ls, ⟨sp, node⟩, ex =>
-    let recur := synthUsing hints name fuel ls
+def synthNode (hints : Hints gs)
+    (step : (ls : Locals s) → (e : Surface.Expr) → Expected s.params.Ty → Check (SynthIn gs ls e.val))
+    (fuel : Nat) (ls : Locals s) (sp : Surface.Span) (node : Surface.ExprNode) (ex : Expected s.params.Ty) :
+    Check (SynthIn gs ls node) :=
+    let recur := step ls
     let hint := ex.hint Ty.arr
     let go := fun e result => recur e { result }
     let check := fun (a : s.params.Ty) (e : Surface.Expr) => do
       requireType e.span a (← go e (some a))
     match node with
-    | .ident p => name ls p ex
     | .lit (.bool b) => .ok ⟨.bool, .leaf fun _ _ => .bool b, .bool⟩
     | .lit (.bit b) => .ok ⟨.bit, .bit b, .bit⟩
     | .lit (.num raw k) => do
@@ -129,30 +148,16 @@ def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path)
     | .lengthVar x => do
       let ⟨w, hw⟩ ← length s.params.sizes ⟨sp, .var x⟩
       return ⟨.nat, .size w, .size hw⟩
-    | .paren x => do
-      let ⟨a, t, h⟩ ← recur x ex
-      return ⟨a, t, .paren h⟩
-    | .block x => do
-      let ⟨a, t, h⟩ ← recur x ex
-      return ⟨a, t, .block h⟩
     | .typed x t => do
       let ⟨a, ha⟩ ← lowerTypeIn gs.ns s.params fuel t
       let v ← check a x
       return ⟨a, v.term, .typed ha v.lowers⟩
-    | .app f x => do
-      let arg := (go x none).toOption
-      let ⟨.arr a b, u⟩ ← recur f { ex with args := arg.map Sigma.fst :: ex.args }
-        | reject f.span "expected function"
-      let v ← match arg with
-        | some v => requireType x.span a v
-        | none => check a x
-      return ⟨b, .app u.term v.term, .app u.lowers v.lowers⟩
     | .lambda (p :: rest) e =>
       if h : Linear gs.ns (p :: rest) then do
         let (dom, cod) := match hint with | some (.arr a b) => (some a, some b) | _ => (none, none)
         if (simple p).isSome then
           let ⟨(x, a), ha⟩ ← domainIn gs.ns s.params fuel p dom
-          let ⟨b, t, ht⟩ ← synthUsing hints name fuel ((x, a) :: ls) (curry rest e) { result := cod }
+          let ⟨b, t, ht⟩ ← step ((x, a) :: ls) (curry rest e) { result := cod }
           return ⟨.arr a b, .lam t, .lam h ha ht⟩
         else
           let inferred := hints.domain p
@@ -162,14 +167,14 @@ def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path)
             | _, _ => reject p.span "missing pattern domain"
           let widths := if inferred.isSome then hints.slot else fun _ => none
           let ⟨c, hc⟩ ← readCaptureWith gs.ns s widths fuel p a
-          let ⟨b, t, ht⟩ ← synthUsing hints name fuel (c.scope ls) (curry rest e) { result := cod }
+          let ⟨b, t, ht⟩ ← step (c.scope ls) (curry rest e) { result := cod }
           return ⟨.arr a b, c.lambda ls t, .patternLam h hc ht⟩
       else reject p.span "duplicate parameter"
     | .cases (some x) [(p, e)] =>
       if h : Linear gs.ns [p] then do
         let ⟨a, u, hu⟩ ← go x none
         let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
-        let ⟨b, v, hv⟩ ← synthUsing hints name fuel (c.scope ls) e ex
+        let ⟨b, v, hv⟩ ← step (c.scope ls) e ex
         return ⟨b, .app (c.lambda ls v) u, .matchOne h hc hu hv⟩
       else reject p.span "duplicate pattern binding"
     | .cases none [(p, e)] => do
@@ -183,14 +188,14 @@ def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path)
           if lin : Linear gs.ns [p] then do
             let ⟨a, u, hu⟩ ← go (Elaboration.annotate b.annotation b.body) none
             let ⟨c, hc⟩ ← readCapture gs.ns s fuel p a
-            let ⟨t, v, hv⟩ ← synthUsing hints name fuel (c.scope ls) body ex
+            let ⟨t, v, hv⟩ ← step (c.scope ls) body ex
             return ⟨t, .app (c.lambda ls v) u, .patternLet h' lin hc hu hv⟩
           else reject p.span "duplicate pattern binding"
         | _ => reject sp "unsupported local binding pattern"
       | some (x, rhs) =>
         if free : gs.ns.constructorAt [x.val] = none then do
           let ⟨a, u, hu⟩ ← go rhs none
-          let ⟨t, v, hv⟩ ← synthUsing hints name fuel ((x.val, a) :: ls) body ex
+          let ⟨t, v, hv⟩ ← step ((x.val, a) :: ls) body ex
           return ⟨t, .app (.lam v) u, .letIn h free hu hv⟩
         else reject x.span "constructor pattern in numeric binding"
     | .ite x y z => do
@@ -198,11 +203,6 @@ def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path)
       let ⟨a, t⟩ ← recur y ex
       let f ← check a z
       return ⟨a, .app (.app (.app (.cond a) c.term) t.term) f.term, .ite c.lowers t.lowers f.lowers⟩
-    | .tuple [x, y] => do
-      let (l, r) := match hint with | some (.prod a b) => (some a, some b) | _ => (none, none)
-      let ⟨a, u⟩ ← go x l
-      let ⟨b, v⟩ ← go y r
-      return ⟨.prod a b, .app (.app (.pair a b) u.term) v.term, .pair u.lowers v.lowers⟩
     | .binop x op y => do
       let ⟨a, t, h⟩ ← recur ⟨sp, Elaboration.operatorApp x op y⟩ ex
       return ⟨a, t, .binop h⟩
@@ -218,6 +218,84 @@ def synthUsing (hints : Hints gs) (name : (ls : Locals s) → (p : Surface.Path)
     | .access x first last => do
       access x first last (← go x none) hint
     | _ => reject sp "unsupported expression in numeric signature"
+
+/-- The fields collect the written arity. The term uses the native
+right-associated binary products, the key uses the shared tuple head. -/
+structure Fields (gs : Resolution F s) (ls : Locals s) (xs : List Surface.Expr) where
+  type : s.params.Ty
+  keys : List s.params.Ty
+  count : keys.length = xs.length
+  checked : CheckedIn gs ls (.tuple xs) type (TupleShape.Symbolic.tuple keys)
+
+def fields (go : (e : Surface.Expr) → Option s.params.Ty → Check (Grouped gs ls e.val))
+    (x y : Surface.Expr) (xs : List Surface.Expr) (hint : Option s.params.Ty) :
+    Check (Fields gs ls (x :: y :: xs)) := do
+  let (l, r) := match hint with | some (.prod a b) => (some a, some b) | _ => (none, none)
+  let ⟨a, k, u⟩ ← go x l
+  match (dependent := true) xs with
+  | [] =>
+    let ⟨b, j, v⟩ ← go y r
+    return ⟨.prod a b, [k.getD a, j.getD b], rfl, .app (.app (.pair a b) u.term) v.term, .pair u.lowers v.lowers⟩
+  | z :: zs =>
+    let ⟨b, js, count, v⟩ ← fields go y z zs r
+    return ⟨.prod a b, k.getD a :: js, congrArg Nat.succ count, .app (.app (.pair a b) u.term) v.term,
+      .tuple u.lowers v.lowers count⟩
+
+/-- The required key and the carrier must both agree on the whole
+admitted domain. A proof of carrier equality alone cannot erase tags. -/
+def Grouped.at (v : Grouped gs ls e) (sp : Surface.Span) (a d : s.params.Ty) :
+    Check (CheckedIn gs ls e a d) :=
+  if same : Solver.compatible s.scheme.ranges v.type a then
+    if keys : Solver.compatible s.scheme.ranges (v.key?.getD v.type) d then
+      .ok ⟨.convert v.checked.term (Solver.compatible_sound same),
+        .keyedConvert v.checked.lowers (Solver.compatible_sound keys)⟩
+    else reject sp "conflicting symbolic tuple grouping"
+  else reject sp "type mismatch or unproved size equality"
+
+def Grouped.apply {f x : Surface.Expr} (u : Grouped gs ls f.val)
+    (arg : s.params.Ty → Check (Grouped gs ls x.val)) : Check (Grouped gs ls (.app f x)) :=
+  match u with
+  | ⟨.arr a b, none, h⟩ => do
+    let v ← requireType x.span a (← (← arg a).close x.span)
+    return ⟨b, none, .app h.term v.term, .app h.lowers v.lowers⟩
+  | ⟨.arr a b, some (.arr d r), h⟩ => do
+    let v ← (← arg a).at x.span a d
+    return ⟨b, some r, .app h.term v.term, .app h.lowers v.lowers⟩
+  | _ => reject f.span "expected function"
+
+abbrev Reader (gs : Resolution F s) :=
+  (ls : Locals s) → (p : Surface.Path) → Expected s.params.Ty → Check (Grouped gs ls (.ident p))
+
+def synthKeys (hints : Hints gs) (name : Reader gs) :
+    Nat → (ls : Locals s) → (e : Surface.Expr) → Expected s.params.Ty → Check (Grouped gs ls e.val)
+  | 0, _, e, _ => reject e.span "expression depth exhausted"
+  | fuel+1, ls, ⟨sp, node⟩, ex =>
+    let recur := synthKeys hints name fuel
+    let go := fun e result => recur ls e { result }
+    match node with
+    | .ident p => name ls p ex
+    | .paren x => do
+      let ⟨a, k, t, h⟩ ← recur ls x ex
+      return ⟨a, k, t, .paren h⟩
+    | .block x => do
+      let ⟨a, k, t, h⟩ ← recur ls x ex
+      return ⟨a, k, t, .block h⟩
+    | .app f x => do
+      let arg := (go x none).toOption
+      let u ← recur ls f { ex with args := arg.map Grouped.type :: ex.args }
+      u.apply (f := f) (x := x) fun a => match arg with
+        | some v => .ok v
+        | none => go x (some a)
+    | .tuple (x :: y :: xs) => do
+      let u ← fields go x y xs (ex.hint Ty.arr)
+      return ⟨u.type, some (TupleShape.Symbolic.tuple u.keys), u.checked⟩
+    | e =>
+      let step := fun ls x guide => (recur ls x guide).bind (Grouped.close x.span)
+      (synthNode hints step fuel ls sp e ex).map Grouped.plain
+
+def synthUsing (hints : Hints gs) (name : Reader gs) (fuel : Nat)
+    (ls : Locals s) (e : Surface.Expr) (ex : Expected s.params.Ty) : Check (SynthIn gs ls e.val) :=
+  (synthKeys hints name fuel ls e ex).bind (Grouped.close e.span)
 
 def synthWith := synthUsing (gs := gs) {}
 

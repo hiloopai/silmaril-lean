@@ -108,10 +108,9 @@ end Rows
 
 namespace Unused
 
-/-- The pinned checker assigns this signature to the unsigned RHS. Supply
-it explicitly because the Boolean result cannot recover the parameter. -/
-def src := lem_files% ["basic_exprs.lem" => "val test58 : forall 'a. bool
-let test58 = exists x y . x\x20"]
+/-- The unsigned declaration at line 98, including the trailing space.
+The checker retains the type of y in the scheme. -/
+def src := lem_files% ["basic_exprs.lem" => "let test58 = exists x y . x\x20"]
 
 include ok in
 theorem checked : (Lem.Standard.linkFiles t src.val (some q)).toOption.isSome := by

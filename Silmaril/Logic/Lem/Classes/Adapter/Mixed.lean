@@ -244,32 +244,22 @@ def inferGroups {F : Fragment} (B : Backend F) (widths : List Nat)
   let ty ← regroup widths sig.body
   return ⟨⟨sig.arity, ty⟩, needs.eraseDups⟩
 
-/-- Lem enumerates residual constraints by module path, class name
-and parameter. Parameters here use their inferred indices. -/
-def requirementOrder {n} (x y : Requirement n) : Bool :=
-  match compare x.cls.path.dropLast y.cls.path.dropLast with
-  | .lt => true
-  | .gt => false
-  | .eq => match compare x.cls.path.getLast? y.cls.path.getLast? with
-    | .lt => true
-    | .gt => false
-    | .eq => x.param.val ≤ y.param.val
+/-- Images and displays require SetType of their output element.
+Instance search discharges or decomposes that goal. If the canonical
+class is absent, only the plain scheme is proposed. -/
+def Context.setResult (ctx : Context) (F : Fragment) (t : Ty 1) :
+    Symbol (F.sum Elaboration.claimSymbols) ⟨1, t⟩ :=
+  match ctx.setType? with
+  | none => .plain (.inr ([], none))
+  | some c => .qualified ⟨⟨1, t⟩, [⟨c, 0⟩]⟩ (.inr ([], none))
 
-/-- Small dictionary tables reduce directly in kernel proofs of linked exports. -/
-def orderedRequirements {n} (xs : List (Requirement n)) :=
-  match xs with
-  | [] | [_] => xs
-  | [x, y] => if requirementOrder x y then xs else [y, x]
-  | _ => xs.mergeSort requirementOrder
+def Context.imageResult (ctx : Context) (F : Fragment) :
+    Symbol (F.sum Elaboration.claimSymbols) Elaboration.Restriction.PairImage.result :=
+  ctx.setResult F Elaboration.Restriction.PairImage.result.body
 
-theorem orderedRequirements_eq {n} (xs : List (Requirement n)) :
-    orderedRequirements xs = xs.mergeSort requirementOrder := by
-  unfold orderedRequirements
-  split <;> simp only [List.mergeSort_nil, List.mergeSort_singleton, List.mergeSort_pair]
-
-theorem orderedRequirements_perm {n} (xs : List (Requirement n)) :
-    (orderedRequirements xs).Perm xs := by
-  rw [orderedRequirements_eq]; exact List.mergeSort_perm ..
+theorem Context.imageResult_needs (ctx : Context) (F : Fragment) :
+    (ctx.imageResult F).needs = ctx.setType?.toList.map (fun c => ⟨c, (0 : Fin 1)⟩) := by
+  unfold Context.imageResult Context.setResult; cases ctx.setType? <;> rfl
 
 def proposeWith (w : World) (ctx : Context) (ns : Namespace)
     (atom : Surface.Expr → Option (Elaboration.Entry (source w.frag))) (fuel : Nat) (rhs : Surface.Expr) :
@@ -277,12 +267,24 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
   let (ps, body) := match (proposalHead rhs).val with
     | .lambda args b => (args, b)
     | _ => ([], rhs)
+  if let some tagged := Elaboration.Restriction.GuardedImage.codomain? w ns ps body then
+    let cls ← ctx.setType?
+    return ⟨Elaboration.Restriction.GuardedImage.scheme tagged, [⟨cls, (0 : Fin 2)⟩]⟩
   let v := hintWorld w ctx
   let rs ← load w ctx.factories
   let B := Backend.mk w.data rs.val fuel
   let lift : Hom w.frag (w.frag.sum Elaboration.claimSymbols) := Hom.left
-  let withPredicates := Elaboration.proposalTree v ns (Symbol.map lift) atom
-    (fun _ => some (.plain (.inr ([], none)))) fuel
+  -- Anonymous symbols stay in the inference fragment. Only set
+  -- construction adds a class requirement.
+  let withPredicates := fun ls src =>
+    let hint : (s : Scheme) → (source (w.frag.sum Elaboration.claimSymbols)).Const s :=
+      fun _ => .plain (.inr ([], none))
+    let op : Elaboration.Restriction.PairImage.Ops (source (w.frag.sum Elaboration.claimSymbols)) := {
+      bind := hint _, bindOne := hint _, uncurry := hint _
+      finish := ctx.imageResult w.frag
+      ofList := ctx.setResult w.frag Elaboration.Restriction.PairImage.display.body }
+    Elaboration.proposalTree v ns (Symbol.map lift) atom
+      (fun _ => some (hint _)) fuel ls src (some op)
   let groups := (ps.mapM formalGroup).filter fun gs =>
     !gs.flatten.any (Pattern.Linker.needsPattern ns)
   let some groups := groups | do
@@ -296,10 +298,9 @@ def proposeWith (w : World) (ctx : Context) (ns : Namespace)
   let input := Elaboration.curry groups.flatten body
   let widths := groups.map List.length
   if let some expr := Elaboration.literalProposal v ns atom fuel [] input then
-    inferGroups B widths expr
+    let q ← inferGroups B widths expr
+    return {q with needs := collectionRequirements q.needs}
   else
-    -- Keep anonymous predicate constraints outside the executable
-    -- fragment, just as in a claim matrix. They require no dictionary.
     let expr ← withPredicates [] input
     let q ← inferGroups (B.map lift) widths expr
     return {q with needs := orderedRequirements q.needs}

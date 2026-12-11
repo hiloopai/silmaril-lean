@@ -241,7 +241,7 @@ domain. The remaining expression may use names, literals, size
 variables, applications, conditionals, vectors, indexing and slicing.
 An ascription or parenthesis cannot conceal another binder.
 Unsupported patterns, inner lets, matches and qualified installations
-still fail when name restrictions apply.
+still fail in restricted numeric families.
 
 [`NameRestriction.family_checked`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Thms.lean)
 takes a job in a typed file, the original binding, a nonempty visible
@@ -252,6 +252,26 @@ every admitted length assignment and every ordinary type substitution.
 the body ignores that argument. A bare type parameter could become
 any restricted head, so its spelling must satisfy every visible rule.
 This last check can be stricter than a check on an open type alone.
+
+Ordinary definitions and claims can consume these families in a
+restricted scope. The [name checker](../../../Silmaril/Logic/Lem/NameRestriction/Check.lean)
+follows the lowered vector constructors and projections.
+`Safe.vector_iff` characterizes name safety of `Vector.build` by
+safety of **every** source element at its lowering. `Safe.access_iff`
+recovers the operand check even for an empty slice. Binder-free
+match inputs retain all their local sites when a row ignores the input.
+Length expressions have no term binders. The numeric checker still
+requires a strict index bound or ordered half-open slice bounds.
+
+The [clients](../../../Silmaril/Logic/Lem/Numeric/Adapter/Names/Tests.lean)
+include a module alias and a type abbreviation of a restricted indexed
+datatype. Both the binder receiving an indexed element and any unused
+binder in a discarded element must obey the original rule. When
+comparing with pinned Lem, pass the **consumer as an output root**.
+Lem skips its [expression and pattern spelling checks][nameChecks]
+for input-only modules.
+
+[nameChecks]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/main.ml#L231-L255
 
 [nameSections]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/basic_type.lem#L11-L13
 
@@ -279,21 +299,22 @@ lists, the outer at elements.
 
 - [`Adapter.fromResult?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Domains.lean)
   runs after forward synthesis fails. It follows canonical family
-  applications, conditionals and vector literals in the declaring
+  applications, conditionals, tuples and vector literals in the declaring
   scope. It does not look through shadowing binders. Each spine keeps
   its original operands, in order. The ordinary numeric installer
   rechecks the entire source against the proposed arrow, with empty
   inferred ranges and an admission witness. Explicit specifications
   still determine their own domains and ranges.
-- [`Adapter.determineBy?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
+- [`Adapter.byPivots?`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Determination.lean)
   requires an independent pivot for every length and an observation
-  of every type slot. `Match.Determines.unique` identifies **any** Core
+  of every type slot. `Match.Unique` identifies **any** Core
   substitution giving all the observations at an admitted assignment.
   `determine?` and `Determined.unique` cover a single observed result.
   [The proof](../../../Silmaril/Proofs/Logic/Lem/Numeric/Determination.lean)
   inverts the specialized nominal heads and nested arguments before
   invoking `solve?_unique`. The usual `Match` also proves agreement and
-  admission. `clear_erase` makes the tuple check on the whole arrow
+  admission. `determineBy?` additionally requires unique grouping.
+  `clear_erase` makes this check on the whole arrow
   independent of the chosen size sample. Renaming variables in a
   noninjective width cannot justify inferring a missing domain.
 - [`Shallow.FamilyValue.indexed` and `Numeric.Adapter.Imported.eval_indexed`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed.lean)
@@ -335,10 +356,10 @@ of a partial application. A result annotation can be omitted if
 the operand observations suffice. This search introduces no fresh
 parameters or constraints.
 
-[`Match.Determines.value_at`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean)
+[`Match.Unique.value_at`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Thms.lean)
 identifies the native specialization for **any** Core substitution
 giving the observed types. It proves the callee ranges at that
-substitution. `refined_value` proves agreement with a checked match
+substitution. `Match.Determines.refined_value` proves agreement with a checked match
 that retains the observations and adds others. Both theorems apply to
 the specialization in `Match.compile` and `Match.targets_realized`.
 
@@ -348,6 +369,50 @@ still has type `vector 'a ''i`. `Numeric.Indexed.Operands.shape`
 checks the order of both sets of slots. `world_eq` and `value_eq`
 prove agreement with the explicitly annotated client in both Standard
 targets for all pairs of sizes and pointed carriers.
+
+#### Tuple payloads inside symbolic families
+
+```lem
+type row ''w 'a ''h = vector bool ''w * 'a * vector bool ''h
+type box ''m 'a ''n = B of (row ''n 'a ''m) * bool
+let mk x y z : box ''i 'a ''j = B (x,y,z) true
+```
+
+The result determines the widths of `x` and `z` in reverse order.
+The carrier proposal follows the right-associated product to find
+the missing parameter types. The installer checks the original
+arguments, so `B (x,(y,z)) true` fails even though it would use the
+same carrier. A class-constrained definition can compute a field
+with `tag xs.[0]` when its scheme supplies a dictionary and proves
+the vector nonempty.
+
+- [`Source.LowersIn`](../../../Silmaril/Logic/Lem/Numeric/Source/Expression.lean)
+  carries a symbolic key. Within a call, an indexed head can
+  introduce original tuple tags. A tuple literal introduces exactly
+  its source arity. Parentheses and partial applications retain
+  keys. A conversion must preserve the specialized key as well as
+  the carrier at every admitted assignment.
+- [`KeyReference.at_member`](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Symbolic/Thms.lean)
+  takes a grouped reference and any admitted assignment where its
+  original scheme is ambiguous. It identifies the actual canonical
+  symbol, obtains the same constructor scheme as the pattern reader
+  and proves validity and erasure of the specialized key.
+- `Source.LowersIn.tuple_arity` recovers the written arity from the
+  specialized tuple key at any one admitted assignment.
+  `components` and `at_application` recover the original operands
+  and their values in every environment, including conversions.
+- `Adapter.Reference.eval_indexed` takes a resolved, exclusive key,
+  the exported sized member and a conservative extension. One pair
+  of symbolic substitutions identifies the native curried injection
+  on the original carriers for every admitted caller assignment.
+
+Local types, exported numeric signatures and dictionaries still use
+binary products. The checker rejects a flat tag that would escape
+into one of those positions, including through a transparent type
+abbreviation. A nonconstructor reference needs a uniquely grouped
+original scheme. [Source cases](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Symbolic/Tests.lean)
+exercise the inferred and declared arrow, four fields, conflicting
+abbreviations and a qualified vector call.
 
 #### Forwarding a canonical family
 
@@ -403,16 +468,17 @@ connect the source rule to the installed symbols and native values.
   the final world.
 
 [The differential tests](../../../Silmaril/Logic/Lem/Numeric/Shallow/Indexed/Tests.lean)
-cover 37 two-file clients, including the [original declarations of E
+cover 50 two-file clients, including the [original declarations of E
 and F][sizeddecls], with both `linkSources` and `linkAfter`. They also
 exercise a second size present only in a nominal result, forwarding
 through imported functions, and a positive affine pivot.
 
-The pinned typechecker accepts three cases that the fallback declines.
-They involve an ambiguously grouped domain or a nested call with a
-hidden size or a missing lower bound.
-The pin introduces a fresh hidden parameter in one printed scheme and
-omits the lower bound in another. Conversely, its
+A nested pair in a result annotation can now determine a matching
+nested pair inside the inferred domain. Three reference-positive
+cases still fail. For a nested call the pin adds a hidden size to
+the printed scheme or drops a lower bound. In the qualified vector
+client it accepts an index of zero without a positive length
+requirement. An empty vector disproves that obligation. Conversely, its
 [numeric comparison][sizecompare] reports a mismatch at child
 indices `w + j` and `w + 1` in `Pack (payload x)`. With identical
 declarations it accepts `Pack x` and prints the expected field indices
@@ -791,8 +857,9 @@ literal, even in an unused local binding.
   relates the original operands in order to the selected reference and to
   the premises justified by the common checker.
 - `InstanceKeys.inst.fits` and `determined` constrain every occurrence
-  of each parameter to the same key. The unspecialized plain type at
-  the chosen size must itself have unique grouping.
+  of each parameter to the same key. In dictionary selection,
+  `InstanceKeys.clear` proves the scheme at the chosen size itself
+  has unique grouping before ordinary type substitution.
 - [`Application.denotes`, `PlainHead.denotes` and `Constrained.Selection.native`](../../../Silmaril/Logic/Lem/Numeric/Shallow/Application.lean)
   characterize the value in every environment. For a fixed selection
   the original factory trees determine the dictionary values.
@@ -808,6 +875,82 @@ class goals. A plain typed import specifies Core types and has no
 dictionary choice.
 [Source regressions](../../../Silmaril/Logic/Lem/Numeric/Adapter/Constrained/KeyTests.lean)
 exercise both target selections with separate provider and caller files.
+
+### Indexed constructor operands
+
+The datatype adapter checks indexed constructors when it knows the
+result type. A numeric application can infer the result from operand
+types even if a field has ambiguous tuple grouping.
+
+```lem
+type row ''w 'a ''h = vector bool ''w * 'a * vector bool ''h
+type box ''m 'a ''n = B of (row ''n 'a ''m)
+let a = [|true;false|]
+let b = [|true|]
+let q = B (a,true,b)
+```
+
+The inferred type is `box 1 bool 2`. Each index has a witness in a
+different vector. Replacing the triple by `(a,(true,b))` conflicts
+with the declaration. If no field determines a width, a result
+annotation can supply it.
+
+```lem
+type t ''n = Item of (bool * bool * bool)
+val q : t 1
+let q = Item (true,false,false)
+```
+
+The nested pair `Item (true,(false,false))` has the same Core carrier
+and conflicts with this declaration. The [numeric operand
+checker](../../../Silmaril/Logic/Lem/Numeric/Adapter/Grouping.lean)
+uses the [datatype reader](../../../Silmaril/Logic/Lem/Datatype/Adapter/Expression/Indexed/Defs.lean)
+to identify an indexed constructor and the nominal result of any
+remaining arrows. The [pattern resolver](lem-patterns.md#length-indexed-parents)
+checks the installed symbolic profile. The caller compares the
+**whole specialized scheme** before fitting the written operand keys.
+
+Three [instance laws](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/Thms.lean)
+connect this check to the original declaration.
+
+- `InstanceKeys.canonical` takes an ambiguous scheme and a resolved
+  expression name. The constructor and expression resolve to the same
+  canonical key, with empty ordinary lookup and the constructor scheme
+  used by the call.
+- `InstanceKeys.indexed_arrow` recovers the common first-class
+  `Shape.Grouping` at the entire inferred arrow. The name must be
+  unshadowed and the grouped residual must end at a nominal head
+  outside the reserved tuple namespace. No expected result guide
+  or hypothesis about a second checker run is needed.
+- `InstanceKeys.indexed_domains` takes a declared constructor arrow,
+  its installed scheme at the nominal result and a checked call with
+  that grouped residual type. For a parent outside the reserved tuple
+  namespace, the supplied and remaining domains together equal the
+  declared payload list after size evaluation and type substitution.
+  This holds for arbitrary widths and grouped ordinary arguments.
+  `Imported.eval_constructor` gives the tagged injection in any
+  extension that retains the datatype model.
+
+The [source tests](../../../Silmaril/Logic/Lem/Numeric/Adapter/Nominal/GroupedTests.lean)
+cover module aliases, includes, partial application and an abbreviation
+that reorders two sizes and adds one. The differential suite uses
+Lem's input-only mode for these clients because HOL4 output generation
+can stall on a fixed-size constructor. Among 20 clients, both
+implementations agree on 18. Changing the example above to `t 0`
+works in Standard. Pinned Lem rejects it with a residual constraint
+`(''a * -1) = 0`, even if the payload is just `bool`. Its
+[normalizer](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1175-L1182)
+removes a zero addend, and
+[`solve_solo`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/types.ml#L1688-L1711)
+retains a lone variable times a coefficient. Standard reads zero
+directly from the nominal result and checks the instance there.
+
+A module alias or include preserves the constructor key. A fresh
+definition such as `let mk = Item` retains the family, and its typed
+Core import at any width has the original denotation. A source call
+to `mk` still lacks the grouping of the triple. A function name
+cannot acquire a constructor tag just to recover that grouping.
+General symbolic tuple bodies also need their own source keys.
 
 ### Expected result keys
 

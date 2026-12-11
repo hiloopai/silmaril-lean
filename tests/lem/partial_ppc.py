@@ -81,7 +81,8 @@ def compare(work, src, body):
         "-I", lib / "num_impl_zarith", lib / "extract.cmxa", *(n + ".ml" for n in imported),
         "machineDefValue.ml", "observations.ml", "-o", "observations", cwd=work)
     run(work / "observations", cwd=work)
-    print("PPC slices and both printers checked. OCaml passed 1,296 images, 7 unary, 49 binary and 100 substitution cases.")
+    print("PPC slices and both printers checked. OCaml passed 256 filters, 1,296 images, "
+          "7 unary, 49 binary and 100 substitution cases.")
 
 
 def parameters(work, src, inputs):
@@ -153,11 +154,9 @@ def linked(work, src, body):
         data = source.read_bytes()
         if n == "machineDefValue":
             data = body.encode()
-        elif n == "machineDefUtils":
-            lines = data.splitlines(keepends=True)
-            data = b"".join(lines[:61] + lines[203:211])
         (stage / (n + ".lem")).write_bytes(data)
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms",
+        "+Silmaril.Logic.Lem.Sugar.Examples.PPC.Thms")
     env = driver_environment(work, coverage=True)
     print(run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
               *compiled_standard(work), "--run", HERE / "partial/Linked.lean",
@@ -185,7 +184,7 @@ def check(work, remote, imports):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repository", nargs="?", type=Path)
-    parser.add_argument("--linked", action="store_true", help="check six saved PPC bodies with complete library imports")
+    parser.add_argument("--linked", action="store_true", help="check seven saved PPC bodies with complete library imports")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         check(Path(tmp), str(args.repository.resolve()) if args.repository else URL, args.linked)

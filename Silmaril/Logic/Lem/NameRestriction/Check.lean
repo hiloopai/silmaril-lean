@@ -72,6 +72,14 @@ def collect (ns : Namespace) : Nat → (ls : List String) → (Γ : Ctx n ls.len
     let a ← collect ns k ls Γ l.val t
     let b ← collect ns k ls Γ (.list rest) u
     return ⟨a.val ++ b.val, .list a.property b.property⟩
+  | _+1, _, _, .vector [], .global _ => some ⟨[], .emptyVector⟩
+  | k+1, ls, Γ, .vector (l :: rest), .app (.app (.global _) t) u => do
+    let a ← collect ns k ls Γ l.val t
+    let b ← collect ns k ls Γ (.vector rest) u
+    return ⟨a.val ++ b.val, .vector a.property b.property⟩
+  | k+1, ls, Γ, .access src _ _, .app (.global _) t => do
+    let a ← collect ns k ls Γ src.val t
+    return ⟨a.val, .access a.property⟩
   | _+1, ls, Γ, .cases (some src) [], _ =>
     match h : scrutinee? ls Γ src with
     | none => none

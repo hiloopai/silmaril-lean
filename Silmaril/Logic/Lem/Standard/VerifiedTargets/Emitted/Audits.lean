@@ -5,6 +5,7 @@ import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Maybe
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Order.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms

@@ -30,6 +30,14 @@ meta import Silmaril.Logic.Lem.Numeric.Shallow.Indexed.Tests
 #eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Indexed.cases).compress
 """
 
+GROUPED = b"""
+module
+meta import Lean.Data.Json
+import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests
+meta import Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests
+#eval IO.println (Lean.toJson Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests.cases).compress
+"""
+
 CLASSES = r"""
 module
 meta import Lean.Data.Json
@@ -206,6 +214,11 @@ def check_indexed(src, work):
         "hidden": "forall ''a ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "noRange": "forall ''n ''p 'a. (vector 'a ''n) -> Nodes.pack 'a ''n ''p",
         "nominal": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (Nodes.tag ''j 'b) -> Nodes.tag ''j 'b",
+        "symbolicFlat": "forall ''n. bool -> Nodes.t ''n",
+        "symbolicPair": "forall ''n. bool -> Nodes.t ''n",
+        "symbolicRow": "forall ''i ''j 'a. (vector bool ''j) -> 'a -> (vector bool ''i) -> Nodes.box ''i 'a ''j",
+        "qualifiedBound": "forall ''n 'a. Tag 'a => vector 'a ''n -> box ''n 'a ''n",
+        "qualifiedRow": "forall ''n 'a. Tag 'a; ''n >= 1 => vector 'a ''n -> box ''n 'a ''n",
         "joint": "forall ''i ''j 'a 'b. (vector 'a ''i) -> (vector 'b ''j) -> Nodes.tag ''j 'b",
         "operand": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> Nodes.tag ''i 'a",
         "noResult": "forall ''i 'a. (vector 'a ''i) -> (vector 'a ''i) -> vector 'a ''i",
@@ -245,10 +258,51 @@ def check_indexed(src, work):
                 theory = (work / "Client.thy").read_text()
                 if "('a list),_)vector" not in theory or "Pack (Tag x)" not in theory:
                     raise SystemExit("pinned Isabelle application or erased width changed")
-    if differences != {"grouped", "hidden", "noRange", "sum", "shift"}:
+    if differences != {"hidden", "noRange", "sum", "shift", "qualifiedBound"}:
         raise SystemExit(f"unexpected indexed acceptance differences {sorted(differences)}")
     print(f"{len(cases)} two-file indexed clients on both Standard targets, "
           f"{len(differences)} expected typing differences, both pinned printers checked")
+
+
+def check_grouped(src, work):
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Numeric.Adapter.Nominal.GroupedTests")
+    cases = json.loads(run("lake", "env", "lean", "--stdin", input=GROUPED))
+    zero = {"zero", "scalarZero"}
+    if not zero.issubset(name for name, _ in cases):
+        raise SystemExit("missing zero-width constructor comparison")
+    for name, (inputs, observations) in cases:
+        args = []
+        for filename, source in inputs:
+            (work / filename).write_text(source, encoding="utf-8")
+            args.extend(["-i", filename])
+        # Input-only mode exercises each target's typechecker. The pinned
+        # HOL printer can hang when emitting a fixed-size constructor.
+        for target in ("-ident", "-hol", "-isa"):
+            p = subprocess.run([src / "bin/lem", target, "-print_env", "-wl", "ign", *args],
+                               cwd=work, env=dict(os.environ, LEMLIB=str(src / "library")),
+                               capture_output=True, timeout=60, text=True)
+            if name in zero:
+                error = "= 0 is required by let definition but not implied by val specification"
+                if observations is None or p.returncode != 1 or error not in p.stderr:
+                    raise SystemExit(f"{name} unexpected {target} zero-width result\n{p.stderr}")
+            elif observations is None:
+                error = {"width": "Constraints, including", "sharedWidth": "Constraints, including",
+                         "shadow": "unbound field name"}.get(
+                    name, "type mismatch: application expression")
+                if p.returncode != 1 or f"Type error: {error}" not in p.stderr:
+                    raise SystemExit(f"{name} expected a {target} {error} error\n{p.stderr}")
+            else:
+                result = "Nodes.t 1"
+                if name in ("rows", "partial", "inferred"):
+                    result = "Nodes.packet 1 bool 2"
+                if name in ("operands", "indexed"):
+                    result = "Nodes.box 1 bool 2"
+                if name == "inferredPrefix":
+                    result = "Nodes.box 2 bool"
+                if p.returncode or f"val q : {result}" not in map(str.strip, p.stdout.splitlines()):
+                    raise SystemExit(f"{name} missing grouped result at {target}\n{p.stderr}")
+    print(f"{len(cases)} indexed constructor clients on both Standard targets, "
+          f"{len(zero)} expected zero-width differences from pinned input-only checking")
 
 
 def check_classes(src, work, translate):
@@ -337,6 +391,7 @@ def check(work, remote):
     run(lib / "probe", cwd=lib)
     print(f"{len(cases)} cases, {len(differences)} expected acceptance differences, OCaml probes passed")
     check_indexed(src, work)
+    check_grouped(src, work)
     check_classes(src, work, translate)
 
 

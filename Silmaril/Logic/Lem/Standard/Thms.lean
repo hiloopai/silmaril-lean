@@ -75,8 +75,8 @@ theorem Linked.inactiveSpec (b : Linked t ss) {s d x ascii sig prior}
         Unavailable.Inactive.Origin t x ascii rest :=
   Proofs.inactiveSpec b job ordinary checked ext
 
-/-- Full-space semantics for plain predicates, under the very same rules.
-Generated witnesses and modes still need executable implementations. -/
+/-- Full-space semantics for predicates and witness checkers.
+Search functions still need executable implementations. -/
 noncomputable def Prepared.logicalHooks (p : Prepared t) :=
   (p.adapterWith (Indreln.Source.Adapter.logical t p.types p.realizer)).hooks
 
@@ -246,6 +246,15 @@ theorem Linked.collection (d : Linked t ss) {s l x ascii ty} {o : Library.Collec
     ∃ info f, Library.Collections.Origin t s info o (.spec x ascii ty) ∧
       d.prepared.collections o = some f ∧ Library.Collections.Realized o f d.development.world.frame :=
   Proofs.collection d job key
+
+/-- Recover an ordinary datatype rule on either declaration channel in a combined policy. -/
+theorem Prepared.datatypeDecl (a : Prepared t) {w s l ds pub v}
+    (h : a.rules.declaration w s ⟨l, .types ds⟩ pub v ∨
+      ∃ cs, a.rules.declarationStep w s ⟨l, .types ds⟩ pub v cs)
+    (localType : ∀ x c, ds = [x] → ¬ Library.Scalar.Declares s.path x c)
+    (localWord : s.path = ["Machine_word"] → ∀ x, ds = [x] → Library.Word.opaque? (wordProfile a.size) x = none) :
+    Datatype.Adapter.Declaration a.groups w s ⟨l, .types ds⟩ pub v :=
+  Proofs.datatypeDecl a h localType localWord
 
 /-- Except for the special Num and Machine_word opaque heads, every source group allocates
 its declared types and exports its constructors. The tail extension transports

@@ -712,6 +712,49 @@ The kernel checks the soundness of the Lean functions. Running them
 on the eleven pinned files supplies executable evidence of success.
 The kernel does not reduce that whole link or import native proof objects.
 
+#### Linked sequence arithmetic
+
+Import [`Word.Schemas.Linked.OperatorLaws`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Linked/OperatorLaws.lean).
+`Operators.check?` starts with the [certificate for a single link](#proving-the-equations-on-each-complete-link).
+It checks the two higher-order operators and the **16 named functions**
+in [Word's arithmetic examples](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/word.lem#L255-L419).
+Each entry in `Methods` includes a qualified lookup, exact scheme
+and value at the exported symbol. The checked reductions unfold
+the original class dispatchers. The lifting proof interprets the
+two optional tags and the source's comparison in `defaultMax`.
+`unary_compiled` and `binary_compiled` identify both operators with
+the separately checked source bodies for every integer callback.
+
+| Original `bitSequence_test` suffixes | Equation on the whole linked function |
+|---|---|
+| 1–4, 17–22 | `run_eq` applies integer addition, subtraction, multiplication, minimum or maximum at the joined width. |
+| 5 | `raised_eq` applies `Num.integerPow` to the signed base and natural exponent, then writes at the input width. |
+| 6, 6a, 7, 7a, 8, 8a | Both division instances call `bitSeqDiv`. `division` identifies the linked quotient and remainder with the compiled floor operations. |
+| 9–16 | `test_eq` compares the two signed integers under the indicated strict or weak order. |
+| 23–26 and negative operands | `step_eq` gives successor, predecessor and arithmetic negation. `numeral_eq` writes a numeral with no width bound. |
+
+`power_finite` gives the signed wrapped result at positive width.
+`power_unbounded` handles an absent tag and the exceptional zero
+width. The inputs can have redundant sign bits. This power uses
+[integer exponentiation](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1286-L1293).
+The [fixed-width Num powers](lem-numbers.md) have separate contracts.
+
+`Named.hol4_eq` and `Named.isabelle_eq` recover each function in the
+induced target models. `power_cross` and `binary_cross` compare two
+successful checks in raw coordinates. They allow distinct allocations,
+machine width profiles and sources. Standard chooses quotient zero and
+remainder equal to the dividend at divisor zero. `choices_iff` compares
+the linked Isabelle method with the compiled HOL4 body for **arbitrary**
+choices. Equality on all inputs holds precisely when the corresponding
+choice agrees. `nonzero` removes the choice condition for every nonzero
+signed divisor. This includes the six examples with divisor four.
+
+`lean-selected` requires both checks and rejects a power that ignores
+its exponent and exchanging quotient with remainder. Both prover
+replays check `power_sequence` and `integer_operators` on the
+generated Word functions themselves. No general choice at divisor
+zero is inferred from the external HOL4 proof.
+
 #### The five quantified equations
 
 `lean-selected` also checks the
@@ -813,7 +856,7 @@ python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/t
 ```
 
 The existing [kernel term readers](../../../tests/lem/emitted/) visit the
-five proved Word propositions in each prover. The [word runner](../../../tests/lem/library/words/verify.py)
+proved Word propositions in each prover. The [word runner](../../../tests/lem/library/words/verify.py)
 adds the qualified sequence type and the type variable of the second
 inverse. It checks the declaration order and the SHA-256 of each
 readback before generating any Lean code.
@@ -857,12 +900,138 @@ structural equality, full quantifier, list and product primitives.
   interpretation and the twelve typed method comparisons. Only
   `bitSeqFromBoolList_nothing` needs the Isabelle body check.
 
-The literal comparison covers these ten propositions. The remaining
-printed assertions are checked by the native provers and by the
-separate linked truth checks. Association of the exported fields
-with external kernel terms is tested by the readers. These results
-do not certify the upstream compiler or assert agreement with an
-arbitrary pre-existing interpretation of a foreign symbol.
+#### Comparing the stored Word assertions
+
+The native commands also accept `--readback` to save the full 216
+propositions in kernel syntax. The file contains 211 assertions
+followed by the five quantified lemmas. Either command can save the
+five-lemma Lean certificate at the same time.
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol --readback /tmp/hol.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa --word-lib /path/to/Word_Lib.tar.gz --readback /tmp/isa.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected --compare /tmp/hol.txt /tmp/isa.txt
+```
+
+| File | SHA-256 including final newlines |
+|---|---|
+| HOL4 | `aca95a16db6995cc3e9320d54b362a2865d71c864fc4c0da389df22161727586` |
+| Isabelle2026 | `5ffff250633efbc328b6e6b51b8868dad72cbb1d4a866cc86826d7d21b9630e6` |
+
+The [ordered checker](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Batch.lean)
+takes the Standard link, its checked sequence certificate, the
+constructor publications and a reader whose values agree with the
+runtime. It schedules rows from the linked assertion keys and requires
+unique keys, matching lengths, exact re-rendering and truth. The
+[theorem `selected`](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Thms.lean)
+recovers a row, a typed match and truth for **every** selected Word
+assertion, with exactly the original parsed expression.
+
+* The [equality check](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Assertions/Equality.lean)
+  compares binary methods before applying them. It uses the saved
+  `List.listEqualBy` proof for Boolean lists. It also reabstracts a
+  conditional as negation when the entire beta reduction matches.
+* `Aligned` relates applications, Boolean literals, exact method
+  templates and numerical subterms. The latter are parsed, typed
+  and re-rendered with a restriction of the
+  [Num catalogue](../../../Silmaril/Logic/Lem/Library/Numbers/Emitted/Arithmetic.lean).
+  Their values are compared at the source's actual nominal type.
+  This allows HOL4's `n2w` and Isabelle's injection from integers to
+  express the same fixed-width literal. The source's `int` and
+  `integer` remain distinct, as do `nat` and `natural`.
+* `Match.origin` proves equivalence at the original declaration.
+  `cross_target` uses the two readbacks, unique keys and the matching
+  linked obligations. `Match.hol4` and `Match.isabelle` give
+  satisfaction in target models interpreting the indicated symbols.
+  Each closed numerical subterm is one reference denoting the checked
+  Num expression. Sequence operations refer to the precise typed
+  exports. `fixed32` and `fixed64` recover the foreign bit operations
+  from their installations.
+
+The replay rejects replacing `bitSeqLess` by `bitSeqGreater` in
+`bitSequence_test12`. Both negated comparisons on equal operands
+are true. It also rejects narrowing a 64-bit assertion and changing
+the binary digits in the power example.
+
+The kernel proves soundness of the comparison algorithms. Acceptance
+of the full source and assertion files is an execution. The generated
+Lean certificates additionally check the literal fields of the five
+quantified lemmas per target. The prover readers and the compiler
+remain outside the Lean proof. The target theorems concern the given
+symbol interpretations and do not identify arbitrary foreign theories.
+
+#### Comparing the stored Machine_word assertions
+
+The [Machine_word checker](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Check.lean)
+compares **each operand value and the entire outer relation**. It
+allows different expressions inside a closed operand if they have
+the same typed value. The [Word checker](#comparing-the-stored-word-assertions)
+also compares the application structure outside numerical subterms.
+To compare both files in one eleven-source replay, run
+
+```sh
+python3 -B tests/lem/library/words/verify.py /path/to/lem hol \
+  --readback /tmp/hol.txt --machine-readback /tmp/m-hol.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem isa \
+  --word-lib /path/to/Word_Lib.tar.gz --readback /tmp/isa.txt --machine-readback /tmp/m-isa.txt
+python3 -B tests/lem/library/words/verify.py /path/to/lem lean-selected \
+  --compare /tmp/hol.txt /tmp/isa.txt --machine-compare /tmp/m-hol.txt /tmp/m-isa.txt
+```
+
+| Machine_word export | Assertions | SHA-256 including final newlines |
+|---|---:|---|
+| HOL4 | 50 | `726614fe4eeec7971b2b5f4b6a3941115d8270563b0e0bc9cbdb1b12aabe87b0` |
+| Isabelle2026 | 51 | `0ef5e52239793afaac84cd0efc77141e127827ae86729db6c970bdb86e290874` |
+
+Both kernels prove `machine_sizes` for `size_itself` and `size_test_fn`
+at every native word dimension. Only Isabelle selects `size_test`.
+The [reader](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Read.lean)
+checks qualified names, monomorphic types, bound variables and exact
+re-rendering of each row. The native files use widths 4, 5, 7, 8,
+11, 13 and 16. Each width needs a matching nominal type entry in
+the linked configuration. `Width.comparison` uses that entry and
+the [uniformity theorem](../../../Silmaril/Logic/Lem/Library/Word/Observations/Machine.lean)
+to evaluate order without computing the cardinality of a type.
+
+The [catalogue](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Catalogue.lean)
+uses the existing Num and word operations. HOL4 applies `LET f x`
+and Isabelle applies `Let x f`. `reduced_eq` proves that expanding
+these bindings and beta-reducing preserves the value. The
+[operand check](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Pairs.lean)
+compares the installed order or equality method as a function, checking
+all four inputs for Boolean equality. It handles outer negation by
+checking the full conditional in the linked term. Two regression
+tests decode the edited rows and verify that they are still true.
+The comparison rejects unsigned order in `signedLess_test_3` and
+the extraction equation relabelled as `update_test`.
+
+| Field operation | Lem arguments | HOL4 arguments | Isabelle arguments |
+|---|---|---|---|
+| Extract | `word_extract lo hi x` | `word_extract hi lo x` | `slice lo x` at the result width |
+| Update | `word_update x lo hi y` | `bit_field_insert hi lo y x` | `word_update x lo hi y` |
+
+In the [public theorems](../../../Silmaril/Logic/Lem/Library/Word/Schemas/Printed/Machine/Thms.lean),
+`fieldOperands` identifies both operands of the reduced printed
+equality with the source certificate. `reassembled` gives 1234
+from the 5-, 7- and 4-bit pieces. `inserted` gives 1106 after
+writing 41 into bits 1 through 8 of 1234. These results hold for
+every choice of HOL4's out-of-range index. Unrestricted extraction
+and update can disagree across targets.
+
+* `selected` takes success of the ordered check, a parsed source
+  occurrence and target selection. It returns a matching row with
+  the exact source expression and proves truth. `Match.origin`
+  relates truth to evaluation in the original declaration's world.
+* `cross_target` takes two row matches, unique obligation keys and
+  a linked claim pair. The replay pairs 48 common matrices by their
+  methods and the two field matrices by closed evaluation.
+* `Match.hol4` requires standard type families and agreement on
+  used globals. `Match.isabelle` requires a representation in
+  the indicated Isabelle/HOL frame. Each equates satisfaction of
+  the translated row with truth of the selected linked claim.
+
+Full-file acceptance is an execution of the proved checker.
+The native compiler and the ML readers lie outside its proof.
 
 ### Unchanged Machine_word and all its imports
 
@@ -1229,7 +1398,9 @@ zero-divisor functions. For −11 divided by 4 the sequence quotient is −3
 and the machine quotient is −2. `SequenceTests` also checks the source's
 padding for an empty prefix in `setBit` and an oversized logical shift.
 The generic compiled laws above apply for any choice of integer operations.
-Correspondence for the full collection of overloaded instances remains open.
+The [linked arithmetic check](#linked-sequence-arithmetic) identifies
+the named operations used in tests 1 through 26. Other overloaded
+instances need their own comparisons.
 
 ## When do sequence and machine operations agree?
 

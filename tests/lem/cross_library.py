@@ -203,6 +203,76 @@ def verify_class_replays(roots, whole):
     print(f"Confirmed per-target preservation for {len(both)}/{len(batch)} distinct class definition keys.")
 
 
+def verify_scheduled(roots, whole):
+    """Check survival by job kind and per-target conformance at the final instance table."""
+    ordinary = {"class", "mixed"}
+    union_map = ("Set", "bigunionMap")
+    split = {
+        ("Machine_word", "wordFromNatural"): ("val", "mixed"),
+        ("Map", "delete"): ("class", "val"),
+        ("Relation", "relId"): ("mixed", "val"),
+    }
+    recursive = {
+        ("List", "allDistinct"): "fold", ("List", "isPrefixOf"): "fold",
+        ("Set", "leastFixedPoint"): "iteration", ("Set_extra", "leastFixedPointUnbounded"): "iteration",
+    }
+
+    def index(rows):
+        result = {}
+        for row in rows:
+            legacy = {tuple(a["key"]): a for a in row["classReplays"]}
+            for entry in row["scheduled"]:
+                k = tuple(entry["key"])
+                if k not in legacy or k in result or not entry.get("sameProfile") or not entry.get("sameFactories"):
+                    raise SystemExit(f"lost paired qualification or preceding factory order: {entry}")
+                result[k] = entry
+                kinds = []
+                for t in ("hol", "isa"):
+                    a = entry[t]
+                    kind = a.get("kind")
+                    kinds.append(kind)
+                    if "error" in a or a.get("line", 0) < 1 or list(k) in row[t]["unavailable"]:
+                        raise SystemExit(f"missing live installation for {k} on {t}: {a}")
+                    if kind in ordinary:
+                        expected = "expanded" if row is whole and k == union_map else "direct"
+                        if a.get("method") != expected or a["shape"] not in {"clear", "grouped"}:
+                            raise SystemExit(f"unconfirmed original or final class body for {k} on {t}: {a}")
+                        if k == union_map and any(a[f] != legacy[k][t][f] for f in ("stored", "final", "method")):
+                            raise SystemExit(f"wrong supplier in scheduled {k} on {t}")
+                    elif ("method" in a or legacy[k][t].get("method")
+                          or not ((k in recursive and kind == recursive[k]) or (kind == "val" and a.get("saved")))):
+                        raise SystemExit(f"unclassified nonordinary installation for {k} on {t}: {a}")
+                if k in recursive and kinds != [recursive[k]] * 2:
+                    raise SystemExit(f"lost recursive equations for {k}")
+                if all(c in ordinary for c in kinds):
+                    if not entry["sameGrouping"]:
+                        raise SystemExit(f"changed plain tuple grouping: {entry}")
+                elif kinds[0] != kinds[1] and tuple(kinds) != split.get(k):
+                    raise SystemExit(f"unexpected selection of an implementation: {entry}")
+            if len(row["scheduled"]) != len(legacy):
+                raise SystemExit("incomplete scheduled job inventory")
+        return result
+
+    single, batch = index(roots), index([whole])
+    if single.keys() != batch.keys() or not (split.keys() | recursive.keys()) <= batch.keys():
+        raise SystemExit("different scheduled keys in roots and union")
+    for k, pair in batch.items():
+        if k in split and tuple(pair[t]["kind"] for t in ("hol", "isa")) != split[k]:
+            raise SystemExit(f"lost supplied/ordinary distinction at {k}")
+        if k != union_map and pair != single[k]:
+            raise SystemExit(f"changed scheduled evidence across batches for {k}")
+    for t, vals, direct in (("hol", 34, 40), ("isa", 35, 39)):
+        counts = Counter(r[t]["kind"] for r in batch.values())
+        grouped = sum(r[t].get("shape") == "grouped" for r in batch.values())
+        if counts != {"val": vals, "class": direct, "mixed": 106, "fold": 2, "iteration": 2} or grouped != 22:
+            raise SystemExit(f"changed scheduled implementations for {t}: {counts}, {grouped} grouped")
+        print(f"{t} scheduled installations: {dict(counts)}.")
+    both = sum(all(a[t]["kind"] in ordinary for t in ("hol", "isa")) for a in batch.values())
+    if both != 144:
+        raise SystemExit(f"expected 144 paired ordinary bodies, found {both}")
+    print(f"Confirmed final-instance conformance within both selections for all {both} paired ordinary bodies.")
+
+
 def claim_site(c):
     return tuple(c["key"]), c["file"], c["line"], c["kind"]
 
@@ -324,6 +394,7 @@ def verify_supplied(rows, whole):
     if whole["hol"]["factories"] != 542 or whole["isa"]["factories"] != 542:
         raise SystemExit("changed ordered factory count")
     verify_class_replays(positive, whole)
+    verify_scheduled(positive, whole)
     print(f"Strict comparison passed on all {len(positive)} configured roots and their union. "
           f"Shared labels {len(h & i)}, HOL4 only {len(h - i)}, Isabelle only {len(i - h)}.")
 
@@ -334,7 +405,8 @@ def replay(work, src, compiled=False, jobs=1, release_widths=False, supplements=
         "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests", "+Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests")
     if supplements:
         verify_references(work, src, jobs, batches, rejected)
-        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Private.Tests")
+        run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Private.Tests",
+            "+Silmaril.Logic.Lem.CrossTarget.Scheduled.Tests", "+Silmaril.Logic.Lem.CrossTarget.Scheduled.SetTests")
     env = driver_environment(work, coverage=supplements)
     driver = "CrossSupplied.lean" if supplements else "CrossLibrary.lean"
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]

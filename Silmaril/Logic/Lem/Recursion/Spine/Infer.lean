@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Recursion.Spine.Source
 public import Silmaril.Logic.Lem.Elaboration.Resolve.Check
 public import Silmaril.Logic.Lem.Elaboration.Code.Annotations
+public import Silmaril.Logic.Lem.Classes.Adapter.Structured.Defs
 
 /-! # Signature proposals for unsigned recursive list functions -/
 
@@ -68,8 +69,9 @@ def simpleRow? (rows : List Row) : Option (String × String × Surface.Expr) := 
   return (x.val, xs.val, row.2)
 
 /-- One monotype for all calls. Metavariables zero and one denote
-the list element and the result. For a head matrix, the parameters
-and the empty row alone must determine a ground scheme. -/
+the list element and the result. For a single structured head, use
+the pattern checker's binding order and equations if the parameters
+and empty row do not already determine a ground scheme. -/
 def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding) : Option Core.Scheme := do
   let .function fn args := b.head | none
   let .cases (some ⟨_, .ident ⟨param, []⟩⟩) terms := b.body.val | none
@@ -101,8 +103,17 @@ def propose (w : Elaboration.World) (s : Elaboration.Scope) (b : Source.Binding)
   | none =>
     let μ ← Inference.solve baseEq
     let ty := Inference.Pattern.scheme (self.subst μ)
-    guard (ty.arity == 0)
-    return ty
+    if ty.arity == 0 then return ty
+    let [row] := rows | none
+    let .cons hd tl := rowPattern row.1.val | none
+    let (xs, none) ← Elaboration.simple tl | none
+    let read := Classes.Adapter.Structured.signatures w s.visible fuel
+    let (bs, st) ← Lem.Pattern.Linker.Constraints.visitUsing w s.visible read false
+      (ls.map Prod.fst) hd (.var 0) {next := n}
+    guard (xs.val :: bs.map Prod.fst).Nodup
+    let (_, stepEq) ← go ((xs.val, list) :: bs ++ ls) fuel st.next row.2 output
+    let μ ← Inference.solve (baseEq ++ st.equations ++ stepEq)
+    return Inference.Pattern.scheme (self.subst μ)
 
 /-- A fully written telescope can name rigid parameters shared across
 the arguments, result and both arms, even with nested matches. -/

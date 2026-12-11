@@ -17,20 +17,36 @@ def Types.inScope (ns : Elaboration.Namespace) : Types :=
 
 namespace Adapter
 
+mutual
+
 /-- Include canonical keys below qualified imports and aliases too. -/
-def earlier : Elaboration.Namespace → List Key
+def relationKeys (withWitness : Bool) : Elaboration.Namespace → List Key
   | .table _ _ ms info =>
     (info.sources.filterMap fun (k, d) =>
       match d with
-      | .relations _ rs _ => if rs.any (fun r => k.getLast? == some r.name.val) then some k else none
+      | .relations _ rs _ => if rs.any (fun r =>
+          k.getLast? == some r.name.val && (!withWitness || r.witness.isSome)) then some k else none
       | _ => none) ++
-      ms.flatMap fun m => earlier m.2
-decreasing_by
-  have h := List.sizeOf_lt_of_mem ‹m ∈ ms›
-  rcases m with ⟨x, ns⟩; change 1 + sizeOf x + sizeOf ns < sizeOf ms at h; simp_wf; omega
+      moduleKeys withWitness ms
+
+def moduleKeys (withWitness : Bool) : List (String × Elaboration.Namespace) → List Key
+  | [] => []
+  | (_, ns) :: ms => relationKeys withWitness ns ++ moduleKeys withWitness ms
+
+end
+
+abbrev earlier := relationKeys false
+abbrev earlierModules := moduleKeys false
+
+theorem earlierModules_eq (ms : List (String × Elaboration.Namespace)) :
+    earlierModules ms = ms.flatMap (fun m => earlier m.2) := by
+  induction ms with
+  | nil => rfl
+  | cons x xs ih => cases x; simp [earlierModules, moduleKeys, earlier] at *; assumption
 
 def environment (s : Scope) : Environment :=
-  {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible}
+  {types := .inScope s.visible, typeNames := s.typeNames ++ s.builtins, relations := earlier s.visible,
+   witnessed := relationKeys true s.visible}
 
 def publication (s : Scope) (rs : List Surface.Relation) (rules : List Surface.Rule) : Publication :=
   let ctors := rules.filterMap fun r =>

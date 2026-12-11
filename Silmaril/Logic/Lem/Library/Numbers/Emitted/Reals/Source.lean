@@ -15,11 +15,15 @@ variable {t ss} (d : Standard.Linked t ss) (bs : Inputs d)
 expand the source fraction, predecessor and integer square root bodies. -/
 def retain (k : Elaboration.Key) : Bool := prims.any fun p => k == ["Num",p.name]
 
+theorem source_unfold {a} (keep : Selection) (u : Closed d.development.world.frag a) :
+    source d (unfoldTerm d.development.files.extension keep u) = source d u :=
+  Proofs.expand_eq keep u
+
 def inspectSource {a} (u : Closed d.development.world.frag a) : Obs d u :=
   let v := unfoldTerm d.development.files.extension retain u
   let I := fun r => (inputs d bs r).val
   ⟨inspectTerm I v (fun i => i.elim0), by
-    rw [← Proofs.expand_eq retain u]
+    rw [← source_unfold d retain u]
     exact inspect_valid (M := d.development.world.runtimeAt (types d)) (fun r => (inputs d bs r).property) v⟩
 
 def rat? (u : Closed d.development.world.frag R) :

@@ -99,19 +99,20 @@ structure HOL4Batch (D : TypeModel) (B : HOL4.FromLem.Library O) (S : HOL4.Signa
     ∀ r ∈ primitives, Globals.AgreesAt globals model N Fin.elim0 r
 
 namespace HOL4Batch
-variable (b c : HOL4Batch D B S)
+variable {D' : TypeModel} {B' : HOL4.FromLem.Library O} {S' : HOL4.Signature O}
+  (b : HOL4Batch D B S) (c : HOL4Batch D' B' S')
 
 def external : Set (Ref b.frag 0) := {r | r ∈ b.imports.instances ∧ r ∉ b.primitives}
 def key (r : Ref b.frag 0) := (b.imports.name r, ty B r.type)
 
 /-- Compare values only on the intersection of the specialized declarations. -/
 def Compatible : Prop := ∀ x ∈ b.external, ∀ y ∈ c.external, b.key x = c.key y →
-  HEq (x.eval b.model Fin.elim0) (y.eval c.model Fin.elim0)
+  HEq (@Ref.eval _ D _ b.model Fin.elim0 x) (@Ref.eval _ D' _ c.model Fin.elim0 y)
 
 def Aligned (K : HOL4.KernelModel O) :=
   ∀ r ∈ b.imports.instances, Globals.AgreesAt b.globals b.model (K.restrict S) Fin.elim0 r
 
-theorem Compatible.symm {b c : HOL4Batch D B S} (h : b.Compatible c) : c.Compatible b :=
+theorem Compatible.symm {b : HOL4Batch D B S} {c : HOL4Batch D' B' S'} (h : b.Compatible c) : c.Compatible b :=
   fun _ hx _ hy e => (h _ hy _ hx e.symm).symm
 
 theorem compatible_self (inj : Set.InjOn b.key b.external) : b.Compatible b :=

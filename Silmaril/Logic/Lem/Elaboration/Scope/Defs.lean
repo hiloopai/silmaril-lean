@@ -17,6 +17,34 @@ structure Signature where
 
 abbrev Signature.scheme (sig : Signature) : Core.Scheme := ⟨sig.params.length, sig.result⟩
 
+/-- A record selector or constructor before the parent's size indices
+are known. Tuple boundaries and length expressions are both symbolic. -/
+structure Shape.IndexedMember where
+  parent : Core.TypeCtor
+  body : Numeric.Ty parent.arity parent.numArity
+  key : TupleShape.Symbolic.Key body
+  deriving DecidableEq
+
+namespace Shape.IndexedMember
+
+def specialize (m : IndexedMember) (ν : Numeric.Assignment m.parent.numArity) : Binding :=
+  ⟨⟨m.parent.arity, m.body.erase ν⟩, m.key.erase ν⟩
+
+/-- The sizes come from this nominal occurrence, in declaration order.
+Ordinary parameters remain rigid in the returned scheme. -/
+def At (m : IndexedMember) {n} (a : Core.Ty n) (f : Binding) : Prop :=
+  ∃ ν ts, a = .named m.parent ν ts ∧ f = m.specialize ν
+
+def read (m : IndexedMember) {n} : (a : Core.Ty n) → Option {f // m.At a f}
+  | .named c ν ts =>
+    if h : c = m.parent then by
+      subst c
+      exact some ⟨m.specialize ν, ν, ts, rfl, rfl⟩
+    else none
+  | _ => none
+
+end Shape.IndexedMember
+
 /-- Constructor tags follow canonical keys even when visible spellings change.
 The source declarations allow specialized adapters to recover their metadata. -/
 structure Symbols where
@@ -33,6 +61,8 @@ structure Symbols where
   fieldKeys : List (Key × Shape.Binding) := []
   /-- Classes share the type namespace. Preserve the defining key through reexports. -/
   typeReservations : List (String × Key) := []
+  indexedFields : List (Key × Shape.IndexedMember) := []
+  indexedConstructors : List (Key × Shape.IndexedMember) := []
 
 inductive Namespace where
   | table (identity : Key) (values : List (String × Key))
@@ -66,6 +96,8 @@ def overlay (before incoming : Namespace) : Namespace :=
      unavailable := incoming.symbols.unavailable ++ before.symbols.unavailable
      schemeKeys := incoming.symbols.schemeKeys ++ before.symbols.schemeKeys
      fieldKeys := incoming.symbols.fieldKeys ++ before.symbols.fieldKeys
+     indexedFields := incoming.symbols.indexedFields ++ before.symbols.indexedFields
+     indexedConstructors := incoming.symbols.indexedConstructors ++ before.symbols.indexedConstructors
      sources := incoming.symbols.sources ++ before.symbols.sources
      typeBindings := incoming.symbols.typeBindings ++ before.symbols.typeBindings.filter
         (fun b => (incoming.symbols.types.lookup b.1).isNone &&
@@ -193,6 +225,35 @@ def fieldBinding (ns : Namespace) (p : Surface.Path) : Option {f // ns.HasSelect
     match hf : m.symbols.fieldKeys.lookup k with
     | none => none
     | some f => return ⟨f, k, m, hk, hm, hf⟩
+
+/-- The two field tables describe disjoint declarations. Never use a
+sized entry to override a visible ordinary selector. -/
+def HasSelectorAt (ns : Namespace) (p : Surface.Path) {n} (a : Core.Ty n) (f : Shape.Binding) : Prop :=
+  ∃ k m, ns.fieldAt (components p) = some k ∧ ns.ContainsModule (components p).dropLast m ∧
+    (m.symbols.fieldKeys.lookup k = some f ∨
+      m.symbols.fieldKeys.lookup k = none ∧ ∃ b, m.symbols.indexedFields.lookup k = some b ∧ b.At a f)
+
+theorem HasSelector.at {ns : Namespace} {p f n} (h : ns.HasSelector p f) (a : Core.Ty n) :
+    ns.HasSelectorAt p a f :=
+  let ⟨k, m, hk, hm, hf⟩ := h
+  ⟨k, m, hk, hm, .inl hf⟩
+
+/-- Like `fieldBinding`, also specializing indexed selectors at the
+known nominal parent. No guessed sizes enter the field key. -/
+def fieldBindingAt (ns : Namespace) (p : Surface.Path) {n} (a : Core.Ty n) :
+    Option {f // ns.HasSelectorAt p a f} :=
+  match hk : ns.fieldAt (components p) with
+  | none => none
+  | some k => do
+    let ⟨m, hm⟩ ← ns.moduleAt (components p).dropLast
+    match hf : m.symbols.fieldKeys.lookup k with
+    | some f => return ⟨f, k, m, hk, hm, .inl hf⟩
+    | none =>
+      match hb : m.symbols.indexedFields.lookup k with
+      | none => none
+      | some b =>
+        let ⟨f, h⟩ ← b.read a
+        return ⟨f, k, m, hk, hm, .inr ⟨hf, b, hb, h⟩⟩
 
 end Namespace
 
@@ -345,6 +406,8 @@ structure Publication where
   confirmsUndefined : Option String := none
   unavailableAliases : List (String × Key) := []
   fieldKeys : List (String × Shape.Binding) := []
+  indexedFields : List (String × Shape.IndexedMember) := []
+  indexedConstructors : List (String × Shape.IndexedMember) := []
   deriving DecidableEq
 
 def validKey (k : Key) : Bool := !k.isEmpty && k.all (!·.isEmpty)
@@ -373,7 +436,12 @@ def Publication.spellings (p : Publication) : List String :=
 /-- A key can only describe a primary introduced by this job.
 A signed value inherits the original grouping, including its absence. -/
 def Publication.validKeys (p : Publication) (s : Scope) : Bool :=
-  decide (p.fieldKeys.map Prod.fst).Nodup && p.fieldKeys.all (p.metadata.contains ·.1) &&
+  decide (p.fieldKeys.map Prod.fst ++ p.indexedFields.map Prod.fst).Nodup &&
+  p.fieldKeys.all (p.metadata.contains ·.1) &&
+  p.indexedFields.all (fun (x, m) => p.metadata.contains x && p.types.contains m.parent) &&
+  decide (p.indexedConstructors.map Prod.fst).Nodup &&
+  p.indexedConstructors.all (fun (x, m) =>
+    p.constructors.contains x && p.families.contains x && p.types.contains m.parent) &&
   decide (p.schemeKeys.map Prod.fst).Nodup && p.schemeKeys.all (fun (x, _) =>
     (p.pending.map Prod.fst == some x) ||
       (p.values.contains x && (s.pending.lookup x).isNone))
@@ -415,6 +483,8 @@ def Scope.install (s : Scope) (p : Publication) (d : Surface.DeclNode) : Scope :
     schemeKeys := (primary.map fun x => (s.key x, s.promisedKey x <|> p.schemeKeys.lookup x)) ++
       p.aliases.filterMap (fun (_, k) => (s.visible.schemeSlot k).map (k, ·))
     fieldKeys := p.fieldKeys.map fun (x, b) => (s.key x, b)
+    indexedFields := p.indexedFields.map fun (x, b) => (s.key x, b)
+    indexedConstructors := p.indexedConstructors.map fun (x, b) => (s.key x, b)
     typeBindings := p.typeBindings
     typeReservations := p.typeReservations.map fun x => (x, s.key x)
     types := p.types.map fun c => (c.name, c)

@@ -43,7 +43,7 @@ theorem Projects.argument_iff {s path q qs a x k} :
 /-- The same substitution gives both the grouped and the runtime
 selector types, including repeated parameters. -/
 theorem Selects.lowered {n r} {a b : Ty n} (h : Selects ns r a b) :
-    ∃ f, ns.HasSelector r f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
+    ∃ f, ns.HasSelectorAt r a f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
       (∀ i, TupleShape.Valid (τ i)) ∧ f.key.val.subst τ = .arr a b ∧
       f.scheme.body.subst (fun i => TupleShape.lower (τ i)) = .arr (TupleShape.lower a) (TupleShape.lower b) := by
   obtain ⟨f, hf, τ, hτ, ht⟩ := h

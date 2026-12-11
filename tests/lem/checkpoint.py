@@ -443,8 +443,13 @@ def check_test(row, target, result):
         if defs != [[f"test{i}"] for i in range(1, 9)] or [s["constructors"] for s in sites] != [["C1", "C2", "C3"]]:
             raise SystemExit(f"missing pattern examples on {target}")
     if path == "tests/backends/coq_exps_test.lem":
-        names = "b c d e f g h i j k l m n o p q u v x y z aa test68 test69 test70".split()
-        if defs != [[n] for n in names] or [s["types"] for s in sites] != [["T1"], ["T2"], ["T3"]]:
+        # The empty display at line 50 has a SetType dictionary.
+        # Its saved definition is a qualified installation.
+        names = "b c d e f g h i j k l m n o p q u v x y z test68 test69 test70".split()
+        installed = [(s["line"], s["types"], s["values"]) for s in sites]
+        expected = [(6, ["T1"], ["C1", "C2", "C3"]), (8, ["T2"], ["C4"]), (36, ["T3"], []), (50, [], ["aa"])]
+        if (defs != [[n] for n in names] or installed != expected or sites[-1]["metadata"] != ["#qualified:aa"]
+                or any(s["scope"] != [owner] or s["foreign"] for s in sites)):
             raise SystemExit(f"missing original Coq_exps_test bindings on {target}")
     if path != "tests/backends/classes3.lem":
         return

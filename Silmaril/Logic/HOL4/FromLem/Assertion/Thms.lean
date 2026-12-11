@@ -16,6 +16,16 @@ variable {O : TypeOps} {S : Signature O} {B : Library O} {F : Core.Fragment}
 variable {types : Core.TypeModel}
 variable {G : Families O} {n : Nat} {L : Link B F S} {M : Core.Model F} {N : Model S}
 
+/-- Transport universal closure through a correspondence of local environments. -/
+theorem closeGround_iff {d : Nat} {δ : Core.TyEnv n} (σ : Fin n → Ty O 0)
+    (val : ∀ a, Value N.families ((ty B a).subst σ) = Core.Val δ a)
+    (Γ : Core.Ctx n d) (body : ∀ Δ, Slots B Γ Δ → Term S (Δ.map (Fam.subst σ)) .bool)
+    (p : Core.Env δ Γ → Prop)
+    (agree : ∀ Δ v ρ η, (∀ i, HEq ((Term.var ((v i).subst σ)).denote N η) (ρ i)) →
+      ((body Δ v).denote N η = true ↔ p ρ)) :
+    (closeGround σ Γ body).closed N = true ↔ ∀ ρ, p ρ :=
+  Proofs.Logic.HOL4.FromLem.closeGround_iff σ val Γ body p agree
+
 theorem assertion_uses (std : Standard B N.families)
     (p : Core.Sentence F) (σ : Fin p.params → Ty O 0) (ok : OnUses (AgreesAt L M N σ) p.body) :
     (room S).Sat (.mk N) (assertion L p σ) ↔
@@ -42,6 +52,17 @@ theorem exists_library (n : Nat) :
     ∃ (O : TypeOps) (B : Library O), B.Separated ∧ Nonempty (Parameters B n) := by
   obtain ⟨O, B, sep, ps, _⟩ := exists_library_fresh n
   exact ⟨O, B, sep, ps⟩
+
+/-- For separated libraries over one operator signature, the only
+obstruction is a shared nominal head with different pointed interpretations.
+The comparison includes every argument of a higher-kinded operator. -/
+theorem joint_standard_iff {ι : Type} (B : ι → Library O) (T : ι → Core.TypeModel)
+    (sep : ∀ i, (B i).Separated) :
+    (∃ H : Families O, ∀ i, @Standard _ (T i) (B i) H) ↔
+      ∀ i j x y, (B i).name x = (B j).name y →
+        HEq (Core.ToHOL.curry x.1.arity ((T i).interpret x.1 x.2))
+          (Core.ToHOL.curry y.1.arity ((T j).interpret y.1 y.2)) :=
+  Proofs.Logic.HOL4.FromLem.joint_standard_iff B T sep
 
 /-- There is no fixed type-model assumption in the borrowing theorem. -/
 theorem realize_types (sep : B.Separated) (T : Core.TypeModel) :

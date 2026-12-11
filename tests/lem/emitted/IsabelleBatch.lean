@@ -2,6 +2,7 @@ module
 
 public import Consumers
 public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Maybe
+public import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Joint.Transfer
 meta import Lean.Util.CollectAxioms
 
 /-! # One Isabelle/HOL signature per batch of native equations and consumers -/
@@ -114,8 +115,40 @@ theorem joint :
     fun _ h => claimIn_sat orders Joint.orders orderCovered l (orderClaim h).2 h,
     fun _ h => claimIn_sat opts Joint.options optionCovered m (optionClaim h).2 h⟩
 
+/-- All the typed imports and native equations survive by literal
+reduct. The claim comparison also holds in an admitted source extension. -/
+theorem jointRooms {S : Institution.Metatheory.HolSig} (h : (Joint.table.layout sharedTypes).sign ≤ S) :
+    ∃ Z : (Isabelle.HOL.inst.{0}.I.obj S).Mod,
+      (Isabelle.HOL.inst.I.map (CategoryTheory.homOfLE h)).mod.obj Z = native ∧
+      (∀ b (hb : b ∈ Order.nativeRows), (Isabelle.HOL.inst.I.obj S).Sat Z
+        ((equationIn orders Joint.orders orderCovered (Order.nativeSpec orderInputs.view) b hb).map h)) ∧
+      (∀ b (hb : b ∈ Options.nativeRows), (Isabelle.HOL.inst.I.obj S).Sat Z
+        ((equationIn opts Joint.options optionCovered (Options.nativeSpec optionInputs.view) b hb).map h)) ∧
+      ∀ (A : Development.Signature) (f : Development.Embedding (Development.adapted client.development) A) (L : A.Model),
+        (∀ xs (hit : xs ∈ booleans), (Isabelle.HOL.inst.I.obj S).Sat Z
+          ((claimIn bools Joint.bools boolCovered (boolClaim hit).2 hit).map h) ↔
+            ((Development.assertion (boolClaim hit).1.claim).map f.hom).holds L.val) ∧
+        (∀ xs (hit : xs ∈ ordering), (Isabelle.HOL.inst.I.obj S).Sat Z
+          ((claimIn orders Joint.orders orderCovered (orderClaim hit).2 hit).map h) ↔
+            ((Development.assertion (orderClaim hit).1.claim).map f.hom).holds L.val) ∧
+        (∀ xs (hit : xs ∈ options), (Isabelle.HOL.inst.I.obj S).Sat Z
+          ((claimIn opts Joint.options optionCovered (optionClaim hit).2 hit).map h) ↔
+            ((Development.assertion (optionClaim hit).1.claim).map f.hom).holds L.val) := by
+  let Z := Isabelle.HOL.model (Institution.Metatheory.HOL.Model.expand h native.obj.as.object)
+  let c := Isabelle.HOL.inst.{0}.I.map (CategoryTheory.homOfLE h)
+  have eq : c.mod.obj Z = native := Joint.reduct_expand h _
+  have valid (p : Isabelle.Pure.Sentence _) := (c.sat Z p).trans
+    (iff_of_eq (congrArg (fun X => (Isabelle.HOL.inst.I.obj _).Sat X p) eq))
+  let R : Representation (Joint.table.binding sharedTypes) shared Fin.elim0 (c.mod.obj Z).obj.as.object :=
+    eq.symm ▸ (Joint.table.binding _).representation shared Fin.elim0
+  refine ⟨Z, eq, fun _ hb => (valid _).mpr (joint.2.1 _ hb), fun _ hb => (valid _).mpr (joint.2.2.1 _ hb),
+    fun _ f L => ⟨?_, ?_, ?_⟩⟩
+  · exact fun _ hit => ClaimTable.isabelle_joint_iff _ h Z _ (boolClaim hit).2 Joint.bools R (Joint.bool_ok _ _) _ f L
+  · exact fun _ hit => ClaimTable.isabelle_joint_iff _ h Z _ (orderClaim hit).2 Joint.orders R (Joint.order_ok _ _) _ f L
+  · exact fun _ hit => ClaimTable.isabelle_joint_iff _ h Z _ (optionClaim hit).2 Joint.options R (Joint.option_ok _ _) _ f L
+
 run_elab do
-  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint] do
+  for thm in [``bool_sat, ``order_sat, ``option_sat, ``joint, ``jointRooms] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unapproved axiom {ax} in {thm}"

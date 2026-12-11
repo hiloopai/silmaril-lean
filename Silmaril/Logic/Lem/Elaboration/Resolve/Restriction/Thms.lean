@@ -42,4 +42,40 @@ theorem proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
       HasType F (Γ.push a) y .bool :=
   Proofs.proposal_iff symbols atom predicate fuel ls Γ span all binder rest body b
 
+/-- The pair is one formal. Its second component is local zero. -/
+theorem PairImage.callback_iff (Γ : Ctx n d) (op : PairImage.Ops F) (body : Inference.Expr F (d+2)) (out : Ty n) :
+    (∃ l, Inference.forget l = .app (.global op.uncurry) (.lam (.lam body)) ∧ HasType F Γ l out) ↔
+      ∃ a b c, out = .arr (.prod a b) c ∧
+        ∃ l, Inference.forget l = body ∧ HasType F ((Γ.push a).push b) l c :=
+  Proofs.callback_iff Γ op body out
+
+/-- A set display proposal has exactly the element type of its
+homogeneous list proposal, including for an empty display. -/
+theorem PairImage.display_iff (Γ : Ctx n d) (op : PairImage.Ops F) (xs : Inference.Expr F d) (out : Ty n) :
+    (∃ l, Inference.forget l = .app (.global op.ofList) xs ∧ HasType F Γ l out) ↔
+      ∃ a, out = Sugar.Sets.ty a ∧ ∃ l, Inference.forget l = xs ∧ HasType F Γ l (.list a) :=
+  Proofs.display_iff Γ op xs out
+
+/-- All and only typed domain, predicate and projection reconstructions
+in the successive lexical scopes of the generators. -/
+theorem PairImage.tree_iff (op : PairImage.Ops F) (child : PairImage.Child F) (pred elem : Surface.Expr)
+    (ls : List String) (Γ : Ctx n ls.length) (gs : List PairImage.Generator) (out : Ty n) :
+    PairImage.Reconstructs Γ (PairImage.tree op child pred elem ls gs) out ↔
+      PairImage.Typing child pred elem ls Γ gs out :=
+  Proofs.sequence op child pred elem ls Γ gs out
+
+/-- Applications of the anonymous inference symbols impose exactly the
+set and Boolean types required by the source, for successive names and pairs. -/
+theorem PairImage.proposal_iff {w : World} {ns : Namespace} (symbols : Hom w.frag F)
+    (atom : Surface.Expr → Option (Entry w.frag))
+    (predicate : (k : Restriction) → Option (F.Const k.scheme)) (op : Option (PairImage.Ops F))
+    (fuel : Nat) (ls : List String) (Γ : Ctx n ls.length) (span : Surface.Span)
+    (bs : List (Surface.Binder Surface.Expr)) (pred elem : Surface.Expr) (out : Ty n) :
+    PairImage.Reconstructs Γ (proposalTree w ns symbols atom predicate (fuel+1) ls
+        ⟨span, .comprehension false elem bs pred⟩ op) out ↔
+    op.isSome ∧ ∃ gs, PairImage.read ns bs = some gs ∧
+      PairImage.Typing (fun names src => proposalTree w ns symbols atom predicate fuel names src op)
+        pred elem ls Γ gs out :=
+  Proofs.imageSource symbols atom predicate op fuel ls Γ span bs pred elem out
+
 end Silmaril.Logic.Lem.Elaboration.Restriction

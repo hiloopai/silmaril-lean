@@ -651,6 +651,34 @@ dictionary. The scalar model gives the values of the source literals
 across the carrier transport. These ten proofs retain the original
 assertion offsets.
 
+For a closed comparison with **complete source declarations**, add
+`--original-declarations` to either prover command. This additional
+kernel check parses the four unchanged files with `lem_files%`.
+`--keep-readback DIR` then also saves `StringDeclarations.lean`.
+The [generator][sdecls] places its proofs in
+`StringReadback.hol.Original` or `StringReadback.isa.Original`.
+
+- `source_order` matches the selected labels, including the two
+  empty Show lists, with the actual exported rows. Separate proofs
+  check the theory, target, counts and absence of nested modules.
+- `unchanged` identifies the ten complete declaration nodes in
+  the two input batches, including source spans. `linked_literals`
+  pairs them in order with the corresponding native rows. Each
+  witness retains the typed observation, the selected key, kind
+  and expression, and satisfaction in both worlds of the reduced
+  Standard link.
+
+The four-file parser proof can use substantially more memory than
+reading the exports. To recheck the saved files from the repository
+root, set `D` to the absolute path of `DIR/hol` or `DIR/isa`.
+
+```sh
+lake env lean -DwarningAsError=true -DautoImplicit=false --root="$D" \
+  -o "$D/StringReadback.olean" "$D/StringReadback.lean"
+LEAN_PATH="$D" lake env lean -DwarningAsError=true -DautoImplicit=false \
+  --root="$D" "$D/StringDeclarations.lean"
+```
+
 For the **complete** link, the driver evaluates the proved checker.
 There is no closed Lean theorem that this twelve-file computation
 succeeds. The independent prover proofs, the kernel interpretation of
@@ -868,6 +896,7 @@ dictionaries or implementation of the other migration aliases.
 
 [semitted]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Thms.lean
 [sreplay]: ../../../tests/lem/library/strings/verify.py
+[sdecls]: ../../../tests/lem/library/strings/declarations.py
 [sreader]: ../../../Silmaril/Logic/Lem/Standard/VerifiedTargets/Emitted/Defs.lean
 [sinputs]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Imports.lean
 [sclaims]: ../../../Silmaril/Logic/Lem/Library/Strings/Emitted/Claims.lean
