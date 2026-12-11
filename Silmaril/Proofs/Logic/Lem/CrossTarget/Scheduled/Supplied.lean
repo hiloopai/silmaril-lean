@@ -89,6 +89,21 @@ private theorem separate (o : Op) : o.slot.owner ≠ "Machine_word" ∧ o.slot.o
 
 open Library
 
+theorem structural {p : Standard.Prepared t} {ss} (d : Spine t ss) (gov : SpecPolicy p d.policy)
+    (has : d.jobs.any ToIsabelle.Basic.structuralJob) :
+    Basic.Op.structural.Realized d.world.frame := by
+  obtain ⟨s,l,x,a,ty,job,scope⟩ := ToIsabelle.Basic.structural_job has
+  refine (Basic.installed d.development ?_ job).2.2
+  intro w v site
+  rcases gov site with base | ⟨lib, _, law⟩
+  · rw [d.target_eq]
+    exact p.governsStructural scope w v base
+  · exfalso
+    apply outside _ law
+    intro op eq
+    rw [Scope.key, scope] at eq
+    exact (separate op).2 (Option.some.inj (congrArg List.head? eq.symm))
+
 theorem sized {p : Standard.Prepared t} {ss} (d : Spine t ss) (gov : SpecPolicy p d.policy)
     (hd : d.types = p.types) {o : Word.SizeOp}
     (has : d.jobs.any (Word.Agreement.declares t (.sized o))) :

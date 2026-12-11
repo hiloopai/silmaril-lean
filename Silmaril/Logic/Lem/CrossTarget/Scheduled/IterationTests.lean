@@ -1,7 +1,7 @@
 module
 
 import all Silmaril.Logic.Lem.CrossTarget.Scheduled.Iteration
-import Silmaril.Logic.Lem.CrossTarget.Compound.Library.Thms
+import Silmaril.Logic.Lem.CrossTarget.Scheduled.Supplied.Thms
 import all Silmaril.Logic.Lem.Recursion.Iteration.Sets.Defs
 import all Silmaril.Logic.Lem.Standard.Carriers
 import all Silmaril.Logic.Lem.Shallow.Standard
@@ -24,8 +24,16 @@ private theorem layouts : b.hol.prepared.layouts = b.isa.prepared.layouts := by 
 attribute [local irreducible] b
 private theorem types : (world b.hol).types = (world b.isa).types := b.types_eq run layouts
 
-private def sub := (Compound.collection? b run layouts .subset).get (by lem_rfl)
-private def uni := (Compound.collection? b run layouts .union).get (by lem_rfl)
+private def pair? (o : Library.Collections.Op) : Option (Compound.Registered (world b.hol) (world b.isa) o.slot.key) :=
+  Scheduled.collection? (.standard b.hol) (.standard b.isa) b.hol.prepared b.isa.prepared
+    (SpecPolicy.standard _) (SpecPolicy.standard _)
+    (Standard.prepare_profile (Standard.linkSources_prepared (runs run).1)).1
+    (Standard.prepare_profile (Standard.linkSources_prepared (runs run).2)).1
+    (b.preparation run layouts).1 (b.preparation run layouts).2 o
+
+private def sub := (pair? .subset).get (by lem_rfl)
+private def uni := (pair? .union).get (by lem_rfl)
+example : (pair? .insert).isNone := by lem_rfl
 
 private def check (k : Recursion.Iteration.Kind) (both := true) :=
   iteration? b.hol.development.files.extension b.isa.development.files.extension
@@ -42,6 +50,7 @@ example : (retainedFor? .unbounded (Sets.key .unbounded) .nat Sets.state b.hol.d
 
 run_elab do
   for name in [``bounded, ``unbounded, ``missing, ``iteration_eq, ``implements_iff, ``iteration?,
+      ``Scheduled.collection?, ``Scheduled.size?, ``SpecPolicy.unfoldr, ``SpecPolicy.ordered,
       ``InstalledFor.transport, ``Primitives.boundedLaw] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
