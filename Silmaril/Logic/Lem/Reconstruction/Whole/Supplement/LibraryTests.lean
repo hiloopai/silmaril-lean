@@ -24,12 +24,15 @@ private def files := lem_files% [
     type int32",
   "num_extra.lem" => "open import Num
     val naturalOfString : string -> natural",
-  "machine_word.lem" => "type ty8
+  "machine_word.lem" => "open import Num
+    type ty8
     type mword 'a
     val msb : forall 'a. mword 'a -> bool
     val native_size : forall 'a. nat
     declare hol      target_rep function native_size = `dimindex` (`the_value` : `itself` 'a)
-    declare isabelle target_rep function native_size = `len_of` (`TYPE(_)` : `itself` 'a)",
+    declare isabelle target_rep function native_size = `len_of` (`TYPE(_)` : `itself` 'a)
+    val ocaml_inject : forall 'a. nat * natural -> mword 'a
+    declare ocaml target_rep function ocaml_inject = `Lem.machine_word_inject`",
   "use.lem" => "open import Num Num_extra Basic_classes Machine_word
     val test : forall 'a. list 'a -> bool
     let rec test xs = match xs with [] -> true | x :: ys -> test ys end
@@ -65,7 +68,14 @@ private def readerAt {t} (plan : Standard.Prepared t) :=
 theorem mixed (isa : Bool) : ((readerAt (p isa)).readBuild? (b isa) rfl rfl).isSome := by
   cases isa <;> lem_rfl
 
-theorem noPair (isa : Bool) : ((b isa).world.lookup Library.Basic.Op.pairBy.key).isNone := by
+-- The two selections have the same number of jobs even though the
+-- numerical converter has an implementation in only one of them.
+theorem jobs (isa : Bool) :
+    (project isa).development.files.jobs.length = 14 ∧ (b isa).files.jobs.length = 14 := by
+  cases isa <;> constructor <;> lem_rfl
+
+theorem reserved (isa : Bool) :
+    [Library.Basic.Op.pairBy.key, Library.Word.Installation.Unavailable.key].all (b isa).world.vacant := by
   cases isa <;> lem_rfl
 
 theorem converter (isa : Bool) : ((b isa).world.lookup ["Num_extra", "naturalOfString"]).isNone = isa := by
@@ -74,7 +84,7 @@ theorem converter (isa : Bool) : ((b isa).world.lookup ["Num_extra", "naturalOfS
 end
 
 run_elab do
-  for name in [``original, ``covered, ``mixed, ``noPair, ``converter] do
+  for name in [``original, ``covered, ``mixed, ``jobs, ``reserved, ``converter] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

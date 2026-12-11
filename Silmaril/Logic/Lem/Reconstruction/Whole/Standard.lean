@@ -8,6 +8,7 @@ public import Silmaril.Logic.Lem.Pattern.Source.Whole.Families.Read
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 public import Silmaril.Logic.Lem.Library.Numbers.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Word.Installation.Thms
+public import Silmaril.Logic.Lem.Library.Word.Installation.Unavailable
 public import Silmaril.Logic.Lem.Library.Boolean.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Basic.Installation.Thms
 public import Silmaril.Logic.Lem.Library.Lists.Installation.Thms
@@ -139,7 +140,8 @@ carrier checks. Word definitions also check the imported slot and Size note. -/
 def protectedHeaders {r} (inc : Component p.rules r p.types) : Bundle (some r) p.types :=
   let num := ofInstall (Standard.Denotation.Whole.NumTypes.reader p (r := r))
   let word := ofInstall (Library.Word.Installation.reader p inc)
-  (num.union word).restrict (· matches .types .. | .spec ..)
+  let reserved := ofInstall (Library.Word.Installation.Unavailable.reader p inc)
+  (num.union (word.union reserved)).restrict (· matches .types .. | .spec ..)
 
 /-- Try the existing interpreted templates before recovering an
 external printer with typed interpretation requests. -/
