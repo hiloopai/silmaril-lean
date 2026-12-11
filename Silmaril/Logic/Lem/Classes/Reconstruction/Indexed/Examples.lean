@@ -17,12 +17,14 @@ set_option maxRecDepth 60000
 def input := lem_files% [
   "base.lem" => "class (Tag 'a) val tag : 'a -> 'a -> bool end
 instance forall 'a 'b. (Tag ('a * 'b)) let tag x y = false end
-instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x y = true end",
+instance forall 'a 'b 'c. (Tag ('a * 'b * 'c)) let tag x y = true end
+class (Via 'a) val via : 'a -> 'a -> bool end
+default_instance forall 'a. Tag 'a => (Via 'a) let via = tag end",
   "client.lem" => "open import Base
 val flat : bool
-let flat = tag (true,false,true) (true,false,true)
+let flat = via (true,false,true) (true,false,true)
 val nested : bool
-let nested = tag (true,(false,true)) (true,(false,true))"]
+let nested = via (true,(false,true)) (true,(false,true))"]
 
 def project (isa : Bool) := input.standard (if isa then .isabelle else .hol) (by cases isa <;> lem_rfl)
 

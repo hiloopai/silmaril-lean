@@ -1310,7 +1310,8 @@ reference that needs its receiver's type key is outside this form.
 
 In the [imported example](../../../Silmaril/Logic/Lem/Classes/Reconstruction/Indexed/Examples.lean)
 the two operands of both saved calls are identical Core terms. The
-flat triple selects a different instance from the pair containing
+same conditional default applies to both. Its prerequisite selects
+a different instance for the flat triple and for the pair containing
 a pair. On both targets the kernel checks the original jobs, the
 distinct answers and rejection of swapped terms and mixed operands.
 
