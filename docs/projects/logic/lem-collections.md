@@ -863,6 +863,19 @@ The full-file checks run in the Lean interpreter. Success on the entire
 pinned closure has not been reduced in the kernel. An absent
 certificate leaves the truth of the obligation open.
 
+The optional [kernel replay][schema-kernel] reads original declarations
+from five files, reducing the import lists and omitting the intervening
+declarations. It proves every obligation of that batch, 15 on HOL4 and
+12 on Isabelle. It checks the exact sequence of keys and proves named
+entailment for each in the corresponding internal target. The
+polymorphic sites, empty inclusion and Boolean universal membership
+use the same checkers as the intact replay. For the other numeral
+sites, the kernel compares the typed sentence directly with a proved
+template. For example, `isSubsetOf_3` takes the last two terms on the
+right in reverse order. No equality test on numeral payloads or
+inference from the spelling of a claim is needed. The replay audits
+the transitive axioms of the linking, coverage and transfer proofs.
+
 The separate `patterns` slice links all eleven original assertions
 and tests malformed registrations, missing coverage, escaped binders,
 incompatible right-hand sides and tuple arguments. The
@@ -872,6 +885,7 @@ reference parser and selected declaration indices.
 ```sh
 python3 -B tests/lem/collection_sites.py
 python3 -B tests/lem/collection_roots.py --jobs 2
+LEAN_NUM_THREADS=4 python3 -B tests/lem/collection_roots.py --check kernel
 make check CHECK_TARGETS='+Silmaril.Logic.Lem.Library.Collections.Client.Schemas.Tests'
 ```
 
@@ -880,6 +894,7 @@ parameter. That command exits unsuccessfully with the HOL4 diagnostic.
 
 [schemas]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Thms.lean
 [schema-literals]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Literals.lean
+[schema-kernel]: ../../../tests/lem/library/collections/Certificates.lean
 [schema-tests]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Schemas/Tests.lean
 [set-patterns]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/set.lem#L204-L308
 [standard-collections]: ../../../Silmaril/Logic/Lem/Standard/Carriers.lean
