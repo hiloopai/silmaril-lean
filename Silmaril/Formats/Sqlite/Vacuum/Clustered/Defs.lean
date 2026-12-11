@@ -74,20 +74,37 @@ def verify (file : Bytes) (limits : Limits) : Except Failure (Verified file limi
             | _ => .error .catalog
         else .error (.issues view)
 
-def Profile (v : Verified source limits) (mode : WholePlan.Mode) (root : Nat) : Prop :=
+/-- Both paths require the shared bounded, uniform leaf-depth check. -/
+inductive HeightRule where
+  | three
+  | validated
+
+/-- Match the assembled slot counts to the page headers used by layoutOk.
+This makes its record-count argument available across the partial reader. -/
+def HeightRule.accepts (rule : HeightRule) (t : BTree.Wire.Tree.PhysicalTree) : Prop :=
+  match rule with
+  | .three => Integrity.WholeImage.height? Integrity.Tree.maxLevels t = some 3
+  | .validated => ∀ p ∈ t.pagesEvidence, p.cells.length = p.header.cellCount
+
+instance (rule : HeightRule) (t : BTree.Wire.Tree.PhysicalTree) :
+    Decidable (rule.accepts t) := by cases rule <;> unfold HeightRule.accepts <;> infer_instance
+
+def Profile (v : Verified source limits) (mode : WholePlan.Mode) (root : Nat)
+    (rule : HeightRule := .three) : Prop :=
   let h := v.snapshot.free.image.header
   WholePlan.modeOf h = mode ∧ h.pageSize = 512 ∧ h.reserved = 0 ∧
   v.raw.1 = 1 ∧ v.binding.tree.assembly.root = root ∧
-  Integrity.WholeImage.height? Integrity.Tree.maxLevels v.binding.tree.assembly.tree = some 3
+  rule.accepts v.binding.tree.assembly.tree
 
-instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) :
-    Decidable (Profile v m r) := by unfold Profile; infer_instance
+instance (v : Verified source limits) (m : WholePlan.Mode) (r : Nat) (rule : HeightRule) :
+    Decidable (Profile v m r rule) := by unfold Profile; infer_instance
 
-structure Replay (before : Verified source limits) (output : Bytes) (into? : Option String) where
+structure Replay (before : Verified source limits) (output : Bytes) (into? : Option String)
+    (rule : HeightRule := .three) where
   inPlace : into? = none
   after : Verified output limits
-  old : Profile before .off 2
-  fresh : Profile after .incremental 3
+  old : Profile before .off 2 rule
+  fresh : Profile after .incremental 3 rule
   geometry : Options.geometry {} before.db.image.header = .ok (512, 0)
   transition : InPlace.Transition before.db after.db
   names : after.binding.names = before.binding.names
@@ -96,15 +113,15 @@ structure Replay (before : Verified source limits) (output : Bytes) (into? : Opt
 
 /-- Fixed NONE → INCREMENTAL request without resize. The caller supplies
 the actual INTO intent and the immutable post-PRAGMA preimage. -/
-def replay (before : Verified source limits) (output : Bytes) (into? : Option String) :
-    Except Failure (Replay before output into?) := do
+def replayWith (rule : HeightRule) (before : Verified source limits) (output : Bytes)
+    (into? : Option String) : Except Failure (Replay before output into? rule) := do
   if hi : into? = none then
     match hg : Options.geometry {} before.db.image.header with
     | .error e => throw (.header e)
     | .ok size =>
-      if hs : Profile before .off 2 ∧ size = (512, 0) then
+      if hs : Profile before .off 2 rule ∧ size = (512, 0) then
         let after ← verify output limits
-        if ht : Profile after .incremental 3 then
+        if ht : Profile after .incremental 3 rule then
           if h : InPlace.Transition before.db after.db ∧
               after.binding.names = before.binding.names ∧
               after.binding.tree.assembly.entries = before.binding.tree.assembly.entries ∧
@@ -114,5 +131,10 @@ def replay (before : Verified source limits) (output : Bytes) (into? : Option St
         else throw .profile
       else throw .profile
   else throw .into
+
+/-- Original three-level entry point. -/
+def replay (before : Verified source limits) (output : Bytes) (into? : Option String) :
+    Except Failure (Replay before output into?) :=
+  replayWith .three before output into?
 
 end Silmaril.Formats.Sqlite.Vacuum.Clustered
