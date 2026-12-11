@@ -3,6 +3,7 @@ module
 import all Silmaril.Logic.Lem.Standard.Carriers
 import Silmaril.Logic.Lem.CrossTarget.Collections.Thms
 import Silmaril.Logic.Lem.Library.Collections.Client.Closure
+import Silmaril.Logic.Lem.Library.Collections.Client.Extrema
 import all Silmaril.Logic.Lem.Shallow.Standard
 
 meta import Lean.Util.CollectAxioms
@@ -70,8 +71,31 @@ example : (declared h.development Op.closureByCmp.slot.key).isSome ∧
 example {ss manual} (d : Linked ss manual) :
     d.uniformCollection .mapUnion = false ∧ d.uniformCollection .ordered = false := ⟨rfl, rfl⟩
 
+-- Qualified foreign declarations keep their val locations. Neither a
+-- printer nor a type-only entry contributes a callable common symbol.
+private def eh := Client.Extrema.linked .hol (.inl rfl)
+private def ei := Client.Extrema.linked .isabelle (.inr rfl)
+private def extremaInput := (fun {ss} (_ : Shallow.Parsed ss) => ss) Client.Extrema.files
+private def extrema : Linked extremaInput true :=
+  ⟨eh, ei, (Shallow.success (compare eh ei true) (by lem_rfl)).val.down⟩
+
+private def absentAt (o : Op) (line : Nat) : Bool :=
+  let k := o.slot.key
+  let atVal := fun js =>
+    let pos := (unavailableSpan k js).start
+    pos.file == "set.lem" && pos.line == line
+  atVal (jobs eh) && atVal (jobs ei) &&
+    !(extrema.require k).isOk && !extrema.uniformCollection o
+
+private theorem unavailableExtrema :
+    linkSources extremaInput true = .ok extrema ∧ absentAt .findMin 2 ∧ absentAt .findMax 3 :=
+  ⟨(linkSources_iff extrema).mpr (by
+    change Standard.linkSources .hol _ = .ok eh ∧ Standard.linkSources .isabelle _ = .ok ei
+    exact ⟨Client.Extrema.linked_ok .hol (.inl rfl), Client.Extrema.linked_ok .isabelle (.inr rfl)⟩),
+    by lem_rfl, by lem_rfl⟩
+
 run_elab do
-  for name in [``closure, ``Linked.entails_collections] do
+  for name in [``closure, ``Linked.entails_collections, ``unavailableExtrema] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on unapproved axiom {ax}"

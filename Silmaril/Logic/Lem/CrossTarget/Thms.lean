@@ -253,6 +253,17 @@ theorem checkAvailability_iff : (checkAvailability a b).isOk ↔ Availability a 
 theorem Availability.swap (av : Availability a b) : Availability b a :=
   ⟨av.right, av.left, fun p h => (av.schemes p (List.mem_append.mpr (List.mem_append.mp h).symm)).symm⟩
 
+/-- A type-only qualified job retains its original constraints. Both
+selections know the plain scheme. Use `swap` for the opposite direction. -/
+theorem Availability.qualified (ok : Availability a b) {s d p x sig}
+    (job : Job.install s d p ∈ a.files.jobs) (issued : p.qualifiedUnavailable = some (x, sig)) :
+    ∃ n ty, n.val = x ∧ InSources xs s.path (.spec n none ty) ∧ Classes.Source.predicates ty ≠ [] ∧
+      SpecifiesIn s.visible (Classes.Source.withoutClasses ty) sig ∧
+      (s.key x, sig) ∈ a.exports.unavailable ∧
+      declared a (s.key x) = some (.value sig.scheme) ∧ declared b (s.key x) = some (.value sig.scheme) := by
+  obtain ⟨n, ty, val, name, preds, valid, _, mem⟩ := a.qualifiedUnavailable job issued
+  exact ⟨n, ty, name, val ▸ (a.install_origin job).1, preds, valid, mem, ok.schemes _ (List.mem_append_left _ mem)⟩
+
 /-- Apply to `d.consistent.availability` or its swap. A selected empty
 representation came from a checked val in the original scope. No earlier
 world provides an implementation. The other selection knows the same scheme. -/

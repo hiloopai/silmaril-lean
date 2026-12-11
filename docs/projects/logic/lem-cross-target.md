@@ -325,6 +325,18 @@ uses the pinned Relation closure block with reduced imports and a
 re-export. It checks the reindexed symbol on both sides. The type-only
 comparison variants cannot enter the fragment.
 
+The [Set extrema][set-extrema] retain a class-qualified specification
+and foreign printers on both selections. For a checked type-only
+publication, `Availability.qualified` recovers the declaration, its
+nonempty constraints and a scheme known to both selections. The scheme
+compared here has the constraints removed. The collection adapter
+[checks the original prefix][extrema-policy] separately. The test
+keeps the locations of both `val`s and proves that `require` refuses
+`findMin` and `findMax`. Neither is in the common callable fragment.
+
+[set-extrema]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Extrema.lean
+[extrema-policy]: ../../../Silmaril/Logic/Lem/Library/Collections/Unavailable/Thms.lean
+
 ## Checking a later choice of instances
 
 The [pinned driver][final] gives the backend the final environment.
@@ -439,38 +451,10 @@ the parse and both links, checks the observations by kernel conversion
 and audits the theorem's axioms. This step needs substantially more
 memory than the ordinary replay. It leaves the repository unchanged.
 
-### Whole mathematical library replay
-
-```sh
-lake build --wfail +Silmaril.Logic.Lem.CrossTarget.Collections.Tests
-python3 -B tests/lem/cross_library.py --compiled --output /tmp/lem-library.json --kernel-bool
-```
-
-The [runner][corpus] invokes the pinned compiler with both selections,
-then passes each unchanged library root and its import closure to
-Standard. The root comes first, followed by the other modules from
-the printed environment in filename order. The compiler rejects
-[Transform][transform] before printing its environment. Its single
-import supplies the closure for the independent Silmaril check.
-The runner retains each target's first diagnostic, including on roots
-that cannot reach joint comparison. Successful runs record closed and
-open claim counts, qualified and unavailable names, the carrier check,
-the four Function bodies and common collection keys.
-
-The checking-only profile is proved equal to `Standard.mathematical`.
-The corpus run does not evaluate the claims. The optional kernel check
-separately proves the complete original Bool link under this profile,
-equal carrier interpretations and all 22 Boolean assertions per target.
-The report distinguishes pinned emission, separate Standard links and joint
-acceptance. Drop `--compiled` to interpret the whole file checker. Both
-modes use kernel reduction for the optional proof.
-
 [collections]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Thms.lean
 [collections-test]: ../../../Silmaril/Logic/Lem/CrossTarget/Collections/Tests.lean
 [map-client]: ../../../Silmaril/Logic/Lem/Library/Collections/Client/Tests.lean
 [map-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/map.lem
-[transform]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/transform.lem#L213
-[corpus]: ../../../tests/lem/cross_library.py
 [defs]: ../../../Silmaril/Logic/Lem/CrossTarget/Defs.lean
 [thms]: ../../../Silmaril/Logic/Lem/CrossTarget/Thms.lean
 [identity]: ../../../Silmaril/Logic/Lem/CrossTarget/Identity.lean
