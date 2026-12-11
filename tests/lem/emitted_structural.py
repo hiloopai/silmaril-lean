@@ -162,18 +162,38 @@ end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Paired
             f"--root={out}", "-o", path.with_suffix(".olean"), path, env=dict(os.environ, LEAN_PATH=search))
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for names in (["Compared"], parts, ["Discharged"]):
-            list(pool.map(compile_module, ((out, name) for name in names for out in native)))
-    for out in native:
-        print(out.name, "kernel checked 54 expression comparisons and all 58 source obligations", flush=True)
+        for names in (["Compared"], parts, ["Discharged"], ["Consumers"]):
+            list(pool.map(compile_module, ((out, name) for name in names for out in native.values())))
+        checks = {"hol": "HOL4Batch", "isabelle": "IsabelleBatch"}
+        list(pool.map(compile_module, ((out, checks[target]) for target, out in native.items())))
+    for target in native:
+        print(target, "kernel checked 54 expression comparisons, 58 source obligations and"
+              " conditional target satisfaction of all 54 readbacks", flush=True)
 
 
-def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1):
+def retain(output, source, native):
+    """Keep the proof modules and data, excluding the generated native theories."""
+    output.mkdir(parents=True)
+    shutil.copytree(source, output / "source")
+    for target, folder in native.items():
+        dest = output / target
+        dest.mkdir()
+        for path in folder.glob("*.lean"):
+            if path.with_suffix(".olean").is_file():
+                for suffix in [".lean", ".olean", ".olean.private", ".olean.server", ".ir", ".ir.sig"]:
+                    artifact = path.with_suffix(suffix)
+                    if artifact.is_file():
+                        shutil.copyfile(artifact, dest / artifact.name)
+        for name in ["all", "equations"]:
+            shutil.copyfile(folder / name, dest / name)
+
+
+def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1, output=None):
     if kernel:
         run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.Shallow.Replay")
     env = dict(os.environ)
     env["LEAN_PATH"] = os.pathsep.join(filter(None, [str(work), env.get("LEAN_PATH")]))
-    native = []
+    native = {}
     for target, flag, enabled in [("hol", "-hol", hol), ("isabelle", "-isa", isa)]:
         if not enabled:
             continue
@@ -188,8 +208,10 @@ def check(src, work, hol, isa, kernel, replace_once, whole=False, jobs=1):
                      target, src, path, env=env, text=True)
         print(result.strip(), flush=True)
         kernel_values(out, target, rows)
-        native.append(out)
+        native[target] = out
         if kernel:
             kernel_bool(src, out, target, rows[:22])
     if whole:
         kernel_maybe(src, work, native, jobs)
+        if output:
+            retain(output, work / "source", native)

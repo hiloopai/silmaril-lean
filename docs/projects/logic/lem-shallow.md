@@ -401,7 +401,9 @@ peak resident memory. Checking the parse of Basic_classes took
 about eighteen minutes. Budget extra memory for Lake and other
 processes. Keep the compiled modules when reusing the results. The driver audits transitive axioms.
 The [ground Maybe replay][ground-maybe] covers assertions separately.
-Counting the 54 concrete claims here does not establish their truth.
+The [full native comparison](lem-emitted.md#all-58-obligations-in-the-kernel)
+reuses these checked parses and proves all 54 concrete claims of this
+same link, together with the four schemas.
 
 [tuple-method]: ../../../Silmaril/Logic/Lem/Classes/Adapter/TupleMethod.lean
 [whole-driver]: ../../../tests/lem/shallow/maybe.py

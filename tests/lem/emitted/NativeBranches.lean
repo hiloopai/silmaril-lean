@@ -24,10 +24,15 @@ theorem nativeEquations :
     optionEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile) =
       some (equations isabelleProfile) := by lem_rfl
 
+def nativeRows :=
+  (optionEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile)).get (by rw [nativeEquations]; rfl)
+
+theorem nativeRows_eq : nativeRows = equations isabelleProfile :=
+  Option.some.inj ((Option.some_get _).trans nativeEquations)
+
 theorem nativeSpec (e : X D ≃ Option Bool) :
-    ∃ bs, optionEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile) = some bs ∧
-      Branch.Specifies (table isabelleProfile) (model e) initial bs :=
-  ⟨_, nativeEquations, specifies e isabelleProfile⟩
+    Branch.Specifies (table isabelleProfile) (model e) initial nativeRows :=
+  nativeRows_eq.symm ▸ specifies e isabelleProfile
 
 -- The identity under the binder must come from the right theory.
 private theorem wrongTheory :
@@ -43,10 +48,15 @@ theorem nativeEquations :
     orderEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile) =
       some (equations isabelleProfile) := by lem_rfl
 
+def nativeRows :=
+  (orderEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile)).get (by rw [nativeEquations]; rfl)
+
+theorem nativeRows_eq : nativeRows = equations isabelleProfile :=
+  Option.some.inj ((Option.some_get _).trans nativeEquations)
+
 theorem nativeSpec (e : X D ≃ ToIsabelle.Basic.Order.carrier.{0}.val) :
-    ∃ bs, orderEquations.mapM (Branch.read? (table isabelleProfile) isabelleProfile) = some bs ∧
-      Branch.Specifies (table isabelleProfile) (model e) base bs :=
-  ⟨_, nativeEquations, specifies e isabelleProfile⟩
+    Branch.Specifies (table isabelleProfile) (model e) base nativeRows :=
+  nativeRows_eq.symm ▸ specifies e isabelleProfile
 
 -- Replacing the LT projection with the GT projection is well typed
 -- but does not match the prescribed equation.
