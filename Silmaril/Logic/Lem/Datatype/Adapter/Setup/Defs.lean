@@ -91,9 +91,10 @@ theorem Primitive.ext {D : TypeModel} {s : Scheme} {x y : Primitive D s}
 /-- Compare the codes without transporting a symbol along an extensional
 equality of field layouts before reading its tag or slot. -/
 def Primitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s) := fun x y =>
-  letI : DecidableEq Schema := Schema.layoutEq
-  decidable_of_iff (x.1.val = y.1.val ∧ x.2.code = y.2.code)
-    ⟨fun h => Primitive.ext (Subtype.ext h.1) h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
+  if h : x.2.code = y.2.code then
+    letI : DecidableEq Schema := Schema.layoutEq
+    decidable_of_iff (x.1.val = y.1.val) ⟨fun e => Primitive.ext (Subtype.ext e) h, by rintro rfl; rfl⟩
+  else .isFalse fun eq => by subst y; exact h rfl
 
 abbrev IndexedPrimitive (D : TypeModel) (s : Scheme) :=
   Σ g : {g : Indexed.Schema // g.labels.Realizes D}, g.val.labels.Sym s
