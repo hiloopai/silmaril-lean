@@ -19,6 +19,18 @@ val branches =
    ``lem_basic_classes$ordering_cases EQUAL (l:bool) m g = m``,
    ``lem_basic_classes$ordering_cases GREATER (l:bool) m g = g``]
 
-val _ = List.app (fn tm =>
+(* Produce a closed function equation, using the same binder order on both
+   sides, even when one side discards an argument. *)
+val equations = TextIO.openOut "equations"
+fun branch tm =
   let val th = prove (tm, simp [ordering_cases_def, orderingIsLess_def, orderingIsEqual_def])
-  in if aconv tm (proposition th) then () else raise Fail "different branch equation" end) branches
+      val _ = if aconv tm (proposition th) then () else raise Fail "different branch equation"
+      fun named n = List.filter (fn v => fst (dest_var v) = n) (free_vars tm)
+      val vs = List.concat (map named ["x","d","f","l","m","g"])
+      val closed = List.foldr (fn (v,body) => ABS v body) th vs
+      val (l,r) = dest_eq (proposition closed)
+      fun side label t = row (["hol","equation",label,"-"] @ typ (type_of t) @ expr [] t)
+  in TextIO.output (equations, side "left" l ^ side "right" r) end
+
+val _ = List.app branch branches
+val _ = TextIO.closeOut equations

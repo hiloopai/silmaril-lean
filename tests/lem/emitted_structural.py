@@ -52,6 +52,13 @@ def isabelle(out):
 def kernel_values(out, target, rows):
     """The untrusted reader contributes literal data only."""
     fields = [row.split(" ") for row in rows]
+    data = (out / "equations").read_bytes()
+    print(target, "equations", hashlib.sha256(data).hexdigest(), flush=True)
+    sides = [line.split(" ") for line in data.decode("utf-8").splitlines()]
+    count = 17 if target == "hol" else 13
+    if len(sides) != 2 * count:
+        raise ValueError("Incomplete native equation readback")
+    pairs = [f"({json.dumps(l)}, {json.dumps(r)})" for l, r in zip(sides[::2], sides[1::2])]
     path = out / "NativeFields.lean"
     path.write_text(f"""module
 public import Silmaril.Logic.Lem.Surface.Defs
@@ -61,16 +68,19 @@ def target : Silmaril.Logic.Lem.Surface.Target := .{target}
 def booleans : List (List String) := {json.dumps(fields[:22])}
 def ordering : List (List String) := {json.dumps(fields[22:31])}
 def options : List (List String) := {json.dumps(fields[31:])}
+def optionEquations : List (List String × List String) := [{", ".join(pairs[:-6])}]
+def orderEquations : List (List String × List String) := [{", ".join(pairs[-6:])}]
 end NativeFields
 """)
     lean = ["lake", "env", "lean", "-DwarningAsError=true"]
     run(*lean, f"--root={out}", "-o", path.with_suffix(".olean"), path)
     search = os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))
-    values = out / "NativeValues.lean"
-    shutil.copyfile(TEMPLATES / values.name, values)
-    run(*lean, f"--root={out}", "-o", values.with_suffix(".olean"), values,
-        env=dict(os.environ, LEAN_PATH=search))
-    print(f"{target} kernel checked 54 native values and their transfer on successful expression comparison", flush=True)
+    for name in ("NativeValues", "NativeBranches"):
+        path = out / (name + ".lean")
+        shutil.copyfile(TEMPLATES / path.name, path)
+        run(*lean, f"--root={out}", "-o", path.with_suffix(".olean"), path,
+            env=dict(os.environ, LEAN_PATH=search))
+    print(f"{target} kernel checked 54 native values and {count} equations", flush=True)
 
 
 def kernel_bool(src, out, target, rows):
