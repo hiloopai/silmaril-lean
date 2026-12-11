@@ -318,8 +318,12 @@ inclusions across the equality so unrelated hooks still reduce in the kernel.
   [Patterns](lem-patterns.md) and [collections](lem-sugar.md)
   use the same [constructor, field and vector views][views].
   [Local match proposals](../../../Silmaril/Logic/Lem/Standard/LocalMatch/Defs.lean)
-  use the constructor domains of a local pattern function or quantified
-  match to infer outer parameters. Every arm contributes constraints in its
+  infer outer parameters of local functions, quantified matches or
+  matches on a record field. For a dotted scrutinee such as
+  [`s.remaining`](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefInstructionSemantics.lem#L59-L64)
+  the lexical resolver must find a value prefix in the scope of the
+  formals. The fresh selector instance shares its result type with
+  the patterns. Every arm contributes constraints in its
   own scope. A restricted binder shares an element type with its domain,
   including a projected record field. The [closed solver](../../../Silmaril/Logic/Lem/Pattern/Linker/Constraints/Thms.lean)
   requires a unique assignment on all allocated slots.
