@@ -71,7 +71,8 @@ def replay(work, src):
         "+Silmaril.Logic.Lem.Directives.Linker.Forward.Tests")
     ordinary, promises = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
     batches = ordinary + promises
-    pending = {("exact.lem",): "True", ("branch.lem",): "False", ("base.lem", "client.lem"): "False"}
+    pending = {("exact.lem",): "True", ("branch.lem",): "False", ("shadow.lem",): "True",
+               ("base.lem", "client.lem"): "False"}
     assertion_count = 2 * len(pending)
     modes = [[], ["-hol"], ["-isa"], ["-hol", "-isa"]]
     for index, (batch, results) in enumerate(batches):

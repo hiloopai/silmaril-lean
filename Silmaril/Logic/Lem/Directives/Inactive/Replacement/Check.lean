@@ -81,11 +81,11 @@ def check (d : Spine t ss) (path : Key) (l : Surface.Span) (dst : Surface.Target
       let ⟨⟨k, hk⟩⟩ ← (Linker.address a.scope.visible .function id).map ULift.up
       let ⟨⟨req, prior⟩⟩ ← (subject a k).map ULift.up
       let ps := xs.map variablePattern
-      if ok : Linker.formalsOK a.scope.visible ps ∧ xs.length ≤ Directives.arity req.2.plain.body ∧
+      if ok : distinct ps ∧ xs.length ≤ Directives.arity req.2.plain.body ∧
           Linker.locked dst a.scope.visible id k = false then
         if sig : declared d.development k = some (.value (publicScheme a k req)) ∧
             TupleShape.clear req.2.plain.body then
-          let ⟨b⟩ ← (candidate a k (bare req) (curry ps rhs) fuel).map ULift.up
+          let ⟨b⟩ ← (candidate a k (bare req) (curry ps rhs) fuel xs).map ULift.up
           let template := Linker.TemplateAt.replacement (dst := dst) (t := dst) (e := rhs)
             (by cases dst <;> rfl) hk ok.1 ok.2.2
           return ⟨off.1, off.2, a, k, eq.symm ▸ template, req, prior,

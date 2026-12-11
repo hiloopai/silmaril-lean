@@ -100,7 +100,7 @@ def replacementKey (t : Surface.Target) (s : Scope) (dst : Surface.Target) (p : 
   let ⟨k, hk⟩ ← address s.visible .function p
   let ps := xs.map variablePattern
   if active : t == dst then
-    if ok : formalsOK s.visible ps then
+    if ok : distinct ps then
       if free : locked t s.visible p k = false then
         let x := k.getLastD ""
         if here : k = s.key x then

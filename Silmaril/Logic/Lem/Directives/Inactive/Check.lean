@@ -75,18 +75,20 @@ structure Candidate (a : Site d path l) (k : Key) (req : Classes.Adapter.Spec) (
   lowered : (∃ c, Classes.Adapter.ChildOf a.scope.visible req.1 (Classes.Adapter.slots req.2) rhs.val term c ∧
     c.Lowered (w := a.view k fuel)) ∨ Inserted a k req rhs term
 
-def candidate (a : Site d path l) (k : Key) (req : Classes.Adapter.Spec) (rhs : Surface.Expr) (fuel : Nat) :
+def candidate (a : Site d path l) (k : Key) (req : Classes.Adapter.Spec) (rhs : Surface.Expr) (fuel : Nat)
+    (formals : List Surface.Name := []) :
     Check (Candidate a k req rhs fuel) := do
   let ctx := a.info.context
   let some ⟨rs, hr⟩ := Classes.Adapter.load a.world ctx.factories | reject l "invalid earlier instance table"
   let v := a.view k fuel
   let hook := Private.givenForeign d a.world a.scope k fuel rhs
     (priorReferences a v (d.hooks.runGroup v a.rules a.types))
-  let go := fun ps => synthGroup v hook a.scope.visible ps fuel
+  let go := fun ps => Linker.representationKeys formals (synthGroup v hook a.scope.visible ps fuel)
   let q := req.2
   match Classes.Adapter.checkChild go ctx req.1 (Classes.Adapter.slots q) rhs q.ctx q.plain.body none with
   | .ok ⟨(u, c), ok⟩ => return ⟨⟨rs, hr⟩, u, .inl ⟨c, ok⟩⟩
   | .error e =>
+    if formals.any (fun x => (a.scope.visible.constructorAt [x.val]).isSome) then throw e
     let B : Classes.Backend a.world.frag := ⟨a.world.data, rs, fuel⟩
     let ext := B.map (Core.Hom.left (G := Classes.Adapter.privateNames))
     let .ok ⟨b, hb⟩ := Classes.Adapter.checkAt (a.classView k) (ctx.inactiveScope a.scope.visible)

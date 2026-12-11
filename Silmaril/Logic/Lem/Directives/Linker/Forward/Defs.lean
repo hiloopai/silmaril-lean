@@ -32,7 +32,7 @@ structure Written (t : Surface.Target) (s : Scope) (d : Surface.DeclNode) (k : K
   original : d = .directive (.termRep dst .function path xs (.replacement rhs))
   selected : t == dst
   subject : Address s.visible .function path k
-  valid : formalsOK s.visible (xs.map variablePattern)
+  valid : distinct (xs.map variablePattern)
   unlocked : locked t s.visible path k = false
   pureRhs : Inactive.Replacement.quoted rhs = false
 
@@ -43,7 +43,7 @@ def written? (t : Surface.Target) (s : Scope) (k : Key) :
     (d : Surface.DeclNode) → Option (Written t s d k)
   | .directive (.termRep dst .function p xs (.replacement e)) => do
     let ⟨key, hk⟩ ← (address s.visible .function p).toOption
-    if ok : key = k ∧ (t == dst) ∧ formalsOK s.visible (xs.map variablePattern) ∧
+    if ok : key = k ∧ (t == dst) ∧ distinct (xs.map variablePattern) ∧
         locked t s.visible p k = false ∧ Inactive.Replacement.quoted e = false then
       return ⟨dst, p, xs, e, rfl, ok.2.1, ok.1 ▸ hk, ok.2.2.1, ok.2.2.2.1, ok.2.2.2.2⟩
     else none

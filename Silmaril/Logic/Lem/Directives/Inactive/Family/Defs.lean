@@ -48,7 +48,7 @@ def request (a : Inactive.Site d path l) : (u : Input) → Check (Request a u)
       else reject l "invalid excluded family inline"
   | .rep dst p xs e => do
     let ⟨k, hk⟩ ← Linker.address a.scope.visible .function p
-    if h : (t == dst) = false ∧ Linker.formalsOK a.scope.visible (xs.map variablePattern) ∧
+    if h : (t == dst) = false ∧ distinct (xs.map variablePattern) ∧
         Linker.locked dst a.scope.visible p k = false then
       return ⟨k, _, _, .rep h.1 (.replacement (by cases dst <;> rfl) hk h.2.1 h.2.2)⟩
     else reject l "invalid excluded family representation"
