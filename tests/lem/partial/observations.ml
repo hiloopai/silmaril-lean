@@ -31,6 +31,34 @@ let optional_images () =
     done
   done
 
+let closures () =
+  (* All directed graphs on three vertices, including cycles and loops.
+     Vertex 3 is always outside the endpoints. Use independent all-pairs
+     reachability, then compare columns to check the edge direction. *)
+  let eq = { Lem_basic_classes.isEqual_method = Int.equal;
+             isInequal_method = (fun x y -> x <> y) } in
+  let vertices = [0; 1; 2; 3] in
+  for mask = 0 to 511 do
+    let edge y x = y < 3 && x < 3 && selected mask (3*y + x) in
+    let pairs = List.init 9 (fun i -> (i/3, i mod 3)) in
+    let r = Pset.from_list compare (List.filter (fun (y,x) -> edge y x) pairs) in
+    let path = Array.init 4 (fun y -> Array.init 4 (fun x -> y = x || edge y x)) in
+    for z = 0 to 3 do
+      for y = 0 to 3 do
+        for x = 0 to 3 do
+          path.(y).(x) <- path.(y).(x) || (path.(y).(z) && path.(z).(x))
+        done
+      done
+    done;
+    List.iter (fun x ->
+      let pred = MachineDefUtils.immediate_predecessors eq eq dict dict r x in
+      let got = MachineDefUtils.down_closure eq dict r x in
+      if Pset.elements pred <> List.filter (fun y -> edge y x) vertices
+         || Pset.elements got <> List.filter (fun y -> path.(y).(x)) vertices
+      then failwith (Printf.sprintf "incorrect predecessors or closure on graph %d at %d" mask x)
+    ) vertices
+  done
+
 let observe thunk = try Some (thunk ()) with Match_failure _ -> None
 
 let operations () =
@@ -64,4 +92,4 @@ let substitutions () =
     ) cases
   ) entries) entries
 
-let () = filters (); optional_images (); operations (); substitutions ()
+let () = filters (); optional_images (); closures (); operations (); substitutions ()

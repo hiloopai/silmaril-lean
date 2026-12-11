@@ -1,7 +1,9 @@
 module
 
-import Silmaril.Logic.Lem.Sugar.Examples.PPC.Thms
-meta import Silmaril.Logic.Lem.Sugar.Examples.PPC.Thms
+import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Consumer
+meta import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Consumer
+import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Source
+meta import Silmaril.Logic.Lem.Sugar.Examples.PPC.Down.Source
 import Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms
 meta import Silmaril.Logic.Lem.Pattern.Partial.Linked.Substitution.Thms
 import tests.lem.standard.Supplements
@@ -59,6 +61,20 @@ let closed r x = down_closure r x
 val both : set (bool * bool) -> set bool -> set (bool * bool)
 let both r xs = restrict r xs")]
 
+open Sugar.Examples.PPC in
+/-- Restore each original declaration's namespace, instances and type.
+The recursive job has two arms instead of a saved definition. -/
+private def checkSites {t ss} (d : CrossTarget.Spine t ss) : Check Unit := do
+  for (k, q) in [(Down.utils "down_closure", Down.downQ),
+                 (Down.utils "immediate_predecessors", Down.predQ),
+                 (["Relation","inRel"], Down.edgeQ), (["Set","subset"], Collections.Op.subset.profile),
+                 (Down.utils "domain", Down.projectQ 0), (Down.utils "range", Down.projectQ 1),
+                 (key, profile), (Linked.Image.key, Guarded.profile)] do
+    match Down.source d k q with
+    | .ok _ => pure ()
+    | .error e => throw e
+  unless (Down.fix? d).isSome do reject default "missing recursive fix site"
+
 private def verify {t} (p : Standard.Prepared t) {r} (inc : Component p.rules r p.types)
     (h : Hooks (some r) p.types) (ss : Sources) (printed : Option String) : Check Nat :=
   match linkSourcesWith r p.types h ss with
@@ -72,6 +88,8 @@ private def verify {t} (p : Standard.Prepared t) {r} (inc : Component p.rules r 
       let some c := Linked.Machine.verify? p inc b | reject default "unexpected machine selectors"
       let some _ := Linked.Substitution.verify? c | reject default "unexpected subst_var"
     | some ty =>
+      let some _ := Sugar.Examples.PPC.Down.verify? p inc b | reject default "unexpected downward closure"
+      checkSites (.ofCombined p inc h d)
       let names ← checkTypes p inc b ty
       unless names.eraseDups.length == 34 && names.length == 34 do reject default "incomplete compiler environment"
       let more ← parseSources client
@@ -80,6 +98,8 @@ private def verify {t} (p : Standard.Prepared t) {r} (inc : Component p.rules r 
       | .ok v =>
         let some _ := Sugar.Examples.PPC.verify? p inc v | reject default "lost set_filter after import"
         let some _ := Sugar.Examples.PPC.Guarded.verify? p inc v | reject default "lost set_option_map after import"
+        let some c := Sugar.Examples.PPC.Down.verify? p inc v | reject default "lost downward closure after import"
+        let some _ := c.consumer? .bool ["Consumer","closed"] | reject default "unexpected closure specialization"
         pure ()
     return b.files.jobs.length
 
@@ -112,7 +132,7 @@ public def main (args : List String) : IO Unit := do
   let dir :: paths := args | throw (IO.userError "expected the root and source paths")
   let ss ← paths.mapM fun (path : String) => do
     return (path, ← IO.FS.readFile (System.FilePath.mk dir / path))
-  let checks := if printed.isSome then "34 compiler profiles, both set bodies and a downstream client"
+  let checks := if printed.isSome then "34 profiles, eight original RHSs, recursive fix, filter, image, closure and client"
     else "seven named PPC bodies"
   for (name, t) in [("HOL4", Surface.Target.hol), ("Isabelle", .isabelle)] do
     match run t ss printed with
