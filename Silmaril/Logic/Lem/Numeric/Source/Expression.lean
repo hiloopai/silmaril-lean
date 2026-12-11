@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Defs
+public import Silmaril.Logic.Lem.Numeric.Source.Quantifiers.Defs
 public import Silmaril.Logic.Lem.Numeric.Link.Defs
 public import Silmaril.Logic.Lem.Elaboration.Expression.Defs
 
@@ -35,6 +35,9 @@ structure Resolution (F : Core.Fragment) (s : Signature) where
   inserted : (ls : Locals s) → Surface.Path → (a : s.params.Ty) →
     Expr F s.scheme.ranges (ctx ls) a → Prop := fun _ _ _ _ => False
 
+  /-- Logical primitives are opt-in, independently of lexical names. -/
+  full : Quantifiers.FullMap F → Prop := fun _ => False
+
 def Globals.resolution (gs : Globals F s) : Resolution F s :=
   { ns := initial, valid := fun p g k => gs p = some g ∧ k = g.type }
 
@@ -58,6 +61,10 @@ inductive LowersIn (gs : Resolution F s) :
       gs.valid p g k → LowersIn gs ls (.ident p) g.expr k
   | inserted {ls p a t} : ls.findFinIdx? (fun x => x.1 == p.root.val) = none →
       gs.inserted ls p a t → LowersIn gs ls (.ident p) t
+  | quant {ls all x bs body a u} (q : Quantifiers.FullMap F) :
+      gs.full q → gs.ns.constructorAt [x.val] = none → bs.all (Quantifiers.fresh x.val) →
+      LowersIn gs ((x.val, a) :: ls) (Quantifiers.rest all bs body).val (a := .bool) u →
+      LowersIn gs ls (.quant all (.name x :: bs) body) (Quantifiers.bind q all a u)
   | bool {ls b} : LowersIn gs ls (.lit (.bool b)) (.leaf (a := .bool) fun _ _ => .bool b)
   | bit {ls b} : LowersIn gs ls (.lit (.bit b)) (.bit b)
   | numeral {ls raw k a t} : gs.numeral ls raw k a t → LowersIn gs ls (.lit (.num raw k)) t

@@ -517,8 +517,10 @@ suffix of the history. Imported functions and dictionary values can
 vary. The additional [`payloads` test](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Defs.lean)
 preserves the raw scalar in an inserted numeral conversion and the
 data operations used for projection. It checks all leaves of that
-syntactic shape, including any unrelated ones. A bare global imposes
-no such condition.
+syntactic shape, including any unrelated ones. For a
+[quantifier in the matrix](lem-shallow.md#quantifiers-inside-a-sized-matrix),
+`payloads_bind` pins the inserted universal symbol and recurses into
+the body. A bare global imposes no such condition.
 
 * [`Claim.matrixHolds_target_iff`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Varying/Claims.lean)
   identifies satisfaction with the original matrix closed over its

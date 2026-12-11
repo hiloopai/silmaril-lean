@@ -54,6 +54,10 @@ def uses (ns : Namespace) : Nat → List String → Surface.ExprNode → Bool
     | .binop x op y => go (Elaboration.operatorApp x op y)
     | .vector xs | .tuple xs => xs.any fun x => go x.val
     | .ite c x y => go c.val || go x.val || go y.val
+    | .quant _ bs body =>
+      match Elaboration.universalNames bs with
+      | some xs => uses ns fuel (xs.reverse ++ ls) body.val
+      | none => true
     | .lambda ps body =>
       uses ns fuel (ps.flatMap (Pattern.Linker.names ns) ++ ls) body.val
     | .cases x arms => x.any (fun u => go u.val) || arms.any fun (p, e) =>

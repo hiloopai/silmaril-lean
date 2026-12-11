@@ -23,7 +23,7 @@ def profile (ns : Namespace) (s : Signature) (ν : Assignment s.params.sizes.len
 abbrev Meanings (T : TypeModel) {ps} (X : Forms ps) :=
   letI := T; (δ : TyEnv ps.length) → Handler X (Site.Value δ)
 
-def direct (ok : Satisfies s.scheme.ranges ν) {X : Forms s.params.types}
+noncomputable def direct (ok : Satisfies s.scheme.ranges ν) {X : Forms s.params.types}
     (μ : Meanings (Vector.types T) X) : Meanings (Vector.types T) (profile ns s ν X) :=
   letI := Vector.types T
   fun δ => Handler.sum (Vectors.value T δ) (Handler.sum (Scoped.value ν ok δ) (μ δ))

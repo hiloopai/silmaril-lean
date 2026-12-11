@@ -25,6 +25,15 @@ theorem runtime_payloads {n k d} {cs : List (Constraint k)} {Γ : Context n k d}
     payloads w w.runtime ν ok t :=
   Proofs.runtime_payloads ν ok t
 
+/-- Full quantification pins just the inserted universal symbol, in
+addition to the obligations of the original body. -/
+theorem payloads_bind (M : Incoming w) {n k d} {cs : List (Constraint k)} {Γ : Context n k d}
+    (ν : Assignment k) (ok : Satisfies cs ν) (q : Quantifiers.FullMap w.frag) (all : Bool)
+    (a : Ty n k) (b : Expr w.frag cs (Γ.push a) .bool) :
+    payloads w M ν ok (Quantifiers.bind q all a b) ↔
+      M _ (q _ .all) = w.runtime _ (q _ .all) ∧ payloads w M ν ok b :=
+  Meaning.Proofs.payloads_bind M ν ok q all a b
+
 private theorem ref_payload (M : Incoming w) {n d} (r : Core.Ref w.frag n)
     {Γ : Core.Ctx n d} {a} (h : r.type = a) : payload w M (r.term (Γ := Γ) h).erase := by
   cases h; trivial
@@ -45,7 +54,7 @@ theorem Reads.at (h : Reads hd ns ok P μ ls e u) (M : Incoming w)
     Meaning.Reads w.lookup ns (atModel hd M) ok (valuesAt (ns := ns) hd M ok (μ M)) ls e u :=
   ⟨h.choose, h.choose_spec M valid inputs⟩
 
-/-- An extended resolution need only supply the three lexical rules.
+/-- An extended resolution need only supply the lexical rules and justify its logical symbols.
 All binders, vector operations and conversions reuse the same induction. -/
 theorem read
     (globals : ∀ ls p g key, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.valid p g key →
@@ -53,8 +62,10 @@ theorem read
     (inserted : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Reads hd gs.ns ok P μ ls (.ident p) t)
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Reads hd gs.ns ok P μ ls (.lit (.num raw n)) t)
-    (h : LowersIn gs ls e u k) : Reads hd gs.ns ok P μ ls e u :=
-  Meaning.Proofs.read_across globals inserted nums h
+    (h : LowersIn gs ls e u k)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q := by intro _ no; exact False.elim no) :
+    Reads hd gs.ns ok P μ ls e u :=
+  Meaning.Proofs.read_across globals inserted nums full h
 
 theorem reference {p g} (free : ls.findFinIdx? (fun x => x.1 == p.root.val) = none)
     (ref : Adapter.Reference w ns p g) : Reads hd ns ok P μ ls (.ident p) g.expr :=
@@ -64,24 +75,27 @@ theorem numeral {raw n} (h : Adapter.Lifted w ns ls raw n a u) :
     Reads hd ns ok P μ ls (.lit (.num raw n)) u :=
   Proofs.numeral hd ok h
 
-/-- An extension keeping the standard global and numeral rules need
-only prove uniformity of its new inserted references. -/
+/-- An extension keeping the standard global and numeral rules proves
+uniformity of inserted references and justifies any full quantifier.
+The default discharges the latter for resolutions that disable it. -/
 theorem read_using
     (global : ∀ p g key, gs.valid p g key → Adapter.Reference w gs.ns p g)
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
     (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Reads hd gs.ns ok P μ ls (.ident p) t)
-    (h : LowersIn gs ls e u k) : Reads hd gs.ns ok P μ ls e u :=
+    (h : LowersIn gs ls e u k)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q := by intro _ no; exact False.elim no) :
+    Reads hd gs.ns ok P μ ls e u :=
   read (fun _ p g key free v => reference free (global p g key v))
-    use (fun ls raw n a t v => numeral (nums ls raw n a t v)) h
+    use (fun ls raw n a t v => numeral (nums ls raw n a t v)) h full
 
-/-- With no inserted numeral, ordinary and numeric globals may vary
+/-- With no inserted primitives or numerals, ordinary and numeric globals may vary
 without any primitive law for the direct symbolic interpretation. -/
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)
     (h : LowersIn (Adapter.resolution w ns s) ls e u k) :
     Reads hd ns ok (fun _ => True) (fun _ _ => noForms) ls e u :=
   read_using (gs := Adapter.resolution w ns s) (fun _ _ _ valid => valid.reference)
-    (fun _ _ _ _ _ valid => valid) (fun _ _ _ _ _ impossible => False.elim impossible) h
+    (fun _ _ _ _ _ valid => valid) (fun _ _ _ _ _ impossible => False.elim impossible) h (fun _ valid => valid)
 
 variable {v : World} {b : Adapter.Constrained.Scope v} {ds : Adapter.Constrained.Needs s}
   {z : Expr v.frag s.scheme.ranges (ctx ls) a}

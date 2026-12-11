@@ -31,12 +31,13 @@ theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
     (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q)
     (h : LowersIn gs ls e u k) :
     Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u := by
   have reading := Varying.read_using (hd := hd) (ok := ok) (P := fun M => M = w.runtime)
     (μ := fun _ => μ) global nums (fun xs p a t free valid => by
       obtain ⟨r, hr⟩ := use xs p a t free valid
-      exact ⟨r, fun M eq _ => by subst M; exact hr⟩) h
+      exact ⟨r, fun M eq _ => by subst M; exact hr⟩) h full
   exact reading.at w.runtime rfl (Varying.runtime_payloads ν ok u)
 
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)

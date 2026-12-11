@@ -23,7 +23,7 @@ theorem eval_lower (D : @Pattern.Includes (Vector.types T) _ _ M (@Core.Data.mod
     (e.lower D.hom V.hom ν ok).eval M δ ρ = e.eval M ν ok δ ρ := by
   letI := Vector.types T
   induction e with
-  | leaf _ => rfl
+  | leaf _ | primitive _ => rfl
   | lam _ ih => exact funext fun x => ih (ρ.push x)
   | app _ _ hf hx => exact congr (hf ρ) (hx ρ)
   | convert _ _ ih => simp only [Expr.lower, Expr.eval, eval_cast, ih]

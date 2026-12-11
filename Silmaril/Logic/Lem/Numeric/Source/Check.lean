@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Expression
 public import Silmaril.Logic.Lem.Numeric.Source.Pattern.Check
+public import Silmaril.Logic.Lem.Numeric.Source.Quantifiers.Evidence
 
 /-! # Checking symbolic vector expressions before choosing any lengths -/
 
@@ -127,6 +128,8 @@ structure Hints (gs : Resolution F s) where
   numeral : (ls : Locals s) → Surface.Span → (raw : String) → (k : Nat) → (a : s.params.Ty) →
     Check {t // gs.numeral ls raw k a t} := fun _ sp _ _ _ => reject sp "unsupported Num.Numeral instance"
 
+  full? : Option {q // gs.full q} := none
+
 /-- Imports can encode the two singleton vector arguments by list
 lookup. Use constant functions here so a capture and its scope reduce
 in the kernel. See `captureDomain_eq`. -/
@@ -153,6 +156,16 @@ def synthNode (hints : Hints gs)
       let some a := hint | reject sp "numeric literal needs a determined type"
       let ⟨t, h⟩ ← hints.numeral ls sp raw k a
       return ⟨a, t, .numeral h⟩
+    | .quant all (.name x :: bs) body => do
+      let some q := hints.full? | reject sp "missing full quantification in the numeric scope"
+      if h : gs.ns.constructorAt [x.val] = none ∧ bs.all (Quantifiers.fresh x.val) then
+        let table := (Quantifiers.evidence gs.ns s.params fuel body.val (some .bool)).2
+        let some a := table.lookup x.val | reject sp "missing quantified numeric domain"
+        unless TupleShape.Symbolic.allowed false a do reject sp "ambiguous quantified tuple domain"
+        let tail := Quantifiers.rest all bs body
+        let u ← requireType sp .bool (← step ((x.val, a) :: ls) tail {result := some .bool})
+        return ⟨.bool, Quantifiers.bind q.val all a u.term, .quant q.val q.property h.1 h.2 u.lowers⟩
+      else reject sp "duplicate, restricted or constructor binder in a numeric quantifier"
     | .lengthVar x => do
       let ⟨w, hw⟩ ← length s.params.sizes ⟨sp, .var x⟩
       return ⟨.nat, .size w, .size hw⟩

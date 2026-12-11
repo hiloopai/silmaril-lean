@@ -23,7 +23,7 @@ theorem Instances.of_call {ps xs Γ b} {t : Core.Term w.frag Γ b} (h : Adapter.
       Instances.code tag (fun i => i.elim0) = t :=
   Proofs.of_call h
 
-/-- Extend the symbolic reader with one local rule for inserted references.
+/-- Justify inserted references and any enabled universal symbol.
 Ordinary references, numerals, binders and vectors use the common proof. -/
 theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
     (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν) (μ : Meanings (Vector.types T) X)
@@ -31,9 +31,10 @@ theorem read_using {gs : Resolution w.frag s} {X : Forms s.params.types}
     (nums : ∀ ls raw n a t, gs.numeral ls raw n a t → Adapter.Lifted w gs.ns ls raw n a t)
     (use : ∀ ls p a t, ls.findFinIdx? (fun x => x.1 == p.root.val) = none → gs.inserted ls p a t →
       Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls (.ident p) t)
-    (h : LowersIn gs ls e u k) :
+    (h : LowersIn gs ls e u k)
+    (full : ∀ q, gs.full q → Quantifiers.Faithful w.runtime q := by intro _ no; exact False.elim no) :
     Reads w.lookup gs.ns (w.runtimeAt hd) ok (values (ns := gs.ns) hd ok μ) ls e u :=
-  Proofs.read_using hd ok μ global nums use h
+  Proofs.read_using hd ok μ global nums use full h
 
 /-- Each typed open tree is independent of the ordinary type and local value assignments. -/
 theorem read_plain (hd : w.types = Vector.types T) (ok : Satisfies s.scheme.ranges ν)

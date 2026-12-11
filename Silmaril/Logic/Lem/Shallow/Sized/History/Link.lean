@@ -134,6 +134,7 @@ structure Policy (p : Standard.Prepared t) where
   hooks : Hooks (some rules) types
   classes? : Option (Component (Numeric.Class.rules t) rules types) := none
   ranges : Bool := false
+  full? : Option (@Sugar.Full types _ (rules.basis types).reference) := none
 
 /-- Use a Standard supplement and its actual hooks. -/
 def Policy.component (p : Standard.Prepared t) {r}
@@ -141,7 +142,7 @@ def Policy.component (p : Standard.Prepared t) {r}
     (classes? : Option (Component (Numeric.Class.rules t) r p.types) := none) : Policy p :=
   let num := cast (congrArg (Component (Numeric.Adapter.rules t p.types) r) p.vectors.symm)
     (p.numericPart.trans inc)
-  ⟨r, p.types, p.vectors.symm, num, hooks, classes?, false⟩
+  ⟨r, p.types, p.vectors.symm, num, hooks, classes?, false, basisFull? p inc⟩
 
 def Policy.standard (p : Standard.Prepared t) := Policy.component p (.refl _) p.hooks
 
@@ -156,10 +157,11 @@ def Policy.vectorClasses (p : Standard.Prepared t) : Policy p :=
   let num := Elaboration.Component.right (D := Numeric.Vector.types p.types) eq
   let h := (Numeric.Class.hooks cls).orElse
     ((Numeric.Class.Qualified.hooks cls num rfl).orElse (Numeric.Adapter.adapter t p.types _ num))
-  ⟨_, _, rfl, num, h, some cls, false⟩
+  ⟨_, _, rfl, num, h, some cls, false, none⟩
 
-def Policy.reader {p : Standard.Prepared t} (a : Policy p) : Reader (World.start a.rules a.types) :=
-  fun _ hr => match a.classes? with
+def Policy.reader {p : Standard.Prepared t} (a : Policy p) : Reader (World.start a.rules a.types) where
+  full? w hr hd := lexicalFull? w hr hd a.full?
+  conditional? _ hr := match a.classes? with
     | some cls => some (.installed cls hr, a.ranges)
     | none => if a.ranges then some (.empty, true) else none
 

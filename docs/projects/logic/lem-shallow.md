@@ -411,7 +411,7 @@ theorem proved : q.SourceHolds lib ∧ q.Targets lib := by
 
 The Lean theorem takes one natural per distinct written length in
 first-occurrence order, then a pointed type assignment, then one
-argument per universal binder in source order. Zero is included.
+argument per leading universal binder in source order. Zero is included.
 The tests also prove a two-length, one-type claim by using the equation
 of a named import, and refute a different well-typed claim.
 
@@ -440,6 +440,61 @@ A numeric import can check even when kernel conversion alone cannot
 simplify its implementation. The `keep` regression checks such a call
 without claiming a proof of its equation. Run
 `lake build --wfail +Silmaril.Logic.Lem.Shallow.Sized.Tests`.
+
+### Quantifiers inside a sized matrix
+
+```lem
+lemma p : exists f v. (f : vector bool ''n -> bool) v
+```
+
+Use `Standard.fullPredicates` with `including_sizes` or in the imports
+of `lem_sizes%`. The [kernel example](../../../Silmaril/Logic/Lem/Shallow/Sized/QuantifierTests.lean)
+proves this complete file under both selections. At each natural
+length `n` its matrix means
+`∃ (f : (Fin n → Bool) → Bool) (v : Fin n → Bool), f v = true`.
+The constant true predicate and constant false vector suffice.
+Requiring every predicate to accept some vector gives a false claim.
+Requiring one predicate to distinguish two vectors gives a claim true
+exactly when `n ≠ 0` in each target.
+
+[Closes.retained](../../../Silmaril/Logic/Lem/Shallow/Sized/Thms.lean)
+proves that a claim with no leading universal keeps its entire matrix
+and introduces no outer locals. [LowersIn.quant](../../../Silmaril/Logic/Lem/Numeric/Source/Expression.lean)
+takes one unrestricted name at a time. The [source tree](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Scope.lean)
+keeps the polarity, binder list and original body, extending the local
+environment at the current size. The child uses the same expression
+rules recursively. [eval_bind](../../../Silmaril/Logic/Lem/Numeric/Source/Quantifiers/Thms.lean)
+proves the universal and its Boolean dual over the whole instantiated
+carrier. Checking uses a typed symbol and its law without searching for
+witnesses or enumerating functions.
+
+The plain sized reader obtains the certified universal symbol from
+the primitive inclusion at the claim's lexical position.
+[In varying models](logic-hol4.md#lexical-claims-and-definitions-at-arbitrary-lengths),
+`payloads_bind` requires agreement on that polymorphic symbol and the
+child's primitive inputs. Written globals can vary. Missing logical
+support, duplicate names in one binder list, restricted binders and
+undetermined domains are declined. Nested binders hide outer names
+when proposing domains. The separate conditional class and range
+reader does not enable this operator.
+
+For a native comparison, save the lemma above in `chosen.lem` and
+use the built [Lem](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd)
+and [HOL4](https://github.com/HOL-Theorem-Prover/HOL/tree/b92a6db59ff2b41870fb3481adec0323bdb8803f)
+checkouts.
+
+```sh
+"$LEM/bin/lem" -lib "$LEM/library" -hol -isa -auxiliary_level all chosen.lem
+"$HOL/bin/Holmake" -I "$LEM/hol-lib" chosenAuxiliaryTheory.uo
+```
+
+Lem accepts both selections. HOL4 rejects `(bool,(* 'n *)) vector`
+in `parse_type` before reaching the generated `ALL_TAC`. Isabelle's
+auxiliary file retains `''n`. It was not replayed. Lem also accepts the
+unused outer binder in the shadowing regression, which the sized
+reader cannot type from the inner ascription. Both reject the duplicate
+binder and inconsistent width. The Lean theorems concern families of
+interpreted sentences. They establish no printer or native proof claim.
 
 ### Interleaved claims in a complete source batch
 

@@ -37,6 +37,10 @@ def two {ps} (x y : Site ps) : Fin 2 → Site ps := Fin.cases x (fun _ => y)
 complete capture order and the scopes of both initializer and body survive. -/
 inductive Scoped (ns : Elaboration.Namespace) (s : Signature) (ν : Assignment s.params.sizes.length) :
     Site s.params.types → {n : Nat} → (Fin n → Site s.params.types) → Type 1 where
+  | quant {ls all x bs body} (a : s.params.Ty) :
+      ns.constructorAt [x.val] = none → bs.all (Quantifiers.fresh x.val) →
+      Scoped ns s ν (place ν ls (.quant all (.name x :: bs) body) .bool)
+        (fun _ : Fin 1 => place ν ((x.val, a) :: ls) (Quantifiers.rest all bs body).val .bool)
   | size {ls x} (w : Width s) : LengthOf s.params.sizes (.var x) w →
       Scoped ns s ν (place ν ls (.lengthVar x) .nat) Fin.elim0
   | typed {ls x t a} : TypeIn ns s.params t.val a →
@@ -63,7 +67,10 @@ inductive Scoped (ns : Elaboration.Namespace) (s : Signature) (ν : Assignment s
 variable {ns : Elaboration.Namespace} (ν : Assignment s.params.sizes.length) (ok : Satisfies s.scheme.ranges ν)
   (δ : TyEnv s.params.types.length)
 
-def Scoped.value : letI := Vector.types T; Handler (Scoped ns s ν) (Site.Value δ)
+noncomputable def Scoped.value : letI := Vector.types T; Handler (Scoped ns s ν) (Site.Value δ)
+  | _, _, _, .quant (all := all) (ls := ls) a _ _, cs, ρ =>
+    letI := Vector.types T
+    Quantifiers.truth all fun x : Core.Val δ (a.erase ν) => cs 0 (env ν δ _ (((env ν δ ls).symm ρ).push x))
   | _, _, _, .size w _, _, _ => w.eval ν
   | _, _, _, .typed _, cs, ρ | _, _, _, .functionOne, cs, ρ => cs 0 ρ
   | _, _, _, .lam (ls := ls) _ _, cs, ρ =>
