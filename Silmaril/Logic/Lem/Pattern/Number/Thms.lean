@@ -42,6 +42,31 @@ theorem Ops.matches_iff (o : Ops F a) (x : Val δ a) (σ : Env δ (l.ctx.push a)
       o.le.value M δ (o.numeral.value M δ) x = true ∧ ρ.push (o.sub.value M δ x (o.numeral.value M δ)) = σ := by
   rw [Offset.matches_iff, Ops.subtract_value]; rfl
 
+/-- Specialization to a signed word interpretation. The numeral is
+converted before the comparison, even when it wraps past the sign bit. -/
+theorem Ops.matches_word (o : Ops F a) (x : Val δ a) (σ : Env δ (l.ctx.push a))
+    {w : Nat} (bits : Val δ a ≃ BitVec w) (k : Nat)
+    (num : bits (o.numeral.value M δ) = BitVec.ofNat w k)
+    (le : ∀ u v, o.le.value M δ u v = (bits u).sle (bits v))
+    (sub : ∀ u v, bits (o.sub.value M δ u v) = bits u - bits v) :
+    (o.offset.pat P name).Matches δ x l ρ σ ↔
+      (BitVec.ofNat w k).toInt ≤ (bits x).toInt ∧ ρ.push (bits.symm (bits x - BitVec.ofNat w k)) = σ := by
+  rw [Ops.matches_iff, le, ← num, ← sub, Equiv.symm_apply_apply]
+  exact and_congr_left fun _ => BitVec.sle_iff_toInt_le
+
+/-- The body wins at index zero, regardless of any overlapping tail. -/
+theorem Ops.first_hit (o : Ops F a) (x : Val δ a) (body : Term F (l.ctx.push a) b)
+    (cs : List (Clause M l a b)) (h : o.le.value M δ (o.numeral.value M δ) x = true) :
+    First δ ρ x (o.offset.clause P name body :: cs) 0
+      (body.eval M δ (ρ.push (o.sub.value M δ x (o.numeral.value M δ)))) :=
+  First.hit ((Ops.matches_iff P δ l ρ name o x _).mpr ⟨h, rfl⟩)
+
+theorem Ops.first_skip (o : Ops F a) (x : Val δ a) (body : Term F (l.ctx.push a) b)
+    {cs : List (Clause M l a b)} {i : Nat} {y : Val δ b}
+    (h : o.le.value M δ (o.numeral.value M δ) x ≠ true) (next : First δ ρ x cs i y) :
+    First δ ρ x (o.offset.clause P name body :: cs) (i + 1) y :=
+  First.skip (fun ⟨σ, hit⟩ => h ((Ops.matches_iff P δ l ρ name o x σ).mp hit).1) next
+
 theorem nat_agrees (k x : Nat) (σ : Env δ (l.ctx.push .nat)) :
     ((Offset.nat P k).pat P name).Matches δ x l ρ σ ↔
       (Pat.via (View.offset P k) (.bind name)).Matches δ x l ρ σ :=
@@ -95,15 +120,30 @@ theorem extend_declines (support : Support f) (h : support.operators ns k a = no
     (extend (some support) ns r).number? k a = r.number? k a := by
   simp [extend, h]
 
+theorem extend_keeps (support : Support f) {o : @Offset f.types obs _ _ f.runtime a} :
+    letI := f.types
+    letI := obs
+    r.number? k a = some o → (extend (some support) ns r).number? k a = some o := by
+  intro h; simp [extend, h]
+
 /-- A new offset can come only from a certificate at this frame and scope. -/
 theorem extend_authorized (support : Support f) {o : @Offset f.types obs _ _ f.runtime a} :
     letI := f.types
     letI := obs
     r.number? k a = none → (extend (some support) ns r).number? k a = some o →
     ∃ u : Ops f.frag a, Authorized ns k a f u ∧ u.offset = o := by
-  intro old hit
-  simp only [extend, old] at hit
+  intro old hit; simp only [extend, old] at hit
   obtain ⟨p, _, eq⟩ := Option.map_eq_some_iff.mp hit
   exact ⟨p.val, p.property, eq⟩
+
+/-- For a given component there is no existential choice of the history
+projection. It is the same one used by ordinary class expressions. -/
+theorem Support.ofWorld_selected {w : Elaboration.World} {policy base} (hr : w.rules = some policy)
+    (m : Elaboration.NoteMap Classes.Adapter.Note policy.Note) {hd : w.types = Library.Scalar.types base}
+    (lib : Library.Adapter.Imports base w hd) {out}
+    (h : (Support.ofWorld hr m lib).operators ns k a = some out) :
+    Selected lib (Classes.Adapter.inventory ((w.notesFor hr).filterMap m.get?) ns).context ns k out.val := by
+  obtain ⟨⟨o, sel⟩, _, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact sel
 
 end Silmaril.Logic.Lem.Pattern.Number

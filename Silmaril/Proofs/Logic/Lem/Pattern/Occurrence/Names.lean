@@ -224,7 +224,11 @@ private theorem checked (src : Surface.Pattern) : Good R l src := by
     by_cases h : a = .nat
     · subst a; rw [Resolver.check] at e; cases e; rfl
     · rw [Resolver.check] at e <;> try assumption
-      split at e <;> cases e; rfl
+      split at e
+      · cases e; rfl
+      · split at e
+        · split at e <;> cases e <;> rfl
+        · cases e
   | tuple ps =>
     rw [Resolver.check] at e
     unfold names; rw [Expression.namesWith]
