@@ -44,6 +44,7 @@ CHECK_TARGETS += +Silmaril.Formats.Car.Thms +Silmaril.Formats.Dasl.Car.Thms
 CHECK_TARGETS += +Silmaril.Formats.Email.Eml.Audits
 CHECK_TARGETS += sqlite-resolved-regression +Silmaril.Formats.Sqlite.Integrity.Resolved.Thms
 CHECK_TARGETS += sqlite-whole-image-regression +Silmaril.Formats.Sqlite.Integrity.WholeImage.Thms
+CHECK_TARGETS += +Silmaril.Formats.Sqlite.Integrity.Rootless.Thms
 CHECK_TARGETS += sqlite-reports-regression +Silmaril.Formats.Sqlite.Integrity.Report.Thms
 CHECK_TARGETS += sqlite-clustered-report-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Thms
 CHECK_TARGETS += sqlite-clustered-null-regression +Silmaril.Formats.Sqlite.Integrity.Clustered.Diagnostic.Thms
