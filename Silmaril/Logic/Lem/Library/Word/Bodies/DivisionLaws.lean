@@ -103,8 +103,7 @@ theorem cross_nonzero (x y : BitSeq) (h : y.toInteger ≠ 0) :
   cases d <;> simp [BitSeq.binary, op, Numbers.Profile.quotient, Numbers.Profile.remainder, h]
 
 /-- Transport any proposed implementation, including one that is wrong at zero. -/
-def view : (BitSeq → BitSeq → BitSeq) ≃ Den base ty :=
-  (iso s).arrowCongr ((iso s).arrowCongr (iso s))
+def view : (BitSeq → BitSeq → BitSeq) ≃ Den base ty := binaryView s
 
 private theorem view_eq (g) (f : Den base ty) : view s g = f ↔ g = decode s f :=
   (view s).eq_symm_apply.symm

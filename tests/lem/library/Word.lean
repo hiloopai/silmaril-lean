@@ -357,7 +357,7 @@ private def checkLists (t : Surface.Target) (file : Surface.File) : Check Unit :
   pure ()
 
 open Core Library.Word.Bodies in
-/-- Compare all nineteen Word terms before evaluating the original
+/-- Compare all twenty-three Word terms before evaluating the original
 functional steps and signed conversions. Reject a well-typed mutation. -/
 private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Check Unit := do
   let s := Examples.shapes
@@ -374,6 +374,27 @@ private def checkConversions (t : Surface.Target) (fs : List Surface.File) : Che
   let bop : (Int → Int → Int) → Den Examples.base seq → Den Examples.base seq → Den Examples.base seq ← op .binaryOp
   let inputs : List BitSeq := [⟨none,true,[]⟩, ⟨some 0,true,[true]⟩, ⟨some 1,false,[true,true]⟩,
     ⟨some 3,true,[false]⟩, ⟨some 8,false,[true,false,true]⟩]
+  let [quoted] := wordFiles Recursion.Spine.Ordered.Boundary.Examples.files.val
+    | reject default "missing paired-list source"
+  let marker := "val bitSeqBinopAux"
+  let [_, auxSrc] := quoted.source.splitOn marker | reject default "missing paired-list declaration"
+  must (file.source.contains (marker ++ auxSrc)) "paired-list import differs from the release"
+  let combineBits : (Bool → Bool → Bool) → Den Examples.base seq → Den Examples.base seq → Den Examples.base seq ←
+    op .combine
+  let sub (a b : Bool) := a && !b
+  for x in inputs do
+    for y in inputs do
+      must ((iso s).symm (combineBits sub (iso s x) (iso s y)) == BitSeq.combine sub x y)
+        "wrong bitwise order or sign padding"
+  for o in ([.land, .lor, .lxor] : List LogicOp) do
+    let v ← Bitwise.replay s t o fs
+    let calcBits := (binaryView s).symm ((Bitwise.parent s t).eval v.val)
+    for x in inputs do
+      must (calcBits x x == BitSeq.combine (BitSeq.logical o) x x) ("wrong " ++ Bitwise.name o)
+  let wrong ← Surface.parseFileNamed "word.lem" "let bitSeqXor = bitSeqBinop (||)"
+  let [changed] := occurrences [wrong] false "bitSeqXor" | reject default "missing alias"
+  must ((Bitwise.lower s t changed).toOption.isSome && (Bitwise.replay s t .lxor [wrong]).toOption.isNone)
+    "accepted OR in place of XOR"
   let u (i : Int) := 4 - i
   let f (i j : Int) := 16 * i - j
   for x in inputs do
@@ -478,6 +499,6 @@ public def main (args : List String) : IO Unit := do
     IO.ofExcept ((checkLists b.target ls).mapError toString)
     IO.println s!"{repr b.target} matched the typed bodies of eighteen List dependencies"
     IO.ofExcept ((checkConversions b.target originals).mapError toString)
-    IO.println s!"{repr b.target} matched nineteen Word terms and checked ten signed conversions at six lengths"
+    IO.println s!"{repr b.target} matched twenty-three Word terms and checked ten signed conversions at six lengths"
     IO.ofExcept ((checkBodies b.target files).mapError toString)
     IO.println s!"{repr b.target} compared 15 lists and 150 signed sequences with the linked Word bodies"
