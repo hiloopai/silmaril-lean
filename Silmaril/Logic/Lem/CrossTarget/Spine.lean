@@ -22,6 +22,10 @@ variable {t : Surface.Target} {ss : Sources}
 
 abbrev Spine.development (d : Spine t ss) := d.source.development
 
+abbrev Spine.world (d : Spine t ss) := d.development.world
+abbrev Spine.exports (d : Spine t ss) := publicNames d.development.exports
+abbrev Spine.jobs (d : Spine t ss) := d.development.files.jobs
+
 theorem Spine.target_eq (d : Spine t ss) : d.policy.target = t :=
   d.classes.rules.1.symm
 

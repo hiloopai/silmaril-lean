@@ -57,20 +57,24 @@ instance (s a b plain grouped) : Decidable (Site.SameArity s a b plain grouped) 
   infer_instance
 
 /-- Use the source scheme for tuple checks when the class adapters retain it.
-The joint checker separately verifies its lowering on both selections. -/
+The joint checker separately verifies its lowering on both selections.
+If both installations are absent, `unused` must recover a paired
+typing of the original row. A selected body always needs its own
+runtime profile, regardless of that callback. -/
 structure Typed (s : Site) (a b : Option Profile) (plain : Option Profile := none)
-    (grouped : Unit → Bool := fun _ => false) : Prop where
+    (grouped : Unit → Bool := fun _ => false) (unused : Unit → Bool := fun _ => false) : Prop where
   compatible : Compatible a b
-  known : s.body → a.isSome ∨ b.isSome
+  known : s.body → a.isSome ∨ b.isSome ∨ unused ()
   hol : s.body → s.on .hol → a.isSome
   isa : s.body → s.on .isabelle → b.isSome
   tuples : s.SameArity a b plain grouped
 
 def checkTyped (s : Site) (a b : Option Profile) (plain : Option Profile := none)
-    (grouped : Unit → Bool := fun _ => false) : Check (PLift (Typed s a b plain grouped)) := do
+    (grouped : Unit → Bool := fun _ => false) (unused : Unit → Bool := fun _ => false) :
+    Check (PLift (Typed s a b plain grouped unused)) := do
   let compatible ← checkCompatible s.key s.span a b
-  let known : PLift (s.body → a.isSome ∨ b.isSome) ←
-    if h : s.body → a.isSome ∨ b.isSome then .ok ⟨h⟩
+  let known : PLift (s.body → a.isSome ∨ b.isSome ∨ unused ()) ←
+    if h : s.body → a.isSome ∨ b.isSome ∨ unused () then .ok ⟨h⟩
     else reject s.span s!"neither target installs {repr s.key}"
   if h : s.body → s.on .hol → a.isSome then
     if i : s.body → s.on .isabelle → b.isSome then

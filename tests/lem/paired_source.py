@@ -15,14 +15,17 @@ module
 import Lean.Data.Json
 import Silmaril.Logic.Lem.CrossTarget.Patterns.Tests
 meta import Silmaril.Logic.Lem.CrossTarget.Patterns.Tests
+import Silmaril.Logic.Lem.CrossTarget.Unused.Tests
+meta import Silmaril.Logic.Lem.CrossTarget.Unused.Tests
 open Silmaril.Logic.Lem.CrossTarget
-#eval IO.println (Lean.toJson (Patterns.Tests.cases.map fun (ss, stock, _) =>
-  (ss, [stock,stock,stock,stock]))).compress
+#eval IO.println (Lean.toJson ((Patterns.Tests.cases.map fun (ss, stock, _) =>
+  (ss, [stock,stock,stock,stock])) ++ Unused.Tests.cases)).compress
 """
 
 
 def replay(work, src):
-    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Patterns.Tests")
+    run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Patterns.Tests",
+        "+Silmaril.Logic.Lem.CrossTarget.Unused.Tests")
     batches = json.loads(run("lake", "env", "lean", "-DwarningAsError=true", "--stdin", input=CASES))
     modes = [[], ["-hol"], ["-isa"], ["-hol", "-isa"]]
     for index, (batch, results) in enumerate(batches):

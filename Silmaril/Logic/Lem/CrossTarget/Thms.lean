@@ -4,6 +4,7 @@ public import Silmaril.Logic.Lem.CrossTarget.Patterns.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Agreement.Check
 public import Silmaril.Logic.Lem.CrossTarget.Alternatives.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
+public import Silmaril.Logic.Lem.CrossTarget.Unused.Thms
 public import Silmaril.Logic.Lem.Elaboration.Unavailable.Thms
 public import Silmaril.Logic.Lem.Resolution.Thms
 public import Silmaril.Logic.Lem.Standard.Thms
@@ -206,24 +207,26 @@ theorem Audit.locked {specs rows} (a : Audit manual specs rows) (t : Surface.Tar
   Proofs.locked a t
 
 /-- Use `Build.defined` at a selected target. If neither selected this
-ordinary alternative, both specification sites independently checked its
-RHS without installing it. The rechecks use the same live scheme. -/
+ordinary alternative, both links independently rechecked its RHS at
+one scheme. A type-only recheck also justifies runtime absence. -/
 theorem Linked.covered (d : Linked ss manual) {k ts b}
     (src : Spine.Named (.standard d.hol) (.standard d.isa) k (.value (.plain ts b))) :
     ∃ x rhs, bindingRhs b = some (x, rhs) ∧
       (selected .hol ts ∨ selected .isabelle ts ∨
         ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
-          ∃ (a : OtherBody d.hol (k ++ [x.val]) l rhs) (i : OtherBody d.isa (k ++ [x.val]) l rhs),
-            a.sig.scheme = i.sig.scheme) :=
+          (Nonempty (OtherPair d.hol d.isa (k ++ [x.val]) l rhs) ∨
+            Nonempty (Unused.Pair (.standard d.hol) (.standard d.isa) k l ts b))) :=
   Proofs.covered d src
 
 /-- Extract the two typed terms for a particular excluded occurrence with
-`Option.get`. Use `OtherBody.next` with this membership on each selection. -/
+the successful checker. Its evidence distinguishes a live specification
+from a source-only name. -/
 theorem Linked.rechecked (d : Linked ss manual) {k l ts b x rhs}
     (mem : (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs)
     (body : bindingRhs b = some (x, rhs)) (h : selected .hol ts = false) (i : selected .isabelle ts = false) :
-    (otherPair? d.hol d.isa (k ++ [x.val]) l rhs).isSome := by
-  simpa only [CrossTarget.covered, body, h, i, Bool.false_or, Option.any] using d.consistent.coverage _ mem
+    (otherPair? d.hol d.isa (k ++ [x.val]) l rhs).isSome ∨
+      (Unused.checkPair (.standard d.hol) (.standard d.isa) k l ts b).isOk := by
+  simpa only [CrossTarget.covered, body, h, i, Bool.false_or, Option.any, Bool.or_eq_true] using d.consistent.coverage _ mem
 
 /-- The selected alternatives can have different right-hand sides. -/
 theorem Linked.aligned (d : Linked ss manual) {k ts us b c x y e f}

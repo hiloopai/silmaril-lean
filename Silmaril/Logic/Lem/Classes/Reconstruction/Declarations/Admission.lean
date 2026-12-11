@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Combined.Guarded
 public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Read
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Whole.Specification
 import Silmaril.Proofs.Logic.Lem.Classes.Reconstruction.Declarations.Admission
 
 /-! # Candidate interpretations for whole Lem class installations -/
@@ -40,11 +41,24 @@ theorem not_values {g : Datatype.Adapter.Prepared} (h : contract inc f s d pub k
     ¬ Contract.union (wrappers.union (description g)) (Classes.Reconstruction.Whole.contract inc) f s d pub k :=
   Proofs.not_values h
 
+/-- Disjoint from the pending headers and values in `Classes.Reconstruction.Whole.withSignatures`. -/
+theorem not_signed (h : contract inc f s d pub k) :
+    ¬ Contract.union (Classes.Reconstruction.Whole.Specification.contract inc)
+      (Classes.Reconstruction.Whole.contractWith inc Q) f s d pub k :=
+  Proofs.not_signed h
+
+/-- Retain the component and original operand trees when checking
+primitive inputs. The optional hooks supply proposals only. -/
+def inputReaderWith (p : Standard.Prepared t) (inc : Component p.rules r p.types) (P : InstallPolicy)
+    (fuel := 512) (hooks : Hooks (some r) p.types := p.adapter r inc) :
+    InstallReaderAt (inputLaw P (interpretation (p.classes.trans inc))) (some r) p.types :=
+  fun hr hd i => (installReaderWith p inc fuel hooks hr hd i).map fun ⟨ex⟩ =>
+    ⟨ex.elim fun a h => ⟨a, (input_iff P a).mpr h⟩⟩
+
 /-- The certificate also suffices at arbitrary primitive policies. -/
 def inputReader (p : Standard.Prepared t) (P : InstallPolicy) (fuel := 512) :
     InstallReaderAt (inputLaw P (interpretation p.classes)) (some p.rules) p.types :=
-  fun hr hd i => (installReader p fuel hr hd i).map fun ⟨ex⟩ =>
-    ⟨ex.elim fun a h => ⟨a, (input_iff P a).mpr h⟩⟩
+  inputReaderWith p (.refl _) P fuel p.hooks
 
 abbrev classContract (inc : Component (Adapter.rules t) r D) : Contract :=
   Contract.union (contract inc) (Classes.Reconstruction.Whole.contract inc)
@@ -84,6 +98,15 @@ theorem no_batches {reg fs out target} (b : Files target reg w fs out v)
       a.install.extension a.scope a.decl a.pub) : Development.installs b.extension = false :=
   Proofs.no_batches b h
 
+/-- Also allow pending constrained signatures. Their installation
+preserves the preceding interpretation and allocates no symbol. -/
+theorem signed_no_batches {reg fs out target} (b : Files target reg w fs out v)
+    (h : ∀ a ∈ sites b, Covered (Contract.union (contract inc)
+      (Contract.union (Classes.Reconstruction.Whole.Specification.contract inc)
+        (Classes.Reconstruction.Whole.contractWith inc Q))) a.install.extension a.scope a.decl a.pub) :
+    Development.installs b.extension = false :=
+  Proofs.signed_no_batches b h
+
 open Lem.Reconstruction.Expression.Read.Combined
 open Standard.Denotation.Whole (Justified aligned)
 
@@ -104,9 +127,25 @@ open Development.Target
 universe u₁ u₂
 variable {B : Silmaril.Inst.Institution.{u₁, u₂, 0, 0, 1}} {c : Silmaril.Inst.Comorphism Core.institution B}
 
-/-- One target model solves the equations and realizes every matched
-installation. At the designated inputs the source agreement of every
-retained selector and instance method is unconditional. -/
+/-- A mixed policy may include primitives as well as classes. In the
+designated model every justified job has its declared meaning, and
+every recovered class selector and retained method agrees with the
+source. Other initial models can use `Justified.joint` with their own
+expansion argument and preceding source-operation laws. -/
+theorem runtime_target {target reg fs} {b : Build target reg w fs}
+    {φ : Lem.Reconstruction.Whole.Profile} {A : Lem.Reconstruction.Whole.Alignment φ} {R : Meaning φ.install}
+    (E : EquationCompiler c) (expands : c.ModelExpansive) (ok : Justified A R b Development.pinned) :
+    ∃ X : B.Mod (c.sig b.world.frag),
+      let N : Interpretation b.world.frag := c.mod _ X
+      E.Solves b.files.extension X ∧ N = Development.runtime b.world ∧
+      ∀ a ∈ sites b.files,
+        ∃ x : Installation φ.install a.install.extension a.scope a.decl a.pub,
+          A.install x ∧ R x (N.reduct a.suffix.hom) ∧
+          ∀ on (g : Evidence inc on a.install.extension a.scope a.decl a.pub),
+            g.Agrees (N.reduct a.suffix.hom) :=
+  Proofs.runtime_target E expands ok (Development.pinned_bijective _ _ (Development.no_laws _))
+
+/-- Specialize to the union of class declarations and qualified values. -/
 theorem class_target (p : Standard.Prepared t) {reg fs} (b : Build p.rules.target reg w fs)
     (E : EquationCompiler c) (expands : c.ModelExpansive)
     (h : Lem.Reconstruction.Whole.ChainReady (Guarded.alignment p (classLaw p.classes))
@@ -119,7 +158,6 @@ theorem class_target (p : Standard.Prepared t) {reg fs} (b : Build p.rules.targe
           classLaw p.classes x ∧ classMeaning p.classes x (N.reduct a.suffix.hom) ∧
           ∀ on (g : Evidence p.classes on a.install.extension a.scope a.decl a.pub),
             g.Agrees (N.reduct a.suffix.hom) :=
-  let both := class_batch p b Development.pinned (Development.fixed w) h
-  Proofs.runtime_target E expands both.1 both.2
+  runtime_target E expands (aligned h (fun i => (class_input_iff Development.pinned i).mpr))
 
 end Silmaril.Logic.Lem.Classes.Reconstruction.Declarations

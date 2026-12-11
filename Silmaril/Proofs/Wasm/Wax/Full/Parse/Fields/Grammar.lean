@@ -49,6 +49,52 @@ public theorem simple : Implements Simple := by
         ident, accept, expect, valType, spanFrom, lastStop, beq_iff_eq, reduceCtorEq, ↓reduceIte]
       rfl
 
+private theorem map_run {α β : Type} (f : α → β) (m : P α) (i : Nat) :
+    run (f <$> m) i = match run m i with
+      | .ok (a, j) => .ok (f a, j)
+      | .error e => .error e := by
+  simp only [run, StateT.run, Functor.map, StateT.map]
+  cases m i <;> rfl
+
+private theorem stopBracket {z : Loc} (h : ts[i]? = some ⟨.rbracket,z⟩)
+    (n s : Nat) (lhs : Instr Loc) :
+    run (exprTail ts (n+1) 0 false s lhs .plain) i = .ok ((lhs,.plain),i) := by
+  have size : ([:ts.size+1] : Std.Legacy.Range).size = ts.size+1 := by simp [Std.Legacy.Range.size]
+  simp only [exprTail, Std.Legacy.Range.forIn_eq_forIn_range', size, List.range'_succ,
+    List.forIn_cons, bind_run, peekAt, get_run, Nat.add_zero, h, pure_run]
+  rfl
+
+private theorem literal {t : Token} {v : InstrDesc Loc} {l z : Loc} (lit : Literal t v)
+    (h : ts[i]? = some ⟨t,l⟩) (hz : ts[i+1]? = some ⟨.rbracket,z⟩) (n : Nat) :
+    run (expr ts (n+2) 0 false) i = .ok ((Instr.ofDesc v l,.plain),i+1) := by
+  cases lit <;>
+    simp only [expr, operand, bind_run, startPos, peekAt, get_run, Nat.add_zero, h, pure_run,
+      advance, inc_run, stopBracket hz] <;> rfl
+
+public theorem withLiterals {G : Grammar} (law : Implements G) : Implements (WithLiterals G) := by
+  intro xs f g
+  cases g with
+  | base h => exact law h
+  | annotation lit =>
+    refine ⟨⟨_, _, rfl, rfl⟩, ?_⟩
+    intro ts i n rest bound h
+    simp at bound
+    obtain ⟨k,rfl⟩ : ∃ k, n = k+3 := ⟨n-3, by omega⟩
+    have h0 := lookup h 0
+    have h1 := lookup h 1
+    have h2 := lookup h 2
+    have h3 := lookup h 3
+    have h4 := lookup h 4
+    have h5 := lookup h 5
+    have h6 := lookup h 6
+    simp at h0 h1 h2 h3 h4 h5 h6
+    have hv := literal lit h5 h6 k
+    change run _ _ = _
+    simp only [moduleField, bind_run, map_run, pure_run, startPos, peek, peek2, peekAt, get_run,
+      Nat.add_zero, Nat.add_assoc, Nat.reduceAdd, h0, h1, h2, h3, h4, hv, h6, advance, inc_run,
+      accept, expect, spanFrom, lastStop, beq_iff_eq, ↓reduceIte]
+    rfl
+
 /-- A flat pass collecting the *raw* fields of this level only. -/
 private inductive Scan : List LToken → List RawField → Prop where
   | nil : Scan [] []

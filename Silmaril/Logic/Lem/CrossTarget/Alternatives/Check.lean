@@ -104,27 +104,4 @@ abbrev checkOtherPair (h : Standard.Linked .hol ss) (i : Standard.Linked .isabel
 abbrev otherPair? (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) :=
   Spine.otherPair? (Spine.standard h) (Spine.standard i)
 
-def covered (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss) : Key × Surface.Decl → Bool
-  | (k, ⟨l, .value (.plain ts b)⟩) =>
-    selected .hol ts || selected .isabelle ts ||
-      (bindingRhs b).any fun (x, rhs) => (otherPair? h i (k ++ [x.val]) l rhs).isSome
-  | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts || selected .isabelle ts
-  | _ => true
-
-def checkCoverage (h : Standard.Linked .hol ss) (i : Standard.Linked .isabelle ss)
-    (p : Key × Surface.Decl) : Check (PLift (covered h i p)) :=
-  if ok : covered h i p then .ok ⟨ok⟩
-  else
-    let names := (sites p.1 p.2).map Site.key
-    let msg := s!"ordinary body selected by neither HOL4 nor Isabelle/HOL: {repr names}"
-    match p.2.val with
-    | .value (.plain _ b) =>
-      match bindingRhs b with
-      | some (x, rhs) =>
-        match checkOtherPair h i (p.1 ++ [x.val]) p.2.span rhs with
-        | .error e => .error {e with message := msg ++ ". " ++ e.message}
-        | .ok _ => reject p.2.span msg
-      | none => reject p.2.span msg
-    | _ => reject p.2.span msg
-
 end Silmaril.Logic.Lem.CrossTarget

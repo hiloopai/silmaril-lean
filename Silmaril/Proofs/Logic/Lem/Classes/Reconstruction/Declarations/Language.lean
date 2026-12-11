@@ -17,6 +17,9 @@ theorem licensed {t D r} (inc : Component (Adapter.rules t) r D) (on : w.rules =
     Licensed.sum (Reconstruction.licensed (ps := ps) inc on hs) (Indexed.licensed inc on hs)
   cases L with
   | calls => exact @cls
+  | combined p i hr hd _ =>
+    intro q n qs tag cs
+    exact Read.Combined.Under.licensed p i ⟨w, hr, hd⟩ ns tag cs
   | expanded hr hi go =>
     intro q n qs tag cs
     exact Licensed.sum cls (Read.Inline.licensed hi hr) tag cs
@@ -37,6 +40,9 @@ theorem realizes (L : Language w) (M : Interpretation w.frag) (h : L.Basis ns M)
       (Indexed.realizes (ctx := ctx) (ns := ns) M δ hd)
   cases L with
   | calls => exact @cls
+  | combined =>
+    intro q n qs tag cs
+    exact h.choose_spec ps δ tag cs
   | expanded hr hi go =>
     intro q n qs tag cs
     exact Realizes.sum cls (Read.Inline.realizes ⟨T, M⟩ h δ) tag cs
@@ -56,6 +62,9 @@ theorem runtime (L : Language w) : L.Basis ns (Development.runtime w) := by
   cases L with
   | calls => trivial
   | expanded => exact Read.Inline.runtime_equations
+  | combined p inc hr hd _ =>
+    exact ⟨hd.symm, fun ps δ => Read.Mixed.realizes_onTypes hd rfl
+      (Read.Combined.Under.realizes p inc ⟨w, hr, hd⟩ ns δ)⟩
   | @scalar base hd lib _ =>
     let _ := Library.Scalar.types base
     rw [transport hd]

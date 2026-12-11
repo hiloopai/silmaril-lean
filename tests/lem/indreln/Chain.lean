@@ -1,10 +1,10 @@
 module
 
 import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
-import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Thms
+import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
 import Silmaril.Logic.Lem.Standard.Thms
 import tests.lem.standard.Logical
-meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Thms
+meta import Silmaril.Logic.Lem.Indreln.Source.Mapped.Whole.Inputs.Thms
 meta import Silmaril.Logic.Lem.Indreln.Source.Chain.Nominal
 meta import Silmaril.Logic.Lem.Standard.Thms
 meta import tests.lem.standard.Logical
@@ -141,10 +141,10 @@ private def complete (t : Surface.Target) (f hints table : Surface.File) (rest c
         have _ := Mapped.interval c (owns p) dev (.head _) on.2.1 on.1 on.2.2
         have _ := Mapped.Coverage.operands_eq c
         have _ := Mapped.Coverage.source_nested (owns p) dev (c.source (.head _) on.2.1) on.1 on.2.2
-        let reader := Mapped.Coverage.reader (owns p) (Chain.layer c.groups)
+        let reader := Mapped.Coverage.Inputs.reader (owns p) (Chain.layer c.groups)
         unless matchedFiles reader dev.files rfl == [(1476,724), (2898,36), (2990,48)] do
           reject default "different mapped installation positions or operand counts"
-        let combined := Mapped.Coverage.combined (owns p) (Chain.layer c.groups)
+        let combined := Mapped.Coverage.Inputs.combined (owns p) (Chain.layer c.groups)
         let positions := (c.declaration :: c.after).map fun x =>
           (x.span.start.line, (Reconstruction.Whole.operands x.val).length)
         unless matchedFiles combined dev.files rfl == positions && (positions.map Prod.snd).sum == 1306 do

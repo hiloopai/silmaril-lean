@@ -63,6 +63,7 @@ structure Factory (f : Extension w v) (s : Scope) (d : Surface.Decl) (p : Public
   fields : Adapter.Fields w (retained (prior inc on s).context original)
   added : Added w (key s d) _ (packed w (retained (prior inc on s).context original) fields) f
   language : Language w
+  aligned : language.Aligned (prior inc on s).context s.visible
   rows : ∀ i, Field language (prior inc on s).context s.visible d original fields i
   complete : Complete rows
 
@@ -104,6 +105,14 @@ theorem Evidence.covered (a : Evidence inc on f s d p) : Whole.Covered (contract
 theorem covered_iff : Whole.Covered (contract inc) f s d p ↔
     ∃ on, Nonempty (Evidence inc on f s d p) :=
   ⟨fun ⟨_, ⟨hr, g, _⟩, _⟩ => ⟨hr, ⟨g⟩⟩, fun ⟨_, ⟨g⟩⟩ => g.covered⟩
+
+/-- A supplement that leaves this component's log unchanged cannot
+authorize a class or instance at this site, irrespective of fuel. -/
+theorem requires_note (hr : w.rules = some r) (h : Whole.Covered (contract inc) f s d p) :
+    (inc.readNotes (f.rules_eq.trans hr)).length = (inc.readNotes hr).length + 1 := by
+  obtain ⟨_, ⟨_, a | b, _⟩, _⟩ := h
+  · exact congrArg List.length a.recorded
+  · exact congrArg List.length b.recorded
 
 theorem matched_iff : (∃ x : Whole.Installation (contract inc) f s d p, law inc x) ↔
     ∃ on, Nonempty (Evidence inc on f s d p) :=

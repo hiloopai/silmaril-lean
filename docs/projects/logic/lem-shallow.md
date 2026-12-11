@@ -174,8 +174,9 @@ Boolean instance is registered and states a polymorphic lemma using
 that instance. A single equation about `valid` for every predicate
 supplies the Lean proof. The default bundle checks all four jobs
 and `lem_targets` transfers the result. The example uses an inferred
-header. An explicit qualified `val` can introduce another installation
-requiring its own contract, even when `lem_qualified%` reads the value.
+header. The default also checks pending class signatures for a written
+qualified `val`. A public value reading by itself does not certify that
+additional installation.
 
 The default uses [`Reconstruction.Whole.readLinked?`](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Standard.lean)
 with the shared Standard bundle. To reuse the executable certificate,
@@ -216,6 +217,78 @@ leave a kernel check stuck. A polymorphic vector projection in the packet
 function succeeded in executable reading but did not reduce in the
 Standard kernel check. The tutorial tests the pair pattern, a missing
 contract, an invented spelling and a forged constant at the claim site.
+
+## Extend a checked import under a larger policy
+
+[PolicyExamples](../../../Silmaril/Logic/Lem/Shallow/PolicyExamples.lean)
+links the unchanged [negation section of Bool](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/bool.lem#L15-L29)
+as `bool.lem`, including the target directives and two assertions. The
+locations are relative to this excerpt. A client defines a polymorphic
+choice function and proves a claim by rewriting its equation. A second
+client has a readable but false claim. Run
+`lake build --wfail +Silmaril.Logic.Lem.Shallow.PolicyExamples`.
+
+For `lib` and `more` produced by `lem_files%`, prepare the carriers for
+`(lib.append more).val`. The example uses the Isabelle selection and
+the library's Unfoldr supplement. The policy is active during linking
+and reading. These files do not define an unfoldr. Given this `setup`,
+the essential steps in a `noncomputable section` are
+
+```lean
+def imports := lem_link% lib with setup.rules setup.prepared.types setup.hooks
+theorem first : linkSourcesWith _ _ setup.hooks _ = .ok imports := lib.link_ok _
+def reader := (Whole.Bundle.component setup.prepared setup.incl 64 setup.hooks).readerWith
+  setup.prepared setup.incl 64 setup.hooks
+def checked := lem_whole% imports using reader
+
+def tail := lem_suffix% imports more setup.hooks
+def allFiles := more.appendBuild imports tail
+theorem exactLink : linkSourcesWith _ _ setup.hooks _ = .ok allFiles :=
+  more.appendBuild_ok imports tail first
+def next := lem_certificate% tail.val after imports using reader
+def both := checked.append (MatchedBuild.ofCertificate next)
+```
+
+Use the same syntax with the full reader for a library setup or a
+[specialized bundle](../../../Silmaril/Logic/Lem/Reconstruction/Whole/Supplement/Thms.lean).
+A component includes the original operations. It does not establish
+priority over overrides. Installation checks must accept the actual
+publications. Where required, supply separate proofs about allocations
+and primitive specifications. For an existing `Whole.Certificate R b`
+of a bare build, use `MatchedBuild.ofCertificate` directly. The
+`lem_public%`, `lem_qualified%` and `lem_matrix%` shortcuts still
+take Standard links. On an extended build use `lem_read%` for ordinary
+definitions, `lem_export%` for a symbol at an explicit scheme, and
+`both.goal q` for the original matched claim. In the tutorial the
+ordinary reader alone could not certify `choose`. Its symbol projects
+with `lem_export%`, and the containing reader checks the whole suffix.
+
+`tail.property` proves the actual `linkAfter` equation. `appendBuild_ok`
+requires the prefix's source equation with the same rules, carriers and
+hooks. `checked.append` uses both matched trees at the same alignment
+and the exact intermediate registry and world. Only the suffix reader
+runs. Linking new declarations may still inspect imported data. For a
+Standard prefix `d`, pass `d.prepared.hooks` to `lem_suffix%` and use
+`more.cachedAfter d ⟨_, tail.property⟩` to retain a Standard link.
+
+* Given `pre : TargetsHold imports.development` and
+  `post : TargetsHold tail.val`, use
+  `(TargetsHold.append_iff _ _).mpr ⟨pre, post⟩` on the combined build.
+  The reverse implication detects a false claim in either batch.
+* For one named import `q`, `q.append_eq tail.val` certifies the same
+  proposition at the first matching name. Feed the equation to
+  `NamedObligation.ofEquation` and `.holds_eq` to reuse the original
+  proof even if other obligations remain open.
+
+The laws use the saved lexical bodies, including their chosen dictionaries.
+The [Gate continuation](../../../Silmaril/Logic/Lem/Shallow/WholeExamples.lean)
+checks a second instance that changes the answer to `valid true`. The
+old theorem still holds in the joined tree without reselecting its
+instance. First-hit lookup gives
+no proof of later occurrences. The guarded `.source_iff` and
+`.targets_iff` require an enabled initial policy, automatic for a
+`DevelopmentWith`. A suffix starting in an abstract world can supply
+this fact using the prefix extension's `.rules_eq`.
 
 ## Standard imports
 

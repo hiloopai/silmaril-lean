@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Directives.Inactive.Replacement.Check
 public import Silmaril.Logic.Lem.Classes.Adapter.History.Thms
 public import Silmaril.Logic.Lem.CrossTarget.Replay.Thms
+public import Silmaril.Logic.Lem.CrossTarget.Unused.Thms
 import Silmaril.Proofs.Logic.Lem.CrossTarget.Private
 
 /-! # Strict coverage including privately checked alternatives -/
@@ -89,16 +90,13 @@ def Accounted : Key × Surface.Decl → Prop
     selected .hol ts ∨ selected .isabelle ts ∨
       ∃ n rhs, bindingRhs b = some (n, rhs) ∧
         (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
-          (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)))
+          (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)) ∨
+          Nonempty (Unused.Pair h i k l ts b))
   | (_, ⟨_, .value (.recursive ts _)⟩) => selected .hol ts ∨ selected .isabelle ts
   | (k, ⟨l, .value (.inline ts b)⟩) =>
     selected .hol ts ∨ selected .isabelle ts ∨ Nonempty (Directives.Inactive.InlinePair h i k l ts b)
   | (k, ⟨l, .directive j⟩) => Directives.Inactive.Replacement.Joint h i k l j
   | _ => True
-
-def onlyOCaml : (ts : Surface.Targets) → Option (PLift (ts = .only [.ocaml]))
-  | .only [.ocaml] => some ⟨rfl⟩
-  | _ => none
 
 def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p))
   | (k, ⟨l, .value (.plain ts b)⟩) =>
@@ -113,9 +111,12 @@ def checkAccounted : (p : Key × Surface.Decl) → Check (PLift (Accounted h i p
         | .error err =>
           match onlyOCaml ts with
           | some ⟨other⟩ =>
-            match Private.checkPair h i key l rhs with
-            | .ok p => .ok ⟨.inr (.inr ⟨n, rhs, e, .inr ⟨other, ⟨p⟩⟩⟩)⟩
-            | .error why => .error {why with message := s!"excluded {repr key}: {why.message}"}
+            if h.world.vacant key && i.world.vacant key then
+              (Unused.checkPair h i k l ts b).map fun p => ⟨.inr (.inr ⟨n, rhs, e, .inr (.inr ⟨p⟩)⟩)⟩
+            else
+              match Private.checkPair h i key l rhs with
+              | .ok p => .ok ⟨.inr (.inr ⟨n, rhs, e, .inr (.inl ⟨other, ⟨p⟩⟩)⟩)⟩
+              | .error why => .error {why with message := s!"excluded {repr key}: {why.message}"}
           | none => .error err
   | (_, ⟨l, .value (.recursive ts _)⟩) =>
     if a : selected .hol ts ∨ selected .isabelle ts then .ok ⟨a⟩
@@ -158,7 +159,8 @@ theorem Strict.excluded {h : Spine .hol ss} {i : Spine .isabelle ss} {manual k l
     (hol : selected .hol ts = false) (isa : selected .isabelle ts = false) :
     ∃ n rhs, bindingRhs b = some (n, rhs) ∧
       (Nonempty (OtherPair h i (k ++ [n.val]) l rhs) ∨
-        (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs))) := by
+        (ts = .only [.ocaml] ∧ Nonempty (Private.Pair h i (k ++ [n.val]) l rhs)) ∨
+        Nonempty (Unused.Pair h i k l ts b)) := by
   simpa only [Accounted, hol, isa, Bool.false_eq_true, false_or] using ok.coverage _ src
 
 /-- An inline skipped by both links has the same subject and qualified

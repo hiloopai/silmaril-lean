@@ -871,8 +871,12 @@ combinations of arguments or equivalence with the pinned checker.
   nominal recursion the full replay links all 310 original clauses on
   both selections and compares all 264 lowered value schemes plus the
   source grouping of all 38 checkers. For each target the
-  [combined reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Thms.lean)
-  covers 1,306 operands in the 16 issued relation jobs. Other jobs in
+  [combined reader](../../../Silmaril/Logic/Lem/Indreln/Source/Mapped/Whole/Inputs/Thms.lean)
+  checks the pinned input law on 1,306 operands in 16 grouped jobs.
+  [Varying earlier terms](lem-indreln.md#varying-the-inputs-of-a-mapped-group)
+  gives a unique assignment at fixed carriers and codecs under the
+  traversal and primitive laws. Equal predicates can still disagree
+  on which witnesses pass a requested checker. Other jobs in
   this link require separate evidence. The [substitution client](lem-indreln.md#using-a-checker-in-another-file)
   runs three witnesses with no omitted children and tests a wrong tag.
   Pinned Lem rejects a constructor reference in the client. Pinned OCaml

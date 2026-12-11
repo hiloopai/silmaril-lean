@@ -5,7 +5,9 @@ import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Models
 import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
 import Silmaril.Logic.Lem.Reconstruction.Whole.Union
-import Silmaril.Logic.Lem.Classes.Reconstruction.Declarations.Standard
+import Silmaril.Logic.Lem.Numeric.Source.Whole.Inputs.Classes.Thms
+meta import Silmaril.Logic.Lem.Numeric.Source.Whole.Inputs.Classes.Defs
+import Silmaril.Logic.Lem.Development.Targets.Equations.Instances
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -96,6 +98,85 @@ example (structured : Bool) : jobs (mixed ht structured).files.jobs = [(true, []
 example : ((reader (base ht).prepared).files? (base ht).development.files rfl).isNone := by
   rcases ht with rfl | rfl <;> lem_rfl
 
+private def useClass := lem_files% ["use.lem" => "open import Pred Client
+let sample = (ok : vector bool 3 -> bool)"]
+
+private def full (structured : Bool) := classes.val ++ input structured ++ useClass.val
+
+private def built (structured : Bool) :=
+  (Shallow.success (Standard.linkFiles t (full structured))
+    (by cases structured <;> rcases ht with rfl | rfl <;> lem_rfl)).val
+
+open Reconstruction.Whole (Installation)
+open Development (runtime pinned fixed)
+open Standard.Denotation.Whole (Justified)
+open CrossTarget.Scheduled (sites)
+
+/-- The Boolean instance serves the width-three specialization for
+both the plain binder and the symbolic vector capture. -/
+private theorem qualifiedFull (structured : Bool) :
+    let a := (built ht structured).1
+    let b := (built ht structured).2
+    let R := WithClasses.reader a
+    (R.files? b.files rfl rfl).isSome ∧
+      ((Development.Target.hol.equations b.files.extension).map Prod.fst).contains ["Use", "sample"] := by
+  cases structured <;> rcases ht with rfl | rfl <;> constructor <;> lem_rfl
+
+private theorem allJustified (structured : Bool) :
+    let a := (built ht structured).1
+    Justified (Clients.alignment a (WithClasses.law a))
+      (WithClasses.interpretation a) (built ht structured).2 pinned :=
+  let link := built ht structured
+  let ok := (qualifiedFull ht structured).1
+  WithClasses.justified link.1 link.2 (((WithClasses.reader link.1).files? link.2.files rfl rfl).get ok).down
+
+section
+universe u v
+variable {B : Silmaril.Inst.Institution.{u, v, 0, 0, 1}} {c : Silmaril.Inst.Comorphism Core.institution B}
+  (E : Development.Target.EquationCompiler c)
+
+open Standard.VerifiedTargets (Imports includeImports restore)
+open Development.Target (permitted)
+private def jointResult (structured : Bool) :=
+  let ⟨p, b⟩ := built ht structured
+  let w := Elaboration.World.start p.rules p.types
+  let f := b.files.extension
+  ∃! I : Core.Interpretation (Imports f), permitted pinned f (fixed w) I ∧
+    (restore f I).reduct f.hom = runtime w ∧
+    ∃ X : B.Mod (c.sig b.world.frag),
+      let N := c.mod _ X
+      E.Solves f X ∧ N.reduct (includeImports f) = I ∧
+      ∀ a ∈ sites b.files,
+        ∃ i : Installation (WithClasses.contract p) a.install.extension a.scope a.decl a.pub,
+          WithClasses.law p i ∧ WithClasses.interpretation p i (N.reduct a.suffix.hom)
+
+private theorem jointModel (structured : Bool) (expands : c.ModelExpansive) : jointResult ht E structured :=
+  (allJustified ht structured).joint E expands (fixed _)
+    (Development.pinned_bijective _ (fixed _) (Development.no_laws _)) ⟨_, rfl, fun _ h => h.elim⟩
+
+private theorem bothTargets (V : HOL4.FromLem.Family.Supply) (structured : Bool) :
+    jointResult (.inl rfl) (Development.Target.hol4 V) structured ∧
+      jointResult (.inr rfl) Development.Target.isabelle structured :=
+  ⟨jointModel (.inl rfl) _ structured (HOL4.FromLem.Family.lower_modelExpansive V),
+    jointModel (.inr rfl) _ structured ToIsabelle.modelExpansive⟩
+
+end
+
+-- The second assertion is deliberately false. The third distinguishes
+-- the single index from the captured middle segment.
+private def uses := lem_files% ["observe.lem" => "open import Pred Client Use
+assert yes : ok [|true; true; false|]
+assert no : ok [|false; true; true|]
+assert middle : sample [|true; false; true|]"]
+
+private def observations (t : Surface.Target) (structured : Bool) : Option (List Bool) := do
+  let .ok ⟨a, b⟩ := Standard.linkFiles t (full structured ++ uses.val) | none
+  guard ((WithClasses.reader a).files? b.files rfl rfl).isSome
+  return b.claims.map Elaboration.Claim.run
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  observations t false == some [true, false, true] && observations t true == some [true, false, false]
+
 private def nominal := lem_files% [
   "box.lem" => "type box ''w = Box of vector bool ''w",
   "client.lem" => "open import Box
@@ -150,6 +231,8 @@ run_cmd do
       ``Meaning.Number.closedAt, ``of_rule, ``linked, ``read_iff, ``Ready.includeIn, ``contract_domain,
       ``impossible, ``Adapter.Constrained.Signature.dictionaryEquiv_apply, ``Clause.equation,
       ``Binding.computes_iff, ``Binding.reference, ``Binding.unique, ``Matches.pinned,
+      ``Clients.Qualified.realizes, ``Clients.Qualified.licensed, ``runtime_iff, ``pinned_iff,
+      ``disjoint_classes, ``WithClasses.input_iff, ``WithClasses.justified, ``qualifiedFull, ``bothTargets,
       ``accepts, ``qualified, ``qualifiedBatch, ``combined, ``inconsistent, ``rejected] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do

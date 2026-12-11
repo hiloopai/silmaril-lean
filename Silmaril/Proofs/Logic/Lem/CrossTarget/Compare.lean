@@ -111,8 +111,8 @@ public theorem covered (d : Linked ss manual) {k ts b}
     ∃ x rhs, bindingRhs b = some (x, rhs) ∧
       (selected .hol ts ∨ selected .isabelle ts ∨
         ∃ l, (k, ⟨l, .value (.plain ts b)⟩) ∈ declarations d.hol.source.inputs ∧
-          ∃ (a : OtherBody d.hol (k ++ [x.val]) l rhs) (i : OtherBody d.isa (k ++ [x.val]) l rhs),
-            a.sig.scheme = i.sig.scheme) := by
+          (Nonempty (OtherPair d.hol d.isa (k ++ [x.val]) l rhs) ∨
+            Nonempty (Unused.Pair (.standard d.hol) (.standard d.isa) k l ts b))) := by
   cases h : bindingRhs b with
   | none =>
     obtain ⟨l, hl, ah, ai⟩ := src
@@ -125,11 +125,14 @@ public theorem covered (d : Linked ss manual) {k ts b}
     have c := d.consistent.coverage _ hl
     simp only [CrossTarget.covered, h, Option.any, Bool.or_eq_true] at c
     refine ⟨x, e, rfl, ?_⟩
-    rcases c with (h | i) | other
+    rcases c with ((h | i) | other) | unused
     · exact .inl h
     · exact .inr (.inl i)
     · let pair := (otherPair? d.hol d.isa (k ++ [x.val]) l e).get other
-      exact .inr (.inr ⟨l, hl, pair.val.1, pair.val.2, pair.property⟩)
+      exact .inr (.inr ⟨l, hl, .inl ⟨pair⟩⟩)
+    · cases result : Unused.checkPair (.standard d.hol) (.standard d.isa) k l ts b with
+      | error er => rw [result] at unused; cases unused
+      | ok pair => exact .inr (.inr ⟨l, hl, .inr ⟨pair⟩⟩)
 
 public theorem installed {t} (d : Standard.Linked t ss) {k node}
     (needs : requiresAdapter node) :
