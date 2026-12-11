@@ -36,7 +36,7 @@ example : (files.standard .hol (by lem_rfl)).development.world.lookup op.key = n
 
 private def diagnostic? (text : String) : Option String := do
   let fs ← (parseSources [("num.lem", "type int32"), ("bitwiseCompatibility.lem", text)]).toOption
-  let cfg ← (Standard.prepare .hol fs).toOption
+  let .ok cfg := Standard.prepare .hol fs | none
   match linkFilesWith _ _ (adapter [.logic .lxor] cfg).hooks fs with
   | .error e => some e.message
   | .ok _ => none
