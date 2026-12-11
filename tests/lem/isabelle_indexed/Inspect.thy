@@ -1,5 +1,5 @@
 theory Inspect
-  imports Garden Sprout
+  imports Garden Sprout Graft
 begin
 
 lemma rise_selector: "(case Rise p of Leaf _ \<Rightarrow> None | Rise y \<Rightarrow> Some y) = Some p"
@@ -50,12 +50,84 @@ lemma pick_rise: "Sprout.pick d (Vine.Rise p) = d"
 lemma got: "Sprout.pick False (Sprout.tip True)"
   by (simp add: pick_tip)
 
-thm vine2.case knot3.case read_bud read_back hit miss rise_selector back_selector read_cases higher_order
+lemma fetch_cases: "Graft.fetch d (t::'a Layers.vine) =
+    (case t of Leaf0 _ \<Rightarrow> d | Rise0 p \<Rightarrow>
+      (case snd p of Load0 q \<Rightarrow> snd q | Back0 _ \<Rightarrow> d))"
+  by (cases t) (auto split: knot.splits prod.splits)
+
+lemma fetch_grow: "Graft.fetch d (Graft.grow f (x::'a)) = x"
+  by (simp add: Graft.grow_def)
+
+lemma fetch_leaf: "Graft.fetch d (Layers.Leaf0 (x::'a)) = d"
+  by simp
+
+lemma fetch_back: "Graft.fetch d (Layers.Rise0 (f::'a, Layers.Back0 xs)) = d"
+  by simp
+
+fun lift_k :: "knot3 \<Rightarrow> (bool * bool) knot" where
+  "lift_k (Load p) = Load0 p"
+| "lift_k (Back xs) = Back0 xs"
+
+fun lower_k :: "(bool * bool) knot \<Rightarrow> knot3" where
+  "lower_k (Load0 p) = Load p"
+| "lower_k (Back0 xs) = Back xs"
+
+fun lift_v :: "vine2 \<Rightarrow> bool vine" where
+  "lift_v (Leaf x) = Leaf0 x"
+| "lift_v (Rise (f, k)) = Rise0 (f, lift_k k)"
+
+fun lower_v :: "bool vine \<Rightarrow> vine2" where
+  "lower_v (Leaf0 x) = Leaf x"
+| "lower_v (Rise0 (f, k)) = Rise (f, lower_k k)"
+
+lemma lower_lift_k: "lower_k (lift_k k) = k"
+  by (cases k) simp_all
+
+lemma lift_lower_k: "lift_k (lower_k k) = k"
+  by (cases k) simp_all
+
+lemma lower_lift_v: "lower_v (lift_v t) = t"
+  by (induction t rule: lift_v.induct) (simp_all add: lower_lift_k)
+
+lemma lift_lower_v: "lift_v (lower_v t) = t"
+  by (induction t rule: lower_v.induct) (simp_all add: lift_lower_k)
+
+lemma lift_bud: "lift_v (Client.bud x) = Graft.grow False x"
+  by (simp add: Client.bud_def Graft.grow_def)
+
+lemma fetch_lift: "Graft.fetch False (lift_v t) = Client.read t"
+  by (induction t rule: lift_v.induct) (auto simp: fetch_cases read_cases split: knot3.splits)
+
+lemma reject_fallen: "\<not> Graft.fetch False (lift_v Client.fallen)"
+  by (simp add: fetch_lift miss)
+
+lemma width_image: "range (\<lambda>t. (2::nat, lift_v t)) = {p. fst p = 2}"
+proof
+  show "range (\<lambda>t. (2::nat, lift_v t)) \<subseteq> {p. fst p = 2}" by auto
+  show "{p. fst p = 2} \<subseteq> range (\<lambda>t. (2::nat, lift_v t))"
+  proof
+    fix p :: "nat * bool Layers.vine"
+    assume "p \<in> {p. fst p = 2}"
+    then have inv: "p = (2::nat, lift_v (lower_v (snd p)))"
+      by (cases p) (simp add: lift_lower_v)
+    show "p \<in> range (\<lambda>t. (2::nat, lift_v t))" by (rule range_eqI, rule inv)
+  qed
+qed
+
+lemma width_miss: "(3, t) \<notin> range (\<lambda>x. (2::nat, lift_v x))"
+  by (simp add: width_image)
+
+lemmas checked_facts =
+  vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss
+  rise_selector back_selector read_cases higher_order
   Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
   Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got
-thm_oracles vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order
-  Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
-  Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got
+  vine.case knot.case Graft.fetch.simps lift_k.simps lower_k.simps lift_v.simps lower_v.simps
+  Graft.grow_def fetch_cases fetch_grow fetch_leaf fetch_back
+  lower_lift_k lift_lower_k lower_lift_v lift_lower_v lift_bud fetch_lift reject_fallen width_image width_miss
+
+thm checked_facts
+thm_oracles checked_facts
 
 ML_val \<open>
   fun expected p th =
@@ -86,6 +158,22 @@ ML_val \<open>
   val _ = expected @{prop "Sprout.pick (d::bool) (Sprout.tip (x::bool)) = x"} @{thm pick_tip}
   val _ = expected @{prop "Sprout.pick (d::bool) (Vine.Rise (p::bool * Vine.knot3)) = d"} @{thm pick_rise}
   val _ = expected @{prop "Sprout.pick False (Sprout.tip True)"} @{thm got}
+  val _ = expected @{prop "Graft.grow (f::'a) x = Layers.Rise0 (f, Layers.Load0 (True, x))"} @{thm Graft.grow_def}
+  val _ = expected @{prop "Graft.fetch d (t::'a Layers.vine) =
+    (case t of Leaf0 _ \<Rightarrow> d | Rise0 p \<Rightarrow>
+      (case snd p of Load0 q \<Rightarrow> snd q | Back0 _ \<Rightarrow> d))"} @{thm fetch_cases}
+  val _ = expected @{prop "Graft.fetch d (Graft.grow f (x::'a)) = x"} @{thm fetch_grow}
+  val _ = expected @{prop "Graft.fetch d (Layers.Leaf0 (x::'a)) = d"} @{thm fetch_leaf}
+  val _ = expected @{prop "Graft.fetch d (Layers.Rise0 (f::'a, Layers.Back0 xs)) = d"} @{thm fetch_back}
+  val _ = expected @{prop "lower_k (lift_k k) = k"} @{thm lower_lift_k}
+  val _ = expected @{prop "lift_k (lower_k k) = k"} @{thm lift_lower_k}
+  val _ = expected @{prop "lower_v (lift_v t) = t"} @{thm lower_lift_v}
+  val _ = expected @{prop "lift_v (lower_v t) = t"} @{thm lift_lower_v}
+  val _ = expected @{prop "lift_v (Client.bud x) = Graft.grow False x"} @{thm lift_bud}
+  val _ = expected @{prop "Graft.fetch False (lift_v t) = Client.read t"} @{thm fetch_lift}
+  val _ = expected @{prop "\<not> Graft.fetch False (lift_v Client.fallen)"} @{thm reject_fallen}
+  val _ = expected @{prop "range (\<lambda>t. (2::nat, lift_v t)) = {p. fst p = 2}"} @{thm width_image}
+  val _ = expected @{prop "(3, t) \<notin> range (\<lambda>x. (2::nat, lift_v x))"} @{thm width_miss}
   fun inspect th =
     let val n = Thm_Name.print (Thm.get_name_hint th)
     in if null (Thm_Deps.all_oracles [th]) andalso null (Thm.hyps_of th) andalso
@@ -93,9 +181,14 @@ ML_val \<open>
       then n ^ " " ^ ML_Syntax.print_term (Thm.full_prop_of th) ^ "\n"
       else error ("Unexpected dependencies in " ^ n)
     end
-  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss rise_selector back_selector read_cases higher_order
+  (* Keep the original theorem names in the readback. *)
+  val facts = @{thms vine2.case knot3.case bud_def fallen_def Client.read.simps read_bud read_back hit miss
+    rise_selector back_selector read_cases higher_order
     Garden.plant_def Garden.swap_def read_plant read_swap distinct_results
-    Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got}
+    Sprout.tip_def Sprout.pick.simps read_tip pick_tip pick_rise got
+    vine.case knot.case Graft.fetch.simps lift_k.simps lower_k.simps lift_v.simps lower_v.simps
+    Graft.grow_def fetch_cases fetch_grow fetch_leaf fetch_back
+    lower_lift_k lift_lower_k lower_lift_v lift_lower_v lift_bud fetch_lift reject_fallen width_image width_miss}
   val _ = File.write (Path.append (Resources.master_directory @{theory}) (Path.ext "txt" (Path.basic "terms")))
     (String.concat (map inspect facts))
 \<close>

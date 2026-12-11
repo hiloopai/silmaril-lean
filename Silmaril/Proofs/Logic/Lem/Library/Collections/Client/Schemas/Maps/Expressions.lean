@@ -12,21 +12,13 @@ local notation "η " i:arg => (@Recursion.emptyEnv (types (Input.base i)) 0 ε)
 local notation "E " i:arg u:arg => (@Term.eval _ (types (Input.base i)) _ (Input.model i) ε _ _ _ u (η i))
 variable {w : World} (i : Input w)
 
-private theorem all_eval {d} {Γ : Ctx 0 d} {a : Ty 0}
-    (ρ : @Env _ _ (types i.base) ε Γ) (Q : Full i) (u : Term w.frag (Γ.push a) .bool) :
-    letI := types i.base
-    (every i Q u).eval i.model ε ρ = true ↔ ∀ x, u.eval i.model ε (ρ.push x) = true := by
-  let _ := types i.base
-  simp only [every, Term.eval, Sugar.eval_branch, ↓reduceIte]
-  exact Sugar.eval_all ε ρ Q _
-
 theorem reject (Q : Full i) (a b : Bool) (rest : Term w.frag tests .bool) :
     i.v (universalTest i Q a b rest) = false := by
   let _ := types i.base
   apply Bool.eq_false_iff.mpr
   intro h
-  have k := (all_eval i (η i) Q _).mp h (0 : Nat)
-  have v := (all_eval i _ Q _).mp k (xor a b)
+  have k := (every_eval i ε (η i) Q _).mp h (0 : Nat)
+  have v := (every_eval i ε _ Q _).mp k (xor a b)
   erw [Sugar.eval_branch i.L] at v
   cases a <;> cases b <;>
     simp [polar, Sugar.Library.neg, Term.eval] at v

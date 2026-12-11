@@ -74,19 +74,23 @@ private theorem field_reflect
     apply (Label.unpack q w ws a r.1).injective
     exact layer_reflect (Label.mapChildren q f a r.2) _ _ (fun j z => t r.2 _ z (ih j)) eq
 
+theorem fold_injective_of
+    (mono : ∀ i q, Function.Injective (fun t : Σ c, Args L D R i q c => b i q t.1 t.2)) :
+    ∀ i q, Function.Injective (h.fold b i q) := by
+  let f := h.fold b
+  intro i q x
+  refine h.inductionOn (fun k t a => ∀ b, f k t a = f k t b → a = b) ?_ i q x
+  intro k t c xs ih y eq
+  obtain ⟨d, ys, rfl⟩ := h.exhaustive k t y
+  dsimp only [f] at eq
+  rw [h.fold_eq, h.fold_eq] at eq
+  obtain ⟨rfl, es⟩ := Sigma.mk.inj (mono k t (a₁ := ⟨c, _⟩) (a₂ := ⟨d, _⟩) eq)
+  exact congrArg (h.make k t c) (funext fun j => field_reflect f t _ _ _ _ (ih j) (congrFun (eq_of_heq es) j))
+
 include h in
 theorem fold_injective (v : View L D R) (i : H.Index) (q : Instance (heads i)) :
     Function.Injective (fold (ctor v) i q) := by
-  let f := h.fold (ctor v)
-  have mono : ∀ i q, Function.Injective (f i q) := by
-    intro i q x
-    refine h.inductionOn (fun k t a => ∀ b, f k t a = f k t b → a = b) ?_ i q x
-    intro k t c xs ih y eq
-    obtain ⟨d, ys, rfl⟩ := h.exhaustive k t y
-    dsimp only [f] at eq
-    rw [h.fold_eq, h.fold_eq] at eq
-    obtain ⟨rfl, es⟩ := Sigma.mk.inj ((v k t).symm.injective eq)
-    exact congrArg (h.make k t c) (funext fun j => field_reflect f t _ _ _ _ (ih j) (congrFun (eq_of_heq es) j))
+  have mono := fold_injective_of h (ctor v) (fun k t => (v k t).symm.injective)
   intro x y eq
   obtain ⟨a, rfl⟩ := (carrier h i q).surjective x
   obtain ⟨b, rfl⟩ := (carrier h i q).surjective y

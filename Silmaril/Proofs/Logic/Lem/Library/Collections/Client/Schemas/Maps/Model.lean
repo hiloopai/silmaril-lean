@@ -43,12 +43,20 @@ private theorem agrees (w : World) (t : Surface.Target) : @Inline.Rules.Agrees _
     · cases h
   · cases h
 
+theorem expand_eval {D : TypeModel} (eq : w.types = D) (t : Surface.Target) (v : Term w.frag Γ a)
+    (δ : TyEnv n) (ρ : @Env _ _ D δ Γ) :
+    (expand w t v).eval (w.runtimeAt eq) δ ρ = v.eval (w.runtimeAt eq) δ ρ := by
+  cases eq
+  let _ := w.types
+  change (expand w t v).eval w.runtime δ ρ = v.eval w.runtime δ ρ
+  simp only [expand, Linker.eval_beta, Inline.eval_rules _ _ _ (agrees w t)]
+
 theorem expanded (t : Surface.Target) (s : Sentence w.frag) :
     ({s with body := expand w t s.body} : Sentence _).holds (Development.runtime w) ↔
       s.holds (Development.runtime w) := by
   let _ := w.types
-  change (∀ δ ρ, (expand w t s.body).eval w.runtime δ ρ = true) ↔ ∀ δ ρ, s.body.eval w.runtime δ ρ = true
-  simp only [expand, Linker.eval_beta, Inline.eval_rules _ _ _ (agrees w t)]
+  exact forall_congr' fun δ => forall_congr' fun ρ =>
+    (congrArg (· = true) (expand_eval rfl t s.body δ ρ)).to_iff
 
 open Library.Standard.Numeral (op publishes) in
 theorem numeral {t ss} (d : Standard.Linked t ss)
