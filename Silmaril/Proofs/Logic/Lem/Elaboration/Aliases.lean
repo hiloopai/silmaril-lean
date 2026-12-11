@@ -73,7 +73,8 @@ theorem alias_names {d k} (valid : p.valid s)
     (p.unavailable.toList.flatMap fun (z, ascii, _) => z :: ascii.toList) ++
     p.qualifiedUnavailable.toList.map Prod.fst ++ p.unavailableAliases.map Prod.fst
   have nd' : (front ++ names ++ back).Nodup := by
-    simpa only [front, names, back, Publication.spellings, List.append_assoc] using nd
+    simpa only [front, names, back, List.append_assoc] using
+      (List.nodup_append.mp (show (_ ++ p.forwardSpec.toList.flatMap (fun (x, z) => x :: z.toList)).Nodup from nd)).1
   let entries := p.aliases ++ p.pendingAliases.map fun (z, a) => (z, s.key a)
   have tags : entries.map Prod.fst = names := by simp [entries, names, Function.comp_def]
   have added : (y, k) ∈ entries := by
