@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Lem.Sugar.Adapter.Defs
-import Silmaril.Logic.Lem.Classes.Adapter.Publication
+import Silmaril.Logic.Lem.Elaboration.Code.Claims
 
 /-! # Monotype hints for collections, quantifiers and do blocks -/
 
@@ -14,6 +14,9 @@ open Inference (Head Equations)
 private structure Constraints (n : Nat) where
   next : Nat
   equations : Equations (@Head.arity n) := []
+  /-- Reuse plain schemes within this world and namespace. Each use
+  still gets fresh variables after resolving the local scope. -/
+  schemes : List (Elaboration.Key × Scheme) := []
 
 private abbrev rigid {n : Nat} := Inference.Pattern.encode Inference.Pattern.rigid (n := n)
 
@@ -43,7 +46,7 @@ private def bind (s : Search n) (x : Surface.Name) (a : Inference.Pattern n) : S
   ⟨x.val :: s.names, Fin.cases a s.types, s.acc⟩
 
 private def equate (s : Search n) (a b : Inference.Pattern n) (fresh := 0) : Search n :=
-  { s with acc := ⟨s.acc.next + fresh, (a, b) :: s.acc.equations⟩ }
+  { s with acc := {s.acc with next := s.acc.next + fresh, equations := (a, b) :: s.acc.equations} }
 
 /-- Input variables occupy the initial slots in written order. An
 unresolved input leaves a hole without shifting any later hints. -/
@@ -95,16 +98,22 @@ private def pattern (w : World) (ns : Namespace) (ps outer : List String) (p : S
   | _ => none
 termination_by sizeOf p
 
-/-- A reserved overload may relate two otherwise unknown inputs. Recover
-its public scheme only at the resolved key with the installed dictionary
-scheme. Instance selection remains the ordinary child checker's job. -/
-private def overloadedHint (w : World) (ns : Namespace) (ls : List String)
-    (p : Surface.Path) : Option Scheme := do
-  guard (ls.finIdxOf? p.root.val).isNone
-  let key := (← (ns.resolve p.root.span (Elaboration.components p)).toOption).val
-  let md := (← ns.moduleAt (Elaboration.components p).dropLast).val
-  let t ← w.rules.map (·.target)
-  return (← Classes.Adapter.publicQualification t ns md key (← w.lookup key).1).plain
+/-- The latest source entry can be a body instead of a specification.
+Use the preceding policy's qualified scheme at the canonical key.
+Only a type crosses this boundary. The child checker still selects the
+dictionaries. A shadowing local contributes its own constraint. -/
+private def overloadedHint {n} (w : World) (ns : Namespace) (ls : List String)
+    (Γ : Fin ls.length → Inference.Pattern n) (acc : Constraints n)
+    (p : Surface.Path) (a : Inference.Pattern n) : Constraints n := Id.run do
+  if let some i := ls.finIdxOf? p.root.val then
+    if p.rest.isEmpty then return {acc with equations := (a, Γ i) :: acc.equations}
+    return acc
+  let .ok ⟨key, _⟩ := ns.resolve p.root.span (Elaboration.components p) | return acc
+  let use := fun (sig : Scheme) (s : Constraints n) =>
+    {s with next := s.next + sig.arity, equations := (a, Inference.instantiate sig s.next) :: s.equations}
+  if let some sig := acc.schemes.lookup key then return use sig acc
+  let some ⟨sig, _, some _⟩ := (w.claimSignatures ns).lookup key | return acc
+  return use sig {acc with schemes := (key, sig) :: acc.schemes}
 
 /-- Allocate one slot per binder before traversing any right-hand side.
 Domains see earlier names; inner names never escape the query. -/
@@ -172,26 +181,23 @@ private def constrain (w : World) (ns : Namespace) (ps : List String) :
     | ⟨_, .tuple []⟩ => acc
     | ⟨_, .tuple es⟩ =>
       let eqs := hint.toList.map fun v => (v, tupleType acc.next (es.length - 1))
-      let start : Constraints ps.length := ⟨acc.next + es.length, eqs ++ acc.equations⟩
+      let start := {acc with next := acc.next + es.length, equations := eqs ++ acc.equations}
       (es.foldl (fun (i, s) e => (i + 1, here s e (some (.var i)))) (acc.next, start)).2
     | ⟨_, .list es⟩ | ⟨_, .set es⟩ =>
       let a : Inference.Pattern ps.length := .var acc.next
       let eqs := hint.toList.map fun v => (v, collection (src.val matches .list _) a)
       es.foldl (fun s e => here s e (some a))
-        ⟨acc.next + 1, eqs ++ acc.equations⟩
+        {acc with next := acc.next + 1, equations := eqs ++ acc.equations}
     | _ =>
       match Elaboration.resolveExpr w ns 256 ls src with
       | none =>
         match src.val, hint with
-        | .ident p, some a =>
-          match overloadedHint w ns ls p with
-          | none => acc
-          | some sig => ⟨acc.next + sig.arity, (a, Inference.instantiate sig acc.next) :: acc.equations⟩
+        | .ident p, some a => overloadedHint w ns ls Γ acc p a
         | _, _ => acc
       | some u =>
         let g := Inference.generate Γ acc.next u.val
         let eqs := hint.toList.map fun v => (v, g.type)
-        ⟨g.next, eqs ++ g.constraints ++ acc.equations⟩
+        {acc with next := g.next, equations := eqs ++ g.constraints ++ acc.equations}
 
 /-- A later element can disambiguate an earlier empty or overloaded one. -/
 def literalHint (w : World) (ns : Namespace) (ps ls : List String) (Γ : Ctx ps.length ls.length)
