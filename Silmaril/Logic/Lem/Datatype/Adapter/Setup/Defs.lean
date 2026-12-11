@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Datatype.Operators.Identity.Thms
 public import Silmaril.Logic.Lem.Datatype.Source.Groups.Thms
 public import Silmaril.Logic.Lem.Datatype.Adapter.Instance.Thms
+public import Silmaril.Logic.Lem.Datatype.Shape.Thms
 public import Silmaril.Logic.Lem.Datatype.Indexed.Schema
 public import Silmaril.Logic.Lem.Datatype.Indexed.Operators
 public import Silmaril.Logic.Lem.Elaboration.Defs
@@ -29,6 +30,15 @@ deriving instance DecidableEq for Group
 deriving instance DecidableEq for Schema
 deriving instance DecidableEq for Indexed.Schema
 deriving instance DecidableEq for Interpretation
+
+/-- Decide the same schema equality without reducing dependent casts
+by extensional equality of finite field-indexing functions. -/
+def Schema.layoutEq (a b : Datatype.Adapter.Schema) : Decidable (a = b) :=
+  if h : a.header = b.header then
+    if g : Shape.shape (h ▸ a.group : Datatype.Group b.header) = Shape.shape b.group then
+      .isTrue (by cases a; cases b; cases h; exact congrArg (Datatype.Adapter.Schema.mk _) (Shape.shape_injective g))
+    else .isFalse fun eq => by subst b; exact g rfl
+  else .isFalse fun eq => h (congrArg _ eq)
 
 def schema {path E ds} (b : Source.Batch path E ds) : Schema := ⟨_, b.group⟩
 
@@ -81,6 +91,7 @@ theorem Primitive.ext {D : TypeModel} {s : Scheme} {x y : Primitive D s}
 /-- Compare the codes without transporting a symbol along an extensional
 equality of field layouts before reading its tag or slot. -/
 def Primitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s) := fun x y =>
+  letI : DecidableEq Schema := Schema.layoutEq
   decidable_of_iff (x.1.val = y.1.val ∧ x.2.code = y.2.code)
     ⟨fun h => Primitive.ext (Subtype.ext h.1) h.2, by rintro rfl; exact ⟨rfl, rfl⟩⟩
 
@@ -99,7 +110,10 @@ def IndexedPrimitive.decEq {D : TypeModel} (s : Scheme) : DecidableEq (IndexedPr
 def primitiveDecEq {D : TypeModel} (s : Scheme) : DecidableEq (Primitive D s ⊕ IndexedPrimitive D s) :=
   letI := Primitive.decEq (D := D) s
   letI := IndexedPrimitive.decEq (D := D) s
-  inferInstance
+  fun
+    | .inl x, .inl y => decidable_of_iff (x = y) ⟨congrArg Sum.inl, Sum.inl.inj⟩
+    | .inr x, .inr y => decidable_of_iff (x = y) ⟨congrArg Sum.inr, Sum.inr.inj⟩
+    | .inl _, .inr _ | .inr _, .inl _ => .isFalse (by intro h; cases h)
 
 /-- Every operation lives in the common basis, including all size instances
 and the unnamed pattern destructors. Its use still requires lexical resolution. -/
