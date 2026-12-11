@@ -62,16 +62,20 @@ def matchEq? (e : Structural d.development.world) (a : Ty 0)
     (unfoldTerm d.development.files.extension primitivesOnly op)
     (unfoldTerm d.development.files.extension primitivesOnly (candidate a _ e.val false true))
 
-structure Equality (q : Shallow.NamedClaim d.development k) (a : Ty 0) where
-  args : Operands a (beta q.claim.term)
+structure EqualAt (u : Closed d.development.world.frag .bool) (a : Ty 0) where
+  args : Operands a u
   equality : Structural d.development.world
   matched : (matchEq? d equality a args.op).isSome
 
-def equality? (q : Shallow.NamedClaim d.development k) (a : Ty 0) :
-    Option (Equality d q a) := do
-  let args ← operands? a (beta q.claim.term)
+def equalAt? (u : Closed d.development.world.frag .bool) (a : Ty 0) : Option (EqualAt d u a) := do
+  let args ← operands? a u
   let e ← ToIsabelle.Basic.structural? d
   if h : (matchEq? d e a args.op).isSome then return ⟨args, e, h⟩ else none
+
+abbrev Equality (q : Shallow.NamedClaim d.development k) (a : Ty 0) := EqualAt d (beta q.claim.term) a
+
+def equality? (q : Shallow.NamedClaim d.development k) (a : Ty 0) : Option (Equality d q a) :=
+  equalAt? d (beta q.claim.term) a
 
 end Source
 end Silmaril.Logic.Lem.Library.Numbers.Emitted
