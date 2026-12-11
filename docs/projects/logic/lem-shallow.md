@@ -330,6 +330,62 @@ obligation, even when keys repeat. Given one equation of the form
 `success_view` recover success and the observation of that successful
 result without a second kernel evaluation of the link.
 
+### Saving the typed link between kernel checks
+
+Import [Shallow.Checkpoint][checkpoint] with `import all` to reduce
+the implementation of Standard in a proof. Use a closed definition for
+the cursor and compile the module once. An [executable example][focused-examples]
+also refutes a false claim and rejects a bad job after a valid prefix.
+
+```lean
+module
+public import Silmaril.Logic.Lem.Shallow.Checkpoint
+import all Silmaril.Logic.Lem.Shallow.Checkpoint
+open Silmaril.Logic.Lem Shallow
+set_option Elab.async false
+set_option maxRecDepth 8192
+public section
+noncomputable section
+
+def inputs := lem_files% ["use.lem" => "open import Lib
+assert yes : id true", "lib.lem" => "val id : forall 'a. 'a -> 'a
+let id x = x"]
+def prep := lem_prepare% .hol inputs.val
+def start := Checkpoint.start 16 prep.val inputs.val
+lem_checkpoint prefixDone from start
+lem_cache checked from prefixDone
+def linked := inputs.cached prep.val checked
+theorem replay : Standard.linkSources .hol _ = .ok linked :=
+  inputs.cached_ok prep.val checked prep.property
+```
+
+The size counts scheduled jobs **within** each file. Zero selects
+one batch per file. `lem_cache checked from start` saves all batches.
+For an explicit cut, `lem_checkpoint` saves one and leaves a cursor
+that can be imported in a later module. `cursor.finish (by lem_rfl)`
+checks the remaining suffix directly. Use `import all` on the module
+containing the cache for downstream conversion. Ordinary imports suffice
+to use its public theorems.
+
+* [`Checkpoint.compile_append`][checkpoint-thms] composes two calls to
+  `compileWith` with unchanged fuel, forwarding the given hooks along
+  the first code extension. `run_link` equates the entire staged
+  result with `linkFilesWith`, including failures, for any inputs,
+  policy, hooks and size.
+* Each cursor has an equation `.same` with the original computation.
+  Weak head reduction proposes the next typed payload. Lean checks the
+  payload as a safe definition and checks the equation with the pending
+  request by conversion. The proof for the final value is
+  `checked.property`. Rewrite with this equation **before** reducing
+  an observation of `linkFilesWith`, or observe `checked.val` directly.
+* `Parsed.cached_ok` also needs an exact parse certificate and the
+  equation for preparation on the **same ordered files**, target,
+  predicate interpretation, real model and profile. It gives equality
+  with `Standard.linkSources`. Claim truth still needs a proof.
+
+[checkpoint]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint.lean
+[checkpoint-thms]: ../../../Silmaril/Logic/Lem/Shallow/Checkpoint/Thms.lean
+
 ### Checking the original Maybe import closure
 
 Run the [optional kernel replay][whole-driver] from the repository root.
