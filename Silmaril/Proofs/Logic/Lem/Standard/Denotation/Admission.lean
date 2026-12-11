@@ -36,7 +36,7 @@ public theorem defined (P : InstallPolicy) (C : Contract w.frag)
   have before := reduce P post ((follow P pre C).define (define b)) h
   exact (definition_iff (define b) (N.reduct post.hom) s .fresh).mp (before.2 _ (.inr ⟨s, .fresh, rfl⟩))
 
-private theorem opaque_key (e : Extension u v) {x} (h : u.lookup k = some x)
+public theorem opaque_key (e : Extension u v) {x} (h : u.lookup k = some x)
     (empty : u.bodyAt k = none) : v.bodyAt k = none := by
   induction e with
   | id | note | replace => exact empty

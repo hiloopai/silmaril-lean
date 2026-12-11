@@ -1,0 +1,140 @@
+module
+
+public import Silmaril.Logic.Lem.Standard.Denotation.Whole.Defs
+public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.External
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Policies
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Sites
+import Silmaril.Proofs.Logic.Lem.Standard.Denotation.Whole.Target
+
+/-! # Typed installations, primitive assignments and joint target models -/
+
+public section
+namespace Silmaril.Logic.Lem.Standard.Denotation.Whole
+open Core Elaboration Development CrossTarget.Scheduled
+open Development.Target VerifiedTargets
+open Reconstruction.Whole (Covered Alignment ChainReady)
+
+variable {w v z : World} {P : InstallPolicy} {S T : Reconstruction.Whole.Contract}
+  {f : Extension w v} {s d p} {R : Meaning S}
+
+/-- A test on reconstructed inputs is exact even for an installer that
+interleaves ordinary equations and primitive batches. -/
+theorem input_iff (x : Reconstruction.Whole.Installation S f s d p) :
+    inputLaw P R x ↔ ∀ C N, N ∈ (follow P f C).admitted → R x N :=
+  Proofs.input_iff x R
+
+/-- Overlapping authorizations must both hold on the actual trees. -/
+theorem Meaning.Valid.union {Q : Meaning T} (l : R.Valid P) (r : Q.Valid P) : Meaning.Valid (Meaning.union R Q) P :=
+  fun x I ok => ⟨fun h => l ⟨x.plan, h, x.trees⟩ I ok, fun h => r ⟨x.plan, h, x.trees⟩ I ok⟩
+
+variable {e : Extension w z} {a : Site z} {pre : Extension w a.before}
+
+/-- Exact image of final models on the inputs of this scheduled job. -/
+theorem site_inputs (cut : Cut e pre a.through) (C : Development.Contract w.frag)
+    (I : Interpretation (Imports a.install.extension)) :
+    (∃ N ∈ (follow P e C).admitted, (N.reduct a.suffix.hom).reduct (includeImports a.install.extension) = I) ↔
+      permitted P a.install.extension (follow P pre C) I ∧
+        restore a.install.extension I ∈ canExtend P a.suffix Set.univ :=
+  Proofs.site_inputs cut C I
+
+/-- With a fixed prefix and suffix the converse tests only inputs
+that can extend through the rest of this very link. -/
+theorem site_iff (cut : Cut e pre a.through) (C : Development.Contract w.frag)
+    (x : Reconstruction.Whole.Installation S a.install.extension a.scope a.decl a.pub) :
+    (∀ N ∈ (follow P e C).admitted, R x (N.reduct a.suffix.hom)) ↔
+      ∀ I, permitted P a.install.extension (follow P pre C) I →
+        restore a.install.extension I ∈ canExtend P a.suffix Set.univ → R x (restore a.install.extension I) :=
+  Proofs.site_iff R cut C x
+
+variable {φ : Reconstruction.Whole.Profile} {A : Alignment φ} {t reg fs} {b : Build t reg w fs}
+
+/-- Whole matching fixes the syntax before varying models. The policy
+need justify only the installations accepted by this alignment. -/
+theorem aligned {R : Meaning φ.install} (h : ChainReady A (Reconstruction.eraseFiles b.files))
+    (checks : ∀ {u v} {f : Extension u v} {s d p} (i : Reconstruction.Whole.Installation φ.install f s d p),
+      A.install i → inputLaw P R i) : Justified A R b P :=
+  Proofs.aligned A b R h checks
+
+theorem fresh_at (k : Key) : ReferenceAt freshReference k := Proofs.fresh_at k
+
+theorem pinned_at (k : Key) : ReferenceAt pinned k := Proofs.pinned_at k
+
+/-- A fresh canonical symbol with no saved definition came from a
+primitive batch. Use this transport only with an independent reference law. -/
+theorem opaque_value {k sc} (ref : ReferenceAt P k) (e : Extension w z) (C : Development.Contract w.frag)
+    {c : z.frag.Const sc} (old : w.lookup k = none) (key : z.lookup k = some ⟨sc, c⟩)
+    (absent : z.bodyAt k = none) (N : Interpretation z.frag) (h : N ∈ (follow P e C).admitted) :
+    z.types = N.types ∧ HEq (N.terms sc c) (z.runtime sc c) :=
+  Proofs.opaque_value ref e C old key absent N h
+
+open Library.Structural
+variable {g : Datatype.Adapter.Prepared}
+
+/-- Use the header and exact allocated layout from Linked.descriptionAt.
+The absence test excludes a definition with a coincident runtime value. -/
+theorem description_covered (a : Site z) (spec : Description.Specifies a.scope a.decl.val)
+    (scope : a.scope.path = ["Function_extra"]) (pub : a.pub = Description.publication)
+    (atPlan : Description.AtPlan g z.frame) (opaqueKey : z.bodyAt Description.key = none) :
+    Covered (description g) a.install.extension a.scope a.decl a.pub :=
+  Proofs.description_covered a spec scope pub atPlan opaqueKey
+
+theorem description_valid (ref : ReferenceAt P Description.key) : Meaning.Valid (descriptionMeaning g) P :=
+  fun x => Proofs.description_law ref x
+
+/-- Reflect the saved catalogue template along the actual suffix. -/
+theorem wrapper_covered {ss k} {d : CrossTarget.Spine t ss} (b : Catalogue d k)
+    (pub : b.site.pub = b.op.publication) :
+    Covered wrappers b.site.install.extension b.site.scope b.site.decl b.site.pub :=
+  Proofs.wrapper_covered b pub
+
+theorem wrapper_valid (P : InstallPolicy) : wrapperMeaning.Valid P := fun x => Proofs.wrapper_law x
+
+/-- Every admitted initial model determines one consistent table,
+including all freshly allocated primitives, when reduct is bijective. -/
+theorem assignment (P : InstallPolicy) (e : Extension w z) (C : Development.Contract w.frag)
+    (bij : Function.Bijective (inclusion P e C).reduct) (M : (Development.Signature.mk w C).Model) :
+    ∃! I : Interpretation (Imports e), permitted P e C I ∧ (restore e I).reduct e.hom = M.val :=
+  Proofs.assignment P e C bij M
+
+/-- On fixed carriers the fresh-reference policy allows arbitrary
+variation of earlier terms. No existence premise on the installed table. -/
+theorem fresh_assignment (e : Extension w z) (C : Development.Contract w.frag)
+    (types : ∀ M ∈ C.admitted, w.types = M.types) (M : (Development.Signature.mk w C).Model) :
+    ∃! I : Interpretation (Imports e), permitted freshReference e C I ∧ (restore e I).reduct e.hom = M.val :=
+  assignment _ e C (fresh_bijective e C types) M
+
+universe u v
+variable {B : Silmaril.Inst.Institution.{u, v, 0, 0, 1}} {c : Silmaril.Inst.Comorphism Core.institution B}
+  (E : EquationCompiler c) {V : Meaning φ.install}
+
+/-- One target model realizes the entire table and every installation
+together. Only the input table is claimed unique. -/
+theorem Justified.joint (h : Justified A V b P) (cover : c.ModelExpansive) (C : Development.Contract w.frag)
+    (bij : Function.Bijective (inclusion P b.files.extension C).reduct)
+    (M : (Development.Signature.mk w C).Model) :
+    let e := b.files.extension
+    ∃! I : Interpretation (Imports e), permitted P e C I ∧ (restore e I).reduct e.hom = M.val ∧
+      ∃ X : B.Mod (c.sig b.world.frag),
+        let N : Interpretation b.world.frag := c.mod _ X
+        E.Solves e X ∧ N.reduct (includeImports e) = I ∧
+        ∀ a ∈ CrossTarget.Scheduled.sites b.files,
+          ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub,
+            A.install x ∧ V x (N.reduct a.suffix.hom) :=
+  Proofs.joint E h cover C bij M
+
+/-- In any model solving the history with permitted inputs, combine
+installation meanings with all individually justified source clauses. -/
+theorem Justified.target {ss} (d : CrossTarget.Spine t ss) (h : Justified A V d.development P)
+    (C : Development.Contract (World.start d.policy d.types).frag) (X : B.Mod (c.sig d.world.frag))
+    (history : E.Solves d.development.files.extension X)
+    (inputs : permitted P d.development.files.extension C
+      ((c.mod _ X).reduct (includeImports d.development.files.extension))) :
+    let N : Interpretation d.world.frag := c.mod _ X
+    (∀ a ∈ CrossTarget.Scheduled.sites d.development.files,
+      ∃ x : Reconstruction.Whole.Installation φ.install a.install.extension a.scope a.decl a.pub,
+        A.install x ∧ V x (N.reduct a.suffix.hom)) ∧
+    ∀ k (r : Clause d k), r.laws N → r.holds N :=
+  Proofs.target E d h C X history inputs
+
+end Silmaril.Logic.Lem.Standard.Denotation.Whole

@@ -123,7 +123,7 @@ public theorem library_basis (p : Prepared t) :
 
 open Library.Adapter (Symbol fragment)
 
-private theorem body_slot {D : TypeModel} (M : @Model D fragment) (e : Symbol) :
+public theorem body_slot {D : TypeModel} (M : @Model D fragment) (e : Symbol) :
     letI := D
     e.body.value M = M _ (catalogueSlot e) := by
   let _ := D
