@@ -86,15 +86,19 @@ private theorem ofSlots_canonical (unique : b.refs.Nodup) {r} (hr : r ∈ b.refs
   intro ρ _ _ hk
   rw [canonical_encode]; exact b.eval_global M _ ρ hk
 
+theorem Proofs.canonical_alignment (I : ImportsTable F) (locals : List (Ty 0)) :
+    ∃ E : AtomEquiv D (I.layout locals) Fin.elim0 ((I.binding locals).model M Fin.elim0),
+      ∀ r ∈ I.instances, (Instances.ofSlots (I.binding locals) E).agrees M r := by
+  classical
+  exact ⟨canonicalAtoms _ M, fun _ h => ofSlots_canonical _ M (List.nodup_dedup _) (List.mem_dedup.mpr h)⟩
+
 theorem Proofs.isabelle_exists (I : ImportsTable F) (locals : List (Ty 0))
     {base bs} (s : Branch.Specifies I M base bs) (dom : bs.flatMap Branch.domains ⊆ locals) :
     ∃ (Z : ((Isabelle.rooms.{0} Isabelle.HOL.axioms).obj (I.layout locals).sign).Mod)
       (E : AtomEquiv D (I.layout locals) Fin.elim0 Z.obj.as.object),
       (∀ r ∈ I.instances, (Instances.ofSlots (I.binding locals) E).agrees M r) ∧
       ∀ p ∈ I.premises locals s dom, Isabelle.Pure.Valid Z.obj.as p := by
-  classical
-  exact ⟨Isabelle.HOL.model _, canonicalAtoms _ M,
-    fun _ h => ofSlots_canonical _ M (List.nodup_dedup _) (List.mem_dedup.mpr h),
-    I.consistent locals s dom⟩
+  obtain ⟨E, ok⟩ := Proofs.canonical_alignment M I locals
+  exact ⟨Isabelle.HOL.model _, E, ok, I.consistent locals s dom⟩
 
 end Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted

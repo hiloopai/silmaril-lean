@@ -27,12 +27,21 @@ theorem Origin.compatibility {t s op node} (h : Origin t s (.compat32 op) node) 
       x.val = (Symbol.compat32 op).name ∧ Template.read xs rhs = some ((Symbol.compat32 op).template t) :=
   Proofs.compatibility h
 
+/-- It suffices to invert the declaration rules at the requested site. -/
+theorem installedOf {r A inputs s d} (dev : DevelopmentWith r A inputs)
+    (job : Job.install s d e.publication ∈ dev.files.jobs)
+    (key : find? b.target (s.key e.name) = some e)
+    (only : ∀ w v, (r.declaration w s d e.publication v ∨
+      ∃ cs, r.declarationStep w s d e.publication v cs) → Declaration b P D w s d e.publication v) :
+    Origin b.target s e d.val ∧ e.Realized b P D dev.world.frame :=
+  Proofs.installed dev job key only
+
 /-- Supply the job and canonical name, with no premise about the native value. -/
 theorem installed {inputs s d} (dev : DevelopmentWith (rules b P D) (P.types D) inputs)
     (job : Job.install s d e.publication ∈ dev.files.jobs)
     (key : find? b.target (s.key e.name) = some e) :
     Origin b.target s e d.val ∧ e.Realized b P D dev.world.frame :=
-  Proofs.installed dev job key (fun _ _ h => h.resolve_right fun ⟨_, no⟩ => no)
+  installedOf dev job key (fun _ _ h => h.resolve_right fun ⟨_, no⟩ => no)
 
 /-- In a union the competing policy must not publish this particular binding. -/
 theorem installedUnion {r inputs s d same}
@@ -42,7 +51,7 @@ theorem installedUnion {r inputs s d same}
     (other : ∀ w v, ¬ r.declaration w s d e.publication v)
     (steps : ∀ w v cs, ¬ r.declarationStep w s d e.publication v cs) :
     Origin b.target s e d.val ∧ e.Realized b P D dev.world.frame := by
-  apply Proofs.installed dev job key
+  apply installedOf dev job key
   rintro w v ((h | h) | ⟨cs, h | h⟩)
   exacts [h, (other _ _ h).elim, h.elim, (steps _ _ _ h).elim]
 

@@ -74,9 +74,7 @@ theorem binding_inv {ts b x rhs ns ty}
     | binding _ form meaning =>
       cases Option.some.inj (hb.symm.trans form)
       obtain ⟨_, _, _, body, _⟩ := meaning
-      have formed := body.profile
-      simp only [hs, Profile] at formed
-      exact (nonempty (noClasses formed)).elim
+      exact (nonempty (noClasses (body.specifies hs))).elim
   · cases h with
     | binding w i _ form meaning =>
       cases Option.some.inj (hb.symm.trans form)

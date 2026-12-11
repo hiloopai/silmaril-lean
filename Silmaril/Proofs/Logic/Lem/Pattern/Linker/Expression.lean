@@ -39,4 +39,28 @@ theorem resolved_checkedWith (choose : Surface.Pattern → Recur w ns ps) {O : @
     rw [he, hc] at hi; cases hi
     exact expect_checked (choose src) ht
 
+theorem outward_app {b : Ty ps.length} {F : Fragment} {ls Γ} (s : SameScope l ls Γ)
+    (f : Term F l.ctx (.arr b a)) (x : Term F l.ctx b) :
+    s.outward (.app f x) = .app (s.outward f) (s.outward x) :=
+  let castApp (v : Telescope ps.length) (h : (⟨_, l.ctx⟩ : Telescope ps.length) = v) :
+    cast (congrArg (fun z : Telescope _ => Term F z.2 a) h) (Term.app f x) =
+      .app (cast (congrArg (fun z : Telescope _ => Term F z.2 (.arr b a)) h) f)
+           (cast (congrArg (fun z : Telescope _ => Term F z.2 b) h) x) := by cases h; rfl
+  castApp _ s.types
+
+theorem unary_hit {I : TypeModel} {O : @Observations I} {F : Fragment} {M : @Model I F}
+    {b : Ty ps.length} (R : Resolver M ps.length) {make : Closed F (.arr b a)}
+    (view : View M (.ctor make)) (pat : Pat M b) (lin : (Pat.via view pat).Linear)
+    (body : Term F (pat.scope l).ctx r) (fn : Term F l.ctx (.arr b a)) (y : Term F l.ctx b)
+    (law : ∀ δ ρ, fn.eval M δ ρ = make.value M δ) (hit : pat.irrefutable = true)
+    (δ : TyEnv ps.length) (ρ : Env δ l.ctx) :
+    ((Pat.via view pat).test R.data (.app fn y)).eval M δ ρ = true ∧
+      First δ ρ ((Term.app fn y).eval M δ ρ) [⟨.via view pat, lin, body⟩]
+        0 ((pat.feed y (pat.close l body)).eval M δ ρ) := by
+  obtain ⟨σ, h⟩ := pat.matches_of_irrefutable δ (y.eval M δ ρ) ρ hit
+  have matched : (Pat.via view pat).Matches δ ((Term.app fn y).eval M δ ρ) l ρ σ :=
+    ⟨_, congrFun (law δ ρ) _, h⟩
+  exact ⟨((Pat.via view pat).test_iff R.data δ _ ρ ρ).mpr ⟨σ, matched⟩,
+    (pat.eval_feed δ y body ρ σ h).symm ▸ .hit matched⟩
+
 end Silmaril.Logic.Lem.Pattern.Linker.Proofs

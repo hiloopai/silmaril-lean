@@ -137,11 +137,9 @@ def checkAt {k : Nat} (ts : Ctx ps.length (k+1)) (rows : Rows)
     Check (ResultStep R ns l e) :=
   checkAtWith R go l none ts rows h span result
 
-def checkParametersWith (keys : Option (Keys.Context w ns ps))
-    (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
-    (h : Parameters e (qs.length+1) rows) (span : Surface.Span) (hint : Option (Ty ps.length)) :
-    Check (ResultStep R ns l e) := do
-  let (ts, result) ← match parameterTypes R rows p qs hint (constructorDomain? R ns (l.map Prod.fst)) with
+def inferParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
+    (hint : Option (Ty ps.length)) : Check (Ctx ps.length (qs.length+1) × Option (Ty ps.length)) :=
+  match parameterTypes R rows p qs hint (constructorDomain? R ns (l.map Prod.fst)) with
     | .ok v => pure v
     | .error err =>
       if hint.isSome then .error err
@@ -154,6 +152,12 @@ def checkParametersWith (keys : Option (Keys.Context w ns ps))
         match ordinary.orElse mixed with
         | some a => Expression.domains R (p :: qs) (some a)
         | none => .error err
+
+def checkParametersWith (keys : Option (Keys.Context w ns ps))
+    (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)
+    (h : Parameters e (qs.length+1) rows) (span : Surface.Span) (hint : Option (Ty ps.length)) :
+    Check (ResultStep R ns l e) := do
+  let (ts, result) ← inferParameters (ns := ns) R l p qs rows hint
   checkAtWith R go l keys ts rows h span result
 
 def checkParameters (p : Surface.Pattern) (qs : List Surface.Pattern) (rows : Rows)

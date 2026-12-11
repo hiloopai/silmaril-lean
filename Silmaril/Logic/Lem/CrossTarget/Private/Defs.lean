@@ -100,8 +100,7 @@ def foreign? (d : Spine t ss) (s : Scope) (k : Key) (fuel : Nat) : Option (Forei
 
 def visible (d : Spine t ss) (w : World) (hr : w.rules = some d.policy) (ns : Namespace) :
     Classes.Adapter.Inventory :=
-  let info := (d.classes.readNotes hr).foldr (fun n (i : Classes.Adapter.Inventory) => i.add n) {}
-  info.visible ns
+  Classes.Adapter.inventory (d.classes.readNotes hr) ns
 
 /-- Never expose a previous implementation of a nonrecursive subject.
 The private checker does not need any saved expansion. -/

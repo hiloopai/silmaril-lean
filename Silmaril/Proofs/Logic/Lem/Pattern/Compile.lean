@@ -193,17 +193,23 @@ theorem compile_hit (h : First δ ρ (u.eval M δ ρ) cs i y) :
       (compile D u fallback cs).value.eval M δ ρ = y :=
   compileWith_hit D δ ρ ρ (fun t => t) (fun _ => rfl) u fallback h
 
-theorem compile_miss (h : ¬ ∃ i y, First δ ρ (u.eval M δ ρ) cs i y) :
-    (compile D u fallback cs).defined.eval M δ ρ = false ∧
-      (compile D u fallback cs).value.eval M δ ρ = fallback.eval M δ ρ := by
+theorem compileWith_miss (lift : {b : Ty n} → Term F l.ctx b → Term F Γ b)
+    (arg : Term F Γ a) (other : Term F Γ r) (h : ¬ ∃ i y, First δ ρ (arg.eval M δ γ) cs i y) :
+    (compileWith D lift arg other cs).defined.eval M δ γ = false ∧
+      (compileWith D lift arg other cs).value.eval M δ γ = other.eval M δ γ := by
   induction cs with
   | nil => exact ⟨rfl, rfl⟩
   | cons c cs ih =>
-    have hm : ¬ ∃ σ, c.pat.Matches δ (u.eval M δ ρ) l ρ σ :=
+    have hm : ¬ ∃ σ, c.pat.Matches δ (arg.eval M δ γ) l ρ σ :=
       fun ⟨_, hp⟩ => h ⟨_, _, .hit hp⟩
-    have ht := mt (test_iff D δ ρ c.pat u ρ).mp hm
-    simpa only [compile, compileWith, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using
+    have ht := mt (test_iff D δ γ c.pat arg ρ).mp hm
+    simpa only [compileWith, eval_branch, Bool.eq_false_iff.mpr ht, Bool.false_eq_true, ↓reduceIte] using
       ih (fun ⟨_, _, e⟩ => h ⟨_, _, .skip hm e⟩)
+
+theorem compile_miss (h : ¬ ∃ i y, First δ ρ (u.eval M δ ρ) cs i y) :
+    (compile D u fallback cs).defined.eval M δ ρ = false ∧
+      (compile D u fallback cs).value.eval M δ ρ = fallback.eval M δ ρ :=
+  compileWith_miss D δ ρ ρ (fun t => t) u fallback h
 
 theorem compile_iff :
     (compile D u fallback cs).run M δ ρ = some y ↔ ∃ i, First δ ρ (u.eval M δ ρ) cs i y := by

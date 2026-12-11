@@ -4,7 +4,7 @@ fun writeClaim kind name t =
   TextIO.output (out, row (["hol", kind, current_theory (), name] @ typ (type_of t) @ expr [] t))
 
 val proveAssertion = lem_assertion
-fun lem_assertion name raw = let
+fun readAssertion name raw = let
   val _ = proveAssertion name raw
   val vars = free_vars raw
   val params = [``Numerator:rat->int``, ``Denominator:rat->int``]
@@ -19,3 +19,33 @@ in
   if projected then writeClaim "open" name (list_mk_abs (params, raw)) else ();
   TextIO.flushOut out
 end
+
+(* Inspect the principal type once per qualified constant in a fixed-width
+   claim, independently of the ground type exported at each application. *)
+val principals = TextIO.openOut (current_theory () ^ ".schemes")
+val seen : (string * string) list ref = ref []
+
+fun schemeFields a =
+  if is_vartype a then
+    (case dest_vartype a of
+       "'a" => ["param","0"]
+     | "'b" => ["param","1"]
+     | _ => raise Fail "unexpected word scheme parameter")
+  else let val {Thy,Tyop,Args} = dest_thy_type a
+       in [Thy,Tyop,Int.toString (length Args)] @ List.concat (map schemeFields Args) end
+
+fun principal t =
+  if is_comb t then (principal (rator t); principal (rand t))
+  else let val {Thy,Name,...} = dest_thy_const t in
+    if List.exists (fn k => k = (Thy,Name)) (!seen) then ()
+    else let val decl = prim_mk_const {Thy=Thy,Name=Name} in
+      TextIO.output (principals, row ([Thy,Name] @ schemeFields (type_of decl)));
+      seen := (Thy,Name) :: (!seen)
+    end
+  end
+
+fun lem_assertion name raw = (
+  readAssertion name raw;
+  if String.isSubstring "int32" name orelse String.isSubstring "int64" name
+  then (principal raw; TextIO.flushOut principals)
+  else ())

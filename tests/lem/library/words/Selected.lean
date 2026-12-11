@@ -4,8 +4,8 @@ import tests.lem.library.words.Logical
 meta import tests.lem.library.words.Logical
 import tests.lem.standard.Logical
 meta import tests.lem.standard.Logical
-import Silmaril.Logic.Lem.Library.Word.Observations.Thms
-meta import Silmaril.Logic.Lem.Library.Word.Observations.Thms
+import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Thms
+meta import Silmaril.Logic.Lem.Library.Word.Schemas.Linked.Thms
 import Silmaril.Logic.Lem.Surface.Lexer.Defs
 meta import Silmaril.Logic.Lem.Surface.Lexer.Defs
 
@@ -35,6 +35,18 @@ private def literals (ss : Sources) : List Nat :=
 
 private def fields := [["Machine_word","extract_concat_test"], ["Machine_word","update_test"]]
 
+private def equations {ss t} (d : Standard.Linked t ss) : IO Unit := do
+  let some c := Schemas.Linked.verify? d | throw (IO.userError "unverified Word methods or equations")
+  let e := c.exports
+  let some rs := Schemas.lookup d Schemas.Linked.sizeKey ⟨0, Schemas.Linked.sizeTy⟩
+    | throw (IO.userError "missing resizeBitSeq")
+  let bad : Schemas.Closed (world d).frag Schemas.Linked.sizeTy := .lam (.lam (.var 0))
+  unless (Schemas.Reduction.matches? d Schemas.Linked.sizeDeps (Schemas.mono rs) bad).isNone do
+    throw (IO.userError "accepted a resize that ignores the requested width")
+  unless (ToIsabelle.Tuple.compareMatrix (world d).symbolEq
+      (Schemas.form d (Schemas.matrix e .integer)) (Schemas.form d (Schemas.matrix e .unbounded))).isNone do
+    throw (IO.userError "confused the two inverse equations on integers")
+
 private def operands {ss t} (d : Standard.Linked t ss) : IO Unit := do
   let some atom := Observations.prepare? d | throw (IO.userError "missing comparison methods")
   let v := Observations.visit d (fun r => Observations.machine? d r <|> atom r)
@@ -53,7 +65,8 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
   let is := i.development.obligations
   let a := hs.map (·.key)
   let b := is.map (·.key)
-  unless a.Nodup && b.Nodup do throw (IO.userError "duplicate claim key")
+  unless Schemas.Linked.complete h && Schemas.Linked.complete i do
+    throw (IO.userError "duplicate key or uncovered word claim")
   let words := expected .hol h.source.inputs "Word"
   let machine := expected .hol h.source.inputs "Machine_word"
   let only := ["Machine_word","size_test"]
@@ -62,7 +75,7 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       expected .isabelle i.source.inputs "Machine_word" == only :: machine do
     throw (IO.userError "unexpected source selections")
   let keys := words ++ machine
-  let root (k : Key) := k.head? == some "Word" || k.head? == some "Machine_word"
+  let root := Schemas.Linked.wordKey
   unless a.filter root == keys && b.filter root == words ++ only :: machine do
     throw (IO.userError "unexpected linked word obligations")
   if ls : h.prepared.layouts.isEmpty && i.prepared.layouts.isEmpty then
@@ -76,6 +89,9 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       let some u := Table.withDigits? h i types base | throw (IO.userError "boolListFromNatural")
       let deps := ((hs.filter (fun q => root q.key)).flatMap fun o => uses _ o.sentence.body).eraseDups
       let ps := (Table.mk (Injection.natural.key :: u.keep) (inj.val :: u.pairs)).load types deps
+      equations h
+      equations i
+      let _ ← IO.ofExcept ((Schemas.methods ps.pairs).mapError toString)
       for n in ["bitSeqPow","bitSeqDiv","bitSeqMod","boolListFromInteger","resizeBitSeq"] do
         unless (Compound.savedPair? ps.pairs types ["Word",n]).isSome do
           throw (IO.userError s!"missing typed method {n}")
@@ -106,7 +122,7 @@ private def replay {ss} (h : Standard.Linked .hol ss) (i : Standard.Linked .isab
       for key in keys do
         let kind := if fields.contains key then "field" else if normalized == key then "inline" else "paired"
         let closed := (hs.find? (·.key == key)).any Observations.selected
-        IO.println s!"{String.intercalate "." key} {kind} {if closed then "true" else "lemma"}"
+        IO.println s!"{String.intercalate "." key} {kind} {if closed then "true" else "lemma true"}"
       IO.println "Machine_word.size_test Isabelle-only true"
     else throw (IO.userError "incompatible Num profiles")
   else throw (IO.userError "unexpected witness layouts")

@@ -69,8 +69,10 @@ def replay(work, src):
         names = [name for name, _ in ss]
         library = names == ["bool.lem", "basic_classes.lem", "function.lem"]
         auxiliary = ["-auxiliary_level", "auto"] if library else []
+        ordered = set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}
+        priority = ["-no_dep_reorder"] if ordered else []
         result = subprocess.run(
-            [src / "bin/lem", "-wl", "ign", "-hol", "-isa", *auxiliary, *names],
+            [src / "bin/lem", "-wl", "ign", "-hol", "-isa", *auxiliary, *priority, *names],
             cwd=directory, capture_output=True, text=True, env=dict(os.environ, LEMLIB=str(src / "library")))
         if result.returncode != int(bool(diagnostic)) or diagnostic not in result.stderr:
             raise SystemExit(f"unexpected reference result for case {i}\n{result.stderr}")
@@ -78,7 +80,7 @@ def replay(work, src):
             check_prefix(directory)
         if library:
             check_library(directory, labels)
-        if set(names) == {"base.lem", "left.lem", "right.lem", "client.lem"}:
+        if ordered:
             check_instance_order(directory, names)
         failures += bool(diagnostic)
         if not diagnostic and len(ss) == 1 and ss[0][0] in {"branch.lem", "dispatch.lem", "prereq.lem"}:
