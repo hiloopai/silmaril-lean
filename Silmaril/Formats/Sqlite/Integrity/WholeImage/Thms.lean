@@ -3,6 +3,7 @@ public import Silmaril.Formats.Sqlite.Integrity.WholeImage.Report
 public import Silmaril.Formats.Sqlite.Integrity.Report.Thms
 public import Silmaril.Formats.Sqlite.Integrity.PointerMap.Thms
 import Silmaril.Proofs.Formats.Sqlite.Integrity.WholeImage
+import Silmaril.Proofs.Formats.Sqlite.Integrity.WholeImage.Resize
 
 public section
 namespace Silmaril.Formats.Sqlite.Integrity.WholeImage
@@ -52,42 +53,45 @@ theorem index_records {a : BTree.Wire.Tree.Assembly} {idx : IndexDef} {data : Re
     (h : indexData? a idx = some data) : data.entries.length = a.entries.length :=
   (index_projection h).length_eq.symm
 
-theorem read_stop {e : Stop} (h : read file limits = .error e) (p : Profile) (b : Report.Budget) :
-    run schema file p b limits = .error e := by
+theorem read_stop {e : Stop} (h : read file limits = .error e) (p : Profile) (b : Report.Budget)
+    (allocation : Option TableOrder.Allocation := none) :
+    run schema file p b limits allocation = .error e := by
   unfold run scan
   rw [h]
   rfl
 
-theorem Checked.view_pass (c : Checked schema file limits) (p : Profile) (b : Report.Budget) :
+theorem Checked.view_pass {allocation : Option TableOrder.Allocation}
+    (c : Checked schema file limits allocation) (p : Profile) (b : Report.Budget) :
     Report.observe p b c.trace = ⟨[], 0⟩ ↔ Logical p schema c.tables :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.view_pass c p b
 
 theorem pass_iff (schema : Report.Schema) (file : Bytes) (limits : BTree.Wire.Tree.Limits)
-    (p : Profile) (b : Report.Budget) :
-    run schema file p b limits = .ok ⟨[], 0⟩ ↔
-      ∃ c, scan schema file limits = .ok c ∧ Logical p schema c.tables :=
-  Proofs.Formats.Sqlite.Integrity.WholeImage.pass_iff schema file limits p b
+    (p : Profile) (b : Report.Budget) (allocation : Option TableOrder.Allocation := none) :
+    run schema file p b limits allocation = .ok ⟨[], 0⟩ ↔
+      ∃ c, scan schema file limits allocation = .ok c ∧ Logical p schema c.tables :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.pass_iff schema file limits p b allocation
 
 /-- Recovery preserves every refusal, including resource exhaustion. -/
 theorem recover (schema : Report.Schema) (file : Bytes) (limits : BTree.Wire.Tree.Limits)
-    (p : Profile) (b : Report.Budget) :
-    run schema file p b limits =
-      (run schema file .full .unlimited limits).map (fun v => Report.observe p b v.issues) := by
+    (p : Profile) (b : Report.Budget) (allocation : Option TableOrder.Allocation := none) :
+    run schema file p b limits allocation =
+      (run schema file .full .unlimited limits allocation).map (fun v => Report.observe p b v.issues) := by
   unfold run
-  cases scan schema file limits <;> rfl
+  cases scan schema file limits allocation <;> rfl
 
 theorem recap (schema : Report.Schema) (file : Bytes) (limits : BTree.Wire.Tree.Limits)
-    (p : Profile) {m n : Nat} (h : Report.effective m ≤ Report.effective n) :
-    (run schema file p (.limited n) limits).map (Report.View.cap (Report.effective m)) =
-      run schema file p (.limited m) limits := by
+    (p : Profile) {m n : Nat} (h : Report.effective m ≤ Report.effective n)
+    (allocation : Option TableOrder.Allocation := none) :
+    (run schema file p (.limited n) limits allocation).map (Report.View.cap (Report.effective m)) =
+      run schema file p (.limited m) limits allocation := by
   unfold run
-  cases scan schema file limits <;> simp [Except.map, Report.recap p _ h]
+  cases scan schema file limits allocation <;> simp [Except.map, Report.recap p _ h]
 
-theorem full_implies_quick (b q : Report.Budget)
-    (h : run schema file .full b limits = .ok ⟨[], 0⟩) :
-    run schema file .quick q limits = .ok ⟨[], 0⟩ := by
-  obtain ⟨c, hc, full⟩ := (pass_iff schema file limits .full b).mp h
-  exact (pass_iff schema file limits .quick q).mpr ⟨c, hc, full.1⟩
+theorem full_implies_quick {allocation : Option TableOrder.Allocation} (b q : Report.Budget)
+    (h : run schema file .full b limits allocation = .ok ⟨[], 0⟩) :
+    run schema file .quick q limits allocation = .ok ⟨[], 0⟩ := by
+  obtain ⟨c, hc, full⟩ := (pass_iff schema file limits .full b allocation).mp h
+  exact (pass_iff schema file limits .quick q allocation).mpr ⟨c, hc, full.1⟩
 
 namespace TableOrder
 
@@ -130,6 +134,47 @@ theorem order_mapM {ts : List Pair} (h : order items = .ok ts)
     ∃ ws, (pairs items).mapM f = .ok ws ∧ vs.Perm ws :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.order_mapM h f hv
 
+/-- The capped request never rebuilds a 64-bucket list, even when the
+growth condition is true. -/
+theorem resize_capped (alloc : Allocation) (s : Traversal) (h : s.size = 64) :
+    resize alloc s = s :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.resize_capped alloc s h
+
+theorem resize_denied (alloc : Allocation) (s : Traversal)
+    (h : s.slots.length + 1 ∈ alloc.denied) : resize alloc s = s := by
+  simp [resize, h]
+
+/-- This includes the single implicit slot as well as every complete pair. -/
+theorem traverse_perm (alloc : Allocation) (ts : List Pair) :
+    (traverse alloc ts).slots.Perm (none :: ts.map some) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.traverse_perm alloc ts
+
+theorem traverse_first (alloc : Allocation) (ts : List Pair)
+    (lo : 4 ≤ ts.length) (hi : ts.length ≤ 29) (ok : 5 ∉ alloc.denied) :
+    traverse alloc ts = ⟨15, firstResize ts⟩ :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.traverse_first alloc ts lo hi ok
+
+theorem orderFor_small (allocation : Option Allocation)
+    (h : (tablesOf (items.map Prod.fst)).length ≤ 3) :
+    orderFor allocation items = .ok (pairs items.reverse) := by
+  cases allocation <;> simp [orderFor, order, h]
+
+theorem orderFor_agree (alloc : Allocation)
+    (hi : (tablesOf (items.map Prod.fst)).length ≤ 29)
+    (ok : 5 ∉ alloc.denied) :
+    orderFor (some alloc) items = order items :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.orderFor_agree alloc items hi ok
+
+theorem orderFor_perm {allocation : Option Allocation} {ts : List Pair}
+    (h : orderFor allocation items = .ok ts) : ts.Perm (pairs items) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.orderFor_perm h
+
+theorem orderFor_binding {allocation : Option Allocation} {ts : List Pair}
+    (h : orderFor allocation items = .ok ts) (t : TableDef) (a : BTree.Wire.Tree.Assembly) :
+    (t, a) ∈ ts ↔ ∃ obj, (obj, a) ∈ items ∧ obj.table? = some t := by
+  rw [(orderFor_perm h).mem_iff]
+  simp [pairs, List.mem_filterMap, Prod.exists, Option.map_eq_some_iff]
+
 end TableOrder
 
 /-- Permuting complete table data preserves both predicates. Diagnostic
@@ -143,5 +188,56 @@ theorem issues_phases {ts : List Report.TableData} {trace : List Report.Issue}
     ∃ groups, ts.mapM (Report.rowIssues schema) = .ok groups ∧
       trace = ts.flatMap Report.countIssues ++ groups.flatten :=
   Proofs.Formats.Sqlite.Integrity.WholeImage.issues_phases h
+
+/-- Exact agreement including projection failures, on the same interpreted catalog. -/
+theorem materialize_agree (alloc : TableOrder.Allocation) {s : Snapshot file limits}
+    {items : List (Object × BTree.Wire.Tree.Assembly)}
+    (hc : catalogItems schema s.forest.objects = .ok items)
+    (hi : (tablesOf (items.map Prod.fst)).length ≤ 29)
+    (ok : 5 ∉ alloc.denied) :
+    materialize schema s (some alloc) = materialize schema s :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.materialize_agree alloc hc hi ok
+
+theorem materialize_perm {s : Snapshot file limits} {a b : Option TableOrder.Allocation}
+    {xs ys : List Report.TableData}
+    (hx : materialize schema s a = .ok xs) (hy : materialize schema s b = .ok ys) :
+    xs.Perm ys :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.materialize_perm hx hy
+
+theorem inspect_snapshot {a : Option TableOrder.Allocation} {s : Snapshot file limits}
+    {c : Checked schema file limits a} (h : inspect schema s a = .ok c) : c.snapshot = s :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.inspect_snapshot h
+
+/-- Matching the first allocation preserves the exact trace through 29. -/
+theorem Checked.trace_agree {alloc : TableOrder.Allocation}
+    (c : Checked schema file limits (some alloc)) (d : Checked schema file limits)
+    (h : c.snapshot = d.snapshot) {items : List (Object × BTree.Wire.Tree.Assembly)}
+    (hc : catalogItems schema c.snapshot.forest.objects = .ok items)
+    (hi : (tablesOf (items.map Prod.fst)).length ≤ 29) (ok : 5 ∉ alloc.denied) :
+    c.trace = d.trace :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.trace_agree alloc c d h hc hi ok
+
+/-- The complete issue multiset per profile is invariant. This does not
+assert equality of order, or of the issues visible at a finite limit. -/
+theorem Checked.project_perm {a b : Option TableOrder.Allocation}
+    (c : Checked schema file limits a) (d : Checked schema file limits b)
+    (h : c.snapshot = d.snapshot) (p : Profile) :
+    (Report.project p c.trace).Perm (Report.project p d.trace) :=
+  Proofs.Formats.Sqlite.Integrity.WholeImage.project_perm c d h p
+
+theorem Checked.same_total {a b : Option TableOrder.Allocation}
+    (c : Checked schema file limits a) (d : Checked schema file limits b)
+    (h : c.snapshot = d.snapshot) (p : Profile) (m n : Report.Budget) :
+    (Report.observe p m c.trace).total = (Report.observe p n d.trace).total := by
+  cases m <;> cases n <;> exact (c.project_perm d h p).length_eq
+
+/-- Two completed inspections of one snapshot give the same pass decision
+within a profile, even with different allocation histories and budgets. -/
+theorem Checked.same_pass {a b : Option TableOrder.Allocation}
+    (c : Checked schema file limits a) (d : Checked schema file limits b)
+    (h : c.snapshot = d.snapshot) (p : Profile) (m n : Report.Budget) :
+    Report.observe p m c.trace = ⟨[], 0⟩ ↔ Report.observe p n d.trace = ⟨[], 0⟩ := by
+  rw [c.view_pass, d.view_pass]
+  exact logical_perm (materialize_perm (h ▸ c.projected) d.projected) p
 
 end Silmaril.Formats.Sqlite.Integrity.WholeImage
