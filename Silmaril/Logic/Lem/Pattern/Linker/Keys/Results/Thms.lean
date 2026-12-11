@@ -135,6 +135,23 @@ theorem Selects.instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : 
     (known : ns.HasSelector r ⟨⟨c.arity, body⟩, f⟩)
     (decl : f.val = .arr (.named c sizes Ty.param) item) :
     Selects ns r (.named c sizes τ) b ↔ (∀ i, TupleShape.Valid (τ i)) ∧ b = item.subst τ :=
-  Proofs.instantiated_iff known decl
+  Proofs.instance_at (known.at _) decl
+
+/-- At a fixed parent, ordinary and indexed lookup determine one scheme. -/
+theorem selectorAt_unique {n p f g} {a : Ty n}
+    (hf : ns.HasSelectorAt p a f) (hg : ns.HasSelectorAt p a g) : f = g :=
+  Proofs.selectorAt_unique hf hg
+
+/-- Every size assignment and valid grouped parameter substitution
+determines exactly the declared field. Phantom sizes need no inference. -/
+theorem Selects.indexed_iff {n} {r : Surface.Path} {k : Key} {m : Namespace} {x : Shape.IndexedMember}
+    (label : ns.fieldAt (components r) = some k) (scope : ns.ContainsModule (components r).dropLast m)
+    (fresh : m.symbols.fieldKeys.lookup k = none) (found : m.symbols.indexedFields.lookup k = some x)
+    {item : Numeric.Ty x.parent.arity x.parent.numArity}
+    (decl : x.key.val = .arr (.named x.parent NumExpr.var Numeric.Ty.param) item)
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n) (b : Ty n) :
+    Selects ns r (.named x.parent ν τ) b ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ b = (item.erase ν).subst τ :=
+  Proofs.indexed_iff label scope fresh found decl ν τ b
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys
