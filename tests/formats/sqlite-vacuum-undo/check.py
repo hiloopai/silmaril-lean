@@ -8,11 +8,62 @@ AMALG = Path("corpus/sqlite/upstream/sqlite-amalgamation-3540100")
 DRIVER = Path(__file__).with_name("Encode.lean")
 LAKE = os.environ.get("LAKE", "lake")
 SOURCE = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76"
+SEED = 0xfffffff0
+
+
+def checksum(payload):
+    return (SEED + sum(payload[i] for i in range(len(payload) - 200, 0, -200))) % 2**32
+
+
+def check_layout(journal, original, size, sector):
+    """Inspect the active segment independently of Lean and SQLite playback."""
+    def word(offset):
+        return int.from_bytes(journal[offset:offset + 4], "big")
+
+    count, remainder = divmod(len(original), size)
+    assert remainder == 0 and 0 < count < 0xffffffff
+    assert len(journal) == sector + (size + 8) * count + 8
+    assert journal[:8] == bytes.fromhex("d9 d5 05 f9 20 a1 63 d7")
+    assert [word(i) for i in range(8, 28, 4)] == [count, SEED, count, sector, size]
+    assert journal[28:sector] == bytes(sector - 28)
+    for k in range(count):
+        start = sector + k * (size + 8)
+        end = start + 4 + size
+        payload = journal[start + 4:end]
+        assert word(start) == k + 1
+        assert payload == original[k * size:(k + 1) * size]
+        assert word(end) == checksum(payload)
+    assert journal[-8:] == bytes(8)
+
+
+def checksum_controls(shell, tmp, journal, original, size, sector):
+    # Only the low byte of user_version differs on disk. The original has
+    # version 73, the disk image 75, and the unsampled mutation 72.
+    disk = bytearray(original)
+    assert disk[63] == 73
+    disk[63] = 75
+    start = sector + 4
+    for offset, accepted in [(63, True), (size - 200, False)]:
+        altered = bytearray(journal)
+        altered[start + offset] ^= 1
+        assert (checksum(altered[start:start + size]) == checksum(original[:size])) == accepted
+        live, hot = tmp / "probe", tmp / "probe-journal"
+        live.write_bytes(disk)
+        hot.write_bytes(altered)
+        trace = sql(shell, live, "pragma integrity_check;", trace=True)
+        assert "xLock(probe,EXCLUSIVE)" in trace
+        assert ("xWrite(probe," in trace) == accepted
+        assert "ok" in trace.splitlines() and not hot.exists()
+        expected = bytearray(disk)
+        if accepted:
+            expected[63] = 72
+        assert live.read_bytes() == expected
+        assert sql(shell, live, "pragma user_version;").strip() == str(expected[63])
 
 
 def sql(shell, db, stmt, trace=False):
     flags = ["-vfstrace"] if trace else []
-    return subprocess.check_output([shell, *flags, "-batch", "-bail", db, stmt],
+    return subprocess.check_output([shell, *flags, "-batch", "-bail", "-init", "/dev/null", db, stmt],
                                    stderr=subprocess.STDOUT, text=True)
 
 
@@ -33,7 +84,8 @@ def exercise(shell, tmp, size, sector, target_size):
                     DRIVER, src, str(sector), encoded], check=True)
     assert src.read_bytes() == original
     journal = encoded.read_bytes()
-    assert len(journal) == sector + (size + 8) * (len(original) // size) + 8
+    check_layout(journal, original, size, sector)
+    checksum_controls(shell, tmp, journal, original, size, sector)
     sql(shell, src, f"pragma page_size={target_size};vacuum;")
     compact = src.read_bytes()
     # Simulate states after an undo file is durable. Nothing here implements
