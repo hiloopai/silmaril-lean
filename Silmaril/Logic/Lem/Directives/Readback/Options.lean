@@ -29,7 +29,9 @@ abbrev Entry (key : String) (o : Options.Op) :=
   {c : Import (q := names) d (Options.reader d L) (Options.ref o) //
     c.printer.key = ["Maybe", key] ∧ ∀ i, c.printer.ref.args i = .bool}
 
-def entry? (key : String) (o : Options.Op) : Option (Entry d L key o) := do
+def entryAt? (q : Names) (s : Site d.development) (key : String) (o : Options.Op) :
+    Option {c : Import (q := q) d (Options.reader d L) (Options.ref o) //
+      c.printer.site = s ∧ c.printer.key = ["Maybe", key] ∧ ∀ i, c.printer.ref.args i = .bool} := do
   let rk := ["Maybe", key]
   let w := d.development.world
   let T := Options.reader d L
@@ -38,12 +40,15 @@ def entry? (key : String) (o : Options.Op) : Option (Entry d L key o) := do
   | none => none
   | some ⟨sig, sym⟩ =>
     let y : Ref w.frag 0 := ⟨sig, sym, fun _ => .bool⟩
-    (Readback.selected d.development).findSome? fun s => do
-      let u ← s.term? names T.names T.compare rk y h x.type (T.right x)
-      let a ← certify? d T x u.val
-      have eqKey := (congrArg TermUse.key a.property).trans u.property.2.1
-      have eqRef : a.val.printer.ref = y := (congrArg TermUse.ref a.property).trans u.property.2.2
-      return ⟨a.val, eqKey, by rw [eqRef]; exact fun _ => rfl⟩
+    let u ← s.term? q T.names T.compare rk y h x.type (T.right x)
+    let a ← certify? d T x u.val
+    have eqKey := (congrArg TermUse.key a.property).trans u.property.2.1
+    have eqRef : a.val.printer.ref = y := (congrArg TermUse.ref a.property).trans u.property.2.2
+    return ⟨a.val, (congrArg TermUse.site a.property).trans u.property.1, eqKey, by rw [eqRef]; exact fun _ => rfl⟩
+
+def entry? (key : String) (o : Options.Op) : Option (Entry d L key o) :=
+  (Readback.selected d.development).findSome? fun s =>
+    (entryAt? d L names s key o).map fun c => ⟨c.val, c.property.2⟩
 
 def witness : Elaboration.ClosedBool Options.fragment :=
   lem_app% (Options.call .equiv) [

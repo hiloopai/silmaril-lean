@@ -309,6 +309,34 @@ generated witness types and functions have a separate typed Lean interface.
 Their value names are reserved in the resulting scope to prevent accidental
 resolution to an earlier import.
 
+### Linear recursion
+
+In the [PPC multi-step relations](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefSystem.lem#L42-L96),
+each `trans` clause tests an earlier predicate. Each `compose` clause
+also needs one recursive fact. The two message arguments in
+`ssmachine_multitrans` accumulate separately via the selected `union`.
+There is no zero-transition clause.
+
+Import [`Source.Linear.Thms`](../../../Silmaril/Logic/Lem/Indreln/Source/Linear/Thms.lean).
+`RuleLinks.callCount` proves that counting current member heads in
+the source conjuncts gives the exact number of recursive children of
+any linked clause. Use a successful link to establish positivity first.
+The count alone does not detect hidden occurrences.
+`Linear rs rules` means every count is at most one.
+
+`Linked.linear_iff` and `Adapter.Interprets.linear_iff` characterize
+membership by a finite path of **typed facts**. The first fact must
+be produced by an enabled clause with no child. Each extension takes
+the entire preceding fact as its sole child and produces the head of
+that clause with the same local assignment. Zero extensions still
+require the first fact. The proof uses simultaneous leastness in one
+direction and closure under each clause in the other. It works across
+mutually recursive members and needs no search or decidable equality.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Linear.Tests
+```
+
 ### Predicates with set arguments and record guards
 
 The [first PPC Storage clause](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/machineDefStorageSubsystem.lem#L517-L526)
@@ -328,16 +356,24 @@ particular operand. It cannot bypass an earlier witnessed dependency.
 For a group without search, [`prepareTerm`](../../../Silmaril/Logic/Lem/Indreln/Source/Rule/Check.lean)
 can delegate an unresolved expression containing a display, a field
 selection, a numeral, a string, a lambda, a single-name quantifier,
-`=` or an operation reserved by the surrounding policy. It checks the **original tree** first.
+a record, a conditional, a let, a match, a set comprehension, `=` or
+an operation reserved by the surrounding policy. It checks the
+**original tree** first.
 `Ordinary.excludes` rules out every current member at a value reference,
-including operators, dotted receivers and elements of nested displays.
+including operators, dotted receivers, unused let initializers, record
+bases and fields, match arms, and comprehension domains, predicates
+and elements.
 A field label belongs to the record namespace. A saturated call can
 still occupy a whole conjunct. The same restrictions apply inside its
 arguments.
 
-`Elaboration.matrixHint` supplies only type constraints. When it cannot
-describe a projection, other uses or an annotation must determine the
-binder types. The file checker must then lower the entire original
+`Elaboration.matrixHint` supplies only type constraints. On a ground group
+without search, `inferRuleLocals` can supplement these constraints from
+the premise using `Sugar.Adapter.binderTypes`. For instance, in
+`s.thread_states tid` the visible selector can constrain `tid` even if
+it is absent from the conclusion. The collector visits nested scopes
+and uses `Namespace.fieldBinding` for selector schemes. All original
+obligations remain in force and each binder must have a determined type. The file checker must then lower the entire original
 expression at the required type. `RuleLinks.scoped` gives the common
 ordered context, scope and annotations. `ExpressionLinks.lowers` retains
 the derivation for the actual typed term. Under Standard,
@@ -367,7 +403,7 @@ selections. Executable tests distinguish a changed field and an empty
 display and reject hidden calls, mistyped elements and ambiguous locals.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Rule.Tests
+lake build --wfail +Silmaril.Logic.Lem.Indreln.Source.Rule.Tests +Silmaril.Logic.Lem.Indreln.Source.Rule.CompoundTests
 ```
 
 The [whole-file replay](../../../tests/lem/ppc_storage.py)

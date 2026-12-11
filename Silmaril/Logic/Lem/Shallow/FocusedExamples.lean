@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Shallow.Focused
 public import Silmaril.Logic.Lem.Shallow.Manual
+public import Silmaril.Logic.Lem.Shallow.Replay
 import all Silmaril.Logic.Lem.Shallow.Replay
 import all Silmaril.Logic.Lem.Shallow.Checkpoint
 import all Silmaril.Logic.Lem.Standard.Carriers
@@ -83,7 +84,8 @@ theorem identity (δ : TyEnv 1) : v.apply δ = id := by
   exact v.apply_saved a term eq δ
 
 def expected := lem_ast% "tiny.lem" "(* Unicode λ *) let x = true"
-lem_file sample "tiny.lem" => "(* Unicode λ *) let x = true" using expected
+lem_scan tokens "tiny.lem" => "(* Unicode λ *) let x = true"
+lem_file sample "tiny.lem" => "(* Unicode λ *) let x = true" using expected scanned_by tokens
 
 example : Surface.parseFileNamed "tiny.lem" "(* Unicode λ *) let x = true" ≠
     .ok (lem_ast% "tiny.lem" "let x = true") := by
@@ -193,3 +195,60 @@ example : Standard.prepare .hol common.val (profile := profile) ≠ .ok plan := 
   exact (by lem_show some 0 ≠ some 1; decide : _ ≠ _) wrong
 end
 end Silmaril.Logic.Lem.Shallow.FocusedExamples.Shared
+
+namespace Silmaril.Logic.Lem.Shallow.FocusedExamples.Layout
+open Elaboration Checkpoint
+set_option maxRecDepth 8192
+noncomputable section
+
+lem_file lib "lib.lem" => "let keep x = x"
+lem_file main "main.lem" => "open import Lib
+val f : bool -> bool
+let f x = keep x
+module Inner = struct let pass = f true end
+assert test : Inner.pass"
+def inputs := lib.append main
+lem_plan plan for .isabelle from inputs.val with (Standard.mathematical .isabelle)
+attribute [local irreducible] plan Standard.Prepared.rules
+def first : Cache plan lib.val := (start 0 plan lib.val).finish (by lem_rfl)
+def w := World.start plan.rules plan.types
+def registry := (Declarations.registry plan.hooks.plan plan.rules.target w [] lib.val).getD []
+theorem order : Scheduling.Schedule [] lib.val lib.val :=
+  .of_ordered (.cons (name := "Lib") (by lem_rfl) (by simp)
+    (by rw [show dependencies lib.ast = [] by lem_rfl]; simp) .nil)
+theorem registry_ok : registry = first.val.exports :=
+  congrArg (fun r => r.getD []) (first.registry_eq order)
+
+def s := fileScope registry w main.ast "Main"
+def fuel := 4 * main.ast.source.utf8ByteSize + 1
+-- The cut falls between a signature and its body. Keep the pending signature.
+def pending := Declarations.take plan.hooks.plan plan.rules.target 2 fuel s main.ast.decls
+lem_scope names from pending leaving (fuel - 2) and (main.ast.decls.drop 2)
+example : Declarations.boundary? pending ≠ some (fuel, names.scope, main.ast.decls.drop 2) := by
+  intro h; have bad := congrArg (fun r => r.map Prod.fst) h
+  exact absurd bad (by decide +kernel)
+
+def checked := Declarations.rescope (first.fileScope_eq registry_ok main.ast "Main") names
+def rest := success (traceLayout plan.hooks.plan plan.rules.target (origin main.ast)
+  (fuel - 2) names.scope (main.ast.decls.drop 2)) (by lem_rfl)
+def full := Declarations.prepend checked rest
+-- Send the whole checked layout to one request, then compile each job.
+def c := continueFrom 1 (lib.cached plan first) main.val (layoutSize := main.ast.decls.length)
+lem_checkpoint tail from c using (Declarations.lifted full)
+lem_cache result from tail
+def batch := first.append result
+def linked := inputs.cached plan batch
+example : Standard.linkSources .isabelle _ (profile := Standard.mathematical .isabelle) = .ok linked :=
+  inputs.cached_ok plan batch plan.checked
+example : (lem_claim% linked.development ["Main", "test"]).Holds := by lem_rfl
+
+-- The module opened before the cut prevents a second definition after it.
+def duplicate := lem_files% ["test.lem" => "module M = struct let a = true end
+module M = struct let b = false end"]
+def invalid := start 0 plan duplicate.val (layoutSize := 1)
+lem_checkpoint nested from invalid
+example : (linkFilesWith plan.rules plan.types plan.hooks duplicate.val).isOk = false := by
+  rw [nested.same]; lem_rfl
+
+end
+end Silmaril.Logic.Lem.Shallow.FocusedExamples.Layout

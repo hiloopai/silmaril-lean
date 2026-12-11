@@ -630,8 +630,9 @@ lists are independent of Standard's list of unresolved printer jobs.
    must reconstruct the actual decoded output as well as the source.
 
 The fields and token dictionary require provenance from the selected
-native environment. A match alone proves neither the provenance nor
-the operation law. Unknown tokens, foreign annotations, special formats,
+native environment. The [batch checker](#qualified-native-declarations)
+below checks a dictionary against separate signature and expression
+readbacks. The operation law remains a semantic obligation. Unknown tokens, foreign annotations, special formats,
 indexed heads and general type expressions have no automatic discharge.
 The full syntax stays in `sites`. A successful check at one instance
 does not retire the other instances or the sites of another target.
@@ -673,7 +674,8 @@ python3 -B tests/lem/directive_readback.py --hol4 "$HOLDIR"
 The optional [two-kernel replay][native-replay] uses the prerequisites
 and exporters of the [structural comparison](lem-verified-targets.md).
 It fetches the Lem pin, links all four original files, checks the
-three sites and compares the complete proposition. Both targets reject
+three sites and compares the complete proposition before checking the
+entire Maybe block below. Both targets reject
 changing only the discarded default. The full-file driver runs the
 proof-producing checker. The [kernel regressions][native-tests] also
 reject a permutation of equal-typed arguments, an empty name table,
@@ -694,6 +696,115 @@ an ambiguous kernel identity and surplus type fields.
 [maybe-cases]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem#L83-L96
 [frac-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1487-L1491
 [native-replay]: ../../../tests/lem/directive_readback.py
+
+### Qualified native declarations
+
+[Readback.Provenance][queries] checks a table against two different
+inputs from a generated theory. The first records how a quoted token
+resolves in that theory, including the kernel name, the ground type
+and the polymorphic declaration. The second contains the complete
+elaborated propositions. Every query must occur in a proposition,
+and every ground table entry must have a query. Repeated occurrences
+are welcome. Duplicate routes, unresolved imports and changing just
+the theory part of a name fail the check.
+
+| Pinned [Maybe][maybe-source] | Selected type and term sites | Distinct constant instances | Occurrences in 23 closed assertions |
+| --- | --- | ---: | ---: |
+| HOL4 | 19, 24, 29, 91, 108, 121, 162, 185 | 11 | 94 |
+| Isabelle/HOL | 20, 26, 31, 90, 164, 183 | 9 | 100 |
+
+The [HOL4 observer][sig-hol] runs before exporting
+`lem_maybeAuxiliary`. The [Isabelle observer][sig-isa] reads tokens
+in the context of `Lem_maybeAuxiliary`. Both export the type operator
+and its arity and query each constant's declaration independently of
+its Boolean instance. They number scheme parameters by first occurrence.
+`Profile.instantiated` proves that reordering the parameters and
+inversely reordering their arguments preserves the instantiated type.
+This matters for the two eliminators. The probes also include identity,
+negation and the two distinct instances of equality.
+
+**What Lean checks.** A [`Batch`][query-laws] compares the declaration
+rows, enforces a common generated theory and covers the ordered closed
+claims of the source owner. `origin_iff` characterizes the entire
+import table by witnessed uses. `unique_query` and `repeated` identify
+the full queried and decoded references, respectively. `replacement`
+recovers the original scoped directive and the origin of each quoted
+constant through applications and binders. `carrier` connects the
+source type directive and its ordered arguments to the qualified
+type row and a ground occurrence. This check requires the carrier
+to occur as an entire import type, as it does for Nothing.
+
+[Maybe.links?][site-links] checks the type and every selected operation
+in order. It compares the original source bodies with the table
+implementations. A second proved beta reduction handles the partial
+application in `Maybe.map`. [Certificate.classify][batch-laws]
+separates site uses from the four supporting imports. `aligned` and
+`equations` characterize agreement with a candidate model by
+constructor and primitive agreement plus the checked operation
+equations. `schema` relates each reported specialization to the
+polymorphic option model. `value` transports entire closed propositions.
+The option coordinates come from the linked datatype layout.
+
+* On [HOL4][batch-hol], `jointSites` uses the existing joint model.
+  [`Profile.declared`][visible] additionally checks the qualified type
+  operator and the full schemes in a supplied signature. It excludes
+  only the explicitly listed logical instances in the Maybe application.
+  [`Certificate.exact`][sig-model] identifies the lowerer's actual
+  instance, including its substitution, under any binder. `exactSites`
+  constructs a separated signature and a standard model for this block
+  passing both checks. A [regression][sig-tests] demonstrates that a
+  Boolean-only identity at the same qualified name passes ground
+  lookup and fails the scheme check.
+* On [Isabelle/HOL][batch-isa], `exactSlot` identifies the unique
+  specialization in the joint table. `jointSites` uses one carrier
+  equivalence and the aligned operations of that table in the
+  existing Isabelle/HOL model.
+
+**What remains external.** The native kernels and ML observers supply
+the literal declaration and proposition fields. Lean proves facts
+about those fields and the exact linked source. The models constructed
+in Lean witness agreement in a chosen environment. They do not identify
+the entire installed prover theory or certify the exporter or the Lem
+compiler. In particular, the Isabelle slots are ground specializations.
+The underlying four-file replay also proves four polymorphic claims.
+The new site certificate covers the Boolean instances in the closed
+Maybe block. No law for an unobserved specialization follows from it.
+
+The default replay runs the proof-producing checker. For an independent
+kernel derivation on the original strings, retain the local modules
+from the [existing paired replay][emitted-pair] and run both commands
+in the same checkout. Choose new output directories. The second
+command checks the freshly generated target, all 54 claim rows and
+the four source strings against the paired modules. It kernel-checks
+[the original sites][literal-sites], [the signature and occurrences][literal-rows],
+[the combined certificate][literal-batch] and both model results,
+and audits their axioms. The full source proofs can take tens of
+minutes and require substantial memory.
+
+```sh
+R=Silmaril.Logic.Lem.Directives.Readback
+make check CHECK_TARGETS="+$R.Tests +$R.Provenance.Tests"
+lake env leanchecker --fresh "$R.Provenance.Tests"
+python3 -B tests/lem/emitted.py --kernel-maybe --hol4 "$HOLDIR" --isabelle --out /tmp/paired
+python3 -B tests/lem/directive_readback.py --hol4 "$HOLDIR" --paired /tmp/paired --out /tmp/sites
+```
+
+[queries]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Defs.lean
+[query-laws]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Thms.lean
+[site-links]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Maybe.lean
+[batch-laws]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Batch.lean
+[visible]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Signatures.lean
+[sig-model]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Grounded.lean
+[sig-tests]: ../../../Silmaril/Logic/Lem/Directives/Readback/Provenance/Tests.lean
+[sig-hol]: ../../../tests/lem/directives/signature.sml
+[sig-isa]: ../../../tests/lem/directives/Signature.thy
+[batch-hol]: ../../../tests/lem/directives/HOL4Sites.lean
+[batch-isa]: ../../../tests/lem/directives/IsabelleSites.lean
+[literal-sites]: ../../../tests/lem/directives/SiteLinks.lean
+[literal-rows]: ../../../tests/lem/directives/QueryRows.lean
+[literal-batch]: ../../../tests/lem/directives/LinkedSites.lean
+[emitted-pair]: ../../../tests/lem/emitted_structural.py
+[maybe-source]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/maybe.lem
 
 ## Source type substitutions
 

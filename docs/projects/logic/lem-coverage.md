@@ -165,6 +165,21 @@ uses the given adapter output under reduct. Its law checks transport.
 Independent correctness of that output requires a source clause and a
 proof of agreement with it.
 
+When moving a derivation under new binders, use
+[`Tree.weaken`](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Weakening.lean).
+For ordinary syntax `UsesOnly (· ≠ x)` excludes free references to the
+new name, including the roots of qualified paths. Inner binders can
+shadow it. `weaken_emit` gives the exact Core renaming before beta
+reduction. `denote_weaken` needs no primitive equations and holds
+for any value of the new variable. An extension can give a
+[plan](../../../Silmaril/Logic/Lem/Reconstruction/Expression/Renaming.lean)
+that specifies the moved rule and the scope change at each child.
+`move_emit` uses compatibility at those occurrences. `move_lowers`
+also needs licensing. `denote_move` uses realization in the chosen
+model and the original admission conditions. Arbitrary adapter rules
+need not be stable under weakening. The [shadowing regression](../../../Silmaril/Logic/Lem/Reconstruction/Expression/ScopeTests.lean)
+contrasts inserting a bound name with capturing a free one.
+
 **Remaining language boundaries.** The [pinned expression and pattern
 constructors](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/ast.ml#L205-L317)
 have raw counterparts. Optional bars, separators and comments live
