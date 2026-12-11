@@ -141,7 +141,7 @@ end
     print("Isabelle2026 proved 369 closed assertions without oracles.")
 
 
-def lean(src, tmp, options):
+def lean(src, tmp, options, driver="Link.lean"):
     """Typecheck original sites. Mathematical operations have no evaluator."""
     lib = src / "library"
     check_bundle([lib / (n + ".lem") for n in MODULES], SOURCES)
@@ -152,14 +152,14 @@ def lean(src, tmp, options):
     run = ["lake", "env", "lean", "-DwarningAsError=true"]
     subprocess.run([*run, "-o", out, here / "Logical.lean"], cwd=repo, check=True)
     search = os.pathsep.join(filter(None, [str(tmp), os.getenv("LEAN_PATH")]))
-    subprocess.run([*run, "--run", here / "Link.lean", lib, *options], cwd=repo,
+    subprocess.run([*run, "--run", here / driver, lib, *options], cwd=repo,
                    env=dict(os.environ, LEAN_PATH=search), check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lem", type=Path, help="pinned Lem tree (hol and isa need bin/lem)")
-    parser.add_argument("target", choices=[*GENERATED, "lean"])
+    parser.add_argument("target", choices=[*GENERATED, "lean", "agreement"])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--focus", dest="mode", action="store_const", const="--focus",
                       help="check power declarations, selected printers and downstream assertions in Lean")
@@ -181,6 +181,9 @@ def main():
         if args.target == "lean":
             powers = POWERS if args.powers is None else args.powers
             lean(args.lem.resolve(), Path(tmp), powers + ([args.mode] if args.mode else []))
+            return
+        if args.target == "agreement":
+            lean(args.lem.resolve(), Path(tmp), [], driver="Agreement.lean")
             return
         dest = Path(tmp) / args.target
         labels = generate(args.lem.resolve(), args.target, dest)
