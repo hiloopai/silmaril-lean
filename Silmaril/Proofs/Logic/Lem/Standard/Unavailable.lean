@@ -21,7 +21,7 @@ private theorem atOwner {k} (ordinary : s.path ∉ owners) (key : s.key x.val = 
 private theorem direct (a : Prepared t) (ordinary : s.path ∉ owners)
     (h : a.rules.declaration w s ⟨l, .spec x ascii ty⟩ p v)
     (absent : p.unavailable = some (x.val, ascii, sig)) (no : p.awaitUndefined = false) :
-    Unavailable.Inactive.Body t x.val ascii s.remaining.tail := by
+    Unavailable.Inactive.Origin t x.val ascii s.remaining.tail := by
   change ((a.numberRules.declaration .. ∨ a.externalRules.declaration ..) ∨ _) ∨ _ at h
   rw [a.external_iff, Prepared.numberRules, numbersAt_rules] at h
   rcases h with ((arith | (rep | wait | localSpec | missing) | ((sites | basic | structural | desc) | word) | coll) | qualified) |
@@ -95,7 +95,7 @@ public theorem inactiveSpec {ss} (b : Linked t ss) {s d x ascii sig prior}
     ∃ f ∈ b.source.inputs, ∃ owner, moduleName f = some owner ∧ s.sourceFile = some f ∧
       BlockIn [owner] f.decls s.path s.block ∧
       ∃ pre rest, s.block = pre ++ d :: rest ∧ s.remaining = d :: rest ∧
-        Unavailable.Inactive.Body t x ascii rest := by
+        Unavailable.Inactive.Origin t x ascii rest := by
   obtain ⟨n, ty, form, name, typed, _, mem⟩ :=
     b.development.unavailableSpec job (x := x) (ascii := ascii) (sig := sig) rfl
   obtain ⟨hv, hf⟩ := b.development.noImplementation checked mem ext

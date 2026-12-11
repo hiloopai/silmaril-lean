@@ -54,6 +54,17 @@ private def rejects (t : Surface.Target) (message text : String) : Bool :=
   rejects t "unavailable" (inactive ++ " assert use : alt true") &&
   rejects t "no preceding" (inactive ++ " assert early : f true let f a = a")
 
+private def printer := "val f [`alt`] : bool
+  declare coq target_rep function f = `XXXX`"
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (run t [("m.lem", printer ++ " let {hol;isabelle} alt = true assert ok : f")]).toOption == some [true] &&
+  rejects t "unavailable" (printer ++ " assert bad : alt") &&
+  [printer.replace "function f" "function g", printer.replace "function f" "function M.f",
+    printer.replace "`XXXX`" "", printer.replace "`XXXX`" "` `",
+    printer ++ " declare coq target_rep function f = `other`"].all (rejects t "no active definition") &&
+  !(linkSources t [("m.lem", printer.replace "coq" (if t == .hol then "hol" else "isabelle"))]).isOk
+
 end Inactive
 
 namespace Records

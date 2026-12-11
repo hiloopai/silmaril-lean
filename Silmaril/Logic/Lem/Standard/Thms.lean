@@ -38,7 +38,7 @@ variable {t : Surface.Target} {ss : Elaboration.Sources}
 open Elaboration in
 /-- Outside the dedicated library and PPC catalogues, a plain type-only
 publication without an empty directive must come from an adjacent inactive
-body in this very source block. Separation excludes both runtime channels
+body or foreign representation in the same source block. Separation excludes both runtime channels
 throughout the link. Use the identity extension for the final world. -/
 theorem Linked.inactiveSpec (b : Linked t ss) {s d x ascii sig prior}
     (job : Job.install s d (Unavailable.specPub x ascii sig) ∈ b.development.files.jobs)
@@ -49,7 +49,7 @@ theorem Linked.inactiveSpec (b : Linked t ss) {s d x ascii sig prior}
     ∃ f ∈ b.source.inputs, ∃ owner, moduleName f = some owner ∧ s.sourceFile = some f ∧
       BlockIn [owner] f.decls s.path s.block ∧
       ∃ pre rest, s.block = pre ++ d :: rest ∧ s.remaining = d :: rest ∧
-        Unavailable.Inactive.Body t x ascii rest :=
+        Unavailable.Inactive.Origin t x ascii rest :=
   Proofs.inactiveSpec b job ordinary checked ext
 
 /-- Full-space semantics for plain predicates, under the very same rules.
