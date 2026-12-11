@@ -2,6 +2,12 @@ module
 
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Thms
 import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Thms
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Curry.Composition
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Thms
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Boolean.Tests
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Thms
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Comparison.Tests
+import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Native.Thms
 meta import Silmaril.Logic.Lem.Standard.VerifiedTargets.Emitted.Lists.Defs
 meta import Lean.Util.CollectAxioms
 
@@ -62,7 +68,13 @@ run_elab do
       ``Curry.isabelle_model, ``Curry.isabelle_claim,
       ``imports_eq_mixedTable, ``mixedSymbolEq, ``Equation.covers_subset, ``Equation.holds_iff, ``Equation.discharge,
       ``Checked.mixedStep, ``Checked.inlineStep, ``Curry.hol_wrong_instance, ``Curry.hol_forward_rejected,
-      ``Curry.isa_wrong_instance, ``Curry.isa_forward_rejected, ``Curry.hol4_equations, ``Curry.isabelle_equations] do
+      ``Curry.isa_wrong_instance, ``Curry.isa_forward_rejected, ``Curry.hol4_equations, ``Curry.isabelle_equations,
+      ``Subject.fields, ``checkExpansion, ``Expanded.fields, ``eval_expansions, ``Expanded.value, ``Expanded.ordered,
+      ``Expanded.mixedStep, ``Expanded.inlineStep, ``Curry.mixed_composition, ``Curry.inline_composition,
+      ``Expanded.hol4, ``Expanded.hol4_mixed, ``Expanded.isabelle_claim, ``Equation.ofUnique, ``Equation.slotLaw, ``Equation.namedLaw,
+      ``Equation.method, ``Equation.comparator, ``Equation.variant_holds, ``Equation.nothing, ``Equation.just, ``Equation.ordering,
+      ``Comparison.listStep, ``Comparison.hol4Step, ``Comparison.selected_iff, ``Boolean.realizes,
+      ``Boolean.result?, ``Boolean.hol4_iff, ``Boolean.isabelle_iff] do
     for ax in ← Lean.collectAxioms decl do
       unless allowed.contains ax do throwError "{decl} depends on unapproved axiom {ax}"
 

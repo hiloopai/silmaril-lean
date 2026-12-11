@@ -47,10 +47,11 @@ private theorem scopes (n : Nat) (p : Protected I heads) (s : Scope) (ds : List 
       case moduleAlias x y =>
         simp only [prepareScope, action, active]
         split
-        · cases s.visible.moduleAt (components y) with
-          | none => rfl
-          | some q => exact ih p (s.putModule x.val q.val) ds
         · rfl
+        · rename_i m _ _
+          split
+          · exact ih p (s.putModule x.val m) ds
+          · rfl
       case types defs =>
         simp only [prepareScope]
         cases defs.head? with
@@ -135,8 +136,9 @@ public theorem prepared_same {fs} {p : Standard.Prepared .hol} {q : Standard.Pre
     {a : Standard.Profile .hol} {b : Standard.Profile .isabelle}
     (hol : Standard.prepare .hol fs full (profile := a) = .ok p)
     (isa : Standard.prepare .isabelle fs full (profile := b) = .ok q)
-    (eq : p.layouts = q.layouts) :
+    (eq : p.layouts = q.layouts) (words : a.words? = b.words? := by rfl) :
     p.types = q.types ∧ HEq p.results? q.results? := by
+  cases a; cases b; cases words
   have hl := prepared_layouts hol
   have il := prepared_layouts isa
   rw [← eq] at il

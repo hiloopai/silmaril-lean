@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
 import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Constraints.Typing
+import Silmaril.Proofs.Logic.Lem.Pattern.Linker.Constraints.Mixed
 
 /-! # All-arm typing at every solution of the combined constraints -/
 
@@ -62,5 +63,16 @@ theorem Solution.specialize {t : Table w ns 0 rows} {extra : Equations 0}
     ∃ ρ : Nat → Ty ps.length, decode Fin.elim0 (s.assign Fin.elim0 ρ) a =
       (Inference.Pattern.scheme (a.subst s.subst)).body.subst args :=
   Proofs.specialize s a args
+
+/-- Any solution of the monomorphic proposal equations agrees on every
+allocated variable, including instances that do not occur in the result. -/
+theorem Shape.Closed.unique {st : Shape n} (u : st.Closed) {σ : Inference.Subst (@Inference.Head.arity n)}
+    (h : Inference.Solves σ st.equations) (i : Nat) (hi : i < st.next) : σ i = u.subst i :=
+  Proofs.unique u h i hi
+
+/-- Exact for the finite equations. Neither instance availability nor
+exhaustiveness follows from unification. -/
+theorem Shape.solveClosed_iff (st : Shape n) : st.solveClosed.isSome ↔ st.Determined :=
+  Proofs.solveClosed_iff st
 
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints

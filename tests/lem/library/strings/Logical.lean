@@ -1,8 +1,8 @@
 module
 
 import Lean.Data.Json
-import tests.lem.library.numbers.Logical
-meta import tests.lem.library.numbers.Logical
+import tests.lem.standard.Logical
+meta import tests.lem.standard.Logical
 import Silmaril.Logic.Lem.Standard.Defs
 meta import Silmaril.Logic.Lem.Standard.Defs
 
@@ -10,14 +10,14 @@ meta import Silmaril.Logic.Lem.Standard.Defs
 
 open Silmaril.Logic.Lem Elaboration
 
--- Use the kernel-checked supply from the Num replay. Never run an
+-- Use the certified mathematical profile from the Standard replay. Never run an
 -- assertion or attempt to evaluate the polymorphic predicate quantifier.
 private def link (t : Surface.Target) (fs : List Surface.File) :=
-  Standard.linkFiles t fs (some Tests.Numbers.predicates)
+  Standard.linkFiles t fs (profile := Tests.Standard.mathematical t)
 
 private theorem link_eq (t : Surface.Target) (fs : List Surface.File) :
-    link t fs = Standard.linkFiles t fs (some Standard.fullPredicates) := by
-  rw [link, Tests.Numbers.predicates_eq]
+    link t fs = Standard.linkFiles t fs (profile := Standard.mathematical t) := by
+  rw [link, Tests.Standard.mathematical_eq]
 
 -- Parse complete files first. Retain each selected node, including
 -- both byte offsets, exactly as it occurred in the original input.
@@ -28,10 +28,13 @@ private def ranges (t : Surface.Target) : List (String × List (Nat × Nat)) :=
    ("list", [(1, 41), (183, 196), (316, 328), (339, 349), (468, 478), (593, 602)]), ("assert_extra", []),
    ("list_extra", [(1, 30), (39, 46), (97, 99), (111, 125)]),
    ("string", []),
+   ("set_helpers", [(1, 18)]), ("sorting", [(1, 15)]),
+   ("set", [(1, 43), (183, 188)]), ("set_extra", [(1, 25), (83, 89)]),
+   ("map", [(1, 18), (44, 50), (119, 123), (232, 243)]),
    ("show", [(1, 25), (45, 55)]),
    ("string_extra", [(1, 35), (107, 154)] ++ if t == .hol then [(49, 58), (69, 106)] else [])] ++
   if t == .hol then
-    [("relation", [(1, 18)]), ("set", [(31, 31)]), ("set_extra", [(13, 13)]), ("show_extra", [(1, 20)])]
+    [("relation", [(1, 18)]), ("show_extra", [(1, 20)])]
   else []
 
 private def read (dir : System.FilePath) (t : Surface.Target) : IO (List Surface.File) :=
@@ -72,8 +75,9 @@ private def numeric {t r fs} (p : Standard.Prepared t) (d : DevelopmentWith r p.
       let digits := (toString i).toUTF8.data.toList
       unless signed i == digits && integer i == digits do reject default s!"signed display at {i}"
 
-private def check (t : Surface.Target) (fs : List Surface.File) : Check Unit :=
-  (link t fs).bind fun ⟨p, d⟩ => do
+private def check (t : Surface.Target) (fs client collections : List Surface.File) :
+    Check (Option Surface.Diagnostic) :=
+  (link t (fs ++ client)).bind fun ⟨p, d⟩ => do
     unless d.separated do reject default "overlapping registry"
     for (owner, count) in [("String", 28), ("String_extra", if t == .hol then 14 else 0)] do
       let some f := fs.find? (fun f => moduleName f == some owner) | reject default s!"missing {owner}"
@@ -86,17 +90,33 @@ private def check (t : Surface.Target) (fs : List Surface.File) : Check Unit :=
       unless actual == labels && actual.length == count do
         reject default s!"missing, added or changed {owner} assertions"
     if t == .hol then numeric p d
-    for key in [["String", "makeString"], ["String_extra", "nth"], ["String_extra", "stringLess"], ["Show", "stringFromMaybe"],
-                ["Show", "stringFromPair"], ["Transform", "List", "fold_right"], ["Migration_client", "legacy_project"]] do
+    for key in [["String", "makeString"], ["String_extra", "nth"], ["String_extra", "stringLess"],
+                ["Show", "stringFromMaybe"], ["Show", "stringFromPair"], ["Transform", "List", "fold_right"],
+                ["Migration_client", "legacy_project"], ["Set", "size"], ["Set_extra", "choose"],
+                ["Set_extra", "toList"], ["Map", "lookup"], ["Map", "all"], ["Map", "any"]] do
       unless (d.world.lookup key).isSome do reject default s!"missing value {key}"
+
+    -- Reuse the imports without adding specifications to the original aliases.
+    -- Report failures inside Transform separately from incorrect imports.
+    match link t (fs ++ collections) with
+    | .error e =>
+      if e.span.start.file == "transform.lem" then return some e else throw e
+    | .ok ⟨_, linked⟩ =>
+      unless linked.separated do reject default "overlapping collection registry"
+      for name in ["legacy_at", "legacy_all", "legacy_exist", "legacy_choose", "legacy_elements", "legacy_size"] do
+        unless (linked.world.lookup ["Collections_client", name]).isSome do
+          reject default s!"missing collection client {name}"
+      return none
 
 public def main (args : List String) : IO Unit := do
   let [dir, path] := args | throw (IO.userError "expected Lem library and migration input JSON")
   let json ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile path))
-  let ss : Sources ← IO.ofExcept (Lean.fromJson? json)
+  let (ss, larger) : Sources × Sources ← IO.ofExcept (Lean.fromJson? json)
   let client ← IO.ofExcept ((parseSources ss).mapError toString)
+  let collections ← IO.ofExcept ((parseSources larger).mapError toString)
   let probe ← IO.ofExcept ((Surface.parseFileNamed "display.lem" display).mapError toString)
   for t in [Surface.Target.hol, .isabelle] do
     let fs ← read dir t
-    IO.ofExcept ((check t (fs ++ client ++ if t == .hol then [probe] else [])).mapError toString)
+    let diag ← IO.ofExcept ((check t fs (client ++ if t == .hol then [probe] else []) collections).mapError toString)
     IO.println s!"{repr t} elaborated 28 String and {if t == .hol then 14 else 0} String_extra assertions"
+    IO.println s!"{repr t} collection aliases {diag.map toString |>.getD "linked"}"

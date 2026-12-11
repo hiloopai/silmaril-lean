@@ -3,6 +3,8 @@ fun typ a =
   case dest_thy_type a of
     {Thy="min", Tyop="bool", Args=[]} => ["bool"]
   | {Thy="num", Tyop="num", Args=[]} => ["nat"]
+  | {Thy="option", Tyop="option", Args=[x]} => "option" :: typ x
+  | {Thy="ternaryComparisons", Tyop="ordering", Args=[]} => ["ordering"]
   | {Thy="list", Tyop="list", Args=[x]} => "list" :: typ x
   | {Thy="pair", Tyop="prod", Args=[x,y]} => "prod" :: typ x @ typ y
   | {Thy="min", Tyop="fun", Args=[x,y]} => "arr" :: typ x @ typ y
