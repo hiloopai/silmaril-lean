@@ -141,17 +141,25 @@ def mixedType (l : Locals n) (params : List Surface.Pattern) (body : Surface.Exp
   known (a.subst sol.subst)
 
 def proposeWithSignatures (R : @Resolver w.types obs _ w.runtime 0) (ns : Namespace)
-    (e : Surface.Expr) : Option Scheme :=
-  propose R ns e <|> do
+    (e : Surface.Expr) : Option Scheme := do
+  let matched := Annotation.matchBody (Annotation.formals e.val).2
+  let scheme ← propose R ns e <|> do
     let (ps, body) := match e.val with
       | .lambda ps body => (ps, body)
       | _ => ([], e)
-    guard (patternedBody R ns body || ps.any (needsPattern ns))
+    -- Do not infer free parameters across an intervening local binder.
+    if !matched && !(ps.any (needsPattern ns)) then
+      return ⟨0, ← mixedType R ns [] ps body⟩
     let (a, st) ← mixedProblem R ns [] ps body
     -- Mixed arms contribute equations only. There are no resolved
     -- subtrees to install. Generalize with the same visibility check
     -- as ordinary arms and check the source again at this scheme.
     let table : Table w ns 0 [] := ⟨[], rfl, st.next⟩
     table.generalize st.equations a
+  -- An annotated proposal cannot carry grouping keys. Decline it
+  -- here so the original source-level arity diagnostic survives.
+  if matched && !(Annotation.Source.node e.val).isEmpty then
+    guard (TupleShape.clear scheme.body)
+  return scheme
 
 end Silmaril.Logic.Lem.Pattern.Linker.Constraints
