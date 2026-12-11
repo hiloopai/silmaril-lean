@@ -277,6 +277,35 @@ which did not synthesize alone. The children must still check through
 the original hooks. No dictionary, nominal type or numeric instance
 is inferred by default.
 
+### Ordered type arguments
+
+In `either 'a 'b`, Left carries the first parameter and Right the
+second. After specialization, the type read from the source and the
+type computed for a constructor must agree even when the arguments
+are different function spaces. Lean compares the entire function from
+finite slot indices to types, including beneath a lambda binder.
+
+[Core.nominalArgs](../../../Silmaril/Logic/Lem/Core/Arguments.lean)
+builds that function one slot at a time.
+`Core.Ty.subst` uses the same representation for two or more slots.
+The empty and singleton cases keep their previous reductions.
+`Core.nominalArgs_eq` and `Core.Ty.subst_named` prove agreement with
+ordinary pointwise indexing at arbitrary arity. Length arguments and
+their erasure are unchanged.
+
+The application tests above link the original sum eliminator with a
+function on the left and a Boolean on the right. Lean checks the
+qualified assertion names in the kernel. The evaluator checks that
+the left branch returns true and the right branch returns false.
+The [inference tests](../../../Silmaril/Logic/Lem/Inference/Tests.lean)
+check a recovered permutation and a three-slot type. The
+[Map tests](../../../Silmaril/Logic/Lem/Datatype/Adapter/LibraryTests.lean)
+specialize the key and value to different types and reject a missing
+argument. `Library.Collections.mapTy_eq` proves that the first slot
+remains the key.
+
+### Partition
+
 The [partition proof](../../../Silmaril/Logic/Lem/Recursion/Spine/Partition/Thms.lean)
 checks the recursive declaration and both selected printer sites in a
 Standard link of the original block. `Recursion.Spine.Partition.linked_sum`
