@@ -19,9 +19,11 @@ from cross_target import kernel_bool
 EXPECTED = {
     "assert_extra": (0, 0), "basic_classes": (31, 0), "bool": (22, 0),
     "debug": (0, 0), "either": (587, 44), "function": (31, 0), "function_extra": (433, 5),
-    "list": (565, 44), "maybe": (54, 4), "maybe_extra": (54, 4),
-    "num": (398, 0), "num_extra": (595, 44), "set_helpers": (421, 4),
+    "list": (565, 44), "map": (676, 63), "map_extra": (678, 63),
+    "maybe": (54, 4), "maybe_extra": (54, 4),
+    "num": (398, 0), "num_extra": (595, 44), "set": (639, 59), "set_helpers": (421, 4),
     "show": (593, 44), "sorting": (580, 56), "string": (593, 44), "tuple": (38, 3),
+    "word": (780, 45),
 }
 
 AGREEMENT = {"bool", "basic_classes", "function", "maybe", "maybe_extra", "tuple"}
@@ -49,6 +51,42 @@ def verify_agreement(row):
         definitions.append([["Maybe", "maybeEqual"], [44, 44]])
     if result["definitions"] != definitions:
         raise SystemExit(f"unexpected final-instance replays in {name}: {result['definitions']}")
+
+
+# Root claims only, unlike AGREEMENT above. A null pass count means the
+# chosen pairs and expansion budget did not confirm agreement.
+LIBRARY_CLAIMS = {
+    "num": (367, 293, {"nat_test5", "nat_test6", "int_test5", "integer_test6"}),
+    "set": (89, 8, {"isSubsetOf_def", "isSubsetOf_eq", "union_in", "difference_in", "intersection_in", "isSubsetOf_refl"}),
+    "map": (41, 25, {"lookup_empty", "lookup_insert", "member_empty", "member_insert", "singleton_size"}),
+}
+
+
+def verify_library_claims(row):
+    name = Path(row["sources"][0]).stem
+    if name not in LIBRARY_CLAIMS:
+        return
+    report = row.get("libraryAgreement")
+    if not report or "error" in report:
+        raise SystemExit(f"missing library comparison for {name}: {report}")
+    numbers = {tuple(k) for k in report["numbers"]}
+    if len(numbers) != 106 or ("Num", "realSqrt") in numbers:
+        raise SystemExit(f"changed shared Num catalogue in {name}")
+    collections = report["collections"]
+    if collections != row["uniformCollections"] or ["Map", "union"] in collections:
+        raise SystemExit(f"changed common collections in {name}")
+    total, minimum, required = LIBRARY_CLAIMS[name]
+    claims = report["claims"]
+    seen, matched = set(), set()
+    for (owner, label), passes in claims:
+        if owner != name.capitalize() or label in seen or passes not in (None, 0, 1, 2, 3):
+            raise SystemExit(f"invalid claim comparison {owner}.{label} in {name}")
+        seen.add(label)
+        if passes is not None:
+            matched.add(label)
+    if len(seen) != total or len(matched) < minimum or required - matched:
+        raise SystemExit(f"{name} aligned {len(matched)}/{len(seen)} claims, missing {sorted(required - matched)}")
+    print(f"{name}: aligned {len(matched)}/{total} named root claims with library operations.")
 
 
 def closures(work, src):
@@ -93,7 +131,7 @@ def closures(work, src):
 def replay(work, src, compiled=False, jobs=1):
     batches, rejected, emitted = closures(work, src)
     run("lake", "build", "--wfail", "+Silmaril.Logic.Lem.CrossTarget.Collections.Tests",
-        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests")
+        "+Silmaril.Logic.Lem.CrossTarget.Compound.Tests", "+Silmaril.Logic.Lem.CrossTarget.Compound.Library.Tests")
     env = driver_environment(work)
     lean = ["lake", "env", "lean", "-s", "262144", "-DautoImplicit=false", "-DwarningAsError=true"]
     if compiled:
@@ -152,6 +190,7 @@ def verify(results):
             if not r["sameTypes"] or (chain and not r["functionChain"]):
                 raise SystemExit(f"lost agreement for {name}")
         verify_agreement(r)
+        verify_library_claims(r)
     checked = sum("sameTypes" in r for r in results)
     linked = [r for r in results if "error" not in r["hol"] and "error" not in r["isa"]]
     if checked != len(linked):

@@ -700,6 +700,11 @@ before checking its expectations. A new joint rejection on any
 individually accepted library root fails the regression. Separate
 acceptance alone is still insufficient for arbitrary source batches.
 
+At [`bf1d82aa24`](https://github.com/hiloopai/silmaril-lean/commit/bf1d82aa24a67541903e406e1db416a8ce6ec360)
+the default mathematical run also accepted Set, Map, Map_extra and
+Word. All 21 pairs passed the joint, manual and carrier checks.
+The other nine failed in both individual links.
+
 For [Num][natPow], the replay requires all 1,428 original declarations
 and 367 closed claims on each selection. Including Bool and
 Basic_classes, that is 398 closed claims per selection. It checks
@@ -737,6 +742,30 @@ key and the line of each selection's retranslated job. These are
 and `maybeEqual` at line 44 of [Maybe][maybe]. The latter checks the
 original binding in the presence of the inline override at line 47.
 Other definitions have no individual final-instance certificate here.
+
+For Num, Set and Map, the `libraryAgreement` report checks the
+unique shared labels of the root file. The imports are unchanged.
+It records the admitted numerical and collection keys and leaves
+those definitions intact during up to three expansion passes. It
+also uses structural equality, nominal operations and the scalar
+payloads read by the lexer. Each claim has a pass count or `null`
+when the comparison declines.
+
+| Root | Named root obligations | Agreements required by the regression |
+| --- | ---: | ---: |
+| [Num][num-powers] | 367 | 293 |
+| [Set][set-refl] | 89 | 8 |
+| [Map][map-source] | 41 | 25 |
+
+The matched Num assertions include `nat_test5` and `int_test5`.
+Neither selection runs the OCaml power definition. The Set matches
+include the open laws `union_in`, `difference_in`, `intersection_in`
+and `isSubsetOf_def`. All four open Map lemmas match, including
+`lookup_insert` and `member_insert`. The replay leaves the comparison of the
+fixed-width power assertions open. It gives no local instance
+replay for these root claims.
+
+[num-powers]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library/num.lem#L1753-L1760
 
 These are executable runs of the proof-producing checker. The kernel
 regressions cover smaller inputs, including a changed tag and
