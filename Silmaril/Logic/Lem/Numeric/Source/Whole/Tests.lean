@@ -3,8 +3,8 @@ module
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Opening
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
 import Silmaril.Logic.Lem.Numeric.Source.Whole.Models
-meta import Silmaril.Logic.Lem.Numeric.Source.Whole.Read
-meta import Silmaril.Logic.Lem.Shallow.Standard
+import Silmaril.Logic.Lem.Reconstruction.Whole.Datatypes
+import Silmaril.Logic.Lem.Reconstruction.Whole.Union
 import all Silmaril.Logic.Lem.Shallow.Standard
 meta import Lean.Util.CollectAxioms
 
@@ -41,6 +41,12 @@ private def client := lem_files% ["client.lem" => "open import Pred
 val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a ''n -> bool
 let ok v = keep v.[0]"]
 
+private def pattern := lem_files% ["client.lem" => "open import Pred
+val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a (''n + 2) -> bool
+let ok [| [|x|] (mid : vector 'a ''n) [|_|] |] = if keep x then keep mid.[0] else false"]
+
+private def input (structured : Bool) := if structured then pattern.val else client.val
+
 private def base := classes.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
 
 private def next (fs : List Surface.File) :=
@@ -49,13 +55,16 @@ private def next (fs : List Surface.File) :=
     (Hooks.forward (w := World.start a.prepared.rules a.prepared.types) a.prepared.hooks a.development.files.extension)
     fs.length fs
 
-private def mixed := (Shallow.success (next ht client.val) (by rcases ht with rfl | rfl <;> lem_rfl)).val
+private def mixed (structured : Bool) := (Shallow.success (next ht (input structured))
+  (by cases structured <;> rcases ht with rfl | rfl <;> lem_rfl)).val
 
-private theorem qualified :
-    ∃ x : BatchTree (profile (base ht).prepared) (base ht).prepared.rules.target client.val
-      (Reconstruction.eraseBuild (mixed ht)), x.Matches (alignment (base ht).prepared) :=
+/-- The same all-size result for an ordinary binder and a symbolic
+vector pattern with a variable-width middle segment. -/
+private theorem qualified (structured : Bool) :
+    ∃ x : BatchTree (profile (base ht).prepared) (base ht).prepared.rules.target (input structured)
+      (Reconstruction.eraseBuild (mixed ht structured)), x.Matches (alignment (base ht).prepared) :=
   (reader (base ht).prepared).covers _ (base ht).development.files.extension.rules_eq
-    (by rcases ht with rfl | rfl <;> lem_rfl)
+    (by cases structured <;> rcases ht with rfl | rfl <;> lem_rfl)
 
 private def jobs (js : List Elaboration.Job) :=
   js.filterMap fun
@@ -66,25 +75,37 @@ example : jobs (checked ht).development.files.jobs =
     [(true, [], 0), (true, ["first"], 1), (true, ["copied"], 1)] := by
   rcases ht with rfl | rfl <;> lem_rfl
 
-example : jobs (mixed ht).files.jobs = [(true, [], 0), (true, ["ok"], 1)] := by
-  rcases ht with rfl | rfl <;> lem_rfl
+example (structured : Bool) : jobs (mixed ht structured).files.jobs = [(true, [], 0), (true, ["ok"], 1)] := by
+  cases structured <;> rcases ht with rfl | rfl <;> lem_rfl
 
 /-- The numeric reader must decline the preceding class installations. -/
 example : ((reader (base ht).prepared).files? (base ht).development.files rfl).isNone := by
   rcases ht with rfl | rfl <;> lem_rfl
 
-private def pattern := lem_files% ["client.lem" => "open import Pred
-val ok : forall 'a ''n. C 'a; ''n >= 1 => vector 'a (''n + 2) -> bool
-let ok [| [|x|] (mid : vector 'a ''n) [|_|] |] = if keep x then keep mid.[0] else false"]
+private def nominal := lem_files% [
+  "box.lem" => "type box ''w = Box of vector bool ''w",
+  "client.lem" => "open import Box
+val pack : forall ''w. vector bool (1 + ''w) -> box ''w
+let pack [| [|_|] (xs : vector bool ''w) |] = Box xs"]
 
-/-- Exercise the checked capture path with nonconstant widths. -/
-private def captures : Bool :=
-  match next ht pattern.val with
-  | .error _ => false
-  | .ok a => ((reader (base ht).prepared).files? a.files (base ht).development.files.extension.rules_eq).isSome
+private def boxes := nominal.standard t (by rcases ht with rfl | rfl <;> lem_rfl)
 
-#guard captures (t := .hol) (.inl rfl)
-#guard captures (t := .isabelle) (.inr rfl)
+/-- The constructor allocation and the captured family need different
+contracts at the same policy and carrier assignment. -/
+private theorem combined :
+    let a := boxes ht
+    let alg := (Reconstruction.Whole.Datatypes.alignment a.prepared.groups).union
+      (alignment a.prepared).install
+    ∃ x : BatchTree _ a.prepared.rules.target a.source.inputs (Reconstruction.eraseBuild a.development),
+      x.Matches alg :=
+  let a := boxes ht
+  let left := (Reconstruction.Whole.Datatypes.reader a.prepared).atTypes a.prepared.types
+  let right := (reader a.prepared).atTypes a.prepared.types
+  (left.union right.install).covers _ rfl rfl (by rcases ht with rfl | rfl <;> lem_rfl)
+
+example : jobs (boxes ht).development.files.jobs =
+    [(false, ["Box"], 0), (true, [], 0), (true, ["pack"], 1)] := by
+  rcases ht with rfl | rfl <;> lem_rfl
 
 private def bad := lem_files% ["bad.lem" => "
 val bad : forall ''n. ''n = 0, ''n >= 1 => vector bool ''n -> bool
@@ -111,11 +132,11 @@ private theorem rejected : (Standard.linkFiles t bad.val).toOption.isNone := by
   rcases ht with rfl | rfl <;> lem_rfl
 
 run_cmd do
-  for n in [``Standard.Prepared.familyBinding, ``Standard.Prepared.familySpec, ``open_body, ``Prefix.recloses,
+  for n in [``Standard.Prepared.familyBinding, ``Standard.Prepared.familySpec, ``captureDomain_eq, ``open_body, ``Prefix.recloses,
       ``Meaning.Number.closedAt, ``of_rule, ``linked, ``read_iff, ``Ready.includeIn, ``contract_domain,
       ``impossible, ``Adapter.Constrained.Signature.dictionaryEquiv_apply, ``Clause.equation,
       ``Binding.computes_iff, ``Binding.reference, ``Binding.unique, ``Matches.pinned,
-      ``accepts, ``qualified, ``inconsistent, ``rejected] do
+      ``accepts, ``qualified, ``combined, ``inconsistent, ``rejected] do
     for ax in ← Lean.collectAxioms n do
       unless #[``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "unexpected axiom {ax} in {n}"
