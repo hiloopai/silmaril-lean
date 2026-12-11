@@ -121,12 +121,7 @@ Nearby cases have the following source proofs.
   and list operations, `Written.Inputs.group_iff` identifies the unique
   table satisfying the written clauses at every assignment.
   [The client](../../../Silmaril/Logic/Lem/Recursion/Source/Written/UniformTests.lean)
-  proves its claims for both selections.
-  For [fresh mutual names](lem-recursion.md#fresh-mutual-list-names),
-  Standard can propose the missing schemes or check supplied ones.
-  `Written.named_targets_iff` retains the public keys and characterizes
-  the equations in the final reduct. This checks a typing without a
-  claim of principal inference. The [HOL4 realization theorem](../../../Silmaril/Logic/Lem/Recursion/Targets/Thms.lean)
+  proves its claims for both selections. The [HOL4 realization theorem](../../../Silmaril/Logic/Lem/Recursion/Targets/Thms.lean)
   uses a separated type library and injective symbol names.
 * [Length-constrained definitions](lem-numeric.md#signatures-constrained-by-a-length-class)
   can also have ordinary type parameters. Keep just class `C`, use
