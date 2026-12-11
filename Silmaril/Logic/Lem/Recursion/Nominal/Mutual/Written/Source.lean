@@ -18,6 +18,14 @@ def Rows.rhs (u : Rows a s bs) (i : a.Id) (c : a.G.Tag i) : Surface.Expr :=
   | .matched m _ => ((m i).form.rows.get (c.cast (m i).count)).2
   | .split _ e .. => curry (e i c).after (e i c).row.2
 
+/-- Identify a physical right side independently of the residual checker.
+A split equation may have further arguments after the constructor. -/
+inductive RHSAt : String → Surface.Binding Surface.Expr → Surface.Expr → Prop where
+  | matched {name params ann loc e rows row} : row ∈ rows →
+      RHSAt name.val ⟨.function name params, some ann, ⟨loc, .cases (some e) rows⟩⟩ row.2
+  | split {name before pat after e} :
+      RHSAt name.val ⟨.function name (before ++ pat :: after), none, e⟩ (curry after e)
+
 namespace Written
 open Reconstruction.Expression
 variable {F : Fragment} {I : TypeModel} {X : Forms []} {w : World}

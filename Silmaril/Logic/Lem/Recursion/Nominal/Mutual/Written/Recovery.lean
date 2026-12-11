@@ -13,10 +13,10 @@ variable {P : Datatype.Adapter.Prepared} {r : Elaboration.Rules}
 
 /-- The component with the original-source check controls recursive
 jobs publishing nominal scheme keys. Other rules may stay installed. -/
-def Owns (P : Datatype.Adapter.Prepared) (r : Elaboration.Rules) : Prop :=
+def Owns (P : Datatype.Adapter.Prepared) (r : Elaboration.Rules) (want : Elaboration.Key → Bool := fun _ => true) : Prop :=
   ∀ w s loc ts bs (p : Publication) v, p.schemeKeys ≠ [] →
     let d := ⟨loc, .value (.recursive ts bs)⟩
-    ¬r.declaration w s d p v ∧ (∀ cs, r.declarationStep w s d p v cs → Step P r.target w s d p v cs)
+    ¬r.declaration w s d p v ∧ (∀ cs, r.declarationStep w s d p v cs → Step want P r.target w s d p v cs)
 
 /-- In the original frame, interpret only the written trees. In the
 client frame, observe the functions found at the public keys. -/
