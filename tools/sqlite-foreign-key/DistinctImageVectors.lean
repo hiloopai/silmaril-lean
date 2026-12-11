@@ -1,6 +1,6 @@
 module
 
-public meta import Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Defs
+public meta import Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Restart.Defs
 public meta import Lean.Data.Json
 
 /-! Immutable SQLite serializations on stdin. All edits are modeled. -/
@@ -26,9 +26,34 @@ private def state (a : Profile) (db : Distinct.Store) : Except String Json := do
     ("bad", toJson (bad.map fun r => [toJson r.table, toJson (r.rowId.map Int64.toInt),
       toJson r.parent, toJson r.fkId]))]
 
-private def observe (file : Silmaril.Formats.Bytes) : Except String Json := do
+private def restart (a : Profile) (db : Distinct.Store) : Except String Json := do
+  let start := Restart.closed db
+  -- Independent admission controls, never successors assigned to engine errors.
+  for counters in [({ declared := 1 } : Counters), { declared := 1, forced := -1 }] do
+    if (Restart.begin? a { start with current := { db, counters } }).isSome then
+      throw "admitted nonzero counters"
+  let some tx := Restart.begin? a start | return toJson "untracked origin"
+  let e := Distinct.engine a.timing
+  let keep := Distinct.Op.insertChild 70 (some 7)
+  let marked ← (e.write tx keep).mapError reprStr
+  match e.write marked (.insertChild 77 (some 99)) with
+  | .error .foreignKey => pure ()
+  | _ => throw "expected mixed refusal"
+  -- A separate history with an actual successor. Only the deferred parent is missing.
+  let debt ← (e.write tx (.insertChild 71 (some (if a.pDeferred then 9 else 8)))).mapError reprStr
+  unless debt.current.counters == { declared := 1 } && debt.commit.isNone do
+    throw "expected deferred commit refusal"
+  let some closed := debt.rollback | throw "ROLLBACK"
+  let some again := Restart.begin? a closed | throw "clean restart"
+  let next ← (e.write again keep).mapError reprStr
+  let some committed := next.commit | throw "fresh COMMIT"
+  return Json.mkObj [("marked", ← state a marked.current.db), ("debt", ← state a debt.current.db),
+    ("restored", ← state a closed.current.db), ("committed", ← state a committed.current.db)]
+
+private def observe (recovery : Bool) (file : Silmaril.Formats.Bytes) : Except String Json := do
   let s ← (Silmaril.Formats.Sqlite.Integrity.WholeImage.read file).mapError reprStr
   let some b := inspect? s | return toJson "profile refusal"
+  if recovery then return ← restart b.profile b.db
   let a := b.profile
   let start : Connection Distinct.Store := { current := { db := b.db }, enabled := true }
   let some tx := start.beginTx | throw "BEGIN"
@@ -52,12 +77,13 @@ private def observe (file : Silmaril.Formats.Bytes) : Except String Json := do
     ("ids", toJson [a.fkid .p, a.fkid .q]),
     ("state", ← state a b.db), ("probes", toJson probes)]
 
-public def main : IO Unit := do
+public def main (args : List String) : IO Unit := do
+  unless args.isEmpty || args == ["--restart"] do throw (IO.userError "expected --restart or no arguments")
   let stdin ← IO.getStdin
   repeat
     let line ← stdin.getLine
     if line.isEmpty then break
     let bytes : Array Nat ← IO.ofExcept (Json.parse line >>= Lean.fromJson?)
     unless bytes.all (· < 256) do throw (IO.userError "invalid byte")
-    let result ← IO.ofExcept (observe ⟨⟨bytes.map Nat.toUInt8⟩⟩)
+    let result ← IO.ofExcept (observe (!args.isEmpty) ⟨⟨bytes.map Nat.toUInt8⟩⟩)
     IO.println result.compress
