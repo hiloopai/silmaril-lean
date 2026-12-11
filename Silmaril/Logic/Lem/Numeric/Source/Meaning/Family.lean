@@ -65,11 +65,10 @@ theorem qualifiedData (i : Adapter.Constrained.Site v) (hd : v.types = T) :
   cases hd; exact v.dataLaw (by simp [i.enabled])
 
 noncomputable def qualifiedValue (hd : v.types = Vector.types T)
-    (data : letI := Vector.types T; (v.runtimeAt hd).reduct v.data = Core.Data.model)
     (u : Qualified b q) : q.Values (Vector.types T) :=
   letI := Vector.types T
   fun ν ok δ ds =>
-    let meaning := Methods.value (ds := q.needs) (ok := ok) (b := b) (v.runtimeAt hd) data
+    let meaning := Methods.value (ds := q.needs) (ok := ok) (b := b) (v.runtimeAt hd)
     let ρ := supply ν δ [] (fun i => i.elim0) q.needs ds
     cast (congrArg HOL.Pointed.carrier (q.plain.scheme.body.denote_erase ν δ))
       ((u.tree ν ok).denote (v.runtimeAt hd) δ (direct ok (values (w := v.frame) hd ok meaning) δ)

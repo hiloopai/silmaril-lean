@@ -55,8 +55,8 @@ theorem qualified_targets (b : Adapter.Constrained.Body i scope x rhs) (hd : z.t
     let batch := sc.definitions (z.dataIncludes i.enabled hd).hom V.hom b.term
     ∃ t : Qualified b.scope b.sig, t.source = rhs ∧
       (∀ v stem, b.sig.uncurry (sc.hol4Values v stem batch (z.runtimeAt hd)) =
-        qualifiedValue hd (qualifiedData i hd) t) ∧
-      b.sig.uncurry (sc.isabelleValues batch (z.runtimeAt hd)) = qualifiedValue hd (qualifiedData i hd) t := by
+        qualifiedValue hd t) ∧
+      b.sig.uncurry (sc.isabelleValues batch (z.runtimeAt hd)) = qualifiedValue hd t := by
   obtain ⟨t, src, eq⟩ := qualified b hd
   exact ⟨t, src, fun v k => (congrArg b.sig.uncurry (Scheme.hol4_compile _ _ V _ v k)).trans eq.symm,
     (congrArg b.sig.uncurry (Scheme.isabelle_compile _ _ V _)).trans eq.symm⟩

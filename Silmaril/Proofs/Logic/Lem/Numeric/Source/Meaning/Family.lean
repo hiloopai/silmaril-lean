@@ -59,7 +59,7 @@ theorem read_qualified (hd : v.types = Vector.types T)
     (ok : Satisfies s.scheme.ranges ν) (h : LowersIn (Adapter.Constrained.resolution ctx' ds) ls e z k) :
     Reads v.lookup ctx'.visible (v.runtimeAt hd) ok
       (values (w := v.frame) (ns := ctx'.visible) hd ok
-        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd) data)) ls e z := by
+        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd))) ls e z := by
   apply read (gs := Adapter.Constrained.resolution ctx' ds) _ _ _ h
   · exact fun _ _ _ _ free valid => reference (w := v.frame) hd ok _ free valid.1.reference
   · exact fun _ _ _ _ free valid => inserted ok hd data free valid
@@ -70,7 +70,7 @@ variable {i : Adapter.Constrained.Site v} {scope : Elaboration.Scope} {x : Strin
 theorem qualified (b : Adapter.Constrained.Body i scope x rhs) (hd : v.types = Vector.types T) :
     letI := Vector.types T
     ∃ t : Qualified b.scope b.sig, t.source = rhs ∧
-      qualifiedValue hd (qualifiedData i hd) t =
+      qualifiedValue hd t =
         b.sig.uncurry (b.sig.lower.scheme.denote (v.runtimeAt hd) b.term) := by
   let _ := Vector.types T
   have data := qualifiedData i hd

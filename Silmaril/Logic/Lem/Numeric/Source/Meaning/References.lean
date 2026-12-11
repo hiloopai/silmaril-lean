@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Symbolic
 public import Silmaril.Logic.Lem.Numeric.Adapter.Constrained.Reference
-public import Silmaril.Logic.Lem.Classes.Interpretation.Defs
+public import Silmaril.Logic.Lem.Classes.Reconstruction.Dictionaries
 
 /-! # Dictionary and family meanings in a specialized Lem scope -/
 
@@ -56,19 +56,26 @@ def Invokes {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s) (ls : L
   let r := u.atSize ν ok
   Classes.Denotes M b.entries δ ((bindings ds ls ν).values ρ) (r.val.term r.property) ρ
 
+/-- The shared class forest, specialized in the numeric scope. Its
+abstract leaves have typed slots among the surrounding binders. -/
+abbrev Forest {v : World} (ds : Needs s) (ls : Locals s)
+    (u : Use v.frag s) (ok : Satisfies s.scheme.ranges ν) :=
+  let r := (u.atSize ν ok).val
+  Classes.Reconstruction.Arguments (bindings ds ls ν) r.sym r.args
+
 inductive Methods {v : World} (b : Adapter.Constrained.Scope v) (ds : Needs s)
     (ν : Assignment s.params.sizes.length) (ok : Satisfies s.scheme.ranges ν) :
     Site s.params.types → {n : Nat} → (Fin n → Site s.params.types) → Type 1 where
-  | ref {ls p} (u : Use v.frag s) : (names ls).finIdxOf? p.root.val = none → Refers b p u →
-      (∀ (U : TypeModel) (M : @Model U v.frag), @Model.reduct U _ _ v.data M = @Core.Data.model U →
-        ∀ δ ρ, ∃ y, Invokes b ds ls u ok M δ ρ y) →
+  | ref {ls p} (u : Use v.frag s) (args : Forest ds ls u ok) :
+      (names ls).finIdxOf? p.root.val = none → Refers b p u →
+      (∀ i, Classes.Selected b.entries (args.tree i)) →
       Methods b ds ν ok (place ν ls (.ident p) u.type) Fin.elim0
 
-noncomputable def Methods.value {v : World} {b : Adapter.Constrained.Scope v} {ds : Needs s}
-    {ok : Satisfies s.scheme.ranges ν} (M : @Model T v.frag) (data : @Model.reduct T _ _ v.data M = @Core.Data.model T) :
-    Meanings T (Methods b ds ν ok)
-  | δ, _, _, _, .ref (ls := ls) _ _ _ total, _, ρ =>
-    (total T M data δ ((env ν δ ls).symm ρ)).choose
+def Methods.value {v : World} {b : Adapter.Constrained.Scope v} {ds : Needs s}
+    {ok : Satisfies s.scheme.ranges ν} (M : @Model T v.frag) : Meanings T (Methods b ds ν ok)
+  | δ, _, _, _, .ref (ls := ls) u args _ _ _, _, ρ =>
+    letI := T
+    show Val δ (u.type.erase ν) from (u.atSize ν ok).property ▸ args.meaning M δ ((env ν δ ls).symm ρ)
 
 /-- Two atomic rules specific to declarations. Forwarding uses the exact
 source spine with distinct ordered binders, including all hidden indices. -/

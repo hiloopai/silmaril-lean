@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Family
 
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.Family
+import Silmaril.Proofs.Logic.Lem.Numeric.Source.Meaning.References
 
 /-! # From checked symbolic bodies to the direct meaning of the written source -/
 
@@ -42,14 +43,14 @@ variable {v : World} {ctx' : Adapter.Constrained.Scope v} {ds : Adapter.Constrai
 /-- Characterize the direct method result by the independent class
 judgment, including the selected evidence at each implicit argument. -/
 theorem Methods.value_iff {b : Adapter.Constrained.Scope v} {p} {u : Adapter.Constrained.Use v.frag s}
-    {ok : Satisfies s.scheme.ranges ν} {free refers total} (M : @Core.Model T v.frag)
-    (data : @Core.Model.reduct T _ _ v.data M = @Core.Data.model T)
+    {ok : Satisfies s.scheme.ranges ν} (args : Forest ds ls u ok) {free refers sel} (M : @Core.Model T v.frag)
     (δ : Core.TyEnv s.params.types.length) (ρ : @Core.Env _ _ T δ (ctx ls ν)) (y : @Core.Val _ T δ (u.type.erase ν)) :
     letI := T
-    let tag := Methods.ref (b := b) (ds := ds) (ls := ls) (p := p) (ok := ok) u free refers total
+    let tag := Methods.ref (b := b) (ds := ds) (ls := ls) (p := p) (ok := ok) u args free refers sel
     Invokes b ds ls u ok M δ ρ y ↔
-      y = Methods.value M data δ tag (fun i => i.elim0) (env ν δ ls ρ) := by
-  have h := (total T M data δ ρ).choose_spec
+      y = Methods.value M δ tag (fun i => i.elim0) (env ν δ ls ρ) := by
+  let r := u.atSize ν ok
+  have h := Proofs.arguments_meaning r.val r.property args sel M δ ρ
   exact ⟨fun hy => Classes.Denotes.unique hy h, fun eq => eq.symm ▸ h⟩
 
 /-- Selected class uses have values in every environment. Only the data operations need a model law. -/
@@ -58,7 +59,7 @@ theorem read_qualified (hd : v.types = Vector.types T)
     (ok : Satisfies s.scheme.ranges ν) (h : LowersIn (Adapter.Constrained.resolution ctx' ds) ls e z k) :
     Reads v.lookup ctx'.visible (v.runtimeAt hd) ok
       (values (w := v.frame) (ns := ctx'.visible) hd ok
-        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd) data)) ls e z :=
+        (Methods.value (b := ctx') (ds := ds) (ok := ok) (v.runtimeAt hd))) ls e z :=
   Proofs.read_qualified hd data ok h
 
 variable {i : Adapter.Constrained.Site v} {scope : Elaboration.Scope} {x : String}
@@ -67,7 +68,7 @@ variable {i : Adapter.Constrained.Site v} {scope : Elaboration.Scope} {x : Strin
 theorem qualified (b : Adapter.Constrained.Body i scope x rhs) (hd : v.types = Vector.types T) :
     letI := Vector.types T
     ∃ t : Qualified b.scope b.sig, t.source = rhs ∧
-      qualifiedValue hd (qualifiedData i hd) t =
+      qualifiedValue hd t =
         b.sig.uncurry (b.sig.lower.scheme.denote (v.runtimeAt hd) b.term) :=
   Proofs.qualified b hd
 

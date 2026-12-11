@@ -39,7 +39,7 @@ inductive Public (path : Key) (s : Scope) (x : String) (rhs : Surface.Expr) : Pr
       (∃ ns ty, s.familySpecs.lookup x = some (ns, ty) ∧ q.Specifies ns (i.lookup ns) ty) →
       s.pendingFamilies.lookup x = some q.lower → v.key = s.key x →
       q.uncurry (v.atModel (d.development.files.extension.types_eq.trans d.prepared.vectors.symm)) =
-        qualifiedValue hd (qualifiedData i hd) u → Public path s x rhs
+        qualifiedValue hd u → Public path s x rhs
 
 variable {s : Scope} {x : String} {rhs : Surface.Expr} {path : Key}
 
