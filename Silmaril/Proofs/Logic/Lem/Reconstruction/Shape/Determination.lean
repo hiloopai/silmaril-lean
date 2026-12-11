@@ -16,9 +16,12 @@ variable {F : Fragment} {get : Lookup F} {ns : Namespace} {ps ls : List String}
 private theorem clear {n} {b : Ty n} (h : TupleShape.clear b) (x y : TupleShape.Key b) :
     x = y := (x.eq_of_clear h).trans (y.eq_of_clear h).symm
 
-private theorem annotation {t} (h : Elaboration.Shape.TypeOf ns ps t k.val)
-    (g : Elaboration.Shape.TypeOf ns ps t j.val) : k = j :=
-  Subtype.ext (annotation_unique h g (k.property.2.trans j.property.2.symm))
+theorem ascription_unique {t} (h : Ascription ns ps t k.val) (g : Ascription ns ps t j.val) : k = j := by
+  rcases h with full | inst
+  · rcases g with full' | inst'
+    · exact Subtype.ext (annotation_unique full full' (k.property.2.trans j.property.2.symm))
+    · exact clear (j.property.2 ▸ inst'.1) _ _
+  · exact clear (k.property.2 ▸ inst.1) _ _
 
 private theorem byDomain (t : Tree get ns ps X ls Γ e a) (u : ByDomain t)
     (h : Tracks keys R t δ k) (g : Tracks keys R t δ j)
@@ -49,7 +52,7 @@ theorem rigid (t : Tree get ns ps X ls Γ e a) (u : Rigid t)
     obtain ⟨f', atF', y, rfl⟩ := g
     cases Option.some.inj (atF.symm.trans atF')
     rw [show x = y from funext fun i => clear (u i) _ _]
-  | typed => exact annotation h.1 g.1
+  | typed => exact ascription_unique h.1 g.1
   | paren _ ih | block _ ih | binop _ ih | cons _ ih => exact ih u h g
   | app fn _ ih arg =>
     obtain ⟨x, f, hx⟩ := h
@@ -64,11 +67,7 @@ theorem rigid (t : Tree get ns ps X ls Γ e a) (u : Rigid t)
     have eq : d = x := by
       rcases u.1 with hd | ⟨name, t, ht⟩
       · exact clear hd d x
-      · rcases bind name t ht with hb | hp
-        · rcases bind' name t ht with hb' | hp
-          · exact annotation hb hb'
-          · exact clear (x.property.2 ▸ hp.1) _ _
-        · exact clear (d.property.2 ▸ hp.1) _ _
+      · exact ascription_unique (bind name t ht) (bind' name t ht)
     subst x
     rw [ih u.2 body body']
   | letIn _ _ _ i l =>

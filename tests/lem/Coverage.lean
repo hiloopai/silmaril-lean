@@ -1,6 +1,8 @@
 module
 
 import Lean.Data.Json
+import tests.lem.positive.Reading
+meta import tests.lem.positive.Reading
 import Silmaril.Logic.Lem.Datatype.Source.Refutations.Defs
 meta import Silmaril.Logic.Lem.Datatype.Source.Refutations.Defs
 import Silmaril.Logic.Lem.Recursion.Examples.Out10.Checked
@@ -170,12 +172,22 @@ private def offsetSamples {t r fs} (p : Standard.Prepared t) (d : DevelopmentWit
     let right ← String.fromUTF8? ⟨(g x).toArray⟩
     return (x, left, right)
 
+open Tests.Positive (Authority)
+open Reconstruction.Whole (Bundle)
+
 private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sources)
-    (hooks : Hooks (some r) p.types) : Json :=
+    (inc : Component p.rules r p.types) (auth : Authority p r) (hooks : Hooks (some r) p.types)
+    (extra : Option (Bundle (some r) p.types) := none)
+    (allow : Pattern.Source.Completion.Permit p.patterns r := fun _ => none)
+    (miss : Option (Pattern.Source.Completion.Point p r) := none) : Json :=
   match linkSourcesWith r p.types hooks ss with
   | .error e => failure "link" e
   | .ok b =>
-    let data := outcome root (.ok b.development) false
+    let result := outcome root (.ok b.development) false
+    if !(root.startsWith "tests/") then result else
+    let B := Tests.Positive.bundle p inc auth hooks extra
+    let R := Pattern.Source.Completion.Scoped.reader p inc root B.install hooks allow miss
+    let data := result.mergeObj (Tests.Positive.report root R b.development)
     if root == "tests/backends/pats3.lem" then
       data.mergeObj (.mkObj [("offsetSamples", toJson (offsetSamples p b.development))])
     else if root != "tests/ident_backend/basic_exprs.lem" then data else
@@ -186,16 +198,18 @@ private def reportLink {t r} (p : Standard.Prepared t) (root : String) (ss : Sou
     data.mergeObj (.mkObj [("test58BoolArity", toJson arity)])
 
 private def completedLink {t r} (policy : Completion) (root : String) (ss : Sources)
-    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) : Json :=
+    (p : Standard.Prepared t) (inc : Component p.rules r p.types)
+    (auth : Authority p r) (base : Elaboration.Adapter r p.types) : Json :=
   match policy with
   | .doBlock =>
     letI := p.types
     let m := Sugar.Standard.completion p Silmaril.Logic.HOL.Pointed.point
-    let b := Basis.on m
+    let b := Pattern.Source.Completion.pointBasis p
     let host := base _ (Sugar.Standard.original b r)
     let opt := Sugar.Standard.completeDo p b ((Basis.onSelf m).hom _ .fresh)
       (Sugar.Standard.extendComponent b inc) host
-    reportLink p root ss (atRoot root host opt)
+    reportLink p root ss (inc.trans (Sugar.Standard.original b r)) ⟨auth.back, auth.desc⟩
+      (atRoot root host opt) (miss := some (Pattern.Source.Completion.rightPoint p r))
   | .rows =>
     let matchPart := Pattern.Partial.component p.patterns r p.types
     let params := Pattern.Partial.Parameter.component p.patterns _ p.types
@@ -203,16 +217,24 @@ private def completedLink {t r} (policy : Completion) (root : String) (ss : Sour
     let combined := matchPart.trans params
     let functions := Pattern.Partial.Function.component p.patterns _ p.types
     let allRows := p.functionOver (inc.trans combined) opt
-    reportLink p root ss (atRoot root (base _ (combined.trans functions)) allRows.hooks)
+    let grant := Pattern.Source.Completion.rows (params.trans functions).rules functions.rules
+      (Component.refl (D := p.types) _).rules
+    let std := inc.trans (combined.trans functions)
+    let hooks := atRoot root (base _ (combined.trans functions)) allRows.hooks
+    let recs := Recursion.Clauses.Written.bundle p std hooks (Pattern.Source.Completion.parameter functions.rules)
+    reportLink p root ss std ⟨auth.back, auth.desc⟩ hooks (some (Tests.Positive.inFile root recs)) (allow := grant)
   | .parameter =>
     let part := Pattern.Partial.Parameter.component p.patterns r p.types
-    reportLink p root ss (atRoot root (base _ part) (p.parameterOver inc base).hooks)
+    reportLink p root ss (inc.trans part) ⟨auth.back, auth.desc⟩
+      (atRoot root (base _ part) (p.parameterOver inc base).hooks)
+      (allow := Pattern.Source.Completion.parameter (Component.refl (D := p.types) _).rules)
 
 private def tryPolicy {t r} (policy : Option Completion) (root : String) (ss : Sources)
-    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (base : Elaboration.Adapter r p.types) :=
+    (p : Standard.Prepared t) (inc : Component p.rules r p.types) (auth : Authority p r)
+    (base : Elaboration.Adapter r p.types) (extra : Option (Bundle (some r) p.types) := none) :=
   match policy with
-  | some mode => completedLink mode root ss p inc base
-  | none => reportLink p root ss base.hooks
+  | some mode => completedLink mode root ss p inc auth base
+  | none => reportLink p root ss inc auth base.hooks extra
 
 private def rootAdapter {a b D} (root : String) (rest : Component a b D)
     (base : Elaboration.Adapter a D) (opt : Elaboration.Adapter b D) : Elaboration.Adapter b D :=
@@ -256,7 +278,10 @@ private def typedefs (t : Surface.Target) (fs : List Surface.File) (root : Strin
     | .error e => failure "link" e
     | .ok b =>
       let d := b.development
-      (outcome root (.ok d) false).mergeObj (.mkObj [
+      let lib := (Tests.Positive.supply add u t p.val).extra
+      let B := Tests.Positive.bundle _ cfg.incl (Tests.Positive.policy add u t p.val) h (some lib)
+      let data := (outcome root (.ok d) false).mergeObj (Tests.Positive.report root (B.readerWith _ cfg.incl 256 h) d)
+      data.mergeObj (.mkObj [
         ("opaqueHeads", toJson (Standard.Opaque.published cs d.exports)),
         ("typedefClient", typedefClient _ ok h d)])
 
@@ -271,16 +296,26 @@ private def extraLink (policy : Option Completion) (t : Surface.Target) (root : 
   | .error e => failure "prepare" e
   | .ok p =>
     let cfg := setup add u t p
+    let auth := Tests.Positive.policy add u t p
     let prior := (Tests.Supplements.composable add u t p).adapter
     if add.contains "recursiveClauses" then
       let r := Recursion.Clauses.extend cfg.prepared cfg.incl prior
       let rest := Component.right (a := Recursion.Clauses.rules t) cfg.incl.rules.1
-      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior r)
+      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest)
+        (auth.extend (Tests.Positive.clauses cfg.incl.rules.1)) (rootAdapter root rest prior r)
     else if add.contains "binaryFold" then
       let b := Recursion.Nominal.Binary.extend cfg.prepared cfg.incl prior
       let rest := Component.right (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
-      tryPolicy policy root ss cfg.prepared (cfg.incl.trans rest) (rootAdapter root rest prior b)
-    else tryPolicy policy root ss cfg.prepared cfg.incl prior
+      let std := cfg.incl.trans rest
+      let bin := Component.left (a := Recursion.Nominal.Binary.rules cfg.prepared.groups t) cfg.incl.rules.1
+      let fold := Recursion.Nominal.Binary.Written.bundle bin (cfg.prepared.classes.trans std)
+      tryPolicy policy root ss cfg.prepared std (auth.extend (Tests.Positive.binary cfg.incl.rules.1 _))
+        (rootAdapter root rest prior b) (some (Tests.Positive.inFile root fold))
+    else
+      let relations := Indreln.Source.Coverage.Inputs.reader (Tests.Supplements.ownsRelations add u t p)
+      let lib := (Tests.Positive.supply add u t p).extra
+      let extra := lib.union (Bundle.ofReader relations cfg.prepared.types)
+      tryPolicy policy root ss cfg.prepared cfg.incl auth prior (some extra)
 
 private def supplied (policy : Option Completion) (t : Surface.Target) (root : String) (fs : List Surface.File) :=
   extraLink policy t root fs (Silmaril.Logic.Lem.Tests.Standard.mathematical t)
@@ -307,7 +342,8 @@ private def out10 (t : Surface.Target) (root : String) (fs : List Surface.File) 
       let b := r.development
       let k := Out10.key "eval"
       let missing := b.world.vacant k && ((publicNames b.exports).resolve default k).toOption.isNone
-      (outcome root (.ok b) false).mergeObj (.mkObj [
+      let data := (outcome root (.ok b) false).mergeObj (Tests.Positive.report root (Tests.Positive.partialReader p) b)
+      data.mergeObj (.mkObj [
         ("phase", .str "refuted"), ("kind", .str "totalSelector"), ("key", toJson k),
         ("absent", toJson missing), ("rules", toJson (r.site.clauses.map (·.name.val)))])
 
@@ -346,6 +382,10 @@ private def checkpointLink (t : Surface.Target) (root : String) (fs : List Surfa
       -- Validate the actual sentence without evaluating its quantifiers.
       if root == "library/function_extra.lem" then
         (name, data.mergeObj (.mkObj [("theSpecValidated", toJson (Standard.TheSpec.validate? d).isSome)]))
+      else if root.startsWith "tests/" then
+        let bundle := Reconstruction.Whole.Bundle.standard d.prepared
+        let reader := Numeric.Source.Whole.Clients.reader d.prepared bundle.install
+        (name, data.mergeObj (Tests.Positive.report root reader d.development))
       else (name, data)
   Json.mkObj [report "standard" (Standard.linkSources t ss) {},
     report "mathematical" (mathematicalSources t ss) (Silmaril.Logic.Lem.Tests.Standard.mathematical t)]

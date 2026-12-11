@@ -1233,6 +1233,7 @@ instance alone but reports free variables on the empty-vector
 assertion. It accepts an index equal to the width, which the
 embedding rejects to keep element selection in bounds.
 These comparisons do not establish foreign printer correctness.
+
 ### Signatures constrained by a length class
 
 ```lem
@@ -1298,7 +1299,6 @@ inference and a single signature mixing ordinary class dictionaries
 with length class dictionaries. Ordinary type parameters can occur
 alongside length predicates.
 
-
 ```sh
 lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Tests +Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Tests
@@ -1307,6 +1307,86 @@ lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Qualified.Tests
 
 [numericinstance]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L3310-L3371
 [numericclassfixture]: https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/tests/ident_backend/classes.lem#L61-L72
+
+### Reading a complete link with length classes
+
+Import [`Numeric.Class.Whole.Read`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Read.lean).
+For a development `b` built with `(Numeric.Class.standard p).hooks`, use
+`(Numeric.Class.Whole.reader p).files? b.files rfl rfl`. The common
+`ReaderAt.covers` turns success into a matching source tree for the
+entire link. For other declaration kinds, union `Class.Whole.bundle p`
+with their installation bundles at `some (Class.policy p)` and `p.types`.
+Pass the joint `.install` to `Class.Whole.Expressions.reader p`.
+
+* [`Class.Whole.linked`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Thms.lean)
+  takes an installation job in the link marked by `site`. It recovers
+  the actual prefix, matching installation and suffix. It handles length
+  class headers, pending numeric signatures and family definitions from
+  either component. Their declarations imply coverage without a separate
+  expression search. A header installs the active dictionary projections
+  at every width. The profile for a definition starts at the **written**
+  RHS underneath its formals and implicit dictionaries. Its
+  [equation](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Defs.lean)
+  interprets this tree, closes the formals, then curries the dictionaries.
+* [`contract_domain`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Models.lean)
+  identifies the operand indices with **all** assignments satisfying the
+  pending scheme. A promise may describe an empty domain. `impossible`
+  rules out covering its definition. At fixed vector carriers, for any
+  preceding term model and chosen length-qualified trees,
+  `unique_assignment` and `computes_iff` characterize the single
+  primitive table satisfying the source equation. This does not force
+  arbitrary primitive installation policies to admit that table.
+* [`Factory.table?`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Factory.lean)
+  checks a literal instance separately. It unpacks the saved definition,
+  checks the new entry in the ordered factory history, and reads each
+  field against the corresponding source method in the preceding world.
+  `Factory.original` retains both the written body and its normalized
+  binding. `Table.once` gives one source position per slot, including
+  selectors omitted on the target. `Table.agrees` proves the designated
+  runtime equation. The factory adds a definition and metadata, so
+  `Table.bijective` gives unique model expansion. `Table.equation`
+  also holds after any suffix in each model admitted by the extension
+  policy. `Table.denotes` interprets its fields when the incoming reduct
+  supplies the data and list models and realizes the combined expression
+  language on the prepared carriers.
+* [`Expressions.proposer`](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Expressions.lean)
+  combines numeric references with Standard forms, including in instance
+  bodies. `licensed` and `realizes` use the policy and incoming runtime.
+  For a selected claim, `targets` equates its direct truth with entailment
+  in each induced target of the same development. Declined readings and
+  exhausted fuel give no certificate.
+
+[`Source.Meaning.Replay`](../../../Silmaril/Logic/Lem/Numeric/Source/Meaning/Replay.lean)
+uses `Basis.includeAt` to keep vector symbols reducible across an
+extensional equality of type models. Both `hooks` and `proposer` come
+with equality to the original dispatchers, including failures.
+`Class.Whole.Expressions.replay p` gives this presentation for the
+supplement. No change to the Standard policy or primitive model is required.
+
+The [two-file test](../../../Silmaril/Logic/Lem/Numeric/Class/Whole/Tests.lean)
+proves coverage of all 12 jobs under both selections. A method calls a
+previous instance through a module alias. Three equally typed fields
+occupy slots `[1, 0, 2]` in source order. The kernel rejects exchanged
+bodies against the fixed factory. Linking the exchanged source afresh
+reverses the two executable claim observations from `[true, false]` to
+`[false, true]`.
+
+The pinned identity and Isabelle backends accept both versions.
+The HOL printer stops at the numeric-variable transformation above.
+[Method lookup](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/src/typecheck.ml#L1797-L1817)
+also rejects the unopened and shadowed method names. A published
+numeric selector must resolve to the original key, class and slot.
+For an omitted selector, the supplement requires an unqualified
+class reservation and no colliding value. Both selections check all
+three bodies and reject an index equal to the width in the HOL-only
+method. Pinned Lem accepts this out-of-bounds variant. Without the
+ascription on the argument of `P.helper`, the pinned checker reports
+inconsistent constraints where this linker uses the known instance width.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Numeric.Class.Whole.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Numeric.Class.Whole.Tests
+```
 
 ### Tuple grouping in numeric calls
 

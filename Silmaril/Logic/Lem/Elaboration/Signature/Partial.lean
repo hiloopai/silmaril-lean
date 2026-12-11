@@ -138,7 +138,7 @@ def pattern (start : Nat) : Inference.Pattern ps.length :=
 
 end Template
 
-/-- A partial formal is checked by matching the entire template. The
+/-- A partial annotation is checked by matching the entire template. The
 instance fixes the written names and uniquely determines every hole. -/
 def FitsIn (ns : Namespace) (ps : List String) (t : Surface.Ty) (a : Core.Ty ps.length) : Prop :=
   TupleShape.clear a ∧ ∃ u : Template ns ps t, ∃ σ, u.Fixed σ ∧ u.sig.result.subst σ = a
@@ -155,4 +155,16 @@ def checkIn (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a
   (template? ns ps fuel t).bind (·.check a)
 
 end PartialDomain
+
+/-- A parameter or expression annotation at its checked type. The
+second case demands a formed template and a name-preserving instance. -/
+abbrev Annotation.Fits (ns : Namespace) (ps : List String) (t : Surface.Ty) (a : Core.Ty ps.length) : Prop :=
+  TypeIn ns ps t.val a ∨ PartialDomain.FitsIn ns ps t a
+
+def Annotation.check (ns : Namespace) (ps : List String) (fuel : Nat) (t : Surface.Ty) (a : Core.Ty ps.length) :
+    Option (PLift (Fits ns ps t a)) :=
+  match lowerTypeIn ns ps fuel t with
+  | .ok ⟨b, hb⟩ => if eq : b = a then some ⟨.inl (eq ▸ hb)⟩ else none
+  | .error _ => (PartialDomain.checkIn ns ps fuel t a).map fun h => ⟨.inr h.down⟩
+
 end Silmaril.Logic.Lem.Elaboration

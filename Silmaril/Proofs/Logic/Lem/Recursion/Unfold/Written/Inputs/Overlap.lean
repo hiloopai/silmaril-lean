@@ -20,9 +20,11 @@ theorem disjoint (a : Source.Written.Curried.all t e s d pub plan) (u : Contract
     generalize Library.Lists.Unfoldr.publication = output at a
     generalize eq : Source.Written.Curried.singleton _ (context h) = other at a
     rcases a with a | a | a
-    · cases a
-      have bad := congrArg (fun p => (first p).params.length) eq
-      cases bad
+    · cases a with
+      | install _ js =>
+        obtain ⟨_, _, _, two, _⟩ := h.src.formals
+        obtain ⟨_, _, one⟩ := (js ⟨0, by simp⟩).rhs.unary
+        cases two.symm.trans one
     · cases a
       have bad := congrArg (fun p => (first p).params.length) eq
       cases bad

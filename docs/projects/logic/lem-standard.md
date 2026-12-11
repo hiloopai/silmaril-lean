@@ -1007,9 +1007,16 @@ Extend the reader with `reader.union ((Reconstruction.Whole.Datatypes.reader
 p).atTypes p.types).install` to check datatype jobs as well.
 This callback supplies the designated-runtime law. Apply
 `named_datatype` or `pinned_datatype` for the candidate model.
-The scalar wrapper comparator can cross a type transport that blocks
-kernel reduction. In that case check the stored syntax directly and
-use `wrapper_covered`.
+For scalar specifications the installer, `libraryHereWith` and
+`Library.Adapter.verifySymbol?` use the same incoming operation.
+[`Basis.includeAt`](../../../Silmaril/Logic/Lem/Elaboration/World/Carriers.lean)
+records carrier equality in the refinement on the input symbol. Its
+map can reduce without evaluating a cast of the whole inclusion.
+[`Library.Adapter.importsAt_eq`](../../../Silmaril/Logic/Lem/Library/Adapter/Defs.lean)
+and [`Standard.scalarAdapter`](../../../Silmaril/Logic/Lem/Standard/Dispatch.lean)
+prove equality with the transported imports and adapter. The
+[reduced String link](lem-patterns.md#registered-string-and-set-pattern-families)
+checks both conversion wrappers and the empty literal in the kernel.
 
 The [kernel regression][whole-tests] links `Maybe` and resumes with
 `Num` and `Function_extra`. It matches the entire three-file batch.
@@ -1018,7 +1025,7 @@ Both satisfy unique description. Switching just the addition slot to
 subtraction falsifies the catalogue specification while preserving
 every compiled equation. Full pinning cannot cover both inputs.
 A second check recovers a two-dictionary body before an inline
-replacement. The executable regression combines a scalar wrapper,
+replacement. Another kernel regression combines a scalar wrapper,
 a datatype, a definition and a pattern match in an assertion.
 
 #### Larger declaration policies
@@ -1065,9 +1072,11 @@ and qualified values. For an installation-specific input check, use
 [`Classes.Reconstruction.Whole.withSignatures`][class-inputs] with
 `Development.freshReference` and
 `Classes.Reconstruction.Whole.Under.install p inc 256 hooks`.
-The [component tests][component-tests] check both sides of a duplicated
-addition table and a three-file mathematical description link with an
-admitted model on each target.
+The [component tests][component-tests] duplicate the addition table.
+On both targets the kernel checks that the wrapper reader succeeds
+exactly when it selects the installed side, even though both sides
+give the same reference value. The tests also check a three-file
+mathematical description link with an admitted model on each target.
 
 #### Num type headers
 

@@ -38,6 +38,8 @@ abbrev isa := p.target == .isabelle
 abbrev Use := {u : TermUse names (Emitted.Native.table (isa p)) (imported p s).development
   (Ty.arrows ins Emitted.Q) (rhs (isa p)) // u.ref = occurrence p s}
 
+attribute [local irreducible] imported
+
 def find? : Option (Use p s) :=
   (Readback.selected (imported p s).development).findSome? fun site =>
     (site.term? names _ Standard.VerifiedTargets.Emitted.Ground.symbolEq (ref p s).key
@@ -45,7 +47,7 @@ def find? : Option (Use p s) :=
 
 def use : Use p s := (find? p s).get (by cases p <;> lem_rfl)
 
-attribute [local irreducible] imported use
+attribute [local irreducible] use
 
 def srcModel : @Model D (imported p s).development.world.frag :=
   (imported p s).development.world.runtimeAt (imported p s).development.files.extension.types_eq

@@ -13,7 +13,7 @@ open Elaboration (World Scope)
 open Source.Written (decl)
 
 variable {w : World} {s : Scope} {ps xs : List String} {S : Signature ps.length xs.length}
-  (o : Origin w s ps xs S) {span : Surface.Span} {ts : Surface.Targets}
+  {e : Exports ps S} (o : Origin w s ps xs S e) {span : Surface.Span} {ts : Surface.Targets}
 
 def slot (i : Fin (Whole.operands (decl span ts (List.ofFn o.binding)).val).length) : Fin xs.length :=
   (Source.Written.position i).cast List.length_ofFn
@@ -34,7 +34,8 @@ inductive Contract (t : Surface.Target) : Whole.Contract where
       Contract t (o.install (d := decl span ts (List.ofFn o.binding)) q hr rfl sel).extension s
         (decl span ts (List.ofFn o.binding)) {values := xs} (plan o)
 
-def certified {t} (q : Program o) (hr : w.rules = some (rules t)) (sel : Elaboration.selected t ts = true) :
+def certified {t} (o : Origin w s ps xs S) (q : Program o) (hr : w.rules = some (rules t))
+    (sel : Elaboration.selected t ts = true) :
     Whole.Installation (Contract t) (o.install (d := decl span ts (List.ofFn o.binding)) q hr rfl sel).extension s
       (decl span ts (List.ofFn o.binding)) {values := xs} :=
   ⟨plan o, .group o q hr sel, trees o⟩

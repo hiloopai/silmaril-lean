@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Headers
 public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Size
+public import Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Unsigned
 public import Silmaril.Logic.Lem.Directives.Linker.Fallback.Defs
 
 /-! # External requests, unavailable defaults and constructor replacements -/
@@ -51,6 +52,11 @@ inductive Entry : {w v : World} → Extension w v → Surface.Decl → Publicati
       Library.Word.Template.read [] (.replacement e) = some (Library.Word.Symbol.nativeSize.template t) →
       SizeParameter s.visible → (r : Size) → r.rhs = e.val →
       Entry (.id w) ⟨l, .directive (.termRep t .function id [] (.replacement e))⟩ pub
+  | unsigned {w l id x y e pub} (a : Subject t w s id [x,y] (.replacement e) pub) (o : Library.Word.Shift) :
+      t = .isabelle → a.key = (Unsigned.symbol o).key → a.sig = (Unsigned.symbol o).scheme →
+      Library.Word.Template.read [x,y] (.replacement e) = some ((Unsigned.symbol o).template t) →
+      (u : Unsigned) → u.Slots x.val y.val → u.rhs = e.val →
+      Entry (.id w) ⟨l, .directive (.termRep t .function id [x,y] (.replacement e))⟩ pub
   | deferred {w l pub} (a : Fallback.Bare) (sig : Signature) (k : Key) :
       Fallback.Defers t w.frame s a.node pub w.frame → Fallback.Typed s a sig k →
       w.lookup k = none → w.familyAt k = none → Entry (.id w) ⟨l, a.node⟩ pub
@@ -79,6 +85,10 @@ def Entry.operand : Entry p s f d pub → (i : Fin (Whole.operands d.val).length
   | .size (e := e) _ _ _ _ _ r same =>
     let u := r.body p w s.visible
     onlyOperand (e := e) ⟨⟨["a"], [], Fin.elim0, .nat, Form p w s.visible ["a"] u.needs⟩, same ▸ u.tree⟩
+  | .unsigned (x := x) (y := y) (e := e) _ _ _ _ _ _ u slots same =>
+    let b := u.body p w s.visible slots
+    onlyOperand (e := e) ⟨⟨[], [x.val,y.val], fun _ => Unsigned.word, Unsigned.word,
+      Form p w s.visible [] b.needs⟩, same ▸ b.tree⟩
   | .deferred a sig k _ typed hv hf => onlyOperand (e := a.binding.body)
       ⟨⟨sig.params, [], Fin.elim0, sig.result, Deferred s w a sig k⟩, .form (.ref typed hv hf) fun i => i.elim0⟩
   | .ordering (pos := l) o c _ _ _ _ found _ => onlyOperand (e := ⟨l, .backend (OrderingTokens.token o)⟩)

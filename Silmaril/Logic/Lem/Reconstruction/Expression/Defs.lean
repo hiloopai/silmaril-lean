@@ -38,7 +38,7 @@ inductive Typed (known : Key → Scheme → Prop) (ns : Namespace) (ps : List St
   | bool {ls Γ b} : Typed known ns ps X ls Γ (.lit (.bool b)) .bool
   | paren {ls Γ e a} : Typed known ns ps X ls Γ e.val a → Typed known ns ps X ls Γ (.paren e) a
   | block {ls Γ e a} : Typed known ns ps X ls Γ e.val a → Typed known ns ps X ls Γ (.block e) a
-  | typed {ls Γ e t a} : TypeIn ns ps t.val a → Typed known ns ps X ls Γ e.val a →
+  | typed {ls Γ e t a} : Annotation.Fits ns ps t a → Typed known ns ps X ls Γ e.val a →
       Typed known ns ps X ls Γ (.typed e t) a
   | app {ls Γ f x a b} : Typed known ns ps X ls Γ f.val (.arr a b) → Typed known ns ps X ls Γ x.val a →
       Typed known ns ps X ls Γ (.app f x) b
@@ -83,7 +83,7 @@ inductive Tree {F : Fragment} (get : Lookup F) (ns : Namespace) (ps : List Strin
   | bool {ls Γ b} : Tree get ns ps X ls Γ (.lit (.bool b)) .bool
   | paren {ls Γ e a} : Tree get ns ps X ls Γ e.val a → Tree get ns ps X ls Γ (.paren e) a
   | block {ls Γ e a} : Tree get ns ps X ls Γ e.val a → Tree get ns ps X ls Γ (.block e) a
-  | typed {ls Γ e t a} : TypeIn ns ps t.val a → Tree get ns ps X ls Γ e.val a →
+  | typed {ls Γ e t a} : Annotation.Fits ns ps t a → Tree get ns ps X ls Γ e.val a →
       Tree get ns ps X ls Γ (.typed e t) a
   | app {ls Γ f x a b} : Tree get ns ps X ls Γ f.val (.arr a b) → Tree get ns ps X ls Γ x.val a →
       Tree get ns ps X ls Γ (.app f x) b

@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Lem.Pattern.Linker.Expression.Thms
 public import Silmaril.Logic.Lem.Pattern.Linker.Constraints.Mixed
-public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Check
+public import Silmaril.Logic.Lem.Pattern.Linker.Keys.Local.Defs
 
 /-! # Pattern expression steps using the linker's recursive checker -/
 
@@ -108,13 +108,20 @@ def withInput {β : Type} (keys : Option (Keys.Context w ns ps)) (src : Surface.
   let r ← resultTypeWith R l choose a rows span resultHint
   finish a r u ok choose
 
+/-- Both routes to an input check the original arms and use the same
+coverage condition. -/
+def admitInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
+    (span : Surface.Span) (a r : Ty ps.length) (u : Term w.frag l.ctx a)
+    (ok : Justified w ns (child (ps := ps) l src u)) (choose : Surface.Pattern → Recur w ns ps) :
+    Check (ResultStep R ns l e) := do
+  let m ← Expression.admitWith R l a r (fun p => Expression.expect (lower (choose p)) r) rows span
+  return ⟨r, m.atInput u, _, denotes_input h u m, by
+    simpa only [List.forall_mem_cons] using And.intro ok (bodies_checkedWith choose m)⟩
+
 def checkInputWith (keys : Option (Keys.Context w ns ps)) (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
     Check (ResultStep R ns l e) :=
-  withInput R go l keys src rows span resultHint fun a r u ok choose => do
-    let m ← Expression.admitWith R l a r (fun p => Expression.expect (lower (choose p)) r) rows span
-    return ⟨r, m.atInput u, _, denotes_input h u m, by
-      simpa only [List.forall_mem_cons] using And.intro ok (bodies_checkedWith choose m)⟩
+  withInput R go l keys src rows span resultHint (admitInput R l src rows h span)
 
 def checkInput (src : Surface.Expr) (rows : Rows) (h : Input R e src rows)
     (span : Surface.Span) (resultHint : Option (Ty ps.length)) :
@@ -188,6 +195,28 @@ def guidedWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) :
 def guided? (span : Surface.Span) : (node : Surface.ExprNode) → Option (Check (ResultStep R ns l node)) :=
   guidedWith? R go l none span
 
+/-- An immediately supplied local function can take its missing key from
+the consumer's original arrow. Recheck both original children with that
+key, even when the consumer returns a Boolean. -/
+def suppliedFunction? (c : Keys.Context w ns ps) (span : Surface.Span)
+    (b : Surface.Binding Surface.Expr) (body : Surface.Expr) (a r : Ty ps.length) :
+    Option (Check (ResultStep R ns l (.letIn b body))) := do
+  let v := Expression.localBinding R b
+  let p := v.1
+  let src := v.2
+  guard (!TupleShape.clear a && (c.inputKey src a).isNone)
+  let (x, none) ← simple p | none
+  guard (c.binder R x)
+  let out ← c.expected.elim (Shape.recover r) (Shape.keyAt r)
+  let k ← c.functionKey? x.val a src body out
+  let guided : Recur w ns ps := fun xs Γ e hint =>
+    c.go xs Γ (c.keys.forward (ls := c.names) xs Γ) e hint (some k.val.val)
+  return do
+    checkRowShape p src
+    let ⟨⟨t,u⟩, ok⟩ ← recur guided l src (some a)
+    unless t = a do reject src.span "incompatible local function type"
+    admitInput R l src [(p,body)] (.letIn b body) span t r u ok (c.body R (some k.val.val) (some out.val))
+
 /-- Only guide local functions with missing parameter types. Solve the
 initializer and its uses together, then recheck both in their original
 scopes. An indeterminate solve leaves the ordinary let checker in charge. -/
@@ -197,8 +226,10 @@ def localFunctionWith? (keys : Option (Keys.Context w ns ps)) (span : Surface.Sp
     let v := Expression.localBinding R b
     let .lambda params _ := v.2.val | none
     guard (params.any fun p => (Expression.annotated R p).isNone)
-    let (_, r) ← Constraints.mixedHints R ns l [(v.1, body)] (some v.2) none hint
-    return checkInputWith R go l keys v.2 [(v.1, body)] (.letIn b body) span (some r)
+    let (a, r) ← Constraints.mixedHints R ns l [(v.1, body)] (some v.2) none hint
+    match checkInputWith R go l keys v.2 [(v.1, body)] (.letIn b body) span (some r) with
+    | .ok u => return .ok u
+    | .error err => return (keys.bind (fun c => suppliedFunction? R l c span b body a r)).getD (.error err)
   | _ => none
 
 def checkNodeWith (keys : Option (Keys.Context w ns ps)) (span : Surface.Span) (hint : Option (Ty ps.length)) :

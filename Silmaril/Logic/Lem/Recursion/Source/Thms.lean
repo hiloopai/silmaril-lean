@@ -12,28 +12,28 @@ namespace Silmaril.Logic.Lem.Recursion.Source
 
 open Core
 
-variable {I : TypeModel} {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding}
+variable {I : TypeModel} {w : Elaboration.World} {s : Elaboration.Scope} {bs : List Binding} {ps : List String}
 
-theorem Header.fresh (h : Header w s bs) (k c) (hc : h.lookup k = some c) : w.lookup k = none :=
+theorem Header.fresh (h : Header w s bs ps) (k c) (hc : h.lookup k = some c) : w.lookup k = none :=
   Proofs.fresh h k c hc
 
-theorem Header.unique_key (h : Header w s bs) (k l c)
+theorem Header.unique_key (h : Header w s bs ps) (k l c)
     (hc : h.lookup k = some c) (hd : h.lookup l = some c) : k = l :=
   Proofs.unique_key h k l c hc hd
 
 /-- Recover the source equation from any validating expansion, including
 the one returned by the whole-file soundness theorem. -/
-theorem Row.equation {h : Header w s bs} {g : Group w.frag h.sig}
+theorem Row.equation {h : Header w s bs ps} {g : Group w.frag h.sig}
     {M : Model (w.frag.sum h.sig.fragment)} {i : Fin h.names.length} {src : Binding}
     {p : Pattern (h.sig.dom i)} (r : Row h src p (h.sig.cod i))
     (std : (M.reduct Hom.left).reduct w.data = Data.model) (valid : g.Valid M)
-    (hc : r.clause ∈ (g.rules i).clauses) (δ : TyEnv 0) (ρ : Env δ p.ctx) :
+    (hc : r.clause ∈ (g.rules i).clauses) (δ : TyEnv ps.length) (ρ : Env δ p.ctx) :
     M _ (.inr (.fn i)) δ (p.term.eval builtinModel δ ρ) = r.rhs.term.eval M δ ρ :=
   Proofs.equation r std valid hc δ ρ
 
 namespace Accepted
 
-variable (q : Accepted w s bs)
+variable (q : Accepted w s bs ps)
 
 theorem lookup (i : Fin q.header.names.length) :
     q.world.lookup (s.key (q.header.names.get i)) = some (q.header.entry i) :=
@@ -56,7 +56,7 @@ theorem valid : q.group.Valid (@Elaboration.World.model q.world I) :=
   q.expand_valid w.model
 
 theorem runtime_valid : @Group.Valid w.types _ _ _ _ q.group q.world.runtime :=
-  @Accepted.expand_valid _ _ _ w.types q w.runtime
+  @Accepted.expand_valid _ _ _ _ w.types q w.runtime
 
 theorem unique (M : Model (w.frag.sum q.header.sig.fragment))
     (old : M.reduct Hom.left = w.model) (hv : q.group.Valid M) : M = q.world.model :=

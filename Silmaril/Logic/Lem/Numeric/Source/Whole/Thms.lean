@@ -3,11 +3,31 @@ module
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Defs
 public import Silmaril.Logic.Lem.Reconstruction.Whole.Thms
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Whole.Installation
+import Silmaril.Proofs.Logic.Lem.Numeric.Source.Whole.Binding
 
 /-! # Matching the written numeric operands of actual Standard installations -/
 
 public section
 namespace Silmaril.Logic.Lem.Numeric.Source.Whole
+section
+open Elaboration (Namespace Frame)
+open Meaning (DomainForms Meanings values)
+variable {T : Core.TypeModel} {w : Frame} {ns : Namespace} {sig : Signature}
+  {initial : Locals sig} {raw e : Surface.ExprNode} {X : DomainForms sig}
+  {t : Expr w.frag sig.scheme.ranges (ctx initial) sig.scheme.body}
+
+/-- Reclose the recovered operand at every admitted assignment. The extension supplies only readings of the inner tree. -/
+theorem recover (hd : w.types = Vector.types T) (inh : Populated sig)
+    (μ : ∀ ν ok, Meanings (Vector.types T) (X ν ok)) {u : OpenTerm w.frag sig}
+    (h : Header ns raw u.locals u.type initial e sig.scheme.body) (close : h.Agrees (u := u) t)
+    (body : ∀ ν ok, Meaning.Reads w.lookup ns (w.runtimeAt hd) ok
+      (values (ns := ns) hd ok (μ ν ok)) u.locals raw u.term) :
+    ∃ (a : Operand ns sig initial raw e) (ys : Trees w ns raw (a.family w inh X)),
+      ∀ ν ok δ ρ, a.value hd w.runtime μ ys ν ok δ ρ = t.eval (w.runtimeAt hd) ν ok δ ρ :=
+  Proofs.read hd inh μ h close body
+
+end
+
 open Elaboration (World Scope Publication Extension bindingRhs Job CheckedInstallation)
 open Reconstruction.Whole (Contract Plan Installation Covered covered_iff)
 variable {t : Surface.Target} {T : Core.TypeModel} {s : Scope}

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Lem.Numeric.Source.Whole.Header
+public import Silmaril.Logic.Lem.Numeric.Source.Whole.Wrapping
 public import Silmaril.Logic.Lem.Numeric.Source.Whole.Forward
 import Silmaril.Proofs.Logic.Lem.Numeric.Source.Whole.Opening
 
@@ -17,6 +17,13 @@ variable {gs : Resolution F s} {t : Expr F s.scheme.ranges (ctx ls) a} {w : Fram
 
 theorem Outer.binding {b name rhs} (h : bindingRhs b = some (name, rhs)) : Outer b.body.val rhs.val :=
   Proofs.outer h
+
+/-- Opening preserves the exact symbolic expression, including the
+reference substitutions in the operand. -/
+theorem open_body_eq (h : LowersIn gs ls e t k) (outer : Outer raw e) :
+    ∃ (u : OpenTerm F s) (j : s.params.Ty) (hdr : Header gs.ns raw u.locals u.type ls e a),
+      LowersIn gs u.locals raw u.term j ∧ hdr.wrap u.term = t ∧ hdr.Agrees (u := u) t :=
+  Proofs.open_body_eq h outer
 
 /-- The checked function encloses a lowering for the exact expression
 written after the equal sign. -/

@@ -82,4 +82,13 @@ theorem cyclic_iff {u : Bodies F sig} (eq : step u M δ = (group F true).step (m
     funext x y
     exact one.elim _ _
 
+theorem cyclic_solution_iff {u : Bodies F sig} (eq : step u M δ = (group F true).step (m := Id) M) :
+    Nonempty (Solution u M δ) ↔ Subsingleton (δ 0).carrier := by
+  refine ⟨fun ⟨v⟩ => ⟨fun x y => Classical.byContradiction fun ne => ?_⟩,
+    fun h => ((cyclic_iff δ M eq).mpr h).map Descent.solution⟩
+  obtain ⟨a, b, diff, _⟩ := separates δ M x y ne
+  have law := v.solves_iff
+  rw [eq] at law
+  exact diff (((law _).mp a).trans ((law _).mp b).symm)
+
 end Silmaril.Logic.Lem.Recursion.HigherOrder.Mutual.Pick.Proofs

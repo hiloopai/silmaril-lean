@@ -76,11 +76,102 @@ chosen expression rules. See the [reader and its limits](#original-directive-ope
 Run [`python3 -B tests/lem/paired_source.py`](../../../tests/lem/paired_source.py)
 to compare the [original cases](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/PromiseTests.lean)
 in four stock input-only modes and inspect the four printed assertions.
-This does not run external prover kernels. Stock can check a representation
-in a child module for a parent promise, or allow a formal to shadow a
-constructor. This rule declines both. A single Standard selection skips
-inactive bodies, including faulty ones that stock may reject. The paired
-check requires both active installations.
+This does not run external prover kernels. The local rule declines
+constructor shadowing and representations in another block. A single
+Standard selection skips inactive bodies, including faulty ones that
+stock may reject. The paired check requires both active installations.
+
+### Constrained signatures and implementations in another block
+
+Stock Lem accepts the following two files. The [checker][term-source]
+resolves the subject, takes the written formals from its **plain** type
+and rejects unsatisfied class constraints in the RHS.
+
+```lem
+(* base.lem *)
+class (Tag 'a) val tag : 'a -> bool end
+instance (Tag bool) let tag x = x end
+val f [`alt`] : forall 'a. Tag 'a => 'a -> bool
+```
+
+```lem
+(* client.lem *)
+import Base
+declare hol target_rep function Base.alt x = true
+declare isabelle target_rep function Base.f x = false
+assert p : Base.alt true
+```
+
+The call requires a `Tag bool` instance even though neither body uses
+it. A body can call `Base.tag true` with the preceding instance.
+`Base.tag x` fails at the rigid type variable. Adding a formal for the
+dictionary also fails. In the example stock prints `T` and `False`.
+The Lean regression proves the two observations and the equation for
+arbitrary carriers, dictionary fields and arguments.
+
+Import [`Directives.Linker.Forward.Thms`](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Thms.lean).
+Use `Forward.linkSources t ss [["Base","f"]]` or `Forward.linkParsed`
+with the original batch. Supply canonical keys, even when a directive
+uses an ASCII alias. The [supplement](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Adapter.lean)
+reserves spellings at the original `val`, retaining its tuple shape,
+rigid type parameters and ordered class constraints. No symbol exists
+until the selected definition. The later directive can be in the same,
+parent, child or sibling module or an importing file. It checks the
+curried RHS in that scope with **no** dictionary locals. It then
+abstracts over the required dictionaries and records the qualification
+for ordinary class application. Other keys use the existing policies.
+
+The [batch check](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Check.lean)
+requires a duplicate-free list matching all reservations. For each key
+`Linked.equation` recovers the two ordered installations, the frozen
+scheme, the checked RHS and the matching definition in the linked
+code. The low-level hooks alone do not guarantee discharge.
+
+* `Equation.sources`, `.lowers` and `.runtime` tie the original
+  declarations to the final term and runtime symbol.
+* `Added.bijective` gives unique expansion for this definition and its
+  note. `Equation.models` gives the equation for every type assignment
+  and dictionary tuple in every final model of the contract obtained by
+  following the actual definition and suffix. The body is evaluated in
+  the reduct at the directive. The prefix contract and installation
+  policy are parameters.
+* `Equation.eval` additionally takes a matching intrinsic reader tree
+  and the data, list and expression laws in that reduct. It gives the
+  same equation for the tree's independent denotation.
+
+The [examples](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Tests.lean)
+use `CrossTarget.Spine.checkStrict` on both links and the same
+`paired_source.py` runner. An unused bare `val` may pass stock but
+cannot discharge a requested key. An invalid Coq-only body may pass
+both selected links and fail strict checking. The supplement excludes
+foreign quotations, length families, existing definitions and dedicated
+primitive installations. It does not register an inline expansion,
+validate emitted target terms or assert agreement of distinct targets.
+
+An ordinary `let {isabelle} f x = tag x` **can** use the declared
+dictionary. Link that selection with Standard and use the supplement
+only on the side with the pure representation. The mixed regression
+passes `Spine.checkStrict`.
+
+For an ordinary `let {ocaml} f x = tag x` between the constrained
+`val` and both representations, neither prover installs the binding.
+The existing strict check for a private alternative requires a live
+symbol at that point. [`Forward.checkJoint`](../../../Silmaril/Logic/Lem/Directives/Linker/Forward/Joint.lean)
+reuses the manual selection checks and `Spine.checkAccounted`. Only
+an OCaml-only ordinary binding can use the additional rule. Both
+sites must have the **vacant** primary, the original preceding local
+signature, the frozen qualification and an unambiguous plain type.
+The rule checks the original binding with the ordered dictionary
+locals in each actual world, comparing the scopes and loading matching
+instance tables there and at the end. An instance registered later
+cannot discharge a ground call here.
+
+`Alternative.Pair.atSource` identifies the original binding on both
+sides. `Alternative.Body.stable` transports its checked term's value
+without installing it or equating it to either representation.
+`joint_iff_strict` recovers the strict manual policy when there are
+no such additional witnesses. The inactive rule gives no OCaml
+execution semantics.
 
 ### Representing an existing value
 
@@ -834,7 +925,8 @@ python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directive
 
 ### Selected external requests in Whole
 
-Extend a bundle with the [printer callback](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Read.lean)
+`Bundle.component` already includes the library printer checks.
+For a custom bundle, add the [printer callback](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Read.lean)
 using the Standard component and the active hooks of the containing
 policy. Keep the other callbacks for interpreted expressions, type
 declarations and specifications.
@@ -919,6 +1011,80 @@ cover both selections, missing operation entries and altered declarations.
 lake build --wfail +Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
 lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Linker.Whole.Printers.Tests
 python3 -B tests/lem/external_formats.py /path/to/lem --inventory /tmp/directives.tsv
+```
+
+### Selected example printers in Whole
+
+For the HOL4 **Cmm policy only**, import the
+[Cmm reader](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Read.lean)
+and place it first. The generic library reader can already return an
+open request for a printer on a live symbol. The first successful
+reader supplies the evidence retained by `Bundle.union`.
+
+```lean
+open Silmaril.Logic.Lem Elaboration Reconstruction.Whole
+
+example (p : Standard.Prepared .hol) {r : Rules} (inc : Component p.rules r p.types)
+    (B : Bundle (some r) p.types) : Bundle (some r) p.types :=
+  (Bundle.ofInstall (Directives.Cmm.Whole.reader p inc)).union B
+```
+
+The [contract](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Defs.lean)
+requires the original located quotation, canonical subject, publication and
+transition. Each single operand requests the **public** type in the same
+partial operation table as the library printers. A request can be impossible.
+The [laws](../../../Silmaril/Logic/Lem/Directives/Cmm/Whole/Thms.lean)
+distinguish four [original sites](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/cpp/cmm.lem#L130-L153).
+
+| Line | Transition and interpretation |
+|---|---|
+| 132 | Identity. Check the preceding `strict_total_order_over` body and the frozen Eq, SetType prefix. The HOL4 `strict_linear_order` takes the relation first. `order_missing` rules out supply at Boolean elements from any table restricted to that signature. Even a swapped call can disagree on reflexivity. |
+| 144 | Identity. Check `finite_prefixes` and the SetType, Eq prefix. Given realized membership and finiteness, `prefixes_iff` characterizes agreement by finiteness of the full predecessor set of each member. |
+| 149 | Definition. Check the pending `countable` signature, vacancy and exact added Core formula for an injection into the naturals. |
+| 153 | Definition. Check the pending `minimal_elements` signature, vacancy and exact added formula excluding a distinct predecessor in the given set. |
+
+`bijective` proves unique extension of admitted models at all four
+steps. For the last two, `linked` gives the original Core equation at
+the final public key in every admitted interpretation, using the reduct
+to the preceding primitives. With the designated data and set codecs
+and full quantification, `set_iff` equates agreement of a supplied
+operation with its mathematical predicate at the given instance.
+The [cross-target counterexamples and native checks](#cmm-set-operations)
+still apply. The [HOL4 regression](../../../tests/lem/cmm_order.py)
+checks the rejected Boolean caller. The three type substitutions
+at lines 189, 193 and 197 use the abstract carriers already supplied by
+`Bundle.directiveConfig`.
+
+[BitwiseCompatibility](https://github.com/rems-project/lem/blob/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/examples/ppcmem-model/bitwiseCompatibility.lem#L18-L44)
+has four direct Isabelle quotations and three shifts. For each shift
+`Printers.reader` requires the Word catalogue's key, scheme and template,
+plus the [original application tree](../../../Silmaril/Logic/Lem/Directives/Linker/Whole/Printers/Unsigned.lean)
+and the two formal slots. The empty quotation contributes no printed
+characters. Its semantic rule applies the infix operator to the first
+word. The second word passes through `unat`. This reader accepts the
+shown parentheses and alpha-renamed formals. It declines other groupings.
+`Unsigned.implements` needs the realized 32-bit Word symbol and the three
+local operation equations. `Unsigned.table_eqs` exhibits one partial table
+for all three shifts. The [PPC client test](../../../tests/lem/ppc.py)
+checks emitted right shifts with both argument orders.
+Resolving these names in a generated Isabelle theory
+is a separate obligation. No HOL4 shift implementation is inferred.
+
+The optional [example audit](../../../tests/lem/directives/Examples.lean)
+compares the selected declarations in all 12 example roots with the
+issuing jobs in their original compiler-reported import closures. It
+checks all seven HOL4 Cmm directives and all seven Isabelle bitwise
+directives, including token, scope, dictionary and argument mutations.
+Together with the library run this accounts for directive demand in
+the 42-root checkpoint. Transform is a rejected library root.
+These counts concern distinct source occurrences. They do not give
+a kernel proof for the entire corpus, establish arbitrary native imports,
+or discharge every job in each closure.
+
+```sh
+lake build --wfail +Silmaril.Logic.Lem.Directives.Cmm.Whole.Tests
+lake env leanchecker --fresh Silmaril.Logic.Lem.Directives.Cmm.Whole.Tests
+python3 -B tests/lem/external_formats.py /path/to/lem --examples --inventory /tmp/directives.tsv
 ```
 
 ## Checking a native replacement at a use

@@ -58,7 +58,7 @@ private theorem seed_eq : u.seed.value M δ q = (v.denote δ).point := by
   simp only [seed, Term.value, Optional.defaultTerm, Term.eval, Includes.eval, Data.eval_fst, Lists.eval_nil]
   rfl
 
-private theorem step_eq (x : Val δ a) (f : Val δ (.arr k v)) :
+theorem step_eq (x : Val δ a) (f : Val δ (.arr k v)) :
     u.step.value M δ x f q = (u.candidate δ q x).getD (f q) := by
   unfold step Term.value
   simp only [Term.eval, Ordered.weaken_eval, Includes.eval, Data.eval_fst, Data.eval_snd]
@@ -68,6 +68,13 @@ private theorem step_eq (x : Val δ a) (f : Val δ (.arr k v)) :
   change (if hit then (fun r => (if pass r then (fun _ => pair.2) else f) r) else f) q =
     (if hit then (if pass q then some pair.2 else none) else none).getD (f q)
   by_cases yes : hit = true <;> by_cases ok : pass q = true <;> simp [yes, ok]
+
+theorem cons_iff (f : Val δ (type a k v)) :
+    (fun x xs => f (x :: xs)) = (fun x xs => u.step.value M δ x (f xs)) ↔ u.Equations δ f := by
+  refine funext_iff.trans (forall_congr' fun x => funext_iff.trans (forall_congr' fun xs =>
+    funext_iff.trans (forall_congr' fun q => ?_)))
+  simp only [step_eq, ← candidate_iff]
+  cases u.candidate δ q x <;> simp
 
 theorem value (xs : List (Val δ a)) :
     u.body.value M δ xs q = (u.scan δ xs q).getD (v.denote δ).point := by

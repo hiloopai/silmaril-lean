@@ -125,7 +125,7 @@ public theorem libraryHereWith_along (p : Prepared t) {r : Rules} (inc : Compone
       (libraryHereWith p inc hr hd).hom.comp e.hom := by
   let _ := Library.Scalar.types p.types
   unfold libraryHereWith
-  dsimp only [includeThrough]
+  simp only [Library.Adapter.importsAt_eq, Component.includes, includeThrough]
   erw [carry e hr (hd.trans p.scalars.eq_types.symm)]
   rfl
 

@@ -643,6 +643,54 @@ have their own `clients` field and do not contribute to the root counts.
   the two client claims at type `bool` evaluate to false. This choice
   does not establish what a particular external interpretation returns.
 
+## Checking the original library union
+
+Run the optional [union gate](../../../tests/lem/library/whole.py) from a
+clean checkout with Git, Python 3.10+ and the repository's Lean toolchain.
+It builds a temporary shared library. Allow more than 9 GiB of memory
+for the certificate traversal and several minutes per selection. Pass an
+absolute path to a local Lem Git repository to avoid the network fetch.
+Use a new path for `--out`, or omit it to discard the per-job report.
+
+```sh
+PYTHONPATH=tests/lem python3 -B -m library.whole --out /tmp/lem-union.jsonl
+```
+
+The input is one batch of the 29 original library files emitted at
+[Lem 3802cb04](https://github.com/rems-project/lem/tree/3802cb04b53d5f1096a464e51ecbfb2a750a7ccd/library).
+The gate verifies their bytes against Git. Upstream rejects Transform,
+which is excluded before parsing. The [driver](../../../tests/lem/library/Whole.lean)
+uses the [shared supplements](../../../tests/lem/standard/Supplements.lean)
+and links the same named sources once per target. It requires these
+counts and zero declined rows, with consecutive job indices in dependency
+order and no exceptions by job name.
+
+| Selection | Definitions | Claim matrices | Installations | All jobs |
+|---|---:|---:|---:|---:|
+| HOL4 | 173 | 1,289 | 2,410 | 3,872 |
+| Isabelle/HOL | 172 | 1,287 | 2,357 | 3,816 |
+
+For each selection the JSONL contains the per-site `ReaderAt.report`
+followed by a separate flag for `ReaderAt.readBuild?` on the same build.
+The latter must return a certificate. That traversal retains expression
+readings and checks existence of the matching installation trees. The
+output records success, without serializing the certificate or reducing
+the batch in the kernel. Neither check evaluates claims, supplies
+foreign printer semantics or proves agreement of the two targets.
+The mathematical profile includes release widths and unfoldr with an
+empty list off domain. HOL4 also supplies an empty ordered list, which
+enumerates only the empty set.
+
+To reproduce the baseline at [85c009c21a](https://github.com/hiloopai/silmaril-lean/commit/85c009c21a06783fad3e279fe7271f59449eaa14),
+keep the driver outside that revision's clean worktree. Its imports
+and Lake builds then resolve in the pinned worktree.
+
+```sh
+gate="$PWD/tests/lem/library/whole.py"
+git worktree add --detach ../lem-union-base 85c009c21a06783fad3e279fe7271f59449eaa14
+(cd ../lem-union-base && PYTHONPATH=tests/lem python3 -B "$gate" --out /tmp/lem-union-base.jsonl)
+```
+
 ## Library contracts
 
 For original libraries, import [`Library.Whole.Supplied`][lib-supplied].

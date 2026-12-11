@@ -63,6 +63,92 @@ jq -r '.roots[] | select(.group == "tests") | . as $r |
    $m, $s.phase, $s.rootJobs, $s.jobs, $s.file, $s.line, $s.message] | @tsv' /tmp/positive.json
 ```
 
+## Typed readings
+
+The same command requests a [Whole reading][read-positive] of each
+successful test history, including the partial Out10 history in
+`refutation`. A rejected datatype group has no such history. Source
+selection, named supplies, optional `completion` and `phase` retain
+their meanings. An incomplete reading does not undo a link.
+
+* `typed.rootRead` records whether `ReaderAt.readings?` returns the
+  issuing file's complete set of typed readings. For a decline the
+  [shared report][read-jobs] visits every job in its preceding world.
+  `rootMatched` counts the jobs that matched. `exceptions` lists
+  the other jobs by zero-based index, kind, source line and column.
+* `typed.imports` gives each dependency's filename and the result
+  of `ReaderAt.code?` in link order. A false entry means at least
+  one job in that file lacks a reading with this reader. It does
+  not identify all the missing jobs of that file.
+* `typed.truth` is null. No claim is issued in these test roots.
+  Imported claims are neither evaluated nor assumed true.
+
+The [checkpoint assertions][bounds] verify the import order and account
+for every issued root job. For each policy the summary distinguishes
+reading the whole root from reading the entire closure.
+The partial counts concern only Out10's reduced interface.
+
+The checkpoint requires every job of each of the 13 linked test
+roots. The [local binding reader][local-lets] recovers
+the original tuple and function lets. In `pats3.test36` the local
+function has a refutable singleton-list parameter. The grant applies
+to that parameter, leaving the local binding itself strict. The
+[binary fold reader][binary-read] checks the `classes2` recursive
+installation with its preceding dictionary and fold components.
+The [clause reader][clause-read] checks the three independent
+functions and the interleaved group in `pats3`. Only the
+parameter grant is available to that reader. Both extra readers
+are restricted to the issuing file by `inFile_outside`. The only allowed root declines
+are the two installations at lines 29 and 38 of the partial Out10
+history. Either of those declines may disappear.
+
+The [kernel regression][boundary] withholds the reader for an
+imported type and still checks the client and the following library
+value. The runs on the intact corpus are executable observations.
+For a successful root check, `rootReady` uses `Row.Reading.matched`
+to prove that every root job has a matching source tree. Using this
+result in a kernel proof also requires evidence of that computation.
+
+The ordinary profiles use the Standard installation bundle and the
+[numeric client reader][numeric-client] for expressions. It checks the
+family, inferred sizes and emitted symbol at a use of a sized function.
+
+The [library bundle][bundle] uses the actual prepared carriers, policy
+component and hooks. Under the unextended supplied rules the
+[shared supplements][supplied-read] provide the recursion and
+ordered conversion checks as well. The extra recursive policies
+preserve Standard authorization of headers. Pattern completions and the do primitive
+change no declaration rules. The [relation permissions][relation-policy]
+prove that the shared library supplements cannot override an inductive
+declaration. They do not authorize Out10's refuted total mode.
+
+To inspect the effective policy and the outstanding work per selection,
+run
+
+```sh
+jq -r '.roots[] | select(.group == "tests") | . as $r |
+  ("hol","isabelle") as $t | .[$t] |
+  (if .refutation then "refutation" elif .completed then "completed"
+   elif .supplied then "supplied" else "mathematical" end) as $p |
+  .[$p] as $s | $s.typed as $q |
+  [$r.path, $t, $p, $s.phase, ($s.kind // ""), (.completion // [] | join(",")),
+   $q.rootMatched, $s.rootJobs, ($q.exceptions | tojson),
+   ([$q.imports[]? | select(.[1] == false) | .[0]] | join(",")),
+   ($q.truth | tojson)] | @tsv' /tmp/positive.json
+```
+
+[read-positive]: ../../../tests/lem/positive/Reading.lean
+[read-jobs]: ../../../Silmaril/Logic/Lem/Reconstruction/Whole/Report/Thms.lean
+[bounds]: ../../../tests/lem/checkpoint.py
+[clause-read]: ../../../Silmaril/Logic/Lem/Recursion/Clauses/Written/Read.lean
+[binary-read]: ../../../Silmaril/Logic/Lem/Recursion/Nominal/Binary/Written/Read.lean
+[local-lets]: ../../../Silmaril/Logic/Lem/Pattern/Source/Guard/Local/Original.lean
+[boundary]: ../../../tests/lem/positive/Boundary.lean
+[supplied-read]: ../../../Silmaril/Logic/Lem/Library/Whole/Supplied.lean
+[bundle]: ../../../Silmaril/Logic/Lem/Library/Whole/Defs.lean
+[numeric-client]: ../../../Silmaril/Logic/Lem/Numeric/Source/Whole/Clients.lean
+[relation-policy]: ../../../tests/lem/positive/Relations.lean
+
 ## Assertions on original sources
 
 The supplemented run requires every remaining test diagnostic to be

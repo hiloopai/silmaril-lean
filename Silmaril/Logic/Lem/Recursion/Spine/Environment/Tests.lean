@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Logic.Lem.Recursion.Spine.Environment.Input
+import Silmaril.Logic.Lem.Recursion.Spine.Clauses.Written.Read
+meta import Silmaril.Logic.Lem.Recursion.Spine.Clauses.Written.Read
 meta import Silmaril.Logic.Lem.Recursion.Spine.Environment.Input
 
 /-! # Original clauses, branch priority, arithmetic selection and lexical scope -/
@@ -22,6 +24,13 @@ private def replace (ss : Sources) (before after : String) : Sources :=
 private def run (t : Surface.Target) (ss : Sources) : Check (List Nat) :=
   (Standard.linkSources t (ss ++ [("use.lem",client)])).bind fun p => do
     let b := p.development
+    let R := Clauses.Written.bundle p.prepared (.refl _) p.prepared.hooks
+    let counts := (CrossTarget.Scheduled.sites b.files).filterMap fun a =>
+      if (R.install (a.through.rules_eq.symm.trans b.files.extension.rules_eq)
+        (a.through.types_eq.symm.trans b.files.extension.types_eq) a.install).isSome then
+        some (a.pub.values, (Reconstruction.Whole.operands a.decl.val).length)
+      else none
+    unless counts == [(["num_tv"],3), (["shiftE"],2)] do reject default "unread environment clause"
     let _ := b.world.types
     let v ← b.exported ⟨⟨default,"Use"⟩,[⟨default,"result"⟩]⟩ (.list .nat)
     return v.term.value b.world.runtime Fin.elim0

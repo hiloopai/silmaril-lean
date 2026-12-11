@@ -19,8 +19,8 @@ theorem at_inputs (ref : ReferenceAt P Unfoldr.key)
     (opaqueKey : v.bodyAt Unfoldr.key = none) : inputLaw P (candidate t) x :=
   Proofs.at_inputs ref x hx opaqueKey
 
-/-- Disjointness is about the exact plan, including the parameter
-count and placement of the recursive name in the local context. -/
+/-- The original formals, the type parameter count or the placement
+of the recursive name in the plan's locals separate the three rules. -/
 theorem disjoint {plan : Reconstruction.Whole.Plan d}
     (a : Source.Written.Curried.all t e s d pub plan) (u : Contract t e s d pub plan) : False :=
   Proofs.disjoint a u

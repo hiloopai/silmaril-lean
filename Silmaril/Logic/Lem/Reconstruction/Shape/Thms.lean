@@ -37,6 +37,14 @@ variable {F : Fragment} {get : Lookup F} {ns : Namespace} {ps ls : List String}
     {δ : Locals Γ} {k j : TupleShape.Key a} {known : Key → Core.Scheme → Prop}
     {keys : Schemes} {R : Rule X}
 
+/-- A full or partial ascription determines the tuple boundaries
+at a given Core type, for both parameters and expressions. -/
+theorem Ascription.unique {t} (h : Ascription ns ps t k.val) (g : Ascription ns ps t j.val) :
+    k = j := Proofs.ascription_unique h g
+
+theorem Ascription.fits {t} (h : Ascription ns ps t k.val) :
+    Annotation.Fits ns ps t a := Proofs.fits h
+
 /-- Forget keys without changing a source node or requiring a symbol table. -/
 theorem Typed.erase (h : Typed known keys ns ps R ls Γ δ e k) :
     Expression.Typed known ns ps X ls Γ e a := Proofs.erase h

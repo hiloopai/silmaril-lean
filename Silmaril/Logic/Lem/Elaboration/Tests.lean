@@ -159,6 +159,27 @@ private def holes : Sources := [
 #guard [Surface.Target.hol, .isabelle].all fun t =>
   (values holes t).toOption.map (List.map Prod.snd) == some [true,true,true,false]
 
+-- The same partial type can have distinct instances within one body.
+-- Clients supply no type arguments for either imported function.
+private def ascriptions : Sources := [
+  ("probe.lem", "let f x = ((x,x) : _ * _)
+    let apply k x y = let z = (y : _) in k (x : _) z
+    let keep x y = let z = ((x,y) : _ * 'b) in (z : 'a * _)
+    let empty = ([] : list _)
+    let ident = ((fun x -> x) : _ -> _)"),
+  ("client.lem", "import Probe
+    let pair (p : bool * bool) = true
+    let mixed (p : bool * list bool) = true
+    let pick (x : bool) (y : list bool) = x
+    assert same : pair (Probe.f true)
+    assert independent : Probe.apply pick true [false]
+    assert named : mixed (Probe.keep true [false])
+    assert empty : pick (Probe.ident true) Probe.empty
+    assert negative : Probe.apply pick false [true]")]
+
+#guard [Surface.Target.hol, .isabelle].all fun t =>
+  (values ascriptions t).toOption.map (List.map Prod.snd) == some [true,true,true,true,false]
+
 -- The unsigned export now carries the same result key through a module alias.
 private def unsigned := annotated.map fun (file, text) => (file, text.replace
   "val triple : bool -> list bool -> bool -> bool * list bool * bool" "")
@@ -179,6 +200,8 @@ private def grouped (client : String) : Sources := [
 /-- The OCaml replay compares these cases with the pinned compiler.
 There is at most one false assertion per case and it comes last. -/
 public def accepted : List (Sources × List (Key × Bool)) := [
+  (ascriptions, [(["Client","same"], true), (["Client","independent"], true),
+    (["Client","named"], true), (["Client","empty"], true), (["Client","negative"], false)]),
   (holes, [(["Client","fresh"], true), (["Client","signed"], true), (["Client","keep"], true),
     (["Client","negative"], false)]),
   (mixedFormals, [(["Client","lists"], true), (["Client","higher"], true), (["Client","result"], true),
@@ -326,6 +349,11 @@ private def products : Bool := Id.run do
 
 /-- Rejections shared with the pinned typechecker and dependency resolver. -/
 public def rejected : List (Sources × String) := [
+  (one "let f x = ((x x : _),x)", "inconsistent type constraints"),
+  (one "let f (x : 'a) = ((x,x) : 'b * _)", "partial ascription"),
+  (one "let f x = ((x : bool), (x : list _))", "inconsistent type constraints"),
+  (one "let ignore x = true let f y = (ignore ([] : list _),y)", "ambiguous hidden"),
+  (one "val f : _ -> bool let f x = true", "unsupported type"),
   (one "let bad x y = ((x : 'a), (x : 'b))", "inconsistent type constraints"),
   (one "let bad (x : 'a) y = let x = false in (x : 'a)", "inconsistent type constraints"),
   (one "let bad (g : 'a -> _) (x : bool) = g x", "inconsistent type constraints"),
