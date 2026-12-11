@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Lem.Reconstruction.Expression.Read.Linked
 public import Silmaril.Logic.Lem.Numeric.Source.Meaning.Read
 public import Silmaril.Logic.Lem.Pattern.Source.Standard
+public import Silmaril.Logic.Lem.Pattern.Source.Guard.Read
+public import Silmaril.Logic.Lem.Pattern.Source.Guard.Unary.Read
 
 /-! # Reading ordered cases and vector positions in the same linked expression -/
 
@@ -41,14 +43,19 @@ def embed : Hom Numeric.Vector.fragment b.world.frag :=
 
 abbrev resolver := i.patterns.resolver i.views i.imports ns ps
 
-def forms : Forms ps := (Pattern.Source.Form (resolver i ps ns)).sum (Closed ps)
+def forms : Forms ps :=
+  let R := resolver i ps ns
+  ((Pattern.Source.Form R).sum (Pattern.Source.Guard.Unary.Form R)).sum (Closed ps)
 
 def code : Handler (forms i ps ns) (Site.Code b.world.frag) :=
-  Handler.sum (Pattern.Source.code (R := resolver i ps ns)
-    (b.world.listsIncludes b.rules_eq rfl)) (Vectors.code (embed i))
+  Handler.sum (Handler.sum (Pattern.Source.Guard.code (resolver i ps ns) (b.world.listsIncludes b.rules_eq rfl))
+    (Pattern.Source.Guard.Unary.code (R := resolver i ps ns))) (Vectors.code (embed i))
 
 def ready : Condition (forms i ps ns) b.world.frag :=
-  Condition.sum (Pattern.Source.strict (R := resolver i ps ns)) (Vectors.ready (w := b.world) (ps := ps))
+  let R := resolver i ps ns
+  Condition.sum (X := (Pattern.Source.Form R).sum (Pattern.Source.Guard.Unary.Form R)) (Y := Closed ps)
+    (Condition.sum (Pattern.Source.strict (R := R)) (Pattern.Source.Guard.Unary.ready (v := R) ns))
+    (Vectors.ready (w := b.world) (ps := ps))
 
 /-- A constructor can leave a payload type undetermined until a later
 arm is checked. Only the scrutinee is requested without a type hint.
@@ -64,12 +71,20 @@ def patternInput (go : Recur b.world ns ps) (q : Site ps) : Pattern.Expression.L
     | result, _ => result
   | _ => plain
 
-def proposer (fuel : Nat) : Proposer b.world (code i ps ns) (ready i ps ns) :=
+/-- The combined reader supplies Standard's lexical constructor checker.
+The smaller mixed reader can always decline these unary reductions. -/
+def withMaker (fuel : Nat) (maker : Option (Pattern.Linker.Maker b.world)) :
+    Proposer b.world (code i ps ns) (ready i ps ns) :=
   let hr := b.rules_eq
   let go := synthUsing b.world (i.hooks.runGroup b.world hr b.types_eq) ns ps fuel
-  let pat := fun q => Pattern.Source.propose (resolver i ps ns) (b.world.listsIncludes hr rfl)
-    (patternInput i ps ns go q) q
-  Proposer.sum pat (Vectors.proposer (embed i))
+  let R := resolver i ps ns
+  let pat := fun q => Pattern.Source.Guard.propose R (b.world.listsIncludes hr rfl)
+    (patternInput i ps ns go q) ns q
+  let ctor := Pattern.Source.Guard.Unary.propose R ns (Pattern.Linker.lower go) maker
+  (Proposer.sum pat ctor).sum (Vectors.proposer (embed i))
+
+def proposer (fuel : Nat) : Proposer b.world (code i ps ns) (ready i ps ns) :=
+  withMaker i ps ns fuel none
 
 end Local
 
