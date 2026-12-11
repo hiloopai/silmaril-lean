@@ -75,44 +75,66 @@ def arrows {n : Nat} : Nat → Ty n → Option (List (Ty n) × Ty n)
   | k+1, .arr a b => (arrows k b).map fun (xs, r) => (a :: xs, r)
   | _, _ => none
 
-/-- The canonical constructor and its installed scheme agree on one
-specialization at every occurrence of each type parameter. -/
-def Domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n)
-    (ds : List (Ty n)) : Prop :=
-  ∃ k entry f, ns.constructorAt (components p) = some k ∧ w.lookup k = some entry ∧
-    Shape.originalScheme ns k entry.1 = some f ∧ ∃ τ : Fin entry.1.arity → Ty n,
-      (∀ i, TupleShape.Valid (τ i)) ∧ f.val.subst τ = ds.foldr Ty.arr out
+/-- An indexed constructor must be the installed family with the
+advertised symbolic type. Sizes come only from its nominal result. -/
+inductive ConstructorScheme (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) :
+    Shape.Binding → Prop where
+  | ordinary {k entry f} : ns.constructorAt (components p) = some k → w.lookup k = some entry →
+      Shape.originalScheme ns k entry.1 = some f → ConstructorScheme w ns p out ⟨entry.1, f⟩
+  | indexed {k m b g f} : ns.constructorAt (components p) = some k → w.lookup k = none →
+      ns.ContainsModule (components p).dropLast m → m.symbols.indexedConstructors.lookup k = some b →
+      w.familyAt k = some g → g.profile = ⟨b.parent.arity, b.parent.numArity, ⟨[], b.body⟩⟩ →
+      b.At out f → ConstructorScheme w ns p out f
 
-/-- Read the scheme backwards. All parameters must be visible in the
-result. Recheck the entire curried type in the language of source keys. -/
-def domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) (count : Nat) :
-    Option {ds // ds.length = count ∧ Domains w ns p out ds} :=
+def constructorScheme (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) :
+    Option {b // ConstructorScheme w ns p out b} :=
   match hk : ns.constructorAt (components p) with
   | none => none
   | some k =>
     match he : w.lookup k with
-    | none => none
     | some entry =>
       match hf : Shape.originalScheme ns k entry.1 with
       | none => none
-      | some f => do
-        let (ds, b) ← arrows count f.val
-        let τ ← (arguments ⟨entry.1.arity, b⟩ out p.root.span).toOption
-        let ts := ds.map (Ty.subst τ.val)
-        if ok : ts.length = count ∧
-            (∀ i, TupleShape.Valid (τ.val i)) ∧ f.val.subst τ.val = ts.foldr Ty.arr out then
-          return ⟨ts, ok.1, k, entry, f, hk, he, hf, τ.val, ok.2⟩
+      | some f => some ⟨⟨entry.1, f⟩, .ordinary hk he hf⟩
+    | none => do
+      let ⟨m, hm⟩ ← ns.moduleAt (components p).dropLast
+      match hb : m.symbols.indexedConstructors.lookup k, hg : w.familyAt k with
+      | some b, some g =>
+        if ok : g.profile = ⟨b.parent.arity, b.parent.numArity, ⟨[], b.body⟩⟩ then
+          let ⟨f, h⟩ ← b.read out
+          return ⟨f, .indexed hk he hm hb hg ok h⟩
         else none
+      | _, _ => none
+
+/-- The canonical constructor and its installed scheme agree on one
+specialization at every occurrence of each type parameter. -/
+def Domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n)
+    (ds : List (Ty n)) : Prop :=
+  ∃ f, ConstructorScheme w ns p out f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
+    (∀ i, TupleShape.Valid (τ i)) ∧ f.key.val.subst τ = ds.foldr Ty.arr out
+
+/-- Read the scheme backwards. All parameters must be visible in the
+result. Recheck the entire curried type in the language of source keys. -/
+def domains (w : World) (ns : Namespace) (p : Surface.Path) (out : Ty n) (count : Nat) :
+    Option {ds // ds.length = count ∧ Domains w ns p out ds} := do
+  let ⟨f, hf⟩ ← constructorScheme w ns p out
+  let (ds, b) ← arrows count f.key.val
+  let τ ← (arguments ⟨f.scheme.arity, b⟩ out p.root.span).toOption
+  let ts := ds.map (Ty.subst τ.val)
+  if ok : ts.length = count ∧
+      (∀ i, TupleShape.Valid (τ.val i)) ∧ f.key.val.subst τ.val = ts.foldr Ty.arr out then
+    return ⟨ts, ok.1, f, hf, τ.val, ok.2⟩
+  else none
 
 /-- Resolve a record label in the field namespace. One grouped
 substitution must explain the entire selector, including its nominal
 domain. The typed pattern resolver checks the field and its carrier. -/
 def Selects (ns : Namespace) (p : Surface.Path) (a b : Ty n) : Prop :=
-  ∃ f, ns.HasSelector p f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
+  ∃ f, ns.HasSelectorAt p a f ∧ ∃ τ : Fin f.scheme.arity → Ty n,
     (∀ i, TupleShape.Valid (τ i)) ∧ f.key.val.subst τ = .arr a b
 
 def selector (ns : Namespace) (p : Surface.Path) (a : Ty n) : Option {b // Selects ns p a b} := do
-  let ⟨f, hf⟩ ← ns.fieldBinding p
+  let ⟨f, hf⟩ ← ns.fieldBindingAt p a
   let .arr dom cod := f.key.val | none
   let τ ← (arguments ⟨_, dom⟩ a p.root.span).toOption
   let b := cod.subst τ.val
@@ -225,13 +247,10 @@ def readUsing (inspectClear : Bool) (w : World) (ns : Namespace) (ps : List Stri
       return fun x => (List.finRange (q :: qs).length).findSome? fun i =>
         (ks i).lift (.argument i ts.property.1 ts.property.2) x
     | .record fs, some a => do
-      if let .named c _ _ := a then
-        if c.numArity != 0 then
-          checkPayloads a
-          return fun _ => none
       let ks ← gather (α := fun _ : Fin fs.length => Hints w ns ps ⟨s, .record fs⟩ (some a)) fun i => do
         let f := fs.get i
-        let some b := selector ns f.1 a | reject f.1.root.span "unknown source grouping for record field"
+        let some b := selector ns f.1 a
+          | reject f.1.root.span "unknown source grouping for record field"
         let sub ← go f.2 (some b.val)
         return sub.lift (.field i b.property)
       return fun x => (List.finRange fs.length).findSome? fun i => ks i x

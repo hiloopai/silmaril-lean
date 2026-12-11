@@ -246,9 +246,23 @@ theorem selector_unique {p f g} (hf : ns.HasSelector p f) (hg : ns.HasSelector p
   cases hm.unique hq
   exact Option.some.inj (hf.symm.trans hg)
 
-theorem instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.numArity → Nat}
+theorem selectorAt_unique {n p f g} {a : Ty n}
+    (hf : ns.HasSelectorAt p a f) (hg : ns.HasSelectorAt p a g) : f = g := by
+  obtain ⟨k, m, h, hm, hf⟩ := hf
+  obtain ⟨j, q, e, hq, hg⟩ := hg
+  cases Option.some.inj (h.symm.trans e)
+  cases hm.unique hq
+  rcases hf with h | ⟨h, x, hx, ν, ts, ha, rfl⟩ <;>
+    rcases hg with h' | ⟨h', y, hy, μ, us, hb, rfl⟩
+  · exact Option.some.inj (h.symm.trans h')
+  · cases h.symm.trans h'
+  · cases h.symm.trans h'
+  · cases Option.some.inj (hx.symm.trans hy)
+    exact congrArg _ ((Ty.named_eq_iff ..).mp (ha.symm.trans hb)).1
+
+theorem instance_at {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.numArity → Nat}
     {body item : Ty c.arity} {f : TupleShape.Key body} {τ : Fin c.arity → Ty n} {b : Ty n}
-    (known : ns.HasSelector r ⟨⟨c.arity, body⟩, f⟩)
+    (known : ns.HasSelectorAt r (.named c sizes τ) ⟨⟨c.arity, body⟩, f⟩)
     (decl : f.val = .arr (.named c sizes Ty.param) item) :
     Selects ns r (.named c sizes τ) b ↔ (∀ i, TupleShape.Valid (τ i)) ∧ b = item.subst τ := by
   have instantiate (σ : Fin c.arity → Ty n) :
@@ -257,7 +271,7 @@ theorem instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.nu
     rfl
   constructor
   · rintro ⟨g, hg, σ, valid, eq⟩
-    cases selector_unique known hg
+    cases selectorAt_unique known hg
     change f.val.subst σ = .arr (.named c sizes τ) b at eq
     rw [instantiate] at eq
     obtain ⟨same, value⟩ := Ty.arr.inj eq
@@ -266,5 +280,20 @@ theorem instantiated_iff {n} {r : Surface.Path} {c : TypeCtor} {sizes : Fin c.nu
     exact ⟨valid, value.symm⟩
   · rintro ⟨valid, rfl⟩
     exact ⟨_, known, τ, valid, instantiate τ⟩
+
+theorem indexed_iff {n} {r : Surface.Path} {k : Key} {m : Namespace} {x : Shape.IndexedMember}
+    (label : ns.fieldAt (components r) = some k) (scope : ns.ContainsModule (components r).dropLast m)
+    (fresh : m.symbols.fieldKeys.lookup k = none) (found : m.symbols.indexedFields.lookup k = some x)
+    {item : Numeric.Ty x.parent.arity x.parent.numArity}
+    (decl : x.key.val = .arr (.named x.parent NumExpr.var Numeric.Ty.param) item)
+    (ν : Numeric.Assignment x.parent.numArity) (τ : Fin x.parent.arity → Ty n) (b : Ty n) :
+    Selects ns r (.named x.parent ν τ) b ↔
+      (∀ i, TupleShape.Valid (τ i)) ∧ b = (item.erase ν).subst τ := by
+  have known : ns.HasSelectorAt r (.named x.parent ν τ) (x.specialize ν) :=
+    ⟨k, m, label, scope, .inr ⟨fresh, x, found, ν, τ, rfl, rfl⟩⟩
+  apply instance_at (f := x.key.erase ν) known
+  change x.key.val.erase ν = _
+  rw [decl]
+  rfl
 
 end Silmaril.Logic.Lem.Pattern.Linker.Keys.Proofs
