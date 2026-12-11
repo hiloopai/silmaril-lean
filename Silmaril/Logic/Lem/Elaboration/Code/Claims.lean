@@ -121,6 +121,20 @@ def ClauseInputs.embed (c : ClauseInputs) (span : Surface.Span) (ps : List Strin
   let σ ← c.indices span ps
   return c.types.map (Ty.subst σ)
 
+/-- A single product domain keeps the two components of a monomorphic
+pattern let in one substitution. The last binder has index zero. -/
+abbrev pairLetType : Scheme :=
+  ⟨3, .arr (.prod (.param 0) (.param 1))
+    (.arr (.arr (.param 0) (.arr (.param 1) (.param 2))) (.param 2))⟩
+
+/-- The Core product must determine a unique source grouping. -/
+def pairLetInputs : ClaimInputs pairLetType :=
+  fun σ => if TupleShape.clear (.prod (σ 0) (σ 1)) then some [] else none
+
+def pairLetHint {d : Nat} (rhs : Inference.Expr claimSymbols d) (body : Inference.Expr claimSymbols (d + 2)) :
+    Inference.Expr claimSymbols d :=
+  .app (.app (.global (s := pairLetType) ([], some @pairLetInputs)) rhs) (.lam (.lam body))
+
 /-- For binder proposals only, a numeral has a fresh unknown type.
 No symbol or literal from this view enters the checked matrix. -/
 def matrixHint (w : World) (ns : Namespace) (ls : List String) :
@@ -141,6 +155,11 @@ def matrixHint (w : World) (ns : Namespace) (ls : List String) :
     | .app f x => do return .app (← go f) (← go x)
     | .binop l op r => go ⟨e.span, operatorApp l op r⟩
     | .paren x | .block x => go x
+    | .letIn ⟨.value ⟨_, .tuple [p, q]⟩, none, rhs⟩ body => do
+      let (x, none) ← simple p | none
+      let (y, none) ← simple q | none
+      guard (x.val != y.val && (ns.constructorAt [x.val]).isNone && (ns.constructorAt [y.val]).isNone)
+      return pairLetHint (← go rhs) (← matrixHint w ns (y.val :: x.val :: ls) k body)
     | _ => (resolveExpr (w.claimSignatures ns) ns (k+1) ls e).map Subtype.val
 
 /-- Propose domains for a closed universal operand. Its quantifier
@@ -229,6 +248,32 @@ inductive MatrixScope (ns : Namespace) (e : Surface.ExprNode) :
       universalNames bs = some ls → ls.Nodup → (∀ x ∈ ls, ns.constructorAt [x] = none) →
       MatrixScope ns e ls body.val
 
+/-- A candidate must independently typecheck in the source signature
+view. The caller still has to account for every residual parameter. -/
+structure BooleanMatrix (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode) where
+  domains : Domains ls.length
+  matrix : Linked claimSymbols domains.params.length ls.length
+  resolved : Resolved (w.claimSignatures ns) ns ls e (Inference.forget matrix)
+  typed : HasType claimSymbols domains.ctx matrix .bool
+
+def solveMatrix {w : World} {ns : Namespace} {ls : List String} {e : Surface.ExprNode}
+    (tag : String) (u : {u // Resolved (w.claimSignatures ns) ns ls e u}) :
+    Option (BooleanMatrix w ns ls e) := do
+  let locals : Fin ls.length → Inference.Pattern 0 := fun i => .var i.val
+  let g := Inference.generate locals ls.length u.val
+  let μ ← Inference.solve (g.problem (some .bool))
+  let xs := (Inference.Result.mk g μ).residuals
+  guard (!xs.isEmpty)
+  let ps := xs.map fun i => tag ++ toString i
+  let φ : Nat → Ty ps.length := (show xs.length = ps.length by simp [ps]) ▸ Inference.Pattern.quantify xs
+  let ρ := fun i => Inference.Pattern.decode Fin.elim0 φ (μ i)
+  let Γ : Ctx ps.length ls.length := fun i => ρ i.val
+  let m : Linked claimSymbols ps.length ls.length := g.link ρ
+  have hm : Inference.forget m = u.val := Inference.generate_forget locals ls.length u.val ρ
+  if ht : (m.check Γ .bool).isSome then
+    return ⟨⟨ps, Γ⟩, m, hm.symm ▸ u.property, check_isSome_iff.mp ht⟩
+  else none
+
 /-- A carrier visible in both operands may have a free parameter even
 when the result is Boolean and no universal binder mentions it. -/
 structure Comparison (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode) where
@@ -249,35 +294,65 @@ def inferComparison (w : World) (ns : Namespace) (fuel : Nat) (ls : List String)
   let u ← resolveExpr (w.claimSignatures ns) ns fuel ls e
   let .app (.app (.global f) _) _ := u.val | none
   guard f.2.isSome
-  let locals : Fin ls.length → Inference.Pattern 0 := fun i => .var i.val
-  let g := Inference.generate locals ls.length u.val
-  let μ ← Inference.solve (g.problem (some .bool))
-  let xs := (Inference.Result.mk g μ).residuals
-  guard (!xs.isEmpty)
-  let ps := xs.map fun i => "#comparison:" ++ toString i
-  let φ : Nat → Ty ps.length := (show xs.length = ps.length by simp [ps]) ▸ Inference.Pattern.quantify xs
-  let ρ := fun i => Inference.Pattern.decode Fin.elim0 φ (μ i)
-  let Γ : Ctx ps.length ls.length := fun i => ρ i.val
-  let m : Linked claimSymbols ps.length ls.length := g.link ρ
-  have hm : Inference.forget m = u.val := Inference.generate_forget locals ls.length u.val ρ
-  match form : m with
+  let c ← solveMatrix "#comparison:" u
+  match form : c.matrix with
   | .app (.app (.global r) x) y =>
     let .arr a _ := r.type | none
     if op : r.sym.2.isSome ∧ r.type = a.arr (a.arr .bool) then
-      if ok : TupleShape.clear a ∧ Signature.UsesParams ⟨ps, Ty.arrows Γ a⟩ then
-        if ht : (m.check Γ .bool).isSome then
-          return ⟨⟨ps, Γ⟩, a, m, hm.symm ▸ u.property, check_isSome_iff.mp ht,
-            ⟨r, x, y, form, op⟩, ok.1, ok.2⟩
-        else none
+      if ok : TupleShape.clear a ∧ Signature.UsesParams ⟨c.domains.params, Ty.arrows c.domains.ctx a⟩ then
+        return ⟨c.domains, a, c.matrix, c.resolved, c.typed, ⟨r, x, y, form, op⟩, ok.1, ok.2⟩
       else none
     else none
   | _ => none
+
+/-- A predicate consumes a qualified value, possibly under unary
+Boolean operators. The carrier is the actual instance of that value. -/
+inductive Inspects {n d : Nat} : Linked claimSymbols n d → Key → Ty n → Prop where
+  | arg (f) (r : Ref claimSymbols n) : r.sym.1 ≠ [] → r.sym.2.isSome →
+      Inspects (.app f (.global r)) r.sym.1 r.type
+  | outer (op : Ref claimSymbols n) {u k a} : op.type = .arr .bool .bool →
+      Inspects u k a → Inspects (.app (.global op) u) k a
+
+def inspected {n d : Nat} : (m : Linked claimSymbols n d) →
+    Option {p : Key × Ty n // Inspects m p.1 p.2}
+  | .app f (.global r) =>
+      if h : r.sym.1 ≠ [] ∧ r.sym.2.isSome then some ⟨(r.sym.1, r.type), .arg f r h.1 h.2⟩ else none
+  | .app (.global op) u =>
+      if h : op.type = .arr .bool .bool then do
+        let ⟨(k, a), hu⟩ ← inspected u
+        return ⟨(k, a), .outer op h hu⟩
+      else none
+  | _ => none
+
+/-- Additional free parameters must occur in the qualified operand
+itself. Use this rule only where grouping is determined. -/
+structure QualifiedPredicate (w : World) (ns : Namespace) (ls : List String) (e : Surface.ExprNode)
+    extends BooleanMatrix w ns ls e where
+  operand : Key
+  carrier : Ty domains.params.length
+  arg : Inspects matrix operand carrier
+  clear : TupleShape.clear carrier
+  visible : Signature.UsesParams ⟨domains.params, Ty.arrows domains.ctx carrier⟩
+
+def inferQualifiedPredicate (w : World) (ns : Namespace) (fuel : Nat) (ls : List String) (e : Surface.Expr) :
+    Option (QualifiedPredicate w ns ls e.val) := do
+  let u ← resolveExpr (w.claimSignatures ns) ns fuel ls e
+  guard (hasProposals u.val)
+  let c ← solveMatrix "#predicate:" u
+  let ⟨(k, a), h⟩ ← inspected c.matrix
+  if ok : TupleShape.clear a ∧ Signature.UsesParams ⟨c.domains.params, Ty.arrows c.domains.ctx a⟩ then
+    return ⟨c, k, a, h, ok.1, ok.2⟩
+  else none
 
 /-- Evidence for the exact source syntax represented by an open Boolean
 matrix. Existentials and restrictions are never erased. -/
 inductive Closes (w : World) (ns : Namespace) :
     Surface.ExprNode → (ls : List String) → Domains ls.length → Surface.ExprNode → Prop where
   | comparison {e ls body} (c : Comparison w ns ls body) {extra : List (String × Ty c.domains.params.length)} :
+      MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
+      validInputs extra ls →
+      Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body
+  | predicate {e ls body} (c : QualifiedPredicate w ns ls body) {extra : List (String × Ty c.domains.params.length)} :
       MatrixScope ns e ls body → (inputProposals c.matrix).map List.eraseDups = some extra →
       validInputs extra ls →
       Closes w ns e (inputNames extra ls) ⟨c.domains.params, inputCtx c.domains.ctx extra⟩ body
