@@ -142,6 +142,29 @@ lemma casts:
   for x :: "'a::len word"
   by (simp only: ucast_eq scast_eq conjI refl)
 
+lemma cast_agreement:
+  "(scast x :: 'b::len word) = ucast x \<longleftrightarrow>
+    LENGTH('b) \<le> LENGTH('a) \<or> \<not> bit x (LENGTH('a) - 1)"
+  for x :: "'a::len word"
+proof
+  assume "(scast x :: 'b word) = ucast x"
+  then have "bit (scast x :: 'b word) LENGTH('a) = bit (ucast x :: 'b word) LENGTH('a)"
+    by simp
+  then show "LENGTH('b) \<le> LENGTH('a) \<or> \<not> bit x (LENGTH('a) - 1)"
+    by (auto simp: bit_word_scast_iff bit_word_ucast_iff)
+next
+  assume "LENGTH('b) \<le> LENGTH('a) \<or> \<not> bit x (LENGTH('a) - 1)"
+  then show "(scast x :: 'b word) = ucast x"
+    by (intro bit_word_eqI) (auto simp: bit_word_scast_iff bit_word_ucast_iff dest: bit_imp_le_length)
+qed
+
+lemma resize_byte:
+  "word_of_int (integerFromBitSeq (resizeBitSeq (Some 8)
+    (bitSeqFromInteger (Some 4) (sint (15 :: 4 word))))) = (255 :: 8 word) \<and>
+   (scast (15 :: 4 word) :: 8 word) = 255 \<and>
+   (ucast (15 :: 4 word) :: 8 word) = 15"
+  by code_simp
+
 lemma narrow_field:
   "(Word.slice 0 (255 :: 8 word) :: 8 word) = 255"
   by code_simp
@@ -289,7 +312,7 @@ ML \<open>
     signed_digits read_sequence write_sequence constructor_empty signed_list
     signed_roundtrip unbounded write_zero signed_division narrow_field
     left_sequence logical_sequence logical_difference padded_list bits_aux
-    bits_length list_roundtrip extract_bit casts update_bit narrow_update}
+    bits_length list_roundtrip extract_bit casts cast_agreement resize_byte update_bit narrow_update}
   val _ = if forall (fn th => null (Thm.hyps_of th) andalso Thm.nprems_of th = 0) laws
              andalso null (Thm_Deps.all_oracles laws)
           then () else error "open assumption or oracle in Word laws"

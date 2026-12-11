@@ -530,6 +530,53 @@ word profile's carrier facts and a successful index lookup.
 `BitSeq.machine n x` reads the signed integer modulo the machine
 word size. `machine_bitlist` relates the two bit-list orders after cleaning.
 
+### Which machine conversions implement the compiled sequence operations?
+
+Import [Word.Transfer.Thms](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Thms.lean).
+The [definitions](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Defs.lean)
+call the checked reader, writer and resize binding. The sequence allocation
+and the machine type table can be different.
+
+* `project_represent` recovers every machine word of positive width.
+  In the other direction `represent_project` returns exactly the raw
+  result of `resizeBitSeq (Just n)` for every input and positive `n`.
+  The proof uses the length, signed value and normalization of the entire
+  result. `exact_iff` says that this round trip preserves the input
+  exactly when it is already clean and already has that length.
+* `project_canonical` and `represent_canonical` identify the two
+  compiled functions with the forward and inverse maps of `machineEquiv`.
+  `no_zero_equivalence` rules out **any** bijection to `BitVec 0` at
+  length zero. Cleaning preserves two distinct signs there.
+* `recast_signed` identifies conversion through a resized sequence
+  with machine sign extension at any two positive widths. By
+  `recast_unsigned_iff`, zero extension gives the same result exactly
+  when the result is no wider than the input or the sign bit is clear.
+  In a widening, the bit just above the input distinguishes the casts.
+
+`Conversion.standard` recovers a symbol from a Standard specification
+job and scoped lookup. It proves the following comparisons for every
+type assignment in both induced target models, after transporting the
+Isabelle value back. `Conversion.targets` works directly on the catalogue
+models at any positive width profile, including HOL4's `dimindex`.
+
+| Machine_word symbol | Compiled Word computation | Agreement |
+|---|---|---|
+| `proverWordFromInteger` | Write the integer at the machine width, then project | Always |
+| `signedIntegerFromWord` | Read the represented word | Always |
+| `unsignedIntegerFromWord` | Read the represented word | Exactly when the sign bit is clear |
+| `bitlistFromWord` | Read at the machine width, then reverse | Always |
+| `signExtend` | Represent, resize, then project | Always |
+| `zeroExtend` | Represent, resize, then project | Exactly under the cast criterion above |
+
+The [tests](../../../Silmaril/Logic/Lem/Library/Word/Transfer/Tests.lean)
+use two distinct dimensions in one mathematical profile.
+The native prover replays independently prove the same cast criterion
+for all types. Widening the four-bit word 15 to a byte through the
+generated sequence functions gives 255. Zero extension gives 15.
+Run `lake build --wfail +Silmaril.Logic.Lem.Library.Word.Transfer.Tests`.
+
+### Bitwise operations
+
 The [bitwise comparison](../../../Silmaril/Logic/Lem/Library/Word/SequenceLogic.lean)
 concerns the reference operations. Complement, conjunction, disjunction
 and XOR commute with projection at **any** common width, even for inputs
