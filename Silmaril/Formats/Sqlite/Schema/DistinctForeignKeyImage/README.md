@@ -58,6 +58,35 @@ from the list PRAGMA. Diagnostic result order is outside this contract.
 | `Profile.statement_gate`, `Profile.mixed_refusal` | In an enabled transaction with a fresh immediate counter, a locally accepted edit faces one gate for both deltas. With forced deferral off, mixed timing and two new violations imply refusal. |
 | `Bound.zero_tracks_iff`, `Bound.commit_catalog` | Zero counters track exactly a clean initial catalog. A successful enabled run of modeled writes from this initial frame followed by accepted commit preserves FK validity. |
 
+## Ordered coverage at implicit commit
+
+The [autocommit theorems](Autocommit/Thms.lean) use the same `Bound`.
+The D2 keys carry no policy. The recognized profile supplies whole
+declarations with NO ACTION on update and delete and independent timing.
+[`Profile.catalogOrder`](Autocommit/Defs.lean) follows the child's keys,
+matching the owner, parent name and both ordered column lists.
+`Profile.by_key` gives one match per key. `Profile.catalog_order`
+preserves every source occurrence and shows neither parent declares an FK.
+`Bound.ordered_edges` resolves those declarations and recovers the exact
+engine list, including timings and named row projections, from the catalog
+sources. This projection is only for recognized profiles.
+
+`Bound.write_autocommit_iff` starts at the clean image with zero
+counters, enforcement on, forced deferral off and no transaction.
+Given successful local generation, the write succeeds exactly when the
+candidate's entire catalog satisfies its FKs. The successor is the
+finished connection. No caller supplies edges or asserts completeness.
+Neither FK schedules an induced write. Other actions, user triggers and
+changes to the catalog are outside this result.
+
+For all eight clean profiles the runner inserts 8 (only p has it) and
+7 (both parents have it) in independent autocommit probes. A separate
+FK-disabled copy exposes candidate diagnostics. The enabled write of 8
+fails even when q is deferred. Swapping clauses changes q's diagnostic
+ID and leaves it second in the engine. Omitting q or repeating p makes
+8 legal in SQLite. The image inspector refuses both altered declarations
+as well as an added CASCADE or an extra table.
+
 ## A rejected statement can affect SQLite's next commit
 
 Keep p immediate, q deferred and forced deferral off. In an explicit
@@ -83,7 +112,7 @@ reader byte semantics or SQLite bytecode.
 ## Reproduction
 
 ```sh
-lake --wfail build +Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Thms
+lake --wfail build +Silmaril.Formats.Sqlite.Schema.DistinctForeignKeyImage.Autocommit.Thms
 bash tools/sqlite-foreign-key/check.sh
 ```
 

@@ -693,10 +693,29 @@ def distinct_image_cases(default):
             expected = {
                 "sources": [[n, sql] for n, sql, _ in rows], "roots": [r for _, _, r in rows],
                 "declarations": [[n, deferred[n]] for n in order], "ids": [ids[n] for n in "pq"],
-                "state": distinct_image_state(db), "probes": [],
+                "state": distinct_image_state(db), "probes": [], "auto": [],
             }
             assert len(expected["state"]["bad"]) == (4 if dirty else 0)
         if not dirty:
+            for j in (1, 5):
+                # Inspect the candidate independently of the enabled write.
+                with database(default) as db:
+                    db.deserialize(image)
+                    db.execute("PRAGMA foreign_keys=OFF")
+                    assert value(db, "PRAGMA foreign_keys") == 0
+                    db.execute(ops[j])
+                    bad = distinct_image_state(db)["bad"]
+                    assert bad == ([["c", 77, "q", ids["q"]]] if j == 1 else [])
+                with database(default) as db:
+                    db.deserialize(image)
+                    assert value(db, "PRAGMA foreign_keys") == 1
+                    assert value(db, "PRAGMA defer_foreign_keys") == 0
+                    ok = accepted(db, ops[j])
+                    assert ok == (j == 5) and not db.in_transaction
+                    expected["auto"].append({
+                        "edges": [[deferred[n], sum(r[2] == n for r in bad)] for n in "pq"],
+                        "result": distinct_image_state(db) if ok else "fk refusal",
+                    })
             for j, sql in enumerate(ops):
                 with database(default) as db:
                     db.deserialize(image)
@@ -726,17 +745,23 @@ def distinct_image_cases(default):
 
     # Valid SQLite declarations. Never discard duplicates, extra objects or actions.
     bare = "CREATE TABLE c(k INTEGER, FOREIGN KEY(k) REFERENCES p(id) , FOREIGN KEY(k) REFERENCES q(id) ) STRICT"
-    for child, extra in [(bare.replace("q(id)", "p(id)"), []),
-                         (bare.replace("q(id)", "q(id) ON DELETE CASCADE"), []),
-                         (bare.replace(", FOREIGN KEY(k) REFERENCES q(id) ", ""), []),
-                         (bare, ["CREATE TABLE r(id)"])]:
+    for child, extra, permits_8 in [
+        (bare.replace("q(id)", "p(id)"), [], True),
+        (bare.replace("q(id)", "q(id) ON DELETE CASCADE"), [], False),
+        (bare.replace(", FOREIGN KEY(k) REFERENCES q(id) ", ""), [], True),
+        (bare, ["CREATE TABLE r(id)"], False),
+    ]:
         with database(default) as db:
             db.execute("PRAGMA page_size=512")
             for sql in [*parents.values(), child, *extra]:
                 db.execute(sql)
             assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            yield db.serialize(), "profile refusal"
+            image = db.serialize()
+            db.execute("INSERT INTO p VALUES(8)")
+            # Omitting q or replacing it with another p makes this write legal.
+            assert accepted(db, ops[1]) == permits_8
+            yield image, "profile refusal"
 
 
 def distinct_images(default):
@@ -750,6 +775,10 @@ def distinct_images(default):
         if isinstance(actual, dict):
             # Compare diagnostic tuples as bags, retaining the actual id.
             actual["state"]["bad"].sort()
+            for probe in actual["auto"]:
+                if isinstance(probe["result"], dict):
+                    for rows in probe["result"].values():
+                        rows.sort()
             for probe in actual["probes"]:
                 if isinstance(probe, dict):
                     for rows in probe["state"].values():
@@ -757,6 +786,7 @@ def distinct_images(default):
         assert actual == expected, (i, actual, expected)
     print(f"default={default}: 10 distinct-parent images, 26 successors with commit checks, 22 FK refusals, 4 profile refusals")
     print(f"default={default}: SQLite alone blocked commit after 2 rejected double misses")
+    print(f"default={default}: 8 second-edge autocommit refusals and 8 clean completions agree")
 
 
 def main():
