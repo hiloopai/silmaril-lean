@@ -65,6 +65,8 @@ class PreferredErasure (α : Sort u) where
 
 export PreferredErasure (ErasureOf)
 
+-- Let instance lookup for consumers of `erase a` see the selected carrier.
+attribute [reducible] PreferredErasure.ErasureOf
 attribute [instance_reducible, instance] PreferredErasure.erasure
 
 instance PreferredErasure.identity {α : Sort u} [IsErased α] : PreferredErasure α :=

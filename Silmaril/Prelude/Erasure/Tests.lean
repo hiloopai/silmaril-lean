@@ -28,6 +28,15 @@ example {p : Prop} : ErasureOf p = p := rfl
 example (x : Erased (Erased α)) : erase x = x := rfl
 example (a : α) : (eraseTo a : Erased α) = Erased.mk a := rfl
 
+-- A consumer can find an instance for the chosen carrier without a type ascription.
+class ByteView (A : Type) where
+  view : A → Erased ByteArray
+
+instance : ByteView (Erased ByteArray) := ⟨id⟩
+
+example (b : ByteArray) : ByteView.view (erase b) = Erased.mk b := rfl
+example (x : Erased ByteArray) : ByteView.view (erase x) = x := rfl
+
 -- An explicit result cannot make the preferred operation try the fallback.
 example {A : Type u} [IsErased A] (a : A) : Erased A := by
   fail_if_success exact erase a
