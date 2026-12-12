@@ -1,0 +1,311 @@
+# AArch64 fixture runs: one fixture function per run, run whole by driver.c (`harness --runs`)
+# in a forked child from its first word until it returns or faults (README.md).
+#
+# Format (line based; `#` starts a comment line; blank lines are ignored):
+#   run <id>                     one run, up to `end`; ids are unique, [a-z0-9][a-z0-9-]*
+#     fixture <name>             a function of fixtures/pinned/words.txt; its words are put at
+#                                the start of the code page (gen.py reads them from there)
+#     x0..x30 / sp <value>       start values; a value is hex, decimal or @<page>+/-0x<hex>
+#     nzcv <NZCV bits>           e.g. 0110; default 0000
+#     page <name> <perm> [@<off>] [hex]
+#                                map d0..d3 with ---, r-- or rw-; the listed bytes (at most
+#                                256) start at offset <off> (1 to 4 hex digits, default 0)
+#     expect returned x0=<16 hex> [nzcv=<1 hex>]
+#     expect fault <SIGSEGV|SIGBUS|SIGILL|SIGTRAP> pc=<16 hex> addr=<16 hex>
+#                                required; checked by `gen.py check-smoke`
+#   end
+# There is no asm, word, pc, code, allow-warning or tagged line: the PC is always 0x70000000
+# and the code page is always r-x. Pages and defaults as in cases.txt (registers not named are
+# 0x003c3c3c00000000 + n, SP is 0x70080000, NZCV is 0000), except X30, the return address,
+# which is @code+0x100: a stop word after the fixture's words. The run has returned when it
+# stops there. A start X30 must be 4-aligned, in the code page and after the fixture's words.
+#
+# Every value here is chosen by hand. The expected x0 values follow from the C source of each
+# fixture, the flags from the instructions (nzcv digit = N*8 + Z*4 + C*2 + V). A fault's
+# expected pc is that of the faulting instruction (D1.4.1.5, p. D1-7216) and its addr the
+# address of the faulting access (FAR_EL1, D24.2.47, from p. D24-8852).
+
+
+# ---------------------------------------------------------------------------------------------
+# sat_add_u32 (X0 = a, X1 = b): s = a + b (mod 2^32); return s < a ? 0xffffffff : s.
+# adds w0, w0, w1; csinv w0, w0, wzr, cc; ret. The flags are those of the ADDS.
+
+run sat-small
+  fixture sat_add_u32
+  x0 2
+  x1 3
+  expect returned x0=0000000000000005 nzcv=0
+end
+
+run sat-zero-arg
+  fixture sat_add_u32
+  x0 5
+  x1 0
+  expect returned x0=0000000000000005 nzcv=0
+end
+
+# 0x7fffffff + 1: signed overflow (V), no carry.
+run sat-signed-overflow
+  fixture sat_add_u32
+  x0 0x7fffffff
+  x1 1
+  expect returned x0=0000000080000000 nzcv=9
+end
+
+run sat-max-not-saturated
+  fixture sat_add_u32
+  x0 0xfffffffe
+  x1 1
+  expect returned x0=00000000ffffffff nzcv=8
+end
+
+# The sum wraps to 0: Z and C set, the result saturates.
+run sat-saturated-zero
+  fixture sat_add_u32
+  x0 0xffffffff
+  x1 1
+  expect returned x0=00000000ffffffff nzcv=6
+end
+
+run sat-saturated-nonzero
+  fixture sat_add_u32
+  x0 0xffffffff
+  x1 2
+  expect returned x0=00000000ffffffff nzcv=2
+end
+
+# The W reads ignore bits 63:32; the W write clears them.
+run sat-dirty-upper
+  fixture sat_add_u32
+  x0 0xdeadbeef00000002
+  x1 0x1234567800000003
+  expect returned x0=0000000000000005 nzcv=0
+end
+
+# ADDS overwrites every flag.
+run sat-nzcv-in
+  fixture sat_add_u32
+  x0 2
+  x1 3
+  nzcv 1111
+  expect returned x0=0000000000000005 nzcv=0
+end
+
+
+# ---------------------------------------------------------------------------------------------
+# clamp_i32 (X0 = x, X1 = lo, X2 = hi): if (x < lo) return lo; return x <= hi ? x : hi
+# (signed 32-bit). cmp w0, w1; b.lt +0x14; cmp w0, w2; csel w0, w0, w2, le; ret;
+# +0x14: mov w0, w1; ret. The flags are those of the last CMP.
+
+run clamp-below
+  fixture clamp_i32
+  x0 0xfffffffb
+  x1 0
+  x2 10
+  expect returned x0=0000000000000000 nzcv=a
+end
+
+run clamp-above
+  fixture clamp_i32
+  x0 20
+  x1 0
+  x2 10
+  expect returned x0=000000000000000a nzcv=2
+end
+
+run clamp-inside
+  fixture clamp_i32
+  x0 5
+  x1 0
+  x2 10
+  expect returned x0=0000000000000005 nzcv=8
+end
+
+run clamp-at-lo
+  fixture clamp_i32
+  x0 0
+  x1 0
+  x2 10
+  expect returned x0=0000000000000000 nzcv=8
+end
+
+run clamp-at-hi
+  fixture clamp_i32
+  x0 10
+  x1 0
+  x2 10
+  expect returned x0=000000000000000a nzcv=6
+end
+
+run clamp-lo-gt-hi-below
+  fixture clamp_i32
+  x0 5
+  x1 10
+  x2 0
+  expect returned x0=000000000000000a nzcv=8
+end
+
+run clamp-lo-gt-hi-above
+  fixture clamp_i32
+  x0 20
+  x1 10
+  x2 0
+  expect returned x0=0000000000000000 nzcv=2
+end
+
+# 0x80000000 - 1 overflows: N = 0, V = 1, so B.LT (N != V) is taken.
+run clamp-lt-by-v
+  fixture clamp_i32
+  x0 0x80000000
+  x1 1
+  x2 10
+  expect returned x0=0000000000000001 nzcv=3
+end
+
+# 0x7fffffff - (-1) overflows: N = 1, V = 1, Z = 0, so LE (Z = 1 or N != V) is false.
+run clamp-le-by-v
+  fixture clamp_i32
+  x0 0x7fffffff
+  x1 0
+  x2 0xffffffff
+  expect returned x0=00000000ffffffff nzcv=9
+end
+
+run clamp-negatives
+  fixture clamp_i32
+  x0 0xffffffec
+  x1 0xfffffff6
+  x2 0xffffffff
+  expect returned x0=00000000fffffff6 nzcv=8
+end
+
+run clamp-dirty-upper
+  fixture clamp_i32
+  x0 0xffffffff00000005
+  x1 0x1234567800000000
+  x2 0xabcdef000000000a
+  expect returned x0=0000000000000005 nzcv=8
+end
+
+run clamp-nzcv-in
+  fixture clamp_i32
+  x0 5
+  x1 0
+  x2 10
+  nzcv 1111
+  expect returned x0=0000000000000005 nzcv=8
+end
+
+
+# ---------------------------------------------------------------------------------------------
+# strlen (X0 = s): the number of bytes before the first zero byte.
+# ldrb w1, [x0]; cbz w1, +0x1c; mov x1, x0; +0xc: ldrb w2, [x1, #1]!; cbnz w2, +0xc;
+# sub x0, x1, x0; ret; +0x1c: mov x0, #0; ret. No instruction sets flags, so NZCV comes back
+# unchanged.
+
+run strlen-empty
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 00
+  expect returned x0=0000000000000000
+end
+
+run strlen-one
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 6100
+  expect returned x0=0000000000000001
+end
+
+run strlen-hello
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 68656c6c6f00
+  expect returned x0=0000000000000005
+end
+
+# The bytes 01 to ff, then 00.
+run strlen-255
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff00
+  expect returned x0=00000000000000ff
+end
+
+run strlen-high-bytes
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 80ff7f00
+  expect returned x0=0000000000000003
+end
+
+run strlen-readonly
+  fixture strlen
+  x0 @d0+0x0
+  page d0 r-- 61626300
+  expect returned x0=0000000000000003
+end
+
+run strlen-offset
+  fixture strlen
+  x0 @d0+0x10
+  page d0 rw- @10 6869212100
+  expect returned x0=0000000000000004
+end
+
+run strlen-after-terminator
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 616200636400
+  expect returned x0=0000000000000002
+end
+
+# "abcd" at the end of d0, "ef" at the start of d1.
+run strlen-cross-pages
+  fixture strlen
+  x0 @d0+0xfffc
+  page d0 rw- @fffc 61626364
+  page d1 rw- 656600
+  expect returned x0=0000000000000006
+end
+
+run strlen-nzcv-in
+  fixture strlen
+  x0 @d0+0x0
+  page d0 rw- 686900
+  nzcv 1010
+  expect returned x0=0000000000000002 nzcv=a
+end
+
+# The fault runs. After a Data Abort on a load, its destination registers are UNKNOWN
+# (D1.4.1.4, p. D1-7214); the pc is that of the LDRB, the addr that of the byte it reads.
+
+# X0 points into d3, which is not mapped: the first LDRB faults.
+run strlen-fault-unmapped
+  fixture strlen
+  x0 @d3+0x0
+  expect fault SIGSEGV pc=0000000070000000 addr=0000000070040000
+end
+
+run strlen-fault-noaccess
+  fixture strlen
+  x0 @d0+0x0
+  page d0 ---
+  expect fault SIGSEGV pc=0000000070000000 addr=0000000070010000
+end
+
+# "abcd" at the end of d0, d1 not mapped: the loop's LDRB faults after three turns.
+run strlen-fault-off-page
+  fixture strlen
+  x0 @d0+0xfffc
+  page d0 rw- @fffc 61626364
+  expect fault SIGSEGV pc=000000007000000c addr=0000000070020000
+end
+
+# "a" in the last byte of d0, d1 not mapped: the loop's first LDRB faults.
+run strlen-fault-first-loop
+  fixture strlen
+  x0 @d0+0xffff
+  page d0 rw- @ffff 61
+  expect fault SIGSEGV pc=000000007000000c addr=0000000070020000
+end

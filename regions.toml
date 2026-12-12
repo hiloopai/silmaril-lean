@@ -58,7 +58,7 @@ deps = ["Prelude", "Semantics", "Logic", "Formats", "SSA"]
 
 [[region]]
 name = "Machine"
-scope = "Instruction sets (x86, RISC-V, AArch64), machine IRs, memory models, processes."
+scope = "Instruction sets (x86, RISC-V, AArch64), machine IRs, memory models, processes. Some modules import `Silmaril.Process` modules (for example `Silmaril.Machine.AArch64.Memory.Defs` reuses `Silmaril.Process.Memory`, the permissioned byte memory), an exception to `deps`: `Process` depends on `Machine`."
 deps = ["Prelude", "Semantics", "Logic", "Numeric", "Crypto", "Formats", "SSA"]
 
 [[region]]

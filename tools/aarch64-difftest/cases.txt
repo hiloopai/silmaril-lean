@@ -1,0 +1,2922 @@
+# AArch64 differential cases: one instruction per case, run by driver.c in a forked child
+# with the start state below, and recorded as retired, fault or timeout (README.md).
+#
+# Format (line based; `#` starts a comment line; blank lines are ignored):
+#   case <id>                    one case, up to `end`; ids are unique, [a-z0-9][a-z0-9-]*
+#     asm <text>                 one instruction for `aarch64-linux-gnu-as -march=armv8-a`
+#     word <8 hex>               its encoding; gen.py fails if the assembler gives another
+#     pc / x0..x30 / sp <value>  start values; a value is hex, decimal or @<page>+/-0x<hex>
+#     nzcv <NZCV bits>           e.g. 0110; default 0000
+#     code <perm>                code page permissions: r-x (default), r--, ---
+#     page <name> <perm> [hex]   map d0..d3 with ---, r-- or rw- and its first bytes
+#     expect <spec>              checked by `gen.py check-smoke` only
+#     allow-warning / tagged     the assembler may warn / the case uses a tagged address
+#   end
+# Pages: code 0x70000000, d0 0x70010000, d1 0x70020000, d2 0x70030000, d3 0x70040000, each
+# 64 KiB. pc is @code+0x0 (default) to +0x3, or outside the code page and inside the window
+# 0x6ff00000-0x70100000. Registers not named are 0x003c3c3c00000000 + n, SP is 0x70080000
+# (not mapped).
+#
+# Every value here is chosen by hand; there is no random stream. The values in the `expect`
+# lines of the cases marked "values: from an independent reference model" come from it.
+# An instruction that moves SP onto the signal stack (0x71000000-0x71010000) is not supported.
+
+
+# ---------------------------------------------------------------------------------------------
+# Required cases (exact ids and inputs fixed by the harness contract).
+# An unaligned LDR and STR are performed: SCTLR_EL1.A = 0, "An unaligned access is
+# performed" (B2.8.2.1.1, p. B2-312; D24.2.174, p. D24-9717). An access with SP as the base
+# and SP not 16-aligned gives an SP alignment fault when SCTLR_EL1.SA0 = 1 (p. D24-9716);
+# qemu-user does not check it. BRK traps with the PC at the BRK (D2.7.3.2, p. D2-7295).
+# Bytes past the top of the address space are at an UNKNOWN address (D7.2.1, p. D7-7640;
+# K1.2.9, p. K1-16818). Unallocated words are UNDEFINED (C5.1.2.1, p. C5-930; D1.4.7,
+# p. D1-7255).
+
+# values: from an independent reference model
+case ldr-unaligned
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x1
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired pc=0000000070000004 x1=c8c7c6c5c4c3c2c1
+end
+
+# values: from an independent reference model
+case str-unaligned
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x3
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired pc=0000000070000004 mem=0000000070010003:88,0000000070010004:77,0000000070010005:66,0000000070010006:55,0000000070010007:44,0000000070010008:33,0000000070010009:22,000000007001000a:11
+end
+
+case ldr-sp-misaligned
+  asm ldr x1, [sp]
+  word f94003e1
+  sp @d0+0x8
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect qemu:retired native:SIGBUS
+end
+
+case str-sp-misaligned
+  asm str x1, [sp]
+  word f90003e1
+  x1 0x1122334455667788
+  sp @d0+0x8
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect qemu:retired native:SIGBUS
+end
+
+case brk
+  asm brk #1000
+  word d4207d00
+  expect fault SIGTRAP
+end
+
+case ldr-unmapped
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d3+0x0
+  expect fault SIGSEGV
+end
+
+case ldr-top
+  asm ldr x1, [x0]
+  word f9400001
+  x0 0xfffffffffffffffc
+  expect fault SIGSEGV
+end
+
+case udf
+  asm .inst 0x00000000
+  word 00000000
+  expect fault SIGILL
+end
+
+# ---------------------------------------------------------------------------------------------
+# Controls: the same accesses where nothing is misaligned, and a load and a store that
+# cross from one mapped page into the next.
+
+case ldr-sp-aligned
+  asm ldr x1, [sp]
+  word f94003e1
+  sp @d0+0x10
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case str-sp-aligned
+  asm str x1, [sp]
+  word f90003e1
+  x1 0x1122334455667788
+  sp @d0+0x10
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case ldr-aligned
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x8
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-aligned
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x8
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-cross-mapped
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d1-0x4
+  page d0 rw-
+  page d1 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-cross-mapped
+  asm str x1, [x0]
+  word f9000001
+  x0 @d1-0x4
+  x1 0x1122334455667788
+  page d0 rw-
+  page d1 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# The litmus records of Silmaril/Machine/AArch64/Litmus/Defs.lean, with the same words and
+# register values; every X register is set (the records use 0 for the ones they do not
+# name). The code base 0x1000 is @code here and the data address 0x2000 is @d0+0x0, with
+# the same permissions and bytes. The records' SP is never used as an address and stays.
+
+# litmus w-zero-ext
+case litmus-w-zero-ext
+  asm add w0, w1, w2
+  word 0b020020
+  x0 0x123456789abcdef0
+  x1 0xaaaaaaaa7fffffff
+  x2 0xbbbbbbbb00000001
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0
+  nzcv 1010
+  expect retired
+end
+
+# litmus subs-carry-polarity
+case litmus-subs-carry-polarity
+  asm subs w0, w1, w2
+  word 6b020020
+  x0 0x123456789abcdef0
+  x1 0xaaaaaaaa00000005
+  x2 0xbbbbbbbb00000003
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0
+  nzcv 1101
+  expect retired
+end
+
+# litmus subs-carry-polarity-borrow
+case litmus-subs-carry-polarity-borrow
+  asm subs w0, w1, w2
+  word 6b020020
+  x0 0x123456789abcdef0
+  x1 0xaaaaaaaa00000003
+  x2 0xbbbbbbbb00000005
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0
+  nzcv 0111
+  expect retired
+end
+
+# litmus add-imm-sp-vs-zr
+# values: from an independent reference model
+case litmus-add-imm-sp-vs-zr
+  asm add x0, sp, #0x10
+  word 910043e0
+  x0 0x123456789abcdef0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 1010
+  expect retired pc=0000000070000004 sp=0000fffffffffff0 x0=0001000000000000
+end
+
+# litmus add-imm-sp-vs-zr-dest
+case litmus-add-imm-sp-vs-zr-dest
+  asm add sp, x0, #0x10
+  word 9100401f
+  x0 0x0000fffffffffff0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x7ff0
+  nzcv 1010
+  expect retired
+end
+
+# litmus add-imm-sp-vs-zr-shifted
+case litmus-add-imm-sp-vs-zr-shifted
+  asm add x0, xzr, x1
+  word 8b0103e0
+  x0 0x123456789abcdef0
+  x1 0x5
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 1010
+  expect retired
+end
+
+# litmus add-imm-sp-vs-zr-shifted-dest
+case litmus-add-imm-sp-vs-zr-shifted-dest
+  asm add xzr, x0, x1
+  word 8b01001f
+  x0 0x7ff0
+  x1 0x10
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 1010
+  expect retired
+end
+
+# litmus ldr-xzr-fault
+case litmus-ldr-xzr-fault
+  asm ldr xzr, [x0]
+  word f940001f
+  x0 @d0+0x0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  page d0 --- 1122334455667788
+  expect fault SIGSEGV
+end
+
+# litmus ldr-xzr-readable
+case litmus-ldr-xzr-readable
+  asm ldr xzr, [x0]
+  word f940001f
+  x0 @d0+0x0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  page d0 r-- 1122334455667788
+  expect retired
+end
+
+# litmus outcome-sep-fetch-fault (one nop word here; the PC is misaligned: D1.4.10.1, p. D1-7258)
+case litmus-outcome-sep-fetch-fault
+  asm nop
+  word d503201f
+  pc @code+0x2
+  x0 0x0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  expect fault SIGBUS
+end
+
+# litmus outcome-sep-data-fault
+case litmus-outcome-sep-data-fault
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x0
+  x1 0x1122334455667788
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  page d0 r-- aaaaaaaaaaaaaaaa
+  expect fault SIGSEGV
+end
+
+# litmus outcome-sep-trapped
+case litmus-outcome-sep-trapped
+  asm brk #0x3e8
+  word d4207d00
+  x0 0x0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  expect fault SIGTRAP
+end
+
+# litmus outcome-sep-unsupported (Lean: unsupported; the CPU runs it)
+case litmus-outcome-sep-unsupported
+  asm add v0.4s, v1.4s, v2.4s
+  word 4ea28420
+  x0 0x0
+  x1 0x0
+  x2 0x0
+  x3 0x0
+  x4 0x0
+  x5 0x0
+  x6 0x0
+  x7 0x0
+  x8 0x0
+  x9 0x0
+  x10 0x0
+  x11 0x0
+  x12 0x0
+  x13 0x0
+  x14 0x0
+  x15 0x0
+  x16 0x0
+  x17 0x0
+  x18 0x0
+  x19 0x0
+  x20 0x0
+  x21 0x0
+  x22 0x0
+  x23 0x0
+  x24 0x0
+  x25 0x0
+  x26 0x0
+  x27 0x0
+  x28 0x0
+  x29 0x0
+  x30 0x0
+  sp 0x0000fffffffffff0
+  nzcv 0000
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# ADD, ADDS, SUB, SUBS (shifted register) at both widths with each allowed shift (LSL,
+# LSR, ASR; ROR is reserved here). X1 and X2 have bits set at both ends so that a wrong
+# shift, a wrong width or a sign error shows.
+
+case add-x-lsl
+  asm add x0, x1, x2, lsl #4
+  word 8b021020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case add-x-lsr
+  asm add x0, x1, x2, lsr #8
+  word 8b422020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case add-x-asr
+  asm add x0, x1, x2, asr #8
+  word 8b822020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case adds-x-lsl
+  asm adds x0, x1, x2, lsl #63
+  word ab02fc20
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case adds-x-lsr
+  asm adds x0, x1, x2, lsr #63
+  word ab42fc20
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case adds-x-asr
+  asm adds x0, x1, x2, asr #63
+  word ab82fc20
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case sub-x-lsl
+  asm sub x0, x1, x2, lsl #1
+  word cb020420
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case sub-x-lsr
+  asm sub x0, x1, x2, lsr #1
+  word cb420420
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case sub-x-asr
+  asm sub x0, x1, x2, asr #1
+  word cb820420
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 0101
+  expect retired
+end
+
+case subs-x-lsl
+  asm subs x0, x1, x2, lsl #32
+  word eb028020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case subs-x-lsr
+  asm subs x0, x1, x2, lsr #32
+  word eb428020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case subs-x-asr
+  asm subs x0, x1, x2, asr #32
+  word eb828020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  nzcv 1010
+  expect retired
+end
+
+case add-w-lsl
+  asm add w0, w1, w2, lsl #4
+  word 0b021020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case add-w-lsr
+  asm add w0, w1, w2, lsr #8
+  word 0b422020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case add-w-asr
+  asm add w0, w1, w2, asr #8
+  word 0b822020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case adds-w-lsl
+  asm adds w0, w1, w2, lsl #31
+  word 2b027c20
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+case adds-w-lsr
+  asm adds w0, w1, w2, lsr #31
+  word 2b427c20
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+case adds-w-asr
+  asm adds w0, w1, w2, asr #31
+  word 2b827c20
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+case sub-w-lsl
+  asm sub w0, w1, w2, lsl #1
+  word 4b020420
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case sub-w-lsr
+  asm sub w0, w1, w2, lsr #1
+  word 4b420420
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case sub-w-asr
+  asm sub w0, w1, w2, asr #1
+  word 4b820420
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 0101
+  expect retired
+end
+
+case subs-w-lsl
+  asm subs w0, w1, w2, lsl #16
+  word 6b024020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+case subs-w-lsr
+  asm subs w0, w1, w2, lsr #16
+  word 6b424020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+case subs-w-asr
+  asm subs w0, w1, w2, asr #16
+  word 6b824020
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1010
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# Register 31 in add/subtract (shifted register) is the zero register in every position:
+# CMP (Rd = 31; CMN is among the edge values below), NEG and NEGS (Rn = 31), and Rm = 31.
+
+case cmp-w-lsl
+  asm cmp w1, w2, lsl #3
+  word 6b020c3f
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  nzcv 1111
+  expect retired
+end
+
+case neg-x
+  asm neg x0, x2
+  word cb0203e0
+  x2 0xf0000000000000f1
+  nzcv 1111
+  expect retired
+end
+
+case neg-w-lsr
+  asm neg w0, w2, lsr #3
+  word 4b420fe0
+  x2 0xbbbbbbbb800000f1
+  nzcv 1111
+  expect retired
+end
+
+case negs-x
+  asm negs x0, x2
+  word eb0203e0
+  x2 0xf0000000000000f1
+  nzcv 0000
+  expect retired
+end
+
+case add-x-rm-zr
+  asm add x0, x1, xzr
+  word 8b1f0020
+  x1 0x0123456789abcdef
+  expect retired
+end
+
+case subs-w-rm-zr
+  asm subs w0, w1, wzr
+  word 6b1f0020
+  x1 0xaaaaaaaa12345678
+  nzcv 1111
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# Edge values for add/subtract (shifted register): operands from 0, 1, 0x7fffffff,
+# 0x80000000, 0xffffffff, 0x100000000, 0x7fffffffffffffff, 0x8000000000000000 and
+# 0xffffffffffffffff, chosen so that each of N, Z, C and V is set and clear at each width.
+# The input NZCV differs from case to case so that a flag left unwritten shows. Flags are
+# PSTATE.{N,Z,C,V} (C5.2.11, p. C5-998). Ids: z 0, one 1, p31 0x7fffffff, m31 0x80000000,
+# f32 0xffffffff, b32 0x100000000, p63 0x7fffffffffffffff, m63 0x8000000000000000,
+# f64 0xffffffffffffffff.
+
+case e-adds-x-z-z
+  asm adds x0, x1, x2
+  word ab020020
+  x1 0x0
+  x2 0x0
+  nzcv 1011
+  expect retired
+end
+
+# values: from an independent reference model
+case e-adds-x-p63-one
+  asm adds x0, x1, x2
+  word ab020020
+  x1 0x7fffffffffffffff
+  x2 0x1
+  nzcv 0110
+  expect retired pc=0000000070000004 nzcv=9 x0=8000000000000000
+end
+
+case e-adds-x-f64-one
+  asm adds x0, x1, x2
+  word ab020020
+  x1 0xffffffffffffffff
+  x2 0x1
+  nzcv 1001
+  expect retired
+end
+
+case e-adds-x-m63-m63
+  asm adds x0, x1, x2
+  word ab020020
+  x1 0x8000000000000000
+  x2 0x8000000000000000
+  nzcv 1000
+  expect retired
+end
+
+case e-adds-x-f64-f64
+  asm adds x0, x1, x2
+  word ab020020
+  x1 0xffffffffffffffff
+  x2 0xffffffffffffffff
+  nzcv 0101
+  expect retired
+end
+
+case e-adds-w-p31-one
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0x7fffffff
+  x2 0x1
+  nzcv 0110
+  expect retired
+end
+
+case e-adds-w-f32-one
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0xffffffff
+  x2 0x1
+  nzcv 1001
+  expect retired
+end
+
+case e-adds-w-m31-m31
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0x80000000
+  x2 0x80000000
+  nzcv 1000
+  expect retired
+end
+
+case e-adds-w-f32-f32
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0xffffffff
+  x2 0xffffffff
+  nzcv 0101
+  expect retired
+end
+
+case e-adds-w-b32-z
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0x100000000
+  x2 0x0
+  nzcv 1011
+  expect retired
+end
+
+case e-adds-w-p63-one
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0x7fffffffffffffff
+  x2 0x1
+  nzcv 0000
+  expect retired
+end
+
+case e-adds-w-z-one
+  asm adds w0, w1, w2
+  word 2b020020
+  x1 0x0
+  x2 0x1
+  nzcv 1111
+  expect retired
+end
+
+case e-subs-x-z-z
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0x0
+  x2 0x0
+  nzcv 1001
+  expect retired
+end
+
+case e-subs-x-z-one
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0x0
+  x2 0x1
+  nzcv 0110
+  expect retired
+end
+
+case e-subs-x-m63-one
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0x8000000000000000
+  x2 0x1
+  nzcv 1100
+  expect retired
+end
+
+case e-subs-x-p63-f64
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0x7fffffffffffffff
+  x2 0xffffffffffffffff
+  nzcv 0010
+  expect retired
+end
+
+case e-subs-x-f32-b32
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0xffffffff
+  x2 0x100000000
+  nzcv 0110
+  expect retired
+end
+
+case e-subs-x-f64-f64
+  asm subs x0, x1, x2
+  word eb020020
+  x1 0xffffffffffffffff
+  x2 0xffffffffffffffff
+  nzcv 0000
+  expect retired
+end
+
+case e-subs-w-z-z
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0x0
+  x2 0x0
+  nzcv 1001
+  expect retired
+end
+
+case e-subs-w-z-one
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0x0
+  x2 0x1
+  nzcv 0110
+  expect retired
+end
+
+case e-subs-w-m31-one
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0x80000000
+  x2 0x1
+  nzcv 1100
+  expect retired
+end
+
+case e-subs-w-p31-f32
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0x7fffffff
+  x2 0xffffffff
+  nzcv 0010
+  expect retired
+end
+
+case e-subs-w-b32-one
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0x100000000
+  x2 0x1
+  nzcv 0110
+  expect retired
+end
+
+case e-subs-w-f32-f32
+  asm subs w0, w1, w2
+  word 6b020020
+  x1 0xffffffff
+  x2 0xffffffff
+  nzcv 0000
+  expect retired
+end
+
+case e-cmp-x-one-f64
+  asm cmp x1, x2
+  word eb02003f
+  x1 0x1
+  x2 0xffffffffffffffff
+  nzcv 0100
+  expect retired
+end
+
+case e-cmp-w-b32-z
+  asm cmp w1, w2
+  word 6b02003f
+  x1 0x100000000
+  x2 0x0
+  nzcv 1011
+  expect retired
+end
+
+case e-cmn-x-f64-one
+  asm cmn x1, x2
+  word ab02003f
+  x1 0xffffffffffffffff
+  x2 0x1
+  nzcv 1010
+  expect retired
+end
+
+case e-cmn-w-p31-one
+  asm cmn w1, w2
+  word 2b02003f
+  x1 0x7fffffff
+  x2 0x1
+  nzcv 0101
+  expect retired
+end
+
+case e-add-x-f64-one
+  asm add x0, x1, x2
+  word 8b020020
+  x1 0xffffffffffffffff
+  x2 0x1
+  nzcv 1111
+  expect retired
+end
+
+case e-add-w-f32-one
+  asm add w0, w1, w2
+  word 0b020020
+  x1 0xffffffff
+  x2 0x1
+  nzcv 1111
+  expect retired
+end
+
+case e-sub-x-z-one
+  asm sub x0, x1, x2
+  word cb020020
+  x1 0x0
+  x2 0x1
+  nzcv 1111
+  expect retired
+end
+
+case e-sub-w-b32-one
+  asm sub w0, w1, w2
+  word 4b020020
+  x1 0x100000000
+  x2 0x1
+  nzcv 1111
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# CSEL (64-bit) with each of the 16 condition codes, under an NZCV that makes the
+# condition true (-t) and one that makes it false (-f). AL (1110) and NV (1111) are always
+# true, so each has one case only. Rd = cond ? Rn : Rm; the default X1 and X2 differ.
+
+# values: from an independent reference model
+case csel-x-eq-t
+  asm csel x0, x1, x2, eq
+  word 9a820020
+  nzcv 0110
+  expect retired pc=0000000070000004 nzcv=6 x0=003c3c3c00000001
+end
+
+case csel-x-eq-f
+  asm csel x0, x1, x2, eq
+  word 9a820020
+  nzcv 1011
+  expect retired
+end
+
+case csel-x-ne-t
+  asm csel x0, x1, x2, ne
+  word 9a821020
+  nzcv 1001
+  expect retired
+end
+
+case csel-x-ne-f
+  asm csel x0, x1, x2, ne
+  word 9a821020
+  nzcv 0100
+  expect retired
+end
+
+case csel-x-cs-t
+  asm csel x0, x1, x2, cs
+  word 9a822020
+  nzcv 0010
+  expect retired
+end
+
+case csel-x-cs-f
+  asm csel x0, x1, x2, cs
+  word 9a822020
+  nzcv 1101
+  expect retired
+end
+
+case csel-x-cc-t
+  asm csel x0, x1, x2, cc
+  word 9a823020
+  nzcv 1100
+  expect retired
+end
+
+case csel-x-cc-f
+  asm csel x0, x1, x2, cc
+  word 9a823020
+  nzcv 0011
+  expect retired
+end
+
+case csel-x-mi-t
+  asm csel x0, x1, x2, mi
+  word 9a824020
+  nzcv 1000
+  expect retired
+end
+
+case csel-x-mi-f
+  asm csel x0, x1, x2, mi
+  word 9a824020
+  nzcv 0111
+  expect retired
+end
+
+case csel-x-pl-t
+  asm csel x0, x1, x2, pl
+  word 9a825020
+  nzcv 0111
+  expect retired
+end
+
+case csel-x-pl-f
+  asm csel x0, x1, x2, pl
+  word 9a825020
+  nzcv 1000
+  expect retired
+end
+
+case csel-x-vs-t
+  asm csel x0, x1, x2, vs
+  word 9a826020
+  nzcv 0001
+  expect retired
+end
+
+case csel-x-vs-f
+  asm csel x0, x1, x2, vs
+  word 9a826020
+  nzcv 1110
+  expect retired
+end
+
+case csel-x-vc-t
+  asm csel x0, x1, x2, vc
+  word 9a827020
+  nzcv 1110
+  expect retired
+end
+
+case csel-x-vc-f
+  asm csel x0, x1, x2, vc
+  word 9a827020
+  nzcv 0001
+  expect retired
+end
+
+case csel-x-hi-t
+  asm csel x0, x1, x2, hi
+  word 9a828020
+  nzcv 0010
+  expect retired
+end
+
+case csel-x-hi-f
+  asm csel x0, x1, x2, hi
+  word 9a828020
+  nzcv 0110
+  expect retired
+end
+
+case csel-x-ls-t
+  asm csel x0, x1, x2, ls
+  word 9a829020
+  nzcv 0110
+  expect retired
+end
+
+case csel-x-ls-f
+  asm csel x0, x1, x2, ls
+  word 9a829020
+  nzcv 1010
+  expect retired
+end
+
+case csel-x-ge-t
+  asm csel x0, x1, x2, ge
+  word 9a82a020
+  nzcv 1001
+  expect retired
+end
+
+case csel-x-ge-f
+  asm csel x0, x1, x2, ge
+  word 9a82a020
+  nzcv 1000
+  expect retired
+end
+
+case csel-x-lt-t
+  asm csel x0, x1, x2, lt
+  word 9a82b020
+  nzcv 0001
+  expect retired
+end
+
+case csel-x-lt-f
+  asm csel x0, x1, x2, lt
+  word 9a82b020
+  nzcv 0000
+  expect retired
+end
+
+case csel-x-gt-t
+  asm csel x0, x1, x2, gt
+  word 9a82c020
+  nzcv 0000
+  expect retired
+end
+
+case csel-x-gt-f
+  asm csel x0, x1, x2, gt
+  word 9a82c020
+  nzcv 0100
+  expect retired
+end
+
+case csel-x-le-t
+  asm csel x0, x1, x2, le
+  word 9a82d020
+  nzcv 0100
+  expect retired
+end
+
+case csel-x-le-f
+  asm csel x0, x1, x2, le
+  word 9a82d020
+  nzcv 1001
+  expect retired
+end
+
+case csel-x-al-0000
+  asm csel x0, x1, x2, al
+  word 9a82e020
+  nzcv 0000
+  expect retired
+end
+
+case csel-x-nv-1111
+  asm csel x0, x1, x2, nv
+  word 9a82f020
+  nzcv 1111
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# CSINV (32-bit) with each of the 16 condition codes, true and false: Rd = cond ? Rn :
+# NOT(Rm), then the 32-bit result is zero-extended.
+
+case csinv-w-eq-t
+  asm csinv w3, w4, w5, eq
+  word 5a850083
+  nzcv 0110
+  expect retired
+end
+
+case csinv-w-eq-f
+  asm csinv w3, w4, w5, eq
+  word 5a850083
+  nzcv 1011
+  expect retired
+end
+
+case csinv-w-ne-t
+  asm csinv w3, w4, w5, ne
+  word 5a851083
+  nzcv 1001
+  expect retired
+end
+
+case csinv-w-ne-f
+  asm csinv w3, w4, w5, ne
+  word 5a851083
+  nzcv 0100
+  expect retired
+end
+
+case csinv-w-cs-t
+  asm csinv w3, w4, w5, cs
+  word 5a852083
+  nzcv 0010
+  expect retired
+end
+
+case csinv-w-cs-f
+  asm csinv w3, w4, w5, cs
+  word 5a852083
+  nzcv 1101
+  expect retired
+end
+
+case csinv-w-cc-t
+  asm csinv w3, w4, w5, cc
+  word 5a853083
+  nzcv 1100
+  expect retired
+end
+
+case csinv-w-cc-f
+  asm csinv w3, w4, w5, cc
+  word 5a853083
+  nzcv 0011
+  expect retired
+end
+
+case csinv-w-mi-t
+  asm csinv w3, w4, w5, mi
+  word 5a854083
+  nzcv 1000
+  expect retired
+end
+
+case csinv-w-mi-f
+  asm csinv w3, w4, w5, mi
+  word 5a854083
+  nzcv 0111
+  expect retired
+end
+
+case csinv-w-pl-t
+  asm csinv w3, w4, w5, pl
+  word 5a855083
+  nzcv 0111
+  expect retired
+end
+
+case csinv-w-pl-f
+  asm csinv w3, w4, w5, pl
+  word 5a855083
+  nzcv 1000
+  expect retired
+end
+
+case csinv-w-vs-t
+  asm csinv w3, w4, w5, vs
+  word 5a856083
+  nzcv 0001
+  expect retired
+end
+
+case csinv-w-vs-f
+  asm csinv w3, w4, w5, vs
+  word 5a856083
+  nzcv 1110
+  expect retired
+end
+
+case csinv-w-vc-t
+  asm csinv w3, w4, w5, vc
+  word 5a857083
+  nzcv 1110
+  expect retired
+end
+
+case csinv-w-vc-f
+  asm csinv w3, w4, w5, vc
+  word 5a857083
+  nzcv 0001
+  expect retired
+end
+
+case csinv-w-hi-t
+  asm csinv w3, w4, w5, hi
+  word 5a858083
+  nzcv 0010
+  expect retired
+end
+
+case csinv-w-hi-f
+  asm csinv w3, w4, w5, hi
+  word 5a858083
+  nzcv 0110
+  expect retired
+end
+
+case csinv-w-ls-t
+  asm csinv w3, w4, w5, ls
+  word 5a859083
+  nzcv 0110
+  expect retired
+end
+
+case csinv-w-ls-f
+  asm csinv w3, w4, w5, ls
+  word 5a859083
+  nzcv 1010
+  expect retired
+end
+
+case csinv-w-ge-t
+  asm csinv w3, w4, w5, ge
+  word 5a85a083
+  nzcv 1001
+  expect retired
+end
+
+case csinv-w-ge-f
+  asm csinv w3, w4, w5, ge
+  word 5a85a083
+  nzcv 1000
+  expect retired
+end
+
+case csinv-w-lt-t
+  asm csinv w3, w4, w5, lt
+  word 5a85b083
+  nzcv 0001
+  expect retired
+end
+
+case csinv-w-lt-f
+  asm csinv w3, w4, w5, lt
+  word 5a85b083
+  nzcv 0000
+  expect retired
+end
+
+case csinv-w-gt-t
+  asm csinv w3, w4, w5, gt
+  word 5a85c083
+  nzcv 0000
+  expect retired
+end
+
+case csinv-w-gt-f
+  asm csinv w3, w4, w5, gt
+  word 5a85c083
+  nzcv 0100
+  expect retired
+end
+
+case csinv-w-le-t
+  asm csinv w3, w4, w5, le
+  word 5a85d083
+  nzcv 0100
+  expect retired
+end
+
+case csinv-w-le-f
+  asm csinv w3, w4, w5, le
+  word 5a85d083
+  nzcv 1001
+  expect retired
+end
+
+case csinv-w-al-1111
+  asm csinv w3, w4, w5, al
+  word 5a85e083
+  nzcv 1111
+  expect retired
+end
+
+case csinv-w-nv-0000
+  asm csinv w3, w4, w5, nv
+  word 5a85f083
+  nzcv 0000
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# The other width of each, the alias CSETM, and the zero register.
+
+case csel-w-lt-t
+  asm csel w0, w1, w2, lt
+  word 1a82b020
+  nzcv 1000
+  expect retired
+end
+
+case csinv-x-gt-f
+  asm csinv x0, x1, x2, gt
+  word da82c020
+  nzcv 1000
+  expect retired
+end
+
+case csetm-w-cs-t
+  asm csetm w0, cs
+  word 5a9f33e0
+  nzcv 0010
+  expect retired
+end
+
+case csel-x-zr-eq-f
+  asm csel x0, xzr, xzr, eq
+  word 9a9f03e0
+  nzcv 0000
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# ORR (shifted register) at both widths with each shift, ROR included (allowed for the
+# logical class), the alias MOV (register), and the zero register.
+
+case orr-x-lsl
+  asm orr x0, x1, x2, lsl #4
+  word aa021020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  expect retired
+end
+
+case orr-x-lsr
+  asm orr x0, x1, x2, lsr #60
+  word aa42f020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  expect retired
+end
+
+case orr-x-asr
+  asm orr x0, x1, x2, asr #63
+  word aa82fc20
+  x1 0x0
+  x2 0x8000000000000000
+  expect retired
+end
+
+case orr-x-ror
+  asm orr x0, x1, x2, ror #8
+  word aac22020
+  x1 0x0
+  x2 0x0123456789abcdef
+  expect retired
+end
+
+case orr-w-lsl
+  asm orr w0, w1, w2, lsl #31
+  word 2a027c20
+  x1 0xaaaaaaaa12345678
+  x2 0xbbbbbbbb800000f1
+  expect retired
+end
+
+case orr-w-lsr
+  asm orr w0, w1, w2, lsr #1
+  word 2a420420
+  x1 0x0
+  x2 0xbbbbbbbb800000f1
+  expect retired
+end
+
+case orr-w-asr
+  asm orr w0, w1, w2, asr #31
+  word 2a827c20
+  x1 0x0
+  x2 0xbbbbbbbb800000f1
+  expect retired
+end
+
+case orr-w-ror
+  asm orr w0, w1, w2, ror #31
+  word 2ac27c20
+  x1 0x0
+  x2 0xbbbbbbbb800000f1
+  nzcv 1111
+  expect retired
+end
+
+case mov-x
+  asm mov x0, x1
+  word aa0103e0
+  x1 0x0123456789abcdef
+  expect retired
+end
+
+case mov-w
+  asm mov w0, w1
+  word 2a0103e0
+  x1 0xaaaaaaaa12345678
+  expect retired
+end
+
+case orr-x-zr-ror
+  asm orr x0, xzr, x2, ror #4
+  word aac213e0
+  x2 0xf0000000000000f1
+  expect retired
+end
+
+case orr-x-rd-zr
+  asm orr xzr, x1, x2
+  word aa02003f
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# MOVZ with each hw (64-bit: 0 to 3; 32-bit: 0 and 1), the alias MOV (wide immediate),
+# an immediate of zero with hw = 2 (not the alias) and Rd = 31 (the zero register).
+
+case movz-x-hw0
+  asm movz x0, #0x1234
+  word d2824680
+  expect retired
+end
+
+case movz-x-hw1
+  asm movz x0, #0xabcd, lsl #16
+  word d2b579a0
+  expect retired
+end
+
+case movz-x-hw2
+  asm movz x0, #0xffff, lsl #32
+  word d2dfffe0
+  expect retired
+end
+
+case movz-x-hw3
+  asm movz x0, #0x8000, lsl #48
+  word d2f00000
+  expect retired
+end
+
+case movz-w-hw0
+  asm movz w0, #0xffff
+  word 529fffe0
+  expect retired
+end
+
+case movz-w-hw1
+  asm movz w0, #0x8000, lsl #16
+  word 52b00000
+  expect retired
+end
+
+case movz-x-zero-hw2
+  asm movz x0, #0x0, lsl #32
+  word d2c00000
+  expect retired
+end
+
+case movz-xzr
+  asm movz xzr, #0x1
+  word d280003f
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# B.cond, taken and not taken, forward and backward. A backward target is before @code
+# and not mapped: the next fetch faults there, and the case has still retired. Targets
+# stay inside the window; .-0x100000 is the window start and the most negative offset.
+
+case bcond-eq-fwd-t
+  asm b.eq .+16
+  word 54000080
+  nzcv 0100
+  expect retired
+end
+
+case bcond-eq-fwd-f
+  asm b.eq .+16
+  word 54000080
+  nzcv 1011
+  expect retired
+end
+
+case bcond-ne-back-t
+  asm b.ne .-16
+  word 54ffff81
+  nzcv 0000
+  expect retired
+end
+
+case bcond-ne-back-f
+  asm b.ne .-16
+  word 54ffff81
+  nzcv 0100
+  expect retired
+end
+
+case bcond-hi-back-t
+  asm b.hi .-0x100
+  word 54fff808
+  nzcv 0010
+  expect retired
+end
+
+case bcond-al-fwd
+  asm b.al .+12
+  word 5400006e
+  nzcv 0000
+  expect retired
+end
+
+case bcond-nv-fwd
+  asm b.nv .+12
+  word 5400006f
+  nzcv 1111
+  expect retired
+end
+
+# target: the last word of the code page (a stop word)
+case bcond-page-last
+  asm b.eq .+0xfffc
+  word 5407ffe0
+  nzcv 0100
+  expect retired
+end
+
+# target: @d0, not mapped here
+case bcond-page-next
+  asm b.eq .+0x10000
+  word 54080000
+  nzcv 0100
+  expect retired
+end
+
+case bcond-window-start
+  asm b.eq .-0x100000
+  word 54800000
+  nzcv 0100
+  expect retired
+end
+
+# a branch to itself, not taken
+case b-self-f
+  asm b.eq .
+  word 54000000
+  nzcv 0000
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# CBZ and CBNZ at both widths, taken and not. At 32 bits only bits 31:0 are compared, so
+# X1 = 0x100000000 is zero for CBZ W1. The zero register is always zero.
+
+case cbz-x-t
+  asm cbz x1, .+16
+  word b4000081
+  x1 0x0
+  expect retired
+end
+
+case cbz-x-f
+  asm cbz x1, .+16
+  word b4000081
+  x1 0x8000000000000000
+  expect retired
+end
+
+case cbnz-x-t
+  asm cbnz x1, .+16
+  word b5000081
+  x1 0x1
+  expect retired
+end
+
+case cbnz-x-f
+  asm cbnz x1, .+16
+  word b5000081
+  x1 0x0
+  expect retired
+end
+
+case cbz-w-t
+  asm cbz w1, .+16
+  word 34000081
+  x1 0x100000000
+  expect retired
+end
+
+case cbz-w-f
+  asm cbz w1, .+16
+  word 34000081
+  x1 0x80000000
+  expect retired
+end
+
+case cbnz-w-t
+  asm cbnz w1, .+16
+  word 35000081
+  x1 0xffffffff
+  expect retired
+end
+
+case cbnz-w-f
+  asm cbnz w1, .+16
+  word 35000081
+  x1 0xffffffff00000000
+  expect retired
+end
+
+case cbz-xzr
+  asm cbz xzr, .+8
+  word b400005f
+  expect retired
+end
+
+case cbz-x-back
+  asm cbz x1, .-8
+  word b4ffffc1
+  x1 0x0
+  nzcv 1111
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# RET: X30 into the page, another register, a target before the page, a target in a data
+# page without execute permission, and a RET to itself (it never reaches a stop word).
+
+# values: from an independent reference model
+case ret
+  asm ret
+  word d65f03c0
+  x30 @code+0x10
+  expect retired pc=0000000070000010
+end
+
+case ret-x5
+  asm ret x5
+  word d65f00a0
+  x5 @code+0x20
+  expect retired
+end
+
+case ret-back
+  asm ret
+  word d65f03c0
+  x30 @code-0x4
+  expect retired
+end
+
+case ret-data-page
+  asm ret
+  word d65f03c0
+  x30 @d0+0x0
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ret-self
+  asm ret
+  word d65f03c0
+  x30 @code+0x0
+  expect timeout
+end
+
+# ---------------------------------------------------------------------------------------------
+# NOP: only the PC changes.
+
+# values: from an independent reference model
+case nop
+  asm nop
+  word d503201f
+  expect retired pc=0000000070000004 sp=0000000070080000 nzcv=0 x0=003c3c3c00000000 x1=003c3c3c00000001 x2=003c3c3c00000002 x3=003c3c3c00000003 x4=003c3c3c00000004 x5=003c3c3c00000005 x6=003c3c3c00000006 x7=003c3c3c00000007 x8=003c3c3c00000008 x9=003c3c3c00000009 x10=003c3c3c0000000a x11=003c3c3c0000000b x12=003c3c3c0000000c x13=003c3c3c0000000d x14=003c3c3c0000000e x15=003c3c3c0000000f x16=003c3c3c00000010 x17=003c3c3c00000011 x18=003c3c3c00000012 x19=003c3c3c00000013 x20=003c3c3c00000014 x21=003c3c3c00000015 x22=003c3c3c00000016 x23=003c3c3c00000017 x24=003c3c3c00000018 x25=003c3c3c00000019 x26=003c3c3c0000001a x27=003c3c3c0000001b x28=003c3c3c0000001c x29=003c3c3c0000001d x30=003c3c3c0000001e
+end
+
+# ---------------------------------------------------------------------------------------------
+# LDRB, LDR (W and X) and STR (W and X) in the unsigned-offset, pre-index and post-index
+# forms. The bytes of d0 have bit 7 set, so a sign-extension shows. An unsigned offset is
+# scaled by the access size; a pre- or post-index offset is in bytes. The largest unsigned
+# offsets start from a base below @d0 so that the access lands in the listed bytes.
+
+case ldrb-uoff
+  asm ldrb w1, [x0, #5]
+  word 39401401
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-pre
+  asm ldrb w1, [x0, #3]!
+  word 38403c01
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-post
+  asm ldrb w1, [x0], #-1
+  word 385ff401
+  x0 @d0+0x4
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-uoff-max
+  asm ldrb w1, [x0, #4095]
+  word 397ffc01
+  x0 @d0-0xff8
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+# Rt = Rn without writeback is defined
+case ldrb-same-reg
+  asm ldrb w1, [x1]
+  word 39400021
+  x1 @d0+0x2
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-sp
+  asm ldrb w1, [sp, #1]
+  word 394007e1
+  sp @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-uoff
+  asm ldr w1, [x0, #4]
+  word b9400401
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-pre
+  asm ldr w1, [x0, #-4]!
+  word b85fcc01
+  x0 @d0+0x8
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-post
+  asm ldr w1, [x0], #4
+  word b8404401
+  x0 @d0+0x4
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-uoff
+  asm ldr x1, [x0, #8]
+  word f9400401
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-pre
+  asm ldr x1, [x0, #8]!
+  word f8408c01
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-post
+  asm ldr x1, [x0], #8
+  word f8408401
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-pre-min
+  asm ldr x1, [x0, #-256]!
+  word f8500c01
+  x0 @d0+0x108
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-post-max
+  asm ldr x1, [x0], #255
+  word f84ff401
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-uoff-max
+  asm ldr x1, [x0, #32760]
+  word f97ffc01
+  x0 @d0-0x7ff0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-same-reg
+  asm ldr x0, [x0]
+  word f9400000
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-uoff
+  asm str w1, [x0, #4]
+  word b9000401
+  x0 @d0+0x0
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-pre
+  asm str w1, [x0, #-4]!
+  word b81fcc01
+  x0 @d0+0x8
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-post
+  asm str w1, [x0], #-4
+  word b81fc401
+  x0 @d0+0x8
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-wzr
+  asm str wzr, [x0]
+  word b900001f
+  x0 @d0+0x4
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-uoff
+  asm str x1, [x0, #8]
+  word f9000401
+  x0 @d0+0x0
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-pre
+  asm str x1, [x0, #-8]!
+  word f81f8c01
+  x0 @d0+0x10
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-post
+  asm str x1, [x0], #16
+  word f8010401
+  x0 @d0+0x0
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-xzr
+  asm str xzr, [x0]
+  word f900001f
+  x0 @d0+0x8
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# Loads and stores with SP as the base. The SP alignment check is on SP itself, before
+# the offset (SCTLR_EL1.SA0, p. D24-9716): an aligned SP with an offset of 8 is not
+# checked further, and SP misaligned only after the writeback is not a fault. With SP
+# misaligned before the access a CPU gives SIGBUS; qemu-user does not check.
+
+case ldr-sp-uoff8
+  asm ldr x1, [sp, #8]
+  word f94007e1
+  sp @d0+0x10
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case ldr-sp-post-x30
+  asm ldr x30, [sp], #16
+  word f84107fe
+  sp @d0+0x10
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+# Rt = Rn = 31: a load into XZR with SP written back
+case ldr-xzr-sp-post
+  asm ldr xzr, [sp], #16
+  word f84107ff
+  sp @d0+0x10
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case ldr-sp-pre-misalign
+  asm ldr x1, [sp, #-8]!
+  word f85f8fe1
+  sp @d0+0x10
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case str-sp-pre-x30
+  asm str x30, [sp, #-16]!
+  word f81f0ffe
+  x30 0x1122334455667788
+  sp @d0+0x20
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case str-sp-post
+  asm str x1, [sp], #16
+  word f80107e1
+  x1 0x1122334455667788
+  sp @d0+0x10
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+# Rt = Rn = 31: a store of zeros with SP written back
+case str-xzr-sp-pre
+  asm str xzr, [sp, #-16]!
+  word f81f0fff
+  sp @d0+0x20
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+case ldrb-sp-misaligned
+  asm ldrb w1, [sp]
+  word 394003e1
+  sp @d0+0x1
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect qemu:retired native:SIGBUS
+end
+
+case str-w-sp-misaligned
+  asm str w1, [sp]
+  word b90003e1
+  x1 0x1122334455667788
+  sp @d0+0x4
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect qemu:retired native:SIGBUS
+end
+
+# the address (@d0+0x10) is aligned; SP is not
+case ldr-sp-pre-base-misaligned
+  asm ldr x1, [sp, #8]!
+  word f8408fe1
+  sp @d0+0x8
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect qemu:retired native:SIGBUS
+end
+
+# ---------------------------------------------------------------------------------------------
+# Unaligned LDR, STR (both widths) and LDRB at offsets 1, 3 and 7 from a 16-aligned base:
+# performed when SCTLR_EL1.A = 0 (B2.8.2.1.1, p. B2-312).
+
+case ldrb-off1
+  asm ldrb w1, [x0]
+  word 39400001
+  x0 @d0+0x1
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-off1
+  asm ldr w1, [x0]
+  word b9400001
+  x0 @d0+0x1
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-off1
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x1
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-off1
+  asm str w1, [x0]
+  word b9000001
+  x0 @d0+0x1
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-off1
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x1
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-off3
+  asm ldrb w1, [x0]
+  word 39400001
+  x0 @d0+0x3
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-off3
+  asm ldr w1, [x0]
+  word b9400001
+  x0 @d0+0x3
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-off3
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x3
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-off3
+  asm str w1, [x0]
+  word b9000001
+  x0 @d0+0x3
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-off3
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x3
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldrb-off7
+  asm ldrb w1, [x0]
+  word 39400001
+  x0 @d0+0x7
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-w-off7
+  asm ldr w1, [x0]
+  word b9400001
+  x0 @d0+0x7
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case ldr-x-off7
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x7
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-w-off7
+  asm str w1, [x0]
+  word b9000001
+  x0 @d0+0x7
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case str-x-off7
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x7
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# ADD (immediate) with sh = 0 and 1 at both widths, wrap-around, and register 31 as SP
+# in both places (MOV to and from SP are aliases). No flag is written.
+
+case addi-x-sh0
+  asm add x0, x1, #0xfff
+  word 913ffc20
+  x1 0x0123456789abcdef
+  nzcv 1010
+  expect retired
+end
+
+case addi-x-sh1
+  asm add x0, x1, #0xfff, lsl #12
+  word 917ffc20
+  x1 0x0123456789abcdef
+  nzcv 0101
+  expect retired
+end
+
+case addi-w-sh0
+  asm add w0, w1, #0x1
+  word 11000420
+  x1 0xffffffff
+  nzcv 0000
+  expect retired
+end
+
+case addi-w-sh1
+  asm add w0, w1, #0x800, lsl #12
+  word 11600020
+  x1 0xaaaaaaaa12345678
+  nzcv 1111
+  expect retired
+end
+
+case addi-x-wrap
+  asm add x0, x1, #0x1
+  word 91000420
+  x1 0xffffffffffffffff
+  nzcv 0110
+  expect retired
+end
+
+case addi-rd-sp
+  asm add sp, x1, #0x10
+  word 9100403f
+  x1 0x123456789abcdef0
+  expect retired
+end
+
+case addi-rn-sp
+  asm add x0, sp, #0x20, lsl #12
+  word 914083e0
+  sp 0x0000fffffffffff0
+  expect retired
+end
+
+case addi-sp-sp
+  asm add sp, sp, #0x10
+  word 910043ff
+  sp @d0+0x0
+  expect retired
+end
+
+case mov-from-sp
+  asm mov x29, sp
+  word 910003fd
+  sp 0x0000fffffffffff0
+  expect retired
+end
+
+case addi-w-wsp-src
+  asm add w0, wsp, #0x4
+  word 110013e0
+  sp 0x00000001fffffffc
+  expect retired
+end
+
+# ---------------------------------------------------------------------------------------------
+# BRK with other immediates: the signal comes at the BRK itself (D2.7.3.2, p. D2-7295).
+
+case brk-0
+  asm brk #0x0
+  word d4200000
+  expect fault SIGTRAP
+end
+
+case brk-ffff
+  asm brk #0xffff
+  word d43fffe0
+  expect fault SIGTRAP
+end
+
+# ---------------------------------------------------------------------------------------------
+# Outcome coverage: a fetch from an address with no translation, faults on a page with
+# no access, on an unmapped page, part-way across into an unmapped page and on the code
+# page; SP-based cases that are not checked; a 32-bit write to SP; the stop word itself;
+# a reserved MOVZ. A page with no access or read only: Table D8-63, R_RNGJG, p. D8-7756.
+# The fault address of a crossing access is not fixed by Arm (D24.2.47, p. D24-8853).
+
+case pc-unmapped
+  asm nop
+  word d503201f
+  pc @d3+0x0
+  expect fault SIGSEGV
+end
+
+case ldrb-none
+  asm ldrb w1, [x0]
+  word 39400001
+  x0 @d0+0x0
+  page d0 --- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect fault SIGSEGV
+end
+
+case str-unmapped
+  asm str x1, [x0]
+  word f9000001
+  x0 @d2+0x0
+  x1 0x1122334455667788
+  expect fault SIGSEGV
+end
+
+case ldr-cross-unmapped
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d1-0x4
+  page d0 rw-
+  expect fault SIGSEGV
+end
+
+# a data fault whose address is the start PC
+case str-code
+  asm str x1, [x0]
+  word f9000001
+  x0 @code+0x0
+  x1 0x1122334455667788
+  expect fault SIGSEGV
+end
+
+# ADD (immediate) has no SP alignment check
+case add-imm-sp-misaligned
+  asm add x0, sp, #0x1
+  word 910007e0
+  sp @d0+0x8
+  expect retired
+end
+
+case ldr-sp-post-misalign
+  asm ldr x1, [sp], #8
+  word f84087e1
+  sp @d0+0x10
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+  expect retired
+end
+
+# the 32-bit result is zero-extended into SP
+case add-wsp
+  asm add wsp, w0, #0x1
+  word 1100041f
+  x0 0xffffffff7000fff0
+  expect retired
+end
+
+# the stop word under test
+case brk-stopword
+  asm brk #0xd1ff
+  word d43a3fe0
+  expect fault SIGTRAP
+end
+
+# MOVZ W0, #1 with hw = 2: UNDEFINED (Lean: unsupported)
+case movz-w-hw2
+  asm .inst 0x52c00020
+  word 52c00020
+  expect fault SIGILL
+end
+
+# ---------------------------------------------------------------------------------------------
+# Edges. A misaligned RET target retires and the fault comes at the target (D2.11.10.2,
+# p. D2-7348). Linux sets TCR_EL1.TBI0 = 1, "Top Byte ignored" (D24.2.193, p. D24-9917),
+# which the model does not; these two cases are known differences. A store that faults
+# part-way may leave the bytes it wrote UNKNOWN (D1.4.1.4, p. D1-7214). The last word of
+# the address space cannot be mapped, so there is no case for it.
+
+case ret-misaligned
+  asm ret
+  word d65f03c0
+  x30 @code+0x22
+  expect retired
+end
+
+# no expect: CPU and Lean differ
+case ret-tagged
+  asm ret
+  word d65f03c0
+  x30 0x0100000070000010
+  tagged
+end
+
+case exec-nx
+  asm nop
+  word d503201f
+  code r--
+  expect fault SIGSEGV
+end
+
+case exec-none
+  asm nop
+  word d503201f
+  code ---
+  expect fault SIGSEGV
+end
+
+# D1.4.10.1, p. D1-7258
+case pc-misaligned-1
+  asm nop
+  word d503201f
+  pc @code+0x1
+  expect fault SIGBUS
+end
+
+case pc-misaligned-3
+  asm nop
+  word d503201f
+  pc @code+0x3
+  expect fault SIGBUS
+end
+
+# no expect: the CPU reads (TBI0); Lean says dataFault
+case ldr-tagged
+  asm ldr x1, [x0]
+  word f9400001
+  x0 0x0100000070010000
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  tagged
+end
+
+case str-cross-ro
+  asm str x1, [x0]
+  word f9000001
+  x0 @d1-0x4
+  x1 0x1122334455667788
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  page d1 r--
+  expect fault SIGSEGV
+end
+
+case str-ro
+  asm str x1, [x0]
+  word f9000001
+  x0 @d0+0x0
+  x1 0x1122334455667788
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect fault SIGSEGV
+end
+
+case ldr-none
+  asm ldr x1, [x0]
+  word f9400001
+  x0 @d0+0x0
+  page d0 --- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect fault SIGSEGV
+end
+
+case ldr-xzr-none
+  asm ldr xzr, [x0]
+  word f940001f
+  x0 @d0+0x0
+  page d0 --- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect fault SIGSEGV
+end
+
+# Lean: unsupported; the CPU runs it
+case simd-add
+  asm add v0.4s, v1.4s, v2.4s
+  word 4ea28420
+  expect retired
+end
+
+# Lean: unsupported (ADDS immediate is not modelled)
+case adds-imm
+  asm adds x0, x1, #0x1
+  word b1000420
+  x1 0x7fffffffffffffff
+  expect retired
+end
+
+# CONSTRAINED UNPREDICTABLE (Rn = Rt with writeback); Lean: unsupported; no expect
+case ldrb-wb-overlap
+  asm ldrb w1, [x1, #1]!
+  word 38401c21
+  x1 @d0+0x0
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  allow-warning
+end
+
+case b-self
+  asm b.eq .
+  word 54000000
+  nzcv 0100
+  expect timeout
+end
+
+# ---------------------------------------------------------------------------------------------
+# Words the model does not decode (Lean: unsupported, never counted as SIGILL). Reserved
+# words a CPU treats as UNDEFINED (C5.1.2.1, p. C5-930), named with .inst; and allocated
+# instructions outside the model, which a CPU runs.
+
+# ADD X0, X1, X2 with shift = 11
+case rsv-add-shift-ror
+  asm .inst 0x8bc20020
+  word 8bc20020
+  expect fault SIGILL
+end
+
+# ADD W0, W1, W2, LSL #32
+case rsv-add-w-imm6-32
+  asm .inst 0x0b028020
+  word 0b028020
+  expect fault SIGILL
+end
+
+# ORR W0, W1, W2, LSL #32
+case rsv-orr-w-imm6-32
+  asm .inst 0x2a028020
+  word 2a028020
+  expect fault SIGILL
+end
+
+# CSEL X0, X1, X2, EQ with S = 1
+case rsv-condsel-s1
+  asm .inst 0xba820020
+  word ba820020
+  expect fault SIGILL
+end
+
+# CSEL X0, X1, X2, EQ with op2 = 10
+case rsv-condsel-op2-10
+  asm .inst 0x9a820820
+  word 9a820820
+  expect fault SIGILL
+end
+
+# RET with op4 = 00001
+case rsv-ret-op4
+  asm .inst 0xd65f03c1
+  word d65f03c1
+  expect fault SIGILL
+end
+
+# BRK #0 with LL = 01
+case rsv-brk-ll01
+  asm .inst 0xd4200001
+  word d4200001
+  expect fault SIGILL
+end
+
+# HLT: outside the model; UNDEFINED at EL0 when halting is not enabled
+case hlt
+  asm hlt #0x0
+  word d4400000
+  expect fault SIGILL
+end
+
+# BC.EQ .+8 (FEAT_HBC, not in Armv8.0): runs or is UNDEFINED by CPU; no expect
+case bc-cond
+  asm .inst 0x54000050
+  word 54000050
+  nzcv 0100
+end
+
+case nm-movk
+  asm movk x0, #0x1234, lsl #48
+  word f2e24680
+  expect retired
+end
+
+case nm-and
+  asm and x0, x1, x2
+  word 8a020020
+  x1 0x0123456789abcdef
+  x2 0xf0000000000000f1
+  expect retired
+end
+
+case nm-ldur
+  asm ldur x1, [x0, #1]
+  word f8401001
+  x0 @d0+0x0
+  page d0 r-- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  expect retired
+end
+
+case nm-br
+  asm br x5
+  word d61f00a0
+  x5 @code+0x20
+  expect retired
+end
+
+# CONSTRAINED UNPREDICTABLE (Rn = Rt with writeback); no expect
+case ldr-wb-overlap
+  asm ldr x1, [x1, #8]!
+  word f8408c21
+  x1 @d0+0x0
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  allow-warning
+end
+
+# CONSTRAINED UNPREDICTABLE (Rn = Rt with writeback); no expect
+case str-wb-overlap
+  asm str x1, [x1], #8
+  word f8008421
+  x1 @d0+0x0
+  page d0 rw- c0c1c2c3c4c5c6c7c8c9cacbcccdcecf
+  allow-warning
+end
