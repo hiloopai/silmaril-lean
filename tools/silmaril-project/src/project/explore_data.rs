@@ -533,18 +533,36 @@ fn hot_queries(
     for (key, entries) in views {
         let mut kept = Vec::new();
         let mut bytes = 0usize;
+        let mut previous: Option<(Vec<String>, Vec<Vec<Value>>)> = None;
         for e in entries.as_array().into_iter().flatten() {
+            let source = previous.take();
             let (Some(kind), Some(sql)) = (
                 e.get("kind").and_then(Value::as_str),
                 e.get("sql").and_then(Value::as_str),
             ) else {
                 continue;
             };
-            let params = e
-                .get("params")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
+            // Logics and Systems bind the preceding result's names in row order.
+            // Only placeholders go into SQL. The shard keeps the exact live query key.
+            let expanded;
+            let (sql, params) = if let Some(column) = e["paramsFromPrevious"].as_str() {
+                let Some((columns, rows)) = source else {
+                    continue;
+                };
+                let Some(i) = columns.iter().position(|c| c == column) else {
+                    continue;
+                };
+                if rows.is_empty() {
+                    continue;
+                }
+                expanded = sql.replace("($)", &format!("({})", vec!["?"; rows.len()].join(",")));
+                (
+                    expanded.as_str(),
+                    rows.into_iter().map(|r| r[i].clone()).collect(),
+                )
+            } else {
+                (sql, e["params"].as_array().cloned().unwrap_or_default())
+            };
             let (columns, rows) = match run(conn, sql, &params) {
                 Ok(r) => r,
                 // A statement for tables this database does not have: the page runs it itself.
@@ -561,6 +579,7 @@ fn hot_queries(
             }
             bytes += size;
             kept.push(entry);
+            previous = Some((columns, rows));
         }
         if !kept.is_empty() {
             out.push((
@@ -730,6 +749,26 @@ mod tests {
             assert_eq!(&String::from_utf16(&cur).unwrap(), n);
             prev = cur;
         }
+    }
+
+    #[test]
+    fn hot_query_binds_the_previous_result_in_order() {
+        let conn = Connection::open_in_memory().unwrap();
+        let dependent = json!({
+            "kind": "query", "sql": "SELECT 'a' IN ($) AS hit", "paramsFromPrevious": "problem"
+        });
+        let manifest = json!({"views": {"systems": [
+            {"kind": "query", "sql": "SELECT 'b' AS problem UNION ALL SELECT 'a'"},
+            dependent,
+            {"kind": "query", "sql": "SELECT 'c' AS problem WHERE 0"},
+            dependent
+        ]}});
+        let out = hot_queries(&conn, &manifest, &mut Vec::new());
+        let entries = out[0].2["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[1]["sql"], "SELECT 'a' IN (?,?) AS hit");
+        assert_eq!(entries[1]["params"], json!(["b", "a"]));
+        assert_eq!(entries[1]["rows"], json!([[1]]));
     }
 
     #[test]

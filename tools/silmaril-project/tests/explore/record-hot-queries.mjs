@@ -68,6 +68,16 @@ try {
     const key = id + (arg ? "/" + arg : "");
     const seen = new Set();
     views[key] = statements.filter((s) => { const k = s.kind + "\0" + s.sql + "\0" + JSON.stringify(s.params); return !seen.has(k) && seen.add(k); });
+    // These views bind every name in the preceding result, in order. Record the
+    // source column so changing the registry doesn't invalidate the next query.
+    for (const s of views[key]) {
+      if (key === "logics" && s.sql.includes("WHERE system IN (?")) s.paramsFromPrevious = "name";
+      if (key === "systems" && s.sql.includes("WHERE i.problem IN (?")) s.paramsFromPrevious = "problem";
+      if (s.paramsFromPrevious) {
+        s.sql = s.sql.replace(/\(\?(,\?)*\)/, "($)");
+        delete s.params;
+      }
+    }
     console.log(`${key}: ${views[key].length} statements`);
     await ctx.close();
   }
