@@ -14,13 +14,6 @@ the concrete `Catastrophic` carrier; specialising the hypotheses to
 `Catastrophic.{bind_top, bind_bot, bind_mono}` recovers the results in
 `Transformer/Thms.lean`.
 
-## Hypotheses as explicit arguments
-
-Task 4c0b73bb owns the base ordered-monad typeclasses.  Until those land,
-the results here use explicit function arguments as a stop-gap.  When
-4c0b73bb is merged, each explicit hypothesis can be replaced by the
-corresponding typeclass field.
-
 ## What is generic vs model-only
 
 **Generic (this file)**: bind left-absorption at ⊤/⊥, bind monotonicity, for
@@ -28,10 +21,6 @@ any `[Monad m]` with appropriate order.
 
 **Model-only** (`Transformer/Thms.lean`): atomicity of `Catastrophic.pure`,
 the WP predicate transformer, the exact Except error/UB distinction.
-
-**Specialization check**: the `Catastrophic` case of each generic theorem is
-verified by the named results in `Transformer/Thms.lean`; see the note at
-the end of this file for the correspondence.
 
 ## Proof technique
 
@@ -59,25 +48,29 @@ variable {α β ρ σ ε : Type u}
 
 section ReaderT
 
+/-- An absorbing base value propagates through bind independently of any order. -/
+theorem readerT_bind_ub_left
+    (bad : m α) (v : m β)
+    (hbind_ub : ∀ (k : α → m β), bad >>= k = v)
+    (k : α → ReaderT ρ m β) :
+    ((fun _ => bad) : ReaderT ρ m α) >>= k = fun _ => v := by
+  funext r
+  change bad >>= (fun a => k a r) = v
+  exact hbind_ub (fun a => k a r)
+
 /-- **Left top-absorption for `ReaderT ρ m`**: if the base `bind` left-absorbs `⊤`,
 so does `ReaderT ρ m` (pointwise in `r`).
 
 **Hypothesis** `hbind_top`: `∀ k, (⊤ : m α) >>= k = ⊤`.
 
 Specialisation to `Catastrophic`: `Reader.bind_top_left` in `Transformer/Thms.lean`
-(uses `Catastrophic.bind_top` as `hbind_top`).
-
-**Integration point for 4c0b73bb**: when the `OrderedMonad` class is defined,
-`hbind_top` becomes its `bind_top` field, and this theorem becomes an instance
-application. -/
+(uses `Catastrophic.bind_top` as `hbind_top`). -/
 theorem readerT_bind_top_left
     [Top (m α)] [Top (m β)]
     (hbind_top : ∀ (k : α → m β), (⊤ : m α) >>= k = ⊤)
     (k : α → ReaderT ρ m β) :
-    ((fun _ => (⊤ : m α)) : ReaderT ρ m α) >>= k = fun _ => ⊤ := by
-  funext r
-  change (⊤ : m α) >>= (fun a => k a r) = ⊤
-  exact hbind_top (fun a => k a r)
+    ((fun _ => (⊤ : m α)) : ReaderT ρ m α) >>= k = fun _ => ⊤ :=
+  readerT_bind_ub_left _ _ hbind_top k
 
 /-- **Left bot-absorption for `ReaderT ρ m`**: if the base `bind` left-absorbs `⊥`,
 so does `ReaderT ρ m`.
@@ -87,10 +80,8 @@ theorem readerT_bind_bot_left
     [Bot (m α)] [Bot (m β)]
     (hbind_bot : ∀ (k : α → m β), (⊥ : m α) >>= k = ⊥)
     (k : α → ReaderT ρ m β) :
-    ((fun _ => (⊥ : m α)) : ReaderT ρ m α) >>= k = fun _ => ⊥ := by
-  funext r
-  change (⊥ : m α) >>= (fun a => k a r) = ⊥
-  exact hbind_bot (fun a => k a r)
+    ((fun _ => (⊥ : m α)) : ReaderT ρ m α) >>= k = fun _ => ⊥ :=
+  readerT_bind_ub_left _ _ hbind_bot k
 
 /-- **Bind jointly monotone for `ReaderT ρ m`**: if the base `bind` is jointly
 monotone, so is `ReaderT ρ m` bind (pointwise in `r`).
@@ -119,6 +110,16 @@ elements of `m α` do not lift to `StateT σ m α` without pairing with the stat
 
 section StateT
 
+/-- An absorbing base value propagates through bind independently of any order. -/
+theorem stateT_bind_ub_left
+    (bad : m (α × σ)) (v : m (β × σ))
+    (hbind_ub : ∀ (k : α × σ → m (β × σ)), bad >>= k = v)
+    (k : α → StateT σ m β) :
+    ((fun _ => bad) : StateT σ m α) >>= k = fun _ => v := by
+  funext s
+  change bad >>= (fun (a, s') => k a s') = v
+  exact hbind_ub (fun (a, s') => k a s')
+
 /-- **Left top-absorption for `StateT σ m`**: if the base `bind` on `m (α × σ)`
 left-absorbs `⊤`, so does `StateT σ m` (pointwise in `s`).
 
@@ -130,10 +131,8 @@ theorem stateT_bind_top_left
     [Top (m (α × σ))] [Top (m (β × σ))]
     (hbind_top : ∀ (k : α × σ → m (β × σ)), (⊤ : m (α × σ)) >>= k = ⊤)
     (k : α → StateT σ m β) :
-    ((fun _ => (⊤ : m (α × σ))) : StateT σ m α) >>= k = fun _ => ⊤ := by
-  funext s
-  change (⊤ : m (α × σ)) >>= (fun (a, s') => k a s') = ⊤
-  exact hbind_top (fun (a, s') => k a s')
+    ((fun _ => (⊤ : m (α × σ))) : StateT σ m α) >>= k = fun _ => ⊤ :=
+  stateT_bind_ub_left _ _ hbind_top k
 
 /-- **Left bot-absorption for `StateT σ m`**.
 
@@ -142,10 +141,8 @@ theorem stateT_bind_bot_left
     [Bot (m (α × σ))] [Bot (m (β × σ))]
     (hbind_bot : ∀ (k : α × σ → m (β × σ)), (⊥ : m (α × σ)) >>= k = ⊥)
     (k : α → StateT σ m β) :
-    ((fun _ => (⊥ : m (α × σ))) : StateT σ m α) >>= k = fun _ => ⊥ := by
-  funext s
-  change (⊥ : m (α × σ)) >>= (fun (a, s') => k a s') = ⊥
-  exact hbind_bot (fun (a, s') => k a s')
+    ((fun _ => (⊥ : m (α × σ))) : StateT σ m α) >>= k = fun _ => ⊥ :=
+  stateT_bind_ub_left _ _ hbind_bot k
 
 /-- **Bind jointly monotone for `StateT σ m`**: requires monotonicity of the
 continuation over all `(result, state)` pairs `(a, s')`; base-result-only
@@ -175,6 +172,17 @@ needs to cover the `.ok` case, but the natural formulation over all
 
 section ExceptT
 
+/-- An absorbing base value propagates through bind independently of any order. -/
+theorem exceptT_bind_ub_left
+    (bad : m (Except ε α)) (v : m (Except ε β))
+    (hbind_ub : ∀ (k : Except ε α → m (Except ε β)),
+        bad >>= k = v)
+    (k : α → ExceptT ε m β) :
+    (ExceptT.mk bad : ExceptT ε m α) >>= k = ExceptT.mk v := by
+  apply ExceptT.ext
+  simp only [_root_.ExceptT.run_bind, ExceptT.run_mk]
+  exact hbind_ub _
+
 /-- **Left top-absorption for `ExceptT ε m`**: if the base `bind` on
 `m (Except ε α)` left-absorbs `⊤`, so does `ExceptT ε m`.
 
@@ -184,10 +192,8 @@ theorem exceptT_bind_top_left
     (hbind_top : ∀ (k : Except ε α → m (Except ε β)),
         (⊤ : m (Except ε α)) >>= k = ⊤)
     (k : α → ExceptT ε m β) :
-    (ExceptT.mk (⊤ : m (Except ε α)) : ExceptT ε m α) >>= k = ExceptT.mk ⊤ := by
-  apply ExceptT.ext
-  simp only [_root_.ExceptT.run_bind, ExceptT.run_mk]
-  exact hbind_top _
+    (ExceptT.mk (⊤ : m (Except ε α)) : ExceptT ε m α) >>= k = ExceptT.mk ⊤ :=
+  exceptT_bind_ub_left _ _ hbind_top k
 
 /-- **Left bot-absorption for `ExceptT ε m`**.
 
@@ -197,10 +203,8 @@ theorem exceptT_bind_bot_left
     (hbind_bot : ∀ (k : Except ε α → m (Except ε β)),
         (⊥ : m (Except ε α)) >>= k = ⊥)
     (k : α → ExceptT ε m β) :
-    (ExceptT.mk (⊥ : m (Except ε α)) : ExceptT ε m α) >>= k = ExceptT.mk ⊥ := by
-  apply ExceptT.ext
-  simp only [_root_.ExceptT.run_bind, ExceptT.run_mk]
-  exact hbind_bot _
+    (ExceptT.mk (⊥ : m (Except ε α)) : ExceptT ε m α) >>= k = ExceptT.mk ⊥ :=
+  exceptT_bind_ub_left _ _ hbind_bot k
 
 /-- **Bind monotone for `ExceptT ε m`**: the order is via `run`.  Error branches
 are unaffected by `k`; the `le_refl _` on `.error` reflects that the error value

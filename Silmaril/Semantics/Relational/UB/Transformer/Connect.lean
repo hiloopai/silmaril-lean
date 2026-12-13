@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Relational.UB.Transformer.Defs
+import Mathlib.Control.Monad.Basic
 
 /-!
 # Connecting transformer shapes to the standard library transformers
@@ -27,18 +28,9 @@ We therefore provide:
 
 **Neither is a global `instance`.**
 
-## Definitional equality
-
-Each `Reader`/`State`/`Except` operation is **definitionally equal** to
-the corresponding stdlib transformer operation at `Catastrophic.monadCore`.
-The proofs use `funext` + `rfl` or `simp` with the existing `run_bind`
-simp lemmas (`_root_.ReaderT.run_bind` etc.) already used in `ElgotMonads`.
-
-## Model-only scope
-
-All results in this file are **model-only**: they tie the concrete
-`Catastrophic` carrier to the stdlib transformers.  Generic ordered-monad
-preservation is in `Transformer/Generic.lean`.
+The `run_*` equations below specialize Lean's standard transformer operations
+with the named monad. They allow the model's WP laws to be used on standard
+transformer computations.
 -/
 
 @[expose] public section
@@ -67,8 +59,7 @@ NOT a global instance. -/
 carrier as our Reader shape.  The `bind` for `ReaderT ρ m` requires only
 `[Bind m]`.
 
-Proofs use `_root_.ReaderT.run_bind`, the existing simp lemma
-`(x >>= f).run r = x.run r >>= fun a => (f a).run r` (see `ElgotMonads`). -/
+-/
 
 /-- `Reader.pure a` is pointwise `Catastrophic.pure a`, which is exactly the
 definition of `pure` for `ReaderT ρ Catastrophic`. -/
@@ -87,7 +78,7 @@ theorem Reader.lift_def (x : Catastrophic α) (r : ρ) : Reader.lift x r = x := 
 /-! ### Reader `MonadLift` values
 
 These witness the standard `MonadLift` interface without registering global
-instances.  Task 4c0b73bb may supply the global instance via its typeclass layer. -/
+instances. -/
 
 /-- The `MonadLift` from `Catastrophic` to `ReaderT ρ Catastrophic`
 induced by `Reader.lift`. NOT a global instance. -/
@@ -155,5 +146,52 @@ theorem Except.lift_def (x : Catastrophic α) :
 induced by `Except.lift`. NOT a global instance. -/
 @[reducible] noncomputable def Except.liftInst : MonadLift Catastrophic (ExceptT ε Catastrophic) where
   monadLift := Except.lift
+
+/-! ### Standard transformer operations
+
+Only the base monad is supplied locally. Lean synthesizes the standard transformer
+and lift instances, so these statements check the operations used by clients. -/
+
+section
+
+attribute [local instance] Catastrophic.monadCore
+
+universe u
+variable {A B R S E : Type u}
+
+theorem Reader.run_pure (a : A) (r : R) :
+    (Pure.pure a : ReaderT R Catastrophic A).run r = Reader.pure a r := rfl
+
+theorem Reader.run_bind (x : ReaderT R Catastrophic A) (k : A → ReaderT R Catastrophic B)
+    (r : R) : (x >>= k).run r = Reader.bind x k r := rfl
+
+theorem Reader.run_lift (x : Catastrophic A) (r : R) :
+    (monadLift x : ReaderT R Catastrophic A).run r = Reader.lift x r := rfl
+
+theorem State.run_pure (a : A) (s : S) :
+    (Pure.pure a : StateT S Catastrophic A).run s = State.pure a s := rfl
+
+theorem State.run_bind (x : StateT S Catastrophic A) (k : A → StateT S Catastrophic B)
+    (s : S) : (x >>= k).run s = State.bind x k s := rfl
+
+theorem State.run_lift (x : Catastrophic A) (s : S) :
+    (monadLift x : StateT S Catastrophic A).run s = State.lift x s := rfl
+
+theorem Except.run_pure (a : A) :
+    (Pure.pure a : ExceptT E Catastrophic A).run = Except.pure a := rfl
+
+theorem Except.run_bind (x : ExceptT E Catastrophic A) (k : A → ExceptT E Catastrophic B) :
+    (x >>= k).run = Except.bind x.run (fun a => (k a).run) := by
+  rw [ExceptT.run_bind]
+  apply congrArg (Catastrophic.bind x.run)
+  funext e; cases e <;> rfl
+
+theorem Except.run_lift (x : Catastrophic A) :
+    (monadLift x : ExceptT E Catastrophic A).run = Except.lift x := rfl
+
+theorem Except.run_throw (e : E) :
+    (throw e : ExceptT E Catastrophic A).run = Except.raiseError e := rfl
+
+end
 
 end Silmaril.Relational.UB

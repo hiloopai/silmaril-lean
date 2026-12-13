@@ -46,12 +46,6 @@ result and returned state.
 catastrophic.  `wp` distinguishes them: the lifted UB always fails, while the
 error passes `wp` for a suitable postcondition.
 
-## Coordination
-
-Base ordered-monad typeclasses and abstract atomicity are owned by task 4c0b73bb
-(replacement for the failed Codex task 9836a9a1).
-These theorems use the concrete `Catastrophic` carrier and are checkable
-independently of that task; integration will follow once 4c0b73bb is merged.
 -/
 
 @[expose] public section
@@ -137,6 +131,10 @@ theorem Reader.wp_bind_iff (x : ρ → Catastrophic α) (k : α → ρ → Catas
     Catastrophic.wp Q (Reader.bind x k r) ↔
       Catastrophic.wp (fun a => Catastrophic.wp Q (k a r)) (x r) := by
   simp only [Reader.bind, Catastrophic.wp_bind]
+
+/-- Lifting a base computation preserves its WP at each environment. -/
+theorem Reader.wp_lift_iff (x : Catastrophic α) (Q : α → Prop) (r : ρ) :
+    Catastrophic.wp Q (Reader.lift x r) ↔ Catastrophic.wp Q x := Iff.rfl
 
 /-- WP of `Reader.pure a` at any fibre: reduces to `Q a`. -/
 theorem Reader.wp_pure_iff (a : α) (Q : α → Prop) (r : ρ) :
@@ -346,5 +344,22 @@ theorem Except.wp_raiseError_error_true (e : ε) :
       (fun e' : _root_.Except ε Unit => match e' with | .error _ => True | .ok _ => False)
       (Except.raiseError e) := by
   simp only [Except.raiseError, Catastrophic.wp_pure]
+
+/-! ### Safety under lift
+
+For Reader and State these equivalences are pointwise. Quantifying over
+an empty environment or state type could make a global safety claim vacuous. -/
+
+theorem Reader.lift_ne_top_iff (x : Catastrophic α) (r : ρ) :
+    Reader.lift x r ≠ ⊤ ↔ x ≠ ⊤ := Iff.rfl
+
+theorem State.lift_ne_top_iff (x : Catastrophic α) (s : σ) :
+    State.lift x s ≠ ⊤ ↔ x ≠ ⊤ := by
+  simpa only [Catastrophic.wp_true_iff] using State.wp_lift_iff x (fun _ _ => True) s
+
+theorem Except.lift_ne_top_iff (x : Catastrophic α) :
+    Except.lift (ε := ε) x ≠ ⊤ ↔ x ≠ ⊤ := by
+  simpa only [Function.comp_def, Catastrophic.wp_true_iff] using
+    Except.wp_lift_iff (ε := ε) x (fun _ => True)
 
 end Silmaril.Relational.UB
