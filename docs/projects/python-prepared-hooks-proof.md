@@ -59,17 +59,45 @@ The new [small Lean controls](../../Silmaril/Languages/Python/Compile/ModuleEntr
 prove missing-name execution for arbitrary reached heaps, phase-sensitive
 classification, absence of stock fallback in a captured dictionary, and legal
 module-global shadowing. They are **not an instantiation of `CheckedPrefix` for
-the complete pinned witness**. In particular, proof fixtures for the actual
-prepared dictionary containing `a=1,b=2`, all three entered hook phases and a
-prior `C` in that compiled source remain acceptance work. The certificate for
-execution of the source prefix preceding its prepared statement also remains
-open. These are reasons not to treat this development as closing the full
+the complete pinned witness**. In particular, an exported kernel theorem instantiating the actual compiled source remains
+acceptance work. The certificate for execution of the source prefix preceding
+its prepared statement also remains open. These are reasons not to treat this development as closing the full
 source-entry obligation or general Python/legacy/CPython parity.
+
+## Exact pinned witness recovery and prefix reification
+
+The checker’s documented path is rooted at `tests/python/programs/`, giving
+[the exact source](https://github.com/koehlma/rigorous/blob/b7ff99372dd24845cf84e58c96b877f15764b276/tests/python/programs/original/k-python/programs/testclasses3.py).
+GitHub’s contents API at the evaluation pin returned Git blob
+`358cf0a19edbc35cad957d0727f5725b575edaf4`, verified against the commit tree
+and the SHA-256 above. The previously attempted URL omitted `programs/`.
+Source bytes and generated ASTs are not bundled here.
+
+The proof-only [witness reifier](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/PreparedHooks/Witness/Defs.lean)
+returns a `CheckedPrefix` only after all service checks succeed and its
+prepare-hook SOS derivation is constructed using `prefix_iff`. It separately
+reifies allocation rejection with an independent `RejectsAllocation` derivation.
+Neither reifier is part of admission or execution.
+
+The [targeted driver](../../scripts/check-python-prepared-hooks-proof.py) consumes
+an explicitly supplied, hash-checked source file and reuses the #9637 observer
+and stock recipes. Compiled Lean evaluation on the exact witness produced
+certificates in all four captured profiles, with `a=1,b=2`, six visible events,
+`__prepare__` then `__new__`, and allocation-phase `NameError: type`. There was
+no init entry or `C` publication. An additional unchanged-source run with prior
+`C=73` retained that binding. The four distinct projected controls completed
+normally and entered all three hooks. These are **compiled evaluation results**
+of proof-carrying checks, not an exported kernel theorem certifying the whole
+source execution, nor a fresh CPython comparison. A direct kernel fixture
+attempt did not discharge the concrete compiler-success proposition, so no
+such theorem is claimed. General reflection and the preceding source-prefix
+certificate remain open. Keep this increment draft pending acceptance review.
 
 ## Focused checks
 
 ```sh
-lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples --wfail
+lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Witness.Defs --wfail
+python3 -IB scripts/check-python-prepared-hooks-proof.py --source /path/to/testclasses3.py --output /tmp/prepared-proof.json
 ```
 
 No broad corpus replay is required for these new proof-only modules. Axiom
