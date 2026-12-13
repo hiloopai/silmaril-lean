@@ -15,7 +15,7 @@ This module connects the word-granular SC (`Silmaril.Memory.SC`) and TSO
 Both models share the observable event type `Memory.Event Tid Addr Val`:
 load, store, and fence events labelled by thread and address. `Execution step`
 records a finite sequence; `InfRuns` with a singleton-wrapped step records an
-infinite sequence.  The `EventStream` seam from `Machine.InfTrace` is reused.
+infinite sequence.  Each observable step contributes one batch to the stream.
 
 ## Finite trace inclusion (SC ≤ TSO)
 
@@ -42,14 +42,14 @@ so the event stream is preserved index-by-index.
 
 ## Infinite executions
 
-`scInfRuns` / `tsoInfRuns` wrap the single-event step relations in a
+`ScInfRuns` / `TsoInfRuns` wrap the single-event step relations in a
 singleton-list step, making `InfRuns.map` directly applicable.
-`sc_inf_to_tso` constructs a `tsoInfRuns` from a `scInfRuns`.
+`sc_inf_to_tso` constructs a `TsoInfRuns` from a `ScInfRuns`.
 
 ## Store-buffering
 
-The existing `TSO.Litmus.store_buffering_allowed` exhibits a TSO concurrent
-execution not SC-reachable, confirming strict inclusion.
+The store-buffering witness separates TSO from SC even when the SC
+starting heap is arbitrary.
 -/
 
 @[expose] public section
@@ -98,5 +98,22 @@ abbrev ScInfRuns (h : SC.Heap Addr Val) :=
 /-- An infinite TSO execution from state `s`. -/
 abbrev TsoInfRuns (s : TSO.State Tid Addr Val) :=
   InfTrace.InfRuns (tsoStep (Tid := Tid) (Addr := Addr) (Val := Val)) s
+
+/-- Finite executions and infinite step-indexed streams from one SC heap.
+Finite observations carry no termination claim. -/
+def scObsFrom (h : SC.Heap Addr Val) : BehSet.ObsBehSet (Memory.Event Tid Addr Val) :=
+  {obs | match obs with
+    | .finite es => ∃ h', Execution SC.Step h es h'
+    | .infinite stream => ∃ run : ScInfRuns (Tid := Tid) h, run.events = stream}
+
+/-- TSO observations at weak-step boundaries. Internal flushes are hidden. -/
+def tsoObsFrom (s : TSO.State Tid Addr Val) : BehSet.ObsBehSet (Memory.Event Tid Addr Val) :=
+  {obs | match obs with
+    | .finite es => ∃ s', Execution TSO.WeakStep s es s'
+    | .infinite stream => ∃ run : TsoInfRuns s, run.events = stream}
+
+/-- Both stores precede both reads. Each read reports the old value. -/
+def storeBuffering : List (Memory.Event Bool Bool Nat) :=
+  [.store false false 1, .store true true 1, .load false true 0, .load true false 0]
 
 end Silmaril.Machine.MemoryModel.ScTso

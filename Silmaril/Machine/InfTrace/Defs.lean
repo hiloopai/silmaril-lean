@@ -9,10 +9,6 @@ together with per-step event lists, all coherently related by the transition
 relation. This complements `Machine.Trace.Runs` (finite executions) and
 `Foundations.InfiniteTrace` (unlabeled infinite paths from the state graph).
 
-**Stream/events seam.** `EventStream Event` is shared across modules that
-model infinite observation sequences, including UB-trace and memory-model
-analyses. Import `Silmaril.Machine.InfTrace` to obtain the type.
-
 **Coherent witness.** `InfRuns` bundles the state sequence, the per-step event
 lists, and a proof that every consecutive pair of states is related by an
 actual transition. This single record is the "coherent state/step witness"
@@ -31,11 +27,7 @@ namespace Silmaril.Machine.InfTrace
 
 universe u v
 
-/-- An infinite stream of per-step event lists: the shared seam for modules
-that observe infinite execution behaviors (infinite traces, UB analysis, and
-memory models). Concretely a function `Nat → List Event`; each index is a
-step, its value the events emitted at that step (possibly empty for silent
-steps). -/
+/-- One batch per transition, including empty batches on silent steps. -/
 abbrev EventStream (Event : Type v) : Type v := Nat → List Event
 
 /-- A coherent infinite labeled execution.
@@ -82,22 +74,16 @@ def cons {evs : List Event} {next : State}
   events n := match n with | 0 => evs | n + 1 => tail.events n
   initial_eq := rfl
   coherent n := by
-    match n with
-    | 0 =>
-      show step s evs (tail.states 0)
-      rw [tail.initial_eq]; exact hstep
-    | n + 1 => exact tail.coherent n
+    cases n with
+    | zero => change step s evs (tail.states 0); rw [tail.initial_eq]; exact hstep
+    | succ n => exact tail.coherent n
 
 /-- The finite prefix of length `n` is a valid `Runs`. -/
-def prefixRuns (run : InfRuns step s) :
-    ∀ n, Machine.Trace.Runs step s (run.prefixEvents n) (run.states n)
-  | 0 => by
-      simp only [prefixEvents_zero]
-      rw [run.initial_eq]
-      exact .refl s
-  | n + 1 => by
-      rw [prefixEvents_succ]
-      exact (run.prefixRuns n).append (.single (run.coherent n))
+theorem prefixRuns (run : InfRuns step s) (n : Nat) :
+    Machine.Trace.Runs step s (run.prefixEvents n) (run.states n) := by
+  induction n with
+  | zero => rw [prefixEvents_zero, run.initial_eq]; exact .refl s
+  | succ n ih => rw [prefixEvents_succ]; exact ih.append (.single (run.coherent n))
 
 /-- The underlying state path is an unlabeled infinite trace. -/
 theorem silent (run : InfRuns step s) :

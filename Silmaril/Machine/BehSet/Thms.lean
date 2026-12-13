@@ -16,7 +16,7 @@ PROVED (standard axioms only):
 * `refines_top` — every behaviour set refines the universal behaviour set.
 
 **Embedding `FinBehSet` into `ObsBehSet`:**
-* `FinBehSet.faithfulInObs` — `fin.toObsBehSet ⊆ obs` iff every finite trace
+* `faithfulInObs` — `fin.toObsBehSet ⊆ obs` iff every finite trace
   in `fin` appears (tagged `ObsTrace.finite`) in `obs`. Order-reflecting: the
   embedding is faithful on the finite sub-lattice.
 
@@ -86,13 +86,14 @@ variable {Event : Type v}
 `obs` tagged as `ObsTrace.finite`. This shows the embedding `toObsBehSet` is
 order-reflecting on the finite sub-lattice. -/
 theorem faithfulInObs (fin : FinBehSet Event) (obs : ObsBehSet Event) :
-    toObsBehSet fin ⊆ obs ↔ ∀ es ∈ fin, ObsTrace.finite es ∈ obs := by
-  constructor
-  · intro h es hes
-    exact h ⟨es, hes, rfl⟩
-  · intro h ot ⟨es, hes, hes_eq⟩
-    rw [← hes_eq]
-    exact h es hes
+    toObsBehSet fin ⊆ obs ↔ ∀ es ∈ fin, ObsTrace.finite es ∈ obs :=
+  ⟨fun h es hes => h ⟨es, hes, rfl⟩, fun h _ ⟨es, hes, he⟩ => he ▸ h es hes⟩
+
+/-- Tagging finite observations preserves and reflects inclusion. -/
+theorem toObsBehSet_le_iff (A B : FinBehSet Event) :
+    toObsBehSet A ≤ toObsBehSet B ↔ A ≤ B := by
+  rw [show toObsBehSet A ≤ toObsBehSet B ↔ _ from faithfulInObs A (toObsBehSet B)]
+  simp [toObsBehSet, Set.subset_def]
 
 end FinToObs
 
@@ -117,35 +118,20 @@ theorem PrefixClosed.inf {A B : FinBehSet Event}
 
 /-- Union preserves prefix closure. -/
 theorem PrefixClosed.sup {A B : FinBehSet Event}
-    (hA : PrefixClosed A) (hB : PrefixClosed B) : PrefixClosed (A ⊔ B) := by
-  intro ts ts' h
-  rcases h with hA' | hB'
-  · exact Or.inl (hA ts ts' hA')
-  · exact Or.inr (hB ts ts' hB')
+    (hA : PrefixClosed A) (hB : PrefixClosed B) : PrefixClosed (A ⊔ B) :=
+  fun ts ts' h => h.imp (hA ts ts') (hB ts ts')
 
 /-- Indexed intersection preserves prefix closure. -/
 theorem PrefixClosed.iInf {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨅ i, f i) := by
-  -- ⨅ i, f i = sInf (Set.range f).  Membership is definitionally
-  -- ∀ r ∈ Set.range f, x ∈ r.  We state this explicitly so Lean can
-  -- apply the ∀ as a function without having to unfold ⊆.
-  intro ts ts' hmem s hs
-  obtain ⟨i, rfl⟩ := Set.mem_range.mp hs
-  have hmem' : ∀ r ∈ Set.range f, ts ++ ts' ∈ r := hmem
-  exact h i ts ts' (hmem' (f i) (Set.mem_range.mpr ⟨i, rfl⟩))
+  intro ts ts' hm _ ⟨i, hi⟩
+  exact hi ▸ h i ts ts' (hm _ ⟨i, rfl⟩)
 
 /-- Indexed union preserves prefix closure. -/
 theorem PrefixClosed.iSup {ι : Type*} {f : ι → FinBehSet Event}
     (h : ∀ i, PrefixClosed (f i)) : PrefixClosed (⨆ i, f i) := by
-  -- ⨆ i, f i = sSup (Set.range f).  Membership is definitionally
-  -- ∃ r ∈ Set.range f, x ∈ r.  We state this explicitly so Lean can
-  -- destructure hmem without having to unfold ⊆.
-  intro ts ts' hmem
-  have hmem' : ∃ r ∈ Set.range f, ts ++ ts' ∈ r := hmem
-  obtain ⟨r, hr, hts⟩ := hmem'
-  obtain ⟨i, rfl⟩ := Set.mem_range.mp hr
-  exact (show ∃ r ∈ Set.range f, ts ∈ r from
-    ⟨f i, Set.mem_range.mpr ⟨i, rfl⟩, h i ts ts' hts⟩)
+  rintro ts ts' ⟨_, ⟨i, rfl⟩, hm⟩
+  exact ⟨f i, ⟨i, rfl⟩, h i ts ts' hm⟩
 
 end PrefixClosedLattice
 
@@ -158,12 +144,9 @@ variable {Event : Type v}
 /-- Union preserves extension closure. -/
 theorem ExtensionClosed.sup {A B : FinBehSet Event}
     (hA : ExtensionClosed A) (hB : ExtensionClosed B) : ExtensionClosed (A ⊔ B) := by
-  intro ts hmem
-  rcases hmem with hA' | hB'
-  · obtain ⟨ts', hts', hne⟩ := hA ts hA'
-    exact ⟨ts', Or.inl hts', hne⟩
-  · obtain ⟨ts', hts', hne⟩ := hB ts hB'
-    exact ⟨ts', Or.inr hts', hne⟩
+  rintro ts (ha | hb)
+  · obtain ⟨es, he, hn⟩ := hA ts ha; exact ⟨es, Or.inl he, hn⟩
+  · obtain ⟨es, he, hn⟩ := hB ts hb; exact ⟨es, Or.inr he, hn⟩
 
 end ExtensionClosedLattice
 

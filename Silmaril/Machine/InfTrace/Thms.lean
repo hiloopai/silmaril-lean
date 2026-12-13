@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.InfTrace.Defs
 public import Silmaril.Machine.ObsTrace.Defs
+import Silmaril.Proofs.Machine.InfTrace.Splice
 
 /-! # Infinite labeled executions: conservativity and projection theorems
 
@@ -18,7 +19,7 @@ PROVED (standard axioms only):
 * `InfRuns.of_diverge` — a diverging execution (in the sense of
   `Machine.Trace.Diverges`) produces an `InfRuns`.
 * `InfRuns.toObsTrace` — convert an `InfRuns` to an `ObsTrace.infinite` stream,
-  the shared observation carrier for `BehSet.ObsBehSet` and UB-erasure.
+  the shared observation carrier for `BehSet.ObsBehSet`.
 -/
 
 @[expose] public section
@@ -38,15 +39,28 @@ theorem conservativity (run : InfRuns step s) (n : Nat) :
     ∃ final, Machine.Trace.Runs step s (run.prefixEvents n) final :=
   ⟨run.states n, run.prefixRuns n⟩
 
+/-- There is a run with the given prefix and the given infinite tail. -/
+theorem exists_splice {t : State} {evs : List Event}
+    (pre : Machine.Trace.Runs step s evs t) (tail : InfRuns step t) :
+    ∃ run : InfRuns step s, ∃ n, run.prefixEvents n = evs ∧
+      ∀ i, run.states (i + n) = tail.states i ∧ run.events (i + n) = tail.events i :=
+  Proofs.Machine.InfTrace.exists_splice pre tail
+
 /-- Splice a finite `Runs` to a point `t` with an infinite execution from `t`:
 the result is an `InfRuns` from the original starting state `s`. -/
 noncomputable def inf_of_runs_diverge {t : State} {evs : List Event}
     (prefix_run : Machine.Trace.Runs step s evs t)
     (tail : InfRuns step t) : InfRuns step s :=
-  Classical.choice (by
-    induction prefix_run with
-    | refl => exact ⟨tail⟩
-    | cons hstep _ ih => exact ⟨cons hstep (Classical.choice (ih tail))⟩)
+  (exists_splice prefix_run tail).choose
+
+/-- The splice emits the given finite trace and then follows the specified
+tail exactly, including silent steps. The offset counts transitions. -/
+theorem inf_of_runs_diverge_spec {t : State} {evs : List Event}
+    (pre : Machine.Trace.Runs step s evs t) (tail : InfRuns step t) :
+    let run := inf_of_runs_diverge pre tail
+    ∃ n, run.prefixEvents n = evs ∧
+      ∀ i, run.states (i + n) = tail.states i ∧ run.events (i + n) = tail.events i :=
+  (exists_splice pre tail).choose_spec
 
 /-- An unlabeled `InfiniteTrace` over a labeled step lifts to an `InfRuns`.
 Events are chosen by `Classical.choice`. -/

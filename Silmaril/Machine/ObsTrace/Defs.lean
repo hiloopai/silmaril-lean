@@ -3,11 +3,8 @@ module
 /-! # ObsTrace: shared finite/infinite observation carrier
 
 An `ObsTrace Event` is either a **finite** event list or an **infinite** stream
-of per-step event lists. It is the shared observation carrier between:
-
-* `Machine.InfTrace` (infinite labeled executions),
-* `Machine.BehSet` (behaviour sets over observations), and
-* the UB-erasure task (a19d6a80).
+of per-step event lists. Empty and multi-event steps retain their indices.
+This differs from an observable stream with one event per index.
 
 ## Silently-diverging vs genuinely-infinite
 
@@ -35,11 +32,11 @@ universe v
 * `infinite stream` — an infinite stream of per-step event-batch lists (for
   infinite executions; each `stream n` may be `[]` for silent steps).
 
-This type is the shared observation carrier for `Machine.BehSet`,
-`Machine.InfTrace`, and the UB-erasure task.
+This type is the shared observation carrier for `Machine.BehSet`
+and `Machine.InfTrace`.
 -/
 inductive ObsTrace (Event : Type v) : Type v where
-  /-- A finite observation trace: a list of events that terminates. -/
+  /-- A finite observation trace: a list of events observed over finitely many steps. -/
   | finite (events : List Event) : ObsTrace Event
   /-- An infinite observation trace: a stream of per-step event lists, where
   `stream n` are the events emitted at step `n` (possibly `[]` for silent
@@ -76,11 +73,7 @@ theorem not_genuinelyInfinite_of_silentlyDiverging {t : ObsTrace Event}
     (hsd : IsSilentlyDiverging t) : ¬ IsGenuinelyInfinite t := by
   cases t with
   | finite _ => exact hsd.elim
-  | infinite stream =>
-    obtain ⟨N, hN⟩ := hsd
-    intro hg
-    obtain ⟨n, hn_ge, hn_ne⟩ := hg N
-    exact hn_ne (hN n hn_ge)
+  | infinite _ => exact fun hg => hsd.elim fun N hN => (hg N).elim fun n h => h.2 (hN n h.1)
 
 /-- A genuinely-infinite trace is not silently diverging. -/
 theorem not_silentlyDiverging_of_genuinelyInfinite {t : ObsTrace Event}

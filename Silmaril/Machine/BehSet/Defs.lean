@@ -22,7 +22,7 @@ A ⊔ B = A ∪ B
 * `FinBehSet Event = BehSet (List Event)` — the classical finite-trace behaviour
   set, ordered by refinement (`⊆`). Used for SC/TSO inclusion theorems.
 * `ObsBehSet Event = BehSet (ObsTrace Event)` — combines finite and infinite
-  observations. Used when both terminating and diverging executions matter.
+  observations. Used when both finite and infinite executions matter.
 
 **Refinement direction.** `A ≤ B` (`A ⊆ B`) means every observation admitted
 by A is also admitted by B. We read `A ≤ B` as *"A refines B"*: A is a
@@ -31,7 +31,7 @@ memory-model terms, SC ≤ TSO because SC permits fewer executions.
 
 **Connecting `FinBehSet` to `ObsBehSet`.** `toObsBehSet` embeds a
 `FinBehSet` into `ObsBehSet` by tagging each finite trace `ObsTrace.finite`.
-The faithfulness theorem `FinBehSet.faithfulInObs` (in `BehSet.Thms`) confirms
+The faithfulness theorem `toObsBehSet_le_iff` (in `BehSet.Thms`) confirms
 this embedding is order-reflecting.
 
 **Law-restricted subclasses.** Not every element of the complete lattice
@@ -39,14 +39,14 @@ satisfies useful semantic laws. We name the two most common closed families
 (defined for `FinBehSet`):
 
 * `PrefixClosed` — if `ts ++ ts'` is a trace, so is `ts`.
-* `ExtensionClosed` — a liveness property: every trace has a one-step extension.
+* `ExtensionClosed` — a liveness property: every trace has a nonempty extension.
 
 Closure theorems state which lattice operations preserve each law.
 -/
 
 @[expose] public section
 
-namespace Silmaril.Machine.BehSet
+namespace Silmaril.Machine
 
 universe v
 
@@ -57,6 +57,8 @@ open Silmaril.Machine.ObsTrace
 `Mathlib.Order.CompleteLattice`. This alias makes it easy to reason about
 refinement and lattice operations in one place. -/
 abbrev BehSet (Obs : Type v) : Type v := Set Obs
+
+namespace BehSet
 
 /-- Finite behaviour set: observations are finite event lists `List Event`.
 The classical behaviour-set type for safety/liveness analyses and memory-model
@@ -130,4 +132,6 @@ def ExtensionClosed (P : FinBehSet Event) : Prop :=
 
 end Laws
 
-end Silmaril.Machine.BehSet
+end BehSet
+
+end Silmaril.Machine

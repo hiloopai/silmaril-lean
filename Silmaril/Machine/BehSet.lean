@@ -20,6 +20,6 @@ implementation of B — every A-observation is also a B-observation.
 SC ≤ TSO is proved in `Machine.MemoryModel.ScTso`.
 
 **Embedding.** `toObsBehSet : FinBehSet Event → ObsBehSet Event` tags each
-finite trace `es` as `ObsTrace.finite es`. The `faithfulInObs` theorem
+finite trace `es` as `ObsTrace.finite es`. The `toObsBehSet_le_iff` theorem
 (in `BehSet.Thms`) confirms this is order-reflecting.
 -/
