@@ -49,7 +49,7 @@ On `Catastrophic α`, the top element is the unique catastrophic UB tag, so this
 to `wp (fun _ => True) (bind x f)`. -/
 abbrev notTop (f : α → Catastrophic β) : Catastrophic α → Prop := notUB ⊤ f
 
-/-- Non-emptiness: `bind x f ≠ ⊥` (the empty defined set). Equal to `notUB ⊥ f`. -/
+/-- Excludes the empty defined set. Catastrophic UB itself passes this test. -/
 abbrev notBottom (f : α → Catastrophic β) : Catastrophic α → Prop := notUB ⊥ f
 
 /-- The **≤-postcondition**: the composed result is at most `t` in the refinement order.

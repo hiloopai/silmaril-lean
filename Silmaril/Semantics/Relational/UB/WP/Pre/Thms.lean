@@ -52,7 +52,7 @@ bound through `f` equals the bind of the join. This gives the **greatest precond
 
   `sSup {x | bind x f ≤ t}` satisfies `leTarget f t` and is the largest such precondition.
 
-The GaloisConnection `bind · f ⊣ rightAdj f` (`leTarget_gc`) makes this adjointhood:
+The GaloisConnection `bind · f ⊣ leTargetGreatest f` (`leTarget_gc`) makes this adjointhood:
 
   `bind x f ≤ t ↔ x ≤ sSup {x | bind x f ≤ t}`.
 
@@ -60,13 +60,13 @@ The GaloisConnection `bind · f ⊣ rightAdj f` (`leTarget_gc`) makes this adjoi
 
 `bind · f` does **not** generally preserve `sInf`. The counterexample
 (`geTarget_candidate_not_satisfies`) shows that `sInf {x | t ≤ bind x f}` can fail to satisfy
-`geTarget f t`: on `Catastrophic Bool` with `f false = defined {false}` and `f true = ⊤`,
-the satisfying set for `t = defined {false}` is all non-bottom inputs, whose infimum is `⊥`,
-but `bind ⊥ f = ⊥` and `defined {false} ⊄ ⊥`.
+`geTarget f t`. For a constant continuation returning the singleton `{0}` on
+`ℕ`, every non-bottom input meets the lower threshold `defined {0}`.
+Their infimum is bottom and fails the threshold.
 
 Under the **hypothesis** that `bind · f` preserves `sInf` (e.g. when `f = pure`),
 `sInf {x | t ≤ bind x f}` does satisfy `geTarget f t` and is the **least precondition**
-(`geTarget_sInf_of_meetPreserving`). The hypothesis is stated explicitly; the caller
+(`geTarget_sInf_satisfies_of_meetPreserving`). The hypothesis is stated explicitly; the caller
 provides a proof for their specific `f`.
 
 ### Monotonicity in threshold
@@ -151,7 +151,7 @@ theorem notTop_of_le {f : α → Catastrophic β} {x y : Catastrophic α}
     (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
   fun h => hy (top_unique (h ▸ bind_mono hxy (fun _ => le_rfl)))
 
-/-- `notBottom` is **up-closed**: an input above a non-empty one remains non-empty.
+/-- `notBottom` is **up-closed**: a larger input still avoids the empty defined output.
 Proof: `x ≤ y` and `bind x f ≠ ⊥` give `⊥ < bind x f ≤ bind y f`, so `bind y f ≠ ⊥`. -/
 theorem notBottom_of_le {f : α → Catastrophic β} {x y : Catastrophic α}
     (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
@@ -215,12 +215,16 @@ theorem leTarget_gc (f : α → Catastrophic β) :
     GaloisConnection (fun x : Catastrophic α => bind x f) (leTargetGreatest f) :=
   Proofs.Relational.UB.Catastrophic.Pre.leTarget_gc f
 
-/-- The largest defined output is the set of all ordinary results. This gives
-a greatest UB-free input even if some continuations reach UB. -/
-theorem notTop_greatest_iff (f : α → Catastrophic β) (x : Catastrophic α) :
-    notTop f x ↔ x ≤ leTargetGreatest f (defined Set.univ) := by
-  rw [← leTarget_greatest_iff, notTop_iff, leTarget_iff]
+/-- The largest defined output admits every ordinary result and excludes UB. -/
+theorem notTop_iff_leTarget_defined_univ (f : α → Catastrophic β) (x : Catastrophic α) :
+    notTop f x ↔ leTarget f (defined Set.univ) x := by
+  rw [notTop_iff, leTarget_iff]
   cases bind x f using WithTop.recTopCoe <;> simp [defined]
+
+/-- There is a greatest UB-free input even when some continuations reach UB. -/
+theorem notTop_greatest_iff (f : α → Catastrophic β) (x : Catastrophic α) :
+    notTop f x ↔ x ≤ leTargetGreatest f (defined Set.univ) :=
+  (notTop_iff_leTarget_defined_univ f x).trans (leTarget_greatest_iff f _ x)
 
 /-- Even for the identity continuation the non-bottom inputs need not have a least one. -/
 theorem notBottom_pure_no_least :

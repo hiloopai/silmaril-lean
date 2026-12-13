@@ -68,7 +68,7 @@ example (f : Nat → Catastrophic Nat)
     (x y : Catastrophic Nat) (hxy : x ≤ y) (hy : notTop f y) : notTop f x :=
   notTop_of_le hxy hy
 
--- notBottom up-closed: larger input still non-empty.
+-- notBottom up-closed: larger input still avoids bottom.
 example (f : Nat → Catastrophic Nat)
     (x y : Catastrophic Nat) (hxy : x ≤ y) (hx : notBottom f x) : notBottom f y :=
   notBottom_of_le hxy hx
@@ -100,20 +100,15 @@ private noncomputable def ubAtFalse : Bool → Catastrophic Bool
   | false => ⊤
 
 example (s : Set Bool) : notTop ubAtFalse (defined s) ↔ false ∉ s := by
-  simp only [notTop_iff]
-  constructor
-  · intro h hs
-    exact h ((bind_eq_top_iff (defined s) ubAtFalse).mpr (Or.inr ⟨false, hs, rfl⟩))
-  · intro h hbind
-    rcases (bind_eq_top_iff (defined s) ubAtFalse).mp hbind with hS | ⟨a, ha, hfa⟩
-    · exact absurd hS WithTop.coe_ne_top
-    · cases a with
-      | true => exact absurd hfa (show ubAtFalse true ≠ ⊤ from WithTop.coe_ne_top)
-      | false => exact h ha
+  rw [notTop_iff, ne_eq, bind_eq_top_iff]
+  simp [ubAtFalse, defined]
+  rfl
 
-/-- `leTarget` with `⊤` as threshold is `notTop`. -/
-example (f : Nat → Catastrophic Nat) (x : Catastrophic Nat) :
-    leTarget f ⊤ x := leTarget_iff f ⊤ x |>.mpr le_top
+/-- An upper threshold of top admits even UB. The full defined set excludes it. -/
+example (f : Nat → Catastrophic Nat) :
+    leTarget f ⊤ ⊤ ∧ ¬ leTarget f (defined Set.univ) ⊤ := by
+  rw [← notTop_iff_leTarget_defined_univ]
+  simp
 
 /-- Greatest precondition for `leTarget`: the sSup of satisfying set satisfies the postcondition. -/
 example (f : Bool → Catastrophic Bool) (t : Catastrophic Bool) :
