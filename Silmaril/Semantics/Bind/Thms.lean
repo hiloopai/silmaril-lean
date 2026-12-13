@@ -25,29 +25,11 @@ import Silmaril.Proofs.Semantics.Bind.Defs
 4. **`UB` monad** (`Monad UB`): `UB.ub` is a left zero for bind (`LeftAbsorbingUB UB`).
    The monad instance is defined here; `UB.ub` is not assumed to be `⊤` or `⊥`.
 
-5. **`Catastrophic` bridge** (named lemmas): `Catastrophic.bind_top` and `bind_bot`
-   already establish top/bot absorption. If a `Bind (Catastrophic ·)` instance is
-   added, `TopAbsorbingBind` and `BotAbsorbingBind` instances follow directly.
+5. **Catastrophic bind** has both absorption laws and both monotonicity laws.
+   These proofs use the named bind without installing a global instance.
 
-6. **Set order facts**: `set_singleton_isAtom` — `{a}` is an atom in `Set α` under inclusion.
-   This is a pure lattice fact that does not require a monad instance for `Set`.
-
-7. **Counterexample**: inf/meet preservation fails for `Set` and `NSet`.
-   The standard `Set` monad bind `s >>= f = ⋃ a ∈ s, f a` does not preserve binary
-   inf; a concrete witness is described in the prose below.
-
-## Inf/meet preservation does NOT hold in general
-
-For `Set` and `NSet`:
-- `NSet.no_inf` rules out any binary meet on `NSet` with two distinct elements.
-- An explicit counterexample for `Set.bind` is given below.
-
-## Bridge to the evaluator framework
-
-When `Silmaril.Semantics.Evaluator.Defs` (PR #9792) lands on `main`, the law
-`LawfulUB m ρ : ∀ r k, signalUB r >>= k = signalUB r` gives
-`LeftAbsorbingUB m (CanUB.signalUB ·)` without further assumptions.
-This bridge can be added without touching either file.
+6. **Sets** with Mathlib's `Set.monad` have atomic singletons and absorb the
+   empty input. Binary meets need not commute with bind.
 -/
 
 @[expose] public section
@@ -104,7 +86,6 @@ instance (priority := 100) instBindMonoContOfSupCont {m : Type u → Type v} [Bi
   bindMonoCont_of_bindSupCont
 
 /-- Derive `BindMono` from the two halves at lower priority.
-No loop: `extends` projections have default priority (1000); this instance is priority 100.
 Chain: `[BindSupComp][BindSupCont]` → `[BindMonoComp][BindMonoCont]` → `[BindMono]`. -/
 instance (priority := 100) instBindMonoOfHalves {m : Type u → Type v} [Bind m]
     [∀ α : Type u, Preorder (m α)] [BindMonoComp m] [BindMonoCont m] : BindMono m where
@@ -154,28 +135,8 @@ theorem nset_singleton_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a
 
 We use `ULift Bool` as the witness type so that it lives at the module's universe `u`,
 avoiding the `Bool : Type 0 ≠ Type u` mismatch that arises with a bare `Bool`. -/
-theorem nset_pure_not_maximal :
-    ¬ PureMaximalFiber NSet := by
-  intro ⟨h⟩
-  apply h (ULift.up false : ULift Bool)
-      (NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true))
-  -- `Monad NSet` defines `pure := NSet.singleton`, so the goal
-  -- `pure (ULift.up false) < NSet.singleton ... ⊔ NSet.singleton ...`
-  -- is definitionally `NSet.singleton (ULift.up false) < ...`.  Convert it.
-  show NSet.singleton (ULift.up false : ULift Bool) <
-      NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)
-  constructor
-  · exact le_sup_left
-  · intro heq
-    -- heq : NSet.singleton ... ⊔ NSet.singleton ... ≤ NSet.singleton (ULift.up false)
-    -- (constructor on `a < b` splits into `a ≤ b` and `¬(b ≤ a)`; intro heq is the LE)
-    -- transitivity gives NSet.singleton (ULift.up true) ≤ NSet.singleton (ULift.up false)
-    have hcoe := SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
-    -- hcoe : ↑(NSet.singleton (ULift.up true)) ⊆ ↑(NSet.singleton (ULift.up false))
-    have hmem : (ULift.up true : ULift Bool) ∈ ({ULift.up false} : Set _) :=
-      NSet.coe_singleton (ULift.up false) ▸
-        hcoe (NSet.coe_singleton (ULift.up true) ▸ Set.mem_singleton _)
-    exact absurd (Set.mem_singleton_iff.mp hmem) (by decide)
+theorem nset_pure_not_maximal : ¬ PureMaximalFiber NSet :=
+  Proofs.Semantics.Bind.nset_pure_not_maximal
 
 /-!
 `NSet` does NOT satisfy `PureCoatomicFiber`: on `ℕ` the chain
@@ -202,6 +163,7 @@ end NSetInstances
 /-- `UB α` is a monad: `pure` returns `.ok a` and `bind` propagates `.ub` as a left zero.
 This does not add an order to `UB α`; absorption is independent of any order. -/
 instance : Monad UB where
+  map := UB.map
   pure a := .ok a
   bind
     | .ok a, k => k a
@@ -240,10 +202,23 @@ The laws are proved in `Silmaril.Semantics.Relational.UB.Bind.Thms`:
 - `Catastrophic.bind_top k : Catastrophic.bind ⊤ k = ⊤`
 - `Catastrophic.bind_bot k : Catastrophic.bind ⊥ k = ⊥`
 
-If a `Bind (Catastrophic ·)` instance using `Catastrophic.bind` is added, the
-following theorems give `TopAbsorbingBind` and `BotAbsorbingBind` as instances
-with one-line proofs `top_bind k := bind_top k` and `bot_bind k := bind_bot k`.
--/
+The class witnesses below use this bind locally. -/
+
+section Catastrophic
+
+open Relational.UB
+
+/-- All four laws hold for the same bind, without changing instance search on `WithTop`. -/
+theorem catastrophic_bind_laws :
+    letI : Bind Catastrophic := ⟨@Catastrophic.bind⟩
+    TopAbsorbingBind Catastrophic ∧ BotAbsorbingBind Catastrophic ∧
+      BindMonoComp Catastrophic ∧ BindMonoCont Catastrophic :=
+  letI : Bind Catastrophic := ⟨@Catastrophic.bind⟩
+  ⟨⟨Catastrophic.bind_top⟩, ⟨Catastrophic.bind_bot⟩,
+    ⟨fun h _ => Catastrophic.bind_mono h (fun _ => le_rfl)⟩,
+    ⟨fun {_ _} _ {_ _} h => Catastrophic.bind_mono le_rfl h⟩⟩
+
+end Catastrophic
 
 /-- Top-absorption for `Catastrophic.bind`. Restatement of `bind_top`. -/
 theorem catastrophic_top_absorbing {α β : Type u}
@@ -265,43 +240,30 @@ theorem catastrophic_top_ne_bot {α : Type u} :
   top_ne_bot
 
 -- ============================================================
--- § 6. Set order facts (pure lattice; no monad instance needed)
+-- § 6. Mathlib's set monad
 -- ============================================================
 
-/-!
-## `Set` order facts
+theorem set_singleton_isAtom {α : Type u} (a : α) : IsAtom ({a} : Set α) :=
+  Set.isAtom_singleton a
 
-The downstream Lean fork used by this library (`leanprover/downstream-lean4`) does not
-provide a `Bind Set` or `Monad Set` instance (only `Functor Set` is available via
-`Mathlib.Data.Set.Functor`). Accordingly, `BotAbsorbingBind Set` and `PureAtomicFiber Set`
-cannot be registered here.
+section Sets
 
-The atom fact below is a pure order statement: it does not require any monad structure.
+attribute [local instance] Set.monad
 
-If upstream Mathlib's `Monad (Set ·)` becomes available in this fork (with
-`s >>= f = ⋃ a ∈ s, f a`), `BotAbsorbingBind Set` follows from `Set.biUnion_empty`,
-and `PureAtomicFiber Set` follows directly from `set_singleton_isAtom` below.
+instance : BotAbsorbingBind Set where
+  bot_bind k := by simp [Set.bind_def]
 
-### Inf/meet preservation fails for `Set` (prose counterexample)
+instance : PureAtomicFiber Set where
+  pure_isAtom := Set.isAtom_singleton
 
-`BindInfComp` does not hold for the standard `Set` monad bind.
-Witness: `s = {false}`, `t = {true}`, `f _ = Set.univ`.
-- `(s ∩ t) >>= f = ∅ >>= f = ∅`
-- `(s >>= f) ∩ (t >>= f) = Set.univ ∩ Set.univ = Set.univ`
-So the LHS and RHS differ on `Bool`.
+/-- Two disjoint inputs can produce the same result. -/
+theorem set_bindInfComp_fails :
+    ∃ (s t : Set Bool) (f : Bool → Set Bool),
+      ((s ⊓ t) >>= f) ≠ ((s >>= f) ⊓ (t >>= f)) := by
+  refine ⟨{false}, {true}, fun _ => Set.univ, ?_⟩
+  intro h
+  simpa [Set.bind_def] using congrArg (fun s : Set Bool => false ∈ s) h
 
-Similarly, `NSet.no_inf` rules out any binary meet on `NSet` with two distinct elements.
--/
-
-/-- `{a}` is an atom in `Set α` under inclusion: the only strict subset is the empty set.
-This is a pure order fact about `Set α`; no monad instance is required. -/
-theorem set_singleton_isAtom {α : Type u} (a : α) : IsAtom ({a} : Set α) := by
-  refine ⟨Set.singleton_ne_empty a, fun s hs => ?_⟩
-  rcases Set.eq_empty_or_nonempty s with rfl | ⟨x, hx⟩
-  · rfl
-  · exact absurd
-      (Set.singleton_subset_iff.mpr
-        ((Set.mem_singleton_iff.mp (hs.le hx)) ▸ hx))
-      hs.2
+end Sets
 
 end Silmaril.Semantics.Bind

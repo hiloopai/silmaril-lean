@@ -86,4 +86,20 @@ theorem nset_pure_minimal (a : α) (x : NSet α) : ¬ (x < NSet.singleton a) := 
     rw [NSet.coe_singleton, Set.mem_singleton_iff] at hca
     exact hca ▸ hc
 
+theorem nset_pure_not_maximal :
+    ¬ Silmaril.Semantics.Bind.PureMaximalFiber NSet := by
+  intro ⟨h⟩
+  apply h (ULift.up false : ULift Bool)
+      (NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true))
+  show NSet.singleton (ULift.up false : ULift Bool) <
+      NSet.singleton (ULift.up false) ⊔ NSet.singleton (ULift.up true)
+  constructor
+  · exact le_sup_left
+  · intro heq
+    have hcoe := SetLike.coe_subset_coe.mpr (le_trans le_sup_right heq)
+    have hmem : (ULift.up true : ULift Bool) ∈ ({ULift.up false} : Set _) :=
+      NSet.coe_singleton (ULift.up false) ▸
+        hcoe (NSet.coe_singleton (ULift.up true) ▸ Set.mem_singleton _)
+    exact absurd (Set.mem_singleton_iff.mp hmem) (by decide)
+
 end Silmaril.Proofs.Semantics.Bind

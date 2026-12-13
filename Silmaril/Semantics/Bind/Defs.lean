@@ -21,7 +21,7 @@ No class implies another without additional proof. In particular:
 - `BindMonoComp m` — monotone in the computation (left argument); needs only `[Bind m]`
 - `BindMonoCont m` — pointwise monotone in the continuation; needs only `[Bind m]`
 - `BindMono m` — bundles both; `extends BindMonoComp, BindMonoCont`. Derivation instance
-  `instBindMonoOfHalves` goes the other way at lower priority; no loop.
+  `instBindMonoOfHalves` goes the other way at lower priority.
 
 ## Stronger join preservation (each implies its half of `BindMono`)
 - `BindSupComp m` — `(x ⊔ y) >>= f = (x >>= f) ⊔ (y >>= f)` (sup in the computation)
@@ -36,33 +36,8 @@ No class implies another without additional proof. In particular:
 - `PureCoatomicFiber m` — `pure a` is a coatom; needs `[OrderTop (m α)]`; order-dual of atomic
 - `PureMaximalFiber m`  — `pure a` is maximal; no `Top` required; order-dual of minimal
 
-**Instances and counterexamples** in `Thms`:
-- `Set` singletons are atoms by inclusion (`set_singleton_isAtom`, pure lattice fact;
-  no `Bind Set` / `Monad Set` instance is available in this Lean fork)
-- `NSet` singletons are minimal (not maximal: `NSet.univ` ≥ singleton when α is Nonempty)
-- `PureCoatomicFiber` and `PureMaximalFiber` have no instances for Set or NSet
-
-## Relationship to the existing UB framework on main
-On main, the matching left-absorbing UB interface is `UB.ub : UB α` (single-step tag,
-`Silmaril.Prelude.UB.Defs`). With the `Monad UB` instance added in `Thms`, the instance
-`instance : LeftAbsorbingUB UB (fun => .ub)` is **executable** (not just a comment).
-
-`Catastrophic.bind_top` establishes top-absorption for `Catastrophic.bind`, but since
-`Catastrophic ·` carries no `Bind` instance (to avoid `WithTop` conflicts), only a
-bridge lemma is provided; a `TopAbsorbingBind` class instance would need a `Bind` instance.
-
-When `Silmaril.Semantics.Evaluator.Defs` (PR #9792) lands, `LawfulUB m ρ` will give
-`LeftAbsorbingUB m (CanUB.signalUB ·)` with a one-line proof; that bridge can be added
-without touching either file.
-
-## Module names for downstream tasks
-Tasks 98eb2670 (transformer preservation) and 2d892a63 (monadic-input WP) may use:
-- `Silmaril.Semantics.Bind.Defs` — class definitions
-- `Silmaril.Semantics.Bind.Thms` — instances for NSet, UB, Set; Catastrophic bridge lemmas
-- Key classes: `LeftAbsorbingUB`, `BotAbsorbingBind`, `TopAbsorbingBind`,
-  `BindMonoComp`, `BindMonoCont`, `BindMono`, `BindSupComp`, `BindSupCont`,
-  `PureAtomicFiber`, `PureMinimalFiber`, `PureCoatomicFiber`, `PureMaximalFiber`
-- Do NOT import `Thms` from definition modules; import `Defs` only where classes are needed.
+The theorem header supplies instances for nonempty sets and the UB tag. It also
+proves the laws for catastrophic bind and Mathlib's locally enabled set monad.
 -/
 
 @[expose] public section
@@ -121,11 +96,7 @@ class BindMonoCont (m : Type u → Type v) [Bind m]
 /-- Bind is jointly monotone: bundles `BindMonoComp` and `BindMonoCont`.
 The joint law `bindMono` is in `Thms`.
 
-**No loop**: `extends` automatically gives `[BindMono m] → [BindMonoComp m]` and
-`[BindMono m] → [BindMonoCont m]` via projections. The derivation instance
-`instBindMonoOfHalves` goes the **other** direction at lower priority (100 < 1000),
-so Lean will not loop: reaching `BindMono` from two halves does not re-enter via
-the projections. -/
+The parent projections recover each law from the bundle. -/
 class BindMono (m : Type u → Type v) [Bind m]
     [∀ α : Type u, Preorder (m α)] : Prop
     extends BindMonoComp m, BindMonoCont m
@@ -168,7 +139,7 @@ class PureAtomicFiber (m : Type u → Type v) [Pure m]
 
 /-- `pure a` is minimal in `m α`: nothing is strictly below it.
 No general bottom is required; this holds for `NSet` where there is no `⊥`.
-`PureAtomicFiber` implies `PureMinimalFiber` when a `Bot` exists;
+An atom has bottom strictly below it, so atomicity does not imply minimality.
 `PureMinimalFiber NSet` holds without any `Bot` assumption. -/
 class PureMinimalFiber (m : Type u → Type v) [Pure m]
     [∀ α : Type u, Preorder (m α)] : Prop where
@@ -178,10 +149,8 @@ class PureMinimalFiber (m : Type u → Type v) [Pure m]
 /-- `pure a` is a coatom in `m α`: the only element strictly above it is `⊤`.
 Order-dual of `PureAtomicFiber`; requires an `OrderTop` on each fiber.
 
-**Counterexample**: `Set ·` does NOT satisfy this — for `a : α`, there exist sets
-strictly between `{a}` and `Set.univ` (any set containing `a` and at least one other
-element). Similarly, `NSet` singletons are minimal, not coatomic.
-Provide instances only where verified. -/
+On a three-element carrier, a two-element set can lie strictly between a singleton
+and the full set. -/
 class PureCoatomicFiber (m : Type u → Type v) [Pure m]
     [∀ α : Type u, PartialOrder (m α)] [∀ α : Type u, OrderTop (m α)] : Prop where
   /-- `pure a` is a coatom: nothing lies strictly between `pure a` and `⊤`. -/
@@ -190,7 +159,7 @@ class PureCoatomicFiber (m : Type u → Type v) [Pure m]
 /-- `pure a` is maximal in `m α`: nothing is strictly above it.
 Order-dual of `PureMinimalFiber`; no `Top` required.
 
-**Counterexample**: `NSet ·` does NOT satisfy this — when `α` is nonempty,
+**Counterexample**: `NSet ·` does NOT satisfy this — when `α` has at least two elements,
 `NSet.univ` is strictly above `NSet.singleton a` (it contains all elements,
 while the singleton contains only `a`). -/
 class PureMaximalFiber (m : Type u → Type v) [Pure m]
