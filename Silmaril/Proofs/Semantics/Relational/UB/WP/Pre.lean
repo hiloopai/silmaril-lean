@@ -63,7 +63,7 @@ theorem bind_first_sSup (S : Set (Catastrophic α)) (f : α → Catastrophic β)
       -- bind (sSup S) f ≠ ⊤
       have hbind_ne_top : bind (sSup S) f ≠ ⊤ := by
         rw [Ne, bind_eq_top_iff (sSup S) f]
-        push_neg
+        push Not
         refine ⟨sSup_ne_top_of_not_top_mem hS_ne_top, ?_⟩
         intro a ha
         rw [sSup_forget_eq_biUnion hS_ne_top] at ha
@@ -171,6 +171,15 @@ private theorem sInf_ne_bot_eq_bot :
         simp only [Catastrophic.defined, ← WithTop.coe_inf,
           (Set.disjoint_singleton.mpr (by omega : (0 : ℕ) ≠ 1)).eq_bot]
         rfl
+
+theorem notBottom_pure_no_least :
+    ¬ ∃ x : Catastrophic ℕ, notBottom Catastrophic.pure x ∧
+      ∀ y, notBottom Catastrophic.pure y → x ≤ y := by
+  simp only [notBottom, notUB, Pre, bind_pure]
+  rintro ⟨x, hx, hleast⟩
+  have h : x ≤ sInf {y : Catastrophic ℕ | y ≠ ⊥} := le_sInf hleast
+  rw [sInf_ne_bot_eq_bot] at h
+  exact hx (le_bot_iff.mp h)
 
 /-- The non-attainment theorem: the candidate `geTargetCandidate f t` need not satisfy
 `geTarget f t`. Monotonicity of `bind · f` alone does not give least preconditions. -/

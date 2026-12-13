@@ -11,8 +11,7 @@ computed result `m β` back to preconditions on the input computation `m α` via
   `Pre f Q x := Q (x >>= f)`
 
 This requires only `[Bind m]`; no monad laws, no order, and no specific structure on `m`.
-The only law that holds without further hypotheses is the weakest-implication unfolding
-(`pre_satisfies`). Pure-input reduction and composition require `[LawfulMonad m]`.
+Unfolding, weakestness and postcondition weakening hold without further hypotheses. Pure-input reduction and composition require `[LawfulMonad m]`.
 
 ## Five named postconditions
 
@@ -33,13 +32,13 @@ Order-theoretic closure and lattice precondition results appear in `Thms`.
 structural laws hold there; see the `Catastrophic` theorems for the concrete API.
 -/
 
-universe u
+universe u v
 
 @[expose] public section
 
 namespace Silmaril.Semantics.Monadic.WP
 
-variable {m : Type u → Type u} [Bind m] {α β : Type u}
+variable {m : Type u → Type v} [Bind m] {α β : Type u}
 
 /-- The **generic input preimage WP**: `x` satisfies postcondition `Q : m β → Prop` via
 continuation `f : α → m β` iff the composed computation `x >>= f` satisfies `Q`.
@@ -55,7 +54,7 @@ def notUB (ub : m β) (f : α → m β) (x : m α) : Prop :=
 /-- Top-safety: `x >>= f ≠ ⊤`. Equal to `notUB ⊤ f`. -/
 abbrev notTop [Top (m β)] (f : α → m β) : m α → Prop := notUB ⊤ f
 
-/-- Non-emptiness: `x >>= f ≠ ⊥`. Equal to `notUB ⊥ f`. -/
+/-- Exclusion of bottom: `x >>= f ≠ ⊥`. Equal to `notUB ⊥ f`. -/
 abbrev notBottom [Bot (m β)] (f : α → m β) : m α → Prop := notUB ⊥ f
 
 /-- The **≤-postcondition**: the composed result is at most `t` in the ambient order.

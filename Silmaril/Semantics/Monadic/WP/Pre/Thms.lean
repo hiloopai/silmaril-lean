@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Monadic.WP.Pre.Defs
 public import Mathlib.Order.GaloisConnection.Basic
+public import Silmaril.Prelude.UB.Thms
 
 /-!
 # Generic laws for the input preimage WP
@@ -35,7 +36,7 @@ class hierarchy (which is developed independently in `Semantics.Bind`).
 
 ## Complete-lattice preconditions (generic)
 
-For `[CompleteLattice (m α)]` and `[Preorder (m β)]`, under hypotheses:
+For `[CompleteLattice (m α)]` and `[CompleteLattice (m β)]`, under hypotheses:
 
 - **Join-preservation**: `hsSup : ∀ S, sSup S >>= f = sSup (S.image (· >>= f))`
   — gives the **greatest precondition** `sSup {x | x >>= f ≤ t}` for `leTarget f t`
@@ -45,8 +46,8 @@ For `[CompleteLattice (m α)]` and `[Preorder (m β)]`, under hypotheses:
   — gives the **least precondition** `sInf {x | t ≤ x >>= f}` for `geTarget f t`
   and a GaloisConnection `geTargetCandidate f ⊣ (· >>= f)`.
 
-Both hypotheses are stated explicitly; the Catastrophic API supplies proofs for the
-specific monad — see `Silmaril.Semantics.Relational.UB.WP.Pre.Thms`.
+The Catastrophic API proves arbitrary join preservation and gives a counterexample
+to unconditional attainment of the infimum.
 
 ## Emptiness
 
@@ -60,13 +61,16 @@ These are non-vacuous at the generic level. For `Catastrophic`, the absorption l
 empty, so these lemmas are omitted from the Catastrophic specialization.
 -/
 
-universe u
+universe u v
 
 public section
 
 namespace Silmaril.Semantics.Monadic.WP
 
-variable {m : Type u → Type u} [Monad m] {α β γ : Type u}
+variable {m : Type u → Type v} {α β γ : Type u}
+
+section
+variable [Bind m]
 
 /-! ### Core laws (order-free) -/
 
@@ -83,6 +87,22 @@ theorem pre_mono {f : α → m β} {Q R : m β → Prop} (hQR : ∀ y, Q y → R
     (h : Pre f Q x) : Pre f R x :=
   hQR _ h
 
+/-- Every sufficient input predicate implies the preimage. -/
+theorem pre_weakest (f : α → m β) (Q : m β → Prop) (P : m α → Prop) :
+    (∀ x, P x → Q (x >>= f)) ↔ (∀ x, P x → Pre f Q x) := Iff.rfl
+
+/-- Excluding one UB value characterizes safety when every recognized UB equals it. -/
+theorem pre_noUB_iff [RecognizesUB (m β)] [HasUB (m β)] (hu : UniqueUB (m β))
+    (f : α → m β) (x : m α) :
+    Pre f NoUB x ↔ notUB HasUB.ub f x :=
+  ⟨fun h he => h (he.symm ▸ HasUB.ub_isUB),
+   fun h hu' => h (hu _ _ hu' HasUB.ub_isUB)⟩
+
+end
+
+section
+variable [Monad m]
+
 /-- **Pure-input reduction**: binding a pure input reduces to applying the continuation. -/
 @[simp] theorem pre_pure [LawfulMonad m] (f : α → m β) (Q : m β → Prop) (a : α) :
     Pre f Q (pure a) ↔ Q (f a) := by simp [Pre]
@@ -93,6 +113,10 @@ theorem pre_comp [LawfulMonad m] (f : α → m β) (g : β → m γ)
     (Q : m γ → Prop) (x : m α) :
     Pre f (Pre g Q) x ↔ Pre (fun a => f a >>= g) Q x := by
   simp [Pre, bind_assoc]
+
+end
+
+variable [Bind m]
 
 /-! ### Named postcondition unfolding -/
 
@@ -198,13 +222,9 @@ theorem leTarget_greatest_iff [CompleteLattice (m α)] [CompleteLattice (m β)]
     (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
     (hsSup : ∀ S : Set (m α), sSup S >>= f = sSup (S.image (· >>= f)))
     (t : m β) (x : m α) :
-    leTarget f t x ↔ x ≤ leTargetGreatest f t := by
-  constructor
-  · intro h; exact le_sSup h
-  · intro hle
-    calc x >>= f
-        ≤ leTargetGreatest f t >>= f := hbind _ _ hle
-      _ ≤ t := leTargetGreatest_satisfies hsSup t
+    leTarget f t x ↔ x ≤ leTargetGreatest f t :=
+  ⟨fun h => le_sSup h, fun h =>
+    (hbind _ _ h).trans (leTargetGreatest_satisfies hsSup t)⟩
 
 /-- Under join-preservation, the **GaloisConnection** `(· >>= f) ⊣ leTargetGreatest f`. -/
 theorem leTarget_gc [CompleteLattice (m α)] [CompleteLattice (m β)]
@@ -249,6 +269,14 @@ theorem geTarget_least_iff_of_meetPreserving [CompleteLattice (m α)] [CompleteL
     geTarget f t x ↔ geTargetCandidate f t ≤ x :=
   ⟨fun h => sInf_le h, fun hle =>
     (geTargetCandidate_satisfies_of_meetPreserving hsInf t).trans (hbind _ _ hle)⟩
+
+/-- With arbitrary meet preservation the lower-threshold candidate is a left adjoint. -/
+theorem geTarget_gc_of_meetPreserving [CompleteLattice (m α)] [CompleteLattice (m β)]
+    {f : α → m β}
+    (hbind : ∀ x y : m α, x ≤ y → x >>= f ≤ y >>= f)
+    (hsInf : ∀ S : Set (m α), sInf S >>= f = sInf (S.image (· >>= f))) :
+    GaloisConnection (geTargetCandidate f) (fun x : m α => x >>= f) :=
+  fun t x => (geTarget_least_iff_of_meetPreserving hbind hsInf t x).symm
 
 /-- **Emptiness**: if no input achieves `geTarget f t`, the candidate equals `⊤`.
 (Non-vacuous at the generic level; for `Catastrophic`, absorption ensures the satisfying

@@ -215,6 +215,18 @@ theorem leTarget_gc (f : α → Catastrophic β) :
     GaloisConnection (fun x : Catastrophic α => bind x f) (leTargetGreatest f) :=
   Proofs.Relational.UB.Catastrophic.Pre.leTarget_gc f
 
+/-- The largest defined output is the set of all ordinary results. This gives
+a greatest UB-free input even if some continuations reach UB. -/
+theorem notTop_greatest_iff (f : α → Catastrophic β) (x : Catastrophic α) :
+    notTop f x ↔ x ≤ leTargetGreatest f (defined Set.univ) := by
+  rw [← leTarget_greatest_iff, notTop_iff, leTarget_iff]
+  cases bind x f using WithTop.recTopCoe <;> simp [defined]
+
+/-- Even for the identity continuation the non-bottom inputs need not have a least one. -/
+theorem notBottom_pure_no_least :
+    ¬ ∃ x : Catastrophic ℕ, notBottom pure x ∧ ∀ y, notBottom pure y → x ≤ y :=
+  Proofs.Relational.UB.Catastrophic.Pre.notBottom_pure_no_least
+
 /-! ### Complete lattice: least precondition for geTarget -/
 
 /-- **Non-attainment example**: the candidate `geTargetCandidate f t` need not satisfy
@@ -245,11 +257,9 @@ theorem geTarget_least_iff_of_meetPreserving
     {f : α → Catastrophic β}
     (hf : ∀ (S : Set (Catastrophic α)), bind (sInf S) f = sInf (S.image (bind · f)))
     (t : Catastrophic β) (x : Catastrophic α) :
-    geTarget f t x ↔ geTargetCandidate f t ≤ x := by
-  constructor
-  · exact fun h => sInf_le h
-  · intro hle
-    exact (geTarget_sInf_satisfies_of_meetPreserving hf t).trans (bind_mono hle (fun _ => le_rfl))
+    geTarget f t x ↔ geTargetCandidate f t ≤ x :=
+  ⟨fun h => sInf_le h, fun hle =>
+    (geTarget_sInf_satisfies_of_meetPreserving hf t).trans (bind_mono hle (fun _ => le_rfl))⟩
 
 /-- **Justification for join-preservation**: `bind · f` always preserves sSup for `Catastrophic`.
 This is why the greatest precondition always exists for `leTarget`. By contrast, meet-preservation
