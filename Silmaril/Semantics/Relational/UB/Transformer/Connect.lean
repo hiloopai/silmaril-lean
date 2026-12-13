@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Semantics.Relational.UB.Transformer.Defs
+public import Silmaril.Semantics.Relational.UB.Transformer.Thms
 import Mathlib.Control.Monad.Basic
 
 /-!
@@ -191,6 +191,33 @@ theorem Except.run_lift (x : Catastrophic A) :
 
 theorem Except.run_throw (e : E) :
     (throw e : ExceptT E Catastrophic A).run = Except.raiseError e := rfl
+
+/-! ### Weakest preconditions on standard transformer binds -/
+
+theorem Reader.wp_run_bind (x : ReaderT R Catastrophic A) (k : A → ReaderT R Catastrophic B)
+    (Q : B → Prop) (r : R) :
+    Catastrophic.wp Q ((x >>= k).run r) ↔
+      Catastrophic.wp (fun a => Catastrophic.wp Q ((k a).run r)) (x.run r) := by
+  rw [Reader.run_bind]
+  exact Reader.wp_bind_iff x k Q r
+
+/-- The continuation receives the state produced by the first stage. -/
+theorem State.wp_run_bind (x : StateT S Catastrophic A) (k : A → StateT S Catastrophic B)
+    (Q : B × S → Prop) (s : S) :
+    Catastrophic.wp Q ((x >>= k).run s) ↔
+      Catastrophic.wp (fun p => Catastrophic.wp Q ((k p.1).run p.2)) (x.run s) := by
+  rw [State.run_bind]
+  exact State.wp_bind_iff x k (fun b t => Q (b, t)) s
+
+/-- A native error bypasses the continuation and must satisfy the postcondition. -/
+theorem Except.wp_run_bind (x : ExceptT E Catastrophic A) (k : A → ExceptT E Catastrophic B)
+    (Q : _root_.Except E B → Prop) :
+    Catastrophic.wp Q (x >>= k).run ↔
+      Catastrophic.wp (fun e => match e with
+        | .ok a => Catastrophic.wp Q (k a).run
+        | .error err => Q (.error err)) x.run := by
+  rw [Except.run_bind]
+  exact Except.wp_bind_iff _ _ _
 
 end
 

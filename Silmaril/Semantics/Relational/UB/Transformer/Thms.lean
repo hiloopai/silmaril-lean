@@ -91,9 +91,7 @@ theorem Reader.bind_not_right_absorbing :
       Reader.bind x k ≠ (fun _ => ⊤) ∧ ∀ a r, k a r = ⊤ := by
   refine ⟨fun _ => ⊥, fun _ _ => ⊤, ?_, fun _ _ => rfl⟩
   intro h
-  have h1 := congr_fun h ()
-  simp only [Reader.bind, Catastrophic.bind_bot] at h1
-  exact bot_ne_top h1
+  simpa [Reader.bind] using congr_fun h ()
 
 /-- `lift ⊤ = fun _ => ⊤`: base UB lifts to Reader ⊤. -/
 theorem Reader.lift_top : Reader.lift (ρ := ρ) (⊤ : Catastrophic α) = fun _ => ⊤ := rfl
@@ -326,10 +324,7 @@ theorem Except.wp_bind_iff (x : Catastrophic (_root_.Except ε α))
         | .error e => Q (.error e)) x := by
   simp only [Except.bind, Catastrophic.wp_bind]
   apply Iff.of_eq; congr 1
-  funext e
-  cases e with
-  | ok a    => rfl
-  | error e => simp only [Catastrophic.wp_pure]
+  funext e; cases e <;> simp only [Catastrophic.wp_pure]
 
 /-! ### Except: WP separates native errors from lifted UB (iii) -/
 
