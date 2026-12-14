@@ -29,3 +29,12 @@ theorem preservation {m : Mode} {l : Layout} {bs out : List Block}
     (f pc : Nat) (g : Guest) (s : State) :
     ∃ k, f ≤ k ∧ k ≤ 2^bs.length*f ∧ execute m out l k pc g s = execute m bs l f pc g s :=
   Proofs.preservation ok h f pc g s
+
+theorem idempotent {bs out : List Block} (h : normalize bs = some out) :
+    normalize out = some out :=
+  Proofs.idempotent h
+
+theorem disjoint {bs out : List Block} (ok : normalize bs = some out)
+    {b c : Block} (hb : b ∈ out) (hc : c ∈ out) (lt : b.address < c.address) :
+    ∃ e, stop b = some e ∧ e ≤ c.address :=
+  Proofs.disjoint ok hb hc lt

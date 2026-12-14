@@ -24,7 +24,7 @@ theorem shape {bs out : List Block} (h : normalize bs = some out) :
     out.map Block.address = bs.map Block.address := by
   simp [normalize] at h
   obtain ⟨⟨⟨a,b⟩,c⟩,rfl⟩ := h
-  exact ⟨a,b,c,addresses _ _⟩
+  exact ⟨a,b,c.1,addresses _ _⟩
 
 private theorem unfoldStep (m : Mode) (l : Layout) (bs : List Block) (f pc : Nat)
     (g : Guest) (s : State) :
@@ -86,3 +86,36 @@ theorem preservation {m : Mode} {l : Layout} {bs out : List Block}
   simp [normalize] at ok
   rw [← ok.2]
   exact iterate _ _ h f pc g s
+
+theorem idempotent {bs out : List Block} (h : normalize bs = some out) :
+    normalize out = some out := by
+  simp [normalize] at h
+  rw [h.2] at h
+  obtain ⟨⟨⟨_, a⟩, b, c⟩, _⟩ := h
+  have fixed : round out = out := by
+    unfold round
+    refine Eq.trans ?_ (List.map_id out)
+    apply List.map_congr_left
+    intro x hx
+    have e : (pivot out x == x.address) = true := List.all_eq_true.mp c x hx
+    simp [eq_of_beq e]
+  have allFixed (n : Nat) : rounds n out = out := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [rounds, fixed, ih]
+  simp [normalize, allFixed, a, b, c]
+
+theorem disjoint {bs out : List Block} (ok : normalize bs = some out)
+    {b c : Block} (hb : b ∈ out) (hc : c ∈ out) (lt : b.address < c.address) :
+    ∃ e, stop b = some e ∧ e ≤ c.address := by
+  obtain ⟨_, valid, sep, _⟩ := shape ok
+  unfold admissible at valid
+  simp only [Bool.and_eq_true] at valid
+  have v := List.all_eq_true.mp valid.2 b hb
+  have p := List.all_eq_true.mp (List.all_eq_true.mp sep b hb) c hc
+  cases h : stop b with
+  | none => simp [h] at v
+  | some e =>
+    refine ⟨e, rfl, ?_⟩
+    simp [h] at p
+    omega

@@ -57,10 +57,13 @@ def rounds : Nat → List Block → List Block
   | 0, bs => bs
   | n+1, bs => rounds n (round bs)
 
+def stable (bs : List Block) : Bool :=
+  bs.all fun b => pivot bs b == b.address
+
 /-- Structural acceptance alone does not certify execution. -/
 def normalize (bs : List Block) : Option (List Block) :=
   let out := rounds bs.length bs
-  if admissible bs && admissible out && separated out then some out else none
+  if admissible bs && admissible out && (separated out && stable out) then some out else none
 
 def step (m : Mode) (l : Layout) (bs : List Block) (pc : Nat) (g : Guest) (s : State) :
     Except Fault Flow :=
