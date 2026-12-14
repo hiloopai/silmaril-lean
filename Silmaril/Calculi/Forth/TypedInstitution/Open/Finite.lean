@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.Forth.TypedInstitution.Open.Paths
 public import Silmaril.Calculi.Forth.TypedInstitution.Interpretation.Defs
+import Silmaril.Proofs.Calculi.Forth.TypedInstitution.Open.Coherence
 
 /-! Ordinary monadic evaluation of finite programs and its inclusion in recursive semantics. -/
 
@@ -15,6 +16,17 @@ universe v
 variable {T : Type} {X : Signature T} (m : Model X (sig (T := T))) {i o : Shape T}
   {n : Type → Type v} [Monad n] [LawfulMonad n]
   (O : Effects.Support n) (h : Handler m n) (a : Arrow .finite X i o)
+
+/-- The raw action determines the typed state function, even for empty output types. -/
+theorem lower_injective {W : Type} {f g : StateT W n (Typed.Stack X.spec o)}
+    (eq : ∀ w, Typed.Open.lower f w = Typed.Open.lower g w) : f = g :=
+  Proofs.Calculi.Forth.TypedInstitution.OpenSystem.lower_injective eq
+
+/-- Agreement with one raw handler gives coherence for every lawful ordinary monad. -/
+theorem encoded_coherent {W : Type} {raw : Effects.HandlerM n X.alphabet.Atom X.alphabet.Op W}
+    {g : Typed.Handler X.spec (StateT W n)} (test : X.alphabet.Atom → Bool)
+    (agree : Typed.Open.Encodes raw g) : Coherent (X := X) test g :=
+  Proofs.Calculi.Forth.TypedInstitution.OpenSystem.encoded_coherent test agree
 
 /-- A structural fold with no iteration. It propagates faults, including the changed store. -/
 noncomputable def folded : Set ((raw T).Result m.target) :=

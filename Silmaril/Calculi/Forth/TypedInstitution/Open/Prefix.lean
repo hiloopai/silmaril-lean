@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Calculi.Forth.TypedInstitution.Open.Finite
 public import Silmaril.Calculi.Forth.TypedInstitution.Premonoidal.Thms
-import Silmaril.Proofs.Calculi.Forth.TypedInstitution.Open.Coherence
 
 /-! Operational observations of stateful premonoidal interpretations. -/
 
@@ -51,6 +50,6 @@ action, so primitive agreement already implies coherence. -/
 theorem option_coherent {W : Type} {h : Effects.HandlerM Option X.alphabet.Atom X.alphabet.Op W}
     {g : Typed.Handler X.spec (StateT W Option)} (test : X.alphabet.Atom → Bool)
     (agree : Typed.Open.Encodes h g) : Coherent (X := X) test g :=
-  Proofs.Calculi.Forth.TypedInstitution.OpenSystem.option_coherent test agree
+  encoded_coherent test agree
 
 end Silmaril.Calculi.Forth.TypedInstitution.OpenSystem
