@@ -48,6 +48,16 @@ interface. Arguments outside the unsigned 32-bit range violate that interface.
 - [Thms](Thms.lean) connects the checked-in binary to its encoder and to the
   reference component. The P2 checker validates the embedded Core module and
   returns precisely the declared export type.
+- For **every** program and input, `may_return` constructs the specified
+  return at every numeric profile. At `SingleThreaded.profile o` for any grow
+  oracle and any component profile, `eval_eq` identifies the entire reference
+  behaviour set with that singleton, excluding traps and divergence.
+  `value_iff` equates a returned cell with capacity-respecting execution of
+  the original `Forth.Eval` relation. For each refusal, compose `returns_iff`
+  with the [Core characterizations](../../Execution/ForthVM/Thms.lean)
+  `spec_unknown_iff`, `spec_underflow_iff`, `spec_overflow_iff`, or
+  `spec_depth_iff`. These theorems start from a fresh instantiation and
+  do not assume a bound on driver fuel.
 - [Run](Run.lean) uses the executable reference machine with its first-choice
   oracle. Fuel bounds the driver. [Checks](Checks.lean) compares its outputs
   and the independent stack specification against hand-calculated answers.
