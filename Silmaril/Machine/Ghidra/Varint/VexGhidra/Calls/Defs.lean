@@ -28,12 +28,30 @@ structure Block where
 
 abbrev Frame := Guest × TempEnv × Codec.State
 
+/-- One checked little-endian word access, recorded as one event. -/
+def loadWord (l : Codec.Layout) (m : Codec.State) (addr : Nat) :
+    Except Codec.Fault (Nat × Codec.State) := do
+  let tag ← Codec.region l m .load addr 8
+  let mut word := 0
+  for i in List.range 8 do
+    let some byte := m.bytes[addr + i - m.base]?.join | throw (.uninitialized (addr + i))
+    word := word + byte.toNat * 256 ^ i
+  return (word, { m with events := m.events.push ⟨.load, tag, addr, 8, word⟩ })
+
 /-- Only this interpreter enables explicit full-width RSP writes.
 ABI hints are inert annotations. Conditional exits are outside this profile. -/
 def effect (l : Codec.Layout) (types : List Nat) (f : Frame) (s : Raw.Stmt) :
     Except Fault Frame := do
   let (g, env, mem) := f
   match s with
+  | .wrTmp id (.load .le 64 addr) =>
+    let some width := types[id]? | throw (.undeclaredTemp id)
+    unless width == 64 do throw (.typeMismatch width 64)
+    if (env.find? (·.1 == id)).isSome then throw (.redefinedTemp id)
+    let (w, a, m) ← evalExpr .withMemory l g env mem addr
+    unless w == 64 do throw (.typeMismatch 64 w)
+    let (v, m') ← (loadWord l m a).mapError Fault.mem
+    return (g, (id, 64, v) :: env, m')
   | .abiHint .. => return f
   | .exit .. => throw .nonFinalExit
   | .put offset e =>
@@ -72,7 +90,8 @@ def hint (kind : String) (resume : Option Nat) : Except Error Hint :=
   | _, _ => .error .metadata
 
 def step (l : Codec.Layout) (b : Block) (s : Machine) : Except Error Machine := do
-  unless l.valid && b.raw.ipOffset == offRIP && b.raw.address == s.guest.rip &&
+  unless b.raw.ipOffset == offRIP do throw .metadata
+  unless l.valid && b.raw.address == s.guest.rip &&
     b.raw.address < bitMod 64 do throw .metadata
   let h ← hint b.raw.jumpKind b.continuation
   let f ← (b.raw.statements.foldlM (effect l b.raw.types)
