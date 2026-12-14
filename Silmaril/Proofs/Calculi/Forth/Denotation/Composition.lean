@@ -51,6 +51,16 @@ theorem unfold_config (c : Config A N P W) :
     denote rules h c = stepM rules h c >>= Sum.elim pure (denote rules h) :=
   congrFun (LawfulElgotMonad.fixpoint (stepM rules h)) c
 
+theorem runM_denote (n : Nat) (c : Config A N P W) :
+    (runM rules h n c >>= Sum.elim pure (denote rules h)) = denote rules h c := by
+  induction n generalizing c with
+  | zero => simp [runM]
+  | succ n ih =>
+    rw [runM, bind_assoc, unfold_config rules h c]
+    apply bind_congr
+    intro r
+    cases r <;> simp [ih]
+
 theorem code_nil (st : Store A W) : code rules h [] st = pure (.ok st) := by
   rw [code, unfold_config]
   exact pure_bind _ _

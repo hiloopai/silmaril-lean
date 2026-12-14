@@ -20,6 +20,16 @@ theorem denote_unfold (c : Config A N P W) :
     denote rules h c = stepM rules h c >>= Sum.elim pure (denote rules h) :=
   Proofs.unfold_config rules h c
 
+/-- Resume a suspended configuration after any finite prefix, without replaying its effects. -/
+theorem runM_denote (n : Nat) (c : Config A N P W) :
+    (runM rules h n c >>= Sum.elim pure (denote rules h)) = denote rules h c :=
+  Proofs.runM_denote rules h n c
+
+/-- Move a final observation inside the loop, acting on each exit. -/
+theorem denote_naturality {B : Type} (observe : Reply A W → m B) (c : Config A N P W) :
+    (denote rules h c >>= observe) = iter (mapReturn (stepM rules h) observe) c :=
+  congrFun (LawfulElgotMonad.naturality (stepM rules h) observe) c
+
 /-- Execute in isolation and pass a successful stack and world to the
 saved code. A fault at any depth skips all remaining frames. -/
 theorem denote_save (c : Config A N P W) (ws : Code A N P) (ks : List (Code A N P)) :
