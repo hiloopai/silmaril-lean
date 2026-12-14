@@ -57,6 +57,40 @@ differ whenever the incoming RIP differs from the cut. Structural tests
 include three nested starts in unsorted order, empty input, duplicate starts,
 a mid-instruction cut, unequal ends and a zero-length mark.
 
+## Executable sufficient conditions
+
+Run `normalize bs` for the structural checks and `checkRounds bs.length bs`
+for the semantic checks. Both are pure syntax checks. `checkedRound` and
+`checked` derive the local and iterated certificates for every mode and
+layout. `checked_result_iff` combines the checks without a step agreement
+premise. For each exact result other than exhaustion, some original fuel
+produces it iff some normalized fuel produces it. This includes the final
+guest and caller state or the exact fault. `result_iff` also works with a
+manually proved certificate. The reverse direction uses persistence of
+non-exhausted results under increasing fuel and the forward lower bound.
+
+The checker compares first-match lookups at all addresses in either list.
+Unchanged blocks need no restrictions. For a changed block it checks exact
+syntax equality against three boring blocks with the same type environment,
+standard RIP offset and bounded constant destinations. The original body
+must consist of the prefix followed by the retained suffix verbatim.
+The prefix permits arbitrarily many marks and non-RIP guest writes with
+arbitrary expressions, then an explicit 64-bit RIP write to the cut.
+It cannot bind temporaries. Thus both executions reach the suffix with
+identical guest and caller state and an empty temporary environment, or
+encounter the same prefix fault. Suffix statements may bind and use
+temporaries, exit early or fault. The syntax check does not guarantee
+that execution succeeds.
+
+`acceptsRound` proves acceptance for this family with the changed block
+and suffix first and arbitrary unchanged continuation. The checks include
+a write of 42 to RAX, a suffix copying RAX via a temporary into RCX, and
+an unchanged RET. The original succeeds in two steps and the normalized
+program needs three. Negative tests remove the RIP write or introduce a
+prefix temporary. The checker is conservative. Changed RET blocks,
+prefix temporary bindings even when dead, and differently lifted suffixes
+need separate certificates.
+
 ## Replay
 
 Run from the repository root with the pinned lean-toolchain on PATH.
@@ -69,7 +103,7 @@ d=Silmaril/Machine/Ghidra/Varint
 v=$d/VexGhidra
 p=Silmaril/Proofs/Machine/Ghidra/Varint/VexGhidra/Normalize
 for f in $d/Codec/Memory $d/Codec/PCode $v/Vex $v/Normalize/Defs \
-         $p/Core $v/Normalize/Thms $p/Checks; do
+         $v/Normalize/Syntax $p/Core $p/Syntax $v/Normalize/Thms $p/Checks; do
   mkdir -p "$LEAN_PATH/$(dirname "$f")"
   lean -DwarningAsError=true -o "$LEAN_PATH/$f.olean" "$f.lean"
 done

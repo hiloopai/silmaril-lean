@@ -119,3 +119,36 @@ theorem disjoint {bs out : List Block} (ok : normalize bs = some out)
     refine ⟨e, rfl, ?_⟩
     simp [h] at p
     omega
+
+private theorem persists {m : Mode} {l : Layout} {bs : List Block}
+    (f k pc : Nat) (g : Guest) (s : State) (le : f ≤ k)
+    (h : execute m bs l f pc g s ≠ .error .exhausted) :
+    execute m bs l k pc g s = execute m bs l f pc g s := by
+  induction f generalizing k pc g s with
+  | zero => exact (h rfl).elim
+  | succ f ih =>
+    cases k with
+    | zero => omega
+    | succ k =>
+      simp only [unfoldStep] at h ⊢
+      cases eq : step m l bs pc g s with
+      | error => rfl
+      | ok v =>
+        cases v with
+        | done => rfl
+        | next a u t =>
+          rw [eq] at h
+          exact ih k a u t (by omega) h
+
+theorem result_iff {m : Mode} {l : Layout} {bs out : List Block}
+    (ok : normalize bs = some out) (h : Certified m l bs.length bs)
+    (pc : Nat) (g : Guest) (s : State) (r : Except Fault (Guest × State))
+    (hr : r ≠ .error .exhausted) :
+    (∃ f, execute m bs l f pc g s = r) ↔ (∃ k, execute m out l k pc g s = r) := by
+  constructor
+  · rintro ⟨f,eq⟩
+    obtain ⟨k,_,_,same⟩ := preservation ok h f pc g s
+    exact ⟨k,same.trans eq⟩
+  · rintro ⟨k,eq⟩
+    obtain ⟨j,le,_,same⟩ := preservation ok h k pc g s
+    exact ⟨k,same.symm.trans ((persists k j pc g s le (eq ▸ hr)).trans eq)⟩

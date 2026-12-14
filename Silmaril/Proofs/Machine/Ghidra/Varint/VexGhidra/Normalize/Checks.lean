@@ -62,3 +62,33 @@ example : normalize [stale,ret] = some [shorten stale 12,ret] := rfl
 example : execute m [stale,ret] l 1 11 g s = .ok (g,s) := rfl
 example : execute m [shorten stale 12,ret] l 2 11 g s = .ok ({ g with rip := 12 },s) := rfl
 #print axioms disjoint
+
+def tailBlock := boring 11 [64]
+  [.mark 11 1 0, .wrTmp 0 (.get offRAX 64), .put offRCX (.tmp 0)] 12
+
+def effect (xs : List Raw.Stmt) :=
+  boring 10 [64] (.mark 10 1 0 :: xs ++ sync 11 :: tailBlock.statements) 12
+
+def writeRax := Raw.Stmt.put offRAX (.const 64 42)
+def effectSrc := [effect [writeRax], tailBlock, ret]
+def effectDst := [shorten (effect [writeRax]) 11, tailBlock, ret]
+
+example : normalize effectSrc = some effectDst := rfl
+example : checkRounds 3 effectSrc := by decide +kernel
+
+example : checkRounds 3 [effect [.wrTmp 0 (.const 64 1)], tailBlock, ret] = false := by
+  decide +kernel
+example : checkRounds 3 [boring 10 [64] (.mark 10 1 0 :: tailBlock.statements) 12,
+    tailBlock, ret] = false := by decide +kernel
+
+theorem effectCost :
+    execute m effectSrc l 2 10 g s = .ok ({g with rax := 42, rcx := 42, rip := 12},s) ∧
+    execute m effectDst l 2 10 g s = .error .exhausted ∧
+    execute m effectDst l 3 10 g s = execute m effectSrc l 2 10 g s := ⟨rfl,rfl,rfl⟩
+
+#print axioms effectCost
+#print axioms checkedRound
+#print axioms checked
+#print axioms result_iff
+#print axioms checked_result_iff
+#print axioms acceptsRound
