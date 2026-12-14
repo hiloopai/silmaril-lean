@@ -207,11 +207,51 @@ the loop. Removing the poll produces the same stack but leaves the
 counter unchanged, so refinement fails at counter value one. The
 disagreement persists above any inhabited suffix.
 
+## Projections and exact encodings
+
+A [view](Projection/Defs.lean) is a relation from full observations to
+visible results. It can depend on the concrete target and both stack
+shapes. `Observation.project` allows a result to have zero, one or
+several images. A fixed view preserves equations and refinements.
+`Erasure.projected_sat_iff` uses the identical legal-input guard
+**before** the untyped projection. Once a world is hidden, its
+invariant may no longer be testable.
+
+Two [compiler laws](Projection/Thms.lean) give stronger conclusions.
+
+* `Model.sat_map_iff` requires an exact image for every typed arrow at
+  the given endpoints and injectivity on a set covering their reachable
+  observations. The compiler can use the typing evidence. A uniform
+  encoding of this kind gives `Observation.encodingIso`.
+* `Erasure.compiled_iff` applies the untyped compiler theorem to all raw
+  code at the specified guard and view. [`Dialect.named_iff`](Projection/Named.lean)
+  uses the existing compiler that replaces primitives and branches with
+  dictionary calls. Its target is observed on the same legal inputs.
+  No typing or termination of the target dictionary is asserted.
+
+For open systems, [`projectedIso`](Projection/Open/Thms.lean) compares
+each projected execution with the same view of the typed relational
+functor. Only successful **inputs** of the relation represent live
+stores. Fault **outputs** remain available to the view. `stackOnly`
+retains input and success stacks or the fault tag, hiding both worlds
+and the faulting stack. With all worlds live, it is exactly the untyped
+stack-only view restricted to inputs of the required shape. It recovers
+the legacy interface on lifted machines. It reflects full satisfaction
+if there is at most one live world and at most one allowed faulting
+store per tag.
+
+The [examples](Projection/Examples/Thms.lean) distinguish two cases.
+In the aborting model the policy determines the hidden data. In the
+countdown model the poll and a literal become equal on stacks alone.
+Appending the same counter-reading primitive distinguishes them again.
+Thus a projected equation need not be stable under sequencing.
+
 ## Verification
 
+The example root imports the pure, open, recursive and projection examples.
+
 ```sh
-base=Silmaril.Calculi.Forth.TypedInstitution
-make check CHECK_TARGETS="+$base.Open.Examples +$base.Recursive.Examples.Thms"
-lake env leanchecker --fresh "$base.Open.Examples"
-lake env leanchecker --fresh "$base.Recursive.Examples.Thms"
+root=Silmaril.Calculi.Forth.TypedInstitution.Projection.Examples.Thms
+make check CHECK_TARGETS=+"$root"
+lake env leanchecker --fresh "$root"
 ```
