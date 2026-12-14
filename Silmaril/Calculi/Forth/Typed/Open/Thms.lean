@@ -59,4 +59,8 @@ theorem runM_safe {m : Type → Type v} [Monad m] (O : Support m) (h : HandlerM 
 theorem graph_enabled (h : Effects.Handler A P W) : Enabled S Q (graph h) :=
   fun _ _ _ _ _ _ => ⟨_, rfl⟩
 
+theorem ofMachine_preserves {M : Machine A N P} (hp : SafePrim S M) :
+    Preserves S (Policy.safe (W := W)) (graph (pureHandler M)) :=
+  Proofs.pure_preserves hp
+
 end Silmaril.Calculi.Forth.Typed.Open

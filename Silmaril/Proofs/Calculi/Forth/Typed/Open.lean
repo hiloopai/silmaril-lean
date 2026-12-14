@@ -74,4 +74,13 @@ theorem enabled (hd : DictTyped S sig rules.dict) (he : Enabled S Q rel)
       | error _ _ => exact ⟨_, .primError hr⟩
     | branch => cases hx; exact ⟨_, .branch⟩
 
+variable {M : Machine A N P}
+
+public theorem pure_preserves (hp : SafePrim S M) :
+    Preserves S (Policy.safe (W := W)) (graph (pureHandler M)) := by
+  rintro p i o h s ⟨hx, _⟩ _ rfl
+  obtain ⟨ys, he⟩ := hp p i o h ⟨s.stack, hx⟩
+  simp only [pureHandler, he]
+  exact ⟨ys.property, trivial⟩
+
 end Silmaril.Calculi.Forth.Typed.Proofs
