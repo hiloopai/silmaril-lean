@@ -39,7 +39,7 @@ def loadWord (l : Codec.Layout) (m : Codec.State) (addr : Nat) :
   return (word, { m with events := m.events.push ⟨.load, tag, addr, 8, word⟩ })
 
 /-- Only this interpreter enables explicit full-width RSP writes.
-ABI hints are inert annotations. Conditional exits are outside this profile. -/
+ABI hints are inert annotations. Side exits are handled by body. -/
 def effect (l : Codec.Layout) (types : List Nat) (f : Frame) (s : Raw.Stmt) :
     Except Fault Frame := do
   let (g, env, mem) := f
@@ -66,11 +66,8 @@ def effect (l : Codec.Layout) (types : List Nat) (f : Frame) (s : Raw.Stmt) :
 inductive Hint where
   | jump | call (resume : Nat) | ret
 
-def transfer (l : Codec.Layout) (h : Hint) (target : Raw.Expr)
-    (stack : List Nat) (f : Frame) : Except Error Machine := do
-  let (g, env, mem) := f
-  let (w, pc, m) ← (evalExpr .withMemory l g env mem target).mapError Error.vex
-  unless w == 64 && pc < bitMod 64 do throw (.vex .badNext)
+def commit (h : Hint) (pc : Nat) (stack : List Nat) (g : Guest) (m : Codec.State) :
+    Except Error Machine := do
   let out : Machine := ⟨{ g with rip := pc }, m, stack⟩
   match h with
   | .jump => return out
@@ -81,6 +78,26 @@ def transfer (l : Codec.Layout) (h : Hint) (target : Raw.Expr)
     let want :: rest := stack | throw .emptyReturn
     unless want == pc do throw (.mismatch want pc)
     return { out with expected := rest }
+
+def transfer (l : Codec.Layout) (h : Hint) (target : Raw.Expr)
+    (stack : List Nat) (f : Frame) : Except Error Machine := do
+  let (g, env, mem) := f
+  let (w, pc, m) ← (evalExpr .withMemory l g env mem target).mapError Error.vex
+  unless w == 64 && pc < bitMod 64 do throw (.vex .badNext)
+  commit h pc stack g m
+
+/-- A taken ordinary exit bypasses the rest of the body and the terminal. -/
+def body (l : Codec.Layout) (types stack : List Nat)
+    (finish : Frame → Except Error Machine) : List Raw.Stmt → Frame → Except Error Machine
+  | [], f => finish f
+  | (s@(.exit ..)) :: rest, (g, env, m) => do
+    match ← (execStmts .withMemory l types [s] g env m).mapError Error.vex with
+    | .inl f => body l types stack finish rest f
+    | .inr (.next _ g' m') => return ⟨g', m', stack⟩
+    | .inr (.done ..) => throw (.vex .badNext)
+  | s :: rest, f => do
+    let f' ← (effect l types f s).mapError Error.vex
+    body l types stack finish rest f'
 
 def hint (kind : String) (resume : Option Nat) : Except Error Hint :=
   match kind, resume with
@@ -93,10 +110,9 @@ def step (l : Codec.Layout) (b : Block) (s : Machine) : Except Error Machine := 
   unless b.raw.ipOffset == offRIP do throw .metadata
   unless l.valid && b.raw.address == s.guest.rip &&
     b.raw.address < bitMod 64 do throw .metadata
-  let h ← hint b.raw.jumpKind b.continuation
-  let f ← (b.raw.statements.foldlM (effect l b.raw.types)
-    (s.guest, [], s.memory)).mapError Error.vex
-  transfer l h b.raw.next s.expected f
+  body l b.raw.types s.expected (fun f => do
+    let h ← hint b.raw.jumpKind b.continuation
+    transfer l h b.raw.next s.expected f) b.raw.statements (s.guest, [], s.memory)
 
 /-- Start with an external return address in expected. An empty list is terminal. -/
 def run (fetch : Nat → Machine → Except Error Machine) :
