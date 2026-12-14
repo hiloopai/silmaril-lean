@@ -127,6 +127,12 @@ Choose the comparison that fits the interpreter.
   [Deleting the poll](../../../Silmaril/Calculi/Forth/TypedInstitution/Recursive/Examples/Thms.lean)
   keeps the result stack but can change the world, so refinement fails.
 
+For [typed projections](../../../Silmaril/Calculi/Forth/TypedInstitution/README.md#projections-and-exact-encodings),
+restrict to legal inputs **before** hiding the world. An exact image
+for every parallel arrow and injectivity on reachable observations
+suffice to reflect satisfaction. A stack-only equation can fail after
+appending a word that reads the hidden counter.
+
 ## Compile finite Forth to λSSA
 
 ```sh
