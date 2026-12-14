@@ -1,0 +1,88 @@
+module
+
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.Normalize.Defs
+
+public section
+namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.Normalize.Proofs
+open Vex
+open Codec (Layout State)
+open Raw (Block)
+
+theorem addresses (n : Nat) (bs : List Block) :
+    (rounds n bs).map Block.address = bs.map Block.address := by
+  induction n generalizing bs with
+  | zero => rfl
+  | succ n ih =>
+    rw [rounds, ih, round, List.map_map]
+    apply List.map_congr_left
+    intro b _
+    simp only [Function.comp_apply]
+    split <;> rfl
+
+theorem shape {bs out : List Block} (h : normalize bs = some out) :
+    admissible bs ∧ admissible out ∧ separated out ∧
+    out.map Block.address = bs.map Block.address := by
+  simp [normalize] at h
+  obtain ⟨⟨⟨a,b⟩,c⟩,rfl⟩ := h
+  exact ⟨a,b,c,addresses _ _⟩
+
+private theorem unfoldStep (m : Mode) (l : Layout) (bs : List Block) (f pc : Nat)
+    (g : Guest) (s : State) :
+    execute m bs l (f+1) pc g s =
+      match step m l bs pc g s with
+      | .error e => .error e
+      | .ok (.done h t) => .ok (h,t)
+      | .ok (.next a h t) => execute m bs l f a h t := by
+  rw [execute]
+  unfold step
+  cases bs.find? (·.address == pc) with
+  | none => rfl
+  | some b =>
+    dsimp
+    cases execBlock m l b g s with
+    | error => rfl
+    | ok v => cases v <;> rfl
+
+theorem simulate {m : Mode} {l : Layout} {src dst : List Block}
+    (h : Compatible m l src dst) (f pc : Nat) (g : Guest) (s : State) :
+    ∃ k, f ≤ k ∧ k ≤ 2*f ∧ execute m dst l k pc g s = execute m src l f pc g s := by
+  induction f generalizing pc g s with
+  | zero => exact ⟨0, by omega, by omega, rfl⟩
+  | succ f ih =>
+    have finish (a : Nat) (u : Guest) (t : State)
+        (eq : step m l dst a u t = step m l src pc g s) :
+        ∃ k, f ≤ k ∧ k ≤ 2*f ∧
+          execute m dst l (k+1) a u t = execute m src l (f+1) pc g s := by
+      simp only [unfoldStep, eq]
+      cases step m l src pc g s with
+      | error => exact ⟨f, by omega, by omega, rfl⟩
+      | ok v =>
+        cases v with
+        | done => exact ⟨f, by omega, by omega, rfl⟩
+        | next x y z => exact ih x y z
+    rcases h pc g s with eq | ⟨a,u,t,e,eq⟩
+    · obtain ⟨k,p,q,r⟩ := finish _ _ _ eq
+      exact ⟨k+1, by omega, by omega, r⟩
+    · obtain ⟨k,p,q,r⟩ := finish _ _ _ eq
+      exact ⟨k+1+1, by omega, by omega, by rw [unfoldStep,e]; exact r⟩
+
+private theorem iterate {m : Mode} {l : Layout} (n : Nat) (bs : List Block)
+    (h : Certified m l n bs) (f pc : Nat) (g : Guest) (s : State) :
+    ∃ k, f ≤ k ∧ k ≤ 2^n*f ∧
+      execute m (rounds n bs) l k pc g s = execute m bs l f pc g s := by
+  induction n generalizing bs f with
+  | zero => exact ⟨f, by omega, by simp, rfl⟩
+  | succ n ih =>
+    obtain ⟨j,p,q,r⟩ := simulate h.1 f pc g s
+    obtain ⟨k,u,v,w⟩ := ih _ h.2 j
+    refine ⟨k, by omega, ?_, w.trans r⟩
+    rw [Nat.pow_succ, Nat.mul_assoc]
+    exact Nat.le_trans v (Nat.mul_le_mul_left _ q)
+
+theorem preservation {m : Mode} {l : Layout} {bs out : List Block}
+    (ok : normalize bs = some out) (h : Certified m l bs.length bs)
+    (f pc : Nat) (g : Guest) (s : State) :
+    ∃ k, f ≤ k ∧ k ≤ 2^bs.length*f ∧ execute m out l k pc g s = execute m bs l f pc g s := by
+  simp [normalize] at ok
+  rw [← ok.2]
+  exact iterate _ _ h f pc g s
