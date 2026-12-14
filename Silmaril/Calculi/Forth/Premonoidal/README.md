@@ -153,11 +153,67 @@ The original poll channel admits an explicit fault, so no
 success-typed prefix implementation can realize that channel. For
 terminal faults with their stores, use the open denotation directly.
 
+### Which dictionary solution?
+
+For a fixed model and table of typed bodies, [`Recursive.expand`](Recursive/Solutions/Defs.lean)
+unfolds every name once. It interprets calls inside the body using
+the given assignment `ρ`. The equations `Solves M b ρ` say that the
+unfolding gives back `ρ`. The [self-call example](Recursive/Solutions/Examples/Thms.lean)
+shows that **every** assignment can satisfy these equations. Returning
+the input immediately and returning no result are distinct solutions.
+
+* [Arbitrary solutions](Recursive/Solutions/Thms.lean). `FrameLaws`
+  requires only compatibility of successive prefix cuts, literal
+  pushes and branch routing with framing. It gives a frame rule
+  for the entire open interpretation, regardless of the assignment.
+  Composing the open meanings of saved blocks then turns any dictionary
+  solution into a fixpoint of the compiled control body. If that
+  body has a unique fixpoint, the open and closed arrows agree.
+* [Chosen solution](Recursive/Solutions/Kleisli.lean). The concrete
+  stack model satisfies the frame laws in every lawful small monad.
+  The primitive contract `Realizes` is exactly
+  [`Typed.Open.Encodes`](../Typed/Interpretation/Defs.lean) applied
+  to the prefix handler. For a lawful complete Elgot target this
+  contract gives `names_solve` and `calls_eq_lower` at each call
+  profile. The solution is canonical **relative to the chosen
+  iterator**. The Elgot equations supply no order on results.
+* [Least solution](Recursive/Solutions/Powerset/Thms.lean). In
+  `StateT W SetM`, order assignments by inclusion of final
+  stack/world pairs at every legal input. Unfolding is monotone.
+  An assignment is pre-fixed if it contains its unfolding.
+  `meaning_below` and `names_below` bound the iterator's results
+  by every pre-fixed assignment, without assuming realization.
+  The proof follows finite powerset runs, including saved returns.
+  With realization, `names_least` also proves the fixed-point
+  equation. For a realized relation, `exec_iff_all_solutions`
+  characterizes finite machine replies as exactly those allowed by
+  **every** solution. The self-call has no such reply. Every pre-fixed
+  assignment for the countdown admits the marker above its original
+  suffix with final counter zero.
+
+### Larger targets
+
+[SmallModel](Recursive/Solutions/SmallModel/Thms.lean) applies to a
+lawful complete Elgot monad `m : Type → Type v` when `m X` has an
+equivalent small representation for every small `X`. The equivalence
+transports pure, bind and the chosen iterator. `realizes_iff` tests
+the primitive contract in the original carrier. `code_eq_open` and
+`calls_eq_open` give equality there after decoding the typed arrows.
+
+The [Forth event tree](../Denotation/Tree/Thms.lean) satisfies this
+size condition. [`poll_tree`](Recursive/Solutions/Examples/Thms.lean)
+compares entire weak trees. Its handler emits the counter, uses the
+reply to determine whether to recurse and increments the counter.
+Empty or error replies to that query mean false. The handler emits no
+suffix and always constructs an `ok` result when the query returns.
+The raw request handler, which exposes the full store and admits
+fault replies, has no such locality or success guarantee.
+
 ## Check the proofs
 
 ```sh
 lake build --wfail +Silmaril.Calculi.Forth.Premonoidal.Examples.Thms
 lake env leanchecker --fresh Silmaril.Calculi.Forth.Premonoidal.Examples.Thms
-lake build --wfail +Silmaril.Calculi.Forth.Premonoidal.Recursive.Examples.Thms
-lake env leanchecker --fresh Silmaril.Calculi.Forth.Premonoidal.Recursive.Examples.Thms
+lake build --wfail +Silmaril.Calculi.Forth.Premonoidal.Recursive.Solutions.Examples.Thms
+lake env leanchecker --fresh Silmaril.Calculi.Forth.Premonoidal.Recursive.Solutions.Examples.Thms
 ```

@@ -93,4 +93,25 @@ theorem meaning_below (rules : Effects.Rules A N P) (b : Bodies S sig rules.dict
     exact row_below rules.test h b hs q xs w' y') ⟨point f .stop, x⟩ w y
   simpa only [resume, openPoint, openKont, Category.comp_id] using hb
 
+variable (rules : Effects.Rules A N P) (b : Bodies S sig rules.dict)
+
+theorem exec_iff_all_solutions {rel : Effects.PrimSpec A P W}
+    (hm : Realizes (Denotation.relational rel) h) (f : HasType S sig ws i o)
+    (x : Stack S i) (w : W) (r : Effects.Reply A W) :
+    Effects.Exec rules rel (.start ws x.val w) r ↔
+      ∀ ρ, Solves (model rules.test h) b ρ →
+        ∃ y, y ∈ₘ (((model rules.test h).code ρ f).of x : StateT W SetM (Stack S o)).run w ∧
+          r = reply y := by
+  rw [exec_iff rules b hm f]
+  constructor
+  · rintro ⟨y, hy, he⟩ ρ hs
+    have inc : Included (expand (model rules.test h) b ρ) ρ := by
+      rw [hs]
+      exact fun _ _ _ _ _ _ hy => hy
+    exact ⟨y, meaning_below h rules b inc f x w y hy, he⟩
+  · intro ha
+    have hh := ha (names rules b h) (names_solve rules b hm)
+    rw [← meaning_code rules b hm] at hh
+    exact hh
+
 end Silmaril.Calculi.Forth.Premonoidal.Recursive.Powerset.Proofs

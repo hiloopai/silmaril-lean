@@ -58,4 +58,15 @@ theorem names_least {raw : Effects.HandlerM SetM A P W} (hm : Realizes raw h) :
       ∀ ρ, Included (expand (model rules.test h) b ρ) ρ → Included (names rules b h) ρ :=
   ⟨names_solve rules b hm, fun _ hs => names_below h rules b hs⟩
 
+/-- Finite operational results are precisely those admitted by every
+dictionary solution, even when the equations have extra solutions. -/
+theorem exec_iff_all_solutions {rel : Effects.PrimSpec A P W}
+    (hm : Realizes (Denotation.relational rel) h) (f : HasType S sig ws i o)
+    (x : Stack S i) (w : W) (r : Effects.Reply A W) :
+    Effects.Exec rules rel (.start ws x.val w) r ↔
+      ∀ ρ, Solves (model rules.test h) b ρ →
+        ∃ y, y ∈ₘ (((model rules.test h).code ρ f).of x : StateT W SetM (Stack S o)).run w ∧
+          r = reply y :=
+  Proofs.exec_iff_all_solutions h rules b hm f x w r
+
 end Silmaril.Calculi.Forth.Premonoidal.Recursive.Powerset
