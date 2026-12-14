@@ -55,11 +55,11 @@ theorem select_context (test : X.of → Bool) (y : Y.of)
     simp [select, *]
 
 theorem branch_of (ops : Operations S L m) {t : T} (h : S.flag t)
-    (f g : (L.lift (J m)).Arrow i o) (a : L.obj [t]) (s : L.obj i) :
-    (ops.model.algebra.branch h f g).of ((L.split [t] i).inv (s, a)) =
+    (f g : (L.lift (J m)).obj i ⟶ U) (a : L.obj [t]) (s : L.obj i) :
+    (ops.model.route h i ≫ coprod.desc f g).of ((L.split [t] i).inv (s, a)) =
       if ops.test t h a then f.of ((L.split [] i).inv (s, L.empty.inv ()))
       else g.of ((L.split [] i).inv (s, L.empty.inv ())) := by
-  simp only [Model.algebra, Model.route, Category.assoc, coprod.map_desc]
+  simp only [Model.route, Category.assoc, coprod.map_desc]
   rw [comp_apply]
   have hs : ((L.lift (J m)).split [t] i).hom.of ((L.split [t] i).inv (s, a)) =
       (pure (s, a) : m _) := by

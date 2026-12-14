@@ -36,9 +36,9 @@ theorem prim_of (p : P) (hp : PrimType S p i o) (x : Stack S i) :
   obtain ⟨e, ok, s, rfl, rfl⟩ := hp
   exact frame_of (stackLayout S) s ((model test h).prim p e ok) x
 
-theorem branch_pop {t : T} (ok : S.flag t)
-    (f g : ((stackLayout S).lift (J m)).Arrow i o) (x : Stack S (t :: i)) :
-    ((model test h).algebra.branch ok f g).of x =
+theorem branch_pop {t : T} {U : K m} (ok : S.flag t)
+    (f g : ((stackLayout S).lift (J m)).obj i ⟶ U) (x : Stack S (t :: i)) :
+    ((model test h).route ok i ≫ coprod.desc f g).of x =
       if test x.pop.1.val then f.of x.pop.2 else g.of x.pop.2 := by
   rw [← Data.cons_pop x]
   exact branch_of (stackLayout S) (operations test h) ok f g
