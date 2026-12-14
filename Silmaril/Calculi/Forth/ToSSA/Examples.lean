@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ToSSA.Integer.Thms
+public import Silmaril.Calculi.Forth.ToSSA.RoundTrip.Thms
 public import Silmaril.Calculi.Forth.Premonoidal.Examples.Thms
 meta import Silmaril.Calculi.Forth.ToSSA.Integer.Model
 
@@ -25,11 +26,14 @@ open Typed Isotope
 #guard (Integer.compile? "1 swap").isNone
 #guard (Integer.compile? "0 0= 2 *").isNone
 #guard (Integer.compile? "8 0 /").isNone
+#guard (Integer.compile? "8 2 /").isNone
+#guard (Integer.compile? "missing-word").isNone
+#guard (Integer.compile? ": x 7 ; x" [] (some 0)).isNone
 #guard (Integer.compile? ": loop recurse ; loop").isNone
 #guard (Integer.compile? ": s if 1 then ; 0 s").isNone
 #guard (Integer.run? "drop" [3] [.flag]).isNone
 
-open Premonoidal.Examples.EffectOrder (spec counter word fails)
+open Premonoidal.Examples.EffectOrder (spec counter word fails clobber)
 
 local instance (t : Unit) (a : Bool) : Decidable (spec.cell t a) := isTrue trivial
 
@@ -40,6 +44,14 @@ def ordered (p q : Bool) : StateM Nat (Value Bool) :=
 
 example : ordered true false 0 = (pack [true], 2) := rfl
 example : ordered false true 0 = (pack [true], 1) := rfl
+
+/-- A nullary handler that overwrites its suffix cannot be implemented
+by any assignment to the prefix opcode. -/
+theorem clobber_incompatible (op : LambdaSSA.Semantics.Erasure.Primitive Id (Op spec) Bool) :
+    ¬ Compatible id clobber op := by
+  intro h
+  obtain ⟨_, _, tail⟩ := h.prim true ⟨[], []⟩ rfl Premonoidal.Data.empty
+  cases congrArg Subtype.val (tail [()] (Premonoidal.Data.empty.push true))
 
 /-- Only the true arm calls the failing primitive. -/
 def machine : Machine Bool Bool Bool where
@@ -65,5 +77,23 @@ theorem choose_iff (x : Stack spec [(), ()]) (r : Outcome Bool) :
 example : checked (pack [true, false]) = .error .invalidOperand := rfl
 example : checked (pack [false, true]) = .ok (pack [true]) := rfl
 example : checked .unit = .error .underflow := rfl
+
+-- The nullary operation must receive unit, even if the stack has a tail.
+example : assignment id fails (.error .underflow) (.prim true ⟨[], []⟩ rfl) (pack [true]) =
+    .error .underflow := rfl
+
+/-- Execute both compilers with a sentinel below the input packet. -/
+def lowered (b : Bool) : Option (Effects.Reply (Control.Cell Bool) Unit) :=
+  let op := partialOp (assignment id fails (.error .underflow))
+  let arg := [Control.Cell.val (pack [b, true]), .flag true]
+  match Effects.run Control.rules (Control.handler (fun _ => .unit) op) 64
+      (.start (roundTrip choose) arg ()) with
+  | .inl r => some r
+  | .inr _ => none
+
+example : lowered false = some (.ok ⟨[.jump 0 (pack [true]), .flag true], ()⟩) := rfl
+example : (lowered true).map (fun r => match r with
+    | .error e _ => some e
+    | _ => none) = some (some .invalidOperand) := rfl
 
 end Silmaril.Calculi.Forth.ToSSA.Examples
