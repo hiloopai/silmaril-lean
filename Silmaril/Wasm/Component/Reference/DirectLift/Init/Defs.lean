@@ -32,6 +32,15 @@ def DirectWire.component (w : DirectWire) : Core3Component :=
    .alias (.coreExport 1 w.coreName .func), .type (.func w.signature),
    .canon (.lift 0 [] 0), .export_ { name := w.exportName } ⟨.func, 0⟩ none]
 
+/-- Import the provider as a Core module instead of embedding it. The remaining
+definitions, including both Core instantiations and the lift, are unchanged. -/
+def DirectWire.importing (w : DirectWire) (decls : List Syntax.CoreModuleDecl) : Core3Component :=
+  .coreType (.module_ decls) :: .import_ { name := w.importModule } (.coreModule 0) ::
+    w.component.tail
+
+def DirectWire.moduleArg (w : DirectWire) (P : Profile) : Exports (core3P P) :=
+  [(w.importModule, .coreModule w.provider)]
+
 def DirectWire.liftType (w : DirectWire) : Types.FuncType RtId :=
   ⟨w.params.map fun (name, ty) => (name, primType ty), w.result.map primType, false⟩
 
