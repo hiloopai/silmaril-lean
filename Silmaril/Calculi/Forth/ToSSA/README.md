@@ -94,8 +94,8 @@ and semantic composition in source order.
   [roundTrip](RoundTrip/Defs.lean) passes the term to `Control.entry`
   at exit zero. `roundTrip_iff` and `roundTrip_run_iff` characterize
   every successful final store, including the packed result, label and
-  untouched suffix. Lowering back to Forth can lose the original fault
-  tag. This is a result comparison, with no syntactic inverse claimed.
+  untouched suffix. The option-valued reverse handler can lose the
+  original fault tag. This is a result comparison, with no syntactic inverse claimed.
 
 ## Stateful effects, faults and open trees
 
@@ -134,11 +134,23 @@ allows other paths to return. The [finite source bound](../Typed/Interpretation/
 rules out an infinite dispatch path. These results do not classify
 divergence inside a primitive or equate unhandled events across languages.
 
+The [denotational round trip](Effectful/RoundTrip.lean) uses
+[Control.Denotation.minimal](../Control/Denotation/README.md) as the
+reverse instruction handler. `roundTrip_code` preserves the observed
+computation through both compilers. Success returns at exit zero above
+the caller's stack. Failure propagates in `ExceptT E m`, outside the
+reverse Forth machine's reply type. This result requires lawful Elgot
+iteration for both `m` and `ExceptT E m`. The library supplies the
+latter instance for `m : Type → Type`. `roundTrip_returns_iff` connects
+the resulting observations to the original open machine's finite runs.
+
 The [metered example](Effectful/Examples/Thms.lean) branches and
 duplicates twice. Zero credit blocks. One or two credits lead to a
 fault that clears the stack and adds one credit. Three suffice for
 success. A list-valued gate offers both replies at each request and
-produces one success and two distinct faulting stores.
+produces one success and two distinct faulting stores. `lowered_choices`
+proves the round-trip result for any set of permitted replies at each
+credit balance.
 
 ## Check
 

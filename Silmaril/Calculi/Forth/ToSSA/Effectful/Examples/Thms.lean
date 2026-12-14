@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.Forth.ToSSA.Effectful.Examples.Defs
 public import Silmaril.Calculi.Forth.ToSSA.Effectful.Kleisli
+public import Silmaril.Calculi.Forth.ToSSA.Effectful.RoundTrip
 import Silmaril.Proofs.Calculi.Forth.ToSSA.EffectfulExamples
 meta import Silmaril.Calculi.Forth.ToSSA.Effectful.Examples.Defs
 
@@ -29,6 +30,19 @@ theorem compiled_tree [Iterate m] [LawfulElgotMonad m] (b : Bool) (w : Nat) :
       (Denotation.tree (.ofMachine machine) (.start twice.erase [.inl b] w)) :=
   fold_tree_agreement (rules := .ofMachine machine) (pure .unit) twice (metered_encodes gate)
     (assignment_compatible _ (metered gate) _) (argument b) w
+
+open scoped Elgot.Nondet in
+/-- Let the gate offer any set of replies. The reverse compiler propagates
+the observed fault as an exception, or jumps with the successful stack. -/
+theorem lowered_choices (offer : Nat → SetM Bool) (b : Bool) (w : Nat)
+    (xs : List (Control.Cell Cell)) (z : Except Failure (Reply (Control.Cell Cell) Nat)) :
+    let op := assignment machine.test (metered offer) (pure .unit)
+    z ∈ₘ (Denotation.code Control.rules (Control.Denotation.minimal (fun _ => .unit) op)
+      (roundTrip twice) ⟨.val (pack [.inl b]) :: xs, w⟩).run ↔
+        ∃ r, Exec (.ofMachine machine) (Denotation.support.spec (raw offer))
+          (.start twice.erase [.inl b] w) r ∧ (observe Prod.mk r).map (exitZero xs) = z :=
+  roundTrip_returns_iff (rules := .ofMachine machine) twice (metered_encodes offer)
+    (assignment_compatible _ (metered offer) (pure .unit)) (argument b) w _ xs Denotation.support z
 
 /-- Except at the last credit, the optional handler is the one from
 the typed Forth examples. -/
