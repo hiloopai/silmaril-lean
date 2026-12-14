@@ -42,6 +42,30 @@ unknown word, −2 for underflow, −3 for exceeding capacity, and −4 for an
 empty or two-cell final stack. These errors are values in the component
 interface. Arguments outside the unsigned 32-bit range violate that interface.
 
+## Run concrete Forth text
+
+The [Forth front end](../../Execution/ForthSource/README.md) compiles
+admitted text into the program argument. For example, `: sq dup * ; sq`
+yields `0x61` (97). Supply the 32-bit representation of −7 as the initial
+cell to square it.
+
+```sh
+wasmtime run --invoke 'eval(97,4294967289)' examples/wasm-demos/forth-vm-component/forth.wasm
+# 49
+```
+
+[Source.compile_correct](Source/Thms.lean) compares the signed source result
+with both components on every integer input, for any certified dictionary.
+Both return the same 32 bits as an unsigned number. In particular,
+`1 -` on zero returns 4294967295, distinct from the unknown-word error −1.
+The text compiler does not emit digit 7. Use packed code directly to call
+a supplied word. [Checks](Source/Checks.lean) runs compiled text and
+exercises rejection of an underflow.
+
+```sh
+lake build --wfail +Silmaril.Wasm.Component.ForthVM.Source.Thms +Silmaril.Wasm.Component.ForthVM.Source.Checks
+```
+
 ## Proof and execution
 
 - [Wrapper/Emit](Wrapper/Emit.lean) embeds the Core file, instantiates it,
