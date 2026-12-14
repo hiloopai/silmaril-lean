@@ -78,8 +78,12 @@ different orders. Framing alone gives no permission to exchange them.
   restoring it and returning only successes. Replies can still be absent.
   In powersets the comparison retains the whole stack and world.
   [`names_least`](../../../Silmaril/Calculi/Forth/Premonoidal/Recursive/Solutions/Powerset/Thms.lean)
-  makes this assignment the least solution of the dictionary equations.
-  General Elgot laws select a solution without asserting leastness or uniqueness.
+  gives the least solution of the dictionary equations.
+  `exec_iff_all_solutions` picks out just those replies admitted by
+  every solution. For a word that only calls itself, the equation
+  admits any meaning and the least solution has no replies.
+  [General Elgot iteration](../../../Silmaril/Calculi/Forth/Premonoidal/README.md#which-dictionary-solution)
+  selects a solution without asserting leastness or uniqueness.
 
 ## Turn equations into program arrows
 
@@ -97,7 +101,10 @@ Choose the comparison that fits the interpreter.
 - [Indexed dialects](../../../Silmaril/Calculi/Forth/Variants/Semantics/Thms.lean)
   transport finite observations through exact support for pure and bind.
   [`powersetIso`](../../../Silmaril/Calculi/Forth/Variants/Semantics/Powerset.lean)
-  gives an institution isomorphism when arbitrary reply sets are available.
+  gives an institution isomorphism for the powerset monad, which can
+  represent any reply relation. Transport between concrete dialects
+  needs coverage of the target inputs. An injective encoding of full
+  observations suffices for reflection.
 - [Typed open adequacy](../../../Silmaril/Calculi/Forth/TypedInstitution/Open/Thms.lean)
   gives an institution isomorphism between finite operational replies and
   relational arrows for a checked dictionary and a primitive reply policy.
