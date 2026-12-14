@@ -1,0 +1,71 @@
+# Forth in a Wasm component
+
+[Download the component](../../../../examples/wasm-demos/forth-vm-component/forth.wasm)
+or run it from the repository root. The same 502-byte file interprets both
+programs below. The [Core worker](../../Execution/ForthVM/Defs.lean) reads
+the instructions at call time. The component has no host imports, memory,
+allocator, or WASI dependency.
+
+```sh
+c=examples/wasm-demos/forth-vm-component/forth.wasm
+wasm-tools component wit "$c"
+wasmtime run --invoke 'eval(65,21)' "$c"    # dup + on 21 returns 42
+wasmtime run --invoke 'eval(110,7)' "$c"    # 6 * on 7 returns 42
+wasmtime run --invoke 'eval(4,21)' "$c"     # + on one cell returns -2
+```
+
+## Calling convention
+
+```wit
+export eval: func(a: u32, ax: u32) -> s64;
+```
+
+The reference scalar emitter names arguments by position. `a` is a packed
+program of up to eight hexadecimal digits, **least significant first**.
+`ax` is the initial cell. For example, 65 is `0x41`. The two-cell stack
+starts with 21, duplicates it and then adds the two cells.
+
+| Digit | Operation |
+| --- | --- |
+| 0 | Skip (trailing padding has no effect) |
+| 1, 2, 3 | Duplicate, drop, swap |
+| 4, 5, 6 | Add, subtract (second minus top), multiply |
+| 7 | Unknown word |
+| 8–f | Push 0–7 |
+
+Arithmetic wraps modulo 2³². The return is the sole remaining cell as
+a nonnegative integer, or the first fault. The signed codes are −1 for
+unknown word, −2 for underflow, −3 for exceeding capacity, and −4 for an
+empty or two-cell final stack. These errors are values in the component
+interface. Arguments outside the unsigned 32-bit range violate that interface.
+
+## Proof and execution
+
+- [Wrapper/Emit](Wrapper/Emit.lean) embeds the Core file, instantiates it,
+  aliases its export, and applies `canon lift`. [Wrapper/Thms](Wrapper/Thms.lean)
+  proves decoding and transfer of execution for any suitable scalar instance.
+  Lowering preserves both i32 bit patterns. Lifting reads the i64 as signed.
+- [Thms](Thms.lean) connects the checked-in binary to its encoder and to the
+  reference component. The P2 checker validates the embedded Core module and
+  returns precisely the declared export type.
+- [Run](Run.lean) uses the executable reference machine with its first-choice
+  oracle. Fuel bounds the driver. [Checks](Checks.lean) compares its outputs
+  and the independent stack specification against hand-calculated answers.
+  The native tests exercise the same file with Wasmtime 50.0.1 and
+  wasm-tools 1.263.0. Native engine correctness is outside the Lean proof.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Component.ForthVM.Thms +Silmaril.Wasm.Component.ForthVM.Checks"
+lake env leanchecker --fresh Silmaril.Wasm.Component.ForthVM.Thms
+examples/wasm-demos/forth-vm-component/check.sh
+```
+
+To regenerate the component, run this Lean snippet with `lake env lean`.
+
+```lean
+import Silmaril.Wasm.Component.ForthVM.Defs
+#eval IO.FS.writeBinFile "forth.wasm" Silmaril.Wasm.ForthVMComponent.bytes
+```
+
+See the [Core module](../../../../examples/wasm-demos/forth-vm/forth.wat)
+and the [canonical ABI](https://github.com/WebAssembly/component-model/blob/main/design/mvp/CanonicalABI.md).
