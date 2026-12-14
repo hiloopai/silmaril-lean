@@ -4,7 +4,7 @@ public section
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.Hom.Proofs
 open Vex
 
-private theorem lookup (h : Program f bs is) (pc : Nat) :
+theorem lookup (h : Program f bs is) (pc : Nat) :
     match bs.find? (·.address == pc), is.find? (·.pc == pc) with
     | none, none => True
     | some b, some i => Step f b i
