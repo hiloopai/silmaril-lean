@@ -18,8 +18,8 @@ open ITree.Interpret (bottom)
 universe v
 variable {α Φ W B : Type} {m : Type → Type v} [Monad m] [Iterate m]
 
-/-- Undefined shapes in erased λSSA have no return. Use the chosen
-silent loop of the base monad, at every world. -/
+/-- Interpret undefined shapes by the base monad's chosen silent loop
+at every world. -/
 def bad : StateT W m B := fun _ => bottom
 
 /-- Only source invocations perform primitive effects. Structural failures
