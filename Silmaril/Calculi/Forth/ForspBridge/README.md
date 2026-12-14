@@ -76,3 +76,50 @@ naturality lift this comparison through recursion. It requires no
 termination or branching bound. Weak trees erase finite silent delays.
 Raw host and guest events and step counts differ. The divergence
 equivalence concerns the interpreted tree and existential paths.
+
+## Programs and institutions
+
+[`compiler X`](Category/Thms.lean) is a faithful functor from
+`Forth.Institution.Programs X` to the Forsp program category. Its
+arrows are balanced programs with body **equal to** `Embedding.encode`
+of the word list. Concatenation is composition. Faithfulness is about
+syntax. Two different arrows can have the same observed behavior.
+
+The functor commutes with renaming. [Vocabularies](Category/Defs.lean)
+require injective maps of dictionary names because Forsp symbol maps
+must preserve and reflect equality. Literal and opcode maps are
+arbitrary. The four reserved symbols remain separate from user names.
+
+A [paired model](Institution/Defs.lean) realizes public names in a
+concrete Forth system and supplies a target whose dictionary and flag
+test agree with that system. It may use private words. Its host is an
+ordinary `ForspCategory.Model` with the `view` above. The
+[bridge institution](Institution/Thms.lean) uses all balanced Forsp
+equations and refinements over such models. Two institution morphisms
+connect it to the existing institutions.
+
+```text
+Forth.Institution.finiteInstitution ← toForth — institution — toForsp → ForspCategory.institution
+```
+
+Models travel along the arrows. Sentences travel back. `toForth`
+compiles the two sides of a Forth sentence, and `toForsp` keeps the
+Forsp sentence. `Model.satisfaction` preserves and reflects finite
+equations and inclusions. `Model.host_reduct` commutes with changing
+the public names. The span limits the comparison to the stated calling
+convention. Other Forsp models can interpret the helpers differently.
+
+The [Kleisli comparison](Institution/Kleisli.lean) acts on the actual
+semantic functors. On represented inputs, including an incoming fault,
+`Model.elgot_arrow` gives equality after decoding for every lawful
+complete Elgot handler. `Model.open_arrow` folds the original open
+Forsp arrow and recovers the open Forth arrow.
+
+[Examples](Institution/Examples.lean) prove that two missing names
+give equal observed results even though their raw host faults identify
+different names. A missing call does not refine the empty program.
+
+```sh
+lake build --wfail +Silmaril.Calculi.Forth.ForspBridge.Institution.Examples
+lake env leanchecker --fresh Silmaril.Calculi.Forth.ForspBridge.Institution.Examples
+```
