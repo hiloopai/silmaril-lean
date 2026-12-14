@@ -1,0 +1,78 @@
+# Effectful Forth in Forsp
+
+The [Forth](../../../../docs/projects/forth/README.md) word in
+[Examples](Examples.lean) asks for a flag, then calls itself or stops.
+The same compiled [Forsp](../../../../docs/projects/forsp/README.md)
+program works with a countdown, a primitive that changes the stack and
+world before failing, or a relation offering no replies.
+
+## Run the example
+
+```sh
+lake build --wfail +Silmaril.Calculi.Forth.ForspBridge.Examples
+lake env leanchecker --fresh Silmaril.Calculi.Forth.ForspBridge.Examples
+```
+
+Save this as `/tmp/ForthBridge.lean` and run
+`lake env lean -DwarningAsError=true /tmp/ForthBridge.lean`.
+
+```lean
+module
+meta import Silmaril.Calculi.Forth.ForspBridge.Examples
+open Silmaril.Calculi.Forth.ForspBridge.Examples
+
+#eval probe count (start 3)
+#eval probe refuse (start 3)
+#eval probe count (.start [.branch "choose" "stop"] [] 1)
+```
+
+The countdown returns `[7, 9]` in world 0. Refusal returns an invalid
+operand fault with `[42]` in world 4. The branch without a flag returns
+underflow with an empty stack in world 1. These probes have a budget of
+100 Forsp steps. The tree and operational theorems are unbounded.
+
+## Calling convention
+
+[Defs](Defs.lean) uses the existing [embedding](../Embedding/Defs.lean)
+for code, frames, dictionary entries and administrative primitives.
+A target `T` determines the flag test and a finite, first-binding-wins
+dictionary. Calls can be recursive. Names must have decidable equality.
+The world, cells and user primitive indices are arbitrary types.
+
+`forward T h` uses the original enter, force and choose operations and
+replaces the pure user operation with `h`. At a user request it unwraps
+the data cells and supplies the world. Each reply installs a new stack
+and world, even on failure. The handler never executes a dictionary
+body. `forward_pure` recovers the original lifted handler on all inputs.
+
+`Represents` describes the **whole** raw host exit. The environment is
+the compiled dictionary with the helper bindings. Missing words produce
+an unbound name. On branch underflow the host still has two closures
+for the alternatives. Decoding discards these temporary blocks in that
+case. The relation retains their exact bodies and captured environments.
+
+## What is preserved?
+
+- [`denote_bind`](Thms.lean) relates any lawful complete Elgot
+  interpretation of the two machines. Effectful final observations need
+  only agree on represented exits. `map_forward` commutes with a change
+  of effect interpretation.
+- `hide_tree` folds the actual open Forsp tree, resolving helper requests
+  and forwarding each user request to the Forth event with its full store.
+  Decoding the exits gives precisely `some` mapped over the open Forth
+  tree. Thus malformed exits are unreachable. `compiledTree_eq` removes
+  the wrapper and gives equality of whole weak trees.
+- [`exec_iff` and `reflects`](Relational/Thms.lean) compare independent
+  [Forth](../Effects/Spec.lean) and [Forsp](../../Forsp/Spec.lean) finite
+  runs under arbitrary reply relations. Every raw terminal host run is
+  represented. `compiled_mayBlock_iff` and `compiled_mayDiverge_iff`
+  characterize possible blocking and infinite paths in the interpreted
+  tree.
+
+The [proof](../../../Proofs/Calculi/Forth/ForspBridge/Words.lean)
+partitions Forsp execution at emitted word boundaries. The grouped loop
+commutes with a Forth step on encoded states. Elgot uniformity and
+naturality lift this comparison through recursion. It requires no
+termination or branching bound. Weak trees erase finite silent delays.
+Raw host and guest events and step counts differ. The divergence
+equivalence concerns the interpreted tree and existential paths.

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.Forth.ForspBridge.Thms
+public import Silmaril.Calculi.Forth.ForspBridge.Relational.Thms
 meta import Silmaril.Calculi.Forth.ForspBridge.Defs
 
 /-! # A recursive word whose flag comes from the outside world -/
@@ -27,6 +27,22 @@ def count : Effects.Handler Nat Unit Nat := fun _ s =>
 
 def refuse : Effects.Handler Nat Unit Nat := fun _ s =>
   .error .invalidOperand ⟨42 :: s.stack, s.world + 1⟩
+
+/-- Even in a nondeterministic model, this one permitted reply suffices.
+The fault keeps the new stack and world and skips the final literal. -/
+theorem loop_error {spec : Effects.PrimSpec Nat Unit Nat} {w : Nat}
+    (hr : spec () ⟨[], w⟩ (.error .invalidOperand ⟨[42], w + 1⟩)) :
+    ∃ o, (∃ n, Forsp.Runs rules (liftSpec loop spec) n (config loop (start w))
+      (ForspTyped.Partial.result o)) ∧ Represents loop (.error .invalidOperand ⟨[42], w + 1⟩) o := by
+  apply (exec_iff loop spec (start w) _).mp
+  exact ⟨2, .step (.call rfl) (.halt (.primError hr))⟩
+
+/-- With no replies execution stops at the first user request. -/
+theorem loop_blocked (w : Nat) :
+    Denotation.MayBlock (fun _ _ _ => False) (compiledTree loop (start w)) := by
+  apply (compiled_mayBlock_iff loop _ _).mpr
+  refine ⟨1, _, .step (.call rfl) .zero, ?_⟩
+  rintro ⟨_, h⟩; cases h <;> contradiction
 
 /-- A bounded, executable probe of the Forsp machine. Failure to finish
 or to decode returns none. A guest fault returns some (.error ...). -/
