@@ -126,6 +126,9 @@ give equal observed results even though their raw host faults identify
 different names. A missing call does not refine the empty program.
 Inlining the recursive countdown word once preserves the whole
 interpreted Forsp arrow for every input and all primitive replies.
+The polling model flips two addresses and identifies two public opcodes.
+From one input its compiled word may return, fault, block or diverge.
+`poll_paths` proves all four possibilities for the same specification.
 
 ```sh
 lake build --wfail +Silmaril.Calculi.Forth.ForspBridge.Institution.Examples

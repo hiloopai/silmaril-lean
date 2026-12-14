@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ForspBridge.Institution.Open
+public import Silmaril.Calculi.Forth.Institution.Open.Examples
 public import Silmaril.Calculi.Forth.ForspBridge.Examples
 import Silmaril.Proofs.Calculi.Forth.ForspBridge.Examples
 
@@ -38,5 +39,31 @@ theorem inline_countdown :
     countdown.compiledArrow [.call "choose"] =
       countdown.compiledArrow [.prim (), .branch "choose" "stop"] :=
   (countdown.open_eq_iff _ _).mp (countdown.guest.open_inline "choose" _ rfl)
+
+open Institution.Examples (publicSig proxy polling invoke expanded)
+
+/-- The public opcodes alias one effect. Both dictionary addresses are
+flipped by the model. The target implements the private dictionary. -/
+abbrev poll : Model ⟨publicSig⟩ where
+  guest := proxy
+  injective := by intro a b h; cases a <;> cases b <;> simp_all
+  target := ⟨[(true, [.prim (), .branch true false]), (false, [])],
+    fun _ _ => .error .invalidOperand, id⟩
+  implements := by
+    apply congrArg (fun d => Effects.Rules.mk d id)
+    funext b; cases b <;> rfl
+
+theorem inline_poll : poll.compiledArrow invoke = poll.compiledArrow expanded :=
+  (poll.open_eq_iff invoke expanded).mp Institution.Examples.inline_poll
+
+/-- One compiled recursive program and one input have all four possibilities. -/
+theorem poll_paths :
+    let u := poll.compiledArrow invoke (.ok ⟨[], 0⟩)
+    Denotation.Returns polling.spec u (.ok ⟨[true], 2⟩) ∧
+    Denotation.Returns polling.spec u (.error .invalidOperand ⟨[false], 3⟩) ∧
+    Denotation.MayBlock polling.spec u ∧ Denotation.MayDiverge polling.spec u := by
+  rw [Model.compiledArrow_eq]
+  exact ⟨Denotation.Examples.success, Denotation.Examples.failure,
+    Denotation.Examples.mayBlock, Denotation.Examples.mayDiverge⟩
 
 end Silmaril.Calculi.Forth.ForspBridge.Examples
