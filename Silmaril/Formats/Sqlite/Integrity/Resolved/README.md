@@ -99,7 +99,11 @@ indistinguishable. The caller supplies an immutable, sidecar-free
 snapshot and takes observations from that snapshot. A binding proves
 no property of an unrelated byte string.
 
-WholeImage still limits logical admission to three tables and checks
+`Plan.check` uses the default [WholeImage table order](../WholeImage/TableOrder.lean).
+For 4–29 rooted tables the catalog must satisfy the first-resize profile,
+including ordinary names and indexes following their owners. Diagnostic
+order assumes a fresh schema and successful allocation at the first
+resize. The default refuses 30 or more tables. The checker also checks
 row shape, strict key order, counts and full index correspondence.
 Rootless objects, automatic indexes, other collations, expressions,
 partial indexes and WITHOUT ROWID are excluded here. FK checking,
