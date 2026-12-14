@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ModuleClass.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules.Defs
 import Silmaril.Proofs.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.CompilerBoundary.Thms
 
 /-! # Source-independent consumers of the compiler boundary equations
@@ -14,6 +15,12 @@ open Silmaril.Languages.Python
 open Core.Closure
 open Compile.Closure.Body
 namespace Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.CompilerBoundary
+
+/-- An equality assertion cannot use the local-module alternative with no
+candidate module names. This does not reject other assertion profiles. -/
+theorem skip_local_module_assertion (scope : Source.Scope) (left right : Source.Expr) :
+    LocalModules.check scope [] (.assert_ (.comparison left [(.eq, right)]) none) = none := by
+  simp [LocalModules.check, LocalModules.reference_nil]
 
 /-- Method-bearing source must bypass the method-free definition alternative. -/
 theorem skip_method_free (scope child : Source.Scope) (name method : String)

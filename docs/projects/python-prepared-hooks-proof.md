@@ -121,17 +121,34 @@ collection and resolution equations. A local-only, externally supplied exact
 source experiment reifies both phase outputs and checks the analyzer equation
 in a downstream module. It also checks explicit lowering results, with
 `Translation` proofs, for all three hook bodies. Generated source, scope and
-output terms are not bundled here. These results do not yet certify the full
-method-bearing class candidate or actual module compiler output.
+output terms are not bundled here.
+
+The local experiment now also checks the actual method-bearing class candidate,
+module compiler result, linked backend table and instruction decomposition. For
+the stock/builtin captured recipe, it constructs the reached first-class context,
+independent prepare/allocation certificates and the composed Seeded runner
+result, including retained `a=1,b=2`, allocation `NameError: type`, no init/new
+publication and preservation of a prior `C=73`. These are kernel claims over the
+emitted `Source.Module`, not a proved byte-to-AST translation or general parity.
+
+Those exact-source certificates still depend on local, fixture-specific proof
+inputs. They are not an exported library theorem or a source-only reproduction
+procedure: a fresh checkout plus the pinned bytes cannot yet generate those proof
+inputs. The public hash-gated probe above remains compiled evaluation. A public
+source-only replay requires source-independent proof generation or independently
+authored controls; neither fixture scripts nor generated corpus data are bundled.
 
 The source-independent
 [compiler-boundary consumer](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/PreparedHooks/CompilerBoundary/Thms.lean)
-uses two owner-local equations without exposing their private implementations:
+uses owner-local equations without exposing their private implementations:
 `ModuleClass.define_functionDef` rejects only the method-free alternative for a
 method-bearing body; `Body.lowerBodyWith_assignAttribute_of_mutation` composes a
 recognized mutation with a certified lowered tail. The consumer derives an
 actual `Translation` and lowering equation from public scalar/operand checks,
-preserving the supplied scope/frame identity. These are compiler-phase
+preserving the supplied scope/frame identity. `LocalModules.reference_nil` and
+`skip_local_module_assertion` additionally rule out only the local-module
+alternative with an empty candidate list; they do not reject the assertion or
+certify its other compiler alternatives. These are compiler-phase
 statements, not whole-compiler success or runtime adequacy. The installed scope
 equations for range generators are unchanged; no shared scope implementation or
 existing exposure attribute was modified. Broad private-closure exposure is not
