@@ -134,3 +134,30 @@ From one input its compiled word may return, fault, block or diverge.
 lake build --wfail +Silmaril.Calculi.Forth.ForspBridge.Institution.Examples
 lake env leanchecker --fresh Silmaril.Calculi.Forth.ForspBridge.Institution.Examples
 ```
+
+## Choosing what to observe
+
+An application can compare only selected finite executions. For example,
+Forth's `stackOnly` compares the input stack and the resulting stack or
+fault tag. It hides the worlds and the stack at failure.
+
+[`Model.projectHost`](Views/Defs.lean) applies a relation `v` from
+full input/reply pairs to observation labels. A function `pack`
+places each label in the input/output pair used by a Forsp model. For
+a small label type, `fun z => ((), z)` always works. The relation may
+drop executions, merge them or give one execution multiple labels.
+
+- [`projected_behavior`](Views/Thms.lean) gives the exact image under
+  `pack` of the Forth observations selected by `finite.project v`.
+  If `pack` is injective, `projected_sat_iff` preserves and reflects
+  equations and refinements **at that view**. The
+  [projected span](Views/Institution.lean) uses the same syntax and
+  model reducts as the full span.
+- `stack_sat_iff` specializes to `stackOnly`. For a legacy model
+  with a matching dictionary, `ofLegacy_spec` identifies the original
+  executable Forsp handler and `legacy_sat_iff` recovers satisfaction
+  defined by Forth's original `Eval`.
+- [`stackOnly_loses_fault_stack`](Institution/Examples.lean) compares
+  `absent` with `9 absent` when the word is missing. Both give the
+  same fault tag. Only the second leaves the additional 9 on the
+  stack. The projected equation holds, while the full equation fails.

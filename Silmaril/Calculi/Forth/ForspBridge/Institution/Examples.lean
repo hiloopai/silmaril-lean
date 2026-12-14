@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ForspBridge.Institution.Open
+public import Silmaril.Calculi.Forth.ForspBridge.Views.Institution
 public import Silmaril.Calculi.Forth.Institution.Open.Examples
 public import Silmaril.Calculi.Forth.ForspBridge.Examples
 import Silmaril.Proofs.Calculi.Forth.ForspBridge.Examples
@@ -24,6 +25,14 @@ theorem missing_not_skip (hx : M.guest.target.rules.dict (M.guest.names.name x) 
     ¬ M.host.Sat (sentence (.le [.call x] [])) :=
   Proofs.missingNotSkip M hx s
 
+/-- Pushing a literal before a missing call changes the faulting stack,
+which the legacy view discards. -/
+theorem stackOnly_loses_fault_stack (a : X.alphabet.Atom)
+    (hx : M.guest.target.rules.dict (M.guest.names.name x) = none) (w : M.guest.target.World) :
+    let φ : Institution.Sentence X.alphabet := .eq [.call x] [.lit a, .call x]
+    M.stackHost.Sat (sentence φ) ∧ ¬ M.host.Sat (sentence φ) :=
+  Proofs.losesStack M a hx w
+
 /-- The running countdown example, with the same compiled dictionary. -/
 def countdown : Model ⟨⟨Nat, String, Unit⟩⟩ := Model.concrete loop (Effects.graph count)
 
@@ -32,6 +41,11 @@ example : countdown.host.Sat (sentence (.eq [.call "y"] [.call "z"])) :=
 
 example : ¬ countdown.host.Sat (sentence (.le [.call "y"] [])) :=
   missing_not_skip countdown rfl ⟨[], (3 : Nat)⟩
+
+example :
+    let φ : Institution.Sentence ⟨Nat, String, Unit⟩ := .eq [.call "absent"] [.lit 9, .call "absent"]
+    countdown.stackHost.Sat (sentence φ) ∧ ¬ countdown.host.Sat (sentence φ) :=
+  stackOnly_loses_fault_stack countdown 9 rfl (3 : Nat)
 
 /-- Inline the recursive entry once. The interpreted Forsp arrows coincide
 on every input, before fixing a primitive specification. -/
