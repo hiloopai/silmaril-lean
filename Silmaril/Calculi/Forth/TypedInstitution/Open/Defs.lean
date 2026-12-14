@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Calculi.Forth.TypedInstitution.Erasure.Thms
 public import Silmaril.Calculi.Forth.Typed.Open.Thms
-public import Silmaril.Calculi.Forth.Institution.Semantics.Thms
+public import Silmaril.Calculi.Forth.Institution.Open.Thms
 
 /-! # Typed Forth with a world and a possibly partial primitive relation -/
 
@@ -44,10 +44,13 @@ def eval (a : Arrow .general d.sig i o) : d.obj i ⟶ d.obj o :=
 def embed (i : Shape T) : d.obj i ⟶ d.ambient.obj ⟨i⟩ :=
   .ofRel {xy | xy.1.val = xy.2}
 
-/-- Independent machine observation from the untyped institution. -/
-def raw (T : Type) : RawObservation (sig (T := T)) where
-  Result d := d.system.Store × d.system.Reply
-  behavior d := Institution.finite.behavior d.system
+/-- Keep the system component of each typed target. -/
+def onSystem (T : Type) (B : Institution.Observation Institution.System.sig) :
+    RawObservation (sig (T := T)) where
+  Result d := B.Result d.system
+  behavior d := B.behavior d.system
+
+def raw (T : Type) := onSystem T Institution.finite
 
 def legal (T : Type) (d : OpenSystem T) (i : Shape T) (io : (raw T).Result d) : Prop :=
   Typed.Open.StoreOK d.typing d.policy i io.1
@@ -58,11 +61,23 @@ def operational (T : Type) : Observation .general (sig (T := T)) :=
   Erasure.guarded (raw T) .general (legal T)
 
 /-- Observe finite returns of the open tree under the given primitive relation. -/
-noncomputable def returns (T : Type) : Observation .general (sig (T := T)) where
-  Result d _ _ := (raw T).Result d
-  behavior d i _ a :=
-    {io | legal T d i io ∧
-      Denotation.Returns d.system.spec (Denotation.tree d.system.rules (d.system.start a.code io.1)) io.2}
+def returns (T : Type) : Observation .general (sig (T := T)) :=
+  Erasure.guarded (onSystem T Institution.treeFinite) .general (legal T)
+
+/-- Also distinguish possible blocking and divergence. -/
+def paths (T : Type) : Observation .general (sig (T := T)) :=
+  Erasure.guarded (onSystem T Institution.paths) .general
+    (fun d i io => Typed.Open.StoreOK d.typing d.policy i io.1)
+
+def treePaths (T : Type) : Observation .general (sig (T := T)) :=
+  Erasure.guarded (onSystem T Institution.treePaths) .general
+    (fun d i io => Typed.Open.StoreOK d.typing d.policy i io.1)
+
+/-- Legal initial replies only. Subsequent request continuations range
+over every reply, including those excluded by the primitive contract. -/
+def traces (T : Type) : Observation .general (sig (T := T)) :=
+  Erasure.guarded (onSystem T Institution.openTraces) .general
+    (fun d i io => Typed.Open.ReplyOK d.typing d.policy i io.1)
 
 end OpenSystem
 end Silmaril.Calculi.Forth.TypedInstitution
