@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.Premonoidal.Defs
+public import Silmaril.Calculi.Forth.Typed.Framing
 import Silmaril.Proofs.Calculi.Forth.Premonoidal.Frame
 
 /-! # Sequencing, structural operations and preservation of a stack frame -/
@@ -66,6 +67,13 @@ theorem denote_branch {t : T} {l r : N} (h : S.flag t)
 theorem branch_comp {t : T} (h : S.flag t) (f g : L.Arrow i j) (k : L.Arrow j o) :
     M.algebra.branch h f g ≫ k = M.algebra.branch h (f ≫ k) (g ≫ k) := by
   simp [algebra, coprod.desc_comp]
+
+theorem code_seq {sig : Signatures N T} (names : Names L sig)
+    (p : HasType S sig xs i j) (q : HasType S sig ys j o) :
+    M.code names (p.seq q) = M.code names p ≫ M.code names q := by
+  induction p with
+  | nil => simp [code, HasType.seq]
+  | cons w p ih => simp [code, HasType.seq, ih]
 
 end Model
 end Silmaril.Calculi.Forth.Premonoidal
