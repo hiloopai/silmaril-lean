@@ -104,7 +104,7 @@ def method_additions(stmt_index, scope_index, methods, lowering_indices):
    · decide
    · rw [code]
      methods_rfl
- ''' 
+ '''
     extra+='''
  @[expose] public def replayClassName : String := match (show Option Source.Stmt from Source.replayInputSource.body[STMT_INDEX]?) with
    | some (.classDef name _ _ _ _ _) => name | _ => ""
