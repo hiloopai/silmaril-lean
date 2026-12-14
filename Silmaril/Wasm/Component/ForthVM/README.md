@@ -77,5 +77,10 @@ import Silmaril.Wasm.Component.ForthVM.Defs
 #eval IO.FS.writeBinFile "forth.wasm" Silmaril.Wasm.ForthVMComponent.bytes
 ```
 
-See the [Core module](../../../../examples/wasm-demos/forth-vm/forth.wat)
+After changing the binary, recompile [Artifact](Artifact.lean) as well as
+the proof. Lake does not track files read by `include_bytes`.
+
+See the [Forth project](../../../../docs/projects/forth/README.md),
+[Core execution proofs](../../Execution/ForthVM/README.md),
+[Core module](../../../../examples/wasm-demos/forth-vm/forth.wat)
 and the [canonical ABI](https://github.com/WebAssembly/component-model/blob/main/design/mvp/CanonicalABI.md).
