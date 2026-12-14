@@ -38,7 +38,7 @@ forces another value or enters dynamically constructed code.
 at an instruction boundary. A dangling `quote` would consume the first
 object of the suffix. Commands compose by bind. In a composed expression
 only the suffix extracts a value. The
-[control transfer proof](../../Proofs/Calculi/ForspElgot/Iteration.lean)
+[control transfer theorem](../../Semantics/Elgot/Transfer/Thms.lean)
 uses pure uniformity, naturality and codiagonal to isolate a subcomputation.
 It does not need uniqueness of solutions of recursive equations.
 

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.ForspElgot.Defs
 public import Silmaril.Calculi.ForspCategory.Defs
+import Silmaril.Semantics.Elgot.Transfer.Thms
 import Silmaril.Proofs.Calculi.ForspElgot.Composition
 
 /-! # Compositional laws for the unbounded interpretation -/
@@ -59,7 +60,7 @@ theorem denoteConfig_uniformity {X : Type} (encode : Config S D P E K W → X)
     (square : ∀ c, target (encode c) = body rules h c >>= pure ∘ Sum.map id encode)
     (c : Config S D P E K W) :
     iter target (encode c) = denoteConfig rules h c :=
-  Proofs.iter_uniform _ _ _ square c
+  Elgot.iter_uniform _ _ _ square c
 
 /-- A call returns with its stack and world. A fault skips the continuation
 and keeps the callee's environment as well. -/

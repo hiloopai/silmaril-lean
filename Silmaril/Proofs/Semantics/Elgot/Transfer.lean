@@ -1,18 +1,18 @@
 module
 
-public import Silmaril.Semantics.Elgot.Thms
+public import Silmaril.Semantics.Elgot.Defs
 
 /-! # Changing the loop state and transferring control at a return -/
 
 public section
-namespace Silmaril.Calculi.ForspElgot.Proofs
+namespace Silmaril.Proofs.Semantics.Elgot
 
-open Elgot
+open Silmaril.Elgot
 
-universe u
+universe u v
 
-variable {m : Type → Type u} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
-variable {A B C D : Type}
+variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [Iterate m] [LawfulElgotMonad m]
+variable {A B C D : Type u}
 
 theorem iter_uniform (f : A → m (B ⊕ A)) (g : C → m (B ⊕ C)) (i : A → C)
     (square : ∀ a, g (i a) = f a >>= pure ∘ Sum.map id i) (a : A) :
@@ -72,4 +72,4 @@ theorem iter_transfer (f : A → m (B ⊕ A)) (g : C → m (D ⊕ C))
   intro b
   cases he : exit b <;> simp [leave, he, flat, erase]
 
-end Silmaril.Calculi.ForspElgot.Proofs
+end Silmaril.Proofs.Semantics.Elgot

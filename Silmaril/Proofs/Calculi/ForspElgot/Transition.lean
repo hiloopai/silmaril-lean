@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Calculi.ForspElgot.Defs
 public import Silmaril.Calculi.Forsp.Spec
-public import Silmaril.Proofs.Calculi.ForspElgot.Iteration
+public import Silmaril.Semantics.Elgot.Transfer.Thms
 
 /-! # The one-step interface to Forsp dispatch -/
 
