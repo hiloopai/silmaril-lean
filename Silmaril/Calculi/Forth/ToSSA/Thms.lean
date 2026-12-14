@@ -60,6 +60,24 @@ theorem execute_seq (f : Finite S d ws i j) (g : Finite S d vs j o)
 
 end Monadic
 
+section Trees
+
+open Silmaril.Elgot.ITree
+variable {F : Type v → Type v}
+
+private theorem tree_eq {Φ : Type} (op : Interaction.Primitive F Φ A) (env : Env A) (e : LambdaSSA.Tm Φ) :
+    Interaction.term op env e = Erasure.term diverge op env e := by
+  induction e generalizing env <;> simp only [Interaction.term, Erasure.term, *] <;> rfl
+
+/-- The target interpretation in weak interaction trees agrees with
+the source fold using compatible primitive trees. -/
+theorem tree_agreement (f : Finite S d ws i o) {test h} {op : Interaction.Primitive F (Op S) A}
+    (compat : Compatible test h op) (x : Stack S i) (env : Env A) (he : env 0 = encode x) :
+    Interaction.term op env (compile f) = encode <$> f.denote test h x :=
+  (tree_eq op env _).trans (agreement (diverge (E := F)) f compat x env he)
+
+end Trees
+
 section Operational
 
 variable {M : Machine A N P} {h : Handler S (Except Fault)}
