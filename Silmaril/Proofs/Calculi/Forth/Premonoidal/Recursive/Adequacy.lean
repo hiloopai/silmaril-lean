@@ -59,20 +59,6 @@ theorem run_frame (hm : Realizes raw h) (f : HasType S sig ws i o) (x : Stack S 
   simp [StateT.run_map, reply]
   rfl
 
-theorem run_seq (hm : Realizes raw h) (f : HasType S sig xs i j) (g : HasType S sig ys j o)
-    (x : Stack S i) :
-    run rules b h (f.seq g) x = run rules b h f x >>= run rules b h g := by
-  funext w
-  apply reply_inj
-  change reply <$> (run rules b h (f.seq g) x).run w =
-    reply <$> (run rules b h f x >>= run rules b h g).run w
-  rw [← code_eq rules b hm, Denotation.code_append, code_eq rules b hm f]
-  simp only [StateT.run_bind, ← bind_pure_comp, bind_assoc, pure_bind, reply, Denotation.after]
-  congr 1
-  funext y
-  rw [code_eq rules b hm g]
-  exact (bind_pure_comp _ _).symm
-
 open CategoryTheory
 
 theorem meaning_frame (hm : Realizes raw h) (f : HasType S sig ws i o) (s : Shape T) :
@@ -84,13 +70,6 @@ theorem meaning_frame (hm : Realizes raw h) (f : HasType S sig ws i o) (s : Shap
   change Stack S (i ++ s) at x
   rw [← Data.append_cut x, frame_append]
   exact run_frame rules b hm f _ _
-
-theorem meaning_seq (hm : Realizes raw h) (f : HasType S sig xs i j) (g : HasType S sig ys j o) :
-    meaning rules b h (f.seq g) = meaning rules b h f ≫ meaning rules b h g := by
-  apply Kleisli.hom_ext
-  apply ConcreteCategory.coe_ext
-  rw [Kleisli.Type.comp_of_eq_kleisliRight]
-  exact funext (run_seq rules b hm f g)
 
 theorem coherent {sig' : Signatures N T} (b' : Bodies S sig' rules.dict) (hm : Realizes raw h)
     (f : HasType S sig ws i o) (g : HasType S sig' ws i o) :

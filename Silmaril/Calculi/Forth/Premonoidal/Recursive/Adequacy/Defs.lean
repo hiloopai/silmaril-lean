@@ -33,10 +33,15 @@ variable [Elgot.Iterate m] (rules : Effects.Rules A N P)
   (b : Bodies S sig rules.dict) (h : Prefix S (StateT W m))
 
 /-- The closed arrow specialized to world-passing primitive effects. -/
-noncomputable abbrev meaning (f : HasType S sig ws i o) :=
+noncomputable abbrev meaning (f : HasType S sig ws i o) :
+    ((stackLayout S).lift (J (StateT W m))).Arrow i o :=
   closed (model rules.test h) b (spaceColimit S sig o (StateT W m)) f
 
 noncomputable def run (f : HasType S sig ws i o) : Stack S i → StateT W m (Stack S o) :=
   (meaning rules b h f).of
+
+/-- Use the solved body at the declared prefix as the meaning of a name. -/
+noncomputable def names : Model.Names ((stackLayout S).lift (J (StateT W m))) sig :=
+  fun n e ok => meaning rules b h (b.typing n e ok)
 
 end Silmaril.Calculi.Forth.Premonoidal.Recursive

@@ -16,7 +16,8 @@ abbrev Live := Σ q : Point S sig o, Stack S q.input
 variable (m : Type → Type) [Monad m] [LawfulMonad m]
 
 def space : Space S sig ((stackLayout S).lift (J m)) o :=
-  Cofan.mk ((J m).obj (Live S sig o)) (fun q => (J m).map (↾(fun x : Stack S q.input => (⟨q, x⟩ : Live S sig o))))
+  Cofan.mk ((J m).obj (Live S sig o))
+    (fun q => (J m).map (↾(fun x : Stack S q.input => (⟨q, x⟩ : Live S sig o))))
 
 variable {S sig o m}
 

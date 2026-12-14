@@ -29,16 +29,18 @@ theorem code_eq (hm : Realizes raw h) (f : HasType S sig ws i o) (x : Stack S i)
     Denotation.code rules raw ws ⟨x.val, w⟩ = reply <$> (run rules b h f x).run w :=
   Proofs.code_eq rules b hm f x w
 
+/-- The full handled interaction tree agrees in the base monad. -/
+theorem fold_tree_eq (hm : Realizes raw h) (f : HasType S sig ws i o) (x : Stack S i) (w : W) :
+    Elgot.ITree.Interpret.fold (Denotation.eventHandler raw) (Denotation.tree rules (.start ws x.val w)) =
+      reply <$> (run rules b h f x).run w :=
+  (Denotation.fold_tree rules raw _).trans (code_eq rules b hm f x w)
+
 /-- Different signatures, derivations and dictionary witnesses agree if
 a single untyped primitive handler realizes the model. -/
 theorem coherent {sig' : Signatures N T} (b' : Bodies S sig' rules.dict) (hm : Realizes raw h)
     (f : HasType S sig ws i o) (g : HasType S sig' ws i o) :
     meaning rules b h f = meaning rules b' h g :=
   Proofs.coherent rules b b' hm f g
-
-theorem meaning_seq (hm : Realizes raw h) (f : HasType S sig xs i j) (g : HasType S sig ys j o) :
-    meaning rules b h (f.seq g) = meaning rules b h f ≫ meaning rules b h g :=
-  Proofs.meaning_seq rules b hm f g
 
 /-- Framing the typing derivation agrees with tensoring the closed arrow.
 The two recursive solutions can have different control spaces. -/
@@ -48,6 +50,16 @@ theorem meaning_frame (hm : Realizes raw h) (f : HasType S sig ws i o) (s : Shap
   Proofs.meaning_frame rules b hm f s
 
 variable {rel : Effects.PrimSpec A P W} {p : Prefix S (StateT W SetM)}
+
+/-- Finite observations transfer along an iteration-preserving monad morphism. -/
+theorem observed_iff (φ : ForspElgot.IterHom m SetM) (hm : Realizes raw h)
+    (agree : (fun p st => φ.map (raw p st)) = Denotation.relational rel)
+    (f : HasType S sig ws i o) (x : Stack S i) (w : W) (r : Effects.Reply A W) :
+    Effects.Exec rules rel (.start ws x.val w) r ↔
+      ∃ y, y ∈ₘ φ.map ((run rules b h f x).run w) ∧ r = reply y := by
+  rw [← Denotation.mem_code rules rel ws ⟨x.val, w⟩, ← agree, ← Denotation.map_code,
+    code_eq rules b hm f, ← bind_pure_comp, φ.map_bind, Elgot.Nondet.mem_bind_iff]
+  simp only [φ.map_pure, Elgot.Nondet.mem_pure_iff]
 
 /-- All and only finite relational executions, including the final world.
 No determinism, finite branching or termination is required. -/

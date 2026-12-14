@@ -2,6 +2,7 @@
 
 [Project guide](../../../../docs/projects/forth/README.md) ·
 [Stack typing](../Typed/README.md) ·
+[Open denotation](../Denotation/README.md) ·
 [Machine](../Defs.lean) ·
 [Category library](../../../Semantics/Categories/Thms.lean)
 
@@ -74,9 +75,89 @@ some sufficient fuel, without specifying a cost. Unused dictionary
 entries may be recursive. The guarantee does not cover arbitrary
 inputs or inherently partial effects.
 
+## Recursive dictionaries
+
+[Recursive.closed](Recursive/Defs.lean) constructs an arrow from a
+`Typed.HasType` derivation and a `Bodies` table. The table contains
+actual dictionary lookups and derivations at the declared prefixes.
+`bodies` can choose such a table from `Typed.DictTyped`. No ranks,
+expansion bounds or restrictions on mutual or non-tail calls are
+needed.
+
+For a fixed result shape, a control point records the current typed
+block and all typed return blocks. Its summand contains the values
+of the current input stack. Each compiled row does one of the following.
+
+* Run a literal or a framed primitive, then jump to the remaining code.
+* Save the continuation and jump to the typed body at the call's tail.
+* Consume a flag and select a named call with the continuation saved.
+* Return to a saved block or finish with the current stack.
+
+A coproduct over those control points assembles the rows into
+`body : X ⟶ result ⨿ X`. This coproduct can be infinite even with
+a finite dictionary. An abstract interpretation must supply it and
+an iterator. [The Elgot fixpoint law](Recursive/Thms.lean) gives
+`unfold_at` at every address. Strong Elgot Freyd strength gives
+`frame_closed` for an external frame. We do not infer uniqueness
+from the fixpoint equation or assume every category has this
+coproduct. [The Kleisli realization](Recursive/Kleisli/Thms.lean)
+constructs the coproduct as a dependent sum and identifies the
+categorical iterator with the chosen monadic iterator.
+
+### Stack and world observations
+
+[Recursive.Realizes](Recursive/Adequacy/Defs.lean) compares just the
+raw and typed primitive handlers. On well-shaped inputs the raw
+handler must agree with the prefix operation in `StateT W m`, with
+the suffix restored. Each returned value must be an `ok` reply.
+Effects such as nondeterministic choice, state changes, and absence
+of a result are allowed. The base monad `m : Type → Type` must be a
+lawful complete Elgot monad for the comparison.
+
+[The adequacy theorems](Recursive/Adequacy/Thms.lean) give the
+following conclusions.
+
+* `code_frame` and `code_eq` identify the open Forth denotation with
+  the typed arrow's result in the base monad, retaining the world and
+  the entire stack. Erasing a typed control point commutes with a
+  single [open machine step](../Effects/Defs.lean). Elgot transfer
+  then gives the result for unbounded iteration.
+* `fold_tree_eq` gives the same equality for the handled interaction
+  tree. It concerns the chosen handler. The unhandled tree exposes a
+  store with every request, including any suffix.
+* In the powerset model, `exec_iff` and `tree_iff` characterize
+  exactly the [finite machine executions](../Effects/Spec.lean) and
+  tree returns. `observed_iff` transfers this characterization along
+  monad morphisms to the powerset that preserve iteration and agree
+  on primitives. An empty set of finite results cannot distinguish
+  blocking from divergence.
+* `coherent` makes the closed arrow independent of the chosen
+  signatures and typing witnesses at fixed code and endpoints.
+  `meaning_frame` compares actual syntactic framing with whiskering
+  even when the control spaces differ.
+
+[The dictionary equations](Recursive/Adequacy/Solution.lean) connect
+the interpretations. `names_solution` gives the simultaneous
+equations on minimal prefixes. `meaning_code` identifies the closed
+arrow with the open fold at that assignment. `meaning_seq` gives
+composition and `meaning_finite` agrees with any finite expansion at
+the same endpoints. These equalities use a common primitive
+realization. `finite_code` also applies without a global typed
+dictionary.
+
+[Recursive examples](Recursive/Examples/Thms.lean) reuse the shared
+poll dictionary with a counter in the world. For every starting
+counter, execution reaches zero and runs the caller's pending literal
+above the original suffix. A silent self-call has no finite result.
+The original poll channel admits an explicit fault, so no
+success-typed prefix implementation can realize that channel. For
+terminal faults with their stores, use the open denotation directly.
+
 ## Check the proofs
 
 ```sh
 lake build --wfail +Silmaril.Calculi.Forth.Premonoidal.Examples.Thms
 lake env leanchecker --fresh Silmaril.Calculi.Forth.Premonoidal.Examples.Thms
+lake build --wfail +Silmaril.Calculi.Forth.Premonoidal.Recursive.Examples.Thms
+lake env leanchecker --fresh Silmaril.Calculi.Forth.Premonoidal.Recursive.Examples.Thms
 ```
