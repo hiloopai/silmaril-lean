@@ -145,6 +145,29 @@ theorem record_layout (binding : TimestampBatch.Binding) (nullable : binding.nul
       TimestampStream.readBatch {} wire binding 0 152 = .ok (column, wire.len) :=
   Proofs.Formats.Arrow.TimestampStream.Writer.record_layout binding nullable xs rows
 
+/-- The default batch, per-record row and aggregate row bounds suffice with
+an admitted well-formed nullable Schema. For one field the aggregate row
+bound also implies the cell budget. A record is emitted for each input
+column, including empty ones. The suffix ends with EOS at the exact end. -/
+theorem emit_batches {binding : TimestampBatch.Binding} {schema : KBytes}
+    (nullable : binding.nullable = true)
+    (written : emitSchema {} binding = .ok schema) (wf : schema.wf = true)
+    (inputs : List (List (Option Int64)))
+    (count : inputs.length ≤ ({} : Limits).batches)
+    (rows : ∀ xs ∈ inputs, xs.length ≤ ({} : Limits).rows)
+    (total : (inputs.map List.length).sum ≤ ({} : ObservationLimits).totalRows) :
+    let batches := inputs.map (fun xs => xs.map (Option.map binding.metadata.decode))
+    let sizes := inputs.map (fun xs => 160 + 8 * ((xs.length + 63) / 64 + xs.length))
+    ∃ records : List KBytes,
+      let wire := schema ++ records.foldr (· ++ ·) StreamWriter.eos
+      (batches.zipIdx.mapM fun (col, i) => Internal.emitRecord {} binding col i) = .ok records ∧
+      records.map KBytes.len = sizes ∧ wire.len = schema.len + sizes.sum + 8 ∧
+      Internal.serialize {} binding batches = .ok wire ∧
+      TimestampStream.BatchesWire {} wire binding ({} : Limits).batches schema.len batches ∧
+      TimestampStream.read {} wire = .ok ⟨binding, batches⟩ ∧
+      emit {} binding batches = .ok wire :=
+  Proofs.Formats.Arrow.TimestampStream.Writer.emit_batches nullable written wf inputs count rows total
+
 /-- One bounded nullable batch with an admitted, well-formed Schema. The
 record has 160 framing and metadata bytes plus one word per row and one
 padded bitmap word per group of up to 64 rows. The native reader consumes

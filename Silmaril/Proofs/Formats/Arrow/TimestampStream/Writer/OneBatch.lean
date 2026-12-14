@@ -16,8 +16,8 @@ import Silmaril.Formats.Parquet.Plain.Thms
 import Silmaril.Numeric.Timestamp.Thms
 import Silmaril.Prelude.Bytes.Equiv.Thms
 
-/-! Recover a nullable timestamp column from the actual packed buffers, then
-transport the record read to the Schema cursor of a one-batch stream. -/
+/-! Recover each nullable timestamp column from its packed buffers, then
+read the ordered record suffix of the stream through the final EOS. -/
 
 public section
 
@@ -337,6 +337,130 @@ theorem record_layout (binding : TimestampBatch.Binding) (nullable : binding.nul
     body_len binding xs, validity, data, md, mdLen, record_emit binding xs rows nullable, len,
     envelope, decoded⟩
 
+private def recordSize (xs : List (Option Int64)) :=
+  160 + 8 * ((xs.length + 63) / 64 + xs.length)
+
+private def suffix (b : TimestampBatch.Binding) (inputs : List (List (Option Int64))) :=
+  (inputs.map (frame b)).foldr (· ++ ·) StreamWriter.eos
+
+private theorem emit_records (b : TimestampBatch.Binding) (nullable : b.nullable = true)
+    (inputs : List (List (Option Int64))) (rows : ∀ xs ∈ inputs, xs.length ≤ ({} : Limits).rows)
+    (index : Nat) :
+    (((inputs.map (slots b)).zipIdx index).mapM fun (col, i) => Internal.emitRecord {} b col i) =
+      .ok (inputs.map (frame b)) := by
+  induction inputs generalizing index with
+  | nil => rfl
+  | cons xs rest ih =>
+    have emitted := record_emit b xs (rows xs (by simp)) nullable
+    have tail := ih (fun ys hy => rows ys (by simp [hy])) (index + 1)
+    rw [List.map_cons, List.zipIdx_cons, List.mapM_cons, tail]
+    simp [Internal.emitRecord, emitted, Except.mapError, Bind.bind, Except.bind,
+      Pure.pure, Except.pure]
+
+-- Keep both windows in the original carrier, including when the current
+-- suffix is several levels down the right side of the byte tree.
+private theorem split_window {front rest whole : KBytes} {start : Nat}
+    (w : StreamWriter.Window (front ++ rest) whole start) :
+    StreamWriter.Window front whole start ∧
+      StreamWriter.Window rest whole (start + front.len) := by
+  induction w with
+  | self =>
+    exact ⟨.left .self rest, by simpa using StreamWriter.Window.right front (.self (part := rest))⟩
+  | left _ back ih => exact ⟨.left ih.1 back, .left ih.2 back⟩
+  | right prefixFrame _ ih =>
+    refine ⟨.right prefixFrame ih.1, ?_⟩
+    simpa only [Nat.add_assoc] using StreamWriter.Window.right prefixFrame ih.2
+
+-- The end equation is essential. A window alone could admit trailing bytes
+-- after EOS. Each step reuses the framed decode from record_layout.
+private theorem read_suffix (b : TimestampBatch.Binding) (nullable : b.nullable = true)
+    (inputs : List (List (Option Int64))) (rows : ∀ xs ∈ inputs, xs.length ≤ ({} : Limits).rows)
+    {wire : KBytes} {start fuel : Nat} (enough : inputs.length ≤ fuel)
+    (w : StreamWriter.Window (suffix b inputs) wire start)
+    (aligned : start % 8 = 0) (last : start + (suffix b inputs).len = wire.len) :
+    (suffix b inputs).wf = true ∧
+      (inputs.map (frame b)).map KBytes.len = inputs.map recordSize ∧
+      (suffix b inputs).len = (inputs.map recordSize).sum + 8 ∧
+      TimestampStream.BatchesWire {} wire b fuel start (inputs.map (slots b)) := by
+  induction inputs generalizing start fuel with
+  | nil =>
+    have wf : StreamWriter.eos.wf = true := by decide
+    exact ⟨wf, rfl, rfl, .eos (w.readEnvelope_at aligned wf (StreamWriter.read_eos {})) last⟩
+  | cons xs rest ih =>
+    cases fuel with
+    | zero => simp at enough
+    | succ fuel =>
+      change StreamWriter.Window (frame b xs ++ suffix b rest) wire start at w
+      obtain ⟨head, tail⟩ := split_window w
+      obtain ⟨wf, len, envelope, decoded⟩ := record_at b xs (rows xs (by simp)) nullable head aligned
+      rw [← len] at decoded
+      rw [bodySize_eq] at len
+      change start + ((frame b xs).len + (suffix b rest).len) = wire.len at last
+      obtain ⟨tailWf, sizes, size, read⟩ :=
+        ih (fun ys hy => rows ys (by simp [hy])) (fuel := fuel) (by simpa using enough)
+          tail (by omega) (by omega)
+      change (frame b xs).len = recordSize xs at len
+      refine ⟨KBytes.wf_append wf tailWf, ?_, ?_, .next envelope decoded read⟩
+      · simp only [List.map_cons, len, sizes]
+      · change (frame b xs).len + (suffix b rest).len = _
+        simp only [len, size, List.map_cons, List.sum_cons, Nat.add_assoc]
+
+theorem emit_batches {binding : TimestampBatch.Binding} {schema : KBytes}
+    (nullable : binding.nullable = true)
+    (written : emitSchema {} binding = .ok schema) (wf : schema.wf = true)
+    (inputs : List (List (Option Int64)))
+    (count : inputs.length ≤ ({} : Limits).batches)
+    (rows : ∀ xs ∈ inputs, xs.length ≤ ({} : Limits).rows)
+    (total : (inputs.map List.length).sum ≤ ({} : ObservationLimits).totalRows) :
+    let batches := inputs.map (fun xs => xs.map (Option.map binding.metadata.decode))
+    let sizes := inputs.map (fun xs => 160 + 8 * ((xs.length + 63) / 64 + xs.length))
+    ∃ records : List KBytes,
+      let wire := schema ++ records.foldr (· ++ ·) StreamWriter.eos
+      (batches.zipIdx.mapM fun (col, i) => Internal.emitRecord {} binding col i) = .ok records ∧
+      records.map KBytes.len = sizes ∧ wire.len = schema.len + sizes.sum + 8 ∧
+      Internal.serialize {} binding batches = .ok wire ∧
+      TimestampStream.BatchesWire {} wire binding ({} : Limits).batches schema.len batches ∧
+      TimestampStream.read {} wire = .ok ⟨binding, batches⟩ ∧
+      emit {} binding batches = .ok wire := by
+  let batches := inputs.map (slots binding)
+  let tail := suffix binding inputs
+  let wire := schema ++ tail
+  have emitted : (batches.zipIdx.mapM fun (col, i) => Internal.emitRecord {} binding col i) =
+      .ok (inputs.map (frame binding)) := emit_records binding nullable inputs rows 0
+  have lengths : batches.map List.length = inputs.map List.length := by
+    simp [batches, List.map_map, Function.comp_def, slots]
+  have budget : Body.checkBudget {} 1 (batches.map List.length).sum = .ok () := by
+    change (inputs.map List.length).sum ≤ 1048576 at total
+    simp (disch := omega) [Body.checkBudget, lengths, ite_eq_right]
+  have serialized : Internal.serialize {} binding batches = .ok wire := by
+    have within : batches.length ≤ ({} : ObservationLimits).ipc.batches := by
+      simpa only [batches, List.length_map] using count
+    unfold Internal.serialize
+    rw [ite_eq_right (Nat.not_lt.mpr within), budget]
+    simp [written, emitted, Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure,
+      wire, tail, suffix]
+  obtain ⟨size, fields, envelope, msg, bound, next⟩ :=
+    (TimestampStream.readSchema_iff ..).1 (emitSchema_readback written)
+  have aligned : schema.len % 8 = 0 := by
+    obtain ⟨_, _, _, _, _, _, padded, _⟩ := (readEnvelope_iff _ _ _ _ wf).1 envelope
+    omega
+  have head : TimestampStream.readSchema {} wire = .ok (binding, schema.len) := by
+    let w : StreamWriter.Window schema wire 0 := .left .self tail
+    apply (TimestampStream.readSchema_iff ..).2
+    refine ⟨size, fields, w.readEnvelope_at (by decide) wf envelope, ?_, bound, next⟩
+    rw [w.slice 8 size (by omega)]
+    exact msg
+  let w : StreamWriter.Window tail wire schema.len := .right schema .self
+  obtain ⟨tailWf, sizes, len, frames⟩ :=
+    read_suffix binding nullable inputs rows count w aligned rfl
+  have readback : TimestampStream.read {} wire = .ok ⟨binding, batches⟩ :=
+    (TimestampStream.read_iff ..).2
+      ⟨KBytes.wf_append wf tailWf, schema.len, head, frames⟩
+  refine ⟨_, emitted, sizes, ?_, serialized, frames, readback,
+    emit_of_serialize_of_readback serialized readback⟩
+  change schema.len + (suffix binding inputs).len = schema.len + (inputs.map recordSize).sum + 8
+  rw [len, Nat.add_assoc]
+
 theorem emit_oneBatch {binding : TimestampBatch.Binding} {schema : KBytes}
     (nullable : binding.nullable = true)
     (written : emitSchema {} binding = .ok schema)
@@ -349,46 +473,13 @@ theorem emit_oneBatch {binding : TimestampBatch.Binding} {schema : KBytes}
       Internal.serialize {} binding [column] = .ok wire ∧
       TimestampStream.read {} wire = .ok ⟨binding, [column]⟩ ∧
       emit {} binding [column] = .ok wire := by
-  let column := slots binding xs
-  let record := frame binding xs
-  let wire := schema ++ (record ++ StreamWriter.eos)
-  have emitted : TimestampBatch.Writer.emitRecord {} binding column = .ok record :=
-    record_emit binding xs rows nullable
-  have serialized : Internal.serialize {} binding [column] = .ok wire := by
-    have budget : Body.checkBudget {} 1 column.length = .ok () := by
-      have count : column.length = xs.length := List.length_map ..
-      change xs.length ≤ 1048576 at rows
-      simp (disch := omega) [Body.checkBudget, count, ite_eq_right]
-    simp [Internal.serialize, budget, written, Internal.emitRecord, emitted,
-      Bind.bind, Except.bind, Except.mapError, Pure.pure, Except.pure, wire]
-  obtain ⟨size, fields, envelope, msg, bound, next⟩ :=
-    (TimestampStream.readSchema_iff ..).1 (emitSchema_readback written)
-  have aligned : schema.len % 8 = 0 := by
-    obtain ⟨_, _, _, _, _, _, padded, _⟩ := (readEnvelope_iff _ _ _ _ wf).1 envelope
-    omega
-  have head : TimestampStream.readSchema {} wire = .ok (binding, schema.len) := by
-    let w : StreamWriter.Window schema wire 0 := .left .self (record ++ StreamWriter.eos)
-    apply (TimestampStream.readSchema_iff ..).2
-    refine ⟨size, fields, w.readEnvelope_at (by decide) wf envelope, ?_, bound, next⟩
-    rw [w.slice 8 size (by omega)]
-    exact msg
-  let w : StreamWriter.Window record wire schema.len := .right schema (.left .self StreamWriter.eos)
-  obtain ⟨recordWf, extent, envelope, decoded⟩ := record_at binding xs rows nullable w aligned
-  change record.len = 160 + bodySize xs.length at extent
-  rw [← extent] at decoded
-  rw [bodySize_eq] at extent
-  have eosWf : StreamWriter.eos.wf = true := by decide
-  have suffix : TimestampStream.BatchesWire {} wire binding ({} : Limits).batches
-      schema.len [column] := by
-    let endWindow : StreamWriter.Window StreamWriter.eos wire (schema.len + record.len) :=
-      .right schema (.right record .self)
-    have eos := endWindow.readEnvelope_at (by omega) eosWf (StreamWriter.read_eos {})
-    refine .next envelope decoded (.eos eos ?_)
-    exact Nat.add_assoc schema.len record.len 8
-  have readback : TimestampStream.read {} wire = .ok ⟨binding, [column]⟩ :=
-    (TimestampStream.read_iff ..).2
-      ⟨KBytes.wf_append wf (KBytes.wf_append recordWf eosWf), schema.len, head, suffix⟩
-  exact ⟨record, extent, emitted, serialized, readback,
-    emit_of_serialize_of_readback serialized readback⟩
+  have single : ∀ ys ∈ [xs], ys.length ≤ ({} : Limits).rows := by simpa using rows
+  obtain ⟨records, emitted, sizes, _, serialized, _, readback, checked⟩ :=
+    emit_batches nullable written wf [xs] (by simp) single (by simpa using rows)
+  have actual := emit_records binding nullable [xs] single 0
+  have eq : records = [frame binding xs] := Except.ok.inj (emitted.symm.trans actual)
+  subst records
+  exact ⟨frame binding xs, (List.cons.inj sizes).1, record_emit binding xs rows nullable,
+    serialized, readback, checked⟩
 
 end Silmaril.Proofs.Formats.Arrow.TimestampStream.Writer

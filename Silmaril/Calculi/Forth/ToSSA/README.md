@@ -2,6 +2,7 @@
 
 [Forth project](../../../../docs/projects/forth/README.md) ·
 [Stack typing](../Typed/README.md) ·
+[Open Forth denotation](../Denotation/README.md) ·
 [Premonoidal semantics](../Premonoidal/README.md) ·
 [λSSA to Forth](../Control/README.md)
 
@@ -93,8 +94,63 @@ and semantic composition in source order.
   [roundTrip](RoundTrip/Defs.lean) passes the term to `Control.entry`
   at exit zero. `roundTrip_iff` and `roundTrip_run_iff` characterize
   every successful final store, including the packed result, label and
-  untouched suffix. Lowering back to Forth can lose the original fault
-  tag. This is a result comparison, with no syntactic inverse claimed.
+  untouched suffix. The option-valued reverse handler can lose the
+  original fault tag. This is a result comparison, with no syntactic inverse claimed.
+
+## Stateful effects, faults and open trees
+
+The [effectful comparison](Effectful/Thms.lean) runs the **same term**
+in `StateT W (ExceptT E m)`. The base monad can have type
+`Type → Type v`. A successful result contains the packed stack and
+updated world. On failure, `report : Fault → Effects.Store A W → E`
+selects the error payload.
+
+[Effectful.Encodes](Effectful/Defs.lean) relates one raw machine
+primitive to its typed implementation, including the observation of
+each fault. `Compatible` relates that implementation to one λSSA
+opcode. The error payload and the effects producing it may depend on the
+declared prefix and current world. They must be independent of the saved suffix.
+For example, a primitive that clears the stack on error can report
+its entire final store. If it leaves an arbitrary unknown tail in
+that store, it can instead report just the fault tag and final world.
+
+| Assumptions | Results |
+| --- | --- |
+| Lawful base monad | `execute_agreement` equates the target action with the observed raw fold. `runM_agreement` compares the open machine at any budget of at least `f.cost + 1`. `coherent` allows different sort alphabets and certificates implementing the same raw code, handler and observation. |
+| Exact support for pure and bind | `exec_iff` and `tree_returns_iff` characterize every possible observation by a finite source run or tree path. With `report := Prod.mk`, `full_exec_iff` preserves and reflects each reply, including the entire store on failure. |
+| Lawful complete Elgot base monad | `code_agreement` and `fold_tree_agreement` identify λSSA execution with the observed unbounded code denotation and the interpreted open request tree. `code_frame` permits an added suffix without recompilation. |
+
+For a handler satisfying [Typed.Open.Encodes](../Typed/Interpretation/Defs.lean),
+the `safe_*` theorems use `StateT W m` directly. In the fallible model,
+[`kleisli_code_frame`](Effectful/Kleisli.lean) evaluates the arrow on the prefix, then restores
+the suffix on success. This categorical specialization uses
+`m : Type → Type`.
+
+A reported fault is a terminal reply. If the target has **no**
+possible result, `no_result_blocks` proves the source tree can reach
+an unanswered request under the induced primitive relation. With
+`Option`, `optional_blocks_iff` proves the converse. Nondeterminism
+allows other paths to return. The [finite source bound](../Typed/Interpretation/Elgot.lean)
+rules out an infinite dispatch path. These results do not classify
+divergence inside a primitive or equate unhandled events across languages.
+
+The [denotational round trip](Effectful/RoundTrip.lean) uses
+[Control.Denotation.minimal](../Control/Denotation/README.md) as the
+reverse instruction handler. `roundTrip_code` preserves the observed
+computation through both compilers. Success returns at exit zero above
+the caller's stack. Failure propagates in `ExceptT E m`, outside the
+reverse Forth machine's reply type. This result requires lawful Elgot
+iteration for both `m` and `ExceptT E m`. The library supplies the
+latter instance for `m : Type → Type`. `roundTrip_returns_iff` connects
+the resulting observations to the original open machine's finite runs.
+
+The [metered example](Effectful/Examples/Thms.lean) branches and
+duplicates twice. Zero credit blocks. One or two credits lead to a
+fault that clears the stack and adds one credit. Three suffice for
+success. A list-valued gate offers both replies at each request and
+produces one success and two distinct faulting stores. `lowered_choices`
+proves the round-trip result for any set of permitted replies at each
+credit balance.
 
 ## Check
 
@@ -106,7 +162,9 @@ Import `ToSSA.Defs` or `ToSSA.Integer.Defs` for compilation alone.
 
 ```sh
 N=Silmaril.Calculi.Forth.ToSSA.Examples
-lake build --wfail "+$N"
-make check CHECK_TARGETS="+$N"
+E=Silmaril.Calculi.Forth.ToSSA.Effectful.Examples.Thms
+lake build --wfail "+$N" "+$E"
+make check CHECK_TARGETS="+$N +$E"
 lake env leanchecker --fresh "$N"
+lake env leanchecker --fresh "$E"
 ```

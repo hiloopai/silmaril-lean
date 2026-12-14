@@ -758,6 +758,59 @@ theorem fixture_wire : ∃ table cells, Wire fixtureFraming table cells expected
     exact readFile_sound read
   · exact absurd h Bool.false_ne_true
 
+/-- For the native UTC nanosecond `at` stream, the default aggregate row
+bound implies the per-batch row and single-field cell bounds. Each batch
+contributes a separate record, even when it has no rows. -/
+theorem expectedAtArrowBinding_emit_batches (inputs : List (List (Option Int64)))
+    (count : inputs.length ≤ ({} : Limits).batches)
+    (total : (inputs.map List.length).sum ≤ ({} : ObservationLimits).totalRows) :
+    let batches := inputs.map (fun xs => xs.map (Option.map expectedAtArrowBinding.metadata.decode))
+    let sizes := inputs.map (fun xs => 160 + 8 * ((xs.length + 63) / 64 + xs.length))
+    ∃ records : List KBytes,
+      let ipc := expectedAtArrowEmitSchemaFrame ++ records.foldr (· ++ ·) StreamWriter.eos
+      records.map KBytes.len = sizes ∧ ipc.len = 152 + sizes.sum ∧
+      TimestampStream.Writer.Internal.serialize {} expectedAtArrowBinding batches = .ok ipc ∧
+      TimestampStream.readBatches {} ipc expectedAtArrowBinding ({} : Limits).batches 0 144 =
+        .ok batches ∧
+      TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, batches⟩ ∧
+      TimestampStream.Writer.emit {} expectedAtArrowBinding batches = .ok ipc := by
+  have rows : ∀ xs ∈ inputs, xs.length ≤ ({} : Limits).rows := by
+    intro xs member
+    obtain ⟨left, right, eq⟩ := List.append_of_mem member
+    rw [eq, List.map_append, List.sum_append, List.map_cons, List.sum_cons] at total
+    change xs.length ≤ ({} : ObservationLimits).totalRows
+    omega
+  obtain ⟨records, _, sizes, len, serialized, frames, read, emitted⟩ :=
+    TimestampStream.Writer.emit_batches (binding := expectedAtArrowBinding)
+      (schema := expectedAtArrowEmitSchemaFrame) rfl expectedAtArrowBinding_emitSchema
+      expectedAtArrowEmitSchemaFrame_wf inputs count rows total
+  have schema : expectedAtArrowEmitSchemaFrame.len = 144 := by decide +kernel
+  rw [schema] at len frames
+  exact ⟨records, sizes, by omega, serialized, (TimestampStream.readBatches_iff ..).2 frames,
+    read, emitted⟩
+
+-- No batches produce just the Schema and EOS. One empty record is covered below.
+example :
+    let ipc := expectedAtArrowEmitSchemaFrame ++ StreamWriter.eos
+    ipc.len = 152 ∧ TimestampStream.Writer.emit {} expectedAtArrowBinding [] = .ok ipc ∧
+      TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, []⟩ := by
+  obtain ⟨records, sizes, len, _, _, read, emitted⟩ :=
+    expectedAtArrowBinding_emit_batches [] (by decide) (by decide)
+  have empty : records = [] := by simpa using sizes
+  subst records
+  exact ⟨len, emitted, read⟩
+
+-- Unequal nonempty batches remain separated by an empty record.
+example :
+    let b := expectedAtArrowBinding
+    let batches := [[some (b.metadata.decode (-1)), none], [], [some (b.metadata.decode 0)]]
+    ∃ ipc : KBytes, ipc.len = 672 ∧
+      TimestampStream.Writer.emit {} b batches = .ok ipc ∧
+      TimestampStream.read {} ipc = .ok ⟨b, batches⟩ := by
+  obtain ⟨records, _, len, _, _, read, emitted⟩ :=
+    expectedAtArrowBinding_emit_batches [[some (-1), none], [], [some 0]] (by decide) (by decide)
+  exact ⟨_, len, emitted, read⟩
+
 /-- At the default row bound the UTC nanosecond writer emits one batch,
 including when the column is empty. The fixed 312 bytes cover the Schema,
 record envelope and metadata, and EOS. -/
