@@ -275,4 +275,10 @@ def Statement.moduleNames (before : List Name) : Statement → List Name
     before.filter (fun name => !(bindings.any fun binding => binding.alias.getD binding.member == name))
   | .importStar _ | .assertMember .. | .assertIdentity .. | .discardName _ => before
 
+/-- Without admitted module names no expression is a local-module reference. -/
+public theorem reference_nil (scope : Scope) (expr : Expr) :
+    reference? scope [] expr = none := by
+  unfold reference?
+  split <;> simp
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.LocalModules
