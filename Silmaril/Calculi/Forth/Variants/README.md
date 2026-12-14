@@ -171,3 +171,53 @@ fault and the composition of meter erasure with device inclusion.
 ```sh
 make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Maps.Examples
 ```
+
+## Program semantics and institutions
+
+Use these optional headers for unbounded programs and comparisons between
+implementations. They use the [shared denotation](../Denotation/README.md)
+and [Forth institutions](../Institution/README.md).
+
+| Header under `Variants.Semantics` | Entry points |
+| --- | --- |
+| [Elgot](Semantics/Elgot.lean) | `Dialect.denote_map`, `code_map`, `fold_tree_map`, `Indexed.iter_view`, `tree_view` |
+| [Defs](Semantics/Defs.lean), [Thms](Semantics/Thms.lean) | `Dialect.indexedInstitution`, `toFinite`, `compiled_iff`, `sat_retarget_iff` |
+| [Powerset](Semantics/Powerset.lean) | `Dialect.powersetIso` |
+| [Kleisli](Semantics/Kleisli.lean) | `Dialect.transformation`, `mem_iff_returns`, `eq_iff_rel`, `le_iff_rel` |
+| [Profiles](Semantics/Profiles.lean) | `Dialect.embed`, `Device.model`, `mem_approx`, `inclusion_sat_iff` |
+
+For a lawful complete Elgot monad, a dialect arrow gives a natural
+transformation from the source program semantics to the target semantics
+after renaming. Its component maps a reply, including the store of an
+existing fault. Iteration transfer changes both the returned reply and
+the state of the loop. When only code storage changes, uniformity
+identifies the open weak trees because the event and reply types stay
+fixed. Blocking and divergence then agree for every primitive relation.
+For different event languages the comparison is **after folding** into
+the common monad. General iteration need not choose a least solution.
+
+For a monad with exact support, `Dialect.indexed` observes inputs and
+terminal replies of the array interpreter over all finite budgets.
+`toFinite` is an institution morphism to the independent operational
+institution. It leaves alphabets and sentences alone and interprets the
+handler by its support relation. With the powerset monad, reifying
+arbitrary sets of replies is an inverse, giving an isomorphism in
+`Silmaril.Logic.Institution.Ins`. This is a mathematical representation
+of possible replies. It requires no algorithm for enumerating them.
+
+Finite observations alone do not distinguish a blocked computation
+from one with only infinite paths. A fixed budget is also insufficient
+to decide a sentence, which compares behavior on **all** inputs.
+Transporting those sentences between concrete dialects requires a
+source representative for every target input. Injectivity on complete
+input/output observations suffices for reflection. For the device
+inclusion both conditions hold. For a private log, erasure covers all
+inputs once an initial log exists, but may identify different outputs.
+
+[Examples](Semantics/Examples.lean) instantiate the natural transformation
+on signed cells and use independent transition witnesses for a device
+fault and an infinitely branching primitive with both successes and a fault.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Semantics.Examples
+```
