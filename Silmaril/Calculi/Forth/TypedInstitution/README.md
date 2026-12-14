@@ -71,9 +71,33 @@ of the chosen expansion. `adequacyIso` identifies the machine and
 denotational institutions by identity maps on sentences and models.
 Each legal input has a unique successful result.
 
+## Premonoidal models
+
+[Framing](Premonoidal/Defs.lean) appends a fixed shape to the right of
+both endpoints. It is a faithful endofunctor for either fragment and
+commutes with renaming. For a distributive premonoidal model,
+`Categorical.interpretation` gives a finite program functor under
+independence of the chosen expansion.
+
+For [prefix handlers](Premonoidal/Thms.lean) over a lawful ordinary monad,
+coherence of the ordinary fold suffices. `Target.eval_frame` identifies
+right framing with semantic whiskering. `Target.comparisonIso` compares
+the categorical and ordinary interpretations for any common view of
+their Kleisli functions. This does not give a tensor on arbitrary raw
+programs or imply that an arbitrary view respects framing.
+[Shape-safe handlers can overwrite a suffix](../Premonoidal/Examples/Thms.lean).
+
+[Pure prefix models](Premonoidal/Machine.lean) implementing the reference
+primitives inherit coherence from operational adequacy. For their full
+graphs, refinement forces equality of arrows and equations remain valid
+after framing. `machine_iff` compares finite assertions with execution
+under the same public name map. The
+[duplication example](Premonoidal/Examples.lean) applies the rule to the
+flag equation above with any suffix.
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Calculi.Forth.TypedInstitution.Examples.Thms
-lake env leanchecker --fresh Silmaril.Calculi.Forth.TypedInstitution.Examples.Thms
+make check CHECK_TARGETS=+Silmaril.Calculi.Forth.TypedInstitution.Premonoidal.Examples
+lake env leanchecker --fresh Silmaril.Calculi.Forth.TypedInstitution.Premonoidal.Examples
 ```
