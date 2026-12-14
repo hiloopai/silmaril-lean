@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Calculi.Forth.ToSSA.Model
-public import Silmaril.Calculi.Forth.Premonoidal.Kleisli.Defs
 
 /-! # Interpreting opcodes with Forth's existing prefix handlers -/
 
@@ -19,12 +18,14 @@ def unpack : (i : Shape T) → Value A → Option (Stack S i)
     if ok : S.cell t a then (Data.cons ⟨a, ok⟩) <$> unpack i v else none
   | _, _ => none
 
-variable {S} {m : Type → Type} [Monad m]
+universe v
+variable {S} {m : Type → Type v} [Monad m]
 
 /-- Translate the instruction interface alone. Malformed operands go to
-the caller's fallback. The argument of a primitive is its minimal prefix. -/
-def assignment (test : A → Bool) (h : Concrete.Prefix S m) (bad : m (Value A)) :
-    Erasure.Primitive m (Op S) A
+the caller's fallback. The argument of a primitive is its declared prefix. -/
+def assignment (test : A → Bool)
+    (h : ∀ p (e : Effect T), S.prim p e → Stack S e.input → m (Stack S e.output))
+    (bad : m (Value A)) : Erasure.Primitive m (Op S) A
   | .lit a, .unit => pure (.atom a)
   | .test t _, .atom a => if S.cell t a then pure (decision (test a)) else bad
   | .prim p e ok, v =>

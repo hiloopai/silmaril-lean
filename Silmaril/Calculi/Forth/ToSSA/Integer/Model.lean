@@ -18,8 +18,9 @@ instance (t : Kind) (a : Int) : Decidable (spec.cell t a) :=
 
 /-- All batch programs share the same integer primitives. Even the empty
 dictionary suffices to interpret each opcode at its declared prefix. -/
-def primitives : Premonoidal.Concrete.Prefix spec Id :=
-  fun p e ok x => safeHandler (primitive_safe ⟨[], []⟩) p
+def primitives (p : Concrete.Prim) (e : Effect Kind) (ok : spec.prim p e)
+    (x : Stack spec e.input) : Id (Stack spec e.output) :=
+  safeHandler (primitive_safe ⟨[], []⟩) p
     ⟨e, ok, [], (List.append_nil _).symm, (List.append_nil _).symm⟩ x
 
 def instructions : Semantics.Erasure.Primitive Id (Op spec) Int :=

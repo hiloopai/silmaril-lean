@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ToSSA.Defs
-public import Silmaril.Calculi.Forth.Premonoidal.Stack.Thms
+public import Silmaril.Calculi.Forth.Premonoidal.Stack.Defs
 public import Silmaril.SSA.Isotope.LambdaSSA.Semantics.Erasure.Defs
 
 /-! # Local agreement of Forth and λSSA instructions -/

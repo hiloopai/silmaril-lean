@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ToSSA.Model
+import Silmaril.Calculi.Forth.Premonoidal.Stack.Thms
 
 public section
 namespace Silmaril.Calculi.Forth.ToSSA.Proofs

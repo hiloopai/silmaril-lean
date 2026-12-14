@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.Forth.ToSSA.Assignment
+public import Silmaril.Calculi.Forth.Premonoidal.Kleisli.Defs
 
 public section
 namespace Silmaril.Calculi.Forth.ToSSA.Proofs
