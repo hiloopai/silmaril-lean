@@ -22,6 +22,27 @@ theorem allowed (p : P) (s : Effects.Store A W) (a : (Host A N P W).Reply) :
     Nondet.mem_bind_iff, Nondet.mem_pure_iff, eq_comm (a := a)]
   rfl
 
+theorem liftedGraph (h : Effects.Handler A P W) :
+    liftSpec T (Effects.graph h) = Forsp.graph (forward (m := Id) T h) := by
+  have he : Denotation.relational (Effects.graph h) = fun p s => pure (h p s) := by
+    funext p s
+    apply Nondet.ext
+    intro r
+    exact eq_comm.trans Nondet.mem_pure_iff.symm
+  funext op st r
+  apply propext
+  unfold liftSpec Forsp.graph
+  rw [he]
+  cases op with
+  | enter | force | choose => exact Nondet.mem_pure_iff.trans eq_comm
+  | user p =>
+    simp only [forward]
+    cases Embedding.unpack st.stack with
+    | none => exact Nondet.mem_pure_iff.trans eq_comm
+    | some s =>
+      simp only [map_pure, Nondet.mem_pure_iff]
+      exact eq_comm
+
 variable [DecidableEq N] (c : Effects.Config A N P W)
 
 private theorem host (o : Exit A N P W) :

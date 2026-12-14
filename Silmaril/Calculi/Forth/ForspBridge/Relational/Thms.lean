@@ -17,6 +17,11 @@ theorem liftSpec_user (p : P) (s : Effects.Store A W) (a : (Host A N P W).Reply)
     liftSpec T spec (.user p) (store T s) a ↔ ∃ r, spec p s r ∧ inject T.env r = a :=
   Proofs.allowed T spec p s a
 
+/-- Lifting a deterministic specification gives exactly the executable host handler. -/
+theorem liftSpec_graph (h : Effects.Handler A P W) :
+    liftSpec T (Effects.graph h) = Forsp.graph (forward (m := Id) T h) :=
+  Proofs.liftedGraph T h
+
 variable [DecidableEq N] (c : Effects.Config A N P W)
 
 /-- Both directions compare independent executions, including faulting stores. -/
