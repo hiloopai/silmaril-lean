@@ -88,6 +88,8 @@ successful text interpretation with evaluation of the program returned by
 this compiler. There is no independent grammar or proof of Forth standard
 conformance. The dialect omits comments, memory, I/O, immediate words,
 return-stack access, counted loops and machine-cell overflow.
+For optional stack checking, signed cells and a separate dialect with
+a heap and byte streams, see [Forth interpreters and types](../forth/dialects.md).
 
 ## Maps and resource limits
 

@@ -7,8 +7,11 @@ A Forth program is a sequence of words. The
 alphabet of cells, names and primitives, a dictionary, a primitive
 handler and a flag test. Dictionary entries can call one another
 recursively. The [integer dialect](../logic/forth.md#text-and-binding)
-compiles text to this machine. It uses unbounded integers and a
-restricted vocabulary with no memory or I/O words.
+compiles text to this machine using unbounded integers.
+
+In [Running, checking and comparing Forth programs](dialects.md), try
+the stack checker, signed cells and buffered memory and I/O. Define a
+custom dialect and prove equations in the untyped and typed institutions.
 
 ## Define and call a word
 
