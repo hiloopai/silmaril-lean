@@ -13,6 +13,7 @@ open Silmaril.Wasm Silmaril.Wasm.Component Silmaril.Wasm.Component.Canon Silmari
   Silmaril.Wasm.Component.Instantiate Silmaril.Wasm.Component.Machine
   Silmaril.Wasm.Component.Reference Silmaril.Wasm.Component.Reference.DirectLift
   Silmaril.Wasm.Component.Runtime Silmaril.Wasm.Execution.Core
+open Silmaril.Wasm.Component.Validation (CoreTypeSlot)
 open Silmaril.Wasm.Numerics (Profile)
 open Silmaril.Wasm.Game Silmaril.Wasm.SingleThreaded
 
@@ -70,9 +71,21 @@ private theorem typeStep {P : Profile} (w : DirectWire) (sc : Scope (core3P P)) 
 
 private noncomputable abbrev initial (P : Profile) : Machine.Config (core3P P) Unit := initConfig ()
 
-private theorem definitionRun {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
-    {addr : Nat} (data : w.Prepared P shared addr) :
-    ∃ sc, TRuns (w.component.foldlM (instantiateDef callRecurse ⟨0⟩ [] []) {})
+private abbrev Decls := Option (List Syntax.CoreModuleDecl)
+
+private def root (w : DirectWire) : Decls → Core3Component
+  | none => w.component
+  | some ds => w.importing ds
+
+private def actuals (w : DirectWire) (P : Profile) : Decls → Exports (core3P P)
+  | none => []
+  | some _ => w.moduleArg P
+
+private theorem tailRun {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+    {addr : Nat} (data : w.Prepared P shared addr)
+    (types : List (CoreTypeSlot (core3P P).ExternType)) (args : Exports (core3P P)) :
+    ∃ sc, TRuns (w.component.tail.foldlM (instantiateDef callRecurse ⟨0⟩ [] args)
+      { frame := { Frame.empty with coreModules := [w.provider], coreTypes := types } })
       { initial P with store := { (initial P).store with insts := [{}], nestingDepth := 1 } } sc
       { w.ready shared addr with store := { (w.ready shared addr).store with nestingDepth := 1 } } ∧
       sc.exports = [(w.exportName, .func ⟨0⟩)] := by
@@ -82,14 +95,14 @@ private theorem definitionRun {w : DirectWire} {P : Profile} {shared : Store (Ca
   let finished : Scope (core3P P) :=
     { frame := { w.providerFrame data.providerInst with
         coreInstances := [(core3P P).exports data.providerInst, (core3P P).exports data.consumerInst]
+        coreTypes := types
         coreFuncs := [addr]
         types := [.func w.liftType]
         funcs := [⟨0⟩, ⟨0⟩] }
       exports := [(w.exportName, .func ⟨0⟩)] }
   refine ⟨finished, ?_, rfl⟩
-  · refine TRuns.foldlM_cons (TRuns.of_eq start (instDef_coreModule {} _)) ?_
-    have noImports : coreImportsFor? start.core w.provider []
-        { (Frame.empty : Frame (core3P P)) with coreModules := [w.provider] } = some [] := by
+  · have noImports : coreImportsFor? start.core w.provider []
+        { (Frame.empty : Frame (core3P P)) with coreModules := [w.provider], coreTypes := types } = some [] := by
       unfold coreImportsFor?
       rw [data.providerImports]
       rfl
@@ -108,44 +121,80 @@ private theorem definitionRun {w : DirectWire} {P : Profile} {shared : Store (Ca
       exact (TRuns.allocObj ArenaField.funcs (fun _ _ => rfl) _ _).bind (TRuns.pure _ _)
     · exact TRuns.foldlM_cons (TRuns.of_eq _ (instDef_funcExport _ rfl)) (TRuns.foldlM_nil _ _)
 
+private theorem checkModule {P : Profile} (s : CStore (core3P P)) (w : DirectWire) :
+    importTypeCheck s { Frame.empty with coreTypes := [.module_ ⟨[], []⟩] }
+      w.importModule (.coreModule 0) (.coreModule w.provider) = .ok () := by
+  simp [importTypeCheck, descEntity?, itemEntity?, pruneEntity, Frame.coreType?, pruneFuel,
+    Types.openInstanceType?, Types.presentEach, Types.lookupKey, Types.checkEach]
+  rfl
+
+private theorem definitionRun {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+    {addr : Nat} (data : w.Prepared P shared addr) (ds : Decls) :
+    ∃ sc, TRuns ((root w ds).foldlM (instantiateDef callRecurse ⟨0⟩ [] (actuals w P ds)) {})
+      { initial P with store := { (initial P).store with insts := [{}], nestingDepth := 1 } } sc
+      { w.ready shared addr with store := { (w.ready shared addr).store with nestingDepth := 1 } } ∧
+      sc.exports = [(w.exportName, .func ⟨0⟩)] := by
+  cases ds with
+  | none =>
+    obtain ⟨sc, run, es⟩ := tailRun data [] []
+    exact ⟨sc, TRuns.foldlM_cons (TRuns.of_eq _ (instDef_coreModule {} _)) run, es⟩
+  | some decls =>
+    obtain ⟨sc, run, es⟩ := tailRun data [.module_ ⟨[], []⟩] (w.moduleArg P)
+    refine ⟨sc, TRuns.foldlM_cons (TRuns.pure _ _) (TRuns.foldlM_cons ?_ run), es⟩
+    simp only [instantiateDef, actuals, DirectWire.moduleArg, List.lookup_cons, beq_self_eq_true]
+    refine (TRuns.pure _ _).bind ((TRuns.getStore _).bind ?_)
+    refine TRuns.bind (checkImport_run (checkModule _ w) _) ?_
+    exact (TRuns.pure _ _).bind (TRuns.pure _ _)
+
 private theorem programRun {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
-    {addr : Nat} (data : w.Prepared P shared addr) :
-    SRuns (instantiateProg w.component [] : Canon.P (core3P P) Unit _) (initial P)
+    {addr : Nat} (data : w.Prepared P shared addr) (ds : Decls) :
+    SRuns (instantiateProg (root w ds) (actuals w P ds) : Canon.P (core3P P) Unit _) (initial P)
       [instantiatedObs ⟨0⟩ w.exportMap] .unit (w.ready shared addr) := by
-  obtain ⟨sc, defs, exports⟩ := definitionRun data
+  obtain ⟨sc, defs, exports⟩ := definitionRun data ds
+  have complete : argsComplete (root w ds) (actuals w P ds) = true := by
+    cases ds <;> simp [root, actuals, DirectWire.component, DirectWire.importing,
+      DirectWire.moduleArg, argsComplete, importNames]
   have noImport : NoImport w.component := by
     intro definition member name desc
     simp only [DirectWire.component, List.mem_cons, List.not_mem_nil, or_false] at member
     rcases member with h | h | h | h | h | h | h | h <;> rw [h] <;> intro h <;> cases h
-  have complete : argsComplete w.component ([] : Exports (core3P P)) = true := by
-    rw [argsComplete, importNames_nil noImport]
-    rfl
-  have root : TRuns (instantiateRootCall w.component [] : Canon.P (core3P P) Unit _)
+  have checked (s : CStore (core3P P)) :
+      precheckImports s (actuals w P ds) Frame.empty (root w ds) = .ok () := by
+    cases ds with
+    | none => exact precheckImports_ok _ [] _ _ noImport
+    | some decls =>
+      simp only [root, actuals, DirectWire.importing, DirectWire.moduleArg, precheckImports,
+        precheckDef, List.lookup_cons, beq_self_eq_true]
+      erw [checkModule s w]
+      change precheckImports s (w.moduleArg P)
+        { Frame.empty with coreTypes := [.module_ ⟨[], []⟩] } w.component.tail = .ok ()
+      exact precheckImports_ok _ _ _ _ (fun d hd => noImport d (List.mem_of_mem_tail hd))
+  have entry : TRuns (instantiateRootCall (root w ds) (actuals w P ds) : Canon.P (core3P P) Unit _)
       { initial P with store := DispatchSt.incNestingSt (initial P).store }
       (⟨0⟩, sc.exports)
       { w.ready shared addr with store := { (w.ready shared addr).store with nestingDepth := 1 } } := by
     unfold instantiateRootCall instantiateRoot
     refine (trapIf_run ((congrArg (!·) complete).trans rfl) _ _).bind ((TRuns.getStore _).bind ?_)
-    refine (checkImport_run (precheckImports_ok _ [] _ _ noImport) _).bind
+    refine (checkImport_run (checked _) _).bind
       ((TRuns.allocObj ArenaField.insts (fun _ _ => rfl) {} _).bind ?_)
     unfold instantiateComponent
     exact (defs.bind (f := fun sc => pure sc.exports) (TRuns.pure _ _)).bind
       (f := fun es => pure ((⟨0⟩ : InstId), es)) (TRuns.pure _ _)
   unfold instantiateProg
   refine SRuns.bind (os₁ := []) (TRuns.modifyStore (f := DispatchSt.incNestingSt) (fun _ => rfl) _) ?_
-  refine SRuns.bind (os₁ := []) root ?_
+  refine SRuns.bind (os₁ := []) entry ?_
   dsimp only
   rw [exports]
   exact SRuns.bind (os₁ := []) (TRuns.modifyStore (f := DispatchSt.decNestingSt) (fun _ => rfl) _)
     (.emit (.pure _ _))
 
 private theorem readyRun {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
-    {addr : Nat} (prof : ProfileKind) (data : w.Prepared P shared addr) :
+    {addr : Nat} (prof : ProfileKind) (data : w.Prepared P shared addr) (ds : Decls) :
     ∃ tr, SRuns.Quiet tr ∧ traceObs tr = [instantiatedObs ⟨0⟩ w.exportMap] ∧
       DetRunL prof (refHost P).hr (D P)
-        { initial P with ctl := [.ofProg none (StepDefs.runProg (instantiateProg w.component []))] }
+        { initial P with ctl := [.ofProg none (StepDefs.runProg (instantiateProg (root w ds) (actuals w P ds)))] }
         tr (w.ready shared addr) := by
-  obtain ⟨tr, quiet, obs, run⟩ := (programRun data).detRunL (prof := prof) (hr := (refHost P).hr)
+  obtain ⟨tr, quiet, obs, run⟩ := (programRun data ds).detRunL (prof := prof) (hr := (refHost P).hr)
     (dispatch := D P) rfl none (fun _ => pure .unit) [] []
   have done : UniqueStep prof (refHost P).hr (D P)
       { w.ready shared addr with ctl := [⟨none, .prog (pure .unit), []⟩] } .tau
@@ -164,12 +213,12 @@ private theorem noHostEvent {E : CoreEngine} {σ : Type} {tr : List (Label E σ)
   intro member
   rcases quiet _ member with h | ⟨_, h⟩ <;> cases h
 
-theorem instantiates_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+private theorem root_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
     {addr : Nat} {prof : ProfileKind} {cfg : Machine.Config (core3P P) Unit} {owner : InstId}
-    {exports : List (String × FuncId)} (data : w.Prepared P shared addr) :
-    Instantiates prof (refHost P).hr (D P) (initConfig ()) w.component [] cfg owner exports ↔
+    {exports : List (String × FuncId)} (data : w.Prepared P shared addr) (ds : Decls) :
+    Instantiates prof (refHost P).hr (D P) (initConfig ()) (root w ds) (actuals w P ds) cfg owner exports ↔
       cfg = w.ready shared addr ∧ owner = ⟨0⟩ ∧ exports = w.exportMap := by
-  obtain ⟨tr, quiet, obs, ready⟩ := readyRun prof data
+  obtain ⟨tr, quiet, obs, ready⟩ := readyRun prof data ds
   have decode : (traceObs tr).findSome? decodeInstantiated? = some (⟨0⟩, w.exportMap) := by
     rw [obs, List.findSome?_cons, decodeInstantiated?_instantiatedObs]
   constructor
@@ -180,6 +229,21 @@ theorem instantiates_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHo
     exact ⟨configEq, (Prod.mk.inj ids).1, (Prod.mk.inj ids).2⟩
   · rintro ⟨rfl, rfl, rfl⟩
     exact ⟨tr, .cons (.hostRun ⟨rfl, rfl, rfl⟩) ready.toDetRun.steps, noHostEvent quiet, rfl, rfl, decode⟩
+
+theorem instantiates_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+    {addr : Nat} {prof : ProfileKind} {cfg : Machine.Config (core3P P) Unit} {owner : InstId}
+    {exports : List (String × FuncId)} (data : w.Prepared P shared addr) :
+    Instantiates prof (refHost P).hr (D P) (initConfig ()) w.component [] cfg owner exports ↔
+      cfg = w.ready shared addr ∧ owner = ⟨0⟩ ∧ exports = w.exportMap :=
+  root_iff data none
+
+theorem instantiates_import_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+    {addr : Nat} {prof : ProfileKind} {cfg : Machine.Config (core3P P) Unit} {owner : InstId}
+    {exports : List (String × FuncId)} (decls : List Syntax.CoreModuleDecl)
+    (data : w.Prepared P shared addr) :
+    Instantiates prof (refHost P).hr (D P) (initConfig ()) (w.importing decls) (w.moduleArg P) cfg owner exports ↔
+      cfg = w.ready shared addr ∧ owner = ⟨0⟩ ∧ exports = w.exportMap :=
+  root_iff data (some decls)
 
 theorem terminalReadbackOfInstantiation {w : DirectWire} {P : Profile} {I : ScalarInstance}
     {shared : Store (CanonHost (core3P P))} {x : SimpleExport} {args : List Silmaril.Wasm.Component.Val}

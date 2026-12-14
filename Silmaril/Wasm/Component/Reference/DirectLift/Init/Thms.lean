@@ -24,6 +24,17 @@ theorem DirectWire.instantiates_iff {w : DirectWire} {P : Profile} {shared : Sto
       cfg = w.ready shared addr ∧ owner = ⟨0⟩ ∧ exports = w.exportMap :=
   Silmaril.Proofs.Wasm.Component.Reference.DirectLift.instantiates_iff data
 
+/-- Importing a provider module reaches exactly the same ready state as embedding it.
+This is a runtime theorem. Static validation of the component and matching the module
+type at the root linker are separate checks. -/
+theorem DirectWire.instantiates_import_iff {w : DirectWire} {P : Profile} {shared : Store (CanonHost (core3P P))}
+    {addr : Nat} {prof : ProfileKind} {cfg : Machine.Config (core3P P) Unit} {owner : InstId}
+    {exports : List (String × FuncId)} (decls : List Syntax.CoreModuleDecl)
+    (data : w.Prepared P shared addr) :
+    Instantiates prof (refHost P).hr (D P) (initConfig ()) (w.importing decls) (w.moduleArg P) cfg owner exports ↔
+      cfg = w.ready shared addr ∧ owner = ⟨0⟩ ∧ exports = w.exportMap :=
+  Silmaril.Proofs.Wasm.Component.Reference.DirectLift.instantiates_import_iff decls data
+
 /-- Read back any stock terminal named call after a stock direct-wire instantiation. The
 wire derives the ready configuration and lift address; the `Boundary` still requires scalar
 store well-formedness, a host-free typed entry, and the flat ABI restrictions. `Reports`
