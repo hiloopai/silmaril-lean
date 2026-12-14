@@ -2,14 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
-# Match the public source revision, including the complete images and raw lifts.
-ref=85ac37aaa59ccd5930995fd8292e90c2c942f30b
-git diff --exit-code "$ref" -- \
-  tools/ghidra-varint/{length.hex,codec/codec.hex} \
-  Silmaril/Machine/Ghidra/Varint/{Fixture,Codec/Fixture,VexGhidra/Fixture}.lean \
-  Silmaril/X86/{Basic,Flags,Semantics,Encoding,Stack,Machine,Ext8/Basic,MemEvent/Defs}.lean \
-  Silmaril/X86/Ext/{Syntax,Raw,Encoding,Flags,Semantics,Machine}.lean \
-  Silmaril/Machine/{RegisterFile,LittleEndian,Decoder}.lean Silmaril/Process/Memory.lean
+# Pin the complete input bytes without needing the reference commit locally.
+manifest=tools/ghidra-varint/native-x86/INPUTS.sha256
+awk '/^#/ { next } NF != 2 || seen[$2]++ { bad = 1 }
+     { count++ } END { exit (bad || count != 23) }' "$manifest" || {
+  echo "Expected 23 distinct input paths in $manifest" >&2
+  exit 1
+}
+sha256sum --check --strict "$manifest"
 
 target=Silmaril.Machine.X86.SqliteVarint.Short.Thms
 lake build --wfail "+$target"

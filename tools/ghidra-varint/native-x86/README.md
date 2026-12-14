@@ -10,15 +10,22 @@ The separate Sail x86 regression supplies no premise to these proofs.
 
 ## Replay
 
-From a checkout containing the [reference commit](https://github.com/hiloopai/silmaril-lean/commit/85ac37aaa59ccd5930995fd8292e90c2c942f30b),
-use the root [Lean toolchain](../../../lean-toolchain) and [Lake pins](../../../lake-manifest.json).
+Use the root [Lean toolchain](../../../lean-toolchain) and [Lake pins](../../../lake-manifest.json)
+with Bash and GNU `sha256sum`. The replay works from a shallow checkout or
+source export; it does not need the historical Git object.
 
 ```sh
 tools/ghidra-varint/native-x86/check.sh
 ```
 
-The script compares the images, lifts and native sources to that commit, builds
-only the theorem target and its dependencies with warnings fatal, checks the
+Before building, the script checks the 23 distinct paths in
+[`INPUTS.sha256`](INPUTS.sha256). The digests are of the raw repository blobs at
+[the original reference commit](https://github.com/hiloopai/silmaril-lean/commit/85ac37aaa59ccd5930995fd8292e90c2c942f30b),
+covering the full images, lifts and native sources listed by the original check.
+These are exact file bytes, including whitespace in `.hex` files. An incomplete
+or malformed manifest or any missing or changed input stops replay before Lake.
+The script then builds only the theorem target and its dependencies with warnings
+fatal, checks the
 imports and transitive axioms, replays with `leanchecker --fresh`, then
 runs [Check.lean](Check.lean). Fresh replay includes the existing VEX bridge
 proofs and can use about 20 GiB of RAM. No external lifter is needed to replay.
