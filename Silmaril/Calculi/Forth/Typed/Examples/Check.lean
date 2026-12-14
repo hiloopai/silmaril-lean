@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Calculi.Forth.Typed.Examples.Programs
+public import Silmaril.Calculi.Forth.Typed.Integer.Bounds
 meta import Silmaril.Calculi.Forth.Typed.Examples.Programs
+meta import Silmaril.Calculi.Forth.Typed.Integer.Bounds
 
 /-! # Executable expansion and recursive checking of integer Forth text -/
 
@@ -20,6 +22,9 @@ example : factorial.run 128 = some (.ok [120]) := rfl
 -- Run the actual batch parser, including its string library operations.
 #guard (check fact decls).map Checked.program = some factorial
 #guard answer square = some [36, 7]
+#guard (expand square).map Expanded.budget = some 7
+#guard Concrete.interpret square 6 = .timeout
+#guard Concrete.interpret square 7 = .ok [36, 7]
 #guard answer choose = some [1, -1]
 #guard answer ": x 7 ; : y x ; : x 9 ; y x" = some [9, 7]
 #guard answer "0 0= 4 swap" = some [-1, 4]

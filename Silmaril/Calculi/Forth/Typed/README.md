@@ -1,5 +1,9 @@
 # Stack types for dictionary Forth
 
+[Forth project](../../../../docs/projects/forth/README.md) ·
+[Typed institution](../TypedInstitution/README.md) ·
+[Premonoidal interpretation](../Premonoidal/README.md)
+
 A recursive word can be safe at every step and still run forever.
 This library gives two typing judgments for the same
 [Forth code and machine](../Defs.lean). Both account for literals,
@@ -68,6 +72,67 @@ terminal outcome with the denotation and establish existence.
 success at every sufficiently large budget. The interpretation is
 structural and executable.
 
+## Effects, bounds and interaction trees
+
+The [open machine](../Effects/README.md) lets a primitive inspect and
+replace the data stack and world. It cannot change the dictionary or
+return stack. Its independent step relation permits any number of
+replies. The [typing contracts](Open/Defs.lean) separate three claims.
+
+* `Open.Preserves` checks every permitted reply. Success must meet the
+  output shape and live world invariant. A fault must meet a separate
+  predicate on the fault and entire final store.
+* `Open.Policy.safe` excludes faults and permits every live world.
+* `Open.Enabled` requires at least one reply on each permitted input.
+  A primitive with no replies satisfies preservation vacuously.
+
+[Recursive safety](Open/Thms.lean) holds at every finite prefix under
+dictionary typing and preservation. Enabling also excludes stuck
+prefixes. The [tree and powerset results](Interpretation/Elgot.lean)
+transfer these guarantees to the [shared denotation](../Denotation/README.md).
+Neither condition excludes infinite recursion.
+
+[Finite.cost](Bounds/Defs.lean) counts one step per literal or
+primitive and two steps per call for entry and return. A branch costs
+two steps plus the maximum cost of its two calls. Costs add under
+sequencing. One more step halts the whole program. The bound counts
+machine transitions. It does not measure time inside a primitive.
+
+[Finite.bounded](Bounds/Thms.lean) bounds every path from a fitting
+store under preservation. Enabling gives a terminal reply, and the
+safe policy makes every such reply successful. `Finite.run_cost`
+applies the bound to the original machine. No finite branching
+assumption or global dictionary typing is needed.
+
+## Comparing interpreters
+
+[Finite.execute](Interpretation/Defs.lean) folds an expansion on raw
+stores in an ordinary monad. Sequence forwards the successful store
+and short-circuits on faults. It has a meaning even on malformed
+inputs. The [ordinary monad theorems](Interpretation/Thms.lean) use
+the monad laws.
+
+| Theorem | Guarantee |
+| --- | --- |
+| `Finite.runM_eq_execute` | At every budget at least `cost + 1`, the bounded interpreter equals the fold with its reply tagged as terminal. Effects are included in this equality. |
+| `Finite.execute_unique` | For fixed code, dictionary, test and raw handler, the computation is independent of the certificate and its sorts. |
+| `Finite.execute_iff` | Given a possible-value observation `Effects.Support` exact for pure and bind, the fold returns precisely the finite outcomes of the independent machine. |
+| `Finite.exec_iff_denote` | Given `Open.Encodes`, these outcomes on typed inputs are exactly the erased stacks and worlds of the typed fold in `StateT W m`. |
+
+`Open.Encodes` requires the two handlers to agree at each primitive
+profile, on every fitting stack and world. The typed fold threads the
+world and leaves effects in the base monad. Its supported results
+exclude language faults. A base monad can still yield no result.
+`Finite.denote_returns` gives existence under enabling.
+
+The optional [Elgot comparison](Interpretation/Elgot.lean) proves
+`Finite.code_eq_execute` for any lawful complete Elgot interpretation.
+`Finite.code_eq_lower` gives equality with the erased typed computation
+under the handler law. `Finite.tree_eq_execute` gives equality of
+open trees before choosing replies. Even on arbitrary inputs, no
+reply relation can make a finite expansion diverge in the Forth
+machine. A request may still block, and a handler can itself diverge.
+
 ## Checking concrete programs
 
 The [generic checker](Check/Defs.lean) computes forward from a given
@@ -115,6 +180,10 @@ can only time out or return a fitting stack. A finite expansion
 eventually returns its exact denotation. `Expanded.interpret_iff`
 characterizes successful runs in both directions. `check_sound` and
 `expand_sound` accept just the projected output of the checker.
+[Expanded.interpret_of_ge](Integer/Bounds.lean) gives the computable
+budget `c.budget` for every fitting input. For example,
+`: square dup * ; 7 6 square` returns `[36, 7]` at budget 7
+and still times out at 6. The budget can overestimate a shorter branch.
 
 ## Examples and checks
 
@@ -130,12 +199,17 @@ typing derivation and execution yielding 120. They check branch
 mismatches, short stacks, wrong sorts, missing assumptions,
 shadowing, recursion and the expansion bound.
 
+The [effect examples](Examples/Effects.lean) compare a metered
+primitive with its stateful typed handler, distinguish an unanswered
+request from divergence and show how a fault keeps its updated store
+and skips the suffix.
+
 From the repository root, run
 
 ```sh
 N=Silmaril.Calculi.Forth.Typed.Examples
-lake build --wfail "+$N.Thms" "+$N.Check"
-make check CHECK_TARGETS="+$N.Thms +$N.Check"
-lake env leanchecker --fresh "$N.Thms"
+lake build --wfail "+$N.Effects" "+$N.Check"
+make check CHECK_TARGETS="+$N.Effects +$N.Check"
+lake env leanchecker --fresh "$N.Effects"
 lake env leanchecker --fresh "$N.Check"
 ```
