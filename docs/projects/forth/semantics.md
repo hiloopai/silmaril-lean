@@ -161,9 +161,12 @@ The round trip can lose fault tags and changes the syntax.
 
 For stateful words, [`ToSSA.Effectful`](../../../Silmaril/Calculi/Forth/ToSSA/Effectful/Thms.lean)
 also requires the typed handler to encode raw replies with a chosen
-fault report. With exact support, `exec_iff` gives the image of the
-independent finite executions. Report both tag and final store for
-`full_exec_iff` to reflect each reply. `runM_agreement` needs at least
+fault report. The report and its effects must be independent of the
+saved suffix. With exact support, `exec_iff` gives the image of the
+independent finite executions. If the report can retain both tag and
+final store, `full_exec_iff` reflects each reply. The
+[metered example](../../../Silmaril/Calculi/Forth/ToSSA/Effectful/Examples/Thms.lean)
+clears the whole stack on failure. `runM_agreement` needs at least
 `f.cost + 1` transitions for the expansion `f`. Lawful complete Elgot
 iteration gives agreement with the original dictionary and the handled
 tree, still for the finitely expanded program.
