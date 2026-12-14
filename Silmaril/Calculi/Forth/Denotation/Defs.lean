@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.Forth.Effects.Defs
+public import Silmaril.Calculi.Forth.Denotation.Instructions.Defs
 public import Silmaril.Semantics.ITree.Thms
 
 /-! # Unbounded interpretation of effectful Forth -/
@@ -24,10 +24,14 @@ def code [Monad m] [Iterate m] (rules : Rules A N P) (h : HandlerM m A P W)
     (ws : Code A N P) (st : Store A W) : m (Reply A W) :=
   denote rules h (.start ws st.stack st.world)
 
-/-- Sequence on success. A fault skips the suffix and retains its own store. -/
-def after [Monad m] (k : Store A W → m (Reply A W)) : Reply A W → m (Reply A W)
-  | .ok st => k st
-  | .error e st => pure (.error e st)
+/-- Append outer return frames, innermost first. -/
+def save (c : Config A N P W) (ks : List (Code A N P)) : Config A N P W :=
+  { c with state := { c.state with kont := c.state.kont ++ ks } }
+
+/-- Interpret a dictionary call, allowing arbitrary mutual recursion. -/
+def calls [Monad m] [Iterate m] (rules : Rules A N P) (h : HandlerM m A P W) :
+    HandlerM m A N W :=
+  fun n => code rules h [.call n]
 
 /-- The request exposes the store, but no dictionary or return frames. -/
 inductive Event (A P W : Type) : Type → Type where
