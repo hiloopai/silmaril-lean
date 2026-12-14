@@ -68,13 +68,41 @@ The [public theorems](Thms.lean) give the following comparisons.
   characterizes exhaustion of the original runner at every budget.
   The original fault observation discards the store.
 
+## Structural induction on successful runs
+
+Import [`Effects.Success.Thms`](Success/Thms.lean) for
+`succeeds_iff_derives`. A `Succeeds rules rel n code s t` proof starts
+with no saved frames and reaches a normal halt in exactly `n` transitions.
+The equivalent [`Derives`](Success/Defs.lean) proof supports induction on
+the executed words, including the bodies of recursive calls. The equivalence
+holds for arbitrary dictionaries and primitive relations. It describes one
+successful path and makes no claim about other paths from the same input.
+
+| Decomposition | Standalone subruns | Total cost |
+| --- | --- | --- |
+| `succeeds_nil_iff` | None, store unchanged | `1` |
+| `succeeds_lit_iff`, `succeeds_prim_iff` | Tail of cost `i` | `i + 1` |
+| `succeeds_call_iff` | Body and tail | `1 + i + j` |
+| `succeeds_branch_iff` | Selected one-call block and tail | `1 + i + j` |
+| `succeeds_branch_body_iff` | Selected dictionary body and tail | `3 + i + j` |
+| `succeeds_append_iff` | First and second block | `n + 1 = i + j` |
+
+Two successive subruns share an intermediate store, including the world.
+A body's standalone halt counts as a return when it is called. Concatenation
+omits the first halt entirely. Both subruns of a call or branch are strictly
+shorter. For concatenation, each subrun is strictly shorter when the **other**
+block is nonempty. Use `Succeeds.pos` and `Succeeds.one_lt` for the lower
+bounds on cost. The [examples](Success/Examples.lean) show how to obtain
+strict bounds and test the nested-call costs against the bounded interpreter.
+
 ## Check
 
 From the repository root with the pinned Lean toolchain, run
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Calculi.Forth.Effects.Thms +Silmaril.Calculi.Forth.Effects.Examples"
-lake env leanchecker --fresh Silmaril.Calculi.Forth.Effects.Thms
+base=Silmaril.Calculi.Forth.Effects
+make check CHECK_TARGETS="+$base.Thms +$base.Examples +$base.Success.Thms +$base.Success.Examples"
+lake env leanchecker --fresh "$base.Success.Thms"
 ```
 
 [Examples](Examples.lean) exercise counter effects across calls, mutation on
