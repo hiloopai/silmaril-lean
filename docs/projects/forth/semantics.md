@@ -157,7 +157,7 @@ agreement needs pure literals and flag tests and compatible prefix
 effects on every suffix. With matching exception handlers it preserves
 and reflects exact faults too. [Lowering back](../../../Silmaril/Calculi/Forth/ToSSA/RoundTrip/Thms.lean)
 characterizes finite successes with the packed result at exit zero.
-The round trip can lose fault tags and changes the syntax.
+That reverse handler uses `Option` and can lose fault tags.
 
 For stateful words, [`ToSSA.Effectful`](../../../Silmaril/Calculi/Forth/ToSSA/Effectful/Thms.lean)
 also requires the typed handler to encode raw replies with a chosen
@@ -170,6 +170,12 @@ clears the whole stack on failure. `runM_agreement` needs at least
 `f.cost + 1` transitions for the expansion `f`. Lawful complete Elgot
 iteration gives agreement with the original dictionary and the handled
 tree, still for the finitely expanded program.
+
+To keep the error payload through **both** compilers, use
+[`roundTrip_code`](../../../Silmaril/Calculi/Forth/ToSSA/Effectful/RoundTrip.lean)
+with the minimal reverse handler and lawful Elgot iteration in both
+`m` and `ExceptT E m`. Errors then propagate in the monad, outside
+the reverse machine's replies. Neither round trip recovers the syntax.
 
 ## Compile recursive λSSA and λRTL to Forth
 
