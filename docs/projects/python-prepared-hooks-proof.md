@@ -154,6 +154,53 @@ equations for range generators are unchanged; no shared scope implementation or
 existing exposure attribute was modified. Broad private-closure exposure is not
 part of this increment.
 
+## Source-only hook-lowering replay (partial pipeline)
+
+`python3 -IB scripts/check-python-hook-lowering.py --source INPUT.py --sha256 HASH
+--out FRESH_SOURCE_ROOT --overlay FRESH_OLEAN_ROOT --logs LOG_DIRECTORY` generates
+and checks the hook-body lowering family from the supplied bytes, with no
+external proof-input tree. Dependencies must first be built with the pinned Lake
+toolchain. Use `--lake /path/to/lake` when it is not on `PATH`.
+
+The script checks the hash before creating scratch roots, emits the AST with the
+public emitter, constructs and checks lexical/tree analysis, and generates actual
+`lowerBodyWith = .ok result` equations and `Translation` certificates. A separate
+consumer checks those equations and audits their transitive axioms. It writes
+proof-augmented owner copies only in the selected external scratch root; it does
+not edit library owners or expose private implementations in the library.
+
+This bounded generator selects direct synchronous methods of top-level classes.
+It supports directly reducible bodies and at most one ordinary attribute store
+per method, composing an automatically located store with its certified suffix.
+Names, statement positions, operands and store values come from the input AST,
+not witness-specific proof inputs. Unsupported input fails the check; the tool
+does not change compiler admission. The independently authored
+`tests/python/hook-lowering-control.py` varies names, classes and store positions.
+
+This is a **source-only replay of the lowering family**, not a source-only
+whole-compiler or runner acceptance gate. Method-candidate recognition and
+dependent module dispatch still require the local manual phase proofs described
+above. Byte-to-AST soundness and additional runtime profiles remain unproved.
+Generated source/AST, scope trees, lowered terms, diagnostics and scratch
+certificates must stay outside the repository.
+
+For the already documented pin, the lowering-family replay command is:
+
+```sh
+python3 -IB scripts/check-python-hook-lowering.py \
+  --source /path/to/testclasses3.py \
+  --sha256 ad6cf9a0bbd4ac7a071acfc93435a72932bcde28a33bbc0ed4f5aca0920fb04b \
+  --out /tmp/hook-source-fresh --overlay /tmp/hook-olean-fresh \
+  --logs /tmp/hook-logs
+```
+
+This generates three checked body-lowering equations and checks them in a
+separate downstream module. The original control also generates three equations,
+including a renamed Unicode attribute; pass its independently computed SHA-256
+and distinct fresh scratch roots to the same command. Supplying the wrong hash
+must refuse before creating either scratch root. No external proof-input path
+is accepted by this tool.
+
 ## Focused checks
 
 ```sh
