@@ -116,22 +116,31 @@ results remain compiled evaluation, not an exported exact-source kernel theorem.
 The compiler-output decomposition and concrete certificates are still required
 for that theorem.
 
-Kernel diagnosis isolated a first obstruction in
-`Source/Scope/Defs.lean`: `analyze` is exposed, but `collectLexical` and
-`inferLexical` are opaque to downstream proofs, together with their private
-collection/resolution implementations. Kernel reduction of the exact source
-stops at `collectLexical`, before source compilation can be certified. No shared
-scope definition or exposure attribute was changed. The smallest viable next
-interface is a checked lexical-collection and resolution certificate with
-soundness equations proved inside the scope owner, first for the constructor
-families used by this source. A bare wrapper-unfolding equation is insufficient
-because it would reveal only another opaque helper. Broadly exposing the
-private dependency closure is not part of this increment.
+The source-independent `Source.ScopeCertificate` interface now retains separate
+collection and resolution equations. A local-only, externally supplied exact
+source experiment reifies both phase outputs and checks the analyzer equation
+in a downstream module. It also checks explicit lowering results, with
+`Translation` proofs, for all three hook bodies. Generated source, scope and
+output terms are not bundled here. These results do not yet certify the full
+method-bearing class candidate or actual module compiler output.
+
+The source-independent
+[compiler-boundary consumer](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/PreparedHooks/CompilerBoundary/Thms.lean)
+uses two owner-local equations without exposing their private implementations:
+`ModuleClass.define_functionDef` rejects only the method-free alternative for a
+method-bearing body; `Body.lowerBodyWith_assignAttribute_of_mutation` composes a
+recognized mutation with a certified lowered tail. The consumer derives an
+actual `Translation` and lowering equation from public scalar/operand checks,
+preserving the supplied scope/frame identity. These are compiler-phase
+statements, not whole-compiler success or runtime adequacy. The installed scope
+equations for range generators are unchanged; no shared scope implementation or
+existing exposure attribute was modified. Broad private-closure exposure is not
+part of this increment.
 
 ## Focused checks
 
 ```sh
-lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.SourcePrefix.Thms --wfail
+lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.SourcePrefix.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.CompilerBoundary.Thms --wfail
 python3 -IB scripts/check-python-prepared-hooks-proof.py --source /path/to/testclasses3.py --output /tmp/prepared-proof.json
 ```
 
