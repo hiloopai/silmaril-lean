@@ -1,5 +1,7 @@
 # Abstract Forth and an integer dialect
 
+[Forth project](../forth/README.md)
+
 The [abstract machine](../../../Silmaril/Calculi/Forth/Defs.lean) executes finite
 sequences of words with a fixed dictionary. The
 [text interpreter](../../../Silmaril/Calculi/Forth/Concrete/Defs.lean) compiles

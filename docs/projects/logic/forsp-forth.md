@@ -1,6 +1,7 @@
 # Forsp and Forth
 
-[Logic and proof systems](README.md#calculi-and-specification-languages)
+[Logic and proof systems](README.md#calculi-and-specification-languages) ·
+[Forsp](../forsp/README.md) · [Forth](../forth/README.md) · [Lisp](../lisp/README.md)
 
 Forsp executes a list of instructions on a stack. A nested list creates a
 lexical closure. `$x` binds the top item, `^x` retrieves it, and `x` calls it

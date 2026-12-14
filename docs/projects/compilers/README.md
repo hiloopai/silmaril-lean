@@ -9,6 +9,9 @@
 
 ## Source languages
 
+See the [Forsp](../forsp/README.md), [Forth](../forth/README.md) and
+[Lisp](../lisp/README.md) projects for interpreters and translations between languages.
+
 For syntax and implementation details, see the
 [Rust syntax inventory](rust-syntax-coverage.md) and the
 [closed Python integer fragment](python-core.md).

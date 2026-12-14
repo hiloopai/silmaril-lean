@@ -1,6 +1,6 @@
 # Compositional Forsp semantics and normalization
 
-[Forsp and Forth quickstart](forsp-forth.md)
+[Forsp project](../forsp/README.md) · [Forsp and Forth quickstart](forsp-forth.md)
 
 Two programs can agree on the value they return while making different
 requests or leaving different stores. Follow one of two routes.
