@@ -23,6 +23,10 @@ abbrev faulting := withHandler (Effects.graph abort) abortPolicy abort_preserves
 theorem pure_equation : linked.lift.Sat (OpenSystem.denotational Kind) equation :=
   (OpenSystem.satisfaction_iff _ _).mp ((linked.lift_iff _).mpr legal)
 
+theorem pure_paths : linked.lift.Sat (OpenSystem.paths Kind) equation :=
+  (OpenSystem.finite_paths_iff linked.lift (Typed.Open.graph_enabled _)
+    (equation.expand small_expandable)).mpr ((linked.lift_iff equation).mpr legal)
+
 private theorem visible :
     Denotation.code (.ofMachine machine) Denotation.request [.lit (.inr 7)] ⟨[.inl true], ()⟩ ≠
       Denotation.code (.ofMachine machine) Denotation.request [.prim (), .branch .yes .yes] ⟨[.inl true], ()⟩ := by
@@ -83,4 +87,37 @@ theorem finite_fault_not_equation :
     ¬ faulting.Sat (OpenSystem.ordinary Kind) (equation.expand small_expandable) :=
   fun eq => fault_not_equation ((OpenSystem.ordinary_iff _ _).mp eq)
 
+section Prefix
+open Premonoidal.Concrete
+
+/-- Meter the existing prefix operation, leaving the suffix to the categorical model. -/
+def credit : Prefix spec (StateT Nat Option) :=
+  fun p e valid x w =>
+    if w = 0 then none else some (Premonoidal.Examples.duplicate p e valid x, w - 1)
+
+private theorem duplicate_safe (p : Unit) {i o} (hp : Typed.PrimType spec p i o) (x : Typed.Stack spec i) :
+    handler Premonoidal.Examples.duplicate p hp x = Typed.safeHandler primitive_safe p hp x :=
+  Subtype.ext (Except.ok.inj ((Premonoidal.Examples.duplicate_models p i o hp x).symm.trans
+    (primitive_safe.models p i o hp x)))
+
+theorem uses_credit : handler credit = typedMeter := by
+  funext p i o hp x w; have eq := duplicate_safe p hp x
+  rcases hp with ⟨e, hv, s, rfl, rfl⟩
+  cases w with | zero => rfl | succ n => exact congrArg (fun y => some (y, n)) eq
+
+theorem credit_agrees : Typed.Open.Encodes meter (handler credit) :=
+  uses_credit.symm ▸ meter_agrees
+
+theorem credit_coherent : Coherent (X := metered.target.sig) machine.test (handler credit) :=
+  OpenSystem.option_coherent (X := metered.target.sig) machine.test credit_agrees
+
+/-- The disagreement also holds for the stateful premonoidal interpretation. -/
+theorem metered_prefix_not_equation :
+    ¬ (equation.expand small_expandable).assertion.Holds
+      (OpenSystem.prefixGraph metered Support.optional credit credit_coherent) := by
+  intro eq
+  have h := (OpenSystem.prefix_iff metered Support.optional credit credit_coherent meter credit_agrees rfl _).mp eq
+  exact metered_not_equation ((OpenSystem.satisfaction_iff _ _).mpr h)
+
+end Prefix
 end Silmaril.Calculi.Forth.TypedInstitution.Examples

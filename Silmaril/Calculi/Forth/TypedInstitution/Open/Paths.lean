@@ -39,6 +39,29 @@ theorem finite_not_diverged (p : Arrow .finite X i o) (s : m.target.system.Store
   obtain ⟨f⟩ := (p.map m.names).expands rfl
   exact f.not_mayDiverge (rules := m.target.system.rules) s (Denotation.mayDiverge_iff.mpr h)
 
+/-- An enabled finite program has at least one terminal reply on every legal input. -/
+theorem finite_exists (he : Typed.Open.Enabled m.target.typing m.target.policy m.target.system.spec)
+    (p : Arrow .finite X i o) (s : m.target.system.Store)
+    (hs : Typed.Open.StoreOK m.target.typing m.target.policy i s) :
+    ∃ r, (s, r) ∈ m.behavior (operational T).finite p := by
+  obtain ⟨f⟩ := (p.map m.names).expands rfl
+  obtain ⟨r, hr⟩ := (f.bounded (rules := m.target.system.rules) m.target.preserves s hs).exec he
+  exact ⟨r, hs, hr⟩
+
+theorem finite_paths_le (he : Typed.Open.Enabled m.target.typing m.target.policy m.target.system.spec)
+    (p q : Arrow .finite X i o) (h : m.Sat (operational T).finite ⟨_, _, .le p q⟩) :
+    m.Sat (paths T).finite ⟨_, _, .le p q⟩
+  | (s, .returned r), hr => @h (s, r) hr
+  | (s, .blocked), hb => (not_blocked m p.include he s hb).elim
+  | (s, .diverged), hd => (finite_not_diverged m p s hd).elim
+
+theorem finite_paths_iff (he : Typed.Open.Enabled m.target.typing m.target.policy m.target.system.spec)
+    (s : Sentence .finite X) : m.Sat (paths T).finite s ↔ m.Sat (operational T).finite s := by
+  refine ⟨fun h => (Model.include_sat _ m s).mp (finite_of_paths m ((Model.include_sat _ m s).mpr h)), ?_⟩
+  rcases s with ⟨_, _, ⟨p, q⟩ | ⟨p, q⟩⟩
+  · exact fun h => Set.Subset.antisymm (finite_paths_le m he p q h.subset) (finite_paths_le m he q p h.superset)
+  · exact finite_paths_le m he p q
+
 universe v
 variable {n : Type → Type v} [Monad n] [LawfulMonad n] [Iterate n] [LawfulElgotMonad n]
 
@@ -57,6 +80,11 @@ theorem traces_le_iff : m.Sat (traces T) ⟨i, o, .le a b⟩ ↔
     ∀ x, ITree.TraceLE (treeAt m a x) (treeAt m b x) :=
   ⟨fun h x tr ht => (@h (x.val, tr) ⟨x.property, ht⟩).2,
     fun h ⟨x, tr⟩ ⟨hx, ht⟩ => ⟨hx, h ⟨x, hx⟩ tr ht⟩⟩
+
+theorem finite_le_of_traces (h : m.Sat (traces T) ⟨i, o, .le a b⟩) :
+    m.Sat (operational T) ⟨i, o, .le a b⟩ :=
+  fun ⟨s, _⟩ ⟨hs, ret⟩ => ⟨hs, Denotation.returns_iff.mp (Institution.returns_mono
+    ((traces_le_iff m a b).mp h ⟨.ok s, hs⟩) (Denotation.returns_iff.mpr ret))⟩
 
 theorem traces_eq_iff : m.Sat (traces T) ⟨i, o, .eq a b⟩ ↔ treeAt m a = treeAt m b :=
   ⟨fun h => funext fun x => ((traces_le_iff m a b).mp h.subset x).antisymm

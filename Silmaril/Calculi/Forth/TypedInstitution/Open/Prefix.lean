@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.Forth.TypedInstitution.Open.Finite
 public import Silmaril.Calculi.Forth.TypedInstitution.Premonoidal.Thms
+import Silmaril.Proofs.Calculi.Forth.TypedInstitution.Open.Coherence
 
 /-! Operational observations of stateful premonoidal interpretations. -/
 
@@ -44,5 +45,12 @@ theorem prefix_iff (hs : O.spec h = m.target.system.spec) (s : Sentence .finite 
     s.assertion.Holds (prefixGraph m O g ok) ↔ m.Sat (denotational T) s.include := by
   rw [funext (prefix_eq_folded m O g ok h agree)]
   exact (folded_iff m O h hs s).trans (satisfaction_iff m s.include)
+
+/-- For partial state functions the raw action determines the typed
+action, so primitive agreement already implies coherence. -/
+theorem option_coherent {W : Type} {h : Effects.HandlerM Option X.alphabet.Atom X.alphabet.Op W}
+    {g : Typed.Handler X.spec (StateT W Option)} (test : X.alphabet.Atom → Bool)
+    (agree : Typed.Open.Encodes h g) : Coherent (X := X) test g :=
+  Proofs.Calculi.Forth.TypedInstitution.OpenSystem.option_coherent test agree
 
 end Silmaril.Calculi.Forth.TypedInstitution.OpenSystem
