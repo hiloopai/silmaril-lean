@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Execution.ForthSource.Spec
+public import Silmaril.Wasm.Execution.ForthVM.Thms
 import Silmaril.Proofs.Wasm.Execution.ForthSource.Expansion
 import Silmaril.Proofs.Wasm.Execution.ForthSource.Packing
 import Silmaril.Proofs.Wasm.Execution.ForthSource.Execution
@@ -39,6 +40,13 @@ theorem Certificate.finite {parsed : Concrete.Program} (h : Certificate parsed p
     Nonempty (Typed.Finite stackSpec src.dict src.main [()] [()]) :=
   Proofs.finite h
 
+/-- Erasing the calls and returns preserves the complete source outcome,
+including runtime faults on unchecked stacks. -/
+theorem Expands.erase (e : Expands src ws ks p) (s : List Cell) :
+    (Variants.Signed.machine src).run p.fuel ⟨ws, s, ks⟩ =
+      (Variants.Signed.machine src).run (p.ops.length + 1) ⟨p.ops.map Op.source, s, []⟩ :=
+  Proofs.erase e s
+
 /-- The simulation works even from a nonempty return stack and any
 intermediate data stack whose depth passes the check. -/
 theorem expansion_agrees (e : Expands src ws ks p) (s : List Cell)
@@ -55,5 +63,47 @@ theorem compile_correct (h : compile text = .ok p) (input : Int) :
       ForthVM.bounded (ForthVM.unpack 8 p.code) [BitVec.ofInt 32 input] = some (.ok [v]) ∧
       ForthVM.spec p.code (BitVec.ofInt 32 input) = v.setWidth 64 :=
   Proofs.compile_correct h input
+
+/-- The signed result is the signed interpretation of the low 32 bits. -/
+theorem interpret_eq (h : compile text = .ok p) (input : Int) {n : Nat} (hn : p.fuel ≤ n) :
+    Variants.Signed.interpret 32 text n [input] =
+      .ok [((ForthVM.spec p.code (BitVec.ofInt 32 input)).setWidth 32).toInt] := by
+  obtain ⟨v, hv, _, he⟩ := compile_correct h input
+  rw [hv n hn, he]
+  simp
+
+/-- No reached state of the unpacked program exceeds the VM's capacity.
+It terminates with one value and no fault, for every 32-bit input. -/
+theorem compile_safe (h : compile text = .ok p) (input : Cell) :
+    let initial : ForthVM.State := ⟨ForthVM.unpack 8 p.code, [input], []⟩
+    ForthVM.Fits initial ∧ ∃ v, Eval ForthVM.machine initial (.ok [v]) := by
+  obtain ⟨v, _, hb, _⟩ := compile_correct h input.toInt
+  rw [BitVec.ofInt_toInt] at hb
+  exact (ForthVM.bounded_some_iff.mp hb).imp_right (fun ev => ⟨v, ev⟩)
+
+/-- Invoke the fixed Core export using the compiled argument. The original
+store and caller frame are restored, and the i64 is the unsigned result cell. -/
+theorem invoke_steps (h : compile text = .ok p) (P : Numerics.Profile)
+    (host : Core.HostSemantics Nat) (input : Int) :
+    ∃ v : Cell,
+      (∀ n, p.fuel ≤ n → Variants.Signed.interpret 32 text n [input] = .ok [v.toInt]) ∧
+      Core.Steps P host (Core.invoke ForthVM.store 0 [.i32 p.code, .i32 (BitVec.ofInt 32 input)])
+        ⟨ForthVM.store, {}, Core.vals [.i64 (v.setWidth 64)]⟩ := by
+  obtain ⟨v, hv, _, he⟩ := compile_correct h input
+  exact ⟨v, hv, he ▸ ForthVM.invoke_steps P host p.code (BitVec.ofInt 32 input)⟩
+
+open Core SingleThreaded SingleThreaded.Det in
+/-- Full terminal observations, in both directions, under the host-free
+deterministic profile of the shared VM. The grow oracle is arbitrary. -/
+theorem invoke_finishes_iff (h : compile text = .ok p) (o : GrowOracle)
+    (input : Int) {n : Nat} (hn : p.fuel ≤ n) (final : Core.Config Nat) (r : Core.Result) :
+    Entry.Finishes (profile o) noHost
+      (Core.invoke ForthVM.store 0 [.i32 p.code, .i32 (BitVec.ofInt 32 input)]) final r ↔
+    ∃ v : Cell, Variants.Signed.interpret 32 text n [input] = .ok [v.toInt] ∧
+      final = ⟨ForthVM.store, {}, Core.vals [.i64 (v.setWidth 64)]⟩ ∧
+      r = .values [.i64 (v.setWidth 64)] := by
+  obtain ⟨v, hv, _, he⟩ := compile_correct h input
+  rw [ForthVM.invoke_finishes_iff, he, hv n hn]
+  simp [BitVec.toInt_inj]
 
 end Silmaril.Wasm.Execution.ForthSource

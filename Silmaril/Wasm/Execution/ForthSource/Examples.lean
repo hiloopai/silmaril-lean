@@ -26,6 +26,13 @@ public theorem square_code : (compile ": sq dup * ; sq").map Program.code = .ok 
   rw [square_compiles]
   rfl
 
+public theorem square_result (input : Int) :
+    let x := BitVec.ofInt 32 input
+    Variants.Signed.interpret 32 ": sq dup * ; sq" 5 [input] = .ok [(x * x).toInt] := by
+  rw [interpret_eq square_compiles input (by decide)]
+  change Concrete.Result.ok [(((BitVec.ofInt 32 input * BitVec.ofInt 32 input).setWidth 64).setWidth 32).toInt] = _
+  simp
+
 example : compile "+" = .error (.underflow .add) := by cbv
 
 private meta def code (s : String) := (compile s).toOption.map Program.code
