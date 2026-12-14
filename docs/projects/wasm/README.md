@@ -32,6 +32,9 @@ For hands-on examples, see [WAT quotations](../wasm-wat.md), the
 
 ## Execution and logic
 
+[Run Forth on WebAssembly](../forth/wasm.md) with a fixed Core module or
+component, supply a dictionary module or call exported Wasm functions from Forth.
+
 The [execution models](../wasm-semantics.md) and [syntax profiles](wasm-profiles.md) explain
 the differences between Wasm versions. For x86 emulation, see
 [Machines and systems](../systems/README.md#instruction-sets-and-processes).

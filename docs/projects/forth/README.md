@@ -9,9 +9,12 @@ handler and a flag test. Dictionary entries can call one another
 recursively. The [integer dialect](../logic/forth.md#text-and-binding)
 compiles text to this machine using unbounded integers.
 
-In [Running, checking and comparing Forth programs](dialects.md), try
-the stack checker, signed cells and buffered memory and I/O. Define a
-custom dialect and prove equations in the untyped and typed institutions.
+- [Dialects and stack checking](dialects.md) — Run signed and buffered
+  device programs, define a dialect and prove typed equations.
+- [Semantics and compilers](semantics.md) — Interpret recursive words,
+  prove rewrites and trace what λSSA, λRTL and Forsp translations preserve.
+- [Forth and WebAssembly](wasm.md) — Run text on a Core module or
+  component, link a dictionary or use Wasm exports as primitives.
 
 ## Define and call a word
 

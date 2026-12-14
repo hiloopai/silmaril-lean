@@ -56,7 +56,8 @@ subset and can reject programs that run successfully.
 ## Languages hosted by Forsp
 
 [Lisp](../lisp/README.md) uses a fixed Forsp interpreter with a custom
-dictionary. [Forth](../forth/README.md) has translations with two different
-primitive contracts. Other translations cover [call-by-push-value](../../../Silmaril/Calculi/ForspCBPV/README.md),
+dictionary. [Forth](../forth/README.md) can use [reference stack words](../logic/forth-forsp.md)
+or [forward effectful requests](../forth/semantics.md#run-effectful-forth-in-forsp).
+Other translations cover [call-by-push-value](../../../Silmaril/Calculi/ForspCBPV/README.md),
 [λSSA and λRTL](../logic/forsp-semantics.md#compile-to-forsp) and
 [straight-line Wasm integer instructions](../forsp-wasm.md).

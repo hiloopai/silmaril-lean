@@ -255,3 +255,6 @@ a diverging word can refine empty code because it contributes no pair.
   an ordinary monadic instruction fold takes call meanings as inputs.
   Lawful complete Elgot iteration supplies meanings for recursive
   dictionaries. Weak interaction trees keep primitive requests open.
+
+Continue with [recursive semantics and compilers](semantics.md) or
+[Wasm interpreters and function exports](wasm.md).
