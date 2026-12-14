@@ -89,3 +89,47 @@ curl -fsSL https://raw.githubusercontent.com/angr/angr/v9.2.179/angr/analyses/cf
 python3 "$D/differential.py" "$LEAN_PATH/cfg.py" > "$LEAN_PATH/Test.lean"
 lean -DwarningAsError=true "$LEAN_PATH/Test.lean"
 ```
+
+## Checked output correspondence
+
+Import `Silmaril.Machine.Ghidra.Varint.VexGhidra.Graph.ProjectionThms`
+when the sibling Normalize modules are present. The bridge uses their public
+header. `Graph.Projection.certify ctx fuel g src` runs both normalizers
+(default emulated graph tag, ARM off) and returns the pair of outputs only
+if the decidable observation and execution checks pass.
+
+* `sound` identifies both actual outputs and proves `agrees`. Input and
+  output each have unique graph starts and match in both directions on
+  ordinary nodes, context, start, exclusive end and ordered IMark addresses.
+  Graph insertion order may differ from block order. Every output span
+  absent from the input has a constant 64-bit boring next PC at its end,
+  a graph successor there and a matching boring edge with the prefix's
+  last instruction address. Other edges and extra attributes are unchecked.
+* `disjoint` transfers VEX separation to the accepted graph output.
+* `result_iff` uses the checked rounds to equate attainability of each
+  non-exhaustion VEX result for arbitrary mode, layout, PC, guest and state.
+  Execution fuel can differ. Graph fuel counts groups and is independent.
+
+This certificate is sufficient. It does not prove every aligned input
+passes or assign execution semantics to graph paths. The kernel regression
+`splitCheck` accepts [10,13) and [12,13), retaining marks 10 and 11 on
+the prefix and linking it to 12. `residual` verifies two replacements
+and a surviving unequal-end overlap with the flag set. The graph uses
+stable insertion sort for kernel reduction, with quadratic worst-case cost.
+
+With Normalize available, continue the Bash session above to build and
+replay the bridge and both regressions. The checks print their axioms.
+
+```bash
+V=${D%/Graph}
+Q=${P%/Graph}
+C=${V%/VexGhidra}/Codec
+for m in "$C/Memory" "$C/PCode" "$V/Vex" "$V/Normalize/Defs" \
+  "$V/Normalize/Syntax" "$Q/Normalize/Core" "$Q/Normalize/Syntax" \
+  "$V/Normalize/Thms" "$D/Projection" "$P/Projection" \
+  "$D/ProjectionThms" "$P/ProjectionChecks"; do
+  mkdir -p "$LEAN_PATH/$(dirname "$m")"
+  lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$m.lean"
+done
+leanchecker --fresh Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.Graph.ProjectionChecks
+```

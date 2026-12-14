@@ -153,11 +153,19 @@ def overlap (ctx : Nat) (w : Work) (pair : Node × Node) : Work :=
     { next with small := eraseKey (eraseKey w.small ka) kb }
   else w
 
+/-- Stable insertion sort, structurally recursive for kernel reduction. -/
+def insertBy (le : Node → Node → Bool) (a : Node) : List Node → List Node
+  | [] => [a]
+  | b :: bs => if le a b then a :: b :: bs else b :: insertBy le a bs
+
+def sortedBy (ns : List Node) (le : Node → Node → Bool) :=
+  ns.foldr (insertBy le) []
+
 def fallback (w : Work) : Work :=
   let contexts := (w.small.map fun x => x.1.2).eraseDups
   contexts.foldl (fun acc ctx =>
     let ns := (w.small.filter fun x => x.1.2 = ctx).map Prod.snd
-    let sorted := ns.mergeSort fun a b => a.addr ≤ b.addr
+    let sorted := sortedBy ns fun a b => a.addr ≤ b.addr
     (sorted.zip (sorted.drop 1)).foldl (overlap ctx) acc) w
 
 /-- The fallback retains the original dictionary key even if the suffix ends elsewhere. -/
@@ -167,7 +175,7 @@ def run (tag : Tag) (arm : Bool) (fuel : Nat) (w : Work) : Except Failure CFG :=
   | 0 => throw .exhausted
   | fuel+1 =>
     let some (k,ns) := w.groups.find? (fun x => x.2.length > 1) | throw .exhausted
-    let s :: others := ns.mergeSort (fun a b => a.addr ≥ b.addr) | throw .exhausted
+    let s :: others := sortedBy ns (fun a b => a.addr ≥ b.addr) | throw .exhausted
     let w ← others.foldlM (split tag arm k.2 s others) w
     let g := { w.cfg with tables := relocate w.cfg.tables s others,
                           jumps := relocate w.cfg.jumps s others }
