@@ -141,6 +141,13 @@ excludes blocking, and finite expansion excludes divergence. With both,
 at least one terminal reply exists and path and finite-reply satisfaction
 coincide.
 
+For a handler into `Type → Type v`, `observed_handled` characterizes
+every possible reply as the erasure of a typed relational result when
+an iteration-preserving observation agrees on primitives.
+`observed_tree` instantiates this law with the open request monad
+and powerset fold. Here the handler can admit faults on typed inputs
+under the specified policy.
+
 ### Ordinary monads and the reference machine
 
 * [Finite folds](Open/Finite.lean) require a lawful ordinary monad and
