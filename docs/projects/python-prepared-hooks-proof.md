@@ -244,11 +244,52 @@ Method recognition no longer needs the local manual proof-input scripts for
 this bounded gate. The generator also proves the actual root scope-child lookup,
 child-path identity, and rejection of the preceding method-free candidate using
 the existing public `define_functionDef` lemma. **Dependent module dispatch
-remains incomplete**: the exact `lowerPlan` class branch must consume these
-facts, transport the checked method result, and compose the recursive suffix
-under updated receiver metadata. The prepared-class branch,
+remains incomplete without a checked suffix**. The next gate consumes these
+facts and composes the actual class branch under updated receiver metadata,
+with that recursive suffix equality as an explicit premise. The prepared-class branch,
 trailing assertion, whole compiler/linker and concrete runner certificates are
 not yet publicly source-only. No byte-to-AST or additional-profile claim follows.
+
+## Source-only method-class `lowerPlan` dispatch
+
+```sh
+python3 -IB scripts/check-python-hook-dispatch.py \
+  --source /path/to/testclasses3.py \
+  --sha256 ad6cf9a0bbd4ac7a071acfc93435a72932bcde28a33bbc0ed4f5aca0920fb04b \
+  --out /tmp/dispatch-source-fresh --overlay /tmp/dispatch-olean-fresh \
+  --logs /tmp/dispatch-logs
+```
+
+This bounded gate invokes source-only method recognition, then generates an
+actual **full dependent result equation** for `lowerPlan` at that method-bearing
+class. Class, scope and suffix positions come from the input AST; the unchanged
+method-recognition control exercises a preceding class and shifted indices.
+
+`replayDispatchAfter receivers` explicitly adds the class name to `classes` and
+filters same-owner entries from `classSuiteConstructs`; all other receiver
+fields remain unchanged. This is also the compiler's update for a `.hooks`
+result, which does not alter the linked setter/getter flags. The equation is
+universal over initial receiver metadata and over a recursively checked suffix,
+with the **explicit premise**
+`lowerPlan tree nextIndex rest (replayDispatchAfter receivers) = .ok tail`.
+The conclusion is the actual `lowerPlan = .ok (replayDispatchResult tail)`;
+its result contains both the method-class action prefix and the real
+`Translation.classDefMethod` proof composed with `tail.property`.
+
+The proof splits actual dependent child/candidate matches, substitutes their
+identities using the checked lookup, alternative-rejection and ordered
+recognition equations, and only then consumes the suffix equality. It never
+reconstructs a replacement scope or unfolds its frame into a new representation.
+A separate imported consumer checks the equation and its transitive axioms.
+Only scratch owner copies receive new proof scaffolding; original declarations
+and attributes remain byte-identical.
+
+**The suffix premise is not discharged by this gate.** This does not yet prove
+the initial prefix of the unchanged control, the subsequent prepared-class
+branch or trailing assertion, aggregate `check`/`Run.compile`, linking or runner
+execution. The script accepts no external proof inputs and publishes no emitted
+fixture data. Shape bounds, public dependency prerequisites, hash refusal and
+byte-to-AST limits remain those of the preceding gates.
 
 ## Focused checks
 
