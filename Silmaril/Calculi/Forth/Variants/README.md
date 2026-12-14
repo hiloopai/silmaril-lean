@@ -132,3 +132,42 @@ make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Device.Examples
 
 See the [Forth project](../../../../docs/projects/forth/README.md) for the
 other semantics and translations.
+
+## Changing interpreters
+
+[Maps.Defs](Maps/Defs.lean) bundles a Forth alphabet, world type, control
+rules and monadic handler as `Dialect m`. A map between two dialects
+changes names, opcodes, cells and worlds. It must preserve lookup,
+including misses, and flag tests. At the mapped request, the new handler
+must equal the old effect with its reply mapped. Mapping a reply includes
+the store on either exit.
+
+- [Maps.Thms](Maps/Thms.lean) gives identity, composition, the alphabet
+  functor and a lift of the original presentation category. `stepM_map`
+  and `runM_map` commute in any lawful monad. With a support model,
+  `within_map_iff` and `exec_map_iff` give exact preimages for independent
+  operational observations at translated initial states.
+- [Maps.Profiles](Maps/Profiles.lean) includes compiled integer programs
+  in the device dialect. `Device.lift_conservative` identifies the original
+  result and proves the device unchanged, even on exhaustion or failure.
+  `Dialect.ofPresentation (Signed.reduction w p) g` transports signed
+  arithmetic with any change `g` of inert worlds.
+- [Instrument](Instrument.lean) wraps any handler with a private counter,
+  log or other accumulator. It records each reply, even a fault. The
+  `eraseRecord` arrow proves that forgetting the accumulator commutes with
+  execution. Local control steps and blocked requests produce no record.
+- [Maps.Integer](Maps/Integer.lean) gives concrete models of the
+  [Forth institution](../Institution/README.md). Every bit vector has an
+  integer representative. The complete input/output behavior of
+  `Signed.model` is therefore the direct image of `Signed.modularModel`.
+  Equations and refinements descend. They reflect if we compare the
+  *images* of the integer observations. Without that qualification,
+  even literal equality fails to reflect. For example, 0 and 256 define
+  equal programs at width 8 and distinct ones over integers.
+
+[Examples](Maps/Examples.lean) check this counterexample, a log across a
+fault and the composition of meter erasure with device inclusion.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Maps.Examples
+```
