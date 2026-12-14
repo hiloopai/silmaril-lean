@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Calculi.Forth.ToSSA.Effectful.Defs
 public import Silmaril.Calculi.Forth.ToSSA.Thms
-public import Silmaril.Calculi.Forth.Typed.Interpretation.Thms
+public import Silmaril.Calculi.Forth.Typed.Interpretation.Elgot
 
 /-! Sequencing an observed Forth reply acts by bind in the exception transformer. -/
 
@@ -74,6 +74,53 @@ theorem observe_full_injective :
 theorem returns_map {X Y : Type} (O : Support m) (g : X → Y) (u : m X) (v : Y) :
     O.returns (g <$> u) v ↔ ∃ x, O.returns u x ∧ g x = v := by
   simp only [← bind_pure_comp, O.bind_iff, O.pure_iff]
+
+theorem no_exec_blocks {rules : Rules A N P} {rel : PrimSpec A P W} (f : Finite S rules.dict ws i o)
+    (st : Store A W) (no : ∀ r, ¬ Exec rules rel (.start ws st.stack st.world) r) :
+    Denotation.MayBlock rel (Denotation.tree rules (.start ws st.stack st.world)) := by
+  rw [Denotation.mayBlock_iff]
+  by_contra live
+  have more : ∀ n, ∃ d, Runs rules rel n (.start ws st.stack st.world) (.inr d) := by
+    intro n
+    induction n with
+    | zero => exact ⟨_, .zero⟩
+    | succ n ih =>
+      obtain ⟨d, hd⟩ := ih
+      have step : ∃ r, Step rules rel d r := by
+        by_contra stuck
+        exact live ⟨n, d, hd, stuck⟩
+      obtain ⟨r | d', hr⟩ := step
+      · exact (no r ⟨_, hd.append hr.single⟩).elim
+      · exact ⟨d', hd.append hr.single⟩
+  obtain ⟨d, hd⟩ := more (f.cost + 1)
+  exact f.no_suspension st (Nat.le_refl _) d hd
+
+theorem optional_blocks {rules : Rules A N P} (f : Finite S rules.dict ws i o)
+    (g : HandlerM Option A P W) (st : Store A W) :
+    f.execute rules.test g st = none ↔
+      Denotation.MayBlock (Support.optional.spec g) (Denotation.tree rules (.start ws st.stack st.world)) := by
+  constructor
+  · intro hn
+    apply no_exec_blocks f st
+    intro r hr
+    have hh := (f.execute_iff Support.optional g st r).mpr hr
+    rw [hn] at hh
+    cases hh
+  · intro blocked
+    obtain ⟨n, d, hd, hs⟩ := Denotation.mayBlock_iff.mp blocked
+    have reach : runM rules g n (.start ws st.stack st.world) = some (.inr d) :=
+      (runM_iff Support.optional g (r := .inr d)).mp hd
+    have stuck : stepM rules g d = none := by
+      cases hh : stepM rules g d with
+      | none => rfl
+      | some r => exact (hs ⟨r, (stepM_iff Support.optional g).mpr hh⟩).elim
+    have endRun := f.runM_eq_execute g st (n := n + (f.cost + 1)) (Nat.le_add_left _ _)
+    rw [runM_add, reach] at endRun
+    change runM rules g (f.cost + 1) d = _ at endRun
+    rw [runM, stuck] at endRun
+    cases hu : f.execute rules.test g st with
+    | none => rfl
+    | some r => rw [hu] at endRun; cases endRun
 
 theorem safe_agreement {g : Typed.Handler S (StateT W m)} {instr} (bad : StateT W m (Value A))
     (f : Finite S d ws i o) (agree : Typed.Open.Encodes h g) (compat : Compatible test g instr)
