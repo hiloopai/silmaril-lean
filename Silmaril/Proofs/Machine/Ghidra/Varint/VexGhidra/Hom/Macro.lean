@@ -5,13 +5,13 @@ public section
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.Hom.Proofs
 open Vex
 
-private def resume (is : List Codec.Instr) (l : Codec.Layout) (n : Nat) :
+@[expose] def resume (is : List Codec.Instr) (l : Codec.Layout) (n : Nat) :
     Except Codec.Fault Codec.Flow → Except Codec.Fault (Codec.Regs × Codec.State)
   | .error e => .error e
   | .ok (.done r s) => .ok (r,s)
   | .ok (.next p r s) => Codec.execute is l n p r s
 
-private theorem cRun :
+theorem cRun :
     Codec.execute is l (n+1) pc r s = resume is l n (cstep is l pc r s) := by
   rw [Codec.execute, cstep]
   cases is.find? (·.pc == pc) with
@@ -28,7 +28,7 @@ private theorem pathRun (h : Path is l k pc r s out) (n : Nat) :
   | one => exact cRun
   | more he _ ih => rw [← Nat.add_assoc, cRun, he]; exact ih
 
-private theorem vRun :
+theorem vRun :
     execute .withMemory bs l (n+1) pc g s =
       (vstep bs l pc g s).bind (fun x => match x with
         | .done t u => .ok (t,u)

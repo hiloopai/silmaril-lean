@@ -66,6 +66,48 @@ Length and Codec translations in both orders. Both stages must succeed.
 These named-entry laws transport successful observations with at least one
 extra fuel unit for split returns. They make no syntax or fault claim.
 
+## Sequential composition and symmetric bounds
+
+[Transition](Transition.lean) represents one interpreter attempt as either
+a continuation with a PC, registers and caller state, or a terminal return
+or fault. `continueAt` and `absorb` specify sequential composition.
+`identity` and `assoc` give its monoid laws. `walkAdd` maps addition
+of budgets to sequential composition. `identityRelated` and `compose`
+show that related transitions compose, including across different code
+tables chosen for successive phases. `acceptedMoves` supplies this
+relation for the actual steps of every accepted pair. `vExecute` and
+`cExecute` recover the original interpreters by mapping an unfinished
+walk to exhaustion.
+
+`Blocks B R a b` allows each related boundary input to choose positive
+budgets up to a VEX attempts and b Codec attempts. Terminal results
+absorb unused budget. Continuing endpoints must agree on PC and caller,
+satisfy R and re-enter B. Internal states need not correspond.
+`reverseChunks` swaps the machines, bounds and relation arguments.
+`terminal` transports any halt or fault within the opposite bound times
+the source fuel. The proof uses strong induction on source fuel and
+persistence of terminal results, including when the source stops inside
+a chunk. Reversal reuses this proof.
+
+* `terminates` compares existence of a finite halt or fault.
+* `successfulV` and `successfulC` compare actual successful executions
+  with budgets b times the VEX fuel and a times the Codec fuel respectively.
+* `outcomes` compares terminal outcome sets for any observations agreeing
+  on related results. `executionSets` compares the original interpreters
+  over all finite budgets, which also include exhaustion at zero fuel.
+  `projectedSets` specializes to the register projection and fault map.
+
+`pathWalk` and `chunksOfMacro` reuse the original exact Codec paths.
+The earlier `aligned` law remains useful for matching unfinished fuel cuts.
+Arbitrary m:n certificates do not promise matching at every such cut.
+
+The header includes three local proofs for arbitrary caller states and
+layouts. `splitCodec` reuses the single return versus padding and return.
+`splitVex` matches a VEX jump and return to a single Codec return.
+`setReturn` sets RAX to 7 and returns in two VEX steps or three Codec
+steps with intervening padding. These certificates extend the semantic
+coverage without changing the automatic syntax recognizer.
+
 ## Replay
 
 From the repository root with the pinned toolchain and Lake dependencies:
