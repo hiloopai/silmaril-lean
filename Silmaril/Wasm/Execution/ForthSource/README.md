@@ -145,9 +145,13 @@ lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthSource.Examples
 - `invoke_steps` gives a Core execution to the same result for any
   numeric profile and host semantics. `invoke_finishes_iff` specifies
   **all** terminal configurations under the host-free deterministic
-  profile, for any grow oracle. The [VM theorems](../ForthVM/Thms.lean)
-  supply decoding, validation, instantiation, export lookup and Core
-  execution. The source budget is not a Wasm step bound.
+  profile, for any grow oracle.
+- Under that profile, `export_may_iff` characterizes every possible
+  observation of calling `"eval"` by name. `runInvoke_complete` shows
+  that Lean's executable Core interpreter returns the same value for
+  some Core fuel. It gives no uniform Wasm step bound. The
+  [VM theorems](../ForthVM/Thms.lean) supply decoding, validation,
+  instantiation, typing, safety and absence of divergence.
 
 [Examples.lean](Examples.lean) includes kernel proofs for the square
 definition and underflow, plus executable checks for shadowing,

@@ -92,7 +92,10 @@ theorem invoke_steps (h : compile text = .ok p) (P : Numerics.Profile)
   obtain ⟨v, hv, _, he⟩ := compile_correct h input
   exact ⟨v, hv, he ▸ ForthVM.invoke_steps P host p.code (BitVec.ofInt 32 input)⟩
 
-open Core SingleThreaded SingleThreaded.Det in
+section Deterministic
+
+open Core SingleThreaded SingleThreaded.Det
+
 /-- Full terminal observations, in both directions, under the host-free
 deterministic profile of the shared VM. The grow oracle is arbitrary. -/
 theorem invoke_finishes_iff (h : compile text = .ok p) (o : GrowOracle)
@@ -105,5 +108,31 @@ theorem invoke_finishes_iff (h : compile text = .ok p) (o : GrowOracle)
   obtain ⟨v, hv, _, he⟩ := compile_correct h input
   rw [ForthVM.invoke_finishes_iff, he, hv n hn]
   simp [BitVec.toInt_inj]
+
+/-- Lookup and execution of the named export have exactly the observation
+of the signed source result, with its bits zero-extended to i64. -/
+theorem export_may_iff (h : compile text = .ok p) (o : GrowOracle)
+    (input : Int) {n : Nat} (hn : p.fuel ≤ n)
+    (obs : Silmaril.Semantics.Operational.Outcome Intrinsic.Completion) :
+    (Entry.rawExport (profile o) noHost [.num (.int .i64)]).May
+      ⟨⟨ForthVM.store, ForthVM.modInst⟩, "eval", [.i32 p.code, .i32 (BitVec.ofInt 32 input)]⟩ obs ↔
+    ∃ v : Cell, Variants.Signed.interpret 32 text n [input] = .ok [v.toInt] ∧
+      obs = Intrinsic.observeResult (.values [.i64 (v.setWidth 64)]) := by
+  obtain ⟨v, hv, _, he⟩ := compile_correct h input
+  rw [ForthVM.export_may_iff, he, hv n hn]
+  simp [BitVec.toInt_inj]
+
+/-- The ordinary Core interpreter can compute the signed source result.
+Its execution budget is existential and separate from the source budget. -/
+theorem runInvoke_complete (h : compile text = .ok p) (o : GrowOracle) (input : Int) :
+    ∃ v : Cell,
+      (∀ n, p.fuel ≤ n → Variants.Signed.interpret 32 text n [input] = .ok [v.toInt]) ∧
+      ∃ fuel, Exec.runInvoke? o fuel ForthVM.store 0 [.i32 p.code, .i32 (BitVec.ofInt 32 input)] =
+        some (⟨ForthVM.store, {}, Core.vals [.i64 (v.setWidth 64)]⟩, true,
+          some (.values [.i64 (v.setWidth 64)])) := by
+  obtain ⟨v, hv, _, he⟩ := compile_correct h input
+  exact ⟨v, hv, he ▸ ForthVM.runInvoke_complete o p.code (BitVec.ofInt 32 input)⟩
+
+end Deterministic
 
 end Silmaril.Wasm.Execution.ForthSource
