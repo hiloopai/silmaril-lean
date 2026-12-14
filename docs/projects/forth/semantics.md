@@ -92,7 +92,7 @@ such model. Exhibit a model to avoid vacuous entailment. Other views
 require a congruence proof for this characterization. A projection
 preserves satisfaction but can lose distinctions.
 
-Three useful changes of presentation have different hypotheses.
+Choose the comparison that fits the interpreter.
 
 - [Indexed dialects](../../../Silmaril/Calculi/Forth/Variants/Semantics/Thms.lean)
   transport finite observations through exact support for pure and bind.
@@ -110,6 +110,15 @@ Three useful changes of presentation have different hypotheses.
   in a universe containing the request tree. Such handlers may explore
   replies outside the policy. Finite expansion rules out divergence.
   Enabling every reached request also rules out blocking.
+- [Recursive typed prefix models](../../../Silmaril/Calculi/Forth/TypedInstitution/README.md#closed-recursive-prefix-models)
+  use the fault-free realization above. The program functor extends
+  the finite fold. `comparisonIso` identifies typed and raw computations
+  at a common view. An iteration-preserving map to powersets gives
+  `toOpen`, an institution morphism to the independent operational
+  interpretation. For full possible replies, equations and refinements
+  survive adding any suffix. Reflection needs an inhabited suffix shape.
+  [Deleting the poll](../../../Silmaril/Calculi/Forth/TypedInstitution/Recursive/Examples/Thms.lean)
+  keeps the result stack but can change the world, so refinement fails.
 
 ## Compile finite Forth to λSSA
 
