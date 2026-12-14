@@ -178,9 +178,10 @@ does not change compiler admission. The independently authored
 `tests/python/hook-lowering-control.py` varies names, classes and store positions.
 
 This is a **source-only replay of the lowering family**, not a source-only
-whole-compiler or runner acceptance gate. Method-candidate recognition and
-dependent module dispatch still require the local manual phase proofs described
-above. Byte-to-AST soundness and additional runtime profiles remain unproved.
+whole-compiler or runner acceptance gate. This gate alone does not cover
+method-candidate recognition or dependent module dispatch; the next section
+adds bounded source-only method recognition. Byte-to-AST soundness and additional
+runtime profiles remain unproved.
 Generated source/AST, scope trees, lowered terms, diagnostics and scratch
 certificates must stay outside the repository.
 
@@ -200,6 +201,52 @@ including a renamed Unicode attribute; pass its independently computed SHA-256
 and distinct fresh scratch roots to the same command. Supplying the wrong hash
 must refuse before creating either scratch root. No external proof-input path
 is accepted by this tool.
+
+## Source-only ordered method recognition (partial pipeline)
+
+The next bounded gate composes the lowering generator with actual ordered
+`ModuleClass.defineMethods?` recognition:
+
+```sh
+python3 -IB scripts/check-python-hook-methods.py \
+  --source /path/to/testclasses3.py \
+  --sha256 ad6cf9a0bbd4ac7a071acfc93435a72932bcde28a33bbc0ed4f5aca0920fb04b \
+  --out /tmp/method-source-fresh --overlay /tmp/method-olean-fresh \
+  --logs /tmp/method-logs
+```
+
+It accepts no external proof inputs. It derives class/scope/method indices from
+the parsed input, proves the reserved-prefix guard with the public
+`String.startsWith_string_eq_false_iff` lemma, and projects certified lowering
+results through `toOption.unattach` at the original named scope/frame types.
+Backward composition of the actual private hook recognizer preserves those
+identities. It rejects the ordinary-method alternative before proving the actual
+ordered `defineMethods? = some (.hooks result)` equation. Separate equations
+check hook-kind order and original method paths. A separate imported consumer
+checks the resulting equations; transitive axioms are audited.
+
+This generator currently requires exactly one selected hook class with 2–3
+contiguous, undecorated hook methods, a single named base, and positional formals
+plus a keyword collector. The actual recognizer still checks arities, distinct
+kinds, captures, paths and metaclass compatibility. Unsupported shapes or failed
+compiler checks fail the gate, without extending compiler admission. Lowering
+retains the preceding section's bounds.
+
+The independent `tests/python/hook-method-recognition-control.py` varies hook
+count/order, shifts scope and code indices with an earlier class, and exercises
+Unicode class/attribute names. AST names are not interpolated as Lean code:
+only whitelisted compiler hook names and numeric indices enter generated syntax;
+other names and literals pass through the public AST emitter and typed source
+projections. Generated owners only append proof scaffolding/imports; original
+executable declarations and visibility remain unchanged.
+
+Method recognition no longer needs the local manual proof-input scripts for
+this bounded gate. **Dependent module dispatch remains manual**: the exact
+`lowerPlan` class branch must preserve child lookup/path identity, exclude the
+preceding method-free candidate, transport the checked method result, and compose
+the recursive suffix under updated receiver metadata. The prepared-class branch,
+trailing assertion, whole compiler/linker and concrete runner certificates are
+not yet publicly source-only. No byte-to-AST or additional-profile claim follows.
 
 ## Focused checks
 
