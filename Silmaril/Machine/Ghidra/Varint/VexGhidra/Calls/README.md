@@ -29,14 +29,37 @@ tags. Full-width little-endian loads are supported into declared temporaries.
 
 ## Correspondence and limits
 
-[PCode](PCode.lean) is a normalized dialect **defined by lowering** onto
-the shared checked IRSB evaluator. It uses guest offsets, SSA unique indices,
+[PCode](PCode.lean) defines the normalized dialect and its original
+pstep and pexecute semantics by lowering onto the checked IRSB evaluator. It uses guest offsets, SSA unique indices,
 word arithmetic and one-bit equality guards. IMARK and ABI hints preserve
 source annotations. Code.slots retains the full source width list including
 unused declarations. CALL and CALLIND carry validator metadata alongside
 the target. Both terminal dispatchers share transfer validation. These
 results establish no equivalence with an independent raw Ghidra p-code
 interpreter or SLEIGH lift.
+
+[Independent](Independent.lean) supplies a second interpreter for the same
+normalized syntax. It reads operands, checks destinations, sequences operations,
+tests side exits and resolves terminal targets directly. It uses Codec.Binary
+for eight-byte modular addition, subtraction and equality, with a one-bit
+comparison result. VEX operation names are used only for width diagnostics.
+No expression or statement lowering or VEX evaluator is used by this runner.
+
+The two interpreters share guest register access, temporary lookup, width and
+address bounds, memory primitives (including loadWord), continuation validation
+and RIP update in commit, block lookup and the fuel loop. Neither independently
+validates those shared primitives. Import [IndependentThms](IndependentThms.lean)
+for the following equalities in Calls.Independent.
+
+- step_eq and execute_eq relate the direct runner to pstep and pexecute.
+- step_encoded and execute_encoded relate it to expanded wrapped IRSBs.
+- step_decoded and execute_decoded cover actual blocks accepted by decodeRaw.
+
+The equalities include failures and complete states for every fuel and input.
+IndependentChecks evaluates a nested program directly, including arithmetic
+wraparound, a taken exit skipping a store and an invalid return, register and
+memory linkage, and separate diagnostic regressions. The original interfaces
+and the literal lift regression are unchanged.
 
 [Decoder](Decoder.lean) recognizes wrapped IRSBs. normalize produces Code
 Next and decodeRaw produces Code Terminal. normalize_expand and
@@ -67,14 +90,15 @@ export LEAN_PATH=$(mktemp -d)
 d=Silmaril/Machine/Ghidra/Varint/VexGhidra
 p=Silmaril/Proofs/Machine/Ghidra/Varint/VexGhidra/Calls
 for f in ${d%/*}/Codec/{Memory,PCode} "$d/Vex" "$d"/Calls/{Defs,PCode,Decoder} \
-         "$p"/{Bridge,Recognition} "$d/Calls/Thms" "$p"/{Lifted,Checks}; do
+         "$p"/{Bridge,Recognition} "$d/Calls/Thms" "$p"/{Lifted,Checks} \
+         "$d/Calls/Independent" "$p/Independent" "$d/Calls/IndependentThms" "$p/IndependentChecks"; do
   mkdir -p "$LEAN_PATH/$(dirname "$f")"
   lean -DwarningAsError=true -o "$LEAN_PATH/$f.olean" "$f.lean"
 done
-leanchecker --fresh Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.Calls.Checks
+leanchecker --fresh Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.Calls.IndependentChecks
 ```
 
-Lifted and Checks print axiom dependencies for all public theorems and regressions.
+Lifted, Checks and IndependentChecks print axiom dependencies for all public theorems and regressions.
 
 ## Literal lift provenance
 
