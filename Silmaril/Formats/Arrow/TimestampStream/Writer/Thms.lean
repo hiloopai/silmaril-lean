@@ -116,6 +116,53 @@ theorem place_of_bitmap_bytes {binding : TimestampBatch.Binding}
     (column.map (·.getD ⟨0⟩)).zipIdx.mapM (TimestampBatch.place bitmap) = .ok column :=
   Proofs.Formats.Arrow.TimestampStream.Writer.place_of_bitmap_bytes column bitmap wf same
 
+/-- Under the default row bound, the nullable writer emits the actual
+bitmap and zero-filled Int64 buffers, their padded layout, and metadata
+with the input null count. The record reader consumes exactly the frame,
+including when both buffers have length zero. -/
+theorem record_layout (binding : TimestampBatch.Binding) (nullable : binding.nullable = true)
+    (xs : List (Option Int64)) (rows : xs.length ≤ ({} : Limits).rows) :
+    let n := xs.length
+    let column := xs.map (Option.map binding.metadata.decode)
+    let encoded := Parquet.Plain.encodeInt64 (xs.map (·.getD 0))
+    let bitmap := Arrow.Writer.emitBitmap column
+    let data := Arrow.Writer.emitWords 1 (encoded.data.toList.map UInt8.toNat)
+    let parts := Arrow.Writer.packBuffers 0 [bitmap, data]
+    let v := (n + 7) / 8
+    let offset := v + Arrow.Writer.padding v
+    let size := offset + 8 * n
+    let record : RecordBatch := ⟨n, [⟨n, xs.countP Option.isNone⟩], [⟨0, v⟩, ⟨offset, 8 * n⟩]⟩
+    let md := MetadataWriter.Wire.batchBytes record size
+    let wire := StreamWriter.envelopeBytes md.len ++ (md ++ parts.2)
+    TimestampBatch.Writer.encodeParts binding column = .ok [bitmap, data] ∧
+      bitmap.len = v ∧ offset % 8 = 0 ∧ data.len = 8 * n ∧
+      parts.1 = record.buffers ∧ parts.2.len = size ∧
+      (parts.2.slice 0 v).toList = bitmap.toList ∧
+      (parts.2.slice offset (8 * n)).toByteArray = encoded.data ∧
+      MetadataWriter.emit {} ⟨.recordBatch record, size⟩ = .ok md ∧ md.len = 152 ∧
+      TimestampBatch.Writer.emitRecord {} binding column = .ok wire ∧
+      wire.len = 160 + size ∧ readEnvelope {} wire 0 = .ok (.metadata 152) ∧
+      TimestampStream.readBatch {} wire binding 0 152 = .ok (column, wire.len) :=
+  Proofs.Formats.Arrow.TimestampStream.Writer.record_layout binding nullable xs rows
+
+/-- One bounded nullable batch with an admitted, well-formed Schema. The
+record has 160 framing and metadata bytes plus one word per row and one
+padded bitmap word per group of up to 64 rows. The native reader consumes
+the assembled stream through EOS, so the checked writer returns those bytes. -/
+theorem emit_oneBatch {binding : TimestampBatch.Binding} {schema : KBytes}
+    (nullable : binding.nullable = true)
+    (written : emitSchema {} binding = .ok schema)
+    (wf : schema.wf = true) (xs : List (Option Int64)) (rows : xs.length ≤ ({} : Limits).rows) :
+    let column := xs.map (Option.map binding.metadata.decode)
+    ∃ record : KBytes,
+      let wire := schema ++ (record ++ StreamWriter.eos)
+      record.len = 160 + 8 * ((xs.length + 63) / 64 + xs.length) ∧
+      TimestampBatch.Writer.emitRecord {} binding column = .ok record ∧
+      Internal.serialize {} binding [column] = .ok wire ∧
+      TimestampStream.read {} wire = .ok ⟨binding, [column]⟩ ∧
+      emit {} binding [column] = .ok wire :=
+  Proofs.Formats.Arrow.TimestampStream.Writer.emit_oneBatch nullable written wf xs rows
+
 /-- With default limits and a well-formed, admitted nullable Schema frame,
 every three-slot pattern produces a 192-byte record. The serializer and
 checked writer return the same framed stream, and the native reader recovers

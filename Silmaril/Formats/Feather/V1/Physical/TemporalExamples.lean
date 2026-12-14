@@ -758,6 +758,48 @@ theorem fixture_wire : ∃ table cells, Wire fixtureFraming table cells expected
     exact readFile_sound read
   · exact absurd h Bool.false_ne_true
 
+/-- At the default row bound the UTC nanosecond writer emits one batch,
+including when the column is empty. The fixed 312 bytes cover the Schema,
+record envelope and metadata, and EOS. -/
+theorem expectedAtArrowBinding_emit_oneBatch (xs : List (Option Int64))
+    (rows : xs.length ≤ ({} : Limits).rows) :
+    let slots := xs.map (Option.map expectedAtArrowBinding.metadata.decode)
+    ∃ ipc : KBytes, ipc.len = 312 + 8 * ((xs.length + 63) / 64 + xs.length) ∧
+      TimestampStream.Writer.Internal.serialize {} expectedAtArrowBinding [slots] = .ok ipc ∧
+      TimestampStream.Writer.emit {} expectedAtArrowBinding [slots] = .ok ipc ∧
+      TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [slots]⟩ := by
+  obtain ⟨record, extent, _, serialized, readback, emitted⟩ :=
+    TimestampStream.Writer.emit_oneBatch (binding := expectedAtArrowBinding)
+      (schema := expectedAtArrowEmitSchemaFrame) rfl expectedAtArrowBinding_emitSchema
+      expectedAtArrowEmitSchemaFrame_wf xs rows
+  refine ⟨_, ?_, serialized, emitted, readback⟩
+  have schema : expectedAtArrowEmitSchemaFrame.len = 144 := by decide +kernel
+  change expectedAtArrowEmitSchemaFrame.len + (record.len + 8) = _
+  omega
+
+-- A zero-length column still produces and reads back one record.
+example : ∃ ipc : KBytes, ipc.len = 312 ∧
+    TimestampStream.Writer.emit {} expectedAtArrowBinding [[]] = .ok ipc ∧
+    TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [[]]⟩ := by
+  obtain ⟨ipc, size, _, written, read⟩ := expectedAtArrowBinding_emit_oneBatch [] (by decide)
+  exact ⟨ipc, size, written, read⟩
+
+-- The ninth slot is present after an absent eighth slot, across the byte boundary.
+example :
+    let xs : List (Option Int64) :=
+      [some (-1), none, none, none, none, none, none, none, some Int64.maxValue]
+    let column := xs.map (Option.map expectedAtArrowBinding.metadata.decode)
+    let bitmap := Writer.emitBitmap column
+    bitmap.len = 2 ∧ Body.validAt bitmap 7 = some false ∧ Body.validAt bitmap 8 = some true ∧
+      ∃ ipc : KBytes, ipc.len = 392 ∧
+        TimestampStream.Writer.emit {} expectedAtArrowBinding [column] = .ok ipc ∧
+        TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [column]⟩ := by
+  intro xs column bitmap
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, ?_⟩
+  obtain ⟨ipc, size, _, written, read⟩ := expectedAtArrowBinding_emit_oneBatch xs (by decide)
+  rw [show xs.length = 9 by rfl] at size
+  exact ⟨ipc, size, written, read⟩
+
 /-- With the UTC nanosecond Schema for `at`, all three-slot patterns produce
 a 344-byte stream. The bitmap takes one byte even for an all-present batch. -/
 theorem expectedAtArrowBinding_emit_threeRow (xs : List (Option Int64)) (rows : xs.length = 3) :
@@ -766,14 +808,9 @@ theorem expectedAtArrowBinding_emit_threeRow (xs : List (Option Int64)) (rows : 
       TimestampStream.Writer.Internal.serialize {} expectedAtArrowBinding [slots] = .ok ipc ∧
       TimestampStream.Writer.emit {} expectedAtArrowBinding [slots] = .ok ipc ∧
       TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [slots]⟩ := by
-  obtain ⟨record, extent, _, serialized, readback, emitted⟩ :=
-    TimestampStream.Writer.emit_threeRow (binding := expectedAtArrowBinding)
-      (schema := expectedAtArrowEmitSchemaFrame) rfl expectedAtArrowBinding_emitSchema
-      expectedAtArrowEmitSchemaFrame_wf xs rows
-  refine ⟨_, ?_, serialized, emitted, readback⟩
-  change expectedAtArrowEmitSchemaFrame.len + (record.len + 8) = 344
-  rw [extent]
-  decide +kernel
+  obtain ⟨ipc, len, facts⟩ := expectedAtArrowBinding_emit_oneBatch xs (by rw [rows]; decide)
+  rw [rows] at len
+  exact ⟨ipc, len, facts⟩
 
 -- Absent slots and present zeros have identical value words. The writer and
 -- reader must distinguish the two streams by validity.
@@ -843,6 +880,25 @@ private theorem adapt_at {columns : List PhysicalColumn} {index : Nat} {xs : Lis
   rfl
 
 /-- Under default limits and UTC-only policy, an indexed mixed Feather V1
+witness for the bounded `at` column suffices for exact IPC wrapper success.
+Every null position and signed Int64 value is preserved. -/
+theorem wire_at_oneBatch_toArrowIpc {input : KBytes} {framing : LegacyFraming input}
+    {table : Table} {cells : List Cells} {columns : List PhysicalColumn}
+    {index : Nat} {xs : List (Option Int64)}
+    (wire : Wire framing table cells columns) (rows : xs.length ≤ ({} : Limits).rows)
+    (selected : columns[index]? = some ⟨"at", .int64, .temporal (.timestamp 3 "UTC")
+      (xs.map (Option.map Fixed.Scalar.int64))⟩) :
+    let slots := xs.map (Option.map expectedAtArrowBinding.metadata.decode)
+    ∃ ipc : KBytes, ipc.len = 312 + 8 * ((xs.length + 63) / 64 + xs.length) ∧
+      TimeSeriesTimestamp.FeatherV1.emitTimestampColumnAtToArrowIpc {} .utcOnly index framing = .ok ipc ∧
+      TimestampStream.Writer.emit {} expectedAtArrowBinding [slots] = .ok ipc ∧
+      TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [slots]⟩ := by
+  obtain ⟨ipc, len, _, emitted, readback⟩ := expectedAtArrowBinding_emit_oneBatch xs rows
+  refine ⟨ipc, len, ?_, emitted, readback⟩
+  simp [TimeSeriesTimestamp.FeatherV1.emitTimestampColumnAtToArrowIpc,
+    readFile_complete wire, adapt_at selected, emitted, Except.mapError, Bind.bind, Except.bind]
+
+/-- Under default limits and UTC-only policy, an indexed mixed Feather V1
 witness for the three-row `at` column suffices for exact IPC wrapper success.
 Every null position and signed Int64 value is preserved. -/
 theorem wire_at_threeRow_toArrowIpc {input : KBytes} {framing : LegacyFraming input}
@@ -856,10 +912,10 @@ theorem wire_at_threeRow_toArrowIpc {input : KBytes} {framing : LegacyFraming in
       TimeSeriesTimestamp.FeatherV1.emitTimestampColumnAtToArrowIpc {} .utcOnly index framing = .ok ipc ∧
       TimestampStream.Writer.emit {} expectedAtArrowBinding [slots] = .ok ipc ∧
       TimestampStream.read {} ipc = .ok ⟨expectedAtArrowBinding, [slots]⟩ := by
-  obtain ⟨ipc, len, _, emitted, readback⟩ := expectedAtArrowBinding_emit_threeRow xs rows
-  refine ⟨ipc, len, ?_, emitted, readback⟩
-  simp [TimeSeriesTimestamp.FeatherV1.emitTimestampColumnAtToArrowIpc,
-    readFile_complete wire, adapt_at selected, emitted, Except.mapError, Bind.bind, Except.bind]
+  obtain ⟨ipc, len, facts⟩ :=
+    wire_at_oneBatch_toArrowIpc (xs := xs) wire (by rw [rows]; decide) selected
+  rw [rows] at len
+  exact ⟨ipc, len, facts⟩
 
 /-- An independent mixed Feather V1 file witness suffices at any column index
 with this physical shape. The two stored Int64 values may be arbitrary.

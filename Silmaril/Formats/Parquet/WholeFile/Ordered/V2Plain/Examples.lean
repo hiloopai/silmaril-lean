@@ -4,6 +4,7 @@ public import Silmaril.Formats.Parquet.WholeFile.Ordered.V2Plain.Thms
 public import Silmaril.Formats.Parquet.FlatColumn.Expanded.Chunk.Bytes.Ordered.Nullable.Examples
 import all Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain.ByteArray.Examples
 import Silmaril.Formats.Parquet.FlatColumn.Expanded.Optional.Thms
+import Silmaril.Formats.Parquet.Page.Header.Wire.Chain.Thms
 import Silmaril.Formats.Parquet.PageBody.Collection.Thms
 import Silmaril.Formats.Parquet.Footer.Validation.FlatInt32.Thms
 import all Silmaril.Formats.Parquet.Footer.Metadata.Examples
@@ -273,6 +274,41 @@ theorem mixed_snapshot :
     ∃ s, Snapshot.check (Failure := Unit) limits.snapshot source = .ok s ∧
       s.bytes = source ∧ s.footer = ⟨58, 146⟩ ∧ s.metadata = metadata :=
   Snapshot.check_flat_typed_wire mixed.framed mixed.wire mixed.validated
+
+private theorem chunkFits (b : Bool) :
+    Int32ByteArrayGroup.V2Plain.ChunkFits limits.column group (chunk b) :=
+  ⟨by decide, by simp [chunk], by simp [chunk], rfl, rfl, by decide +revert, by decide +revert⟩
+
+private theorem noCRC (b : Bool) (frames : List Page.Frame)
+    (wire : Page.HeaderWire.ChunkFrames limits.column.framing source
+      (Int32ByteArrayGroup.V2Plain.dataSpan (chunk b).metadata) frames) :
+    ∀ f ∈ frames, f.value.crc = none := by
+  let start := if b then 31 else 4
+  have span : Int32ByteArrayGroup.V2Plain.dataSpan (chunk b).metadata = ⟨start, start + 27⟩ := by cases b <;> rfl
+  rw [span] at wire
+  have framed := optionalFrames (source := source) start
+    (by cases b <;> decide +kernel) (by cases b <;> decide +kernel)
+  rw [wire.unique framed]
+  intro f mem
+  cases List.mem_singleton.mp mem
+  rfl
+
+/-- Both real bindings and reads share the strict snapshot. At a zero
+value-byte limit, the second binary slot is present and the first is null. -/
+theorem mixed_read_columns :
+    ∃ s, Snapshot.check (Failure := Unit) limits.snapshot source = .ok s ∧
+      ∃ y : FlatColumn.Binding s ⟨"y", .int32, .optional⟩,
+      ∃ b : FlatColumn.Binding s ⟨"b", .byteArray, .optional⟩,
+        FlatColumn.bindColumn s ⟨"y", .int32, .optional⟩ = .ok y ∧ y.columnOrdinal = 0 ∧
+        FlatColumn.bindColumn s ⟨"b", .byteArray, .optional⟩ = .ok b ∧ b.columnOrdinal = 1 ∧
+        Ordered.Bound.read limits 0 ⟨("y", .int32 .optional), y⟩ = .ok [some (5 : Int32), none] ∧
+        Ordered.Bound.read limits 0 ⟨("b", .byteArray .optional), b⟩ = .ok [none, some Bytes.empty] := by
+  obtain ⟨s, checked, bind⟩ := mixed.read_columns
+  obtain ⟨y, bindY, posY, readY⟩ := bind ⟨0, by decide⟩
+  obtain ⟨b, bindB, posB, readB⟩ := bind ⟨1, by decide⟩
+  exact ⟨s, checked, y, b, bindY, posY, bindB, posB,
+    readY 0 (by decide) group (chunk false) rfl rfl (chunkFits false) (noCRC false),
+    readB 0 (by decide) group (chunk true) rfl rfl (chunkFits true) (noCRC true)⟩
 
 /-- At the fixture's parsing limits, every independent derivation has
 these same two fields and ordered projections, including present empty bytes. -/

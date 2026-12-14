@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Formats.Parquet.WholeFile.Ordered.V2Plain.Defs
+public import Silmaril.Formats.Parquet.WholeFile.Ordered.Reader.Defs
+public import Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain.Column.Defs
 public import Silmaril.Formats.Parquet.Snapshot.Footer.Wire.Thms
 public import Silmaril.Semantics.Relational.LosslessBridge.Defs
 import Silmaril.Proofs.Formats.Parquet.WholeFile.Ordered.V2Plain
@@ -43,6 +45,20 @@ theorem derivation : Nonempty (Ordered.Derivation limits file.bytes file.denote)
   Proofs.Formats.Parquet.WholeFile.Ordered.V2Plain.derivation file
 
 theorem valid : Ordered.valid file.bytes file.denote := ⟨limits, file.derivation⟩
+
+/-- Strict snapshot and name binding recover each footer position. With the
+remaining metadata limits and CRC policy for just that chunk, the actual
+ordered reader returns its independently witnessed group column. -/
+theorem read_columns :
+    ∃ s, Snapshot.check (Failure := Unit) limits.snapshot file.bytes = .ok s ∧
+      ∀ i : Fin file.schema.width, ∃ b : FlatColumn.Binding s (Ordered.selection (file.schema.kind i)),
+        FlatColumn.bindColumn s (Ordered.selection (file.schema.kind i)) = .ok b ∧ b.columnOrdinal = i.val ∧
+        ∀ j (hj : j < file.groups.length) g c, file.metadata.rowGroups[j]? = some g → g.columns[i.val]? = some c →
+          Int32ByteArrayGroup.V2Plain.ChunkFits limits.column g c →
+          (∀ frames, Page.HeaderWire.ChunkFrames limits.column.framing file.bytes
+            (Int32ByteArrayGroup.V2Plain.dataSpan c.metadata) frames → ∀ f ∈ frames, f.value.crc = none) →
+          Ordered.Bound.read limits j ⟨file.schema.kind i, b⟩ = .ok (file.groups[j].values i) :=
+  Proofs.Formats.Parquet.WholeFile.Ordered.V2Plain.read_columns file
 
 /-- Transposition and group concatenation preserve every typed slot.
 In particular nulls and present empty bytes remain distinct. -/

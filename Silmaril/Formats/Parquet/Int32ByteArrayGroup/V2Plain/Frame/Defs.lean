@@ -8,8 +8,8 @@ namespace Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain
 
 /-- Header and slot facts implied by a codec-0 page witness. These are
 independent of the reader limits and checksum policy. -/
-structure FrameFacts (layout : FlatColumn.Layout) (header : Page.Header)
-    (slots : List (Option Int32)) (info : Page.DataV2) : Prop where
+structure FrameFacts {α : Type} (layout : FlatColumn.Layout) (header : Page.Header)
+    (slots : List (Option α)) (info : Page.DataV2) : Prop where
   kind : header.kind = .dataV2 info
   plain : info.encoding = 0
   sizes : header.compressedSize = header.uncompressedSize

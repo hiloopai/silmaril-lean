@@ -141,6 +141,13 @@ excludes blocking, and finite expansion excludes divergence. With both,
 at least one terminal reply exists and path and finite-reply satisfaction
 coincide.
 
+For a handler into `Type → Type v`, `observed_handled` characterizes
+every possible reply as the erasure of a typed relational result when
+an iteration-preserving observation agrees on primitives.
+`observed_tree` instantiates this law with the open request monad
+and powerset fold. Here the handler can admit faults on typed inputs
+under the specified policy.
+
 ### Ordinary monads and the reference machine
 
 * [Finite folds](Open/Finite.lean) require a lawful ordinary monad and
@@ -149,10 +156,12 @@ coincide.
   institution restricted to finite syntax. `ordinaryToGeneral` includes
   the independently interpreted finite language in the general one.
 * [Stateful prefix models](Open/Prefix.lean) lower typed results to raw
-  successes, retaining the world. With primitive agreement, coherence
-  and exact support, `prefix_iff` compares their possible replies with
-  the recursive relation. For `StateT W Option`, agreement already gives
-  coherence. This encoding excludes Forth faults on typed primitive inputs.
+  successes, retaining the world. With primitive agreement and exact
+  support, `prefix_iff` compares their possible replies with the
+  recursive relation. `OpenSystem.encoded_coherent` derives coherence
+  from agreement for any lawful ordinary monad, including one with a
+  larger result universe. This encoding excludes Forth faults on typed
+  primitive inputs.
 * [`Dialect.liftInstitution`](Open/Lift/Thms.lean) conservatively embeds
   the pure machine with a trivial world and a fault-free policy.
 
@@ -163,9 +172,46 @@ duplication blocks at zero credit and consumes one credit on success.
 A faulting implementation clears the stack, increments the world and
 skips the branch. In that model even refinement by the literal fails.
 
+## Closed recursive prefix models
+
+[`Recursive`](Recursive/Defs.lean) bundles a checked dictionary and
+a raw handler realizing the typed prefix operations at every legal
+instantiation. It uses the [premonoidal interpreter](../Premonoidal/Recursive/Adequacy/Solution.lean)
+to solve recursive calls with saved continuations. For a lawful
+complete Elgot base monad, `semantics` is a functor on general typed
+programs. Its arrows are independent of the program and dictionary
+certificates. `extends_finite` identifies restriction along
+`generalize` with the finite prefix functor.
+
+* [Computations](Recursive/Thms.lean). Lowering a typed arrow gives the
+  raw Forth computation on well-shaped inputs. `comparisonIso` works
+  for any common view. Observing the complete computation detects
+  equality of arrows. The concrete Kleisli category uses a base monad
+  `Type → Type`. `fold_mapped` allows an iteration-preserving change
+  of effects into `Type → Type v` before handling the open tree.
+* [Possible replies](Recursive/Observed.lean). An iteration-preserving
+  map to the powerset monad determines a primitive relation.
+  `toOpen` forgets the implementation and preserves and reflects
+  satisfaction under independent `Effects.Exec`. The world is retained.
+  This morphism covers fault-free prefix implementations. General
+  open systems can admit faults or violate locality.
+* [Framing](Recursive/Frame.lean). Equations and refinements of possible
+  replies survive any suffix, even if the observation of effects is
+  non-injective. The converse holds if the suffix shape has an inhabitant.
+  Otherwise the framed statement may have no legal inputs. These laws
+  concern full possible replies, not arbitrary projections.
+
+The [recursive poll](Recursive/Examples/Thms.lean) agrees with its
+one-step unfolding under every view. The caller pushes a marker after
+the loop. Removing the poll produces the same stack but leaves the
+counter unchanged, so refinement fails at counter value one. The
+disagreement persists above any inhabited suffix.
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Calculi.Forth.TypedInstitution.Open.Examples
-lake env leanchecker --fresh Silmaril.Calculi.Forth.TypedInstitution.Open.Examples
+base=Silmaril.Calculi.Forth.TypedInstitution
+make check CHECK_TARGETS="+$base.Open.Examples +$base.Recursive.Examples.Thms"
+lake env leanchecker --fresh "$base.Open.Examples"
+lake env leanchecker --fresh "$base.Recursive.Examples.Thms"
 ```

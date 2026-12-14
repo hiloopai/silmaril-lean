@@ -96,6 +96,36 @@ theorem fold_at (h : Handler m n) (x : m.target.ReplyAt i) :
     ITree.Interpret.fold (Denotation.eventHandler h) (treeAt m a x) = handled m h a x :=
   congrFun (Institution.fold_arrow _ m.target.system.rules h (a.map m.names).code) x.val
 
+open scoped Elgot.Nondet in
+/-- Exact possible replies for any handler universe. Matching primitives
+suffices when the observation preserves pure, bind and iteration. -/
+private theorem observed_ambient (h : Handler m n) (φ : ForspElgot.IterHom n SetM)
+    (agree : (fun p st => φ.map (h p st)) = Denotation.relational m.target.system.spec)
+    (x : m.target.ReplyAt i) (r : m.target.system.Reply) :
+    r ∈ₘ φ.map (handled m h a x) ↔ (x.val, r) ∈ (m.target.ambient.map (a.map m.names).hom).rel := by
+  have e := congrFun (Institution.map_arrow _ m.target.system.rules h φ (a.map m.names).code) x.val
+  rw [agree] at e
+  exact iff_of_eq (congrArg (fun z => r ∈ₘ z) e)
+
+open scoped Elgot.Nondet in
+/-- Every observed reply has a typed witness. This includes faulting stores. -/
+theorem observed_handled (h : Handler m n) (φ : ForspElgot.IterHom n SetM)
+    (agree : (fun p st => φ.map (h p st)) = Denotation.relational m.target.system.spec)
+    (x : m.target.ReplyAt i) (r : m.target.system.Reply) :
+    r ∈ₘ φ.map (handled m h a x) ↔ ∃ y : m.target.ReplyAt o, y.val = r ∧ (x, y) ∈ (meaning m a).rel :=
+  (observed_ambient m a h φ agree x r).trans
+    ⟨fun run => ⟨⟨r, m.target.closed _ x r run⟩, rfl, run⟩, fun ⟨_, eq, run⟩ => eq ▸ run⟩
+
+open scoped Elgot.Nondet in
+/-- Instantiate the larger handler universe with the open request tree. -/
+theorem observed_tree (x : m.target.ReplyAt i) (r : m.target.system.Reply) :
+    r ∈ₘ ITree.Interpret.fold (Denotation.eventHandler (Denotation.relational m.target.system.spec))
+      (treeAt m a x) ↔ ∃ y : m.target.ReplyAt o, y.val = r ∧ (x, y) ∈ (meaning m a).rel :=
+  observed_handled m a Denotation.request (Institution.foldHom _ (Denotation.relational m.target.system.spec))
+    (funext fun p => funext fun st => ITree.Interpret.fold_trigger (m := SetM)
+      (E := Denotation.Event m.target.system.sig.Atom m.target.system.sig.Op m.target.system.World)
+      (Denotation.eventHandler (Denotation.relational m.target.system.spec)) (Denotation.Event.prim p st)) x r
+
 theorem handled_eq (h : Handler m n) (eq : m.Sat (traces T) ⟨i, o, .eq a b⟩) :
     handled m h a = handled m h b := by
   funext x

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain.Frame.Defs
 public import Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain.Thms
+public import Silmaril.Formats.Parquet.Int32ByteArrayGroup.V2Plain.ByteArray.Defs
 import all Silmaril.Formats.Parquet.FlatColumn.Defs
 import Silmaril.Formats.Compression.Lossless.Thms
 import Silmaril.Formats.Parquet.FlatColumn.Expanded.Optional.Thms
@@ -51,8 +52,34 @@ theorem facts (witness : FrameSlots layout 0 source frame slots) :
   · obtain ⟨len, nulls, _⟩ := optional_counts meaning
     exact ⟨_, kind, plain, sizes, meaning.1.1, defs, meaning.1.2.1, len, (null_count slots).trans nulls, by simp⟩
 
-theorem admitPage_iff_no_crc {limits : FlatColumn.Limits} {ε : Type}
-    (witness : FrameSlots layout 0 source frame slots)
+private theorem count_mask (xs : List (Option Bytes)) :
+    xs.countP Option.isNone = (xs.map Option.isSome).count false := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => cases x <;> simp [ih]
+
+theorem byteArray_facts {xs : List (Option Bytes)} (witness : ByteArray.FrameSlots layout source frame xs) :
+    ∃ info, FrameFacts layout frame.value xs info := by
+  obtain ⟨i, flat, defs, kind, plain, sizes, extent, rep, rows, len, nulls, size, split, schema, mask⟩ := witness.1
+  have bound : i.definitionBytes ≤ frame.value.compressedSize := by
+    rw [← size, ← extent, ← Bytes.length_toList, ← Bytes.length_toList, split, List.length_append]
+    omega
+  refine ⟨i, kind, plain, sizes, rep, bound, rows, by simpa using len, (count_mask xs).trans nulls, ?_⟩
+  intro required
+  subst layout
+  have eq : flat = .required := Option.some.inj schema.symm
+  subst flat
+  obtain ⟨empty, present⟩ := mask
+  refine ⟨by simp [← size, empty], by simp [← nulls, present, List.count_replicate], ?_⟩
+  apply List.all_eq_true.mpr
+  intro v mem
+  have yes := List.mem_map_of_mem (f := Option.isSome) mem
+  rw [present] at yes
+  exact (List.mem_replicate.mp yes).2
+
+variable {α ε : Type} {xs : List (Option α)} {info : Page.DataV2}
+
+theorem admitPage_iff_no_crc {limits : FlatColumn.Limits} (h : FrameFacts layout frame.value xs info)
     (fits : PageFits limits frame.value) :
     FlatColumn.admitPage (ε := ε) .uncompressed limits Plain.ByteArray.File.policy layout frame.value = .ok () ↔
       frame.value.crc = none := by
@@ -61,7 +88,6 @@ theorem admitPage_iff_no_crc {limits : FlatColumn.Limits} {ε : Type}
     | none => simp
     | some _ => simp [FlatColumn.admitPage, crc, bind, Except.bind]
   intro crc
-  obtain ⟨info, h⟩ := facts witness
   obtain ⟨_, _, _, cap, run, count⟩ := fits
   simp only [FlatColumn.pageSlots, h.kind] at run count
   have defs : info.definitionBytes ≤ frame.value.uncompressedSize := h.sizes ▸ h.definitions
@@ -72,14 +98,12 @@ theorem admitPage_iff_no_crc {limits : FlatColumn.Limits} {ε : Type}
     Nat.not_lt.mpr defs, h.rows, Nat.not_lt.mpr nulls]
   cases layout <;> simp_all [pure, Except.pure]
 
-theorem runPage_ok {limits : Limits} {leaf : Footer.SchemaElement} {metadata : Footer.ColumnMetadata}
-    (codec : metadata.codec = 0) (witness : FrameSlots layout metadata.codec source frame slots)
-    (fits : PageFits limits.column frame.value) (rep : leaf.repetition = some layout.repetition) :
-    FlatColumn.runPage .uncompressed limits.column (decodeInt32 limits layout) leaf metadata source frame =
-      .ok slots := by
-  have decoded := decodeInt32_complete (leaf := leaf) codec witness fits
-  obtain ⟨info, h⟩ := facts (codec ▸ witness)
-  have nulls : FlatColumn.wrongNullCount leaf frame.value slots = false := by
+theorem runPage_ok {limits : FlatColumn.Limits} {leaf : Footer.SchemaElement} {metadata : Footer.ColumnMetadata}
+    {decode : FlatColumn.DecodePage α ε} (h : FrameFacts layout frame.value xs info)
+    (rep : leaf.repetition = some layout.repetition)
+    (decoded : decode leaf metadata frame.value (FlatColumn.frameBody source frame) = .ok xs) :
+    FlatColumn.runPage .uncompressed limits decode leaf metadata source frame = .ok xs := by
+  have nulls : FlatColumn.wrongNullCount leaf frame.value xs = false := by
     simp only [FlatColumn.wrongNullCount, h.kind, h.nulls, rep]
     cases layout with
     | required => simp [(h.required rfl).2.2]
