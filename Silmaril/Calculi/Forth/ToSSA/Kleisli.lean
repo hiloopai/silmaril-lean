@@ -19,6 +19,10 @@ theorem unpack_encode [∀ t a, Decidable (S.cell t a)] (x : Stack S i) :
     unpack S i (encode x) = some x :=
   Proofs.unpack_encode x
 
+theorem encode_unpack [∀ t a, Decidable (S.cell t a)] {v : Value A} {x : Stack S i}
+    (hu : unpack S i v = some x) : encode x = v :=
+  Proofs.encode_unpack hu
+
 theorem assignment_compatible [∀ t a, Decidable (S.cell t a)] (test : A → Bool)
     (h : Concrete.Prefix S m) (bad : m (Value A)) :
     Compatible test (Concrete.handler h) (assignment test h bad) :=
