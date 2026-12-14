@@ -93,10 +93,45 @@ attempt did not discharge the concrete compiler-success proposition, so no
 such theorem is claimed. General reflection and the preceding source-prefix
 certificate remain open. Keep this increment draft pending acceptance review.
 
+## Preceding source-instruction composition
+
+The [prefix judgments](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/PreparedHooks/SourcePrefix/Defs.lean)
+cover a finite sequence of successful `.classBody` instructions. The exact
+witness has one such instruction before its prepared statement. Every rule
+retains the actual complete effect, binding, heap and reached context; no rule
+is defined by equality to the whole instruction runner.
+
+The [kernel-checked composition header](../../Silmaril/Languages/Python/Compile/ModuleEntry/Functions/Run/Seeded/PreparedHooks/SourcePrefix/Thms.lean)
+provides `append_run`, `context_stable`, `prepared_rejection` and
+`compiled_rejection`. These link a certified preceding instruction prefix to
+the hook theorem and a checked compiled artifact's actual instruction stream.
+Captured lookup, table, fuel and publication metadata are preserved by the
+prefix; the compiled wrapper derives captured lookup rather than assuming it
+again. Class-body service agreement remains an explicit rule premise. This is
+not an independent SOS adequacy proof for that service.
+
+The targeted probe now obtains its hook certificate from the reached prefix
+context, rather than supplying a heap-only approximation. Its pinned-source
+results remain compiled evaluation, not an exported exact-source kernel theorem.
+The compiler-output decomposition and concrete certificates are still required
+for that theorem.
+
+Kernel diagnosis isolated a first obstruction in
+`Source/Scope/Defs.lean`: `analyze` is exposed, but `collectLexical` and
+`inferLexical` are opaque to downstream proofs, together with their private
+collection/resolution implementations. Kernel reduction of the exact source
+stops at `collectLexical`, before source compilation can be certified. No shared
+scope definition or exposure attribute was changed. The smallest viable next
+interface is a checked lexical-collection and resolution certificate with
+soundness equations proved inside the scope owner, first for the constructor
+families used by this source. A bare wrapper-unfolding equation is insufficient
+because it would reveal only another opaque helper. Broadly exposing the
+private dependency closure is not part of this increment.
+
 ## Focused checks
 
 ```sh
-lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Witness.Defs --wfail
+lake build +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.Examples +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.PreparedHooks.SourcePrefix.Thms --wfail
 python3 -IB scripts/check-python-prepared-hooks-proof.py --source /path/to/testclasses3.py --output /tmp/prepared-proof.json
 ```
 
