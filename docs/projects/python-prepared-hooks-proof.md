@@ -241,10 +241,12 @@ projections. Generated owners only append proof scaffolding/imports; original
 executable declarations and visibility remain unchanged.
 
 Method recognition no longer needs the local manual proof-input scripts for
-this bounded gate. **Dependent module dispatch remains manual**: the exact
-`lowerPlan` class branch must preserve child lookup/path identity, exclude the
-preceding method-free candidate, transport the checked method result, and compose
-the recursive suffix under updated receiver metadata. The prepared-class branch,
+this bounded gate. The generator also proves the actual root scope-child lookup,
+child-path identity, and rejection of the preceding method-free candidate using
+the existing public `define_functionDef` lemma. **Dependent module dispatch
+remains incomplete**: the exact `lowerPlan` class branch must consume these
+facts, transport the checked method result, and compose the recursive suffix
+under updated receiver metadata. The prepared-class branch,
 trailing assertion, whole compiler/linker and concrete runner certificates are
 not yet publicly source-only. No byte-to-AST or additional-profile claim follows.
 

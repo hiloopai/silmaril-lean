@@ -115,6 +115,11 @@ def method_additions(stmt_index, scope_index, methods, lowering_indices):
  public theorem replayClassGuard : Class.reserved replayClassName = false := by
    apply String.startsWith_string_eq_false_iff.mpr
    decide
+ public theorem replayChildFound : Source.replayTree.children[SCOPE_INDEX]? = some replayClassTree := by methods_rfl
+ public theorem replayChildLocated : replayClassTree.scope.context.path = Source.replayTree.scope.context.path ++ [SCOPE_INDEX] := by methods_rfl
+ public theorem replayMethodFreeRejected : define? Source.replayTree.scope replayClassTree.scope replayClassName replayClassBases replayClassBody [] = none := by
+   change define? _ _ _ _ (.functionDef replayMethodSource0.name replayMethodSource0.parameters replayMethodSource0.body [] none :: replayMethodSource0.after) [] = none
+   apply define_functionDef
  public theorem replayOrdinaryRejected : defineMethod? Source.replayTree.scope replayClassTree replayClassName replayClassBases replayClassBody = none := by
    simp [defineMethod?, replayChildren]
  @[expose] public def replayHookClass : HookClass := ⟨replayClassName, .readGlobal replayBase, replayHooks0.1, replayHooks0.2⟩
@@ -198,6 +203,10 @@ open Silmaril.Languages.Python.Compile.ModuleEntry.Functions.ModuleClass
 #check replayMethodsEq
 #check replayHookOrder
 #check replayHookPaths
+#check replayChildFound
+#check replayChildLocated
+#check replayMethodFreeRejected
+#print axioms replayMethodFreeRejected
 #print axioms replayMethodsEq
 ''')
 olean = a.overlay / relative.with_suffix('.olean')
