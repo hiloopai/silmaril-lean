@@ -30,6 +30,12 @@ inductive Step : Config A N P W → Result A N P W → Prop where
   | underflow {y n ws ks w} :
       Step ⟨⟨.branch y n :: ws, [], ks⟩, w⟩ (.inl (.error .underflow ⟨[], w⟩))
 
+/-- Interpret the open step with a possibly partial, nondeterministic handler. -/
+def Dispatch.Allows (d : Dispatch A N P W) (r : Result A N P W) : Prop :=
+  match d with
+  | .step t => t = r
+  | .request p rest => ∃ o, rel p rest.store o ∧ resume rest o = r
+
 /-- Exactly n transitions. Only a continuing result admits another step. -/
 inductive Runs : Nat → Config A N P W → Result A N P W → Prop where
   | zero {c} : Runs 0 c (.inr c)
