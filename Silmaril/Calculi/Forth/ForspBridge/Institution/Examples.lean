@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.Forth.ForspBridge.Institution.Kleisli
+public import Silmaril.Calculi.Forth.ForspBridge.Institution.Open
 public import Silmaril.Calculi.Forth.ForspBridge.Examples
 import Silmaril.Proofs.Calculi.Forth.ForspBridge.Examples
 
@@ -31,5 +31,12 @@ example : countdown.host.Sat (sentence (.eq [.call "y"] [.call "z"])) :=
 
 example : ¬ countdown.host.Sat (sentence (.le [.call "y"] [])) :=
   missing_not_skip countdown rfl ⟨[], (3 : Nat)⟩
+
+/-- Inline the recursive entry once. The interpreted Forsp arrows coincide
+on every input, before fixing a primitive specification. -/
+theorem inline_countdown :
+    countdown.compiledArrow [.call "choose"] =
+      countdown.compiledArrow [.prim (), .branch "choose" "stop"] :=
+  (countdown.open_eq_iff _ _).mp (countdown.guest.open_inline "choose" _ rfl)
 
 end Silmaril.Calculi.Forth.ForspBridge.Examples

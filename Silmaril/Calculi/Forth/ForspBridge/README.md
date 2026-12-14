@@ -115,9 +115,17 @@ semantic functors. On represented inputs, including an incoming fault,
 complete Elgot handler. `Model.open_arrow` folds the original open
 Forsp arrow and recovers the open Forth arrow.
 
+[Open satisfaction](Institution/Open.lean) characterizes Forth equations
+by equality of these interpreted Forsp arrows and refinements by trace
+inclusion. The path institution agrees on possible return, blocking
+and divergence. This comparison is at the guest interface. It does
+not identify the raw Forsp traces with Forth traces.
+
 [Examples](Institution/Examples.lean) prove that two missing names
 give equal observed results even though their raw host faults identify
 different names. A missing call does not refine the empty program.
+Inlining the recursive countdown word once preserves the whole
+interpreted Forsp arrow for every input and all primitive replies.
 
 ```sh
 lake build --wfail +Silmaril.Calculi.Forth.ForspBridge.Institution.Examples
