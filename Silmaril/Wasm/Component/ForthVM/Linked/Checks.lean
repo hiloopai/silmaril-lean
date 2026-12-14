@@ -2,6 +2,7 @@ module
 
 import Silmaril.Wasm.Component.ForthVM.Linked.Run
 meta import Silmaril.Wasm.Component.ForthVM.Linked.Run
+meta import Silmaril.Wasm.Component.ForthVM.Linked.Defs
 meta import Silmaril.Data.IncludeBytes
 
 /-! # One binary, three Core providers, no host word -/
@@ -31,5 +32,11 @@ private meta def counter : ByteArray :=
 #guard (run .empty 7 1).isNone
 #guard (run Execution.ForthVM.bytes 7 1).isNone
 #guard (call? Linked.bytes 7 1).isNone
+
+#guard (Dictionary.read? Example.inc.bytes).isSome
+#guard (Dictionary.read? Example.double.bytes).isSome
+#guard (Dictionary.read? counter).isSome
+#guard (Dictionary.read? .empty).isNone
+#guard (Dictionary.read? Execution.ForthVM.bytes).isNone
 
 end Silmaril.Wasm.ForthVMComponent.Linked.Checks

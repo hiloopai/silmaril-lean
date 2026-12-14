@@ -14,6 +14,9 @@ wasmtime run --invoke 'eval(110,7)' "$c"    # 6 * on 7 returns 42
 wasmtime run --invoke 'eval(4,21)' "$c"     # + on one cell returns -2
 ```
 
+The [module-parameterized variant](Linked/README.md) imports a Core
+dictionary at instantiation and uses the same `eval` interface.
+
 ## Calling convention
 
 ```wit

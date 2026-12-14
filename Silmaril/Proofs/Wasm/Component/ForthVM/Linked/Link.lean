@@ -14,6 +14,28 @@ open Component Component.Reference Component.Reference.DirectLift
 open Engine Runtime Instantiate Execution Execution.Core
 open Silmaril.Proofs.Wasm.Component.Reference
 
+theorem read_iff (bytes : ByteArray) :
+    (Dictionary.read? bytes).isSome ↔ ∃ d : Dictionary, Wasm.Binary.Core.decode? bytes = some d.module := by
+  constructor
+  · intro h
+    obtain ⟨⟨d, h⟩, _⟩ := Option.isSome_iff_exists.mp h
+    exact ⟨d, h⟩
+  · rintro ⟨d, hm⟩
+    unfold Dictionary.read?
+    rw [hm]
+    simp only [d.noImports, ↓reduceDIte]
+    split
+    · rename_i s i hp
+      cases Option.some.inj (hp.symm.trans d.prepared)
+      split
+      · rename_i a he
+        cases Option.some.inj (he.symm.trans d.exported)
+        simp [d.typed]
+      · rename_i impossible
+        exact (impossible _ d.exported).elim
+    · rename_i impossible
+      exact (impossible _ _ d.prepared).elim
+
 variable (d : Dictionary) (H : Type)
 
 private theorem provide :

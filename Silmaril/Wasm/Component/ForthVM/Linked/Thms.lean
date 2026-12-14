@@ -76,6 +76,18 @@ theorem adequate {I : Store Nat → Prop}
         Reports Wrapper.evalExport out r :=
   Proofs.adequate d prof word init
 
+/-- Interpret any terminal sentence of the direct-lift institution using
+the guest machine, including predicates on mutable dictionary state. -/
+theorem satisfies_iff {I : Store Nat → Prop}
+    (word : ForthLinked.WordFinishesOn (profile o) Det.noHost d.word I) (init : I (d.state Nat))
+    (test : Sentence) :
+    (componentRoom (profile o) Wrapper.evalExport).Sat
+      (CategoryTheory.Discrete.mk (model d (profile o) prof code input)) test ↔
+    ∃ obs t r, ForthLinked.Runs (profile o) Det.noHost d.word (d.state Nat) code (.one input) t r ∧
+      Reports Wrapper.evalExport obs r ∧ test obs t := by
+  change (∃ obs t, (model d (profile o) prof code input).reaches obs t ∧ test obs t) ↔ _
+  simp only [← model_iff, adequate d prof word init, ← and_assoc, exists_and_right]
+
 /-- If the closed interpreter never reaches the reserved word, replacing
 the dictionary has no effect. Unreachable occurrences are harmless. -/
 theorem closed_iff (ok : ForthVM.spec code input ≠ -1) :

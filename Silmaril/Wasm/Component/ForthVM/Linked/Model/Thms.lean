@@ -13,6 +13,11 @@ open Component Component.Reference Component.Reference.DirectLift
 open Institution.DirectLiftTerminal Runtime Execution Execution.Core
 open Numerics (Profile)
 
+/-- The executable certificate checker accepts precisely the decodable dictionaries. -/
+theorem read_iff (bytes : ByteArray) :
+    (Dictionary.read? bytes).isSome ↔ ∃ d : Dictionary, Wasm.Binary.Core.decode? bytes = some d.module :=
+  Proofs.read_iff bytes
+
 variable (d : Dictionary) (P : Profile) (prof : ProfileKind) (code input : ForthVM.Cell)
 
 /-- The same open syntax works for every module. -/
