@@ -58,3 +58,77 @@ both branches, recursion, wraparound, faults and exhaustion.
 ```sh
 make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Examples
 ```
+
+## Buffered memory and I/O
+
+[Device](Device/Defs.lean) adds four native definitions to integer Forth.
+Heap addresses are cell indices. The client supplies an array of integers,
+a byte input list and an output buffer. All three are ordinary data.
+Execution performs no host I/O.
+
+| Name | Action |
+| --- | --- |
+| `@` | Replace the address on top with the cell at that address. |
+| `!` | Pop the address and then the value. Replace the addressed cell. |
+| `key` | Read one byte and push its unsigned integer value. |
+| `emit` | Pop an integer in the range 0 through 255 and append one byte. |
+
+```lean
+module
+meta import Silmaril.Calculi.Forth.Variants.Device.Defs
+
+open Silmaril.Calculi.Forth.Variants
+
+#guard match Device.interpret "key 0 ! 0 @ emit" 20 ⟨[], {heap := #[0], input := [65]}⟩ with
+  | .ok (.inl (.ok st)) => st.world.heap == #[65] && st.world.output == #[65]
+  | _ => false
+```
+
+Short stacks fault with `underflow`. Negative or out-of-bounds addresses,
+end of input and invalid output bytes fault with `invalidOperand`.
+[A rejected primitive](Device/Thms.lean) keeps its input store. Earlier
+writes and I/O remain visible. No automatic heap growth, blocking,
+transaction rollback or Unicode conversion is implied.
+
+`Device.parseWith` takes an ordered vocabulary of names and opcodes.
+The first matching entry wins. The batch compiler starts after these
+addresses. The native words are dictionary calls with ordinary return
+costs. User definitions can shadow them. Use single-token names that
+do not conflict with compiler delimiters. Names can shadow core words
+and numeric tokens. An empty vocabulary gives precisely the original
+compiler followed by `Device.lift`. Adding bindings can change resolution.
+
+## Indexed execution
+
+[Indexed.compile](Indexed/Defs.lean) builds a reusable sparse dictionary of
+array blocks. `Image.runM` takes a flag test and a primitive handler.
+A call saves a block and the next program counter. A branch enters a
+one-call block, just as in the [open machine](../Effects/README.md).
+`Image.runPure` accepts the original machine's primitive and test functions.
+`Device.runIndexed` is a convenience entry point for a single device run.
+
+[The correspondence proofs](Indexed/Thms.lean) apply to any lawful monad.
+`runM_view` maps suspended cursors to unexecuted suffixes and leaves
+terminal replies unchanged. The only dictionary requirement is equality
+after reading back each block, proved for `compile` even on duplicate
+or sparse keys. `runM_add` permits resumption on the same image with
+no repeated effects. `within_iff` compares possible results against
+independent operational rules when the monad has an exact support model.
+`exec_iff` characterizes deterministic finite execution. The pure
+specializations cover both integer and signed programs at the same fuel.
+
+[Indexed.Resources](Indexed/Resources.lean) places deterministic executions
+in the existing implementation lattice. This specification counts faults
+with final stores as answers. Only suspension is a refusal. Approximations
+increase with fuel and have the full finite specification as least upper
+bound. This gives no uniform termination bound or speed guarantee.
+
+[Device examples](Device/Examples.lean) compare intermediate states,
+exercise recursion and resume a suspended input operation.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Calculi.Forth.Variants.Device.Examples
+```
+
+See the [Forth project](../../../../docs/projects/forth/README.md) for the
+other semantics and translations.
