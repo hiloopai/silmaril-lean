@@ -62,52 +62,29 @@ produce. This front end targets the fixed interpreter's arithmetic
 subset. It does not implement a full standard Forth system or compile
 arbitrary Wasm modules.
 
-## Execute the generated arguments
+## Run Forth text on Wasm
 
-Run this recipe from the repository root with the pinned Lean
-toolchain and Node.js. It instantiates the actual
-[`ForthVM.bytes`](../ForthVM/Bytes.lean) using the built-in WebAssembly
-engine, invokes `eval` and compares the return with the independent
-signed interpreter. Only the two numerical arguments vary. No npm
-packages, WAT assembler or generated module are needed.
+From the repository root, use the pinned Lean toolchain to build the
+two runtime modules once. Have Node.js on your path.
 
 ```sh
 lake build --wfail +Silmaril.Wasm.Execution.ForthSource.Defs +Silmaril.Wasm.Execution.ForthVM.Bytes
-tmp=$(mktemp -d)
-cat > "$tmp/Run.lean" <<'LEAN'
-module
-import Silmaril.Wasm.Execution.ForthSource.Defs
-import Silmaril.Wasm.Execution.ForthVM.Bytes
-meta import Silmaril.Wasm.Execution.ForthSource.Defs
-meta import Silmaril.Wasm.Execution.ForthVM.Bytes
-
-open Silmaril.Wasm.Execution
-open Silmaril.Calculi.Forth.Variants
-
-public def main (args : List String) : IO Unit := do
-  let [text, arg] := args | throw (IO.userError "expected Forth text and an integer")
-  let some input := arg.toInt? | throw (IO.userError "invalid integer")
-  match ForthSource.compile text with
-  | .error e => throw (IO.userError (reprStr e))
-  | .ok p =>
-    let .ok [n] := Signed.interpret 32 text p.fuel [input]
-      | throw (IO.userError "unexpected signed Forth result")
-    let bytes := String.join (ForthVM.bytes.data.toList.map (fun b => b.toBitVec.toHex))
-    let js := "
-      const [hex, code, input] = process.argv.slice(1)
-      const moduleBytes = Buffer.from(hex, 'hex')
-      const vm = new WebAssembly.Instance(new WebAssembly.Module(moduleBytes))
-      console.log(vm.exports.eval(Number(code), Number(input)).toString())"
-    let raw ← IO.Process.run { cmd := "node", args := #["-e", js, bytes,
-      toString p.code.toNat, toString (BitVec.ofInt 32 input).toNat] }
-    unless raw.trimAscii.toString == toString (BitVec.ofInt 32 n).toNat do
-      throw (IO.userError "Wasm and signed Forth disagree")
-    IO.println s!"code=0x{p.code.toHex}  fuel={p.fuel}  i64={raw.trimAscii.toString}  signed={n}"
-LEAN
-lake env lean --run "$tmp/Run.lean" ': sq dup * ; sq' -7
-lake env lean --run "$tmp/Run.lean" '1 +' 2147483647
-lake env lean --run "$tmp/Run.lean" 'dup * dup * dup * drop 7' 32
 ```
+
+Then run the [standalone example](../../../../tools/forth-vm/Run.lean)
+with the Forth text as one quoted argument, followed by an integer.
+
+```sh
+lake env lean --run tools/forth-vm/Run.lean ': sq dup * ; sq' -7
+lake env lean --run tools/forth-vm/Run.lean '1 +' 2147483647
+lake env lean --run tools/forth-vm/Run.lean 'dup * dup * dup * drop 7' 32
+```
+
+The example instantiates [`ForthVM.bytes`](../ForthVM/Bytes.lean) in
+Node's built-in WebAssembly engine and compares the return from
+`eval` with the independent signed interpreter. The JavaScript is
+fixed. Node receives just the module bytes as hex and the two
+numerical arguments. No npm packages or WAT assembler are needed.
 
 Expected output from the three invocations is
 
@@ -115,6 +92,14 @@ Expected output from the three invocations is
 code=0x00000061  fuel=5  i64=49  signed=49
 code=0x00000049  fuel=3  i64=2147483648  signed=-2147483648
 code=0xf2616161  fuel=9  i64=7  signed=7
+```
+
+Rejected text produces a diagnostic on standard error and exits with
+status 1 before Node starts. For example, `+` needs two operands but
+starts with only the input cell.
+
+```sh
+lake env lean --run tools/forth-vm/Run.lean '+' 3
 ```
 
 ## Check the theorems
