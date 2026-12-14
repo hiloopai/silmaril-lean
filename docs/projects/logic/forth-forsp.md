@@ -5,6 +5,8 @@ Two translations of [abstract Forth](forth.md) use the same
 They answer different questions about the primitive set.
 See the [shared core guide](../../../Silmaril/Calculi/Forsp/README.md)
 for the reference profile and its limits.
+For a handler that changes the world or retains the stack on failure,
+see [effectful Forth in Forsp](../forth/semantics.md#run-effectful-forth-in-forsp).
 
 | Source | Target | Guarantee |
 | --- | --- | --- |
