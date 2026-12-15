@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 
-from lift import lift, calls_request
+from lift import lift, calls_request, inferred_calls_request, _validate_fallthrough
 from run import translate, engine
 from test import C, Q, get, put, flag, op
 
@@ -21,7 +21,31 @@ def test():
             pass
         else:
             raise AssertionError(bad)
-    x = calls_request(blocks, context, {0: 5, 6: 11})
+    x = inferred_calls_request(IMAGE, 0, [b.addr for b in blocks], context)
+    assert x == calls_request(blocks, context, {0: 5, 6: 11})
+    indirect = inferred_calls_request(
+        bytes.fromhex("4883c005 ffd0"), 100, [100], context
+    )
+    assert indirect["blocks"][0]["continuation"] == 106
+    for field in ("mark", "store"):
+        raw = deepcopy(x["blocks"][0]["raw"])
+        stmt = next(s[field] for s in raw["statements"] if field in s)
+        if field == "mark":
+            stmt["address"] += 1
+        else:
+            stmt["value"] = Q(4)
+        try:
+            _validate_fallthrough(raw, 5)
+        except ValueError as exc:
+            assert "cannot infer" in str(exc)
+        else:
+            raise AssertionError(field)
+    try:
+        inferred_calls_request(IMAGE, 0, [0, 0], context)
+    except ValueError as exc:
+        assert "duplicate" in str(exc)
+    else:
+        raise AssertionError("duplicate call site")
     for a in [0, 2]:
         x["guest"]["rax"] = a
         out = json.loads(json.dumps(translate(x)))

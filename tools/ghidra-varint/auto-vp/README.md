@@ -128,14 +128,28 @@ implement Calls, call stacks or indirect returns.
 ```sh
 python -c 'open("/tmp/calls.bin","wb").write(bytes.fromhex("e801000000 c3 e801000000 c3 4883f800 7404 4883c005 c3"))'
 python "$d/lift.py" /tmp/calls.bin "$d/calls-context.json" /tmp/calls.json \
-  --calls --resume 0=5 --resume 6=11 \
+  --calls --infer-resumes \
   --start 0 --start 5 --start 6 --start 11 --start 12 --start 18 --start 22 \
   --source /tmp/calls-source.json
 python "$d/run.py" --require-success /tmp/calls-source.json /tmp/replayed.json
 python "$d/test_calls.py"
 ```
 
-The live API is `lift.calls_request(irsbs, context, {0: 5, 6: 11})`.
+Use either --infer-resumes or explicit --resume arguments. In the example,
+--resume 0=5 --resume 6=11 produces the same request and output.
+Inference is opt-in and requires --calls. Its Python entry point is
+`lift.inferred_calls_request(data, base, starts, context)`. It lifts fresh
+AMD64 bytes and rejects duplicate starts. For each Ijk_Call it checks
+contiguous instruction marks, zero deltas, lengths from 1 to 15, the
+AMD64 IP offset and a nonwrapping end equal to start plus lifted size.
+The final instruction must write RSP from a temporary and store the
+matching 64-bit fall-through constant little-endian through that same
+temporary, with no other effects except temporary assignments and ABI
+hints. Unrecognized or ambiguous forms fail ingestion. This check works
+for direct and indirect calls and never infers an executed destination,
+an external expected address or a missing block.
+
+The explicit live API is `lift.calls_request(irsbs, context, {0: 5, 6: 11})`.
 Specify each call block's absolute start and resume. Ingestion requires
 exactly the call sites and checks each resume against the nonempty block's
 end and the word range. This checks fall-through metadata only. Execution

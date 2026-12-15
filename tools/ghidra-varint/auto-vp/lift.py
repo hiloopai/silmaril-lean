@@ -175,6 +175,60 @@ def lift(data, base, starts):
         yield block
 
 
+def _validate_fallthrough(raw, resume):
+    """Corroborate the block end with instruction marks and a single stack save."""
+    start = raw["address"]
+
+    def reject(reason):
+        raise ValueError(f"call {start:#x}: cannot infer resume ({reason})")
+
+    cursor = start
+    last = None
+    stmts = raw["statements"]
+    for i, stmt in enumerate(stmts):
+        if "mark" in stmt:
+            m = stmt["mark"]
+            if m["address"] != cursor or m["delta"] != 0 or not 1 <= m["length"] <= 15:
+                reject("invalid instruction boundary")
+            cursor += m["length"]
+            last = i
+    if last is None or cursor != resume or raw["ipOffset"] != 184:
+        reject("inconsistent block end or IP offset")
+    # Allow temporary calculations and inert ABI hints. Require the only
+    # other effects of the final instruction to write RSP and save at RSP.
+    effects = [s for s in stmts[last + 1 :] if "wrTmp" not in s and "abiHint" not in s]
+    match effects:
+        case [
+            {"put": {"offset": 48, "value": {"tmp": {"id": i}}}},
+            {
+                "store": {
+                    "endian": "le",
+                    "addr": {"tmp": {"id": j}},
+                    "value": {"const": {"width": 64, "value": saved}},
+                }
+            },
+        ] if (
+            i == j and saved == resume
+        ):
+            return
+    reject("no unique matching 64-bit stack save")
+
+
+def inferred_calls_request(data, base, starts, context):
+    """Infer only from fresh pinned AMD64 lifts, never from formal inputs."""
+    blocks = list(lift(data, base, starts))
+    if len({b.addr for b in blocks}) != len(blocks):
+        raise ValueError("cannot infer resumes with duplicate block starts")
+    resumes = {b.addr: b.addr + b.size for b in blocks if b.jumpkind == "Ijk_Call"}
+    if any(r >= 2**64 for r in resumes.values()):
+        raise ValueError("cannot infer a wrapping call resume")
+    request = calls_request(blocks, context, resumes)
+    for block in request["blocks"]:
+        if block["continuation"] is not None:
+            _validate_fallthrough(block["raw"], block["continuation"])
+    return request
+
+
 def main():
     from run import export, unique, invalid
 
@@ -193,7 +247,13 @@ def main():
     p.add_argument(
         "--calls", action="store_true", help="use the Calls profile and guest.rip"
     )
-    p.add_argument(
+    metadata = p.add_mutually_exclusive_group()
+    metadata.add_argument(
+        "--infer-resumes",
+        action="store_true",
+        help="Calls only: validate lifted instruction boundaries and saved fall-through before inferring resumes",
+    )
+    metadata.add_argument(
         "--resume",
         action="append",
         default=[],
@@ -212,17 +272,21 @@ def main():
         parse_float=invalid,
         parse_constant=invalid,
     )
-    if a.calls != ("expected" in context) or (a.resume and not a.calls):
+    if a.calls != ("expected" in context) or (
+        (a.resume or a.infer_resumes) and not a.calls
+    ):
         p.error("Calls context and resume metadata require --calls")
     entry = context["guest"]["rip"] if a.calls else context["pc"]
-    blocks = lift(a.image.read_bytes(), a.base, a.start or [entry])
-    if a.calls:
+    image = (a.image.read_bytes(), a.base, a.start or [entry])
+    if a.infer_resumes:
+        request = inferred_calls_request(*image, context)
+    elif a.calls:
         resumes = unique(
             [tuple(int(n, 0) for n in pair.split("=")) for pair in a.resume]
         )
-        request = calls_request(blocks, context, resumes)
+        request = calls_request(lift(*image), context, resumes)
     else:
-        request = base_request(blocks, context)
+        request = base_request(lift(*image), context)
     if a.source:
         a.source.write_text(json.dumps(request, indent=2) + "\n")
     return export(request, a.output, a.require_success)
