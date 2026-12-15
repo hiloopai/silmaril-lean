@@ -12,6 +12,7 @@ namespace Silmaril.SSA.CalculusInstitution
 open CategoryTheory _root_.SSA
 
 /-- Substitute types for base sorts, preserving the distributive type formers. -/
+@[reducible]
 def substTy {X Y : Type} (f : X → Ty Y) : Ty X → Ty Y
   | .base x => f x
   | .unit => .unit
