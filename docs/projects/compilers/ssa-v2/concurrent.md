@@ -108,7 +108,10 @@ Combining the three non-exit observations can invalidate nonblocking.
   trees, `toRes`, `resLift`, `bisim_iff_segFam_cutCls` and `Bisim.tEq`.
   **Negative** Unrestricted powersets obstruct the proposed greatest
   fixed point. **Gap** Coalgebra comparison, finality or a bounded-ends
-  construction, and a morphism to pool observations on all trees.
+  construction. The new [Silmaril counterexample](../ssa-pool-bisim.md)
+  `no_divAt_on_res` precludes factoring raw pool divergence through
+  the first-segment quotient on all supported trees. Both inputs are
+  unsafe. This leaves the typed (P7) comparison open.
 - [ ] (G5) Typed thread equality `TEq`, including reflexivity on safe
   trees, frame, transitivity, sequencing, nodes and loops. The pin
   uses lock-precision hypotheses. Check discharge via the standard
@@ -127,7 +130,11 @@ the former table-only semantics does not settle a law in this model.
 - [ ] (P1) Frame and unframe simulations. **Gap** Equivalence of
   observations along traces and beside named branching environments.
 - [ ] (P2–P3) Split and merge beside a pool placed in the environment,
-  replacement of one thread. **Gap** Paired projections of two runs.
+  replacement of one thread. **Gap at the pin** The new
+  [Silmaril pool comparisons](../../ssa-pool-traces.md)
+  give word tests for all four observations (`equiv_iff`) and both
+  projections of synchronizing runs (`split_run`, `local_runs`,
+  `merge_run`). Splitting uses goodness and (W1).
 - [ ] (P4) Bind, node, fork and loop congruence, `Holed.le` and
   `Holed.equiv`. **Gap** Arbitrary safe trees containing holes.
 - [ ] (P5) `exitsTo_closed_iff_ends`, `diverges_closed_iff_divAt`.
@@ -244,7 +251,9 @@ before composing them.
   Instantiate the latter using `Std.keepsEff_teqEq`.
 - [ ] (T2) `Std.CEq.poolEqAt_std_inner_noEqEffect` covers inner
   equations without `eq-effect`. `poolEqAt_std_inner_proved` requires
-  effect preservation for pools. `poolEqAt_std_of_thr` also requires
+  effect preservation for pools. See the
+  [later refutation](corrections.md#beyond-dc29232) of this premise
+  in the revised model. `poolEqAt_std_of_thr` also requires
   the thread laws. **Gap** Discharge the premises for the full theory.
 - [ ] (T3) `CEq.ctxEq` for generated programs with holes, and
   `CCtxDer.out_eq_of_poolEqAt` for typed contexts. **Gap** Show
@@ -256,7 +265,9 @@ before composing them.
   read-only, deterministic and nonblocking predicates under decision
   31. **Negative** The earlier claim allowing deterministic fork
   generators fails. Fork-join also defeats unrestricted transfer of
-  nonblocking. **Open** Effects invariant under all pool equations.
+  nonblocking. **Open** Identify suitable replacement predicates or
+  restrict the equations. [Later counterexamples](corrections.md#beyond-dc29232)
+  cover all three predicates in the standard pool model.
 - [ ] **Gap** (T5) Prove or refute separately that nonblocking gives
   nonfaulting nonempty outcomes, determinism gives exactly one
   outcome including possible divergence, and read-only excludes

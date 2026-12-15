@@ -1,6 +1,8 @@
 # Connecting the calculi to Silmaril
 
-These public headers are starting points for new comparisons. Each
+The following inventory includes public headers through
+`bf923c337229665d3a1d4ae925c0933af5584dad`. Its links identify
+the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
 In particular, an agreement theorem between two existing Silmaril
@@ -34,6 +36,11 @@ provides the following comparisons in `Silmaril.Calculi.SSABridge`.
   [label model](../../../../Silmaril/Calculi/SSABridge/LabelModel/Thms.lean)
   `Relational.record_interp_eq_iff` reflects equality of source
   denotations from the numbered returns at all typed inputs.
+- [Parallel tree interpretation](../../../../Silmaril/Calculi/SSABridge/Trees/Thms.lean)
+  gives `Parallel.lower_den` for a successful lowering of an
+  `SSA.Ref.RTm`. The comparison includes the scheduler and both
+  result binders. Ghost instructions are outside this compiler’s
+  signature. Compare the fork/join calculus separately.
 
 | Interface | Existing evidence | Comparison to establish |
 | --- | --- | --- |
@@ -44,12 +51,15 @@ provides the following comparisons in `Silmaril.Calculi.SSABridge`.
 | [LetPar](../../../../Silmaril/SSA/Isotope/LetPar/Thms.lean), [LetParCase](../../../../Silmaril/SSA/Isotope/LetParCase/Thms.lean), [LetParIter](../../../../Silmaril/SSA/Isotope/LetParIter/Thms.lean) | `embed_seqCase`, `embed_caseIter`, `denote_embed`, `sound` under lawful Elgot iteration and parallel pairing. [Ordered refinement](../../../../Silmaril/SSA/Isotope/LetParIter/Refinement/Thms.lean) gives `staged_le_independent` with monotone composition. | Relate independent result pairing to the two-thread and fork/join presentations. Specify storage and lifetime of results, separation of resources and which schedules are visible. |
 | [Brookes SC](../../../../Silmaril/SSA/Isotope/BrookesLetParIter/Thms.lean), [canonical lowering](../../logic/brookes-letpariter-generated-soundness.md) | `completed_sound` compares finite completed words and results. General `GeneratedSoundness.sound` takes rule proofs for its comparison relation. | Compare productive prefixes, silent divergence and blocking separately. Check the [purity guards](../../logic/brookes-letpariter-obstruction.md) before using any counterexample. |
 | [LambdaSSA](../../../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Thms.lean), [Kleisli interpretation](../../../../Silmaril/SSA/Isotope/LambdaSSA/Kleisli/Thms.lean) | `Complete.eqv_iff_valid` for the strengthened exact region theory, `categoricalRegionDenote_eq` under coherence. `iterSSAIso` uses an observational quotient and a single exit. | Extend the label lowering to lexical blocks, and compare preservation and reflection for the **named equational** relation. Compare ordinary blocks and their dominance derivations separately. |
-| [Equational institutions](../ssa-equations.md) | New Silmaril work. `Semantics.comorphism`, `unique_extension`, `entails_iff` with a retraction, and Kleisli diagram models. | The intrinsic judgments have languages and `SigMap.signatureCategory`. Instantiate model reducts and the evaluator square. Verify each theory morphism on actual instructions and equations. |
+| [Equational institutions](../ssa-equations.md) | New Silmaril work. `Semantics.comorphism`, `unique_extension`, `entails_iff` with a retraction, and Kleisli diagram models. | `Freyd.iter_linked_iff`, `lab_linked_iff`, `entails_C`, `entails_D` and `Lowering.entails_iff` cover the intrinsic and inherited equations. Verify each theory morphism on actual instructions and equations. |
 
 [Ordered finite products and coproducts](../ssa-indexed-products.md)
 give a shared, order-sensitive encoding of field families, including the
 empty and singleton cases. Use the conversion proofs when comparing
-records to differently bracketed exit tags.
+records to differently bracketed exit tags. See the
+[intrinsic indexed extensions](../ssa-indexed-krishnaswami.md) for
+the purity restrictions on reconstruction and the
+[pure MLIR comparison](../mlir-ssa.md) for multi-result operations.
 
 The choice of equations matters. [Categorical reflection](../ssa-categorical-reflection.md)
 documents `directAbort_valid_and_not_equiv` for historical LetIter and
@@ -114,6 +124,7 @@ their observations matter even for loop-free programs.
 | Public interface | Existing guarantees and boundaries |
 | --- | --- |
 | [Sail blocks](../../../../Silmaril/Machine/MemInterface/V2/Sail/BlockBridge/README.md) | `schedule_iff`, `sc_iff`, `tso_iff` compare interleaved LambdaSSA evaluations to successful finite request words. Single bytes and MFENCE. `SB.tso_allowed` and `SB.sc_forbidden` separate TSO and SC. |
+| [Completing SSA blocks](../../../../Silmaril/Machine/MemInterface/V2/Sail/BlockModels/README.md) | `base_iff`, `tso_to_ra`, `checked_to_conflict`, `checked_drf`. Return and final-heap projections restrict complete outcomes. Race detection can still consider incomplete prefixes. |
 | [Source terms for Sail](../../../../Silmaril/Courses/ConcurrentSSA/Sail/README.md) | `threads` represents each typed block with λ_iter and the native LetIter evaluator. `store_buffering` uses a concrete source term. There is no source pool in this scheduler. |
 | [Sail byte RA](../../../../Silmaril/Machine/MemInterface/V2/Sail/RA.md) | `RA.of_tso`, `RA.of_sc`, `RA.of_tso_prefix` keep the global word and both control endpoints. TSO starts empty. Final heaps agree after draining. `undrained_counterexample` demonstrates the need for this condition. Every ordinary store releases and every load acquires. |
 | [Axiomatic x86](../../../../Silmaril/Machine/MemInterface/V2/Sail/AxiomaticBridge/README.md) | `blocks_iff` compares drained TSO to candidates on **per-thread** words. `lattice_candidate` uses [inclusions](../../../../Silmaril/X86/MemoryModel/Lattice/Thms.lean) into axiomatic RA and plain catch-fire. Within a thread, overlapping footprints must coincide for this comparison. Lattice RA ignores fence synchronization. |
@@ -127,7 +138,7 @@ their observations matter even for loop-free programs.
   states and CAS to a typed byte layout. Prove preservation of reads,
   updates and released views beyond the one-byte simulation. Address
   overlap, fresh allocation and the converse direction explicitly. Test two readers, publication, fences and RMW.
-- [ ] Extend the finite comparison to source programs and their
+- [ ] Extend the finite comparison beyond the block language to pools and their
   completion criteria. For standalone requests,
   [`RaceUB.of_ra`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/RA/Thms.lean)
   completes **SC ⊆ drained TSO ⊆ RA ⊆ conflict-UB**.
@@ -164,6 +175,14 @@ successful lowering are required for the inlining result. A frame
 on the final state does not exclude transient writes. For mixed
 instruction streams compare the [Sail API extension](../../../../Silmaril/Machine/MemInterface/V2/Sail/Extension/README.md)
 and its premises for hiding calls.
+
+Other public interfaces use different input evidence.
+
+| Interface | What still needs checking at composition |
+| --- | --- |
+| [Simple profiles](../../../../Silmaril/SSA/SimpleProfiles/Thms.lean) | Interpret typed effect trees, discharge memory and call preconditions and connect each body to the released ABI. |
+| [MachineIR](../../../../Silmaril/Machine/MachineIR/Thms.lean) | `validate_sound` and `run_sound` concern checked instruction slices and interpreter runs. Show fetched bytes, legal decode boundaries, selected functional entry and exit behavior. |
+| [Integer summaries](../../../../Silmaril/Machine/SQLiteInt/Thms.lean) and [SIMD summaries](../../../../Silmaril/Machine/SQLiteSIMD/Thms.lean) | `summarize_sound` requires success on the given operation. A static classification of sites alone cannot establish control flow, termination, concurrent observations or semantic correctness of an entire function. |
 
 - [ ] Pin build, ABI, symbol and version, dependencies, supported
   entry points, failure codes, widths and ownership of buffers and

@@ -12,12 +12,19 @@ is required to build Silmaril.
 | `80df7eaef18731316a51ccf036a32b6eb662b033` | `SSA`, `SSA.Std.MetaRewrite` | 496 | 25,761 | 15,655 |
 | `f4d0142fc14b788b7cc31f27f23a5ffd5a797fcb` | `SSA` | 499 | 25,908 | 15,743 |
 | `d1494333cdbf1412c581fc17c0801ef1df2bce21` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 503 | 25,993 | 15,811 |
+| `dc2923236a7349a66e9b3a9670d6590f23c112b5` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 508 | 26,152 | 15,873 |
+| `f28b28f2346deebf0906de388dd946181c52a194` | Combined import of `SSA`, `SSA.Std.EqPoolNoEff`, `SSA.Thread.PoolUnif` | 512 | 26,214 | 15,932 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
 local modules, transitive axiom collection found at most
 `propext`, `Classical.choice` and `Quot.sound`. Entry counts include
 generated auxiliaries, repeated names and structure projections.
+At `dc29232` the second replay used the identical topic tree and
+lockfile at `eecd29c`. The `f28b28f` topics and lockfile equal
+those at `169a50f`. Building `SSA` and `SSA.Thread.PoolUnif` at
+`169a50f` and repeating the axiom audit gave exactly the same
+modules, names, kinds and dependencies on axioms.
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
 Counting such projections would substantially overstate coverage.
@@ -48,62 +55,53 @@ is needed for the comparison.
 
 ## Silmaril results
 
-The target snapshot is `7ab2528c7ac36a96fae32403d3f442194353ac0c`
-with Lean `nightly-2026-11-05`. Count only the public headers
-corresponding to source paths. Internal subdivisions such as `Part1`
-and independent Silmaril developments do not add source topics.
+At `32a2a8ec68296c70bf4324c6233e7931caadcfc6` all **495**
+topics from the pinned source have public Silmaril imports,
+including the four missed by the original import root.
+Use the [complete API](../../ssa-krishnaswami.md) and
+[umbrella](../../../../Silmaril/SSA/Krishnaswami/Thms.lean).
+Subdivisions such as `Part1` and independent Silmaril
+developments do not add source topics.
 
-| Group | Matching topics at this revision | Representative public declaration |
+| Source groups | Topics | Representative declarations |
 | --- | ---: | --- |
-| Cat, Iter, Lab, EEC, Trans, Complete | 68 of 68 | [`SSA.Eqv.iff_C`, `SSA.LEqv.iff_D`](../../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean), [`SSA.LEqv.iff_interp`](../../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean) |
-| Lex, Ord | 33 of 33 | [`SSA.Rgn.back_tr`](../../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean), [`SSA.Ord.Iface.Der.reg_eqv_general`](../../../../Silmaril/SSA/Krishnaswami/Ord/DC2/Thms.lean) |
-| Model | 10 of 24 | [`SSA.KleisliModel.exists_elgotModel`](../../../../Silmaril/SSA/Krishnaswami/Model/KleisliModel/Thms.lean) |
-| Nom, Dom, Tree, Run, Ghost | 44 of 44 | [`SSA.Machine.Triple.frame`](../../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean) |
-| Par, Ref, Seg, Thread, Conc, Std | 0 of 326 | See [assertions](assertions.md) and [threads](concurrent.md). |
-
-At this revision **155 of 495** topics have matching imports. The 14
-remaining Model topics concern heaps, parallel execution and RA.
-The other 326 are Par (50), Ref (20), Seg (29), Thread (114),
-Conc (88) and Std (25). The aggregate import and the seven supporting
-files are accounted for separately in [files.tsv](files.tsv).
-The public import path is the API, even when declarations move among
-the files it re-exports.
+| Cat, Iter, Lab, EEC, Trans, Complete | 68 | [`SSA.Eqv.iff_C`, `SSA.LEqv.iff_D`](../../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean), [`SSA.LEqv.iff_interp`](../../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean) |
+| Lex, Ord | 33 | [`SSA.Rgn.back_tr`](../../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean), [`SSA.Ord.Iface.Der.reg_eqv_general`](../../../../Silmaril/SSA/Krishnaswami/Ord/DC2/Thms.lean) |
+| Model | 24 | [`SSA.KleisliModel.exists_elgotModel`](../../../../Silmaril/SSA/Krishnaswami/Model/KleisliModel/Thms.lean), [`SSA.raW_par_mono`](../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean) |
+| Nom, Dom, Tree, Run, Ghost | 44 | [`SSA.Machine.Triple.frame`](../../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean) |
+| Par, Ref | 70 | [`SSA.Ref.Der.sound`](../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean) |
+| Seg, Thread | 143 | [`SSA.Machine.TEq.showsFin`](../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBridgeFin/Thms.lean) |
+| Conc, Std | 113 | [`SSA.Ref.CDerOn.sound`](../../../../Silmaril/SSA/Krishnaswami/Conc/Sound/Thms.lean), [`SSA.Std.prod_eta`](../../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean) |
 
 ### Verified at the target snapshot
 
-- [x] All 155 corresponding public headers built with
-  `lake --wfail build` and the target lockfile. An import of the
-  whole set passed fresh kernel replay. The axiom audit over
-  443 Silmaril modules and 16,959 constant entries found only the
-  permitted axioms.
-- [x] Of the 217 entries in [declarations.tsv](declarations.tsv),
-  **86** belong to these 155 topics. A fresh client resolved all
-  86. Their universe parameters and types, printed from the two
-  elaborated environments with binder names and metadata removed,
-  matched. This check covers **types of selected declarations**.
-  It neither compares all bodies nor validates interpretations of
-  informal claims. For the wider type and body comparisons see the
-  [sequential port](https://github.com/hiloopai/silmaril-lean/pull/12146)
-  and [model and SSA port](https://github.com/hiloopai/silmaril-lean/pull/12152).
-- [x] Checked the three syntax files against the source. The imports
+- [x] All 495 imports occur directly in the umbrella. The complete
+  build passed with warnings as errors, using the target lockfile
+  and `nightly-2026-11-05`. Fresh kernel replay passed, as did
+  `make check CHECK_TARGETS=+Silmaril.SSA.Krishnaswami.Thms`
+  with Lake using a separate build directory. The
+  [transitive audit](../../../../tests/ssa/krishnaswami/Audit.lean)
+  found only the three permitted axioms across 1,375 local modules
+  and 39,276 constant entries (28,856 theorem entries).
+- [x] Checked all 217 entries in [declarations.tsv](declarations.tsv)
+  against their source modules, public target import chains and a
+  fresh client of the umbrella. Their universe parameters matched.
+  The printed type expressions for 211 matched after erasing
+  binder names and metadata. Six contained the source Mathlib’s
+  `Finset.instUnion`. Translating those applications of
+  `Union.union` to `Max.max` with `Finset.instMax` gave matching
+  types. Checked the translated types and definitional equality
+  with the target kernel. Finset union equals supremum by
+  reflexivity on both toolchains.
+- [x] Checked the three syntax files against the source. Imports
   and visibility changed, and the proof of `SSA.Tm.up_pure` moved
   behind its public theorem. `SSA.Rgn.ren_id`, originally in both
   `Ord.RegRen` and `Ord.Strict`, is shared in the port.
-- [ ] Check remaining topics against the source as they become
-  available. Rerun the import inventory below before interpreting
-  any historical count as a current gap.
 
-### Additional public headers
-
-At `d1f6548523b5e1b19fc97c5cd5f6e4cb1452fa79` there are **231**
-matching topics. The [parallel port](https://github.com/hiloopai/silmaril-lean/pull/12162)
-adds the 14 Model topics, all 20 Ref topics and 42 Par topics,
-including [`SSA.Ref.Der.sound`](../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean)
-and [`SSA.raW_par_mono`](../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean).
-At this snapshot the 264 missing imports comprise eight
-`Par.GhostAlong*` topics, Seg, Thread, Conc and Std. The additional
-headers and [independent comparisons](integration.md) were outside
-the 155-topic build above. See the port’s own checks for that scope.
+This audit compares **selected types**. For the wider comparison of
+declarations and definition bodies, see the [port](https://github.com/hiloopai/silmaril-lean/pull/12193).
+The [independent comparisons](integration.md) and claims in the
+notes outside the formal statements need their own checks.
 
 ## Checking a Silmaril checkout
 

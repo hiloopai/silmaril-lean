@@ -28,7 +28,7 @@ and the [declaration index](declarations.tsv) to find the source modules.
 
 ## After the pin
 
-[Changed paths](delta.tsv) compares the pin with
+The [first path list](delta.tsv) compares the pin with
 `dc2923236a7349a66e9b3a9670d6590f23c112b5`, a later `master`
 revision. There are 24 intervening commits including that tip.
 Twelve Lean topics are new, 83 Lean files and six notes changed
@@ -129,3 +129,26 @@ rules remain separate. Under decision 39, the proposed ghost
 redesign would retain choice and fresh names, keep allocation and
 free as real code, and avoid surrendering resources. The source
 has yet to implement that design.
+
+## Beyond dc29232
+
+The [second path list](delta-later.tsv) compares `dc29232` to
+`169a50f2d36041aa5de88233a89cf52c9e12ed0c`. This is a further
+nine commits. Four Lean topics were added, eleven Lean files and
+five notes modified. Some modifications affect the same paths as
+the first list. The net difference **from the original pin** is
+16 new topics, 87 modified Lean files and six modified notes, with
+no deletions. These later changes are independent of the reference inventory.
+
+| Claim | Evidence at this revision | Consequence |
+| --- | --- | --- |
+| (P9), (T4) | `lean/SSA/Thread/PoolUnbridgeNode.lean`, `Conc/EqPoolNoEff.lean`, `Std/EqPoolNoEff.lean`. `SSA.Pool.EquivS.not_cut`, `SSA.Std.not_keepsEffAt_poolEq`, `SSA.Std.not_keepsEff_poolEq`. | **Negative** Extending the converse to arbitrary thread nodes fails. Newlock followed by destroy separates read-only and determinism, and acquire followed by release separates nonblocking. An argument requiring the general `KeepsEff` premise for standard pool equality cannot be completed in this model. Compare the typed-thread interpretation separately. |
+| (F4), (F6), (F10) | `lean/SSA/Conc/EffAlg.lean`, `Std/Eff.lean`. Thread generator congruences, `le_env`, `wk_bound`. | Decisions 37–38 become interface laws. Recheck the standard instance and the assumptions of all the affected syntactic results. |
+| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. This leaves infinite observations and the full (P7) question open. |
+| (L2) fork–join | `notes/concurrent/equations.md` §4.12 and `proofs-laws.md`. | The body must not stop its own thread. Children it forks must not return. Check the region interpretation and the scope of the proposed general tree law separately. |
+| (S12), decisions 39–40 | `notes/lab-assertions-fork.md` §9. | The later design drops `new` with inhale, distinguishes real, ghost and specification code, and proposes distinct computational and ghost variables. Both may occur in assertions. Only computational variables may occur in computations. Erasure remains a design and proof obligation. |
+
+The Lean topics are identical to revision
+`f28b28f2346deebf0906de388dd946181c52a194`. The later root
+imports the converse and its counterexamples. Add
+`SSA.Thread.PoolUnif` explicitly to reach the finite uniformity proof.

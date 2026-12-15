@@ -15,6 +15,12 @@ on the history of `master`. This guide answers three questions independently.
 2. What does the pinned Lean development actually prove?
 3. Where can a Silmaril user import the result, and what remains to be proved?
 
+At the [audited Silmaril revision](checks.md#silmaril-results)
+all **495 pinned Lean topics** are available through
+[`Silmaril.SSA.Krishnaswami.Thms`](../../ssa-krishnaswami.md).
+The notes contain further arguments, alternative models and open
+questions. The checklists track this larger scope.
+
 ## Find a result
 
 | To look up | Start here |
@@ -28,19 +34,19 @@ on the history of `master`. This guide answers three questions independently.
 | Which source and target checks have been run? | [Build, proof audit and update procedure](checks.md) |
 
 The source module `SSA.G.N` has path `lean/SSA/G/N.lean`. Its
-public Silmaril import when ported is `Silmaril.SSA.Krishnaswami.G.N.Thms`.
+public Silmaril import is `Silmaril.SSA.Krishnaswami.G.N.Thms`.
 The declaration namespace stays `SSA`. For example, import
 [`Silmaril.SSA.Krishnaswami.Iter.Syntax.Thms`](../../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Thms.lean)
 to use `SSA.Tm.up_pure`. [Named term syntax](../ssa-label-syntax.md) is
 a Silmaril addition. For SSA blocks use
 [region syntax](../ssa-region-syntax.md). See [the header inventory](checks.md#checking-a-silmaril-checkout)
-for a way to resolve paths against any checkout, even after further ports.
+for a way to resolve paths against any checkout, including earlier revisions.
 
 ## Reading the checklists
 
 An empty box is an outstanding **comparison or proof obligation in this
-audit**. It can include results already proved in the source or released
-in Silmaril. Check the entire item only when its precise statement,
+audit**. All the named pinned results in `declarations.tsv` are publicly
+available. Check the entire item only when its precise statement,
 hypotheses, public declarations and checking evidence have been identified.
 Split partially resolved items. Source theorem labels are local to their
 note and model. In particular, (S7) and (T2) have different scopes in
@@ -89,9 +95,27 @@ also reaches `SSA.Conc.TermSim`, `SSA.Conc.MetaRewrite` and
 `SSA.Conc.MetaEtaVal`. These include product η, rewriting of typing
 and precision of newly created locks. Include all four in a release.
 
+## What the complete Lean import leaves to check
+
+- [Unbounded pool comparison](concurrent.md#pools) (P7) for safe trees.
+  Neither finite agreement nor the unsafe-tree counterexample settles it.
+- [Full concurrent soundness](concurrent.md#adequacy), especially
+  (T2–T5). Later source counterexamples rule out using unrestricted
+  effect preservation for standard pool equality.
+- [Theory morphisms and completeness](assertions.md#morphisms)
+  for the one-frame and concurrent calculi, the [heap monad](assertions.md#heaps)
+  and earlier [transformer designs](assertions.md#transformers).
+- [Weak-memory refinements](assertions.md#ra), [fairness](concurrent.md#fairness)
+  and implementation of locks. A finite simulation does not determine
+  the behavior of all infinite schedules.
+- [General models](sequential.md#models) and the precise relation
+  between [lexical SSA](sequential.md#lexical) and the paper calculus.
+
 ## Later revisions
 
 [The comparison](corrections.md#after-the-pin) records later work by
-Krishnaswami on effects, lock precision and thread laws. See the separate [path delta](delta.tsv). The source
+Krishnaswami on effects, lock precision and thread laws. See the
+[changed paths through dc29232](delta.tsv) and
+[further changes through 169a50f](delta-later.tsv). The source
 indices and line numbers stay tied to the reference revision. New
 Silmaril results and changes in hypotheses need their own evidence.
