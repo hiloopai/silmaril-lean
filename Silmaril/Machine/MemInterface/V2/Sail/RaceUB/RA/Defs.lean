@@ -25,6 +25,13 @@ def RAState.view (s : RAState T) : Channel T → RA.View
   | .thread t => s.bytes.view t
   | .mutex k => s.mutex k
 
+/-- Each noninitial byte has a covering write whose HB successors
+have caught up with the current modification-order maximum. -/
+def Tracks (h : History T) (s : RAState T) (x : Nat) : Prop :=
+  s.bytes.latest x = 0 ∨
+    ∃ m ∈ h, writes m.event = true ∧ Covers m.event x ∧
+      ∀ c, m.seen c = true → s.bytes.latest x ≤ s.view c x
+
 variable [DecidableEq T]
 
 /-- Import the source's view into the destination. The shared bytes,

@@ -11,13 +11,6 @@ open Protocol
 
 variable {T : Type}
 
-/-- Each noninitial byte has a covering write whose HB successors
-have caught up with the current modification-order maximum. -/
-private def Tracks (h : History T) (s : RAState T) (x : Nat) : Prop :=
-  s.bytes.latest x = 0 ∨
-    ∃ m ∈ h, writes m.event = true ∧ Covers m.event x ∧
-      ∀ c, m.seen c = true → s.bytes.latest x ≤ s.view c x
-
 private theorem caught_up {h : History T} {s : RAState T} {e : XEvent T} {x : Nat}
     (tracks : Tracks h s x) (ok : detects .conflict h (.mem e) = false) (hx : Covers e x) :
     s.bytes.latest x ≤ s.bytes.view e.thread x := by
@@ -49,34 +42,35 @@ private theorem track_frame {h : History T} {s : RAState T} {b : RA.State T} {e 
   | mutex k => exact le_rfl
   | thread t => exact RA.view_mono hs t x
 
-private theorem mem_step {h : History T} {s : RAState T} {b : RA.State T} {e : XEvent T}
-    (tracks : ∀ x, Tracks h s x) (hs : RA.Step s.bytes e b)
-    (ok : detects .conflict h (.mem e) = false) :
+theorem mem_step {Data : Nat → Prop} {h : History T} {s : RAState T}
+    {b : RA.State T} {e : XEvent T}
+    (tracks : ∀ x, Data x → Tracks h s x) (data : ∀ x, Covers e x → Data x)
+    (hs : RA.Step s.bytes e b) (ok : detects .conflict h (.mem e) = false) :
     SCStep (RA.finalMem s.bytes) e (RA.finalMem b) ∧
-      ∀ x, Tracks (record h (.mem e)) { s with bytes := b } x := by
-  have seen := fun x (hx : Covers e x) => caught_up (tracks x) ok hx
+      ∀ x, Data x → Tracks (record h (.mem e)) { s with bytes := b } x := by
+  have seen := fun x (hx : Covers e x) => caught_up (tracks x (data x hx)) ok hx
   cases e with
   | rmw => cases hs
   | fence t =>
     obtain ⟨hl, hf⟩ := RA.fence_frame hs
     rw [hf]
-    exact ⟨.fence .., fun x => track_frame (tracks x) hs (congrFun hl x)⟩
+    exact ⟨.fence .., fun x dx => track_frame (tracks x dx) hs (congrFun hl x)⟩
   | load t a bs =>
     obtain ⟨hl, hf⟩ := RA.load_frame hs
     rw [hf]
     exact ⟨.load _ _ _ _ (RA.load_latest hs seen),
-      fun x => track_frame (tracks x) hs (congrFun hl x)⟩
+      fun x dx => track_frame (tracks x dx) hs (congrFun hl x)⟩
   | store t a bs =>
     obtain ⟨hf, writer⟩ := RA.store_latest hs seen
     rw [hf]
-    refine ⟨.store .., fun x => ?_⟩
+    refine ⟨.store .., fun x dx => ?_⟩
     by_cases cover : RA.InSpan a bs.length x
     · refine .inr ⟨Mark.start (.store t a bs), List.mem_cons_self .., rfl, cover, ?_⟩
       intro c hseen
       have : c = .thread t := of_decide_eq_true hseen
       subst c
       exact writer x cover
-    · exact track_frame (tracks x) hs (RA.store_frame hs cover).1
+    · exact track_frame (tracks x dx) hs (RA.store_frame hs cover).1
 
 private theorem transfer_view (s : RAState T) (src dst c : Channel T) :
     (s.transfer src dst).view c =
@@ -88,7 +82,7 @@ private theorem transfer_frame (s : RAState T) (src dst : Channel T) :
       RA.finalMem (s.transfer src dst).bytes = RA.finalMem s.bytes := by
   cases dst <;> exact ⟨rfl, rfl⟩
 
-private theorem sync_step {h : History T} {s : RAState T} {x : Nat}
+theorem sync_step {h : History T} {s : RAState T} {x : Nat}
     (tracks : Tracks h s x) (t : T) (op : Sync T) :
     Tracks (record h (.sync t op)) (s.transfer (op.edge t).1 (op.edge t).2) x := by
   unfold Tracks
@@ -118,8 +112,9 @@ private theorem replay_from {s u : RAState T} {as : List (Action T)}
     simp only [clean, Bool.and_eq_true, Bool.not_eq_true'] at ok
     cases hs with
     | mem hstep =>
-      obtain ⟨sc, tracks'⟩ := mem_step tracks hstep ok.1
-      exact .cons sc (ih _ tracks' ok.2)
+      obtain ⟨sc, tracks'⟩ := mem_step (Data := fun _ => True) (fun x _ => tracks x)
+        (fun _ _ => trivial) hstep ok.1
+      exact .cons sc (ih _ (fun x => tracks' x trivial) ok.2)
     | sync t op =>
       exact .cons (transfer_frame ..).2 (ih _ (fun x => sync_step (tracks x) t op) ok.2)
 
