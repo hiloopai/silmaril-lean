@@ -41,12 +41,12 @@ theorem ends (h : Forced P host c d) (done : ∀ z, ¬Step P host d z)
   · rintro rfl
     exact .refl
 
-variable {s t : Store H} {f : Frame} {vs args : List Val} {i : Instr} {is rest : List Admin}
+variable {s t : Store H} {f g : Frame} {vs args : List Val} {i : Instr} {is rest : List Admin}
 
 /-- The generic head inversion handles a stack prefix and any continuation. -/
 theorem head (fam : famOf (.plain i) ≠ .control) (pf : ProfileFree i)
-    (h : Head P s f args (.plain i) ⟨t, f, is⟩) :
-    Forced P host ⟨s, f, vals (vs ++ args) ++ .plain i :: rest⟩ ⟨t, f, vals vs ++ is ++ rest⟩ := by
+    (h : Head P s f args (.plain i) ⟨t, g, is⟩) :
+    Forced P host ⟨s, f, vals (vs ++ args) ++ .plain i :: rest⟩ ⟨t, g, vals vs ++ is ++ rest⟩ := by
   refine .single ⟨?_, ?_⟩
   · have step := Step.of_noHost host h.toStep
     simpa using Sim.Step.append_right (Sim.Step.vals_left step vs) rest
