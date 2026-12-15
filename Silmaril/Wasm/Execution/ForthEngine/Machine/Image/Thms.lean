@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Execution.ForthEngine.Machine.Thms
 public import Silmaril.Wasm.Execution.ForthEngine.Step.Safety
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Fetch
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Capacity
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Arguments
 
 /-! # Agreement with the resident engine's command plans -/
 
@@ -89,4 +90,52 @@ theorem pagesAfter_commit {pages : Nat} {t : State}
     (Action.done (t, .ok)).pagesAfter pages = max pages (Memory.pagesFor (demand need)) :=
   Proofs.resize ok size
 
+section Provider
+
+variable {write : Cell → Image → List Cell → Image} {p : Nat} {id : Cell} {req : Request}
+
+theorem StackAt.drop {l : Lane} {xs : List Cell} (h : StackAt im l xs) (n : Nat) :
+    StackAt im l (xs.drop n) :=
+  Proofs.stackDrop h n
+
+theorem Rep.baseIndex (h : Rep im s) (hp : p ≤ s.data.length) :
+    im (.hdr .sp) - index p = index (s.data.length - p) :=
+  Proofs.baseIndex h hp
+
+/-- Read arguments in increasing slot index, hence Wasm parameter order. -/
+theorem Rep.arguments (h : Rep im s) (hp : p ≤ s.data.length) :
+    (List.range p).map (fun i => im (.slot .data (im (.hdr .sp) - index p + index i))) =
+      (s.data.take p).reverse :=
+  Proofs.arguments h hp
+
+theorem WritesDown.frame (hw : WritesDown write) {base : Cell} {ys : List Cell} {loc : Loc}
+    (h : ∀ i < ys.length, loc ≠ .slot .data (base + index i)) :
+    write base im ys loc = im loc :=
+  Proofs.frame hw h
+
+/-- Replace the top p cells with a top-first list, then commit the headers. -/
+theorem Rep.replace (h : Rep im s) (hw : WritesDown write) (hp : p ≤ s.data.length)
+    (ys : List Cell) (hn : s.data.length - p + ys.length < 2^32) :
+    let base := im (.hdr .sp) - index p
+    let out := write base im ys
+    Rep ((out.put (.hdr .sp) (base + index ys.length)).put (.hdr .pc) (s.pc + 1))
+      (s.next (ys ++ s.data.drop p)) :=
+  Proofs.replace h hw hp ys hn
+
+theorem Rep.request_args (h : Rep im s) (pre : preflight b env s id = .ok req) :
+    let base := im (.hdr .sp) - index req.args.length
+    (List.range req.args.length).map (fun i => im (.slot .data (base + index i))) = req.args :=
+  Proofs.requestArgs h pre
+
+/-- The capacity check in preflight suffices for every arity-correct
+Wasm-order reply. The input image must still represent the incoming VM. -/
+theorem Rep.request_commit (h : Rep im s) (hw : WritesDown write)
+    (pre : preflight b env s id = .ok req) (ys : List Cell) (arity : ys.length = req.outputs) :
+    let base := im (.hdr .sp) - index req.args.length
+    let out := write base im ys.reverse
+    Rep ((out.put (.hdr .sp) (base + index req.outputs)).put (.hdr .pc) (s.pc + 1))
+      (commit s req ys) :=
+  Proofs.requestCommit h hw pre ys arity
+
+end Provider
 end Silmaril.Wasm.Execution.ForthEngine.Machine
