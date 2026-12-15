@@ -2,6 +2,7 @@ module
 
 import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Thms
 public meta import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Flat
+public meta import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Graph
 
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks
 open Vex
@@ -92,6 +93,21 @@ private theorem erasure : ∃ a b : Calls.Block, a ≠ b ∧ compile a = compile
   have := congrArg (fun x : Calls.Block => x.raw.statements.length) h
   contradiction
 
+-- Evaluate the reconstructed graph independently of the equality proof.
+#guard ((Graph.execute {} (Graph.roundTrip mixed) 6 init).toOption.map observe) == some result
+#guard match Graph.execute {} (Graph.roundTrip [sample unknown]) 1 init with
+  | .error (.vex (.unsupportedCCall "not_a_registered_helper" 64 1)) => true
+  | _ => false
+
+private theorem nested_roundTrip : (Graph.execute {} (Graph.roundTrip mixed) 6 init).map observe =
+    .ok result := by
+  rw [Graph.roundTrip, graph_correct]
+  exact nested
+
+#print axioms graph_step
+#print axioms graph_correct
+#print axioms roundTrip_correct
+#print axioms nested_roundTrip
 #print axioms step_correct
 #print axioms execute_correct
 #print axioms normalized_correct

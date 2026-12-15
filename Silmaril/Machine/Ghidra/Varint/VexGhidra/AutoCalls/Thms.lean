@@ -1,8 +1,10 @@
 module
 
 public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Flat
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Graph
 public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Reverse
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Program
+import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Graph
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Allocation
 
 /-! The flat compiler needs no admission test, fuel adjustment or semantic certificate. -/
@@ -31,5 +33,17 @@ theorem forward_append (a b : List Calls.Block) :
 
 theorem reverse_append (a b : List (Calls.Code Calls.Terminal)) :
     toVex (a ++ b) = toVex a ++ toVex b := List.map_append
+
+theorem graph_step (l : Codec.Layout) (b : Block) (s : Calls.Machine) :
+    Graph.step l (Graph.block b) s = step l b s :=
+  Graph.Proofs.step l b s
+
+theorem graph_correct (l : Codec.Layout) (bs : List Block) :
+    Graph.execute l (Graph.ofFlat bs) = execute l bs :=
+  Graph.Proofs.program l bs
+
+theorem roundTrip_correct (l : Codec.Layout) (bs : List Calls.Block) :
+    Graph.execute l (Graph.roundTrip bs) = Calls.execute l bs :=
+  (graph_correct l (toPCode bs)).trans (execute_correct l bs)
 
 end Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls
