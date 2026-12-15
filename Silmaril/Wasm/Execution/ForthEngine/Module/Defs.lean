@@ -63,6 +63,7 @@ def Export.decl (e : Export) (n : Nat) : Wasm.Export := ⟨e.name, .func (e.idx 
 /-- Optional definitions use absolute indices. Function and type bases
 are `n + 10` and `n + 4`. Tables and element segments start at zero. -/
 structure Extra where
+  maxPages : Option Nat := none
   types : List RecType := []
   funcs : List Func := []
   tables : List Table := []
@@ -70,14 +71,15 @@ structure Extra where
   exports : List Wasm.Export := []
   deriving Repr
 
-def memory : MemoryType := ⟨.i32, ⟨1, some 65536⟩⟩
+def memory (maxPages : Option Nat) : MemoryType :=
+  ⟨.i32, ⟨1, maxPages.map (Fin.ofNat _)⟩⟩
 
 /-- Raw assembly. Additional exports must be functions for the private
 memory and table contract. There is no implicit start function. -/
 def assemble (ws : Words.Table) (b : Bodies) (extra : Extra := {}) : Wasm.Module where
   types := Words.types ws ++ abiTypes ++ extra.types
   imports := Words.imports ws
-  memories := [memory]
+  memories := [memory extra.maxPages]
   funcs := Export.all.map (·.func ws.length b) ++ extra.funcs
   tables := extra.tables
   elems := extra.elems
