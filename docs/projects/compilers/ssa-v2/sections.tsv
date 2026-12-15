@@ -1,0 +1,1010 @@
+note	first	last	work	heading_or_label
+concurrent/README	1	12	Adequacy	The concurrent calculus
+concurrent/README	13	37	Adequacy	The files
+concurrent/README	38	58	Adequacy	How to read it
+concurrent/README	59	84	Adequacy	The system in a few lines
+concurrent/README	85	105	Adequacy	What is proved, and how
+concurrent/README	106	141	Adequacy	Where it came from
+concurrent/README	142	166	Notes	Link definitions
+concurrent/equations	1	24	Laws	The concurrent calculus: the equational theory
+concurrent/equations	25	26	Laws	§4 Equations
+concurrent/equations	27	87	Laws	4.0 The theory at a glance
+concurrent/equations	88	110	Laws	4.1 Conventions
+concurrent/equations	111	207	Laws	4.2 Values
+concurrent/equations	208	296	Laws	4.3 Structural rules
+concurrent/equations	297	382	Laws	4.4 Congruence
+concurrent/equations	383	461	Laws	4.5 β and η
+concurrent/equations	462	564	Laws	4.6 Fix
+concurrent/equations	565	633	Laws	4.7 Actions
+concurrent/equations	634	795	Laws	4.8 Ghost operations
+concurrent/equations	796	869	Laws	4.9 Up to an assertion
+concurrent/equations	870	925	Laws	4.10 Effect-dependent equations
+concurrent/equations	926	1002	Laws	4.11 Derived rules and definitions
+concurrent/equations	1003	1127	Laws	4.12 Threads and locks
+concurrent/equations	1128	1168	Laws	4.13 Equations that are not rules
+concurrent/equations	1169	1197	Laws	4.14 Held off, and open
+concurrent/equations	1198	1244	Notes	Link definitions
+concurrent/lean	1	14	Adequacy	The concurrent calculus: the theory on paper and the Lean
+concurrent/lean	15	79	Adequacy	1 In one page
+concurrent/lean	80	189	Judgements	2 Syntax and typing (syntax.md)
+concurrent/lean	190	233	Laws	3 Equations (equations.md)
+concurrent/lean	234	291	Safety	4 The model (model.md)
+concurrent/lean	292	303	Safety	§4 Item 1
+concurrent/lean	304	304	Safety	§4 Item 2
+concurrent/lean	305	305	Safety	§4 Item 3
+concurrent/lean	306	306	Safety	§4 Item 4
+concurrent/lean	307	307	Safety	§4 Item 5
+concurrent/lean	308	308	Safety	§4 Item 6
+concurrent/lean	309	309	Safety	§4 Item 7
+concurrent/lean	310	318	Safety	§4 Item 8
+concurrent/lean	319	320	Safety	§4 Item 9
+concurrent/lean	321	326	Safety	§4 Item 10
+concurrent/lean	327	333	Safety	§4 Item 11
+concurrent/lean	334	338	Safety	§4 Item 12
+concurrent/lean	339	343	Safety	§4 Item 13
+concurrent/lean	344	349	Safety	§4 Item 14
+concurrent/lean	350	352	Safety	§4 Item 15
+concurrent/lean	353	360	Safety	§4 Item 16
+concurrent/lean	361	369	Safety	§4 Item 17
+concurrent/lean	370	378	Safety	§4 Item 18
+concurrent/lean	379	383	Safety	§4 Item 19
+concurrent/lean	384	390	Safety	§4 Item 20
+concurrent/lean	391	399	Safety	§4 Item 21
+concurrent/lean	400	409	Safety	§4 Item 22
+concurrent/lean	410	609	Adequacy	5 The theorems (theorems.md)
+concurrent/lean	610	630	Parallel	6 What the Lean has that this theory does not use
+concurrent/lean	631	634	Adequacy	7 What is to be done in Lean, in the order of dependence
+concurrent/lean	635	635	Adequacy	§7 Item 1
+concurrent/lean	636	636	Adequacy	§7 Item 2
+concurrent/lean	637	637	Adequacy	§7 Item 3
+concurrent/lean	638	643	Adequacy	§7 Item 4
+concurrent/lean	644	659	Adequacy	§7 Item 5
+concurrent/lean	660	660	Adequacy	§7 Item 6
+concurrent/lean	661	696	Adequacy	§7 Item 7
+concurrent/lean	697	716	Adequacy	§7 Item 8
+concurrent/lean	717	720	Adequacy	§7 Item 9
+concurrent/lean	721	733	Adequacy	§7 Item 10
+concurrent/lean	734	798	Notes	Link definitions
+concurrent/model	1	21	Adequacy	The concurrent calculus: the model
+concurrent/model	22	23	Adequacy	§5 The model
+concurrent/model	24	181	Adequacy	5.1 What a model is: the monad, and what is asked of it
+concurrent/model	182	294	Executions	5.2 The machine
+concurrent/model	295	351	Executions	5.3 Trees and thread trees
+concurrent/model	352	445	Executions	5.4 Runs of a tree in the machine
+concurrent/model	446	536	Safety	5.5 The scheduler
+concurrent/model	537	623	Safety	5.6 Parts: tokens, formulas, the obligation token
+concurrent/model	624	711	Safety	5.7 Safety
+concurrent/model	712	912	Segments	5.8 Runs along frames, and segments
+concurrent/model	913	967	Segments	5.9 Resumptions over segments
+concurrent/model	968	1112	Pools	5.10 Pools with their parts
+concurrent/model	1113	1166	Judgements	5.11 Denotations
+concurrent/model	1167	1291	Judgements	5.12 The meaning of the judgements
+concurrent/model	1292	1315	Adequacy	5.13 How the construction meets 5.1
+concurrent/model	1316	1372	Notes	Link definitions
+concurrent/proofs-laws	1	13	Laws	Proofs: the laws, and soundness
+concurrent/proofs-laws	14	40	Laws	([L1]) The laws of the actions and of the ghost operations
+concurrent/proofs-laws	41	127	Laws	([L2]) The laws of threads and locks
+concurrent/proofs-laws	128	211	Laws	([L3]) Effects
+concurrent/proofs-laws	212	247	Laws	([L4]) The rules of equality
+concurrent/proofs-laws	248	319	Adequacy	([T1]) Typing is sound
+concurrent/proofs-laws	320	340	Adequacy	([T1′]) A typed closed program
+concurrent/proofs-laws	341	386	Adequacy	([T2]) The equations are sound
+concurrent/proofs-laws	387	395	Adequacy	([T3]) A derivable equation is an equality by programs with holes
+concurrent/proofs-laws	396	440	Adequacy	([T4]) Effects are kept by an equation without a law of threads
+concurrent/proofs-laws	441	454	Adequacy	([T5]) What an effect says of a program
+concurrent/proofs-laws	455	509	Notes	Link definitions
+concurrent/proofs-machine	1	10	Executions	Proofs: trees, the machine, and frames that move
+concurrent/proofs-machine	11	26	Executions	([M0]) Names
+concurrent/proofs-machine	27	40	Executions	([M1]) The monad
+concurrent/proofs-machine	41	51	Executions	([M2]) Runs compose
+concurrent/proofs-machine	52	59	Executions	([M3]) Triples compose; the frame
+concurrent/proofs-machine	60	70	Executions	([M5]) Iteration
+concurrent/proofs-machine	71	87	Executions	([M7]) The ghost steps and the standard model
+concurrent/proofs-machine	88	103	Parallel	([A1]) Typed trees are movable
+concurrent/proofs-machine	104	115	Parallel	([A2]) A pool is its threads
+concurrent/proofs-machine	116	186	Parallel	([A3]) `≈_∥` is a congruence
+concurrent/proofs-machine	187	209	Parallel	([A4]) Steps that can be merged
+concurrent/proofs-machine	210	254	Parallel	([A5]) The laws along frames
+concurrent/proofs-machine	255	286	Parallel	([A6]) A local thread that is never blocked
+concurrent/proofs-machine	287	333	Notes	Link definitions
+concurrent/proofs-monad	1	16	Segments	Proofs: segments and resumptions
+concurrent/proofs-monad	17	42	Segments	([G1]) `Seg` is a monad
+concurrent/proofs-monad	43	71	Segments	([G2]) `Seg` is a complete Elgot monad
+concurrent/proofs-monad	72	89	Segments	([G3]) `seg` is a morphism
+concurrent/proofs-monad	90	121	Segments	([G4]) Resumptions
+concurrent/proofs-monad	122	165	Segments	([G5]) `≈_T` is a congruence at a type
+concurrent/proofs-monad	166	219	Segments	([G6]) The first method
+concurrent/proofs-monad	220	249	Notes	Link definitions
+concurrent/proofs-pools	1	14	Pools	Proofs: pools
+concurrent/proofs-pools	15	44	Pools	([P0]) A pool of safe threads is safe
+concurrent/proofs-pools	45	68	Pools	([P1]) Frame
+concurrent/proofs-pools	69	92	Pools	([P2]) Side by side
+concurrent/proofs-pools	93	112	Pools	([P3]) One thread replaced
+concurrent/proofs-pools	113	165	Pools	([P4]) Substitution
+concurrent/proofs-pools	166	178	Pools	([P5]) Closed programs
+concurrent/proofs-pools	179	187	Pools	([P6]) Adequacy
+concurrent/proofs-pools	188	209	Pools	([P7]) `≈_T` implies `≃`
+concurrent/proofs-pools	210	227	Pools	([P8]) The order
+concurrent/proofs-pools	228	284	Pools	([P9]) Code with no thread node
+concurrent/proofs-pools	285	316	Notes	Link definitions
+concurrent/proofs-safety	1	15	Safety	Proofs: the scheduler and safety
+concurrent/proofs-safety	16	40	Safety	([K1]) Tokens
+concurrent/proofs-safety	41	63	Safety	([K2]) The pool
+concurrent/proofs-safety	64	167	Safety	([K3]) The laws of safety
+concurrent/proofs-safety	168	188	Safety	([K4]) The nodes
+concurrent/proofs-safety	189	244	Safety	([K5]) A good state runs safely
+concurrent/proofs-safety	245	272	Safety	([K6]) A thread that waits
+concurrent/proofs-safety	273	287	Safety	([K7]) No deadlock
+concurrent/proofs-safety	288	313	Safety	([K8]) No infinite run
+concurrent/proofs-safety	314	335	Notes	Link definitions
+concurrent/proofs-syntax	1	15	Judgements	Proofs: the syntax
+concurrent/proofs-syntax	16	27	Judgements	([S1]) Shape
+concurrent/proofs-syntax	28	40	Judgements	([S2]) Weakening
+concurrent/proofs-syntax	41	66	Judgements	([S3]) Substitution of values and of logical terms
+concurrent/proofs-syntax	67	92	Judgements	([S5]) Frame is admissible
+concurrent/proofs-syntax	93	113	Judgements	([S4]) Substitution for the stoup
+concurrent/proofs-syntax	114	132	Judgements	([S13]) `then` is admissible
+concurrent/proofs-syntax	133	144	Judgements	([S6]) Generation
+concurrent/proofs-syntax	145	153	Judgements	([S10]) Typing and equality are well defined together
+concurrent/proofs-syntax	154	173	Judgements	([S14]) The derived formers
+concurrent/proofs-syntax	174	178	Judgements	([S7]), ([S8]), ([S9]), ([S12])
+concurrent/proofs-syntax	179	207	Notes	Link definitions
+concurrent/syntax	1	34	Judgements	The concurrent calculus: syntax and typing
+concurrent/syntax	35	36	Judgements	§1 Syntax
+concurrent/syntax	37	99	Judgements	1.1 Signature
+concurrent/syntax	100	184	Judgements	1.2 Grammar
+concurrent/syntax	185	268	Judgements	1.3 The assertion logic
+concurrent/syntax	269	327	Judgements	1.4 Conventions
+concurrent/syntax	328	453	Judgements	1.5 Effects
+concurrent/syntax	454	541	Judgements	1.6 Tokens, formulas and levels
+concurrent/syntax	542	575	Judgements	§2 Judgements
+concurrent/syntax	576	577	Judgements	§3 Typing
+concurrent/syntax	578	601	Judgements	3.1 Well-formedness
+concurrent/syntax	602	630	Judgements	3.2 Entailment
+concurrent/syntax	631	682	Judgements	3.3 Values
+concurrent/syntax	683	706	Judgements	3.4 Subtyping of label types
+concurrent/syntax	707	784	Judgements	3.5 Label terms
+concurrent/syntax	785	857	Judgements	3.6 Regions
+concurrent/syntax	858	882	Judgements	3.7 Remarks on the rules
+concurrent/syntax	883	959	Judgements	3.8 Ghost operations
+concurrent/syntax	960	1052	Judgements	3.9 Effects
+concurrent/syntax	1053	1128	Judgements	3.10 The total mode
+concurrent/syntax	1129	1231	Judgements	3.11 Threads and locks
+concurrent/syntax	1232	1271	Judgements	3.12 Derived formers, and closed programs
+concurrent/syntax	1272	1305	Judgements	3.13 What is left open
+concurrent/syntax	1306	1350	Notes	Link definitions
+concurrent/theorems	1	29	Adequacy	The concurrent calculus: the theorems
+concurrent/theorems	30	31	Adequacy	§6 Theorems
+concurrent/theorems	32	129	Adequacy	6.0 At a glance
+concurrent/theorems	130	135	Judgements	6.1 Syntax
+concurrent/theorems	136	141	Judgements	S1
+concurrent/theorems	142	144	Judgements	S2
+concurrent/theorems	145	153	Judgements	S3
+concurrent/theorems	154	160	Judgements	S5
+concurrent/theorems	161	172	Judgements	S4
+concurrent/theorems	173	178	Judgements	S13
+concurrent/theorems	179	192	Judgements	S6
+concurrent/theorems	193	198	Judgements	S10
+concurrent/theorems	199	202	Judgements	S14
+concurrent/theorems	203	220	Judgements	S7
+concurrent/theorems	221	226	Judgements	S8 S9 S12
+concurrent/theorems	227	229	Judgements	S11
+concurrent/theorems	230	233	Adequacy	6.2 Semantics
+concurrent/theorems	234	239	Executions	A. Names, trees, the machine
+concurrent/theorems	240	246	Executions	M0
+concurrent/theorems	247	252	Executions	M1
+concurrent/theorems	253	257	Executions	M2
+concurrent/theorems	258	261	Executions	M3
+concurrent/theorems	262	265	Executions	M5
+concurrent/theorems	266	272	Ghosts	M7
+concurrent/theorems	273	274	Parallel	B. Frames that move
+concurrent/theorems	275	281	Parallel	A1
+concurrent/theorems	282	287	Parallel	A2
+concurrent/theorems	288	295	Parallel	A3
+concurrent/theorems	296	301	Parallel	A4
+concurrent/theorems	302	318	Parallel	A5
+concurrent/theorems	319	326	Parallel	A6
+concurrent/theorems	327	328	Safety	C. The scheduler and safety
+concurrent/theorems	329	332	Safety	K1
+concurrent/theorems	333	337	Safety	K2
+concurrent/theorems	338	353	Safety	K3
+concurrent/theorems	354	358	Safety	K4
+concurrent/theorems	359	371	Safety	K5
+concurrent/theorems	372	376	Safety	K6
+concurrent/theorems	377	379	Safety	K7
+concurrent/theorems	380	385	Safety	K8
+concurrent/theorems	386	387	Segments	D. Segments and resumptions
+concurrent/theorems	388	402	Segments	G1
+concurrent/theorems	403	406	Segments	G2
+concurrent/theorems	407	412	Segments	G3
+concurrent/theorems	413	424	Segments	G4
+concurrent/theorems	425	436	Segments	G5
+concurrent/theorems	437	441	Segments	G6
+concurrent/theorems	442	446	Pools	E. Pools
+concurrent/theorems	447	453	Pools	P0
+concurrent/theorems	454	459	Pools	P1
+concurrent/theorems	460	465	Pools	P2
+concurrent/theorems	466	471	Pools	P3
+concurrent/theorems	472	486	Pools	P4
+concurrent/theorems	487	496	Pools	P5
+concurrent/theorems	497	502	Pools	P6
+concurrent/theorems	503	511	Pools	P7
+concurrent/theorems	512	519	Pools	P8
+concurrent/theorems	520	528	Pools	P9
+concurrent/theorems	529	530	Laws	F. The laws
+concurrent/theorems	531	538	Laws	L1
+concurrent/theorems	539	551	Laws	L2
+concurrent/theorems	552	571	Laws	L3
+concurrent/theorems	572	577	Laws	L4
+concurrent/theorems	578	583	Executions	G. In one frame: what the calculus without threads has
+concurrent/theorems	584	586	Executions	M4
+concurrent/theorems	587	590	Executions	M6 M6p
+concurrent/theorems	591	594	Executions	M8
+concurrent/theorems	595	598	Ghosts	M9
+concurrent/theorems	599	601	Executions	M10
+concurrent/theorems	602	605	Executions	M11
+concurrent/theorems	606	609	Executions	M12
+concurrent/theorems	610	614	Adequacy	6.3 Syntax and semantics together
+concurrent/theorems	615	627	Adequacy	T1
+concurrent/theorems	628	633	Adequacy	T1p
+concurrent/theorems	634	650	Adequacy	T2
+concurrent/theorems	651	661	Adequacy	T3
+concurrent/theorems	662	683	Adequacy	T4
+concurrent/theorems	684	693	Adequacy	T5
+concurrent/theorems	694	695	Morphisms	6.4 Open
+concurrent/theorems	696	719	Morphisms	C0 C1 C2 C3 C4
+concurrent/theorems	720	742	Adequacy	6.5 The order of dependence
+concurrent/theorems	743	836	Notes	Link definitions
+heap-monad	1	33	Heaps	A commutative state monad over heaps
+heap-monad	34	35	Heaps	§1 Setting
+heap-monad	36	54	Heaps	1.1 Nominal sets
+heap-monad	55	76	Heaps	1.2 Heaps
+heap-monad	77	78	Heaps	§2 Families over heaps
+heap-monad	79	96	Heaps	2.1 The category
+heap-monad	97	107	Heaps	2.2 The tensor
+heap-monad	108	120	Heaps	2.3 The function space
+heap-monad	121	145	Heaps	2.4 Proposition: `𝓗` is symmetric monoidal closed
+heap-monad	146	156	Heaps	2.5 Remarks
+heap-monad	157	214	Heaps	2.6 Truth values
+heap-monad	215	216	Heaps	§3 Name restriction
+heap-monad	217	231	Heaps	3.1 Definition
+heap-monad	232	268	Heaps	3.2 Lemma
+heap-monad	269	270	Heaps	§4 The monad `T`
+heap-monad	271	298	Heaps	4.1 Definition
+heap-monad	299	335	Heaps	4.2 Proposition: `T` is a monad on `𝓗`
+heap-monad	336	460	Heaps	4.3 Proposition: `T` is strong for `⊗`
+heap-monad	461	503	Heaps	4.4 Theorem: `T` is commutative
+heap-monad	504	509	Heaps	4.5 Remark: partial correctness
+heap-monad	510	511	Heaps	§5 The global state monad
+heap-monad	512	545	Heaps	5.1 `T₀`
+heap-monad	546	579	Heaps	5.2 Locality
+heap-monad	580	603	Heaps	5.3 Proposition: separate footprints commute
+heap-monad	604	629	Heaps	5.4 Comparison with a frame-preserving precondition
+heap-monad	630	645	Heaps	§6 Not done
+lab-assertions-fork	1	45	Judgements	λ_lab with assertions: fork and join — a plan
+lab-assertions-fork	46	47	Judgements	§1 The calculus
+lab-assertions-fork	48	74	Judgements	1.1 Formers
+lab-assertions-fork	75	110	Judgements	1.2 Rules
+lab-assertions-fork	111	112	Safety	§2 The semantics
+lab-assertions-fork	113	131	Safety	2.1 Thread trees
+lab-assertions-fork	132	169	Safety	2.2 The scheduler is a handler
+lab-assertions-fork	170	178	Safety	2.3 What is proved about it
+lab-assertions-fork	179	180	Safety	§3 The logic
+lab-assertions-fork	181	198	Safety	3.1 Formulas
+lab-assertions-fork	199	215	Safety	3.2 The world
+lab-assertions-fork	216	241	Safety	3.3 Safety is the meaning of a judgement
+lab-assertions-fork	242	280	Safety	3.4 The total mode
+lab-assertions-fork	281	286	Fairness	§4 Fairness
+lab-assertions-fork	287	307	Fairness	4.1 What needs it
+lab-assertions-fork	308	330	Fairness	4.2 How it is added
+lab-assertions-fork	331	349	RA	§5 Release/acquire
+lab-assertions-fork	350	374	Parallel	§6 What happens to the par note and to the Lean
+lab-assertions-fork	375	474	Fairness	§7 Stages
+lab-assertions-fork	475	495	Safety	§8 What to check first
+lab-assertions-fork	496	499	Judgements	§9 Decisions
+lab-assertions-fork	500	501	Safety	§9 Decision 1
+lab-assertions-fork	502	502	Safety	§9 Decision 2
+lab-assertions-fork	503	504	Safety	§9 Decision 3
+lab-assertions-fork	505	508	Safety	§9 Decision 4
+lab-assertions-fork	509	509	RA	§9 Decision 5
+lab-assertions-fork	510	511	Fairness	§9 Decision 6
+lab-assertions-fork	512	514	Pools	§9 Decision 7
+lab-assertions-fork	515	515	Judgements	§9 Decision 8
+lab-assertions-fork	516	519	Parallel	§9 Decision 9
+lab-assertions-fork	520	521	Laws	§9 Decision 10
+lab-assertions-fork	522	523	Laws	§9 Decision 11
+lab-assertions-fork	524	526	Segments	§9 Decision 12
+lab-assertions-fork	527	530	Judgements	§9 Decision 13
+lab-assertions-fork	531	535	Laws	§9 Decision 14
+lab-assertions-fork	536	539	Segments	§9 Decision 15
+lab-assertions-fork	540	543	Judgements	§9 Decision 16
+lab-assertions-fork	544	547	Laws	§9 Decision 17
+lab-assertions-fork	548	551	Adequacy	§9 Decision 18
+lab-assertions-fork	552	555	Laws	§9 Decision 19
+lab-assertions-fork	556	560	Pools	§9 Decision 20
+lab-assertions-fork	561	569	Safety	§9 Decision 21
+lab-assertions-fork	570	578	Pools	§9 Decision 22
+lab-assertions-fork	579	587	Adequacy	§9 Decision 23
+lab-assertions-fork	588	600	Judgements	§9 Decision 24
+lab-assertions-fork	601	606	Pools	§9 Decision 25
+lab-assertions-fork	607	614	Pools	§9 Decision 26
+lab-assertions-fork	615	618	Adequacy	§9 Decision 27
+lab-assertions-fork	619	627	Pools	§9 Decision 28
+lab-assertions-fork	628	632	Segments	§9 Decision 29
+lab-assertions-fork	633	638	Pools	§9 Decision 30
+lab-assertions-fork	639	644	Adequacy	§9 Decision 31
+lab-assertions-fork	645	647	Laws	§9 Decision 32
+lab-assertions-fork	648	652	Judgements	§9 Decision 33
+lab-assertions-ideas	1	40	Transformers	λ_lab with assertions, ideas: types as heap predicates, and equality relative to a precondition
+lab-assertions-ideas	41	42	Transformers	§1 The model
+lab-assertions-ideas	43	60	Transformers	1.1 Heaps and assertions
+lab-assertions-ideas	61	90	Transformers	1.2 Behaviours
+lab-assertions-ideas	91	107	Transformers	1.3 Locality
+lab-assertions-ideas	108	132	Transformers	1.4 Instructions
+lab-assertions-ideas	133	155	Transformers	1.5 Interpretation of λ_lab
+lab-assertions-ideas	156	157	Transformers	§2 The type system
+lab-assertions-ideas	158	174	Transformers	2.1 Types and judgements
+lab-assertions-ideas	175	227	Transformers	2.2 Rules
+lab-assertions-ideas	228	248	Transformers	§3 Soundness
+lab-assertions-ideas	249	250	Transformers	§4 Relative equality
+lab-assertions-ideas	251	262	Transformers	4.1 The judgement
+lab-assertions-ideas	263	302	Transformers	4.2 Rules
+lab-assertions-ideas	303	325	Transformers	4.3 Guards
+lab-assertions-ideas	326	346	Transformers	4.4 The frame rule for equations fails
+lab-assertions-ideas	347	367	Transformers	§5 New equations
+lab-assertions-ideas	368	389	Transformers	5.1 Axioms of the heap instructions
+lab-assertions-ideas	390	407	Transformers	5.2 Safety
+lab-assertions-ideas	408	428	Transformers	5.3 Contents
+lab-assertions-ideas	429	444	Transformers	5.4 Separation: no aliasing
+lab-assertions-ideas	445	489	Transformers	5.5 The frame: abstract instructions
+lab-assertions-ideas	490	506	Transformers	5.6 Facts from specifications
+lab-assertions-ideas	507	517	Transformers	5.7 Control
+lab-assertions-ideas	518	544	Transformers	5.8 Loops
+lab-assertions-ideas	545	591	Transformers	5.9 Promoting a cell to a variable
+lab-assertions-ideas	592	606	Transformers	5.10 An example
+lab-assertions-ideas	607	619	Transformers	5.11 What does not become provable
+lab-assertions-ideas	620	621	Transformers	§6 Completeness
+lab-assertions-ideas	622	629	Transformers	6.1 What the existing theorem says
+lab-assertions-ideas	630	640	Transformers	6.2 Three classes
+lab-assertions-ideas	641	656	Transformers	6.3 A limit
+lab-assertions-ideas	657	682	Transformers	6.4 The reduction to guards
+lab-assertions-ideas	683	702	Transformers	6.5 Target A: abstract completeness, for (K1)
+lab-assertions-ideas	703	739	Transformers	6.6 Target B: loop-free regions over standard heaps
+lab-assertions-ideas	740	765	Transformers	6.7 Target C: loops without data
+lab-assertions-ideas	766	795	Transformers	6.8 Target D: the whole language, relative to an oracle
+lab-assertions-ideas	796	806	Transformers	6.9 Order of work
+lab-assertions-ideas	807	820	Transformers	§7 Not done
+lab-assertions-issues	1	20	Refinement	λ_lab with assertions: issues
+lab-assertions-issues	21	30	Refinement	1. Substitution of effectful terms
+lab-assertions-issues	31	52	Refinement	The problem
+lab-assertions-issues	53	68	Refinement	Why it is more than one case
+lab-assertions-issues	69	98	Refinement	A candidate that was not adopted
+lab-assertions-issues	99	122	Refinement	Questions
+lab-assertions-issues	123	127	Refinement	2. The equations of λ_lab at refined types
+lab-assertions-issues	128	133	Refinement	The statement
+lab-assertions-issues	134	146	Refinement	Decisions
+lab-assertions-issues	147	157	Refinement	Why the proof is not a direct induction
+lab-assertions-issues	158	181	Refinement	Plan
+lab-assertions-issues	182	222	Refinement	What is already seen to be missing
+lab-assertions-issues	223	237	Refinement	Questions
+lab-assertions-issues	238	242	Refinement	3. Whether `fix` needs its first argument
+lab-assertions-issues	243	247	Refinement	The question
+lab-assertions-issues	248	266	Refinement	Why there are two arguments
+lab-assertions-issues	267	288	Refinement	The one-argument form
+lab-assertions-issues	289	305	Refinement	What the first argument buys
+lab-assertions-issues	306	312	Refinement	What the one-argument form would simplify
+lab-assertions-issues	313	317	Refinement	Position
+lab-assertions-issues	318	331	Refinement	Questions
+lab-assertions-issues	332	338	Ghosts	4. What an `inhale` may name
+lab-assertions-issues	339	354	Ghosts	The problem
+lab-assertions-issues	355	384	Ghosts	The definition adopted for now
+lab-assertions-issues	385	411	Ghosts	The alternative
+lab-assertions-issues	412	433	Ghosts	Questions
+lab-assertions-lean	1	15	Refinement	λ_lab with assertions: decisions and scope for the Lean formalization
+lab-assertions-lean	16	42	Refinement	§1 Decisions
+lab-assertions-lean	43	68	Refinement	§2 Scope
+lab-assertions-lean	69	108	Refinement	§3 Confirmed
+lab-assertions-lean	109	118	Refinement	§4 Open
+lab-assertions-lean	119	648	Refinement	§5 What is formalized
+lab-assertions-monad	1	10	Segments	The monad of threads
+lab-assertions-monad	11	31	Segments	§1 What it is for
+lab-assertions-monad	32	154	Segments	§2 Segments
+lab-assertions-monad	155	204	Segments	§3 Resumptions over segments
+lab-assertions-monad	205	226	Pools	§4 The model on pools
+lab-assertions-monad	227	268	Pools	4.1 Three things that the laws force
+lab-assertions-monad	269	288	Pools	4.2 Nodes with their formulas
+lab-assertions-monad	289	329	Pools	4.3 A pool with its parts
+lab-assertions-monad	330	368	Pools	4.4 Traces, and what a pool shows
+lab-assertions-monad	369	382	Pools	4.5 Equality
+lab-assertions-monad	383	460	Pools	4.6 Three lemmas
+lab-assertions-monad	461	508	Pools	4.7 Theorem 2: substitution
+lab-assertions-monad	509	536	Pools	4.8 Closed programs; Theorem 3
+lab-assertions-monad	537	551	Pools	4.9 `≈_T` implies `≃`
+lab-assertions-monad	552	620	Pools	4.10 The laws of threads
+lab-assertions-monad	621	646	Pools	4.11 The rules of equality
+lab-assertions-monad	647	664	Pools	4.12 The order
+lab-assertions-monad	665	687	Pools	4.13 Not checked, and open
+lab-assertions-monad	688	698	Laws	§5 What each law asks of the model
+lab-assertions-monad	699	713	Segments	§6 To do
+lab-assertions-par	1	90	Parallel	λ_lab with assertions: threads on separate parts
+lab-assertions-par	91	92	Parallel	§1 Syntax and rules
+lab-assertions-par	93	102	Parallel	1.1 The formers
+lab-assertions-par	103	133	Parallel	1.2 Typing
+lab-assertions-par	134	151	Parallel	1.3 The sequential image
+lab-assertions-par	152	174	Parallel	1.4 Equations
+lab-assertions-par	175	210	Parallel	1.5 An effect for `spawn`
+lab-assertions-par	211	215	Parallel	§2 Pools of two threads
+lab-assertions-par	216	241	Parallel	2.1 Steps, runs, outcomes
+lab-assertions-par	242	276	Parallel	2.2 The earlier semantics
+lab-assertions-par	277	278	Parallel	§6 Limits and open points
+lab-assertions-par	279	298	Parallel	6.1 Counterexample: a thread that inhales
+lab-assertions-par	299	323	Parallel	6.2 Counterexample: `ro-inv` for a region that spawns
+lab-assertions-par	324	357	Parallel	6.3 Counterexample: agreement beside a thread that inhales
+lab-assertions-par	358	431	Parallel	6.4 Theorem: agreement beside a local thread
+lab-assertions-par	432	439	Parallel	6.5 What 6.3 and 6.4 leave
+lab-assertions-par	440	447	Parallel	§7 Frames that move
+lab-assertions-par	448	474	Parallel	7.1 Runs along a sequence of frames
+lab-assertions-par	475	501	Parallel	7.2 Lemma: projection, and the triple of `par`
+lab-assertions-par	502	532	Parallel	7.3 Theorem: `≈_∥` is a congruence for `par`
+lab-assertions-par	533	557	Parallel	7.4 Corollaries: when `≈` is enough
+lab-assertions-par	558	586	Parallel	7.5 Lemma: steps that can be merged
+lab-assertions-par	587	628	Parallel	7.6 The laws of the note in frames that move
+lab-assertions-par	629	632	Parallel	§8 Locks
+lab-assertions-par	633	650	Parallel	8.1 Formers and rules
+lab-assertions-par	651	671	Parallel	8.2 The machine with locks
+lab-assertions-par	672	677	Parallel	8.3 The local reading
+lab-assertions-par	678	769	Parallel	8.4 Theorem: the rule of `par` with locks
+lab-assertions-par	770	790	Parallel	8.5 Equality with locks
+lab-assertions-par	791	813	Parallel	8.6 Triples in the machine with locks
+lab-assertions-par	814	938	Parallel	8.7 `take`: the names of a lock are known
+lab-assertions-par	939	1055	Parallel	8.8 Known names: a `take` that invents no name
+lab-assertions-par	1056	1063	RA	§9 Release/acquire
+lab-assertions-par	1064	1092	RA	9.1 The memory
+lab-assertions-par	1093	1129	RA	9.2 The state as a separation algebra
+lab-assertions-par	1130	1175	RA	9.3 The conditions on a model
+lab-assertions-par	1176	1177	RA	9.4 Threads on separate parts, and a lock that holds a view
+lab-assertions-par	1178	1189	RA	9.4(a)
+lab-assertions-par	1190	1219	RA	9.4(b)
+lab-assertions-par	1220	1264	RA	9.4(c)
+lab-assertions-par	1265	1338	RA	9.4(d)
+lab-assertions-par	1339	1348	RA	9.4(e)
+lab-assertions-par	1349	1355	RA	9.5 Refinement
+lab-assertions-par	1356	1434	RA	9.5(a)
+lab-assertions-par	1435	1474	RA	9.5(b)
+lab-assertions-par	1475	1534	RA	9.5(c)
+lab-assertions-par	1535	1554	RA	9.5(d)
+lab-assertions-par	1555	1609	RA	9.5(e)
+lab-assertions-par	1610	1617	RA	9.5(f)
+lab-assertions-par	1618	1623	RA	9.5(g)
+lab-assertions-par	1624	1633	RA	9.6 What does not carry over
+lab-assertions-par	1634	1639	Parallel	§10 Threads as trees
+lab-assertions-par	1640	1655	Parallel	10.1 The choice of a scheduler
+lab-assertions-par	1656	1685	Parallel	10.2 Interleaving
+lab-assertions-par	1686	1737	Parallel	10.3 Theorem: the runs of `c₁ ∥ c₂` are the runs of the pool
+lab-assertions-par	1738	1750	Parallel	10.4 What was checked, and what it costs
+lab-assertions-par	1751	1808	Parallel	10.5 A thread that is not joined
+lab-assertions-par	1809	1872	Parallel	10.6 Regions that spawn
+lab-assertions-par	1873	1913	Parallel	10.7 A model
+lab-assertions-par	1914	1984	Parallel	10.8 Safety: a triple, one step at a time
+lab-assertions-par	1985	2041	Parallel	10.9 Triples for regions that spawn
+lab-assertions-par	2042	2130	Parallel	10.10 An order and an equivalence of regions
+lab-assertions-par	2131	2282	Parallel	10.11 `par` and `spawn` in the calculus; the effect of a region that spawns
+lab-assertions-par	2283	2402	Parallel	10.12 The sequential image
+lab-assertions-par	2403	2404	Parallel	§11 Open
+lab-assertions-par	2405	2406	Parallel	§11 Item 1
+lab-assertions-par	2407	2408	Parallel	§11 Item 2
+lab-assertions-par	2409	2412	Parallel	§11 Item 3
+lab-assertions-par	2413	2418	Parallel	§11 Item 4
+lab-assertions-par	2419	2420	Parallel	§11 Item 5
+lab-assertions-par	2421	2427	Parallel	§11 Item 6
+lab-assertions-par	2428	2429	Parallel	§11 Item 7
+lab-assertions-par	2430	2433	Parallel	§11 Item 8
+lab-assertions-powerset	1	55	Transformers	λ_lab with assertions: the calculus, powerset version
+lab-assertions-powerset	56	57	Transformers	§1 Syntax
+lab-assertions-powerset	58	100	Transformers	1.1 Signature
+lab-assertions-powerset	101	140	Transformers	1.2 Grammar
+lab-assertions-powerset	141	171	Transformers	1.3 Assertions, sorts and logical terms
+lab-assertions-powerset	172	197	Transformers	1.4 Conventions
+lab-assertions-powerset	198	218	Transformers	§2 Judgements
+lab-assertions-powerset	219	220	Transformers	§3 Typing
+lab-assertions-powerset	221	243	Transformers	3.1 Well-formedness
+lab-assertions-powerset	244	265	Transformers	3.2 Entailment
+lab-assertions-powerset	266	317	Transformers	3.3 Values
+lab-assertions-powerset	318	338	Transformers	3.4 Subtyping of label types
+lab-assertions-powerset	339	404	Transformers	3.5 Label terms
+lab-assertions-powerset	405	474	Transformers	3.6 Regions
+lab-assertions-powerset	475	496	Transformers	3.7 Remarks on the rules
+lab-assertions-powerset	497	498	Transformers	§4 Equations
+lab-assertions-powerset	499	512	Transformers	4.1 Conventions
+lab-assertions-powerset	513	609	Transformers	4.2 Values
+lab-assertions-powerset	610	694	Transformers	4.3 Structural rules
+lab-assertions-powerset	695	768	Transformers	4.4 Congruence
+lab-assertions-powerset	769	847	Transformers	4.5 β and η
+lab-assertions-powerset	848	901	Transformers	4.6 Fix
+lab-assertions-powerset	902	962	Transformers	4.7 Instructions
+lab-assertions-powerset	963	1009	Transformers	4.8 Derived rules
+lab-assertions-powerset	1010	1016	Transformers	§5 Logical variables
+lab-assertions-powerset	1017	1039	Transformers	5.1 Variables that occur in assertions and not in the term
+lab-assertions-powerset	1040	1050	Transformers	5.2 Sorts that are not data types
+lab-assertions-powerset	1051	1118	Transformers	5.3 Ghost code: assume and choose
+lab-assertions-powerset	1119	1125	Transformers	5.4 An extensionality rule
+lab-assertions-powerset	1126	1132	Transformers	5.5 What is not needed
+lab-assertions-powerset	1133	1134	Transformers	§6 Semantics
+lab-assertions-powerset	1135	1176	Transformers	6.1 Heaps and behaviours
+lab-assertions-powerset	1177	1212	Transformers	6.2 Interpretations
+lab-assertions-powerset	1213	1231	Transformers	6.3 Values, logical terms and assertions
+lab-assertions-powerset	1232	1276	Transformers	6.4 Label terms and regions
+lab-assertions-powerset	1277	1307	Transformers	6.5 The meaning of the judgements
+lab-assertions-powerset	1308	1311	Transformers	§7 Properties to prove
+lab-assertions-powerset	1312	1313	Transformers	7.1 Syntax
+lab-assertions-powerset	1314	1316	Transformers	7.1 S1
+lab-assertions-powerset	1317	1318	Transformers	7.1 S2
+lab-assertions-powerset	1319	1322	Transformers	7.1 S3
+lab-assertions-powerset	1323	1333	Transformers	7.1 S4
+lab-assertions-powerset	1334	1340	Transformers	7.1 S5
+lab-assertions-powerset	1341	1351	Transformers	7.1 S6
+lab-assertions-powerset	1352	1370	Transformers	7.1 S7
+lab-assertions-powerset	1371	1376	Transformers	7.1 S8
+lab-assertions-powerset	1377	1380	Transformers	7.1 S9
+lab-assertions-powerset	1381	1382	Transformers	7.2 The model
+lab-assertions-powerset	1383	1390	Transformers	7.2 M1
+lab-assertions-powerset	1391	1399	Transformers	7.2 M2
+lab-assertions-powerset	1400	1402	Transformers	7.2 M3
+lab-assertions-powerset	1403	1407	Transformers	7.2 M4
+lab-assertions-powerset	1408	1416	Transformers	7.2 M5
+lab-assertions-powerset	1417	1437	Transformers	7.2 M6
+lab-assertions-powerset	1438	1446	Transformers	7.2 M7
+lab-assertions-powerset	1447	1457	Transformers	7.2 M8
+lab-assertions-powerset	1458	1462	Transformers	7.3 Soundness
+lab-assertions-powerset	1463	1469	Transformers	7.3 T1
+lab-assertions-powerset	1470	1478	Transformers	7.3 T2
+lab-assertions-powerset	1479	1482	Transformers	7.3 T3
+lab-assertions-powerset	1483	1488	Transformers	7.4 Completeness
+lab-assertions-powerset	1489	1493	Transformers	7.4 C0
+lab-assertions-powerset	1494	1501	Transformers	7.4 C1
+lab-assertions-powerset	1502	1517	Transformers	7.4 C2
+lab-assertions-powerset	1518	1527	Transformers	7.4 C3
+lab-assertions-powerset	1528	1534	Transformers	7.4 C4
+lab-assertions-powerset	1535	1562	Transformers	§8 Differences from [ideas], and what is not covered
+lab-assertions-proof	1	20	Refinement	λ_lab with assertions: the proofs
+lab-assertions-proof	21	35	Refinement	§0 Conventions
+lab-assertions-proof	36	37	Refinement	§1 Syntax
+lab-assertions-proof	38	49	Refinement	1.1 Typing and equality are well defined
+lab-assertions-proof	50	64	Refinement	1.2 Shape
+lab-assertions-proof	65	76	Refinement	1.3 Weakening
+lab-assertions-proof	77	92	Refinement	1.4 Substitution of values and of logical terms
+lab-assertions-proof	93	145	Refinement	1.5 Frame is admissible
+lab-assertions-proof	146	190	Refinement	1.6 Substitution for the stoup
+lab-assertions-proof	191	211	Refinement	1.7 Generation
+lab-assertions-proof	212	233	Refinement	1.8 The β rules preserve typing
+lab-assertions-proof	234	292	Refinement	1.9 Derived rules
+lab-assertions-proof	293	294	Executions	§2 Names and trees
+lab-assertions-proof	295	318	Executions	2.1 Restriction
+lab-assertions-proof	319	353	Executions	2.3 The order
+lab-assertions-proof	354	384	Executions	2.4 The monad
+lab-assertions-proof	385	411	Executions	2.5 Denotations
+lab-assertions-proof	412	423	Executions	§3 Runs
+lab-assertions-proof	424	444	Executions	3.2 Supports
+lab-assertions-proof	445	485	Executions	3.3 Choice of names
+lab-assertions-proof	486	537	Executions	3.4 Runs compose
+lab-assertions-proof	538	572	Executions	3.5 Counterexample: the steps of the note
+lab-assertions-proof	573	593	Executions	3.6 Triples compose
+lab-assertions-proof	594	602	Executions	3.7 Agreement composes
+lab-assertions-proof	603	657	Executions	3.8 Iteration under an invariant
+lab-assertions-proof	658	677	Executions	3.9 Iteration with a variant
+lab-assertions-proof	678	695	Executions	3.10 Unique fixed points
+lab-assertions-proof	696	775	Executions	3.11 Simulation
+lab-assertions-proof	776	811	Executions	3.12 Counterexample: simulation without (i) or (ii)
+lab-assertions-proof	812	817	Executions	§4 Behavioural properties
+lab-assertions-proof	818	845	Executions	4.2 Invariance
+lab-assertions-proof	846	866	Executions	4.3 Sequencing
+lab-assertions-proof	867	893	Executions	4.4 Iteration
+lab-assertions-proof	894	914	Executions	4.5 Generators
+lab-assertions-proof	915	935	Executions	4.6 Counterexample: witness trees
+lab-assertions-proof	936	937	Ghosts	§5 Ghost operations
+lab-assertions-proof	938	971	Ghosts	5.1 What the definitions say
+lab-assertions-proof	972	991	Ghosts	5.2 The ghost steps
+lab-assertions-proof	992	1063	Ghosts	5.3 The laws of the ghost operations
+lab-assertions-proof	1064	1136	Ghosts	5.4 The standard model
+lab-assertions-proof	1137	1169	Ghosts	5.5 Havoc of the stoup
+lab-assertions-proof	1170	1171	Refinement	§6 Soundness
+lab-assertions-proof	1172	1281	Refinement	6.2 Soundness
+lab-assertions-proof	1282	1288	Refinement	6.3 Corollary
+lab-assertions-proof	1289	1427	Refinement	6.4 Locality
+lab-assertions-proof	1428	1492	Refinement	6.5 Independence for regions
+lab-assertions-proof	1493	1494	Morphisms	§7 Theory morphisms
+lab-assertions-proof	1495	1519	Morphisms	7.1 Typing and equations are preserved
+lab-assertions-proof	1520	1550	Morphisms	7.2 Models are pulled back
+lab-assertions-proof	1551	1597	Notes	Links into the theory file
+lab-assertions-theory	1	56	Refinement	λ_lab with assertions: the theory
+lab-assertions-theory	57	58	Refinement	§0 Setting
+lab-assertions-theory	59	83	Refinement	0.1 Conventions
+lab-assertions-theory	84	88	Refinement	0.2 What the proofs changed in the note
+lab-assertions-theory	89	99	Ghosts	§0.2 Correction 1
+lab-assertions-theory	100	104	Executions	§0.2 Correction 2
+lab-assertions-theory	105	109	Executions	§0.2 Correction 3
+lab-assertions-theory	110	112	Ghosts	§0.2 Correction 4
+lab-assertions-theory	113	118	Ghosts	§0.2 Correction 5
+lab-assertions-theory	119	119	Refinement	§0.2 Correction 6
+lab-assertions-theory	120	121	Executions	§0.2 Correction 7
+lab-assertions-theory	122	123	Refinement	§0.2 Correction 8
+lab-assertions-theory	124	126	Refinement	§0.2 Correction 9
+lab-assertions-theory	127	128	Refinement	§0.2 Correction 10
+lab-assertions-theory	129	129	Ghosts	§0.2 Correction 11
+lab-assertions-theory	130	131	Refinement	§0.2 Correction 12
+lab-assertions-theory	132	132	Refinement	§0.2 Correction 13
+lab-assertions-theory	133	139	Ghosts	§0.2 Correction 14
+lab-assertions-theory	140	153	Refinement	0.3 Requirements on the logic
+lab-assertions-theory	154	173	Refinement	0.4 Requirements on the effect algebra
+lab-assertions-theory	174	212	Refinement	0.5 Models
+lab-assertions-theory	213	223	Refinement	0.6 Facts used without proof
+lab-assertions-theory	224	227	Refinement	§1 Syntax
+lab-assertions-theory	228	234	Refinement	1.1 Lemma: typing and equality are well defined (S10)
+lab-assertions-theory	235	248	Refinement	1.2 Definition and lemma: shape (S1)
+lab-assertions-theory	249	254	Refinement	1.3 Lemma: weakening (S2)
+lab-assertions-theory	255	262	Refinement	1.4 Lemma: substitution of values and of logical terms (S3)
+lab-assertions-theory	263	269	Refinement	1.5 Proposition: frame is admissible (S5)
+lab-assertions-theory	270	289	Refinement	1.6 Proposition: substitution for the stoup (S4)
+lab-assertions-theory	290	307	Refinement	1.7 Lemma: generation (S6)
+lab-assertions-theory	308	317	Refinement	1.8 Proposition: the β rules preserve typing (part of S7)
+lab-assertions-theory	318	339	Refinement	1.9 Proposition: derived rules (note 4.9 and 4.11)
+lab-assertions-theory	340	341	Executions	§2 Names and trees
+lab-assertions-theory	342	359	Executions	2.1 Lemma: restriction (part of M0)
+lab-assertions-theory	360	372	Executions	2.2 Definition: trees
+lab-assertions-theory	373	384	Executions	2.3 Lemma: the order
+lab-assertions-theory	385	395	Executions	2.4 Theorem: the monad (M1)
+lab-assertions-theory	396	412	Executions	2.5 Lemma: denotations (M0, first bullet; M9, third bullet)
+lab-assertions-theory	413	414	Executions	§3 Runs
+lab-assertions-theory	415	450	Executions	3.1 Definition: steps, runs, outcomes (note 5.3, corrected)
+lab-assertions-theory	451	465	Executions	3.2 Lemma: supports
+lab-assertions-theory	466	475	Executions	3.3 Lemma: choice of names (M0, second bullet)
+lab-assertions-theory	476	509	Executions	3.4 Proposition: runs compose (M2)
+lab-assertions-theory	510	517	Executions	3.5 Counterexample: the steps of the note (0.2, item 1)
+lab-assertions-theory	518	543	Executions	3.6 Proposition: triples compose (M0, third bullet; M3)
+lab-assertions-theory	544	549	Executions	3.7 Proposition: agreement composes (M4)
+lab-assertions-theory	550	570	Executions	3.8 Proposition: iteration under an invariant (M5)
+lab-assertions-theory	571	578	Executions	3.9 Proposition: iteration with a variant (M5↓)
+lab-assertions-theory	579	587	Executions	3.10 Proposition: unique fixed points (M6′)
+lab-assertions-theory	588	616	Executions	3.11 Theorem: simulation (M6, corrected)
+lab-assertions-theory	617	624	Executions	3.12 Counterexample: simulation without (i) or (ii)
+lab-assertions-theory	625	626	Executions	§4 Behavioural properties
+lab-assertions-theory	627	641	Executions	4.1 Definition
+lab-assertions-theory	642	658	Executions	4.2 Lemma: invariance
+lab-assertions-theory	659	665	Executions	4.3 Lemma: sequencing
+lab-assertions-theory	666	672	Executions	4.4 Lemma: iteration
+lab-assertions-theory	673	685	Executions	4.5 Lemma: generators (M10, M11)
+lab-assertions-theory	686	692	Executions	4.6 Counterexample: witness trees (0.2, item 2)
+lab-assertions-theory	693	694	Ghosts	§5 Ghost operations
+lab-assertions-theory	695	717	Ghosts	5.1 Lemma: what the definitions say (M7, second bullet)
+lab-assertions-theory	718	732	Ghosts	5.2 Lemma: the ghost steps (M7, first bullet)
+lab-assertions-theory	733	755	Ghosts	5.3 Proposition: the laws of the ghost operations (M7, third and fourth bullets; M9)
+lab-assertions-theory	756	765	Ghosts	5.4 Proposition: the standard model (M7, last bullet; M8 in part)
+lab-assertions-theory	766	778	Ghosts	5.5 Proposition: havoc of the stoup (M9; note 4.9)
+lab-assertions-theory	779	780	Refinement	§6 Soundness
+lab-assertions-theory	781	794	Refinement	6.1 Definition: validity (note 5.6, corrected)
+lab-assertions-theory	795	833	Refinement	6.2 Theorem: soundness (T1, T2, S11)
+lab-assertions-theory	834	847	Refinement	6.3 Corollary (T3, and what the judgements guarantee)
+lab-assertions-theory	848	866	Refinement	6.4 Proposition: locality (M12)
+lab-assertions-theory	867	888	Refinement	6.5 Proposition: independence for regions (M8)
+lab-assertions-theory	889	970	Refinement	6.6 Effects on label types (note 3.4, 3.5, 3.9, 5.6)
+lab-assertions-theory	971	978	Morphisms	§7 Theory morphisms
+lab-assertions-theory	979	989	Morphisms	7.1 Proposition: typing and equations are preserved (H1, H2, H3)
+lab-assertions-theory	990	1003	Morphisms	7.2 Proposition: models are pulled back (H4)
+lab-assertions-theory	1004	1005	Morphisms	§8 Open
+lab-assertions-theory	1006	1018	Morphisms	8.1 Completeness (C0–C4)
+lab-assertions-theory	1019	1029	Morphisms	8.2 Independence for regions (M8)
+lab-assertions-theory	1030	1036	Morphisms	8.3 Which typing premises are redundant (S7, S8, S9, S12)
+lab-assertions-theory	1037	1060	Morphisms	8.4 Smaller open points
+lab-assertions-theory	1061	1106	Refinement	§9 Status
+lab-assertions-theory	1107	1148	Notes	Links into the proof file
+lab-assertions-threads	1	20	Safety	λ_lab with assertions: threads with ids
+lab-assertions-threads	21	22	Safety	§1 Thread trees and the scheduler
+lab-assertions-threads	23	47	Safety	1.1 Three signatures
+lab-assertions-threads	48	67	Safety	1.2 The state of the scheduler
+lab-assertions-threads	68	121	Safety	1.3 One step, and `run`
+lab-assertions-threads	122	123	Safety	§2 Parts, tokens, formulas
+lab-assertions-threads	124	146	Safety	2.1 Tokens
+lab-assertions-threads	147	161	Safety	2.2 Formulas
+lab-assertions-threads	162	226	Safety	§3 Safety of a thread
+lab-assertions-threads	227	228	Safety	§4 The world, and the theorem
+lab-assertions-threads	229	254	Safety	4.1 The world
+lab-assertions-threads	255	318	Safety	4.2 Theorem
+lab-assertions-threads	319	337	Safety	§5 The rules
+lab-assertions-threads	338	384	Laws	§6 The laws, by hand
+lab-assertions-threads	385	421	Safety	§7 What stage 0 found
+lab-assertions-threads	422	478	Safety	§8 Lean
+lab-assertions-threads	479	484	Safety	§9 The total mode
+lab-assertions-threads	485	526	Safety	9.1 Levels and locksets
+lab-assertions-threads	527	556	Safety	9.2 No deadlock
+lab-assertions-threads	557	582	Safety	9.3 No infinite run
+lab-assertions-threads	583	601	Safety	9.4 What this changes in the plan
+lab-assertions-threads	602	607	Judgements	§10 The calculus: the design of stage 5
+lab-assertions-threads	608	628	Judgements	10.1 Terms
+lab-assertions-threads	629	657	Judgements	10.2 What an assertion is about
+lab-assertions-threads	658	684	Judgements	10.3 What a judgement means
+lab-assertions-threads	685	849	Judgements	10.4 Effects
+lab-assertions-threads	850	897	Judgements	10.5 Equality
+lab-assertions-threads	898	1009	Judgements	The first method: a thread that simulates a thread
+lab-assertions-threads	1010	1195	Judgements	The second method: a pool that simulates a pool
+lab-assertions-threads	1196	1249	Judgements	The rules of equality
+lab-assertions-threads	1250	1297	Judgements	The rules of note 4.9 and 4.10, and of `fix`
+lab-assertions-threads	1298	1351	Judgements	10.6 The rules of the thread formers
+lab-assertions-threads	1352	1358	Judgements	10.7 What goes, and what is not done
+lab-assertions-threads	1359	1440	Judgements	10.8 The theory, in one list
+lab-assertions	1	95	Refinement	λ_lab with assertions: the calculus
+lab-assertions	96	97	Refinement	§1 Syntax
+lab-assertions	98	154	Refinement	1.1 Signature
+lab-assertions	155	210	Refinement	1.2 Grammar
+lab-assertions	211	292	Refinement	1.3 The assertion logic
+lab-assertions	293	349	Refinement	1.4 Conventions
+lab-assertions	350	419	Refinement	1.5 Effects
+lab-assertions	420	452	Refinement	§2 Judgements
+lab-assertions	453	454	Refinement	§3 Typing
+lab-assertions	455	478	Refinement	3.1 Well-formedness
+lab-assertions	479	507	Refinement	3.2 Entailment
+lab-assertions	508	559	Refinement	3.3 Values
+lab-assertions	560	582	Refinement	3.4 Subtyping of label types
+lab-assertions	583	660	Refinement	3.5 Label terms
+lab-assertions	661	733	Refinement	3.6 Regions
+lab-assertions	734	758	Refinement	3.7 Remarks on the rules
+lab-assertions	759	835	Ghosts	3.8 Ghost operations
+lab-assertions	836	921	Refinement	3.9 Effects
+lab-assertions	922	982	Refinement	3.10 The total mode
+lab-assertions	983	984	Refinement	§4 Equations
+lab-assertions	985	1007	Refinement	4.1 Conventions
+lab-assertions	1008	1104	Refinement	4.2 Values
+lab-assertions	1105	1189	Refinement	4.3 Structural rules
+lab-assertions	1190	1263	Refinement	4.4 Congruence
+lab-assertions	1264	1342	Refinement	4.5 β and η
+lab-assertions	1343	1442	Refinement	4.6 Fix
+lab-assertions	1443	1504	Refinement	4.7 Actions
+lab-assertions	1505	1673	Ghosts	4.8 Ghost operations
+lab-assertions	1674	1743	Refinement	4.9 Up to an assertion
+lab-assertions	1744	1829	Refinement	4.10 Effect-dependent equations
+lab-assertions	1830	1905	Refinement	4.11 Derived rules and definitions
+lab-assertions	1906	1911	Executions	§5 Semantics
+lab-assertions	1912	2015	Executions	5.1 Models
+lab-assertions	2016	2052	Executions	5.2 Trees
+lab-assertions	2053	2138	Executions	5.3 Runs
+lab-assertions	2139	2162	Executions	5.4 Effects
+lab-assertions	2163	2243	Executions	5.5 Denotations
+lab-assertions	2244	2296	Executions	5.6 The meaning of the judgements
+lab-assertions	2297	2302	Refinement	§6 Properties to prove
+lab-assertions	2303	2340	Refinement	6.0 Where each property is stated and proved
+lab-assertions	2341	2342	Refinement	6.1 Syntax
+lab-assertions	2343	2346	Refinement	6.1 S1
+lab-assertions	2347	2348	Refinement	6.1 S2
+lab-assertions	2349	2353	Refinement	6.1 S3
+lab-assertions	2354	2368	Refinement	6.1 S4
+lab-assertions	2369	2379	Refinement	6.1 S5
+lab-assertions	2380	2383	Refinement	6.1 S13
+lab-assertions	2384	2387	Refinement	6.1 S5
+lab-assertions	2388	2398	Refinement	6.1 S6
+lab-assertions	2399	2423	Refinement	6.1 S7
+lab-assertions	2424	2430	Refinement	6.1 S8
+lab-assertions	2431	2435	Refinement	6.1 S9
+lab-assertions	2436	2439	Refinement	6.1 S10
+lab-assertions	2440	2444	Refinement	6.1 S11
+lab-assertions	2445	2448	Refinement	6.1 S12
+lab-assertions	2449	2450	Refinement	6.2 The model
+lab-assertions	2451	2465	Executions	6.2 M0
+lab-assertions	2466	2477	Executions	6.2 M1
+lab-assertions	2478	2490	Executions	6.2 M2
+lab-assertions	2491	2494	Executions	6.2 M3
+lab-assertions	2495	2498	Executions	6.2 M4
+lab-assertions	2499	2508	Executions	6.2 M5
+lab-assertions	2509	2512	Executions	6.2 M5↓
+lab-assertions	2513	2538	Executions	6.2 M6
+lab-assertions	2539	2542	Executions	6.2 M6′
+lab-assertions	2543	2558	Executions	6.2 M7
+lab-assertions	2559	2564	Executions	6.2 M8
+lab-assertions	2565	2576	Executions	6.2 M9
+lab-assertions	2577	2582	Executions	6.2 M10
+lab-assertions	2583	2587	Executions	6.2 M11
+lab-assertions	2588	2601	Executions	6.2 M12
+lab-assertions	2602	2606	Refinement	6.3 Soundness
+lab-assertions	2607	2617	Refinement	6.3 T1
+lab-assertions	2618	2627	Refinement	6.3 T2
+lab-assertions	2628	2632	Refinement	6.3 T3
+lab-assertions	2633	2637	Refinement	6.4 Completeness
+lab-assertions	2638	2641	Morphisms	6.4 C0
+lab-assertions	2642	2658	Morphisms	6.4 C1
+lab-assertions	2659	2674	Morphisms	6.4 C2
+lab-assertions	2675	2684	Morphisms	6.4 C3
+lab-assertions	2685	2691	Morphisms	6.4 C4
+lab-assertions	2692	2715	Morphisms	§7 Theory morphisms
+lab-assertions	2716	2719	Morphisms	§7 H1
+lab-assertions	2720	2730	Morphisms	§7 H2
+lab-assertions	2731	2733	Morphisms	§7 H3
+lab-assertions	2734	2742	Morphisms	§7 H4
+lab-assertions	2743	2828	Refinement	§8 Decisions, limits, and what is not covered
+lab-assertions	2829	2834	Refinement	§9 What the proofs changed
+lab-assertions	2835	2840	Refinement	§9 Item 1
+lab-assertions	2841	2843	Refinement	§9 Item 2
+lab-assertions	2844	2845	Refinement	§9 Item 3
+lab-assertions	2846	2847	Refinement	§9 Item 4
+lab-assertions	2848	2850	Refinement	§9 Item 5
+lab-assertions	2851	2851	Refinement	§9 Item 6
+lab-assertions	2852	2852	Refinement	§9 Item 7
+lab-assertions	2853	2854	Refinement	§9 Item 8
+lab-assertions	2855	2856	Refinement	§9 Item 9
+lab-assertions	2857	2857	Refinement	§9 Item 10
+lab-assertions	2858	2858	Refinement	§9 Item 11
+lab-assertions	2859	2860	Refinement	§9 Item 12
+lab-assertions	2861	2861	Refinement	§9 Item 13
+lab-assertions	2862	2867	Refinement	§9 Item 14
+lab-assertions	2868	2879	Refinement	§9 Item 15
+lab-assertions	2880	2940	Notes	Links
+lab-sigma	1	27	Transformers	Answers in a dominance: a sketch
+lab-sigma	28	46	Transformers	§1 What `Pow(H)` can tell apart
+lab-sigma	47	48	Transformers	§2 Dominances
+lab-sigma	49	63	Transformers	2.1 Definition
+lab-sigma	64	91	Transformers	2.2 Where there is a choice
+lab-sigma	92	93	Transformers	§3 The answer type
+lab-sigma	94	104	Transformers	3.1 Types
+lab-sigma	105	122	Transformers	3.2 What these objects have, and lack
+lab-sigma	123	124	Transformers	§4 Regions as transformers
+lab-sigma	125	136	Transformers	4.1 The reading
+lab-sigma	137	162	Transformers	4.2 Which maps, and which effects
+lab-sigma	163	171	Transformers	4.3 Faults
+lab-sigma	172	177	Transformers	4.4 Fix
+lab-sigma	178	209	Transformers	§5 Two readings of typing
+lab-sigma	210	211	Transformers	§6 The equational theory
+lab-sigma	212	231	Transformers	6.1 An order appears
+lab-sigma	232	258	Transformers	6.2 What each setting identifies
+lab-sigma	259	265	Transformers	6.3 What survives from [LA] §5
+lab-sigma	266	289	Transformers	§7 Completeness prospects
+lab-sigma	290	303	Transformers	§8 What to decide
+lambda-iter-and-eec	1	30	Calculi	λ_iter, EEC with iteration, and the label calculus
+lambda-iter-and-eec	31	32	Calculi	§1 λ_iter
+lambda-iter-and-eec	33	49	Calculi	1.1 Syntax
+lambda-iter-and-eec	50	116	Calculi	1.2 Typing
+lambda-iter-and-eec	117	172	Calculi	1.3 Equations `Γ ⊢ a ≈ a' : A`
+lambda-iter-and-eec	173	208	Calculi	1.4 Semantics
+lambda-iter-and-eec	209	210	Calculi	§2 EEC†: EEC with explicit `U`, data sums, iter and fix
+lambda-iter-and-eec	211	237	Calculi	2.1 Types
+lambda-iter-and-eec	238	247	Calculi	2.2 Judgements
+lambda-iter-and-eec	248	460	Calculi	2.3 Typing rules
+lambda-iter-and-eec	461	517	Calculi	2.4 Equations
+lambda-iter-and-eec	518	521	Calculi	§3 Two fragments of EEC†
+lambda-iter-and-eec	522	547	Calculi	3.1 The direct fragment, and λ_iter inside it
+lambda-iter-and-eec	548	669	Calculi	3.2 The label fragment λ_lab
+lambda-iter-and-eec	670	671	Translations	§4 Linear-use CPS
+lambda-iter-and-eec	672	735	Translations	4.1 The duality on types and judgements
+lambda-iter-and-eec	736	794	Translations	4.2 λ_iter to λ_lab, explicitly
+lambda-iter-and-eec	795	838	Translations	4.3 λ_lab to λ_iter, explicitly
+lambda-iter-and-eec	839	862	Translations	4.4 Results
+lambda-iter-and-eec	863	864	Models	§5 Semantics
+lambda-iter-and-eec	865	890	Models	5.1 Models of the pure calculus
+lambda-iter-and-eec	891	912	Models	5.2 The dual model
+lambda-iter-and-eec	913	953	Models	5.3 Iteration
+lambda-iter-and-eec	954	1001	Models	5.4 Kleisli categories of Elgot monads
+lambda-iter-and-eec	1002	1169	Models	5.5 The translations preserve denotations
+lambda-iter-and-eec	1170	1192	Calculi	§6 Why labels are not data
+lambda-iter-and-eec	1193	1194	Completeness	§7 Departures from the sources, and open points
+lambda-iter-and-eec	1195	1204	Completeness	Departures
+lambda-iter-and-eec	1205	1227	Completeness	Open points
+lambda-iter-and-eec	1228	1274	Notes	Links into proofs.md
+proofs	1	18	Calculi	Proofs for the notes on λ_iter, EEC† and the label calculus
+proofs	19	20	Calculi	0. Setting
+proofs	21	54	Calculi	0.1 Conventions
+proofs	55	95	Calculi	0.2 The three equational theories
+proofs	96	97	Calculi	0.3 What the proofs changed in the notes
+proofs	98	98	Calculi	§0.3 Correction 1
+proofs	99	99	Categories	§0.3 Correction 2
+proofs	100	101	Models	§0.3 Correction 3
+proofs	102	104	Models	§0.3 Correction 4
+proofs	105	107	Translations	§0.3 Correction 5
+proofs	108	123	Calculi	0.4 Standard facts used without proof
+proofs	124	132	Categories	1. Indexed Freyd categories
+proofs	133	196	Categories	1.1 Definition: indexed Freyd category
+proofs	197	218	Categories	1.2 Lemma: derived laws
+proofs	219	277	Categories	1.3 Definition: Freyd category
+proofs	278	361	Categories	1.4 Proposition: a Freyd category is an indexed Freyd category
+proofs	362	408	Categories	1.5 Lemma: iteration remembers its parameter
+proofs	409	478	Categories	1.6 Proposition: an Elgot Freyd category is an indexed Elgot Freyd category
+proofs	479	572	Categories	1.7 Proposition: the converse, and the two constructions are inverse
+proofs	573	590	Categories	1.8 Definition: strong Elgot monad
+proofs	591	628	Categories	1.9 Proposition: a strong Elgot monad gives an Elgot Freyd category
+proofs	629	630	Calculi	2. Derived equations
+proofs	631	705	Calculi	2.1 Lemma: derived rules of λ_iter
+proofs	706	776	Calculi	2.2 Lemma: derived rules of λ_lab
+proofs	777	781	Calculi	3. Kleisli semantics
+proofs	782	839	Calculi	3.1 Definition: the three interpretations
+proofs	840	858	Calculi	3.2 Lemma: pure terms
+proofs	859	889	Calculi	3.3 Lemma S: substitution
+proofs	890	936	Calculi	3.4 Theorem: soundness of λ_iter
+proofs	937	941	Translations	4. The translations preserve typing
+proofs	942	962	Translations	4.1 Proposition: `E` preserves typing
+proofs	963	989	Translations	4.2 Proposition: `C` preserves typing
+proofs	990	1019	Translations	4.3 Proposition: `D` preserves typing and purity
+proofs	1020	1023	Translations	5. The translations preserve denotations
+proofs	1024	1042	Translations	5.1 Lemma E: dispatch
+proofs	1043	1074	Translations	5.2 Theorem A: `D` is the identity on denotations
+proofs	1075	1123	Translations	5.3 Theorem B: `C` is composition with the continuation
+proofs	1124	1141	Translations	5.4 Corollary: the round trips hold on denotations
+proofs	1142	1156	Translations	6. The translations and the equational theories
+proofs	1157	1176	Translations	6.1 Lemma: `C` and its continuation
+proofs	1177	1202	Translations	6.2 Lemma: `C` on pure terms
+proofs	1203	1218	Translations	6.3 Lemma: `C` and substitution of values
+proofs	1219	1257	Translations	6.4 Proposition: `D` and substitution for the stoup
+proofs	1258	1336	Translations	6.5 Theorem: `D` preserves the equations
+proofs	1337	1440	Translations	6.6 Theorem: `C` preserves the equations
+proofs	1441	1483	Translations	6.7 Theorem: the round trip from λ_iter
+proofs	1484	1566	Translations	6.8 Theorem: the round trip from λ_lab
+proofs	1567	1583	Translations	6.9 Corollary: consequences in the semantics
+proofs	1584	1589	Translations	7. The self-translation of EEC†
+proofs	1590	1648	Translations	7.1 Definition: the translation on terms
+proofs	1649	1690	Translations	7.2 Lemma: derived equations of EEC†
+proofs	1691	1729	Translations	7.3 Proposition: the translation preserves typing
+proofs	1730	1784	Translations	7.4 Lemma: the translation and substitution
+proofs	1785	1886	Translations	7.5 Theorem: the translation preserves the equations
+proofs	1887	1948	Translations	7.6 Theorem: the translation is an involution
+proofs	1949	1996	Translations	7.7 Theorem: `C` is the CPS translation of `E`
+proofs	1997	2001	Models	8. Models of EEC†
+proofs	2002	2050	Models	8.1 Definition: models
+proofs	2051	2091	Models	8.2 Lemma: the two indexed Freyd categories of a model
+proofs	2092	2114	Models	8.3 Definition: Elgot models, and the dual
+proofs	2115	2194	Models	8.4 Definition: the interpretation
+proofs	2195	2210	Models	8.5 Lemma: substitution in a model
+proofs	2211	2257	Models	8.6 Lemma: Kleisli forms
+proofs	2258	2321	Models	8.7 Theorem: soundness in Elgot models
+proofs	2322	2375	Models	8.8 Theorem: the dual model interprets the translation
+proofs	2376	2436	Models	8.9 Proposition: both fragments are Kleisli
+proofs	2437	2492	Models	8.10 Proposition: Kleisli models over Set
+proofs	2493	2501	Models	8.11 Remark: why the answer object is free
+proofs	2502	2632	Models	8.12 Theorem: pure terms denote pure maps
+proofs	2633	2634	Completeness	9. Equivalence of the two theories, and completeness
+proofs	2635	2657	Completeness	9.1 Theorem: the translations are an equivalence of theories
+proofs	2658	2672	Completeness	9.2 Corollary: completeness transfers
+proofs	2673	2746	Completeness	9.3 Proposition: the term model
+proofs	2747	2778	Completeness	9.4 Lemma: a term denotes itself
+proofs	2779	2812	Completeness	9.5 Theorem: completeness of λ_iter and of λ_lab
+proofs	2813	2857	Completeness	10. Status
+proofs	2858	2870	Completeness	11. The Lean formalization
+proofs	2871	2977	Completeness	11.1 Where each result is
+proofs	2978	3047	Completeness	11.2 How the formal statements differ
+proofs	3048	3052	Completeness	11.3 What the formalization changed in this file
+proofs	3053	3054	Models	§11.3 Correction 1
+proofs	3055	3055	Models	§11.3 Correction 2
+proofs	3056	3057	Translations	§11.3 Correction 3
+proofs	3058	3059	Calculi	§11.3 Correction 4
+proofs	3060	3061	Models	§11.3 Correction 5
+proofs	3062	3069	Categories	§11.3 Correction 6
+proofs	3070	3073	Completeness	§11.3 Correction 7
+ssa	1	49	Lexical	λ_SSA, ordinary SSA, and the label calculus
+ssa	50	51	Lexical	§1 λ_SSA, from [SSA]
+ssa	52	81	Lexical	1.1 Signature and syntax
+ssa	82	132	Lexical	1.2 Typing
+ssa	133	164	Lexical	1.3 The equations of [SSA], for reference
+ssa	165	192	Lexical	1.4 Strict regions and standard SSA
+ssa	193	197	Lexical	§2 Lexical SSA and the label calculus
+ssa	198	207	Lexical	2.1 What is restricted
+ssa	208	295	Lexical	2.2 The translation
+ssa	296	400	Lexical	2.3 Typing and substitution
+ssa	401	431	Lexical	2.4 Equality is inherited
+ssa	432	587	Lexical	2.5 Three lemmas about fix
+ssa	588	749	Lexical	2.6 Where-blocks
+ssa	750	868	Lexical	2.7 The equations of [SSA] hold
+ssa	869	1032	Lexical	2.8 Back from the label calculus
+ssa	1033	1038	Ordinary	§3 Ordinary SSA: a candidate
+ssa	1039	1065	Ordinary	3.1 Syntax
+ssa	1066	1113	Ordinary	3.2 Typing a block
+ssa	1114	1149	Ordinary	3.3 The dominance derivation
+ssa	1150	1178	Ordinary	3.4 Example
+ssa	1179	1223	Ordinary	3.5 Claims about the dominance derivation
+ssa	1224	1385	Ordinary	3.6 The nesting condition of [LG]
+ssa	1386	1397	Ordinary	§4 The two phases
+ssa	1398	1443	Ordinary	4.1 From a program and a derivation to a strict region
+ssa	1444	1594	Ordinary	4.2 Back to ordinary SSA
+ssa	1595	1760	Ordinary	4.3 The dominance tree does not matter
+ssa	1761	1803	Ordinary	4.4 Dead code
+ssa	1804	1807	Ordinary	§5 Open points
+ssa	1808	1926	Ordinary	§5 Item 1
+ssa	1927	1928	Ordinary	§5 Item 2
+ssa	1929	1934	Ordinary	§5 Item 3
+ssa	1935	1936	Ordinary	§5 Item 4
+ssa	1937	1939	Ordinary	§5 Item 5
+ssa	1940	1952	Ordinary	§5 Item 6
+ssa	1953	1955	Ordinary	§5 Item 7
+ssa	1956	1960	Ordinary	§5 Item 8

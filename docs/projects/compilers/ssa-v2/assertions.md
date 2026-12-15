@@ -1,0 +1,215 @@
+# Assertions, heaps and parallel execution
+
+Neel Krishnaswami's base calculus (`lab-assertions.md`), theory (`lab-assertions-theory.md`) and proofs (`lab-assertions-proof.md`)
+use the same theorem labels. The Lean guide (`lab-assertions-lean.md`) §5 records differences
+between the paper judgements and the source implementation. The earlier
+models below have their **own** numbering and observations.
+See the [status key](README.md#reading-the-checklists).
+
+## Heaps
+
+The heap monad note (`heap-monad.md`) predates the nominal infrastructure it shares
+with the tree model. Its statement about lack of formalization applies to the proposed
+construction as a whole.
+
+- [ ] §§1, 3. Match finite permutations, least support, fresh names,
+  restriction, renaming representatives apart, and support after binding
+  to `Nom.FinPerm`, `Nom.Support`, `Nom.Restriction` (`Res.supp_mk`,
+  `Res.exists_rep_disjoint`). Check hypotheses on the set of atoms.
+- [ ] **Hand** §2. Slice of nominal sets over heaps, splitting tensor
+  and unit, internal hom, adjunction, coherence and truth values. Check
+  which facts about the slice and convolution are cited.
+- [ ] **Hand** §§4.1–4.4. Local computation monad, well-defined bind
+  on representatives, monad laws, tensor strength and commutativity.
+- [ ] **Hand** §5. Global state, locality, realization on disjoint
+  footprints and comparison to frame-preserving preconditions.
+- [ ] **Open** §§4.5, 6. Realization under general continuations, algebra
+  tensor and coequalizers, partial correctness with divergence, iteration,
+  noncartesian enrichment and the failed tensor on heap-indexed partial
+  equivalence relations. Global state is not generally commutative.
+
+## Transformers
+
+These are separate designs. Keep their results even where the later
+tree calculus changes the semantics.
+
+- [ ] **Sketch** ideas (`lab-assertions-ideas.md`) §§1–4. Heap predicates, behavior, locality,
+  soundness, guarding and relative equality. **Negative** §4.4 gives a
+  failure of framing for equations in the original reading.
+- [ ] **Sketch** Ideas §§5–7. Check heap equations, safety, no aliasing,
+  specifications, control, loops, cell promotion and the worked example.
+  Record the three classes of models, reduction to guards and targets A–D.
+- [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
+  assume/choose, extensionality, refined typing, structural rules,
+  congruence, fix and instructions. Track what changes from *ideas*.
+- [ ] **Gap** Powerset §§6–8. State-transformer model with fault at
+  the top and divergence at the bottom. Check (S1–S9), (M1–M8), (T1–T3)
+  and (C0–C4) in this model. In particular check one-sided strictness,
+  chain continuity and simulation against the later counterexamples.
+- [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
+  nominal and computable truth values, lifting, `Σ^H`, transformer
+  representation and duality, faults as exits, fix, open/total versus
+  closed/partial correctness.
+- [ ] **Open** Dominance §§6–8. Identify the induced order and equations
+  in each setting. Check least-fixpoint induction and the completeness
+  proposals for a specified category and polarity.
+
+## Refinement
+
+- [ ] Base §§1–3, theory §0. Match sorts, substitutions, separation
+  and entailment (E1–E7), effects (F1–F6) and state/action conditions
+  to `Ref.Assn`, `Ref.Effect`, `Ref.Model`. Record where Boolean
+  assertions, exact empty state and finite support are used. Source
+  assertions denote equivariant families of sets. Explicit syntax,
+  entailment rules and arbitrary logical sorts need separate treatment.
+- [ ] Theory §§1.1–1.8 (S1–S10), §6.6 (S13). Keep well-formed shape
+  even at false assertions. Check weakening, substitution, frame,
+  generation, both directions of typing preservation and admissibility
+  of sequencing for the **base** judgements. Label types carry effect
+  predicates. The [concurrent metatheory](concurrent.md#judgements)
+  concerns a different derivation family.
+- [ ] Base §4, theory §1.9. Check semantic equality with safety of both
+  sides, including effects, subtyping, congruence, fix, instruction axioms,
+  refinement by choice and equality up to havoc. Dead-store elimination
+  needs the premise at arbitrary contents of the cell under the frame.
+- [ ] Theory §§6.1–6.3, 6.6 (S11, T1–T3). `Ref.Sound` defines `Der`
+  and `Der.sound`. Keep equivariance, no invention of names, (W1),
+  (W2), specification validity and signature-axiom validity. Instantiate
+  each heap axiom for these judgements separately from the standard
+  concurrent instance. Recover the older effect rules explicitly.
+- [ ] **Open** Issues (`lab-assertions-issues.md`) §§1–2. Effectful substitution through
+  read-only invariance, intermediate typings in a chain of unrefined
+  equations, conservativity and the conditions for ghost erasure (S12).
+- [ ] **Open** Issues §§3–4. Compare one- and two-argument fix and
+  alternative policies on names available to inhale. Keep the
+  unadopted designs distinct.
+
+## Executions
+
+The (M·) entries also index the concurrent machine proofs (`concurrent/proofs-machine.md`).
+Their single-frame conclusions have a different meaning from agreement
+beside an environment.
+
+- [ ] (M0) Theory §§2.1, 2.5, 3.2–3.3. Equivariance, support, avoiding
+  names and outcomes modulo restriction. In the shallow assertion
+  interface equivariance is a hypothesis.
+- [ ] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
+  fusion, continuous monads, `Tree.indexedElgotFreyd`. **Gap** Freeness
+  of the resumption construction is a cited result.
+- [ ] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
+  bound names. **Negative** With unrestricted inhale, allocation followed
+  by free can become observable after stoup substitution.
+- [ ] (M3–M4) §§3.6–3.7. `Triple.bind`, `Triple.frame`, `Agree.bind`.
+  Retain the triple for the prefix.
+- [ ] (M5, M5↓, M6′) §§3.8–3.10. Invariant, total variant with pure
+  well-founded order and uniqueness under decrease (`Agree.dagger_unique`).
+- [ ] (M6) §§3.11–3.12. `SimHyp.out_eq`. Require deterministic simulation,
+  or a deterministic first loop and nonblocking second loop. **Negative**
+  A nondeterministic bound chosen by inhale can lose divergence.
+- [ ] (M10–M11) §4. Invariance, sequencing, iteration and generators
+  for read-only, deterministic and nonblocking effects. **Negative**
+  One witness tree need not work over a disjunction or existential.
+- [ ] **Hand** (M8, M12) §§6.4–6.5, 8.2. Uniform local outcomes and
+  commutation without inhale under (I9). **Open** Derivability, (I3)
+  alone, a sufficient condition on inhale and other models satisfying
+  (W2), which excludes the proposed fractional heap example.
+
+## Ghosts
+
+- [ ] (M7) Theory §§5.1–5.4. Ghost families, steps and both kinds of
+  triples (`triple_exhale`, `triple_inhale`, `triple_new`, `triple_observe`). Check determinacy of exhale, functionality of observe,
+  precision of havoc, availability and room. Fresh private names must
+  stay private. Test both the original and corrected claims of §0.2.
+- [ ] (M7, M9) Base §§4.7–4.9, theory §§5.3–5.5. Heap allocation, read,
+  write and free, ghost commutations, idempotence, absorption, passing
+  havoc and ignoring a stoup. **Negative** Commuting havoc past free
+  can change available space. **Open** Fix ignoring a stoup beyond the
+  deterministic case, a blocking criterion for havoc, and the missing
+  inhale/exhale law (theory §8.4).
+- [ ] Base §§3.10, 4.10. Check refill, replacement and fresh-inhale
+  in one frame. `AgreeReg.replace` uses nonblocking and a name
+  representation condition. **Gap** Extend one-name statements to
+  vectors. **Negative** Compare the [lost concurrent rules](concurrent.md#laws).
+
+## Morphisms
+
+- [ ] **Hand** Base §7, theory §7.1 (H1–H3). Translate typing,
+  equations and effects under stated hypotheses on entailment, generators,
+  axioms, commutations and ghost parameters. **Open** Preservation up to
+  havoc of the stoup.
+- [ ] **Hand** §7.2 (H4). Pull back model steps, check total nonblocking
+  implementations and compare outcomes. Verify the locality and
+  no-inhale restrictions and discharge (I3–I7). **Open** Concurrent version.
+- [ ] **Gap** (C0) Formalize the non-enumerability argument of ideas §6.3
+  with the required data and signature.
+- [ ] **Open** (C1) Validity over all models, typicality of standard
+  heaps and extensions of local-state completeness to deallocation
+  and preconditions. Track the assumption of infinitely many values.
+- [ ] **Open** (C2) Loop-free normal forms and the exhale/inhale proposal.
+- [ ] **Open** (C3) Completeness for data-free loops.
+- [ ] **Open** (C4) Relative completeness with extensionality and
+  an expressive assertion oracle. For threads even the model class and
+  reflection from contextual equivalence into pool equality are unsettled.
+
+## Parallel
+
+Use the two-thread note (`lab-assertions-par.md`) with its original section numbering and
+the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
+
+- [ ] §§1–2, 6.1–6.5. Preserve the `par` and `spawn` readings.
+  **Negative** `par_seq_fails`, `par_not_congr` and
+  `not_roInv_spawn`. **Gap** The term-level spawn counterexample.
+- [ ] §§7.1–7.4 (A1–A3). Movability, locality, projection/reconstruction
+  for two threads, `par_congr_nom`, `AgreeNom.bind` and
+  `AgreeNom.dagger`. **Gap** Connect branching environments to
+  sequences of frames, compare the older observations and test
+  §§7.4(c,d). Keep track of which names are known.
+- [ ] §§7.5–7.6 (A4–A5). Merge criterion for steps, temporary release
+  of resources, ghost equations along moving frames, heap equations
+  in the standard model. Connect the list criterion to runs.
+- [ ] §8. Local and shared-lock machines, precise families, take/give
+  and known names. `Model.Twice` and `Model.LockNames` expose hidden
+  names across lock acquisitions. Check closedness for the parallel
+  triple and the limits of the known-name reading (§11.1,4–5).
+- [ ] §§10.1–10.5. Interleaving and `race` up to the main thread's
+  return. Check exits, divergence and one-way fault reasoning with fresh
+  names apart. **Gap** Converse for faults and renaming a whole pool.
+  Here `race` is a scheduling operator.
+- [ ] §§10.6–10.11. Residual child, sequencing, nested interleaving,
+  simulation up to scheduler choices, safety and `DerS.sound`.
+  **Negative** A choice-only infinite path can be simulated without
+  preserving divergence. **Gap** Iteration, a spawn effect and equation
+  theory, and a shared nonempty resource.
+- [ ] §10.12 (A6). `Sched.out_inter_seq`, both orders under locality
+  and progress, total triple and one closed spawn. **Gap** Sequential
+  image of terms, arbitrary pools, multiple spawns, loops and lock
+  interference. Compare the later fork calculus by translation.
+
+## RA
+
+- [ ] Parallel §§9.1–9.3. `Model.RAState`, `Model.RAStep`,
+  `Model.RAMachine`. Histories, thread views, messages, reads, writes,
+  CAS, allocation and view copy/merge. Check footprint, equivariance,
+  locality and non-invention. `read_not_det` and `read_not_ro` are
+  step counterexamples.
+- [ ] §9.4(a–c). `RA.WF`, `RA.WStore`, `RA.Current`, `RA.SC` and
+  `raW_triple_read` through `raW_triple_unsync`. Composition requires
+  a well-formed union. **Gap** Transport general heap triples to
+  separate current views.
+- [ ] §9.4(d–e). `raLock_triple_withLock`, `raLock_write_read`,
+  `raLock_safe_par`. **Gap** Parallel triple for named lock families,
+  retaining the thread's own view, locks represented in memory.
+- [ ] §9.5(c,d). `Par.Refine` and `Model.RARefine` give sequencing
+  and parallel monotonicity with the specification second
+  (`raW_refines_bind`, `raW_par_mono`, `raW_par_mono_along`). Check
+  the hypotheses on the other thread, names and locality.
+- [ ] **Open** §§9.5(a,b,e–g), 9.6, 11.3. Compare Dvir–Kammar–Lahav
+  semantics, refinement up to views, read elimination, deletion and
+  renumbering of messages, loops, moving-frame sequencing and maximal
+  precongruence. The six heap equations cannot be assumed in general RA.
+- [ ] **Gap** Fork plan (`lab-assertions-fork.md`) §§5, 7 stages 7–8. View names differ from
+  thread ids. Simulate copy and merge across fork and join, then the
+  CAS-loop lock against the abstract lock for exits and faults. Treat
+  divergence under [fairness](concurrent.md#fairness) separately.
+  See the [memory bridges](integration.md#memory-and-races) for
+  non-atomic races, fences and comparisons to SC and TSO.
