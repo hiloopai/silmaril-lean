@@ -45,7 +45,7 @@ theorem methods {registered : Bool} {shared : Store (CanonHost Root.engine)}
 variable {ws : Words.Table} {b : Module.Bodies} {x : Module.Extra}
   {H : Type} {s t : Store H} {mi : ModuleInst} {imports : List ExternAddr}
 
-private theorem funcs_of_imports
+theorem funcs_of_imports
     (h : List.Forall₂ (ExternAddrOk s) imports (ws.map fun d => .func d.sig.defined)) :
     ∃ as : List Nat, imports = as.map .func ∧ as.length = ws.length := by
   induction ws generalizing imports with

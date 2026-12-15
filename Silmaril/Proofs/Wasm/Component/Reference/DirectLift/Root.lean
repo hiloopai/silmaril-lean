@@ -106,7 +106,7 @@ private theorem imports_map {H J : Type} (g : H → J) (u : Store H)
     | nil => rfl
     | cons t ts => simp only [externAddrsOk?, externAddrOk?, read, ih]
 
-private theorem prepare_map {H J : Type} (g : H → J) {u v : Store H} {m : Wasm.Module}
+theorem prepare_map {H J : Type} (g : H → J) {u v : Store H} {m : Wasm.Module}
     {as_ : List ExternAddr} {mi : ModuleInst} (h : Core3.prepareE? u m as_ = some (v, mi, none)) :
     Core3.prepareE? (Store.mapH g u) m as_ = some (Store.mapH g v, mi, none) := by
   obtain ⟨mt, f, start, valid, ok, prep, rfl, _⟩ := Core3.Typed.prepareE?_inv h

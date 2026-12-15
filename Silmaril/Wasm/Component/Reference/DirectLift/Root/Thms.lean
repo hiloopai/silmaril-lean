@@ -42,6 +42,14 @@ theorem step?_instance {i : Nat} {wires : List (String × Nat)} {m : engine.Modu
   rw [prepared]
   rfl
 
+/-- Changing the host-code tag type commutes with start-free Core
+preparation. Function addresses and the module instance are unchanged. -/
+theorem prepareE?_mapH {H J : Type} (g : H → J) {u v : Store H} {m : Wasm.Module}
+    {imports : List ExternAddr} {mi : ModuleInst}
+    (prepared : Engine.Core3.prepareE? u m imports = some (v, mi, none)) :
+    Engine.Core3.prepareE? (Store.mapH g u) m imports = some (Store.mapH g v, mi, none) :=
+  Silmaril.Proofs.Wasm.Component.Reference.DirectLift.Root.prepare_map g prepared
+
 /-- The store used by the direct-lift semantics is well typed and has
 no host functions. Imported ones are linked Core functions. -/
 theorem prepare?_typed (h : prepare? c args = some s) :

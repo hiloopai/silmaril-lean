@@ -22,6 +22,13 @@ theorem methodFuncs_get (h : e ∈ Method.all registered) :
       some (.lifted (addr e) (liftedFt e.export_) {} ⟨0⟩) :=
   Proofs.methodFuncs_get h
 
+/-- A function found by the Core dispatcher has the same address
+in the Component instance export map. -/
+theorem lookup_func {mi : Execution.Core.ModuleInst} {name : String} {a : Nat}
+    (h : Game.Accept.exportFunc? mi name = some a) :
+    Instantiate.lookupExport? (Engine.Core3.instExports mi) name = some (.func a) :=
+  Proofs.lookup_func h
+
 /-- After preparing the imported dictionaries and the Core engine, all
 generated Component functions lift the engine's actual named entries.
 The lifts and exports leave the shared Core store untouched. -/

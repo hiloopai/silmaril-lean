@@ -97,3 +97,55 @@ or a guest instruction invariant without a corresponding Core proof.
 lake build --wfail +Silmaril.Wasm.Component.ForthEngine.Thms +Silmaril.Wasm.Component.ForthEngine.Checks
 lake env leanchecker --fresh Silmaril.Wasm.Component.ForthEngine.Thms
 ```
+
+## Run the checked interpreter
+
+To generate Component bytes in Lean, import `ForthEngine.Emit` from
+the Component region and `ForthEngine.Module.Build.Defs` from Execution.
+
+```lean
+open Silmaril.Wasm.Execution.ForthEngine Silmaril.Wasm.ForthEngineComponent
+
+def package (b : Bounds) (ws : Words.Table) (reg : Bool) (pages : Option Nat) :
+    Except String ByteArray := do
+  wrap ws reg (← Module.emit b ws reg pages)
+```
+
+[Engine.Link](Engine/Link.lean) specializes startup to the checked
+builder. `Link.closed_exists` needs just emission for an empty word
+table. In either registration mode `Link.engine_exists` takes emission,
+start-free provider preparation and word resolution. `resolve_words`
+bridges the Core resolver when its dictionary agrees with the provider
+frame. `Link.ready`, `Link.allocated` and `Link.unregistered` identify
+the initialized store, private memory and fresh table.
+[`Link.provider_exists`](Engine/Providers.lean) proves that either
+arithmetic dictionary links for every emitted engine using its table,
+including the typed two-result division word.
+
+[Engine.Thms](Engine/Thms.lean) proves exact interpretation of those
+bytes, including all finite calls, and `initializes_iff` for any positive
+number of consecutive registrations. All return zero and the final
+store differs from the fresh store only in the installed function table.
+
+The [native exercise](../../../../examples/wasm-demos/forth-engine-component/check.sh)
+builds five components and compiles [Forth source](../../../../examples/wasm-demos/forth-engine-component/resident.fth).
+It validates the bytes with wasm-tools and calls the deployed functions
+using Wasmtime's Component linker. With wasm-tools 1.263.0 and
+`wasmtime==51.0.0` for Python, run from the repository root.
+
+```sh
+lake build --wfail +Silmaril.Wasm.Component.ForthEngine.Engine.Thms +Silmaril.Wasm.Component.ForthEngine.Engine.Checks
+lake env leanchecker --fresh Silmaril.Wasm.Component.ForthEngine.Engine.Thms
+examples/wasm-demos/forth-engine-component/check.sh /tmp/resident-demo
+python3 /tmp/resident-demo/check.py
+```
+
+The optional argument names a new directory in which to keep the files.
+The client loads compiled instruction pairs and enters named addresses.
+It computes GCD via a two-result imported `/mod`, reuses the resident
+code, exercises 8,192 nested calls, replaces the arithmetic dictionary,
+and observes provider state across resets. The one-page variant drives
+a growing loop until allocation fails. Checks cover every fault status,
+a retry after registration, missing and mistyped modules, and a provider
+trap that locks the Component instance. Native execution is test evidence.
+The Lean session theorems use the reference machine.

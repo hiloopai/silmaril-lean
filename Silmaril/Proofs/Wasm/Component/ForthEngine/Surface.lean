@@ -32,7 +32,7 @@ theorem methodFuncs_get (h : e ∈ Method.all registered) :
     · contradiction
     · rfl
 
-private theorem lookup {mi : Execution.Core.ModuleInst} {name : String} {a : Nat}
+theorem lookup_func {mi : Execution.Core.ModuleInst} {name : String} {a : Nat}
     (h : Game.Accept.exportFunc? mi name = some a) :
     Instantiate.lookupExport? (Engine.Core3.instExports mi) name = some (.func a) := by
   unfold Game.Accept.exportFunc? at h
@@ -154,7 +154,7 @@ private theorem aliases {addr : Method → Root.engine.FuncAddr} (ms : List Meth
         some { s with frame.coreFuncs := s.frame.coreFuncs ++ [addr e] } := by
       simp only [Root.step?, hi, Option.bind_eq_bind, Option.bind_some]
       have hv : Instantiate.lookupExport? (Root.engine.exports mi) e.name =
-          some (Execution.Core.ExternAddr.func (addr e)) := lookup (ha _ List.mem_cons_self)
+          some (Execution.Core.ExternAddr.func (addr e)) := lookup_func (ha _ List.mem_cons_self)
       rw [hv]
       rfl
     simp only [List.map_cons, List.foldlM_cons, step, Option.bind_eq_bind, Option.bind_some]

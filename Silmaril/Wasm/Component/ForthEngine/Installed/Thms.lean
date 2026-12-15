@@ -39,6 +39,13 @@ including private ones in the providers. -/
   exported e he := by exact (Proofs.methods h init e he).1
   typed e he := by exact (Proofs.methods h init e he).2
 
+/-- A well-typed vector of word imports consists entirely of function
+addresses, one per descriptor in the table. -/
+theorem word_addresses {H : Type} {s : Store H}
+    (h : List.Forall₂ (ExternAddrOk s) imports (ws.map fun d => .func d.sig.defined)) :
+    ∃ as : List Nat, imports = as.map .func ∧ as.length = ws.length :=
+  Proofs.funcs_of_imports h
+
 /-- Start-free preparation of the assembled module installs the declared
 entries at the first fresh function address. The additional premise in
 registered mode concerns only the extension's declared layout. -/
