@@ -181,4 +181,21 @@ public theorem compile_layout {ws : Words.Table} {text : String} {limit : Nat}
   | error e => rw [h] at ok; cases ok
   | ok p => rw [h] at ok; exact ⟨p, rfl, assemble_layout ok⟩
 
+public theorem fetch {k : Cont} (l : Located r k i) : Fetch r k.view i := by
+  cases l with
+  | ret h => exact .ret h
+  | act h rest => exact .act h rest
+  | call h valid rest => exact .call h valid rest
+  | choose h y n => exact .choose h y n
+  | join h dst => exact .jump h dst
+  | back h s ok rest => exact .jump h (located_start _ s ok rest)
+  | test h s ok rest next => exact .choose h next (located_start _ s ok rest)
+
+public theorem addr_nat {p : Program} (l : Layout p r) {k : Cont}
+    (h : Located r k i) : (addr i).toNat = i := by
+  have := located_lt h
+  have := l.fits
+  change r.code.length ≤ 268435455 at this
+  exact Nat.mod_eq_of_lt (by omega)
+
 end Silmaril.Wasm.Execution.ForthEngine.Source.Proofs

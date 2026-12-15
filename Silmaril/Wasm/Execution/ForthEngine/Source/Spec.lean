@@ -69,6 +69,16 @@ inductive Located (r : Resident) : Cont → Nat → Prop
       Span r j (b.emit r.directory j) → b.check r.directory.size = .ok () →
       Located r k (j+b.width) → Located r k (i+1) → Located r (.test b k) i
 
+/-- All prospective control successors of the actual fetched instruction. -/
+inductive Fetch (r : Resident) : Next → Nat → Prop
+  | ret {i} : r.code[i]? = some returnOp → Fetch r .ret i
+  | act {a k i} : r.code[i]? = some a.pair → Located r k (i+1) → Fetch r (.act a k) i
+  | call {n k i} : r.code[i]? = some (transfer .call (position r.directory n)) →
+      n < r.directory.size → Located r k (i+1) → Fetch r (.call n k) i
+  | choose {y n i j} : r.code[i]? = some (transfer .jz j) →
+      Located r y (i+1) → Located r n j → Fetch r (.choose y n) i
+  | jump {k i j} : r.code[i]? = some (transfer .jump j) → Located r k j → Fetch r (.jump k) i
+
 /-- Relate the entire dictionary, including shadowed definitions. -/
 inductive Installed (r : Resident) : List (String × Block) → List (String × Nat) → Prop
   | nil : Installed r [] []
