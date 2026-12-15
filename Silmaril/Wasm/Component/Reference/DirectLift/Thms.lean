@@ -37,6 +37,6 @@ theorem terminalReadback {P : Profile} {I : ScalarInstance} {shared : Store (Can
       core.store = Store.mapH (fun _ => 0) final.core ∧
       I.Activation P (Store.mapH (fun _ => 0) shared)
         [.inr (.ask question), .inr (.ans question answer)] core.store :=
-  Silmaril.Proofs.Wasm.Component.Reference.DirectLift.terminalReadback abi threads fresh named
+  (Silmaril.Proofs.Wasm.Component.Reference.DirectLift.readback abi threads fresh named).1
 
 end Silmaril.Wasm.Component.Reference.DirectLift

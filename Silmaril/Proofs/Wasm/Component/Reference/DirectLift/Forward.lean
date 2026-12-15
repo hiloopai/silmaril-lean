@@ -143,6 +143,23 @@ private theorem forwardAt {prof : ProfileKind} {ι : InstState} {garbage : Garb 
         ⟨flats, flat, lift⟩, ?_⟩
       exact sameStore.2
 
+theorem forward {prof : ProfileKind} {ι : InstState} {garbage : Garb P} {call func : Nat}
+    {funcs : List (CFuncInst (core3P P))} {core : Execution.Core.Config Nat} {result : Result}
+    (abi : Boundary I shared x args question) (threads : ThreadsOk ι) (fresh : garbage.Fresh call)
+    (lifted : funcs[func]? = some (.lifted (I.addr question.1) (liftedFt x) {} ⟨0⟩))
+    (run : Entry.Finishes P Det.noHost
+      (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result) :
+    ∃ final out, Calls prof (refHost P).hr (D P) (readyCfg shared ι funcs garbage) ⟨call⟩ ⟨func⟩
+      (args.map toRefVal) final out ∧ Reports x out result ∧
+      core.store = Store.mapH (fun _ => 0) final.core := by
+  obtain ⟨final, out, calls, reports, storeEq⟩ := forwardAt (prof := prof) abi threads fresh lifted run
+  have hostEq : hostOf I.imports (Env.silent I.E) = Det.noHost :=
+    Silmaril.Proofs.Wasm.Component.Reference.hostOf_nil abi.noImports _
+  have finalWF := (ScalarInstance.wellFormed_after_run (f := question) abi.wellFormed
+    (throwsBelow_silent I _) (hostEq ▸ run.1) run.2).1
+  exact ⟨final, out, calls, reports, by rw [storeEq, mapH_mapH_of_noHostFns _ _
+    (noHostFns_of_wf abi.noImports finalWF)]⟩
+
 theorem terminalForwardOfInstantiation {w : DirectWire} {prof : ProfileKind}
     {cfg : Machine.Config (core3P P) Unit} {owner : InstId} {exports : List (String × FuncId)}
     {func : FuncId} {call : Nat} {core : Execution.Core.Config Nat} {result : Result}
@@ -163,18 +180,12 @@ theorem terminalForwardOfInstantiation {w : DirectWire} {prof : ProfileKind}
   subst func
   have fresh : Garb.Fresh (emptyGarb P) call := by
     constructor <;> intro item member <;> cases member
-  obtain ⟨final, out, calls, reports, storeEq⟩ := forwardAt (prof := prof) (call := call)
+  exact forward (prof := prof) (call := call)
     (ι := {}) (garbage := emptyGarb P) (func := 0)
     (funcs := [.lifted (I.addr question.1) w.liftType {} ⟨0⟩]) abi
     (.inl rfl) fresh (by rw [signature]; rfl) run
-  have hostEq : hostOf I.imports (Env.silent I.E) = Det.noHost :=
-    Silmaril.Proofs.Wasm.Component.Reference.hostOf_nil abi.noImports _
-  have finalWF := (ScalarInstance.wellFormed_after_run (f := question) abi.wellFormed
-    (throwsBelow_silent I _) (hostEq ▸ run.1) run.2).1
-  exact ⟨final, out, calls, reports, by rw [storeEq, mapH_mapH_of_noHostFns _ _
-    (noHostFns_of_wf abi.noImports finalWF)]⟩
 
-private theorem report_unique {out other : CallOutcome} {result : Result}
+theorem report_unique {out other : CallOutcome} {result : Result}
     (first : Reports x out result) (second : Reports x other result) : out = other := by
   let observe : Result → Option CallOutcome
     | .trap | .throw _ => some .trap

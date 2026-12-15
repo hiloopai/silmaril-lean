@@ -33,6 +33,26 @@ local presentations of the same equation remain distinct sentences. The
 generic construction requires neither a renamer for raw syntax nor an
 equational completeness assumption.
 
+## Signatures and judgments
+
+[Signature](../../../Silmaril/SSA/CalculusInstitution/Signature.lean) uses
+Krishnaswami's `SSA.Sig` from `lean/SSA/Iter/Syntax.lean` directly.
+`SigMap S T` sends each base sort to an arbitrary data type over `T`.
+`substTy` extends this assignment through unit, zero, binary products
+and sums. Pure and effectful instructions map separately, with equalities
+for both endpoints of each profile. There is no injectivity requirement.
+`substTy_id` and `substTy_comp` prove the substitution laws by induction.
+`SigMap.signatureCategory` uses them for the category laws. Maps compose
+in diagram order. They preserve the binary tree of constructors around
+substituted sorts. No padding or reassociation is implicit.
+
+[Syntax](../../../Silmaril/SSA/CalculusInstitution/Syntax.lean) packages
+the judgments of `lean/SSA/{Iter,Lab,EEC}/Syntax.lean` without converting
+terms to a second syntax. Use `direct ε`, `labels`, `Enriched.values` and
+`Enriched.computations`. A label equation includes the stoup and the
+label or region result. An EEC† computation has an optional stoup.
+All four languages accept `Equation.native` and `Sentence.map`.
+
 ## Diagram models
 
 [Diagram](../../../Silmaril/SSA/CalculusInstitution/Diagram.lean) uses
@@ -63,6 +83,6 @@ The diagram construction uses
 With the repository's pinned toolchain and dependencies, run
 
 ```sh
-lake build --wfail +Silmaril.SSA.CalculusInstitution.Diagram
+lake build --wfail +Silmaril.SSA.CalculusInstitution.Diagram +Silmaril.SSA.CalculusInstitution.Syntax
 lake env leanchecker --fresh Silmaril.SSA.CalculusInstitution.Diagram
 ```

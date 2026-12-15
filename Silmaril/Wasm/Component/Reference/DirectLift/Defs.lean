@@ -29,6 +29,12 @@ structure Boundary {P : Profile} (I : ScalarInstance)
   oneResult : x.ty.results.length ≤ 1
   flatResults : (ValTy.flatList x.ty.results).length ≤ 1
 
+/-- A single-owner instance between calls. The scalar interface
+is typed in the current store, and earlier calls have ids below `k`. -/
+def Ready {P : Profile} (I : ScalarInstance) (funcs : List (CFuncInst (core3P P)))
+    (k : Nat) (cfg : Machine.Config (core3P P) Unit) : Prop :=
+  ∃ shared ι garbage, cfg = readyCfg shared ι funcs garbage ∧ ReadyAt I shared ι garbage k
+
 /-- A successful lift reports the loaded component values. A trap can come from Core
 (including an uncaught exception) or from rejecting the values of a normal Core return. -/
 def Reports (x : SimpleExport) : CallOutcome → Result → Prop

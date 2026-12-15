@@ -1,0 +1,104 @@
+# Repeated calls to a resident Core instance
+
+[WebAssembly Core](https://webassembly.github.io/spec/core/exec/modules.html)
+invokes a function in a store. This library keeps one module instance and
+passes each resulting store to the next named invocation. A client can load a
+program, run it, inspect it and issue another request without instantiating
+again. The framework is independent of the program and memory representation.
+
+| API | Contract |
+| --- | --- |
+| [Defs](Defs.lean) | `Loaded` packages validation, import typing, successful Core instantiation and start, and store validity. `Call` checks named lookup and `InvokeOk` and requires `Entry.Finishes` for any admitted reply. |
+| [Thms](Thms.lean) | `Exact.runs` lifts a two-way simulation to all finite request sequences. `Exact.comp` composes state relations. `Run.append_iff` splits a session at any client boundary. |
+| [Exec](Exec.lean) | `call?` and `run?` thread the store. `trace?` also performs checked startup. |
+| [Adequacy](Adequacy.lean) | From a valid store, `run_iff` identifies finite host-free Core sessions with successful computations at some common per-call fuel. `trace?_sound` certifies the loaded instance and trace. |
+| [Examples](Examples.lean) | Checked start, multiple exports, traps, throws, malformed requests, stateful recovery and growth retries. |
+
+## Proving an interpreter correct
+
+Choose a source transition independent of the Core body. Relate its state to
+the current store, including installed code and any private memory or table
+invariants. Use `view` to encode requests and observe the raw reply and
+post-call store. Prove the representation initially and re-establish it at
+every reply, including on errors.
+
+* Use `Call.of_steps` or `Call.invoke` with a proof for the actual exported
+  function. `Call.admitted_iff` gives the converse boundary.
+* At a fixed oracle and with no host transitions, `Exact.of_forward` and
+  `view_unique` suffice for a total source. For partial commands,
+  `Exact.of_runs_or_diverges` instead accepts a proof of Core divergence in
+  the cases without a finite source answer. Alternatively prove both fields
+  of `Exact` directly, including at nondeterministic profiles.
+* Apply `h.runs.forward` and `h.runs.backward` for matching reply lists with
+  related final states. `h.runs.observes_iff` compares predicates that agree
+  on related states. This retains the invariant needed for another session.
+
+## What the client observes
+
+Arguments and results use Wasm declaration order. A missing export or invalid
+arguments produce `.rejected` with the original store. An engine status is an
+ordinary value. A trap or throw returns the actual changed store. The client
+may issue another Core request even after a trap. This rule makes no claim
+about re-entering a component. An admitted invocation that diverges or blocks
+has no finite reply. A short executable budget also produces `none`.
+
+`Loaded.permitted` and `Run.permitted` preserve the same instance, stores
+and replies at either specification profile with default relaxed choices.
+This is inclusion. In `Examples.permitted_retry`, Core can refuse growth
+within the declared limit and then allow it from the very same store.
+`Examples.no_fixed_oracle` rules out both calls there under one fixed oracle.
+Store extension preserves typing and allocated addresses. A provider's
+noninterference with private engine state requires a separate proof.
+
+## Run the examples
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Examples"
+```
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Examples
+
+open Silmaril.Wasm.SingleThreaded Silmaril.Wasm.Execution
+open ForthEngine.Session
+#eval trace? neverFail 100 100 (ForthFunctions.Examples.input false) Examples.queries
+```
+
+See the [Forth project](../../../../../docs/projects/forth/README.md) and
+[Wasm-backed Forth primitives](../../ForthFunctions/README.md).
+
+## Application to the packed Forth interpreter
+
+[Linked.Defs](Linked/Defs.lean) uses the
+[packed instruction semantics](../../ForthLinked/Spec.lean) as its source.
+The [session theorems](Linked/Thms.lean) compare it with calls to the real
+`eval` export. `sound` allows any profile and a host that keeps existing
+functions. At a fixed oracle without host transitions, `witnessed_iff`
+needs only the calls reached by the source trace. `sessions_iff` and
+`completes` cover every list of inputs when the supplied word always has
+a finite result and restores its invariant even on a trap or throw.
+
+The contract is proved for the increment, double and
+[counter](Linked/Counter.lean) providers. The [counter theorems](Linked/Examples.lean)
+include both module instantiations and all packed input lists. The concrete
+trace traps after incrementing the global, returns −2 for an underflow
+without invoking the provider, then returns 12 after two more increments.
+The final counter is three. This application retains the original limit of
+eight program digits and two stack cells per evaluation.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples"
+lake env lean -DwarningAsError=true Silmaril/Wasm/Execution/ForthEngine/Session/Linked/Examples.lean
+```
+
+The second command re-reads the [counter binary](../../../../../examples/wasm-demos/forth-linked/counter.wasm).
+Lake does not track changes to files read by `include_bytes`.
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples
+
+open Silmaril.Wasm.SingleThreaded Silmaril.Wasm.Execution
+open ForthEngine.Session Linked
+#eval (run? neverFail 500 (ForthLinked.modInst 0 1) (Counter.store 0)
+  (Counter.queries.map encode)).map Prod.snd
+```
