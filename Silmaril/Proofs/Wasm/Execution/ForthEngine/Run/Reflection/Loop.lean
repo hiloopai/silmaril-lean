@@ -35,7 +35,7 @@ variable {B : Type} (frame : B → Frame) (budget : B → Option Nat)
 
 /-- One iteration either finishes or goes back to the same loop with
 the frame encoding the remaining budget. -/
-def Back (frame : B → Frame) (budget : B → Option Nat)
+def IterationExit (frame : B → Frame) (budget : B → Option Nat)
     (call : Store H → Store H → Result → Prop) (ready : Store H → Prop)
     (body : Expr) (b : B) (s : Store H) (d : Config H) (next : List Admin) : Prop :=
   (∃ k r, Executes call (budget b) k s d.store r ∧ next = r.toAdmin) ∨
@@ -45,7 +45,7 @@ def Back (frame : B → Frame) (budget : B → Option Nat)
 def Unrolls (P : Profile) (host : HostSemantics H) (frame : B → Frame) (budget : B → Option Nat)
     (call : Store H → Store H → Result → Prop) (ready : Store H → Prop) (body : Expr) : Prop :=
   ∀ {b s d next}, ready s → Steps P host ⟨s, frame b, expression body⟩ d →
-    LabelExit 0 (loop body) d.code next → Back frame budget call ready body b s d next
+    LabelExit 0 (loop body) d.code next → IterationExit frame budget call ready body b s d next
 
 variable {frame budget call ready} {b : B}
 

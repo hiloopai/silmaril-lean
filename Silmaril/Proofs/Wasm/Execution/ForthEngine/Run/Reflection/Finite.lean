@@ -75,31 +75,34 @@ private theorem arity (h : Executes (Invoked P host addr) b k s t r) :
 
 variable {a : Nat} {fi : FuncInst H} {fn : Func} {ty : TypeIdx} {ps : Ty (.list .val)} {args : List Val}
 
-private theorem installed (lookup : s.funcs[a]? = some fi) (code : fi.code = .wasm fn)
+private theorem installed {final : Config H} (lookup : s.funcs[a]? = some fi) (code : fi.code = .wasm fn)
     (sig : Expand fi.type (.func ps (.cons .i32 .nil))) (argc : args.length = ps.length)
     (exits : ResultExits P host 1 ⟨s, Frame.forCall fi.module args fn.locals, expression fn.body⟩)
     (body : (∃ g, Steps P host ⟨s, Frame.forCall fi.module args fn.locals, expression fn.body⟩
-      ⟨t, g, r.toAdmin⟩) ↔ ∃ k, Executes (Invoked P host addr) b k s t r) :
-    Entry.Finishes P host (invoke s a args) ⟨t, {}, r.toAdmin⟩ r ↔
-      ∃ k, Executes (Invoked P host addr) b k s t r := by
+      ⟨final.store, g, r.toAdmin⟩) ↔ ∃ k, Executes (Invoked P host addr) b k s final.store r) :
+    Entry.Finishes P host (invoke s a args) final r ↔
+      final.frame = {} ∧ final.code = r.toAdmin ∧
+        ∃ k, Executes (Invoked P host addr) b k s final.store r := by
   rw [invoke_result_iff lookup code sig argc exits]
   constructor
-  · exact fun h => body.mp h.2.2.2
-  · rintro ⟨k, h⟩
-    exact ⟨rfl, rfl, arity h, body.mpr ⟨k, h⟩⟩
+  · exact fun h => ⟨h.1, h.2.1, body.mp h.2.2.2⟩
+  · rintro ⟨frame, result, k, h⟩
+    exact ⟨frame, result, arity h, body.mpr ⟨k, h⟩⟩
 
-theorem runInvokeIff (ok : StepOK P host fi.module idx addr ready) (hs : ready s)
+theorem runFinishesIff {final : Config H} (ok : StepOK P host fi.module idx addr ready) (hs : ready s)
     (lookup : s.funcs[a]? = some fi) (code : fi.code = .wasm (runFunc ty idx))
     (sig : Expand fi.type (.func (.cons .i32 .nil) (.cons .i32 .nil))) :
-    Entry.Finishes P host (invoke s a [.i32 x]) ⟨t, {}, r.toAdmin⟩ r ↔
-      ∃ k, Executes (Invoked P host addr) (some x.toNat) k s t r :=
+    Entry.Finishes P host (invoke s a [.i32 x]) final r ↔
+      final.frame = {} ∧ final.code = r.toAdmin ∧
+        ∃ k, Executes (Invoked P host addr) (some x.toNat) k s final.store r :=
   installed lookup code sig rfl (runExits ok hs) (runIff ok hs)
 
-theorem driveInvokeIff (ok : StepOK P host fi.module idx addr ready) (hs : ready s)
+theorem driveFinishesIff {final : Config H} (ok : StepOK P host fi.module idx addr ready) (hs : ready s)
     (lookup : s.funcs[a]? = some fi) (code : fi.code = .wasm (driveFunc ty idx))
     (sig : Expand fi.type (.func .nil (.cons .i32 .nil))) :
-    Entry.Finishes P host (invoke s a []) ⟨t, {}, r.toAdmin⟩ r ↔
-      ∃ k, Executes (Invoked P host addr) none k s t r :=
+    Entry.Finishes P host (invoke s a []) final r ↔
+      final.frame = {} ∧ final.code = r.toAdmin ∧
+        ∃ k, Executes (Invoked P host addr) none k s final.store r :=
   installed lookup code sig rfl (driveExits ok hs) (driveIff ok hs)
 
 end Silmaril.Wasm.Execution.ForthEngine.Run.Proofs

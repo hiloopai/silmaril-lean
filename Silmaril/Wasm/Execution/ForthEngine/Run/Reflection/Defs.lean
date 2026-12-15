@@ -24,4 +24,9 @@ structure StepOK (mi : ModuleInst) (idx : FuncIdx) (addr : Nat) (ready : Store H
   result : ∀ {s t r}, ready s → Invoked P host addr s t r →
     Stops r ∨ (r = status 0 ∧ ready t)
 
+/-- Exactly `k` zero replies reach a store where the next step has an
+infinite Core execution. Other step outcomes may still be possible. -/
+def ReachesDivergentCall (addr k : Nat) (s : Store H) : Prop :=
+  ∃ t, Executes (Invoked P host addr) (some k) k s t (status 0) ∧ Diverges P host (invoke t addr [])
+
 end Silmaril.Wasm.Execution.ForthEngine.Run

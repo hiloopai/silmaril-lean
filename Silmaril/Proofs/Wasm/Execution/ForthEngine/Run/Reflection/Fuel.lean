@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Run.Reflection.Loop
 public import Silmaril.Wasm.Logic.Total.Thms
 import Silmaril.Wasm.Logic.Instr.Thms
+import Silmaril.Wasm.Execution.Core.Inversion.Structured.Thms
 
 /-! # Peeling the terminating fuel check and decrement from any run -/
 
@@ -29,16 +30,16 @@ private abbrev Pure (P : Profile) (host : HostSemantics H) (s : Store H) (f : Fr
 
 private theorem cut (h : Pure P host s f es g vs) (run : Steps P host ⟨s, f, es ++ rest⟩ c)
     (end_ : ∀ d, ¬ Step P host c d) : Steps P host ⟨s, g, vals vs ++ rest⟩ c := by
-  obtain ⟨d, start, stuck, tail⟩ := steps_seq_split run end_
-  rcases h.hwp.sound start with ⟨e, he⟩ | ⟨o, exit, ht, hg, rfl⟩
-  · exact (stuck e he).elim
-  change d.code = vals vs at exit
-  rw [ht, hg, exit] at tail
-  rcases tail with ⟨_, eq, run⟩ | ⟨eq, _⟩ | ⟨a, eq, _⟩ | rfl
-  · exact eq ▸ run
-  · cases resultInj (a := .values vs) (b := .trap) eq
-  · cases resultInj (a := .values vs) (b := .throw a) eq
-  · exact .refl
+  obtain ⟨_, path⟩ := stepsN_of_steps run
+  have normal : Inversion.Structured.AtRest P host ⟨s, f, es⟩ (fun d => ∃ ws, d.code = vals ws) := by
+    intro d start stuck
+    rcases h.hwp.sound start with ⟨e, he⟩ | ⟨o, exit, _, _, rfl⟩
+    · exact (stuck _ he).elim
+    · exact ⟨vs, exit⟩
+  obtain ⟨_, _, _, _, _, _, start, tail⟩ := Inversion.Structured.values_stepsN normal end_ path
+  obtain ⟨rfl, rfl, eq⟩ := h.hwp.sound_vals (stepsN_steps start)
+  cases eq
+  exact stepsN_steps tail
 
 private theorem cutDiv (h : Pure P host s f es g vs) (run : Diverges P host ⟨s, f, es ++ rest⟩) :
     Diverges P host ⟨s, g, vals vs ++ rest⟩ := by
@@ -90,19 +91,8 @@ theorem fuelFinite {out : List Admin} (run : Steps P host ⟨s, fuelFrame mi x, 
       LabelExit 1 [] is c.code := by
   have stuck : ∀ d, ¬ Step P host c d := labelExit_stuck exit
   have guard := cut (rest := [.plain (conditional idx)]) getFuel run stuck
-  rcases guard.cases_head with rfl | ⟨_, hc, guard⟩
-  · by_cases hz : x = 0
-    · subst x; exact (stuck _ .ifFalse).elim
-    · exact (stuck _ (.ifTrue hz)).elim
-  rw [chooseStep hc] at guard
-  rcases guard.cases_head with rfl | ⟨_, hb, guard⟩
-  · exact (stuck _ (.block (vs := []) (t₁ := []) (t₂ := [Validation.Ty.i32]) rfl rfl)).elim
-  rw [enterStep hb] at guard
-  obtain ⟨_, path⟩ := stepsN_of_steps guard
-  obtain ⟨d, _, arm, _, ⟨rfl, _⟩ | ⟨_, _, hx, continuation⟩⟩ := stepsN_label_split path stuck
-  · exact (noLabelExit exit).elim
-  rw [← fromStuck hx.stuck_out (stepsN_steps continuation)]
-  exact ⟨d.code, stepsN_steps arm, hx⟩
+  exact (Inversion.Structured.if_iff (args := []) (ps := []) (rs := [Validation.Ty.i32])
+    (bt := .value i32) rfl rfl exit).mp guard
 
 theorem fuelInfinite (run : Diverges P host ⟨s, fuelFrame mi x, expression (trip idx)⟩) :
     x ≠ 0 ∧ Diverges P host ⟨s, fuelFrame mi (x - 1), expression (poll idx ⟨1⟩ ⟨1⟩)⟩ := by
