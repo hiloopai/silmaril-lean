@@ -88,9 +88,9 @@ def run (l : Codec.Layout) (ts ks : List Nat) :
     match Codec.load l s a with
     | .ok (v,u) => run l ts ks k g t u ([(8,v)] :: x)
     | .error f => .error (.vex (.mem f))
-  | .inl .select :: k,g,t,s,[(fw,f)] :: [(tw,v)] :: [(_,c)] :: x => do
+  | .inl .select :: k,g,t,s,[(fw,f)] :: [(tw,v)] :: [(cw,c)] :: x => do
     unless tw == fw do throw (.vex (.typeMismatch tw fw))
-    run l ts ks k g t s ([(tw,if c == 1 then v else f)] :: x)
+    run l ts ks k g t s ([(tw,if (if cw == 1 then c == 1 else c != 0) then v else f)] :: x)
   | .inl (.declare i) :: k,g,t,s,x => do
     let some w := ts[i]? | throw (.vex (.undeclaredTemp i))
     unless validWidth w do throw (.vex (.badWidth w))
@@ -108,8 +108,8 @@ def run (l : Codec.Layout) (ts ks : List Nat) :
     match Codec.store l s a (w / 8) v with
     | .ok u => run l ts ks k g t u x
     | .error f => .error (.vex (.mem f))
-  | .inl (.cbranch pc) :: k,g,t,s,[(_,v)] :: x =>
-    if v == 1 then .ok ⟨{g with rip := pc},s,ks⟩ else run l ts ks k g t s x
+  | .inl (.cbranch pc) :: k,g,t,s,[(cw,v)] :: x =>
+    if (if cw == 1 then v == 1 else v != 0) then .ok ⟨{g with rip := pc},s,ks⟩ else run l ts ks k g t s x
   | _,_,_,_,_ => .error (.vex .badNext)
 
 end Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls

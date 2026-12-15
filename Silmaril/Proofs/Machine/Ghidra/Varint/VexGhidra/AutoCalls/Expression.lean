@@ -51,3 +51,5 @@ theorem args (es : List Raw.Expr) (c : AutoVP.Code) (k : AutoCalls.Code)
 termination_by sizeOf es
 decreasing_by all_goals subst_vars; simp_wf; omega
 end
+
+end Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Proofs
