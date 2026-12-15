@@ -74,6 +74,9 @@ def Resident.entry (_ : Resident) : Cell := 0
 def Resident.entry? (r : Resident) (name : String) : Option Cell :=
   (Silmaril.Calculi.Forth.lookup name.toLower r.directory.toList.reverse).map addr
 
+def Program.body? (p : Program) (name : String) : Option Block :=
+  Silmaril.Calculi.Forth.lookup name.toLower p.blocks.reverse
+
 def Program.size (p : Program) : Nat := (p.blocks.map (fun (_, b) => b.width + 1)).sum
 
 /-- Preflight the whole program before encoding any absolute address. -/
