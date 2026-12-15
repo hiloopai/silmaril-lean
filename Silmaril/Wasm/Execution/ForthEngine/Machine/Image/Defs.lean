@@ -51,4 +51,11 @@ def Agrees (b : Bounds) (env : Env) (im : Image) (s : State) : Step.Plan → Act
   | .commit .., .external _ => False
   | .external id, a => a = dispatch b env s .builtin id
 
+/-- Equations of a top-first result writer. The first write is to the
+highest slot. This interface lets an adapter use its own implementation. -/
+structure WritesDown (write : Cell → Image → List Cell → Image) : Prop where
+  nil : ∀ base im, write base im [] = im
+  cons : ∀ base im x xs, write base im (x :: xs) =
+    write base (im.put (.slot .data (base + index xs.length)) x) xs
+
 end Silmaril.Wasm.Execution.ForthEngine.Machine
