@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 
 from run import compare
 
@@ -71,7 +73,26 @@ def cases():
     yield case(dict(binary=dict(op="BOOL_OR", dst="SF", a="AL", b="CF")))
 
 
+def check_cli():
+    cmd = [sys.executable, HERE / "run.py"]
+    if os.getenv("AUTOPV_ANGR") == "1":
+        cmd.append("--angr")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "fault.json"
+        path.write_text(json.dumps(BASE | dict(fuel=0)))
+        normal = subprocess.run([*cmd, path], capture_output=True, text=True, check=True)
+        strict = subprocess.run([*cmd, "--require-success", path], capture_output=True, text=True)
+        if (json.loads(normal.stdout)["result"] != {"error": "exhausted"} or
+                strict.stdout != normal.stdout or strict.returncode != 1 or
+                'engines agree on a modeled fault: "exhausted"' not in strict.stderr):
+            raise RuntimeError("unexpected modeled-fault CLI behavior")
+    ok = subprocess.check_output([*cmd, "--require-success", HERE / "example.json"], text=True)
+    if "error" in json.loads(ok)["result"]:
+        raise RuntimeError("expected successful execution")
+
+
 def main():
+    check_cli()
     requests = list(cases())
     # Last line must be rejected, even though the derived decoder ignores extra fields.
     data = "\n".join(map(json.dumps, [*requests, BASE | dict(extra=1)]))

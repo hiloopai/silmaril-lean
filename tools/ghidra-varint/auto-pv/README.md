@@ -25,6 +25,12 @@ missing or extra fields. Ill-formed *programs* such as undefined uniques
 are valid inputs. Source faults appear in result.error. Adapter failures
 and disagreements exit nonzero. Input is data only.
 
+By default, agreement on a modeled fault counts as equivalence and exits
+zero. Add `--require-success` to require successful execution as well.
+After all selected engines agree, a fault still produces the same JSON
+on stdout, but also prints the diagnostic to stderr and exits 1. This
+applies to JSON and SLEIGH inputs, including runs with `--angr`.
+
 [Export.lean](Export.lean) calls AutoPV.compile on each instruction and
 compares Codec.execute with AutoPV.execute. It serializes the generated
 body as ordered rows, omitting unreachable trap continuations. Python

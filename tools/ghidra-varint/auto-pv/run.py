@@ -156,6 +156,8 @@ def raw_request(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
+    parser.add_argument("--require-success", action="store_true",
+                        help="exit nonzero on a modeled fault even when all engines agree")
     parser.add_argument("--angr", action="store_true", help="also check emitted blocks in angr")
     parser.add_argument("--sleigh", choices=["hex", "bin"],
                         help="lift x86-64 bytes and run Codec.execute semantics")
@@ -183,6 +185,9 @@ def main():
     if args.sleigh:
         output["request"] = q
     print(json.dumps(output, indent=2))
+    if args.require_success and "error" in output["result"]:
+        fault = json.dumps(output["result"]["error"], sort_keys=True)
+        parser.exit(1, f"--require-success: engines agree on a modeled fault: {fault}\n")
 
 
 if __name__ == "__main__":
