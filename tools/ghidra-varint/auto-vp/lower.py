@@ -99,7 +99,9 @@ class Builder:
         return c("INT_ZEXT", 8, c("BOOL_XOR", 1, v, bit(cond, 0)))
 
     def lower(self, block):
-        pc, ops = block
+        pc, ops = block[:2]
+        specials = block[2] if len(block) == 3 else [None] * len(ops)
+        monitor = {}
 
         def node(x):
             if x is None:
@@ -111,7 +113,9 @@ class Builder:
                 return slot(256 + 2 * o, n)
             return space, o, n
 
-        for i, op in enumerate(ops):
+        for i, (op, special) in enumerate(zip(ops, specials, strict=True)):
+            if special and "terminal" in special:
+                monitor[str(len(self.ops))] = special["terminal"]["hint"]
             k, out, args = op["opcode"], node(op["out"]), list(map(node, op["inputs"]))
             if k == "CALLOTHER":
                 match args[0][1]:
@@ -128,6 +132,9 @@ class Builder:
                         )
                     case 2:
                         self.emit("COPY", out, self.flags(args[1:]))
+                    case 3:
+                        monitor[str(len(self.ops))] = "reject"
+                        self.trap(special["reject"]["error"])
                     case _:
                         raise ValueError("unknown userop")
             else:
@@ -138,4 +145,4 @@ class Builder:
                     if args[0][1] != 2 or ops[i + 1]["opcode"] != "COPY":
                         raise ValueError("unexpected relative branch")
                 self.emit(k, out, *args)
-        return dict(address=pc, ops=self.ops, faults=self.faults)
+        return dict(address=pc, ops=self.ops, faults=self.faults, monitor=monitor)

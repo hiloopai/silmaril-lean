@@ -56,10 +56,27 @@ def materialize(b):
     return ops
 
 
+def valid_layout(l):
+    areas = sorted([(l["buffer"], 9), (l["result"], 8), (l["rsp"] - 10, 18)])
+    return (
+        areas[0][0] >= 0
+        and sum(areas[-1]) <= 2**64
+        and all(a + n <= b for (a, n), (b, _) in zip(areas, areas[1:]))
+    )
+
+
 def execute(program, request):
+    calls = "expected" in request
+    expected = list(request.get("expected", []))
+
+    def fault(f):
+        return {"error": {"vex": {"fault": f}} if calls else f}
+
     blocks = {}
     for b in program:
-        blocks.setdefault(b["address"], (materialize(b), b["faults"]))
+        blocks.setdefault(b["address"], []).append(
+            (materialize(b), b["faults"], b.get("monitor", {}))
+        )
     state = E.BytesPcodeExecutorState(lang, E.PcodeStateCallbacks.NONE)
     reason = E.PcodeExecutorStatePiece.Reason.EXECUTE_READ
     engine = E.PcodeExecutor(lang, E.BytesPcodeArithmetic.LITTLE_ENDIAN, state, reason)
@@ -74,13 +91,20 @@ def execute(program, request):
         write(node(slot(o)), request["guest"][key])
     s = deepcopy(request["state"])
     l = request["layout"]
-    pc = request["pc"]
+    pc = request["guest"]["rip"] if calls else request["pc"]
+
+    def done():
+        g = {key: read(node(slot(o))) for o, key in REG.items()}
+        return {"ok": dict(guest=g, memory=s, expected=expected) if calls else [g, s]}
+
+    if calls and not expected:
+        return done()
 
     def access(op):
         load = op.getOpcode() == P.LOAD
         kind = "load" if load else "store"
         addr = read(op.getInput(1))
-        n = 1 if load else op.getInput(2).getSize()
+        n = op.getOutput().getSize() if load else op.getInput(2).getSize()
         i = addr - s["base"]
         regions = [
             ("buffer", l["buffer"], l["buffer"] + 9),
@@ -91,10 +115,12 @@ def execute(program, request):
         if tag is None or i < 0 or i + n > len(s["bytes"]):
             raise Fault({"mem": {"f": {"bounds": dict(kind=kind, addr=addr, size=n)}}})
         if load:
-            v = s["bytes"][i]
-            if v is None:
-                raise Fault({"mem": {"f": {"uninitialized": {"addr": addr}}}})
-            write(node(("ram", addr, 1)), v)
+            data = s["bytes"][i : i + n]
+            if None in data:
+                raise Fault(
+                    {"mem": {"f": {"uninitialized": {"addr": addr + data.index(None)}}}}
+                )
+            write(node(("ram", addr, n)), int.from_bytes(bytes(data), "little"))
         physical = addr
         if addr + n > 2**64:
             # An invalid layout may still admit a store straddling 2^64.
@@ -117,28 +143,48 @@ def execute(program, request):
 
     for _ in range(request["fuel"]):
         if pc not in blocks:
-            return {"error": {"badPC": {"pc": pc}}}
-        ops, faults = blocks[pc]
+            return {"error": {"missingPC" if calls else "badPC": {"pc": pc}}}
+        if calls:
+            if len(blocks[pc]) != 1:
+                return {"error": {"duplicatePC": {"pc": pc}}}
+            if not valid_layout(l):
+                return {"error": "metadata"}
+        ops, faults, monitor = blocks[pc][0]
         frame = engine.begin(ops, j.java.util.Map.of(j.JInt(userop), "auto_vp_fault"))
         while not frame.isFinished():
             op = ops.get(frame.index())
+            hint = monitor.get(str(frame.index()))
             code = op.getOpcode()
             if code == P.CALLOTHER:
                 f, key = deepcopy(faults[read(op.getInput(1))])
                 if key:
                     next(iter(f.values()))[key] = read(op.getInput(2))
-                return {"error": f}
+                return {"error": f} if hint == "reject" else fault(f)
             if code in (P.LOAD, P.STORE):
                 try:
                     access(op)
                 except Fault as f:
-                    return {"error": f.args[0]}
+                    return fault(f.args[0])
             else:
                 engine.step(frame, None)
-            if code == P.RETURN:
-                return {"ok": [{key: read(node(slot(o))) for o, key in REG.items()}, s]}
+            if code == P.RETURN and not calls:
+                return done()
         if not frame.isBranch():
             raise ValueError("missing terminator")
         pc = read(V(lang.getProgramCounter().getAddress(), 8))
         write(node(slot(184)), pc)
-    return {"error": "exhausted"}
+        if calls:
+            if hint == "ret":
+                want = expected.pop(0)
+                if want != pc:
+                    return {"error": {"mismatch": {"expected": want, "actual": pc}}}
+                if not expected:
+                    return done()
+            elif isinstance(hint, dict):
+                resume = hint["call"]["resume"]
+                if resume > MASK:
+                    return {"error": "metadata"}
+                expected.insert(0, resume)
+            elif hint != "jump" and code != P.CBRANCH:
+                raise ValueError("missing terminal monitor")
+    return fault("exhausted")

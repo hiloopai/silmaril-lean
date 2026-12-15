@@ -125,6 +125,35 @@ def base_request(irsbs, context):
     return dict(context, blocks=blocks)
 
 
+def calls_request(irsbs, context, resumes):
+    """Require one explicit AMD64 fall-through address per call site."""
+    if "blocks" in context or "expected" not in context:
+        raise ValueError("Calls context needs expected and must omit blocks")
+    irsbs = list(irsbs)
+    blocks = []
+    used = set()
+    for b, raw in zip(irsbs, extract_blocks(irsbs), strict=True):
+        resume = None
+        if b.jumpkind == "Ijk_Call":
+            resume = resumes.get(b.addr)
+            if (
+                type(resume) is not int
+                or not 0 <= resume < 2**64
+                or resume != b.addr + b.size
+                or b.size <= 0
+            ):
+                raise ValueError(
+                    f"call {b.addr:#x}: expected explicit resume {b.addr+b.size:#x}"
+                )
+            used.add(b.addr)
+        elif b.jumpkind not in ("Ijk_Boring", "Ijk_Ret"):
+            raise ValueError(f"block {b.addr:#x}: {b.jumpkind} outside Calls")
+        blocks.append(dict(raw=raw, continuation=resume))
+    if used != set(resumes):
+        raise ValueError("resume supplied for unknown call site")
+    return dict(context, blocks=blocks)
+
+
 def lift(data, base, starts):
     upstream.check_packages()
     if not 0 <= base < base + len(data) <= 2**64:
@@ -140,7 +169,9 @@ def lift(data, base, starts):
             strict_block_end=True,
         )
         if not 0 < block.size <= base + len(data) - addr:
-            raise ValueError(f"block {addr:#x}: empty or truncated lift ({block.jumpkind})")
+            raise ValueError(
+                f"block {addr:#x}: empty or truncated lift ({block.jumpkind})"
+            )
         yield block
 
 
@@ -159,6 +190,15 @@ def main():
         help="absolute IRSB start, repeatable; defaults to context.pc",
     )
     p.add_argument("--source", type=Path, help="save extracted request")
+    p.add_argument(
+        "--calls", action="store_true", help="use the Calls profile and guest.rip"
+    )
+    p.add_argument(
+        "--resume",
+        action="append",
+        default=[],
+        help="call block address=resume address, repeatable",
+    )
     a = p.parse_args()
     context = json.loads(
         a.context.read_text(),
@@ -166,16 +206,26 @@ def main():
         parse_float=invalid,
         parse_constant=invalid,
     )
-    request = base_request(
-        lift(a.image.read_bytes(), a.base, a.start or [context["pc"]]), context
-    )
+    if a.calls != ("expected" in context) or (a.resume and not a.calls):
+        p.error("Calls context and resume metadata require --calls")
+    entry = context["guest"]["rip"] if a.calls else context["pc"]
+    blocks = lift(a.image.read_bytes(), a.base, a.start or [entry])
+    if a.calls:
+        resumes = unique(
+            [tuple(int(n, 0) for n in pair.split("=")) for pair in a.resume]
+        )
+        request = calls_request(blocks, context, resumes)
+    else:
+        request = base_request(blocks, context)
     if a.source:
         a.source.write_text(json.dumps(request, indent=2) + "\n")
     out = translate(request)
     a.output.write_text(json.dumps(out, indent=2) + "\n")
     if "error" in out["result"]:
         raise SystemExit(
-            "base VEX execution fault: " + json.dumps(out["result"]["error"])
+            ("Calls" if a.calls else "base VEX")
+            + " execution fault: "
+            + json.dumps(out["result"]["error"])
         )
 
 

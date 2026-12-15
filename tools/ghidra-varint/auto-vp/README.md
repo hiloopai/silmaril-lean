@@ -32,8 +32,8 @@ sizes. Ordinary Python, Lean and JVM resource and parser limits apply.
 serializes AutoVP.PCode.program and runs Vex.execute and AutoVP.PCode.execute.
 The CLI writes output only after Ghidra agrees with both on the first fault
 or the entire guest and caller state, including ordered events. This is a
-per-run differential check. The [allocator proof obligation](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/AutoVP/Step.lean)
-remains open and this external adapter is unproved.
+per-run differential check. [AutoVP.pcode_correct](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/AutoVP/Thms.lean)
+proves the base Lean translation. The external adapter is unproved.
 
 ## Raw p-code and host contract
 
@@ -120,5 +120,53 @@ For example, NOT RAX lifts to unsupported Iop_Not64. An unused lazy flag
 code can be stored even if evaluating that code would fault.
 
 `lift.extract_blocks(irsbs)` is independent of the execution profile and
-preserves Ijk_Call for a future Calls adapter. Base execution does not
+preserves Ijk_Call for the Calls adapter. Base execution does not
 implement Calls, call stacks or indirect returns.
+
+## Calls profile
+
+```sh
+python -c 'open("/tmp/calls.bin","wb").write(bytes.fromhex("e801000000 c3 e801000000 c3 4883f800 7404 4883c005 c3"))'
+python "$d/lift.py" /tmp/calls.bin "$d/calls-context.json" /tmp/calls.json \
+  --calls --resume 0=5 --resume 6=11 \
+  --start 0 --start 5 --start 6 --start 11 --start 12 --start 18 --start 22 \
+  --source /tmp/calls-source.json
+python "$d/run.py" /tmp/calls-source.json /tmp/replayed.json
+python "$d/test_calls.py"
+```
+
+The live API is `lift.calls_request(irsbs, context, {0: 5, 6: 11})`.
+Specify each call block's absolute start and resume. Ingestion requires
+exactly the call sites and checks each resume against the nonempty block's
+end and the word range. This checks fall-through metadata only. Execution
+checks actual return destinations independently. The example calls twice,
+branches on RAX, optionally adds five and returns three times. Its initial
+RSP is 56. The three eight-byte slots at 40, 48 and 56 sit in distinct
+permitted regions. Memory at 56 contains the external destination 1024.
+
+For formal input, run.py selects Calls by the presence of expected. Replace
+mode and pc with expected (top first), set guest.rip to the entry, and wrap
+each raw block in an object with raw and continuation (null or a natural
+number). This path preserves malformed model metadata for execution-time
+faults. It does not impose the live lifter's fall-through requirement.
+Success returns a Calls.Machine with guest, memory and expected. The CLI
+compares Ghidra with Calls.execute and AutoCalls.execute on every run.
+
+[AutoCalls](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/AutoCalls/Flat.lean)
+supplies the structured raw rows and exportBlock's aligned Special table.
+The exported monitor maps decimal operation indices after expansion to
+terminal hints or reject markers. RSP writes are ordinary COPY. Word LOAD
+checks the whole region then initialization in ascending address order
+and records one event. ABI hints are inert in this model.
+
+The [Calls contract](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/Calls/Defs.lean)
+stops immediately on an empty expected stack, otherwise charges fuel,
+requires a unique block at RIP, and checks layout validity. Ghidra runs
+CALL, CALLIND, BRANCH, BRANCHIND, CBRANCH and RETURN. Only a completed
+call terminal pushes the declared resume. RETURN compares the executed
+destination with the top entry and pops on agreement. A taken ordinary
+exit bypasses the terminal and leaves expected unchanged. The monitor
+never supplies a transfer destination or performs an implicit stack
+memory access. Reject markers return Calls errors directly. Other faults
+are wrapped in Calls.Error.vex. The same word-sized guest restriction
+and external proof boundary apply.
