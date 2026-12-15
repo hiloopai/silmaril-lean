@@ -144,6 +144,23 @@ endpoint must have empty buffers when its heap is observed. For an
 undrained finite prefix, `RA.of_tso_prefix` preserves the instruction
 word and control state using a heap reached by subsequent flushes.
 
+### Replaying accesses to a subset of memory
+
+`Protocol.Tracks h s x` is the per-byte invariant used above.
+`Protocol.mem_step tracks data hs ok` accepts a predicate `Data : Nat → Prop`.
+Prove the invariant for bytes satisfying `Data`, and prove that **all** bytes
+covered by this ordinary request satisfy `Data`. Given the RA step and a
+negative conflict check, the theorem returns the SC step on the whole heap
+and the invariant on `Data` with the updated history.
+`Protocol.sync_step` preserves the invariant one byte at a time.
+
+An extension can reserve atomic words outside `Data`. It must separately
+implement those operations and prove that they preserve the plain-data
+invariant. A request that straddles a reserved word fails the containment
+hypothesis. The [region test](../../../../Proofs/Machine/MemInterface/V2/Sail/RaceUB/RA/Checks.lean)
+replays a two-byte store even though an excluded byte provably violates
+`Tracks`.
+
 ## Why write/write UB alone is insufficient over SC
 
 [StoreBuffering](RaceUB/StoreBuffering/Thms.lean) uses the existing

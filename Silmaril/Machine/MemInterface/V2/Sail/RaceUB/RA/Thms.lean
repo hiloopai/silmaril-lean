@@ -35,6 +35,22 @@ theorem ra_iff_sc_of_no_fault (h : ¬ Fault P.schedule Action.mem .conflict SCSt
 
 namespace Protocol
 
+/-- Replay a clean ordinary access when views track just the chosen data
+bytes. Every byte in the access must belong to that region. -/
+theorem mem_step {Data : Nat → Prop} {h : History T} {s : RAState T}
+    {b : RA.State T} {e : XEvent T}
+    (tracks : ∀ x, Data x → Tracks h s x) (data : ∀ x, Covers e x → Data x)
+    (hs : RA.Step s.bytes e b) (ok : detects .conflict h (.mem e) = false) :
+    SCStep (RA.finalMem s.bytes) e (RA.finalMem b) ∧
+      ∀ x, Data x → Tracks (record h (.mem e)) { s with bytes := b } x :=
+  Proofs.mem_step tracks data hs ok
+
+/-- A synchronization edge preserves the invariant on each tracked byte. -/
+theorem sync_step {h : History T} {s : RAState T} {x : Nat}
+    (tracks : Tracks h s x) (t : T) (op : Sync T) :
+    Tracks (record h (.sync t op)) (s.transfer (op.edge t).1 (op.edge t).2) x :=
+  Proofs.sync_step tracks t op
+
 /-- Explicit synchronization transmits the byte bounds along HB paths. -/
 theorem ra_replay {as : List (Action T)} {s : RAState T}
     (run : Execution RAStep (RAState.embed (RA.initial m)) as s)
