@@ -69,7 +69,7 @@ private theorem noCallout (abi : Boundary I shared x args question) {y : CoreSt 
     rw [absent] at mapped
     cases mapped
 
-theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P} {call : Nat}
+theorem readback {prof : ProfileKind} {ι : InstState} {garbage : Garb P} {call : Nat}
     {funcs : List (CFuncInst (core3P P))} {exports : List (String × FuncId)}
     {final : Machine.Config (core3P P) Unit} {out : CallOutcome}
     (abi : Boundary I shared x args question) (threads : ThreadsOk ι) (fresh : garbage.Fresh call)
@@ -77,13 +77,14 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       funcs[func.idx]? = some (.lifted (I.addr question.1) (liftedFt x) {} ⟨0⟩) ∧
       Calls prof (refHost P).hr (D P) (readyCfg shared ι funcs garbage) ⟨call⟩ func
         (args.map toRefVal) final out) :
-    ∃ (core : Execution.Core.Config Nat) (result : Result) (answer : I.F.Ar question),
+    (∃ (core : Execution.Core.Config Nat) (result : Result) (answer : I.F.Ar question),
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧
       answer.toResult = result ∧ Reports x out result ∧
       core.store = Store.mapH (fun _ => 0) final.core ∧
       I.Activation P (Store.mapH (fun _ => 0) shared)
-        [.inr (.ask question), .inr (.ans question answer)] core.store := by
+        [.inr (.ask question), .inr (.ans question answer)] core.store) ∧
+    (out ≠ .trap → Ready I funcs (call + 1) final) := by
   obtain ⟨⟨func⟩, _, lifted, trace, steps, host, _, holds⟩ := named
   obtain ⟨_, invokeStep, afterInvoke⟩ := Steps.cons_iff.mp steps
   have afterInvoke := invoke_inv_k invokeStep ▸ afterInvoke
@@ -117,7 +118,7 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       by simpa only [Thread.config_store (Store.mapH (fun _ => (0 : Nat)) y.1) y.2] using activation⟩
   rcases exit with ⟨ys, status, _, rfl⟩ | ⟨status, _, rfl⟩ | ⟨_, _, status⟩
   · obtain ⟨values, code, flat⟩ := status_values status
-    obtain ⟨_, read, _, _⟩ := answerAt abi run (result := .values values) code
+    obtain ⟨_, read, finished, _⟩ := answerAt abi run (result := .values values) code
     have typed : List.Forall₂ ScalarType.HasVal (I.exports.get question.1).results values := by
       unfold Answer.ofResult? at read
       dsimp only at read
@@ -130,13 +131,17 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       have result := result?_next fresh x func (I.addr question.1) (args.map toRefVal)
         (ws.map toRefVal) y.1 (InstState.removeThread 1 (enterInst ι ⟨garbage.threads.length⟩)) funcs
       obtain ⟨rfl, rfl⟩ := out_of_resolvesK (atCore.ret y ys ws types lift) result suffix tailHost holds
-      exact finish (.values values) code ⟨ys, ws, flat, lift, rfl⟩ rfl
+      refine ⟨finish (.values values) code ⟨ys, ws, flat, lift, rfl⟩ rfl, fun _ => ?_⟩
+      have well := (ScalarInstance.wellFormed_after_run (f := question) abi.wellFormed
+        (throwsBelow_silent I _) ((host_eq abi) ▸ finished.1) finished.2).1
+      rw [Thread.config_store (Store.mapH (fun _ => (0 : Nat)) y.1) y.2] at well
+      exact ⟨_, _, _, rfl, well, threadsOk_after _ _, fresh_next fresh _ _ _ _ _⟩
     | none =>
       obtain ⟨middle, reached, finalEq⟩ := SessionAdequacy.trapsNextT_inv (atCore.trapT y ys types lift) suffix holds
       have trap := out_of_trapsNextK (atCore.trap y ys types lift) suffix holds
       subst out
-      exact finish (.values values) code ⟨ys, flat, lift⟩
-        (finalEq ▸ reached.2)
+      exact ⟨finish (.values values) code ⟨ys, flat, lift⟩ (finalEq ▸ reached.2),
+        fun h => (h rfl).elim⟩
   · have same := steps_of_locked rfl rfl suffix
     subst final
     have hout : out = .trap := by
@@ -145,6 +150,7 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       | trap => rfl
       | deadlock => exact absurd holds.1.2.1 (by simp)
     subst out
+    refine ⟨?_, fun h => (h rfl).elim⟩
     rcases status_trap status with trap | ⟨exn, thrown⟩
     · exact finish .trap trap trivial rfl
     · exact finish (.throw exn) thrown trivial rfl
