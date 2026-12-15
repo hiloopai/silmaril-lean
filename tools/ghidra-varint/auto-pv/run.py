@@ -106,11 +106,16 @@ def unique(pairs):
     return d
 
 
-def compare(q, generated):
+def compare(q, generated, *, angr_check=False):
     code, labels, entry = lower(generated["blocks"], q["pc"])
     result = execute(code, labels, entry, q["regs"], q["memory"], q["layout"], q["fuel"])
     if result != generated["expected"]:
         raise ValueError(f"VEX {result} differs from Lean {generated['expected']}")
+    if angr_check:
+        import angr_engine
+        actual = angr_engine.execute(code, labels, entry, q, access)
+        if actual != generated["expected"]:
+            raise ValueError(f"angr {actual} differs from Lean {generated['expected']}")
     return dict(entry=entry, labels=labels, irsbs={a: str(b) for a, b in code.items()},
                 blocks=generated["blocks"], result=result)
 
@@ -151,6 +156,7 @@ def raw_request(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
+    parser.add_argument("--angr", action="store_true", help="also check emitted blocks in angr")
     parser.add_argument("--sleigh", choices=["hex", "bin"],
                         help="lift x86-64 bytes and run Codec.execute semantics")
     for key in ("base", "pc", "fuel"):
@@ -171,7 +177,9 @@ def main():
     driver = Path(__file__).with_name("Export.lean")
     generated = subprocess.check_output(["lean", "-DwarningAsError=true", "--run", driver],
                                         input=json.dumps(q, allow_nan=False), text=True)
-    output = compare(q, json.loads(generated))
+    output = compare(q, json.loads(generated), angr_check=args.angr)
+    if args.angr:
+        output["angr_checked"] = True
     if args.sleigh:
         output["request"] = q
     print(json.dumps(output, indent=2))

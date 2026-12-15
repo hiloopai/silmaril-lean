@@ -1,6 +1,7 @@
 """Differential checks on actual Lean-generated AutoPV output."""
 import copy
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -78,7 +79,7 @@ def main():
     if p.returncode == 0 or "noncanonical or extra fields" not in p.stderr:
         raise RuntimeError(p.stderr)
     for q, line in zip(requests, p.stdout.splitlines(), strict=True):
-        compare(q, json.loads(line))
+        compare(q, json.loads(line), angr_check=os.getenv("AUTOPV_ANGR") == "1")
     print(f"{len(requests)} Lean / flat VEX comparisons and extra-field rejection passed")
 
 

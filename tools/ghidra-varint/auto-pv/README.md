@@ -86,7 +86,7 @@ for untrusted files. No host addresses are dereferenced by guest loads.
 covers the Lean translation. JSON, Python lowering, PyVEX/LibVEX and the
 concrete VEX runner are outside that proof. The CLI checks equality for
 the supplied state and fuel. Structural validation alone does not establish
-equivalence. Execution here uses the subset runner, with no JIT, angr or
+equivalence. Default execution uses the subset runner, with no JIT or
 machine-code execution. Another engine must supply the same memory and
 terminal ABI and preserve memory access order, including unused loads.
 
@@ -147,3 +147,42 @@ register writes. The exact three-operation return is abstract caller
 linkage. The restricted memory, unique-cell lifetime and flag ABI above
 apply. There is no claim of equivalence to hardware or Ghidra's emulator.
 The SLEIGH lift and importer are additional trusted components.
+
+## Optional independent VEX execution
+
+After building the Lean module, use a separate Python 3.13 environment.
+[angr 9.2.179](https://pypi.org/project/angr/9.2.179/) pins matching
+PyVEX, archinfo and Claripy releases. Pin bitstring and pycparser for
+API compatibility. This optional environment has a different pycparser
+version from the structural validator's lock file. Other transitive
+dependencies are resolved by pip.
+
+```sh
+python3 -m venv /tmp/autopv-angr
+. /tmp/autopv-angr/bin/activate
+pip install angr==9.2.179 pypcode==3.3.3 bitstring==4.3.1 pycparser==2.22
+pip check
+d=tools/ghidra-varint/auto-pv
+lake env python "$d/run.py" --angr --sleigh hex --base 0x1000 --fuel 14 "$d/loop.hex"
+AUTOPV_ANGR=1 lake env python "$d/test_sleigh.py"
+AUTOPV_ANGR=1 lake env python "$d/test.py"
+```
+
+--angr works with either input mode. It adds angr_checked to the output
+only after agreement with Lean. [angr_engine.py](angr_engine.py) passes
+each emitted object to factory.successors(irsb=block), checks the engine's
+IRSB identity and requires one concrete successor. The dummy project byte
+is never the program. No input machine code is relifted by angr. The
+engine evaluates VEX operations, register accesses, loads, stores and
+branches on concrete values. This is interpreted VEX execution.
+
+The adapter still supplies relocation, fuel, abstract return and fault
+destinations. Memory hooks share the subset runner's Codec bounds,
+initialization and ordered event logic. They do not supply loaded values.
+angr maintains its own bytes. The adapter checks each load and every
+initialized final byte on success. Backing memory must fit the 64-bit
+address space. Faults expose only the first diagnostic. The checks
+exercise the shared ABI against Lean, without independently validating
+the ABI as hardware behavior. No system calls, OS services, atomics,
+device memory, Dirty helpers, physical returns or symbolic paths are
+supported. This optional engine and its hooks are outside the Lean proof.
