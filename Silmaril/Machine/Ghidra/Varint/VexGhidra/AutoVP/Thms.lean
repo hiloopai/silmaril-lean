@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Defs
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Step
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Program
 
 @[expose] public section
@@ -16,3 +16,8 @@ theorem program_correct (m : Mode) (bs : List Raw.Block) (l : Layout)
     (n pc : Nat) (g : Guest) (s : State) :
     execute m (bs.map lower) l n pc g s = Vex.execute m bs l n pc g s :=
   Proofs.program m bs l n pc g s
+
+theorem pcode_correct_of (h : PCode.Task.allocation) (m : Mode) (bs : List Raw.Block)
+    (l : Layout) (n pc : Nat) (g : Guest) (s : State) :
+    PCode.execute (PCode.program m bs) l n pc g s = Vex.execute m bs l n pc g s :=
+  Proofs.backend h m bs l n pc g s
