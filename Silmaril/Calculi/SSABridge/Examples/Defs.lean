@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Calculi.SSABridge.Labels.Defs
 public import Silmaril.Calculi.SSABridge.Defs
 
 /-! # Examples in Neel Krishnaswami's intrinsic syntax -/
@@ -23,5 +24,9 @@ def capture (A B C : S.Ty) : SSA.Tm S .pure [A, .prod B C] (.prod A B) :=
 /-- The unused summand annotates an intermediate type only. -/
 def discardTag (A : S.Ty) : SSA.Tm S .imp [] .unit :=
   .let_ (.inl (B := A) .unit) .unit
+
+/-- Jump to the older of two labels, carrying the input. -/
+def older (A B : S.Ty) : SSA.Reg S [B] (SSA.lty [A, B]) :=
+  .app (SSA.LTm.proj (.s .z) .stoup) (.var .z)
 
 end Silmaril.Calculi.SSABridge.Examples

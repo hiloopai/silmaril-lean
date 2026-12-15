@@ -6,6 +6,9 @@ intrinsically typed calculi, substitutions and translations in *ssa-v2*
 notation, elaboration API and example proofs below. They change none of his
 typing rules.
 
+The [SSA region guide](ssa-region-syntax.md) covers jumps, mutually
+recursive blocks and ordinary SSA programs.
+
 ## Write a term
 
 Give Lean the expected type, then name the context entries you need in list
@@ -94,6 +97,17 @@ the label calculus* (`notes/lambda-iter-and-eec.md`).
 | `lab%` | `LTm S Γ L P`, including `Lbl` and `Reg` | §3.2 · `Lab/Syntax.lean` |
 | `eecVal%`, `eec%` | `EEC.Val S Γ A`, `EEC.Cmp S Γ Δ P` | §§2.1–2.3 · `EEC/Syntax.lean` |
 
+The [translation examples](../../../Silmaril/SSA/LabelSyntax/Translation/Thms.lean)
+use each quotation as input to an existing translation and state its
+result in the target language. The theorem names below are relative to
+`Silmaril.SSA.LabelSyntax.Translation`.
+
+| Source under `lean/SSA/` | Translation | Example theorems |
+| --- | --- | --- |
+| `Trans/Defs.lean` · §§4.2–4.3 | `Tm.C`, `LTm.D` | `cps_instruction`, `direct_instruction` |
+| `Trans/Embed.lean` · §§3.1–3.2 | `LTm.toCmp`, `Tm.E`, `Tm.toVal` | `embed_label_instruction`, `embed_direct_instruction`, `embed_swap` |
+| `EEC/Dual.lean` · §4.1 | `EEC.Cmp.dc`, `EEC.Val.dv` | `dual_loop`, `dual_projection` |
+
 The notes credit J.-E. Ghalayini’s *Categorical Imperative Programming*,
 Ghalayini and Krishnaswami’s
 [*The Denotational Semantics of SSA*](https://arxiv.org/abs/2411.09347v2),
@@ -104,13 +118,20 @@ Build the [examples and negative tests](../../../Silmaril/SSA/LabelSyntax/Thms.l
 from the repository root.
 
 ```sh
-lake --wfail build +Silmaril.SSA.LabelSyntax.Thms
+lake --wfail build +Silmaril.SSA.LabelSyntax.Thms +Silmaril.SSA.LabelSyntax.Translation.Thms
 ```
 
-To audit the proofs, import that module and run the following commands.
+To audit these proofs, import both modules and run the following commands.
 
 ```lean
 #print axioms Silmaril.SSA.LabelSyntax.subst_loop
 #print axioms Silmaril.SSA.LabelSyntax.ssubst_fix
 #print axioms Silmaril.SSA.LabelSyntax.subst_tensor
+#print axioms Silmaril.SSA.LabelSyntax.Translation.cps_instruction
+#print axioms Silmaril.SSA.LabelSyntax.Translation.direct_instruction
+#print axioms Silmaril.SSA.LabelSyntax.Translation.embed_label_instruction
+#print axioms Silmaril.SSA.LabelSyntax.Translation.embed_direct_instruction
+#print axioms Silmaril.SSA.LabelSyntax.Translation.embed_swap
+#print axioms Silmaril.SSA.LabelSyntax.Translation.dual_loop
+#print axioms Silmaril.SSA.LabelSyntax.Translation.dual_projection
 ```

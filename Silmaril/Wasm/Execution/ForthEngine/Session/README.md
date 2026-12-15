@@ -66,3 +66,39 @@ open ForthEngine.Session
 
 See the [Forth project](../../../../../docs/projects/forth/README.md) and
 [Wasm-backed Forth primitives](../../ForthFunctions/README.md).
+
+## Application to the packed Forth interpreter
+
+[Linked.Defs](Linked/Defs.lean) uses the
+[packed instruction semantics](../../ForthLinked/Spec.lean) as its source.
+The [session theorems](Linked/Thms.lean) compare it with calls to the real
+`eval` export. `sound` allows any profile and a host that keeps existing
+functions. At a fixed oracle without host transitions, `witnessed_iff`
+needs only the calls reached by the source trace. `sessions_iff` and
+`completes` cover every list of inputs when the supplied word always has
+a finite result and restores its invariant even on a trap or throw.
+
+The contract is proved for the increment, double and
+[counter](Linked/Counter.lean) providers. The [counter theorems](Linked/Examples.lean)
+include both module instantiations and all packed input lists. The concrete
+trace traps after incrementing the global, returns −2 for an underflow
+without invoking the provider, then returns 12 after two more increments.
+The final counter is three. This application retains the original limit of
+eight program digits and two stack cells per evaluation.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples"
+lake env lean -DwarningAsError=true Silmaril/Wasm/Execution/ForthEngine/Session/Linked/Examples.lean
+```
+
+The second command re-reads the [counter binary](../../../../../examples/wasm-demos/forth-linked/counter.wasm).
+Lake does not track changes to files read by `include_bytes`.
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples
+
+open Silmaril.Wasm.SingleThreaded Silmaril.Wasm.Execution
+open ForthEngine.Session Linked
+#eval (run? neverFail 500 (ForthLinked.modInst 0 1) (Counter.store 0)
+  (Counter.queries.map encode)).map Prod.snd
+```

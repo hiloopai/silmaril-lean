@@ -116,6 +116,18 @@ matching data. `load_sources` exposes the imported lower bounds.
 frame lemmas support replay on a single heap when the thread knows the
 latest stamps on the accessed footprint.
 
+### Interleaving other requests
+
+[RA.Simulation.Thms](RA/Simulation/Thms.lean) exposes the numbering and
+matching relations. `Back` chooses a later clock and reconstructs a
+numbering from any fitting endpoint plan. `Move` then replays an RA step
+from any matching earlier state. `ordinary`, `flushes` and `compose`
+handle instructions and propagation. `fit_exists` supplies the last
+plan even when some finite queues remain. `empty_thread` bounds the
+issuer’s view by the shared front, `clear_byte` gives exact heap agreement
+where no FIFO covers that byte, and `install` handles an immediate shared
+write with separate bounds on the issuer and publication views.
+
 ## Litmus tests and related models
 
 [RA.Litmus.Thms](RA/Litmus/Thms.lean) checks the following distinctions.

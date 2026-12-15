@@ -1,0 +1,142 @@
+# Structured Forth on the resident Wasm engine
+
+[Source.Defs](Defs.lean) compiles Forth text to the instruction pairs of
+the [resident engine](../README.md). Load a program once, then enter its
+main body or call its named definitions repeatedly. Code size is
+independent of the number of loop iterations and recursive invocations.
+The [packed interpreter](../../ForthSource/README.md) has a separate API.
+
+## Compile and enter
+
+`Source.compile words text bounds.code.toNat` returns
+`Except Source.Error Source.Resident`. Use the same ordered
+[word table](../Words/Defs.lean) when building the engine. If omitted,
+the limit defaults to `maxSlots.toNat`. On success, use the following sequence.
+
+1. Call `reset()`. For each `(op, imm)` in `r.code`, call
+   `append(op, imm)` in order. Stop on any nonzero status. A failed
+   append leaves the preceding instructions in place.
+2. Push inputs in reading order, deepest first. Call `enter(r.entry)`
+   for the top level at index zero, or look up `r.entry? "gcd"` and
+   pass the returned PC to `enter`. Check every status.
+3. Call `run(fuel)`. A zero status means the machine can resume with
+   another budget. Status 1 means halt. Negative statuses distinguish
+   faults. `drive()` has no fuel limit and may run indefinitely.
+4. Read `depth()` and `peek(0)` for the top. Entering a word again
+   preserves data and clears saved returns. Reset only to discard both
+   code and stacks.
+
+`r.directory` maps ordinals to names and natural instruction addresses,
+starting with the anonymous top level. Named lookup uses the latest
+definition, ignoring case. Calls in existing bodies keep their original
+bindings. A direct entry ends when its outermost return finds no caller.
+
+For example, compile `: gcd begin dup while swap over mod repeat drop ;`,
+then push 1071 and 462 and enter `gcd`. At halt the only result is 21.
+Push 14 and re-enter the same address to compute 7 from 21 and 14.
+
+## Language
+
+The [reader](Syntax.lean) shares the
+[concrete Forth](../../../../Calculi/Forth/Concrete/Defs.lean)
+primitive vocabulary, whitespace tokenization conventions and definition
+binding order. It retains structured control so that a loop needs no
+return frame. Delimiters and comment markers are separate tokens.
+
+| Form | Meaning |
+|---|---|
+| `: name … ;` | Publish a definition on closing it. Its body can call an earlier binding of the same name. |
+| `recurse`, `exit` | Call or return from the current definition. |
+| `if … else … then` | Pop a flag and select the true arm for any nonzero value. The else arm is optional. |
+| `begin … until` | Repeat while the popped flag is zero. |
+| `begin … while … repeat` | Run the first part, pop a flag, and run the second part and repeat if nonzero. |
+| `begin … again` | Jump back unconditionally. |
+| `( … )`, `\ …` | Non-nesting comment, possibly multiline, or comment to end of line. |
+| Integer | Decimal token recognized by Lean's `String.toInt?`, reduced modulo 2³². |
+
+Control may nest, including at the top level. Definitions cannot nest or
+open inside control structures. User words shadow imported names, then
+core words. Syntax and numeric tokens are reserved. Provider slots follow
+table order. `Words.check` validates the table before reading the program.
+
+Core words include `dup drop swap over rot + - * / mod = < and or xor`.
+Flags are −1 and 0. Order, quotient and remainder are signed. Arithmetic
+wraps at 32 bits except that division by zero and MIN / −1 fault. MIN
+mod −1 is zero. Five forms expand to sequences of native words.
+
+| Form | Expansion |
+|---|---|
+| `0=` | `0 =` |
+| `nip` | `swap drop` |
+| `tuck` | `swap over` |
+| `2dup` | `over over` |
+| `2drop` | `drop drop` |
+
+Each part of an expansion is a separate instruction. For instance,
+`2drop` on one cell removes it before the second drop faults. Earlier
+successful instructions remain committed. The source model uses the
+same convention, including the extra slot needed by `0=`.
+
+## Errors and limits
+
+Malformed control, unresolved words, an invalid import table, an
+out-of-range call ordinal or oversized code fail compilation. The size
+includes private control instructions and a return after **every** body.
+Absolute addresses cannot wrap in any accepted assembly.
+
+Compilation imposes no additional depth or iteration limit. It does
+not claim that programs terminate or have a particular stack effect.
+Underflow, a configured data or return limit, failed allocation,
+unavailable imports and arithmetic faults are dynamic. There is no
+forward binding of names, return-stack data access, arbitrary memory
+access, counted-loop syntax, defining words or interactive compiler
+state. This is a batch dialect.
+
+## Correspondence
+
+[Spec](Spec.lean) defines syntax continuations and their placement.
+[Semantics](Semantics.lean) executes those continuations without fetching
+opcodes, computing instruction addresses or consulting the assembler.
+It uses [signed Forth](../../../../Calculi/Forth/Variants/Defs.lean) for
+ordinary stack and arithmetic words. It shares the scalar quotient,
+remainder and provider preflight functions with the
+[list machine](../Machine/Defs.lean). Unlike the signed variant, the
+engine reports overflow for MIN / −1. Source fuel counts joins and loop
+back edges as well as ordinary words, calls and returns.
+
+The [public theorems](Thms.lean) cover the following.
+
+- `assemble_success_iff` characterizes acceptance by size and valid
+  definition ordinals. `compile_layout` supplies the parsed syntax,
+  size bound and layout of the top level and all definitions.
+- `Block.located_start` works in any enclosing code and continuation.
+  `Located.fetch` covers every prospective successor. `Layout.resolved`
+  connects call ordinals to bodies. `Layout.named` and
+  `Layout.enter_named` cover resident lookup and re-entry.
+- `compile_correct` and `Layout.run_agrees` compare every finite budget,
+  including suspension and faults. They give equal statuses and data,
+  unchanged code and related live and saved continuations.
+  `Layout.result_iff` compares possible finite results in both directions.
+  `Layout.run_control` rules out invalid PC and opcode statuses.
+- `Layout.open_agrees` preserves the external request and relates
+  continuations for any returned cells. `Layout.bisimulation` compares
+  [relational provider steps](Providers.lean) in both directions,
+  including registration changes, traps, throws, provider state and
+  page reservations. The allocation decision may vary at each step.
+
+These results start with the structured syntax returned by the reader
+and end at `Machine`. There is no independent text grammar theorem here.
+Wasm installation, byte decoding, physical memory, linking, registration
+and component correctness require the corresponding engine proofs.
+
+## Checks
+
+```sh
+lake build --wfail +Silmaril.Wasm.Execution.ForthEngine.Source.Thms +Silmaril.Wasm.Execution.ForthEngine.Source.Examples
+lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Source.Examples
+```
+
+[Examples](Examples.lean) exercises factorial, Fibonacci, GCD, repeated
+entry after failure, shadowing, signed arithmetic, external word
+ordering and refusals. It also proves that `begin again` stays at the
+same state for every budget.

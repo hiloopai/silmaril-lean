@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Calculi.SSABridge.Labels.Thms
 public import Silmaril.Calculi.SSABridge.Examples.Defs
 public import Silmaril.Calculi.SSABridge.Regions.Thms
 public import Silmaril.Calculi.SSABridge.Fragments.Thms
@@ -30,5 +31,17 @@ theorem discardTag_distinct :
     discardTag (S := S) .unit ≠ discardTag (S := S) .zero := by
   intro h
   cases h
+
+theorem older_code (A B : S.Ty) :
+    labelCode (older A B) = .inl (.inr (.bv 0)) := by
+  simp [labelCode, older, SSA.LTm.proj, SSA.LTm.D, SSA.Tm.subst₁, SSA.Tm.substTop,
+    SSA.Tm.subst, SSA.Tm.up, SSA.Subst.cons, toIter, index]
+
+theorem older_eval {α σ : Type} (A B : S.Ty)
+    (instr : Op S → Value α → σ → Value α → σ → Prop) (env : LambdaSSA.Semantics.Env α) (s : σ) :
+    LambdaSSA.Semantics.Region.Eval instr env (recordRegion (older A B)) s 1 (env 0) s := by
+  refine (recordRegion_eval_iff _ (bound := fun i => env i.val) (fun _ => rfl)).2 ⟨by simp, ?_⟩
+  rw [older_code]
+  exact .inl (.inr .bv)
 
 end Silmaril.Calculi.SSABridge.Examples

@@ -1,0 +1,10 @@
+(module
+  (func (export "limit") (result i32)
+    (i32.const 2147483647))
+  (func (export "assert") (param i32)
+    (if (local.get 0) (then) (else unreachable)))
+  (func (export "divmod") (param i32 i32) (result i32 i32)
+    (i32.rem_s (local.get 0) (local.get 1))
+    (i32.div_s (local.get 0) (local.get 1)))
+  (func (export "quot") (param i32 i32) (result i32)
+    (i32.div_s (local.get 0) (local.get 1))))
