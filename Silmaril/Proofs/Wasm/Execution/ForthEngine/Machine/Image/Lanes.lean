@@ -85,4 +85,23 @@ theorem stackRead {xs : List Cell} {l : Lane} (h : StackAt im l xs) (hi : i < xs
       rw [show (x :: xs).length - 1 - (i + 1) = xs.length - 1 - i by simp; omega]
       exact ih h.2 hi'
 
+private theorem stackUnique {xs ys : List Cell} {l : Lane} (h : StackAt im l xs)
+    (h' : StackAt im l ys) (len : xs.length = ys.length) : xs = ys := by
+  apply List.ext_getElem len
+  intro i a b
+  rw [← stackRead h a, ← stackRead h' b, len]
+
+theorem unique {t : State} {c : Bounds} (h : Rep im s) (g : Rep im t)
+    (hf : Fits b s) (hg : Fits c t) : s = t := by
+  have ⟨hs, hd, hr⟩ := lengths hf
+  have ⟨ht, hd', hr'⟩ := lengths hg
+  have len {i j : Nat} (hi : i < 2^32) (hj : j < 2^32) (heq : index i = index j) : i = j :=
+    (indexNat hi).symm.trans ((congrArg BitVec.toNat heq).trans (indexNat hj))
+  have code : s.code = t.code := List.ext_getElem (len hs ht (h.len.symm.trans g.len))
+    (fun i a b => (h.code i a).symm.trans (g.code i b))
+  have data := stackUnique h.data g.data (len hd hd' (h.sp.symm.trans g.sp))
+  have ret := stackUnique h.ret g.ret (len hr hr' (h.rp.symm.trans g.rp))
+  have pc := h.pc.symm.trans g.pc
+  cases s; cases t; cases code; cases data; cases ret; cases pc; rfl
+
 end Silmaril.Wasm.Execution.ForthEngine.Machine.Proofs

@@ -92,6 +92,45 @@ profiles. Reduct fixes the background. In EEC† it transports the direct
 and label effects separately. Both `restrict_comp` theorems prove equality
 of the entire resulting interpretation.
 
+## Equations in the ambient signature
+
+[EquationAction](../../../Silmaril/SSA/CalculusInstitution/EquationAction.lean)
+works over any signature category. Supply an `Action` that maps whole
+equations and satisfies identity and composition. Given agreement of
+inlining with reduct, `Action.classic` has **equations themselves** as
+sentences. Its model functor is unchanged. `Action.classic_entails_iff`
+allows arbitrary linked premises and conclusion to be replaced by their
+inlined equations. `Action.inst` lifts these equations with `ULift` so
+that `Action.comorphism` can compare institutions in the same universe.
+
+`Action.inline_native` makes identity-link quotation a right inverse of
+inlining. `inline_map` proves naturality under arbitrary signature maps.
+At each signature, `quotientEquiv` identifies the quotient of linked
+sentences by **identical inlined equations** with the ambient equations.
+Equality here includes the judgment and both ordered terms. It makes no
+appeal to provability or semantic equivalence.
+
+[Action](../../../Silmaril/SSA/CalculusInstitution/Action.lean) proves
+`SigMap.tm_id`, `tm_comp`, `ltm_id` and `ltm_comp` by induction on
+Krishnaswami's `Tm` and `LTm`. Contexts, stoups and instruction profiles
+can change. The term laws use heterogeneous equality. Packaging the
+judgment with the terms gives ordinary equality in `equation_id`,
+`equation_comp`, `labelEquation_id` and `labelEquation_comp`.
+
+[Inlined](../../../Silmaril/SSA/CalculusInstitution/Inlined.lean) provides
+`iterAction ε` and `labAction`. Use `Inlined.iterClassic b ε`,
+`Inlined.pureClassic b` or `Inlined.labClassic b` for small sentences.
+Choose `b = id` for categorical models or `b = MonadWorld.world` for
+monadic models. The corresponding bundled institutions are `Inlined.iter`,
+`pure` and `lab`. `Inlined.inlineIter`, `inlinePure` and `inlineLab`
+are the comorphisms from the linked presentations.
+
+`Inlined.inlineRegion` and `inlineProgram` compose lowering locally with
+inlining in the ambient label vocabulary. `Inlined.sat_program` and
+`entails_program` compare ordinary SSA with these label equations, even
+with premises. This uses the supplied dominance evidence without having
+to rename it. It does not give a substitution operation on raw programs.
+
 ## Translation and provability
 
 * [Inlining](../../../Silmaril/SSA/CalculusInstitution/InlineThms.lean)
@@ -147,8 +186,8 @@ return in the powerset monad.
 
 The native instances compare entire denotations. They do not assert
 completeness for EEC†, the pure value theory, or monadic models alone.
-Inlining preserves meaning. It does not identify distinct presentations
-as raw sentences. The EEC† signature action uses explicit maps.
+The linked sentence type retains distinct local presentations.
+The EEC† signature action uses explicit maps.
 Concurrency, assertions and program refinement require other judgments.
 
 ## Diagram models
@@ -157,7 +196,8 @@ Concurrency, assertions and program refinement require other judgments.
 categories as signatures, functors as models and natural transformations
 as model morphisms. A signature functor precomposes each model.
 `Diagram.inline` applies it directly to both parallel arrows.
-`sat_inline` compares this with reduct semantics. `valid_self_iff` uses the
+`sat_inline` compares this with reduct semantics. `Diagram.action` and
+`Diagram.inlined` give the ambient equation presentation. `valid_self_iff` uses the
 identity model to separate unequal arrows. `preserves` and `reflects`
 explain the roles of epic and monic components of diagram morphisms.
 

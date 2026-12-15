@@ -34,11 +34,34 @@ Check the index bounds before building, including space for the local functions.
   [Forced prefixes](Forced/Thms.lean) are finite chains of unique Core
   steps. They can be inserted or removed before any irreducible endpoint.
   The host and numeric profile are arbitrary.
+- [Assembly](Assembly/Thms.lean) proves that the optional initializer
+  follows the ten standard exports. Its store address is the incoming
+  function count plus ten. For the registered extension,
+  `ready_initialize_iff` gives the first named call directly from
+  `Entry.ReadyAfter`. The argument `ws.length + 10 < 2^32` prevents
+  wraparound of this extension's function index.
+- [Entry](Entry/Thms.lean) gives the exact post-store and zero result
+  of a named initialization at any current store retaining the function
+  binding and table invariant. Extra arguments are rejected without
+  changing the store.
+- [Import casts](Prepare/Cast.lean) follow from actual Core preparation
+  even when linking uses function subtyping. For the all-i32
+  [word signatures](../Words/README.md), `cast_iff` characterizes the
+  runtime check by equality of the input and output counts.
+- [Invocation](Invocation/Thms.lean) relates a registered call to the
+  actual provider invocation, including its post-store, in both directions.
+  `call_exit_iff` splits at the call for every label exit.
+  `indirect_iff_direct` compares the two dispatch modes in any continuation
+  at irreducible endpoints past the call. Raw null, out-of-bounds and
+  mismatched calls trap before entering the provider.
 
 The module shape alone does not prohibit table exports or provider re-entry.
 For repeated calls, the enclosing engine must keep the table private and
 establish that providers preserve its bindings and memory. A signature check
-alone does not establish those properties.
+alone does not establish those properties. `Rep.of_preserves` carries the
+table invariant through a provider satisfying `Words.Preserves`. Traps
+and throws can retain provider effects. These comparisons concern finite
+outcomes and impose no termination or determinism requirement on providers.
 
 ## Checks
 
@@ -48,11 +71,13 @@ The exact nine-call session includes an unavailable word, reinitialization,
 failed casts, an out-of-range slot and a provider write that survives a trap.
 Missing and mistyped imports are rejected. A separate example has zero words.
 The examples check binary round trips and finite execution under the
-deterministic host-free profile. The general reduction theorems concern
-the emitted AST.
+deterministic host-free profile. The [invocation examples](Invocation/Examples.lean)
+apply the general proofs to the same client, including all i32 inputs
+after the trapping session. The general reduction theorems concern the
+emitted AST.
 
 ```sh
 r=Silmaril.Wasm.Execution.ForthEngine.Register
-make check CHECK_TARGETS="+$r.Thms +$r.Prepare.Thms +$r.Examples"
-for t in Thms Prepare.Thms Examples; do lake env leanchecker --fresh "$r.$t"; done
+make check CHECK_TARGETS="+$r.Assembly.Thms +$r.Invocation.Examples"
+for t in Assembly.Thms Invocation.Examples; do lake env leanchecker --fresh "$r.$t"; done
 ```

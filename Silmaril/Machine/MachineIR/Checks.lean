@@ -1,0 +1,150 @@
+module
+
+import Silmaril.Machine.MachineIR.SQLite
+import Silmaril.Machine.MachineIR.External.Thms
+meta import Silmaril.Machine.MachineIR.SQLite
+meta import Silmaril.Machine.MachineIR.External.Defs
+
+/-! Kernel rejection checks and executable regressions on concrete states.
+The latter are deliberately separate from the universal theorems. -/
+
+namespace Silmaril.Machine.MachineIR.Checks
+open Silmaril.X86 (Byte Word Reg)
+open Silmaril.Process (Memory)
+
+example : compile [] = none := by decide +kernel
+example : compile [0xf2, 0x0f, 0x10, 0x05, 1] = none := by decide +kernel
+example : compile [0xc3, 0xc3] = none := by decide +kernel
+example : compile [0x0f, 0x05] = none := by decide +kernel
+example : validate [0xe9, 0x4a, 0xa5, 0xff, 0xff] SQLite.mutexEnter.op = false := by decide +kernel
+example : wellFormed [(0, SQLite.mutexEnter), (4, SQLite.mutexEnter)] = false := by decide +kernel
+example : Scope.block { stmts := [.load 4 (.v 0)], regs := [], flags := .entry, rip := .v 0 } =
+    false := by decide +kernel
+
+-- Dropping the flag write along with the self-XOR changes the branch semantics.
+example : Rewrite.check SQLite.clearEax (.bir {
+    stmts := [], regs := [(.rax, .imm 0)], flags := .entry, rip := .add .rip (.imm 2) }) =
+    false := by decide +kernel
+
+/-- Minimal executable mappings for the example. The stack is aligned at
+entry and returns to 0x6000. Address zero is unmapped. -/
+private def fixture (ptr : Word) : State :=
+  let code := SQLite.lengthTest.flatMap fun r => r.2.bytes
+  let m : Memory := ⟨[⟨0x10060, code.length, ⟨true, true, true⟩⟩,
+    ⟨0x8008, 8, ⟨true, true, false⟩⟩, ⟨0x4000, 64, ⟨true, true, false⟩⟩], ∅⟩
+  let m := (m.writeBytes 0x10060 code).getD m
+  let m := (m.writeBytes 0x8008 [0, 0x60, 0, 0, 0, 0, 0, 0]).getD m
+  let m := (m.writeBytes 0x4018 [0x78, 0x56, 0x34, 0x92]).getD m
+  let regs : Reg → Word := fun r => if r = .rdi then ptr else if r = .rsp then 0x8008 else 0
+  let core : Silmaril.X86.State := { regs, rip := 0x10060, flags := ⟨none, none, none, none, none, none⟩ }
+  ⟨⟨core, fun _ => 0, .reset⟩, m⟩
+
+private def executeLength (n : Nat) (s : State) : Except Refusal (Except Stop (Word × Word × Word)) :=
+  (run (checkedStep (lookup SQLite.lengthTest)) n s).map fun out =>
+    out.map fun t => (t.cpu.core.read .rax, t.cpu.core.read .rsp, t.cpu.core.rip)
+
+#guard executeLength 4 (fixture 0) == .ok (.ok (0, 0x8010, 0x6000))
+#guard executeLength 5 (fixture 0x4000) == .ok (.ok (0x92345678, 0x8010, 0x6000))
+#guard executeLength 5 (fixture 1) == .ok (.error .memory)
+#guard executeLength 5 (fixture 0) == .error .noEntry
+#guard
+  let s := fixture 0
+  let m := (s.memory.writeBytes 0x10066 [4]).getD s.memory
+  executeLength 4 { s with memory := m } == .error .changed
+
+private def check (bytes : List Byte) (s : State) (test : State → Bool) : Bool :=
+  match compile bytes with
+  | none => false
+  | some op => match op.eval s with
+    | .ok t => test t
+    | .error _ => false
+
+private def vectors (x y : BitVec 128) : State :=
+  let s := fixture 0
+  { s with cpu := (s.cpu.writeX .xmm0 x).writeX .xmm1 y }
+
+-- ADDSD (0x12c54), UCOMISD (0x11c32), PADDD (0x25f12).
+#guard check [0xf2, 0x0f, 0x58, 0xc1] (vectors 0xabcd3ff0000000000000 0x4000000000000000)
+  fun t => t.cpu.readX .xmm0 == 0xabcd4008000000000000
+
+#guard check [0x66, 0x0f, 0x2e, 0xc1] (vectors 0x7ff8000000000001 0) fun t =>
+  let f := t.cpu.core.flags
+  f.carry == some true && f.parity == some true && f.zero == some true
+
+#guard check [0x66, 0x0f, 0xfe, 0xc1] (vectors 0x12ffffffff 1)
+  fun t => t.cpu.readX .xmm0 == 0x1200000000
+
+-- Negative RIP displacement to the saved slot. MOVSD clears the high lane.
+#guard
+  let s := vectors 0xffffffffffffffffffffffffffffffff 0
+  check [0xf2, 0x0f, 0x10, 0x05, 0xa0, 0x7f, 0xff, 0xff] s fun t =>
+    t.cpu.readX .xmm0 == 0x6000 && t.cpu.core.read .rax == 0 && t.cpu.core.rip == 0x10068
+
+-- NEG AL and MOVSX DX, byte [RSI]. Upper bits survive both narrow writes.
+#guard
+  let s := fixture 0
+  check [0xf6, 0xd8] { s with cpu := s.cpu.writeGpr .rax 0x1280 } fun t =>
+    t.cpu.core.read .rax == 0x1280 && t.cpu.core.flags.overflow == some true
+#guard
+  let s := fixture 0
+  check [0x66, 0x0f, 0xbe, 0x16] { s with cpu := (s.cpu.writeGpr .rsi 0x401b).writeGpr .rdx 0xab0000 }
+    fun t => t.cpu.core.read .rdx == 0xabff92
+
+-- CMOVNE BP, word [RSP+0x22] still faults when ZF is set.
+#guard
+  let s := fixture 0
+  let c := { s.cpu.core with flags := { s.cpu.core.flags with zero := some true } }
+  let op := compile [0x66, 0x0f, 0x45, 0x6c, 0x24, 0x22]
+  op.any fun f => match f.eval { s with cpu := { s.cpu with core := c } } with
+    | .error .memory => true
+    | _ => false
+
+open External
+
+private def locks : Option Bool := do
+  let m : Mutex := { name := 7, recursive := true }
+  let (.acquire 7, m) ← m.take 0 | none
+  let (.recurse 7, m) ← m.take 0 | none
+  guard ((m.take 2).isNone && (m.give 2).isNone)
+  let (.unwind 7, m) ← m.give 0 | none
+  guard (m.take 2).isNone
+  let (.release 7, m) ← m.give 0 | none
+  return (m.take 2).isSome
+#guard locks == some true
+
+private def threads : Option Bool := do
+  let (.fork 1 _ _, w) ← World.fork {} 98 0x1100 0x4000 | none
+  guard (w.join 0 98 none).isNone
+  let (.stop 1 _, w) ← w.finish 98 1 9 | none
+  guard ((w.join 0 98 (some 8)).isNone && (w.actor (some 98)).isNone)
+  let (.join 1 _, w) ← w.join 0 98 (some 9) | none
+  let (.fork 2 _ _, w) ← w.fork 98 0x1200 0 | none
+  return (w.finish 98 1 9).isNone
+#guard threads == some true
+
+private def allocs : Option Bool := do
+  let first ← malloc {} 1 32 0x4000
+  guard (malloc first.after 2 8 0x4010).isNone
+  let failed ← realloc first.after 2 0x4000 72 0
+  let moved ← realloc failed.after 3 0x4000 72 0x5000
+  guard (free moved.after 0x4000).isNone
+  let freed ← free moved.after 0x5000
+  guard ((free freed.after 0x5000).isNone && (malloc freed.after 1 8 0x4000).isNone)
+  let reused ← malloc freed.after 4 8 0x4000
+  return reused.reply == .pointer (some 4)
+#guard allocs == some true
+
+/-- A completed call witness for the monitor. The proof obligations about
+the callee itself and its private frame are deliberately separate. -/
+private def lockReturn : Option Bool := do
+  let a := fixture 0x4000
+  let a := { a with cpu := { a.cpu with core := { a.cpu.core with rip := 0xfae0 } } }
+  let cpu := a.cpu.writeGpr .rsp 0x8010
+  let b := { a with cpu := { cpu with core := { cpu.core with rip := 0x6000 } } }
+  let (_, w) ← World.newlock {} 0x4000 false
+  let (_, 0, .acquire 1, _) ← admit (fun pc => plt.lookup pc) none w a b | none
+  let bad := { b with cpu := b.cpu.writeGpr .rbx 1 }
+  return (admit (fun pc => plt.lookup pc) none w a bad).isNone
+#guard lockReturn == some true
+
+end Silmaril.Machine.MachineIR.Checks
