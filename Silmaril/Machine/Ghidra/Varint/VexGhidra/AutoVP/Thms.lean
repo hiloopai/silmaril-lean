@@ -1,0 +1,18 @@
+module
+
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Defs
+import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Program
+
+@[expose] public section
+namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP
+open Vex
+open Codec (Layout State)
+
+theorem block_correct (m : Mode) (l : Layout) (b : Raw.Block) (g : Guest) (s : State) :
+    run m l b.types (code b) g [] s [] = execBlock m l b g s :=
+  Proofs.block m l g b s
+
+theorem program_correct (m : Mode) (bs : List Raw.Block) (l : Layout)
+    (n pc : Nat) (g : Guest) (s : State) :
+    execute m (bs.map lower) l n pc g s = Vex.execute m bs l n pc g s :=
+  Proofs.program m bs l n pc g s
