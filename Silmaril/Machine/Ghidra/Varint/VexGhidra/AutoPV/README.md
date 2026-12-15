@@ -55,6 +55,10 @@ Export rejects malformed operations, invalid scratch accesses, unsupported
 destinations, invalid markers and unrepresentable addresses, even in dead
 blocks. Invoke also rejects unbounded inputs and unexpected VEX faults.
 It maps memory faults, exhaustion and missing PCs to codec faults.
+Four-byte stores are exportable. When reached, the VEX store raises
+badWidth 32 before checking bounds. Invoke maps this to Codec.Fault.badWidth.
+I32 is legal for constants and temporaries, and emitted loads are byte loads.
+Other unexpected width faults still return none.
 
 The native exporter has differential tests only. The exact-profile theorem
 does not establish refinement of Vex.execute. No external LibVEX backend
@@ -126,3 +130,17 @@ reverseProgram proves execution in the opposite direction for every
 accepted list. intermediateProgram relates the two proof-backed executors.
 These results do not cover unrelated VEX blocks or the separate Native
 exporter's execution under the stock interpreter.
+
+## Choosing a reverse path
+
+Use IRSB.reverse to recover Codec.Instr from the exact ABI image only.
+An ordinary two-byte IMark at PC 0 with next 5 is outside that image.
+The ABI uses next 2 and an unconditional Exit to 5 for this transfer.
+
+For general base Vex.Raw.Block input, use the independent
+[AutoVP lowering](../AutoVP/README.md) via AutoVP.PCode.program.
+It handles the ordinary jump directly and produces flat p-code,
+a different vocabulary from Codec.Instr. See the
+[Ghidra export adapter](../AutoVP/ghidra_export.py) for physical export
+and [AutoFlat](../AutoFlat/README.md) for compilation back to an
+executable graph and the semantic round-trip proof boundary.

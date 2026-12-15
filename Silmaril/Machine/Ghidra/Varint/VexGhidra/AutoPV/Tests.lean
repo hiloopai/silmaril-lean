@@ -38,3 +38,13 @@ private meta def operators : List Binary :=
 #print axioms roundTrip
 #print axioms recoverCode
 #print axioms recover_sound
+
+-- Store width precedes address bounds, but earlier accesses retain priority.
+#guard agrees [.STORE_RAM .RDI .EAX]
+#guard agrees [.STORE_RAM (.k 8 999) (.k 4 1)]
+#guard agrees [.LOAD_RAM .CF .RDI, .STORE_RAM .RDI .EAX]
+#guard agrees [.unary .COPY (.u 8 4) .EAX, .STORE_RAM .RDI (.u 8 4)]
+#guard agrees [.STORE_RAM .RDI .RAX, .LOAD_RAM .CF .RDI]
+#guard agrees [.STORE_RAM (.k 8 999) .RAX]
+#guard agrees [.LOAD_RAM .CF (.k 8 999)]
+#guard (Native.translate ⟨0,1,[.STORE_RAM .RDI (.k 2 1)]⟩).isNone

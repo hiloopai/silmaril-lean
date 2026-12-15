@@ -48,3 +48,13 @@ private meta def base (m : Mode) (ss : List Raw.Stmt) : Bool :=
 
 #print axioms program
 #print axioms roundTrip_of
+
+-- An ordinary stock jump outside the AutoPV image still lowers through AutoVP.
+#guard
+  let b : Raw.Block := { address := 0, types := [], statements := [.mark 0 2 0],
+                         next := .const 64 5 }
+  let bs := [b, { ret with address := 5, statements := .mark 5 1 0 :: ret.statements.drop 1 }]
+  let expected : Except Fault (Guest × Codec.State) := Except.ok ({ rip := 5 }, {})
+  same (Vex.execute .regOnly bs {} 2 0 {} {}) expected &&
+    same (AutoVP.PCode.execute (AutoVP.PCode.program .regOnly bs) {} 2 0 {} {}) expected &&
+    same (AutoFlat.execute (roundTrip .regOnly bs) {} 2 0 {} {}) expected

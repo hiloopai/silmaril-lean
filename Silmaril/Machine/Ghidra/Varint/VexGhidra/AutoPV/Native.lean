@@ -167,6 +167,9 @@ def invoke (code : List Instr) (l : Layout) (fuel pc : Nat) (r : Regs) (m : Stat
   match Vex.execute .withMemory blocks l fuel pc (pack r) m with
   | .ok (g, s) => some (.ok (project g, s))
   | .error (.mem f) => some (.error f)
+  -- I32 is valid for constants and temps, and emitted loads are I8. Only
+  -- a four-byte store raises this width fault before Codec.store is called.
+  | .error (.badWidth 32) => some (.error .badWidth)
   | .error (.badPC _) => some (.error .badPC)
   | .error .exhausted => some (.error .exhausted)
   | _ => none

@@ -36,3 +36,7 @@ private meta def check (xs : List Op) : Bool :=
 #guard check [.unary .INT_SEXT .RDX .CF]
 #print axioms widening_ok
 #print axioms intermediateProgram
+
+-- Ordinary stock next need not be the ABI's canonical fallthrough.
+#guard (reverse { address := 0, types := [], statements := [.mark 0 2 0],
+                  next := .const 64 5 }).isNone

@@ -64,3 +64,7 @@ It never calls PCode.step, arithmetic, walk, execute or a source decoder.
   This delayed read preserves fault priority. flat_invalid faults with
   badNext. These private calls are defined by read, result and helper.
   They are not installed external C functions.
+
+See [AutoVP](../AutoVP/README.md) for the general base VEX lowering
+and Ghidra export. [AutoPV.IRSB.reverse](../AutoPV/README.md#choosing-a-reverse-path)
+instead recovers Codec.Instr only on its canonical extended IRSB image.
