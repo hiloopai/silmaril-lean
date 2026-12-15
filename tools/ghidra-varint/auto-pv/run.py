@@ -119,16 +119,62 @@ def reject_number(text):
     raise ValueError("expected integer JSON number: " + text)
 
 
+def raw_request(args):
+    from sleigh import lift
+
+    data = (bytes.fromhex(args.input.read_text()) if args.sleigh == "hex"
+            else args.input.read_bytes())
+    layout = dict(buffer=16, result=32, rsp=64)
+    regs = dict.fromkeys(REGS, 0) | dict(rdi=16, rsp=64)
+    for assignment in args.reg:
+        name, value = assignment.split("=", 1)
+        if name not in regs:
+            raise ValueError("unknown full register or flag: " + name)
+        regs[name] = int(value, 0)
+        if not 0 <= regs[name] <= (255 if name in FLAGS else MASK):
+            raise ValueError("outside native register profile: " + name)
+    initial = bytes.fromhex(args.buffer or "")
+    if len(initial) > 9:
+        raise ValueError("buffer exceeds 9 bytes")
+    memory = dict(base=0, bytes=[None]*80, events=[])
+    memory["bytes"][16:16+len(initial)] = initial
+    base = args.base or 0
+    if args.pc is not None and not 0 <= args.pc <= MASK:
+        raise ValueError("entry PC must fit unsigned 64 bits")
+    if args.fuel is not None and args.fuel < 0:
+        raise ValueError("fuel must be nonnegative")
+    return dict(program=lift(data, base), layout=layout, regs=regs, memory=memory,
+                fuel=1000 if args.fuel is None else args.fuel,
+                pc=base if args.pc is None else args.pc)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
+    parser.add_argument("--sleigh", choices=["hex", "bin"],
+                        help="lift x86-64 bytes and run Codec.execute semantics")
+    for key in ("base", "pc", "fuel"):
+        parser.add_argument("--" + key, type=lambda x: int(x, 0))
+    parser.add_argument("--reg", action="append", default=[], metavar="NAME=VALUE")
+    parser.add_argument("--buffer", help="initial buffer bytes in hex")
     args = parser.parse_args()
-    q = json.loads(args.input.read_text(), object_pairs_hook=unique,
-                   parse_float=reject_number, parse_constant=reject_number)
+    if args.sleigh:
+        try:
+            q = raw_request(args)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        if args.reg or any(x is not None for x in (args.base, args.pc, args.fuel, args.buffer)):
+            parser.error("state options require --sleigh")
+        q = json.loads(args.input.read_text(), object_pairs_hook=unique,
+                       parse_float=reject_number, parse_constant=reject_number)
     driver = Path(__file__).with_name("Export.lean")
     generated = subprocess.check_output(["lean", "-DwarningAsError=true", "--run", driver],
                                         input=json.dumps(q, allow_nan=False), text=True)
-    print(json.dumps(compare(q, json.loads(generated)), indent=2))
+    output = compare(q, json.loads(generated))
+    if args.sleigh:
+        output["request"] = q
+    print(json.dumps(output, indent=2))
 
 
 if __name__ == "__main__":

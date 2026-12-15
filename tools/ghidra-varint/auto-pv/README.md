@@ -76,7 +76,7 @@ There are no CCalls, Dirty helpers or embedded source operations.
 
 ## Limits
 
-The input dialect is Codec.Instr. This driver does not lift binaries or
+The modeled dialect is Codec.Instr. This driver does not load executables or
 translate arbitrary upstream VEX back to p-code. The register profile,
 host memory, Lean recursion and integer limits, Python JSON digit limits
 and LibVEX allocation limits constrain external runs. Use resource limits
@@ -89,3 +89,61 @@ the supplied state and fuel. Structural validation alone does not establish
 equivalence. Execution here uses the subset runner, with no JIT, angr or
 machine-code execution. Another engine must supply the same memory and
 terminal ABI and preserve memory access order, including unused loads.
+
+## Import real raw p-code
+
+After the setup above, install the optional [pypcode](https://docs.angr.io/projects/pypcode/en/stable/)
+binding. The importer uses the same x86:LE:64:default language, SLA and
+processor-spec hashes, register table and opcode vocabulary as the
+[SQLite fixture generator](../codec/regenerate.py).
+
+```sh
+pip install pypcode==3.3.3
+lake env python "$d/run.py" --sleigh hex --base 0x1000 --fuel 14 "$d/loop.hex" > loop.json
+lake env python "$d/run.py" --sleigh hex --pc 192 --reg rsi=300 "$d/../codec/codec.hex" > put.json
+lake env python "$d/test_sleigh.py"
+```
+
+The first listing sets EAX to 3, subtracts 1, stores AL through RDI,
+zero-extends the reloaded byte into ECX and loops on JNZ before RET.
+Expect six ordered events with values 2, 2, 1, 1, 0, 0. The second
+imports 194 markers and 1,994 operations and enters SQLite put.
+Expect RAX = 2 and buffer bytes 82 2c in hex. Both use the same compiler
+and differential execution as JSON input. Output also includes the
+complete reusable request.
+
+Use --sleigh bin for a flat code byte file. Supply one contiguous span
+of instructions without embedded data. Base defaults to zero, PC to
+base, fuel to 1000. Numeric options accept decimal or 0x notation.
+Use repeated --reg assignments with lowercase full register names
+(or cf, of_, sf, zf, pf). RDI starts at 16, RSP at 64, others at zero.
+The fixed Codec layout has buffer at 16, result at 32 and scratch at
+54 through 63. Backing bytes 0 through 79 start uninitialized.
+Use --buffer '82 2c' to initialize a prefix. For SQLite get use --pc 272
+and --reg rsi=32. Register overrides do not relocate memory regions.
+For another layout extract request from the output and edit its initial
+state. Code addresses are independent of data memory.
+
+In Python, sleigh.lift(data, base) returns the Codec instruction table.
+sleigh.listing(translation, base, length) accepts live pypcode Translation
+objects from that same pinned context. Keep the context alive. Space IDs
+are process-local pointers resolved by pypcode. Never synthesize these
+objects from untrusted serialized pointers. Pretty-printed listings,
+decompiler SSA, ELF loading and other architectures are outside this API.
+
+The importer requires exact IMARK coverage, a nonwrapping exclusive end,
+one RAM span per marker, 1/4/8-byte operands, aligned uniques, exact
+register name/offset/size triples and 64-bit RAM addresses. An x86
+PC-relative jump is already resolved by SLEIGH to an absolute RAM PC.
+A constant-space branch counts p-code operations within an instruction
+and is rejected. Missing targets (including instruction interiors)
+remain missing PCs. Unknown spaces, aliases and opcodes fail import
+even in unreachable code. No operation is silently dropped.
+
+**Selecting --sleigh selects Codec.execute semantics.** Import preserves
+representable syntax and operation order. Execution can still fault on
+unsupported operand combinations, word loads, nonfinal branches or
+register writes. The exact three-operation return is abstract caller
+linkage. The restricted memory, unique-cell lifetime and flag ABI above
+apply. There is no claim of equivalence to hardware or Ghidra's emulator.
+The SLEIGH lift and importer are additional trusted components.
