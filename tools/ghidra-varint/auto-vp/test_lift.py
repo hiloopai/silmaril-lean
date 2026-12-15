@@ -1,6 +1,9 @@
 """Optional integration tests using the pinned live PyVEX lifter."""
 
 import json
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from lift import base_request, extract_blocks, lift, literal
 from run import translate, engine
@@ -43,6 +46,36 @@ def test():
     assert out["result"] == {
         "error": {"unsupportedOp": {"name": "Iop_Not64", "arity": 1}}
     }
+    context["guest"]["rax"] = 0x1234
+    al = base_request(single("0fb6c0c3"), context)
+    out = translate(al)
+    assert out["result"]["ok"][0]["rax"] == 0x34
+    assert any(("unique", 16, 1) in inputs for _, _, inputs in out["program"][0]["ops"])
+    for image, fault in [
+        ("0fb6c4c3", dict(badGuestAccess=dict(offset=17, width=8))),
+        ("b001c3", dict(badGuestAccess=dict(offset=16, width=8))),
+        ("0fb7c0c3", dict(badWidth=dict(width=16))),
+        ("488b07c3", dict(badWidth=dict(width=64))),
+    ]:
+        assert translate(base_request(single(image), context))["result"] == {
+            "error": fault
+        }
+    with TemporaryDirectory() as tmp:
+        src, dest = Path(tmp) / "in.json", Path(tmp) / "out.json"
+        cmd = [sys.executable, Path(__file__).with_name("run.py"), src, dest]
+        src.write_text(json.dumps(base_request(single("48f7d0c3"), context)))
+        for flags, status in [([], 0), (["--require-success"], 1)]:
+            run = subprocess.run(cmd + flags, capture_output=True, text=True)
+            assert (
+                run.returncode == status
+                and "source fault" in run.stderr
+                and "Iop_Not64" in run.stderr
+            )
+            assert "unsupportedOp" in json.loads(dest.read_text())["result"]["error"]
+            dest.unlink()
+        src.write_text(json.dumps(al))
+        subprocess.run(cmd + ["--require-success"], check=True)
+        assert "ok" in json.loads(dest.read_text())["result"]
     for text in [".tmp 0 #eval 1", '.opaque "x" "y"', '.op "x" [.tmp 0,]']:
         try:
             literal(text)

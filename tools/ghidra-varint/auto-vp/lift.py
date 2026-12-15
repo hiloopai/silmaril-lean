@@ -176,7 +176,7 @@ def lift(data, base, starts):
 
 
 def main():
-    from run import translate, unique, invalid
+    from run import export, unique, invalid
 
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("image", type=Path, help="raw machine bytes")
@@ -199,6 +199,12 @@ def main():
         default=[],
         help="call block address=resume address, repeatable",
     )
+    p.add_argument(
+        "--require-success",
+        action="store_true",
+        default=True,
+        help="require successful source execution (always enabled for live lifts)",
+    )
     a = p.parse_args()
     context = json.loads(
         a.context.read_text(),
@@ -219,15 +225,8 @@ def main():
         request = base_request(blocks, context)
     if a.source:
         a.source.write_text(json.dumps(request, indent=2) + "\n")
-    out = translate(request)
-    a.output.write_text(json.dumps(out, indent=2) + "\n")
-    if "error" in out["result"]:
-        raise SystemExit(
-            ("Calls" if a.calls else "base VEX")
-            + " execution fault: "
-            + json.dumps(out["result"]["error"])
-        )
+    return export(request, a.output, a.require_success)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

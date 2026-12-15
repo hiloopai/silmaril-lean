@@ -1,3 +1,4 @@
+import argparse
 import json
 import subprocess
 import sys
@@ -41,16 +42,46 @@ def translate(request):
     context = {k: v for k, v in request.items() if k != "blocks"}
     actual = engine.execute(program, context)
     if not actual == result["source"] == result["target"]:
-        raise ValueError((actual, result["source"], result["target"]))
+        raise ValueError(
+            f"execution mismatch: Ghidra={actual}, Lean source={result['source']}, Lean target={result['target']}"
+        )
     return dict(program=program, context=context, result=actual)
 
 
-if __name__ == "__main__":
-    src, dest = sys.argv[1:]
+def export(request, dest, require_success):
+    out = translate(request)
+    dest.write_text(json.dumps(out, indent=2) + "\n")
+    if "error" in out["result"]:
+        profile = "Calls" if "expected" in request else "base VEX"
+        print(
+            f"{profile}: all three executions agree on a source fault: "
+            + json.dumps(out["result"]["error"]),
+            file=sys.stderr,
+        )
+        return 1 if require_success else 0
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Compare Lean source, Lean target and Ghidra executions."
+    )
+    parser.add_argument("src", type=Path)
+    parser.add_argument("dest", type=Path)
+    parser.add_argument(
+        "--require-success",
+        action="store_true",
+        help="exit nonzero even for an agreed source fault (still save the artifact)",
+    )
+    args = parser.parse_args(argv)
     request = json.loads(
-        Path(src).read_text(),
+        args.src.read_text(),
         object_pairs_hook=unique,
         parse_float=invalid,
         parse_constant=invalid,
     )
-    Path(dest).write_text(json.dumps(translate(request), indent=2) + "\n")
+    return export(request, args.dest, args.require_success)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

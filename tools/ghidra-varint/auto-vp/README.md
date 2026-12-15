@@ -12,7 +12,7 @@ export GHIDRA_HOME=/path/to/ghidra_12.0_PUBLIC
 export LEAN_PATH=$(mktemp -d)
 d=tools/ghidra-varint/auto-vp
 sh "$d/build.sh" "$LEAN_PATH"
-python "$d/run.py" "$d/example.json" /tmp/program.json
+python "$d/run.py" --require-success "$d/example.json" /tmp/program.json
 python "$d/test.py"
 ```
 
@@ -131,7 +131,7 @@ python "$d/lift.py" /tmp/calls.bin "$d/calls-context.json" /tmp/calls.json \
   --calls --resume 0=5 --resume 6=11 \
   --start 0 --start 5 --start 6 --start 11 --start 12 --start 18 --start 22 \
   --source /tmp/calls-source.json
-python "$d/run.py" /tmp/calls-source.json /tmp/replayed.json
+python "$d/run.py" --require-success /tmp/calls-source.json /tmp/replayed.json
 python "$d/test_calls.py"
 ```
 
@@ -170,3 +170,29 @@ never supplies a transfer destination or performs an implicit stack
 memory access. Reject markers return Calls errors directly. Other faults
 are wrapped in Calls.Error.vex. The same word-sized guest restriction
 and external proof boundary apply.
+
+## Agreement and successful execution
+
+For both profiles, run.py defaults to checking agreement. An agreed first
+fault produces result.error, a diagnostic on stderr and exit status 0.
+Use --require-success to require result.ok as well. An agreed fault then
+exits 1 and still saves the diagnostic artifact. A mismatch always fails
+before writing the artifact. lift.py always requires success and accepts
+the same flag explicitly. Python callers should check for result.ok.
+
+The live regression uses RAX = 0x1234 and distinguishes these base cases.
+
+| Lifted instruction before RET | Agreed result |
+| --- | --- |
+| MOVZX EAX, AL | Success, RAX = 0x34 |
+| MOVZX EAX, AH | badGuestAccess at offset 17, width 8 |
+| MOV AL, 1 | badGuestAccess at offset 16, width 8 |
+| MOVZX EAX, AX | badWidth 16 on the lifted temporary |
+| MOV RAX, [RDI] | badWidth 64 on the data load |
+
+VEX guest offset 16 denotes RAX. Using that offset directly in Ghidra's
+native x86 register space selects a different register. Relocation to
+persistent unique slots preserves supported low-byte aliases without
+extending the source model to AH, narrow writes or 16-bit temporaries.
+Base RET abstracts linkage. Calls separately enables checked 64-bit loads
+in the specific little-endian WrTmp form.
