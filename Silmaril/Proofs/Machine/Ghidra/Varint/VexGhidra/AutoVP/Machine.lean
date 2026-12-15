@@ -46,13 +46,6 @@ theorem unary (op : String) (a : Node) (v z : Nat)
   rw [walk_cons]
   simp [step, emit, ha, hz, bind, Except.bind, pure, Except.pure]
 
-theorem two (op : String) (a b : Node) (v u z : Nat)
-    (hn : op ≠ "LOAD") (ha : f.read a = .ok v) (hb : f.read b = .ok u)
-    (hz : arithmetic op a.bits w v u = .ok z) :
-    walk l (emit op (slot k w) [a,b] :: is) f = walk l is (put f k z) := by
-  rw [walk_cons]
-  simp [step, emit, hn, ha, hb, hz, bind, Except.bind, pure, Except.pure]
-
 /-- A live operand is immutable and lies above the next free unique slot. -/
 structure Live (f : Frame) (n : Nat) (a : Node) (v : Value) : Prop where
   width : a.bits = v.1
@@ -81,13 +74,6 @@ theorem above (v : Nat) (a : Node) (y : Value) (h : Live f (k.length+1) a y) :
 theorem born (v : Nat) (b : w = 1 → v < 2) :
     Live (put f k v) k.length (slot k w) (w,v) :=
   ⟨rfl,read_slot f k w v,.inr ⟨rfl,Nat.le_refl _⟩,b⟩
-
-theorem guardShift (b : Node) (v : Nat) (hb : f.read b = .ok v) :
-    walk l (effect "CALLOTHER" [constant 32 1,constant 8 w,b] :: is) f =
-    if v < w then walk l is f else .error (.shiftOutOfRange w v) := by
-  rw [walk_cons]
-  by_cases h : v < w <;> simp [step,effect,constant,h,hb,bind,Except.bind,pure,Except.pure,throw,throwThe]
-  rfl
 
 def Accepts (l : Layout) (f : Frame) (k : Code) (tail : Nat → List Op)
     (R : Value → Except Fault Flow) : Prop :=

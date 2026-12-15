@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Step
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Straight
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Program
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Allocate
 
@@ -56,3 +56,22 @@ theorem inverse_correct (m : Mode) (image : List (Nat × List PCode.Op))
     (l : Layout) (n pc : Nat) (g : Guest) (s : State) :
     Vex.execute m decoded.val l n pc g s = PCode.execute image l n pc g s := by
   rw [← pcode_correct, decoded.property]
+
+namespace PCode
+
+/-- Arbitrary unique destination, including an aliased input. No control transfer. -/
+theorem scalar_correct (l : Layout) (f : Frame) (off : Nat) (n : String)
+    {as : List Node} {vs : List Value} (h : Zip (Operand f) as vs) :
+    ScalarSpec f off (probe n as) (evalOp n vs) (straight l (scalarChunk off n as) f) :=
+  Linear.alu l f off n h
+
+theorem unique_write (f : Frame) (off w v : Nat) (b : w = 1 → v < 2) :
+    ∃ h, f.write (uniqueAt off w) v = .ok h ∧ ScalarOutput f h off (w,v) :=
+  ⟨_,rfl,Linear.output f off w v b⟩
+
+theorem straight_walk (l : Layout) (ops rest : List Op) (f : Frame) :
+    match straight l ops f with
+    | .error e => walk l (ops ++ rest) f = .error e
+    | .ok (some h) => walk l (ops ++ rest) f = walk l rest h
+    | .ok none => True :=
+  Proofs.follow l ops rest f

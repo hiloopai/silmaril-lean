@@ -63,3 +63,6 @@ private def loop : Raw.Block := sample
   (PCode.program .regOnly [loop])).isSome
 #guard (PCode.checkedInverse .regOnly (fun _ => some [loop])
   (PCode.program .regOnly [returning])).isNone
+#print axioms PCode.scalar_correct
+#print axioms PCode.unique_write
+#print axioms PCode.straight_walk

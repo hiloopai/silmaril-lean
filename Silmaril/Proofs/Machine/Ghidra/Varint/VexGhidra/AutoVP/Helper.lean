@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Operands
+public import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoVP.Compose
 
 @[expose] public section
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP

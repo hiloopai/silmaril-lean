@@ -79,3 +79,20 @@ with JPype1 1.8.1 and Maven io.joern:ghidra:10.3_PUBLIC_20230510
 Calls can reuse expression and body continuations with a separate transfer ABI.
 Neither Calls nor inverse translation is implemented here. Exact syntax recovery
 is impossible after erasing marks, temporary names and unreachable syntax.
+
+## Reusing scalar steps
+
+Import Thms and use `PCode.scalar_correct l f off name operands`, where
+`operands : Zip (Operand f) nodes values`. Each pair supplies the logical
+width, read equality, and a bound below two for one-bit inputs. The destination
+is `uniqueAt off width` with no alignment or freshness premise. Unfold
+`ScalarSpec` and split on `evalOp name values`. Faults agree exactly. Success
+gives the probe width, a final frame, and `ScalarOutput` with the readable
+canonical result, identical guest and caller, and identical lookups at every
+other unique offset. `unique_write` supplies the same postcondition for a
+single write. These are offset-keyed Lean slots. Physical byte ranges still
+need disjoint allocation.
+
+`straight` threads `step` through zero-skip advances only. A control transfer
+returns `.ok none`, which the scalar theorem excludes. `straight_walk` shows
+how to consume either a fault or a successful frame before an arbitrary tail.
