@@ -26,7 +26,6 @@ def Frame.write (f : Frame) (a : Node) (v : Nat) : Except Fault Frame := do
   match a.space with
   | "unique" => return {f with unique := (a.offset,v)::f.unique}
   | "register" =>
-    if a.offset == offRIP then return {f with guest := {f.guest with rip := v}}
     let g ← f.guest.write a.offset a.bits v
     return {f with guest := g}
   | _ => throw .badNext
@@ -65,7 +64,8 @@ def step (l : Layout) (i : Op) (f : Frame) : Except Fault Action := do
   match i.opcode,i.out,i.inputs with
   | "BRANCH",none,[a] => return jump f a
   | "CBRANCH",none,[a,c] =>
-    return if (← f.read c) != 0 then jump f a else .advance 0 f
+    let v ← f.read c
+    return if v != 0 then jump f a else .advance 0 f
   | "RETURN",none,[_] => return .stop (.done f.guest f.caller)
   | "CALLOTHER",none,[id] =>
     if id.offset == 0 then throw (i.fault.getD .badNext) else throw .badNext
@@ -117,3 +117,8 @@ def execute (bs : List (Nat × List Op)) (l : Layout) :
 def Task.allocation : Prop :=
   ∀ (m : Mode) (l : Layout) (b : Raw.Block) (g : Guest) (s : State),
     walk l (compile m b) ⟨g,s,[]⟩ = run m l b.types (code b) g [] s []
+
+def canonicalLiterals : Code → Prop
+  | [] => True
+  | .literal w v :: k => (w = 1 → v < 2) ∧ canonicalLiterals k
+  | _ :: k => canonicalLiterals k

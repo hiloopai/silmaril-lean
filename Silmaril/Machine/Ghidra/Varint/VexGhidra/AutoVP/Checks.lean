@@ -53,3 +53,13 @@ private def loop : Raw.Block := sample
 #guard match PCode.execute (PCode.program .regOnly [loop,returning]) {} 3 4 {rax := 3} {} with
   | .error .exhausted => true
   | _ => false
+#print axioms pcode_block_correct
+#print axioms pcode_correct
+#print axioms body_correct
+#print axioms same_image
+#print axioms inverse_correct
+
+#guard (PCode.checkedInverse .regOnly (fun _ => some [loop])
+  (PCode.program .regOnly [loop])).isSome
+#guard (PCode.checkedInverse .regOnly (fun _ => some [loop])
+  (PCode.program .regOnly [returning])).isNone

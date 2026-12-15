@@ -12,7 +12,7 @@ structure Node where
   space : String
   offset : Nat
   bits : Nat
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def constant (w v : Nat) : Node := ⟨"const",v,w⟩
 def reg (o w : Nat) : Node := ⟨"register",o,w⟩
@@ -23,7 +23,7 @@ structure Op where
   out : Option Node
   inputs : List Node
   fault : Option Fault := none
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def emit (op : String) (out : Node) (xs : List Node) : Op :=
   ⟨op,some out,xs,none⟩
@@ -33,7 +33,7 @@ def effect (op : String) (xs : List Node) : Op := ⟨op,none,xs,none⟩
 def trap (f : Fault) : List Op := [⟨"CALLOTHER",none,[constant 32 0],some f⟩]
 
 def binary (n : String) : String :=
-  if n.startsWith "Iop_CmpLT" then if n.endsWith "S" then "INT_SLESS" else "INT_LESS"
+  if n.startsWith "Iop_CmpLT" then if n == "Iop_CmpLT32S" || n == "Iop_CmpLT64S" then "INT_SLESS" else "INT_LESS"
   else if n.startsWith "Iop_CmpLE" then "INT_LESSEQUAL"
   else if n.startsWith "Iop_CmpEQ" then "INT_EQUAL"
   else if n.startsWith "Iop_CmpNE" then "INT_NOTEQUAL"
@@ -53,7 +53,7 @@ def scalar (n : String) (u : Node) : List Node → List Op
       [emit "SUBPIECE" u [a,constant 32 0], emit "INT_AND" u [u,constant 8 1]]
     else if u.bits < a.bits then [emit "SUBPIECE" u [a,constant 32 0]]
     else if a.bits == 1 && u.bits == 8 then [emit "COPY" u [a]]
-    else [emit (if n.contains "Sto" then "INT_SEXT" else "INT_ZEXT") u [a]]
+    else [emit (if n == "Iop_8Sto32" || n == "Iop_8Sto64" || n == "Iop_32Sto64" then "INT_SEXT" else "INT_ZEXT") u [a]]
   | [a,b] =>
     let op := binary n
     let guard := if op == "INT_LEFT" || op == "INT_RIGHT" then
@@ -143,3 +143,10 @@ def wire (ops : List Op) : String × List (Option Fault) :=
   (String.intercalate "\n" (ops.map fun i =>
     String.intercalate " " ([i.opcode,(i.out.map Node.wire).getD "-"] ++ i.inputs.map Node.wire)),
    ops.map Op.fault)
+
+/-- Check a source-free decoder by recompilation. The equality proof is erased. -/
+def checkedInverse (m : Mode) (decode : List (Nat × List Op) → Option (List Raw.Block))
+    (image : List (Nat × List Op)) :
+    Option {bs : List Raw.Block // program m bs = image} := do
+  let bs ← decode image
+  if h : program m bs = image then return ⟨bs,h⟩ else none

@@ -11,12 +11,24 @@ Import Step for execution or Thms for theorems. Names below are relative to Auto
 * `PCode.program mode blocks` specializes the mode and allocates raw operations.
   `PCode.execute ops layout fuel pc guest caller` executes those operations.
   It never invokes the VEX expression, statement or block interpreter.
-* The unconditional theorems stop at the linear IR. `pcode_correct_of` isolates
-  the remaining global backend obligation in `PCode.Task.allocation`.
-  The compiler and executor require no proofs from users. Differential checks
-  are evidence only. The allocation proof needs a stack and temp correspondence
-  with live unique offsets above the next slot, canonical booleans, and scalar
-  dispatch correctness (including the zero-valued signature probe).
+* [Thms](Thms.lean) exposes unconditional `pcode_block_correct` and
+  `pcode_correct`. They equate repeated target steps with source execution
+  for all syntax, modes, layouts, PCs, fuel and initial states. The earlier
+  conditional interface remains available with its premise proved by
+  `allocation_correct`. No certificate or per-program proof is required.
+* The allocation induction relates operand groups and temporary bindings to
+  immutable constants or live unique slots above the next free offset. It
+  tracks canonical booleans, so a native nonzero branch implements the source
+  test for one. Scalar proofs cover every accepted signature and the default
+  error cases. The two multi-operation sequences (bit extraction and eager
+  selection) account for repeated writes to the same fresh slot.
+* `body_correct` accepts a custom linear continuation with canonical one-bit
+  literals. `same_image` permits checking a reconstructed program by recompilation
+  without retaining source syntax. Compare the full Lean image, including
+  logical widths and fault payloads. Byte-sized wire rows alone lose information.
+  `PCode.checkedInverse` runs a candidate decoder and returns a certified
+  preimage only on exact equality. `inverse_correct` applies to every result.
+  No decoder is bundled.
 
 ## Execution ABI
 
@@ -42,9 +54,9 @@ CALLOTHER IDs are local to this ABI.
 
 | ID | Inputs after ID | Contract |
 |---|---|---|
-| 0 | none | Abort with the indexed static Fault payload. |
-| 1 | width, count | Abort with shiftOutOfRange when count ≥ width. Otherwise no effect. |
-| 2 | condition, ccOp, dep1, dep2, ndep | evalFlags then evalCondCode, propagating their errors. Return 64-bit zero or one. ndep is evaluated but unused. |
+| 0 (trap) | none | Abort with the indexed static Fault payload. |
+| 1 (check_shift) | width, count | Abort with shiftOutOfRange when count ≥ width. Otherwise no effect. |
+| 2 (amd64g_calculate_condition) | condition, ccOp, dep1, dep2, ndep | evalFlags then evalCondCode, propagating their errors. Return 64-bit zero or one. ndep is evaluated but unused. |
 
 The Lean model retains arbitrary Nat register payloads, including oversized
 64-bit inputs. Arithmetic follows the source's natural-number formulas even

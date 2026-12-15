@@ -66,9 +66,9 @@ def run (m : Mode) (l : Layout) (ts : List Nat) :
     match Codec.load l s a with
     | .ok (v,u) => run m l ts k g t u ([(8,v)] :: x)
     | .error f => .error (.mem f)
-  | .select :: k,g,t,s,[(fw,f)] :: [(tw,v)] :: [(_,c)] :: x => do
+  | .select :: k,g,t,s,[(fw,f)] :: [(tw,v)] :: [(cw,c)] :: x => do
     unless tw == fw do throw (.typeMismatch tw fw)
-    run m l ts k g t s ([(tw,if c == 1 then v else f)] :: x)
+    run m l ts k g t s ([(tw,if (if cw == 1 then c == 1 else c != 0) then v else f)] :: x)
   | .declare i :: k,g,t,s,x => do
     let some w := ts[i]? | throw (.undeclaredTemp i)
     unless validWidth w do throw (.badWidth w)
@@ -86,8 +86,8 @@ def run (m : Mode) (l : Layout) (ts : List Nat) :
     match Codec.store l s a (w / 8) v with
     | .ok u => run m l ts k g t u x
     | .error f => .error (.mem f)
-  | .cbranch pc :: k,g,t,s,[(_,v)] :: x =>
-    if v == 1 then .ok (.next pc {g with rip := pc} s) else run m l ts k g t s x
+  | .cbranch pc :: k,g,t,s,[(cw,v)] :: x =>
+    if (if cw == 1 then v == 1 else v != 0) then .ok (.next pc {g with rip := pc} s) else run m l ts k g t s x
   | .branch pc :: _,g,_,s,_ => .ok (.next pc {g with rip := pc} s)
   | .fresh64 i :: k,g,t,s,x => do
     checkRetTemp ts t i
