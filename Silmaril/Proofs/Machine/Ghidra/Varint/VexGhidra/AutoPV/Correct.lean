@@ -12,9 +12,13 @@ theorem ops (l : Layout) (ft : Nat) (xs : List Op) (s : Scratch) (e : List Nat) 
   | nil => rfl
   | cons x xs ih =>
     cases x <;> first
-    | solve | simp [lower, run, eval, executeOps, ih, bind_assoc, show ∀ (a : Nat) (k : Nat → Except Fault Flow), (Except.ok a >>= k) = k a from fun _ _ => rfl]
+    | solve | simp [lower, run, eval, executeOps, ih, bind_assoc,
+        show ∀ (a : Nat) (k : Nat → Except Fault Flow), (Except.ok a >>= k) = k a from fun _ _ => rfl]
     | cases xs <;> simp [lower, run, eval, executeOps]
-    all_goals rename_i t c; cases h : s.read c <;> simp [Bind.bind, Except.bind, Functor.map, Except.map] <;> split <;> first | rfl | split <;> rfl
+    all_goals
+      rename_i t c
+      cases h : s.read c <;> simp [Bind.bind, Except.bind, Functor.map, Except.map] <;>
+        split <;> first | rfl | split <;> rfl
 
 theorem instruction (i : Instr) (l : Layout) (r : Regs) (m : State) :
     step (compile i) l r m = i.step l r m := by
