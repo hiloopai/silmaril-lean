@@ -7,9 +7,11 @@ public import Mathlib.Logic.Function.Basic
 /-!
 # Memory dialects for Neel Krishnaswami's concurrent SSA
 
-These are new finite labelled machines. The source interfaces and the differences from
-the scheduler and RA machine of [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033)
-are documented in `docs/projects/ssa-memory-dialects.md`.
+These finite labelled machines are new Silmaril work. See the
+[attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md) for Neel Krishnaswami's
+*SSA v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`, and the
+[guide](../../../docs/projects/ssa-memory-dialects.md) for the source interfaces
+and differences from the scheduler and RA machine.
 -/
 
 @[expose] public section

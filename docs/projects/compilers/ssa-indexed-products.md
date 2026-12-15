@@ -103,11 +103,78 @@ term calculus needs its own well-typed expansion, quotation and evaluation
 comparison. These results alone do not validate an SSA-to-MLIR translation,
 identify different binding disciplines, or allow reordering effectful terms.
 
+## Categorical arrow equations and validation
+
+The following names are in `Silmaril.SSA.IndexedProducts.Categorical`.
+They apply to the part of a semantics that actually has the indicated
+universal constructions. In particular, a monoidal tensor need not be a
+categorical product, and a Kleisli category need not have the products
+of its base category.
+
+1. [Categorical](../../../Silmaril/SSA/IndexedProducts/Categorical.lean)
+   constructs projections and injections for the same unpadded `fold`.
+   `fanLimit` needs a terminal object and chosen limiting binary fans.
+   `cofanColimit` needs an initial object and chosen colimiting binary
+   cofans. The induction starts separately at 0 and 1 and uses
+   Mathlib's `extendFanIsLimit` and `extendCofanIsColimit` from arity 2.
+2. [Comparisons](../../../Silmaril/SSA/IndexedProducts/Comparisons.lean)
+   gives `productIso` and `coproductIso` from independent indexed choices
+   to these folds. The comparisons preserve projections and injections,
+   are natural in all component arrows and compose through any third
+   choice. [TypeComparisons](../../../Silmaril/SSA/IndexedProducts/TypeComparisons.lean)
+   identifies both isomorphisms in `Type` with the executable encoders
+   **and decoders** via `productComparison_types` and
+   `coproductComparison_types`.
+3. [Endpoints](../../../Silmaril/SSA/IndexedProducts/Endpoints.lean)
+   interprets a shape as a functor of the assignment to atoms.
+   `mixedLayout` uses the given indexed representation for indexed nodes
+   and the binary fold for ordinary nodes. `endpointIso` compares any
+   two layouts naturally, even for nested alternating products and sums.
+   `endpointIso_trans` removes an intermediate choice.
+4. [Arrows](../../../Silmaril/SSA/IndexedProducts/Arrows.lean) uses
+   `Port.typeOf` to check a tree against a binary type. With canonical
+   endpoint conversions `a` and `b`, `Arrow.expand` sends `f` to
+   `a.inv ≫ f ≫ b.hom`. `Arrow.split` supplies quotation. Two raw
+   arrows with different physical endpoint trees represent the same
+   class exactly when their transported arrows coincide. `Arrow.comp`
+   inserts the conversion if the intermediate trees differ.
+   `Arrow.expand_comp` proves this composes correctly.
+
+In [Diagram](../../../Silmaril/SSA/IndexedProducts/Diagram.lean),
+`V : S ⥤ Cat` assigns an arrow category to each signature and a functor
+to each link. Give an interpretation `ρ` of atomic sorts, binary choices
+`B` and a layout `L` in each local category. A judgment is a pair of
+binary types. Models into `D` are functors and model morphisms are
+natural transformations. A link precomposes the model. Because the
+equation retains its local source, the link functor need not strictly
+preserve the chosen products or coproducts.
+
+`Diagram.iso V ρ B L D` identifies the mixed quotient and binary
+institutions, over the same signatures and model categories.
+`Diagram.sat_parallel` proves agreement with direct evaluation when
+the physical ports agree. More generally, `Diagram.sat_iff` compares
+the inlined, transported arrows. `Diagram.validate` needs decidable
+equality **only for the target hom-set being compared**.
+`validate_sound` gives satisfaction in any target diagram.
+`validate_iff` gives completeness for the family of all endodiagrams
+of the target arrow category, which includes the identity.
+An individual nonfaithful diagram can equate distinct arrows.
+
+[Validation](../../../Silmaril/SSA/IndexedProducts/Validation.lean)
+exhausts the eight Boolean inputs of a selector with three fields and
+two tagged exits. `Validation.accepts` and `rejects` compute in the
+kernel. The invalid candidate reads the second field on an exit where
+it should read the third. `accepted_valid` derives satisfaction in all
+diagrams. To apply this test to a compiler, one must still interpret
+both programs as arrows, justify that interpretation for the intended
+observations and provide the target equality decision. No decision
+procedure for general program equivalence is assumed here.
+
 ## Build
 
 Run this from the root with the pinned Lean toolchain and Lake dependencies.
 
 ```sh
 T=Silmaril.SSA.IndexedProducts
-make check CHECK_TARGETS="+$T.Coherence +$T.Effects +$T.Presentations +$T.Signatures"
+make check CHECK_TARGETS="+$T.Coherence +$T.Effects +$T.Validation +$T.Signatures"
 ```

@@ -1,0 +1,45 @@
+module
+
+public import Silmaril.SSA.Krishnaswami.Conc.EqTEqDet.Defs
+import Silmaril.Proofs.SSA.Krishnaswami.Conc.EqTEqDet
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqTEqDet.lean
+   See NOTICES/KrishnaswamiSSA for attribution and source revision. -/
+
+@[expose] public section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 S W} {T : ThrModel I} {Γ : Ctx S} {l : S.LTy}
+
+section Laws
+
+variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+  (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p) {L : LTyR T.parts Γ l}
+  (hL : ∀ a, I.mach.LocalAct a)
+
+include hE hI hW1 hLP hL
+
+/-- **The rule `det`, for a right side that is valid in the total mode.**  The region `r` refines
+`r'`, and is not blocked (`nb`); `r'` is deterministic and not blocked (`det`, `nb`), and valid in
+the total mode.  Then the two regions are equal at the type. -/
+theorem teqAt_det_total {P : CAssn T Γ} {r r' : CTm T Γ l .reg} {L₁ L₂ Lt : LTyR T.parts Γ l}
+    {δ δ' : Fx} (href : CRefReg r r' P)
+    (hnb : CEffReg (EffSem.std hE hI hW1 hL) L₁ r P δ) (hδ : δ.has .nb)
+    (heff' : CEffReg (EffSem.std hE hI hW1 hL) L₂ r' P δ') (hdet : δ'.has .det)
+    (hnb' : δ'.has .nb) (htot : CValidRegT Lt r' P)
+    (hv : CValidReg L r P) (hv' : CValidReg L r' P) : TEqAt L r r' P :=
+  proof_teqAt_det_total hE hI hW1 hLP hL href hnb hδ heff' hdet hnb' htot hv hv'
+
+end Laws
+
+end Ref
+
+end SSA

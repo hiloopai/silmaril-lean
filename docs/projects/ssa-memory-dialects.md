@@ -1,8 +1,9 @@
 # Memory dialects for Neel Krishnaswami’s concurrent SSA
 
-**Neel Krishnaswami** authored [SSA v2 and its concurrent calculus][upstream].
-The source revision is `80df7eaef18731316a51ccf036a32b6eb662b033`
-(tree `f608b75ea0f8c34a7a320e0a0e6316d376f73f3f`). The whole-cell
+**Neel Krishnaswami** authored *SSA v2* and *The concurrent calculus*.
+See the [public attribution notice][notice]. The source revision is
+`80df7eaef18731316a51ccf036a32b6eb662b033`
+(root tree `f608b75ea0f8c34a7a320e0a0e6316d376f73f3f`). The whole-cell
 machines, race policies, refinements, separation rules and litmus proofs in
 this topic are new Silmaril work. They introduce no correction to the source.
 
@@ -203,14 +204,18 @@ See [the litmus theorems][litmus] and [guard regressions][tests].
 
 ## Source correspondence and limits
 
-* Krishnaswami's [concurrent model §§5.5–5.7][model], [Thread/State][state]
-  and [Conc/Mach][mach] separate scheduler actions from the machine and
+Source file names below refer to the revision in the [notice][notice].
+Lean paths are relative to `lean/SSA/`.
+
+* Krishnaswami's `notes/concurrent/model.md` §§5.5–5.7, `Thread/State.lean`
+  and `Conc/Mach.lean` separate scheduler actions from the machine and
   ghost obligations. Here `Control.step` provides a labelled protocol
   with explicit owner checks. The source scheduler just records free or
   held and delegates the ownership discipline to the logic.
-* [Notes §9][par], [RAState][rastate], [RAMachine][ramachine] and
-  [RALock][ralock] describe views, histories, view splitting and lock
-  transfer. `History.frontier` represents a finite past by timestamps
+* `notes/lab-assertions-par.md` §9, `Model/RAState.lean`,
+  `Model/RAMachine.lean` and `Model/RALock.lean` describe views,
+  histories, view splitting and lock transfer. `History.frontier`
+  represents a finite past by timestamps
   0 for initialization and `rank + 1` for releases. `frontier_support`,
   `source_iff`, `frontier_publish` and `frontier_union` prove finite
   support, the read bound, coordinate update and pointwise maximum.
@@ -219,7 +224,8 @@ See [the litmus theorems][litmus] and [guard regressions][tests].
   direct atomic CAS and separate initialization. The source uses a
   nominal store, per-location timestamps, allocation messages carrying
   a view and a CAS on a history. No equivalence with that whole machine,
-  its [contextual refinements][refine] or its typing judgments is claimed.
+  its contextual refinements in `Model/RARefine.lean` or its typing
+  judgments is claimed.
 * The source discusses [Dvir, Kammar and Lahav][dkl] and credits
   [Gotsman, Berdine, Cook, Rinetzky and Sagiv][locks] for storable locks
   and threads. [Owens, Sarkar and Sewell][tso] describe the FIFO model
@@ -254,15 +260,7 @@ API and use e.g. `#print axioms Silmaril.SSA.MemoryDialects.full_ra_iff`.
 For kernel replay of a single module use
 `SILMARIL_REPLAY_MODULE=Silmaril.Proofs.SSA.MemoryDialects.History lake env lean tools/compiler-explorer/Replay.lean`.
 
-[upstream]: https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033
-[model]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/notes/concurrent/model.md
-[state]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Thread/State.lean
-[mach]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Conc/Mach.lean
-[par]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/notes/lab-assertions-par.md
-[rastate]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Model/RAState.lean
-[ramachine]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Model/RAMachine.lean
-[ralock]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Model/RALock.lean
-[refine]: https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Model/RARefine.lean
+[notice]: ../../NOTICES/KrishnaswamiSSA/README.md
 [dkl]: https://doi.org/10.1145/3715096
 [locks]: https://doi.org/10.1007/978-3-540-76637-7_3
 [tso]: https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-745.html
