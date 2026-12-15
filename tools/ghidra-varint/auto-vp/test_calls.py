@@ -1,6 +1,10 @@
 """Calls monitor, live lift and differential replay tests."""
 
 from copy import deepcopy
+from tempfile import TemporaryDirectory
+from contextlib import redirect_stderr
+from io import StringIO
+from run import main
 import json
 from pathlib import Path
 
@@ -76,7 +80,14 @@ def test():
     error(x | dict(blocks=x["blocks"] * 2), dict(duplicatePC=dict(pc=0)))
     error(x | dict(expected=[99]), dict(mismatch=dict(expected=99, actual=1024)))
     error(x | dict(layout=x["layout"] | dict(buffer=48)), "metadata")
-    assert "ok" in translate(x | dict(expected=[], fuel=0, blocks=[]))["result"]
+    with TemporaryDirectory() as tmp:
+        src, dest = Path(tmp) / "input.json", Path(tmp) / "output.json"
+        src.write_text(json.dumps(x | dict(expected=[], fuel=0, blocks=[])))
+        for flags, status in [([], 0), (["--require-success"], 1)]:
+            with redirect_stderr(StringIO()) as diagnostic:
+                assert main([str(src), str(dest), *flags]) == status
+            assert "no work performed" in diagnostic.getvalue()
+            assert "ok" in json.loads(dest.read_text())["result"]
     y = deepcopy(x)
     y["state"]["bytes"][19] = None
     error(y, vex(dict(mem=dict(f=dict(uninitialized=dict(addr=59))))))
@@ -100,6 +111,20 @@ def test():
     assert {"CALLIND", "BRANCHIND", "CALL", "RETURN"} <= {
         op[0] for b in out["program"] for op in b["ops"]
     }
+    for opcode, replacement in [
+        ("CALLIND", "BRANCHIND"),
+        ("BRANCHIND", "CALLIND"),
+        ("RETURN", "CBRANCH"),
+    ]:
+        altered = json.loads(json.dumps(out["program"]))
+        row = next(row for b in altered for row in b["ops"] if row[0] == opcode)
+        row[0] = replacement
+        try:
+            engine.execute(altered, out["context"])
+        except ValueError as exc:
+            assert "incompatible" in str(exc)
+        else:
+            raise AssertionError(replacement)
     # An early exit skips both an invalid statement and missing call metadata.
     y = deepcopy(x)
     b = y["blocks"][0]

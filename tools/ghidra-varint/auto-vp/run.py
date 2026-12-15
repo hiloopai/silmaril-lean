@@ -51,6 +51,13 @@ def translate(request):
 def export(request, dest, require_success):
     out = translate(request)
     dest.write_text(json.dumps(out, indent=2) + "\n")
+    if request.get("expected") == []:
+        print(
+            "Calls: no work performed (initial expected stack is empty). "
+            "Successful execution requires at least one block in strict mode.",
+            file=sys.stderr,
+        )
+        return 1 if require_success else 0
     if "error" in out["result"]:
         profile = "Calls" if "expected" in request else "base VEX"
         print(
@@ -71,7 +78,7 @@ def main(argv=None):
     parser.add_argument(
         "--require-success",
         action="store_true",
-        help="exit nonzero even for an agreed source fault (still save the artifact)",
+        help="fail on an agreed fault or empty initial Calls stack (still save the artifact)",
     )
     args = parser.parse_args(argv)
     request = json.loads(

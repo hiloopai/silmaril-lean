@@ -65,7 +65,29 @@ def valid_layout(l):
     )
 
 
+def check_monitor(block, calls):
+    """Catch inconsistent transfers in trusted compiler output."""
+    remaining = dict(block.get("monitor", {}))
+    for i, (opcode, _, _) in enumerate(block["ops"]):
+        hint = remaining.pop(str(i), None)
+        if opcode in ("CALL", "CALLIND"):
+            ok = calls and isinstance(hint, dict) and set(hint) == {"call"}
+        elif calls and opcode in ("BRANCH", "BRANCHIND"):
+            ok = hint == "jump"
+        elif calls and opcode == "RETURN":
+            ok = hint == "ret"
+        else:
+            ok = hint is None or (calls and opcode == "CALLOTHER" and hint == "reject")
+        if not ok:
+            raise ValueError(
+                f"block {block['address']}, op {i}: incompatible {opcode} monitor {hint!r}"
+            )
+    if remaining:
+        raise ValueError("monitor index outside block")
+
+
 def execute(program, request):
+    """Replay trusted generated artifacts only. Regenerate from source to validate."""
     calls = "expected" in request
     expected = list(request.get("expected", []))
 
@@ -74,6 +96,7 @@ def execute(program, request):
 
     blocks = {}
     for b in program:
+        check_monitor(b, calls)
         blocks.setdefault(b["address"], []).append(
             (materialize(b), b["faults"], b.get("monitor", {}))
         )

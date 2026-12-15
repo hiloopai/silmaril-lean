@@ -43,7 +43,11 @@ faults. Operations are [mnemonic, output or null, inputs]. Varnodes are
 import path, engine.materialize(block) returns a Java list of actual PcodeOp
 objects. engine.execute(program, context) replays trusted output without Lean
 or VEX syntax. Keep mode fixed because the Lean allocator specializes it.
-Only the source CLI accepts untrusted program data.
+Replay and materialization are for trusted generated artifacts only.
+Opcode/monitor consistency checks do not authenticate an artifact or make
+arbitrary p-code safe to execute. To validate a saved artifact, regenerate
+it from the original source request with run.py and compare the complete
+files. Never replay untrusted output.
 
 * The language is x86:LE:64:default. Guest offsets are unrelated to Ghidra's
   architectural register numbering. They occupy persistent unique bytes below
@@ -181,7 +185,8 @@ call terminal pushes the declared resume. RETURN compares the executed
 destination with the top entry and pops on agreement. A taken ordinary
 exit bypasses the terminal and leaves expected unchanged. The monitor
 never supplies a transfer destination or performs an implicit stack
-memory access. Reject markers return Calls errors directly. Other faults
+memory access. Matching the expected return address does not prove stack
+discipline or establish how that address was obtained. Reject markers return Calls errors directly. Other faults
 are wrapped in Calls.Error.vex. The same word-sized guest restriction
 and external proof boundary apply.
 
@@ -192,7 +197,14 @@ fault produces result.error, a diagnostic on stderr and exit status 0.
 Use --require-success to require result.ok as well. An agreed fault then
 exits 1 and still saves the diagnostic artifact. A mismatch always fails
 before writing the artifact. lift.py always requires success and accepts
-the same flag explicitly. Python callers should check for result.ok.
+the same flag explicitly.
+
+An initially empty Calls expected stack gives immediate modeled success
+even with zero fuel and no entry block. Both drivers save result.ok and
+report that no work occurred. Default run.py exits 0. Strict run.py and
+live lift.py exit 1 because successful Calls execution must run at least
+one block. Python callers requiring work should check result.ok and a
+nonempty initial expected stack for Calls.
 
 The live regression uses RAX = 0x1234 and distinguishes these base cases.
 
