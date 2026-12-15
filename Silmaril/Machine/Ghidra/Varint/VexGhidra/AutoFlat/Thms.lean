@@ -1,6 +1,7 @@
 module
 public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoFlat.Defs
 
+public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoVP.Thms
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoFlat.Correct
 
 @[expose] public section
@@ -20,3 +21,8 @@ theorem labels (l : Layout) (xs : List Op) (f : Frame) :
 theorem program (bs : List (Nat × List Op)) (l : Layout) (n pc : Nat) (g : Guest) (s : State) :
     AutoFlat.execute (bs.map block) l n pc g s = AutoVP.PCode.execute bs l n pc g s :=
   Proofs.program bs l n pc g s
+
+theorem roundTrip_of (h : AutoVP.PCode.Task.allocation) (m : Mode) (bs : List Raw.Block)
+    (l : Layout) (n pc : Nat) (g : Guest) (s : State) :
+    AutoFlat.execute (roundTrip m bs) l n pc g s = Vex.execute m bs l n pc g s := by
+  rw [roundTrip, program, AutoVP.pcode_correct_of h]
