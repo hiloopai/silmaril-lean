@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.CalculusInstitution.Provability
+public import Silmaril.SSA.CalculusInstitution.Inlined
 public import Silmaril.SSA.CalculusInstitution.Translations
 public import Silmaril.SSA.CalculusInstitution.EnrichedValidity
 public import Silmaril.SSA.CalculusInstitution.SetFragments

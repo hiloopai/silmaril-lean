@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CalculusInstitution.Thms
+public import Silmaril.SSA.CalculusInstitution.EquationAction
 public import Mathlib.CategoryTheory.Monad.Kleisli
 
 /-!
@@ -45,6 +46,17 @@ def inline {S : Cat.{v, u}} (p : Sentence arrows S) : Equation arrows S :=
 
 theorem sat_inline {S : Cat.{v, u}} (M : S ⥤ C) (p : Sentence arrows S) :
     ((categorical C).room S).Sat M p ↔ (categorical C).Holds M (inline p) := Iff.rfl
+
+/-- Direct image of parallel arrows is functorial before quotienting. -/
+def action : Action arrows.{v, u} where
+  map f e := inline ⟨_, f, e⟩
+  map_id _ := rfl
+  map_comp _ _ _ := rfl
+
+/-- A diagram institution whose sentences are pairs of arrows in the ambient category.
+Take `C = Kleisli T` for monadic diagrams. -/
+def inlined : ClassicInstitution Cat.{v, u} :=
+  action.classic (categorical C) (fun _ p M => sat_inline C M p)
 
 /-- The identity diagram separates distinct inlined arrows. -/
 theorem valid_self_iff {S : Cat.{v, u}} (p : Sentence arrows S) :

@@ -12,7 +12,7 @@ public theorem length_emit (d : Directory) (b : Block) (i : Nat) :
     (b.emit d i).length = b.width := by
   induction b generalizing i <;> simp [Block.emit, Block.width, *] <;> omega
 
-private theorem length_all (d : Directory) (bs : List (String × Block)) (i : Nat) :
+public theorem length_all (d : Directory) (bs : List (String × Block)) (i : Nat) :
     (emitAll d i bs).length = (bs.map (fun (_, b) => b.width + 1)).sum := by
   induction bs generalizing i with
   | nil => rfl
@@ -34,7 +34,7 @@ private theorem consSpan {w : InstrPair} (s : Span r i (w :: ws)) :
   refine ⟨s 0 w rfl, ?_⟩
   exact (splitSpan (ws := [w]) (vs := ws) s).2
 
-private theorem splitCheck {a b : Except Error Unit}
+public theorem splitCheck {a b : Except Error Unit}
     (h : (a >>= fun _ => b) = .ok ()) : a = .ok () ∧ b = .ok () := by
   cases a with
   | error e => cases h
@@ -88,7 +88,7 @@ public theorem located_start (b : Block) {k : Cont}
       convert l using 1; simp only [Block.width]; omega
     exact ia sa ha (.choose c (ib sb hb (.back (consSpan sj).1 full h l)) lk)
 
-private theorem installed_start (bs : List (String × Block))
+public theorem installed_start (bs : List (String × Block))
     (hs : Span r i (emitAll r.directory i bs)) (hc : checkAll r.directory.size bs = .ok ()) :
     Installed r bs (offsets i bs) := by
   induction bs generalizing i with
@@ -160,7 +160,7 @@ public theorem resolved {p : Program} (l : Layout p r) {n : Nat} (hn : n < r.dir
   rw [Array.getElem?_toList] at hj
   exact ⟨name, b, h, by simpa [position, hj] using hb⟩
 
-private theorem installed_append {as bs ds es}
+public theorem installed_append {as bs ds es}
     (a : Installed r as ds) (b : Installed r bs es) : Installed r (as ++ bs) (ds ++ es) := by
   induction a with
   | nil => exact b

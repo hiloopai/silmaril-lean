@@ -35,6 +35,31 @@ For example, compile `: gcd begin dup while swap over mod repeat drop ;`,
 then push 1071 and 462 and enter `gcd`. At halt the only result is 21.
 Push 14 and re-enter the same address to compute 7 from 21 and 14.
 
+## Append another batch
+
+Keep the resident record and the original ordered import table. Call
+`r.extend words text bounds.code.toNat` to read another batch in the
+current dictionary. For example, after installing `: inc 1 + ;`, extend
+with `: twice inc inc ; 3 twice`. The new top level leaves 5 on top.
+
+On success, append **only** `x.delta`, in order, without resetting.
+After every append succeeds, retain `x.resident` and enter `x.entry` to
+run the new top level. The original top level stays at zero. Lookup of
+the empty name selects the latest top level. Old words keep their
+bindings and addresses. A paused computation can instead resume at its
+original PC with saved returns intact.
+
+Compilation of an extension checks the combined size and emits only
+the new bodies. It rebuilds the name table and copies the code prefix
+into the new resident record. No new imports are installed. The caller
+must keep the import table and physical code in sync with the record.
+
+A failed compilation has no effect on the engine. A failed **append**
+can leave a proper prefix of the new batch installed. Track how many
+pairs succeeded and retry from the first refusal, or reset and reload
+a complete program. Do not enter the new batch or start another
+extension while the installed code is incomplete.
+
 ## Language
 
 The [reader](Syntax.lean) shares the
@@ -123,6 +148,11 @@ The [public theorems](Thms.lean) cover the following.
   [relational provider steps](Providers.lean) in both directions,
   including registration changes, traps, throws, provider state and
   page reservations. The allocation decision may vary at each step.
+- `Layout.extend_sound` supplies a fresh layout and the exact suffix
+  and entry address. `load_result` characterizes partial or successful
+  loading using the logical `Machine.append` operations. `Appended.loaded`
+  preserves paused continuations. `Appended.run_agrees` covers entering
+  and running the new batch on the existing data stack.
 
 These results start with the structured syntax returned by the reader
 and end at `Machine`. There is no independent text grammar theorem here.

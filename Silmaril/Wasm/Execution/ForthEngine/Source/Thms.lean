@@ -5,6 +5,7 @@ import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Providers
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Control
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Layout
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Execution
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Extension
 
 /-! # Correctness of resident Forth assembly and execution -/
 
@@ -126,5 +127,63 @@ theorem Layout.bisimulation {W E : Type} {c : Config W} {d : Machine.Config W}
     (∀ d', Machine.Transition b arity provider permit d d' sig →
       ∃ c', Transition p b arity provider permit c c' sig ∧ ConfigRel r c' d') :=
   Proofs.bisimulation l h b arity provider permit sig
+
+section Incremental
+
+variable {old new : Resident} {q : Program} {x : Extension}
+
+/-- Earlier calls, joins and back edges keep their addresses. -/
+theorem Extends.located (h : Extends old new) (l : Located old k i) : Located new k i :=
+  Proofs.extend_located h l
+
+/-- Appending the exact suffix preserves a suspended state, including
+its return stack. No relocated or recomputed return addresses are needed. -/
+theorem Extends.related (h : Extends old new) (l : Related old s t) :
+    Related new s { t with code := new.code } :=
+  ⟨rfl, l.data, h.located l.current, l.saved.imp (fun _ _ hk => h.located hk)⟩
+
+theorem Layout.assembleMore_sound (l : Layout p old) (ok : old.assembleMore q limit = .ok x) :
+    Appended p q old x limit :=
+  Proofs.assembleMore_sound l ok
+
+/-- The postcondition supplies a new layout, so this result applies
+inductively to any number of successful extensions. -/
+theorem Layout.extend_sound (l : Layout p old) (h : old.extend ws text limit = .ok x) :
+    ∃ q, readAfter (old.directory.toList.map Prod.fst) ws text = .ok q ∧ Appended p q old x limit :=
+  Proofs.extend_sound l h
+
+/-- After loading the suffix, the new top level can be entered on the
+current data stack. It runs in the combined dictionary. -/
+theorem Appended.enter (h : Appended p q old x limit) (hc : t.code = x.resident.code) :
+    (Machine.enter t x.entry).2 = .ok ∧
+      Related x.resident (q.main.enter t.data) (Machine.enter t x.entry).1 := by
+  simp only [Machine.enter, hc, h.entry.lt_length, ↓reduceIte]
+  exact ⟨True.intro, rfl, rfl, h.entry, .nil⟩
+
+theorem Appended.run_agrees (h : Appended p q old x limit) (hc : t.code = x.resident.code)
+    (b : Bounds) (env : Machine.Env) (fuel : Nat) :
+    Agree x.resident (run (p.join q) b env fuel (q.main.enter t.data))
+      (Machine.run b env fuel (Machine.enter t x.entry).1) :=
+  h.layout.run_agrees (h.enter hc).2 b env fuel
+
+/-- On refusal exactly a proper prefix may have been installed. -/
+theorem load_result (b : Bounds) (env : Machine.State → Machine.Env) (t : Machine.State)
+    (pairs : List InstrPair) : LoadResult t pairs (load b env t pairs) :=
+  Proofs.load_result b env t pairs
+
+theorem load_ok {b : Bounds} {env : Machine.State → Machine.Env} {u : Machine.State}
+    {pairs : List InstrPair} (ok : load b env t pairs = (u, .ok)) :
+    u = { t with code := t.code ++ pairs } :=
+  Proofs.load_ok ok
+
+/-- Successful logical append preserves a paused computation. This also
+supplies the code identity needed by `Appended.enter`. -/
+theorem Appended.loaded {b : Bounds} {env : Machine.State → Machine.Env} {u : Machine.State}
+    (a : Appended p q old x limit) (h : Related old s t)
+    (ok : load b env t x.delta = (u, .ok)) : Related x.resident s u := by
+  rw [load_ok ok, h.code, ← a.delta]
+  exact a.extends_.related h
+
+end Incremental
 
 end Silmaril.Wasm.Execution.ForthEngine.Source
