@@ -6,6 +6,7 @@ import Silmaril.Proofs.Wasm.Execution.ForthEngine.Module.Call
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Module.Allocate
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Module.Exists
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Module.Imports
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Module.Prepare
 
 /-! # Core allocation and invocation of resident Forth functions -/
 
@@ -68,6 +69,15 @@ theorem Allocated.memAt (al : Allocated s t mi as ws b x) :
     t.mems[s.mems.length]? = some (initialMemory x.maxPages) := by
   rw [al.mems, List.getElem?_append_right (by rfl), Nat.sub_self]
   rfl
+
+/-- With no extensions, allocation itself completes Core preparation. -/
+theorem ready_direct_iff {pages : Option Nat} {addrs : List ExternAddr} {ready : Entry.Ready H} :
+    Entry.ReadyAfter P host ⟨s, assemble ws b {maxPages := pages}, addrs⟩ ready ↔
+      (∃ mt, ModuleOk (assemble ws b {maxPages := pages}) mt ∧
+        List.Forall₂ (ExternAddrOk s) addrs mt.imports) ∧
+      allocModule? s (assemble ws b {maxPages := pages}) addrs [] [] [] =
+        some (ready.store, ready.instance_) :=
+  Proofs.ready_direct_iff
 
 /-! ## Current-store entry -/
 
