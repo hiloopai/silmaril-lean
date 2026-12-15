@@ -30,10 +30,10 @@ theorem ends (h : Forced P host c d) (done : ∀ z, ¬Step P host d z)
   Proofs.ends h done quiet
 
 /-- Replay and invert a profile-free instruction with arbitrary operands below it and code after it. -/
-theorem head {s t : Store H} {f : Frame} {vs args : List Val} {i : Instr} {is rest : List Admin}
+theorem head {s t : Store H} {f g : Frame} {vs args : List Val} {i : Instr} {is rest : List Admin}
     (fam : famOf (.plain i) ≠ .control) (pf : ProfileFree i)
-    (h : Head P s f args (.plain i) ⟨t, f, is⟩) :
-    Forced P host ⟨s, f, vals (vs ++ args) ++ .plain i :: rest⟩ ⟨t, f, vals vs ++ is ++ rest⟩ :=
+    (h : Head P s f args (.plain i) ⟨t, g, is⟩) :
+    Forced P host ⟨s, f, vals (vs ++ args) ++ .plain i :: rest⟩ ⟨t, g, vals vs ++ is ++ rest⟩ :=
   Proofs.head fam pf h
 
 end Silmaril.Wasm.Execution.ForthEngine.Register.Forced
