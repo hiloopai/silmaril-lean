@@ -5,6 +5,8 @@ public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Steps
 public section
 namespace Silmaril.Wasm.Execution.ForthEngine.Machine.Proofs
 
+open Memory (pagesFor)
+
 variable {W E : Type} {provider : Provider W E} {b : Bounds}
 
 private theorem counts (hb : b.valid) :

@@ -1,14 +1,14 @@
 module
 
 public import Silmaril.Wasm.Execution.ForthEngine.Machine.Defs
+public import Silmaril.Wasm.Execution.ForthEngine.Memory.Pages
 
 /-! # Physical capacity and outcomes of open Forth steps -/
 
 @[expose] public section
 namespace Silmaril.Wasm.Execution.ForthEngine.Machine
 
-/-- One record is reserved for the header, even for an empty machine. -/
-def pagesFor (count : Nat) : Nat := count / 4096 + 1
+open Memory (pagesFor)
 
 /-- `permit delta` is the current outcome of requesting `delta` more pages.
 An already allocated slot never consults the oracle. -/

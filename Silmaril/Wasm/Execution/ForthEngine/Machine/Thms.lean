@@ -9,6 +9,8 @@ import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Capacity
 public section
 namespace Silmaril.Wasm.Execution.ForthEngine.Machine
 
+open Memory (pagesFor)
+
 variable {b : Bounds} {env : Env} {s : State} {imm : Cell} {op : Op}
 
 theorem openStep_fetch (h : s.fetch = some (op.tag, imm)) :
@@ -44,11 +46,6 @@ theorem run_add (i j : Nat) (s : State) :
 
 theorem pagesFor_le_iff (n pages : Nat) : pagesFor n ≤ pages ↔ n < pages * 4096 := by
   unfold pagesFor; omega
-
-/-- The last zero-based slot of a nonempty allocation determines its page count. -/
-theorem slot_fits (lane : Lane) (i : Cell) (pages : Nat) :
-    (Loc.slot lane i).fits pages ↔ pagesFor (i.toNat + 1) ≤ pages := by
-  rw [Loc.slot_fits_iff, pagesFor_le_iff]
 
 theorem space_iff (pages : Nat) (grow : Nat → Bool) (n : Nat) :
     space pages grow n = true ↔ pagesFor n ≤ pages ∨
