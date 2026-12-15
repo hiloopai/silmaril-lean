@@ -75,6 +75,12 @@ private theorem success {n : Nat} (h : n ≤ 65536) :
   change bool32 (BitVec.ofNat 32 n == (-1 : Cell)) = 0
   simp only [bool32, beq_iff_eq, ne, ↓reduceIte]
 
+private theorem flagEndpoint {x : Cell} (run : Steps P host ⟨s, f, [constI32 x]⟩ z) :
+    z = ⟨s, f, [constI32 x]⟩ := by
+  rcases run.cases_head with rfl | ⟨_, step, _⟩
+  · rfl
+  · exact (Step.not_vals (vs := [.i32 x]) step).elim
+
 private theorem growth (hn : NeedInv P host s f need i) (hm : s.mem? f ⟨0⟩ = some (ma, mi))
     (hi : i < maxSlots) (ha : mi.type.address = .i32) (hb : mi.pages ≤ 65536)
     (short : mi.pages < required i) (hz : ∀ d, ¬ Step P host z d)
@@ -93,14 +99,11 @@ private theorem growth (hn : NeedInv P host s f need i) (hm : s.mem? f ⟨0⟩ =
   rw [hd] at h
   rcases h with ⟨out, hg, hp, run⟩ | ⟨bad, run⟩
   · have done := rel (x := BitVec.ofNat 32 mi.pages) (y := -1) (op := .eq) hz run
-    have done := Eq.mp (congrArg (fun v => Steps P host ⟨s.setMem ma out, f, [constI32 v]⟩ z) (success hb)) done
-    rcases done.cases_head with rfl | ⟨_, step, _⟩
-    · exact ⟨some out, .grow short hg hp, rfl⟩
-    · exact (Step.not_vals (vs := [.i32 0]) step).elim
+    have eq := flagEndpoint done
+    erw [success hb] at eq
+    exact ⟨some out, .grow short hg hp, eq⟩
   · have done := rel (x := -1) (y := -1) (op := .eq) hz run
-    rcases done.cases_head with rfl | ⟨_, step, _⟩
-    · exact ⟨none, .fail short bad, rfl⟩
-    · exact (Step.not_vals (vs := [.i32 1]) step).elim
+    exact ⟨none, .fail short bad, flagEndpoint done⟩
 
 private theorem restore (hm : s.mem? f ⟨0⟩ = some (ma, mi)) : s.setMem ma mi = s := by
   obtain ⟨_, eq⟩ := List.getElem?_eq_some_iff.mp (Store.mem?_spec hm).2
@@ -114,9 +117,9 @@ private theorem arm (hn : NeedInv P host s f need i) (hm : s.mem? f ⟨0⟩ = so
     ∃ out, Grant P ma mi i out ∧ z = ⟨postStore s ma out, f, [constI32 (flag out)]⟩ := by
   split at hs
   · rename_i enough
-    rcases hs.cases_head with rfl | ⟨_, step, _⟩
-    · exact ⟨some mi, .enough enough, by rw [postStore, restore hm]; rfl⟩
-    · exact (Step.not_vals (vs := [.i32 0]) step).elim
+    refine ⟨some mi, .enough enough, ?_⟩
+    rw [postStore, restore hm]
+    exact flagEndpoint hs
   · rename_i short
     exact growth hn hm hi ha hb (Nat.lt_of_not_ge short) hz hs
 
@@ -172,9 +175,7 @@ public theorem isolated
     obtain ⟨out, g, tail⟩ := cancel (vs := []) (rest := []) hn hm hi ha hb hz (by
       rw [List.append_nil]
       exact hs)
-    rcases tail.cases_head with rfl | ⟨_, step, _⟩
-    · exact ⟨out, g, rfl⟩
-    · exact (Step.not_vals (vs := [.i32 (flag out)]) step).elim
+    exact ⟨out, g, flagEndpoint tail⟩
   · rintro ⟨out, g, rfl⟩
     exact emit_eval he hm hi ha hb g
 

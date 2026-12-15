@@ -1,0 +1,159 @@
+# From SQLite LLVM IR to Neel Krishnaswami’s typed SSA
+
+**[Neel Krishnaswami](https://github.com/neel-krishnaswami)** developed the
+[λ_iter calculus](../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean) in
+*ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
+See the [source and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md).
+This application uses his typed terms through [SimpleProfiles](sqlite-ssa-simple-profiles.md)
+and [CallsABI](sqlite-ssa-calls.md). The LLVM forms, translation, certificates
+and comparison proofs are new Silmaril work. They make no corrections to
+Krishnaswami’s calculus.
+
+## Coverage
+
+Clang 19 emitted **1,592 function definitions** from the SQLite authors’
+[3.54.1 amalgamation](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip)
+([copyright](https://sqlite.org/copyright.html)). For **19 selected complete
+definitions** Lean checks the LLVM spelling and proves a rewrite to a simple
+profile under explicit guards. **18** compile to typed λ_iter bodies. The
+remaining body uses bitwise AND, absent from the shared scalar signature.
+`Examples.catalog_coverage` computes the exact list of compilation failures.
+
+All 19 names occur among the 1,620 sized text symbols of the pinned GCC
+library. **Two** have first-return comparisons with the mapped GCC image here.
+The Clang IR is a separate compilation of the same source. GCC did not consume
+it. No conclusion about the other functions follows from a symbol match.
+
+| [C definition in the pinned amalgamation](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c) | GCC virtual address | LLVM observation and shared profile |
+| --- | --- | --- |
+| [sqlite3_libversion_number](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L188462) | `0x13820` | Return i32 3054001, `versionBody` |
+| [sqlite3_str_length](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L34112) | `0x10060` | Null gives zero. Otherwise load `nChar` at byte 24 with `align 8`. The join selects the value by predecessor, `lengthBody` |
+| [memjrnlFileSize](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L110099) | `0x120b0` | Load i64 at byte 24, store it through the second argument, return i32 zero, `fileSizeBody` |
+| [pthreadMutexEnter](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L31244) | `0x15590` | Tail call to `pthread_mutex_lock`, discard i32, return void, `enterBody` |
+| [sqlite3MemRoundup](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L28499) | `0xff10` | Signed no-wrap add of 7, mask with −8, range check, scalar tree only |
+
+The [catalog](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
+also gives addresses, sizes and full Clang definitions for seven more
+constants, four unguarded i32 reads, two outparam stores and the unlock wrapper.
+The clear operations use argument two of `nolockCheckReservedLock` and argument
+four of `memdbAccess`. Arguments keep their prototype order and type, including
+unused ones.
+
+## Using the certificates
+
+Import [`Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms`](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Thms.lean).
+Names below are relative to `Silmaril.SSA.SQLite.LLVMLifting`.
+
+1. A [`Fixture`](../../../Silmaril/SSA/SQLite/LLVMLifting/Text/Defs.lean)
+   contains the literal Clang definition, name, proposed form and a kernel
+   proof of exact equality with `Body.render`. This fixes register uses,
+   branch destinations, phi labels, flags, alignment and metadata IDs.
+2. [`Fixture.validate?`](../../../Silmaril/SSA/SQLite/LLVMLifting/Defs.lean)
+   takes candidate text, the caller’s allowlist, input and output object
+   spans, and typed arguments. `Fixture.validate_iff` states exactly when
+   it produces a `Rewrite`. `Rewrite.correct` equates `Body.eval` and the
+   interpretation of `Rewrite.tree` for every heap, grant list and handler.
+   A certificate does not imply that the grants or the handler permit a return.
+3. [`Body.compile?`](../../../Silmaril/SSA/SQLite/LLVMLifting/Iter/Defs.lean)
+   constructs one acyclic typed `Program` for a function and allowlist.
+   `Program.agrees` compares its tree on **all arguments**.
+   [`Program.correct`](../../../Silmaril/SSA/SQLite/LLVMLifting/Iter/Thms.lean)
+   compares its execution with LLVM on inputs satisfying `Body.Safe`.
+   The nullable template compiles at offset 24 using the shared length term.
+
+The [general rewrite](../../../Silmaril/SSA/SQLite/LLVMLifting/Thms.lean)
+is `Body.lower_correct`. Theorems `Examples.version_tree`, `length_tree`,
+`fileSize_tree` and `enter_tree` identify the four shared λ_iter terms
+before assigning meanings to their effects. Corresponding `*_eval` rules
+expose their observations. This gives C and MLIR translations a common
+comparison target. No correctness claim about a C compiler follows.
+
+## Defined executions
+
+The semantic reference is the [LLVM 19 language reference](https://releases.llvm.org/19.1.0/docs/LangRef.html).
+The supported forms use little-endian x86-64, SysV LP64 and ordinary
+address-space-zero pointers.
+
+- Arguments are concrete typed bits. The interpreter excludes undef, poison
+  inputs and uninitialized bytes. It reuses the [native LLVM scalar block and
+  add evaluator](../../../Silmaril/SSA/MLIR/LLVM/Defs.lean).
+  `add_defined_iff` specifies the signed and unsigned overflow checks.
+  Failed flags produce poison, represented by absence of defined bits.
+  `roundup_eq` proves the mask satisfies the unsigned range [0, 0xfffffff9).
+  The signed guard is essential at 0x7ffffff9.
+- The caller identifies live objects with correct pointer provenance.
+  `Inbounds` requires a nonnegative signed i64 byte displacement, a base in
+  the object and a nonwrapping result at most one past its end.
+  `gep_address` relates the modular pointer calculation to a natural-number
+  index. `load_eq` removes the GEP only when the complete access fits and
+  its address satisfies the declared alignment. A null branch skips the
+  GEP and load entirely.
+- Grants authorize initialized reads and writable accessible bytes. The
+  client must justify type-based alias metadata, object lifetimes and the
+  absence of data races. The model is sequential and nonvolatile. Both
+  pointers use the same heap. Copying reads the initial bytes before writing.
+  No disjointness assumption or reordering is needed. A denied access has
+  no successful observation. The model does not enumerate LLVM UB behaviors.
+- The two interprocedural forms are direct SysV foreign calls of type
+  `ptr → i32`. `Examples.permittedCalls` independently assigns one permitted
+  callee to each wrapper. The typed handler supplies the exact domain, reply,
+  event sequence and post-state. Only finite, non-unwinding returns with
+  defined replies are compared. No purity, guaranteed return, mutex ownership
+  or PLT resolution is inferred. Other call kinds in CallsABI have no LLVM
+  template here.
+
+## Comparison with the GCC ELF
+
+Import [`Silmaril.Elf.Corpus.SqliteNativeCompilers.LLVMLifting.Thms`](../../../Silmaril/Elf/Corpus/SqliteNativeCompilers/LLVMLifting/Thms.lean).
+Both rules require a valid ELF placement, the read-only mapping `RoLoaded`
+and an entry RIP equal to the load bias plus the indicated symbol address.
+
+- `length_image` and `length_image_of_firstReturn` use the [certified
+  eleven-byte body and dynamic symbol 288](../../../Silmaril/Elf/Corpus/SqliteNativeCompilers/GccStrLengthFile/CFG/Thms.lean).
+  Supply a readable return slot. For nonzero RDI,
+  [`SharedLength`](../../../Silmaril/Machine/SQLite/LLVMLifting/Defs.lean)
+  requires a valid aligned field, a read grant and equality of four **input
+  bytes** between the machine memory and SSA heap. The proof derives the
+  x86 read and shows RAX equals the zero-extended LLVM result. Both memories
+  are unchanged. Null requires no field premise.
+- `version_symbol`, `version_code_at` and `version_image` identify dynamic
+  symbol 311, check its six code bytes and use a System V ABI entry.
+  At the first return RAX is 3054001, its low 32 bits equal the LLVM result,
+  the ABI return condition holds and memory is unchanged.
+
+The GCC mutex entry jumps to the PLT at `0xfae0`. Relating that transfer
+to the LLVM helper additionally requires a binding and matching callee
+semantics. The file-level comparisons above cover only length and version.
+
+## Replay and trust boundary
+
+The [GCC receipt](../../../corpus/elf/sqlite/x86_64/receipt.json) records
+GCC 14.2.0-19 and binutils 2.44. Replay requires Debian trixie on x86-64,
+Clang and LLVM 19.1.7-3+b1, binutils, Python 3 and the repository’s Lean
+toolchain. The [replay script](../../../scripts/sqlite-llvm-lifting/replay.py)
+uses the receipt’s `-O2 -g0 -ffile-prefix-map=/build/sqlite=. -DSQLITE_THREADSAFE=1 -MMD -fPIC`
+and `SOURCE_DATE_EPOCH=1762128000`, with `-S -emit-llvm` for Clang.
+It checks both ELF paths, verifies the complete LLVM module with `opt-19`
+and compares the generated fixture file byte for byte.
+
+| Input or output | SHA-256 |
+| --- | --- |
+| `sqlite3.c` | `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` |
+| `libsqlite3.so`, corpus and staged default O2 unstripped | `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8` |
+| Complete Clang `sqlite3.ll` | `c2ff2244b8ad874bc5ecf909446706aee234fac349986c6f7a48691582708029` |
+
+```sh
+python3 scripts/sqlite-llvm-lifting/replay.py
+lake build --wfail +Silmaril.SSA.SQLite.LLVMLifting.Examples.Checks \
+  +Silmaril.Elf.Corpus.SqliteNativeCompilers.LLVMLifting.Thms
+lake env lean -DwarningAsError=true scripts/sqlite-llvm-lifting/Audit.lean
+```
+
+The hashes, compiler invocation and extraction of function extents are
+external checks. The full module hash pins the data layout, attributes,
+callee declarations and metadata referenced by number. The kernel checks
+equality with the selected texts and theorems about their restricted
+interpretation. It does not parse arbitrary LLVM or prove the interpretation
+adequate for the whole language. [Regressions](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Checks.lean)
+exercise changed text, overflow, invalid addresses, missing grants, aliasing,
+mistyped calls and a handler with mandatory state changes and events.

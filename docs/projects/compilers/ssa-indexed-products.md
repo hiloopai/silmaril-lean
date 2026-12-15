@@ -1,7 +1,8 @@
 # Ordered finite products and coproducts
 
 **Neel Krishnaswami** developed the calculi and binary presentations motivating
-this extension. The source revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
+this extension. See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md).
+The *ssa-v2* revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
 
 - *λ_iter, EEC with iteration, and the label calculus*, `notes/lambda-iter-and-eec.md`,
   §§1.1–1.4, 2.1 and 3.2, and `lean/SSA/{Iter,EEC,Lab}/Syntax.lean`.
@@ -47,6 +48,15 @@ Larger arities associate to the right in increasing index order. `Tuple` and
   the scrutinee once and runs just the selected branch. Value permutations
   require no commutativity law. Swapping computations can change their
   observable behavior, as `swap_changes_trace` proves.
+- [Rows](../../../Silmaril/SSA/IndexedProducts/Rows.lean) proves
+  `sequence_rows` for tuples and `sequenceBinary_rows` for the unpadded
+  encodings. For example, lengths 2, 0 and 1 group the first two fields,
+  an empty row and the last field. Evaluating each row in turn is equal
+  to evaluating the flat sequence and grouping the resulting values,
+  including in an arbitrary monadic continuation. `bind_flattenSum`
+  identifies nested case analysis with a single case on the flattened
+  tag. `sequence_map_bind` allows pure representation changes on each
+  result. These laws preserve the order of effects.
 
 ## Comparing institutions
 
@@ -170,11 +180,20 @@ both programs as arrows, justify that interpretation for the intended
 observations and provide the target equality decision. No decision
 procedure for general program equivalence is assumed here.
 
+## Applications in the library
+
+- [Indexed λ_iter, λ_lab and EEC†](ssa-indexed-krishnaswami.md) use
+  `TermPresentation` for four native judgments and
+  `SSA.Indexed.expansionIso` for changes of instruction profiles.
+- [Pure multi-result MLIR](mlir-ssa.md) uses the fold for operands and
+  results, and the value isomorphism for independent packed models.
+  Its guide states the operational assumptions for the translation.
+
 ## Build
 
 Run this from the root with the pinned Lean toolchain and Lake dependencies.
 
 ```sh
 T=Silmaril.SSA.IndexedProducts
-make check CHECK_TARGETS="+$T.Coherence +$T.Effects +$T.Validation +$T.Signatures"
+make check CHECK_TARGETS="+$T.Rows +$T.Validation +$T.Signatures"
 ```
