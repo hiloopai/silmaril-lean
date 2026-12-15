@@ -67,3 +67,58 @@ Only the source CLI accepts untrusted program data.
   admitting a word across the end of Ghidra RAM, the host stages that STORE
   at zero and commits at the original logical address. No layout validity
   check is added. The checked RET suffix uses the model's abstract linkage.
+
+## Live PyVEX input (base VEX)
+
+With the setup above, install the repository's hash-pinned wheels (tested
+on CPython 3.13 Linux x86-64). This example loads a byte through RDI,
+compares it with zero, conditionally adds five, stores AL through RSI and
+returns through the abstract linkage.
+
+```sh
+pip install --require-hashes -r "$d/../vex-ghidra/requirements.txt"
+python -c 'open("/tmp/demo.bin","wb").write(bytes.fromhex("0fb607 4883f800 7404 4883c005 8806 c3"))'
+python "$d/lift.py" /tmp/demo.bin "$d/context.json" /tmp/lifted.json \
+  --start 0 --start 9 --start 13 --source /tmp/source.json
+python "$d/test_lift.py"
+```
+
+The example returns RAX = 259 with a load of 254 at 16 followed by a store
+of 3 at 32. The test also runs the taken branch with input zero and replays
+the serialized p-code independently. For another raw image, specify its
+load address with --base and enumerate absolute block starts with --start.
+The default lifts only context.pc. Missing successors fault when reached.
+There is no executable loader or automatic control-flow discovery.
+
+For an ordered iterable of existing AMD64 pyvex.IRSB objects, put this
+directory on PYTHONPATH and call
+
+```python
+from lift import base_request
+from run import translate
+
+request = base_request(irsbs, context)
+artifact = translate(request)
+print(artifact["result"])
+```
+
+The [extractor](../vex-ghidra/export_vex.py) checks installed versions and
+renders the original expressions and statements. A closed literal reader
+converts those constructors to JSON without evaluating Lean or Python.
+The adapter checks PyVEX typing and preserves the type table, statement
+order, next expression, jump kind and IP offset. This is the repository's
+Raw projection, which omits metadata such as CCall addresses and register
+parameter counts. Agreement concerns the modeled executions, without a
+claim of equivalence to machine execution or arbitrary LibVEX helpers.
+
+Extraction rejects noninteger types and unrepresented nodes such as Dirty
+with block and location diagnostics. Base ingestion accepts only Ijk_Boring
+and Ijk_Ret. Representable but unsupported operations retain their names
+and fault when reached, preserving earlier faults and untaken paths.
+The lift CLI saves the agreed fault and exits nonzero on execution failure.
+For example, NOT RAX lifts to unsupported Iop_Not64. An unused lazy flag
+code can be stored even if evaluating that code would fault.
+
+`lift.extract_blocks(irsbs)` is independent of the execution profile and
+preserves Ijk_Call for a future Calls adapter. Base execution does not
+implement Calls, call stacks or indirect returns.
