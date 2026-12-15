@@ -55,11 +55,46 @@ call. The relation assumes a private VM. The provider has no access to
 its code or stacks. These list-level guarantees alone do not establish a
 Wasm provider's isolation, module validation or execution of emitted bytes.
 
+## Agreement with command plans
+
+[`Rep im s`](Image/Defs.lean) relates the four headers and live lanes of
+the private image to the lists. It places no restriction on dead cells.
+Together with `Fits`, it determines a unique logical state. The
+[image theorems](Image/Thms.lean) cover the following boundaries.
+
+* `stepPlan_agrees` compares `Step.stepPlan` with `openStep` for any
+  environment. This includes invalid PCs, unknown tags and all 22
+  instructions. The [emitter theorem](../Step/Thms.lean)
+  `Step.stepCmd_plan` identifies this plan with the one selected by the
+  balanced dispatch tree.
+* For a local commit, `Agrees.accepted` gives the exact write sequence's
+  postcondition. `Agrees.refused` gives the unchanged state and allocation
+  fault. `Rep.live_iff` and `pagesAfter_commit` identify the page requirement
+  from the largest live depth or program length, accounting for retained
+  pages. The zero-based slot in the plan corresponds to a count of one more.
+* Reset, append, push and enter have their own agreement and bounds
+  theorems. Peek agrees including the 64-bit sentinel. The field `Rep.pc`
+  and theorem `Rep.spNat` justify the remaining scalar observations.
+* An external plan selects a word index. After successful preflight,
+  `Rep.request_args` reads exactly the Wasm-order inputs and
+  `Rep.request_commit` installs any correctly sized result. The latter
+  takes the two recursion equations in `WritesDown` for the adapter's
+  own result writer. `WritesDown.frame` preserves all disjoint slots
+  and headers during result writes.
+
+The [image examples](Image/Examples.lean) compare both machines through an
+underflow, a corrective push, a successful retry and a halt. The bridge
+works at the plan level. Applying it to a Core invocation also requires
+that the reservation decision agree with the actual allocator, that the
+Core body implement the plan, and that the provider preserve the private
+VM through the call.
+
 ## Verification
 
 ```sh
 m=Silmaril.Wasm.Execution.ForthEngine.Machine
-make check CHECK_TARGETS="+$m.Thms +$m.Examples"
-lake env leanchecker --fresh "$m.Thms"
-lake env leanchecker --fresh "$m.Examples"
+make check CHECK_TARGETS="+$m.Thms +$m.Examples +$m.Image.Thms +$m.Image.Examples"
+for root in Thms Examples Image.Thms Image.Examples; do
+  lake env leanchecker --fresh "$m.$root"
+done
 ```

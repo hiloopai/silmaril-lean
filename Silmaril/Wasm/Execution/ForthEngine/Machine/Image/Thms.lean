@@ -17,6 +17,11 @@ variable {im : Image} {s : State} {b : Bounds} {env : Env}
 theorem Rep.initial : Rep Image.zero reset := by
   simp [Proofs.repIff, Image.zero, reset, StackAt, CodeAt, index]
 
+/-- An image determines at most one fitting state, even across different bounds. -/
+theorem Rep.unique {t : State} {c : Bounds} (h : Rep im s) (g : Rep im t)
+    (hf : Fits b s) (hg : Fits c t) : s = t :=
+  Proofs.unique h g hf hg
+
 theorem reset_fits : Fits b reset := by simp [Fits, reset]
 
 theorem append_fits (hf : Fits b s) (w : InstrPair) : Fits b (append b env s w).1 := by
