@@ -126,4 +126,115 @@ public theorem decode (h : b.data.toList = cs.flatMap String.utf8EncodeChar) :
     decodeUtf8 b = .ok (indexed 0 cs).toArray := by
   simpa [decodeUtf8] using decodeFrom (b := b) (i := 0) (cs := cs) (by simpa using h) #[]
 
+/-! ## Strictness of the full decoder -/
+
+private theorem code {v : Nat} (h : v.isValidChar) : (Char.ofNat v).val.toNat = v := by
+  simp [Char.ofNat, h, Char.ofNatAux]
+
+private theorem unTwo {a b v : Nat} (h : Utf8.checkTwo a b = some v) :
+    String.utf8EncodeChar (Char.ofNat v) = [UInt8.ofNat a, UInt8.ofNat b] := by
+  unfold Utf8.checkTwo at h
+  rw [joinBits 6 (by omega)] at h
+  simp [Utf8.inRange] at h
+  have hv : v.isValidChar := by unfold Nat.isValidChar; omega
+  simp (disch := omega) only [String.utf8EncodeChar, code hv, ite_eq_left, ite_eq_right]
+  congr 3 <;> omega
+
+private theorem unThree {a b c v : Nat} (h : Utf8.checkThree a b c = some v) :
+    String.utf8EncodeChar (Char.ofNat v) = [UInt8.ofNat a, UInt8.ofNat b, UInt8.ofNat c] := by
+  unfold Utf8.checkThree at h
+  rw [Nat.or_assoc, joinBits 6, joinBits 12] at h <;> try omega
+  simp [Utf8.inRange] at h
+  split at h
+  all_goals
+    have hv : v.isValidChar := by unfold Nat.isValidChar; omega
+    simp (disch := omega) only [String.utf8EncodeChar, code hv, ite_eq_left, ite_eq_right]
+    congr 4 <;> omega
+
+private theorem unFour {a b c d v : Nat} (h : Utf8.checkFour a b c d = some v) :
+    String.utf8EncodeChar (Char.ofNat v) =
+      [UInt8.ofNat a, UInt8.ofNat b, UInt8.ofNat c, UInt8.ofNat d] := by
+  unfold Utf8.checkFour at h
+  rw [Nat.or_assoc, Nat.or_assoc, joinBits 6, joinBits 12, joinBits 18] at h <;> try omega
+  simp [Utf8.inRange] at h
+  split at h <;> try split at h
+  all_goals
+    have hv : v.isValidChar := by unfold Nat.isValidChar; omega
+    simp (disch := omega) only [String.utf8EncodeChar, code hv, ite_eq_right]
+    congr 5 <;> omega
+
+private theorem dropByte (hi : i < b.size) :
+    b.data.toList.drop i = b.get! i :: b.data.toList.drop (i+1) := by
+  rw [List.drop_eq_getElem_cons (by simpa using hi)]
+  simp [ByteArray.get!, hi]
+
+/-- A successful step accounts for exactly the consumed bytes. The width
+check matters for ASCII since `next` alone accepts any byte at width one. -/
+private theorem unScalar {w v : Nat} (hi : i < b.size)
+    (hw : Utf8.width (b.get i hi).toNat = some w) (hn : Utf8.next b i w = some v) :
+    b.data.toList.drop i = String.utf8EncodeChar (Char.ofNat v) ++ b.data.toList.drop (i+w) := by
+  have eq : b.get i hi = b.get! i := by simp [ByteArray.get!, ByteArray.get, hi]
+  rw [eq] at hw
+  unfold Utf8.next at hn
+  split at hn
+  · simp only [Nat.add_zero] at hn
+    split at hn
+    · have hv : v ≤ 127 := by
+        simp only [Utf8.width] at hw
+        repeat' split at hw
+        all_goals simp_all
+      have valid : v.isValidChar := by unfold Nat.isValidChar; omega
+      simp only [String.utf8EncodeChar, code valid, hv, ↓reduceIte]
+      rw [dropByte hi, ← Option.some.inj hn, UInt8.ofNat_toNat]
+      rfl
+    · rw [unTwo hn, dropByte hi, dropByte (i := i+1) (by omega)]
+      simp
+    · rw [unThree hn, dropByte hi, dropByte (i := i+1) (by omega),
+        dropByte (i := i+2) (by omega)]
+      simp
+    · rw [unFour hn, dropByte hi, dropByte (i := i+1) (by omega),
+        dropByte (i := i+2) (by omega), dropByte (i := i+3) (by omega)]
+      simp
+    · contradiction
+  · contradiction
+
+private theorem encodedSuffix {i : Nat} {acc out : Array (Char × Nat)}
+    (h : decodeUtf8.go b i acc = .ok out) :
+    ∃ cs : List Char, b.data.toList.drop i = cs.flatMap String.utf8EncodeChar := by
+  rw [decodeUtf8.go] at h
+  split at h
+  · rename_i hi
+    dsimp only at h
+    split at h
+    · contradiction
+    · rename_i w hw
+      split at h
+      · contradiction
+      · rename_i v hn
+        split at h
+        · obtain ⟨cs, he⟩ := encodedSuffix h
+          exact ⟨Char.ofNat v :: cs, by rw [List.flatMap_cons, unScalar hi hw hn, he]⟩
+        · contradiction
+  · exact ⟨[], List.drop_eq_nil_of_le (by simp; omega)⟩
+termination_by b.size - i
+decreasing_by omega
+
+public theorem encoded {out : Array (Char × Nat)} (h : decodeUtf8 b = .ok out) :
+    ∃ s : String, b = s.toUTF8 := by
+  obtain ⟨cs, he⟩ := encodedSuffix (i := 0) (acc := #[]) h
+  refine ⟨String.ofList cs, ByteArray.ext (Array.toList_inj.mp ?_)⟩
+  simpa [String.toUTF8, String.toByteArray_ofList, List.utf8Encode] using he
+
+public theorem lex_iff {ts : Array LToken} :
+    lex b = .ok ts ↔ ∃ s : String, b = s.toUTF8 ∧ lexString s = .ok ts := by
+  constructor
+  · intro h
+    cases hd : decodeUtf8 b with
+    | error e => simp [lex, hd, bind, Except.bind] at h
+    | ok out =>
+      obtain ⟨s, rfl⟩ := encoded hd
+      exact ⟨s, rfl, h⟩
+  · rintro ⟨s, rfl, h⟩
+    exact h
+
 end Silmaril.Proofs.Wasm.Wax.Full.Parse.Fields
