@@ -3,8 +3,7 @@ module
 public import Silmaril.Wasm.Execution.ForthEngine.Builtin.Effect
 public import Silmaril.Wasm.Execution.ForthEngine.Memory.Defs
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Builtin.Invariant.Basic
-import Silmaril.Wasm.Execution.ForthEngine.Register.State.Thms
-import Silmaril.Wasm.Execution.ForthEngine.Words.Thms
+import Silmaril.Wasm.Execution.ForthEngine.Register.Invocation.Thms
 
 /-! # Preservation of linkage and accessibility after reservation -/
 
@@ -24,7 +23,8 @@ theorem Linked.setMem (h : Linked s m ws registered ready) (ma : Nat) (next : Me
 
 theorem Linked.preserved (h : Linked s m ws registered ready) (hp : Words.Preserves m s t) :
     Linked t m ws registered ready :=
-  Proofs.preserved h hp
+  ⟨h.size, Words.installed_prefix h.installed hp.funcs, h.direct,
+    fun r => (h.table r).of_preserves hp, h.types⟩
 
 theorem check_call (h : check P ma mi im b ws ready (.call d next)) :
     lookup ws ready (selector im) = some d ∧ d.sig.inputs ≤ (im (.hdr .sp)).toNat ∧
