@@ -4,13 +4,14 @@ public import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Flat
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Data
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Select
 import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Helper
+import Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Scalar
 
 public section
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Proofs
 open Vex AutoVP.PCode
 variable (l : Codec.Layout) (ts ks : List Nat)
 
-private theorem alloc (aluCase : ∀ k, Works l ts ks k → ∀ n, Works l ts ks (.inl (.alu n)::k))
+private theorem alloc
     (k : Code) (ok : valid k) : Works l ts ks k := by
   induction k with
   | nil =>
@@ -44,7 +45,7 @@ private theorem alloc (aluCase : ∀ k, Works l ts ks k → ∀ n, Works l ts ks
       | cbranch pc => exact branchCase l ts ks k ih pc
       | select => exact selectCase l ts ks k ih
       | helper n w => exact helperCase l ts ks k ih n w
-      | alu n => exact aluCase k ih n
+      | alu n => exact aluCase l ts ks k ih n
       | literal w v =>
         intro f t e x vs ht hv
         exact ih _ _ _ _ _ (ht.keep same)
@@ -59,3 +60,11 @@ private theorem alloc (aluCase : ∀ k, Works l ts ks k → ∀ n, Works l ts ks
       | _ =>
         intro f t e x vs ht hv
         simp only [AutoCalls.allocate,run,trap_walk]
+
+theorem backend (b : Calls.Block) (s : Calls.Machine) :
+    AutoCalls.walk l s.expected (AutoCalls.allocate b.raw.types (code b) [] []) ⟨s.guest,s.memory,[]⟩ =
+      run l b.raw.types s.expected (code b) s.guest [] s.memory [] := by
+  exact alloc l b.raw.types s.expected _ (codeValid b) ⟨s.guest,s.memory,[]⟩ [] [] [] []
+    (fun _ => trivial) .nil
+
+end Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Proofs

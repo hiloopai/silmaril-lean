@@ -56,3 +56,63 @@ alone omit the monitor and diagnostic payloads. Reproducing execution
 requires these tables, the stated register and memory profile, and a
 driver for the helper operations. The proof concerns the Lean interpreters.
 It does not validate Ghidra, the wire adapter, machine bytes or SLEIGH.
+
+## Guarantees and replay
+
+[Thms](Thms.lean) gives unconditional step and program equality at the
+same layout, fuel and starting machine. This includes malformed programs,
+the first exact fault, and the complete successful machine including all
+memory bytes, events and the pending stack. Neither interpreter exposes
+partial effects on failure. The proof composes the frontend with a slot
+invariant and AutoVP.PCode.scalar_correct. `normalized_correct` transports
+the independent normalized runner through both translations.
+`same_image` gives execution equality for any two preimages.
+
+[Checks](../../../../../Proofs/Machine/Ghidra/Varint/VexGhidra/AutoCalls/Checks.lean)
+runs the flat interpreter directly and proves a mixed nested execution,
+a helper fault and a collision caused by erasing an ABI hint. The checks
+print axiom dependencies for every public theorem and all three proofs.
+
+With AutoVP present, run
+`lake build +Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks`
+and `lake env leanchecker --fresh Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks`.
+For a standalone build with only the pinned Lean distribution and Python 3,
+run from the repository root. This uses the checkout's AutoVP if present
+and otherwise extracts the pinned public dependency into a temporary tree.
+
+```bash
+set -eu
+export LEAN_PATH=$(mktemp -d)
+d=Silmaril/Machine/Ghidra/Varint/VexGhidra
+p=Silmaril/Proofs/Machine/Ghidra/Varint/VexGhidra
+if [ ! -f "$d/AutoVP/Thms.lean" ]; then
+  rev=fd374e653b38d6582cafe26537fa252d1c4bf9ab
+  git cat-file -e "$rev" 2>/dev/null || git fetch origin "$rev"
+  git archive "$rev" "$d/AutoVP" "$p/AutoVP" | tar -x -C "$LEAN_PATH"
+  cp lean-toolchain "$LEAN_PATH/"
+fi
+python3 - "$p/AutoCalls/Checks.lean" <<'PY'
+import os, re, subprocess, sys
+from pathlib import Path
+
+out = Path(os.environ["LEAN_PATH"])
+built = set()
+
+def build(path):
+    if path in built:
+        return
+    root = Path(".") if path.is_file() else out
+    source = (root / path).read_text()
+    for dep in re.findall(r"^(?:public )?(?:meta )?import (Silmaril\.[\w.]+)", source, re.M):
+        build(Path(dep.replace(".", "/") + ".lean"))
+    obj = out / path.with_suffix(".olean")
+    obj.parent.mkdir(parents=True, exist_ok=True)
+    flags = ["-DautoImplicit=false"] if "AutoCalls" in path.parts else []
+    subprocess.run(["lean", "-DwarningAsError=true", *flags, "-o", obj, path], cwd=root, check=True)
+    built.add(path)
+
+build(Path(sys.argv[1]))
+print(f"Built {len(built)} modules")
+PY
+leanchecker --fresh Silmaril.Proofs.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks
+```

@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Flat
+import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Thms
 public meta import Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Flat
 
 namespace Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks
@@ -71,3 +71,38 @@ private def programFault (bs : List Calls.Block) (n : Nat) (expected : Calls.Err
   (.vex (.typeMismatch 8 64))
 #guard fails (sample (.ccall "amd64g_calculate_condition" 64
   [lit 999, lit 0, lit 0, lit 0, lit 0])) (.vex (.unsupportedCondCode 999))
+
+set_option maxRecDepth 100000
+set_option maxHeartbeats 8000000
+
+private theorem nested : (execute {} (toPCode mixed) 6 init).map observe = .ok result := by
+  rw [execute_correct]
+  cbv
+
+private theorem unknown_fault : step {} (compile (sample unknown)) init =
+    .error (.vex (.unsupportedCCall "not_a_registered_helper" 64 1)) := by
+  rw [step_correct]
+  cbv
+
+private theorem erasure : ∃ a b : Calls.Block, a ≠ b ∧ compile a = compile b := by
+  let a := sample (lit 99)
+  let b := { a with raw := { a.raw with statements := [.abiHint unknown 128 unknown] } }
+  refine ⟨a,b,?_,rfl⟩
+  intro h
+  have := congrArg (fun x : Calls.Block => x.raw.statements.length) h
+  contradiction
+
+#print axioms step_correct
+#print axioms execute_correct
+#print axioms normalized_correct
+#print axioms same_image
+#print axioms forward_append
+#print axioms reverse_append
+#print axioms reverse_correct
+#print axioms decode_toVex
+#print axioms toVex_decode
+#print axioms nested
+#print axioms unknown_fault
+#print axioms erasure
+
+end Silmaril.Machine.Ghidra.Varint.VexGhidra.AutoCalls.Checks
