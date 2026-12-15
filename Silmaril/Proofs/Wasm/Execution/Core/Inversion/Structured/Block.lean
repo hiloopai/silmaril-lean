@@ -91,7 +91,7 @@ theorem if_step :
     exact .ifFalse
   · exact .ifTrue (by assumption)
 
-private theorem if_enter {dest : Config H}
+theorem if_enter {dest : Config H}
     (st : Step P host ⟨s, f, vals (args ++ [.i32 k]) ++ [.plain (.if_ bt yes no)]⟩ dest) :
     dest = ⟨s, f, vals args ++ [.plain (.block bt (if k = 0 then no else yes))]⟩ := by
   obtain ⟨ws, j, heq, rfl⟩ := st.if_vals_inv

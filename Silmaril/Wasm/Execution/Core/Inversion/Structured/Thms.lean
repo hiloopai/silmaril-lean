@@ -5,6 +5,7 @@ public import Silmaril.Wasm.Execution.Core.Inversion.Exits.Thms
 public import Silmaril.Wasm.Abstract.HostCall.Defs
 import Silmaril.Proofs.Wasm.Execution.Core.Inversion.Structured.Block
 import Silmaril.Proofs.Wasm.Execution.Core.Inversion.Structured.Guard
+import Silmaril.Proofs.Wasm.Execution.Core.Inversion.Structured.Sequence
 
 /-! # Inverting finite Core runs through blocks and guards -/
 
@@ -149,5 +150,51 @@ theorem guard_atRest (ht : f.module.blockType? bt = some ([], rs))
     AtRest P host ⟨s, f, expression (cond ++ [.if_ bt yes no])⟩
       (fun d => (∃ r : Result, d.code = r.toAdmin) ∧ Q d) :=
   Proofs.Wasm.Execution.Core.Inversion.Structured.guard_atRest ht guard arms
+
+/-! ## With lower stack values and an arbitrary suffix -/
+
+variable {vs : List Val} {rest : List Admin}
+
+theorem block_seq_stepsN (ht : f.module.blockType? bt = some ([], rs))
+    (spec : AtRest P host ⟨s, f, expression body⟩ (fun d => ∃ ws, d.code = vals ws))
+    (done : ∀ c, ¬ Step P host dest c)
+    (run : StepsN P host N ⟨s, f, vals vs ++ [.plain (.block bt body)] ++ rest⟩ dest) :
+    ∃ (t : Store H) (g : Frame) (ws : List Val) (i j : Nat), i + j < N ∧
+      StepsN P host i ⟨s, f, expression body⟩ ⟨t, g, vals ws⟩ ∧
+      StepsN P host j ⟨t, g, vals vs ++ vals ws ++ rest⟩ dest :=
+  Proofs.Wasm.Execution.Core.Inversion.Structured.block_seq_stepsN ht spec done run
+
+/-- The isolated arm and the continuation together use fewer steps than the whole run. -/
+theorem if_seq_stepsN (ht : f.module.blockType? bt = some ([], rs))
+    (spec : AtRest P host ⟨s, f, expression (if k = 0 then no else yes)⟩
+      (fun d => ∃ ws, d.code = vals ws))
+    (done : ∀ c, ¬ Step P host dest c)
+    (run : StepsN P host N ⟨s, f, vals vs ++ [constI32 k, .plain (.if_ bt yes no)] ++ rest⟩ dest) :
+    ∃ (t : Store H) (g : Frame) (ws : List Val) (i j : Nat), i + j < N ∧
+      StepsN P host i ⟨s, f, expression (if k = 0 then no else yes)⟩ ⟨t, g, vals ws⟩ ∧
+      StepsN P host j ⟨t, g, vals vs ++ vals ws ++ rest⟩ dest :=
+  Proofs.Wasm.Execution.Core.Inversion.Structured.if_seq_stepsN ht spec done run
+
+/-- Reflect an inlined conditional. Only the chosen arm has to satisfy the
+values-only contract. The suffix may trap, throw or branch. -/
+theorem if_seq_inv (ht : f.module.blockType? bt = some ([], rs))
+    (spec : AtRest P host ⟨s, f, expression (if k = 0 then no else yes)⟩
+      (fun d => ∃ ws, d.code = vals ws))
+    (done : ∀ c, ¬ Step P host dest c)
+    (run : Steps P host ⟨s, f, vals vs ++ [constI32 k, .plain (.if_ bt yes no)] ++ rest⟩ dest) :
+    ∃ (t : Store H) (g : Frame) (ws : List Val),
+      Steps P host ⟨s, f, expression (if k = 0 then no else yes)⟩ ⟨t, g, vals ws⟩ ∧
+      Steps P host ⟨t, g, vals vs ++ vals ws ++ rest⟩ dest :=
+  Proofs.Wasm.Execution.Core.Inversion.Structured.if_seq_inv ht spec done run
+
+theorem if_seq_iff (ht : f.module.blockType? bt = some ([], rs))
+    (spec : AtRest P host ⟨s, f, expression (if k = 0 then no else yes)⟩
+      (fun d => ∃ ws, d.code = vals ws))
+    (done : ∀ c, ¬ Step P host dest c) :
+    Steps P host ⟨s, f, vals vs ++ [constI32 k, .plain (.if_ bt yes no)] ++ rest⟩ dest ↔
+      ∃ (t : Store H) (g : Frame) (ws : List Val),
+        Steps P host ⟨s, f, expression (if k = 0 then no else yes)⟩ ⟨t, g, vals ws⟩ ∧
+        Steps P host ⟨t, g, vals vs ++ vals ws ++ rest⟩ dest :=
+  Proofs.Wasm.Execution.Core.Inversion.Structured.if_seq_iff ht spec done
 
 end Silmaril.Wasm.Execution.Core.Inversion.Structured
