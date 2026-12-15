@@ -38,6 +38,15 @@ private def readWord (w : Json) : Except String Words.Descriptor := do
 
 private def bytesJson (bytes : ByteArray) : Json := toJson (bytes.data.map UInt8.toNat)
 
+private def pairs (code : List InstrPair) : Json :=
+  toJson (code.toArray.map fun (op, imm) => (op.toNat, imm.toNat))
+
+private def readResident (r : Json) : Except String Source.Resident := do
+  let code ← r.getObjValAs? (Array (Nat × Nat)) "code"
+  let directory ← r.getObjValAs? Source.Directory "directory"
+  let cells := code.map fun (op, imm) => (BitVec.ofNat 32 op, BitVec.ofNat 32 imm)
+  return ⟨cells.toList, directory⟩
+
 private def provider (bytes : ByteArray) (ws : Words.Table) : Json :=
   let words := ws.map fun w => Json.mkObj [
     ("name", toJson w.name), ("moduleName", toJson w.moduleName),
@@ -64,9 +73,15 @@ private def request (j : Json) : Except String Json := do
   | "compile" =>
     let text ← j.getObjValAs? String "text"
     let p ← (Source.compile words text bounds.code.toNat).mapError reprStr
-    let code := p.code.toArray.map fun (op, imm) => (op.toNat, imm.toNat)
-    return Json.mkObj [("entry", toJson p.entry.toNat), ("code", toJson code),
+    return Json.mkObj [("entry", toJson p.entry.toNat), ("code", pairs p.code),
       ("directory", toJson p.directory)]
+  | "extend" =>
+    let r ← readResident (← j.getObjVal? "base")
+    let text ← j.getObjValAs? String "text"
+    let x ← (r.extend words text bounds.code.toNat).mapError reprStr
+    -- The caller already has the unchanged code prefix.
+    return Json.mkObj [("entry", toJson x.entry.toNat), ("delta", pairs x.delta),
+      ("directory", toJson x.resident.directory)]
   | _ => throw "Unknown request"
 
 public def main : IO Unit := do

@@ -24,6 +24,8 @@ export class Engine {
   #vm;
   #layout;
   #directory = new Map();
+  #resident = null;
+  #pending = null;
   #busy = false;
 
   constructor(build, providers = {}) {
@@ -53,6 +55,12 @@ export class Engine {
   get pc() { return this.#call('pc') >>> 0; }
   get depth() { return this.#call('depth') >>> 0; }
   get dictionary() { return new Map(this.#directory); }
+  get resident() { return this.#resident; }
+  get pending() {
+    if (!this.#pending) return null;
+    const { batch, installed } = this.#pending;
+    return { installed, total: batch.delta.length };
+  }
 
   /** Registered instances start with empty slots. Loading code never initializes them. */
   initialize() {
@@ -62,11 +70,19 @@ export class Engine {
 
   reset() {
     const status = this.#call('reset');
-    if (status === Status.ok) this.#directory.clear();
+    if (status === Status.ok) {
+      this.#directory.clear();
+      this.#resident = this.#pending = null;
+    }
     return status;
   }
 
-  append(op, immediate = 0) { return this.#call('append', cell(op), cell(immediate)); }
+  append(op, immediate = 0) {
+    if (this.#pending) throw new Error('Incomplete extension');
+    const status = this.#call('append', cell(op), cell(immediate));
+    if (status === Status.ok) this.#resident = null;
+    return status;
+  }
   push(value) { return this.#call('push', cell(value)); }
   step() { return this.#call('step'); }
   run(fuel) { return this.#call('run', cell(fuel, 0)); }
@@ -91,7 +107,9 @@ export class Engine {
       if (pc === undefined) throw new Error(`Unknown resident word ${JSON.stringify(target)}`);
       target = pc;
     }
-    return this.#call('enter', cell(target, 0));
+    cell(target, 0);
+    if (this.#pending && target >= this.#pending.batch.entry) throw new Error('Incomplete extension');
+    return this.#call('enter', target);
   }
 
   /** Install compiler output. A failed append leaves exactly the installed prefix. */
@@ -104,7 +122,31 @@ export class Engine {
       status = this.append(op, immediate);
       if (status !== Status.ok) return status;
     }
-    this.#directory = directory;
-    return this.enter(program.entry);
+    status = this.enter(program.entry);
+    if (status === Status.ok) {
+      this.#resident = program;
+      this.#directory = directory;
+    }
+    return status;
+  }
+
+  /** Append without entering. Retry a refused append by calling extend() again. */
+  extend(batch = this.#pending?.batch) {
+    if (this.#busy) throw new Error('Cannot reenter an active engine');
+    if (!batch || !this.#resident || batch.base !== this.#resident) {
+      throw new Error('Extension requires the current resident');
+    }
+    if (this.#pending && this.#pending.batch !== batch) throw new Error('Incomplete extension');
+    const progress = this.#pending ??= { batch, installed: 0 };
+    while (progress.installed < batch.delta.length) {
+      const [op, imm] = batch.delta[progress.installed];
+      const status = this.#call('append', cell(op), cell(imm));
+      if (status !== Status.ok) return status;
+      progress.installed++;
+    }
+    this.#directory = new Map(batch.resident.directory);
+    this.#resident = batch.resident;
+    this.#pending = null;
+    return Status.ok;
   }
 }
