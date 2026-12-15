@@ -93,4 +93,36 @@ def compile (ws : Words.Table) (text : String) (limit : Nat := maxSlots.toNat) :
     Except Error Resident := do
   assemble (← parse ws text) limit
 
+/-- Old ordinals are unchanged. The new top level has ordinal `p.blocks.length`. -/
+def Program.join (p q : Program) : Program :=
+  ⟨p.main, p.defs ++ q.blocks⟩
+
+structure Extension where
+  /-- The complete program after successful append. -/
+  resident : Resident
+  /-- Append just these pairs, in order, without resetting the engine. -/
+  delta : List InstrPair
+  /-- Enter this PC to execute the new top level with the current data stack. -/
+  entry : Cell
+  deriving Repr, DecidableEq
+
+/-- New calls are numbered relative to the combined dictionary. Only the
+new bodies are checked and emitted. The limit applies to the whole program. -/
+def Resident.assembleMore (r : Resident) (q : Program) (limit : Nat := maxSlots.toNat) :
+    Except Error Extension := do
+  let size := r.code.length + q.size
+  let cap := min limit maxSlots.toNat
+  if size > cap then throw (.codeSize size cap)
+  let d := r.directory ++ (offsets r.code.length q.blocks).toArray
+  checkAll d.size q.blocks
+  let delta := emitAll d r.code.length q.blocks
+  return ⟨⟨r.code ++ delta, d⟩, delta, addr r.code.length⟩
+
+/-- Supply the original ordered import table. Earlier definitions are
+available immediately and new definitions can shadow them. -/
+def Resident.extend (r : Resident) (ws : Words.Table) (text : String)
+    (limit : Nat := maxSlots.toNat) : Except Error Extension := do
+  let q ← readAfter (r.directory.toList.map Prod.fst) ws text
+  r.assembleMore q limit
+
 end Silmaril.Wasm.Execution.ForthEngine.Source

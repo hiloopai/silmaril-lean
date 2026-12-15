@@ -127,6 +127,7 @@ def Frame.closer : Frame → String
   | .while_ .. => "repeat"
 
 structure State where
+  base : Nat := 0
   names : Std.HashMap String Block := {}
   defs : Array (String × Block) := #[]
   current : Option (String × Parts) := none
@@ -149,11 +150,11 @@ def State.token (s : State) (t : String) : Except Concrete.ParseError State := d
     let some (name, saved) := s.current | throw (.unexpected t)
     if let f :: _ := s.frames then throw (.missingEnd f.closer)
     return { s with current := none, parts := saved,
-                    names := s.names.insert name (.call (s.defs.size + 1)),
+                    names := s.names.insert name (.call (s.base + s.defs.size + 1)),
                     defs := s.defs.push (name, finish s.parts) }
   | "recurse" | "exit" =>
     unless s.current.isSome do throw (.unexpected t)
-    return s.emit (if t == "exit" then .exit else .call (s.defs.size + 1))
+    return s.emit (if t == "exit" then .exit else .call (s.base + s.defs.size + 1))
   | "if" => return { s with frames := .if_ s.parts none :: s.frames, parts := [] }
   | "else" =>
     let .if_ saved none :: fs := s.frames | throw (.unexpected t)
@@ -195,13 +196,18 @@ end Reader
 
 /-- User definitions shadow imported words, which shadow core primitives.
 Syntax and integer tokens cannot be rebound. Word slots follow import order. -/
-def parse (ws : Words.Table) (text : String) : Except Error Program := do
+def readAfter (previous : List String) (ws : Words.Table) (text : String) : Except Error Program := do
   (Words.check ws reserved).mapError Error.words
   let mut names : Std.HashMap String Block := {}
   for (d, i) in ws.zipIdx do
     if d.key.toInt?.isSome then throw (.words .invalidName)
     names := names.insert d.key (.act { op := .builtin, imm := BitVec.ofNat 32 i })
+  for (key, i) in previous.zipIdx do
+    unless key.isEmpty do names := names.insert key (.call i)
   let tokens ← (tokenize text).mapError Error.syntax
-  (Reader.read { names } tokens).mapError Error.syntax
+  (Reader.read { base := previous.length, names } tokens).mapError Error.syntax
+
+def parse (ws : Words.Table) (text : String) : Except Error Program :=
+  readAfter [] ws text
 
 end Silmaril.Wasm.Execution.ForthEngine.Source

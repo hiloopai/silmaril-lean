@@ -130,4 +130,21 @@ def OpenAgree (r : Resident) (s : State) (t : Machine.State) : Signal → Machin
     req = req' ∧ ∀ out, Related r (s.commit req k out) (Machine.commit t req' out)
   | _, _ => False
 
+/-- Append until the first refusal, with a fresh allocation observation
+before each attempt. This works on initial programs as well as suffixes. -/
+def load (b : Bounds) (env : Machine.State → Machine.Env) (t : Machine.State) :
+    List InstrPair → Machine.State × Status
+  | [] => (t, .ok)
+  | w :: ws =>
+    let (u, status) := Machine.append b (env t) t w
+    if status = .ok then load b env u ws else (u, status)
+
+/-- A failed batch is not atomic. Only its accepted prefix was added.
+All other logical state, including suspended returns, survives either way. -/
+def LoadResult (t : Machine.State) (ws : List InstrPair) (res : Machine.State × Status) : Prop :=
+  res = ({ t with code := t.code ++ ws }, .ok) ∨
+  ∃ done w rest, ws = done ++ w :: rest ∧
+    res.1 = { t with code := t.code ++ done } ∧
+    (res.2 = .codeLimit ∨ res.2 = .allocation)
+
 end Silmaril.Wasm.Execution.ForthEngine.Source

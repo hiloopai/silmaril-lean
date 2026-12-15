@@ -92,4 +92,19 @@ structure Layout (p : Program) (r : Resident) : Prop where
   main : Located r (p.main.start .ret) 0
   definitions : Installed r p.blocks r.directory.toList
 
+/-- Both the original instructions and the ordered directory survive. -/
+structure Extends (old new : Resident) : Prop where
+  code : old.code <+: new.code
+  directory : old.directory.toList <+: new.directory.toList
+
+/-- Evidence from incremental assembly. The new top level can run on
+the combined dictionary, and all previous continuations remain valid. -/
+structure Appended (p q : Program) (old : Resident) (x : Extension) (limit : Nat) : Prop where
+  layout : Layout (p.join q) x.resident
+  extends_ : Extends old x.resident
+  delta : x.resident.code = old.code ++ x.delta
+  length : x.resident.code.length ≤ limit
+  address : x.entry.toNat = old.code.length
+  entry : Located x.resident (q.main.start .ret) x.entry.toNat
+
 end Silmaril.Wasm.Execution.ForthEngine.Source

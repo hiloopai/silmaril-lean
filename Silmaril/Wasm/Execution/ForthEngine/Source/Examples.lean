@@ -101,4 +101,39 @@ private meta def reuse : Bool := Id.run do
 
 #guard reuse
 
+/-- Extend while an old call is suspended. Resume that call, run the new
+top level and then add a recursive word in a third batch. -/
+private meta def incremental : Bool := Id.run do
+  let .ok r := compile [] ": inc 1 + ; : twice inc inc ; 3 twice" | return false
+  let (paused, .ok) := Machine.run .growing {} 3 { code := r.code } | return false
+  unless paused.ret.length == 2 do return false
+  let .ok x := r.extend [] ": inc inc 10 + ; twice inc" | return false
+  unless x.entry.toNat == r.code.length && x.resident.entry? "twice" == r.entry? "twice" do
+    return false
+  let (loaded, .ok) := load .growing (fun _ => {}) paused x.delta | return false
+  unless loaded.code == x.resident.code do return false
+  let (s, .halt) := Machine.run .growing {} 100 loaded | return false
+  unless s.data == [5] do return false
+  let (s, .ok) := Machine.enter s x.entry | return false
+  let (s, .halt) := Machine.run .growing {} 100 s | return false
+  unless s.data == [18] do return false
+  let .ok y := x.resident.extend [] ": count dup if 1 - recurse else inc then ; count" | return false
+  let (s, .ok) := load .growing (fun _ => {}) s y.delta | return false
+  let (s, .ok) := Machine.enter s y.entry | return false
+  let (s, .halt) := Machine.run .growing {} 1000 s | return false
+  return s.data == [11] && y.resident.entry? "" == some y.entry
+
+#guard incremental
+
+-- Capacity counts both the old and new code. Ordinal zero is still the
+-- original top level and each batch needs its own terminating return.
+#guard (compile [] "1" >>= fun r => r.extend [] "2" 3) = .error (.codeSize 4 3)
+#guard (compile [] ": x 1 ;" >>= fun r => r.extend [] "y") = .error (.syntax (.unknown "y"))
+
+-- A refused batch installs only its successful prefix.
+#guard load ⟨1, 1, 1⟩ (fun _ => {}) {} [returnOp, returnOp] =
+  ({code := [returnOp]}, .codeLimit)
+#guard load .growing (fun _ => {need := (· ≤ 1)}) {} [returnOp, returnOp] =
+  ({code := [returnOp]}, .allocation)
+
 end Silmaril.Wasm.Execution.ForthEngine.Source.Examples
