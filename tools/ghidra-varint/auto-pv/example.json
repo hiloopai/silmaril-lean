@@ -1,0 +1,131 @@
+{
+  "program": [
+    {
+      "pc": 0,
+      "size": 1,
+      "ops": [
+        {
+          "binary": {
+            "op": "INT_SUB",
+            "dst": "EAX",
+            "a": "EAX",
+            "b": {
+              "k": {
+                "bytes": 4,
+                "value": 1
+              }
+            }
+          }
+        },
+        {
+          "STORE_RAM": {
+            "addr": "RDI",
+            "value": "AL"
+          }
+        },
+        {
+          "LOAD_RAM": {
+            "dst": {
+              "u": {
+                "offset": 24,
+                "bytes": 1
+              }
+            },
+            "addr": "RDI"
+          }
+        },
+        {
+          "binary": {
+            "op": "INT_NOTEQUAL",
+            "dst": "ZF",
+            "a": {
+              "u": {
+                "offset": 24,
+                "bytes": 1
+              }
+            },
+            "b": {
+              "k": {
+                "bytes": 1,
+                "value": 0
+              }
+            }
+          }
+        },
+        {
+          "CBRANCH": {
+            "target": 0,
+            "cond": "ZF"
+          }
+        }
+      ]
+    },
+    {
+      "pc": 1,
+      "size": 1,
+      "ops": [
+        {
+          "LOAD_RAM": {
+            "dst": "RIP",
+            "addr": "RSP"
+          }
+        },
+        {
+          "binary": {
+            "op": "INT_ADD",
+            "dst": "RSP",
+            "a": "RSP",
+            "b": {
+              "k": {
+                "bytes": 8,
+                "value": 8
+              }
+            }
+          }
+        },
+        {
+          "RETURN": {
+            "target": "RIP"
+          }
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "buffer": 16,
+    "result": 32,
+    "rsp": 64
+  },
+  "regs": {
+    "rax": 4294967299,
+    "rcx": 0,
+    "rdx": 0,
+    "rdi": 16,
+    "rsi": 0,
+    "rsp": 0,
+    "r8": 0,
+    "r9": 0,
+    "cf": 0,
+    "of_": 0,
+    "sf": 0,
+    "zf": 0,
+    "pf": 0
+  },
+  "memory": {
+    "base": 16,
+    "bytes": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "events": []
+  },
+  "pc": 0,
+  "fuel": 4
+}
