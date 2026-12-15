@@ -3,6 +3,7 @@ module
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Commit.Thms
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Dispatch.Reflection.Tests
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Invoke.Tests
+import Silmaril.Wasm.Execution.ForthEngine.Builtin.Source.Allocation
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Source.Tests
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Dispatch.Tests
 import Silmaril.Wasm.Execution.ForthEngine.Builtin.Read.Tests
