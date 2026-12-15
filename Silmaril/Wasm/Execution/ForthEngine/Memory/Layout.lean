@@ -21,4 +21,13 @@ theorem slot_shift {i : Cell} (l : Lane) (h : i < maxSlots) :
   simp only [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Loc.address]
   omega
 
+/-- The unsigned value of the emitted i32 multiply and add, including
+the header and lane offset. This covers the last addressable slot. -/
+theorem slot_mul_add {i : Cell} (l : Lane) (h : i < maxSlots) :
+    (i * 16 + BitVec.ofNat 32 (16 + l.offset)).toNat = (Loc.slot l i).address := by
+  have := last_byte_lt ((Loc.slot_fits_max_iff l i).mpr h) (Nat.le_refl _)
+  simp only [Loc.address, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat,
+    show (16 : Cell).toNat = 16 from rfl] at *
+  omega
+
 end Silmaril.Wasm.Execution.ForthEngine.Memory
