@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Wasm.Execution.ForthEngine.Source.Semantics
-import Silmaril.Wasm.Execution.ForthEngine.Thms
+import Silmaril.Wasm.Execution.ForthEngine.Machine.Thms
 import all Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Actions
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Layout
 
@@ -20,7 +20,7 @@ private theorem successor (l : Layout p r) {k : Cont} {pc : Cell}
 private theorem fetched (h : Related r s t) {op : Op} {imm : Cell}
     (hf : r.code[t.pc.toNat]? = some (op.tag, imm)) (b : Bounds) (env : Machine.Env) :
     Machine.openStep b env t = Machine.dispatch b env t op imm := by
-  simp only [Machine.openStep, Machine.State.fetch, h.code, hf, Op.decode_tag]
+  exact Machine.openStep_fetch (by simpa only [Machine.State.fetch, h.code] using hf)
 
 private theorem action (l : Layout p r) (h : Related r s t) (b : Bounds) (env : Machine.Env)
     {a : Action} {k : Cont} (hv : s.current.view = .act a k)

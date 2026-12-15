@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Wasm.Execution.ForthEngine.Source.Semantics
+public import Silmaril.Wasm.Execution.ForthEngine.Source.Providers
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Providers
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Control
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Layout
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Execution
 
@@ -31,6 +33,13 @@ theorem Located.lt_length (h : Located r k i) : i < r.code.length := Proofs.loca
 /-- No live or saved instruction index is truncated by i32 encoding. -/
 theorem Located.addr_toNat (h : Located r k i) (l : Layout p r) : (addr i).toNat = i :=
   Proofs.addr_nat l h
+
+/-- With valid ordinals the only assembly limit is the number of emitted
+instructions. Recursion and possible stack faults do not affect acceptance. -/
+theorem assemble_success_iff (p : Program) (limit : Nat) :
+    (∃ r, assemble p limit = .ok r) ↔
+      p.size ≤ min limit maxSlots.toNat ∧ checkAll p.blocks.length p.blocks = .ok () :=
+  Proofs.assemble_success_iff p limit
 
 theorem assemble_layout (ok : assemble p limit = .ok r) :
     Layout p r ∧ r.code.length ≤ limit :=
@@ -80,6 +89,13 @@ theorem Layout.run_agrees (l : Layout p r) (h : Related r s t) (b : Bounds) (env
     (fuel : Nat) : Agree r (run p b env fuel s) (Machine.run b env fuel t) :=
   Proofs.run_agrees l h b env fuel
 
+/-- Assembly excludes malformed instruction fetches, targets and returns.
+The guarantee also holds for states reached after earlier suspensions. -/
+theorem Layout.run_control (l : Layout p r) (h : Related r s t) (b : Bounds)
+    (env : Machine.Env) (fuel : Nat) :
+    (Machine.run b env fuel t).2 ≠ .badPC ∧ (Machine.run b env fuel t).2 ≠ .badOp :=
+  Proofs.run_control l h fuel
+
 /-- Compilation is independent of the input, return and data capacities,
 allocation decisions, provider interpretation and execution budget. -/
 theorem compile_correct (ok : compile ws text limit = .ok r) :
@@ -97,5 +113,18 @@ theorem Layout.result_iff (l : Layout p r) (h : Related r s t) (b : Bounds) (env
     (∃ n, (Machine.run b env n t).2 = status ∧ (Machine.run b env n t).1.data = xs) := by
   have h' := l.run_agrees h b env
   simp only [fun n => (h' n).1, fun n => (h' n).2.data]
+
+/-- Strong bisimulation for varying allocation decisions, registration and
+provider state. Both directions preserve the signal (including thrown payloads),
+actual page count, provider world and related logical states. -/
+theorem Layout.bisimulation {W E : Type} {c : Config W} {d : Machine.Config W}
+    (l : Layout p r) (h : ConfigRel r c d)
+    (b : Bounds) (arity : W → Cell → Option (Nat × Nat)) (provider : Machine.Provider W E)
+    (permit : Nat → Bool) (sig : Machine.Signal E) :
+    (∀ c', Transition p b arity provider permit c c' sig →
+      ∃ d', Machine.Transition b arity provider permit d d' sig ∧ ConfigRel r c' d') ∧
+    (∀ d', Machine.Transition b arity provider permit d d' sig →
+      ∃ c', Transition p b arity provider permit c c' sig ∧ ConfigRel r c' d') :=
+  Proofs.bisimulation l h b arity provider permit sig
 
 end Silmaril.Wasm.Execution.ForthEngine.Source

@@ -102,6 +102,23 @@ private theorem installed_start (bs : List (String × Block))
     obtain ⟨ret, rest⟩ := consSpan hs
     exact .cons (located_start b sb h (.ret ret)) (ih rest hc)
 
+private theorem length_offsets (bs : List (String × Block)) (i : Nat) :
+    (offsets i bs).length = bs.length := by
+  induction bs generalizing i with
+  | nil => rfl
+  | cons x bs ih => cases x; simp [offsets, ih]
+
+public theorem assemble_success_iff (p : Program) (limit : Nat) :
+    (∃ r, assemble p limit = .ok r) ↔
+      p.size ≤ min limit maxSlots.toNat ∧ checkAll p.blocks.length p.blocks = .ok () := by
+  simp only [assemble, List.size_toArray, length_offsets]
+  by_cases h : p.size > min limit maxSlots.toNat
+  · simp only [h, ↓reduceIte, Nat.not_le.mpr h, false_and, iff_false]
+    rintro ⟨x, hx⟩; cases hx
+  · simp only [h, ↓reduceIte, Nat.le_of_not_gt h, true_and]
+    cases checkAll p.blocks.length p.blocks <;> simp [bind, Except.bind]
+    exact ⟨_, rfl⟩
+
 public theorem assemble_layout {p : Program} {limit : Nat} (ok : assemble p limit = .ok r) :
     Layout p r ∧ r.code.length ≤ limit := by
   simp only [assemble] at ok
