@@ -12,6 +12,14 @@ namespace Silmaril.Wasm.Execution.ForthEngine.Module
 variable {b : Bounds} {ws : Words.Table} {reg : Bool} {pages : Option Nat}
   {m : Wasm.Module} {bs : ByteArray}
 
+/-- Neither the linear memory nor the registration table crosses the module interface. -/
+theorem engine_interface (b : Bounds) (ws : Words.Table) (reg : Bool) (pages : Option Nat) :
+    (engine b ws reg pages).start = none ∧
+    (engine b ws reg pages).memories = [memory pages] ∧
+    (∀ im ∈ (engine b ws reg pages).imports, ∃ ty, im.type = .func ty) ∧
+    (∀ e ∈ (engine b ws reg pages).exports, ∃ i, e.index = .func i) :=
+  Proofs.engine_interface b ws reg pages
+
 theorem checkConfig_iff :
     checkConfig b ws reg pages = .ok () ↔ b.valid ∧
       (1 ≤ pages.getD 65536 ∧ pages.getD 65536 ≤ 65536) ∧

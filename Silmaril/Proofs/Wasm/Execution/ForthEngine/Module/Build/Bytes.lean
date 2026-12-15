@@ -11,6 +11,25 @@ namespace Silmaril.Wasm.Execution.ForthEngine.Module.Proofs
 variable {b : Bounds} {ws : Words.Table} {reg : Bool} {pages : Option Nat}
   {m : Wasm.Module} {bs : ByteArray}
 
+theorem engine_interface (b : Bounds) (ws : Words.Table) (reg : Bool) (pages : Option Nat) :
+    (engine b ws reg pages).start = none ∧
+    (engine b ws reg pages).memories = [memory pages] ∧
+    (∀ im ∈ (engine b ws reg pages).imports, ∃ ty, im.type = .func ty) ∧
+    (∀ e ∈ (engine b ws reg pages).exports, ∃ i, e.index = .func i) := by
+  refine ⟨rfl, by cases reg <;> rfl, ?_, ?_⟩
+  · intro im h
+    obtain ⟨⟨d, i⟩, _, rfl⟩ := List.mem_map.mp h
+    exact ⟨_, rfl⟩
+  · intro e h
+    rcases List.mem_append.mp h with h | h
+    · obtain ⟨a, _, rfl⟩ := List.mem_map.mp h
+      exact ⟨_, rfl⟩
+    · cases reg
+      · cases h
+      · simp only [extra, ↓reduceIte, List.mem_singleton] at h
+        subst e
+        exact ⟨_, rfl⟩
+
 theorem checkConfig_iff :
     checkConfig b ws reg pages = .ok () ↔ b.valid ∧
       (1 ≤ pages.getD 65536 ∧ pages.getD 65536 ≤ 65536) ∧
