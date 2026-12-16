@@ -1,0 +1,172 @@
+# S7 · One-sided typing in the base calculus
+
+**Neel Krishnaswami**, *ssa-v2*, [notice][notice], revision
+`80df7eaef18731316a51ccf036a32b6eb662b033`. Compare
+`notes/lab-assertions.md` §§4, 6.1 (S7), `notes/lab-assertions-theory.md`
+§§1.8, 8.3, `notes/lab-assertions-proof.md` §1.8 and `lean/SSA/Ref/Sound.lean`.
+The theory argues for restricted forward β, including partial unfolding.
+The note proposes further eliminations of typing premises. The proofs and
+corrections below are Silmaril extensions. Neither the pinned rules nor the
+[threaded index](rules.md#typing-preservation) change.
+
+**Decision.** With the standard effects and no read-only invariance, the
+proposed root contractions work in partial mode. Fix naturality works both
+ways even in total mode. Diagonal here yields partial mode in both
+directions. Of the four heap representations, total exhale-to-free requires
+care. A fused refill can be total when its inhale alone is impossible to
+type totally. Exact grade transfer cannot create the missing total typing.
+
+## Reading the index
+
+* **D** names constructors of [`SSA.Ref.Der`][der]. **H** names
+  [`SSA.RuleCorrespondence.HeapRule`][heap]. Arrows follow the printed
+  equality, including for η. All names in the last column without a
+  qualifier refer to [`SSA.BaseS7`][api] unless identified as constructors.
+* **Both** preserves the input mode (partial or total), stoup, precondition
+  and *identical* region grade or all label entries. **Partial** keeps those
+  refinements and grades, returning partial even from total. **Fails** means
+  the indicated counterexample excludes every grade in the indicated modes.
+  **Open** means no one-sided decision here in either mode, at any specified
+  grade. It does not assert independence. **Premise** means the rule uses
+  explicit evidence. **—** means no such rewrite test.
+* Default input is `BaseStructure.On T (HeapTypicality.effects N) Standard.NoInv`
+  on `Std.model N` with decidable equality and infinitely many names. This
+  excludes `roInv` throughout. `Regular` also excludes both `eqEffect` rules.
+  Outputs are unrestricted `Der` unless stated. D uses arbitrary contracts
+  T where supported by the cited lemma. H fixes T to `baseSpecs N`.
+  “All” permits every input rule. Conditions on a row apply in addition
+  to the indicated typing. Equation conclusions have no totality or grade.
+
+## Control and ghosts
+
+Here **B** abbreviates [`SSA.BaseStructure.Standard`][standard],
+**X** [`SSA.BasePreservation.Expansion`][expand]. For generic effects,
+[BaseStructure][struct] gives `reg_beta` and `lab_beta` under `Structural`
+and regular input. `arr_beta` also needs `ArrowBounds` and gives an effect
+whose meaning is bounded. `arr_beta_exact` needs order reflection.
+`fix_beta_total` closes the variant existentially without transitivity.
+
+| Index | Constructors | Left → right | Right → left | API and conditions |
+|---|---|---|---|---|
+| D | `letBeta` | Both | Fails both | `B.reg_beta` with `RegBeta.let_`, `let_reverse` with `Std.specs` and regular total reduct at `Fx.one`. The variable makes the probe globally nonfunctional. |
+| D | `prodBeta` `sumBetaL` `sumBetaR` | Both | Open | `B.reg_beta` with `RegBeta.prod/inl/inr`. |
+| D | `arrBeta` | Both | Open | `B.arr_beta`. |
+| D | `andBeta1` `andBeta2` | Both | Both, all | `B.lab_beta` with `LabBeta.fst/snd`. Reverse by `unused`, `Der.pair` and projection. |
+| D | `stoupBetaReg` `stoupBetaLab` | Both | Both | `B.reg_beta`, `B.lab_beta` with `.slet`, `X.expand_reg/expand_lab`. See boundaries below. |
+| D | `fixBeta` | Both | Open | `B.lab_beta` with `LabBeta.fix`. |
+| D | `fixNat` | Both | Both | `naturality`, `expand_naturality`. |
+| D | `fixDiag` | Partial | Partial | `diagonal`, `expand_diagonal`. Total-to-total open both ways. |
+| D | `fixUnique` | Premise | Premise | Lowered body, well-founded equivariant order, partial loop and competitor's unfolding equation. |
+| D | `fixSim` | Premise | Premise | Two round typings, total mediator, round equation, determinism/nonblocking test and both partial endpoints. |
+| D | `andEta` | Open | Both, all | `Der.pair` applied to `Der.fst` and `Der.snd`. |
+| D | `topEta` | Both, all | Both, all | `Der.top`, `unused` and uniqueness of the top entry constructor. |
+| D | `arrEta` | Open | Both, regular | `arrow_expand` returns a regular typing. |
+| D | `zeroEta` | Both | Both | `zero` uses the zero-typed value alone, with any mode and grade. |
+| D | `prodEta` `sumEta` `rewrite` | Open | Open | Substituted bodies. Rewrite assumes value equality on inhabited inputs. |
+| D | `observeLaw` | Both | Open | `observe` uses global functionality and the specified witness on a subheap. |
+| D | `inhaleExhale` | Both | Both | `cancel`, `insert` require availability and unit-family determinacy. |
+| D | `exhaleInhale` | Both | Both, all | `havoc`, `insert_havoc` require pointwise subsingleton contents and a separated frame. |
+| D | `havocIdem` `havocAbsorb` | Both | Open | `absorb` uses entailment (reflexive for idempotence) and determinacy of the inner assertion. See also [havoc typing][havoc]. |
+| D | `newInhale` | Fails both | Both, all | [#12660](base-inhale-new.md), `SSA.BasePreservation.Generation.Test.reverse` and `Generation.head` for `Std.specs`, location and empty heap. |
+| D | `ghostAssnInhale` `ghostAssnExhale` `ghostAssnObserve` | Both, all | Both, all | `Ref.Assn.ext` identifies assertions with identical meanings. |
+| D | `newDiscard` `newInhaleExhale` | Open | Open | Unused fresh binder, or fresh availability and determinate removal. Ordinary cancellation assumes availability everywhere. |
+| D | `exhaleWeaken` `inhaleInhale` `exhaleExhale` | Open | Open | Entailment and determinacy for weakening, independent families for exchange, both determinate for removal. |
+| D | `newCommOp` `newCommInhale` `newCommExhale` `newCommObserve` `newCommNew` | Open | Open | Reordering binders with the specified renaming. |
+| D | `discard` `duplicate` `commuteRo` | Open | Open | Separate read-only producer typings, total for discard. |
+| D | `det` | Premise | Premise | Partial nonblocking and deterministic bounds plus choice equation. |
+| D | `replace` | Open | Open | The note asserts independence. Exact input, total nonblocking producer with fresh exit, no choice, surjectivity and frame. [Last-rule criteria](base-inhale-new.md) use additional caller evidence. |
+
+[Unrestricted stoup contraction](../../ssa-base-structure.md) fails by
+`SSA.BaseStructure.Read.region_failure/label_failure`.
+[Expansion](base-invariant.md) fails by
+`SSA.BasePreservation.Invariant.no_region/no_label`. For embedded programs
+use [Tightening](base-total-exits.md) and its `contract_reg/contract_lab`
+and `expand_reg/expand_lab`. For nested rewrites consult
+[Contract](base-contextual-beta.md), [Extract](base-stoup-expansion.md)
+and the [parallel-head test](base-par-beta.md). The new results are at the
+root. None authorizes replacing an arbitrary subterm in a total proof.
+
+## Standard heap
+
+`Std.specs.ax` is empty. The public extension `baseSpecs` uses the
+same instructions and adds schemas guarded by **both semantic partial
+typings**. [`RuleCorrespondence.derive`][derive] applies a schema *after*
+constructing the missing syntactic typing. `Der.eqEffectReg` then restores
+the requested grade. Its first premise already has the requested mode.
+
+| Index | Constructors | Left → right | Right → left | API and conditions |
+|---|---|---|---|---|
+| D | `ax` | — | — | Arbitrary specification equation under substitution and frame. No generic syntactic typing conclusion. |
+| H | `read` | Both | Open | `read`, known cell in a subheap. The value witness agrees by `Std.ptValF_functional` (E5). |
+| H | `writeSame` | Both | Both, all | `write_same`, `insert_write`, same cell condition. |
+| H | `readObserve` | Both | Both | `move` with `Move.readObserve/observeRead`. `read_observe` also gives a regular iff. |
+| H | `freeExhale` | Both | Partial, guarded total | `move` with `Move.freeExhale/exhaleFree`. In total mode require the tail does not start with inhale. Unguarded total fails. |
+| H | `writeRefill` | Both | Both | `move` with `Move.writeRefill/refillWrite`, unused unit results. [Room and total refill][room]. |
+| H | `allocNew` | Both | Both | `move` with `Move.allocNew/newAlloc`. Fresh allocation and [fresh room][room]. |
+| H | `havocFree` `havocWrite` | Both | Open | `strip_cell` with the indicated schema. `strip_havoc` alone yields `Fx.none` without an equation. |
+| H | `writeWrite` `allocWrite` `allocFree` `writeFree` `writeHavoc` | Open | Open | [Two-typing validity][valid]. No additional redundancy assertion in S7. |
+| H | `commute` | Open | Open | Two instruction preconditions on separated subheaps. The note asserts independence in general. This index does not establish it for the standard instance. |
+
+## Rules without an independent root rewrite
+
+Here the direction columns distinguish structural evidence from
+elimination of a typing premise. An equality premise alone gives no
+syntactic total typing or grade. The base `par` constructor is included
+even though there is no base fork, join or parallel congruence constructor.
+
+| Index | Constructors | Left → right | Right → left | Role in D |
+|---|---|---|---|---|
+| D | `stoup` `fst` `snd` `pair` `top` `lam` `sletLab` `subLab` `narrowLab` `meet` `exLab` `frameLab` `thenLab` | — | — | Label typing, both modes, grades on entries. |
+| D | `fix` `fixTotal` `forgetLab` | — | — | Partial loop, total variant, total-to-partial. |
+| D | `app` `let_` `letpair` `op` `opFresh` `case` `abort` `sletReg` `conseq` `narrowReg` `or` `exReg` `bot` `frameReg` `subEffectReg` `thenReg` `roInv` | — | — | Region typing, both modes. The grade belongs to the judgment. |
+| D | `inhale` `par` `exhale` `observe` `new` `forgetReg` `inhaleTotal` `refillTotal` `newInhaleTotal` | — | — | First two partial, next three either, forget totality, last three total. |
+| D | `eqEffectReg` `eqEffectLab` | Premise | Premise | Transfer a partial bound to an already typed term of either mode. |
+| D | `reflReg` `reflLab` `botEq` | Both | Both | Identity or impossible precondition (`Der.bot` and `Fx.one_le`). |
+| D | `symmReg` `transReg` `conseqEq` `narrowEq` `orEq` `exEq` `frameEq` `effEq` `symmLab` `transLab` `subEq` `narrowEqLab` `frameEqLab` `effEqLab` | — | — | Structural closure of equations. |
+| D | `congFst` `congSnd` `congPair` `congLam` `congFix` `congSletLab` `congApp` `congLet` `congLetpair` `congOp` `congCase` `congSletReg` `congInhale` `congExhale` `congObserve` `congNew` | — | — | Congruence from subequations under the written value, contract and family premises. |
+
+## Proofs and reproduction
+
+[Loop factorization][loop] separates the parameter from the recursive
+argument. [Diagonal][diag] combines invariants by meet and existential
+closure after erasing grades, then recovers the entry effects from the
+equation. [Cancellation][cancel] can vary the unused inhaled witness
+without changing the tail's family. This recovers standalone availability
+even when the tail used the canceled exhale's room.
+
+In contrast, [`adjacent_refill` and `no_free_refill`][obstruction] fix
+the address. The first gives a regular total derivation with inhabited
+input. The second rules out every total derivation after replacing exhale
+by free, for any effect algebra, exit, tail and inhabited precondition.
+A heap already containing the key contradicts standalone availability.
+The [public client][client] also proves partial typing for that same program.
+
+```sh
+root=Silmaril.SSA.BaseS7.Thms
+lake build --wfail +$root
+lake env lean -DwarningAsError=true tests/ssa/base-s7/Client.lean
+lake env lean -DwarningAsError=true tests/ssa/base-s7/Audit.lean
+lake env leanchecker --fresh $root
+make check CHECK_TARGETS=+$root
+```
+
+The audit compares the tables with the imported inductive constructors
+and checks the transitive axioms of imported SSA declarations. Inventory
+coverage does not settle rows marked open.
+
+[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../../Silmaril/SSA/BaseS7/Thms.lean
+[der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[heap]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
+[valid]: ../../../../../Silmaril/SSA/RuleCorrespondence/Heap.lean
+[derive]: ../../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean
+[standard]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
+[struct]: ../../../../../Silmaril/SSA/BaseStructure/Thms.lean
+[expand]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Thms.lean
+[havoc]: ../../../../../Silmaril/SSA/ResourceLaws/Derivation/Thms.lean
+[room]: ../../../../../Silmaril/SSA/ResourceLaws/Write/Thms.lean
+[loop]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Loop.lean
+[diag]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Diagonal.lean
+[cancel]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Cancel.lean
+[obstruction]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Obstruction.lean
+[client]: ../../../../../tests/ssa/base-s7/Client.lean
