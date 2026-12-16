@@ -9,6 +9,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Handles
 import Silmaril.Proofs.SSA.ThreadS7.Delay
 import Silmaril.Proofs.SSA.ThreadS7.Fresh
 import Silmaril.Proofs.SSA.ThreadS7.Availability
+import Silmaril.Proofs.SSA.ThreadS7.Cells
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -407,5 +408,37 @@ theorem havoc_idem_expand {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
   Arguments.havoc_idem_expand env hd d
 
 end Availability
+
+section Cells
+
+open Nom SepAlg Ref SSA.Std
+open DeterministicRule (unitExit)
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig}
+
+/-- A precise cell at a fresh name can be introduced and removed in
+partial mode at the return grade. Total mode fails at every grade. -/
+theorem fresh_cell (v : Tm sig .pure Γ (.base .val)) (γ : (model 𝔸).env Γ) :
+    let Q := (pt (𝔸 := 𝔸) (.var .z) v.wk).wk (A := .unit)
+    let c := CTm.retUnit (thr 𝔸) Γ
+    let s := CTm.new (.inhale .unit Q (.exhale .unit Q.wk c.wk.wk.wk))
+    Q.AvailNu ∧ (∀ δ, ((Q.wk (A := .unit)).fam δ).Determinate) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) c .emp Fx.one) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part (unitExit (thr 𝔸) Γ) s .emp Fx.one) ∧
+    ∀ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) s .emp ε) :=
+  Arguments.fresh_cell v γ
+
+/-- Entailment of the weaker footprint is insufficient for reverse
+absorption. Bottom entails emp but cannot be removed from a live input. -/
+theorem havoc_absorb_fails (γ : (model 𝔸).env Γ) :
+    let c := CTm.havoc .emp (CTm.retUnit (thr 𝔸) Γ)
+    let L := unitExit (thr 𝔸) Γ
+    CLaw (eff 𝔸) (ax 𝔸) (CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)) false L (CTm.havoc .bot c) c .emp ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L c .emp Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (CTm.havoc .bot c) .emp ε) :=
+  Arguments.havoc_absorb_fails γ
+
+end Cells
 
 end SSA.ThreadS7
