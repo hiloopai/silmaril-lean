@@ -4,7 +4,8 @@
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md) and
 [declaration index](../declarations.tsv). The counterexample and the two
-T3 corollaries below are new Silmaril proofs.
+T3 corollaries, and the modules under `ContextsComparison` below,
+are new Silmaril results.
 
 ## Adequacy
 
@@ -40,6 +41,76 @@ its denotation. [`no_representation`][api] allows arbitrary known names
 and both postconditions. The example leaves representation **modulo
 observations**, and substitution in arbitrary coinductive hole trees
 outside the two inductive grammars, undecided.
+
+## Laws
+
+Compare concurrent equations §4, proofs L1–L4 and model §§5.8–5.13.
+Names below use `SSA`, in particular `Ref` for the typed calculus.
+[The rule list][rules] distinguishes premises about typing from premises
+about values, assertions and effects. In particular `CDer.law` checks
+both endpoints. [L2 and its corrections](../concurrent.md#thread-laws)
+concern the **outer** flag only. The other laws work at either flag.
+
+| Source claim | Proof and hypotheses |
+| --- | --- |
+| L4 §§4.1–4.3 | Pure values are interpreted by `Model.val`. The pinned region rewrite uses value equality on inhabited inputs. `CEqReg` and `CEqLab` in `Conc.EqSem` give equivalence on valid terms, narrowing and framing. Region consequence restricts the input, disjunction takes its union, false permits any pair, and `ex` forgets the witness names. Label subtyping is contravariant on entry conditions. |
+| L4 §§4.4–4.6 | `Conc.SameTree` proves projection, pairing, top and function η, application, value and stoup substitution β, product and sum β/η, empty elimination, unfolding, naturality and diagonal **as tree identities**. `CEqReg.of_eq` or `CEqLab.of_eq` needs one valid endpoint. `EqSem` supplies bind, frame, iteration and thread congruence. `Conc.EqSem` and `Conc.EqCong` also handle binders, both case arms, fresh and ordinary operations, ghosts and all thread continuations. `OuterSoundness.mixed` interprets every constructor. `EqSem.ofSafe` alone compares no observations. |
+| L4 §§4.6, 4.11 | `CEqLab.fixUnique` needs a valid base, body valid at strictly lower recursive entries for an equivariant well-founded relation, and an unfolding equation. [Derived][derived] proves `variant` from the commuting square and partial validity of the second body. No totality premise on the mediator. `meet`, `exists_label`, `branch` and `dead_block` are semantic rules. `extensional` constructs a derivation given both η typings. |
+| L1 §§4.7–4.8 | [Heap laws][heap] use `Std.agreeAt_ax` then `teqAt_ax` or `poolEqAt_ax`. Read and writing the same value need the known cell. Repeated writes, allocation then write or free, write then free, allocation as fresh inhale, free as exhale, read as observation, write then havoc and havoc then free of the **same** cell need valid endpoints. |
+| L1 action exchange | `Std.ax.commute` separates both instantiated spec preconditions within the input, weakens arguments and swaps the continuation. `Machine.agreeNom_commute_local` uses equivariance, no invention, W1, support of arguments and heap, equivariant result pairing, both local actions fault-free on their own parts and **nonempty** results wherever defined. The standard heap discharges these conditions. |
+| L1 §4.8 | [Ghost laws][ghost] use `AgreeAt.poolEqAt` (P9a) after moving-frame agreement. Observe requires functionality and a witness, weaker exhale must determine the split, exchanges require independent binders, determinate exhales and functional observations. Fresh generation discards or commutes with each step. Fresh generation by inhale needs surjectivity onto locations. Cancelling a peak needs availability (fresh availability after new) and a determined split. Havoc absorption uses implication and determinacy of the larger footprint. |
+| L1 §4.9 | [UpTo][upto] proves partial typing, congruence, idempotence and weakening of ignores for a determinate footprint with substitution-closed laws. Introduction uses typed substitution. Elimination uses absorption by the receiver. Both work for regions and labels with explicit endpoint typings, without assuming unrestricted stoup substitution. |
+| L3a,e §4.10 | `segLaws_ro/det/nb` cover return, frame, bind and iteration. `EffGens.std` checks primitive generators under valid specs, local equivariant actions, no invention and W1. `PiSafe` checks segments, thread generators and continuations, including the fork child. `thrGen` forbids acquire and join for every predicate. Fork, detach, newlock, release and destroy admit only nonblocking. Stop is unrestricted. |
+| L3a names | `psiDet` requires one outcome per fixed frame. `psiRo` requires moving-frame agreement with bottom or one return. `psiNb` requires fault freedom and possible completion or divergence at each reached observer position. [`nb_base`, `exit_names`][names] recover the missing bound on names from support, persistence, W1 and no invention. Projection needs safety on the owned part. The bound excludes names fresh only for the observer. |
+| L3b,c,d | `EffAt.ro_ends`, `CEffReg.roInv` preserve the part including the obligation. `poolRoLaws` allows duplicate and commute on partial read-only prefixes with unit exit effect. Discard additionally needs total typing. [Determinism](../../ssa-deterministic-rule.md) needs both nonblocking, right total and deterministic, and typed refinement. |
+
+`sat_ofPool_inner` needs equivariance, no invention, local actions, W1,
+W2 and pool equality for every valid signature axiom. It does **not**
+supply a missing signature law. In particular the two general action
+schemata involving havoc in §4.8 are absent from both `CLaw` and
+`Std.ax`. The heap instances above do not quantify over an independent
+assertion.
+
+### Historical L2 and the earlier parallel calculus
+
+* [Historical][history] reconstructs the removed **absence test** in
+  isolation. Distinct handles, one stopped with the empty part, one
+  running, no competing finisher. `join_join` needs the empty part
+  admitted, `detach_join` the singleton empty postcondition. Only
+  removing the stopped entry first reaches the observer's mark.
+  `both_safe` certifies the pinned subjects with both names known
+  and the singleton postcondition. `stop_needs_token` rules out this
+  observer in the pin, even on a missing entry. This is a finite
+  experiment using pinned subject moves, without reconstructing an
+  entire prior machine.
+* Parallel §6.1, `InhalePar.par_seq_fails` compares exits with havoc
+  **first**. Freeing a distinct cell lets a precise disjunction reclaim
+  both cells. The havoc contains inhale, excluding `forkFirst` for
+  that child and `forkPast` for that parent prefix. Moving a total
+  local free first is the other order. The example also explains the
+  no-free restriction on commute-havoc.
+* Parallel §6.3, `InhalePar.par_not_congr` tests two locations
+  separately or simultaneously. The competitor takes one before
+  giving the other up. Only the separate tests can exit. Equality
+  in all **fixed** frames misses this schedule. The input to
+  `congFork` is a child equation, which by T2 entails open pool
+  equality. [§4.13](../../ssa-heap-interference.md) gives distinct,
+  typed single-cell failures detectable even by finite coverage.
+
+### Scope of §4.14
+
+[Pure pool simulation](../corrections.md#after-the-pin) works with name
+retention. [Dropping a name](../../../ssa-local-pool-uniformity.md)
+can preserve finite agreement yet lose infinite interaction. A square
+at pool equality does not imply a tree identity. For arbitrary
+mediators, [`variant`][derived] supplies a decreasing case only.
+Room-preserving simulation without a variant, unrestricted fix-ignores,
+independence beyond [local total exchange](../../../../../Silmaril/SSA/ThreadLaws/Commute/README.md),
+nonlocal fork motion, pool-only determinism and replacement effects
+remain research questions. In particular a deterministic child gives
+no deterministic fork generator. The [later effect examples](../corrections.md#beyond-dc29232)
+and [lock round trip](../../ssa-outer-soundness.md) distinguish the
+pinned predicates from properties invariant under all outer equations.
 
 ## Fairness
 
@@ -77,3 +148,36 @@ example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial
 [defs]: ../../../../../Silmaril/SSA/ContextsComparison/Defs.lean
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
+
+For Laws, build the four additional headers with `lake --wfail build`
+and a leading `+` on each module name. This example instantiates the
+historical observer with a satisfiable formula.
+
+```lean
+module
+import Silmaril.SSA.ContextsComparison.Thms
+import Silmaril.SSA.ContextsComparison.Laws.Thms
+import Silmaril.SSA.ContextsComparison.UpTo.Thms
+import Silmaril.SSA.ContextsComparison.Derived.Thms
+import Silmaril.SSA.ContextsComparison.Historical.Thms
+
+open SSA SSA.Nom SSA.SepAlg SSA.ContextsComparison
+open scoped ProdAlg
+
+#check Derived.variant
+#check UpTo.use_lab
+#print axioms Laws.nb_base
+local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
+  (inferInstance : NomSepAlg ℕ (SSA.Part ℕ (Heap ℕ) Unit)).toSepAlg
+
+#check Historical.detach_join (W := SSA.Heap ℕ) (q := ())
+  (sem := fun _ => {emp}) (show (0 : ℕ) ≠ 1 from Nat.zero_ne_one) rfl
+```
+
+[rules]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
+[heap]: ../../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
+[ghost]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/LawAgree/Thms.lean
+[names]: ../../../../../Silmaril/SSA/ContextsComparison/Laws/Thms.lean
+[derived]: ../../../../../Silmaril/SSA/ContextsComparison/Derived/Thms.lean
+[upto]: ../../../../../Silmaril/SSA/ContextsComparison/UpTo/Thms.lean
+[history]: ../../../../../Silmaril/SSA/ContextsComparison/Historical/Thms.lean
