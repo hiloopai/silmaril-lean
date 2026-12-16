@@ -256,6 +256,13 @@ theorem validate_projected_call {profile : Info.Profile} {ids : List DieId} {key
   obtain ⟨_, _, order, describes⟩ := projectCalls_sound projected
   exact ⟨rows, site, callee, order, valid, unique, describes site unique.1, direct, seen⟩
 
+theorem coordinates_anchor {anchor : Anchor} {c : Coordinates}
+    (ok : coordinates t anchor = .ok c) : c.anchor = anchor := by
+  simp only [coordinates, bind_ok] at ok
+  obtain ⟨_, _, _, _, _, _, _, _, eq⟩ := ok
+  cases eq
+  rfl
+
 theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile}
     {anchor : Anchor} {policy : FilePolicy} {files : Info.UnitId → Nat → Result α}
     {withColumn : Bool} {truth : Result (SourcePoint α)}
@@ -263,7 +270,7 @@ theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile
     ∃ t c p, Info.AtDestination cat (.info anchor.die.object anchor.die.offset) t ∧
       t.owner.WellFormed profile ∧ (policy = .dwarf5Primary → t.owner.header.version = .v5) ∧
       coordinates t anchor = .ok c ∧ c.Denotes policy (files t.owner.header.id) withColumn p ∧
-      truth = .ok p := by
+      p.anchor = anchor ∧ truth = .ok p := by
   simp only [validatePoint, bind_ok] at ok
   obtain ⟨u, hu, h⟩ := ok
   split at h
@@ -275,7 +282,7 @@ theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile
       simp only [bind_ok, Coordinates.compare_iff] at h
       obtain ⟨c, hc, p, den, matchPoint⟩ := h
       exact ⟨u, c, p, target_sound hu, Info.check_iff.mp (by simpa using checked),
-        by grind, hc, den, matchPoint⟩
+        by grind, hc, den, den.2.1.symm.trans (coordinates_anchor hc), matchPoint⟩
 
 end Silmaril.Proofs.Dwarf.Bindings.Projection
 end

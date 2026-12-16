@@ -218,3 +218,33 @@ and supplies one known resolved location for the fixture.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 ```
+
+## Calls and coordinates from Info
+
+For DWARF 5 §3.4.1, supply every candidate concrete site by ID to
+`projectCalls cat profile tables ids`. `projectCalls_sound` shows the
+output preserves the entire ID list in order, each site has a concrete
+ancestry, and all rows pass `ValidCalls`. A bad candidate or duplicate
+identity fails the slice. Pass the result to `validateCall` with a
+recorded instruction or return address and an independent event.
+`validate_projected_call` gives a unique projected site, direct origin
+and agreement with the event. It requires no completeness flag and
+cannot establish that the candidate list exhausts the program.
+
+`Projection.direct_origin` gives the actual reference, a unique catalog
+resolution and a subprogram tag. This uses the correction to Table 7.5
+([171103.1](https://dwarfstd.org/issues/171103.1.html)). Variables,
+parameters and members denote indirect targets. Target expressions and
+clobbered targets fail as unsupported. `Projection.callAddress_sound`
+requires a present attribute and representable address. Either PC may be
+missing. This profile does not project DWARF 4 GNU call-site extensions,
+check argument passing or infer a dynamic callee from a declaration.
+
+Use `validatePoint` on a declaration or a concrete call anchor.
+Choose the DIE actually supplying the coordinate tuple. The file resolver
+receives that DIE's unit ID. `validatePoint_sound` identifies the
+selected DIE, unit, projected coordinates and independent point at the
+requested precision. The primary-file interpretation is reserved for
+version 5. Projection does not merge attributes across an origin chain.
+The integration client tests an instruction-only tail call, a return-only
+call, wrong and unresolved callees, and file index zero without a column.

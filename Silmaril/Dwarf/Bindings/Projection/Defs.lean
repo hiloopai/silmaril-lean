@@ -271,13 +271,16 @@ def optionalNumber (t : Info.Target) (attr : Nat) : Result (Option Nat) :=
   | some a => (number a).map some
 
 /-- DW_AT_decl_column/file/line and DW_AT_call_column/file/line (§2.14). -/
-def coordinates (t : Info.Target) (anchor : Anchor) : Result Coordinates := do
+def coordinateBase (t : Info.Target) (anchor : Anchor) : Result Nat := do
   if identity t ≠ anchor.die then throw .invalid
-  let first ← match anchor with
+  match anchor with
     | .declaration _ => pure 0x39
     | .call _ =>
       if t.die.tag = 0x1d ∨ (t.owner.header.version = .v5 ∧ t.die.tag = 0x48)
       then pure 0x57 else throw .unsupported
+
+def coordinates (t : Info.Target) (anchor : Anchor) : Result Coordinates := do
+  let first ← coordinateBase t anchor
   let column ← optionalNumber t first
   let file ← optionalNumber t (first + 1)
   let line ← optionalNumber t (first + 2)

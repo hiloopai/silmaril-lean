@@ -94,6 +94,10 @@ theorem validate_projected_call {profile : Info.Profile} {ids : List DieId} {key
       truth = .ok (site.observe callee) :=
   Proofs.Dwarf.Bindings.Projection.validate_projected_call ok
 
+theorem Projection.coordinates_anchor {anchor : Anchor} {c : Coordinates}
+    (ok : coordinates t anchor = .ok c) : c.anchor = anchor :=
+  Proofs.Dwarf.Bindings.Projection.coordinates_anchor ok
+
 theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile}
     {anchor : Anchor} {policy : FilePolicy} {files : Info.UnitId → Nat → Result α}
     {withColumn : Bool} {truth : Result (SourcePoint α)}
@@ -101,7 +105,7 @@ theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile
     ∃ t c p, Info.AtDestination cat (.info anchor.die.object anchor.die.offset) t ∧
       t.owner.WellFormed profile ∧ (policy = .dwarf5Primary → t.owner.header.version = .v5) ∧
       coordinates t anchor = .ok c ∧ c.Denotes policy (files t.owner.header.id) withColumn p ∧
-      truth = .ok p :=
+      p.anchor = anchor ∧ truth = .ok p :=
   Proofs.Dwarf.Bindings.Projection.validatePoint_sound ok
 
 end Silmaril.Dwarf.Bindings

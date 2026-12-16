@@ -86,7 +86,7 @@ private def callSections (origin : UInt8) : Info.Sections
   | .abbrev => some ⟨#[
       1, 0x11, 1, 0, 0,
       2, 0x2e, 1, 0x11, 1, 0x12, 0x0b, 0, 0,
-      3, 0x48, 0, 0x7d, 1, 0x7f, 0x11, 0, 0,
+      3, 0x48, 0, 0x7d, 1, 0x7f, 0x11, 0x58, 0x21, 0, 0x59, 0x21, 7, 0, 0,
       4, 0x48, 0, 0x81, 1, 1, 0x82, 1, 0x19, 0x7f, 0x11, 0, 0,
       5, 0x2e, 0, 0, 0, 0]⟩
   | _ => none
@@ -104,5 +104,16 @@ example : calls 16 = .error .invalid := by decide +kernel
 example : calls 17 = .error .unavailable := by decide +kernel
 example : validateCall (calls 13) (.returnAddress 50)
     (.ok ⟨idAt 16, [fn], idAt 23, false⟩) = .error .mismatch := by decide +kernel
+
+private def callPoint (policy : FilePolicy) (withColumn : Bool) : Result Unit := do
+  let units ← (Info.decode .standard .little (callSections 23) 0 .info).mapError problem
+  let files := fun (u : Info.UnitId) (n : Nat) =>
+    if u.objectId = 0 ∧ u.start = 0 ∧ n = 0 then .ok "probe.c" else .error .unavailable
+  validatePoint { units } .standard (.call (idAt 16)) policy files withColumn
+    (.ok ⟨.call (idAt 16), "probe.c", 7, none⟩)
+
+example : callPoint .dwarf5Primary false = .ok () := by decide +kernel
+example : callPoint .section214 false = .error .incomplete := by decide +kernel
+example : callPoint .dwarf5Primary true = .error .incomplete := by decide +kernel
 
 end Silmaril.Dwarf.Bindings.Projection.Examples
