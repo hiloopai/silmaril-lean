@@ -26,7 +26,7 @@ theorem encode_decode (p : V G (M.packet M.sites)) : (decode p).encode = p :=
   Proofs.encode_decode p
 
 /-- Every first-order packet corresponds to exactly one typed source transfer. -/
-def transfers : Call M G ≃ V G (M.packet M.sites) :=
+@[expose] def transfers : Call M G ≃ V G (M.packet M.sites) :=
   ⟨Call.encode, decode, decode_encode, encode_decode⟩
 
 variable (I : Runtime M)
