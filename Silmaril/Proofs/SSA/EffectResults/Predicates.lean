@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.EffectResults.Defs
+import Silmaril.SSA.Krishnaswami.Thread.PsiAgree.Thms
 import Silmaril.Proofs.SSA.EffectResults.Outcomes
 import Silmaril.Proofs.SSA.EffectResults.Transfer
 

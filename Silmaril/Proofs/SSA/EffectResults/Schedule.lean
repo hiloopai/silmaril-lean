@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.EffectResults.Defs
+import Silmaril.SSA.Krishnaswami.Thread.PsiAgree.Thms
 
 /-!
 # Constructing a schedule for Neel Krishnaswami's existential nonblocking predicate
@@ -202,7 +203,6 @@ private theorem stages (hW : NomSepAlg.W1 𝔸 W) (hP : ∀ a, M.PersAct a) (b :
           exact ⟨Rf, p₀, hj, fun pR hpR p' hp' =>
             ⟨Q, Sp, _, _, Finset.union_subset_union_left hD, rfl, hQ, hSp, fresh b (h pR hpR p' hp')⟩⟩ }
 
-
 variable {𝒬 : Set (X × Part 𝔸 W Fml)} {D : Finset 𝔸} {σ : St 𝔸 S X} {k g w : W}
 
 private theorem chooseStep (hE : M.Equivariant) {a : S.Act} {κ : S.R a → Tree S.R X}
@@ -258,7 +258,6 @@ private theorem serial_of_ready {μ : Multiset (Phase W)}
   obtain ⟨Qa, Rl, P, Rp, xT, xL, τ, _, Ob, hG, _⟩ := hg
   refine ⟨D, k, g, Qa, Rl, P, Rp, xT, xL, τ, fun _ => .ready, Ob, hj, ?_, .inl fun _ => rfl⟩
   exact { hG with safe := hG.safe }
-
 
 private theorem ordinary (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W) (hP : ∀ a, M.PersAct a)
     {Qa Rl P Rp xT xL τ Rk Ob}
@@ -327,7 +326,6 @@ private theorem ordinary (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W) (hP : �
       · rw [hj, Function.update_self, hr]
       · exact hother j hj
     · exact .inr ⟨i, hbase, (Function.update_self _ _ _).trans hr, hother⟩
-
 
 private theorem structural_step {B : Finset 𝔸} {σ' : St 𝔸 S X} {w' : W}
     (hs : (turns M true).PoolStep σ w B σ' w') : M.PoolStep σ w B σ' w' := by
@@ -413,7 +411,6 @@ private theorem serial_step (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
           exact hh }
     exact structural hW hP ⟨Qa, Rl, P, Rp, xT, xL, τ, Rk, Ob, hh, rfl⟩ hj hb
   · exact .inr (.inr (ordinary hE hW hP hG hj ht (.inr ha) ho))
-
 
 /-- If no pool exit exists, the serial states with no exit form a
 postfixed point of the pool-divergence operator. -/

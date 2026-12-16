@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.EffectResults.Solo
+import Silmaril.SSA.Krishnaswami.Thread.PoolClosed2.Thms
 
 public section
 universe u

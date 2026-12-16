@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.EffectResults.Defs
+import Silmaril.SSA.Krishnaswami.Thread.PoolClosed2.Thms
+import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeCut.Thms
 
 public section
 universe u

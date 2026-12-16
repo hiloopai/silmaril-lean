@@ -78,6 +78,5 @@ theorem readonly_out (h : M.RoOut c w) :
   · exact .inl (out_div h.1 hd hx)
   · exact .inr ⟨x, out_exit h.1 he hd hu⟩
 
-
 end
 end SSA.EffectResults.Proofs

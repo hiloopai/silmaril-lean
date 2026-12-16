@@ -1,9 +1,6 @@
 module
 
 public import Silmaril.SSA.ClosedPoolSafety.Thms
-public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed2.Thms
-public import Silmaril.SSA.Krishnaswami.Std.EqTEqEff.Thms
-public import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeCut.Thms
 
 @[expose] public section
 
@@ -30,7 +27,6 @@ def Solo (s : St A S X) : Prop :=
 def NoThreads (M : Machine A S W) (s : St A S X) (w : W) : Prop :=
   ∀ s' w', M.PoolReaches s w s' w' → Solo s'
 
-
 section Programs
 
 open Ref ClosedPoolSafety
@@ -44,7 +40,7 @@ noncomputable abbrev outcomes (r : CTm T [] (.arr Y) .reg) (w : H) :=
   I.M.withSched.out (run (closedPool r)) w
 
 /-- The three predictions of T5. The deterministic case uses the thread
-generators of the pinned calculus. They exclude every operation except stop. -/
+generators of the pinned calculus. They exclude every thread operation except stop. -/
 def Result (r : CTm T [] (.arr Y) .reg) (w : H) : Pred → Prop
   | .nb => ∃ O, outcomes r w = some O ∧ O.Nonempty
   | .det => NoThreads I.M (closedPool r) w ∧ ∃ o, outcomes r w = some {o}

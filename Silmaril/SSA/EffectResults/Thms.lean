@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.EffectResults.Defs
 public import Silmaril.SSA.ClosedPoolSafety.Conflict.Thms
+import Silmaril.SSA.Krishnaswami.Std.EqTEqEff.Thms
 import Silmaril.Proofs.SSA.EffectResults.Predicates
 import Silmaril.Proofs.SSA.EffectResults.Schedule
 import Silmaril.Proofs.SSA.EffectResults.Typing
