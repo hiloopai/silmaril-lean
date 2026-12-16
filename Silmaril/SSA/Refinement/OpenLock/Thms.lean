@@ -4,6 +4,7 @@ public import Silmaril.SSA.Refinement.OpenLock.Defs
 public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Fit
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Names
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Wait
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Pair
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Single
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Order
@@ -56,6 +57,21 @@ theorem holder_start (ht : t ∈ D) (sub : {ℓ} ⊆ D) (hR : supp R ⊆ D) :
 end Named
 
 variable [∀ k, Nominal A (S.Ret k)] {M : Machine A S W} {r : Tree (thrSigF A F S).R X}
+
+/-- A prefix in the joint transition system preserves possible deadlock at the same endpoint. -/
+theorem StuckAt.prepend {E : Pool.Env A W F X} {σ σ' : Cfg A S W F X}
+    {q q' q'' : E.Q} {D' : Finset A}
+    (h : StuckAt M sem E D' σ' q' q'') (path : (sys M sem E).Reach (D, σ, q) (D', σ', q')) :
+    StuckAt M sem E D σ q q'' := by
+  obtain ⟨d, τ, hr, dead⟩ := h
+  exact ⟨d, τ, path.trans hr, dead⟩
+
+/-- A singleton waiting for a held lock is stuck here if all environment moves are refused. -/
+theorem stuck_here {T : Tbl A W F} {p : Part A W F} {E : Pool.Env A W F X} {q : E.Q}
+    (held : T.lk.val ℓ = some (R, .held))
+    (noMove : ∀ mark v, ¬ (sys M sem E).move (D, Cfg.one T t (acquireN ℓ r) p none, q) mark v) :
+    StuckAt M sem E D (Cfg.one T t (acquireN ℓ r) p none) q q :=
+  Proofs.stuck_here held noMove
 
 /-- Only the first order can be stuck at the initial endpoint. The reverse
 order can be stuck at the final endpoint. Neither run evaluates the continuation. -/
