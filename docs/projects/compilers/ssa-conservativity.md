@@ -18,6 +18,12 @@ are in `SSA.Conservativity`.
 
 ## S8 · Lifting equations to refined types
 
+**The endpoint-only claim fails for the pinned inner threaded rules.**
+The obstruction already occurs with unrestricted assertions.
+`Uniformity.incomparable` shows that on closed real regions, in one
+fixed model, neither λ_lab equality nor inner equality contains the other.
+There are positive lifting results for both calculi.
+
 * `Annotated.leqv` and `Annotated.cder` interpret one calculation in both
   systems. Concrete λ_lab axioms and substitutions of equal values require
   partial typings at the leaves, with possibly different region effects.
@@ -44,10 +50,55 @@ are in `SSA.Conservativity`.
 
 This extends the one-step `LAx.cder_reg` and `LAx.cder_lab` of
 `lean/SSA/Conc/Embed.lean`. A failed intermediate typing rules out a
-particular replay. It does **not** refute the existence of a different
-derivation between the endpoints. General lifting from endpoint typings alone
-at restrictive exits, and arbitrary pure uniformity without a variant in
-`CDer`, remain unsettled. No inclusion or conversion rule was added.
+particular replay. Excluding every derivation requires a separate argument.
+No inclusion or conversion rule was added.
+
+### Why pure uniformity cannot be derived in general
+
+The [witness](../../../Silmaril/SSA/Conservativity/Uniformity.lean) uses
+one scheduler action per round and ignores the result. `Uniformity.one`
+recurs at a single unit entry. `Uniformity.two` has a pair of unit
+entries and always calls the first one. The second entry is dead.
+There are no external exits. Krishnaswami’s `LEqv.fix_dead`
+(`lean/SSA/Lab/Fix.lean`) uses pure uniformity with the first projection,
+giving `Uniformity.equal_lab`. Both terms have the same partial typing,
+including the same effect (`Uniformity.typed`).
+
+`Uniformity.separate` excludes **every** derivation of the inner
+equation for any effect algebra on this model. There are no region
+axioms. `Uniformity.machine`, `valid`, `free` and `effects` check
+equivariance, no invention, locality, (W1), (W2), the scheduler triple
+and existence of an effect algebra. The underlying state and location
+value are singletons. The name map is constant and thread and lock
+identifiers remain genuine names. The construction does not require
+injectivity of the location name map.
+
+The [proof](../../../Silmaril/Proofs/SSA/Conservativity/TestRules.lean)
+interprets arbitrary intermediate terms. Each return carries a bit
+recording whether an action occurred. On a carrier with at most one
+element a recursive call after an action yields a special marker.
+Other carriers use ordinary least iteration by finite approximants.
+The unfolding, parameter and diagonal laws all hold. The joint induction
+over typing and equality tracks exit assertions, the total mode and
+read-only effects. A variant permits well-founded uniqueness. A
+read-only computation cannot produce the marker or set the bit.
+Thus even read-only exchange, ghost laws and effect transfer preserve
+the test. Thread operations can be interpreted opaquely because the
+thread-law flag is false. The single-entry loop produces the marker
+and the paired loop has no finite return.
+
+This is a syntactic independence proof. The marker is **not** an
+observable event of the source machine. The distinct
+[machine uniformity theorem](../../../Silmaril/SSA/KrishnaswamiExtensions/Thread/TEqUnif/Thms.lean)
+and the [revised rule](../../../Silmaril/SSA/KrishnaswamiRevised/Conc/Embed/Thms.lean)
+have different conclusions. The counterexample does not address outer
+thread laws, the standard heap instance, or restrictive exits in the
+fragment without uniformity.
+
+Two consequences sharpen the comparison. `Uniformity.independent`
+rules out a derivation using all the other pinned λ_lab rules, by
+`Conway.cder`. `Uniformity.sequential` proves the very same example
+in the sequential calculus, using simulation.
 
 ### The sequential calculus includes uniformity
 
@@ -77,6 +128,8 @@ argument. Effect predicates on the chosen exit refinements are arbitrary.
 The frame, narrowing and consequence rules transport the equation.
 The hypotheses are sufficient and do not require any endpoint or
 intermediate derivation of the desired equation.
+Lifting in the sequential calculus from endpoint typings alone at
+arbitrary refinements remains open.
 
 ## S9 · Failure of conservativity
 

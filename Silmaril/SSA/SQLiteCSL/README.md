@@ -7,6 +7,8 @@ See the [coverage ledger](../../../docs/projects/compilers/ssa-v2/concurrent.md)
 The SQLite models and proofs here are new Silmaril applications of the
 [process separation institution](../SeparationInstitution/Thms.lean).
 They leave the pinned calculus and its claims unchanged.
+See the [Machine guide](../../Machine/SQLiteCSL/README.md) for Sail
+mutexes, allocation lifetimes, bulk calls and interleaved byte loops.
 
 ## Status queries
 

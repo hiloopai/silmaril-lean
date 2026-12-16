@@ -233,3 +233,51 @@ commutation of implementations cannot transfer typing in general.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.HeapRules.Thms +Silmaril.SSA.AssertionPowerset.OrderExample.Thms"
 ```
+
+## Derived equations and optional ghost operations
+
+[The opening examples](AssertionPowerset/HeapDerived/Thms.lean) are
+`load_typed` and `load_eq`. `load_not_plain` separates the second
+equation in the unrefined theory on the empty heap. These proofs use
+the original pure terms, contexts, substitutions and stoup.
+
+| Source | API |
+|---|---|
+| E3–5, §§3.4 and 4.8 | [`star_emp`, `star_comm`, `star_union`, `sub_meet`, `branch_left`, `dead_block`, `label_ext`, `commute_equal`](AssertionPowerset/Derived/Thms.lean), `SSA.Interp.sound_val`, `Ghost.cell_unique` |
+| §4.8 | [`dead_read`, `after_read`, `after_write_same`, `across`](AssertionPowerset/HeapDerived/Thms.lean) derive rules without extensionality. The three `Known` constructors cover the postconditions of read, write and allocation. |
+| §5.3 | [`Ghost.relate_eq`, `guard_eq_iff`, `assume_seq`, `possible_iff`, `possible_frame`, `assume_valid`, `assume_cannot_acquire`, `check_eq_ret`, `inhale_valid`, `inhale_exact`, `inhale_agree_iff`](AssertionPowerset/Ghost/Thms.lean) |
+| §§5.3, 8 | `bare_equality_unsound`, [`assume_write_dependent`, `inhale_loses_identity`](AssertionPowerset/GhostExamples/Thms.lean) |
+
+The [optional operations](AssertionPowerset/Ghost/Defs.lean) are
+behaviours. They do not add constructors to the erased syntax.
+Choosing a target followed by a relational guard realizes the exact
+state-preserving relation. Testing for an owned part can inspect the
+frame and therefore cannot transfer ownership. The faulting alternative
+is exact and indistinguishable from return wherever it is typed.
+The diamond modality expresses satisfiability in some extension.
+With an already owned cell, it identifies that cell’s value.
+
+Inhaling a heap instead adds compatible owned state. For at most one
+possible heap, equality after inhalation reflects agreement on the
+precondition. For an unspecified bit, the two programs in the example
+read it, reset it, then return the bit or its negation. They disagree
+on each small input, yet their sets of outcomes after inhalation agree
+under every frame.
+
+The region-exchange result is **semantic** with both typings and a
+common continuation. Its derivation for arbitrary loops from the
+instruction rules alone, without adopting the extra rule or using
+extensionality, is a separate question in §4.8. The syntactic results
+in this topic use full predicates and specialization. C0–C3,
+nominal allocation, total correctness and other answer domains are
+separate developments.
+
+To check the entire topic together, use these four roots.
+
+```sh
+M=Silmaril.SSA.AssertionPowerset
+make check CHECK_TARGETS="+$M.Strong.Thms +$M.GhostExamples.Thms +$M.HeapDerived.Thms +$M.OrderExample.Thms"
+for root in Strong GhostExamples HeapDerived OrderExample; do
+  lake env leanchecker --fresh "$M.$root.Thms"
+done
+```

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.AssertionFlowcharts.UnitAction.Thms
+public import Silmaril.SSA.AssertionFlowcharts.PureLoop.Checks
 
 /-! Closed examples in the port's judgement language. -/
 

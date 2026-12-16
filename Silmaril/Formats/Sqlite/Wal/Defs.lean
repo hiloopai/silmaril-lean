@@ -95,8 +95,8 @@ def checksum (bigEndian : Bool) (b : ByteArray) (off : Nat) : Nat â†’ Checksum â
 
 /-! ## Header -/
 
-def headerSize : Nat := 32
-def frameHeaderSize : Nat := 24
+@[instance_reducible] def headerSize : Nat := 32
+@[instance_reducible] def frameHeaderSize : Nat := 24
 /-- `WAL_MAGIC`; the stored magic is this value or this value with bit 0 set. -/
 def walMagic : UInt32 := 0x377f0682
 /-- `WAL_MAX_VERSION`, the only format version 3.54.1 opens. -/

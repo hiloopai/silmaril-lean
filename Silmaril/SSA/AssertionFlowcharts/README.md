@@ -31,7 +31,65 @@ There is no claim that its equation is valid when the specification
 itself varies. In particular C3 for freely varying state-changing
 actions and tests remains open.
 
-## Why the rules cannot prove the equation
+**C3 holds for pure transition loops**, including loops with diverging
+inputs. In this fragment the proof needs neither instruction equations
+nor discard.
+
+## Completeness for pure transitions
+
+[PureLoop.run](PureLoop/Defs.lean) takes an initial argument of type
+`A` and a pure expression `v` of type `B + A` in the environment
+extended by that argument. In each round a left result exits with its
+payload. A right result jumps back with the next argument. The program
+is a real `LTm` using `fix`, a block, a test and two jumps. A sum
+type can represent multiple control locations, each with its own data.
+There is no size bound on the types, the expression or the run.
+
+Import [PureLoop.Thms](PureLoop/Thms.lean) and open
+`Silmaril.SSA.AssertionFlowcharts.PureLoop`.
+
+| Declaration | Conclusion |
+| --- | --- |
+| `den_ret`, `den_bot` | A finite path `Ends` gives a return. Absence of any such path gives the bottom tree. |
+| `valid_iff` | On admitted inputs the two loops have the same partial result function, and every returned value satisfies the postcondition with the original owned state. These conditions exactly characterize framed validity. |
+| `complete`, `control_iff` | Validity yields a pinned derivation with a `ControlEq` certificate. With the port’s soundness hypotheses, the converse also holds. |
+| `schematic` | Validity over any model class gives the C3 conclusion at a chosen member, with region axioms disabled. |
+| `subdivide_control` | Adding one silent transition per round preserves the equation with any valid exit contract. |
+
+The loops can have different state types and iteration counts. The
+input assertion, single exit postcondition and exit effect are
+arbitrary. The derivation uses `PureJoin`, which says the join of
+two identity effects has all three predicates. The
+[example](PureLoop/Checks.lean) checks this law, subdivides a tag test
+and requires that any exit return the original input. One input exits
+and the other diverges.
+
+### How the proof handles nontermination
+
+1. [Paths](../../Proofs/SSA/AssertionFlowcharts/PureLoop/Paths.lean)
+   reflects equality of outcomes in the empty frame back to agreement
+   on finite exits. The same frame recovers the postcondition.
+2. On terminating inputs, bind the common result in the assertion.
+   [Variant](../../Proofs/SSA/AssertionFlowcharts/PureLoop/Variant.lean)
+   packs the environment and current argument into one ghost value.
+   The next-state relation restricted to terminating paths is
+   equivariant and well founded. [Unique](../../Proofs/SSA/AssertionFlowcharts/PureLoop/Unique.lean)
+   uses `fixUnique` to equate each loop to the jump returning the
+   bound value.
+3. On the complement, [Simulation](../../Proofs/SSA/AssertionFlowcharts/PureLoop/Simulation.lean)
+   derives the one-round simulation equation. The exit arm is
+   unreachable and the invariant holds on the back edge. The total,
+   deterministic map to unit lets `fixSim` collapse either loop to
+   `forever`. Existential elimination and disjunction join the cases.
+
+This is relative completeness. The assertion language of the port
+allows semantic predicates, including existence of a finite exit path.
+There is no termination decision procedure or computable proof search
+here. The result concerns the given transition syntax. A reduction of
+arbitrary nested fixes or record labels to that syntax is still open.
+The transition cannot inspect or modify the machine state.
+
+## Why the rules cannot erase a framed action
 
 [UnitAction](UnitAction/Defs.lean) compares `tick(); exit()` and
 `exit()`, with empty inputs and unrestricted assertions. The only
@@ -85,7 +143,7 @@ diverging or state-changing regions.
 lake build --wfail +Silmaril.SSA.AssertionFlowcharts.Checks
 ```
 
-[Examples](Checks.lean) import the generic and unit-action results.
+[Examples](Checks.lean) import both fragments and their proofs.
 Open `Silmaril.SSA.AssertionFlowcharts`. The port keeps the original
 `SSA` namespace. In the pinned source the relevant files are
 `lean/SSA/Lab/Syntax.lean`, `lean/SSA/Tree/Dagger.lean`,
