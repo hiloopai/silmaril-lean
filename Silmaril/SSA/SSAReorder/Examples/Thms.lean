@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.SSAReorder.Examples.Defs
 import Silmaril.Proofs.SSA.SSAReorder.Examples.Chain
 
-/-! Typed chain and a change of binder. -/
+/-! Krishnaswami’s chain, a typed variant and a change of binder. -/
 
 public section
 
@@ -29,5 +29,23 @@ theorem chain_eqv (A : S.Ty) : Rgn.Eqv (nested A).rgn (siblings A).rgn :=
 theorem changed_no_reorder (A : S.Ty) :
     ¬ Nonempty ((nested A).blocks.Reorder (changed A).blocks) :=
   Proofs.changed_no_reorder A
+
+/-- The binder change still preserves inherited equality by pure let beta.
+Thus `Eqv` does not imply a reordering. -/
+theorem changed_eqv (A : S.Ty) : Rgn.Eqv (nested A).rgn (changed A).rgn :=
+  Proofs.changed_eqv A
+
+open Example
+
+/-- The `ten`/`add` chain from §3.6 with `b` nested or beside `a`. -/
+theorem ten_reorders :
+    ∃ w : tenNested.blocks.Reorder tenSiblings.blocks, w.f = swap ∧ w.g = swap :=
+  Proofs.ten_reorders
+
+theorem ten_different_trees : tenNested.par ≠ mapPar swap swap tenSiblings.par :=
+  Proofs.ten_different_trees
+
+theorem ten_eqv : Rgn.Eqv tenNested.rgn tenSiblings.rgn :=
+  Proofs.ten_eqv
 
 end SSA.Ord.ReorderExamples

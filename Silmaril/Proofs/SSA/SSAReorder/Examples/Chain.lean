@@ -110,4 +110,76 @@ theorem changed_no_reorder (A : S.Ty) :
   exact not_same A w.f w.bnd ((SRgn.sameBlocks_iff_reorder (nested A) (changed A)
     w.f w.g w.fg w.gf w.bnd).mpr ⟨w, rfl, rfl⟩)
 
+private theorem siblings_eqv (A : S.Ty) : Rgn.Eqv (siblings A).rgn (changed A).rgn := by
+  let a : Tm S .pure [A] A := .var .z
+  refine (Rgn.let_beta a (siblingBody .z).rgn).trans
+    ((Rgn.Eqv.of_eq ?_).trans (Rgn.let_beta a (siblingBody (.s .z)).rgn).symm)
+  simp only [siblingBody, SRgn.rgn, Rgn.subst₁, Rgn.subst]
+  congr 1
+  funext B y
+  rcases y with _ | (_ | y)
+  · rfl
+  · rfl
+  · cases y
+
+/-- The binder change still preserves inherited equality by pure let beta.
+Thus `Eqv` does not imply a reordering. -/
+theorem changed_eqv (A : S.Ty) : Rgn.Eqv (nested A).rgn (changed A).rgn := by
+  exact (chain_eqv A).trans (siblings_eqv A)
+
+open Example
+
+private theorem ten_bnd (n : tenSiblings.iface.Node) :
+    tenSiblings.iface.bnd n = tenNested.iface.bnd (mapNode swap n) := by
+  rcases n with _ | ⟨C, x⟩
+  · rfl
+  · change Var [.unit, .unit] C at x
+    rcases x with _ | (_ | x)
+    · rfl
+    · rfl
+    · cases x
+
+private theorem ten_blocks :
+    tenNested.prog.SameBlocks tenSiblings.prog swap ten_bnd := by
+  rintro (_ | ⟨C, x⟩)
+  · rfl
+  · change Var [.unit, .unit] C at x
+    rcases x with _ | (_ | x)
+    · refine Prog.namedAs_of_embed tenNested.prog tenSiblings.prog swap ten_bnd
+        (some ⟨_, .z⟩) (some ⟨_, .s .z⟩) rfl (Ren.wk (Γ := [nat]))
+        (Ren.id [.unit, .unit, nat]) ?_ ?_ ?_
+      · intro D y
+        change Var [nat] D at y
+        rcases y with _ | y <;> rfl
+      · intro D y
+        change Var [.unit, .unit, nat] D at y
+        rcases y with _ | (_ | (_ | y)) <;> rfl
+      · rfl
+    · refine Prog.namedAs_of_embed tenNested.prog tenSiblings.prog swap ten_bnd
+        (some ⟨_, .s .z⟩) (some ⟨_, .z⟩) rfl (Ren.id [nat])
+        (Ren.id [.unit, .unit, nat]) ?_ ?_ ?_
+      · intro D y
+        change Var [nat] D at y
+        rcases y with _ | y <;> rfl
+      · intro D y
+        change Var [.unit, .unit, nat] D at y
+        rcases y with _ | (_ | (_ | y)) <;> rfl
+      · rfl
+    · cases x
+
+/-- The `ten`/`add` chain from §3.6 with `b` nested or beside `a`. -/
+theorem ten_reorders :
+    ∃ w : tenNested.blocks.Reorder tenSiblings.blocks, w.f = swap ∧ w.g = swap := by
+  exact (SRgn.sameBlocks_iff_reorder tenNested tenSiblings swap swap swap_twice swap_twice
+    ten_bnd).mp ten_blocks
+
+theorem ten_different_trees : tenNested.par ≠ mapPar swap swap tenSiblings.par := by
+  intro h
+  have hb := congrFun h ⟨⟨.unit, .s .z⟩, trivial⟩
+  cases hb
+
+theorem ten_eqv : Rgn.Eqv tenNested.rgn tenSiblings.rgn := by
+  exact SRgn.eqv_of_sameBlocks tenNested tenSiblings swap swap swap_twice swap_twice
+    ten_bnd ten_blocks
+
 end SSA.Ord.ReorderExamples.Proofs
