@@ -14,11 +14,15 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | --- | --- |
 | Check compiler debug information | [DWARF coverage and validation](dwarf/README.md) |
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
+| Quote a Clang getter and run its SSA translation | [Textual LLVM IR (`llvm%`)](llvm-text.md) · [checked clients](../../Silmaril/SSA/LLVMText/Examples.lean) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
+| Compare independently selected CFGs | [Algebraic simulation](algebraic-simulation.md) · [ranked certificates and progress](algebraic-simulation.md#lift-local-matches) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
 | Check possible values and byte-window disjointness | [Forward analysis, call residuals and a looping file-size client](analysis.md) |
 | Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) · [function contracts and calling conventions](functions.md) |
+| Specify a pure function, outparameters or clock replies | [Typed contracts and Julian Date clients](call-specs.md) |
 | Verify a selected parser against a grammar | [Keyed Hoare judgments and a linked SQLite-style client](hoare-bundles.md) |
+| Follow instruction selection through a branch and merge | [Nullable field load and compiler traces](guides/field-selection.md) · [32-bit SelectionDAG and GIMPLE to RTL](../projects/compilers/instruction-selection.md) |
 | Specify a C runtime call | [Scalar and nominal call signatures](functions.md#specify-a-fixed-lp64-call) · [allocator caller](../../Silmaril/SSA/CallsABI/Nominal/Tests.lean) |
 | Reason about shared memory | [Lock programs at `1e57f9a6`](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs) · [program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
