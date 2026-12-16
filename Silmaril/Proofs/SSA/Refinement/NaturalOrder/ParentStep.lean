@@ -32,8 +32,8 @@ private theorem spawn_step {f : A → Code A}
     (ht : σ.pool.val t = some (spawn l a (occupied l) f, p)) (hj : Join (share a (occupied l)) r p)
     (sh : Shadow σ T t o a I) (hl : Lock σ l a k) (hc : Covers σ t I) (hs : Step M sem σ g t B N τ) :
     ∃ i p', i ≠ t ∧ σ.th.val i = none ∧ τ.pool.val t = some (f i, p') ∧
-      Join r (handle l a i) p' ∧ Worker τ l a i k 0 5 ∧ Shadow τ T t o a (insert i I) ∧ Lock τ l a k ∧ Covers τ t (insert i I) ∧
-        ∀ j, j ≠ t → j ≠ i → View σ τ j := by
+      Join r (handle l a i) p' ∧ Worker τ l a i k 0 5 ∧ Shadow τ T t o a (insert i I) ∧
+      Lock τ l a k ∧ Covers τ t (insert i I) ∧ ∀ j, j ≠ t → j ≠ i → View σ τ j := by
   obtain ⟨pc, pp, pp', _, i, _, _, _, _, hm, hsplit, hi, _, act, _, _, rfl⟩ := hs.fork_inv ht
   change pc = share a (occupied l) at hm
   subst pc
@@ -56,10 +56,11 @@ private theorem spawn_step {f : A → Code A}
 
 private theorem join_step {c : Code A}
     (ht : σ.pool.val t = some (joinN i c, p)) (hj : Join r (handle l a i) p)
-    (hi : i ≠ t) (sh : Shadow σ T t o a (insert i I)) (w : Worker σ l a i k u f₁) (hl : Lock σ l a k) (hc : Covers σ t (insert i I))
-    (hs : Step M sem σ g t B N τ) :
-    ∃ p', u = 1 ∧ f₁ = 0 ∧ Shadow τ T t o a I ∧ τ.pool.val t = some (c, p') ∧ Join r (share a (occupied l)) p' ∧ Lock τ l a k ∧
-      Covers τ t I ∧ ∀ j, j ≠ t → j ≠ i → View σ τ j := by
+    (hi : i ≠ t) (sh : Shadow σ T t o a (insert i I)) (w : Worker σ l a i k u f₁)
+    (hl : Lock σ l a k) (hc : Covers σ t (insert i I)) (hs : Step M sem σ g t B N τ) :
+    ∃ p', u = 1 ∧ f₁ = 0 ∧ Shadow τ T t o a I ∧ τ.pool.val t = some (c, p') ∧
+      Join r (share a (occupied l)) p' ∧ Lock τ l a k ∧ Covers τ t I ∧
+      ∀ j, j ≠ t → j ≠ i → View σ τ j := by
   obtain ⟨q, p', _, _, _, act, rfl⟩ := hs.join_inv ht
   cases act with
   | join _ Q _ hd htable hq =>

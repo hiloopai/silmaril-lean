@@ -3,8 +3,9 @@ module
 public import Silmaril.SSA.Refinement.NaturalOrder.CounterDefs
 public import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Replay
 
-/-! Standard-model calculations for Neel Krishnaswami's *ssa-v2* §§N6–N8.
-The singleton and handle arguments adapt Silmaril's `Refinement.Outbox.N5`. -/
+/-! Neel Krishnaswami, *ssa-v2*, concurrent invariant safety §1.3, N8.
+Compare two pools with a common exterior and return using an indexed
+simulation and the named-start renaming principle. -/
 
 @[expose] public section
 noncomputable section
@@ -16,12 +17,10 @@ open Outbox.N5 (part occupied Resources)
 open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
-  {D : Finset A} {l : A} {P : Finset A → Set (Val A × Resources A)}
-  {Sp : Finset A → Set (Resources A)}
+  {D : Finset A} {l : A}
 
 local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
-local notation "Tsig" => thrSigF A (Std.Fml A) (Ref.ModelD16.sig (Std.modelD16 A))
 
 variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v : ℕ}
   {g z : Resources A} {B N : Finset A}
@@ -69,7 +68,8 @@ private abbrev State (E : Pool.Env A (Heap A) (Std.Fml A) (Val A)) := Finset A �
 /-- Match a private computation against the return it can reach.
 After that point the two pools coincide, but the first can know more names. -/
 private inductive Ahead (E : Pool.Env A (Heap A) (Std.Fml A) (Val A)) : ℕ → State E → State E → Prop
-  | privateWork {D D' : Finset A} {σ : Config A} {q : E.Q} {T : Table A} {l t : A} {o : Option (Std.Fml A)} {n : ℕ} : D' ⊆ D → Stage T l t o σ n → n ≠ 0 →
+  | privateWork {D D' : Finset A} {σ : Config A} {q : E.Q} {T : Table A} {l t : A} {o : Option (Std.Fml A)} {n : ℕ} :
+      D' ⊆ D → Stage T l t o σ n → n ≠ 0 →
       Ahead E n (D, σ, q) (D', readyPool T l t o, q)
   | same {D D' : Finset A} {σ : Config A} {q : E.Q} : D' ⊆ D → Ahead E 0 (D, σ, q) (D', σ, q)
 
@@ -135,5 +135,26 @@ theorem compare [MulAction (FinPerm A) E.Q] {m : ℕ}
   obtain ⟨K, _, hd, hr, _⟩ := h'.schedule hf.choose_spec D
   exact PoolLe.of_sreach_le Heap.w1 Std.mt_equivariantD16 (Std.thr A).sem_smul hs ht hd hr
     (PoolLe.of_isim ahead_sim (fun _ _ _ hR => aligned hR) (ahead h (Finset.Subset.refl K)))
+
+theorem empty_no_div (h : σ.pool.dom = ∅) : ¬ (sys M sem E).Div (D, σ, q) := by
+  intro dv
+  rcases dv.unfold with ⟨i, _, hi⟩ | ⟨_, step, _⟩
+  · exact Finset.notMem_empty i (h ▸ FMap.mem_dom_of_eq_some hi)
+  · cases step with
+    | mk _ st _ => exact Finset.notMem_empty _ (h ▸ st.mem_pool)
+
+theorem Stage.no_div (stage : Stage T l t o σ n) : ¬ (sys M sem E).Div (D, σ, q) := by
+  intro dv
+  have bad := ahead_sim.div (ahead stage (Finset.Subset.refl D)) dv
+  rcases bad.unfold with ⟨i, _, hi⟩ | ⟨_, step, dv'⟩
+  · obtain rfl : i = t := Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some hi)
+    exact Tree.bot_ne_ret _ (Prod.mk.inj (Option.some.inj (hi.symm.trans (FMap.val_single_self ..)))).1
+  · cases step with
+    | @mk _ _ _ _ i _ _ _ _ st _ =>
+      obtain rfl : i = t := Finset.mem_singleton.mp st.mem_pool
+      obtain ⟨_, _, rfl⟩ := st.ret_inv (FMap.val_single_self ..)
+      unfold readyPool at dv'
+      rw [Cfg.one_dropThr_putOut] at dv'
+      exact empty_no_div rfl dv'
 
 end SSA.Refinement.NaturalOrder.N8.Proofs

@@ -3,8 +3,9 @@ module
 public import Silmaril.SSA.Refinement.NaturalOrder.CounterDefs
 public import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Exterior
 
-/-! Standard-model calculations for Neel Krishnaswami's *ssa-v2* §§N6–N8.
-The singleton and handle arguments adapt Silmaril's `Refinement.Outbox.N5`. -/
+/-! Neel Krishnaswami, *ssa-v2*, concurrent invariant safety §1.3, N8.
+Project environment table actions by deleting the invisible entries
+one at a time. -/
 
 @[expose] public section
 noncomputable section
@@ -16,12 +17,10 @@ open Outbox.N5 (part occupied Resources)
 open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
-  {D : Finset A} {l : A} {P : Finset A → Set (Val A × Resources A)}
-  {Sp : Finset A → Set (Resources A)}
+  {D : Finset A} {l : A}
 
 local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
-local notation "Tsig" => thrSigF A (Std.Fml A) (Ref.ModelD16.sig (Std.modelD16 A))
 
 variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v : ℕ}
   {g z : Resources A} {B N : Finset A}

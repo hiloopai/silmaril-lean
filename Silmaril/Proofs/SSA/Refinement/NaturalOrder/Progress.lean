@@ -4,8 +4,9 @@ public import Silmaril.SSA.Refinement.NaturalOrder.CounterDefs
 public import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Parent
 import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Steps
 
-/-! Standard-model calculations for Neel Krishnaswami's *ssa-v2* §§N6–N8.
-The singleton and handle arguments adapt Silmaril's `Refinement.Outbox.N5`. -/
+/-! Neel Krishnaswami, *ssa-v2*, concurrent invariant safety §1.3, N8.
+Prove that each private phase has an enabled pool step preserving
+the nominal support of the framed heap. -/
 
 @[expose] public section
 noncomputable section
@@ -17,8 +18,7 @@ open Outbox.N5 (part occupied Resources)
 open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
-  {D : Finset A} {l : A} {P : Finset A → Set (Val A × Resources A)}
-  {Sp : Finset A → Set (Resources A)}
+  {D : Finset A} {l : A}
 
 local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
