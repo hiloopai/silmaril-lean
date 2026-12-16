@@ -61,6 +61,25 @@ def image (P : Assn (model N) (A :: Γ)) : Assn (model N) (B :: Γ) where
   smul_mem π δ _ h := let ⟨x, w, hp, hm⟩ := h
     ⟨π • x, π • w, P.smul_mem π (δ.1, x) w hp, move_smul e π hm⟩
 
+/-- Store the second component and jump with the first. -/
+def put (s : Var Γ (.base .loc)) : RTm (model N) (.prod B (.base .val) :: Γ) (.arr B) .reg :=
+  .letpair (.var .z) (.op .write (.pair (.var (.s (.s (.s s)))) (.var .z))
+    (.app .stoup (.var (.s (.s .z)))))
+
+/-- The graph read by the ghost observation on an exact singleton. -/
+def foot : Assn (model N) (.prod B (.base .val) :: A :: Γ) where
+  sat δ := {p | ∃ v, e.graph δ.1.1 (δ.1.2, v) δ.2 ∧ p = Heap.single (e.address δ.1.1) v}
+  smul_mem := by
+    rintro π ⟨⟨γ, x⟩, y⟩ _ ⟨v, g, rfl⟩
+    refine ⟨π • v, e.equivariant π _ _ _ g, ?_⟩
+    change π • Heap.single (e.address γ) v = Heap.single (e.address (π • γ)) (π • v)
+    rw [Heap.smul_single, address, address, Model.val_smul]; rfl
+
+/-- The original syntax implementing the exchange. No client or entry
+assertion occurs in the code. -/
+def run : RTm (model N) Γ (.arr B) (.lab (.arr A)) :=
+  .lam (.observe (.prod B (.base .val)) e.foot (put (.s e.slot)))
+
 end Exchange
 
 open RecordBasis RecordSaturation

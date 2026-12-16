@@ -17,23 +17,23 @@ local notation "E" => HeapTypicality.effects N
 local notation "D" => Der (specs N) (HeapTypicality.effects N)
 
 def round (e : Exchange N Γ A B) : RTm I Γ (.arr A) (.lab (.arr A)) :=
-  .slet (.slet .stoup (run e.inverse)) (run e)
+  .slet (.slet .stoup e.inverse.run) e.run
 
 private theorem round_wk (e : Exchange N Γ A B) : (round e).wk (A := C) = round (e.lift C) := by
-  change RTm.slet (.slet .stoup (run e.inverse).wk) (run e).wk = _
+  change RTm.slet (.slet .stoup e.inverse.run.wk) e.run.wk = _
   rw [run_wk, run_wk]; rfl
 
 variable (e : Exchange N Γ A B) {P : Assn (model N) (A :: Γ)}
 
 theorem send (h : e.Enabled P) :
-    D (.lab .tot (.arr B (e.image P) .detNb) (run e) (.arr A P .detNb)) := by
+    D (.lab .tot (.arr B (e.image P) .detNb) e.run (.arr A P .detNb)) := by
   apply typed
   intro γ x w hp
   obtain ⟨y, u, hm⟩ := h γ x w hp
   exact ⟨y, u, hm, x, w, hp, hm⟩
 
 theorem receive (P : Assn I (A :: Γ)) :
-    D (.lab .tot (.arr A P .detNb) (run e.inverse) (.arr B (e.image P) .detNb)) :=
+    D (.lab .tot (.arr A P .detNb) e.inverse.run (.arr B (e.image P) .detNb)) :=
   typed _ fun _ _ _ ⟨x, w, hp, hm⟩ => ⟨x, w, reverse e hm, hp⟩
 
 theorem forget {P : Assn I (A :: Γ)} {Q : Assn I (B :: Γ)} {t : RTm I Γ (.arr B) (.lab (.arr A))}

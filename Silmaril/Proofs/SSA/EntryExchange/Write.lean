@@ -8,6 +8,7 @@ public import Silmaril.SSA.HeapTypicality.Blocks.Thms
 @[expose] public noncomputable section
 namespace SSA.EntryExchange.Proofs
 
+open Exchange (put foot)
 open Ref SSA.Std Nom SepAlg
 open scoped ProdAlg
 
@@ -19,21 +20,6 @@ local notation "D" => Der (specs N) (HeapTypicality.effects N)
 abbrev Loc : sig.Ty := .base .loc
 abbrev Word : sig.Ty := .base .val
 abbrev Bundle (B : sig.Ty) : sig.Ty := .prod B Word
-
-def put (s : Var Γ Loc) : RTm I (Bundle B :: Γ) (.arr B) .reg :=
-  .letpair (.var .z) (.op .write (.pair (.var (.s (.s (.s s)))) (.var .z))
-    (.app .stoup (.var (.s (.s .z)))))
-
-def foot (e : Exchange N Γ A B) : Assn I (Bundle B :: A :: Γ) where
-  sat δ := {p | ∃ v, e.graph δ.1.1 (δ.1.2, v) δ.2 ∧ p = Heap.single (e.address δ.1.1) v}
-  smul_mem := by
-    rintro π ⟨⟨γ, x⟩, y⟩ _ ⟨v, g, rfl⟩
-    refine ⟨π • v, e.equivariant π _ _ _ g, ?_⟩
-    change π • Heap.single (e.address γ) v = Heap.single (e.address (π • γ)) (π • v)
-    rw [Heap.smul_single, Exchange.address, Exchange.address, Model.val_smul]; rfl
-
-def run (e : Exchange N Γ A B) : RTm I Γ (.arr B) (.lab (.arr A)) :=
-  .lam (.observe (Bundle B) (foot e) (put (.s e.slot)))
 
 omit [Infinite N] in
 private theorem value_eq {k : N} {a b : Val N} {f g w : Heap N}
@@ -148,7 +134,7 @@ private theorem observe (s : Var Γ Loc) (Q : Assn I (B :: Γ)) (R : Assn I (Bun
 /-- Any postcondition covering one legal change on every input suffices. -/
 theorem typed (e : Exchange N Γ A B) {P : Assn I (A :: Γ)} {Q : Assn I (B :: Γ)}
     (h : ∀ γ x w, w ∈ P.sat (γ, x) → ∃ y u, e.Moves γ x w y u ∧ u ∈ Q.sat (γ, y)) :
-    D (.lab .tot (.arr B Q .detNb) (run e) (.arr A P .detNb)) := by
+    D (.lab .tot (.arr B Q .detNb) e.run (.arr A P .detNb)) := by
   have owns : (foot e).Entails (ptAny (.var (.s (.s e.slot)))) := by
     rintro ⟨⟨γ, x⟩, y⟩ _ ⟨v, _, rfl⟩
     rw [mem_ptAny, Std.val_var_s, Std.val_var_s]
@@ -163,13 +149,13 @@ theorem typed (e : Exchange N Γ A B) {P : Assn I (A :: Γ)} {Q : Assn I (B :: �
   rw [Std.val_var_s]
   exact ⟨u, i, hy⟩
 
-theorem run_wk (e : Exchange N Γ A B) : (run e).wk (A := C) = run (e.lift C) := by
+theorem run_wk (e : Exchange N Γ A B) : e.run.wk (A := C) = (e.lift C).run := by
   have hr : (foot e).ren (Ren.wk (A := C)).lift.lift = foot (e.lift C) := by
     apply Assn.ext
     rintro ⟨⟨⟨γ, z⟩, x⟩, y⟩
     change (foot e).sat ((model N).renEnv Ren.wk.lift.lift (((γ, z), x), y)) = _
     rw [Model.renEnv_lift, Model.renEnv_lift, Model.renEnv_wk]
     simp only [foot, Exchange.address, Exchange.lift, Std.val_var_s]
-  simp only [run, RTm.wk, RTm.ren, hr]; rfl
+  simp only [Exchange.run, RTm.wk, RTm.ren, hr]; rfl
 
 end SSA.EntryExchange.Proofs

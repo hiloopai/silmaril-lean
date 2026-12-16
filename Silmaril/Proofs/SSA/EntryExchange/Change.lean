@@ -65,18 +65,18 @@ theorem image_hidden : e.image (hidden R) = hidden ((e.lift Y).image R) := by
     exact ⟨x, u, ⟨y, h⟩, (lift_moves e).1 m⟩
 
 theorem wrap (d : EqAt L t u P) :
-    EqAt L (.slet t (run e.inverse)) (.slet u (run e.inverse)) (e.image P) :=
+    EqAt L (.slet t e.inverse.run) (.slet u e.inverse.run) (e.image P) :=
   .congSletLab d (forget (receive e P)).reflLab
 
 theorem wrap_wk (d : EqAt L.wk t.wk u.wk R) :
-    EqAt L.wk (RTm.slet t (run e.inverse)).wk (RTm.slet u (run e.inverse)).wk ((e.lift Y).image R) := by
-  change EqAt L.wk (.slet t.wk (run e.inverse).wk) (.slet u.wk (run e.inverse).wk) _
+    EqAt L.wk (RTm.slet t e.inverse.run).wk (RTm.slet u e.inverse.run).wk ((e.lift Y).image R) := by
+  change EqAt L.wk (.slet t.wk e.inverse.run.wk) (.slet u.wk e.inverse.run.wk) _
   rw [run_wk]
   exact wrap (e.lift Y) d
 
 theorem cancel (h : e.Enabled P)
     (dt : D (.lab .part L t (.arr A P .none))) (du : D (.lab .part L u (.arr A P .none)))
-    (d : EqAt L (.slet t (run e.inverse)) (.slet u (run e.inverse)) (e.image P)) :
+    (d : EqAt L (.slet t e.inverse.run) (.slet u e.inverse.run) (e.image P)) :
     EqAt L t u P := by
   have rd := forget (receive e P)
   exact cancel_encoding dt du (.sletLab .stoup rd) (forget (send e h)) (restore e h)

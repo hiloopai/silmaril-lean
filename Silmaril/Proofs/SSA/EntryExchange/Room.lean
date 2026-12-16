@@ -137,4 +137,32 @@ private theorem read_pass (ss all : List (Var Γ (.base .loc)))
 theorem stage {ss : List (Var Γ (.base .loc))} (h : Capacity ss P) : Staged P :=
   read_pass ss ss fun γ x w hw => let r := h γ x w hw; ⟨r.1, r.1, r.2⟩
 
+theorem single_iff (s : Var Γ (.base .loc)) : Capacity [s] P ↔
+    ∀ γ x w, w ∈ P.sat (γ, x) → ∃ v, w.val ((model N).val (.var s) γ) = some v ∧
+      (supp (𝔸 := N) x ⊆ supp γ ∪ v.names ∨ (v.names ⊆ supp γ ∧ (supp (𝔸 := N) x \ supp γ).card ≤ 1)) := by
+  have test (γ : (model N).env Γ) (x : (model N).ty A) (w : Heap N) (v : Val N)
+      (hv : w.val ((model N).val (.var s) γ) = some v) :
+      (supp (𝔸 := N) x \ (supp γ ∪ stored w (keys γ [s]))).card ≤ (usable γ w (keys γ [s])).card ↔
+      (supp (𝔸 := N) x ⊆ supp γ ∪ v.names ∨ (v.names ⊆ supp γ ∧ (supp (𝔸 := N) x \ supp γ).card ≤ 1)) := by
+    let k : N := (model N).val (.var s) γ
+    change w.val k = some v at hv
+    have eq : keys γ [s] = {k} := by simp [keys, k]
+    rw [eq]
+    simp only [usable, stored, Finset.singleton_biUnion, Finset.filter_singleton, hv, Option.elim_some]
+    by_cases h : v.names ⊆ supp γ
+    · rw [ite_eq_left h, Finset.card_singleton, Finset.union_eq_left.mpr h]
+      exact ⟨fun a => .inr ⟨h, a⟩, fun b => b.elim
+        (fun a => by rw [Finset.sdiff_eq_empty_iff_subset.mpr a]; exact Nat.zero_le _) And.right⟩
+    · simp only [h, ite_false, Finset.card_empty, Nat.le_zero, Finset.card_eq_zero,
+        Finset.sdiff_eq_empty_iff_subset, false_and, or_false]
+  constructor
+  · intro h γ x w hw
+    obtain ⟨a, b⟩ := h γ x w hw
+    have c : (model N).val (.var s) γ ∈ w.dom := a (by simp [keys])
+    obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((w.hdom _).mp c)
+    exact ⟨v, hv, (test γ x w v hv).1 b⟩
+  · intro h γ x w hw
+    obtain ⟨v, hv, b⟩ := h γ x w hw
+    exact ⟨by simpa [keys] using! Heap.mem_dom_of_eq_some hv, (test γ x w v hv).2 b⟩
+
 end SSA.EntryExchange.Proofs
