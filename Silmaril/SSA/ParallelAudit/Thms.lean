@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Thread.Total.Thms
+public import Silmaril.SSA.ParallelAudit.Associate.Thms
 public import Silmaril.SSA.ParallelAudit.Choice.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Progress
 
