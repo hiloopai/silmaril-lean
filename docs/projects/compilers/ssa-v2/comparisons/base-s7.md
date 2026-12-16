@@ -86,7 +86,7 @@ whose meaning is bounded. `arr_beta_exact` needs order reflection.
 | D | `newCommOp` `newCommInhale` `newCommExhale` `newCommObserve` `newCommNew` | Open | Open | Reordering binders with the specified renaming. |
 | D | `discard` `duplicate` `commuteRo` | Open | Open | Separate read-only producer typings, total for discard. |
 | D | `det` | Premise | Premise | Partial nonblocking and deterministic bounds plus choice equation. |
-| D | `replace` | Open | Open | The note asserts independence. Exact input, total nonblocking producer with fresh exit, no choice, surjectivity and frame. [Last-rule criteria](base-inhale-new.md) use additional caller evidence. |
+| D | `replace` | Open | Open | For the **printed** rule with a separate caller typing see [#12679](https://github.com/hiloopai/silmaril-lean/pull/12679). The columns refer to the Lean constructor. Exact input, total nonblocking producer with fresh exit, no choice, surjectivity and frame. [Last-rule criteria](base-inhale-new.md) use additional caller evidence. |
 
 [Unrestricted stoup contraction](../../ssa-base-structure.md) fails by
 `SSA.BaseStructure.Read.region_failure/label_failure`.
@@ -128,7 +128,53 @@ feeds the result of `R.ValueStep.contract` directly to `action` or
 | H | `allocNew` | Both, all | Both | `Move.allocNew/newAlloc`. Fresh allocation and [fresh room][room]. |
 | H | `havocFree` `havocWrite` | Both | Open | `strip_cell` with the indicated schema. `strip_havoc` alone yields `Fx.none` without an equation. |
 | H | `writeWrite` `allocWrite` `allocFree` `writeFree` `writeHavoc` | Open | Open | [Two-typing validity][valid]. No additional redundancy assertion in S7. |
-| H | `commute` | Open | Open | Two instruction preconditions on separated subheaps. The note asserts independence in general. This index does not establish it for the standard instance. |
+| H | `commute` | Open | Open | Two instruction preconditions on separated subheaps. [General independence](#independence-of-the-two-commute-typings) is proved with a different choice contract. The open columns concern only fixed `baseSpecs`. |
+
+### Independence of the two commute typings
+
+**The commute premises are independent in the general calculus.** Section 4.1 asks for partial typing at *some*
+grade. Section 4.7 requires independent actions with separated initial
+preconditions. Neither order's typing follows uniformly from the other
+and these premises. See [`SSA.BaseS7.Commute`][commute] and the
+[client][exchange-test] that refutes each implication for natural-number
+names, with the actual binder swap. The proofs work for any infinite
+name type with decidable equality.
+
+[The example][exchange-defs] retains the standard machine, the four
+mandatory §1.1 heap contracts and their freshness flags. Only the
+additional choice action's contract changes. Its ghost selects one of
+two valid specifications. Given one zero cell at `a`, choice promises
+nothing about the result heap. Given that cell and a disjoint zero cell,
+it promises the same two-cell predicate. The machine leaves the heap
+unchanged in both cases. The initial heap is the singleton at `a`.
+Allocation needs only the empty heap. The continuation ignores both
+results and frees `a`.
+
+| §4.7 instance | Typed order | Order with no typing |
+|---|---|---|
+| `f = alloc, g = ch` | Left | Right |
+| `f = ch, g = alloc` | Right | Left |
+
+* `inhabited_input`, `separate` and `orientations` verify the singleton,
+  both splits and the two instances of `CellRules.Rule.commute`.
+  `total` uses the new cell to select the stronger choice specification.
+  `independent` gives either mode at `Std.actFx .ch` (nonblocking only)
+  and excludes even an existential grade in the swapped order.
+* [`no_typing`][exchange-proof] excludes every exit refinement, mode,
+  grade and effect algebra for choice first. On a subheap of the
+  singleton, only the weak instance is possible. It leaves no key in
+  the frame and admits the empty heap as a post-state. Allocation can
+  then supply a key distinct from `a`, leaving free without its cell.
+  Induction on unrestricted `Der` preserves this obstruction through
+  framing, read-only invariance, existential witnesses and effect rules.
+  `any_equations` allows the region equation table to vary arbitrarily.
+* `valid` and `sound` validate the contracts and the full heap table,
+  using [`CellRules.commute`][exchange] with `LocalOutcomes.standard_i9`.
+  `original` totally types choice first with `Std.specs`. Its soundness
+  supplies the second **semantic** triple for the modified table.
+  `equation` derives exchange there and `equal` gives framed agreement.
+  This is a syntactic obstruction. It supplies no faulting execution
+  or independence result for the fixed `baseSpecs` table.
 
 ## Rules without an independent root rewrite
 
@@ -166,12 +212,15 @@ The [public client][client] also proves partial typing for that same program.
 
 ```sh
 root=Silmaril.SSA.BaseS7.Thms
-lake build --wfail +$root +Silmaril.SSA.BasePreservation.RootBeta.Thms +Silmaril.SSA.BasePreservation.Coarse.Thms
+exchange=Silmaril.SSA.BaseS7.Commute.Thms
+lake build --wfail +$exchange +$root +Silmaril.SSA.BasePreservation.RootBeta.Thms +Silmaril.SSA.BasePreservation.Coarse.Thms
 lake env lean -DwarningAsError=true tests/ssa/base-s7/Composition.lean
 lake env lean -DwarningAsError=true tests/ssa/base-s7/Client.lean
+lake env lean -DwarningAsError=true tests/ssa/base-s7/Commute.lean
 lake env lean -DwarningAsError=true tests/ssa/base-s7/Audit.lean
 lake env leanchecker --fresh $root
-make check CHECK_TARGETS=+$root
+lake env leanchecker --fresh $exchange
+make check CHECK_TARGETS="+$root +$exchange"
 ```
 
 The audit compares the tables with the imported inductive constructors
@@ -195,3 +244,8 @@ coverage does not settle rows marked open.
 [obstruction]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Obstruction.lean
 [client]: ../../../../../tests/ssa/base-s7/Client.lean
 [composed]: ../../../../../tests/ssa/base-s7/Composition.lean
+[commute]: ../../../../../Silmaril/SSA/BaseS7/Commute/Thms.lean
+[exchange-defs]: ../../../../../Silmaril/SSA/BaseS7/Commute/Defs.lean
+[exchange-proof]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Commute/Obstruction.lean
+[exchange]: ../../../../../Silmaril/SSA/MorphismCompleteness/CellExchange.lean
+[exchange-test]: ../../../../../tests/ssa/base-s7/Commute.lean
