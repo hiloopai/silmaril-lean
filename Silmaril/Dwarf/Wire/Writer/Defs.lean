@@ -45,5 +45,21 @@ def ReadsBack {α : Type} (r : Reader α) (v : α) (bs : List UInt8) : Prop :=
   ∀ c tail, c.bytes = bs ++ tail →
     ∃ rest, r c = .ok (v, rest) ∧ Advanced c rest bs.length ∧ rest.bytes = tail
 
+/-- Among all nonempty seven-bit spellings of this value, no spelling is shorter. -/
+def Shortest {α : Type} (value : Leb → α) (ds : Leb) : Prop :=
+  ∀ other, value other = value ds → ds.size ≤ other.size
+
+/-- A producer check. Preserve field errors, then detect redundant high digits. -/
+def checkSize {α : Type} (r : Reader α) (digits : α → Leb) : Parser α := fun c =>
+  match r c with
+  | .error err => .error (.field err)
+  | .ok (v, rest) =>
+    if rest.pos = c.pos + (digits v).size then .ok (v, rest)
+    else .error (.malformed "redundant LEB128 digits")
+
+def checkUleb : Parser Nat := checkSize Wire.uleb (unsignedDigits 9)
+
+def checkSleb : Parser Int := checkSize Wire.sleb (signedDigits 9)
+
 end Silmaril.Dwarf.Wire.Writer
 end
