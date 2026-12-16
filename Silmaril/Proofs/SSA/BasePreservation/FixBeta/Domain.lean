@@ -187,9 +187,8 @@ private theorem necessary {j : Judg (Std.model 𝔸) 𝓔} (d : Der (Std.specs �
   case op ih => exact op_bound ih
   all_goals first | exact trivial | exact fun _ _ _ => trivial | exact fun _ _ _ _ => trivial
 
-theorem no_unfold (m : Mode) (φ : Fx) :
-    ¬ Der (Std.specs 𝔸) 𝓔
-      (.lab m (Read.out 𝔸) (unfoldOnce (Read.exit 𝔸) (Read.body 𝔸)) (Read.input 𝔸 φ)) := by
+private theorem reject (φ : Fx) :
+    ¬ LabBound (unfoldOnce (Read.exit 𝔸) (Read.body 𝔸)) (Read.input 𝔸 φ) := by
   intro d
   obtain ⟨a⟩ := Infinite.nonempty 𝔸
   let γ : (Std.model 𝔸).env [Invariant.loc] := ((), a)
@@ -197,7 +196,7 @@ theorem no_unfold (m : Mode) (φ : Fx) :
   have hw : w ∈ (Read.input 𝔸 φ).at γ () := by
     change w ∈ (Invariant.cell 𝔸).sat γ
     simp only [Invariant.cell, Std.pt, Set.mem_ofPred_eq, Std.val_numT, Model.val, Model.var, γ, w]
-  obtain ⟨x, h, D, ⟨z, rfl⟩, hd, hs, go⟩ := necessary d γ () w hw
+  obtain ⟨x, h, D, ⟨z, rfl⟩, hd, hs, go⟩ := d γ () w hw
   change Disjoint {z} D at hd
   change {z} ∪ D ⊆ {a} at hs
   have za : z = a := Finset.mem_singleton.mp (hs (Finset.mem_union_left _ (Finset.mem_singleton_self _)))
@@ -213,5 +212,15 @@ theorem no_unfold (m : Mode) (φ : Fx) :
   have hj := atAny j
   rw [Finset.union_empty] at hi hj
   exact ne ((Finset.mem_singleton.mp hi).symm.trans (Finset.mem_singleton.mp hj))
+
+theorem no_unfold (m : Mode) (φ : Fx) :
+    ¬ Der (Std.specs 𝔸) 𝓔
+      (.lab m (Read.out 𝔸) (unfoldOnce (Read.exit 𝔸) (Read.body 𝔸)) (Read.input 𝔸 φ)) :=
+  fun d => reject φ (necessary d)
+
+theorem no_unfold_call (m : Mode) (ε : 𝓔.E [Invariant.loc]) :
+    ¬ Der (Std.specs 𝔸) 𝓔 (.reg m (Read.out 𝔸)
+      (.app (unfoldOnce (Read.exit 𝔸) (Read.body 𝔸)) .unit) (Invariant.cell 𝔸) ε) :=
+  fun d => reject .none (fun γ _ w hw => necessary d γ w hw)
 
 end SSA.BasePreservation.FixBeta.Proofs
