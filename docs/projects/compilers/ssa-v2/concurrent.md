@@ -13,24 +13,27 @@ Syntax §§1–3 (`concurrent/syntax.md`) and syntactic proofs (`concurrent/proo
 The target needs the language of terms, the derivability relation and
 a separate interpretation of that relation.
 
-- [ ] §§1–2. Signature, specifications, values, one stoup, typed labels,
-  logical variables, thread ids and locks. Compare semantic assertions
-  with closed syntactic formulas, fractions and levels. Match (E1–E7),
-  (F1–F9) and their uses. **Gap** Entailment and effect-order calculi
-  are parameters (§3.13).
-- [ ] §§3.1–3.10. Subtyping, ghost formers, effects on exits, partial and
-  total typing. Track availability and precision at every environment.
-  Total refill and fresh-inhale rules of the earlier calculus are omitted.
-- [ ] §§3.11–3.12. Fork, join, detach, newlock, acquire, release, destroy.
-  Distinguish formula identity from equivalence of assertions. Child
-  results are communicated by resources. Join returns no child value.
+- [x] §§1–2. [Common language, E1–E7 and F1–F9](comparisons/rules.md#common-language-and-assumptions).
+  Logical witnesses have signature types. Entailment and effect
+  order are semantic premises (§3.13). With unconditional
+  predicate weakening, `inhale_not_le_one` refutes F9 at
+  bottom. The later repair tests satisfiability.
+- [x] §§3.1–3.10. [Typing](comparisons/rules.md#threaded-judgements).
+  Label entry is contravariant. Jump includes the exit effect.
+  Total inhale requires availability even off the precondition.
+  The two compound total refill rules belong to the base calculus.
+- [x] §§3.11–3.12. Fork transfers precise ownership. Total join
+  and acquires test the level against the thread and all
+  obligations. Join transfers resources and returns no value.
+  **Negative** `equivalent_bodies` separates formula identity
+  in handles and lock shares from equivalence of their assertions.
 - [x] (S1) Intrinsic shape, `LTm.emb`, `CTm.erase`, `CTm.erase_emb`
   and strengthening. [Silmaril’s syntactic criterion](../ssa-concurrent-syntax.md)
   `erasable_iff` excludes thread nodes and live ghost variables.
   `erase_ssubst` requires success on both inputs.
-- [ ] (S2–S3) Renaming, weakening and substitution. (S5) Eliminate frame.
-  Check closure of signature axioms and of effect predicates under
-  substitution, `cDer_iff_noFrame` and the `Std.MetaAx` instances.
+- [x] (S2–S3, S5) Renaming and weakening follow from
+  `CDer.subst` with substitution closure. `cDer_iff_noFrame`
+  needs frame closure. `Std.MetaAx` discharges both.
 - [x] (S4) [Stoup substitution](../ssa-refined-concurrent.md).
   `subst_region`, `subst_label`, `subst_eq_region` and
   `subst_eq_label` allow `ro-inv` in the body when the old
@@ -57,17 +60,20 @@ a separate interpretation of that relation.
 - [x] (S6) Krishnaswami’s `cDerOn_iff_gen` characterizes typing
   judgments when all generating rules are admitted and `roInv`
   and both equality-based effect rules are excluded.
-- [ ] **Comparison** Check the resulting leaf inversion by former.
-  One block of structural rules suffices locally. Fresh binders and
-  stoup lets need the disjunction/existential tree.
-- [ ] (S7) β and stoup-β under the indicated rule restrictions.
-  Fix-β yields partial mode. Arrow β needs `CEffAlg.WkBound` and
-  preserves effect predicates. Check the required `LeEnv` instances.
-- [ ] (S7) Restricted rules for η by direction. Zero needs no typing premise, top goes
-  forward, conjunction backward, arrow forward off bottom and backward
-  with a representing effect. **Gap** Decision 33 proposes (F9) at
-  bottom. Check the [later arrow proof](corrections.md#after-the-pin)
-  under [decision 42](corrections.md#preconditions-and-typing).
+- [x] (S6) [Leaf inversion](comparisons/rules.md#threaded-judgements)
+  covers all formers. Fresh binders and stoup lets retain
+  the disjunction/existential tree. Even without the rule
+  exclusions one inhabited input forces global precision
+  for fork and newlock and the transfer condition in total mode.
+- [x] (S7) [β contractions](comparisons/rules.md#typing-preservation)
+  use the S6 restrictions. Stoup and fix also need closure
+  under substitution. Fix gives partial mode. Arrow β needs
+  `WkBound` and may change the effect while retaining
+  predicates. The standard table supplies both bounds.
+- [x] (S7) For η, zero needs no typing premise, top contracts
+  and label products expand. Arrow contracts off bottom.
+  Expansion needs a representing effect. The [later proof](corrections.md#after-the-pin)
+  at bottom uses F9 and admission of all label formers.
 - [x] (S7) [Additional typings](../ssa-concurrent-syntax.md).
   `product_eta` contracts **label** product η in either mode.
   `arrow_eta` and `arrow_expand` cover a partial arrow in both
@@ -86,15 +92,20 @@ a separate interpretation of that relation.
   premises that made the examples work.
   See [Krishnaswami’s later η proofs](corrections.md#rewriting-under-the-precondition)
   with the restrictions on inhale and the effect rules.
-- [ ] (S7) Observe, discard-new, inhale/exhale cancellation, exhale
-  weakening and widening, and four ghost commutations. **Negative**
-  `not_inhale_jump_fresh` refutes forward typing for new-inhale.
-  `new_new`, `new_action`, `new_observe`, `fix_natural`
-  and `fix_diagonal` give both typings from a common body or
-  compatible invariants. **Obligation** Invert arbitrary typings,
-  compare exact effects with preservation of their predicates
-  and check the remaining thread laws. `fork_join_expansion_fails`
-  separates one direction for a transfer of a cell.
+- [x] (S7) `MetaLawLeft` contracts observation, discard-new and
+  available cancellation. `MetaLawWeaken` covers both
+  directions of exhale weakening. `MetaComm` and
+  `MetaCommExhale` prefix the exchanged generators to
+  the old bound. Keep total availability, determinate removal,
+  rule admission and `LeEnv` where required.
+  **Negative** `not_inhale_jump_fresh` refutes forward typing
+  for new-inhale. `fork_join_expansion_fails` separates one
+  direction for a transferred cell. `new_new`, `new_action`,
+  `new_observe`, `fix_natural` and `fix_diagonal` give
+  both typings from a common body or compatible invariants.
+- [ ] **Obligation** For S7 beyond these sufficient premises,
+  test arbitrary endpoint typings and exact effect preservation
+  by direction, including thread laws.
 - [x] (S8) Beyond single `LAx` steps, `lift_basic` lifts equations
   without pure uniformity, given a closed invariant respected by
   endpoint actions. `lift_full` uses an extended rule system.
@@ -160,10 +171,13 @@ a separate interpretation of that relation.
   syntactic erasure. See [the closed operational results](corrections.md#fork-preconditions-and-choice)
   for executable graphs and separated terms.
   (S11) is (T4).
-- [ ] (S10, S13, S14) One inductive family for typing and equality,
-  rule-restricted `CDerOn`, `cDer_iff_noThen` with sub-effect, derived
-  spawn and par including obligations. Audit generated constructors
-  and their rule restrictions.
+- [x] (S10, S13, S14) [Rule indices](comparisons/rules.md#check-the-public-api)
+  cover all 116 threaded and 123 base constructors.
+  `CDerOn` restricts a single positive family. Eliminating
+  sequencing needs sub-effect and, for effect transfer,
+  equation regrading. Derived `spawn` has an empty result
+  formula. `par` is partial. `parObs` keeps the obligation
+  token with a level bound.
 
 ## Safety
 

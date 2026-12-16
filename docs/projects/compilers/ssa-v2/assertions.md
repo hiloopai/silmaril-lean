@@ -219,12 +219,12 @@ tree calculus changes the semantics.
 
 ## Refinement
 
-- [ ] Base §§1–3, theory §0. Match sorts, substitutions, separation
-  and entailment (E1–E7), effects (F1–F6) and state/action conditions
-  to `Ref.Assn`, `Ref.Effect`, `Ref.Model`. Record where Boolean
-  assertions, exact empty state and finite support are used. Source
-  assertions denote equivariant families of sets. Explicit syntax,
-  entailment rules and arbitrary logical sorts need separate treatment.
+- [x] Base §§1–3, theory §0. [E1–E7, F1–F6, I0–I8 and W1–W2](comparisons/rules.md#common-language-and-assumptions).
+  Assertions are equivariant families of sets with Boolean
+  operations and singleton empty state. Logical witnesses have
+  signature types. Fresh substitution gives inclusion.
+  Entailment and purity use the model. Bare `EffAlg` only
+  assumes the implications needed for soundness.
 - [x] (S2–S5, S13) [Base structural rules](../ssa-base-structure.md).
   `der_iff_noThen_noFrame` eliminates sequencing and frames under
   the laws of the effect order and representation of exit effects.
@@ -260,6 +260,11 @@ tree calculus changes the semantics.
   from the code and needs a total typing without `roInv`.
   `stored_weakened` recovers all four weakened judgments
   of the counterexample under the exact allocation contract.
+- [x] **Proof strategy refuted** [Standard ghost producer](../ssa-base-structure.md).
+  `ghost_no_last_replace` excludes every final replacement
+  inference after weakening. The added location would have
+  to be fresh for itself. `ghost_equation` permits another
+  derivation using explicit generation of a name.
 - [ ] **Obligation** (S2) Test a replacement producer using
   observation or needing both `roInv` and effect transfer
   with the original allocation contract. With weaker contracts
@@ -283,15 +288,21 @@ tree calculus changes the semantics.
   contractions for `Ref.Der`, including expansion under a
   context. The [concurrent rules](concurrent.md#judgements)
   have different side conditions.
-- [ ] Base §4, theory §1.9. Check semantic equality with safety of both
-  sides, including effects, subtyping, congruence, fix, instruction axioms,
-  refinement by choice and equality up to havoc. Dead-store elimination
-  needs the premise at arbitrary contents of the cell under the frame.
-- [ ] Theory §§6.1–6.3, 6.6 (S11, T1–T3). `Ref.Sound` defines `Der`
-  and `Der.sound`. Keep equivariance, no invention of names, (W1),
-  (W2), specification validity and signature-axiom validity. Instantiate
-  each heap axiom for these judgements separately from the standard
-  concurrent instance. Recover the older effect rules explicitly.
+- [x] Base §4, theory §1.9. [Equations and derived rules](comparisons/rules.md#base-equations-and-soundness).
+  Equality uses both triples and fixed-frame agreement.
+  `choice_iff` tests inclusion of returns and possible
+  divergence. There is no congruence for base `par`.
+  `dead_store` tests the suffix at every cell value
+  under the same frame. `derive_variant` uses explicit
+  typings for stoup contractions.
+- [x] Theory §§6.1–6.3, 6.6 (S11, T1–T3). `base_sound`
+  discharges the additional heap equation table on `RTm`.
+  The original `Std.specs` axiom field is empty.
+  `Der.sound` requires equivariance, no invention, W1,
+  W2 and valid specifications and axioms. With the
+  ordinary triple, probes characterize the effect tests.
+  `uniform_fix_total` recovers iteration followed by
+  the exit at a uniform grade.
 - [x] [Base (S8–S9)](../ssa-conservativity.md#the-sequential-calculus-includes-uniformity).
   `Sequential.lift` includes pure uniformity via `Der.fixSim`.
   It uses `FreePre` and `Grades`. A common sufficient frame
@@ -305,14 +316,27 @@ tree calculus changes the semantics.
   by strict exactness. `cell_not_equal` separates the programs
   for a cell of unspecified contents. Compare the reverse order
   in [concurrent (S12)](concurrent.md#judgements).
-- [ ] **Conjecture** Issues (`lab-assertions-issues.md`) §§1–2.
-  Lifting at restrictive exits from endpoint typings alone and
-  criteria for erasure with general continuations. The
-  [threaded (S8) refutation](concurrent.md#judgements) uses
-  a rule induction that does not cover `Ref.Der`.
-- [ ] **Research** Issues §§3–4. Compare one- and two-argument fix and
-  alternative policies on names available to inhale. Keep the
-  unadopted designs distinct.
+- [x] (S8) [Standard heap at arbitrary refinements](../ssa-sequential-exits.md).
+  `RestrictiveExits.Sequential.lift_heap` lifts **every**
+  `LEqv` from a single typing of either embedded endpoint,
+  including allocation and pure uniformity. Preserve the
+  precondition and all exits. The conclusion uses standard
+  sequential effects. `lift_standard` states the substitution,
+  order and grade laws sufficient for another effect algebra.
+  `rewrite_partial` recovers a partial typing at the
+  original grade. `rewrite_reg` with a second typing keeps
+  its mode. Totality of one endpoint alone gives no total
+  typing of the other by this argument.
+- [ ] **Conjecture** Issues §§1–2. Test other specifications
+  or effect algebras and erasure with general continuations.
+  The [threaded S8 refutation](concurrent.md#judgements)
+  uses a rule induction outside the base calculus.
+- [x] [Issues §§3–4](comparisons/rules.md#base-equations-and-soundness).
+  Unary fix under a stoup let preserves denotation and
+  both modes. Giving inhale all state names allows
+  `frame_name` to reveal an external address.
+- [ ] **Research** Prove the laws of a full machine using
+  the alternative policy on names.
 
 ## Executions
 
