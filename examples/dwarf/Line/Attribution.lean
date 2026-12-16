@@ -52,15 +52,19 @@ public def main (args : List String) : IO Unit := do
   let primary ← input dir "main.c"
   let header ← input dir "step.h"
   let zero := cc == "clang" && version == "5"
-  let h := if zero then 1 else 2
+  let second := cc == "clang" && version == "4"
+  let h := if cc == "clang" then 1 else 2
+  let mainNo := if second then 2 else if zero then 0 else 1
   let obs : Inputs := {
     invocation := ⟨bytes dir, bytes dir, 10⟩
-    assigned := fun n => if n = h then some 20 else if n < h then some 10 else none
+    assigned := fun n =>
+      if n = h then some 20 else if n = mainNo ∨ (version = "5" ∧ n = 0) then some 10 else none
     opened := fun id => if id = 10 then some primary else if id = 20 then some header else none }
   let pc : PC := ⟨addr,0⟩
   let sample : Attribution.Samples := {
     points := [⟨.declaration mainId,10,3,none⟩, ⟨.declaration stepId,20,1,none⟩,
                ⟨.call call,10,4,some 10⟩]
+    primary4 := if second then some mainNo else none
     pcs := [pc]
     sources := fun _ => [some ⟨20,2,3,0⟩]
     policy := if zero then .dwarf5Primary else .section214 }
@@ -68,6 +72,8 @@ public def main (args : List String) : IO Unit := do
   unless start > 0 && ut.stmtList > 0 do throw (IO.userError "expected nonzero offsets")
   if (Attribution.point ut obs (.declaration foreign) sample.policy false).isOk then
     throw (IO.userError "resolved another CU's declaration")
+  if second && (checkUnit image start obs).isOk then
+    throw (IO.userError "accepted primary number 2 under the original first-file policy")
   if zero && (Attribution.point ut obs (.call call)).isOk then
     throw (IO.userError "accepted zero as a file under section 2.14")
   if Attribution.agrees ut obs { sample with sources := fun _ => [some ⟨10,4,10,0⟩] } then

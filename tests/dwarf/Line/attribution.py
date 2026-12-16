@@ -12,7 +12,7 @@ def main():
         root = Path(directory)
         (root / "before.c").write_text("int before(void) { return 0; }\n")
         (root / "main.c").write_text(
-            'int bias;\n#include "step.h"\nint main(int argc, char **argv) {\n'
+            '/* Force an inline instance. */\n#include "step.h"\nint main(int argc, char **argv) {\n'
             "  return step(argc);\n}\n"
         )
         (root / "step.h").write_text(

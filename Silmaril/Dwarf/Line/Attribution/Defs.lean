@@ -13,6 +13,43 @@ def Read (ut : UnitTable) (h : History) (inv : Invocation) (n id : Nat) : Prop :
   ∃ src, (∀ j, h.assigned n j ↔ j = id) ∧ (∀ other, h.opened id other ↔ other = src) ∧
     NamesInput ut.table inv.imageDir n src
 
+def AllReads (ut : UnitTable) (h : History) (inv : Invocation) : Prop :=
+  ∀ n f, ut.table.header.version.file? ut.table.matrix.files n = some f → ∃ id, Read ut h inv n id
+
+/-- DWARF 4 §§6.2.4 and 6.2.5.3 allow the primary at a positive number
+in the final table. The v5 first-entry policy is unchanged. -/
+structure Primary4 (ut : UnitTable) (h : History) (inv : Invocation) (n : Nat) : Prop where
+  cu : ut.cu.header.version = .v4
+  table : ut.table.header.version = .v4
+  cwd : Anchored inv.imageDir ut.compDir inv.cwd
+  entry : ∃ f, ut.table.header.version.file? ut.table.matrix.files n = some f ∧
+    f.name = ut.name ∧ f.directory = 0
+  input : Read ut h inv n inv.primary
+
+/-- With no override the original primary and inventory checks apply. -/
+def Inventory (ut : UnitTable) (h : History) (image : Image) (start : Nat) (inv : Invocation) :
+    Option Nat → Prop
+  | none => Identified h image start ut inv
+  | some n => h.emitted image (image.id start) inv ∧ Primary4 ut h inv n ∧ AllReads ut h inv ∧
+      ∀ r, .row r ∈ ut.table.matrix.entries → ut.table.keeps r
+
+def checkPrimary4 (ut : UnitTable) (obs : Inputs) (n : Nat) : Bool :=
+  let t := ut.table
+  match t.header.version.file? t.matrix.files n with
+  | none => false
+  | some f =>
+    decide (ut.cu.header.version = .v4 ∧ t.header.version = .v4 ∧ f.name = ut.name ∧
+      f.directory = 0 ∧ obs.assigned n = some obs.invocation.primary ∧
+      anchor obs.invocation.imageDir ut.compDir = obs.invocation.cwd)
+
+def inventory (ut : UnitTable) (obs : Inputs) : Option Nat → Bool
+  | none => checkInputs ut obs
+  | some n =>
+    let t := ut.table
+    checkPrimary4 ut obs n &&
+      (List.range t.matrix.files.size).all (fun i => checkFile t obs (t.header.version.number i)) &&
+      t.matrix.entries.all (fun e => match e with | .stop _ => true | .row r => decide (t.keeps r))
+
 /-- Used after checking the entire CU inventory once. An observation cannot
 manufacture a file number outside the actual table. -/
 def fileId (ut : UnitTable) (obs : Inputs) (n : Nat) : Bindings.Result Nat :=
@@ -86,6 +123,7 @@ structure Samples where
   pcs : List PC
   sources : PC → List (Option Mark)
   policy : Bindings.FilePolicy := .section214
+  primary4 : Option Nat := none
 
 def agrees (ut : UnitTable) (obs : Inputs) (sample : Samples) : Bool :=
   sample.points.all (fun p => decide ((point ut obs p.anchor sample.policy p.column.isSome).toOption = some p)) &&
@@ -97,8 +135,10 @@ def agrees (ut : UnitTable) (obs : Inputs) (sample : Samples) : Bool :=
 /-- Load actual section bytes, check all files, then check every sample. -/
 def check (image : Image) (start : Nat) (obs : Inputs) (sample : Samples) :
     Except LinkError UnitTable := do
-  let ut ← checkUnit image start obs
-  if agrees ut obs sample then .ok ut else .error (.mismatch "source coordinates")
+  let ut ← openUnit image start
+  if inventory ut obs sample.primary4 then
+    if agrees ut obs sample then .ok ut else .error (.mismatch "source coordinates")
+  else .error (.mismatch "compiler inputs")
 
 /-- Compiler truth over an externally specified set of concrete coordinates
 and an operation domain. Neither relation is derived from debug information. -/
@@ -116,9 +156,9 @@ structure Evidence (origin : Origin) (image : Image) (start : Nat) (obs : Inputs
   sources : ∀ pc, origin.domain pc → ∀ x, x ∈ sample.sources pc ↔ origin.sources pc x
 
 structure Correct (origin : Origin) (image : Image) (start : Nat) (ut : UnitTable)
-    (inv : Invocation) (policy : Bindings.FilePolicy) : Prop where
+    (inv : Invocation) (policy : Bindings.FilePolicy) (primary4 : Option Nat := none) : Prop where
   linked : Linked image start ut
-  identified : Identified origin.files image start ut inv
+  identified : Inventory ut origin.files image start inv primary4
   points : ∀ p, origin.points p → Describes ut origin.files inv policy p
   pcs : ∀ pc, origin.domain pc → ut.table.header.acceptsPC pc ∧
     ∀ x, At ut origin.files inv pc x ↔ origin.sources pc x

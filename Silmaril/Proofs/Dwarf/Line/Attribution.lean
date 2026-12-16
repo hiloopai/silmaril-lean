@@ -3,6 +3,8 @@ module
 public import Silmaril.Dwarf.Line.Attribution.Defs
 import Silmaril.Dwarf.Bindings.Thms
 import Silmaril.Dwarf.Info.Thms
+import Silmaril.Proofs.Dwarf.Line.Files
+import Silmaril.Proofs.Dwarf.Line.Unit
 import Silmaril.Proofs.Dwarf.Line.Identity
 import Silmaril.Proofs.Dwarf.Line.Matrix
 
@@ -14,17 +16,40 @@ open Bindings.Projection
 variable {h : History} {image : Image} {start : Nat} {ut : UnitTable} {obs : Inputs}
 
 private theorem file_sound (w : Witnessed h image (image.id start) obs)
-    (files : Identified h image start ut obs.invocation) {n id : Nat}
+    (files : AllReads ut h obs.invocation) {n id : Nat}
     (ok : fileId ut obs n = .ok id) : Read ut h obs.invocation n id := by
   unfold fileId at ok
   split at ok
   · rename_i f j hf hj
     cases Except.ok.inj ok
-    obtain ⟨i, src, assigned, opened, names⟩ := files.files n f hf
+    obtain ⟨i, src, assigned, opened, names⟩ := files n f hf
     have eq := (assigned _).mp ((w.assigned n _ hj _).mpr rfl)
     subst i
     exact ⟨src, assigned, opened, names⟩
   · contradiction
+
+theorem inventory_sound (w : Witnessed h image (image.id start) obs) {primary4 : Option Nat}
+    (ok : inventory ut obs primary4 = true) :
+    Inventory ut h image start obs.invocation primary4 ∧ AllReads ut h obs.invocation := by
+  cases primary4 with
+  | none =>
+    have full := checkInputs_sound w ok
+    exact ⟨full, full.files⟩
+  | some n =>
+    simp only [inventory, Bool.and_eq_true, List.all_eq_true] at ok
+    obtain ⟨⟨primary, files⟩, rows⟩ := ok
+    have all : AllReads ut h obs.invocation := by
+      intro i f found
+      obtain ⟨k, hk, rfl⟩ := numbers_cover found
+      exact checkFile_sound w (files k hk)
+    refine ⟨⟨w.emitted, ?_, all, fun r mem => of_decide_eq_true (rows _ mem)⟩, all⟩
+    simp only [checkPrimary4] at primary
+    split at primary
+    · contradiction
+    · rename_i f hf
+      obtain ⟨cu, table, name, dir, assigned, cwd⟩ := of_decide_eq_true primary
+      exact ⟨cu, table, (anchor_iff ..).mp cwd, ⟨f, hf, name, dir⟩,
+        file_sound w all (by simp [fileId, hf, assigned])⟩
 
 private theorem base_sound {t : Info.Target} {a : Bindings.Anchor} {b : Nat}
     (ok : coordinateBase t a = .ok b) :
@@ -77,7 +102,7 @@ private theorem positive {t : Info.Target} {code n : Nat} {v : Option Nat}
 variable {anchor : Bindings.Anchor} {policy : Bindings.FilePolicy} {precise : Bool} {p : Point}
 
 theorem point_sound (w : Witnessed h image (image.id start) obs)
-    (files : Identified h image start ut obs.invocation)
+    (files : AllReads ut h obs.invocation)
     (ok : point ut obs anchor policy precise = .ok p) :
     p.anchor = anchor ∧ p.column.isSome = precise ∧ Describes ut h obs.invocation policy p := by
   unfold point at ok
@@ -121,7 +146,7 @@ private theorem unique_read {inv : Invocation} {n i j : Nat}
   exact (hb i).mp ((ha i).mpr rfl)
 
 private theorem map_marks (w : Witnessed h image (image.id start) obs)
-    (files : Identified h image start ut obs.invocation)
+    (files : AllReads ut h obs.invocation)
     (hits : List Span) {xs : List (Option Mark)}
     (ok : hits.mapM (fun s => do return mark s.row (← fileId ut obs s.row.regs.file)) = .ok xs)
     (x : Option Mark) :
@@ -147,7 +172,7 @@ private theorem map_marks (w : Witnessed h image (image.id start) obs)
       · exact .inr ⟨a, mem, j, hj, he⟩
 
 theorem lookup_exact (w : Witnessed h image (image.id start) obs)
-    (files : Identified h image start ut obs.invocation) {pc : PC} {xs : List (Option Mark)}
+    (files : AllReads ut h obs.invocation) {pc : PC} {xs : List (Option Mark)}
     (ok : Attribution.lookup ut obs pc = .ok xs) :
     ut.table.header.acceptsPC pc ∧ ∀ x, x ∈ xs ↔ At ut h obs.invocation pc x := by
   unfold Attribution.lookup Table.lookup at ok
@@ -162,15 +187,16 @@ theorem lookup_exact (w : Witnessed h image (image.id start) obs)
 theorem check_sound {o : Origin} {sample : Samples}
     (e : Evidence o image start obs sample)
     (ok : Attribution.check image start obs sample = .ok ut) :
-    Correct o image start ut obs.invocation sample.policy := by
+    Correct o image start ut obs.invocation sample.policy sample.primary4 := by
   simp only [Attribution.check, ok_bind] at ok
   obtain ⟨u, bytes, ok⟩ := ok
+  cases hc : inventory u obs sample.primary4 <;> simp [hc] at ok
   split at ok
   · rename_i checked
     cases Except.ok.inj ok
-    obtain ⟨linked, ids⟩ := checkUnit_sound e.reads bytes
+    obtain ⟨inv, ids⟩ := inventory_sound e.reads hc
     simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at checked
-    refine ⟨linked, ids, ?_, ?_⟩
+    refine ⟨openUnit_sound bytes, inv, ?_, ?_⟩
     · intro p hp
       have yes := checked.1 p ((e.points p).mpr hp)
       cases r : point ut obs p.anchor sample.policy p.column.isSome <;> simp [r, Except.toOption] at yes
