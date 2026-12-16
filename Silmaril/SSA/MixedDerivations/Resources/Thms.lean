@@ -27,7 +27,7 @@ theorem give_left (hj : Join b a p) (ha : (project a, Obs.none) ∈ A)
 theorem known_token {t : Tok 𝔸 L} (hk : Known D V a)
     (hs : supp (𝔸 := 𝔸) ((emp, t) : Atomic.APart 𝔸 F L) ⊆ D)
     (hj : Join a (emp, t) p) : Known D V p :=
-  (known_join hj).mpr ⟨hk, cur_emp V, hk.2.1, hs⟩
+  (known_join hj).mpr ⟨hk, current_emp V, hk.2.1, hs⟩
 
 theorem project_token (t : Tok 𝔸 L) : project ((emp, t) : Atomic.APart 𝔸 F L) = (emp, t) :=
   rfl

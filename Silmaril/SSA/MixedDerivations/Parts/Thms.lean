@@ -26,7 +26,7 @@ theorem precise (hp : Precise sem φ) : RPrecise (meaning sem) φ :=
 
 /-- When a part arrives from a lock or a child, merge the two views
 and add the names of the transferred part and the publishing view. -/
-theorem arrive (hk : Known D V a) (hb : Cur U b.1.1) (hj : Join a b p) :
+theorem arrive (hk : Known D V a) (hb : Current U b.1) (hj : Join a b p) :
     Known (D ∪ supp b ∪ supp U) (V ⊔ U) p :=
   Proofs.SSA.MixedDerivations.arrive hk hb hj
 

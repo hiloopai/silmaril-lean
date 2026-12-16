@@ -16,7 +16,7 @@ variable {𝔸 F L X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
 abbrev Post (𝔸 F L X : Type) := X → Set (LPart 𝔸 (State 𝔸 F) L)
 
 def resultSet (A : Post 𝔸 F L X) (o : Obs) : Set (X × RA.View 𝔸 × Atomic.APart 𝔸 F L) :=
-  {y | (∃ O, (project y.2.2, o.set O) ∈ A y.1) ∧ Cur y.2.1 y.2.2.1.1}
+  {y | (∃ O, (project y.2.2, o.set O) ∈ A y.1) ∧ Current y.2.1 y.2.2.1}
 
 theorem result_set (A : Post 𝔸 F L X) (o : Obs) (O : Finset ℕ) :
     resultSet A (o.set O) = resultSet A o := by simp only [resultSet, Obs.set_set]

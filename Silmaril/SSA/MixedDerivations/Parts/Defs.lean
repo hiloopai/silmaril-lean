@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.MixedSafety.Stage.Defs
+public import Silmaril.SSA.MixedDerivations.Current.Thms
 
 /-! Lift assertions about heaps with protocol cells to Neel Krishnaswami's
 history model. Keep cells and all thread tokens unchanged. -/
@@ -17,11 +17,11 @@ noncomputable def project (p : Atomic.APart 𝔸 F L) : Part 𝔸 (State 𝔸 F)
 
 /-- Thread and lock formulas at a view. Owned histories must be current. -/
 def meaning (sem : L → Set (Part 𝔸 (State 𝔸 F) L)) : RSem 𝔸 (Atomic.CMem 𝔸 F) L :=
-  fun φ V => {p | project p ∈ sem φ ∧ Cur V p.1.1}
+  fun φ V => {p | project p ∈ sem φ ∧ Current V p.1}
 
 /-- Knowledge required at a typed continuation. -/
 def Known (D : Finset 𝔸) (V : RA.View 𝔸) (p : Atomic.APart 𝔸 F L) : Prop :=
-  Cur V p.1.1 ∧ supp (𝔸 := 𝔸) V ⊆ D ∧ supp (𝔸 := 𝔸) p ⊆ D
+  Current V p.1 ∧ supp (𝔸 := 𝔸) V ⊆ D ∧ supp (𝔸 := 𝔸) p ⊆ D
 
 variable {a b p : Atomic.APart 𝔸 F L} {V : RA.View 𝔸} {D D' : Finset 𝔸}
 
@@ -37,7 +37,7 @@ theorem Known.grow (h : Known D V p) (hd : D ⊆ D') : Known D' V p :=
 
 theorem known_join (hj : Join a b p) : Known D V p ↔ Known D V a ∧ Known D V b := by
   unfold Known
-  rw [cur_join hj.1.1, Atomic.cpart_w1 _ _ _ hj, Finset.union_subset_iff]
+  rw [current_join hj.1, Atomic.cpart_w1 _ _ _ hj, Finset.union_subset_iff]
   tauto
 
 end Silmaril.SSA.MixedDerivations

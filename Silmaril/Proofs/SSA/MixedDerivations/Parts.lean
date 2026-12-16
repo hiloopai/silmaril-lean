@@ -34,9 +34,9 @@ theorem precise (hp : Precise sem φ) : RPrecise (meaning sem) φ := by
 
 /-- When a part arrives from a lock or a child, merge the two views
 and add the names of the transferred part and the publishing view. -/
-theorem arrive (hk : Known D V a) (hb : Cur U b.1.1) (hj : Join a b p) :
+theorem arrive (hk : Known D V a) (hb : Current U b.1) (hj : Join a b p) :
     Known (D ∪ supp b ∪ supp U) (V ⊔ U) p := by
-  refine ⟨(cur_join hj.1.1).mpr ⟨hk.1.mono (RA.View.le_sup_left _ _),
+  refine ⟨(current_join hj.1).mpr ⟨hk.1.mono (RA.View.le_sup_left _ _),
     hb.mono (RA.View.le_sup_right _ _)⟩, ?_, ?_⟩
   · exact (RA.View.supp_sup_subset V U).trans (Finset.union_subset
       ((hk.2.1.trans Finset.subset_union_left).trans Finset.subset_union_left) Finset.subset_union_right)

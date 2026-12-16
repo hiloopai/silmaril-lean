@@ -35,11 +35,11 @@ theorem held_frame (hg : ViewGrows N) {P R : Set (LPart 𝔸 (State 𝔸 F) L)}
     Held N sem E (fun x => star (A x) R) D V c p o := by
   obtain ⟨⟨x, t⟩, ⟨y, u⟩, hx, hy, hj, ho⟩ := hp
   obtain ⟨a, b, hab, rfl, rfl, ha, hb⟩ := split hk hj
-  have hs := RSafeX.frame_sem hg (F := fun V => {q | (project q, u) ∈ R ∧ Cur V q.1.1})
+  have hs := RSafeX.frame_sem hg (F := fun V => {q | (project q, u) ∈ R ∧ Current V q.1})
     (fun _ _ hV _ hz => ⟨hz.1, hz.2.mono hV⟩) (h a t hx ha) hab ⟨hy, hb.1⟩
   refine hs.conseq ?_ fun _ _ ⟨_, _, _, he, _⟩ => he.elim
   rintro _ _ ⟨a', b', hj', ⟨⟨O, hy'⟩, ca⟩, hf, cb⟩
   obtain ⟨O', ho'⟩ := keep_frame ho O
-  exact ⟨⟨O', _, _, hy', hf, project_join hj', ho'⟩, (cur_join hj'.1.1).mpr ⟨ca, cb⟩⟩
+  exact ⟨⟨O', _, _, hy', hf, project_join hj', ho'⟩, (current_join hj'.1).mpr ⟨ca, cb⟩⟩
 
 end Silmaril.Proofs.SSA.MixedDerivations
