@@ -3,6 +3,10 @@ module
 public import Silmaril.SSA.ContextHoles.Defs
 public import Silmaril.SSA.Krishnaswami.Std.EqTEqCtx.Thms
 public import Silmaril.SSA.PoolBisim.Thms
+import Silmaril.Proofs.SSA.ContextHoles.Consequences
+import Silmaril.Proofs.SSA.ContextHoles.Interpretation
+import Silmaril.Proofs.SSA.ContextHoles.Coverage
+import Silmaril.Proofs.SSA.ContextHoles.Substitution
 
 /-!
 # Context substitution and unbounded outcomes in Neel Krishnaswami’s concurrent SSA
@@ -22,6 +26,97 @@ open scoped Pointwise ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Model 𝔸 S W} {T : ThrModel I} {Γ₀ : Ctx S} {l₀ : S.LTy}
 
+/-- Interpretation agrees with plugging, for every region and label context. -/
+theorem eval_plug {Γ : Ctx S} {l : S.LTy} {p : S.CTy}
+    (C : CCtx T Γ₀ l₀ Γ l p) (t : CTm T Γ₀ l₀ .reg) :
+    eval t.den C = (C.plug t).den :=
+  Proofs.eval_plug C t
+
+/-- Renaming under binders acts on the hole by the pinned `renHole`. -/
+theorem eval_ren {Γ Δ : Ctx S} {l : S.LTy} {p : S.CTy}
+    (C : CCtx T Γ₀ l₀ Γ l p) (r : I.env Γ₀ → T.Tr (I.lab l₀)) (ρ : Ren Γ Δ) (δ : I.env Δ) :
+    eval (fun z => r (I.renEnv (C.renHole ρ) z)) (C.ren ρ) δ =
+      eval r C (I.renEnv ρ δ) :=
+  Proofs.eval_ren C r ρ δ
+
+/-- The interpreter preserves equivariance in the environment and incoming label. -/
+theorem eval_smul (w : Filling T Γ₀ l₀) (π : FinPerm 𝔸)
+    {Γ : Ctx S} {l : S.LTy} {p : S.CTy} (C : CCtx T Γ₀ l₀ Γ l p) (γ : I.env Γ) :
+    CTm.CSemRel T π l p (eval w.run C γ) (eval w.run C (π • γ)) :=
+  Proofs.eval_smul w π C γ
+
+/-- Syntactic region fillings have exactly the pinned interpretation. -/
+theorem Filling.ofTerm_toFill (r : CTm T Γ₀ l₀ .reg) :
+    (Filling.ofTerm r).toFill = regFill r := rfl
+
+/-- The precise range of semantic region fillings in the pinned signature. -/
+theorem image_toFill (f : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ₀ l₀)) :
+    (∃ r : Filling T Γ₀ l₀, r.toFill = f) ↔
+      Pool.Fill.Supports ∅ f ∧ ∀ γ o o', f PUnit.unit (γ, o) = f PUnit.unit (γ, o') :=
+  Proofs.image_toFill f
+
+variable {L : LTyR T.parts Γ₀ l₀} {P : CAssn T Γ₀}
+  {X : Type} [Nominal 𝔸 X] {c : Filling T Γ₀ l₀ → T.Tr X}
+  {Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W T.Fml)}
+  {D : Finset 𝔸} {p : Part 𝔸 W T.Fml} {r r' : Filling T Γ₀ l₀}
+
+/-- Restrict any pinned holed program to the semantic region families. -/
+theorem Program.of_holed {Φ : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ₀ l₀) → T.Tr X}
+    (h : Pool.Holed I.Mt T.sem (regTy L P) Φ Q Sp D p) :
+    Program L P (fun f => Φ f.toFill) Q Sp D p :=
+  Proofs.fromHoled h
+
+variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+  (hL : ∀ a, I.mach.LocalAct a)
+include hE hW1
+
+/-- Filling preserves the specified return and stop postconditions. -/
+theorem Program.safe (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
+    (h : Program L P c Q Sp D p) : I.Mt.SafeD T.sem Q Sp D (c r) p :=
+  Proofs.safe hE hW1 hr h
+
+include hI hL
+
+/-- P4 for semantic context programs, in the one-way open-pool order. -/
+theorem Program.le (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
+    (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill)
+    (hle : Pool.Fill.Le I.Mt T.sem (regTy L P) ∅ r.toFill r'.toFill)
+    (h : Program L P c Q Sp D p) : Pool.LeS I.Mt T.sem Sp D (c r) (c r') p :=
+  Proofs.le hE hW1 hI hL hr hr' hle h
+
+/-- Substitution preserves all four open-pool observations in both directions. -/
+theorem Program.equiv (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
+    (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill)
+    (he : Pool.Fill.Equiv I.Mt T.sem (regTy L P) ∅ r.toFill r'.toFill)
+    (h : Program L P c Q Sp D p) : Pool.EquivS I.Mt T.sem Sp D (c r) (c r') p :=
+  ⟨Program.le hE hI hW1 hL hr hr' (fun k z B u a b d m => (he k z B u a b d m).1) h,
+    Program.le hE hI hW1 hL hr' hr (fun k z B u a b d m => (he k z B u a b d m).2) h⟩
+
+variable {Γ' : Ctx S} {l' : S.LTy} {L' : LTyR T.parts Γ' l'} {P' : CAssn T Γ'}
+  {Sg : Specs I} {𝓔 : CEffAlg T} {Ax : CAx T} {R : CRule → Prop}
+  (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+include hSg
+
+/-- Composition through a family of region programs at the hole contract. -/
+theorem covers_comp (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
+    {J : CCtxJ T Γ' l'} (h : CCtxDer Sg 𝓔 Ax R L' P' J) (g : Filling T Γ₀ l₀ → Filling T Γ' l')
+    (hg : Regions L P L' (fun w => (g w).run) P') : Covers L P g J :=
+  Proofs.covers_comp hE hI hW1 hL hSg hV h g hg
+
+/-- Every typed region or label context is a semantic program at each admissible input. -/
+theorem covers (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
+    {J : CCtxJ T Γ₀ l₀} (h : CCtxDer Sg 𝓔 Ax R L P J) : Covers L P id J :=
+  covers_comp hE hI hW1 hL hSg hV h id (fun _ _ hm _ hγ hp => Program.call hm hγ hp)
+
+/-- The open-pool order is preserved and reflected by all typed contexts.
+Reflection uses the hole itself, so it is about open pools, not closed tests alone. -/
+theorem le_iff_contextLe (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
+    (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
+    (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill) :
+    Pool.Fill.Le I.Mt T.sem (regTy L P) ∅ r.toFill r'.toFill ↔
+      ∀ J, CCtxDer Sg 𝓔 Ax R L P J → ContextLe r r' J :=
+  Proofs.le_iff hE hI hW1 hL hSg hV hr hr'
+
 end SSA.Ref.ContextHoles
 
 namespace SSA
@@ -39,19 +134,6 @@ variable [Nonempty T.Fml] (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
   (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
 include hE hI hW1 hL
 
-private theorem outOfTEqAt {r r' : CTm T Γ l .reg} (h : TEqAt L r r' P) (γ : I.env Γ)
-    {h₀ g w : W} {o : Obs} (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ)
-    (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init (Tree.forget (r.den γ)))) w =
-        I.Mt.withSched.out (run (St.init (Tree.forget (r'.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r'.den γ)))) w := by
-  have he : PoolEqAt r r' P := fun _ _ hm _ hD hq =>
-    let e := poolBridgeT T hL hE hI hW1 (h.teq_univ hm hD hq)
-    ⟨e.1.shows, e.2.shows⟩
-  exact ⟨(PoolEqAt.out_eq hE hI hW1 h.valid_left h.valid_right he γ hp hj).1,
-    (h.exits_eq hE hI hW1 hL γ hp hj).2⟩
-
 variable (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
   (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 include hLP hSg
@@ -66,7 +148,7 @@ theorem CCtxDer.out_eq_of_teqAt_of {R : CRule → Prop}
         I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_of hE hI hW1 hL hLP hSg hV he hC) γ hp hj
+  ContextHoles.Proofs.outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_of hE hI hW1 hL hLP hSg hV he hC) γ hp hj
 
 variable (hW2 : NomSepAlg.W2 𝔸 W)
   (hAx : ∀ {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ l .reg}
@@ -82,7 +164,7 @@ theorem CCtxDer.out_eq_of_teqAt {R : CRule → Prop} {r r' : CTm T Γ' l' .reg}
         I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_plug hE hI hW1 hL hLP hSg hW2 hAx he hC) γ hp hj
+  ContextHoles.Proofs.outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_plug hE hI hW1 hL hLP hSg hW2 hAx he hC) γ hp hj
 
 end Ref
 
@@ -94,6 +176,13 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
 variable {Γ' : Ctx sig} {l' : sig.LTy} {L' : LTyR (thr 𝔸).parts Γ' l'}
   {r r' : CTm (thr 𝔸) Γ' l' .reg} {P' : CAssn (thr 𝔸) Γ'}
+
+/-- Coverage with arbitrary context rules, including `eq-effect`, in the standard model. -/
+theorem covers_std {R : CRule → Prop} {J : CCtxJ (thr 𝔸) Γ' l'}
+    (h : CCtxDer (specs 𝔸) (eff 𝔸) (ax 𝔸) R L' P' J) : ContextHoles.Covers L' P' id J :=
+  ContextHoles.covers equivariant noInvent Heap.w1 localAct specs_valid
+    (fun _ hj => (CDer.valid_std equivariant noInvent Heap.w1 w2 localAct specs_valid (teqEq 𝔸)
+      sat_teqEq_inner keepsEff_teqEq hj.toCDer).1) h
 
 /-- T3 at the standard model for an inner equation and any typed context.
 Equality includes divergence, and neither side faults. -/
@@ -108,7 +197,7 @@ theorem CEq.out_ctx_std_inner {R R' : CRule → Prop}
         (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  Ref.outOfTEqAt equivariant noInvent Heap.w1 localAct (CEq.teqAt_ctx_std_inner h hC) γ hp hj
+  Ref.ContextHoles.Proofs.outOfTEqAt equivariant noInvent Heap.w1 localAct (CEq.teqAt_ctx_std_inner h hC) γ hp hj
 
 /-- Closed T3 with the initial obligation token. -/
 theorem CEq.out_closed_ctx_std_inner {R R' : CRule → Prop}

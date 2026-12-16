@@ -193,4 +193,13 @@ def Covers (L₀ : LTyR T.parts Γ₀ l₀) (P₀ : CAssn T Γ₀)
   | .reg L C P => Regions L₀ P₀ L (fun r => eval (g r).run C) P
   | .lab L C M => Labels L₀ P₀ L (fun r => eval (g r).run C) M
 
+/-- Open-pool comparison at all admissible entries of a region or label context. -/
+def ContextLe (r r' : Filling T Γ₀ l₀) : CCtxJ T Γ₀ l₀ → Prop
+  | .reg _ C P =>
+      ∀ γ, ∀ q ∈ P.sat γ, ∀ D, supp γ ⊆ D → supp q.1 ⊆ D →
+        Pool.Le I.Mt T.sem D (eval r.run C γ) (eval r'.run C γ) q.1
+  | .lab _ C M =>
+      ∀ γ e, ∀ q ∈ M.at γ e, ∀ D, supp γ ∪ supp e ⊆ D → supp q.1 ⊆ D →
+        Pool.Le I.Mt T.sem D (eval r.run C γ e) (eval r'.run C γ e) q.1
+
 end SSA.Ref.ContextHoles
