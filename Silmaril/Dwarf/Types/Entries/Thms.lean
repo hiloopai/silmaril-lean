@@ -30,6 +30,16 @@ theorem Context.member?_sound {d : Info.Target} {bytes : Nat} {m : Member}
       a.Places (version d) c.origin bytes n m :=
   Proofs.Dwarf.Types.Entries.member h
 
+/-- Each record ordinal has a matching child DIE, type link and versioned placement. -/
+theorem Context.Reproduces.record_member {d : Info.Target} {k : RecordKind} {n j : Nat}
+    {ms : List Member} {m : Member} (h : c.Reproduces g)
+    (ht : c.targets[i]? = some d) (hg : g.lookup i = some (.record k n ms))
+    (hm : ms[j]? = some m) :
+    ∃ child a size, (children d)[j]? = some child ∧ c.type? child = some (some m.typeId) ∧
+      c.attributes? child = some a ∧ g.bytes m.typeId = some size ∧
+      a.Places (version child) c.origin n size m :=
+  Proofs.Dwarf.Types.Entries.record_member h ht hg hm
+
 /-- Unit structure, unique resolution, reproduction of every node and rooted IR correspondence. -/
 theorem Context.verify_sound (h : c.verify src ref g key abi expected = .ok i) :
     c.Correct src ref g i key abi expected :=

@@ -88,4 +88,45 @@ theorem field {q : FieldQuery} {m : Location.Machine} {fb : Option Nat}
         next => cases h
     next => contradiction
 
+variable {d : Info.Target} {k : RecordKind} {n : Nat} {ms : List Member}
+
+theorem shape_record (h : c.shape? g d = some (.record k n ms)) :
+    (children d).mapM (c.member? g n) = some ms := by
+  unfold Context.shape? at h
+  dsimp only at h
+  split at h <;> simp [bind, Option.bind_eq_some_iff] at h <;> grind
+
+theorem pointwise (ds : List Info.Target) (i : Nat)
+    (h : ds.mapM (c.member? g n) = some ms) :
+    ((ds[i]?).bind (c.member? g n)) = ms[i]? := by
+  induction ds generalizing ms i with
+  | nil => simp at h; simp [h]
+  | cons d ds ih =>
+    simp [List.mapM_cons, bind, Option.bind_eq_some_iff] at h
+    obtain ⟨x, hx, ys, hy, rfl⟩ := h
+    cases i with
+    | zero => simpa using hx
+    | succ i => exact ih i hy
+
+theorem attributes_type {a : MemberAttrs} (h : c.attributes? d = some a) :
+    c.type? d = some (some a.typeId) := by
+  simp only [Context.attributes?, bind, Option.bind_eq_some_iff] at h
+  cases he : c.type? d <;> simp [he, Option.join] at h; grind
+
+theorem record_member {j : Nat} {m : Member} (h : c.Reproduces g)
+    (ht : c.targets[i]? = some d) (hg : g.lookup i = some (.record k n ms))
+    (hm : ms[j]? = some m) :
+    ∃ child a size, (children d)[j]? = some child ∧ c.type? child = some (some m.typeId) ∧
+      c.attributes? child = some a ∧ g.bytes m.typeId = some size ∧
+      a.Places (version child) c.origin n size m := by
+  obtain ⟨hi, rfl⟩ := Array.getElem?_eq_some_iff.mp ht
+  obtain ⟨s, hs, he⟩ := (h.2.2 ⟨i, hi⟩).2.2
+  simp [hg] at hs
+  subst s
+  have hp := (pointwise _ j (shape_record he)).trans hm
+  obtain ⟨child, hc, hf⟩ := Option.bind_eq_some_iff.mp hp
+  obtain ⟨a, size, ha, hn, hplace⟩ := member hf
+  rw [hplace.2.1]
+  exact ⟨child, a, size, hc, attributes_type ha, ha, hn, hplace⟩
+
 end Silmaril.Proofs.Dwarf.Types.Entries
