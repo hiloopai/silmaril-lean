@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Line.Grammar
+public import Silmaril.Dwarf.Line.Split
 
 /-! # DWARF 4 and 5 §6.2.4 directory, file and machine headers -/
 
@@ -17,6 +17,8 @@ structure Context where
   sections : Wire.Section → Option ByteArray
   /-- The selected supplementary object's .debug_str, never the primary .debug_sup. -/
   supplementaryStrings : Option ByteArray := none
+  /-- All section keys then refer to one standalone DWO. Only v5 file tables are accepted. -/
+  split : Bool := false
 
 namespace Fields
 
@@ -74,25 +76,35 @@ def counted {α : Type} (item : Grammar α) : Nat → Array α → Grammar (Arra
     let x ← item
     counted item n (acc.push x)
 
-/-- Section 6.2.4.1 content/form pairs supported for ordinary linked images. -/
-def checkForm (content form : Nat) : Grammar Unit := do
-  if content == 1 && form ∈ [0x1a, 0x25, 0x26, 0x27, 0x28] then
-    reject (.unsupported "indexed path" form)
+def indexedForms : List Nat := [0x1a, 0x25, 0x26, 0x27, 0x28]
+
+/-- DWARF 5 §6.2.4.2. Only these vendor forms have a known layout. -/
+def vendorForms : List Nat :=
+  [0x09, 0x0a, 0x03, 0x04, 0x0b, 0x05, 0x06, 0x07, 0x1e, 0x0c,
+   0x1f, 0x0d, 0x17, 0x08, 0x0e, 0x0f] ++ indexedForms
+
+def checkForm (split : Bool) (content form : Nat) : Grammar Unit := do
+  if split && form ∈ [0x0e, 0x1d, 0x1f] then reject (.unsupported "direct split string" form)
+  if !split && content == 1 && form ∈ indexedForms then reject (.unsupported "indexed path" form)
   let allowed ← match content with
-    | 1 => pure [0x08, 0x0e, 0x1d, 0x1f]
+    | 1 => pure ([0x08, 0x0e, 0x1d, 0x1f] ++ indexedForms)
     | 2 => pure [0x0b, 0x05, 0x0f]
     | 3 => pure [0x0f, 0x06, 0x07, 0x09]
     | 4 => pure [0x0f, 0x0b, 0x05, 0x06, 0x07]
     | 5 => pure [0x1e]
-    | _ => reject (.unsupported "content" content)
+    | n => if 0x2000 ≤ n ∧ n ≤ 0x3fff then pure vendorForms else reject (.unsupported "content" n)
   if form ∉ allowed then reject (.unsupported "content/form pairing" form)
 
-def description (dirs : Bool) : Grammar (Nat × Nat) := do
+def description (split : Bool) : Grammar (Nat × Nat) := do
   let content ← unsigned
   let form ← unsigned
-  checkForm content form
-  if dirs && content != 1 then reject (.unsupported "directory metadata" content)
+  checkForm split content form
   return (content, form)
+
+def stringIndex (e : Wire.Endian) (form : Nat) : Grammar Nat :=
+  if form = 0x1a then unsigned
+  else if 0x25 ≤ form ∧ form ≤ 0x28 then uint e (form - 0x24)
+  else reject (.unsupported "indexed form" form)
 
 def number (e : Wire.Endian) : Nat → Grammar Nat
   | 0x0b => byte
@@ -101,6 +113,23 @@ def number (e : Wire.Endian) : Nat → Grammar Nat
   | 0x07 => uint e 8
   | 0x0f => unsigned
   | n => reject (.unsupported "numeric form" n)
+
+/-- Consume vendor fields without interpreting their semantics or following
+references. Retain the value and form for clients that understand the content. -/
+def vendor (e : Wire.Endian) (fmt : Wire.Format) (form : Nat) : Grammar Datum := do
+  match form with
+  | 0x09 => return .octets (← slice (← unsigned)).bytes
+  | 0x0a => return .octets (← slice (← byte)).bytes
+  | 0x03 => return .octets (← slice (← uint e 2)).bytes
+  | 0x04 => return .octets (← slice (← uint e 4)).bytes
+  | 0x1e => return .octets (← slice 16).bytes
+  | 0x08 => return .octets (← field path)
+  | 0x0c => return .unsigned (← byte)
+  | 0x0d => return .signed (← field Wire.sleb)
+  | 0x17 | 0x1f | 0x0e => return .unsigned (← uint e fmt.offsetSize)
+  | _ =>
+    if form ∈ indexedForms then return .unsigned (← stringIndex e form)
+    return .unsigned (← number e form)
 
 def component (ctx : Context) (fmt : Wire.Format) (f : File)
     (desc : Nat × Nat) : Grammar File := do
@@ -114,7 +143,11 @@ def component (ctx : Context) (fmt : Wire.Format) (f : File)
         let sup := { ctx with sections := fun id => if id = .str then ctx.supplementaryStrings else none }
         referencedPath sup fmt .str
       | 0x1f => referencedPath ctx fmt .lineStr
-      | _ => reject (.unsupported "path form" form)
+      | _ => do
+        let i ← stringIndex ctx.endian form
+        match splitString ctx.endian ctx.sections fmt i with
+        | .ok name => pure name
+        | .error err => reject err
     return { f with name }
   | 2 => return { f with directory := ← number ctx.endian form }
   | 3 =>
@@ -126,27 +159,31 @@ def component (ctx : Context) (fmt : Wire.Format) (f : File)
   | 5 =>
     let digest ← slice 16
     return { f with md5 := some digest.bytes }
-  | _ => reject (.unsupported "content" content)
+  | _ =>
+    let datum ← vendor ctx.endian fmt form
+    return { f with extensions := f.extensions.push ⟨content, form, datum⟩ }
 
 /-- Check the schema before reading its entries, including a zero-count table. -/
-def table (ctx : Context) (fmt : Wire.Format) (dirs : Bool) : Grammar (Array File) := do
-  let fields ← counted (description dirs) (← byte) #[]
+def table (ctx : Context) (fmt : Wire.Format) : Grammar DescribedTable := do
+  let fields ← counted (description ctx.split) (← byte) #[]
   let tags := fields.toList.map Prod.fst
   let n ← unsigned
   if !tags.Nodup || (n != 0 && 1 ∉ tags) then reject (.malformed "table schema")
   if n > (← remaining) then reject (.malformed "entry count")
   let item := fields.toList.foldlM (component ctx fmt) { name := [] }
-  counted item n #[]
+  return ⟨fields, ← counted item n #[]⟩
 
-def tables (ctx : Context) (fmt : Wire.Format) : Version → Grammar (Array Path × Array File)
-  | .v4 => do
+def tables (ctx : Context) (fmt : Wire.Format) (h : Header) : Grammar Header := do
+  match h.version with
+  | .v4 =>
     let dirs ← terminated pure (← remaining) #[ctx.v4CompDir]
     let files ← terminated legacyFile (← remaining) #[]
-    return (dirs, files)
-  | .v5 => do
-    let dirs ← table ctx fmt true
-    let files ← table ctx fmt false
-    return (dirs.map File.name, files)
+    return { h with directories := dirs, files }
+  | .v5 =>
+    let dirs ← table ctx fmt
+    let files ← table ctx fmt
+    return { h with directories := dirs.entries.map File.name, directoryTable := some dirs,
+                    files := files.entries, fileSchema := files.schema }
 
 /-- Counts for standard opcodes 1–12. Opcode 9 has one fixed-width operand. -/
 def lengths : List UInt8 := [0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 1]
@@ -162,9 +199,10 @@ def parameters (ctx : Context) (fmt : Wire.Format) (v : Version) (size : Nat) :
   let count := opcodeBase - 1
   let counts ← slice count
   if counts.bytes.take 12 != lengths.take count then reject (.malformed "standard opcode lengths")
-  let (dirs, files) ← tables ctx fmt v
   let lineBase := if base < 128 then Int.ofNat base else Int.ofNat base - 256
-  let h := Header.mk v size minLength maxOps (stmt != 0) lineBase lineRange opcodeBase dirs files
+  let h ← tables ctx fmt {
+    version := v, addressSize := size, minLength, maxOps, defaultStmt := stmt != 0,
+    lineBase, lineRange, opcodeBase, directories := #[], files := #[] }
   if !h.valid then reject (.malformed "machine parameters")
   if !h.files.toList.all h.validFile then reject (.malformed "file table")
   return h
@@ -185,6 +223,9 @@ def header (ctx : Context) (fmt : Wire.Format) : Grammar Header := do
   if size ∉ [1, 2, 4, 8] then Grammar.reject (.unsupported "address size" size)
   let n ← Grammar.uint ctx.endian fmt.offsetSize
   let body ← Grammar.slice n
+  if ctx.split then
+    if version ≠ 5 then Grammar.reject (.unsupported "split line version" version)
+    if (← Fields.remaining) ≠ 0 then Grammar.reject (.malformed "program in split file table")
   Grammar.inside body (Fields.parameters ctx fmt v size)
 
 end Silmaril.Dwarf.Line

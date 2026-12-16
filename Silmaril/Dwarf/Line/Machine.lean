@@ -19,6 +19,17 @@ inductive Version where
 /-- Paths are uninterpreted bytes. No UTF-8 replacement or host filesystem access. -/
 abbrev Path := List UInt8
 
+/-- Uninterpreted vendor metadata. References retain their encoded index or offset. -/
+inductive Datum where
+  | unsigned (n : Nat) | signed (n : Int) | octets (bytes : List UInt8)
+  deriving DecidableEq, Repr
+
+structure Extension where
+  content : Nat
+  form : Nat
+  datum : Datum
+  deriving DecidableEq, Repr
+
 /-- A file in the header or introduced by DWARF 4 DW_LNE_define_file. -/
 structure File where
   name : Path
@@ -26,6 +37,14 @@ structure File where
   timestamp : Option (Nat ⊕ List UInt8) := none
   size : Option Nat := none
   md5 : Option (List UInt8) := none
+  extensions : Array Extension := #[]
+  deriving DecidableEq, Repr
+
+/-- Preserve the schema, including the distinction between a missing
+directory index and an explicit zero. -/
+structure DescribedTable where
+  schema : Array (Nat × Nat)
+  entries : Array File
   deriving Repr
 
 /-- Machine parameters and input tables. Directory zero is made explicit in both versions. -/
@@ -40,6 +59,9 @@ structure Header where
   opcodeBase : Nat
   directories : Array Path
   files : Array File
+  /-- V5 directories include optional metadata. Paths are projected into directories. -/
+  directoryTable : Option DescribedTable := none
+  fileSchema : Array (Nat × Nat) := #[]
   deriving Repr
 
 /-- Bounds for the supported flat-address machine. -/
