@@ -25,6 +25,10 @@ on the original judgments and [new Silmaril results](checks.md#additional-result
 
 ## Find a result
 
+Start with [three runnable clients](clients.md) to generate typed terms,
+validate a native translation, use either separation logic API, or
+connect a guarded allocation to a futex word.
+
 | To look up | Start here |
 | --- | --- |
 | File, dependency, section or theorem number | [All 545 source paths](files.tsv) · [all 28 notes by line range](sections.tsv) · [selected declarations by topic](declarations.tsv) |
