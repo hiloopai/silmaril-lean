@@ -1,0 +1,278 @@
+{
+  "certificate": {
+    "lhs": 5,
+    "nodes": [
+      {
+        "input": {
+          "slot": 0
+        }
+      },
+      {
+        "input": {
+          "slot": 1
+        }
+      },
+      {
+        "xor": {
+          "left": 1,
+          "right": 1
+        }
+      },
+      {
+        "add": {
+          "left": 0,
+          "right": 2
+        }
+      },
+      {
+        "unary": {
+          "arg": 3,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 4,
+          "right": 4,
+          "slot": 0
+        }
+      },
+      "zero",
+      {
+        "add": {
+          "left": 0,
+          "right": 6
+        }
+      },
+      {
+        "unary": {
+          "arg": 7,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 8,
+          "right": 4,
+          "slot": 0
+        }
+      },
+      {
+        "unary": {
+          "arg": 0,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 10,
+          "right": 4,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 10,
+          "right": 8,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 10,
+          "right": 10,
+          "slot": 0
+        }
+      }
+    ],
+    "premises": [],
+    "rhs": 13,
+    "signature": {
+      "binary": [
+        "mix"
+      ],
+      "inputs": [
+        "x",
+        "y"
+      ],
+      "unary": [
+        "f"
+      ],
+      "width": 8
+    },
+    "steps": [
+      {
+        "lhs": 0,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 0
+      },
+      {
+        "lhs": 2,
+        "reason": {
+          "law": {
+            "lemma": "BitVec.xor_self",
+            "rule": "xor-self",
+            "x": 1
+          }
+        },
+        "reverse": false,
+        "rhs": 6
+      },
+      {
+        "lhs": 3,
+        "reason": {
+          "cong": {
+            "children": [
+              0,
+              1
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 7
+      },
+      {
+        "lhs": 4,
+        "reason": {
+          "cong": {
+            "children": [
+              2
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 8
+      },
+      {
+        "lhs": 4,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 4
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "cong": {
+            "children": [
+              3,
+              4
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 9
+      },
+      {
+        "lhs": 7,
+        "reason": {
+          "law": {
+            "lemma": "BitVec.add_zero",
+            "rule": "add-zero",
+            "x": 0
+          }
+        },
+        "reverse": false,
+        "rhs": 0
+      },
+      {
+        "lhs": 8,
+        "reason": {
+          "cong": {
+            "children": [
+              6
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 10
+      },
+      {
+        "lhs": 9,
+        "reason": {
+          "cong": {
+            "children": [
+              7,
+              4
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 11
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 5,
+            "second": 8
+          }
+        },
+        "reverse": false,
+        "rhs": 11
+      },
+      {
+        "lhs": 10,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 10
+      },
+      {
+        "lhs": 11,
+        "reason": {
+          "cong": {
+            "children": [
+              10,
+              3
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 12
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 9,
+            "second": 11
+          }
+        },
+        "reverse": false,
+        "rhs": 12
+      },
+      {
+        "lhs": 12,
+        "reason": {
+          "cong": {
+            "children": [
+              10,
+              7
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 13
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 12,
+            "second": 13
+          }
+        },
+        "reverse": false,
+        "rhs": 13
+      }
+    ]
+  },
+  "format": "silmaril.ssa.pure-eq.v1",
+  "search": {
+    "applications": 2,
+    "attempts": 1,
+    "hits": 1,
+    "iterations": 3,
+    "ruleSearches": 6
+  }
+}

@@ -8,6 +8,7 @@ See the [attribution notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 The examples are Krishnaswami’s. The proofs below are independent Silmaril
 extensions to the standard heap model. [N5 and outbox refinement](outbox.md)
 explain the run predicate and the restrictions on knowledge-dependent posts.
+[Scheduler adequacy](scheduler-adequacy.md) shows what changes when a child returns instead of stopping.
 
 ## What is observed
 

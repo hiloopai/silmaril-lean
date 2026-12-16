@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Check linked executables so section offsets already include relocations.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+cat >"$d/first.c" <<'C'
+int twice(int n) { return n + n; }
+C
+cat >"$d/second.c" <<'C'
+int twice(int);
+int main(void) { return twice(3); }
+C
+cat >"$d/types.c" <<'C'
+struct pair { int left; int right; };
+struct pair p;
+C
+
+extract() {
+  local exe=$1 dest=$2 suffix=$3
+  mkdir -p "$dest"
+  for sec in info abbrev types str str_offsets line_str; do
+    if objdump -h "$exe" | grep -F " .debug_$sec$suffix " >/dev/null; then
+      objcopy --dump-section ".debug_$sec$suffix=$dest/$sec" "$exe" "$dest/copy"
+    fi
+  done
+}
+
+check() {
+  extract "$out/exe" "$out" ""
+  printf '%s %s ' "${out##*/}" "$1"
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Info.lean "$out" "$1"
+}
+
+for cc in gcc clang; do
+  for v in 4 5; do
+    for width in 32 64; do
+      out="$d/$cc-v$v-$width"
+      mkdir "$out"
+      "$cc" -O0 "-gdwarf-$v" "-gdwarf$width" "$d/first.c" "$d/second.c" -o "$out/exe"
+      check units
+    done
+    if [[ $cc == gcc ]]; then
+      out="$d/$cc-v$v-types"
+      mkdir "$out"
+      "$cc" -O0 "-gdwarf-$v" -fdebug-types-section "$d/types.c" "$d/first.c" "$d/second.c" -o "$out/exe"
+      check types
+    fi
+  done
+  out="$d/$cc-v5-split"
+  mkdir "$out"
+  cat "$d/first.c" "$d/second.c" >"$out/both.c"
+  (cd "$out" && "$cc" -O0 -gdwarf-5 -gsplit-dwarf -c both.c && "$cc" both.o -o exe)
+  extract "$out/both.dwo" "$out/split" ".dwo"
+  check split
+done

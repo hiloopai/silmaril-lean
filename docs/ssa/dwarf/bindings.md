@@ -1,0 +1,220 @@
+# Concrete DWARF bindings and calls
+
+Use [Bindings.Defs](../../../Silmaril/Dwarf/Bindings/Defs.lean) for
+execution and [Bindings.Thms](../../../Silmaril/Dwarf/Bindings/Thms.lean)
+for the public contracts. Both use `Silmaril.Dwarf.Bindings`.
+The [client](../../../Silmaril/Dwarf/Bindings/Examples.lean) checks a
+register against an IR assignment, including two locals named `x`, an
+inline expansion and a call whose return address is outside its block.
+
+## Checking a snapshot
+
+1. Supply a complete slice of concrete local definitions from the address
+   space under test. A `DieId` pairs an object number with a section-relative
+   offset in `.debug_info`. In `Entity`, preserve the concrete DIE as well as
+   the resolved source identity. Translate IR identities into the same
+   vocabulary using an independently established compiler map.
+2. `lookup rows pc key` checks `ValidBindings` before searching by concrete
+   DIE, source DIE, or exact nonempty name (§2.15). `lookup_iff` characterizes
+   success by unique membership in the original slice. `lookup_active`
+   proves coverage by **every** enclosing scope. A name query does not
+   implement a source language's shadowing or name resolution rules.
+3. `validate rows pc key recover truth` runs the debug-side recovery on the
+   selected concrete row. Supply the expected observation from IR execution
+   in the same thread, dynamic activation and instant. Logical frames run
+   from the innermost inline instance out to the physical subprogram.
+   The reference must identify the specific instances, data object and
+   kind, as well as the complete value. Choose a value type whose equality
+   captures the intended observation, e.g. a width-indexed bit vector.
+4. `validate_iff` equates success with `Correct`. The theorem cannot
+   establish independence of the reference, completeness of the input,
+   identity translation or synchronization of snapshots. Checking one
+   snapshot gives no guarantee for other PCs or executions.
+   For symbolic proofs, `correct_iff_of_lookup` reduces correctness to
+   agreement once the lookup and recovery are known. The client proves
+   exactly which register invariant suffices for every natural-number input.
+
+For calls, `lookupCall` searches a recorded instruction or return address.
+`call_active` proves scope membership for the instruction query. There is
+no such requirement on the return address. `validateCall_iff` characterizes
+agreement with an independent direct-call event on site identity, caller
+frames, callee and tail flag at the **queried** address. It says nothing
+about an unqueried address, omitted calls, or completeness flags.
+
+### Source attribution
+
+Use `Coordinates.resolve` for the attributes of a declaration or a
+concrete call (including an inline expansion). Resolve the file number
+in the unit **supplying** the attributes. Return an error if the file
+cannot be identified. Compare with an independent source map using
+`compareWith`. `Coordinates.compare_iff` requires agreement on identity,
+declaration versus call, file and positive line number. With
+`withColumn := true` it also requires a positive matching column.
+Line-only comparisons require `none` for the reference column.
+
+`FilePolicy.section214` follows §2.14 of both versions. File number
+zero is unspecified. DWARF 5 §6.2.4 also gives the primary source
+file number zero in the line table. Select `.dwarf5Primary` explicitly
+for producers using this convention in DIEs, e.g. Clang 19. Missing
+file attributes still fail. See [issue 210713.1](https://dwarfstd.org/issues/210713.1.html)
+for the discrepancy. This option does not change the line machine.
+
+### Failure and partial information
+
+Results are `Except Problem`. Pass normalization failures through the
+`rows` argument. A missing optional attribute means known absence.
+Never drop an undecoded candidate, substitute an empty range list for
+unreadable ranges, or send a partial observation as `.ok`.
+
+| Problem | Meaning |
+| --- | --- |
+| `invalid` | A structural check failed, or the caller detected malformed input. |
+| `unsupported` | A feature is outside the selected profile. |
+| `absent` | No row in the supplied slice matches. |
+| `ambiguous` | More than one matching row or unresolved alternatives. |
+| `unavailable` | Required evidence is missing. |
+| `incomplete` | Only part of a value or description is known. |
+| `mismatch` | Two complete observations disagree. |
+
+For a valid slice, `lookup_ambiguous` and `lookupCall_ambiguous` prove
+that ambiguity is equivalent to two distinct matching rows.
+
+The first failure wins. `compare_iff` rules out accepting even identical
+errors as evidence. A successfully recovered zero is an ordinary value.
+
+## Version and feature boundary
+
+Sources are [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf), its
+[errata](https://dwarfstd.org/errata-dwarf5.html), and
+[DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf). This is a semantic profile
+over resolved input. Structural checks on these records do not certify
+the encoding or applicability of attributes in an object file.
+
+| DWARF 5 | DWARF 4 | Checked profile |
+| --- | --- | --- |
+| §§2.14–15, 3.3.8, 3.4.1 | §§2.14–15, 3.3.8 | Declaration and call coordinates with explicit precision, file policy and unit-local resolution. Empty names do not identify an entity. |
+| §2.17.2–3 | §2.17.2–3 | Half-open absolute PC intervals. Reversed or overlapping ranges fail. Equal endpoints are empty, including zero (erratum [211022.1](https://dwarfstd.org/issues/211022.1.html)). No ordering assumption. |
+| §§3.3, 3.3.8, 3.5 | §§3.3, 3.3.8, 3.4 | One physical subprogram with nested concrete lexical blocks and inline instances. Lexical blocks constrain coverage without adding a logical frame. |
+| §3.9 | §4.1 item 11 | Whole scope, constant byte offset within the first bounded entry, or explicit reduced ranges. Preserve producer order after removing list control entries. See the §3.9 corrections for the first entry and the range-list class. |
+| §3.4.1 and Table 7.5 | — | Optional call and return PCs, tail flag and reference-class call origin. Missing return PC is permitted, including for tail recursion or optimized-out calls per the §3.4 erratum. Missing PC never implies an address or a call kind. An indirect origin points to a pointer object and cannot confirm a direct target. |
+| §4.1 | §4.1 | Concrete local variables, formal parameters and named constants, with optional resolved name. Scope membership alone gives no storage, lifetime or value guarantee. |
+
+Each nonempty child interval must fit inside one ancestor interval at
+each level. Split intervals crossing adjacent entries before applying this
+sufficient check. Constant offsets beyond the first interval are outside
+the profile. Ancestry cannot repeat a DIE. Each slice rejects duplicate
+row identities, row/ancestor collisions and conflicting descriptions of
+a shared scope. Consistency checks are pairwise and intended for small
+slices. Binding and call slices are checked independently.
+
+For the core API, the caller resolves version, tags, forms, references, inherited attributes,
+address sizes, base selections, relocations and ranges. The core has
+no section reader or object-format dependency. It does not cover global
+lookup, imports, common blocks, namelists, call
+arguments, target expressions, GNU DWARF 4 call-site extensions or split
+units. The client uses synthetic resolved entries. No compiler producer
+or end-to-end decoding claim follows from these checks.
+
+## Reproduce
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Examples
+```
+
+## Machine locations
+
+Import [Local.Defs](../../../Silmaril/Dwarf/Bindings/Local/Defs.lean) or
+[Local.Thms](../../../Silmaril/Dwarf/Bindings/Local/Thms.lean). The optional
+integration uses the [Location](location.md) evaluator and target profile.
+The core Bindings API stays independent of the evaluator.
+
+Supply `validateLocal` with a slice, query, storage map by concrete DIE,
+machine snapshot, optional independent frame base and an observation of
+type `Observation Location.Expected`. The snapshot supplies the PC.
+The reference supplies the identity, logical frames, width, expected bits
+and optional layout. `validateLocal_iff` requires uniqueness of the
+binding, active ancestry and at least one applicable description.
+**Every** simultaneous copy must agree. `locationScope_iff` proves
+that converting the reduced scope preserves coverage.
+
+Multiple local identities can be ambiguous. Overlapping copies of a
+single local are legal (DWARF 4/5 §2.6). A machine fault retains its
+specific cause. A gap gives `unavailable`, an absent piece gives
+`incomplete`, and a comparison of complete but unequal values or
+layouts gives `mismatch`. A supplied frame base must be justified
+independently. Use Location's frame-plan checks to validate its derivation.
+
+Run the [integration client](../../../Silmaril/Dwarf/Bindings/Local/Examples.lean).
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Local.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Local.Examples
+```
+
+## Projecting a local from a checked unit
+
+Use [Projection.Defs](../../../Silmaril/Dwarf/Bindings/Projection/Defs.lean)
+and [Projection.Thms](../../../Silmaril/Dwarf/Bindings/Projection/Thms.lean)
+to connect the [Info catalog](info.md) to the machine check.
+
+1. Decode the section with `Info.decode`. Collect the checked units in
+   an `Info.Catalog`. Use `cat.checkLinks` separately if every reference
+   in the catalog must be checked.
+2. Select one concrete local by object number and section offset. Call
+   `projectLocal cat profile tables id`. It checks the structure of
+   every catalog unit, locates exactly one DIE, walks parent links and
+   reconstructs a `Binding`. For a name query, project **all** candidate
+   DIEs, preserving any error, then pass the slice to `lookup`.
+3. For an identity query, `validateDie` also checks machine address
+   width and calls `validateLocal`. Supply an interpreter for the
+   concrete `DW_AT_location` or `DW_AT_const_value` attribute. The
+   interpreter receives the unit and DIE as well as the actual form
+   and value. If both are missing, the result is `unavailable`.
+   If both are present, it is `invalid`.
+   Never infer a location from the expected source value.
+
+`projectLocal_sound` gives unit well-formedness and
+`Projection.Describes`. Its `OwnedBy` derivation follows the concrete
+ancestry to the physical subprogram without referring to a recursion
+budget. `Projection.parent_sound` and `Projection.source_sound`
+connect individual steps to Info's unique lookup and reference relations.
+`Projection.target_identity` pins the object and offset.
+`Projection.defining_sound` excludes nonzero declaration flags.
+`Projection.code_sound` requires valid intervals within the unit's
+address space. An exclusive high endpoint can equal the address limit.
+`concreteStorage_sound` identifies the exact attribute passed to the
+interpreter. `validateDie_sound` combines projection with independent
+machine agreement. These are soundness results. Decoder completeness
+and correctness of supplemental lookups remain separate obligations.
+
+### Projection profile
+
+* DWARF 4/5 §§2.13, 3.3.8 and 4.1. Require a local definition with a
+  concrete parent and at most one origin or specification link. Reject
+  self-links, chains, both links together and mismatched tags.
+  There is no check that the abstract parameter belongs to the claimed
+  abstract subprogram. Check both source identities against the IR map. An inline
+  instance links to a subprogram. Concrete names take precedence over
+  source names. This profile excludes inherited reduced scopes, implicit
+  children, general attribute inheritance and declaration-only locals.
+* §2.17.2. Direct addresses and positive or zero constant high-PC
+  displacements use unbounded arithmetic with an address-width check.
+  Disjoint absolute lists, indirect addresses and non-inline strings
+  require explicit `LocalTables` services. Defaults reject these inputs.
+  Inline names must be valid UTF-8. Parent scopes need explicit code
+  coverage. No heuristic borrows a parent's coverage for an unknown child.
+* The integration consumes `.debug_info` DIEs. It does not discover
+  candidates, process split/type-section identities, prove tag-specific
+  applicability, validate unrelated references, recover omitted optimized
+  entities or check that the expected width matches the DWARF type.
+  It inherits the Info, Bindings and Location profile limits.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Projection/Examples.lean)
+starts from synthetic section bytes. It uses Info for all byte decoding,
+and supplies one known resolved location for the fixture.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
+```
