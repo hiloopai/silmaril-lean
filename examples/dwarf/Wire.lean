@@ -76,3 +76,22 @@ example (o : Offset) (n : Nat) (a b suffix : List UInt8) (c : Cursor)
   obtain ⟨mid, h, _, ht⟩ := Writer.offset_back _ _ _ _ _ ha c _ hc
   obtain ⟨rest, h', _, ht'⟩ := Writer.uleb_back _ _ hb mid _ ht
   exact ⟨mid, rest, h, h', ht'⟩
+
+private def strict {α : Type} (p : Parser α) (bs : List UInt8) : Except Issue (α × Nat) :=
+  (p.run (.ofBytes ⟨bs.toArray⟩)).map fun (v, r) => (v, r.pos)
+
+-- The sign bit makes the very same two bytes minimal only for the signed field.
+example : strict Writer.checkSleb [0xc0, 0, 9] = .ok (64, 2) := by decide +kernel
+example : strict Writer.checkUleb [0xc0, 0, 9] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : strict Writer.checkSleb [0xbf, 0x7f] = .ok (-65, 2) := by decide +kernel
+example : strict Writer.checkSleb [0x40] = .ok (-64, 1) := by decide +kernel
+example : strict Writer.checkUleb [0] = .ok (0, 1) := by decide +kernel
+example : strict Writer.checkUleb [0x80, 0] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : strict Writer.checkSleb [0xff, 0x7f] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : run sleb [0xff, 0x7f] = .ok (-1, 2) := by decide +kernel
+example : strict Writer.checkUleb [0x80] = .error (.field .truncated) := by decide +kernel
+example : strict Writer.checkUleb (List.replicate 9 128 ++ [2]) =
+    .error (.field .lebOverflow) := by decide +kernel
