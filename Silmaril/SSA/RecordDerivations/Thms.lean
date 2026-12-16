@@ -15,6 +15,12 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
     {L K : LTyR (model N) Γ l} {M V : LTyR (model N) Γ k}
     {t u : RTm (model N) Γ l (.lab k)}
 
+/-- Build a checked outer inference using the original one-step constructors. -/
+theorem Outer.step {R : Rule → Prop} {b : Rule}
+    (e : Step (specs N) (HeapTypicality.effects N) (Outer R) b (.eqLab L t u M)) (h : R b) :
+    Outer R (.eqLab L t u M) :=
+  .eqLab h e (fun _ a => a)
+
 /-- Forget the check on the outer label inferences. -/
 theorem Outer.derive {R : Rule → Prop} {i : Site.J N} (d : Outer R i) : Proven i :=
   Proofs.derive d

@@ -26,7 +26,9 @@ private theorem val_inj {ε : Eff} (v w : Tm sig ε Γ A) (hp : ε = .pure) (h :
   induction v generalizing Δ <;> cases hp <;> cases w <;> simp only [Tm.ren] at e <;>
     (first | rfl | injection e) <;> subst_vars <;> congr 1 <;>
     first | apply h | apply_assumption
-  all_goals first | rfl | assumption | exact eq_of_heq (by assumption) | exact faithful_lift h | exact faithful_lift (faithful_lift h)
+  all_goals first
+    | rfl | assumption | exact eq_of_heq (by assumption)
+    | exact faithful_lift h | exact faithful_lift (faithful_lift h)
 
 private def Onto (N : Type) [DecidableEq N] [Infinite N] (ρ : Ren Γ Δ) :=
   Function.Surjective ((model N).renEnv ρ)
@@ -48,8 +50,10 @@ private theorem ren_inj {p : sig.CTy} (v w : RTm (model N) Γ l p)
   induction v generalizing Δ <;> cases w <;> simp only [RTm.ren] at e <;>
     (first | rfl | injection e) <;> subst_vars <;> congr 1 <;>
     first | apply val_inj | apply assn_inj | apply_assumption
-  all_goals first | rfl | assumption | exact eq_of_heq (by assumption) | exact faithful_lift h | exact faithful_lift (faithful_lift h)
-                  | exact onto_lift s | exact onto_lift (onto_lift s)
+  all_goals first
+    | rfl | assumption | exact eq_of_heq (by assumption)
+    | exact faithful_lift h | exact faithful_lift (faithful_lift h)
+    | exact onto_lift s | exact onto_lift (onto_lift s)
 
 theorem wk_inj {p : sig.CTy} (a : (model N).ty A) {v w : RTm (model N) Γ l p}
     (e : v.wk (A := A) = w.wk) : v = w :=

@@ -63,12 +63,4 @@ theorem at_original (e : Holds (L.wk (A := Y)).ex t u B.ex) : Holds L t u B.ex :
   rintro ⟨y, a⟩
   rwa [LTyR.at_wk] at a
 
-theorem empty_witness (h : ¬ Nonempty ((model N).ty Y)) (e : Holds L.wk t.wk u.wk B) :
-    Holds L t u B.ex :=
-  BaseRuleRepair.ex_at_arguments e (fun A _ => by
-    have g := der_subst (heapSubst N) e (Subst.ofRen (Ren.wk (A := A)))
-      (fun γ => (h ⟨γ.1.2⟩).elim)
-    simpa only [BaseStructure.subst, ctx, LTyR.substS_ofRen, ← LTyR.wk_eq_ren,
-      ← wk_eq_subst, BaseStructure.wk] using g)
-
 end SSA.RecordDerivations.Proofs

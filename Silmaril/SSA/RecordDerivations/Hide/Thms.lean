@@ -26,9 +26,22 @@ theorem Scoped.trans (d : Scoped (.eqLab X t.wk v.wk B)) (e : Scoped (.eqLab X v
     Scoped (.eqLab X t.wk u.wk B) :=
   .cut ⟨v, rfl⟩ d e
 
+/-- Hide even a witness-dependent stoup. Stoup composition can then
+share the same hidden interface between the two premises. -/
+theorem hide (d : Scoped (.eqLab X t.wk u.wk B)) : Proven (.eqLab X.ex t u B.ex) :=
+  Proofs.hide d
+
+/-- On an inhabited entry, a total simulation mediator cannot conceal a data
+dependency in the label substituted for its stoup. Both preimages are syntactic. -/
+theorem omits_ssubst {j : sig.LTy} {φ : Fx} {m : RTm (model N) (Y :: Γ) l (.lab k)}
+    {h : RTm (model N) (Y :: Γ) j (.lab l)}
+    (d : Proven (.lab .tot (X.set .one) m (B.set φ))) (a : ∃ γ x w, w ∈ B.at γ x)
+    (e : Omits (m.ssubst h)) : Omits m ∧ Omits h :=
+  ⟨Proofs.unplug m h (ρ := Ren.wk) e, Proofs.recover_total d a (ρ := Ren.wk) e⟩
+
 /-- Hide the witness at every entry of the record. No inhabitation assumption is needed. -/
 theorem ex (d : Scoped (.eqLab L.wk t.wk u.wk B)) : Proven (.eqLab L t u B.ex) :=
-  Proofs.ex d
+  Proofs.at_original (hide d)
 
 /-- Without outer label transitivity the premise needs no scope checks. -/
 theorem ex_outer (d : Outer NoCut (.eqLab L.wk t.wk u.wk B)) :

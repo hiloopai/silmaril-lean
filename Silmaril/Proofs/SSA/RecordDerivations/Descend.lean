@@ -189,9 +189,10 @@ private theorem descend {i : Site.J N} (d : Scoped i) : Descent i := by
       obtain ⟨v, g⟩ := m
       exact (a y t v e g).transLab (c y v u g f)
 
-theorem ex (d : Scoped (.eqLab L.wk t.wk u.wk B)) : Holds L t u B.ex := by
+theorem hide (d : Scoped (.eqLab X t.wk u.wk B)) : Holds X.ex t u B.ex := by
   by_cases h : Nonempty ((model N).ty Y)
-  · exact at_original (descend d h.some t u rfl rfl)
-  · exact empty_witness h (erase d)
+  · exact descend d h.some t u rfl rfl
+  · obtain ⟨a, b⟩ := hidden_types (erase d)
+    exact empty_equation a b (inactive_hidden (fun ⟨γ, _⟩ => h ⟨γ.2⟩))
 
 end SSA.RecordDerivations.Proofs

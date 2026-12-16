@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.RecordDerivations.Defs
-public import Silmaril.SSA.BaseRuleRepair.StandardRecords.Thms
 
 /-! # Witness use at intermediate labels in Neel Krishnaswami's base calculus -/
 
@@ -20,8 +19,8 @@ def Omits {l k : sig.LTy} : {Δ : Ctx sig} → RTm (model N) Δ l (.lab k) → P
 def NoCut (b : Rule) : Prop := b ≠ .transLab
 
 /-- The only check concerns the middle term of an outer label transitivity
-inference outside a record-only subderivation. Refinements, region equations and all four kinds of judgements
-inside the typing and region proofs are unrestricted. -/
+inference outside a record-only subderivation. Refinements and all
+judgements inside typing and region proofs are unrestricted. -/
 inductive Scoped : Site.J N → Prop
   | reg {m L r P ε} : Proven (.reg m L r P ε) → Scoped (.reg m L r P ε)
   | lab {m L t M} : Proven (.lab m L t M) → Scoped (.lab m L t M)

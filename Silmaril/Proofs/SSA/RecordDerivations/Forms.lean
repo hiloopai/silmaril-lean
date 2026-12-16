@@ -39,7 +39,8 @@ def Anywhere (t u : RTm (model N) Γ l (.lab k)) : Prop :=
 Each node keeps its own stoup, grades and arbitrary structural tail. -/
 inductive Form : {l k : sig.LTy} → LTyR (model N) Γ l →
     RTm (model N) Γ l (.lab k) → RTm (model N) Γ l (.lab k) → LTyR (model N) Γ k → Prop
-  | any {l k : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k} {t u : _} : Anywhere t u → Holds L t u M → Form L t u M
+  | any {l k : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k} {t u : _} :
+      Anywhere t u → Holds L t u M → Form L t u M
   | lam {l : sig.LTy} {A : sig.Ty} {K L : LTyR (model N) Γ l} {r s P φ M : _} : Proven (.eqReg K.wk r s P) →
       Tail L (.lam r) (.lam s) M (.arr A P φ) → Form L (.lam r) (.lam s) M
   | fst {l k j : sig.LTy} {K L : LTyR (model N) Γ l} {B : LTyR (model N) Γ k}
