@@ -38,6 +38,51 @@ theorem simulation_iff (H : B.SimHyp c d m K J J g D) (ks : Supports (↑D : Set
     exact H.exits_left (r.mono Finset.subset_union_left) x w F z rfl good p
       (Finset.disjoint_union_left.mp hd).1
 
+variable {Z : Type} [Nominal ℕ Z] {s : Y → I.T Z}
+
+private theorem finish (he : B.Equivariant) (hi : B.NoInvent)
+    (hc : FunSupports (↑D : Set ℕ) c) (hd : FunSupports (↑D : Set ℕ) d)
+    (hm : FunSupports (↑D : Set ℕ) m) (hs : FunSupports (↑D : Set ℕ) s)
+    (hj : Supports (↑D : Set ℕ) J)
+    (step : ∀ x, B.Triple (m x) {w | (x,w) ∈ J} J)
+    (idem : ∀ x, B.Agree ((m x).bind m) (m x) {w | (x,w) ∈ J})
+    (sim : ∀ x, B.Agree (Tree.dagger c x) ((m x).bind (Tree.dagger d)) {w | (x,w) ∈ J})
+    (x : X) : B.Agree ((Tree.dagger c x).bind s)
+      ((m x).bind fun y => (Tree.dagger c y).bind s) {w | (x,w) ∈ J} := by
+  have f := FunSupports.dagger hc
+  have k := FunSupports.dagger hd
+  have mf := hm.bind f
+  have mk := hm.bind k
+  have mm := hm.bind hm
+  simp only [Set.union_self] at mf mk mm
+  have b := Agree.bind he hi (hm.apply x) (hm.apply x) f mk hj (step x) (Agree.refl _ _) sim
+  rw [← Tree.bind_assoc] at b
+  have e := Agree.prefix he hi (mm.apply x) (hm.apply x) k (idem x)
+  have same := Agree.trans (sim x) (Agree.symm (Agree.trans b e))
+  rw [← Tree.bind_assoc]
+  exact Agree.prefix he hi (f.apply x) (mf.apply x) hs same
+
+theorem lost_divergence (hs : FunSupports (↑D : Set ℕ) s)
+    (square : ∀ g F, D ⊆ F → supp g ⊆ F → B.SimHyp c d m K J J g F)
+    (ks : Supports (↑D : Set ℕ) K)
+    (idem : ∀ x, B.Agree ((m x).bind m) (m x) {w | (x,w) ∈ J})
+    {x : X} (diff : ¬ B.Agree ((Tree.dagger c x).bind s)
+      ((m x).bind fun y => (Tree.dagger c y).bind s) {w | (x,w) ∈ J}) :
+    ∃ y g v, B.SimGood J g y v ∧ B.Diverges (Tree.dagger c y) v ∧
+      ¬ B.Diverges ((m y).bind (Tree.dagger d)) v := by
+  by_contra! bad
+  let D' := D ∪ supp (𝔸 := ℕ) (emp : Ω)
+  have H := square emp D' Finset.subset_union_left Finset.subset_union_right
+  apply diff
+  refine finish H.hE H.hI H.cs H.ds H.ms (hs.mono (Finset.coe_subset.mpr Finset.subset_union_left))
+    H.Is (fun y => (H.hm y).1) idem ?_ x
+  intro y a ha g v j
+  let F := D ∪ supp g ∪ supp y
+  have sub : D ⊆ F := Finset.subset_union_left.trans Finset.subset_union_left
+  have T := square g F sub (Finset.subset_union_right.trans Finset.subset_union_left)
+  have sup : Supports (↑F : Set ℕ) K := fun π hp => ks π (fun n hn => hp n (sub hn))
+  exact (simulation_iff T sup Finset.subset_union_right ha j).mpr (bad y g v ⟨a,j,ha⟩)
+
 end Square
 
 variable {Γ : Ctx sig} {T : sig.Ty} {k l : sig.LTy} {K : LTyR I Γ k}
@@ -114,27 +159,10 @@ include hq p in
 theorem cannot_separate {s : RTm I Γ l (.lab k)} {L : LTyR I Γ l} :
     Test (.eqLab L (.fix s t) (hv Q (.fix s t)) (inv P Q)) := by
   intro γ x
-  let H := (entry Q).den γ
-  let C := Tree.dagger (t.den γ)
-  let F := Tree.dagger ((onBack Q t).den γ)
-  have h := (entry Q).funSupports_den γ
-  have c := FunSupports.dagger (t.funSupports_den γ)
-  have f := FunSupports.dagger ((onBack Q t).funSupports_den γ)
-  have hf := h.bind f
-  have hh := h.bind h
-  have hc := h.bind c
-  simp only [Set.union_self] at hf hh hc
-  have a := observed_sim hq p γ
-  have b : agrees ((H x).bind C) ((H x).bind (fun y => (H y).bind F)) ((inv P Q).at γ x) :=
-    agree_bind (h.apply x) (h.apply x) c hf ((inv P Q).supports_post γ)
-      (entry_total equivariant noInvent w1 Std.w2 hq γ x).1 (Agree.refl _ _) a
-  rw [← Tree.bind_assoc] at b
-  have e := (entry_idem (P := P) hq γ x).prefix (hh.apply x) (h.apply x) f
-  have same : agrees (C x) ((H x).bind C) ((inv P Q).at γ x) :=
-    Agree.trans (a x) (Agree.symm (Agree.trans b e))
   rw [den_hv]
-  change agrees ((C x).bind (s.den γ)) ((H x).bind fun y => (C y).bind (s.den γ)) _
-  rw [← Tree.bind_assoc]
-  exact same.prefix (c.apply x) (hc.apply x) (s.funSupports_den γ)
+  exact finish aux_equivariant aux_noInvent (t.funSupports_den γ) ((onBack Q t).funSupports_den γ)
+    ((entry Q).funSupports_den γ) (s.funSupports_den γ) (support_post (inv P Q) γ)
+    (fun y => triple (entry_total (P := P) equivariant noInvent w1 Std.w2 hq γ y).1)
+    (entry_idem (P := P) hq γ) (observed_sim hq p γ) x
 
 end SSA.StandardReset.Proofs

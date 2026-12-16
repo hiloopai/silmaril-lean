@@ -25,19 +25,43 @@ theorem must_mark (d : Der sg E (.eqLab L u (hv Q u) (inv P Q)))
   obtain ⟨q,k,_⟩ := projectRes hx
   exact ⟨q,k⟩
 
+/-- Even a partial label with an effect predicate can absorb a marked
+reset only by admitting divergence and no finite return. -/
+theorem absorption_forces_divergence {m : Mode} {N : LTyR I Γ l} {φ : Fx} {π : Pred}
+    (typed : Der sg E (.lab m N u ((inv P Q).set φ))) (effect : φ.has π)
+    (d : Der sg E (.eqLab L u (hv Q u) (inv P Q)))
+    (sp : Spread (Q.sat (γ,x))) {a g : W} (ha : a ∈ (inv P Q).at γ x) (hj : Join a g w) :
+    I.M.Diverges (u.den γ x) w ∧ ∀ o, ¬ I.M.ExitsTo (u.den γ x) w o := by
+  have h := invariant typed γ x π
+  rw [LTyR.fx_set_apply,LTyR.at_set] at h
+  obtain ⟨progress,kept⟩ := h effect a ha g w hj false
+  have hp : World.at w false ∈ pre ((inv P Q).at γ x) := ⟨a,g,w,false,ha,hj,rfl⟩
+  have noExit {D y v} (he : aux.Exits (u.den γ x) (.at w false) D y v) : False := by
+    obtain ⟨r,rfl⟩ := kept D y v he
+    obtain ⟨_,bad⟩ := must_mark d sp hp he
+    cases bad
+  rcases progress with div | ⟨_,_,_,_,he,_⟩
+  · refine ⟨divergence_projects div,?_⟩
+    rintro _ ⟨_,_,_,h,_⟩
+    obtain ⟨_,he⟩ := exits_lift h false
+    exact noExit he
+  · exact (noExit he).elim
+
+theorem no_total_absorption {N : LTyR I Γ l} {φ : Fx} {π : Pred}
+    (typed : Der sg E (.lab .tot N u ((inv P Q).set φ))) (effect : φ.has π)
+    (sp : Spread (Q.sat (γ,x))) (hw : w ∈ (inv P Q).at γ x) :
+    ¬ Der sg E (.eqLab L u (hv Q u) (inv P Q)) := by
+  intro d
+  have div := (absorption_forces_divergence typed effect d sp hw (join_emp w)).1
+  have t := nominal_sound typed γ x
+  rw [LTyR.at_set] at t
+  exact (t.1.2 w hw emp w (join_emp _)).1 div
+
 theorem not_removal (hq : Silmaril.SSA.FixIgnores.Precise Q)
     (sp : Spread (Q.sat (γ,x))) (hw : w ∈ (inv P Q).at γ x) :
     ¬ Der sg E (.eqLab (rest P) (hv Q (remove Q .stoup)) (remove Q .stoup) (inv P Q)) := by
   intro d
   have sim := ResetSimulation.simulator (Sg := sg) (P := P) (BaseStructure.heapSubst ℕ) hq
-  have test := respects sim γ x
-  rw [LTyR.at_set, LTyR.fx_set_apply] at test
-  have hp : World.at w false ∈ pre ((inv P Q).at γ x) := ⟨w,emp,w,false,hw,join_emp _,rfl⟩
-  obtain ⟨nd,nb⟩ := test.1.1.2 _ hp _ _ (join_emp _)
-  obtain ⟨D,y,v,he⟩ := exists_exit aux_noInvent ((remove Q .stoup).funSupports_den γ |>.apply x)
-    (safe _ _) nb nd
-  obtain ⟨r,rfl⟩ := test.2 ⟨trivial,trivial⟩ w false hp D y v he
-  obtain ⟨_,bad⟩ := must_mark d.symmLab sp hp he
-  cases bad
+  exact no_total_absorption sim (π := .det) ⟨trivial,trivial⟩ sp hw d.symmLab
 
 end SSA.StandardReset.Proofs
