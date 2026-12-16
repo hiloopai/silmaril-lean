@@ -13,6 +13,17 @@ variable {A Fam Fml : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nomina
     {sem : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
     {Q : Fam} {J : VAssn A Fam Fml} {q : ℚ} {l : A} {V U : RA.View A} {h : Hist A} {m : Mem A}
 
+/-- Obtain the local hypothesis from the full RA world. The holder may
+have any additional frame, and the pool may have other threads. -/
+theorem owns_of_good {X : Type} [Nominal A X]
+    {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
+    {g z p : APart A Fam Fml} {D : Finset A} {σ : St A (Atomic.asig A) X}
+    {vs : Views A} {d : WData A (Atomic.asig A) (CMem A Fam) Fml X} {i : Thr A}
+    (good : Protocols.AGood sem app Qm Spm g D σ vs m d z) (hi : i ∈ σ.threads)
+    (sub : Sub p (d.pt i)) (pre : p ∈ vstar (atTok Fml q l Q) J (vs.view i)) :
+    Owns sem app Q J q l (vs.view i) m :=
+  Proofs.owns_of_good good hi sub pre
+
 /-- A deposit compatible with an owner has value 1. The two views may differ. -/
 theorem held_of_compatible (L : LockFam sem app Q J) (mono : sem.Mono) (ex : Exclusive J)
     {r s p : APart A Fam Fml} {v : Val A} (own : r ∈ J V)

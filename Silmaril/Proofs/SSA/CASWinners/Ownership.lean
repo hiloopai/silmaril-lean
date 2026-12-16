@@ -11,6 +11,20 @@ variable {A Fam Fml : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nomina
     {sem : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
     {Q : Fam} {J : VAssn A Fam Fml} {q : ℚ} {l : A} {V U : RA.View A} {h : Hist A} {m : Mem A}
 
+theorem owns_of_good {X : Type} [Nominal A X]
+    {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
+    {g z p : APart A Fam Fml} {D : Finset A} {σ : St A (Atomic.asig A) X}
+    {vs : Views A} {d : WData A (Atomic.asig A) (CMem A Fam) Fml X} {i : Thr A}
+    (good : Protocols.AGood sem app Qm Spm g D σ vs m d z) (hi : i ∈ σ.threads)
+    (sub : Sub p (d.pt i)) (pre : p ∈ vstar (atTok Fml q l Q) J (vs.view i)) :
+    Owns sem app Q J q l (vs.view i) m := by
+  obtain ⟨Gx, rest, jt⟩ := good.prod.take (thr_mem_wslots.2 hi)
+  obtain ⟨G, _, jx⟩ := rest.take (i := WSlot.ext) (by simp)
+  obtain ⟨f, jf⟩ := sub
+  obtain ⟨total, h, j⟩ := join_assoc (join_comm jf) jt
+  obtain ⟨r, _, k⟩ := join_assoc jx (join_comm h)
+  exact ⟨p, d.x, r, total, z, pre, good.ext, k, j, good.mem⟩
+
 theorem held_of_compatible (L : LockFam sem app Q J) (mono : sem.Mono) (ex : Exclusive J)
     {r s p : APart A Fam Fml} {v : Val A} (own : r ∈ J V)
     (dep : s ∈ sem (app Q v) U) (j : Join r s p) : v = .num 1 := by
