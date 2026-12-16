@@ -94,7 +94,7 @@ and waiting at thread operations.
 | [Ordinary and annotated specifications](krishnaswami-op-specs.md), [K3](krishnaswami-run-safety.md) and [decision 69](krishnaswami-stage-ops.md) | [Segment effects](run-invariance.md) recover the entry token. [Run order alone](comparisons/partial-locksets.md) can lose its lockset. Partial `roInv` requires the added assertion to ignore it. [Guarded SC typing](lockset-runs.md) admits both inner transfers with valid lifted contracts, action effects and input axioms giving equality at the type on valid instances. |
 | [Four versus five observations](comparisons/run-order-d5ca7124.md) and [thread laws](krishnaswami-stage-ops.md#r7-on-pool-runs) | [Fourteen of fifteen laws](comparisons/thread-axioms.md) retain their premises, including the [handle laws](comparisons/handle-order.md) and [fork comparisons](comparisons/thread-order.md). Exchanging acquisitions can change joint deadlock. Equal keys or a full unheld share of either lock suffice for the [guarded swap](comparisons/guarded-equations.md). Outer equality cannot transfer arbitrary segment effects. |
 | [Loop simulation with a pure map back](comparisons/loop-retraction.md) · `ghost.md`, case (b) | Given the two equations in the note, Silmaril derives the rewrite at either flag with three extra typing checks. Dropping them for arbitrary invariant proofs remains open. On runs, use the semantic round trip and body comparison with the name guard on the **new** invariant. Simulation across different owned parts is conjectural. |
-| [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/outer-equations.md) is sound on the standard heap. |
+| [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/run-determinacy.md) is sound for five observations under I0, including on the standard heap. |
 | [Equality and erasure](comparisons/dec16-latest.md) | [P5–P6](comparisons/closed-outcomes.md) characterize blocking as joint deadlock or a reachable defined empty action. [Typed SC contexts](comparisons/scheduled-contexts.md) preserve scheduler outcomes including blocking under I0. [Different lock annotations](comparisons/lock-annotations.md) can still distinguish open pools with the same erased program. |
 
 ### Which pool equality?
@@ -439,7 +439,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1127 names, 233 individual imports, 81 worked examples**. Set `JOBS` to run
+Expect **1134 names, 235 individual imports, 83 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.

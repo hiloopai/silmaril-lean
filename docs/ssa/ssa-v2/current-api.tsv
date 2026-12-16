@@ -262,3 +262,5 @@ exclusive-unlock	Silmaril.SSA.CASWinners.Thms	SSA.CASWinners	owner_unlock tenure
 initialized-ownership	Silmaril.SSA.AtomicVisibility.Thms	SSA.AtomicVisibility	reaches_visible reachable_visible exits_visible mismatch_iff Example.all_exits
 signature-map	Silmaril.SSA.SignatureTransport.Logic.Thms	SSA.SignatureTransport	Restriction.keepsNames LogicMap.transport
 strict-restriction	Silmaril.SSA.SignatureTransport.Strict.Thms	SSA.SignatureTransport.Restriction	transport transport_of_axioms transport_via
+owned-entries	Silmaril.SSA.EntryExchange.Thms	SSA.EntryExchange	Exchange.equation_iff Capacity.stage meet ex
+run-det	Silmaril.SSA.Refinement.Outer.Runs.Thms	SSA.Designated	Ref.Guarded.det_poolR_of_pool Ref.Guarded.poolR_detSound SC.Std.detSoundR_std
