@@ -28,4 +28,13 @@ def Admits (Sg : Specs I) (B : S.Ty) (L : LTyR T.parts Γ l) (u : CTm T Γ l p)
     (P : Refinement T Γ p) : Prop :=
   ∀ γ, entries (p := p) P γ ≤ wp Sg B u γ (L.at γ)
 
+/-- The specification preserves the owned state, even for abstract post-states
+which the machine might never produce. The condition is local to one symbol. -/
+def Unchanged (Sg : Specs I) (f : S.EOp) : Prop :=
+  ∀ a g x w w', w ∈ (Sg.sp f).pre a g → w' ∈ (Sg.sp f).post a g x → w' = w
+
+/-- Check preservation only if the effect algebra grades some invocation as read-only. -/
+def RespectsRO (Sg : Specs I) (𝓔 : CEffAlg T) (f : S.EOp) : Prop :=
+  ∀ {Γ : Ctx S} (v : Tm S .pure Γ (S.esrc f)), 𝓔.pred .ro (𝓔.act f v) → Unchanged Sg f
+
 end Silmaril.SSA.RestrictiveExits
