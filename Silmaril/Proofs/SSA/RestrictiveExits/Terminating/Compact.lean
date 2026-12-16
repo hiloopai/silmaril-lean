@@ -25,7 +25,7 @@ variable {X : Type} {B : sig.Ty}
 /-- Pointwise union. The index can depend on the input resource and exit. -/
 def collect (C : ℕ → Family T X) : Family T X := fun x => {w | ∃ i, w ∈ C i x}
 
-theorem into (C : ℕ → Family T X) (i : ℕ) : C i ≤ collect C := fun _ _ h => ⟨i,h⟩
+theorem into (C : ℕ → Family T X) (i : ℕ) : C i ≤ collect C := fun _ _ h => ⟨i, h⟩
 
 private theorem unique_post (f : SEOp) (a : (I).ty (sig.esrc f)) (g : (I).ty ((specs 𝔸).sp f).G)
     (x : (I).ty (sig.etrg f)) {w v : Owned T}
@@ -44,7 +44,7 @@ private theorem representatives (f : SEOp) (a : (I).ty (sig.esrc f)) (g : (I).ty
       ∃ y ∈ D, ∃ π : FinPerm 𝔸, (∀ u ∈ S, π u = u) ∧ π • y = x := by
   cases f with
   | read =>
-    refine ⟨{g}, fun x ⟨_,e,_⟩ => ⟨g, Finset.mem_singleton_self _, 1, fun _ _ => rfl, ?_⟩⟩
+    refine ⟨{g}, fun x ⟨_, e, _⟩ => ⟨g, Finset.mem_singleton_self _, 1, fun _ _ => rfl, ?_⟩⟩
     exact (one_smul _ _).trans e.symm
   | write | free =>
     exact ⟨{()}, fun x _ => ⟨(), Finset.mem_singleton_self _, 1, fun _ _ => rfl, rfl⟩⟩
@@ -52,7 +52,7 @@ private theorem representatives (f : SEOp) (a : (I).ty (sig.esrc f)) (g : (I).ty
     exact ⟨(Finset.univ : Finset (Unit ⊕ Unit)), fun x _ =>
       ⟨x, Finset.mem_univ (α := Unit ⊕ Unit) x, 1, fun _ _ => rfl, one_smul _ _⟩⟩
   | alloc =>
-    obtain ⟨y,hy⟩ := Infinite.exists_notMem_finset S
+    obtain ⟨y, hy⟩ := Infinite.exists_notMem_finset S
     refine ⟨insert y S, fun (x : 𝔸) _ => ?_⟩
     by_cases h : x ∈ S
     · exact ⟨x, Finset.mem_insert_of_mem h, 1, fun _ _ => rfl, rfl⟩
@@ -67,12 +67,12 @@ theorem action_compact (f : SEOp) (a : (I).ty (sig.esrc f)) (S : Finset 𝔸)
     {w : Owned T} (h : w ∈ action (specs 𝔸) B f a (collect C)) :
     ∃ i, w ∈ action (specs 𝔸) B f a (C i) := by
   classical
-  obtain ⟨g,z,p,d,hp,post,j⟩ := h
+  obtain ⟨g, z, p, d, hp, post, j⟩ := h
   have one (x) : ∃ i, d ∈ residual (specs 𝔸) B f a g z (focus (C i) x) := by
     by_cases ht : ∃ v u, ((specs 𝔸).fresh f → Disjoint (supp (𝔸 := 𝔸) x) (supp z)) ∧
         v ∈ liftS (((specs 𝔸).sp f).post a g x) ∧ Join v d u
-    · obtain ⟨v,u,fr,hv,ju⟩ := ht
-      obtain ⟨i,hi⟩ := post x fr v hv u ju
+    · obtain ⟨v, u, fr, hv, ju⟩ := ht
+      obtain ⟨i, hi⟩ := post x fr v hv u ju
       refine ⟨i, ?_⟩
       rintro y _ v' hv' u' ju' rfl
       have eq := unique_post f a g x hv hv'
@@ -80,13 +80,13 @@ theorem action_compact (f : SEOp) (a : (I).ty (sig.esrc f)) (S : Finset 𝔸)
       exact join_func ju ju' ▸ hi
     · refine ⟨0, ?_⟩
       rintro y fr v hv u ju rfl
-      exact (ht ⟨v,u,fr,hv,ju⟩).elim
+      exact (ht ⟨v, u, fr, hv, ju⟩).elim
   choose ix hit using one
-  let params := (a,g,z,d)
-  obtain ⟨D,rep⟩ := representatives f a g (S ∪ supp (𝔸 := 𝔸) params)
+  let params := (a, g, z, d)
+  obtain ⟨D, rep⟩ := representatives f a g (S ∪ supp (𝔸 := 𝔸) params)
   refine ⟨D.sup ix, g, z, p, d, hp, ?_, j⟩
   intro x fr v hv u ju
-  obtain ⟨y,hy,π,hπ,ex⟩ := rep x ⟨_,hv.1⟩
+  obtain ⟨y, hy, π, hπ, ex⟩ := rep x ⟨_, hv.1⟩
   have same : π • params = params :=
     smul_eq_of_fixes_supp fun t ht => hπ t (Finset.mem_union_right _ ht)
   have keep := sym π (fun t ht => hπ t (Finset.mem_union_left _ ht)) (ix y)
@@ -94,7 +94,7 @@ theorem action_compact (f : SEOp) (a : (I).ty (sig.esrc f)) (S : Finset 𝔸)
     intro b q h e
     exact keep b q (h (smul_left_cancel π (ex.trans e)))
   have moved := residual_perm π push (hit y)
-  change (π • a,π • g,π • z,π • d) = (a,g,z,d) at same
+  change (π • a, π • g, π • z, π • d) = (a, g, z, d) at same
   simp only [Prod.mk.injEq] at same
   rw [same.1, same.2.1, same.2.2.1, same.2.2.2] at moved
   exact inc (Finset.le_sup hy) x (moved x fr v hv u ju rfl)

@@ -25,7 +25,6 @@ variable {Sg : Specs I} {B : S.Ty} {E : CEffAlg T} {Ax : CAx T} {b : Bool}
 
 variable {L : LTyR T.parts Γ l} {M : Refinement T Γ p} {u v : LTm S Γ l p}
 
-
 -- Follow Uniform.Compose, restricting each intermediate domain to
 -- the inductive one. Basic steps can erase the termination information.
 theorem liftBasic (a : BasicEq u v) (d : Admitted Sg B L u M) :

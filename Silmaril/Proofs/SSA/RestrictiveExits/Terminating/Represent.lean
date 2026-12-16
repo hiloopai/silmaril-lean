@@ -38,7 +38,6 @@ theorem lab_fix {m : S.LTy} (s : Lbl S Γ l k) (t : Lbl S Γ (.prod k m) m) :
 theorem lab_self (s : Lbl S Γ l k) : Admitted Sg B L s (lab Sg B L s) :=
   fun γ => (lab_at Sg B L s γ).le
 
-
 end Labels
 
 -- As for partial inputs, only assertion inclusions are needed.

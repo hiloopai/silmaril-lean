@@ -33,17 +33,17 @@ private theorem variant {O : S.Ty} {M : LTyR T.parts (O :: Γ) m} {s : CTm T Γ 
     Holds (E := E) Sg B (.lab .tot L (.fix s t) M.ex) := by
   intro _ γ x w h N pref
   rw [LTyR.at_ex] at h
-  obtain ⟨i,hi⟩ := h
-  suffices a : ∀ i, M.at (γ,i) ≤ N from a i x hi
+  obtain ⟨i, hi⟩ := h
+  suffices a : ∀ i, M.at (γ, i) ≤ N from a i x hi
   intro i
   induction i using wf.induction with
   | h i ih =>
-    have e := ht rfl (γ,i)
+    have e := ht rfl (γ, i)
     rw [twp_wk, Proofs.prod_at, wk_at] at e
     exact e.trans ((mono t γ (Proofs.sum_le (hs rfl γ) (by
       intro y v hv
       rw [LTyR.at_lower] at hv
-      obtain ⟨j,sm,hj⟩ := hv
+      obtain ⟨j, sm, hj⟩ := hv
       exact ih j sm y hj))).trans pref)
 
 private theorem action_rule {f : S.EOp} {v : Tm S .pure Γ (S.esrc f)}
@@ -52,9 +52,9 @@ private theorem action_rule {f : S.EOp} {v : Tm S .pure Γ (S.esrc f)}
     (hw : w ∈ ((liftA T ((Sg.sp f).preAt v e)).star D).sat γ)
     (ih : ∀ x u, u ∈ ((liftA T ((Sg.sp f).postAt v e)).star D.wk).sat (γ, x) →
       (Sg.fresh f → Disjoint (supp (𝔸 := 𝔸) x) (supp γ)) →
-      u ∈ twp Sg B r (γ, x) (L.wk.at (γ,x)) ()) :
+      u ∈ twp Sg B r (γ, x) (L.wk.at (γ, x)) ()) :
     w ∈ twp Sg B (.op f v r) γ (L.at γ) () := by
-  obtain ⟨q,d,hq,hd,j⟩ := hw
+  obtain ⟨q, d, hq, hd, j⟩ := hw
   refine ⟨I.val e γ, z, q, d, hq, ?_, j⟩
   intro x hx q' hq' u hu
   have h := ih x u ⟨q', d, hq', hd, hu⟩ (fun hf => (hx hf).mono_right hz)
@@ -93,7 +93,7 @@ private theorem extract
     | inr y => exact t a γ y
   | lam _ _ ih =>
     refine ih.map fun _ s a γ x => ?_
-    have h := s a (γ,x)
+    have h := s a (γ, x)
     rwa [wk_at] at h
   | fixTotal _ _ wf _ _ ih ik => exact ih.two ik fun _ s t => variant wf s t
   | sletLab _ _ _ ih ik =>
@@ -112,42 +112,42 @@ private theorem extract
   | frameLab _ _ _ ih =>
     refine ih.map fun _ s a γ x w h => ?_
     rw [LTyR.at_star] at h
-    obtain ⟨u,d,hu,hd,j⟩ := h
+    obtain ⟨u, d, hu, hd, j⟩ := h
     exact frame (s a γ x hu) hd j
   | frameReg _ _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
-    obtain ⟨u,d,hu,hd,j⟩ := h
+    obtain ⟨u, d, hu, hd, j⟩ := h
     exact frame (s a γ hu) hd j
   | exLab _ _ ih =>
     refine ih.map fun _ s a γ x w h => ?_
     rw [LTyR.at_ex] at h
-    obtain ⟨i,h⟩ := h
-    have e := s a (γ,i) x h
+    obtain ⟨i, h⟩ := h
+    have e := s a (γ, i) x h
     rwa [twp_wk, wk_at] at e
   | exReg _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
-    obtain ⟨i,h⟩ := h
-    have e := s a (γ,i) h
+    obtain ⟨i, h⟩ := h
+    have e := s a (γ, i) h
     rwa [twp_wk, wk_at] at e
   | app _ _ v _ ih =>
     exact ih.map fun _ s a γ w h => s a γ (I.val v γ) (by rw [← T.val_eq]; exact h)
   | @let_ _ _ _ _ _ _ v _ _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
-    have e := s a (γ,I.val v γ) ⟨h,(T.val_eq v γ).symm⟩
+    have e := s a (γ, I.val v γ) ⟨h, (T.val_eq v γ).symm⟩
     rwa [wk_at] at e
   | @letpair _ _ _ _ _ _ _ v _ _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
-    have e := s a ((γ,(I.val v γ).1),(I.val v γ).2) ⟨h,T.val_eq v γ⟩
+    have e := s a ((γ, (I.val v γ).1), (I.val v γ).2) ⟨h, T.val_eq v γ⟩
     rwa [wk_at, wk_at] at e
   | @case _ _ _ _ _ _ _ v _ _ _ _ _ _ ih ik =>
     refine ih.two ik fun _ s t a γ w h => ?_
     simp only [twp]
     cases ev : I.val v γ with
     | inl x =>
-      have e := s a (γ,x) ⟨h,(T.val_eq v γ).trans ev⟩
+      have e := s a (γ, x) ⟨h, (T.val_eq v γ).trans ev⟩
       rwa [wk_at] at e
     | inr x =>
-      have e := t a (γ,x) ⟨h,(T.val_eq v γ).trans ev⟩
+      have e := t a (γ, x) ⟨h, (T.val_eq v γ).trans ev⟩
       rwa [wk_at] at e
   | abort _ v => exact .all fun _ _ γ => (I.val v γ).elim
   | conseq _ _ k ih => exact ih.map fun _ s a γ => (k γ).trans (s a γ)
@@ -155,12 +155,12 @@ private theorem extract
   | bot => exact .all fun _ _ _ _ h => h.elim
   | @op _ Γ _ _ f v e _ _ _ _ ih =>
     refine ih.two (cover_env Γ) fun _ s cover a γ w hw => ?_
-    obtain ⟨z,hz⟩ := cover γ
-    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h _ => s a (γ,x) h
+    obtain ⟨z, hz⟩ := cover γ
+    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h _ => s a (γ, x) h
   | @opFresh _ Γ _ _ f v e _ _ _ fr _ ih =>
     refine ih.two (cover_env Γ) fun _ s cover a γ w hw => ?_
-    obtain ⟨z,hz⟩ := cover γ
-    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h hx => s a (γ,x) ⟨h,hx fr⟩
+    obtain ⟨z, hz⟩ := cover γ
+    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h hx => s a (γ, x) ⟨h, hx fr⟩
   | subEffectReg _ _ _ ih | eqEffectReg _ _ _ _ ih _ _ => exact ih
   | thenReg _ _ _ ih =>
     exact ih.map fun _ s a γ _ h => extend (s a γ h)
@@ -170,12 +170,12 @@ private theorem extract
     exact fun _ h => extend (s a γ x h)
   | roInv _ der ro H F δ ih =>
     refine ih.map fun _ s a γ w h => ?_
-    obtain ⟨u,d,⟨hu,hf⟩,hd,hj⟩ := h
+    obtain ⟨u, d, ⟨hu, hf⟩, hd, hj⟩ := h
     have g := roExit der ro hu (s a γ hu)
     refine extend (frame (weaken g ?_) hd hj)
-    rintro x p ⟨hx,rfl⟩
+    rintro x p ⟨hx, rfl⟩
     rw [LTyR.at_and]
-    exact ⟨hx,hf⟩
+    exact ⟨hx, hf⟩
   | eqEffectLab _ _ k _ _ ih _ _ =>
     exact ih.map fun _ s a γ x w h => s a γ x (by rwa [LTyR.at_eq_of_set_eq k])
   | _ => exact .all fun _ => by first | exact trivial | exact fun _ _ _ _ => trivial | exact fun h => by cases h
@@ -188,10 +188,10 @@ theorem heap_admission {Γ : Ctx sig} {l : sig.LTy} {p : sig.CTy} {u : LTm sig �
     ∃ B, Admitted (specs 𝔸) B L u M := by
   cases p with
   | reg =>
-    obtain ⟨B,e⟩ := (extract (fun d ro hp ht => twp_read_only d ro hp ht) h.choose_spec.toCDer).get
-    exact ⟨B,fun γ _ => e rfl γ⟩
+    obtain ⟨B, e⟩ := (extract (fun d ro hp ht => twp_read_only d ro hp ht) h.choose_spec.toCDer).get
+    exact ⟨B, fun γ _ => e rfl γ⟩
   | lab k =>
-    obtain ⟨B,e⟩ := (extract (fun d ro hp ht => twp_read_only d ro hp ht) h.toCDer).get
-    exact ⟨B,e rfl⟩
+    obtain ⟨B, e⟩ := (extract (fun d ro hp ht => twp_read_only d ro hp ht) h.toCDer).get
+    exact ⟨B, e rfl⟩
 
 end Silmaril.SSA.RestrictiveExits.Terminating.Arguments

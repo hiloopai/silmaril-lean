@@ -120,7 +120,6 @@ theorem twp_equal {u v : LTm S Γ l p} (eq : LEqv u v) (γ : I.env Γ)
       Model.substEnv_cons, Model.substEnv_wk, Model.substEnv_id, Model.val]
     cases I.val v γ <;> rfl
 
-
 theorem transfer {L : LTyR T.parts Γ l} {M : Refinement T Γ p} {u v : LTm S Γ l p}
     (a : LEqv u v) (h : Admitted Sg B L u M) : Admitted Sg B L v M :=
   fun γ => by rw [← twp_equal a]; exact h γ

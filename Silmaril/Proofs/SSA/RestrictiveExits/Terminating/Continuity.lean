@@ -28,7 +28,7 @@ structure Chain [SMul (FinPerm 𝔸) X] (S : Finset 𝔸) (C : ℕ → Family T 
 theorem Chain.pair [Nominal 𝔸 X] [Nominal 𝔸 Y] {F : ℕ → Family T X} {G : ℕ → Family T Y}
     (a : Chain S F) (b : Chain S G) : Chain S (fun i => Sum.elim (F i) (G i)) := by
   refine ⟨fun _ _ h => sum_le (a.inc h) (b.inc h), ?_⟩
-  rintro π e i (x|x)
+  rintro π e i (x | x)
   · exact a.sym π e i x
   · exact b.sym π e i x
 
@@ -50,10 +50,10 @@ theorem compact (t : CTm T Γ l p) (γ : (I).env Γ) {Q : ℕ → Family T ((I).
   case fst t ih => exact fun x => ih γ a (.inl x)
   case snd t ih => exact fun x => ih γ a (.inr x)
   case pair t u it iu =>
-    rintro (x|x)
+    rintro (x | x)
     · exact it γ a x
     · exact iu γ a x
-  case lam r ih => exact fun x => ih (γ,x) a ()
+  case lam r ih => exact fun x => ih (γ, x) a ()
   case app t v ih => exact fun _ => ih γ a ((I).val v γ)
   case let_ v r ih => exact ih _ a
   case letpair v r ih => exact ih _ a
@@ -73,14 +73,14 @@ theorem compact (t : CTm T Γ l p) (γ : (I).env Γ) {Q : ℕ → Family T ((I).
     change twp (specs 𝔸) B t γ (Sum.elim (collect F) (collect G)) ≤ collect G
     rw [collect_pair]
     refine (it γ ((a.eval s γ).pair (a.eval (.fix s t) γ))).trans ?_
-    rintro x w ⟨i,h⟩
+    rintro x w ⟨i, h⟩
     exact ⟨i, (unroll (fun _ _ e => mono t γ (sum_le le_rfl e))).ge x h⟩
   case op f v r ih =>
-    rintro _ w ⟨g,z,p,d,hp,post,j⟩
-    let C := fun i x => twp (specs 𝔸) B r (γ,x) (Q i) ()
+    rintro _ w ⟨g, z, p, d, hp, post, j⟩
+    let C := fun i x => twp (specs 𝔸) B r (γ, x) (Q i) ()
     have hc : Chain (S ∪ supp γ) C := a.eval (.lam r) γ
     apply action_compact f ((I).val v γ) _ C hc.inc hc.sym
-    exact ⟨g,z,p,d,hp,fun x hx p' hp' u ju => ih (γ,x) a () (post x hx p' hp' u ju),j⟩
+    exact ⟨g, z, p, d, hp, fun x hx p' hp' u ju => ih (γ, x) a () (post x hx p' hp' u ju), j⟩
   all_goals exact fun _ _ _ => ⟨0, trivial⟩
 
 end Silmaril.SSA.RestrictiveExits.Terminating.Arguments

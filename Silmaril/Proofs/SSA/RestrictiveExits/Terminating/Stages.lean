@@ -35,7 +35,7 @@ private theorem stage_perm (π : FinPerm 𝔸) (γ : (I).env Γ) (i : ℕ) :
   | zero => exact fun _ _ h => h.elim
   | succ _ ih =>
     apply perm
-    rintro (x|x)
+    rintro (x | x)
     · exact LTyR.at_smul_mem π K γ x
     · exact ih x
 
@@ -59,12 +59,12 @@ theorem stages (γ : (I).env Γ) :
     have h := compact (B := B) (t.emb T) γ (c.pair a)
     rw [← collect_pair] at h
     refine (mono _ γ (sum_le (into (fun _ => K.at γ) 0) le_rfl)).trans (h.trans ?_)
-    exact fun _ _ ⟨i,p⟩ => ⟨i+1,p⟩
+    exact fun _ _ ⟨i, p⟩ => ⟨i + 1, p⟩
   · have all (i : ℕ) : M i ≤ least F := by
       induction i with
       | zero => exact fun _ _ h => h.elim
       | succ _ ih => exact (hF ih).trans (unroll hF).ge
-    exact fun x _ ⟨i,h⟩ => all i x h
+    exact fun x _ ⟨i, h⟩ => all i x h
 
 abbrev rankTy : sig.Ty := .base .val
 
@@ -90,7 +90,7 @@ def stagesAt : LTyR (thr 𝔸).parts (rankTy :: Γ) m :=
       exact stage_perm B t K π y.1 (rank y.2))
 
 theorem stages_at (γ : (I).env Γ) (i : (thr 𝔸).parts.ty rankTy) :
-    (stagesAt B t K).at (γ,i) = stage (specs 𝔸) B t γ K (rank i) :=
+    (stagesAt B t K).at (γ, i) = stage (specs 𝔸) B t γ K (rank i) :=
   represent_at _ _ _
 
 theorem stages_ex (γ : (I).env Γ) :
@@ -100,17 +100,17 @@ theorem stages_ex (γ : (I).env Γ) :
   rw [LTyR.at_ex]
   ext w
   constructor
-  · rintro ⟨i,h⟩
+  · rintro ⟨i, h⟩
     rw [stages_at] at h
-    exact ⟨rank i,h⟩
-  · rintro ⟨i,h⟩
+    exact ⟨rank i, h⟩
+  · rintro ⟨i, h⟩
     refine ⟨.num i, ?_⟩
     rw [stages_at]
     exact h
 
 theorem decrease :
     Admitted (specs 𝔸) B (.prod K.wk ((stagesAt B t K).lower smaller invariant)) t.wk (stagesAt B t K) := by
-  rintro ⟨γ,i⟩
+  rintro ⟨γ, i⟩
   simp only [entries, LTm.wk, LTm.emb_ren, twp_ren]
   rw [stages_at B t K γ i, (model 𝔸).renEnv_wk, Proofs.prod_at, Proofs.wk_at]
   cases e : rank i with

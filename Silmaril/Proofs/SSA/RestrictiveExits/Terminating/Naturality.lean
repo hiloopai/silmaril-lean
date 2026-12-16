@@ -56,7 +56,7 @@ theorem perm (π : FinPerm 𝔸) (u : CTm T Γ l p) (γ : I.env Γ) {C D : Famil
     intro y v hv
     exact pref _ (it γ (C := Sum.elim (twp Sg B s γ C) M)
       (D := Sum.elim (twp Sg B s (π • γ) D) N) (by
-        rintro (i|i)
+        rintro (i | i)
         · exact is γ ok i
         · exact sends i) y v hv)
   case op f v r ih =>
@@ -98,7 +98,7 @@ theorem framed (t : CTm T Γ l p) (γ : I.env Γ) {d} {Q R : Family T (I.lab l)}
     intro y v hv u hu
     exact pref _ (it γ (Q := Sum.elim (twp Sg B s γ Q) M)
       (R := Sum.elim (twp Sg B s γ R) N) (by
-        rintro (i|i)
+        rintro (i | i)
         · exact is γ ok i
         · exact sends i) y v u hv hu)
   case op f v r ih =>

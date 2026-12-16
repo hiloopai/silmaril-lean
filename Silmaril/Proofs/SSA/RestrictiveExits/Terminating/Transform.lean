@@ -92,7 +92,6 @@ theorem twp_ssubst (t : CTm T Γ l p) (s : CTm T Γ k (.lab l)) (γ : I.env Γ)
   induction t generalizing k <;> simp only [CTm.ssubst, twp, *, twp_wk]
   rw [twp_wk, twp_wk]
 
-
 theorem partial_le (t : CTm T Γ l p) (γ : I.env Γ) (Q) :
     twp Sg B t γ Q ≤ wp Sg B t γ Q := by
   induction t

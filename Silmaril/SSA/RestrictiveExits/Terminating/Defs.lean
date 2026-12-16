@@ -50,7 +50,6 @@ def twp : {Γ : Ctx S} → {l : S.LTy} → {p : S.CTy} → CTm T Γ l p → I.en
   | _, _, _, .slet t u, γ, Q => twp u γ (twp t γ Q)
   | _, _, _, _, _, _ => fun _ => Set.univ
 
-
 /-- All requested inputs lie in the inductively calculated domain.
 The judgment ranges over real λ_lab code. -/
 def Admitted (L : LTyR T.parts Γ l) (u : LTm S Γ l p) (M : Refinement T Γ p) : Prop :=

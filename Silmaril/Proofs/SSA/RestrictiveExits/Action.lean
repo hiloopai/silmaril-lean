@@ -78,13 +78,13 @@ private theorem shift_L {A : S.Ty} (L : LTyR T.parts Γ l) :
 variable {Sg B v C} {L : LTyR T.parts Γ l} {r s : CTm T (S.etrg f :: Γ) l .reg}
   {P : CAssn T Γ} {ε : 𝓔.E Γ}
 
-theorem type_op (hr : CDer Sg 𝓔 (empty T) (.reg .part L.wk r C (𝓔.wk ε)))
+theorem type_op {μ : Mode} (hr : CDer Sg 𝓔 (empty T) (.reg μ L.wk r C (𝓔.wk ε)))
     (hp : ∀ γ, P.sat γ ⊆ action Sg B f (I.val v γ) (fun x => C.sat (γ, x))) :
-    CDer Sg 𝓔 (empty T) (.reg .part L (.op f v r) P (𝓔.seq (𝓔.actAny f) ε)) := by
+    CDer Sg 𝓔 (empty T) (.reg μ L (.op f v r) P (𝓔.seq (𝓔.actAny f) ε)) := by
   let σ := shift (Γ := Γ) (A := slot Sg B f)
   have hr' := hr.subst' (by exact fun _ hf => hf.elim) σ.lift
   simp only [CJudg.subst, LTyR.substS_wk, CEffAlg.subst_wk, σ, shift_L] at hr'
-  have hu : CDer Sg 𝓔 (empty T) (.reg .part L.wk ((CTm.op f v r).wk) (pre Sg B v C)
+  have hu : CDer Sg 𝓔 (empty T) (.reg μ L.wk ((CTm.op f v r).wk) (pre Sg B v C)
       (𝓔.wk (𝓔.seq (𝓔.act f v) ε))) := by
     rw [CTm.wk_eq_subst, 𝓔.wk_eq, 𝓔.subst_seq, 𝓔.subst_act]
     by_cases fr : Sg.fresh f
