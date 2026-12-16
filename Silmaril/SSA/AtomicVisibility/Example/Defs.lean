@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.AtomicVisibility.Thms
+public import Silmaril.SSA.AtomicVisibility.Runs.Thms
 public import Silmaril.SSA.KrishnaswamiProtocols.RA.Atomic.Flip.Thms
 
 /-!

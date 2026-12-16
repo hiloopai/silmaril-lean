@@ -133,7 +133,8 @@ theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
         by_cases ej : j = Sum.inl a
         · subst ej
           rw [Views.view_setView_self]
-          show RSafeX (machC A Fam) semR (Protocols.atFam semR app) (fun _ => ∅) (RAV.stopPost semR (Function.update d.qf a Qf a))
+          show RSafeX (machC A Fam) semR (Protocols.atFam semR app) (fun _ => ∅)
+            (RAV.stopPost semR (Function.update d.qf a Qf a))
             (insert a D) (vs.view i) _ _
           dsimp only
           rw [Function.update_self, Function.update_self, Function.update_self]

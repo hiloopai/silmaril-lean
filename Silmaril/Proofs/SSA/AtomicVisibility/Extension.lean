@@ -57,9 +57,7 @@ private theorem extract {x G Gx p z : APart 𝔸 Fam Fml} {l : 𝔸} {c : ACell 
     (hc : Sub (acell Fml l c) p) :
     ∃ (h : Hist 𝔸)
       (ρ rest rG pρ E₀ : APart 𝔸 Fam Fml), l ∈ r.locs ∧ BigJoin r.part (r.locs.erase l) rest ∧
-      (∀ l' ∈ r.locs, l' ≠ l → ∃ (Q : Fam) (h : Hist 𝔸) (ρ : APart 𝔸 Fam Fml),
-        AtOk semR app l' Q h ρ (r.part l') ∧ z.1.2.val l' = some (ACell.full Q h.firstTs)) ∧
-      (∀ l' ∉ r.locs, z.1.2.val l' = none) ∧ AtOk semR app l c.fam h ρ (r.part l) ∧
+      AtOk semR app l c.fam h ρ (r.part l) ∧
       c.t0 = h.firstTs ∧ z.1.2.val l = some (ACell.full c.fam h.firstTs) ∧
       z.1.1.val l = some ⟨h⟩ ∧ Join rest G rG ∧ Join p ρ pρ ∧ Join pρ rG E₀ ∧
       Join E₀ (hpt Fam Fml l h) z := by
@@ -74,7 +72,7 @@ private theorem extract {x G Gx p z : APart 𝔸 Fam Fml} {l : 𝔸} {c : ACell 
   obtain ⟨rfl, ht0⟩ := acell_sub_full hcz hcell
   obtain ⟨rest, hrest, C⟩ := hbig.take hl
   obtain ⟨rG, pρ, E₀, h7, h9, h10, hE⟩ := world_take hj hxG C hOk.join
-  exact ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, fun l' hl' _ => hok l' hl', hnone, hOk,
+  exact ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hOk,
     ht0, hcell, hpt_sub ⟨E₀, hE⟩, h7, h9, h10, hE⟩
 
 variable {D : Finset 𝔸} {V : RA.View 𝔸} {p x G Gx z : APart 𝔸 Fam Fml}
@@ -219,7 +217,7 @@ theorem extra_cas {a : 𝔸 × Val 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 
         Disjoint B D → Next G z semR app D K b V' m' r p V := by
   obtain ⟨l, w, w'⟩ := a
   obtain ⟨c, p₀, hjp, ht0, hfail, hsucc⟩ := hc
-  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hoth, hnone, hok, hc0, hcell, hmem, h7,
+  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hok, hc0, hcell, hmem, h7,
     h9, h10, hE⟩ := extract hI hxG hj ⟨p₀, hjp⟩
   intro B b V' m' hstep _
   obtain ⟨hn1, hn2⟩ := actStep_names hstep hz hV ha
@@ -258,7 +256,7 @@ theorem extra_xchg {a : 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (V
         Disjoint B D → Next G z semR app D K b V' m' r p V := by
   obtain ⟨l, w'⟩ := a
   obtain ⟨c, p₀, hjp, ht0, hgo⟩ := hc
-  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hoth, hnone, hok, hc0, hcell, hmem, h7,
+  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hok, hc0, hcell, hmem, h7,
     h9, h10, hE⟩ := extract hI hxG hj ⟨p₀, hjp⟩
   intro B b V' m' hstep _
   obtain ⟨hn1, hn2⟩ := actStep_names hstep hz hV ha
@@ -290,7 +288,7 @@ theorem extra_unshare {l : 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (Val 𝔸)}
         (Atomic.mach 𝔸).ActStep (⟨.inr .unshare, (l, V)⟩ : (asigV 𝔸).Act) z.1.1 B (b, V') m' →
         Disjoint B D → Next G z semR app D K b V' m' r p V := by
   obtain ⟨Q, t₀, p₀, hjp, ht0, hgo⟩ := hc
-  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hoth, hnone, hok, hc0, hcell, hmem, h7,
+  obtain ⟨h, ρ, rest, rG, pρ, E₀, hl, hrest, hok, hc0, hcell, hmem, h7,
     h9, h10, hE⟩ := extract hI hxG hj ⟨p₀, hjp⟩
   have hc0' : t₀ = h.firstTs := hc0
   subst hc0'
@@ -319,7 +317,7 @@ theorem extra_unshare {l : 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (Val 𝔸)}
     hn2.trans ((Finset.subset_union_left.trans Finset.subset_union_left).trans
       Finset.subset_union_left)⟩
   · obtain ⟨hne, hl''⟩ := Finset.mem_erase.1 hl'
-    obtain ⟨Q', h', ρ', hok', e'⟩ := hoth l' hl'' hne
+    obtain ⟨Q', h', ρ', hok', e'⟩ := hI.2.1 l' hl''
     exact ⟨Q', h', ρ', hok', by
       show (z.1.2.erase l).val l' = _
       rw [FMap.val_erase_of_ne _ hne]
@@ -328,7 +326,7 @@ theorem extra_unshare {l : 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (Val 𝔸)}
     by_cases e : l' = l
     · rw [e, FMap.val_erase_self]
     · rw [FMap.val_erase_of_ne _ e]
-      exact hnone l' fun h' => hl' (Finset.mem_erase.2 ⟨e, h'⟩)
+      exact hI.2.2 l' fun h' => hl' (Finset.mem_erase.2 ⟨e, h'⟩)
   · rw [supp_cmem]
     exact (Finset.union_subset hn1 ((FMap.supp_erase_subset _ _).trans hz1)).trans
       ((Finset.subset_union_left.trans Finset.subset_union_left).trans Finset.subset_union_left)
