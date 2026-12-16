@@ -30,6 +30,7 @@ that `π` followed by `h` be the identity.
 
 Import `Silmaril.SSA.LoopRetraction.Thms` and use `SSA.LoopRetraction`.
 Both routes check the exit, both bodies, both maps and the two equations.
+The note’s displayed rule leaves the typing of `s` implicit.
 
 | Evidence | Additional premises | Result |
 | --- | --- | --- |
@@ -51,6 +52,10 @@ in the middle, so it never asks for a typing of `h.ssubst (π.ssubst x)`.
   subset of the target rules excluding `roInv`. Supply `StoupRules`
   for the target. For all rules, `StoupRules.all` takes substitution
   closure of the laws. No restriction on the loop bodies is needed.
+
+Whether the shorter syntactic premises in the note always suffice
+with active `roInv` remains open. These typing tests are sufficient.
+Failure of a test would not exclude every derivation of the equation.
 
 **Why the name check is on the new entries.** Uniformity is used with
 the loops in reverse order. At each admitted new entry the names in
