@@ -37,4 +37,11 @@ def Unchanged (Sg : Specs I) (f : S.EOp) : Prop :=
 def RespectsRO (Sg : Specs I) (𝓔 : CEffAlg T) (f : S.EOp) : Prop :=
   ∀ {Γ : Ctx S} (v : Tm S .pure Γ (S.esrc f)), 𝓔.pred .ro (𝓔.act f v) → Unchanged Sg f
 
+/-- An actual typing of one endpoint using the specified rules. Region effects
+are existential and the mode may be either partial or total. -/
+def TypedOn (Sg : Specs I) (𝓔 : CEffAlg T) (Ax : CAx T) (R : CRule → Prop) (μ : Mode)
+    (L : LTyR T.parts Γ l) : {p : S.CTy} → LTm S Γ l p → Refinement T Γ p → Prop
+  | .reg, r, P => ∃ ε, CDerOn Sg 𝓔 Ax R (.reg μ L (r.emb T) P ε)
+  | .lab _, t, M => CDerOn Sg 𝓔 Ax R (.lab μ L (t.emb T) M)
+
 end Silmaril.SSA.RestrictiveExits
