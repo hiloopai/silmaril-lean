@@ -285,7 +285,8 @@ theorem record_ext {j : S.LTy} {K : LTyR I Γ j} {v w : RTm I Γ l (.lab (.prod 
   have b := (Der.andEta (.pair hu.fst hu.snd) hu).effEqLab rfl ((M.prod K).set_set .none .none)
   exact a.symmLab.transLab ((Der.congPair d e).transLab b)
 
-private theorem union_grade (M N : LTyR I Γ k) :
+/-- Forgetting output grades commutes with meet. -/
+theorem set_none_meet (M N : LTyR I Γ k) :
     (M.set .none).meet (N.set .none) = (M.meet N).set .none := by
   induction M <;> cases N <;> simp_all [LTyR.meet, LTyR.set, Fx.both, Fx.none]
 
@@ -297,7 +298,7 @@ theorem meet_covered (h : Covered M N)
     TypedEquation Sg E L t u (M.meet N) := by
   have ht := Der.meet d.left e.left
   have hu := Der.meet d.right e.right
-  rw [union_grade] at ht hu
+  rw [set_none_meet] at ht hu
   refine ⟨ht, hu, ?_⟩
   induction M with
   | top => cases N; exact d.equation

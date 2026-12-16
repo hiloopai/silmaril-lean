@@ -41,10 +41,29 @@ converse fails.
   fillings and post ignore the witness. Both proofs require an
   equivariant test, safe with the same part and open-equivalent to
   returning a valid selector, and the machine hypotheses of P6.
-  Witness names must be known. [Owned reads](../comparisons/contexts.md)
-  illustrate this condition. Mere disjointness of abstract predicates
-  supplies no test in an arbitrary signature. The unconditional closed
-  rules remain undecided here.
+  Witness names must be known. The unconditional closed rules remain open.
+* [`ctxEq_functional_union`, `ctxEq_functional_exists`][observe]
+  implement those tests with the pinned ghost **observe**. Each admitted
+  heap contains a witness for an equivariant family of predicates.
+  `Fam.functional_iff_disjoint_frames` says that distinct replies
+  must remain disjoint after adding arbitrary frames. Different values
+  of one owned cell pass this test. Two exact cells at different
+  addresses can coexist and fail it. `Pool.observe_selects` proves
+  the name bound, safety and open equivalence to a pure return.
+  Binary dispatch allows any permutation-invariant decoder.
+  The closed results use local base actions, W1, equivariance and I8.
+
+**What a nonterminating thread hides (§§10.5, 10.8).**
+[`out_then_bot_iff`][div] gives the exact sequential condition
+for a supported prefix under equivariance. It must be fault-free
+and able to exit or diverge. Some paths may block. In a fault-free
+pool under I8, `out_run_then_bot` gives just divergence as soon as
+such a thread is active. Detachment cannot remove an unfinished
+child. [`out_run_exhale_bot` and `out_run_bot`][div] apply to
+the example because a nonfaulting exhale has a reply. Open tests can
+[detect the release](../comparisons/contexts.md). The argument covers
+active threads in arbitrary pools. Lifting this particular comparison to
+all enclosing `Holed` programs remains a gap here.
 
 ## Where the other claims are checked
 
@@ -95,6 +114,15 @@ example (w : Heap ℕ) :
 #check Machine.Sched.diverges_inter_assoc
 #check Pool.Fill.ctxEq_observed_union
 #check Pool.Fill.ctxEq_observed_exists
+
+example (l : ℕ) (v v' : Val ℕ) (ne : v ≠ v') :
+    Disjoint (SepAlg.star ((Std.ptValF l).sat v) Set.univ)
+      (SepAlg.star ((Std.ptValF l).sat v') Set.univ) :=
+  (Fam.functional_iff_disjoint_frames _).mp (Std.ptValF_functional l) v v' ne
+
+#check Pool.Fill.ctxEq_functional_union
+#print axioms Pool.Fill.ctxEq_functional_exists
+#check Machine.out_run_exhale_bot
 ```
 
 [notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
@@ -109,6 +137,8 @@ example (w : Heap ℕ) :
 [tests]: ../../../../../Silmaril/SSA/ParallelAudit/Tests/Thms.lean
 [select]: ../../../../../Silmaril/SSA/ParallelAudit/Select/Thms.lean
 [witness]: ../../../../../Silmaril/SSA/ParallelAudit/Witness/Thms.lean
+[observe]: ../../../../../Silmaril/SSA/ParallelAudit/Observe/Thms.lean
+[div]: ../../../../../Silmaril/SSA/ParallelAudit/Divergence/Thms.lean
 [joined]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Joined/Thms.lean
 [retained]: ../../../../../Silmaril/SSA/RetainedNames/README.md
 [plain]: ../../../../../Silmaril/SSA/RALockTranslation/README.md#agreement-for-whole-threads

@@ -63,10 +63,75 @@ This establishes a sufficient condition. If one whole contains both
 a left-only and a right-only footprint, no such side assignment is
 possible. The proof makes no claim about derivability in that case.
 
-## Public import and example
+The independent [`RecordObstruction.split_iff`](../RecordObstruction/Thms.lean)
+characterizes this cover exactly by the absence of a path between
+opposite exclusive domains, with edges between footprints in a common
+whole. Its `no_crossing` derivation takes an effect substitution.
+`meet_covered` constructs both typings and the equation without any
+effect law.
 
-A location argument names a single heap cell. The two assertions may
-impose arbitrary, possibly overlapping conditions on its contents.
+## Hiding an arbitrary witness or combining indistinguishable sides
+
+[`ex_recoverable` and `meet_recoverable`](Argument/Thms.lean) use a
+different observation. Write `R(x)` for the entry of the **conclusion**
+at argument `x`. In the first theorem this is `∃y. P(y,x)`. In the
+second it is `P(x) ∨ Q(x)`.
+
+The **additional** condition [`Recoverable`](Argument/Defs.lean) is
+functionality of `x. R(x)` at each environment and record leaf.
+Whenever two admitted footprints are parts of the same whole, they
+must give the same argument. The footprints and witnesses may differ.
+An argument can carry names, and there is no bound on the number
+of possible witnesses. The condition is checked after hiding the
+witness or taking the union. Checking it separately at each witness
+or each side would miss disagreements between them.
+
+The theorems take [`EffectSubst E`](../BaseStructure/Defs.lean) and
+one effect with the read-only predicate in the original context. These
+are algebra assumptions beyond the minimal `EffAlg` record. Standard
+heap effects satisfy them via `heapSubst` and `Fx.one`. Neither
+client needs to be read-only. There is no restriction on operation
+contracts or on the derivations of the input equations or typings.
+
+The [proof](../../Proofs/SSA/BaseRecordEquality/Argument.lean) changes
+the entry to a unit label. Its body observes `x. R(x)` and passes
+the observed argument to the original stoup.
+
+1. At a known argument, the observe law equates this body with a jump.
+   With exit effect `1` it inherits the jump's grade. Existential
+   typing of regions then hides the argument.
+2. For a smaller domain `P(x) ⊢ R(x)`, carry `∃x. P(x)` through
+   the observation by read-only invariance. Functionality identifies
+   the observed argument with the one promised by this invariant.
+   Thus the **same body** works for each premise.
+3. Stoup-let congruence gives equations for these unit labels. Apply
+   [the name-free record rules](../BaseRuleRepair/Support/Thms.lean).
+   Only the unit binder is added to client derivations. Exchange the
+   two existentials, or distribute existential quantification over the
+   union, by entailment.
+4. The decoder ignores its explicit argument and calls the unit
+   label. On the bare stoup, β, the observe law and η show this
+   recovers the identity. `cancel_encoding` gives the original
+   equation. Both conclusion typings follow from `exLab` or `meet`.
+   `set_none_meet` handles grade erasure for meet.
+
+For example, take `P(x) = a ↦ x` and `Q(x) = (a ↦ x) ∗ (b ↦ 0)`
+with distinct addresses. For each `x`, the two-cell heap contains
+both a left-only and a right-only footprint. No observable cover
+exists, but both footprints store the argument at `a`.
+`recover_from_cell` proves recoverability even with arbitrary other
+cells, provided the stored value encodes the argument injectively.
+
+These are sufficient conditions. Neither follows from §4.1 alone.
+For instance, if the argument can vary freely on the same heap,
+recovery fails. The unrestricted syntactic conclusions remain open
+here. No failure of derivability follows from failure of these tests.
+
+## Public import and examples
+
+The first example uses the location argument as the address. The other
+two use a stored value as the argument and the original standard heap
+contracts. Values can contain pointers.
 
 ```lean
 import Silmaril.SSA.BaseRecordEquality.Thms
@@ -90,6 +155,50 @@ example {P Q : Assn (model N) (Loc :: Γ)} {φ ψ : Fx}
   intro γ w f p g q x y i j hp hq
   exact ptAnyF_determinate ((model N).val (.var .z) γ) i j (h γ hp) (h γ hq)
 
+private abbrev Data : sig.Ty := .base .val
+private abbrev G := [Loc]
+private abbrev cell (N : Type) [DecidableEq N] [Infinite N] :
+    Assn (model N) (Data :: G) := pt (.var (.s .z)) (.var .z)
+
+-- The argument is the content of the cell. The second domain adds
+-- arbitrary separating resources. The first domain owns just the cell.
+example {L : LTyR (model N) G l} {t u : RTm (model N) G l (.lab (.arr Data))}
+    (F : Assn (model N) (Data :: G))
+    (a : TypedEquation (specs N) (HeapTypicality.effects N) L t u
+      (LTyR.arr (I := model N) Data (cell N) .none))
+    (b : TypedEquation (specs N) (HeapTypicality.effects N) L t u
+      (LTyR.arr (I := model N) Data ((cell N).star F) .none)) :
+    Der (specs N) (HeapTypicality.effects N)
+      (.eqLab L t u (LTyR.arr (I := model N) Data ((cell N).or ((cell N).star F)) .none)) := by
+  have stored (γ : (model N).env G) (x : Val N) (p : Heap N)
+      (h : p ∈ (cell N).sat (γ, x)) : p.val γ.2 = some x := by
+    change p = Heap.single ((model N).val (Γ := Data :: G) (.var (.s .z)) (γ, x))
+      ((model N).val (Γ := Data :: G) (.var .z) (γ, x)) at h
+    rw [Model.val_var, Model.val_var] at h
+    subst p
+    exact single_val_self _ _
+  refine .effEqLab (meet_recoverable (BaseStructure.heapSubst N) (ε := Fx.one) trivial
+    (recover_from_cell (Δ := G) (C := Data) (fun γ => γ.2) id Function.injective_id ?_)
+    a b).equation rfl rfl
+  rintro γ x p (hp | ⟨v, f, hv, _, j⟩)
+  · exact stored γ x p hp
+  · exact Heap.join_val j (stored γ x v hv)
+
+-- The witness may carry names and need not be unique.
+example {B : sig.Ty} {T : LTyR (model N) (B :: Γ) (.arr Data)}
+    {t u : RTm (model N) Γ l (.lab (.arr Data))}
+    (key : (model N).env Γ → N)
+    (stored : ∀ γ y x p, p ∈ T.at (γ, y) x → p.val (key γ) = some x)
+    (d : TypedEquation (specs N) (HeapTypicality.effects N) L.wk t.wk u.wk T) :
+    TypedEquation (specs N) (HeapTypicality.effects N) L t u T.ex := by
+  refine ex_recoverable (BaseStructure.heapSubst N) (ε := Fx.one) trivial
+    (recover_from_cell key id Function.injective_id ?_) d
+  cases T
+  rintro γ x p ⟨y, h⟩
+  exact stored γ y x p h
+
+#print axioms ex_recoverable
+#print axioms meet_recoverable
 #print axioms meet_covered
 ```
 

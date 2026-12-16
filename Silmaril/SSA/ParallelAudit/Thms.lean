@@ -3,7 +3,9 @@ module
 public import Silmaril.SSA.Krishnaswami.Thread.Total.Thms
 public import Silmaril.SSA.ParallelAudit.Associate.Thms
 public import Silmaril.SSA.ParallelAudit.Choice.Thms
+public import Silmaril.SSA.ParallelAudit.Divergence.Thms
 public import Silmaril.SSA.ParallelAudit.Extend.Thms
+public import Silmaril.SSA.ParallelAudit.Observe.Thms
 public import Silmaril.SSA.ParallelAudit.Shares.Thms
 public import Silmaril.SSA.ParallelAudit.Select.Thms
 public import Silmaril.SSA.ParallelAudit.Transfer.Thms

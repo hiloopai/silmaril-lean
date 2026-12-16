@@ -56,6 +56,11 @@ theorem record_ext {j : S.LTy} {K : LTyR I Γ j} {v w : RTm I Γ l (.lab (.prod 
     Der Sg E (.eqLab L v w (.prod M K)) :=
   Proofs.record_ext ht hu d e
 
+/-- Forgetting output grades commutes with meet. -/
+theorem set_none_meet (M N : LTyR I Γ k) :
+    (M.set .none).meet (N.set .none) = (M.meet N).set .none :=
+  Proofs.set_none_meet M N
+
 /-- Meet in the original calculus with an observable cover at each entry.
 No weakening of the clients, restriction on replacement, support test,
 or substitution law for effects is needed. -/
