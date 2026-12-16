@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Names.Index.Defs
+public import Silmaril.Dwarf.Names.Folding.Thms
 import Silmaril.Proofs.Dwarf.Names.Grammar
 import Silmaril.Proofs.Dwarf.Names.Index
 
@@ -9,6 +10,12 @@ import Silmaril.Proofs.Dwarf.Names.Index
 public section
 namespace Silmaril.Dwarf.Names.Index
 open Wire
+
+/-- Every hashed group has a stored DJB word for its folded UTF-8 spelling. -/
+theorem Table.HashValid.hashAt {t : Table} {i : Nat} {g : Group}
+    (valid : t.HashValid) (hashed : t.buckets ≠ []) (atGroup : t.groups[i]? = some g) :
+    ∃ n, t.hashes[i]? = some n ∧ Folding.HasHash g.name n :=
+  Proofs.Dwarf.Names.hashAt valid hashed atGroup
 
 theorem Rule.parser_iff {α : Type} (r : Rule α) (c : Cursor) (x : α) (d : Cursor) :
     r.parser.run c = .ok (x, d) ↔ r.encodes c x d :=

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Names.Index.Grammar
 public import Silmaril.Dwarf.Names.Defs
+public import Silmaril.Dwarf.Names.Folding.Defs
 public import Silmaril.Dwarf.Info.Schema
 
 /-! # DWARF 4 public sets and DWARF 5 name indexes (§§6.1.1 and 7.19) -/
@@ -262,7 +263,7 @@ def BucketValid (hs : List Nat) (n : Nat) (p : Nat × Nat) : Prop :=
 
 def Table.HashValid (t : Table) : Prop :=
   if t.buckets = [] then t.hashes = []
-  else t.hashes = t.groups.map (fun g => asciiHash g.name) ∧
+  else t.hashes.map some = t.groups.map (fun g => Folding.hash? g.name) ∧
     ∀ p ∈ t.buckets.zipIdx, BucketValid t.hashes t.buckets.length p
   deriving Decidable
 
@@ -307,8 +308,8 @@ def body (e : Endian) (str : ByteArray) (profile : Profile) (f : Format) : Rule 
   requireThat (decide (layouts.map Abbrev.code).Nodup) (.malformed "duplicate index code")
   let pool ← .slice (← .here).remaining
   let gs ← groups e (.ofBytes str) pool u layouts [] names starts
-  requireThat (buckets == 0 || gs.all (fun g => g.name.all (·.toNat < 128)))
-    (.unsupported "non-ASCII hash")
+  requireThat (buckets == 0 || gs.all (fun g => (String.fromUTF8? ⟨g.name.toArray⟩).isSome))
+    (.unsupported "non-UTF-8 hashed name")
   parents e pool layouts ⟨f, u, aug.bytes, heads, hashes, pool.pos, gs, []⟩ pool.remaining
 
 /-- Full sliced grammar plus disjoint entry groups, known parent starts
