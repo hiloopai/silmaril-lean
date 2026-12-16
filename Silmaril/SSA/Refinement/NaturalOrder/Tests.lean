@@ -49,3 +49,20 @@ example (R : Std.Fml A) :
 example (R : Std.Fml A) (hs : (M).SafeDRev sem (fun _ => Set.univ) (fun _ => ∅)
     {l} (N8.program l R) p₀) : sem R = sem (Outbox.N5.occupied l) :=
   N8.invariant_eq hs
+
+-- Five open observations agree. Invariant safety at the exact exit does
+-- not transfer back from the single write, even with a different lock formula.
+example : NoFault.EquivS M sem (fun _ => ∅) {l} (N8.wide l) (N8.serial l) p₀ ∧
+    (M).SafeDRev sem (fun _ => {(.num 2, Outbox.N5.part l (.num 2))})
+      (fun _ => ∅) {l} (N8.serial l) p₀ ∧
+    ∀ R, ¬ (M).SafeDRev sem (fun _ => {z | z.1 = .num 2}) (fun _ => ∅) {l} (N8.program l R) p₀ :=
+  ⟨N8.noFault_serial (Finset.mem_singleton_self _), N8.serial_safe (Finset.mem_singleton_self _),
+    (N8.separation (Finset.mem_singleton_self _)).2⟩
+
+-- Reach an empty pool without changing the environment or its table.
+example (E : Pool.Env A (Heap A) (Std.Fml A) (Val A)) {q t T o D}
+    (hf : Fits sem (Cfg.one T t (N8.wide l) p₀ o) (E.part q)) :
+    Ends M sem E D (Cfg.one T t (N8.wide l) p₀ o) q
+      (Cfg.oneRet T t (.num 2) (Outbox.N5.part l (.num 2)) o) q := by
+  obtain ⟨K, hr⟩ := N8.finish_steps (D := D) hf
+  exact ⟨rfl, K, hr.reach⟩

@@ -23,7 +23,7 @@ local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
 local notation "Tsig" => thrSigF A (Std.Fml A) (Ref.ModelD16.sig (Std.modelD16 A))
 
-variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v : ℕ}
+variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v fuel : ℕ}
   {g z : Resources A} {B N : Finset A}
 
 variable {I : Finset A} {T T' : Tbl A (Heap A) (Std.Fml A)} {g' : Resources A}
@@ -65,7 +65,7 @@ private theorem no_handle {p r : Resources A} {c : Code A}
   exact no_hdl_of_join h hj
 
 theorem worker_ne (act : EAct sem σ.toTbl g m T' g') (hn : g.2.2.1.val a = none)
-    (hn' : g.2.1.val i = none) (w : Worker σ l a i k u) : m.thrOf ≠ some i := by
+    (hn' : g.2.1.val i = none) (w : Worker σ l a i k u fuel) : m.thrOf ≠ some i := by
   have table : ∃ e, σ.th.val i = some (half a (occupied l), e) := by
     rcases w.table with h | h <;> exact ⟨_, h.1⟩
   obtain ⟨e, he⟩ := table
@@ -95,7 +95,7 @@ theorem worker_ne (act : EAct sem σ.toTbl g m T' g') (hn : g.2.2.1.val a = none
       have hh := hdl_sub ⟨_, hj⟩
       cases hn'.symm.trans hh
 
-theorem Phase.thread_ne (h : Phase σ l a t k I) (hf : FitsAt sem σ g z)
+theorem Phase.thread_ne (h : Phase σ l a t k I fuel) (hf : FitsAt sem σ g z)
     (hm : EAct sem σ.toTbl g m T' g') (hi : i ∈ I) : m.thrOf ≠ some i := by
   have hn := h.no_share hf
   cases h with
@@ -109,8 +109,8 @@ theorem Phase.thread_ne (h : Phase σ l a t k I) (hf : FitsAt sem σ g z)
     · obtain rfl := Finset.mem_singleton.mp hi
       exact worker_ne hm hn (no_handle hf ht hj) v
 
-theorem Phase.move (h : Phase σ l a t k I) (he : τ.pool = σ.pool)
-    (hv : ∀ j ∈ I, View σ τ j) : Phase τ l a t k I := by
+theorem Phase.move (h : Phase σ l a t k I fuel) (he : τ.pool = σ.pool)
+    (hv : ∀ j ∈ I, View σ τ j) : Phase τ l a t k I fuel := by
   cases h with
   | first eq ht => exact .first eq (he.symm ▸ ht)
   | finish eq ht => exact .finish eq (he.symm ▸ ht)
@@ -121,16 +121,5 @@ theorem Phase.move (h : Phase σ l a t k I) (he : τ.pool = σ.pool)
   | both hn hm ne ht hj w v eq =>
     exact .both hn hm ne (he.symm ▸ ht) hj (w.transport (hv _ (Finset.mem_insert_self ..)) fun _ => rfl)
       (v.transport (hv _ (Finset.mem_insert_of_mem (Finset.mem_singleton_self _))) fun _ => rfl) eq
-
-theorem Active.move (h : Active σ l t) (hf : FitsAt sem σ g z) (he : ∀ i, σ.out.val i = none)
-    {lab} (mv : Move sem σ g lab τ g') : Active τ l t := by
-  cases mv with
-  | quiet => exact h
-  | cont hout _ _ => rw [he] at hout; cases hout
-  | node hm _ =>
-    obtain ⟨a, k, I, hl, hp, hc⟩ := h
-    have eq := lock_same hm (lock_ne hm (hp.no_share hf) (by rw [hl]; exact Option.some_ne_none _))
-    exact ⟨a, k, I, eq.trans hl,
-      hp.move rfl (fun i hi => ⟨rfl, rfl, (hm.thSet (hp.thread_ne hf hm hi) none).2⟩), hc⟩
 
 end SSA.Refinement.NaturalOrder.N8.Proofs

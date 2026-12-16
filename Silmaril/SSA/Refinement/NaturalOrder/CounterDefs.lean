@@ -53,4 +53,7 @@ def program (l : A) (R : Std.Fml A) : Code A :=
 
 def wide (l : A) := program l (occupied l)
 
+/-- The proposed single-thread replacement for both increments. -/
+def serial (l : A) : Code A := write l (.num 2) (Tree.ret (.num 2))
+
 end SSA.Refinement.NaturalOrder.N8

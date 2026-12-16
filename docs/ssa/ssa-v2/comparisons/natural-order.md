@@ -73,8 +73,31 @@ written singleton in the invariant.
 The quantifier ranges over the lock formula, substituted throughout
 the two half-share contracts. It does not quantify over arbitrary
 erased trees, different splits, ghost code or auxiliary resources.
-The exact run post by itself does not settle the note’s separate
-conjecture of open equality to writing and returning 2.
+
+### Open equality to a single write
+
+The [serialization proof](../../../../Silmaril/SSA/Refinement/NaturalOrder/Serial.lean)
+settles Krishnaswami’s conjecture for the standard SC tree. Let
+`serial` write 2 and return 2. At the singleton zero cell, with its
+address known, the two trees are equivalent in the following senses.
+
+| Result | What it establishes |
+| --- | --- |
+| `equiv_serial` | All four released pool observations agree, in both directions and on the invariant-safety domain. `bind_serial` gives the continuation form for supported continuations when both composites are safe. |
+| `joint_serial`, `noFault_serial` | Equality also holds with the joint-deadlock test, on both the safety and the [no-fault](no-fault.md) domains. |
+| `finish_steps`, `progress`, `total` | From any fitting start the parent can publish the exact result without moving the environment. Every reachable live pool can step. Neither program diverges autonomously or reaches joint deadlock. Infinite marked interference is allowed. |
+| Failure of (Q2) | `serial_safe` proves the exact invariant post for the single write. By `separation`, even the value-only post fails for the locked tree. Thus an invariant post can be lost across open equality. |
+
+There are 17 internal steps to the live return in the locked program and
+one in the serial program. The outbox step is common. A stopped child
+keeps its share until the join. The environment cannot use the private
+entries, so its moves project past them with the same labels and marks.
+Numeric writes preserve the support of the framed heap. The
+[simulation](../../../../Silmaril/Proofs/SSA/Refinement/NaturalOrder/Simulation.lean)
+finishes the target first and uses Krishnaswami’s renaming theorem to
+reconcile the different knowledge sets. Each unmatched step spends one
+of the remaining steps. This proves semantic equality without assuming
+a lock elimination law, syntactic derivability, equal step traces or fairness.
 
 ## Reproduce
 
@@ -89,6 +112,9 @@ open SSA.Refinement.NaturalOrder
 #check N7.separation
 #check N8.separation
 #check N8.safe_iff
+#check N8.finish_steps
+#check N8.noFault_serial
+#print axioms N8.equiv_serial
 #print axioms valid_bind
 ```
 

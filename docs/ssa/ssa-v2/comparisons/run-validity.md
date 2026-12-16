@@ -15,6 +15,9 @@ institution. The [layer guide](../krishnaswami-message.md) explains
 the source names. Import `Silmaril.SSA.Refinement.RunValidity.Thms`.
 Names below are in `SSA.Refinement.RunValidity`.
 
+The [bridge to Krishnaswami’s subsequent live stop criterion](run-validity-bridge.md)
+proves agreement for all calculus triples and, under W1, arbitrary indexed posts.
+
 ## What a triple guarantees
 
 [ValidRuns][defs] requires the initial names to support the tree.
