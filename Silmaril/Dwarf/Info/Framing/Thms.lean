@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Info.Framing.Defs
 import Silmaril.Proofs.Dwarf.Info.Framing.Path
+import Silmaril.Proofs.Dwarf.Info.Framing.Bridge
 
 /-! # Checked prefixes in the original section coordinates -/
 
@@ -36,5 +37,16 @@ theorem chunk_add (s : Session) (st : State) (n k g : Nat) :
 
 theorem scan_path (ok : s.scan = .ok (xs, last)) : Path s initial xs last ∧ s.finished last :=
   Proofs.Dwarf.Info.Framing.scan_path ok
+
+/-- Every successful strict traversal can be framed. No second success
+premise is needed, including for DWARF 4 partial units. -/
+theorem strict_scan {idx : Traversal.Index} (ok : Traversal.decode p e sec obj sp = .ok idx) :
+    ∃ s, start p e sec obj sp = .ok s ∧
+      s.scan = .ok (idx.records.map project, ⟨s.data.size, none⟩) :=
+  Proofs.Dwarf.Info.Framing.strict_scan ok
+
+theorem lookup_map (idx : Traversal.Index) (n : Nat) :
+    atStart (idx.records.map project) n = (idx.atStart n).map project :=
+  Proofs.Dwarf.Info.Framing.lookup_map idx n
 
 end Silmaril.Dwarf.Info.Framing

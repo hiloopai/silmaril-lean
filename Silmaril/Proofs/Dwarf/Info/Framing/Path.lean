@@ -147,4 +147,37 @@ theorem chunk_add (s : Session) (st : State) (n k g : Nat) :
           simp only [Except.bind, Except.map]
           cases s.chunk next k g <;> rfl
 
+private theorem unfinished (ok : s.step st = .ok (m, mid)) : s.finished st = false := by
+  obtain ⟨_, lt, _, le⟩ := span ok
+  simp [Session.finished, Nat.ne_of_lt (Nat.lt_of_lt_of_le lt le)]
+
+theorem whole (path : Path s st xs last) (done : s.finished last) (budget : xs.length ≤ n) :
+    s.chunk st n s.data.size = .ok (xs, last) := by
+  induction path generalizing n with
+  | nil =>
+    cases n with
+    | zero => rfl
+    | succ => simp [chunk_succ, done]
+  | cons run _ ih =>
+    cases n with
+    | zero => simp at budget
+    | succ n =>
+      obtain ⟨_, lt, _, le⟩ := span run
+      have enough := ih done (n := n) (by simpa using budget)
+      rw [chunk_succ, ite_eq_right (by simp [unfinished run]; omega), run]
+      simp [enough, Except.map]
+
+/-- Every successful prefix is an initial segment of a finished path. -/
+theorem extends_path {zs : List Mark} (pre : Path s st xs mid) (full : Path s st zs last)
+    (done : s.finished last) : ∃ ys, zs = xs ++ ys ∧ Path s mid ys last := by
+  induction pre generalizing zs with
+  | nil => exact ⟨_, rfl, full⟩
+  | cons h _ ih =>
+    cases full with
+    | nil => simp [unfinished h] at done
+    | cons h' tail =>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj (h.symm.trans h'))
+      obtain ⟨ys, eq, trail⟩ := ih tail
+      exact ⟨ys, by simp [eq], trail⟩
+
 end Silmaril.Proofs.Dwarf.Info.Framing
