@@ -141,8 +141,11 @@ pool no run visits. The infinite comparison uses the finite comparison
 and still uses safe rounds. It concerns four observations. The
 [finite cut theorem](context-order.md#loop-cuts) separately preserves
 the fifth, joint deadlock, with the same observer endpoint on all
-sufficiently long cuts. A triple for a loop with only run-valid body
-premises (J6) and the full revised interface (O4) are separate goals.
+sufficiently long cuts. Silmaril’s [synchronization and loop congruence](context-order.md#replacing-a-continuation-and-iterating-a-comparison)
+compare all five. The loop theorem requires threadwise safety of both
+bodies in partial mode on a common monotone restart invariant. A triple for a
+loop with only run-valid body premises (J6) and the full revised
+interface (O4) are separate goals.
 
 | To compare | Public result |
 | --- | --- |
