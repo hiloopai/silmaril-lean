@@ -46,7 +46,8 @@ inductive ThroughPar : {Γ : Ctx sig} → {l : sig.LTy} →
     RTm (model N) Γ l .reg → RTm (model N) Γ l .reg → Prop
   | same {Γ : Ctx sig} {l : sig.LTy} (r : RTm (model N) Γ l .reg) : ThroughPar r r
   | insert {Γ : Ctx sig} {l : sig.LTy} {r s : RTm (model N) Γ l .reg} : Insert r s → ThroughPar r s
-  | par {Γ : Ctx sig} {l : sig.LTy} {A B : sig.Ty} {x x' : RTm (model N) Γ (.arr A) .reg} {y y' : RTm (model N) Γ (.arr B) .reg}
+  | par {Γ : Ctx sig} {l : sig.LTy} {A B : sig.Ty}
+      {x x' : RTm (model N) Γ (.arr A) .reg} {y y' : RTm (model N) Γ (.arr B) .reg}
       {t t' : RTm (model N) (B :: A :: Γ) l .reg} :
       ThroughPar x x' → ThroughPar y y' → ThroughPar t t' → ThroughPar (.par x y t) (.par x' y' t')
 
