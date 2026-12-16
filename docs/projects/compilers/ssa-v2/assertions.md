@@ -8,6 +8,8 @@ See the [status key](README.md#reading-the-checklists).
 
 ## Heaps
 
+See the [comparison of the heap monads and their limitations](comparisons/resources.md).
+
 Neel Krishnaswami’s *A commutative state monad over heaps*
 (`heap-monad.md`) shares nominal infrastructure with his tree
 model. Silmaril supplies independent proofs of the construction,
@@ -357,15 +359,22 @@ beside an environment.
 
 ## Ghosts
 
-- [ ] (M7) Theory §§5.1–5.4. Ghost families, steps and both kinds of
-  triples (`triple_exhale`, `triple_inhale`, `triple_new`, `triple_observe`). Check determinacy of exhale, functionality of observe,
-  precision of havoc, availability and room. Fresh private names must
-  stay private. Test both the original and corrected claims of §0.2.
-- [ ] (M7, M9) Base §§4.7–4.9, theory §§5.3–5.5. Heap allocation, read,
-  write and free, ghost commutations, idempotence, absorption, passing
-  havoc and ignoring a stoup. **Negative** Commuting havoc past free
-  can change available space. Check the general blocking criterion
-  for havoc and the inhale/exhale law (theory §8.4).
+- [x] (M7) [Ghost steps and heap equations](comparisons/resources.md).
+  In the fixed-frame model exhale faults on failed removal,
+  observe requires a witness and inhale can block. Functionality
+  and determinacy give the respective unique successes. W2
+  allows total introduction to avoid forbidden names.
+  `inhaleSet_supp` prevents invention of a free pointer.
+- [x] (M7) **Restricted** For a precise footprint, `room_iff`
+  checks for a compatible refill at every remainder.
+  `discard_refill` deletes a refill followed by a weaker exhale
+  with precision and room. `past_op` moves havoc past an
+  independent local action, retaining the second havoc.
+  `exchange_op` drops it when the step reflects compatibility.
+  Read, write, choice and allocation pass this test.
+  **Negative** Free can create space (`havoc_free`).
+  Even idempotence fails for an imprecise part with both triples
+  (`Balance.counterexample`).
 - [x] §5.5 (M9). [Ignoring havoc at loop entry](../../../../Silmaril/SSA/FixIgnores.md).
   `fix_ignores_det` formalizes Krishnaswami’s argument.
   `fix_ignores` drops determinism: each refill of the precise
@@ -375,6 +384,12 @@ beside an environment.
   the coarse effect lacks that predicate. The equation includes
   possible divergence in every frame. `HeapExample.two_rounds`
   uses the standard heap. `no_det` excludes the old premise.
+- [x] **Restricted** [Derived loop rules](comparisons/resources.md#m9-and-the-rule-for-loops).
+  For name-free arguments and substitution-compatible effects,
+  `fix_sim` uses the original effect test. `fix_decreasing` and
+  `fix_prefix` use cut typings and respectively a decreasing
+  variant or an existing reset prefix. `cell_loop` derives the
+  equation for a nondeterministic two-round example.
 - [ ] **Conjecture** Derive the general (M9) equation in
   `Ref.Der`. Semantic agreement does not supply a proof in that system.
 - [x] §§3.10, 4.10. [Vector replacement](../../../../Silmaril/SSA/VectorTypicality/README.md).
@@ -382,8 +397,9 @@ beside an environment.
   input and a functional post indexed by fresh names. The
   continuation can diverge. `derive` uses the extended rule table
   and requires the original typings. See (C2) below.
-- [ ] **Comparison** Recheck fresh-inhale and refill in the base
-  syntax. Compare the [lost concurrent rules](concurrent.md#laws).
+- [x] (M7) `derive_new_inhale` needs a typing at **all**
+  arguments. `cell_room` supplies the local room premise for
+  total refill. Compare the [lost concurrent rules](concurrent.md#laws).
 
 ## Morphisms
 

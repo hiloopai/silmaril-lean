@@ -439,6 +439,11 @@ followed by remapping its back edges with the second body at
   checkpoint but only the source admits a single run with infinitely
   many marks (`linkedInfs`, `rankedNoInfs`). `Labels.notUnif`
   also excludes the revised rule. These are semantic label results.
+- [x] [Autonomous suffix](../../ssa-local-divergence.md).
+  `LocalDivergence.divAt` factors the observation into a finite
+  prefix and divergence with no more environment moves. W1,
+  locality and a good, known pool suffice. The frame can vary
+  with a fixed table, outbox and live children.
 - [ ] **Conjecture** Under locality and the round equation alone,
   does the forward inclusion for divergence at a position hold?
   The first model violates locality. The second separates only

@@ -392,14 +392,21 @@ Equations §4 (`concurrent/equations.md`), laws and soundness proofs (`concurren
 of each applicable law. `EqSem.ofSafe` gives validity of both sides
 but does not compare their observations.
 
-- [ ] (L1) §§4.7–4.9. Validate the ghost equations via agreement
-  along frames and (P9a). Check `sat_ofPool_inner` and
-  `Std.poolEqAt_ax` including each heap equation and the hypotheses
-  for commutation. Signature axioms remain obligations for each model.
-- [ ] (L3a,b,c,e) Segment predicates, generator laws, `PiSafe`,
-  preservation of the part by read-only code, discard with totality,
-  duplication and read-only commutation. Check the difference between
-  the state-based nonblocking predicate and the clause on names.
+- [x] (L1) [Ghost, heap and up-to laws](comparisons/contexts.md#laws).
+  Moving-frame agreement implies pool equality by (P9a).
+  Exchange of local actions requires separate fault-free inputs,
+  support and nonempty results. The up-to laws use determinate
+  footprints, substitution-closed laws and explicit typings.
+- [ ] **Obligation** (L1) Generalize the two §4.8 action/havoc
+  schemata to an independent assertion or refute them under
+  interference. Neither is in the pinned `CLaw` or `Std.ax`.
+  The same-cell laws and [base fixed-frame laws](assertions.md#ghosts)
+  settle different tests.
+- [x] (L3a,b,c,e) `PiSafe` checks generators, segments and
+  continuations. Read-only preserves the part and obligation.
+  Duplication and commutation need unit exit effect. Discard
+  also needs totality. `exit_names` recovers the nonblocking
+  clause on names from support, persistence, W1 and no invention.
 - [x] (L3d) **Negative** `DetCounter.det_false` and
   `DetCounter.det_nb_false` refute weaker forms. Keep nonblocking
   on both sides, determinism and totality on the right and the
@@ -411,9 +418,13 @@ but does not compare their observations.
   embedded trees with a token-free witness for every input heap.
   **Conjecture** Does a pool-only refinement premise suffice
   at general thread nodes?
-- [ ] (L4) §§4.1–4.6, 4.11. Structural rules including disjunction and
-  existence, all congruences, β, η, fix and uniqueness. Distinguish
-  tree identities, derived rules and equality via `EqSem` instances.
+- [x] (L4) [Structural rules](comparisons/contexts.md#laws).
+  Equivalence, domain union and restriction, existence and
+  congruences use `EqSem`. β, η, unfolding, naturality and
+  diagonal have same-tree proofs. `variant` derives the square
+  rule semantically with well-founded decrease on recursive
+  entries. `extensional` constructs a derivation with both
+  η typings.
 
 ### Thread laws
 
@@ -472,9 +483,10 @@ apply even when the child blocks, diverges or forks.
   formula output and a partially typed continuation. It derives the
   outer equation by fork-first, fork-past and fork-join.
   `pools_framed` proves it directly from validity.
-- [ ] **Historical comparison** Recover join/detach counterexamples
-  only after specifying the old semantics. The named proofs are
-  absent from the pin.
+- [x] **Historical reconstruction** [Absence test](comparisons/contexts.md#historical-l2-and-the-earlier-parallel-calculus).
+  `join_join` and `detach_join` distinguish order in a finite
+  experiment that reinstates the old stopping test.
+  `stop_needs_token` rules out that test for a pinned observer.
 
 ### Failed and deferred equations
 
@@ -505,9 +517,11 @@ apply even when the child blocks, diverges or forks.
   without adding an instruction to compare ids.
   `borrower_not_derivable` and `relay_not_derivable` exclude
   both flags in the standard model.
-- [ ] **Comparison** Relate the earlier [two-thread inhale
-  and havoc/free examples](assertions.md#parallel) to the
-  exact equations and premises in the threaded calculus.
+- [x] **Negative** [Earlier two-thread examples](comparisons/contexts.md#historical-l2-and-the-earlier-parallel-calculus).
+  Havoc contains inhale and fails the child or parent locality
+  test in `forkFirst` or `forkPast`. Equality of two resource
+  tests in fixed frames misses a competitor's intervening moves.
+  The premise of `congFork` entails open-pool equality.
 - [ ] **Research** §4.14. Fix simulation preserving available resources,
   fix ignoring a stoup, commutation under independence, determinism
   across thread formers, nonlocal fork motion and general signature
