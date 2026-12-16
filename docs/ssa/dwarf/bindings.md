@@ -8,6 +8,7 @@ register against an IR assignment, including two locals named `x`, an
 inline expansion and a call whose return address is outside its block.
 
 See [nested inline and lexical scopes](#nested-inline-and-lexical-scopes) for compiler-mapped instances.
+See [checking a trace](#checking-a-trace) to validate their call sites, lines and storage together.
 
 See [file-scope definitions and declarations](#file-scope-definitions-and-declarations) for globals.
 
@@ -675,3 +676,93 @@ source queries, changed ranges and the exclusive endpoint.
 lake build --wfail +Silmaril.Dwarf.Bindings.Inline.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Inline.Examples
 ```
+
+## Checking a trace
+
+Use [Trace.Defs](../../../Silmaril/Dwarf/Bindings/Trace/Defs.lean)
+to run the checker and [Trace.Thms](../../../Silmaril/Dwarf/Bindings/Trace/Thms.lean)
+for the contracts. This combines the inline profile above with
+DWARF 4/5 §§2.14, 3.3.8 and 6.2, and the supported
+[location descriptions](location.md) and [location lists](location-lists.md).
+
+```lean
+Trace.validate input (.source objectId) samples
+```
+
+1. Construct `Trace.Input` from the pinned function, catalog, scope
+   evidence and section providers. Independently identify the physical
+   CU, its line contribution offset and the relocated bytes belonging
+   to that object. The checker compares the CU and `DW_AT_stmt_list`
+   (section offset) and decodes at that offset. Address size and
+   DWARF version must match. The profile requires a maximum of one
+   operation per instruction.
+2. For each `Trace.Sample`, supply an independent PC, synchronized
+   machine state, optional frame base and source file and line. Supply
+   one call point per concrete inline DIE, innermost first. These are
+   inline call coordinates, distinct from DWARF 5 §3.4 call-site
+   entries. Each point can additionally require a column. File numbers
+   use the physical CU's table and the [explicit file policy](#source-attribution).
+3. Supply the concrete and source identities of each frame and the
+   object, its kind, width, value and **physical layout**. The checker
+   reselects the binding at each PC. A source key can follow different
+   concrete instances. A concrete key stays with one instance.
+   At least one storage description must apply. Every applicable
+   description must agree with the supplied value and layout, so even
+   equal values in different registers cannot mask a wrong assignment.
+   Simultaneous copies in distinct layouts cannot pass this profile.
+
+`validate_sound` proves `Trace.Correct` for a nonempty list. The
+contract includes the complete inline slice, a [Line](line.md)
+encoding at the specified offset and `Trace.At` for each sample.
+The current line needs a unique covering interval between consecutive
+matrix rows, an exact file key and a nonzero line. It excludes column,
+discriminator and statement flags. File keys retain path components.
+Resolving paths against the linked image remains external under
+[erratum 210628.1](https://dwarfstd.org/issues/210628.1.html).
+
+Setup errors precede sample checks. For a sample error, `first_failure`
+proves the zero-based index, PC, reason and correctness of all
+preceding samples. A missing layout or call point is incomplete.
+Multiple candidates or covering line sequences are ambiguous. A
+location gap is unavailable. Unsupported descriptions, conflicts,
+mismatches and machine faults do not count as observations.
+
+The caller must establish the identity map, CU and section provenance,
+source expectations, frame base, layout, value and activation independently.
+The theorem checks agreement with these inputs. It proves neither
+execution order nor storage truth between samples.
+
+### Running the inline tests
+
+The [Lean client](../../../Silmaril/Dwarf/Bindings/Trace/Examples.lean)
+moves one parameter across registers with equal contents, then reaches
+a gap. The [compiler test](../../../tests/dwarf/Bindings/nested.py)
+builds a [nested function](../../../tests/dwarf/Bindings/nested.c)
+and a [separate driver](../../../tests/dwarf/Bindings/main.c) in a
+temporary directory. Run on x86-64 Linux with GCC 14.2, Clang 19.1,
+Python 3.13, pyelftools and GDB with permission to single-step a child.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Trace.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Trace.Examples
+lake env python3 tests/dwarf/Bindings/nested.py
+```
+
+The fixture pins one CU and the DIE offsets for each compiler and
+version. These manually supplied identities are assumptions specific
+to these builds. Expected instruction ranges come from the fixed code
+shape relative to the ELF symbol. The driver supplies 7 and 11. GDB
+reads only the PC and raw argument registers at two consecutive NOPs.
+The two invocations of `mid` each inline `leaf`. They share a source
+local but have different callers and registers. A stale instance or
+caller fails. Querying the shared name is ambiguous with the physical
+caller's local. For the eliminated `unused` result, GCC retains an
+explicit object without storage (`unavailable`). Clang omits the
+concrete object (`absent`). Neither observation alone proves why a
+producer omitted information.
+
+Clang needs the per-block external mapping, [GNU flags](info.md) in v4
+and the primary-file-zero convention in v5. The script rejects changed
+instruction bytes and does no DWARF search for replacement identities.
+The compiler runs and executable guards are regression tests. The
+theorems above are checked separately by kernel replay.
