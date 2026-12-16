@@ -189,3 +189,6 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 724 \
   KrishnaswamiCAS KrishnaswamiAtomic KrishnaswamiMarked Krishnaswami599 Krishnaswami9BA \
   KrishnaswamiB387 KrishnaswamiDec16 KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
 ```
+
+The [next release](krishnaswami-guarded.md) adds the observation policy,
+the atomic stage with ghost steps, and sequence and loop rules for pool runs.

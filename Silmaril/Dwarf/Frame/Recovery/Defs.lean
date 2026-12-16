@@ -56,6 +56,7 @@ inductive Error where
   | missingWord (addr : Nat)
   | outOfRange
   | unsupportedExpression
+  | expressionFailure (reason : String)
   | cfaMismatch (expected actual : Nat)
   | columnMismatch (reg expected actual : Nat)
   deriving DecidableEq, Repr

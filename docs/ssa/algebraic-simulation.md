@@ -107,7 +107,8 @@ concurrency or instruction costs. The library supplies sufficient
 proof rules. It does not select regions, infer equations, discover
 relations or establish adequacy for a particular compiler.
 For concurrent observations including joint deadlock, see the separate
-[fork exchange](ssa-v2/comparisons/thread-order.md) and
+[fork exchange](ssa-v2/comparisons/thread-order.md),
+[join and detach exchange](ssa-v2/comparisons/handle-order.md) and
 [framing and name-forgetting rules](ssa-v2/comparisons/structural-order.md)
 for Neel Krishnaswami’s SSA.
 
@@ -124,6 +125,52 @@ The [audit](../../tests/ssa/krishnaswami/ClosureAudit.lean) visits
 both topics and their proof modules. The zero counts nested historical
 source topics. The only permitted axioms are `propext`,
 `Classical.choice` and `Quot.sound`.
+
+## Lift a checked bitvector rewrite
+
+Import [PureEqSimulation.Thms](../../Silmaril/SSA/PureEqSimulation/Thms.lean)
+and open `Silmaril.SSA.PureEqSimulation`. This optional client uses the
+[PureEq checker](pure-equality.md) and the simulation API above.
+Neither library imports the client.
+
+1. Supply the ordered slot tables, premise equations `ps`, exact output
+   pair `goal` and a certificate `c`. Prove `PureEq.check ps goal c = true`
+   by kernel reduction. The [client definitions](../../Silmaril/SSA/PureEqSimulation/Defs.lean)
+   include a small hand-written certificate.
+2. Choose a lawful model `M` of `signature s`. The only instruction
+   equations fix modular addition and bitwise XOR. Named unary and
+   binary functions are arbitrary. `model m` supplies one such
+   interpretation from a `PureEq.Model`. `atInput M x` reads the
+   same functions at the current input slots `x`. `atInput_model`
+   recovers `m` when given its original inputs.
+3. Prove that the guard implies `PureEq.Satisfies (atInput M x) ps`.
+   `eval_translate` identifies the two evaluations of each expression
+   tree. `checked_eq` uses `PureEq.check_sound` at exactly that model
+   and valuation. `checked_return` lifts the result to a comparison
+   of pure return blocks.
+4. For a diamond, pass the other arm, a shared pure join and the
+   entry guard to `checked_diamond`. The premise obligation applies
+   only at `(true, x)`. The proof composes `Diamond.valid` with a
+   common one-step exit of the two eager blocks.
+
+In `Example.valid`, the right arm changes from `blend a (scale b)`
+to `blend b (scale a)` when `a = b`. The left arm returns `a XOR b`
+for arbitrary inputs. The client rejects missing premises and reversed
+endpoints. Removing the guard gives different right-arm outputs,
+15 and 13, for inputs 3 and 5 in the concrete 8-bit interpretation.
+
+The adapter has one bitvector width and no ordered symbols. It preserves
+the result and world with an empty trace. Replay checks a pure equation.
+The structural simulation is a separate Lean proof. No e-graph, proof
+search or producer executable runs during this check. The PureEq
+[checker limits](../../Silmaril/SSA/PureEq/Defs.lean) still apply.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.PureEqSimulation.Thms"
+lake env lean -DautoImplicit=false -DwarningAsError=true Silmaril/SSA/PureEqSimulation/Thms.lean
+lake env leanchecker --fresh Silmaril.SSA.PureEqSimulation.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/ssa/krishnaswami/ClosureAudit.lean 0 PureEqSimulation
+```
 
 ## Sources
 

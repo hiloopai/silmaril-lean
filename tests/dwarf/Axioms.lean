@@ -1,9 +1,25 @@
 module
 
 import all Silmaril.Dwarf
-import all Silmaril.Dwarf.Wire.Thms
+import all Silmaril.Dwarf.Bindings.Local.Thms
+import all Silmaril.Dwarf.Bindings.Projection.Thms
+import all Silmaril.Dwarf.Bindings.Thms
+import all Silmaril.Dwarf.Frame.Decoder.Thms
+import all Silmaril.Dwarf.Frame.Program.Thms
+import all Silmaril.Dwarf.Frame.Recovery.Thms
+import all Silmaril.Dwarf.Frame.Scalar.Thms
+import all Silmaril.Dwarf.Frame.Thms
+import all Silmaril.Dwarf.Info.Thms
+import all Silmaril.Dwarf.Line.Thms
+import all Silmaril.Dwarf.Location.Thms
+import all Silmaril.Dwarf.Macros.Thms
+import all Silmaril.Dwarf.Names.Thms
+import all Silmaril.Dwarf.Package.Thms
 import all Silmaril.Dwarf.Tables.Thms
+import all Silmaril.Dwarf.Types.Entries.Thms
+import all Silmaril.Dwarf.Types.Thms
 import all Silmaril.Dwarf.Validation.Thms
+import all Silmaril.Dwarf.Wire.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms

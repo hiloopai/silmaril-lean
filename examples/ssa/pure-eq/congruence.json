@@ -1,0 +1,81 @@
+{
+  "certificate": {
+    "lhs": 1,
+    "nodes": [
+      {
+        "input": {
+          "slot": 1
+        }
+      },
+      {
+        "unary": {
+          "arg": 0,
+          "slot": 0
+        }
+      },
+      {
+        "input": {
+          "slot": 0
+        }
+      },
+      {
+        "unary": {
+          "arg": 2,
+          "slot": 0
+        }
+      }
+    ],
+    "premises": [
+      {
+        "lhs": 2,
+        "rhs": 0
+      }
+    ],
+    "rhs": 3,
+    "signature": {
+      "binary": [
+        "mix"
+      ],
+      "inputs": [
+        "x",
+        "y"
+      ],
+      "unary": [
+        "f"
+      ],
+      "width": 8
+    },
+    "steps": [
+      {
+        "lhs": 0,
+        "reason": {
+          "premise": {
+            "id": 0
+          }
+        },
+        "reverse": true,
+        "rhs": 2
+      },
+      {
+        "lhs": 1,
+        "reason": {
+          "cong": {
+            "children": [
+              0
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 3
+      }
+    ]
+  },
+  "format": "silmaril.ssa.pure-eq.v1",
+  "search": {
+    "applications": 1,
+    "attempts": 1,
+    "hits": 1,
+    "iterations": 2,
+    "ruleSearches": 6
+  }
+}

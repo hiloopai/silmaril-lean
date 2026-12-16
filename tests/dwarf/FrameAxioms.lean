@@ -3,6 +3,8 @@ module
 import all Silmaril.Dwarf.Frame.Recovery.Thms
 import all Silmaril.Dwarf.Frame.Program.Thms
 import all Silmaril.Dwarf.Frame.Decoder.Thms
+import all Silmaril.Dwarf.Frame.Scalar.Thms
+import all Silmaril.Dwarf.Frame.Scalar.Tests
 import all Silmaril.Dwarf.Frame.Tests
 import all Silmaril.Dwarf.Frame.Decoder.Tests
 meta import Lean.Elab.Command
