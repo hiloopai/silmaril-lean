@@ -290,6 +290,26 @@ theorem acquire_release_contract_fails (a : Tm sig .pure Γ (.base .lck))
     ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (CTm.retUnit (thr 𝔸) Γ) P ε) :=
   Arguments.acquire_release_contract_fails a x γ
 
+/-- A level-zero caller can return with a whole lock but cannot add
+an acquisition in total mode, even if all guarantees are dropped. -/
+theorem acquire_release_total_fails (a : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ) :
+    let R := BodyIn.emp.fml (𝔸 := 𝔸) (Γ := Γ) 0
+    let P := ((Ref.obsA (thr 𝔸) Γ 0 ∅).star (lockA 1 one_pos (le_refl 1) a R)).star .emp
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) (CTm.retUnit (thr 𝔸) Γ) P Fx.one) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part (unitExit (thr 𝔸) Γ) (roundTrip a) P Fx.none) ∧
+    ∀ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) (roundTrip a) P ε) :=
+  Arguments.acquire_release_total_fails a γ
+
+/-- The fork supplies its child with a level token. In partial mode
+the parent needs none to join, but the serial acquisition requires one. -/
+theorem fork_join_contract_fails (a : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ) :
+    let Q := nestedLock (𝔸 := 𝔸) a
+    let r := CTm.retUnit (thr 𝔸) Γ
+    let L := unitExit (thr 𝔸) Γ
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part L (.fork Q Q (roundTrip a) (.join (.var .z) r.wk)) Q.assn Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.slet (.lam r.wk) (roundTrip a)) Q.assn ε) :=
+  Arguments.fork_join_contract_fails a γ
+
 end Handles
 
 section Delay

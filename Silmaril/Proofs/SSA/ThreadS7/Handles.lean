@@ -281,4 +281,104 @@ theorem acquire_release_contract_fails (a : Tm sig .pure Γ (.base .lck))
   rw [hq, hf] at g
   exact Finset.disjoint_left.mp (Heap.join_iff.mp g).1 (mem_dom_single ..) (mem_dom_single ..)
 
+private def Opens : {Γ : Ctx sig} → {l : sig.LTy} → {p : sig.CTy} → CTm (thr 𝔸) Γ l p → Prop
+  | _, _, _, .acquire _ _ => True
+  | _, _, _, .slet _ r => Opens r
+  | _, _, _, _ => False
+
+private theorem opensRen {Δ : Ctx sig} {p : sig.CTy} (s : CTm (thr 𝔸) Γ l p) (ρ : Ren Γ Δ) :
+    Opens s → Opens (s.ren ρ) := by
+  induction s generalizing Δ <;> try exact id
+  case slet ih => exact ih ρ
+
+private def Token (μ : Mode) (o : Obs) :=
+  ∃ m O, o = .obs m O ∧ (μ = .tot → 0 < m)
+
+private theorem keep {p q z : Obs} (h : Token μ p) (j : Join p q z) : Token μ z := by
+  rcases j with ⟨rfl, _⟩ | ⟨_, rfl⟩
+  · obtain ⟨_, _, e, _⟩ := h
+    cases e
+  · exact h
+
+private def Openable : CJudg (thr 𝔸) (eff 𝔸) → Prop
+  | .reg μ _ s P _ => Opens s → ∀ γ w, w ∈ P.sat γ → Token μ w.2
+  | _ => True
+
+private theorem openable {j : CJudg (thr 𝔸) (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) j) :
+    Openable j := by
+  induction d <;> try exact trivial
+  all_goals try assumption
+  all_goals try exact False.elim
+  case bot => exact fun _ _ _ h => h.elim
+  case conseq hp ih => exact fun s γ w h => ih s γ w (hp γ h)
+  case or h g => exact fun s γ w hw => hw.elim (h s γ w) (g s γ w)
+  case frameReg ih =>
+    rintro s γ _ ⟨p, _, hp, _, j⟩
+    exact keep (ih s γ p hp) j.2
+  case roInv ih =>
+    rintro s γ _ ⟨p, _, hp, _, j⟩
+    exact keep (ih s γ p hp.1) j.2
+  case exReg ih =>
+    rintro s γ w ⟨a, ha⟩
+    exact ih (opensRen _ Ren.wk s) (γ, a) w ha
+  case forgetReg ih =>
+    intro s γ w h
+    obtain ⟨m, O, e, _⟩ := ih s γ w h
+    exact ⟨m, O, e, fun a => nomatch a⟩
+  case acquire | acquire1 =>
+    rename_i hb _ _
+    rintro _ γ w ⟨_, _, ⟨p, _, hp, _, j⟩, _, k⟩
+    exact keep (keep ⟨_, _, hp.2, fun h => lt_of_le_of_lt (bot_le) (hb h).1⟩ j.2) k.2
+
+/-- A level-zero caller can return with a whole lock but cannot add
+an acquisition in total mode, even if all guarantees are dropped. -/
+theorem acquire_release_total_fails (a : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ) :
+    let R := BodyIn.emp.fml (𝔸 := 𝔸) (Γ := Γ) 0
+    let P := ((Ref.obsA (thr 𝔸) Γ 0 ∅).star (lockA 1 one_pos (le_refl 1) a R)).star .emp
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) (CTm.retUnit (thr 𝔸) Γ) P Fx.one) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part (unitExit (thr 𝔸) Γ) (roundTrip a) P Fx.none) ∧
+    ∀ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) (roundTrip a) P ε) := by
+  intro R P
+  refine ⟨returns P, acquire_release_expand (by simp) (fun h => nomatch h) (.forgetReg (returns P)), ?_⟩
+  intro ε d
+  let z := cellAt 1 one_pos (le_refl 1) false a R γ
+  have h : (z, Obs.obs 0 ∅) ∈ P.sat γ := by
+    unfold P
+    rw [star_emp]
+    exact ⟨(emp, Obs.obs 0 ∅), (z, .none), ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, join_comm (join_emp _), join_emp _⟩
+  obtain ⟨_, _, e, gt⟩ := openable d trivial γ _ h
+  cases e
+  exact (lt_irrefl _ (gt rfl))
+
+/-- The fork supplies its child with a level token. In partial mode
+the parent needs none to join, but the serial acquisition requires one. -/
+theorem fork_join_contract_fails (a : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ) :
+    let Q := nestedLock (𝔸 := 𝔸) a
+    let r := CTm.retUnit (thr 𝔸) Γ
+    let L := unitExit (thr 𝔸) Γ
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part L (.fork Q Q (roundTrip a) (.join (.var .z) r.wk)) Q.assn Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.slet (.lam r.wk) (roundTrip a)) Q.assn ε) := by
+  intro Q r L
+  have eq : Q.assn = lockA 1 one_pos (le_refl 1) a (BodyIn.emp.fml 0) := fml_lock_assn _ _ _ _ _ _ _
+  constructor
+  · let M := LTyR.arr .unit ((obsAny (thr 𝔸) (.unit :: Γ)).star Q.wk.assn) Fx.one
+    have c : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part M (roundTrip a)
+        ((Ref.obsA (thr 𝔸) Γ Q.lv ∅).star Q.assn) Fx.none) := by
+      have ret := CDer.forgetReg (return_child Q)
+      have d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part M r
+          ((Ref.obsA (thr 𝔸) Γ Q.lv ∅).star Q.assn) Fx.one) := by
+        refine .narrowReg _ ret (.arr (star_mono ?_ (.refl _)) (Fx.le_refl _))
+        exact fun _ _ h => ⟨h.1, fun e => by cases h.2.symm.trans e⟩
+      rw [eq, ← star_emp ((Ref.obsA ..).star _)] at d ⊢
+      exact acquire_release_expand (by simp) (fun h => nomatch h) d
+    have k := CDer.join (v := .var .z) (Q := Q.wk) (F := .emp)
+      (.forgetReg (returns (Γ := .base .tid :: Γ) (𝔸 := 𝔸) _))
+    rw [← star_emp Q.assn]
+    exact .subEffectReg _ (CDer.fork (𝓔 := eff 𝔸) (ε := Fx.none.both Fx.one) (fun _ => thr_precise _) c k) (Fx.le_none _)
+  · intro μ ε d
+    let z := cellAt 1 one_pos (le_refl 1) false a (BodyIn.emp.fml (𝔸 := 𝔸) 0) γ
+    have h : (z, Obs.none) ∈ Q.assn.sat γ := by rw [eq]; exact ⟨rfl, rfl⟩
+    obtain ⟨_, _, e, _⟩ := openable d trivial γ _ h
+    cases e
+
 end SSA.ThreadS7.Arguments
