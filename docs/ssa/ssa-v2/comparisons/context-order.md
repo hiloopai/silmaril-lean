@@ -31,6 +31,34 @@ could itself depend on the reserve. The cut can change continuations
 below the final roots. This argument alone does not compare successive
 bodies or infinite runs.
 
+## Replacing the prefix of a sequence
+
+[`bind_left`][resume] compares `c.bind d` with `c'.bind d` when
+`c ≤ c'` in the five-observation order. It assumes W1, persistent
+equivariant actions without name invention, equivariant formula
+interpretation and support for the continuation function. Both
+composites belong to `NoFault.Domain`. The comparison uses the same
+stop post throughout. Starting with the empty post for the prefixes
+also works by `NoFault.Order.weaken`.
+
+The proof adapts Krishnaswami’s `PoolSeq` to his
+[`resume_split_sound`][rs]. Unlike a triple’s [sequencing rule][j4],
+this theorem transports observations between two programs.
+The key to the fifth observation is the difference between an
+unconsumed result and an active continuation.
+
+1. Split the lower run beside the observer that resumes results.
+   Its administrative return and delivery steps need not yet be
+   finished. `normalize_dead` takes finitely many such steps,
+   decreasing the measure in the reverse weak simulation.
+2. At joint deadlock `empty_pending` proves that every result has
+   been delivered. A remaining result would enable a move transferring
+   its part and token to the continuation.
+3. Use the prefix’s stuck observation if a prefix thread remains.
+   Otherwise use its exact end observation. Merge the upper run.
+   Splitting back has zero stuttering measure, so the merged state
+   has no transition either. X1 accounts for changes of known names.
+
 ## Reproduce
 
 Save the Lean block as `Cut.lean` outside the library.
@@ -60,6 +88,42 @@ example (m : ℕ) : Countdown.stuck (Tree.dagger Countdown.body m) ∧
 #print axioms Countdown.cut_iff
 ```
 
+Save this example as `Resume.lean`. The prefix comparison is
+symmetric and uses the empty stop post. The contexts use any post.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.SSA.Refinement.Context.Resume.Thms
+lake env lean -DwarningAsError=true Resume.lean
+lake env leanchecker --fresh Silmaril.SSA.Refinement.Context.Resume.Thms
+```
+
+```lean
+module
+import Silmaril.SSA.Refinement.Context.Resume.Thms
+import Silmaril.SSA.Refinement.Observations.Examples.Thms
+
+open SSA SSA.Nom SSA.Pool SSA.Refinement SSA.Machine.DetCounter
+open SSA.Refinement.Observations.Examples
+attribute [local instance] parts tokens
+
+example (c c' : Program) (d : PUnit → Program) (Sp : Finset ℕ → Set (Part ℕ World PUnit))
+    (hd : FunSupports (↑(∅ : Finset ℕ) : Set ℕ) d)
+    (h : NoFault.EquivS (mach ℕ) sem (fun _ => ∅) ∅ c c' owned)
+    (l : NoFault.Domain (mach ℕ) sem Sp ∅ (c.bind d) owned)
+    (r : NoFault.Domain (mach ℕ) sem Sp ∅ (c'.bind d) owned) :
+    NoFault.EquivS (mach ℕ) sem Sp ∅ (c.bind d) (c'.bind d) owned := by
+  have incl : ∀ B, (∅ : Set (Part ℕ World PUnit)) ⊆ Sp B := fun _ => Set.empty_subset _
+  exact ⟨Context.bind_left tok_w1 mach_persAct mach_equivariant mach_noInvent sem_equivariant
+      hd (Finset.Subset.refl _) (NoFault.Order.weaken h.1 subset_rfl (Finset.Subset.refl _) incl) l r,
+    Context.bind_left tok_w1 mach_persAct mach_equivariant mach_noInvent sem_equivariant
+      hd (Finset.Subset.refl _) (NoFault.Order.weaken h.2 subset_rfl (Finset.Subset.refl _) incl) r l⟩
+
+#print axioms Context.bind_left
+```
+
+[resume]: ../../../../Silmaril/SSA/Refinement/Context/Resume/Thms.lean
+[rs]: ../../../../Silmaril/SSA/KrishnaswamiRuns/Thread/PoolResume/Thms.lean
+[j4]: run-bind.md
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [order]: no-fault.md
 [local]: reorder.md
