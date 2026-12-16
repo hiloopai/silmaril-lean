@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Litmus.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Thms
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.BulkWeak.Litmus
 
 /-! # Concrete counterexamples to observing the fill as one atomic transition -/
@@ -27,5 +28,13 @@ theorem peer_not_away {R : Region} (cover : Covers R fill) :
 theorem exposed_run {S : Type} {H : Handler Bool S} {env : S → S → Prop} {s u : S}
     (h : exposed H s u) : Run H (Gap H env (fun _ => False) false) false fill s u :=
   Proofs.exposed_run h
+
+/-- A disjoint peer store between the loop's two stores survives, too. -/
+theorem tso_framed : TsoRun (RA.InSpan 1 2) false fill (xembed zero) (xembed framed) :=
+  Proofs.tso_framed
+
+theorem ra_framed : ∃ u, RaRun (RA.InSpan 1 2) false fill (RA.initial zero) u ∧
+    RA.finalMem u = framed :=
+  of_tso tso_framed (fun _ => rfl)
 
 end Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Litmus

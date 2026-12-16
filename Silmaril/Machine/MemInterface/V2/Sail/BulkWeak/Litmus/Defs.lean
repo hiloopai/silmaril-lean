@@ -16,6 +16,9 @@ def fill : Bulk.Call := ⟨1, .memset 1, 2⟩
 
 def done : Mem := Bulk.paint (fill.op.input some) 1 0 2 zero
 
+/-- Two writes by the issuer plus a disjoint write at byte 3 by the peer. -/
+def framed : Mem := Bulk.put (Bulk.put (Bulk.put zero 1 (some 1)) 3 (some 1)) 2 (some 1)
+
 /-- One two-byte request by the peer. The reply is neither endpoint. -/
 def mixed {S : Type} (H : Handler Bool S) : S → S → Prop :=
   H true (.read 2 0 ⟨readAcc, 1, ()⟩)
