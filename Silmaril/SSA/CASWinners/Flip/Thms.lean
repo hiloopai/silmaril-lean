@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASWinners.Flip.Defs
 public import Silmaril.SSA.Krishnaswami9BA.RA.SchedNom.Thms
+import Silmaril.Proofs.SSA.CASWinners.Flip.Frame
 import Silmaril.Proofs.SSA.CASWinners.Flip.Total
 import Silmaril.Proofs.SSA.CASWinners.Flip.Support
 import Silmaril.Proofs.SSA.CASWinners.Flip.Exits
@@ -66,5 +67,12 @@ theorem length (support : HasSupp (program out))
     (run : RPoolExitsN9BA (Atomic.mach A) k (St.init (program out), Views.init V) m B x U n) :
     k = 9 :=
   (Proofs.Budget.initial support).length run
+
+/-- Cleanup restores the entire input memory. Private names avoid its
+support. The thread retains a positive timestamp on a fresh name. -/
+theorem clean (support : HasSupp (program out))
+    (run : RPoolExitsV (Atomic.mach A) (St.init (program out), Views.init V) m B x U n) :
+    n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ ∃ l ∈ B, V.ts l = 0 ∧ 0 < U.ts l :=
+  Proofs.clean support run
 
 end SSA.CASWinners.Flip
