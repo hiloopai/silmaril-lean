@@ -74,4 +74,22 @@ def AbbreviationBytes (c : Cursor) (a : Option Abbreviation) (rest : Cursor) : P
   | some x => ∃ i j k, x.code ≠ 0 ∧ Unsigned c x.code i ∧ Unsigned i x.tag j ∧
     Wire.Field .little 1 j (if x.children then 1 else 0) k ∧ Declarations SpecBytes k x.specs rest
 
+/-- Pair each specification with one attribute in declaration order.
+Adjacent payloads share their boundary cursor, also for zero-byte forms. -/
+inductive Attributes (e : Endian) (h : Header) :
+    List Spec → Cursor → List Attribute → Cursor → Prop
+  | nil {c} : Attributes e h [] c [] c
+  | cons {s ss c a mid attrs rest} (head : AttributeBytes e h s c a mid)
+      (tail : Attributes e h ss mid attrs rest) : Attributes e h (s :: ss) c (a :: attrs) rest
+
+/-- A DIE's nonzero code selects a declaration from the given table.
+A null DIE consists of just the zero code. -/
+def EventBytes (e : Endian) (h : Header) (table : List Abbreviation)
+    (c : Cursor) (ev : Event) (rest : Cursor) : Prop :=
+  match ev with
+  | .close start stop => start = c.pos ∧ stop = rest.pos ∧ Unsigned c 0 rest
+  | .entry d => d.pos = c.pos ∧ d.stop = rest.pos ∧ d.code ≠ 0 ∧
+    ∃ decl ∈ table, decl.code = d.code ∧ decl.tag = d.tag ∧ decl.children = d.children ∧
+      ∃ mid, Unsigned c d.code mid ∧ Attributes e h decl.specs mid d.attrs rest
+
 end Silmaril.Dwarf.Info.Payload

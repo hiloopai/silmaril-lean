@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Info.Payload.Fields
+import Silmaril.Proofs.Dwarf.Info.Payload.Entries
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
 import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
 
@@ -56,5 +57,15 @@ theorem abbreviations_sound {p : Profile} {ver : Version} {xs : List Abbreviatio
     (ok : Read.abbreviations p ver c = .ok (xs, rest)) :
     Declarations AbbreviationBytes c xs rest :=
   Proofs.Dwarf.Info.Payload.abbreviations_sound ok
+
+/-- Each payload begins exactly where the preceding one ends. -/
+theorem attributes_iff {ss : List Spec} {attrs : List Attribute} :
+    ss.mapM (Read.readAttribute e h) c = .ok (attrs, rest) ↔
+      Attributes e h ss c attrs rest :=
+  Proofs.Dwarf.Info.Payload.attributes_iff
+
+theorem event_sound {table : List Abbreviation} {parent : Option Nat} {ev : Event}
+    (ok : Read.event e h table parent c = .ok (ev, rest)) : EventBytes e h table c ev rest :=
+  Proofs.Dwarf.Info.Payload.event_sound ok
 
 end Silmaril.Dwarf.Info.Payload
