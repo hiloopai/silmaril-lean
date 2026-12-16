@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.SSA.Refinement.PoolSwitch.RA.Defs
+public import Silmaril.SSA.Refinement.PoolSwitch.Thms
+public import Silmaril.SSA.KrishnaswamiPoolLawsR.RA.Adequacy.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.Thread.PoolLawGoalsR.Thms
 
 /-! Apply the inner law and thread law proofs on the underlying SC machine. -/
 
@@ -9,7 +11,6 @@ public section
 namespace SSA.Designated.Ref.PoolSwitch.Proofs
 
 open _root_.SSA.Designated.SC Nom SepAlg
-open _root_.SSA.Ref (CRuleD16)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig}
