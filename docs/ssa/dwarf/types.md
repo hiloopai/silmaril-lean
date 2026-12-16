@@ -141,7 +141,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Ty
 lake env leanchecker --fresh Silmaril.Dwarf.Types.Thms
 ```
 
-The independent [C probe](../../../tests/dwarf/types.c) checks sizes and
+The independent [C probe](types.c) checks sizes and
 pointer position at compile time and all 256 bit-field values at runtime
 on little-endian x86-64 LP64. Inspect the producer's attributes separately.
 
@@ -150,7 +150,7 @@ set -eu
 d=$(mktemp -d)
 for cc in gcc clang; do
   for v in 4 5; do
-    "$cc" -Wall -Wextra -Werror -O0 -gdwarf-"$v" tests/dwarf/types.c -o "$d/node"
+    "$cc" -Wall -Wextra -Werror -O0 -gdwarf-"$v" docs/ssa/dwarf/types.c -o "$d/node"
     "$d/node"
     readelf --debug-dump=info "$d/node"
   done
@@ -277,7 +277,7 @@ for v in 4 5; do
     fi
     dir="$root/$producer$v"
     mkdir "$dir"
-    "$cc" -Wall -Wextra -Werror -O0 -gdwarf-"$v" "${flags[@]}" -c tests/dwarf/types.c -o "$dir/node.o"
+    "$cc" -Wall -Wextra -Werror -O0 -gdwarf-"$v" "${flags[@]}" -c docs/ssa/dwarf/types.c -o "$dir/node.o"
     gcc "$dir/node.o" -o "$dir/node"
     "$dir/node"
     for s in info abbrev str line_str str_offsets types; do

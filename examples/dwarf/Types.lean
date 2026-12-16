@@ -21,7 +21,7 @@ def debugNode (nextByte : Nat := 8) : Graph where
     .subroutine ⟨none, [2, 1], false⟩]
   rank := fun i => if i = 0 then 1 else 0
 
-/-- Independent observations for the record in tests/dwarf/types.c and a void visitor. -/
+/-- Independent observations for the record in docs/ssa/dwarf/types.c and a void visitor. -/
 def compiler : ABI
   | 40 => some (.record .structureType 16 [
       ⟨some "kind", 41, 0, 3, true⟩,
