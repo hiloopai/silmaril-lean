@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Types.Entries.Closure.Defs
 public import Silmaril.Dwarf.Types.Entries.Layout.Thms
 public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Check
+import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Correspondence
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Reach
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Order
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Plan
@@ -81,5 +82,35 @@ theorem Table.Complies.bytes {sections : Info.Sections} {obj : Nat} {space : Inf
     ∃ data, sections space.sectionId = some data ∧ ∀ d ∈ t.targets.toList,
       d.die ∈ d.owner.entries ∧ Info.Payload.UnitBytes sections info.endian data d.owner :=
   Proofs.Dwarf.Types.Entries.Closure.bytes h decoded
+
+variable {j : Nat} {c : Entries.Context}
+
+/-- Equal compiler IDs cannot conflate distinct DIEs in the closure. -/
+theorem Table.Agrees.injective (h : t.Agrees key ir) (hi : i < t.targets.size)
+    (hj : j < t.targets.size) (he : key i = key j) : i = j :=
+  Proofs.Dwarf.Types.Entries.Closure.injective h hi hj he
+
+/-- Every nominal label and storage requirement agrees at the mapped compiler ID.
+An incomplete referent has neither a storage size nor a fabricated alignment. -/
+theorem Table.Describes.entry (h : t.Describes c) (hc : t.Agrees key ir)
+    (hd : t.targets[i]? = some d) :
+    ∃ shape fact, t.graph.lookup i = some shape ∧
+      ir.shapes (key i) = some (shape.rename key) ∧ ir.facts (key i) = some fact ∧
+      label? c d = some fact.label ∧ t.fact? i = some fact ∧
+      PointerLink c d shape ∧
+      match t.storage.sized.nodes[i]? with
+      | none => fact.requirements = none ∧ shape.bytes = none ∧ t.storage.Opaque c d shape
+      | some n => fact.requirements = some (n.alignment.bytes, n.slots.map
+          Entries.Layout.Slot.requirement) ∧ n.shape = shape ∧ Sized t.storage.sized c d n :=
+  Proofs.Dwarf.Types.Entries.Closure.entry h hc hd
+
+/-- The original pointer edge, exact compiler referent ID, label and layout facts
+agree even when the pointee is incomplete or the edge closes a cycle. -/
+theorem Table.Describes.pointer {b : Nat} (h : t.Describes c) (hc : t.Agrees key ir)
+    (hd : t.targets[i]? = some d) (hs : t.graph.lookup i = some (.pointer b (some j))) :
+    c.type? d = some (some j) ∧ ir.shapes (key i) = some (.pointer b (some (key j))) ∧
+    ∃ x f, t.targets[j]? = some x ∧ label? c x = some f.label ∧
+      t.fact? j = some f ∧ ir.facts (key j) = some f :=
+  Proofs.Dwarf.Types.Entries.Closure.pointer h hc hd hs
 
 end Silmaril.Dwarf.Types.Entries.Closure
