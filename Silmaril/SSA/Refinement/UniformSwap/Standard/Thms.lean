@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.Typed.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Footprint.Thms
 public import Silmaril.SSA.Refinement.UniformDer.Standard.Thms
 
 /-!
@@ -50,5 +50,11 @@ theorem fixUnif_iff_swaps :
     CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔ PrivateSwaps M (.fix s t) h :=
   feedback_iff_swaps equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
     (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh) (sound_rules (j := .lab _ _ _ _) eq)
+
+/-- Exact retention test. The finite set on the right depends on the
+source label and context only, and has no computability claim. -/
+theorem fixUnif_iff_retains :
+    CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔ Retains M (.fix s t) h :=
+  (fixUnif_iff_no_isolation pure ds dt dt' dh eq).trans retains_iff.symm
 
 end SSA.Designated.SC.Std

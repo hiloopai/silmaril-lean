@@ -52,4 +52,12 @@ theorem Square.reserve_at (H : Square M sem J J' sd c c' τ) (step : NoIsolation
 theorem Square.noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
     NoIsolation M sem J sd c τ := Proofs.noIsolation H step
 
+/-- Reserving one more atom cannot destroy the test on unchanged code.
+Future allocations can be renamed along one run. -/
+theorem Signal.pad {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {q : E.Q} {z : Signal}
+    (hw : NomSepAlg.W1 𝔸 W) (he : M.Equivariant)
+    (hs : ∀ (π : FinPerm 𝔸) (f : Fml) (p : Part 𝔸 W Fml), p ∈ sem f → π • p ∈ sem (π • f))
+    {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} (known : Known E D σ q) (yes : z.holds M sem E q D σ) (b : 𝔸) :
+    z.holds M sem E q (insert b D) σ := Proofs.signal_pad hw he hs known yes b
+
 end SSA.Pool.UniformSwap

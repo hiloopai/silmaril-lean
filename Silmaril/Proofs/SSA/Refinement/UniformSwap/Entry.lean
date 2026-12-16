@@ -139,6 +139,19 @@ theorem reserve_at (H : Square M sem J J' sd c c' τ) (step : NoIsolation M sem 
   obtain ⟨ha, hv⟩ := Finset.mem_sdiff.mp h
   exact Classical.byContradiction fun hn => hv (Finset.mem_sdiff.mpr ⟨hd (by simp [ha]), hn⟩)
 
+theorem signal_pad (hw : NomSepAlg.W1 𝔸 W) (he : M.Equivariant)
+    (hs : ∀ (π : FinPerm 𝔸) (f : Fml) (p : Part 𝔸 W Fml), p ∈ sem f → π • p ∈ sem (π • f))
+    {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} (known : Known E D σ q) (yes : z.holds M sem E q D σ) (b : 𝔸) :
+    z.holds M sem E q (insert b D) σ := by
+  have more := more_sim hw he hs known.env {b}
+  have rel : MoreRel E D {b} (D, σ, q) (insert b D, σ, q) := by
+    refine ⟨Finset.Subset.refl _, known, 1, fun _ _ => rfl, ?_⟩
+    change (insert b D, σ, q) = (D.map (1 : FinPerm 𝔸).toEmbedding ∪ {b}, (1 : FinPerm 𝔸) • σ, (1 : FinPerm 𝔸) • q)
+    rw [FinPerm.map_eq_of_fixes fun _ _ => rfl, one_smul, one_smul, Finset.union_singleton]
+  cases z with
+  | marked => exact more.inf rel yes
+  | autonomous => exact ⟨yes.1, more.div rel yes.2⟩
+
 theorem noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
     NoIsolation M sem J sd c τ := by
   rintro x p hx a ax privateName ⟨E, act, q, t, D, σ, z, hd, known, good, ht, yes, no⟩
@@ -148,16 +161,12 @@ theorem noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd 
   have sub := Finset.subset_insert b D
   have cmp := LeRev.poolLe H.hW H.hM H.hE H.hI H.hsem le (Finset.Subset.refl _) ht
     (known.mono sub) (good.mono sub)
-  have more := more_sim H.hW H.hE H.hsem known.env {b}
-  have rel : MoreRel E D {b} (D, σ, q) (insert b D, σ, q) := by
-    refine ⟨Finset.Subset.refl _, known, 1, fun _ _ => rfl, ?_⟩
-    change (insert b D, σ, q) = (D.map (1 : FinPerm 𝔸).toEmbedding ∪ {b}, (1 : FinPerm 𝔸) • σ, (1 : FinPerm 𝔸) • q)
-    rw [FinPerm.map_eq_of_fixes fun _ _ => rfl, one_smul, one_smul, Finset.union_singleton]
+  have yes' := signal_pad H.hW H.hE H.hsem known yes b
   apply no b hb
   cases z with
-  | marked => exact cmp.infs (more.inf rel yes)
+  | marked => exact cmp.infs yes'
   | autonomous =>
-    obtain ⟨Z, ρ, h, d'⟩ := cmp.divAt q ⟨insert b D, σ, Sys.Reach.refl _, more.div rel yes.2⟩
+    obtain ⟨Z, ρ, h, d'⟩ := cmp.divAt q ⟨insert b D, σ, Sys.Reach.refl _, yes'.2⟩
     have dv : DivF M sem E (· = q) (insert b D, σ.setThr t (Tree.dagger c (FinPerm.swap a b • x)) p, q) :=
       ⟨_, h, rfl, d'⟩
     exact ⟨yes.1, DivF.div (fun _ he => he.symm ▸ yes.1) dv rfl⟩
