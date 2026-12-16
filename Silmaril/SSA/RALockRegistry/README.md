@@ -5,7 +5,8 @@
 proposal in §9.4(d). The reference revision is
 `80df7eaef18731316a51ccf036a32b6eb662b033`. The results in this
 directory are new Silmaril proofs about the unchanged [port](../Krishnaswami/).
-Section numbers below refer to `notes/lab-assertions-par.md`.
+Unqualified sections refer to `notes/lab-assertions-par.md`.
+*Threads* means `notes/lab-assertions-threads.md`.
 
 **The original parallel postcondition cannot export a newly bound view
 key as a free lock.** It cannot even export a newly bound *address*
@@ -14,7 +15,9 @@ each possible fresh key fails for a second reason. The postcondition
 quantifies over all free sets, including sets the program never visits.
 In the cases below it has no finite support and hence admits **no exit**.
 The obstruction applies even to programs that destroy their new locks
-before returning.
+before returning. In the [dynamic standard pool](#dynamic-locks-in-the-standard-pool),
+new registration and destruction do preserve the original contracts,
+including posts monotone in growing knowledge.
 
 ## What the text claims
 
@@ -113,6 +116,118 @@ post. This is a local reading comparison. It does not refute the
 knowledge tests nor ghosts. Adding them to the permitted code
 cannot restore the unrestricted parallel rule.
 
+## Dynamic locks in the standard pool
+
+**The dynamic table can carry the permitted contracts.** Use
+[`closed_exit` and `supported_correct`](Contracts/Thms.lean)
+for the following distinct observations. These are new transfer
+theorems for the original partial safety judgment on annotated
+`Std` trees. They use the existing [RA table](../RAModelBridge/Defs.lean).
+No balance or finite list of future lock keys is needed. A continuation
+can compute the invariant from previous replies.
+
+- *Threads* §3 allows a post Q(E) monotone in the names E known to
+  the thread. `closed_exit` returns a completed
+  [annotated pool run](../Krishnaswami/Thread/PoolClosed3/Defs.lean)
+  with the **same** binder set B, reply x and live final heap as
+  the given RA exit. The final knowledge is D ∪ B, with B disjoint
+  from D. The main outbox contains (x, p) in Q(D ∪ B), where p
+  includes the tokens. The registry agrees with the RA scheduler on
+  free, held and absent locks. The original external frame is still
+  a factor of the whole. No support bound on Q is needed here.
+- *Threads* §4.2(b) asks for a **knowledge-independent, finitely
+  supported** post T. `supported_correct` gives
+  `RAModelBridge.Correct` with `Machine.plus T` if Q(E) implies
+  T for every E. It suffices to take Q constant at T. This is a
+  framed partial-correctness statement about restricted outcomes.
+  The representative may change to avoid the frame and post.
+  `plus` allows the heap of outstanding locks and children beside
+  the main heap. It existentially hides the tokens.
+- `closed_safe` certifies the initial configuration and excludes
+  reachable faults even without either condition on Q. These
+  results allow blocking and divergence.
+
+Start with a well-formed RA memory m. Split its live heap as h · g.
+The root view must be current on h. Choose a finite reservation D
+containing the root and the **support** of the live heap including
+stored pointers. Require `SafeD` of the annotated tree, knowing D,
+from (h, emp), with post Q and empty stop post. This entails support
+of the tree by D. A smaller local knowledge set can be enlarged by
+`SafeD.weaken` for monotone posts. Extra names such as invariant
+parameters may be reserved. Taking the minimum D gives exactly
+`RAModelBridge.startAt`. All standard ghost actions meeting
+`SafeD` are covered. A heap-changing logical action in this table
+**resets** histories and views. This is a consequential difference
+from a translation into the raw RA memory.
+
+### Proof and visibility
+
+1. [`pool_names`](Knowledge/Thms.lean) proves the exact D ∪ B
+   equation for Krishnaswami's `RunG` when the initial pool and
+   frame are supported by D, the machine invents no names and the
+   algebra satisfies W1. A transfer only reveals names already
+   present in the table. A fresh binding enters the knowledge set.
+   `pool_posts` uses `GoodQ.step` and also tracks results left in
+   the outbox while other threads continue.
+2. [`literal_run`](Literal/Thms.lean) projects each certified RA
+   step, then applies `Pool.Rel.forward`. The unannotated scheduler
+   and the annotated pool agree at every projected endpoint.
+   `literal_exit` flushes already ended threads without adding
+   binders and recovers the post. Both results work from any
+   specified related pool and supported frame, including a pool
+   with live registrations. The exit theorem also needs the
+   per-thread posts, monotonicity, `GoodQ` and valid initial outbox.
+3. The initialization and name arguments adapt
+   [RAModelBridge](../RAModelBridge/Thms.lean). Its
+   `step_certified` supplies visibility and `certified_current`
+   justifies projecting real accesses. Certification existentially
+   witnesses visible parts. The separately projected `RunG`
+   preserves the specified initial parts and their contracts.
+   We do not identify the two witnesses. The earlier `out_eq`
+   compares restricted heap outcomes in both directions. The
+   literal projection here is from the RA table to the annotated
+   standard pool only.
+
+### Fresh invariant parameters
+
+[`create R destroy`](Creation/Defs.lean) registers an arbitrary
+standard invariant R and returns the fresh name ℓ. With
+`destroy = true`, it destroys the lock before returning. In the
+[local contract](Creation/Thms.lean), the name is outside D and
+known at exit. The main part is the full plain token for the live
+lock, or satisfies R after destruction. `create_exit` realizes
+each ℓ outside D when D supports R and the initial owned part
+satisfies R. Creation publishes the thread view. Destruction
+collects the lock view and removes the registration. Neither
+changes the histories. The name remains reserved.
+
+The lock ID and view key can differ. The following
+[program](Address/Defs.lean) avoids relying on their identification.
+
+1. Allocate a cell x with payload v.
+2. Register a fresh lock ℓ whose invariant is `ptAny x` at level n.
+3. Return x with the lock **free**.
+
+[`allocateGuard_safe`](Address/Thms.lean) proves the monotone
+post `guarded n D` from the empty part whenever D supports v.
+The post names x in the formula in the full token. Both x and ℓ
+are fresh and known. `guardToken_support` forgets final knowledge
+but retains that token and freshness for D. The resulting predicate
+is supported by D, so `allocateGuard_correct` also supplies the
+§4.2(b) contract. `allocateGuard_exit` gives an actual RA exit
+for **every** x outside D at clock zero and every ℓ outside
+D ∪ {x}. In an initial memory all clocks are zero.
+
+By `cell_footprint` the original `RA.cellInv y` forces y into
+the footprint regardless of the view key. By `private_reply_ne`
+an exit restoring a free entry with this invariant and returning y
+cannot match the source's private reply ν{x, ℓ}.x, **even after
+renaming**. This rules out a translation preserving the registration,
+the address it guards and the restricted reply together. It does
+not apply to a target that hides the registration or changes how
+indices are permuted. Partial correctness by itself never requires
+a target exit.
+
 ## Public client
 
 Run `lake build --wfail +Silmaril.SSA.RALockRegistry.Thms`. Save the
@@ -143,4 +258,47 @@ example : (heapThreads A).Triple (Tree.ret ()) Set.univ Set.univ :=
 
 #print axioms exit_public
 #print axioms returns_not_parallel
+
+open SSA.RAModelBridge
+
+example (R : Std.Fml A) (D : Finset A) (hR : supp R ⊆ D)
+    (p : Part A (Heap A) (Std.Fml A)) (hp : p ∈ (Std.thr A).sem R) :
+    (Std.model A).Mt.SafeD (Std.thr A).sem (created R true D)
+      (fun _ => ∅) D (create R true) p :=
+  create_safe true hR hp
+
+example (root : A) (w : Heap A) (v : Val A) (n : ℕ) (D : Finset A)
+    (hd : insert root (supp w) ⊆ D) (hv : supp v ⊆ D)
+    (x ℓ : A) (hx : x ∉ D) (hl : ℓ ∉ insert x D) :
+    ∃ d, RAModelBridge.Exits root (startKnown (allocateGuard v n) (Memory.initial w) D) {x, ℓ} x d ∧
+      d.pool.lk.val ℓ = some .free := by
+  obtain ⟨d, he, hf, _⟩ := allocateGuard_exit n (initial_wf w) hd hv hx rfl hl
+  exact ⟨d, he, hf⟩
+
+example (root : A) (w : Heap A) (v : Val A) (n : ℕ) (D : Finset A)
+    (hd : insert root (supp w) ⊆ D) (hv : supp v ⊆ D)
+    {B : Finset A} {x : A} {d : Config A A}
+    (he : RAModelBridge.Exits root (startKnown (allocateGuard v n) (Memory.initial w) D) B x d) :
+    x ∉ D ∧ x ∈ d.known := by
+  obtain ⟨_, _, _, _, _, _, _, _, hp⟩ :=
+    closed_exit (initial_wf w) (SepAlg.join_comm (SepAlg.join_emp w)) initial_visible
+      hd (allocateGuard_safe n hv) (guarded_mono n D) he
+  exact ⟨hp.1, hp.2.1⟩
+
+example {L : Type} [DecidableEq L] (g : Registry A L One) (i : L)
+    (c : Tree (raLockSig A (Val A) One).R A)
+    (P : Set (WStore A (Val A) × Free L)) (Q : Set (A × WStore A (Val A)))
+    (tr : (lockMachine g.locks).Triple c P (SepAlg.starPost (upPost L Q) (LockInv g.locks)))
+    {p f w : WStore A (Val A) × Free L} (hp : p ∈ P) (hj : SepAlg.Join p f w)
+    {C : Finset A} {y : A} {u : WStore A (Val A)} {F : Finset L}
+    (he : (lockMachine g.locks).Exits c w C y (u, Free.some F)) (hi : i ∈ F)
+    (hcell : g.inv i = cellInv y) (x ℓ : A) :
+    Res.mk C y ≠ Res.mk {x, ℓ} x :=
+  private_reply_ne (fun _ h => shared_post h) tr hp hj he hi
+    (by rw [hcell, cell_footprint]; simp) (Finset.mem_insert_self _ _)
+
+#print axioms closed_exit
+#print axioms supported_correct
+#print axioms allocateGuard_exit
+#print axioms private_reply_ne
 ```
