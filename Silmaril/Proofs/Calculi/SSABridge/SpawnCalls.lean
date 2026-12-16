@@ -14,8 +14,8 @@ open Isotope.LetParIter
 open Isotope.LetParIter.Institution (Expr)
 open Isotope.Parallel (Derivation)
 open Isotope.Semantics
-open Parallel (Typed pack packTree carrier environment unpack tuple tupleTy)
-open Parallel.Proofs (pack_pair pack_inl pack_inr pack_ret)
+open Parallel (Typed pack packTree environment tuple)
+open Parallel.Proofs (pack_pair)
 
 variable {N W : Type} [DecidableEq N] [Infinite N] [SSA.NomSepAlg N W]
   {S : SSA.Sig} (I : SSA.Ref.Model N S W) {Γ : SSA.Ctx S} {A : S.Ty}

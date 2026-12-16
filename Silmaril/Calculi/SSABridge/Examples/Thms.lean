@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Calculi.SSABridge.Labels.Thms
-public import Silmaril.Calculi.SSABridge.Refinement.Thms
+public import Silmaril.Calculi.SSABridge.Spawn.Thms
 public import Silmaril.Calculi.SSABridge.Examples.Defs
 public import Silmaril.Calculi.SSABridge.Regions.Thms
 public import Silmaril.Calculi.SSABridge.Fragments.Thms
@@ -79,5 +79,14 @@ theorem watch_subst_distinct (q : SSA.Ref.Assn I [B, .unit]) :
       (Parallel.substitute I σ (Parallel.compile I (watch I q))).term := by
   intro σ h
   cases h
+
+theorem background_depth : Spawn.depth I (background I f) = 1 := rfl
+
+theorem background_tree (γ : I.env [S.esrc f]) :
+    Spawn.run I (Spawn.compile I (background I f)) γ =
+      SSA.Machine.Sched.spawnR N (SSA.Tree.bind (I.act f γ.2) fun _ => SSA.Tree.ret PUnit.unit) := by
+  rw [Spawn.compile_den]
+  simp only [background, SSA.Ref.STm.den, SSA.Ref.RTm.den, SSA.Ref.Model.val, SSA.Ref.Model.var,
+    SSA.Machine.Sched.close_lift, SSA.Machine.Sched.seqS_ret_lift]
 
 end Silmaril.Calculi.SSABridge.Examples
