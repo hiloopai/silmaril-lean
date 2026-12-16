@@ -27,9 +27,9 @@ on the term is semantic, so there is no restriction on the rules of a derivation
 * `CTm.out_er_of_not_faults`: **the theorem**, from "no run of the term faults".
 * `CTm.out_er`: for a term whose tree is safe with the part `(h, ∅)`, from `h · g`.
 * `CValidReg.out_er`: for a valid region, from each state of its precondition.
-* `CDerOn.out_er`: for a typing derived with any rules, in either mode, if the two sides of each
-  axiom are equal at the type when they are valid.  `CDerOn.out_er_noEqEffect`: for a typing
-  derived without the rules `eq-effect`, with no hypothesis on the axioms.
+* `CDerOn9BA.out_er` allows any rules in either mode. Both sides of each axiom
+  must be equal at the type whenever both are valid. `CDerOn9BA.out_er_noEqEffect`
+  needs no such premise when the two inner effect-transfer rules are disabled.
 * `CCtxDer.out_er_plug`: **by programs with holes**: a valid region in a typed context of the
   calculus and the erasure of the whole have the same `out`.
 
