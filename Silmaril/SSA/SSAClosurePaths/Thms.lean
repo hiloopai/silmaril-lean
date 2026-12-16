@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.SSAClosurePaths.Graph.Thms
 public import Silmaril.SSA.SSAClosurePaths.Source.Thms
 public import Silmaril.SSA.SSAClosurePaths.Infinite.Thms
+public import Silmaril.SSA.SSAClosurePaths.Finite.Thms
 
 /-!
 # Infinite paths of the ordinary closure compiler
@@ -45,5 +46,26 @@ theorem ordinary_infinite_iff :
     (Graph.compiled I P).Forever (Graph.entry I P γ) ↔ P.Infinite I γ := by
   rw [← Source.forever_iff, Machine.forever_iff, Machine.forever_iff]
   exact exists_congr (P.ordinary_path_iff I γ)
+
+/-- Match the exit or pending invocation even when no next transfer
+is possible. The exact word includes every earlier completed response. -/
+theorem ordinary_prefix_iff (w : Word I) (h : Head I (Target I [R])) :
+    (Graph.compiled I P).Reaches (Graph.entry I P γ) w h ↔
+      (Source.machine I P γ).Reaches none w h := by
+  rw [Machine.reaches_iff, Machine.reaches_iff, P.ordinary_schedule]
+
+variable (prim : List (Event I) → Query I → Prop)
+
+theorem ordinary_external_iff :
+    (Graph.compiled I P).External prim (Graph.entry I P γ) ↔
+      (Source.machine I P γ).External prim none := by
+  simp only [Machine.External, P.ordinary_prefix_iff]
+
+/-- The internal and primitive alternatives need not be exclusive.
+Failure to obtain a reply alone does not establish either one. -/
+theorem ordinary_may_diverge_iff :
+    (Graph.compiled I P).MayDiverge prim (Graph.entry I P γ) ↔
+      P.Infinite I γ ∨ (Source.machine I P γ).External prim none := by
+  rw [Machine.MayDiverge, P.ordinary_infinite_iff, P.ordinary_external_iff]
 
 end SSA.Closure.Program
