@@ -96,6 +96,9 @@ Satisfaction compares native exits from the two codes, independently of
 readback. For [lexical and ordinary SSA](ssa-indexed-regions.md),
 `graph_correct` relates the strictified flat program after nesting to
 the single-exit tree by Krishnaswami's provable region equality.
+The [relational comparison](ssa-indexed-mlir-regions-relational.md)
+proves the corresponding institution isomorphisms for λ_lab, tree and
+flat SSA under that coarser equality.
 
 ## Limits and completeness
 

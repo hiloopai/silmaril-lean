@@ -88,14 +88,25 @@ assertion.
   both cells. The havoc contains inhale, excluding `forkFirst` for
   that child and `forkPast` for that parent prefix. Moving a total
   local free first is the other order. The example also explains the
-  no-free restriction on commute-havoc.
+  no-free restriction on commute-havoc. [`free_havoc`][par] refutes
+  refinement from free-first to havoc-first in a stationary pool.
+  [`orders_safe`][par] proves both orders safe.
 * Parallel §6.3, `InhalePar.par_not_congr` tests two locations
   separately or simultaneously. The competitor takes one before
   giving the other up. Only the separate tests can exit. Equality
-  in all **fixed** frames misses this schedule. The input to
+  in all **fixed** frames misses this schedule. [`tests`][par] refutes
+  pool refinement by switching the frame between the two tests.
+  [`tests_safe`][par] proves both safe on every owned heap. The input to
   `congFork` is a child equation, which by T2 entails open pool
   equality. [§4.13](../../ssa-heap-interference.md) gives distinct,
   typed single-cell failures detectable even by finite coverage.
+
+Both new comparisons embed the **original** `GhostHeap.HM` trees into
+the pinned pool semantics by `Tree.thrF`. Take distinct known locations,
+empty tokens and any equivariant formula interpretation. The proofs use
+Krishnaswami’s [later P9b](../corrections.md#after-the-pin). These
+are semantic counterexamples at the earlier machine. They do not
+assert syntactic derivability in the standard typed signature.
 
 ### Scope of §4.14
 
@@ -149,7 +160,7 @@ example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
 
-For Laws, build the four additional headers with `lake --wfail build`
+For Laws, build the five additional headers with `lake --wfail build`
 and a leading `+` on each module name. This example instantiates the
 historical observer with a satisfiable formula.
 
@@ -160,16 +171,21 @@ import Silmaril.SSA.ContextsComparison.Laws.Thms
 import Silmaril.SSA.ContextsComparison.UpTo.Thms
 import Silmaril.SSA.ContextsComparison.Derived.Thms
 import Silmaril.SSA.ContextsComparison.Historical.Thms
+import Silmaril.SSA.ContextsComparison.Parallel.Thms
 
 open SSA SSA.Nom SSA.SepAlg SSA.ContextsComparison
 open scoped ProdAlg
 
 #check Derived.variant
 #check UpTo.use_lab
+#check Parallel.tests
+#check Parallel.free_havoc
 #print axioms Laws.nb_base
 local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
   (inferInstance : NomSepAlg ℕ (SSA.Part ℕ (Heap ℕ) Unit)).toSepAlg
 
+#check Parallel.orders_safe (D := {0, 1}) (sem := fun _ : Unit => {emp})
+  (by simp) (by simp) (show (0 : ℕ) ≠ 1 from Nat.zero_ne_one)
 #check Historical.detach_join (W := SSA.Heap ℕ) (q := ())
   (sem := fun _ => {emp}) (show (0 : ℕ) ≠ 1 from Nat.zero_ne_one) rfl
 ```
@@ -181,3 +197,4 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
 [derived]: ../../../../../Silmaril/SSA/ContextsComparison/Derived/Thms.lean
 [upto]: ../../../../../Silmaril/SSA/ContextsComparison/UpTo/Thms.lean
 [history]: ../../../../../Silmaril/SSA/ContextsComparison/Historical/Thms.lean
+[par]: ../../../../../Silmaril/SSA/ContextsComparison/Parallel/Thms.lean
