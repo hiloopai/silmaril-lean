@@ -147,5 +147,48 @@ theorem blocked_original :
   obtain ⟨r, kept, safe⟩ := frame B b w' act fresh
   exact ⟨r, kept, Machine.safeD_ret safe.supports (Set.mem_univ _)⟩
 
+-- The only admissible token for a nonempty post is the one formula.
+private theorem wide {o : Option PUnit} (h : StopOk anyPart (fun _ => {emp}) o) :
+    StopOk anyPart (fun _ => Set.univ) o := by
+  cases o with
+  | none => exact (Set.singleton_ne_empty _ (h ∅)).elim
+  | some _ => exact fun _ => Set.Subset.rfl
+
+theorem stop_run :
+    let o := some PUnit.unit
+    let σ : Config := Cfg.one Tbl.nil 0 deposit owned o
+    Start idle {0, 1} Tbl.nil 0 owned o .unit ∧ StopOk anyPart (fun _ => {emp}) o ∧
+    Fits anyPart σ (idle.part .unit) ∧
+    ∃ K τ, (sys (mach ℕ) anyPart idle).step ({0, 1}, σ, .unit) (K, τ, .unit) ∧
+      τ.rest = owned ∧ τ.rest ≠ emp ∧ τ.out.val 0 = none := by
+  intro o σ
+  have start := (wait_dead (d := deposit)).1
+  have hk : Start idle {0, 1} Tbl.nil 0 owned o .unit :=
+    ⟨start.env, start.id, start.tbl, start.part, fun _ _ => supp_subset (fun _ _ => rfl), start.state⟩
+  have hf : Fits anyPart σ (idle.part .unit) := ⟨_, fitsAt_one (join_emp _)⟩
+  refine ⟨hk, fun _ => Set.subset_univ _, hf, ?_⟩
+  obtain ⟨z, hz⟩ := hf
+  have h : Step (mach ℕ) anyPart σ (idle.part .unit) 0 ∅ ∅ (((σ.dropThr 0).setRest owned).dropTok 0) :=
+    .stopRest (FMap.val_single_self ..) (tokOne_val_self 0 o) (Set.mem_univ _) rfl (join_emp _)
+  have ne : owned ≠ (emp : Part ℕ World PUnit) := fun eq => by cases congrArg Prod.fst eq
+  exact ⟨_, _, .mk hz h (Finset.disjoint_empty_left _), rfl, ne, rfl⟩
+
+theorem stop_gap :
+    Domain (mach ℕ) anyPart (fun _ => {emp}) ∅ deposit owned ∧
+      Outbox.Returns (mach ℕ) anyPart (fun _ => ∅) (fun _ => {emp}) ∅ deposit owned ∧
+      ¬ Stops (mach ℕ) anyPart (fun _ => {emp}) ∅ deposit owned := by
+  have safe : (mach ℕ).SafeDRev anyPart (fun _ => ∅) (fun _ => Set.univ) ∅ deposit owned :=
+    Machine.safeD_stopRev (Tree.supports_node_const (fun _ _ => rfl) (fun π _ => Tree.smul_bot π))
+      (Set.mem_univ _)
+  have valid := Outbox.valid_of_safe monotone_const monotone_const safe
+  refine ⟨⟨safe.supports, ?_⟩, ?_, ?_⟩
+  · exact fun E _ B q t T o hd hk ho hf =>
+      (Domain.of_valid valid).free E B q t T o hd hk (wide ho) hf
+  · exact fun E _ B q t T o hd hk ho hf => valid.returns E B q t T o hd hk (wide ho) hf
+  · intro bound
+    obtain ⟨hk, ho, hf, _, _, _, r, ne, _⟩ := stop_run
+    have b := bound idle {0, 1} .unit 0 Tbl.nil _ (Finset.empty_subset _) hk ho hf _ _ _ (.refl _)
+    exact ne (r.trans (b _ owned (FMap.val_single_self ..) _ (Finset.Subset.refl _)))
+
 end Proofs
 end SSA.Refinement.NoFault.Examples

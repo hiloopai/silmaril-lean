@@ -68,4 +68,22 @@ theorem temporary_equiv :
   ⟨of_observations Observations.Examples.temporary_equiv.1,
     of_observations Observations.Examples.temporary_equiv.2⟩
 
+/-- The detached stop deposits the owned part, outside the singleton stop post. -/
+theorem stop_run :
+    let o := some PUnit.unit
+    let σ : Config := Cfg.one Tbl.nil 0 deposit owned o
+    Start idle {0, 1} Tbl.nil 0 owned o .unit ∧ StopOk anyPart (fun _ => {emp}) o ∧
+    Fits anyPart σ (idle.part .unit) ∧
+    ∃ K τ, (sys (mach ℕ) anyPart idle).step ({0, 1}, σ, .unit) (K, τ, .unit) ∧
+      τ.rest = owned ∧ τ.rest ≠ emp ∧ τ.out.val 0 = none :=
+  Proofs.stop_run
+
+/-- With fixed posts, even domain membership and no returns together
+do not imply the stop bound. -/
+theorem stop_gap :
+    Domain (mach ℕ) anyPart (fun _ => {emp}) ∅ deposit owned ∧
+      Outbox.Returns (mach ℕ) anyPart (fun _ => ∅) (fun _ => {emp}) ∅ deposit owned ∧
+      ¬ Stops (mach ℕ) anyPart (fun _ => {emp}) ∅ deposit owned :=
+  Proofs.stop_gap
+
 end SSA.Refinement.NoFault.Examples
