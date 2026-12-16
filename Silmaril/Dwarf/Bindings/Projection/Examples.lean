@@ -30,7 +30,8 @@ private def inner : Entity := ⟨idAt 16, idAt 27⟩
 private def arg : Entity := ⟨idAt 20, idAt 28⟩
 
 private def parameter : Bindings.Binding :=
-  ⟨arg, .parameter, some "x", .inlined (.subprogram fn [⟨20, 30⟩]) inner [⟨24, 28⟩], .skip 1⟩
+  ⟨arg, .parameter, some "x",
+    .inlined (.subprogram fn [⟨20, 30⟩]) inner [⟨24, 28⟩], .skip 1⟩
 
 private def project (ref : UInt8) : Result Bindings.Binding := do
   projectLocal (← catalog ref) .standard {} (idAt 20)
@@ -41,6 +42,23 @@ private theorem projected : project 28 = .ok parameter := by decide +kernel
 example : project 27 = .error .invalid := by decide +kernel
 example : project 20 = .error .invalid := by decide +kernel
 example : project 29 = .error .unavailable := by decide +kernel
+
+-- The high-PC form distinguishes an absolute address from a displacement.
+private def bounds (form hi : Nat) : Result Ranges := do
+  let t ← Projection.target (← catalog 28) fn.die
+  let attrs : List Info.Attribute := [⟨0x11, 1, .unsigned 250⟩, ⟨0x12, form, .unsigned hi⟩]
+  Projection.code {} { t with die := { t.die with attrs } }
+
+example : bounds 0x0b 6 = .ok [⟨250, 256⟩] := by decide +kernel
+example : bounds 0x0b 7 = .error .invalid := by decide +kernel
+example : bounds 1 7 = .error .invalid := by decide +kernel
+example : bounds 1 250 = .ok [⟨250, 250⟩] := by decide +kernel
+
+private def duplicate : Result Binding := do
+  let cat ← catalog 28
+  projectLocal { cat with units := cat.units ++ cat.units } .standard {} arg.die
+
+example : duplicate = .error .ambiguous := by decide +kernel
 
 private def machine (pc : Nat) : Location.Machine :=
   { size := .byte, pc, reg := fun r => if r = 5 then some 17 else none, mem := fun _ => none }

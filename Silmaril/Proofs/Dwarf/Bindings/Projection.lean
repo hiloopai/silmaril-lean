@@ -26,6 +26,33 @@ theorem target_sound {id : DieId} (ok : target cat id = .ok t) :
     Info.AtDestination cat (.info id.object id.offset) t :=
   Info.lookup_sound ((mapError_ok ..).mp ok)
 
+theorem target_identity {id : DieId} (ok : target cat id = .ok t) : identity t = id := by
+  have dest := target_sound ok
+  have unit := (Info.selected_mem dest.1).2
+  have die := (Info.selected_mem dest.2).2
+  simp [Info.Destination.owns, Info.Destination.position] at unit die
+  cases id
+  simp_all [identity]
+
+theorem code_sound {rs : Ranges} (ok : code tables t = .ok rs) :
+    rs.Valid ∧ ∀ s ∈ rs, s.lo < 256 ^ t.owner.header.addressSize ∧
+      s.hi ≤ 256 ^ t.owner.header.addressSize := by
+  simp only [code, bind_ok] at ok
+  obtain ⟨r, _, hr⟩ := ok
+  split at hr
+  · cases hr
+    assumption
+  · contradiction
+
+theorem defining_sound (ok : defining t = .ok ()) :
+    ∀ a, t.die.attribute 0x3c = some a → number a = .ok 0 := by
+  intro a h
+  simp only [defining, h, bind_ok] at ok
+  obtain ⟨n, hn, ok⟩ := ok
+  split at ok
+  · simp [*]
+  · contradiction
+
 theorem parent_sound (ok : parent cat t = .ok s) :
     ∃ pos, t.die.parent = some pos ∧ pos < t.die.pos ∧
       s.owner.header.id = t.owner.header.id ∧
@@ -66,8 +93,8 @@ theorem owner_sound {n : Nat} {scope : Scope} (ok : owner cat tables n t = .ok s
   | zero => contradiction
   | succ n ih =>
     simp only [owner, bind_ok] at ok
-    obtain ⟨p, hp, _, _, rs, hrs, src, hs, result⟩ := ok
-    have step : Level cat tables t p src rs := ⟨hp, hs, hrs⟩
+    obtain ⟨p, hp, _, defined, rs, hrs, src, hs, result⟩ := ok
+    have step : Level cat tables t p src rs := ⟨hp, defined, hs, hrs⟩
     split at result
     · cases result
       exact .fn step (by assumption)
@@ -89,18 +116,20 @@ theorem projectLocal_sound {profile : Info.Profile} {id : DieId} {b : Binding}
   next checked =>
     refine ⟨fun u hu => Info.check_iff.mp (List.all_eq_true.mp checked u hu), ?_⟩
     simp only [binding, bind_ok] at ok
-    obtain ⟨t, ht, k, hk, _, _, s, hs, h⟩ := ok
+    obtain ⟨t, ht, k, hk, _, defined, s, hs, h⟩ := ok
     split at h
     · contradiction
     · simp only [bind_ok] at h
       obtain ⟨n, hn, scope, ho, st, he, h⟩ := h
       split at h
       · cases h
-        exact ⟨t, s, target_sound ht, hk, hs, rfl, hn, he, owner_sound ho, by assumption⟩
+        exact ⟨t, s, target_sound ht, target_identity ht, defined, hk, hs, rfl, hn, he,
+          owner_sound ho, by assumption⟩
       · contradiction
   next => contradiction
 
-theorem concreteStorage_sound {decode : Info.Target → Info.Attribute → Result Location.Locations}
+theorem concreteStorage_sound
+    {decode : Info.Target → Info.Attribute → Result Location.Locations}
     {id : DieId} {ls : Location.Locations}
     (ok : concreteStorage cat decode id = .ok ls) :
     ∃ t a, Info.AtDestination cat (.info id.object id.offset) t ∧
@@ -128,7 +157,8 @@ theorem validateDie_sound {profile : Info.Profile}
     simp only [bind_ok, mapError_ok] at h
     obtain ⟨b, hb, valid⟩ := h
     obtain ⟨well, desc⟩ := projectLocal_sound hb
-    exact ⟨well, t, b, target_sound ht, Classical.byContradiction eq, desc, (validateLocal_iff ..).mp valid⟩
+    exact ⟨well, t, b, target_sound ht, Classical.byContradiction eq, desc,
+      (validateLocal_iff ..).mp valid⟩
 
 end Silmaril.Proofs.Dwarf.Bindings.Projection
 end

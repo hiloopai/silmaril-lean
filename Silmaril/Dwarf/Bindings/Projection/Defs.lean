@@ -67,15 +67,18 @@ def high (tables : LocalTables) (t : Info.Target) (lo : Nat) (a : Info.Attribute
   | some .constant => (number a).map (lo + ·)
   | _ => .error .invalid
 
+def intervals (tables : LocalTables) (t : Info.Target) : Result Ranges := do
+  match t.die.attribute 0x55, t.die.attribute 0x12 with
+  | some a, none => tables.ranges t a
+  | none, some upper => do
+    let some lower := t.die.attribute 0x11 | throw .invalid
+    let lo ← address tables t lower
+    return [⟨lo, ← high tables t lo upper⟩]
+  | none, none => throw .unavailable
+  | _, _ => throw .invalid
+
 def code (tables : LocalTables) (t : Info.Target) : Result Ranges := do
-  let rs ← match t.die.attribute 0x55, t.die.attribute 0x12 with
-    | some a, none => tables.ranges t a
-    | none, some upper => do
-      let some lower := t.die.attribute 0x11 | throw .invalid
-      let lo ← address tables t lower
-      return [⟨lo, ← high tables t lo upper⟩]
-    | none, none => throw .unavailable
-    | _, _ => throw .invalid
+  let rs ← intervals tables t
   let limit := 256 ^ t.owner.header.addressSize
   if rs.Valid ∧ ∀ s ∈ rs, s.lo < limit ∧ s.hi ≤ limit then return rs
   else throw .invalid
@@ -146,6 +149,7 @@ def binding (cat : Info.Catalog) (tables : LocalTables) (id : DieId) : Result Bi
 structure Level (cat : Info.Catalog) (tables : LocalTables) (child t s : Info.Target)
     (rs : Ranges) : Prop where
   parentFound : parent cat child = .ok t
+  concrete : defining t = .ok ()
   sourceFound : source cat t = .ok s
   intervals : code tables t = .ok rs
 
@@ -156,11 +160,13 @@ inductive OwnedBy (cat : Info.Catalog) (tables : LocalTables) : Info.Target → 
   | block {child t s rs outer} : Level cat tables child t s rs → t.die.tag = 0x0b →
       OwnedBy cat tables t outer → OwnedBy cat tables child (.lexical outer (identity t) rs)
   | inlineFn {child t s rs outer} : Level cat tables child t s rs → t.die.tag = 0x1d →
-      OwnedBy cat tables t outer → OwnedBy cat tables child (.inlined outer ⟨identity t, identity s⟩ rs)
+      OwnedBy cat tables t outer →
+      OwnedBy cat tables child (.inlined outer ⟨identity t, identity s⟩ rs)
 
 /-- Concrete membership, checked origin, projected attributes and lexical ancestry. -/
 def Describes (cat : Info.Catalog) (tables : LocalTables) (id : DieId) (b : Binding) : Prop :=
   ∃ t s, Info.AtDestination cat (.info id.object id.offset) t ∧
+    identity t = id ∧ defining t = .ok () ∧
     kind t.die.tag = .ok b.kind ∧ source cat t = .ok s ∧ b.entity = ⟨id, identity s⟩ ∧
     name tables (if (t.die.attribute 3).isSome then t else s) = .ok b.name ∧
     start tables t = .ok b.start ∧ OwnedBy cat tables t b.owner ∧ b.Valid
@@ -175,8 +181,8 @@ def projectLocal (cat : Info.Catalog) (profile : Info.Profile) (tables : LocalTa
   else .error .invalid
 
 /-- Interpret only the selected concrete location or constant, with its owning unit.
-Resolving lists, evaluating expressions and handling constant forms belongs to
-the supplied decoder. An absent concrete attribute never guesses a storage location. -/
+The supplied decoder resolves list entries and lowers expressions or constants.
+An absent concrete attribute never guesses a storage location. -/
 def concreteStorage (cat : Info.Catalog)
     (decode : Info.Target → Info.Attribute → Result Location.Locations)
     (id : DieId) : Result Location.Locations := do

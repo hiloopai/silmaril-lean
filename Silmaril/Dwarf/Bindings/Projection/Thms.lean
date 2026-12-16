@@ -17,6 +17,18 @@ theorem Projection.target_sound {id : DieId} (ok : target cat id = .ok t) :
     Info.AtDestination cat (.info id.object id.offset) t :=
   Proofs.Dwarf.Bindings.Projection.target_sound ok
 
+theorem Projection.target_identity {id : DieId} (ok : target cat id = .ok t) : identity t = id :=
+  Proofs.Dwarf.Bindings.Projection.target_identity ok
+
+theorem Projection.code_sound {rs : Ranges} (ok : code tables t = .ok rs) :
+    rs.Valid ∧ ∀ s ∈ rs, s.lo < 256 ^ t.owner.header.addressSize ∧
+      s.hi ≤ 256 ^ t.owner.header.addressSize :=
+  Proofs.Dwarf.Bindings.Projection.code_sound ok
+
+theorem Projection.defining_sound (ok : defining t = .ok ()) :
+    ∀ a, t.die.attribute 0x3c = some a → number a = .ok 0 :=
+  Proofs.Dwarf.Bindings.Projection.defining_sound ok
+
 theorem Projection.parent_sound (ok : parent cat t = .ok s) :
     ∃ pos, t.die.parent = some pos ∧ pos < t.die.pos ∧
       s.owner.header.id = t.owner.header.id ∧
@@ -38,7 +50,8 @@ theorem projectLocal_sound {profile : Info.Profile} {id : DieId} {b : Binding}
     (∀ u ∈ cat.units, u.WellFormed profile) ∧ Describes cat tables id b :=
   Proofs.Dwarf.Bindings.Projection.projectLocal_sound ok
 
-theorem concreteStorage_sound {decode : Info.Target → Info.Attribute → Result Location.Locations}
+theorem concreteStorage_sound
+    {decode : Info.Target → Info.Attribute → Result Location.Locations}
     {id : DieId} {ls : Location.Locations}
     (ok : concreteStorage cat decode id = .ok ls) :
     ∃ t a, Info.AtDestination cat (.info id.object id.offset) t ∧
