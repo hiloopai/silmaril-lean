@@ -36,3 +36,31 @@ import Silmaril.SSA.Krishnaswami9BA.Thread.PoolErase.Thms
 #check SSA.RAV.Atomic.no_lost_update
 #check SSA.PErases.out_eq
 ```
+
+## Observing release/acquire runs
+
+- In [RA/Along](../../Silmaril/SSA/Krishnaswami9BA/RA/Along/Thms.lean),
+  `RAV.Over.aExitsTo_iff`, `aCovers_iff`, `aDivAt_iff` and `aInfs_iff`
+  compare runs beside changing frames to runs beside the erased
+  environment. The initial view is current on the owned part, the
+  sequentially consistent (SC) tree cannot fault there, and `RKnown`
+  bounds the names of the environment, its state, tree, view and part.
+  [RA/LawsAlong](../../Silmaril/SSA/Krishnaswami9BA/RA/LawsAlong/Thms.lean)
+  applies this to seven heap laws. These results compare erased outcomes.
+- [RA/PoolAdequacy](../../Silmaril/SSA/Krishnaswami9BA/RA/PoolAdequacy/Thms.lean)
+  gives `RAV.safeD_poolTripleV` and `safeD_poolTripleTotalV`.
+  The post keeps the initial frame exactly and a main-thread view
+  above the initial view. It is current for the returned main-thread
+  part. This need not include resources left by locks or other threads.
+  The total result also needs a total SC scheduler triple.
+- [RA/Erase](../../Silmaril/SSA/Krishnaswami9BA/RA/Erase/Thms.lean)
+  gives `RAV.RErases.outR_eq`. Here erasure removes stuttering ghost
+  steps from *code*. The machine is equivariant, the original pool is
+  fault-free and the outcomes retain histories. The stronger exit lemmas
+  `exitsV_right` and `exitsV_left` also retain the final main-thread
+  view up to renaming. `outR` itself forgets that view.
+
+`RAV.RPoolExitsN9BA` records the final view. The moved definitions
+`RPoolStuck9BA` and `RPoolDeadlocks9BA` take the machine before the
+implicit result type and its nominal instance. Earlier clients can
+still use the previous binder order.
