@@ -63,6 +63,28 @@ theorem transfer (d : Edit s t) :
     | some op => Mutex.Transfer s.owners (t, op) d.apply.owners :=
   Proofs.transfer d
 
+/-- Mutex calls never write ordinary bytes. In RA the issuer view may change. -/
+theorem sc_frame {mode c r e} {a b : Joint Mem T Unit}
+    (h : (sc mode).extra t c r e a b) : b.1 = a.1 := by
+  obtain ⟨_, d, _, _, _, hv⟩ := h
+  cases he : d.edge <;> simp only [publish, he] at hv
+  · exact hv.1
+  · exact hv
+
+theorem tso_frame {mode c r e} {a b : Joint (XState T) T Unit}
+    (h : (tso mode).extra t c r e a b) : b.1 = a.1 := by
+  obtain ⟨_, d, _, _, _, hv⟩ := h
+  cases he : d.edge <;> simp only [publish, he] at hv
+  · exact hv.1
+  · exact hv.2
+
+theorem ra_frame {mode c r e} {a b : Joint (RA.State T) T Mutex.Views}
+    (h : (ra mode).extra t c r e a b) : RA.finalMem b.1 = RA.finalMem a.1 := by
+  obtain ⟨_, d, _, _, _, hv⟩ := h
+  cases he : d.edge <;> simp only [publish, he] at hv
+  · rw [hv.1]
+  · rename_i op; rw [hv.1]; cases op <;> rfl
+
 theorem forget_extend (mode : Mode) (M : Extension.Model I T E)
     (vis : Mutex.Visibility T M.State V) :
     (forget I T E).obj (extend mode M vis) = Extension.frame M (State T × V) := rfl

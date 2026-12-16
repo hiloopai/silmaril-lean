@@ -82,6 +82,19 @@ example : ¬ overlaps (fun _ x => x = 9) s0 wr := by
   rintro ⟨x, hx, rfl⟩
   exact (by decide : ¬ RA.InSpan 7 2 9) hx
 
+private def writer : Control.Program interface Nat Unit where
+  silent _ _ _ := False
+  issue _ _ c _ _ := c = .inl wr
+
+/-- A reserved byte makes this very first offer undefined, even if
+the proposed final observation cannot arise by executing the store. -/
+example (m : Mem) (es : List (XEvent Nat ⊕ Event Nat)) (z : Joint Mem Nat Unit) :
+    checked real ⟨Mem, Control.sc, Control.noEnv⟩ Mutex.scSync
+      (overlaps (fun _ x => x = 8)) .conflict writer ((), m, s0, ()) es ((), z) := by
+  left
+  refine ⟨[], (), (m, s0, ()), ⟨[], .refl, rfl⟩, rfl, .inl (.inl ?_)⟩
+  exact ⟨0, wr, .ok (), (), rfl, 8, by decide, rfl⟩
+
 open Dialect Silmaril.SSA.SimpleProfiles
 
 example : sequential.encode (some (2^64 - 1)) = none := by decide
