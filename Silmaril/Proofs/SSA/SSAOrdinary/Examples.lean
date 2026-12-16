@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.SSAOrdinary.Examples.Defs
+meta import Silmaril.SSA.SSAOrdinary.Examples.Defs
 
 /-! Concrete checks of the comparisons with flat and strict SSA. -/
 
@@ -75,5 +76,17 @@ theorem no_full_idoms :
       | refl => rfl
       | step _ ih => exact (hp _ ih).elim
     exact Option.some_ne_none x (main_only _ (ht x))
+
+-- Exercise the compiled public wrapper from a module that cannot see
+-- the internal collector. The kernel theorem above covers both outputs.
+private def childCount (keepCases : Bool) : Option Nat :=
+  let result := collect (N := []) testCase ⟨rfl, rfl, rfl⟩ empty keepCases
+  match result.1 with
+  | .wh N _ _ => some N.length
+  | _ => none
+
+#guard childCount true == some 0
+#guard childCount false == some 2
+#guard (match Paper.strict unitJump with | .let_ .unit _ => true | _ => false)
 
 end SSA.Ord.OrdinaryExamples.Proofs

@@ -42,9 +42,10 @@ theorem anf_port (r : Rgn S Γ L) : Rgn.Eqv (anf r) r.ANF.rgn :=
 theorem controls_anf (r : Rgn S Γ L) (h : Normal r) : controls (anf r) = controls r :=
   Proofs.controls_anf r h
 
+-- Inlining here leaks an inaccessible compiler-generated helper to downstream modules.
 /-- Execute equation 28, returning the output together with its derivation.
 When both case rules apply, `keepCases` gives the terminator rule priority. -/
-def collect (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N)
+@[noinline] def collect (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N)
     (keepCases := true) : {s // Collect S N r W s} :=
   Proofs.run keepCases r h W
 
