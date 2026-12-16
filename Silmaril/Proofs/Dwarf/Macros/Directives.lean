@@ -44,6 +44,20 @@ theorem fold_iff (main : Nat) (s t : State) (script : List Action) :
       cases h with
       | cons head tail => exact ⟨_, head, tail⟩
 
+theorem lookup_lastWrite {primary : Nat} {s t : State} {script : List Action}
+    (exec : Executes primary s script t) (name : Text) :
+    t.lookup name = (lastWrite name script).getD (s.lookup name) := by
+  induction exec with
+  | nil => rfl
+  | @cons s mid t a rest head _ ih =>
+    rw [ih, lastWrite]
+    cases lastWrite name rest with
+    | some _ => rfl
+    | none =>
+      change mid.lookup name = (a.write name).getD (s.lookup name)
+      cases head <;> simp only [Action.write, State.bind, Option.getD_none]
+      all_goals split <;> rfl
+
 theorem check_iff (spelling : Spelling) (primary : Nat) (events : List Resolved)
     (script : List Action) (s : State) :
     check spelling primary events script = some s ↔ Models spelling primary events script s := by

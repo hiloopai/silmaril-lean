@@ -36,7 +36,8 @@ def Definition.valid (d : Definition) : Bool :=
   let args := d.params.getD []
   let named := if args.getLast? == some [46,46,46] then args.dropLast else args
   identifier d.name && named.all identifier && named.Nodup &&
-    !(d.replacement.contains 0) && !(d.replacement.contains 10)
+    !(d.replacement.any (· ∈ [0,10,13])) &&
+    !(d.replacement.head?.any (· ∈ [9,11,12,32]))
 
 def Definition.head (d : Definition) : Text :=
   match d.params with
@@ -115,6 +116,20 @@ inductive Executes (primary : Nat) : State → List Action → State → Prop wh
   | nil (s) : Executes primary s [] s
   | cons {s mid t a as} : Step primary s a mid → Executes primary mid as t →
       Executes primary s (a :: as) t
+
+/-- A write is a definition or an explicit removal. Include boundaries
+are silent, even on return from a nested header. -/
+def Action.write (a : Action) (name : Text) : Option (Option Definition) :=
+  match a with
+  | .define _ d => if name = d.name then some (some d) else none
+  | .undefine _ n => if name = n then some none else none
+  | _ => none
+
+/-- The most recent write to one name. The outer option distinguishes
+an untouched name from a name explicitly undefined by the script. -/
+def lastWrite (name : Text) : List Action → Option (Option Definition)
+  | [] => none
+  | a :: rest => (lastWrite name rest).orElse (fun _ => a.write name)
 
 /-- Exact ordering and arity of the independently supplied script, with
 one completed main-file inclusion and the resulting environment. -/

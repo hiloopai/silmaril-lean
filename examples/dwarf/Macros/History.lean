@@ -60,6 +60,14 @@ public def main (args : List String) : IO Unit := do
   let [root, cc, v] := args | throw (IO.userError "expected ROOT COMPILER VERSION")
   let image ← object root
   let ctx ← getResult (openObjects image 0 (v == "dwo"))
+  if (v = "dwo" ∨ (cc = "clang" ∧ v = "5")) then
+    unless ctx.home.macros.root.entries.any (fun r =>
+        match r with | .define _ (.indexed _) => true | _ => false) do
+      throw (IO.userError "expected indexed definitions")
+    if (text ctx.home none false (.indexed 65536)).isOk then
+      throw (IO.userError "out-of-table index accepted")
+  if v = "dwo" && (text ctx.home none false (.localString 0)).isOk then
+    throw (IO.userError "direct split pointer accepted")
   let primary ← input root "main.c"
   let header ← input root "more.h"
   let n := if cc == "clang" && v == "5" then 1 else 2

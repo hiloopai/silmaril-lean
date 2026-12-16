@@ -40,6 +40,14 @@ theorem Directives.check_iff (mode : Directives.Spelling) (primary : Nat) (event
     Directives.check mode primary events script = some s ↔ Directives.Models mode primary events script s :=
   Proofs.Dwarf.Macros.check_iff mode primary events script s
 
+/-- A name's last definition or removal determines its final value,
+including effects inside headers that have since closed. -/
+theorem Directives.lookup_lastWrite {primary : Nat} {s t : Directives.State}
+    {script : List Directives.Action} (exec : Directives.Executes primary s script t)
+    (name : Directives.Text) :
+    t.lookup name = (Directives.lastWrite name script).getD (s.lookup name) :=
+  Proofs.Dwarf.Macros.lookup_lastWrite exec name
+
 variable {image : Line.Image} {c : Context} {obs : Line.Inputs} {start k : Nat}
   {split : Bool} {other : Option Line.Image}
 
