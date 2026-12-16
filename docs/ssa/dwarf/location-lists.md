@@ -23,6 +23,10 @@ offset against the payload bounds without scanning earlier lists.
    scope, expected frame and local value independently. The optional
    expected layout checks allocation. No metadata grants access to memory.
 
+For active locations containing branches or stack copies, use
+[Pieces.readList and checkAtPC](location-pieces.md). They use the same
+checked boundaries and address equations.
+
 ## Guarantees
 
 The [entry grammar](../../../Silmaril/Dwarf/Location/ByteLists/Entries/Defs.lean)

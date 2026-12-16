@@ -60,6 +60,18 @@ private def active (bs : List UInt8) (base : Nat) : Except Control.Error Bool :=
 #guard (active [] 12).toOption == some false
 #guard failed (active [0xff] 12) == some (.decode (.unsupportedOp 0xff))
 
+-- The default is not interpreted until the bounded row ceases to apply.
+private def packed (pc : Nat) : Except Control.Error Bool := do
+  let payload := [4, 32, 33, UInt8.ofNat mixed.length] ++ mixed ++ [5, 1, 255, 0]
+  let header := Wire.encode .little 4 (8 + payload.length) ++ [5, 0, 4, 0, 0, 0, 0, 0]
+  let ls ← (readList ctx (cur (header ++ payload)) (.direct ⟨.loclists, 12⟩) (some 0)).mapError .decode
+  let m := { machine 1 with pc }
+  checkAtPC ls (.single (.whole (.memory .cfa))) [⟨32, 35⟩] m 12 10 ⟨12, 0x902, none⟩
+
+#guard (packed 32).toOption == some true
+#guard failed (packed 33) == some (.decode (.unsupportedOp 255))
+#guard (packed 35).toOption == some false
+
 private def direct : Local :=
   ⟨.word, .inr [⟨.direct (.register 1), 4, 0⟩, ⟨.direct (.implicit [0xbc]), 4, 4⟩]⟩
 

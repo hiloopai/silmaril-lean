@@ -5,6 +5,8 @@ operations or [Location.Thms](../../../Silmaril/Dwarf/Location/Thms.lean) for
 verification. Names below are in `Silmaril.Dwarf.Location`.
 For direct and indexed references that must reach a complete list boundary,
 use the [packed location list reader](location-lists.md).
+For typed or conditional fragments of an optimized object, use the
+[piecewise evaluator](location-pieces.md).
 For simple locals using branches, stack copies or signed arithmetic, use the
 separate [bounded stack evaluator](location-control.md). The tree and list
 readers below retain their original profile.

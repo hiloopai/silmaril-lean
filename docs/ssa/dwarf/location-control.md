@@ -6,6 +6,9 @@ for proofs. The namespace is `Silmaril.Dwarf.Location.Control`. This
 standalone evaluator reuses the [Location](location.md) machine, CU context,
 integer operations and local observer.
 
+The [piecewise evaluator](location-pieces.md) composes these programs
+with typed suffixes and other fragments of the same local.
+
 ## Check a local
 
 1. Select one simple expression for the intended object, frame, PC and view.
