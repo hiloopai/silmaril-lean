@@ -43,4 +43,10 @@ def joinCode : Parallel.Code S 2 :=
   .let₂ (.par (.let₁ (.op (.imp f) (.bv 0)) (.bv 0)) (.let₁ (.op (.imp g) (.bv 1)) (.bv 0)))
     (.pair (.bv 1) (.bv 0))
 
+variable {A B : S.Ty} (p : SSA.Ref.Assn I [B, A])
+
+/-- Observe an assertion over the current input and the result of the observation. -/
+def watch : SSA.Ref.RTm I [A] (.arr B) .reg :=
+  .observe B p (.app .stoup (.var .z))
+
 end Silmaril.Calculi.SSABridge.Examples

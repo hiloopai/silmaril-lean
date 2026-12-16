@@ -7,6 +7,8 @@ public import Silmaril.Wasm.Wax.Full.Compile.Bridge.Module.Defs
 public import Silmaril.Wasm.Binaryen.Exe.EncodeSound
 public import Silmaril.Wasm.Binary.Core.Readback.Thms
 public import Silmaril.Wasm.Verify.Kernel.Defs
+import Silmaril.Wasm.Binary.Core.Readback.IndexThms
+import Silmaril.Wasm.Wax.Full.Compile.Binary.CoreGrammar.IndexThms
 
 @[expose] public section
 
@@ -487,74 +489,16 @@ theorem emits_nameSection {n : Names} {labels : Bool} {c : List UInt8} (h : Emit
     simp only [hne, Bool.false_eq_true, ↓reduceIte, customSection]
     simpa [nameSecBytes] using hsec s
 
-/-! ## The signed writer's indices are `u32`s -/
-
-theorem sleb_nat_small {n : Nat} (h : n < 64) : sleb (n : Int) = [n.toUInt8] := by
-  rw [sleb]
-  have : -64 ≤ (n : Int) ∧ (n : Int) < 64 := ⟨by omega, by omega⟩
-  simp only [this, and_self, ↓reduceIte, List.cons.injEq, and_true]
-  congr 1
-  omega
-
-theorem sleb_nat_big {n : Nat} (h : 64 ≤ n) :
-    sleb (n : Int) = (128 + n % 128).toUInt8 :: sleb ((n / 128 : Nat) : Int) := by
-  rw [sleb]
-  have : ¬ (-64 ≤ (n : Int) ∧ (n : Int) < 64) := by omega
-  simp only [this, ↓reduceIte, List.cons.injEq]
-  refine ⟨?_, ?_⟩ <;> congr 1
-
-theorem un_sleb_base {N : Nat} (hN : 2 ^ N ≤ 64) : ∀ n : Nat, n < 2 ^ N →
-    Silmaril.Wasm.Binary.UN N (sleb (n : Int)) n := by
-  intro n hn
-  rw [sleb_nat_small (by omega)]
-  have h := Silmaril.Wasm.Binary.UN.byte (N := N) n.toUInt8 (by simp; omega) (by simp; omega)
-  simpa [Nat.mod_eq_of_lt (show n < 256 by omega)] using h
-
-theorem un_sleb_step {N : Nat} (hN : 7 < N)
-    (ih : ∀ m : Nat, m < 2 ^ (N - 7) → Silmaril.Wasm.Binary.UN (N - 7) (sleb (m : Int)) m) :
-    ∀ n : Nat, n < 2 ^ N → Silmaril.Wasm.Binary.UN N (sleb (n : Int)) n := by
-  intro n hn
-  by_cases hs : n < 64
-  · rw [sleb_nat_small hs]
-    have h := Silmaril.Wasm.Binary.UN.byte (N := N) n.toUInt8 (by simp; omega)
-      (by simp [Nat.mod_eq_of_lt (show n < 256 by omega)]; omega)
-    simpa [Nat.mod_eq_of_lt (show n < 256 by omega)] using h
-  · rw [sleb_nat_big (by omega)]
-    have hq : n / 128 < 2 ^ (N - 7) := by
-      have : 2 ^ N = 2 ^ (N - 7) * 128 := by
-        rw [show N = (N - 7) + 7 from by omega, Nat.pow_add]; simp
-      rw [this] at hn; omega
-    have hb : ((128 + n % 128).toUInt8).toNat = 128 + n % 128 := by
-      simp [Nat.mod_eq_of_lt (show 128 + n % 128 < 256 by omega)]
-    have h := Silmaril.Wasm.Binary.UN.cont (N := N) (128 + n % 128).toUInt8 (by rw [hb]; omega) hN
-      (ih (n / 128) hq)
-    rw [hb] at h
-    have e : 2 ^ 7 * (n / 128) + (128 + n % 128 - 2 ^ 7) = n := by omega
-    rwa [e] at h
-
-theorem sleb_U32 {n : Nat} (h : n < 2 ^ 32) : Silmaril.Wasm.Binary.U32 (sleb (n : Int)) n :=
-  un_sleb_step (N := 32) (by decide) (un_sleb_step (N := 25) (by decide)
-    (un_sleb_step (N := 18) (by decide) (un_sleb_step (N := 11) (by decide)
-      (un_sleb_base (N := 4) (by decide))))) n h
-
 /-! ## Grammar helpers -/
 
 section Grammar
 
 open Silmaril.Wasm.Binary
 
-theorem seq_of_forall₂ {α β : Type} {G : Bytes → β → Prop} {R : α → β → Prop} {g : α → List UInt8}
-    (hG : ∀ a b, R a b → G (g a) b) {l : List α} {bs : List β} (h : List.Forall₂ R l bs) :
-    Seq G (l.flatMap g) bs := by
-  induction h with
-  | nil => exact Seq.nil
-  | cons hab _ ih => simpa using Seq.cons (hG _ _ hab) ih
-
 theorem vec_of_forall₂ {α β : Type} {G : Bytes → β → Prop} {R : α → β → Prop} {g : α → List UInt8}
     (hG : ∀ a b, R a b → G (g a) b) {l : List α} {bs : List β} (h : List.Forall₂ R l bs)
-    (hl : l.length < 2 ^ 32) : Vec G (vecBytes g l) bs := by
-  have hlen := h.length_eq
-  exact Vec.mk (hlen ▸ Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hl) (seq_of_forall₂ hG h)
+    (hl : l.length < 2 ^ 32) : Vec G (vecBytes g l) bs :=
+  Vec.of_forall₂ (Silmaril.Wasm.Wax.Full.Bridge.uleb_U32 hl) hG h
 
 theorem section_of {α : Type} {N : UInt8} {G : Bytes → List α → Prop} {present : Bool} {c : Bytes}
     {xs : List α} (hp : present = !xs.isEmpty) (hG : G c xs) (hc : c.length < 2 ^ 32) :
