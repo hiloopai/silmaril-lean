@@ -60,11 +60,13 @@ def Located.Spec (v : Version) (s : Size) (origin : Cursor) (target : Nat)
 suffix after the selected list. -/
 def locate (v : Version) (s : Size) (target : Nat) : Nat → Cursor → Except DecodeError Located
   | 0, _ => .error .badIndex
-  | n + 1, c => do
-    if target < c.pos || target ≥ c.limit then throw .badIndex
-    let (ls, rest) ← readList v s c
-    if target == c.pos then return ⟨c, ls, rest⟩
-    if rest.pos ≤ c.pos || target < rest.pos then throw .badIndex
-    locate v s target n rest
+  | n + 1, c =>
+    if target < c.pos ∨ target ≥ c.limit then .error .badIndex
+    else match readList v s c with
+    | .error e => .error e
+    | .ok (ls, rest) =>
+      if target = c.pos then .ok ⟨c, ls, rest⟩
+      else if rest.pos ≤ c.pos ∨ target < rest.pos then .error .badIndex
+      else locate v s target n rest
 
 end Silmaril.Dwarf.Location.ByteLists
