@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Indexed.Comparison
 public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Indexed.Renaming
+public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Indexed.Syntax
 import Silmaril.Proofs.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Renaming
 
 /-! # Compatibility with MLIR signature maps, sentence translation and reducts -/
@@ -31,6 +32,11 @@ theorem rename_comp : rename (O := O) (U := V) (fun o => g (f o)) = rename f ≫
 
 theorem quote_map (c : Block O Γ k) : (quote c).map (rename f) = quote (c.map f) :=
   Proofs.quote_map f c
+
+theorem decode_map (t : Body O (Γ, k)) : decode (t.map (rename f)) = (decode t).map f := by
+  obtain ⟨c, rfl⟩ := bodies.surjective t
+  change decode ((quote c).map (rename f)) = (decode (quote c)).map f
+  erw [quote_map, decode_quote, decode_quote]
 
 variable (c d : Block O Γ (.yield R))
 
