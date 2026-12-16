@@ -26,7 +26,7 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | 2 General description | [Location](location.md) · [Info](info.md) | Info for DIE trees, attributes and references. Location for expression stacks, composite and implicit values, lists, PC ranges and address tables. Bindings for scope, availability and declaration coordinates. |
 | 3 Program scope entries | [Bindings](bindings.md) | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
 | 4 Data object and object list entries | [Bindings](bindings.md) | Variables, constants, parameters, common blocks, namelists and object lifetime. |
-| 5 Type entries | [Types](types.md) | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
+| 5 Type entries | [Types](types.md) · [Type signatures](type-signatures.md) | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
 | 6.1 Lookup | [Names](names.md) | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
 | 6.2 Line numbers | [Line](line.md) | Versioned prologues, file tables, opcode machine, sequences and lookup. |
 | 6.3 Macros | [Macros](macros.md) | Definitions, removal, inclusion stack, imported units and string references. |

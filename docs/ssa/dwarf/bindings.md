@@ -74,6 +74,7 @@ unreadable ranges, or send a partial observation as `.ok`.
 | `ambiguous` | More than one matching row or unresolved alternatives. |
 | `unavailable` | Required evidence is missing. |
 | `incomplete` | Only part of a value or description is known. |
+| `conflict` | Competing concrete storage or incompatible representations. |
 | `mismatch` | Two complete observations disagree. |
 
 For a valid slice, `lookup_ambiguous` and `lookupCall_ambiguous` prove
@@ -171,7 +172,7 @@ to connect the [Info catalog](info.md) to the machine check.
    concrete `DW_AT_location` or `DW_AT_const_value` attribute. The
    interpreter receives the unit and DIE as well as the actual form
    and value. If both are missing, the result is `unavailable`.
-   If both are present, it is `invalid`.
+   If both are present, it is `conflict`.
    Never infer a location from the expected source value.
 
 `projectLocal_sound` gives unit well-formedness and
@@ -307,7 +308,7 @@ is replaced by zero.
   and `SectionInputs.sameScope_iff` to compare a binding's reduced scope
   with independent compiler intervals at every PC, even if subdivided
   differently.
-* The section adapter rejects constant-value storage. Use a custom
+* The section adapter rejects constant-value storage. See [concrete constants](#concrete-constants), or use a custom
   interpreter with `validateDie` for a separately justified constant
   representation. Error categories are shared with Bindings. For
   detailed byte-level diagnostics run the individual readers directly.
@@ -325,4 +326,40 @@ is used as a proof.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Bindings.lean
+```
+
+## Concrete constants
+
+Use [Constants.Defs](../../../Silmaril/Dwarf/Bindings/Constants/Defs.lean)
+or [Constants.Thms](../../../Silmaril/Dwarf/Bindings/Constants/Thms.lean)
+for DWARF 4/5 §§4.1 and 7.5. The little-endian profile requires a
+concrete `DW_AT_const_value` without `DW_AT_location`. Supply
+`validateConstant cat profile tables id pc spec machine truth` with
+the PC and complete observation from the same IR event and the object
+width and interpretation from an independent type or ABI map.
+
+* Fixed data1/2/4/8 and v5 data16 use the supplied signed, unsigned
+  or raw mode. Signed mode interprets the form's high bit as the sign
+  bit. Raw mode requires equal widths. Sdata, udata and v5
+  implicit_const carry mathematical integers, accepted only in numeric
+  modes. Numeric fit is checked before conversion to two's complement.
+* Block, block1/2/4 preserve every byte. Short blocks are incomplete.
+  Excess bytes, out-of-range numbers and incompatible widths conflict.
+  Strings, zero-width objects and objects exceeding Location's bit
+  limit are unsupported. The profile does not infer types, check
+  endianity overrides or support alternate byte orders.
+* `Constant.encode_sound` proves width and byte or numeric preservation.
+  `validateConstant_sound` ties that representation to the actual
+  attribute, absence of physical storage, matching PC, active ancestry,
+  full expected width, identity and value. An optional expected layout
+  must describe an implicit value. A known constant needs no machine
+  memory or register reads.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Constants/Examples.lean)
+checks a signed parameter from DWARF 4 section bytes and the form
+boundaries by kernel reduction.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Constants.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Constants.Examples
 ```

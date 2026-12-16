@@ -166,7 +166,7 @@ def concreteStorage (cat : Info.Catalog)
   match t.die.attribute 2, t.die.attribute 0x1c with
   | some a, none | none, some a => decode t a
   | none, none => throw .unavailable
-  | some _, some _ => throw .invalid
+  | some _, some _ => throw .conflict
 
 /-- Select one concrete local by DIE, then validate its identity and every live copy. -/
 def validateDie (cat : Info.Catalog) (profile : Info.Profile) (tables : LocalTables)
