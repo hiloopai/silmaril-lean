@@ -256,3 +256,4 @@ context-heap	Silmaril.SSA.KrishnaswamiPoolContexts.Std.EqPoolHolesR.Thms	SSA.Des
 round-maps	Silmaril.SSA.KrishnaswamiPoolContexts.Thread.PoolUnifR.Thms	SSA.Pool	LeRet.unif' LeRet.unif EquivRet.unif
 single-cas	Silmaril.SSA.KrishnaswamiPoolContexts.RA.Atomic.StageExample.Thms	SSA.Designated.RAV.Atomic	aEff casOnce_der casOnce_run casOnce_returns
 physical-triples	Silmaril.SSA.AtomicStageAdequacy.Typing.Thms	Silmaril.SSA.AtomicStageAdequacy	region label closed valid_matched
+map-back	Silmaril.SSA.LoopRetraction.Thms	SSA.LoopRetraction	Steps.all cancel Composites.of_noRoInv derive onRuns
