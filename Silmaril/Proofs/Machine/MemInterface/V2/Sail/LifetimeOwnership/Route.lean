@@ -14,7 +14,7 @@ variable {X : Type} [Nominal Nat X] {q z : Site X} {root t : Nat} {c : Cell} {b 
   {l : Ledger} {o r : Rights} {m n : Mem} {e : Action Nat} {es : List (Action Nat)}
 
 /-- All ordinary footprints in the prefix are already reserved. -/
-def Touched (D : Finset Nat) (es : List (Action Nat)) : Prop :=
+@[expose] def Touched (D : Finset Nat) (es : List (Action Nat)) : Prop :=
   ∀ e, .mem e ∈ es → ∀ x, Covers e x → x ∈ D
 
 /-- A virgin byte has no earlier permission obligations. Keep its new
