@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.HeapAccessible.Computations.Thms
+public import Silmaril.SSA.HeapAccessible.Presentable.Thms
 public import Mathlib.CategoryTheory.Presentable.Finite
 
 /-! # Accessibility of Neel Krishnaswami's local heap monads

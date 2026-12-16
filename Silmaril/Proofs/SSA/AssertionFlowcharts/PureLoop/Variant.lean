@@ -12,7 +12,7 @@ variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W] {S : Sig}
     {I : Model N S W} {Γ : Ctx S} {A B : S.Ty}
 
 /-- An entire input and loop argument fit into one ghost parameter. -/
-private theorem pack (I : Model N S W) (Γ : Ctx S) :
+theorem pack (I : Model N S W) (Γ : Ctx S) :
     ∃ (O : S.Ty) (f : I.env Γ → I.ty O),
       Function.Injective f ∧ ∀ (π : FinPerm N) x, f (π • x) = π • f x := by
   induction Γ with

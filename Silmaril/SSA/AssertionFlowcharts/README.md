@@ -32,7 +32,11 @@ For partial actions there is a counterexample with a common assertion
 about the action's transitions. The exact difference matters.
 
 There is a second counterexample for a fixed framed specification.
-A positive result covers pure transition loops, including divergence.
+For **all partial interpretations and trivial assertions**, C3
+holds with the library's observation effects or any effects satisfying
+the [pure identity laws](Nested/Defs.lean). The
+[nested completeness theorem](Nested/README.md) covers any pure
+control graph, including divergence.
 
 ## Varying actions and tests
 
@@ -184,9 +188,13 @@ Import [Partial.Thms](Partial/Thms.lean) and open
 * `C3At_iff_pure` and `C3_iff_pure` reduce the completeness
   question with all partial interpretations and trivial assertions
   to the same question for syntactically pure regions. The choice
-  of effect algebra is arbitrary. This is an equivalence of
-  completeness questions. The pure problem for general nested
-  control remains distinct from the single-transition theorem below.
+  of effect algebra in the reduction is arbitrary.
+* [`Nested.pureC3At`, `Nested.C3` and `Nested.observation_C3`](Nested/README.md)
+  solve the pure problem and thus establish this version of C3.
+  The derivation uses three laws of the identity effect. The
+  library's observation effects satisfy them at every model.
+  In a fixed model `Nested.complete` and `Nested.complete_lab` allow
+  arbitrary input assertions and unrestricted exits.
 
 The [proof of the rewrite](../../Proofs/SSA/AssertionFlowcharts/Partial/Cut.lean)
 uses the weakest precondition for silent execution with the specified
@@ -248,8 +256,10 @@ This is relative completeness. The assertion language of the port
 allows semantic predicates, including existence of a finite exit path.
 There is no termination decision procedure or computable proof search
 here. The result concerns the given transition syntax. A reduction of
-arbitrary nested fixes or record labels to that syntax is still open.
-The transition cannot inspect or modify the machine state.
+arbitrary nested fixes or record labels to that syntax is unnecessary
+for [completeness at unrestricted exits](Nested/README.md). The
+single-transition theorem allows arbitrary exit assertions. The
+transition cannot inspect or modify the machine state.
 
 ## Why the rules cannot erase a framed action
 

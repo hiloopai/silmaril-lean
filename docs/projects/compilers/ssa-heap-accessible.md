@@ -24,7 +24,10 @@ Carriers, atoms, heaps and values are in `Type 0`. The category
 `HeapSlice.Family A H` has objects in `Type 1` and homs in `Type 0`.
 Diagram objects and arrows are in `Type 0`. Mathlib's
 `Functor.IsCardinalAccessible` concerns preservation at that size.
-Here all small colimits of families also exist. The result concerns
+The base and both Eilenberg–Moore categories are **locally finitely
+presentable** at this size. In particular they have all small
+colimits and satisfy the category accessibility hypothesis often
+imposed alongside functor accessibility. The result concerns
 the local monads. The global state transformer takes arbitrary
 finitely supported functions of a heap and is outside this result.
 
@@ -65,15 +68,63 @@ binder conditions at the later stage. One more application of
 filtered equality identifies the renamed values. This argument
 allows noninjective transition maps.
 
+## Presentability of the base and the algebras
+
+[`locallyFinitelyPresentable`](../../../Silmaril/SSA/HeapAccessible/Presentable/Thms.lean)
+holds for any nominal base `H` over the same infinite atoms. This
+part needs neither a separation algebra nor a store.
+`finitelyAccessibleBase` and `accessibleBase` give the category
+accessibility classes directly.
+
+* A [`Shape`](../../../Silmaril/SSA/HeapAccessible/Generators/Defs.lean)
+  specifies a finite set of names and a footprint supported by it.
+  `probe s` is the orbit of the tuple of those names. Its elements
+  are finite permutations modulo agreement on the specified set.
+  The footprint follows the permutation. Maps out are determined
+  at `origin s`, the class of the identity.
+* [`probe_lifts` and `probe_eq_lifts`](../../../Silmaril/SSA/HeapAccessible/Generators/Thms.lean)
+  give finite presentability. Lifting the image of the origin
+  requires the support bound for the tuple. `reaches_support`
+  supplies that bound without requiring injectivity.
+* Every element of every family occurs as the image of an origin.
+  The shapes form a small set. Their maps separate arrows and
+  detect proper subobjects, giving `strongGenerator`.
+  Mathlib supplies the strong generator criterion of Adámek and
+  Rosický, *Locally Presentable and Accessible Categories* (1994),
+  Theorem 1.20.
+
+Separately import
+[`Silmaril.SSA.HeapAccessible.Algebras.Thms`](../../../Silmaril/SSA/HeapAccessible/Algebras/Thms.lean)
+for the results on the actual Eilenberg–Moore categories.
+
+* [`createsFiltered`](../../../Silmaril/SSA/HeapAccessible/Algebras/Defs.lean)
+  applies Mathlib’s monad theorem to the filtered colimits preserved
+  by the endofunctor. Thus `forgetFinitary` holds. These proofs
+  depend only on filtered colimits in the base and their preservation.
+* The free/forgetful adjunction gives `freeProbe_presentable` and
+  `algebraGenerator`. The free tuple probes form a small strong
+  generator of finitely presentable algebras.
+* `hasAlgebraColimits` combines the independently proved
+  [algebra coequalizers](../../../Silmaril/SSA/HeapLocal/Coequalizer/Thms.lean)
+  and [coproducts](../../../Silmaril/SSA/HigherEEC/AlgebraSums.lean).
+  The same generator criterion gives `locallyFinitelyPresentableAlgebras`
+  and `finitelyAccessibleAlgebras`.
+
+The proof of accessibility of each monad and of the base is independent
+of algebra coequalizers. The additional local presentability theorem
+for algebras uses those coequalizers. It does not establish a general
+implication about coequalizers for monads on arbitrary categories.
+
 ## Clients and checks
 
 The [public tests](../../../Silmaril/SSA/HeapAccessible/Tests.lean)
-include the following examples.
+exercise these interfaces. This standalone client uses the same imports.
 
 ```lean
 module
 
 import Silmaril.SSA.HeapAccessible.Thms
+import Silmaril.SSA.HeapAccessible.Algebras.Thms
 
 open Silmaril.SSA.HeapAccessible Silmaril.SSA.HeapLocal Silmaril.SSA.HeapSlice
 open CategoryTheory Limits
@@ -86,9 +137,13 @@ example : (monad A true).toFunctor.IsAccessible.{0} := accessible A (SSA.Heap A)
 example (V : Type) [SSA.Nom.Nominal A V] (b : Bool) :
     PreservesFilteredColimitsOfSize.{0, 0} (monadOver A (ValueHeap A V) b).toFunctor :=
   preservesFiltered A (ValueHeap A V) b
+
+example (b : Bool) : IsLocallyFinitelyPresentable.{0} (monad A b).Algebra :=
+  locallyFinitelyPresentableAlgebras A (SSA.Heap A) b
 ```
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.SSA.HeapAccessible.Thms +Silmaril.SSA.HeapAccessible.Tests'
+make check CHECK_TARGETS='+Silmaril.SSA.HeapAccessible.Thms +Silmaril.SSA.HeapAccessible.Algebras.Thms +Silmaril.SSA.HeapAccessible.Tests'
 lake env leanchecker --fresh Silmaril.SSA.HeapAccessible.Thms
+lake env leanchecker --fresh Silmaril.SSA.HeapAccessible.Algebras.Thms
 ```

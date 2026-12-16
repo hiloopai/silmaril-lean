@@ -12,7 +12,7 @@ open _root_.SSA Ref Nom SepAlg AssertionCompleteness
 variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W]
     {S : Sig} (I : Model N S W) {Γ : Ctx S} {l : S.LTy} {r s : Reg S Γ l}
 
-private theorem same {t u : I.T (I.lab l)} (w : W) (ht : Leaf t) (hu : Leaf u)
+theorem same {t u : I.T (I.lab l)} (w : W) (ht : Leaf t) (hu : Leaf u)
     (h : I.M.out t w = I.M.out u w) : t = u := by
   rcases ht with rfl | ⟨x, rfl⟩ <;> rcases hu with rfl | ⟨y, rfl⟩
   · rfl
