@@ -78,3 +78,9 @@ example : ¬ ∃ R F G, (M).SafeDRev sem (fun _ => {z | z.1 ≠ .num 3})
 example : ∃ R F G, (M).SafeDRev sem (fun _ => {z | z.2 = Outbox.N5.part l z.1})
     (fun _ => ∅) {l} (N8.annotated l R F G) p₀ :=
   (N8.annotation_iff (Finset.mem_singleton_self _)).mpr fun _ => rfl
+
+-- The same obstruction holds for any tree with the released erasure.
+example (c : N8.Code A) (he : c.forget = (N8.wide l).forget) :
+    ¬ (M).SafeDRev sem (fun _ => {z | z.1 = .num 2}) (fun _ => ∅) {l} c p₀ := by
+  obtain ⟨R, F, G, rfl⟩ := N8.forget_iff.mp he
+  exact N8.no_annotations

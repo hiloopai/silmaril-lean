@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.NaturalOrder.Counter
 public import Silmaril.SSA.Refinement.NaturalOrder.ReannotationDefs
+import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Forget
 import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Reannotation
 import Silmaril.Proofs.SSA.Refinement.NaturalOrder.Necessary
 
@@ -50,5 +51,19 @@ by changing the formulas in the locked program. -/
 theorem no_annotations :
     ¬ (M).SafeDRev sem (fun _ => {z | z.1 = .num 2}) Sp D (annotated l R F G) (part l (.num 0)) :=
   fun hs => Nat.zero_ne_add_one 1 (Val.num.inj ((annotated_necessary hs).2 (.num 0)).choose_spec)
+
+/-- The five slots parameterize exactly the trees with this erasure.
+The equality is literal equality of unannotated trees. -/
+theorem forget_iff {c : Code A} :
+    c.forget = (wide l).forget ↔ ∃ R F G, c = annotated l R F G :=
+  Proofs.forget_iff
+
+/-- Characterize the fixed posts attainable by any annotation of the
+erased N8 tree. -/
+theorem erased_safe_iff {Q : Set (Val A × Resources A)} (hl : l ∈ D) :
+    (∃ c : Code A, c.forget = (wide l).forget ∧
+      (M).SafeDRev sem (fun _ => Q) Sp D c (part l (.num 0))) ↔
+      ∀ v, (v, part l v) ∈ Q :=
+  Proofs.erased_safe_iff hl
 
 end SSA.Refinement.NaturalOrder.N8
