@@ -18,8 +18,8 @@ theorem heap_primitive {f g : Kind} (h : f.independent g) : Primitive D.spec (La
   Proofs.heap_primitive D h
 
 /-- No free/alloc pair may cross. For all other pairs the separated
-typings suffice. Infinitely many locations are needed by the existing
-soundness theorem for the whole heap theory, not by this derivation. -/
+typings suffice for any location type with decidable equality. The existing
+soundness theorem for the whole heap theory assumes infinitely many locations. -/
 theorem heap_exchange {r : Reg D.sig Γ (.arr A)} {s : Reg D.sig Γ (.arr B)}
     {k : Reg D.sig (B :: A :: Γ) L} {U V : D.spec.Refine Γ .reg} {F : D.spec.Env Γ → Set D.State}
     {J : D.spec.Refine Γ (.lab (.arr A))} {K : D.spec.Refine Γ (.lab (.arr B))}
