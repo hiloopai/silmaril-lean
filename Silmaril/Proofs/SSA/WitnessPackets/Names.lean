@@ -70,6 +70,12 @@ private def pointers (K : Finset N) (ρ : FinPerm N) : Heap N where
   val k := if k ∈ K then some (.name (ρ k)) else none
   hdom k := by by_cases h : k ∈ K <;> simp [h]
 
+theorem unoccupied {Z : sig.Ty} (q : Packet N Γ A Z)
+    (γ : (model N).env Γ) (x : (model N).ty A) (F : Finset N) :
+    ∃ z p, p ∈ q.store.sat ((γ, z), x) ∧ Disjoint p.dom F := by
+  obtain ⟨z, p, h, _, j⟩ := q.available (γ, x) (pointers F 1)
+  exact ⟨z, p, h, j.1.symm⟩
+
 private theorem available : (swap (names (N := N) (Γ := Γ) (A := A))).Avail := by
   rintro ⟨γ, x⟩ w
   let U := supp (𝔸 := N) x \ supp γ

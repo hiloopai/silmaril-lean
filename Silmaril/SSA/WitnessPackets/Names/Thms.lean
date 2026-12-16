@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.WitnessPackets.Names.Defs
 public import Silmaril.SSA.WitnessPackets.Thms
 import Silmaril.Proofs.SSA.WitnessPackets.Basis
+import Silmaril.Proofs.SSA.WitnessPackets.Bound
 import Silmaril.Proofs.SSA.WitnessPackets.Names
 import Silmaril.Proofs.SSA.WitnessPackets.Orbits
 
@@ -56,6 +57,22 @@ theorem ex_of_basis (c : InputCover P)
     (d : TypedEquation (specs N) (effects N) L.wk t.wk u.wk (.arr A P φ)) :
     TypedEquation (specs N) (effects N) L t u (.arr A (hidden P) φ) :=
   Proofs.ex_of_basis c d
+
+/-- Any covering packet, with an arbitrary key sort, requires either
+visibility on every minimal footprint or the ability to expose any one
+candidate address on every such footprint. -/
+theorem packet_bound {Z : sig.Ty} {q : Packet N Γ A Z} (c : q.Covers P)
+    (γ : (model N).env Γ) (x : (model N).ty A) :
+    let B := (basis (hidden P)).sat (γ, x)
+    B ⊆ (hidden (visible P)).sat (γ, x) ∨
+      ∀ w ∈ B, ∀ k ∉ supp (γ, x) ∪ w.dom, ∃ y, k ∈ supp (𝔸 := N) y ∧ w ∈ P.sat ((γ, y), x) :=
+  Proofs.packet_bound c γ x
+
+/-- With at most one missing name per admitted argument, no alternative
+packet can extend the input test. Other derivations may still hide the witness. -/
+theorem inputCover_of_one {Z : sig.Ty} {q : Packet N Γ A Z} (c : q.Covers P)
+    (n : ∀ γ x, ((hidden P).sat (γ, x)).Nonempty → missing γ x ≤ 1) : InputCover P :=
+  Proofs.inputCover_of_one c n
 
 /-- A failure of the unrestricted rule must have a single-entry, single-exit
 instance failing both tests at the same environment and argument. The minimal
