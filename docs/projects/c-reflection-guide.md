@@ -4,6 +4,9 @@ Use [object layout](object-layout.md) for sizes, alignments and storage trees.
 Reflection adds typed indices for source declarations. Start with the smallest
 provider that answers your question. Imports below are relative to `Silmaril.`.
 
+For typed projections, reconstruction and logical alternatives, see
+[Reading and rebuilding reflected values](value-family-guide.md).
+
 ## Choose a provider
 
 | Declaration | Import |

@@ -5,6 +5,9 @@
 Silmaril publishes them with his permission. The [notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 records the original pin `80df7eaef18731316a51ccf036a32b6eb662b033` and third-party credits.
 
+The [next release](krishnaswami-bridge.md) adds structured signatures, thread safety transport
+and a CAS counter with an owned cell. The message API below remains available.
+
 A parent reads a shared data cell **before joining the child that wrote it**.
 Neel’s proof shows that the program cannot fault and that **any exit returns 37**.
 The [earlier CAS release](krishnaswami-cas-use.md) supplied the message

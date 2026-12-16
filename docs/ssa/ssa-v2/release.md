@@ -14,6 +14,9 @@ The 44-note revisions have separate comparisons of
 [atomic allocation and pool exits at 1e57f9a6](comparisons/protocols-1e57f9a6.md)
 and [the CAS lock and plain counter at 23870e57](comparisons/cas-use-23870e57.md).
 Their primitive concurrent record rules leave the base claims below unchanged.
+For the 45-note revision see [message passing and run validity at
+a2ebf544](comparisons/refinement-a2ebf544.md). The new G and H labels
+there are local to the concurrent proposals.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 

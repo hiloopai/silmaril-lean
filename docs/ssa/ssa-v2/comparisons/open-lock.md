@@ -1,0 +1,106 @@
+# G4 · When an open pool can refuse a lock acquisition
+
+**Neel Krishnaswami**, *ssa-v2*, revision `a2ebf544f396e3308a97fe978015623e04822480`,
+`notes/concurrent/refinement.md` §§4.1, 4.3, 4.9 and 4.11,
+`lean/SSA/SC/Std/UnitPred.lean` (N1). Krishnaswami designed the tests and the
+[pool and region semantics][notice]. The proofs here are independent additions
+to the public library. Both tests separate the programs at the **same
+initial environment endpoint**.
+
+| Source claim | Result in [`SSA.Refinement.OpenLock.Standard`][standard] |
+|---|---|
+| G4, acquire ℓ then m versus m then ℓ, both exiting with unit | `two_locks` separates the denotations of `forward` and `backward` when ℓ ≠ m. `two_orders` proves four-clause equivalence and refutes **both** five-clause directions at the same local part. |
+| G4, acquire and release ℓ then exit versus exit | `resource_sat` witnesses the original N1 precondition. `n1_test` proves possible deadlock on the left and an end with the same part and no possible deadlock on the right. `n1_orders` shows the loss of the four-clause inequality. |
+| §4.3, consequence for N1’s choice of waiting or returning | `n1_choice_stuck` takes a standard flip step. `n1_choice_orders` instantiates [`Std.n1_le`][n1] and refutes the waiting choice’s refinement of return with the fifth clause. |
+
+## Which endpoint?
+
+[`StuckAt`][defs] abbreviates [`Observations.At` with `dead`][obs]. Some finite
+run of `Pool.sys` must reach the specified environment state with a nonempty
+pool, no thread at bottom, no pool step and no enabled environment move.
+A return that empties the pool cannot witness this observation.
+
+* **Two locks.** Each participant has half of each lock, both with invariant
+  `emp`. The environment holds m. At `false` it offers one unmarked
+  acquisition of ℓ, going to `true`, where it offers nothing. If the thread
+  takes ℓ first it waits for m and the table refuses the offer. If it waits
+  for m first, the offer is enabled and every run ending at `false` has
+  stayed at the start. The latter program **can** be stuck at `true`.
+  Exchanging the keys supplies a second environment for the other direction.
+* **One lock.** The original [`Std.n1L`, `Std.n1R` and `Std.n1Pre`][n1defs]
+  use a lock and a heap location. The local resource includes the observation
+  at level one and an unheld half whose invariant protects the cell at that
+  location. The N1 declarations specify the local part. We construct the
+  stationary partner of §4.3 with the held half using `Pool.Env.still`. The table
+  stores a protected part only while a lock is free. The wait therefore
+  needs no hypothesis that this heap invariant contains `emp`.
+
+## Reuse and scope
+
+In the [generic API][generic], `pair_test` and `single_test` accept arbitrary
+continuations and work for every machine on these pools. Both use a precise
+invariant. Only the two-lock test needs `emp` to satisfy it. `fits` checks the
+product over all slots, table agreement and validity. `rival_start` and
+`holder_start` check the named starts when the known names include the thread
+id, lock keys and support of the formula. `contender_named` checks the
+permutation and name conditions on the offer, including its lock key.
+
+The counterexamples to `Observations.Order` use an empty stop post, no run
+token and a larger set of known names as allowed by `Order.extra`. The positive
+four-clause results use `Pool.LeSRev` and its safety conditions. No assumption
+about eventual scheduling or release is made. These are open-pool observations
+in the standard SC model. They do not assert a closed-program deadlock,
+total-mode admissibility of the environments, or a typing derivation for
+returning while holding both locks.
+
+## Reproduce
+
+Save the following as `Client.lean` and run from the repository root.
+
+```sh
+mod=Silmaril.SSA.Refinement.OpenLock.Standard.Thms
+lake --wfail build +$mod
+lake env lean -DwarningAsError=true Client.lean
+lake env leanchecker --fresh $mod
+make check CHECK_TARGETS="+$mod"
+```
+
+```lean
+import Silmaril.SSA.Refinement.OpenLock.Standard.Thms
+
+open SSA SSA.Nom SSA.Pool SSA.Std
+open SSA.Refinement.OpenLock SSA.Refinement.OpenLock.Standard
+open scoped ProdAlg
+
+example :
+    let γ := locks (0 : ℕ) 1
+    let E := rival (Heap ℕ) PUnit 0 1 (emptyInv ℕ)
+    let σ := startCfg (Heap ℕ) {0, 1} {1} (emptyInv ℕ) 2
+    StuckAt (modelD16 ℕ).Mt (thrD16 ℕ).sem E {0, 1, 2} (σ (forward.den γ)) ⟨false⟩ ⟨false⟩ ∧
+    ¬ StuckAt (modelD16 ℕ).Mt (thrD16 ℕ).sem E {0, 1, 2} (σ (backward.den γ)) ⟨false⟩ ⟨false⟩ := by
+  have h := two_locks (t := 2) (D := {0, 1, 2}) (show (0 : ℕ) ≠ 1 by decide)
+  exact ⟨h.1, h.2.1⟩
+
+example (γ : Inputs ℕ) :
+    let E := holder (Heap ℕ) PUnit γ.2 (invariant γ)
+    let σ := startCfg (Heap ℕ) {γ.2} {γ.2} (invariant γ) 2
+    let D := insert 2 (supp γ ∪ supp (resource γ).1)
+    resource γ ∈ n1Pre.sat γ ∧
+    StuckAt (modelD16 ℕ).Mt (thrD16 ℕ).sem E D (σ (n1L.den γ)) .unit .unit ∧
+    ¬ StuckAt (modelD16 ℕ).Mt (thrD16 ℕ).sem E D (σ (n1R.den γ)) .unit .unit := by
+  intro E σ D
+  have h := n1_test (t := 2) (D := D) γ
+  exact ⟨resource_sat γ, h.1, h.2.2⟩
+
+#print axioms two_orders
+#print axioms n1_orders
+#print axioms n1_choice_orders
+```
+
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[standard]: ../../../../Silmaril/SSA/Refinement/OpenLock/Standard/Thms.lean
+[defs]: ../../../../Silmaril/SSA/Refinement/OpenLock/Defs.lean
+[generic]: ../../../../Silmaril/SSA/Refinement/OpenLock/Thms.lean
+[obs]: ../../../../Silmaril/SSA/Refinement/Observations/Defs.lean
+[n1defs]: ../../../../Silmaril/SSA/Krishnaswami9BA/Std/UnitPred/Defs.lean
+[n1]: ../../../../Silmaril/SSA/Krishnaswami9BA/Std/UnitPred/Thms.lean
