@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.Refinement.Reorder.Past
 /-!
 # Moving the parent’s total local prefix before a fork
 
-**Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §§4.6, 4.12 (O3),
+**Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §§4.3, 4.12 (O3),
 `865fa836e3bbe72b85a7368a80407a1c2f2f4c3c`. See `NOTICES/KrishnaswamiSSA`.
 These theorems include joint deadlock on the fault-only domain.
 -/

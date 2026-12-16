@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLocalFirst.Thms
 
 /-! # Running a local prefix first, with joint deadlock
 
-Neel Krishnaswami, *ssa-v2*, `notes/concurrent/refinement.md` §§4.6, 4.12 (O1–O3),
+Neel Krishnaswami, *ssa-v2*, `notes/concurrent/refinement.md` §§4.3, 4.12 (O1–O3),
 `865fa836e3bbe72b85a7368a80407a1c2f2f4c3c`. See `NOTICES/KrishnaswamiSSA`.
 This extension of `Pool.RunsFirst` uses the released pool transitions. -/
 
