@@ -90,6 +90,10 @@ law constructor. This cut changes neither. It does not establish RA
 `out⁺`, stage 2 validity, unrestricted uniformity, an unconditional
 deterministic-choice rule or new read-only invariance.
 
+For erasure when no execution machine is given, see the
+[interpretation-based bridge](krishnaswami-interp-erasure.md). It also
+applies to the atomic CAS program.
+
 ## Source correspondence and verification
 
 The [path and hash table](delta-pool-laws-r.tsv) covers three commits
