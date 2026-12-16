@@ -61,4 +61,10 @@ def View.stringEnd (v : View) : Nat → Nat → Option Nat
   | 0, _ => none
   | n + 1, pos => if v.byte pos = 0 then some (pos + 1) else v.stringEnd n (pos + 1)
 
+/-- Compare a bounded segment of a supplied logical section. Several
+independently checked segments can establish whole-section agreement. -/
+def View.check (v : View) (data : ByteArray) (pos n : Nat) : Bool :=
+  pos + n ≤ v.size && pos + n ≤ data.size &&
+    (List.range n).all (fun k => data.data[pos + k]? == some (v.byte (pos + k)))
+
 end Silmaril.Dwarf.Info.Packed

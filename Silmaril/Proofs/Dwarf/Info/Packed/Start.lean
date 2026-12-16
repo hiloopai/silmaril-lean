@@ -37,4 +37,28 @@ theorem start_ok {p : Profile} {info abbr : View} {obj : Nat} {sp : Space} {m : 
     simp [Machine.session, Except.map]
   · cases ok; rfl
 
+variable {v : View} {data : ByteArray} {i n k : Nat}
+
+theorem check_join (a : v.check data i n) (b : v.check data (i + n) k) : v.check data i (n + k) := by
+  simp only [View.check, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
+    beq_iff_eq] at a b ⊢
+  refine ⟨⟨by omega, by omega⟩, fun j lt => ?_⟩
+  by_cases small : j < n
+  · exact a.2 j small
+  · have eq := b.2 (j - n) (by omega)
+    rwa [show i + n + (j - n) = i + j by omega] at eq
+
+theorem checked_image (size : data.size = v.size) (ok : v.check data 0 v.size) : v.Agrees data := by
+  simp only [View.check, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
+    beq_iff_eq, Nat.zero_add] at ok
+  exact ⟨size, ok.2⟩
+
+theorem start_on {p : Profile} {info abbr : View} {obj : Nat} {sp : Space} {m : Machine}
+    {sec : Sections} {a b : ByteArray} (ha : sec .abbrev = some a) (hb : sec sp.sectionId = some b)
+    (aa : abbr.Agrees a) (bb : info.Agrees b) (ok : start p info abbr obj sp = .ok m) :
+    Framing.start p .little sec obj sp = .ok m.session := by
+  have ne : sp.sectionId ≠ .abbrev := by cases sp <;> decide
+  simpa only [Framing.start, sections, beq_iff_eq, ne, ↓reduceIte, ha, hb,
+    (agrees_iff ..).mp aa, (agrees_iff ..).mp bb] using start_ok ok
+
 end Silmaril.Proofs.Dwarf.Info.Packed

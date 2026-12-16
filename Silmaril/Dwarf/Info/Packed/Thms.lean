@@ -92,4 +92,20 @@ theorem jump {a : Framing.Active} {pos code n : Nat}
     Framing.Reached m.session ⟨pos + count * (1 + n), some a⟩ :=
   Proofs.Dwarf.Info.Packed.jump ready ok codes lt lim
 
+theorem check_join {v : View} {data : ByteArray} {i n k : Nat}
+    (a : v.check data i n) (b : v.check data (i + n) k) : v.check data i (n + k) :=
+  Proofs.Dwarf.Info.Packed.check_join a b
+
+theorem checked_image {v : View} {data : ByteArray} (size : data.size = v.size)
+    (ok : v.check data 0 v.size) : v.Agrees data :=
+  Proofs.Dwarf.Info.Packed.checked_image size ok
+
+/-- Bind a certificate to independently supplied original sections.
+Unrelated sections need neither be copied nor compared. -/
+theorem start_on {p : Profile} {info abbr : View} {obj : Nat} {sp : Space}
+    {sec : Sections} {a b : ByteArray} (ha : sec .abbrev = some a) (hb : sec sp.sectionId = some b)
+    (aa : abbr.Agrees a) (bb : info.Agrees b) (ok : start p info abbr obj sp = .ok m) :
+    Framing.start p .little sec obj sp = .ok m.session :=
+  Proofs.Dwarf.Info.Packed.start_on ha hb aa bb ok
+
 end Silmaril.Dwarf.Info.Packed
