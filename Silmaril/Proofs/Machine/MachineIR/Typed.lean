@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.MachineIR.Typed.Defs
+public import Silmaril.Machine.MachineIR.Typed.Packets
 public import Silmaril.Machine.MachineIR.Profiles.Validate
 public import Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms
 public import Silmaril.SSA.MLIR.SQLite.Thms
@@ -16,6 +16,19 @@ open Silmaril.SSA.SQLite.CallsABI
 open Silmaril.X86 (Word Reg)
 
 open Silmaril.SSA.SimpleProfiles.Nominal (Origin nChar endpoint sizeOut mutex cell_member first_identity)
+
+theorem packet_spec {u : Snapshot} {f d s r spec}
+    (ok : u.matches f d s) (arg : (r, spec) ∈ f.bindings) :
+    ∃ p : Nominal.DataPtr Nat spec.tag, u.packets r = some p.voidPtr ∧
+      p.bits = s.cpu.core.read r ∧ p.valid d u.ctx spec := by
+  have h := List.all_eq_true.mp ok.2 _ arg
+  cases seen : u.packets r with
+  | none => simp [seen] at h
+  | some q =>
+    simp only [seen, Option.any_some, Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp h.2
+    have same := (Nominal.reconstruct_spec d u.ctx spec q a).mp ha
+    exact ⟨a.val, congrArg some same.symm, (congrArg Nominal.DataPtr.bits same).trans h.1, a.property⟩
 
 theorem bound_spec {s o r tag allow x} (ok : bound s o r tag allow = true)
     (seen : o.os.origin tag (s.cpu.core.read r) = some x) :

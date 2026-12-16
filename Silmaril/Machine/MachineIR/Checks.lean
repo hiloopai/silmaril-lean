@@ -4,7 +4,7 @@ import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
 import Silmaril.Machine.MachineIR.Dispatch.Thms
 import Silmaril.Machine.MachineIR.Typed.Thms
-meta import Silmaril.Machine.MachineIR.Typed.Defs
+meta import Silmaril.Machine.MachineIR.Typed.Packets
 meta import Silmaril.Machine.MachineIR.Dispatch.Defs
 meta import Silmaril.Machine.MachineIR.Profiles.Validate
 meta import Silmaril.Machine.MachineIR.External.Defs
@@ -191,7 +191,7 @@ private def views (tags : List String) (size : Nat) : Objects :=
   let block : Block := ⟨0x4000, size⟩
   { emptyObjects with
     os := ⟨fun id => if id = 3 then some block else none,
-      fun tag _ => if tag ∈ tags then some ⟨tag, 0, ⟨3, 0⟩, block⟩ else none⟩
+      fun tag _ => if tag ∈ tags then some ⟨tag, 0, ⟨3, 0⟩, block, size⟩ else none⟩
     origin := fun r => if r = .rdi then some (3, 0) else none
     read := fun _ _ => true
     write := fun _ _ => true }
@@ -215,7 +215,7 @@ private def fileObjects (outId off : Nat) : Objects :=
   let offset := if outId = 3 then off else 0
   { o with
     os := ⟨fun id => if id = outId then some block else o.os.live id,
-      fun tag p => if tag = "sqlite_int64" then some ⟨tag, 0, ⟨outId, offset⟩, block⟩
+      fun tag p => if tag = "sqlite_int64" then some ⟨tag, 0, ⟨outId, offset⟩, block, 8⟩
                    else o.os.origin tag p⟩
     origin := fun r => if r = .rsi then some (outId, offset) else o.origin r
     asJournal := fun loc => loc.allocation == 3 && loc.offset == 0 }
@@ -231,6 +231,40 @@ private def fileObjects (outId off : Nat) : Objects :=
   let o := fileObjects 3 24
   let os := { o.os with origin := fun tag p => if tag = "sqlite3_file" then none else o.os.origin tag p }
   !admitted .size (journal 0x4018) { o with os }
+
+-- Synthetic void packets backed by the same allocations and field grants.
+private def snapshot (f : Leaf) (s : State) (o : Objects) : Snapshot where
+  ctx.live space id := if space = 0 then o.os.live id else none
+  ctx.objectAt space x tag ext :=
+    (o.os.live x.allocation).any fun block =>
+      (o.os.origin tag (x.pointer block tag).bits).any fun a =>
+        a.space == space && a.tag == tag && decide (ext.size ≤ a.capacity) &&
+          a.loc.allocation == x.allocation && a.loc.offset == x.offset
+  ctx.readable _ := o.read
+  ctx.writable _ := o.write
+  asJournal := o.asJournal
+  packets r := do
+    let (_, spec) ← f.bindings.find? (fun a => a.1 == r)
+    let origin := (o.origin r).map (fun (id, off) => Silmaril.SSA.SQLite.CallsABI.Nominal.Location.mk id off)
+    return ⟨s.cpu.core.read r, origin, spec⟩
+
+private def erased (f : Leaf) (s : State) (u : Snapshot) (i1 := true) : Bool :=
+  (fromVoid? f ⟨f.required, f.layouts, i1⟩ s u).isSome
+
+private def stringArg := snapshot .length (fixture 0x4000) str
+#guard erased .length (fixture 0) (snapshot .length (fixture 0) emptyObjects)
+#guard erased .length (fixture 0x4000) stringArg
+#guard !erased .length (fixture 0x4000) stringArg false
+#guard !erased .length (fixture 0) stringArg
+#guard !erased .length (fixture 0x4000) { stringArg with packets := fun _ => none }
+#guard !erased .length (fixture 0x4000) { stringArg with
+  packets := fun r => (stringArg.packets r).map fun p => { p with metadata.tag := "void" } }
+#guard erased .enter lockEntry (snapshot .enter lockEntry (views ["sqlite3_mutex", "pthread_mutex_t"] 40))
+#guard !erased .enter lockEntry (snapshot .enter lockEntry (views ["sqlite3_mutex"] 40))
+private def fileArgs := snapshot .size (journal 0x4018) (fileObjects 3 24)
+#guard erased .size (journal 0x4018) fileArgs
+#guard !erased .size (journal 0x4018) { fileArgs with asJournal := fun _ => false }
+#guard !erased .size (journal 0x4018) { fileArgs with ctx.writable := fun _ _ _ => false }
 end
 
 open Silmaril.SSA.SQLite.CallsABI (Admits pthreadMutexLock)

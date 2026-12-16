@@ -69,7 +69,7 @@ def bound (s : State) (o : Objects) (r : Reg) (tag : String) (allow : Origin →
 at the same offset. Permission for the dynamic cast is a separate check. -/
 def header (o : Objects) (p : Word) (x : Origin) : Bool :=
   (o.os.origin file.name p).any fun f =>
-    f.tag == file.name && f.space == 0 && f.block == x.block &&
+    f.tag == file.name && f.space == 0 && decide (file.extent.size ≤ f.capacity) && f.block == x.block &&
       f.loc.allocation == x.loc.allocation && f.loc.offset == x.loc.offset
 
 /-- Aliases in one live allocation are allowed. Distinct allocations

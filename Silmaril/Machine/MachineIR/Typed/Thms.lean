@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.MachineIR.Typed.Defs
+public import Silmaril.Machine.MachineIR.Typed.Packets
 public import Silmaril.Machine.MachineIR.Profiles.Validate
 public import Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms
 public import Silmaril.SSA.MLIR.SQLite.Thms
@@ -43,6 +43,19 @@ theorem call_iff {b : Nominal.Body} (site : Nominal.Site b)
       Nominal.eraseRet site.decl.sig.result res = Profiles.readReply after.2 site.decl.sig.erase.result ∧
       External.Lift resolve (hidden before.2) handle before.1 before.2 after.2 sym who ev after.1 :=
   Profiles.site_iff site.erase _ _ resolve hidden handle before after sym who ev
+
+/-- Every argument packet is checked in SysV order against the original signature. -/
+theorem bindings_abi (f : Leaf) :
+    f.bindings.map Prod.fst = X86.sysv64.intArgRegs.take f.required.self.sig.params.length ∧
+    f.bindings.map (fun a => Nominal.Ty.ptr a.2.tag) = f.required.self.sig.params := by
+  cases f <;> exact ⟨rfl, rfl⟩
+
+/-- A successful packet check preserves provenance and metadata as well as bits. -/
+theorem packet_spec {u : Snapshot} {f d s r spec}
+    (ok : u.matches f d s) (arg : (r, spec) ∈ f.bindings) :
+    ∃ p : Nominal.DataPtr Nat spec.tag, u.packets r = some p.voidPtr ∧
+      p.bits = s.cpu.core.read r ∧ p.valid d u.ctx spec :=
+  Proofs.Machine.MachineIR.Typed.packet_spec ok arg
 
 /-- Bind a shared origin to the supplied register identity, space, offset and access checks. -/
 theorem bound_spec {s o r tag allow x} (ok : bound s o r tag allow = true)
