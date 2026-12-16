@@ -81,6 +81,11 @@ and formula interpretation.
   whole-pool hypothesis. Both comparisons still need domain membership
   and compatible tokens.
 
+For [P7 and P9(a)](typed-endpoints.md), defined actions having outcomes
+ensures that typed equality and agreement along frames preserve every
+stuck observer endpoint. With equivalence, applying P3 in reverse first
+lets the original pool supply the fault-freedom hypothesis.
+
 The [rigidity results][rigid] use `Separates`, which holds for the dead
 test and the table-sensitive family. `On.below_bot` proves autonomous
 divergence is possible from **every** reachable state. `On.bot_rigid`
