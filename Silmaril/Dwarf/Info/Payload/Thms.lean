@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Info.Payload.Fields
 import Silmaril.Proofs.Dwarf.Info.Payload.Entries
 import Silmaril.Proofs.Dwarf.Info.Payload.Units
+import Silmaril.Proofs.Dwarf.Info.Payload.Header
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
 import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
 import Silmaril.Proofs.Dwarf.Info.Payload.Unique
@@ -100,5 +101,33 @@ theorem table_progress {xs : List Abbreviation} (a : TableBytes c xs rest) :
 theorem codes_distinct {p : Profile} {ver : Version} {xs : List Abbreviation}
     (ok : Read.abbreviations p ver c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
   Proofs.Dwarf.Info.Payload.codes_distinct ok
+
+/-- The opaque-name reader has exactly the same byte and code-uniqueness
+obligations as the strict reader. -/
+theorem table_with {vendor : Bool} {p : Profile} {ver : Version} {xs : List Abbreviation}
+    (ok : Read.abbreviationsWith vendor p ver c = .ok (xs, rest)) :
+    TableBytes c xs rest ∧ (xs.map Abbreviation.code).Nodup :=
+  ⟨Proofs.Dwarf.Info.Payload.table_with ok, Proofs.Dwarf.Info.Payload.codes_with ok⟩
+
+theorem decode_origins {p : Profile} {sections : Sections} {obj : Nat} {s : Space}
+    {us : List DebugUnit} (ok : decode p e sections obj s = .ok us) :
+    ∃ data, sections s.sectionId = some data ∧
+      ∀ u ∈ us, UnitTableBytes sections e data u ∧ HeaderOrigin e data u :=
+  Proofs.Dwarf.Info.Payload.decode_origins ok
+
+/-- Reread one entry from its independent payload witness with any parent.
+Changing the supplied parent has no effect on byte consumption. -/
+theorem event_read {table : List Abbreviation} {parent : Option Nat} {ev : Event}
+    (nd : (table.map Abbreviation.code).Nodup) (bytes : EventBytes e h table c ev rest) :
+    Read.event e h table parent c = .ok (ev.withParent parent, rest) :=
+  Proofs.Dwarf.Info.Payload.event_read nd bytes
+
+theorem event_source {table : List Abbreviation} {ev : Event} (b : EventBytes e h table c ev rest) :
+    rest.data = c.data ∧ rest.limit = c.limit :=
+  Proofs.Dwarf.Info.Payload.event_source b
+
+theorem header_id {fmt : Wire.Format} {id : UnitId}
+    (ok : Read.header e fmt id c = .ok (h, rest)) : h.id = id :=
+  (Proofs.Dwarf.Info.Payload.header_cursor ok).2.2.2
 
 end Silmaril.Dwarf.Info.Payload

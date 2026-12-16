@@ -119,6 +119,12 @@ inductive Event where
   | close (pos stop : Nat)
   deriving DecidableEq, Repr
 
+/-- The parent is supplied by the tree walker and occupies no wire bytes. -/
+def Event.withParent (ev : Event) (parent : Option Nat) : Event :=
+  match ev with
+  | .entry d => .entry { d with parent }
+  | .close i j => .close i j
+
 def Event.die? : Event → Option Die
   | .entry d => some d
   | .close .. => none

@@ -34,7 +34,8 @@ proof also transports typing premises inside equation laws.
 This settles the action-grade case of X1. For a different signature
 see [erased transport][erased]. General transport of annotated terms,
 changes to specifications and nonidentity grade maps are outside
-this theorem.
+this theorem. [Annotated logic transport](../annotated-transport.md)
+handles changes to contracts, grade carriers and region axioms.
 
 ## Why permission to weaken matters
 
