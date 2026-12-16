@@ -190,8 +190,13 @@ following guarantees.
 | `partial_frame`, `total_frame` | Frame a fair judgment given finite supports of the postcondition and added frame at each environment. Regrouping owned parts preserves the whole state seen by the scheduler. |
 | `close_wlp`, `close_wp` | Initializing the open CSL weakest assertion suffices for the fair judgment. These results require an inhabited formula type and the support law W1. Total correctness additionally requires `Concurrent.Discharged`. |
 
-The open CSL consequences are one-way. These arrows do not identify
-arbitrary schedulers, memory models or revisions of the SSA calculus.
+The open CSL consequences are one-way. At an immediate exit,
+[`TypedHoare.Open.no_post_independent_must`](../../Silmaril/SSA/TypedHoare/Open/Thms.lean)
+rules out expressing open total validity as open partial validity
+conjoined with a postcondition-independent progress test. Open total
+validity also constrains the obligations recorded at the exit. Our
+`HoareLogic` models concern the scheduled program. These arrows do not
+identify arbitrary schedulers, memory models or revisions of the calculus.
 
 ### Lowering, deadlock and model reduction
 
