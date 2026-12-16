@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Location.Expression.Defs
+public import Silmaril.Dwarf.Wire.Defs
 
 /-!
 # Local locations and independent observations
@@ -51,7 +52,7 @@ structure Part where
   deriving Repr, DecidableEq
 
 def littleValue (bytes : List UInt8) : Nat :=
-  bytes.foldr (fun b acc => b.toNat + 256 * acc) 0
+  Wire.decode .little bytes
 
 /-- A profile limit on object sizes, independent of the address width. -/
 def maxBits : Nat := 4096
