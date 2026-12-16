@@ -133,7 +133,7 @@ and precision of newly created locks. Include all four in a release.
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
 [further changes through 6f25f34](delta-later.tsv).
-[Decision 41](corrections.md#preconditions-and-typing) changes the
-scope of four side conditions. The source
+[Decisions 41–42](corrections.md#preconditions-and-typing) change the
+scope of four side conditions and the treatment of unreachable exits. The source
 indices and line numbers stay tied to the reference revision. New
 Silmaril results and changes in hypotheses need their own evidence.

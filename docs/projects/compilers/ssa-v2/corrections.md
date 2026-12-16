@@ -24,7 +24,7 @@ and the [declaration index](declarations.tsv) to find the source modules.
 | Same, 11–12 | Replacement uses nonblocking. Dead-store elimination requires the premise for arbitrary cell contents under the fixed frame. |
 | `lab-assertions-par.md` §§6–11 | Single-frame agreement can fail beside other threads. A scheduler making only choices can diverge. A release/acquire read can change a view or have multiple replies. See [parallel and RA](assertions.md#parallel). |
 | `lab-assertions-fork.md` §9 and `concurrent/equations.md` §§4.12–4.14 | Preserve the old semantics for its failed laws. Recheck the laws with run tokens, fresh ids, explicit release, totality where required and the revised effect predicates. See [thread laws](concurrent.md#thread-laws). |
-| `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | Use the actual hypotheses and conclusions. The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. Infinite comparisons and a full model satisfying the thread laws and effect requirements need additional work. |
+| `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. For the new unbounded proof and a refutation of the original law package, see [pools](concurrent.md#pools) and [thread laws](concurrent.md#thread-laws). |
 
 ## After the pin
 
@@ -130,6 +130,12 @@ redesign would retain choice and fresh names, keep allocation and
 free as real code, and avoid surrendering resources. The source
 has yet to implement that design.
 
+The [Silmaril adaptations to the pin](../../ssa-krishnaswami-extensions.md)
+use the original release and subtyping rules. They include the (P9b)
+converse, the eight subsequent (L2) proofs and uniformity for typed
+thread equality. In this interpretation the generic detach–release law
+and the general uniformity theorem require an extra precision premise.
+
 ## Beyond dc29232
 
 The [second path list](delta-later.tsv) compares `dc29232` to
@@ -144,7 +150,7 @@ no deletions. These later changes are independent of the reference inventory.
 | --- | --- | --- |
 | (P9), (T4) | `lean/SSA/Thread/PoolUnbridgeNode.lean`, `Conc/EqPoolNoEff.lean`, `Std/EqPoolNoEff.lean`. `SSA.Pool.EquivS.not_cut`, `SSA.Std.not_keepsEffAt_poolEq`, `SSA.Std.not_keepsEff_poolEq`. | **Negative** Extending the converse to arbitrary thread nodes fails. Newlock followed by destroy separates read-only and determinism, and acquire followed by release separates nonblocking. An argument requiring the general `KeepsEff` premise for standard pool equality cannot be completed in this model. Compare the typed-thread interpretation separately. |
 | (F4), (F6), (F10) | `lean/SSA/Conc/EffAlg.lean`, `Std/Eff.lean`. Thread generator congruences, `le_env`, `wk_bound`. | Decisions 37–38 become interface laws. Recheck the standard instance and the assumptions of all the affected syntactic results. |
-| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. This leaves infinite observations and the full (P7) question open. |
+| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. (P7) starts from the stronger typed thread equality. |
 | (L2) fork–join | `notes/concurrent/equations.md` §4.12 and `proofs-laws.md`. | The body must not stop its own thread. Children it forks must not return. Check the region interpretation and the scope of the proposed general tree law separately. |
 | (S12), decisions 39–40 | `notes/lab-assertions-fork.md` §9. | The later design drops `new` with inhale, distinguishes real, ghost and specification code, and proposes distinct computational and ghost variables. Both may occur in assertions. Only computational variables may occur in computations. Erasure remains a design and proof obligation. |
 
@@ -156,4 +162,36 @@ imports `SSA.Thread.PoolUnif`. For infinite pool observations,
 the note singles out the direction from the original loop to the
 loop on the mapped states when the map can drop a name. A restarted
 environment may lack that name. Keep this problem separate from
-both the finite theorem and the unrestricted comparison for (P7).
+both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-pool-bisim.md).
+
+## Preconditions and typing
+
+The [third path list](delta-typing.tsv) starts at `6f25f34`.
+Two decisions affect (S7).
+
+- **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
+  In `notes/concurrent/{syntax,equations,theorems}.md` and
+  `notes/lab-assertions-fork.md` the side conditions of exhale,
+  observe, fork and newlock apply at environments where some state
+  satisfies the precondition. For example, exhale requires
+  determinacy there. Fork and newlock require precision there.
+  The old typing counterexamples rely on global side conditions.
+  Recheck substitution, rewriting under the precondition, reverse
+  product η and both directions of sum η on the new rules.
+- **Decision 42** at `5728aa744fb48b4b2819c589ea9debe88ba550fe`.
+  In `notes/concurrent/{syntax,theorems,lean}.md` and
+  `notes/lab-assertions-fork.md` the effect algebra drops (F9)
+  and restores unguarded (F5). A label with an impossible
+  precondition is still above every label of the same shape.
+  `SubD.bot` is a subtyping rule in its own right. Recheck
+  arrow η without universal effect comparison at bottom.
+
+Both commits change notes only. At `5728aa7` the implementation
+still has the global side conditions and the `CEffAlg.le_bot`
+and guarded `pred_le` fields in `lean/SSA/Conc/EffAlg.lean`.
+The intervening `3d176ca5da6ef2c9d3d84ef896eb4e45d505911c`
+adds `lean/SSA/Thread/PoolSloppy.lean`, **outside** the root
+at this revision. `SSA.Sys.mark_inf_cases` and
+`SSA.Pool.GInv.move` concern infinite marked runs and an
+invariant for exchanges. This is Krishnaswami’s separate approach
+to (P7) for the revised calculus.
