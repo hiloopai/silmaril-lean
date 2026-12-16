@@ -6,6 +6,7 @@ import Silmaril.Proofs.Dwarf.Info.Payload.Entries
 import Silmaril.Proofs.Dwarf.Info.Payload.Units
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
 import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
+import Silmaril.Proofs.Dwarf.Info.Payload.Unique
 
 /-! # Exact form payload and consumption contracts -/
 
@@ -85,5 +86,15 @@ theorem decode_tables {p : Profile} {sections : Sections} {obj : Nat} {s : Space
     {us : List DebugUnit} (ok : decode p e sections obj s = .ok us) :
     ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitTableBytes sections e data u :=
   Proofs.Dwarf.Info.Payload.decode_tables ok
+
+/-- Independent of profile and version, the bytes determine both the
+declarations and the cursor immediately after the table terminator. -/
+theorem table_unique {other : Cursor} {xs ys : List Abbreviation}
+    (a : TableBytes c xs rest) (b : TableBytes c ys other) : xs = ys ∧ rest = other :=
+  Proofs.Dwarf.Info.Payload.table_unique a b
+
+theorem table_progress {xs : List Abbreviation} (a : TableBytes c xs rest) :
+    rest.data = c.data ∧ rest.limit = c.limit ∧ c.pos < rest.pos :=
+  Proofs.Dwarf.Info.Payload.table_progress a
 
 end Silmaril.Dwarf.Info.Payload
