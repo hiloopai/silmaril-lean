@@ -246,6 +246,25 @@ with sqlite3.connect(db) as c:
   await settle(desktop, "docs");
   assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/logic/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32");
   assert.equal(await desktop.locator("#doc-content #word-carriers-listlists32-and-zero-terminated-lists32").count(), 1);
+  // The Projects menu leaves docs/projects/ for the SSA index and its release guides.
+  await open(desktop, "docs/projects/README.md", "docs");
+  await desktop.locator("#doc-content").getByRole("link", { name: "Static single assignment", exact: true }).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/README.md");
+  // A reader can switch allocation rules without losing the earlier CAS judgement.
+  for (const [guide, section] of [
+    ["krishnaswami-protocols", "atomic-allocation-and-proof-reuse"],
+    ["krishnaswami-cas", "compare-and-swap"],
+  ]) {
+    const target = `#/docs/ssa/ssa-v2/${guide}.md#${section}`;
+    await desktop.locator(`#doc-content a[href='${target}']`).click();
+    await settle(desktop, "docs");
+    assert.equal(await desktop.evaluate(() => location.hash), target);
+    assert.equal(await desktop.locator(`#doc-content #${section}`).count(), 1);
+    await desktop.goBack();
+    await settle(desktop, "docs");
+    assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/README.md");
+  }
   // Follow a previously shared section link to the canonical SSA guide.
   await open(desktop, "docs/projects/compilers/ssa.md#the-calculi-and-translations", "docs");
   await desktop.locator("#doc-content").getByRole("link", { name: "The calculi and translations", exact: true }).click();
