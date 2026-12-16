@@ -37,6 +37,10 @@ there because the bundle has no presence bits. No addr2line behavior changes.
 
 ## Whole-section traversal
 
+For very large units or opaque vendor attribute names, use the
+[restartable framing reader](framing.md). It can certify a single record
+start from a checked prefix without collecting a DIE tree.
+
 Import [Traversal.Defs](../../../Silmaril/Dwarf/Info/Traversal/Defs.lean)
 for executable code and [Traversal.Thms](../../../Silmaril/Dwarf/Info/Traversal/Thms.lean)
 for proofs. Use the same sections, object ID, byte order and profile as
@@ -273,7 +277,7 @@ The comparison requires a GNU readelf that prints form names under
 `--wide` and at least one compiler that emits implicit constants.
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
+lake build --wfail +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/InfoAxioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Traversal.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Payload.Tests
