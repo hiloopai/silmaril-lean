@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RecordDerivations.Defs
+public import Silmaril.SSA.RecordDerivations.Hide.Thms
 import Silmaril.Proofs.SSA.RecordDerivations.Binary
 
 /-! # Deriving record meet directly in Neel Krishnaswami's refined SSA -/
