@@ -44,7 +44,10 @@ expected return address makes the comparison fail without changing the program.
 * `validate_iff` characterizes agreement with the independent snapshot.
   `validateAt_iff` adds a unique covering row and matching machine width.
   `validateSamples_iff` requires a nonempty list and agreement at every sample.
-  Successful compilation alone establishes no agreement with execution.
+* For a single compiled FDE, `Fde.validateAt_iff` characterizes success by
+  `Fde.CorrectAt` on the original program and the two observations, without
+  mentioning the table. The client proves `body_correct` this way. Successful
+  compilation alone establishes no agreement with execution.
 
 ## Profile and limits
 

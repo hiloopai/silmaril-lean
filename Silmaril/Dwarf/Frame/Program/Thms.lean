@@ -39,4 +39,11 @@ theorem validateSamples_iff (rs : List Row) (xs : List Sample) (eval : Evaluator
       xs ≠ [] ∧ ∀ x ∈ xs, AgreesAt rs x.pc x.machine x.caller eval :=
   Silmaril.Proofs.Dwarf.Frame.samples_ok rs xs eval
 
+/-- Equivalence to a property of the original program and independent observations,
+including both PC bounds, without mentioning the table on the specification side. -/
+theorem Fde.validateAt_iff (f : Fde) (rs : List Row) (h : f.compile = .ok rs)
+    (pc : Nat) (m : Machine) (snap : Snapshot) (eval : Evaluator) :
+    validateAt rs pc m snap eval = .ok () ↔ f.CorrectAt pc m snap eval :=
+  Silmaril.Proofs.Dwarf.Frame.correct_at f rs h pc m snap eval
+
 end Silmaril.Dwarf.Frame

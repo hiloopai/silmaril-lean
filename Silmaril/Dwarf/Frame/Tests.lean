@@ -66,6 +66,11 @@ example : Agrees { cfa := .base 7 8, reg := fun _ => .offset (-8) } 16
     (machine 992 0) ⟨1000, 42, []⟩ :=
   (validate_iff _ _ _ _ _).mp rfl
 
+/-- Compilation and a successful comparison witness truth of the original IR. -/
+theorem body_correct : fde.CorrectAt 102 (machine 984 123) caller := by
+  let rs := fde.compile.toOption.get (by rfl)
+  exact (fde.validateAt_iff rs rfl _ _ _ _).mp rfl
+
 def samples : List Sample :=
   [⟨101, machine 992 2000, caller⟩, ⟨102, machine 984 123, caller⟩]
 

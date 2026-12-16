@@ -193,4 +193,12 @@ where
       | .error e => .error (.failed x.pc e)
       | .ok () => go xs
 
+/-- Semantic correctness at a PC, stated without a compiled table. -/
+def Fde.CorrectAt (f : Fde) (pc : Nat) (m : Machine) (snap : Snapshot)
+    (eval : Evaluator := rejectExpressions) : Prop :=
+  f.start ≤ pc ∧ pc < f.stop ∧ f.cie.width = m.width ∧
+    ∃ rules, (f.cie.initialize.bind fun init =>
+      prefixRules f.cie init pc f.start ⟨init, []⟩ f.program) = .ok rules ∧
+      Agrees rules f.cie.returnReg m snap eval
+
 end Silmaril.Dwarf.Frame

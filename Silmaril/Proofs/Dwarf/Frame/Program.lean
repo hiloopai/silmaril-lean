@@ -116,4 +116,31 @@ theorem samples_ok (rs : List Row) (xs : List Sample) (eval : Evaluator) :
       cases validateAt rs x.pc x.machine x.caller eval <;> simp [ih]
   cases xs <;> simp [validateSamples, allOk]
 
+private theorem metadata {cie : Cie} {a b : Nat} {rs : List Row}
+    (h : Partitions cie a b rs) {r : Row} (hm : r ∈ rs) :
+    r.width = cie.width ∧ r.returnReg = cie.returnReg := by
+  induction h with
+  | nil => simp at hm
+  | cons _ _ _ ih =>
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact ⟨rfl, rfl⟩
+    · exact ih hm
+
+theorem correct_at (f : Fde) (rs : List Row) (h : f.compile = .ok rs)
+    (pc : Nat) (m : Machine) (snap : Snapshot) (eval : Evaluator) :
+    validateAt rs pc m snap eval = .ok () ↔ f.CorrectAt pc m snap eval := by
+  obtain ⟨part, hit⟩ := compile_correct f rs h
+  rw [at_ok, AgreesAt, Fde.CorrectAt]
+  by_cases within : f.start ≤ pc ∧ pc < f.stop
+  · obtain ⟨r, hr, hp⟩ := hit pc within.1 within.2
+    have unique : rs.filter (·.covers pc) = [r] := by
+      unfold lookup at hr
+      split at hr <;> simp_all
+    have hm : r ∈ rs.filter (·.covers pc) := by simp [unique]
+    obtain ⟨w, ret⟩ := metadata part (List.mem_filter.mp hm).1
+    simp [within.1, within.2, unique, hp, w, ret]
+  · rw [outside part (by omega : pc < f.start ∨ f.stop ≤ pc)]
+    simp only [← and_assoc, within, false_and]
+    simp
+
 end Silmaril.Proofs.Dwarf.Frame
