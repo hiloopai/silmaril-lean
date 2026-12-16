@@ -27,6 +27,7 @@ a join. I8 rules out invention of free names.
 Claim | Evidence and qualification
 ---|---
 §§6.4, 7.2, A1–2. Move steps and reconstruct a pool | `persInv_acts` uses fault freedom on the part, W1 and persistent actions. A moved step needs both endpoint parts to fit and its binders to avoid the frame. `localInv_acts` derives the second fit. Determinate exhale and functional observe are local. Inhale can block. `PExits.along`, `AExits.pool`, `PDiv.shows` and its three converses project/reconstruct. [MergeRuns][merge] `poolExits_iff`, `poolDiv_iff`, `poolFault_iff` permit a faulting frame-preserving side beside a persistent peer.
+§7.2(c). Partial correctness of a pair | `par_triple` splits each exit into parts satisfying the two posts and preserves the external frame. Require both triples, persistent invariants and a known set covering both post supports. `par_triple_ghost` adds safety at every reachable pair for admissible ghost actions under W1. Blocking inhale is allowed.
 §7.1, A3. **New** complete sequence tests | [Frames][frames] `runs_branch_iff` preserves the residual and both sets of made names. `exits_branch_iff`, `covers_branch_iff`, `divAt_branch_iff`, `fault_branch_iff` use a finite prefix at exactly the original known set. `infs_branch_iff` uses one branch with infinitely many marked moves. `refAlong_iff_lines`, `agreeAlong_iff_lines` require move labels, including names and marks. Faults are separate from these four comparisons.
 §7.3, A3(a). **Repair** for known names | **New** [`named_line_no_fresh`][named] shows why rigid named lines miss fresh moves. `refNom_iff_orbits`, `agreeNom_iff_orbits` close each edge under permutations fixing the same initial bound D. Adjacent edges must meet at the same actual state. `threadEnv_named` and `par_congr_nom` use equivariance, I8, W1, three persistent invariants, a split and D covering the comparison bound, peer and whole.
 A3(b,c). Sequencing and loops | `AgreeNom.bind` knows both prefixes, both continuations and the initial part. Require continuation agreement at every `AExit`, adding result and part support. `AgreeNom.dagger` requires supported bodies and invariant restoration on every left back edge. Both use equivariance, I8 and W1. The examples below refute unrestricted agreement. See [RA][ra] for one-way refinement.
@@ -68,6 +69,16 @@ Heap | [Std.HeapAlong][heap] proves read, write-same, write-write, write-free, a
 Havoc across an action | **New** [`commute_havoc`, `havoc_past`][havoc] require an enabled separate local nonblocking action, a determinate owned family and supported continuation. Single exchange needs `NoRelease`. Repeated havoc absorbs even across release under W2. [`std_commute_havoc`, `std_havoc_past`][std] cover allocation, with free allowed for absorption. `alloc_cross_havoc` returns the fresh address.
 **False** exhale-inhale, write-refill, havoc-write | **New** [`ref_return_room`, `release_failures`][release] use finite cover after the first release, even with identical old and new values. [Typed regions][typed] and [`valley_trace`, `refill_ne_write`][merge] show the interference before and after a peer gives back the cell.
 
+**Effects, §§7.6, 11.2.** [`HeapInterference.discard`][typed] refutes
+discard based on fixed-frame read-only behavior. In the later [thread
+rules][psi], `psiRo_discard` uses named read-only behavior and absence
+of divergence on the part. Duplication uses the same named predicate
+without the termination premise. Both need support, equivariance, I8
+and W1. `psiRo_of_agreeNom` and `psiDet_of_agreeNom` require framed
+fault freedom as well as framed named agreement. See the [concurrent
+laws](../concurrent.md#laws) for iteration and the remaining questions.
+For the heap equations on exact RA stores, see [the six tests](ra.md#the-six-heap-equations-at-exact-stores).
+
 ## Open regions and limits
 
 In §§10.6–11, `race` stops on the **right** return. `race_bind` resumes
@@ -77,7 +88,9 @@ I8, W1, W2, valid action specifications and sound equation axioms.
 `DerS.close_triple` gives partial correctness after joining the residual.
 
 `inter_assoc_le/ge` reassociate nested pairs up to scheduler simulation.
-`seqS_assoc` uses mutual simulation of results and residuals.
+`race_join2_le/ge` compare racing two joined, finitely supported
+children with racing them successively. `seqS_assoc` uses mutual
+simulation of results and residuals.
 `Le.exits` and `Le.faults` transfer observations forward with equivariance
 and supported targets. `Le.safe` transfers safety backward with suitable
 posts. [SpawnLaws][spawn] adds constructor congruence, iteration and
@@ -121,6 +134,7 @@ example : ∃ (c d : Tree (raSig ℕ Unit).R Unit)
 
 [unrestricted]: ../../../../../Silmaril/SSA/SeparationComparison/Unrestricted/Thms.lean
 [api]: ../../../../../Silmaril/SSA/SeparationComparison/Thms.lean
+[psi]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PsiRoLaws/Thms.lean
 [par]: ../../../../../Silmaril/SSA/Krishnaswami/Par
 [ref]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean
 [inhale]: ../../../../../Silmaril/SSA/Krishnaswami/Model/InhalePar/Thms.lean

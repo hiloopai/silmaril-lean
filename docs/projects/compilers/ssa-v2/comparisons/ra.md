@@ -21,6 +21,29 @@ Claim | Evidence and qualification
 §9.4(c). Current views | `Current` is per view. `write_other_not_current` refutes simultaneous preservation. [RAModel][model] `SC` requires only the one view key and exactly the heap's histories, each last value visible. `raW_triple_read/write/cas/alloc` give the usual value and update specifications, with presence for accesses. `raW_triple_sync` joins two represented parts. `raW_triple_unsync` forks a disjoint partition. The view key is outside the represented domain.
 §§9.4(c), 11.3. Carrying heap triples | [RARawTriples][raw] `heap_triple_exact` preserves exact posts without free. `history_reaches` and `free_not_exact` obstruct exact deletion. `heap_triple` writes zero at retired keys and needs a supported tree. `heap_par` and `heap_par_exact` also require supported posts. Fresh allocation need not reuse retired addresses.
 
+## The six heap equations at exact stores
+
+**New**, §§9.3 (I4), 9.6. [`HeapLaws.six_fail`][laws] compares
+`raW.out` after [`RARawTriples.lower`][raw]. **One** well-formed store
+representing a current single-cell heap refutes all six equations.
+The location and view key must differ. The heap payload is arbitrary.
+
+Equation | Why the comparison fails and when it can hold
+---|---
+Read a known value | `read_changes_current` uses one message at time zero. Its view mentions a third key outside the represented heap. The reader returns the right value but acquires information at that key. The witness uses an admissible part. There is no reachability premise.
+Store the current value | `write_same` finds a strictly advancing write from any owned view and history. The write cannot refine return.
+Overwrite or write before free | `write_write`, `write_free` reuse `eliminate_not_exact` on current histories. The shorter program can advance by one, which two writes cannot match.
+Write to a new cell or immediately free it | `alloc_write`, `alloc_free` need only the view key. The longer program has an extra message at a positive time. Restriction of the fresh name preserves the distinction. The two rules mentioning free use retirement by a zero write. The raw signature has no deletion action.
+
+**Exact repair for read.** Given both cells, `read_iff`, `read_nom_iff`
+and `read_along_iff` characterize equality with returning the value
+in fixed, named and unrestricted moving frames. **Every** readable
+message must have that payload and a published view pointwise below
+the reader's. `read_current_iff` reduces this to domination of the last
+message's view. `read_initial` gives a positive instance for any initialized
+heap cell outside the view keys. Eliminating an *unused* read by one-way
+refinement has a weaker, existential test below.
+
 ## Three lock interfaces
 
 Interface | Proof and scope
@@ -74,7 +97,7 @@ Claim | Evidence and qualification
 §9.5(c). Specification second | [Par.Refine][ref] `RefAt` puts a reachable specification fault at top. Otherwise the implementation must be safe and include no extra nominal exits or possible divergence. `Refines` tests every frame. Mutual refinement gives agreement. `Refines.triple`, `.not_diverges`, `.safe` transfer correctness. The safety rule needs persistent actions and empty sharing. **New** [`shared_overwrite`][both] refutes transfer with a shared invariant allowing 0 or 2: a transient write of 1 leaves all outcomes unchanged.
 §9.5(c,d). Composition | `RefAt.bind_left` uses equivariance, I8 and supports. `bind_right'` uses reachable exits and no I8. [RARefine][raref] `raW_refines_bind` compares all continuations. `raW_par_mono` needs three safe trees with supports and D covering the original pair and whole. `raW_par_mono_along` needs only original and peer safety, D covering peer and whole. Both require a well-formed split. Fixed comparison uses peer locality, moving comparison its persistence. **New** `swap_inter` handles fault-top and `raW_inter_both` changes both slots given safe specifications and the same D for both pools.
 §9.5(d,f,g). Changing frames | [RAMovingFrame][moving] `along_refines` recovers fixed refinement with supported trees and a safe implementation. `refines_dagger`, `nominal_bind`, `nominal_dagger` give conditional composition. `unrestricted_bind_counterexample`, `unrestricted_loop_counterexample` refute unrestricted composition. [Scheduler simulation](parallel.md#open-regions-and-limits) can lose divergence.
-§§9.5(e), 9.6. **Repair** for optimization | [`tracks_step`, `logRefAt_bind_left/right`, `tracks_sc`, `logRefAt_pool`][moving] use forward views and history embeddings with coverage and CAS successor preservation. Require visible frames for moving replay and closed posts for triple transfer. `introduce_read` allows an unused read. `eliminate_read_iff` needs a readable message with dominated view. `allocation_counterexample` refutes unconditional downward preservation. `eliminate_write_iff` requires every legal slot to append under a payload support condition. `eliminate_not_exact` disproves the set of exact heap axioms by overwrite alone.
+§§9.5(e), 9.6. **Repair** for optimization | [`tracks_step`, `logRefAt_bind_left/right`, `tracks_sc`, `logRefAt_pool`][moving] use forward views and history embeddings with coverage and CAS successor preservation. Require visible frames for moving replay and closed posts for triple transfer. `introduce_read` allows an unused read. `eliminate_read_iff` needs a readable message with dominated view. `allocation_counterexample` refutes unconditional downward preservation. `eliminate_write_iff` requires every legal slot to append under a payload support condition. See [the six equations](#the-six-heap-equations-at-exact-stores) for exact-store counterexamples.
 
 **Comparison, §§9.5(a,b), 11.3.** [Dvir, Kammar and Lahav](../papers.md)
 (ESOP 2024) use inclusion of closed traces with shared-memory interruptions,
@@ -120,6 +143,22 @@ example :
     7 9 (SepAlg.join_emp _) _).2 (.inl rfl)
 ```
 
+Build `lake build --wfail +Silmaril.SSA.SeparationComparison.HeapLaws.Thms`
+for the exact heap equations.
+
+```lean
+import Silmaril.SSA.SeparationComparison.HeapLaws.Thms
+open SSA SSA.SeparationComparison.HeapLaws Silmaril.SSA.RARawTriples
+#print axioms six_fail
+example :
+    ∃ h : RA.WStore ℕ (Val ℕ), RA.SC h.val 0 (Heap.single 1 (.num 7)).val ∧
+      (raW ℕ (Val ℕ)).out (lower 0 (read 1)) h ≠
+        (raW ℕ (Val ℕ)).out (Tree.ret (.num 7 : Val ℕ)) h := by
+  obtain ⟨h, sc, no, _⟩ := six_fail (0 : ℕ) 1 (by decide) (.num 7)
+  exact ⟨h, sc, no⟩
+```
+
+[laws]: ../../../../../Silmaril/SSA/SeparationComparison/HeapLaws/Thms.lean
 [history]: ../../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean
 [port]: ../../../../../Silmaril/SSA/Krishnaswami/Model
 [api]: ../../../../../Silmaril/SSA/SeparationComparison/Thms.lean
