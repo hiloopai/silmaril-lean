@@ -16,7 +16,7 @@ theorem basis_antichain (P : Assn (model N) Γ) : Antichain (basis P) := by
   exact hw.2 ⟨p, f, hp.1, ⟨trivial, h⟩, j⟩
 
 omit [Infinite N] in
-private theorem smaller {p f w : Heap N} (j : Join p f w) (h : f ≠ emp) :
+theorem smaller {p f w : Heap N} (j : Join p f w) (h : f ≠ emp) :
     p.dom.card < w.dom.card := by
   have pos : 0 < f.dom.card := by
     apply Finset.card_pos.mpr
