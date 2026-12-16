@@ -1,0 +1,76 @@
+module
+
+public import Silmaril.Machine.MemInterface.V2.Sail.Bulk.Defs
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.Bulk.Loop
+
+/-! # Successful calls and disjoint singleton decomposition -/
+
+public section
+
+namespace Silmaril.Machine.MemInterface.V2.Sail.Bulk.Proofs
+
+variable {α S T : Type}
+
+theorem check_ok (p : Policy) (c : Call) (y : Nat) :
+    p.check c = some (.ok y) ↔ Allowed p c ∧ y = c.dst := by
+  rcases c with ⟨d, op, n⟩
+  cases op <;> simp [Policy.check, Op.source, Op.kind]
+  all_goals grind [Allowed, Op.source]
+
+theorem spec_ok (p : Port T S α) (t : T) (c : Call) (s u : S) (y : Nat) :
+    p.spec t c s = some (.ok y, u) ↔
+      Allowed (p.policy t s) c ∧ y = c.dst ∧
+      u = p.replace s (paint (c.op.input p.fresh) c.dst 0 c.count (p.view s)) := by
+  rw [← and_assoc, ← check_ok]
+  unfold Port.spec Port.run
+  cases (p.policy t s).check c with
+  | none => simp
+  | some r => cases r <;> simp [eq_comm]
+
+theorem copy_move (p : Port T S α) (t : T) (s : S) (d x n : Nat)
+    (hd : disjoint d x n = true) :
+    p.spec t ⟨d, .memcpy x, n⟩ s = p.spec t ⟨d, .memmove x, n⟩ s := by
+  simp [Port.spec, Port.run, Policy.check, Op.source, Op.kind, Op.input, hd]
+
+private theorem singleton (d x : Nat) (h : Heap α) :
+    paint (.bytes x) d 0 1 h = put h d (h x) := by
+  funext a
+  by_cases e : a = d
+  · simp [paint, put, Input.get, e]
+  · simp [paint, put, e]; omega
+
+theorem self (d n : Nat) (h : Heap α) : paint (.bytes d) d 0 n h = h := by
+  funext a
+  unfold paint
+  split
+  · simp only [Input.get]; congr 1; omega
+  · rfl
+
+theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
+    (ok : p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u))
+    (permit : ∀ i < n, ∀ h, let a := p.policy t (p.replace s h)
+      a.valid a.writable (d+i) 1 = true ∧ a.valid a.readable (x+i) 1 = true ∧
+      a.access (d+i) (some (x+i)) 1 = .isolated) :
+    Pieces p t d x n s u := by
+  obtain ⟨_, _, rfl⟩ := (spec_ok ..).mp ok
+  simp only [Pieces, Op.input]
+  split
+  · subst x; rw [self, p.unchanged]
+  · let step := fun i a b => p.spec t ⟨d+i, .memcpy (x+i), 1⟩ a = some (.ok (d+i), b)
+    have chain := replay (.bytes x) d 0 n (p.view s) (p.replace s) step (by
+      intro i _ hi h _
+      obtain ⟨w, r, gate⟩ := permit i (by omega) h
+      apply (spec_ok ..).mpr
+      refine ⟨⟨w, ?_, ?_, gate⟩, rfl, ?_⟩
+      · intro j e
+        cases Option.some.inj e
+        exact r
+      · intro j e
+        cases Op.memcpy.inj e
+        simp only [disjoint, decide_eq_true_eq]; omega
+      · rw [p.readback, p.overwrite]
+        simp only [Op.input, singleton, Input.get])
+    rw [p.unchanged] at chain
+    exact chain
+
+end Silmaril.Machine.MemInterface.V2.Sail.Bulk.Proofs
