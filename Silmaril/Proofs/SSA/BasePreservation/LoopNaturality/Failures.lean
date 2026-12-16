@@ -34,11 +34,11 @@ theorem read_right : Proven (.lab .tot (out N) (inside (exit N) (see N)) (input 
 
 /-- Specialize the domain test of BaseStructure.Read to an observer followed by the read.
 The matching footprint exhausts the singleton, so its replacement can have any key. -/
-private theorem impossible (a : N) :
-    ¬ BaseStructure.Read.Admits ((see N).ssubst (exit N)) ((), a) () {a} := by
+theorem impossible (a : N) {D : Finset N} (hD : D ⊆ {a}) :
+    ¬ BaseStructure.Read.Admits ((see N).ssubst (exit N)) ((), a) () D := by
   rintro ⟨x, u, F, ⟨b, rfl⟩, hd, hs, go⟩
   change Disjoint {b} F at hd
-  change {b} ∪ F ⊆ {a} at hs
+  have hs : {b} ∪ F ⊆ {a} := hs.trans hD
   have ba : b = a := Finset.mem_singleton.mp (hs (Finset.mem_union_left _ (Finset.mem_singleton_self _)))
   subst b
   obtain ⟨c, hc⟩ := Infinite.exists_notMem_finset ({a} ∪ F)
@@ -55,7 +55,7 @@ theorem no_left (m : Mode) (φ : Fx) :
   intro d
   obtain ⟨a⟩ := Infinite.nonempty N
   have g := BaseStructure.Read.necessary (strip d) ((), a) () (Heap.single a (.num 0))
-  apply impossible a
+  apply impossible a (Finset.Subset.refl _)
   apply g
   change Heap.single a (.num 0) ∈ (owned N (Γ := [])).sat ((), a)
   simp only [owned, pt, Set.mem_ofPred_eq, val_numT, Model.val, Model.var]
