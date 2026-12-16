@@ -297,7 +297,7 @@ times top. All continuations may use the threaded syntax.
 | `read` | N | F | Initial ownership. `read_contract`, `read_expansion_fails`. The folded term observes the known value at grade `one.both one`. |
 | `writeSame` | N | D | Initial ownership of the same value. `write_same_contract`, `write_same_expand`. |
 | `writeWrite` | N→D | N→D | Same address. `write_write_contract`, `write_write_expand`. |
-| `allocWrite` | ? | ? | The write targets the fresh address. |
+| `allocWrite` | N→D | N→D | `alloc_write_contract`, `alloc_write_expand`. The write targets the fresh address. |
 | `allocFree` | N | D | `alloc_free_contract`, `alloc_free_expand`. The returned address is unused after the free. |
 | `writeFree` | N→D | N→D | Same address. `write_free_contract`, `write_free_expand`. |
 | `commute` | ? | ? | Input entails the lift of the two instantiated, separated specification preconditions times top. Arguments independent, body swapped. |
@@ -320,7 +320,7 @@ directions independently, with regrading by the respective heap law.
 D at every grade. In particular `allocFree` can be introduced in
 total mode even though going through `allocNew` in that mode fails.
 The [local agreement proofs][ax] and [pool results][outer] address
-semantic validity. They do not fill in the question marks.
+semantic validity. They do not decide the general one-sided commute test.
 
 ## S11 and T4
 

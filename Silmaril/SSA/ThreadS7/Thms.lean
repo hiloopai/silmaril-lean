@@ -655,6 +655,11 @@ theorem no_total_cell_havoc (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr �
     ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (CTm.havoc (ptAny a) r) P ε) :=
   Arguments.no_total_cell_havoc a r live
 
+/-- The framed allocation rule starts with this cell at the result location. -/
+theorem alloc_post (v : Tm sig .pure Γ (.base .val)) (e : Tm sig .pure Γ .unit) :
+    ((specs 𝔸).sp SEOp.alloc).postAt v e = pt (.var .z) v.wk :=
+  Arguments.alloc_post v e
+
 /-- Expand a heap allocation at the same grade in partial mode. -/
 theorem alloc_new {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
     (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.alloc v r) P ε)) :
@@ -770,6 +775,21 @@ theorem write_same_expand (owns : P.Entails ((liftA (thr 𝔸) (pt a v)).star .t
     (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r P ε)) :
     CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.write (.pair a v) r.wk) P ε) :=
   Arguments.write_same_expand owns d
+
+/-- Initialize a fresh cell to its final value, retaining the bound of an
+allocation followed by a write. The continuation may use the address. -/
+theorem alloc_write_contract {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.write (.pair (.var .z) w.wk) s.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc w s) P ε) :=
+  Arguments.alloc_write_contract d
+
+/-- Separating allocation from initialization also preserves the mode and grade. -/
+theorem alloc_write_expand (v : Tm sig .pure Γ (.base .val)) {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.alloc w s) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.write (.pair (.var .z) w.wk) s.wk)) P ε) :=
+  Arguments.alloc_write_expand v d
 
 end Writes
 

@@ -45,7 +45,8 @@ theorem no_total_cell_havoc (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr �
     ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (CTm.havoc (ptAny a) r) P ε) :=
   fun d => ResetSimulation.Cell.not_available a live.choose ((havoc_requires d).2 rfl live)
 
-private theorem alloc_post (v : Tm sig .pure Γ (.base .val)) (e : Tm sig .pure Γ .unit) :
+/-- The framed allocation rule starts with this cell at the result location. -/
+theorem alloc_post (v : Tm sig .pure Γ (.base .val)) (e : Tm sig .pure Γ .unit) :
     ((specs 𝔸).sp SEOp.alloc).postAt v e = pt (.var .z) v.wk := by
   apply Assn.ext
   rintro ⟨γ, x⟩

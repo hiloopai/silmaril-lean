@@ -304,4 +304,105 @@ theorem write_same_expand (owns : P.Entails ((liftA (thr 𝔸) (pt a v)).star .t
   have s := d.toMode_reg (.part μ)
   exact .eqEffectReg μ t (.law (.ax (.writeSame a v r owns)) (fun _ x => x) (t.toMode_reg (.part μ)) s) s
 
+private theorem fresh_frame (v : Tm sig .pure Γ (.base .val)) (e : Tm sig .pure Γ .unit)
+    (F : CAssn (thr 𝔸) Γ) :
+    (((liftA (thr 𝔸) (((specs 𝔸).sp SEOp.alloc).postAt v e)).star F.wk).and Assn.fresh) =
+      (liftA (thr 𝔸) (pt (.var .z) v.wk)).star (F.wk.and Assn.fresh) := by
+  erw [alloc_post v e]
+  apply Assn.ext
+  intro γ
+  ext z
+  constructor
+  · rintro ⟨⟨p, q, hp, hq, j⟩, fresh⟩
+    exact ⟨p, q, hp, ⟨hq, fresh⟩, j⟩
+  · rintro ⟨p, q, hp, ⟨hq, fresh⟩, j⟩
+    exact ⟨⟨p, q, hp, hq, j⟩, fresh⟩
+
+private theorem changeValue {G : CAssn (thr 𝔸) Γ}
+    (post : ((liftA (thr 𝔸) (pt a v)).star F).Entails ((liftA (thr 𝔸) (ptAny a)).star G)) :
+    ((liftA (thr 𝔸) (pt a w)).star F).Entails ((liftA (thr 𝔸) (pt a w)).star G) := by
+  intro γ z hz
+  obtain ⟨q, b, hq, hr, k⟩ := oldFrame (star_mono forgetValue (.refl _)) post γ hz
+  obtain ⟨p, f, hp, _, j⟩ := hz
+  have e := frame_eq_of_determinate (b := PUnit.unit) (b' := PUnit.unit) (det (a := a) γ)
+    hq (forgetValue γ hp) k j
+  exact ⟨p, f, hp, e ▸ hr, j⟩
+
+private def initialized (b : Bool) (v w : Tm sig .pure Γ (.base .val))
+    (s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg) : CTm (thr 𝔸) Γ l .reg :=
+  if b then .op SEOp.alloc v (.op SEOp.write (.pair (.var .z) w.wk) s.wk) else .op SEOp.alloc w s
+
+private theorem initWk {B : sig.Ty} (b : Bool) (v w : Tm sig .pure Γ (.base .val))
+    (s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg) :
+    (initialized b v w s).wk (A := B) = initialized b (v.subst (.ofRen Ren.wk)) (w.subst (.ofRen Ren.wk))
+      (s.subst (Subst.ofRen Ren.wk).lift) := by
+  rw [CTm.wk_eq_subst]
+  cases b <;> simp only [initialized, Bool.false_eq_true, ↓reduceIte, CTm.subst, CTm.subst_wk,
+    tm_subst_pair, Tm.subst_wk, Tm.subst_lift_z]
+
+private theorem toFresh {c : CRule} {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (hc : c.isStr = false) (d : CStep (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv) c (.reg μ L (.op SEOp.alloc v s) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L.wk s
+      ((liftA (thr 𝔸) (pt (.var .z) v.wk)).star (P.wk.and Assn.fresh)) Fx.none) := by
+  obtain ⟨e, F, δ, rfl, _, k⟩ := d.op_inv hc
+  erw [alloc_preAt v e, liftA_emp, emp_star, ← fresh_frame v e F]
+  rcases k with h | ⟨_, h⟩
+  · exact .subEffectReg (adm _ rfl) _ (.conseq (adm _ rfl) _ h (fun _ _ hw => hw.1)) (Fx.le_none _)
+  · exact .subEffectReg (adm _ rfl) _ h (Fx.le_none _)
+
+private theorem fromFresh {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L.wk s
+      ((liftA (thr 𝔸) (pt (.var .z) v.wk)).star (P.wk.and Assn.fresh)) Fx.none)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc v s) P Fx.none) := by
+  erw [← fresh_frame v .unit P] at d
+  have op := CDer.opFresh (Sg := specs 𝔸) (𝓔 := eff 𝔸) (f := SEOp.alloc)
+    (L := L) (F := P) (ε := Fx.none) μ v .unit rfl d
+  erw [alloc_preAt v .unit, liftA_emp, emp_star] at op
+  exact .subEffectReg _ op (Fx.le_none _)
+
+private theorem initGen {δ : (eff 𝔸).E Γ}
+    (d : GenReg (specs 𝔸) (ax 𝔸) CRule.NoRoInv
+      (CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv) μ L r P δ) :
+    ∀ b v w s, r = initialized b v w s →
+      CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (initialized (!b) v w s) P Fx.none) := by
+  induction d with
+  | rule _ _ hc d hm hl hp _ =>
+    rintro b v w s rfl
+    refine .conseq _ (.narrowReg _ (CDer.toMode_reg ?_ hm) hl) hp
+    cases b with
+    | true =>
+      obtain ⟨G, post, g⟩ := write_body (toFresh hc d)
+      exact fromFresh (.conseq _ g.toCDer (changeValue post))
+    | false =>
+      have body := put (toFresh hc d).toCDer
+      exact fromFresh (.conseq _ body (star_mono forgetValue (.refl _)))
+  | or _ _ hp x y =>
+    exact fun b v w s e => .conseq _ (.or _ (x b v w s e) (y b v w s e)) hp
+  | ex _ hp ih =>
+    rintro b v w s rfl
+    have g := ih b _ _ _ (initWk b v w s)
+    rw [← initWk] at g
+    exact .conseq _ (.exReg (𝓔 := eff 𝔸) (ε := Fx.none) _ g) hp
+  | bot hp => exact fun _ _ _ _ _ => .subEffectReg _ (.conseq _ (.bot _) hp) (Fx.le_none _)
+
+/-- Initialize a fresh cell to its final value, retaining the bound of an
+allocation followed by a write. The continuation may use the address. -/
+theorem alloc_write_contract {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.write (.pair (.var .z) w.wk) s.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc w s) P ε) := by
+  have t := initGen (d.gen_reg adm CRule.not_noRoInv (fun e => e.2.1 rfl) (fun e => e.2.2 rfl)) true v w s rfl
+  have g := d.toCDer.toMode_reg (.part μ)
+  exact .eqEffectReg μ t (.symmReg (.law (.ax (.allocWrite v w s)) (fun _ x => x) g (t.toMode_reg (.part μ)))) g
+
+/-- Separating allocation from initialization also preserves the mode and grade. -/
+theorem alloc_write_expand (v : Tm sig .pure Γ (.base .val)) {s : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.alloc w s) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.write (.pair (.var .z) w.wk) s.wk)) P ε) := by
+  have t := initGen (d.gen_reg adm CRule.not_noRoInv (fun e => e.2.1 rfl) (fun e => e.2.2 rfl)) false v w s rfl
+  have g := d.toCDer.toMode_reg (.part μ)
+  exact .eqEffectReg μ t (.law (.ax (.allocWrite v w s)) (fun _ x => x) (t.toMode_reg (.part μ)) g) g
+
 end SSA.ThreadS7.Arguments
