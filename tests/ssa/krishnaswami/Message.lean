@@ -14,6 +14,9 @@ example : SSA.SC.Std.sig = SSA.Std.sigD16 := rfl
 
 #check SSA.SC.CValidReg.run_triple_ra
 
+-- Two SC topics declare this lemma. The RA layer imports only one of them.
+#check SSA.SC.Pool.Cfg.stopPost_congr
+
 -- The two transfer formulas and every case of the message family are precise.
 example (x y : 𝔸) (v : Val 𝔸) :
     RPrecise CASUse.isem (msgSem.pre x y) ∧ RPrecise CASUse.isem (msgSem.tok x y) ∧

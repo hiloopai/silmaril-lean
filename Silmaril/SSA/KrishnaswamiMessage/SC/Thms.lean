@@ -125,7 +125,7 @@ end SSA.SC.Pool.Back
 namespace SSA.SC.Pool.Cfg
 
 export _root_.SSA.Pool.Cfg (atEnd_congr mem_mids mids oneRet oneRet_part_fst one_dropThr_putOut
-  one_hole one_part_fst one_setThr' stopPost_congr)
+  one_hole one_part_fst one_setThr')
 
 end SSA.SC.Pool.Cfg
 

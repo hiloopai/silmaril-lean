@@ -357,7 +357,8 @@ export _root_.SSA.Pool.Cfg (AtBot AtEnd bigJoin_cont bigJoin_dropTok bigJoin_fra
   slots_dropOut slots_dropThr slots_dropTok slots_lkDel slots_lkIns slots_putOut slots_setRest
   slots_setThr slots_setThr_tree slots_setTok slots_smul slots_thDel slots_thIns smul_dropOut
   smul_dropThr smul_dropTok smul_mk smul_out smul_pool smul_putOut smul_putTok smul_rest
-  smul_setRest smul_setThr smul_setTok smul_toTbl smul_tok smul_tok_val smul_withTbl stopPost
+  smul_setRest smul_setThr smul_setTok smul_toTbl smul_tok smul_tok_val smul_withTbl
+  stopPost stopPost_congr
   stopThr supp_rest supp_tokPart supp_tok_val supports_dropOut supports_dropThr supports_dropTok
   supports_iff supports_out supports_prod supports_putOut supports_putTok supports_setRest
   supports_setThr supports_setTok supports_tbl supports_thr supports_tok supports_withTbl take_env
