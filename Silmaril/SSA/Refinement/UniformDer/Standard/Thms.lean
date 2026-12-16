@@ -9,7 +9,7 @@ public import Silmaril.SSA.Refinement.Outer.Standard.Thms
 import Silmaril.SSA.Refinement.TypedEndpoints.Examples.Thms
 
 /-!
-# Standard-heap uniformity from local, varied or inner squares
+# Loop uniformity with the standard heap and its fixed axioms
 
 **Neel Krishnaswami**, *ssa-v2*, concurrent equations §4.6 and refinement §4
 at `2c0ba0bf53c31d88694957eb01b89c8a1fb7bd13`. See `NOTICES/KrishnaswamiSSA`.
