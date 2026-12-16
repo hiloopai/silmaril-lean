@@ -280,10 +280,15 @@ tree calculus changes the semantics.
   inference after weakening. The added location would have
   to be fresh for itself. `ghost_equation` permits another
   derivation using explicit generation of a name.
-- [ ] **Obligation** (S2) Test a replacement producer using
-  observation or needing both `roInv` and effect transfer
-  with the original allocation contract. With weaker contracts
-  distinguish losing determinism from losing all typings.
+- [x] (S2) [Exact allocation followed by observation](comparisons/base-preservation.md).
+  `Observation.replacement_wk` preserves the inference when
+  the producer observes the allocated cell and passes its
+  address and contents to the exit. In the imprecise example
+  `Grades.scheduler_wk` still gives total nonblocking
+  typings. Determinism fails. `loose_wk` drops the effect
+  bound and excludes read-only invariance.
+- [ ] **Obligation** With the original contracts, test
+  producers that need both active `roInv` and effect transfer.
 - [x] (S6–S7) `regular_iff_gen` allows the structural block
   and excludes `roInv` and the two effect-transfer rules.
   `op_generation` gives a finite cover by instruction instances.
@@ -435,6 +440,15 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   **Negative** Free can create space (`havoc_free`).
   Even idempotence fails for an imprecise part with both triples
   (`Balance.counterexample`).
+- [x] [Witnesses and blocking](comparisons/resources.md#which-hypotheses-matter).
+  **Negative** `Old.bind_fails` uses an equivariant step
+  that can invent a free name. On the current machine
+  `Choice.not_congr` and `not_observe` separate witnesses.
+  `Order.not_exchange` detects a pointer removed before it
+  could be observed. `room_nonblocking` characterizes
+  absence of blocking for exhale and refill under equivariance
+  and W2. `havoc_never_blocked` needs no precision.
+  A missing part may still fault.
 - [x] §5.5 (M9). [Ignoring havoc at loop entry](../../../../Silmaril/SSA/FixIgnores.md).
   `fix_ignores_det` formalizes Krishnaswami’s argument.
   `fix_ignores` drops determinism: each refill of the precise

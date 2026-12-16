@@ -466,11 +466,21 @@ followed by remapping its back edges with the second body at
   `autonomous_cuts` would give divergence for each bottom cut
   but none for the uncut target. The artificial bottom itself
   can witness divergence.
+- [x] **Restricted** [Finite branching up to renaming](../../ssa-local-divergence.md#a-coherent-infinite-run-under-finite-branching-up-to-renaming).
+  `transfer_divAt` gives forward divergence at the requested
+  environment position under `UnifHyp` and projected round
+  inclusion. Require finitely many successor pools **together
+  with their updated known sets** up to permutations fixing all
+  previously known names. Test the exit sum with the target
+  feedback type. No uniform bound on successors, branching
+  restriction on environment moves, locality or name retention
+  is required.
 - [ ] **Conjecture** Under locality and the round equation,
-  does the forward inclusion for divergence at a position hold?
-  The first model violates locality. The second separates only
-  infinite interaction.
-
+  does forward divergence transfer with infinitely many
+  successor classes? The first counterexample violates
+  locality. The second separates only infinite interaction.
+  To apply the finite result to a concrete machine, check
+  the actual successor classes, including ghost replies.
 Subsequently `3da96ed` imports the uniformity topics.
 `0d57e4e` gives Krishnaswami’s proof of
 `SSA.Ref.poolLaw_forkFork` with the revised safety rules via
@@ -605,7 +615,7 @@ that root. Dates and times are UTC.
 | Source revision on 16 December | Topics | Reached | Level of comparison |
 | --- | ---: | ---: | --- |
 | 01:23 · `eedafd05162a627670eb52b5d80b53421d38898a` | 531 | 531 | [Source replay](checks.md#source-results) |
-| 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | Path and import comparison. `lean/SSA/RA/SafeTotLaws.lean` needs a separate root. See the [public adaptation](../../ssa-krishnaswami-dec16.md). |
+| 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | [All topics in the public adaptation](../../ssa-krishnaswami-dec16.md), including `lean/SSA/RA/SafeTotLaws.lean` omitted by the source root. |
 | 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. |
 | 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | Path and import comparison. No source replay after `eedafd0` here. |
 
@@ -629,29 +639,39 @@ For proof coverage use the separate public imports.
 | `lean/SSA/RA/{Act,Sched,Safe,Closed,Adequacy,PoolAdequacy,Typed,ConsTotLaws,SafeTotLaws}.lean` | Compare safety, total progress and adequacy with [certified pools and private CAS](../../ssa-ra-model-bridge.md). Test faults, blocked runs, exits and divergence separately. |
 | `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd}.lean` | Check which tree observations survive increasing a view, including a stale read, and when two directions are justified. This is separate from the [finite Sail comparison](integration.md#memory-and-races). |
 
-The selected [public replays](checks.md#additional-results) at
-`d490c20` include the four history and slot topics of
-[PR #12520](https://github.com/hiloopai/silmaril-lean/pull/12520).
-At the [later public cutoff](checks.md#comparisons-after-the-replay),
-[the history machine](../../ssa-krishnaswami-dec16.md#safety-the-scheduler-and-total-correctness)
-has 24 of the 28 RA topic headers from `418a92e`, including
-`SafeTotLaws`. Four more paths at that source revision require
-separate correspondence checks, namely
-`lean/SSA/RA/{Adequacy,Ghost,GhostBase,Typed}.lean`.
+### Three different contracts at 418a92e
 
+The [public module map](delta-dec16.tsv) includes the changes
+since the pin and since `dc29232`. Its `header` column can
+point to an earlier version. Apply the longest matching
+component prefix from the [name table](dec16-names.tsv) **once**
+to find the public declaration. For the full version use
+`Silmaril.SSA.KrishnaswamiDec16.Thms`. The [port comparison](../../ssa-krishnaswami-dec16.md#source-comparison-and-checks)
+reports 16,451 matched public source-associated types, including
+9,910 explicit theorems. Proof bodies can differ. See the
+[public replay](checks.md#additional-results) for the separate
+kernel and import tests.
+
+| Question | Public result and hypotheses |
+| --- | --- |
+| Does revised typed equality imply pool equality? | `Machine.TEqRev.equivS` includes infinite observations with W1, persistence, equivariance, no invention and growing posts. `Pool.EquivSRev.fork_first` also needs totality on every admissible child split, locality and the parent stop condition. This revision discharges 13 of 15 term-level thread laws. The outstanding fields here are `forkFirst` and `forkPast`. |
+| Do flagged derivations preserve safety or equality? | `Ref.CDerOnD16.sound_ra` proves safety, including both endpoints of equations. `RAV.ctxEq_inner_std` gives equality of erased outcomes in typed contexts for flag false and valid action equations. `Std.teqAt_axD16` supplies the standard instance. Inspect `Ref.CDerOnD16.ctxEq_thr_ra` for the additional law, determinism and uniformity premises. |
+| Does a closed standard derivation give a history triple? | `RAV.run_triple_std` and `run_tripleTotal_std` exclude the two typing rules transferring effects. The input must satisfy the precondition with the initial obligation. The total post restores it. **New Silmaril proof** `RAV.Over.poolTripleTotal_iff` characterizes totality by framed SC totality and absence of reachable RA faults at every current start. It tests blocking separately from divergence. |
+
+- Use `CTmD16` and `CDerOnD16` with the later model.
+  Observation is the retained ghost constructor. Binary choice
+  is a designated action. The signature, fork premises and
+  precision rule at release differ from the pin.
 - `RAV.step_read_race` faults on a stale ordinary read.
   A successful write replaces the history at a later time.
-  The pinned raw store instead permits a choice of readable
-  messages. Neither comparison supplies an atomic-location
-  protocol for this newer machine.
-- `RAV.over` constructs the comparison with the choice
-  signature and revised release rule. `Over.rSafeDTot_iff`
-  uses currency, support and growing posts. `Over.ctxEq_iff`
-  compares typed holes by **erased** outcomes. Total triples
-  separately exclude blocking and divergence.
-- **Negative** `not_rSafeD_view_mono_write` rules out arbitrary
-  view increase for history-sensitive safety. Check view
-  monotonicity before framing a predicate.
+  The [unlocked protocol](assertions.md#ra) uses the pinned
+  raw machine with a choice of readable messages. It gives
+  no atomic-location protocol for the later exclusive cells.
+- `RAV.over` realizes the comparison with the revised SC
+  machine. `Over.rSafeDTot_iff` uses currency, support and
+  growing posts. **Negative** `not_rSafeD_view_mono_write`
+  refutes preservation of arbitrary history-sensitive safety
+  under view increase. `RSafeDTot.frame_sem` requires an
+  appropriate monotone predicate.
 
-Use the later imports under `Silmaril.SSA.KrishnaswamiDec16`.
-The original `Silmaril.SSA.Krishnaswami.Thms` remains pinned.
+The pinned import stays `Silmaril.SSA.Krishnaswami.Thms`.

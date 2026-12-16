@@ -576,8 +576,23 @@ apply even when the child blocks, diverges or forks.
   by changing the frame. Both embed safe `GhostHeap.HM`
   trees with distinct locations and empty tokens. These
   semantic comparisons use the earlier machine.
-- [ ] **Research** §4.14. Fix simulation preserving available resources,
-  fix ignoring a stoup, commutation under independence, determinism
+- [x] §§4.6, 4.9, 4.14. **Negative** [Threaded loop rules](comparisons/contexts.md).
+  In the standard heap, `Feedback.simulation_square` derives
+  the round premise for a deterministic total exhale. The
+  conclusion fails. `ignores_premise` proves absorption
+  for a round reset at the back edge. The original deterministic
+  loop fails absorption. A competitor can inhale an exact cell
+  that a silent loop never releases. `simulation_not_derivable`
+  and `ignores_not_derivable` exclude both flags. Finite
+  observations of an open pool suffice for both failures.
+- [x] **Repair** `Feedback.ignores_variant` uses a well-founded
+  equivariant decrease on the original body, a valid base
+  and invariant transformer, and absorption for the modified
+  body. It works in an equivariant model of the semantic
+  equations with W1. See [base M9](assertions.md#ghosts)
+  for the sequential result.
+- [ ] **Research** §4.14. Non-pure simulation preserving
+  resources and names without a variant, commutation under independence, determinism
   across thread formers, nonlocal fork motion and general signature
   axioms. Separate equality of exits from equality including divergence.
 
