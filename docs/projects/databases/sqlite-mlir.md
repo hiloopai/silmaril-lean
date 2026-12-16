@@ -44,8 +44,45 @@ the shared profile’s grant. `Readable` checks bounds without wrapping.
 return slot. It permits overlap with the input. The copy theorem gives
 the final abstract heap and the exact native store with its frame.
 The wrapper’s single fetched instruction jumps to `bias + 0xfae0`
-with RDI and stack unchanged. Dynamic symbol resolution, the pthread
-implementation, synchronization and eventual return remain external.
+with RDI and stack unchanged. The
+[lock import proofs](../../../Silmaril/Elf/Corpus/SqliteMLIR/Lock/Thms.lean)
+check one additional six-byte instruction in the PLT, outside the four
+symbol extents. `Lock.readsImport` reads relocation 171 in `DT_JMPREL`
+and its strong reference to `pthread_mutex_lock@GLIBC_2.2.5`.
+`Lock.matchesCall` checks the name against the permitted ABI site.
+`Lock.transfer` proves that two fetched jumps reach the word read at
+`bias + 0x10f558` and change only RIP. That word may point to a lazy
+resolver or an interposed provider. Dynamic symbol resolution, the
+pthread implementation, synchronization and eventual return remain external.
+
+## Combined C and machine results
+
+Import [`Silmaril.Compiler.C.MLIRSQLite.Thms`](../../../Silmaril/Compiler/C/MLIRSQLite/Thms.lean).
+Its [observations](../../../Silmaril/Compiler/C/MLIRSQLite/Defs.lean)
+relate the [C2 programs](sqlite-c-lifting.md), the checked Clang LLVM
+forms, native MLIR, intrinsic SSA and the fetched GCC instructions.
+Clang and GCC compiled the same source independently.
+
+| Theorem in `Silmaril.Compiler.C.MLIRSQLite` | C2 fuel | Result and conditions |
+|---|---|---|
+| `version` | ≥6 | EAX is 3054001. C returns its signed interpretation. No data access. |
+| `length` | ≥10 | The same i32 determines the signed C return and zero-extended RAX. Only a non-null RDI needs `SharedLength` and `SameField` byte agreement. |
+| `size` | ≥15 | One i64 snapshot determines the C store, profile heap and x86 store. Requires `CopyReady`, both LLVM `Ready` checks, `Readable` and `OutputSafe`. |
+| `enter` | ≥14 for closed C2 | RDI represents a live, aligned mutex. Closed C2 reports an unsupported external. The open C call, LLVM, MLIR and SSA agree on every finite trace and final world admitted for its typed first member. |
+
+In the first three theorems, code and a saved return slot suffice for
+instruction and stack access. In the fourth, the machine reaches the
+PLT with its stack untouched. `Lock.transfer` optionally extends that
+execution to the currently installed slot address. Neither theorem assumes
+a successful lock or a zero status.
+
+`queries` also compares all eight constant C queries with LLVM, ordered
+MLIR and intrinsic SSA. Together with the getter, copy and wrapper this
+gives **11 source comparisons**. The seven additional queries add no
+machine proofs here. The C preprocessing, declaration selection and
+Cerberus frontend are trusted. The kernel checks the resulting typed
+programs. C2's byte memory and signed conversions describe the selected
+profile, with no claim of ISO C validity for arbitrary pointer casts.
 
 ## Dialect and rewrites
 
@@ -132,7 +169,8 @@ Rebuilding with its shared-library commands reproduced the pinned SHA-256.
 | `sqlite3.c` | `0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` |
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.SSA.MLIR.SQLite.Tests +Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms +Silmaril.SSA.MLIR.SQLite.Nominal.Thms +Silmaril.Elf.Corpus.SqliteMLIR.Thms'
+make check CHECK_TARGETS='+Silmaril.SSA.MLIR.SQLite.Tests +Silmaril.Compiler.C.MLIRSQLite.Thms +Silmaril.Elf.Corpus.SqliteMLIR.Lock.Thms'
+SOURCE_DATE_EPOCH=1762128000 python3 scripts/sqlite-c-lifting/replay.py --rebuild
 python3 scripts/sqlite-llvm-lifting/replay.py
 ```
 
@@ -151,6 +189,10 @@ sha256sum selected.mlir
 
 The selected MLIR hashed to
 `fe3bb300dedcf5c36eee3c4477d76afc33d40baa1f3460449d928ee5163d83ee`.
+Repeating the extraction with a `--func` for each of the 19
+[catalog definitions](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
+also passed `mlir-opt-19` and gave
+`5baa2a4906c9f0904a88b22336965488aa8b1c9c8e0f9581d286fc31c0c2c6f4`.
 The importer warned about layout tokens `m:e` and `n8:16:32:64`.
 Importing the complete module failed at `llvm.load.relative.i64`.
 This external inspection checks the printed forms. The Lean translation

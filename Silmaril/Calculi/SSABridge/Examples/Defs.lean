@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Calculi.SSABridge.Labels.Defs
-public import Silmaril.Calculi.SSABridge.Parallel.Defs
+public import Silmaril.Calculi.SSABridge.Spawn.Defs
 public import Silmaril.Calculi.SSABridge.Defs
 
 /-! # Examples in Neel Krishnaswami's intrinsic syntax -/
@@ -48,5 +48,9 @@ variable {A B : S.Ty} (p : SSA.Ref.Assn I [B, A])
 /-- Observe an assertion over the current input and the result of the observation. -/
 def watch : SSA.Ref.RTm I [A] (.arr B) .reg :=
   .observe B p (.app .stoup (.var .z))
+
+/-- Leave one action running in a child while the parent returns unit. -/
+def background : SSA.Ref.STm I [S.esrc f] (.arr .unit) :=
+  .spawn (.lift (.op f (.var .z) (.app .stoup .unit))) (.lift (.app .stoup .unit))
 
 end Silmaril.Calculi.SSABridge.Examples

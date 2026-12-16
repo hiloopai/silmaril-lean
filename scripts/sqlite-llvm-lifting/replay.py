@@ -55,12 +55,17 @@ def compile_ir(path):
     version = subprocess.check_output(["clang-19", "--version"], text=True).splitlines()[0]
     if version != "Debian clang version 19.1.7 (3+b1)":
         raise SystemExit(f"unexpected compiler: {version}")
+    flags = ["clang-19", "-O2", "-g0", "-ffile-prefix-map=/build/sqlite=.",
+             "-DSQLITE_THREADSAFE=1", "-MMD", "-fPIC"]
+    env = dict(os.environ, SOURCE_DATE_EPOCH="1762128000")
     subprocess.run(
-        ["clang-19", "-O2", "-g0", "-ffile-prefix-map=/build/sqlite=.",
-         "-DSQLITE_THREADSAFE=1", "-MMD", "-fPIC", "-S", "-emit-llvm",
-         SOURCE.name, "-o", str(path)],
-        cwd=SOURCE.parent, env=dict(os.environ, SOURCE_DATE_EPOCH="1762128000"),
-        check=True,
+        [*flags, "-fsyntax-only", "-MF", str(path.with_name("layout.d")),
+         "-I.", str(ROOT / "scripts/sqlite-llvm-lifting/layout.c")],
+        cwd=SOURCE.parent, env=env, check=True,
+    )
+    subprocess.run(
+        [*flags, "-S", "-emit-llvm", SOURCE.name, "-o", str(path)],
+        cwd=SOURCE.parent, env=env, check=True,
     )
     check_sha(path, IR_SHA)
     subprocess.run(["opt-19", "-passes=verify", "-disable-output", str(path)], check=True)

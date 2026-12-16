@@ -68,6 +68,54 @@ before assigning meanings to their effects. Corresponding `*_eval` rules
 expose their observations. This gives C and MLIR translations a common
 comparison target. No correctness claim about a C compiler follows.
 
+## Checking pointee types before erasure
+
+Import [`Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms`](../../../Silmaril/SSA/SQLite/LLVMLifting/Tagged/Thms.lean).
+LLVM 19 represents each pointer here with the same opaque `ptr` spelling.
+[`Tagged.required`](../../../Silmaril/SSA/SQLite/LLVMLifting/Tagged/Defs.lean)
+records the C declaration, extra allowed views and foreign callees of each
+catalog entry. These are separately supplied annotations. The C
+[layout check](../../../scripts/sqlite-llvm-lifting/layout.c) tests the
+compatibility of all 19 function prototypes, both external prototypes,
+and the relevant field offsets, sizes and alignments with Clang.
+Typedef spelling and the mapping to Lean tags are reviewed annotations.
+
+Use `Tagged.check? fixture text body` with a
+[`CallsABI.Nominal.Body`](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Defs.lean).
+It checks the function name and form against the catalog, exact LLVM text,
+body well-formedness, exact caller prototype and ABI, required views and
+nominal callees. Extra well-formed sorts and distinct callees are allowed.
+`Binding.signature` and `Binding.permitted` prove that erasure supplies
+the scalar prototype and permissions. `Binding.rewrite?` takes nominal
+arguments and checks the per-input guards. `Binding.compile?` yields the
+existing typed scalar-ABI target. `catalog_checked` and `catalog_compilation`
+check all 19 interfaces and identify the sole compilation failure.
+
+- `length_of_live` derives the offset-24 guard from a live 32-byte
+  `sqlite3_str` with eight-byte alignment. `ready_of_within` generalizes the argument
+  to aligned, contained accesses in a live allocation.
+- `fileSize_of_live` uses the 80-byte `MemJournal` behind a
+  `sqlite3_file` handle and an eight-byte `sqlite_int64` output.
+  The two locations may share an allocation.
+- `enter_of_live` uses the checked `sqlite3_mutex` layout to project
+  member zero as a `pthread_mutex_t`. `mutex_effects` preserves the
+  nominal handler’s entire finite observation for either wrapper.
+
+These rules take the live allocation table and object interpretations as
+inputs. A matching pointer tag alone cannot prove a cast valid, authorize
+a dereference or establish a lock invariant. The [negative tests](../../../Silmaril/SSA/SQLite/LLVMLifting/Tagged/Checks.lean)
+include well-formed interfaces that have identical ABI erasures but use
+the wrong pointee type.
+
+[`Tagged.MLIR`](../../../Silmaril/SSA/SQLite/LLVMLifting/Tagged/MLIR.lean)
+compares the four functions directly with the
+[native SQLite MLIR programs](../../../Silmaril/SSA/MLIR/SQLite/Thms.lean).
+`length_mlir` uses at least three blocks of fuel and `fileSize_mlir` at
+least one. A denied access remains denied. A successful LLVM return packs
+the same bits and heap into a completed MLIR result. `version_mlir`
+compares the closed scalar results. `enter_mlir` compares one block and
+the entire finite trace and post-state for the same handler.
+
 ## Defined executions
 
 The semantic reference is the [LLVM 19 language reference](https://releases.llvm.org/19.1.0/docs/LangRef.html).
@@ -145,6 +193,8 @@ and compares the generated fixture file byte for byte.
 ```sh
 python3 scripts/sqlite-llvm-lifting/replay.py
 lake build --wfail +Silmaril.SSA.SQLite.LLVMLifting.Examples.Checks \
+  +Silmaril.SSA.SQLite.LLVMLifting.Tagged.Checks \
+  +Silmaril.SSA.SQLite.LLVMLifting.Tagged.MLIR \
   +Silmaril.Elf.Corpus.SqliteNativeCompilers.LLVMLifting.Thms
 lake env lean -DwarningAsError=true scripts/sqlite-llvm-lifting/Audit.lean
 ```

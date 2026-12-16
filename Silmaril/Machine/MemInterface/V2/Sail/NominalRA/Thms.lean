@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.NominalRA.Defs
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.NominalRA.Simulation
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.NominalRA.Recovery
 
 public section
 
@@ -55,5 +56,26 @@ theorem store_buffering :
   obtain ⟨ctrl, memory⟩ := of_tso (keys := sbKeys) run (by
     simp [SB.word, Litmus.sbLeft, Litmus.sbRight, allows, sbKeys])
   exact ⟨(schedule_iff ..).mp ⟨q', ctrl, done⟩, memory⟩
+
+/-- Address-dependent, strictly increasing renaming turns local freshness
+into global freshness. The final nominal observation is preserved. -/
+theorem recover (run : Execution step (initial keys m) es w) (ok : ∀ e ∈ es, allows keys e) :
+    ∃ s, Execution RA.Step (RA.initial m) es s ∧ observes keys m w (RA.finalMem s) :=
+  Proofs.recover run ok
+
+/-- Equivalence of finite words and entire partial heaps. This does not
+identify numerical timestamps or include allocation and synchronization. -/
+theorem execution_iff (ok : ∀ e ∈ es, allows keys e) :
+    (∃ s, Execution RA.Step (RA.initial m) es s ∧ RA.finalMem s = u) ↔
+      ∃ w, Execution step (initial keys m) es w ∧ observes keys m w u := by
+  refine ⟨fun ⟨_, h, eq⟩ => eq ▸ execution h ok, fun ⟨_, h, obs⟩ => ?_⟩
+  obtain ⟨s, run, last⟩ := recover h ok
+  exact ⟨s, run, observes_unique last obs⟩
+
+/-- Keep both control endpoints and every returned byte on the same schedule. -/
+theorem runs_iff (ok : ∀ e ∈ es, allows keys e) :
+    RA.Runs P q q' m es u ↔ Visible.Runs P.schedule q es q' ∧
+      ∃ w, Execution step (initial keys m) es w ∧ observes keys m w u := by
+  rw [RA.runs_iff, execution_iff ok]
 
 end Silmaril.Machine.MemInterface.V2.Sail.NominalRA
