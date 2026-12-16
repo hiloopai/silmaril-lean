@@ -28,4 +28,8 @@ def ReachesEmpty (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (g : Part 𝔸 W Fml) (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X) : Prop :=
   ∃ B K τ z, RunG M sem g D σ B K τ ∧ FitsAt sem τ g z ∧ DeadlockOutcomes.EmptyAction M τ z.1
 
+/-- The four possible observations of the scheduler on a closed SC tree. -/
+noncomputable abbrev observed (M : Machine 𝔸 S W) (c : Tree (thrSigF 𝔸 Fml S).R X) (w : W) :=
+  DeadlockOutcomes.outcomes M.withSched (run (St.init (Tree.forget c))) w
+
 end SSA.Refinement.ClosedOutcomes
