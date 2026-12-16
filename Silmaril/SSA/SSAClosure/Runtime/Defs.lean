@@ -110,6 +110,16 @@ def locals : (E : Ctx M.sig) → I.val (frame E) → I.ctx E
   | [], _ => ()
   | _ :: E, p => (locals E p.1, p.2)
 
+/-- Lexical description of a closure, before choosing a representation.
+The existential hides the free context from users of the argument class. -/
+abbrev Binding (k : M.Kind) := Σ E : Ctx M.sig, M.Site k E × I.ctx E
+
+def freeze {k : M.Kind} : I.Binding k → Datum M I.ground (M.code k)
+  | ⟨E, i, γ⟩ => .saved i (Datum.store _ (I.pack E γ))
+
+def thaw {k : M.Kind} : Datum M I.ground (M.code k) → I.Binding k
+  | .saved i e => ⟨_, i, I.locals _ e.load⟩
+
 end Runtime
 
 /-- Read a call packet while advancing the position in the code table. -/

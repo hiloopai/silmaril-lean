@@ -64,12 +64,13 @@ theorem layout_iff_dominates (covers : ∀ x, x ∈ all) (distinct : Function.In
   (P.exists_layout_iff hr).trans (closed_iff_dominates P all bind covers distinct)
 
 /-- Generate a typed literal at a reference edge. Additional local bindings
-can be placed before the parameter and incoming fields. -/
+can surround the parameter and incoming fields. -/
 @[expose] def reference [DecidableEq (Sigma N)] {k : M.Kind} (ref : Sum.inr b ∈ P.names n)
-    (i : M.Site k (ctx (fields P all bind (some b)))) (extra : List (Sigma N))
-    (body : Body M R (M.code k :: ctx (extra ++ bind n :: fields P all bind n))) :
-    Body M R (ctx (extra ++ bind n :: fields P all bind n)) :=
-  literal _ _ i (fun _ h => List.mem_append_right extra (fields_sub P all bind ref h)) body
+    (i : M.Site k (ctx (fields P all bind (some b)))) (before after : List (Sigma N))
+    (body : Body M R (M.code k :: ctx (before ++ (bind n :: fields P all bind n) ++ after))) :
+    Body M R (ctx (before ++ (bind n :: fields P all bind n) ++ after)) :=
+  literal _ _ i (fun _ h => List.mem_append_left after
+    (List.mem_append_right before (fields_sub P all bind ref h))) body
 
 end Scope
 

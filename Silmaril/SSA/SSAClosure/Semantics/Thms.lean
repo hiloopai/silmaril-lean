@@ -18,6 +18,13 @@ theorem capture_eval (E : Ctx M.sig) (ρ : Ren E Γ) (γ : I.ctx Γ) :
     I.model.interpP (capture E ρ).tm γ = I.pack E (I.model.ren ρ γ) :=
   Proofs.capture_eval I E ρ γ
 
+/-- The lexical description of a newly created closure, including its
+code identity, even when two sites have identical signatures. -/
+theorem Runtime.thaw_close {k : M.Kind} {E : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Γ) (γ : I.ctx Γ) :
+    I.thaw (I.close i ρ γ) = ⟨E, i, I.model.ren ρ γ⟩ :=
+  I.thaw_freeze ⟨E, i, I.model.ren ρ γ⟩
+
 /-- The concrete runtime generates exactly the packet used by
 `Program.dispatch_beta` for a known literal. -/
 theorem Runtime.request_inject {k : M.Kind} {E : Ctx M.sig} (i : M.Site k E)

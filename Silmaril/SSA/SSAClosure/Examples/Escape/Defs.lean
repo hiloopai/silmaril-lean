@@ -54,14 +54,14 @@ def bind : Option Block → Ord.Lab globals
   | some .saved => ⟨num, .s (.s .z)⟩
   | some .receiver => ⟨result, .s (.s (.s .z))⟩
 
-/-- In maker, after destructuring the CPS argument. -/
-def now : List (Ord.Lab globals) :=
-  [⟨retAddr, .s (.s (.s (.s .z)))⟩, bind (some .maker), ⟨input, .s (.s (.s (.s (.s .z))))⟩]
-
+/-- After destructuring the CPS argument the creator sees the return
+address, the parameter, and the original pair. The reference to saved
+is sufficient to generate the field selection. -/
 def make : Body schema num [input] :=
   letI : DecidableEq (Sigma (Var globals)) := Ord.NestingCheck.labelEq globals
-  .letpair (.var .z) (Scope.literal (Scope.fields (escape false) all bind (some .saved)) now saved
-    (by intro x hx; change x ∈ [bind (some .maker)] at hx; exact (List.mem_singleton.mp hx) ▸ .tail _ (.head _))
+  .letpair (.var .z) (Scope.reference (escape false) all bind
+    (n := some .maker) (b := .saved) rfl saved
+    [⟨retAddr, .s (.s (.s (.s .z)))⟩] [⟨input, .s (.s (.s (.s (.s .z))))⟩]
     (.call (k := .receiver) (.var (.s .z)) (.var .z)))
 
 /-- Receiver is the return continuation of the maker application. It

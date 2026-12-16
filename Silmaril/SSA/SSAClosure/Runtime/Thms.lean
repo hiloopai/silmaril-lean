@@ -41,6 +41,20 @@ theorem Runtime.pack_locals (E : Ctx M.sig) (v : I.val (frame E)) : I.pack E (I.
   | nil => rfl
   | cons _ _ ih => exact Prod.ext (ih _) rfl
 
+theorem Runtime.thaw_freeze {k : M.Kind} (f : I.Binding k) : I.thaw (I.freeze f) = f := by
+  obtain ⟨E, i, γ⟩ := f
+  rw [Runtime.freeze, Runtime.thaw, Datum.load_store, I.locals_pack]
+
+theorem Runtime.freeze_thaw {k : M.Kind} (f : Datum M I.ground (M.code k)) :
+    I.freeze (I.thaw f) = f := by
+  cases f
+  rw [Runtime.thaw, Runtime.freeze, I.pack_locals, Datum.store_load]
+
+/-- All values of a first-class label type are represented exactly by a
+code position of that class and the typed tuple saved there. -/
+@[expose] def Runtime.closures (k : M.Kind) : I.Binding k ≃ I.val (M.code k) :=
+  ⟨I.freeze, I.thaw, I.thaw_freeze, I.freeze_thaw⟩
+
 theorem Runtime.request_eq {k : M.Kind} (f : I.val (M.code k)) (a : I.val (M.arg k)) :
     I.pop (.request k) (f, a) = (resume f a).encode := by cases f; rfl
 
