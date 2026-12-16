@@ -48,10 +48,16 @@ def probeAux (table : Array Slot) (sig step : Nat) : Nat → Nat → Option Nat
       else if slot.signature == sig then some slot.row
       else probeAux table sig step k ((i + step) % table.size)
 
+/-- Secondary hash for a version 5 package. The low bit is always set. -/
+def stride (m sig : Nat) : Nat := (sig / 2 ^ 32 % m) ||| 1
+
+/-- Candidate slot after i advances, before applying the stopping rule. -/
+def bucket (m sig i : Nat) : Nat := (sig + i * stride m sig) % m
+
 /-- Stop on either a matching signature or an empty slot, bounded by the table size. -/
 def probe (table : Array Slot) (sig : Nat) : Option Nat :=
   let m := table.size
-  let step := (sig / 2 ^ 32 % m) ||| 1
+  let step := stride m sig
   probeAux table sig step m (sig % m)
 
 /-- Invert and check the one-based row assignments. Re-probe every occupied slot. -/
@@ -73,14 +79,24 @@ def rowSignatures (table : Array Slot) (n : Nat) : Except Issue (Array Nat) := d
     | some sig => pure sig
     | none => throw (.malformed "missing row")
 
-def words (e : Endian) (width count : Nat) : Parser (Array Nat) := do
-  let mut a := #[]
-  for _ in [0:count] do a := a.push (← field (uint e width))
-  return a
+def words (e : Endian) (width count : Nat) : Parser (Array Nat) :=
+  go count #[]
+where
+  go : Nat → Array Nat → Parser (Array Nat)
+    | 0, acc => pure acc
+    | n + 1, acc => do go n (acc.push (← field (uint e width)))
+
+/-- Retain the original hash table, row order and column order for whole-index checks. -/
+structure Index where
+  slots : Array Slot := #[]
+  rows : Array Nat := #[]
+  columns : Array Section := #[]
+  entries : List Entry := []
+  deriving DecidableEq, Repr
 
 /-- Read an entire version 5 .debug_cu_index or .debug_tu_index. Zero-size
 cells are absent. Validate matrix dimensions before allocating tables. -/
-def readIndex (e : Endian) : Parser (List Entry) := do
+def readMatrix (e : Endian) : Parser Index := do
   unless (← field (uint e 2)) == 5 do throw (.unsupported "package version")
   unless (← field (uint e 2)) == 0 do throw (.malformed "nonzero padding")
   let l ← field (uint e 4)
@@ -88,13 +104,15 @@ def readIndex (e : Endian) : Parser (List Entry) := do
   let m ← field (uint e 4)
   unless (← get).remaining == 12 * m + 4 * l + 8 * l * n do
     throw (.malformed "incorrect index dimensions")
-  if n == 0 && m == 0 && l == 0 then return []
+  if n == 0 && m == 0 && l == 0 then return {}
   unless 3 * n < 2 * m && m &&& (m - 1) == 0 && l > 0 do throw (.malformed "invalid table size")
   let signatures ← words e 8 m
   let ids ← words e 4 m
-  let rows ← liftM (rowSignatures (signatures.zipWith Slot.mk ids) n)
+  let slots := signatures.zipWith Slot.mk ids
+  let rows ← liftM (rowSignatures slots n)
   let mut columns := #[]
-  for _ in [0:l] do
+  if l > 7 then throw (.malformed "too many package columns")
+  for _ in List.range l do
     let id ← field (uint e 4)
     let some s := sectionKind id | throw (.unsupported "package column")
     if columns.contains s then throw (.malformed "duplicate column")
@@ -109,7 +127,11 @@ def readIndex (e : Endian) : Parser (List Entry) := do
       if size != 0 then entries := Entry.mk sig ⟨s, off⟩ size :: entries
       else if off != 0 then throw (.malformed "offset without size")
       i := i + 1
-  return entries.reverse
+  return ⟨slots, rows, columns, entries.reverse⟩
+
+/-- Original sparse-cell interface. For index-wide evidence use Index.decode. -/
+def readIndex (e : Endian) : Parser (List Entry) := do
+  return (← readMatrix e).entries
 
 def candidates (entries : List Entry) (sig : Nat) (s : Section) : List Entry :=
   entries.filter fun x => x.signature == sig && x.start.sectionId == s

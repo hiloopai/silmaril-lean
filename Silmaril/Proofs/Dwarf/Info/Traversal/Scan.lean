@@ -9,25 +9,25 @@ namespace Silmaril.Proofs.Dwarf.Info.Traversal
 open Silmaril.Dwarf Silmaril.Dwarf.Info Silmaril.Dwarf.Info.Traversal
 open Wire (Cursor)
 
-variable {c : Cursor} {ts : List Table}
+variable {vendor : Bool} {c : Cursor} {ts : List Table}
 
 private theorem version {p : Profile} {pair : List Abbreviation × Cursor}
-    (ok : readTable p c = .ok pair) : ∃ v, Read.abbreviations p v c = .ok pair := by
-  unfold readTable at ok
+    (ok : readTableWith vendor p c = .ok pair) : ∃ v, Read.abbreviationsWith vendor p v c = .ok pair := by
+  unfold readTableWith at ok
   split at ok
   · cases ok; exact ⟨.v5, by assumption⟩
   · split at ok
     · cases ok; exact ⟨.v4, by assumption⟩
     · contradiction
 
-theorem scan_sound {p : Profile} {data : ByteArray} (ok : scan p data = .ok ts) :
+theorem scan_with {p : Profile} {data : ByteArray} (ok : scanWith vendor p data = .ok ts) :
     Run (.ofBytes data) ts := by
-  have aux (n : Nat) (cur : Cursor) (acc : List Table) (ok : scan.go p n cur acc = .ok ts) :
+  have aux (n : Nat) (cur : Cursor) (acc : List Table) (ok : scanWith.go vendor p n cur acc = .ok ts) :
       ∃ tail, ts = acc.reverse ++ tail ∧ Run cur tail := by
     induction n generalizing cur acc with
     | zero => contradiction
     | succ n ih =>
-      rw [scan.go] at ok
+      rw [scanWith.go] at ok
       split at ok
       · cases ok
         exact ⟨[], by simp, .done (by assumption)⟩
@@ -39,10 +39,14 @@ theorem scan_sound {p : Profile} {data : ByteArray} (ok : scan p data = .ok ts) 
           · rename_i nonempty
             obtain ⟨v, h⟩ := version parsed
             obtain ⟨tail, eq, run⟩ := ih _ _ ok
-            exact ⟨_, by simpa using eq, .next (Payload.table_sound h) (by simpa using nonempty)
-              (Payload.codes_distinct h) run⟩
+            obtain ⟨bytes, nd⟩ := Payload.table_with h
+            exact ⟨_, by simpa using eq, .next bytes (by simpa using nonempty) nd run⟩
   obtain ⟨tail, rfl, h⟩ := aux (data.size + 1) (.ofBytes data) [] ok
   exact h
+
+theorem scan_sound {p : Profile} {data : ByteArray} (ok : scan p data = .ok ts) :
+    Run (.ofBytes data) ts :=
+  scan_with (vendor := false) ok
 
 theorem run_tiling (a : Run c ts) : Tables.Tiling c.pos c.limit (ts.map Table.extent) := by
   induction a with
