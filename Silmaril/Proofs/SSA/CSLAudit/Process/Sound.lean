@@ -31,8 +31,9 @@ theorem must_iff :
     exact ⟨now.exits, now.fault, now.progress, fun hw e => grow (fun b hb => next _ b hb) (now.step hw e)⟩
   · exact fun h => .intro h (fun _ _ hb => hb)
 
-theorem Total.forget (h : m.Total I P Q) : m.Triple I P Q := by
-  refine ⟨fun d => {u | m.Must I Q d u}, h, ?_, ?_, ?_⟩
+theorem must_stable (m : Process R S X) (I : S → Set R.carrier) (Q : X → Set R.carrier) :
+    m.Stable I Q (fun d => {u | m.Must I Q d u}) := by
+  constructor
   · exact fun he _ ha => (must_iff.mp ha).exits _ he
   · intro d s w F hw
     obtain ⟨_, ha, hw⟩ := focus hw
@@ -40,6 +41,9 @@ theorem Total.forget (h : m.Total I P Q) : m.Triple I P Q := by
   · intro d s w d' t v F hw e
     obtain ⟨_, ha, hw⟩ := focus hw
     exact (must_iff.mp ha).step hw e
+
+theorem Total.forget (h : m.Total I P Q) : m.Triple I P Q := by
+  exact ⟨_, h, must_stable m I Q⟩
 
 private theorem complete (h : m.Must I Q c a) {s : S} {w : R.carrier} {F : Set R.carrier}
     (hw : w ∈ R.sep (R.sep {a} F) (I s)) :
@@ -225,5 +229,37 @@ theorem acquire_not_total (L : Set R.carrier) :
     rfl
   obtain ⟨_, _, e⟩ := (total_atomic_iff.mp h).2 true _ _ hw
   cases e.1
+
+/-- One common decomposition at each prefix, for arbitrary stable annotations.
+The sibling is part of the frame during an individual step. -/
+theorem Stable.forkJoin_prefix {child : Process R S Unit}
+    {A : child.Control → Set R.carrier} {B : m.Control → Set R.carrier}
+    {V : Unit → Set R.carrier} (hc : child.Stable I V A) (hp : m.Stable I Q B)
+    {s : S} {f w : R.carrier} {z : (child.forkJoin m).Config}
+    (hw : w ∈ R.sep (R.sep (R.sep (A child.start) (B m.start)) {f}) (I s))
+    (run : (child.forkJoin m).Reaches ((child.forkJoin m).start, s, w) z) :
+    z.2.2 ∈ R.sep (R.sep (R.sep (A z.1.1) (B z.1.2)) {f}) (I z.2.1) := by
+  induction run with
+  | refl => exact hw
+  | @tail y z _ e ih =>
+    rcases e with ⟨e, eq⟩ | ⟨e, eq⟩
+    · rw [eq, R.sep_assoc (A z.1.1) (B y.1.2) {f}]
+      rw [R.sep_assoc (A y.1.1) (B y.1.2) {f}] at ih
+      exact hc.step ih e
+    · rw [eq, R.sep_comm (A y.1.1) (B z.1.2), R.sep_assoc (B z.1.2) (A y.1.1) {f}]
+      rw [R.sep_comm (A y.1.1) (B y.1.2), R.sep_assoc (B y.1.2) (A y.1.1) {f}] at ih
+      exact hp.step ih e
+
+/-- Both threads remain totally correct on compatible parts of the *same*
+whole, which also contains the original frame and the current bank. -/
+theorem Total.forkJoin_prefix {child : Process R S Unit} {U V : Set R.carrier}
+    (hc : child.Total I U (fun _ => V)) (hp : m.Total I P Q)
+    {s : S} {f w : R.carrier} {z : (child.forkJoin m).Config}
+    (hw : w ∈ R.sep (R.sep (R.sep U P) {f}) (I s))
+    (run : (child.forkJoin m).Reaches ((child.forkJoin m).start, s, w) z) :
+    z.2.2 ∈ R.sep (R.sep (R.sep {a | child.Must I (fun _ => V) z.1.1 a}
+      {b | m.Must I Q z.1.2 b}) {f}) (I z.2.1) := by
+  apply Stable.forkJoin_prefix (must_stable child I (fun _ => V)) (must_stable m I Q) _ run
+  exact grow (R.sep_mono (fun a ha => hc a ha) (fun b hb => hp b hb)) hw
 
 end Silmaril.Proofs.SSA.CSLAudit.Process

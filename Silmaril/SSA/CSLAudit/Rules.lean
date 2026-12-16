@@ -243,11 +243,30 @@ theorem Region.roInv (hW1 : NomSepAlg.W1 𝔸 W) {P F' F : CAssn T Γ} {r : CTm 
   · exact region_part.mpr (CValidReg.roInv hW1 (region_part.mp hs) (region_effects.mp he) hro φ)
   · exact region_tot.mpr (CValidRegT.roInv hW1 (region_tot.mp hs) (region_effects.mp he) hro φ)
 
+/-- Framing the whole typing preserves safety and all three effect predicates. -/
+theorem Valid.frame_reg {E : CEffAlg T} {ε : E.E Γ} {P : CAssn T Γ} {r : CTm T Γ l .reg}
+    (h : Valid (E := E) Es (.reg μ L r P ε)) (hw : NomSepAlg.W1 𝔸 W)
+    (hl : ∀ a, I.mach.LocalAct a) (F : CAssn T Γ) :
+    Valid (E := E) Es (.reg μ (L.star F) r (P.star F) ε) :=
+  ⟨h.1.frame hw F, region_effects.mpr (CEffReg.frame hw hl (region_effects.mp h.2) F)⟩
+
+theorem Valid.frame_lab {E : CEffAlg T} {K : LTyR T.parts Γ k} {t : CTm T Γ l (.lab k)}
+    (h : Valid (E := E) Es (.lab μ L t K)) (hw : NomSepAlg.W1 𝔸 W)
+    (hl : ∀ a, I.mach.LocalAct a) (F : CAssn T Γ) :
+    Valid (E := E) Es (.lab μ (L.star F) t (K.star F)) :=
+  ⟨h.1.frame hw F, label_effects.mpr (CEffLab.frame hw hl (label_effects.mp h.2) F)⟩
+
+theorem RegionEffects.roInv (hw : NomSepAlg.W1 𝔸 W) (hl : ∀ a, I.mach.LocalAct a)
+    {P F' F : CAssn T Γ} {r : CTm T Γ l .reg} {δ : Fx}
+    (he : RegionEffects Es L r P δ) (hro : δ.ro) (φ : Fx) :
+    RegionEffects Es (((L.and F').star F).seq φ) r ((P.and F').star F) (δ.both φ) :=
+  region_effects.mpr (CEffReg.roInv hw hl (region_effects.mp he) hro φ)
+
 /-- Return the newest variable, also in total mode. -/
 theorem Region.retVar {A : S.Ty} (P : CAssn T (A :: Γ)) (φ : Fx) :
     Region μ (LTyR.arr A P φ).wk (CTm.retVar T Γ A) P :=
   Region.conseq (Region.app (Label.stoup (LTyR.arr A P φ).wk) (.var .z))
-    (fun _ _ hp => hp)
+    (fun ⟨γ, x⟩ a hp => (congrArg (fun y => a ∈ P.sat (γ, y)) (val_var_z (I := T.parts) γ x)).mpr hp)
 
 theorem Region.retUnit (P : CAssn T Γ) (φ : Fx) :
     Region μ (LTyR.arr .unit (P.wk (A := .unit)) φ) (CTm.retUnit T Γ) P :=

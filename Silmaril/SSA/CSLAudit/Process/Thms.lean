@@ -21,6 +21,10 @@ theorem must_iff :
     m.Must I Q c a ↔ m.Advances I Q (fun d => {u | m.Must I Q d u}) c a :=
   Silmaril.Proofs.SSA.CSLAudit.Process.must_iff
 
+theorem must_stable (m : Process R S X) (I : S → Set R.carrier) (Q : X → Set R.carrier) :
+    m.Stable I Q (fun d => {u | m.Must I Q d u}) :=
+  Silmaril.Proofs.SSA.CSLAudit.Process.must_stable m I Q
+
 theorem Total.forget (h : m.Total I P Q) : m.Triple I P Q :=
   Silmaril.Proofs.SSA.CSLAudit.Process.Total.forget h
 
@@ -64,6 +68,28 @@ theorem total_atomic_iff {bad : S → R.carrier → Prop}
 theorem acquire_not_total (L : Set R.carrier) :
     ¬ (Mutex.acquire R).Total (Mutex.bank R L) {R.unit} (fun _ => L) :=
   Silmaril.Proofs.SSA.CSLAudit.Process.acquire_not_total L
+
+/-- One common decomposition at each prefix, for arbitrary stable annotations.
+The sibling is part of the frame during an individual step. -/
+theorem Stable.forkJoin_prefix {child : Process R S Unit}
+    {A : child.Control → Set R.carrier} {B : m.Control → Set R.carrier}
+    {V : Unit → Set R.carrier} (hc : child.Stable I V A) (hp : m.Stable I Q B)
+    {s : S} {f w : R.carrier} {z : (child.forkJoin m).Config}
+    (hw : w ∈ R.sep (R.sep (R.sep (A child.start) (B m.start)) {f}) (I s))
+    (run : (child.forkJoin m).Reaches ((child.forkJoin m).start, s, w) z) :
+    z.2.2 ∈ R.sep (R.sep (R.sep (A z.1.1) (B z.1.2)) {f}) (I z.2.1) :=
+  Silmaril.Proofs.SSA.CSLAudit.Process.Stable.forkJoin_prefix hc hp hw run
+
+/-- Both threads remain totally correct on compatible parts of the *same*
+whole, which also contains the original frame and the current bank. -/
+theorem Total.forkJoin_prefix {child : Process R S Unit} {U V : Set R.carrier}
+    (hc : child.Total I U (fun _ => V)) (hp : m.Total I P Q)
+    {s : S} {f w : R.carrier} {z : (child.forkJoin m).Config}
+    (hw : w ∈ R.sep (R.sep (R.sep U P) {f}) (I s))
+    (run : (child.forkJoin m).Reaches ((child.forkJoin m).start, s, w) z) :
+    z.2.2 ∈ R.sep (R.sep (R.sep {a | child.Must I (fun _ => V) z.1.1 a}
+      {b | m.Must I Q z.1.2 b}) {f}) (I z.2.1) :=
+  Silmaril.Proofs.SSA.CSLAudit.Process.Total.forkJoin_prefix hc hp hw run
 
 end Silmaril.SSA.SeparationInstitution.Process
 
