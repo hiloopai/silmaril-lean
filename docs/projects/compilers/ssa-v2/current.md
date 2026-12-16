@@ -19,7 +19,7 @@ and [kernel replay totals](checks.md) retain their original cutoffs.
 
 ## Changes since the historical matrix
 
-Public main through [`ab842b5`](https://github.com/hiloopai/silmaril-lean/commit/ab842b557dd3cd64007ef6d04c57603d1c12a849),
+Public main through [`2fab08c`](https://github.com/hiloopai/silmaril-lean/commit/2fab08c1bbe29771c06728fc31ea87747a80e0f7),
 16 December 2026. The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself.
@@ -34,9 +34,11 @@ Some results below merged before that guide itself.
 | [Threaded S8 · #12652](../ssa-heap-total.md) | **Proved with one total typing on the standard heap.** Full λ_lab equality, either flag, region or label. Retains the contract and effects. | [Two partial typings fail for the inner flag](../ssa-heap-cycles.md). The partial outer case is open. [Two total typings can fail with other contracts](../ssa-total-exits.md). |
 | [Base M8 · #12638](../ssa-finite-exchange.md) | **Restricted validity.** With separate preserved ownership and primitive exchange at every exposed pair, both prefixes total or both finitely branching in every frame suffice. | Mixing the two restrictions fails. Grades alone can hide a ghost action. [Semantic exchange with I9 and nonblocking](comparisons/actions.md) holds. General derivability under I9 fails. |
 | [Base §4.9, M9 · #12632](comparisons/resources.md#m9-and-the-rule-for-loops) | **Negative for uniform derivability.** Even the local removal equation, valid in the token model, is underivable with either the bare table or the extra valid round premise. Registering refill derives removal and the loop conclusion. | [#12623](comparisons/reset-separation.md) needs the added premise for the loop separation. Semantic M9 [holds](comparisons/reset-reflection.md) with precision, the round premise and either endpoint typing. |
+| [Base M9 at the fixed standard contracts · #12657](comparisons/standard-reset.md) | **Local removal fails in the empty equation table.** A precise predicate on three addresses gives typed endpoints with equal nominal outcomes and no removal derivation. | No total deterministic map can absorb that reset there. The separating observer accepts loop instances with a derivable premise. Admissibility of the loop rule for `Std.specs` remains open. |
 | [Historical powerset C1 · #12641](../ssa-powerset-c1.md) | **Reflection fails.** One call with two ghost arguments gives a finite guarded proof at two independently typable endpoints but no finite §4 proof, even pointwise. The equation holds in every §6 implementation. | Also excludes abstract classes with the framed guard law. Intersection of semantic exit guarantees obstructs unconditional completeness even at reflexivity. §7.4 leaves the class unspecified. Optional extensionality changes the rules. |
 | [Concurrent L1, §§4.8, 4.11–12 · #12628, #12634, #12643, #12650, #12655](concurrent.md#havoc-in-the-original-concurrent-table) | **Partial derivability.** The table separates exchange from absorption by action, size and equation flag. Use `response_iff` to reduce all frames and typed suffixes to one unframed return. | A single existential formula cover requires a uniform size bound. The family of bounded allocation proofs gives unrestricted semantic pool equality. It supplies no single unrestricted derivation. Free can fail exchange. |
 | [Concurrent model §5.8, L3a · #12648](comparisons/nonblocking-paths.md) | **Proved.** Nonblocking tests completion on the same covered finite path, even with repeated observer states. Recording history is allowed in the universal test. | Completion can change the thread run and may diverge. It does not promise a return or extension of every execution. |
+| [Single-action nonblocking · #12656](comparisons/nonblocking-paths.md#one-action-and-the-additive-reset) | **Exact frame condition.** For a primitive followed by return, each fitting frame and finite name avoidance set must admit some frame-preserving step. | A reset on additive resources always has a successor but fails this test. Adding the option to stay put passes the test without making the action persistent. |
 | [K2 · #12654](../ssa-pool-names.md) | **Nominal agreement. Literal converse false.** The pool avoids unused lock names that the scheduler tree may allocate. The differing exits agree under name restriction. | For one allocating thread, literal equality at all exits holds exactly when the machine state supports the entire lock domain. Two allocations can separate literal exits even from an empty table. |
 | [Pool uniformity · #12642](../../ssa-local-divergence.md#directly-typed-standard-labels) | **Restricted on the standard heap.** An inner derivation of the projected round square gives full loop equality. A semantic pool square plus finite ghost alternatives in both rounds and the exit gives both directions of `DivAt`. | The latter preserves divergence at the specified observer state. It says nothing about infinitely many marked moves. A typed inhale can have infinitely many alternatives. The [general negative result](corrections.md#pool-uniformity) uses another machine. |
 | [P4/T3, uniform representation · #12637](comparisons/contexts.md#uniform-representation-fails-in-the-parametric-calculus) | **False even for closed outcomes.** In a parametric model, one frame and three syntactic substitutions suffice. No single safe non-stopping program with holes preserves even the possibility of a return across all three. | This leaves the standard heap by itself separate. The soundness implication for derivable equations stands. The [P6 converse](concurrent.md#adequacy) has its own refutation. |
@@ -48,6 +50,7 @@ Some results below merged before that guide itself.
 
 | Claim and public proof | Decision | Boundary |
 | --- | --- | --- |
+| [Freyd categories · #12658](../ssa-freyd-action.md) | **Both presentations over a fixed distributive base.** The action is recovered exactly. The native symmetric premonoidal category is recovered up to isomorphism respecting its comparisons and pure functor. | Requires central chosen tensor comparisons and preservation of finite coproducts. This comparison adds no iteration operator. |
 | [Model classes · #12633](../ssa-unconditional-consequence.md) | **Premise-free validity differs over Set.** Removing a repeated scan is valid in every strong Elgot monad on Set. An indexed Elgot Freyd model on Set separates the open terms. Their only impure construct is iteration. | Finite input restores this rewrite. The [ideal model transfer · #12624](../ssa-principal-consequence.md) concerns a different background. Neither result identifies all model classes. |
 | [RA and Dvir–Kammar–Lahav traces · #12631](comparisons/ra-release.md) | **Strict implication.** Exact framed refinement implies concrete and abstract trace inclusion for branching acquire reads followed by a reply-dependent finite list of release writes. Both converses fail, even hiding the final reader. | `one_packing_iff` quantifies over all admissible snapshots and starting views. A single compact clock packing at one state can miss a write. |
 | [Alternating reads and writes · #12645](comparisons/ra-sequence.md) | **Exact characterization.** On all compatible finite histories, framed refinement is inclusion of uninterrupted evaluations preserving the complete final memory, view and result. Write-read elimination also holds under interruptions. | Arbitrary packing per snapshot no longer suffices. Pad by the implementation’s write budget. General interrupted trace inclusion is a stronger test. |
@@ -98,7 +101,7 @@ Python 3. The first build includes the SQLite C and machine libraries.
 Each test then starts a fresh Lean process. This catches missing exports
 that an umbrella import or a previous example could mask. The script
 checks transitive axioms of the selected declarations and named theorems
-in the [three worked clients](clients.md). It also runs the standalone
+in the [three worked clients](clients.md). It checks the partition of the 28 notes and runs the standalone
 examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.md)
 and [institution](../ssa-institution-atlas.md) guides.
 
@@ -110,6 +113,22 @@ from concurrent.futures import ThreadPoolExecutor
 from collections import defaultdict
 
 d = Path("docs/projects/compilers/ssa-v2")
+last = defaultdict(int)
+with (d / "sections.tsv").open() as f:
+    intervals = list(csv.DictReader(f, delimiter="\t"))
+for row in intervals:
+    note = row["note"]
+    assert last[note] + 1 == int(row["first"]) <= int(row["last"]), note
+    last[note] = int(row["last"])
+with (d / "files.tsv").open() as f:
+    paths = {r["path"] for r in csv.DictReader(f, delimiter="\t") if r["work"] == "Notes"}
+assert paths == {"notes/" + n + ".md" for n in last}
+assert (len(last), len(intervals), sum(last.values())) == (28, 1009, 29356)
+review = (d / "release.md").read_text().split("## Claims in the 28 notes")[1].split("### Checks")[0]
+keys = [n for row in review.splitlines() if row.startswith("| `")
+        for n in re.findall(r"`([^`]+)`", row.split("|")[1])]
+assert sorted(keys) == sorted(last)
+
 names = defaultdict(list)
 with (d / "current-api.tsv").open() as f:
     for row in csv.DictReader(f, delimiter="\t"):
@@ -147,6 +166,7 @@ def check(item):
         assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
     return key
 
+assert (sum(map(len, names.values())), len(names)) == (339, 100)
 with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
     for key in pool.map(check, blocks.items()):
         print(key, "OK")
@@ -156,7 +176,7 @@ PY
 ```
 
 To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **326 names, 97 individual imports, 15 worked
+result for this version is **339 names, 100 individual imports, 15 worked
 examples**. The check establishes visibility, elaboration and axiom
 dependencies. For kernel replay of the new theorem run
 

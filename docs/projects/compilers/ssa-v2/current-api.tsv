@@ -108,3 +108,6 @@ UB	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder.Thms	Silmaril.Machine.MemInt
 12653	Silmaril.SSA.RARelease.Overwrite.Thms	SSA.RARelease.Overwrite	absorb necessary separation framed_iff
 12654	Silmaril.SSA.PoolNames.Thms	SSA.PoolNames	scheduler_iff pool_iff literal_iff collision renamed initial_collision
 12655	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	cover_iff keys_in_support chains_no_cover alloc_cover covers_input pools_of_cover
+12656	Silmaril.SSA.NonblockingPaths.Reset.Thms	SSA.NonblockingPaths	Op.psiNb_iff Reset.step_iff Reset.covered_without_end Reset.not_psiNb Reset.not_persistent
+12657	Silmaril.SSA.StandardReset.Thms	SSA.StandardReset	separation not_removal no_total_absorption absorption_forces_divergence
+12658	Silmaril.SSA.FreydAction.Thms	SSA.FreydAction	representable_iff roundTrip_eq ofNativeRepresentation comparisonEquiv

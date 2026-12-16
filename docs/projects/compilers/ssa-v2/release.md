@@ -89,7 +89,7 @@ rule does not establish admissibility in an older table.
 
 | Note keys | Statements and decisions |
 | --- | --- |
-| `lambda-iter-and-eec`, `proofs` | [§§1–9](sequential.md) cover syntax, derived equations, the Freyd correspondence, substitution, translations, duality, semantics and completeness of the two fragments. [Corrections and hypotheses](comparisons/foundations.md) include the parameter of iteration, existence of algebra colimits, pure uniformity, the answer object and consistency. [The translations](comparisons/translations.md) invert up to equations. [Syntactic purity of a computation is not reflected by duality](current.md#eec-duality-and-purity). |
+| `lambda-iter-and-eec`, `proofs` | [§§1–9](sequential.md) cover syntax, derived equations, [the two Freyd presentations](../ssa-freyd-action.md), substitution, translations, duality, semantics and completeness of the two fragments. [Corrections and hypotheses](comparisons/foundations.md) include the parameter of iteration, existence of algebra colimits, pure uniformity, the answer object and consistency. [The translations](comparisons/translations.md) invert up to equations. [Syntactic purity of a computation is not reflected by duality](current.md#eec-duality-and-purity). |
 | `ssa` | [Lexical §§1–2](comparisons/lexical.md) and [ordinary §§3–4](comparisons/ordinary.md) include substitution, where laws, dominance, nesting and dead code. Restrict the affected where laws by reachability or syntactic avoidance. DC1 already has a proof. [Paper expression](../ssa-expression-reflection.md) and [region](../ssa-lexical-reflection.md) reflection settle §5.3. [Typed CPS](../ssa-closure-paths.md) covers infinite paths on the emitted graph. |
 | `heap-monad` | [§§1–5](comparisons/resources.md) cover the closed tensor, restriction, local monad, commutativity and global realization. [§6](assertions.md#heaps) includes partial iteration, algebra closure and accessibility. General total iteration and the proposed pointwise PER tensor fail. |
 | `lab-assertions-ideas`, `lab-sigma` | [Transformers](comparisons/transformers.md) compare guards, frame failure, promotion, targets A–D and the two readings with observable truth values. Promotion has a nonescape premise. Finite exits, tagged faults and liberal predicates make different distinctions. |
@@ -119,7 +119,7 @@ rule does not establish admissibility in an older table.
 - [The original corrections](corrections.md#at-the-pin) affect
   composition of runs, witnesses, simulation and syntax. Check the
   repaired statement **and** the negative example where available.
-  [Coupled effects and the answer object](comparisons/foundations.md),
+  [Coupled effects and the answer object](sequential.md#models),
   [erasable ghosts](../ssa-concurrent-syntax.md), [active read-only
   invariants](comparisons/base-invariant.md) and [private resets](comparisons/implementations.md)
   give examples in which a seemingly stronger conclusion fails.
@@ -170,10 +170,10 @@ unrestricted statement. It need not decide all its special cases.
 - **Conjectures with a specified test.** General threaded S8,
   uniform M9 derivability and I9-only M8 derivability have negative
   answers. The [standard partial outer S8](../ssa-heap-total.md)
-  and [fixed-table M9](comparisons/resources.md#m9-and-the-rule-for-loops)
+  and [fixed-table M9](comparisons/standard-reset.md)
   are narrower questions. [Restricted M8 validity](../ssa-finite-exchange.md)
   uses an ownership and exchange certificate. Other variations
-  include [unmeasured standard pool feedback](../../ssa-local-divergence.md),
+  include [standard pool feedback with infinite ghost choice](../../ssa-local-divergence.md),
   [standard-only context representation](comparisons/contexts.md)
   and [pool-only determinism](../ssa-deterministic-rule.md).
   These cannot reopen an unrestricted statement already refuted.
