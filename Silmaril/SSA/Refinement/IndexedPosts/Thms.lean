@@ -45,4 +45,62 @@ theorem returns_of_safe (hs : M.SafeDRev sem Q Sp D c p) (hQ : Monotone Q) :
 
 end General
 
+/-- Counting names is monotone. -/
+theorem atLeast_mono {A Y : Type u} {n : ℕ} :
+    Monotone (atLeast (A := A) (Y := Y) n) :=
+  Proofs.atLeast_mono
+
+/-- Renaming both the known names and the result preserves the test. -/
+theorem count_rename {A Y : Type u} [SMul (FinPerm A) Y]
+    (π : FinPerm A) (n : ℕ) (D : Finset A) (x : Y) :
+    π • x ∈ atLeast n (D.map π.toEmbedding) ↔ x ∈ atLeast n D :=
+  Proofs.count_rename π n D x
+
+section Heap
+open JoinInvariant
+
+variable {A : Type} [DecidableEq A] [Infinite A] {l : A} {D : Finset A}
+  {Q : Finset A → Set (PUnit.{1} × Part A (Heap A) A)}
+
+/-- With no environment moves the immediate return learns no new
+names. The start can already know any superset of the original ones. -/
+theorem ret_requires (hl : l ∈ D)
+    (h : Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0)) :
+    ∀ D₀, D ⊆ D₀ → (.unit, part l 0) ∈ Q D₀ :=
+  Proofs.ret_requires hl h
+
+/-- Literal (H2) fails even on a return if the post can reject
+a larger initial reservation. -/
+theorem fixed_count (hl : l ∈ D) :
+    let Q := fun (d : Finset A) => {_x : PUnit.{1} × Part A (Heap A) A | d.card = D.card}
+    (Std.modelD16 A).Mt.SafeDRev sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) ∧
+      ¬ Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) :=
+  Proofs.fixed_count hl
+
+/-- The return clause of (H3) fails for a monotone post. The fork
+must introduce an extra name even when its handle is consumed. The
+observationally equal immediate return can stay at the initial count. -/
+theorem hidden_count (hl : l ∈ D) :
+    let M := (Std.modelD16 A).Mt
+    let Q := atLeast (D.card + 1)
+    EquivSRev M sem (fun _ => ∅) D (Tree.ret .unit) (exampleTree l) (part l 0) ∧
+      M.SafeDRev sem Q (fun _ => ∅) D (exampleTree l) (part l 0) ∧
+      Returns M sem Q (fun _ => ∅) D (exampleTree l) (part l 0) ∧
+      ¬ Returns M sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) :=
+  Proofs.hidden_count hl
+
+/-- Any run validity satisfying the outbox clause and (H2) for this
+monotone post must fail (H3), even on these two equivalent programs.
+This statement leaves the fault and stop clauses entirely open. -/
+theorem incompatible (hl : l ∈ D) (R : Code A → Prop)
+    (out : ∀ c, R c → Returns (Std.modelD16 A).Mt sem (atLeast (D.card + 1))
+      (fun _ => ∅) D c (part l 0))
+    (includeSafe : ∀ c, (Std.modelD16 A).Mt.SafeDRev sem (atLeast (D.card + 1))
+      (fun _ => ∅) D c (part l 0) → R c) :
+    ¬ (∀ c c', LeSRev (Std.modelD16 A).Mt sem (fun _ => ∅) D c c' (part l 0) →
+      R c' → R c) :=
+  Proofs.incompatible hl R out includeSafe
+
+end Heap
+
 end SSA.Refinement.IndexedPosts
