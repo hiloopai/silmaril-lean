@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BaseInsertion.Signature.Rules
+public import Silmaril.SSA.BaseInsertion.Signature.ActionRules
 
 /-!
 # Instances of the heap schemas under value substitution and framing
@@ -53,5 +53,23 @@ theorem heap_instance (h : HeapRule P r s) (σ : Subst Γ Δ) (F : Assn (model N
     simp only [RTm.subst, Tm.subst, Tm.up_pure, Subst.lift, subst_wk, Tm.subst_wk,
       Assn.substS_wk, subst_havoc, pt_subst, any_subst]
     rule_by_tag SSA.BaseInsertion.Signature.HeapRule
+
+private theorem precise_subst (σ : Subst Γ Δ) (h : Silmaril.SSA.FixIgnores.Precise Q) :
+    Silmaril.SSA.FixIgnores.Precise (Q.substS σ) := by
+  intro δ
+  rw [← Assn.substS_wk, RTm.fam_substS]
+  exact h _
+
+theorem havoc_instance (h : HavocRule P r s) (σ : Subst Γ Δ) (F : Assn (model N) Δ) :
+    HavocRule ((P.substS σ).star F) (r.subst σ) (s.subst σ) := by
+  cases h with
+  | commute f Q v e r hf hq hp =>
+    simp only [subst_havoc, RTm.subst, Assn.substS_wk]
+    refine .commute f _ _ (e.subst σ) _ hf (precise_subst σ hq) ?_
+    simpa only [csubst] using side σ F hp
+  | past f Q v e r hq hp =>
+    simp only [subst_havoc, RTm.subst, Assn.substS_wk]
+    refine .past f _ _ (e.subst σ) _ (precise_subst σ hq) ?_
+    simpa only [csubst] using side σ F hp
 
 end SSA.BaseInsertion.Signature.Proofs

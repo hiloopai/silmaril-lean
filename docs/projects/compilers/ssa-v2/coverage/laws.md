@@ -3,8 +3,8 @@
 **[Neel Krishnaswami][notice]** wrote *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. This supplement compares
 `notes/concurrent/{syntax,proofs-syntax,equations,proofs-laws}.md`
-with his [pinned calculus][port]. Names in [`SSA.LawsAudit`][api]
-are new Silmaril proofs. The [rule comparison][rules] and
+with his [pinned calculus][port]. The proofs in [`SSA.LawsAudit`][api] and
+[`SSA.FiniteFeedback`][feedback] are new Silmaril work. The [rule comparison][rules] and
 [release decisions][release] cover the constructor lists and separate
 work on substitution, preservation of typing and sequencing.
 
@@ -112,6 +112,41 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
   `Examples.dead_arm` permits arbitrary thread syntax in an untaken
   branch even with a total unit-grade typing.
 
+### §4.14. Finite exits under simulation
+
+**The exits agree without a variant.** [`FiniteFeedback.standard`][feedback]
+takes the §4.6 typings in the standard heap and a derivation of the
+substituted square at either flag. It retains the total, possibly
+effectful mediator `h` **before the second loop**. Neither of the
+determinism/nonblocking alternatives is needed for this conclusion.
+
+* [`ExitsAt`][exits] compares [`Pool.Ends`][ends], the observation
+  `E(e)` of `notes/concurrent/model.md` §5.10. At every input in the
+  first invariant and every fitting start beside a named environment,
+  both sides can reach exactly the same pairs of final pool and
+  environment state. All threads must have finished. The table,
+  outbox and remaining resources agree. The environment can move,
+  take a return and interact with children or shared locks.
+* `exits` and `exits_let` take partial safety of the base, both bodies
+  and `h`, and the **full one-round pool equation** at the invariant.
+  The model assumes W1 and equivariant, local actions that invent no
+  names. No bound on the mediator, name retention or preservation of
+  available resources is required.
+* [`unroll_square`][unroll] moves `h` across any finite number of
+  rounds, keeping the common exit code. In the forward proof, append
+  `h` followed by the second loop beyond the first run’s cutoff.
+  In reverse, [`cut_after_prefix`][splice] cuts the second loop after
+  `h`, with divergence on exhaustion. Moving `h` back leaves
+  `h; ⊥` at the cutoff. Its thread can neither return nor stop.
+  [`ends_replace`][splice] therefore restores the first loop without
+  losing the exit.
+
+The cutoff can depend on the finite run. The theorem does not fix the
+matching schedule or the final set of known names. **Finite coverage
+(`Covers`) can differ.** In the [exhale example](../comparisons/contexts.md#scope-of-414)
+neither loop exits, yet an environment can reclaim the cell on only one
+side. The theorem makes no claim about `DivAt` or `Infs`.
+
 ### Limits of the comparison
 
 The [threaded feedback counterexamples](../comparisons/contexts.md#scope-of-414)
@@ -151,6 +186,39 @@ example : (Refill.eitherCell ℕ).Avail := Refill.available
 #print axioms Peak.cancel
 ```
 
+For §4.14, build both public headers and run the following as
+`Feedback.lean`. It applies the result to the exhale counterexample.
+
+```sh
+lake --wfail build +Silmaril.SSA.FiniteFeedback.Thms +Silmaril.SSA.ContextsComparison.Feedback.Thms
+lake env lean -DwarningAsError=true Feedback.lean
+```
+
+```lean
+module
+import Silmaril.SSA.FiniteFeedback.Thms
+import Silmaril.SSA.ContextsComparison.Feedback.Thms
+
+open SSA SSA.Ref SSA.ContextsComparison.Feedback
+
+example (b : Bool) :
+    FiniteFeedback.ExitsAt loop (give.ssubst loop) (full Fx.detNb) ∧
+    ¬ CEqLab (Std.poolEq ℕ) empty loop (give.ssubst loop) (full Fx.detNb) := by
+  refine ⟨?_, simulation_fails _⟩
+  exact FiniteFeedback.standard (K := empty) (J' := empty)
+    (ε := Fx.one) (ε' := Fx.one) (εh := Fx.detNb) (.stoup .part)
+    (body_typed (full Fx.one) .part) (body_typed empty .part)
+    give_typed (simulation_square b)
+
+#print axioms FiniteFeedback.exits
+#print axioms FiniteFeedback.standard
+```
+
+[feedback]: ../../../../../Silmaril/SSA/FiniteFeedback/Thms.lean
+[exits]: ../../../../../Silmaril/SSA/FiniteFeedback/Defs.lean
+[ends]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolEnv/Defs.lean
+[unroll]: ../../../../../Silmaril/SSA/FiniteFeedback/Unroll/Thms.lean
+[splice]: ../../../../../Silmaril/SSA/FiniteFeedback/Splice/Thms.lean
 [notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
 [port]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
 [api]: ../../../../../Silmaril/SSA/LawsAudit/Thms.lean

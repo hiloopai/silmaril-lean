@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BaseInsertion.Signature.Rules
+public import Silmaril.SSA.BaseInsertion.Signature.ActionRules
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Redirect
 
 /-!
@@ -73,6 +73,18 @@ theorem heap_redirect {P : Assn (model N) Γ} {r s : RTm (model N) Γ l .reg}
   | _ =>
     simp only [redirect, input, redirect_wk, redirect_one, redirect_havoc]
     first | rule_by_tag SSA.BaseInsertion.Signature.HeapRule; assumption | rule_by_tag SSA.BaseInsertion.Signature.HeapRule
+
+theorem havoc_redirect {P : Assn (model N) Γ} {r s : RTm (model N) Γ l .reg}
+    (h : HavocRule P r s) (x : Var Γ loc) : HavocRule P (redirect x r) (redirect x s) := by
+  cases h with
+  | commute f Q v e r hf hq hp =>
+    simp only [redirect_havoc, redirect]
+    apply HavocRule.commute f Q _ e _ hf hq
+    rwa [input_pre]
+  | past f Q v e r hq hp =>
+    simp only [redirect_havoc, redirect]
+    apply HavocRule.past f Q _ e _ hq
+    rwa [input_pre]
 
 /-- Semantic equations may only be used as a target of the interpretation. -/
 abbrev rich (N : Type) [DecidableEq N] [Infinite N] : Specs (model N) :=

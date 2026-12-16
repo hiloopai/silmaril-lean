@@ -68,10 +68,10 @@ private theorem change_l (hl : L.set Fx.none = L'.set Fx.none) (hm : M.set Fx.no
   simpa only [LabTest, Accepts, LTyR.at_eq_of_set_eq hl, LTyR.at_eq_of_set_eq hm] using h
 
 private theorem no_barrier {m : Mode} {ε : Fx}
-    (d : WithHeap (.reg m L r P ε))
+    (d : WithActions (.reg m L r P ε))
     (ro : ε.ro) (hp : emp ∈ P.sat γ) (b : Barrier inv r γ) (hi : inv) : False := by
   rcases b hi with b | ⟨x, f, b⟩
-  · exact b (((withHeap_sound d γ).2 .ro ro).1 emp hp emp emp (join_emp _))
+  · exact b (((withActions_sound d γ).2 .ro ro).1 emp hp emp emp (join_emp _))
   · exact b (((red_sound d x γ).2 .ro ro).1 emp hp f f (join_comm (join_emp f)))
 
 private theorem change_r (hl : L.set Fx.none = L'.set Fx.none) (h : RegTest inv w L r P) :
@@ -96,7 +96,7 @@ private theorem app_test {t : RTm (model N) Γ l (.lab (.arr A))} {v u : Tm sig 
 
 set_option maxHeartbeats 2500000 in
 private theorem test_step {c} {j : Judg (model N) (effects N)}
-    (hc : c = .roInv → inv) (d : Step (specs N) (effects N) (fun i => WithHeap i ∧ Test inv w i) c j) : Test inv w j := by
+    (hc : c = .roInv → inv) (d : Step (specs N) (effects N) (fun i => WithActions i ∧ Test inv w i) c j) : Test inv w j := by
   cases d
   case lam h => exact lam_test h.2
   case app h _ _ => exact app_test (fun _ => rfl) h.2
@@ -115,7 +115,7 @@ private theorem test_step {c} {j : Judg (model N) (effects N)}
     exact accepts_wk (h.2 (γ, b) a hb (probe_wk w t γ b a g))
   case thenLab h _ => simpa only [Test, LabTest, Accepts, LTyR.at_seq] using h.2
   case eqEffectLab h he _ _ => exact change_l rfl he h.2
-  case observe h => exact observe_test (ValidReg.typ (withHeap_sound h.1))
+  case observe h => exact observe_test (ValidReg.typ (withActions_sound h.1))
   case bot => exact fun _ hw => hw.elim
   case conseq h hp => exact fun γ hw => h.2 γ (hp γ hw)
   case narrowReg h sub => exact narrow_r sub h.2
@@ -144,7 +144,7 @@ private theorem test_step {c} {j : Judg (model N) (effects N)}
   case congInhale h => exact ⟨inhale_test h.2.1, inhale_test h.2.2⟩
   case congApp h e => exact ⟨app_test (fun _ => rfl) h.2.1, app_test e h.2.2⟩
   case congObserve h =>
-    have v := withHeap_sound h.1
+    have v := withActions_sound h.1
     exact ⟨observe_test (ValidReg.typ v.1), observe_test (ValidReg.typ v.2.1)⟩
   case fixUnique h g => exact ⟨g.2.1, h.2⟩
   case ghostAssnInhale he h | ghostAssnObserve he h =>
@@ -152,19 +152,19 @@ private theorem test_step {c} {j : Judg (model N) (effects N)}
     exact ⟨h.2, h.2⟩
   case ax _ _ h => exact h.elim
   all_goals
-    try casesm* WithHeap _ ∧ Test inv w _
+    try casesm* WithActions _ ∧ Test inv w _
     simp only [Test] at *
     try apply And.intro
     all_goals first | assumption | exact fun _ _ _ g => False.elim g
 
-theorem necessary {j : Judg (model N) (effects N)} (d : WithHeap j) : Test True w j := by
+theorem necessary {j : Judg (model N) (effects N)} (d : WithActions j) : Test True w j := by
   induction d with
   | infer s d ih => exact test_step (fun _ => trivial) (step_mono (fun j h => ⟨d j h, ih j h⟩) s)
-  | heap _ _ _ hr hs => exact ⟨hr, hs⟩
+  | equation _ _ _ hr hs => exact ⟨hr, hs⟩
 
 theorem necessary_noInv {j : Judg (model N) (effects N)}
     (d : On (specs N) (effects N) (· ≠ .roInv) j) : Test False w j :=
   induction_step (fun _ _ hc hs =>
-    test_step hc (step_mono (fun _ h => ⟨ofDer (toDer h.1), h.2⟩) hs)) d
+    test_step hc (step_mono (fun _ h => ⟨ofHeap (ofDer (toDer h.1)), h.2⟩) hs)) d
 
 end SSA.BaseInsertion.Signature.Proofs
