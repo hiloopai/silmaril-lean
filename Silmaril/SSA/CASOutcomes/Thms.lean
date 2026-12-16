@@ -29,4 +29,16 @@ theorem success_iff (e : m.val l = some ⟨h⟩) (hc : h.Chain) :
         m' = m.insert l ⟨h.add (h.lastTs + 1) (Nat.succ_pos _) (w', U)⟩ :=
   Proofs.success_iff e hc
 
+/-- Two updates by a writer, then a choice for an observer still at the
+original timestamp. It can either acquire the first update on mismatch,
+strictly raising its view, or read the second and succeed. -/
+theorem stale_or_success (e : m.val l = some ⟨h⟩) (hc : h.Chain)
+    (hv : V.ts l = h.lastTs) (hd : b ≠ w) :
+    ∃ V₁ m₁ V₂ m₂ U V₃ m₃,
+      Step l h.lastVal b V m (.inr .unit) V₁ m₁ ∧
+      Step l b w V₁ m₁ (.inr .unit) V₂ m₂ ∧
+      Step l w w' V m₂ (.inl b) U m₂ ∧ V.ts l < U.ts l ∧
+      Step l w w' V m₂ (.inr .unit) V₃ m₃ :=
+  Proofs.stale_or_success e hc hv hd
+
 end SSA.CASOutcomes
