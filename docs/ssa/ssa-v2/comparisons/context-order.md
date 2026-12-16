@@ -59,6 +59,38 @@ unconsumed result and an active continuation.
    Splitting back has zero stuttering measure, so the merged state
    has no transition either. X1 accounts for changes of known names.
 
+## Replacing a continuation and iterating a comparison
+
+The new results keep the **typed premises** specified in §4.12 for
+these congruences. They do not require that the two programs be equal.
+Use the refinement direction needed by the client.
+
+| Obligation | Checked result and premises |
+| --- | --- |
+| §4.2, the step that reflects | [`sync_heads`][sync] constructs the exact `PRel` needed by X2 from the two views of the same shadow. Until the distinguished right return, a lower endpoint without a bottom thread has matching upper roots. |
+| O1–O2, synchronization | [`sync`][sync] transports all five observations from Krishnaswami’s [`SyncM`][oldsync]. It needs known starts on both sides, a known principal with an admissible stop token, monotone right post, pointwise comparisons and upper run fault freedom. `sync_none` needs no continuation comparisons. |
+| O2, sequencing on the right | [`bind_elim` and `bind_right`][sync] use a partially typed prefix, monotone intermediate and stop posts, both composites in the domain, and a continuation comparison at each supported, allowed return. |
+| O2–O3, loop congruence | [`dagger_cut`, `dagger` and `dagger_equiv`][loop] use supported body functions with the same monotone restart invariant. At every supported input in the invariant, both bodies have partial typings and are compared on the five-observation domain. The principal stop post is empty. |
+
+The machine assumptions of `bind_left` also suffice for these laws.
+At the right return, first synchronize with a pool containing the
+**upper siblings and the lower principal**. No other right return is
+possible there. [Replacement from the upper pool][replace] then
+gives the comparison without assuming safety of that intermediate pool.
+
+The synchronization proof uses Krishnaswami’s weaker `GoodM` and
+`sync_untilM` from `0073283811a26494f0d9949b79fb87b73d97a6fe` and
+adapts his `PoolCong` and `PoolSync`. A shadow thread either comes by
+injecting left results or has a nodewise safety proof. This is
+stronger than a bound on reachable returns alone.
+
+For loops, replace the continuation and then the first round of each
+finite cut. Use `cut_stuck` with the upper loop as fallback. The other
+four clauses, including infinite executions, follow from the
+[released typed loop theorem][oldloop]. The proof does not establish
+loop congruence for bodies given only run-valid triples, or unrestricted
+loop uniformity.
+
 ## Reproduce
 
 Save the Lean block as `Cut.lean` outside the library.
@@ -121,6 +153,50 @@ example (c c' : Program) (d : PUnit → Program) (Sp : Finset ℕ → Set (Part 
 #print axioms Context.bind_left
 ```
 
+Save this example as `Loop.lean`. It uses a constant restart invariant
+in the counter model. The theorem also allows name-dependent invariants.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.SSA.Refinement.Context.Loop.Thms
+lake env lean -DwarningAsError=true Loop.lean
+lake env leanchecker --fresh Silmaril.SSA.Refinement.Context.Loop.Thms
+```
+
+```lean
+module
+import Silmaril.SSA.Refinement.Context.Loop.Thms
+
+open SSA SSA.Nom SSA.Pool SSA.Refinement SSA.Machine.DetCounter
+open SSA.Refinement.Observations.Examples
+attribute [local instance] parts tokens
+
+abbrev Body := PUnit → SSA.Tree (thrSigF ℕ PUnit sig).R (PUnit ⊕ PUnit)
+
+example (c d : Body) (s : Finset ℕ) (I : Set (PUnit × Part ℕ World PUnit))
+    (hc : FunSupports (↑s : Set ℕ) c) (hd : FunSupports (↑s : Set ℕ) d)
+    (typed : ∀ f ∈ ({c, d} : Set Body), ∀ B a p, s ⊆ B → (a, p) ∈ I →
+      (mach ℕ).SafeDRev sem (fun _ => sumPost Set.univ I) (fun _ => ∅) B (f a) p)
+    (le : ∀ B a p, s ⊆ B → (a, p) ∈ I → NoFault.LeS (mach ℕ) sem (fun _ => ∅) B (c a) (d a) p)
+    (init : (PUnit.unit, owned) ∈ I) :
+    NoFault.LeS (mach ℕ) sem (fun _ => ∅) s (SSA.Tree.dagger c .unit) (SSA.Tree.dagger d .unit) owned := by
+  apply Context.dagger tok_w1 mach_persAct mach_equivariant mach_noInvent sem_equivariant
+    (J := fun _ => I) (fun _ _ _ => subset_rfl) hc hd
+    (fun B a p sub _ mem => typed c (by simp) B a p sub mem)
+    (fun B a p sub _ mem => typed d (by simp) B a p sub mem)
+    (fun B a p sub _ mem => le B a p sub mem) (Finset.Subset.refl _) _ init
+  intro π _
+  rw [SSA.Tree.smul_ret]
+
+#print axioms Context.sync
+#print axioms Context.bind_right
+#print axioms Context.dagger
+```
+
+[sync]: ../../../../Silmaril/SSA/Refinement/Context/Sync/Thms.lean
+[loop]: ../../../../Silmaril/SSA/Refinement/Context/Loop/Thms.lean
+[oldsync]: ../../../../Silmaril/SSA/KrishnaswamiPoolLaws/Thread/PoolSync/Thms.lean
+[replace]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Pullback/Thms.lean
+[oldloop]: ../../../../Silmaril/SSA/KrishnaswamiRevised/Thread/PoolLoopCong6/Thms.lean
 [resume]: ../../../../Silmaril/SSA/Refinement/Context/Resume/Thms.lean
 [rs]: ../../../../Silmaril/SSA/KrishnaswamiRuns/Thread/PoolResume/Thms.lean
 [j4]: run-bind.md
