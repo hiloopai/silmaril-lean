@@ -5,7 +5,8 @@ of *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 The [port][port] preserves that development. This supplement compares
 mathematical claims in six files of `notes/` at that pin. The discard,
 fractional inhale, segment coverage, single-cell, integer-loop and finite
-typing proofs below are new Silmaril work. See the [source credits][credits] for the background results.
+typing proofs below are new Silmaril work. See the [source credits][credits]
+for the background results.
 
 ## heap-monad
 
@@ -49,8 +50,9 @@ heaps in the precondition. **Powerset** compares all their extensions.
   inputs. RR, RW, WR and WW specialize the Plotkin–Power laws.
   AR and AW retain the address. AF discards it and requires infinite
   addresses for validity on all finite heaps. WF and RF discard the
-  preceding write and unused read respectively. Forwarding through a local call preserves a framed
-  cell. Exchange by strict locality excludes reuse across the two calls.
+  preceding write and unused read respectively. Forwarding through a
+  local call preserves a framed cell. Exchange by strict locality
+  excludes reuse across the two calls.
   Ownership alone does not justify deleting a repeated call
   (`flip_not_stable`). `Worked.correct` checks the zero-test example
   on actual regions. `Promotion.promote` compares block interpreters
@@ -60,9 +62,11 @@ heaps in the precondition. **Powerset** compares all their extensions.
 * **Powerset §§1–6, §7.1–3.** [Rules and model][pow] specialize the
   original typed syntax at each environment and input. Label
   subtyping reverses inclusion. The frame on an instruction can be
-  consumed by its continuation. Contract ghosts
-  precede the result. The semantic predicate oracle admits arbitrary covers.
-  S8 lifts simple equations, while S9 reflection fails. M1–6
+  consumed by its continuation. Contract ghosts precede the result.
+  S5 (`eq_remove_frame`) and S8 (`proves_lab`) eliminate framing
+  and lift simple equations **pointwise**, allowing arbitrary covers.
+  S9 reflection fails by effectful simulation, or by pure rewriting
+  when the fixed interpretation identifies two symbols. M1–6
   give continuous bind, least iteration, composition and simulation.
   Bind preserves the empty right supremum only at safe inputs. This is
   why the simulation must be safe even at approximation depth zero.
@@ -84,8 +88,9 @@ heaps in the precondition. **Powerset** compares all their extensions.
   continuation. An empty ghost sort forces empty input. For loops
   the oracle can name the greatest invariant. `heap_iff` proves
   completeness of finite typing for the four heap contracts, even with
-  finite address spaces. Normalization with only the proposed entailment axioms
-  E1–5 in a restricted logical syntax remains outside this proof.
+  finite address spaces. This gives S5 for finite typings. It does
+  not construct finite proofs of S5 and S8 for equations or normalize
+  derivations using only E1–5 in a restricted logical syntax.
 * **Ideas §§6–7, powerset §7.4–8.** The [integer template][integer]
   proves the §6.3 Π⁰₂ lower bound for both judgements. Three fixed
   pure symbols suffice. The varying unary numeral codes a machine.
@@ -99,8 +104,9 @@ heaps in the precondition. **Powerset** compares all their extensions.
   [C2–4][transform] distinguish the loop-free bit counterexample,
   the unit action with a **common contract**, and Ext with derivable
   endpoint typings. C3 without a shared contract is a separate question.
-  Ext alone cannot supply missing typings. The four heap contracts
-  suffice with all predicates and infinite addresses.
+  Ext alone cannot supply missing typings. For the four contracts,
+  [`HeapTheory.complete`][c4] needs all predicates and valid
+  schemas. The proof for all six uses infinite addresses for AF.
 
 ## lab-sigma
 
@@ -109,12 +115,13 @@ heaps in the precondition. **Powerset** compares all their extensions.
   On full powersets preservation of arbitrary joins characterizes relations.
   Adding binary meets characterizes partial functions. The demonic
   characterization by finite meets and directed unions gives **finite**
-  outcome sets. For internal
-  presheaf tests the representation uses indexed unions and observable
+  outcome sets. For internal presheaf tests the representation
+  uses indexed unions and observable
   equality on outputs. Even joins and binary meets together can fail to
-  recover a point on upper sets of the naturals. A dominance need not contain false. Semidecidable
-  tests need effective indexing for a general countable union rule. A semidecidable join
-  relation suffices for separation in that setting. Wand can fail.
+  recover a point on upper sets of the naturals. A dominance need
+  not contain false. Semidecidable tests need effective indexing for
+  a general countable union rule. A semidecidable join relation
+  suffices for separation in that setting. Wand can fail.
 * **§§4–8.** May success means some finite return, even in the presence
   of other divergent branches. Liberal partial correctness tests all finite
   returns. Classical complement duality also holds for nondeterministic
@@ -130,6 +137,14 @@ heaps in the precondition. **Powerset** compares all their extensions.
   Varying the support allows every singleton. The effective topos, proposed
   guarded lifting, garbage abstraction and syntactic completeness with
   restricted tests remain design questions.
+* **§7 (268–269).** The [integer-loop lower bound][observation] holds
+  for external may tests. Fix the tests and vary the integer input
+  and heap. If one test accepts the unit return on one heap, comparison
+  with jump is Π⁰₂-hard. Otherwise every code passes. Admissibility
+  is a separate question. Both programs pull upward tests back to
+  upward predicates on heaps. If truth is the only permitted test
+  on **both** inputs and outputs, the loop is admissible exactly
+  when the coded machine is total.
 
 ## lab-assertions-issues
 
@@ -169,7 +184,8 @@ heaps in the precondition. **Powerset** compares all their extensions.
 * **§3.** [Resumptions][res] distinguish bounded finality at one
   environment from the image of trees at separating tests. Unrestricted
   finality and a single waiting bound across arbitrary named environments
-  fail in the stated examples. These environments can have extra positions. The nominal coproduct and accessibility argument for
+  fail in the stated examples. These environments can have extra
+  positions. The nominal coproduct and accessibility argument for
   the proposed functor are unproved.
 * **§§4.1–4.9, 4.12.** [K1–8 and P0–8][pools] use precise transfers,
   known names, run tokens and synchronized moves. Lemmas 0–3 and
@@ -198,7 +214,7 @@ heaps in the precondition. **Powerset** compares all their extensions.
 Save the Lean block as `Models.lean`. From the repository root run
 
 ```sh
-for m in HeapDiscard FractionalInhale SegmentCoverage PowersetLaws PowersetNormal; do
+for m in HeapDiscard FractionalInhale SegmentCoverage PowersetLaws PowersetNormal PowersetObservation; do
   lake build --wfail +Silmaril.SSA.$m.Thms
   lake env leanchecker --fresh Silmaril.SSA.$m.Thms
 done
@@ -213,6 +229,7 @@ import Silmaril.SSA.RuleCorrespondence.Designs
 import Silmaril.SSA.SegmentCoverage.Thms
 import Silmaril.SSA.PowersetLaws.Thms
 import Silmaril.SSA.PowersetNormal.Thms
+import Silmaril.SSA.PowersetObservation.Thms
 
 open Silmaril.SSA
 
@@ -222,6 +239,13 @@ open Silmaril.SSA
 #print axioms PowersetLaws.bare_pi2_hard
 #check PowersetNormal.finite_iff_pointwise
 #check PowersetNormal.op_inversion
+
+open PowersetObservation in
+example (n : ℕ) : Equation {Set.univ} n ↔ PowersetLaws.Valid n :=
+  (equation_iff _ n).trans (imp_iff_right ⟨Set.univ, rfl, SSA.SepAlg.emp, trivial⟩)
+
+open PowersetObservation in
+example (n : ℕ) : Equation {∅} n := by simp [equation_iff]
 
 open PowersetLaws in
 example (n : ℕ) (h : Valid n) :
@@ -253,11 +277,13 @@ example : Conditions finiteOnly ∧ bind (ret ()) (fun _ => finiteOnly) ≠ fini
 [pow]: ../../../../../Silmaril/SSA/AssertionPowerset.md
 [transform]: ../comparisons/transformers.md
 [c1]: ../../ssa-powerset-c1.md
+[c4]: ../../../../../Silmaril/SSA/AssertionPowerset/HeapTheory/Thms.lean
 [exchange]: ../../../../../Silmaril/SSA/RegionExchange.md
 [integer]: ../../../../../Silmaril/SSA/PowersetLaws/Thms.lean
 [normal]: ../../../../../Silmaril/SSA/PowersetNormal/Thms.lean
 [cell]: ../../../../../Silmaril/SSA/PowersetLaws/Heap.lean
 [sigma]: ../../../../../Silmaril/SSA/AssertionSigma/README.md
+[observation]: ../../../../../Silmaril/SSA/PowersetObservation/Thms.lean
 [rules]: ../comparisons/rules.md
 [designs]: ../../../../../Silmaril/SSA/RuleCorrespondence/Designs.lean
 [havoc]: ../comparisons/havoc-allocation.md
