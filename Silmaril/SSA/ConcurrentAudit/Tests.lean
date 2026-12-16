@@ -82,4 +82,22 @@ example : envOnly ℕ (exit ℕ).wk (term ℕ).wk (pre ℕ) ∧
     Ref.CValidReg (exit ℕ) (term ℕ) (pre ℕ).ex :=
   ⟨visible ℕ, hidden ℕ, restored ℕ⟩
 
+open Ordered in
+example :
+    Pool.Le I.Mt T.sem {0} source target input ∧
+    I.Mt.SafeD T.sem post (fun _ => ∅) {0} source input ∧
+    (∀ G b p, (b, p) ∈ post G → Pool.Le I.Mt T.sem G (suffix b) (suffix b) p) ∧
+    ¬ Pool.Le I.Mt T.sem {0} (source.bind suffix) (target.bind suffix) input :=
+  ⟨prefixes _, source_safe _, continuation, bind_fails _⟩
+
+-- The same two prefixes with a safe continuation at either result.
+open Ordered in
+example (k : Bit → T.Tr Unit) (hk : FunSupports (↑({0} : Finset ℕ) : Set ℕ) k)
+    (ret : ∀ G b p, 0 ∈ G → Pool.SafeRet I.Mt T.sem G (k b) p) :
+    Pool.Le I.Mt T.sem {0} (source.bind k) (target.bind k) input := by
+  have le := prefixes {0}
+  exact bind_order Heap.w1 (Ref.Model.mt_persAct localAct Heap.w1) mt_equivariant mt_noInvent
+    T.sem_smul (fun _ _ _ => Set.Subset.rfl) hk hk le le.safe le.safe'
+    (fun G x p sub _ _ => Pool.LeS.refl (ret G x p (sub (by simp))))
+
 end SSA.ConcurrentAudit.Client

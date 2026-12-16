@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.ConcurrentAudit.Variant.Thms
 public import Silmaril.SSA.ConcurrentAudit.Havoc.Thms
 public import Silmaril.SSA.ConcurrentAudit.Stationary.Thms
+public import Silmaril.SSA.ConcurrentAudit.Ordered.Thms
 public import Silmaril.SSA.ConcurrentAudit.Observations.Thms
 public import Silmaril.SSA.ConcurrentAudit.Guess.Thms
 public import Silmaril.SSA.ConcurrentAudit.Release.Thms
