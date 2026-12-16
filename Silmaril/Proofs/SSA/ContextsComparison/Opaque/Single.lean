@@ -13,7 +13,7 @@ namespace SSA.ContextsComparison.Opaque.Proofs
 open Nom Ref SepAlg
 open scoped ProdAlg
 
-local instance : SepAlg Piece := (inferInstance : NomSepAlg ℤ Piece).toSepAlg
+attribute [local instance] pieces
 
 variable {X : Type} [Nominal ℤ X] {Q : Finset ℤ → Set (X × Piece)}
   {c : threads.Tr X} {D : Finset ℤ} {v w : World}

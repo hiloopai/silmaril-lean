@@ -13,7 +13,7 @@ namespace SSA.ContextsComparison.Opaque.Proofs
 open Nom Ref SepAlg
 open scoped ProdAlg
 
-local instance : SepAlg Piece := (inferInstance : NomSepAlg ℤ Piece).toSepAlg
+attribute [local instance] pieces
 local instance : SepAlg (Tok ℤ Unit) := (inferInstance : NomSepAlg ℤ (Tok ℤ Unit)).toSepAlg
 
 variable {X : Type} [Nominal ℤ X] {Q : Finset ℤ → Set (X × Piece)}
@@ -36,13 +36,13 @@ theorem one_query (hc : Safe Φ Q Sp D p) :
     have ret : good i z = Tree.ret (answer true true z.1.2) := den true true _
     obtain ⟨e, _, _⟩ := h.of_ret ret
     subst t
-    refine .inr ⟨⟨i, z, fun r _ eq => ?_⟩, ?_⟩
-    · dsimp only
-      rwa [← eq]
+    cases i
     rcases z with ⟨γ, o⟩
     rcases hm with e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
     · obtain ⟨q, jq, ju⟩ := swap hj j
-      exact ⟨q, ju, hp D ⟨piece blue, jq, (posted γ x ∅).2⟩⟩
+      refine .inr ⟨⟨γ, fun r _ eq => ?_⟩, q, ju, hp D ⟨piece blue, jq, (posted γ x ∅).2⟩⟩
+      dsimp only
+      rwa [← eq]
     · obtain ⟨_, bad, _⟩ := join_xchg hj.1 j
       exact (Obs.not_join_obs bad.2).elim
   | conseq _ hQ _ ih =>
@@ -80,7 +80,7 @@ theorem one_query (hc : Safe Φ Q Sp D p) :
       have hs := Machine.supports_ret_inr.mp hz
       have suffix := next (hD.trans le) hs hj hv rfl
       have path : Trace k u (Tree.dagger (fun a => C a good) z) t x := by
-        rcases suffix with h | ⟨⟨_, _, h⟩, _⟩
+        rcases suffix with h | ⟨⟨_, h⟩, _⟩
         · exact h _ has_good
         · exact h _ has_good rfl
       refine compose (ih D _ _ hD ha hm j h) hv hj

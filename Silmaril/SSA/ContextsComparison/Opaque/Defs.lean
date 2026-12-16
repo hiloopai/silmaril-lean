@@ -81,4 +81,13 @@ def region (advance exit : Bool) : CTm threads args exits .reg :=
 abbrev Fills := Pool.Fill ℤ I.sig threads.Fml (regHoles I args exits)
 abbrev contract := regTy label (input args)
 
+/-- Exactly the pin's closed scheduler observation, with both resources
+present. The external frame in the counterexample is blue. -/
+abbrev closed {X : Type} [Nominal ℤ X] (c : threads.Tr X) :=
+  I.Mt.withSched.out (run (St.init (Tree.forget c))) both
+
+/-- The nonfaulting outcome set contains at least one return. -/
+def HasExit {X : Type} [Nominal ℤ X] (c : threads.Tr X) : Prop :=
+  ∃ O o, closed c = some O ∧ some o ∈ O
+
 end SSA.ContextsComparison.Opaque

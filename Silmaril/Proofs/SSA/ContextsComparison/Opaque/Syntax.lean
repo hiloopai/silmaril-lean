@@ -33,7 +33,7 @@ theorem typed_region (a b : Bool) :
 abbrev Bit := Unit ⊕ Unit
 abbrev Result := Unit ⊕ Bit
 
-def answer (a b : Bool) : Bit → Result
+@[expose] def answer (a b : Bool) : Bit → Result
   | .inl _ => .inr (if a then .inr () else .inl ())
   | .inr _ => if b then .inl () else .inr (.inr ())
 

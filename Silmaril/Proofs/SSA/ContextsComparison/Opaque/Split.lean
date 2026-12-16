@@ -14,7 +14,7 @@ namespace SSA.ContextsComparison.Opaque.Proofs
 open Nom Ref SepAlg
 open scoped ProdAlg
 
-local instance : SepAlg Piece := (inferInstance : NomSepAlg ℤ Piece).toSepAlg
+attribute [local instance] pieces
 
 abbrev good : Fills := regFill (region true true)
 
@@ -73,7 +73,7 @@ case its endpoint admits a second split with red kept outside. -/
 @[expose] def Control {X : Type} (P : Fills → Prop) (Q : Finset ℤ → Set (X × Piece)) (t : Snap) (x : X) :
     Prop :=
   (∀ r, Has r → P r) ∨
-    (∃ i z, ∀ r, Has r → good i z = r i z → P r) ∧
+    (∃ γ, ∀ r, Has r → good .unit (γ, on) = r .unit (γ, on) → P r) ∧
       ∃ q : Piece, Join q.1 red t.2 ∧ (x, q) ∈ Q t.1
 
 omit [Nominal ℤ X] in
@@ -81,9 +81,9 @@ theorem Control.map {Y : Type} {P P' : Fills → Prop}
     {Q' : Finset ℤ → Set (Y × Piece)} {t x y}
     (h : Control P Q t x) (f : ∀ r, Has r → P r → P' r)
     (g : ∀ q, (x, q) ∈ Q t.1 → (y, q) ∈ Q' t.1) : Control P' Q' t y := by
-  rcases h with h | ⟨⟨i, z, h⟩, q, j, m⟩
+  rcases h with h | ⟨⟨γ, h⟩, q, j, m⟩
   · exact .inl fun r hr => f r hr (h r hr)
-  · exact .inr ⟨⟨i, z, fun r hr e => f r hr (h r hr e)⟩, q, j, g q m⟩
+  · exact .inr ⟨⟨γ, fun r hr e => f r hr (h r hr e)⟩, q, j, g q m⟩
 
 /-- Compose two finite paths. Either the first places no restriction,
 or the suffix is safe with both splits and hence independent. -/
@@ -94,10 +94,10 @@ theorem compose {Y : Type} {H : Finset ℤ → Set (Y × Piece)} {P P' : Fills �
     (k : Trace n u (Φ good) t x)
     (hk : Control (fun r => Trace n u (Φ r) t x) Q t x)
     (f : ∀ r, P r → Trace n u (Φ r) t x → P' r) : Control P' Q t x := by
-  rcases h with h | ⟨⟨i, z, h⟩, q, jq, mq⟩
+  rcases h with h | ⟨⟨γ, h⟩, q, jq, mq⟩
   · exact hk.map (fun r hr => f r (h r hr)) (fun _ e => e)
   · obtain ⟨_, _, v, hv, mv⟩ := post k jq ((safe q mq).safe has_good (Finset.empty_subset _))
-    exact .inr ⟨⟨i, z, fun r hr e => f r (h r hr e)
+    exact .inr ⟨⟨γ, fun r hr e => f r (h r hr e)
       (independent (safe p m) (safe q mq) j jq k hr)⟩, (v, q.2), hv, mv⟩
 
 end SSA.ContextsComparison.Opaque.Proofs
