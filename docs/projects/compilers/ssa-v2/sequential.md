@@ -236,9 +236,19 @@ the effect on a term from the effect at which an equation is derived.
   [`unary_reflection_iff`](../ssa-lexical-reflection.md)
   reduces the converse to one exit and one label per recursive
   group. Packing has a left inverse in the paper rules.
-  Effectful instructions, divergence and arbitrary nesting remain.
-- [ ] **Conjecture** §5.3. Does inherited equality reflect into
-  the paper theory for general lexical regions?
+- [x] §5.3. **Region converse proved.**
+  [`SSA.LexicalReflection.region_iff_inherited`](../../../../Silmaril/SSA/LexicalReflection/Thms.lean)
+  identifies `RegionEq` with inherited equality when both
+  endpoints satisfy `IsPaper`. Only iteration *in expressions*
+  is excluded. Blocks can be mutually recursive, at any depth,
+  with zero or more exits and arbitrary instructions.
+  `quote_eqv` translates λ_iter proofs, including uniformity,
+  into region proofs. `readback_iff_lab` and `readback_tr`
+  discharge both readback obligations. `group_codiag` derives
+  the group rule from the singleton presentation.
+- [ ] **Conjecture** Does λ_iter equality of two standalone
+  iteration-free expressions imply `LexEquations.ExprEq`?
+  A derivation about their return regions can use block rules.
 - [x] §5.3. `reflection_iff` reduces that converse to two
   properties of readback in the paper theory. `finite_value_iff`
   and `PureTree.inherited_iff` prove reflection on pure terms

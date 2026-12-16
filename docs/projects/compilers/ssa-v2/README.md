@@ -56,9 +56,9 @@ from a checked example.
 | --- | --- |
 | Categories, models and syntax | [Foundations](comparisons/foundations.md) · [translations](comparisons/translations.md) |
 | SSA and control flow | [Lexical rules](comparisons/lexical.md) · [ordinary blocks](comparisons/ordinary.md) · [finite arities and MLIR](integration.md#finite-arities-and-mlir-regions) |
-| Assertions and one thread | [Owned resources](comparisons/resources.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
+| Assertions and one thread | [Transformers and powersets](comparisons/transformers.md) · [owned resources](comparisons/resources.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
 | Two threads and shared memory | [Parallel execution](comparisons/parallel.md) · [release and acquire](comparisons/ra.md) |
-| Dynamic threads | [Safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) |
+| Dynamic threads | [Base and threaded rules](comparisons/rules.md) · [safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) |
 
 ## Reading the checklists
 
@@ -181,8 +181,15 @@ have separate checks outside the replay index.
   [Two-sided lifting](checks.md#testing-two-sided-lifting) can
   fail in the pinned threaded calculus even when the λ_lab
   equation uses no pure uniformity and the two trees coincide.
-  With the **original standard heap**, one typing suffices
-  for that fragment, including allocation at both endpoints.
+  For **sequential** standard heap rules, one partial typing
+  suffices even at restrictive exits, with allocation and
+  pure uniformity. The [threaded result](concurrent.md#judgements)
+  omits pure uniformity.
+- [Lexical SSA](sequential.md#lexical) has exactly the inherited
+  λ_lab equations on paper regions. The restriction excludes
+  expression loops and permits arbitrary recursive blocks.
+  [Flat graph padding](integration.md#finite-arities-and-mlir-regions)
+  preserves infinite paths, invocation histories and divergence.
 - [Implementation maps](assertions.md#morphisms) transport
   entire threaded derivations under checked generator premises
   with a fixed scheduler. This gives no cross-runtime pool
@@ -204,13 +211,13 @@ checklists also include reviews of already exported rules.
 | Kind | Question and required evidence |
 | --- | --- |
 | Obligation · [base S2, S7](assertions.md#refinement) | Test exact allocation with observation or both read-only invariance and effect transfer. Classify non-root preservation and its direction. |
-| Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Treat restrictive exits for the base calculus separately. |
+| Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Standard base S8 is proved. |
 | Conjecture · [M9](assertions.md#ghosts) | Derive or separate the nondeterministic reset equation in the original loop rules beyond the decreasing and reset-prefix cases. |
-| Obligation · [L1](concurrent.md#laws) | Lift the two general moving-frame havoc laws to typed threaded equations under the appropriate premises. |
+| Conjecture · [L1](concurrent.md#laws) | Semantic threaded and pool equality hold under the listed independence and ownership conditions. Can the original syntactic rules derive them? |
 | Conjecture · [C1–C4](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the model class for C1 and the assertion oracle for C4. |
-| Conjecture · [lexical SSA §5.3](sequential.md#lexical) | Prove or refute reflection for a single exit and unary recursive groups. Arbitrary nesting and effectful instructions remain. |
+| Conjecture · [lexical expressions](sequential.md#lexical) | Does λ_iter prove extra equations on standalone paper expressions? Region reflection is proved. |
 | Conjecture · [pool uniformity](corrections.md#pool-uniformity) | Under locality, transfer divergence at a specified position across unbounded active feedback that forgets names. The full order already fails on infinite marked interaction. |
-| Comparison · [native languages and memory](integration.md) | Test infinite paths through CFG padding, mixed turns in Sail and race freedom of the translated program. The SQLite comparisons specify separate symbol, ABI and environment premises. |
+| Comparison · [native languages and memory](integration.md) | Test faults under CFG padding, mixed turns in Sail and race freedom of the translated program. The SQLite comparisons specify separate symbol, ABI and environment premises. |
 | Research · [concurrent semantics](concurrent.md#adequacy) | Choose observations for escaping children, open deadlock and private spins. Treat a changed observer as a new question. |
 
 ## Later revisions

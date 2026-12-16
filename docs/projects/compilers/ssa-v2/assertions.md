@@ -136,9 +136,11 @@ tree calculus changes the semantics.
 - [ ] **Research** Extend the nonescape criterion for promotion
   and compare infinite runs. The finite-interpretation decision
   procedure makes no claim of deciding validity in all models.
-- [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
-  assume/choose, extensionality, refined typing, structural rules,
-  congruence, fix and instructions. Track what changes from *ideas*.
+- [x] [Powerset](comparisons/transformers.md) §§1–5.
+  A fixed pure interpretation and arbitrary predicate covers
+  allow pointwise proof, with ghosts chosen before an instruction
+  returns. Equations test every frame extending the precondition.
+  In *ideas* the original equation tests just the precondition.
 - [x] Powerset §6 (M1–M2). New
   [powerset model](../../../../Silmaril/SSA/AssertionPowerset.md)
   with fault above all sets of returns. Empty returns do not record
@@ -186,12 +188,25 @@ tree calculus changes the semantics.
   `exchange_typing_fails` refutes typing transfer even between
   commuting abstract operations with empty footprints. The ghost
   chosen in a contract can depend on a previous result.
-- [ ] Powerset §§6–8. Match the ghost operations to the syntax
-  and check (C0–C3) in this setting.
-  Pointwise derivability need not produce a finitary derivation
-  with restricted assertion syntax.
+- [x] Powerset §§5.3, 8. `Logical.guess` uses two ordinary
+  instructions to realize a state-preserving relation.
+  `possible_up` characterizes the test under extra resources.
   [Ghost behaviors](../../../../Silmaril/SSA/AssertionPowerset.md)
   include `assume_cannot_acquire` and `inhale_loses_identity`.
+- [x] [Powerset C0–C3](comparisons/transformers.md).
+  `Enumeration.not_enumerable` applies to classes containing
+  the numeric finite-heap model. C1 has a complete **guarded**
+  abstract presentation. **Negative** For C2, `Bit.counterexample`
+  uses allocation and free to return either bit under every finite
+  frame. The programs have no equation without extensionality.
+  For C3, `UnitAction.not_proves` separates one call from two
+  despite agreement under every implementation of the common
+  empty-to-empty contract.
+- [ ] **Conjecture** Powerset C1 for the original §4 rules
+  requires comparing them with the guarded presentation.
+  C3 with freely varying actions lacks the common contract.
+  Restricted assertion syntax would require a finitary
+  replacement for arbitrary covers.
 - [x] Powerset §4.8. [Region exchange](../../../../Silmaril/SSA/RegionExchange.md)
   admits loops in both single-exit prefixes. Each pair of
   instruction kinds across the prefixes must commute.
@@ -582,6 +597,14 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   to a pair at one identity-effect exit, two derivable
   partial typings and common nominal outcomes on owned
   inputs. The left term contains allocation syntactically.
+- [x] (C2) [Chains of allocations](../../../../Silmaril/SSA/TypedCompleteness/Chains/README.md).
+  For a chain ending in a pure jump, `Chains.typing_iff`
+  and `self_iff` characterize partial typing and reflexivity
+  in the original table. One uniform bound on exceptions must
+  work on all admitted inputs. The excepted addresses can
+  change at each step. Every other address compatible with
+  the heap must pass. The test also yields total typing.
+  This criterion alone does not equate distinct programs.
 - [ ] **Conjecture** (typed C2) Prove or separate single-exit
   completeness with allocation. Require one derivation on
   the original typed terms for arbitrary admitted input sizes.

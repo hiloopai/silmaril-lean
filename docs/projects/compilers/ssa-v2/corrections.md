@@ -15,7 +15,7 @@ and the [declaration index](declarations.tsv) to find the source modules.
 | `proofs.md` §0.3, 1–5 | Pair-let associativity, explicit strength, two interpretations of an effectful instruction, semantic purity for uniformity and unit elimination for the empty-stoup involution. |
 | Same, §11.3, 1–4 | Powers and copowers in the construction are identified up to isomorphism. Specify strength. Substitution for EEC† equations goes through β. Separate the proved structural lemmas from the standard facts still cited. |
 | Same, §11.3, 5–7 | The source proves purity via a logical predicate, identifies indexed and ordinary Freyd structures and proves completeness for the two fragments. Older lists of open problems predate those proofs. |
-| `ssa.md` §§2–5 | The source lexical calculus inherits λ_lab equality. Reflection into the paper’s theory remains a separate question. Keep permitted and used successors distinct, and retain the reorder premise in the comparison of strict nestings. |
+| `ssa.md` §§2–5 | The source lexical calculus inherits λ_lab equality. Silmaril proves [reflection into the paper region rules](sequential.md#lexical) on iteration-free expressions with unrestricted block recursion. Keep permitted and used successors distinct, and retain the reorder premise in the comparison of strict nestings. |
 | `lab-assertions-theory.md` §0.2, 1, 14 | Unrestricted inhale can select a freed name. Outcome agreement then fails under stoup substitution. Restrict accessible names and bind private ones. Check the consequences for havoc and the (W2) obstruction to fractional heaps. |
 | Same, 2 | Separate witnesses at two preconditions need not give one witness at their disjunction. Express effects by behavioral predicates. |
 | Same, 3, 7, 13 | Nondeterministic simulation can remove divergence. Retain the corrected determinism/nonblocking alternatives, a state-independent variant order, and the mode restriction on fix-β. |
@@ -458,6 +458,14 @@ followed by remapping its back edges with the second body at
   `loop_disclosure` prevents a first mention by output
   at any finite time. This is a support argument and
   does not select one infinite target run.
+- [x] [Stationary test](../../../../Silmaril/SSA/LocalDivergence/Stationary/Thms.lean).
+  With forward projected round inclusion, `reachable_separation`
+  reduces any failure at a position to one reachable pool with that
+  environment state. `stationary_cuts` tests every target loop cut
+  with the same children, shared table and frame. Under locality,
+  `autonomous_cuts` would give divergence for each bottom cut
+  but none for the uncut target. The artificial bottom itself
+  can witness divergence.
 - [ ] **Conjecture** Under locality and the round equation,
   does the forward inclusion for divergence at a position hold?
   The first model violates locality. The second separates only

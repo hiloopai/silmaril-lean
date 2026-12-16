@@ -89,7 +89,7 @@ also records the intermediate types chosen by that derivation.
 | [LetSeq and LetCase](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/README.md) | Structural algebras and typed relations, with their model arrows and reducts. `Selected.class_eq_iff` retains both code and witness. The inclusions reach exact LetIter. | Successful outcomes in the relational test omit failures and divergence. |
 | [Nested λSSA](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/Regions/Relational/README.md) | `returns_reduct` follows finite paths including jumps to enclosing labels. `SingleExit.structural` and `SingleExit.relational` preserve and reflect the respective LetCase tests at a singleton jump. | `sat_no_exits` accepts every equation with zero exits. Unequal unused block types can have identical returns. |
 | [Flat λSSA](../indexed-lambda-ssa-flat.md) | `FiniteCFG.eval_iff` preserves and reflects exit, value and state before packing, even with nondeterministic primitives. `pad_unreachable` excludes finite entry jumps to the auxiliary block inserted for zero blocks and zero exits. | An empty switch still evaluates its operand. The finite test alone does not observe effects before abort. |
-| [Strict and ANF trees](../ssa-indexed-strict.md) | Expansion and quotation are inverse on classes. `sat_strict` compares both translations in each model. `valid_iff` uses all small categorical models and inherited equality. | Graphs supply a dominance derivation. This gives neither a raw syntax bijection nor reflection into the independent paper equations. |
+| [Strict and ANF trees](../ssa-indexed-strict.md) | Expansion and quotation are inverse on classes. `sat_strict` compares both translations in each model. `valid_iff` uses all small categorical models and inherited equality. | Graphs supply a dominance derivation. The bijection is on classes. On paper regions [lexical reflection](sequential.md#lexical) also identifies the independent equations. |
 | [LetPar and LetParCase](../ssa-indexed-parallel-lower.md) | `letParIso` and `letParCaseIso` preserve the chosen order and grouping for arbitrary binary parallel operations. `sat_permute` and `sat_regroup` transport whole computations with coherent symmetric parallel pairing. | **False without pairing laws.** The [Lean regression](../../../../Silmaril/Proofs/SSA/IndexedParallel/Lower/Regression.lean) distinguishes bracketing by logging forks and permutation by logging reads. This file tests the public API. |
 | [Isolated MLIR regions](../ssa-indexed-mlir-regions.md) | `exits_iff` gives the packed answer at label zero for pure total single-block callbacks. `valid_emit` and `valid_target` compare **universal** validity. | **False pointwise.** `Boundary.no_reduct` rules out even choosing a suitable source reduct for every first-order target model. A call acting as identity can be distinguished inside a callback. Use the packed interpretations for pointwise comparison. |
 
@@ -155,8 +155,9 @@ extends the standard relation.
   `send_iff` preserves and reflects λ_iter equality when jumping
   with the result to a fixed exit. `inherited_uniformity`
   accepts a state map equal to a syntactically pure representative.
-  These examples leave open the converse in *ssa* §5.3 and
-  agreement with extended native relations on general graphs.
+  [Region reflection](sequential.md#lexical) settles *ssa* §5.3
+  for the independent lexical rules. Agreement with extended
+  native relations on general graphs is a different question.
 
 - [x] *ssa* §5.3. [Unit instructions and a cyclic tail](../ssa-native-equations.md).
   Run a finite word of unit calls, then return or loop silently.
