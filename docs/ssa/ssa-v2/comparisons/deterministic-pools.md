@@ -43,6 +43,10 @@ The [main header][api] offers the following ways to use the result.
 | A run-total upper unit equal to the lift in the five-clause no-fault order | `equiv_of_le` gives equality to that unit. |
 | Both sides revised-safe, including the fifth comparison | `detU` recovers the released deterministic unit predicate with the same base witness. |
 
+For joint deadlock alone, [I0 and run validity suffice for a base tree](base-progress.md).
+The example there allocates forever, so this weaker conclusion cannot
+supply the termination premise for reversal.
+
 ## Why fresh names do not obstruct the schedule
 
 1. Totality descends by divergence and deadlock transfer. An observer
