@@ -31,7 +31,7 @@ theorem refinements_at (A : Fin n → S.LTy) (K : ∀ i, LTyR I Γ (A i)) (i : F
   Silmaril.Proofs.SSA.IndexedConcurrent.refinements_at γ A K i e
 
 theorem refinements_fx (A : Fin n → S.LTy) (K : ∀ i, LTyR I Γ (A i)) (i : Fin n) (e : I.lab (A i)) :
-     (refinements A K).fx (labelAt I A i e) = (K i).fx e :=
+    (refinements A K).fx (labelAt I A i e) = (K i).fx e :=
   Silmaril.Proofs.SSA.IndexedConcurrent.refinements_fx A K i e
 
 namespace RControl

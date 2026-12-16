@@ -39,10 +39,17 @@ def CControl.institutionIso (d : Dialect)
       (Contracts.links (CControl.split d).equiv).functor ⋙ Native.institution J :=
   Contracts.expansionIso J (CControl.split d)
 
-/-- Both operands of an equation range over classes. -/
-def CControl.equationIso (d : Dialect) (eq : EqSem T) (known : Concurrent.Input I Γ p → Finset 𝔸)
-    (eval : CTm T Γ l p → Concurrent.Input I Γ p → T.Tr (I.lab l)) :=
-  Contracts.comparisonIso (Concurrent.comparison eq known eval) (CControl.split d)
+/-- The source uses the support of the environment, enlarged by that of
+the argument when the operands are labels. -/
+def CControl.comparison (eq : EqSem T) (Γ : Ctx S) (l : S.LTy) :
+    (p : S.CTy) → Native.Meaning (Concurrent.Input I Γ p) (Concurrent.Owned T) (I.lab l)
+      (CTm T Γ l p × CTm T Γ l p)
+  | .reg => Concurrent.comparison eq (fun γ => supp γ) (fun t γ => t.den γ)
+  | .lab _ => Concurrent.comparison eq (fun g => supp g.1 ∪ supp g.2) (fun t g => t.den g.1 g.2)
+
+/-- Both operands of a relational contract range over classes. -/
+def CControl.equationIso (d : Dialect) (eq : EqSem T) (Γ : Ctx S) (l : S.LTy) (p : S.CTy) :=
+  Contracts.comparisonIso (CControl.comparison eq Γ l p) (CControl.split d)
 
 namespace RJudgment
 

@@ -68,6 +68,13 @@ def quotationIso (s : Split M N) :
     Native.institution J ≅ (links s.equiv).inverse ⋙ Native.institution (pull J s.equiv) :=
   reverseIso (links s.equiv) (expansionIso J s)
 
+/-- Compare any two split presentations of the same interpreted code. -/
+def changeDialect {M' : Type} (s : Split M N) (t : Split M' N) :
+    Native.institution (pull J s.equiv) ≅
+      ((links s.equiv).trans (links t.equiv).symm).functor ⋙ Native.institution (pull J t.equiv) :=
+  expansionIso J s ≪≫ Functor.isoWhiskerLeft (links s.equiv).functor (quotationIso J t) ≪≫
+    (Functor.associator _ _ _).symm
+
 /-- Relational judgments compare two independently normalized operands. -/
 def comparisonIso (K : Native.Meaning G W X (N × N)) (s : Split M N) :
     Native.institution (pull K (s.equiv.prodCongr s.equiv)) ≅
@@ -82,6 +89,14 @@ theorem entails_pull (H : Set (Sentence (Native.signature G W X M)))
   refine Iff.trans ?_ (Native.entails_iff J (Native.toNative f) H s)
   exact ⟨fun h g hg => (sat_pull J f g.as s).mpr (h g fun p hp => (sat_pull J f g.as p).mp (hg p hp)),
     fun h g hg => (sat_pull J f g.as s).mp (h g fun p hp => (sat_pull J f g.as p).mpr (hg p hp))⟩
+
+/-- Raw consequence is exactly class consequence on the image of the premises. -/
+theorem entails_classes (q : Split M N) (H : Set (Sentence (Native.signature G W X M)))
+    (s : Sentence (Native.signature G W X M)) :
+    (Native.room (pull J q.expand) (Native.native G W X M)).Entails H s ↔
+      (Native.room (pull J q.equiv) (Native.native G W X q.Classes)).Entails
+        (Sentence.map (Native.translate q.classOf) '' H) (s.map (Native.translate q.classOf)) :=
+  entails_pull (pull J q.equiv) q.classOf H s
 
 theorem contract_pull (p : G → Set W) (t : M) (q : G → X → Set W) :
     Native.Valid (pull J f) (Native.contract p t q) ↔
