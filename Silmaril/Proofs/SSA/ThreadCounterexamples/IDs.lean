@@ -50,7 +50,7 @@ private theorem ids_main (proxy : Bool) :
       some (Tree.node ⟨.inr .fork, PUnit.unit⟩ (first (𝔸 := 𝔸) proxy)) := by
   rw [closed_main]
   congr 1
-  unfold ids
+  simp only [ids, idsCtx, CCtx.plug]
   erw [CTm.den_fork, Tree.forget_node]
   refine congrArg (Tree.node _) ?_
   funext side
@@ -92,9 +92,7 @@ private theorem relay_join
     (ho : o ∈ pool M ((σ.setTree Thr.main (finalJoin a b)).addThr a (second b (.inr PUnit.unit))) w) :
     o = .exit (Res.mk ∅ ((a, b), w)) := by
   let τ := (σ.setTree Thr.main (finalJoin a b)).addThr a (second b (.inr PUnit.unit))
-  have hm : τ.tree Thr.main = some (finalJoin a b) := by
-    rw [show τ.tree Thr.main = (σ.setTree Thr.main (finalJoin a b)).tree Thr.main from rfl]
-    exact set_cont h.main (.inl a)
+  have hm : τ.tree Thr.main = some (finalJoin a b) := set_cont h.main (.inl a)
   have ha : τ.tree (.inl a) = some (Tree.node ⟨.inr .join, b⟩ fun _ => stopped) :=
     St.tree_addThr_self _ _ (cont_support h.main (.inr PUnit.unit))
   have hb : τ.tree (.inl b) = some stopped := by

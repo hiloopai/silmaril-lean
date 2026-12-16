@@ -39,7 +39,7 @@ private theorem shared_main (take : Bool) :
       some (Tree.node ⟨.inr .newlock, PUnit.unit⟩ (start (𝔸 := 𝔸) take)) := by
   rw [closed_main]
   congr 1
-  simp only [shared, CTm.den_newlock, CTm.den_acquire, CTm.den_fork, CTm.den_join,
+  simp only [shared, sharedCtx, CCtx.plug, parent, CTm.den_newlock, CTm.den_acquire, CTm.den_fork, CTm.den_join,
     CTm.den_release, CTm.den_destroy]
   erw [Tree.forget_node]
   refine congrArg (Tree.node _) ?_
