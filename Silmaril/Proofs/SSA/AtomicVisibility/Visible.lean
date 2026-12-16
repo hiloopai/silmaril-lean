@@ -97,4 +97,50 @@ theorem mismatch_iff (fit : Fits semR app Qm Spm g w) (cells : w.whole.1.2 = FMa
   obtain ⟨ts, pub⟩ := vis _ _ (h.reads_last 0).1
   exact CASDiscard.current_iff mem ts pub
 
+/-- Read the full cell from a framed occurrence of the logical token. -/
+theorem full_of_token {p q : APart A Fam Fml} (tok : q ∈ atTok Fml 1 l Q V) (sub : Sub q p) :
+    ∃ t, p.1.2.val l = some (ACell.full Q t) := by
+  obtain ⟨c, frac, fam, _, rfl⟩ := tok
+  have eq : c = ACell.full Q c.t0 := ACell.ext frac fam rfl
+  rw [eq] at sub
+  exact ⟨c.t0, acell_full_sub sub⟩
+
+/-- Pull the physical assertion back through the outcome binder. -/
+private theorem unrename {y : A} {U : RA.View A} {hist : Hist A} {B' : Finset A}
+    (he : Res.mk B (l, V, m) = Res.mk B' (y, U, m'))
+    (e : m'.val y = some ⟨hist⟩) (vis : Visible y hist U) :
+    ∃ h, m.val l = some ⟨h⟩ ∧ Visible l h V := by
+  obtain ⟨π, eq, _⟩ := Res.mk_eq_mk.1 he
+  have el : π l = y := congrArg Prod.fst eq
+  have ev : π • V = U := congrArg (fun a => a.2.1) eq
+  have em : π • m = m' := congrArg (fun a => a.2.2) eq
+  rw [← em, ← el, FMap.smul_val, FinPerm.inv_apply_self] at e
+  cases eh : m.val l with
+  | none => rw [eh] at e; cases e
+  | some c =>
+    rw [eh] at e
+    have ec : π • c.val = hist := congrArg Excl.val (Option.some.inj e)
+    rw [← el, ← ev, ← ec] at vis
+    refine ⟨c.val, rfl, fun t b hb => ?_⟩
+    have msg : (π • c.val).msg t = some (π • b) := by rw [Hist.smul_msg, hb]; rfl
+    obtain ⟨ts, le⟩ := vis _ _ msg
+    rw [RA.View.smul_ts_apply] at ts
+    refine ⟨ts, fun a => ?_⟩
+    have lt : (π • b.2).ts (π a) ≤ (π • V).ts (π a) := le (π a)
+    simpa only [RA.View.smul_ts_apply] using lt
+
+/-- If the postcondition gives the caller the whole token of its result,
+visibility holds for the actual returned location, view and memory, without
+any renaming or fresh-step premise on the caller. -/
+theorem exits_visible {u : World A Fam Fml A} {P : RPostQ A (CMem A Fam) Fml A}
+    (hQ : ∀ s t, s ⊆ t → P s ⊆ P t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+    (fit : Fits semR app P Spm g u) (cells : u.whole.1.2 = FMap.empty)
+    (returns : ∀ D y U p, (y, U, p) ∈ P D → ∃ Q t, p.1.2.val y = some (ACell.full Q t))
+    (run : RPoolExitsV (Atomic.mach A) u.cfg u.mem B l V m') :
+    ∃ h, m'.val l = some ⟨h⟩ ∧ Visible l h V := by
+  obtain ⟨B', y, w, path, _, post, eq⟩ := exits hQ hSp fit run
+  obtain ⟨Q, t, full⟩ := returns _ _ _ _ post
+  obtain ⟨h, mem, _, _, vis⟩ := reachable_visible fit cells path (St.main_mem_threads _) full
+  exact unrename eq mem vis
+
 end SSA.AtomicVisibility.Proofs

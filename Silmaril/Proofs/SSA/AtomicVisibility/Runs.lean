@@ -139,4 +139,12 @@ theorem exits (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t 
     run (a := w) ⟨fit, rfl, rfl⟩
   exact ⟨B', y, u, path, done, (fu.1.done done).1, eq⟩
 
+/-- Erase the annotation of a completed chain, keeping even the bound names. -/
+theorem to_exits {x : X} (run : Machine.Chain (Edge semR app Qm Spm g) w B w')
+    (done : w'.cfg.1.Done x) :
+    RPoolExitsV (Atomic.mach A) w.cfg w.mem B x (w'.cfg.2.view Thr.main) w'.mem := by
+  induction run with
+  | refl => exact .done done
+  | step e _ ih => exact .step e.1 (ih done)
+
 end SSA.AtomicVisibility.Proofs

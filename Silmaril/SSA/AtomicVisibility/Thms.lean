@@ -83,7 +83,18 @@ theorem exits (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t 
       Res.mk B (x, V, m') = Res.mk B' (y, u.cfg.2.view Thr.main, u.mem) :=
   Proofs.exits hQ hSp fit run
 
+/-- Erase the annotation of a completed chain, keeping even the bound names. -/
+theorem to_exits {x : X} (run : Machine.Chain (Edge semR app Qm Spm g) w B w')
+    (done : w'.cfg.1.Done x) :
+    RPoolExitsV (Atomic.mach A) w.cfg w.mem B x (w'.cfg.2.view Thr.main) w'.mem :=
+  Proofs.to_exits run done
+
 variable {l : A} {i : Thr A} {Q : Fam} {t₀ : ℕ}
+
+/-- Read the full cell from a framed occurrence of the logical token. -/
+theorem full_of_token {p q : APart A Fam Fml} (tok : q ∈ atTok Fml 1 l Q V) (sub : Sub q p) :
+    ∃ t, p.1.2.val l = some (ACell.full Q t) :=
+  Proofs.full_of_token tok sub
 
 /-- A whole-cell thread already sees every timestamp and every coordinate
 of every publication in the physical history. -/
@@ -110,6 +121,17 @@ theorem mismatch_iff (fit : Fits semR app Qm Spm g w) (cells : w.whole.1.2 = FMa
     CASOutcomes.Step l a b (w'.cfg.2.view i) w'.mem (.inl x) V m' ↔
       h.lastVal ≠ a ∧ x = h.lastVal ∧ V = w'.cfg.2.view i ∧ m' = w'.mem :=
   Proofs.mismatch_iff fit cells run hi full mem
+
+/-- If the postcondition gives the caller the whole token of its result,
+visibility holds for the actual returned location, view and memory, without
+any renaming or fresh-step premise on the caller. -/
+theorem exits_visible {u : World A Fam Fml A} {P : RPostQ A (CMem A Fam) Fml A}
+    (hQ : ∀ s t, s ⊆ t → P s ⊆ P t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+    (fit : Fits semR app P Spm g u) (cells : u.whole.1.2 = FMap.empty)
+    (returns : ∀ D y U p, (y, U, p) ∈ P D → ∃ Q t, p.1.2.val y = some (ACell.full Q t))
+    (run : RPoolExitsV (Atomic.mach A) u.cfg u.mem B l V m') :
+    ∃ h, m'.val l = some ⟨h⟩ ∧ Visible l h V :=
+  Proofs.exits_visible hQ hSp fit cells returns run
 
 omit [DecidableEq A] [Infinite A] in
 /-- In particular no acquire is needed to dominate the last publication. -/
