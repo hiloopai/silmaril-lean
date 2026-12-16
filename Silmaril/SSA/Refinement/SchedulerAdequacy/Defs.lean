@@ -30,4 +30,9 @@ resource need not survive splitting. -/
 def TreeNames (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X) : Prop :=
   ∀ t c p, σ.pool.val t = some (c, p) → Supports (↑D : Set 𝔸) c
 
+/-- Only the principal returns along finite runs in this one stationary frame. -/
+def PrincipalAt (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (t₀ : 𝔸)
+    (g : Part 𝔸 W Fml) (D : Finset 𝔸) (c : Tree (thrSigF 𝔸 Fml S).R X) (k : Part 𝔸 W Fml) : Prop :=
+  ∀ B K ρ, RunG M sem g D (Cfg.closed t₀ c k) B K ρ → ρ.out.dom ⊆ {t₀}
+
 end SSA.Refinement.SchedulerAdequacy
