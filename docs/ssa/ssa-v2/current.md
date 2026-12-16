@@ -5,6 +5,17 @@ wrote *ssa-v2*. The reference stays at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This page tracks Silmaril comparisons against that fixed text.
+
+**Working with concurrent programs?** Start with
+[safety and refinement on runs at `1df3cb17`](krishnaswami-run-safety.md).
+For [K3 with read-only invariant strengthening](run-invariance.md),
+import `Silmaril.SSA.RunInvariance.Thms`. The segment effect
+retains the original obligation token, including its lockset.
+For independent frame and name laws on `SSA.Pool.LeRet`, use
+[`Silmaril.SSA.Refinement.RunOrder.Pool.Thms`](comparisons/run-order-da1f1f58.md).
+The guide also compares Krishnaswami’s later loop, fork, read-only
+and atomic-stage proofs through `da1f1f58`.
+
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),
 [shared CAS and erased equations](comparisons/dec16-latest.md),
@@ -38,9 +49,16 @@ For [the order on valid runs at `d5ca7124`](comparisons/run-order-d5ca7124.md),
 learn when a fault-free comparison preserves a triple. The guide
 also covers Krishnaswami’s pool rules J7–J8 and observations after
 an atomic lock exchange.
-For [the eight handle laws](comparisons/handle-order.md), use
-`Reorder.join_join`, `detach_past` and `detach_fork`. Both orders
-must be fault-free. The children need no termination proof.
+On the two-sided fault-free domain, use
+[framing and forgetting names](comparisons/structural-order.md),
+[the eight handle laws](comparisons/handle-order.md) or
+[the fifteen thread axioms on regions](comparisons/thread-axioms.md).
+Fourteen axioms retain their original premises. Exchanging acquisitions
+needs a guard to preserve joint deadlock.
+[When fault freedom gives run validity](comparisons/run-domain.md)
+explains the role of child returns and the separate
+[three-thread obstruction to replacement](comparisons/intermediate-fault.md).
+For the atomic RA pool, use [partial safety from guarded typings](comparisons/mixed-derivations.md).
 For [moving equations across signatures](comparisons/designations-311db28d.md),
 use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
 parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)

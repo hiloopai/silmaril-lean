@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Dwarf.Wire.Thms
+import Silmaril.Dwarf.Wire.Writer.Thms
 import Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 
 open Silmaril.Dwarf.Wire
@@ -46,3 +46,52 @@ example : run zbytes [0, 1] = .ok ([], 1) := by decide +kernel
 example : run zbytes [255, 0, 3] = .ok ([255], 2) := by decide +kernel
 example : run zbytes [65] = .error .truncated := by decide +kernel
 example : Section.ofName? ".debug_unknown" = none := by decide +kernel
+
+-- Check independently spelled bytes, representability boundaries and tag errors.
+example : Writer.uint .big 0 0 = .ok [] := by decide +kernel
+example : Writer.uint .little 0 1 = .error .overflow := by decide +kernel
+example : Writer.address .big 2 258 = .ok [1, 2] := by decide +kernel
+example : Writer.address .big 3 0 = .error .unsupportedWidth := by decide +kernel
+example : Writer.offset .little .dwarf32 .line ⟨.line, 513⟩ = .ok [1, 2, 0, 0] := by decide +kernel
+example : Writer.offset .big .dwarf64 .str ⟨.info, 0⟩ = .error .wrongSection := by decide +kernel
+example : Writer.offset .big .dwarf32 .str ⟨.str, 2 ^ 32⟩ = .error .overflow := by decide +kernel
+example : Writer.uleb (2 ^ 64 - 1) = .ok (List.replicate 9 255 ++ [1]) := by decide +kernel
+example : Writer.uleb (2 ^ 64) = .error .overflow := by decide +kernel
+example : Writer.sleb (-(2 ^ 63)) = .ok (List.replicate 9 128 ++ [127]) := by decide +kernel
+example : Writer.sleb (-(2 ^ 63) - 1) = .error .overflow := by decide +kernel
+example : Writer.sleb (2 ^ 63) = .error .overflow := by decide +kernel
+example : Writer.zbytes [255] = .ok [255, 0] := by decide +kernel
+example : Writer.zbytes [65, 0] = .error .embeddedZero := by decide +kernel
+example : Writer.initialLength .little .dwarf32 0xfffffff0 = .error .overflow := by decide +kernel
+example : Writer.initialLength .big .dwarf64 (2 ^ 64) = .error .overflow := by decide +kernel
+example : Writer.contribution .big .dwarf64 [65] =
+    .ok (List.replicate 4 255 ++ List.replicate 7 0 ++ [1, 65]) := by decide +kernel
+
+-- Compose two writes inside an arbitrary bounded slice, without constructing a fresh cursor.
+example (o : Offset) (n : Nat) (a b suffix : List UInt8) (c : Cursor)
+    (ha : Writer.offset .big .dwarf32 .line o = .ok a)
+    (hb : Writer.uleb n = .ok b) (hc : c.bytes = a ++ (b ++ suffix)) :
+    ∃ mid rest, offset .big .dwarf32 .line c = .ok (o, mid) ∧
+      uleb mid = .ok (n, rest) ∧ rest.bytes = suffix := by
+  obtain ⟨mid, h, _, ht⟩ := Writer.offset_back _ _ _ _ _ ha c _ hc
+  obtain ⟨rest, h', _, ht'⟩ := Writer.uleb_back _ _ hb mid _ ht
+  exact ⟨mid, rest, h, h', ht'⟩
+
+private def strict {α : Type} (p : Parser α) (bs : List UInt8) : Except Issue (α × Nat) :=
+  (p.run (.ofBytes ⟨bs.toArray⟩)).map fun (v, r) => (v, r.pos)
+
+-- The sign bit makes the very same two bytes minimal only for the signed field.
+example : strict Writer.checkSleb [0xc0, 0, 9] = .ok (64, 2) := by decide +kernel
+example : strict Writer.checkUleb [0xc0, 0, 9] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : strict Writer.checkSleb [0xbf, 0x7f] = .ok (-65, 2) := by decide +kernel
+example : strict Writer.checkSleb [0x40] = .ok (-64, 1) := by decide +kernel
+example : strict Writer.checkUleb [0] = .ok (0, 1) := by decide +kernel
+example : strict Writer.checkUleb [0x80, 0] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : strict Writer.checkSleb [0xff, 0x7f] =
+    .error (.malformed "redundant LEB128 digits") := by decide +kernel
+example : run sleb [0xff, 0x7f] = .ok (-1, 2) := by decide +kernel
+example : strict Writer.checkUleb [0x80] = .error (.field .truncated) := by decide +kernel
+example : strict Writer.checkUleb (List.replicate 9 128 ++ [2]) =
+    .error (.field .lebOverflow) := by decide +kernel

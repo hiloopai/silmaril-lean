@@ -74,6 +74,7 @@ unreadable ranges, or send a partial observation as `.ok`.
 | `ambiguous` | More than one matching row or unresolved alternatives. |
 | `unavailable` | Required evidence is missing. |
 | `incomplete` | Only part of a value or description is known. |
+| `conflict` | Competing concrete storage or incompatible representations. |
 | `mismatch` | Two complete observations disagree. |
 
 For a valid slice, `lookup_ambiguous` and `lookupCall_ambiguous` prove
@@ -171,13 +172,13 @@ to connect the [Info catalog](info.md) to the machine check.
    concrete `DW_AT_location` or `DW_AT_const_value` attribute. The
    interpreter receives the unit and DIE as well as the actual form
    and value. If both are missing, the result is `unavailable`.
-   If both are present, it is `invalid`.
+   If both are present, it is `conflict`.
    Never infer a location from the expected source value.
 
 `projectLocal_sound` gives unit well-formedness and
 `Projection.Describes`. Its `OwnedBy` derivation follows the concrete
 ancestry to the physical subprogram without referring to a recursion
-budget. `Projection.parent_sound` and `Projection.source_sound`
+budget. `Projection.parent_sound` and `Projection.origin_sound`
 connect individual steps to Info's unique lookup and reference relations.
 `Projection.target_identity` pins the object and offset.
 `Projection.defining_sound` excludes nonzero declaration flags.
@@ -191,8 +192,8 @@ and correctness of supplemental lookups remain separate obligations.
 ### Projection profile
 
 * DWARF 4/5 §§2.13, 3.3.8 and 4.1. Require a local definition with a
-  concrete parent and at most one origin or specification link. Reject
-  self-links, chains, both links together and mismatched tags.
+  concrete parent. Follow a linear chain of origin or specification
+  links. Reject cycles, competing edges and mismatched tags.
   There is no check that the abstract parameter belongs to the claimed
   abstract subprogram. Check both source identities against the IR map. An inline
   instance links to a subprogram. Concrete names take precedence over
@@ -218,6 +219,27 @@ and the Location expression reader for the register description.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 ```
+
+### Multi-hop inheritance
+
+The [inheritance API](../../../Silmaril/Dwarf/Bindings/Inheritance/Thms.lean)
+is also exported by Projection. `Projection.chain cat t` returns targets
+from the nearest reference to the last declaration, excluding `t`.
+`chain_sound` gives a `Follows` derivation through unique Info resolutions
+and distinct object/offset identities for the entire path, including
+`t`. An inline root requires an abstract origin. A repeated identity
+gives `invalid`, competing origin/specification edges or duplicate
+destinations give `ambiguous`, and an exhausted traversal gives
+`incomplete`. A name on the first DIE cannot mask a bad later edge.
+
+The terminal DIE supplies the source identity in the local and its
+logical frames. `provider_iff` identifies the first DIE carrying a
+name, type reference or declaration coordinate component. Resolve the
+attribute in **that** unit. Local projection uses this rule for names,
+including an explicit empty name. Code ranges, sibling and parent links,
+storage, start scope and declaration flags are concrete. The strict
+single-hop `source` query remains available. Nothing here proves the
+compiler's identity map or adds implicit children.
 
 ## Calls and coordinates from Info
 
@@ -286,7 +308,7 @@ is replaced by zero.
   and `SectionInputs.sameScope_iff` to compare a binding's reduced scope
   with independent compiler intervals at every PC, even if subdivided
   differently.
-* The section adapter rejects constant-value storage. Use a custom
+* The section adapter rejects constant-value storage. See [concrete constants](#concrete-constants), or use a custom
   interpreter with `validateDie` for a separately justified constant
   representation. Error categories are shared with Bindings. For
   detailed byte-level diagnostics run the individual readers directly.
@@ -304,4 +326,40 @@ is used as a proof.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Bindings.lean
+```
+
+## Concrete constants
+
+Use [Constants.Defs](../../../Silmaril/Dwarf/Bindings/Constants/Defs.lean)
+or [Constants.Thms](../../../Silmaril/Dwarf/Bindings/Constants/Thms.lean)
+for DWARF 4/5 §§4.1 and 7.5. The little-endian profile requires a
+concrete `DW_AT_const_value` without `DW_AT_location`. Supply
+`validateConstant cat profile tables id pc spec machine truth` with
+the PC and complete observation from the same IR event and the object
+width and interpretation from an independent type or ABI map.
+
+* Fixed data1/2/4/8 and v5 data16 use the supplied signed, unsigned
+  or raw mode. Signed mode interprets the form's high bit as the sign
+  bit. Raw mode requires equal widths. Sdata, udata and v5
+  implicit_const carry mathematical integers, accepted only in numeric
+  modes. Numeric fit is checked before conversion to two's complement.
+* Block, block1/2/4 preserve every byte. Short blocks are incomplete.
+  Excess bytes, out-of-range numbers and incompatible widths conflict.
+  Strings, zero-width objects and objects exceeding Location's bit
+  limit are unsupported. The profile does not infer types, check
+  endianity overrides or support alternate byte orders.
+* `Constant.encode_sound` proves width and byte or numeric preservation.
+  `validateConstant_sound` ties that representation to the actual
+  attribute, absence of physical storage, matching PC, active ancestry,
+  full expected width, identity and value. An optional expected layout
+  must describe an implicit value. A known constant needs no machine
+  memory or register reads.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Constants/Examples.lean)
+checks a signed parameter from DWARF 4 section bytes and the form
+boundaries by kernel reduction.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Constants.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Constants.Examples
 ```

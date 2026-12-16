@@ -1,4 +1,4 @@
-# Reading DWARF fields
+# Reading and writing DWARF fields
 
 Import [Wire.Defs](../../../Silmaril/Dwarf/Wire/Defs.lean) in a consumer
 and [Wire.Thms](../../../Silmaril/Dwarf/Wire/Thms.lean) for proofs.
@@ -47,8 +47,8 @@ section spellings. Unknown names and aliases give `none`.
 characterize success by digit encodings, format constraints and exact
 splits. `length_span` relates the consumed width to the format.
 `uint_roundtrip`, `length_roundtrip` and `contribution_roundtrip` recover
-an encoded prefix and preserve the arbitrary trailing bytes. Encoders
-are low-digit functions. Require the value or length bound in the theorem
+an encoded prefix and preserve the arbitrary trailing bytes. These raw encoders
+keep only the low digits. Require the value or length bound in the theorem
 before writing a field.
 
 `readLeb_iff` compares the scanner with a nonempty sequence of seven-bit
@@ -63,6 +63,46 @@ spellings may decode to the same number.
 The [client](../../../examples/dwarf/Wire.lean) checks examples
 including overflow, signed extension, truncation and nested boundaries by
 kernel reduction.
+
+## Checked writers
+
+Use [Writer.Defs](../../../Silmaril/Dwarf/Wire/Writer/Defs.lean) in a
+producer and [Writer.Thms](../../../Silmaril/Dwarf/Wire/Writer/Thms.lean)
+for proofs. Call `Writer.uint`, `address`, `offset`, `initialLength`,
+`uleb`, `sleb`, `zbytes` or `contribution` in the `Wire.Writer` namespace.
+Each returns bytes or an error. The writers apply the reader widths
+above, check the implied section of an offset and reject interior zero
+bytes. A reserved DWARF32 length gives `.overflow`. A contribution
+takes its length from the payload.
+
+The `*_ok` equivalences give the exact input domains. Each field's
+`*_back` theorem proves `ReadsBack` on success. At any position whose
+remaining slice begins with the written bytes, the matching reader
+recovers the value, advances by exactly that many bytes, keeps the
+same backing array and limit, and leaves the suffix untouched.
+`contribution_back` also recovers the payload bytes as a bounded view.
+The [client](../../../examples/dwarf/Wire.lean) composes two such proofs.
+
+These contracts allow the caller to choose the wrong form, target
+object or payload. The writer cannot check references, rules for
+individual tables, text encoding or the truth of debug information.
+Rewriting a padded LEB may change its bytes.
+
+### Validate compact LEB128 output
+
+For the producer convention of §7.6 use `Writer.checkUleb.run cursor`
+or `Writer.checkSleb.run cursor`. These parsers preserve field errors
+and reject redundant high digits. For example, `c0 00` is minimal
+for signed 64. An unsigned 64 needs only `40`. A padded value that
+the ordinary reader accepts can therefore fail the producer check.
+
+`unsigned_shortest` and `signed_shortest` minimize the digit count
+over **all** nonempty spellings of the same representable value.
+`checkUleb_iff` and `checkSleb_iff` characterize success by the exact
+byte relation, value range and this independent minimum. Both
+`*_back` theorems also prove that the corresponding checked writer's
+output passes this stricter parser, preserving any suffix. The
+64-bit limit and ten-byte scan bound remain library choices.
 
 ## Wasm
 

@@ -112,4 +112,31 @@ example : callPoint .dwarf5Primary false = .ok () := by decide +kernel
 example : callPoint .section214 false = .error .incomplete := by decide +kernel
 example : callPoint .dwarf5Primary true = .error .incomplete := by decide +kernel
 
+-- V4. A local refers to an abstract variable that in turn supplies a
+-- specification. The intermediate name overrides the terminal declaration.
+private def inherited (spec : UInt8) : Result Binding := do
+  let input : Info.Sections
+    | .info => some ⟨#[22, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1,
+        1, 2, 40, 10, 3, 18, 0, 4, spec, 120, 0, 5, 121, 0, 0]⟩
+    | .abbrev => some ⟨#[1, 0x11, 1, 0, 0,
+        2, 0x2e, 1, 0x11, 1, 0x12, 0x0b, 0, 0,
+        3, 0x34, 0, 0x31, 0x11, 0, 0,
+        4, 0x34, 0, 0x47, 0x11, 3, 8, 0, 0,
+        5, 0x34, 0, 3, 8, 0x3c, 0x19, 0, 0, 0]⟩
+    | _ => none
+  let units ← (Info.decode .standard .little input 0 .info).mapError problem
+  projectLocal { units } .standard {} (idAt 15)
+
+private theorem nearestName : inherited 22 =
+    .ok ⟨⟨idAt 15, idAt 22⟩, .variable, some "x",
+         .subprogram ⟨idAt 12, idAt 12⟩ [⟨40, 50⟩], .whole⟩ := by decide +kernel
+example : inherited 15 = .error .invalid := by decide +kernel
+example : inherited 23 = .error .unavailable := by decide +kernel
+
+private def competing : Result (Option Info.Reference) := do
+  let t ← target (← catalog 28) arg.die
+  link { t.die with attrs := ⟨0x47, 0x11, .unsigned 28⟩ :: t.die.attrs }
+
+example : competing = .error .ambiguous := by decide +kernel
+
 end Silmaril.Dwarf.Bindings.Projection.Examples

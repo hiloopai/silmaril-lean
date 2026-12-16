@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Bindings.Local.Defs
-public import Silmaril.Dwarf.Info.Defs
+public import Silmaril.Dwarf.Bindings.Inheritance.Defs
 
 /-! # Local definitions and concrete ancestors in checked DWARF 4/5 units -/
 
@@ -16,32 +16,7 @@ structure LocalTables where
 
 namespace Projection
 
-def problem : Info.Error → Problem
-  | .wire _ | .invalid _ => .invalid
-  | .unsupported .. => .unsupported
-  | .missing _ => .unavailable
-  | .ambiguous _ => .ambiguous
-  | .mismatch _ => .mismatch
-
-def identity (t : Info.Target) : DieId :=
-  ⟨t.owner.header.id.objectId, t.die.pos⟩
-
-def target (cat : Info.Catalog) (id : DieId) : Result Info.Target :=
-  (cat.lookup (.info id.object id.offset)).mapError problem
-
-/-- Only simple, single-hop origin and specification links are in this profile. -/
-def link (d : Info.Die) : Result (Option Info.Reference) :=
-  match d.attribute 0x31, d.attribute 0x47 with
-  | none, none => .ok none
-  | some a, none | none, some a =>
-    match a.reference? with
-    | some r => .ok (some r)
-    | none => .error .invalid
-  | _, _ => .error .unsupported
-
-/-- Inlined-subroutine roots refer to subprograms. Other supported origin pairs match tags. -/
-def sourceTag (d : Info.Die) : Nat := if d.tag = 0x1d then 0x2e else d.tag
-
+/-- Strict single-hop query. Use `chain` to follow every link. -/
 def source (cat : Info.Catalog) (t : Info.Target) : Result Info.Target := do
   if t.die.tag = 0x1d ∧ (t.die.attribute 0x31).isNone then throw .invalid
   let some r ← link t.die | return t
@@ -102,7 +77,7 @@ def owner (cat : Info.Catalog) (tables : LocalTables) : Nat → Info.Target → 
     let t ← parent cat child
     let _ ← defining t
     let rs ← code tables t
-    let s ← source cat t
+    let s ← origin cat t
     let fn := Entity.mk (identity t) (identity s)
     match t.die.tag with
     | 0x2e => return .subprogram fn rs
@@ -138,11 +113,11 @@ def binding (cat : Info.Catalog) (tables : LocalTables) (id : DieId) : Result Bi
   let t ← target cat id
   let k ← kind t.die.tag
   let _ ← defining t
-  let s ← source cat t
-  if identity s ≠ id ∧ (s.die.attribute 0x2c).isSome then throw .unsupported
-  let n ← name tables (if (t.die.attribute 3).isSome then t else s)
+  let ps ← chain cat t
+  if ps.any (fun s => (s.die.attribute 0x2c).isSome) then throw .unsupported
+  let n ← name tables ((provider t ps .name).getD t)
   let scope ← owner cat tables t.owner.entries.length t
-  let b := Binding.mk ⟨id, identity s⟩ k n scope (← start tables t)
+  let b := Binding.mk ⟨id, identity (terminal t ps)⟩ k n scope (← start tables t)
   if b.Valid then return b else throw .invalid
 
 /-- Evidence for a concrete ancestor, independent of the walk's fuel. -/
@@ -150,7 +125,7 @@ structure Level (cat : Info.Catalog) (tables : LocalTables) (child t s : Info.Ta
     (rs : Ranges) : Prop where
   parentFound : parent cat child = .ok t
   concrete : defining t = .ok ()
-  sourceFound : source cat t = .ok s
+  sourceFound : origin cat t = .ok s
   intervals : code tables t = .ok rs
 
 /-- A concrete path ending at a subprogram. Lexical blocks add no inline frame. -/
@@ -165,10 +140,11 @@ inductive OwnedBy (cat : Info.Catalog) (tables : LocalTables) : Info.Target → 
 
 /-- Concrete membership, checked origin, projected attributes and lexical ancestry. -/
 def Describes (cat : Info.Catalog) (tables : LocalTables) (id : DieId) (b : Binding) : Prop :=
-  ∃ t s, Info.AtDestination cat (.info id.object id.offset) t ∧
+  ∃ t ps, Info.AtDestination cat (.info id.object id.offset) t ∧
     identity t = id ∧ defining t = .ok () ∧
-    kind t.die.tag = .ok b.kind ∧ source cat t = .ok s ∧ b.entity = ⟨id, identity s⟩ ∧
-    name tables (if (t.die.attribute 3).isSome then t else s) = .ok b.name ∧
+    kind t.die.tag = .ok b.kind ∧ Follows cat t ps ∧ ((t :: ps).map identity).Nodup ∧
+    b.entity = ⟨id, identity (terminal t ps)⟩ ∧
+    name tables ((provider t ps .name).getD t) = .ok b.name ∧
     start tables t = .ok b.start ∧ OwnedBy cat tables t b.owner ∧ b.Valid
 
 end Projection
@@ -190,7 +166,7 @@ def concreteStorage (cat : Info.Catalog)
   match t.die.attribute 2, t.die.attribute 0x1c with
   | some a, none | none, some a => decode t a
   | none, none => throw .unavailable
-  | some _, some _ => throw .invalid
+  | some _, some _ => throw .conflict
 
 /-- Select one concrete local by DIE, then validate its identity and every live copy. -/
 def validateDie (cat : Info.Catalog) (profile : Info.Profile) (tables : LocalTables)

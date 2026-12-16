@@ -3,6 +3,7 @@ module
 import all Silmaril.Dwarf
 import all Silmaril.Dwarf.Bindings.Local.Thms
 import all Silmaril.Dwarf.Bindings.Projection.Thms
+import all Silmaril.Dwarf.Bindings.Sections.Thms
 import all Silmaril.Dwarf.Bindings.Thms
 import all Silmaril.Dwarf.Frame.Decoder.Thms
 import all Silmaril.Dwarf.Frame.Program.Thms
@@ -20,6 +21,7 @@ import all Silmaril.Dwarf.Types.Entries.Thms
 import all Silmaril.Dwarf.Types.Thms
 import all Silmaril.Dwarf.Validation.Thms
 import all Silmaril.Dwarf.Wire.Thms
+import all Silmaril.Dwarf.Wire.Writer.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
