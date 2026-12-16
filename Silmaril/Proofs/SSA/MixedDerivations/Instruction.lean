@@ -7,15 +7,16 @@ public section
 namespace Silmaril.Proofs.SSA.MixedDerivations
 open Silmaril.SSA.MixedDerivations
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg Silmaril.SSA.MixedSafety
+open SSA.Guarded.Ref
 open scoped ProdAlg Pointwise
 
 variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
-  {S : Sig} {I : Ref.ModelD16 𝔸 S (State 𝔸 F)} (T : Ref.ThrModelD16 I)
+  {S : Sig} {I : Interpretation 𝔸 S (State 𝔸 F)} (T : ThrModel I)
   (f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸)) (app : F → Val 𝔸 → T.Fml)
 
 /-- The isolated test establishes the full typed instruction rule,
 including the logical frame and the fresh-result side condition. -/
-theorem opAt (hb : f.RetBij) {k : S.EOp} {sp : Ref.SpecD16 I k} {fr : Prop}
+theorem opAt (hb : f.RetBij) {k : S.EOp} {sp : Spec I k} {fr : Prop}
     (hsp : Fits T f app sp fr) : (relation T f app).OpAt sp fr := by
   rintro Γ l A v e R γ d hd h ⟨V, p, o⟩ hp D hD hk
   let a := I.val v γ
@@ -28,11 +29,11 @@ theorem opAt (hb : f.RetBij) {k : S.EOp} {sp : Ref.SpecD16 I k} {fr : Prop}
     intro q t hq hK
     have ht : t = Obs.none := hq.2.2
     subst t
-    exact hsp a b D V q ((Ref.supp_valD16 v γ).trans hD) ((Ref.supp_valD16 e γ).trans hD) hK hq
+    exact hsp a b D V q ((supp_val v γ).trans hD) ((supp_val e γ).trans hD) hK hq
   refine held_bind (clauses_names T f app) hd hD hk hs ?_
   rintro x U q t D' hsub hx hK ⟨w, r, ⟨⟨hw, hf⟩, hz⟩, hr, hj⟩
   apply h x (fun hfr => (hf hfr).mono_right hD) (U, q, t) ⟨w, r, ⟨hw, hz⟩, hr, hj⟩ D' _ hK
-  rw [Ref.supp_consD16 (A := S.etrg k) γ x]
+  rw [supp_cons (A := S.etrg k) γ x]
   exact Finset.union_subset (hD.trans hsub) hx
 
 /-- Relabel just one typed instruction. The ghost extension leaves

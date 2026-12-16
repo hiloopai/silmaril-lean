@@ -8,10 +8,11 @@ public section
 namespace Silmaril.Proofs.SSA.MixedDerivations
 open Silmaril.SSA.MixedDerivations
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg Silmaril.SSA.MixedSafety
+open SSA.Guarded.Ref
 open scoped ProdAlg Pointwise
 
 variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
-  {S : Sig} {I : Ref.ModelD16 𝔸 S (State 𝔸 F)} (T : Ref.ThrModelD16 I)
+  {S : Sig} {I : Interpretation 𝔸 S (State 𝔸 F)} (T : ThrModel I)
   (f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸)) (app : F → Val 𝔸 → T.Fml)
 
 /-- Join takes the child's post at its own publishing view. -/
@@ -55,8 +56,8 @@ theorem newlock {tot : Prop} : (relation T f app).Newlock tot := by
   · refine give_left hz ⟨?_, rfl, hprec⟩ hr
     change SSA.cell (State 𝔸 F) i (LCell.full false (P.at γ)) =
        SSA.cell _ (T.lckN.nm (I.val (.var .z) ((γ, T.lckN.of i) : I.env (.base T.lck :: Γ)))) (LCell.full false (P.at γ))
-    rw [Ref.val_var_zD16, T.lckN.nm_of]
-  · rw [Ref.supp_consD16 (A := .base T.lck) γ (T.lckN.of i)]
+    rw [val_var_z, T.lckN.nm_of]
+  · rw [supp_cons (A := .base T.lck) γ (T.lckN.of i)]
     exact Finset.union_subset (hd.trans hi) hname
   · change supp (𝔸 := 𝔸) (SSA.cell (Atomic.CMem 𝔸 F) i (LCell.full false (P.at γ))) ⊆ _
     rw [supp_cell]
@@ -73,7 +74,7 @@ theorem fork : (relation T f app).Fork := by
   have hi := Finset.subset_insert i D
   constructor
   · let t := Obs.obs Q.lv ∅
-    have child := hc (V, a, t) ⟨⟨(emp, t), _, ⟨rfl, rfl⟩, hq, Ref.join_obsD16 _ t⟩, hne⟩
+    have child := hc (V, a, t) ⟨⟨(emp, t), _, ⟨rfl, rfl⟩, hq, ⟨join_comm (join_emp _), Obs.join_none_right _⟩⟩, hne⟩
       _ (hd.trans hi) (ha.grow hi)
     refine RSafeX.bind (sd := ∅) (fun π _ _ => Tree.smul_stopT π) (Finset.empty_subset _)
       (RSafeX.conseq child (fun _ => subset_rfl) (fun _ => Set.empty_subset _)) ?_
@@ -90,8 +91,8 @@ theorem fork : (relation T f app).Fork := by
     · refine give_left hz ⟨?_, rfl⟩ hr
       change hdl (State 𝔸 F) i (Q.at γ) =
         hdl _ (T.tidN.nm (I.val (.var .z) ((γ, T.tidN.of i) : I.env (.base T.tid :: Γ)))) (Q.at γ)
-      rw [Ref.val_var_zD16, T.tidN.nm_of]
-    · rw [Ref.supp_consD16 (A := .base T.tid) γ (T.tidN.of i)]
+      rw [val_var_z, T.tidN.nm_of]
+    · rw [supp_cons (A := .base T.tid) γ (T.tidN.of i)]
       exact Finset.union_subset (hd.trans hi) hname
     · change supp (𝔸 := 𝔸) (hdl (Atomic.CMem 𝔸 F) i (Q.at γ)) ⊆ _
       rw [supp_hdl]

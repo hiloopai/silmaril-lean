@@ -8,22 +8,26 @@ public section
 namespace Silmaril.Proofs.SSA.MixedDerivations
 open Silmaril.SSA.MixedDerivations
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg Silmaril.SSA.MixedSafety
+open SSA.Guarded.Ref
 open scoped ProdAlg Pointwise
 
 variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
-  {S : Sig} {I : Ref.ModelD16 𝔸 S (State 𝔸 F)} (T : Ref.ThrModelD16 I)
+  {S : Sig} {I : Interpretation 𝔸 S (State 𝔸 F)} (T : ThrModel I)
   (f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸)) (app : F → Val 𝔸 → T.Fml)
 
 /-- Functional visible families suffice for the typed rule, even
 when the assertion frame owns protocol cells. -/
-theorem observe : ObserveWhen (relation T f app) (fun _ P => Visible P) := by
-  rintro Γ l A Y P R e γ d hv hf hd h ⟨V, p, o⟩ hp D hD hk
+theorem observe (hobs : Observations I) : (relation T f app).Observe := by
+  rintro Γ l A Y P R e γ d hf hv hd h ⟨V, p, o⟩ hp D hD hk
   have hfun := hf ⟨_, hp⟩
-  have hvisible := hv ⟨_, hp⟩
+  have hvisible := hobs _ _ (hv ⟨_, hp⟩) hfun
   have hw : Reads (P.fam γ) (logical p.1) (I.val e γ) := by
     obtain ⟨q, r, hq, _, hj⟩ := hp
     exact ⟨_, _, join_comm hj.1.1, hq.1⟩
-  have hs := Tree.supports_bind (Tree.thrF_supports (Fml := T.Fml) (Ref.supports_observeD16 P γ)) hd
+  have hsup : Supports (↑(supp (𝔸 := 𝔸) γ) : Set 𝔸) (I.observe Y (P.fam γ)) := by
+    intro π hπ
+    rw [I.smul_observe, P.fam_smul, smul_eq_of_fixes_supp hπ]
+  have hs := Tree.supports_bind (Tree.thrF_supports (Fml := T.Fml) hsup) hd
   have enode : (Tree.thrF (Fml := T.Fml) (I.observe Y (P.fam γ))).bind d =
       SSA.Tree.node (⟨.inl (.inr (.observe Y)), P.fam γ⟩ : (thrSigF 𝔸 T.Fml I.sig).Act) d := by
     change (Tree.thrF (SSA.Tree.node (⟨.inr (.observe Y), P.fam γ⟩ : I.sig.Act) Tree.ret)).bind d = _
@@ -52,7 +56,7 @@ theorem observe : ObserveWhen (relation T f app) (fun _ P => Visible P) := by
   have hsub : D ⊆ D ∪ supp n ∪ supp ((I.val e γ, U), n) :=
     Finset.subset_union_left.trans Finset.subset_union_left
   apply h (I.val e γ) (U, p, o) ⟨hp, (T.val_eq e γ).symm⟩ _ _ (Known.grow hk hsub)
-  rw [Ref.supp_cons_valD16]
+  rw [supp_cons_val]
   exact hD.trans hsub
 
 end Silmaril.Proofs.SSA.MixedDerivations

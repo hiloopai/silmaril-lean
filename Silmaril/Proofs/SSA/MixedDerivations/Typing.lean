@@ -5,19 +5,21 @@ public import Silmaril.SSA.MixedDerivations.Typing.Defs
 public section
 namespace Silmaril.Proofs.SSA.MixedDerivations
 open Silmaril.SSA.MixedDerivations
-open _root_.SSA SSA.Nom SSA.Ref
+open _root_.SSA SSA.Nom
+open SSA.Ref (CRuleD16)
+open SSA.Guarded.Ref
 open scoped ProdAlg
 
 variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
-  {S : Sig} {I : Ref.ModelD16 𝔸 S W} {T : ThrModelD16 I}
-  {Sg : SpecsD16 I} {𝓔 : CEffAlg9BA T} {Ax : CAx9BA T} {R : Bool → CRuleD16 → Prop}
+  {S : Sig} {I : Interpretation 𝔸 S W} {T : ThrModel I}
+  {Sg : Specs I} {𝓔 : CEffAlg T} {Ax : CAx T} {R : Bool → CRuleD16 → Prop}
 
 /-- Safety alone for all typings, without an SC model, a semantics
 of equality or sound effect predicates. Effect conversion retains
 the original typing. Only read-only invariant strengthening can
 consume an effect predicate to change the safety post. -/
 theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 Ax R)
-    {j : CJudg9BA T 𝓔} (h : CDerOn9BA Sg 𝓔 Ax R j) : j.IsTy → j.SafeIn J := by
+    {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) : j.IsTy → j.SafeIn J := by
   induction h with
   | roInv ok μ hd hp F' F δ ih =>
     intro _
@@ -27,12 +29,12 @@ theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 
     have hs := ih trivial γ ρ hρ.1 D hD hk
     refine (J.rel μ).cons ?_ (hr ok hd hp γ ρ D hρ.1 hD hk hs)
     rintro x q ⟨hq, eq⟩
-    rw [LTyRD16.at_and]
+    rw [LTyR.at_and]
     exact ⟨hq, (Set.mem_singleton_iff.mp eq).symm ▸ hρ.2⟩
   | eqEffectReg _ _ _ _ _ ih _ _ => exact ih
   | eqEffectLab _ _ _ he _ _ ih _ _ =>
     exact fun _ => SafeRel.ValidLab.sub (ih trivial) fun γ x =>
-      (LTyRD16.at_eq_of_set_eq he γ x).superset
+      (LTyR.at_eq_of_set_eq he γ x).superset
   | stoup _ μ => exact fun _ => SafeRel.ValidLab.stoup (J.rel μ).ret _
   | fst _ _ _ h => exact fun _ => SafeRel.ValidLab.fst (h trivial)
   | snd _ _ _ h => exact fun _ => SafeRel.ValidLab.snd (h trivial)
@@ -66,7 +68,7 @@ theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 
   | forgetReg _ _ h => exact fun _ => J.forgetReg (h trivial)
   | op _ μ v e _ h => exact fun _ => SafeRel.ValidReg.op ((J.rel μ).op _) v e (h trivial)
   | opFresh _ μ v e hf _ h => exact fun _ => SafeRel.ValidReg.opFresh ((J.rel μ).op _) hf v e (h trivial)
-  | observe _ μ e hf _ h => exact fun _ => SafeRel.ValidReg.observe (J.rel μ).observe e hf (h trivial)
+  | observe _ μ e hf hv _ h => exact fun _ => SafeRel.ValidReg.observe (J.rel μ).observe e hf hv (h trivial)
   | fork _ hΦ he hp _ _ h k =>
     exact fun _ => SafeRel.ValidReg.fork ((J.rel .part).fork rfl) hp
       (SafeRel.ValidReg.conseq (h trivial) (hΦ.and_ceil_entails he)) (k trivial)

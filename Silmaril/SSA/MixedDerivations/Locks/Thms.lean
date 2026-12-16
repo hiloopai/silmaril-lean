@@ -9,10 +9,11 @@ import Silmaril.Proofs.SSA.MixedDerivations.Locks
 public section
 namespace Silmaril.SSA.MixedDerivations
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg Silmaril.SSA.MixedSafety
+open SSA.Guarded.Ref
 open scoped ProdAlg Pointwise
 
 variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
-  {S : Sig} {I : Ref.ModelD16 𝔸 S (State 𝔸 F)} (T : Ref.ThrModelD16 I)
+  {S : Sig} {I : Interpretation 𝔸 S (State 𝔸 F)} (T : ThrModel I)
   (f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸)) (app : F → Val 𝔸 → T.Fml)
 
 /-- Receive the invariant at the publishing view. The held bit and
