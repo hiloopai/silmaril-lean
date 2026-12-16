@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Traversal.Defs
 import Silmaril.Proofs.Dwarf.Info.Traversal.Scan
 import Silmaril.Proofs.Dwarf.Info.Traversal.Section
 import Silmaril.Proofs.Dwarf.Info.Traversal.Layout
+import Silmaril.Proofs.Dwarf.Info.Traversal.Header
 
 /-! # Whole-section boundary contracts -/
 
@@ -45,5 +46,14 @@ theorem layout (h : Complete p e sections obj space idx)
 theorem atStart_iff (h : Complete p e sections obj space idx) {r : Record} {i : Nat} :
     idx.atStart i = some r ↔ r ∈ idx.records ∧ r.extent.start = i :=
   Proofs.Dwarf.Info.Traversal.atStart_iff h
+
+/-- Unit images at the same section position agree through the end of
+the contribution. V4 additionally uses the root tag to infer partial units. -/
+theorem header_unique {a b : Header} (id : a.id = b.id)
+    (ha : a.Encoded e data) (hb : b.Encoded e data) (aa : a.allowed) (ab : b.allowed) :
+    a.first = b.first ∧ a.stop = b.stop ∧ a.abbrevOffset = b.abbrevOffset ∧
+      a.version = b.version ∧ a.format = b.format ∧ a.addressSize = b.addressSize ∧
+      (a.kind.rootTag = b.kind.rootTag → a = b) :=
+  Proofs.Dwarf.Info.Traversal.header_unique id ha hb aa ab
 
 end Silmaril.Dwarf.Info.Traversal
