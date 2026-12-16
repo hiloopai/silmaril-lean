@@ -42,10 +42,21 @@ tree calculus changes the semantics.
 - [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
   assume/choose, extensionality, refined typing, structural rules,
   congruence, fix and instructions. Track what changes from *ideas*.
-- [ ] **Gap** Powerset §§6–8. State-transformer model with fault at
-  the top and divergence at the bottom. Check (S1–S9), (M1–M8), (T1–T3)
-  and (C0–C4) in this model. In particular check one-sided strictness,
-  chain continuity and simulation against the later counterexamples.
+- [x] Powerset §6 (M1–M2). New
+  [powerset model](../../../../Silmaril/SSA/AssertionPowerset.md)
+  with fault above all sets of returns. Empty returns do not record
+  an independent divergence flag. Bind preserves suprema, with a
+  nonempty index required on the right. `seq_bot_iff` identifies
+  the safety needed for right strictness. `strongElgot` and
+  `iter_eq_dagger` connect the loop to the source indexed model.
+- [x] Powerset (M3–M6). `equal_iff_tests` compares already typed
+  behaviors by frame tests. `equal_dagger` and `equal_simulation`
+  allow nondeterminism in this finite-return semantics.
+  `simulation_needs_safety` exhibits failure without safety of
+  the simulation. Compare the different (M6) in [executions](#executions).
+- [ ] Powerset §§6–8. Match the ghost operations and heap model
+  (M7–M8). Check the refined rules and results (S1–S9), (T1–T3)
+  and (C0–C4). `sound_lab` covers unrefined equations.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
   representation and duality, faults as exits, fix, open/total versus
@@ -171,15 +182,23 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   and known names. `Model.Twice` and `Model.LockNames` expose hidden
   names across lock acquisitions. Check closedness for the parallel
   triple and the limits of the known-name reading (§11.1,4–5).
-- [ ] §§10.1–10.5. Interleaving and `race` up to the main thread's
-  return. Check exits, divergence and one-way fault reasoning with fresh
-  names apart. **Gap** Converse for faults and renaming a whole pool.
-  Here `race` is a scheduling operator.
+- [x] §§10.3, 10.5–6. New [two-thread laws](../../../../Silmaril/SSA/SpawnLaws/README.md).
+  `rename_exit` and `rename_div_iff` allow global avoidance
+  under the name laws. `faults_inter_iff`, `faults_race_iff`
+  and `faults_close_spawn_iff` include the fault converses.
+  Here `race` stops at the right thread's return. Its exit
+  includes the residual child. `close_spawn_inter` recovers full
+  interleaving for a finitely supported child.
+- [x] §10.4. **Negative** `inter_not_monotone` refutes prefix-order
+  monotonicity in each argument. Two bottoms give a choice node.
+  Replacing one by a return skips the choice and gives bottom.
+  Thus Scott continuity in this order fails.
 - [ ] §§10.6–10.11. Residual child, sequencing, nested interleaving,
   simulation up to scheduler choices, safety and `DerS.sound`.
   **Negative** A choice-only infinite path can be simulated without
-  preserving divergence. **Gap** Iteration, a spawn effect and equation
-  theory, and a shared nonempty resource.
+  preserving divergence. `spawn_ro` covers the leaf transferring
+  the child. **Gap** Iteration, a spawn effect and equation theory,
+  and a shared nonempty resource.
 - [ ] §10.12 (A6). `Sched.out_inter_seq`, both orders under locality
   and progress, total triple and one closed spawn. **Gap** Sequential
   image of terms, arbitrary pools, multiple spawns, loops and lock
@@ -207,9 +226,25 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   semantics, refinement up to views, read elimination, deletion and
   renumbering of messages, loops, moving-frame sequencing and maximal
   precongruence. The six heap equations cannot be assumed in general RA.
-- [ ] **Gap** Fork plan (`lab-assertions-fork.md`) §§5, 7 stages 7–8. View names differ from
-  thread ids. Simulate copy and merge across fork and join, then the
-  CAS-loop lock against the abstract lock for exits and faults. Treat
+- [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
+  In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),
+  `RAModelBridge.publish_fork` copies the view and `collect_join`
+  merges it. A detached child does not merge its view. Memory retains
+  retired histories, and a heap-changing logical step reinitializes
+  histories and views.
+- [x] §9.4, **certified standard pools**. `run_certified` preserves
+  the certificate and `certified_current` gives currency of pending
+  live accesses. `out_eq` compares scheduler outcomes including
+  divergence. `typed_correct` and `typed_total` use a closed
+  standard derivation without `eq-effect`, a well-formed store,
+  heap split, visible owned part and precondition. Total mode restores
+  obligations and gives completion from every reachable prefix.
+  `fork_join_value`, `lock_total` and `stale_read` illustrate
+  the scope. See the [contract adapters](integration.md#separation-logic)
+  for multiple exits and reflection. Arbitrary raw `raW` tree
+  translations and named `raLocks` families above have different types.
+- [ ] Stage 8. Compare a CAS-loop lock with the abstract lock for
+  exits and faults. The standard scheduler signature has no CAS. Treat
   divergence under [fairness](concurrent.md#fairness) separately.
   See the [memory bridges](integration.md#memory-and-races) for
   non-atomic races, fences and comparisons to SC and TSO.

@@ -19,13 +19,16 @@ At the [audited Silmaril revision](checks.md#silmaril-results)
 all **495 pinned Lean topics** are available through
 [`Silmaril.SSA.Krishnaswami.Thms`](../../ssa-krishnaswami.md).
 The notes contain further arguments, alternative models and open
-questions. The checklists track this larger scope.
+questions. The checklists track this larger scope. Additional imports
+give [Krishnaswami’s later proofs](../../ssa-krishnaswami-extensions.md)
+on the original judgments and [new Silmaril results](checks.md#additional-results).
 
 ## Find a result
 
 | To look up | Start here |
 | --- | --- |
 | File, dependency, section or theorem number | [All 545 source paths](files.tsv) · [all 28 notes by line range](sections.tsv) · [selected declarations by topic](declarations.tsv) |
+| A result outside the pinned import | [Selected declarations by claim and public import](extensions.tsv) · [verification](checks.md#additional-results) |
 | λ_iter, λ_lab, EEC†, categories, models, duality, completeness, lexical and ordinary SSA | [Sequential calculi](sequential.md) |
 | Nominal state, computation trees, ghost operations, assertion theories, theory morphisms, two threads, release/acquire (RA) | [Assertions and parallel execution](assertions.md) |
 | The current fork/join calculus, scheduler, separation logic, segments, pool observations, laws, adequacy and fairness | [Concurrent λ_lab](concurrent.md) |
@@ -95,12 +98,25 @@ also reaches `SSA.Conc.TermSim`, `SSA.Conc.MetaRewrite` and
 `SSA.Conc.MetaEtaVal`. These include product η, rewriting of typing
 and precision of newly created locks. Include all four in a release.
 
-## What the complete Lean import leaves to check
+## Results beyond the pin
 
-- [Unbounded pool comparison](concurrent.md#pools) (P7) for safe trees.
-  Neither finite agreement nor the unsafe-tree counterexample settles it.
+- [Pool equivalence](concurrent.md#pools) (P7) now covers **unbounded**
+  typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
+  distinguishes safe representatives from arbitrary supported trees.
+- [Krishnaswami’s later proofs](concurrent.md#thread-laws) give eight
+  more thread laws, a converse for embedded trees and uniformity
+  for typed thread equality. The adaptations preserve the pinned
+  safety rules.
+- [Certified RA pools](assertions.md#ra) agree with the standard
+  scheduler on exits, faults and divergence. The comparison uses
+  abstract locks.
+
+## Outstanding comparisons
+
 - [Full concurrent soundness](concurrent.md#adequacy), especially
-  (T2–T5). Later source counterexamples rule out using unrestricted
+  equations that use thread laws and the operational consequences
+  of each effect. The [inner equations](checks.md#using-the-pool-bridge)
+  can use (P7). Later source counterexamples rule out using unrestricted
   effect preservation for standard pool equality.
 - [Theory morphisms and completeness](assertions.md#morphisms)
   for the one-frame and concurrent calculi, the [heap monad](assertions.md#heaps)
@@ -116,6 +132,8 @@ and precision of newly created locks. Include all four in a release.
 [The comparison](corrections.md#after-the-pin) records later work by
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
-[further changes through 6f25f34](delta-later.tsv). The source
+[further changes through 6f25f34](delta-later.tsv).
+[Decision 41](corrections.md#preconditions-and-typing) changes the
+scope of four side conditions. The source
 indices and line numbers stay tied to the reference revision. New
 Silmaril results and changes in hypotheses need their own evidence.

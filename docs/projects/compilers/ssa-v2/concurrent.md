@@ -48,7 +48,9 @@ a separate interpretation of that relation.
   forward using equality in **every** environment, generator congruence
   and derivation restrictions. **Negative** Formalize the examples
   against reverse product η and both sum η directions in
-  `Conc.MetaEtaVal`. Equality only where the precondition holds is weaker.
+  `Conc.MetaEtaVal`. Keep these examples on the pinned rules.
+  [Decision 41](corrections.md#preconditions-and-typing) changes the
+  premises that made the examples work.
 - [ ] (S7) Observe, discard-new, inhale/exhale cancellation, exhale
   weakening and widening, and four ghost commutations. **Negative**
   `not_inhale_jump_fresh` refutes forward typing for new-inhale.
@@ -108,16 +110,33 @@ Combining the three non-exit observations can invalidate nonblocking.
   trees, `toRes`, `resLift`, `bisim_iff_segFam_cutCls` and `Bisim.tEq`.
   **Negative** Unrestricted powersets obstruct the proposed greatest
   fixed point. **Gap** Coalgebra comparison, finality or a bounded-ends
-  construction. The new [Silmaril counterexample](../ssa-pool-bisim.md)
-  `no_divAt_on_res` precludes factoring raw pool divergence through
-  the first-segment quotient on all supported trees. Both inputs are
-  unsafe. This leaves the typed (P7) comparison open.
+  construction.
+- [x] (G4) New [interpretations in Silmaril](../../ssa-pool-bisim.md).
+  At a fixed type `PoolBisim.safeResToPool_surjective` and
+  `safeResToPool_eq_iff` map classes with a safe representative
+  onto the typed pool quotient. With `LocalEnabled`,
+  `resToPool_surjective` works on all finitely supported trees.
+  `resObservations_toRes` computes all four observations at a
+  fitting start. The computation rules for bind and iteration use
+  admissible tree lifts. They leave open a monad on the pool quotient.
+- [x] (G4) **Negative** The [Silmaril counterexample](../ssa-pool-bisim.md)
+  `no_divAt_on_res` excludes even a divergence test on the
+  unrestricted quotient in general. Its two trees are unsafe.
+  The check can step on the whole while faulting on the child's
+  own part. This violates `LocalEnabled`.
 - [ ] (G5) Typed thread equality `TEq`, including reflexivity on safe
   trees, frame, transitivity, sequencing, nodes and loops. The pin
   uses lock-precision hypotheses. Check discharge via the standard
   formula grammar separately from the [revised general release rule](corrections.md#after-the-pin).
-- [ ] (G6) Exits in typed contexts via (P7) finite and (P6).
-  **Open** Divergence in unbounded contexts.
+- [x] (G5) [Krishnaswami’s loop uniformity](../../ssa-krishnaswami-extensions.md)
+  `Machine.TEq.unif` works with safe bodies at both invariants, a
+  supported state map and the body equation on the first invariant.
+  The adaptation requires lock precision in every part.
+- [x] (G6) For regions equal at a type, the
+  [composition with (P7)](checks.md#using-the-pool-bridge) gives
+  equality of scheduler outcomes including divergence. Apply it
+  after typed substitution into a context using
+  `Std.teqAt_plug_std`. There is no bound on thread depth.
 
 ## Pools
 
@@ -148,16 +167,27 @@ the former table-only semantics does not settle a law in this model.
   `poolBridgeTFin` give ends and covers. `TEq.equivS_of_depth` and
   `poolBridgeT_of_depth` give all four observations for bounded
   thread-node depth. Account for frame preservation and names.
-- [ ] **Open** (P7 infinite) Prove or refute `PoolBridgeTInf`.
-  `PoolBridgeT.of_inf` reduces the full claim to this premise.
-  Truncations can introduce divergence at the cut, and infinite
-  branching prevents inferring a compatible run from all finite depths.
+- [x] (P7) [New unbounded comparison](../../ssa-pool-bisim.md).
+  `Machine.TEq.equivS` compares ends, covers, divergence at a
+  position and infinitely many environment moves. It uses (W1),
+  persistence of actions, equivariance of the machine and formula
+  interpretation, and no invention of names. It has no restriction on
+  branching, depth, lock precision or monotonicity of postconditions.
+  `Ref.poolBridgeT` builds the pinned `PoolBridgeT` from local
+  actions, equivariance, no invention and (W1). `PoolBridgeT.inf`
+  projects the formerly open `PoolBridgeTInf`. Truncations alone can
+  introduce divergence at the cut.
 - [ ] (P8) Order versions of frame, replacement, congruence, adequacy
   and segment monotonicity. **Gap** Ordered (P7) at thread nodes.
 - [ ] (P9a) `Pool.EquivS.of_cut`, `Pool.Equiv.of_agreeNom`, refinement
   and equality of first segments with identical ends.
-  **Hand** (P9b) Converse without tokens, then one-frame agreement.
-  See the [later Lean proof](corrections.md#uniformity-and-the-converse-at-a-token-free-part).
+- [x] (P9b) [Later proof](../../ssa-krishnaswami-extensions.md).
+  `Pool.Le.refNom`, `Pool.Equiv.agreeNom` and
+  `Pool.equiv_thrF_iff` recover comparison along frames from
+  the comparison of embedded model trees at a token-free part.
+  The equivalence keeps safety of both embeddings and the support
+  and machine hypotheses. The
+  [converse for arbitrary nodes](corrections.md#beyond-dc29232) fails.
 - [ ] **Open** Total mode with levels and obligations in the pool
   observation model, monad structure for pool equality at a type,
   and a deadlock-sensitive observation (decision 30).
@@ -198,18 +228,27 @@ semantics. In particular, compare the safety-only tree statements to
 the typed term laws. An impossible pair of safety premises would not
 demonstrate an optimization.
 
-| Field | Source evidence or residual at the pin |
+The [adaptations](../../ssa-krishnaswami-extensions.md) give these
+eight proofs on the pinned model, bringing the total to **11 of 15**.
+For each field marked “Later” use `SSA.Ref.poolLaw_` followed by
+the field name. See the [public imports](extensions.tsv).
+One of the other four fields is **false**. In
+[`Silmaril.SSA.ThreadLaws.Nested`](../../../../Silmaril/SSA/ThreadLaws/Thms.lean),
+`not_poolThreadLaws` rules out the entire pinned package for the
+standard heap over integer names, for **any** choice of effects.
+
+| Field | Proof on the pinned model or obligation |
 | --- | --- |
-| `forkJoin` | Gap. Simulate an immediate join, checking private id, stop and continuation. |
+| `forkJoin` | **Negative** `Nested.not_forkJoin` refutes the raw field. Both trees are safe. In the parallel tree the nested child stops and the parent can join and diverge. In the serial tree substitution enters the child, which blocks. Prove the restricted law excluding a stop by the body and a return by a child it forks. |
 | `forkFork` | Gap. Exchange two splits and two fresh names. |
-| `joinJoin` | Gap at pin. See the [later proof](README.md#later-revisions). |
-| `detachFork` | Gap. Move detach past creation. |
-| `detachJoin` | Gap. Check removal of a handle beside a wait. |
-| `detachDetach` | Gap. Exchange two detachments. |
-| `detachNewlock` | Gap. Retain freshness and the lock formula. |
-| `detachAcquire` | Gap. Account for blocking. |
-| `detachRelease` | Gap. Preserve ownership and the released resource. |
-| `detachDestroy` | Gap. Preserve the transfer of the invariant. |
+| `joinJoin` | Later. Exchange joins. |
+| `detachFork` | Later. Move detach past creation. |
+| `detachJoin` | Later. Remove a handle beside a wait. |
+| `detachDetach` | Later. Exchange two detachments. |
+| `detachNewlock` | Later. Retain freshness and the lock formula. |
+| `detachAcquire` | Later. Account for blocking. |
+| `detachRelease` | Later. Requires `∀ p, LocksPrecise T.sem p`. Silmaril’s `SSA.Std.poolLaw_detachRelease` discharges this extra premise. |
+| `detachDestroy` | Later. Preserve the transfer of the invariant. |
 | `newlockDestroy` | `poolLaw_newlockDestroy` uses equivariance and (W1). |
 | `acquireAcquire` | `poolLaw_acquireAcquire` uses safety. Equality here can hide deadlock. |
 | `acquireRelease` | `poolLaw_acquireRelease` uses the whole lock. With a share, check the one-way `LeS.acquire_release`. |
@@ -217,8 +256,9 @@ demonstrate an optimization.
 | `forkPast` | Gap. Local intervening region valid in total mode. |
 
 - [ ] Derive `commute-local` with its formula and precision premises.
-  Assemble the law package **after** proving the fields or replacing
-  any refuted field by a justified restriction. Recover the historical
+  For typed regions a child is already sequenced with stop. Prove
+  the term laws or formulate a weaker, satisfiable tree interface.
+  Recover the historical
   join/detach counterexamples only for the old semantics. The note
   names removed proofs which are absent from the pin.
 
@@ -249,18 +289,21 @@ before composing them.
   variants. Separate derivations without `eq-effect` from those
   requiring an inner equality satisfying laws and preserving effects.
   Instantiate the latter using `Std.keepsEff_teqEq`.
-- [ ] (T2) `Std.CEq.poolEqAt_std_inner_noEqEffect` covers inner
-  equations without `eq-effect`. `poolEqAt_std_inner_proved` requires
-  effect preservation for pools. See the
+- [x] (T2/T3 inner regions) `Std.CEq.teqAt_std_inner` and
+  `Std.CEq.teqAt_ctx_std_inner` admit `eq-effect`. The
+  [pool bridge](checks.md#using-the-pool-bridge) then compares the
+  full outcomes. The equation has flag `false`, excluding thread
+  and lock laws. The context may be typed with any rules.
+- [ ] (T2 full) The older route via `poolEqAt_std_inner_proved`
+  needs effect preservation if the rules admit `eq-effect`. See the
   [later refutation](corrections.md#beyond-dc29232) of this premise
   in the revised model. `poolEqAt_std_of_thr` also requires
-  the thread laws. **Gap** Discharge the premises for the full theory.
+  the [refuted raw thread laws](#thread-laws). **Gap** Identify
+  and prove sufficient premises for the full term theory.
 - [ ] (T3) `CEq.ctxEq` for generated programs with holes, and
   `CCtxDer.out_eq_of_poolEqAt` for typed contexts. **Gap** Show
-  context denotations are such programs. With `eq-effect` the
-  standard inner result `Std.CEq.exits_closed_ctx_std_inner`
-  compares exits. The full outcome comparison
-  `out_ctx_std_inner_of_depth` requires a depth bound.
+  context denotations are such programs. This representation question
+  is separate from obtaining the observation comparison above.
 - [ ] (T4) `Std.CEq.teqAt_std_inner` and `PiSafe.of_teq` cover
   read-only, deterministic and nonblocking predicates under decision
   31. **Negative** The earlier claim allowing deterministic fork
