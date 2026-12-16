@@ -29,12 +29,12 @@ theorem supp_reply (k : S.Kind) (b : U.Ret (f.kind k)) (w : W) :
   rw [supp_prod, supp_prod, ActSig.Hom.supp_ret hf]
 
 omit [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 F] in
-private theorem lookup (h : σ.pool.val t = some (c, p)) :
-    (pool hf σ).pool.val t = some (Tree.relabel f hf c, p) :=
-  congrArg (Option.map _) h
+theorem lookup (h : σ.pool.val t = some (c, p)) :
+    (pool hf σ).pool.val t = some (Tree.relabel f hf c, p) := by
+  exact congrArg (Option.map _) h
 
 omit [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 F] in
-private theorem lookup_back {d : Tree (thrSigF 𝔸 F U).R X}
+theorem lookup_back {d : Tree (thrSigF 𝔸 F U).R X}
     (h : (pool hf σ).pool.val t = some (d, p)) :
     ∃ c, σ.pool.val t = some (c, p) ∧ Tree.relabel f hf c = d := by
   obtain ⟨⟨c, p'⟩, he, eq⟩ := Option.map_eq_some_iff.mp h
