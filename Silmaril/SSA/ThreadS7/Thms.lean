@@ -12,6 +12,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Availability
 import Silmaril.Proofs.SSA.ThreadS7.Cells
 import Silmaril.Proofs.SSA.ThreadS7.Actions
 import Silmaril.Proofs.SSA.ThreadS7.Values
+import Silmaril.Proofs.SSA.ThreadS7.Allocation
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -563,6 +564,64 @@ theorem split_contraction_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
     ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L (r.subst₁ v) Q ε) :=
   Arguments.split_contraction_fails Sg E Ax
 
+/-- Reading a known cell specializes the continuation. Reintroducing
+the read exposes another possible value to a global observation check. -/
+theorem read_expansion_fails {Ξ : Ctx Std.sig} (a : Tm Std.sig .pure Ξ (.base .loc))
+    (γ : (Std.model 𝔸).env Ξ) :
+    let T := Std.thr 𝔸
+    let P := liftA T (Std.pt a (Std.numT 0))
+    let r := agree T (.var .z) (Std.numT 0)
+    let L := LTyR.arr (I := T.parts) (Γ := Ξ) .unit .top Fx.one
+    Std.ax 𝔸 L (.op Std.SEOp.read a r) (r.subst₁ (Std.numT 0)) P ∧
+    CDer (Std.specs 𝔸) (Std.eff 𝔸) (Std.ax 𝔸)
+      (.reg .tot L (r.subst₁ (Std.numT 0)) P (Fx.one.both Fx.one)) ∧
+    ∀ μ ε, ¬ CDer (Std.specs 𝔸) (Std.eff 𝔸) (Std.ax 𝔸) (.reg μ L (.op Std.SEOp.read a r) P ε) :=
+  Arguments.read_expansion_fails a γ
+
 end Values
+
+section Allocation
+
+open Nom SepAlg Ref SSA.Std
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
+  {μ : Mode} {L : LTyR (thr 𝔸).parts Γ l} {P : CAssn (thr 𝔸) Γ} {ε : Fx}
+
+/-- A transfer to a specified cell is never globally available in a live context.
+Even the fresh binder does not relax the pinned inhaleTotal rule. -/
+theorem no_total_alloc_new (v : Tm sig .pure Γ (.base .val))
+    (s : CTm (thr 𝔸) (.unit :: .base .loc :: Γ) l .reg) (live : ∃ γ, (P.sat γ).Nonempty) :
+    ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (.new (.inhale .unit (pt (.var .z) v.wk).wk s)) P ε) :=
+  Arguments.no_total_alloc_new v s live
+
+/-- No leading unspecified-cell havoc on a live input admits a total
+typing. This applies in particular to havoc-free. -/
+theorem no_total_cell_havoc (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) Γ l .reg)
+    (live : ∃ γ, (P.sat γ).Nonempty) :
+    ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (CTm.havoc (ptAny a) r) P ε) :=
+  Arguments.no_total_cell_havoc a r live
+
+/-- Expand a heap allocation at the same grade in partial mode. -/
+theorem alloc_new {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.alloc v r) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part L (.new (.inhale .unit (pt (.var .z) v.wk).wk r.wk)) P ε) :=
+  Arguments.alloc_new d
+
+/-- Recover a heap allocation from its ghost presentation, preserving mode and grade. -/
+theorem new_alloc {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr 𝔸) (.base .loc :: Γ) l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.new (.inhale .unit (pt (.var .z) v.wk).wk r.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc v r) P ε) :=
+  Arguments.new_alloc d
+
+/-- Introducing an unused allocation and immediately freeing its cell
+preserves the grade by the inner heap law, even in total mode. -/
+theorem alloc_free_expand (v : Tm sig .pure Γ (.base .val)) {r : CTm (thr 𝔸) Γ l .reg}
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc v (.op SEOp.free (.var .z) r.wk.wk)) P ε) :=
+  Arguments.alloc_free_expand v d
+
+end Allocation
 
 end SSA.ThreadS7

@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.ThreadS7.Defs
 public import Silmaril.SSA.ConcurrentSyntax.Thms
+public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
+import Silmaril.Proofs.SSA.ThreadS7.Actions
 
 /-! # Reintroducing a value binder can invalidate global checks
 
@@ -254,5 +256,29 @@ theorem split_contraction_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
     rw [show r = agree T (.var .z) b.wk from rfl, CTm.subst₁, agree_subst] at d
     have h := agree_requires d live (PUnit.unit, Sum.inr PUnit.unit)
     simp [v, b, Tm.subst, Subst.cons, Tm.wk, Tm.ren, Tm.up_pure, Model.val, Model.var] at h
+
+/-- Reading a known cell specializes the continuation. Reintroducing
+the read exposes another possible value to a global observation check. -/
+theorem read_expansion_fails {Ξ : Ctx Std.sig} (a : Tm Std.sig .pure Ξ (.base .loc))
+    (γ : (Std.model 𝔸).env Ξ) :
+    let T := Std.thr 𝔸
+    let P := liftA T (Std.pt a (Std.numT 0))
+    let r := agree T (.var .z) (Std.numT 0)
+    let L := LTyR.arr (I := T.parts) (Γ := Ξ) .unit .top Fx.one
+    Std.ax 𝔸 L (.op Std.SEOp.read a r) (r.subst₁ (Std.numT 0)) P ∧
+    CDer (Std.specs 𝔸) (Std.eff 𝔸) (Std.ax 𝔸)
+      (.reg .tot L (r.subst₁ (Std.numT 0)) P (Fx.one.both Fx.one)) ∧
+    ∀ μ ε, ¬ CDer (Std.specs 𝔸) (Std.eff 𝔸) (Std.ax 𝔸) (.reg μ L (.op Std.SEOp.read a r) P ε) := by
+  intro T P r L
+  refine ⟨.read a _ r (fun _ w hw => ⟨w, emp, hw, trivial, join_emp w⟩), ?_, ?_⟩
+  · rw [show r = agree T (.var .z) (Std.numT 0) from rfl, CTm.subst₁, agree_subst]
+    exact agree_total (E := Std.eff 𝔸) (fun _ => by simp [Std.numT, Tm.subst, Subst.cons, Tm.up_pure])
+  · intro μ ε d
+    have g := (read_observe_iff a r).mp d
+    let w : LPart 𝔸 (Heap 𝔸) T.Fml := ((Heap.single ((Std.model 𝔸).val a γ) ((Std.model 𝔸).val (Std.numT 0) γ), emp), .none)
+    have ok := (inspect g γ w ⟨rfl, rfl, rfl⟩).2.1
+    have e := global _ (ok (γ, Val.num 1))
+    erw [Std.val_var_z, Std.val_numT] at e
+    cases e
 
 end SSA.ThreadS7.Arguments
