@@ -31,6 +31,19 @@ theorem test_compile (M : Model.{u} S) (e : Source ε S) :
   rw [interp_eq_iff]
   simp only [exits_emit, region_iff]
 
+/-- Compare directly with the linked Freyd institution after inlining
+the signature map into both source terms. -/
+theorem linked_iff (M : Model.{u} S) (p : Sentence (direct ε) S) :
+    b.test M (b.compile (Freyd.inlineIter p)) ↔
+      (((Freyd.iter ε).withIsos background).room S).Sat M p :=
+  (b.test_compile M _).trans (holds_map p.link M p.equation)
+
+/-- The original proof calculus gives sufficient evidence for an
+equation in every model of this comparison. -/
+theorem sound (M : Model.{u} S) (e : Source .imp S) (h : _root_.SSA.Eqv e.lhs e.rhs) :
+    b.test M (b.compile e) :=
+  (b.test_compile M e).mpr (M.interp.sound h)
+
 /-- Category of models and reducts are the same on both sides.
 The target test uses native evaluation. -/
 def target (ε : Eff) : ClassicInstitution Sig :=

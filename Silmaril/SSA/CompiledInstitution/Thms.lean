@@ -49,9 +49,17 @@ theorem compile_class (e : X.obj S) : equiv q onto S (classOf q e) = q.app S e :
 theorem read_compile (e : X.obj S) : (equiv q onto S).symm (q.app S e) = classOf q e :=
   (equiv q onto S).symm_apply_apply (classOf q e)
 
+theorem compile_read (y : Y.obj S) : equiv q onto S ((equiv q onto S).symm y) = y :=
+  (equiv q onto S).apply_symm_apply y
+
 theorem natural (f : S ⟶ T) (x : Classes q S) :
     equiv q onto T (map q f x) = Y.map f (equiv q onto S x) :=
   Quotient.inductionOn x (q.naturality_apply f)
+
+theorem read_map (f : S ⟶ T) (y : Y.obj S) :
+    (equiv q onto T).symm (Y.map f y) = map q f ((equiv q onto S).symm y) := by
+  apply (equiv q onto T).injective
+  rw [compile_read, natural, compile_read]
 
 section Satisfaction
 
