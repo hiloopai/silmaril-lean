@@ -15,6 +15,8 @@ The last comparison explains which return posts survive refinement
 and why even observing deadlock leaves private names hidden.
 For decision 67, the G and H tests and the scope of atomic relabelling,
 use [partial triples and deadlock at e62cbca4](comparisons/refinement-e62cbca4.md).
+For the [CAS resource bound and the read before join](comparisons/resource-bounds-5f29657e.md),
+see the comparison at `5f29657e`. It also covers the new proofs on runs.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

@@ -1,0 +1,38 @@
+module
+
+public import Silmaril.SSA.Krishnaswami9BA.Thread.PoolLoopCong7.Thms
+public import Silmaril.SSA.KrishnaswamiValidity.Conc.EqPool.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolLoopCong7.lean
+   Revision 6e048a653d77c3682827cb4f9676d39c2986063a. See docs/ssa/ssa-v2/krishnaswami-validity.md. -/
+
+@[expose] public section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : ModelD16 𝔸 S W}
+
+variable {T : ThrModelD16 I} (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+  (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+
+/-- **What the laws ask of pools.**  The equality of pools satisfies the laws if and only if, for
+each instance of a law whose two sides are valid, the pools of the two sides show the same at
+each part of the precondition. -/
+theorem Graded.sat_pool_iff {Es : EffSemD16 I} {𝓔 : Graded.CEffAlg T} {Ax : CAx9BA T} {b : Bool} :
+    (EqSemD16.pool T hE hI hW1 hL).SatGraded Es 𝓔 Ax b ↔
+      ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyRD16 T.parts Γ l} {r r' : CTm9BA T Γ ξ l .reg}
+          {P : CAssnD16 T Γ},
+        Graded.CLaw 𝓔 Ax (fun j => j.Valid Es) b L r r' P → CValidReg9BA L r P → CValidReg9BA L r' P →
+        PoolEqAt9BA r r' P :=
+  Graded.sat_ofPool_iff hE hI hW1 hL (poolDaggerLeD16 T hE hI hW1 hL)
+
+end Ref
+
+end SSA
