@@ -32,6 +32,18 @@ theorem postSC_of_postView [Nominal 𝔸 Fml] {x : X} {V : RA.View 𝔸} {p : Me
     (h : (x, V, p) ∈ postView Q) : (x, erase p) ∈ postSC Q :=
   Proofs.SSA.AtomicStageAdequacy.postSC_of_postView h
 
+/-- Fault freedom stated directly on the physical pools. The SC
+claim is for the projection of the very same framed input. -/
+theorem Triples.not_faults [Nominal 𝔸 Fml] [Nominal 𝔸 X]
+    {c : SSA.Tree (thrSigF 𝔸 Fml (gsigW 𝔸 Fam)).R X} {P : Set (Heap 𝔸)}
+    (h : Triples c P Q) {V : RA.View 𝔸} {p g m : Mem 𝔸} (hp : erase p ∈ P) (hc : Cur V p)
+    (hj : Join p g m) :
+    ¬ RPoolFaults (machW 𝔸 Fam) (St.init (Tree.forget c), Views.init V) m ∧
+      ¬ (MixedSCBounds.sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolFaults
+        (St.init (Tree.forget c)) (erase m) :=
+  ⟨(h.ra V p g m ⟨hp, hc⟩ hj).1, mt (Machine.faults_run_iff (MixedSCBounds.sc_equivariant Fam _)).mpr
+    (h.sc _ hp _ _ (erase_join hj)).1⟩
+
 variable {N : sig.ThrDes} {T : ThrModel (interp 𝔸 Fam) N} [Nonempty T.Fml]
   {app : Fam → Val 𝔸 → T.Fml} {l : sig.LTy} {Post : PostL T l}
   {s : Finset 𝔸} {c : T.Tr ((interp 𝔸 Fam).lab l)} {A : Set (LPart 𝔸 (StW 𝔸 Fam) T.Fml)}
