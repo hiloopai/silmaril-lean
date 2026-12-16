@@ -66,6 +66,9 @@ distinguish a premise required by a rule from one recovered from the equation.
 - [Lock annotations (R1 and R1′)](lock-annotations.md). Two programs
   erase to the same code and agree in typed scheduler contexts, yet
   leave different lock tables.
+- [Read-only observations at a join (N5)](join-invariant.md). A pool
+  can behave like a return even when the handle formula is too weak
+  to prove that the initial heap value is preserved.
 - [Havoc and allocation](havoc-allocation.md) and [deriving the concurrent laws](havoc-derivations.md).
 - [Release/acquire refinement](ra.md), [fixed frames](ra-order.md)
   and [closed trace inclusion](ra-dkl.md).
