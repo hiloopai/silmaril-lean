@@ -70,3 +70,15 @@ example (w : W) :
 example : WellFounded (Back emp) ∧
     ¬ ∃ f : Phase → ℕ, ∀ y x, Back emp y x → f y < f x :=
   ⟨wellFounded_back _, no_natural_variant _⟩
+
+open SSA.BaseObservations.Vector Ref in
+example {Γ : Ctx Std.sig} {A : Std.sig.Ty} {l : Std.sig.LTy} {L : LTyR (Std.model ℕ) Γ l}
+    {P F : Assn (Std.model ℕ) Γ}
+    {Q : Assn (Std.model ℕ) (A :: FreshRefill.context (Std.model ℕ) 2 Γ)}
+    {c : RTm (Std.model ℕ) Γ (.arr A) .reg} {r : RTm (Std.model ℕ) (A :: Γ) l .reg}
+    (hp : ∀ γ, (P.sat γ).Subsingleton) (hq : ∀ δ, (Q.ex.sat δ).Subsingleton)
+    (hf : ∀ δ, (Q.fam δ).Functional) (ht : ValidReg .tot (.arr A (hidden 2 Q) .one) c P Fx.detNb)
+    (hr : TypReg L.wk r ((hidden 2 Q).star F.wk)) :
+    EqReg L (.slet (.lam r) c) (.slet (.lam r) (statement 2 P Q)) (P.star F) :=
+  replace_then Std.equivariant Std.noInvent Heap.w1 hp
+    (fun δ => (outputs_unique_iff _).mpr ⟨hq δ, hf δ⟩) ht trivial hr

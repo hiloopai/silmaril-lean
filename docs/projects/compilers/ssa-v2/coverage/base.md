@@ -21,7 +21,32 @@ that support. W1 says the support of a join is the union of both supports.
 | Base §3.8, inhale | [`inhale_iff`][ghost] tests each compatible addition whose private names avoid the owned input and `D`. W1 suffices. The printed wand is sufficient, exact for additions with no private names, and **strict** in general. In `wand_strict` a location-valued inhale of emp can promise to avoid a public name. The ordinary wand rejects every input. |
 | Base §3.8, exhale and observe | `exhale_framed`, `observe_framed` require an owned split and test every split of every extension, preserving the frame. `Names.frame_witness` refutes both unrestricted tests on the owned heap alone. With determinate removal or functional observation, `split_exhale`, `split_observe` and the corresponding `_iff` theorems recover the printed tests. Removal checks the remainder. Observation checks the original part. |
 | Base §§3.8, 4.8, allocation | `Names.allocation_iff` compares the **single** inhale of a cell with allocation. They agree exactly when the address must be fresh for the payload or all payload names are already occupied. An unoccupied pointer can otherwise become its own address (`pointer_exception`). The [two-step new/inhale law][resources] avoids this problem. |
-| Base §§4.10, 8, Theory §8.4 | `replace_zero` proves agreement with exhale followed by inhale for total nonblocking code with a unique result/heap pair. Unit removal needs only precision. [Vector replacement][vector] uses strictly exact input in the standard heap. [FractionalInhale][fractional] proves that compatible half shares can block inhale when the common pointer differs from the known address. This heap satisfies W1 and violates W2. |
+| Base §4.8, Lean §5 | `Names.new_inhale_iff` proves necessity of surjectivity of `ofName` already at the empty context and emp with immediate return. The port proves sufficiency for arbitrary continuations. |
+| Base §8, Theory §8.4 | [FractionalInhale][fractional] proves that compatible half shares can block inhale when the common pointer differs from the known address. This heap satisfies W1 and violates W2. |
+
+## Two semantic correspondences
+
+**Replacement, Base §4.10, Proof §6.2.** [`Vector.replace_then`][replace]
+compares a total nonblocking producer with exhale, generation of any
+finite number of names, and inhale. Both feed the same partially typed
+caller under a frame. The input is strictly exact. At every assignment of the name parameters,
+the postcondition admits at most one result/state pair. `outputs_unique_iff`
+recovers exactly the two printed tests. `hidden` quantifies over actual
+distinct atoms outside the environment support. The machine needs
+equivariance, no invention and W1. With no new names, `replace_zero`
+requires only determinate removal (precision for unit). The [heap version][vector]
+also puts the caller inside the binders. The port's syntactic
+`Der.replace` still binds one name and requires endpoint typings.
+
+**M12, Theory §6.4.** [`Local.represents_iff`][local] identifies
+exact framing and a singleton successful outcome at a finite heap with
+representation there by a unique total heap-monad element. Its global
+realiser retains an extra copy of the owned output heap. Forget that copy
+when comparing with the machine. `outcome_iff` tests all compatible
+frames, forcing every new key to be private. `typed` uses [`m12`][m12]
+with I9, totality and both nonblocking and deterministic grades.
+`standard` discharges the machine hypotheses. This is pointwise in the
+environment and input. It does not identify two Kleisli categories.
 
 ## Loops and erasure
 
@@ -50,7 +75,7 @@ that support. W1 says the support of a join is the union of both supports.
 | Interval | Scope and exceptions |
 |---|---|
 | Base §§2–4, Theory §§1, 6 | [Rules][rules] and [refinement][refinement]. Shape is intrinsic. The consequence rule **shrinks** the input set. [`der_single`, `der_iff_noFrame`, `op_generation`][structure] use effect substitution, frame stability, and structural laws respectively. Generation excludes invariant and effect transfer rules. S10 uses one inductive judgment. [`Der.sound`][sound] needs equivariance, no invention, W1–W2 and valid contracts and axioms. Equality requires both partial endpoint typings. S8 has a stronger standard-heap inclusion, S9 a fixed-model separation. |
-| Base §§5–6.3, Theory §§2–6 | [Executions][actions] cover restriction, order, iteration, outcomes, behavioral effects, the older unrestricted-inhale and witness-tree failures, and exact framing. [`m12`][m12] gives one **restricted** exit under I9, nonblocking, determinism and totality. Its representatives can change with the frame. [Ghost laws][resources] distinguish validity from derivation. I9 alone does not certify freshness flags or prevent freeing space. [`specified_iff`, `distinct_implementation`, `rigid`][rigid] delimit §5.1 uniqueness on the standard heap. The contracts fix successful inputs. Forcing faults on missing cells needs more, such as persistence on every safe input. |
+| Base §§5–6.3, Theory §§2–6 | [Executions][actions] cover restriction, order, iteration, outcomes, behavioral effects and the superseded unrestricted-inhale and witness-tree claims. Compare binder sets only on the support of the result ([`Res.mk_inter_supp`][restriction], Lean §5). [Ghost laws][resources] distinguish validity from derivation. I9 alone does not certify freshness flags or prevent freeing space. [`specified_iff`, `distinct_implementation`, `rigid`][rigid] delimit §5.1 uniqueness for the specified heap actions. The contracts fix successful inputs. Forcing faults on missing cells needs more, such as persistence on every safe input. |
 | Base §§6.4–9, Theory §§7–9 | [Completeness][complete] distinguishes C0's expressive signatures, C1's model class, validity-only versus typed C2, C3's action assumptions and C4's typing obstruction. [Implementations][implementations] prove exact transport on shared sorts and erased shapes. A reset alone fails for arbitrary clients. H4 compares outcomes on safe source inputs. General sort-changing transport and an unrestricted syntactic one-way simulation are outside these results. |
 | Lean §§1–5 | The abstract assertion algebra is a design proposal. The port uses equivariant predicates on states, signature types for witnesses, semantic entailment and three effect predicates. The early status report predates §5 and the later proofs. Its parallel and threaded inventory belongs to the [separate comparisons][parallel]. |
 
@@ -80,9 +105,12 @@ make check CHECK_TARGETS=+Silmaril.SSA.BaseObservations.Examples
 [structure]: ../../../../../Silmaril/SSA/BaseStructure/Thms.lean
 [sound]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean
 [m12]: ../../../../../Silmaril/SSA/LocalOutcomes/Typing/Thms.lean
+[local]: ../../../../../Silmaril/SSA/BaseObservations/Local/Thms.lean
+[restriction]: ../../../../../Silmaril/SSA/Krishnaswami/Nom/Restriction/Part4/Thms.lean
 [rigid]: ../../../../../Silmaril/SSA/HeapTypicality/Thms.lean
 [fractional]: ../../../../../Silmaril/SSA/FractionalInhale/Thms.lean
-[vector]: ../../../../../Silmaril/SSA/VectorTypicality/Replacement/Thms.lean
+[replace]: ../../../../../Silmaril/SSA/BaseObservations/Vector/Thms.lean
+[vector]: ../../../../../Silmaril/SSA/VectorTypicality/Continuation/Thms.lean
 [resources]: ../comparisons/resources.md
 [actions]: ../comparisons/actions.md
 [rules]: ../comparisons/rules.md

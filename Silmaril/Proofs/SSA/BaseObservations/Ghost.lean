@@ -228,6 +228,35 @@ private theorem determined {A : Type} [Nominal 𝔸 A] {U : Set (A × W)}
     (hd : Supports (↑D : Set 𝔸) U) : supp (𝔸 := 𝔸) (x, r) ⊆ D :=
   supp_subset fun _ f => hu (hd.smul_mem f h) h
 
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+theorem outputs_unique_iff {A : Type} [Nominal 𝔸 A] (R : Fam 𝔸 A W) :
+    (outputs R).Subsingleton ↔ ({h | ∃ x, h ∈ R.sat x} : Set W).Subsingleton ∧ R.Functional := by
+  constructor
+  · intro hr
+    constructor
+    · rintro p ⟨x, hx⟩ q ⟨y, hy⟩
+      exact congrArg Prod.snd (hr (show (x, p) ∈ outputs R from hx) (show (y, q) ∈ outputs R from hy))
+    · intro _ _ p _ q x y _ _ hx hy
+      exact congrArg Prod.fst (hr (show (x, p) ∈ outputs R from hx) (show (y, q) ∈ outputs R from hy))
+  · rintro ⟨hp, hf⟩ ⟨x, p⟩ hx ⟨y, q⟩ hy
+    obtain rfl := hp ⟨x, hx⟩ ⟨y, hy⟩
+    exact Prod.ext (hf (join_comm (join_emp p)) (join_comm (join_emp p)) hx hy) rfl
+
+theorem inhale_singleton {A : Type} [Nominal 𝔸 A] {R : Fam 𝔸 A W} {x : A} {r g v : W}
+    (hr : (outputs R).Subsingleton) (hx : (x, r) ∈ outputs R) (jr : Join r g v) :
+    inhaleSet R g = {Res.mk ∅ (x, v)} := by
+  have hs : Supports (↑(supp (𝔸 := 𝔸) R) : Set 𝔸) (outputs R) :=
+    supports_set (fun π f _ hx => Fam.smul_mem f hx)
+  have hb := Finset.sdiff_eq_empty_iff_subset.mpr (determined hr hx hs)
+  ext o
+  constructor
+  · rintro ⟨y, u, z, hy, ju, _, rfl⟩
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hr (show (y, u) ∈ outputs R from hy) hx)
+    rw [join_func (join_comm ju) jr, hb]
+    rfl
+  · rintro rfl
+    exact ⟨x, r, v, hx, join_comm jr, by rw [hb]; exact disjoint_bot_left, by rw [hb]⟩
+
 theorem replace_zero {t : T} (R : Fam 𝔸 (El t) W)
     (he : (M.withGhost El).Equivariant) (hi : (M.withGhost El).NoInvent)
     (hw : NomSepAlg.W1 𝔸 W) (hd : F.Determinate) (hr : (outputs R).Subsingleton)
@@ -260,18 +289,7 @@ theorem replace_zero {t : T} (R : Fam 𝔸 (El t) W)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hr hy hx)
     rw [join_func ju jr]
     rfl
-  have hs : Supports (↑(supp (𝔸 := 𝔸) R) : Set 𝔸) (outputs R) :=
-    supports_set (fun π f _ hx => Fam.smul_mem f hx)
-  have hb := Finset.sdiff_eq_empty_iff_subset.mpr (determined hr hx hs)
-  have hv : inhaleSet R g = {Res.mk ∅ (x, v)} := by
-    ext o
-    constructor
-    · rintro ⟨y, u, z, hy, ju, _, rfl⟩
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hr (show (y, u) ∈ outputs R from hy) hx)
-      rw [join_func (join_comm ju) jr, hb]
-      rfl
-    · rintro rfl
-      exact ⟨x, r, v, hx, join_comm jr, by rw [hb]; exact disjoint_bot_left, by rw [hb]⟩
+  have hv := inhale_singleton hr hx jr
   obtain ⟨e, hp⟩ := hh
   let a : (ghostSig 𝔸 S El W).Act := ⟨.inr (.inhale t), R⟩
   let b : (ghostSig 𝔸 S El W).Act := ⟨.inr (.exhale s), F⟩

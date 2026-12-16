@@ -63,6 +63,18 @@ omit [DecidableEq 𝔸] [Infinite 𝔸] in
 theorem split_observe (hf : F.Functional) : splitPre true F Q = observePre F Q :=
   Proofs.split_observe F hf
 
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+/-- Strict exactness of the existential resource and functionality of the witness. -/
+theorem outputs_unique_iff {A : Type} [Nominal 𝔸 A] (R : Fam 𝔸 A W) :
+    (outputs R).Subsingleton ↔ ({h | ∃ x, h ∈ R.sat x} : Set W).Subsingleton ∧ R.Functional :=
+  Proofs.outputs_unique_iff R
+
+/-- A unique compatible addition introduces no private names. -/
+theorem inhale_singleton {A : Type} [Nominal 𝔸 A] {R : Fam 𝔸 A W} {x : A} {r g v : W}
+    (hr : (outputs R).Subsingleton) (hx : (x, r) ∈ outputs R) (jr : Join r g v) :
+    inhaleSet R g = {Res.mk ∅ (x, v)} :=
+  Proofs.inhale_singleton hr hx jr
+
 /-- Base §4.10 with no new names. For unit removal, determinacy is precision. Only the output must be strictly unique. -/
 theorem replace_zero {t : T} (R : Fam 𝔸 (El t) W)
     (he : (M.withGhost El).Equivariant) (hi : (M.withGhost El).NoInvent)
