@@ -8,6 +8,7 @@ public import Silmaril.SSA.ParallelAudit.Shares.Thms
 public import Silmaril.SSA.ParallelAudit.Select.Thms
 public import Silmaril.SSA.ParallelAudit.Transfer.Thms
 public import Silmaril.SSA.ParallelAudit.Untracked.Thms
+public import Silmaril.SSA.ParallelAudit.Witness.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Progress
 
 /-! **Neel Krishnaswami**, *ssa-v2*, `notes/lab-assertions-threads.md` §§9.1–9.4.
