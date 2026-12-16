@@ -12,7 +12,7 @@ open Silmaril.Machine.Region.X86.SqliteStrLength (pointer code ReturnSlot)
 open Silmaril.Machine.SQLite.LLVMLifting (SharedLength length_firstReturn)
 open Silmaril.SSA.SimpleProfiles
 open Silmaril.SSA.SQLite.CallsABI (Model)
-open Silmaril.SSA.SQLite.CallsABI.Nominal (Location Block)
+open Silmaril.SSA.SQLite.CallsABI.Nominal (Location)
 open Silmaril.SSA.SQLite.CallsABI.Nominal.Examples (sqliteMutexLayout)
 open Silmaril.SSA.SQLite.LLVMLifting (Ready)
 open Silmaril.X86 (Word)
@@ -59,45 +59,27 @@ theorem size (s : State) (ret : Word) {src dst : Span} {g : Grants} {h : Heap}
   refine ⟨t, steps, pc, sp, bits, mem, call, ?_, mlir, ssa⟩
   exact (SSA.SQLite.LLVMLifting.Examples.fileSize_eval src dst g h m _ _ read write).trans ssa
 
-private theorem mutexAddress {Id} {x : Location Id} {live block}
-    (root : x.within live block sqliteMutexLayout.extent) :
-    MutexAddress (x.pointer block "sqlite3_mutex").bits := by
-  obtain ⟨_, pos, bound, size, aligned⟩ := root
-  change x.offset + 40 ≤ block.size at size
-  change 8 ∣ block.base + x.offset at aligned
-  have address : (x.pointer block "sqlite3_mutex").bits.toNat = block.base + x.offset := by
-    change (BitVec.ofNat 64 (block.base + x.offset)).toNat = _
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine ⟨?_, ?_, ?_⟩
-  · intro zero
-    rw [zero] at address
-    change 0 = block.base + x.offset at address
-    omega
-  · erw [address]
-    exact Nat.mod_eq_zero_of_dvd aligned
-  · erw [address]
-    omega
-
 theorem enter {Id} (bias : Word) (s : State) (src dst : Span) (g : Grants) (h : Heap)
     (pc : s.cpu.core.rip = bias + 0x15590)
     (image : X86.Ext.Loaded s.memory s.cpu.core.rip Machine.MachineIR.SQLite.mutexEnter.bytes)
     {x : Location Id} {live block} (root : x.within live block sqliteMutexLayout.extent)
     (arg : (x.pointer block "sqlite3_mutex").bits = s.cpu.core.read .rdi) :
     EnterAgrees s bias k env x block src dst g h m := by
-  obtain ⟨c, symbol⟩ := enterCertificate.2
+  obtain ⟨c, symbol, typed⟩ := enterTypedCertificate.2
   simp only [EnterAgrees, X86.State.read]
   have member := (SSA.SQLite.CallsABI.Nominal.Examples.first_field root).2.trans arg
   refine ⟨Machine.MachineIR.SQLite.mutexEnter_fetched bias s pc image, member,
-    enterUnsupported k env _, c, symbol, ?_⟩
+    enterUnsupported k env _, c, symbol, typed, ?_⟩
   intro w tr w'
   let p := s.cpu.core.read .rdi
-  have address : MutexAddress p := (congrArg MutexAddress arg).mp (mutexAddress root)
   have mlir := (MLIR.SQLite.Nominal.lock_projection root m w w' tr).2
   erw [arg] at mlir
   have ssa := (enter_effects m p w tr w').trans
     ((MLIR.SQLite.mutexEnter_calls m p w w' tr).symm.trans mlir)
   refine ⟨?_, ?_, mlir, ssa⟩
-  · exact (c.sound m env p w w' tr).trans ((and_iff_right address).trans ssa)
+  · have call := Signatures.enter_nominal c env m w w' tr root
+    erw [arg, SSA.SQLite.CallsABI.Nominal.Examples.first_field_call, arg] at call
+    exact call.trans ssa
   · erw [SSA.SQLite.LLVMLifting.Examples.enter_eval]
     exact ssa
 

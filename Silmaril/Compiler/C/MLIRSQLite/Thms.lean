@@ -24,6 +24,19 @@ open Silmaril.X86 (Word)
 
 variable {W E : Type} (m : Model W E) (k : Nat) (env : C1.Env)
 
+open MLIR.SQLite.ImportLLVM SSA.SQLite.LLVMLifting in
+/-- All eight constant queries in the C lowering have matching LLVM,
+ordered MLIR and intrinsic SSA values. This rule has no x86 premise. -/
+theorem queries (q : Query) (src dst : Span) (g : Grants) (h : Heap) :
+    ∃ l, q.llvm.body = .constant l q.bits ∧
+      (SSA.SQLite.LLVMLifting.Body.constant l q.bits).eval src dst g h m () = some q.bits ∧
+      C2.callFn q.prog (k+6) q.sym [] env = .ok (.scalar q.bits.toInt, env) ∧
+      (MLIR.SQLite.run (translate [] (.constant l q.bits) trivial).cfg 1 .nil).value =
+        some (.cons q.bits .nil) ∧
+      ((literalBody q.bits).tree ()).value = q.bits := by
+  obtain ⟨l, form, llvm, call⟩ := (queryLLVM src dst g h m q k env).2.2
+  exact ⟨l, form, llvm, call, rfl, rfl⟩
+
 /-- Version number returned in EAX, independent of data memory. -/
 theorem version (s : State) (ret : Word) (src dst : Span) (g : Grants) (h : Heap)
     (slot : saved s ret) (image : X86.Ext.Loaded s.memory s.cpu.core.rip versionCode) :

@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Compiler.C.CLifting.Thms
+public import Silmaril.Compiler.C.CLifting.LLVM
+public import Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms
 public import Silmaril.Machine.MachineIR.MLIRSQLite.Thms
 public import Silmaril.Machine.SQLite.LLVMLifting.Thms
 public import Silmaril.SSA.MLIR.SQLite.Nominal.Thms
@@ -74,7 +75,7 @@ def EnterAgrees {Id} (s : State) (bias : Word) (k : Nat) (env : C1.Env)
   X86.Str9FsXN.step s.legacy = some target.legacy ∧ member.bits = p ∧
     C2.callFn mutexProg (k+14) enterSym [.scalar p.toNat] env =
       .error (.unsupported "call of the external function pthread_mutex_lock") ∧
-    ∃ c : LockWrapper mutexProg enterSym, c.target = lockSym ∧ ∀ w tr w',
+    ∃ c : LockWrapper mutexProg enterSym, c.target = lockSym ∧ Signatures.lockTypes c ∧ ∀ w tr w',
       let effects := ∃ r, SSA.SQLite.CallsABI.Nominal.Examples.site.call m (member, ()) w tr r w'
       (c.openCall m env p w tr () w' ↔ effects) ∧
       (Examples.pthreadMutexEnter.body.eval src dst g h m (p, ()) w tr () w' ↔ effects) ∧
