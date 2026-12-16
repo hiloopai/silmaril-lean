@@ -1,3 +1,1 @@
-path	since_59941fd	sha256_at_d0f1526	header
-lean/SSA.lean	header-only	3c631000a7ed8dbdf0ecca68db4f95642f8e97fad00c0cdd61e99d637533d964	Silmaril.SSA.KrishnaswamiAtomic.Thms
-notes/lab-assertions-fork.md	modified	71d95f787446124432de30ca738d8b7b9b77860df9a1c246013b12e70b9d1e37	-
+../../../ssa/ssa-v2/delta-atomic.tsv

@@ -14,7 +14,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-GUIDE = Path("docs/projects/compilers/ssa-v2")
+GUIDE = Path("docs/ssa/ssa-v2")
 PIN = "80df7eaef18731316a51ccf036a32b6eb662b033"
 LEAN_TREE = "5f1180ec3dd48029f7b7350435f90ed3260acfcc"
 INDICES = {
@@ -93,8 +93,8 @@ def examples():
     """Use complete clients as written. Check counts to catch disappearing examples."""
     pages = [
         ("clients", 3), ("current", 3), ("acceptance", 2), ("release", 4), ("sequential-acceptance", 1),
-        ("../ssa-label-syntax", 1), ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
-        ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
+        ("../guides/ssa-label-syntax", 1), ("../guides/ssa-region-syntax", 2), ("../guides/ssa-institution-atlas", 8),
+        ("../guides/ssa-freyd-action", 1), ("../guides/mlir-ssa-recursive-captures", 3),
         ("comparisons/base-coarse-observe", 1), ("comparisons/base-root-beta", 1),
         ("comparisons/base-endpoints", 1), ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
         ("comparisons/base-insertion", 1), ("comparisons/base-footprints", 1), ("comparisons/base-call-domain", 1),
@@ -103,18 +103,18 @@ def examples():
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
-        ("comparisons/powerset-flowcharts", 1), ("../ssa-powerset-structural", 1),
-        ("../ssa-nominal-resumptions", 1), ("../ssa-dead-store-premise", 1),
+        ("comparisons/powerset-flowcharts", 1), ("../guides/ssa-powerset-structural", 1),
+        ("../guides/ssa-nominal-resumptions", 1), ("../guides/ssa-dead-store-premise", 1),
         ("coverage/sequential", 1), ("coverage/models", 1), ("coverage/parallel", 1), ("coverage/laws", 2),
         ("coverage/concurrency", 1),
-        ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
-        ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
-        ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
-        ("../../../../Silmaril/SSA/RALockRegistry/README", 1),
-        ("../../../../Silmaril/SSA/BaseRuleRepair/README", 1),
-        ("../../../../Silmaril/SSA/BaseRecordEquality/README", 1),
-        ("../../../../Silmaril/SSA/RecordSaturation/README", 1),
-        ("../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README", 1),
+        ("../guides/ssa-havoc-independence", 1), ("../guides/ssa-havoc-outer", 1),
+        ("../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
+        ("../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
+        ("../../../Silmaril/SSA/RALockRegistry/README", 1),
+        ("../../../Silmaril/SSA/BaseRuleRepair/README", 1),
+        ("../../../Silmaril/SSA/BaseRecordEquality/README", 1),
+        ("../../../Silmaril/SSA/RecordSaturation/README", 1),
+        ("../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README", 1),
     ]
     for page, count in pages:
         text = (GUIDE / (page + ".md")).read_text(encoding="utf-8")

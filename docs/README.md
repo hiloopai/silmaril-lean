@@ -16,6 +16,7 @@ shows the project's problems and evidence.
 
 ## Reference guides
 
+- **[Static single assignment](ssa/README.md)** — Neel Krishnaswami’s SSA calculi, native translations and concurrent memory models.
 - **Parsing and literals** — [Parsing index](formats/parsing-index.md),
   [format languages](formats/languages.md), [JSON and jq](formats/json/README.md),
   [Unicode](formats/unicode-encodings.md), [byte literals](byte-literals.md) and
