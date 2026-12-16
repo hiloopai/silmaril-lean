@@ -40,7 +40,7 @@ private theorem absorb (h : FitsAt sem σ g z) (ht : σ.tok.val t = some φ) :
 
 omit [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
-private theorem drops (σ : Cfg 𝔸 S W Fml X) (i t : 𝔸) :
+theorem drops (σ : Cfg 𝔸 S W Fml X) (i t : 𝔸) :
     (σ.dropTok i).dropTok t = (σ.dropTok t).dropTok i := by
   have eq : (σ.tok.erase i).erase t = (σ.tok.erase t).erase i := by
     apply FMap.ext_val
