@@ -100,6 +100,10 @@ supplies `EqSem.poolR_unifN` and `CEqLab.fixUnif_poolR` for a pure
 map preserving the invariant’s known names. This discharges the
 restricted rule. It does not supply unrestricted `Unif`.
 
+The [next release](krishnaswami-pool-laws-r.md) gives the run versions
+of the SC and RA context theorems and a typed counterexample to full
+satisfaction of this law table in the standard model.
+
 In the [standard model](../../../Silmaril/SSA/KrishnaswamiPoolContexts/Std/EqPoolHolesR/Thms.lean),
 `SSA.Designated.SC.Std.CEq.ctxEqR_std_inner` needs only the derivation.
 `prog3_ctxEqR` equates allocation, read and free of a cell initialized
