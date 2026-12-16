@@ -27,20 +27,42 @@ private theorem pull_up (r : BoundCtx.Renaming β δ) (ρ : BoundEnv (Ty.denote 
   funext i
   exact Fin.cases rfl (fun _ => rfl) i
 
+section Renaming
+
+variable {m : Type → Type} [Monad m] (M : InstructionModel (Ty.denote I.base) Φ m)
+  (P : Isotope.Parallel.ParOp m) (C : Isotope.Parallel.Control .iter (Ty.denote I.base) m)
+  (γ : FreeEnv (Ty.denote I.base) (.nil : Isotope.Ctx Empty _))
+
+private theorem denote_bv_cast (i : Fin n) (h : β.get i = A) (ρ : BoundEnv (Ty.denote I.base) β) :
+    Derivation.denote _ M P C (h ▸ (Derivation.bv (β := β) (i := i))) γ ρ = pure (h ▸ ρ i) := by
+  cases h
+  rw [Derivation.denote]
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem denote_rename (d : Derivation Φ .nil β c A) (r : BoundCtx.Renaming β δ)
+    (ρ : BoundEnv (Ty.denote I.base) δ) :
+    (Typing.rename r d).denote _ M P C γ ρ = d.denote _ M P C γ (pull I r ρ) := by
+  induction d generalizing k δ <;> simp only [Typing.rename, Derivation.denote, *, pull_up]
+  exact denote_bv_cast I M P C γ _ _ _
+
+theorem denote_lift (d : Derivation Φ .nil β c A) (ρ : BoundEnv (Ty.denote I.base) β)
+    {X : Ty S.Base} (x : Ty.denote I.base X) :
+    (Typing.lift d).denote _ M P C γ (ρ.snoc x) = d.denote _ M P C γ ρ :=
+  denote_rename I M P C γ d (.succ β X) (ρ.snoc x)
+
+end Renaming
+
 theorem eval_bv_cast (i : Fin n) (h : β.get i = A) (ρ : BoundEnv (Ty.denote I.base) β) :
     evalWith I J (h ▸ (Derivation.bv (Φ := Φ) (Γ := .nil) (β := β) (i := i))) ρ =
       Tree.ret (h ▸ ρ i) := by
-  cases h
-  rw [evalWith, Derivation.denote]
-  rfl
+  let _ := treeMonad I
+  exact denote_bv_cast I J I.sch.inter (control I) _ i h ρ
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem eval_rename (d : Derivation Φ .nil β c A) (r : BoundCtx.Renaming β δ)
     (ρ : BoundEnv (Ty.denote I.base) δ) :
     evalWith I J (Typing.rename r d) ρ = evalWith I J d (pull I r ρ) := by
-  unfold evalWith
-  induction d generalizing k δ <;> simp only [Typing.rename, Derivation.denote, *, pull_up]
-  exact eval_bv_cast I J _ _ _
+  let _ := treeMonad I
+  exact denote_rename I J I.sch.inter (control I) _ d r ρ
 
 theorem eval_under {b : Tm Empty Φ (n + 1)} {X Y : Ty S.Base}
     (d : Derivation Φ .nil (.snoc β Y) b A) (ρ : BoundEnv (Ty.denote I.base) β)
