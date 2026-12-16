@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RestrictiveExits.Formula
 public import Silmaril.SSA.DeterministicRule.Defs
+import Silmaril.SSA.Krishnaswami.Conc.SameTree.Thms
 import Silmaril.Proofs.SSA.RestrictiveExits.Endpoints
 import Silmaril.Proofs.SSA.RestrictiveExits.Formula
 
@@ -47,6 +48,10 @@ theorem inhabited : ∃ w, w ∈ (input T).sat () := Proofs.inhabited T
 theorem calculation : BasicEq direct bound := Proofs.calculation
 
 theorem unrefined : LEqv direct bound := ConcurrentSyntax.basic_leqv calculation
+
+/-- Even the two threaded denotation trees coincide before running the machine. -/
+theorem same_tree (γ : model.env []) : (direct.emb T).den γ = (bound.emb T).den γ := by
+  exact congrArg (Tree.bind _) (funext fun a => (CTm.den_slet_stoup (branch.emb T) (γ, a)).symm)
 
 /-- Both typings use the unit effect and neither needs equality-based effects. -/
 theorem both_on :
