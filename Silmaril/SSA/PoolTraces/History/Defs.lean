@@ -64,4 +64,10 @@ def Shows (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (s : Finset 𝔸)
         Infs M sem (along D (some f : Tail E)) D (Cfg.one T t c p o) ⟨q, w, 0⟩ →
         Infs M sem (along D (some f : Tail E)) D (Cfg.one T t c' p o) ⟨q, w, 0⟩
 
+/-- Both safety obligations together with the finite and infinite trace tests. -/
+def Ordered (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (s : Finset 𝔸)
+    (c c' : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) : Prop :=
+  M.SafeD sem (fun _ => Set.univ) Sp s c p ∧ M.SafeD sem (fun _ => Set.univ) Sp s c' p ∧
+    Shows M sem Sp s c c' p
+
 end SSA.Pool.PoolTraces.History

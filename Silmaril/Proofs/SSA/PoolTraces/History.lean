@@ -6,7 +6,6 @@ import Silmaril.SSA.PoolTraces.Thms
 /-! Exact finite traces for Neel Krishnaswami's *ssa-v2*, concurrent model §5.10.
 An event retains both endpoints and the names made by the environment. -/
 
-public section
 
 namespace SSA.Pool.PoolTraces.History.Proofs
 
@@ -78,5 +77,123 @@ private theorem namedLog (hn : E.Named D) : (recorder E).Named D where
     change Log.mk (π • v'.now) (v'.seen.map (rename π)) = Log.mk v'.now v'.seen
     rw [h.2, List.map_append, hw, List.map_singleton]
     simp only [rename, hq', FinPerm.map_eq_of_fixes (fun a ha => hp a (hB ha)), hl π hp, hnew π hp]
+
+private abbrev St (S : ActSig.{u}) (E : Env 𝔸 W Fml X) := Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q
+
+private def keep (s : St S E) (w : List (Event E)) : St S (recorder E) :=
+  (s.1, s.2.1, ⟨s.2.2, w⟩)
+
+private def drop (s : St S (recorder E)) : St S E := (s.1, s.2.1, s.2.2.now)
+
+variable {s t : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} {w : List (Event E)}
+
+section
+variable {u v : St S (recorder E)}
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] [MulAction (FinPerm 𝔸) E.Q]
+
+private theorem loggedStep (hs : (sys M sem E).step s t) (w : List (Event E)) :
+    (sys M sem (recorder E)).step (keep s w) (keep t w) := by
+  cases hs with
+  | mk hf hs hd => exact .mk hf hs hd
+
+private theorem eraseStep (hs : (sys M sem (recorder E)).step u v) :
+    (sys M sem E).step (drop u) (drop v) := by
+  cases hs with
+  | mk hf hs hd => exact .mk hf hs hd
+
+private theorem logged (hr : Along M sem E w s t) :
+    (sys M sem (recorder E)).Reach (keep s []) (keep t w) := by
+  induction hr with
+  | refl => exact .refl _
+  | step _ hs ih => exact ih.trans (.step (loggedStep hs _))
+  | move e _ hm ih =>
+    cases hm with
+    | mk hf he hv hf' hd =>
+      exact ih.trans (.move (b := e.mark) (.mk hf ⟨he.1, congrArg (fun z => _ ++ [z]) he.2⟩ hv hf' hd))
+
+private theorem unlogged (hr : (sys M sem (recorder E)).Reach u v) (he : u.2.2.seen = []) :
+    Along M sem E v.2.2.seen (drop u) (drop v) := by
+  induction hr with
+  | refl => rw [he]; exact .refl _
+  | tail _ ht ih =>
+    rcases ht with hs | ⟨b, hm⟩
+    · have hh := eraseStep hs
+      cases hs
+      exact .step ih hh
+    cases hm with
+    | @mk D σ τ q q' B N l z hf he hv hf' hd =>
+      change Along M sem E q'.seen _ _
+      rw [he.2]
+      exact .move _ ih (.mk hf ⟨he.1, rfl⟩ hv hf' hd)
+
+private theorem dive : (sys M sem (recorder E)).Div (keep s w) ↔ (sys M sem E).Div s :=
+  ⟨Sys.div_of (R := fun u v => drop u = v)
+    (fun _ _ _ h hs => h ▸ ⟨_, eraseStep hs, rfl⟩) (fun _ _ h hb => h ▸ hb) rfl,
+   Sys.div_of (R := fun u v => keep u w = v)
+    (fun _ _ _ h hs => h ▸ ⟨_, loggedStep hs w, rfl⟩) (fun _ _ h hb => h ▸ hb) rfl⟩
+
+end
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] [MulAction (FinPerm 𝔸) E.Q] in
+public theorem reach_iff : (sys M sem E).Reach s t ↔ ∃ w, Along M sem E w s t := by
+  constructor
+  · intro hr
+    induction hr with
+    | refl => exact ⟨[], .refl _⟩
+    | tail _ ht ih =>
+      obtain ⟨w, hw⟩ := ih
+      rcases ht with hs | ⟨b, hm⟩
+      · exact ⟨_, .step hw hs⟩
+      cases hm with
+      | @mk D σ τ q q' B N l z hf he hv hf' hd =>
+        exact ⟨_, .move ⟨q, B, l, b, q'⟩ hw (.mk hf ⟨he, rfl⟩ hv hf' hd)⟩
+  · rintro ⟨w, hw⟩
+    induction hw with
+    | refl => exact .refl _
+    | step _ hs ih => exact ih.trans (.step hs)
+    | move e _ hm ih =>
+      cases hm with
+      | mk hf he hv hf' hd => exact ih.trans (.move (b := e.mark) (.mk hf he.1 hv hf' hd))
+
+variable {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {c c' : Tree (thrSigF 𝔸 Fml S).R X}
+  {p : Part 𝔸 W Fml}
+
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] in
+public theorem shows_iff : ShowsLeS M sem Sp D c c' p ↔ Shows M sem Sp D c c' p := by
+  constructor
+  · intro h E _ A q t T o hs hk ho hf
+    have start : Start (recorder E) A T t p o ⟨q, []⟩ :=
+      ⟨namedLog hk.env, hk.id, hk.tbl, hk.part, hk.tok,
+        fun π hp => congrArg (fun q => Log.mk q []) (hk.state π hp)⟩
+    refine ⟨⟨?_, ?_, ?_⟩, (PoolTraces.shows_iff.1 h E A q t T o hs hk ho hf).infs⟩
+    · intro w D' σ' q' hr he
+      obtain ⟨_, D'', hr'⟩ := h.ends _ A _ t T o hs start ho hf σ' ⟨q', w⟩ ⟨he, D', logged hr⟩
+      exact ⟨D'', unlogged hr' rfl⟩
+    · intro w D' σ' q' hr
+      obtain ⟨D'', τ, hr'⟩ := h.covers _ A _ t T o hs start ho hf ⟨q', w⟩ ⟨D', σ', logged hr⟩
+      exact ⟨D'', τ, unlogged hr' rfl⟩
+    · intro w D' σ' q' hr hv
+      obtain ⟨D'', τ, hr', hv'⟩ := h.divAt _ A _ t T o hs start ho hf ⟨q', w⟩
+        ⟨D', σ', logged hr, (dive (w := w)).2 hv⟩
+      exact ⟨D'', τ, unlogged hr' rfl, (dive (w := w)).1 hv'⟩
+  · intro h
+    constructor
+    · rintro E _ A q t T o hs hk ho hf σ' q' ⟨he, D', hr⟩
+      obtain ⟨w, hw⟩ := reach_iff.1 hr
+      obtain ⟨D'', hw'⟩ := (h E A q t T o hs hk ho hf).1.ends _ _ _ _ hw he
+      exact ⟨he, D'', reach_iff.2 ⟨w, hw'⟩⟩
+    · rintro E _ A q t T o hs hk ho hf q' ⟨D', σ', hr⟩
+      obtain ⟨w, hw⟩ := reach_iff.1 hr
+      obtain ⟨D'', τ, hw'⟩ := (h E A q t T o hs hk ho hf).1.covers _ _ _ _ hw
+      exact ⟨D'', τ, reach_iff.2 ⟨w, hw'⟩⟩
+    · rintro E _ A q t T o hs hk ho hf q' ⟨D', σ', hr, hv⟩
+      obtain ⟨w, hw⟩ := reach_iff.1 hr
+      obtain ⟨D'', τ, hw', hv'⟩ := (h E A q t T o hs hk ho hf).1.divAt _ _ _ _ hw hv
+      exact ⟨D'', τ, reach_iff.2 ⟨w, hw'⟩, hv'⟩
+    · intro E _ A q t T o hs hk ho hf hi
+      obtain ⟨w, f, hiw⟩ := (PoolTraces.infs_iff hk.env).1 hi
+      exact (PoolTraces.infs_iff hk.env).2 ⟨w, f, (h E A q t T o hs hk ho hf).2 w f hiw⟩
 
 end SSA.Pool.PoolTraces.History.Proofs
