@@ -49,10 +49,10 @@ def RootString (image : Image) (cu : Info.DebugUnit) (code : Nat) (bs : Path) : 
 /-- Actual selected CU and complete coverage of the original information section. -/
 def OwnsUnit (image : Image) (start : Nat) (u : Info.DebugUnit) : Prop :=
   ∃ bytes units, image.sections .info = some bytes ∧
-    Info.decode image.profile image.endian image.sections image.objectId .info = .ok units ∧
     Info.Covers image.profile image.objectId .info bytes.size 0 units ∧
-    Info.Selected units (fun x => x.header.id == image.id start) u ∧
-    u.header.id = image.id start ∧ u.header.Encoded image.endian bytes
+    (∀ x ∈ units, x.header.Encoded image.endian bytes ∧
+      Info.Payload.UnitBytes image.sections image.endian bytes x) ∧
+    Info.Selected units (fun x => x.header.id == image.id start) u ∧ u.header.id = image.id start
 
 /-- The contribution must start on a boundary of the entire .debug_line
 section. A plausible header inside another contribution cannot qualify. -/

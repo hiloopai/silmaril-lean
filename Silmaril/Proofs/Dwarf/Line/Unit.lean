@@ -40,9 +40,13 @@ theorem openUnit_sound {image : Image} {start : Nat} {ut : UnitTable}
       cases Except.ok.inj ok
       obtain ⟨bytes, sectionEq, covers, headers⟩ := Info.decode_sound decodeInfo
       have unique := (Info.select_iff ..).mp selected
-      obtain ⟨mem, id⟩ := Info.selected_mem unique
+      obtain ⟨_, id⟩ := Info.selected_mem unique
+      obtain ⟨data, heq, payloads⟩ := Info.Payload.decode_payloads decodeInfo
+      have equal : bytes = data := Option.some.inj (sectionEq.symm.trans heq)
+      subst data
       have owns : OwnsUnit image start u :=
-        ⟨bytes, units, sectionEq, decodeInfo, covers, unique, of_decide_eq_true id, headers u mem⟩
+        ⟨bytes, units, sectionEq, covers, fun x hx => ⟨headers x hx, payloads x hx⟩,
+          unique, of_decide_eq_true id⟩
       obtain ⟨_, data, blocks, hsec, hs, hb, matchStart, format⟩ := (Tables.locate_iff ..).mp locate
       have points : PointsTo image ⟨u, name, dir, off, t⟩ :=
         ⟨data, blocks, b, rest, hsec, hs, hb, of_decide_eq_true matchStart, format,
