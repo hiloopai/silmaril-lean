@@ -143,14 +143,55 @@ the source side are new. A cut may reach its artificial bottom, and
 the choices witnessing different cuts may conflict. This reduction
 alone neither establishes nor refutes unrestricted forward transfer.
 
+## A coherent infinite run under finite branching up to renaming
+
+Import [Orbits.Thms](../../Silmaril/SSA/LocalDivergence/Orbits/Thms.lean).
+`transfer_divAt` proves forward transfer under the projected order
+and `Pool.UnifHyp` if `FiniteBranching M sem (X ⊕ Z)` holds.
+Here `X` is the loop exit type and `Z` the **target** feedback type.
+The hypothesis applies only to pool steps. At each good supported
+configuration beside a known frame there must be a finite set
+representing the possible successor configurations **and updated
+known sets** up to finite permutations fixing the old known set.
+Thus fresh names can have infinitely many spellings. The size of
+the set can grow at every step. Environment moves can branch
+arbitrarily. No locality, name retention, invariant symmetry or
+quiescence of children is required.
+
+`transfer_div` gives the stationary result inside an arbitrary
+good pool. `limit_div` closes the gap between its finite bottom
+cuts and the actual target loop. The proof keeps one pool whose
+trees have not yet been bound to their continuations. Arbitrarily
+large budgets still admit diverging cuts of **that** pool. Safety
+allows only the distinguished thread to return a feedback value.
+If that thread is at a return, either the actual pool is already
+at bottom or a finite number of rounds exposes a node or an exit.
+Subtract those rounds from its budget, leaving the other threads
+untouched.
+
+Now all cuts match the actual roots. Map their first steps back
+through the common pool and rename successors to representatives.
+Renaming preserves the frame, the environment state, all previous
+names and the relation to the cuts. A finite set cannot be the
+union of choices with individually bounded budgets if the available
+budgets are unbounded. One actual successor therefore admits
+arbitrarily late cuts again. Coinduction constructs a single
+stationary divergence. The previous reduction handles the entire
+finite prefix, even when other threads can diverge before it ends.
+
+The construction uses `Pool.CutGE` and `Pool.PRel` from
+`lean/SSA/Thread/PoolLoopCong.lean` and `PoolRel.lean`.
+The limit and transfer proofs are new. The theorem leaves arbitrary
+infinite branching modulo fresh renaming open.
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.SSA.LocalDivergence.Stationary.Thms
+make check CHECK_TARGETS=+Silmaril.SSA.LocalDivergence.Orbits.Thms
 git ls-files 'Silmaril/SSA/LocalDivergence/*.lean' 'Silmaril/Proofs/SSA/LocalDivergence/*.lean' |
   sed -e 's/\.lean$//' -e 's|/|.|g' |
   LEAN_NUM_THREADS=1 lake env xargs -I% env SILMARIL_REPLAY_MODULE=% lean tools/compiler-explorer/Replay.lean
 ```
 
-After importing the header use `#print axioms SSA.LocalDivergence.divAt` and
-`#print axioms SSA.LocalDivergence.loop_disclosure`.
+After importing `Orbits.Thms` use `#print axioms SSA.LocalDivergence.divAt` and
+`#print axioms SSA.LocalDivergence.transfer_divAt`.

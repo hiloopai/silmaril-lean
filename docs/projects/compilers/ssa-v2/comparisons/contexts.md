@@ -53,8 +53,8 @@ concern the **outer** flag only. The other laws work at either flag.
 
 | Source claim | Proof and hypotheses |
 | --- | --- |
-| L4 §§4.1–4.3 | Pure values are interpreted by `Model.val`. The pinned region rewrite uses value equality on inhabited inputs. `CEqReg` and `CEqLab` in `Conc.EqSem` give equivalence on valid terms, narrowing and framing. Region consequence restricts the input, disjunction takes its union, false permits any pair, and `ex` forgets the witness names. Label subtyping is contravariant on entry conditions. |
-| L4 §§4.4–4.6 | `Conc.SameTree` proves projection, pairing, top and function η, application, value and stoup substitution β, product and sum β/η, empty elimination, unfolding, naturality and diagonal **as tree identities**. `CEqReg.of_eq` or `CEqLab.of_eq` needs one valid endpoint. `EqSem` supplies bind, frame, iteration and thread congruence. `Conc.EqSem` and `Conc.EqCong` also handle binders, both case arms, fresh and ordinary operations, ghosts and all thread continuations. `OuterSoundness.mixed` interprets every constructor. `EqSem.ofSafe` alone compares no observations. |
+| L4 §§4.1–4.3 | [`VEqv.val_eq`][embed] interprets the pure congruences and β/η rules. A signature value equation needs equality in the model. `Model.val_subst` then gives every instance. `CDer.rewrite` only tests inhabited inputs. `CEqReg` and `CEqLab` in `Conc.EqSem` give equivalence on valid terms, narrowing and framing. Region consequence restricts the input, disjunction takes its union, false permits any pair, and `ex` forgets the witness names. Label subtyping is contravariant on entry conditions. |
+| L4 §§4.4–4.6 | [SameTree][identities] proves projection, pairing, top and function η, application, value and stoup substitution β, product and sum β/η, empty elimination, unfolding, naturality and diagonal **as tree identities**. `CEqReg.of_eq` or `CEqLab.of_eq` needs one valid endpoint. `EqSem` supplies bind, frame, iteration and thread congruence. `Conc.EqSem` and `Conc.EqCong` also handle binders, both case arms, fresh and ordinary operations, ghosts and all thread continuations. `OuterSoundness.mixed` interprets every constructor. `EqSem.ofSafe` alone compares no observations. |
 | L4 §§4.6, 4.11 | `CEqLab.fixUnique` needs a valid base, body valid at strictly lower recursive entries for an equivariant well-founded relation, and an unfolding equation. [Derived][derived] proves `variant` from the commuting square and partial validity of the second body. No totality premise on the mediator. `meet`, `exists_label`, `branch` and `dead_block` are semantic rules. `extensional` constructs a derivation given both η typings. |
 | L4 §4.11 reads | [Stores][stores] gives derivations in the pinned calculus. `forward` consumes two partial suffix typings. Use `read_cell` for read–read, `write_cell` for write–read, `alloc_cell` for allocation–read or `frame_cell` for an arbitrary primitive. `write_back` drops a write of the value just read. |
 | L4 §4.11 dead code | `dead_read` hides the value witness and needs only the suffix typing at arbitrary contents. `dead_store` also requires the suffix equation with havoc at **all** contents. `dead_before_havoc` discharges that equation by idempotence, including for a jump following the havoc. It never moves a write after havoc. |
@@ -120,10 +120,24 @@ assert syntactic derivability in the standard typed signature.
 [Pure pool simulation](../corrections.md#after-the-pin) works with name
 retention. [Dropping a name](../../../ssa-local-pool-uniformity.md)
 can preserve finite agreement yet lose infinite interaction. A square
-at pool equality does not imply a tree identity. For arbitrary
-mediators, [`variant`][derived] supplies a decreasing case only.
-Room-preserving simulation without a variant, unrestricted fix-ignores,
-independence beyond [local total exchange](../../../../../Silmaril/SSA/ThreadLaws/Commute/README.md),
+at pool equality does not imply a tree identity. In particular, preserving resources alone does not suffice for
+general pool simulation if the mediator can erase names.
+
+| Deferred equation | [New typed results][feedback] |
+| --- | --- |
+| §§4.6, 4.14 fix-sim | **False** even in the standard heap. Both rounds immediately take the back edge. `give_typed` exhales an exact cell in total mode with deterministic and nonblocking effect. `simulation_square` derives the square by projection β. `simulation_fails` refutes the conclusion at pool equality. [`variant`][derived] repairs it with a decreasing first loop. |
+| §4.9 fix-ignores | **False** even for a deterministic original loop. `ignores_premise` derives absorption for the body with havoc before the back edge, by projection β, application β and idempotence. `masked_typed` checks both sides. `ignores_fails` refutes absorption by the original loop. This does not affect [sequential M9](resources.md). |
+| §4.9 repair | `ignores_variant` applies to any valid transformer of the invariant in any `EqSem`, with equivariance and W1. Require a valid base, the modified body's absorption equation and a well-founded equivariant variant on the **original** body. Unfolding the modified loop proves that it absorbs the transformer. Variant simulation identifies the loops. No idempotence, totality or second variant is needed. |
+
+Both counterexamples start with **1 ↦ 0**. The original silent loop
+never gives this cell up. Exhale or havoc before the loop lets a
+competing thread inhale it. [Finite coverage][ownership] already
+detects this. Both conclusions have typed endpoints. The two
+`_not_derivable` results exclude either equation flag. The observation
+compares open pools, without asserting distinct closed exits.
+
+**Research.** Simulation by a non-pure mediator preserving both available
+resources and names without a variant, independence beyond [local total exchange](../../../../../Silmaril/SSA/ThreadLaws/Commute/README.md),
 nonlocal fork motion, pool-only determinism and replacement effects
 remain research questions. Parallel §9.3 concerns deterministic **view
 operations**. Fork-plan decision 31 withholds determinism from thread
@@ -170,7 +184,7 @@ example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
 
-For Laws, build the seven additional headers with `lake --wfail build`
+For Laws, build the eight additional headers with `lake --wfail build`
 and a leading `+` on each module name. This example instantiates the
 historical observer with a satisfiable formula.
 
@@ -180,6 +194,7 @@ import Silmaril.SSA.ContextsComparison.Thms
 import Silmaril.SSA.ContextsComparison.Laws.Thms
 import Silmaril.SSA.ContextsComparison.UpTo.Thms
 import Silmaril.SSA.ContextsComparison.Derived.Thms
+import Silmaril.SSA.ContextsComparison.Feedback.Thms
 import Silmaril.SSA.ContextsComparison.Historical.Thms
 import Silmaril.SSA.ContextsComparison.Parallel.Thms
 import Silmaril.SSA.ContextsComparison.Motion.Thms
@@ -189,6 +204,16 @@ open SSA SSA.Nom SSA.SepAlg SSA.ContextsComparison
 open scoped ProdAlg
 
 #check Derived.variant
+#check Feedback.ignores_variant
+#check Feedback.ignores_premise true Fx.none
+#check Feedback.give_typed
+#check Feedback.simulation_square false
+
+open Feedback in
+example : ¬ Ref.CDer (Std.specs ℕ) (Std.eff ℕ) (Std.ax ℕ)
+    (.eqLab true empty loop (hv loop) (full Fx.none)) :=
+  ignores_not_derivable true Fx.none
+
 #check UpTo.use_lab
 #check Stores.dead_store
 #check Motion.standard_commute
@@ -208,6 +233,10 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
   (sem := fun _ => {emp}) (show (0 : ℕ) ≠ 1 from Nat.zero_ne_one) rfl
 ```
 
+[feedback]: ../../../../../Silmaril/SSA/ContextsComparison/Feedback/Thms.lean
+[ownership]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Feedback/Ownership.lean
+[embed]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Embed/Thms.lean
+[identities]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/SameTree/Thms.lean
 [rules]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
 [heap]: ../../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
 [ghost]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/LawAgree/Thms.lean
