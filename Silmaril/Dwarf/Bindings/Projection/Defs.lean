@@ -77,7 +77,7 @@ def owner (cat : Info.Catalog) (tables : LocalTables) : Nat → Info.Target → 
     let t ← parent cat child
     let _ ← defining t
     let rs ← code tables t
-    let s ← source cat t
+    let s ← origin cat t
     let fn := Entity.mk (identity t) (identity s)
     match t.die.tag with
     | 0x2e => return .subprogram fn rs
@@ -113,11 +113,11 @@ def binding (cat : Info.Catalog) (tables : LocalTables) (id : DieId) : Result Bi
   let t ← target cat id
   let k ← kind t.die.tag
   let _ ← defining t
-  let s ← source cat t
-  if identity s ≠ id ∧ (s.die.attribute 0x2c).isSome then throw .unsupported
-  let n ← name tables (if (t.die.attribute 3).isSome then t else s)
+  let ps ← chain cat t
+  if ps.any (fun s => (s.die.attribute 0x2c).isSome) then throw .unsupported
+  let n ← name tables ((provider t ps .name).getD t)
   let scope ← owner cat tables t.owner.entries.length t
-  let b := Binding.mk ⟨id, identity s⟩ k n scope (← start tables t)
+  let b := Binding.mk ⟨id, identity (terminal t ps)⟩ k n scope (← start tables t)
   if b.Valid then return b else throw .invalid
 
 /-- Evidence for a concrete ancestor, independent of the walk's fuel. -/
@@ -125,7 +125,7 @@ structure Level (cat : Info.Catalog) (tables : LocalTables) (child t s : Info.Ta
     (rs : Ranges) : Prop where
   parentFound : parent cat child = .ok t
   concrete : defining t = .ok ()
-  sourceFound : source cat t = .ok s
+  sourceFound : origin cat t = .ok s
   intervals : code tables t = .ok rs
 
 /-- A concrete path ending at a subprogram. Lexical blocks add no inline frame. -/
@@ -140,10 +140,11 @@ inductive OwnedBy (cat : Info.Catalog) (tables : LocalTables) : Info.Target → 
 
 /-- Concrete membership, checked origin, projected attributes and lexical ancestry. -/
 def Describes (cat : Info.Catalog) (tables : LocalTables) (id : DieId) (b : Binding) : Prop :=
-  ∃ t s, Info.AtDestination cat (.info id.object id.offset) t ∧
+  ∃ t ps, Info.AtDestination cat (.info id.object id.offset) t ∧
     identity t = id ∧ defining t = .ok () ∧
-    kind t.die.tag = .ok b.kind ∧ source cat t = .ok s ∧ b.entity = ⟨id, identity s⟩ ∧
-    name tables (if (t.die.attribute 3).isSome then t else s) = .ok b.name ∧
+    kind t.die.tag = .ok b.kind ∧ Follows cat t ps ∧ ((t :: ps).map identity).Nodup ∧
+    b.entity = ⟨id, identity (terminal t ps)⟩ ∧
+    name tables ((provider t ps .name).getD t) = .ok b.name ∧
     start tables t = .ok b.start ∧ OwnedBy cat tables t b.owner ∧ b.Valid
 
 end Projection
