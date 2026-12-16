@@ -1,7 +1,7 @@
 # Neel Krishnaswami’s threaded S8 and pure loop uniformity
 
 **Standard heap code already has full lifting without pure uniformity.**
-See the [S8 ledger under Judgements](ssa-v2/concurrent.md#judgements)
+See the [S8 ledger under Judgements](../ssa-v2/concurrent.md#judgements)
 and [the allocating heap theorem](ssa-allocating-exits.md).
 For full λ_lab equality, the new result settles **intermediate partial
 typability** and reduces the equation question to **one loop comparison**.

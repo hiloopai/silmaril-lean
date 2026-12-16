@@ -75,9 +75,9 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/ExitGuard/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/ExitGuard/Defs.lean
-[adapter]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ExitGuard/Adapter.lean
-[grades]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ExitGuard/Grades.lean
-[cover]: ../../../../../Silmaril/SSA/BaseRecordEquality/Meet/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/ExitGuard/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/ExitGuard/Defs.lean
+[adapter]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ExitGuard/Adapter.lean
+[grades]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ExitGuard/Grades.lean
+[cover]: ../../../../Silmaril/SSA/BaseRecordEquality/Meet/Thms.lean

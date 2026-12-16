@@ -91,15 +91,15 @@ example : Incl (concrete Boundary.acquireSend) (concrete Boundary.send) :=
   Boundary.observable.1
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [orders]: ra.md#what-the-orders-compare
 [reads]: ra-dkl.md
 [esop]: https://doi.org/10.1007/978-3-031-57267-8_5
 [full]: https://www.cs.tau.ac.il/~orilahav/papers/esop24full.pdf
-[packing]: ../../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
-[defs]: ../../../../../Silmaril/SSA/RARelease/Defs.lean
-[api]: ../../../../../Silmaril/SSA/RARelease/Thms.lean
-[traces]: ../../../../../Silmaril/SSA/RARelease/Traces/Defs.lean
-[comparison]: ../../../../../Silmaril/SSA/RARelease/Traces/Thms.lean
-[tests]: ../../../../../Silmaril/SSA/RARelease/Boundary/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/RARelease/Examples.lean
+[packing]: ../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
+[defs]: ../../../../Silmaril/SSA/RARelease/Defs.lean
+[api]: ../../../../Silmaril/SSA/RARelease/Thms.lean
+[traces]: ../../../../Silmaril/SSA/RARelease/Traces/Defs.lean
+[comparison]: ../../../../Silmaril/SSA/RARelease/Traces/Thms.lean
+[tests]: ../../../../Silmaril/SSA/RARelease/Boundary/Thms.lean
+[examples]: ../../../../Silmaril/SSA/RARelease/Examples.lean

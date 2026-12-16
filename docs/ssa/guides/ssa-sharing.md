@@ -136,5 +136,5 @@ find Silmaril/{,Proofs/}SSA/SSASharing -name '*.lean' |
 The [audit](../../../Silmaril/Proofs/SSA/SSASharing/Axioms.lean)
 includes the examples, model corollaries and private proofs. It checks
 transitive dependencies against the [standard axiom policy](../../../policy.toml).
-The [replay driver](../compiler-explorer.md#kernel-replay-driver)
+The [replay driver](../../projects/compiler-explorer.md#kernel-replay-driver)
 checks each module on top of its imports.

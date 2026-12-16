@@ -100,15 +100,15 @@ open SSA.ResetReflection
 #print axioms Exit.premise_alone
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[semantic]: ../../../../../Silmaril/SSA/FixIgnores.md
-[api]: ../../../../../Silmaril/SSA/ResetReflection/Thms.lean
-[exit]: ../../../../../Silmaril/SSA/ResetReflection/Exit/Thms.lean
-[cell]: ../../../../../Silmaril/SSA/FixIgnores/HeapExample/Thms.lean
-[silent]: ../../../../../Silmaril/SSA/ResetReflection/Silent/Thms.lean
-[round]: ../../../../../Silmaril/Proofs/SSA/ResetReflection/Round.lean
-[silent-proof]: ../../../../../Silmaril/Proofs/SSA/ResetReflection/Silent.lean
-[spin]: ../../../../../Silmaril/SSA/ResetSimulation/Spin/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[semantic]: ../../../../Silmaril/SSA/FixIgnores.md
+[api]: ../../../../Silmaril/SSA/ResetReflection/Thms.lean
+[exit]: ../../../../Silmaril/SSA/ResetReflection/Exit/Thms.lean
+[cell]: ../../../../Silmaril/SSA/FixIgnores/HeapExample/Thms.lean
+[silent]: ../../../../Silmaril/SSA/ResetReflection/Silent/Thms.lean
+[round]: ../../../../Silmaril/Proofs/SSA/ResetReflection/Round.lean
+[silent-proof]: ../../../../Silmaril/Proofs/SSA/ResetReflection/Silent.lean
+[spin]: ../../../../Silmaril/SSA/ResetSimulation/Spin/Thms.lean
 [removal]: reset-simulation.md
-[clients]: ../../../../../Silmaril/SSA/ResetReflection/Examples.lean
-[prefix]: ../../../../../Silmaril/SSA/ResourceLaws/Cell/Thms.lean
+[clients]: ../../../../Silmaril/SSA/ResetReflection/Examples.lean
+[prefix]: ../../../../Silmaril/SSA/ResourceLaws/Cell/Thms.lean

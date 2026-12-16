@@ -5,14 +5,14 @@ under a total heap contract.** The certificate has a different type
 in each case. The examples below start with native equations and end
 with the guarantees needed by the client.
 
-[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)
+[Neel Krishnaswami](../../../NOTICES/KrishnaswamiSSA/README.md)
 wrote *ssa-v2*, including λ_iter, λ_lab, their models and the threaded
 heap calculus. The source pin is
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the original λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This supplement to the [release checklist](release.md#release-checklist)
 uses public main at [2c7bfbb](https://github.com/hiloopai/silmaril-lean/commit/2c7bfbb417cce71a874868981838356f0b540d16),
-16 December 2026, plus the [new MLIR validation theorems](../../../../Silmaril/Calculi/MLIRSSA/Ordered/Loops/Captures/Recursive/LetIter/Thms.lean).
+16 December 2026, plus the [new MLIR validation theorems](../../../Silmaril/Calculi/MLIRSSA/Ordered/Loops/Captures/Recursive/LetIter/Thms.lean).
 The [current import test](current.md#check-the-public-imports) includes
 both examples. See [earlier checks](checks.md) for dated replay counts.
 
@@ -20,11 +20,11 @@ both examples. See [earlier checks](checks.md) for dated replay counts.
 
 | Evidence | Accepted claim | Boundary |
 | --- | --- | --- |
-| [Positional LetIter · #12662](../../../../Silmaril/Calculi/SSABridge/Reflection/README.md) | At the matching signature, `toIter_eqv_iff` and `toIter_pEqv_iff` preserve and reflect intrinsic equations, even with open inputs and nested loops. Both native quotients have an inverse on classes. The indexed term model separates the computation classes. | Use `AbortEquiv`. For historical `Equiv`, `sequenceAborts_eqv_iff` sequences aborts on both sides. The [raw separation](../ssa-native-equations.md) stands. These results do not identify arbitrary graph or parallel theories. |
-| [Recursive SCF · #12661](../mlir-ssa-recursive-captures.md) | Quotation and decoding are inverses at the generated signature. Closing captures preserves and reflects the full ordered observations at every nesting depth. `Indexed.satisfaction` identifies their equality with the institutional test in the selected model. | Typed scalar structured control, atomic primitive requests, hidden internal step counts. Equality in one concrete model does not supply a universal equation. |
-| [Standard threaded S8 · #12652](../ssa-heap-total.md) | One total typing of a real region or label suffices for full λ_lab equality to lift at either flag. The replacement keeps the total typing and grade or entry promises. | The contracts, effects and equation table are those of the standard heap. [Other valid contracts](../ssa-total-exits.md) can defeat lifting even with two total typings. |
-| [Partial standard S8 · #12659](../ssa-heap-exchanges.md) | The [inner separation](../ssa-heap-cycles.md) survives all eleven exchanges. For the two scheduler layouts on inhabited inputs, any sufficient selection must allow at least one of `forkJoin`, `forkFirst`, `newlockDestroy`, `acquireRelease`. | Each cancellation breaks the test. This gives no sufficiency result. With only two partial typings the full outer flag is still open. |
-| [Sail lifetimes · #12663](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md) | For certified finite words, exclusive byte ownership rules out both race policies. SC, synchronized RA and drained FIFO TSO agree on replies and final allocator heap. The pinned scheduler can replay the word. A 13-turn client allocates and frees across fork and join. | One initialized numeric byte per ticket. No address reuse within the word. TSO drains at lifetime boundaries. Raw reuse can succeed with a fresh generation. Failure, arbitrary schedules and infinite reuse are outside this comparison. |
+| [Positional LetIter · #12662](../../../Silmaril/Calculi/SSABridge/Reflection/README.md) | At the matching signature, `toIter_eqv_iff` and `toIter_pEqv_iff` preserve and reflect intrinsic equations, even with open inputs and nested loops. Both native quotients have an inverse on classes. The indexed term model separates the computation classes. | Use `AbortEquiv`. For historical `Equiv`, `sequenceAborts_eqv_iff` sequences aborts on both sides. The [raw separation](../guides/ssa-native-equations.md) stands. These results do not identify arbitrary graph or parallel theories. |
+| [Recursive SCF · #12661](../guides/mlir-ssa-recursive-captures.md) | Quotation and decoding are inverses at the generated signature. Closing captures preserves and reflects the full ordered observations at every nesting depth. `Indexed.satisfaction` identifies their equality with the institutional test in the selected model. | Typed scalar structured control, atomic primitive requests, hidden internal step counts. Equality in one concrete model does not supply a universal equation. |
+| [Standard threaded S8 · #12652](../guides/ssa-heap-total.md) | One total typing of a real region or label suffices for full λ_lab equality to lift at either flag. The replacement keeps the total typing and grade or entry promises. | The contracts, effects and equation table are those of the standard heap. [Other valid contracts](../guides/ssa-total-exits.md) can defeat lifting even with two total typings. |
+| [Partial standard S8 · #12659](../guides/ssa-heap-exchanges.md) | The [inner separation](../guides/ssa-heap-cycles.md) survives all eleven exchanges. For the two scheduler layouts on inhabited inputs, any sufficient selection must allow at least one of `forkJoin`, `forkFirst`, `newlockDestroy`, `acquireRelease`. | Each cancellation breaks the test. This gives no sufficiency result. With only two partial typings the full outer flag is still open. |
+| [Sail lifetimes · #12663](../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md) | For certified finite words, exclusive byte ownership rules out both race policies. SC, synchronized RA and drained FIFO TSO agree on replies and final allocator heap. The pinned scheduler can replay the word. A 13-turn client allocates and frees across fork and join. | One initialized numeric byte per ticket. No address reuse within the word. TSO drains at lifetime boundaries. Raw reuse can succeed with a fresh generation. Failure, arbitrary schedules and infinite reuse are outside this comparison. |
 
 ## Validate a nested capture
 
@@ -130,7 +130,7 @@ end HeapClient
 From the repository root with the pinned toolchain, build the public
 imports, replay the new theorem module, then run the examples
 independently. The Sail guide has a separate
-[public client](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client).
+[public client](../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client).
 
 ```sh
 set -eu
@@ -141,7 +141,7 @@ lake env python3 - <<'PY'
 import re, subprocess
 from pathlib import Path
 
-page = Path("docs/projects/compilers/ssa-v2/acceptance.md")
+page = Path("docs/ssa/ssa-v2/acceptance.md")
 clients = re.findall(r"^```lean\n(.*?)^```$", page.read_text(), re.M | re.S)
 assert len(clients) == 2
 for src in clients:

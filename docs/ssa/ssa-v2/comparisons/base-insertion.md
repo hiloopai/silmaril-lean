@@ -1,9 +1,9 @@
 # Base S4 · Inserting a label that needs both structural rules
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 These are new results for his unchanged [base judgment][der].
-See the [structural guide](../../ssa-base-structure.md) for the earlier S2, S4 and S13 results.
+See the [structural guide](../../guides/ssa-base-structure.md) for the earlier S2, S4 and S13 results.
 
 ## Which continuation is restricted?
 
@@ -85,7 +85,7 @@ zero cell.
   `certified_eqLab` in `SSA.BaseInsertion`. They require
   `Standard.WithProducers` only on the inserted typings. Its
   `Producer` certificates cover deterministic heap blocks and a
-  [class of heap programs with loops and choice](../../ssa-base-structure.md#loops-and-scheduler-choice).
+  [class of heap programs with loops and choice](../../guides/ssa-base-structure.md#loops-and-scheduler-choice).
   `producer_subst` proves every instance of the corresponding
   replacement equations. Treat these as derived schemas during the
   cut and eliminate them by their proofs and framing. There is no
@@ -100,7 +100,7 @@ keep all built-in contracts and the typed heap and general havoc
 equations, adding a distinct action with a weaker contract. S4 with only the standard
 instructions and `Std.specs` or the [richer heap table][heap] remains
 undecided here. The separate
-[active-stoup example](../../ssa-base-structure.md#why-the-local-restriction-matters)
+[active-stoup example](../../guides/ssa-base-structure.md#why-the-local-restriction-matters)
 removes the receiver condition and uses `Std.specs`.
 
 ## S13 · Effect assumptions and supplied laws
@@ -189,22 +189,22 @@ lake build --wfail +Silmaril.SSA.BaseInsertion.Thms
 lake env leanchecker --fresh Silmaril.SSA.BaseInsertion.Thms
 ```
 
-[der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
-[api]: ../../../../../Silmaril/SSA/BaseInsertion/Thms.lean
-[terms]: ../../../../../Silmaril/SSA/BaseInsertion/Defs.lean
-[wk]: ../../../../../Silmaril/SSA/BaseStructure/Weakening/Thms.lean
-[base]: ../../../../../Silmaril/SSA/BaseStructure/Thms.lean
-[standard]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
-[eff]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Judge/Defs.lean
-[laws]: ../../../../../Silmaril/SSA/BaseStructure/Defs.lean
-[pointer]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Pointer.lean
-[trip]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Trip.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Necessary.lean
-[conflict]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Conflict.lean
-[failure]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Failure.lean
-[cert]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Certified.lean
-[compare]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/CompareCell.lean
-[reorder]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Reorder.lean
-[return]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Return.lean
-[retained]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Retained.lean
-[heap]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
+[der]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[api]: ../../../../Silmaril/SSA/BaseInsertion/Thms.lean
+[terms]: ../../../../Silmaril/SSA/BaseInsertion/Defs.lean
+[wk]: ../../../../Silmaril/SSA/BaseStructure/Weakening/Thms.lean
+[base]: ../../../../Silmaril/SSA/BaseStructure/Thms.lean
+[standard]: ../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
+[eff]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Judge/Defs.lean
+[laws]: ../../../../Silmaril/SSA/BaseStructure/Defs.lean
+[pointer]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Pointer.lean
+[trip]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Trip.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Necessary.lean
+[conflict]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Conflict.lean
+[failure]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Failure.lean
+[cert]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Certified.lean
+[compare]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/CompareCell.lean
+[reorder]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Reorder.lean
+[return]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Return.lean
+[retained]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Retained.lean
+[heap]: ../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean

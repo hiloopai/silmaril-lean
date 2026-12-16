@@ -1,6 +1,6 @@
 # Base S2 · Keeping the fresh exit through ghost commands
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§3.8–3.10, 4.10, 6.1,
 `notes/lab-assertions-theory.md` §1.3 and `lean/SSA/Ref/Sound.lean`.
@@ -79,12 +79,12 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Defs.lean
-[tests]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Examples/Thms.lean
-[need]: ../../../../../Silmaril/SSA/BasePreservation/Escape/Test/Thms.lean
-[contexts]: ../../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Contexts.lean
-[syntax]: ../../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Syntax.lean
-[interfaces]: ../../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Interfaces.lean
-[ghosts]: ../../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Ghosts.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Replay.lean
+[api]: ../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Defs.lean
+[tests]: ../../../../Silmaril/SSA/BaseStructure/Standard/Footprints/Examples/Thms.lean
+[need]: ../../../../Silmaril/SSA/BasePreservation/Escape/Test/Thms.lean
+[contexts]: ../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Contexts.lean
+[syntax]: ../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Syntax.lean
+[interfaces]: ../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Interfaces.lean
+[ghosts]: ../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Ghosts.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/BaseStructure/Standard/Footprints/Replay.lean

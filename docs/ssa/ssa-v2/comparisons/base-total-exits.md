@@ -1,6 +1,6 @@
 # Base S7 and S2 · Total typing at a new exit
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.10, 6.1 and
 `notes/lab-assertions-theory.md` §§1.3, 1.6, 1.8, 8.3.
@@ -26,7 +26,7 @@ typing. The second input must imply the first. Label entries compare
 pointwise on heaps. The first effect algebra can be arbitrary.
 
 1. [Intersect][both] the exits of a regular proof and a
-   [backward check](../../ssa-sequential-exits.md). The label `meet`
+   [backward check](../../guides/ssa-sequential-exits.md). The label `meet`
    rule unions acceptable entries. Intersection requires a different
    construction. [`agree_split`][action] identifies the residual heap
    and specification parameter of both checks. An extra existential
@@ -95,11 +95,11 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Tightening/Thms.lean
-[contract]: ../../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean
-[extract]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Defs.lean
-[both]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Combine.lean
-[action]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Actions.lean
-[loops]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Loops.lean
-[normal]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Regular.lean
-[results]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Consequences.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Tightening/Thms.lean
+[contract]: ../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean
+[extract]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Defs.lean
+[both]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Combine.lean
+[action]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Actions.lean
+[loops]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Loops.lean
+[normal]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Regular.lean
+[results]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Tightening/Consequences.lean

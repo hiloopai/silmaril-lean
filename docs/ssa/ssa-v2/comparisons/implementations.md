@@ -1,6 +1,6 @@
 # Implementations of actions
 
-[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md),
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare §7 of `notes/lab-assertions.md`, §§7.1–7.2 of
 `notes/lab-assertions-theory.md` and `notes/lab-assertions-proof.md`,
@@ -12,16 +12,16 @@ The proofs and restrictions below are Silmaril extensions.
 
 | Claim | Result and boundary |
 | --- | --- |
-| H1 and exact H2, sequential | [ImplementationMaps](../../ssa-implementation-maps.md). `preserve` translates entire `Der` trees. A body sees the argument but cannot read the contract ghost. `typed_call` frames its total contract and binds its return to the translated continuation. `Logic.entails` follows from conjunction preservation. Semantic value equality, fresh primitives, ghost side conditions, axiom instances and fresh-name exchange must survive. Additional primitive commutations, including any action-specific havoc laws, need axiom images. |
-| H2 up to a private reset | [RepresentationHavoc](../../ssa-representation-havoc.md). `derivedRegion` and `derivedLabel` require separate implementation proofs. `sletAfter` needs absorption by the first continuation. `Cache.after_havoc` and `Cache.counterexample` separate equality after reset from raw equality. `ImplementationMaps.Rules.after` transports an already substituted equation and still needs exact axiom images. See the [syntactic counterexample and repair](#equations-after-a-private-reset) to the unrestricted extension left open in §7.1. |
-| H3, the two §1.5 effect languages | [Generators](../../../../../Silmaril/SSA/ImplementationDerivations/Generators/Thms.lean). Finite union replaces each action, including a wildcard, by a finite set. Generator comparison under the precondition suffices for `actions_covered`. `actions_all` tests predicates on the whole image. `regex_matches` identifies the language of regular substitution with ordered products of generator languages, and `regex_le` preserves inclusion. Closure alone gives no read-only guarantee. Derivation transport requires the effect predicates at annotation sites in both directions. |
-| H4, sequential | [Model and satisfaction](../../ssa-implementation-maps.md#pulling-back-the-model). The reduct faults on fault, empty outcomes or divergence. `contract_valid` uses total typing and nonblocking. `reduct_out` compares supported trees on safe source inputs. `divergent_fault` rules out unconditional reflection. Freshness, commutations and global attributes require separate checks. `represented_iff` needs progress and, for total mode, no blocked branches. `Rules.reduct_sound` interprets a derivation with a sequential conclusion. Semantic validity alone gives no derivation. |
-| Threaded H1–H4 | [Rules.preserve](../../../../../Silmaril/SSA/ImplementationDerivations/Thms.lean) proves the syntactic extension below. [fromReduct_term](../../../../../Silmaril/SSA/ImplementationDerivations/Bridge/Thms.lean) identifies both translations on shared syntax. A claim of unconditional pool equality from H4 would be false. See [the interfering peer](../../../../../Silmaril/SSA/ConcurrentMorphisms/README.md) and the separate simulation hypotheses there. |
+| H1 and exact H2, sequential | [ImplementationMaps](../../guides/ssa-implementation-maps.md). `preserve` translates entire `Der` trees. A body sees the argument but cannot read the contract ghost. `typed_call` frames its total contract and binds its return to the translated continuation. `Logic.entails` follows from conjunction preservation. Semantic value equality, fresh primitives, ghost side conditions, axiom instances and fresh-name exchange must survive. Additional primitive commutations, including any action-specific havoc laws, need axiom images. |
+| H2 up to a private reset | [RepresentationHavoc](../../guides/ssa-representation-havoc.md). `derivedRegion` and `derivedLabel` require separate implementation proofs. `sletAfter` needs absorption by the first continuation. `Cache.after_havoc` and `Cache.counterexample` separate equality after reset from raw equality. `ImplementationMaps.Rules.after` transports an already substituted equation and still needs exact axiom images. See the [syntactic counterexample and repair](#equations-after-a-private-reset) to the unrestricted extension left open in §7.1. |
+| H3, the two §1.5 effect languages | [Generators](../../../../Silmaril/SSA/ImplementationDerivations/Generators/Thms.lean). Finite union replaces each action, including a wildcard, by a finite set. Generator comparison under the precondition suffices for `actions_covered`. `actions_all` tests predicates on the whole image. `regex_matches` identifies the language of regular substitution with ordered products of generator languages, and `regex_le` preserves inclusion. Closure alone gives no read-only guarantee. Derivation transport requires the effect predicates at annotation sites in both directions. |
+| H4, sequential | [Model and satisfaction](../../guides/ssa-implementation-maps.md#pulling-back-the-model). The reduct faults on fault, empty outcomes or divergence. `contract_valid` uses total typing and nonblocking. `reduct_out` compares supported trees on safe source inputs. `divergent_fault` rules out unconditional reflection. Freshness, commutations and global attributes require separate checks. `represented_iff` needs progress and, for total mode, no blocked branches. `Rules.reduct_sound` interprets a derivation with a sequential conclusion. Semantic validity alone gives no derivation. |
+| Threaded H1–H4 | [Rules.preserve](../../../../Silmaril/SSA/ImplementationDerivations/Thms.lean) proves the syntactic extension below. [fromReduct_term](../../../../Silmaril/SSA/ImplementationDerivations/Bridge/Thms.lean) identifies both translations on shared syntax. A claim of unconditional pool equality from H4 would be false. See [the interfering peer](../../../../Silmaril/SSA/ConcurrentMorphisms/README.md) and the separate simulation hypotheses there. |
 | Scope of the signature map | Changing data sorts or erased label shapes remains a research problem. The sequential map supports predicate representations on a shared carrier. The threaded map fixes pure data, formula levels, resource predicates and the scheduler choice while allowing distinct ordinary machines, contracts, axiom sets and effect algebras. |
 
 ## Equations after a private reset
 
-[ImplementationReset](../../../../../Silmaril/SSA/ImplementationReset/Thms.lean)
+[ImplementationReset](../../../../Silmaril/SSA/ImplementationReset/Thms.lean)
 tests the proposed weakening of H2. In the standard heap, one program
 reads a public zero and refreshes a private cache. The other returns
 zero without refreshing. Resetting the cache makes the equation valid.
@@ -30,7 +30,7 @@ zero without refreshing. Resetting the cache makes the equation valid.
 | --- | --- |
 | All generators | `remaining_rules` verifies the identity implementation apart from the single source equation. `axiom_image` proves its image after a precise reset. `axiom_instances` handles every substitution and separating frame. The target admits just the reset equation, proved sound by `target_valid`. |
 | Composition fails | `source_derivation` follows the raw equation by a cache read. With a stale 1 in the cache the results are 0 and 1. `distinguished` proves the final reset retains these different numbers, even modulo renaming. Hence `not_derivable`. The raw source axiom is **not valid in this heap**. Separately, `not_congruent` refutes closure of reset equations under stoup-let entirely within the sound target, with total typings for the programs and reader. `reset_typed` types the reset at either boundary. |
-| Sufficient repair for arbitrary derivations | [Recovery.cancel](../../../../../Silmaril/SSA/ImplementationReset/Recovery/Thms.lean) uses a typed left inverse on the axiom’s exit contract and the typings of the raw and reset endpoints. `firstExit` decodes an injection into a pair. `restore` reconstructs the exact morphism from these generator checks. `preserve` then transports any `Der`. `no_recovery` excludes this route for the cache. |
+| Sufficient repair for arbitrary derivations | [Recovery.cancel](../../../../Silmaril/SSA/ImplementationReset/Recovery/Thms.lean) uses a typed left inverse on the axiom’s exit contract and the typings of the raw and reset endpoints. `firstExit` decodes an injection into a pair. `restore` reconstructs the exact morphism from these generator checks. `preserve` then transports any `Der`. `no_recovery` excludes this route for the cache. |
 
 A lossy reset requires restrictions on clients, for instance the absorption
 premise of `sletAfter`. The example refutes allowing **arbitrary** clients.
@@ -39,16 +39,16 @@ intermediate exits, including recursive ones, remains open.
 
 ## Threaded proof
 
-In `SSA.Ref.ImplementationDerivations` the [conditions](../../../../../Silmaril/SSA/ImplementationDerivations/Defs.lean)
+In `SSA.Ref.ImplementationDerivations` the [conditions](../../../../Silmaril/SSA/ImplementationDerivations/Defs.lean)
 are on generators. `instantiate` reduces the contract test to one open total
 typing if the target axioms admit value substitution. Retain fresh actions.
 For retained primitives match the instantiated precondition, postcondition
 and effect. Require a target axiom or a proof at flag `false` for each source
 axiom, and prove fresh-name exchange for expanded calls at typed endpoints.
 
-[The induction](../../../../../Silmaril/Proofs/SSA/ImplementationDerivations/Rules.lean)
+[The induction](../../../../Silmaril/Proofs/SSA/ImplementationDerivations/Rules.lean)
 covers all 116 `CDer` constructors. In particular `eqEffectReg` and
-`eqEffectLab` still use flag `false`. The [34 laws](../../../../../Silmaril/Proofs/SSA/ImplementationDerivations/Laws.lean)
+`eqEffectLab` still use flag `false`. The [34 laws](../../../../Silmaril/Proofs/SSA/ImplementationDerivations/Laws.lean)
 include recursive typing premises. Local bodies preserve the restrictions
 on `forkFirst` and `forkPast`. The translation preserves both substitutions,
 handle and lock ownership, precision, levels and the no-held-lock tests.

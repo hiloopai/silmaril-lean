@@ -5,7 +5,7 @@
 adaptations with his permission. The Git tree for `lean/` at this revision
 is `74a0f7494e28988cb695f7de7da3f266e2967536`. See the
 [original guide](ssa-krishnaswami.md) and
-[notice](../../NOTICES/KrishnaswamiSSA/README.md) for authorship and sources.
+[notice](../../../NOTICES/KrishnaswamiSSA/README.md) for authorship and sources.
 
 These results use the judgments at `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Import `Silmaril.SSA.KrishnaswamiExtensions.Thms` or choose one of the

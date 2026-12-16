@@ -175,25 +175,25 @@ lake env lean -DwarningAsError=true Client.lean
 lake env lean -DwarningAsError=true HeapClient.lean
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[old]: ../../ssa-implementation-maps.md
-[proof]: ../../../../../Silmaril/SSA/DataImplementation/Rules/Thms.lean
-[image]: ../../../../../Silmaril/SSA/DataImplementation/Image/Defs.lean
-[values]: ../../../../../Silmaril/SSA/DataImplementation/Values/Defs.lean
-[logic]: ../../../../../Silmaril/SSA/DataImplementation/Logic/Thms.lean
-[heap]: ../../../../../Silmaril/SSA/DataImplementation/Rules/Heap.lean
-[syntax]: ../../../../../Silmaril/SSA/DataImplementation/Syntax/Defs.lean
-[obligations]: ../../../../../Silmaril/SSA/DataImplementation/Rules/Defs.lean
-[grades]: ../../../../../Silmaril/SSA/DataImplementation/Rules/Grades.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[old]: ../../guides/ssa-implementation-maps.md
+[proof]: ../../../../Silmaril/SSA/DataImplementation/Rules/Thms.lean
+[image]: ../../../../Silmaril/SSA/DataImplementation/Image/Defs.lean
+[values]: ../../../../Silmaril/SSA/DataImplementation/Values/Defs.lean
+[logic]: ../../../../Silmaril/SSA/DataImplementation/Logic/Thms.lean
+[heap]: ../../../../Silmaril/SSA/DataImplementation/Rules/Heap.lean
+[syntax]: ../../../../Silmaril/SSA/DataImplementation/Syntax/Defs.lean
+[obligations]: ../../../../Silmaril/SSA/DataImplementation/Rules/Defs.lean
+[grades]: ../../../../Silmaril/SSA/DataImplementation/Rules/Grades.lean
 [reset]: implementations.md#equations-after-a-private-reset
-[examples]: ../../../../../Silmaril/SSA/DataImplementation/Rules/Checks.lean
-[model]: ../../../../../Silmaril/SSA/DataImplementation/Model/Thms.lean
-[red]: ../../../../../Silmaril/SSA/DataImplementation/Reduct/Thms.lean
-[contracts]: ../../../../../Silmaril/SSA/DataImplementation/Contracts/Thms.lean
-[open]: ../../../../../Silmaril/SSA/DataImplementation/Contracts/Defs.lean
-[den]: ../../../../../Silmaril/SSA/DataImplementation/Denotation/Thms.lean
-[valid]: ../../../../../Silmaril/SSA/DataImplementation/Validity/Thms.lean
-[ghosts]: ../../../../../Silmaril/SSA/DataImplementation/Ghosts/Thms.lean
-[results]: ../../../../../Silmaril/SSA/DataImplementation/Results/Thms.lean
-[boundary]: ../../ssa-implementation-maps.md#when-the-reduct-is-a-model
-[client]: ../../../../../Silmaril/SSA/DataImplementation/HeapExample/Thms.lean
+[examples]: ../../../../Silmaril/SSA/DataImplementation/Rules/Checks.lean
+[model]: ../../../../Silmaril/SSA/DataImplementation/Model/Thms.lean
+[red]: ../../../../Silmaril/SSA/DataImplementation/Reduct/Thms.lean
+[contracts]: ../../../../Silmaril/SSA/DataImplementation/Contracts/Thms.lean
+[open]: ../../../../Silmaril/SSA/DataImplementation/Contracts/Defs.lean
+[den]: ../../../../Silmaril/SSA/DataImplementation/Denotation/Thms.lean
+[valid]: ../../../../Silmaril/SSA/DataImplementation/Validity/Thms.lean
+[ghosts]: ../../../../Silmaril/SSA/DataImplementation/Ghosts/Thms.lean
+[results]: ../../../../Silmaril/SSA/DataImplementation/Results/Thms.lean
+[boundary]: ../../guides/ssa-implementation-maps.md#when-the-reduct-is-a-model
+[client]: ../../../../Silmaril/SSA/DataImplementation/HeapExample/Thms.lean

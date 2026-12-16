@@ -11,8 +11,8 @@ the pinned calculus unchanged.
 
 Import [`Silmaril.SSA.IndexedParallel.Thms`](../../../Silmaril/SSA/IndexedParallel/Thms.lean).
 Names below are in `Silmaril.SSA.IndexedParallel`.
-The target is [native LetParIter](../logic/letpariter.md) and its
-[exact equation institution](../logic/letpariter-institution.md).
+The target is [native LetParIter](../../projects/logic/letpariter.md) and its
+[exact equation institution](../../projects/logic/letpariter-institution.md).
 
 ## Using the binder
 

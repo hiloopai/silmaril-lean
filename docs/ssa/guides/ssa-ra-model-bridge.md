@@ -3,7 +3,7 @@
 Neel Krishnaswami wrote *ssa-v2*, including the calculus, machines, examples
 and supporting proofs. This extension uses revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[attribution and terms](../../NOTICES/KrishnaswamiSSA/README.md).
+[attribution and terms](../../../NOTICES/KrishnaswamiSSA/README.md).
 The comparison below is a new Silmaril result for his concurrent calculus.
 
 For a closed region with the standard concurrent separation logic derivation,
@@ -15,9 +15,9 @@ message choices.
 
 ## Using the result
 
-Import [`Silmaril.SSA.RAModelBridge.Thms`](../../Silmaril/SSA/RAModelBridge/Thms.lean).
+Import [`Silmaril.SSA.RAModelBridge.Thms`](../../../Silmaril/SSA/RAModelBridge/Thms.lean).
 Names below are in `SSA.RAModelBridge`. See the
-[execution rules and predicates](../../Silmaril/SSA/RAModelBridge/Defs.lean).
+[execution rules and predicates](../../../Silmaril/SSA/RAModelBridge/Defs.lean).
 
 1. Take `hr` of type `Ref.CDerOn (Std.specs A) E Ax CRule.NoEqEffect …`
    for a closed standard region `r`. Split the initial heap into a part
@@ -127,7 +127,7 @@ The model and simulation are new. The control rules follow
 `lean/SSA/Thread/Pool.lean`. The synchronization instructions use
 `RA.casF` and `RA.writeF` from `lean/SSA/Model/RAMachine.lean`.
 
-Import [`Silmaril.SSA.RAModelBridge.Spin.Thms`](../../Silmaril/SSA/RAModelBridge/Spin/Thms.lean).
+Import [`Silmaril.SSA.RAModelBridge.Spin.Thms`](../../../Silmaril/SSA/RAModelBridge/Spin/Thms.lean).
 The following names are relative to `SSA.RAModelBridge.Spin`.
 
 ```sh
@@ -136,7 +136,7 @@ lake build --wfail +Silmaril.SSA.RAModelBridge.Spin.Thms
 
 ### The implementation
 
-[The state and rules](../../Silmaril/SSA/RAModelBridge/Spin/Defs.lean)
+[The state and rules](../../../Silmaril/SSA/RAModelBridge/Spin/Defs.lean)
 keep the upstream thread trees and modes. Each live lock has a private
 Boolean history. `State.pool` computes the table used for comparison
 and nominal freshness from the most recent bits. `encode` initializes

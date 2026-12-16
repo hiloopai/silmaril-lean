@@ -88,7 +88,7 @@ whose meaning is bounded. `arr_beta_exact` needs order reflection.
 | D | `det` | Premise | Premise | Partial nonblocking and deterministic bounds plus choice equation. |
 | D | `replace` | Open | Open | For the **printed** rule with a separate caller typing see [#12679](https://github.com/hiloopai/silmaril-lean/pull/12679). The columns refer to the Lean constructor. Exact input, total nonblocking producer with fresh exit, no choice, surjectivity and frame. [Last-rule criteria](base-inhale-new.md) use additional caller evidence. |
 
-[Unrestricted stoup contraction](../../ssa-base-structure.md) fails by
+[Unrestricted stoup contraction](../../guides/ssa-base-structure.md) fails by
 `SSA.BaseStructure.Read.region_failure/label_failure`.
 [Expansion](base-invariant.md) fails by
 `SSA.BasePreservation.Invariant.no_region/no_label`. For embedded programs
@@ -227,25 +227,25 @@ The audit compares the tables with the imported inductive constructors
 and checks the transitive axioms of imported SSA declarations. Inventory
 coverage does not settle rows marked open.
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BaseS7/Thms.lean
-[der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
-[heap]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
-[valid]: ../../../../../Silmaril/SSA/RuleCorrespondence/Heap.lean
-[derive]: ../../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean
-[standard]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
-[struct]: ../../../../../Silmaril/SSA/BaseStructure/Thms.lean
-[expand]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Thms.lean
-[havoc]: ../../../../../Silmaril/SSA/ResourceLaws/Derivation/Thms.lean
-[room]: ../../../../../Silmaril/SSA/ResourceLaws/Write/Thms.lean
-[loop]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Loop.lean
-[diag]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Diagonal.lean
-[cancel]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Cancel.lean
-[obstruction]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Obstruction.lean
-[client]: ../../../../../tests/ssa/base-s7/Client.lean
-[composed]: ../../../../../tests/ssa/base-s7/Composition.lean
-[commute]: ../../../../../Silmaril/SSA/BaseS7/Commute/Thms.lean
-[exchange-defs]: ../../../../../Silmaril/SSA/BaseS7/Commute/Defs.lean
-[exchange-proof]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Commute/Obstruction.lean
-[exchange]: ../../../../../Silmaril/SSA/MorphismCompleteness/CellExchange.lean
-[exchange-test]: ../../../../../tests/ssa/base-s7/Commute.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BaseS7/Thms.lean
+[der]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[heap]: ../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
+[valid]: ../../../../Silmaril/SSA/RuleCorrespondence/Heap.lean
+[derive]: ../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean
+[standard]: ../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
+[struct]: ../../../../Silmaril/SSA/BaseStructure/Thms.lean
+[expand]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Thms.lean
+[havoc]: ../../../../Silmaril/SSA/ResourceLaws/Derivation/Thms.lean
+[room]: ../../../../Silmaril/SSA/ResourceLaws/Write/Thms.lean
+[loop]: ../../../../Silmaril/Proofs/SSA/BaseS7/Loop.lean
+[diag]: ../../../../Silmaril/Proofs/SSA/BaseS7/Diagonal.lean
+[cancel]: ../../../../Silmaril/Proofs/SSA/BaseS7/Cancel.lean
+[obstruction]: ../../../../Silmaril/Proofs/SSA/BaseS7/Obstruction.lean
+[client]: ../../../../tests/ssa/base-s7/Client.lean
+[composed]: ../../../../tests/ssa/base-s7/Composition.lean
+[commute]: ../../../../Silmaril/SSA/BaseS7/Commute/Thms.lean
+[exchange-defs]: ../../../../Silmaril/SSA/BaseS7/Commute/Defs.lean
+[exchange-proof]: ../../../../Silmaril/Proofs/SSA/BaseS7/Commute/Obstruction.lean
+[exchange]: ../../../../Silmaril/SSA/MorphismCompleteness/CellExchange.lean
+[exchange-test]: ../../../../tests/ssa/base-s7/Commute.lean

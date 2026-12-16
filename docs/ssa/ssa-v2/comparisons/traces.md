@@ -72,7 +72,7 @@ an admissible stop post. `Le` forbids stop by the entering thread.
 | P8. Inclusion from segments | **New** [`Pool.LeS.of_segFam`][pools] composes `Machine.refNom_of_le` with `LeS.of_cut` at known base-part names and a common universe. Requires both trees safe, W1, equivariance and no invention. First-segment ends here include actual continuations. [`Machine.TRef.leS`][bridge] handles related continuations with persistence. |
 
 **Research.** The open-pool order above does not test deadlock or
-waiting levels. [Closed blocking](../../../ssa-deadlock-outcomes.md)
+waiting levels. [Closed blocking](../../guides/ssa-deadlock-outcomes.md)
 does not supply an open congruence with obligations.
 
 ## Feedback that drops names
@@ -99,7 +99,7 @@ is added.
   which the same divergence remains possible, with no reachable
   bottom at that position. Witnesses at different depths need not
   agree. [Autonomous divergence](https://github.com/hiloopai/silmaril-lean/pull/12505)
-  compares frames of a fixed pool. The [local label counterexample](../../../ssa-local-pool-uniformity.md)
+  compares frames of a fixed pool. The [local label counterexample](../../guides/ssa-local-pool-uniformity.md)
   separates only infinite marked interaction. These results alone
   leave unbounded active feedback unresolved.
 
@@ -131,51 +131,51 @@ example {P L X Y : Type} [Nominal 𝔸 P] [Nominal 𝔸 L] [Nominal 𝔸 X] [Nom
 #check Pool.RoundPrefix.liveBoundary_of_failure
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/TraceComparison/Thms.lean
-[tok]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/Tok/Thms.lean
-[cell]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/Tok/Defs.lean
-[fmap]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/FMap/Thms.lean
-[obs]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/Obs/Defs.lean
-[csl]: ../../../../../Silmaril/Process/Mt/Csl/Thms.lean
-[adapters]: ../../ssa-csl-audit.md
-[safe]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/SafeLaws/Thms.lean
-[safed]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDLaws/Thms.lean
-[total]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDTotLaws/Thms.lean
-[erase]: ../../../../../Silmaril/SSA/ClosedPoolSafety/ThreadSafety/Thms.lean
-[wait]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/Wait/Thms.lean
-[nwait]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/NamesWait/Thms.lean
-[elgot]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/Elgot/Defs.lean
-[segments]: ../../../../../Silmaril/SSA/TraceComparison/Segments/Thms.lean
-[strength]: ../../../../../Silmaril/SSA/TraceComparison/Strength/Thms.lean
-[bisim]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/Bisim/Thms.lean
-[biiter]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/BisimIter/Thms.lean
-[res]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/Res/Defs.lean
-[cls]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/Res/Thms.lean
-[refl]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/TEqRefl/Thms.lean
-[teqframe]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/TEqFrame/Thms.lean
-[teqlaws]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/TEqLaws/Thms.lean
-[teqiter]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/TEqIter/Thms.lean
-[precision]: ../../../../../Silmaril/SSA/TraceComparison/Precision/Thms.lean
-[obsloop]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/Base/Defs.lean
-[codiag]: ../../../../../Silmaril/SSA/Krishnaswami/Seg/BaseCodiag/Thms.lean
-[std]: ../../../../../Silmaril/SSA/Krishnaswami/Std/Thr/Thms.lean
-[rev]: ../../../ssa-krishnaswami-revised.md
-[final]: ../../ssa-resumption-model.md
-[bridge]: ../../../ssa-pool-bisim.md
-[fit]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolParts/Defs.lean
-[good]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolSafe/Thms.lean
-[pools]: ../../../../../Silmaril/SSA/TraceComparison/Pools/Thms.lean
-[frame]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolFrameRun/Thms.lean
-[beside]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBeside/Thms.lean
-[pairs]: ../../../ssa-pool-traces.md
-[replace]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolReplace/Thms.lean
-[right]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolCong/Thms.lean
-[left]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolSeq/Thms.lean
-[fork]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolFork/Thms.lean
-[loop]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolLoopCong6/Thms.lean
-[holes]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHoles/Thms.lean
-[mapped]: ../../../ssa-pool-comparison.md
-[prefix]: ../../../../../Silmaril/SSA/TraceComparison/Defs.lean
-[teqtrans]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/TEqTrans/Thms.lean
-[gtotal]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/Safe/Defs.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/TraceComparison/Thms.lean
+[tok]: ../../../../Silmaril/SSA/Krishnaswami/Thread/Tok/Thms.lean
+[cell]: ../../../../Silmaril/SSA/Krishnaswami/Thread/Tok/Defs.lean
+[fmap]: ../../../../Silmaril/SSA/Krishnaswami/Thread/FMap/Thms.lean
+[obs]: ../../../../Silmaril/SSA/Krishnaswami/Thread/Obs/Defs.lean
+[csl]: ../../../../Silmaril/Process/Mt/Csl/Thms.lean
+[adapters]: ../../guides/ssa-csl-audit.md
+[safe]: ../../../../Silmaril/SSA/Krishnaswami/Thread/SafeLaws/Thms.lean
+[safed]: ../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDLaws/Thms.lean
+[total]: ../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDTotLaws/Thms.lean
+[erase]: ../../../../Silmaril/SSA/ClosedPoolSafety/ThreadSafety/Thms.lean
+[wait]: ../../../../Silmaril/SSA/Krishnaswami/Seg/Wait/Thms.lean
+[nwait]: ../../../../Silmaril/SSA/Krishnaswami/Seg/NamesWait/Thms.lean
+[elgot]: ../../../../Silmaril/SSA/Krishnaswami/Seg/Elgot/Defs.lean
+[segments]: ../../../../Silmaril/SSA/TraceComparison/Segments/Thms.lean
+[strength]: ../../../../Silmaril/SSA/TraceComparison/Strength/Thms.lean
+[bisim]: ../../../../Silmaril/SSA/Krishnaswami/Thread/Bisim/Thms.lean
+[biiter]: ../../../../Silmaril/SSA/Krishnaswami/Thread/BisimIter/Thms.lean
+[res]: ../../../../Silmaril/SSA/Krishnaswami/Seg/Res/Defs.lean
+[cls]: ../../../../Silmaril/SSA/Krishnaswami/Seg/Res/Thms.lean
+[refl]: ../../../../Silmaril/SSA/Krishnaswami/Thread/TEqRefl/Thms.lean
+[teqframe]: ../../../../Silmaril/SSA/Krishnaswami/Thread/TEqFrame/Thms.lean
+[teqlaws]: ../../../../Silmaril/SSA/Krishnaswami/Thread/TEqLaws/Thms.lean
+[teqiter]: ../../../../Silmaril/SSA/Krishnaswami/Thread/TEqIter/Thms.lean
+[precision]: ../../../../Silmaril/SSA/TraceComparison/Precision/Thms.lean
+[obsloop]: ../../../../Silmaril/SSA/Krishnaswami/Seg/Base/Defs.lean
+[codiag]: ../../../../Silmaril/SSA/Krishnaswami/Seg/BaseCodiag/Thms.lean
+[std]: ../../../../Silmaril/SSA/Krishnaswami/Std/Thr/Thms.lean
+[rev]: ../../guides/ssa-krishnaswami-revised.md
+[final]: ../../guides/ssa-resumption-model.md
+[bridge]: ../../guides/ssa-pool-bisim.md
+[fit]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolParts/Defs.lean
+[good]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolSafe/Thms.lean
+[pools]: ../../../../Silmaril/SSA/TraceComparison/Pools/Thms.lean
+[frame]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolFrameRun/Thms.lean
+[beside]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBeside/Thms.lean
+[pairs]: ../../guides/ssa-pool-traces.md
+[replace]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolReplace/Thms.lean
+[right]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolCong/Thms.lean
+[left]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolSeq/Thms.lean
+[fork]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolFork/Thms.lean
+[loop]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolLoopCong6/Thms.lean
+[holes]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHoles/Thms.lean
+[mapped]: ../../guides/ssa-pool-comparison.md
+[prefix]: ../../../../Silmaril/SSA/TraceComparison/Defs.lean
+[teqtrans]: ../../../../Silmaril/SSA/Krishnaswami/Thread/TEqTrans/Thms.lean
+[gtotal]: ../../../../Silmaril/SSA/Krishnaswami/Thread/Safe/Defs.lean

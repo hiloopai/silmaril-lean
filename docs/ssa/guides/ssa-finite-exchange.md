@@ -24,9 +24,9 @@ grades of the pinned Lean typings also fails, even when both restrictions hold.
 [LocalOutcomes](../../../Silmaril/SSA/LocalOutcomes/README.md) proves the (I9) case.
 [PrimitiveExchange](../../../Silmaril/SSA/PrimitiveExchange/README.md) refutes the unrestricted
 (I3) case. Totality and finite branching are **additional** hypotheses suggested in the
-[coverage guide](ssa-v2/assertions.md#executions). The results below concern semantic
+[coverage guide](../ssa-v2/assertions.md#executions). The results below concern semantic
 validity. For the separate derivability question see the
-[comparison of interpretations](ssa-v2/comparisons/actions.md#m8-and-the-boundary-of-the-refutation).
+[comparison of interpretations](../ssa-v2/comparisons/actions.md#m8-and-the-boundary-of-the-refutation).
 
 ## Applying the theorem
 

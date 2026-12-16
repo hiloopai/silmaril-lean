@@ -3,7 +3,7 @@
 Neel Krishnaswami’s *ssa-v2*, `notes/lab-assertions.md` §6.1 and
 `notes/lab-assertions-theory.md` §§1.6–1.8, 8.3, at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md).
+See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 These new proofs classify β at **subterms** of the pinned `Ref.RTm`.
 The conclusions are derivations in `Ref.Der`. The results use the
 [earlier root theorems][root] and [sequential lifting][lift].
@@ -79,10 +79,10 @@ for part in Limits Real; do
 done
 ```
 
-[root]: ../../ssa-base-structure.md
-[lift]: ../../ssa-sequential-exits.md
-[pass]: ../../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean
-[ctx]: ../../../../../Silmaril/SSA/BasePreservation/Context/Thms.lean
-[real]: ../../../../../Silmaril/SSA/BasePreservation/Real/Thms.lean
-[limits]: ../../../../../Silmaril/SSA/BasePreservation/Limits/Thms.lean
-[read]: ../../../../../Silmaril/SSA/BaseStructure/Read/Thms.lean
+[root]: ../../guides/ssa-base-structure.md
+[lift]: ../../guides/ssa-sequential-exits.md
+[pass]: ../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean
+[ctx]: ../../../../Silmaril/SSA/BasePreservation/Context/Thms.lean
+[real]: ../../../../Silmaril/SSA/BasePreservation/Real/Thms.lean
+[limits]: ../../../../Silmaril/SSA/BasePreservation/Limits/Thms.lean
+[read]: ../../../../Silmaril/SSA/BaseStructure/Read/Thms.lean

@@ -1,6 +1,6 @@
 # Base S2 · Parameterized replacement
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`,
 `notes/lab-assertions.md` §§4.10, 6.1 and
 `notes/lab-assertions-theory.md` §1.3.
@@ -45,7 +45,7 @@ takes semantic validity as a substitute for a typing.
 The [last-inference test][test] uses a closed empty-heap inhale and
 temporary allocation. After adding a location, the original rule cannot
 close the comparison in one step. The parameterized rule still can.
-The pinned system [also proves the equation by another route](../../ssa-base-structure.md#weakening-can-require-a-different-final-rule).
+The pinned system [also proves the equation by another route](../../guides/ssa-base-structure.md#weakening-can-require-a-different-final-rule).
 Consequently this test does not establish strict inclusion of judgments.
 The proof includes the base parallel rule and leaves threaded calculi
 and multi-name replacement unchanged.
@@ -79,8 +79,8 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Parameters/Thms.lean
-[rules]: ../../../../../Silmaril/SSA/BasePreservation/Parameters/Defs.lean
-[agreement]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Agreement.lean
-[transport]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Transport.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Last.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Parameters/Thms.lean
+[rules]: ../../../../Silmaril/SSA/BasePreservation/Parameters/Defs.lean
+[agreement]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Agreement.lean
+[transport]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Transport.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parameters/Last.lean

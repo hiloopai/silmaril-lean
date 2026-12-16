@@ -1,6 +1,6 @@
 # S4 with exact built-in heap contracts
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`. These are new counterexamples
 and a new soundness proof for an extension of his base judgment.
 See [the S4 and S13 comparison](base-insertion.md) for the source
@@ -179,20 +179,20 @@ lake build --wfail +Silmaril.SSA.BaseInsertion.Signature.Thms
 lake env leanchecker --fresh Silmaril.SSA.BaseInsertion.Signature.Thms
 ```
 
-[api]: ../../../../../Silmaril/SSA/BaseInsertion/Signature/Thms.lean
-[terms]: ../../../../../Silmaril/SSA/BaseInsertion/Signature/Defs.lean
-[rules]: ../../../../../Silmaril/SSA/BaseInsertion/Signature/Rules.lean
-[original]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
-[lower]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Denotation.lean
-[take]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Take.lean
-[borrow]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Borrow.lean
-[both]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Sound.lean
-[conflict]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Conflict.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Necessary.lean
-[failure]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Failure.lean
-[actions]: ../../../../../Silmaril/SSA/BaseInsertion/Signature/ActionRules.lean
-[total]: ../../../../../Silmaril/SSA/BaseInsertion/Signature/Total.lean
-[havoc]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Havoc.lean
-[move]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Reorder.lean
-[unit]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Return.lean
-[retained]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Retained.lean
+[api]: ../../../../Silmaril/SSA/BaseInsertion/Signature/Thms.lean
+[terms]: ../../../../Silmaril/SSA/BaseInsertion/Signature/Defs.lean
+[rules]: ../../../../Silmaril/SSA/BaseInsertion/Signature/Rules.lean
+[original]: ../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
+[lower]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Denotation.lean
+[take]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Take.lean
+[borrow]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Borrow.lean
+[both]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Sound.lean
+[conflict]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Conflict.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Necessary.lean
+[failure]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Failure.lean
+[actions]: ../../../../Silmaril/SSA/BaseInsertion/Signature/ActionRules.lean
+[total]: ../../../../Silmaril/SSA/BaseInsertion/Signature/Total.lean
+[havoc]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Havoc.lean
+[move]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Reorder.lean
+[unit]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Return.lean
+[retained]: ../../../../Silmaril/Proofs/SSA/BaseInsertion/Signature/Retained.lean

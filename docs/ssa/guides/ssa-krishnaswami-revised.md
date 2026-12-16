@@ -4,19 +4,19 @@
 through `dc2923236a7349a66e9b3a9670d6590f23c112b5`. The Git tree for
 `lean/` is `74a0f7494e28988cb695f7de7da3f266e2967536`. Silmaril publishes
 this adaptation with his permission. See the [original guide](ssa-krishnaswami.md)
-for third-party references and the [notice](../../NOTICES/KrishnaswamiSSA/README.md)
+for third-party references and the [notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 for the original source revision, `80df7eaef18731316a51ccf036a32b6eb662b033`.
 
 Use the [extensions](ssa-krishnaswami-extensions.md) to apply later
 results directly to the pinned judgments. The revised topics below use the
 later definitions. Both sets of theorems can be imported in the same file.
-See the [source ledger](compilers/ssa-v2/corrections.md) for the original
+See the [source ledger](../ssa-v2/corrections.md) for the original
 sequence of changes.
 
 ## Names and imports
 
 Import `Silmaril.SSA.KrishnaswamiRevised.Thms` for the complete
-development at this revision. The [umbrella](../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
+development at this revision. The [umbrella](../../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
 includes all 507 source topics, including the three `Thread.PoolUnbridge*`
 topics outside the later source umbrella. The root `Silmaril` still
 imports the pinned calculus.
@@ -188,9 +188,9 @@ Import `Silmaril.SSA.KrishnaswamiRevised.Compatibility.Concurrent.Thms`.
 
 ### Further Silmaril results about the raw fork laws
 
-Import [`Silmaril.SSA.RevisedForkLaws.Thms`](../../Silmaril/SSA/RevisedForkLaws/Thms.lean)
+Import [`Silmaril.SSA.RevisedForkLaws.Thms`](../../../Silmaril/SSA/RevisedForkLaws/Thms.lean)
 for two consequences of the independent
-[thread-law proofs](../../Silmaril/SSA/ThreadLaws/Thms.lean).
+[thread-law proofs](../../../Silmaril/SSA/ThreadLaws/Thms.lean).
 
 - `SSA.Ref.poolLaw_forkForkRev` proves a twelfth field, exchange of
   forks, under equivariance and W1. It applies `PoolEqT.toRevised` to
@@ -211,7 +211,7 @@ equation. `forkFirst` and `forkPast` are separate claims.
 
 ## Checking the release
 
-The [regressions and audit](../../tests/ssa/krishnaswami/Revisions.lean)
+The [regressions and audit](../../../tests/ssa/krishnaswami/Revisions.lean)
 test the revised rule restrictions, the standard interpretations and
 transport of concrete proofs. The audit loads private module data, checks
 coverage of all six source trees, and traces types and proof bodies to

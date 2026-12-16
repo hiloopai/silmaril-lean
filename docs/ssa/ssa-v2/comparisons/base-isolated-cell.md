@@ -91,14 +91,14 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/IsolatedCell/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/IsolatedCell/Defs.lean
-[detect]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Detect.lean
-[effect]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Effect.lean
-[heap]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Heaps.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Reduction.lean
-[example]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Allocation.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/IsolatedCell/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/IsolatedCell/Defs.lean
+[detect]: ../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Detect.lean
+[effect]: ../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Effect.lean
+[heap]: ../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Heaps.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Reduction.lean
+[example]: ../../../../Silmaril/Proofs/SSA/BasePreservation/IsolatedCell/Allocation.lean
 [guard]: base-exit-guard.md
 [protected]: base-protected-names.md
 [edits]: base-change-exits.md

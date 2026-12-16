@@ -1,6 +1,6 @@
 # Base S7 · Introducing value binders
 
-**Neel Krishnaswami**, *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+**Neel Krishnaswami**, *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.5 and 6.1 (S7),
 `notes/lab-assertions-theory.md` §§1.8 and 8.3, and
@@ -84,9 +84,9 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/BindBeta/Thms.lean
-[single]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Single.lean
-[sections]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Sections.lean
-[rewrite]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Rewrite.lean
-[par]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Parallel.lean
-[graph]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Graph.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/BindBeta/Thms.lean
+[single]: ../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Single.lean
+[sections]: ../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Sections.lean
+[rewrite]: ../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Rewrite.lean
+[par]: ../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Parallel.lean
+[graph]: ../../../../Silmaril/Proofs/SSA/BasePreservation/BindBeta/Graph.lean

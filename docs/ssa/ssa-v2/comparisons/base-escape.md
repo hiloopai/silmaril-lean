@@ -1,6 +1,6 @@
 # Base S2 · Does a private name escape?
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.10, 6.1 and
 `notes/lab-assertions-theory.md` §1.3. S2 claims preservation of every
@@ -20,9 +20,9 @@ endpoint typings are separate premises.
 | --- | --- |
 | Does reindexing commute with forming the fresh exit? | **Exactly when** `¬ Collision Q σ` (`commute_iff`). The new promise always implies the old one (`target_subset`). One added location detects every escape allowed by the relation (`hidden_iff`). |
 | Does the producer meet the new promise semantically? | **Yes, without restricting the derivation.** `Site.framed_exit` includes every compatible frame. `Site.valid_target` keeps totality and the entire grade. |
-| Can we keep the last inference? | `Site.retype` needs the transported producer typing and no collision. `Site.reapply` works even with a collision if the stronger typing is recovered at any nonblocking grade. [Sometimes this typing is impossible](../../ssa-base-structure.md#weakening-can-require-a-different-final-rule). |
+| Can we keep the last inference? | `Site.retype` needs the transported producer typing and no collision. `Site.reapply` works even with a collision if the stronger typing is recovered at any nonblocking grade. [Sometimes this typing is impossible](../../guides/ssa-base-structure.md#weakening-can-require-a-different-final-rule). |
 | Can we keep the judgment? | `Covered.weaken` and `Covered.substitute` allow arbitrary nested rules when each replacement has a hidden witness or a previous `Standard.Producer` certificate. A hidden witness imposes **no** code, mode or effect-rule exclusions. |
-| Unrestricted syntactic S2 | **Open for these contracts.** `weakening_iff` and `obstruction_of_failure` reduce failure anywhere to one precisely specified failing region equation. The [imprecise allocation example](../../ssa-base-structure.md#counterexample-to-general-weakening-13) changes a contract. |
+| Unrestricted syntactic S2 | **Open for these contracts.** `weakening_iff` and `obstruction_of_failure` reduce failure anywhere to one precisely specified failing region equation. The [imprecise allocation example](../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13) changes a contract. |
 
 An assertion can admit a value or heap mentioning a newly visible name.
 Uniqueness forces that name to be the old witness. It is now forbidden.
@@ -99,11 +99,11 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Escape/Defs.lean
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Escape/Thms.lean
-[test]: ../../../../../Silmaril/SSA/BasePreservation/Escape/Test/Thms.lean
-[names]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Names.lean
-[tuple]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Tuple.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Reduction.lean
-[issue]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Test/Issue.lean
-[need]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Test/Need.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Escape/Defs.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Escape/Thms.lean
+[test]: ../../../../Silmaril/SSA/BasePreservation/Escape/Test/Thms.lean
+[names]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Names.lean
+[tuple]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Tuple.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Reduction.lean
+[issue]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Test/Issue.lean
+[need]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Escape/Test/Need.lean

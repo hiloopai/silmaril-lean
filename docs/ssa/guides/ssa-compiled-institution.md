@@ -258,7 +258,7 @@ SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
 ```
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
-[port]: ../ssa-krishnaswami.md
+[port]: ssa-krishnaswami.md
 [source]: ../../../Silmaril/SSA/CompiledInstitution/Thms.lean
 [defs]: ../../../Silmaril/SSA/CompiledInstitution/Defs.lean
 [target]: ../../../Silmaril/Calculi/CompiledInstitution/Defs.lean

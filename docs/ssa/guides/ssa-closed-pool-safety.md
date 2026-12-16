@@ -4,7 +4,7 @@
 relations and original proofs in *ssa-v2* at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Silmaril publishes the
 [port](ssa-krishnaswami.md) with his permission. See the
-[notice](../../NOTICES/KrishnaswamiSSA/README.md) and
+[notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
 [third-party references](ssa-krishnaswami.md#sources-cited-by-the-development).
 
 **In the standard heap model, a closed program typed with `nb` can block
@@ -36,7 +36,7 @@ the formula annotations from its denotation and uses the original pool
 every compatible frame `g` with `Join h g w`. They concern executions in
 the full ghost machine `I.M`, including the actual pool transitions.
 
-| Hypotheses in the standard model | Result in [Standard.Thms](../../Silmaril/SSA/ClosedPoolSafety/Standard/Thms.lean) |
+| Hypotheses in the standard model | Result in [Standard.Thms](../../../Silmaril/SSA/ClosedPoolSafety/Standard/Thms.lean) |
 | --- | --- |
 | All rules, original effects | `standard_valid` proves T1 for regions and labels. `standard_triple` and `standard_tripleTotal` give T1′ with the exit postcondition and frame. The total triple uses the stoup condition below. |
 | Either mode, `nb`, all rules | `standard_enabled` proves every unfinished thread is enabled. `standard_stuck_iff` identifies the obstruction at each reachable configuration. `standard_blocked_iff` characterizes existence of a blocked run. |
@@ -59,7 +59,7 @@ may take different program choices. `mayBlock_counterexample` and
 `mayBlock_pool` exhibit this difference for a tree that chooses between
 return and an impossible inhale.
 
-[Conflict.Thms](../../Silmaril/SSA/ClosedPoolSafety/Conflict/Thms.lean)
+[Conflict.Thms](../../../Silmaril/SSA/ClosedPoolSafety/Conflict/Thms.lean)
 also proves the counterexample at the level of **typed terms**.
 
 1. `Conflict.program` chooses a fresh name `l`, leaving the heap unchanged.
@@ -90,7 +90,7 @@ rooted at `SSA`.
 | K1 | `Thread.Tok`, `Thread.Obs` and the finite-map and product separation algebras | Reuse the token and support laws. |
 | K2 | `Thread.Pool` relates exits, faults, blocking and divergence to `run`. | `progress`, `pool_exit`, `total_progress` extract steps and finite exits. |
 | K3(a–e) | `Thread.SafeLaws`, `Thread.SafeDLaws`, `Thread.SafeDTotLaws` | Reuse the structural rules. |
-| K3(f–i) | `Thread.Embed`, `Thread.SafeDTotLaws`, `Thread.SafeDNames`, `Thread.SafeDTotNames` | [ThreadSafety.Thms](../../Silmaril/SSA/ClosedPoolSafety/ThreadSafety/Thms.lean) covers arbitrary total base trees and erased thread trees. See the support condition below. |
+| K3(f–i) | `Thread.Embed`, `Thread.SafeDTotLaws`, `Thread.SafeDNames`, `Thread.SafeDTotNames` | [ThreadSafety.Thms](../../../Silmaril/SSA/ClosedPoolSafety/ThreadSafety/Thms.lean) covers arbitrary total base trees and erased thread trees. See the support condition below. |
 | K4 | `Thread.SafeLaws`, `Conc.Thread`, `Conc.ThreadTot`, `Conc.EffThread` | Reuse the seven node and term rules. |
 | K5 | `Thread.World` proves step and run safety. | `pool_enabled` and `pool_nonblocking` preserve the effect invariant across forks and fresh-name choices. |
 | K6–K8 | `Thread.Total` proves `GoodAt.waits`, `GoodAt.enabled_nonempty` and `GoodPool.run_total`. | `total_progress` applies at arbitrary reachable pools. |
@@ -98,14 +98,14 @@ rooted at `SSA`.
 
 ### The alternative segment predicate
 
-[Segments.Thms](../../Silmaril/SSA/ClosedPoolSafety/Segments/Thms.lean)
+[Segments.Thms](../../../Silmaril/SSA/ClosedPoolSafety/Segments/Thms.lean)
 introduces `mustNb`. At every reachable node on the owned part it excludes
 a fault there and blocking in **any** compatible frame. `mustNb_step`
 preserves the invariant when the frame changes. `mustNb_laws` and
 `mustNb_names` supply the segment laws. `mustNb_psiNb` proves implication
 to the original predicate on finitely supported trees.
 
-The [generic theorems](../../Silmaril/SSA/ClosedPoolSafety/Thms.lean)
+The [generic theorems](../../../Silmaril/SSA/ClosedPoolSafety/Thms.lean)
 use Krishnaswami’s `PiSafe`, `Stages` and induction on derivations.
 `allRuns` keeps the original read-only and determinism predicates.
 `generators` uses equivariance, no invention of names, W1, local base
@@ -143,7 +143,7 @@ trees carrying explicit formulas are unaffected.
 
 ## Examples and checks
 
-[Examples.Thms](../../Silmaril/SSA/ClosedPoolSafety/Examples/Thms.lean)
+[Examples.Thms](../../../Silmaril/SSA/ClosedPoolSafety/Examples/Thms.lean)
 proves `prog1_exit` (Krishnaswami’s join program returns 1) and `prog2_exit`
 (a finite exit for his shared-lock program). `forkDetach_runs` adapts the
 first program so the child frees the transferred cell and the parent
@@ -165,7 +165,7 @@ find Silmaril/{,Proofs/}SSA/ClosedPoolSafety -name '*.lean' |
   done'
 ```
 
-The [port audit](../../tests/ssa/krishnaswami/Audit.lean) describes how to
+The [port audit](../../../tests/ssa/krishnaswami/Audit.lean) describes how to
 follow types and bodies at private import visibility. For a single public
 result use `#print axioms SSA.ClosedPoolSafety.standard_blocked_iff` with
 the import above.

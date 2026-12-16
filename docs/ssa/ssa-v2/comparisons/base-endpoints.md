@@ -1,6 +1,6 @@
 # Base S2 and S7 · Testing equations by their typings
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.1, 4.5–4.6 and 6.1,
 `notes/lab-assertions-theory.md` §§1.3, 1.8 and
@@ -86,9 +86,9 @@ lake build --wfail +$mod +Silmaril.SSA.BaseStructure.Weakening.Thms
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Endpoints/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Endpoints/Defs.lean
-[proof]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Typing.lean
-[beta]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Beta.lean
-[slots]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Slots.lean
-[unit]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Unit.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Endpoints/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Endpoints/Defs.lean
+[proof]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Typing.lean
+[beta]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Beta.lean
+[slots]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Slots.lean
+[unit]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Endpoints/Unit.lean

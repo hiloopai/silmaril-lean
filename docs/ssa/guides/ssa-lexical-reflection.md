@@ -7,7 +7,7 @@ translated regions than the lexical rules prove directly. See the
 `80df7eaef18731316a51ccf036a32b6eb662b033`. The independent rules
 present the two-effect reading of **Jad Ghalayini and Neel Krishnaswami**,
 [*The Denotational Semantics of SSA*, v2](https://arxiv.org/abs/2411.09347v2),
-Figures 14–20. See the [rule comparison](ssa-v2/comparisons/lexical.md).
+Figures 14–20. See the [rule comparison](../ssa-v2/comparisons/lexical.md).
 
 **The two region theories coincide on lexical SSA.** The new Silmaril
 proof [`region_iff_inherited`][api] gives

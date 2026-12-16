@@ -1,6 +1,6 @@
 # Release/acquire, ownership and refinement
 
-**[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md)**, *ssa-v2*,
+**[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)**, *ssa-v2*,
 `80df7eaef18731316a51ccf036a32b6eb662b033`,
 `notes/lab-assertions-par.md` §§9, 11.3–5 and
 `notes/lab-assertions-fork.md` §7 stages 7–8.
@@ -84,7 +84,7 @@ Stage 8. [Private CAS words][spin] | `probe_machine`, `put_machine` justify a Bo
 `RAModelBridge.typed_correct` uses a closed standard derivation without
 `eq-effect`, a well-formed memory, a visible owned part, a split and the
 precondition. `typed_total` additionally restores obligations and yields
-completion from every prefix. [OuterSoundness.RA](../../ssa-outer-soundness-ra.md)
+completion from every prefix. [OuterSoundness.RA](../../guides/ssa-outer-soundness-ra.md)
 handles the standard effect rules. **New** [`lock_values`, `spin_values`][values]
 transport both [MemoryDialects schedules][schedules] of `Std.prog2`.
 It allocates a cell and a lock, forks, joins, destroys the lock and frees
@@ -212,23 +212,23 @@ example (τ : ℕ) : ∃ x y h g w,
   exact ⟨x, y, h, g, w, run true, split, sc, stale⟩
 ```
 
-[reach]: ../../../../../Silmaril/SSA/SeparationComparison/Reachable/Thms.lean
-[laws]: ../../../../../Silmaril/SSA/SeparationComparison/HeapLaws/Thms.lean
-[history]: ../../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean
-[port]: ../../../../../Silmaril/SSA/Krishnaswami/Model
-[api]: ../../../../../Silmaril/SSA/SeparationComparison/Thms.lean
-[machine]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RAMachine/Defs.lean
-[ra]: ../../../../../Silmaril/SSA/SeparationComparison/RA/Thms.lean
-[fp]: ../../../../../Silmaril/SSA/SeparationComparison/Footprint/Thms.lean
-[sub]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Sub/Thms.lean
-[model]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RAModel/Thms.lean
-[lock]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RALock/Thms.lean
-[raw]: ../../../../../Silmaril/SSA/RARawTriples/README.md
-[bridge]: ../../../ssa-ra-model-bridge.md
-[spin]: ../../../ssa-ra-model-bridge.md#memory-resident-spin-locks
-[values]: ../../../../../Silmaril/SSA/SeparationComparison/LockedProgram/Thms.lean
-[schedules]: ../../../../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean
-[ref]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Thms.lean
-[both]: ../../../../../Silmaril/SSA/SeparationComparison/Refinement/Thms.lean
-[raref]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean
-[moving]: ../../../../../Silmaril/SSA/RAMovingFrame/README.md
+[reach]: ../../../../Silmaril/SSA/SeparationComparison/Reachable/Thms.lean
+[laws]: ../../../../Silmaril/SSA/SeparationComparison/HeapLaws/Thms.lean
+[history]: ../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean
+[port]: ../../../../Silmaril/SSA/Krishnaswami/Model
+[api]: ../../../../Silmaril/SSA/SeparationComparison/Thms.lean
+[machine]: ../../../../Silmaril/SSA/Krishnaswami/Model/RAMachine/Defs.lean
+[ra]: ../../../../Silmaril/SSA/SeparationComparison/RA/Thms.lean
+[fp]: ../../../../Silmaril/SSA/SeparationComparison/Footprint/Thms.lean
+[sub]: ../../../../Silmaril/SSA/Krishnaswami/Par/Sub/Thms.lean
+[model]: ../../../../Silmaril/SSA/Krishnaswami/Model/RAModel/Thms.lean
+[lock]: ../../../../Silmaril/SSA/Krishnaswami/Model/RALock/Thms.lean
+[raw]: ../../../../Silmaril/SSA/RARawTriples/README.md
+[bridge]: ../../guides/ssa-ra-model-bridge.md
+[spin]: ../../guides/ssa-ra-model-bridge.md#memory-resident-spin-locks
+[values]: ../../../../Silmaril/SSA/SeparationComparison/LockedProgram/Thms.lean
+[schedules]: ../../../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean
+[ref]: ../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Thms.lean
+[both]: ../../../../Silmaril/SSA/SeparationComparison/Refinement/Thms.lean
+[raref]: ../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean
+[moving]: ../../../../Silmaril/SSA/RAMovingFrame/README.md

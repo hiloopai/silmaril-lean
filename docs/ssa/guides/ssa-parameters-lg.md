@@ -92,7 +92,7 @@ if not all((out / name).exists() for name in expected):
     raise SystemExit("Missing module")
 PY
 awk '/^```lean$/{p=1;next} /^```$/{p=0} p' \
-  docs/projects/compilers/ssa-parameters-lg.md > "$tmp/Comparison.lean"
+  docs/ssa/guides/ssa-parameters-lg.md > "$tmp/Comparison.lean"
 export LEAN_PATH="$tmp:$(lake env printenv LEAN_PATH)"
 for m in LambdaGraph/Basic LambdaGraph/Nest Comparison; do
   lean -DwarningAsError=true --root="$tmp" -o "$tmp/$m.olean" "$tmp/$m.lean"

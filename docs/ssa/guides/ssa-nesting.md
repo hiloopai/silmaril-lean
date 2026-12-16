@@ -130,5 +130,5 @@ find Silmaril/{,Proofs/}SSA/SSANesting -name '*.lean' |
 
 The first target builds the headers, proofs and examples and checks their
 transitive axiom dependencies against [the standard policy](../../../policy.toml).
-The second uses the [kernel replay driver](../compiler-explorer.md#kernel-replay-driver)
+The second uses the [kernel replay driver](../../projects/compiler-explorer.md#kernel-replay-driver)
 to replay each topic module separately in the Lean kernel on top of its imports.

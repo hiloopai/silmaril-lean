@@ -1,6 +1,6 @@
 # Two threads, from programs to observations
 
-**[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md)**, *ssa-v2*,
+**[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)**, *ssa-v2*,
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Section numbers refer to `notes/lab-assertions-par.md`. A1–A6 refer to
 `notes/concurrent/proofs-machine.md`. This index covers [Parallel](../assertions.md#parallel).
@@ -38,7 +38,7 @@ A3(b,c). Sequencing and loops | `AgreeNom.bind` knows both prefixes, both contin
 ### Why the known-name hypothesis matters
 
 **New counterexamples** for A3(b,c) use the existing
-[RAMovingFrame enumeration](../../../../../Silmaril/SSA/RAMovingFrame/README.md).
+[RAMovingFrame enumeration](../../../../Silmaril/SSA/RAMovingFrame/README.md).
 [`Unrestricted.temporary_agree`][unrestricted] proves both directions of
 agreement for return versus copying and immediately joining a view, when
 the returned names belong to the initial part. The proof adapts Krishnaswami's
@@ -132,21 +132,21 @@ example : ∃ (c d : Tree (raSig ℕ Unit).R Unit)
   exact ⟨_, _, _, h, yes, no⟩
 ```
 
-[unrestricted]: ../../../../../Silmaril/SSA/SeparationComparison/Unrestricted/Thms.lean
-[api]: ../../../../../Silmaril/SSA/SeparationComparison/Thms.lean
-[psi]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PsiRoLaws/Thms.lean
-[par]: ../../../../../Silmaril/SSA/Krishnaswami/Par
-[ref]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean
-[inhale]: ../../../../../Silmaril/SSA/Krishnaswami/Model/InhalePar/Thms.lean
-[spawn]: ../../../../../Silmaril/SSA/SpawnLaws/README.md
-[frames]: ../../../../../Silmaril/SSA/SeparationComparison/Frames/Thms.lean
-[named]: ../../../../../Silmaril/SSA/SeparationComparison/Named/Thms.lean
-[merge]: ../../../ssa-merge-runs.md
-[fixed]: ../../../ssa-fixed-frame.md
-[known]: ../../../../../Silmaril/SSA/RetainedNames/README.md
-[heap]: ../../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean
-[havoc]: ../../../../../Silmaril/SSA/SeparationComparison/Havoc/Thms.lean
-[std]: ../../../../../Silmaril/SSA/SeparationComparison/Standard/Thms.lean
-[release]: ../../../../../Silmaril/SSA/SeparationComparison/Release/Thms.lean
-[typed]: ../../ssa-heap-interference.md
+[unrestricted]: ../../../../Silmaril/SSA/SeparationComparison/Unrestricted/Thms.lean
+[api]: ../../../../Silmaril/SSA/SeparationComparison/Thms.lean
+[psi]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PsiRoLaws/Thms.lean
+[par]: ../../../../Silmaril/SSA/Krishnaswami/Par
+[ref]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean
+[inhale]: ../../../../Silmaril/SSA/Krishnaswami/Model/InhalePar/Thms.lean
+[spawn]: ../../../../Silmaril/SSA/SpawnLaws/README.md
+[frames]: ../../../../Silmaril/SSA/SeparationComparison/Frames/Thms.lean
+[named]: ../../../../Silmaril/SSA/SeparationComparison/Named/Thms.lean
+[merge]: ../../guides/ssa-merge-runs.md
+[fixed]: ../../guides/ssa-fixed-frame.md
+[known]: ../../../../Silmaril/SSA/RetainedNames/README.md
+[heap]: ../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean
+[havoc]: ../../../../Silmaril/SSA/SeparationComparison/Havoc/Thms.lean
+[std]: ../../../../Silmaril/SSA/SeparationComparison/Standard/Thms.lean
+[release]: ../../../../Silmaril/SSA/SeparationComparison/Release/Thms.lean
+[typed]: ../../guides/ssa-heap-interference.md
 [ra]: ra.md

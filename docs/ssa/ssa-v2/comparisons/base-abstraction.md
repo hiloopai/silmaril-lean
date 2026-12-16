@@ -72,12 +72,12 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Abstraction/Thms.lean
-[body]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Body.lean
-[constant]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Constant.lean
-[delay]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Delay.lean
-[reflect]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Reflect.lean
-[reduce]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Reduction.lean
-[example]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Example.lean
-[weak]: ../../ssa-base-structure.md#counterexample-to-general-weakening-13
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/Abstraction/Thms.lean
+[body]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Body.lean
+[constant]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Constant.lean
+[delay]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Delay.lean
+[reflect]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Reflect.lean
+[reduce]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Reduction.lean
+[example]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Abstraction/Example.lean
+[weak]: ../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13

@@ -223,7 +223,7 @@ make check CHECK_TARGETS=+Silmaril.SSA.NativeEquations.Checks
 [exits]: ../../../Silmaril/SSA/NativeEquations/Exits.lean
 [uniformity]: ../../../Silmaril/SSA/NativeEquations/Uniformity.lean
 [lex]: ssa-lex-equations.md
-[bridge]: ../ssa-krishnaswami-bridge.md
+[bridge]: ssa-krishnaswami-bridge.md
 [purity]: ../../../Silmaril/SSA/ModelPurity/README.md
 [words]: ../../../Silmaril/SSA/NativeEquations/Words/Defs.lean
 [word-laws]: ../../../Silmaril/SSA/NativeEquations/Words/Thms.lean

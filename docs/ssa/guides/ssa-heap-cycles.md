@@ -15,7 +15,7 @@ pinned syntax, specifications, model, effects and rules unchanged.
 
 ## Which question is answered?
 
-See [S8 under Judgements](ssa-v2/concurrent.md#judgements),
+See [S8 under Judgements](../ssa-v2/concurrent.md#judgements),
 `notes/lab-assertions.md` §6.1, `notes/lab-assertions-issues.md` issue 2
 and `notes/concurrent/theorems.md` §6.1. The notes distinguish pure
 uniformity from the problem of typing intermediate rewrites.

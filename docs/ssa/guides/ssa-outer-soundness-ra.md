@@ -5,7 +5,7 @@ the heap and release/acquire (RA) machines, and the examples. See the
 [notice](../../../NOTICES/KrishnaswamiSSA/README.md) for the pinned port at
 `80df7eaef18731316a51ccf036a32b6eb662b033` and third-party attribution.
 This is a new Silmaril comparison using [typed equation soundness](ssa-outer-soundness.md)
-and the [scheduler bridge](../ssa-ra-model-bridge.md). Neither dependency
+and the [scheduler bridge](ssa-ra-model-bridge.md). Neither dependency
 imports this extension. No pinned rules or machines change.
 
 Import [`Silmaril.SSA.OuterSoundness.RA.Thms`](../../../Silmaril/SSA/OuterSoundness/RA/Thms.lean).

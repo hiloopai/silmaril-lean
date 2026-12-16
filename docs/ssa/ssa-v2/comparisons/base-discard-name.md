@@ -85,12 +85,12 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/DiscardName/Thms.lean
-[contract]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Contract.lean
-[expand]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Expand.lean
-[room]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Room.lean
-[exchange]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Exchange.lean
-[par]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Parallel.lean
-[distinct]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Distinct.lean
-[reflection]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Reflection.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/DiscardName/Thms.lean
+[contract]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Contract.lean
+[expand]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Expand.lean
+[room]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Room.lean
+[exchange]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Exchange.lean
+[par]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Parallel.lean
+[distinct]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Distinct.lean
+[reflection]: ../../../../Silmaril/Proofs/SSA/BasePreservation/DiscardName/Reflection.lean

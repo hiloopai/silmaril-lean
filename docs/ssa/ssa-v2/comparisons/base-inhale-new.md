@@ -1,6 +1,6 @@
 # Base S2 and S7 · Recovering a comparison with a different producer
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§3.10, 4.8, 4.10, 6.1,
 `notes/lab-assertions-theory.md` §§1.3, 8.3 and
@@ -90,11 +90,11 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Generation/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Generation/Defs.lean
-[head]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Head.lean
-[last]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Last.lean
-[recode]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Recode.lean
-[replace]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Replacement.lean
-[call]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Caller.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Test.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Generation/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Generation/Defs.lean
+[head]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Head.lean
+[last]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Last.lean
+[recode]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Recode.lean
+[replace]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Replacement.lean
+[call]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Caller.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Generation/Test.lean

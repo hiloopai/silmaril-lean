@@ -7,7 +7,7 @@
 `80df7eaef18731316a51ccf036a32b6eb662b033`. The finite presentation,
 counterexample and proofs below are Silmaril additions. They use the
 original λ_lab syntax, substitution and translation. See also the
-[assertion transformer comparison](ssa-v2/comparisons/transformers.md).
+[assertion transformer comparison](../ssa-v2/comparisons/transformers.md).
 
 **A finite guarded proof need not give a finite §4 proof, even at two
 independently derivable §3 typings.** The equation below holds in every

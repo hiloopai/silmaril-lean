@@ -3,7 +3,7 @@
 Neel Krishnaswami’s *ssa-v2*, `notes/lab-assertions.md` §6.1
 and `notes/lab-assertions-theory.md` §§1.6, 1.8, 8.3, at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md).
+See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 These new proofs implement and qualify the suggested meet construction
 in the pinned `Ref.Der`. See [contextual contraction](base-contextual-beta.md)
 for the opposite direction.
@@ -86,10 +86,10 @@ for part in Expansion.Embedded Expansion.Value Limits; do
 done
 ```
 
-[root]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Thms.lean
-[pass]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Defs.lean
-[real]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Embedded/Thms.lean
-[value]: ../../../../../Silmaril/SSA/BasePreservation/Expansion/Value/Thms.lean
-[proof]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Expansion/Factor.lean
-[limits]: ../../../../../Silmaril/SSA/BasePreservation/Limits/Thms.lean
-[conc]: ../../../../../Silmaril/SSA/ConcurrentSyntax/Thms.lean
+[root]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Thms.lean
+[pass]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Defs.lean
+[real]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Embedded/Thms.lean
+[value]: ../../../../Silmaril/SSA/BasePreservation/Expansion/Value/Thms.lean
+[proof]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Expansion/Factor.lean
+[limits]: ../../../../Silmaril/SSA/BasePreservation/Limits/Thms.lean
+[conc]: ../../../../Silmaril/SSA/ConcurrentSyntax/Thms.lean

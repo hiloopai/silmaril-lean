@@ -54,7 +54,7 @@ instance. They also explain changes of status between the README,
   determinacy, observation functionality and availability for total
   inhale. I0 applies to ordinary primitives. I9 alone does not replace
   the action specifications or all equation premises. The [instance
-  equations](../../ssa-morphism-cells.md#why-the-typing-premises-matter)
+  equations](../../guides/ssa-morphism-cells.md#why-the-typing-premises-matter)
   constrain typed uses. They need not determine raw steps on unspecified
   inputs. M4, M6/M6′ and M8–12 in §6.2G compare the one-frame theory.
 * **A1–6.** [Moving frames](../comparisons/parallel.md) distinguish
@@ -64,7 +64,7 @@ instance. They also explain changes of status between the README,
   serialize the unblocked local thread first in the two-thread outcome
   theorem. The [open fork laws](../concurrent.md#thread-laws) use a
   **total** local prefix. Moving divergent local code past a peer can
-  change [coverage](../../../../../Silmaril/SSA/ThreadLaws/Nontermination/Thms.lean). See the [parallel supplement](parallel.md).
+  change [coverage](../../../../Silmaril/SSA/ThreadLaws/Nontermination/Thms.lean). See the [parallel supplement](parallel.md).
 * **§§5.5–7, K1–8.** [Safety](../concurrent.md#safety) distinguishes
   return from stop and chosen splits from annotated transfers.
   Scheduler exits match up to restriction, even when literal ids differ.
@@ -84,7 +84,7 @@ instance. They also explain changes of status between the README,
   of `agreeNom_iff_segFam` with the common universe and support
   bounds. G5 uses monotone posts and lock precision where indicated.
   The release counterexample matters even for reflexivity.
-  For `lean` §4 item 21, [free then bottom](../../../../../Silmaril/SSA/Krishnaswami/Thread/DetCounterDiv/Thms.lean)
+  For `lean` §4 item 21, [free then bottom](../../../../Silmaril/SSA/Krishnaswami/Thread/DetCounterDiv/Thms.lean)
   and bottom can both diverge in any fitting initial frame. Only
   the first can cover the state where the observer takes the token.
   With the finer tests `psiNb_of_psiRo` holds.
@@ -106,7 +106,7 @@ instance. They also explain changes of status between the README,
   [mixed interpretation][outer] validates both equation flags, including
   the 15 typed thread-law cases, while restricting effect transfer
   to inner equations. [Havoc validity and derivability](../release.md#l1-and-the-two-havoc-rules)
-  differ. [L3(d)](../../ssa-deterministic-rule.md) keeps both
+  differ. [L3(d)](../../guides/ssa-deterministic-rule.md) keeps both
   nonblocking premises and totality on the deterministic side.
   [Adequacy and T5](../concurrent.md#adequacy) cover the standard
   programs, both flags and possible divergence. A nonempty outcome
@@ -118,7 +118,7 @@ instance. They also explain changes of status between the README,
 * **G4.** [Finality][res] bounds successful ends per position for a
   fixed environment. Waiting must respect the bound. There is no
   uniform countable bound over arbitrary environments. Some waiting
-  segments are unrealizable. The [nominal coproduct](../../ssa-nominal-resumptions.md#the-corrected-coproduct)
+  segments are unrealizable. The [nominal coproduct](../../guides/ssa-nominal-resumptions.md#the-corrected-coproduct)
   holds for a lawful complete Elgot base with final parameter
   coalgebras. The early frame operations fail left unit. No
   identification with the thread quotient follows. The
@@ -166,26 +166,26 @@ lake build --wfail +Silmaril.SSA.ConcurrentAudit.Tests
 lake env leanchecker --fresh Silmaril.SSA.ConcurrentAudit.Tests
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[port]: ../../../../../Silmaril/SSA/Krishnaswami/Thms.lean
-[api]: ../../../../../Silmaril/SSA/ConcurrentAudit/Thms.lean
-[tests]: ../../../../../Silmaril/SSA/ConcurrentAudit/Tests.lean
-[variant]: ../../../../../Silmaril/SSA/ConcurrentAudit/Variant/Thms.lean
-[havoc]: ../../../../../Silmaril/SSA/ConcurrentAudit/Havoc/Thms.lean
-[ordered]: ../../../../../Silmaril/SSA/ConcurrentAudit/Ordered/Thms.lean
-[stationary]: ../../../../../Silmaril/SSA/ConcurrentAudit/Stationary/Thms.lean
-[observations]: ../../../../../Silmaril/SSA/ConcurrentAudit/Observations/Thms.lean
-[raw]: ../../../../../Silmaril/SSA/ConcurrentAudit/Observations/Defs.lean
-[frame]: ../../../../../Silmaril/SSA/ConcurrentAudit/Frame/Thms.lean
-[guess]: ../../../../../Silmaril/SSA/ConcurrentAudit/Guess/Thms.lean
-[witness]: ../../../../../Silmaril/SSA/ConcurrentAudit/Witness/Thms.lean
-[obligation]: ../../../../../Silmaril/SSA/ConcurrentAudit/Obligation/Thms.lean
-[release]: ../../../../../Silmaril/SSA/ConcurrentAudit/Release/Thms.lean
-[fork]: ../../../../../Silmaril/SSA/ConcurrentAudit/Fork/Thms.lean
-[ends]: ../../../../../Silmaril/SSA/ConcurrentAudit/Ends/Thms.lean
-[thread]: ../../../../../Silmaril/SSA/ThreadLaws/README.md
-[res]: ../../ssa-resumption-model.md
-[traces]: ../../../ssa-pool-traces.md
-[bridge]: ../../../ssa-pool-bisim.md
-[rawpool]: ../../ssa-pool-bisim.md
-[outer]: ../../ssa-outer-soundness.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[port]: ../../../../Silmaril/SSA/Krishnaswami/Thms.lean
+[api]: ../../../../Silmaril/SSA/ConcurrentAudit/Thms.lean
+[tests]: ../../../../Silmaril/SSA/ConcurrentAudit/Tests.lean
+[variant]: ../../../../Silmaril/SSA/ConcurrentAudit/Variant/Thms.lean
+[havoc]: ../../../../Silmaril/SSA/ConcurrentAudit/Havoc/Thms.lean
+[ordered]: ../../../../Silmaril/SSA/ConcurrentAudit/Ordered/Thms.lean
+[stationary]: ../../../../Silmaril/SSA/ConcurrentAudit/Stationary/Thms.lean
+[observations]: ../../../../Silmaril/SSA/ConcurrentAudit/Observations/Thms.lean
+[raw]: ../../../../Silmaril/SSA/ConcurrentAudit/Observations/Defs.lean
+[frame]: ../../../../Silmaril/SSA/ConcurrentAudit/Frame/Thms.lean
+[guess]: ../../../../Silmaril/SSA/ConcurrentAudit/Guess/Thms.lean
+[witness]: ../../../../Silmaril/SSA/ConcurrentAudit/Witness/Thms.lean
+[obligation]: ../../../../Silmaril/SSA/ConcurrentAudit/Obligation/Thms.lean
+[release]: ../../../../Silmaril/SSA/ConcurrentAudit/Release/Thms.lean
+[fork]: ../../../../Silmaril/SSA/ConcurrentAudit/Fork/Thms.lean
+[ends]: ../../../../Silmaril/SSA/ConcurrentAudit/Ends/Thms.lean
+[thread]: ../../../../Silmaril/SSA/ThreadLaws/README.md
+[res]: ../../guides/ssa-resumption-model.md
+[traces]: ../../guides/ssa-pool-traces.md
+[bridge]: ../../guides/ssa-pool-bisim.md
+[rawpool]: ../../guides/ssa-pool-bisim-counter.md
+[outer]: ../../guides/ssa-outer-soundness.md

@@ -29,7 +29,7 @@ See `notes/lab-assertions-theory.md` §§2.2–2.4, `notes/concurrent/theorems.m
 and `proofs-machine.md` (M1), and `lean/SSA/Tree/{Basic,Dagger,DaggerUnique}.lean`.
 Krishnaswami proves the tree laws and cites
 [Goncharov, Rauch, Schröder and Jakob, *Unguarded Recursion on Coinductive Resumptions*](https://arxiv.org/abs/1405.0854v4).
-The new connection uses Silmaril’s [CALCO 2019 development](../logic/calco2019.md)
+The new connection uses Silmaril’s [CALCO 2019 development](../../projects/logic/calco2019.md)
 of Levy and Goncharov, in particular initiality of Maybe and
 `Silmaril.Calco2019.Maybe.resumption_freeOn`.
 

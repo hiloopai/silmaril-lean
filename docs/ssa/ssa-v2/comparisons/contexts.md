@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami** wrote the calculus, machine and pinned proofs at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[notice](../../../../../NOTICES/KrishnaswamiSSA/README.md) and
+[notice](../../../../NOTICES/KrishnaswamiSSA/README.md) and
 [declaration index](../declarations.tsv). The proofs and counterexamples in
 `SSA.ContextsComparison` are new Silmaril contributions.
 
@@ -14,13 +14,13 @@ with effect transfer inside the derivation. Neither needs a depth bound.
 
 | Claim | Evidence and scope |
 | --- | --- |
-| D1–D7, D13(a), T1/T1′ | [Safety and total progress](../../../ssa-closed-pool-safety.md) use the tree monad, framed triples, determined splits and preservation of a good pool. Closed standard total progress requires restoration of the initial obligations. K8 ranges over all schedules. |
-| D8–D12, T2/T4 | [Mixed soundness](../../ssa-outer-soundness.md) uses valid specs, signature laws at typed equality, local equivariant actions, no invention, W1, W2 and precise locks. Inner equations allow effect transfer. P7 yields pool equality. Unrestricted outer transfer fails for all three predicates. Embedded trees admit reflection if empty tokens are admissible at each tested heap. |
+| D1–D7, D13(a), T1/T1′ | [Safety and total progress](../../guides/ssa-closed-pool-safety.md) use the tree monad, framed triples, determined splits and preservation of a good pool. Closed standard total progress requires restoration of the initial obligations. K8 ranges over all schedules. |
+| D8–D12, T2/T4 | [Mixed soundness](../../guides/ssa-outer-soundness.md) uses valid specs, signature laws at typed equality, local equivariant actions, no invention, W1, W2 and precise locks. Inner equations allow effect transfer. P7 yields pool equality. Unrestricted outer transfer fails for all three predicates. Embedded trees admit reflection if empty tokens are admissible at each tested heap. |
 | D13(b), T3, pinned grammar | [`pinned_ctxEq`][api] applies P6 to both valid regions and their pool equality. `Pool.Fill.CtxEq` quantifies over safe non-stopping `Pool.Holed` programs with an initially empty token part, known filling, heap and frame names, and compatible heap frame. |
-| T3, typed syntax | [`typed_out`][api] uses [coverage](../../../ssa-context-holes.md) and P5. Any typed region context, admissible environment, heap with empty tokens and an allowed obligation, and compatible frame suffice. Both runs are fault-free and have identical outcomes including divergence. These observations omit deadlock. |
+| T3, typed syntax | [`typed_out`][api] uses [coverage](../../guides/ssa-context-holes.md) and P5. Any typed region context, admissible environment, heap with empty tokens and an allowed obligation, and compatible frame suffice. Both runs are fault-free and have identical outcomes including divergence. These observations omit deadlock. |
 | P4/T3 representation | **False in general, even for scheduler outcomes.** [`Opaque.no_typed_representation`][opaque] uses one entry and one compatible frame. In the standard heap example [`not_holed`][api] refutes exact representation and [`Observed.represents`][observed] gives an observational representative. Both contexts have exact coverage on obligation-independent fillings. |
-| T5 | [`EffectResults.standard`](../../../ssa-effect-results.md) starts a closed single-exit typing with empty tokens. Nonblocking gives some outcome, determinism a singleton (possibly divergence), read-only an unchanged heap and no bound names on exit. Possible progress allows blocked paths. |
-| Converse of P6 | [`ConcurrentCompleteness.not_complete`](../../../../../Silmaril/SSA/ConcurrentCompleteness/README.md) separates closed observations from open ends recording live lock formulas. Hiding formulas or requiring destruction changes the question. |
+| T5 | [`EffectResults.standard`](../../guides/ssa-effect-results.md) starts a closed single-exit typing with empty tokens. Nonblocking gives some outcome, determinism a singleton (possibly divergence), read-only an unchanged heap and no bound names on exit. Possible progress allows blocked paths. |
+| Converse of P6 | [`ConcurrentCompleteness.not_complete`](../../../../Silmaril/SSA/ConcurrentCompleteness/README.md) separates closed observations from open ends recording live lock formulas. Hiding formulas or requiring destruction changes the question. |
 
 ### Exact trees and scheduler outcomes
 
@@ -70,12 +70,12 @@ the closed tests does not settle representability as an exact tree.
 | `Accepts.ctxEq`, `.represents` | Closed equality transfers from `K, P` to `L, U`. A representative transfers in the opposite direction. Neither requires two fillings to be open-equivalent. |
 | `ctxEq_iff`, `represents_iff` | For `pre` and `cells` [both selectors work][cells]. Every pinned test translates, uniformly in the filling. For any syntax and entry with known heap, a representative exists at one contract iff one exists at the other. A [safe bare hole][distinguish] separates `finish` from `repeatForever` by return versus divergence. |
 
-[reindex]: ../../../../../Silmaril/SSA/ContextsComparison/Reindex/Thms.lean
-[reindex-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Reindex/Defs.lean
-[inline]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Inline.lean
-[adapt]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Adapt.lean
-[cells]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Cells.lean
-[distinguish]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Test.lean
+[reindex]: ../../../../Silmaril/SSA/ContextsComparison/Reindex/Thms.lean
+[reindex-defs]: ../../../../Silmaril/SSA/ContextsComparison/Reindex/Defs.lean
+[inline]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Inline.lean
+[adapt]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Adapt.lean
+[cells]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Cells.lean
+[distinguish]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Test.lean
 
 ### Which context comparison?
 
@@ -146,21 +146,21 @@ alone remains open. A failure to represent three tests jointly gives
 no pair equal in every pinned test and separated by typed syntax.
 Neither P6 nor T3's implication for derivable equations is refuted.
 
-[opaque]: ../../../../../Silmaril/SSA/ContextsComparison/Opaque/Thms.lean
-[opaque-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Opaque/Defs.lean
-[postd]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Valid/Defs.lean
-[opaque-split]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Split.lean
-[opaque-query]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Query.lean
-[opaque-sched]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Scheduler.lean
+[opaque]: ../../../../Silmaril/SSA/ContextsComparison/Opaque/Thms.lean
+[opaque-defs]: ../../../../Silmaril/SSA/ContextsComparison/Opaque/Defs.lean
+[postd]: ../../../../Silmaril/SSA/Krishnaswami/Conc/Valid/Defs.lean
+[opaque-split]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Split.lean
+[opaque-query]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Query.lean
+[opaque-sched]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Scheduler.lean
 
-[observed]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Thms.lean
-[observed-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Defs.lean
-[choose]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Choice.lean
-[read]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Read.lean
-[p6]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHolesAdequacy/Defs.lean
-[cc]: ../../../../../Silmaril/SSA/ConcurrentCompleteness/README.md
-[context]: ../../../ssa-context-holes.md
-[rec]: ../../../ssa-pool-contexts.md
+[observed]: ../../../../Silmaril/SSA/ContextsComparison/Observed/Thms.lean
+[observed-defs]: ../../../../Silmaril/SSA/ContextsComparison/Observed/Defs.lean
+[choose]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Choice.lean
+[read]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Read.lean
+[p6]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHolesAdequacy/Defs.lean
+[cc]: ../../../../Silmaril/SSA/ConcurrentCompleteness/README.md
+[context]: ../../guides/ssa-context-holes.md
+[rec]: ../../guides/ssa-pool-contexts.md
 
 ## Laws
 
@@ -185,7 +185,7 @@ concern the **outer** flag only. The other laws work at either flag.
 | L1 §4.9 | [UpTo][upto] proves partial typing, congruence, idempotence and weakening of ignores for a determinate footprint with substitution-closed laws. [`Calculus.hv_idem`, `ignores_weaken`, `hv_app` and `ignores_app`][calculus] derive the arrow laws even for footprints depending on the argument. Introduction uses typed substitution. Elimination uses absorption by the receiver. Both work for regions and labels with explicit endpoint typings, without assuming unrestricted stoup substitution. |
 | L3a,e §4.10 | `segLaws_ro/det/nb` cover return, frame, bind and iteration. `EffGens.std` checks primitive generators under valid specs, local equivariant actions, no invention and W1. `PiSafe` checks segments, thread generators and continuations, including the fork child. `thrGen` forbids acquire and join for every predicate. Fork, detach, newlock, release and destroy admit only nonblocking. Stop is unrestricted. |
 | L3a names | `psiDet` requires one outcome per fixed frame. `psiRo` requires moving-frame agreement with bottom or one return. `psiNb` requires fault freedom and possible completion or divergence at each reached observer position. [`nb_base`, `exit_names`][names] recover the missing bound on names from support, persistence, W1 and no invention. Projection needs safety on the owned part. The bound excludes names fresh only for the observer. |
-| L3b,c,d | `EffAt.ro_ends`, `CEffReg.roInv` preserve the part including the obligation. `poolRoLaws` allows duplicate and commute on partial read-only prefixes with unit exit effect. Discard additionally needs total typing. [Determinism](../../ssa-deterministic-rule.md) needs both nonblocking, right total and deterministic, and typed refinement. |
+| L3b,c,d | `EffAt.ro_ends`, `CEffReg.roInv` preserve the part including the obligation. `poolRoLaws` allows duplicate and commute on partial read-only prefixes with unit exit effect. Discard additionally needs total typing. [Determinism](../../guides/ssa-deterministic-rule.md) needs both nonblocking, right total and deterministic, and typed refinement. |
 
 `sat_ofPool_inner` needs equivariance, no invention, local actions, W1,
 W2 and pool equality for every valid signature axiom. It does **not**
@@ -246,7 +246,7 @@ in the havoc assertion.
   pool refinement by switching the frame between the two tests.
   [`tests_safe`][par] proves both safe on every owned heap. The input to
   `congFork` is a child equation, which by T2 entails open pool
-  equality. [§4.13](../../ssa-heap-interference.md) gives distinct,
+  equality. [§4.13](../../guides/ssa-heap-interference.md) gives distinct,
   typed single-cell failures detectable even by finite coverage.
 
 Both new comparisons embed the **original** `GhostHeap.HM` trees into
@@ -259,7 +259,7 @@ assert syntactic derivability in the standard typed signature.
 ### Scope of §4.14
 
 [Pure pool simulation](../corrections.md#after-the-pin) works with name
-retention. [Dropping a name](../../../ssa-local-pool-uniformity.md)
+retention. [Dropping a name](../../guides/ssa-local-pool-uniformity.md)
 can preserve finite agreement yet lose infinite interaction. A square
 at pool equality does not imply a tree identity. Preserving resources
 alone does not suffice if the mediator can erase names.
@@ -278,20 +278,20 @@ detects this. Both conclusions have typed endpoints. The two
 compares open pools, without asserting distinct closed exits.
 
 **Research.** Simulation by a non-pure mediator preserving both available
-resources and names without a variant, independence beyond [local total exchange](../../../../../Silmaril/SSA/ThreadLaws/Commute/README.md),
+resources and names without a variant, independence beyond [local total exchange](../../../../Silmaril/SSA/ThreadLaws/Commute/README.md),
 nonlocal fork motion, pool-only determinism and replacement effects
 remain research questions. Parallel §9.3 concerns deterministic **view
 operations**. Fork-plan decision 31 withholds determinism from thread
 generators even with deterministic children. Krishnaswami’s [later
 tree examples](../corrections.md#beyond-dc29232) remove creation and
 destruction to separate read-only and determinism, and acquisition
-and release to separate nonblocking. The [typed lock round trip](../../ssa-outer-soundness.md)
+and release to separate nonblocking. The [typed lock round trip](../../guides/ssa-outer-soundness.md)
 separates all three at once.
 
 ## Fairness
 
 The fork plan §§4, 7 proposes a scheduler and a memory condition.
-See the [proofs and literature](../../../ssa-fair-pools.md).
+See the [proofs and literature](../../guides/ssa-fair-pools.md).
 
 | Interpretation | Result and limit |
 | --- | --- |
@@ -345,9 +345,9 @@ example : ¬ Pool.Fill.CtxEq (model ℤ).Mt T.sem (regTy (L Δ) Reindex.cells) �
 #print axioms no_representation
 ```
 
-[defs]: ../../../../../Silmaril/SSA/ContextsComparison/Defs.lean
-[api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
+[defs]: ../../../../Silmaril/SSA/ContextsComparison/Defs.lean
+[api]: ../../../../Silmaril/SSA/ContextsComparison/Thms.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
 
 For the scheduler refutation, build
 `lake --wfail build +Silmaril.SSA.ContextsComparison.Opaque.Thms`
@@ -429,20 +429,20 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
   (sem := fun _ => {emp}) (show (0 : ℕ) ≠ 1 from Nat.zero_ne_one) rfl
 ```
 
-[feedback]: ../../../../../Silmaril/SSA/ContextsComparison/Feedback/Thms.lean
-[ownership]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Feedback/Ownership.lean
-[embed]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Embed/Thms.lean
-[identities]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/SameTree/Thms.lean
-[calculus]: ../../../../../Silmaril/SSA/ContextsComparison/Calculus/Thms.lean
-[rules]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
-[heap]: ../../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
-[ghost]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/LawAgree/Thms.lean
-[names]: ../../../../../Silmaril/SSA/ContextsComparison/Laws/Thms.lean
-[derived]: ../../../../../Silmaril/SSA/ContextsComparison/Derived/Thms.lean
-[upto]: ../../../../../Silmaril/SSA/ContextsComparison/UpTo/Thms.lean
-[history]: ../../../../../Silmaril/SSA/ContextsComparison/Historical/Thms.lean
-[par]: ../../../../../Silmaril/SSA/ContextsComparison/Parallel/Thms.lean
-[stores]: ../../../../../Silmaril/SSA/ContextsComparison/Stores/Thms.lean
+[feedback]: ../../../../Silmaril/SSA/ContextsComparison/Feedback/Thms.lean
+[ownership]: ../../../../Silmaril/Proofs/SSA/ContextsComparison/Feedback/Ownership.lean
+[embed]: ../../../../Silmaril/SSA/Krishnaswami/Conc/Embed/Thms.lean
+[identities]: ../../../../Silmaril/SSA/Krishnaswami/Conc/SameTree/Thms.lean
+[calculus]: ../../../../Silmaril/SSA/ContextsComparison/Calculus/Thms.lean
+[rules]: ../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
+[heap]: ../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
+[ghost]: ../../../../Silmaril/SSA/Krishnaswami/Conc/LawAgree/Thms.lean
+[names]: ../../../../Silmaril/SSA/ContextsComparison/Laws/Thms.lean
+[derived]: ../../../../Silmaril/SSA/ContextsComparison/Derived/Thms.lean
+[upto]: ../../../../Silmaril/SSA/ContextsComparison/UpTo/Thms.lean
+[history]: ../../../../Silmaril/SSA/ContextsComparison/Historical/Thms.lean
+[par]: ../../../../Silmaril/SSA/ContextsComparison/Parallel/Thms.lean
+[stores]: ../../../../Silmaril/SSA/ContextsComparison/Stores/Thms.lean
 
 This client derives a dead read and removes a store before a
 transformed exit. The latter example uses the receiver itself and
@@ -476,7 +476,7 @@ example (w : Tm sig .pure Γ (.base .val)) :
   Calculus.dead_up_to w .unit (.stoup .part)
 ```
 
-[motion]: ../../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
+[motion]: ../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
 
 Build `+Silmaril.SSA.ContextsComparison.ActionRules.Thms` for the
 §4.8 extension. The suffix passes the actual result to the exit.
@@ -512,8 +512,8 @@ example {Γ : Ctx sig} (f : SEOp) (v : Tm sig .pure Γ (sig.esrc f))
   exact (ActionRules.region (ActionRules.exchange (F := .emp) (b := b) v e hd nf hr)).2.2
 ```
 
-[action]: ../../../../../Silmaril/SSA/ContextsComparison/ActionRules/Thms.lean
-[schemata]: ../../../../../Silmaril/SSA/ContextsComparison/ActionRules/Defs.lean
+[action]: ../../../../Silmaril/SSA/ContextsComparison/ActionRules/Thms.lean
+[schemata]: ../../../../Silmaril/SSA/ContextsComparison/ActionRules/Defs.lean
 
 Build `+Silmaril.SSA.ContextsComparison.FreeGuard.Thms` to compare
 exchange and absorption on the same exact cell.
@@ -534,4 +534,4 @@ example : PoolEqAt (CTm.havoc footprint freeFirst) freeFirst input :=
 #print axioms separated
 ```
 
-[free]: ../../../../../Silmaril/SSA/ContextsComparison/FreeGuard/Thms.lean
+[free]: ../../../../Silmaril/SSA/ContextsComparison/FreeGuard/Thms.lean

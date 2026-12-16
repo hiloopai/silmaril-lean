@@ -100,17 +100,17 @@ example (h : RA.WStore ℕ Bool) (ok : h ∈ compatible 1 Bool) :
   abstract_iff_log.mp Boundary.abstract_strict.1 h ok
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [orders]: ra.md#what-the-orders-compare
-[logs]: ../../../../../Silmaril/SSA/RAMovingFrame/README.md
+[logs]: ../../../../Silmaril/SSA/RAMovingFrame/README.md
 [esop]: https://doi.org/10.1007/978-3-031-57267-8_5
 [full]: https://www.cs.tau.ac.il/~orilahav/papers/esop24full.pdf
 [toplas]: https://doi.org/10.1145/3715096
-[defs]: ../../../../../Silmaril/SSA/RADKL/Defs.lean
-[thms]: ../../../../../Silmaril/SSA/RADKL/Thms.lean
-[adefs]: ../../../../../Silmaril/SSA/RADKL/Abstract/Defs.lean
-[abstract]: ../../../../../Silmaril/SSA/RADKL/Abstract/Thms.lean
-[packing]: ../../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
-[bridge]: ../../../../../Silmaril/SSA/RADKL/Bridge/Thms.lean
-[boundary]: ../../../../../Silmaril/SSA/RADKL/Boundary/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/RADKL/Examples.lean
+[defs]: ../../../../Silmaril/SSA/RADKL/Defs.lean
+[thms]: ../../../../Silmaril/SSA/RADKL/Thms.lean
+[adefs]: ../../../../Silmaril/SSA/RADKL/Abstract/Defs.lean
+[abstract]: ../../../../Silmaril/SSA/RADKL/Abstract/Thms.lean
+[packing]: ../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
+[bridge]: ../../../../Silmaril/SSA/RADKL/Bridge/Thms.lean
+[boundary]: ../../../../Silmaril/SSA/RADKL/Boundary/Thms.lean
+[examples]: ../../../../Silmaril/SSA/RADKL/Examples.lean

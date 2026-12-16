@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami** wrote *ssa-v2*, including its Lean development,
 proofs and accompanying notes. Silmaril publishes the adaptation with his
-permission. See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md)
+permission. See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 and [scholarly sources](papers.md). In particular, *The Denotational
 Semantics of SSA* is joint work by **Jad Ghalayini and Neel Krishnaswami**.
 The comparisons with existing Silmaril languages, new models and additional
@@ -17,10 +17,10 @@ on the history of `master`. This guide answers three questions independently.
 
 At the [audited Silmaril revision](checks.md#silmaril-results)
 all **495 pinned Lean topics** are available through
-[`Silmaril.SSA.Krishnaswami.Thms`](../../ssa-krishnaswami.md).
+[`Silmaril.SSA.Krishnaswami.Thms`](../guides/ssa-krishnaswami.md).
 The notes contain further arguments, alternative models and open
 questions. The checklists track this larger scope. Additional imports
-give [Krishnaswami’s later proofs](../../ssa-krishnaswami-extensions.md)
+give [Krishnaswami’s later proofs](../guides/ssa-krishnaswami-extensions.md)
 on the original judgments and [new Silmaril results](checks.md#additional-results).
 
 ## Find a result
@@ -45,10 +45,10 @@ connect a guarded allocation to a futex word.
 The source module `SSA.G.N` has path `lean/SSA/G/N.lean`. Its
 public Silmaril import is `Silmaril.SSA.Krishnaswami.G.N.Thms`.
 The declaration namespace stays `SSA`. For example, import
-[`Silmaril.SSA.Krishnaswami.Iter.Syntax.Thms`](../../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Thms.lean)
-to use `SSA.Tm.up_pure`. [Named term syntax](../ssa-label-syntax.md) is
+[`Silmaril.SSA.Krishnaswami.Iter.Syntax.Thms`](../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Thms.lean)
+to use `SSA.Tm.up_pure`. [Named term syntax](../guides/ssa-label-syntax.md) is
 a Silmaril addition. For SSA blocks use
-[region syntax](../ssa-region-syntax.md). See [the header inventory](checks.md#checking-a-silmaril-checkout)
+[region syntax](../guides/ssa-region-syntax.md). See [the header inventory](checks.md#checking-a-silmaril-checkout)
 for a way to resolve paths against any checkout, including earlier revisions.
 
 ## Comparisons by topic
@@ -160,7 +160,7 @@ questions. They contribute no entries to the audit totals.
   more thread laws, a converse for embedded trees and uniformity
   for typed thread equality. The adaptations preserve the pinned
   safety rules. There is also a [revised safety and subtyping
-  interface](../../ssa-krishnaswami-revised.md). A new counterexample
+  interface](../guides/ssa-krishnaswami-revised.md). A new counterexample
   rules out the original unrestricted `forkJoin` field.
   Silmaril proves the four fork equations on typed inputs.
   [Standard soundness](concurrent.md#adequacy) covers **every**
@@ -207,7 +207,7 @@ questions. They contribute no entries to the audit totals.
 - [Native equations](integration.md#let-family) separate historical
   LetIter and LambdaSSA rules from inherited λ_lab equality.
   [Two-sided lifting](checks.md#testing-two-sided-lifting) can
-  fail in the pinned threaded calculus. [One read](../ssa-total-exits.md)
+  fail in the pinned threaded calculus. [One read](../guides/ssa-total-exits.md)
   suffices with a valid imprecise specification, two **total**
   typings at the same grade and identical trees.
   For **sequential** standard heap rules, one partial typing
@@ -230,15 +230,15 @@ questions. They contribute no entries to the audit totals.
 - [Heap completeness](assertions.md#morphisms). Unrestricted
   C2 is false even for one allocation. At a common contract
   the two-typing version holds for all real loop-free heap
-  programs. [C4](../ssa-morphism-oracle.md) holds at derivably
+  programs. [C4](../guides/ssa-morphism-oracle.md) holds at derivably
   typed endpoints with a full outcome oracle. Adding region
   extensionality throughout a proof still fails to give
   unrestricted completeness.
-- [Typed closure conversion](../ssa-closure.md) checks captures
+- [Typed closure conversion](../guides/ssa-closure.md) checks captures
   at creation and compiles indirect calls to ordinary SSA.
-  [Ordered MLIR](../mlir-ssa-ordered-effects.md) compares
+  [Ordered MLIR](../guides/mlir-ssa-ordered-effects.md) compares
   state and explicit fault exits of acyclic code, including
-  switches whose arms return no values. [Feedback](../mlir-ssa-ordered-loops.md)
+  switches whose arms return no values. [Feedback](../guides/mlir-ssa-ordered-loops.md)
   covers finite outcomes and productive restarts.
 - [Sail replay](integration.md#memory-and-races) covers
   coherent streams under the link conditions. The protected
@@ -429,7 +429,7 @@ for the seven modifications through `dd05345` and
 for the next eleven paths through `eedafd0`.
 The [16 December 2026 comparison](corrections.md#source-changes-of-16-december-2026)
 identifies later changes to concurrency and the separate RA history
-model. The [public version at `418a92e`](../../ssa-krishnaswami-dec16.md)
+model. The [public version at `418a92e`](../guides/ssa-krishnaswami-dec16.md)
 covers all 576 topics, including the one omitted from its source root.
 [The extension at `b387723`](corrections.md#fork-motion-and-contextual-equality-at-b387723)
 proves all 15 laws in the changed thread and lock calculus.

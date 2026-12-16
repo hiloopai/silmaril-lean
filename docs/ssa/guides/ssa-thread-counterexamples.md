@@ -3,7 +3,7 @@
 **Neel Krishnaswami** identifies two invalid equations in *ssa-v2*,
 `notes/concurrent/equations.md` §4.13, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [attribution and permission notice](../../NOTICES/KrishnaswamiSSA/README.md).
+See the [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 The closed witnesses, calculations of all outcomes and proofs of
 nonderivability here are new. The pinned calculus and scheduler are unchanged.
 
@@ -81,8 +81,8 @@ the law in a language where identifiers serve only to wait.
 
 ## Public API and proof dependencies
 
-Import [`Silmaril.SSA.ThreadCounterexamples.Thms`](../../Silmaril/SSA/ThreadCounterexamples/Thms.lean).
-The [programs and contracts](../../Silmaril/SSA/ThreadCounterexamples/Defs.lean)
+Import [`Silmaril.SSA.ThreadCounterexamples.Thms`](../../../Silmaril/SSA/ThreadCounterexamples/Thms.lean).
+The [programs and contracts](../../../Silmaril/SSA/ThreadCounterexamples/Defs.lean)
 and results are in `SSA.ThreadCounterexamples`.
 
 | Results | Interpretation |
@@ -106,7 +106,7 @@ For open equality, the same calculations apply to the typing machine
 `Mt`. Krishnaswami’s `CCtxDer.out_eq_of_poolEqAt` in
 `lean/SSA/Conc/CtxSound.lean` would force equal scheduler outputs at
 the empty heap and frame. The initial token `obs(⊤, ∅)` satisfies
-`root` there. [`OuterSoundness.region`](compilers/ssa-outer-soundness.md)
+`root` there. [`OuterSoundness.region`](ssa-outer-soundness.md)
 would give open equality from a derivation with either flag, even with
 effect transfer. This yields the two contradictions.
 

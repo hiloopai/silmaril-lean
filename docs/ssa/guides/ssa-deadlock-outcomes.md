@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed and formalized the thread calculus, scheduler,
 nominal results and separation logic in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[public notice](../../NOTICES/KrishnaswamiSSA/README.md) and
+[public notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
 [guide to the pinned port](ssa-krishnaswami.md). The new definitions and
 proofs here develop decision 30 of `notes/lab-assertions-fork.md` §9.
 The original definitions, equations and proofs remain unchanged.
@@ -23,7 +23,7 @@ In the second row each thread can take its first lock before either takes its
 second. A serial schedule can still finish. Neither version can fault or
 diverge. Krishnaswami's `Machine.out` gives the same result for both.
 
-[The lock theorems](../../Silmaril/SSA/DeadlockOutcomes/Locks/Thms.lean)
+[The lock theorems](../../../Silmaril/SSA/DeadlockOutcomes/Locks/Thms.lean)
 check this example from `notes/concurrent/equations.md` §4.12.
 `Locks.program_outcomes` starts with a single thread, creates two fresh
 locks and forks. It proves the table for every base machine and world.
@@ -44,7 +44,7 @@ contextual equivalence of annotated versions of the example.
 ## Closed observations
 
 All names below are in `SSA.DeadlockOutcomes`. Import
-[`Silmaril.SSA.DeadlockOutcomes.Thms`](../../Silmaril/SSA/DeadlockOutcomes/Thms.lean)
+[`Silmaril.SSA.DeadlockOutcomes.Thms`](../../../Silmaril/SSA/DeadlockOutcomes/Thms.lean)
 for the core API. It extends `lean/SSA/Run/Defs.lean`,
 `lean/SSA/Thread/Pool.lean` and `notes/concurrent/model.md` §§5.5–5.8.
 
@@ -112,7 +112,7 @@ nonblocking effect is required.
 
 ## Pools with parts
 
-[The open API](../../Silmaril/SSA/DeadlockOutcomes/Open/Thms.lean)
+[The open API](../../../Silmaril/SSA/DeadlockOutcomes/Open/Thms.lean)
 extends `notes/concurrent/model.md` §5.10 and
 `lean/SSA/Thread/PoolEnv.lean`, `PoolClosed2.lean` through
 `PoolClosed6.lean`, `PoolAdequacy.lean` and `PoolLawAcquire.lean`.
@@ -153,7 +153,7 @@ for the strengthened orders.
 
 ## Fair scheduling
 
-[The fair API](../../Silmaril/SSA/DeadlockOutcomes/Fair/Thms.lean)
+[The fair API](../../../Silmaril/SSA/DeadlockOutcomes/Fair/Thms.lean)
 uses the existing [fair pool handler](ssa-fair-pools.md).
 `fairBlocked_iff` includes the last selection for an empty action. Both
 deadline policies preserve all finite deadlocks. `legacy_fair` recovers

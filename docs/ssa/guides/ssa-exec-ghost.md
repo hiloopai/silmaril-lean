@@ -1,7 +1,7 @@
 # Executability and ghost erasure in concurrent SSA
 
 **Neel Krishnaswami** designed the calculus and proved the underlying machine
-and pool theory in *ssa-v2*. See the [notice](../../NOTICES/KrishnaswamiSSA/README.md)
+and pool theory in *ssa-v2*. See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 for permission and provenance. The library at
 `80df7eaef18731316a51ccf036a32b6eb662b033` is unchanged.
 Decision 45 in `notes/concurrent/ghost.md` at
@@ -11,15 +11,15 @@ new Silmaril work in namespace `SSA.ExecGhost`.
 
 ## S12 for typed λ_lab with threads
 
-Use [`executable_derivation`](../../Silmaril/SSA/ExecGhost/Regions/Thms.lean)
+Use [`executable_derivation`](../../../Silmaril/SSA/ExecGhost/Regions/Thms.lean)
 for a pinned `Ref.CTm` region. It compares the original program in the
 resource pool with the result of a syntax traversal in the physical
 scheduler. It proves all four components of
-[`Corresponds`](../../Silmaril/SSA/ExecGhost/Closed/Defs.lean).
+[`Corresponds`](../../../Silmaril/SSA/ExecGhost/Closed/Defs.lean).
 This covers arbitrary label recursion, fork, join, detach and all four
 lock formers. Start with `import Silmaril.SSA.ExecGhost.Thms`.
 
-1. Choose a [`Scope Γ Δ`](../../Silmaril/SSA/ExecGhost/Syntax/Defs.lean).
+1. Choose a [`Scope Γ Δ`](../../../Silmaril/SSA/ExecGhost/Syntax/Defs.lean).
    `Γ` is the full context and `Δ` its computational subsequence.
    Use `.all Γ` when all inputs are computational. An internal observation
    always extends just the full context. The other binders extend both.
@@ -50,7 +50,7 @@ lock formers. Start with `import Silmaril.SSA.ExecGhost.Thms`.
    syntactic soundness premises. Both use the pinned `I.Mt`, whose
    observation test includes global functionality.
 
-[`term_uniform`](../../Silmaril/SSA/ExecGhost/Denotation/Thms.lean)
+[`term_uniform`](../../../Silmaril/SSA/ExecGhost/Denotation/Thms.lean)
 proves the stronger induction hypothesis needed at an observation.
 For fixed computational inputs and label argument one bound works
 for **all** hidden environments until the next productive head.
@@ -68,7 +68,7 @@ open-system contextual equivalence is claimed.
 
 ## Choice and read-only effects
 
-[Choice](../../Silmaril/SSA/ExecGhost/Choice/Thms.lean) extends any
+[Choice](../../../Silmaril/SSA/ExecGhost/Choice/Thms.lean) extends any
 `SSA.ActSig` and `SSA.Machine` by an ordinary action `flip : 1 → 1 + 1`.
 `runnable` excludes its kind. `flip_step` characterizes every representative
 of every step, including the empty set of private names and unchanged state.
@@ -93,19 +93,19 @@ Build with `lake build --wfail +Silmaril.SSA.ExecGhost.Choice.Thms`.
 
 ## Erasure on the scheduler
 
-[Runs](../../Silmaril/SSA/ExecGhost/Runs/Thms.lean) gives a precise reading of
+[Runs](../../../Silmaril/SSA/ExecGhost/Runs/Thms.lean) gives a precise reading of
 S12 (`notes/concurrent/theorems.md`) on the pinned `SSA.St` and
 `Machine.PoolStep`, as defined in `lean/SSA/Thread/State.lean` and
 `lean/SSA/Thread/Pool.lean`. There is no change to the scheduler.
 
-* [Trees](../../Silmaril/SSA/ExecGhost/Trees/Defs.lean) defines a structural
+* [Trees](../../../Silmaril/SSA/ExecGhost/Trees/Defs.lean) defines a structural
   relation on possibly infinite trees. `Erases p t u` permits a finite prefix
   of observations on the left. All their possible results give the same
   erased tree. At a visible node both sides have the identical action and
   argument. Every pair of corresponding continuations must again be related.
   This includes the parent and the child of fork. Bottom and results match.
   Only runnable actions and the thread and lock nodes can be visible.
-* [Pools](../../Silmaril/SSA/ExecGhost/Pools/Thms.lean) lifts this relation
+* [Pools](../../../Silmaril/SSA/ExecGhost/Pools/Thms.lean) lifts this relation
   to a finite pool. `Link` requires identical thread ids, modes and lock
   tables. `Valid` asks only that each reachable observation has one outcome
   with unchanged state and no new name. `erase_step` matches a visible
@@ -136,7 +136,7 @@ The distinction between computational and ghost variables follows
 Jad Elkhaleq Ghalayini and Neel Krishnaswami,
 [*Explicit Refinement Types*](https://doi.org/10.1145/3607837), ICFP 2023.
 
-[Code](../../Silmaril/SSA/ExecGhost/Code/Defs.lean) presents regions as
+[Code](../../../Silmaril/SSA/ExecGhost/Code/Defs.lean) presents regions as
 guarded graphs. A label and its computational arguments form `C`.
 The graph selects its next block from `C` alone. All pure tests, ordinary
 arguments, lock and thread names, returned values and successor labels are
@@ -161,7 +161,7 @@ machine and valid observations. The raw and annotated trees share an
 ambient signature. Only the raw tree runs after erasure and
 `erased_runnable` proves which actions it can reach.
 
-[Observation](../../Silmaril/SSA/ExecGhost/Observation/Thms.lean) connects
+[Observation](../../../Silmaril/SSA/ExecGhost/Observation/Thms.lean) connects
 decision 41 to `lean/SSA/Ghost/Step.lean` and `lean/SSA/Par/GhostOnly.lean`.
 `Determines P w e` requires a witness on some subpart and uniqueness among
 all splits of **this** whole. `determines_supp` rules out a private name
@@ -182,7 +182,7 @@ Build with `lake build --wfail +Silmaril.SSA.ExecGhost.Code.Thms`.
 ## Closed programs with tokens
 
 For guarded graphs use
-[`typed_erasure`](../../Silmaril/SSA/ExecGhost/Closed/Thms.lean).
+[`typed_erasure`](../../../Silmaril/SSA/ExecGhost/Closed/Thms.lean).
 For an executable graph over an equivariant base machine, supply the pinned
 `Machine.SafeD` at the initial part, with no main-thread stop postcondition,
 and `Pool.FitsAt` at the initial whole and frame. The known names include
@@ -192,7 +192,7 @@ consecutive observation prefixes. `typed_graph_runs` instead accepts finite
 support of the target and allows empty sorts. `local_graph_runs` uses
 `withGhost` and the local witness premise.
 
-[Corresponds](../../Silmaril/SSA/ExecGhost/Closed/Defs.lean) compares
+[Corresponds](../../../Silmaril/SSA/ExecGhost/Closed/Defs.lean) compares
 the original annotated tree in `Pool.Cfg.closed` with the erased tree in
 `St.init`. The four observations have the following meanings.
 
@@ -203,7 +203,7 @@ the original annotated tree in `Pool.Cfg.closed` with the erased tree in
   safe fitting source. The separate `same_runs` theorem compares actual
   faults even without visible-action safety.
 * Blocking iff a token run reaches `TokenStuck`. The new
-  [table test](../../Silmaril/SSA/ExecGhost/Parts/Defs.lean) admits either
+  [table test](../../../Silmaril/SSA/ExecGhost/Parts/Defs.lean) admits either
   an action with no outcome or an unfinished pool with every thread
   disabled. `settle` first lets returns and stops deposit their resources
   and consumes the corresponding run tokens. Then a join waits exactly
@@ -212,14 +212,14 @@ the original annotated tree in `Pool.Cfg.closed` with the erased tree in
 
 Krishnaswami's `lean/SSA/Thread/PoolClosed{2,3,4,5}.lean` supplies P5
 for exits and divergence and the correspondence `Pool.Rel`. The new
-[`token_block_iff` and `no_scheduler_fault`](../../Silmaril/SSA/ExecGhost/Parts/Thms.lean)
+[`token_block_iff` and `no_scheduler_fault`](../../../Silmaril/SSA/ExecGhost/Parts/Thms.lean)
 use the table agreement with handles and fractional lock cells.
 `erase_token_path` and `restore_token_path` also relate unfinished
 finite paths in both directions up to fresh names.
-[`erases_unique` and `erases_supports`](../../Silmaril/SSA/ExecGhost/Support/Thms.lean)
+[`erases_unique` and `erases_supports`](../../../Silmaril/SSA/ExecGhost/Support/Thms.lean)
 explain the role of inhabited sorts.
 
-For the [pinned region bridge](../../Silmaril/SSA/ExecGhost/Regions/Thms.lean),
+For the [pinned region bridge](../../../Silmaril/SSA/ExecGhost/Regions/Thms.lean),
 `region_erasure` uses `CValidReg`. `derivation_erasure` takes an actual
 partial `CDerOn` derivation and the hypotheses of `CDerOn.valid_std`,
 including the two excluded effect-equality rules. Supply a state satisfying
@@ -229,7 +229,7 @@ the old judgement alone does not establish the new separation discipline.
 
 ## Unguarded iteration and silent divergence
 
-[Iteration](../../Silmaril/SSA/ExecGhost/Iteration/Thms.lean) allows
+[Iteration](../../../Silmaril/SSA/ExecGhost/Iteration/Thms.lean) allows
 an observing thread to loop forever. `Projects` extends `Erases`.
 A productive target head still requires a bounded prefix leading to
 that head for **every** observation result. When the target is bottom,
@@ -258,7 +258,7 @@ arbitrary result on an inhabited sort.
 
 ## Why the hypotheses matter
 
-[Witnesses](../../Silmaril/SSA/ExecGhost/Witnesses/Thms.lean) gives
+[Witnesses](../../../Silmaril/SSA/ExecGhost/Witnesses/Thms.lean) gives
 three closed regions in the pinned syntax.
 
 * `leak_rejected` tries to jump with the value just observed.

@@ -3,7 +3,7 @@
 **Neel Krishnaswami** wrote the intrinsically typed languages, models,
 rules and proofs in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md) and
+See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
 [references](papers.md), including **Jad Ghalayini and Neel Krishnaswami**,
 *The Denotational Semantics of SSA*. The three clients here are new
 Silmaril examples. They use public imports and the original judgments.
@@ -106,19 +106,19 @@ when one program faults and the other diverges.
 ### Choose another interpretation
 
 - To keep calls and their possible replies, use the
-  [action trees and resumptions](../ssa-resumption-model.md).
+  [action trees and resumptions](../guides/ssa-resumption-model.md).
   On Set, supply a complete Elgot monad and an effect returning
   the specified reply type for each action. This determines a
   unique interpretation of the trees preserving iteration.
 - To combine computations on disjoint footprints, use the
-  [local heap monads](../ssa-heap-local.md). The partial model
+  [local heap monads](../guides/ssa-heap-local.md). The partial model
   supports iteration. Its single bottom forgets the reason for
   failure. To distinguish faults, divergence and exits under
   frames, use the [machine observations](comparisons/actions.md).
-- For EEC†, use [the induced monads](../../../../Silmaril/SSA/StrongIndexed/README.md)
+- For EEC†, use [the induced monads](../../../Silmaril/SSA/StrongIndexed/README.md)
   for the direct and label fragments. To impose a bound on a
   handler's effects, keep both its argument and exit shapes when
-  [grading the open computation](../ssa-graded-iteration.md).
+  [grading the open computation](../guides/ssa-graded-iteration.md).
 
 ## Prove a join contract
 
@@ -169,14 +169,14 @@ use `Valid.frame_reg` with locality. For an equation use `sem_iff`
 with the chosen comparison. Two separate safety proofs do not give
 equality of behavior.
 
-- [Native contracts](../ssa-institution-adapters.md) covers the four
+- [Native contracts](../guides/ssa-institution-adapters.md) covers the four
   refined judgments, both dynamic thread modes, compiled graphs and
   certified transfer to release/acquire.
-- [The shared counter](../ssa-separation-institution.md) uses Silmaril's
+- [The shared counter](../guides/ssa-separation-institution.md) uses Silmaril's
   independent process API. Compose `Process.Triple` proofs with a
   shared invariant. `Counter.locked_exits` needs an additional phase
   invariant to prove the numerical result.
-- [Total process contracts](../ssa-csl-audit.md) require independent
+- [Total process contracts](../guides/ssa-csl-audit.md) require independent
   progress even with changing frames. A blocked acquire can fail
   that test. Native total waiting uses levels and obligations.
 
@@ -250,17 +250,17 @@ lifetime of the word or fair schedule follows from the snapshot.
 
 | Starting point | Build the input | Validate the output |
 | --- | --- | --- |
-| λ_iter, λ_lab, EEC† | [Named syntax](../ssa-label-syntax.md) offers `iter%`, `lab%`, `eecVal%` and `eec%`. For a generator, recurse on the indexed constructors as above. Under a new value binder use `.wk` on an open term. | [C and D](comparisons/translations.md) relate computation and continuation syntax. [Model selection](../ssa-institution-atlas.md) distinguishes direct and label effects, the common Set Kleisli interpretation and EEC† models where the two effects differ. |
-| Lexical and ordinary SSA | [Region syntax](../ssa-region-syntax.md) provides `lexSSA%` for local blocks, `ssaBlock%` for a flat block and noncomputable `wfSSA%` for a graph with a dominance derivation. Retain the derivation for nesting. | Check [paper expression](../ssa-expression-reflection.md) or [region](../ssa-lexical-reflection.md) equality. For a graph compare its recovered region. [Ordinary SSA](comparisons/ordinary.md) explains which choices can affect the spelling. |
-| Higher-order continuations | The [closure compiler](../ssa-closure.md) takes typed CPS with a finite code table. Check captures when constructing the closure. | Use `ordinary_results` for finite returns and [`ordinary_history_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-closure-paths.md) for the entire effect log along an infinite path on the emitted register graph. |
-| LetSeq, LetCase, LetIter, LambdaSSA | [Ordered arities](../ssa-indexed-products.md) fix a field enumeration. [Native tiers](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/README.md) expand products and alternatives. Keep the typing witness if the interpretation depends on it. | [Compiler images](../ssa-compiled-institution.md) identify the recovered syntax. For two different outputs choose the [native equation theory](../ssa-native-equations.md) or test executions. Historical abort and entry rules can distinguish categorically equal terms. For [flat tables](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md), supply a `Padding` witness and a typing of the enlarged table to decode an infinite dispatcher path with `packed_path_unique`. |
-| LetPar, LetParCase, LetParIter | [Parallel binders](../ssa-indexed-parallel-lower.md) record the grouping and order. [Assertion-bearing compilation](../../ssa-krishnaswami-bridge.md#assertion-bearing-regions) supplies a native typing for every refined term. | [Ordered forks](../ssa-indexed-parallel.md) need symmetric pairing for arbitrary permutations. [Dynamic children](../../ssa-indexed-concurrent.md) carry handles and obligations. Use pool comparisons when other threads can interfere. |
-| MLIR | [Ordered calls and switches](../mlir-ssa-ordered-effects.md) and [feedback loops](../mlir-ssa-ordered-loops.md) carry state and an explicit fault result, even with zero value results. Use [recursive SCF](../mlir-ssa-recursive-captures.md) for lexical captures. | Use `Exits.candidate_iff` for finite exits of an independent region. For an independent λ_iter term use [`Traces.candidate_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/mlir-ssa-ordered-traces.md) to include blocking, tagged faults, silent tails and infinite event streams. Use `Traces.validate` when you can prove the two lowered terms equal. `productive_iff` alone misses a divergent inner body. |
-| SQLite | [Typed calls](../../databases/sqlite-ssa-calls.md) retain ABI profiles. [LLVM](../../databases/sqlite-llvm-lifting.md) and [MLIR](../../databases/sqlite-mlir.md) use selected fixtures. | [Entry comparisons](integration.md#sqlite-shared-library) distinguish a typed call, a defined execution, a transfer to foreign code and a return from fetched instructions. |
+| λ_iter, λ_lab, EEC† | [Named syntax](../guides/ssa-label-syntax.md) offers `iter%`, `lab%`, `eecVal%` and `eec%`. For a generator, recurse on the indexed constructors as above. Under a new value binder use `.wk` on an open term. | [C and D](comparisons/translations.md) relate computation and continuation syntax. [Model selection](../guides/ssa-institution-atlas.md) distinguishes direct and label effects, the common Set Kleisli interpretation and EEC† models where the two effects differ. |
+| Lexical and ordinary SSA | [Region syntax](../guides/ssa-region-syntax.md) provides `lexSSA%` for local blocks, `ssaBlock%` for a flat block and noncomputable `wfSSA%` for a graph with a dominance derivation. Retain the derivation for nesting. | Check [paper expression](../guides/ssa-expression-reflection.md) or [region](../guides/ssa-lexical-reflection.md) equality. For a graph compare its recovered region. [Ordinary SSA](comparisons/ordinary.md) explains which choices can affect the spelling. |
+| Higher-order continuations | The [closure compiler](../guides/ssa-closure.md) takes typed CPS with a finite code table. Check captures when constructing the closure. | Use `ordinary_results` for finite returns and [`ordinary_history_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-closure-paths.md) for the entire effect log along an infinite path on the emitted register graph. |
+| LetSeq, LetCase, LetIter, LambdaSSA | [Ordered arities](../guides/ssa-indexed-products.md) fix a field enumeration. [Native tiers](../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/README.md) expand products and alternatives. Keep the typing witness if the interpretation depends on it. | [Compiler images](../guides/ssa-compiled-institution.md) identify the recovered syntax. For two different outputs choose the [native equation theory](../guides/ssa-native-equations.md) or test executions. Historical abort and entry rules can distinguish categorically equal terms. For [flat tables](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md), supply a `Padding` witness and a typing of the enlarged table to decode an infinite dispatcher path with `packed_path_unique`. |
+| LetPar, LetParCase, LetParIter | [Parallel binders](../guides/ssa-indexed-parallel-lower.md) record the grouping and order. [Assertion-bearing compilation](../guides/ssa-krishnaswami-bridge.md#assertion-bearing-regions) supplies a native typing for every refined term. | [Ordered forks](../guides/ssa-indexed-parallel.md) need symmetric pairing for arbitrary permutations. [Dynamic children](../guides/ssa-indexed-concurrent.md) carry handles and obligations. Use pool comparisons when other threads can interfere. |
+| MLIR | [Ordered calls and switches](../guides/mlir-ssa-ordered-effects.md) and [feedback loops](../guides/mlir-ssa-ordered-loops.md) carry state and an explicit fault result, even with zero value results. Use [recursive SCF](../guides/mlir-ssa-recursive-captures.md) for lexical captures. | Use `Exits.candidate_iff` for finite exits of an independent region. For an independent λ_iter term use [`Traces.candidate_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/mlir-ssa-ordered-traces.md) to include blocking, tagged faults, silent tails and infinite event streams. Use `Traces.validate` when you can prove the two lowered terms equal. `productive_iff` alone misses a divergent inner body. |
+| SQLite | [Typed calls](../../projects/databases/sqlite-ssa-calls.md) retain ABI profiles. [LLVM](../../projects/databases/sqlite-llvm-lifting.md) and [MLIR](../../projects/databases/sqlite-mlir.md) use selected fixtures. | [Entry comparisons](integration.md#sqlite-shared-library) distinguish a typed call, a defined execution, a transfer to foreign code and a return from fetched instructions. |
 
 For a change of signature or presentation, state the equation at a
 common judgment and name the **model class**. A
-[corridor](../ssa-institution-atlas.md#choose-an-equation-and-its-models)
+[corridor](../guides/ssa-institution-atlas.md#choose-an-equation-and-its-models)
 compares satisfaction at a target model with satisfaction at its
 source reduct. To reflect consequence by `entails_map_iff`, check
 that the source models expand. A proof about a fixed handler, an exact
@@ -268,13 +268,13 @@ compiler image or all representable models has that specific scope.
 In particular, [monadic consequence can fail categorically](README.md#results-published-after-the-replay)
 even on Set with a finite signature. One example needs all
 its countably many closed premises. A [different rewrite](sequential.md#categories)
-needs only one open equation. [Deleting a redundant scan](../ssa-unconditional-consequence.md)
+needs only one open equation. [Deleting a redundant scan](../guides/ssa-unconditional-consequence.md)
 separates the two classes even with **zero premises**. See
 [current coverage](current.md) for the model and observation limits.
 
 ## Choose a Sail model
 
-The [memory lesson](../../../../Silmaril/Courses/ConcurrentSSA/Sail/README.md)
+The [memory lesson](../../../Silmaril/Courses/ConcurrentSSA/Sail/README.md)
 starts from typed blocks. It checks store buffering with the same
 λ_iter code on both machines. Import the underlying library headers
 for your own clients. See also the later [ownership and projection results](integration.md#memory-and-races).
@@ -283,15 +283,15 @@ In the table, module suffixes follow
 
 | Task | Public modules and observations |
 | --- | --- |
-| Run byte requests | [`BlockModels.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BlockModels/README.md) compares completing threads, ordered events with replies and final heaps for SC, drained TSO and RA. Select writes-only or full conflict UB. A reachable racing prefix can admit every result. [Whole-cell SSA](../../ssa-typed-memory.md) has a separate semantics. |
-| Add memory and synchronization to a client | [`Extension.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Extension/README.md) combines tagged requests on one state. [`ExtensionRace`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionRace/README.md) lists the visibility and race premises by handler. [`MixedScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/MixedScheduler/README.md) checks source offers, byte ownership and mutex discipline. |
-| Replay an infinite schedule | [`InfiniteScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/InfiniteScheduler/README.md) relates coherent streams including pending stores to actual source turns. The [CSL clients](../../../../tests/ssa/sail-infinite-scheduler/Client.lean) use direct and institutional premises. Source divergence inside a turn need not give a stream. |
+| Run byte requests | [`BlockModels.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/BlockModels/README.md) compares completing threads, ordered events with replies and final heaps for SC, drained TSO and RA. Select writes-only or full conflict UB. A reachable racing prefix can admit every result. [Whole-cell SSA](../guides/ssa-typed-memory.md) has a separate semantics. |
+| Add memory and synchronization to a client | [`Extension.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/Extension/README.md) combines tagged requests on one state. [`ExtensionRace`](../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionRace/README.md) lists the visibility and race premises by handler. [`MixedScheduler.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/MixedScheduler/README.md) checks source offers, byte ownership and mutex discipline. |
+| Replay an infinite schedule | [`InfiniteScheduler.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/InfiniteScheduler/README.md) relates coherent streams including pending stores to actual source turns. The [CSL clients](../../../tests/ssa/sail-infinite-scheduler/Client.lean) use direct and institutional premises. Source divergence inside a turn need not give a stream. |
 | Compare the later history scheduler | [`RAVScheduler.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/RAVScheduler/README.md) reflects guarded concrete prefixes and streams for a fixed thread and mutex installation. Check whole-heap currency before the first turn. |
-| Model lock contention | [`Mutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
-| Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. [`FutexDRF.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) proves DRF–SC for payloads protected by the three-state lock protocol. |
-| Allocate, resize or free | [`Alloc.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
-| Transfer a live byte to a child | [`LifetimeOwnership.Workers.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client) replays a framed fork, join and free. Use `program_drf` on certified finite offers and `post` at a completed pool. Use a distinct address for each allocation within the word. |
-| Fill, copy or move | [`Bulk.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Bulk/README.md) selects a mask. Use move for overlap. [`RangeCSL`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md) checks byte shares. [`BulkWeak`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md) compares loop endpoints under restrictions on interference, pending stores and views. |
+| Model lock contention | [`Mutex.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
+| Model a physical wait | [`AtomicWord.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. [`FutexDRF.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) proves DRF–SC for payloads protected by the three-state lock protocol. |
+| Allocate, resize or free | [`Alloc.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
+| Transfer a live byte to a child | [`LifetimeOwnership.Workers.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client) replays a framed fork, join and free. Use `program_drf` on certified finite offers and `post` at a completed pool. Use a distinct address for each allocation within the word. |
+| Fill, copy or move | [`Bulk.Thms`](../../../Silmaril/Machine/MemInterface/V2/Sail/Bulk/README.md) selects a mask. Use move for overlap. [`RangeCSL`](../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md) checks byte shares. [`BulkWeak`](../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md) compares loop endpoints under restrictions on interference, pending stores and views. |
 
 ## Run the clients
 
@@ -305,7 +305,7 @@ python3 - <<'PY'
 import re, subprocess
 from pathlib import Path
 
-doc = Path("docs/projects/compilers/ssa-v2/clients.md").read_text()
+doc = Path("docs/ssa/ssa-v2/clients.md").read_text()
 blocks = re.findall(r"^```lean\n(.*?)^```$", doc, re.M | re.S)
 assert len(blocks) == 3
 roots = sorted(set(re.findall(r"^public import (\S+)", "\n".join(blocks), re.M)))

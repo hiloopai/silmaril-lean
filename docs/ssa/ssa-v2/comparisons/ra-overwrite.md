@@ -74,13 +74,13 @@ example (i : Fin 2) (v w : Bool) :
       (RADKL.compatible 2 Bool) := (separation i v w).2.2.2
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [full]: https://www.cs.tau.ac.il/~orilahav/papers/esop24full.pdf
-[defs]: ../../../../../Silmaril/SSA/RARelease/Overwrite/Defs.lean
-[api]: ../../../../../Silmaril/SSA/RARelease/Overwrite/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/RARelease/Overwrite/Examples.lean
-[split]: ../../../../../Silmaril/Proofs/SSA/RARelease/Overwrite/Split.lean
-[packing]: ../../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
-[log]: ../../../../../Silmaril/SSA/RAMovingFrame/README.md
+[defs]: ../../../../Silmaril/SSA/RARelease/Overwrite/Defs.lean
+[api]: ../../../../Silmaril/SSA/RARelease/Overwrite/Thms.lean
+[examples]: ../../../../Silmaril/SSA/RARelease/Overwrite/Examples.lean
+[split]: ../../../../Silmaril/Proofs/SSA/RARelease/Overwrite/Split.lean
+[packing]: ../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
+[log]: ../../../../Silmaril/SSA/RAMovingFrame/README.md
 [prefix]: ra-release.md
 [sequence]: ra-sequence.md

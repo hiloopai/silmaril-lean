@@ -80,7 +80,7 @@ environment and input. It does not identify two Kleisli categories.
 | Lean §§1–5 | The abstract assertion algebra is a design proposal. The port uses equivariant predicates on states, signature types for witnesses, semantic entailment and three effect predicates. The early status report predates §5 and the later proofs. Its parallel and threaded inventory belongs to the [separate comparisons][parallel]. |
 
 For S2, S4, S7, S13, Theory §§1.8–1.9 and primitive exchange use the
-[rule-specific decisions][release]. The [dead-store counterexample](../../ssa-dead-store-premise.md)
+[rule-specific decisions][release]. The [dead-store counterexample](../../guides/ssa-dead-store-premise.md)
 checks the withdrawn single-value premise and the lost exit after a write.
 The semantic counterexamples do not establish derivability of the premises
 of the superseded rules. A separate syntax for arbitrary higher-order logic
@@ -96,22 +96,22 @@ lake env leanchecker --fresh Silmaril.SSA.BaseObservations.Examples
 make check CHECK_TARGETS=+Silmaril.SSA.BaseObservations.Examples
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BaseObservations/Thms.lean
-[names]: ../../../../../Silmaril/SSA/BaseObservations/Names/Thms.lean
-[ghost]: ../../../../../Silmaril/SSA/BaseObservations/Ghost/Thms.lean
-[shape]: ../../../../../Silmaril/SSA/BaseObservations/Shape/Thms.lean
-[countdown]: ../../../../../Silmaril/SSA/BaseObservations/Countdown/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/BaseObservations/Examples.lean
-[structure]: ../../../../../Silmaril/SSA/BaseStructure/Thms.lean
-[sound]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean
-[m12]: ../../../../../Silmaril/SSA/LocalOutcomes/Typing/Thms.lean
-[local]: ../../../../../Silmaril/SSA/BaseObservations/Local/Thms.lean
-[restriction]: ../../../../../Silmaril/SSA/Krishnaswami/Nom/Restriction/Part4/Thms.lean
-[rigid]: ../../../../../Silmaril/SSA/HeapTypicality/Thms.lean
-[fractional]: ../../../../../Silmaril/SSA/FractionalInhale/Thms.lean
-[replace]: ../../../../../Silmaril/SSA/BaseObservations/Vector/Thms.lean
-[vector]: ../../../../../Silmaril/SSA/VectorTypicality/Continuation/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BaseObservations/Thms.lean
+[names]: ../../../../Silmaril/SSA/BaseObservations/Names/Thms.lean
+[ghost]: ../../../../Silmaril/SSA/BaseObservations/Ghost/Thms.lean
+[shape]: ../../../../Silmaril/SSA/BaseObservations/Shape/Thms.lean
+[countdown]: ../../../../Silmaril/SSA/BaseObservations/Countdown/Thms.lean
+[examples]: ../../../../Silmaril/SSA/BaseObservations/Examples.lean
+[structure]: ../../../../Silmaril/SSA/BaseStructure/Thms.lean
+[sound]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean
+[m12]: ../../../../Silmaril/SSA/LocalOutcomes/Typing/Thms.lean
+[local]: ../../../../Silmaril/SSA/BaseObservations/Local/Thms.lean
+[restriction]: ../../../../Silmaril/SSA/Krishnaswami/Nom/Restriction/Part4/Thms.lean
+[rigid]: ../../../../Silmaril/SSA/HeapTypicality/Thms.lean
+[fractional]: ../../../../Silmaril/SSA/FractionalInhale/Thms.lean
+[replace]: ../../../../Silmaril/SSA/BaseObservations/Vector/Thms.lean
+[vector]: ../../../../Silmaril/SSA/VectorTypicality/Continuation/Thms.lean
 [resources]: ../comparisons/resources.md
 [actions]: ../comparisons/actions.md
 [rules]: ../comparisons/rules.md

@@ -24,7 +24,7 @@ port headers carry Krishnaswami's proofs. A frame here is held fixed.
 | --- | --- |
 | M0 §§2.1, 2.5 | [Restriction][restriction] unions nested binders. New [`Names.lift`, `sets`][names] use representatives fresh for a finite support of the map. The set-valued case additionally bounds **each** member's free names by the input and map. [`sound_lab`][lab] applies to the indexed tree interpretation. [`den_smul`][term], [`den_ren`][ren], [`den_subst`, `den_ssubst`][subst] give environment support, weakening, value substitution and stoup substitution by bind. The shallow model supplies equivariant pure operations and `Assn.smul_mem`. |
 | M0 §§3.2–3.3 | [`Step.supports`, `Exits.supp_subset`][support] use no invention of free names (I8). Adding ghosts uses support of joins (W1). [`out_smul`][perm] requires equivariant steps. New [`Names.history`, `close`][names] choose names along finite or infinite paths against the **constructed** history and preserve restricted exits. The terminal configuration is permuted, preserving bottom, fault and blocking. `finiteHistory` preserves one prescribed result without I8. |
-| M1 §§2.2–2.4 | [Trees][tree] are well-formed partial path labellings with pointwise order, bottom and chain suprema. `contMonad` has strict left bottom and continuity in both inputs. [Fixed-point induction and fusion][lfp], [least unfolding][dagger] and [iteration laws][laws] give `indexedElgotFreyd` over types. [Permutation laws][action], `smul_dagger` and new [`strength_smul`, `resume`][main] cover finite support and resumption after any bounded number of rounds. [Freeness](../../ssa-resumption-model.md) is a separate result. |
+| M1 §§2.2–2.4 | [Trees][tree] are well-formed partial path labellings with pointwise order, bottom and chain suprema. `contMonad` has strict left bottom and continuity in both inputs. [Fixed-point induction and fusion][lfp], [least unfolding][dagger] and [iteration laws][laws] give `indexedElgotFreyd` over types. [Permutation laws][action], `smul_dagger` and new [`strength_smul`, `resume`][main] cover finite support and resumption after any bounded number of rounds. [Freeness](../../guides/ssa-resumption-model.md) is a separate result. |
 | M2 §§3.1, 3.4 | [`Machine.out`][out] gives faults priority. Inner `none` means possible divergence. Blocking contributes no result and can coexist with other runs. [One step][op], [exit composition][compose], [other endings][ends] and [representative transport][transport] yield new [`out_bind`, `halts_bind`][main]. Sequencing closes the continuation's exits under the prefix binders. For supported inputs and equivariant steps, I8 is needed for the outcome equation. [`Approximation.counted`, `mono`, `chain`][approx] preserve **length** for exits, faults and blocked runs. Chain members need one common finite support. |
 | M2 §3.5 · false before repair | [`Inhale.temporary`, `observable`][inhale] use the heap machine with only inhale changed. Allocating and freeing agrees with returning unit on every heap. An unrestricted inhale may return that private name, distinguishing the two binds. The [corrected ghost step][ghost] binds new names and excludes capture by the state. |
 | M3–M4 §§3.6–3.7 | New [`Names.frame_rep`][names] transports the owned postcondition between fresh representatives. [Partial and total bind][triple] and [framing][frame] require supported postconditions and no I8. Totality excludes **all** blocking and divergence. [`Agree.bind`][agree] additionally needs I8, support on both sides and the first prefix's triple to place intermediate exits in the continuation domain. |
@@ -49,46 +49,46 @@ lake env leanchecker --fresh Silmaril.SSA.ExecutionComparison.Examples
 make check CHECK_TARGETS=+Silmaril.SSA.ExecutionComparison.Examples
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[transfer]: ../../../../../Silmaril/Proofs/SSA/ExecutionComparison/Exchange/Transfer.lean
-[local]: ../../../../../Silmaril/SSA/LocalOutcomes/Regions/Thms.lean
-[pe]: ../../../../../Silmaril/SSA/PrimitiveExchange/README.md
-[main]: ../../../../../Silmaril/SSA/ExecutionComparison/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/ExecutionComparison/Examples.lean
-[defs]: ../../../../../Silmaril/SSA/ExecutionComparison/Exchange/Defs.lean
-[exchange]: ../../../../../Silmaril/SSA/ExecutionComparison/Exchange/Thms.lean
-[names]: ../../../../../Silmaril/SSA/ExecutionComparison/Names/Thms.lean
-[approx]: ../../../../../Silmaril/SSA/ExecutionComparison/Approximation/Thms.lean
-[inhale]: ../../../../../Silmaril/SSA/ExecutionComparison/Inhale/Thms.lean
-[witness]: ../../../../../Silmaril/SSA/ExecutionComparison/Witness/Thms.lean
-[choice]: ../../../../../Silmaril/SSA/ExecutionComparison/Choice/Thms.lean
-[restriction]: ../../../../../Silmaril/SSA/Krishnaswami/Nom/Restriction/Part3/Thms.lean
-[lab]: ../../../../../Silmaril/SSA/Krishnaswami/Lab/Sound/Thms.lean
-[term]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Term/Thms.lean
-[ren]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Ren/Thms.lean
-[subst]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Subst/Thms.lean
-[tree]: ../../../../../Silmaril/SSA/Krishnaswami/Tree/Basic/Thms.lean
-[action]: ../../../../../Silmaril/SSA/Krishnaswami/Tree/Action/Thms.lean
-[lfp]: ../../../../../Silmaril/SSA/Krishnaswami/Dom/Lfp/Thms.lean
-[dagger]: ../../../../../Silmaril/SSA/Krishnaswami/Tree/Dagger/Thms.lean
-[laws]: ../../../../../Silmaril/SSA/Krishnaswami/Tree/DaggerLaws/Thms.lean
-[rules]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/RulesStep/Thms.lean
-[generators]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Triples/Thms.lean
-[ghost]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Step/Defs.lean
-[out]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Defs/Defs.lean
-[support]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Support/Thms.lean
-[perm]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Equivariant/Thms.lean
-[op]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Op/Thms.lean
-[compose]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Compose/Thms.lean
-[ends]: ../../../../../Silmaril/SSA/Krishnaswami/Run/ComposeEnd/Thms.lean
-[transport]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Transport/Thms.lean
-[triple]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Triple/Thms.lean
-[frame]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean
-[agree]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Agree/Thms.lean
-[iter]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Iter/Thms.lean
-[rounds]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Rounds/Thms.lean
-[itagree]: ../../../../../Silmaril/SSA/Krishnaswami/Run/IterAgree/Thms.lean
-[unique]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Unique/Thms.lean
-[sim]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Sim/Thms.lean
-[behavior]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Behave/Defs.lean
-[holds]: ../../../../../Silmaril/SSA/Krishnaswami/Run/Holds/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[transfer]: ../../../../Silmaril/Proofs/SSA/ExecutionComparison/Exchange/Transfer.lean
+[local]: ../../../../Silmaril/SSA/LocalOutcomes/Regions/Thms.lean
+[pe]: ../../../../Silmaril/SSA/PrimitiveExchange/README.md
+[main]: ../../../../Silmaril/SSA/ExecutionComparison/Thms.lean
+[examples]: ../../../../Silmaril/SSA/ExecutionComparison/Examples.lean
+[defs]: ../../../../Silmaril/SSA/ExecutionComparison/Exchange/Defs.lean
+[exchange]: ../../../../Silmaril/SSA/ExecutionComparison/Exchange/Thms.lean
+[names]: ../../../../Silmaril/SSA/ExecutionComparison/Names/Thms.lean
+[approx]: ../../../../Silmaril/SSA/ExecutionComparison/Approximation/Thms.lean
+[inhale]: ../../../../Silmaril/SSA/ExecutionComparison/Inhale/Thms.lean
+[witness]: ../../../../Silmaril/SSA/ExecutionComparison/Witness/Thms.lean
+[choice]: ../../../../Silmaril/SSA/ExecutionComparison/Choice/Thms.lean
+[restriction]: ../../../../Silmaril/SSA/Krishnaswami/Nom/Restriction/Part3/Thms.lean
+[lab]: ../../../../Silmaril/SSA/Krishnaswami/Lab/Sound/Thms.lean
+[term]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Term/Thms.lean
+[ren]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Ren/Thms.lean
+[subst]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Subst/Thms.lean
+[tree]: ../../../../Silmaril/SSA/Krishnaswami/Tree/Basic/Thms.lean
+[action]: ../../../../Silmaril/SSA/Krishnaswami/Tree/Action/Thms.lean
+[lfp]: ../../../../Silmaril/SSA/Krishnaswami/Dom/Lfp/Thms.lean
+[dagger]: ../../../../Silmaril/SSA/Krishnaswami/Tree/Dagger/Thms.lean
+[laws]: ../../../../Silmaril/SSA/Krishnaswami/Tree/DaggerLaws/Thms.lean
+[rules]: ../../../../Silmaril/SSA/Krishnaswami/Ref/RulesStep/Thms.lean
+[generators]: ../../../../Silmaril/SSA/Krishnaswami/Ghost/Triples/Thms.lean
+[ghost]: ../../../../Silmaril/SSA/Krishnaswami/Ghost/Step/Defs.lean
+[out]: ../../../../Silmaril/SSA/Krishnaswami/Run/Defs/Defs.lean
+[support]: ../../../../Silmaril/SSA/Krishnaswami/Run/Support/Thms.lean
+[perm]: ../../../../Silmaril/SSA/Krishnaswami/Run/Equivariant/Thms.lean
+[op]: ../../../../Silmaril/SSA/Krishnaswami/Run/Op/Thms.lean
+[compose]: ../../../../Silmaril/SSA/Krishnaswami/Run/Compose/Thms.lean
+[ends]: ../../../../Silmaril/SSA/Krishnaswami/Run/ComposeEnd/Thms.lean
+[transport]: ../../../../Silmaril/SSA/Krishnaswami/Run/Transport/Thms.lean
+[triple]: ../../../../Silmaril/SSA/Krishnaswami/Run/Triple/Thms.lean
+[frame]: ../../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean
+[agree]: ../../../../Silmaril/SSA/Krishnaswami/Run/Agree/Thms.lean
+[iter]: ../../../../Silmaril/SSA/Krishnaswami/Run/Iter/Thms.lean
+[rounds]: ../../../../Silmaril/SSA/Krishnaswami/Run/Rounds/Thms.lean
+[itagree]: ../../../../Silmaril/SSA/Krishnaswami/Run/IterAgree/Thms.lean
+[unique]: ../../../../Silmaril/SSA/Krishnaswami/Run/Unique/Thms.lean
+[sim]: ../../../../Silmaril/SSA/Krishnaswami/Run/Sim/Thms.lean
+[behavior]: ../../../../Silmaril/SSA/Krishnaswami/Run/Behave/Defs.lean
+[holds]: ../../../../Silmaril/SSA/Krishnaswami/Run/Holds/Thms.lean

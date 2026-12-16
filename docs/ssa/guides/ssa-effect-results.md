@@ -1,6 +1,6 @@
 # Closed-program effects in Neel Krishnaswami’s concurrent SSA
 
-[Neel Krishnaswami](../../NOTICES/KrishnaswamiSSA/README.md) designed the
+[Neel Krishnaswami](../../../NOTICES/KrishnaswamiSSA/README.md) designed the
 calculus, models, specifications and scheduler and proved the foundational
 results in *ssa-v2*. The source revision is
 `80df7eaef18731316a51ccf036a32b6eb662b033`. The [port guide](ssa-krishnaswami.md)
@@ -11,14 +11,14 @@ the proposed argument in `notes/concurrent/proofs-laws.md`, T5.
 
 ## What an effect guarantees
 
-Import [Silmaril.SSA.EffectResults.Thms](../../Silmaril/SSA/EffectResults/Thms.lean).
+Import [Silmaril.SSA.EffectResults.Thms](../../../Silmaril/SSA/EffectResults/Thms.lean).
 Names below are in `SSA.EffectResults`. Apply `standard hd he hp hj` to a
 closed, single-exit region in either typing mode. Here `hd` is its derivation
 in the standard heap model, `he` says its effect has predicate `π`, `hp`
 satisfies the precondition with owned heap `h`, empty thread and lock tokens
 and `Obs.obs ⊤ ∅`, and `hj : Join h g w` supplies any compatible frame.
 
-The conclusion is [`Result r w π`](../../Silmaril/SSA/EffectResults/Defs.lean).
+The conclusion is [`Result r w π`](../../../Silmaril/SSA/EffectResults/Defs.lean).
 `outcomes r w` abbreviates the full ghost machine’s literal
 `I.M.withSched.out (run (ClosedPoolSafety.closedPool r)) w`.
 
@@ -71,7 +71,7 @@ singleton therefore expresses uniqueness among the recorded results.
   fault-free inputs, and the no-thread property survives this inclusion.
 
 Source module names in this list are relative to `lean/SSA/`. The
-[proof modules](../../Silmaril/Proofs/SSA/EffectResults/) adapt parts of
+[proof modules](../../../Silmaril/Proofs/SSA/EffectResults/) adapt parts of
 Krishnaswami’s erasure, frame and pool arguments and Silmaril’s
 [closed-pool safety](ssa-closed-pool-safety.md) proofs.
 
@@ -87,7 +87,7 @@ Krishnaswami’s erasure, frame and pool arguments and Silmaril’s
   has a nonempty result set and reaches a fork after allocation.
 
 The last examples are in
-[Silmaril.SSA.EffectResults.Examples.Thms](../../Silmaril/SSA/EffectResults/Examples/Thms.lean).
+[Silmaril.SSA.EffectResults.Examples.Thms](../../../Silmaril/SSA/EffectResults/Examples/Thms.lean).
 No fairness assumption is made. The stronger all-runs nonblocking
 interpretation and its limits under equality transfer are treated in
 [closed-pool safety](ssa-closed-pool-safety.md). Theorems for other

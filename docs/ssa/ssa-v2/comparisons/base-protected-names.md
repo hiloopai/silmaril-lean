@@ -120,22 +120,22 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/ProtectedNames/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/ProtectedNames/Defs.lean
-[producer]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Producer.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Replay.lean
-[actions]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Actions.lean
-[ghosts]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Ghosts.lean
-[readonly]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/ReadOnly.lean
-[invariance]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Invariance.lean
-[contexts]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Contexts.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Reduction.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/ProtectedNames/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/ProtectedNames/Defs.lean
+[producer]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Producer.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Replay.lean
+[actions]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Actions.lean
+[ghosts]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Ghosts.lean
+[readonly]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/ReadOnly.lean
+[invariance]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Invariance.lean
+[contexts]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Contexts.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProtectedNames/Reduction.lean
 [footprints]: base-footprints.md
 [edits]: base-change-exits.md
 [caller]: base-producer-test.md
 [guard]: base-exit-guard.md
 [coarse]: base-coarse-observe.md
-[negative]: ../../ssa-base-structure.md#counterexample-to-general-weakening-13
+[negative]: ../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13
 [extra]: base-extra-action.md
 [parameters]: base-parameters.md

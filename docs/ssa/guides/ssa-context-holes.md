@@ -3,7 +3,7 @@
 **Neel Krishnaswami** wrote *ssa-v2*, including the concurrent calculus,
 the tree and pool semantics and the original Lean proofs. This extension
 uses revision `80df7eaef18731316a51ccf036a32b6eb662b033` with his permission.
-See the [attribution notice](../../NOTICES/KrishnaswamiSSA/README.md) and
+See the [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
 [guide to the original development and third-party sources](ssa-krishnaswami.md).
 The pinned library is unchanged.
 
@@ -13,9 +13,9 @@ standard model an inner region equation gives equal scheduler outcomes in
 every typed region context, including divergence, and neither side faults.
 The equation and the context may use `eq-effect`. There is no depth premise.
 
-Import [`Silmaril.SSA.ContextHoles.Thms`](../../Silmaril/SSA/ContextHoles/Thms.lean).
+Import [`Silmaril.SSA.ContextHoles.Thms`](../../../Silmaril/SSA/ContextHoles/Thms.lean).
 The interpreter and the inductive judgment are in
-[`Defs`](../../Silmaril/SSA/ContextHoles/Defs.lean).
+[`Defs`](../../../Silmaril/SSA/ContextHoles/Defs.lean).
 
 ## Applying the results
 
@@ -102,7 +102,7 @@ relative to `lean/SSA/` at the pin.
 
 ## Checking the unbounded case
 
-The [regression](../../Silmaril/Proofs/SSA/ContextHoles/Checks.lean)
+The [regression](../../../Silmaril/Proofs/SSA/ContextHoles/Checks.lean)
 constructs a closed `fixR` context. Each round creates and destroys a lock
 on the empty resource. The region in the hole jumps to the next round.
 The proof derives the equation removing a stoup binding, uses `eqEffectLab`
@@ -111,7 +111,7 @@ T3 for every ambient heap. `no_depth` proves that every finite truncation
 changes the resulting tree. This is a statement about thread nodes in
 the denotation, independent of scheduler fairness.
 
-With the [repository prerequisites](../development.md), run
+With the [repository prerequisites](../../development.md), run
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.ContextHoles.Thms +Silmaril.Proofs.SSA.ContextHoles.Checks"

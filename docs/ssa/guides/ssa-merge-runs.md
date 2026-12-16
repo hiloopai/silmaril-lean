@@ -3,13 +3,13 @@
 **Neel Krishnaswami** gives the room criterion and the two-thread heap
 example in *ssa-v2*, `notes/lab-assertions-par.md` §§7.5–7.6, lines
 558–626, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [public notice](../../NOTICES/KrishnaswamiSSA/README.md) for
+See the [public notice](../../../NOTICES/KrishnaswamiSSA/README.md) for
 permission, the Lean tree hash and third-party attribution.
 
 Krishnaswami proved the list rules in
-[Par/Merge](../../Silmaril/SSA/Krishnaswami/Par/Merge/Thms.lean).
+[Par/Merge](../../../Silmaril/SSA/Krishnaswami/Par/Merge/Thms.lean).
 Here we prove sharp bounds and connect those lists to his
-[along-frame machine](../../Silmaril/SSA/Krishnaswami/Par/Along/Thms.lean)
+[along-frame machine](../../../Silmaril/SSA/Krishnaswami/Par/Along/Thms.lean)
 and two-thread pools. The extensions and examples below are Silmaril
 proofs in `SSA.MergeRuns`. The pinned modules are unchanged.
 
@@ -25,7 +25,7 @@ Let `L, M, R` be the rooms of three successive parts.
 | Drop the middle part | `M ⊆ L ∨ M ⊆ R` |
 | Insert it | `L ∩ R ⊆ M` |
 
-[The finite API](../../Silmaril/SSA/MergeRuns/Thms.lean) gives
+[The finite API](../../../Silmaril/SSA/MergeRuns/Thms.lean) gives
 `drop_iff` and `insert_iff`. For deletion, one neighbor must
 accommodate the **whole** wait. Otherwise use the frame list
 `[emp, a, b, emp]`, with `a ∈ M ∖ L` and `b ∈ M ∖ R`, in that
@@ -36,7 +36,7 @@ over unrestricted lists. A particular peer may never visit the witnesses.
 
 ## From lists to executions
 
-The [definitions](../../Silmaril/SSA/MergeRuns/Defs.lean) record the
+The [definitions](../../../Silmaril/SSA/MergeRuns/Defs.lean) record the
 information needed to schedule a particular path.
 
 * `Trace` records an actual `Machine.ARuns` derivation, with lists of
@@ -53,7 +53,7 @@ information needed to schedule a particular path.
   `B # (D ∪ N)`, `N # D` for the total names of the thread `B`,
   environment `N` and initial known set `D`. Here `#` means disjoint.
   It uses I8 (`NoInvent`), W1 (supports of joined parts combine by
-  union) and [`AKnown`](../../Silmaril/SSA/Krishnaswami/Par/AlongNom/Defs.lean)
+  union) and [`AKnown`](../../../Silmaril/SSA/Krishnaswami/Par/AlongNom/Defs.lean)
   for the named environment, its state, the thread and its part.
 * `trace_iff` gives the converse under a persistent invariant.
   `Trace.path_of` and `runs_iff` only require mobility and invariant
@@ -70,7 +70,7 @@ missing machine edge or compare runs that never reach the residual.
 
 ## Finite observations and infinite runs
 
-The [observation criteria](../../Silmaril/SSA/MergeRuns/Observations/Thms.lean)
+The [observation criteria](../../../Silmaril/SSA/MergeRuns/Observations/Thms.lean)
 characterize the four cases of Krishnaswami's `AShow` and, separately,
 a reachable fault. No safety or mobility assumption is needed on a trace.
 
@@ -98,18 +98,18 @@ between witnesses.
 
 ## Whole threads and actual pools
 
-[`Atom`](../../Silmaril/SSA/MergeRuns/Atomic/Defs.lean) describes one
+[`Atom`](../../../Silmaril/SSA/MergeRuns/Atomic/Defs.lean) describes one
 nonfaulting action with no fresh names and one residual tree and part
 for all steps. It may block if the result does not fit. Given two such
 actions and a shortcut with the same endpoints, [`Atom.drop` and
-`.insert`](../../Silmaril/SSA/MergeRuns/Atomic/Thms.lean) compare
+`.insert`](../../../Silmaril/SSA/MergeRuns/Atomic/Thms.lean) compare
 **all** observations and reachable faults in their respective directions.
 Deletion bounds the supports of the initial and final parts by `D`.
 Insertion uses the intersection condition. The proof includes waiting
 at the intermediate part forever. `Atom.agreeNom` yields the original
 nominal comparison. Its four clauses alone do not record faults.
 
-The [pool API](../../Silmaril/SSA/MergeRuns/Pool/Thms.lean) uses
+The [pool API](../../../Silmaril/SSA/MergeRuns/Pool/Thms.lean) uses
 `threadEnv` with a persistent peer and an outer frame. With W1 and
 the left invariant's frame field, `trace_of_pool` and `Trace.pool`
 connect finite reachability to traces. `poolExits_iff`, `poolFault_iff`
@@ -122,17 +122,17 @@ all raw exits including their total names and worlds, reachable faults
 even after either thread returns, and may-divergence. `Atom.inter` adds
 a scheduler, equivariance, I8 and `Known` for both pools. It gives
 `out` equality in both orders, including when a fault masks other
-outcomes. The proof uses [SpawnLaws](../../Silmaril/SSA/SpawnLaws/Thms.lean)
-and [FixedFrame](../../Silmaril/SSA/FixedFrame/Thms.lean).
+outcomes. The proof uses [SpawnLaws](../../../Silmaril/SSA/SpawnLaws/Thms.lean)
+and [FixedFrame](../../../Silmaril/SSA/FixedFrame/Thms.lean).
 
 ## Two heap tests from §7.6
 
-1. [`write_free_pool`](../../Silmaril/SSA/MergeRuns/Standard/Thms.lean)
+1. [`write_free_pool`](../../../Silmaril/SSA/MergeRuns/Standard/Thms.lean)
    drops a write immediately before a free of the same owned cell. The
    write leaves its domain unchanged. The suffix may be any tree supported
    by the known names. Choosing another free gives `double_free`, a
    reachable fault on both sides for every peer.
-2. [`valley_trace`](../../Silmaril/SSA/MergeRuns/Valley/Thms.lean)
+2. [`valley_trace`](../../../Silmaril/SSA/MergeRuns/Valley/Thms.lean)
    runs a wildcard exhale and specified inhale beside the source test
    of `l ↦ 0`. The test inhales **and exhales** the exact cell. The
    writer's parts are `[l ↦ old, emp, l ↦ v]`. The peer's frames are
@@ -147,10 +147,10 @@ For the typed failures of exhale-inhale, write-refill and havoc-write
 using a peer that **keeps** the cell, see
 [HeapInterference](https://github.com/hiloopai/silmaril-lean/blob/badb8fb00c3c7807b99394051b14d720fc16205c/docs/projects/compilers/ssa-heap-interference.md).
 Krishnaswami's positive laws retain their own hypotheses in
-[Std/HeapAlong](../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean)
+[Std/HeapAlong](../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean)
 and the `Par/GhostAlong*` headers, including
-[availability for peaks](../../Silmaril/SSA/Krishnaswami/Par/GhostAlongPeak/Thms.lean)
-and [havoc](../../Silmaril/SSA/Krishnaswami/Par/GhostAlongHavoc/Thms.lean).
+[availability for peaks](../../../Silmaril/SSA/Krishnaswami/Par/GhostAlongPeak/Thms.lean)
+and [havoc](../../../Silmaril/SSA/Krishnaswami/Par/GhostAlongHavoc/Thms.lean).
 The general path theorem permits fresh names. The whole-thread shortcut
 theorem does not discharge arbitrary allocating or nondeterministic
 equations. In particular, commuting havoc past allocation, fairness,

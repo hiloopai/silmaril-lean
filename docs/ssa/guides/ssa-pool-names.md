@@ -23,7 +23,7 @@ with exactly the same nominal outcome.
   failure of the literal implication. See the [ported passage](../../../Silmaril/SSA/Krishnaswami/Thread/Pool/Defs.lean#L57-L64)
   and the [existing adequacy theorems](../../../Silmaril/SSA/Krishnaswami/Thread/Pool/Thms.lean#L403-L426).
 
-The [K2 index](ssa-v2/concurrent.md#safety) lists the original observations.
+The [K2 index](../ssa-v2/concurrent.md#safety) lists the original observations.
 This development addresses only the qualification on exits. It uses
 `Machine.exits_of_poolExits` for the direction preserving literal names, and
 `Machine.poolExits_of_exits` for the converse with equality of `Nom.Res.mk`.

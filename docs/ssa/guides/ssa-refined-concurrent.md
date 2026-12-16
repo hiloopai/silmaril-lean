@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed the calculus and wrote the original Lean
 development in *ssa-v2*. Silmaril uses his work with his permission.
 The [notice](../../../NOTICES/KrishnaswamiSSA/README.md) identifies the
-source revision. See the [port guide and scholarly references](../ssa-krishnaswami.md#sources-cited-by-the-development),
+source revision. See the [port guide and scholarly references](ssa-krishnaswami.md#sources-cited-by-the-development),
 including Ghalayini and Krishnaswami’s
 [*The Denotational Semantics of SSA*](https://arxiv.org/abs/2411.09347v2).
 Third-party works retain their attribution and terms.
@@ -114,7 +114,7 @@ model, specifications and effects. `inherit_step` closes it under
 unchanged `CStep` rules. The replacement constructors use
 `SubDRev` for subtyping at an unreachable exit and the precise
 `lockARev` and `heldARev` assertions from the
-[revised headers](../ssa-krishnaswami-revised.md).
+[revised headers](ssa-krishnaswami-revised.md).
 There is no (F9) assumption about the order at bottom. The typing
 proofs use (F4) for thread effects via `𝓔.ThreadCongr`. Krishnaswami
 proves it for the standard effects in `Std.eff_threadCongr`.

@@ -116,20 +116,20 @@ open Silmaril.SSA.PowersetFlowcharts
 #check unused_exits
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [prior]: transformers.md
 [models]: ../coverage/models.md
-[unit]: ../../../../../Silmaril/SSA/PowersetComparison/UnitAction/Thms.lean
-[guard]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Guard/Thms.lean
-[free]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Thms.lean
-[vary]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Contracts/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Defs.lean
-[spec]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Guard/Defs.lean
-[finite]: ../../../../../Silmaril/SSA/PowersetFrame/Thms.lean
-[up]: ../../../../../Silmaril/SSA/PowersetComparison/Closure/Thms.lean
-[heap]: ../../../../../Silmaril/SSA/AssertionPowerset/Heap/Thms.lean
-[rules]: ../../../../../Silmaril/SSA/AssertionPowerset/HeapRules/Thms.lean
-[classification]: ../../../../../Silmaril/Proofs/SSA/PowersetFlowcharts/Classify.lean
-[simulation]: ../../../../../Silmaril/Proofs/SSA/PowersetFlowcharts/Sim.lean
-[pointwise]: ../../../../../Silmaril/SSA/AssertionPowerset/Equations/Defs.lean
-[client]: ../../../../../Silmaril/SSA/PowersetFlowcharts/Examples.lean
+[unit]: ../../../../Silmaril/SSA/PowersetComparison/UnitAction/Thms.lean
+[guard]: ../../../../Silmaril/SSA/PowersetFlowcharts/Guard/Thms.lean
+[free]: ../../../../Silmaril/SSA/PowersetFlowcharts/Thms.lean
+[vary]: ../../../../Silmaril/SSA/PowersetFlowcharts/Contracts/Thms.lean
+[defs]: ../../../../Silmaril/SSA/PowersetFlowcharts/Defs.lean
+[spec]: ../../../../Silmaril/SSA/PowersetFlowcharts/Guard/Defs.lean
+[finite]: ../../../../Silmaril/SSA/PowersetFrame/Thms.lean
+[up]: ../../../../Silmaril/SSA/PowersetComparison/Closure/Thms.lean
+[heap]: ../../../../Silmaril/SSA/AssertionPowerset/Heap/Thms.lean
+[rules]: ../../../../Silmaril/SSA/AssertionPowerset/HeapRules/Thms.lean
+[classification]: ../../../../Silmaril/Proofs/SSA/PowersetFlowcharts/Classify.lean
+[simulation]: ../../../../Silmaril/Proofs/SSA/PowersetFlowcharts/Sim.lean
+[pointwise]: ../../../../Silmaril/SSA/AssertionPowerset/Equations/Defs.lean
+[client]: ../../../../Silmaril/SSA/PowersetFlowcharts/Examples.lean

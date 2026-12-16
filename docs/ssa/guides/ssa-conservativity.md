@@ -3,8 +3,8 @@
 Neel Krishnaswami developed both calculi, the rules and their soundness theory in
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution and notices](../../../NOTICES/KrishnaswamiSSA),
-[coverage ledger](ssa-v2/concurrent.md) and
-[corrections](ssa-v2/corrections.md). The results below are new extensions.
+[coverage ledger](../ssa-v2/concurrent.md) and
+[corrections](../ssa-v2/corrections.md). The results below are new extensions.
 The [pinned development](../../../Silmaril/SSA/Krishnaswami) is unchanged.
 
 The questions are in `notes/lab-assertions.md` §6.1, (S8), (S9), (S12),

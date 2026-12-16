@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed the concurrent model and wrote its underlying
 Lean development in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [source and third-party notice](../../NOTICES/KrishnaswamiSSA/README.md).
+See the [source and third-party notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 The specification is in `notes/concurrent/model.md` §5.12 and
 `theorems.md` §6.2 E (P4). The argument in `proofs-pools.md` (P4)
 leaves the limit of successive replacements unchecked.
@@ -17,9 +17,9 @@ safety predicates and types of holes are unchanged.
 
 ## Statement and use
 
-Import [`Silmaril.SSA.PoolTraces.Contexts.Thms`](../../Silmaril/SSA/PoolTraces/Contexts/Thms.lean).
+Import [`Silmaril.SSA.PoolTraces.Contexts.Thms`](../../../Silmaril/SSA/PoolTraces/Contexts/Thms.lean).
 The namespace is `SSA.Pool.PoolTraces`. The
-[definitions](../../Silmaril/SSA/PoolTraces/Contexts/Defs.lean) use
+[definitions](../../../Silmaril/SSA/PoolTraces/Contexts/Defs.lean) use
 Krishnaswami’s `Pool.HoleTy`, `Pool.Fill`, `Tree.dagger` and `Machine.SafeD`.
 
 | Declaration | Meaning |
@@ -51,7 +51,7 @@ contextual completeness claim.
 
 ## Why the infinite observations are preserved
 
-The [proof modules](../../Silmaril/Proofs/SSA/PoolTraces) separate finite
+The [proof modules](../../../Silmaril/Proofs/SSA/PoolTraces) separate finite
 reachability from the two arguments requiring progress.
 
 * `Layers` proves safety coinductively. A finite run is reproduced using
@@ -78,7 +78,7 @@ over an infinite run. For named words and paired runs see
 
 ## Regression examples
 
-[Children.lean](../../Silmaril/Proofs/SSA/PoolTraces/Children.lean) checks
+[Children.lean](../../../Silmaril/Proofs/SSA/PoolTraces/Children.lean) checks
 a cyclic context using the public header. The initial parent returns.
 Each descendant runs the hole on the empty part, forks the next child,
 and stops with its handle. The fillings must preserve the empty part on

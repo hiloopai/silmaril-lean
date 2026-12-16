@@ -76,7 +76,7 @@ heaps in the precondition. **Powerset** compares all their extensions.
   cannot acquire the tested resource. Inhale instead adds a resource
   and can lose the identity of the original input.
 * **Powerset S2–S4 (1316–1332), all predicates.**
-  [Weakening and substitution](../../ssa-powerset-structural.md)
+  [Weakening and substitution](../../guides/ssa-powerset-structural.md)
   transport a single finite typing or equation proof. For equations,
   weakening and value substitution need substitution-stable leaves.
   Stoup substitution uses one fixed ghost sort per instruction and
@@ -258,7 +258,7 @@ heaps in the precondition. **Powerset** compares all their extensions.
   environment from the image of trees at separating tests. Unrestricted
   finality and a single waiting bound across arbitrary named environments
   fail in the stated examples. These environments can have extra
-  positions. The [bounded nominal frame functor](../../ssa-nominal-resumptions.md)
+  positions. The [bounded nominal frame functor](../../guides/ssa-nominal-resumptions.md)
   is accessible and has final parameter coalgebras. With a neutral
   part, unrestricted families admit neither result. Individually
   invariant families on an inhabited part space preclude cartesian
@@ -379,38 +379,38 @@ example : Conditions finiteOnly ∧ bind (ret ()) (fun _ => finiteOnly) ≠ fini
   ⟨finiteOnly_conditions, left_unit_fails⟩
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[port]: ../../../../../Silmaril/SSA/Krishnaswami/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[port]: ../../../../Silmaril/SSA/Krishnaswami/Thms.lean
 [credits]: ../papers.md
-[slice]: ../../../../../Silmaril/SSA/HeapSlice/README.md
-[local]: ../../ssa-heap-local.md
+[slice]: ../../../../Silmaril/SSA/HeapSlice/README.md
+[local]: ../../guides/ssa-heap-local.md
 [resources]: ../comparisons/resources.md
-[discard]: ../../../../../Silmaril/SSA/HeapDiscard/Thms.lean
-[ideas]: ../../../../../Silmaril/SSA/AssertionIdeas/README.md
-[pow]: ../../../../../Silmaril/SSA/AssertionPowerset.md
+[discard]: ../../../../Silmaril/SSA/HeapDiscard/Thms.lean
+[ideas]: ../../../../Silmaril/SSA/AssertionIdeas/README.md
+[pow]: ../../../../Silmaril/SSA/AssertionPowerset.md
 [transform]: ../comparisons/transformers.md
-[c1]: ../../ssa-powerset-c1.md
-[c4]: ../../../../../Silmaril/SSA/AssertionPowerset/HeapTheory/Thms.lean
-[exchange]: ../../../../../Silmaril/SSA/RegionExchange.md
-[integer]: ../../../../../Silmaril/SSA/PowersetLaws/Thms.lean
-[prenex]: ../../../../../Silmaril/SSA/PowersetSyntax/Prenex.lean
-[syntactic]: ../../../../../Silmaril/SSA/PowersetSyntax/Thms.lean
-[schemas]: ../../../../../Silmaril/SSA/PowersetSyntax/Logic.lean
-[syntacticHeap]: ../../../../../Silmaril/SSA/PowersetSyntax/Heap.lean
-[normal]: ../../../../../Silmaril/SSA/PowersetNormal/Thms.lean
-[lift]: ../../../../../Silmaril/SSA/PowersetNormal/Lift.lean
-[frame]: ../../../../../Silmaril/SSA/PowersetFrame/Thms.lean
-[cell]: ../../../../../Silmaril/SSA/PowersetLaws/Heap.lean
-[sigma]: ../../../../../Silmaril/SSA/AssertionSigma/README.md
-[observation]: ../../../../../Silmaril/SSA/PowersetObservation/Thms.lean
+[c1]: ../../guides/ssa-powerset-c1.md
+[c4]: ../../../../Silmaril/SSA/AssertionPowerset/HeapTheory/Thms.lean
+[exchange]: ../../../../Silmaril/SSA/RegionExchange.md
+[integer]: ../../../../Silmaril/SSA/PowersetLaws/Thms.lean
+[prenex]: ../../../../Silmaril/SSA/PowersetSyntax/Prenex.lean
+[syntactic]: ../../../../Silmaril/SSA/PowersetSyntax/Thms.lean
+[schemas]: ../../../../Silmaril/SSA/PowersetSyntax/Logic.lean
+[syntacticHeap]: ../../../../Silmaril/SSA/PowersetSyntax/Heap.lean
+[normal]: ../../../../Silmaril/SSA/PowersetNormal/Thms.lean
+[lift]: ../../../../Silmaril/SSA/PowersetNormal/Lift.lean
+[frame]: ../../../../Silmaril/SSA/PowersetFrame/Thms.lean
+[cell]: ../../../../Silmaril/SSA/PowersetLaws/Heap.lean
+[sigma]: ../../../../Silmaril/SSA/AssertionSigma/README.md
+[observation]: ../../../../Silmaril/SSA/PowersetObservation/Thms.lean
 [rules]: ../comparisons/rules.md
-[designs]: ../../../../../Silmaril/SSA/RuleCorrespondence/Designs.lean
+[designs]: ../../../../Silmaril/SSA/RuleCorrespondence/Designs.lean
 [havoc]: ../comparisons/havoc-allocation.md
-[half]: ../../../../../Silmaril/SSA/FractionalInhale/Thms.lean
-[coverage]: ../../../../../Silmaril/SSA/SegmentCoverage/Thms.lean
+[half]: ../../../../Silmaril/SSA/FractionalInhale/Thms.lean
+[coverage]: ../../../../Silmaril/SSA/SegmentCoverage/Thms.lean
 [traces]: ../comparisons/traces.md
-[res]: ../../ssa-resumption-model.md
+[res]: ../../guides/ssa-resumption-model.md
 [pools]: ../concurrent.md
 [contexts]: ../comparisons/contexts.md
-[bridge]: ../../ssa-pool-bisim.md
-[quotient]: ../../../../../Silmaril/SSA/QuotientIteration/README.md
+[bridge]: ../../guides/ssa-pool-bisim-counter.md
+[quotient]: ../../../../Silmaril/SSA/QuotientIteration/README.md

@@ -95,18 +95,18 @@ open SSA.ResetSimulation
 #print axioms Boundary.lost_divergence
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[semantic]: ../../../../../Silmaril/SSA/FixIgnores.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[semantic]: ../../../../Silmaril/SSA/FixIgnores.md
 [ledger]: ../assertions.md
-[der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
-[refill]: ../../../../../Silmaril/SSA/ResourceLaws/Refill/Thms.lean
-[heap]: ../../../../../Silmaril/SSA/FixIgnores/HeapExample/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/ResetSimulation/Defs.lean
-[api]: ../../../../../Silmaril/SSA/ResetSimulation/Thms.lean
-[sig]: ../../../../../Silmaril/SSA/ResetSimulation/Cell/Defs.lean
-[cell]: ../../../../../Silmaril/SSA/ResetSimulation/Cell/Thms.lean
-[heap-proof]: ../../../../../Silmaril/Proofs/SSA/ResetSimulation/Heap.lean
-[spin]: ../../../../../Silmaril/SSA/ResetSimulation/Spin/Thms.lean
-[boundary]: ../../../../../Silmaril/SSA/ResetSimulation/Boundary/Thms.lean
-[map]: ../../../../../Silmaril/SSA/ResetSimulation/Boundary/Defs.lean
-[client]: ../../../../../Silmaril/SSA/ResetSimulation/Examples.lean
+[der]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[refill]: ../../../../Silmaril/SSA/ResourceLaws/Refill/Thms.lean
+[heap]: ../../../../Silmaril/SSA/FixIgnores/HeapExample/Thms.lean
+[defs]: ../../../../Silmaril/SSA/ResetSimulation/Defs.lean
+[api]: ../../../../Silmaril/SSA/ResetSimulation/Thms.lean
+[sig]: ../../../../Silmaril/SSA/ResetSimulation/Cell/Defs.lean
+[cell]: ../../../../Silmaril/SSA/ResetSimulation/Cell/Thms.lean
+[heap-proof]: ../../../../Silmaril/Proofs/SSA/ResetSimulation/Heap.lean
+[spin]: ../../../../Silmaril/SSA/ResetSimulation/Spin/Thms.lean
+[boundary]: ../../../../Silmaril/SSA/ResetSimulation/Boundary/Thms.lean
+[map]: ../../../../Silmaril/SSA/ResetSimulation/Boundary/Defs.lean
+[client]: ../../../../Silmaril/SSA/ResetSimulation/Examples.lean

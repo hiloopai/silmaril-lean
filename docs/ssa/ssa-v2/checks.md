@@ -1,8 +1,8 @@
 # Checking and updating the SSA inventory
 
-Use the [source notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
-[region map](../../../../regions.toml), [design](../../../design.md)
-and [axiom policy](../../../../policy.toml). No upstream checkout
+Use the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md),
+[region map](../../../regions.toml), [design](../../design.md)
+and [axiom policy](../../../policy.toml). No upstream checkout
 is required to build Silmaril.
 
 ## Source results
@@ -96,20 +96,20 @@ is needed for the comparison.
 At `32a2a8ec68296c70bf4324c6233e7931caadcfc6` all **495**
 topics from the pinned source have public Silmaril imports,
 including the four missed by the original import root.
-Use the [complete API](../../ssa-krishnaswami.md) and
-[umbrella](../../../../Silmaril/SSA/Krishnaswami/Thms.lean).
+Use the [complete API](../guides/ssa-krishnaswami.md) and
+[umbrella](../../../Silmaril/SSA/Krishnaswami/Thms.lean).
 Subdivisions such as `Part1` and independent Silmaril
 developments do not add source topics.
 
 | Source groups | Topics | Representative declarations |
 | --- | ---: | --- |
-| Cat, Iter, Lab, EEC, Trans, Complete | 68 | [`SSA.Eqv.iff_C`, `SSA.LEqv.iff_D`](../../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean), [`SSA.LEqv.iff_interp`](../../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean) |
-| Lex, Ord | 33 | [`SSA.Rgn.back_tr`](../../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean), [`SSA.Ord.Iface.Der.reg_eqv_general`](../../../../Silmaril/SSA/Krishnaswami/Ord/DC2/Thms.lean) |
-| Model | 24 | [`SSA.KleisliModel.exists_elgotModel`](../../../../Silmaril/SSA/Krishnaswami/Model/KleisliModel/Thms.lean), [`SSA.raW_par_mono`](../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean) |
-| Nom, Dom, Tree, Run, Ghost | 44 | [`SSA.Machine.Triple.frame`](../../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean) |
-| Par, Ref | 70 | [`SSA.Ref.Der.sound`](../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean) |
-| Seg, Thread | 143 | [`SSA.Machine.TEq.showsFin`](../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBridgeFin/Thms.lean) |
-| Conc, Std | 113 | [`SSA.Ref.CDerOn.sound`](../../../../Silmaril/SSA/Krishnaswami/Conc/Sound/Thms.lean), [`SSA.Std.prod_eta`](../../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean) |
+| Cat, Iter, Lab, EEC, Trans, Complete | 68 | [`SSA.Eqv.iff_C`, `SSA.LEqv.iff_D`](../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean), [`SSA.LEqv.iff_interp`](../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean) |
+| Lex, Ord | 33 | [`SSA.Rgn.back_tr`](../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean), [`SSA.Ord.Iface.Der.reg_eqv_general`](../../../Silmaril/SSA/Krishnaswami/Ord/DC2/Thms.lean) |
+| Model | 24 | [`SSA.KleisliModel.exists_elgotModel`](../../../Silmaril/SSA/Krishnaswami/Model/KleisliModel/Thms.lean), [`SSA.raW_par_mono`](../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean) |
+| Nom, Dom, Tree, Run, Ghost | 44 | [`SSA.Machine.Triple.frame`](../../../Silmaril/SSA/Krishnaswami/Run/Frame/Thms.lean) |
+| Par, Ref | 70 | [`SSA.Ref.Der.sound`](../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean) |
+| Seg, Thread | 143 | [`SSA.Machine.TEq.showsFin`](../../../Silmaril/SSA/Krishnaswami/Thread/PoolBridgeFin/Thms.lean) |
+| Conc, Std | 113 | [`SSA.Ref.CDerOn.sound`](../../../Silmaril/SSA/Krishnaswami/Conc/Sound/Thms.lean), [`SSA.Std.prod_eta`](../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean) |
 
 ### Verified at the target snapshot
 
@@ -118,7 +118,7 @@ developments do not add source topics.
   and `nightly-2026-11-05`. Fresh kernel replay passed, as did
   `make check CHECK_TARGETS=+Silmaril.SSA.Krishnaswami.Thms`
   with Lake using a separate build directory. The
-  [transitive audit](../../../../tests/ssa/krishnaswami/Audit.lean)
+  [transitive audit](../../../tests/ssa/krishnaswami/Audit.lean)
   found only the three permitted axioms across 1,375 local modules
   and 39,276 constant entries (28,856 theorem entries).
 - [x] Checked all 217 entries in [declarations.tsv](declarations.tsv)
@@ -207,7 +207,7 @@ is **5,903 Silmaril modules** across these three snapshots.
 At [`d490c2024973cc59f4a0d483b8f3f92fe7385cf0`](https://github.com/hiloopai/silmaril-lean/commit/d490c2024973cc59f4a0d483b8f3f92fe7385cf0)
 the client resolved **1,374 distinct names through 571 imports**.
 Batches Y1–Y9 add 180 names (173 theorems, seven definitions).
-Six come from Krishnaswami’s [later RA topics](../../ssa-krishnaswami-dec16.md).
+Six come from Krishnaswami’s [later RA topics](../guides/ssa-krishnaswami-dec16.md).
 The other 174 are Silmaril additions. See the
 [exchange example](#testing-exchange) for both interpretations of M8.
 
@@ -246,26 +246,26 @@ explain how to resolve paths and names for the two newer versions.
   its dependency sources are unchanged.
 - Every one of the 576 and 583 distinct topic headers in
   the respective version maps belongs to the corresponding
-  umbrella’s imports. The [December audit](../../../../tests/ssa/krishnaswami/Dec16.lean)
+  umbrella’s imports. The [December audit](../../../tests/ssa/krishnaswami/Dec16.lean)
   checked 56,971 constants across four versioned trees.
-  The [second audit](../../../../tests/ssa/krishnaswami/B387.lean)
+  The [second audit](../../../tests/ssa/krishnaswami/B387.lean)
   checked 57,445 across five. Each also covers eight
   retained topics absent from the corresponding source.
   These checks concern the public port. The linked port
   guides report the comparisons to the original types.
 - All 16 self-contained Lean blocks with imports in the
   comparison guides passed with warnings as errors.
-  The [mixed Sail audit](../../../../tests/ssa/sail-mixed-scheduler/Audit.lean)
-  and [client](../../../../tests/ssa/sail-mixed-scheduler/Client.lean)
+  The [mixed Sail audit](../../../tests/ssa/sail-mixed-scheduler/Audit.lean)
+  and [client](../../../tests/ssa/sail-mixed-scheduler/Client.lean)
   passed. Building `+Silmaril.Proofs.SSA.SSAClosure.Axioms`
   separately checked 943 declarations.
 
 **Amendment of 16 December.** At [`07f231d`](https://github.com/hiloopai/silmaril-lean/commit/07f231d054939f326e6fb13b756ca89370a31833)
 the same client checked **1,676 names through 700 imports**.
 Batch Z14 adds 32 new Silmaril theorems concerning
-[bracketed locks](../../../../Silmaril/SSA/RALockTranslation/README.md),
-[two total typings](../ssa-total-exits.md),
-[expression separation](../ssa-expression-reflection.md) and
+[bracketed locks](../../../Silmaril/SSA/RALockTranslation/README.md),
+[two total typings](../guides/ssa-total-exits.md),
+[expression separation](../guides/ssa-expression-reflection.md) and
 [threaded derivations](comparisons/contexts.md#laws).
 Strict builds, scoped `make check`, fresh replay and the same
 axiom audit passed for its four roots. This batch includes
@@ -290,7 +290,7 @@ coverage of N–Z22 is **7,896 distinct Silmaril modules**.
 - Scoped `make check` passed for the 24 replay roots and six
   additional headers or clients from the typed translation,
   contracts, resource, mutex and futex APIs. The
-  [infinite scheduler client](../../../../tests/ssa/sail-infinite-scheduler/Client.lean)
+  [infinite scheduler client](../../../tests/ssa/sail-infinite-scheduler/Client.lean)
   also passed. The three [guide clients](clients.md#run-the-clients)
   passed independently and together through a fourth importing
   module. Fresh replay and axiom checks covered all 25 of their
@@ -403,7 +403,7 @@ and inspects each name through its listed import alone. Set
 
 ```sh
 set -eu
-ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
+ledger=${LEDGER:-docs/ssa/ssa-v2}
 snapshot=${SNAPSHOT:-fbf1808}
 lake env python3 - "$ledger" "$snapshot" <<'PY'
 import csv
@@ -468,7 +468,7 @@ individual theorem's premises is a separate step.
 ```sh
 set -eu
 batch=${BATCH:-N}
-ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
+ledger=${LEDGER:-docs/ssa/ssa-v2}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 awk -v b="$batch" '$1 == b {print $3}' "$ledger/roots.tsv" > "$tmp/roots"
@@ -693,7 +693,7 @@ LEAN
 
 For (S8) in the threaded calculus, changing just the exit
 assertion changes derivability even though the trees coincide.
-This client of the [counterexample](../ssa-restrictive-exits.md#counterexample-to-two-sided-lifting)
+This client of the [counterexample](../guides/ssa-restrictive-exits.md#counterexample-to-two-sided-lifting)
 uses the later snapshot in batch U.
 
 ```sh
@@ -724,7 +724,7 @@ LEAN
 ### Using the pool bridge
 
 For the public result use `SSA.Std.CEq.out_ctx_std_inner` from
-[`ContextHoles.Thms`](../../ssa-context-holes.md).
+[`ContextHoles.Thms`](../guides/ssa-context-holes.md).
 This smaller client combines Krishnaswami’s pinned standard context theorem
 and pool adequacy with the new unbounded (P7). In particular the
 conclusion of `SSA.Std.CEq.out_ctx_std_inner_of_depth` holds
@@ -782,7 +782,7 @@ reflects the revision being checked.
 python3 - <<'PY'
 import csv
 from pathlib import Path
-ledger = Path("docs/projects/compilers/ssa-v2")
+ledger = Path("docs/ssa/ssa-v2")
 with (ledger / "files.tsv").open() as f:
     topics = [r for r in csv.DictReader(f, delimiter="\t")
               if r["path"].startswith("lean/SSA/")]
@@ -856,15 +856,15 @@ run_cmd do
    for a restriction. Give a countertheorem for a false claim.
 4. Record build and replay roots, axiom audit, target commit and
    any outstanding cases next to the checked item. Rerun the
-   [source checks and full regression suite](../../../../AGENTS.md)
+   [source checks and full regression suite](../../../AGENTS.md)
    with `make check` for a library release.
 
-The [Lake globs](../../../../lakefile.toml) cover `Silmaril.SSA.+`
+The [Lake globs](../../../lakefile.toml) cover `Silmaril.SSA.+`
 and `Silmaril.Proofs.SSA.+`. Keep the reusable port in SSA, with
 dependencies on Prelude, Semantics and Logic. Calculi and Machine may
 each use SSA. Neither may import the other under the stated region
 map. Process can use Machine but has no direct SSA dependency.
-A [course](../../../../Silmaril/Courses/ConcurrentSSA/Sail/Thms.lean)
+A [course](../../../Silmaril/Courses/ConcurrentSSA/Sail/Thms.lean)
 can illustrate the combined theories as a leaf. A library comparison
 needing additional imports requires a deliberate dependency decision.
 Keep paper views as leaves and proof imports out of executable closures.

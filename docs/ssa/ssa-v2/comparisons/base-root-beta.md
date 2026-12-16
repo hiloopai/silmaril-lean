@@ -1,6 +1,6 @@
 # Base S7 · Value and projection β with active invariance
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.5 and 6.1,
 `notes/lab-assertions-theory.md` §§1.6–1.8 and 8.3, and
@@ -96,11 +96,11 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/RootBeta/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/RootBeta/Defs.lean
-[reg]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Region.lean
-[arr]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Arrow.lean
-[pair]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Pair.lean
-[proj]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Projection.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Reverse.lean
-[par]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Parallel.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/RootBeta/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/RootBeta/Defs.lean
+[reg]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Region.lean
+[arr]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Arrow.lean
+[pair]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Pair.lean
+[proj]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Projection.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Reverse.lean
+[par]: ../../../../Silmaril/Proofs/SSA/BasePreservation/RootBeta/Parallel.lean

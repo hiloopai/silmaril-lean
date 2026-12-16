@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed the concurrent model and wrote the original
 Lean development and notes in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[attribution and permission notice](../../NOTICES/KrishnaswamiSSA/README.md)
+[attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 and [guide to the pinned library and its sources](ssa-krishnaswami.md).
 This extension proves **P7 and its ordered form (P8) on unbounded trees**.
 It derives **G6** for Krishnaswami’s semantic programs with holes,
@@ -11,8 +11,8 @@ including scheduler divergence. It also gives two maps
 from Krishnaswami’s **G4** resumptions to open-pool behavior, one at a
 fixed type and one on all trees of a locally enabled machine.
 
-Import [`Silmaril.SSA.PoolBisim.Thms`](../../Silmaril/SSA/PoolBisim/Thms.lean)
-for the results and [`Defs`](../../Silmaril/SSA/PoolBisim/Defs.lean) for
+Import [`Silmaril.SSA.PoolBisim.Thms`](../../../Silmaril/SSA/PoolBisim/Thms.lean)
+for the results and [`Defs`](../../../Silmaril/SSA/PoolBisim/Defs.lean) for
 the observations, types and equivalences. All names below start with `SSA.`.
 
 ## Which theorem applies?
@@ -34,7 +34,7 @@ a global precision hypothesis on formulas. In particular,
 Krishnaswami’s `Machine.Bisim.tEq` about **all** splits allowed by a type.
 
 The observations are the pinned predicates in
-[`Thread.PoolEnv`](../../Silmaril/SSA/Krishnaswami/Thread/PoolEnv/Defs.lean).
+[`Thread.PoolEnv`](../../../Silmaril/SSA/Krishnaswami/Thread/PoolEnv/Defs.lean).
 
 | Query | What a run witnesses |
 | --- | --- |
@@ -65,7 +65,7 @@ The new relation `M.TRef sem Q Sp D c d p` takes the direction
 **every observation of `c` is possible for `d`**. Its unfolding
 `Machine.TRefF` keeps the known part, both safety premises and the
 original `EndRel` and `NodeRel`. It uses the forward half of segment
-agreement, [`Machine.RelHalf`](../../Silmaril/SSA/Krishnaswami/Par/RelNom/Defs.lean).
+agreement, [`Machine.RelHalf`](../../../Silmaril/SSA/Krishnaswami/Par/RelNom/Defs.lean).
 For a matched exit the environment ends in the same state and allocates
 the same names. The thread ends with the same world part. Names made
 only on the right can avoid any prescribed finite set. At a thread
@@ -144,9 +144,9 @@ extra requirement for the untyped result. `PersAct` guarantees replay
 in a different frame only after nonfaulting on the part has been established.
 An unsafe thread can otherwise depend on a frame supplied by another
 thread. A possible fault does not erase a `DivAt` witness in this semantics.
-The [counterexample for unsafe trees](compilers/ssa-pool-bisim.md) proves
+The [counterexample for unsafe trees](ssa-pool-bisim-counter.md) proves
 this failure. Its theorem
-[`Silmaril.SSA.PoolBisimCounter.no_divAt_on_res`](../../Silmaril/SSA/PoolBisimCounter/Thms.lean)
+[`Silmaril.SSA.PoolBisimCounter.no_divAt_on_res`](../../../Silmaril/SSA/PoolBisimCounter/Thms.lean)
 rules out even a single divergence test on the quotient in general.
 Its child can take a step on a positive whole while faulting on its own
 empty part, violating `LocalEnabled`.
@@ -180,7 +180,7 @@ Krishnaswami proved the finite clauses on arbitrary trees and all four
 clauses at bounded thread depth. Truncation introduces bottom at a cut.
 Divergences of successively deeper truncations need not fit together.
 
-The [new proof](../../Silmaril/Proofs/SSA/PoolBisim/) uses runs that may
+The [new proof](../../../Silmaril/Proofs/SSA/PoolBisim/) uses runs that may
 temporarily edit continuations just before a thread action.
 
 1. `Pair`, `Project` and `Embed` treat the remaining pool as a named
@@ -211,7 +211,7 @@ temporarily edit continuations just before a thread action.
 ## Source correspondence and checks
 
 References below are relative to Krishnaswami’s pinned *ssa-v2*.
-The [original Lean headers](../../Silmaril/SSA/Krishnaswami/) remain separate.
+The [original Lean headers](../../../Silmaril/SSA/Krishnaswami/) remain separate.
 
 | Source | Role |
 | --- | --- |
@@ -229,7 +229,7 @@ The SHA-256 of `lean/SSA/Thread/TEqRefl.lean` is
 Krishnaswami’s [third-party references](ssa-krishnaswami.md#sources-cited-by-the-development)
 give the background on local actions and resumptions.
 
-With the [repository prerequisites](../development.md), run from a checkout
+With the [repository prerequisites](../../development.md), run from a checkout
 of Silmaril. No additional source download is needed.
 
 ```sh

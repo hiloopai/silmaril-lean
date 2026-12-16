@@ -242,7 +242,7 @@ All four combinations occur. In this family `agree_iff` detects
 ## Cross between the two SSA families
 
 In the port, `SSA.Tm S ε Γ A` includes the typing indices in the term.
-[Isotope](../logic/lambda-iter-family.md) also offers raw expressions and
+[Isotope](../../projects/logic/lambda-iter-family.md) also offers raw expressions and
 regions, scope and typing predicates, proof-relevant typing derivations
 and intrinsic typed interfaces. A native typed endpoint may store
 **which derivation** was used. Erasure can forget annotations or
@@ -253,8 +253,8 @@ subsumption. A proof of typability alone cannot invert that loss.
 | Change spelling on native (extrinsically typed) programs | [`Silmaril.SSA.IndexedLambdaSSA`](indexed-lambda-ssa.md). `Institution.regionIso` and `iterIso` use coherent categorical models with central unit. The ordered variants carry inequalities. `Signatures.regionCompare` and `iterCompare` allow opcode maps on expanded endpoints over fixed base sorts. |
 | Keep the exact typing witness | `Institution.Exact.algebraIso` and `relationalIso` retain named free contexts, native LetIter derivations and model arrows. For closing and reopening named terms check the [slot visibility conditions](ssa-categorical-reflection.md). |
 | Compare executions | `Observations.regionsIso` and `termsIso` change spelling modulo expansion. `singleExitIso` compares λSSA with LetIter modulo equal returns, faults and divergence in all native operational models, over discrete scopes. Categorical multi-exit `Institution.encode` is a comorphism with a diagonal-centrality hypothesis. |
-| Compile intrinsic terms | [`Silmaril.Calculi.SSABridge`](../ssa-krishnaswami-bridge.md). `toIter` gives positional code and `derivation` exact typing. `toRegion` compiles with exit zero. `exits_representable` uses encoding and decoding to recover multiple exits observationally. |
-| Work with flat blocks | Native `FiniteCFG` and named mutable RTL have [distinct interfaces](../logic/lambda-iter-family.md). [`PhiView`](ssa-phi-view.md) recovers columns from certified block arguments, per edge occurrence. Its variable tuples have a unit tail. The [ordinary SSA nesting API](ssa-nesting.md) instead uses a dominance derivation. |
+| Compile intrinsic terms | [`Silmaril.Calculi.SSABridge`](ssa-krishnaswami-bridge.md). `toIter` gives positional code and `derivation` exact typing. `toRegion` compiles with exit zero. `exits_representable` uses encoding and decoding to recover multiple exits observationally. |
+| Work with flat blocks | Native `FiniteCFG` and named mutable RTL have [distinct interfaces](../../projects/logic/lambda-iter-family.md). [`PhiView`](ssa-phi-view.md) recovers columns from certified block arguments, per edge occurrence. Its variable tuples have a unit tail. The [ordinary SSA nesting API](ssa-nesting.md) instead uses a dominance derivation. |
 
 ### Recover an intrinsic term without loss
 
@@ -396,7 +396,7 @@ unrestricted converse for the paper rules.
 In the [six Isotope tiers](../../../Silmaril/SSA/Isotope/Institution/Adapters/Thms.lean),
 LetSeq, LetCase and LetIter successively admit branching and iteration.
 LetPar, LetParCase and LetParIter also admit parallel pairing.
-The [LetParIter institution](../logic/letpariter-institution.md) stores
+The [LetParIter institution](../../projects/logic/letpariter-institution.md) stores
 typing witnesses and uses a chosen pairing in addition to iteration.
 `SSABridge.toParIter` embeds sequential code. Two independent primitive
 calls in a tuple do not thereby become parallel. For independent branches with
@@ -422,7 +422,7 @@ preserves equality. `Forks.indexed` accepts indexed operands.
 general converse. A blocked fork can leave the continuation untested.
 
 For actual forks, joins and residual threads use the
-[parallel and spawn translations](../ssa-krishnaswami-bridge.md#spawning-and-residual-threads).
+[parallel and spawn translations](ssa-krishnaswami-bridge.md#spawning-and-residual-threads).
 
 ## Validate an MLIR lowering
 
@@ -504,9 +504,9 @@ A Freyd equation alone does not establish a concurrent safety contract.
 3. For whole-cell SC, TSO or release/acquire words, use the separate
    `SeparationInstitution.Dialects` API. Dropping the conflict-free
    guard needs a race-freedom argument. Scheduler progress and fairness
-   require their own [hypotheses](../ssa-fair-pools.md).
+   require their own [hypotheses](ssa-fair-pools.md).
 
-For [indexed refinement and concurrency](../ssa-indexed-concurrent.md),
+For [indexed refinement and concurrency](ssa-indexed-concurrent.md),
 fix the machine, resources, context and input and exit sorts.
 `SSA.Indexed.RControl.institutionIso` and `CControl.institutionIso`
 invert expansion on classes of code by changing names in the linked
@@ -526,7 +526,7 @@ For refined actions use [implementation maps](ssa-implementation-maps.md).
 In concurrent judgments `Valid` tests safety of both sides, whereas
 `Sem` also tests the chosen equality. Check the
 [stoup substitution restriction](ssa-refined-concurrent.md) when using
-the read-only invariant rule. See the [explicit corrections](ssa-v2/corrections.md)
+the read-only invariant rule. See the [explicit corrections](../ssa-v2/corrections.md)
 for the changes to particular source claims.
 
 ## Run the examples
@@ -554,7 +554,7 @@ Krishnaswami’s `notes/ssa.md` §§1–4 covers trees, blocks and labels.
 His `notes/lambda-iter-and-eec.md` §§1–5 and `notes/proofs.md` §§5–9
 cover iteration, translation and models. See `notes/concurrent/model.md`
 and `notes/concurrent/theorems.md` for concurrent judgments. The
-[port guide](../ssa-krishnaswami.md) maps the Lean sections to public
+[port guide](ssa-krishnaswami.md) maps the Lean sections to public
 headers and preserves the scholarly references, including
 [Egger, Møgelberg and Simpson](https://arxiv.org/abs/1209.4268)
 on EEC. For the satisfaction condition see

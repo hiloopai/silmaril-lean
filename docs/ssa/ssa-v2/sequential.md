@@ -28,7 +28,7 @@ of a hypothesis. Checked items refer to the stated scope only.
   Freyd action recovers sequencing and strength. `nativeStrong`
   transports the iterator to the chosen sums. `hat` keeps the
   parameter on feedback, `dagger_tilde` also at the exit.
-- [x] §1.7. Krishnaswami’s [inverse constructions](../../../../Silmaril/SSA/Krishnaswami/Cat/FreydEquiv/Thms.lean)
+- [x] §1.7. Krishnaswami’s [inverse constructions](../../../Silmaril/SSA/Krishnaswami/Cat/FreydEquiv/Thms.lean)
   `freydEquivIndexed` and `elgotFreydEquivIndexed` recover
   both structures over a **fixed** cartesian distributive base.
   The second includes iteration.
@@ -38,7 +38,7 @@ of a hypothesis. Checked items refer to the stated scope only.
   the parameterized operations. Strength is explicit.
   No commutativity premise is needed.
 
-- [x] **Image** [Reconstructing categorical models](../ssa-kleisli-image.md).
+- [x] **Image** [Reconstructing categorical models](../guides/ssa-kleisli-image.md).
   At fixed value category the monad inclusion is fully faithful.
   Membership up to isomorphism requires a generic computation
   at **every** result object, natural in the context. Essential
@@ -102,9 +102,9 @@ the effect on a term from the effect at which an equation is derived.
   `Cren_affine` and `Cren_size` bound syntactic duplication
   of the continuation. Abort can omit it.
 - [x] §§5.1–5.4. Krishnaswami proves both
-  [semantic round trips](../../../../Silmaril/SSA/Krishnaswami/Trans/Denot/Thms.lean)
+  [semantic round trips](../../../Silmaril/SSA/Krishnaswami/Trans/Denot/Thms.lean)
   (`Interp.interp_D_C`, `Interp.interpL_C_D`).
-  The [institution comparison](../ssa-freyd-institution.md)
+  The [institution comparison](../guides/ssa-freyd-institution.md)
   retains the judgment index and dispatch for general exits.
 - [x] §§6.1–6.4. Stoup substitution in `Cren` is literal
   with weakening. `Tm.C_pure` and `Tm.C_subst` use label
@@ -133,7 +133,7 @@ the effect on a term from the effect at which an equation is derived.
   `realizeFullyFaithful` and `realize_pull` identify fibre arrows
   with contextual arrows on copowers of the direct unit and,
   dually, powers of the answer object.
-- [x] §8.2, §10(2). [Strong indexed monads](../../../../Silmaril/SSA/StrongIndexed/README.md).
+- [x] §8.2, §10(2). [Strong indexed monads](../../../Silmaril/SSA/StrongIndexed/README.md).
   The adjunction uses copowers of the unit and hom from the unit.
   `directElgot_eq` and `labelElgot_eq` recover the entire
   indexed structures, each from its own monad with iteration.
@@ -156,14 +156,14 @@ the effect on a term from the effect at which an equation is derived.
   evaluation, fullness and free algebras. Distributivity alone
   does not supply these data in this theorem. `SetAlgebras.em_cocomplete`
   gives all small colimits for Set monads without a rank hypothesis.
-- [x] §§0.4, 10(3). For [Moggi’s first-order do-notation with sums](../../../../Silmaril/SSA/ModelPurity/Metalanguage/README.md),
+- [x] §§0.4, 10(3). For [Moggi’s first-order do-notation with sums](../../../Silmaril/SSA/ModelPurity/Metalanguage/README.md),
   `Interp.sound_of_validates` covers any derivation over a strong
   monad on a cartesian distributive base, given validity of the
   extra primitive equations. Higher-order extensions are separate.
-- [x] §8.11. The [answer-object theorem](../../../../Silmaril/SSA/Krishnaswami/Model/AnswerObject/Thms.lean) preserves the noncommutative counterexample
+- [x] §8.11. The [answer-object theorem](../../../Silmaril/SSA/Krishnaswami/Model/AnswerObject/Thms.lean) preserves the noncommutative counterexample
   `evalBoth_not_mul_list` to using arbitrary answers.
 - [x] §8.12. The pinned `EEC.Interp.validates_pure` uses the full
-  interpreter. [Silmaril’s pure interpreter](../../../../Silmaril/SSA/ModelPurity/README.md)
+  interpreter. [Silmaril’s pure interpreter](../../../Silmaril/SSA/ModelPurity/README.md)
   uses neither iteration operator. `PureInterp.fundamental`,
   `good_ret` and `good_lab` recover the two purity conclusions
   for the model of §8.1. `val_agrees` and `cmp_agrees` compare
@@ -174,7 +174,7 @@ the effect on a term from the effect at which an equation is derived.
   derivable equality. This leaves open whether all semantically
   pure terms are provably equal to syntactically pure terms.
 - [x] λ_iter §7(5), proofs §§8.1, 8.12.
-  [Stored procedures](../ssa-higher-eec.md) take a parameter
+  [Stored procedures](../guides/ssa-higher-eec.md) take a parameter
   and the caller’s stoup. `Native.call_close` and `close_call`
   give β and η. `homPower` and `storedEquiv` recode both
   instruction interpretations without assuming a closed base.
@@ -192,25 +192,25 @@ the effect on a term from the effect at which an equation is derived.
 ## Completeness
 
 - [x] §§9.1–9.2. `Eqv.iff_C`, `LEqv.iff_D_reg`, `LEqv.iff_D_lbl` and
-  `complete_iff`. The [equivalences](../../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean) give both directions.
+  `complete_iff`. The [equivalences](../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean) give both directions.
 - [x] §§9.3–9.4. [Syntax quotient](comparisons/foundations.md#completeness).
   `interpP_iff` reflects pure equations. `typeIso_eq`
   identifies the object maps with equality transport.
   `interp_packed` recovers the packed term. The loop case
   uses uniformity for the pure state encoder.
 - [x] §9.5. `Eqv.iff_interp`, `LEqv.iff_interp` and the ordinary Freyd
-  variants (`Eqv.iff_interp_elgotFreyd` and `LEqv.iff_interp_elgotFreyd`). The [indexed](../../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean)
-  and [ordinary](../../../../Silmaril/SSA/Krishnaswami/Complete/Freyd/Thms.lean)
+  variants (`Eqv.iff_interp_elgotFreyd` and `LEqv.iff_interp_elgotFreyd`). The [indexed](../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean)
+  and [ordinary](../../../Silmaril/SSA/Krishnaswami/Complete/Freyd/Thms.lean)
   versions quantify over models in universe zero. The result concerns the
   two fragments with their indicated equations.
-- [x] λ_iter §7. [Graded effects](../ssa-graded-iteration.md).
+- [x] λ_iter §7. [Graded effects](../guides/ssa-graded-iteration.md).
   `directAt_iff_models`, `regionAt_iff_models` and
   `labelAt_iff_models` characterize admissible bounds modulo
   the indicated equations in filtered universe-zero models
   respecting primitive costs. `controlAt_iff_D` and
   `directAt_iff_C` compare bounds under decoding and CPS.
   This classification gives no algorithm to minimize effects.
-- [x] λ_iter §7. [Function values](../ssa-higher-eec.md).
+- [x] λ_iter §7. [Function values](../guides/ssa-higher-eec.md).
   Over a closed base, `value_valid_iff` and `compute_valid_iff`
   preserve and reflect validity after expanding primitive
   instructions into closed values. The two interpretations of
@@ -244,7 +244,7 @@ the effect on a term from the effect at which an equation is derived.
   BW-rec. Pres requires a pure state map. For DW, Fuse and DC1,
   `targets_iff` checks every jump including unused blocks.
   Rebracket label lists under nested groups.
-- [x] [Additional lexical derivations](../ssa-reorder.md).
+- [x] [Additional lexical derivations](../guides/ssa-reorder.md).
   `Rgn.tr_lren_of_lsubst` specializes (E2b) to (E2c).
   `Rgn.wh_fuse_b'` proves (Fuse b′) with the inner group outside
   the distinguished parameter’s scope. `Rgn.wh_dc1_of_dead` proves
@@ -255,11 +255,11 @@ the effect on a term from the effect at which an equation is derived.
   Paper codiagonal is singleton, port codiagonal group-sized.
   Uniformity needs a pure map and an equation in the same theory.
 - [x] §5.3. **Reduction** At fixed signature and context
-  [`unary_reflection_iff`](../ssa-lexical-reflection.md)
+  [`unary_reflection_iff`](../guides/ssa-lexical-reflection.md)
   reduces the converse to one exit and one label per recursive
   group. Packing has a left inverse in the paper rules.
 - [x] §5.3. **Region converse proved.**
-  [`SSA.LexicalReflection.region_iff_inherited`](../../../../Silmaril/SSA/LexicalReflection/Thms.lean)
+  [`SSA.LexicalReflection.region_iff_inherited`](../../../Silmaril/SSA/LexicalReflection/Thms.lean)
   identifies `RegionEq` with inherited equality when both
   endpoints satisfy `IsPaper`. Only iteration *in expressions*
   is excluded. Blocks can be mutually recursive, at any depth,
@@ -268,13 +268,13 @@ the effect on a term from the effect at which an equation is derived.
   into region proofs. `readback_iff_lab` and `readback_tr`
   discharge both readback obligations. `group_codiag` derives
   the group rule from the singleton presentation.
-- [x] [Standalone expression tests](../ssa-expression-reflection.md).
+- [x] [Standalone expression tests](../guides/ssa-expression-reflection.md).
   `possible_iff_separate` distinguishes the two injections
   of unit exactly when the input admits no pure term of
   empty type. `realize` extends consistent pure calls to
   a total interpretation. `focus` puts a loop-free term
   in evaluation order at the original bound.
-- [x] §5.3. [Standalone expression reflection](../ssa-expression-reflection.md).
+- [x] §5.3. [Standalone expression reflection](../guides/ssa-expression-reflection.md).
   `SSA.ExpressionReflection.paper_iff` characterizes equality
   at the loop-free expression bound by λ_iter equality.
   `value_iff` recovers the pure value rules, `lab_iff` uses a
@@ -289,7 +289,7 @@ the effect on a term from the effect at which an equation is derived.
   from zero, one, products and sums. Exits need no such restriction.
   For an effectful fragment allowing a cyclic tail, see
   [words and marked decision trees](integration.md#let-family).
-- [x] §2.8. [Shared back-translation](../ssa-sharing.md).
+- [x] §2.8. [Shared back-translation](../guides/ssa-sharing.md).
   `SSA.Sharing.tr_back` uses the flattened exit environment.
   `tab_back` and `tr_enter` recover the record and each projected
   leaf. Bind case continuations and recursive entries once.
@@ -305,7 +305,7 @@ the effect on a term from the effect at which an equation is derived.
   `findIdom_iff` decide the reachable criterion. All-path
   dominance at a dead block is vacuous.
 - [x] §3.6 (P, N-dom, N1–4, N2′, H1). The [nesting
-  proofs](../ssa-nesting.md) establish Krishnaswami’s hand
+  proofs](../guides/ssa-nesting.md) establish Krishnaswami’s hand
   argument with consistency, reachability and local freshness.
   **Negative** `freshness_needed`, `unreachable_fork` and
   `invalid_intermediate` show why the hypotheses and jump
@@ -322,7 +322,7 @@ the effect on a term from the effect at which an equation is derived.
   the dominator tree bounds the added ancestor pairs.
   `reg_eqv_general` prunes first. The alternative single-loop
   argument is outside the comparison.
-- [x] [Constructing the witness](../ssa-reorder.md).
+- [x] [Constructing the witness](../guides/ssa-reorder.md).
   `SRgn.sameBlocks_iff_reorder` tests agreement of the unshrunk
   blocks after matching labels and binding types.
   `SRgn.reorderOfSameBlocks` constructs the reordering even
@@ -334,18 +334,18 @@ the effect on a term from the effect at which an equation is derived.
   global thinning if the remaining instructions and strict
   descendants need none of the removed definitions. Keep
   effectful operations.
-- [x] §§5.7–8 [Parameters and infeasible edges](../ssa-parameters.md).
+- [x] §§5.7–8 [Parameters and infeasible edges](../guides/ssa-parameters.md).
   `drop_iff` detects syntactic weakening. `eliminate_eqv` proves
   equality for the whole recursive group. `prune_sound` allows
   arbitrary bodies at removed labels when the syntactic cut
   succeeds. `specialize_of_simplify` uses a checked specialization.
-- [x] §3.6 [Leißa–Griebler comparison](../ssa-parameters-lg.md).
+- [x] §3.6 [Leißa–Griebler comparison](../guides/ssa-parameters-lg.md).
   `nesting_dominance` uses **literal** function references.
   `no_static_edge` and `no_direct_layout` distinguish invoking
   an escaped closure from a jump to its code. `Table.pass_pack`
   validates finite tagged closures with first-order environments
   and targets visible at the receiver.
-- [x] §§3.6, 4, 5 item 8. [Typed closure conversion](../ssa-closure.md)
+- [x] §§3.6, 4, 5 item 8. [Typed closure conversion](../guides/ssa-closure.md)
   starts from typed continuation-passing programs with
   a finite code table and recursive environments.
   `Scope.layout_iff_dominates` tests availability at **creation**

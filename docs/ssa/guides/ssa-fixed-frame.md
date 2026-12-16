@@ -8,7 +8,7 @@ stronger than agreement in these two-thread tests.
 Neel Krishnaswami states both results in *ssa-v2*,
 `notes/lab-assertions-par.md` §7.4(c,d), lines 548–556, at revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[attribution and source notice](../../NOTICES/KrishnaswamiSSA/README.md).
+[attribution and source notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 Krishnaswami supplied the semantics, sequentialization theorems and
 token machine. Silmaril adds the proofs and public API below. The
 [underlying SSA development](ssa-krishnaswami.md) is unchanged.
@@ -18,7 +18,7 @@ token machine. Silmaril adds the proofs and public API below. The
 Import `Silmaril.SSA.FixedFrame.Thms`. Names in this guide are relative
 to `SSA.FixedFrame` unless otherwise qualified.
 
-[PoolAgree](../../Silmaril/SSA/FixedFrame/Defs.lean) compares two ordered
+[PoolAgree](../../../Silmaril/SSA/FixedFrame/Defs.lean) compares two ordered
 pools at world `w` with known names `D`.
 
 - `safe` and `safe'` exclude a faulting next action of either thread at
@@ -37,9 +37,9 @@ at `h`, this is an equivalence by `Beside.refl`, `.symm` and `.trans`.
 
 ## Replacement in §7.4(c)
 
-[Theorems](../../Silmaril/SSA/FixedFrame/Thms.lean) ·
-[Sequentialization proof](../../Silmaril/Proofs/SSA/FixedFrame/Sequential.lean) ·
-[Pool and scheduler proofs](../../Silmaril/Proofs/SSA/FixedFrame/Pools.lean)
+[Theorems](../../../Silmaril/SSA/FixedFrame/Thms.lean) ·
+[Sequentialization proof](../../../Silmaril/Proofs/SSA/FixedFrame/Sequential.lean) ·
+[Pool and scheduler proofs](../../../Silmaril/Proofs/SSA/FixedFrame/Pools.lean)
 
 | Declaration | Result |
 | --- | --- |
@@ -68,8 +68,8 @@ local exit, so a fault cannot mask the observations in either sequential
 
 ## Strictness in §7.4(d)
 
-[Token API](../../Silmaril/SSA/FixedFrame/Token/Thms.lean) ·
-[Proof](../../Silmaril/Proofs/SSA/FixedFrame/Token.lean)
+[Token API](../../../Silmaril/SSA/FixedFrame/Token/Thms.lean) ·
+[Proof](../../../Silmaril/Proofs/SSA/FixedFrame/Token.lean)
 
 `beside_of_agreeNom` uses Krishnaswami's `Par/AlongNom.lean` theorem
 `par_congr_nom` for the forward implication on persistent threads.

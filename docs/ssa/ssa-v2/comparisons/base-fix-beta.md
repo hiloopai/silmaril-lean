@@ -1,6 +1,6 @@
 # Base S7 · Fix unfolding and folding with an active invariant
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.6 and 6.1,
 `notes/lab-assertions-theory.md` §§1.6–1.8, 8.3 and
@@ -36,7 +36,7 @@ label pairs and projections, following the **actual** unfolded syntax.
 The loop uses the empty order on unit, which is well founded and
 transitive. Thus transitivity alone cannot repair preservation with
 unrestricted read-only invariance. For the same forward step,
-[`fix_beta_total`](../../ssa-base-structure.md) already removes the
+[`fix_beta_total`](../../guides/ssa-base-structure.md) already removes the
 need for transitivity in the regular fragment.
 
 In the release test a newly acquired cell is passed to the exit that observes
@@ -86,10 +86,10 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/FixBeta/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/FixBeta/Defs.lean
-[folded]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Read.lean
-[domain]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Domain.lean
-[release]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Release.lean
-[fold]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Fold.lean
-[beside]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Beside.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/FixBeta/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/FixBeta/Defs.lean
+[folded]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Read.lean
+[domain]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Domain.lean
+[release]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Release.lean
+[fold]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Fold.lean
+[beside]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FixBeta/Beside.lean

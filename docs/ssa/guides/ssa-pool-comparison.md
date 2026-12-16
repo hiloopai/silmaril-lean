@@ -1,7 +1,7 @@
 # Uniformity of concurrent SSA iteration
 
 **Neel Krishnaswami** designed the concurrent calculus and proved the
-comparison and label rules in *ssa-v2*. See the [source notice](../../NOTICES/KrishnaswamiSSA/README.md)
+comparison and label rules in *ssa-v2*. See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 and the [source correspondence](#source-correspondence) below.
 The [counterexample](ssa-pool-uniformity.md) and its application here
 are new Silmaril work.
@@ -56,13 +56,13 @@ Under `Silmaril.SSA.PoolTraces.Comparison`, use the following headers.
 
 | Header | Main declarations |
 | --- | --- |
-| [Finite.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Finite/Thms.lean) | `SSA.Tree.rmap`, `SSA.Pool.UnifHyp`, `Le.rounds_unif`, `Le.rounds_unif'`, `showsFin_unif`, `showsFin_unif'`, `showsFin_unif_equiv` |
-| [Choice.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Choice/Thms.lean) | `SSA.Sys.AgreeM`, `SSA.Sys.XLe`, `SSA.Pool.Env.guess`, `Env.Named.guess`, `gate_sim_rel`, `guess_agree`, `BRel.take` |
-| [Thms](../../Silmaril/SSA/PoolTraces/Comparison/Thms.lean) | `SSA.Pool.MappedLoopHyp`, `infs_loop`, `divAt_loop`, `KeepsNames`, `Le.unif'`, `Le.unif`, `Equiv.unif` |
-| [Revised.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Revised/Thms.lean) | `SSA.Pool.UnifHypRev`, `LeRev.unif'`, `LeRev.unif`, `EquivRev.unif`, revised round and finite observation theorems |
-| [Labels.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Labels/Thms.lean) | `SSA.Ref.CTm.KeepsNames`, `EqSem.UnifN`, `EqSem.pool_unifN`, `CEqLab.fixUnifN`, `CEqLab.fixUnif_pool` |
-| [Labels.Revised.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Labels/Revised/Thms.lean) | `SSA.Ref.EqSemRev.Unif.unifN`, `EqSemRev.pool_unifN`, `CEqLabRev.fixUnifN`, `CEqLabRev.fixUnif_pool` |
-| [Examples.Thms](../../Silmaril/SSA/PoolTraces/Comparison/Examples/Thms.lean) | `SSA.Pool.PoolTraces.Uniformity.hypotheses`, `hypothesesRev`, `notKeepsNames`, `finiteAgreement`, `reverseLe`, `strictRev` |
+| [Finite.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Finite/Thms.lean) | `SSA.Tree.rmap`, `SSA.Pool.UnifHyp`, `Le.rounds_unif`, `Le.rounds_unif'`, `showsFin_unif`, `showsFin_unif'`, `showsFin_unif_equiv` |
+| [Choice.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Choice/Thms.lean) | `SSA.Sys.AgreeM`, `SSA.Sys.XLe`, `SSA.Pool.Env.guess`, `Env.Named.guess`, `gate_sim_rel`, `guess_agree`, `BRel.take` |
+| [Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Thms.lean) | `SSA.Pool.MappedLoopHyp`, `infs_loop`, `divAt_loop`, `KeepsNames`, `Le.unif'`, `Le.unif`, `Equiv.unif` |
+| [Revised.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Revised/Thms.lean) | `SSA.Pool.UnifHypRev`, `LeRev.unif'`, `LeRev.unif`, `EquivRev.unif`, revised round and finite observation theorems |
+| [Labels.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Labels/Thms.lean) | `SSA.Ref.CTm.KeepsNames`, `EqSem.UnifN`, `EqSem.pool_unifN`, `CEqLab.fixUnifN`, `CEqLab.fixUnif_pool` |
+| [Labels.Revised.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Labels/Revised/Thms.lean) | `SSA.Ref.EqSemRev.Unif.unifN`, `EqSemRev.pool_unifN`, `CEqLabRev.fixUnifN`, `CEqLabRev.fixUnif_pool` |
+| [Examples.Thms](../../../Silmaril/SSA/PoolTraces/Comparison/Examples/Thms.lean) | `SSA.Pool.PoolTraces.Uniformity.hypotheses`, `hypothesesRev`, `notKeepsNames`, `finiteAgreement`, `reverseLe`, `strictRev` |
 
 The label rule assumes validity of the terms, the equation for the
 bodies, purity of the label map and `CTm.KeepsNames`. The latter holds
@@ -106,7 +106,7 @@ The main comparison uses pinned safety. The new transport proof uses
 `SafeDRev.toPinned` for the premise, keeps the original observations,
 and establishes revised safety of both iterations directly. It needs
 no blanket precision assumption on formulas. The label specializations
-share the [purity predicate](../../Silmaril/SSA/KrishnaswamiRevised/Conc/TermPure/Defs.lean).
+share the [purity predicate](../../../Silmaril/SSA/KrishnaswamiRevised/Conc/TermPure/Defs.lean).
 The original and [revised](ssa-krishnaswami-revised.md) semantic judgments
 remain distinct. The projection criterion and strict refinement
 example are new proofs.
@@ -117,7 +117,7 @@ example are new proofs.
 lake build --wfail +Silmaril.SSA.PoolTraces.Comparison.Labels.Revised.Thms +Silmaril.SSA.PoolTraces.Comparison.Examples.Thms
 ```
 
-For kernel replay, use the repository's [driver](../../tools/compiler-explorer/Replay.lean)
+For kernel replay, use the repository's [driver](../../../tools/compiler-explorer/Replay.lean)
 in a separate process for each module. This replays each module's declarations
 over its compiled imports.
 

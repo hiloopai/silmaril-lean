@@ -6,7 +6,7 @@ calculus and the one-step lifting proofs. This extension uses revision
 See the [notices and third-party attribution](../../../NOTICES/KrishnaswamiSSA)
 and [pinned development](../../../Silmaril/SSA/Krishnaswami).
 The precondition construction, lifting proofs and counterexample here are new.
-They leave the pinned rules and the [coverage ledger](ssa-v2/concurrent.md)
+They leave the pinned rules and the [coverage ledger](../ssa-v2/concurrent.md)
 unchanged.
 
 ## Result for S8

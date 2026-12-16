@@ -4,7 +4,7 @@
 and proofs in *ssa-v2*. This extension uses his work with his permission.
 The source revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md),
-[public port and scholarly references](../ssa-krishnaswami.md#sources-cited-by-the-development),
+[public port and scholarly references](ssa-krishnaswami.md#sources-cited-by-the-development),
 and Ghalayini and Krishnaswami’s
 [*The Denotational Semantics of SSA*](https://arxiv.org/abs/2411.09347v2).
 The third-party works retain their own attribution and terms.

@@ -104,25 +104,25 @@ find Silmaril/{,Proofs/}SSA/LexicalComparison -name '*.lean' |
   lake env xargs -I@ env SILMARIL_REPLAY_MODULE=@ lean tools/compiler-explorer/Replay.lean
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[port]: ../../../../../Silmaril/SSA/Krishnaswami/Lex
-[iter]: ../../../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean
-[rec]: ../../../../../Silmaril/SSA/Krishnaswami/Lab/Record
-[syntax]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/Syntax/Thms.lean
-[where]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/Where
-[subst]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/Subst/Thms.lean
-[fix]: ../../../../../Silmaril/SSA/Krishnaswami/Lab/Fix
-[laws]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/WhereLaws/Thms.lean
-[bekic]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/Bekic/Thms.lean
-[api]: ../../../../../Silmaril/SSA/LexicalComparison/Thms.lean
-[targets]: ../../../../../Silmaril/SSA/LexicalComparison/Targets/Thms.lean
-[loops]: ../../../../../Silmaril/SSA/LexicalComparison/Loops/Thms.lean
-[sem]: ../../../../../Silmaril/SSA/LexicalComparison/Semantics/Thms.lean
-[paper]: ../../../../../Silmaril/SSA/LexicalComparison/Paper/Thms.lean
-[examples]: ../../../../../Silmaril/SSA/LexicalComparison/Examples.lean
-[slots]: ../../ssa-lex-equations.md#substitution-and-rewriting
-[e3]: ../../ssa-lex-equations.md#rule-correspondence
-[extra]: ../../ssa-reorder.md#lexical-additions
-[native]: ../../ssa-native-equations.md
-[reflection]: ../../ssa-lexical-reflection.md
-[expr]: ../../ssa-expression-reflection.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[port]: ../../../../Silmaril/SSA/Krishnaswami/Lex
+[iter]: ../../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean
+[rec]: ../../../../Silmaril/SSA/Krishnaswami/Lab/Record
+[syntax]: ../../../../Silmaril/SSA/Krishnaswami/Lex/Syntax/Thms.lean
+[where]: ../../../../Silmaril/SSA/Krishnaswami/Lex/Where
+[subst]: ../../../../Silmaril/SSA/Krishnaswami/Lex/Subst/Thms.lean
+[fix]: ../../../../Silmaril/SSA/Krishnaswami/Lab/Fix
+[laws]: ../../../../Silmaril/SSA/Krishnaswami/Lex/WhereLaws/Thms.lean
+[bekic]: ../../../../Silmaril/SSA/Krishnaswami/Lex/Bekic/Thms.lean
+[api]: ../../../../Silmaril/SSA/LexicalComparison/Thms.lean
+[targets]: ../../../../Silmaril/SSA/LexicalComparison/Targets/Thms.lean
+[loops]: ../../../../Silmaril/SSA/LexicalComparison/Loops/Thms.lean
+[sem]: ../../../../Silmaril/SSA/LexicalComparison/Semantics/Thms.lean
+[paper]: ../../../../Silmaril/SSA/LexicalComparison/Paper/Thms.lean
+[examples]: ../../../../Silmaril/SSA/LexicalComparison/Examples.lean
+[slots]: ../../guides/ssa-lex-equations.md#substitution-and-rewriting
+[e3]: ../../guides/ssa-lex-equations.md#rule-correspondence
+[extra]: ../../guides/ssa-reorder.md#lexical-additions
+[native]: ../../guides/ssa-native-equations.md
+[reflection]: ../../guides/ssa-lexical-reflection.md
+[expr]: ../../guides/ssa-expression-reflection.md

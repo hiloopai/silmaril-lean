@@ -136,7 +136,7 @@ does not assert a monad morphism on a common base category.
 
 The **partial** local monad admits complete Elgot iteration.
 [`completeElgot`, `completeElgot_total`, `completeElgot_iter`](../../../Silmaril/SSA/HeapLocal/Complete/Thms.lean)
-use the library’s [CALCO 2019 interface](../logic/calco2019.md) for Levy
+use the library’s [CALCO 2019 interface](../../projects/logic/calco2019.md) for Levy
 and Goncharov. Total guardedness means that **all loop bodies** are
 admitted. The loop itself may diverge. The carrier and monad operations
 are exactly `monad A true`.

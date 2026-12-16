@@ -1,6 +1,6 @@
 # Base S7 · Moving a label into a loop
 
-**Neel Krishnaswami**, *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+**Neel Krishnaswami**, *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.6 and 6.1 (S7),
 `notes/lab-assertions-theory.md` §8.3 and
@@ -93,11 +93,11 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/LoopNaturality/Defs.lean
-[api]: ../../../../../Silmaril/SSA/BasePreservation/LoopNaturality/Thms.lean
-[exit]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Exit.lean
-[rounds]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Rounds.lean
-[fail]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Failures.lean
-[calls]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Calls.lean
-[read]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Read.lean
-[release]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Release.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/LoopNaturality/Defs.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/LoopNaturality/Thms.lean
+[exit]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Exit.lean
+[rounds]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Rounds.lean
+[fail]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Failures.lean
+[calls]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Calls.lean
+[read]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Read.lean
+[release]: ../../../../Silmaril/Proofs/SSA/BasePreservation/LoopNaturality/Release.lean

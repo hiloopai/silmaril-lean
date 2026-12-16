@@ -4,8 +4,8 @@
 algebras, direct proof rules, nominal machines and standard heap programs
 used here. The source revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution and third-party terms](../../../NOTICES/KrishnaswamiSSA/README.md),
-[port guide](../ssa-krishnaswami.md) and
-[release/acquire bridge](../ssa-ra-model-bridge.md).
+[port guide](ssa-krishnaswami.md) and
+[release/acquire bridge](ssa-ra-model-bridge.md).
 
 These adapters let a contract name an actual source program and follow
 it through compilation to scheduled execution. For a closed term, a
@@ -137,7 +137,7 @@ or automatic transfer of source effect and equation laws to weak memory.
 
 [ReleaseAcquire.Spin.Thms](../../../Silmaril/SSA/SeparationInstitution/ReleaseAcquire/Spin/Thms.lean)
 compares the release/acquire lock table with the
-[bridge’s private compare-and-swap words](../ssa-ra-model-bridge.md).
+[bridge’s private compare-and-swap words](ssa-ra-model-bridge.md).
 Names are under `ReleaseAcquire.CAS`. This is a new institutional
 comparison for stage 8 of Krishnaswami’s `lab-assertions-fork.md`.
 The implementation, probe semantics and simulation are the bridge’s.
@@ -166,9 +166,9 @@ advancing divergence.
 
 ## Whole-cell memory dialects
 
-The [typed memory transfer](../ssa-typed-memory.md) connects the standard
+The [typed memory transfer](ssa-typed-memory.md) connects the standard
 model on natural-number names to the
-[whole-cell dialects](../ssa-memory-dialects.md). The whole-cell history
+[whole-cell dialects](ssa-memory-dialects.md). The whole-cell history
 model and the release/acquire scheduler above have different state spaces
 and different transfer theorems. The following interpretation is relative
 to the direct `Silmaril.SSA.MemoryDialects.Typed` interface. It keeps

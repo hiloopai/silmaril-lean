@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed the calculus, semantics and theory morphisms in
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [source and attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [claim index](ssa-v2/assertions.md#morphisms). The claims are in
+and [claim index](../ssa-v2/assertions.md#morphisms). The claims are in
 `notes/lab-assertions.md` §7, with propositions in
 `notes/lab-assertions-theory.md` §7 and outlines in
 `notes/lab-assertions-proof.md` §7. The Lean definitions and proofs below

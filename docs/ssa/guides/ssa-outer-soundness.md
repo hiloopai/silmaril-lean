@@ -24,7 +24,7 @@ include ends, covers, divergence and infinite runs. There is no depth bound.
 | Source under `lean/SSA/` | Public result and hypotheses |
 | --- | --- |
 | `Conc/EqLaw.lean`, `Conc/EqPoolGoals.lean` (L2) | `sat_outer` proves Krishnaswami’s `EqSem.Sat … true` from inner satisfaction for pools, equivariance, no invention of names, W1, local actions and precise locks. `sat_standard` discharges these hypotheses. |
-| `Conc/Rules.lean`, `Conc/Sound.lean` (T1, T2) | `mixed` uses `EqSem.ofTEq` for `false` and `EqSem.pool` for `true`. The two effect rules require an equation at `false`. `sound` then interprets both flags by pool equality using [unbounded P7](ssa-pool-bisim.md). |
+| `Conc/Rules.lean`, `Conc/Sound.lean` (T1, T2) | `mixed` uses `EqSem.ofTEq` for `false` and `EqSem.pool` for `true`. The two effect rules require an equation at `false`. `sound` then interprets both flags by pool equality using [unbounded P7](ssa-pool-bisim-counter.md). |
 | `Std/EqPoolRoCut.lean`, `Std/EqTEqEff.lean` | `standard` instantiates `sound`. In addition to the machine and lock hypotheses above, the general theorem requires W2, valid action specifications and typed equality of the signature axioms on valid terms. These imply inner satisfaction for both relations with the standard segment predicates. |
 
 The [law proof](../../../Silmaril/Proofs/SSA/OuterSoundness/Laws.lean)

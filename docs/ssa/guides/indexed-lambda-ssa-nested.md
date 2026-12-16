@@ -11,7 +11,7 @@ They leave the pinned development unchanged.
 
 Import [`Silmaril.SSA.IndexedLambdaSSA.Nested.Thms`](../../../Silmaril/SSA/IndexedLambdaSSA/Nested/Thms.lean).
 Names below are relative to `Silmaril.SSA.IndexedLambdaSSA.Nested`.
-This answers the nested native λSSA part of the [integration guide](ssa-v2/integration.md).
+This answers the nested native λSSA part of the [integration guide](../ssa-v2/integration.md).
 It covers every [written expression and region](../../../Silmaril/SSA/IndexedLambdaSSA/Defs.lean),
 including CFGs in entries, blocks and switch arms, with any number of captures or exits.
 

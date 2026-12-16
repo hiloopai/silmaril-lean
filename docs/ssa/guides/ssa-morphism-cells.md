@@ -9,7 +9,7 @@ the endpoint typings required by §4.1.
 posed C1 in *ssa-v2*, `notes/lab-assertions.md` §6.4, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. He authored the
 sequential rules, nominal outcomes and standard model. The
-[reserved-cell interpretation](../ssa-heap-typicality.md) and the
+[reserved-cell interpretation](ssa-heap-typicality.md) and the
 [standard sequential equation table](../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean)
 are earlier Silmaril work. The validation of the alternative
 interpretation against the same schemas and the resulting

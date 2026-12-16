@@ -10,7 +10,7 @@ The binary syntax and semantics follow **Jad Ghalayini and Neel Krishnaswami**,
 especially Figures 8–10 and 14–20. See also the
 [notice for Ghalayini’s thesis](../../../NOTICES/imbrem-thesis/README.md).
 
-This is new Silmaril work on the existing [Isotope calculi](../logic/lambda-iter-family.md).
+This is new Silmaril work on the existing [Isotope calculi](../../projects/logic/lambda-iter-family.md).
 It changes no source proof or equation. The corresponding intrinsic source
 calculi in `lean/SSA/Lex/Syntax.lean` and `lean/SSA/Iter/Syntax.lean` have
 different binders and typing interfaces. Their

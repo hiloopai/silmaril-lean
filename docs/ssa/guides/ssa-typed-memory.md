@@ -1,12 +1,12 @@
 # Typed concurrent SSA on whole cells
 
 **Neel Krishnaswami** wrote *SSA v2* and *The concurrent calculus*.
-The [notice](../../NOTICES/KrishnaswamiSSA/README.md) records attribution
+The [notice](../../../NOTICES/KrishnaswamiSSA/README.md) records attribution
 and provenance for revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 This direct specialization and its proofs are new Silmaril work. They
 leave the pinned development unchanged.
 
-Import [Silmaril.SSA.MemoryDialects.Typed.Thms](../../Silmaril/SSA/MemoryDialects/Typed/Thms.lean).
+Import [Silmaril.SSA.MemoryDialects.Typed.Thms](../../../Silmaril/SSA/MemoryDialects/Typed/Thms.lean).
 The result is finite partial correctness for the standard heap model.
 The [whole-cell dialect guide](ssa-memory-dialects.md) specifies each
 machine, the ordinary race test and the UB conventions.
@@ -184,12 +184,12 @@ Import the examples header to inspect transitive axioms, for example
 `#print axioms Silmaril.SSA.MemoryDialects.Typed.derived_region`.
 `make check` runs the repository-wide build and executable regressions.
 
-[defs]: ../../Silmaril/SSA/MemoryDialects/Typed/Defs.lean
-[api]: ../../Silmaril/SSA/MemoryDialects/Typed/Thms.lean
-[replay]: ../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Replay.lean
-[logic]: ../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Logic.lean
-[guard]: ../../Silmaril/SSA/MemoryDialects/Typed/Ownership/Defs.lean
-[owns]: ../../Silmaril/SSA/MemoryDialects/Typed/Ownership/Thms.lean
-[examples]: ../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean
+[defs]: ../../../Silmaril/SSA/MemoryDialects/Typed/Defs.lean
+[api]: ../../../Silmaril/SSA/MemoryDialects/Typed/Thms.lean
+[replay]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Replay.lean
+[logic]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Logic.lean
+[guard]: ../../../Silmaril/SSA/MemoryDialects/Typed/Ownership/Defs.lean
+[owns]: ../../../Silmaril/SSA/MemoryDialects/Typed/Ownership/Thms.lean
+[examples]: ../../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean
 [dialects]: ssa-memory-dialects.md
-[bit-proof]: ../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Examples.lean
+[bit-proof]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Examples.lean

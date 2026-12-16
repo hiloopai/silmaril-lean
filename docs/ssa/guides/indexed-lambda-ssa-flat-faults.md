@@ -11,7 +11,7 @@ are new Silmaril work. The pinned development is unchanged.
 
 This extends [indexed flat tables](indexed-lambda-ssa-flat.md) and
 [infinite paths under padding](indexed-lambda-ssa-flat-infinite.md).
-It addresses the flat CFG comparison in the [integration guide](ssa-v2/integration.md).
+It addresses the flat CFG comparison in the [integration guide](../ssa-v2/integration.md).
 Import [`Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms`](../../../Silmaril/SSA/IndexedLambdaSSA/Flat/Faults/Thms.lean).
 Below, `Padding` belongs to `Flat.Infinite` and `Packed` to `Flat.Faults`.
 

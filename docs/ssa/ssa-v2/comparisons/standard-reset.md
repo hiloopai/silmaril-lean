@@ -104,16 +104,16 @@ example : EqLab K (hv triangle drop) drop M ∧
 #print axioms SSA.StandardReset.cannot_separate
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [token]: reset-separation.md
 [cell]: reset-simulation.md
 [reflection]: reset-reflection.md
-[endpoints]: ../../../../../Silmaril/SSA/AddressSimulation/Endpoints/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/StandardReset/Defs.lean
-[api]: ../../../../../Silmaril/SSA/StandardReset/Thms.lean
-[clients]: ../../../../../Silmaril/SSA/StandardReset/Examples.lean
-[triangle]: ../../../../../Silmaril/Proofs/SSA/StandardReset/Triangle.lean
-[induction]: ../../../../../Silmaril/Proofs/SSA/StandardReset/Invariant.lean
-[predicates]: ../../../../../Silmaril/Proofs/SSA/StandardReset/Predicates.lean
-[ghost]: ../../../../../Silmaril/Proofs/SSA/StandardReset/Ghost.lean
-[limit]: ../../../../../Silmaril/Proofs/SSA/StandardReset/Limit.lean
+[endpoints]: ../../../../Silmaril/SSA/AddressSimulation/Endpoints/Thms.lean
+[defs]: ../../../../Silmaril/SSA/StandardReset/Defs.lean
+[api]: ../../../../Silmaril/SSA/StandardReset/Thms.lean
+[clients]: ../../../../Silmaril/SSA/StandardReset/Examples.lean
+[triangle]: ../../../../Silmaril/Proofs/SSA/StandardReset/Triangle.lean
+[induction]: ../../../../Silmaril/Proofs/SSA/StandardReset/Invariant.lean
+[predicates]: ../../../../Silmaril/Proofs/SSA/StandardReset/Predicates.lean
+[ghost]: ../../../../Silmaril/Proofs/SSA/StandardReset/Ghost.lean
+[limit]: ../../../../Silmaril/Proofs/SSA/StandardReset/Limit.lean

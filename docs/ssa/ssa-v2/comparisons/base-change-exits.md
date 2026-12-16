@@ -85,13 +85,13 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/ChangeExits/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/ChangeExits/Defs.lean
-[records]: ../../../../../Silmaril/SSA/RecordSaturation/Thms.lean
-[region]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Region.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Weakening.lean
-[caller]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Caller.lean
-[examples]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Observed.lean
-[edits]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Context.lean
-[par]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Parallel.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/ChangeExits/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/ChangeExits/Defs.lean
+[records]: ../../../../Silmaril/SSA/RecordSaturation/Thms.lean
+[region]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Region.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Weakening.lean
+[caller]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Caller.lean
+[examples]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Observed.lean
+[edits]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Context.lean
+[par]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ChangeExits/Parallel.lean

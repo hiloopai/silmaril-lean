@@ -182,4 +182,4 @@ lake env leanchecker --fresh Silmaril.SSA.PowersetStructural.Checks
 [ghosts]: ../../../Silmaril/SSA/PowersetNormal/Defs.lean
 [frame]: ../../../Silmaril/SSA/PowersetFrame/Thms.lean
 [c1]: ssa-powerset-c1.md
-[base]: ssa-v2/comparisons/base-insertion.md
+[base]: ../ssa-v2/comparisons/base-insertion.md

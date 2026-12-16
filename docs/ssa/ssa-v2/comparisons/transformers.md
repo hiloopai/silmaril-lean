@@ -1,6 +1,6 @@
 # Assertion transformers and the powerset calculus
 
-**[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md)** wrote
+**[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)** wrote
 the three designs below in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Paths are relative to
 `notes/`. Silmaril supplies the proofs, countermodels and presentations
@@ -60,21 +60,21 @@ make check CHECK_TARGETS="+Silmaril.SSA.PowersetComparison.Thms +Silmaril.SSA.Po
 lake env leanchecker --fresh Silmaril.SSA.PowersetComparison.Thms
 ```
 
-[api]: ../../../../../Silmaril/SSA/PowersetComparison/Thms.lean
-[client]: ../../../../../Silmaril/SSA/PowersetComparison/Tests.lean
-[pure]: ../../../../../Silmaril/SSA/PowersetComparison/Pure/Thms.lean
-[ghostdef]: ../../../../../Silmaril/SSA/PowersetComparison/Ghost/Defs.lean
-[ghost]: ../../../../../Silmaril/SSA/PowersetComparison/Ghost/Thms.lean
-[enum]: ../../../../../Silmaril/SSA/PowersetComparison/Enumeration/Thms.lean
-[guard]: ../../../../../Silmaril/SSA/PowersetComparison/Guarded/Thms.lean
-[bit]: ../../../../../Silmaril/SSA/PowersetComparison/Limits/Thms.lean
-[unit]: ../../../../../Silmaril/SSA/PowersetComparison/UnitAction/Thms.lean
-[closure]: ../../../../../Silmaril/SSA/PowersetComparison/Closure/Thms.lean
-[transport]: ../../../../../Silmaril/SSA/PowersetComparison/Transport/Thms.lean
-[reserve]: ../../../../../Silmaril/SSA/PowersetComparison/Reserve/Thms.lean
-[template]: ../../../../../Silmaril/SSA/AssertionCompleteness/Schema/Thms.lean
-[abstract]: ../../../../../Silmaril/SSA/AssertionIdeas/Abstract/Defs.lean
-[ideas]: ../../../../../Silmaril/SSA/AssertionIdeas/README.md
-[powerset]: ../../../../../Silmaril/SSA/AssertionPowerset.md
-[exchange]: ../../../../../Silmaril/SSA/RegionExchange.md
-[sigma]: ../../../../../Silmaril/SSA/AssertionSigma/README.md
+[api]: ../../../../Silmaril/SSA/PowersetComparison/Thms.lean
+[client]: ../../../../Silmaril/SSA/PowersetComparison/Tests.lean
+[pure]: ../../../../Silmaril/SSA/PowersetComparison/Pure/Thms.lean
+[ghostdef]: ../../../../Silmaril/SSA/PowersetComparison/Ghost/Defs.lean
+[ghost]: ../../../../Silmaril/SSA/PowersetComparison/Ghost/Thms.lean
+[enum]: ../../../../Silmaril/SSA/PowersetComparison/Enumeration/Thms.lean
+[guard]: ../../../../Silmaril/SSA/PowersetComparison/Guarded/Thms.lean
+[bit]: ../../../../Silmaril/SSA/PowersetComparison/Limits/Thms.lean
+[unit]: ../../../../Silmaril/SSA/PowersetComparison/UnitAction/Thms.lean
+[closure]: ../../../../Silmaril/SSA/PowersetComparison/Closure/Thms.lean
+[transport]: ../../../../Silmaril/SSA/PowersetComparison/Transport/Thms.lean
+[reserve]: ../../../../Silmaril/SSA/PowersetComparison/Reserve/Thms.lean
+[template]: ../../../../Silmaril/SSA/AssertionCompleteness/Schema/Thms.lean
+[abstract]: ../../../../Silmaril/SSA/AssertionIdeas/Abstract/Defs.lean
+[ideas]: ../../../../Silmaril/SSA/AssertionIdeas/README.md
+[powerset]: ../../../../Silmaril/SSA/AssertionPowerset.md
+[exchange]: ../../../../Silmaril/SSA/RegionExchange.md
+[sigma]: ../../../../Silmaril/SSA/AssertionSigma/README.md

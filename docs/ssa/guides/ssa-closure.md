@@ -71,7 +71,7 @@ set -eu
 lake --wfail build +Silmaril.Proofs.SSA.SSAClosure.Axioms
 tmp=$(mktemp -d)
 awk '/^```lean$/{p=1;next} /^```$/{p=0} p' \
-  docs/projects/compilers/ssa-closure.md > "$tmp/Client.lean"
+  docs/ssa/guides/ssa-closure.md > "$tmp/Client.lean"
 lake env lean -DautoImplicit=false -DwarningAsError=true "$tmp/Client.lean"
 ```
 
@@ -141,7 +141,7 @@ example (k x y : Nat) :
   [*The Denotational Semantics of SSA*][ssa] is a separate question.
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
-[ordinary]: ssa-v2/comparisons/ordinary.md
+[ordinary]: ../ssa-v2/comparisons/ordinary.md
 [lg]: ssa-parameters-lg.md
 [sharing]: ssa-sharing.md
 [ssa]: https://arxiv.org/abs/2411.09347v2

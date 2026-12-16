@@ -116,17 +116,17 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/GhostKeyTransfer/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/GhostKeyTransfer/Defs.lean
-[markers]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Markers.lean
-[uniform]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Uniform.lean
-[ops]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Operations.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Replay.lean
-[restriction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Restriction.lean
-[comparison]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Comparison.lean
-[fixed]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Fixed.lean
-[donors]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Donors.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/GhostKeyTransfer/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/GhostKeyTransfer/Defs.lean
+[markers]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Markers.lean
+[uniform]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Uniform.lean
+[ops]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Operations.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Replay.lean
+[restriction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Restriction.lean
+[comparison]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Comparison.lean
+[fixed]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Fixed.lean
+[donors]: ../../../../Silmaril/Proofs/SSA/BasePreservation/GhostKeyTransfer/Donors.lean
 [test]: base-isolated-cell.md
 [stage]: stage-isolated-observations.md
 [confined]: base-protected-names.md

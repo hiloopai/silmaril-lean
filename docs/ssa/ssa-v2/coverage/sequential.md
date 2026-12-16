@@ -156,22 +156,22 @@ example : Rgn.Eqv (round (bindUnit S)) (bindUnit S) ∧ round (bindUnit S) ≠ b
 #print axioms SSA.Sharing.Verbatim.round_eq
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [papers]: ../papers.md
 [index]: ../sequential.md
 [acceptance]: ../sequential-acceptance.md
-[denot]: ../../../../../Silmaril/SSA/Krishnaswami/Trans/Denot/Thms.lean
-[reindex]: ../../../../../Silmaril/SSA/CalculiTranslations/Reindexing/Thms.lean
-[weaker]: ../../../../../Silmaril/SSA/CalculiTranslations/Reindexing/Checks.lean
-[back]: ../../../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean
-[atoms]: ../../../../../Silmaril/SSA/SSASharing/Verbatim/Checks.lean
-[verbatim]: ../../../../../Silmaril/SSA/SSASharing/Verbatim/Thms.lean
+[denot]: ../../../../Silmaril/SSA/Krishnaswami/Trans/Denot/Thms.lean
+[reindex]: ../../../../Silmaril/SSA/CalculiTranslations/Reindexing/Thms.lean
+[weaker]: ../../../../Silmaril/SSA/CalculiTranslations/Reindexing/Checks.lean
+[back]: ../../../../Silmaril/SSA/Krishnaswami/Lex/Back/Thms.lean
+[atoms]: ../../../../Silmaril/SSA/SSASharing/Verbatim/Checks.lean
+[verbatim]: ../../../../Silmaril/SSA/SSASharing/Verbatim/Thms.lean
 [found]: ../comparisons/foundations.md
 [trans]: ../comparisons/translations.md
 [purity]: ../current.md#eec-duality-and-purity
-[puremodel]: ../../../../../Silmaril/SSA/ModelPurity/README.md
+[puremodel]: ../../../../Silmaril/SSA/ModelPurity/README.md
 [lex]: ../comparisons/lexical.md
-[sharing]: ../../ssa-sharing.md
+[sharing]: ../../guides/ssa-sharing.md
 [ord]: ../comparisons/ordinary.md
-[nest]: ../../ssa-nesting.md
-[closure]: ../../ssa-closure.md
+[nest]: ../../guides/ssa-nesting.md
+[closure]: ../../guides/ssa-closure.md

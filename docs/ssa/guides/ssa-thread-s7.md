@@ -4,7 +4,7 @@
 definitions and proofs in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
-[scholarly sources](../ssa-krishnaswami.md#sources-cited-by-the-development).
+[scholarly sources](ssa-krishnaswami.md#sources-cited-by-the-development).
 This audit concerns `notes/concurrent/theorems.md` §6.1 (S7 and S11),
 `proofs-syntax.md`, `syntax.md` §3 and `equations.md` §4 in that directory.
 The port and rules are unchanged. The table and the
@@ -403,7 +403,7 @@ from collections import Counter
 from pathlib import Path
 import re
 
-text = Path("docs/projects/compilers/ssa-thread-s7.md").read_text()
+text = Path("docs/ssa/guides/ssa-thread-s7.md").read_text()
 root = Path("Silmaril/SSA/Krishnaswami")
 for title, path, n in [
     ("CDer", "Conc/Rules/Thms.lean", 116),
@@ -423,7 +423,7 @@ for title, path, n in [
 ```
 
 [api]: ../../../Silmaril/SSA/ThreadS7/Thms.lean
-[checklist]: ssa-v2/release.md#s7-and-eliminating-a-typing-premise
+[checklist]: ../ssa-v2/release.md#s7-and-eliminating-a-typing-premise
 [examples]: ../../../Silmaril/SSA/ThreadS7/Examples.lean
 [der]: ../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
 [law]: ../../../Silmaril/SSA/Krishnaswami/Conc/EqLaw/Thms.lean
@@ -434,7 +434,7 @@ for title, path, n in [
 [stdrewrite]: ../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean
 [alloc]: ../../../Silmaril/SSA/RestrictiveExits/Allocating.lean
 [total]: ../../../Silmaril/SSA/RestrictiveExits/Terminating/Thms.lean
-[rules]: ssa-v2/comparisons/rules.md#threaded-judgements
+[rules]: ../ssa-v2/comparisons/rules.md#threaded-judgements
 [beta]: ../../../Silmaril/SSA/Krishnaswami/Conc/MetaBeta/Thms.lean
 [betalab]: ../../../Silmaril/SSA/Krishnaswami/Conc/MetaBetaLab/Thms.lean
 [inv]: ../../../Silmaril/SSA/Krishnaswami/Conc/MetaInv/Thms.lean

@@ -264,22 +264,22 @@ API and use e.g. `#print axioms Silmaril.SSA.MemoryDialects.full_ra_iff`.
 For kernel replay of a single module use
 `SILMARIL_REPLAY_MODULE=Silmaril.Proofs.SSA.MemoryDialects.History lake env lean tools/compiler-explorer/Replay.lean`.
 
-[notice]: ../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [dkl]: https://doi.org/10.1145/3715096
 [locks]: https://doi.org/10.1007/978-3-540-76637-7_3
 [tso]: https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-745.html
-[api]: ../../Silmaril/SSA/MemoryDialects/Thms.lean
-[machines]: ../../Silmaril/SSA/MemoryDialects/Defs.lean
-[ladder]: ../../Silmaril/SSA/MemoryDialects/Ladder/Defs.lean
-[race]: ../../Silmaril/SSA/MemoryDialects/Race/Defs.lean
-[history]: ../../Silmaril/SSA/MemoryDialects/History/Defs.lean
-[sim]: ../../Silmaril/Proofs/SSA/MemoryDialects/Simulation.lean
-[simra]: ../../Silmaril/Proofs/SSA/MemoryDialects/History.lean
-[coherence]: ../../Silmaril/Proofs/SSA/MemoryDialects/Coherence.lean
-[top]: ../../Silmaril/Proofs/SSA/MemoryDialects/Ladder.lean
-[logic]: ../../Silmaril/SSA/MemoryDialects/Separation/Thms.lean
-[store]: ../../Silmaril/Logic/Separation/FirstOrder/Defs.lean
-[litmus]: ../../Silmaril/SSA/MemoryDialects/Litmus/Thms.lean
-[tests]: ../../Silmaril/SSA/MemoryDialects/Tests.lean
-[sailra]: ../../Silmaril/Machine/MemInterface/V2/Sail/RA.md
-[sailub]: ../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB.md
+[api]: ../../../Silmaril/SSA/MemoryDialects/Thms.lean
+[machines]: ../../../Silmaril/SSA/MemoryDialects/Defs.lean
+[ladder]: ../../../Silmaril/SSA/MemoryDialects/Ladder/Defs.lean
+[race]: ../../../Silmaril/SSA/MemoryDialects/Race/Defs.lean
+[history]: ../../../Silmaril/SSA/MemoryDialects/History/Defs.lean
+[sim]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Simulation.lean
+[simra]: ../../../Silmaril/Proofs/SSA/MemoryDialects/History.lean
+[coherence]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Coherence.lean
+[top]: ../../../Silmaril/Proofs/SSA/MemoryDialects/Ladder.lean
+[logic]: ../../../Silmaril/SSA/MemoryDialects/Separation/Thms.lean
+[store]: ../../../Silmaril/Logic/Separation/FirstOrder/Defs.lean
+[litmus]: ../../../Silmaril/SSA/MemoryDialects/Litmus/Thms.lean
+[tests]: ../../../Silmaril/SSA/MemoryDialects/Tests.lean
+[sailra]: ../../../Silmaril/Machine/MemInterface/V2/Sail/RA.md
+[sailub]: ../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB.md

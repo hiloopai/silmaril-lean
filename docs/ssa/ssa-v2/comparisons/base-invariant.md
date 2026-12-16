@@ -3,7 +3,7 @@
 Neel Krishnaswami’s *ssa-v2*, `notes/lab-assertions.md` §6.1
 and `notes/lab-assertions-theory.md` §§1.6, 1.8, 8.3, at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md).
+See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 These are new results for the pinned `Ref.Der`. The notes pose
 the reverse direction as a question.
 
@@ -78,9 +78,9 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Invariant/Thms.lean
-[terms]: ../../../../../Silmaril/SSA/BasePreservation/Invariant/Defs.lean
-[round]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/RoundTrip.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Probe.lean
-[rules]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Necessary.lean
-[runs]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Failure.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Invariant/Thms.lean
+[terms]: ../../../../Silmaril/SSA/BasePreservation/Invariant/Defs.lean
+[round]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/RoundTrip.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Probe.lean
+[rules]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Necessary.lean
+[runs]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Invariant/Failure.lean

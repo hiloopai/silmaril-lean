@@ -99,7 +99,7 @@ These use different environment or observation hypotheses.
 
 ### Split a current history heap
 
-This client of the [418a92e library](../../../ssa-krishnaswami-dec16.md)
+This client of the [418a92e library](../../guides/ssa-krishnaswami-dec16.md)
 proves the heap case of the separating-conjunction law. The two
 predicates can be arbitrary. The forward implication splits **this
 very memory** into parts with the required last values. The reverse
@@ -218,7 +218,7 @@ There are two erasures with different conclusions.
   the partial counterparts of enabled total fix, fork and join.
   Exclude read-only invariance and both effect transfers. Region retyping may lower the mode and returns
   a grade bounded in the semantic effect order. For the earlier
-  calculus use the [S7 table by direction](../../ssa-thread-s7.md).
+  calculus use the [S7 table by direction](../../guides/ssa-thread-s7.md).
 
 ### Effects and directional refinement
 
@@ -380,24 +380,24 @@ For **Silmaril** use the [warning-fatal import and axiom tests](../current.md#ch
 Those tests include both clients above and the
 [record client](../release.md#from-weakening-to-record-equations).
 
-[port]: ../../../ssa-krishnaswami-9ba.md
-[one]: ../../../../../Silmaril/SSA/EffectResults/Unit/Thms.lean
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
-[revised]: ../../../../../Silmaril/SSA/KrishnaswamiDec16/Conc/Rules/Thms.lean
-[protected]: ../../../../../Silmaril/SSA/BaseRuleRepair/Protected/Thms.lean
-[returns]: ../../../../../Silmaril/SSA/ReturningRecords/README.md
-[records]: ../../../../../Silmaril/SSA/RecordDerivations/README.md
-[cuts]: ../../../../../Silmaril/SSA/WitnessCuts/README.md
-[binary]: ../../../../../Silmaril/SSA/WitnessCuts/Binary/README.md
-[packets]: ../../../../../Silmaril/SSA/WitnessPackets/README.md
-[basis]: ../../../../../Silmaril/SSA/RecordBasis/README.md
-[scheduler]: ../../../../../Silmaril/SSA/ReturningRecords/README.md#why-exclude-scheduler-choice
+[port]: ../../guides/ssa-krishnaswami-9ba.md
+[one]: ../../../../Silmaril/SSA/EffectResults/Unit/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[der]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[revised]: ../../../../Silmaril/SSA/KrishnaswamiDec16/Conc/Rules/Thms.lean
+[protected]: ../../../../Silmaril/SSA/BaseRuleRepair/Protected/Thms.lean
+[returns]: ../../../../Silmaril/SSA/ReturningRecords/README.md
+[records]: ../../../../Silmaril/SSA/RecordDerivations/README.md
+[cuts]: ../../../../Silmaril/SSA/WitnessCuts/README.md
+[binary]: ../../../../Silmaril/SSA/WitnessCuts/Binary/README.md
+[packets]: ../../../../Silmaril/SSA/WitnessPackets/README.md
+[basis]: ../../../../Silmaril/SSA/RecordBasis/README.md
+[scheduler]: ../../../../Silmaril/SSA/ReturningRecords/README.md#why-exclude-scheduler-choice
 [history]: ../corrections.md#history-frames-and-erased-results-at-b387723
-[moving]: ../../../../../Silmaril/SSA/RAMovingFrame/README.md
-[pools]: ../../../../../Silmaril/SSA/RAVPool/README.md
-[private-cas]: ../../../ssa-ra-model-bridge.md#memory-resident-spin-locks
-[exec]: ../../../ssa-exec-ghost.md
-[effects]: ../../../ssa-effect-results.md
-[fork]: ../../../ssa-krishnaswami-b387.md
-[morphisms]: ../../../../../Silmaril/SSA/ConcurrentMorphisms/README.md
+[moving]: ../../../../Silmaril/SSA/RAMovingFrame/README.md
+[pools]: ../../../../Silmaril/SSA/RAVPool/README.md
+[private-cas]: ../../guides/ssa-ra-model-bridge.md#memory-resident-spin-locks
+[exec]: ../../guides/ssa-exec-ghost.md
+[effects]: ../../guides/ssa-effect-results.md
+[fork]: ../../guides/ssa-krishnaswami-b387.md
+[morphisms]: ../../../../Silmaril/SSA/ConcurrentMorphisms/README.md

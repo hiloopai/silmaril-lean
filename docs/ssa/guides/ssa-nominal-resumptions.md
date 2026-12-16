@@ -8,7 +8,7 @@ lines 155–179. The note proposes a final coalgebra
 [Goncharov, Rauch, Schröder and Jakob, *Unguarded Recursion on Coinductive
 Resumptions*](https://arxiv.org/abs/1405.0854v4) for a free extension of a
 complete Elgot monad. The following are new Silmaril proofs and corrections.
-The [source audit](ssa-v2/coverage/models.md#lab-assertions-monad) and the
+The [source audit](../ssa-v2/coverage/models.md#lab-assertions-monad) and the
 pinned development are unchanged.
 
 **The bounded functor has a final coalgebra. The specified operations fail
@@ -221,7 +221,7 @@ Arrows are natural monad morphisms preserving the chosen iteration.
    `embed_out` and `step_out` describe one observation of a base
    computation and a suspension. `generator_insertNodes` determines the
    map from the free monad. The proof uses [Levy and Goncharov, CALCO
-   2019, Article 13](../logic/calco2019.md), in particular
+   2019, Article 13](../../projects/logic/calco2019.md), in particular
    `Maybe.resumption_freeOn` and `Exception.freeExtension_total`.
 
 The coproduct here imposes no tensorial strength condition on objects

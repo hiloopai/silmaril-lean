@@ -1,6 +1,6 @@
 # Base S7 · Changing either parallel thread
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §6.1,
 `notes/lab-assertions-theory.md` §§1.8, 8.3 and
@@ -43,7 +43,7 @@ typing of the composition with an immediate unit return as sibling
 and continuation. [Framing][return] recovers any part of the input
 assigned to that sibling. `beside_iff` gives both directions in
 partial mode at `Fx.none` when the thread satisfies `RTm.Thr`.
-[Instantiate][ghost] this with the [read and observation](../../ssa-base-structure.md)
+[Instantiate][ghost] this with the [read and observation](../../guides/ssa-base-structure.md)
 or the [cell-release round trip](base-invariant.md). The stoup step
 preserves the entire tree and therefore also the thread predicate.
 
@@ -86,11 +86,11 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Parallel/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Parallel/Defs.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Cut.lean
-[grade]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Grade.lean
-[distinct]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Separation.lean
-[transport]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Transport.lean
-[return]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Return.lean
-[ghost]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Beside.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Parallel/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Parallel/Defs.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Cut.lean
+[grade]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Grade.lean
+[distinct]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Separation.lean
+[transport]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Transport.lean
+[return]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Return.lean
+[ghost]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Parallel/Beside.lean

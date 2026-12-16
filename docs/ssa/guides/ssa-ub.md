@@ -1946,7 +1946,7 @@ lake build --wfail +Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSS
 
 [ordered]: ../../../Silmaril/Raw/SSA/Isotope/Institution/Refinement/Ordered.lean
 [obs]: ../../../Silmaril/Raw/SSA/Isotope/Institution/Observational/Basic.lean
-[compiler]: ../compiles-to.md
+[compiler]: ../../projects/compiles-to.md
 [primitive]: ../../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/Primitive/Thms.lean
 [instr]: ../../../Silmaril/Raw/SSA/Isotope/Institution/InstrSig.lean
 [sigmap]: ../../../Silmaril/Raw/SSA/Isotope/Morphism/Instructions/Signature.lean

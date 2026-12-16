@@ -3,9 +3,9 @@
 **Neel Krishnaswami** wrote *ssa-v2*, including the calculus, the nominal
 heap semantics and questions C1 and C2. The source revision is
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[attribution and permission notice](../../NOTICES/KrishnaswamiSSA/README.md),
+[attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md),
 [port guide](ssa-krishnaswami.md) and
-[AssertionCompleteness guide](../../Silmaril/SSA/AssertionCompleteness/README.md).
+[AssertionCompleteness guide](../../../Silmaril/SSA/AssertionCompleteness/README.md).
 The proofs, counterexample and term quotient below are **new Silmaril work**.
 They leave the pinned calculus and its axioms unchanged.
 
@@ -23,15 +23,15 @@ lake build --wfail +Silmaril.SSA.HeapTypicality.Thms \
 
 | Question in *ssa-v2* | New Lean API | Result |
 | --- | --- | --- |
-| `notes/lab-assertions.md` §§5.1, 6.4, C1 | [`specified_iff`, `rigid`, `typical`](../../Silmaril/SSA/HeapTypicality/Thms.lean) | For fixed points-to and finite heaps, truth in the standard model transfers to every specified implementation, including on recursive real programs. |
-| Same, varying points-to | [`Reserved.not_typical`, `Reserved.sound`](../../Silmaril/SSA/HeapTypicality/Reserved/Thms.lean) | The transfer fails in a two-model class satisfying the pinned sequential soundness hypotheses. |
-| Same, C1 term model and `notes/lab-assertions-ideas.md` §6.5 | [`Terms.uniform`, `Terms.faithful`](../../Silmaril/SSA/HeapTypicality/Terms/Thms.lean), `criterion`, `uniform_blocks` | A quotient by standard derivations has one interpretation across the fixed class. The fragment below admits complete representation and reflection of equality. |
-| `notes/lab-assertions.md` §§4.10, 6.4, C2 and `notes/lab-assertions-theory.md` §8.1 | [`block_total`, `normalizable_iff`, `equation_iff`, `complete`](../../Silmaril/SSA/HeapTypicality/Blocks/Thms.lean) | Relative completeness on bounded owned heaps for direct single-exit blocks when one side leaves at most one private name live. |
-| `notes/lab-assertions-ideas.md` §6.6 | [`Examples.putBack_eq`, `Examples.alloc_iff`](../../Silmaril/SSA/HeapTypicality/Examples/Thms.lean) | Read and write-back disappear even with unknown contents. Two retained allocations defeat the functional one-name form. |
+| `notes/lab-assertions.md` §§5.1, 6.4, C1 | [`specified_iff`, `rigid`, `typical`](../../../Silmaril/SSA/HeapTypicality/Thms.lean) | For fixed points-to and finite heaps, truth in the standard model transfers to every specified implementation, including on recursive real programs. |
+| Same, varying points-to | [`Reserved.not_typical`, `Reserved.sound`](../../../Silmaril/SSA/HeapTypicality/Reserved/Thms.lean) | The transfer fails in a two-model class satisfying the pinned sequential soundness hypotheses. |
+| Same, C1 term model and `notes/lab-assertions-ideas.md` §6.5 | [`Terms.uniform`, `Terms.faithful`](../../../Silmaril/SSA/HeapTypicality/Terms/Thms.lean), `criterion`, `uniform_blocks` | A quotient by standard derivations has one interpretation across the fixed class. The fragment below admits complete representation and reflection of equality. |
+| `notes/lab-assertions.md` §§4.10, 6.4, C2 and `notes/lab-assertions-theory.md` §8.1 | [`block_total`, `normalizable_iff`, `equation_iff`, `complete`](../../../Silmaril/SSA/HeapTypicality/Blocks/Thms.lean) | Relative completeness on bounded owned heaps for direct single-exit blocks when one side leaves at most one private name live. |
+| `notes/lab-assertions-ideas.md` §6.6 | [`Examples.putBack_eq`, `Examples.alloc_iff`](../../../Silmaril/SSA/HeapTypicality/Examples/Thms.lean) | Read and write-back disappear even with unknown contents. Two retained allocations defeat the functional one-name form. |
 
 ## What stays fixed in C1
 
-[The class](../../Silmaril/SSA/HeapTypicality/Defs.lean) fixes any infinite
+[The class](../../../Silmaril/SSA/HeapTypicality/Defs.lean) fixes any infinite
 name type with decidable equality, `Std.sig`, all base types,
 `Val N` (numbers and pointers), pure instructions, finite partial maps,
 disjoint union, the empty heap, singleton points-to, and scheduler choice.
@@ -60,7 +60,7 @@ and persistence independently of any concurrent judgement.
 
 ### Why fixing the pure data alone is insufficient
 
-[Reserved](../../Silmaril/SSA/HeapTypicality/Reserved/Defs.lean) keeps
+[Reserved](../../../Silmaril/SSA/HeapTypicality/Reserved/Defs.lean) keeps
 the data, pointer injection, finite maps, separation and scheduler. It
 stores logical number `n` as physical number `n+1` and stores pointers
 unchanged. Read decodes, write and allocation encode, and free erases.
@@ -86,7 +86,7 @@ here. The counterexample is for the stated Lean class.
 
 ## Deriving heap equations
 
-[`Block A d n`](../../Silmaril/SSA/HeapTypicality/Blocks/Defs.lean)
+[`Block A d n`](../../../Silmaril/SSA/HeapTypicality/Blocks/Defs.lean)
 permits pure lets, pair destructuring, sum cases, abort, the four heap
 actions and jumps to the single stoup of type `arr A`. The indices bound
 depth and allocations per path. All pure arguments are allowed.
@@ -138,7 +138,7 @@ functional normal form only.
 
 ## Term model and open questions
 
-[`Terms`](../../Silmaril/SSA/HeapTypicality/Terms/Defs.lean) takes real
+[`Terms`](../../../Silmaril/SSA/HeapTypicality/Terms/Defs.lean) takes real
 terms with derivable self-equations at fixed boundaries and quotients
 them by `Ref.Der`. Stoup binding, consequence and framing descend to
 classes. Restriction to the sides of a disjunction jointly detects

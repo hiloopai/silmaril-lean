@@ -2,13 +2,13 @@
 
 **Neel Krishnaswami** designed the model and wrote the underlying definitions
 and proofs in *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [source notice](../../NOTICES/KrishnaswamiSSA/README.md). The
+See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md). The
 `notes/concurrent/` Git tree is `453f92403bc3f1de55df6dc5fac2be2c390e7d80`.
 The following Lean developments are new Silmaril proofs of results described
 there. They reuse the original nominal action, resource algebra, pool rules,
 systems and observations.
 
-Import [`Silmaril.SSA.PoolTraces.Thms`](../../Silmaril/SSA/PoolTraces/Thms.lean).
+Import [`Silmaril.SSA.PoolTraces.Thms`](../../../Silmaril/SSA/PoolTraces/Thms.lean).
 The namespace is `SSA.Pool.PoolTraces`.
 
 ## Named words
@@ -40,7 +40,7 @@ is assumed.
 
 ## Exact finite traces and the limit for infinite traces
 
-Import [`History.Thms`](../../Silmaril/SSA/PoolTraces/History/Thms.lean)
+Import [`History.Thms`](../../../Silmaril/SSA/PoolTraces/History/Thms.lean)
 for the stronger characterization of §5.10. The declarations are in
 `SSA.Pool.PoolTraces.History`.
 
@@ -57,7 +57,7 @@ for the stronger characterization of §5.10. The declarations are in
 Krishnaswami's `lean.md` §4 item 10 describes a trace as an environment
 with one move from each state. A new counterexample shows why fixing all
 the future names of such a path changes the infinite comparison. Import
-[`Names.Thms`](../../Silmaril/SSA/PoolTraces/Names/Thms.lean).
+[`Names.Thms`](../../../Silmaril/SSA/PoolTraces/Names/Thms.lean).
 The declarations below are in `SSA.Pool.PoolTraces.Names`.
 
 1. `equivalent` instantiates Krishnaswami's `EquivS.newlock_destroy`

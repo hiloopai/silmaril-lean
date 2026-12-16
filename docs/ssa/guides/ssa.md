@@ -11,10 +11,10 @@ that machine function" against definitions a reviewer can read.
 
 Every module is in the root `Silmaril` library; there is no executable.
 
-The [LambdaIter family matrix](../logic/lambda-iter-family.md) records the assumptions of
+The [LambdaIter family matrix](../../projects/logic/lambda-iter-family.md) records the assumptions of
 the semantics comparisons and the forward flat SSA/RTL commuting square.
 
-The [LetIter heap reindexing note](../logic/letiter-heap-reindexing.md) describes the typed
+The [LetIter heap reindexing note](../../projects/logic/letiter-heap-reindexing.md) describes the typed
 allocation dialect and its finite trace theorem.
 
 ## The calculi and translations
@@ -70,12 +70,12 @@ bridge relates the two.
 | Categorical support | `Silmaril.Semantics.Categories.Thms` | re-exports Raw premonoidal, Freyd, distributive Freyd and Elgot-monad category theory used by the categorical let-iter semantics |
 | Behaviours | `Silmaril.Semantics.Behaviour.Thms` | re-exports Raw labelled traces, contracts, refinement, the compilation relation `Implements`, simulation conventions and equivalence over `Silmaril.Machine.Behaviour` |
 | LetIter denotational soundness | `Silmaril.SSA.Isotope.LetIter.Thms` | proof-relevant typed equations preserve direct monadic denotations and the corresponding categorical arrows in the Kleisli model of a lawful Elgot monad |
-| LetParIter | [Use and model contract](../logic/letpariter.md) | Independent typed pairing in the shared let syntax, native feedback, and monadic soundness under explicit parallel laws |
+| LetParIter | [Use and model contract](../../projects/logic/letpariter.md) | Independent typed pairing in the shared let syntax, native feedback, and monadic soundness under explicit parallel laws |
 | λSSA categorical semantics | `Silmaril.SSA.Isotope.LambdaSSA.Categorical.{Defs,Thms}` | expression and region denotation graphs, totality for exact typing, and uniqueness under the respective coherence hypotheses |
 | Let-family institutions | `Silmaril.SSA.Isotope.Institution.Thms` | re-exports the Raw equational institutions of let-seq, let-case and let-iter, inclusion comorphisms with borrowing, syntactic initiality, refinement institutions and `eqToRef`, observational institutions and `iterSSAIso` |
-| Native relational institutions | [Sequential Isotope institutions](../logic/isotope-relational-institutions.md) | Exact typed LetSeq, LetCase and LetIter equations, primitive relational models, and satisfaction under signature change |
-| LetParIter institution | [Model and sentence API](../logic/letpariter-institution.md) | Exact native equations, strict Elgot model arrows, signature reducts, and satisfaction on the embedded LetIter fragment |
-| Cross-tier institution adapters | [Comparison contracts](../logic/isotope-institution-adapters.md) | Exact witness maps, signature reducts, and satisfaction comparisons across six tiers |
+| Native relational institutions | [Sequential Isotope institutions](../../projects/logic/isotope-relational-institutions.md) | Exact typed LetSeq, LetCase and LetIter equations, primitive relational models, and satisfaction under signature change |
+| LetParIter institution | [Model and sentence API](../../projects/logic/letpariter-institution.md) | Exact native equations, strict Elgot model arrows, signature reducts, and satisfaction on the embedded LetIter fragment |
+| Cross-tier institution adapters | [Comparison contracts](../../projects/logic/isotope-institution-adapters.md) | Exact witness maps, signature reducts, and satisfaction comparisons across six tiers |
 | Free UB | [Construction and coverage](ssa-ub.md) | Fresh instruction symbols, a monad on ordered specifications, greatest elements in the initial syntax quotient, and a typed LetCase translation |
 | Thesis initiality | `Silmaril.SSA.Thesis.Thms` | re-exports the Raw port of the thesis λiter and λcase (`Silmaril.Raw.SSA.Thesis`): `Syn.isInitial` in `Alg S`, equational completeness |
 | Thesis categorical models | `Silmaril.SSA.Thesis.Categorical.Thms` | λiter derivations denoted in strong Elgot Freyd categories, `Alg.ofCategorical`, initiality into those models, non-vacuity of `Alg S` |
@@ -396,7 +396,7 @@ tensor isomorphisms. The paper's Freyd interface instead takes the
 computation unit and tensor as Cartesian structure in the pure wide
 subcategory. [The Denotational Semantics of SSA, Definition 5.3](https://arxiv.org/abs/2411.09347)
 
-The [ordered parallel composition guide](../logic/letpariter-ordered-freyd.md) describes the extra
+The [ordered parallel composition guide](../../projects/logic/letpariter-ordered-freyd.md) describes the extra
 Freyd model laws for independent branches sharing a LetIter context.
 It records the Lean interchange lemmas and the concrete Brookes boundary.
 

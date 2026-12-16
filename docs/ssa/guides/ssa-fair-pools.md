@@ -4,11 +4,11 @@
 pools and the proposal *λ_lab with assertions: fork and join — a plan*,
 `notes/lab-assertions-fork.md` §§4, 7 (stage 9), at revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[permission and provenance notice](../../NOTICES/KrishnaswamiSSA/README.md).
+[permission and provenance notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 The definitions, proofs and counterexamples in this extension are new.
 The [pinned port](ssa-krishnaswami.md) is unchanged.
 
-Import [`Silmaril.SSA.FairPools.Thms`](../../Silmaril/SSA/FairPools/Thms.lean).
+Import [`Silmaril.SSA.FairPools.Thms`](../../../Silmaril/SSA/FairPools/Thms.lean).
 Names below are in `SSA.FairPools`.
 
 ## Which infinite schedules count?
@@ -20,7 +20,7 @@ An unborn thread has no eligibility. If an id is reused, strong fairness
 counts its occurrences together.
 
 Section 4.2 draws on Ernst-Rüdiger Olderog and Krzysztof R. Apt,
-[*Fairness in Parallel Programs: The Transformational Approach*](compilers/ssa-v2/papers.md).
+[*Fairness in Parallel Programs: The Transformational Approach*](../ssa-v2/papers.md).
 Two rules must be distinguished.
 
 - `Ageing` formalizes the note’s rule of decrementing only enabled
@@ -68,7 +68,7 @@ delay values or a globally unique supply of names.
 
 ## Enabled-only ageing on the original blocking scheduler
 
-Import [`Silmaril.SSA.FairPools.Ageing.Thms`](../../Silmaril/SSA/FairPools/Ageing/Thms.lean).
+Import [`Silmaril.SSA.FairPools.Ageing.Thms`](../../../Silmaril/SSA/FairPools/Ageing/Thms.lean).
 **The proposed integer rule realizes exactly strong fairness on
 Krishnaswami’s source pools.** It works for all trees and arbitrarily
 many fresh forks. The general availability counterexample above
@@ -118,7 +118,7 @@ work directly with the source resource-annotated steps.
 
 ## Obligations in concurrent separation logic
 
-Import [`Silmaril.SSA.FairPools.CSL.Thms`](../../Silmaril/SSA/FairPools/CSL/Thms.lean).
+Import [`Silmaril.SSA.FairPools.CSL.Thms`](../../../Silmaril/SSA/FairPools/CSL/Thms.lean).
 These new rules in `SSA.FairPools.CSL` address the proposed transfer
 of obligations at fork (§4.2). They use Krishnaswami’s
 `lean/SSA/Thread/PoolParts.lean`, `PoolSafe.lean` and
@@ -154,7 +154,7 @@ completeness claim for unbounded or cyclic dependencies.
 
 ## CAS and propagation
 
-Import [`Silmaril.SSA.FairPools.Spin.Thms`](../../Silmaril/SSA/FairPools/Spin/Thms.lean).
+Import [`Silmaril.SSA.FairPools.Spin.Thms`](../../../Silmaril/SSA/FairPools/Spin/Thms.lean).
 The names here are in `SSA.FairPools.Spin`. The underlying lock
 implementation is the [Stage 8 RA bridge](ssa-ra-model-bridge.md#memory-resident-spin-locks).
 `By` records the id in an original `Turn` constructor. `Miss` records
@@ -165,7 +165,7 @@ probes. A blocked spinner stays eligible.
 
 Section 4.2 credits Ori Lahav, Egor Namakonov, Jonas Oberhauser,
 Anton Podkopaev and Viktor Vafeiadis,
-[*Making Weak Memory Models Fair*](compilers/ssa-v2/papers.md).
+[*Making Weak Memory Models Fair*](../ssa-v2/papers.md).
 Here `Trace.propagates` is a new condition for the private words
 without silent propagation steps. If a word eventually remains at
 timestamp at least `b`, each thread eventually stops observing
@@ -239,7 +239,7 @@ yet never acquires the lock.
 
 ## Polling a release/acquire flag
 
-Import [`Silmaril.SSA.FairPools.Polling.Thms`](../../Silmaril/SSA/FairPools/Polling/Thms.lean).
+Import [`Silmaril.SSA.FairPools.Polling.Thms`](../../../Silmaril/SSA/FairPools/Polling/Thms.lean).
 This is the ordinary data loop in the scheduling table of
 Krishnaswami’s fork plan §4.1. The program, fairness predicate for
 data and proofs in `SSA.FairPools.Polling` are new. They use the
@@ -294,7 +294,7 @@ zero again leaves even the parent’s committed view unchanged.
 
 The memory condition is specific to the timestamp model without
 silent steps (§4.2). Equivalence with the execution-graph conditions
-of [Lahav and coauthors](compilers/ssa-v2/papers.md) remains open.
+of [Lahav and coauthors](../ssa-v2/papers.md) remains open.
 
 ## Check
 

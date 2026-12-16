@@ -1,6 +1,6 @@
 # Base S2 · Which inputs expose a private name?
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.10, 6.1,
 `notes/lab-assertions-{theory,proof}.md` §1.3 and
@@ -39,7 +39,7 @@ The proof uses Krishnaswami’s `AgreeReg.replace` and
 For a genuine failure all three ordinary premises must already admit
 arbitrary substitution at the obstructing site. [Embedded producers](base-total-exits.md)
 are excluded. A live ghost alone is insufficient. Even if every typing
-at the stronger exit fails, the [equation can have another proof](../../ssa-base-structure.md#weakening-can-require-a-different-final-rule).
+at the stronger exit fails, the [equation can have another proof](../../guides/ssa-base-structure.md#weakening-can-require-a-different-final-rule).
 The theorem includes base parallel inference and makes no claim about
 the threaded calculus or several witnesses.
 
@@ -85,9 +85,9 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Live/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Live/Defs.lean
-[out]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Outcomes.lean
-[transport]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Transport.lean
-[der]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Derivations.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Test.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Live/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Live/Defs.lean
+[out]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Outcomes.lean
+[transport]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Transport.lean
+[der]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Derivations.lean
+[test]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Live/Test.lean

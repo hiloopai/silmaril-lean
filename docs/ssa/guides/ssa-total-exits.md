@@ -13,7 +13,7 @@ The question is (S8) in `notes/concurrent/theorems.md` §6.1 and
 See the [attribution and third-party notices](../../../NOTICES/KrishnaswamiSSA/README.md).
 The model, separation proof and grade criterion below are new Silmaril
 results. The [pinned rules](../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean)
-and the [coverage ledger](ssa-v2/concurrent.md) are unchanged.
+and the [coverage ledger](../ssa-v2/concurrent.md) are unchanged.
 
 ## The equation
 

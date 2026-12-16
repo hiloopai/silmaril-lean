@@ -95,12 +95,12 @@ Build this example and the [fork and use-after-free clients][tests] with
 `lake --wfail build +Silmaril.SSA.RAHistoryCompression.Tests`.
 Use `#print axioms SSA.RAF.reachesFault_iff` to inspect a theorem’s dependencies.
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[b387]: ../../../ssa-krishnaswami-b387.md
-[mach]: ../../../../../Silmaril/SSA/KrishnaswamiDec16/RA/Act/Defs.lean
-[defs]: ../../../../../Silmaril/SSA/RAHistoryCompression/Defs.lean
-[api]: ../../../../../Silmaril/SSA/RAHistoryCompression/Thms.lean
-[tests]: ../../../../../Silmaril/SSA/RAHistoryCompression/Tests.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[b387]: ../../guides/ssa-krishnaswami-b387.md
+[mach]: ../../../../Silmaril/SSA/KrishnaswamiDec16/RA/Act/Defs.lean
+[defs]: ../../../../Silmaril/SSA/RAHistoryCompression/Defs.lean
+[api]: ../../../../Silmaril/SSA/RAHistoryCompression/Thms.lean
+[tests]: ../../../../Silmaril/SSA/RAHistoryCompression/Tests.lean
 [ra]: ra.md
 [paper]: https://doi.org/10.4230/LIPIcs.ECOOP.2017.17
 [rocq]: https://gitlab.mpi-sws.org/FP/sra-gps/-/blob/ec30ad9f35a6eab4dd13ced43b8c4d5ac343685d/theories/lang/machine.v

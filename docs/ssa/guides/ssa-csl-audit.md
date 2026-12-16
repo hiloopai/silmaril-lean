@@ -5,8 +5,8 @@ calculus, nominal machines, heap models and original proofs. The reference
 is commit `80df7eaef18731316a51ccf036a32b6eb662b033`, tree
 `f608b75ea0f8c34a7a320e0a0e6316d376f73f3f`. Silmaril publishes the
 adaptation with his permission. See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md),
-[third-party provenance](../ssa-krishnaswami.md#sources-cited-by-the-development)
-and [bibliography](ssa-v2/papers.md).
+[third-party provenance](ssa-krishnaswami.md#sources-cited-by-the-development)
+and [bibliography](../ssa-v2/papers.md).
 
 ## Which contract should a client use?
 
@@ -39,7 +39,7 @@ empty obligations. The whole heap must admit the stated split.
 | `SSA.ClosedPoolSafety.standard_nonblocking`, `standard_progress` | With `nb`, uniform availability suffices. A derivation excluding both equality-to-effect rules also suffices. Bottom and divergence remain possible. |
 | `Concurrent.Region.total_prefix` | The main thread returns the empty obligations. In the full ghost machine the framed total contract holds. At every reachable prefix there is no fault, blocking or divergence, the pool is done or can step, and it has a finite completion. No `nb` premise. |
 
-[Closed pool safety](../ssa-closed-pool-safety.md) proves the underlying
+[Closed pool safety](ssa-closed-pool-safety.md) proves the underlying
 counterexample and repairs the claim in `notes/concurrent/lean.md` §7
 item 7(c)(xi). The first inhale can occupy a cell required by the next.
 The original segment predicate allows a different execution as a witness.
@@ -88,8 +88,8 @@ part while framing another part. No pinned definition is changed.
 ## Coverage at the reference revision
 
 The baseline for the extensions below is Silmaril `528f49cbdf`.
-The complete [section index](ssa-v2/sections.tsv) gives line ranges.
-[Concurrent](ssa-v2/concurrent.md) and [assertion](ssa-v2/assertions.md)
+The complete [section index](../ssa-v2/sections.tsv) gives line ranges.
+[Concurrent](../ssa-v2/concurrent.md) and [assertion](../ssa-v2/assertions.md)
 ledgers describe individual claims. The following matrix locates the
 API, including conditional and negative results. For a pinned topic
 `X.Y` read `lean/SSA/X/Y.lean` and import
@@ -99,7 +99,7 @@ relative to `notes/concurrent/` and omit `.md`.
 
 | Text | Pinned topics | Client scope and limits |
 | --- | --- | --- |
-| README, lean §§1–7, theorems §§6.0–6.5 | [Full import](../../../Silmaril/SSA/Krishnaswami/Thms.lean) and [selected declarations](ssa-v2/declarations.tsv) | Use theorem premises and the numbered proofs when overview tables differ. The link generator and bibliographic notes carry no additional laws. |
+| README, lean §§1–7, theorems §§6.0–6.5 | [Full import](../../../Silmaril/SSA/Krishnaswami/Thms.lean) and [selected declarations](../ssa-v2/declarations.tsv) | Use theorem premises and the numbered proofs when overview tables differ. The link generator and bibliographic notes carry no additional laws. |
 | syntax §§1–2, 3.1–4, 3.13 | Ref.{Assn,Effect,Model}, Conc.{Model,Term,EffAlg,Judg,Rules}, Std.{Sig,Fml,Eff,Thr} | Intrinsic shapes, semantic entailment, formula identity, fractions, levels, effect order and restricted derivations. No complete entailment solver is supplied. |
 | syntax §§3.5–10 | Conc.{Valid,ValidTot,Ex,Step,StepTot,EffValid,EffRo} | `Region` and `Label` expose the stoup, products, abstraction/application, value and stoup lets, case, abort, narrowing, consequence, alternatives, existential, sequencing and frame. `fix_part` uses an invariant, `fix_tot` a well-founded equivariant variant. Total inhale requires W2 and availability. Exhale needs determinacy and observe needs functionality. |
 | syntax §§3.11–12 | Conc.{Thread,ThreadTot,MetaDerived,Closed}, Std.{Specs,Example,ExampleLock} | Fork, join, detach, newlock, acquire, release, destroy, derived spawn/par. Preserve precision, levels, no held tokens on total transfer, and full permission for destruction. `opFresh` with `Std.allocSpec_valid` allocates. `new` generates a name. Read, write and free have separate specs. |
@@ -107,16 +107,16 @@ relative to `notes/concurrent/` and omit `.md`.
 | model §§5.1–4, proofs-machine M0–12 including M6′ | Nom.Restriction, Tree.{Basic,DaggerLaws}, Run.{Compose,Triple,Frame,Iter,Unique,Sim,Behave}, Ghost.{Triples,Comm}, Ref.{GhostLaws,Replace} | One-frame runs, fresh names, invariant and variant loops, deterministic simulation, ghost triples and conditional equations. Keep finite support and locality assumptions. |
 | proofs-machine A1–6 | Par.{AlongNom,AlongIter,Merge,GhostAlongHeap,Lock,SafeTotal,SpawnSeq}, Model.{HeapMachine,RAState,RAStep,RAModel,RALock,RARefine} | Moving frames and two-thread execution. Raw release/acquire reads can see older writes. Transport to standard outcomes needs visibility. |
 | model §§5.5–7, proofs-safety K1–8 | Thread.{Tok,Obs,Parts,Pool,Run,SafeLaws,SafeDLaws,SafeDTotLaws,World,Total} | `Native.ThreadSafe`, `ThreadTotal`, `ClosedPoolSafety.ThreadSafety` and the progress table above. Keep return/stop distinct and retain support, registry and obligations. |
-| model §§5.8–9, proofs-monad G1–6 | Seg.{Elgot,NamesMonad,SegAgree,Res}, Thread.{Bisim,TEq,TEqIter} | [PoolBisim](../ssa-pool-bisim.md) gives unbounded comparison for typed trees. Raw divergence need not factor through the unrestricted quotient. No final coalgebra theorem. |
+| model §§5.8–9, proofs-monad G1–6 | Seg.{Elgot,NamesMonad,SegAgree,Res}, Thread.{Bisim,TEq,TEqIter} | [PoolBisim](ssa-pool-bisim.md) gives unbounded comparison for typed trees. Raw divergence need not factor through the unrestricted quotient. No final coalgebra theorem. |
 | model §5.10, proofs-pools P0–9 | Thread.{PoolSafe,PoolFrameRun,PoolSync,PoolReplace,PoolHoles,PoolClosed6,PoolAdequacy,PoolBridgeFin,PoolRoCut} | PoolTraces, PoolBisim, ContextHoles and KrishnaswamiExtensions add trace comparisons, unbounded typed equality/order, typed contexts and the token-free converse. Pool equality here does not observe deadlock. |
 | equations §§4.1–11, proofs-laws L1, L3, L4 | Conc.{EqCong,EqLaw,EqSem,EqTEqDet,EqPoolLawGhost}, Std.{EqAx,EqTEqEff,EqExample} | `Concurrent.soundOn` takes the law and effect-transfer premises of enabled rules. [DeterministicRule](ssa-deterministic-rule.md) proves the left nonblocking requirement and an extension with restricted soundness. |
-| equations §§4.12–14, proofs-laws L2 | Conc.EqPoolGoals, Thread.PoolLawGoals | Three fields proved at the pin. [Later compatible proofs](../ssa-krishnaswami-extensions.md) cover join–join and seven detach cases. `Silmaril.SSA.ThreadLaws.forkFork` proves exchange. `Nested.not_poolThreadLaws` refutes the unrestricted package. This leaves typed fork–join, fork-first and fork-past separate. |
-| model §§5.11–13, proofs-laws T1, T1′, T2–5 | Conc.{Sound,Closed,EqPool,EqTEqCtx,CtxSound}, Std.{EqPool,EqTEqEff,EqTEqCtx} | [ContextHoles](../ssa-context-holes.md) gives unbounded standard inner contextual comparison. Effect transfer through arbitrary pool equality, all thread equations and T5 are separate obligations. |
+| equations §§4.12–14, proofs-laws L2 | Conc.EqPoolGoals, Thread.PoolLawGoals | Three fields proved at the pin. [Later compatible proofs](ssa-krishnaswami-extensions.md) cover join–join and seven detach cases. `Silmaril.SSA.ThreadLaws.forkFork` proves exchange. `Nested.not_poolThreadLaws` refutes the unrestricted package. This leaves typed fork–join, fork-first and fork-past separate. |
+| model §§5.11–13, proofs-laws T1, T1′, T2–5 | Conc.{Sound,Closed,EqPool,EqTEqCtx,CtxSound}, Std.{EqPool,EqTEqEff,EqTEqCtx} | [ContextHoles](ssa-context-holes.md) gives unbounded standard inner contextual comparison. Effect transfer through arbitrary pool equality, all thread equations and T5 are separate obligations. |
 | theorems §6.4 C0–4 | Ref.Sound, Conc.Sound | Soundness does not give concurrent completeness, full abstraction or arbitrary model morphisms. |
 
 For the companion `notes/lab-assertions-{par,threads,monad,fork}.md`,
-see the [integration ledger](ssa-v2/integration.md). The
-[release/acquire bridge](../ssa-ra-model-bridge.md) and
+see the [integration ledger](../ssa-v2/integration.md). The
+[release/acquire bridge](ssa-ra-model-bridge.md) and
 `ReleaseAcquire.CAS.total_iff` retain visibility, discharged obligations
 and the distinction between advancing turns and infinite retry.
 `unfair_poll` rules out unconditional termination. These results do not
@@ -160,5 +160,5 @@ instances and projections. It filters Lean's `Name.isInternalDetail`.
 For generated equations and simp lemmas without a visible stored entry,
 it checks the parent in the individual header and resolves the lemma
 in a fresh combined client. This comparison checks names. For type and
-body comparisons see the [port audit](ssa-v2/checks.md). A law projection
+body comparisons see the [port audit](../ssa-v2/checks.md). A law projection
 takes the law as a premise.

@@ -1,6 +1,6 @@
 # Base S2 · Which inputs matter to a replacement equation?
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.8, 4.10 and 6.1 (S2, S7),
 `notes/lab-assertions-theory.md` §1.3 and `lean/SSA/Ref/Sound.lean`.
@@ -83,12 +83,12 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/CallDomain/Defs.lean
-[api]: ../../../../../Silmaril/SSA/BasePreservation/CallDomain/Thms.lean
-[test]: ../../../../../Silmaril/SSA/BasePreservation/CallDomain/Test/Thms.lean
-[exhale]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Exhale.lean
-[restrict]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Restrict.lean
-[core]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Core.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Reduction.lean
-[caller]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Caller.lean
-[rejected]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Rejected.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/CallDomain/Defs.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/CallDomain/Thms.lean
+[test]: ../../../../Silmaril/SSA/BasePreservation/CallDomain/Test/Thms.lean
+[exhale]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Exhale.lean
+[restrict]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Restrict.lean
+[core]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Core.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Reduction.lean
+[caller]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Caller.lean
+[rejected]: ../../../../Silmaril/Proofs/SSA/BasePreservation/CallDomain/Rejected.lean

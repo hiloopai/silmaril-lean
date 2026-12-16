@@ -88,15 +88,15 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/StagedObservation/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/StagedObservation/Defs.lean
-[bind]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Bind.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Replay.lean
-[comparison]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Comparison.lean
-[classification]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Classification.lean
-[probe]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Probe.lean
-[outcomes]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Outcomes.lean
-[rules]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/StagedObservation/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/StagedObservation/Defs.lean
+[bind]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Bind.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Replay.lean
+[comparison]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Comparison.lean
+[classification]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Classification.lean
+[probe]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Probe.lean
+[outcomes]: ../../../../Silmaril/Proofs/SSA/BasePreservation/StagedObservation/Outcomes.lean
+[rules]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
 [residual]: base-isolated-cell.md
 [keys]: isolated-allocation-keys.md

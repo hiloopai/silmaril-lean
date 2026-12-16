@@ -98,7 +98,7 @@ set -eu
 lake --wfail build +Silmaril.Proofs.SSA.SSAClosurePaths.Axioms
 tmp=$(mktemp -d)
 awk '/^```lean$/{p=1;next} /^```$/{p=0} p' \
-  docs/projects/compilers/ssa-closure-paths.md > "$tmp/Client.lean"
+  docs/ssa/guides/ssa-closure-paths.md > "$tmp/Client.lean"
 lake env lean -DautoImplicit=false -DwarningAsError=true "$tmp/Client.lean"
 ```
 

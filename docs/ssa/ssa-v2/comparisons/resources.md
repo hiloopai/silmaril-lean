@@ -1,6 +1,6 @@
 # Owned heaps and sequential ghost operations
 
-**[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md)** wrote
+**[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)** wrote
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Section numbers below refer to his files in `notes/`. Links under
 `Krishnaswami` lead to the public port. The other links give new Silmaril
@@ -11,9 +11,9 @@ See [transformers](transformers.md) for the earlier powerset calculus.
 
 | `heap-monad.md` | Checked scope |
 |---|---|
-| §§1–3. Disjoint union, separating implication, restriction | [HeapSlice](../../../../../Silmaril/SSA/HeapSlice/README.md) includes names in stored values in `supp_eq`. Domain disjointness determines the tensor. `adjunction` proves closure. `heap_no_fiberwise_star` rules out a binary truth-value operation for separation given a key. Least support and fresh representatives use infinite atoms. |
-| §§4–5. Order of evaluation | [HeapLocal](../../ssa-heap-local.md) checks representative independence, monad laws and separating strength for both total and partial computations. `commutative` is local. `wp_iff`, `separate`, `realises_extend` and `realiseK_comp` concern extensions of the given footprint, with a realizing continuation at each argument. The global identity here tests the footprint. |
-| §6. Proposed extensions | [Algebras and iteration](../../ssa-heap-local.md), [filtered colimits](../../ssa-heap-accessible.md) and [structural EEC†](../../ssa-higher-eec.md) establish separating closure, finitarity in universe zero, and iteration for the partial model. A common bottom collapses faults, divergence and blocking. General total iteration, total Cartesian strength and the proposed pointwise PER tensor have counterexamples. A context containing linear resources alongside duplicable values remains a research question. |
+| §§1–3. Disjoint union, separating implication, restriction | [HeapSlice](../../../../Silmaril/SSA/HeapSlice/README.md) includes names in stored values in `supp_eq`. Domain disjointness determines the tensor. `adjunction` proves closure. `heap_no_fiberwise_star` rules out a binary truth-value operation for separation given a key. Least support and fresh representatives use infinite atoms. |
+| §§4–5. Order of evaluation | [HeapLocal](../../guides/ssa-heap-local.md) checks representative independence, monad laws and separating strength for both total and partial computations. `commutative` is local. `wp_iff`, `separate`, `realises_extend` and `realiseK_comp` concern extensions of the given footprint, with a realizing continuation at each argument. The global identity here tests the footprint. |
+| §6. Proposed extensions | [Algebras and iteration](../../guides/ssa-heap-local.md), [filtered colimits](../../guides/ssa-heap-accessible.md) and [structural EEC†](../../guides/ssa-higher-eec.md) establish separating closure, finitarity in universe zero, and iteration for the partial model. A common bottom collapses faults, divergence and blocking. General total iteration, total Cartesian strength and the proposed pointwise PER tensor have counterexamples. A context containing linear resources alongside duplicable values remains a research question. |
 
 ## λ_lab with assertions
 
@@ -35,7 +35,7 @@ the calculus. Import [ResourceLaws.Thms][api] for the new
 | Theory §5.3. Endpoint triples alone do not justify havoc. | [Balance.counterexample][neg] uses an integer separation algebra. Two refills of the imprecise part {0, 1} can increase the balance by two. One cannot. Both triples hold with every frame. This also refutes absorption with identical parts. With precision, `havoc_typed`, `havoc_cong` and `havoc_idem` construct base derivations. |
 | Theory §§5.4, 8.4. When can a refill block or be discarded? | [Refill][refill] proves `inhale_iff` (a compatible witness exists) and `room_iff` (at every remainder). The removed part witnesses room for havoc. `cancel_at` needs room only at the actual remainder. `discard_refill` erases the middle inhale and following exhale if the refill entails the second removed predicate, both removed predicates are precise and the first removal makes room. This is a semantic law with arbitrary supported tail. |
 | Base §§4.7–8, theory §5.4. Heap equations. | [Specs][specs] validates the contracts. [HeapAlong][along] covers the six heap rewrites, read/observe, allocation/new, free/exhale, write/havoc and havoc/free. `write_refill` and `havoc_write` cover every payload in fixed frames. [RuleCorrespondence](rules.md) recovers read, same-value write and allocation/free using ghost equations. See [refilling vacated space](#a-sound-rule-for-refilling-vacated-space) for the remaining three. |
-| Theory §0.2 item 4. Freeing unrelated space can change a precise refill. | [`LocalOutcomes.havoc_free`][free] compares one exit with two. [SpawnLaws.Havoc](../../../../../Silmaril/SSA/SpawnLaws/Havoc/Thms.lean) checks precision and the typed example. This differs from absorbing a havoc by freeing the **same** cell. [Heap interference](../../ssa-heap-interference.md) refutes exhale/inhale, write/refill and havoc/write at the concurrent pool observation, since another thread can take the released cell. |
+| Theory §0.2 item 4. Freeing unrelated space can change a precise refill. | [`LocalOutcomes.havoc_free`][free] compares one exit with two. [SpawnLaws.Havoc](../../../../Silmaril/SSA/SpawnLaws/Havoc/Thms.lean) checks precision and the typed example. This differs from absorbing a havoc by freeing the **same** cell. [Heap interference](../../guides/ssa-heap-interference.md) refutes exhale/inhale, write/refill and havoc/write at the concurrent pool observation, since another thread can take the released cell. |
 
 ### I5 for one call
 
@@ -115,7 +115,7 @@ In base §4.9 and theory/proofs §5.5 the premise resets the **recursive
 exit** of the body and compares entry with and without a reset. The
 conclusion removes an entry reset from the **original loop**.
 
-* [Semantic theorem](../../../../../Silmaril/SSA/FixIgnores/Thms.lean).
+* [Semantic theorem](../../../../Silmaril/SSA/FixIgnores/Thms.lean).
   `fix_ignores_det` checks the deterministic argument.
   `fix_ignores` permits nondeterministic rounds. `entry_nb` is a
   behavioral fact. `havoc_effect_not_nb` explains why the effect
@@ -184,7 +184,7 @@ table. The premise uses **one** independently validated loop-free
 signature equation. The auxiliary clock tests all base derivations.
 It changes the ghost transitions and cannot refute nominal validity.
 
-The [local separation](../../../../../Silmaril/SSA/RefillCalculus/Separation/Thms.lean)
+The [local separation](../../../../Silmaril/SSA/RefillCalculus/Separation/Thms.lean)
 locates the missing step in the proof above. Under equivariance,
 no invention, W1 and W2, [`absorption_valid`][valid] proves that
 resetting a precise part before removing it has the same outcomes as
@@ -239,8 +239,8 @@ respectively, with all frames. A particular tail might hide blocking.
   `fix_endpoints`. They use the original signature. The conclusion
   uses `extend Sg`. No additional primitive or loop equation is assumed.
 
-[Typed client](../../../../../Silmaril/SSA/ResourceLaws/Tests.lean) ·
-[Witness tests](../../../../../Silmaril/SSA/GhostWitnesses/Tests.lean)
+[Typed client](../../../../Silmaril/SSA/ResourceLaws/Tests.lean) ·
+[Witness tests](../../../../Silmaril/SSA/GhostWitnesses/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.ResourceLaws.Thms +Silmaril.SSA.ResourceLaws.Tests"
@@ -255,53 +255,53 @@ make check CHECK_TARGETS="+Silmaril.SSA.RefillCalculus.Thms +Silmaril.SSA.Refill
 lake env leanchecker --fresh Silmaril.SSA.RefillCalculus.Thms
 ```
 
-[api]: ../../../../../Silmaril/SSA/ResourceLaws/Thms.lean
-[logic]: ../../../../../Silmaril/SSA/ResourceLaws/Logic/Thms.lean
-[der]: ../../../../../Silmaril/SSA/ResourceLaws/Derivation/Thms.lean
-[write]: ../../../../../Silmaril/SSA/ResourceLaws/Write/Thms.lean
-[neg]: ../../../../../Silmaril/SSA/ResourceLaws/Precision/Thms.lean
-[loop]: ../../../../../Silmaril/SSA/ResourceLaws/Loop/Thms.lean
-[cell]: ../../../../../Silmaril/SSA/ResourceLaws/Cell/Thms.lean
-[refill]: ../../../../../Silmaril/SSA/ResourceLaws/Refill/Thms.lean
-[names]: ../../../../../Silmaril/SSA/ResourceLaws/Names/Thms.lean
-[rules]: ../../../../../Silmaril/SSA/ResourceLaws/Rules/Thms.lean
-[step]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Step/Defs.lean
-[triples]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Triples/Thms.lean
-[total]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/RulesTotal/Thms.lean
-[equal]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Equal/Thms.lean
-[laws]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/GhostLaws/Thms.lean
-[comm]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/GhostComm/Thms.lean
-[specs]: ../../../../../Silmaril/SSA/Krishnaswami/Std/Specs/Thms.lean
-[along]: ../../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean
-[free]: ../../../../../Silmaril/SSA/LocalOutcomes/Examples/Thms.lean
-[witnesses]: ../../../../../Silmaril/SSA/GhostWitnesses/Thms.lean
-[old]: ../../../../../Silmaril/SSA/GhostWitnesses/Old/Thms.lean
-[choice]: ../../../../../Silmaril/SSA/GhostWitnesses/Choice/Thms.lean
-[order]: ../../../../../Silmaril/SSA/GhostWitnesses/Order/Thms.lean
-[blocking]: ../../../../../Silmaril/SSA/GhostWitnesses/Blocking/Thms.lean
-[motion]: ../../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
-[reset]: ../../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean
-[vector]: ../../../../../Silmaril/SSA/FreshRefill/Thms.lean
-[behavior]: ../../../../../Silmaril/SSA/FreshRefill/Run/Thms.lean
-[vector-total]: ../../../../../Silmaril/SSA/FreshRefill/Total/Thms.lean
-[vector-cancel]: ../../../../../Silmaril/SSA/FreshRefill/Cancel/Thms.lean
-[vector-client]: ../../../../../Silmaril/SSA/FreshRefill/Tests.lean
-[endpoints]: ../../../../../Silmaril/SSA/AddressSimulation/Endpoints/Thms.lean
-[endpoint-proof]: ../../../../../Silmaril/Proofs/SSA/AddressSimulation/Endpoints.lean
-[simulation]: ../../../../../Silmaril/SSA/AddressSimulation/Thms.lean
-[remove]: ../../../../../Silmaril/SSA/AddressSimulation/Loop/Thms.lean
-[cut]: ../../../../../Silmaril/SSA/AddressSimulation/Cut/Thms.lean
-[transport]: ../../../../../Silmaril/SSA/AddressSimulation/Transport/Thms.lean
-[heaprules]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
-[erase]: ../../../../../Silmaril/SSA/AddressSimulation/Cell/Thms.lean
-[spin]: ../../../../../Silmaril/SSA/AddressSimulation/Tests.lean
-[valid]: ../../../../../Silmaril/SSA/AddressSimulation/Validity/Thms.lean
-[rc]: ../../../../../Silmaril/SSA/RefillCalculus/Thms.lean
-[rc-def]: ../../../../../Silmaril/SSA/RefillCalculus/Defs.lean
-[sharp]: ../../../../../Silmaril/SSA/RefillCalculus/Necessity/Thms.lean
-[rc-core]: ../../../../../Silmaril/SSA/RefillCalculus/Core/Thms.lean
-[rc-heap]: ../../../../../Silmaril/SSA/RefillCalculus/Heap/Thms.lean
-[small]: ../../../../../Silmaril/SSA/RefillCalculus/Heap/Defs.lean
-[opt]: ../../../../../Silmaril/SSA/RefillCalculus/Optimize/Thms.lean
-[rc-test]: ../../../../../Silmaril/SSA/RefillCalculus/Tests.lean
-[rc-loop]: ../../../../../Silmaril/SSA/RefillCalculus/Loop/Thms.lean
+[api]: ../../../../Silmaril/SSA/ResourceLaws/Thms.lean
+[logic]: ../../../../Silmaril/SSA/ResourceLaws/Logic/Thms.lean
+[der]: ../../../../Silmaril/SSA/ResourceLaws/Derivation/Thms.lean
+[write]: ../../../../Silmaril/SSA/ResourceLaws/Write/Thms.lean
+[neg]: ../../../../Silmaril/SSA/ResourceLaws/Precision/Thms.lean
+[loop]: ../../../../Silmaril/SSA/ResourceLaws/Loop/Thms.lean
+[cell]: ../../../../Silmaril/SSA/ResourceLaws/Cell/Thms.lean
+[refill]: ../../../../Silmaril/SSA/ResourceLaws/Refill/Thms.lean
+[names]: ../../../../Silmaril/SSA/ResourceLaws/Names/Thms.lean
+[rules]: ../../../../Silmaril/SSA/ResourceLaws/Rules/Thms.lean
+[step]: ../../../../Silmaril/SSA/Krishnaswami/Ghost/Step/Defs.lean
+[triples]: ../../../../Silmaril/SSA/Krishnaswami/Ghost/Triples/Thms.lean
+[total]: ../../../../Silmaril/SSA/Krishnaswami/Ref/RulesTotal/Thms.lean
+[equal]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Equal/Thms.lean
+[laws]: ../../../../Silmaril/SSA/Krishnaswami/Ref/GhostLaws/Thms.lean
+[comm]: ../../../../Silmaril/SSA/Krishnaswami/Ref/GhostComm/Thms.lean
+[specs]: ../../../../Silmaril/SSA/Krishnaswami/Std/Specs/Thms.lean
+[along]: ../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean
+[free]: ../../../../Silmaril/SSA/LocalOutcomes/Examples/Thms.lean
+[witnesses]: ../../../../Silmaril/SSA/GhostWitnesses/Thms.lean
+[old]: ../../../../Silmaril/SSA/GhostWitnesses/Old/Thms.lean
+[choice]: ../../../../Silmaril/SSA/GhostWitnesses/Choice/Thms.lean
+[order]: ../../../../Silmaril/SSA/GhostWitnesses/Order/Thms.lean
+[blocking]: ../../../../Silmaril/SSA/GhostWitnesses/Blocking/Thms.lean
+[motion]: ../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
+[reset]: ../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean
+[vector]: ../../../../Silmaril/SSA/FreshRefill/Thms.lean
+[behavior]: ../../../../Silmaril/SSA/FreshRefill/Run/Thms.lean
+[vector-total]: ../../../../Silmaril/SSA/FreshRefill/Total/Thms.lean
+[vector-cancel]: ../../../../Silmaril/SSA/FreshRefill/Cancel/Thms.lean
+[vector-client]: ../../../../Silmaril/SSA/FreshRefill/Tests.lean
+[endpoints]: ../../../../Silmaril/SSA/AddressSimulation/Endpoints/Thms.lean
+[endpoint-proof]: ../../../../Silmaril/Proofs/SSA/AddressSimulation/Endpoints.lean
+[simulation]: ../../../../Silmaril/SSA/AddressSimulation/Thms.lean
+[remove]: ../../../../Silmaril/SSA/AddressSimulation/Loop/Thms.lean
+[cut]: ../../../../Silmaril/SSA/AddressSimulation/Cut/Thms.lean
+[transport]: ../../../../Silmaril/SSA/AddressSimulation/Transport/Thms.lean
+[heaprules]: ../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean
+[erase]: ../../../../Silmaril/SSA/AddressSimulation/Cell/Thms.lean
+[spin]: ../../../../Silmaril/SSA/AddressSimulation/Tests.lean
+[valid]: ../../../../Silmaril/SSA/AddressSimulation/Validity/Thms.lean
+[rc]: ../../../../Silmaril/SSA/RefillCalculus/Thms.lean
+[rc-def]: ../../../../Silmaril/SSA/RefillCalculus/Defs.lean
+[sharp]: ../../../../Silmaril/SSA/RefillCalculus/Necessity/Thms.lean
+[rc-core]: ../../../../Silmaril/SSA/RefillCalculus/Core/Thms.lean
+[rc-heap]: ../../../../Silmaril/SSA/RefillCalculus/Heap/Thms.lean
+[small]: ../../../../Silmaril/SSA/RefillCalculus/Heap/Defs.lean
+[opt]: ../../../../Silmaril/SSA/RefillCalculus/Optimize/Thms.lean
+[rc-test]: ../../../../Silmaril/SSA/RefillCalculus/Tests.lean
+[rc-loop]: ../../../../Silmaril/SSA/RefillCalculus/Loop/Thms.lean

@@ -87,13 +87,13 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/FoldLoop/Thms.lean
-[root]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Root.lean
-[forward]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
-[collect]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Collect.lean
-[sum]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Union.lean
-[close]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Close.lean
-[index]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Index.lean
-[context]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Context.lean
-[pass]: ../../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/FoldLoop/Thms.lean
+[root]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Root.lean
+[forward]: ../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
+[collect]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Collect.lean
+[sum]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Union.lean
+[close]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Close.lean
+[index]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Index.lean
+[context]: ../../../../Silmaril/Proofs/SSA/BasePreservation/FoldLoop/Context.lean
+[pass]: ../../../../Silmaril/SSA/BasePreservation/Context/Defs.lean

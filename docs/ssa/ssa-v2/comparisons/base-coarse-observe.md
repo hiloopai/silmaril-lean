@@ -1,6 +1,6 @@
 # Base S2 and S7 · What a unit observation forgets
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§3.8, 4.8, 4.10 and 6.1,
 `notes/lab-assertions-theory.md` §§1.3 and 8.3, and
@@ -49,7 +49,7 @@ and its closed typing is regular.
 at the *old* exit and certify the remaining heap program.
 [Transport and transitivity](base-inhale-new.md) recover the equation
 with the observation still present. This differs from the
-[imprecise allocation example](../../ssa-base-structure.md#counterexample-to-general-weakening-13),
+[imprecise allocation example](../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13),
 where the allocation contract changes and the equation itself fails.
 
 Unrestricted S2 with these five contracts remains open.
@@ -93,10 +93,10 @@ lake build --wfail +$mod
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/Coarse/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/Coarse/Defs.lean
-[elim]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Contract.lean
-[prog]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Programs.lean
-[probe]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Probe.lean
-[runs]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Outcomes.lean
-[class]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Classification.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/Coarse/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/Coarse/Defs.lean
+[elim]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Contract.lean
+[prog]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Programs.lean
+[probe]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Probe.lean
+[runs]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Outcomes.lean
+[class]: ../../../../Silmaril/Proofs/SSA/BasePreservation/Coarse/Classification.lean

@@ -5,14 +5,14 @@ proved the segment and typed-tree results used here. The pinned revision is
 `80df7eaef18731316a51ccf036a32b6eb662b033` (root tree
 `f608b75ea0f8c34a7a320e0a0e6316d376f73f3f`). See the
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [guide to the pinned sources](../ssa-krishnaswami.md) for third-party
+and [guide to the pinned sources](ssa-krishnaswami.md) for third-party
 provenance. The port and its judgements are unchanged.
 
 Import [`Silmaril.SSA.DeterministicRule.Thms`](../../../Silmaril/SSA/DeterministicRule/Thms.lean).
 The new names are in `SSA.DeterministicRule`. The
 [definitions](../../../Silmaril/SSA/DeterministicRule/Defs.lean) and
 [proofs](../../../Silmaril/Proofs/SSA/DeterministicRule/) extend
-[L3d](ssa-v2/concurrent.md) and implement [decision 34](ssa-v2/corrections.md).
+[L3d](../ssa-v2/concurrent.md) and implement [decision 34](../ssa-v2/corrections.md).
 
 ## What the rule needs
 
@@ -81,7 +81,7 @@ then applies Krishnaswami’s `Ref.teqAt_det`. Only the translation target
 admits extra signature equations, each carrying a proof of `TEqAt`.
 The public `Der` has no rule for importing semantic equalities. Ordinary
 steps reuse `Ref.CDer.sound_inner` and `Ref.keepsEff_ofTEq`. The
-[unbounded P7 bridge](../ssa-pool-bisim.md) supplies pool equality at
+[unbounded P7 bridge](ssa-pool-bisim.md) supplies pool equality at
 every input, including divergence and infinite environment runs.
 
 ### A premise given only as pool equality
@@ -92,7 +92,7 @@ heap the precondition must also contain a part with that heap and empty
 thread tokens. The observation token may differ. This covers token-free
 preconditions and `⊤`. `Sequential.choice` constructs the embedded
 choice. `ref_of_pool_choice` uses Krishnaswami’s
-[P9b converse](../ssa-krishnaswami-extensions.md) to recover first-segment
+[P9b converse](ssa-krishnaswami-extensions.md) to recover first-segment
 refinement, then the repaired rule gives both typed and pool equality.
 
 The unrestricted forward implication `pool_of_typed` needs neither of

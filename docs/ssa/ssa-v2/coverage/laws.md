@@ -24,7 +24,7 @@ Opening examples, §§1.1–2, S1 | `Examples.read` and `fork_write_join` derive
 §3.4, §4.3 | [`Labels.meet_iff`][labels] gives the greatest lower bound exactly when every corresponding arrow grade agrees. With different grades **at least one** projection fails. Even into a false domain, `bottom_iff` requires the grade inequality. The proposed F9 reading conflicts with unconditional predicate weakening. [Revised F9](../comparisons/rules.md#common-language-and-assumptions) changes the premise. Equation regrading by `CDer.effReg/effLab` is independent of subtyping.
 §§1.6, 3.11–12, S5, S14 | [Token laws][tokens] prove exclusivity of handles and obligations, formula identity and the unit bound on compatible shares, and splitting with at most one held share. [Imprecise release](../comparisons/traces.md#segments-and-typed-equality) can defeat typed reflexivity outside fitting pools. **Exclusivity does not force consumption.** `keep_total` returns a fresh thread id with its handle in the post, without join or detach. `keep_exits` witnesses a scheduler exit beside any heap. [Spawn and parallel composition][derived] use an empty child post for detach and the level test for total join. Join delivers resources without a return value.
 S3, S5–6, S10 | [The threaded rules][rules] form one positive inductive family. Substitution and elimination of frame require the respective closures of signature laws. Generation excludes read-only invariance and equality-based effects and retains the disjunction/existential tree. The child has its own stoup. Framing two obligation tokens makes the input impossible.
-S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements) have different counterexamples. For S8 use [one total standard typing](../../ssa-heap-total.md) at either flag. [Partial inner lifting fails](../../ssa-heap-exchanges.md) even with exchanges. S11 is T4. Successful erasure alone cannot remove a blocking ghost.
+S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements) have different counterexamples. For S8 use [one total standard typing](../../guides/ssa-heap-total.md) at either flag. [Partial inner lifting fails](../../guides/ssa-heap-exchanges.md) even with exchanges. S11 is T4. Successful erasure alone cannot remove a blocking ghost.
 
 ### Ghost operations and totality, §§3.8–10
 
@@ -98,7 +98,7 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
   returns. Fork motion uses total local prefixes, and local commutation
   also needs a representable precise child input. Reversing two acquires
   would require opposite strict level tests (`Tokens.incompatible_orders`).
-  [The two-lock scheduler example](../../../ssa-deadlock-outcomes.md)
+  [The two-lock scheduler example](../../guides/ssa-deadlock-outcomes.md)
   distinguishes possible deadlock. [Negative equations](../concurrent.md#failed-and-deferred-equations)
   cover temporary loss of ownership, shared locks, thread ids and
   diverging local prefixes.
@@ -214,31 +214,31 @@ example (b : Bool) :
 #print axioms FiniteFeedback.standard
 ```
 
-[feedback]: ../../../../../Silmaril/SSA/FiniteFeedback/Thms.lean
-[exits]: ../../../../../Silmaril/SSA/FiniteFeedback/Defs.lean
-[ends]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolEnv/Defs.lean
-[unroll]: ../../../../../Silmaril/SSA/FiniteFeedback/Unroll/Thms.lean
-[splice]: ../../../../../Silmaril/SSA/FiniteFeedback/Splice/Thms.lean
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[port]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
-[api]: ../../../../../Silmaril/SSA/LawsAudit/Thms.lean
+[feedback]: ../../../../Silmaril/SSA/FiniteFeedback/Thms.lean
+[exits]: ../../../../Silmaril/SSA/FiniteFeedback/Defs.lean
+[ends]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolEnv/Defs.lean
+[unroll]: ../../../../Silmaril/SSA/FiniteFeedback/Unroll/Thms.lean
+[splice]: ../../../../Silmaril/SSA/FiniteFeedback/Splice/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[port]: ../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
+[api]: ../../../../Silmaril/SSA/LawsAudit/Thms.lean
 [rules]: ../comparisons/rules.md#threaded-judgements
 [release]: ../release.md#release-checklist
-[names]: ../../../../../Silmaril/SSA/BaseObservations/Names/Thms.lean
-[amb]: ../../../../../Silmaril/SSA/LawsAudit/Ambiguous/Thms.lean
-[balance]: ../../../../../Silmaril/SSA/ResourceLaws/Precision/Thms.lean
-[labels]: ../../../../../Silmaril/SSA/LawsAudit/Labels/Thms.lean
-[tokens]: ../../../../../Silmaril/SSA/LawsAudit/Tokens/Thms.lean
-[derived]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/MetaDerived/Thms.lean
-[ghost]: ../../../../../Silmaril/SSA/LawsAudit/Ghost/Thms.lean
-[cell]: ../../../../../Silmaril/SSA/LawsAudit/Cell/Thms.lean
-[count]: ../../../../../Silmaril/SSA/BaseObservations/Countdown/Thms.lean
-[refill]: ../../../../../Silmaril/SSA/LawsAudit/Refill/Thms.lean
+[names]: ../../../../Silmaril/SSA/BaseObservations/Names/Thms.lean
+[amb]: ../../../../Silmaril/SSA/LawsAudit/Ambiguous/Thms.lean
+[balance]: ../../../../Silmaril/SSA/ResourceLaws/Precision/Thms.lean
+[labels]: ../../../../Silmaril/SSA/LawsAudit/Labels/Thms.lean
+[tokens]: ../../../../Silmaril/SSA/LawsAudit/Tokens/Thms.lean
+[derived]: ../../../../Silmaril/SSA/Krishnaswami/Conc/MetaDerived/Thms.lean
+[ghost]: ../../../../Silmaril/SSA/LawsAudit/Ghost/Thms.lean
+[cell]: ../../../../Silmaril/SSA/LawsAudit/Cell/Thms.lean
+[count]: ../../../../Silmaril/SSA/BaseObservations/Countdown/Thms.lean
+[refill]: ../../../../Silmaril/SSA/LawsAudit/Refill/Thms.lean
 [laws]: ../comparisons/contexts.md#laws
-[ctx]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/CtxTy/Thms.lean
-[variant]: ../../../../../Silmaril/SSA/LawsAudit/Variant/Thms.lean
-[recovery]: ../../../../../Silmaril/SSA/LawsAudit/Recovery/Thms.lean
-[peak]: ../../../../../Silmaril/SSA/LawsAudit/Peak/Thms.lean
+[ctx]: ../../../../Silmaril/SSA/Krishnaswami/Conc/CtxTy/Thms.lean
+[variant]: ../../../../Silmaril/SSA/LawsAudit/Variant/Thms.lean
+[recovery]: ../../../../Silmaril/SSA/LawsAudit/Recovery/Thms.lean
+[peak]: ../../../../Silmaril/SSA/LawsAudit/Peak/Thms.lean
 [havoc]: ../release.md#l1-and-the-two-havoc-rules
-[branch]: ../../../../../Silmaril/SSA/LawsAudit/Branch/Thms.lean
-[det]: ../../ssa-deterministic-rule.md
+[branch]: ../../../../Silmaril/SSA/LawsAudit/Branch/Thms.lean
+[det]: ../../guides/ssa-deterministic-rule.md

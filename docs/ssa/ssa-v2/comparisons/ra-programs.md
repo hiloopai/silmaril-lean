@@ -95,15 +95,15 @@ Build the [clients][tests] with `lake --wfail build +Silmaril.SSA.RAPrograms.Tes
 For the main theorem alone import `Silmaril.SSA.RAPrograms.Thms`.
 Use `#print axioms SSA.RAF.Program.region_agrees` to inspect its dependencies.
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[b387]: ../../../ssa-krishnaswami-b387.md
-[dec16]: ../../../ssa-krishnaswami-dec16.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[b387]: ../../guides/ssa-krishnaswami-b387.md
+[dec16]: ../../guides/ssa-krishnaswami-dec16.md
 [finite]: ra-f.md
-[sched]: ../../../../../Silmaril/SSA/KrishnaswamiDec16/RA/Sched/Defs.lean
-[prog]: ../../../../../Silmaril/SSA/KrishnaswamiDec16/Std/Example/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/RAPrograms/Defs.lean
-[thms]: ../../../../../Silmaril/SSA/RAPrograms/Thms.lean
-[split]: ../../../../../Silmaril/SSA/RAPrograms/Initialization/Defs.lean
-[init]: ../../../../../Silmaril/SSA/RAPrograms/Initialization/Thms.lean
-[tests]: ../../../../../Silmaril/SSA/RAPrograms/Tests.lean
+[sched]: ../../../../Silmaril/SSA/KrishnaswamiDec16/RA/Sched/Defs.lean
+[prog]: ../../../../Silmaril/SSA/KrishnaswamiDec16/Std/Example/Thms.lean
+[defs]: ../../../../Silmaril/SSA/RAPrograms/Defs.lean
+[thms]: ../../../../Silmaril/SSA/RAPrograms/Thms.lean
+[split]: ../../../../Silmaril/SSA/RAPrograms/Initialization/Defs.lean
+[init]: ../../../../Silmaril/SSA/RAPrograms/Initialization/Thms.lean
+[tests]: ../../../../Silmaril/SSA/RAPrograms/Tests.lean
 [paper]: https://doi.org/10.4230/LIPIcs.ECOOP.2017.17

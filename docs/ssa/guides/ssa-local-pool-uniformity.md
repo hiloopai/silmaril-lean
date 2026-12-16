@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami** designed the concurrent SSA calculus, its pool
 observations and the label rule `fix-unif` in *ssa-v2*. See the
-[source notice](../../NOTICES/KrishnaswamiSSA/README.md). The resource
+[source notice](../../../NOTICES/KrishnaswamiSSA/README.md). The resource
 model, closed label terms and negative result below are new Silmaril work.
 
 ## Result
@@ -27,9 +27,9 @@ There is no single run that passes them all. Reverse refinement holds
 for all four observations.
 
 This refutes deletion of `CTm.KeepsNames` from
-[`CEqLab.fixUnif_pool`](../../Silmaril/SSA/PoolTraces/Comparison/Labels/Thms.lean).
+[`CEqLab.fixUnif_pool`](../../../Silmaril/SSA/PoolTraces/Comparison/Labels/Thms.lean).
 The pure map, validity premises and round equation in
-[`Labels.counterexample`](../../Silmaril/SSA/LocalPoolUniformity/Labels/Thms.lean)
+[`Labels.counterexample`](../../../Silmaril/SSA/LocalPoolUniformity/Labels/Thms.lean)
 use that rule's actual terms and substitutions. The result also refutes
 unrestricted pool uniformity when **every action** of the pool's
 machine satisfies `LocalAct`.
@@ -99,11 +99,11 @@ with `Silmaril.SSA.LocalPoolUniformity`.
 
 | Header | Main declarations |
 | --- | --- |
-| [Ledger.Thms](../../Silmaril/SSA/LocalPoolUniformity/Ledger/Thms.lean) | `Checked`, `Admissible`, `admissibleDown`, `admissibleSmul` |
-| [Machine.Thms](../../Silmaril/SSA/LocalPoolUniformity/Machine/Thms.lean) | `w1`, `equivariant`, `noInvent`, `localActions`, `realLocal`, `typedRealLocal`, `realStep` |
-| [Thms](../../Silmaril/SSA/LocalPoolUniformity/Thms.lean) | `hypotheses`, `entriesSupported`, `notKeepsNames`, `square`, `reverseLe`, `notLe`, `finiteAgreement`, `divAtAgreement`, `everyCheckpoint`, `bothDivAt`, `linkedInfs`, `rankedNoInfs` |
-| [Labels.Thms](../../Silmaril/SSA/LocalPoolUniformity/Labels/Thms.lean) | Under `Labels`, the six denotation equations, `pureErase`, `losesName`, the six validity proofs, `roundEq`, `feedbackNe`, `counterexample` |
-| [Labels.Revised.Thms](../../Silmaril/SSA/LocalPoolUniformity/Labels/Revised/Thms.lean) | `Labels.validIff`, `Labels.ceqIff`, `Labels.roundEqRev`, `Labels.feedbackNeRev`, `Labels.notUnif` |
+| [Ledger.Thms](../../../Silmaril/SSA/LocalPoolUniformity/Ledger/Thms.lean) | `Checked`, `Admissible`, `admissibleDown`, `admissibleSmul` |
+| [Machine.Thms](../../../Silmaril/SSA/LocalPoolUniformity/Machine/Thms.lean) | `w1`, `equivariant`, `noInvent`, `localActions`, `realLocal`, `typedRealLocal`, `realStep` |
+| [Thms](../../../Silmaril/SSA/LocalPoolUniformity/Thms.lean) | `hypotheses`, `entriesSupported`, `notKeepsNames`, `square`, `reverseLe`, `notLe`, `finiteAgreement`, `divAtAgreement`, `everyCheckpoint`, `bothDivAt`, `linkedInfs`, `rankedNoInfs` |
+| [Labels.Thms](../../../Silmaril/SSA/LocalPoolUniformity/Labels/Thms.lean) | Under `Labels`, the six denotation equations, `pureErase`, `losesName`, the six validity proofs, `roundEq`, `feedbackNe`, `counterexample` |
+| [Labels.Revised.Thms](../../../Silmaril/SSA/LocalPoolUniformity/Labels/Revised/Thms.lean) | `Labels.validIff`, `Labels.ceqIff`, `Labels.roundEqRev`, `Labels.feedbackNeRev`, `Labels.notUnif` |
 
 The same simulation and separation proofs work in both modes.
 `engine .real` disables ghost operations and is local at every action.
@@ -194,7 +194,7 @@ example : ¬ equalityRev.Unif := notUnif
 #print axioms SSA.LocalPoolUniformity.Labels.notUnif
 ```
 
-Replay each new module through the [kernel driver](../../tools/compiler-explorer/Replay.lean)
+Replay each new module through the [kernel driver](../../../tools/compiler-explorer/Replay.lean)
 over its compiled imports.
 
 ```sh

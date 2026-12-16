@@ -204,7 +204,7 @@ model have different input and output types. The
 compares numbered exits of successfully elaborated graphs on agreeing
 captured inputs. The cyclic square by itself does not give an isomorphism
 onto all positional syntax, its rewrite quotient, or all Freyd models.
-Likewise the [Forsp simulation](forsp-control.md) implements a stateful
+Likewise the [Forsp simulation](../../projects/compilers/forsp-control.md) implements a stateful
 source machine. It plays no role in these normalization proofs.
 
 ```sh

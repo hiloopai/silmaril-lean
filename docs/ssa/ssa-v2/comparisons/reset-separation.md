@@ -87,18 +87,18 @@ example : EqLab (M (Γ := [])) loop (hv Q loop) M ∧
 #print axioms SSA.ResetSeparation.counterexample
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [reflection]: reset-reflection.md
 [cell]: reset-simulation.md
-[defs]: ../../../../../Silmaril/SSA/ResetSeparation/Defs.lean
-[api]: ../../../../../Silmaril/SSA/ResetSeparation/Thms.lean
-[clients]: ../../../../../Silmaril/SSA/ResetSeparation/Examples.lean
-[test]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Test.lean
-[shadow]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Shadow.lean
-[induction]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Invariant.lean
-[projection]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Projection.lean
-[effects]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Predicates.lean
-[squares]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Squares.lean
-[replacement]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Replacement.lean
-[sim]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Simulation.lean
-[loops]: ../../../../../Silmaril/Proofs/SSA/ResetSeparation/Loops.lean
+[defs]: ../../../../Silmaril/SSA/ResetSeparation/Defs.lean
+[api]: ../../../../Silmaril/SSA/ResetSeparation/Thms.lean
+[clients]: ../../../../Silmaril/SSA/ResetSeparation/Examples.lean
+[test]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Test.lean
+[shadow]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Shadow.lean
+[induction]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Invariant.lean
+[projection]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Projection.lean
+[effects]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Predicates.lean
+[squares]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Squares.lean
+[replacement]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Replacement.lean
+[sim]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Simulation.lean
+[loops]: ../../../../Silmaril/Proofs/SSA/ResetSeparation/Loops.lean

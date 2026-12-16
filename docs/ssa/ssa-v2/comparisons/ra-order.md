@@ -1,6 +1,6 @@
 # How large is fixed-frame RA refinement?
 
-**[Neel Krishnaswami](../../../../../NOTICES/KrishnaswamiSSA/README.md)**,
+**[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)**,
 *ssa-v2*, `80df7eaef18731316a51ccf036a32b6eb662b033`,
 `notes/lab-assertions-par.md` §§7.4(d), 9.5(c,d,g), 11.3.
 Section 9.5(g), lines 1618–1622, asks about a greatest precongruence
@@ -153,11 +153,11 @@ example :
   exact ⟨(Machine.agree_iff_refines.mp agree).1, no⟩
 ```
 
-[global]: ../../../../../Silmaril/SSA/RAOrder/Global/Thms.lean
-[api]: ../../../../../Silmaril/SSA/RAOrder/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/RAOrder/Defs.lean
-[ref]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Defs.lean
-[refthm]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Thms.lean
-[ra]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean
-[loop]: ../../../../../Silmaril/SSA/RAMovingFrame/Thms.lean
-[hist]: ../../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean
+[global]: ../../../../Silmaril/SSA/RAOrder/Global/Thms.lean
+[api]: ../../../../Silmaril/SSA/RAOrder/Thms.lean
+[defs]: ../../../../Silmaril/SSA/RAOrder/Defs.lean
+[ref]: ../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Defs.lean
+[refthm]: ../../../../Silmaril/SSA/Krishnaswami/Par/Refine/Thms.lean
+[ra]: ../../../../Silmaril/SSA/Krishnaswami/Model/RARefine/Thms.lean
+[loop]: ../../../../Silmaril/SSA/RAMovingFrame/Thms.lean
+[hist]: ../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean

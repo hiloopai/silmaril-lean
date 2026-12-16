@@ -17,7 +17,7 @@ See the [author and permission notice](../../../NOTICES/KrishnaswamiSSA/README.m
 The comparison, witness construction, syntactic strengthening of (H3),
 three lexical derivations and examples below are new Silmaril proofs.
 They extend the [pinned port](../../../Silmaril/SSA/Krishnaswami)
-and address the [sequential coverage ledger](ssa-v2/sequential.md#ordinary).
+and address the [sequential coverage ledger](../ssa-v2/sequential.md#ordinary).
 The port and its statements are unchanged.
 
 ## Using the comparison
@@ -164,5 +164,5 @@ find Silmaril/{,Proofs/}SSA/SSAReorder -name '*.lean' |
 
 The first command includes the examples and checks transitive axiom
 dependencies against the [standard policy](../../../policy.toml). The
-[kernel replay driver](../compiler-explorer.md#kernel-replay-driver)
+[kernel replay driver](../../projects/compiler-explorer.md#kernel-replay-driver)
 checks each topic module separately on top of its imports.

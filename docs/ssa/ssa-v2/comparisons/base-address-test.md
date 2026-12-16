@@ -1,6 +1,6 @@
 # Base S2 · One fresh location suffices
 
-Neel Krishnaswami’s *ssa-v2*, [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/README.md),
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Compare `notes/lab-assertions.md` §§4.10 and 6.1 (S2–S3),
 `notes/lab-assertions-theory.md` §1.3 and `lean/SSA/Ref/Sound.lean`.
@@ -87,11 +87,11 @@ lake build --wfail +$mod +Silmaril.SSA.BasePreservation.CallDomain.Test.Thms
 lake env leanchecker --fresh $mod
 ```
 
-[api]: ../../../../../Silmaril/SSA/BasePreservation/AddressTest/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/AddressTest/Defs.lean
-[witness]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Witness.lean
-[rules]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Rules.lean
-[zero]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Zero.lean
-[address]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Address.lean
-[fresh]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Fresh.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Reduction.lean
+[api]: ../../../../Silmaril/SSA/BasePreservation/AddressTest/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/AddressTest/Defs.lean
+[witness]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Witness.lean
+[rules]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Rules.lean
+[zero]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Zero.lean
+[address]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Address.lean
+[fresh]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Fresh.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AddressTest/Reduction.lean

@@ -124,7 +124,7 @@ include a native equation and its import into the Freyd semantics.
 ## Boundaries
 
 - `empty_yields_obstruction` separates a write from a skip on one cell.
-  Any translation into [pure MLIR expression blocks](mlir-institutions.md)
+  Any translation into [pure MLIR expression blocks](../../projects/compilers/mlir-institutions.md)
   at a common zero-result profile identifies them because the block is
   a function on `Fin 0`. Keeping the state as a result avoids this loss.
 - `forward_fails` and `forwarding_not_provable` separate a validated

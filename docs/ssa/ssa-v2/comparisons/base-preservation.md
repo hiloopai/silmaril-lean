@@ -3,7 +3,7 @@
 Neel Krishnaswami’s *ssa-v2*, `notes/lab-assertions.md` §§4.9, 6.1
 and `notes/lab-assertions-theory.md` §1.3, at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md).
+See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 The tests below are new Silmaril proofs in the pinned `SSA.Ref.Der`.
 They use the standard machine, infinite decidable names and
 `HeapTypicality.effects`. Names are in `SSA.BasePreservation` unless indicated.
@@ -59,7 +59,7 @@ for part in Observation Grades; do
 done
 ```
 
-[obs]: ../../../../../Silmaril/SSA/BasePreservation/Observation/Thms.lean
-[grades]: ../../../../../Silmaril/SSA/BasePreservation/Grades/Thms.lean
-[weak]: ../../../../../Silmaril/SSA/BaseStructure/Weakening/Thms.lean
-[standard]: ../../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean
+[obs]: ../../../../Silmaril/SSA/BasePreservation/Observation/Thms.lean
+[grades]: ../../../../Silmaril/SSA/BasePreservation/Grades/Thms.lean
+[weak]: ../../../../Silmaril/SSA/BaseStructure/Weakening/Thms.lean
+[standard]: ../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean

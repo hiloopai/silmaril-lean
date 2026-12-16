@@ -3,9 +3,9 @@
 **Neel Krishnaswami** wrote the definitions, proofs and notes in
 *ssa-v2* at `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Silmaril publishes this adaptation with his permission. The
-[notice](../../NOTICES/KrishnaswamiSSA/README.md) identifies the source tree.
+[notice](../../../NOTICES/KrishnaswamiSSA/README.md) identifies the source tree.
 For Silmaril’s other SSA calculi and the separate port of Ghalayini’s thesis,
-see the [compiler guide](compilers/ssa.md).
+see the [compiler guide](ssa.md).
 
 ## Imports and names
 
@@ -120,7 +120,7 @@ with their hypotheses, especially where a status table predates a proof.
 ## What Silmaril changed
 
 The pinned development uses Lean and Mathlib 4.34.0. These headers use
-Silmaril's [toolchain](../../lean-toolchain) and [dependency pins](../../lake-manifest.json).
+Silmaril's [toolchain](../../../lean-toolchain) and [dependency pins](../../../lake-manifest.json).
 They expose computational definitions. Short proofs may appear in the
 headers. Longer proofs are in `Silmaril/Proofs/SSA/Krishnaswami/`.
 Some topics need intermediate headers because later definitions use
@@ -162,7 +162,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/
 lake env leanchecker --fresh Silmaril.SSA.Krishnaswami.Thms
 ```
 
-The [audit](../../tests/ssa/krishnaswami/Audit.lean) checks the 495 public
+The [audit](../../../tests/ssa/krishnaswami/Audit.lean) checks the 495 public
 imports and both local source trees. It follows types and proof bodies
 transitively, including private and generated declarations. It accepts
 only `propext`, `Classical.choice` and `Quot.sound`. Kernel replay also

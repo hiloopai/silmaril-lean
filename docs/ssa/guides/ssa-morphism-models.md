@@ -105,7 +105,7 @@ standard entailment expressible this way to hold throughout the
 class, even at unrestricted exits.
 
 For concrete positive and negative results see
-[fixed heaps and reserved cells](../ssa-heap-typicality.md).
+[fixed heaps and reserved cells](ssa-heap-typicality.md).
 [Standard typicality fails](ssa-morphism-cells.md) even with fixed
 data laws and all thirteen typed heap equations. The new proof
 validates the reserved-cell model against §§4.7–4.8. It applies

@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami** designed the concurrent calculus and wrote the pool
 semantics in *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See the [source notice](../../NOTICES/KrishnaswamiSSA/README.md) and
+See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
 `notes/concurrent/equations.md` §4.6, `fix-unif`. This example and
 its proofs are new.
 
@@ -58,8 +58,8 @@ and assumes no compactness.
 ## Lean API
 
 The namespace is `SSA.Pool.PoolTraces.Uniformity`.
-Import the [pinned header](../../Silmaril/SSA/PoolTraces/Uniformity/Thms.lean)
-or the [revised header](../../Silmaril/SSA/PoolTraces/Uniformity/Revised/Thms.lean).
+Import the [pinned header](../../../Silmaril/SSA/PoolTraces/Uniformity/Thms.lean)
+or the [revised header](../../../Silmaril/SSA/PoolTraces/Uniformity/Revised/Thms.lean).
 
 | Declarations | Role |
 | --- | --- |
@@ -68,7 +68,7 @@ or the [revised header](../../Silmaril/SSA/PoolTraces/Uniformity/Revised/Thms.le
 | `dropsNames` | No finite enlargement of the parameters gives name retention on the invariant. |
 | `linkedSafe`, `projectedSafe`, `rankedSafe`, `square` | Safety for any exit postcondition and equivalence of the projected bodies at every entry. |
 | `linkedLoopSafe`, `rankedLoopSafe`, `linkedDiv`, `rankedNoDiv`, `notLe` | The safe iterations violate forward inclusion and hence equivalence. |
-| `safety_iff`, `le_iff`, `squareRev`, `notLeRev` | Precision transports the example to Krishnaswami's revised safety predicate via the [existing comparison](../../Silmaril/SSA/KrishnaswamiRevised/Compatibility/Safety/Thms.lean). |
+| `safety_iff`, `le_iff`, `squareRev`, `notLeRev` | Precision transports the example to Krishnaswami's revised safety predicate via the [existing comparison](../../../Silmaril/SSA/KrishnaswamiRevised/Compatibility/Safety/Thms.lean). |
 
 ## Reproduction
 

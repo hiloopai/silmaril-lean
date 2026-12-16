@@ -30,14 +30,14 @@ not require a particular thread execution to extend, or every
 schedule to progress. Infinite observer paths have a separate
 observation in §5.8.
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[pin]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PsiNb/Defs.lean#L28-L32
-[api]: ../../../../../Silmaril/SSA/NonblockingPaths/Thms.lean
-[typed]: ../../../../../Silmaril/SSA/NonblockingPaths/Typed/Thms.lean
-[named]: ../../../../../Silmaril/Proofs/SSA/NonblockingPaths/Named.lean
-[ends]: ../../../../../Silmaril/Proofs/SSA/NonblockingPaths/Ends.lean
-[base]: ../../../../../Silmaril/SSA/ContextsComparison/Laws/Thms.lean
-[std]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/EffStd/Thms.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[pin]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PsiNb/Defs.lean#L28-L32
+[api]: ../../../../Silmaril/SSA/NonblockingPaths/Thms.lean
+[typed]: ../../../../Silmaril/SSA/NonblockingPaths/Typed/Thms.lean
+[named]: ../../../../Silmaril/Proofs/SSA/NonblockingPaths/Named.lean
+[ends]: ../../../../Silmaril/Proofs/SSA/NonblockingPaths/Ends.lean
+[base]: ../../../../Silmaril/SSA/ContextsComparison/Laws/Thms.lean
+[std]: ../../../../Silmaril/SSA/Krishnaswami/Conc/EffStd/Thms.lean
 
 ## Public clients
 
@@ -83,7 +83,7 @@ example (M : Machine ℤ S W) (c : Tree S.R X) (nb : M.NbAt ∅ c emp) :
 #print axioms framed_exit_names
 ```
 
-On the standard heap, [effect soundness](../../ssa-outer-soundness.md)
+On the standard heap, [effect soundness](../../guides/ssa-outer-soundness.md)
 also allows effect transfer. The first segment illustrates how to
 extract the path predicate from the resulting thread certificate.
 
@@ -131,11 +131,11 @@ machine equivariance. This criterion applies to a single action
 followed by return. It does not weaken the hypotheses of the
 general bind and loop laws.
 
-[psiop]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PsiOp/Thms.lean#L25-L33
-[resources]: ../../../../../Silmaril/SSA/PoolBisimCounter/Defs.lean
-[op]: ../../../../../Silmaril/SSA/NonblockingPaths/Op/Thms.lean
-[op-proof]: ../../../../../Silmaril/Proofs/SSA/NonblockingPaths/Op.lean
-[reset]: ../../../../../Silmaril/SSA/NonblockingPaths/Reset/Thms.lean
+[psiop]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PsiOp/Thms.lean#L25-L33
+[resources]: ../../../../Silmaril/SSA/PoolBisimCounter/Defs.lean
+[op]: ../../../../Silmaril/SSA/NonblockingPaths/Op/Thms.lean
+[op-proof]: ../../../../Silmaril/Proofs/SSA/NonblockingPaths/Op.lean
+[reset]: ../../../../Silmaril/SSA/NonblockingPaths/Reset/Thms.lean
 
 Build with `lake --wfail build +Silmaril.SSA.NonblockingPaths.Reset.Thms`.
 Check this block as `Example.lean` using the command above.

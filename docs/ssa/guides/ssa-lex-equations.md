@@ -4,7 +4,7 @@
 the lexical SSA translations, the region laws and the relational model used
 here. The pinned revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md) and the
-[coverage ledger](ssa-v2/sequential.md#lexical).
+[coverage ledger](../ssa-v2/sequential.md#lexical).
 The equations come from **Jad Ghalayini and Neel Krishnaswami**,
 [*The Denotational Semantics of SSA*, v2](https://arxiv.org/abs/2411.09347v2),
 Figures 14–20. Krishnaswami relates these to λ_iter and λ_lab in

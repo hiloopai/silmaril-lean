@@ -41,14 +41,14 @@ use the namespace `SSA.HavocIndependence`.
   the input and all three placements. `semantics` proves typed tree
   and open-pool equality for exactly the comparisons requested by
   §4.8. **Free is excluded from exchange** there. The
-  [separate semantic counterexample](ssa-v2/comparisons/contexts.md)
+  [separate semantic counterexample](../ssa-v2/comparisons/contexts.md)
   for free uses a predicate whose footprint can change.
 * `no_exchange` and `no_past` exclude inner proofs at **every**
   exit refinement of the response type. Weakening the input to
   the full primitive precondition cannot help, by consequence.
   `past_iff` gives the exact absorption classification on these
   two predicates.
-* By [`response_iff`](ssa-v2/comparisons/havoc-derivations.md#reducing-the-remaining-cases)
+* By [`response_iff`](../ssa-v2/comparisons/havoc-derivations.md#reducing-the-remaining-cases)
   each negative entry refutes the corresponding claim for **all**
   typed suffixes and frames. It does not say that every suffix
   separates. The earlier one-cell proof with an ignores premise,
@@ -98,8 +98,8 @@ This test stops at thread and lock operations. The outer law
 cancelling creation and destruction of a lock does not preserve
 such a test. The table makes no negative claim for flag `true`.
 The positive one-cell absorption works at both flags. See the
-[earlier derivations](ssa-v2/comparisons/havoc-derivations.md)
-for allocation and the [coverage table](ssa-v2/concurrent.md#havoc-in-the-original-concurrent-table)
+[earlier derivations](../ssa-v2/comparisons/havoc-derivations.md)
+for allocation and the [coverage table](../ssa-v2/concurrent.md#havoc-in-the-original-concurrent-table)
 for the distinction between L1 and the additional syntactic questions.
 
 ## Reproduce

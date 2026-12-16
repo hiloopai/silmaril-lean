@@ -45,7 +45,7 @@ freshness against the added location too.
 
 The two endpoint typings are still required. The continuation can contain
 parallel nodes. This gives no [congruence for changing a parallel thread](base-par-beta.md).
-The [negative result with weaker allocation](../../ssa-base-structure.md)
+The [negative result with weaker allocation](../../guides/ssa-base-structure.md)
 uses a different contract.
 
 ## Public client
@@ -81,13 +81,13 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/ProducerTest/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/ProducerTest/Defs.lean
-[code]: ../../../../../Silmaril/SSA/BasePreservation/Parameters/Defs.lean
-[forward]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Forward.lean
-[caller]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Caller.lean
-[alternative]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Alternative.lean
-[reduction]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Reduction.lean
-[compose]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Compose.lean
-[statement]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Statement.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/ProducerTest/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/ProducerTest/Defs.lean
+[code]: ../../../../Silmaril/SSA/BasePreservation/Parameters/Defs.lean
+[forward]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Forward.lean
+[caller]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Caller.lean
+[alternative]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Alternative.lean
+[reduction]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Reduction.lean
+[compose]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Compose.lean
+[statement]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ProducerTest/Statement.lean

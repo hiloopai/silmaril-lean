@@ -133,7 +133,7 @@ redesign would retain choice and fresh names, keep allocation and
 free as real code, and avoid surrendering resources. The source
 has yet to implement that design.
 
-The [Silmaril adaptations to the pin](../../ssa-krishnaswami-extensions.md)
+The [Silmaril adaptations to the pin](../guides/ssa-krishnaswami-extensions.md)
 use the original release and subtyping rules. They include the (P9b)
 converse, the eight subsequent (L2) proofs and uniformity for typed
 thread equality. In this interpretation the generic detach–release law
@@ -141,7 +141,7 @@ and the general uniformity theorem require an extra precision premise.
 
 ### Using the revised judgments
 
-Import [KrishnaswamiRevised](../../ssa-krishnaswami-revised.md)
+Import [KrishnaswamiRevised](../guides/ssa-krishnaswami-revised.md)
 to use Krishnaswami’s changed safety and subtyping rules through
 `dc29232`. These rules coexist with the pin. Silmaril added the
 following comparisons in `Compatibility`.
@@ -157,7 +157,7 @@ following comparisons in `Compatibility`.
   completeness of the original rules at an empty argument type.
   `Der.toRevised` and `DerS.toRevised` retain the base and
   spawning judgments.
-- [x] The [revised umbrella](../../../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
+- [x] The [revised umbrella](../../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
   includes the later concurrent judgments with `eqMeet`,
   `eqExLab`, `det` and `fixUnif`. Krishnaswami’s
   `Std.CEqRev.sound_std_teq` covers all their rules for the
@@ -193,7 +193,7 @@ imports `SSA.Thread.PoolUnif`. For infinite pool observations,
 the note singles out the direction from the original loop to the
 loop on the mapped states when the map can drop a name. A restarted
 environment may lack that name. Keep this problem separate from
-both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-pool-bisim.md).
+both the finite theorem and [Silmaril’s unbounded proof of (P7)](../guides/ssa-pool-bisim.md).
 See [the later proof with a name condition](#pool-uniformity).
 
 ## Preconditions and typing
@@ -234,7 +234,7 @@ at `87442f40a7048075efcd17119ceab49afbf1da04`.
 
 - [x] **Negative** At `87442f4` Krishnaswami identifies a
   child precondition that omits a fact known to the parent.
-  Silmaril’s [`fork_separates`](../ssa-refined-concurrent.md)
+  Silmaril’s [`fork_separates`](../guides/ssa-refined-concurrent.md)
   distinguishes decisions 41 and 43 in the standard model.
   Without sharing, replacing a constant by an equal variable
   destroys every child typing despite effect transfer.
@@ -406,7 +406,7 @@ followed by remapping its back edges with the second body at
   name supported by the original state occurs in the parameters,
   the mapped state or the owned part. A supported left inverse
   suffices by `keepsNames_of_leftInverse`.
-- [x] [Public pool comparison](../../ssa-pool-comparison.md).
+- [x] [Public pool comparison](../guides/ssa-pool-comparison.md).
   Krishnaswami’s proofs are available for **both** safety rules.
   `UnifHyp` includes (W1), persistence, equivariance, no
   invention, support and invariant preservation. Compare a
@@ -416,20 +416,20 @@ followed by remapping its back edges with the second body at
   `Le.unif'` and `Le.unif` lift the respective one-way
   comparisons above. See `LeRev` for precise releases and
   `CEqLabRev.fixUnif_pool` for the revised label theorem.
-- [x] **Negative** [Name loss](../../ssa-pool-uniformity.md).
+- [x] **Negative** [Name loss](../guides/ssa-pool-uniformity.md).
   `notLe` and `notLeRev` separate safe loops at `DivAt`
   although the round square commutes. The projection drops a
   private key. The source can keep extending a chain, while
   the target would have to descend forever in a well-founded
   rank. The actions are persistent. `notLocal` shows that
   they fail locality.
-- [x] [Safe pool classes](../../../../Silmaril/SSA/QuotientIteration/README.md).
+- [x] [Safe pool classes](../../../Silmaril/SSA/QuotientIteration/README.md).
   `no_uniformity` refutes arbitrary maps even with a square
   commuting at every input and part. `Arrow.dagger_compare`
   recovers both finite tests and all four in reverse.
   `dagger_of_preserved` suffices for full equality at an entry
   whose supported invariant accounts for the discarded names.
-- [x] **Negative** [Local actions and closed labels](../../ssa-local-pool-uniformity.md).
+- [x] **Negative** [Local actions and closed labels](../guides/ssa-local-pool-uniformity.md).
   `SSA.LocalPoolUniformity.Labels.counterexample` drops a name
   by a pure map to unit. The four validity premises and full round
   equation hold. Both feedback terms are valid. The restricted
@@ -439,7 +439,7 @@ followed by remapping its back edges with the second body at
   checkpoint but only the source admits a single run with infinitely
   many marks (`linkedInfs`, `rankedNoInfs`). `Labels.notUnif`
   also excludes the revised rule. These are semantic label results.
-- [x] [Autonomous suffix](../../ssa-local-divergence.md).
+- [x] [Autonomous suffix](../guides/ssa-local-divergence.md).
   `LocalDivergence.divAt` factors the observation into a finite
   prefix and divergence with no more environment moves. W1,
   locality and a good, known pool suffice. The frame can vary
@@ -452,13 +452,13 @@ followed by remapping its back edges with the second body at
   `liveBoundary_of_failure` requires any remaining failure
   to reach a live feedback boundary at every depth, retaining
   possible divergence there. The witnesses can vary with depth.
-- [x] **Later** [First disclosure](../../ssa-local-divergence.md#names-on-the-interface-between-rounds).
+- [x] **Later** [First disclosure](../guides/ssa-local-divergence.md#names-on-the-interface-between-rounds).
   With the forward projected round order, reserve known
   names outside the initial target pool support.
   `loop_disclosure` prevents a first mention by output
   at any finite time. This is a support argument and
   does not select one infinite target run.
-- [x] [Stationary test](../../../../Silmaril/SSA/LocalDivergence/Stationary/Thms.lean).
+- [x] [Stationary test](../../../Silmaril/SSA/LocalDivergence/Stationary/Thms.lean).
   With forward projected round inclusion, `reachable_separation`
   reduces any failure at a position to one reachable pool with that
   environment state. `stationary_cuts` tests every target loop cut
@@ -466,7 +466,7 @@ followed by remapping its back edges with the second body at
   `autonomous_cuts` would give divergence for each bottom cut
   but none for the uncut target. The artificial bottom itself
   can witness divergence.
-- [x] **Restricted** [Finite branching up to renaming](../../ssa-local-divergence.md#a-coherent-infinite-run-under-finite-branching-up-to-renaming).
+- [x] **Restricted** [Finite branching up to renaming](../guides/ssa-local-divergence.md#a-coherent-infinite-run-under-finite-branching-up-to-renaming).
   `transfer_divAt` gives forward divergence at the requested
   environment position under `UnifHyp` and projected round
   inclusion. Require finitely many successor pools **together
@@ -475,7 +475,7 @@ followed by remapping its back edges with the second body at
   feedback type. No uniform bound on successors, branching
   restriction on environment moves, locality or name retention
   is required.
-  [`choices_at` and `critical_choices`](../../ssa-local-divergence.md)
+  [`choices_at` and `critical_choices`](../guides/ssa-local-divergence.md)
   narrow a potential failure to infinitely many relevant
   nominal outcomes of one active instruction. Reachability
   starts at the switched pool in a source context.
@@ -494,7 +494,7 @@ followed by remapping its back edges with the second body at
   uses a new instruction and supplies no such typing.
   To instantiate `transfer_divAt`, check finite alternatives
   at live instructions, including ghost replies. The
-  [standard signature](../../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean)
+  [standard signature](../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean)
   itself has only the four heap operations and binary choice.
 
 Subsequently `3da96ed` imports the uniformity topics.
@@ -533,17 +533,17 @@ terms and the equation for the loop bodies. It uses a restricted
   Its laws are obligations on instances. `observe` is the only
   ghost former. `exec` excludes specification code. `real`
   excludes ghost operations. These predicates need not coincide.
-  In the [graph presentation](../../ssa-exec-ghost.md)
+  In the [graph presentation](../guides/ssa-exec-ghost.md)
   `erase_effect` removes just the observation generator and
   `erase_attributes` preserves executability and gives reality.
-- [x] **Negative** [Binary choice](../../ssa-exec-ghost.md).
+- [x] **Negative** [Binary choice](../guides/ssa-exec-ghost.md).
   In Silmaril’s `SSA.ExecGhost`, `duplicate_counterexample`
   distinguishes two independent calls from duplicating a result.
   `flip_not_ro` uses a nonempty precondition. `flip_not_psiRo`
   excludes the concurrent read-only predicate on an equivariant
   machine. `flip_discard` holds for sequential may-observations
   with finitely supported branches.
-- [x] (S12) [Closed erasure](../../ssa-exec-ghost.md).
+- [x] (S12) [Closed erasure](../guides/ssa-exec-ghost.md).
   `typed_erasure` compares exits, faults, blocking and divergence
   for executable graphs with a safe source, fitting initial tokens
   and inhabited observation sorts. `same_runs` compares scheduler
@@ -551,7 +551,7 @@ terms and the equation for the loop bodies. It uses a restricted
   and names. `projects_dagger` allows unguarded iteration.
   `closed_projection` extends the run comparison when a silent
   spin projects to bottom. Productive heads still require progress.
-- [x] (S12) [Pinned threaded syntax](../../ssa-exec-ghost.md).
+- [x] (S12) [Pinned threaded syntax](../guides/ssa-exec-ghost.md).
   `erase_defined` characterizes separation of computational
   operands from ghost variables. Exclude inhale, exhale, fresh
   ghost names and nonexecutable actions. `executable_derivation`
@@ -602,7 +602,7 @@ and includes 36 new Lean topics.
 | `lean/SSA/Thread/PoolSloppyPush.lean` | (P7) `SSA.Pool.push` transports an infinite run in the system with exchanges across a typed thread link. It can enlarge the name set and change the map of known names. |
 | `lean/SSA.lean`, `notes/concurrent/{ghost,syntax,theorems}.md` | The aggregate and descriptions of the revised rules and proofs change accordingly. |
 
-[Silmaril’s revised typing fragment](../ssa-refined-concurrent.md)
+[Silmaril’s revised typing fragment](../guides/ssa-refined-concurrent.md)
 uses separate switches for sharing facts with a forked child and for
 effect transfer. `ceil_universal`, `child_subst`, `child_frame`
 and `child_hole` justify the new premise under one enclosing fork.
@@ -631,9 +631,9 @@ that root. Dates and times are UTC.
 | Source revision on 16 December | Topics | Reached | Level of comparison |
 | --- | ---: | ---: | --- |
 | 01:23 · `eedafd05162a627670eb52b5d80b53421d38898a` | 531 | 531 | [Source replay](checks.md#source-results) |
-| 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | [All topics in the public adaptation](../../ssa-krishnaswami-dec16.md), including `lean/SSA/RA/SafeTotLaws.lean` omitted by the source root. |
+| 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | [All topics in the public adaptation](../guides/ssa-krishnaswami-dec16.md), including `lean/SSA/RA/SafeTotLaws.lean` omitted by the source root. |
 | 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. |
-| 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | [Public extension](../../ssa-krishnaswami-b387.md) of the later calculus. See below for the checked scope. |
+| 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | [Public extension](../guides/ssa-krishnaswami-b387.md) of the later calculus. See below for the checked scope. |
 
 At the last revision, relative to the pin, 178 commits give a net
 difference of 270 paths. Of the Lean files 96 are added, 138 changed
@@ -651,8 +651,8 @@ For proof coverage use the separate public imports.
 | --- | --- |
 | `lean/SSA/Conc/{Flip,MetaCong,MetaEtaLab,MetaFix,EqTEqPool,EqTEqSound,EqPoolBridgeInf}.lean`, `lean/SSA/Std/FlipAx.lean` | Compare the changed signature, effects and equation flags with [pinned soundness](concurrent.md#adequacy). Keep the earlier ghost and release rules available for the pinned examples. |
 | `lean/SSA/Thread/{PoolSloppyInf,PoolLawForkFirst,PoolLawForkPast,PoolShows}.lean` | Check both directions and all four pool tests for each revised fork premise. Compare with the [typed laws and failed unrestricted field](concurrent.md#thread-laws). |
-| `notes/concurrent/ra/`, `lean/SSA/RA/{View,Hist,Mem,Can}.lean` | [Public histories](../../ssa-krishnaswami-dec16.md) use **positive** timestamps. `RAV.erase_split_unique` lifts a split of the erased heap. The [older raw-store repair](comparisons/ra.md) uses zero messages. A direct identification of timestamp conventions needs a proof. |
-| `lean/SSA/RA/{Act,Sched,Safe,Closed,Adequacy,PoolAdequacy,Typed,ConsTotLaws,SafeTotLaws}.lean` | Compare safety, total progress and adequacy with [certified pools and private CAS](../../ssa-ra-model-bridge.md). Test faults, blocked runs, exits and divergence separately. |
+| `notes/concurrent/ra/`, `lean/SSA/RA/{View,Hist,Mem,Can}.lean` | [Public histories](../guides/ssa-krishnaswami-dec16.md) use **positive** timestamps. `RAV.erase_split_unique` lifts a split of the erased heap. The [older raw-store repair](comparisons/ra.md) uses zero messages. A direct identification of timestamp conventions needs a proof. |
+| `lean/SSA/RA/{Act,Sched,Safe,Closed,Adequacy,PoolAdequacy,Typed,ConsTotLaws,SafeTotLaws}.lean` | Compare safety, total progress and adequacy with [certified pools and private CAS](../guides/ssa-ra-model-bridge.md). Test faults, blocked runs, exits and divergence separately. |
 | `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd}.lean` | Check which tree observations survive increasing a view, including a stale read, and when two directions are justified. This is separate from the [finite Sail comparison](integration.md#memory-and-races). |
 
 ### Three different contracts at 418a92e
@@ -662,7 +662,7 @@ since the pin and since `dc29232`. Its `header` column can
 point to an earlier version. Apply the longest matching
 component prefix from the [name table](dec16-names.tsv) **once**
 to find the public declaration. For the full version use
-`Silmaril.SSA.KrishnaswamiDec16.Thms`. The [port comparison](../../ssa-krishnaswami-dec16.md#source-comparison-and-checks)
+`Silmaril.SSA.KrishnaswamiDec16.Thms`. The [port comparison](../guides/ssa-krishnaswami-dec16.md#source-comparison-and-checks)
 reports 16,451 matched public source-associated types, including
 9,910 explicit theorems. Proof bodies can differ. See the
 [public replay](checks.md#additional-results) for the separate
@@ -694,7 +694,7 @@ kernel and import tests.
 
 At `8acdeb8` Krishnaswami proves the pool equation for fork-past.
 At `7887549` he proves both term-level fields. The
-[public extension at `b387723`](../../ssa-krishnaswami-b387.md)
+[public extension at `b387723`](../guides/ssa-krishnaswami-b387.md)
 uses the **same** December terms and record. Import
 `Silmaril.SSA.KrishnaswamiB387.Compatibility.Contexts.Thms`.
 
@@ -726,12 +726,12 @@ Use [the 26 changed paths](delta-b387.tsv) first, then
 longest match once. For example,
 `SSA.Ref.CDerOn.run_triple_ra` maps to
 `SSA.Ref.CDerOnD16.run_triple_raB387`. The
-[public comparison](../../ssa-krishnaswami-b387.md#verification)
+[public comparison](../guides/ssa-krishnaswami-b387.md#verification)
 reports 16,625 matched types, including 10,031 explicit theorems.
 The earlier judgments remain available.
 
 The following results of Krishnaswami are in `SSA.RAV`.
-[The proof index](../../ssa-krishnaswami-b387.md#which-ra-observations-survive)
+[The proof index](../guides/ssa-krishnaswami-b387.md#which-ra-observations-survive)
 also distinguishes the new Silmaril consequences.
 
 | Test | Established at this revision |
@@ -746,8 +746,8 @@ for the **later** history machine answer the following questions.
 
 | Question | Evidence and limit |
 | --- | --- |
-| [Whole-lock views (RA-V)](../../../../Silmaril/SSA/RAVLock/README.md) | `Lock.rinv_insufficient` refutes the snapshot assertion for arbitrary annotations. `Tracked.reaches` gives a backed annotation, up to names, along finite prefixes from a closed return-safe start with current owned memory and compatible frame. A whole owner already dominates the free lock’s publication. Its acquire leaves its view unchanged. Release can publish a larger view. |
-| [Open pools (RA-O)](../../../../Silmaril/SSA/RAVPool/README.md) | `OpenPool.Calibrated.shows_iff` compares full public ends, coverage, divergence and infinite marked moves by simulations of the history states. `refines_iff` and `related_iff` need currency, known support, monotone stop posts and safety. Environments cannot distinguish realizations by hidden histories. See the [later raw-publication counterexample](README.md#results-published-after-the-replay). |
+| [Whole-lock views (RA-V)](../../../Silmaril/SSA/RAVLock/README.md) | `Lock.rinv_insufficient` refutes the snapshot assertion for arbitrary annotations. `Tracked.reaches` gives a backed annotation, up to names, along finite prefixes from a closed return-safe start with current owned memory and compatible frame. A whole owner already dominates the free lock’s publication. Its acquire leaves its view unchanged. Release can publish a larger view. |
+| [Open pools (RA-O)](../../../Silmaril/SSA/RAVPool/README.md) | `OpenPool.Calibrated.shows_iff` compares full public ends, coverage, divergence and infinite marked moves by simulations of the history states. `refines_iff` and `related_iff` need currency, known support, monotone stop posts and safety. Environments cannot distinguish realizations by hidden histories. See the [later raw-publication counterexample](README.md#results-published-after-the-replay). |
 | [History compression (RA-F)](comparisons/ra-f.md) | `SSA.RAF.trace_iff` and `reachesFault_iff` compare finite non-atomic action and fork schedules with globally fresh allocation, hidden initialization and translated clocks. The comparison preserves the possibility of a first fault after the same prefix. Splitting allocation from initialization can change fork behavior. |
 
 For [closed programs (RA-F)](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/ra-programs.md),

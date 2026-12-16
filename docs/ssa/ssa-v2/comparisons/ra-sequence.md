@@ -97,16 +97,16 @@ example (v : Bool) :
   Examples.send_exact v
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [orders]: ra.md#what-the-orders-compare
 [full]: https://www.cs.tau.ac.il/~orilahav/papers/esop24full.pdf
 [reads]: ra-dkl.md
 [prefix]: ra-release.md
-[defs]: ../../../../../Silmaril/SSA/RARelease/Sequence/Defs.lean
-[api]: ../../../../../Silmaril/SSA/RARelease/Sequence/Thms.lean
-[packing]: ../../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
-[grid]: ../../../../../Silmaril/Proofs/SSA/RARelease/Sequence/Grid.lean
-[padded]: ../../../../../Silmaril/SSA/RARelease/Sequence/Packing/Thms.lean
-[client]: ../../../../../Silmaril/SSA/RARelease/Sequence/Examples.lean
-[law]: ../../../../../Silmaril/SSA/RARelease/Sequence/Readback/Thms.lean
-[app]: ../../../../../Silmaril/SSA/RAMovingFrame/Defs.lean
+[defs]: ../../../../Silmaril/SSA/RARelease/Sequence/Defs.lean
+[api]: ../../../../Silmaril/SSA/RARelease/Sequence/Thms.lean
+[packing]: ../../../../Silmaril/SSA/RADKL/Bridge/Defs.lean
+[grid]: ../../../../Silmaril/Proofs/SSA/RARelease/Sequence/Grid.lean
+[padded]: ../../../../Silmaril/SSA/RARelease/Sequence/Packing/Thms.lean
+[client]: ../../../../Silmaril/SSA/RARelease/Sequence/Examples.lean
+[law]: ../../../../Silmaril/SSA/RARelease/Sequence/Readback/Thms.lean
+[app]: ../../../../Silmaril/SSA/RAMovingFrame/Defs.lean

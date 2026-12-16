@@ -95,16 +95,16 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/AllocationKeys/Thms.lean
-[defs]: ../../../../../Silmaril/SSA/BasePreservation/AllocationKeys/Defs.lean
-[compare]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Comparison.lean
-[actions]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Actions.lean
-[observe]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Observations.lean
-[inhale]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Names.lean
-[replay]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Replay.lean
-[coverage]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Coverage.lean
-[example]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Example.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/AllocationKeys/Thms.lean
+[defs]: ../../../../Silmaril/SSA/BasePreservation/AllocationKeys/Defs.lean
+[compare]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Comparison.lean
+[actions]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Actions.lean
+[observe]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Observations.lean
+[inhale]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Names.lean
+[replay]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Replay.lean
+[coverage]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Coverage.lean
+[example]: ../../../../Silmaril/Proofs/SSA/BasePreservation/AllocationKeys/Example.lean
 [producer]: base-producer-test.md
 [previous]: base-protected-names.md
 [isolated]: base-isolated-cell.md

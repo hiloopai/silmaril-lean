@@ -86,11 +86,11 @@ lake env leanchecker --fresh $mod
 make check CHECK_TARGETS="+$mod"
 ```
 
-[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
-[api]: ../../../../../Silmaril/SSA/BasePreservation/ValueExpansion/Thms.lean
-[root]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Root.lean
-[frame]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Frame.lean
-[rewrite]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Rewrite.lean
-[args]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Arguments.lean
-[graph]: ../../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Graph.lean
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../../Silmaril/SSA/BasePreservation/ValueExpansion/Thms.lean
+[root]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Root.lean
+[frame]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Frame.lean
+[rewrite]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Rewrite.lean
+[args]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Arguments.lean
+[graph]: ../../../../Silmaril/Proofs/SSA/BasePreservation/ValueExpansion/Graph.lean
 [tight]: base-total-exits.md
