@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BaseInsertion.Signature.Rules
+public import Silmaril.SSA.BaseInsertion.Signature.ActionRules
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Redirect
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Watch
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Machine
@@ -93,12 +93,12 @@ private theorem reject_label (φ : Fx) (a : N) :
   fun h => rejects a (h PUnit.unit a rfl (call_test o a _))
 
 theorem no_label (m : Mode) (φ : Fx) :
-    ¬ WithHeap
+    ¬ WithActions
       (.lab m (boundary N) ((entry N).ssubst (watch N q)) (.arr loc .emp φ)) :=
   fun d => (Infinite.nonempty N).elim fun a => reject_label o φ a (necessary d)
 
 theorem no_label_equation (u : RTm (model N) [] finish (.lab (.arr loc))) (φ : Fx) :
-    ¬ WithHeap
+    ¬ WithActions
       (.eqLab (boundary N) ((entry N).ssubst (watch N q)) u (.arr loc .emp φ)) :=
   fun d => (Infinite.nonempty N).elim fun a => reject_label o φ a (necessary d).1
 
@@ -153,17 +153,17 @@ private theorem reject_region (a : N) :
   fun h => rejects a (h PUnit.unit rfl (region_barrier o a) ⟨a, .inl rfl, call_test o a _⟩)
 
 theorem no_region (m : Mode) (ε : Fx) :
-    ¬ WithHeap
+    ¬ WithActions
       (.reg m (boundary N) ((receiver N).ssubst (watch N q)) .emp ε) :=
   fun d => (Infinite.nonempty N).elim fun a => reject_region o a (necessary d)
 
 theorem no_region_equation (s : RTm (model N) [] finish .reg) :
-    ¬ WithHeap
+    ¬ WithActions
       (.eqReg (boundary N) ((receiver N).ssubst (watch N q)) s .emp) :=
   fun d => (Infinite.nonempty N).elim fun a => reject_region o a (necessary d).1
 
 theorem no_weakened (m : Mode) (φ : Fx) :
-    ¬ WithHeap
+    ¬ WithActions
       (.lab m (boundary N).wk ((watch N q).wk (A := loc)) (.arr .unit (small N) φ)) :=
   fun d => (Infinite.nonempty N).elim fun a =>
     rejects a ((necessary d) (PUnit.unit, a) () (.inl rfl) (call_test o a _).2)
@@ -175,7 +175,7 @@ theorem needs_both (m : Mode) :
   · intro d
     have h := weaken (effectSubst N) (R := NoReplace) (by unfold NoReplace; decide)
       (fun _ => by unfold NoReplace; decide) (fun h => h rfl) d loc
-    exact no_weakened o m .one (ofDer (toDer h))
+    exact no_weakened o m .one (ofHeap (ofDer (toDer h)))
   · intro d
     obtain ⟨a⟩ := Infinite.nonempty N
     apply rejects a (necessary_noInv d PUnit.unit () (.inl rfl) ?_)
