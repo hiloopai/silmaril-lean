@@ -419,7 +419,9 @@ but does not compare their observations.
   schemata to an independent assertion or refute them under
   interference. Neither is in the pinned `CLaw` or `Std.ax`.
   The same-cell laws and [base fixed-frame laws](assertions.md#ghosts)
-  settle different tests.
+  settle different tests. [Moving-frame proofs](comparisons/parallel.md)
+  give the underlying `AgreeNom` laws. Check their typed
+  instantiation and the lift to both flags.
 - [x] (L3a,b,c,e) `PiSafe` checks generators, segments and
   continuations. Read-only preserves the part and obligation.
   Duplication and commutation need unit exit effect. Discard
