@@ -405,7 +405,7 @@ before composing them.
 - [x] (T2 full) [Pinned typed equations](../ssa-outer-soundness.md).
   `SSA.OuterSoundness.standard` covers every standard derivation.
   Use `region` and `label` for safety and pool equivalence including
-  unbounded divergence and infinite interaction. `mixed` interprets
+  divergence and infinite interaction at any depth. `mixed` interprets
   the inner flag by typed thread equality and the outer flag by
   pool equality. Only inner premises may change effects. Apply
   (P7) to the inner conclusion. This avoids both the refuted raw
@@ -496,4 +496,9 @@ schedules of totally safe programs. It does not implement fairness.
 - [ ] **Open** Obligations for waiting loops, starvation under lock
   contention, and propagation fairness in a memory without silent
   propagation steps. Derive the stage 8 progress condition from
-  independent hypotheses on scheduling and memory.
+  independent hypotheses on scheduling and memory. See the
+  later [fair spin proof](https://github.com/hiloopai/silmaril-lean/pull/12394).
+  `FairDiverges.project` also requires `Unblocked`. A total
+  table triple supplies it. `fork_starvation` exhibits a
+  closed lock program whose child never acquires the lock
+  even with strong thread fairness and propagation.

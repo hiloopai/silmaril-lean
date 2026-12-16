@@ -40,7 +40,7 @@ including the partial case.
   argument. `realiseK_comp` and `realiseK_injective` compare
   canonical realizers. Their identity checks the input footprint.
   General global computations need not commute.
-- [ ] **Open** §6. Algebra tensor and coequalizers, iteration,
+- [ ] **Open** §6. Algebra tensor and coequalizers,
   noncartesian enrichment and the interpretation of EEC†. The
   [later iteration and counterexamples](https://github.com/hiloopai/silmaril-lean/pull/12382)
   cover complete Elgot iteration for the partial monad, failure
@@ -78,8 +78,12 @@ tree calculus changes the semantics.
 - [ ] **Sketch** Ideas §§5–7. Compare no-alias analysis and
   the three classes of models. Keep targets A and C separate
   from B and D. The later [abstract term model for A](https://github.com/hiloopai/silmaril-lean/pull/12373)
-  fixes a pure category and assertion oracle. A compiler from general label terms and preservation
-  of infinite runs would go beyond the block transformation.
+  fixes a pure category and assertion oracle. The
+  [counterexample for C](https://github.com/hiloopai/silmaril-lean/pull/12386)
+  tests the empty heap around a freely varying unit action.
+  A hidden Boolean separates the proposed derivation rules
+  from validity with exact guards. General label compilation
+  and preservation of infinite runs exceed the block result.
 - [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
   assume/choose, extensionality, refined typing, structural rules,
   congruence, fix and instructions. Track what changes from *ideas*.
@@ -136,9 +140,11 @@ tree calculus changes the semantics.
   with restricted assertion syntax.
   [Ghost behaviors](../../../../Silmaril/SSA/AssertionPowerset.md)
   include `assume_cannot_acquire` and `inhale_loses_identity`.
-  **Open** Derive exchange of arbitrary regions including loops
-  from the instruction equations alone, without extensionality
-  or a primitive rule for region exchange.
+  The later [region exchange proof](https://github.com/hiloopai/silmaril-lean/pull/12387)
+  permits loops in two single-exit prefixes before a common
+  continuation. It derives exchange without extensionality
+  from commutation of each pair of instructions across the
+  two prefixes. Heap allocation and free cannot cross.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
   representation and duality, faults as exits, fix, open/total versus

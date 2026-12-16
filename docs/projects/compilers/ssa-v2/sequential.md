@@ -183,8 +183,11 @@ of a hypothesis. Checked items refer to the stated scope only.
   For an effectful fragment allowing a cyclic tail, see
   [the word criterion](integration.md#let-family).
 - [ ] §2.8. (Flat), (B1–B3), `LTm.tr_back`, `Rgn.back_tr`. Make the
-  bijection on label leaves explicit. **Open** Sharing instead of
-  duplicating where-blocks and case continuations.
+  bijection on label leaves explicit. The later
+  [sharing translation](https://github.com/hiloopai/silmaril-lean/pull/12383)
+  binds case continuations and recursive entries once.
+  `SSA.Sharing.back_size` is linear in the term and the
+  exit interface, counting references at constant cost.
 
 ## Ordinary
 

@@ -20,6 +20,7 @@ is required to build Silmaril.
 | `d2467f273b78838ad496e8458f8c073733d0d560` | Combined import of `SSA`, `SSA.Thread.PoolSloppyMerge` | 521 | 26,537 | 16,112 |
 | `2a270df09a4198d494481f6c0ecb2a50b605ac03` | `SSA` | 522 | 26,545 | 16,119 |
 | `dd053451293484c13aa1f3975142c444f40af087` | `SSA` | 530 | 26,736 | 16,250 |
+| `eedafd05162a627670eb52b5d80b53421d38898a` | `SSA` | 532 | 26,884 | 16,310 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -136,7 +137,7 @@ developments do not add source topics.
   `Ord.RegRen` and `Ord.Strict`, is shared in the port.
 
 All 1,375 local modules of this aggregate, the toolchain, Lake
-configuration and dependency manifest are unchanged at `524346a`.
+configuration and dependency manifest are unchanged at `0ade77f`.
 
 This audit compares **selected types**. For the wider comparison of
 declarations and definition bodies, see the [port](https://github.com/hiloopai/silmaril-lean/pull/12193).
@@ -151,15 +152,18 @@ later Lean proofs. `new` identifies a Silmaril declaration, including
 new proofs of Krishnaswami’s statements and counterexamples to proposed
 extensions. Rule numbers by themselves refer to the concurrent notes.
 `ideas`, `powerset`, `par` and `fork` refer to the corresponding
-`lab-assertions-*.md` notes. Other entries refer to the
+`lab-assertions-*.md` notes. `heap` refers to `heap-monad.md`.
+`decision 45` refers to the [later choice proposal](corrections.md#fork-preconditions-and-choice).
+Other entries refer to the
 [Silmaril comparisons](integration.md).
 
-Separate clients resolved all **494 names** through **154 public
-imports** at `524346addd956edf458ef8bf21fa9626776e5c2a`. The
-index contains 489 theorems and five definitions. The last column identifies
-the version of the proofs and dependencies checked by fresh kernel
-replay and transitive axiom collection. All eleven batches passed
-warning-as-error builds and used only the three permitted axioms.
+Separate clients resolved all **614 names** through **196 public
+imports** at `0ade77f823c483c30c2014e41e98a2142d9a6606`. The
+index contains 605 theorems and nine definitions. The last column
+identifies the version of the proofs and dependencies checked by
+fresh kernel replay and transitive axiom collection. All thirteen
+batches passed warning-as-error builds and used only the three
+permitted axioms.
 
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -174,6 +178,8 @@ warning-as-error builds and used only the three permitted axioms.
 | `dc94879` | I · Strong monads, powerset completeness, pthreads and weak-memory bulk loops | 15 | 819 | 32,712 | 20,038 |
 | `524346a` | J · Inner uniformity, residuals, fixed-specification flowcharts and ghost operations | 6 | 926 | 26,518 | 19,149 |
 | `524346a` | K · Spawning loops, pure transitions, historical assertions, native equations and RA moving frames | 6 | 1,517 | 39,227 | 24,325 |
+| `0ade77f` | L · Typed thread laws, effects, fair scheduling, pool traces, substitution, ghost actions and RA histories | 11 | 1,243 | 32,293 | 23,388 |
+| `0ade77f` | M · Local heaps, framed outcomes, program transformations, heap models, higher-order values and cyclic regions | 12 | 1,801 | 51,878 | 32,135 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -188,16 +194,20 @@ at the later revision. Scoped `make check` passed for these sets.
 The next 28 belong to `26f95f6c51878de1c73cc21412a0af9310ee38e0`
 and 34 to `dc94879baa0a97a87789a483cbee55c0d7862d97`.
 Batch H’s modules and lockfile were identical at both revisions.
-Batches J and K at `524346a` add another 49 names. The
-[example below](#using-the-pool-bridge) and the final scoped
-`make check` with 154 public imports passed at that revision.
+Batches J and K add 49 names at
+`524346addd956edf458ef8bf21fa9626776e5c2a`. Batches L and M
+add 120 at `0ade77f`. The [example below](#using-the-pool-bridge)
+and scoped `make check` passed with 154 public imports at
+`524346a` and 196 at `0ade77f`. These checks select library
+headers. The full regression suite is outside this audit.
+
 The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
 have independent checks in the linked guides.
-The links to subsequent PRs on CSL and SQLite clients describe
-additional results outside these replay batches.
+The checklists link later pull requests to identify where to find
+results outside these replay batches.
 
 Run this from the repository root to build the indexed headers and
 inspect each type through the specified import alone. For fresh replay
