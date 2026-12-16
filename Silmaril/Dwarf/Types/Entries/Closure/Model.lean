@@ -89,7 +89,9 @@ def Storage.Opaque (s : Storage) (c : Context) (d : Target) : Shape → Prop
   | _ => False
 
 instance (s : Storage) (c d shape) : Decidable (s.Opaque c d shape) := by
-  unfold Storage.Opaque; split <;> infer_instance
+  cases shape <;> unfold Storage.Opaque <;> try infer_instance
+  rename_i q size id
+  cases size <;> infer_instance
 
 /-- Placement uses the original child, unit and bit origin. A nested declaration
 never consumes an ordinal. Unrecognized non-storage children fail this check. -/
@@ -109,7 +111,7 @@ def Sized (t : Layout.Table) (c : Context) (d : Target) (n : Layout.Node) : Prop
   | _ => n.Describes c t d
 
 instance (t c d n) : Decidable (Sized t c d n) := by
-  unfold Sized; split <;> infer_instance
+  rcases n with ⟨sh, al, fs⟩; cases sh <;> unfold Sized <;> infer_instance
 
 /-- Each present pointer target is an original DIE link, even across a cycle. -/
 def PointerLink (c : Context) (d : Target) : Shape → Prop
@@ -117,17 +119,20 @@ def PointerLink (c : Context) (d : Target) : Shape → Prop
   | _ => True
 
 instance (c d shape) : Decidable (PointerLink c d shape) := by
-  unfold PointerLink; split <;> infer_instance
+  cases shape <;> unfold PointerLink <;> infer_instance
+
+def Storage.Evidence (s : Storage) (c : Context) (d : Target) (shape : Shape) :
+    Option Layout.Node → Prop
+  | some n => n.shape = shape ∧ Sized s.sized c d n
+  | none => shape.bytes = none ∧ s.Opaque c d shape
+
+instance (s : Storage) (c d shape n) : Decidable (s.Evidence c d shape n) := by
+  cases n <;> unfold Storage.Evidence <;> infer_instance
 
 def Storage.Describes (s : Storage) (c : Context) (d : Target) (i : Nat) : Prop :=
   ∃ shape ∈ (s.graph.lookup i).toList, PointerLink c d shape ∧
-    match s.sized.nodes[i]? with
-    | some n => n.shape = shape ∧ Sized s.sized c d n
-    | none => shape.bytes = none ∧ s.Opaque c d shape
-
-instance (s : Storage) (c d i) : Decidable (s.Describes c d i) := by
-  unfold Storage.Describes
-  cases s.sized.nodes[i]? <;> infer_instance
+    s.Evidence c d shape s.sized.nodes[i]?
+  deriving Decidable
 
 /-- A compiler fact is required even for an incomplete declaration. The inner
 option expresses known absence of storage, distinct from a missing fact. -/

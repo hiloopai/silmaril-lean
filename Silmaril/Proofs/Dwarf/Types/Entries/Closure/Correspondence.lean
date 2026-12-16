@@ -35,7 +35,7 @@ theorem entry (h : t.Describes c) (hc : t.Agrees key ir)
   · simp [Table.fact?, bind, Option.bind_eq_some_iff] at he
     grind
   · cases hm : t.storage.sized.nodes[i]? <;>
-      simp [Table.fact?, bind, Option.bind_eq_some_iff, hm] at he hn <;> grind
+      simp [Table.fact?, bind, Option.bind_eq_some_iff, Storage.Evidence, hm] at he hn <;> grind
 
 theorem pointer {b : Nat} (h : t.Describes c) (hc : t.Agrees key ir)
     (hd : t.targets[i]? = some d) (hs : t.graph.lookup i = some (.pointer b (some j))) :

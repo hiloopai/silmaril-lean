@@ -69,7 +69,8 @@ theorem verify_sound {f : Table → Nat → Nat} (h : verify info rs o f ir p = 
   Proofs.Dwarf.Types.Entries.Closure.verification h
 
 /-- Every requested root supports the original graph projection and traversal theorems. -/
-theorem Table.Complies.root (hs : t.Complies info roots o p) (hb : t.Binds rs key) (ha : t.Agrees key ir)
+theorem Table.Complies.root (hs : t.Complies info roots o p) (hb : t.Binds rs key)
+    (ha : t.Agrees key ir)
     (hr : (d, expected) ∈ rs) :
     ∃ j, t.targets[j]? = some d ∧ t.graph.Correct j key ir.shapes expected :=
   Proofs.Dwarf.Types.Entries.Closure.root hs hb ha hr
