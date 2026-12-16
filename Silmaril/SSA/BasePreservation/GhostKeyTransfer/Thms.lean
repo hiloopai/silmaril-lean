@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.GhostKeyTransfer.Defs
-import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Comparison
-import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Uniform
+import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Donors
 
 /-! # Reserve heap keys through both modes and both effect transfers
 
@@ -109,5 +108,46 @@ theorem isolated (hq : ∀ γ, (p.P.sat γ).Nonempty → IsolatedCell.Hidden p.Q
     (d : Checked (vacant (Subst.ofRen (Ren.wk (Γ := Γ) (A := Addr)))) (ProtectedNames.trial p)) :
     Proven (ProducerTest.fresh p) :=
   trial (AllocationKeys.allocated hq) d
+
+/-! ## Use arbitrary derivations with code tests only -/
+
+theorem Fixed.subst {donating : Bool} {i : sig.CTy} {r : RTm (model N) Γ l i}
+    (h : Fixed donating r) (τ : Subst Γ Δ) : Fixed donating (r.subst τ) :=
+  Proofs.substitute h τ
+
+/-- Keep totality. Paired inhales may acquire cells. -/
+theorem receiver (g : Reservation G) (c : Fixed false r) (d : Proven (.reg .tot L r P ε)) :
+    Checked G (.reg .tot (L.set .one) r P Fx.none) :=
+  Proofs.receiver g c d
+
+/-- Construct nonblocking even from a partial proof at an unconstrained grade. -/
+theorem provider (g : Reservation G) (c : Fixed true r) (d : Proven (.reg m L r P ε)) :
+    Checked G (.reg m (L.set .one) r P Fx.nbOnly) :=
+  Proofs.provider g c d
+
+/-- Build a nonblocking certificate from the total receiver and an ordinary equation.
+No proof restrictions on either premise. -/
+theorem fixed_pair {s : RTm (model N) Γ l .reg} (g : Reservation G) (c : Fixed false r) (a : Fixed true s)
+    (d : Proven (.reg .tot L r P ε)) (e : Proven (.eqReg L r s P)) :
+    Checked G (.reg .tot (L.set .one) r P Fx.nbOnly) :=
+  Proofs.fixed_pair g c a d e
+
+/-- An equivalent donor need have neither a total typing nor a previously proved effect.
+The equation uses the ordinary exit at the added address. -/
+theorem fixed_trial {s : RTm (model N) (Addr :: Γ) (.arr p.A) .reg} (key : AllocationKeys.Allocated p.P p.Q)
+    (c : Fixed false p.c) (a : Fixed true s)
+    (d : Proven (.reg .tot ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk (p.P.wk.and .fresh) ε))
+    (e : Proven (.eqReg ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk s (p.P.wk.and .fresh))) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.fixed_trial key c a d e
+
+/-- Arbitrary substitution. The receiver can also use varying domains confined to names in scope.
+Use `ProducerTest.call` to keep the caller's continuation, frame and exit. -/
+theorem fixed_equation (key : AllocationKeys.Allocated p.P p.Q)
+    (c : Fixed false p.c ∨ ProtectedNames.Check false p.c) (a : Fixed true u)
+    (d : Proven (.reg .tot (.arr p.A ((freshExit p.Q).substS σ.lift) .one) (p.c.subst σ) (p.P.substS σ) ε))
+    (e : Proven (.eqReg (.arr p.A ((freshExit p.Q).substS σ.lift) .one) (p.c.subst σ) u (p.P.substS σ))) :
+    Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
+  Proofs.fixed_equation σ key c a d e
 
 end SSA.BasePreservation.GhostKeyTransfer

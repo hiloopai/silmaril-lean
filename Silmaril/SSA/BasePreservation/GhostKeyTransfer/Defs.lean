@@ -82,4 +82,21 @@ inductive Checked (G : Assn (model N) Γ) : Site.J N → Prop
   | label {Δ : Ctx sig} {l k : sig.LTy} {L : LTyR (model N) Δ l} {M : LTyR (model N) Δ k} {m t} :
       Proven (.lab m L t M) → (∀ H, Lift G H → SubD (L.and H) L) → Checked G (.lab m L t M)
 
+/-- A sufficient code test for using an ordinary typing without a proof certificate.
+Observation keys are fixed at the witness. A total receiver (`donating = false`)
+can acquire heaps with fixed keys across witnesses. A partial effect donor
+(`true`) needs neither inhale nor parallel. Unreachable parallel heads
+in total code need no inspection. -/
+def Fixed (donating : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
+    RTm (model N) Γ l i → Prop
+  | _, _, _, .stoup | _, _, _, .top | _, _, _, .abort _ => True
+  | _, _, _, .fst t | _, _, _, .snd t | _, _, _, .app t _ => Fixed donating t
+  | _, _, _, .slet t u | _, _, _, .fix t u | _, _, _, .pair t u => Fixed donating t ∧ Fixed donating u
+  | _, _, _, .lam r | _, _, _, .let_ _ r | _, _, _, .letpair _ r | _, _, _, .op _ _ r
+  | _, _, _, .exhale _ _ r | _, _, _, .new r => Fixed donating r
+  | _, _, _, .case _ r s => Fixed donating r ∧ Fixed donating s
+  | _, _, _, .observe _ P r => AllocationKeys.FixedKeys P ∧ Fixed donating r
+  | _, _, _, .inhale _ Q r => donating = false ∧ AllocationKeys.FixedKeys Q.ex ∧ Fixed donating r
+  | _, _, _, .par .. => donating = false
+
 end SSA.BasePreservation.GhostKeyTransfer
