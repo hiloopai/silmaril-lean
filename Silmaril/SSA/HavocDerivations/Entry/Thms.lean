@@ -1,9 +1,10 @@
 module
 
+public import Silmaril.SSA.HavocDerivations.Local.Thms
 public import Silmaril.SSA.HavocDerivations.Removal.Thms
 import Silmaril.Proofs.SSA.HavocDerivations.Entry
 
-/-! # Exhale at an entry of at most one cell -/
+/-! # Moving a precise exhale under an input bound -/
 
 public section
 
@@ -33,5 +34,15 @@ theorem small_exhale
     D (.eqReg b L (.exhale .unit Q.wk (CTm.op f v r).wk)
       (.op f v (.exhale .unit Q.wk.wk r.wk)) (input P ((spec f).preAt v e) F)) :=
   Proofs.small_exhale hd sub size h
+
+/-- With thread laws, the incoming part can have any uniform finite
+size bound. Neither Q nor the concurrent remainder is bounded. -/
+theorem bounded_exhale (n : ℕ)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ n)
+    (h : D (.reg .part L.wk r ((liftA T ((spec f).postAt v e)).star F.wk) ε)) :
+    D (.eqReg true L (.exhale .unit Q.wk (CTm.op f v r).wk)
+      (.op f v (.exhale .unit Q.wk.wk r.wk)) (input P ((spec f).preAt v e) F)) :=
+  Proofs.bounded_exhale n hd sub size h
 
 end SSA.HavocDerivations

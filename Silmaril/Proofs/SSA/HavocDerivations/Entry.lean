@@ -1,11 +1,12 @@
 module
 
+public import Silmaril.SSA.HavocDerivations.Local.Thms
 public import Silmaril.SSA.HavocDerivations.Removal.Thms
 import Silmaril.Proofs.SSA.HavocDerivations.Empty
 import Silmaril.Proofs.SSA.HavocDerivations.Free
 import Silmaril.Proofs.SSA.HavocDerivations.Removal
 
-/-! # Exhale at an entry of at most one cell -/
+/-! # Moving a precise exhale under an input bound -/
 
 public section
 
@@ -67,24 +68,29 @@ private theorem empty_entry (emp : P.Entails .emp)
   have hp := star_mono (liftA_mono emp) (entails_refl ((liftA T ((spec f).preAt v e)).star F))
   rwa [liftA_emp, emp_star] at hp
 
--- Expose the address as a logical witness. It is not a free variable
+-- Expose a footprint as a logical witness. It is not a free variable
 -- of either program.
-private theorem open_key (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+private theorem open_entry {A : sig.Ty} {U : Assn (model 𝔸) (A :: Γ)}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
     (sub : P.Entails Q)
+    (step : ∀ (K : LTyR (thr 𝔸).parts (A :: Γ) k) (G : CAssn (thr 𝔸) (A :: Γ))
+      (a : Tm sig .pure (A :: Γ) (sig.esrc f)) (z : Tm sig .pure (A :: Γ) ((specs 𝔸).sp f).G)
+      (s : CTm (thr 𝔸) (sig.etrg f :: A :: Γ) k .reg),
+      D (.reg .part K.wk s ((liftA T ((spec f).postAt a z)).star G.wk) ε) →
+      D (.eqReg b K (.exhale .unit (P.wk.and U).wk (CTm.op f a s).wk)
+        (.op f a (.exhale .unit (P.wk.and U).wk.wk s.wk)) (input (P.wk.and U) ((spec f).preAt a z) G)))
     (h : D (.reg .part L.wk r ((liftA T ((spec f).postAt v e)).star F.wk) ε)) :
     D (.eqReg b L (.exhale .unit Q.wk (CTm.op f v r).wk)
       (.op f v (.exhale .unit Q.wk.wk r.wk))
-      (input (P.wk.and (ptAny (.var .z))) ((spec f).preAt v e).wk (F.wk (A := Loc))).ex) := by
-  let σ := Subst.ofRen (Ren.wk (Γ := Γ) (A := Loc))
+      (input (P.wk.and U) ((spec f).preAt v e).wk (F.wk (A := A))).ex) := by
+  let σ := Subst.ofRen (Ren.wk (Γ := Γ) (A := A))
   have t := h.subst closed (σ.lift (A := sig.etrg f))
   change D (.reg .part (L.wk.substS σ.lift) (r.subst σ.lift)
     (((liftA T ((spec f).postAt v e)).star F.wk).substS σ.lift) ε) at t
   rw [LTyR.substS_wk, Assn.substS_star, liftA_substS, Spec.postAt_substS, Assn.substS_wk] at t
-  let B := (P.wk (A := Loc)).and (ptAny (.var .z))
-  have hB : B.Entails (ptAny (.var .z)) := fun _ _ hz => hz.2
-  have small := cell_exhale (b := b) hB t
-  have ent : B.Entails Q.wk := fun γ _ hz => sub γ.1 hz.1
-  have m := (transfer (Q := Q.wk (A := Loc)) (fun γ => hd γ.1) ent t).mpr small
+  have small := step _ _ _ _ _ t
+  have ent : (P.wk.and U).Entails Q.wk := fun γ _ hz => sub γ.1 hz.1
+  have m := (transfer (Q := Q.wk (A := A)) (fun γ => hd γ.1) ent t).mpr small
   apply CDer.eqEx
   rw [CTm.wk_eq_subst (CTm.exhale ..), CTm.wk_eq_subst (CTm.op f v (.exhale .unit Q.wk.wk r.wk))]
   simp only [CTm.subst, Assn.substS_wk, CTm.subst_wk]
@@ -130,12 +136,35 @@ theorem small_exhale
       (.op f v (.exhale .unit Q.wk.wk r.wk)) (input P ((spec f).preAt v e) F)) := by
   have ent : (P.and .emp).Entails Q := fun γ _ ha => sub γ ha.1
   have z := (transfer (b := b) hd ent h).mpr (empty_entry (fun _ _ ha => ha.2) h)
-  apply (CDer.eqOr z (open_key hd sub h)).eqConseq
+  have ent₁ : ((P.wk (A := Loc)).and (ptAny (.var .z))).Entails (ptAny (.var .z)) := fun _ _ ht => ht.2
+  have one := open_entry (b := b) (A := Loc) (U := ptAny (.var .z)) hd sub
+    (fun _ _ _ _ _ t => cell_exhale ent₁ t) h
+  apply (CDer.eqOr z one).eqConseq
   rintro γ _ ⟨a, c, ⟨ha, ht, ho⟩, hc, j⟩
   obtain hz | ⟨l, w, hw⟩ := decompose _ (size γ _ ha)
   · exact .inl ⟨a, c, ⟨⟨ha, hz⟩, ht, ho⟩, hc, j⟩
   · refine .inr ⟨l, a, c, ⟨⟨ha, ?_⟩, ht, ho⟩, hc, j⟩
     refine ⟨w, ?_⟩
     simpa only [Std.val_var_z] using hw
+
+/-- With thread laws, the incoming part can have any uniform finite
+size bound. Neither Q nor the concurrent remainder is bounded. -/
+theorem bounded_exhale (n : ℕ)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ n)
+    (h : D (.reg .part L.wk r ((liftA T ((spec f).postAt v e)).star F.wk) ε)) :
+    D (.eqReg true L (.exhale .unit Q.wk (CTm.op f v r).wk)
+      (.op f v (.exhale .unit Q.wk.wk r.wk)) (input P ((spec f).preAt v e) F)) := by
+  obtain ⟨A, φ, U, rep, covers⟩ := bounded_cover (𝔸 := 𝔸) (Γ := Γ) n
+  have ent : (P.wk.and U).Entails U := fun _ _ ht => ht.2
+  have x := open_entry (b := true) (U := U) hd sub (by
+    intro K G a z s ht
+    have m := formula_exhale φ rep ht
+    apply (transfer (formula_determinate rep) ent ht).mp
+    exact m.eqConseq (star_mono (liftA_mono ent) (entails_refl _))) h
+  apply x.eqConseq
+  rintro γ _ ⟨a, c, ⟨ha, ht, ho⟩, hc, j⟩
+  obtain ⟨l, hl⟩ := (covers γ a.1.1).mpr (size γ a.1.1 ha)
+  exact ⟨l, a, c, ⟨⟨ha, hl⟩, ht, ho⟩, hc, j⟩
 
 end SSA.HavocDerivations.Proofs

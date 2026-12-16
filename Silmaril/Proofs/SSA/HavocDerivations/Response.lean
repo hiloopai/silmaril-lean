@@ -63,7 +63,7 @@ theorem placement_congr (p : Placement) (hd : ∀ γ, ((Q.wk (A := .unit)).fam �
   · exact ha
   · exact UpTo.congruence closed hd ha
 
-private theorem eta {A : sig.Ty} (t : CTm T (A :: Γ) k .reg) :
+theorem eta {A : sig.Ty} (t : CTm T (A :: Γ) k .reg) :
     (t.ren (Ren.wk (A := A)).lift).subst₁ (.var .z) = t := by
   rw [CTm.subst₁, ← CTm.subst_ofRen, CTm.subst_subst, ← Subst.lift_ofRen,
     Subst.lift_comp_cons, Subst.comp_id]
@@ -77,10 +77,10 @@ private theorem cut (p : Placement) :
       p.region Q f v (.app (CTm.lam r).wk (.var .z)) := by
   cases p <;> simp only [Placement.region, CTm.havoc, response, CTm.ssubst, ← CTm.ssubst_wk]
 
-private theorem jump {A : sig.Ty} {t : CTm T Γ k (.lab (.arr A))} {P : CAssn T (A :: Γ)}
-    (h : D (.lab .part L t (.arr A P Fx.none))) :
-    D (.reg .part L.wk (.app t.wk (.var .z)) P Fx.none) := by
-  refine .conseq .part (.app .part (h.wk_lab closed A) (.var .z) (Fx.le_refl _)) ?_
+theorem jump {μ : Mode} {A : sig.Ty} {t : CTm T Γ k (.lab (.arr A))} {P : CAssn T (A :: Γ)}
+    (h : D (.lab μ L t (.arr A P Fx.none))) :
+    D (.reg μ L.wk (.app t.wk (.var .z)) P Fx.none) := by
+  refine .conseq μ (.app μ (h.wk_lab closed A) (.var .z) (Fx.le_refl _)) ?_
   rintro ⟨γ, x⟩ p hp
   simpa only [Assn.subst, Assn.map, Model.val, Model.var] using hp
 

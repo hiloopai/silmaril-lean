@@ -135,4 +135,20 @@ example (b : Bool) (p : Placement) (w' : Tm sig .pure context (.base .val)) :
   exact alloc_small p determinate (fun _ _ h => Or.inl h) size
     (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z) (Fx.le_refl _) (fun _ _ _ => trivial))
 
+-- With thread laws both alternatives are also allowed *at entry*.
+open Silmaril.SSA.SpawnLaws.Havoc in
+example (p : Placement) (w' : Tm sig .pure context (.base .val)) :
+    let Q' := alternatives ℕ
+    let r := response (𝔸 := ℕ) (Γ := context) (.base .loc)
+    let L : LTyR (thr ℕ).parts context (.arr (.base .loc)) := .arr _ .top Fx.one
+    D (.eqReg true L (p.region Q' SEOp.alloc w' r)
+      (.op SEOp.alloc w' (CTm.havoc Q'.wk r)) ((liftA T Q').star .top)) := by
+  have size : ∀ γ u, u ∈ (alternatives ℕ).sat γ → u.dom.card ≤ 2 := by
+    rintro γ u (rfl | ⟨a, c, rfl, rfl, j⟩)
+    · simp
+    · rw [Heap.join_dom j, Finset.card_union_of_disjoint j.1]
+      simp
+  exact alloc_bounded p 2 determinate (entails_refl _) size
+    (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z) (Fx.le_refl _) (fun _ _ _ => trivial))
+
 end SSA.HavocDerivations.Client

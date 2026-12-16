@@ -4,7 +4,7 @@ public import Silmaril.SSA.HavocDerivations.Response.Thms
 public import Silmaril.SSA.HavocDerivations.Entry.Thms
 import Silmaril.Proofs.SSA.HavocDerivations.Allocation
 
-/-! # Exchange allocation with inhale, then with a reset at a small entry -/
+/-! # Exchange allocation with inhale, then with a reset at a bounded entry -/
 
 public section
 
@@ -51,6 +51,17 @@ theorem alloc_small (p : Placement) {P : Assn (model 𝔸) Γ}
     D (.eqReg b L (p.region Q SEOp.alloc w r)
       (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T P).star F)) :=
   Proofs.alloc_small p hd sub size h
+
+/-- Both allocation laws with a uniform finite bound on the incoming
+part, when the outer equation flag allows thread laws. Sizes after
+refill and the concurrent remainder are unrestricted. -/
+theorem alloc_bounded (p : Placement) (n : ℕ) {P : Assn (model 𝔸) Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ n)
+    (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
+    D (.eqReg true L (p.region Q SEOp.alloc w r)
+      (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T P).star F)) :=
+  Proofs.alloc_bounded p n hd sub size h
 
 /-- Commute-havoc for allocation when Q restricts a named cell.
 The suffix can use the fresh address, its contents and the restored

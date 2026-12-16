@@ -21,8 +21,8 @@ proofs under moving frames. With both endpoint validities,
 standard primitive except free. `Motion.standard_past` includes free.
 `ActionRules.Laws` adds the two schemata as signature rules.
 The derivations below use `CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)` instead.
-They work at both equation flags, including `false`, which disallows
-the laws of threads and locks.
+Unless indicated otherwise, they work at both equation flags,
+including `false`, which disallows the laws of threads and locks.
 
 ## Pinned derivations
 
@@ -113,14 +113,32 @@ on `F` and no requirement to give a location term.
   from the free example. It starts in the one-cell alternative,
   allows either on refill and returns the allocated address.
 
+### Using the laws of threads
+
+At flag `true`, **`alloc_bounded` derives both laws for any uniform
+finite bound on the incoming part**. The client takes the bound
+two and admits both alternatives of the example at entry.
+
+| Step | Evidence |
+| --- | --- |
+| Describe the removed heap by a logical witness | [`bounded_cover`](../../../../../Silmaril/SSA/HavocDerivations/Cover/Thms.lean) uses a nested sum and product of units and locations to list up to `n` keys. For each list the separating product of its cell predicates is a standard thread formula. Existential closure describes exactly the heaps of size at most `n`. No equivariant choice of an order on names is required. |
+| Exchange the two local prefixes | [`formula_exhale`](../../../../../Silmaril/SSA/HavocDerivations/Local/Thms.lean) uses [§4.12 commute-local](../../../../../Silmaril/SSA/ThreadLaws/Commute/Thms.lean). Removal is the child, the primitive returns its result in the parent and the join returns emp. Both prefixes are local and totally typed. Stoup and application β give the equation on the original syntax. |
+| Close the witness | `bounded_exhale` narrows both removals to the intersection of the entry predicate and the witnessed formula. Exhale weakening and existential elimination give exchange for the original precise removal with any independent primitive. |
+
+The inhale is outside the two local prefixes. For allocation,
+`inhale_alloc` moves it separately. This argument does not
+classify an inhale as local or assume that it always succeeds.
+
 ## Limits
 
 For a named cell, exchange across changing writes and choice with
 an arbitrary suffix remains open here. For general precise
 predicates these proofs do not settle either placement across
-changing writes or choice, absorption across free, or allocation
-with more than one cell in the incoming part. The semantic results
-above need no bound on the size of the part.
+changing writes or choice, or absorption across free. For allocation
+the remaining cases concern larger incoming parts at flag `false`
+and inputs with no uniform size bound at flag `true`. Finiteness of
+each individual heap does not supply a bound for an entire predicate.
+The semantic results above need no such bound.
 
 ## Check the API
 
@@ -140,6 +158,10 @@ import Silmaril.SSA.HavocDerivations.Thms
 #check SSA.HavocDerivations.alloc_past
 #check SSA.HavocDerivations.alloc_small
 #check SSA.HavocDerivations.small_exhale
+#check SSA.HavocDerivations.bounded_cover
+#check SSA.HavocDerivations.formula_exhale
+#check SSA.HavocDerivations.bounded_exhale
+#check SSA.HavocDerivations.alloc_bounded
 #check SSA.HavocDerivations.cell_exhale
 #check SSA.HavocDerivations.cell_past
 #check SSA.HavocDerivations.cell_commute_of_ignores
