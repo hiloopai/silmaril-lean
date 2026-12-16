@@ -8,10 +8,12 @@ The domain, quotient operations, proofs of independence and impossibility
 results below are new Silmaril work. They leave the source theory unchanged.
 
 **Can the class of a loop body determine the class of the loop?**
-Yes for finitely supported families with safe representatives. In general,
-even two states give a counterexample. The same distinction holds for
-sequencing. Both answers use the existing
-[`SSA.PoolBisim.PoolClass`](../PoolBisim/Defs.lean) throughout.
+For [`SSA.PoolBisim.PoolClass`](../PoolBisim/Defs.lean), which compares all
+resource parts, safety from the empty part and a finitely supported lift
+suffice. Without the safety restriction even two states give a
+counterexample. The same distinction holds for sequencing. A second
+[typed API](#programs-that-need-resources) uses the existing
+`SSA.PoolBisim.safePoolSetoid` when a program needs resources at entry.
 
 ## API
 
@@ -54,13 +56,57 @@ There is no assumption that every representative of an eligible class is safe.
   maps when one lift of the source, after applying `id + t` to results,
   gives identical **trees** on each fiber. The proof extends that family
   to the target states, using the original target lift outside the image.
+* `Arrow.dagger_of_resumption_square` allows arbitrary finitely supported
+  state maps when one pair of safe lifts makes the square commute in
+  Krishnaswami's G4 resumption monad. It uses `Machine.resCongr.unif`
+  and the safe bisimulation theorem.
 
 Uniformity for arbitrary many-to-one maps from a quotient square alone
 remains open on this safe domain. We therefore do not claim a complete
-Elgot monad of safe pool classes. Safety from the empty part is a
-sufficient condition for operations on classes that compare **all** parts.
-Programs requiring a particular resource may still use the source's
-typed invariant rules directly. Neither progress nor fairness is assumed.
+Elgot monad of safe pool classes. Neither progress nor fairness is assumed.
+
+## Programs that need resources
+
+Import [Typed.Thms](Typed/Thms.lean). These declarations are relative
+to `QuotientIteration.Typed`. An assertion `P D` describes the allowed
+input and resource pairs at known names `D`.
+
+* `Entry s P` packages known names containing the finite support `s`,
+  an input supported by those names, and a part satisfying `P`.
+* A `Family M sem s P Q` gives **one** supported implementation, indexed
+  only by input, with return postcondition `Q` at each legal entry and
+  empty stop postcondition for the main thread.
+* `Family.proj` forms a `Class`. Use `eval a e` to obtain the existing
+  typed pool class at entry `e`. By `eval_injective` the evaluations
+  determine the class. Arbitrarily choosing an unrelated tree at each
+  resource or name set need not give a family.
+* `seq H hQ` needs the intermediate assertion to grow with the known
+  names. `dagger H hP` needs this property of the invariant `P`.
+  A `Round Q P` returns an exit satisfying `Q` or a new input and
+  resource satisfying `P`. The derived loop retains `Q`, even if it
+  is not monotone. `seq_proj` and `dagger_proj` compute by tree
+  operations on any representatives.
+* `id_seq`, `seq_id` and `seq_assoc` give the typed Kleisli laws.
+  `dagger_fix` unfolds a class through `resume`. This law also assumes
+  monotonicity of `Q` to allow sequencing at the round postcondition.
+  `widen` moves classes to a common support, such as the union of two
+  supports. `eval_widen`, `widen_seq` and `widen_dagger` show what it
+  preserves.
+
+`Family.proj_eq_of_toRes` and `Family.proj_eq_of_toPool` transfer equalities
+on the inputs of legal entries. For the universal precondition,
+`Family.proj_eq_iff_toPool` proves that typed family equality agrees
+exactly with pointwise equality in `PoolClass`. At a restricted
+precondition the typed quotient makes no comparison outside that domain.
+
+The [positive-resource example](Positive/Thms.lean) uses the check
+action of `PoolBisimCounter`. Its first round checks a natural-number
+resource and advances to a second round that exits. `Positive.first_loop`
+calculates the resulting tree. `Positive.safe_iff` proves positivity
+is necessary and sufficient for safety with a positive exit resource.
+`Positive.first` supplies a legal entry of size one.
+`Positive.not_safe_empty` excludes this **representative** from the
+empty-part API even with unrestricted returns.
 
 ## Why unrestricted descent fails
 
@@ -104,8 +150,9 @@ Jakob](https://arxiv.org/abs/1405.0854v4).
 ## Checking
 
 [Checks](Checks.lean) includes distinct representatives of one arrow,
-an immediate exit and a silently diverging loop. It imports both theorem
-headers including the counterexamples.
+an immediate exit, a silently diverging loop and typed unfolding
+at a positive resource. It imports all theorem headers including
+the counterexamples.
 
 ```sh
 lake build --wfail +Silmaril.SSA.QuotientIteration.Checks

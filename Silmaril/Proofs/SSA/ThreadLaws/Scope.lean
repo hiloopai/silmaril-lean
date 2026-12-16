@@ -143,4 +143,7 @@ private theorem scoped_den :
 theorem scoped_region {Γ : Ctx S} {l : S.LTy} (r : CTm T Γ l .reg) (γ : I.env Γ) :
     Scoped (r.den γ) := scoped_den r γ
 
+theorem scoped_label {Γ : Ctx S} {l k : S.LTy} (t : CTm T Γ l (.lab k)) (γ : I.env Γ) :
+    ∀ x, Scoped (t.den γ x) := scoped_den t γ
+
 end SSA.Ref.ThreadLaws

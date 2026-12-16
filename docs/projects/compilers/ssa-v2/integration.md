@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`524346addd956edf458ef8bf21fa9626776e5c2a`. Its links identify
+`0ade77f823c483c30c2014e41e98a2142d9a6606`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -99,6 +99,23 @@ extends the standard relation.
   These examples leave open the converse in *ssa* §5.3 and
   agreement with extended native relations on general graphs.
 
+- [x] *ssa* §5.3. [Unit instructions and a cyclic tail](../ssa-native-equations.md).
+  Run a finite word of unit calls, then return or loop silently.
+  `Words.lexical_reflection` proves the converse for the paper
+  fragment. Inherited equality and the two LetIter relations
+  observe the ordered **effectful** calls and the tail.
+  Native LambdaSSA observes the **entire** word.
+  `lexical_iff_complete_visible` and `lexical_iff_paper_visible`
+  compare after erasing unused pure calls. `request_counterexample`
+  refutes uniformity for an effectful change of state using one
+  request before a silent loop.
+- [ ] Include the later [Freyd institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12377)
+  and [compiled institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12379)
+  in the replay. The first retains the λ_lab judgment index
+  to invert decoding on general exits. The second quotients
+  source equations by equal compiler outputs. Its LambdaSSA
+  target uses compiler images. An arbitrary typed region can
+  lie outside that image.
 - [ ] Check the entire path from each sequential fragment through λ_iter,
   λ_lab and the chosen LambdaSSA relation, including inverse/composition
   laws on the admitted image and a separating example outside it.

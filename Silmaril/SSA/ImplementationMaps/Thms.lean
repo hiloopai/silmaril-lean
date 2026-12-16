@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.ImplementationMaps.Defs
+public import Silmaril.SSA.ImplementationMaps.Computations.Thms
+public import Silmaril.SSA.ImplementationMaps.Names.Thms
 public import Silmaril.SSA.SeparationInstitution.Native.Refined
 import Silmaril.Proofs.SSA.ImplementationMaps.Examples
 
@@ -56,5 +58,17 @@ theorem Rules.sound (H : Rules G U V) (he : I.mach.Equivariant) (hi : I.mach.NoI
       V.ax L r s P → EqReg L r s P)
     {j : Judg I E} (d : Der U E j) : Native.Refined.Holds (G.judgement j) :=
   Native.Refined.sound he hi hw hw' hs ha (preserve H d)
+
+/-- Satisfaction of an exact sequential equation in the target institution
+implies satisfaction in the represented reduct under source safety. -/
+theorem reflect_native (keep : F.body I.sched.ch.kind = none) (m : ValidModel V)
+    {L : LTyR I Γ l} {r s : RTm I Γ l .reg} {P : Assn I Γ}
+    (hr : Silmaril.SSA.SpawnLaws.Sequential r) (hs : Silmaril.SSA.SpawnLaws.Sequential s)
+    (sr : Safe F keep r P) (ss : Safe F keep s P) (A : EffAlg (reduct F keep))
+    (h : Native.Refined.Holds (E := D) (.eqReg (F.label L) (F.term r) (F.term s) (F.assn P))) :
+    Native.Refined.Holds (E := A)
+      (.eqReg (exits F keep L) (represent F keep r) (represent F keep s) (predicate F keep P)) :=
+  (Native.Refined.holds_iff _).mpr (reflect_equation keep m.equivariant m.noInvent m.w1 hr hs sr ss
+    ((Native.Refined.holds_iff _).mp h))
 
 end SSA.Ref.ImplementationMaps

@@ -29,7 +29,31 @@ closure supports may overlap. The function has no required behavior
 outside its domain. Its permutation action renames the footprint, applies
 the inverse permutation to the argument and renames the result.
 `Split.supports_sectionAt` works for any support of the parameter.
-`curry_support` gives the least-support bound for infinite names.
+`curry_support` and `Split.app_support` give the least-support bounds for
+currying and application when the names are infinite.
+
+## Arbitrary nominal cell values
+
+Section 1.2 allows a more general value type than the pinned
+`SSA.Val A`. Import [`HeapSlice.ValueHeap.Thms`](ValueHeap/Thms.lean)
+and use `Family A (ValueHeap A V)` with a nominal value type `V`.
+The separating tensor and closed structure work through the same
+`SSA.NomSepAlg` interface. The names in this table belong to `ValueHeap`.
+
+| Result | Declarations |
+| --- | --- |
+| Finite partial maps and (M1)–(M4) | [`join_iff`, `union_comm`, `compatible_left`, `compatible_right`, `union_assoc`, `smul_union`](ValueHeap/Algebra.lean), `SSA.SepAlg.join_emp` and [`union_dom`](ValueHeap/Defs.lean) |
+| Least support | `supp_eq` includes every key and the support of each stored value. `supp_single` computes the one-cell case. `w1` proves that the support of a join is the union of the two supports. |
+| Specialization to `SSA.Val A` | `pinned` is the fieldwise bijection with `SSA.Heap A`. `pinnedIso` and `pinned_join` preserve renaming and characterize joins in both directions. `pinnedFamilies` is the category equivalence. |
+| Compatibility with §2 | `pinnedPoints`, `pinnedUnit`, `pinnedTensor` and `pinnedWand` compare the constructions under that equivalence. `pinnedBraided` gives the strong symmetric monoidal functor laws. `pinnedHom` is natural in the result. |
+
+The support proof maps the keys to a pinned heap of zeros via `shape`.
+This reuses the original domain bound. Fixing the heap and a key fixes
+the value at that key. Conversely, fixing all keys and the supports of
+their values fixes the heap. Only the least-support results require
+infinite names. The algebra even admits an empty value type. In that
+case every domain is empty, so the obstruction to fibrewise separating
+conjunction requires a non-unit resource separately.
 
 ## Slice structure and dependent functions
 
@@ -95,7 +119,9 @@ of 0 and 1. `Spec.map_eq_iff` proves the stated equality criterion.
   a support law for joins. `separation` and `laws` specialize these to
   Krishnaswami’s separation algebras. General reassociation chooses a
   uniquely determined intermediate footprint.
-- **§3.** [`confined`, `fresh`, `apart`](Names.lean) prove §3.2(a,b,e)
+- **§3.** [`normalized_eq_iff`](Names.lean) identifies equality of
+  normalized classes with the exact permutation criterion of §3.1.
+  `confined`, `fresh` and `apart` prove §3.2(a,b,e)
   for normalized representatives of [`SSA.Nom.Res`](../Krishnaswami/Nom/Restriction/Thms.lean).
   `Res.mk_inter_supp`, `Res.smul_mk`, `Res.supp_mk`,
   [`SSA.Seg.rmap`, `rmap_mk` and `smul_rmap`](../Krishnaswami/Seg/NamesIter/Thms.lean)
@@ -111,8 +137,9 @@ locality and commutativity questions in §§4–6 are separate.
 ## Checks
 
 [Examples](Tests.lean) check the two closed structures, the dependent
-wand formula, simultaneous freshening, a closure that remembers a name
-at the empty footprint, and separate locations storing the same name.
+wand formula, simultaneous freshening, equality of hidden names, a closure
+that remembers a name at the empty footprint, separate locations storing
+the same name and a single cell storing two names.
 
 ```sh
 lake --wfail build Silmaril.SSA.HeapSlice.Tests

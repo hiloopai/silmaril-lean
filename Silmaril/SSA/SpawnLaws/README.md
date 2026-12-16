@@ -354,3 +354,42 @@ the correct order in every compatible frame by Krishnaswami's
 inhales. The right thread is local and cannot block on an owned cell.
 For an arbitrary local peer see also his `par_agree` in
 `Par/Agree.lean`. The two inhaling peers in §6.3 lack this premise.
+
+## Image typing and total correctness
+
+Import [ImageTyping.Thms](ImageTyping/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.ImageTyping.Thms`.
+Neel Krishnaswami's §1.3 discusses the earlier rules of §1.2.
+The pinned `Der.par` adds a scheduler generator and is partial.
+`DerS` has neither a mode nor an effect index. These proofs distinguish
+syntactic derivations from the validity of a mode and the meaning of an effect.
+
+* **Derivations.** `derive_then`, `derive_spawn_image` and
+  `derive_ordered` implement the framing and substitution argument
+  with the original `Der` rules in `lean/SSA/Ref/Sound.lean`.
+  The product effects and mode in the conclusions are literal indices.
+  Provide the second body under the unused variable. For a join the
+  weakened product must support the predicates of the original product.
+  This follows from `EffAlg.fx_wk` if weakening commutes with products.
+  The pinned `Ref/Judge.lean` does not require that equation of an
+  arbitrary effect algebra. These constructor rules do not claim a
+  transformation of arbitrary syntactic derivations at the same index.
+  `read_image_typed` and `havoc_image_typed` discharge the premises
+  on the two counterexamples. Typability of the havoc image coexists
+  with `Havoc.not_agree`.
+* **First layer.** With the hypotheses of `serial_reg`,
+  `image_valid_reg` and `image_valid_lab` preserve the original
+  mode, postcondition and semantic effect. `unblocked_reg` and
+  `unblocked_lab` exclude reachable blocking given base progress
+  and absence of inhale. They do not require a derivation.
+* **Spawning loops.** With the hypotheses of `serial_spawn`,
+  `image_valid_spawn` gives the inherited partial triple.
+  `serial_spawn_valid_iff` transfers **each** closed partial or total
+  judgment, with any semantic effect, in both directions. In particular
+  a total proof for the image suffices for the closed program.
+  There is no general termination claim. Agreement of outcomes alone
+  is insufficient because `TripleTotal` in `Run/Defs.lean` also excludes
+  blocking. `all_local` and `unblocked_local` discharge that
+  obligation for the scheduler. `serialS_clean` and `unblocked_reg`
+  do so for the image. The remaining argument uses Krishnaswami's
+  `HoldsL.of_agree` in `Run/Holds.lean`.

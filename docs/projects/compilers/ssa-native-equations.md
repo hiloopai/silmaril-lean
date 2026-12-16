@@ -121,6 +121,62 @@ before looping.
 * `request_counterexample` specializes to one effectful request.
   Its tree has a node above bottom. The silent loop denotes bottom.
 
+## Requests inside the loop
+
+[`loopCFG_eqv` and `loopCFG_iff`][loops] cover **any** Krishnaswami
+signature, ambient context, initializer and step. The CFG evaluates the
+initializer once and installs one local block. Its case sends a left
+reply to the chosen outward exit and a right reply back to the block.
+Weakening under the block argument preserves access to the ambient
+variables. Equality of two such CFGs at the same result exit is
+equivalent to the λ_iter equation between their loops, even at
+different state types. This discharges the block equation in
+`SSA.Ord.wh_loop` by projecting from the restricted exit record.
+
+[Padding.native_agreement][padding] compares a change of state for
+heterogeneous requests. Opcode `f` takes `X f` and returns either
+a `Y f` or the next `X f`. In the padded loop the state type is
+`X f × 1`. The loop projects before calling and repacks only on
+repeat. The shared signature uses Krishnaswami’s type codes directly.
+The native equation is Isotope’s `RequestFeedback.remove_unit`.
+`Padding.square` proves the source premise for pure uniformity.
+`Padding.remove_unit` gives the inherited CFG equation even for an
+effectful initializer. The paired native example starts in input slot zero.
+
+### A converse for branching, recursive requests
+
+The [decision family][decisions] uses any test alphabet `E`. In every
+presentation the opcode carrier is `Option E`, all calls are effectful
+and have type 1 → 1 + 1. A round starts with `none`, whose reply is
+discarded. Each internal node of a finite `Silmaril.ATree E Bool`
+calls `some e` and chooses a child by the reply. A false leaf returns
+unit. A true leaf transfers to the start of a new round.
+
+For these closed, single-exit programs **all six relations agree**.
+The criterion is equality of the finite annotated bodies, including
+the order of the two children.
+
+* [`Decisions.inherited_iff`, `inherited_iff_exact` and
+  `inherited_iff_repaired`][decision-terms] compare inherited λ_lab
+  equality with both LetIter relations.
+* [`Decisions.lexical_reflection`, `inherited_iff_paper` and
+  `inherited_iff_complete`][decision-regions] compare the independent
+  lexical rules and both LambdaSSA relations. `isPaper` checks the
+  absence of expression-level iteration in the lexical CFG.
+* `interp_source`, `denote_native` and `evaluate_eq` identify the
+  full action trees after tagging successful returns with exit zero.
+  `run_map` changes the encoding of the result and the constant
+  restart payload by naturality and pure uniformity.
+* `run_injective` unfolds the loop once. A return leaf, a restart
+  whose next event is `none`, and a test whose event is `some e`
+  are distinguishable. Matching test nodes expose both continuations.
+  Induction recovers the finite body even when no path terminates.
+
+The reserved opcode is observable and must be disjoint from every test.
+This proof does not erase it or infer unique round boundaries in
+arbitrary unmarked loops. The [examples][checks] distinguish swapping
+the retry arm and adding an action to a loop that never returns.
+
 ## Reusing the models
 
 [`Continuous.Run`][continuous] gives a lawful native Elgot monad for
@@ -145,9 +201,10 @@ would violate the matched LetIter purity requirement.
 
 The abort and table separations refute unqualified identifications with the named
 legacy relations. They do not decide the converse for the paper’s rules
-on arbitrary graphs. The word criterion covers unit calls and one
-silent back edge. Data-dependent control and recursive requests fall
-outside this criterion. See also the
+on arbitrary graphs. The two complete criteria cover the unit-call
+sequences and the marked binary decisions above. For general types
+and changing state, the one-block source reflection and the native
+padding comparison do not give a general native completeness theorem. See also the
 [lexical presentation][lex], the [syntax and semantics bridge][bridge]
 and [purity in EEC†][purity]. Equational purity here does not characterize
 all semantically pure maps or graded uniformity.
@@ -174,3 +231,9 @@ make check CHECK_TARGETS=+Silmaril.SSA.NativeEquations.Checks
 [continuous]: ../../../Silmaril/SSA/NativeEquations/Continuous/Thms.lean
 [feedback]: ../../../Silmaril/SSA/NativeEquations/Feedback/Thms.lean
 [erasure]: ../../../Silmaril/SSA/NativeEquations/Regions/Model.lean
+[loops]: ../../../Silmaril/SSA/NativeEquations/Loops/Thms.lean
+[padding]: ../../../Silmaril/SSA/NativeEquations/Padding/Thms.lean
+[decisions]: ../../../Silmaril/SSA/NativeEquations/Decisions/Defs.lean
+[decision-terms]: ../../../Silmaril/SSA/NativeEquations/Decisions/Terms.lean
+[decision-regions]: ../../../Silmaril/SSA/NativeEquations/Decisions/Thms.lean
+[checks]: ../../../Silmaril/SSA/NativeEquations/Checks.lean

@@ -439,11 +439,20 @@ terms and the equation for the loop bodies. It uses a restricted
   Its laws are obligations on instances. `observe` is the only
   ghost former. `exec` excludes specification code. `real`
   excludes ghost operations. These predicates need not coincide.
-- [ ] **Open** Can a nondeterministic `flip` count as
-  read-only? Test duplication against two independent choices.
-  Compare adding determinism to the duplication premise with
-  excluding choice from read-only and justifying discard separately.
-  Use the resulting effect rules for (S12).
+- [x] **Negative** [Binary choice](../../ssa-exec-ghost.md).
+  In Silmaril’s `SSA.ExecGhost`, `duplicate_counterexample`
+  distinguishes two independent calls from duplicating a result.
+  `flip_not_ro` uses a nonempty precondition. `flip_not_psiRo`
+  excludes the concurrent read-only predicate on an equivariant
+  machine. `flip_discard` holds for sequential may-observations
+  with finitely supported branches.
+- [ ] Check the corresponding open-pool equations and operational
+  erasure (S12) for the proposed executable calculus.
+  The later [scheduler comparison](https://github.com/hiloopai/silmaril-lean/pull/12375)
+  gives `same_runs` for linked closed pools. Each erased
+  observation prefix must be finite, functional and preserve
+  state and names. Infinite silent recursion and contextual
+  equality beside an environment require separate arguments.
 
 ### Decision 46
 
@@ -464,3 +473,22 @@ combining uniformity with thread laws, check name retention
 at each use of the rule. The case of losing a name remains
 open. Distinguish the revised rule from
 [derivability in the pinned inner calculus](concurrent.md#judgements).
+
+## Rewriting under the precondition
+
+At `eedafd05162a627670eb52b5d80b53421d38898a` the
+[source replay](checks.md#source-results) includes two more
+topics. The eight commits after `dd05345` change eleven paths.
+From the original pin the net difference covers 154 paths
+and includes 36 new Lean topics.
+
+| Paths after `dd05345` | Krishnaswami’s results at `eedafd0` |
+| --- | --- |
+| `lean/SSA/Conc/{MetaSimAt,MetaEtaVal}.lean`, `lean/SSA/Std/MetaRewrite.lean` | (S7) `SSA.Ref.CDerOn.rewrite_typing_at` and `rewrite_typing_lab_at` restrict equality of values to environments admitting a resource in the precondition. `SSA.Std.rewrite_typing_at` needs `NoInhale` on the body and `NoEqEffect` on the derivation. `SSA.Std.prod_eta_conv`, `sum_eta` and `sum_eta_conv` need `NoInhale` and `NoRoInv`. |
+| `lean/SSA/Conc/{EqUnif,EqTEqUnif}.lean`, `lean/SSA/Thread/PoolUnifEq.lean` | `SSA.Ref.EqSem.UnifOn` factors out the predicate on allowed state maps. `UnifN` applies it to `SSA.Pool.KeepsNames`. The pool interpretation still requires that condition. |
+| `lean/SSA/Thread/PoolSloppyPush.lean` | (P7) `SSA.Pool.push` transports an infinite run in the system with exchanges across a typed thread link. It can enlarge the name set and change the map of known names. |
+| `lean/SSA.lean`, `notes/concurrent/{ghost,syntax,theorems}.md` | The aggregate and descriptions of the revised rules and proofs change accordingly. |
+
+These are results about the revised calculus. The original
+[(S7) counterexamples](concurrent.md#judgements) and
+[Silmaril proof of (P7)](concurrent.md#pools) concern the pin.

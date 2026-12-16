@@ -80,4 +80,52 @@ theorem local_of_noInhale {r : RTm I Γ l .reg} (hn : NoInhale r) (ht : r.Thr) (
     | inhale _ => exact ok.elim
   · exact Or.inr ch
 
+-- An exhale or observe with no witness faults. Only an inhale can
+-- return an empty ghost step. No precision premise is needed here.
+private theorem not_empty {Z : Type} (O : Set Z) : orFault O ≠ some ∅ := by
+  intro h
+  have m := orFault_ne_none (O := O) (fun h' => Option.some_ne_none _ (h.symm.trans h'))
+  rw [orFault_eq_some h] at m
+  exact Set.not_nonempty_empty m
+
+private theorem clean_progress (p : Progress I) (a : I.sig.Act) (h : allowed a) (w : W) :
+    I.M.step a w ≠ some ∅ := by
+  obtain ⟨k, arg⟩ := a
+  cases k with
+  | inl f => exact fun e => Set.not_nonempty_empty (p ⟨f, arg⟩ w ∅ e)
+  | inr k =>
+    cases k with
+    | inhale _ => exact h.elim
+    | exhale _ => exact not_empty _
+    | observe _ => exact not_empty _
+    | new =>
+      intro eq
+      have eq' : newSet (𝔸 := 𝔸) w = ∅ := Option.some.inj eq
+      exact (newSet_nonempty (𝔸 := 𝔸) w).ne_empty eq'
+
+private theorem clean_unblocked (p : Progress I) {c : I.T (I.lab l)}
+    (hc : Machine.Acts (allowed (I := I)) c) (w : W) : ¬ I.M.Blocked c w := by
+  rintro ⟨_, _, a, κ, run, eq, bad⟩
+  induction run with
+  | refl => exact clean_progress p a (eq ▸ hc).node.1 _ bad
+  | step st _ ih =>
+    obtain ⟨_, _, _, b, rfl, _, _, _, _, _, rfl⟩ := st
+    exact ih (hc.node.2 b) eq bad
+
+theorem unblocked_local (p : Progress I) {c : I.T (I.lab l)}
+    (h : Machine.Acts (fun a => Machine.GLocal (TyDen I.base) I.mach a ∨ a = I.sch.ch) c)
+    (w : W) : ¬ I.M.Blocked c w := by
+  refine clean_unblocked p (h.mono ?_) w
+  rintro a (loc | rfl)
+  · cases loc <;> trivial
+  · trivial
+
+theorem unblocked_reg (p : Progress I) {r : RTm I Γ l .reg}
+    (n : NoInhale r) (γ : I.env Γ) (w : W) : ¬ I.M.Blocked (r.den γ) w :=
+  clean_unblocked p (clean r n γ) w
+
+theorem unblocked_lab (p : Progress I) {k : S.LTy} {t : RTm I Γ l (.lab k)}
+    (n : NoInhale t) (γ : I.env Γ) (x : I.lab k) (w : W) : ¬ I.M.Blocked (t.den γ x) w :=
+  clean_unblocked p (clean t n γ x) w
+
 end Silmaril.SSA.SpawnLaws.Proofs

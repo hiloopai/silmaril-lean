@@ -2,6 +2,7 @@ module
 
 import Silmaril.SSA.QuotientIteration.Laws.Thms
 import Silmaril.SSA.QuotientIteration.Fork.Thms
+import Silmaril.SSA.QuotientIteration.Positive.Thms
 
 /-! # Safe pool operations on Krishnaswami's actual tree and pool quotients -/
 
@@ -32,5 +33,14 @@ private def done : Arrow M sem Unit (Unit ⊕ Unit) := Arrow.pure Sum.inl FsFun.
 
 example : (Arrow.dagger hyp done).run () = toPool M sem (FsTree.ret ()) :=
   Arrow.dagger_pure_left hyp _ FsFun.id ()
+
+-- The loop preserves positivity starting from a single unit of resource.
+example : M.SafeD sem (Positive.pos Unit) (fun _ => ∅) ∅
+    (Positive.body.dagger.tree Positive.first.input).val Positive.first.part :=
+  (Positive.safe_iff _ _).2 (Nat.zero_lt_succ 0)
+
+example : Positive.loop = Typed.seq hyp (Typed.round_mono (Positive.pos_mono Unit) (Positive.pos_mono PC))
+    Positive.body.proj (Typed.resume Positive.loop) :=
+  Typed.dagger_fix hyp (Positive.pos_mono PC) (Positive.pos_mono Unit) Positive.body.proj
 
 end Silmaril.SSA.QuotientIteration.Fork

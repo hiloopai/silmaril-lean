@@ -8,25 +8,45 @@ See the [status key](README.md#reading-the-checklists).
 
 ## Heaps
 
-The heap monad note (`heap-monad.md`) predates the nominal infrastructure it shares
-with the tree model. Its statement about lack of formalization applies to the proposed
-construction as a whole.
+Neel Krishnaswami’s *A commutative state monad over heaps*
+(`heap-monad.md`) shares nominal infrastructure with his tree
+model. Silmaril supplies independent proofs of the construction,
+including the partial case.
 
-- [ ] §§1, 3. Match finite permutations, least support, fresh names,
-  restriction, renaming representatives apart, and support after binding
-  to `Nom.FinPerm`, `Nom.Support`, `Nom.Restriction` (`Res.supp_mk`,
-  `Res.exists_rep_disjoint`). Check hypotheses on the set of atoms.
-- [ ] **Hand** §2. Slice of nominal sets over heaps, splitting tensor
-  and unit, internal hom, adjunction, coherence and truth values. Check
-  which facts about the slice and convolution are cited.
-- [ ] **Hand** §§4.1–4.4. Local computation monad, well-defined bind
-  on representatives, monad laws, tensor strength and commutativity.
-- [ ] **Hand** §5. Global state, locality, realization on disjoint
-  footprints and comparison to frame-preserving preconditions.
-- [ ] **Open** §§4.5, 6. Realization under general continuations, algebra
-  tensor and coequalizers, partial correctness with divergence, iteration,
-  noncartesian enrichment and the failed tensor on heap-indexed partial
-  equivalence relations. Global state is not generally commutative.
+- [x] §§1, 3. The [restriction lemmas](../../../../Silmaril/SSA/HeapSlice/README.md)
+  `confined`, `fresh` and `apart` use infinitude of atoms
+  and Krishnaswami’s least support and restriction quotient.
+  Heap support includes names stored as values.
+- [x] §2. The [heap slice](../../../../Silmaril/SSA/HeapSlice/Thms.lean)
+  has a symmetric monoidal closed structure. Maps preserve footprints.
+  The tensor uses disjoint domains. `wand` uses finitely supported
+  functions on compatible inputs. `adjunction` and `counit_eval`
+  identify currying and evaluation. This part needs no infinite supply.
+- [ ] §2. Compare the cited convolution and truth-value descriptions
+  with these constructions. See the later [subobject classifier
+  and separating predicates](https://github.com/hiloopai/silmaril-lean/pull/12370).
+  `heap_no_fiberwise_star` distinguishes a split over two
+  footprints from a Boolean operation at one footprint.
+- [x] §§4.1–4.5. [Local computations](../ssa-heap-local.md).
+  In `HeapLocal.strongMonad`, `false` selects total computations
+  and `true` adds a bottom at each footprint. `Out.bind_ok`
+  allows any representative fresh for a support of the continuation.
+  `strength_extend`, `commutative`, `symmetric` and
+  `parallel_fail` cover strength, exchange and strictness at bottom.
+- [x] §§5–6. `wp_iff` characterizes realization on all
+  extensions of the footprint. `separate` identifies both
+  global evaluation orders on extensions of the combined footprint.
+  `realises_extend` needs a realizing continuation at each
+  argument. `realiseK_comp` and `realiseK_injective` compare
+  canonical realizers. Their identity checks the input footprint.
+  General global computations need not commute.
+- [ ] **Open** §6. Algebra tensor and coequalizers,
+  noncartesian enrichment and the interpretation of EEC†. The
+  [later iteration and counterexamples](https://github.com/hiloopai/silmaril-lean/pull/12382)
+  cover complete Elgot iteration for the partial monad, failure
+  of Cartesian strength and failure of transitivity for a split
+  tensor of partial equivalence relations. The single bottom supplies
+  no separate observations of fault, blocking and divergence.
 
 ## Transformers
 
@@ -47,9 +67,23 @@ tree calculus changes the semantics.
   refute target B with frame-sound schemas. `heap_complete`
   proves target D for infinite locations with a full predicate
   oracle and an extensionality rule testing the original precondition.
-- [ ] **Sketch** Ideas §§5–7. Check no aliasing, cell promotion,
-  the worked example and the three classes of models. Keep
-  targets A and C separate from B and D.
+- [x] Ideas §§5.8–5.10. `simulate` allows a safe state map
+  that commutes with the loop on the invariant.
+  [Cell promotion](../../../../Silmaril/SSA/AssertionIdeas/README.md#eliminating-a-cell)
+  replaces a private cell by a block parameter through back edges
+  and strictly local calls. `Promotion.promote` uses infinite
+  locations and structural nonescape. It compares faults and
+  finite exit outcomes. `Examples.worked` forwards a read
+  across a local call. `count_promoted` checks the loop.
+- [ ] **Sketch** Ideas §§5–7. Compare no-alias analysis and
+  the three classes of models. Keep targets A and C separate
+  from B and D. The later [abstract term model for A](https://github.com/hiloopai/silmaril-lean/pull/12373)
+  fixes a pure category and assertion oracle. The
+  [counterexample for C](https://github.com/hiloopai/silmaril-lean/pull/12386)
+  tests the empty heap around a freely varying unit action.
+  A hidden Boolean separates the proposed derivation rules
+  from validity with exact guards. General label compilation
+  and preservation of infinite runs exceed the block result.
 - [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
   assume/choose, extensionality, refined typing, structural rules,
   congruence, fix and instructions. Track what changes from *ideas*.
@@ -106,16 +140,22 @@ tree calculus changes the semantics.
   with restricted assertion syntax.
   [Ghost behaviors](../../../../Silmaril/SSA/AssertionPowerset.md)
   include `assume_cannot_acquire` and `inhale_loses_identity`.
-  **Open** Derive exchange of arbitrary regions including loops
-  from the instruction equations alone, without extensionality
-  or a primitive rule for region exchange.
+  The later [region exchange proof](https://github.com/hiloopai/silmaril-lean/pull/12387)
+  permits loops in two single-exit prefixes before a common
+  continuation. It derives exchange without extensionality
+  from commutation of each pair of instructions across the
+  two prefixes. Heap allocation and free cannot cross.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
   representation and duality, faults as exits, fix, open/total versus
   closed/partial correctness.
 - [ ] **Open** Dominance §§6–8. Identify the induced order and equations
   in each setting. Check least-fixpoint induction and the completeness
-  proposals for a specified category and polarity.
+  proposals for a specified category and polarity. The later
+  [observable answers](https://github.com/hiloopai/silmaril-lean/pull/12376)
+  characterize representation by relations on external tests and
+  by partial maps via coherent extensions in presheaves. Compare
+  computability and internal iteration separately.
 
 ## Refinement
 
@@ -190,10 +230,18 @@ beside an environment.
 - [ ] (M10–M11) §4. Invariance, sequencing, iteration and generators
   for read-only, deterministic and nonblocking effects. **Negative**
   One witness tree need not work over a disjunction or existential.
-- [ ] **Hand** (M8, M12) §§6.4–6.5, 8.2. Uniform local outcomes and
-  commutation without inhale under (I9). **Open** Derivability, (I3)
-  alone, a sufficient condition on inhale and other models satisfying
-  (W2), which excludes the proposed fractional heap example.
+- [x] (M8, M12) §§6.4–6.5, 8.2 [Local outcomes](../../../../Silmaril/SSA/LocalOutcomes/README.md).
+  Under the base soundness hypotheses and (I9), `m12` gives
+  nonempty outcomes for an `nb` region. Framing adds exactly the
+  frame to nominal exits and preserves possible divergence.
+  Determinism gives a singleton. Totality excludes divergence.
+  `standard_i9` applies to valid specifications on the standard
+  heap. `m8` exchanges two `nb` prefixes with separate resources
+  before a common continuation. `block_diverge` separates the
+  orders when a local prefix has no outcome.
+- [ ] **Open** Syntactic derivability of (M8), sufficiency of
+  (I3) alone, a locality criterion for inhale and other models
+  satisfying (W2), which excludes the proposed fractional heap.
 
 ## Ghosts
 
@@ -214,10 +262,17 @@ beside an environment.
 
 ## Morphisms
 
-- [ ] **Hand** Base §7, theory §7.1 (H1–H3). Translate typing,
-  equations and effects under stated hypotheses on entailment, generators,
-  axioms, commutations and ghost parameters. **Open** Preservation up to
-  havoc of the stoup.
+- [x] Base §7, theory §7.1 (H1–H3).
+  [Implementation maps](../ssa-implementation-maps.md)
+  substitute target regions for actions over shared sorts,
+  label shapes and model. `Rules.region`, `label`, `regionEq`
+  and `labelEq` transport both modes, effects and exact
+  equations. Require preservation of the logical and effect
+  operations, total typings at every argument and ghost
+  substitution, translated axioms and commutations.
+- [ ] **Open** (H2) Start from axioms valid only up to
+  representation havoc. `Rules.after` takes an already derived
+  equation. Check changes of heap layout and sorts.
 - [ ] **Hand** §7.2 (H4). Pull back model steps, check total nonblocking
   implementations and compare outcomes. Verify the locality and
   no-inhale restrictions and discharge (I3–I7). **Open** Concurrent version.
@@ -231,9 +286,25 @@ beside an environment.
   and preconditions. `Pointers.not_typical` distinguishes models
   with infinite data but different pointer laws. Fix the data laws
   before comparing the heap models.
-- [ ] **Open** (C2) Loop-free normal forms and the exhale/inhale
-  proposal. `split_eq` handles alias cases and `jumps_complete`
-  pure exits. Normalization through heap updates remains.
+- [x] (C1) [Fixed heap class](../../ssa-heap-typicality.md).
+  `typical` transfers validity of real regions including recursion
+  with fixed finite-map heaps, data laws and singleton points-to.
+  The four specified heap actions may vary. **Negative**
+  `Reserved.not_typical` varies points-to even with fixed data.
+  Requiring all the extra §5.1 equations remains a separate case.
+  `criterion` reduces completeness to representation and
+  faithfulness of the term quotient.
+- [x] (C2) `HeapTypicality.complete` compares direct single-exit
+  blocks on bounded owned heaps. One side must have at most one
+  private name surviving in the result or heap. `normalizable_iff`
+  characterizes the functional one-name form, including dangling
+  pointers. `named_iff_bounded` characterizes naming the input
+  by a ghost. `Examples.alloc_iff` rules out this form for two
+  retained allocations.
+- [ ] **Open** (C2) Vector binders for multiple private names,
+  unbounded heap size, labels with multiple exits and normal
+  forms using only real heap instructions. `split_eq` handles
+  alias cases and `jumps_complete` pure exits.
 - [ ] **Open** (C3) Completeness for data-free loops with freely
   varying operations and tests.
   `flow_complete` handles three forms of control and
@@ -331,8 +402,20 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   including possible divergence, with those of `serialS`.
   Leaves are inhale-free. `loop_fusion` uses completion of
   the residual child as the change of loop state.
-- [ ] Compare **open** exits retaining live children, lock interference
-  and translation into the later fork calculus.
+- [x] §10.11. `valid_exS_iff` gives existential preconditions
+  for the open terms. `lower_region` preserves safety while
+  releasing names reserved for the witness, using (W1)
+  and equivariance.
+- [x] **Negative** §§2.1, 6.3, 10.12.
+  [Interference tests](../../../../Silmaril/SSA/SpawnLaws/README.md).
+  `Inhale.inter_out_ne` separates two tests equal at every
+  fixed heap. The joint test beside the transfer has no outcome,
+  fault or divergence. `LockOrder.parallel_blocked` exhibits
+  deadlock with opposite orders on two free locks.
+  `exchange_out_ne` starts with two held locks and distinguishes
+  both serial orders by a terminating interleaving.
+- [ ] Compare **open** exits retaining live children and
+  translation into the later fork calculus with locks.
 
 ## RA
 
@@ -368,10 +451,22 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   unframed back edge. `refines_dagger` works with a fixed frame
   and a specification triple. The exit includes the store and
   the comparison retains possible divergence.
+- [x] §§9.5(e), 9.6. [RA message histories](../../../../Silmaril/SSA/RAMovingFrame/README.md).
+  `tracks_step` simulates actions including CAS via
+  timestamp embeddings with coverage and a condition on vacant
+  successors. Moving frames must be visible to the embedding.
+  `eliminate_write` simulates keeping only the second of two
+  consecutive writes before a supported continuation. The
+  writer must have seen the last message. Names of the deleted
+  payload must occur in the location or retained payload.
+  `replay_triple` and `replay_total` require postconditions
+  closed under the store comparison. **Negative**
+  `eliminate_not_exact` excludes this optimization under
+  exact history comparison even for identical payloads.
 - [ ] **Open** §§9.5(a,b,e–g), 9.6, 11.3. Compare Dvir–Kammar–Lahav
-  semantics, refinement up to views, read elimination, deletion and
-  renumbering of messages, composition for arbitrary environments and maximal
-  precongruence. The six heap equations cannot be assumed in general RA.
+  semantics, read elimination, composition for arbitrary
+  environments and maximal precongruence. The six heap
+  equations cannot be assumed in general RA.
 - [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
   In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),
   `RAModelBridge.publish_fork` copies the view and `collect_join`

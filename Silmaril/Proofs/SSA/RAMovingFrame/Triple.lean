@@ -13,7 +13,7 @@ open scoped Pointwise
 variable {A V X : Type} [DecidableEq A] [Infinite A] [Nominal A V] [Nominal A X]
   {τ x : A} {v b : V} {c d : Tree (raSig A V).R X} {h k l : WStore A V} {B : Finset A}
 
-private theorem aloneExit {g w m : WStore A V} {z : X}
+theorem aloneExit {g w m : WStore A V} {z : X}
     (e : (raW A V).Exits c w B z m) (j : Join h g w) (s : ¬ (raW A V).Faults c h) :
     ∃ l, Join l g m ∧ (raW A V).Exits c h B z l := by
   induction e generalizing h with
@@ -23,7 +23,7 @@ private theorem aloneExit {g w m : WStore A V} {z : X}
     obtain ⟨l, jl, el⟩ := ih jk sk
     exact ⟨l, jl, .step (raW_persInv.step_alone ⟨acts_true _, s⟩ j st jk) el⟩
 
-private theorem aloneDiv {g w : WStore A V}
+theorem aloneDiv {g w : WStore A V}
     (dv : (raW A V).Diverges c w) (j : Join h g w) (s : ¬ (raW A V).Faults c h) :
     (raW A V).Diverges c h := by
   refine ⟨fun c h => ∃ w, Join h g w ∧ ¬ (raW A V).Faults c h ∧ (raW A V).Diverges c w,

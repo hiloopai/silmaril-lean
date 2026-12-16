@@ -19,11 +19,12 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 
 variable {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l}
 
-theorem join_term (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
-    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a) {P₀ : CAssn T Γ}
+theorem join_term_of {P₀ : CAssn T Γ}
     (P Q : FmlIn T Γ) (c : CTm T Γ (.arr .unit) .reg) (r : CTm T Γ l .reg)
     (hlhs : CValidReg L (.fork P Q c (.join (.var .z) r.wk)) P₀)
-    (hrhs : CValidReg L (.slet (.lam r.wk) c) P₀) :
+    (hrhs : CValidReg L (.slet (.lam r.wk) c) P₀)
+    (eq : ∀ γ, PoolEqT T (forkT T (P.at γ) (Q.at γ) (c.den γ) fun a => joinT T a (r.den γ))
+      (Tree.bind (c.den γ) fun _ => r.den γ)) :
     PoolEqAt (.fork P Q c (.join (.var .z) r.wk)) (.slet (.lam r.wk) c) P₀ := by
   refine poolEqAt_of hlhs hrhs fun γ => ?_
   have left : (CTm.fork P Q c (.join (.var .z) r.wk)).den γ =
@@ -40,6 +41,15 @@ theorem join_term (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     funext a
     rw [CTm.den_wk]
   rw [left, right]
+  exact eq γ
+
+theorem join_term (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a) {P₀ : CAssn T Γ}
+    (P Q : FmlIn T Γ) (c : CTm T Γ (.arr .unit) .reg) (r : CTm T Γ l .reg)
+    (hlhs : CValidReg L (.fork P Q c (.join (.var .z) r.wk)) P₀)
+    (hrhs : CValidReg L (.slet (.lam r.wk) c) P₀) :
+    PoolEqAt (.fork P Q c (.join (.var .z) r.wk)) (.slet (.lam r.wk) c) P₀ := by
+  refine join_term_of P Q c r hlhs hrhs fun γ => ?_
   exact fun _ _ _ hs hs' => scopedJoin hW (Model.mt_noInvent hI hW) (Model.mt_persAct hL hW)
     (Model.mt_equivariant hE) T.sem_smul (scoped_region c γ) (r.den γ) hs hs'
 

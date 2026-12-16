@@ -70,6 +70,23 @@ theorem dagger_factors {b : Z → FsTree 𝔸 (thrSigF 𝔸 F S) (Y ⊕ Z)} (hb 
   exact congrArg (toPool M sem)
     (FsTree.dagger_unif liftF.1 hb.1 ht (same.extend_apply _) z)
 
+/-- Arbitrary supported state maps are allowed if the square of safe lifts
+commutes already in G4. Output equality uses the open-pool quotient. -/
+theorem dagger_of_resumption_square
+    {f : Arrow M sem X (Y ⊕ X)} {g : Arrow M sem Z (Y ⊕ Z)}
+    {a b} (ha : Lift f.run a) (hb : Lift g.run b)
+    (t : Z → X) (ht : FsFun 𝔸 t)
+    (sq : ∀ z, (M.toRes F H.equivariant H.noInvent H.w1).app (a (t z)) =
+      (M.toRes F H.equivariant H.noInvent H.w1).app
+        (FsTree.bind (b z)
+          (Sum.elim (fun y => FsTree.ret (Sum.inl y)) fun i => FsTree.ret (Sum.inr (t i)))))
+    (z : Z) : (Arrow.dagger H f).run (t z) = (Arrow.dagger H g).run z := by
+  have la := (Lift.dagger H ha).2 (t z)
+  have lb := (Lift.dagger H hb).2 z
+  rw [← la.2, ← lb.2]
+  exact eq_of_bisim H la.1 lb.1 ((M.resCongr F H.equivariant H.noInvent H.w1).unif
+    ha.1 hb.1 ht (fun i => Machine.toRes_eq_iff.mp (sq i)) z)
+
 theorem dagger_pure_right (t : X → X) (ht : FsFun 𝔸 t) (x : X) :
     (Arrow.dagger (Y := Y) H (Arrow.pure (fun z => Sum.inr (t z)) (FsFun.inr.comp ht))).run x =
       toPool M sem (Tree.fs 𝔸 ⊥) := by

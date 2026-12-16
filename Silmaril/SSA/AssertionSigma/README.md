@@ -68,7 +68,8 @@ does not imply success on all branches or absence of divergent paths.
 | Arbitrary external tests | [`covers_iff_represents`](Representation/Thms.lean) gives a necessary and sufficient cover condition. `represents_kernel` constructs the maximal relation, removing points in rejected tests. When tests admit arbitrary unions, the condition is equivalent to preserving those unions, including the empty one. |
 | All subsets | `powerset_representation` gives a unique relation. `powerset_partial_representation` gives a unique partial function when binary intersections are also preserved. Neither assumes preservation of top. `demonic_finite` characterizes liberal transformers preserving top, binary meets and nonempty directed unions by **finite** outcome sets. |
 | Topological opens | `closed_representation` constructs closed outcome sets. Binary meets characterize preirreducibility. `quasiSober_iff_representation` proves existence of a generic point for every nonempty irreducible closed set is necessary and sufficient, even testing a single input. `partial_unique` uses T₀. `open_partial_representation` gives open inverse images, including an open domain, when the transformer returns opens. |
-| General presheaf dominance | [`Dominance.kleisli_iff_extension`](Stages/Thms.lean) characterizes representation of an action on global observations by the existence of a coherent extension to the stagewise powersets. [`Coherent`](Stages/Defs.lean) requires arbitrary unions, binary intersections, stability of success on direct images under restriction, and an open sieve of definedness. `stage_representation` gives uniqueness for a **specified extension**. No uniqueness from global tests alone is implied. |
+| Global presheaf observations | [`Dominance.kleisli_iff_extension`](Stages/Thms.lean) characterizes representation by the existence of a coherent extension to the stagewise powersets. [`Coherent`](Stages/Defs.lean) requires arbitrary unions, binary intersections, stability of success on direct images under restriction, and an open sieve of definedness. `stage_representation` gives uniqueness for a **specified extension**. No uniqueness from global tests alone is implied. |
+| Internal presheaf observations | [`Dominance.internal_representation`](Internal/Thms.lean) gives a criterion on the actual map Σ^B ⟶ Σ^A and uniqueness of the Kleisli arrow A ⟶ L B when equality on B is observable. |
 
 The presheaf construction works over any small category `C`.
 [Dominance](Dominance/Defs.lean) is a pullback-stable family of open
@@ -84,6 +85,32 @@ connect maps to Σ, inverse images and guards. The truth-only dominance
 on a nonempty site cannot supply falsity. Binary meets follow from
 dominance, but bottom and increasing countable joins are additional
 assumptions when using the iteration construction.
+
+### Internal homomorphisms (§4.2 and §8 item 4)
+
+[`D.power B`](Internal/Defs.lean) is Mathlib's presheaf exponential
+`B.functorHom D.sigma`. The equivalence `D.contextual B U` interprets
+a map from a parameter presheaf U into this exponential as an open test
+on B × U. `Sat` evaluates it. `answerFunctor` sends a graph to its
+inverse image `p.preimage` on the exponentials and reverses composition.
+
+The homomorphism laws quantify over all contexts. For an index map
+U ⟶ V, form the union of tests in each fibre whenever the result is
+observable. `PreservesIndexedUnions` requires the transformer to commute
+with these unions. This includes empty fibres. Under `D.OpenDiagonal B`,
+[`indexedUnions_iff_kernel`](Internal/Thms.lean) identifies exactly the
+transformers represented by a unique open relation. The relation is
+obtained by applying the transformer to equality on B with one argument
+as a parameter. Binary meets force this relation to be functional.
+Applying the transformer to truth shows that the domain is open. The
+proof needs neither preservation of truth nor a stagewise extension.
+
+`preimage_order` then identifies refinement with graph inclusion.
+`openDiagonal_all` covers every presheaf for the full dominance.
+`openDiagonal_of_injective` also works for injective restrictions when
+falsity is open. Necessity of the homomorphism laws (`preimage_laws`)
+holds unconditionally. For the truth-only dominance there is just one
+action on answers, even for two distinct total Boolean constants.
 
 ## §§2–3, 5–6, 8. What can a continuation tell apart?
 
@@ -147,9 +174,9 @@ the always-true continuation.
 
 ## Scope and checks
 
-The presheaf results use the classical external order on global tests.
-The interpretation of λ_lab has discrete exit tags. The partial-map
-classifier is internal to presheaves. The iteration theorem for answers
+The global order and the internal exponential give different tests for
+representation. Both proofs use classical Lean. The interpretation of
+λ_lab has discrete exit tags. The iteration theorem for answers
 does not equip every such classifier with an internal Elgot structure.
 The results do not build the effective topos, identify an unspecified
 guarded lifting with a dominance, hide garbage by parametricity, or give

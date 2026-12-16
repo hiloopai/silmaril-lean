@@ -73,6 +73,19 @@ theorem dagger_injective (inj : Function.Injective t)
     (dagger H f).run (t z) = (dagger H g).run z :=
   dagger_factors H f g t ht g.rep_spec (inj.factorsThrough _) sq z
 
+/-- Arbitrary supported state maps are allowed if the square of safe lifts
+commutes already in G4. Output equality uses the open-pool quotient. -/
+theorem dagger_of_resumption_square
+    {f : Arrow M sem X (Y ⊕ X)} {g : Arrow M sem Z (Y ⊕ Z)}
+    {a b} (ha : Lift f.run a) (hb : Lift g.run b)
+    (t : Z → X) (ht : FsFun 𝔸 t)
+    (sq : ∀ z, (M.toRes F H.equivariant H.noInvent H.w1).app (a (t z)) =
+      (M.toRes F H.equivariant H.noInvent H.w1).app
+        (FsTree.bind (b z)
+          (Sum.elim (fun y => FsTree.ret (Sum.inl y)) fun i => FsTree.ret (Sum.inr (t i)))))
+    (z : Z) : (Arrow.dagger H f).run (t z) = (Arrow.dagger H g).run z :=
+  QuotientIteration.Proofs.dagger_of_resumption_square H ha hb t ht sq z
+
 theorem dagger_pure_right (t : X → X) (ht : FsFun 𝔸 t) (x : X) :
     (Arrow.dagger (Y := Y) H (Arrow.pure (fun z => Sum.inr (t z)) (FsFun.inr.comp ht))).run x =
       toPool M sem (Tree.fs 𝔸 ⊥) :=

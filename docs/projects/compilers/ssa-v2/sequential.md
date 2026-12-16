@@ -117,6 +117,15 @@ of a hypothesis. Checked items refer to the stated scope only.
   conservativity of closing a uniformity side condition under
   derivable equality. This leaves open whether all semantically
   pure terms are provably equal to syntactically pure terms.
+- [x] λ_iter §7(5), proofs §§8.1, 8.12.
+  [Stored procedures](../ssa-higher-eec.md) take a parameter
+  and the caller’s stoup. `Native.call_close` and `close_call`
+  give β and η. `homPower` and `storedEquiv` recode both
+  instruction interpretations without assuming a closed base.
+  **Negative** `resume_no_pure_equivalent` forces a stored
+  thunk in the relational model. In a signature with no pure
+  instructions this term, which uses no primitive or loop,
+  has no provably equal syntactically pure representative.
 - [ ] §11.1 additions. Relations with reachability, powerset equivalence,
   relational EEC and model transport (`TypeModel.relEquiv_iter`). Preserve `not_inl_eqv_inr` and
   `not_inl_ceq_inr` under their signature restrictions. The EEC
@@ -137,8 +146,11 @@ of a hypothesis. Checked items refer to the stated scope only.
   versions quantify over models in universe zero. The result concerns the
   two fragments with their indicated equations.
 - [ ] **Open** λ_iter §7. Compare purity for uniformity with the SSA paper,
-  graded effects including loop effects, linear data and the alternative
-  higher-order instruction signature. No full EEC completeness follows
+  graded effects including loop effects, linear data and function
+  types beyond the stored procedures above. Later work on
+  [graded iteration](https://github.com/hiloopai/silmaril-lean/pull/12371)
+  distinguishes structural inference in the two fragments from
+  semantic rules for EEC† loops. No full EEC completeness follows
   from §9.5.
 
 ## Lexical
@@ -168,9 +180,14 @@ of a hypothesis. Checked items refer to the stated scope only.
   and `PureTree.inherited_iff` prove reflection on pure terms
   and regions with no pure instruction symbols and inputs built
   from zero, one, products and sums. Exits need no such restriction.
+  For an effectful fragment allowing a cyclic tail, see
+  [the word criterion](integration.md#let-family).
 - [ ] §2.8. (Flat), (B1–B3), `LTm.tr_back`, `Rgn.back_tr`. Make the
-  bijection on label leaves explicit. **Open** Sharing instead of
-  duplicating where-blocks and case continuations.
+  bijection on label leaves explicit. The later
+  [sharing translation](https://github.com/hiloopai/silmaril-lean/pull/12383)
+  binds case continuations and recursive entries once.
+  `SSA.Sharing.back_size` is linear in the term and the
+  exit interface, counting references at constant cost.
 
 ## Ordinary
 

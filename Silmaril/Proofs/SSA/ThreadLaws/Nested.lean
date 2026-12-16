@@ -44,13 +44,13 @@ private theorem perm_blocked (π : FinPerm ℤ) : π • blocked = blocked := by
     ⟨.inl (.inr (.inhale .zero)), π • impossible⟩ (fun _ => π • (⊥ : T.Tr Unit)) = _
   rw [he, Tree.smul_bot]
 
-private theorem perm_join (π : FinPerm ℤ) (a : ℤ) (r : T.Tr Unit) :
+theorem perm_join (π : FinPerm ℤ) (a : ℤ) (r : T.Tr Unit) :
     π • Ref.joinT T a r = Ref.joinT T (π a) (π • r) := by
   unfold Ref.joinT
   erw [Tree.smul_node_mk (S := thrSigF ℤ T.Fml (Std.model ℤ).sig)]
   rfl
 
-private theorem perm_raw (π : FinPerm ℤ) (r c : T.Tr Unit) :
+theorem perm_raw (π : FinPerm ℤ) (r c : T.Tr Unit) :
     π • raw r c = raw (π • r) (π • c) := by
   unfold raw
   erw [Tree.smul_node_mk (S := thrSigF ℤ T.Fml (Std.model ℤ).sig)]

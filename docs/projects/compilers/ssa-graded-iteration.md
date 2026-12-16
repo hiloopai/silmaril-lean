@@ -70,7 +70,49 @@ the component bounds are known. For an arbitrary stoup, `iter_at`
 and `fix_at` take a map into the stoup from the unit or an ambient
 label and a bound for the resulting composite.
 
-## What the relational model decides
+## Exact bounds up to the program equations
+
+A raw structural grade can decrease under an equation. For example,
+`fix stoup (fst stoup)` exits immediately and is provably equal to
+`stoup`. The former gets Boolean grade true, the latter false.
+`Outcomes.control_not_invariant` and `direct_not_invariant` give
+this counterexample in both native theories.
+
+`Grades.directAt q a` asks whether a provably equal direct term
+has structural grade ≤ q. `controlAt` does the same for labels
+and regions. The equivalence relations are Krishnaswami’s full
+`Eqv` and `LEqv`. The intermediate steps of an equational proof
+may use higher grades.
+
+* `Grades.termModel` filters the native `Syn.K` by bounded
+  representatives of its one-variable quotient homs. It works for
+  **every** choice of instruction costs and loop closure.
+  `termModel_cost` proves the primitive bounds in this model.
+  A witness for the denotation of an open term can be decoded by
+  substituting the packed context and applying the pure result decoder.
+  Both preserve its structural grade.
+* `directAt_iff_termModel`, `labelAt_iff_termModel` and
+  `regionAt_iff_termModel` show that this model detects exactly
+  the admissible bounds. The corresponding `*_iff_models`
+  theorems give equivalence with validity in every filtered
+  universe-zero indexed Elgot Freyd model respecting the costs.
+  This universe contains the term model. Soundness applies in
+  arbitrary universes. The result classifies bounds modulo the
+  equations. It provides no procedure to find a least representative
+  or decide provable equality.
+* `controlAt_iff_D` and `directAt_iff_C` give exact correspondence
+  under direct translation and CPS with identity dispatch. The proof
+  uses tabulation to recover labels, including products and the empty
+  record. Substitution, `directAt_iter` and `controlAt_fix` work on
+  these bounds. `boolean_directAt` and `boolean_controlAt`
+  characterize equality to a pure term.
+* `controlAt_arr` tests a handler by jumping to it with a fresh
+  argument. `controlAt_prod` tests both projections. For the label
+  contexts of `notes/ssa.md` §2.2, `controlAt_record` tests all
+  components and `controlAt_restrict` tests exactly those selected
+  by a renaming. An unused component can have a higher grade.
+
+## Sharp bounds in the relational model
 
 In `Outcomes`, a grade consists of two permissions.
 
@@ -93,10 +135,16 @@ category of types.
   with no exits forces the first. Two distinct immediate exits force
   preservation of the second. `iter_of_wellFounded` keeps the input
   grade if every back edge strictly decreases in a well-founded
-  relation.
+  relation. `iter_ranked` and `fix_ranked` specialize this argument
+  to the native terms and join in the initializer or external handler.
 * `stoup_vs_backEdge` separates two native labels with unit payload
   and unit exit. The identity is total. The recursive handler
-  `fix stoup (snd stoup)` has no finite exit.
+  `fix stoup (snd stoup)` has no finite exit. `immediateAt` admits
+  bottom at the immediate exit. For signatures without pure
+  primitives, assign all effectful instructions the partial-function
+  grade. Then `backEdgeAt_iff` shows that the self-loop admits
+  precisely the grades permitting an empty exit set, even modulo all
+  label equations.
 * `no_object_representation` rules out replacing objects alone in
   the unrestricted relational computation category. For a total
   grade, unit payload and empty exit type, the handler space is
@@ -114,7 +162,7 @@ EEC† type system or infer bounds for an arbitrary EEC† stoup.
 ## Sources and checks
 
 See Krishnaswami’s *ssa-v2*, `notes/lambda-iter-and-eec.md` §§1–5, 7 and
-`notes/proofs.md` §§1, 3, 8.4–8.9. His sources include J.-E. Ghalayini’s
+`notes/proofs.md` §§1, 3, 6, 8.4–8.9, 9. His sources include J.-E. Ghalayini’s
 *Categorical Imperative Programming* (draft thesis), Ghalayini and
 Krishnaswami’s [*The Denotational Semantics of SSA*](https://arxiv.org/abs/2411.09347)
 and Egger, Møgelberg and Simpson’s

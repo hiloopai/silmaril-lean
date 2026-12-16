@@ -116,3 +116,6 @@ in two outer structs with independent packing. A nine-byte array paired
 with a double tests a union whose widest and most aligned arms differ.
 The script checks the measurement count and compares all 5,174 results per
 compiler. These finite checks cover this build and these declarations.
+
+For typed fields, socket messages, Linux UAPI records and pointer metadata,
+see the [libc reflection guide](libc-reflection.md).

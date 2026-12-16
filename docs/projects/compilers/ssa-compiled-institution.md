@@ -1,4 +1,4 @@
-# Neel Krishnaswami’s λ_iter and its compiled institutions
+# Neel Krishnaswami’s compiled SSA institutions
 
 **Neel Krishnaswami** wrote the typed calculus, relational model and
 soundness proofs in *ssa-v2*. The [attribution and permission notice][notice]
@@ -6,7 +6,7 @@ records the source revision `80df7eaef18731316a51ccf036a32b6eb662b033`
 and third-party provenance. The institution comparisons and examples
 here are new Silmaril work. They change no upstream rules or proofs.
 
-## Result and client imports
+## Single-return terms and client imports
 
 Take two intrinsic terms of the same effect, input context and result type.
 In every relational interpretation, their denotations are equal exactly
@@ -29,7 +29,7 @@ All names below are relative to `Silmaril.SSA.CompiledInstitution`.
 The concrete compiler imports [SSABridge][bridge] in the Calculi region.
 The SSA region stays independent of Calculi.
 
-## Exact endpoints
+## Single-return endpoints
 
 For each effect `ε`, `Source ε S` is the existing
 `CalculusInstitution.Equation (direct ε) S`. Its two sides are
@@ -105,18 +105,90 @@ proves no converse from relational validity to derivability and equates
 no competing sets of proof rules. Equality of finite result sets cannot
 distinguish all divergent or faulting executions. Arbitrary stateful
 handlers, concurrent programs, independently chosen target models and
-multi-exit targets are outside these institution isomorphisms.
+programs outside the specified images are beyond these isomorphisms.
+
+## Numbered exits from lexical trees and flat graphs
+
+The [numbered-exit API][exits] compares a different pair of languages.
+Names in this section are relative to `Silmaril.SSA.CompiledInstitution.Exits`.
+The judgment is an input context and an ordered context of exit payload
+types. Both may be empty. The following are instances of
+`Presentation.institutions`.
+
+| coINS isomorphism | Raw source operand | Operand in the exact λSSA image |
+|---|---|---|
+| `tree.institutions` | `SSA.Rgn S Γ K` | `recordRegion r.tr` |
+| `graph.institutions` | `SSA.Ord.WfProg S Γ K` | `recordRegion (g.der.reg g.prog).tr` |
+| `strictTree.institutions` | `SSA.Ord.SRgn S Γ K` | `recordRegion r.rgn.tr` |
+
+The graph endpoint includes the original blocks, interface, rooted
+dominator tree and typing derivation. Each graph uses its own derivation.
+By [construction][exitdefs], the source semantics specializes
+`Freyd.lexical` or `Freyd.program` with the same relational model
+groupoid as above. Target operands contain native code and propositional
+evidence only. `typed` checks the scope and ordered exit types of every
+admitted region.
+
+For a model `M`, `returns_emit` identifies each native return `(l, v)`
+with a relational source result packed as `recordTag l v`, with
+`l < K.length`. The newest exit is zero. `adequate` proves that equality
+of these native return predicates is exactly equality of the two source
+denotations. The quotient lifts the **source** evaluator. The target runs
+[SSABridge’s numbered λSSA evaluator][labelmodel] independently.
+
+The signature action here uses the library’s linked equations. It
+postcomposes the link into the ambient vocabulary and evaluates the
+local terms in the reduct. It preserves all local names, indices and
+dominance evidence. `classify_eq` characterizes the kernel on whole
+sentences, retaining the local signature, link, interface and the two
+compiled spellings. `factor`, `read_compile`, `compile_read`, `natural`
+and `read_map` give both directions of the natural comparison.
+`satisfaction`, `modelIso` and `entails_iff` cover signature change,
+model arrows and arbitrary premises. Readback uses classical choice.
+This action does not substitute through an ordinary graph’s derivation.
+
+### Exactly which images coincide?
+
+[Graph nesting and strict tree erasure][images] preserve the emitted
+syntax in both directions. `graph_image` proves equality of these two
+images. `graphStrict` bundles the resulting isomorphism on classes.
+`inclusion` and `nest_compile` describe the embedding into general trees.
+[Indexed spellings][indexed] yield the same respective images by
+expansion and quotation. `indexedTrees` and `indexedGraphs` retain the
+indexed dialect’s ambient signatures.
+
+**The graph image is a proper subset of the general tree image at every
+interface.** [`graph_proper`][separation] uses the shape of the entry
+inside the exit dispatcher. For a graph it starts with a binding.
+Prepending one immediately returning iteration to any lexical tree
+starts that entry with a nested control-flow graph. `entryLoop_eqv`
+and `entryLoop_returns` show that this change preserves source provable
+equality and every finite return. `graph_represents` finds one graph
+with the original tree’s returns in all models via strictification.
+This explains why the [provable-equation comparison][nesting] can cover
+both grammars without identifying their literal compiler images.
+
+The [two-exit check][exitexamples] uses two unit payloads.
+`Examples.jump_iff` computes the exact exit and payload by native
+evaluation. `tree_separated` and `graph_separated` refute the equation
+swapping those exits in every interpretation. `empty_exits` rules out
+all returns when no exits are declared. There is no claim of operational
+completeness for arbitrary independently interpreted native code or
+equivalence of the rewrite calculi.
 
 ## Source correspondence and replay
 
 The inputs from the pin are `lean/SSA/Iter/{Syntax,Sem,Eqv,Sound}.lean`
-and `lean/SSA/Model/Rel.lean`. See the [port guide][port],
+and `lean/SSA/Model/Rel.lean`. The numbered comparison uses
+`lean/SSA/Lex/Syntax.lean`, `Lab/{Record,Sound}.lean`,
+`Trans/{Defs,Denot}.lean` and `Ord/{Reg,Strict,Erase}.lean` under the
+same `lean/SSA` root. See the [port guide][port],
 [existing equational institutions][calculus] and [SSABridge relational
 adequacy][rel]. The institutions use Silmaril’s [room and corridor
 formalization][rooms] and [isomorphism constructors][iso].
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Calculi.CompiledInstitution.Examples
+make check CHECK_TARGETS="+Silmaril.Calculi.CompiledInstitution.Examples +Silmaril.Calculi.CompiledInstitution.Exits.Examples"
 SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
   lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
 ```
@@ -137,3 +209,12 @@ SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
 [equations]: ssa-native-equations.md
 [rooms]: ../../../Silmaril/Logic/Institution/Basic.lean
 [iso]: ../../../Silmaril/SSA/IndexedProducts/Institution.lean
+
+[exitdefs]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Defs.lean
+[exits]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Thms.lean
+[images]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Images.lean
+[indexed]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Indexed.lean
+[separation]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Separation.lean
+[exitexamples]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Examples.lean
+[labelmodel]: ../../../Silmaril/Calculi/SSABridge/LabelModel/Thms.lean
+[nesting]: ../../../Silmaril/SSA/IndexedKrishnaswami/Nesting.lean

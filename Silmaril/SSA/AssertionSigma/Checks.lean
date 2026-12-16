@@ -51,4 +51,25 @@ example (b : ℕ → Transformer (Answer (heapOpen (AssertionPowerset.Heap ℕ B
 example : ¬ REPred (fun c => Agrees {Set.univ} {0} (search c) (fun _ => ∅)) :=
   agreement_not_re rfl
 
+open Dominance
+
+/-- On the ordinary tree of stages, the full dominance recovers even
+stage-dependent exits of a transformer on internal continuations. -/
+example {A B : PSh ℕ} (t : (all ℕ).power B ⟶ (all ℕ).power A)
+    (hj : PreservesIndexedUnions t) (hm : PreservesBinaryMeets t) :
+    ∃! g : A ⟶ (all ℕ).lifting.obj B, ((all ℕ).decode g).preimage = t :=
+  (internal_representation (openDiagonal_all B) t).mp ⟨hj, hm⟩
+
+private def bit (b : Bool) : one ℕ ⟶ (Functor.const ℕᵒᵖ).obj Bool where
+  app _ := ↾fun _ => b
+  naturality _ _ _ := rfl
+
+/-- Removing observable equality can destroy uniqueness. -/
+example : let p := (total ℕ).ofHom (bit true)
+    let r := (total ℕ).ofHom (bit false)
+    p ≠ r ∧ p.preimage = r.preimage := by
+  refine ⟨fun h => ?_, (total_power_subsingleton _ _).elim _ _⟩
+  have e := congrArg (fun f : (total ℕ).Map (one ℕ) _ => f.val 0 PUnit.unit) h
+  exact Bool.noConfusion (Set.singleton_injective e)
+
 end Silmaril.SSA.AssertionSigma

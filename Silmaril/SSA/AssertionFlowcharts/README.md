@@ -25,15 +25,85 @@ Typing premises may use the full calculus. The certificate concerns
 existence of a proof by those rules, independently of the identity of a
 proof in `Prop`.
 
-**C3 fails if validity ranges over all interpretations of a given framed
-instruction specification.** The example needs no data, tests or loops.
-There is no claim that its equation is valid when the specification
-itself varies. In particular C3 for freely varying state-changing
-actions and tests remains open.
+**The control rules are incomplete even when the actions and tests
+vary.** The obstruction is the machine's treatment of infinite runs.
+For everywhere-enabled actions the input assertion can be true.
+For partial actions there is a counterexample with a common assertion
+about the action's transitions. The exact difference matters.
 
-**C3 holds for pure transition loops**, including loops with diverging
-inputs. In this fragment the proof needs neither instruction equations
-nor discard.
+There is a second counterexample for a fixed framed specification.
+A positive result covers pure transition loops, including divergence.
+
+## Varying actions and tests
+
+Import [ActiveLoop.Thms](ActiveLoop/Thms.lean) and open
+`Silmaril.SSA.AssertionFlowcharts.ActiveLoop`. Both
+[programs](ActiveLoop/Defs.lean) have empty input, a unit exit, a
+pure test of type `1 → 1 + 1` and no data variables. On the left
+result they exit. On the right, `tested active` runs `tick()` forever
+and `tested silent` repeatedly jumps to the same label. The extra
+scheduler symbol occurs in neither term. Each interpretation fixes
+the test result, which can be either tag.
+
+| Class of interpretations | Input assertion | Framed validity | Failure of C3 |
+| --- | --- | --- | --- |
+| Every `Ref.Model` where `tick` has a nonempty step at every state | True | `enabled_valid` | `not_C3At`, `not_C3` |
+| Every `Ref.Model` of this signature, including partial actions | `ready` | `partial_valid` | `partial_not_C3At`, `partial_not_C3` |
+
+For the first row, `tested_iff` proves the exact criterion at a
+single interpretation. The test must select the exit, or the action
+must be enabled everywhere. No determinism or state preservation is
+required. If the test selects the loop, a single fault or empty step
+set defeats the equation under the trivial precondition.
+`enabled_of_spec` also covers models validating the unrestricted
+framed instruction contract.
+
+For the second row, `ready` requires every framed starting state to
+lie in a set on which the action is enabled and which is closed under
+all outcomes. Quantifying over renamings makes this assertion
+equivariant even when the machine is not. The predicate refers only
+to individual steps. It can exclude inputs, and holds everywhere in
+the separating model. `loop_eq` gives a sound replacement of the
+action loop by silent divergence under this condition, for any exit
+contract. The criterion follows from the pinned safety and divergence
+definitions (§5.1).
+
+### Why no control proof exists
+
+* The [separating model](ActiveLoop/Model.lean) uses a bit with XOR
+  as the separation operation. `tick_step` flips the bit,
+  `Cell.flip_ne` and `tick_not_readOnly` check that the action really
+  changes state. Locations are natural-number names with identity
+  interpretation. Both instructions satisfy `Machine.LocalAct`.
+  Equivariance, no invention of names, W1, W2 and validity of the
+  framed specifications are proved. There are no region axioms.
+* `typings` gives both programs ordinary partial typings with
+  deterministic, nonblocking effects. `not_control` excludes a
+  `ControlEq` proof for **every** effect algebra, satisfiable
+  precondition and exit contract in this model. It allows arbitrary
+  intermediate terms and model-specific typing premises.
+* The proof [selects actual machine steps](../../Proofs/SSA/AssertionFlowcharts/ActiveLoop/Select.lean).
+  A growing natural number tracks the bit in its parity and reserves
+  names below it. The [invariant](../../Proofs/SSA/AssertionFlowcharts/ActiveLoop/Invariant.lean)
+  tracks finite exits and whether the selected path reaches the
+  bottom tree after finitely many nodes. Only the silent loop does.
+  This observation is used to separate proofs. The pinned machine's
+  outcomes include divergence for both loops.
+* For [arbitrary fix simulations](../../Proofs/SSA/AssertionFlowcharts/ActiveLoop/Simulation.lean),
+  each bounded set of names allows only finitely many values of a
+  given type in this model. The selected path through a total
+  mediator therefore has bounded final clock on bounded inputs.
+  Round matching preserves whether the clocks stay bounded.
+  [Fresh renaming](../../Proofs/SSA/AssertionFlowcharts/ActiveLoop/Typed.lean)
+  handles existential witnesses and the variants in `fixUnique`.
+
+This refutes the indicated versions of C3 for the sequential
+outcome semantics. It does not refute completeness with a trivial
+precondition over *all* partial interpretations, or decide
+completeness for a fixed standard heap, trace semantics or the full
+derivation system. The state bit is a cancellative group resource.
+The proof uses that any owned bit can be framed to either physical
+bit. See the [checked examples](ActiveLoop/Checks.lean).
 
 ## Completeness for pure transitions
 
@@ -143,7 +213,7 @@ diverging or state-changing regions.
 lake build --wfail +Silmaril.SSA.AssertionFlowcharts.Checks
 ```
 
-[Examples](Checks.lean) import both fragments and their proofs.
+[Examples](Checks.lean) import all three developments and their proofs.
 Open `Silmaril.SSA.AssertionFlowcharts`. The port keeps the original
 `SSA` namespace. In the pinned source the relevant files are
 `lean/SSA/Lab/Syntax.lean`, `lean/SSA/Tree/Dagger.lean`,
