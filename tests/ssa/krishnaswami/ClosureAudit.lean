@@ -47,10 +47,13 @@ public def main (args : List String) : IO Unit := do
   for v in versions do
     for tree in [`Silmaril.SSA, `Silmaril.Proofs.SSA] do
       let pre := tree ++ v
-      let dir := pre.toString.replace "." "/"
-      forEachModuleInDir dir fun suffix => do
-        unless (env.getModuleIdx? (pre ++ suffix)).isSome do
-          throw <| IO.userError s!"Missing import for {pre ++ suffix}"
+      let dir := System.FilePath.mk (pre.toString.replace "." "/")
+      -- An umbrella that only exports names has no implementation directory.
+      -- Imported modules in either tree must still have source files below.
+      if tree == `Silmaril.SSA || (← dir.pathExists) then
+        forEachModuleInDir dir fun suffix => do
+          unless (env.getModuleIdx? (pre ++ suffix)).isSome do
+            throw <| IO.userError s!"Missing import for {pre ++ suffix}"
       for m in env.header.modules, data in env.header.moduleData do
         unless pre.isPrefixOf m.module do continue
         unless m.importAll && m.hasData && data.isModule do
