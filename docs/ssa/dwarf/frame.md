@@ -65,6 +65,40 @@ The empty section decodes to an empty catalog. No PC then has coverage.
 An unsupported opcode or truncated operand in any entry fails the entire
 decode. Nonempty augmentation strings and user-defined opcodes are rejected.
 
+### Scalar expressions
+
+Use `validateFrame .little bytes sample` for a section containing scalar
+expressions. It uses the same byte order for section decoding and expression
+evaluation. The optional final argument is the legacy target width. To reuse
+a decoded section across observations, pass `scalarEvaluator endian` to
+`sectionData.validateAt` or `validateSamples` with the same byte order as
+the section. Lower-level validators still default to rejection on use.
+
+| Instruction | Initial stack | How Frame uses the top result |
+| --- | --- | --- |
+| `DW_CFA_def_cfa_expression` | Empty | CFA |
+| `DW_CFA_expression` | CFA | Load a full word at the result address |
+| `DW_CFA_val_expression` | CFA | Caller column value |
+
+The [adapter](../../../Silmaril/Dwarf/Frame/Scalar/Defs.lean) uses
+[Location's scalar profile](location.md) for little-endian 4- or 8-byte
+words. Register reads and dereferences are eager. Generic expression
+arithmetic follows Location's target-width semantics, including modular
+operations. Non-expression Frame displacements still reject overflow.
+Frame reports missing register and word evidence separately from expression
+failures. Big-endian blocks, circular `DW_OP_call_frame_cfa`, object and
+CU references, frame-base expressions, pieces and branches are outside
+this profile. A block on an unrequested column is not evaluated.
+
+The [adapter theorems](../../../Silmaril/Dwarf/Frame/Scalar/Thms.lean)
+relate all three rules to `Location.evalScalar`, including the additional
+word load for `DW_CFA_expression`. `validateFrame_iff` characterizes success by
+successful decoding and `DebugFrame.CorrectAt` for the supplied sample. Its
+expression semantics are relative to Location, without any claim of a
+complete `DW_OP` grammar. The [synthetic client](../../../Silmaril/Dwarf/Frame/Scalar/Tests.lean)
+checks all three rules against the same snapshot and exercises missing
+evidence and prohibited operators.
+
 ### Optional legacy CIE headers
 
 Compilers can emit legacy CIEs even when their compilation units use DWARF 4
@@ -140,7 +174,7 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
   increase the PC without passing the exclusive end. A move to that end emits
   no empty trailing row. A zero code factor, empty range, address overflow and
   stack underflow fail. Unpopped states have no effect at end of stream.
-* This scalar profile uses flat 4- or 8-byte words, checked arithmetic without
+* This scalar profile uses flat 4- or 8-byte words, checked direct displacements without
   wraparound and partial loads of one whole word. The client determines register
   numbering and byte order. Recovery reads the same immutable machine for all
   columns. No ABI defaults, architectural rules, subword or vector registers,
@@ -158,8 +192,9 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests
+lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests +Silmaril.Dwarf.Frame.Scalar.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Decoder.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Frame.Scalar.Tests
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/dwarf/FrameAxioms.lean
 ```
