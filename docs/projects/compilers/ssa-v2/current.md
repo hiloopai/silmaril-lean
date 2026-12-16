@@ -27,3 +27,26 @@ Some results below merged before that guide itself.
 | [Model classes · #12633](../ssa-unconditional-consequence.md) | **Premise-free validity differs over Set.** Removing a repeated scan is valid in every strong Elgot monad on Set. An indexed Elgot Freyd model on Set separates the open terms. Their only impure construct is iteration. | Finite input restores this rewrite. The [ideal model transfer · #12624](../ssa-principal-consequence.md) concerns a different background. Neither result identifies all model classes. |
 | [Sail and source CSL · #12630](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md) | **Proved for split ranges.** An unlocked two-byte program has both source typings, exclusive claims and race freedom under both policies. Either write order reaches ordered readback after join when the addresses fit. | The source proof generates permissions for a certified fragment. A general mixed request handler need not have this certificate. |
 | [Sail mixed accesses · #12627](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Limits/README.md) | **Negative outside the protection premises.** Aliasing a lock word can separate weak and SC results. An initially absent byte needs an earlier plain store before a successful access. | Actual prefixes can agree while an infeasible success offer causes full conflict UB. Raw handler errors, issue-time faults and failed comparisons have different tests. |
+
+## EEC† duality and purity
+
+Krishnaswami's [purity remark](../../../../Silmaril/SSA/Krishnaswami/EEC/DualEqv/Defs.lean)
+concerns the test on **syntax**. `Cmp.isPure_dc` preserves the test.
+Here is the missing reverse-direction counterexample as a
+[public theorem](../../../../Silmaril/SSA/CalculiTranslations/Purity.lean).
+Apply a linear identity to an abort. Linear application fails the test.
+Dualizing substitutes into the abort, which drops the application.
+The value context contains the empty type. This gives no separating
+runtime input and leaves [equational involution](comparisons/translations.md)
+intact.
+
+```lean
+module
+import Silmaril.SSA.CalculiTranslations.Thms
+
+open SSA.EEC
+
+example (S : SSA.Sig) (P : CTy S.Base) :
+    ∃ t : Cmp S [.zero] (some P) P, t.isPure = false ∧ t.dc.isPure = true :=
+  SSA.CalculiTranslations.dual_does_not_reflect_purity S P
+```
