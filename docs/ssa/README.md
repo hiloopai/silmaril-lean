@@ -15,7 +15,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) |
+| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) · [function contracts and calling conventions](functions.md) |
 | Reason about shared memory | [Lock programs at `1e57f9a6`](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs) · [program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
