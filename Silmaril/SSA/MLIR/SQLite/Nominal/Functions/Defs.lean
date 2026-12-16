@@ -61,6 +61,14 @@ def numericArgs {w} : Rhs Γ w → List Nat
   | .constant _ => []
   | .binary _ a b => [a.index, b.index]
 
+/-- Enumerate new local values in definition order, including unused replies. -/
+def bindings (v : View) : {Γ Δ : List Width} → Body (s.opaque k) Γ Δ → Scope
+  | _, _, .yield _ => []
+  | _, _, .arith (w := w) _ rest => integer w.val :: bindings v rest
+  | _, _, .mask (w := w) _ _ rest => integer w.val :: bindings v rest
+  | _, _, .isNull _ rest => .i1 :: bindings v rest
+  | _, _, .effect op _ rest => atoms v (prototype op).result.toList ++ bindings v rest
+
 /-- Check even dead bindings. Raw integer operations cannot manufacture
 pointer sorts. Only a profile effect can introduce a new pointer. -/
 def bodyOK (predicates : Bool) (v : View) (ts out : Scope) :

@@ -10,6 +10,25 @@ namespace Silmaril.MLIR.SQLite.Nominal.Functions.Checks
 open Silmaril.SSA.SimpleProfiles.Nominal (Schema lengthSpec)
 open Silmaril.SSA.SQLite.CallsABI.Nominal (DataPtr PtrContext)
 
+-- The snapshot, predicate, projected member and ignored status are
+-- visible even though none of them appears in its caller's prototype.
+example : bindings .typed size.code.entry.body = [.atom .i64, .atom .i32] ∧
+    bindings .typed length.code.entry.body = [.atom .i32, .i1] ∧
+    bindings .typed enter.code.entry.body = [.atom (.ptr "pthread_mutex_t"), .atom .i32] ∧
+    bindings .voidPtr enter.voidPtr.code.entry.body = [.atom (.ptr "void"), .atom .i32] :=
+  by decide +kernel
+
+-- A void-only check cannot detect deletion of the member projection.
+private def skipMember : Body (SSA.SimpleProfiles.Nominal.enter.opaque .calls) [i64] [] :=
+  .effect (.invoke SSA.SQLite.CallsABI.Nominal.Examples.site) (.cons .here .nil) (.yield .nil)
+
+example : ¬bodyOK false .typed [.atom (.ptr "sqlite3_mutex")] [] skipMember ∧
+    bodyOK false .voidPtr [.atom (.ptr "void")] [] skipMember := by decide +kernel
+
+-- The resolved null branch returns in two blocks without a load.
+example : run (length.voidPtr.specialize (.cons 0 .nil)).code 2 (.cons 0 .nil) =
+    .done (some (.cons 0 .nil)) := rfl
+
 private def dead (s : Schema) : Body (s.opaque .pure) [] [i32] :=
   .arith (w := i64) (.constant 99)
     (.arith (w := i32) (.constant 3054001) (.yield (.cons .here .nil)))

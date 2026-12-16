@@ -27,6 +27,23 @@ theorem SourceFits.allows {s predicates d v} (ok : SourceFits s predicates d v)
     (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t :=
   Proofs.allows ok t ht
 
+open Silmaril.MLIR.SQLite.Nominal.Functions in
+/-- Every intermediate MLIR result in the block belongs to the source
+dialect, even if no terminator uses it. -/
+theorem SourceFits.bindings {s k predicates d v Γ Δ ts out} (ok : SourceFits s predicates d v)
+    (b : MLIR.SQLite.Body (s.opaque k) Γ Δ) (admitted : bodyOK predicates v ts out b) :
+    ∀ t ∈ bindings v b, d.allows v t :=
+  fun t ht => ok.allows t (bindings_allowed b admitted t ht)
+
+/-- The file downcast is the only entry with different nominal prototypes.
+Matching their projections cannot justify that downcast. -/
+theorem source_entries :
+    Nominal.version.spec.self = (CLifting.Views.query .version).body.self ∧
+    Nominal.length.spec.self = CLifting.Views.length.body.self ∧
+    Nominal.enter.spec.self = CLifting.Views.enter.body.self ∧
+    Nominal.fileSize.spec.self ≠ CLifting.Views.size.body.self :=
+  by decide +kernel
+
 /-- Includes all rejected journal casts and out-parameter checks. -/
 theorem size_packet (ctx : PtrContext Nat) (file : DataPtr Nat "void") (journal : PtrSpec)
     (out : DataPtr Nat "void") (g : Grants) (h : Heap) :

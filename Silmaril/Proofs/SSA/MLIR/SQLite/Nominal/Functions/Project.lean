@@ -35,6 +35,29 @@ private theorem integer_eq (n : Nat) : (integer n).voidPtr = integer n := by
   unfold integer
   split <;> rfl
 
+theorem bindings_project (b : Body (s.opaque k) Γ Δ) :
+    bindings .voidPtr b = projectScope (bindings .typed b) := by
+  induction b <;> simp only [bindings, atoms_project, projectScope, List.map_cons, List.map_nil,
+    List.map_append, integer_eq, show LocalTy.i1.voidPtr = .i1 from rfl, *]
+
+theorem bindings_allowed {v : View} (b : Body (s.opaque k) Γ Δ)
+    (ok : bodyOK predicates v ts out b) :
+    ∀ t ∈ bindings v b, { s.locals with allowI1 := predicates }.allows v t := by
+  induction b generalizing ts with
+  | yield _ => simp [bindings]
+  | arith rhs next ih | mask _ _ next ih =>
+    simp only [bodyOK, Bool.and_eq_true, decide_eq_true_eq] at ok
+    simp only [bindings, List.forall_mem_cons]
+    exact ⟨ok.1.1.1 _ (by simp), ih ok.2⟩
+  | isNull p next ih =>
+    simp only [bodyOK, Bool.and_eq_true] at ok
+    simp only [bindings, List.forall_mem_cons]
+    exact ⟨ok.1.1, ih ok.2⟩
+  | effect op xs next ih =>
+    simp only [bodyOK, Bool.and_eq_true, decide_eq_true_eq] at ok
+    simp only [bindings, List.forall_mem_append]
+    exact ⟨ok.1.2.1, ih ok.2⟩
+
 private theorem data_eq (t : Option LocalTy) : isData (t.map LocalTy.voidPtr) = isData t := by
   cases t with
   | none => rfl
