@@ -62,4 +62,43 @@ theorem functional (γ : I.env Γ) : ((tags (red P Q) (blue P Q)).fam γ).Functi
   · exact (incompatible P Q γ k j e.1 h.1).elim
   · exact h.2.trans e.2.symm
 
+theorem split_iff :
+    (∀ γ, ¬ Crosses (P.sat γ) (Q.sat γ)) ↔
+    ∃ R T : Assn I Γ, R.Entails P ∧ T.Entails Q ∧ (P.or Q).Entails (R.or T) ∧
+      ∀ γ, Disjoint ((R.star .top).sat γ) ((T.star .top).sat γ) := by
+  constructor
+  · intro h
+    refine ⟨red P Q, blue P Q, fun _ _ a => a.1, fun _ _ a => a.1, cover P Q h, ?_⟩
+    intro γ
+    refine Set.disjoint_left.mpr ?_
+    rintro _ ⟨_, _, hp, _, j⟩ ⟨_, _, hq, _, k⟩
+    exact incompatible P Q γ (join_comm j) (join_comm k) hp hq
+  · rintro ⟨R, T, l, r, c, h⟩ γ ⟨p, hp, q, hq, path⟩
+    have reaches {x : W} (a : ReflTransGen (Edge (P.sat γ ∪ Q.sat γ)) p x) : x ∈ R.sat γ := by
+      induction a with
+      | refl => exact (c γ (.inl hp.1)).resolve_right (fun b => hp.2 (r γ b))
+      | tail _ e ih =>
+        obtain ⟨_, hw, w, _, _, j, k⟩ := e
+        refine (c γ hw).resolve_right fun b => ?_
+        have gain : w ∈ (R.star .top).sat γ := ⟨_, _, ih, trivial, join_comm j⟩
+        exact Set.disjoint_left.mp (h γ) gain ⟨_, _, b, trivial, join_comm k⟩
+    exact hq.2 (l γ (reaches path))
+
+omit [Infinite 𝔸] in
+/-- The cell value is constant along edges when the cell is present throughout. -/
+theorem different_contents {X Y : Set (Heap 𝔸)} {a : 𝔸} {v w : Val 𝔸}
+    (hx : ∀ p ∈ X, p.val a = some v) (hy : ∀ p ∈ Y, p.val a = some w)
+    (ne : v ≠ w) : ¬ Crosses X Y := by
+  rintro ⟨p, hp, q, hq, path⟩
+  have stays {x} (h : ReflTransGen (Edge (X ∪ Y)) p x) : x ∈ X := by
+    induction h with
+    | refl => exact hp.1
+    | tail _ e ih =>
+      obtain ⟨_, hw, _, _, _, j, k⟩ := e
+      refine hw.resolve_right fun b => ?_
+      have left := Heap.join_val (join_comm j) (hx _ ih)
+      have right := Heap.join_val (join_comm k) (hy _ b)
+      exact ne (Option.some.inj (left.symm.trans right))
+  exact hq.2 (stays path)
+
 end SSA.RecordObstruction.Proofs

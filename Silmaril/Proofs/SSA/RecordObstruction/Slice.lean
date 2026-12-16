@@ -43,6 +43,18 @@ theorem bit_domain (F : LTyR I (Bit :: Γ) k) (γ : I.env Γ) (x : I.lab k) :
     · exact ⟨_, h⟩
     · exact ⟨_, h⟩
 
+theorem ex_failure_requires_crossing {Z : S.Ty} {F : LTyR I (Z :: Γ) k} (g : EffectSubst E)
+    (d : TypedEquation Sg E L.wk t.wk u.wk F)
+    (f : ¬ Der Sg E (.eqLab L t u F.ex)) (a b : Tm S .pure Γ Z)
+    (cover : ∀ γ x, F.ex.at γ x ⊆ F.at (γ, I.val a γ) x ∪ F.at (γ, I.val b γ) x) :
+    ∃ γ x, Crosses (F.at (γ, I.val a γ) x) (F.at (γ, I.val b γ) x) := by
+  by_contra hn
+  have eq := separated g (instantiate g d a) (instantiate g d b) (by
+    intro γ x h
+    rw [domain, domain] at h
+    exact hn ⟨γ, x, h⟩)
+  exact f (down (by intro γ x; rw [LTyR.at_meet, domain, domain]; exact cover γ x) eq)
+
 theorem failure_iff (g : EffectSubst E) :
     (∃ M N, TypedEquation Sg E L t u M ∧ TypedEquation Sg E L t u N ∧
       Separation Sg E L t u (M.meet N)) ↔
