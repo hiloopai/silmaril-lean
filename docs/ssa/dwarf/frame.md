@@ -88,10 +88,18 @@ the stored table. `DebugFrame.Linked.partitions` gives coverage of each
 FDE. `DebugFrame.validateAt_iff` characterizes a successful check by
 `DebugFrame.CorrectAt` on the unique covering FDE's **original program**.
 `Decode.entry_iff` characterizes the identifier field and the bounded split
-after reading the length. `decodeFrame_spans` proves that those splits extend
-to the end of the input. These proofs rely on Wire's initial length reader.
-There is no full byte grammar theorem for field order, instruction operands
-or expression validity.
+after reading the length. `Decode.entry_fields_iff` gives the same contract
+using Wire's independent byte relation for the length and its format marker.
+`decodeFrame_spans` accounts for the whole section. From the resulting
+`Decode.Spans`, use `ordered` to show that the entry starts strictly increase,
+their spans do not overlap and their bodies stay within the supplied bytes.
+
+`decodeFrame_inventory` identifies the complete ordered lists of CIE offsets
+and FDE offset/pointer pairs from that split. `decodeFrame_source_links`
+gives both entry witnesses for every returned FDE. This excludes a pointer
+into the interior of an entry, even if those bytes look like a valid CIE.
+There is no full byte grammar theorem for the remaining header fields,
+instruction operands or expression validity.
 
 [Decoder tests](../../../Silmaril/Dwarf/Frame/Decoder/Tests.lean) use synthetic
 byte lists and executable guards. The guards supply no proof terms. They cover

@@ -37,6 +37,38 @@ theorem entry_iff (e : Wire.Endian) (c : Wire.Cursor) (item : Decode.Entry)
     rw [← Wire.uint_iff] at hu
     simp only [Decode.entry, Wire.contribution, hl, ht, Wire.offset, hu, ← hp, ← hs]
 
+theorem layout {e : Wire.Endian} {c rest : Wire.Cursor} {item : Decode.Entry}
+    (h : Decode.EntrySpan e c item rest) :
+    item.start = c.pos ∧ item.body.data = c.data ∧ rest.data = c.data ∧
+      rest.limit = c.limit ∧ c.pos < item.body.pos ∧ item.body.limit = rest.pos := by
+  obtain ⟨f, n, mid, payload, _, hl, ht, hf, start, _⟩ := h
+  obtain ⟨hm, _⟩ := Wire.length_span e f c n mid ((Wire.initialLength_iff ..).mp hl)
+  obtain ⟨_, ⟨_, _, _, hab⟩, _, _⟩ := hf
+  obtain ⟨pd, pp, pe, hr⟩ := ht
+  have positive : 0 < f.lengthSize := by cases f <;> decide
+  exact ⟨start, hab.1.trans (pd.trans hm.1), hr.1.trans hm.1,
+    hr.2.1.trans hm.2.1, by rw [hab.2.2, pp, hm.2.2]; omega,
+    hab.2.1.trans (pe.trans hr.2.2.symm)⟩
+
+theorem ordered {e : Wire.Endian} {c : Wire.Cursor} {items : List Decode.Entry}
+    (h : Decode.Spans e c items) :
+    (∀ i ∈ items, c.pos ≤ i.start ∧ i.body.limit ≤ c.limit ∧ i.body.data = c.data) ∧
+      items.Pairwise (fun a b => a.start < b.start ∧ a.body.limit ≤ b.start) := by
+  induction h with
+  | done => simp
+  | @next c rest i is head _ ih =>
+    obtain ⟨start, data, rd, rl, lower, upper⟩ := layout head
+    have := i.body.bounded.1
+    have := rest.bounded.1
+    simp only [List.forall_mem_cons, List.pairwise_cons]
+    refine ⟨⟨⟨by omega, by omega, data⟩, ?_⟩, ?_, ih.2⟩
+    · intro j hj
+      obtain ⟨lo, hi, origin⟩ := ih.1 j hj
+      exact ⟨by omega, by omega, origin.trans rd⟩
+    · intro j hj
+      have := (ih.1 j hj).1
+      omega
+
 private theorem loop_spans (e : Wire.Endian) (fuel : Nat) (c : Wire.Cursor)
     (acc items : List Decode.Entry)
     (h : Decode.stream.loop (Decode.entry e) fuel c acc = .ok items) :
@@ -67,6 +99,7 @@ theorem scan_spans (e : Wire.Endian) (c : Wire.Cursor) (items : List Decode.Entr
 
 private theorem linked (e : Wire.Endian) (cies : List (Nat × Cie)) (item : Decode.Entry)
     (ptr : Nat) (d : Description) (h : Decode.link e cies item ptr = .ok d) :
+    (d.offset, d.cieOffset) = (item.start, ptr) ∧
     cies.filter (fun p => p.1 == d.cieOffset) = [(d.cieOffset, d.fde.cie)] ∧
       d.fde.compile = .ok d.table := by
   unfold Decode.link at h
@@ -84,17 +117,20 @@ private theorem linked (e : Wire.Endian) (cies : List (Nat × Cie)) (item : Deco
       · contradiction
       · injection h with hd
         subst d
-        exact ⟨hf, by assumption⟩
+        exact ⟨rfl, hf, by assumption⟩
   next => contradiction
 
 private theorem described (e : Wire.Endian) (cies : List (Nat × Cie)) (items : List Decode.Entry)
     (ds : List Description) (h : Decode.describe e cies items = .ok ds) :
-    DebugFrame.Linked ⟨cies, ds⟩ := by
+    DebugFrame.Linked ⟨cies, ds⟩ ∧ ds.map (fun d => (d.offset, d.cieOffset)) =
+      items.filterMap (fun i => i.ciePointer.map (fun ptr => (i.start, ptr))) := by
   induction items generalizing ds with
   | nil => simp [Decode.describe] at h; subst ds; simp [DebugFrame.Linked]
   | cons item rest ih =>
     cases hp : item.ciePointer with
-    | none => exact ih ds (by simpa [Decode.describe, hp] using h)
+    | none =>
+      simp only [Decode.describe, hp] at h
+      simpa [hp] using ih ds h
     | some ptr =>
       simp only [Decode.describe, hp] at h
       cases hl : Decode.link e cies item ptr with
@@ -105,8 +141,12 @@ private theorem described (e : Wire.Endian) (cies : List (Nat × Cie)) (items : 
         | ok tail =>
           simp [hl, ht, Except.bind, Except.map] at h
           subst ds
-          simp only [DebugFrame.Linked, List.forall_mem_cons]
-          exact ⟨linked e cies item ptr d hl, ih tail ht⟩
+          obtain ⟨key, hd⟩ := linked e cies item ptr d hl
+          obtain ⟨hs, keys⟩ := ih tail ht
+          constructor
+          · simp only [DebugFrame.Linked, List.forall_mem_cons]
+            exact ⟨hd, hs⟩
+          · simp [hp, key, keys]
 
 theorem decode_spec (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
     {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
@@ -125,7 +165,62 @@ theorem decode_spec (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
       | ok ds =>
         simp [hi, hc, hd, Except.bind, Except.map] at h
         subst s
-        exact ⟨described e cies items ds hd, items, scan_spans e _ items hi, hc, hd⟩
+        exact ⟨(described e cies items ds hd).1, items, scan_spans e _ items hi, hc, hd⟩
+
+private theorem catalog_keys (e : Wire.Endian) (legacy : Option Width) (items : List Decode.Entry)
+    (cies : List (Nat × Cie)) (h : Decode.catalog e legacy items = .ok cies) :
+    cies.map Prod.fst = (items.filter (·.ciePointer.isNone)).map Decode.Entry.start := by
+  unfold Decode.catalog at h
+  generalize items.filter (·.ciePointer.isNone) = selected at *
+  induction selected generalizing cies with
+  | nil => simp [pure, Except.pure] at h; subst cies; rfl
+  | cons i rest ih =>
+    rw [List.mapM_cons] at h
+    cases hi : Decode.common e legacy i with
+    | error err => simp [hi, Except.map, bind, Except.bind] at h
+    | ok cie =>
+      cases ht : rest.mapM (fun item =>
+          (Decode.common e legacy item).map fun cie => (item.start, cie)) with
+      | error err => rw [ht] at h; simp [hi, Except.map, bind, Except.bind] at h
+      | ok tail =>
+        rw [ht] at h
+        simp [hi, Except.map, bind, Except.bind, pure, Except.pure] at h
+        subst cies
+        simp [ih tail ht]
+
+theorem decode_inventory (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
+    ∃ items, Decode.Spans e (.ofBytes bs) items ∧
+      s.cies.map Prod.fst = (items.filter (·.ciePointer.isNone)).map Decode.Entry.start ∧
+      s.descriptions.map (fun d => (d.offset, d.cieOffset)) =
+        items.filterMap (fun i => i.ciePointer.map (fun ptr => (i.start, ptr))) := by
+  obtain ⟨items, hs, hc, hd⟩ := (decode_spec e bs s h).2
+  exact ⟨items, hs, catalog_keys _ _ _ _ hc, (described _ _ _ _ hd).2⟩
+
+theorem source_links (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
+    ∃ items, Decode.Spans e (.ofBytes bs) items ∧
+      ∀ d ∈ s.descriptions, ∃ src ∈ items, ∃ target ∈ items,
+        src.start = d.offset ∧ src.ciePointer = some d.cieOffset ∧
+          target.start = d.cieOffset ∧ target.ciePointer = none := by
+  obtain ⟨items, hs, hc, hd⟩ := decode_inventory e bs s h
+  refine ⟨items, hs, ?_⟩
+  intro d hm
+  have df : (d.offset, d.cieOffset) ∈ s.descriptions.map (fun d => (d.offset, d.cieOffset)) :=
+    List.mem_map.mpr ⟨d, hm, rfl⟩
+  rw [hd, List.mem_filterMap] at df
+  obtain ⟨src, hsrc, hp⟩ := df
+  have key : src.start = d.offset ∧ src.ciePointer = some d.cieOffset := by
+    cases hptr : src.ciePointer <;> simp_all
+  have link := ((decode_spec e bs s h).1 d hm).1
+  have filtered : (d.cieOffset, d.fde.cie) ∈ s.cies.filter (fun p => p.1 == d.cieOffset) := by
+    simp [link]
+  have ck : d.cieOffset ∈ s.cies.map Prod.fst :=
+    List.mem_map.mpr ⟨_, (List.mem_filter.mp filtered).1, rfl⟩
+  rw [hc, List.mem_map] at ck
+  obtain ⟨target, hit, offset⟩ := ck
+  obtain ⟨ht, kind⟩ := List.mem_filter.mp hit
+  exact ⟨src, hsrc, target, ht, key.1, key.2, offset, by simpa using kind⟩
 
 theorem section_at (s : DebugFrame) (linked : s.Linked) (pc : Nat) (m : Machine)
     (snap : Snapshot) (eval : Evaluator) :
