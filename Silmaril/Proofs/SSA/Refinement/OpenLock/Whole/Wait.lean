@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawAcquire.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawRelease.Thms
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Progress
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Cycle
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Shift
@@ -25,8 +23,6 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nomina
   {E : Pool.Env A W F X} {q : E.Q}
   {c d r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
 
-variable [∀ k, Nominal A (S.Arg k)] [Nominal A X]
-  {Sp : Finset A → Set (Part A W F)} {s : Finset A}
 variable {T : Tbl A W F} {tk : FMap A F} {out : FMap A (X × Part A W F)}
   {rest p' v : Part A W F}
 
@@ -43,9 +39,10 @@ theorem wait {U : Tbl A W F}
     let dst : Cfg A S W F X := ⟨U, FMap.single t (acquireN m d, p'), tk, out, rest⟩
     (∀ b, (∃ w, (sys M sem E).move (D, dst, q) b w) →
       ∃ w, (sys M sem E).move (D, src, q) b w) →
-    GoodRev M sem D src (E.part q) → (sys M sem E).Dead (D, src, q) →
+    Fits sem src (E.part q) → ¬ LocalOutcomes.LocalFault M sem D src →
+    (sys M sem E).Dead (D, src, q) →
       (sys M sem E).Dead (D, dst, q) := by
-  intro src dst env good dead
+  intro src dst env valid ok dead
   refine ⟨one_not_atBot, ?_⟩
   rintro w (step | ⟨b, mv⟩)
   · cases step with
@@ -53,10 +50,12 @@ theorem wait {U : Tbl A W F}
       rw [Finset.mem_singleton.mp st.mem_pool] at st
       obtain ⟨_, _, _, _, _, act, _⟩ := st.acquire_inv (FMap.val_single_self ..)
       obtain ⟨_, avail⟩ := must_free act
-      obtain ⟨_, hs⟩ := acquire_steps good (FMap.val_single_self ..) (tab.symm.trans avail)
+      obtain ⟨_, hs⟩ := acquire_steps valid ok (FMap.val_single_self ..) (tab.symm.trans avail)
       exact dead.2 _ (.inl hs)
   · obtain ⟨_, hm⟩ := env b ⟨w, mv⟩
     exact dead.2 _ (.inr ⟨b, hm⟩)
+
+variable [∀ k, Nominal A (S.Arg k)] [Nominal A X]
 
 /-- Take the other lock if it is whole. The wait at the first lock can
 then be reproduced without giving the environment an extra move. -/
@@ -67,9 +66,10 @@ theorem take_wait [MulAction (FinPerm A) E.Q]
     (full : Join a (cell W m (LCell.full false R)) p) :
     let src : Cfg A S W F X := ⟨T, FMap.single t (pair ℓ m r, p), tk, out, rest⟩
     let dst : Cfg A S W F X := ⟨T, FMap.single t (pair m ℓ r, p), tk, out, rest⟩
-    GoodRev M sem D src (E.part q) → (sys M sem E).Dead (D, src, q) →
-      Known E B dst q → Fits sem dst (E.part q) → Pool.StuckAt M sem E B dst q q := by
-  intro src dst good dead known fit
+    Fits sem src (E.part q) → ¬ LocalOutcomes.LocalFault M sem D src →
+    (sys M sem E).Dead (D, src, q) →
+    Known E B dst q → Fits sem dst (E.part q) → Pool.StuckAt M sem E B dst q q := by
+  intro src dst valid ok dead known fit
   obtain ⟨x, y, tab, held, st⟩ := take (M := M) known fit (FMap.val_single_self ..) full
   let U := T.lkIns m (R, .held)
   let after : Cfg A S W F X := ⟨U, FMap.single t (acquireN ℓ r, y), tk, out, rest⟩
@@ -79,7 +79,7 @@ theorem take_wait [MulAction (FinPerm A) E.Q]
   have reset : U.lkIns m (R, .free x) = T := by
     simp only [U, Tbl.lkIns_lkIns, Tbl.lkIns_self tab]
   have endDead : (sys M sem E).Dead (D, after, q) := by
-    refine wait (by simp [U, Tbl.lkIns, ne]) ?_ good dead
+    refine wait (by simp [U, Tbl.lkIns, ne]) ?_ valid ok dead
     intro b enabled
     have eq := moves (M := M) (E := E) (D := D) (q := q) (t := t) (T := U)
       (tk := tk) (out := out) (rest := rest) (c := pair ℓ m r) (d := acquireN ℓ r)

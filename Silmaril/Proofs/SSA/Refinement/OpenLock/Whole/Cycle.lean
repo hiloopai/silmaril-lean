@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawAcquire.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawRelease.Thms
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Progress
 
 /-! At a named start the whole-cell round trip takes exactly two steps and keeps the known names. -/
@@ -22,10 +20,6 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nomina
   {D : Finset A} {ℓ m t : A} {R R' : F} {p a b : Part A W F}
   {E : Pool.Env A W F X} {q : E.Q}
   {c d r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
-
-private theorem step_fits {v w} (h : (sys M sem E).step v w) : Fits sem w.2.1 (E.part w.2.2) := by
-  cases h with
-  | mk fit step _ => exact step.fits ⟨_, fit⟩
 
 variable [∀ k, Nominal A (S.Arg k)] [Nominal A X]
   {Sp : Finset A → Set (Part A W F)} {s : Finset A}
@@ -64,7 +58,7 @@ theorem cycle (hW : NomSepAlg.W1 A W) {T : Tbl A W F} {o : Option F}
       (D, next, q) := by simpa only [next, U, Cfg.one, one_setThr] using st
   refine ⟨_, move, ?_⟩
   have hkn := Known.step hW hk move
-  obtain ⟨_, hz⟩ := step_fits move
+  obtain ⟨_, hz⟩ := reach_fits (M := M) (E := E) (Relation.ReflTransGen.single (.inl move)) fit
   have act := held.release (T := U) (FMap.val_insert_self ..)
   have release := Step.release (M := M) (g := E.part q) (σ := next) (FMap.val_single_self ..) act
   have joint := EStep.mk (D := D) hz release (Finset.disjoint_empty_left _)

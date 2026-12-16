@@ -1,9 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawAcquire.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawRelease.Thms
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Progress
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Cycle
 
 /-! The acquire and release in Krishnaswami's round-trip simulation are enabled at a full share. -/
 
@@ -26,26 +25,38 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nomina
 variable [∀ k, Nominal A (S.Arg k)] [Nominal A X]
   {Sp : Finset A → Set (Part A W F)} {s : Finset A}
 
-theorem release_shows (hW : NomSepAlg.W1 A W) (hE : M.Equivariant)
+theorem acquire_release (hW : NomSepAlg.W1 A W) (hE : M.Equivariant)
     (hsem : ∀ (π : FinPerm A) (φ : F) (x : Part A W F), x ∈ sem φ → π • x ∈ sem (π • φ))
     (full : Join a (cell W ℓ (LCell.full false R)) p)
-    (left : M.SafeDRev sem (fun _ => Set.univ) Sp s (acquireN ℓ (releaseN ℓ r)) p)
-    (right : M.SafeDRev sem (fun _ => Set.univ) Sp s r p) :
-    ShowsStuckS M sem Sp s (acquireN ℓ (releaseN ℓ r)) r p := by
-  intro E _ B q t T o sub start token fit q' hs
-  refine transfer hW hE hsem (ar_isim (t := t) (ℓ := ℓ) (r := r) (p := p)) ?_
-    (.start (Finset.Subset.refl _)) (good_one_of_safeDRev left sub token fit)
-    (start.known (right.supports.mono sub)) hs
-  intro i v w rel hg no
-  cases rel with
-  | done _ eq => exact eq
-  | start =>
-    obtain ⟨_, st⟩ := full_steps hg (FMap.val_single_self ..) full
-    exact (no _ st).elim
-  | mid _ tab _ =>
-    obtain ⟨_, hf⟩ := hg.fits
-    obtain ⟨_, _, st⟩ := can_releaseRev hf (FMap.val_single_self ..)
-      (hg.safe t _ _ (FMap.val_single_self ..)) tab
-    exact (no _ (EStep.mk hf st (Finset.disjoint_empty_left _))).elim
+    (left : NoFault.Domain M sem Sp s (acquireN ℓ (releaseN ℓ r)) p)
+    (right : NoFault.Domain M sem Sp s r p) :
+    NoFault.EquivS M sem Sp s (acquireN ℓ (releaseN ℓ r)) r p := by
+  constructor
+  · refine ⟨left, right, ?_⟩
+    intro E _ B q t T o sub start token fit
+    have ini : ARRel sem E t ℓ r p 2 (B, Cfg.one T t (acquireN ℓ (releaseN ℓ r)) p o, q)
+        (B, Cfg.one T t r p o, q) := .start (Finset.Subset.refl _)
+    refine ⟨PoolLe.of_isim ar_isim (fun _ _ _ h => h.same) ini, ?_⟩
+    rintro _ rfl q' hs
+    refine transfer hW hE hsem ar_isim ?_ ini fit (start.known (right.supports.mono sub)) hs
+    intro i v w rel hf no
+    cases rel with
+    | done _ eq => exact eq
+    | start =>
+      obtain ⟨_, st⟩ := full_steps (M := M) (D := _) hf (FMap.val_single_self ..) full
+      exact (no _ st).elim
+    | mid _ tab held =>
+      obtain ⟨_, hz⟩ := hf
+      exact (no _ (EStep.mk hz (Step.release (FMap.val_single_self ..) (held.release tab))
+        (Finset.disjoint_empty_left _))).elim
+  · refine ⟨right, left, ?_⟩
+    intro E _ B q t T o sub start token fit
+    have a := start.known (left.supports.mono sub)
+    have b := start.known (right.supports.mono sub)
+    obtain ⟨_, st, st'⟩ := cycle (M := M) hW a (fits_one_iff.mp fit) full
+    refine ⟨PoolLe.of_sreach hW hE hsem b a (Finset.Subset.refl B)
+      ((Relation.ReflTransGen.single st).tail st'), ?_⟩
+    rintro _ rfl q' h
+    exact OpenLock.StuckAt.prepend h ((Relation.ReflTransGen.single (.inl st)).tail (.inl st'))
 
 end SSA.Refinement.OpenLock.Whole.Proofs

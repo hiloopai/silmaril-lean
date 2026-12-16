@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawAcquire.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawRelease.Thms
 
 /-! A whole lock at one key cannot mask an enabled environment move. -/
 
