@@ -6,7 +6,7 @@
 **Jad Ghalayini and Neel Krishnaswami**,
 [*The Denotational Semantics of SSA*, v2](https://arxiv.org/abs/2411.09347v2),
 Figures 8–20. The [checklist](../sequential.md#lexical) separates the
-forward rule comparison from the open converse.
+forward rule comparison from the converse.
 
 Krishnaswami’s [port][port] proves equations in `SSA.Rgn.Eqv`, defined by
 λ_lab derivability after translation. [LexEquations][e3] independently
@@ -69,13 +69,16 @@ dropped labels, even in unused nested blocks (`Examples.hiddenJump_rejected`).
   Codiagonal is singleton in `RegionRule` and group-sized in `Rgn.codiag`.
   Uniformity requires a pure map and a proof in the same theory.
   Dinaturality extends substitutions by identity on external exits.
-* **§5 point 3 remains open.** `reflection_iff` requires readback of λ_lab
-  proofs **and** the round trip in `RegionEq`. [Shared readback](../../ssa-sharing.md)
-  gives inherited equality. [Finite pure trees](../../ssa-lex-equations.md#reflection) and [unit words and marked
-  decisions][native] have restricted converses. New [paper derivations][paper]
+* **§5 point 3, regions.** [`LexicalReflection.region_iff_inherited`][reflection]
+  proves the converse for every pair of `IsPaper` regions. Quotation via
+  λ_iter lifts λ_lab equations. Packing and dispatch recover each original
+  exit. `readback_iff_lab` and `readback_tr` discharge both obligations
+  in `reflection_iff`. The result also yields group codiagonal.
+  Standalone expression reflection into `ExprEq .paper` is separate.
+* **Comparison with weaker systems.** Direct [paper derivations][paper]
   establish Dist and DW by CFG η and external β. In particular
   `Examples.entry_paper` equates the exact two-label requests separated
-  by the native relation in `NativeEquations.Entry.separation`.
+  by the [native relation][native] in `NativeEquations.Entry.separation`.
 
 ## Public client
 
@@ -116,3 +119,4 @@ find Silmaril/{,Proofs/}SSA/LexicalComparison -name '*.lean' |
 [e3]: ../../ssa-lex-equations.md#rule-correspondence
 [extra]: ../../ssa-reorder.md#lexical-additions
 [native]: ../../ssa-native-equations.md
+[reflection]: ../../ssa-lexical-reflection.md

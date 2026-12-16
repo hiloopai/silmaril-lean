@@ -9,11 +9,19 @@ present the two-effect reading of **Jad Ghalayini and Neel Krishnaswami**,
 [*The Denotational Semantics of SSA*, v2](https://arxiv.org/abs/2411.09347v2),
 Figures 14–20. See the [rule comparison](ssa-v2/comparisons/lexical.md).
 
-**One exit and one label per recursive group suffice.** The new
-`unary_reflection_iff` reduces the general converse to this case for
-each fixed signature and input context. Arbitrary nesting, effectful
-instructions and divergence are still allowed. This reduction alone
-leaves the converse open.
+**The two region theories coincide on lexical SSA.** The new Silmaril
+proof [`region_iff_inherited`][api] gives
+`RegionEq r s ↔ Rgn.Eqv r s` for any two `IsPaper` regions at the same
+signature, input context and ordered list of exits. Use `reflect` to
+turn a proof in the inherited theory into an independent derivation.
+Mutual recursion, divergence, empty interfaces and arbitrary pure and
+effectful instructions are allowed.
+
+The restriction is exactly that the *expressions* of both endpoints
+contain no iteration. SSA loops live in recursive blocks. The port also
+allows loops inside expressions. [`region_iff`][api] includes both
+syntax checks explicitly. [`Examples.outside_paper`][examples] shows
+why they matter even for a loop that returns immediately.
 
 ## Derivation in the original rules
 
@@ -53,9 +61,42 @@ where with one label. A left result returns and a right result recurs.
   The derivation uses the singleton codiagonal rule and derives
   naturality from substitution through the where.
 
-Preservation leaves a round trip to check. For an original region
-`r`, one must recover the same exit and argument from `quote r.tr.D`
-in the independent paper theory.
+## Recovering the region
+
+1. [`tr_singleton`, `D_singleton`][singleton] present the fix for
+   one label at its bare parameter type. The decoded code inspects the
+   entry tag. An external jump returns immediately. A local jump
+   starts the loop on the parameter, with no empty summand in the state.
+2. [`packed_route`, `quote_unary`][round] split a tag back into a
+   local jump or a packed external exit. CFG η reconnects the loop
+   body to the entry. Induction gives the round trip for regions with
+   singleton groups. [`quote_tr`][round] uses the already proved
+   `unary_eq` and forward soundness to cover arbitrary groups.
+3. [`recover`][recover] quotes decoded code and dispatches its result
+   to the original exits. [`recover_congr`, `recover_tr`][round]
+   transport any λ_lab equation and undo translation in `RegionEq`.
+   Chaining the two round trips with the transported equation proves
+   [`reflect`][api].
+
+[`recover_eq_readback`][api] identifies this construction with
+Krishnaswami's structural readback. `readback_iff_lab` and
+`readback_tr` discharge both obligations of
+[`LexEquations.reflection_iff`][criterion]. No additional region
+primitive is required. In particular [`group_codiag`][consequences]
+derives simultaneous codiagonal from a theory whose codiagonal
+generator is unary.
+
+[`region_iff_lower`][consequences] lets a client reason about the
+structured λ_iter code. `region_iff_interp` and `region_iff_freyd`
+transfer Krishnaswami's completeness results for all small indexed
+and unindexed Elgot Freyd models. The proof of reflection itself is
+syntactic. It requires no comparison of model categories.
+
+The result concerns the **region** judgment of (E3) under §2.1,
+with value variables and two effects. It does not decide equality,
+generalize the effect system or establish conservativity of λ_iter
+for standalone expression derivations in `ExprEq .paper`. Quoting
+an expression equation produces a *region* derivation.
 
 ## Public client
 
@@ -63,12 +104,17 @@ in the independent paper theory.
 import Silmaril.SSA.LexicalReflection.Thms
 open SSA SSA.LexEquations SSA.LexicalReflection
 
-example {S : Sig} {Γ L : Ctx S} (r : Rgn S Γ L) (h : IsPaper r) :
-    Unary (unary r) ∧ RegionEq (unary r) r :=
-  ⟨unary_shape r, unary_eq r h⟩
+example {S : Sig} {Γ L : Ctx S} {r s : Rgn S Γ L}
+    (hr : IsPaper r) (hs : IsPaper s) (h : LEqv r.tr s.tr) : RegionEq r s :=
+  reflect hr hs h
+
+example {S : Sig} {Γ L : Ctx S} {u v : Reg S Γ (lty L)} (h : LEqv u v) :
+    RegionEq (readback u) (readback v) :=
+  readback_iff_lab.mpr h
 ```
 
-[Examples][examples] include a two-label cycle with no exits.
+[Examples][examples] include a two-label cycle with no exits and an
+effectful instruction returning to the older of two equally typed exits.
 From the public repository root run
 
 ```bash
@@ -89,3 +135,8 @@ find Silmaril/{,Proofs/}SSA/LexicalReflection -name '*.lean' |
 [feedback]: ../../../Silmaril/SSA/LexicalReflection/Feedback/Thms.lean
 [iteration]: ../../../Silmaril/SSA/LexicalReflection/Iteration/Thms.lean
 [preservation]: ../../../Silmaril/SSA/LexicalReflection/Preservation/Thms.lean
+[singleton]: ../../../Silmaril/SSA/LexicalReflection/Singleton/Thms.lean
+[round]: ../../../Silmaril/SSA/LexicalReflection/RoundTrip/Thms.lean
+[recover]: ../../../Silmaril/SSA/LexicalReflection/RoundTrip/Defs.lean
+[criterion]: ../../../Silmaril/SSA/LexEquations/Reflection/Thms.lean
+[consequences]: ../../../Silmaril/SSA/LexicalReflection/Consequences/Thms.lean
