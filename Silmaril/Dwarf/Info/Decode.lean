@@ -109,11 +109,17 @@ def header (e : Wire.Endian) (fmt : Wire.Format) (id : UnitId) : Parser Header :
 
 /-- Repeated indirect selectors are allowed. Indirect implicit constants
 consume a signed value from the DIE itself (DWARF 5 issue 221114.1). -/
-def actualForm (form : Nat) : Parser Nat := do
-  if form != 0x16 then return form
-  scan (fun _ => do
-    let f ← field Wire.uleb
-    return if f == 0x16 then .inr () else .inl f) ()
+def actualForm (form : Nat) : Parser Nat := fun c => go c.remaining form c
+where
+  go (fuel form : Nat) (c : Wire.Cursor) : Except Error (Nat × Wire.Cursor) :=
+    if form = 0x16 then
+      match fuel with
+      | 0 => .error (.wire .truncated)
+      | n + 1 =>
+        match Wire.uleb c with
+        | .error err => .error (.wire err)
+        | .ok (f, mid) => go n f mid
+    else .ok (form, c)
 
 end Read
 
@@ -171,7 +177,11 @@ def value (e : Wire.Endian) (h : Header) (form : Nat) (ic : Option Int) : Parser
   | some l => payload e l
   | none => throw (.unsupported "form" form)
 
+/-- A caller-supplied specification must carry a constant exactly when
+its declared form is implicit. Indirect specifications cannot supply one. -/
 def readAttribute (e : Wire.Endian) (h : Header) (s : Spec) : Parser Attribute := do
+  unless s.implicitValue.isSome == (s.form == 0x21) do
+    throw (.invalid "implicit constant specification")
   let f ← actualForm s.form
   if (formClasses h.version f).isEmpty then throw (.unsupported "form" f)
   return ⟨s.name, f, ← value e h f s.implicitValue⟩

@@ -35,4 +35,20 @@ def Encodes (e : Endian) (l : Layout) (c : Cursor) (v : Value) (rest : Cursor) :
       Wire.Partition mid slice rest n ∧ Value.octets slice.bytes = v
   | .empty x => x = v ∧ c = rest
 
+/-- Zero or more ULEB selectors, ending at the first non-indirect form.
+There is no fuel parameter in the grammar. -/
+inductive Selectors : Nat → Cursor → Nat → Cursor → Prop
+  | done {f c} (actual : f ≠ 0x16) : Selectors f c f c
+  | next {c g mid f rest} (selector : Unsigned c g mid) (tail : Selectors g mid f rest) :
+      Selectors 0x16 c f rest
+
+/-- Separate the abbreviation-supplied constant, DIE selectors and
+final version-admissible payload. -/
+def AttributeBytes (e : Endian) (h : Header) (s : Spec) (c : Cursor)
+    (a : Attribute) (rest : Cursor) : Prop :=
+  s.implicitValue.isSome = (s.form == 0x21) ∧ a.name = s.name ∧
+    (formClasses h.version a.form).isEmpty = false ∧
+    ∃ mid l, Selectors s.form c a.form mid ∧ layout h a.form s.implicitValue = some l ∧
+      Encodes e l mid a.value rest
+
 end Silmaril.Dwarf.Info.Payload
