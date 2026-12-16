@@ -15,6 +15,7 @@ Silmaril's discrete additive resources with integer names.
 namespace SSA.NonblockingPaths.Reset
 
 open scoped Silmaril.SSA.PoolBisimCounter
+open Silmaril.SSA.PoolBisimCounter (result)
 
 abbrev sig : ActSig := ⟨Unit, fun _ => Unit, fun _ => Unit⟩
 
@@ -22,6 +23,10 @@ def reset : sig.Act := ⟨(), ()⟩
 
 /-- Return unit with the whole state reset to zero, making no names. -/
 def machine : Machine ℤ sig ℕ where
-  step _ _ := some {Silmaril.SSA.PoolBisimCounter.result 0}
+  step _ _ := some {result 0}
+
+/-- A new variant can also leave the whole state unchanged. -/
+def mayReset : Machine ℤ sig ℕ where
+  step _ w := some {result 0, result w}
 
 end SSA.NonblockingPaths.Reset

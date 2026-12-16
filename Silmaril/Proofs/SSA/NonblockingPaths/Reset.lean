@@ -11,20 +11,21 @@ namespace SSA.NonblockingPaths.Reset.Proofs
 
 open Nom SepAlg Machine
 open scoped Silmaril.SSA.PoolBisimCounter
+open Silmaril.SSA.PoolBisimCounter (result)
 
 private theorem supp_pair (b : Unit) (w : ℕ) : supp (𝔸 := ℤ) (b, w) = ∅ :=
   Finset.subset_empty.mp (supp_subset (t := ∅) fun _ _ => rfl)
 
 theorem equivariant : machine.Equivariant := by
   intro π a w
-  have fixed : π • Silmaril.SSA.PoolBisimCounter.result 0 = Silmaril.SSA.PoolBisimCounter.result 0 :=
-    supp_supports _ π (by simp [Silmaril.SSA.PoolBisimCounter.result, Res.supp_mk, supp_pair])
+  have fixed : π • result 0 = result 0 :=
+    supp_supports _ π (by simp [result, Res.supp_mk, supp_pair])
   simp only [machine, Option.map_some, Set.image_singleton, fixed]
 
 theorem noInvent : machine.NoInvent := by
   intro a w O he o ho
   cases Option.some.inj he
-  rw [Set.mem_singleton_iff.mp ho, Silmaril.SSA.PoolBisimCounter.result, Res.supp_mk, supp_pair]
+  rw [Set.mem_singleton_iff.mp ho, result, Res.supp_mk, supp_pair]
   exact Finset.empty_subset _
 
 theorem step_iff {w v : ℕ} {B : Finset ℤ} {d : Tree sig.R Unit} :
@@ -59,5 +60,19 @@ theorem runs_of_ne_zero {h h' g : ℕ} {D B N : Finset ℤ} {c d : Tree sig.R Un
     subst c
     rw [(step_iff.mp st).2.2] at j
     exact (hg (Nat.add_eq_zero_iff.mp j).2).elim
+
+theorem mayReset_nb (D : Finset ℤ) (h : ℕ) : mayReset.psiNb Unit D (Tree.op reset) h := by
+  apply Op.psiNb_iff.mpr
+  intro g w hj F
+  refine ⟨∅, (), w, h, ?_, hj, Finset.disjoint_empty_left _⟩
+  exact step_op_iff.mpr ⟨_, (), rfl, Or.inr rfl, Finset.empty_subset _,
+    Finset.disjoint_empty_left _, Finset.disjoint_empty_left _, rfl⟩
+
+theorem mayReset_not_persistent : ¬ mayReset.PersAct reset := by
+  intro hp
+  obtain ⟨h', hj⟩ := hp.frame (h := 0) (g := 1) (w := 1) (B := ∅) (b := ()) (w' := 0)
+    (Option.some_ne_none _) rfl rfl (Or.inl rfl) (Finset.empty_subset _)
+    (Finset.disjoint_empty_left _) (Finset.disjoint_empty_left _)
+  exact Nat.one_ne_zero (Nat.add_eq_zero_iff.mp hj).2
 
 end SSA.NonblockingPaths.Reset.Proofs

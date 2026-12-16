@@ -65,4 +65,14 @@ theorem not_psiNb (D : Finset ℤ) (h : ℕ) : ¬ machine.psiNb Unit D (Tree.op 
 theorem not_persistent : ¬ machine.PersAct reset :=
   fun hp => not_psiNb ∅ 0 (psiNb_op hp ∅ (fun _ w _ => everywhere w))
 
+/-! ## A frame-preserving choice suffices -/
+
+/-- The additional outcome that leaves the whole unchanged suffices in every frame. -/
+theorem mayReset_nb (D : Finset ℤ) (h : ℕ) : mayReset.psiNb Unit D (Tree.op reset) h :=
+  Proofs.mayReset_nb D h
+
+/-- Persistence still fails because it requires *every* outcome to preserve the frame. -/
+theorem mayReset_not_persistent : ¬ mayReset.PersAct reset :=
+  Proofs.mayReset_not_persistent
+
 end SSA.NonblockingPaths.Reset
