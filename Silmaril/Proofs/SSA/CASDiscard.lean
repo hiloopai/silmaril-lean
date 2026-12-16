@@ -129,4 +129,34 @@ theorem shared_reply (e : m.val l = some ⟨history l a b⟩) (hab : a ≠ b) (h
   exact ⟨(mismatch_iff e).2 ⟨seen, hbw, hm, rest⟩, pre,
     (current_iff e (by simp [last]) ev.le).2 ⟨eb.symm ▸ hbw, eb.symm, rfl, rfl⟩⟩
 
+private theorem direct_exit (hs : Step l w v V m reply U m') :
+    (Atomic.mach A).Exits (direct l w v V) m ∅ reply m' := by
+  let op : (Atomic.asigV A).Act := ⟨.inr .cas, ((l, w, v), V)⟩
+  change (Atomic.mach A).Exits (X := Val A ⊕ PUnit.{1})
+    (Tree.node op fun r => Tree.ret r.1) m ∅ reply m'
+  refine (Machine.exits_node_ret (M := Atomic.mach A)).mpr ⟨(reply, U), hs, ?_, rfl⟩
+  refine ⟨supp op, ?_, Finset.disjoint_empty_left _⟩
+  intro π hπ
+  erw [Tree.smul_node_fixed π (supp_supports op π hπ)]
+  congr 1
+  funext r
+  change (Val A ⊕ PUnit.{1}) × RA.View A at r
+  erw [Tree.smul_ret]
+  change Tree.ret (π • π⁻¹ • r.1) = _
+  rw [smul_inv_smul]
+
+theorem exits_differ (e : m.val l = some ⟨history l a b⟩) (hab : a ≠ b) (haw : a ≠ w) :
+    (Atomic.mach A).ExitsTo (direct l w v (RA.View.pt l 1)) m (Res.mk ∅ (.inl a, m)) ∧
+    ¬ (Atomic.mach A).ExitsTo (prefixed l a w v (RA.View.pt l 1)) m (Res.mk ∅ (.inl a, m)) := by
+  obtain ⟨yes, no⟩ := separates (v := v) e hab haw
+  refine ⟨⟨∅, _, _, direct_exit yes, rfl⟩, ?_⟩
+  rintro ⟨_, x, m', hx, ho⟩
+  have eq : x = .inl a := congrArg Prod.fst (Res.eq_of_mk_eq_mk_empty ho.symm).1
+  subst x
+  obtain ⟨_, ⟨r, U⟩, m₁, _, fst, _, rest, _⟩ := (Machine.exits_node_iff (M := Atomic.mach A)).mp hx
+  obtain ⟨⟨r', U'⟩, snd, _, hr⟩ := (Machine.exits_node_ret (M := Atomic.mach A)).mp rest
+  change Sum.inl a = r' at hr
+  subst r'
+  exact no ⟨r, U, m₁, U', m', (binder_empty fst).2, (binder_empty snd).2⟩
+
 end SSA.CASDiscard.Proofs

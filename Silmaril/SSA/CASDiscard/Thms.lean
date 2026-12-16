@@ -57,4 +57,11 @@ theorem shared_reply (e : m.val l = some ⟨history l a b⟩) (hab : a ≠ b) (h
     Step l w v (RA.View.pt l 2) m (.inl b) (RA.View.pt l 2) m :=
   Proofs.shared_reply e hab hbw
 
+/-- The programs differ on a returning observation in the machine's
+name quotient. Neither the prefix's reply nor the final view is exposed. -/
+theorem exits_differ (e : m.val l = some ⟨history l a b⟩) (hab : a ≠ b) (haw : a ≠ w) :
+    (Atomic.mach A).ExitsTo (direct l w v (RA.View.pt l 1)) m (Res.mk ∅ (.inl a, m)) ∧
+    ¬ (Atomic.mach A).ExitsTo (prefixed l a w v (RA.View.pt l 1)) m (Res.mk ∅ (.inl a, m)) :=
+  Proofs.exits_differ e hab haw
+
 end SSA.CASDiscard
