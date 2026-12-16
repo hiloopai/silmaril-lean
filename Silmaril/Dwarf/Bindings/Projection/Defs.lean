@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Bindings.Local.Defs
-public import Silmaril.Dwarf.Info.Defs
+public import Silmaril.Dwarf.Bindings.Inheritance.Defs
 
 /-! # Local definitions and concrete ancestors in checked DWARF 4/5 units -/
 
@@ -16,32 +16,7 @@ structure LocalTables where
 
 namespace Projection
 
-def problem : Info.Error → Problem
-  | .wire _ | .invalid _ => .invalid
-  | .unsupported .. => .unsupported
-  | .missing _ => .unavailable
-  | .ambiguous _ => .ambiguous
-  | .mismatch _ => .mismatch
-
-def identity (t : Info.Target) : DieId :=
-  ⟨t.owner.header.id.objectId, t.die.pos⟩
-
-def target (cat : Info.Catalog) (id : DieId) : Result Info.Target :=
-  (cat.lookup (.info id.object id.offset)).mapError problem
-
-/-- Only simple, single-hop origin and specification links are in this profile. -/
-def link (d : Info.Die) : Result (Option Info.Reference) :=
-  match d.attribute 0x31, d.attribute 0x47 with
-  | none, none => .ok none
-  | some a, none | none, some a =>
-    match a.reference? with
-    | some r => .ok (some r)
-    | none => .error .invalid
-  | _, _ => .error .unsupported
-
-/-- Inlined-subroutine roots refer to subprograms. Other supported origin pairs match tags. -/
-def sourceTag (d : Info.Die) : Nat := if d.tag = 0x1d then 0x2e else d.tag
-
+/-- Strict single-hop query. Use `chain` to follow every link. -/
 def source (cat : Info.Catalog) (t : Info.Target) : Result Info.Target := do
   if t.die.tag = 0x1d ∧ (t.die.attribute 0x31).isNone then throw .invalid
   let some r ← link t.die | return t
