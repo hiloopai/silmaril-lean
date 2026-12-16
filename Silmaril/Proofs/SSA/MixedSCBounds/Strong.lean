@@ -70,4 +70,37 @@ theorem strong_equivariant : (strong 𝔸).Equivariant := by
       obtain ⟨l, u⟩ := a
       exact (congrArg emit (exchange_perm π h l u)).trans (emit_smul _ _)
 
+theorem emit_not_blocked {Y : Type} [Nominal 𝔸 Y] (r : Option Y) : emit (𝔸 := 𝔸) r ≠ some ∅ := by cases r <;> simp [emit]
+
+private theorem old_not_blocked (a : (Std.asigD16 𝔸).Act) (h : Heap 𝔸) :
+    (Std.machD16 𝔸).step a h ≠ some ∅ := by
+  obtain ⟨k, v⟩ := a
+  change Std.stepD16 k v h ≠ some ∅
+  cases k with
+  | read => simp only [Std.stepD16]; cases h.val v <;> simp
+  | write => obtain ⟨l, v⟩ := v; simp only [Std.stepD16]; split <;> simp
+  | free => simp only [Std.stepD16]; split <;> simp
+  | flip =>
+    intro he
+    refine Set.nonempty_iff_ne_empty.mp ?_ (Option.some.inj he)
+    exact ⟨_, .inl rfl⟩
+  | alloc =>
+    obtain ⟨l, hf⟩ := Infinite.exists_notMem_finset (supp (𝔸 := 𝔸) h ∪ supp (show Val 𝔸 from v))
+    intro he
+    refine Set.nonempty_iff_ne_empty.mp ?_ (Option.some.inj he)
+    exact ⟨_, l, fun hx => hf (Finset.mem_union_left _ hx),
+      fun hx => hf (Finset.mem_union_right _ hx), rfl⟩
+
+theorem strong_not_blocked (a : (Atomic.asig 𝔸).Act) (h : Heap 𝔸) :
+    (strong 𝔸).step a h ≠ some ∅ := by
+  obtain ⟨k, v⟩ := a
+  cases k with
+  | inl k => exact old_not_blocked ⟨k, v⟩ h
+  | inr op =>
+    cases op with
+    | allocAt => exact old_not_blocked ⟨.alloc, v⟩ h
+    | unshare => exact old_not_blocked ⟨.read, v⟩ h
+    | cas => exact emit_not_blocked (compareSwap v.1 v.2.1 v.2.2 h)
+    | xchg => exact emit_not_blocked (exchange v.1 v.2 h)
+
 end Silmaril.Proofs.SSA.MixedSCBounds

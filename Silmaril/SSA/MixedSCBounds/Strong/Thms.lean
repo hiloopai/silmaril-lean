@@ -32,4 +32,11 @@ theorem xchg_iff {l : 𝔸} {u b : Val 𝔸} {h h' : Heap 𝔸} {B : Finset 𝔸
 theorem strong_equivariant : (strong 𝔸).Equivariant :=
   Proofs.SSA.MixedSCBounds.strong_equivariant
 
+theorem emit_not_blocked {Y : Type} [Nominal 𝔸 Y] (r : Option Y) : emit (𝔸 := 𝔸) r ≠ some ∅ :=
+  Proofs.SSA.MixedSCBounds.emit_not_blocked r
+
+theorem strong_not_blocked (a : (Atomic.asig 𝔸).Act) (h : Heap 𝔸) :
+    (strong 𝔸).step a h ≠ some ∅ :=
+  Proofs.SSA.MixedSCBounds.strong_not_blocked a h
+
 end Silmaril.SSA.MixedSCBounds
