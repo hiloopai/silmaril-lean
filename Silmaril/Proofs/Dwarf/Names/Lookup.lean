@@ -26,5 +26,18 @@ theorem address_correct (actual expected : List Range) (ok : validate actual exp
   simp only [lookupAddress, List.mem_map, List.mem_filter, decide_eq_true_eq, h]
   simp [Range.contains, and_comm, and_assoc]
 
+theorem verified_iff {α : Type} [DecidableEq α] (parser : Parser (List α)) (c rest : Cursor)
+    (actual expected : List α) :
+    verified parser c expected = .ok (some (actual, rest)) ↔
+      parser.run c = .ok (actual, rest) ∧ Agrees actual expected := by
+  rw [← validate_iff]
+  unfold verified
+  cases parser.run c with
+  | error _ => simp [Except.map]
+  | ok pair =>
+    obtain ⟨xs, tail⟩ := pair
+    simp only [Except.map, Except.ok.injEq]
+    split <;> simp_all <;> grind
+
 end Silmaril.Proofs.Dwarf.Names
 end

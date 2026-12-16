@@ -25,5 +25,11 @@ theorem address_correct (actual expected : List Range) (ok : validate actual exp
       ∃ r ∈ expected, r.unit = unit ∧ r.start ≤ pc ∧ pc < r.start + r.size :=
   Silmaril.Proofs.Dwarf.Names.address_correct actual expected ok pc unit
 
+theorem verified_iff {α : Type} [DecidableEq α] (parser : Parser (List α)) (c rest : Cursor)
+    (actual expected : List α) :
+    verified parser c expected = .ok (some (actual, rest)) ↔
+      parser.run c = .ok (actual, rest) ∧ Agrees actual expected :=
+  Silmaril.Proofs.Dwarf.Names.verified_iff parser c rest actual expected
+
 end Silmaril.Dwarf.Names
 end
