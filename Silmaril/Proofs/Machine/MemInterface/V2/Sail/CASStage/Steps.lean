@@ -34,7 +34,7 @@ private theorem exchange (e : m.val l = some ⟨h⟩) (seen : h.firstTs ≤ V.ts
 theorem lift_update (same : Agrees c.addr l b m h) (seen : h.firstTs ≤ V.ts l)
     (up : AtomicWord.Update b c old b') :
     ∃ U m' h', Step l c old V m U m' ∧ Agrees c.addr l b' m' h' ∧
-      h'.firstTs = h.firstTs ∧ V ≤ U := by
+      h'.firstTs = h.firstTs ∧ V ≤ U ∧ LatestViews l c old V U h h' := by
   obtain ⟨e, hc, w, data, value⟩ := same
   cases Option.some.inj (data.symm.trans up.1)
   by_cases ok : c.succeeds old = true
@@ -44,7 +44,7 @@ theorem lift_update (same : Agrees c.addr l b m h) (seen : h.firstTs ≤ V.ts l)
       ⟨FMap.val_insert_self .., hc.add_succ _, c.desired, ?_,
         Hist.lastVal_add _ _ _ (Nat.lt_succ_self _)⟩,
       Hist.firstTs_add _ _ (Nat.lt_succ_self _),
-      (SSA.RA.View.le_sup_left _ _).trans (SSA.RA.View.le_sup_left _ _)⟩
+      (SSA.RA.View.le_sup_left _ _).trans (SSA.RA.View.le_sup_left _ _), ?_⟩
     · cases op : c.op with
       | cas expected =>
         have eq : old = expected := by simpa [AtomicWord.Cmd.succeeds, op] using ok
@@ -54,9 +54,11 @@ theorem lift_update (same : Agrees c.addr l b m h) (seen : h.firstTs ≤ V.ts l)
         simp only [Step, op, ← value]
         exact exchange e seen _
     · simpa only [AtomicWord.Cmd.next, ok, ↓reduceIte] using up.after
+    · rw [LatestViews, ite_eq_left ok]
+      exact ⟨rfl, Hist.lastVw_add _ _ _ (Nat.lt_succ_self _)⟩
   · have miss := Bool.eq_false_iff.mpr ok
     refine ⟨V ⊔ h.lastVw, m, h, ?_, ⟨e, hc, old, ?_, value⟩, rfl,
-      SSA.RA.View.le_sup_left _ _⟩
+      SSA.RA.View.le_sup_left _ _, by simp [LatestViews, ok]⟩
     · cases op : c.op with
       | cas expected =>
         have ne : old ≠ expected := by simpa [AtomicWord.Cmd.succeeds, op] using ok
@@ -103,5 +105,33 @@ theorem ra_reply_iff {s : RA.State T} (ready : AtomicWord.Ready c.addr s)
   · intro value
     rw [encode_injective (eq.symm.trans value)] at read
     exact AtomicWord.ra_possible t ready read
+
+variable {e : AtomicWord.Event T}
+
+omit [Infinite A] in
+theorem payload_iff {s s' : RA.State T} {h' : Hist A} {x : Nat} {y : A}
+    (sail : AtomicWord.ra t c old e s s') (src : LatestViews l c old V U h h')
+    (hx : ¬ RA.InSpan c.addr.val 4 x) (hy : y ≠ l)
+    (hv : V.ts y = s.view t x) (hp : h.lastVw.ts y = AtomicWord.prior s c.addr x) :
+    (U.ts y = s'.view t x ∧ h'.lastVw.ts y = AtomicWord.prior s' c.addr x) ↔
+      (if c.acquires old then V.ts y ≤ h.lastVw.ts y else h.lastVw.ts y ≤ V.ts y) := by
+  obtain ⟨rfl, _, _, finish⟩ := sail
+  unfold LatestViews at src
+  by_cases ok : c.succeeds old = true
+  · rw [ite_eq_left ok] at src finish
+    obtain ⟨k, _, later, rfl⟩ := finish
+    have atBase : RA.InSpan c.addr.val 4 c.addr.val := by unfold RA.InSpan; omega
+    have localEq : U.ts y = max (V.ts y) (h.lastVw.ts y) := by
+      rw [src.1, SSA.RAV.Atomic.casVw, SSA.RA.View.sup_pt_ts_ne _ _ hy, SSA.RA.View.sup_ts]
+      rfl
+    rw [src.2, localEq, hv, hp]
+    cases rel : c.releases <;>
+      simp [AtomicWord.Cmd.acquires, ok, rel, AtomicWord.prior, AtomicWord.commit,
+        RA.released, RA.advance, RA.join, hx, ite_eq_left atBase, later.le]
+  · rw [ite_eq_right ok] at src finish
+    subst s'
+    rw [src.1, src.2, SSA.RA.View.sup_ts, hv, hp]
+    simp [AtomicWord.Cmd.acquires, ok, AtomicWord.miss, AtomicWord.prior,
+      RA.released, RA.advance, hx]
 
 end Silmaril.Machine.MemInterface.V2.Sail.CASStage.Proofs

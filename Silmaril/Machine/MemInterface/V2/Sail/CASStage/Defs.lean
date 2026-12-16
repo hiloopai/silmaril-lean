@@ -38,4 +38,10 @@ def Agrees (a : Futex.Addr) (l : A) (b : Silmaril.X86.MemoryModel.Tso.Mem)
     (m : SSA.RAV.Mem A) (h : Hist A) : Prop :=
   m.val l = some ⟨h⟩ ∧ h.Chain ∧ ∃ w, Futex.readWord b a = some w ∧ h.lastVal = encode w
 
+/-- Local and published views for the source outcome reading the last message. -/
+def LatestViews (l : A) (c : AtomicWord.Cmd) (old : Word)
+    (V U : SSA.RA.View A) (h h' : Hist A) : Prop :=
+  if c.succeeds old then U = SSA.RAV.Atomic.casVw l V h.last h.lastTs ∧ h'.lastVw = U
+  else U = V ⊔ h.lastVw ∧ h'.lastVw = h.lastVw
+
 end Silmaril.Machine.MemInterface.V2.Sail.CASStage
