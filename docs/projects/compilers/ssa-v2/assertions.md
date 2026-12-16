@@ -159,13 +159,25 @@ beside an environment.
 - [ ] **Hand** §7.2 (H4). Pull back model steps, check total nonblocking
   implementations and compare outcomes. Verify the locality and
   no-inhale restrictions and discharge (I3–I7). **Open** Concurrent version.
-- [ ] **Gap** (C0) Formalize the non-enumerability argument of ideas §6.3
-  with the required data and signature.
+- [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
+  for a schematic theory with three uninterpreted symbols
+  (`Schema.effective_gap`), with fixed arithmetic (`never_not_re`)
+  and with standard preconditions (`Standard.derivable_not_re`).
+  The last result uses the semantic premises of the pinned rules.
 - [ ] **Open** (C1) Validity over all models, typicality of standard
   heaps and extensions of local-state completeness to deallocation
-  and preconditions. Track the assumption of infinitely many values.
-- [ ] **Open** (C2) Loop-free normal forms and the exhale/inhale proposal.
+  and preconditions. `Pointers.not_typical` distinguishes models
+  with infinite data but different pointer laws. Fix the data laws
+  before comparing the heap models.
+- [ ] **Open** (C2) Loop-free normal forms and the exhale/inhale
+  proposal. `split_eq` handles alias cases and `jumps_complete`
+  pure exits. Normalization through heap updates remains.
 - [ ] **Open** (C3) Completeness for data-free loops.
+  `flow_complete` handles three forms of control and
+  `unguarded_nonunique` limits uniqueness by unfolding.
+  Fix the pure language as well as the action arities. The
+  [targets](../../../../Silmaril/SSA/AssertionCompleteness/Targets/Defs.lean)
+  express the general C1–C3 questions as propositions.
 - [ ] **Open** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
   reflection from contextual equivalence into pool equality are unsettled.
@@ -210,8 +222,13 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   simulation up to scheduler choices, safety and `DerS.sound`.
   **Negative** A choice-only infinite path can be simulated without
   preserving divergence. `spawn_ro` covers the leaf transferring
-  the child. **Gap** Iteration, a spawn effect and equation theory,
-  and a shared nonempty resource.
+  the child. **Gap** A syntactic spawn effect and equation theory.
+- [x] [Open regions and iteration](../../../../Silmaril/SSA/SpawnLaws/README.md#iteration-and-open-regions).
+  `le_dagger` lifts scheduler simulation through least iteration
+  when immediate returns match both ways. `equivalent_safe`,
+  `shared_spawn` and `shared_iter` preserve safety with a
+  common invariant. `choice_divergence` separates this equivalence
+  from divergence-sensitive reasoning.
 - [x] §10.12 (A6). Beyond `Sched.out_inter_seq`, `serial_reg`
   and `serial_lab` compare framed outcomes, including divergence,
   of first-layer `RTm` terms with their sequential images.
@@ -230,11 +247,20 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   step counterexamples.
 - [ ] §9.4(a–c). `RA.WF`, `RA.WStore`, `RA.Current`, `RA.SC` and
   `raW_triple_read` through `raW_triple_unsync`. Composition requires
-  a well-formed union. **Gap** Transport general heap triples to
-  separate current views.
+  a well-formed union.
+- [x] [Raw tree transport](../../../../Silmaril/SSA/RARawTriples/README.md).
+  With current views, `heap_triple_exact` and `heap_par_exact`
+  preserve exact postconditions if there is no free. The view key
+  must be outside the heap domain. Parallel rules require supported
+  trees and posts. With free, `heap_triple` and `heap_par` allow
+  retired zero histories. `free_not_exact` demonstrates why.
 - [ ] §9.4(d–e). `raLock_triple_withLock`, `raLock_write_read`,
-  `raLock_safe_par`. **Gap** Parallel triple for named lock families,
-  retaining the thread's own view, locks represented in memory.
+  `raLock_safe_par`. Compare locks represented in memory below.
+- [x] `raLocks_par` and `cells_par_start` cover named lock families
+  with an injective registry, determined replies and a common finite
+  support bound on registered families and take/exhale arguments
+  throughout the trees. `dynamicRelease_not_par` refutes dropping
+  the restriction on the arguments.
 - [ ] §9.5(c,d). `Par.Refine` and `Model.RARefine` give sequencing
   and parallel monotonicity with the specification second
   (`raW_refines_bind`, `raW_par_mono`, `raW_par_mono_along`). Check

@@ -153,8 +153,16 @@ following comparisons in `Compatibility`.
   given semantic entailment. `SubD.incomplete_zero` refutes
   completeness of the original rules at an empty argument type.
   `Der.toRevised` and `DerS.toRevised` retain the base and
-  spawning judgments. These results leave the interpretation of
-  the revised concurrent rules as a separate comparison.
+  spawning judgments.
+- [x] The [revised umbrella](../../../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
+  includes the later concurrent judgments with `eqMeet`,
+  `eqExLab`, `det` and `fixUnif`. Krishnaswami’s
+  `Std.CEqRev.sound_std_teq` covers all their rules for the
+  standard inner interpretation. For pool equality,
+  `Std.CEqRev.sound_std_inner_noEqEffect` uses
+  `CRuleRev.NoDet`. This also excludes `det` and `fixUnif`.
+  The stronger assumptions of the later general effect
+  interfaces below require a separate comparison.
 
 ## Beyond dc29232
 

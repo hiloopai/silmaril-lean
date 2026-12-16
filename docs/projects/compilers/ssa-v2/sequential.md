@@ -133,13 +133,23 @@ of a hypothesis. Checked items refer to the stated scope only.
   concatenation, value/label substitutions and label renaming.
 - [ ] §§2.5–2.6. Dead fix, Bekić, dinaturality, then (U), (NR), (Pres),
   (Dist), (Perm), (BW), (BW-rec), (DW), (Fuse a,b) and (DC1). Compare
-  list rebracketing and precise non-jump hypotheses. **Gap** (Fuse b′),
-  the specialization of (E2b) to (c) and the alternative proof of (DC1).
+  list rebracketing and precise non-jump hypotheses.
+- [x] [Additional lexical derivations](../ssa-reorder.md).
+  `Rgn.tr_lren_of_lsubst` specializes (E2b) to (E2c).
+  `Rgn.wh_fuse_b'` proves (Fuse b′) with the inner group outside
+  the distinguished parameter’s scope. `Rgn.wh_dc1_of_dead` proves
+  (DC1) by splitting a joint fix and removing dead blocks.
 - [ ] §2.7. (E3) expression and region rules separately. `Lex.Rules`,
   `Lex.RulesFix`, `Lex.RulesUni` give region equations including CFG β/η,
-  codiagonal, uniformity and dinaturality. **Gap** Match each paper
-  expression rule and impure substitution. **Open** Reflection of
-  inherited equality into the paper theory (§5.3).
+  codiagonal, uniformity and dinaturality. See the [rule and
+  substitution comparison](../ssa-lex-equations.md). **Open**
+  Reflection of inherited equality into the paper theory (§5.3)
+  in general.
+- [x] §5.3. `reflection_iff` reduces that converse to two
+  properties of readback in the paper theory. `finite_value_iff`
+  and `PureTree.inherited_iff` prove reflection on pure terms
+  and regions with no pure instruction symbols and inputs built
+  from zero, one, products and sums. Exits need no such restriction.
 - [ ] §2.8. (Flat), (B1–B3), `LTm.tr_back`, `Rgn.back_tr`. Make the
   bijection on label leaves explicit. **Open** Sharing instead of
   duplicating where-blocks and case continuations.
@@ -162,8 +172,14 @@ of a hypothesis. Checked items refer to the stated scope only.
   including the unstated accumulator equations.
 - [ ] §4.3. (S1–S3), (H2–H3), sink and hoist, reachable (R3) and
   `reg_eqv_general`. `SRgn.eqv_of_reorder` assumes a typed
-  `Prog.Reorder` of the shrunk erasures. **Gap** Construct the witness
-  from nonidentical nestings.
+  `Prog.Reorder` of the shrunk erasures.
+- [x] [Constructing the witness](../ssa-reorder.md).
+  `SRgn.sameBlocks_iff_reorder` tests agreement of the unshrunk
+  blocks after matching labels and binding types.
+  `SRgn.reorderOfSameBlocks` constructs the reordering even
+  across different nestings. `changed_eqv` and
+  `changed_no_reorder` show that inherited equality alone
+  does not give a reordering.
 - [ ] §4.4. (DC2) restricted derivation and unreachable blocks, (DC3) dead
   pure bindings and thinning. **Open** Unused parameters, infeasible
   incoming edges and higher-order label passing (§5.7–8).
