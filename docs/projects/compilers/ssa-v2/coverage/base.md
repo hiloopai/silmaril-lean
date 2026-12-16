@@ -4,7 +4,7 @@
 This supplement compares `lab-assertions.md` (Base), `lab-assertions-theory.md`,
 `lab-assertions-proof.md` and `lab-assertions-lean.md` at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Theory and Proof use the same
-numbers. The proofs below are new Silmaril work. They leave the port and its
+numbers. The additions in `BaseObservations` are new Silmaril proofs. They leave the port and its
 rule table unchanged.
 
 ## Where the informal readings differ
@@ -21,7 +21,7 @@ that support. W1 says the support of a join is the union of both supports.
 | Base §3.8, inhale | [`inhale_iff`][ghost] tests each compatible addition whose private names avoid the owned input and `D`. W1 suffices. The printed wand is sufficient, exact for additions with no private names, and **strict** in general. In `wand_strict` a location-valued inhale of emp can promise to avoid a public name. The ordinary wand rejects every input. |
 | Base §3.8, exhale and observe | `exhale_framed`, `observe_framed` require an owned split and test every split of every extension, preserving the frame. `Names.frame_witness` refutes both unrestricted tests on the owned heap alone. With determinate removal or functional observation, `split_exhale`, `split_observe` and the corresponding `_iff` theorems recover the printed tests. Removal checks the remainder. Observation checks the original part. |
 | Base §§3.8, 4.8, allocation | `Names.allocation_iff` compares the **single** inhale of a cell with allocation. They agree exactly when the address must be fresh for the payload or all payload names are already occupied. An unoccupied pointer can otherwise become its own address (`pointer_exception`). The [two-step new/inhale law][resources] avoids this problem. |
-| Base §§4.10, 8, Theory §8.4 | `replace_zero` proves agreement with exhale followed by inhale for total nonblocking code with a unique result/heap pair. Unit removal needs only precision. [Vector replacement][vector] uses strictly exact input in the standard heap. Separately, `Names.matching_half` gives compatible halves at one address whose common pointer is absent from the refill family’s support. Inhale blocks. `shares_not_W2` verifies W1 and refutes W2 for this agreement-based fractional heap. |
+| Base §§4.10, 8, Theory §8.4 | `replace_zero` proves agreement with exhale followed by inhale for total nonblocking code with a unique result/heap pair. Unit removal needs only precision. [Vector replacement][vector] uses strictly exact input in the standard heap. [FractionalInhale][fractional] proves that compatible half shares can block inhale when the common pointer differs from the known address. This heap satisfies W1 and violates W2. |
 
 ## Loops and erasure
 
@@ -81,6 +81,7 @@ make check CHECK_TARGETS=+Silmaril.SSA.BaseObservations.Examples
 [sound]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean
 [m12]: ../../../../../Silmaril/SSA/LocalOutcomes/Typing/Thms.lean
 [rigid]: ../../../../../Silmaril/SSA/HeapTypicality/Thms.lean
+[fractional]: ../../../../../Silmaril/SSA/FractionalInhale/Thms.lean
 [vector]: ../../../../../Silmaril/SSA/VectorTypicality/Replacement/Thms.lean
 [resources]: ../comparisons/resources.md
 [actions]: ../comparisons/actions.md

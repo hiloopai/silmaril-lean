@@ -22,9 +22,6 @@ example : (heapMachine ℕ).step ⟨HKind.alloc, .name 4⟩ Heap.empty ≠
     some (inhaleSet (Names.cells false (.name 4)) Heap.empty) :=
   Names.pointer_exception _
 
-example : inhaleSet (Names.halves 3) (FMap.single 3 (Names.half 4)) = ∅ :=
-  (Names.matching_half (3 : ℕ) 4 (by decide)).2.2
-
 private abbrev Loc (_ : Unit) := ℕ
 
 example (z : ℕ) :
@@ -33,6 +30,17 @@ example (z : ℕ) :
   obtain ⟨h, e, _⟩ := wand_strict (W := Heap ℕ) z
   apply (inhale_iff _ _ Heap.w1 (D := {z}) (by simpa using h)).mpr
   exact e.ge
+
+example (F R : Fam ℕ ℕ (Heap ℕ)) (hd : F.Determinate) (hr : (outputs R).Subsingleton)
+    (c : Tree (ghostSig ℕ (heapSig ℕ) Loc (Heap ℕ)).R ℕ)
+    (ht : ((heapMachine ℕ).withGhost Loc).TripleTotal c {h | ∃ x, h ∈ F.sat x} (outputs R))
+    (hn : ((heapMachine ℕ).withGhost Loc).Nb ∅ c {h | ∃ x, h ∈ F.sat x}) :
+    ((heapMachine ℕ).withGhost Loc).Agree c
+      ((exhaleT (El := Loc) (heapSig ℕ) () F).bind (fun _ => inhaleT (heapSig ℕ) () R))
+      {h | ∃ x, h ∈ F.sat x} :=
+  replace_zero (El := Loc) (s := ()) (t := ()) (heapMachine ℕ) F R
+    (Machine.withGhost_equivariant heap_equivariant)
+    (Machine.withGhost_noInvent heap_noInvent Heap.w1) Heap.w1 hd hr ht hn
 
 open ExecutionComparison.Choice Countdown
 

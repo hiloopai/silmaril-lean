@@ -62,18 +62,6 @@ theorem allocation_iff (g : Bool) (v : Val N) (w : Heap N) :
       g = true ∨ supp (𝔸 := N) v ⊆ w.dom :=
   Proofs.allocation_iff g v w
 
-/-- Two matching halves fit, but inhaling an unknown pointer beside the first half blocks. -/
-theorem matching_half (l x : N) (hx : x ≠ l) :
-    let w := FMap.single l (half x)
-    w ∈ (halves l).sat x ∧ Join w w (FMap.single l (LCell.full false x)) ∧
-      inhaleSet (halves l) w = ∅ :=
-  Proofs.matching_half l x hx
-
-/-- Support of a join is exact, yet the fresh-renaming condition fails. -/
-theorem shares_not_W2 (N : Type) [DecidableEq N] [Infinite N] :
-    NomSepAlg.W1 N (ShareHeap N) ∧ ¬ NomSepAlg.W2 N (ShareHeap N) :=
-  Proofs.shares_not_W2 N
-
 /-- Both bare split formulas can miss witnesses provided by the frame. -/
 theorem frame_witness (keep : Bool) (l : N) :
     let Q : Set ((Unit ⊕ Unit) × Heap N) := {v | v.1 = .inl ()}

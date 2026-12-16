@@ -80,49 +80,6 @@ theorem allocation_iff (g : Bool) (v : Val N) (w : Heap N) :
       rw [e] at hd
       exact ⟨x, Finset.disjoint_singleton_left.mp hd, hv, by rw [e, join_func hj (Heap.join_single hn v)]⟩
 
-private theorem share_join (l x : N) :
-    Join (FMap.single l (half x)) (FMap.single l (half x)) (FMap.single l (LCell.full false x)) := by
-  apply FMap.join_iff.mpr
-  intro y
-  by_cases he : y = l
-  · subst y
-    simp only [FMap.val_single_self]
-    change Cell.cjoin (half x) (half x) (LCell.full false x)
-    rw [LCell.cjoin_iff]
-    norm_num [half, LCell.full]
-  · simp only [FMap.val_single_of_ne he]
-    rfl
-
-theorem matching_half (l x : N) (hx : x ≠ l) :
-    let w := FMap.single l (half x)
-    w ∈ (halves l).sat x ∧ Join w w (FMap.single l (LCell.full false x)) ∧
-      inhaleSet (halves l) w = ∅ := by
-  have hf : supp (𝔸 := N) (halves l) ⊆ {l} := by
-    apply bounded
-    intro π h y
-    change π • ({FMap.single l (half y)} : Set (ShareHeap N)) = _
-    rw [Set.smul_set_singleton, FMap.smul_single, h l (Finset.mem_singleton_self l)]
-    rfl
-  refine ⟨rfl, share_join l x, Set.eq_empty_iff_forall_notMem.mpr ?_⟩
-  rintro o ⟨y, p, v, rfl, j, hd, _⟩
-  obtain ⟨_, hj, _⟩ := FMap.join_val_some j (FMap.val_single_self l _) (FMap.val_single_self l _)
-  have e : x = y := (LCell.cjoin_iff.mp hj).1
-  subst y
-  have hw : x ∈ supp (𝔸 := N) (FMap.single l (half x)) := by
-    apply FMap.supp_val_subset (FMap.val_single_self l (half x))
-    rw [LCell.supp_eq]
-    exact (supp_name x).symm ▸ Finset.mem_singleton_self x
-  rw [supp_prod] at hd
-  exact Finset.disjoint_left.mp hd (Finset.mem_sdiff.mpr ⟨Finset.mem_union_right _ hw,
-    fun h => hx (Finset.mem_singleton.mp (hf h))⟩) hw
-
-theorem shares_not_W2 (N : Type) [DecidableEq N] [Infinite N] :
-    NomSepAlg.W1 N (ShareHeap N) ∧ ¬ NomSepAlg.W2 N (ShareHeap N) := by
-  refine ⟨FMap.w1, fun hw => ?_⟩
-  obtain ⟨l, x, h⟩ := exists_pair_ne N
-  obtain ⟨hm, hj, hd⟩ := matching_half l x h.symm
-  exact (inhaleSet_nonempty hw (halves l) hm ⟨_, hj⟩).ne_empty hd
-
 theorem address_identity (f : N → N) (he : ∀ (π : FinPerm N) a, f (π a) = π (f a)) :
     f = id := by
   funext a
