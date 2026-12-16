@@ -64,4 +64,27 @@ theorem ra_returns {c : Bulk.Call} {policy : T → Mem → Bulk.Policy}
   obtain ⟨current, eq⟩ := sound (laws R t) cover run seen
   exact ⟨current, returns guard eq⟩
 
+theorem acquire {k : Nat} {z y : RA.State T × Mutex.Locks T Mutex.Views}
+    (lock : Mutex.ra.extra t (.lock k) () (t, .lock k) z y)
+    (pub : ∀ x, R x → z.1.latest x ≤ z.2.published k x) :
+    Seen R t y.1 := by
+  intro x hx
+  have eq := lock.2.2.1
+  simp only [Mutex.Op.sync, RaceUB.Sync.edge, RaceUB.Protocol.RAState.transfer,
+    RaceUB.Protocol.RAState.view] at eq
+  rw [eq]
+  simp only [Function.update_self, RA.join]
+  exact (pub x hx).trans (Nat.le_max_right _ _)
+
+theorem release {k : Nat} {z y : RA.State T × Mutex.Locks T Mutex.Views}
+    (unlock : Mutex.ra.extra t (.unlock k) () (t, .unlock k) z y)
+    (current : Seen R t z.1) :
+    ∀ x, R x → y.1.latest x ≤ y.2.published k x := by
+  intro x hx
+  obtain ⟨mem, pub⟩ := unlock.2.2
+  simp only [Mutex.Op.sync, RaceUB.Sync.edge, RaceUB.Protocol.RAState.transfer,
+    RaceUB.Protocol.RAState.view] at mem pub
+  rw [mem, pub, Function.update_self]
+  exact (current x hx).trans (Nat.le_max_right _ _)
+
 end Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Proofs
