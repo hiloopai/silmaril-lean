@@ -52,6 +52,23 @@ theorem Agreement.match_exit (eq : Agreement root c d) {B : Finset A} {x : X} {e
     ∃ B' y f, Exits root d B' y f ∧ Res.mk B (x, e.mem.heap) = Res.mk B' (y, f.mem.heap) :=
   (eq.returns _).mp ⟨_, _, _, run, rfl⟩
 
+theorem Agreement.trans {e : Config A X} (h : Agreement root c d) (k : Agreement root d e) :
+    Agreement root c e :=
+  ⟨h.left, k.right, h.safe, k.safe', h.outcomes.trans k.outcomes⟩
+
+/-- Different initial histories can be compared once each has its own certificate. -/
+theorem same_projection (hc : Certified root c) (hd : Certified root d)
+    (fc : ¬ Faults root c) (fd : ¬ Faults root d)
+    (hs : c.pool = d.pool) (hw : c.mem.heap = d.mem.heap) : Agreement root c d :=
+  ⟨hc, hd, fc, fd, by rw [out_eq hc, out_eq hd, hs, hw]⟩
+
+/-- Transport an arbitrary framed partial postcondition. -/
+theorem Agreement.correct (eq : Agreement root c d) {Q : Set (X × Heap A)}
+    (ht : Correct root d g Q) : Correct root c g Q := by
+  refine ⟨eq.left, eq.safe, fun _ _ _ he => ?_⟩
+  obtain ⟨_, _, _, he', same⟩ := eq.match_exit he
+  rw [same]; exact ht.post _ _ _ he'
+
 variable {s t : Spin.State A X}
 
 theorem spinReturns_iff (s : Spin.State A X) (o : Res A (X × Heap A)) :
