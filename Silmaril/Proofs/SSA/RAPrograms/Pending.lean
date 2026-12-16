@@ -119,7 +119,8 @@ theorem delayed_no_early_read : NoEarlyRead (exposed (A := A)) := by
 
 /-- Choose the parent as first writer. The child retains the marker clock
 and is at its ordinary write, before any join. -/
-theorem delayed_fault (x : A) {a : ℕ} (ha : 0 < a) : FaultAfterFirst exposed x a := by
+theorem delayed_race (x : A) {a : ℕ} (ha : 0 < a) :
+    AfterInit x (fun _ c K => StaleChild x c K ∧ Fault c K) {x} (entry exposed x a) (marked x a) := by
   obtain ⟨κ, hk, _⟩ := exposed_shape x
   let T := St.init (exposed x)
   let V := RA.View.zero.set x a
@@ -139,14 +140,24 @@ theorem delayed_fault (x : A) {a : ℕ} (ha : 0 < a) : FaultAfterFirst exposed x
   let Z := U'.setView Thr.main (V.set x (a + 1))
   have first : FirstWrite x (σ, U') (marked x a) (σ.setTree Thr.main (f .unit), Z) K :=
     .write (W := V) hp (by simp [marked, push, Log.tip, V]) hw
-  have live : (K x).live := ⟨.num 0, V.set x (a + 1), by simp [K, Log.tip, push]⟩
   have stale : (Z.view (.inl j)).ts x < (K x).na := by
     unfold Z
     rw [RAV.Views.view_setView_of_ne _ (by intro e; cases e)]
     simp [U', RAV.Views.view_setView_self, V, K, push]
-  refine ⟨ha, _, _, _, _, .step step .refl, first, live, ?_⟩
-  exact .base (l := Language.region) (k := Sum.inl SEOpD16.write) (i := .inl j)
-    ((St.tree_setTree_of_ne (by intro e; cases e) _).trans hc) (.inr stale)
+  have node : (σ.setTree Thr.main (f .unit)).tree (.inl j) = some (writeNode x 1 g) :=
+    (St.tree_setTree_of_ne (by intro e; cases e) _).trans hc
+  refine .step step (.write first ⟨⟨j, V.set x (a + 1), g, by simp [K, Log.tip, push], node, stale⟩, ?_⟩)
+  exact .base (l := Language.region) (k := Sum.inl SEOpD16.write) (i := .inl j) node (.inr stale)
+
+theorem delayed_fault : SplitMay (delayed (A := A)) Faults := by
+  let x := Classical.arbitrary A
+  refine ⟨x, 1, Nat.zero_lt_one, ?_⟩
+  have go {D : Finset A} {c : StR × RAV.Views A} {J : Archive A}
+      (h : AfterInit x (fun _ f K => StaleChild x f K ∧ Fault f K) D c J) : AfterInit x Faults D c J := by
+    induction h with
+    | step st _ ih => exact .step st ih
+    | write hw fault => exact .write hw ⟨_, _, .refl, fault.2⟩
+  exact go (delayed_race x Nat.zero_lt_one)
 
 end
 end SSA.RAF.Program.Proofs

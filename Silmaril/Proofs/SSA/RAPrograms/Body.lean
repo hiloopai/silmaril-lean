@@ -20,7 +20,7 @@ theorem exposed_shape (x : A) :
     ∃ κ : A ⊕ PUnit → C, exposed x = Tree.node ⟨.inr .fork, PUnit.unit⟩ κ ∧
       (∀ j, ∃ f : PUnit → C, κ (.inl j) = Tree.node ⟨.inl (.inl SEOpD16.write), (x, Val.num 0)⟩ f) ∧
       ∃ g : PUnit → C, κ (.inr .unit) = Tree.node ⟨.inl (.inl SEOpD16.write), (x, Val.num 1)⟩ g := by
-  unfold exposed delayed
+  unfold exposed atLoc delayed
   erw [CTmD16.den_fork, Tree.forget_node]
   refine ⟨_, rfl, ?_, ?_⟩
   · intro j
