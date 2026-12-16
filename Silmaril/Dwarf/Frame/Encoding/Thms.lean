@@ -30,6 +30,12 @@ theorem table_exhaustive (w : Width) (factor : Int) (code : Nat)
     (h : Grammar.opcode w factor code ≠ none) : ∃ form : Form, form.number = code :=
   Silmaril.Proofs.Dwarf.Frame.Opcodes.exhaustive w factor code h
 
+/-- All standard encodings before the optional expression contents are inspected. -/
+theorem rawInstruction_iff (e : Wire.Endian) (w : Width) (f : Int)
+    (c : Wire.Cursor) (i : Instr) (r : Wire.Cursor) :
+    Decode.rawInstruction e w f c = .ok (i, r) ↔ Instruction e w f c i r := by
+  rw [Decode.rawInstruction_iff, Silmaril.Proofs.Dwarf.Frame.Opcodes.instruction_iff]
+
 theorem instruction_iff (e : Wire.Endian) (w : Width) (f : Int)
     (c : Wire.Cursor) (i : Instr) (r : Wire.Cursor) :
     Decode.instruction e w f c = .ok (i, r) ↔

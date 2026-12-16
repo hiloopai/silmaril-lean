@@ -125,4 +125,25 @@ def metadata (bs : List UInt8) (w : Width) :=
 #guard metadata (old 2 [130, 1, 0, 0]) .w64 == .error (.unsupportedVersion 0 2)
 #guard metadata cie .w32 == .ok [(.w64, 16)]
 
+-- Version 4 ignores a supplied 32-bit legacy width. The three LEB fields
+-- span two bytes each. The first edit must begin exactly after the last one.
+def wideFields : List UInt8 :=
+  cie.take 12 ++ [0x82, 1, 0xff, 0x7e, 0x80, 1, 0x81, 2, 0, 0, 0, 0]
+
+#guard ((decodeFrame .little ⟨wideFields.toArray⟩ (some .w32)).map (·.cies)) ==
+  .ok [(0, ⟨.w64, 130, -129, 128, [.column 1 (.offset (-258)), .nop, .nop, .nop, .nop]⟩)]
+#guard check (cie.set 12 0) == .error (.program 0 .zeroAlignment)
+#guard metadata ((old 3 [0x80, 0x80, 0x80, 0x80]) ++ cie) .w64 ==
+  .error (.wire 12 .truncated)
+
+/-- Derive a reader result from independent byte premises. No executable
+opcode table or reduction of the input array is needed. -/
+theorem signed_offset (e : Wire.Endian) (w : Width) (a b c d : Wire.Cursor)
+    (byte : Wire.Field e 1 a 0x11 b) (reg : Encoding.Unsigned b 80 c)
+    (displacement : Encoding.Signed c (-2) d) :
+    Decode.instruction e w (-4) a = .ok (.edit (.column 80 (.offset 8)), d) :=
+  (Encoding.instruction_iff ..).mpr
+    ⟨⟨.offsetExtendedSf, b, byte, 80, c, -2, reg, displacement, rfl⟩,
+      by simp [Expression.Allowed, Expression.operand]⟩
+
 end Silmaril.Dwarf.Frame.DecoderTests
