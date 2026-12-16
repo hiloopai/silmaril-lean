@@ -24,12 +24,12 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`24982429bd`](https://github.com/hiloopai/silmaril-lean/commit/24982429bd2c9d273e6151fbc8c09e7c7c6ff404),
+Public main through [`97cc6e1a2e`](https://github.com/hiloopai/silmaril-lean/commit/97cc6e1a2eac1785c2f3bcfb1a11841e09322a77),
 16 December 2026, plus the record corollaries and client below.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
-Some results below merged before that guide itself. The numbered
-[import tests](current-api.tsv) cover 81 merged proof PRs.
+The cutoff precedes the merge of that guide. The numbered
+[import tests](current-api.tsv) cover 84 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
 [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
 and [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
@@ -39,14 +39,15 @@ are reproducible at their own revisions.
 
 | Test | Result at this revision |
 | --- | --- |
-| [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698 | **S4 refuted for general valid contracts**, even with total insertion and total restricted receiver. No partial typing or equation survives at the specified assertions. The allocation contract changes. S13 uses sequencing laws and, for arbitrary label grades, representability. |
-| [Base S2](comparisons/base-call-domain.md) · #12695, #12705 | **Restricted proof, exact contracts open.** Checked footprints permit nested replacements. Failure must occur on callable inputs with newly visible names and a private name surviving every execution. |
-| [Base §1.9](release.md#base-19-record-equations) · #12690, #12694, #12699, #12702, #12708 | **Final meet and existential equations open.** Entry transport suffices. A functional cover suffices for meet. Recovering the argument at the final entry suffices for both with effect substitution and a read-only grade. With effect substitution a meet failure requires crossing between the two domains and is equivalent to a binary hiding failure. New [public corollaries and client](release.md#base-19-record-equations) compose the entry tests with footprint certificates. |
+| [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714 | **S4 refuted for general valid contracts**, even with total insertion and total restricted receiver. No partial typing or equation survives at the specified assertions. That test changes allocation. A **partial** insertion refutes S2 and S4 with exact built-ins, typed heap equations and one extra action. S13 uses sequencing laws and, for arbitrary label grades, representability. |
+| [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713 | **Restricted proof, standard-only signature open.** Checked footprints permit nested replacements. One added location fresh for the old environment suffices to test all sorts and judgments. Restrict to callable inputs with a private name surviving every execution. |
+| [Base §1.9](release.md#base-19-record-equations) · #12690, #12694, #12699, #12702, #12708 | **Final meet and existential equations open.** Entry transport suffices. An observable choice of side suffices for meet. Recovering the argument at the final entry suffices for both with effect substitution and a read-only grade. With effect substitution a meet failure requires crossing between the two domains and is equivalent to a binary hiding failure. New [public corollaries and client](release.md#base-19-record-equations) compose the entry tests with footprint certificates. |
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
-| [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Equational recovery stands. |
+| [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Recovery up to equations holds. |
 | [Models](coverage/models.md) · #12693, #12697, #12700, #12704, #12707, #12711 | Early segment conditions fail left unit. Fractional inhale can block. The integer-loop Π⁰₂ lower bound survives one observable return. Finite inversion and lifting of simple equations use all predicates. Frame elimination needs frame-stable leaves. Reflection fails even in finite proofs. |
 | [Parallel and fork](coverage/parallel.md) · #12701, #12710 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. Functional ghost observation implements the closed case split. An active diverging thread prevents pool exits. |
 | [Threaded laws](coverage/laws.md) · #12709 | Equal arrow grades characterize label meet as a greatest lower bound. Handle uniqueness allows a returned live handle. A refill can block under interference. Cancellation with a finite vector is valid under precision and availability. Measured simulation has a derivation. |
+| [Concurrent machine](coverage/concurrency.md) · #12712 | At empty tokens, open equivalence of embedded trees gives fixed-frame agreement under the stated model laws. Removing the support bound can invalidate witness hiding. Literal fork–join defeats outer transfer of every effect promise. |
 | [Base semantics](coverage/base.md) · #12703 | Precise framed tests correct the informal ghost preconditions. Finite-vector replacement is valid. M12 identifies a unique total local result at one owned input. An unbounded countdown needs more than a natural rank. |
 
 Base §7 explicitly allows images of data and logical sorts. The
@@ -189,7 +190,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **751 names, 153 individual imports, 52 worked examples**. Set `JOBS` to run
+Expect **807 names, 156 individual imports, 56 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The checks run in three stages.
 
 1. Verifies the notice, index digests, source paths represented by

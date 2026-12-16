@@ -141,10 +141,9 @@ ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNo
 12687	Silmaril.SSA.ReplaceFailure.Thms	SSA.ReplaceFailure	producer caller implementation no_statement no_caller agree
 12688	Silmaril.SSA.HeapDiscard.Thms	Silmaril.SSA.HeapLocal	pure_discard_iff eq_discard totalUnitIso partial_unit_cases relinquish_ne_bottom partial_discard_ne
 F5-F9	Silmaril.SSA.ConcurrentSyntax.Thms	SSA.ConcurrentSyntax	inhale_not_le_one
-12691	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff
 12689	Silmaril.SSA.ThreadS7.Thms	SSA.ThreadS7	inner_right_iff inner_left_iff arrow_beta fix_beta delay_eq detach_join_back_fails fork_expansions_fail fork_join_contract_fails acquire_release_total_fails acquire_release_contract_fails round_trip_iff fresh_cancellation_iff havoc_absorb_iff alloc_free_expand
-S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_label region_effects label_effects roundTrip_eq roundTrip_not_inner not_keepsEffAt
 12690	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	inlining_failure meet_entries meet_supported ex_supported meet_at_arguments ex_at_arguments meet_tracked ex_tracked meet_obstruction ex_obstruction pointwise_failure witness_failure pointwise_standard
+12691	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff
 12692	Silmaril.SSA.BaseInsertion.Thms	SSA.BaseInsertion	entry_type receiver_type inserted_type needs_both no_region no_label no_region_equation no_label_equation certified_reg certified_lab certified_eqReg certified_eqLab
 12693	Silmaril.SSA.FractionalInhale.Thms	Silmaril.SSA.FractionalInhale	halves_join inhale_iff blocked not_w2
 12693	Silmaril.SSA.SegmentCoverage.Thms	Silmaril.SSA.SegmentCoverage	finiteOnly_conditions left_unit_iff left_unit_fails segPlain_infinite
@@ -163,14 +162,18 @@ S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_
 12703	Silmaril.SSA.BaseObservations.Thms	SSA.BaseObservations	Names.cofinite_emp Names.address_test inhale_iff wand_strict exhale_framed observe_framed Names.frame_witness Names.allocation_iff Names.pointer_exception Names.new_inhale_iff outputs_unique_iff Vector.replace_then Local.represents_iff Local.standard Shape.erase_exists Countdown.no_natural_variant Countdown.drain_simulation Countdown.progress_needed
 12704	Silmaril.SSA.PowersetObservation.Thms	Silmaril.SSA.PowersetObservation	agrees_iff equation_iff pi2_hard observable truth_only_iff
 12705	Silmaril.SSA.BasePreservation.CallDomain.Test.Thms	SSA.BasePreservation.CallDomain	localize changed_iff remaining_iff core_iff core_test reduce weakening_iff failure tighten loosen Test.recovers Test.no_last
-record-certificates	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints
 12707	Silmaril.SSA.PowersetNormal.Lift	Silmaril.SSA.PowersetNormal	proof_iff_typing heap_lift_iff
-S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap_then heap_represents
-powerset-frame	Silmaril.SSA.AssertionPowerset.Structural.Thms	Silmaril.SSA.AssertionPowerset.Spec	eq_frame_free eq_remove_frame
-powerset-subst	Silmaril.SSA.AssertionPowerset.Equations.Thms	Silmaril.SSA.AssertionPowerset.Spec	proves_ren proves_subst proves_ssubst
 12708	Silmaril.SSA.BaseRecordEquality.Thms	SSA.BaseRecordEquality	meet_recoverable ex_recoverable
+12709	Silmaril.SSA.LawsAudit.Thms	SSA.LawsAudit	Examples.read Examples.fork_write_join Examples.dead_arm Labels.meet_iff Labels.bottom_iff Tokens.keep_total Tokens.keep_exits Tokens.incompatible_orders Ghost.admitted Ghost.inhale_iff Ghost.wand_not_necessary Ghost.exhale_iff Ghost.observe_iff Cell.alloc_iff Cell.exact_upward_empty Ambiguous.rejected Ambiguous.observation Ambiguous.congruence Ambiguous.exchange Refill.available Refill.typed Refill.blocked Recovery.read_via_observe Recovery.alloc_free_via_new Peak.cancel Variant.simulate_let Variant.simulate Branch.havoc_case
 12710	Silmaril.SSA.ParallelAudit.Thms	SSA	Fam.functional_iff_disjoint_frames Pool.observe_selects Pool.Fill.ctxEq_functional_union Pool.Fill.ctxEq_functional_exists Machine.out_then_bot_iff Machine.out_run_bot Machine.out_run_exhale_bot Machine.out_run_then_bot
 12711	Silmaril.SSA.PowersetFrame.Thms	Silmaril.SSA.PowersetFrame	Free.frame schemas_stable finite_iff_free lift_lab Free.specialize Free.sound simulation_not_conservative rewrite_not_conservative
-12709	Silmaril.SSA.LawsAudit.Thms	SSA.LawsAudit	Examples.read Examples.fork_write_join Examples.dead_arm Labels.meet_iff Labels.bottom_iff Tokens.keep_total Tokens.keep_exits Tokens.incompatible_orders Ghost.admitted Ghost.inhale_iff Ghost.wand_not_necessary Ghost.exhale_iff Ghost.observe_iff Cell.alloc_iff Cell.exact_upward_empty Ambiguous.rejected Ambiguous.observation Ambiguous.congruence Ambiguous.exchange Refill.available Refill.typed Refill.blocked Recovery.read_via_observe Recovery.alloc_free_via_new Peak.cancel Variant.simulate_let Variant.simulate Branch.havoc_case
-base-derived	Silmaril.SSA.RuleCorrespondence.Thms	SSA.RuleCorrespondence	dead_read read_cell written_cell allocated_cell across dead_store dead_store_jump alloc_free_via_new read_from_post same_via_refill derive_label_use label_meet_iff label_ex_iff
+12712	Silmaril.SSA.ConcurrentAudit.Thms	SSA.ConcurrentAudit	Variant.no_nat_variant havoc_absorb_iff havoc_idem nb_without_fit_iff Observations.guess_not_assoc Observations.literal_not_assoc frame_refinement ro_iff nb_iff det_separates stationary_iff fixed_agreement pool_fixed Guess.ends_before Guess.not_named Witness.visible Witness.hidden Witness.restored acquire_needs_obs release_needs_obs total_join_needs_obs roundTrip_not_typed Release.valid Release.no_fit Fork.outer Fork.serial_one Fork.no_effect Fork.no_inner Ends.not_keepsSeg
+12713	Silmaril.SSA.BasePreservation.AddressTest.Thms	SSA.BasePreservation.AddressTest	point_reg point_eq point_lab point_eqLab carry_reg carry_lab slot_eq fresh_eq single_address core_iff weakening_iff failure
+12714	Silmaril.SSA.BaseInsertion.Signature.Thms	SSA.BaseInsertion.Signature	contract_builtin specs_valid HeapRule.valid WithHeap.sound no_weakened receiver_type inserted_type needs_both no_label no_region no_label_equation no_region_equation region_valid thenLaws represents
 H1-H4	Silmaril.SSA.ImplementationMaps.Thms	SSA.Ref.ImplementationMaps	preserve Rules.region Rules.regionEq Rules.sound reduct_out reduct_i9 rules_model
+S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_label region_effects label_effects roundTrip_eq roundTrip_not_inner not_keepsEffAt
+S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap_then heap_represents
+base-derived	Silmaril.SSA.RuleCorrespondence.Thms	SSA.RuleCorrespondence	dead_read read_cell written_cell allocated_cell across dead_store dead_store_jump alloc_free_via_new read_from_post same_via_refill derive_label_use label_meet_iff label_ex_iff
+powerset-frame	Silmaril.SSA.AssertionPowerset.Structural.Thms	Silmaril.SSA.AssertionPowerset.Spec	eq_frame_free eq_remove_frame
+powerset-subst	Silmaril.SSA.AssertionPowerset.Equations.Thms	Silmaril.SSA.AssertionPowerset.Spec	proves_ren proves_subst proves_ssubst
+record-certificates	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints

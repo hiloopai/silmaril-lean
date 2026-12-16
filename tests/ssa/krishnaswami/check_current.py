@@ -62,6 +62,8 @@ def check_indices(source):
         review.split("### Checks away")[0], re.M | re.S,
     )
     assert len(groups) == 6, "expected six note groups"
+    expected = {"sequential", "models", "base", "parallel", "laws", "concurrency"}
+    assert {link for link, _ in groups} == {f"coverage/{n}.md" for n in expected}
     keys = []
     for link, inputs in groups:
         assert (GUIDE / link).is_file(), link
@@ -96,7 +98,10 @@ def examples():
         ("comparisons/base-coarse-observe", 1), ("comparisons/base-root-beta", 1),
         ("comparisons/base-endpoints", 1), ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
         ("comparisons/base-insertion", 1), ("comparisons/base-footprints", 1), ("comparisons/base-call-domain", 1),
+        ("comparisons/base-address-test", 1),
+        ("comparisons/base-extra-action", 1),
         ("coverage/sequential", 1), ("coverage/models", 1), ("coverage/parallel", 1), ("coverage/laws", 1),
+        ("coverage/concurrency", 1),
         ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
         ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
         ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
@@ -121,7 +126,7 @@ def examples():
         "tests/ssa/base-s7/Composition.lean", "tests/ssa/base-s7/Commute.lean",
         "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean",
         "Silmaril/SSA/ThreadS7/Examples.lean", "Silmaril/SSA/BaseObservations/Examples.lean",
-        "Silmaril/SSA/RecordObstruction/Examples.lean",
+        "Silmaril/SSA/RecordObstruction/Examples.lean", "Silmaril/SSA/ConcurrentAudit/Tests.lean",
     ]:
         yield path, Path(path).read_text(encoding="utf-8")
 

@@ -6,7 +6,7 @@
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
 The [rule comparisons below](#what-the-rules-claim) supplement them
-through [24982429bd](https://github.com/hiloopai/silmaril-lean/commit/24982429bd2c9d273e6151fbc8c09e7c7c6ff404)
+through [97cc6e1a2e](https://github.com/hiloopai/silmaril-lean/commit/97cc6e1a2eac1785c2f3bcfb1a11841e09322a77)
 on 16 December 2026. This edition also gives a
 [standard-heap client for the two record equations](#base-19-record-equations).
 [Historical checks](checks.md) identify the exact revisions used for
@@ -15,8 +15,14 @@ the larger replays.
 **The pinned Lean port is complete. The mathematical claims have a
 mixed verdict.** All 495 topics have public headers. Some statements
 in the notes are false as written. Others require extra typing,
-ownership or progress premises. The [checklist](#release-checklist)
-identifies the places where a blanket claim would still be premature.
+ownership or progress premises.
+
+- For each of the [28 notes](#claims-in-the-28-notes), follow its group
+  heading to one of the six detailed comparisons.
+- For a library client, start with the [public interfaces](#public-interfaces)
+  and the [import check](current.md#check-the-public-imports).
+- For remaining work, see the [outstanding statements](#outstanding-statement-checks)
+  and the [narrower questions and proposed extensions](#questions-distinct-from-these-obligations).
 
 ## Public interfaces
 
@@ -141,7 +147,7 @@ concern conclusions still lacking a proof or refutation at the written premises.
   to numbers can be constant. Cofinite spatial quantification need not
   be pure. The inhale wand can be too strong. Exhale and observation
   must test framed splits unless removal is determinate or observation
-  functional. A single cell inhale can return a name in the stored
+  functional. Inhaling a single cell can return a name in the stored
   value. The separate fresh binder in the allocation equation matters.
 - [Replacement and M12](coverage/base.md#two-semantic-correspondences)
   cover arbitrary finite fresh vectors semantically and give a unique
@@ -191,7 +197,6 @@ concern conclusions still lacking a proof or refutation at the written premises.
   [L3–L4](comparisons/contexts.md) and [T1, T1′, T2–T5](concurrent.md#adequacy).
   [Total standard S8](../ssa-heap-total.md) works at both flags.
   [Partial inner S8](../ssa-heap-exchanges.md) fails even with all eleven exchanges.
-
 - **Corrections to syntax §§1, 3.** Label meet is a greatest lower
   bound precisely at equal component grades. A handle is exclusive
   but a totally typed program can return it unused. A competing
@@ -205,7 +210,7 @@ concern conclusions still lacking a proof or refutation at the written premises.
   Adding a single constructor for every vector length or showing
   admissibility over the smaller pinned table is a separate choice.
 
-### [Machines, safety, segments and pools](concurrent.md)
+### [Machines, safety, segments and pools](coverage/concurrency.md)
 
 `concurrent/README`, `concurrent/theorems`, `concurrent/lean`,
 `concurrent/model`, `concurrent/proofs-machine`, `concurrent/proofs-safety`,
@@ -223,6 +228,18 @@ concern conclusions still lacking a proof or refutation at the written premises.
   divergence transfer](../../ssa-local-divergence.md) fails.
   [Safe quotient iteration](../../../../Silmaril/SSA/QuotientIteration/README.md)
   controls return names. Unrestricted many-to-one uniformity fails.
+- **Machine and safety corrections.** Exclude observers that guess a
+  name or reveal a private name literally. Either change can break
+  associativity of observation bind. Hiding a witness can fail if
+  the owned part’s support is forgotten. The safety test for a
+  release can be vacuous on parts that fit no pool. On inhabited
+  inputs the typing rules still require obligation tokens.
+- **A5 and T4.** Even without ownership, havoc idempotence holds
+  for agreement along named frames. With neither initial exhale
+  enabled this says nothing about safety. The [literal fork–join
+  test](#s11-and-t4) separates outer equality from effect transfer.
+  Counting literal first-segment ends also fails with the earlier
+  proposal to admit fork and stop as deterministic generators.
 
 ### Checks away from the theorem lists
 
@@ -383,9 +400,10 @@ axioms fixed during each test.
 | --- | --- |
 | [Parameterized base judgment](comparisons/base-insertion.md), theory §§1.3, 1.6 | **S2 and S4 false in general.** Use the standard machine and grades, a valid weaker allocation postcondition and no region axioms. Both receiver and insertion can type totally. Only the insertion needs *both* replacement and read-only invariance. Even partial typing of the substituted region or label fails at every grade at the specified assertions. Reflexive premises suffice to defeat equation substitution too. Semantic substitution remains valid. |
 | [Exact five contracts, standard effects, empty axiom table](comparisons/base-footprints.md) | **Restricted S2.** `WithFootprints.weaken` and `.substitute` cover all four judgments, allowing nested replacement. Check the producer’s input and bounds on names observed or inhaled, or use an earlier certificate. This permits active invariance and effect transfer. |
-| [The same table, arbitrary derivations](comparisons/base-call-domain.md) | **S2 open.** `weakening_iff` reduces it to actual calls with compatible frames, newly visible names and a surviving private name on every run. Failure to finish by replacement alone is insufficient. [S4 holds](comparisons/base-insertion.md#sufficient-additional-conditions) for restricted receivers and insertions certified by `WithProducers`. |
-| [Printed heap signature](comparisons/base-insertion.md#sufficient-additional-conditions), Base §1.1 | **Coverage limit.** The four heap specifications are mandatory and the text supplies ten heap equation schemas. Changing allocation and omitting these schemas does not refute S2 or receiver-restricted S4 for this class. The [standard read counterexample](../ssa-base-structure.md#why-the-local-restriction-matters) instead drops the receiver restriction. |
-| [S13](comparisons/base-insertion.md#s13--effect-assumptions-and-supplied-laws), theory §6.6 | Use `ThenLaws`. Eliminating `thenLab` at an arbitrary triple of predicates also uses `Represents`. Standard heap grades supply both. An algebra enforcing read-only implies deterministic cannot represent every triple. The minimal soundness interface alone does not supply the laws of the prose. |
+| [The same table, arbitrary derivations](comparisons/base-call-domain.md) | **S2 open.** `weakening_iff` reduces it to actual calls with compatible frames, newly visible names and a surviving private name on every run. [One bare location](comparisons/base-address-test.md) fresh for the old environment suffices to test all sorts. It can occur in the frame. Failure to finish by replacement alone is insufficient. [S4 holds](comparisons/base-insertion.md#sufficient-additional-conditions) for restricted receivers and insertions certified by `WithProducers`. |
+| [Exact built-ins with one extra action](comparisons/base-extra-action.md), Base §1.1 | **S2 and receiver-only S4 fail** with the four mandatory contracts and all 14 `HeapRule` schemas at derivably typed endpoints. A second allocator `reserve` promises less. The receiver is total. The insertion in this test is **partial**. `no_weakened` defeats weakening and both forms of typing and equality fail after insertion. The [standard read counterexample](../ssa-base-structure.md#why-the-local-restriction-matters) instead drops the receiver condition. |
+| Limits of the refutation | `WithHeap` has the three pinned effect predicates and one-name replacement. It allows arbitrary continuations and recursively checked typings. Its syntactic premise differs from the semantic one in `baseSpecs`. Extra equations identifying the allocators, more general action laws or extra effect predicates would need a separate check. |
+| [S13](comparisons/base-insertion.md#s13--effect-assumptions-and-supplied-laws), theory §6.6 | Use `ThenLaws`. Eliminating `thenLab` at an arbitrary triple of predicates also uses `Represents`. Standard heap grades supply both. An algebra in which every read-only effect is deterministic cannot represent every triple. The minimal soundness interface alone does not supply the laws of the prose. |
 
 ### S7 and eliminating a typing premise
 
@@ -464,6 +482,13 @@ proof on inhabited contexts. `ThreadS7.round_trip_iff` identifies
 the derivable grades in either mode. This refutes pool equality as
 a general effect-transfer principle without compromising T2 or T3.
 
+The [fork–join example in T4](coverage/concurrency.md#new-results)
+also separates the two flags. `ConcurrentAudit.Fork.outer` gives
+the derivable equation. At empty input the serial stoup let has
+unit grade. Checking the join on the fresh handle rules out all
+three promises, including nonblocking, despite the equality.
+`Fork.no_inner` rules out using this equation for inner transfer.
+
 ### Base §1.9 branch, arrow and reset
 
 [#12686](../../../../Silmaril/SSA/BaseRuleRepair/README.md#branch-arrow-and-reset)
@@ -504,7 +529,7 @@ applies a label **equation** under a fresh argument binder.
 | [Transport at the arguments](../../../../Silmaril/SSA/BaseRuleRepair/README.md#equality-at-a-meet-or-an-existential-record) | Supply the typed premises under the argument binders to `meet_entries` or `hide_entries`. No algebraic law is needed. Name-free entry arguments with effect substitution also suffice. `pointwise_failure` and `witness_failure` refute the intermediate jump for a weaker allocation contract. In those examples the **final** equations still follow. |
 | [Separate the two domains](../../../../Silmaril/SSA/BaseRecordEquality/README.md#meet-without-transporting-the-premises) | `meet_covered` routes each input to a side by an equivariant selector. Opposite selections cannot fit inside the same whole. Precision of the union or pointwise comparability suffices. The clients may use every rule. |
 | [Recover the argument](../../../../Silmaril/SSA/BaseRecordEquality/Argument/Thms.lean) | After union or hiding, any two admitted parts of one whole must determine the same entry argument. With effect substitution and a read-only grade, `meet_recoverable` permits crossings and `ex_recoverable` permits arbitrary witness sorts. Neither client needs to be read-only. |
-| [Test a proposed refutation](../../../../Silmaril/SSA/RecordObstruction/README.md) | With effect substitution, failure of meet is equivalent to failure of hiding a **binary** witness for the same labels. A failure requires some path between exclusive inputs, joining parts that fit inside a common whole at fixed environment and argument. A path alone proves no failure. Arbitrary witnesses have not been reduced to binary ones. |
+| [Test a proposed refutation](../../../../Silmaril/SSA/RecordObstruction/README.md) | With effect substitution, failure of meet is equivalent to failure of hiding a **binary** witness for the same labels. A failure requires some path between exclusive inputs, joining parts that fit inside a common whole at fixed environment and argument. Labels can still be equal when such a path exists. Arbitrary witnesses have not been reduced to binary ones. |
 | [Use certified weakening](../../../../Silmaril/SSA/BaseRuleRepair/Footprints/Thms.lean) | For `Std.specs` and standard effects, the following corollaries use #12695 at the binders of #12690. Entry arguments and witnesses can carry names. No disjointness of entry domains or uniform bound on their size is required. |
 
 The following client combines different certificates for the two
@@ -653,27 +678,27 @@ unrestricted statement. It need not decide all its special cases.
 
 ### Outstanding statement checks
 
-The numbered rows are **proof or refutation** tasks at the indicated
-premises. In particular, an equation that has the right denotation
-can still be underivable. None of these checks asks for new rules.
+Each numbered row identifies a stated conclusion and the evidence
+still needed at its original premises. An equation that has the
+right denotation can still be underivable.
 
 | Priority and pinned passage | What would close the comparison? |
 | --- | --- |
 | 1. Base §4.11, theory §1.9 (318–339), proof §1.9 | Decide the two [final record equations](#base-19-record-equations) for arbitrary premises satisfying §4.1. Test inputs with name-carrying arguments and replacement. For meet, consider domains joined by a path of compatible parts. For hiding, retain arbitrary witness sorts. |
-| 2. Base §§1.1, 6.1, theory §§1.3, 1.6 | Decide [weakening and receiver-restricted substitution](#base-weakening-insertion-and-sequencing) with the **required** contracts and equation schemas. State separately what follows with `Std.specs` and its empty region table. A proof for the latter needs to handle the [remaining callable inputs](comparisons/base-call-domain.md), or a separator must exclude every derivation. |
-| 3. Powerset §7.1, S2–S4 (1316–1332) | Check weakening, value substitution and stoup substitution for one **finite equation proof** with substitution- and frame-stable signature leaves. [Pointwise structural proofs](../../../../Silmaril/SSA/AssertionPowerset/Equations/Thms.lean) do not supply this for arbitrary refined premises. Finite S5 and S8 are settled under the full predicate oracle. |
-| 4. Threads §10.5 (1274–1285) | Check the **closed contextual** equation between bottom and exhale followed by bottom, for every admitted enclosing program. The [failure with open frames](comparisons/contexts.md#scope-of-414) does not refute it. [#12710](coverage/parallel.md) covers a fault-free pool with the thread already active. A context may never reach the hole. General loop simulation is a different question. |
-| 5. Base §7 (2704–2746), theory §§7.1–2 | Extend [sequential implementation maps](../ssa-implementation-maps.md#scope) to the stated images of non-heap data types and logical sorts. Transport binders, assertions, effects, exact axiom images and the safe-input reduct comparison. Keep heap actions and ghost formers fixed. A satisfaction theorem for a different sentence language does not transport a `Der` proof. |
+| 2. Powerset §7.1, S2–S4 (1316–1332) | Check weakening, value substitution and stoup substitution for one **finite equation proof** with substitution- and frame-stable signature leaves. [Pointwise structural proofs](../../../../Silmaril/SSA/AssertionPowerset/Equations/Thms.lean) do not supply this for arbitrary refined premises. Finite S5 and S8 are settled under the full predicate oracle. |
+| 3. Threads §10.5 (1274–1285) | Check the **closed contextual** equation between bottom and exhale followed by bottom, for every admitted enclosing program. The [failure with open frames](comparisons/contexts.md#scope-of-414) does not refute it. [#12710](coverage/parallel.md) covers a fault-free pool with the thread already active. A context may never reach the hole. General loop simulation is a different question. |
+| 4. Base §7 (2704–2746), theory §§7.1–2 | Extend [sequential implementation maps](../ssa-implementation-maps.md#scope) to the stated images of non-heap data types and logical sorts. Transport binders, assertions, effects, exact axiom images and the safe-input reduct comparison. Keep heap actions and ghost formers fixed. A satisfaction theorem for a different sentence language does not transport a `Der` proof. |
 
 **A separate counterexample to check.** Proof §1.9 (284–292)
 and Base §9 item 12 withdraw the old dead-store premise at a single
 initial cell value. The counterexample restores the cell in both
 branches. Changing the input value removes one possible exit even
-though havoc had added none at the original input. The comparisons include the
+though havoc had added none at the original input. The
 [corrected theorem](../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean)
-but no public check of this particular negative example with both
-its premise and its lost exit. An RA history test or a different
-thread taking ownership would test a different claim.
+has a proof. To check the stated negative example, exhibit the
+fixed-frame agreement at the original input and the lost exit after
+writing, with the same final heap. Neither the RA history test nor
+the interference test establishes both observations.
 
 **Scope of the model evidence.** The
 [thread-monad proposal](coverage/models.md#lab-assertions-monad)
@@ -714,6 +739,13 @@ observes escaping names. Neither test decides these moving-frame claims.
 
 ### Questions distinct from these obligations
 
+- **Standard-only S2 and S4.** The [extra-action counterexample](comparisons/base-extra-action.md)
+  refutes the uniform claim for typed heap equations. It does not use
+  just the five primitives of `Std.specs`. To test S2 there, keep the
+  empty equation table and [restrict to callable inputs](comparisons/base-call-domain.md).
+  For S4 retain the receiver restriction and allow an arbitrary insertion.
+  [Changing the replacement rule](comparisons/base-parameters.md)
+  gives a different calculus.
 - **Conjectures with a specified test.** General threaded S8,
   uniform M9 derivability and I9-only M8 derivability have negative
   answers. The [standard partial outer S8](../ssa-heap-exchanges.md)
