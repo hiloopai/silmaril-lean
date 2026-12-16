@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Location.Pieces.Thms
 public import Silmaril.Dwarf.Location.Defs
 public import Silmaril.Dwarf.Location.ByteLists.Thms
+public import Silmaril.Dwarf.Location.RangeLists.Thms
 import Silmaril.Proofs.Dwarf.Location.Evaluation
 import Silmaril.Proofs.Dwarf.Location.Correspondence
 import Silmaril.Proofs.Dwarf.Location.Selection
