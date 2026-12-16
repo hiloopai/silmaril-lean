@@ -134,6 +134,39 @@ at all typed inputs characterize equality of record regions in the model.
 `leqv_record_iff` and `subst_record_iff` transport source equations and
 substitution. An empty record has no possible return.
 
+## The two EEC† fragments
+
+Choose any interpretation in Neel’s
+[relational EEC† model](../../Silmaril/SSA/Krishnaswami/Model/RelEEC/Thms.lean).
+The [EEC† bridge](../../Silmaril/Calculi/SSABridge/EEC/Thms.lean) relates
+his [first-order embeddings](../../Silmaril/SSA/Krishnaswami/Trans/Fragments/Thms.lean)
+to the same λSSA compiler. Names in this section are relative to
+`Relational.EEC`. `direct` and `labels` interpret primitive actions
+separately. The two sides of the model can assign different relations
+to the same instruction.
+
+| Source arrow | Native observation | Equality in this model |
+| --- | --- | --- |
+| `I.interpV v.toVal` | Value returned by `toExpr v` | `values_iff` |
+| `I.interpC a.E` | Exit zero of `toRegion a` | `direct_iff` |
+| `I.interpC u.toCmp` | Whole label tag at exit zero of `labelRegion u` | `labels_iff` |
+| `I.interpC r.toCmp` for a record | Number and payload of each jump from `recordRegion r` | `records_iff` |
+
+Each equivalence compares every typed input and native output. The reverse
+direction uses injectivity of the source conversions to Kleisli form.
+`direct_graph`, `region_graph` and `label_graph` recover the entire
+relation at exit zero. They use heterogeneous equality because the two
+presentations compute the input and result types by different recursions.
+`records_subst_iff` handles reindexing. `labels_ssubst_iff` handles
+substitution for the stoup.
+
+`direct_of_eq` and `labels_of_eq` apply
+[EEC† soundness](../../Silmaril/SSA/Krishnaswami/EEC/Sound/Thms.lean).
+Use an interpretation validating the selected uniformity rules.
+`I.validates_none` suffices when there are none. The results cover the
+embedded fragments and finite returns. They give neither a compiler for
+arbitrary higher-order EEC† terms nor reflection of equation derivations.
+
 ## Parallel regions and action trees
 
 Neel’s [`Ref.RTm`](../../Silmaril/SSA/Krishnaswami/Ref/Term/Thms.lean)
@@ -245,6 +278,8 @@ lake build --wfail +Silmaril.Calculi.SSABridge.Thms +Silmaril.Calculi.SSABridge.
 cover pair-binder order, a compiled loop taking exactly one feedback edge
 before returning its captured argument, a λ_lab projection jumping to exit 1,
 and distinct hidden sum annotations that erase to the same code.
+`discardTag_eec` proves that changing such an annotation leaves the
+relational EEC† arrow unchanged.
 `joinActions_code` and `joinActions_tree` check the generated parallel
 syntax and the exact scheduled tree for two effectful instructions.
 `watch_code` and `watch_tree` check an observation against a captured

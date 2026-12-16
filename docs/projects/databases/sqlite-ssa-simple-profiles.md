@@ -149,3 +149,133 @@ tmp=$(mktemp -d)
     -MMD -fPIC -S -emit-llvm sqlite3.c -o "$tmp/sqlite3.ll")
 sha256sum "$tmp/sqlite3.ll"
 ```
+
+## Nominal bodies and checked object accesses
+
+Import [`Silmaril.SSA.SimpleProfiles.Nominal.Thms`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Thms.lean).
+Names in this section are relative to `Silmaril.SSA.SimpleProfiles.Nominal`.
+This extension uses [CallsABI.Nominal](sqlite-ssa-calls.md) for declarations,
+sorts, layouts and live locations. It is new work on Krishnaswami’s λ_iter.
+
+- [`Schema`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Defs.lean) binds
+  a `CallsABI.Nominal.Body` to record layouts and scalar object names.
+  `Schema.typed` uses the body’s `Sort` as its base types. This restricts
+  unused binders, intermediate operands, products and both arms of a case.
+  Applications require the precise nominal prototype of an admitted site.
+  Float locals cannot be used as integers or passed under this integer ABI.
+- [`Program`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Erasure.lean)
+  requires a checked schema, an acyclic term and the declared entry tuple
+  and result. `eraseTerm` lowers all operands to scalar storage types.
+  `Op.src_bits`, `Op.trg_bits` and `erase_acyclic` justify the new
+  endpoints and acyclicity. Effectful symbols retain the exact field,
+  projection or checked call site. This last lowering also maps floats and
+  function pointers to their bit representations.
+- `Schema.recoverCell?` checks a proposed nominal field or buffer element
+  against its actual type, scalar representation and byte offset. Success
+  returns a certificate. `recoverCell_complete` proves completeness for
+  a declared cell. Field paths traverse embedded records only. A pointer
+  field such as `FileChunk.pNext` stays a pointer. An opaque or recursive
+  tag does not authorize a dereference.
+
+### Two ways to lower pointers
+
+[CallsABI.Views](sqlite-ssa-call-views.md) supplies the two views of
+the per-function type environment. `Schema.locals` instantiates its
+`Dialect`, and `locals_wf` transfers schema validity. These profiles
+use atomic base sorts and a sum of units for the null-test predicate.
+The common local dialect admits `i1` and the named record layouts.
+Record operations address member storage. The profile has no primitive
+for copying a record by value.
+
+1. [`voidTerm`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Views.lean)
+   maps a term to `Schema.signature k .voidPtr`. Its base types belong
+   to the shared `Body.voidPtr`. All data pointers have the sort
+   `.ptr "void"`. Function pointer prototypes and float sorts survive.
+   `local_projection` proves agreement with the common type projection.
+   The profile-specific traversal handles memory and checked subobject
+   instructions in addition to the admitted call sites.
+2. `lower` maps either view to storage bits. `viaVoid_eq` proves the
+   **entire** resulting SSA term equal to direct `eraseTerm`, after
+   aligning the context and result types. Both paths thus use identical
+   effect symbols, metadata and interpreter checks. The proof covers
+   all syntax. Execution still requires acyclicity.
+
+A bare void term can type-check after an invalid pointer substitution.
+Only projection from a checked `Program` provides the original typing
+evidence. For example, the two distinct mutex pointer sorts coincide
+in the void view. Omitting the first-member projection would bypass
+the allocation check. Neither a raw ABI match nor a void prototype
+licenses such a rewrite.
+
+### Dynamic preconditions
+
+[`Objects`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Execution.lean)
+is external evidence. The adapter must supply a live allocation table and
+an authoritative origin for each used pair of nominal tag and address.
+This model requires an unambiguous origin for each such pair, including
+pointers read from memory. It cannot distinguish two pointers of the same
+sort with identical bits but different provenance in the same world.
+Stale pointers, effective types, initialization, pointer representations,
+legal aliasing and provider-specific preconditions remain obligations of
+the adapter. A declared layout alone grants no access.
+
+`Objects.recover?` checks tag, native address space zero, non-nullness,
+address equality, allocation, bounds and alignment. `cell_member`
+derives aligned, nonwrapping subobject validity at the requested offset.
+`first_identity` proves that a zero-offset projection preserves the block,
+allocation identity and offset. In a helper wrapper this check uses the
+current world at the projection. In a memory body the object table is
+fixed and each load or store still needs its byte grant.
+
+`erase_pure`, `erase_memory` and `erase_helper` relate the nominal
+interfaces to checked execution on erased operands. Dropping metadata
+checks altogether is a separate operation. `runMemory_forget` and
+`runHelpers_forget` preserve successful executions in that direction.
+`checked_frame` gives the same memory frame as before. `runMemory_eq`
+gives two-way equality, including grant rejection, with sufficient live
+object evidence for every potential reply. `forward_cell` eliminates
+a reload of the same nominal cell, retaining the shared metadata check
+on the store and requiring read permission for the omitted load.
+
+[`Objects.fromPackets`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Packets.lean)
+takes a trusted descriptor table and separately supplied void packets.
+It uses CallsABI’s `reconstruct?` on the original `PtrSpec` and live
+`PtrContext`. `packetOrigin_checked` proves preservation of the
+descriptor, allocation, space, span and stipulated read/write conditions.
+The requested extent cannot exceed the validated span. A valid null has
+no live object. `lengthPacket` checks even null input packets at entry.
+Its descriptor requires a readable 32-byte object when non-null.
+`lengthPacket_eq` proves exact agreement with the old getter for every
+valid typed packet, including a possible rejection by the byte grants.
+
+### SQLite instances
+
+The [nominal bodies](../../../Silmaril/SSA/SimpleProfiles/Nominal/SQLite.lean)
+describe the same four functions tabulated above. They add no binary
+coverage. `version_plain`, `length_plain`, `file_plain` and `enter_plain`
+identify the previous scalar trees after removing metadata.
+
+- `length_checked` requires a live, aligned 32-byte `sqlite3_str` only on
+  the non-null branch. The read grant need cover only its four-byte field.
+- `file_checked` uses a local `i64` absent from the public prototype.
+  It reads `MemJournal.endpoint.iOffset` and writes through
+  `sqlite_int64*`. The body specializes the first parameter **after** the
+  source downcast from `sqlite3_file*`. The caller must establish the
+  dynamic type before applying it. No arbitrary cast rule is provided.
+- `enter_checked` requires consistent origins for the outer
+  `sqlite3_mutex` and the embedded `pthread_mutex_t`. It retains the
+  foreign helper’s entire returning trace and final state.
+
+The [regressions](../../../Silmaril/SSA/SimpleProfiles/Nominal/Tests.lean)
+include a missing local sort, equal-width wrong pointees, a wrong offset,
+an invalid field path, missing or dead origins, a non-native address
+space, misalignment, failed bounds, absent grants and conflicting
+allocation identities. Packet tests reject altered nullability and weakened
+read requirements. Exact journal aliasing with consistent metadata
+preserves the whole heap.
+
+```sh
+lake build --wfail +Silmaril.SSA.SimpleProfiles.Nominal.Tests
+lake env leanchecker --fresh Silmaril.SSA.SimpleProfiles.Nominal.Tests
+make check CHECK_TARGETS=+Silmaril.SSA.SimpleProfiles.Nominal.Tests
+```

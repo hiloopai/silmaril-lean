@@ -93,3 +93,51 @@ region may itself allocate and free if the other preserves its domain.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Instructions.Thms +Silmaril.SSA.AssertionPowerset.Independence.Thms"
 ```
+
+## Derivability on λ_lab terms
+
+[Refinement](AssertionPowerset/Refinement/Defs.lean) uses Krishnaswami’s
+`SSA.LTm` and `SSA.Interp.interpL` directly. Assertions are predicates,
+including logical parameters of arbitrary small types. A label refinement
+is a predicate on its environment, tagged argument and heap. Subtyping is
+reverse inclusion at fixed erasure. A region has a single dummy input.
+
+`Spec.Der` is an inductive typing calculus specialized at one environment
+and input. `Spec.Typed` quantifies over them. A pure branch is checked at
+the value it actually receives. The other injection has false precondition.
+In `op` a ghost and frame are fixed **before** the universally quantified
+result. A heap-indexed cover packages existential elimination with
+consequence. In `fix` a single family of invariants checks every back edge.
+
+This is the full predicate meta-logic of §1.3 with valid entailment.
+It allows heap ghosts, arbitrary predicates and pointwise derivations.
+No theorem here asserts finitary normalization in a weaker first-order
+language or decidability of an entailment.
+
+| Source | API |
+|---|---|
+| S1, §6.4 | [`Spec.run_eq_erased`, `restore_forget`, `forget_restore`](AssertionPowerset/Erasure/Thms.lean). Erased typing is intrinsic. |
+| S2–4 | [`typed_ren`, `typed_subst`, `typed_ssubst_iff`](AssertionPowerset/Refinement/Thms.lean) |
+| S5–6 | `frame_free`, `remove_frame`, `need_der`, `der_iff`, `op_inversion` |
+| S7–8, typing | `typed_eq` transfers typing in both directions through **every** original `SSA.LEqv` equation. |
+| T1, M8 | `typed_sound`, `der_region`, `typed_commute` on actual intrinsically typed terms. |
+
+The [predicate transformer](AssertionPowerset/Requirement/Defs.lean)
+calculates the largest **derivable** precondition from contracts, without
+using the primitive implementations. Its loop is a greatest fixed point.
+[`Req.indexed`](AssertionPowerset/Requirement/Thms.lean) validates the
+original theory, including uniformity by direct and inverse image of
+invariants. Pairing the two indexed interpretations allows the same
+substitution and soundness results to govern both execution and derivability.
+The erasure theorem identifies the execution projection with the original
+interpreter on all environments. In particular, changing a specification
+does not change a run.
+
+The inversion theorem gives one existential clause with a ghost and a
+singleton frame. All continuations admitted by the specification must be
+typable with that frame. Stoup expansion takes the largest derivable
+precondition of the substituted blocks as its intermediate type.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Erasure.Thms"
+```

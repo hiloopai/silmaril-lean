@@ -14,6 +14,13 @@ open MLIR.CF (Cfg)
 variable {O P : OpSignature} {L K : List Width → Type} {I R : List Width}
   (g : Cfg O L I R) (ev : Eval O) (h : Cfg P K I R) (ew : Eval P) (n m : Nat)
 
+theorem inputs_iff (I : List Width) (test : Env I → Bool) :
+    allInputs I test = true ↔ ∀ x, test x = true :=
+  Proofs.MLIRSSA.CF.Validation.inputs_iff I test
+
+theorem equal_iff (x y : Env R) : equal x y = true ↔ x = y :=
+  Proofs.MLIRSSA.CF.Validation.equal_iff x y
+
 /-- Acceptance requires matching *successful* executions on every input. -/
 theorem check_iff :
     check g ev h ew n m = true ↔ ∀ x, ∃ y, g.run ev n x = some y ∧ h.run ew m x = some y :=

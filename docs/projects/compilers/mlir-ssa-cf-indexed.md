@@ -99,3 +99,48 @@ The [regressions](../../../Silmaril/Calculi/MLIRSSA/CF/Checks.lean)
 include a three-field edge with a repeated byte and a one-bit field,
 mixed spelling of a self-loop, validation of forwarding-block
 elimination across two presentations, and a noninjective symbol map.
+
+## Validating a graph outside Basic CF
+
+[Transfer.check](../../../Silmaril/SSA/MLIRSSA/CF/Transfer/Defs.lean)
+compares individual block transfers. It needs no bound on the length
+of a run. The two graphs must use the same ordered list of label
+profiles. Check the entry on every input. Check each successor on
+every possible tuple of block arguments followed by entry arguments.
+A transfer records the destination and its payload, or the complete
+return tuple. Even destinations with identical profiles are distinct.
+
+Use `open scoped Silmaril.MLIRSSA.CF.Transfer` for executable equality
+on word environments and frames. `Transfer.check_iff` converts a
+successful Boolean check to equality of the transfer tables. A symbolic
+proof of table equality can be used directly with the same theorems.
+
+| Tables to compare | Certified result |
+| --- | --- |
+| `ordered g ev` and `ordered h ew` | `ordered_run` compares the entire computation for each fuel in the same monad. An executable check requires computable equality of those computations. |
+| `ordered g ev` in `Id` and `basic h ew` | `ordered_basic` gives equality at each fuel. `ordered_observe` characterizes all finite exits of the compiled Basic candidate, including for a multi-result source body. |
+| `switches g ev` and `switches h ew` | `switch_run` and `switch_part` preserve returns, assertion aborts and divergence. Diagnostic text is outside the runner’s observation. |
+| `switches g ev` and `switches (Cfg.embed h) ew` | `switch_basic`, `no_abort` and `switch_observe` validate a proposed Basic lowering against the actual switch/assert interpreter. |
+
+The [observation theorems](../../../Silmaril/Calculi/MLIRSSA/CF/Transfer/Thms.lean)
+apply to every binary and indexed target above. They use the reference
+candidate’s word model. The checker can accept two spinning blocks.
+It can reject an equivalent rewrite that changes a transfer, even on
+unreachable inputs. Enumeration is exponential in the bit width of each
+block scope. This is a sufficient translation check for small instances.
+It neither synthesizes a Basic candidate nor translates arbitrary effects
+to pure SSA.
+
+The [tests](../../../Silmaril/Calculi/MLIRSSA/CF/Transfer/Checks.lean)
+use a two-result body, a three-case switch with a default, two
+same-typed labels and a conditional self-loop. Changing one destination,
+introducing an assertion failure or changing an observable error leads
+to rejection. These are new Silmaril validation proofs over the library’s
+[ordered](../../../Silmaril/SSA/MLIR/CF/Ordered/Defs.lean) and
+[switch/assert](../../../Silmaril/SSA/MLIR/CF/SwitchAssert/Defs.lean)
+semantics.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.Calculi.MLIRSSA.CF.Transfer.Checks
+lake env leanchecker --fresh Silmaril.Calculi.MLIRSSA.CF.Transfer.Checks
+```

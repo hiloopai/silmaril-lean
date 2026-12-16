@@ -118,3 +118,8 @@ The [indexed graph extension](mlir-ssa-cf-indexed.md) gives literal
 expansion theorems, fixed-sort signature and packed-model equivalences,
 linked satisfaction in Krishnaswami's institutions and validation across
 all four spelling profiles.
+
+For graphs with the same label table, the
+[block transfer checker](mlir-ssa-cf-indexed.md#validating-a-graph-outside-basic-cf)
+compares each block independently of fuel. It also accepts candidates
+for the switch/assert and ordered multi-result runners.

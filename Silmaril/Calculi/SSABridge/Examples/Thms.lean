@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.SSABridge.Labels.Thms
+public import Silmaril.Calculi.SSABridge.EEC.Thms
 public import Silmaril.Calculi.SSABridge.Spawn.Thms
 public import Silmaril.Calculi.SSABridge.Examples.Defs
 public import Silmaril.Calculi.SSABridge.Regions.Thms
@@ -27,6 +27,12 @@ theorem oneRetry_eval {α σ : Type} (A : S.Ty)
     (.done (.case_inr .bv (.inl .bv))))
 
 theorem discardTag_same_code (A B : S.Ty) : toIter (discardTag A) = toIter (discardTag B) := rfl
+
+/-- Changing an erased sum annotation leaves the relational EEC arrow unchanged. -/
+theorem discardTag_eec (J : SSA.EEC.Interp S SSA.TypeModel.relElgot) (A B : S.Ty) :
+    J.interpC (discardTag A).E = J.interpC (discardTag B).E := by
+  apply (Relational.EEC.direct_iff J _ _).2
+  exact fun _ _ _ => Iff.rfl
 
 theorem discardTag_distinct :
     discardTag (S := S) .unit ≠ discardTag (S := S) .zero := by

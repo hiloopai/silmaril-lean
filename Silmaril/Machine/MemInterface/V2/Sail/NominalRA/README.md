@@ -35,18 +35,38 @@ and location used by that word must be reserved. TSO starts and ends
 drained. `store_buffering` inhabits the contract on the four cells for
 the typed [SSA store-buffering example](../BlockBridge/README.md).
 
+## Converse and the common SSA dialect
+
+`recover` constructs a Sail execution from every successful nominal
+execution on these names. Non-allocating results bind no names. Equality
+of these results in the nominal quotient recovers the actual reply and
+store. Positive nominal timestamps are fresh only at their location.
+To meet Sail's global freshness rule, the reverse simulation maps
+timestamp zero to zero and local timestamp `k + 1` at address `a` to
+`Nat.pair a k + 1`. This map is strictly increasing at each address.
+Different addresses have disjoint positive images. Apply the map pointwise
+to thread and release views so that joins and maximal timestamps agree.
+The construction permits insertion below an already issued maximum.
+
+`execution_iff` and `runs_iff` give equivalence on the global word,
+partial heap and control endpoints. Import [Comparison.Thms](Comparison/Thms.lean)
+for `block_iff`, which retains all completing LambdaSSA thread returns,
+and `dialect_iff`, which identifies the nominal observations with the
+[SSA ranked-write dialect](../DialectBridge.md) for live threads on
+mapped ordinary cells. These reverse and three-model proofs are new.
+
 ## Limits
 
-This is a forward simulation for finite successful loads and stores.
-Sail store timestamps are globally fresh. Nominal writes need freshness
-only within the target history. No converse or identity of timestamp
-choices is assumed. No mixed-size access is split into nominal actions.
-MFENCE, RMW, CAS, allocation, explicit synchronization, faults, races
-and infinite executions are outside the translation. The result concerns
-the nominal memory actions independently of the source pool semantics.
+The equivalence observes finite successful single-byte loads and stores.
+The simulations can choose different numerical timestamps. No mixed-size
+access is split into nominal actions. MFENCE, RMW, CAS, allocation,
+synchronization, faults, races and infinite executions are outside this
+translation. For source scheduler turns, visibility certificates and
+framed postconditions see [SchedulerRA](../SchedulerRA.md).
 
 ## Check
 
 ```sh
-lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.NominalRA.Thms
+lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.NominalRA.Comparison.Thms
+lake env leanchecker --fresh Silmaril.Machine.MemInterface.V2.Sail.NominalRA.Comparison.Thms
 ```

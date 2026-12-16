@@ -92,7 +92,7 @@ private theorem proj_ssubst (A : Fin n → SSA.EEC.CTy S.Base) (i : Fin n)
   pick_map (P := Cmp S Γ (some P)) (Q := Cmp S Γ Δ) (fun u => u.ssubst t)
     (fun _ => by simp [Cmp.ssubst]) (fun _ => by simp [Cmp.ssubst]) A i x
 
-private theorem inject_ssubst (A : Fin n → SSA.EEC.CTy S.Base) (i : Fin n)
+theorem inject_ssubst (A : Fin n → SSA.EEC.CTy S.Base) (i : Fin n)
     (x : Cmp S Γ (some P) (A i)) : (inject A i x).ssubst t = inject A i (x.ssubst t) :=
   tag_map (P := Cmp S Γ (some P)) (Q := Cmp S Γ Δ) (fun u => u.ssubst t)
     (fun _ => by simp [Cmp.ssubst]) (fun _ => by simp [Cmp.ssubst]) A i x
@@ -110,7 +110,7 @@ private theorem ccases_ssubst (A : Fin n → VTy S.Base) (v : Val S Γ (Indexed.
     (fun _ _ => by simp only [Indexed.EEC.carms, Cmp.ssubst, Cmp.wk₁, Cmp.ssubst_ren,
       Cmp.wk_ren_lift]) A v k
 
-private theorem matchSum_ssubst (A : Fin n → SSA.EEC.CTy S.Base)
+theorem matchSum_ssubst (A : Fin n → SSA.EEC.CTy S.Base)
     (v : Cmp S Γ (some P) (oplus.fold A)) (k : ∀ i, Cmp S Γ (some (A i)) Q) :
     (matchSum A v k).ssubst t = matchSum A (v.ssubst t) k := by
   unfold matchSum

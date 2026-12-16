@@ -35,6 +35,10 @@ relative to `Silmaril.SSA.MemoryDialects`.
 | Whole-program may-UB | `allows_sc_tso`, `allows_tso_ra`, `allows_ra_full` |
 | Ownership | `Owns.raceFree`, `Owns.full_iff`, `owned_allows`, `Triple.frame`, `Triple.sc_sound`, `Triple.tso_sound` |
 
+The [typed SSA specialization](ssa-typed-memory.md) connects these
+machines to Krishnaswami’s standard region and label denotations,
+including checked executions of both concurrent examples.
+
 ## What the ladder compares
 
 [The interface][ladder] separates feasible logs from returned endpoints.
