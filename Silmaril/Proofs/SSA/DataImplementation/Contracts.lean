@@ -91,11 +91,7 @@ theorem spec_valid (m : ValidModel Z) {U : Specs I} {f : S.EOp} (hc : V.OpenCont
   let d := V.ty (S.etrg f)
   have hd := V.ty_smul (S.etrg f)
   refine ⟨onExit d hd '' O, ?_, (ne.image _).ne_empty, ?_⟩
-  · rw [red]
-    change collapse J.M (recode d ((C f).tree ((V.ty (S.esrc f)).symm (V.ty (S.esrc f) x)))) w = _
-    rw [Equiv.symm_apply_apply, recode_collapse (M := J.M) _ _ hd
-      (withGhost_equivariant m.equivariant), step]
-    rfl
+  · rw [red, V.step C m.equivariant f x w, step]; rfl
   · rintro _ ⟨o, ho, rfl⟩
     obtain ⟨N, z, u, t, rfl, dis, j, q, su, fresh⟩ := good o ho
     simp only [assn, Spec.postAt, input, Model.val, Model.var] at q

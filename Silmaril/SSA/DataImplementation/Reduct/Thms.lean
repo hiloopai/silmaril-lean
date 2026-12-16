@@ -45,4 +45,15 @@ theorem tree_out (hi : J.mach.NoInvent) (hw : NomSepAlg.W1 𝔸 W)
     I.M.out c w = J.M.out (expand (V.fullCode C) c) w :=
   Proofs.tree_out V C red hm hi hw hs safe
 
+include hm in
+theorem step (f : S.EOp) (x : J.ty (F.ty (S.esrc f))) (w : W) :
+    (V.machine C).step ⟨f, V.ty (S.esrc f) x⟩ w =
+      (collapse J.M ((C f).tree x) w).map (fun O => onExit (V.ty (S.etrg f)) (V.ty_smul _) '' O) :=
+  Proofs.step V C hm f x w
+
+theorem collapse_keep (f : T.EOp) (x : J.ty (T.esrc f)) (w : W)
+    (h0 : J.mach.step ⟨f, x⟩ w ≠ some ∅) :
+    collapse J.M ((Call.keep (J := J) f).tree x) w = J.mach.step ⟨f, x⟩ w :=
+  Proofs.collapse_keep f x w h0
+
 end SSA.Ref.DataImplementation.Values

@@ -65,4 +65,22 @@ theorem tree_out (hi : J.mach.NoInvent) (hw : NomSepAlg.W1 𝔸 W)
     (withGhost_equivariant hm) (withGhost_noInvent (red.symm ▸ noInvent V C hi hw) hw)
     (withGhost_noInvent hi hw) (full_natural V C) (primitive V C red hm) hs w safe
 
+include hm in
+theorem step (f : S.EOp) (x : J.ty (F.ty (S.esrc f))) (w : W) :
+    (V.machine C).step ⟨f, V.ty (S.esrc f) x⟩ w =
+      (collapse J.M ((C f).tree x) w).map (fun O => onExit (V.ty (S.etrg f)) (V.ty_smul _) '' O) := by
+  change collapse J.M (recode (V.ty (S.etrg f))
+    ((C f).tree ((V.ty (S.esrc f)).symm (V.ty (S.esrc f) x)))) w = _
+  rw [Equiv.symm_apply_apply]
+  exact recode_collapse _ _ (V.ty_smul _) (withGhost_equivariant hm)
+
+theorem collapse_keep (f : T.EOp) (x : J.ty (T.esrc f)) (w : W)
+    (h0 : J.mach.step ⟨f, x⟩ w ≠ some ∅) :
+    collapse J.M ((Call.keep (J := J) f).tree x) w = J.mach.step ⟨f, x⟩ w := by
+  cases h : J.mach.step ⟨f, x⟩ w with
+  | some O =>
+    exact collapse_op (M := J.M) (a := ⟨.inl f, x⟩) h
+      (Set.nonempty_iff_ne_empty.mpr (fun eq => h0 (h.trans (congrArg some eq))))
+  | none => exact collapse_none.mpr (.inl (faults_op_iff.mpr h))
+
 end SSA.Ref.DataImplementation.Values.Proofs
