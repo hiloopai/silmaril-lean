@@ -57,4 +57,29 @@ theorem branches_iff (B : CAssn T (trg .cas :: Γ)) :
       exact left γ x ne sat hf
     · exact right γ ((hit_iff a v e F G γ p).1 hp)
 
+theorem learn_iff : Transfer a v e F (learn a v e G) ↔ Transfer a v e F G := by
+  constructor
+  · intro h γ p hp
+    obtain ⟨u, g, hu, ⟨hg, _⟩, j⟩ := h γ hp
+    exact ⟨u, g, hu, hg, j⟩
+  · intro h γ p hp
+    obtain ⟨u, g, hu, hg, j⟩ := h γ hp
+    obtain ⟨_, q, _, hq, _⟩ := hp
+    exact ⟨u, g, hu, ⟨hg, q, hq⟩, j⟩
+
+theorem readback_iff (γ : (interp A Fam).env Γ) (x : Val A ⊕ PUnit.{1})
+    (p : LPart A (StW A Fam) T.Fml) :
+    p ∈ (readback a v e F G).sat (γ, x) ↔
+      p ∈ ((OpSpec.postAt a v e).star (rest F G)).sat (γ, x) ∧
+        (T.sem (app (a.at γ).fam (observed ((interp A Fam).val v γ).2.1 x))).Nonempty := by
+  cases x with
+  | inl y =>
+    exact ⟨fun h => ⟨h, ((miss_iff a v e F G γ y p).1 h).2.2⟩, fun h => h.1⟩
+  | inr u =>
+    constructor
+    · rintro ⟨b, g, hb, ⟨hg, q, hq⟩, j⟩
+      exact ⟨⟨b, g, hb, hg, j⟩, q.1, hq.1⟩
+    · rintro ⟨⟨b, g, hb, hg, j⟩, q, hq⟩
+      exact ⟨b, g, hb, ⟨hg, (q, Obs.none), hq, rfl⟩, j⟩
+
 end SSA.CASStage.Proofs

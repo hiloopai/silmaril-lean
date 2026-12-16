@@ -105,6 +105,18 @@ theorem branches_iff (B : CAssn T (trg .cas :: Γ)) :
     ((OpSpec.postAt a v e).star (rest F G)).Entails B ↔ Branches a v e F G B :=
   Proofs.branches_iff a v e F G B
 
+/-- Learning satisfiability on success costs no additional resources. -/
+theorem learn_iff : Transfer a v e F (learn a v e G) ↔ Transfer a v e F G :=
+  Proofs.learn_iff a v e F G
+
+/-- On either branch the observed value has a satisfiable protocol. -/
+theorem readback_iff (γ : (interp A Fam).env Γ) (x : Val A ⊕ PUnit.{1})
+    (p : LPart A (StW A Fam) T.Fml) :
+    p ∈ (readback a v e F G).sat (γ, x) ↔
+      p ∈ ((OpSpec.postAt a v e).star (rest F G)).sat (γ, x) ∧
+        (T.sem (app (a.at γ).fam (observed ((interp A Fam).val v γ).2.1 x))).Nonempty :=
+  Proofs.readback_iff a v e F G γ x p
+
 variable {a e F G} {ξ : Comp Γ} {l : sig.LTy} {L : LTyR T.parts Γ l}
     {B : CAssn T (trg .cas :: Γ)} {r : CTm T (trg .cas :: Γ) ξ.c l .reg}
     {x : Tm sig .pure ξ.ctx (src .cas)}
