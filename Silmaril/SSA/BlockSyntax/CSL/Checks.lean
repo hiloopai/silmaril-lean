@@ -33,9 +33,12 @@ example (hw : NomSepAlg.W1 𝔸 W) (Q : FmlIn T [.base T.tid, A])
   Concurrent.join_yield hw .z (.s .z) Q F Fx.one
 
 -- The empty resource owns no obligation token. The root requires one.
-example : (entry (csl%{} : CAssn T [A])) = ∅ := by
-  ext s
-  exact ⟨(fun h => by cases congrArg Prod.snd h), False.elim⟩
+example : entry (csl%{} : CAssn T [A]) = ∅ := Concurrent.entry_emp T [A]
+
+example (H : Assn I [A]) (γ : I.env [A]) (w : W) :
+    (γ, w) ∈ entry csl%{obsA T [A] ⊤ ∅, liftA T H} ↔ w ∈ H.sat γ := by
+  rw [Concurrent.entry_lift]
+  rfl
 
 -- Condition the post on the actual immutable input and keep arbitrary resources.
 example [Nonempty T.Fml] (he : I.mach.Equivariant) (hw : NomSepAlg.W1 𝔸 W) :

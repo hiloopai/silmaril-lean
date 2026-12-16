@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BlockSyntax.CSL.Defs
+public import Silmaril.SSA.BlockSyntax.CSL.Entry
 public import Silmaril.SSA.BlockSyntax.Open
 public import Silmaril.SSA.TypedHoare.Examples
 

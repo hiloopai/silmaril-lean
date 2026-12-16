@@ -126,8 +126,8 @@ example {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type}
   Concurrent.join_yield hw .z (.s .z) Q F Fx.one
 ```
 
-An open thread may own a handle. [Concurrent.join_yield](../../../Silmaril/SSA/BlockSyntax/Concurrent/Thms.lean)
-consumes that handle, obtains the child's promised resource and preserves
+[Concurrent.join_yield](../../../Silmaril/SSA/BlockSyntax/Concurrent/Thms.lean)
+consumes the handle, obtains the child's promised resource and preserves
 the caller's frame. `join_yield_total` also requires an obligation token
 and `Below` for the child's level relative to the caller and every held
 lock level. Both use the resource support law `NomSepAlg.W1`.
@@ -144,6 +144,13 @@ starts with no handles and obligation token `obs(⊤, ∅)`. In particular,
 heap, use `obsA T Γ ⊤ ∅`. Total closure also requires discharge of the
 root's obligations at every permitted exit. The root postcondition
 describes a subpart of the final heap.
+
+To start from a state assertion `H`, use
+`entry csl%{obsA T Γ ⊤ ∅, liftA T H}`.
+[Concurrent.entry_lift](../../../Silmaril/SSA/BlockSyntax/CSL/Entry.lean)
+proves this accepts exactly the pairs `(γ, w)` with `w ∈ H.sat γ`.
+`mem_entry_obs_star` characterizes arbitrary thread assertions beside
+the root token, and `entry_emp` proves the bare `emp` case.
 
 ## A checked heap handoff
 
