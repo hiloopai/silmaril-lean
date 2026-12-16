@@ -87,11 +87,17 @@ def parent (cat : Info.Catalog) (t : Info.Target) : Result Info.Target := do
   if p.owner.header.id = t.owner.header.id ∧ pos < t.die.pos then return p
   else throw .invalid
 
+/-- DW_AT_declaration is local to a DIE. Never inherit it from a specification. -/
+def defining (t : Info.Target) : Result Unit := do
+  let some decl := t.die.attribute 0x3c | return ()
+  if (← number decl) = 0 then return () else throw .unsupported
+
 /-- Walk concrete parents up to the physical subprogram. -/
 def owner (cat : Info.Catalog) (tables : LocalTables) : Nat → Info.Target → Result Scope
   | 0, _ => .error .incomplete
   | fuel + 1, child => do
     let t ← parent cat child
+    let _ ← defining t
     let rs ← code tables t
     let s ← source cat t
     let fn := Entity.mk (identity t) (identity s)
@@ -128,8 +134,7 @@ def kind : Nat → Result DataKind
 def binding (cat : Info.Catalog) (tables : LocalTables) (id : DieId) : Result Binding := do
   let t ← target cat id
   let k ← kind t.die.tag
-  if let some decl := t.die.attribute 0x3c then
-    if (← number decl) ≠ 0 then throw .unsupported
+  let _ ← defining t
   let s ← source cat t
   if identity s ≠ id ∧ (s.die.attribute 0x2c).isSome then throw .unsupported
   let n ← name tables (if (t.die.attribute 3).isSome then t else s)
