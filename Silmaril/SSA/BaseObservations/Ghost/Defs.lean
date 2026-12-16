@@ -54,4 +54,7 @@ def framedPre (keep : Bool) (F : Fam 𝔸 A W) (Q : Set (A × W)) (D : Finset �
       Disjoint (supp (𝔸 := 𝔸) x \ (supp F ∪ supp w)) D →
       ∃ t, Join t g (if keep then w else r) ∧ (x, t) ∈ Q}
 
+/-- Postcondition on the result and the owned heap of a refill. -/
+def outputs (F : Fam 𝔸 A W) : Set (A × W) := {v | v.2 ∈ F.sat v.1}
+
 end SSA.BaseObservations

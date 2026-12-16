@@ -63,6 +63,17 @@ omit [DecidableEq 𝔸] [Infinite 𝔸] in
 theorem split_observe (hf : F.Functional) : splitPre true F Q = observePre F Q :=
   Proofs.split_observe F hf
 
+/-- Base §4.10 with no new names. For unit removal, determinacy is precision. Only the output must be strictly unique. -/
+theorem replace_zero {t : T} (R : Fam 𝔸 (El t) W)
+    (he : (M.withGhost El).Equivariant) (hi : (M.withGhost El).NoInvent)
+    (hw : NomSepAlg.W1 𝔸 W) (hd : F.Determinate) (hr : (outputs R).Subsingleton)
+    {c : Tree (ghostSig 𝔸 S El W).R (El t)}
+    (hc : (M.withGhost El).TripleTotal c {h | ∃ x, h ∈ F.sat x} (outputs R))
+    (hn : (M.withGhost El).Nb D c {h | ∃ x, h ∈ F.sat x}) :
+    (M.withGhost El).Agree c ((exhaleT S s F).bind (fun _ => inhaleT S t R))
+      {h | ∃ x, h ∈ F.sat x} :=
+  Proofs.replace_zero M F R he hi hw hd hr hc hn
+
 /-- The unrestricted wand always suffices. -/
 theorem wand_sufficient : wandPre F Q ⊆ inhalePre F Q D :=
   fun _ h x p t hp hj _ => h x p hp t hj

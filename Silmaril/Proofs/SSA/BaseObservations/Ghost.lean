@@ -223,4 +223,64 @@ theorem split_observe (hf : F.Functional) : splitPre true F Q = observePre F Q :
     rw [← hf hj hj' hp hp']
     exact hq
 
+private theorem determined {A : Type} [Nominal 𝔸 A] {U : Set (A × W)}
+    (hu : U.Subsingleton) {x : A} {r : W} (h : (x, r) ∈ U)
+    (hd : Supports (↑D : Set 𝔸) U) : supp (𝔸 := 𝔸) (x, r) ⊆ D :=
+  supp_subset fun _ f => hu (hd.smul_mem f h) h
+
+theorem replace_zero {t : T} (R : Fam 𝔸 (El t) W)
+    (he : (M.withGhost El).Equivariant) (hi : (M.withGhost El).NoInvent)
+    (hw : NomSepAlg.W1 𝔸 W) (hd : F.Determinate) (hr : (outputs R).Subsingleton)
+    {c : Tree (ghostSig 𝔸 S El W).R (El t)}
+    (hc : (M.withGhost El).TripleTotal c {h | ∃ x, h ∈ F.sat x} (outputs R))
+    (hn : (M.withGhost El).Nb D c {h | ∃ x, h ∈ F.sat x}) :
+    (M.withGhost El).Agree c ((exhaleT S s F).bind (fun _ => inhaleT S t R))
+      {h | ∃ x, h ∈ F.sat x} := by
+  intro h hh g w j
+  have H := hc.1 h hh g w j
+  have nd := (hc.2 h hh g w j).1
+  have shape : ∀ o, (M.withGhost El).ExitsTo c w o →
+      ∃ x r v, (x, r) ∈ outputs R ∧ Join r g v ∧ o = Res.mk ∅ (x, v) := by
+    rintro _ ⟨B, y, u, e, rfl⟩
+    obtain ⟨C, x, r, v, eq, hg, ⟨D', hs, hC⟩, jr, hx⟩ := H.2 _ _ _ e
+    refine ⟨x, r, v, hx, jr, eq.trans (Res.mk_congr ?_)⟩
+    have dx := hC.mono_right (determined hr hx hs)
+    rw [supp_prod] at dx
+    have dj : Disjoint C (supp (𝔸 := 𝔸) (x, v)) := by
+      rw [supp_prod, hw r g v jr, ← Finset.union_assoc, Finset.disjoint_union_right]
+      exact ⟨dx, hg⟩
+    exact fun a ha => iff_of_false (fun k => Finset.disjoint_left.mp dj k ha)
+      (Finset.notMem_empty a)
+  obtain ⟨o, eo⟩ := ((hn h hh g w j).2.1).resolve_left nd
+  obtain ⟨x, r, v, hx, jr, rfl⟩ := shape _ eo
+  have hc' : (M.withGhost El).OutIs c w {Res.mk ∅ (x, v)} := by
+    refine ⟨H.1, nd, fun o => ⟨?_, fun e => e.symm ▸ eo⟩⟩
+    intro h'
+    obtain ⟨y, u, z, hy, ju, rfl⟩ := shape _ h'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hr hy hx)
+    rw [join_func ju jr]
+    rfl
+  have hs : Supports (↑(supp (𝔸 := 𝔸) R) : Set 𝔸) (outputs R) :=
+    supports_set (fun π f _ hx => Fam.smul_mem f hx)
+  have hb := Finset.sdiff_eq_empty_iff_subset.mpr (determined hr hx hs)
+  have hv : inhaleSet R g = {Res.mk ∅ (x, v)} := by
+    ext o
+    constructor
+    · rintro ⟨y, u, z, hy, ju, _, rfl⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hr (show (y, u) ∈ outputs R from hy) hx)
+      rw [join_func (join_comm ju) jr, hb]
+      rfl
+    · rintro rfl
+      exact ⟨x, r, v, hx, join_comm jr, by rw [hb]; exact disjoint_bot_left, by rw [hb]⟩
+  obtain ⟨e, hp⟩ := hh
+  let a : (ghostSig 𝔸 S El W).Act := ⟨.inr (.inhale t), R⟩
+  let b : (ghostSig 𝔸 S El W).Act := ⟨.inr (.exhale s), F⟩
+  have inh : (M.withGhost El).step a g = some {Res.mk ∅ (x, v)} := congrArg some hv
+  have exh : (M.withGhost El).step b w = some {Res.mk ∅ (e, g)} := by
+    change orFault (exhaleSet F w) = _
+    rw [exhaleSet_eq hd (join_comm j) hp hw, orFault_singleton]
+    rfl
+  exact (hc'.out_eq (outIs_op inh)).trans (out_op_bind_uniq he hi
+    (d := fun _ => inhaleT S t R) (fun π f _ => Tree.supports_op (supp_supports a) π f) exh).symm
+
 end SSA.BaseObservations.Proofs
