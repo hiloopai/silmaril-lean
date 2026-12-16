@@ -4,6 +4,10 @@
 [theorems](../../../Silmaril/Dwarf/Names/Thms.lean) use the namespace
 `Silmaril.Dwarf.Names`. See [sources and coverage](README.md).
 
+For multi-unit tables, parent entries and independent byte grammars, use
+the [bounded name-index reader](name-index.md). The profiles below
+describe the original symbol and range projections.
+
 ## Reading one set
 
 Each parser consumes one bounded contribution and leaves the next unread.
