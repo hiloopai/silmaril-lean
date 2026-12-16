@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BaseObservations.Names.Defs
+public import Silmaril.SSA.Krishnaswami.Ref.GhostLaws.Thms
 import Silmaril.Proofs.SSA.BaseObservations.Names
 
 /-! Silmaril proofs for Neel Krishnaswami's λ_lab with assertions.
@@ -87,5 +88,15 @@ theorem cofinite_emp (w : Heap N) :
     (∃ D : Finset N, ∀ _x ∉ D, w = emp) ↔ w = emp :=
   ⟨fun ⟨D, h⟩ => (Infinite.exists_notMem_finset D).elim fun x hx => h x hx,
     fun h => ⟨∅, fun _ _ => h⟩⟩
+
+open Ref in
+/-- In the closed context, returning the chosen location is already a complete
+test of the premise that every location denotes a name (Lean §5). -/
+theorem new_inhale_iff {W : Type} [NomSepAlg N W] {G : Sig} {I : Ref.Model N G W}
+    (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (hw : NomSepAlg.W1 N W) :
+    let k : RTm I [.base I.loc] (.arr (.base I.loc)) .reg := .app .stoup (.var .z)
+    AgreeReg (.new k) (.inhale (.base I.loc) .emp k) .emp ↔ Function.Surjective I.ofName :=
+  Proofs.new_inhale_iff he hi hw
 
 end SSA.BaseObservations.Names

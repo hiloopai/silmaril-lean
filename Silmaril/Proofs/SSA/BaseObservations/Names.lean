@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BaseObservations.Names.Defs
+public import Silmaril.SSA.Krishnaswami.Ref.GhostLaws.Thms
 import Silmaril.Proofs.SSA.BaseObservations.Family
 
 public section
@@ -194,5 +195,37 @@ theorem finite_or_cofinite (U : Set N) (D : Finset N) (h : Supports (↑D : Set 
   have m := h.smul_mem e ha
   change π a ∈ U at m
   rwa [show π a = b from FinPerm.swap_apply_left _ _] at m
+
+open Ref Machine in
+theorem new_inhale_iff {W : Type} [NomSepAlg N W] {G : Sig} {I : Ref.Model N G W}
+    (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (hw : NomSepAlg.W1 N W) :
+    let k : RTm I [.base I.loc] (.arr (.base I.loc)) .reg := .app .stoup (.var .z)
+    AgreeReg (.new k) (.inhale (.base I.loc) .emp k) .emp ↔ Function.Surjective I.ofName := by
+  constructor
+  · intro H x
+    let F := (Assn.emp : Assn I [.base I.loc]).fam ()
+    have eq := H ()
+    simp only [RTm.den, Model.val_var] at eq
+    change I.M.Agree (I.new.bind fun l => Tree.ret (I.ofName l))
+      ((I.inhale (.base I.loc) F).bind Tree.ret) {emp} at eq
+    rw [Tree.bind_ret] at eq
+    let Q : Set (I.base I.loc × W) := {v | v.1 ∈ Set.range I.ofName}
+    have hs : Supports (↑(∅ : Finset N) : Set N) Q := by
+      apply supports_set
+      rintro π _ ⟨y, h⟩ ⟨l, rfl⟩
+      exact ⟨π l, I.ofName_smul π l⟩
+    have hp : Supports (↑(∅ : Finset N) : Set N) ({emp} : Set W) := by
+      intro π _
+      rw [Set.smul_set_singleton, NomSepAlg.smul_emp]
+    have ht : I.M.Triple (I.new.bind fun l => Tree.ret (I.ofName l)) {emp} Q :=
+      Triple.bind (withGhost_equivariant he) (Tree.supports_op (supp_supports _))
+        (supports_newPost hp ∅) hs (triple_new hp ∅).1
+        (fun l => Triple.ret hs (fun _ _ => ⟨l, rfl⟩))
+    have H' := (inhale_iff I.mach F hw hs).mp (ht.of_agree eq)
+    exact H' (show emp ∈ ({emp} : Set W) from rfl) x emp emp rfl (join_emp emp)
+      (by simp [NomSepAlg.supp_emp])
+  · intro hs
+    exact AgreeReg.newInhale he hi hw hs _ _
 
 end SSA.BaseObservations.Names.Proofs
