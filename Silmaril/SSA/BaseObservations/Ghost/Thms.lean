@@ -43,6 +43,26 @@ theorem wand_strict (z : 𝔸) :
       inhalePre (names 𝔸 W) Q {z} = Set.univ ∧ wandPre (names 𝔸 W) Q = ∅ :=
   Proofs.wand_strict z
 
+/-- Exact removal test even when the witness or remainder is ambiguous. -/
+theorem exhale_framed (hw : NomSepAlg.W1 𝔸 W) (hq : Supports (↑D : Set 𝔸) Q) :
+    (M.withGhost El).Triple (exhaleT S s F) P Q ↔ P ⊆ framedPre false F Q D :=
+  Proofs.exhale_framed M F hw hq
+
+/-- Exact observation test without functionality. -/
+theorem observe_framed (hw : NomSepAlg.W1 𝔸 W) (hq : Supports (↑D : Set 𝔸) Q) :
+    (M.withGhost El).Triple (observeT S s F) P Q ↔ P ⊆ framedPre true F Q D :=
+  Proofs.observe_framed M F hw hq
+
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+/-- With determinacy, every split gives the same witness and remainder. -/
+theorem split_exhale (hd : F.Determinate) : splitPre false F Q = exhalePre F Q :=
+  Proofs.split_exhale F hd
+
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+/-- For observation, only the witness needs to be unique. -/
+theorem split_observe (hf : F.Functional) : splitPre true F Q = observePre F Q :=
+  Proofs.split_observe F hf
+
 /-- The unrestricted wand always suffices. -/
 theorem wand_sufficient : wandPre F Q ⊆ inhalePre F Q D :=
   fun _ h x p t hp hj _ => h x p hp t hj

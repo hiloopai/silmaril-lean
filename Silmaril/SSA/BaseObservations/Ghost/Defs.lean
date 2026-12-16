@@ -40,4 +40,18 @@ noncomputable def names (𝔸 W : Type) [DecidableEq 𝔸] [Infinite 𝔸] [NomS
     intro π _ _
     rw [Set.smul_set_singleton, NomSepAlg.smul_emp]⟩
 
+/-- The two unrestricted formulas of §3.8 in the Boolean interpretation.
+For exhale test the remainder. For observe (keep = true) test the input. -/
+def splitPre (keep : Bool) (F : Fam 𝔸 A W) (Q : Set (A × W)) : Set W :=
+  {h | (∃ x r p, Join r p h ∧ p ∈ F.sat x) ∧
+    ∀ x r p, Join r p h → p ∈ F.sat x → (x, if keep then h else r) ∈ Q}
+
+/-- The owned input supplies a split. Further witnesses can appear when
+a frame is added. Test all such splits with private names fresh for Q. -/
+def framedPre (keep : Bool) (F : Fam 𝔸 A W) (Q : Set (A × W)) (D : Finset 𝔸) : Set W :=
+  {h | (∃ x r p, Join r p h ∧ p ∈ F.sat x) ∧
+    ∀ g w, Join h g w → ∀ x r p, Join r p w → p ∈ F.sat x →
+      Disjoint (supp (𝔸 := 𝔸) x \ (supp F ∪ supp w)) D →
+      ∃ t, Join t g (if keep then w else r) ∧ (x, t) ∈ Q}
+
 end SSA.BaseObservations

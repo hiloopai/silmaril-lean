@@ -134,4 +134,93 @@ theorem wand_strict (z : 𝔸) :
   · intro h H
     exact H z emp rfl h (join_emp h) rfl
 
+private def events {A : Type} [Nominal 𝔸 A] (keep : Bool) (R : Fam 𝔸 A W) (w : W) :
+    Set (Res 𝔸 (A × W)) :=
+  {o | ∃ x r p, Join r p w ∧ p ∈ R.sat x ∧
+    o = Res.mk (supp (𝔸 := 𝔸) x \ (supp R ∪ supp w)) (x, if keep then w else r)}
+
+private theorem split_iff (keep : Bool) (a : S.Act) (R : Fam 𝔸 (S.R a) W)
+    {U : Set (S.R a × W)} (step : ∀ w, M.step a w = orFault (events keep R w))
+    (hw : NomSepAlg.W1 𝔸 W) (hq : Supports (↑D : Set 𝔸) U) :
+    M.Triple (Tree.op a) P U ↔ P ⊆ framedPre keep R U D := by
+  have avoidsFrame {h g w : W} (j : Join h g w) (x : S.R a) :
+      Disjoint (supp (𝔸 := 𝔸) x \ (supp R ∪ supp w)) (supp g) := by
+    rw [hw h g w j]
+    exact Finset.disjoint_left.mpr fun _ hx hg =>
+      (Finset.mem_sdiff.mp hx).2 (Finset.mem_union_right _ (Finset.mem_union_right _ hg))
+  constructor
+  · intro ht h hh
+    obtain ⟨_, he, _⟩ := ht.of_op h hh emp h (join_emp h)
+    rw [step] at he
+    obtain ⟨_, x, r, p, j, hp, _⟩ := hasOutcome he
+    refine ⟨⟨x, r, p, j, hp⟩, ?_⟩
+    intro g w hj x' r' p' j' hp' hd
+    obtain ⟨O, he, hr⟩ := ht.of_op h hh g w hj
+    rw [step] at he
+    rw [← orFault_eq_some he] at hr
+    obtain ⟨B, y, v, t, e, hb, hc, jv, hqv⟩ := hr _ ⟨x', r', p', j', hp', rfl⟩
+    exact ExecutionComparison.Names.frame_rep e.symm hc ⟨D, hq, hd⟩ hb (avoidsFrame hj x') jv hqv
+  · intro H
+    apply Machine.Triple.op
+    intro h hh g w hj
+    obtain ⟨⟨x, r, p, j, hp⟩, hh'⟩ := H hh
+    obtain ⟨v, _, hv⟩ := join_assoc (join_comm j) hj
+    have hn : (events keep R w).Nonempty := ⟨_, x, v, p, join_comm hv, hp, rfl⟩
+    refine ⟨_, by rw [step, orFault, ite_eq_right hn.ne_empty], ?_⟩
+    rintro o ⟨y, u, k, ju, hk, he⟩
+    let L := supp (𝔸 := 𝔸) R ∪ supp w
+    let B := supp (𝔸 := 𝔸) y \ L
+    obtain ⟨π, fix, hd⟩ := exists_fresh_perm B L D Finset.sdiff_disjoint
+    have fixed {z : W} (hz : supp (𝔸 := 𝔸) z ⊆ supp w) : π • z = z :=
+      supp_supports z π (fun b hb => fix b (Finset.mem_union_right _ (hz hb)))
+    have hwu := hw u k w ju
+    have hu : π • u = u := fixed (by rw [hwu]; exact Finset.subset_union_left)
+    have hk' := Fam.smul_mem (fun b hb => fix b (Finset.mem_union_left _ hb)) hk
+    rw [fixed (z := k) (by rw [hwu]; exact Finset.subset_union_right)] at hk'
+    have eB : B.map π.toEmbedding = supp (π • y) \ L := by
+      rw [show B = _ \ L from rfl, Finset.map_sdiff_perm, ← supp_smul, FinPerm.map_eq_of_fixes fix]
+    rw [eB] at hd
+    obtain ⟨t, jt, ht⟩ := hh' g w hj (π • y) u k ju hk' hd
+    refine ⟨_, π • y, t, _, ?_, avoidsFrame hj (π • y), ⟨D, hq, hd⟩, jt, ht⟩
+    have so : supp (𝔸 := 𝔸) o ⊆ L := by
+      cases keep with
+      | false => exact exhaleSet_supp hw ⟨y, u, k, ju, hk, he⟩
+      | true => exact observeSet_supp ⟨y, u, k, ju, hk, he⟩
+    rw [← supp_supports o π (fun b hb => fix b (so hb)), he, Res.smul_mk]
+    change Res.mk (B.map π.toEmbedding) (π • y, π • (if keep then w else u)) = _
+    rw [eB]
+    cases keep <;> simp [fixed (Finset.Subset.refl _), hu, L]
+
+theorem exhale_framed (hw : NomSepAlg.W1 𝔸 W) (hq : Supports (↑D : Set 𝔸) Q) :
+    (M.withGhost El).Triple (exhaleT S s F) P Q ↔ P ⊆ framedPre false F Q D := by
+  exact split_iff (M.withGhost El) false ⟨.inr (.exhale s), F⟩ F (fun _ => rfl) hw hq
+
+theorem observe_framed (hw : NomSepAlg.W1 𝔸 W) (hq : Supports (↑D : Set 𝔸) Q) :
+    (M.withGhost El).Triple (observeT S s F) P Q ↔ P ⊆ framedPre true F Q D := by
+  exact split_iff (M.withGhost El) true ⟨.inr (.observe s), F⟩ F (fun _ => rfl) hw hq
+
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+theorem split_exhale (hd : F.Determinate) : splitPre false F Q = exhalePre F Q := by
+  ext h
+  constructor
+  · rintro ⟨⟨x, r, p, hj, hp⟩, hq⟩
+    exact ⟨x, r, p, hj, hp, hq x r p hj hp⟩
+  · rintro ⟨x, r, p, hj, hp, hq⟩
+    refine ⟨⟨x, r, p, hj, hp⟩, ?_⟩
+    intro y t u hj' hp'
+    obtain ⟨rfl, rfl⟩ := hd hj hj' hp hp'
+    exact hq
+
+omit [DecidableEq 𝔸] [Infinite 𝔸] in
+theorem split_observe (hf : F.Functional) : splitPre true F Q = observePre F Q := by
+  ext h
+  constructor
+  · rintro ⟨⟨x, r, p, hj, hp⟩, hq⟩
+    exact ⟨x, r, p, hj, hp, hq x r p hj hp⟩
+  · rintro ⟨x, r, p, hj, hp, hq⟩
+    refine ⟨⟨x, r, p, hj, hp⟩, ?_⟩
+    intro y t u hj' hp'
+    rw [← hf hj hj' hp hp']
+    exact hq
+
 end SSA.BaseObservations.Proofs

@@ -74,6 +74,13 @@ theorem shares_not_W2 (N : Type) [DecidableEq N] [Infinite N] :
     NomSepAlg.W1 N (ShareHeap N) ∧ ¬ NomSepAlg.W2 N (ShareHeap N) :=
   Proofs.shares_not_W2 N
 
+/-- Both bare split formulas can miss witnesses provided by the frame. -/
+theorem frame_witness (keep : Bool) (l : N) :
+    let Q : Set ((Unit ⊕ Unit) × Heap N) := {v | v.1 = .inl ()}
+    Supports (∅ : Set N) Q ∧ emp ∈ splitPre keep (frameChoice l) Q ∧
+      emp ∉ framedPre keep (frameChoice l) Q ∅ :=
+  Proofs.frame_witness keep l
+
 /-- An unguarded inhale can return the address stored in the new cell. -/
 theorem pointer_exception (a : N) :
     (heapMachine N).step ⟨HKind.alloc, .name a⟩ Heap.empty ≠

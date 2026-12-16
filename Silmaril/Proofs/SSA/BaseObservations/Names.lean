@@ -204,4 +204,23 @@ theorem unsupported_union :
     simp only [Heap.single_dom, Finset.singleton_inj] at eq
     omega
 
+theorem frame_witness (keep : Bool) (l : N) :
+    let Q : Set ((Unit ⊕ Unit) × Heap N) := {v | v.1 = .inl ()}
+    Supports (∅ : Set N) Q ∧ emp ∈ splitPre keep (frameChoice l) Q ∧
+      emp ∉ framedPre keep (frameChoice l) Q ∅ := by
+  refine ⟨supports_set ?_, ⟨⟨.inl (), emp, emp, join_emp _, rfl⟩, ?_⟩, ?_⟩
+  · rintro π _ ⟨x, h⟩ rfl
+    rfl
+  · rintro (x | x) r p hj hp
+    · rfl
+    · change p = Heap.single l (.num 0) at hp
+      subst p
+      have hn : l ∈ (emp : Heap N).dom := mem_dom_left (join_comm hj) (by simp)
+      exact (Finset.notMem_empty l hn).elim
+  · intro H
+    let g := Heap.single l (.num 0)
+    obtain ⟨t, _, h⟩ := H.2 g g (join_comm (join_emp g)) (.inr ()) emp g
+      (join_comm (join_emp g)) rfl disjoint_bot_right
+    cases h
+
 end SSA.BaseObservations.Names.Proofs

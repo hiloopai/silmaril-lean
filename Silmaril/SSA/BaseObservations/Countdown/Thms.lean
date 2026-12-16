@@ -52,6 +52,19 @@ theorem no_natural_variant (w : W) :
     ¬ ∃ rank : Phase → ℕ, ∀ y x, Back w y x → rank y < rank x :=
   Proofs.no_natural_variant w
 
+/-- If the simulator discards all runs, even two pure deterministic bodies can give a false simulation. -/
+theorem discarded_simulation (w : W) :
+    let m : Unit → Tree S.R Count := fun _ => stop
+    M.out ((repeatBody ()).bind (hat m)) w = M.out (stop.bind down) w ∧
+      M.out (Tree.dagger repeatBody ()) w ≠ M.out (stop.bind (Tree.dagger down)) w :=
+  Proofs.discarded_simulation w
+
+/-- A natural rank suffices on a well-founded transition system with at most one successor. -/
+theorem deterministic_variant {X : Type} (R : X → X → Prop) (hf : WellFounded R)
+    (hu : ∀ x y z, R y x → R z x → y = z) :
+    ∃ rank : X → ℕ, ∀ y x, R y x → rank y < rank x :=
+  Proofs.deterministic_variant R hf hu
+
 /-- Without decrease the unfolding test accepts every candidate,
 including immediate return, whose observation differs from bottom. -/
 theorem repeat_unfold (u : Unit → Tree S.R Unit) :

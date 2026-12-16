@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Krishnaswami.Model.HeapMachine.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.Tok.Thms
 public import Silmaril.SSA.Krishnaswami.Ghost.Total.Thms
+public import Silmaril.SSA.BaseObservations.Ghost.Thms
 import Silmaril.Proofs.SSA.BaseObservations.Family
 
 /-! Examples for Neel Krishnaswami's λ_lab §§1, 3.8, 8.
@@ -37,5 +38,12 @@ def halves (l : N) : Fam N N (ShareHeap N) :=
     intro π h x
     rw [Set.smul_set_singleton, FMap.smul_single, h l (Finset.mem_singleton_self l)]
     rfl⟩
+
+/-- The right witness becomes available only when the named heap cell is present. -/
+def frameChoice (l : N) : Fam N (Unit ⊕ Unit) (Heap N) :=
+  ⟨Sum.elim (fun _ => {Heap.empty}) (fun _ => {Heap.single l (.num 0)}), {l}, by
+    rintro π h (x | y)
+    · simp [Heap.smul_empty]
+    · simp [Heap.smul_single, h l (Finset.mem_singleton_self _)]⟩
 
 end SSA.BaseObservations.Names

@@ -230,4 +230,30 @@ theorem no_natural_variant (w : W) :
   let k := rank (.inl ())
   exact Nat.lt_irrefl k (lt_of_le_of_lt (lower k) (h _ _ ((entry_edges w _).mpr ⟨⟨k⟩, rfl⟩)))
 
+theorem discarded_simulation (w : W) :
+    let m : Unit → Tree S.R Count := fun _ => stop
+    M.out ((repeatBody ()).bind (hat m)) w = M.out (stop.bind down) w ∧
+      M.out (Tree.dagger repeatBody ()) w ≠ M.out (stop.bind (Tree.dagger down)) w := by
+  constructor
+  · rw [repeatBody, Tree.ret_bind]
+    exact (stalled (fun n => Tree.ret (Sum.inr n : Unit ⊕ Count)) w).out_eq (stalled down w)
+  · rw [repeat_bottom]
+    intro h
+    have k := stalled (Tree.dagger down) w
+    exact k.2.1 (((out_eq_iff.mp h.symm).2 k.1).2.mpr M.diverges_bot)
+
+theorem deterministic_variant {X : Type} (R : X → X → Prop) (hf : WellFounded R)
+    (hu : ∀ x y z, R y x → R z x → y = z) :
+    ∃ rank : X → ℕ, ∀ y x, R y x → rank y < rank x := by
+  classical
+  let step (x : X) (r : ∀ y, R y x → ℕ) :=
+    if e : ∃ y, R y x then r e.choose e.choose_spec + 1 else 0
+  refine ⟨hf.fix step, fun y x h => ?_⟩
+  have e : ∃ y, R y x := ⟨y, h⟩
+  rw [hf.fix_eq step x]
+  simp only [step, dite_eq_left e]
+  change hf.fix step y < hf.fix step e.choose + 1
+  rw [hu x e.choose y e.choose_spec h]
+  exact Nat.lt_succ_self _
+
 end SSA.BaseObservations.Countdown.Proofs
