@@ -30,4 +30,26 @@ def Check (nb : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
   | _, _, _, .observe _ P r => Owned P ∧ Check nb r
   | _, _, _, .inhale _ P r => nb = false ∧ Known P ∧ Check nb r
 
+open BaseStructure Standard Escape Parameters
+variable {Γ Δ : Ctx sig} {A : sig.Ty}
+
+/-- Either rebuild nonblocking directly, or restore it by a test at the exit. -/
+def Eligible (c : RTm (model N) Γ (.arr A) .reg) (Q : Assn (model N) (A :: Addr :: Γ))
+    (σ : Subst Γ Δ) : Prop :=
+  Check true c ∨ Check false c ∧ ExitGuard.Separates (freshExit (Q.substS σ.lift.lift)) ((freshExit Q).substS σ.lift)
+
+/-- Single typing in the residual S2 test. The location is fresh on entry,
+and the return witness need only avoid the original parameters. -/
+noncomputable def trial (p : Code N Γ) : Site.J N :=
+  .reg .tot ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk (p.P.wk.and .fresh) Fx.nbOnly
+
+/-- Original derivations where the producer passes the code test at each
+replacement. Existing footprint certificates can be used at any subtree. -/
+inductive Supported : Site.J N → Prop
+  | infer {X : Site.J N → Prop} {b j} : NoReplace b → Step (specs N) (HeapTypicality.effects N) X b j →
+      (∀ i, X i → Supported i) → Supported j
+  | replace (s : Site N) : (∀ {Δ} (σ : Subst s.Γ Δ), Eligible s.c s.Q σ) →
+      Supported s.produce → Supported s.left → Supported s.right → Supported s.equation
+  | previous {j} : WithFootprints j → Supported j
+
 end SSA.BasePreservation.ProtectedNames
