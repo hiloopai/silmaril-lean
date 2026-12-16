@@ -112,12 +112,25 @@ release-acquire (RA). **At this revision it is a written premise** for
 the atomic stage. Removing `observe` from the interface is a later
 design question (`ra/later.md` §9).
 
+Silmaril’s [mixed atomic safety proofs](mixed-safety.md) formalize
+these conditions as `HeapOnly`, `NoCell` and `Visible`.
+For functional families, `visible_iff` characterizes preservation
+of all replies and faults. `aPart_observe` proves the typed rule
+with `NoCell`. A functional test for the presence of a cell refutes
+the unrestricted interface clause for this relation.
+
 ## Can SC validity rule out RA races?
 
 In `notes/concurrent/ra/later.md` §8 Krishnaswami withdraws the proposed
 separation. The [independent SC test](resource-bounds-5f29657e.md#why-the-read-before-join-fails)
 shows a local fault just after fork, before the child writes. The
 parent has given away the cell.
+
+In [N5](../krishnaswami-runs.md#validity-and-the-pool-order) the
+parent joins **before** reading. Run validity gives the cell back
+with its original zero. Nodewise safety fails for that precise post
+because the join annotation admits other values. This explains why
+the safety-based RA theorem alone cannot settle the new claim.
 
 For a step-1 `Over` model, choose the theorem by its starting point.
 
@@ -134,7 +147,12 @@ For a step-1 `Over` model, choose the theorem by its starting point.
   faults is the missing implication. Retaining the actual memory
   frame and the final current view needs an exit argument as well.
 
-The sketch gives no order on atomic programs or open RA observers.
+On the SC side, Silmaril’s [closed scheduler correspondence](closed-outcomes.md)
+preserves the indexed post and excludes scheduler faults. Blocking
+equals joint deadlock when every defined action has an outcome (I0).
+In general, a reachable action with an empty outcome set can also
+block. See `Related.blocked_iff` (P5) and `subset_iff` (P6).
+The RA sketch gives no order on atomic programs or open RA observers.
 
 ## Other consequences of decision 67
 
