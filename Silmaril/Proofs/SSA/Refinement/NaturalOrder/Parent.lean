@@ -52,7 +52,6 @@ def Covers (σ : Config A) (t : A) (I : Finset A) : Prop :=
   ∀ s, s ≠ t → s ∉ I → σ.pool.val s = none
 
 abbrev result (_l : A) : Code A := Tree.ret (.num 2)
-abbrev serialTree (l : A) : Code A := write l (.num 2) (result l)
 abbrev readyPool (T : Table A) (l t : A) (o : Option (Std.Fml A)) :=
   Cfg.one T t (result l) (part l (.num 2)) o
 
@@ -63,7 +62,7 @@ inductive Stage (T : Table A) (l t : A) (o : Option (Std.Fml A)) : Config A → 
   | active {σ a k I n} : Lock σ l a k → Phase σ l a t k I n → Covers σ t I →
       Shadow σ T t o a I → Stage T l t o σ n
   | read : Stage T l t o (Cfg.one T t (NaturalOrder.read l Tree.ret) (part l (.num 2)) o) 1
-  | write : Stage T l t o (Cfg.one T t (serialTree l) (part l (.num 0)) o) 1
+  | write : Stage T l t o (Cfg.one T t (serial l) (part l (.num 0)) o) 1
   | done : Stage T l t o (readyPool T l t o) 0
 
 variable {I : Finset A} {n : ℕ} {T : Table A} {o : Option (Std.Fml A)}
