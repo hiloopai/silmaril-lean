@@ -6,7 +6,7 @@
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
 The [rule comparisons below](#what-the-rules-claim) supplement them
-through [97cc6e1a2e](https://github.com/hiloopai/silmaril-lean/commit/97cc6e1a2eac1785c2f3bcfb1a11841e09322a77)
+through [2a81f1bb08](https://github.com/hiloopai/silmaril-lean/commit/2a81f1bb08b9936f331b875280c66359d1ce9cbe)
 on 16 December 2026. This edition also gives a
 [standard-heap client for the two record equations](#base-19-record-equations).
 [Historical checks](checks.md) identify the exact revisions used for
@@ -186,6 +186,13 @@ concern conclusions still lacking a proof or refutation at the written premises.
   Open comparisons already split by part. Scheduler
   [fairness](../../ssa-fair-pools.md), propagation and eventual legal
   transfer have separate premises.
+- **Threads §10.5 (1274–1285) proved.** For a valid exhaling filling,
+  [`ctxEq_exhale_bot`](../../../../Silmaril/SSA/ParallelAudit/Release/Thms.lean)
+  equates exhale followed by divergence with immediate divergence
+  in every pinned safe, non-stopping program with holes, under the
+  region adequacy hypotheses. A context can bypass the hole and
+  return. An open observer can detect the release at the very same
+  standard contract. General closed loop simulation remains open.
 
 ### [Threaded syntax and laws](coverage/laws.md)
 
@@ -228,6 +235,14 @@ concern conclusions still lacking a proof or refutation at the written premises.
   divergence transfer](../../ssa-local-divergence.md) fails.
   [Safe quotient iteration](../../../../Silmaril/SSA/QuotientIteration/README.md)
   controls return names. Unrestricted many-to-one uniformity fails.
+- **Correction to model §5.1, D9.** For non-stopping pool order,
+  [`bind_order_iff`](coverage/concurrency.md#new-results) needs safety
+  of the right composite in addition to ordered prefixes, a source
+  post and ordered continuations on that post. A common post suffices
+  under the support, monotonicity and machine assumptions. With
+  only a source post, the right prefix can return an extra value
+  whose continuation reads an absent cell. This refutes the safety
+  requirement of the order. Raw observation inclusion is a separate test.
 - **Machine and safety corrections.** Exclude observers that guess a
   name or reveal a private name literally. Either change can break
   associativity of observation bind. Hiding a witness can fail if
@@ -686,8 +701,7 @@ right denotation can still be underivable.
 | --- | --- |
 | 1. Base §4.11, theory §1.9 (318–339), proof §1.9 | Decide the two [final record equations](#base-19-record-equations) for arbitrary premises satisfying §4.1. Test inputs with name-carrying arguments and replacement. For meet, consider domains joined by a path of compatible parts. For hiding, retain arbitrary witness sorts. |
 | 2. Powerset §7.1, S2–S4 (1316–1332) | Check weakening, value substitution and stoup substitution for one **finite equation proof** with substitution- and frame-stable signature leaves. [Pointwise structural proofs](../../../../Silmaril/SSA/AssertionPowerset/Equations/Thms.lean) do not supply this for arbitrary refined premises. Finite S5 and S8 are settled under the full predicate oracle. |
-| 3. Threads §10.5 (1274–1285) | Check the **closed contextual** equation between bottom and exhale followed by bottom, for every admitted enclosing program. The [failure with open frames](comparisons/contexts.md#scope-of-414) does not refute it. [#12710](coverage/parallel.md) covers a fault-free pool with the thread already active. A context may never reach the hole. General loop simulation is a different question. |
-| 4. Base §7 (2704–2746), theory §§7.1–2 | Extend [sequential implementation maps](../ssa-implementation-maps.md#scope) to the stated images of non-heap data types and logical sorts. Transport binders, assertions, effects, exact axiom images and the safe-input reduct comparison. Keep heap actions and ghost formers fixed. A satisfaction theorem for a different sentence language does not transport a `Der` proof. |
+| 3. Base §7 (2704–2746), theory §§7.1–2 | Extend [sequential implementation maps](../ssa-implementation-maps.md#scope) to the stated images of non-heap data types and logical sorts. Transport binders, assertions, effects, exact axiom images and the safe-input reduct comparison. Keep heap actions and ghost formers fixed. A satisfaction theorem for a different sentence language does not transport a `Der` proof. |
 
 **A separate counterexample to check.** Proof §1.9 (284–292)
 and Base §9 item 12 withdraw the old dead-store premise at a single

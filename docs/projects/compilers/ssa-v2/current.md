@@ -24,12 +24,12 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`97cc6e1a2e`](https://github.com/hiloopai/silmaril-lean/commit/97cc6e1a2eac1785c2f3bcfb1a11841e09322a77),
+Public main through [`2a81f1bb08`](https://github.com/hiloopai/silmaril-lean/commit/2a81f1bb08b9936f331b875280c66359d1ce9cbe),
 16 December 2026, plus the record corollaries and client below.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 The cutoff precedes the merge of that guide. The numbered
-[import tests](current-api.tsv) cover 84 merged proof PRs.
+[import tests](current-api.tsv) cover 86 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
 [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
 and [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
@@ -45,9 +45,9 @@ are reproducible at their own revisions.
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
 | [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Recovery up to equations holds. |
 | [Models](coverage/models.md) · #12693, #12697, #12700, #12704, #12707, #12711 | Early segment conditions fail left unit. Fractional inhale can block. The integer-loop Π⁰₂ lower bound survives one observable return. Finite inversion and lifting of simple equations use all predicates. Frame elimination needs frame-stable leaves. Reflection fails even in finite proofs. |
-| [Parallel and fork](coverage/parallel.md) · #12701, #12710 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. Functional ghost observation implements the closed case split. An active diverging thread prevents pool exits. |
+| [Parallel and fork](coverage/parallel.md) · #12701, #12710, #12715 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. Functional ghost observation implements the closed case split. Even in an enclosing program, exhale before divergence preserves closed outcomes under the adequacy premises. An open observer sees the release. |
 | [Threaded laws](coverage/laws.md) · #12709 | Equal arrow grades characterize label meet as a greatest lower bound. Handle uniqueness allows a returned live handle. A refill can block under interference. Cancellation with a finite vector is valid under precision and availability. Measured simulation has a derivation. |
-| [Concurrent machine](coverage/concurrency.md) · #12712 | At empty tokens, open equivalence of embedded trees gives fixed-frame agreement under the stated model laws. Removing the support bound can invalidate witness hiding. Literal fork–join defeats outer transfer of every effect promise. |
+| [Concurrent machine](coverage/concurrency.md) · #12712, #12717 | At empty tokens, open equivalence of embedded trees gives fixed-frame agreement under the stated model laws. Removing the support bound can invalidate witness hiding. D9 needs safety of the right composite. Literal fork–join defeats outer transfer of every effect promise. |
 | [Base semantics](coverage/base.md) · #12703 | Precise framed tests correct the informal ghost preconditions. Finite-vector replacement is valid. M12 identifies a unique total local result at one owned input. An unbounded countdown needs more than a natural rank. |
 
 Base §7 explicitly allows images of data and logical sorts. The
@@ -190,7 +190,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **807 names, 156 individual imports, 56 worked examples**. Set `JOBS` to run
+Expect **814 names, 156 individual imports, 56 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The checks run in three stages.
 
 1. Verifies the notice, index digests, source paths represented by
