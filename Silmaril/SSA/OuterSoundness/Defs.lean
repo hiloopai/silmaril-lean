@@ -104,4 +104,14 @@ inductive Der (Sg : Specs I) (𝓔 : CEffAlg T) (Ax : CAx T) : CJudg T 𝓔 → 
       Der Sg 𝓔 Ax (.reg .part L r P ε) → Der Sg 𝓔 Ax (.reg .part L r' P ε') →
       Der Sg 𝓔 Ax (.eqReg true L r r' P)
 
+/-- Each admissible heap can also be tested with no lock or thread tokens.
+The obligation token may change for this test. -/
+def AdmitsEmptyTokens (T : ThrModel I) (U : Set (LPart 𝔸 W T.Fml)) : Prop :=
+  ∀ q ∈ U, ∃ o, ((q.1.1, emp), o) ∈ U
+
+/-- Label counterpart of `DeterministicRule.Sequential`. The underlying
+base trees can use ghosts, choices and loops. -/
+def SequentialLabel {Γ : Ctx S} {l k : S.LTy} (t : CTm T Γ l (.lab k)) : Prop :=
+  ∀ γ e, ∃ a : I.T (I.lab l), t.den γ e = Tree.thrF a
+
 end SSA.OuterSoundness
