@@ -49,7 +49,8 @@ theorem Table.Complies.node (h : t.Complies c) (hc : t.Correct root key ir expec
   Proofs.Dwarf.Types.Entries.Layout.node h hc hn
 
 /-- At each ordinal, the storage graph and the extended layout describe the same child. -/
-theorem Node.Describes.slot {d : Info.Target} {k : RecordKind} {b j : Nat} {ms : List Member} {f : Slot}
+theorem Node.Describes.slot {d : Info.Target} {k : RecordKind} {b j : Nat} {ms : List Member}
+    {f : Slot}
     (hn : n.Describes c t d) (hs : n.shape = .record k b ms) (hf : n.slots[j]? = some f) :
     ms[j]? = some f.member ∧ ∃ x, (children d)[j]? = some x ∧
       f.Describes c t x k b n.alignment.bytes :=
