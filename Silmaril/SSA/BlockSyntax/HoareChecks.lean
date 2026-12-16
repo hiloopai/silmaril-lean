@@ -46,6 +46,9 @@ example : ssa_post%[M, [w], w] {
     ssa_refs%[Scalar.backend] (%arg : w) { after(%arg) }
   } = after .here := rfl
 
+#guard_msgs (drop info) in
+#check_failure ssa_refs%[Scalar.backend] (%unused : true) { Nat.zero() }
+
 example :
     (ssa_partial%[M] using Scalar.backend {
       ^entry(%x : w) : w =>

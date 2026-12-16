@@ -127,6 +127,8 @@ scoped macro "ssa%" "[" b:term "]" "{" t:ssaBlock "}" : term => block b [] t
 This can construct an assertion independently of a program. -/
 scoped macro "ssa_refs%" "[" b:term "]" "(" ps:ssaParam,* ")" "{" op:ssaOp "}" : term => do
   let xs ← extend [] (← ps.getElems.toList.mapM parameter)
-  operation b xs op
+  let result ← operation b xs op
+  -- Even a constant builder must have a well-typed context.
+  `(let _ : List (Backend.Ty $b) := $(← context xs); $result)
 
 end Silmaril.SSA.BlockSyntax
