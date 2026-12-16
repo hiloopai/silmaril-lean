@@ -6,11 +6,12 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Current comparison.** Through [public main at `a559d17b10`](https://github.com/hiloopai/silmaril-lean/commit/a559d17b10f968a9aff56d05bb5ee2c793249f3b)
+**Current comparison.** Through [public main at `4c28a2dd01`](https://github.com/hiloopai/silmaril-lean/commit/4c28a2dd01e3b13ad5e56b12b294fac7fbc4b090)
 and the [whole-token test](#what-a-whole-atomic-token-proves) below.
 The 45-note source revision is [`e1f18b62aefa62af75276aac76d6e8d9d032bd37`](krishnaswami-stage-sound.md).
-The Lean release covers that revision. The following ledger also checks
-claims made in prose. Each comparison uses the calculus in its linked guide.
+The Lean release covers that revision. The ledger distinguishes
+proved statements, counterexamples and open claims in the notes.
+Each comparison uses the calculus in its linked guide.
 
 - [Remaining proof questions](#remaining-proof-questions)
 - [SC typing, equations and scheduler outcomes](#sc-typing-and-runs)
@@ -25,6 +26,7 @@ claims made in prose. Each comparison uses the calculus in its linked guide.
 ## Remaining proof questions
 
 **Base §4.11 and theory §1.9 assert two derivable label equations.**
+Both passages agree word for word at the two source revisions.
 The endpoint typings and semantic equalities hold. The missing step
 is a finite derivation in the original calculus from arbitrary proofs.
 
@@ -36,7 +38,7 @@ is a finite derivation in the original calculus from arbitrary proofs.
 
 These reductions fix `Std.specs` (read, write, allocate, free, scheduler
 choice), `HeapTypicality.effects`, an empty region axiom table and
-all 123 base rules. A [weaker allocator or extra action](comparisons/base-extra-action.md)
+all 123 base rules on an infinite name type with decidable equality. A [weaker allocator or extra action](comparisons/base-extra-action.md)
 refutes wider structural claims. A failed retyping under these five
 contracts can still [admit the equation](comparisons/stage-isolated-observations.md).
 The threaded calculus takes the record equations as rules.
@@ -49,8 +51,8 @@ The threaded calculus takes the record equations as rules.
 | CAS §7.1, exclusive unlock | Can `cas(k,1,0)` ever mismatch on an initialized run while the caller holds the exclusive resource? The [proved unlock](comparisons/cas-use-23870e57.md) uses exchange. A proof for CAS must rule out a readable **older** 0. |
 | CAS §6, prior visibility | Show that each message still has a witness among the share holders on runs from allocation. [Whole ownership alone](#what-a-whole-atomic-token-proves) is insufficient. The [lock analogue](../../../Silmaril/SSA/RAVLock/README.md) concerns a different resource. |
 | Signature transport, theorems §6.6 | X0 asks for annotated term denotations to commute with renaming. X2 asks that restriction preserve model laws and specification validity. X3 then follows by instantiation. X4 asks for correspondence of steps and reflection as well as preservation of safety, outcomes and pool order. [X5](comparisons/designations-311db28d.md) transports **erased** equations when both designations and axiom images match. |
-| Annotated derivations X1 | **False** for arbitrary rule sets with only a generator bound. [Changing just action grades](comparisons/action-grade-bound.md) works with exact agreement or permission for region effect weakening. General renaming of annotated judgments needs a separate transport theorem. |
-| Outer loop uniformity | **False** as an unrestricted semantic principle even with progress. A pure map can forget private names needed by an infinite observer. [Name preservation suffices](comparisons/outer-uniformity.md). The standard heap and derivability of the premise are separate questions. |
+| Annotated derivations X1 | **False** for arbitrary rule sets with only a generator bound. [Changing just action grades](comparisons/action-grade-bound.md) works with exact agreement or permission for region effect weakening. At a fixed erased signature and thread model, [LogicMap.transport](annotated-transport.md) changes annotated contracts, grades and axioms. Check the enabled rules for consequence, exact predicate summaries and axiom images. Changing the erased signature remains separate. |
+| Outer loop uniformity | **False** as an unrestricted semantic principle even with progress. A pure map can forget private names needed by an infinite observer. [Name preservation suffices](comparisons/outer-uniformity.md). [On the standard heap](comparisons/uniform-derivations.md), given a typed outer square, only forward `DivAt` and `Infs` remain for the four-observation implication. An inner square or a source variant suffices. The history counterexample has no inner proof of the square. |
 
 For two smaller hand arguments, CAS §4.5 would lift a non-atomic
 `RInv` configuration into the native `Good` world and refinement §4.3
@@ -66,13 +68,13 @@ correctness of the atomic stage are separate research questions.
 On sequentially consistent (SC) pools, the five tests are ends,
 reachable observer states, autonomous divergence, infinite marked
 interaction and possible joint deadlock **at the same observer state**.
-Run validity checks faults and exits. It allows divergence and deadlock.
+Run validity checks faults, returns and stops. It allows divergence and deadlock.
 I0 excludes defined base actions with no response. It permits faults
 and waiting at thread operations.
 
-| Use Krishnaswami’s release for | Silmaril results and limits |
+| Krishnaswami’s definitions and results | Silmaril results and limits |
 | --- | --- |
-| [Decision 67](comparisons/refinement-e62cbca4.md), [H2–H4, N5 and N7](krishnaswami-runs.md) | Run validity can hold when nodewise safety fails. See [N6 and N8](comparisons/natural-order.md) and the [exact stop-post distinction](comparisons/stop-transfer.md). Under W1, fault freedom gives validity with arbitrary returns allowed and no principal stop for [region denotations](comparisons/run-domain.md). A child writing a return into the outbox separates arbitrary trees. |
+| [Decision 67](comparisons/refinement-e62cbca4.md), [H2–H4, N5 and N7](krishnaswami-runs.md) | H2 assumes return and stop posts monotone in known names. Run validity can hold when nodewise safety fails. See [N6 and N8](comparisons/natural-order.md) and the [exact stop-post distinction](comparisons/stop-transfer.md). Under W1, fault freedom gives validity with arbitrary returns allowed and no principal stop for [region denotations](comparisons/run-domain.md). A child writing a return into the outbox separates arbitrary trees. |
 | [J0–J3, union and fork](comparisons/pool-rules-865fa836.md), [sequencing and loops](krishnaswami-guarded.md), [synchronization](comparisons/synchronization-899e2461.md) | Use [sequencing with live children](comparisons/run-bind.md). In §4.11 even two comparisons can leave a [third thread faulting](comparisons/intermediate-fault.md) in the intermediate pool. |
 | [R0–R6](comparisons/run-order-da1f1f58.md), [R7 including fork-first and fork-past](krishnaswami-stage-sound.md#when-a-fork-can-move) | [Frame and forget names](comparisons/structural-order.md), [transfer typed observations](comparisons/typed-endpoints.md) or [exclude joint deadlock for a valid base tree under I0](comparisons/base-progress.md). For moving a fork, retain total safety of the local code moved, on every allowed split. |
 | [Ordinary and annotated specifications](krishnaswami-op-specs.md), [K3](krishnaswami-run-safety.md) and [decision 69](krishnaswami-stage-ops.md) | [Segment effects](run-invariance.md) recover the entry token. [Run order alone](comparisons/partial-locksets.md) can lose its lockset. Partial `roInv` requires the added assertion to ignore it. [Guarded SC typing](lockset-runs.md) admits both inner transfers with valid lifted contracts, action effects and input axioms giving equality at the type on valid instances. |
@@ -376,7 +378,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1074 names, 218 individual imports, 76 worked examples**. Set `JOBS` to run
+Expect **1078 names, 220 individual imports, 76 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
