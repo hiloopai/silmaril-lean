@@ -168,4 +168,121 @@ public theorem reserve_fails :
   rcases he with hs | ⟨_, hb⟩
   · exact firstStep hs (Sys.Inf.of_reach hv (Sys.Inf.of_move hm ht))
   · exact noMove hb
+
+private abbrev blank (S : ActSig.{0}) (T : Tbl ℕ W PUnit) : Cfg ℕ S W PUnit PUnit :=
+  ⟨T, FMap.empty, FMap.empty, FMap.empty, emp⟩
+
+private abbrev owns (W : Type) [NomSepAlg ℕ W] (a : ℕ) : Part ℕ W PUnit :=
+  cell W a (LCell.full false .unit)
+
+private abbrev table (W : Type) [NomSepAlg ℕ W] (a : ℕ) : Tbl ℕ W PUnit :=
+  Tbl.nil.lkIns a (.unit, .free emp)
+
+omit [∀ k, Nominal ℕ (S.Ret k)] in
+private theorem initialFit (c : Tree (thrSigF ℕ PUnit S).R PUnit) :
+    FitsAt (emptyPred W) (Cfg.one Tbl.nil 0 c emp none) emp emp :=
+  fitsAt_closed (t₀ := 0) (c := c) (join_emp emp)
+
+omit [∀ k, Nominal ℕ (S.Ret k)] in
+private theorem vacant : FitsAt (emptyPred W) (blank S Tbl.nil) emp emp := by
+  have hf := initialFit (W := W) (plain S)
+  refine ⟨?_, hf.agree, hf.good, Finset.disjoint_empty_right _⟩
+  have hs : (blank S (Tbl.nil : Tbl ℕ W PUnit)).slots = insert .rest {.env} := by
+    simp [Cfg.slots, Tbl.nil]
+  rw [hs]
+  exact BigJoin.insert (i := Slot.rest) (by simp) (BigJoin.singleton _ Slot.env) (join_emp _)
+
+omit [∀ k, Nominal ℕ (S.Ret k)] in
+private theorem occupied (a : ℕ) :
+    FitsAt (emptyPred W) (blank S (table W a)) (owns W a) (owns W a) := by
+  have hf := vacant (W := W) (S := S)
+  have hg := hf.good.lkIns a (PUnit.unit, .free emp) prec (fun _ e => (LockE.free.inj e).symm)
+  have heq : (FMap.empty : FMap ℕ (LCell PUnit)).insert a (LCell.full false .unit) =
+      FMap.single a (LCell.full false .unit) := FMap.ext_val rfl
+  have hag := hf.agree.lkIns a PUnit.unit (.free emp)
+  change (table W a).Agree (emp, FMap.empty, FMap.empty.insert a (LCell.full false .unit), FMap.empty) at hag
+  rw [heq] at hag
+  refine ⟨?_, hag, hg, Finset.disjoint_empty_right _⟩
+  let σ := blank S (table W a)
+  have hs : σ.slots = insert .rest (insert .env {.lock a}) := by
+    simp [σ, Cfg.slots, table, Tbl.lkIns, Tbl.nil]
+  have h1 := BigJoin.singleton (σ.part (owns W a)) (.lock a)
+  have hp : σ.part (owns W a) (.lock a) = emp := by simp [Cfg.part, σ, table, Tbl.lkIns, LockE.part]
+  rw [hp] at h1
+  change BigJoin (σ.part _) σ.slots _
+  rw [hs]
+  have h2 := BigJoin.insert (i := Slot.env) (by simp) h1 (join_emp (owns W a))
+  exact BigJoin.insert (i := Slot.rest) (by simp) h2 (join_comm (join_emp _))
+
+private abbrev before (S : ActSig.{0}) (W : Type) [NomSepAlg ℕ W] (n : ℕ) : St S W :=
+  (Finset.range (n + 1), blank S Tbl.nil, .between n)
+
+private abbrev after (S : ActSig.{0}) (W : Type) [NomSepAlg ℕ W] (n : ℕ) : St S W :=
+  (Finset.range (n + 1), blank S (table W n), .live n n)
+
+private theorem make (n : ℕ) : (system M).move (before S W n) true (after S W (n + 1)) := by
+  have ha : Move (emptyPred W) (blank S Tbl.nil) emp (.node (.newlock (n + 1) .unit emp))
+      (blank S (table W (n + 1))) (owns W (n + 1)) :=
+    .node (.node trivial (TAct.newlock _ _ _ prec rfl rfl (join_emp emp) (join_comm (join_emp _))))
+      (Finset.disjoint_union_right.mpr ⟨Finset.disjoint_empty_right _, Finset.disjoint_empty_right _⟩)
+  have fresh : Disjoint {n + 1} (Finset.range (n + 1) ∪ supp (emp : W)) := by simp [supp_emp]
+  have he : Finset.range (n + 1) ∪ {n + 1} ∪ supp (emp : W) = Finset.range (n + 1 + 1) := by
+    rw [supp_emp, Finset.union_empty, Finset.union_singleton, ← Finset.range_add_one]
+  unfold after
+  rw [← he]
+  exact EMove.mk (part := (supply W true).part) (q := .between n) (q' := .live (n + 1) (n + 1))
+    vacant (Link.make n (n + 1) (fun _ => rfl)) ha ⟨_, occupied _⟩ fresh
+
+private theorem free (n : ℕ) : (system M).move (after S W n) false (before S W n) := by
+  have act : TAct (emptyPred W) (table W n) (owns W n) (.destroy n emp) Tbl.nil emp := by
+    have ht := TAct.destroy (sem := emptyPred W) (T := table W n)
+      n PUnit.unit emp (join_comm (join_emp (owns W n))) (FMap.val_insert_self _ _ _) (join_emp emp)
+    rw [show (table W n).lkDel n = Tbl.nil from Tbl.lkDel_lkIns (T := Tbl.nil) rfl _] at ht
+    exact ht
+  have ha : Move (emptyPred W) (blank S (table W n)) (owns W n) (.node (.destroy n emp))
+      (blank S Tbl.nil) emp := .node (.node trivial act) (Finset.disjoint_empty_left _)
+  have he : Finset.range (n + 1) ∪ ∅ ∪ supp (emp : W) = Finset.range (n + 1) := by
+    rw [supp_emp, Finset.union_empty, Finset.union_empty]
+  unfold before
+  rw [← he]
+  exact EMove.mk (part := (supply W true).part) (q := .live n n) (q' := .between n)
+    (occupied n) (Link.free n n) ha ⟨_, vacant⟩ (Finset.disjoint_empty_left _)
+
+private theorem unbounded : (system M).Inf (before S W 0) := by
+  refine Sys.Inf.of_move (make 0) ⟨fun s => ∃ n, s = after S W n, ⟨1, rfl⟩, ?_⟩
+  rintro _ ⟨n, rfl⟩
+  exact ⟨_, _, .move (free n), make n, _, rfl⟩
+
+public theorem plain_covers :
+    Infs M (emptyPred W) (supply W true) {0} (Cfg.one Tbl.nil 0 (plain S) emp none) .start := by
+  let σ := Cfg.one (Tbl.nil : Tbl ℕ W PUnit) 0 (plain S) emp none
+  let τ := (σ.dropThr 0).putOut 0 PUnit.unit emp
+  have hr : Step M (emptyPred W) σ emp 0 ∅ ∅ τ := .ret (FMap.val_single_self _ _)
+  have hf := initialFit (W := W) (plain S)
+  have hd : ({0} : Finset ℕ) ∪ ∅ ∪ supp (emp : W) = {0} := by simp [supp_emp]
+  have hstep : (system M).step ({0}, σ, .start) ({0}, τ, .start) := by
+    have e := EStep.mk (part := (supply W true).part) (q := .start) (D := {0}) hf hr
+      (Finset.disjoint_empty_left _)
+    change (system M).step _ ({0} ∪ ∅ ∪ supp (emp : W), τ, .start) at e
+    rwa [hd] at e
+  obtain ⟨z, hz, hze⟩ := hr.fitsAt_fst hf (fun k v κ p he => by
+    rw [show σ.pool.val 0 = some (plain S, emp) from FMap.val_single_self _ _] at he
+    exact Tree.ret_ne_node _ _ _ (Prod.mk.inj (Option.some.inj he)).1)
+  have heq : (τ.dropOut 0).dropTok 0 = blank S Tbl.nil := by
+    unfold τ σ Cfg.one Cfg.dropOut Cfg.dropTok Cfg.putOut Cfg.dropThr blank tokOne
+    congr 1 <;> apply FMap.ext_val <;> funext i <;>
+      by_cases e : i = 0 <;> simp [e]
+  have hv : Move (emptyPred W) τ emp (.cont 0 .unit emp none) (blank S Tbl.nil) emp := by
+    rw [← heq]
+    exact .cont (FMap.val_insert_self _ _ _) (join_emp emp) (join_emp emp)
+  have hmove : (system M).move ({0}, τ, .start) false (before S W 0) := by
+    have hh : {0} ∪ ∅ ∪ supp z.1 = Finset.range 1 := by
+      change z.1 = (emp : W) at hze
+      rw [hze, hd, Finset.range_one]
+    unfold before
+    rw [← hh]
+    exact EMove.mk (part := (supply W true).part) (q := .start) (q' := .between 0) hz
+      Link.take hv ⟨_, vacant⟩ (Finset.disjoint_empty_left _)
+  exact Sys.Inf.of_reach ((Sys.Reach.step hstep).trans (.move hmove)) unbounded
+
 end SSA.Pool.PoolTraces.Names.Proofs
