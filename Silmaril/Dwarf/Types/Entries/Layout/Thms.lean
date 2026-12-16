@@ -65,4 +65,16 @@ theorem Slot.Describes.requirements {f : Slot} {d : Info.Target} {k : RecordKind
       Compatible p (f.member.start / 8) a.bytes natural :=
   Proofs.Dwarf.Types.Entries.Layout.requirements h hc hw
 
+/-- One ordinal identifies the original DIE, the compiler bit range (including its
+renamed type ID), and the exact role, access and alignment obligation. -/
+theorem Table.Complies.correspondence {k : RecordKind} {b j : Nat}
+    {ms : List Member} {f : Slot}
+    (h : t.Complies c) (hc : t.Correct root key ir expected) (hn : t.nodes[i]? = some n)
+    (hs : n.shape = .record k b ms) (hf : n.slots[j]? = some f) :
+    ∃ d x s rs, c.targets[i]? = some d ∧ (children d)[j]? = some x ∧
+      f.Describes c t x k b n.alignment.bytes ∧
+      ir.shapes (key i) = some s ∧ s.select? (.field j) = some (f.member.span.rename key) ∧
+      ir.requirements (key i) = some (n.alignment.bytes, rs) ∧ rs[j]? = some f.requirement :=
+  Proofs.Dwarf.Types.Entries.Layout.correspondence h hc hn hs hf
+
 end Silmaril.Dwarf.Types.Entries.Layout

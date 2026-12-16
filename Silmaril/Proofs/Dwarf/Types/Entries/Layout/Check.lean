@@ -78,4 +78,16 @@ theorem requirements {f : Slot} {d : Info.Target} {k : RecordKind} {b p : Nat}
     rw [hf] at ha
     exact ⟨a, _, _, rfl, ha.2.1, hc ⟨_, hi⟩, ha.2.2⟩
 
+theorem correspondence {k : RecordKind} {b j : Nat} {ms : List Member} {f : Slot}
+    (h : t.Complies c) (hc : t.Correct root key ir expected) (hn : t.nodes[i]? = some n)
+    (hs : n.shape = .record k b ms) (hf : n.slots[j]? = some f) :
+    ∃ d x s rs, c.targets[i]? = some d ∧ (children d)[j]? = some x ∧
+      f.Describes c t x k b n.alignment.bytes ∧
+      ir.shapes (key i) = some s ∧ s.select? (.field j) = some (f.member.span.rename key) ∧
+      ir.requirements (key i) = some (n.alignment.bytes, rs) ∧ rs[j]? = some f.requirement := by
+  obtain ⟨s, rs, d, hd, hdsc⟩ := node h hc hn
+  obtain ⟨hm, x, hx, desc⟩ := slot hdsc hs hf
+  refine ⟨d, x, _, _, hd, hx, desc, s, ?_, rs, by simp [hf]⟩
+  simp [hs, Shape.rename, Shape.select?, hm, Member.span, Span.rename]
+
 end Silmaril.Proofs.Dwarf.Types.Entries.Layout
