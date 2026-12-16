@@ -10,6 +10,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Delay
 import Silmaril.Proofs.SSA.ThreadS7.Fresh
 import Silmaril.Proofs.SSA.ThreadS7.Availability
 import Silmaril.Proofs.SSA.ThreadS7.Cells
+import Silmaril.Proofs.SSA.ThreadS7.Actions
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -440,5 +441,29 @@ theorem havoc_absorb_fails (γ : (model 𝔸).env Γ) :
   Arguments.havoc_absorb_fails γ
 
 end Cells
+
+section Actions
+
+open Nom SepAlg Ref SSA.Std
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
+  {μ : Mode} {L : LTyR (thr 𝔸).parts Γ l} {P : CAssn (thr 𝔸) Γ} {ε : Fx}
+
+/-- A standard read and observation of the cell have identical typings,
+including both modes, the exact grade and arbitrary threaded continuations. -/
+theorem read_observe_iff (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.base .val :: Γ) l .reg) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.read a r) P ε) ↔
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.observe (.base .val) (pt a.wk (.var .z)) r) P ε) :=
+  Arguments.read_observe_iff a r
+
+/-- Standard free and determinate removal of a cell have identical
+typings. The unit result may be used by the continuation. -/
+theorem free_exhale_iff (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.unit :: Γ) l .reg) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.free a r) P ε) ↔
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.exhale .unit (ptAny a).wk r) P ε) :=
+  Arguments.free_exhale_iff a r
+
+end Actions
 
 end SSA.ThreadS7
