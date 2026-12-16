@@ -42,7 +42,8 @@ The [public theorems](Thms.lean) are in `SSA.ReturningRecords`.
 In `meet` and `ex`, the result contains two partial typings with no
 effect promises and a `Der` proof of `Judg.eqLab` at the requested record
 and exits. Neither rule needs a heap selector, visible witness or
-bound on how many fresh addresses escape.
+bound on how many fresh addresses escape. For the limit on adding the
+fifth action, see [scheduler choice](#why-exclude-scheduler-choice).
 
 ## How the proof avoids weakening a chain of equations
 
@@ -113,6 +114,78 @@ example {A : sig.Ty} {L : LTyR I Γ K} (B : LTyR I (A :: Γ) K)
 m=Silmaril.SSA.ReturningRecords.Example.Thms
 lake build --wfail "+$m"
 lake env lean -DwarningAsError=true Client.lean
+lake env leanchecker --fresh "$m"
+make check CHECK_TARGETS="+$m"
+```
+
+## Why exclude scheduler choice?
+
+Two total, loop-free [labels](Scheduler/Defs.lean) each call `SEOp.ch`
+once. One forwards the reply and the other complements it. Either
+can return either bit on every heap, leaving the heap unchanged.
+Yet **the equation is derivable exactly when the entry is empty**.
+
+The [scheduler API](Scheduler/Thms.lean) is in
+`SSA.ReturningRecords.Scheduler`. `total_label` and `returns` check the
+typing and run premises above. `label_outcomes` computes the exact
+outcome set. `semantic_label` includes agreement under every frame.
+Use `label_eq_iff` or `region_eq_iff` with any exit refinement.
+`counterexample` packages a closed, valid label judgment with no proof
+in the [original calculus](../Krishnaswami/Ref/Sound/Defs.lean).
+
+Why can the rules distinguish the two programs? The
+[contract](../Krishnaswami/Std/Specs/Defs.lean) accepts either reply on
+the empty heap. In [`preserve`](../../Proofs/SSA/ReturningRecords/Scheduler/Resolve.lean),
+replace every explicit sequential scheduler call in a derivation by
+a let binding of the **same** constant bit. All four judgments
+survive. For exchange with a fresh-name binder, the two translated
+terms contract by β to the same term. The pass leaves isolated parallel
+threads, the machine scheduler and the [ghost choice](../Krishnaswami/Ref/Effect/Defs.lean)
+of `Der.det` alone. The [results after fixing the left reply](../../Proofs/SSA/ReturningRecords/Scheduler/Counterexample.lean)
+differ, so soundness excludes the original equation on any inhabited entry.
+
+This refutes dropping the scheduler restriction from the completeness
+direction of `label_iff` and `region_iff`. **It does not refute meet or
+existential hiding.** Those rules require derivable premises. Both already
+hold for [name-free entry arguments](../BaseRuleRepair/Support/Thms.lean),
+including the unit entry in this example.
+
+Save this client as `SchedulerClient.lean`.
+
+```lean
+import Silmaril.SSA.ReturningRecords.Scheduler.Thms
+
+open SSA SSA.Ref SSA.Std SSA.HeapTypicality
+open SSA.ReturningRecords.Scheduler
+open Silmaril.SSA.AssertionCompleteness (realize)
+
+-- Both labels satisfy the run test.
+example (flip : Bool) :
+    ReturningRecords.ReturnsOn (N := ℕ) (label (Γ := []) flip) (.arr .unit .top Fx.nbOnly) :=
+  returns flip
+
+-- At this entry even the framed equation, with both semantic typings, is insufficient.
+example :
+    let j : Judg (model ℕ) (effects ℕ) :=
+      .eqLab (exit ℕ []) (realize (model ℕ) (label false))
+        (realize (model ℕ) (label true)) (.arr .unit .top Fx.nbOnly)
+    j.Valid ∧ ¬ Der (specs ℕ) (effects ℕ) j :=
+  counterexample ℕ
+
+-- Empty inputs do admit the equation, at any exit refinement and grade.
+example {Γ : Ctx sig} (L : LTyR (model ℕ) Γ Exit) (φ : Fx) :
+    Der (specs ℕ) (effects ℕ) (.eqLab L (realize (model ℕ) (label false))
+      (realize (model ℕ) (label true)) (.arr .unit .bot φ)) :=
+  label_eq_iff.mpr (fun _ _ h => h)
+
+#print axioms SSA.ReturningRecords.Scheduler.preserve
+#print axioms SSA.ReturningRecords.Scheduler.counterexample
+```
+
+```sh
+m=Silmaril.SSA.ReturningRecords.Scheduler.Thms
+lake build --wfail "+$m"
+lake env lean -DwarningAsError=true SchedulerClient.lean
 lake env leanchecker --fresh "$m"
 make check CHECK_TARGETS="+$m"
 ```
