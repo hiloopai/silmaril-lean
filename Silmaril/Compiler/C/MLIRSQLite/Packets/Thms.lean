@@ -13,7 +13,8 @@ namespace Silmaril.Compiler.C.MLIRSQLite.Packets
 open CLifting.Views (sizePacket enterPacket)
 open Silmaril.SSA.SimpleProfiles
 open Silmaril.SSA.SQLite.CallsABI (Model)
-open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr LocalTy View)
+open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr View)
+open Silmaril.MLIR.SQLite.Nominal.Functions (SourceFits)
 
 /-- All four source tables include the MLIR locals and checked layouts.
 Function pointers retain their prototype in the projected view. -/
@@ -22,18 +23,6 @@ theorem sources_fit (v : View) :
     SourceFits Nominal.length true CLifting.Views.length v ∧
     SourceFits Nominal.fileSize false CLifting.Views.size v ∧
     SourceFits Nominal.enter false CLifting.Views.enter v := by cases v <;> decide +kernel
-
-theorem SourceFits.allows {s predicates d v} (ok : SourceFits s predicates d v)
-    (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t :=
-  Proofs.allows ok t ht
-
-open Silmaril.MLIR.SQLite.Nominal.Functions in
-/-- Every intermediate MLIR result in the block belongs to the source
-dialect, even if no terminator uses it. -/
-theorem SourceFits.bindings {s k predicates d v Γ Δ ts out} (ok : SourceFits s predicates d v)
-    (b : MLIR.SQLite.Body (s.opaque k) Γ Δ) (admitted : bodyOK predicates v ts out b) :
-    ∀ t ∈ bindings v b, d.allows v t :=
-  fun t ht => ok.allows t (bindings_allowed b admitted t ht)
 
 /-- The file downcast is the only entry with different nominal prototypes.
 Matching their projections cannot justify that downcast. -/

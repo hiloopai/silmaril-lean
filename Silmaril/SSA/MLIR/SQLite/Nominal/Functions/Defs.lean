@@ -41,6 +41,16 @@ def ScopeOK (s : Schema) (predicates : Bool) (v : View) (ws : List Width) (ts : 
     ts.map Locals.storage = ws.map some
   deriving Decidable
 
+/-- Does the source dialect cover all MLIR types, layouts and calls?
+Only the projected entry signatures must agree. This cannot justify a cast. -/
+def SourceFits (s : Schema) (predicates : Bool)
+    (d : SSA.SQLite.CallsABI.Nominal.Dialect) (v : View) : Prop :=
+  s.spec.self.voidPtr = d.body.self.voidPtr ∧ s.spec.calls = d.body.calls ∧
+    (predicates = true → d.allowI1 = true) ∧
+    (∀ t ∈ (v.body s.spec).types, t ∈ (v.body d.body).types) ∧
+    (∀ r ∈ s.records, r ∈ d.layouts)
+  deriving Decidable
+
 def Selects (ts : Scope) (xs : Operands Γ Δ) (want : Scope) : Prop :=
   (Locals.indices xs).map (fun i => ts[i]?) = want.map some
   deriving Decidable

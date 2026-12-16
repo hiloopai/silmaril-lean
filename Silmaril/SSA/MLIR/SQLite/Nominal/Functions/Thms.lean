@@ -11,7 +11,7 @@ public section
 namespace Silmaril.MLIR.SQLite.Nominal.Functions
 
 open Silmaril.SSA.SimpleProfiles.Nominal (Schema Kind Op)
-open Silmaril.SSA.SQLite.CallsABI.Nominal (View void_decl void_env)
+open Silmaril.SSA.SQLite.CallsABI.Nominal (LocalTy View void_decl void_env)
 open Arith (Width)
 
 variable {s : Schema} {k : Kind} {L : List Width → Type} {Γ Δ : List Width}
@@ -33,6 +33,17 @@ theorem bindings_allowed {v : View} (b : Body (s.opaque k) Γ Δ)
     (ok : bodyOK predicates v ts out b) :
     ∀ t ∈ bindings v b, { s.locals with allowI1 := predicates }.allows v t :=
   Proofs.bindings_allowed b ok
+
+theorem SourceFits.allows {s predicates d v} (ok : SourceFits s predicates d v)
+    (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t :=
+  Proofs.allows ok t ht
+
+/-- Every intermediate MLIR result in the block belongs to the source
+dialect, even if no terminator uses it. -/
+theorem SourceFits.bindings {s k predicates d v Γ Δ ts out} (ok : SourceFits s predicates d v)
+    (b : MLIR.SQLite.Body (s.opaque k) Γ Δ) (admitted : bodyOK predicates v ts out b) :
+    ∀ t ∈ bindings v b, d.allows v t :=
+  fun t ht => ok.allows t (bindings_allowed b admitted t ht)
 
 theorem bindings_project (b : Body (s.opaque k) Γ Δ) :
     bindings .voidPtr b = projectScope (bindings .typed b) :=

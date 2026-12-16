@@ -15,17 +15,6 @@ open Silmaril.SSA.SQLite.CallsABI (Model Rel)
 open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr reconstruct?)
 open Silmaril.MLIR.SQLite.Nominal.Functions (size enter)
 
-/-- Compare the *whole* operation dialect with the original C local
-type and layout tables. The file and journal have distinct source
-entry prototypes, so only their projected entry signatures must match. -/
-def SourceFits (s : Nominal.Schema) (predicates : Bool)
-    (d : SSA.SQLite.CallsABI.Nominal.Dialect) (v : SSA.SQLite.CallsABI.Nominal.View) : Prop :=
-  s.spec.self.voidPtr = d.body.self.voidPtr ∧ s.spec.calls = d.body.calls ∧
-    (predicates = true → d.allowI1 = true) ∧
-    (∀ t ∈ (v.body s.spec).types, t ∈ (v.body d.body).types) ∧
-    (∀ r ∈ s.records, r ∈ d.layouts)
-  deriving Decidable
-
 abbrev Return := Option (MLIR.Arith.Env [MLIR.SQLite.i32])
 
 def encode (r : BitVec 32 × Heap) : Return × Heap := (some (.cons r.1 .nil), r.2)

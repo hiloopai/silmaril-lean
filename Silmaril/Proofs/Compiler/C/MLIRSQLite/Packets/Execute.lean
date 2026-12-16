@@ -9,17 +9,8 @@ namespace Silmaril.Compiler.C.MLIRSQLite.Packets.Proofs
 open CLifting.Views (pair? fileSpec journalSpec outputSpec mutexSpec lockSpec sizePacket enterPacket)
 open Silmaril.SSA.SimpleProfiles
 open Silmaril.SSA.SQLite.CallsABI (Model)
-open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr reconstruct? LocalTy)
+open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr reconstruct?)
 open Silmaril.MLIR.SQLite.Nominal.Functions (Function size_tree map_memory enter_compatible)
-
-theorem allows {s predicates d v} (ok : SourceFits s predicates d v)
-    (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t := by
-  cases t with
-  | i1 => exact ok.2.2.1 ht
-  | atom u => exact decide_eq_true (ok.2.2.2.1 u (of_decide_eq_true ht))
-  | record tag =>
-    obtain ⟨r, member, name⟩ := List.any_eq_true.mp ht
-    exact List.any_eq_true.mpr ⟨r, ok.2.2.2.2 r member, name⟩
 
 theorem size_packet (ctx : PtrContext Nat) (file : DataPtr Nat "void") (journal : PtrSpec)
     (out : DataPtr Nat "void") (g : Grants) (h : Heap) :

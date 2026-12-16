@@ -13,6 +13,15 @@ open Arith (Width)
 variable {s : Schema} {k : Kind} {L : List Width → Type} {Γ Δ : List Width}
 variable {ts out : Scope} {predicates : Bool}
 
+theorem allows {s predicates d v} (ok : SourceFits s predicates d v)
+    (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t := by
+  cases t with
+  | i1 => exact ok.2.2.1 ht
+  | atom u => exact decide_eq_true (ok.2.2.2.1 u (of_decide_eq_true ht))
+  | record tag =>
+    obtain ⟨r, member, name⟩ := List.any_eq_true.mp ht
+    exact List.any_eq_true.mpr ⟨r, ok.2.2.2.2 r member, name⟩
+
 theorem atoms_project (ts : Sorts) : atoms .voidPtr ts = projectScope (atoms .typed ts) := by
   simp only [atoms, projectScope, List.map_map, Function.comp_def, LocalTy.voidPtr, View.ty]
 
