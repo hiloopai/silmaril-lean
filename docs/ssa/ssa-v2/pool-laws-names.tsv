@@ -1,0 +1,7 @@
+source_prefix	public_prefix
+SSA.SC.Pool.LeS.poolLe	SSA.Pool.LeSRev.poolLe_via_shows
+SSA.SC.Pool.LeS.poolLe₂	SSA.Pool.LeSRev.poolLe₂_via_shows
+SSA.SC.Pool.Sync.poolLe	SSA.Pool.SyncRev.poolLe_via_syncM
+SSA.SC.Pool.SyncSt	SSA.Pool.SyncStM
+SSA.SC.Pool.split_sim_sound	SSA.Pool.split_sim_sound_via_parts
+SSA.SC.Pool.sync_until	SSA.Pool.sync_untilM
