@@ -110,10 +110,23 @@ also records the intermediate types chosen by that derivation.
   **Later**, `Form.toNative` also covers indexed extrinsic
   λSSA and LetIter on the compiled fragment, with each
   ordered input and result profile retained.
-- [ ] **Obligation** For the flat expansion and padding above, prove
-  two directions for infinite paths including an operand that
-  diverges before a jump. Specify faults and prefix traces
-  independently of finite path adequacy.
+- [x] [Infinite flat executions](../indexed-lambda-ssa-flat-infinite.md).
+  Keep the original entry and blocks under exit relocation.
+  Appended blocks are arbitrary. `Padding.path_iff`
+  preserves and reflects each infinite stream of jumps,
+  states and payloads. `internal_iff` and `external_iff`
+  separate infinite transfers from reaching a divergent
+  primitive after a finite prefix. With no targets,
+  `pad_no_internal` excludes internal divergence.
+  `empty_switch_iff` retains possible scrutinee divergence.
+  `history_iff` compares logs of completed calls on a
+  path and `invocation_iff` compares the log immediately
+  before a call. The typed, capture-free packing theorem
+  transports existence of divergence.
+- [ ] **Comparison** Check faults and blocked calls under
+  padding and pointwise paths after packing. The comparison
+  above supplies no events from inside a divergent primitive.
+  Selected nested regions still need their own adequacy test.
 - [ ] **Research** Give capturing or effectful MLIR regions a
   sequencing semantics that counts callback evaluations, including
   a zero-result operation. Compare the resulting traces with the

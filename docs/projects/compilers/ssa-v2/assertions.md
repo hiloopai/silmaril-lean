@@ -631,6 +631,17 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   fixing the initial names and matches adjacent actual states.
   Bind needs agreement after each exit. Feedback restores
   the invariant on every left back edge.
+- [x] (A3b,c) **Negative even for two-way agreement**
+  [A temporary RA view](comparisons/parallel.md#why-the-known-name-hypothesis-matters).
+  `Unrestricted.temporary_agree` compares copying and
+  immediately rejoining a view with return, when the initial
+  part supports the returned names. A common continuation
+  consumes another view. In `bind_failure` the environment
+  can then enumerate every name outside any specified
+  finite bound. The copy has reserved one of them. This
+  separates infinite marked interaction. In `dagger_failure`
+  safe, supported, invariant-restoring bodies agree both
+  ways. The loops satisfy `AgreeNom` but fail `AgreeAlong`.
 - [x] §§7.4(c,d) [Two-thread replacement](../../ssa-fixed-frame.md).
   `par_congr_at` tests equality on the initial combined world.
   Both alternatives need local, never-blocked invariants. The
@@ -784,6 +795,19 @@ for the later machine with faulting stale reads.
   support bound on registered families and take/exhale arguments
   throughout the trees. `dynamicRelease_not_par` refutes dropping
   the restriction on the arguments.
+- [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).
+  Each thread owns a private view. The messages at the
+  shared location carry permitted values and are stamped
+  there. Read, write and CAS restore the invariant atomically.
+  `History.threads_triple` gives a framed partial triple
+  for two supported trees using these accesses and scheduler
+  choice, with a finitely supported set of permitted values.
+  Both threads may write. `after_write` realizes either
+  message **from the same post-write state**. `pair_values`
+  identifies the possible returns. There is no latest-value
+  or termination guarantee.
+- [ ] **Research** Couple invariants across several unlocked
+  histories, including publication from one location to another.
 - [x] §9.5(c,d). [Composition with the specification second](comparisons/ra.md#what-the-orders-compare).
   A reachable specification fault gives top. Fixed parallel
   comparison needs peer locality, the moving one persistence.

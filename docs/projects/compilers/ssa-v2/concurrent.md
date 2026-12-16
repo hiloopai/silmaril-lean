@@ -415,13 +415,21 @@ but does not compare their observations.
   Exchange of local actions requires separate fault-free inputs,
   support and nonempty results. The up-to laws use determinate
   footprints, substitution-closed laws and explicit typings.
-- [ ] **Obligation** (L1) Generalize the two §4.8 action/havoc
-  schemata to an independent assertion or refute them under
-  interference. Neither is in the pinned `CLaw` or `Std.ax`.
-  The same-cell laws and [base fixed-frame laws](assertions.md#ghosts)
-  settle different tests. [Moving-frame proofs](comparisons/parallel.md)
-  give the underlying `AgreeNom` laws. Check their typed
-  instantiation and the lift to both flags.
+- [x] (L1) **Semantic equations** [Action and independent havoc](comparisons/contexts.md#laws).
+  `Motion.commute` and `past` use a determinate owned
+  family, known support, W1, equivariance, no invention
+  and a local action enabled on the remainder with nonempty
+  results when defined. Exchange needs `NoFree` so the
+  action cannot enlarge the set of compatible frames.
+  Absorbing the earlier of two resets uses W2 instead.
+  `standard_commute` excludes free. `standard_past`
+  covers all five standard actions. Both give `TEqAt`
+  and `PoolEqAt` for valid endpoints with threaded tails.
+- [ ] **Conjecture** Are these §4.8 equations derivable
+  using the original threaded rules? Neither general
+  schema is a constructor of `CLaw` or `Std.ax`.
+  The [moving-frame proof](comparisons/parallel.md)
+  alone supplies no syntactic derivation.
 - [x] (L3a,b,c,e) `PiSafe` checks generators, segments and
   continuations. Read-only preserves the part and obligation.
   Duplication and commutation need unit exit effect. Discard
