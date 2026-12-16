@@ -1,0 +1,159 @@
+# Changed statements and counterexamples
+
+These are **Neel Krishnaswami’s** changes to *ssa-v2*. The comparisons in
+[Silmaril](integration.md) are separate work. A counterexample to a
+discarded model can be useful even when the corrected model validates
+the desired rule. Keep the two statements and their observations distinct.
+
+## At the pin
+
+Use [sections.tsv](sections.tsv) to locate numbered corrections
+and the [declaration index](declarations.tsv) to find the source modules.
+
+| Source items | What a faithful statement must preserve |
+| --- | --- |
+| `proofs.md` §0.3, 1–5 | Pair-let associativity, explicit strength, two interpretations of an effectful instruction, semantic purity for uniformity and unit elimination for the empty-stoup involution. |
+| Same, §11.3, 1–4 | Powers and copowers in the construction are identified up to isomorphism. Specify strength. Substitution for EEC† equations goes through β. Separate the proved structural lemmas from the standard facts still cited. |
+| Same, §11.3, 5–7 | The source proves purity via a logical predicate, identifies indexed and ordinary Freyd structures and proves completeness for the two fragments. Older lists of open problems predate those proofs. |
+| `ssa.md` §§2–5 | The source lexical calculus inherits λ_lab equality. Reflection into the paper’s theory remains a separate question. Keep permitted and used successors distinct, and retain the reorder premise in the comparison of strict nestings. |
+| `lab-assertions-theory.md` §0.2, 1, 14 | Unrestricted inhale can select a freed name. Outcome agreement then fails under stoup substitution. Restrict accessible names and bind private ones. Check the consequences for havoc and the (W2) obstruction to fractional heaps. |
+| Same, 2 | Separate witnesses at two preconditions need not give one witness at their disjunction. Express effects by behavioral predicates. |
+| Same, 3, 7, 13 | Nondeterministic simulation can remove divergence. Retain the corrected determinism/nonblocking alternatives, a state-independent variant order, and the mode restriction on fix-β. |
+| Same, 4–6 | Freeing memory changes room for havoc. Track freeing instructions. Require the exhale, observe and havoc side conditions on the equations themselves. Allow a frame for signature axioms. |
+| Same, 8–10 | Check shape even at bottom. Keep (E6–E7), the strengthened effects and model requirements, the restriction on stoup substitution through read-only invariance, and generation in place of naïve inversion. |
+| Same, 11–12 | Replacement uses nonblocking. Dead-store elimination requires the premise for arbitrary cell contents under the fixed frame. |
+| `lab-assertions-par.md` §§6–11 | Single-frame agreement can fail beside other threads. A scheduler making only choices can diverge. A release/acquire read can change a view or have multiple replies. See [parallel and RA](assertions.md#parallel). |
+| `lab-assertions-fork.md` §9 and `concurrent/equations.md` §§4.12–4.14 | Preserve the old semantics for its failed laws. Recheck the laws with run tokens, fresh ids, explicit release, totality where required and the revised effect predicates. See [thread laws](concurrent.md#thread-laws). |
+| `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | Use the actual hypotheses and conclusions. The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. Infinite comparisons and a full model satisfying the thread laws and effect requirements need additional work. |
+
+## After the pin
+
+The [first path list](delta.tsv) compares the pin with
+`dc2923236a7349a66e9b3a9670d6590f23c112b5`, a later `master`
+revision. There are 24 intervening commits including that tip.
+Twelve Lean topics are new, 83 Lean files and six notes changed
+and no path was removed. The 495-topic inventory, line references
+and source-to-target mapping remain anchored at the pin. This section
+traces the changes in order.
+
+### Lock precision, effects and pool moves
+
+The intermediate revision `f4d0142fc14b788b7cc31f27f23a5ffd5a797fcb`
+is twelve commits after the reference revision on the same history.
+The abbreviated commits below identify changes within this range.
+Paths in the Lean column start at `lean/SSA/`. The [build audit](checks.md)
+treats this revision separately. Neither the source indices nor the
+target notice silently switch to these rules.
+
+| Change | Lean evidence at this intermediate revision | Obligation when adopting it |
+| --- | --- | --- |
+| `3381576`, `4cd36aa`, `039539f` · (G5), release | `Thread/Parts.lean`, `Thread/PartsTot.lean`, `Thread/TEqRefl.lean`. Lock/held assertions and the release safety clause carry precision. The global `LocksPrecise` premise disappears. | Compare both definitions of safety first. Re-establish frame, transitivity, `Bisim.tEq`, `PiSafe.of_teq` and the standard instance under the revised clauses. |
+| `43ece43`, `039539f` · (P5), (S7) | `Thread/PoolEnv.lean`, `Thread/PoolAdequacy.lean`. `SSA.Pool.ShowsFinS.exitsTo_closed` supplies the finite argument for `SSA.Pool.LeS.exitsTo_closed`. `lean/SSA.lean` imports the four previously omitted topics. | Preserve the exit theorem’s assumptions and all four topics. |
+| `44ce9ef`, `c3aee88`, `d1d547f` · (F5), (F9), (S7) | `Conc/EffAlg.lean`, `Ref/Judge.lean`, `Conc/MetaEta.lean`. `SSA.Ref.CEffAlg.le_bot`, `SSA.Ref.SubD.bot`, `SSA.Ref.CDerOn.lab_of_isBot`, `SSA.Ref.CDerOn.arr_eta`. | Predicate downward closure is guarded off bottom. Effect comparison is needed at inhabited exits. Forward arrow η no longer needs an alternative at bottom. Retain the other rule restrictions. |
+| `ac16bbd`, `de9de57`, `f4d0142` · (L2) | `Thread/PoolLawAhead.lean`, `Thread/PoolLawJoin.lean`, `Thread/PoolLawDetach.lean`, `Thread/PoolLawGoals.lean`. `SSA.Pool.EquivS.join_join`, `SSA.Pool.EquivS.detach_past`, `SSA.Ref.poolLaw_joinJoin` and six `SSA.Ref.poolLaw_detach…` theorems. | Audit move simulations and safety on both sides. Of the 15 fields, the additional proofs cover join–join and detach past join, detach, newlock, acquire, release and destroy. The five fields left by this list are `forkJoin`, `forkFork`, `detachFork`, `forkFirst` and `forkPast`. |
+
+### Decisions in the notes
+
+`24fd9de` and `cc7753d` revise `notes/lab-assertions-fork.md` §9
+and `notes/concurrent/{syntax,equations,theorems}.md`. Check each
+decision against the actual derivation family and its model instances.
+
+- [ ] Decision 34. Keep nonblocking on the right of the determinism
+  rule explicitly. The revised rule drops a thread-former premise.
+  Transfer of effects and equality beside an environment still need proofs.
+- [ ] Decisions 35–36. Check equality rules for meet and existential
+  label types and the pure fix-uniformity rule. Distinguish (S8)
+  for single axioms from conservativity for chains of equations.
+- [ ] Decision 37. Validate (F4) on thread generators and (F10) on
+  bounds for effects after removing a variable. The latter already
+  has a Lean condition `CEffAlg.WkBound` and a standard instance.
+- [ ] Decision 38 at `29b356ee33c1f1096d49be81886f9c53d332a336`
+  strengthens (F6). Effect order depends on the assertion only through
+  the environments with a satisfying state. This commit changes only
+  notes. Check the general interface against `SSA.Std.eff_leEnv`.
+  The proposed general law representing every set of predicates by an
+  effect is rejected. Reverse arrow η needs representation of the
+  predicates of the particular label.
+- [ ] Decision 39 at `2b00f6677a6ba520683bc5420da388edf402de4a`
+  defers (S12) until ghost operations are atomic and noninterfering.
+  Partial erasure of syntax alone gives no semantic erasure theorem.
+
+### Uniformity and the converse at a token-free part
+
+Revision `d1494333cdbf1412c581fc17c0801ef1df2bce21` incorporates
+two further results. The numbering is local to `notes/concurrent/`.
+
+- [ ] (G5) `2afbb80`, `e778664`. In `lean/SSA/Thread/TEqUnif.lean`,
+  `SSA.Machine.TEq.unif` requires safety at both invariants and
+  checks the simulation premise on entries of the first. Retain
+  support, monotonicity, no invention, equivariance and (W1).
+  `TEq.dagger` uses the identity map. The note distinguishes
+  closure of typed thread equality from closure of pool equality
+  and from an inference rule for pure label terms. For pools,
+  finite runs have a hand argument. Nonterminating runs with a
+  map dropping names remain a problem.
+- [ ] (P9b) `6e1b5fa`. `SSA.Pool.Equiv.agreeNom` gives the
+  converse at a token-free part. `SSA.Pool.equiv_thrF_iff` requires
+  safety of both embedded trees as well as support and the model
+  hypotheses. Include `lean/SSA/Thread/PoolUnbridgeOrder.lean`
+  explicitly. This topic and its dependencies `PoolUnbridgeRun`
+  and `PoolUnbridge` are outside the import root at this revision.
+
+### New rules and detach past fork
+
+Revision `eecd29cc429be8559cd029a8b8d588ac55e7327a` includes
+`afa2145` and adds one more (L2) proof.
+
+- [ ] In `lean/SSA/Conc/Rules.lean` the derivation constructors
+  `SSA.Ref.CDer.det`, `eqMeet`, `eqExLab` and `fixUnif`
+  implement decisions 32 and 34–36. Inspect `Conc/TermPure.lean`,
+  `Conc/EqUnif.lean` and `Conc/EqTEqUnif.lean`. Use
+  `SSA.Ref.EqSem.ofTEq_unif` for the typed thread interpretation.
+  Check `EqSem.DetSound` and `EqSem.Unif` when switching to another
+  interpretation. Declaring these properties alone proves no law.
+- [ ] `lean/SSA/Thread/PoolLawDetachFork.lean` and
+  `Thread/PoolLawGoals.lean` give `SSA.Pool.EquivS.detach_fork`
+  and `SSA.Ref.poolLaw_detachFork`. This brings the list to **11
+  of 15**. `forkJoin`, `forkFork`, `forkFirst` and `forkPast`
+  remain outside these results.
+
+### Notes and imports through dc29232
+
+The topics in `lean/SSA/` are identical to those at `eecd29c`.
+`lean/SSA.lean` adds explicit imports of `Conc.TermPure`,
+`Conc.EqUnif` and `Conc.EqTEqUnif`. The three (P9b) files above
+still require the extra import. `SSA.Std.detSound_teqEq` and
+`SSA.Std.unif_teqEq` supply the new conditions in the standard
+inner interpretation. The properties of pool equality under these
+rules remain separate. Under decision 39, the proposed ghost
+redesign would retain choice and fresh names, keep allocation and
+free as real code, and avoid surrendering resources. The source
+has yet to implement that design.
+
+## Beyond dc29232
+
+The [second path list](delta-later.tsv) compares `dc29232` to
+`6f25f340b3c1d0be3af24c1bc85b0decbb29d8c0`. This is a further
+ten commits. Four Lean topics were added, eleven Lean files and
+five notes modified. Some modifications affect the same paths as
+the first list. The net difference **from the original pin** is
+16 new topics, 87 modified Lean files and six modified notes, with
+no deletions. These later changes are independent of the reference inventory.
+
+| Claim | Evidence at this revision | Consequence |
+| --- | --- | --- |
+| (P9), (T4) | `lean/SSA/Thread/PoolUnbridgeNode.lean`, `Conc/EqPoolNoEff.lean`, `Std/EqPoolNoEff.lean`. `SSA.Pool.EquivS.not_cut`, `SSA.Std.not_keepsEffAt_poolEq`, `SSA.Std.not_keepsEff_poolEq`. | **Negative** Extending the converse to arbitrary thread nodes fails. Newlock followed by destroy separates read-only and determinism, and acquire followed by release separates nonblocking. An argument requiring the general `KeepsEff` premise for standard pool equality cannot be completed in this model. Compare the typed-thread interpretation separately. |
+| (F4), (F6), (F10) | `lean/SSA/Conc/EffAlg.lean`, `Std/Eff.lean`. Thread generator congruences, `le_env`, `wk_bound`. | Decisions 37–38 become interface laws. Recheck the standard instance and the assumptions of all the affected syntactic results. |
+| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. This leaves infinite observations and the full (P7) question open. |
+| (L2) fork–join | `notes/concurrent/equations.md` §4.12 and `proofs-laws.md`. | The body must not stop its own thread. Children it forks must not return. Check the region interpretation and the scope of the proposed general tree law separately. |
+| (S12), decisions 39–40 | `notes/lab-assertions-fork.md` §9. | The later design drops `new` with inhale, distinguishes real, ghost and specification code, and proposes distinct computational and ghost variables. Both may occur in assertions. Only computational variables may occur in computations. Erasure remains a design and proof obligation. |
+
+The Lean topics are identical to revision
+`f28b28f2346deebf0906de388dd946181c52a194`. At
+`169a50f2d36041aa5de88233a89cf52c9e12ed0c` the root imports
+the converse and its counterexamples. At `6f25f34` it also
+imports `SSA.Thread.PoolUnif`. For infinite pool observations,
+the note singles out the direction from the original loop to the
+loop on the mapped states when the map can drop a name. A restarted
+environment may lack that name. Keep this problem separate from
+both the finite theorem and the unrestricted comparison for (P7).

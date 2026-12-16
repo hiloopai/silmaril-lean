@@ -83,3 +83,79 @@ pthread implementation behavior.
 lake build --wfail +Silmaril.SSA.SQLite.CallsABI.Tests
 lake env leanchecker --fresh Silmaril.SSA.SQLite.CallsABI.Tests
 ```
+
+## Nominal bodies
+
+[Nominal.Defs](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Defs.lean)
+adds an optional source interface in `Silmaril.SSA.SQLite.CallsABI.Nominal`.
+Set `Body.types` to the permitted base sorts, `self` to the declaration
+being implemented and `calls` to its permitted callees. `Body.WF`
+checks the whole table, including recursive prototypes and target
+uniqueness after erasure. `Site.app` consumes the **nominal** operand
+type. Use canonical names such as `.ptr "sqlite3_str"`,
+`.ptr "MemJournal"`, `.ptr "sqlite3_mutex"` and
+`.ptr "pthread_mutex_t"`. A function pointer uses `.fnptr` with
+a prototype name. The client must associate that name with a signature
+and justify dispatch to the observed address. There are no implicit
+pointer casts.
+
+`Ty.erase` describes storage. Both pointer kinds use 64 address bits.
+Body-only `.f32` and `.f64` use their bit patterns. `Ty.toABI?`
+rejects floats in call signatures. `Val t` retains its nominal sort
+even when two sorts have the same bit representation. `check_erased`
+proves the forward direction of admission only.
+`Examples.erasure_does_not_reflect` shows that checking the erased
+declaration alone accepts the wrong pointee.
+
+[Body.Term](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Syntax.lean)
+uses Krishnaswami's intrinsically typed terms with one input tuple and
+the declared result. All base sorts belong to the body.
+[Body.eraseTerm](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Erase.lean)
+preserves the effect index, binder positions and erased interface for
+the full syntax. `erase_bind` identifies the complete finite-return
+relation of a call under a continuation. The interpreter still covers
+only its documented subset. No semantic claim for loops or floating
+point operations follows from structural erasure.
+
+### Object identity and recursive layouts
+
+[Layout](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Layout.lean)
+checks ordinary LP64 record descriptions. An embedded record must occur
+later in the layout table. A pointer to a record needs only its nominal
+sort, allowing recursive pointers and opaque types. `layoutsOK` rejects
+by-value cycles, duplicate names, overlapping or out-of-order fields,
+invalid extents and misaligned offsets. Empty field lists permit opaque
+storage. Unions, bit fields, packed records and arrays have no field
+semantics here.
+
+`Location Id` tracks an allocation identity and an offset independently
+of the pointer bits. Given a live block table and a valid root location,
+`layout_member` and `member_within` justify projection to a fitting
+member with the same identity, correct alignment and a nonwrapping
+address. The block table, type of the root, accurate layouts, C effective
+type, disjointness where required and read/write permissions are external.
+`Location.pointer` alone proves none of these.
+
+The [examples](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Examples.lean)
+use the amalgamation at lines 31022, 109828 and 109857. GCC 14.2.0-19
+with the receipt flags checks these sizes, alignments and offsets via
+`sizeof`, `_Alignof` and `offsetof`. The Lean proofs check the supplied
+layouts and the call rewrite. They do not parse the C declarations.
+
+| Record | Size | Alignment | Member and offset |
+| --- | ---: | ---: | --- |
+| sqlite3_mutex | 40 | 8 | embedded pthread_mutex_t at 0 |
+| pthread_mutex_t | 40 | 8 | opaque |
+| FileChunk | 16 | 8 | pNext points to FileChunk at offset 0 |
+| MemJournal | 80 | 8 | pFirst points to FileChunk at offset 16 |
+
+`Examples.first_field` proves the equality of addresses and validity
+of the embedded view. `Examples.first_field_call` rewrites the call on
+that view to `pthreadMutexEnter` at the original address.
+`Examples.erased_term` checks the λ_iter call after address calculation.
+These are selected members only.
+
+```sh
+lake build --wfail +Silmaril.SSA.SQLite.CallsABI.Nominal.Examples
+lake env leanchecker --fresh Silmaril.SSA.SQLite.CallsABI.Nominal.Examples
+```

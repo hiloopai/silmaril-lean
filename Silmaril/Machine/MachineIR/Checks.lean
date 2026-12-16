@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Machine.MachineIR.SQLite
+import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
-meta import Silmaril.Machine.MachineIR.SQLite
+meta import Silmaril.Machine.MachineIR.Profiles.Validate
 meta import Silmaril.Machine.MachineIR.External.Defs
 
 /-! Kernel rejection checks and executable regressions on concrete states.
@@ -28,16 +28,18 @@ example : Rewrite.check SQLite.clearEax (.bir {
 
 /-- Minimal executable mappings for the example. The stack is aligned at
 entry and returns to 0x6000. Address zero is unmapped. -/
-private def fixture (ptr : Word) : State :=
-  let code := SQLite.lengthTest.flatMap fun r => r.2.bytes
-  let m : Memory := ⟨[⟨0x10060, code.length, ⟨true, true, true⟩⟩,
+private def mapped (code : List Byte) (pc : Word) (ptr : Word) : State :=
+  let m : Memory := ⟨[⟨pc.toNat, code.length, ⟨true, true, true⟩⟩,
     ⟨0x8008, 8, ⟨true, true, false⟩⟩, ⟨0x4000, 64, ⟨true, true, false⟩⟩], ∅⟩
-  let m := (m.writeBytes 0x10060 code).getD m
+  let m := (m.writeBytes pc.toNat code).getD m
   let m := (m.writeBytes 0x8008 [0, 0x60, 0, 0, 0, 0, 0, 0]).getD m
   let m := (m.writeBytes 0x4018 [0x78, 0x56, 0x34, 0x92]).getD m
   let regs : Reg → Word := fun r => if r = .rdi then ptr else if r = .rsp then 0x8008 else 0
-  let core : Silmaril.X86.State := { regs, rip := 0x10060, flags := ⟨none, none, none, none, none, none⟩ }
+  let core : Silmaril.X86.State := { regs, rip := pc, flags := ⟨none, none, none, none, none, none⟩ }
   ⟨⟨core, fun _ => 0, .reset⟩, m⟩
+
+private def fixture (ptr : Word) : State :=
+  mapped (Leaves.bytes SQLite.lengthTest) 0x10060 ptr
 
 private def executeLength (n : Nat) (s : State) : Except Refusal (Except Stop (Word × Word × Word)) :=
   (run (checkedStep (lookup SQLite.lengthTest)) n s).map fun out =>
@@ -98,6 +100,41 @@ private def vectors (x y : BitVec 128) : State :=
   op.any fun f => match f.eval { s with cpu := { s.cpu with core := c } } with
     | .error .memory => true
     | _ => false
+
+/-- Whole-leaf validators compare the shared SSA body with the
+independently fetched machine, without an assumed successful run. -/
+private def grants : Silmaril.SSA.SimpleProfiles.Grants :=
+  ⟨[⟨0x4018, 8⟩], [⟨0x4000, 64⟩, ⟨0x8008, 8⟩, ⟨0x120b0, 10⟩]⟩
+
+#guard (Profiles.version? (mapped (Leaves.bytes Leaves.versionTable) 0x13820 0)).isSome
+#guard (Profiles.version? (mapped [0xb8, 0xb0, 0x99, 0x2e, 0, 0xc3] 0x13820 0)).isNone
+#guard ((Profiles.length? (fixture 0) ⟨[], []⟩).map (·.val)) == some (0x6000, 0)
+#guard ((Profiles.length? (fixture 0x4000) grants).map (·.val)) == some (0x6000, 0x92345678)
+#guard (Profiles.length? (fixture 0x4000) ⟨[], []⟩).isNone
+
+private def journal (out : Word) : State :=
+  let s := mapped (Leaves.bytes Leaves.sizeTable) 0x120b0 0x4000
+  let m := (s.memory.writeBytes 0x401c [1, 2, 3, 4]).getD s.memory
+  ⟨s.cpu.writeGpr .rsi out, m⟩
+
+-- Shift the source by one byte, overwriting part of it. The raw machine
+-- allows this unaligned write. Such a write needs separate C justification.
+#guard ((Profiles.size? (journal 0x4019) grants).map (·.val)) == some (0x6000, 0x0403020192345678)
+#guard
+  match run (checkedStep (lookup Leaves.sizeTable)) 4 (journal 0x4019) with
+  | .ok (.ok t) => t.cpu.core.rip == 0x6000 && t.cpu.core.read .rax == 0 &&
+      Silmaril.X86.Ext.loadN t.memory 0x4019 8 == some 0x0403020192345678
+  | _ => false
+
+#guard (Profiles.size? (journal 0x8008) grants).isNone
+#guard (Profiles.size? (journal 0x120b0) grants).isNone
+#guard (Profiles.size? (journal 0x4020) { grants with writes := [] }).isNone
+
+open Silmaril.SSA.SQLite.CallsABI (Admits pthreadMutexLock)
+example : Profiles.prototype .lock = pthreadMutexLock := rfl
+example : ¬Admits [pthreadMutexLock] (Profiles.prototype .unlock) := by decide +kernel
+example : ¬Admits [Profiles.prototype .malloc]
+    { (Profiles.prototype .malloc) with sig := ⟨[.ptr], some .ptr⟩ } := by decide +kernel
 
 open External
 

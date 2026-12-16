@@ -1,5 +1,7 @@
 # Resident Forth module assembly
 
+For complete interpreter modules and bytes, use the [checked builder](Build/README.md).
+
 [Assembly](Defs.lean) takes a [word table](../Words/Defs.lean), a body per
 export and optional extensions. Each import receives its own type index.
 For `n` imports the next four types are `() → i32`, `i32 → i32`,

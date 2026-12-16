@@ -61,7 +61,7 @@ each exact decode with the decode of the available 15-byte window. It also
 checks the stronger open-machine criterion for the first three rows below.
 `instructions.csv` records section, VA, file offset, bytes, assembly and
 path. `report.json` includes counts by section, mnemonic, path and import,
-plus symbol extents and direct transfers. The script compares both complete
+plus symbol extents and direct transfers. The script compares all four complete
 worked examples and the named PLT offsets with the disassembly.
 
 | Path | Sites | Meaning |
@@ -145,6 +145,12 @@ import `Thms`, `Rewrite.Thms`, `External.Thms` or `SQLite`.
   floating-point reassociation or effect reordering follows from these rules.
 
 ## Worked examples
+
+[Agreement with the shared SSA bodies](profiles.md) covers these two symbols,
+`sqlite3_libversion_number` and `memjrnlFileSize`. The four extents contain
+12 instruction sites. Three have complete return proofs and the lock wrapper
+has a transfer proof with a conditional external interpretation.
+
 
 [Certificates](../../Silmaril/Machine/MachineIR/SQLite.lean) use kernel
 computation on independently written summaries. The [tests](../../Silmaril/Machine/MachineIR/Checks.lean)

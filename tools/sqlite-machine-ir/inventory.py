@@ -161,6 +161,7 @@ def inventory(out):
                   objdump=read("objdump", "--version").splitlines()[0],
                   bytes=sum(size for _, _, size in spans.values()), sites=len(rows),
                   checked_symbols=sorted(checked_symbols),
+                  checked_sites=sum(map(len, checked_symbols.values())),
                   legacy_sites=sum(counts[k] for k in ("bir", "integer", "simd")),
                   paths=counts, unique_slices=len(paths), unique_paths=collections.Counter(paths.values()),
                   sections=per_section, mnemonics=opcodes, branches=branches, imports=imports,
