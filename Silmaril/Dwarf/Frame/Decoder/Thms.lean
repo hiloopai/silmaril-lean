@@ -2,6 +2,10 @@ module
 
 public import Silmaril.Dwarf.Frame.Decoder.Defs
 public import Silmaril.Dwarf.Frame.Program.Thms
+public import Silmaril.Dwarf.Frame.Grammar.Thms
+public import Silmaril.Dwarf.Frame.Expression.Thms
+import Silmaril.Proofs.Dwarf.Frame.Instructions
+import Silmaril.Proofs.Dwarf.Frame.Bodies
 import Silmaril.Dwarf.Wire.Thms
 import Silmaril.Proofs.Dwarf.Frame.Decoder
 
@@ -10,6 +14,50 @@ import Silmaril.Proofs.Dwarf.Frame.Decoder
 public section
 
 namespace Silmaril.Dwarf.Frame
+
+/-- Independent byte fields for all standard primary and extended CFI opcodes. -/
+theorem Decode.rawInstruction_iff (e : Wire.Endian) (w : Width) (factor : Int)
+    (c : Wire.Cursor) (op : Instr) (rest : Wire.Cursor) :
+    Decode.rawInstruction e w factor c = .ok (op, rest) ↔ Grammar.Encodes e w factor c op rest :=
+  Silmaril.Proofs.Dwarf.Frame.raw_iff e w factor c op rest
+
+/-- The installed reader additionally requires a permitted scalar expression. -/
+theorem Decode.instruction_iff (e : Wire.Endian) (w : Width) (factor : Int)
+    (c : Wire.Cursor) (op : Instr) (rest : Wire.Cursor) :
+    Decode.instruction e w factor c = .ok (op, rest) ↔
+      Grammar.Encodes e w factor c op rest ∧ Expression.Allowed e w op :=
+  Silmaril.Proofs.Dwarf.Frame.instruction_iff e w factor c op rest
+
+/-- The grammar covers the entire bounded stream. The reader's fuel cannot
+truncate an admissible program. -/
+theorem Decode.program_iff (e : Wire.Endian) (w : Width) (factor : Int) (c : Wire.Cursor)
+    (ops : List Instr) : Decode.stream (Decode.instruction e w factor) c = .ok ops ↔
+      Decode.ProgramBytes e w factor c ops :=
+  Silmaril.Proofs.Dwarf.Frame.program_iff e w factor c ops
+
+/-- Includes unused CIE edits and all instructions after the sampled PC. -/
+theorem Decode.ProgramBytes.allowed {e : Wire.Endian} {w : Width} {f : Int}
+    {c : Wire.Cursor} {ops : List Instr} (h : Decode.ProgramBytes e w f c ops) :
+    ∀ op ∈ ops, Expression.Allowed e w op := by
+  induction h with
+  | done => simp
+  | next _ ok _ ih => exact List.forall_mem_cons.mpr ⟨ok, ih⟩
+
+theorem Decode.common_iff (e : Wire.Endian) (legacy : Option Width) (item : Decode.Entry)
+    (cie : Cie) : Decode.common e legacy item = .ok cie ↔ Decode.CommonBytes e legacy item cie :=
+  Silmaril.Proofs.Dwarf.Frame.common_iff e legacy item cie
+
+theorem Decode.fields_iff (e : Wire.Endian) (item : Decode.Entry) (cie : Cie)
+    (start size : Nat) (ops : List Instr) :
+    Decode.fields e item cie = .ok (start, size, ops) ↔
+      Decode.FrameBytes e item ⟨cie, start, size, ops⟩ :=
+  Silmaril.Proofs.Dwarf.Frame.fields_iff e item cie start size ops
+
+/-- Both CIE and FDE programs have grammar witnesses in the original section. -/
+theorem decodeFrame_programOrigins (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
+    ∃ items, Decode.Spans e (.ofBytes bs) items ∧ s.ProgramOrigins e legacyWidth items :=
+  Silmaril.Proofs.Dwarf.Frame.program_origins e bs s h
 
 theorem Decode.entry_iff (e : Wire.Endian) (c : Wire.Cursor) (item : Decode.Entry)
     (rest : Wire.Cursor) :

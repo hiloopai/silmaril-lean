@@ -1,0 +1,127 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiDesignations.Std.UnitDeadlock.Defs
+import Silmaril.Proofs.SSA.KrishnaswamiDesignations.Std.UnitDeadlock
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Std/UnitDeadlock.lean
+   Revision 311db28ddf11fee11b2e8cc2f9234134fc68839f. See docs/ssa/ssa-v2/krishnaswami-designations.md. -/
+
+@[expose] public section
+
+namespace SSA.Designated
+
+open _root_.SSA.Ref
+
+open _root_.SSA.Designated.SC
+
+open Nom SepAlg Ref
+
+open scoped Pointwise ProdAlg
+
+namespace SC.Std
+
+open _root_.SSA.Std
+
+section Law
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
+  [NomSepAlg 𝔸 W]
+  {I : Ref.Model 𝔸 𝒟 W} {T : Ref.ThrModel I.toInterpretation 𝒩} {Γ : Ctx S}
+
+/-- **The law of `held`** (syntax.md 1.6): `held_(q + q')(v, R) = held_q(v, R) ∗ lock_q'(v, R)`. -/
+theorem heldA_split {q q' r : ℚ} (hq : 0 < q) (hq' : 0 < q') (hr : r ≤ 1) (e : r = q + q')
+    (v : Tm S .pure Γ (.base T.lck)) (R : FmlIn T Γ) :
+    heldA r (e ▸ add_pos hq hq') hr v R =
+      (heldA q hq (le_trans (le_add_of_nonneg_right hq'.le) (e ▸ hr)) v R).star
+        (lockA q' hq' (le_trans (le_add_of_nonneg_left hq.le) (e ▸ hr)) v R) :=
+  proof_heldA_split hq hq' hr e v R
+
+/-- `held_1(v, R) = held_½(v, R) ∗ lock_½(v, R)`: a thread that holds a lock whole can give a
+half of it away, not held. -/
+theorem heldA_half (v : Tm S .pure Γ (.base T.lck)) (R : FmlIn T Γ) :
+    heldA 1 one_pos (le_refl 1) v R =
+      (heldA (1 / 2) half_pos' half_le_one v R).star (lockA (1 / 2) half_pos' half_le_one v R) :=
+  proof_heldA_half v R
+
+end Law
+
+noncomputable section
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+
+variable {Ax : Ref.CAx (thr 𝔸)}
+
+theorem empR_assn : (empR (𝔸 := 𝔸)).assn = Ref.Assn.emp :=
+  proof_empR_assn
+
+theorem empR_assn₁ {A : sigD16.Ty} : ((empR (𝔸 := 𝔸)).wk (A := A)).assn = Ref.Assn.emp :=
+  proof_empR_assn₁
+
+theorem empR_assn₂ {A B : sigD16.Ty} :
+    (((empR (𝔸 := 𝔸)).wk (A := A)).wk (A := B)).assn = Ref.Assn.emp :=
+  proof_empR_assn₂
+
+theorem halfE_assn : (halfE (𝔸 := 𝔸)).assn =
+    lockA (1 / 2) half_pos' half_le_one (.var .z) empR.wk :=
+  proof_halfE_assn
+
+/-- The child, in each mode: from `obs(1, ∅) ∗ lock_½(ℓ, emp)` it exits with the same. -/
+theorem dlChild_der (μ : Mode) :
+    CDerOn (specs 𝔸) (eff 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg μ
+      (.arr .unit ((Ref.obsA (thr 𝔸) [.unit, Ty.base SBase.lck]
+        ((1 : ℕ) : WithTop ℕ) ∅).star halfE.wk.assn) Fx.one)
+      dlChild ((Ref.obsA (thr 𝔸) [Ty.base SBase.lck] ((1 : ℕ) : WithTop ℕ) ∅).star halfE.assn)
+      dlEffC) :=
+  proof_dlChild_der μ
+
+/-- **The program has a type in the partial mode**: from `obs(⊤, ∅)` it exits with
+`obs(⊤, ∅) ∗ emp`.  After its `acquire` the parent has `held_1(ℓ, emp)`, which is
+`held_½(ℓ, emp) ∗ lock_½(ℓ, emp)`: the child takes the half that is not held.  (In the total mode
+the `join` asks the level `1` of the child below the level `0` of the lock that the parent
+holds.) -/
+theorem dlProg_der :
+    CDerOn (specs 𝔸) (eff 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg .part
+      (.arr .unit ((Ref.obsA (thr 𝔸) [.unit] ⊤ ∅).star Ref.Assn.emp) Fx.one)
+      dlProg (Ref.obsA (thr 𝔸) [] ⊤ ∅) dlEff) :=
+  proof_dlProg_der
+
+/-- The program is valid at its precondition. -/
+theorem dlProg_valid : CValidReg
+    (.arr .unit ((Ref.obsA (thr 𝔸) [.unit] ⊤ ∅).star Ref.Assn.emp) Fx.one)
+    (dlProg (𝔸 := 𝔸)) (Ref.obsA (thr 𝔸) [] ⊤ ∅) :=
+  (Ref.CDerOn.valid_std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff_actValid 𝔸)
+    (fun h => h.1 rfl)
+    (fun h => h.2 rfl) (dlProg_der (Ax := fun _ _ _ _ => False))).1
+
+/-! ## Every run is stuck -/
+
+/-- The tree of the program has the shape of `SC/Thread/UnitDeadlock.lean`. -/
+theorem dlProg_deadlock (γ : (model 𝔸).env []) :
+    Pool.Deadlock 𝔸 (model 𝔸).sig (thr 𝔸).Fml ((model 𝔸).lab (.arr .unit))
+      ((dlProg (𝔸 := 𝔸)).den γ) :=
+  proof_dlProg_deadlock γ
+
+/-- **(N3), `nb`.**  The unit of the program does not have `nb` at its precondition: it makes its
+lock and its child, no token of them leaves, and every run of its pool is stuck. -/
+theorem n3_not_nb : ¬ CUnitReg .nb (dlProg (𝔸 := 𝔸)) (Ref.obsA (thr 𝔸) [] ⊤ ∅) :=
+  proof_n3_not_nb
+
+/-- **(N3), `ro`.**  The unit of the program does not have `ro` at its precondition. -/
+theorem n3_not_ro : ¬ CUnitReg .ro (dlProg (𝔸 := 𝔸)) (Ref.obsA (thr 𝔸) [] ⊤ ∅) :=
+  proof_n3_not_ro
+
+/-- **(N3).**  A program that has a type in the partial mode, without `eq-effect`, and that is
+valid, whose unit has neither `nb` nor `ro`: a unit that leaks nothing can be stuck. -/
+theorem n3 :
+    CDerOn (specs 𝔸) (eff 𝔸) (fun _ _ _ _ => False) (fun _ => CRuleD16.NoEqEffect) (.reg .part
+      (.arr .unit ((Ref.obsA (thr 𝔸) [.unit] ⊤ ∅).star Ref.Assn.emp) Fx.one)
+      dlProg (Ref.obsA (thr 𝔸) [] ⊤ ∅) dlEff) ∧
+    ¬ CUnitReg .nb (dlProg (𝔸 := 𝔸)) (Ref.obsA (thr 𝔸) [] ⊤ ∅) ∧
+    ¬ CUnitReg .ro (dlProg (𝔸 := 𝔸)) (Ref.obsA (thr 𝔸) [] ⊤ ∅) :=
+  ⟨dlProg_der, n3_not_nb, n3_not_ro⟩
+
+end
+
+end SC.Std
+
+end SSA.Designated
