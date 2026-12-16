@@ -56,6 +56,32 @@ private theorem supp_arg {γ : I.env Γ₀} {o : Obs} (hγ : supp γ ⊆ D) :
     supp (𝔸 := 𝔸) (γ, o) ⊆ D := by
   simpa only [supp_prod, Obs.supp_eq, Finset.union_empty] using hγ
 
+/-- A pinned filling may stop outside the specified token. -/
+theorem not_holed_wrong_token (L : LTyR T.parts Γ₀ l₀) (γ : I.env Γ₀)
+    {o : Obs} {m : WithTop ℕ} {O : Finset ℕ} (hne : o ≠ Obs.obs m O)
+    (D : Finset 𝔸) (Q : Finset 𝔸 → Set (I.lab l₀ × Part 𝔸 W T.Fml)) :
+    ¬ Pool.Holed (X := I.lab l₀) I.Mt T.sem (regTy L (obsA T Γ₀ m O))
+      (fun f => f PUnit.unit (γ, o)) Q (fun _ => ∅) D emp := by
+  classical
+  intro h
+  let f : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ₀ l₀) :=
+    fun _ z => if z.2 = Obs.obs m O then ⊥ else Tree.stopT
+  have hf : Pool.Fill.Has I.Mt T.sem (regTy L (obsA T Γ₀ m O)) ∅ f := by
+    constructor
+    · intro k π _ z
+      change π • (if z.2 = Obs.obs m O then ⊥ else Tree.stopT : T.Tr (I.lab l₀)) =
+        if z.2 = Obs.obs m O then ⊥ else Tree.stopT
+      split
+      · exact Tree.smul_bot π
+      · exact Tree.smul_stopT π
+    · intro k z d p _ _ _ hm
+      have he : z.2 = Obs.obs m O := hm.2
+      simp only [f, he, ↓reduceIte]
+      exact Machine.safeD_bot _ _ _ _
+  have hs := Pool.Holed.safe hf h (Finset.empty_subset D)
+  simp only [f, hne, ↓reduceIte] at hs
+  exact hs.unfold.stop _ Tree.stopT_eq
+
 variable (hE : I.mach.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
 include hE hW
 

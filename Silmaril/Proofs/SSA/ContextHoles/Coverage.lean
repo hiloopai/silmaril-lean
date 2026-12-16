@@ -135,7 +135,8 @@ theorem covers_comp (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
     exact ih g hg γ (I.val v γ) q hq' D (Finset.union_subset hD ((supp_val (I := I) v γ).trans hD)) hqD
   | @let_ _ _ _ _ Γ l L A P v C _ ih =>
     intro g hg γ q hq D hD hqD
-    have := ih g hg (γ, I.val v γ) q ⟨hq, (T.val_eq v γ).symm⟩ D (by rw [supp_cons_val (I := I) v γ]; exact hD) hqD
+    have := ih g hg (γ, I.val v γ) q ⟨hq, (T.val_eq v γ).symm⟩ D
+      (by rw [supp_cons_val (I := I) v γ]; exact hD) hqD
     unfold At at this ⊢
     rwa [postD_wk] at this
   | @letpair _ _ _ _ Γ l L A B P v C _ ih =>

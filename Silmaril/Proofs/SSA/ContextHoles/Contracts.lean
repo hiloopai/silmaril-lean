@@ -62,7 +62,8 @@ theorem frameAt (hW1 : NomSepAlg.W1 𝔸 W) {γ : I.env Γ} {D : Finset 𝔸}
     {F : CAssn T Γ} (hf : f ∈ F.sat γ) (hj : Join q f qf) :
     At L₀ P₀ (L.star F) γ D c qf := by
   have hsup : supp (𝔸 := 𝔸) qf.1 = supp q.1 ∪ supp f.1 := part_W1 hW1 _ _ _ hj.1
-  refine post (monotone_framePostD (monotone_namesPost _) f.1) (Program.frame h hj.1) fun D' x p' hDD hy => ?_
+  refine post (monotone_framePostD (monotone_namesPost _) f.1) (Program.frame h hj.1)
+    fun D' x p' hDD hy => ?_
   obtain ⟨p, hp, ⟨O, hO⟩, hpD⟩ := hy
   have hp' : supp (𝔸 := 𝔸) p' ⊆ D' := by
     rw [part_W1 hW1 _ _ _ hp]

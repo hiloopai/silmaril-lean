@@ -47,7 +47,7 @@ theorem eval_ren (C : CCtx T Γ₀ l₀ Γ l p) (r : I.env Γ₀ → T.Tr (I.lab
       simp only [CTm.den_ren, ih]
   all_goals dsimp only [CCtx.renCtx, CCtx.ren, CCtx.renHole, eval]
   all_goals simp only [CTm.den_ren, I.val_ren, FmlIn.ren_at,
-      RTm.fam_ren, I.renEnv_lift, *]
+    RTm.fam_ren, I.renEnv_lift, *]
 
 private theorem smul_step {Γ : Ctx S} {l : S.LTy} {A : S.Ty} {X : Type} [Nominal 𝔸 X]
     (π : FinPerm 𝔸) (r : I.env (A :: Γ) → T.Tr (I.lab l)) (γ : I.env Γ) (c c' : T.Tr X) (hc : π • c = c')
@@ -68,7 +68,6 @@ private theorem smul_thr {X : Type} [Nominal 𝔸 X] (π : FinPerm 𝔸) (k : Th
     π • Tree.bind (Tree.thrOp (S := I.sig) k v) κ = Tree.bind (Tree.thrOp (S := I.sig) k v') κ' :=
   (Tree.smul_bind π _ _).trans
     (congr (congrArg Tree.bind ((Tree.smul_thrOp π k v).trans (congrArg _ hv))) (funext hκ))
-
 
 theorem eval_smul (w : Filling T Γ₀ l₀) (π : FinPerm 𝔸) :
     {Γ : Ctx S} → {l : S.LTy} → {p : S.CTy} → (C : CCtx T Γ₀ l₀ Γ l p) →
@@ -231,7 +230,8 @@ theorem eval_smul (w : Filling T Γ₀ l₀) (π : FinPerm 𝔸) :
       rw [I.val_smul, T.tidN.nm_smul]
   | _, _, _, .newlock R C, γ => by
       simp only [eval]
-      have key : ∀ ℓ : 𝔸, π • eval w.run C (γ, T.lckN.of (π⁻¹ • ℓ)) = eval w.run C (π • γ, T.lckN.of ℓ) := by
+      have key : ∀ ℓ : 𝔸, π • eval w.run C (γ, T.lckN.of (π⁻¹ • ℓ)) =
+          eval w.run C (π • γ, T.lckN.of ℓ) := by
         intro ℓ
         have := eval_smul w π C (γ, T.lckN.of (π⁻¹ • ℓ))
         rw [this]

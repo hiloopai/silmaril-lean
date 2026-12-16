@@ -161,7 +161,8 @@ inductive Program (L : LTyR T.parts Γ₀ l₀) (P : CAssn T Γ₀) :
       Program L P c Q (fun _ => ∅) D p → Join p f pf →
       Program L P c (Machine.framePostD Q f) (fun _ => ∅) D pf
   /-- Discharge names of a ghost witness absent from the trees, part and postcondition. -/
-  | forget {X : Type} [Nominal 𝔸 X] {c : Filling T Γ₀ l₀ → T.Tr X} {Q : Set (X × Part 𝔸 W T.Fml)} {D s : Finset 𝔸} {p} :
+  | forget {X : Type} [Nominal 𝔸 X] {c : Filling T Γ₀ l₀ → T.Tr X}
+      {Q : Set (X × Part 𝔸 W T.Fml)} {D s : Finset 𝔸} {p} :
       Supports (↑D : Set 𝔸) Q → (∀ r, Supports (↑D : Set 𝔸) (c r)) → supp p ⊆ D →
       Program L P c (fun _ => Q) (fun _ => ∅) (D ∪ s) p →
       Program L P c (Machine.namesPost Q) (fun _ => ∅) D p

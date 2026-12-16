@@ -66,6 +66,31 @@ theorem Program.of_holed {Φ : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ₀ l₀
     Program L P (fun f => Φ f.toFill) Q Sp D p :=
   Proofs.fromHoled h
 
+/-- A pinned filling may stop outside the specified token. -/
+theorem not_holed_wrong_token (L : LTyR T.parts Γ₀ l₀) (γ : I.env Γ₀)
+    {o : Obs} {m : WithTop ℕ} {O : Finset ℕ} (hne : o ≠ Obs.obs m O)
+    (D : Finset 𝔸) (Q : Finset 𝔸 → Set (I.lab l₀ × Part 𝔸 W T.Fml)) :
+    ¬ Pool.Holed (X := I.lab l₀) I.Mt T.sem (regTy L (obsA T Γ₀ m O))
+      (fun f => f PUnit.unit (γ, o)) Q (fun _ => ∅) D emp :=
+  Proofs.not_holed_wrong_token L γ hne D Q
+
+/-- One program for all syntactic regions, at any given entry of a covered context. -/
+theorem Covers.region {Γ : Ctx S} {l : S.LTy} {K : LTyR T.parts Γ l}
+    {C : CCtx T Γ₀ l₀ Γ l .reg} {F : CAssn T Γ} (hc : Covers L P id (.reg K C F))
+    (γ : I.env Γ) {q : LPart 𝔸 W T.Fml} (hm : q ∈ F.sat γ) (hγ : supp γ ⊆ D)
+    (hp : supp q.1 ⊆ D) :
+    ∃ Φ, At L P K γ D Φ q ∧ ∀ t, Φ (Filling.ofTerm t) = (C.plug t).den γ :=
+  ⟨fun r => eval r.run C γ, hc γ q hm D hγ hp, fun t => congrFun (eval_plug C t) γ⟩
+
+/-- The same representation at each incoming exit of a label context. -/
+theorem Covers.label {Γ : Ctx S} {l k : S.LTy} {K : LTyR T.parts Γ l}
+    {C : CCtx T Γ₀ l₀ Γ l (.lab k)} {M : LTyR T.parts Γ k} (hc : Covers L P id (.lab K C M))
+    (γ : I.env Γ) (e : I.lab k) {q : LPart 𝔸 W T.Fml} (hm : q ∈ M.at γ e)
+    (hγ : supp γ ∪ supp e ⊆ D) (hp : supp q.1 ⊆ D) :
+    ∃ Φ, At L P K γ D Φ q ∧ ∀ t, Φ (Filling.ofTerm t) = (C.plug t).den γ e :=
+  ⟨fun r => eval r.run C γ e, hc γ e q hm D hγ hp,
+    fun t => congrFun (congrFun (eval_plug C t) γ) e⟩
+
 variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
   (hL : ∀ a, I.mach.LocalAct a)
 include hE hW1

@@ -61,11 +61,11 @@ private theorem initial :
 private def cycleTree : (thr 𝔸).Tr ((model 𝔸).lab U) :=
   (cycleCtx.plug again).den PUnit.unit
 
-example : ContextHoles.Covers (holeTy (𝔸 := 𝔸)) entry.wk id
+private theorem covered : ContextHoles.Covers (holeTy (𝔸 := 𝔸)) entry.wk id
     (.reg exitTy cycleCtx (entry.subst .unit)) :=
   covers_std cycle_typed
 
-example (w : Heap 𝔸) :
+private theorem same_out (w : Heap 𝔸) :
     (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget
       ((cycleCtx.plug (.slet .stoup again)).den PUnit.unit)))) w =
       (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget cycleTree))) w :=
@@ -112,7 +112,7 @@ private theorem unbounded {B : F} {t : Tr (𝔸 := 𝔸) (F := F) (S := S) PUnit
     have e := congrFun (Tree.node_inj he) (Classical.arbitrary 𝔸)
     exact Tree.bot_ne_node _ _ e
   | more n ih _ =>
-    erw [h, step, Tree.trunc_thr (n+1) .newlock B]
+    erw [h, step, Tree.trunc_thr (n + 1) .newlock B]
     intro he
     have e := congrFun (Tree.node_inj he) (Classical.arbitrary 𝔸)
     erw [Tree.trunc_thr n .destroy (Classical.arbitrary 𝔸)] at e
