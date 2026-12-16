@@ -21,6 +21,11 @@ omit [Infinite A] in
 theorem Entry.initial (root : A) (g : Heap A) : Entry root (Memory.initial g) emp g :=
   ⟨initial_wf _, join_comm (join_emp g), initial_visible⟩
 
+omit [Infinite A] in
+/-- At empty ownership the whole projected heap can serve as the outside frame. -/
+theorem Entry.empty (root : A) (hw : m.WF) : Entry root m emp m.heap :=
+  ⟨hw, join_comm (join_emp _), fun _ hx => (Finset.notMem_empty _ hx).elim⟩
+
 theorem Entry.known (e : Entry root m h g) :
     supp (𝔸 := A) ((h, emp) : Part A (Heap A) (Std.thr A).Fml) ⊆ insert root (supp m.heap) := by
   rw [supp_prod, NomSepAlg.supp_emp, Finset.union_empty, Heap.w1 _ _ _ e.split]
