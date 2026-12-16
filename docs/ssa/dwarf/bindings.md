@@ -7,6 +7,8 @@ The [client](../../../Silmaril/Dwarf/Bindings/Examples.lean) checks a
 register against an IR assignment, including two locals named `x`, an
 inline expansion and a call whose return address is outside its block.
 
+See [file-scope definitions and declarations](#file-scope-definitions-and-declarations) for globals.
+
 For decoded units, start with [complete function slices](#complete-function-slices), [local projection](#projecting-a-local-from-a-checked-unit)
 and [inheritance](#multi-hop-inheritance). Then choose
 [section locations](#from-section-bytes-to-a-machine-check),
@@ -504,4 +506,55 @@ DIE inventories. No guard result is used as a proof.
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.Slice.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Slice.Examples
+```
+
+## File-scope definitions and declarations
+
+[Globals.Defs](../../../Silmaril/Dwarf/Bindings/Globals/Defs.lean)
+and [Globals.Thms](../../../Silmaril/Dwarf/Bindings/Globals/Thms.lean)
+cover direct compilation-unit children in DWARF 4/5 §§2.13, 4.1
+and 7.5. Use the CU root as the pin, retaining its entire unit.
+File-static and externally visible variables are both candidates.
+
+```lean
+let rows := Globals.collect cat profile inputs.tables root
+Globals.find rows false (.source declarationId)
+```
+
+Use `true` to search non-defining declarations. Use `false` to
+search definitions. A definition may identify a terminal declaration
+through specification links. All linked entries must be declarations
+of the same tag at file scope. Matching names alone cannot establish
+that connection. `collect_complete` proves that the list contains
+exactly the variable and constant children of the CU root in strictly
+increasing offset order. `find_sound` gives the requested role and
+unique match. `find_ambiguous` characterizes ties.
+
+For a definition, use `Globals.validate cat profile inputs root key mode machine truth`.
+Supply a `Globals.Event` with the independent PC, concrete and source
+identities, kind, value and **required** layout. Use the relocated
+symbol or compiler allocation map for the expected memory address.
+For a constant use the implicit-value layout and an independently
+chosen numeric or raw mode. The section adapter or constant
+interpreter reads only the concrete storage claim. `validate_sound`
+gives `Globals.Correct`, including the complete slice, a definition,
+matching PC and value, and agreement of all live copies and layouts.
+Equal contents at a different address fail the layout check.
+
+The address domain bounds the PC. It carries no lifetime or
+visibility claim. This profile excludes namespace/class members,
+function statics, abstract origins, reduced scopes, segments,
+automatic linkage resolution and scoped declaration overrides.
+Never treat a scoped declaration with its own location as equivalent
+to the file-scope definition. Reference resolution can cross units.
+Search completeness covers only direct children of the selected CU.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Globals/Examples.lean)
+tests name collisions, a specification, conflicting links, wrong
+addresses, PCs and values. It proves that successful storage
+validation identifies a definition.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Globals.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Globals.Examples
 ```
