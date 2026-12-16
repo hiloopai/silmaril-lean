@@ -2,13 +2,16 @@ module
 
 public import Silmaril.SSA.Refinement.JointPosts.Defs
 public import Silmaril.SSA.Refinement.IndexedPosts.Thms
+public import Silmaril.SSA.Refinement.NoFault.Thms
+public import Silmaril.SSA.Refinement.NaturalOrder.Transfer
+public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuck.Thms
 import Silmaril.Proofs.SSA.Refinement.JointPosts
 
 /-!
 # What joint deadlock reveals about an exit
 
 Independent proofs for Neel Krishnaswami's *ssa-v2*, decision 67 at e62cbca4.
-The fifth observation retains the annotated safety domain. See
+Compare the annotated and fault-free domains with the same fifth observation. See
 `docs/ssa/ssa-v2/comparisons/refinement-e62cbca4.md`.
 -/
 
@@ -26,6 +29,22 @@ variable {A W F X Z : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {D : Finset A} {Sp : Finset A → Set (Part A W F)} {p : Part A W F}
   {P Q : F} {c c' r : Tree (thrSigF A F S).R X} {y : Tree (thrSigF A F S).R Z}
   {κs : (thrSigF A F S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF A F S).R X}
+
+/-- The single extra test is Krishnaswami's literal fifth clause at e62cbca4. -/
+theorem order_iff : Order M sem {dead} Sp D c c' p ↔
+    LeSRev M sem Sp D c c' p ∧ ShowsStuckS M sem Sp D c c' p :=
+  ⟨fun h => ⟨h.base, fun E _ K q t T o hd hs ht hf => h.extra E K q t T o hd hs ht hf dead rfl⟩,
+   fun h => ⟨h.1, by rintro E _ K q t T o hd hs ht hf _ rfl; exact h.2 E K q t T o hd hs ht hf⟩⟩
+
+/-- For immediate join, the fork needs only run fault freedom and support.
+The safe inline tree has only base actions satisfying I0. A nonempty
+witness excludes the running-entry case in the simulation. -/
+theorem avoids_fork (hc : Tree.ChildStops y)
+    (hi : Acts (BaseI0 M F) (y.bind fun _ => r)) (hq : ∃ b ∈ sem Q, b ≠ emp)
+    (hs : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (y.bind fun _ => r) p)
+    (h : NoFault.Domain M sem Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p) :
+    NoFault.Avoids M sem {dead} Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p :=
+  Proofs.avoids_fork hc hi hq hs h
 
 /-- Every released comparison from a base-only tree satisfying I0
 also preserves the joint stuck observation. -/
@@ -78,6 +97,13 @@ theorem hidden_count (hl : l ∈ D) :
       Outbox.Valid M sem Post (fun _ => ∅) D (wide l) (part l (.num 0)) ∧
       ¬ Outbox.Returns M sem Post (fun _ => ∅) D (Tree.ret .unit) (part l (.num 0)) :=
   ⟨(n5 hl).2, (n5 hl).1, (IndexedPosts.hidden_count hl).2⟩
+
+/-- N6 agrees with immediate return on the enlarged domain with all
+five observations. Its hypothetical bad branch excludes it from the
+safety domain by `NaturalOrder.N6.outside`. -/
+theorem n6 (hl : l ∈ D) :
+    NoFault.EquivS M sem (fun _ => ∅) D (NaturalOrder.N6.program l) (Tree.ret .unit) (part l (.num 0)) :=
+  Proofs.n6 hl
 
 end Standard
 end SSA.Refinement.JointPosts

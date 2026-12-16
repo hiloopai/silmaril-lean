@@ -39,7 +39,8 @@ observation records **which environment state** was reached.
 
 - **G1–G2.** `Sys.Sim.dead` reflects deadness. Moving a sibling into
   the environment hides that sibling's bottom flag. `dead_names`
-  handles a change of reservation when the new set knows the state.
+  handles a change of reservation under W1 and equivariance when
+  the new set knows the state.
   `dead_rel` compares equal roots. Halting the observer lets it test
   a live pool that has no step.
 - **G3.** `LeS.replace_stuck` takes both the old comparison and
@@ -63,7 +64,8 @@ the join is enabled the child can step. After the join the read has
 an outcome. Neither this pool nor immediate return can give the
 stuck observation, even beside a moving environment.
 
-The four released observations agree. So do all five. Yet at every
+By `order_iff`, the extra test is precisely the source `ShowsStuckS`.
+By `n5`, all five observations agree in both directions. At every
 N5 exit at least `|D| + 1` names are known. At an admissible start
 immediate return can exit with just D. This refutes unrestricted
 H3 and any characterization of those indexed return posts using
@@ -75,14 +77,19 @@ To extend other comparisons, use `order_of_base` if all actions in
 the lower tree are base actions with I0 (they never offer zero
 outcomes). `order_of_fork` handles an immediate join when the inline
 tree has this property and is safe, children of the body do not
-return, and the join formula admits some nonempty part. Neither
-lemma gives a general fork–join law on the larger domain.
+return, and the join formula admits some nonempty part. Use
+`avoids_fork` if the forked program satisfies only the fault-free
+domain condition. Safety of the inline program is still required.
 
 ### Other examples in invariant safety §1.3
 
 - **[N6 and N7][n67].** In N6 every run taking the branch sees zero.
   The hypothetical nonzero case reads a freed cell. No S post works,
   so the released order cannot even compare this tree to itself.
+  With all five observations, [`JointPosts.n6`][joint] proves both
+  directions against return on the **fault-free** domain. The child
+  can always stop while the join waits. The inlined read is safe at
+  zero even though one of its continuations would fault.
   In N7 the child at bottom never supplies the join. Both programs
   agree with bottom on the four observations. Even singleton formulas
   leave S testing the unreachable numeral. Bottom counts as divergence.
@@ -181,12 +188,12 @@ remain at `e62cbca4`.
   a parameter. These are run theorems about the image of an old
   program. The safety interface for mixed code remains separate.
 
-## Check the private-name example
+## Check the comparisons
 
 Save as `Client.lean` and run from the repository root.
 
 ```sh
-lake --wfail build +Silmaril.SSA.Refinement.JointPosts.Thms
+lake --wfail build +Silmaril.SSA.Refinement.JointPosts.Thms +Silmaril.SSA.Refinement.RunValidity.Runs
 lake env lean -DwarningAsError=true Client.lean
 lake env leanchecker --fresh Silmaril.SSA.Refinement.JointPosts.Thms
 ```
@@ -194,6 +201,7 @@ lake env leanchecker --fresh Silmaril.SSA.Refinement.JointPosts.Thms
 ```lean
 module
 import Silmaril.SSA.Refinement.JointPosts.Thms
+import Silmaril.SSA.Refinement.RunValidity.Runs
 
 open SSA SSA.Nom SSA.Refinement Observations Outbox.N5
 
@@ -204,12 +212,24 @@ example (l : ℕ) :
     let p := part l (.num 0)
     let c := wide l
     let r : Code ℕ := Tree.ret .unit
-    Order M Std.Fml.sem {dead} Sp {l} r c p ∧
-      Outbox.Valid M Std.Fml.sem (IndexedPosts.atLeast 2) Sp {l} c p ∧
-      ¬ Outbox.Valid M Std.Fml.sem (IndexedPosts.atLeast 2) Sp {l} r p := by
-  obtain ⟨h, _, _, yes, no⟩ := JointPosts.hidden_count (Finset.mem_singleton_self l)
+    Pool.ShowsStuckS M Std.Fml.sem Sp {l} c r p ∧
+      NoFault.EquivS M Std.Fml.sem Sp {l} r c p ∧
+      RunValidity.ValidRuns M Std.Fml.sem (IndexedPosts.atLeast 2) Sp {l} c p ∧
+      ¬ RunValidity.ValidRuns M Std.Fml.sem (IndexedPosts.atLeast 2) Sp {l} r p := by
+  obtain ⟨h, k, _, yes, no⟩ := JointPosts.hidden_count (Finset.mem_singleton_self l)
   rw [Finset.card_singleton] at yes no
-  exact ⟨h, yes, fun hv => no hv.returns⟩
+  exact ⟨(JointPosts.order_iff.mp k).2,
+    ⟨NoFault.of_observations h, NoFault.of_observations k⟩,
+    RunValidity.of_outbox yes, fun hv => no hv.returns⟩
+
+-- N6 is equivalent to return only after changing the domain.
+example (l : ℕ) :
+    let M := (Std.modelD16 ℕ).Mt
+    let c := NaturalOrder.N6.program l
+    let p := part l (.num 0)
+    NoFault.EquivS M Std.Fml.sem (fun _ => ∅) {l} c (Tree.ret .unit) p ∧
+      ¬ Pool.LeSRev M Std.Fml.sem (fun _ => ∅) {l} c (Tree.ret .unit) p :=
+  ⟨JointPosts.n6 (Finset.mem_singleton_self l), (NaturalOrder.N6.outside _).1⟩
 
 -- A fixed assertion with a support check allows transfer.
 example (D : Finset ℕ) (P : Set (PUnit.{1} × Resources ℕ)) :
@@ -220,12 +240,13 @@ example (D : Finset ℕ) (P : Set (PUnit.{1} × Resources ℕ)) :
   exact fun _ _ _ _ _ h hz => ⟨hz.1, h⟩
 
 #print axioms SSA.Refinement.JointPosts.hidden_count
+#print axioms SSA.Refinement.JointPosts.n6
 ```
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [joint]: ../../../../Silmaril/SSA/Refinement/JointPosts/Thms.lean
 [n67]: natural-order.md
 [g4]: open-lock.md
-[bridge]: https://github.com/hiloopai/silmaril-lean/blob/1b25049a0afcf52aaba0802f0d6bd747f00cc92f/docs/ssa/ssa-v2/krishnaswami-bridge.md
-[runs]: https://github.com/hiloopai/silmaril-lean/blob/cf1c70bb59de9688c3fda37df1314875aa93ff4a/docs/ssa/ssa-v2/comparisons/run-validity.md
-[domain]: https://github.com/hiloopai/silmaril-lean/blob/5e7cd739f62c1f4902fc9fc508780e531a7d8ddb/docs/ssa/ssa-v2/comparisons/no-fault.md
+[bridge]: ../krishnaswami-bridge.md
+[runs]: run-validity.md
+[domain]: no-fault.md

@@ -2,7 +2,8 @@ module
 
 public import Silmaril.SSA.Refinement.JointPosts.Defs
 public import Silmaril.SSA.Refinement.IndexedPosts.Thms
-import Silmaril.SSA.Refinement.LocalOutcomes.Thms
+public import Silmaril.SSA.Refinement.NoFault.Thms
+public import Silmaril.SSA.Refinement.NaturalOrder.Transfer
 
 /-! Independent extension of the fork–join simulation of Neel Krishnaswami,
 *ssa-v2*. A base-only inline pool lets us rule out a wait in each phase. -/
@@ -140,24 +141,46 @@ theorem order_of_base (hc : Acts (BaseI0 M F) c) (h : LeSRev M sem Sp D c c' p) 
   have hw := ((disabled_iff fit (goodQRev_not_localFault hg) hb).mp hn).1
   exact (plain_live (plain_reach (plain_one hc) hr) hl hw).elim
 
+-- Fit is invariant under both pool steps and observer moves.
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+private theorem fits_reach {u v : Finset A × Cfg A S W F X × E.Q}
+    (hf : Fits sem u.2.1 (E.part u.2.2)) (hr : (sys M sem E).Reach u v) :
+    Fits sem v.2.1 (E.part v.2.2) := by
+  induction hr with
+  | refl => exact hf
+  | tail _ tr ih =>
+    rcases tr with hs | ⟨_, hm⟩
+    · cases hs with
+      | mk _ step _ => exact step.fits ih
+    · cases hm with
+      | mk _ _ _ fit _ => exact fit
+
 /-- Transfer each reachable fork–join configuration to the inline pool.
 In the middle phase the child can advance whenever all live threads
 are off bottom. In the final phase the join entry is stopped. -/
+theorem avoids_fork (hc : Tree.ChildStops y)
+    (hi : Acts (BaseI0 M F) (y.bind fun _ => r)) (hq : ∃ b ∈ sem Q, b ≠ emp)
+    (hs : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (y.bind fun _ => r) p)
+    (h : NoFault.Domain M sem Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p) :
+    NoFault.Avoids M sem {dead} Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p := by
+  rintro E _ K q t T o hd hk hstop hf _ rfl q' ⟨K', σ, hr, hl, hb, hn⟩
+  obtain ⟨_, fit⟩ := fits_reach hf hr
+  have nf := h.free E K q t T o hd hk hstop hf _ hr
+  have hw := ((disabled_iff fit nf hb).mp hn).1
+  have start : FJRel M sem E t P Q κs y r p 3
+      (K, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p o, q)
+      (D, Cfg.one T t (y.bind fun _ => r) p o, q) := .start hd hs
+  obtain ⟨v, _, hv, rel⟩ := (fj_isim hc).reach start hr
+  exact fork_live rel (plain_reach (plain_one hi) hv) hq hl hw
+
 theorem order_of_fork (hc : Tree.ChildStops y)
     (hi : Acts (BaseI0 M F) (y.bind fun _ => r)) (hq : ∃ b ∈ sem Q, b ≠ emp)
     (hs : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (y.bind fun _ => r) p)
     (h : LeSRev M sem Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) c' p) :
     Order M sem {dead} Sp D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) c' p := by
-  refine ⟨h, ?_⟩
-  rintro E _ K q t T o hd _ hstop hf _ rfl q' ⟨K', σ, hr, hl, hb, hn⟩
-  have hg := GoodRev.reach hr (good_one_of_safeDRev h.safe hd hstop hf)
-  obtain ⟨_, fit⟩ := hg.fits
-  have hw := ((disabled_iff fit (goodQRev_not_localFault hg) hb).mp hn).1
-  have start : FJRel M sem E t P Q κs y r p 3
-      (K, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs y r)) p o, q)
-      (D, Cfg.one T t (y.bind fun _ => r) p o, q) := .start hd hs
-  obtain ⟨v, _, hv, rel⟩ := (fj_isim hc).reach start hr
-  exact (fork_live rel (plain_reach (plain_one hi) hv) hq hl hw).elim
+  have ha := avoids_fork hc hi hq hs (NoFault.Domain.of_safe h.safe)
+  exact ⟨h, fun E _ K q t T o hd hk ht hf P' he q' he' =>
+    (ha E K q t T o hd hk ht hf P' he q' he').elim⟩
 
 theorem independent_iff_transfer {Post : Finset A → Set (X × Part A W F)} (hm : Monotone Post) :
     Outbox.Independent D Post ↔ ∀ K L z, D ⊆ K → D ⊆ L → supp z ⊆ L →
@@ -204,6 +227,14 @@ private theorem read_safe (hl : l ∈ D) :
   obtain ⟨_, _, rfl⟩ := Std.read_memD16 e ((Std.mt_stepD16 ..).symm.trans st) hm hb
   exact ⟨_, hj, safeD_retRev (fun π _ => Tree.smul_ret π _) trivial⟩
 
+private theorem occupied_nonempty : ∃ b ∈ sem (occupied l), b ≠ emp := by
+  refine ⟨part l (.num 0), ⟨_, rfl⟩, ?_⟩
+  intro eq
+  have bad := congrArg (fun p : Resources A => p.1.val l) eq
+  change (Heap.single l (.num 0)).val l = none at bad
+  rw [Std.single_val_self] at bad
+  cases bad
+
 theorem n5 (hl : l ∈ D) :
     Order M sem {dead} (fun _ => ∅) D (wide l) (Tree.ret .unit) (part l (.num 0)) ∧
     Order M sem {dead} (fun _ => ∅) D (Tree.ret .unit) (wide l) (part l (.num 0)) := by
@@ -217,14 +248,43 @@ theorem n5 (hl : l ∈ D) :
   refine order_of_fork (Tree.childStops_ret PUnit.unit) ?_ ?_ ?_ h
   · rw [Tree.ret_bind]
     exact read_i0
-  · refine ⟨part l (.num 0), ⟨_, rfl⟩, ?_⟩
-    intro eq
-    have bad := congrArg (fun p : Resources A => p.1.val l) eq
-    change (Heap.single l (.num 0)).val l = none at bad
-    rw [Std.single_val_self] at bad
-    cases bad
+  · exact occupied_nonempty
   · rw [Tree.ret_bind]
     exact read_safe hl
+
+open NaturalOrder
+
+private theorem test_i0 : Acts (BaseI0 M (Std.Fml A)) (N6.test l) := by
+  refine Acts.node_intro read_i0.node.1 ?_
+  intro (x : Val A)
+  by_cases hx : x = Val.num 0
+  · erw [ite_eq_left hx]
+    exact Acts.ret _ _
+  · erw [ite_eq_right hx]
+    refine Acts.node_intro ⟨_, _, rfl, ?_⟩ (fun _ => read_i0)
+    intro w e
+    obtain ⟨_, h⟩ := Std.step_nonemptyD16 _ ((Std.mt_stepD16 ..).symm.trans e)
+    exact h
+
+theorem n6 (hl : l ∈ D) :
+    NoFault.EquivS M sem (fun _ => ∅) D (NaturalOrder.N6.program l) (Tree.ret .unit) (part l (.num 0)) := by
+  let c : Code A := Tree.ret .unit
+  have eq : N6.program l = Tree.node ⟨.inr .fork, (occupied l, occupied l)⟩
+      (fjK (fun _ => ⊥) c (N6.test l)) := by
+    simp only [N6.program, N6.transfer, fjK, c, Tree.ret_bind]
+  have dom := NoFault.Domain.of_valid (N6.runs hl)
+  have inlineSafe := (N6.test_eq hl).1
+  have ret := NoFault.Domain.of_safe inlineSafe.safe'
+  have ha : NoFault.Avoids M sem {dead} (fun _ => ∅) D (N6.program l) (part l (.num 0)) := by
+    rw [eq] at dom ⊢
+    refine avoids_fork (Tree.childStops_ret PUnit.unit) ?_ occupied_nonempty ?_ dom
+    · rw [Tree.ret_bind]
+      exact test_i0
+    · rw [Tree.ret_bind]
+      exact inlineSafe.safe
+  obtain ⟨left, right⟩ := N6.observations hl
+  exact ⟨(NoFault.on_iff_of_avoids ha).mpr ⟨dom, ret, left⟩,
+    (NoFault.on_iff_of_avoids (NoFault.avoids_ret dead_laws.2)).mpr ⟨ret, dom, right⟩⟩
 
 end Standard
 end SSA.Refinement.JointPosts.Proofs
