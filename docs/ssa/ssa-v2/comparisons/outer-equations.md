@@ -22,7 +22,7 @@ every admissible set of known names.
 | Released four observations | [Interpreted][int] and [designated][dsg] `Ref.Guarded.pool_detSound` prove the exact field. `det_pool_runs` omits the upper nonblocking annotation and allows separate label types for the effect and totality checks. |
 | [Five observations][guard] | [`det_of_choice`][five] needs **neither** nonblocking annotation. Both partial typings follow from the choice equation. |
 | Arbitrary proof trees | [`DerDet`][der] keeps the original `CStep.det`, both nonblocking premises, the outer lock-exchange guard and all inner rules. `original` forgets the guard. `sound`, `EquationDet.region_runs` and `label_runs` compose the new step with the old ones. |
-| [Standard model][std] | `sound_of_no_fixUnif` proves four-observation T2 with all thread laws. The designated `out_ctx_of_no_fixUnif` gives equal scheduler outputs and fault freedom after substitution into any typed context. Only the equation's rule set excludes unrestricted **outer** uniformity. |
+| [Standard model][std] | `sound_of_no_fixUnif` proves four-observation T2 with all thread laws. The designated `out_ctx_of_no_fixUnif` gives equal scheduler outputs and fault freedom after substitution into any typed context. Only the equation's rule set excludes [unrestricted outer uniformity](outer-uniformity.md). |
 
 The machine assumptions are W1, equivariance, no invention of names,
 local actions and I0 (no defined response set is empty). The standard
