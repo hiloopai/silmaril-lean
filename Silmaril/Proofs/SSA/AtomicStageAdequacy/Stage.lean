@@ -2,19 +2,26 @@ module
 
 public import Silmaril.SSA.AtomicStageAdequacy.Stage.Defs
 public import Silmaril.SSA.MixedSCBounds.Stage.Thms
-public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageOld.Thms
 
 public section
 namespace Silmaril.Proofs.SSA.AtomicStageAdequacy
 open Silmaril.SSA.AtomicStageAdequacy
 open _root_.SSA SSA.Nom SSA.RAV SSA.RAV.Atomic SSA.SepAlg
-open SSA.Designated.RAV.Atomic (interp erasure aPart curC_mem)
+open SSA.Designated.RAV.Atomic (interp erasure aPart plusW curC_mem)
 open SSA.Designated.Ref (ThrModel PostL PostSupp poolPost supports_poolPost)
 open Silmaril.SSA.MixedSCBounds (sc)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 Fam Fml X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fam]
   {Q : Set (X × Part 𝔸 (StW 𝔸 Fam) Fml)}
+
+/-- Identify the projection of a view-dependent postcondition
+with Krishnaswami's plusW for a lifted heap assertion. -/
+theorem postRA_upQ [Nominal 𝔸 Fml] :
+    postRA ((erasure 𝔸 Fam).upQ (fun _ => Q) ∅) = plusW Q := by
+  ext ⟨x, V, p⟩
+  rw [postRA_iff]
+  exact exists_congr fun _ => and_assoc
 
 theorem postSC_iff {x : X} {h : Heap 𝔸} :
     (x, h) ∈ postSC Q ↔ ∃ t : Part 𝔸 (StW 𝔸 Fam) Fml, (x, t) ∈ Q ∧ SSA.Sub t.1.1 h := by
@@ -24,15 +31,11 @@ theorem postSC_iff {x : X} {h : Heap 𝔸} :
   · rintro ⟨t, ht, r, hj⟩
     exact ⟨t.1.2, t.1, t.2, ht, (r, emp), hj, join_comm (join_emp _)⟩
 
-theorem supports_postSC [Nominal 𝔸 Fml] [Nominal 𝔸 X] {D : Set 𝔸} (hs : Supports D Q) : Supports D (postSC Q) := by
+theorem supports_postSC [Nominal 𝔸 Fml] [Nominal 𝔸 X] {D : Set 𝔸} (hs : Supports D Q) :
+    Supports D (postSC Q) := by
   refine supports_set ?_
   rintro π hπ ⟨x, w⟩ ⟨cells, hw⟩
   exact ⟨π • cells, (Machine.supports_plus hs).smul_mem hπ hw⟩
-
-theorem postSC_of_postView [Nominal 𝔸 Fml] {x : X} {V : RA.View 𝔸} {p : Mem 𝔸}
-    (h : (x, V, p) ∈ postView Q) : (x, erase p) ∈ postSC Q := by
-  obtain ⟨t, ⟨ht, _⟩, r, hj⟩ := postRA_iff.mp h
-  exact postSC_iff.mpr ⟨_, ht, erase r, erase_join hj⟩
 
 variable {N : sig.ThrDes} {T : ThrModel (interp 𝔸 Fam) N} [Nonempty T.Fml]
   {app : Fam → Val 𝔸 → T.Fml} {l : sig.LTy} {Post : PostL T l}
@@ -61,7 +64,8 @@ heap only. There is no support or currentness test on its frame. -/
 theorem valid_ra (hv : (aPart T app).ValidAt Post s c A)
     (hp : ∀ h ∈ Pre, (((h, emp), emp), o) ∈ A) :
     RPoolTripleV (machW 𝔸 Fam) (St.init (Tree.forget c)) ((over 𝔸).upPre Pre)
-      (postView (poolPost Post o)) := by
+      (plusW (poolPost Post o)) := by
+  rw [← postRA_upQ]
   apply world_triple (sem := (erasure 𝔸 Fam).semUp T.sem) (app := app)
   exact fun _ _ _ _ h hj => valid_world hv (hp _ h.1) h.2 hj
 
@@ -75,20 +79,11 @@ theorem valid_matched (hv : (aPart T app).ValidAt Post s c A) {V : RA.View 𝔸}
     ∃ C y U p' n, Res.mk B (x, w) = Res.mk C (y, erase n) ∧
       (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolExits (St.init (Tree.forget c)) (erase m) C y (erase n) ∧
       RPoolExitsV (machW 𝔸 Fam) (St.init (Tree.forget c), Views.init V) m C y U n ∧
-      Disjoint C F ∧ V ≤ U ∧ Join p' g n ∧ (y, U, p') ∈ postView (poolPost Post o) := by
+      Disjoint C F ∧ V ≤ U ∧ Join p' g n ∧ (y, U, p') ∈ plusW (poolPost Post o) := by
   obtain ⟨D, d, hw⟩ := valid_world hv hp hc hj
   obtain ⟨C, y, U, _, t, own, whole, eq, hs, hr, hd, hu, _, hf, ⟨r, ht⟩, hq⟩ :=
     matched_frame (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) (c := (_, _)) hw hx F
   exact ⟨C, y, U, own.1.1, whole.1.1, eq, hs, hr, hd, hu, hf.1.1,
-    postRA_iff.mpr ⟨t, hq, r.1.1, ht.1.1⟩⟩
-
-/-- Support of the logical return family suffices to give the
-strong SC triple as well. Typed stoups have this support. -/
-theorem valid_triples (hv : (aPart T app).ValidAt Post s c A)
-    (hp : ∀ h ∈ Pre, (((h, emp), emp), o) ∈ A) {D : Finset 𝔸} (hs : PostSupp D Post) :
-    Triples c Pre (poolPost Post o) := by
-  have hr := valid_ra hv hp
-  exact ⟨hr, sc_triple hr ⟨D, supports_postSC (supports_poolPost hs o)⟩
-    (fun _ _ _ h => postSC_of_postView h)⟩
+    ⟨t, hq.1, hq.2, r.1.1, ht.1.1⟩⟩
 
 end Silmaril.Proofs.SSA.AtomicStageAdequacy

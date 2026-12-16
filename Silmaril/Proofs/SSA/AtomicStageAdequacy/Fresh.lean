@@ -1,11 +1,9 @@
 module
 
-public import Silmaril.SSA.AtomicStageAdequacy.Views.Thms
 public import Silmaril.SSA.Krishnaswami9BA.RA.SchedNom.Thms
 
 public section
 namespace Silmaril.Proofs.SSA.AtomicStageAdequacy
-open Silmaril.SSA.AtomicStageAdequacy
 open _root_.SSA SSA.RAV SSA.Nom
 
 variable {𝔸 W X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 X]

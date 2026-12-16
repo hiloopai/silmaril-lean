@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.AtomicStageAdequacy.Fresh.Thms
 public import Silmaril.SSA.AtomicStageAdequacy.Match.Thms
 public import Silmaril.SSA.MixedSCBounds.Ghost.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.RA.WorldExit.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.RA.Atomic.GhostStage.Thms
 import Silmaril.Proofs.SSA.AtomicStageAdequacy.World
 
@@ -20,10 +21,10 @@ variable {𝔸 Fam Fml X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal �
   {c : St 𝔸 (gsigW 𝔸 Fam) X × Views 𝔸} {m n : Mem 𝔸}
   {d : WData 𝔸 (gsigW 𝔸 Fam) (CMem 𝔸 Fam) Fml X}
 
-/-- Strengthen Krishnaswami's AGoodW.exits on the physical pool.
+/-- Refine Krishnaswami's Good.exits_frame on the physical pool.
 The original frame is a factor of the *same* final world in which
 the main thread owns the postcondition. Its view grows and the
-representative can avoid any prescribed names. -/
+representative is an actual run avoiding any prescribed names. -/
 theorem framed_exit (hQ : ∀ a b, a ⊆ b → Q a ⊆ Q b) (hZ : ∀ a b, a ⊆ b → Z a ⊆ Z b)
     (hw : AGoodW sem app Q Z g D c.1 c.2 m d z) (hx : RPoolExitsV (machW 𝔸 Fam) c m B x V n)
     (F : Finset 𝔸) :

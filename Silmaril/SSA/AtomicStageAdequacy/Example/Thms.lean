@@ -10,7 +10,6 @@ namespace Read
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg SSA.Designated.Ref
 open SSA.RAV.Atomic.Counting (IFam iapp iapp_smul)
 open SSA.Designated.RAV.Atomic (iThr)
-open Silmaril.SSA.AtomicStageAdequacy.Read
 open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]

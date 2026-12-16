@@ -9,7 +9,6 @@ namespace Silmaril.SSA.AtomicStageAdequacy
 namespace Read
 open _root_.SSA SSA.Nom SSA.RAV.Atomic SSA.SepAlg SSA.Designated.Ref
 open SSA.Designated.RAV.Atomic (interp aSpecs)
-open Silmaril.SSA.AtomicStageAdequacy.Read
 open scoped ProdAlg
 
 variable {𝔸 Fam : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fam]

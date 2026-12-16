@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.AtomicStageAdequacy.Stage.Thms
-public import Silmaril.SSA.KrishnaswamiStageSound.RA.Atomic.StageSound.Thms
 
 /-! Compose Neel Krishnaswami's typed stage soundness with framed
 adequacy on the physical RA and strong SC schedulers. -/
@@ -43,13 +42,14 @@ theorem label {k : sig.LTy} {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k}
     hp (postSupp_at L γ)
 
 /-- The closed arrow case of cas.md §8.2 item 11, with the
-standard initial obligation token. Write out the exit predicate
-because exitPost requires a model with a machine on parts. -/
+standard initial obligation token. Reuse Krishnaswami’s closed
+RA result and its machine-independent predicate exitQ. -/
 theorem closed {A : sig.Ty} {Q : CAssn T [A]} {φ : Fx} {r : CTm T [] .nil (.arr A) .reg}
     {P : CAssn T []} {ε : E.E []}
     (h : SSA.Lockset.Ref.CDerOn (aSpecs T app happ) E Ax Rl (.reg μ (.arr A Q φ) r P ε))
     (hp : ∀ w ∈ Pre, (((w, emp), emp), Obs.obs ⊤ ∅) ∈ P.sat ()) :
-    Triples (r.den ()) Pre {y | ∃ O, (y.2, Obs.obs ⊤ O) ∈ Q.sat ((), y.1)} :=
-  region hRo hR hL h () hp
+    Triples (r.den ()) Pre (exitQ Q (Obs.obs ⊤ ∅)) :=
+  triples_of_ra (SSA.Designated.RAV.Atomic.CDerOn.run_triple_atomic hRo hR hL h hp)
+    (supports_poolPost (postSupp_at (.arr A Q φ : LTyR T.parts [] (.arr A)) ()) (Obs.obs ⊤ ∅))
 
 end Silmaril.SSA.AtomicStageAdequacy

@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.AtomicStageAdequacy.Fresh.Thms
 public import Silmaril.SSA.AtomicStageAdequacy.Match.Thms
 public import Silmaril.SSA.MixedSCBounds.Ghost.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.RA.WorldExit.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.RA.Atomic.GhostStage.Thms
 
 public section
@@ -37,10 +38,10 @@ private theorem advance (hQ : ∀ a b, a ⊆ b → Q a ⊆ Q b) (hZ : ∀ a b, a
   obtain ⟨K, d', z', he, hw'⟩ := AGoodW.step hQ hZ h hs ha
   exact ⟨(K, d', z'), hk.trans he, hw'⟩
 
-/-- Strengthen Krishnaswami's AGoodW.exits on the physical pool.
+/-- Refine Krishnaswami's Good.exits_frame on the physical pool.
 The original frame is a factor of the *same* final world in which
 the main thread owns the postcondition. Its view grows and the
-representative can avoid any prescribed names. -/
+representative is an actual run avoiding any prescribed names. -/
 theorem framed_exit (hQ : ∀ a b, a ⊆ b → Q a ⊆ Q b) (hZ : ∀ a b, a ⊆ b → Z a ⊆ Z b)
     (hw : AGoodW sem app Q Z g D c.1 c.2 m d z) (hx : RPoolExitsV (machW 𝔸 Fam) c m B x V n)
     (F : Finset 𝔸) :
@@ -53,11 +54,9 @@ theorem framed_exit (hQ : ∀ a b, a ⊆ b → Q a ⊆ Q b) (hZ : ∀ a b, a ⊆
       (y := (D, d, z)) ⟨Finset.Subset.refl _, hw⟩ hx F
   have hm : whole.1.1 = w := hg.mem
   subst w
-  obtain ⟨own, hown, hj⟩ := hg.prod.take env_mem_wslots
-  obtain ⟨r, _, ht⟩ := hown.take (Finset.mem_erase.mpr
-    ⟨by simp, thr_mem_wslots.mpr (St.main_mem_threads s.1)⟩)
-  exact ⟨C, y, _, E, data.pt Thr.main, own, whole, eq, hr, hf, exit_mono machW_viewGrows hr,
-    hE, join_comm hj, ⟨r, join_comm ht⟩, (hg.done hd).1⟩
+  obtain ⟨r, own, hq, ht, hj⟩ := Good.done_frame hg hd
+  exact ⟨C, y, _, E, data.pt Thr.main, own, whole, eq, hr, hf, RPoolExitsV.view_le_of machW_viewGrows hr,
+    hE, hj, ⟨r, join_comm ht⟩, hq⟩
 
 /-- At a strong SC exit, replay both schedulers at the *same*
 fresh names, result and projected heap. The RA part satisfying
@@ -76,10 +75,8 @@ theorem matched_frame (hQ : ∀ a b, a ⊆ b → Q a ⊆ Q b) (hZ : ∀ a b, a �
       (advance hQ hZ) (y := (D, d, z)) ⟨Finset.Subset.refl _, hw⟩ hx F
   have hm : whole.1.1 = w := hg.mem
   subst w
-  obtain ⟨own, hown, hj⟩ := hg.prod.take env_mem_wslots
-  obtain ⟨r, _, ht⟩ := hown.take (Finset.mem_erase.mpr
-    ⟨by simp, thr_mem_wslots.mpr (St.main_mem_threads s.1)⟩)
-  exact ⟨C, y, _, E, data.pt Thr.main, own, whole, eq, hs, hr, hf, exit_mono machW_viewGrows hr,
-    hE, join_comm hj, ⟨r, join_comm ht⟩, (hg.done hd).1⟩
+  obtain ⟨r, own, hq, ht, hj⟩ := Good.done_frame hg hd
+  exact ⟨C, y, _, E, data.pt Thr.main, own, whole, eq, hs, hr, hf, RPoolExitsV.view_le_of machW_viewGrows hr,
+    hE, hj, ⟨r, join_comm ht⟩, hq⟩
 
 end Silmaril.Proofs.SSA.AtomicStageAdequacy

@@ -1,6 +1,5 @@
 module
 
-public import Silmaril.SSA.AtomicStageAdequacy.Views.Thms
 public import Silmaril.SSA.Krishnaswami9BA.RA.SchedNom.Thms
 import Silmaril.Proofs.SSA.AtomicStageAdequacy.Fresh
 
