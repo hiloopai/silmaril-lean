@@ -80,10 +80,14 @@ modeled. Scope, relocation, register conventions, type resolution and source
 identity remain client inputs. These assumptions exclude a whole-program
 compiler correctness claim.
 
+The [Wasm adapter](../../../Silmaril/Wasm/Tools/Dwarf/Location/Thms.lean)
+converts resolved addr2line ranges in both directions and preserves half-open
+membership. It leaves the Wasm reader and its filtering policy unchanged.
+
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Location.Tests
+lake build --wfail +Silmaril.Dwarf.Location.Tests +Silmaril.Wasm.Tools.Dwarf.Location.Thms
 lake env leanchecker --fresh Silmaril.Dwarf.Location.Tests
 lake env lean -DwarningAsError=true Silmaril/Dwarf/Location/Tests.lean
 node tests/ssa/krishnaswami/check_docs.cjs
