@@ -91,6 +91,9 @@ identify changed files and public names.
 
 ## Check a result
 
+For a straight-line pure output, [replay an egg explanation](pure-equality.md)
+and inspect the SSA nodes, premise equations and proof DAG.
+
 Start with the [source files](ssa-v2/files.tsv) and [note intervals](ssa-v2/sections.tsv)
 for the original revision. The [declaration index](ssa-v2/declarations.tsv)
 and [additional results](ssa-v2/extensions.tsv) lead to public imports.
