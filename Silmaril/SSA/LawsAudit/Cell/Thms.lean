@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LawsAudit.Cell.Defs
+public import Silmaril.SSA.BaseObservations.Names.Thms
 import Silmaril.Proofs.SSA.LawsAudit.Cell.Thms
 
 /-!

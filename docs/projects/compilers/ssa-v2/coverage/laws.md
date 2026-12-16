@@ -29,9 +29,11 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
 ### Ghost operations and totality, §§3.8–10
 
 * [Weakest preconditions][ghost]. For partial framed triples with W1 and
-  finitely supported posts, `exhale_iff` and `exhale_test` give the two
-  tests for determinate removal. `observe_iff` requires a functional
-  witness. `admitted` transfers these tests to accepted concurrent steps.
+  finitely supported posts, `admitted` transfers the [base tests](base.md)
+  to the concurrent machine. `exhale_iff` tests the remainder of each
+  split. `observe_iff` tests the original heap. Both require existence.
+  **One inhabited input** forces global determinacy or functionality
+  respectively. At an empty precondition neither is required.
   **The ordinary inhale wand is sufficient but too strong.**
   `inhale_iff` tests extensions whose private names avoid the input and
   a support of the post. In `wand_not_necessary` a fresh location can
@@ -41,8 +43,10 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
   `v` is already a key of `w`. Otherwise it can also return a name
   from `v` publicly. The §4.8 equation with a separate `new` stands.
 * [Variants][count]. The unbounded initial inhale followed by a pure
-  countdown gives a well-founded back-edge relation with no decreasing
-  natural rank. This checks the ranking argument at the level of entries.
+  countdown terminates beside every frame but has no decreasing natural
+  rank even on one heap. `BaseObservations.Countdown.deterministic_variant`
+  suffices when the back-edge relation is well-founded with at most one
+  successor per entry.
 * [Interference][refill]. The disjunctive competitor in §3.10 is
   available everywhere and totally typed. Between removal and
   replacement it can take the named cell and return. The parent's
@@ -61,6 +65,14 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
   partial typings and equivariant well-founded decrease in the first body.
   `simulate` uses typed substituted endpoints for the contracted square
   and conclusion. Neither assumes totality of the mediator.
+* **§4.1, side conditions.** Both endpoint triples can hold on the
+  unrestricted ghost machine. [`Ambiguous`][amb] refutes unguarded
+  observation, exhale congruence and exhale exchange. Exhaling emp
+  with an unconstrained location witness can reply publicly exactly
+  with a name in the heap's support. Removing the last cell first can
+  hide its key. `rejected` shows why these examples cannot run on the
+  restricted machine. [An integer resource][balance] refutes imprecise
+  havoc idempotence.
 * **§§4.7–9, L1.** [Heap and ghost laws][laws] retain the side conditions
   even when endpoint validity is known. [`Recovery`][recovery] derives
   known read from read/observe and allocation/free from the two ghost
@@ -91,8 +103,8 @@ S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements
   cover temporary loss of ownership, shared locks, thread ids and
   diverging local prefixes.
 * **T1, T1′, T2–5.** [Standard soundness and adequacy](../concurrent.md#adequacy)
-  include both flags and both modes. Only inner equations transfer
-  effect predicates. Closed total safety with restored obligations
+  include both flags and both modes. The rule for transferring
+  effects requires an inner equation. Closed total safety with restored obligations
   excludes faults, blocking and divergence. Partial `nb` ensures
   nonempty outcomes but permits some blocked runs. `det` gives a
   singleton, possibly divergence. `ro` preserves the heap on return.
@@ -132,6 +144,7 @@ example (w : Heap ℕ) :
   exact Finset.empty_subset _
 
 example : (Refill.eitherCell ℕ).Avail := Refill.available
+#check @Ambiguous.exchange
 #check @Tokens.keep_total
 #check @Variant.simulate_let
 #print axioms Ghost.wand_not_necessary
@@ -143,13 +156,15 @@ example : (Refill.eitherCell ℕ).Avail := Refill.available
 [api]: ../../../../../Silmaril/SSA/LawsAudit/Thms.lean
 [rules]: ../comparisons/rules.md#threaded-judgements
 [release]: ../release.md#release-checklist
-[names]: ../../../../../Silmaril/SSA/LawsAudit/Names/Thms.lean
+[names]: ../../../../../Silmaril/SSA/BaseObservations/Names/Thms.lean
+[amb]: ../../../../../Silmaril/SSA/LawsAudit/Ambiguous/Thms.lean
+[balance]: ../../../../../Silmaril/SSA/ResourceLaws/Precision/Thms.lean
 [labels]: ../../../../../Silmaril/SSA/LawsAudit/Labels/Thms.lean
 [tokens]: ../../../../../Silmaril/SSA/LawsAudit/Tokens/Thms.lean
 [derived]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/MetaDerived/Thms.lean
 [ghost]: ../../../../../Silmaril/SSA/LawsAudit/Ghost/Thms.lean
 [cell]: ../../../../../Silmaril/SSA/LawsAudit/Cell/Thms.lean
-[count]: ../../../../../Silmaril/SSA/LawsAudit/Countdown/Thms.lean
+[count]: ../../../../../Silmaril/SSA/BaseObservations/Countdown/Thms.lean
 [refill]: ../../../../../Silmaril/SSA/LawsAudit/Refill/Thms.lean
 [laws]: ../comparisons/contexts.md#laws
 [ctx]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/CtxTy/Thms.lean
