@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ImplementationDerivations.Defs
 public import Silmaril.SSA.ImplementationDerivations.Bridge.Thms
+public import Silmaril.SSA.ImplementationDerivations.Generators.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.Sound.Thms
 import Silmaril.Proofs.SSA.ImplementationDerivations.Rules
 import Silmaril.Proofs.SSA.ImplementationDerivations.Calls
