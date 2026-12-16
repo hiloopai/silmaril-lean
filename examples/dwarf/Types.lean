@@ -1,0 +1,76 @@
+module
+
+import Silmaril.Dwarf.Types.Thms
+
+/-! # Recursive LP64 node and visitor prototype -/
+
+open Silmaril.Dwarf.Types
+
+deriving instance DecidableEq for Except
+
+/-- IDs stand for resolved DIEs. A compiler need not emit them in dependency order. -/
+def debugNode (nextByte : Nat := 8) : Graph where
+  types := #[
+    .record .structureType 16 [
+      ⟨some "kind", 1, 0, 3, true⟩,
+      ⟨some "flags", 1, 3, 5, true⟩,
+      ⟨some "next", 2, 8 * nextByte, 64, false⟩],
+    .base .unsigned 4,
+    .pointer 8 (some 0),
+    .subroutine ⟨none, [2, 1], false⟩]
+  rank := fun i => if i = 0 then 1 else 0
+
+/-- Independent observations for the record in tests/dwarf/types.c and a void visitor. -/
+def compiler : ABI
+  | 40 => some (.record .structureType 16 [
+      ⟨some "kind", 41, 0, 3, true⟩,
+      ⟨some "flags", 41, 3, 5, true⟩,
+      ⟨some "next", 42, 64, 64, false⟩])
+  | 41 => some (.base .unsigned 4)
+  | 42 => some (.pointer 8 (some 40))
+  | 43 => some (.subroutine ⟨none, [42, 41], false⟩)
+  | _ => none
+
+def key (i : Nat) : Nat := 40 + i
+
+theorem node_ok : (debugNode 8).validate 0 key compiler 40 = .ok () := by decide +kernel
+
+example (path : List Nat) :
+    follow compiler 40 path = (follow (debugNode 8).lookup 0 path).map key :=
+  (Graph.validate_iff.mp node_ok).follow_eq path
+
+example : follow compiler 40 [2, 0, 2, 0, 1] = some 41 := by decide +kernel
+
+-- A plausible but wrong offset: separate from both bit fields and still in bounds.
+example : (debugNode 4).Valid := by decide +kernel
+example : (debugNode 4).validate 0 key compiler 40 = .error .mismatch := by decide +kernel
+example : (debugNode 9).validate 0 key compiler 40 = .error .invalidGraph := by decide +kernel
+example : (debugNode 0).validate 0 key compiler 40 = .error .invalidGraph := by decide +kernel
+example : (debugNode 8).validate 0 key (fun _ => none) 40 = .error .missingABI := by decide +kernel
+example : (debugNode 8).validate 0 key compiler 43 = .error .wrongRoot := by decide +kernel
+example : (debugNode 8).validate 4 key compiler 44 = .error .missingRoot := by decide +kernel
+
+def swapped : ABI
+  | 43 => some (.subroutine ⟨none, [41, 42], false⟩)
+  | i => compiler i
+
+example : (debugNode 8).validate 3 key swapped 43 = .error .mismatch := by decide +kernel
+
+-- Two encodings of the same fields. GCC 14 emits the legacy form with -gdwarf-4.
+example : (Legacy.mk 0 4 29 3).start? .low = some 0 := by decide
+example : (Legacy.mk 0 4 24 5).start? .low = some 3 := by decide
+example : (Legacy.mk 4 2 3 5).start? .high = some 35 := by decide
+example : (Legacy.mk 4 2 3 5).start? .low = some 40 := by decide
+example : (Legacy.mk 0 4 30 3).start? .low = none := by decide
+
+def valid (types : Array Shape) : Bool := decide (Graph.Valid { types })
+
+example : valid #[.pointer 8 (some 1)] = false := by decide +kernel
+example : valid #[.modified .typedef (some 4) 0] = false := by decide +kernel
+example : valid #[.declaration .structureType, .arrayType 4 1 0] = false := by decide +kernel
+example : valid #[.declaration .structureType, .pointer 8 (some 0)] = true := by decide +kernel
+example : valid #[.base .unsigned 4, .enumeration 4 0 [("one", 1)],
+    .modified .const (some 4) 1, .arrayType 12 3 2] = true := by decide +kernel
+example : valid #[.base .unsigned 4, .arrayType 11 3 0] = false := by decide +kernel
+example : valid #[.base .unsigned 4, .record .unionType 4 [
+    ⟨some "x", 0, 0, 32, false⟩, ⟨some "y", 0, 0, 32, false⟩]] = true := by decide +kernel

@@ -1,0 +1,205 @@
+module
+
+/-!
+# Resolved DWARF types
+
+Static, eight-bit-byte profile of DWARF 5 chapter 5 and DWARF 4 chapter 5.
+Indices identify resolved entries within one graph. See the
+[Types guide](../../../docs/ssa/dwarf/types.md) for the normalization boundary.
+-/
+
+@[expose] public section
+namespace Silmaril.Dwarf.Types
+
+/-- Supported whole-object base encodings (§5.1). -/
+inductive Encoding where
+  | boolean | signed | unsigned | signedChar | unsignedChar | float | address
+  deriving DecidableEq, Repr
+
+inductive Modifier where
+  | typedef | const | volatile | restrict
+  deriving DecidableEq, Repr
+
+inductive RecordKind where
+  | structureType | unionType | classType
+  deriving DecidableEq, Repr
+
+/-- A half-open interval in target bit order, relative to the containing object. -/
+structure Member where
+  name : Option String
+  typeId : Nat
+  start : Nat
+  width : Nat
+  bitField : Bool := false
+  deriving DecidableEq, Repr
+
+def Member.stop (m : Member) : Nat := m.start + m.width
+
+/-- Ordinary members occupy their complete type. A bit field may be narrower. -/
+def Member.Fits (m : Member) (recordBytes typeBytes : Nat) : Prop :=
+  0 < m.width ∧ m.stop ≤ 8 * recordBytes ∧
+  if m.bitField then m.width ≤ 8 * typeBytes
+  else m.start % 8 = 0 ∧ m.width = 8 * typeBytes
+  deriving Decidable
+
+/-- The order of the DIEs need not be the order in memory. -/
+def Member.Separate (a b : Member) : Prop :=
+  a.stop ≤ b.start ∨ b.stop ≤ a.start
+  deriving Decidable
+
+/-- Which end of a storage unit is first in the target's bit numbering convention? -/
+inductive BitOrigin where
+  | low | high
+  deriving DecidableEq, Repr
+
+/-- Constant DWARF 4 §5.5.6 legacy coordinates. Offset counts from the high end. -/
+structure Legacy where
+  byteOffset : Nat
+  unitBytes : Nat
+  offset : Nat
+  width : Nat
+  deriving DecidableEq, Repr
+
+/-- Convert to a record-relative bit offset. Check the interval before subtracting. -/
+def Legacy.start? (b : Legacy) (origin : BitOrigin) : Option Nat :=
+  if 0 < b.width ∧ b.offset + b.width ≤ 8 * b.unitBytes then
+    some (8 * b.byteOffset + match origin with
+      | .low => 8 * b.unitBytes - (b.offset + b.width)
+      | .high => b.offset)
+  else none
+
+/-- A position inside the unit leaving exactly the reported gap at its high end. -/
+def Legacy.Placed (b : Legacy) (origin : BitOrigin) (start : Nat) : Prop :=
+  0 < b.width ∧ 8 * b.byteOffset ≤ start ∧
+  start + b.width ≤ 8 * (b.byteOffset + b.unitBytes) ∧
+  match origin with
+  | .low => start + b.width + b.offset = 8 * (b.byteOffset + b.unitBytes)
+  | .high => start = 8 * b.byteOffset + b.offset
+
+/-- Source-level prototype. Absence of a result here means known void. -/
+structure Prototype where
+  result : Option Nat
+  params : List Nat
+  variadic : Bool := false
+  deriving DecidableEq, Repr
+
+/-- An observation at one type ID. Sizes are in bytes, including padding.
+A declaration is explicitly incomplete. A missing pointer target means known void. -/
+inductive Shape where
+  | base (encoding : Encoding) (bytes : Nat)
+  | pointer (bytes : Nat) (target : Option Nat)
+  | modified (kind : Modifier) (bytes : Option Nat) (target : Nat)
+  | arrayType (bytes count element : Nat)
+  | record (kind : RecordKind) (bytes : Nat) (members : List Member)
+  | declaration (kind : RecordKind)
+  | enumeration (bytes underlying : Nat) (values : List (String × Int))
+  | subroutine (prototype : Prototype)
+  deriving DecidableEq, Repr
+
+/-- Unsized types may be referenced without providing storage. -/
+def Shape.bytes : Shape → Option Nat
+  | .base _ n | .pointer n _ | .arrayType n .. | .record _ n _ | .enumeration n .. => some n
+  | .modified _ size _ => size
+  | .declaration _ | .subroutine _ => none
+
+/-- Edges that require the referenced layout before the enclosing layout. -/
+def Shape.dependencies : Shape → List Nat
+  | .modified _ _ t | .arrayType _ _ t | .enumeration _ t _ => [t]
+  | .record _ _ ms => ms.map Member.typeId
+  | _ => []
+
+/-- All outgoing references, including indirect ones. Prototype results come first when present. -/
+def Shape.refs : Shape → List Nat
+  | .pointer _ t => t.toList
+  | .subroutine p => p.result.toList ++ p.params
+  | s => s.dependencies
+
+/-- Change only the identity space, preserving member order and every layout observation. -/
+def Shape.rename (key : Nat → Nat) : Shape → Shape
+  | .pointer n t => .pointer n (t.map key)
+  | .modified q n t => .modified q n (key t)
+  | .arrayType n count t => .arrayType n count (key t)
+  | .record k n ms => .record k n (ms.map fun m => { m with typeId := key m.typeId })
+  | .enumeration n t vs => .enumeration n (key t) vs
+  | .subroutine p => .subroutine { p with result := p.result.map key, params := p.params.map key }
+  | s => s
+
+/-- A dense table plus a certificate for by-value recursion. The default is dependency order. -/
+structure Graph where
+  types : Array Shape
+  rank : Nat → Nat := id
+
+def Graph.lookup (g : Graph) (i : Nat) : Option Shape := g.types[i]?
+
+def Graph.bytes (g : Graph) (i : Nat) : Option Nat := (g.lookup i).bind Shape.bytes
+
+/-- Require positive, known storage before using a member or array element by value. -/
+def Graph.Stored (g : Graph) (i : Nat) (p : Nat → Prop) : Prop :=
+  ∃ n ∈ (g.bytes i).toList, 0 < n ∧ p n
+
+instance (g : Graph) (i : Nat) (p : Nat → Prop) [DecidablePred p] :
+    Decidable (g.Stored i p) := by unfold Graph.Stored; infer_instance
+
+/-- Local layout obligations in the static profile. Union arms share origin zero. -/
+def Graph.Layout (g : Graph) : Shape → Prop
+  | .base _ n | .pointer n _ => 0 < n
+  | .modified _ size t => size = g.bytes t
+  | .arrayType n count t => 0 < count ∧ g.Stored t (fun size => n = count * size)
+  | .record kind n ms =>
+    0 < n ∧ (∀ m ∈ ms, g.Stored m.typeId (m.Fits n)) ∧
+      if kind = .unionType then ∀ m ∈ ms, m.start = 0 else ms.Pairwise Member.Separate
+  | .enumeration n t _ => 0 < n ∧ g.bytes t = some n
+  | .declaration _ | .subroutine _ => True
+
+instance (g : Graph) (s : Shape) : Decidable (g.Layout s) := by
+  cases s <;> unfold Graph.Layout <;> infer_instance
+
+/-- Static consistency of every supplied entry. This alone makes no claim about emitted code. -/
+def Graph.Valid (g : Graph) : Prop :=
+  ∀ i : Fin g.types.size,
+    (∀ j ∈ g.types[i.val].refs, j < g.types.size) ∧
+    (∀ j ∈ g.types[i.val].dependencies, g.rank j < g.rank i.val) ∧
+    g.Layout g.types[i.val]
+  deriving Decidable
+
+/-- Indices are local to the compiler's own type table. Missing facts are explicit. -/
+abbrev ABI := Nat → Option Shape
+
+/-- Check every debug entry against independently supplied compiler observations. -/
+def Graph.Agrees (g : Graph) (key : Nat → Nat) (abi : ABI) : Prop :=
+  ∀ i : Fin g.types.size, abi (key i.val) = some (g.types[i.val].rename key)
+  deriving Decidable
+
+/-- A rooted check rules out vacuous agreement and binds the root to an expected IR type. -/
+def Graph.Correct (g : Graph) (root : Nat) (key : Nat → Nat) (abi : ABI)
+    (expected : Nat) : Prop :=
+  root < g.types.size ∧ key root = expected ∧ g.Valid ∧ g.Agrees key abi
+  deriving Decidable
+
+inductive Error where
+  | missingRoot | wrongRoot | invalidGraph | missingABI | mismatch
+  deriving DecidableEq, Repr
+
+/-- Validate a resolved debug graph and its proposed correspondence to a compiler type table. -/
+def Graph.validate (g : Graph) (root : Nat) (key : Nat → Nat) (abi : ABI)
+    (expected : Nat) : Except Error Unit :=
+  if root ≥ g.types.size then .error .missingRoot
+  else if key root ≠ expected then .error .wrongRoot
+  else if ¬g.Valid then .error .invalidGraph
+  else if g.Agrees key abi then .ok ()
+  else if ∀ i : Fin g.types.size, (abi (key i.val)).isSome then .error .mismatch
+  else .error .missingABI
+
+/-- Follow a finite sequence of edge indices. A missing entry or edge fails, even at the leaf. -/
+def follow (table : Nat → Option Shape) (i : Nat) : List Nat → Option Nat
+  | [] => (table i).map fun _ => i
+  | edge :: rest => do
+    let s ← table i
+    let next ← s.refs[edge]?
+    follow table next rest
+
+/-- The dependency traversal relation, oriented child before parent. -/
+def Graph.Depends (g : Graph) (child parent : Nat) : Prop :=
+  ∃ s, g.lookup parent = some s ∧ child ∈ s.dependencies
+
+end Silmaril.Dwarf.Types
