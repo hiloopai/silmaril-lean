@@ -66,9 +66,38 @@ private theorem packed (v : Tm sig .pure Γ A) (γ : (model N).env Γ) :
       simp only [pack, Model.val, e, supp_prod, ik, Model.var, Res.supp_inr]
       rw [padding (Γ := b :: Γ) a (γ, x), Finset.empty_union]
 
-private theorem forget (r : RTm (model N) Γ l .reg) (σ : Subst Γ Δ) (v : Tm sig .pure Δ A) :
+private theorem forget {X : sig.CTy} (r : RTm (model N) Γ l X) (σ : Subst Γ Δ) (v : Tm sig .pure Δ A) :
     r.wk.subst (σ.cons v) = r.subst σ := by
   rw [wk_eq_subst, subst_subst, Subst.wk_comp_cons]
+
+variable {S : Specs (model N)}
+
+theorem reindex {j : Site.J N} (h : Der S (HeapTypicality.effects N) (wk B j)) (σ : Subst (ctx j) Δ)
+    (v : Tm sig .pure Δ B)
+    (cover : ∀ δ, supp (𝔸 := N) δ ⊆ supp ((model N).substEnv σ δ) ∪ supp ((model N).val v δ)) :
+    Der S (HeapTypicality.effects N) (subst (heapSubst N) j σ) := by
+  have hs (δ : (model N).env Δ) : supp (𝔸 := N) ((model N).substEnv (σ.cons v) δ) = supp δ := by
+    refine Finset.Subset.antisymm (supp_substEnv _ _) ?_
+    rw [Model.substEnv_cons, supp_cons]
+    exact cover δ
+  clear cover
+  revert σ
+  cases j <;> simp only [ctx] <;> intro σ hs
+  all_goals have f := der_subst (heapSubst N) h (σ.cons v) hs
+  all_goals simp only [subst, ctx, wk, forget, LTyR.substS_wk_cons, Assn.substS_wk_cons] at f ⊢
+  all_goals exact f
+
+private theorem unpack {j : Site.J N} (h : Der S (HeapTypicality.effects N) (wk (shape A) j)) :
+    Der S (HeapTypicality.effects N) (wk A j) := by
+  rw [← wk_subst]
+  apply reindex h _ (pack A (.var .z))
+  rintro ⟨γ, a⟩
+  simp only [Model.substEnv_ofRen, supp_prod, packed, Model.val, Model.var]
+  rw [(model N).renEnv_wk (A := A)]
+
+theorem base {j : Site.J N} (h : Der S (HeapTypicality.effects N) (wk slot j)) (b : SBase) :
+    Der S (HeapTypicality.effects N) (wk (.base b) j) :=
+  unpack h
 
 private def Extends (N : Type) [DecidableEq N] [Infinite N] (A : sig.Ty) :=
   ∀ {Γ l} {L : LTyR (model N) Γ l} {r s : RTm (model N) Γ l .reg} {P : Assn (model N) Γ},
@@ -93,15 +122,7 @@ private theorem all_sorts (h : Extends N slot) (A : sig.Ty) : Extends N A := by
   have k : Extends N (shape A) := by
     induction A <;> first | exact h | exact product (by assumption) (by assumption)
   intro Γ l L r s P d
-  let σ := (Subst.ofRen Ren.wk).cons (pack A (.var .z : Tm sig .pure (A :: Γ) A))
-  have hs (δ : (model N).env (A :: Γ)) : supp (𝔸 := N) ((model N).substEnv σ δ) = supp δ := by
-    obtain ⟨γ, a⟩ := δ
-    simp only [σ, Model.substEnv_cons, Model.substEnv_ofRen, supp_prod, packed,
-      Model.val, Model.var]
-    rw [(model N).renEnv_wk (A := A)]
-  have f := der_subst (heapSubst N) (k d) σ hs
-  simpa only [subst, ctx, σ, forget, LTyR.substS_wk_cons, Assn.substS_wk_cons, ← wk_eq_subst,
-    LTyR.substS_ofRen, Assn.substS_ofRen, ← LTyR.wk_eq_ren, ← Assn.wk_eq_ren] using f
+  exact unpack (j := .eqReg L r s P) (k d)
 
 theorem single_sort :
     (∀ (j : Site.J N) A, Proven j → Proven (wk A j)) ↔
