@@ -579,3 +579,40 @@ equations and arbitrary contexts would need a separate proof.
 These are results about the revised calculus. The original
 [(S7) counterexamples](concurrent.md#judgements) and
 [Silmaril proof of (P7)](concurrent.md#pools) concern the pin.
+
+## Source changes of 16 December 2026
+
+The pin for **Neel Krishnaswami’s** *ssa-v2* remains
+`80df7eaef18731316a51ccf036a32b6eb662b033` (15 December 2026).
+These later revisions are descendants on `master`. Counts exclude the
+root `lean/SSA.lean`. “Reached” counts transitive topic imports from
+that root. Dates and times are UTC.
+
+| Source revision on 16 December | Topics | Reached | Level of comparison |
+| --- | ---: | ---: | --- |
+| 01:23 · `eedafd05162a627670eb52b5d80b53421d38898a` | 531 | 531 | [Source replay](checks.md#source-results) |
+| 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | Path and import comparison. `lean/SSA/RA/SafeTotLaws.lean` needs a separate root. See the [public adaptation](../../ssa-krishnaswami-dec16.md). |
+| 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. No source replay here. |
+
+At the last revision, relative to the pin, 172 commits give a net
+difference of 267 paths. Of the Lean files 93 are added, 138 changed
+and eight removed. There are eight added and thirteen changed
+Markdown files, six additional papers and one other changed file.
+The four additional topics after `418a92e` are
+`lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd}.lean` and
+`lean/SSA/Thread/PoolLawForkPast.lean`. These counts describe files.
+For proof coverage use the separate public imports.
+
+| Source paths added or revised after `eedafd0` | Concrete comparison |
+| --- | --- |
+| `lean/SSA/Conc/{Flip,MetaCong,MetaEtaLab,MetaFix,EqTEqPool,EqTEqSound,EqPoolBridgeInf}.lean`, `lean/SSA/Std/FlipAx.lean` | Compare the changed signature, effects and equation flags with [pinned soundness](concurrent.md#adequacy). Keep the earlier ghost and release rules available for the pinned examples. |
+| `lean/SSA/Thread/{PoolSloppyInf,PoolLawForkFirst,PoolLawForkPast,PoolShows}.lean` | Check both directions and all four pool tests for each revised fork premise. Compare with the [typed laws and failed unrestricted field](concurrent.md#thread-laws). |
+| `notes/concurrent/ra/`, `lean/SSA/RA/{View,Hist,Mem,Can}.lean` | [Public histories](../../ssa-krishnaswami-dec16.md) use **positive** timestamps. `RAV.erase_split_unique` lifts a split of the erased heap. The [older raw-store repair](comparisons/ra.md) uses zero messages. A direct identification of timestamp conventions needs a proof. |
+| `lean/SSA/RA/{Act,Sched,Safe,Closed,Adequacy,PoolAdequacy,Typed,ConsTotLaws,SafeTotLaws}.lean` | Compare safety, total progress and adequacy with [certified pools and private CAS](../../ssa-ra-model-bridge.md). Test faults, blocked runs, exits and divergence separately. |
+| `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd}.lean` | Check which tree observations survive increasing a view, including a stale read, and when two directions are justified. This is separate from the [finite Sail comparison](integration.md#memory-and-races). |
+
+The selected [public replays](checks.md#additional-results) at
+`d490c20` include the four history and slot topics of
+[PR #12520](https://github.com/hiloopai/silmaril-lean/pull/12520).
+Keep later ports and their hypotheses separate from the original
+`Silmaril.SSA.Krishnaswami.Thms` import.

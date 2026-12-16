@@ -202,7 +202,30 @@ the number of claims settled.
 At each later revision the module sources, Lake project, toolchain
 and manifest matched the respective build inputs. Earlier replays
 apply where the dependencies are unchanged. The union
-is **5,903 Silmaril modules** across the three snapshots.
+is **5,903 Silmaril modules** across these three snapshots.
+
+At [`d490c2024973cc59f4a0d483b8f3f92fe7385cf0`](https://github.com/hiloopai/silmaril-lean/commit/d490c2024973cc59f4a0d483b8f3f92fe7385cf0)
+the client resolved **1,374 distinct names through 571 imports**.
+Batches Y1–Y9 add 180 names (173 theorems, seven definitions).
+Six come from Krishnaswami’s [later RA topics](../../ssa-krishnaswami-dec16.md).
+The other 174 are Silmaril additions. See the
+[exchange example](#testing-exchange) for both interpretations of M8.
+
+- Fresh kernel replay, strict builds and the transitive axiom
+  audit passed for all nine batches. Only `propext`,
+  `Classical.choice` and `Quot.sound` occurred.
+  `make check` passed with the 40 listed roots as `CHECK_TARGETS`.
+- The nine batches load 4,150 distinct Silmaril modules. The
+  union with N–X is **6,517**. The dependency sources, toolchain
+  and Lake files for each new replay matched this revision
+  byte for byte. Both previously checked files that changed
+  are included, as are all imports of the 19 earlier names
+  with changed dependencies. The pinned umbrella is unchanged.
+- The nine standalone Lean clients in the comparison guides
+  at this revision passed with warnings as errors. Building
+  `+Silmaril.Proofs.SSA.SSAOrdinary.Axioms` separately checked
+  687 declarations. This last file runs an audit. The ordinary
+  proofs are replayed in Y6.
 
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -230,6 +253,15 @@ is **5,903 Silmaril modules** across the three snapshots.
 | `f305511` | V · C2, closed contexts, local label uniformity and structural EEC† | 5 | 1,329 | 30,440 | 21,070 |
 | `f305511` | W · Atomic implementations, heap accessibility, primitive exchange and thread counterexamples | 4 | 1,113 | 26,524 | 18,726 |
 | `75f1bf1` | X · Nested control for C3 and finite presentability of the heap categories | 3 | 510 | 13,314 | 9,097 |
+| `d490c20` | Y1 · Allocation, S8, two-thread paths, contexts and implementations | 8 | 1,333 | 36,062 | 26,110 |
+| `d490c20` | Y2 · Strict and ANF trees, isolated MLIR | 2 | 470 | 23,290 | 14,882 |
+| `d490c20` | Y3 · Flat tables and selected typing derivations | 3 | 1,344 | 48,774 | 26,256 |
+| `d490c20` | Y4 · Lower parallel tiers | 1 | 1,014 | 41,544 | 21,969 |
+| `d490c20` | Y5 · Sequential foundations, translations, lexical rules and typed C2 | 4 | 1,613 | 45,906 | 29,853 |
+| `d490c20` | Y6 · Ordinary SSA, Kleisli image, nesting, parallel regression and H2 | 6 | 2,071 | 77,331 | 46,301 |
+| `d490c20` | Y7 · Executions, segments and pool feedback | 2 | 660 | 15,196 | 10,783 |
+| `d490c20` | Y8 · MLIR graph classes, arity checks, lexical reduction and nonrefinement | 4 | 1,594 | 60,092 | 34,470 |
+| `d490c20` | Y9 · Base weakening, reset laws, pool observations and RA | 10 | 1,138 | 30,474 | 21,267 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -264,17 +296,17 @@ results outside these replay batches.
 
 To reproduce an earlier result, keep a copy of this ledger **outside**
 the checkout. The archived library commits predate the updated indices.
-In a clean checkout at one of the three linked commits, set `LEDGER`
+In a clean checkout at one of the four linked commits, set `LEDGER`
 to the absolute path of that copy and `SNAPSHOT` to the first seven
 characters of the commit. In a current checkout the defaults test
-all three sets together. The client builds the selected headers
+all four sets together. The client builds the selected headers
 and inspects each name through its listed import alone. Set
 `JOBS` to run that many clients in parallel.
 
 ```sh
 set -eu
 ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
-snapshot=${SNAPSHOT:-75f1bf1}
+snapshot=${SNAPSHOT:-d490c20}
 lake env python3 - "$ledger" "$snapshot" <<'PY'
 import csv
 from collections import defaultdict
@@ -285,7 +317,7 @@ import subprocess
 import sys
 
 ledger, snapshot = Path(sys.argv[1]), sys.argv[2]
-counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194}
+counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374}
 earlier = {"610948c", "45584be", "ff56aab", "26f95f6", "dc94879",
            "524346a", "0ade77f"}
 versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
@@ -339,6 +371,32 @@ test -s "$tmp/roots"
 lake --wfail build $(sed 's/^/+/' "$tmp/roots")
 sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.olean"
 lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
+```
+
+### Testing exchange
+
+This [M8 example](comparisons/actions.md#m8-and-the-boundary-of-the-refutation)
+uses the same endpoints, refinement and input in both propositions.
+The first compares framed outcomes in one local model. The second
+excludes every derivation using the specified common signature laws.
+Both prefixes are typed nonblocking. Build at the revision of Y7.
+
+```sh
+set -eu
+lake --wfail build +Silmaril.SSA.ExecutionComparison.Exchange.Thms
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.SSA.ExecutionComparison.Exchange.Thms
+
+open SSA.Ref SSA.ExecutionComparison.Exchange
+
+example : EqReg exits before after inputs ∧
+    ¬ Der shared grades (.eqReg exits before after inputs) :=
+  ⟨holds, underivable⟩
+
+#print axioms SSA.ExecutionComparison.Exchange.holds
+#print axioms SSA.ExecutionComparison.Exchange.underivable
+LEAN
 ```
 
 ### Testing both sides of stoup substitution
