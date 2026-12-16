@@ -93,3 +93,26 @@ private def viaSupplement (dup : Bool) : Except Error Nat := do
 
 example : viaSupplement false = .ok 11 := by decide +kernel
 example : viaSupplement true = .error (.ambiguous "supplement checksum") := by decide +kernel
+
+/-- Two contiguous DWARF32 arrays, each with one string offset. -/
+private def tables : Sections
+  | .strOffsets => some ⟨#[8, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0,
+                           8, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0]⟩
+  | .str => some ⟨#[97, 98, 0, 99]⟩
+  | _ => none
+
+private def indexed (base i : Nat) : Except Error (List UInt8) := do
+  let h : Header := ⟨⟨0, .info, 0⟩, .v5, .dwarf32, 8, 0, .compile, 17⟩
+  let root : Die := ⟨12, 17, none, 1, 0x11, false, [⟨0x72, 0x17, .unsigned base⟩]⟩
+  let u : DebugUnit := ⟨h, root, []⟩
+  let ctx : Context := ⟨{ units := [u] }, (fun _ => tables), .little⟩
+  ctx.string u ⟨3, 0x25, .unsigned i⟩
+
+example : indexed 8 0 = .ok [97, 98] := by decide +kernel
+example : indexed 20 0 = .ok [98] := by decide +kernel
+example : indexed 8 3 = .error (.wire .truncated) := by decide +kernel
+example : indexed 9 0 = .error (.missing "string offsets base") := by decide +kernel
+example : stringAt tables ⟨.str, 2⟩ = .ok [] := by decide +kernel
+example : stringAt tables ⟨.str, 3⟩ = .error (.wire .truncated) := by decide +kernel
+example : stringAt tables ⟨.str, 4⟩ = .error (.wire .badOffset) := by decide +kernel
+example : stringAt tables ⟨.lineStr, 0⟩ = .error (.wire .missingSection) := by decide +kernel

@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Defs
 import Silmaril.Proofs.Dwarf.Info.Tree
 import Silmaril.Proofs.Dwarf.Info.Decode
 import Silmaril.Proofs.Dwarf.Info.Links
+import Silmaril.Proofs.Dwarf.Info.Strings
 
 /-! # Structural validation and unique reference resolution for DWARF 4/5 -/
 
@@ -106,5 +107,26 @@ theorem checkedReference {u : DebugUnit} {d : Die} {a : Attribute}
   apply checkLinks_sound ok (u.header.id, ref)
   simp only [Catalog.references, List.mem_flatMap, List.mem_filterMap]
   exact ⟨u, hu, d, hd, a, ha, by simp [hr]⟩
+
+/-- The source bytes match through the terminating NUL. -/
+theorem stringAt_sound {sections : Sections} {off : Wire.Offset} {bs : List UInt8}
+    (ok : stringAt sections off = .ok bs) :
+    ∃ data, sections off.sectionId = some data ∧ CStringAt data off.value bs :=
+  Proofs.Dwarf.Info.stringAt_sound ok
+
+/-- No indexed lookup can consume bytes from the following contribution. -/
+theorem stringOffset_sound {table : StringOffsets} {e : Wire.Endian} {i off : Nat}
+    (ok : table.read e i = .ok off) : table.Entry e i off :=
+  Proofs.Dwarf.Info.stringOffset_sound ok
+
+theorem string_sound {ctx : Context} {a : Attribute} {bs : List UInt8}
+    (ok : ctx.string u a = .ok bs) : StringValue ctx u a bs :=
+  Proofs.Dwarf.Info.string_sound ok
+
+theorem checkStrings_sound {ctx : Context} {u : DebugUnit} {d : Die} {a : Attribute}
+    (ok : ctx.checkStrings = .ok ()) (hu : u ∈ ctx.catalog.units) (hd : d ∈ u.entries)
+    (ha : a ∈ d.attrs) (hc : Class.string ∈ formClasses u.header.version a.form) :
+    ∃ bs, StringValue ctx u a bs :=
+  Proofs.Dwarf.Info.checkStrings_sound ok hu hd ha hc
 
 end Silmaril.Dwarf.Info

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Info.Links
+public import Silmaril.Dwarf.Info.Strings
 
 /-!
 # DWARF units and debugging information entries
