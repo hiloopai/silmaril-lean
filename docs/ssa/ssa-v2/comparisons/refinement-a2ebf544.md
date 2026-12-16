@@ -1,12 +1,12 @@
-# Which triples survive pool refinement?
+# Message passing, pool refinement and private names at a2ebf544
 
-[Neel Krishnaswami][credit] asks this question in *ssa-v2* at
-`a2ebf544f396e3308a97fe978015623e04822480`. **A fixed return post
-transfers on the released pool order. A post that counts private names
-can fail to transfer even between equivalent programs.** Observing a
-jointly stuck pool still leaves those names hidden.
+[Neel Krishnaswami][credit] asks which triples survive refinement in
+*ssa-v2* at `a2ebf544f396e3308a97fe978015623e04822480`.
+**[Fixed return posts transfer](outbox.md) on the released pool order.
+Posts that count private names can distinguish equivalent programs.**
+Observing a jointly stuck pool still leaves those names hidden.
 
-This revision also proves a release/acquire message program. The
+This revision also [proves a release/acquire message program](../krishnaswami-message.md). The
 proposals for sequentially consistent pools below have a different
 status. The names G1–G4 and H1–H4 here refer to `refinement.md` §4.9
 and `invariant-safety.md` §4 under `notes/concurrent/`. They are
@@ -30,6 +30,9 @@ instance, `msgPass_not_faults` excludes faults at every initial memory
 and view, and `msgPass_exits` gives 37 on every exit. Neither theorem
 bounds the retries or promises an exit. Compare the [lock and
 counter](cas-use-23870e57.md) and the [CAS step rule](cas-outcomes.md).
+The [layer guide](../krishnaswami-message.md#choose-a-layer-import)
+maps the relocated names to public imports and explains where these
+imports expose more than the corresponding source layer.
 
 ## Three choices in the pool semantics
 
@@ -49,20 +52,40 @@ counter](cas-use-23870e57.md) and the [CAS step rule](cas-outcomes.md).
    reachable state, excludes other results, and indexes the post by
    all names known there. An observable result need not reveal that index.
 
-### H2 and H3 need different hypotheses
+### H1–H4 on the released domain
+
+The calculus's [`PostL`][post] assigns a fixed set of parts to each
+exit. The more general proposal in §1.1 uses `Post K`. Only this
+latter generality is at issue in the name-count tests.
+
+| [Run validity API](outbox.md) | Scope |
+| --- | --- |
+| H1 · `Outbox.Valid` | Sufficient conditions for R. Besides support and the outbox clause, require fault freedom, a local frame condition on fresh outcomes, and the principal's stop post already at a live stop node for all later reservations. |
+| H2 · `valid_of_safe` | Both posts grow with the known set. For the outbox alone, `returns_of_safe` needs only the return post to grow. |
+| H3 · `valid_constant`, `valid_down` | In both cases the stop post grows. A fixed return post needs no further law. For an indexed return post, use W1 and `Independent`. The lower side's S supplies the stop and fault guarantees. |
+| H4 · `N5.separation` | With both annotations `l ↦ −`, the actual exit keeps `l ↦ 0`. S demands acceptance of all cell values. Narrowing the annotation recovers S with the same erased tree. |
+
+### Testing a knowledge-indexed post
 
 Write `D` for the initial reservation and `K` for the names known
-when a result is observed. Every admissible start may already reserve
-a superset of `D`. Here are the [independent Silmaril tests][indexed].
+when a result is observed. A start may reserve more than `D`.
+By [`independent_iff`][indexed], for a monotone post it suffices to
+check that membership at `K` implies membership at `D ∪ supp z`
+whenever this set is contained in `K`. Here `z` pairs the result with
+its part. For a lower bound `n` on the count, `atLeast_independent_iff`
+requires that `D ∪ supp z` already have at least `n` names for every
+such pair. This characterizes the independence premise of H3.
 
 | Post | Test and consequence |
 | --- | --- |
 | Exactly as many names as in `D` | `fixed_count` refutes unrestricted H2. Immediate return satisfies S at `D`. Start with one more name and the outbox clause fails. |
-| At least one more name than in `D` | `hidden_count` refutes unrestricted H3 for four observations. Fork, join and discard a read. The child id remains known after the handle is consumed. Immediate return is equivalent and can leave the count unchanged. |
+| At least one more name than in `D` | `hidden_count` refutes unrestricted H3 for four observations on standard N5. The child id remains known after the handle is consumed. Immediate return is equivalent and can leave the count unchanged. |
 | At least three names, starting with two | `stuck_count` refutes the same transfer with **all five** observations. In the token model, create and destroy a fresh lock, then return. The lock disappears from the table. Immediate return can use just the initial two names. |
 
 The last two tests are monotone and invariant under permutations
-(`atLeast_mono`, `count_rename`). `incompatible` applies to **any**
+(`atLeast_mono`, `count_rename`). In both, one side satisfies
+`Outbox.Valid` and the other fails even `Outbox.Returns`.
+`incompatible` applies to **any**
 proposed validity that includes S for this post and enforces the
 outbox clause. Changing the fault or stop clauses alone cannot give
 H3. This is why §4.11 asks whether a post is independent of names
@@ -126,13 +149,13 @@ import Silmaril.SSA.Krishnaswami9BA.RA.Sched.Thms
 open SSA SSA.Nom SSA.SepAlg SSA.Machine SSA.Refinement.Observations
 
 -- H3. The five observations agree but the outbox posts differ.
-open Examples DetCounter SSA.Refinement.IndexedPosts in
+open Examples DetCounter SSA.Refinement SSA.Refinement.IndexedPosts in
 example :
     Order (mach ℕ) sem {dead} (fun _ => ∅) {0, 1} (Tree.ret PUnit.unit) temporary owned ∧
-    Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) {0, 1} temporary owned ∧
-    ¬ Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) {0, 1} (Tree.ret PUnit.unit) owned := by
+    Outbox.Valid (mach ℕ) sem (atLeast 3) (fun _ => ∅) {0, 1} temporary owned ∧
+    ¬ Outbox.Valid (mach ℕ) sem (atLeast 3) (fun _ => ∅) {0, 1} (Tree.ret PUnit.unit) owned := by
   obtain ⟨h, _, _, yes, no⟩ := stuck_count
-  exact ⟨h, yes, no⟩
+  exact ⟨h, yes, fun hv => no hv.returns⟩
 
 -- G1. Moving the sibling into the environment hides its bottom flag.
 example {U : Type} (L : Sys3 U) (F : U → Prop) (s : U) :
@@ -162,3 +185,4 @@ example {A W Mem X : Type} [DecidableEq A] [Infinite A] {S : ActSig}
 [replace]: ../../../../Silmaril/Proofs/SSA/Refinement/Observations/Replace.lean
 [ra]: ../../../../Silmaril/SSA/KrishnaswamiDec16/Compatibility/Total/Thms.lean
 [names]: ../../../../Silmaril/SSA/KrishnaswamiProtocols/RA/Atomic/SafeNames/Thms.lean
+[post]: ../../../../Silmaril/SSA/Krishnaswami9BA/Conc/Safety/Defs.lean

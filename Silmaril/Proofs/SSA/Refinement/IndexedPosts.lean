@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.IndexedPosts.Defs
+public import Silmaril.SSA.Refinement.Outbox.N5
+public import Silmaril.SSA.Refinement.Observations.Examples.Thms
 
 /-! Knowledge-indexed posts in Neel Krishnaswami's *ssa-v2*,
 concurrent/invariant-safety.md §4, (H2) and (H3).
@@ -45,29 +47,6 @@ theorem fork_count {P R : F}
   change D.card + 1 ≤ d.card
   simpa only [Finset.card_insert_of_notMem ha] using Finset.card_le_card hd
 
-theorem returns_of_safe (hs : M.SafeDRev sem Q Sp D c p) (hQ : Monotone Q) :
-    Returns M sem Q Sp D c p := by
-  intro E _ D₀ q t T o hd _ ho hf D₁ σ q' hr
-  have hk : KeptRev M sem t Q D₀ (Cfg.one T t c p o) (E.part q) := by
-    refine ⟨⟨hf, ?_⟩, ?_⟩
-    · intro s b r h
-      by_cases e : s = t
-      · subst s
-        change (FMap.single t (c, p)).val t = some (b, r) at h
-        rw [FMap.val_single_self] at h
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-        refine hs.weaken hd (fun _ _ he _ hx => ⟨rfl, hQ he hx⟩) ?_
-        intro d _ _ x hx
-        cases o with
-        | none => rw [ho d] at hx; exact hx.elim
-        | some f => exact ⟨f, FMap.val_single_self _ _, ho d hx⟩
-      · change (FMap.single t (c, p)).val s = some (b, r) at h
-        rw [FMap.val_single_of_ne e _] at h
-        cases h
-    · intro _ _ _ h
-      cases h
-  exact (KeptRev.reach (fun _ _ he => hQ he) hr hk).out
-
 theorem lock_count {R : F}
     {κ : (thrSigF A F S).R ⟨.inr .newlock, R⟩ → Tree (thrSigF A F S).R X}
     (hs : M.SafeDRev sem Q Sp D (Tree.node ⟨.inr .newlock, R⟩ κ) p) :
@@ -79,7 +58,7 @@ theorem lock_count {R : F}
   simpa only [Finset.card_insert_of_notMem ha] using Finset.card_le_card hd
 
 omit [∀ k, Nominal A (S.Arg k)] in
-theorem ret_at {x : X} (h : Returns M sem Q Sp D (Tree.ret x) p)
+theorem ret_at {x : X} (h : Outbox.Returns M sem Q Sp D (Tree.ret x) p)
     {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] {D₀ : Finset A}
     {q : E.Q} {t : A} {T : Tbl A W F} {o : Option F} {z : Part A W F}
     (hd : D ⊆ D₀) (start : Start E D₀ T t p o q) (stop : StopOk sem Sp o)
@@ -106,30 +85,52 @@ theorem count_rename {A Y : Type u} [SMul (FinPerm A) Y]
     π • x ∈ atLeast n (D.map π.toEmbedding) ↔ x ∈ atLeast n D := by
   simp [atLeast]
 
+section Posts
+variable {A W F X : Type u} [DecidableEq A] [Infinite A]
+  [NomSepAlg A W] [Nominal A F] [Nominal A X] {D : Finset A}
+  {Q : Finset A → Set (X × Part A W F)}
+
+theorem atLeast_independent_iff {n : ℕ} :
+    Outbox.Independent D (atLeast (Y := X × Part A W F) n) ↔
+      ∀ z : X × Part A W F, n ≤ (D ∪ supp z).card := by
+  constructor
+  · intro hi z
+    obtain ⟨s, hs⟩ := Infinite.exists_subset_card_eq A n
+    let d := D ∪ supp z
+    have h : z ∈ atLeast n (d ∪ s) := by
+      change n ≤ (d ∪ s).card
+      rw [← hs]
+      exact Finset.card_le_card Finset.subset_union_right
+    exact hi _ d z Finset.subset_union_left (Finset.Subset.refl d) h
+  · intro h _ _ z _ hz _
+    exact le_trans (h z) (Finset.card_le_card hz)
+
+end Posts
+
 section Heap
-open JoinInvariant
+open Outbox.N5
+
+local notation "sem" => Std.Fml.sem
 
 variable {A : Type} [DecidableEq A] [Infinite A] {l : A} {D : Finset A}
-  {Q : Finset A → Set (PUnit.{1} × Part A (Heap A) A)}
+  {Q : Finset A → Set (PUnit.{1} × Resources A)}
 
 theorem ret_requires (hl : l ∈ D)
-    (h : Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0)) :
-    ∀ D₀, D ⊆ D₀ → (.unit, part l 0) ∈ Q D₀ := by
+    (h : Outbox.Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l (.num 0))) :
+    ∀ D₀, D ⊆ D₀ → (.unit, part l (.num 0)) ∈ Q D₀ := by
   intro D₀ hd
-  let E := Pool.Env.still PUnit.{1} (emp : Part A (Heap A) A)
-  let σ := Cfg.closed l (Tree.ret .unit : Code A) (part l 0)
-  have hk : supp (𝔸 := A) (part l 0) ⊆ D₀ := by
-    simpa [part, supp_prod, Heap.supp_single, Val.supp_num, NomSepAlg.supp_emp] using hd hl
-  have hf : FitsAt sem σ (E.part .unit) (part l 0) := fitsAt_closed (join_emp _)
-  have start := start_still (X := PUnit.{1}) (g := (emp : Part A (Heap A) A))
-    (by rw [NomSepAlg.supp_emp]; exact Finset.empty_subset _) (hd hl) hk
-  apply ret_at h hd start (stopOk_empty _) hf
-  simpa [part, Heap.supp_single, Val.supp_num] using hd hl
+  let r := part l (.num 0)
+  let E := Pool.Env.still PUnit.{1} (emp : Resources A)
+  let σ := Cfg.closed l (Tree.ret .unit : Code A) r
+  have hf : FitsAt sem σ (E.part .unit) r := fitsAt_closed (join_emp _)
+  apply ret_at h hd (starts (hd hl) (hd hl)).1 (stopOk_empty _) hf
+  change supp (𝔸 := A) (Heap.single l (.num 0)) ⊆ D₀
+  simpa [Heap.supp_single, Val.supp_num] using hd hl
 
 theorem fixed_count (hl : l ∈ D) :
-    let Q := fun (d : Finset A) => {_x : PUnit.{1} × Part A (Heap A) A | d.card = D.card}
-    (Std.modelD16 A).Mt.SafeDRev sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) ∧
-      ¬ Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) := by
+    let Q := fun (d : Finset A) => {_x : PUnit.{1} × Resources A | d.card = D.card}
+    (Std.modelD16 A).Mt.SafeDRev sem Q (fun _ => ∅) D (Tree.ret .unit) (part l (.num 0)) ∧
+      ¬ Outbox.Returns (Std.modelD16 A).Mt sem Q (fun _ => ∅) D (Tree.ret .unit) (part l (.num 0)) := by
   refine ⟨safeD_retRev (fun π _ => Tree.smul_ret π _) rfl, ?_⟩
   intro h
   obtain ⟨a, ha⟩ := Infinite.exists_notMem_finset D
@@ -140,21 +141,21 @@ theorem fixed_count (hl : l ∈ D) :
 theorem hidden_count (hl : l ∈ D) :
     let M := (Std.modelD16 A).Mt
     let Q := atLeast (D.card + 1)
-    EquivSRev M sem (fun _ => ∅) D (Tree.ret .unit) (exampleTree l) (part l 0) ∧
-      M.SafeDRev sem Q (fun _ => ∅) D (exampleTree l) (part l 0) ∧
-      Returns M sem Q (fun _ => ∅) D (exampleTree l) (part l 0) ∧
-      ¬ Returns M sem Q (fun _ => ∅) D (Tree.ret .unit) (part l 0) := by
+    EquivSRev M sem (fun _ => ∅) D (Tree.ret .unit) (wide l) (part l (.num 0)) ∧
+      M.SafeDRev sem Q (fun _ => ∅) D (wide l) (part l (.num 0)) ∧
+      Outbox.Valid M sem Q (fun _ => ∅) D (wide l) (part l (.num 0)) ∧
+      ¬ Outbox.Returns M sem Q (fun _ => ∅) D (Tree.ret .unit) (part l (.num 0)) := by
   have h := observations hl
   have hs := fork_count h.1.safe
-  exact ⟨⟨h.2, h.1⟩, hs, returns_of_safe hs atLeast_mono, fun hr =>
+  exact ⟨⟨h.2, h.1⟩, hs, Outbox.valid_of_safe monotone_const atLeast_mono hs, fun hr =>
     Nat.not_succ_le_self D.card (ret_requires hl hr _ (Finset.Subset.refl D))⟩
 
 theorem incompatible (hl : l ∈ D) (R : Code A → Prop)
-    (out : ∀ c, R c → Returns (Std.modelD16 A).Mt sem (atLeast (D.card + 1))
-      (fun _ => ∅) D c (part l 0))
+    (out : ∀ c, R c → Outbox.Returns (Std.modelD16 A).Mt sem (atLeast (D.card + 1))
+      (fun _ => ∅) D c (part l (.num 0)))
     (includeSafe : ∀ c, (Std.modelD16 A).Mt.SafeDRev sem (atLeast (D.card + 1))
-      (fun _ => ∅) D c (part l 0) → R c) :
-    ¬ (∀ c c', LeSRev (Std.modelD16 A).Mt sem (fun _ => ∅) D c c' (part l 0) →
+      (fun _ => ∅) D c (part l (.num 0)) → R c) :
+    ¬ (∀ c c', LeSRev (Std.modelD16 A).Mt sem (fun _ => ∅) D c c' (part l (.num 0)) →
       R c' → R c) := by
   obtain ⟨eqv, safe, _, no⟩ := hidden_count hl
   exact fun down => no (out _ (down _ _ eqv.1 (includeSafe _ safe)))
@@ -176,15 +177,16 @@ theorem stuck_count :
     Order (mach ℕ) sem {dead} (fun _ => ∅) D r temporary owned ∧
       Order (mach ℕ) sem {dead} (fun _ => ∅) D temporary r owned ∧
       (mach ℕ).SafeDRev sem (atLeast 3) (fun _ => ∅) D temporary owned ∧
-      Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) D temporary owned ∧
-      ¬ Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) D r owned := by
+      Outbox.Valid (mach ℕ) sem (atLeast 3) (fun _ => ∅) D temporary owned ∧
+      ¬ Outbox.Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) D r owned := by
   let D : Finset ℕ := {0, 1}
   have eqv := at_pair temporary_equiv.1
   have safe : (mach ℕ).SafeDRev sem (atLeast 3) (fun _ => ∅) D temporary owned := by
     have hs := lock_count eqv.base.safe
     rw [show ({0, 1} : Finset ℕ).card + 1 = 3 by decide] at hs
     exact hs
-  refine ⟨at_pair temporary_equiv.2, eqv, safe, returns_of_safe safe atLeast_mono, ?_⟩
+  refine ⟨at_pair temporary_equiv.2, eqv, safe,
+    Outbox.valid_of_safe monotone_const atLeast_mono safe, ?_⟩
   intro h
   obtain ⟨start, ⟨z, hf⟩, _⟩ := wait_dead (d := ⊥)
   have hw : supp (𝔸 := ℕ) z.1 ⊆ D := by rw [supp_tok]; exact Finset.empty_subset _
