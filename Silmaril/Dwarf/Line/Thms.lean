@@ -6,6 +6,7 @@ import Silmaril.Proofs.Dwarf.Line.Order
 import Silmaril.Proofs.Dwarf.Line.Paths
 import Silmaril.Proofs.Dwarf.Line.Files
 import Silmaril.Proofs.Dwarf.Line.Unit
+import Silmaril.Proofs.Dwarf.Line.Identity
 import Silmaril.Proofs.Dwarf.Line.Decoder
 
 /-! # DWARF line program refinement, range semantics and source validation -/
@@ -134,5 +135,26 @@ theorem checked_iff (ctx : Context) (c rest : Wire.Cursor) (t : Table)
 theorem openUnit_sound {image : Image} {start : Nat} {ut : UnitTable}
     (ok : openUnit image start = .ok ut) : Linked image start ut :=
   Proofs.Dwarf.Line.openUnit_sound ok
+
+variable {image : Image} {start : Nat} {history : History} {ut : UnitTable} {obs : Inputs}
+
+/-- Independent source identity for an already materialized table. -/
+theorem checkInputs_sound (evidence : Witnessed history image (image.id start) obs)
+    (ok : checkInputs ut obs = true) : Identified history image start ut obs.invocation :=
+  Proofs.Dwarf.Line.checkInputs_sound evidence ok
+
+/-- Byte-to-source contract. The history supplies compiler evidence for the same object and CU. -/
+theorem checkUnit_sound (evidence : Witnessed history image (image.id start) obs)
+    (ok : checkUnit image start obs = .ok ut) :
+    Linked image start ut ∧ Identified history image start ut obs.invocation :=
+  Proofs.Dwarf.Line.checkUnit_sound evidence ok
+
+/-- Every emitted row identifies exactly one compiler source ID and input snapshot. -/
+theorem row_identity {inv : Invocation} {r : Row}
+    (h : Identified history image start ut inv) (mem : .row r ∈ ut.table.matrix.entries) :
+    ∃ id src, history.assigned r.regs.file id ∧ history.opened id src ∧
+      r.key.Names inv.imageDir src.path ∧
+      ∀ j other, history.assigned r.regs.file j → history.opened j other → j = id ∧ other = src :=
+  Proofs.Dwarf.Line.row_identity h mem
 
 end Silmaril.Dwarf.Line
