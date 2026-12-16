@@ -53,7 +53,7 @@ private theorem roundType {s : Lbl S Γ l k} (h : Admits Sg B L (embed I s) M) :
     Der Sg E (.lab .part (L.set .one) (embed I s) (M.set .none)) :=
   toDer (typed_lab g o a (fun γ => by rw [set_at]; exact h γ))
 
-theorem derive {M : Entry I Γ p} (e : LabOn R u v) (ok : R .op_congr → B = .unit ∨ FreshBeta Sg E)
+theorem derive {M : Entry I Γ p} (e : LabOn R u v) (ok : R .op_congr → B = .unit)
     (h : Admits Sg B L (embed I u) M) : Der Sg E (equation E L u v M) := by
   have i := transfer e h
   induction e with

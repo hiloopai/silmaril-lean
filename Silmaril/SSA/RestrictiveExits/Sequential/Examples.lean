@@ -13,17 +13,7 @@ open _root_.SSA.Conservativity.Sequential (embed)
 open _root_.SSA.HeapTypicality (effects)
 open _root_.SSA.BaseStructure (On Rule)
 
-variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
-  {L : LTyR (model 𝔸) Γ l} {P : Assn (model 𝔸) Γ} {μ : Mode}
-
-/-- Eliminate the extra block even under allocation, without weakening the exits.
-The existing block can contain arbitrary code. -/
-theorem inline_pass {f : SEOp} (v : Tm sig .pure Γ (sig.esrc f))
-    (t : Lbl sig Γ l (.arr (sig.etrg f)))
-    (d : Typed (specs 𝔸) (effects 𝔸) μ L (.op f v (pass t)) P) :
-    Der (specs 𝔸) (effects 𝔸) (.eqReg L (embed (model 𝔸) (.op f v (call (pass t))))
-      (embed (model 𝔸) (.op f v (pass t))) P) :=
-  (heap_outside (.symm (by decide) (Proofs.pass_steps v t)) d).symmReg
+variable {μ : Mode}
 
 namespace Reserved
 
@@ -63,7 +53,7 @@ theorem no_raw_eq (E : EffAlg (model ℕ)) (s : RTm (model ℕ) (.base .loc :: c
 /-- At the actual allocation boundary the equation does hold. -/
 theorem inline_block :
     Der (specs ℕ) (effects ℕ) (.eqReg exit (embed (model ℕ) routed) (embed (model ℕ) direct) .emp) :=
-  inline_pass (f := .alloc) zero .stoup ⟨_, direct_total⟩
+  inline_after (f := .alloc) zero jump ⟨_, routed_total⟩
 
 end Reserved
 end Silmaril.SSA.RestrictiveExits.Sequential

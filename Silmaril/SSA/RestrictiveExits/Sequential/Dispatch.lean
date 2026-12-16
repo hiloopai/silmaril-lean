@@ -9,11 +9,6 @@ noncomputable section
 namespace Silmaril.SSA.RestrictiveExits.Sequential
 
 open _root_.SSA _root_.SSA.Ref _root_.SSA.Std
-variable {S : Sig} {Γ : Ctx S} {A : S.Ty} {l : S.LTy}
-
-/-- Invoke a block in the original context on the instruction result. -/
-def pass (t : Lbl S Γ l (.arr A)) : Reg S (A :: Γ) l := .app t.wk (.var .z)
-
 namespace Reserved
 
 abbrev ctx : Ctx sig := [.base .loc]

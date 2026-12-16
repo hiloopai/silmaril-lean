@@ -41,7 +41,7 @@ ghost for freshness exclusions is unit. No endpoint typing is assumed. -/
 theorem lift_unit (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
     (eq : LEqv u v) (h : Admits Sg .unit L (embed I u) N) :
     Der Sg E (equation E L u v N) :=
-  Proofs.derive g o a (Proofs.as_on eq) (fun _ => .inl rfl) h
+  Proofs.derive g o a (Proofs.as_on eq) (fun _ => rfl) h
 
 /-- At any ghost sort, a calculation can use every rule except action
 congruence. Actions themselves can occur anywhere. -/
@@ -49,6 +49,14 @@ theorem lift_outside (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
     (eq : LabOn (fun c => c ≠ .op_congr) u v) (h : Admits Sg B L (embed I u) N) :
     Der Sg E (equation E L u v N) :=
   Proofs.derive g o a eq (fun bad => (bad rfl).elim) h
+
+/-- A second backwards calculation can use different exits and no additional
+freshness exclusions. The final equation keeps the original exits. -/
+theorem lift_auxiliary (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
+    {K : LTyR I Γ l} (eq : LEqv u v) (h : Admits Sg B L (embed I u) N)
+    (aux : Admits Sg .unit K (embed I u) N) :
+    Der Sg E (equation E L u v N) :=
+  Proofs.tighten g o a eq h aux
 
 /-- Given a target typing in either mode, recover the source grade in
 that mode. There is no termination inference from the equation. -/
@@ -101,7 +109,7 @@ theorem reg_iff :
   ⟨admits, fun h => ⟨_, toDer (Proofs.typed_reg (heapSubst _) (heap_order _) heap_grades h.choose_spec)⟩⟩
 
 /-- Even at a freshness-sensitive exit, every unrefined rewrite transfers
-partial region typability. This conclusion need not carry the original grade. -/
+partial region typability across effect algebras. -/
 theorem transfer_reg (eq : LEqv r s) (d : Typed (specs 𝔸) E μ L r P) :
     Typed (specs 𝔸) (effects 𝔸) .part L s P :=
   reg_iff.mpr ⟨_, Proofs.move eq (admits d).choose_spec⟩
@@ -110,42 +118,56 @@ theorem transfer_lab {t t' : Lbl sig Γ l k} (eq : LEqv t t') (d : Typed (specs 
     Typed (specs 𝔸) (effects 𝔸) .part L t' (M.set .none) :=
   toDer (Proofs.typed_lab (heapSubst _) (heap_order _) heap_grades (Proofs.move eq (admits d).choose_spec))
 
-theorem heap_unit (eq : LEqv u v) (h : Admits (specs 𝔸) .unit L (embed (model 𝔸) u) N) :
-    Der (specs 𝔸) (effects 𝔸) (equation (effects 𝔸) L u v N) :=
-  lift_unit (heapSubst _) (heap_order _) heap_grades eq h
+/-- A backwards inclusion at any single ghost sort suffices without either typing. -/
+theorem equation_of_admits {B : sig.Ty} (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
+    (eq : LEqv u v) (h : Admits (specs 𝔸) B L (embed (model 𝔸) u) N) :
+    Der (specs 𝔸) E (equation E L u v N) :=
+  Proofs.standard g o a eq h
 
-theorem heap_outside (eq : LabOn (fun c => c ≠ .op_congr) u v) (d : Typed (specs 𝔸) E μ L u N) :
-    Der (specs 𝔸) (effects 𝔸) (equation (effects 𝔸) L u v N) :=
-  lift_outside (heapSubst _) (heap_order _) heap_grades eq (admits d).choose_spec
+/-- Full sequential S8 on the pinned standard specifications, at arbitrary
+exit assertions. Only the output effect algebra needs the three laws. -/
+theorem lift_standard {D : EffAlg (model 𝔸)} (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
+    (eq : LEqv u v) (d : Typed (specs 𝔸) D μ L u N) :
+    Der (specs 𝔸) E (equation E L u v N) :=
+  equation_of_admits g o a eq (admits d).choose_spec
 
-theorem heap_no_alloc (eq : LEqv u v) (ok : Within (fun f => f ≠ SEOp.alloc) u)
-    (d : Typed (specs 𝔸) E μ L u N) :
+/-- No second typing, assumption on exit promises, or restriction on allocation. -/
+theorem lift_heap (eq : LEqv u v) (d : Typed (specs 𝔸) E μ L u N) :
     Der (specs 𝔸) (effects 𝔸) (equation (effects 𝔸) L u v N) :=
-  heap_unit eq (unit_of_no_alloc ok d)
+  lift_standard (heapSubst _) (heap_order _) heap_grades eq d
 
-/-- A unit test on either side suffices. The target keeps its own mode,
-even when both derivations are total and their grades differ. -/
+/-- Includes two partial typings, two total typings and both mixed cases. -/
+theorem heap_two_sided : Lifts (specs 𝔸) (effects 𝔸) μ ν :=
+  fun eq d _ => lift_heap eq d
+
+/-- Keep the target's independently established mode and the source grade. -/
 theorem rewrite_reg {ε δ : Fx} (eq : LEqv r s)
     (src : Der (specs 𝔸) (effects 𝔸) (.reg μ L (embed (model 𝔸) r) P ε))
-    (dst : Der (specs 𝔸) (effects 𝔸) (.reg ν L (embed (model 𝔸) s) P δ))
-    (h : Admits (specs 𝔸) .unit L (embed (model 𝔸) r) P ∨
-      Admits (specs 𝔸) .unit L (embed (model 𝔸) s) P) :
+    (dst : Der (specs 𝔸) (effects 𝔸) (.reg ν L (embed (model 𝔸) s) P δ)) :
     Der (specs 𝔸) (effects 𝔸) (.eqReg L (embed (model 𝔸) r) (embed (model 𝔸) s) P) ∧
     Der (specs 𝔸) (effects 𝔸) (.reg ν L (embed (model 𝔸) s) P ε) := by
-  have e := heap_unit eq (h.elim id (admits_iff eq).mpr)
+  have e := lift_heap eq (show Typed (specs 𝔸) (effects 𝔸) μ L r P from ⟨_, src⟩)
   exact ⟨e, regrade e src dst⟩
 
-/-- All-partial S8 is equivalent to a single syntactic β-law under allocation. -/
-theorem partial_iff_fresh_beta (g : EffectSubst E) (o : OrderLaws E) (a : Grades E) :
-    Lifts (specs 𝔸) E .part .part ↔ FreshBeta (specs 𝔸) E :=
-  Proofs.sharp g o a
+/-- A partial target at the original region grade needs no second typing. -/
+theorem rewrite_partial {ε : Fx} (eq : LEqv r s)
+    (src : Der (specs 𝔸) (effects 𝔸) (.reg μ L (embed (model 𝔸) r) P ε)) :
+    Der (specs 𝔸) (effects 𝔸) (.reg .part L (embed (model 𝔸) s) P ε) := by
+  have t := transfer_reg eq (show Typed (specs 𝔸) (effects 𝔸) μ L r P from ⟨_, src⟩)
+  exact (rewrite_reg eq src t.choose_spec).2
 
-theorem heap_iff_fresh_beta :
-    Lifts (specs 𝔸) (effects 𝔸) .part .part ↔ FreshBeta (specs 𝔸) (effects 𝔸) :=
-  partial_iff_fresh_beta (heapSubst _) (heap_order _) heap_grades
+/-- Restore every input label promise on a partial target. -/
+theorem rewrite_lab {t t' : Lbl sig Γ l k} (eq : LEqv t t')
+    (src : Typed (specs 𝔸) (effects 𝔸) μ L t M) :
+    Typed (specs 𝔸) (effects 𝔸) .part L t' M :=
+  relabel (lift_heap eq src) (LTyR.set_set _ _ _) src (transfer_lab eq src)
 
-/-- Forgetting totality is sufficient for equations, which have no mode. -/
-theorem all_modes (h : Lifts (specs 𝔸) E .part .part) : Lifts (specs 𝔸) E μ ν :=
-  fun eq d d' => h eq (Proofs.as_partial d) (Proofs.as_partial d')
+/-- Inline the result block after any instruction, including allocation.
+The body may use both the result and the ambient values. -/
+theorem inline_after {f : SEOp} (v : Tm sig .pure Γ (sig.esrc f)) (t : Reg sig (sig.etrg f :: Γ) l)
+    (d : Typed (specs 𝔸) (effects 𝔸) μ L (.op f v (call t)) P) :
+    Der (specs 𝔸) (effects 𝔸) (.eqReg L (embed (model 𝔸) (.op f v (call t)))
+      (embed (model 𝔸) (.op f v t)) P) :=
+  lift_heap (Proofs.op_beta v t) d
 
 end Silmaril.SSA.RestrictiveExits.Sequential

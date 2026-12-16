@@ -40,11 +40,11 @@ variable (Sg : Specs I) (B : S.Ty)
 /-- The action postcondition, with its residual frame, must feed the continuation.
 For a fresh result one additional ghost value can name exclusions. -/
 def residual (f : S.EOp) (a : I.ty (S.esrc f)) (g : I.ty (Sg.sp f).G) (z : I.ty B)
-    (C : Family W (I.ty (S.etrg f))) : Set (W) :=
+    (C : Family W (I.ty (S.etrg f))) : Set W :=
   {d | ∀ x, (Sg.fresh f → Disjoint (supp (𝔸 := 𝔸) x) (supp z)) →
     ∀ w ∈ ((Sg.sp f).post a g x), ∀ h, Join w d h → h ∈ C x}
 
-def action (f : S.EOp) (a : I.ty (S.esrc f)) (C : Family W (I.ty (S.etrg f))) : Set (W) :=
+def action (f : S.EOp) (a : I.ty (S.esrc f)) (C : Family W (I.ty (S.etrg f))) : Set W :=
   {h | ∃ g z w d, w ∈ ((Sg.sp f).pre a g) ∧ d ∈ residual Sg B f a g z C ∧ Join w d h}
 
 /-- Backwards interpretation of real code. A region's input index is unit.

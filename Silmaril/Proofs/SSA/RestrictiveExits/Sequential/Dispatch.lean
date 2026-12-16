@@ -11,19 +11,6 @@ namespace Silmaril.SSA.RestrictiveExits.Sequential.Proofs
 open _root_.SSA _root_.SSA.Ref _root_.SSA.SepAlg _root_.SSA.Nom
 open _root_.SSA.Conservativity.Sequential (embed)
 
-variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
-  {I : Model 𝔸 S W} {Γ : Ctx S} {l k : S.LTy} {p : S.CTy}
-
-open ConcurrentSyntax (LabOn)
-variable {f : S.EOp}
-
-theorem pass_steps (v : Tm S .pure Γ (S.esrc f)) (t : Lbl S Γ l (.arr (S.etrg f))) :
-    LabOn (fun c => c ≠ .op_congr) (.op f v (call (pass t))) (.op f v (pass t)) := by
-  let emit : Reg S Γ (.arr (S.etrg f)) := .op f v (.app .stoup (.var .z))
-  have e : LabOn (fun c => c ≠ .op_congr) (.slet (.lam (pass t)) emit) (.slet t emit) :=
-    .slet_congr (by decide) (.arr_eta (by decide) t) (.refl (by decide) _)
-  exact .trans (by decide) (.symm (by decide) (.slet_beta (by decide) _ _))
-    (.trans (by decide) e (.slet_beta (by decide) _ _))
 
 open _root_.SSA.Std _root_.SSA.HeapTypicality Reserved
 

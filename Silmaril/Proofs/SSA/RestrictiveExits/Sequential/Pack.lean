@@ -54,7 +54,7 @@ variable (g : EffectSubst E) (o : OrderLaws E) (a : Grades E)
 include g o a
 
 -- For an action not using an exclusion, apply ordinary congOp to a stable β-step.
-private theorem beta (ok : B = .unit ∨ FreshBeta Sg E)
+private theorem beta (ok : B = .unit)
     (h : Admits Sg B L (embed I (.op f v r)) P) :
     Der Sg E (.eqReg L (embed I (.op f v (call r))) (embed I (.op f v r)) P) := by
   have hr := reg_self Sg B L.wk r
@@ -64,17 +64,8 @@ private theorem beta (ok : B = .unit ∨ FreshBeta Sg E)
     have ee : (embed I r.wk₁).subst₁ (.var .z) = embed I r := by
       rw [RTm.subst₁, ← embed_subst, ← LTm.subst₁, LTm.wk₁_subst₁_var]
     exact ee ▸ On.arrBeta (by decide) hd (ee.symm ▸ ht)
-  by_cases unguarded : B = .unit ∨ ¬ Sg.fresh f
-  · refine toDer (eq_op g (fun _ => rfl) ec ?_)
-    intro γ w hw
-    obtain ⟨q, z, u, d, pre, post, j⟩ := op_in h γ hw
-    refine ⟨q, (), u, d, pre, ?_, j⟩
-    intro x hx
-    rcases unguarded with rfl | nf
-    · exact post x hx
-    · exact post x (fun fr => (nf fr).elim)
-  · push Not at unguarded
-    exact (ok.resolve_left unguarded.1) unguarded.2 ⟨_, toDer (typed_reg g o a h)⟩
+  subst B
+  exact toDer (eq_op g (fun _ => rfl) ec (op_in h))
 
 private theorem change_arg (eq : VEqv v v') (h : Admits Sg B L (embed I (.op f v r)) P) :
     Der Sg E (.eqReg L (embed I (.op f v r)) (embed I (.op f v' r)) P) := by
@@ -88,7 +79,7 @@ private theorem change_arg (eq : VEqv v v') (h : Admits Sg B L (embed I (.op f v
   exact .rewrite (embed I c) (fun γ _ => eq.val_eq I γ) (by rw [e]; exact toDer (typed_reg g o a h))
     (by rw [e]; exact toDer (typed_reg g o a j))
 
-theorem op_equation (ok : B = .unit ∨ FreshBeta Sg E) (eq : VEqv v v') (rs : LEqv r s)
+theorem op_equation (ok : B = .unit) (eq : VEqv v v') (rs : LEqv r s)
     (h : Admits Sg B L (embed I (.op f v r)) P)
     (body : Der Sg E (.eqReg L.wk (embed I r) (embed I s) (reg Sg B L.wk r))) :
     Der Sg E (.eqReg L (embed I (.op f v r)) (embed I (.op f v' s)) P) := by

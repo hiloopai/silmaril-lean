@@ -72,7 +72,7 @@ private theorem tightenLab {t s : Lbl S Γ l k} (eq : LEqv t s)
     toDer (typed_lab g o a (move (.symm (as_full (reduce v))) hv))
   have step : LEqv (.slet (.fst (.pair (.fst .stoup) (.snd .stoup))) t) (body s) :=
     .slet_congr (.fst_pair _ _) eq
-  have sq := derive g o a (as_on step) (fun _ => .inl rfl)
+  have sq := derive g o a (as_on step) (fun _ => rfl)
     (move (.symm step) (body_in (move eq j)))
   have sim : Der Sg E (.eqLab L (embed I (once t)) (embed I (once s)) N) :=
     .fixSim (h := .stoup) (φh := Fx.one) (.inl trivial)
