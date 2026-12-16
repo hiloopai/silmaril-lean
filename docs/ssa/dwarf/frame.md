@@ -17,6 +17,8 @@ addr2line API handles source and inline call sites separately.
 3. Run `validateAt table pc machine snapshot`. Only `.ok ()` confirms the
    requested projection. To check already selected rules directly, use
    `validate rules returnReg machine snapshot`.
+4. To check several points at once, give `validateSamples` a list of
+   `Sample` records. A failure identifies the first failing PC and its cause.
 
 An empty register list still checks the CFA and return column. Conflicting
 requests for one column cannot both pass. A mismatch reports the expected and
@@ -41,6 +43,7 @@ expected return address makes the comparison fail without changing the program.
   An offset rule loads a word. A value-offset rule returns the address itself.
 * `validate_iff` characterizes agreement with the independent snapshot.
   `validateAt_iff` adds a unique covering row and matching machine width.
+  `validateSamples_iff` requires a nonempty list and agreement at every sample.
   Successful compilation alone establishes no agreement with execution.
 
 ## Profile and limits

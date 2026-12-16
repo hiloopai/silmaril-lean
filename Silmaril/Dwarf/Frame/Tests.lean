@@ -66,4 +66,13 @@ example : Agrees { cfa := .base 7 8, reg := fun _ => .offset (-8) } 16
     (machine 992 0) ⟨1000, 42, []⟩ :=
   (validate_iff _ _ _ _ _).mp rfl
 
+def samples : List Sample :=
+  [⟨101, machine 992 2000, caller⟩, ⟨102, machine 984 123, caller⟩]
+
+example : (fde.compile.map (fun rs => validateSamples rs samples)) = .ok (.ok ()) := rfl
+example : validateSamples [] [] = .error .empty := rfl
+example : (fde.compile.map fun rs =>
+    validateSamples rs (samples ++ [⟨108, machine 992 2000, caller⟩])) =
+    .ok (.error (.failed 108 .uncovered)) := rfl
+
 end Silmaril.Dwarf.Frame.Examples

@@ -169,4 +169,28 @@ def AgreesAt (table : List Row) (pc : Nat) (m : Machine) (snap : Snapshot)
   ∃ row, table.filter (·.covers pc) = [row] ∧ row.width = m.width ∧
     Agrees row.rules row.returnReg m snap eval
 
+/-- Independent observations for one instruction in an execution. -/
+structure Sample where
+  pc : Nat
+  machine : Machine
+  caller : Snapshot
+
+inductive SampleError where
+  | empty
+  | failed (pc : Nat) (cause : CheckError)
+  deriving DecidableEq, Repr
+
+/-- A compiler test must supply at least one observation. Report the first
+failing PC and its cause. Repeated PCs may use different machine states. -/
+def validateSamples (table : List Row) (samples : List Sample)
+    (eval : Evaluator := rejectExpressions) : Except SampleError Unit :=
+  if samples.isEmpty then .error .empty else go samples
+where
+  go : List Sample → Except SampleError Unit
+    | [] => .ok ()
+    | x :: xs =>
+      match validateAt table x.pc x.machine x.caller eval with
+      | .error e => .error (.failed x.pc e)
+      | .ok () => go xs
+
 end Silmaril.Dwarf.Frame

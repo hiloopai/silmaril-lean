@@ -33,4 +33,10 @@ theorem validateAt_iff (rs : List Row) (pc : Nat) (m : Machine) (snap : Snapshot
     validateAt rs pc m snap eval = .ok () ↔ AgreesAt rs pc m snap eval :=
   Silmaril.Proofs.Dwarf.Frame.at_ok rs pc m snap eval
 
+/-- No vacuous success. Every supplied observation must independently agree. -/
+theorem validateSamples_iff (rs : List Row) (xs : List Sample) (eval : Evaluator) :
+    validateSamples rs xs eval = .ok () ↔
+      xs ≠ [] ∧ ∀ x ∈ xs, AgreesAt rs x.pc x.machine x.caller eval :=
+  Silmaril.Proofs.Dwarf.Frame.samples_ok rs xs eval
+
 end Silmaril.Dwarf.Frame

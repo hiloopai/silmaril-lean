@@ -104,4 +104,16 @@ theorem at_ok (rs : List Row) (pc : Nat) (m : Machine) (snap : Snapshot) (eval :
         cases validate row.rules row.returnReg m snap eval <;> simp [Except.mapError]
       · simp [Except.bind, w]
 
+theorem samples_ok (rs : List Row) (xs : List Sample) (eval : Evaluator) :
+    validateSamples rs xs eval = .ok () ↔
+      xs ≠ [] ∧ ∀ x ∈ xs, AgreesAt rs x.pc x.machine x.caller eval := by
+  have allOk (ys : List Sample) : validateSamples.go rs eval ys = .ok () ↔
+      ∀ x ∈ ys, AgreesAt rs x.pc x.machine x.caller eval := by
+    induction ys with
+    | nil => simp [validateSamples.go]
+    | cons x ys ih =>
+      rw [List.forall_mem_cons, ← at_ok, validateSamples.go]
+      cases validateAt rs x.pc x.machine x.caller eval <;> simp [ih]
+  cases xs <;> simp [validateSamples, allOk]
+
 end Silmaril.Proofs.Dwarf.Frame
