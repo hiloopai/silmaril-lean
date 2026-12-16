@@ -37,6 +37,9 @@ a post that inspects unrelated names acquired along a run.
 
 ## Faults and stops
 
+[Decision 67 run triples](run-validity.md) use actual stop events and
+prove equivalence with these checks for fixed stop posts.
+
 The [run conditions][runs] require support of the tree, the outbox
 clause and a bound at every reachable prefix from every named, fitting
 start allowed by `StopOk`.
