@@ -212,4 +212,22 @@ theorem join_permission {o r : MixedScheduler.Rights} {c : Cell} {j : Nat}
     · exact (congrArg Prod.snd edge).symm
   · cases go with | cons read _ => exact read.2 c.addr (by simp [RaceUB.Covers, span])
 
+/-- The raw allocator can reuse the address after the handoff. The new
+ticket works, while the old one stays stale. This call is outside the
+continuous scheduler word and needs no new source name. -/
+theorem reuse {g : Heap Nat} {h : Alloc.Heap} (ok : Compatible g h a) (b : Byte) :
+    ∃ k, Calls (result h) (.alloc 0 ⟨a, h.table.next + 1⟩ b) k ∧
+      Calls k (.read 0 ⟨a, h.table.next + 1⟩ b) k ∧
+      k.check (Cell.mk a h.table.next).ticket .read 1 = .error (.ub .stale) := by
+  let c : Cell := ⟨a, h.table.next + 1⟩
+  let l : Ledger := ⟨(result h).table, ∅⟩
+  let w := l.next (.alloc 0 c b)
+  let n := writeMem h.bytes a [b]
+  have fresh : l.admits (.alloc 0 c b) := ⟨by simp [l], rfl, ok.room⟩
+  have live : w.admits (.read 0 c b) := ⟨by simp [w, l, Ledger.next], installed ..⟩
+  have mask : l.heap h.bytes = result h := empty_mask (result h)
+  have alloc : Calls (result h) (.alloc 0 c b) (w.heap n) := mask ▸ calls fresh (SCStep.store ..)
+  have read : Protocol.step n (.mem (.load 0 a [b])) n := .load _ _ _ _ (by simp [readMem, n, one])
+  exact ⟨_, alloc, calls live read, Alloc.dead_check _ _ _ _ ((calls_safe alloc).2 _ (retired ok.valid))⟩
+
 end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Proofs

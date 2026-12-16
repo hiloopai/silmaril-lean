@@ -29,6 +29,10 @@ example : ∃ j B d, Path 0 (Handoff.initial frame) backing (Handoff.word ⟨8, 
 example : (Handoff.result backing).check (Cell.mk 8 7).ticket .read 1 = .error (.ub .stale) :=
   Alloc.dead_check _ _ _ _ (Handoff.retired compatible.valid)
 
+example : ∃ k, Calls (Handoff.result backing) (.alloc 0 ⟨8, 8⟩ 99) k ∧
+    Calls k (.read 0 ⟨8, 8⟩ 99) k ∧ k.check (Cell.mk 8 7).ticket .read 1 = .error (.ub .stale) :=
+  Handoff.reuse compatible 99
+
 example (p : Policy) :
     ¬ Fault (schedule 0) Event.action p Buffered (Handoff.entry frame backing) (xembed backing.bytes) := by
   obtain ⟨_, inv⟩ := Handoff.ownership bytes

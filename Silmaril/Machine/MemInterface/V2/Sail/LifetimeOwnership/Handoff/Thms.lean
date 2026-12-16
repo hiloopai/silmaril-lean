@@ -69,6 +69,15 @@ theorem runs (ok : Compatible g h a) :
 theorem retired (valid : h.table.Valid) : (result h).table.Dead h.table.next :=
   Proofs.retired valid
 
+/-- The raw allocator can reuse the address after the handoff. The new
+ticket works, while the old one stays stale. This call is outside the
+continuous scheduler word and needs no new source name. -/
+theorem reuse (ok : Compatible g h a) (b : Byte) :
+    ∃ k, Calls (result h) (.alloc 0 ⟨a, h.table.next + 1⟩ b) k ∧
+      Calls k (.read 0 ⟨a, h.table.next + 1⟩ b) k ∧
+      k.check (Cell.mk a h.table.next).ticket .read 1 = .error (.ub .stale) :=
+  Proofs.reuse ok b
+
 /-- Source safety gives permissions at entry for all feasible prefixes.
 The initial frame need only agree on bytes. -/
 theorem ownership (eq : SchedulerRA.agrees h.bytes g) :
