@@ -5,6 +5,7 @@ import Silmaril.Proofs.Dwarf.Line.Matrix
 import Silmaril.Proofs.Dwarf.Line.Order
 import Silmaril.Proofs.Dwarf.Line.Paths
 import Silmaril.Proofs.Dwarf.Line.Files
+import Silmaril.Proofs.Dwarf.Line.Unit
 import Silmaril.Proofs.Dwarf.Line.Decoder
 
 /-! # DWARF line program refinement, range semantics and source validation -/
@@ -128,5 +129,10 @@ theorem checked_iff (ctx : Context) (c rest : Wire.Cursor) (t : Table)
       Encodes ctx c t rest ∧ (∀ p ∈ pcs, t.header.acceptsPC p = true) ∧
       CorrectOn t.matrix.entries (· ∈ pcs) (fun p x => x ∈ expected p) := by
   simp only [decode_iff, Table.validate, Bool.and_eq_true, List.all_eq_true, validate_iff]
+
+/-- Selection uses the complete info and line sections of one ordinary object. -/
+theorem openUnit_sound {image : Image} {start : Nat} {ut : UnitTable}
+    (ok : openUnit image start = .ok ut) : Linked image start ut :=
+  Proofs.Dwarf.Line.openUnit_sound ok
 
 end Silmaril.Dwarf.Line
