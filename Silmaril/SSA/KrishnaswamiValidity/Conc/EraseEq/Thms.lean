@@ -36,7 +36,7 @@ section Follows
 
 include hS hI hE hE'
 
-/-- **The equation followsGraded every typing for `observe-discard`**, by (S7): the body has the type of
+/-- **The equation follows every typing for `observe-discard`**, by (S7): the body has the type of
 the `observe`, with the rules of its typing. -/
 theorem CTm9BA.ObsDiscard.followsGraded :
     ∀ j : Graded.CJudg T 𝓔, Graded.CDerOn Sg 𝓔 Ax R j → j.Follows Sg Ax R b ν CTm9BA.ObsDiscard :=

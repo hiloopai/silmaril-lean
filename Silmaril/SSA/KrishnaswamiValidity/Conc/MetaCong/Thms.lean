@@ -113,12 +113,12 @@ variable (hS : ∀ c, c.isGen = true → R false c) (hI : ¬ R false .roInv)
 
 include hS hI hE hE' hP hsub hb
 
-/-- **An equation followsGraded a typing through a context.**  If the equation followsGraded every typing
+/-- **An equation follows a typing through a context.**  If the equation follows every typing
 for `Rel`, it does for a step of `Rel` at a subterm, under the formers of λ_lab and
 `observe`. -/
-theorem Graded.CDerOn.followsGraded {j : Graded.CJudg T 𝓔} (h : Graded.CDerOn Sg 𝓔 Ax R j) :
+theorem Graded.CDerOn.follows {j : Graded.CJudg T 𝓔} (h : Graded.CDerOn Sg 𝓔 Ax R j) :
     j.Follows Sg Ax R b ν fun _ _ _ _ => CTm9BA.Cong Rel :=
-  Graded.CDerOn.proof_followsGraded hS hI hE hE' hP hsub hb h
+  Graded.CDerOn.proof_follows hS hI hE hE' hP hsub hb h
 
 /-- **Several steps, for a region**: from the typing of the first term, in a mode that `ν` is
 below, the equation between the first and the last, and the typing of the last in the mode `ν`,
@@ -148,7 +148,7 @@ variable {Sg : SpecsD16 I} {Ax : CAx9BA T} {R : Bool → CRuleD16 → Prop} {b :
 
 include hS hI hE hE' hP hF
 
-/-- **The equation followsGraded every typing for the β rules of the mode `ν`**, by (S7): the right side
+/-- **The equation follows every typing for the β rules of the mode `ν`**, by (S7): the right side
 of a β rule has the type of the left side, with the rules of its typing, and for ⇒-β an effect
 with the predicates of that of the left.  For stoup-β and fix-β that is (S4) with its conclusion in
 the rules of the typing, so the set has the rules of the partial mode; for fix-β it has the rule

@@ -26,7 +26,7 @@ variable {𝓔 : Graded.CEffAlg T}
 
 variable {Sg : SpecsD16 I} {Ax : CAx9BA T}
 
-/-- **The equation followsGraded the typing**, for a relation on terms and a mode `ν`.  For a typing of
+/-- **The equation follows the typing**, for a relation on terms and a mode `ν`.  For a typing of
 `r` at `P` in a mode that `ν` is below, and `Rel r r'`: the equation `r = r' : P`, and a typing
 of `r'` at `P`, in the mode `ν`, with the same rules, at an effect with every predicate of that of
 `r`.  For a label term, at the same type. -/

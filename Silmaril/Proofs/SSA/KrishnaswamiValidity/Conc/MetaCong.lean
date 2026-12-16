@@ -113,7 +113,7 @@ variable (hS : ∀ c, c.isGen = true → R false c) (hI : ¬ R false .roInv)
 
 include hS hI hE hE' hP hsub hb
 
-theorem Graded.CDerOn.proof_followsGraded {j : Graded.CJudg T 𝓔} (h : Graded.CDerOn Sg 𝓔 Ax R j) :
+theorem Graded.CDerOn.proof_follows {j : Graded.CJudg T 𝓔} (h : Graded.CDerOn Sg 𝓔 Ax R j) :
     j.Follows Sg Ax R b ν fun _ _ _ _ => CTm9BA.Cong Rel := by
   suffices key : Graded.CDerOn Sg 𝓔 Ax R j → j.Follows Sg Ax R b ν fun _ _ _ _ => CTm9BA.Cong Rel from key h
   induction h with
@@ -356,7 +356,7 @@ theorem Graded.CDerOn.proof_follows_steps_reg {r r' : CTm9BA T Γ ξ l .reg} {P 
   | tail _ hc ih =>
     obtain ⟨e, ε₁, d, f⟩ := ih
     obtain ⟨e', ε₂, d', f'⟩ :=
-      Graded.CDerOn.proof_followsGraded hS hI hE hE' hP hsub hb d (Mode.Below.refl _) _ hc
+      Graded.CDerOn.proof_follows hS hI hE hE' hP hsub hb d (Mode.Below.refl _) _ hc
     exact ⟨.transReg e e', ε₂, d', f'.trans f⟩
 
 theorem Graded.CDerOn.proof_follows_steps_lab {k : S.LTy} {t t' : CTm9BA T Γ ξ l (.lab k)} {M : LTyRD16 T.parts Γ k}
@@ -366,7 +366,7 @@ theorem Graded.CDerOn.proof_follows_steps_lab {k : S.LTy} {t t' : CTm9BA T Γ ξ
   | refl => exact ⟨h.proof_eqRefl_lab hS, h.toMode_lab (hS _ rfl) hν⟩
   | tail _ hc ih =>
     obtain ⟨e, d⟩ := ih
-    obtain ⟨e', d'⟩ := Graded.CDerOn.proof_followsGraded hS hI hE hE' hP hsub hb d (Mode.Below.refl _) _ hc
+    obtain ⟨e', d'⟩ := Graded.CDerOn.proof_follows hS hI hE hE' hP hsub hb d (Mode.Below.refl _) _ hc
     exact ⟨.transLab e e', d'⟩
 
 end Follows
