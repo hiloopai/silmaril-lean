@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Types.Signatures.Defs
 import Silmaril.Dwarf.Info.Thms
+import Silmaril.Dwarf.Wire.Thms
 import Silmaril.Proofs.Dwarf.Types.Signatures.Links
 import Silmaril.Proofs.Dwarf.Types.Signatures.Stream
 import Silmaril.Proofs.Dwarf.Types.Signatures.Digest
@@ -75,5 +76,16 @@ theorem verified {src : Info.UnitId} {ref : Info.Reference}
     have ok := catalog hs
     exact ⟨resolved hd, primaryOfMem ok.2.2 ht, ts, ok, ht⟩
   next => cases h
+
+theorem unitComplete (h : Primary c u t) : ∃ k, ∀ n ≥ k, c.verifyUnit u n = .ok t := by
+  obtain ⟨sig, off, bytes, hk, hr, ho, hp, hd, upper, enc⟩ := h
+  obtain ⟨k, enoughFuel⟩ := enough hd (by simp)
+  have eq : MD5.signature c.info.endian bytes = sig := by
+    rw [MD5.signature, ← enc]
+    exact Wire.decode_encode _ 8 sig upper
+  refine ⟨k, fun n hn => ?_⟩
+  have flat : c.flatten t n = .ok bytes := enoughFuel n hn
+  simp [Context.verifyUnit, hk, Info.resolve_iff.mpr hr, ho, hp,
+    Context.compute, flat, bind, Except.bind, pure, Except.pure, eq]
 
 end Silmaril.Proofs.Dwarf.Types.Signatures

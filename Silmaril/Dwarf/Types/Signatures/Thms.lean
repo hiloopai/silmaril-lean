@@ -36,9 +36,25 @@ theorem Context.flatten_sound {bs : List UInt8} (h : c.flatten t fuel = .ok bs) 
     Derives c [t] [.entry t true] bs :=
   Proofs.Dwarf.Types.Signatures.emitted h
 
+/-- Every derivable description succeeds at all sufficiently large traversal limits. -/
+theorem Context.flatten_complete {bs : List UInt8} (h : Derives c [t] [.entry t true] bs) :
+    ∃ k, ∀ n ≥ k, c.flatten t n = .ok bs :=
+  Proofs.Dwarf.Types.Signatures.enough h (by simp)
+
+/-- Two finite derivations cannot give different descriptions for the same input. -/
+theorem Derives.unique {xs ys : List UInt8}
+    (hx : Derives c [t] [.entry t true] xs) (hy : Derives c [t] [.entry t true] ys) :
+    xs = ys :=
+  Proofs.Dwarf.Types.Signatures.unique hx hy
+
 /-- The primary's location and signature octets agree with the unit header. -/
 theorem Context.verifyUnit_sound (h : c.verifyUnit u fuel = .ok t) : Primary c u t :=
   Proofs.Dwarf.Types.Signatures.unit h
+
+/-- The relational primary check is also sufficient when given enough traversal steps. -/
+theorem Context.verifyUnit_complete (h : Primary c u t) :
+    ∃ k, ∀ n ≥ k, c.verifyUnit u n = .ok t :=
+  Proofs.Dwarf.Types.Signatures.unitComplete h
 
 /-- One recomputed signature per type unit, in catalog order. -/
 theorem Context.verifyCatalog_sound {ts : List Info.Target}
