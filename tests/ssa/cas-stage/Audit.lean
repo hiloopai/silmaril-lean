@@ -19,8 +19,8 @@ run_cmd do
         throwError "Missing {topic ++ suffix} from {root}"
   let allowed := [`propext, `Classical.choice, `Quot.sound]
   let mut seen : NameHashSet := {}
-  let mut localCount := 0
-  let mut moduleCount := 0
+  let mut localCount : Nat := 0
+  let mut moduleCount : Nat := 0
   for m in env.header.modules, data in env.header.moduleData do
     unless topics.any (·.isPrefixOf m.module) do continue
     unless m.importAll && m.hasData do throwError "Incomplete data for {m.module}"
