@@ -7,6 +7,7 @@ The [notice](../../../NOTICES/KrishnaswamiSSA/README.md) credits the
 original pin `80df7eaef18731316a51ccf036a32b6eb662b033` and its sources.
 Silmaril supplied the layout, name maps and clients. The
 [preceding release](krishnaswami-runs.md) and all earlier Lean APIs remain available.
+See [the calculus over interpretations](krishnaswami-syntax.md) for the next revision.
 
 Import [`Silmaril.SSA.KrishnaswamiPoolLaws.Thms`](../../../Silmaril/SSA/KrishnaswamiPoolLaws/Thms.lean)
 or the `SC.Thms` layer for the laws below. The kernel names in the
