@@ -11,6 +11,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Fresh
 import Silmaril.Proofs.SSA.ThreadS7.Availability
 import Silmaril.Proofs.SSA.ThreadS7.Cells
 import Silmaril.Proofs.SSA.ThreadS7.Actions
+import Silmaril.Proofs.SSA.ThreadS7.Values
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -465,5 +466,84 @@ theorem free_exhale_iff (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (
   Arguments.free_exhale_iff a r
 
 end Actions
+
+section Values
+
+open Nom SepAlg Ref
+open ConcurrentSyntax (bit checks check_typing splitSum)
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Sg : Specs I} {E : CEffAlg T} {Ax : CAx T}
+  {Γ Δ : Ctx S} {l : S.LTy} {A B : S.Ty} {μ : Mode}
+  {P : CAssn T Γ} {ε : E.E Γ}
+
+/-- Substitution can turn the observation into a functional one. -/
+theorem agree_subst (u v : Tm S .pure Γ A) (σ : Subst Γ Δ) :
+    (agree T u v).subst σ = agree T (u.subst σ) (v.subst σ) :=
+  Arguments.agree_subst u v σ
+
+/-- When the check passes, the observation is typed on every input, in total mode. -/
+theorem agree_total {u v : Tm S .pure Γ A} (eq : ∀ γ, I.val u γ = I.val v γ) :
+    CDer Sg E Ax (.reg .tot (.arr .unit .top Fx.one) (agree T u v) P (E.seq E.observe E.one)) :=
+  Arguments.agree_total eq
+
+/-- A single live input forces global agreement, at any mode, exit and grade. -/
+theorem agree_requires {u v : Tm S .pure Γ A} {L : LTyR T.parts Γ (.arr .unit)}
+    (d : CDer Sg E Ax (.reg μ L (agree T u v) P ε)) (live : ∃ γ, (P.sat γ).Nonempty) :
+    ∀ γ, I.val u γ = I.val v γ :=
+  Arguments.agree_requires d live
+
+/-- The same specialized observation refutes five reverse directions.
+Both branches of the sum use the same body. The observation expansion
+uses an independently functional and available witness. -/
+theorem binder_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let v : Tm S .pure [] (bit S) := .inl .unit
+    let r := agree T (.var .z) v.wk
+    let L := LTyR.arr (I := T.parts) (Γ := []) .unit .top Fx.one
+    CLaw E Ax (CDer Sg E Ax) false L (.observe (bit S) (Assn.eqTop v) r) (r.subst₁ v) .top ∧
+    CDer Sg E Ax (.reg .tot L (r.subst₁ v) .top (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L (.app (.lam r) v) .top ε) ∧
+      ¬ CDer Sg E Ax (.reg μ L (.let_ v r) .top ε) ∧
+      ¬ CDer Sg E Ax (.reg μ L (.case (.inl v) r r) .top ε) ∧
+      ¬ CDer Sg E Ax (.reg μ L (.case (.inr v) r r) .top ε) ∧
+      ¬ CDer Sg E Ax (.reg μ L (.observe (bit S) (Assn.eqTop v) r) .top ε) :=
+  Arguments.binder_expansions_fail Sg E Ax
+
+/-- The same pair match is the left endpoint of product β and product η. -/
+theorem pair_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let b : Tm S .pure [] (bit S) := .inl .unit
+    let v := Tm.pair b .unit
+    let r := agree T (.var .z) v.wk
+    let L := LTyR.arr (I := T.parts) (Γ := []) .unit .top Fx.one
+    (r.subst Subst.pair).subst₂ b .unit = r.subst₁ v ∧
+    CDer Sg E Ax (.reg .tot L (r.subst₁ v) .top (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L (.letpair v (r.subst Subst.pair)) .top ε) :=
+  Arguments.pair_expansions_fail Sg E Ax
+
+/-- Sum η expansion exposes unused values in the selected summand. -/
+theorem split_expansion_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let v : Tm S .pure [] (.sum (bit S) .unit) := .inl (.inl .unit)
+    let r := agree T (.var .z) v.wk
+    let L := LTyR.arr (I := T.parts) (Γ := []) .unit .top Fx.one
+    CDer Sg E Ax (.reg .tot L (r.subst₁ v) .top (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L (splitSum v r) .top ε) :=
+  Arguments.split_expansion_fails Sg E Ax
+
+/-- A single input restriction separates the two sides of sum η contraction
+and of local value replacement. Both sources are total. -/
+theorem split_contraction_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let v : Tm S .pure [bit S] (bit S) := .var .z
+    let b : Tm S .pure [bit S] (bit S) := .inl .unit
+    let r := agree T (.var .z) b.wk
+    let Q : CAssn T [bit S] := Assn.eq v b
+    let L := LTyR.arr (I := T.parts) (Γ := [bit S]) .unit .top Fx.one
+    (∃ γ, (Q.sat γ).Nonempty) ∧ (∀ γ, (Q.sat γ).Nonempty → I.val v γ = I.val b γ) ∧
+    CDer Sg E Ax (.reg .tot L (splitSum v r) Q (E.join (E.seq E.observe E.one) E.one)) ∧
+    CDer Sg E Ax (.reg .tot L (r.subst₁ b) Q (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L (r.subst₁ v) Q ε) :=
+  Arguments.split_contraction_fails Sg E Ax
+
+end Values
 
 end SSA.ThreadS7

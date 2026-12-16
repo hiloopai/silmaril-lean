@@ -46,4 +46,10 @@ inductive Delay {l : sig.LTy} (v : Tm sig .pure Γ (.base .tid)) :
   | release w r : Delay v (.release w r) (.release w (.detach v r))
   | destroy w r : Delay v (.destroy w r) (.destroy w (.detach v r))
 
+/-- Observe either of two values, then ignore the result. The pinned
+functionality premise asks the values to agree even away from live inputs. -/
+def agree {S : Sig} {W : Type} [NomSepAlg 𝔸 W] {I : Ref.Model 𝔸 S W} (T : ThrModel I)
+    {Δ : Ctx S} {A : S.Ty} (u v : Tm S .pure Δ A) : CTm T Δ (.arr .unit) .reg :=
+  .observe A ((Assn.eqTop u).or (Assn.eqTop v)) (.app .stoup .unit)
+
 end SSA.ThreadS7
