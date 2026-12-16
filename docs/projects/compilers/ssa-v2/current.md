@@ -9,6 +9,12 @@ It takes precedence over the [dated questions](README.md#outstanding-comparisons
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
 
+For **L1 validity, S7 typing premises and lock transport**, use the
+[later rule comparisons](release.md#what-the-rules-claim). They supersede
+the corresponding open questions below. The [sequential supplement](sequential-acceptance.md)
+also qualifies the §9.5 term-model remark. The import counts below
+belong to the dated snapshot.
+
 **Start here**
 
 - [Decisions since the replay](#changes-since-the-historical-matrix)

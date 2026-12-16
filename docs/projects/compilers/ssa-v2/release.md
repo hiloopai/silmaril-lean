@@ -5,6 +5,9 @@
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
+The [rule comparisons below](#what-the-rules-claim) supplement them
+through [9086849ed2](https://github.com/hiloopai/silmaril-lean/commit/9086849ed2c2849e0a634af48e742d713be1faad)
+on 16 December 2026.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
@@ -79,7 +82,9 @@ uses the original scheduler across allocation, fork, join and free.
 
 ## Claims in the 28 notes
 
-Read each row together with the [current amendments](current.md).
+Read each row together with the [current amendments](current.md) and
+the [sequential supplement](sequential-acceptance.md). The latter
+qualifies the term-model remark in `proofs.md` §9.5 by signature.
 Names in the first column are keys in [sections.tsv](sections.tsv),
 which gives the inclusive source lines. The table groups *statements*
 with their arguments. For example, there is one base weakening claim
@@ -137,6 +142,168 @@ rule does not establish admissibility in an older table.
   typed C2. C3 depends on the grades. C4 holds at typed endpoints
   with the oracle and extensionality. General C4 fails.
 
+## What the rules claim
+
+### L1 and the two havoc rules
+
+**Proved for the standard heap.** In `concurrent/equations.md`
+§4.8 (759–790), exchange and absorption are rules. L1 in
+`concurrent/theorems.md` (531–538) asserts their **validity**.
+They must hold at every part satisfying the input. The [source
+comparison](comparisons/havoc-allocation.md#what-the-pin-asserts)
+relates these rules to model condition I5. The note does not claim
+that deleting the rules preserves derivability.
+
+Write `H` for exhaling and then inhaling a precise predicate `Q`.
+The input entails separate parts for `Q` and the action's declared
+precondition at a ghost argument, with arbitrary remainder. After
+action `A`, weaken `Q` under the response binder. The same suffix
+`r` may use the response. Section 4.1 requires partial typings for
+both whole regions. The [semantic proofs](../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean)
+use their validities. They need no separate suffix typing or size bound.
+
+| Standard primitive | Exchange `H A r = A H r` | Absorption `H A H r = A H r` |
+| --- | --- | --- |
+| Read, write (including a change of value), allocation, choice | Valid | Valid |
+| Free | Excluded. Dropping the guard is false in general. | Valid |
+
+Both typed tree equality (`TEqAt`) and open-pool equality
+(`PoolEqAt`) hold in each positive entry. In the
+[counterexample](../../../../Silmaril/SSA/ContextsComparison/FreeGuard/Thms.lean),
+both orders have the same outcomes in every fixed frame. Free first
+lets an observer claim **both** cells during the reset. Havoc first
+always retains at least one. Even refinement from free first to
+havoc first fails. The reset restores the very same value.
+
+The [other literal laws](comparisons/contexts.md#laws) keep their own
+premises. In particular, `Std.ax.havocFree` removes a reset of the
+**same** cell about to be freed. `freeExhale`, `writeFree` and
+`allocFree` also hold. None exchanges free with a separate reset.
+The [heap laws](../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean)
+require the known cell for read and write-same and separate
+preconditions for primitive exchange. The
+[ghost laws](../../../../Silmaril/SSA/Krishnaswami/Conc/EqLaw/Thms.lean)
+retain their functionality, determinacy and availability tests.
+In particular, cancellation of inhale then exhale does not license
+[exhale then inhale, write-refill or havoc-write](comparisons/parallel.md#equations-in-76-and-a5).
+For §4.9, [use of an equation up to havoc](comparisons/contexts.md#laws)
+requires a continuation that absorbs the reset.
+
+### Independence over the smaller Lean table
+
+The pinned concurrent signature `Std.ax` omits both general §4.8
+havoc rules. [`ActionRules.Laws`](../../../../Silmaril/SSA/ContextsComparison/ActionRules/Defs.lean)
+includes them explicitly. Its [soundness theorem](../../../../Silmaril/SSA/ContextsComparison/ActionRules/Thms.lean)
+allows either flag. The following results concern **eliminating**
+those rules from derivations. They leave L1 valid.
+
+- [Inner flag, #12672](../ssa-havoc-independence.md#exact-comparison).
+  One named cell defeats exchange with choice or a changing write.
+  Two named cells defeat absorption with either action or free.
+  The witnesses have inhabited inputs and both typings. The
+  [positive cases](comparisons/havoc-derivations.md) include read,
+  unchanged write, empty resets and single-cell absorption.
+- [Outer flag, #12678](../ssa-havoc-outer.md). Even all eleven
+  exchanges and whole-lock cancellation leave those separations
+  intact. A proof needs at least one of fork–join, fork–first and
+  newlock–destroy. Sufficiency is open.
+- [Allocation, #12673](comparisons/havoc-allocation.md).
+  With a suffix typed at the split postcondition, both placements
+  have derivations for at most one incoming cell at either flag
+  and for any uniform finite bound at the outer flag. Refills
+  have no size bound. The general test keeps the fresh address
+  private. Opening the binder fails unless `Q` entails emp.
+  A single unrestricted derivation in the smaller table is open.
+
+### Check L1 through a public import
+
+[`ValidPlacement`](../../../../Silmaril/SSA/HavocValidity/Defs.lean)
+compares each placement with `.after`. These
+[corollaries](../../../../Silmaril/SSA/HavocValidity/Thms.lean)
+give the exact guard over ℕ, and both positive rules over any
+infinite type of names with decidable equality. `inner_iff` checks
+any inner law with its side conditions, including the pinned heap
+and ghost laws. Save the example as `Client.lean`.
+
+```lean
+module
+import Silmaril.SSA.HavocValidity.Thms
+
+open SSA SSA.Ref SSA.Std SSA.HavocValidity
+open scoped SSA.ProdAlg
+
+example (f : SEOp) :
+    ValidPlacement ℕ f .before ↔ f = .read ∨ f = .write ∨ f = .alloc ∨ f = .ch := by
+  rw [exchange_iff]
+  cases f <;> simp
+
+example (f : SEOp) : ValidPlacement ℕ f .both := absorption f
+
+-- Resetting the very cell to be freed is a different rule.
+example {Γ : Ctx sig} {k : sig.LTy} {L : LTyR (thr ℕ).parts Γ k}
+    (x : Tm sig .pure Γ (.base .loc)) (r : CTm (thr ℕ) Γ k .reg) (P : CAssn (thr ℕ) Γ)
+    (hs : CValidReg L (CTm.havoc (ptAny x) (.op .free x r.wk)) P)
+    (ht : CValidReg L (.op .free x r.wk) P) :
+    PoolEqAt (CTm.havoc (ptAny x) (.op .free x r.wk)) (.op .free x r.wk) P :=
+  ((inner_iff (.ax (.pinned (.havocFree x r)))).2 ⟨hs, ht⟩).2
+
+#print axioms SSA.HavocValidity.exchange_iff
+#print axioms SSA.HavocValidity.absorption
+#print axioms SSA.HavocValidity.inner_iff
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.HavocValidity.Thms
+lake env lean -DwarningAsError=true Client.lean
+lake env leanchecker --fresh Silmaril.SSA.HavocValidity.Thms
+```
+
+### S7 and eliminating a typing premise
+
+Base §4.1 and concurrent §4.1 start with **two** partial typings.
+S7 asks which can be recovered from the other. A derivation that
+already requires both cannot decide that question.
+
+- **Base.** Theory §1.8 argues for restricted forward β, including
+  partial fix unfolding. Calculus §6.1 (2399–2423) and theory §8.3
+  also discuss proposed eliminations. The [index by direction](comparisons/base-s7.md)
+  distinguishes the asserted independence of the typings for
+  `commute` and `replace` from conjectures about other rules.
+  With standard effects, [five root value contractions](comparisons/base-root-beta.md)
+  preserve mode and grade even with active invariance. Each reverse
+  expansion has a counterexample. With the heap schemas in
+  `baseSpecs`, all four forward representations preserve mode and
+  grade. Unguarded total exhale-to-free fails. For the empty base
+  axiom table, [#12677](comparisons/base-endpoints.md) recovers
+  partial typings from a derivable equation.
+- **Correction for replacement.** Section 4.10 explicitly types
+  the caller at the existential producer postcondition with its
+  frame. [#12679](comparisons/replace-endpoints.md) derives the
+  implementation typing from that premise and the producer
+  typing in any model. This refutes independence in that
+  direction. The specification typing follows with standard
+  effects if the caller proof omits replacement or omits
+  read-only invariance. The Lean constructor instead takes the
+  two whole-region typings. Keep the printed caller premise
+  when testing the claim in the text.
+- **Threaded.** `concurrent/theorems.md` S7 (203–220) has its own
+  [premise tests](concurrent.md#judgements). Restricted arrow β
+  can change the effect while retaining its predicates.
+  [Local rewriting and fork–join expansion](../ssa-concurrent-syntax.md#s7-which-side-needs-a-typing-proof)
+  have counterexamples. A request to classify every direction at
+  every mode and exact grade goes beyond the stated claims.
+
+### Lock claims in the two schedulers
+
+| Pinned passage | Decision |
+| --- | --- |
+| Parallel §§8.1, 8.7–8 | The finite context excludes creation, passing and hiding. The [§8.8 pool proposition](../../../../Silmaril/SSA/RetainedNames/README.md) uses supported trees and posts, designated transfers and local triples for **every** initial set of known names. The [whole-thread comparison](../../../../Silmaril/SSA/RALockTranslation/README.md#agreement-for-whole-threads) has extra hypotheses for reflection. Allocation before acquisition can defeat the local converse without refuting the pool proposition. |
+| Parallel §9.4(c,d) | [Proved](comparisons/ra.md#three-lock-interfaces) for action triples, a critical section with a fixed-domain guard and stepwise parallel safety under the registry and support hypotheses. An unrestricted nominal registry is a proposal. [#12666](../../../../Silmaril/SSA/RALockRegistry/README.md#one-family-for-each-view-name) refutes the all-keys construction with discrete free flags and the original shared post. A free entry's footprint must be public. |
+| Threads §§3–4.2 | [#12671](../../../../Silmaril/SSA/RALockRegistry/README.md#dynamic-locks-in-the-standard-pool) covers actual creation and destruction in the dynamic standard RA table. Require `SafeD`, well-formed memory, a current root view on the owned part and a reservation covering the root and live heap support. `closed_exit` preserves binders, reply, live heap and the main outbox part for posts monotone in known names. `supported_correct` gives the framed, knowledge-independent contract for a finitely supported consequence. |
+
+These are partial-correctness and safety results. They permit blocking
+and divergence and do not identify the two schedulers.
+
 ## Release checklist
 
 The first three checks concern the library itself. The next table
@@ -163,23 +330,22 @@ unrestricted statement. It need not decide all its special cases.
 
 ### Outstanding statement checks
 
-| Item | Evidence needed before making the stronger statement |
+| Item | Scope of the outstanding comparison |
 | --- | --- |
-| **Base S2, exact standard contracts** | Show that weakening preserves the judgment when the last inference is replacement, or exhibit a judgment with no weakened derivation. [Live exits](comparisons/base-live-names.md) rules out unbound producers, read-only producers and inputs where substitution preserves all visible names. Embedded code already has a producer certificate. [Generation](comparisons/base-inhale-new.md) and [a coarse observation](comparisons/base-coarse-observe.md) illustrate how another derivation can recover the equation. |
-| **S7, preservation by schema** | For [the base and threaded rule indices](comparisons/rules.md#typing-preservation), record direction, mode and resulting grade. In particular, the projections of an equation requiring two typings cannot prove either one-sided test. [Embedded β](comparisons/base-total-exits.md), [parallel-head rewriting](comparisons/base-par-beta.md) and [head observation](comparisons/base-coarse-observe.md) have decisions. Unrestricted ghost preservation fails. Completeness of the per-constructor and per-direction classification is unverified. |
-| **L1, derivability of the stated §4.8 equations** | Use the [remaining action/flag cases](concurrent.md#havoc-in-the-original-concurrent-table). Accept a single original-signature derivation or a separating invariant preserved by every original rule. Validity, proof for each size and derivation with added laws are different results. |
-| **A5, ownership in a moving frame** | Match the [three negative examples](#ownership-tests-in-the-standard-heap) to proofs at the original observation. The corresponding laws with their ownership premises are proved. |
+| **Base S4, theory §1.6** | Check whether the corrected restriction on read-only invariance concerns only the receiving stoup. The [two substitution proofs](../ssa-base-structure.md#exact-effects-with-replacement-16-and-18-s4-and-s7) leave a case where the inserted label's typing needs both replacement and read-only invariance. The receiver counterexample uses active invariance. |
+| **Base derived rules, theory §1.9** | Compare the endpoint convention with the [binder and intermediate typing premises](comparisons/rules.md#base-equations-and-soundness) for record meet and existential, arrow extensionality, branch selection, reset weakening and variant simulation. The semantic results hold. A restriction on a syntactic proof alone does not refute the equation. |
+| **S7, assertions of independence** | For [primitive exchange and the specification side of replacement](#s7-and-eliminating-a-typing-premise), compare the independence claim under the written premises. The implementation side is settled. Open directions in a broader inventory need not correspond to claims in the notes. |
 | **Completeness of the textual audit** | Verify any claim of exhaustive coverage by matching each assertion, including unnumbered directions, hypotheses and counterexamples, to a public theorem or explicit exception. The 1,009 indexed intervals cover 29,356 lines. A partition and a set of typechecked names cannot certify equivalence of every sentence to its Lean statement. |
 
 ### Ownership tests in the standard heap
 
-Three comments in the pinned Lean development assert specific failures
-of A5 without ownership. The [positive laws](comparisons/parallel.md)
-are in the import test under `ownership`. This review has yet to
-identify a public theorem for each of the following **negative**
-tests. Use `(SSA.Std.model ℕ).Mt` and the named moving-frame
-observations. In each case refute `RefNom` in the indicated
-direction, which also refutes `AgreeNom`.
+**Proved in [#12680](comparisons/heap-ownership.md).** Three comments
+in the pinned Lean development assert specific failures of A5 without
+ownership. Import `Silmaril.SSA.HeapOwnership.Thms` for
+`SSA.HeapOwnership.write_not_refNom`, `exhales_not_refNom` and
+`havoc_not_refNom`. Each refutes `RefNom` in the indicated direction
+and hence `AgreeNom`. These are process observations. The
+[positive laws](comparisons/parallel.md) retain their ownership premises.
 
 | Source claim | Minimal test and observation |
 | --- | --- |
@@ -194,6 +360,12 @@ observes escaping names. Neither test decides these moving-frame claims.
 
 ### Questions distinct from these obligations
 
+- **Base S2, exact standard contracts.** [General weakening fails](../ssa-base-structure.md#counterexample-to-general-weakening-13)
+  for a weaker valid allocation contract. Under `Std.specs` the
+  [one-sort test](comparisons/base-endpoints.md#how-small-can-a-failure-of-s2-be)
+  remains open. [Generation](comparisons/base-inhale-new.md) and
+  [coarse observation](comparisons/base-coarse-observe.md) recover
+  equations even when replacement cannot be the last inference.
 - **Conjectures with a specified test.** General threaded S8,
   uniform M9 derivability and I9-only M8 derivability have negative
   answers. The [standard partial outer S8](../ssa-heap-exchanges.md)
@@ -213,18 +385,10 @@ observes escaping names. Neither test decides these moving-frame claims.
   lifetimes, waits and schedules requires fresh progress and
   permission proofs. Agreement up to the first conflict leaves
   contextual refinement with reachable UB separate.
-- **Lock transport.** The [earlier checklist](assertions.md#ra)
-  grouped dynamic registration with §§8.7–8 and 9.4. Section 8.1
-  excludes creating, passing and hiding locks. For that finite
-  context use the [whole-thread proofs](../../../../Silmaril/SSA/RALockTranslation/README.md)
-  under their support, reservation and postcondition hypotheses.
-  The all-initial-knowledge converse can fail. The
-  [free-key obstruction](../../../../Silmaril/SSA/RALockRegistry/README.md)
-  rules out the proposed unrestricted registry with unchanged free
-  flags. The [later table](../../ssa-ra-model-bridge.md) represents
-  creation and destruction. Translating arbitrary ghosts or
-  knowledge-dependent posts and equating all scheduler outcomes
-  go beyond these partial correctness results.
+- **Smaller signatures and new schedulers.** The [havoc independence
+  tests](#independence-over-the-smaller-lean-table) and proposals
+  to change the [parallel lock registry](#lock-claims-in-the-two-schedulers)
+  have separate decisions above.
 - **Future designs.** Divergence-sensitive equality with escaping
   children, an order exposing deadlock, a greatest order for
   overlapping peers, full DKL adequacy, linear value contexts,
