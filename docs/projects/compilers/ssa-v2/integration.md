@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`dc94879baa0a97a87789a483cbee55c0d7862d97`. Its links identify
+`524346addd956edf458ef8bf21fa9626776e5c2a`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.

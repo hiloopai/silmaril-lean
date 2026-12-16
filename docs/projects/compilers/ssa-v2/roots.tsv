@@ -116,3 +116,15 @@ I	dc94879	Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Range.Thms
 I	dc94879	Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Shift.Thms
 I	dc94879	Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Typing.Thms
 I	dc94879	Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Process.Thms
+J	524346a	Silmaril.SSA.Conservativity.Thms
+J	524346a	Silmaril.SSA.SpawnLaws.Multiple.Thms
+J	524346a	Silmaril.SSA.SpawnLaws.Residual.Thms
+J	524346a	Silmaril.SSA.AssertionFlowcharts.UnitAction.Thms
+J	524346a	Silmaril.SSA.AssertionPowerset.GhostExamples.Thms
+J	524346a	Silmaril.SSA.AssertionPowerset.HeapDerived.Thms
+K	524346a	Silmaril.SSA.SpawnLaws.Loops.Thms
+K	524346a	Silmaril.SSA.AssertionFlowcharts.PureLoop.Thms
+K	524346a	Silmaril.SSA.AssertionIdeas.Allocation.Thms
+K	524346a	Silmaril.SSA.AssertionIdeas.Language.Thms
+K	524346a	Silmaril.SSA.NativeEquations.Thms
+K	524346a	Silmaril.SSA.RAMovingFrame.Thms
