@@ -1,0 +1,67 @@
+# When invariant safety distinguishes executions
+
+**Neel Krishnaswami**, *ssa-v2*, revision
+`a2ebf544f396e3308a97fe978015623e04822480`,
+`notes/concurrent/invariant-safety.md` §§1.3–1.4 and
+`notes/concurrent/refinement.md` §§4.5, 4.11.
+See the [attribution notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
+The examples are Krishnaswami’s. The proofs below are independent Silmaril
+extensions to the standard heap model. [N5 and outbox refinement](outbox.md)
+explain the run predicate and the restrictions on knowledge-dependent posts.
+
+## What is observed
+
+Use the [public header](../../../../Silmaril/SSA/Refinement/NaturalOrder/Thms.lean)
+and namespace `SSA.Refinement.NaturalOrder`. The names form an infinite type
+with decidable equality. A cell address must be in the initial knowledge set
+for the positive cell results. The model is `(Std.modelD16 A).Mt` with
+`Std.Fml.sem`, partial safety and the released SC pool.
+
+* `Outbox.Valid` tests every reachable prefix at every named, fitting start
+  with a compatible stop token. It checks faults, local framing, principal
+  stops and outbox results. It requires no termination or fairness.
+* `Pool.ShowsLeS` compares empty-pool ends, reachable environment states,
+  autonomous divergence and infinite marked interaction. `Pool.LeSRev` also
+  requires both trees to be `SafeDRev` for an unrestricted return post.
+
+## Fork and join
+
+| Claim | Checked scope |
+| --- | --- |
+| [N6](../../../../Silmaril/SSA/Refinement/NaturalOrder/Transfer.lean) | `runs` preserves the singleton zero cell. `ends` witnesses the exact exit. `not_safe` excludes **every** indexed return and stop post. The universal join test admits 1, so the nonzero branch frees the cell and reads it again. |
+| N6 and the order | `observations` proves both directions against unit return with the same part. `outside` rules out **either** comparison in `LeSRev`, including self-comparison. `exchange`, `test_eq` and `decompose` exhibit the lost safety premise of sequencing. `narrow` repairs the transfer by specifying the actual cell. |
+| [N7](../../../../Silmaril/SSA/Refinement/NaturalOrder/Wait.lean) | Both annotations denote exactly `emp`. `equiv_bot` and `no_return` hold for every numeral. `safe_iff` nevertheless requires the fixed exit to admit that numeral at `emp`. `separation` instantiates 1 and 0. This refutes the singleton-formula proposal in partial mode. |
+
+For N6, `transfer_shows` specializes the two fork–join simulations to
+an immediately stopping child. The continuation only needs safety on the
+actual part. Separately, [`valid_bind`](../../../../Silmaril/SSA/Refinement/NaturalOrder/Sequence.lean)
+sequences a safe prefix using its narrower reachable return post. It requires
+an empty principal stop post, `Tree.ChildStops`, a supported composite,
+the same result type on both sides and safety of the continuation at every
+allowed result and larger knowledge set. It makes no general congruence
+claim for an enlarged domain.
+
+In N7 the child is bottom. A live parent return would take one step to a
+reachable outbox entry (`live_return`). The empty run post excludes it.
+This establishes that the join is never passed without identifying two
+different syntactic pools or equating their step traces.
+
+## Reproduce
+
+The [client](../../../../Silmaril/SSA/Refinement/NaturalOrder/Tests.lean)
+uses only the public header.
+
+```lean
+import Silmaril.SSA.Refinement.NaturalOrder.Thms
+open SSA.Refinement.NaturalOrder
+#check N6.outside
+#check N6.observations
+#check N7.separation
+#print axioms valid_bind
+```
+
+```sh
+m=Silmaril.SSA.Refinement.NaturalOrder
+make check CHECK_TARGETS="+$m.Thms +$m.Tests"
+lake env leanchecker --fresh "$m.Tests"
+```
