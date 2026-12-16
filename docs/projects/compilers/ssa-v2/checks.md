@@ -278,7 +278,7 @@ the standalone examples for the first three additions above.
 **1,791 names resolved through 751 individual imports**. The last
 115 selections are new Silmaril theorems. Batches Z15–Z22 cover all
 281 new or changed SSA, MLIRSSA and Sail modules since `07f231d`,
-including proofs. The 14 changed dependencies affect 64 earlier
+including proofs. The 14 changed dependencies affect 40 earlier
 selections. Their headers are all in these batches. The combined
 coverage of N–Z22 is **7,896 distinct Silmaril modules**.
 

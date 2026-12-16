@@ -345,6 +345,13 @@ the effect on a term from the effect at which an equation is derived.
   a closure. These results leave observations inside an
   individual primitive outside the comparison. Parsing
   and elaborating a general source language are separate.
+- [x] [Infinite typed CPS calls on the emitted graph](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/ssa-closure-paths.md).
+  `ordinary_infinite_iff` and `ordinary_history_iff` compare
+  infinite paths on the ordinary register machine with the source
+  calls and their ordered primitive replies, even on silent tails.
+  Each activation takes a bounded positive number of effects and
+  jumps. Administrative jumps alone cannot sustain divergence.
+  The register machine uses global names without a dominance tree.
 - [x] [§5 item 6](comparisons/ordinary.md#scope-of-the-comparison).
   Ordinary blocks allow nested values, bind payloads and end
   at abort. Exact labels and minimal scopes eliminate unused

@@ -124,10 +124,22 @@ also records the intermediate types chosen by that derivation.
   path and `invocation_iff` compares the log immediately
   before a call. The typed, capture-free packing theorem
   transports existence of divergence.
-- [ ] **Comparison** Check faults and blocked calls under
-  padding and pointwise paths after packing. The comparison
-  above supplies no events from inside a divergent primitive.
-  Selected nested regions still need their own adequacy test.
+- [x] [Legal padding and packed paths](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md).
+  `Padding.obs` compares two paddings in every native instruction,
+  fault and divergence model. A blocked request has no reply, fault
+  or primitive divergence. `classified_exit_iff` lets the client
+  designate exceptional exits. `fault_iff` tests an abortive fault
+  with its final state. With a typing of the padded graph and any
+  number of captures, `packed_path_unique` decodes each infinite
+  dispatcher stream uniquely at **completed jumps**. Faults,
+  blocked requests and classified returns also correspond. No
+  individual steps inside a primitive or routing code are compared.
+- [x] **Negative** [Malformed targets](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md#malformed-targets-and-exception-conventions).
+  From the entry, `no_invalid_exit`, `packed_decode` and
+  `packed_eval_iff` exclude out-of-range exits and malformed
+  dispatcher tags. Raw natural-number targets can escape at
+  any offset (`raw_exit`). Without relocation, appending a block
+  can turn a return into a backedge (`unshifted_not_obs`).
 - [x] [Ordered MLIR effects](../mlir-ssa-ordered-effects.md).
   `eval_lower` returns either results or a fault, together
   with the state reached. On acyclic code an isolated switch
@@ -147,11 +159,23 @@ also records the intermediate types chosen by that derivation.
   completed restarts. `Fill.run_fill` specifies a descending
   array write. **Negative** `Boundary.finite_eq` gives equal
   empty relations for a blocked and a productive loop.
-- [ ] **Research** Extend the ordered test to capturing
-  regions and arbitrary invocation policies. Compare actual
-  target faults and divergence. An explicit fault exit is
-  data, and a candidate with the right finite exits may
-  still have additional infinite executions.
+- [x] [Ordered MLIR traces](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/mlir-ssa-ordered-traces.md).
+  `Traces.lower_iff` compares the native typed stack machine
+  with the free tree of the emitted λ_iter term at any nesting
+  depth. After a finite event list, distinguish a return, a tagged
+  fault with updated store, a disabled request and a silent
+  infinite tail. Alternatively, one execution realizes a specified
+  infinite stream of requests and admitted replies.
+  `lower_div_iff` uses actual infinite machine steps.
+  `Traces.candidate_iff` tests an independent λ_iter program.
+  `finite_of_traces` projects to finite outcomes. Its converse
+  fails by `Restart.distinguished`.
+- [ ] **Research** Extend these tests to capturing MLIR regions,
+  arbitrary invocation policies and nested native λSSA graphs.
+  The ordered MLIR test hides silent step counts and treats
+  primitives as atomic relations. A tagged fault is data that a
+  candidate can discard. Divergence inside a primitive and
+  external exception handling need their own semantics.
 
 ### Equational theories
 
