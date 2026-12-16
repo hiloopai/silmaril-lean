@@ -22,7 +22,7 @@ example {t u : RTm (model N) Γ l (.lab k)} (ht : Pure t) (hu : Pure u)
     (dt : Der (specs N) (effects N) (.lab .part L t (M.set .none)))
     (du : Der (specs N) (effects N) (.lab .part L u (M.set .none))) (eq : EqLab L t u M) :
     Der (specs N) (effects N) (.eqLab L t u M) := by
-  have g : PureEffects (effects N) := 
+  have g : PureEffects (effects N) :=
     ⟨fun _ => rfl, fun _ _ => rfl, fun _ => ⟨fun h => ⟨h, h⟩, fun h => ⟨h, h⟩, fun h => ⟨h, h⟩⟩⟩
   exact (pure_complete g ht hu dt du eq.2.2).equation
 
