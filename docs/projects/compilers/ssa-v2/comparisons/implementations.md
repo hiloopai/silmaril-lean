@@ -13,11 +13,29 @@ The proofs and restrictions below are Silmaril extensions.
 | Claim | Result and boundary |
 | --- | --- |
 | H1 and exact H2, sequential | [ImplementationMaps](../../ssa-implementation-maps.md). `preserve` translates entire `Der` trees. A body sees the argument but cannot read the contract ghost. `typed_call` frames its total contract and binds its return to the translated continuation. `Logic.entails` follows from conjunction preservation. Semantic value equality, fresh primitives, ghost side conditions, axiom instances and fresh-name exchange must survive. Additional primitive commutations, including any action-specific havoc laws, need axiom images. |
-| H2 up to a private reset | [RepresentationHavoc](../../ssa-representation-havoc.md). `derivedRegion` and `derivedLabel` require separate implementation proofs. `sletAfter` needs absorption by the first continuation. `Cache.after_havoc` and `Cache.counterexample` separate equality after reset from raw equality. `ImplementationMaps.Rules.after` transports an already substituted equation and still needs exact axiom images. The source leaves arbitrary derivations using only reset axioms open. |
+| H2 up to a private reset | [RepresentationHavoc](../../ssa-representation-havoc.md). `derivedRegion` and `derivedLabel` require separate implementation proofs. `sletAfter` needs absorption by the first continuation. `Cache.after_havoc` and `Cache.counterexample` separate equality after reset from raw equality. `ImplementationMaps.Rules.after` transports an already substituted equation and still needs exact axiom images. See the [syntactic counterexample and repair](#equations-after-a-private-reset) to the unrestricted extension left open in §7.1. |
 | H3, the two §1.5 effect languages | [Generators](../../../../../Silmaril/SSA/ImplementationDerivations/Generators/Thms.lean). Finite union replaces each action, including a wildcard, by a finite set. Generator comparison under the precondition suffices for `actions_covered`. `actions_all` tests predicates on the whole image. `regex_matches` identifies the language of regular substitution with ordered products of generator languages, and `regex_le` preserves inclusion. Closure alone gives no read-only guarantee. Derivation transport requires the effect predicates at annotation sites in both directions. |
 | H4, sequential | [Model and satisfaction](../../ssa-implementation-maps.md#pulling-back-the-model). The reduct faults on fault, empty outcomes or divergence. `contract_valid` uses total typing and nonblocking. `reduct_out` compares supported trees on safe source inputs. `divergent_fault` rules out unconditional reflection. Freshness, commutations and global attributes require separate checks. `represented_iff` needs progress and, for total mode, no blocked branches. `Rules.reduct_sound` interprets a derivation with a sequential conclusion. Semantic validity alone gives no derivation. |
 | Threaded H1–H4 | [Rules.preserve](../../../../../Silmaril/SSA/ImplementationDerivations/Thms.lean) proves the syntactic extension below. [fromReduct_term](../../../../../Silmaril/SSA/ImplementationDerivations/Bridge/Thms.lean) identifies both translations on shared syntax. A claim of unconditional pool equality from H4 would be false. See [the interfering peer](../../../../../Silmaril/SSA/ConcurrentMorphisms/README.md) and the separate simulation hypotheses there. |
 | Scope of the signature map | Changing data sorts or erased label shapes remains a research problem. The sequential map supports predicate representations on a shared carrier. The threaded map fixes pure data, formula levels, resource predicates and the scheduler choice while allowing distinct ordinary machines, contracts, axiom sets and effect algebras. |
+
+## Equations after a private reset
+
+[ImplementationReset](../../../../../Silmaril/SSA/ImplementationReset/Thms.lean)
+tests the proposed weakening of H2. In the standard heap, one program
+reads a public zero and refreshes a private cache. The other returns
+zero without refreshing. Resetting the cache makes the equation valid.
+
+| Test | Evidence in `SSA.Ref.ImplementationReset` |
+| --- | --- |
+| All generators | `remaining_rules` verifies the identity implementation apart from the single source equation. `axiom_image` proves its image after a precise reset. `axiom_instances` handles every substitution and separating frame. The target admits just the reset equation, proved sound by `target_valid`. |
+| Composition fails | `source_derivation` follows the raw equation by a cache read. With a stale 1 in the cache the results are 0 and 1. `distinguished` proves the final reset retains these different numbers, even modulo renaming. Hence `not_derivable`. The raw source axiom is **not valid in this heap**. Separately, `not_congruent` refutes closure of reset equations under stoup-let entirely within the sound target, with total typings for the programs and reader. `reset_typed` types the reset at either boundary. |
+| Sufficient repair for arbitrary derivations | [Recovery.cancel](../../../../../Silmaril/SSA/ImplementationReset/Recovery/Thms.lean) uses a typed left inverse on the axiom’s exit contract and the typings of the raw and reset endpoints. `firstExit` decodes an injection into a pair. `restore` reconstructs the exact morphism from these generator checks. `preserve` then transports any `Der`. `no_recovery` excludes this route for the cache. |
+
+A lossy reset requires restrictions on clients, for instance the absorption
+premise of `sletAfter`. The example refutes allowing **arbitrary** clients.
+A general system for tracking which private locations may be observed at
+intermediate exits, including recursive ones, remains open.
 
 ## Threaded proof
 
@@ -44,7 +62,7 @@ flag’s laws and preserving effects at `false`. It interprets the **translated*
 judgement only. The induction is specific to the pinned rules. Subsequent
 revisions require separate proofs.
 
-## Public client
+## Public clients
 
 Run `lake build --wfail +Silmaril.SSA.ImplementationDerivations.Thms`,
 then `lake env lean -DwarningAsError=true Client.lean` with the following
@@ -74,4 +92,24 @@ example (h : Rules F G U V X Y) {Γ l L P b f v c}
 #check fromReduct_term
 #check instantiate
 #check Generators.regex_matches
+```
+
+For the sequential test build `+Silmaril.SSA.ImplementationReset.Thms`
+and check this separate client in the same way.
+
+```lean
+module
+import Silmaril.SSA.ImplementationReset.Thms
+
+open SSA.Ref SSA.Ref.ImplementationReset
+
+-- All three programs, including the observing continuation, are total.
+example : Der (theory true) effects
+    (.reg .tot finish (.slet reader left) start SSA.Fx.none) :=
+  .sletReg (reader_typed true) (endpoints true).1
+
+#check axiom_instances
+#check not_congruent
+#check Recovery.firstExit
+#check Recovery.preserve
 ```
