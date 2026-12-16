@@ -33,4 +33,7 @@ def exits : Prog wide where
 def testCase : Rgn sig [.sum .unit .unit] [.unit] :=
   .case (.var (ε := .pure) .z) (.br .z (.var .z)) (.br .z (.var .z))
 
+/-- An atomic jump operand which is outside Figure 24. -/
+def unitJump : Rgn sig [] [.unit] := .br .z .unit
+
 end SSA.Ord.OrdinaryExamples

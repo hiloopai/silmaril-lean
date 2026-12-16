@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.SSAOrdinary.Regions.Defs
+public import Silmaril.SSA.SSAOrdinary.Paper.Thms
+import Silmaril.SSA.SSAReorder.Thms
 import Silmaril.Proofs.SSA.SSAOrdinary.Regions
 
 /-! # From exact jumps to the ordinary SSA round trips -/
@@ -19,11 +21,8 @@ theorem Prog.exact_jump (G : Prog P) (n : P.Node) {A : S.Ty} (y : P.LabName A) :
       ∃ i, (G.blk n).Occ i ∧ P.jmpName n i = y :=
   RegionProofs.exact_jump G n y
 
-theorem Prog.fv_preserves_jumps (G : Prog P) (h : G.Exact) : G.fv.Exact :=
-  RegionProofs.fv_preserves_jumps G h
-
 theorem SRgn.blocks_exact (β : SRgn S Γ L) : β.blocks.Exact :=
-  β.prog.exact.fv_preserves_jumps β.prog.exact_exact
+  β.prog.exact_fv_exact
 
 theorem Iface.domParents_spec (b : P.KLab (P.reachKeep keep)) :
     (P.flowOn (P.reachKeep keep)).IsIdom (P.domParents keep b) b :=
@@ -59,5 +58,20 @@ theorem Tmr.tr_direct (τ : Tmr S Γ L) : LEqv τ.rgn.tr τ.direct :=
 
 theorem SRgn.tr_direct (r : SRgn S Γ L) : LEqv r.rgn.tr r.direct :=
   RegionProofs.tr_strict r
+
+/-- Transfer well-formedness to the renamed program on the mapped tree.
+The direction matters if the two local interfaces contain unused permissions. -/
+theorem Prog.Reorder.derives_pull {Q : Iface S Γ L} {G : Prog P} {H : Prog Q} (w : G.Reorder H)
+    {T : TLab Q.N → Option (TLab Q.N)} (h : Q.Derives (fun _ => True) T) :
+    P.Derives (fun _ => True) (mapPar w.f w.g T) :=
+  RegionProofs.derives_pull w h
+
+/-- From a label term through the printed rules, exact ordinary blocks and
+reachable dominators, back by the direct translation of §4.1. -/
+theorem Paper.back_dominators {K : S.LTy} (r : Reg S Γ K) (keepCases := true) :
+    LEqv ((Paper.strict r.backRgn keepCases).domRegion.direct.ssubst (LTm.flat K)) r :=
+  let β := Paper.strict r.backRgn keepCases
+  (LEqv.ssubst_left (β.domRegion.tr_direct.symm.trans
+    (β.domRegion_eqv.trans (Paper.strict_eqv _ _))) _).trans (LTm.tr_back r)
 
 end SSA.Ord

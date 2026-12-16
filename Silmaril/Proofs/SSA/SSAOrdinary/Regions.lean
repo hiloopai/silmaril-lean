@@ -21,13 +21,6 @@ theorem exact_jump (G : Prog P) (n : P.Node) {A : S.Ty} (y : P.LabName A) :
     obtain ⟨j, rfl⟩ := (G.occRen_range n i).mpr hi
     exact ⟨j, hy⟩
 
-theorem fv_preserves_jumps (G : Prog P) (h : G.Exact) : G.fv.Exact := by
-  intro n A i
-  have hi := h n i
-  have hh := (congrArg (Blk.Occ i) (G.fv_blk n)).mpr hi
-  obtain ⟨j, hj, rfl⟩ := Blk.Occ_of_ren _ i _ _ hh
-  exact hj
-
 theorem reg_onDominators (G : Prog P) (d : P.Der keep D Γ P.inpName L P.exitName none)
     (h : Flow.Rooted D) : Rgn.Eqv ((d.onDominators h).reg G) (d.reg G) := by
   have hd : P.Derives _ _ := ⟨d.rooted_reachPar h, d.exists_der_reachPar h⟩
@@ -69,5 +62,21 @@ theorem tr_strict (r : SRgn S Γ L) : LEqv r.rgn.tr r.direct := by
     have h := C_pure v.tm (LTm.letpair (.var .z) (r.rgn.tr.ren Ren.wk.lift.lift))
     rw [letpair_wk_subst₁] at h
     exact h.trans (.letpair_congr (.refl _) ih)
+
+/-- Typing half of permutation invariance. Adapt the pullback argument
+of Krishnaswami's `lean/SSA/Ord/Reorder.lean`. -/
+theorem derives_pull {Q : Iface S Γ L} {G : Prog P} {H : Prog Q} (w : G.Reorder H)
+    {T : TLab Q.N → Option (TLab Q.N)} (h : Q.Derives (fun _ => True) T) :
+    P.Derives (fun _ => True) (mapPar w.f w.g T) := by
+  refine ⟨rooted_mapPar w.fg w.gf h.1, ?_⟩
+  obtain ⟨d⟩ := h.2
+  cases Q with
+  | mk N use bnd jmp un jn =>
+    cases w with
+    | mk f g fg gf hb ρ hu κ hj hG =>
+      change Ren N P.N at f
+      have eq : bnd = fun n => P.bnd (mapNode f n) := funext hb
+      subst bnd
+      exact ⟨d.pull fg gf ρ hu κ hj P.inpName (fun _ _ => rfl) P.exitName (fun _ _ => rfl)⟩
 
 end SSA.Ord.RegionProofs

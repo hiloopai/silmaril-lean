@@ -36,4 +36,12 @@ theorem no_full_idoms :
       Rooted T ∧ ∀ b, exits.exactIface.flow.IsIdom (T b) b :=
   Proofs.no_full_idoms
 
+/-- Atomic operands alone do not suffice to start the accumulator. -/
+theorem needs_anf :
+    atomic (Tm.unit : Tm sig .pure [] .unit) ∧
+    (¬ ∃ s, Collect sig [] unitJump empty s) ∧ ∃ s, Compiles unitJump s := by
+  refine ⟨rfl, ?_, compiles_exists _⟩
+  rintro ⟨_, c⟩
+  cases c with | term h => contradiction
+
 end SSA.Ord.OrdinaryExamples

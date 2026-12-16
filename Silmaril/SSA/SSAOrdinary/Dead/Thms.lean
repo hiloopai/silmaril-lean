@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.SSAOrdinary.Dead.Defs
-
 import Silmaril.Proofs.SSA.SSAOrdinary.Dead
 
 /-! Recovering global name compatibility from the scope rule. -/
