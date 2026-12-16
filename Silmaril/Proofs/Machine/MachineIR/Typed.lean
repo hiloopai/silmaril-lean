@@ -110,6 +110,26 @@ theorem mutex_member {b ls s o} (e : Entry .enter b ls s o) :
   change BitVec.ofNat 64 (x.loc.address x.block) = _
   rw [addr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+theorem length_erase {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles.Grants)
+    (h : SimpleProfiles.Heap) :
+    SimpleProfiles.Nominal.lengthProgram.memoryResult o.os g (e.args .length) h =
+      ((SimpleProfiles.lengthBody.tree (s.cpu.core.read .rdi, ())).runMem g h).map
+        (fun (v, h') => (⟨v⟩, h')) := by
+  change (SimpleProfiles.Nominal.runMemory o.os g
+    (SimpleProfiles.Nominal.lengthProgram.tree (s.cpu.core.read .rdi, ())) h).map _ = _
+  erw [SimpleProfiles.Nominal.length_checked _ _ _ _ (length_live e), ← SimpleProfiles.length_tree]
+  rfl
+
+theorem size_erase {b ls s o} (e : Entry .size b ls s o) (g : SimpleProfiles.Grants)
+    (h : SimpleProfiles.Heap) :
+    SimpleProfiles.Nominal.fileProgram.memoryResult o.os g e.journalArgs h =
+      ((SimpleProfiles.fileSizeBody.tree (s.cpu.core.read .rdi, s.cpu.core.read .rsi, ())).runMem g h).map
+        (fun (v, h') => (⟨v⟩, h')) := by
+  change (SimpleProfiles.Nominal.runMemory o.os g
+    (SimpleProfiles.Nominal.fileProgram.tree (s.cpu.core.read .rdi, s.cpu.core.read .rsi, ())) h).map _ = _
+  erw [SimpleProfiles.Nominal.file_checked _ _ _ _ _ (size_live e).1 (size_live e).2, ← SimpleProfiles.fileSize_tree]
+  rfl
+
 theorem length_views {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles.Grants)
     {W E} (m : CallsABI.Model W E) {pc v : Word}
     (code : X86.Ext.Loaded s.memory s.cpu.core.rip (Leaves.bytes Machine.MachineIR.SQLite.lengthTest))
@@ -126,10 +146,7 @@ theorem length_views {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles
         some (some (.cons ((t.cpu.core.read .rax).setWidth 32) .nil), Profiles.heap t.memory) := by
   obtain ⟨t, ret, mem, eq⟩ := Profiles.length_profile s g code slot read rd
   refine ⟨t, ret, mem, ?_, ?_, ?_⟩
-  · change (SimpleProfiles.Nominal.runMemory o.os g
-      (SimpleProfiles.Nominal.lengthProgram.tree (s.cpu.core.read .rdi, ())) (Profiles.heap s.memory)).map _ = _
-    erw [SimpleProfiles.Nominal.length_checked _ _ _ _ (length_live e),
-      ← SimpleProfiles.length_tree, eq]
+  · erw [length_erase e g, eq]
     rfl
   · erw [LLVMLifting.Examples.length_eval _ _ _ _ _ _ (length_ready e), ← SimpleProfiles.length_tree]
     exact eq
@@ -159,10 +176,7 @@ theorem size_views {b ls s o} (e : Entry .size b ls s o) (g : SimpleProfiles.Gra
   obtain ⟨t, ret, mem, eq⟩ := Profiles.size_profile s g code slot read write text stack rd wr
   obtain ⟨r, w⟩ := size_ready e
   refine ⟨t, ret, mem, ?_, ?_, ?_⟩
-  · change (SimpleProfiles.Nominal.runMemory o.os g
-      (SimpleProfiles.Nominal.fileProgram.tree (s.cpu.core.read .rdi, s.cpu.core.read .rsi, ())) (Profiles.heap s.memory)).map _ = _
-    erw [SimpleProfiles.Nominal.file_checked _ _ _ _ _ (size_live e).1 (size_live e).2,
-      ← SimpleProfiles.fileSize_tree, eq]
+  · erw [size_erase e g, eq]
     rfl
   · erw [LLVMLifting.Examples.fileSize_eval _ _ _ _ _ _ _ r w, ← SimpleProfiles.fileSize_tree]
     exact eq

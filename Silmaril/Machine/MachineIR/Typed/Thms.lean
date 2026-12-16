@@ -106,6 +106,22 @@ theorem version_views (s : State) (g : SimpleProfiles.Grants) {W E} (m : CallsAB
       MLIR.SQLite.Pure.version.run .nil = .ok (.ok ((t.cpu.core.read .rax).setWidth 32)) :=
   Proofs.Machine.MachineIR.Typed.version_views s g m code slot
 
+/-- Rewrite the nominal memory result, including refusal if byte grants fail. -/
+theorem length_erase {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles.Grants)
+    (h : SimpleProfiles.Heap) :
+    SimpleProfiles.Nominal.lengthProgram.memoryResult o.os g (e.args .length) h =
+      ((SimpleProfiles.lengthBody.tree (s.cpu.core.read .rdi, ())).runMem g h).map
+        (fun (v, h') => (⟨v⟩, h')) :=
+  Proofs.Machine.MachineIR.Typed.length_erase e g h
+
+/-- Rewrite the nominal memory result, including refusal if byte grants fail. -/
+theorem size_erase {b ls s o} (e : Entry .size b ls s o) (g : SimpleProfiles.Grants)
+    (h : SimpleProfiles.Heap) :
+    SimpleProfiles.Nominal.fileProgram.memoryResult o.os g e.journalArgs h =
+      ((SimpleProfiles.fileSizeBody.tree (s.cpu.core.read .rdi, s.cpu.core.read .rsi, ())).runMem g h).map
+        (fun (v, h') => (⟨v⟩, h')) :=
+  Proofs.Machine.MachineIR.Typed.size_erase e g h
+
 /-- Both IR interpreters return EAX and the entire unchanged projected heap. -/
 theorem length_views {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles.Grants)
     {W E} (m : CallsABI.Model W E) {pc v : Word}
