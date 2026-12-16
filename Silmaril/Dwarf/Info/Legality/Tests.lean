@@ -48,6 +48,19 @@ example : ok (pointer 16 0x34) = false := by decide +kernel
 example : ok (pointer 13 0x24) = false := by decide +kernel
 example : ok (pointer 17 0x24) = false := by decide +kernel
 
+-- Both wrong targets exist and pass the released link check.
+private def linksOnly (s : Legality.Input) : Bool :=
+  match Traversal.decode .standard s.endian s.sections s.objectId s.space with
+  | .ok idx => (Catalog.checkLinks ⟨idx.units, []⟩).isOk
+  | .error _ => false
+
+example : linksOnly (branch 20) := by decide +kernel
+example : linksOnly (pointer 16 0x34) := by decide +kernel
+
+-- Two distinct types can refer to each other.
+example : ok (input [1, 0x11, 1, 0, 0, 2, 0x0f, 0, 0x49, 0x11, 0, 0, 0]
+    (cu [1, 2, 15, 2, 13, 0])) := by decide +kernel
+
 -- Cross-CU import must name the root, not its header or a child.
 private def imported (off : UInt8) := input
   [1, 0x11, 1, 0, 0, 2, 0x3d, 0, 0x18, 0x10, 0, 0, 3, 0x3c, 1, 0, 0, 4, 0x24, 0, 0, 0, 0]
@@ -71,6 +84,10 @@ example : (Legality.decode .standard [proxy, tu 0x13]).isOk := by decide +kernel
 example : ok (tu 0x34) = false := by decide +kernel
 example : (Legality.decode .standard [proxy, tu 0x24]).isOk = false := by decide +kernel
 example : ok proxy = false := by decide +kernel
+
+-- An ordinary offset is insufficient for DW_AT_signature.
+example : ok (input [1, 0x11, 1, 0, 0, 2, 0x13, 0, 0x69, 0x11, 0, 0, 3, 0x13, 0, 0, 0, 0]
+    (cu [1, 2, 15, 3, 0])) = false := by decide +kernel
 
 private def primary := input [1, 0x11, 1, 0, 0, 2, 0x34, 0, 0x49, 0x1c, 0, 0, 0]
   (cu [1, 2, 13, 0, 0, 0, 0])

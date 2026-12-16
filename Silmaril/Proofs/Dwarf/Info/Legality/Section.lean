@@ -98,4 +98,21 @@ theorem type_target (ok : Certified p inputs sup cat) (hs : s ∈ inputs)
   obtain ⟨r, t, ref, link, role⟩ := reference_target valid (.inl (by simp [name])) (by simp [name])
   exact ⟨r, t, ref, link, resolved_start ok link, role.1 name⟩
 
+theorem signature_target (ok : Certified p inputs sup cat) (hs : s ∈ inputs)
+    (trace : s.Complete p idx) (hu : u ∈ idx.units) (hd : d ∈ u.entries)
+    (ha : a ∈ d.attrs) (name : a.name = 0x69) :
+    ∃ sig n t, a.reference? = some (.signature sig) ∧
+      Resolved cat u.header.id (.signature sig) t ∧ AtEntry p inputs t ∧
+      t.owner.header.kind.primary = some (sig, n) ∧ t.die.pos = t.owner.header.id.start + n ∧
+      t.die.tag = d.tag ∧ t.die.tag ∈ typeTags t.owner.header.version := by
+  have valid := ((all_entries ok hs trace u hu).2 d hd).2 a ha
+  obtain ⟨r, t, ref, link, role⟩ := reference_target valid (.inl (by simp [name])) (by simp [name])
+  obtain ⟨form, _, tag, typ⟩ := role.2.1 name
+  have sig : ∃ sig, r = .signature sig := by
+    cases val : a.value <;> simp [Attribute.reference?, form, val] at ref
+    exact ⟨_, ref.symm⟩
+  obtain ⟨sig, rfl⟩ := sig
+  obtain ⟨_, _, n, prim, pos⟩ := signature_sound link
+  exact ⟨sig, n, t, ref, link, resolved_start ok link, prim, pos, tag, typ⟩
+
 end Silmaril.Proofs.Dwarf.Info.Legality

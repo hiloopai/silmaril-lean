@@ -75,4 +75,13 @@ theorem type_target (ok : Certified p inputs sup cat) (hs : s ∈ inputs)
       (u.header.id, d.pos) ≠ (t.owner.header.id, t.die.pos) :=
   Proofs.Dwarf.Info.Legality.type_target ok hs trace hu hd ha name
 
+theorem signature_target (ok : Certified p inputs sup cat) (hs : s ∈ inputs)
+    (trace : s.Complete p idx) (hu : u ∈ idx.units) (hd : d ∈ u.entries)
+    (ha : a ∈ d.attrs) (name : a.name = 0x69) :
+    ∃ sig n t, a.reference? = some (.signature sig) ∧
+      Resolved cat u.header.id (.signature sig) t ∧ AtEntry p inputs t ∧
+      t.owner.header.kind.primary = some (sig, n) ∧ t.die.pos = t.owner.header.id.start + n ∧
+      t.die.tag = d.tag ∧ t.die.tag ∈ typeTags t.owner.header.version :=
+  Proofs.Dwarf.Info.Legality.signature_target ok hs trace hu hd ha name
+
 end Silmaril.Dwarf.Info.Legality
