@@ -8,6 +8,8 @@ them with his permission. This release covers four commits after
 `80df7eaef18731316a51ccf036a32b6eb662b033` pin and third-party credits.
 Silmaril supplied the scheduling compatibility theorem, clients and comparison.
 
+For the next step, see [the atomic run triple and SC pool laws](krishnaswami-run-triples.md).
+
 ## From typing to stage validity
 
 Use [StageSound.Thms](../../../Silmaril/SSA/KrishnaswamiStageSound/RA/Atomic/StageSound/Thms.lean).
