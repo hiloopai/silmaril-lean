@@ -178,7 +178,7 @@ with [errata](https://dwarfstd.org/errata-dwarf5.html) and
 | V5 §§3.1.2–4, 7.3.2, 7.3.6, 7.5.5 | DWO header IDs, primary TU offsets and signatures, supplementary checksum pairing. Local `ref_addr` domain ([230120.1](https://dwarfstd.org/issues/230120.1.html)). No `ref_addr`, direct string pointers or address base in standalone split units. |
 | V5 §§7.5.5, 7.26, 7.34 | Inline, local, line, supplementary and indexed strings. Contiguous tables, version 5, zero padding, whole entries and matching format. Select the exact base, or a single DWO table if its base is absent. No inherited string base ([221203.1](https://dwarfstd.org/issues/221203.1.html)). |
 | V4/5 §§3.3, 5.1 | Direct or single-origin subprogram and ordered parameter types, limited to a base type with positive constant byte size and standard encoding. |
-| Optional extension | `.gnuFlags` additionally accepts v4 GNU all-tail-call-sites and all-call-sites flags, numbers 0x2116 and 0x2117, and v5 GNU pubnames (0x2134). See [LLVM's encoding registry](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/include/llvm/BinaryFormat/Dwarf.def). No other vendor codes. |
+| Optional extension | `.gnuFlags` additionally accepts v4 GNU all-tail-call-sites and all-call-sites flags, numbers 0x2116 and 0x2117, and v4/v5 GNU pubnames (0x2134, flag or flag_present). See [LLVM's encoding registry](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/include/llvm/BinaryFormat/Dwarf.def). No other vendor codes. |
 
 `Info.decode` checks the referenced abbreviation table, including unused
 declarations. Only `Traversal.decode` requires a start in the complete

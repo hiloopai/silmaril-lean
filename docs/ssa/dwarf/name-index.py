@@ -1,4 +1,4 @@
-"""Compare indexes from two linked translation units with GNU readelf. Never run the image."""
+"""Compare indexes with readelf and llvm-dwarfdump. Never run the image."""
 import os
 import re
 import subprocess
@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 CLANG = os.environ.get("CLANG", "clang")
 LLD = os.environ.get("LLD", "ld.lld")
+DUMP = os.environ.get("DWARFDUMP", "llvm-dwarfdump")
 
 
 def run(*args):
@@ -26,7 +27,7 @@ def test(tmp, cc, version, opt, merge):
     linker = [LLD, "--debug-names"] if merge else ["ld"]
     run(*linker, "-e", "alpha", *objects, "-o", image)
     sections = ["names"] if version == 5 else ["pubnames", "pubtypes"]
-    for s in sections + ["str"]:
+    for s in sections + ["info", "abbrev", "str"] + (["str_offsets"] if version == 5 else []):
         run("objcopy", "--dump-section", f".debug_{s}={tmp / s}", image)
     info = run("readelf", "--debug-dump=info", image)
     cus = re.split(r"Compilation Unit @ offset (0x[\da-f]+|0):", info)
@@ -43,9 +44,51 @@ def test(tmp, cc, version, opt, merge):
     print(Path(cc).name, version, opt, linker[0], "matched", len(expected), "DIEs")
 
 
+def type_units(tmp, opt, split):
+    tmp.mkdir()
+    src = tmp / "types.cc"
+    src.write_text("namespace Demo { struct Pair { int a, b; }; "
+                   "int sum(Pair p) { return p.a + p.b; } }\n")
+    obj = tmp / "types.o"
+    image = tmp / "image"
+    flags = ["-gsplit-dwarf"] if split else []
+    linkage = "_ZN4Demo3sumENS_4PairE"
+    run(CLANG, "-gdwarf-5", "-gpubnames", "-fdebug-types-section", *flags,
+        opt, "-c", src, "-o", obj)
+    run("ld", "-e", linkage, obj, "-o", image)
+    sections = ["info", "abbrev", "str", "str_offsets"]
+    for s in sections + ["names"]:
+        run("objcopy", "--dump-section", f".debug_{s}={tmp / s}", image)
+    if split:
+        (tmp / "dwo").mkdir()
+        image = obj.with_suffix(".dwo")
+        for s in sections:
+            run("objcopy", "--dump-section", f".debug_{s}.dwo={tmp / 'dwo' / s}", image)
+    units = re.split(r"(0x[\da-f]+): (Type|Compile) Unit: ", run(DUMP, "--debug-info", image))
+    assert len(units) == 7 and {units[2], units[5]} == {"Type", "Compile"}
+    expected = []
+    for i in [1, 4]:
+        start = int(units[i], 16)
+        tags = [("namespace", "Demo"), ("base_type", "int")]
+        if units[i + 1] == "Type":
+            tags += [("structure_type", "Pair")]
+        else:
+            tags += [("subprogram", "sum"), ("subprogram", linkage)]
+        for tag, name in tags:
+            pos, = re.findall(r"(0x[\da-f]+): +DW_TAG_" + tag + r"\b", units[i + 2])
+            expected.append(f"{name} {start} {int(pos, 16) - start}")
+    actual = run("lean", "-DwarningAsError=true", "--run", "examples/dwarf/NameIndex.lean",
+                 tmp, "5", "1").splitlines()
+    assert sorted(actual) == sorted(expected), (actual, expected)
+    print(Path(CLANG).name, 5, opt, "foreign TU" if split else "local TU",
+          "matched", len(expected), "index entries")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         for opt in ["-O0", "-O2"]:
             for cc, v, merged in [("gcc", 4, False), (CLANG, 4, False),
                                   (CLANG, 5, False), (CLANG, 5, True)]:
                 test(Path(d), cc, v, opt, merged)
+            for split in [False, True]:
+                type_units(Path(d) / f"{opt}-{split}", opt, split)

@@ -61,7 +61,7 @@ can be used without an SC action machine.
 Use [`KrishnaswamiOpSpecs`](krishnaswami-op-specs.md) at `db2bf41d`
 for annotated exchanges, lifted ordinary specifications and
 `EqSem.poolR`. In the eight commits through
-`e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`, Krishnaswami adds the
+[`e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`](krishnaswami-stage-ops.md), Krishnaswami adds the
 machine-independent typing proof (B5a, excluding read-only invariance
 and both effect transfers), the atomic exchange clause and the
 [decision 69 premise](comparisons/partial-locksets.md).
@@ -70,10 +70,20 @@ and [fork–fork and fork–join](comparisons/thread-order.md).
 Those two links give Silmaril’s independent proofs on the fault-free
 domain. Use the earlier `db2bf41d` API for the client below.
 
+**Later source through `e1f18b62aefa62af75276aac76d6e8d9d032bd37`.**
+Krishnaswami proves the remaining two fork laws on runs under I0 and
+derives the SC read-only premise from segment effects and locality.
+He also proves validity in the atomic stage relation for all nine
+operations. At either mode, exclude `roInv`, `eqEffectReg` and
+`eqEffectLab` at flag `false`. This gives partial safety. See the
+[CAS transfers](comparisons/cas-stage.md) and the
+[obstruction to a one-point effect algebra](comparisons/action-grade-bound.md#can-a-safety-example-use-a-single-grade).
+
 These independent results use the released SC and RA interfaces.
 
 | Question | Result and limit |
 | --- | --- |
+| [Does X1 keep an arbitrary rule set?](comparisons/action-grade-bound.md) | No, even with identical signatures and contracts. If only action grades change, a bound and region effect weakening suffice. Equal action grades need no extra rule. General strict transport of annotated terms is separate. |
 | [Does SC fault freedom give run validity?](comparisons/run-domain.md) | Yes for region denotations under W1 with universal return post and empty principal stop post. The scheduler counterexample needs a child that returns into the outbox. No region denotes that tree. |
 | [Does a typed SC context preserve blocking as well as exits and divergence?](comparisons/scheduled-contexts.md) | Yes from run equality or a derived standard inner equation. With I0, a one-way comparison of complete regions gives outcome inclusion. The [outer determinacy theorem](comparisons/outer-equations.md) discharges `det`. [Outer uniformity](comparisons/outer-uniformity.md) fails in general even with I0. The standard heap case remains open. |
 | [Can I use a fault-free comparison in `Pool.LeR`?](comparisons/run-order-da1f1f58.md) | With a fixed stop post, validity of the upper tree suffices. For `LeRet` under W1 and formula equivariance it suffices to exclude returns from its children. R5 framing and forgetting apply directly to the released order. |
