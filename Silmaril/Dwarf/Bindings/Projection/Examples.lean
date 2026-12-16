@@ -1,5 +1,5 @@
 module
-import Silmaril.Dwarf.Bindings.Projection.Thms
+import Silmaril.Dwarf.Bindings.Sections.Thms
 
 namespace Silmaril.Dwarf.Bindings.Projection.Examples
 
@@ -66,14 +66,10 @@ private def machine (pc : Nat) : Location.Machine :=
 private def truth : Result (Observation Location.Expected) :=
   .ok ⟨[inner, fn], arg, .parameter, ⟨8, 17, none⟩⟩
 
--- The fixture supplies the expected resolved description for its known attribute.
-private def fromFixture (_ : Info.Target) (a : Info.Attribute) : Result Location.Locations :=
-  if a = ⟨2, 0x18, .octets [0x55]⟩ then .ok (.single (.whole (.register 5)))
-  else .error .unsupported
-
 private def run (pc : Nat) : Except CheckError Unit := do
   let cat ← (catalog 28).mapError CheckError.binding
-  validateDie cat .standard {} fromFixture (idAt 20) (machine pc) none truth
+  let src := SectionInputs.ofSections cat (fun _ => sections 28)
+  validateDie cat .standard src.tables src.storage (idAt 20) (machine pc) none truth
 
 example : run 25 = .ok () := by decide +kernel
 example : run 24 = .error (.binding .absent) := by decide +kernel
