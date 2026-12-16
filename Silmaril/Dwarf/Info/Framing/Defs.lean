@@ -34,6 +34,7 @@ structure Session where
   space : Space
   data : ByteArray
   tables : List Table
+  deriving DecidableEq
 
 /-- Try the released profile first. The fallback permits opaque user
 attribute names under the same standard form and table framing rules. -/
