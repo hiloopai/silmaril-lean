@@ -54,6 +54,9 @@ with no fairness restriction.
 
 ## From the stage to physical memory
 
+For the framed RA and strong SC triples of typed regions and labels,
+see [atomic stage adequacy](atomic-stage-adequacy.md).
+
 [`stage_safe_iff` and `stage_valid`][stage] accept
 `SSA.Designated.RAV.Atomic.aPart` on the original tree. In the
 [operation specification system][ops] the conclusion of `OpXAt` is
