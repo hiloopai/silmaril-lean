@@ -211,8 +211,8 @@ and correctness of supplemental lookups remain separate obligations.
   It inherits the Info, Bindings and Location profile limits.
 
 The [client](../../../Silmaril/Dwarf/Bindings/Projection/Examples.lean)
-starts from synthetic section bytes. It uses Info for all byte decoding,
-and supplies one known resolved location for the fixture.
+starts from synthetic section bytes. It uses the Info unit decoder
+and the Location expression reader for the register description.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
@@ -248,3 +248,56 @@ requested precision. The primary-file interpretation is reserved for
 version 5. Projection does not merge attributes across an origin chain.
 The integration client tests an instruction-only tail call, a return-only
 call, wrong and unresolved callees, and file index zero without a column.
+
+## From section bytes to a machine check
+
+Import [Sections.Defs](../../../Silmaril/Dwarf/Bindings/Sections/Defs.lean)
+for execution or [Sections.Thms](../../../Silmaril/Dwarf/Bindings/Sections/Thms.lean)
+for proofs. Given checked units in `cat` and an object-indexed function
+`sections : Nat → Info.Sections`, the little-endian path is
+
+```lean
+let src := SectionInputs.ofSections cat sections
+validateDie cat profile src.tables src.storage id machine frameBase truth
+```
+
+The same `src.tables` works with `projectLocal` and `projectCalls`.
+The default cursor starts at section offset zero. For multiple address
+or list contributions, supply a `cursor` function that selects the
+right header for each unit and keeps section-relative offsets. Supply
+a CU-relative `typeAt` resolver when typed expressions need one.
+A missing CU low PC leaves the initial list base unknown. Indexed
+lists require the corresponding CU base attribute. No missing input
+is replaced by zero.
+
+* DWARF 4 §§2.5–6, 2.17, 7.5, 7.7 and DWARF 5 §§2.5–6, 2.17, 7.5,
+  7.7, 7.25–29. The adapter dispatches to Info for indirect/indexed
+  strings and to Location for expressions, addresses and lists.
+  It accepts direct section offsets in both versions and standard
+  indexed forms in version 5. The full reader profiles and errata
+  are in the [Info](info.md) and [Location](location.md) guides.
+* `SectionInputs.checked_location` connects successful validation to an
+  actual location attribute, resolved claim in the CU context, active
+  ancestry, independent identity and value, and every simultaneous
+  copy. `claim_sound` distinguishes literal expression bytes from a
+  list reference and its selected cursor. `name_sound` connects
+  out-of-line names to Info's string relation.
+* The section adapter rejects constant-value storage. Use a custom
+  interpreter with `validateDie` for a separately justified constant
+  representation. Error categories are shared with Bindings. For
+  detailed byte-level diagnostics run the individual readers directly.
+  Object and contribution selection, relocation, type resolution,
+  decoder completeness and reference independence remain external.
+
+The projection client checks a register expression by kernel reduction.
+The [executable list client](../../../examples/dwarf/Bindings.lean)
+exercises legacy and indexed range/location lists, a recovered zero,
+a gap, the exclusive endpoint, a missing register and an unsupported
+opcode. The executions supply regression evidence. No execution result
+is used as a proof.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
+lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Bindings.lean
+```
