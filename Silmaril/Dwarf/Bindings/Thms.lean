@@ -1,0 +1,67 @@
+module
+
+public import Silmaril.Dwarf.Bindings.Defs
+import Silmaril.Proofs.Dwarf.Bindings.Validation
+
+/-! # Scope containment, unique lookup and agreement with independent state -/
+
+public section
+namespace Silmaril.Dwarf.Bindings
+
+theorem Span.exclusive {s t : Span} {pc : Nat}
+    (h : s.Disjoint t) (hs : s.Contains pc) : ¬t.Contains pc := by
+  unfold Span.Disjoint Span.Contains at *
+  omega
+
+theorem Ranges.covers_of_fits {child parent : Ranges} {pc : Nat}
+    (fits : child.Fits parent) (h : child.Covers pc) : parent.Covers pc :=
+  Proofs.Dwarf.Bindings.covers_of_fits fits h
+
+theorem Scope.active_of_covers {s : Scope} {pc : Nat} (valid : s.Valid)
+    (h : s.code.Covers pc) : s.Active pc :=
+  Proofs.Dwarf.Bindings.active_of_covers valid h
+
+/-- No later range is trimmed, even if its addresses are lower. -/
+theorem StartScope.skip_covers (n : Nat) (s : Span) (rest : Ranges) (pc : Nat) :
+    ((StartScope.skip n).extent (s :: rest)).Covers pc ↔
+      (s.lo + n ≤ pc ∧ pc < s.hi) ∨ rest.Covers pc := by
+  simp [StartScope.extent, Ranges.Covers, Span.Contains]
+
+theorem lookup_iff (rows : Result (List Binding)) (pc : Nat) (key : Key) (b : Binding) :
+    lookup rows pc key = .ok b ↔
+      ∃ xs, rows = .ok xs ∧ ValidBindings xs ∧ Unique xs (Binding.Matches pc key) b :=
+  Proofs.Dwarf.Bindings.lookup_iff rows pc key b
+
+theorem lookup_active {rows : Result (List Binding)} {pc : Nat} {key : Key} {b : Binding}
+    (h : lookup rows pc key = .ok b) : b.owner.Active pc :=
+  Proofs.Dwarf.Bindings.lookup_active h
+
+variable {α : Type}
+
+/-- Two identical errors cannot count as agreement. -/
+theorem compare_iff [DecidableEq α] (claim truth : Result α) :
+    compareWith claim truth = .ok () ↔ ∃ v, claim = .ok v ∧ truth = .ok v :=
+  Proofs.Dwarf.Bindings.compare_iff claim truth
+
+/-- Soundness and completeness for this slice, query and snapshot. -/
+theorem validate_iff [DecidableEq α] (rows : Result (List Binding)) (pc : Nat) (key : Key)
+    (recover : Binding → Result α) (truth : Result (Observation α)) :
+    validate rows pc key recover truth = .ok () ↔ Correct rows pc key recover truth :=
+  Proofs.Dwarf.Bindings.validate_iff rows pc key recover truth
+
+theorem lookupCall_iff (rows : Result (List CallSite)) (key : CallKey) (s : CallSite) :
+    lookupCall rows key = .ok s ↔
+      ∃ xs, rows = .ok xs ∧ ValidCalls xs ∧ Unique xs (fun c => key.matches c = true) s :=
+  Proofs.Dwarf.Bindings.lookupCall_iff rows key s
+
+theorem call_active {rows : Result (List CallSite)} {pc : Nat} {s : CallSite}
+    (h : lookupCall rows (.instruction pc) = .ok s) : s.owner.Active pc :=
+  Proofs.Dwarf.Bindings.call_active h
+
+theorem validateCall_iff (rows : Result (List CallSite)) (key : CallKey)
+    (truth : Result CallObservation) :
+    validateCall rows key truth = .ok () ↔ CorrectCall rows key truth :=
+  Proofs.Dwarf.Bindings.validateCall_iff rows key truth
+
+end Silmaril.Dwarf.Bindings
+end
