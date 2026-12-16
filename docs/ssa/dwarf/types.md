@@ -81,10 +81,21 @@ or section compliance.
 | §5.9 | §5.7 | Enum with a resolved underlying entry of equal size and an ordered list of names and integer values. |
 | §5.10 | §5.8 | Known return type or void, ordered formal types and trailing variadic marker. |
 
+Use `MemberAttrs.normalize? version origin recordBytes typeBytes` on the
+decoded, nonnegative constants of an instance member. It accepts only
+versions 4 and 5. `MemberAttrs.normalize?_iff` relates the result to
+`MemberAttrs.Places`, including the two location alternatives, the
+legacy high-end gap and containment. An instance member with neither
+location attribute begins at the containing origin. Apply this rule
+only after distinguishing an instance member from a declaration or
+static member. A present expression, failed read or negative integer
+is **never** an absent attribute. Reject duplicates before this step.
+
 For a member, use a record-relative bit start and a positive bit width.
 Multiply constant byte offsets by eight. `DW_AT_data_bit_offset` already
 counts bits from the containing entity. A whole member occupies its full
-type and starts on a byte boundary. A bit field can be narrower. The end
+type and starts on a byte boundary. Explicit bit size marks a bit field in this C profile. It can be narrower.
+The end
 must fit within the record. Union arms start at zero and may overlap.
 Other records require pairwise disjoint intervals. Padding is permitted.
 These are profile restrictions, including for packed or overlapping objects.

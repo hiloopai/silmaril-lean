@@ -103,3 +103,32 @@ example : project? batch.lookup 3 [] = none := by decide +kernel
 -- Even a bare query refuses to return a span for a dangling member type.
 example : project? (Graph.ofTypes #[.record .structureType 4 [
     ⟨none, 5, 0, 32, false⟩]]).lookup 0 [.field 0] = none := by decide +kernel
+
+-- The independent probe's observed attributes, after resolving names and type IDs.
+def attrs4 : List MemberAttrs := [
+  { name := some "kind", typeId := 1, dataMemberLocation := some 0, byteSize := some 4,
+    bitOffset := some 29, bitSize := some 3 },
+  { name := some "flags", typeId := 1, dataMemberLocation := some 0, byteSize := some 4,
+    bitOffset := some 24, bitSize := some 5 },
+  { name := some "next", typeId := 2, dataMemberLocation := some 8 }]
+
+def attrs5 : List MemberAttrs := [
+  { name := some "kind", typeId := 1, dataBitOffset := some 0, bitSize := some 3 },
+  { name := some "flags", typeId := 1, dataBitOffset := some 3, bitSize := some 5 },
+  { name := some "next", typeId := 2, dataMemberLocation := some 8 }]
+
+def layout (v : Nat) (members : List MemberAttrs) : Option Shape := do
+  let ms ← members.mapM fun a => do
+    let n ← (debugNode 8).bytes a.typeId
+    a.normalize? v .low 16 n
+  return .record .structureType 16 ms
+
+example : layout 4 attrs4 = (debugNode 8).lookup 0 := by decide +kernel
+example : layout 4 attrs5 = (debugNode 8).lookup 0 := by decide +kernel
+example : layout 5 attrs5 = (debugNode 8).lookup 0 := by decide +kernel
+example : layout 5 attrs4 = none := by decide +kernel
+example : layout 3 attrs5 = none := by decide +kernel
+example : layout 5 [
+  { name := none, typeId := 1, dataMemberLocation := some 0,
+    dataBitOffset := some 0 }] = none := by decide +kernel
+example : layout 4 [{ name := none, typeId := 1, bitOffset := some 0 }] = none := by decide +kernel

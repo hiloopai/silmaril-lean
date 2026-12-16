@@ -76,6 +76,59 @@ def Legacy.Placed (b : Legacy) (origin : BitOrigin) (start : Nat) : Prop :=
   | .low => start + b.width + b.offset = 8 * (b.byteOffset + b.unitBytes)
   | .high => start = 8 * b.byteOffset + b.offset
 
+/-- Constants after form decoding and link resolution. Missing means absent.
+Reject expressions, failed reads, negative values and duplicate attributes upstream. -/
+structure MemberAttrs where
+  name : Option String
+  typeId : Nat
+  dataMemberLocation : Option Nat := none
+  dataBitOffset : Option Nat := none
+  bitOffset : Option Nat := none
+  byteSize : Option Nat := none
+  bitSize : Option Nat := none
+  deriving DecidableEq, Repr
+
+/-- In the modern representation a byte location excludes a data bit offset.
+Absence of both on an instance member means that it begins at the containing origin. -/
+def MemberAttrs.Start (a : MemberAttrs) (start : Nat) : Prop :=
+  match a.dataBitOffset with
+  | some i => a.dataMemberLocation = none ∧ start = i
+  | none => start = 8 * a.dataMemberLocation.getD 0
+
+/-- Placement in either the modern representation or the DWARF 4 compatibility form. -/
+def MemberAttrs.Places (a : MemberAttrs) (version : Nat) (origin : BitOrigin)
+    (recordBytes typeBytes : Nat) (m : Member) : Prop :=
+  (version = 4 ∨ version = 5) ∧ m.typeId = a.typeId ∧ m.name = a.name ∧
+  m.Fits recordBytes typeBytes ∧
+  match a.bitOffset with
+  | none => a.Start m.start ∧
+    match a.bitSize with
+    | some n => a.byteSize = none ∧ m.bitField = true ∧ m.width = n
+    | none => m.bitField = false ∧ m.width = 8 * a.byteSize.getD typeBytes
+  | some gap =>
+    version = 4 ∧ a.dataBitOffset = none ∧ a.bitSize = some m.width ∧ m.bitField = true ∧
+    (Legacy.mk (a.dataMemberLocation.getD 0) (a.byteSize.getD typeBytes) gap m.width).Placed
+      origin m.start
+
+/-- Normalize constant instance-member attributes. Storage must fit the enclosing type. -/
+def MemberAttrs.normalize? (a : MemberAttrs) (version : Nat) (origin : BitOrigin)
+    (recordBytes typeBytes : Nat) : Option Member := do
+  guard (version = 4 ∨ version = 5)
+  let size := a.byteSize.getD typeBytes
+  let width := a.bitSize.getD (8 * size)
+  let loc := a.dataMemberLocation.getD 0
+  let start ← match a.bitOffset with
+    | some gap => do
+      guard (version = 4 ∧ a.dataBitOffset = none ∧ a.bitSize.isSome)
+      (Legacy.mk loc size gap width).start? origin
+    | none => do
+      guard (a.byteSize = none ∨ a.bitSize = none)
+      guard (a.dataMemberLocation = none ∨ a.dataBitOffset = none)
+      pure (a.dataBitOffset.getD (8 * loc))
+  let m := Member.mk a.name a.typeId start width a.bitSize.isSome
+  guard (m.Fits recordBytes typeBytes)
+  return m
+
 /-- Source-level prototype. Absence of a result here means known void. -/
 structure Prototype where
   result : Option Nat

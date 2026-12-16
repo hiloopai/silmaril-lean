@@ -13,6 +13,14 @@ theorem legacy_iff (b : Legacy) (origin : BitOrigin) (start : Nat) :
     b.start? origin = some start ↔ b.Placed origin start := by
   cases origin <;> unfold Legacy.start? Legacy.Placed <;> split <;> simp_all <;> omega
 
+theorem normalize_iff (a : MemberAttrs) (v : Nat) (o : BitOrigin)
+    (n t : Nat) (m : Member) :
+    a.normalize? v o n t = some m ↔ a.Places v o n t m := by
+  cases m
+  unfold MemberAttrs.normalize? MemberAttrs.Places MemberAttrs.Start
+  cases a.bitOffset <;> cases a.bitSize <;> cases a.dataBitOffset <;>
+    simp [bind, Option.bind_eq_some_iff, guard, legacy_iff] <;> grind
+
 theorem validate_iff :
     g.validate root key abi expected = .ok () ↔ g.Correct root key abi expected := by
   unfold Graph.validate Graph.Correct

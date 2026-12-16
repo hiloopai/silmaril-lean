@@ -16,6 +16,12 @@ theorem Legacy.start?_iff (b : Legacy) (origin : BitOrigin) (start : Nat) :
     b.start? origin = some start ↔ b.Placed origin start :=
   Proofs.Dwarf.Types.legacy_iff b origin start
 
+/-- Constant member normalization is exact for the versioned static placement relation. -/
+theorem MemberAttrs.normalize?_iff (a : MemberAttrs) (v : Nat) (o : BitOrigin)
+    (n t : Nat) (m : Member) :
+    a.normalize? v o n t = some m ↔ a.Places v o n t m :=
+  Proofs.Dwarf.Types.normalize_iff a v o n t m
+
 /-- Inferring ranks preserves every resolved entity and reference. -/
 theorem Graph.lookup_ofTypes (types : Array Shape) (index : Nat) :
     (Graph.ofTypes types).lookup index = types[index]? := rfl
