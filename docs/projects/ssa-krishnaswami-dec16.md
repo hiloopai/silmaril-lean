@@ -109,3 +109,41 @@ import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnif2.Thms
 #check SSA.Pool.EquivSRev.fork_first
 #check SSA.Pool.EquivRev.unif
 ```
+
+## Choosing a calculus
+
+Use the [pinned API](ssa-krishnaswami.md) for the original
+rules and [the revised API](ssa-krishnaswami-revised.md) for the
+precision change at release. Those definitions have the same meanings
+after importing the new topics. To state a theorem about the later
+terms, change the model, the term type **and** the judgment together.
+
+| Source under `lean/SSA/` | December API in `SSA` | Consequence for clients |
+| --- | --- | --- |
+| Ref/Model, Std/Sig | `Sig.Flip`, `Ref.ModelD16`, `Std.SEOpD16.flip` | Supply a designated binary choice with the scheduler laws. |
+| Conc/Term, Std/Eff | `Ref.CTmD16`, `Std.not_deterministic_flip` | Observation is the only ghost constructor. Choice uses an action. The standard effect of flip is specification-only, nonblocking, neither deterministic nor read-only. See the separate [executable fragment](ssa-exec-ghost.md). |
+| Conc/Rules | `Ref.CDerD16.fork`, `.forkTotal`, `.det` | Prove precision on the inhabited precondition. A pure consequence of the full precondition may pass to the child. The determinism rule requires a nonblocking left side, a total deterministic nonblocking right side and the choice equation. |
+| Conc/MetaRules, Conc/Sound | `Ref.CJudgD16.flag`, `Ref.CDerOnD16.sound` | Rules now have type `Bool → Ref.CRuleD16 → Prop`. Typings have flag false. The generated predicate checks each rule at the flag of its conclusion. |
+| RA/Ghost, GhostBase, Typed | `RAV.overT`, `Ref.rValidRegT_iff`, `Ref.CJudgD16.rSafe_iff`, `Ref.CDerOnD16.sound_ra` | Compare both modes of region and label safety by lifting the interpreted assertions. `RSafe` of an equation gives safety of both sides. Equality needs a separate argument. |
+
+These distinctions implement the changes in
+`notes/concurrent/{ghost,syntax,equations}.md` and `ra/logic.md`.
+In the generic soundness theorem the specifications and effect generators
+must be valid. For enabled rules it asks for law validity, preservation
+of effects by inner equality, determinism and the appropriate uniformity.
+The theorem does not assume that all those obligations hold for all models.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiDec16.RA.Typed.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Std.ExampleLock.Thms
+
+open SSA
+
+#check Ref.CDerOnD16.sound_ra
+#check RAV.overT
+
+example (g : Heap ℤ) :
+    ¬ (Std.modelD16 ℤ).M.withSched.Blocked (Std.run2D16 (𝔸 := ℤ)) g :=
+  (Std.prog2_runsD16 g).2.2
+```
