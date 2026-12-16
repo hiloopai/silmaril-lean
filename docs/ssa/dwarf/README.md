@@ -10,12 +10,14 @@ compatibility profile and a [checked reader adapter](wire.md#wasm).
 
 ## Coverage and work order
 
-Only the linked features below have public results in this aggregate.
+The [feature map](features.md) assigns work by section. A link below
+points to an independently released topic. Its public headers can be
+imported directly, even before the aggregate includes them.
 Each topic guide separates the executable profile, the proved contract,
 test evidence and omissions. An entry in the work column is a goal.
 The [pinned errata inventory](errata.md) assigns the corrections by
-feature. Implementation and review of individual entries remain open. No claim of full chapter or version conformance
-follows from recognizing a section or reading a field.
+feature. Implementation and review of individual entries remain open.
+No claim of full chapter or version conformance follows from recognizing a section or reading a field.
 
 | DWARF 5 division | Public results | Work by feature |
 | --- | --- | --- |
@@ -25,9 +27,9 @@ follows from recognizing a section or reading a field.
 | 4 Data object and object list entries | [Bindings](bindings.md) | Variables, constants, parameters, common blocks, namelists and object lifetime. |
 | 5 Type entries | — | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
 | 6.1 Lookup | — | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
-| 6.2 Line numbers | — | Versioned prologues, file tables, opcode machine, sequences and lookup. |
+| 6.2 Line numbers | [Line](line.md) | Versioned prologues, file tables, opcode machine, sequences and lookup. |
 | 6.3 Macros | — | Definitions, removal, inclusion stack, imported units and string references. |
-| 6.4 Call frames | — | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
+| 6.4 Call frames | [Frame](frame.md) | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
 | 7 Data representation | [Wire](wire.md) · [Tables](tables.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
@@ -47,3 +49,10 @@ value with the IR execution and machine state, or an unwind result with
 a saved caller state. An absent binding, unsupported opcode, malformed
 input and a successfully recovered zero must remain distinguishable.
 Wire establishes only facts about bytes.
+
+## Releasing an independent topic
+
+Link each new guide from its numbered row or from an already linked
+topic guide in the same change. Check from the repository root with
+`node tests/ssa/krishnaswami/check_docs.cjs`. This walks the links
+from the SSA index and checks local files and heading targets.
