@@ -76,6 +76,35 @@ the purity restrictions on reconstruction and the
 | [Regionless MLIR](../ssa-indexed-mlir.md) | `SSA.Indexed.MLIR.valid_iff` uses **all** interpretations of uninterpreted operations. A fixed interpretation can admit more equations. |
 | [Cyclic MLIR CF](../mlir-ssa-cf.md) | `native_returns` identifies completed runs. `diverges_iff` compares exhaustion at every fuel with absence of a finite return. Coinductive divergence is a separate observation. |
 
+### Finite arities and MLIR regions
+
+Fix an ordered enumeration of the fields or alternatives. Empty,
+singleton, binary and larger arities have different encodings.
+The following are new Silmaril comparisons. A quotient by identical
+expansion forgets spelling. A quotient retaining a typing witness
+also records the intermediate types chosen by that derivation.
+
+| Interface | Closed comparison | Boundary |
+| --- | --- | --- |
+| [LetSeq and LetCase](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/README.md) | Structural algebras and typed relations, with their model arrows and reducts. `Selected.class_eq_iff` retains both code and witness. The inclusions reach exact LetIter. | Successful outcomes in the relational test omit failures and divergence. |
+| [Nested λSSA](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/Regions/Relational/README.md) | `returns_reduct` follows finite paths including jumps to enclosing labels. `SingleExit.structural` and `SingleExit.relational` preserve and reflect the respective LetCase tests at a singleton jump. | `sat_no_exits` accepts every equation with zero exits. Unequal unused block types can have identical returns. |
+| [Flat λSSA](../indexed-lambda-ssa-flat.md) | `FiniteCFG.eval_iff` preserves and reflects exit, value and state before packing, even with nondeterministic primitives. `pad_unreachable` excludes finite entry jumps to the auxiliary block inserted for zero blocks and zero exits. | An empty switch still evaluates its operand. The finite test alone does not observe effects before abort. |
+| [Strict and ANF trees](../ssa-indexed-strict.md) | Expansion and quotation are inverse on classes. `sat_strict` compares both translations in each model. `valid_iff` uses all small categorical models and inherited equality. | Graphs supply a dominance derivation. This gives neither a raw syntax bijection nor reflection into the independent paper equations. |
+| [LetPar and LetParCase](../ssa-indexed-parallel-lower.md) | `letParIso` and `letParCaseIso` preserve the chosen order and grouping for arbitrary binary parallel operations. `sat_permute` and `sat_regroup` transport whole computations with coherent symmetric parallel pairing. | **False without pairing laws.** The [Lean regression](../../../../Silmaril/Proofs/SSA/IndexedParallel/Lower/Regression.lean) distinguishes bracketing by logging forks and permutation by logging reads. This file tests the public API. |
+| [Isolated MLIR regions](../ssa-indexed-mlir-regions.md) | `exits_iff` gives the packed answer at label zero for pure total single-block callbacks. `valid_emit` and `valid_target` compare **universal** validity. | **False pointwise.** `Boundary.no_reduct` rules out even choosing a suitable source reduct for every first-order target model. A call acting as identity can be distinguished inside a callback. Use the packed interpretations for pointwise comparison. |
+
+- [ ] **Obligation** For the flat expansion and padding above, prove
+  two directions for infinite paths including an operand that
+  diverges before a jump. Specify faults and prefix traces
+  independently of finite path adequacy.
+- [ ] **Research** Give capturing or effectful MLIR regions a
+  sequencing semantics that counts callback evaluations, including
+  a zero-result operation. Compare the resulting traces with the
+  [ordered CF transfer test](../mlir-ssa-cf-indexed.md). Total
+  expression trees can duplicate work and omit unused results.
+
+### Equational theories
+
 The choice of equations matters. [Categorical reflection](../ssa-categorical-reflection.md)
 documents `directAbort_valid_and_not_equiv` for historical LetIter and
 `flatRequest_valid_and_arrow_ne_moved` for standard LambdaSSA. The
@@ -246,13 +275,21 @@ their observations matter even for loop-free programs.
   states and CAS to a typed byte layout. Prove preservation of reads,
   updates and released views beyond the one-byte simulation. Address
   overlap, fresh allocation and the converse direction explicitly. Test two readers, publication, fences and RMW.
-- [ ] Extend the source-pool comparison to mixed turns and
-  completion entirely within the target fragment. For standalone requests,
+- [ ] **Obligation** Extend `SchedulerRA.runs` to a source
+  fork, join and lock protocol. Include waiting, faults and
+  infinite spins. Prove completion within that fragment and
+  discharge the Sail race test in `checked_iff` from the
+  corresponding translated invariant. Equal values on finite
+  certified source turns do not identify the two fault tests.
+  [Private CAS](../../ssa-ra-model-bridge.md) and the separate
+  Sail mixed clients above use different control states.
+- [x] For standalone requests,
   [`RaceUB.of_ra`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/RA/Thms.lean)
   completes **SC ⊆ drained TSO ⊆ RA ⊆ conflict-UB**.
   `Protocol.ra_iff_sc_of_no_fault` gives DRF–SC for explicit
   synchronization. [`ra_not_subset_sc_ww`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/StoreBuffering/Thms.lean)
-  refutes the last inclusion with writes-only UB over SC. Check the
+  refutes the last inclusion with writes-only UB over SC.
+- [ ] **Comparison** Check the
   effect of mixed atomic and plain accesses, initially absent bytes,
   errors and composition with the [nonrecursive mutex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md)
   and [futex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md)
