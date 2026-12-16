@@ -18,7 +18,7 @@ theorem exits_sub (L : LTyR I Γ l) : SubD (exits I Γ l) L := by
   | arr => exact .arr (fun _ _ _ => trivial) (Fx.one_le _)
   | prod _ _ a b => exact .prod a b
 
-private theorem ssubst_id {p : S.CTy} (r : RTm I Γ l p) : r.ssubst .stoup = r := by
+theorem ssubst_id {p : S.CTy} (r : RTm I Γ l p) : r.ssubst .stoup = r := by
   induction r <;> simp only [RTm.ssubst, RTm.wk, RTm.ren, *]
 
 private abbrev body (t : RTm I Γ l (.lab k)) : RTm I Γ (.prod l k) (.lab k) :=
