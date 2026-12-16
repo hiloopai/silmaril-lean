@@ -245,6 +245,8 @@ typed-runs	Silmaril.SSA.LocksetRuns.Thms	SSA.LocksetRuns	safeIn_of_no_roInv runs
 action-bound	Silmaril.SSA.ActionTransport.Read.Thms	SSA.ActionTransport	Actions.transport Read.source Read.no_target Read.repair
 atomic-transfers	Silmaril.SSA.CASStage.Thms	SSA.CASStage	alloc_reserved cas_reserved xchg_reserved unshare_recover branches_iff derive_cas
 strong-cas	Silmaril.SSA.MixedSCBounds.Agreement.Thms	Silmaril.SSA.MixedSCBounds	cas_agrees_iff covered_cas
-whole-token	Silmaril.SSA.WholeToken.Thms	SSA.WholeToken	snapshot_iff stale visible_iff unshare
+whole-token	Silmaril.SSA.WholeToken.Thms	SSA.WholeToken	snapshot_iff stale visible_iff unshare unknown_view
 typed-square	Silmaril.SSA.Refinement.UniformDer.Standard.Thms	SSA.Designated.SC.Std	fixUnif_iff_of_der fixUnif_of_inner fixUnif_variant_of_der
 logic-map	Silmaril.SSA.AnnotatedTransport.Logic.Thms	SSA.AnnotatedTransport	LogicMap.transport
+closed-atomic	Silmaril.SSA.KrishnaswamiRunTriples.RA.Atomic.StageSound.Thms	SSA.Designated.RAV.Atomic	aPart_run_triple CDerOn.run_triple_atomic CDerOn.run_triple_inst
+inner-equations	Silmaril.SSA.KrishnaswamiRunTriples.Conc.EqTEqPoolR.Thms	SSA.Lockset.Ref.CDerOn	eq_sound_poolR_inner
