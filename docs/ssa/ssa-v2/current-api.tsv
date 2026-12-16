@@ -234,3 +234,15 @@ base-records	Silmaril.SSA.BaseRuleRepair.Protected.Thms	SSA.BaseRuleRepair	meet_
 12758	Silmaril.SSA.Krishnaswami9BA.RA.PoolAdequacy.Thms	SSA.RAV	safeD_poolTripleV safeD_poolTripleTotalV
 12758	Silmaril.SSA.Krishnaswami9BA.RA.Erase.Thms	SSA.RAV.RErases	outR_eq exitsV_right exitsV_left
 T5-unit	Silmaril.SSA.EffectResults.Unit.Thms	SSA.EffectResults.Unit	solo_one det_one
+stage-typing	Silmaril.SSA.KrishnaswamiStageSound.RA.Atomic.StageSound.Thms	SSA.Designated.RAV.Atomic.CDerOn	reg_valid_stage lab_valid_stage reg_valid_inst lab_valid_inst
+fork-first	Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkFirstR.Thms	SSA.Pool.EquivR	fork_first
+fork-past	Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkPastR.Thms	SSA.Pool.EquivR	fork_past
+scheduler	Silmaril.SSA.Refinement.ScheduledContexts.Thms	SSA.Refinement.ScheduledContexts	plug subset_of_choice inner_std observed_ctx_std
+open-to-closed	Silmaril.SSA.Refinement.ClosedOutcomes.Thms	SSA.Refinement.ClosedOutcomes	subset_iff outcomes_eq
+current-view	Silmaril.SSA.Refinement.ClosedOver.Thms	SSA.Refinement.ClosedOver	poolTripleV exits_frame equiv
+loop-uniformity	Silmaril.SSA.Refinement.Uniform.Labels.Thms	SSA.Refinement.Uniform.Labels	notUnif roundRuns feedbackNotLeRet
+typed-runs	Silmaril.SSA.LocksetRuns.Thms	SSA.LocksetRuns	safeIn_of_no_roInv runs_iff typing_std
+action-bound	Silmaril.SSA.ActionTransport.Read.Thms	SSA.ActionTransport	Actions.transport Read.source Read.no_target Read.repair
+atomic-transfers	Silmaril.SSA.CASStage.Thms	SSA.CASStage	alloc_reserved cas_reserved xchg_reserved unshare_recover branches_iff derive_cas
+strong-cas	Silmaril.SSA.MixedSCBounds.Agreement.Thms	Silmaril.SSA.MixedSCBounds	cas_agrees_iff covered_cas
+whole-token	Silmaril.SSA.WholeToken.Thms	SSA.WholeToken	snapshot_iff stale visible_iff unshare
