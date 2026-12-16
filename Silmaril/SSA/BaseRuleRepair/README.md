@@ -55,6 +55,57 @@ or either intermediate typing. In particular, general stoup substitution
 cannot be treated as a lemma of the unrestricted base calculus. See
 [`Read.label_failure`](../BaseStructure/Read/Thms.lean).
 
+## Branch, arrow and reset
+
+These are the rules in `notes/lab-assertions.md` §§4.5, 4.9 and 4.11,
+with the conventions of §4.1. The proof sketches are in
+`notes/lab-assertions-proof.md` §§1.8–1.9. The pointwise β calculation
+and single-hole rewrite adapt the earlier Silmaril proofs in
+[`RuleCorrespondence`](../RuleCorrespondence/Thms.lean).
+
+| Rule | Explicit source premise | §4.1 typings used | Derived step |
+| --- | --- | --- | --- |
+| [`branch_left`, `branch_right`](Branch/Thms.lean) | The scrutinee is the indicated injection wherever the precondition holds. | Original case and substituted branch. | `change_case` derives the case with the new scrutinee at the same mode and grade, including through read-only invariance. |
+| [`arrow_ext`](Arrow/Thms.lean) | The two jumps agree in the argument context. | Both jumps there and both labels outside it. | `eta` types each expansion by abstraction, proves η at an unconstrained grade and transfers the original grade back. |
+| [`ignores_weaken`](Reset/Thms.lean) | The label ignores precise `Q`, and `Q' ⊢ Q`. | The client at `P ∗ Q`, its old reset there, and its new reset at `P ∗ Q'`. | Precision of `Q'` and typing of the client at `P ∗ Q'` follow. `absorb_entry` composes the two canonical resets before introducing the client by a stoup let. |
+
+For the case rule, carry the pure scrutinee equality down the proof as
+an additional conjunct. It restricts both branches and passes through
+frames, invariants and existential witnesses. Sub-effect steps may depend
+on the old precondition. Equality at the smaller domain lets the rewritten
+case inherit the old grade without a monotonicity assumption.
+
+For the reset proof we use [`EffectSubst`](../BaseStructure/Defs.lean)
+to type the havoc and lift its equation across two **unit** binders.
+This is an explicit algebraic assumption beyond the minimal Lean
+`EffAlg` record. It implements substitution laws related to §1.5,
+including preservation of effect predicates. The instance
+`BaseStructure.heapSubst` supplies it for heap effects. The proof
+rebuilds the bare reset at the argument binder. Neither the client,
+its reset nor the input equation needs a weakening certificate.
+
+### When the endpoint typings themselves follow
+
+* With [standard heap effects](Heap/Thms.lean), for any operation
+  contracts, `select_left` and `select_right` derive **both** the
+  substituted typing and the equation using
+  [root value β](../BasePreservation/RootBeta/Thms.lean).
+* `loose_label` weakens a typing while forgetting its output grades.
+  `expand_arrow` recovers the exact grade and mode for η.
+  `reset_weaken` derives both reset typings and the equation.
+  These one-sided results omit `roInv` in the client typing. This
+  additional restriction is absent from the endpoint-based proofs.
+  Replacement is allowed throughout.
+* With standard heap effects and an empty region axiom table,
+  [equations imply loose typings](../BasePreservation/Endpoints/Thms.lean).
+  In [`Criteria`](Criteria/Thms.lean), `arrow_iff` leaves exactly the
+  two label typings given the jump equation. `ignores_iff` leaves
+  exactly the new reset typing given the old equation, precision and
+  entailment. `variant_iff` leaves exactly the final `h[fix s t']`
+  typing given the square, decreasing body and the three ordinary
+  typings. Each criterion is necessary and sufficient in the original
+  system, including `roInv` and `replace`.
+
 ## Public import and checks
 
 Run `lake build --wfail +Silmaril.SSA.BaseRuleRepair.Thms` and
@@ -79,6 +130,18 @@ example (hs : Der Sg E (.lab .part L s K)) :
   exact (unfold_let hs body).transLab
     ((Der.stoupBetaLab (.sletLab q body) q.fst).transLab (.andBeta1 q.fst hs))
 
+-- The argument may carry names. The hypothesis of extensionality
+-- already compares two typed jumps.
+example {A : S.Ty} {Q : Assn I (A :: Γ)} {φ : Fx}
+    {v : RTm I Γ l (.lab (.arr A))} {ε : E.E (A :: Γ)}
+    (d : Der Sg E (.lab .part L v (.arr A Q φ)))
+    (j : Der Sg E (.reg .part L.wk (.app v.wk (.var .z)) Q ε)) :
+    Der Sg E (.lab .part L (.lam (.app v.wk (.var .z))) (.arr A Q φ)) :=
+  (eta d j).1
+
+#check select_left
+#check ignores_iff
+#check variant_iff
 #check variant_ungraded
 #print axioms variant
 ```

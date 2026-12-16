@@ -1,5 +1,10 @@
 module
 
+public import Silmaril.SSA.BaseRuleRepair.Arrow.Thms
+public import Silmaril.SSA.BaseRuleRepair.Branch.Thms
+public import Silmaril.SSA.BaseRuleRepair.Reset.Thms
+public import Silmaril.SSA.BaseRuleRepair.Heap.Thms
+public import Silmaril.SSA.BaseRuleRepair.Criteria.Thms
 public import Silmaril.SSA.BaseRuleRepair.Simulation.Thms
 public import Silmaril.SSA.BaseRuleRepair.Projection.Thms
 public import Silmaril.SSA.BaseRuleRepair.Variant.Thms
