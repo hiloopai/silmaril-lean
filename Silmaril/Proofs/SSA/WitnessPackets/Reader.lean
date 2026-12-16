@@ -20,7 +20,7 @@ def shift (P : Assn (model N) (A :: Γ)) (B : sig.Ty) : Assn (model N) (A :: B :
 def insert (P : Assn (model N) (A :: Z :: Γ)) (B : sig.Ty) : Assn (model N) (A :: Z :: B :: Γ) :=
   P.map (fun δ => ((δ.1.1.1, δ.1.2), δ.2)) (fun _ _ => rfl)
 
-def entry (Q : Assn (model N) (A :: Z :: Γ)) (P : Assn (model N) (A :: Γ)) :=
+def entry (Q : Assn (model N) (A :: Z :: Γ)) (P : Assn (model N) (A :: Γ)) : Assn (model N) (Z :: Γ) :=
   (Q.star (shift P Z)).ex
 
 def release (Q : Assn (model N) Γ) (v : Var Γ A) : RTm (model N) Γ (.arr A) .reg :=
@@ -110,7 +110,8 @@ theorem read_at {Q : Assn (model N) (A :: Γ)} (hq : ∀ γ, (Q.fam γ).Determin
   have g := release_type (precise hq) (shift P A) .z
   rw [shift_var] at g
   have a : D (.reg .part L (reader Q) R Fx.none) := by
-    refine .subEffectReg (.observe (𝓔 := effects N) (ε := (effects N).inhale) (.var v) f (.conseq g ?_)) (Fx.le_none _)
+    refine .subEffectReg (.observe (𝓔 := effects N) (ε := (effects N).inhale)
+      (.var v) f (.conseq g ?_)) (Fx.le_none _)
     rintro ⟨γ, x⟩ w ⟨hw, eq⟩
     change x = (model N).val (.var v) γ at eq
     subst x

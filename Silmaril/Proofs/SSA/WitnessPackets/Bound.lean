@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.WitnessPackets.Names.Defs
+import Silmaril.SSA.BasePreservation.Endpoints.Thms
 import Silmaril.Proofs.SSA.WitnessPackets.Basis
 import Silmaril.Proofs.SSA.WitnessPackets.Names
 
@@ -83,12 +84,15 @@ theorem packet_bound (c : q.Covers P) (γ : (model N).env Γ) (x : (model N).ty 
     B ⊆ (hidden (visible P)).sat (γ, x) ∨
       ∀ w ∈ B, ∀ k ∉ supp (γ, x) ∪ w.dom, ∃ y, k ∈ supp (𝔸 := N) y ∧ w ∈ P.sat ((γ, y), x) := by
   let F := supp (𝔸 := N) (γ, x)
+  have known : supp γ ⊆ F := by
+    rw [show F = supp γ ∪ supp x from supp_prod _ _]
+    exact Finset.subset_union_left
   obtain ⟨z, p, hp, hd⟩ := unoccupied q γ x F
   by_cases hz : supp (𝔸 := N) z ⊆ F
   · left
     have s : supp (𝔸 := N) (γ, z) ⊆ F := by
       rw [supp_prod]
-      exact Finset.union_subset (by rw [show F = supp γ ∪ supp x from supp_prod _ _]; exact Finset.subset_union_left) hz
+      exact Finset.union_subset known hz
     have hx := reached hp (hd.mono_right s)
     intro w hw
     obtain ⟨π, fix, away⟩ := exists_fresh_perm p.dom F w.dom hd
@@ -123,5 +127,19 @@ theorem inputCover_of_one (c : q.Covers P)
   · obtain ⟨a, rfl⟩ := Finset.card_eq_one.mp e
     obtain ⟨y, ay, py⟩ := h w hw a (Finset.disjoint_singleton_left.mp fresh)
     exact ⟨y, Finset.singleton_subset_iff.mpr ay, py⟩
+
+local notation "D" => Der (specs N) (HeapTypicality.effects N)
+
+theorem base_obstruction (h : ∃ Γ Y, ExFailure N Γ Y) :
+    ∃ (Γ : Ctx sig) (b : SBase) (C A : sig.Ty)
+      (t u : RTm (model N) Γ (.arr C) (.lab (.arr A))) (P : Assn (model N) (A :: .base b :: Γ)),
+      let L := LTyR.arr (I := model N) (Γ := Γ) C .top .one
+      let B := LTyR.arr A P .none
+      Upward B ∧ D (.eqLab L.wk t.wk u.wk B) ∧ ¬ D (.eqLab L t u B.ex) ∧ ¬ InputCover P := by
+  obtain ⟨Γ, b, C, A, t, u, P, up, d, bad⟩ := base_failure_iff.mp h
+  obtain ⟨dt, du⟩ := BasePreservation.Endpoints.label (fun _ _ _ _ h => h) d
+  refine ⟨Γ, b, C, A, t, u, P, up, d, bad, fun ok => ?_⟩
+  obtain ⟨_, c⟩ := packet_of_basis ok
+  exact bad (ex_arrow c ⟨dt, du, d⟩).equation
 
 end SSA.WitnessPackets.Proofs

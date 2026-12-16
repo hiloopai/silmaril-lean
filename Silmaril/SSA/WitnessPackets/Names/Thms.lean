@@ -19,15 +19,20 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy}
   {A Y : sig.Ty} {L : LTyR (model N) Γ l} {P : Assn (model N) (A :: Y :: Γ)}
   {φ : Fx} {t u : RTm (model N) Γ l (.lab (.arr A))}
 
-/-- Keep the argument sort and its alias pattern. Rename the missing
-names and store the inverse renaming in a finite ghost heap. -/
-theorem packet_of_spare (h : SpareNames P) : ∃ q : Packet N Γ A A, q.Covers P :=
-  Proofs.packet_of_spare h
+/-- Keep the argument sort and its alias pattern. Pass the argument directly
+where it is visible. Else rename the missing names and store the inverse
+renaming in a finite ghost heap. The same reader handles both cases. -/
+theorem packet_of_basis (c : InputCover P) : ∃ q : Packet N Γ A A, q.Covers P :=
+  Proofs.packet_of_basis c
 
-/-- The input test for this construction can be made on minimal heaps alone. -/
+/-- Spare names can be tested on minimal heaps alone. -/
 theorem spare_iff_basis :
     SpareNames P ↔ ∀ γ x w, w ∈ (basis (hidden P)).sat (γ, x) → Supplies P γ x w :=
   Proofs.spare_iff_basis
+
+/-- Spare names on all inputs suffice, without a separate visibility test. -/
+theorem packet_of_spare (h : SpareNames P) : ∃ q : Packet N Γ A A, q.Covers P :=
+  packet_of_basis fun γ x => .inr (spare_iff_basis.mp h γ x)
 
 /-- Exact finite list of tests at a fixed input. Only the set of
 external pointers used as keys matters, up to permutation. -/
@@ -56,7 +61,8 @@ argument. Only minimal heaps of the union over witnesses are tested. -/
 theorem ex_of_basis (c : InputCover P)
     (d : TypedEquation (specs N) (effects N) L.wk t.wk u.wk (.arr A P φ)) :
     TypedEquation (specs N) (effects N) L t u (.arr A (hidden P) φ) :=
-  Proofs.ex_of_basis c d
+  let ⟨_, h⟩ := packet_of_basis c
+  ex_arrow h d
 
 /-- Any covering packet, with an arbitrary key sort, requires either
 visibility on every minimal footprint or the ability to expose any one
@@ -73,6 +79,12 @@ packet can extend the input test. Other derivations may still hide the witness. 
 theorem inputCover_of_one {Z : sig.Ty} {q : Packet N Γ A Z} (c : q.Covers P)
     (n : ∀ γ x, ((hidden P).sat (γ, x)).Nonempty → missing γ x ≤ 1) : InputCover P :=
   Proofs.inputCover_of_one c n
+
+/-- Exact criterion for the existence of a covering packet of *any* key
+sort, when each admitted argument introduces at most one distinct name. -/
+theorem packet_iff_of_one (n : ∀ γ x, ((hidden P).sat (γ, x)).Nonempty → missing γ x ≤ 1) :
+    (∃ Z, ∃ q : Packet N Γ A Z, q.Covers P) ↔ InputCover P :=
+  ⟨fun ⟨_, _, c⟩ => inputCover_of_one c n, fun c => ⟨A, packet_of_basis c⟩⟩
 
 /-- A failure of the unrestricted rule must have a single-entry, single-exit
 instance failing both tests at the same environment and argument. The minimal
