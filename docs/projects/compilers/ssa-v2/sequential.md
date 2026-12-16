@@ -88,13 +88,23 @@ of a hypothesis. Checked items refer to the stated scope only.
   and the entire computational metalanguage theorem (§§0.4, 10).
 - [x] §8.11. The [answer-object theorem](../../../../Silmaril/SSA/Krishnaswami/Model/AnswerObject/Thms.lean) preserves the noncommutative counterexample
   `evalBoth_not_mul_list` to using arbitrary answers.
-- [ ] §8.12. Logical predicate, reindexing and fundamental lemmas,
-  `EEC.Interp.validates_pure`. Source term semantics requires an Elgot
-  model even for this result. **Gap** Match the weaker paper hypotheses.
+- [x] §8.12. The pinned `EEC.Interp.validates_pure` uses the full
+  interpreter. [Silmaril’s pure interpreter](../../../../Silmaril/SSA/ModelPurity/README.md)
+  uses neither iteration operator. `PureInterp.fundamental`,
+  `good_ret` and `good_lab` recover the two purity conclusions
+  for the model of §8.1. `val_agrees` and `cmp_agrees` compare
+  the interpretations in an Elgot model.
+- [x] §8.7, §8.12. `pres_iff_pure` characterizes semantic purity
+  on good copowers. `ceq_closure` and `veq_closure` prove
+  conservativity of closing a uniformity side condition under
+  derivable equality. This leaves open whether all semantically
+  pure terms are provably equal to syntactically pure terms.
 - [ ] §11.1 additions. Relations with reachability, powerset equivalence,
   relational EEC and model transport (`TypeModel.relEquiv_iter`). Preserve `not_inl_eqv_inr` and
   `not_inl_ceq_inr` under their signature restrictions. The EEC
-  separation proof uses `Side.none`.
+  separation proof uses `Side.none`. Silmaril’s
+  [relational uniformity](../../../../Silmaril/SSA/ModelPurity/Uniformity/Thms.lean)
+  extends the EEC separation argument to a theory with uniformity.
 
 ## Completeness
 

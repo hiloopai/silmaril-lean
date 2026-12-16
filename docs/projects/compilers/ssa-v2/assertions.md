@@ -54,8 +54,16 @@ tree calculus changes the semantics.
   allow nondeterminism in this finite-return semantics.
   `simulation_needs_safety` exhibits failure without safety of
   the simulation. Compare the different (M6) in [executions](#executions).
-- [ ] Powerset §§6–8. Match the ghost operations and heap model
-  (M7–M8). Check the refined rules and results (S1–S9), (T1–T3)
+- [x] Powerset (M7–M8). For finite maps with observable, reusable
+  addresses, `Heap.op_exact` and `Heap.op_commutes` cover
+  primitive instructions. `regions_commute` lifts independence
+  through compositional region derivations at a fixed environment,
+  including loops. `Heap.alloc_free_dependent` and
+  `Heap.temporary_not_exact` show why allocation versus freeing
+  and exactness of sequential composition need care. These are
+  distinct from (M8/M12) for nominal trees below.
+- [ ] Powerset §§6–8. Match the ghost operations to the syntax.
+  Check the refined rules and results (S1–S9), (T1–T3)
   and (C0–C4). `sound_lab` covers unrefined equations.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
@@ -167,9 +175,14 @@ beside an environment.
 Use the two-thread note (`lab-assertions-par.md`) with its original section numbering and
 the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
 
-- [ ] §§1–2, 6.1–6.5. Preserve the `par` and `spawn` readings.
-  **Negative** `par_seq_fails`, `par_not_congr` and
-  `not_roInv_spawn`. **Gap** The term-level spawn counterexample.
+- [ ] §§1–2, 6.1–6.5. Compare the `par` and `spawn` readings and
+  the scope of `par_seq_fails`, `par_not_congr` and `not_roInv_spawn`.
+- [x] **Negative** §§1.5, 6.2, 10.11. A [new typed reader and
+  spawner](../../../../Silmaril/SSA/SpawnLaws/README.md#terms-and-effects)
+  give `heap_counterexample` and `not_valid_inv`. The main
+  thread owns the empty part after transferring the cell.
+  The unsafe continuation uses the invalid stronger postcondition.
+  Derivability of the component terms does not type this composition.
 - [ ] §§7.1–7.4 (A1–A3). Movability, locality, projection/reconstruction
   for two threads, `par_congr_nom`, `AgreeNom.bind` and
   `AgreeNom.dagger`. **Gap** Connect branching environments to
@@ -199,10 +212,14 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   preserving divergence. `spawn_ro` covers the leaf transferring
   the child. **Gap** Iteration, a spawn effect and equation theory,
   and a shared nonempty resource.
-- [ ] §10.12 (A6). `Sched.out_inter_seq`, both orders under locality
-  and progress, total triple and one closed spawn. **Gap** Sequential
-  image of terms, arbitrary pools, multiple spawns, loops and lock
-  interference. Compare the later fork calculus by translation.
+- [x] §10.12 (A6). Beyond `Sched.out_inter_seq`, `serial_reg`
+  and `serial_lab` compare framed outcomes, including divergence,
+  of first-layer `RTm` terms with their sequential images.
+  They use the hypotheses of `Ref.Der.sound`, progress and
+  `NoInhale`. `par_total` is a semantic rule.
+- [ ] §10.12 (A6). `serialS` translates `STm` syntactically.
+  Compare the semantics of escaping children, multiple spawns
+  inside loops, lock interference and the later fork calculus.
 
 ## RA
 

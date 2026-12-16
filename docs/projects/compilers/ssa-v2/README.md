@@ -135,7 +135,9 @@ and precision of newly created locks. Include all four in a release.
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
 [further changes through 6f25f34](delta-later.tsv).
-[Decisions 41–42](corrections.md#preconditions-and-typing) change the
-scope of four side conditions and the treatment of unreachable exits. The source
-indices and line numbers stay tied to the reference revision. New
-Silmaril results and changes in hypotheses need their own evidence.
+The [changes through 7c2ae0a](delta-typing.tsv) include
+[decisions 41–42](corrections.md#preconditions-and-typing) on
+preconditions and unreachable exits and the
+[proposed ghost calculus](corrections.md#proposed-ghost-calculus).
+The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
+stay tied to the reference revision.

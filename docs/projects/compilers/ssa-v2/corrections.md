@@ -186,8 +186,10 @@ both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-poo
 
 ## Preconditions and typing
 
-The [third path list](delta-typing.tsv) starts at `6f25f34`.
-Two decisions affect (S7).
+The [third path list](delta-typing.tsv) runs from `6f25f34` to
+`7c2ae0a87f4fb7670f38801690d18cbb088e7fb1`. In total since
+the pin, 18 Lean topics and one note were added. Another 87 Lean
+files and seven notes changed. Two decisions affect (S7).
 
 - **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
   In `notes/concurrent/{syntax,equations,theorems}.md` and
@@ -206,12 +208,49 @@ Two decisions affect (S7).
   `SubD.bot` is a subtyping rule in its own right. Recheck
   arrow η without universal effect comparison at bottom.
 
-Both commits change notes only. At `5728aa7` the implementation
+Both decision commits change notes only. At `5728aa7` the implementation
 still has the global side conditions and the `CEffAlg.le_bot`
 and guarded `pred_le` fields in `lean/SSA/Conc/EffAlg.lean`.
-The intervening `3d176ca5da6ef2c9d3d84ef896eb4e45d505911c`
-adds `lean/SSA/Thread/PoolSloppy.lean`, **outside** the root
-at this revision. `SSA.Sys.mark_inf_cases` and
-`SSA.Pool.GInv.move` concern infinite marked runs and an
-invariant for exchanges. This is Krishnaswami’s separate approach
-to (P7) for the revised calculus.
+`a07cd4110376371e62c806eceb828d0da7123a3c` implements decision
+42, including the revised proof of `SSA.Ref.CDerOn.arr_eta`.
+At `7c2ae0a` decision 41 still needs to be implemented.
+
+For Krishnaswami’s independent approach to (P7) on the revised
+calculus, `3d176ca` adds `lean/SSA/Thread/PoolSloppy.lean` and
+`ad3f0d0` adds `lean/SSA/Thread/PoolSloppyBeside.lean`.
+`SSA.Sys.mark_inf_cases`, `SSA.Pool.GInv.move` and
+`SSA.Pool.Env.Named.sloppy` cover marked infinite runs, an
+invariant for exchanges and placing the pool beside an environment.
+Both topics are **outside the root** at `7c2ae0a`.
+
+## Proposed ghost calculus
+
+`notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
+line numbers apply there only. Krishnaswami proposes replacing
+several rules. Keep the original judgments and counterexamples
+available when evaluating the proposal.
+
+- [ ] Lines 1–44. Distinguish real actions, ghost observations
+  and specification code. State atomicity and which steps
+  preserve every frame.
+- [ ] Lines 45–72. Separate computational and ghost variables.
+  Restrict the free variables of code. Give both substitutions
+  and track the binders of formulas and thread annotations.
+- [ ] Lines 73–132. Type functional observation, atomic havoc
+  of a precise part and binary choice (`flip`). A replacement
+  by havoc must fit every frame the old part accepted. Prove
+  nonblocking and check name restrictions. Specify all effect
+  predicates, including `exec`. Choice is excluded from
+  read-only code because duplicating it can change the result.
+- [ ] Lines 133–166. Recheck laws after removing inhale, exhale
+  and ghost name creation. Keep allocation and free as real
+  actions. Prove or refute exact havoc and havoc before a write
+  beside other threads, the choice laws and the derived order.
+- [ ] Lines 167–178. **Open** (S12) Give the exact observation
+  relation for projecting away ghost steps and tokens. Show
+  that erasure removes ghost variables and annotations for
+  executable terms, retaining computational thread operations.
+- [ ] Lines 179–219. **Open** Fix the status of general atomic
+  replacement, choice as a generator, admissible havoc names
+  and the use of decision 41. The note ends with implementation
+  order and references.

@@ -1,6 +1,16 @@
 path	change
+lean/SSA/Conc/EffAlg.lean	modified
+lean/SSA/Conc/MetaEta.lean	modified
+lean/SSA/Conc/MetaInv.lean	modified
+lean/SSA/Conc/Sound.lean	modified
+lean/SSA/Ref/Assn.lean	modified
+lean/SSA/Ref/Judge.lean	modified
+lean/SSA/Std/Eff.lean	modified
 lean/SSA/Thread/PoolSloppy.lean	added
+lean/SSA/Thread/PoolSloppyBeside.lean	added
+notes/concurrent/README.md	modified
 notes/concurrent/equations.md	modified
+notes/concurrent/ghost.md	added
 notes/concurrent/lean.md	modified
 notes/concurrent/syntax.md	modified
 notes/concurrent/theorems.md	modified

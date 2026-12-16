@@ -117,6 +117,53 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `lab-assertions-*.md` notes. Other entries refer to the
 [Silmaril comparisons](integration.md).
 
+Checked at Silmaril `610948c2072b4b8e7109baf38331112c738bc41f`.
+Separate clients resolved all **194 names** through their **66 public
+imports**. The index contains 190 theorems and four definitions.
+The headers and their dependencies passed warning-as-error builds,
+fresh replay and transitive axiom checks in two batches.
+
+| Batch | Lean roots | Silmaril modules | Constant entries | Theorem entries |
+| --- | ---: | ---: | ---: | ---: |
+| Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
+| Additional purity, powerset heap and spawn proofs | 6 | 379 | 11,736 | 8,189 |
+
+The first batch ran at `b99de2d8a811badc06341b3d41d8047ae1c082ee`.
+Its modules and package manifest were unchanged at the second revision.
+The batches overlap. They include proof modules and worked examples.
+For native indexed LambdaSSA the replay roots were `SCF.Validation`
+and `Institution.Exact`. The comparisons of instruction sites and
+mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
+have independent checks in the linked guides.
+
+Run this from the repository root to build the indexed headers and
+inspect each type through the specified import alone. For fresh replay
+and a transitive audit use the procedure [below](#checking-a-silmaril-checkout)
+on the imports of interest. Absence of extra axioms does not establish
+that an interpretation meets a theorem's hypotheses.
+
+```sh
+set -eu
+list=docs/projects/compilers/ssa-v2/extensions.tsv
+lake --wfail build $(tail -n +2 "$list" | cut -f3 | sort -u | sed 's/^/+/')
+lake env python3 - "$list" <<'PY'
+import csv
+import subprocess
+import sys
+from collections import defaultdict
+
+groups = defaultdict(list)
+with open(sys.argv[1]) as f:
+    for row in csv.DictReader(f, delimiter="\t"):
+        groups[row["import"]].append(row["declaration"])
+for header, names in groups.items():
+    code = ["module", f"import {header}"]
+    code.extend(f"#check @{name}" for name in names)
+    subprocess.run(["lean", "-DwarningAsError=true", "--stdin"],
+                   input="\n".join(code), text=True, check=True)
+PY
+```
+
 ### Using the pool bridge
 
 This client combines Krishnaswami’s pinned standard context theorem
