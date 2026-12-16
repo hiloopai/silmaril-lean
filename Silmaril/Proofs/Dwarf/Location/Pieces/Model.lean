@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Location.Pieces.Model.Defs
 import Silmaril.Proofs.Dwarf.Location.Pieces.Values
+import Silmaril.Proofs.Dwarf.Location.Pieces.Observation
 import Silmaril.Dwarf.Location.Control.Thms
 
 public section
@@ -58,7 +59,7 @@ theorem map_ok {α β ε : Type} (f : ε → β) (x : Except ε α) (a : α) :
 theorem check_iff (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) :
     check l m fb fuel e = .ok true ↔ TrueWithin l m fb fuel e := by
   simp only [check, observe, bind_ok, describe_iff, map_ok, pure, Except.pure,
-    Except.ok.injEq, decide_eq_true_eq, TrueWithin]
+    Except.ok.injEq, decide_eq_true_eq, TrueWithin, ← observes_iff]
   constructor
   · rintro ⟨ps, ⟨d, hd, hp⟩, ok⟩
     exact ⟨d, ps, hd, hp, (matches_iff _ _ _ _ _ hp).mp ok⟩

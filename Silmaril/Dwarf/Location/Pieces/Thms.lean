@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Location.Pieces.Defs
 public import Silmaril.Dwarf.Location.Control.Thms
 import Silmaril.Proofs.Dwarf.Location.Pieces.Values
+import Silmaril.Proofs.Dwarf.Location.Pieces.Observation
 import Silmaril.Proofs.Dwarf.Location.Pieces.Model
 import Silmaril.Proofs.Dwarf.Location.Pieces.Decode
 import Silmaril.Proofs.Dwarf.Location.Pieces.Selection
@@ -61,5 +62,15 @@ theorem checkAtPC_sound (ls : Locals) (frames : Locations) (scope : List Span) (
 theorem check_iff (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) :
     check l m fb fuel e = .ok true ↔ TrueWithin l m fb fuel e :=
   Proofs.Dwarf.Location.Pieces.check_iff l m fb fuel e
+
+/-- A fragment reads exactly the matching register, memory, value or hole. -/
+theorem obtains_iff (f : Piece) (m : Machine) (fb : Option Nat) (p : Part) :
+    f.read m fb = .ok p ↔ Obtains m fb f p :=
+  Proofs.Dwarf.Location.Pieces.obtains_iff f m fb p
+
+/-- Cover all object bits with independently specified slices in address order. -/
+theorem observes_iff (d : Description) (m : Machine) (fb : Option Nat) (bits : Nat)
+    (ps : List Part) : d.read m fb bits = .ok ps ↔ Observes d m fb bits ps :=
+  Proofs.Dwarf.Location.Pieces.observes_iff d m fb bits ps
 
 end Silmaril.Dwarf.Location.Pieces

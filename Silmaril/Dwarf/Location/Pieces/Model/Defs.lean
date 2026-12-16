@@ -101,6 +101,6 @@ def Describes (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat)
 /-- Require an execution for each computed piece and agreement with the
 independent expected bit fields and optional allocation layout. -/
 def TrueWithin (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) : Prop :=
-  ∃ d ps, Describes l m fb fuel d ∧ d.read m fb e.bits = .ok ps ∧ Agrees e ps
+  ∃ d ps, Describes l m fb fuel d ∧ Observes d m fb e.bits ps ∧ Agrees e ps
 
 end Silmaril.Dwarf.Location.Pieces
