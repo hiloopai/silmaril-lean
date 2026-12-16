@@ -19,6 +19,16 @@ function cell(value, min = -0x80000000) {
 // Lean Char.toLower folds ASCII A-Z only.
 const key = name => name.replace(/[A-Z]/g, c => c.toLowerCase());
 
+// Compiler results are immutable. Detach plain JSON restored from disk so
+// edits to the caller's copy cannot change the base of a later extension.
+function snapshot(program) {
+  const frozen = xs => Object.isFrozen(xs) && xs.every(Object.isFrozen);
+  if (Object.isFrozen(program) && frozen(program.code) && frozen(program.directory)) return program;
+  const copy = xs => Object.freeze(xs.map(pair => Object.freeze([...pair])));
+  return Object.freeze({ entry: program.entry, layout: program.layout,
+    code: copy(program.code), directory: copy(program.directory) });
+}
+
 /** A private Core instance. Provider instances may be shared explicitly. */
 export class Engine {
   #vm;
@@ -115,6 +125,7 @@ export class Engine {
   /** Install compiler output. A failed append leaves exactly the installed prefix. */
   load(program) {
     if (program.layout !== this.#layout) throw new Error('Incompatible builtin word table');
+    program = snapshot(program);
     const directory = new Map(program.directory);
     let status = this.reset();
     if (status !== Status.ok) return status;
@@ -133,7 +144,8 @@ export class Engine {
   /** Append without entering. Retry a refused append by calling extend() again. */
   extend(batch = this.#pending?.batch) {
     if (this.#busy) throw new Error('Cannot reenter an active engine');
-    if (!batch || !this.#resident || batch.base !== this.#resident) {
+    if (!batch) throw new Error('No pending extension');
+    if (!this.#resident || batch.base !== this.#resident) {
       throw new Error('Extension requires the current resident');
     }
     if (this.#pending && this.#pending.batch !== batch) throw new Error('Incomplete extension');

@@ -190,7 +190,8 @@ entry into the partial suffix are blocked. Call `vm.extend()` to retry from
 the first refusal. A hard page cap will keep refusing. To discard a partial
 batch, reload `vm.resident`, which clears both stacks. A successful raw
 `append` outside this protocol invalidates `vm.resident`. Load a complete
-program before extending again. Keep any restored program objects immutable.
+program before extending again. Loading plain JSON takes a snapshot. Use
+`vm.resident` as the base when extending a restored program.
 
 ## What the checks establish
 

@@ -45,9 +45,11 @@ async function resident(c) {
   ok(vm.push(35));
   halt(vm, [7]);
 
-  const restored = JSON.parse(JSON.stringify(gcd));
+  const restored = Object.freeze(JSON.parse(JSON.stringify(gcd)));
   const second = new Engine({ module: new WebAssembly.Module(build.bytes), layout: build.layout });
   ok(second.load(restored));
+  restored.code[0][1] = 0;
+  assert.equal(second.resident.code[0][1], 1071);
   halt(second, [21]);
   assert.deepEqual(vm.stack(), [7]);
   ok(vm.load(await build.compile(': w 1 ; : first w ; : W 2 ; first w')));
@@ -100,6 +102,13 @@ async function resident(c) {
   assert.equal(vm.depth, n);
   assert.equal(vm.step(), S.halt);
   for (let i = 0; i < n; i++) assert.equal(vm.peek(i), n - 1 - i);
+  const suffix = await build.extend(vm.resident, '2 +');
+  assert.equal(suffix.entry, n + 1);
+  ok(vm.extend(suffix));
+  ok(vm.enter(suffix.entry));
+  assert.equal(vm.drive(), S.halt);
+  assert.equal(vm.depth, n);
+  assert.equal(vm.peek(), n + 1);
   console.log('Resident reuse, signed arithmetic, 20,000 recursive calls and 100,001 instructions passed');
 }
 
@@ -196,6 +205,7 @@ async function extension(c) {
   halt(capped, [11]);
   ok(capped.load(base));
   assert.equal(capped.pending, null);
+  assert.throws(() => capped.extend(), /No pending/);
   ok(capped.extend(small));
   ok(capped.enter(small.entry));
   halt(capped, [11]);
