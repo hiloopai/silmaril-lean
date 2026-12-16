@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Dwarf.Line.Thms
+import Silmaril.Dwarf.Line.FileChecks
 
 /-! # Kernel checks of the DWARF line machine and source contract -/
 

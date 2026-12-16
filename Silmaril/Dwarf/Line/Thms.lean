@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Line.Defs
 import Silmaril.Proofs.Dwarf.Line.Matrix
 import Silmaril.Proofs.Dwarf.Line.Order
 import Silmaril.Proofs.Dwarf.Line.Paths
+import Silmaril.Proofs.Dwarf.Line.Files
 import Silmaril.Proofs.Dwarf.Line.Decoder
 
 /-! # DWARF line program refinement, range semantics and source validation -/
@@ -82,6 +83,24 @@ theorem validateEvents_iff (es : List Entry) (pcs : List PC) (expected : PC → 
 theorem Fields.path_iff (c rest : Wire.Cursor) (xs : Path) :
     path c = .ok (xs, rest) ↔ PathField c xs rest :=
   Proofs.Dwarf.Line.path_iff c rest xs
+
+/-- The selected string entry and its terminated bytes belong to the DWO. -/
+theorem splitString_sound {e : Wire.Endian} {sections : Info.Sections} {fmt : Wire.Format}
+    {i : Nat} {name : Path} (ok : splitString e sections fmt i = .ok name) :
+    SplitString e sections fmt i name :=
+  Proofs.Dwarf.Line.splitString_sound ok
+
+theorem anchor_iff (base part full : Path) :
+    anchor base part = full ↔ Anchored base part full :=
+  Proofs.Dwarf.Line.anchor_iff base part full
+
+theorem FileKey.resolvePosix_iff (key : FileKey) (imageDir full : Path) :
+    key.resolvePosix imageDir = some full ↔ key.Names imageDir full :=
+  Proofs.Dwarf.Line.resolvePosix_iff key imageDir full
+
+theorem FileKey.Names.unique {k : FileKey} {base a b : Path}
+    (ha : k.Names base a) (hb : k.Names base b) : a = b :=
+  Option.some.inj (((k.resolvePosix_iff base a).mpr ha).symm.trans ((k.resolvePosix_iff base b).mpr hb))
 
 theorem Grammar.read_iff {α : Type} (g : Grammar α) (c rest : Wire.Cursor) (x : α) :
     g.read c = .ok (x, rest) ↔ g.Accepts c x rest :=

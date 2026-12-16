@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Line.Header
 public import Silmaril.Dwarf.Line.Ranges
+public import Silmaril.Dwarf.Line.Files
 
 /-!
 # DWARF line number information
