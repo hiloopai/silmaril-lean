@@ -117,7 +117,10 @@ formulas.
 
 The loop comparison adds finite coverage to `LoopHypFin` and carries
 soundness at `BdrySound`. `AdvFSound` carries the invariant after a local
-step. These are separate from the preceding structures. Neither the
+step. [`local_first_sound`](../../../Silmaril/SSA/KrishnaswamiGuarded/Thread/PoolLocalFirst/Thms.lean)
+requires total safety (`Machine.SafeDTotRev` with the totality flag proved)
+and locality of the prefix, and soundness of the starting pool.
+These are separate from the preceding structures. Neither the
 run rules nor the simulations identify run validity with tree safety.
 
 ## Source, imports and checks
@@ -140,7 +143,8 @@ imports the previous release and the Generic, Models, SC and RA layers.
 Apply the longest matching component prefix in
 [guarded-names.tsv](guarded-names.tsv) to the source name.
 Otherwise use the [preceding lookup](krishnaswami-syntax.md#full-import-and-name-lookup).
-Interpretation-indexed types use `SSA.Guarded`. New pool and machine
+The new field changes the record type, so declarations indexed by that
+record use `SSA.Guarded`. New pool and machine
 results extend `SSA.Pool` and `SSA.RAV` directly. Existing constants
 and old SC aliases keep their meanings.
 
