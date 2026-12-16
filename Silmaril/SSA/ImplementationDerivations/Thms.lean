@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.ImplementationDerivations.Defs
+public import Silmaril.SSA.ImplementationDerivations.Bridge.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.Sound.Thms
 import Silmaril.Proofs.SSA.ImplementationDerivations.Rules
 import Silmaril.Proofs.SSA.ImplementationDerivations.Calls
@@ -21,6 +22,18 @@ variable {E : CEffAlg T} {D : CEffAlg (B.threads T)}
   {F : Translation T B} {G : Effects B E D}
   {U : Specs I} {V : Specs B.model} {X : CAx T} {Y : CAx (B.threads T)}
   {L : LTyR T.parts Γ l} {P Z : CAssn T Γ} {b : Bool}
+
+/-- One typing with a formal argument and a specification ghost suffices
+for every instance in `Actions.typed` when the target axioms admit substitution. -/
+theorem instantiate (closed : CAx.SubstClosed Y) {f : S.EOp} (c : Body (B.threads T) f)
+    (d : CDer V D Y (.reg .tot
+      (.arr _ (liftA T ((U.sp f).postAt (Γ := [(U.sp f).G, S.esrc f]) (.var (.s .z)) (.var .z))) Fx.one)
+      (c.subst (ImplementationMaps.argument (.var (.s .z))))
+      (liftA T ((U.sp f).preAt (.var (.s .z)) (.var .z))) (G.send (E.act f (.var (.s .z))))))
+    (v : Tm S .pure Γ (S.esrc f)) (e : Tm S .pure Γ (U.sp f).G) :
+    CDer V D Y (.reg .tot (.arr _ (liftA T ((U.sp f).postAt v e)) Fx.one)
+      (c.subst (ImplementationMaps.argument v)) (liftA T ((U.sp f).preAt v e)) (G.send (E.act f v))) :=
+  Proofs.instantiate closed c d v e
 
 /-- A framed call in either mode needs no axiom or commutation premise. -/
 theorem Actions.typed_call (H : Actions F G U V Y) {m : Mode} {f : S.EOp} {a : D.E Γ}

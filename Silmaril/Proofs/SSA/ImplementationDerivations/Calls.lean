@@ -19,6 +19,20 @@ variable {E : CEffAlg T} {D : CEffAlg (B.threads T)}
   {U : Specs I} {V : Specs B.model} {X : CAx T} {Y : CAx (B.threads T)}
   {L : LTyR T.parts Γ l} {P Z : CAssn T Γ} {b : Bool}
 
+theorem instantiate (closed : CAx.SubstClosed Y) {f : S.EOp} (c : Body (B.threads T) f)
+    (d : CDer V D Y (.reg .tot
+      (.arr _ (liftA T ((U.sp f).postAt (Γ := [(U.sp f).G, S.esrc f]) (.var (.s .z)) (.var .z))) Fx.one)
+      (c.subst (ImplementationMaps.argument (.var (.s .z))))
+      (liftA T ((U.sp f).preAt (.var (.s .z)) (.var .z))) (G.send (E.act f (.var (.s .z))))))
+    (v : Tm S .pure Γ (S.esrc f)) (e : Tm S .pure Γ (U.sp f).G) :
+    CDer V D Y (.reg .tot (.arr _ (liftA T ((U.sp f).postAt v e)) Fx.one)
+      (c.subst (ImplementationMaps.argument v)) (liftA T ((U.sp f).preAt v e)) (G.send (E.act f v))) := by
+  let σ : Subst [(U.sp f).G, S.esrc f] Γ := (ImplementationMaps.argument v).cons e
+  have hs := d.subst' closed σ
+  simp only [CJudg.subst, LTyR.substS_arr, CTm.subst_subst, ImplementationMaps.argument_comp,
+    ← G.subst, E.subst_act, liftA_substS, Spec.postAt_substS, Spec.preAt_substS] at hs
+  simpa only [Tm.subst, σ, ImplementationMaps.argument, Subst.cons, Tm.up_pure] using hs
+
 variable (H : Actions F G U V Y) {m : Mode} {f : S.EOp}
   (v : Tm S .pure Γ (S.esrc f)) (e : Tm S .pure Γ (U.sp f).G)
   {r r' : CTm (B.threads T) (S.etrg f :: Γ) l .reg}
