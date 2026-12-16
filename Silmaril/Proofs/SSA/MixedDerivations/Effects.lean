@@ -10,16 +10,18 @@ open _root_.SSA SSA.Nom SSA.Guarded.Ref
 variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
   {S : Sig} {I : Interpretation 𝔸 S W} (T : ThrModel I)
 
-/-- Use Krishnaswami’s three predicates, assigning only nonblocking to
-machine instructions. This builds a syntax algebra, not an effect
-soundness claim. -/
-theorem effects_exist : Nonempty (CEffAlg T) := by
+/-- Krishnaswami's effect algebra allows a constant classification
+of instructions with any nonblocking grade. The syntax alone cannot
+enforce that its read-only annotation is accurate. -/
+theorem constant_grade (g : Fx) (hg : g.has .nb) :
+    ∃ E : CEffAlg T, ∀ {Γ : Ctx S} k (v : Tm S .pure Γ (S.esrc k)) π,
+      E.pred π (E.act k v) ↔ g.has π := by
   refine' ⟨{ E := fun _ => Fx, one := Fx.one, seq := Fx.both, join := Fx.both, star := id,
-             par := Fx.both, act := fun _ _ => Fx.nbOnly, observe := Fx.one,
+             par := Fx.both, act := fun _ _ => g, observe := Fx.one,
              fork := Fx.nbOnly, joinT := fun _ => Fx.none, detach := fun _ => Fx.nbOnly,
              newlock := Fx.nbOnly, acquire := fun _ => Fx.none, acquire1 := fun _ => Fx.none,
              release := fun _ => Fx.nbOnly, destroy := fun _ => Fx.nbOnly,
-             actAny := fun _ => Fx.nbOnly, joinAny := Fx.none, detachAny := Fx.nbOnly,
+             actAny := fun _ => g, joinAny := Fx.none, detachAny := Fx.nbOnly,
              acquireAny := Fx.none, acquire1Any := Fx.none, releaseAny := Fx.nbOnly, destroyAny := Fx.nbOnly,
              wk := id, subst := fun _ => id, pred := fun π e => e.has π, le := fun _ => Fx.le,
              wk_bound := fun _ ε => ⟨ε, Fx.le_refl _, fun _ => Iff.rfl⟩,
@@ -28,7 +30,7 @@ theorem effects_exist : Nonempty (CEffAlg T) := by
              par_mono := fun h h' => Fx.both_mono h h',
              join_le := fun h h' => Fx.le_both h h',
              le_trans := fun h h' => h.trans h',
-             .. }⟩
+             .. }, fun _ _ _ => Iff.rfl⟩
   all_goals intros
   all_goals first
     | rfl
