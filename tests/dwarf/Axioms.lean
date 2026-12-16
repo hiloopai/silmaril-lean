@@ -1,12 +1,15 @@
 module
 
 import all Silmaril.Dwarf
+import all Silmaril.Dwarf.Bindings.Constants.Thms
 import all Silmaril.Dwarf.Bindings.Inheritance.Thms
 import all Silmaril.Dwarf.Bindings.Local.Thms
 import all Silmaril.Dwarf.Bindings.Projection.Thms
 import all Silmaril.Dwarf.Bindings.Sections.Thms
 import all Silmaril.Dwarf.Bindings.Thms
 import all Silmaril.Dwarf.Frame.Decoder.Thms
+import all Silmaril.Dwarf.Frame.Expression.Thms
+import all Silmaril.Dwarf.Frame.Grammar.Thms
 import all Silmaril.Dwarf.Frame.Program.Thms
 import all Silmaril.Dwarf.Frame.Recovery.Thms
 import all Silmaril.Dwarf.Frame.Scalar.Thms
@@ -19,6 +22,7 @@ import all Silmaril.Dwarf.Names.Thms
 import all Silmaril.Dwarf.Package.Thms
 import all Silmaril.Dwarf.Tables.Thms
 import all Silmaril.Dwarf.Types.Entries.Thms
+import all Silmaril.Dwarf.Types.Signatures.Thms
 import all Silmaril.Dwarf.Types.Thms
 import all Silmaril.Dwarf.Validation.Thms
 import all Silmaril.Dwarf.Wire.Thms
