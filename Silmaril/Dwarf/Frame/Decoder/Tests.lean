@@ -87,4 +87,20 @@ def instructions (bs : List UInt8) :=
       .edit (.column 7 (.valExpression [0x31]))]
 #guard instructions [0x0f, 3, 0x30] == .error (.wire 2 .truncated)
 
+/-- No embedded width. The return column 130 fits in an unsigned byte, but
+needs two ULEB bytes. Exercise both legacy headers and strict rejection. -/
+def old (v : UInt8) (ret : List UInt8) : List UInt8 :=
+  [12, 0, 0, 0, 255, 255, 255, 255, v, 0, 1, 0x78] ++ ret
+
+def metadata (bs : List UInt8) (w : Width) :=
+  (decodeFrame .little ⟨bs.toArray⟩ (some w)).map fun s =>
+    s.cies.map fun p => (p.2.width, p.2.returnReg)
+
+#guard check (old 1 [130, 0, 0, 0]) == .error (.unsupportedVersion 0 1)
+#guard check (old 3 [130, 1, 0, 0]) == .error (.unsupportedVersion 0 3)
+#guard metadata (old 1 [130, 0, 0, 0]) .w32 == .ok [(.w32, 130)]
+#guard metadata (old 3 [130, 1, 0, 0]) .w64 == .ok [(.w64, 130)]
+#guard metadata (old 2 [130, 1, 0, 0]) .w64 == .error (.unsupportedVersion 0 2)
+#guard metadata cie .w32 == .ok [(.w64, 16)]
+
 end Silmaril.Dwarf.Frame.DecoderTests

@@ -160,23 +160,33 @@ def aligned (item : Entry) (w : Width) : Except DecodeError Unit :=
   if item.start % w.bytes = 0 ∧ item.body.limit % w.bytes = 0 then .ok ()
   else .error (.misaligned item.start)
 
-def common (e : Wire.Endian) (item : Entry) : Except DecodeError Cie := do
+/-- The width in a version-4 CIE is always authoritative. A caller must opt
+in and provide the missing width for legacy version-1 and version-3 headers. -/
+def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
+    Except DecodeError Cie := do
   let byte := read (Wire.uint e 1)
   let (version, c) ← byte item.body
-  if version != 4 then throw (.unsupportedVersion item.start version)
+  let legacy ← match version, legacyWidth with
+    | 4, _ => pure none
+    | 1, some w | 3, some w => pure (some w)
+    | _, _ => throw (.unsupportedVersion item.start version)
   let (aug, c) ← byte c
   if aug != 0 then throw (.unsupportedAugmentation item.start)
-  let (size, c) ← byte c
-  let width ← match size with
-    | 4 => pure Width.w32
-    | 8 => pure Width.w64
-    | _ => throw (.unsupportedAddressSize item.start size)
+  let (width, c) ← match legacy with
+    | some w => pure (w, c)
+    | none => do
+      let (size, c) ← byte c
+      let width ← match size with
+        | 4 => pure Width.w32
+        | 8 => pure Width.w64
+        | _ => throw (.unsupportedAddressSize item.start size)
+      let (segment, c) ← byte c
+      if segment != 0 then throw (.unsupportedSegment item.start)
+      pure (width, c)
   aligned item width
-  let (segment, c) ← byte c
-  if segment != 0 then throw (.unsupportedSegment item.start)
   let (code, c) ← read Wire.uleb c
   let (data, c) ← read Wire.sleb c
-  let (ret, c) ← read Wire.uleb c
+  let (ret, c) ← if version = 1 then byte c else read Wire.uleb c
   let ops ← stream (instruction e width data) c
   let initial ← ops.mapM fun op =>
     match op with
@@ -214,17 +224,19 @@ def describe (e : Wire.Endian) (cies : List (Nat × Cie)) :
     | none => describe e cies rest
     | some ptr => (link e cies item ptr).bind fun d => (describe e cies rest).map (d :: ·)
 
-def catalog (e : Wire.Endian) (items : List Entry) : Except DecodeError (List (Nat × Cie)) :=
+def catalog (e : Wire.Endian) (legacyWidth : Option Width) (items : List Entry) :
+    Except DecodeError (List (Nat × Cie)) :=
   (items.filter (·.ciePointer.isNone)).mapM fun item =>
-    (common e item).map fun cie => (item.start, cie)
+    (common e legacyWidth item).map fun cie => (item.start, cie)
 
 end Decode
 
 /-- Read all entries before resolving any CIE pointers. Input must be the
 contents of `.debug_frame`, with relocations already applied. -/
-def decodeFrame (e : Wire.Endian) (bytes : ByteArray) : Except DecodeError DebugFrame :=
+def decodeFrame (e : Wire.Endian) (bytes : ByteArray) (legacyWidth : Option Width := none) :
+    Except DecodeError DebugFrame :=
   (Decode.stream (Decode.entry e) (.ofBytes bytes)).bind fun items =>
-    (Decode.catalog e items).bind fun cies =>
+    (Decode.catalog e legacyWidth items).bind fun cies =>
       (Decode.describe e cies items).map fun ds => ⟨cies, ds⟩
 
 end Silmaril.Dwarf.Frame

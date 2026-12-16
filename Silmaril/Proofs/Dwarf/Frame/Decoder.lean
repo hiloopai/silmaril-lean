@@ -109,14 +109,15 @@ private theorem described (e : Wire.Endian) (cies : List (Nat × Cie)) (items : 
           exact ⟨linked e cies item ptr d hl, ih tail ht⟩
 
 theorem decode_spec (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
-    (h : decodeFrame e bs = .ok s) :
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
     s.Linked ∧ ∃ items, Decode.Spans e (.ofBytes bs) items ∧
-      Decode.catalog e items = .ok s.cies ∧ Decode.describe e s.cies items = .ok s.descriptions := by
+      Decode.catalog e legacyWidth items = .ok s.cies ∧
+      Decode.describe e s.cies items = .ok s.descriptions := by
   unfold decodeFrame at h
   cases hi : Decode.stream (Decode.entry e) (.ofBytes bs) with
   | error err => simp [hi, Except.bind] at h
   | ok items =>
-    cases hc : Decode.catalog e items with
+    cases hc : Decode.catalog e legacyWidth items with
     | error err => simp [hi, hc, Except.bind] at h
     | ok cies =>
       cases hd : Decode.describe e cies items with

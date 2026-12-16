@@ -18,13 +18,14 @@ theorem Decode.entry_iff (e : Wire.Endian) (c : Wire.Cursor) (item : Decode.Entr
 /-- Every successful decode comes from a sequence of bounded contributions with
 exact identifier bytes, starting at zero and extending to the section end. -/
 theorem decodeFrame_spans (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
-    (h : decodeFrame e bs = .ok s) :
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) :
     ∃ items, Decode.Spans e (.ofBytes bs) items ∧
-      Decode.catalog e items = .ok s.cies ∧ Decode.describe e s.cies items = .ok s.descriptions :=
+      Decode.catalog e legacyWidth items = .ok s.cies ∧
+      Decode.describe e s.cies items = .ok s.descriptions :=
   (Silmaril.Proofs.Dwarf.Frame.decode_spec e bs s h).2
 
 theorem decodeFrame_linked (e : Wire.Endian) (bs : ByteArray) (s : DebugFrame)
-    (h : decodeFrame e bs = .ok s) : s.Linked :=
+    {legacyWidth : Option Width} (h : decodeFrame e bs legacyWidth = .ok s) : s.Linked :=
   (Silmaril.Proofs.Dwarf.Frame.decode_spec e bs s h).1
 
 /-- Every returned FDE has contiguous coverage over its claimed range.

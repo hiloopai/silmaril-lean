@@ -63,9 +63,24 @@ Pass the original section bytes starting at offset zero.
 
 The empty section decodes to an empty catalog. No PC then has coverage.
 An unsupported opcode or truncated operand in any entry fails the entire
-decode. Nonempty augmentation strings, legacy CIE versions 1 and 3 and
-user-defined opcodes are rejected. Compilers can emit legacy CIEs even
-when their compilation units use DWARF 4 or 5.
+decode. Nonempty augmentation strings and user-defined opcodes are rejected.
+
+### Optional legacy CIE headers
+
+Compilers can emit legacy CIEs even when their compilation units use DWARF 4
+or 5. By default, version 4 is required. If the target width is independently
+known, `decodeFrame .little bytes (some .w64)` also accepts the header layouts
+of [DWARF 2](https://dwarfstd.org/doc/dwarf-2.0.0.pdf) and
+[DWARF 3](https://dwarfstd.org/doc/Dwarf3.pdf) §§6.4.1 and 7.23.
+CIE version 1 uses a one-byte return column and version 3 uses ULEB.
+Neither includes the address and segment sizes. Only these legacy entries use
+the supplied width. Version 4 always reads its own size fields.
+
+This compatibility option retains modern record framing, alignment and
+instruction semantics. It neither infers a version from a compilation unit
+nor checks conformance to either older standard.
+
+### Guarantees for both modes
 
 `decodeFrame_linked` proves that each returned FDE links to exactly one
 returned CIE at its stated offset and that recompiling its program yields
