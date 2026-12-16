@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/frame.c" <<'C'
 #include <stdio.h>
 
-volatile unsigned long observation[8];
+volatile unsigned long observation[10];
 extern void caller(void);
 
 /* Record the expected CFA, frame pointer and return address before CALL.
@@ -21,7 +21,11 @@ __asm__(
     "movq %rbp, observation+8(%rip)\n"
     "leaq 1f(%rip), %rax\n"
     "movq %rax, observation+16(%rip)\n"
-    "call callee\n"
+    "leaq 2f(%rip), %rax\n"
+    "movq %rax, observation+64(%rip)\n"
+    "leaq callee(%rip), %rax\n"
+    "movq %rax, observation+72(%rip)\n"
+    "2: call callee\n"
     "1: addq $8, %rsp\n"
     "ret\n"
 );
@@ -46,7 +50,7 @@ __attribute__((noinline)) void callee(void) {
 
 int main(void) {
     caller();
-    for (unsigned i = 0; i < 8; i++) printf("%lu\n", observation[i]);
+    for (unsigned i = 0; i < 10; i++) printf("%lu\n", observation[i]);
     return 0;
 }
 C
@@ -66,7 +70,7 @@ for cc in "${GCC:-/usr/bin/gcc}" "${CLANG:-/usr/bin/clang}"; do
             "$tmp/fixture" > "$tmp/sample"
             lean -DautoImplicit=false -DwarningAsError=true --run tests/dwarf/FrameCompiler.lean \
                 "$tmp/section" "$tmp/sample"
-            echo "DWARF $v -O$opt unwind and negative controls passed"
+            echo "DWARF $v -O$opt call, unwind and negative controls passed"
         done
     done
 done
