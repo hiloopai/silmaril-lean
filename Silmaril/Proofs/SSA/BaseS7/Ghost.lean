@@ -125,4 +125,18 @@ theorem havoc (Q F : Assn (model N) Γ) (he : ∀ γ, (Q.sat γ).Subsingleton)
   have e := Der.exhaleInhale t he b (toMode_reg a (Mode.Below.part _))
   exact ⟨.eqEffectReg a (.symmReg e) b, e⟩
 
+theorem insert_havoc (Q F : Assn (model N) Γ) (he : ∀ γ, (Q.sat γ).Subsingleton)
+    (h : Der T E (.reg m L t (Q.star F) ε)) :
+    Der T E (.reg m L (RTm.havoc Q t) (Q.star F) ε) ∧ Der T E (.eqReg L (RTm.havoc Q t) t (Q.star F)) := by
+  obtain ⟨s⟩ := heap_structural N
+  have precise := (Silmaril.SSA.FixIgnores.precise_iff Q).mpr (fun γ _ _ _ _ _ a b _ _ => he γ a b)
+  have swap : Q.star F = F.star Q := by
+    ext γ w
+    constructor <;> rintro ⟨a, b, ha, hb, hj⟩ <;> exact ⟨b, a, hb, ha, join_comm hj⟩
+  have x := ResourceLaws.havoc_typed s.values precise (swap ▸ h)
+  rw [← swap] at x
+  have y := toMode_reg h (Mode.Below.part _)
+  have e := Der.exhaleInhale t he (toMode_reg x (Mode.Below.part _)) y
+  exact ⟨.eqEffectReg x e y, e⟩
+
 end SSA.BaseS7.Proofs
