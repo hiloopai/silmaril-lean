@@ -87,7 +87,7 @@ and single-hole rewrite adapt the earlier Silmaril proofs in
 | --- | --- | --- | --- |
 | [`branch_left`, `branch_right`](Branch/Thms.lean) | The scrutinee is the indicated injection wherever the precondition holds. | Original case and substituted branch. | `change_case` derives the case with the new scrutinee at the same mode and grade, including through read-only invariance. |
 | [`arrow_ext`](Arrow/Thms.lean) | The two jumps agree in the argument context. | Both jumps there and both labels outside it. | `eta` types each expansion by abstraction, proves η at an unconstrained grade and transfers the original grade back. |
-| [`ignores_weaken`](Reset/Thms.lean) | The label ignores precise `Q`, and `Q' ⊢ Q`. | The client at `P ∗ Q`, its old reset there, and its new reset at `P ∗ Q'`. | Precision of `Q'` and typing of the client at `P ∗ Q'` follow. `absorb_entry` composes the two canonical resets before introducing the client by a stoup let. |
+| [`ignores_weaken_units`](Reset/Thms.lean) | The label ignores precise `Q`, and `Q' ⊢ Q`. | The client at `P ∗ Q`, its old reset there, and its new reset at `P ∗ Q'`. | Precision of `Q'` and typing of the client at `P ∗ Q'` follow. `absorb_entry_units` composes the two canonical resets before introducing the client by a stoup let. |
 
 For the case rule, carry the pure scrutinee equality down the proof as
 an additional conjunct. It restricts both branches and passes through
@@ -95,14 +95,22 @@ frames, invariants and existential witnesses. Sub-effect steps may depend
 on the old precondition. Equality at the smaller domain lets the rewritten
 case inherit the old grade without a monotonicity assumption.
 
-For the reset proof we use [`EffectSubst`](../BaseStructure/Defs.lean)
-to type the havoc and lift its equation across two **unit** binders.
-This is an explicit algebraic assumption beyond the minimal Lean
-`EffAlg` record. It implements substitution laws related to §1.5,
-including preservation of effect predicates. The instance
-`BaseStructure.heapSubst` supplies it for heap effects. The proof
-rebuilds the bare reset at the argument binder. Neither the client,
-its reset nor the input equation needs a weakening certificate.
+The reset proof uses just [`UnitGrades`](Reset/Defs.lean). Weakening
+twice by **unit** must preserve the two closed expressions
+`inhale` and `exhale · (inhale · inhale)`. These identities implement
+weakening of constant effect expressions (§1.5). They are extra laws
+for Lean's minimal `EffAlg` record. They hold by reflexivity for
+standard heap effects. `unit_grades` derives them from the more general
+[`EffectSubst`](../BaseStructure/Defs.lean) used by `absorb_entry`
+and `ignores_weaken`.
+
+The two units are the exhale and inhale witnesses. The proof rebuilds
+the canonical jumps and reset under substitutions, using the total
+refill rule with the removed resource as a witness. It uses the
+closed effects to type one or two successive refills, and rebuilds
+argument β inside the two unit binders. No global predicate
+preservation, substitution law for actions, weakening of the client
+or weakening of the input equation is required.
 
 ### When the endpoint typings themselves follow
 
@@ -124,7 +132,10 @@ its reset nor the input equation needs a weakening certificate.
   entailment. `variant_iff` leaves exactly the final `h[fix s t']`
   typing given the square, decreasing body and the three ordinary
   typings. Each criterion is necessary and sufficient in the original
-  system, including `roInv` and `replace`.
+  system, including `roInv` and `replace`. The companion
+  [`variant_ungraded_iff`](Ungraded/Thms.lean) from
+  [#12691](https://github.com/hiloopai/silmaril-lean/pull/12691) gives
+  the criterion at independently chosen grades.
 
 ## Equality at a meet or an existential record
 
@@ -139,15 +150,18 @@ the entry binder. Getting the jump equation inside it takes more work.
 equation with its two partial typings at unconstrained entry grades.
 `arguments` lists the argument sorts of the record leaves.
 
-* [`meet_entries`, `ex_entries`](Records/Thms.lean) derive the
+* [`meet_entries`, `hide_entries`](Records/Thms.lean) derive the
   conclusion and both its typings. They request the typed premises at
-  the entry binders only. For `ex_entries` the argument is inserted
+  the entry binders only. For `hide_entries` the argument is inserted
   **behind** the witness. These are additional transport hypotheses.
+  No algebraic law is needed. Hide the witness at label level before
+  typing each jump and at region level when combining the equations.
 * [`meet_supported`, `ex_supported`](Support/Thms.lean) discharge
   transport for arbitrary derivations, including replacement, if every
   entry argument has empty nominal support. The environment and
   existential witness may carry arbitrary names. These two theorems
-  and `ex_entries` take `EffectSubst`.
+  take `EffectSubst` to reindex the derivations. The older
+  `ex_entries` signature also accepts it.
 * With the [original standard contracts](StandardRecords/Thms.lean),
   `meet_at_arguments` and `ex_at_arguments` need only the original
   and ordinarily weakened **equations**. Both endpoint typings and
@@ -247,6 +261,14 @@ example (N : Type) [DecidableEq N] [Infinite N] :
 #check pointwise_standard ℕ
 #check witness_failure ℕ
 #print axioms inlining_failure
+-- For standard heap effects, the two closed-effect identities hold
+-- definitionally. There is no substitution premise in this proof.
+example (N : Type) [DecidableEq N] [Infinite N] : UnitGrades (HeapTypicality.effects N) :=
+  ⟨rfl, rfl⟩
+
+#check ignores_weaken_units
+#check hide_entries
+#check variant_ungraded_iff
 #check select_left
 #check ignores_iff
 #check variant_iff

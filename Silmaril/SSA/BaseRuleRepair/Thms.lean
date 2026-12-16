@@ -12,6 +12,7 @@ public import Silmaril.SSA.BaseRuleRepair.Reset.Thms
 public import Silmaril.SSA.BaseRuleRepair.Simulation.Thms
 public import Silmaril.SSA.BaseRuleRepair.StandardRecords.Thms
 public import Silmaril.SSA.BaseRuleRepair.Support.Thms
+public import Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 public import Silmaril.SSA.BaseRuleRepair.Variant.Thms
 
 /-! New base-rule derivations for Neel Krishnaswami's *ssa-v2*.

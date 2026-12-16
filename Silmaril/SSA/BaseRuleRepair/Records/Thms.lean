@@ -31,6 +31,14 @@ theorem meet_entries (d : TypedEquation Sg E L t u M) (e : TypedEquation Sg E L 
   Proofs.meet_entries d e h h'
 
 /-- Hide the witness, given the premise at each inserted argument binder.
+The witness stays the newest variable. No effect-algebra law is required. -/
+theorem hide_entries (d : TypedEquation Sg E L.wk t.wk u.wk B)
+    (h : ∀ C ∈ arguments k, TypedEquation Sg E (L.wk (A := C)).wk t.wk.wk u.wk.wk
+      (B.substS (Subst.wk (A := C)).lift)) :
+    TypedEquation Sg E L t u B.ex :=
+  Proofs.hide_entries d h
+
+/-- Hide the witness, given the premise at each inserted argument binder.
 The substitution retains the witness as the newest variable. -/
 theorem ex_entries (g : EffectSubst E) (d : TypedEquation Sg E L.wk t.wk u.wk B)
     (h : ∀ C ∈ arguments k, TypedEquation Sg E (L.wk (A := C)).wk t.wk.wk u.wk.wk

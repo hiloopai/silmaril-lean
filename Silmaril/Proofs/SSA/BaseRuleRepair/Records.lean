@@ -47,21 +47,25 @@ private theorem meet_set (M N : LTyR I Γ k) :
 private theorem hide_set (B : LTyR I (A :: Γ) k) : (B.set .none).ex = B.ex.set .none := by
   induction B <;> simp_all [LTyR.ex, LTyR.set]
 
+private theorem jump_domain {C : S.Ty} (P : Assn I (C :: Γ)) :
+    P.Entails ((P.map (fun γ : I.env (C :: C :: Γ) => (γ.1.1, γ.2))
+      (fun _ _ => rfl)).subst (.var .z)) := by
+  rintro ⟨γ, x⟩ y h
+  change y ∈ P.sat (γ, I.val (.var .z) (γ, x))
+  rwa [Model.val_var]
+
+private theorem enter {C : S.Ty} {P : Assn I (C :: Γ)} {v : RTm I Γ l (.lab (.arr C))}
+    (d : Der Sg E (.lab .part (L.wk (A := C)) v.wk (LTyR.arr C P Fx.none).wk)) :
+    Der Sg E (.reg .part L.wk (.app v.wk (.var .z)) P E.inhale) :=
+  .conseq (.app d (.var .z) ⟨E.not_inhale _, E.not_inhale _, E.not_inhale _⟩) (jump_domain P)
+
 private theorem jump_entry {C : S.Ty} {P : Assn I (C :: Γ)} {φ : Fx}
     {v w : RTm I Γ l (.lab (.arr C))}
     (d : TypedEquation Sg E (L.wk (A := C)) v.wk w.wk (LTyR.arr C P φ).wk) :
     Der Sg E (.reg .part L.wk (.app v.wk (.var .z)) P E.inhale) ∧
     Der Sg E (.reg .part L.wk (.app w.wk (.var .z)) P E.inhale) ∧
     Der Sg E (.eqReg L.wk (.app v.wk (.var .z)) (.app w.wk (.var .z)) P) := by
-  have a : P.Entails ((P.map (fun γ : I.env (C :: C :: Γ) => (γ.1.1, γ.2))
-      (fun _ _ => rfl)).subst (.var .z)) := by
-    rintro ⟨γ, x⟩ y h
-    change y ∈ P.sat (γ, I.val (.var .z) (γ, x))
-    rwa [Model.val_var]
-  have f : Fx.none.le (E.fx (E.inhale (Γ := C :: Γ))) :=
-    ⟨E.not_inhale _, E.not_inhale _, E.not_inhale _⟩
-  exact ⟨.conseq (.app d.left (.var .z) f) a, .conseq (.app d.right (.var .z) f) a,
-    .conseqEq (.congApp d.equation (fun _ => rfl)) a⟩
+  exact ⟨enter d.left, enter d.right, .conseqEq (.congApp d.equation (fun _ => rfl)) (jump_domain P)⟩
 
 /-- Only the premise equations at the record's own argument binders
 need to be transported. The result includes both endpoint typings. -/
@@ -90,9 +94,21 @@ theorem meet_entries (d : TypedEquation Sg E L t u M) (e : TypedEquation Sg E L 
       obtain ⟨c, f, y⟩ := jump_entry (h' C (by simp [arguments]))
       exact .effEqLab (arrow_ext ht hu (.or a c) (.or b f) (.orEq x y)) rfl rfl
 
+-- Hide the witness at label level before typing a jump. This avoids
+-- reindexing any effect in the existential rule for regions.
+private theorem hide_call {C : S.Ty} {T : LTyR I (A :: Γ) (.arr C)} {v : RTm I Γ l (.lab (.arr C))}
+    (z : Der Sg E (.lab .part (L.wk (A := C)).wk v.wk.wk
+      ((T.substS (Subst.wk (A := C)).lift).set .none))) :
+    Der Sg E (.lab .part (L.wk (A := C)) v.wk (T.ex.wk.set .none)) := by
+  have a := Der.exLab z
+  rw [hide_set, ← LTyR.substS_ex] at a
+  rw [show Subst.wk (Γ := Γ) (A := C) = Subst.ofRen Ren.wk from rfl,
+    LTyR.substS_ofRen, ← LTyR.wk_eq_ren] at a
+  exact a
+
 /-- Hide the witness, given the premise at each inserted argument binder.
-The substitution retains the witness as the newest variable. -/
-theorem ex_entries (g : EffectSubst E) (d : TypedEquation Sg E L.wk t.wk u.wk B)
+The witness stays the newest variable. No effect-algebra law is required. -/
+theorem hide_entries (d : TypedEquation Sg E L.wk t.wk u.wk B)
     (h : ∀ C ∈ arguments k, TypedEquation Sg E (L.wk (A := C)).wk t.wk.wk u.wk.wk
       (B.substS (Subst.wk (A := C)).lift)) :
     TypedEquation Sg E L t u B.ex := by
@@ -109,6 +125,8 @@ theorem ex_entries (g : EffectSubst E) (d : TypedEquation Sg E L.wk t.wk u.wk B)
   | arr C P φ =>
     let σ : Subst Γ (C :: Γ) := Subst.wk
     have z := h C (by simp [arguments])
+    have l := hide_call z.left
+    have r := hide_call z.right
     rw [LTyR.substS_arr] at z
     let R := P.map (fun δ : I.env (A :: C :: Γ) => ((δ.1.1, δ.2), δ.1.2)) (fun _ _ => rfl)
     have ent : R.Entails ((P.substS σ.lift.lift).subst (.var (.s .z))) := by
@@ -116,12 +134,17 @@ theorem ex_entries (g : EffectSubst E) (d : TypedEquation Sg E L.wk t.wk u.wk B)
       change w ∈ P.sat (I.substEnv σ.lift.lift (((γ, c), a), I.val (.var (.s .z)) ((γ, c), a)))
       rw [Model.val_var, Model.substEnv_lift, Model.substEnv_lift, show σ = Subst.wk from rfl, Model.substEnv_wk]
       exact hw
-    have f : Fx.none.le (E.fx (E.wk (A := A) (E.inhale (Γ := C :: Γ)))) := by
-      rw [← g.of_wk, g.inhale]
-      exact ⟨E.not_inhale _, E.not_inhale _, E.not_inhale _⟩
-    have x := Der.conseq (.app z.left (.var (.s .z)) f) ent
-    have y := Der.conseq (.app z.right (.var (.s .z)) f) ent
-    have e := Der.conseqEq (.congApp (v := .var (.s .z)) z.equation (fun _ => rfl)) ent
-    exact .effEqLab (arrow_ext ht hu (.exReg x) (.exReg y) (.exEq e)) rfl rfl
+    have eq := Der.conseqEq (.congApp (v := .var (.s .z)) z.equation (fun _ => rfl)) ent
+    have x := enter (P := R.ex) l
+    have y := enter (P := R.ex) r
+    exact .effEqLab (arrow_ext ht hu x y (.exEq eq)) rfl rfl
+
+/-- Hide the witness, given the premise at each inserted argument binder.
+The substitution retains the witness as the newest variable. -/
+theorem ex_entries (_g : EffectSubst E) (d : TypedEquation Sg E L.wk t.wk u.wk B)
+    (h : ∀ C ∈ arguments k, TypedEquation Sg E (L.wk (A := C)).wk t.wk.wk u.wk.wk
+      (B.substS (Subst.wk (A := C)).lift)) :
+    TypedEquation Sg E L t u B.ex := by
+  exact hide_entries d h
 
 end SSA.BaseRuleRepair.Proofs
