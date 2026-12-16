@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.StagedObservation.Defs
-import Silmaril.Proofs.SSA.BasePreservation.StagedObservation.Comparison
+import Silmaril.Proofs.SSA.BasePreservation.StagedObservation.Retain
 
 /-! # Staging observations at the original base contracts
 
@@ -52,5 +52,18 @@ theorem isolated (hq : ∀ γ, (p.P.sat γ).Nonempty → IsolatedCell.Hidden p.Q
     (h : AllocationKeys.Check false (stage false p.c)) (d : Proven (ProtectedNames.trial p)) :
     Proven (ProducerTest.fresh p) :=
   comparison (fun _ => rfl) (AllocationKeys.allocated hq) h (toOn d)
+
+namespace Retain
+variable (N) (k : ℕ)
+
+/-- The ordinary trial of the two-allocation program needs no `opFresh` rule. -/
+theorem trial : On (specs N) (HeapTypicality.effects N) (fun a => a ≠ .opFresh) (ProtectedNames.trial (code N k)) :=
+  Proofs.Retain.trial N k
+
+/-- Keep the original observation immediately before free in the conclusion. -/
+theorem comparison : Proven (ProducerTest.fresh (code N k)) :=
+  Proofs.Retain.comparison N k
+
+end Retain
 
 end SSA.BasePreservation.StagedObservation

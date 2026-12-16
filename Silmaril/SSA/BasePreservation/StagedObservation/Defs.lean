@@ -40,4 +40,27 @@ noncomputable def stage (crossAlloc : Bool) : {Γ : Ctx sig} → {l : sig.LTy} �
   | _, _, .reg, .inhale B P r => .inhale B P (stage crossAlloc r)
   | _, _, .reg, .exhale B P r => .exhale B P (stage crossAlloc r)
 
+namespace Retain
+variable (N) (k : ℕ)
+
+/-- Two distinct numbered cells. The observation returns the address of
+the first one. It says nothing about the address of the second. -/
+def footprint (Γ : Ctx sig) : Assn (model N) (Addr :: Addr :: Addr :: Γ) where
+  sat δ := {w | δ.2 = δ.1.1.2 ∧ ∃ y : N, SepAlg.Join (Heap.single (𝔸 := N) δ.2 (.num k)) (Heap.single y (.num k)) w}
+  smul_mem := by
+    rintro π ⟨⟨⟨γ, x⟩, z⟩, a⟩ w ⟨h, y, j⟩
+    refine ⟨congrArg π h, π y, ?_⟩
+    simpa only [Heap.smul_single] using! NomSepAlg.join_smul π j
+
+/-- Free the observed cell. Return unit with the other cell still allocated. -/
+noncomputable def program (Γ : Ctx sig) : RTm (model N) Γ (.arr .unit) .reg :=
+  .op .alloc (numT k) (.op .alloc (numT k) (.observe Addr (footprint N k Γ)
+    (.op .free (.var .z) (.app .stoup .unit))))
+
+/-- Same postcondition as allocating just one numbered cell. -/
+noncomputable def code : Parameters.Code N [] :=
+  { IsolatedCell.allocateOnly N k with c := program N k [] }
+
+end Retain
+
 end SSA.BasePreservation.StagedObservation
