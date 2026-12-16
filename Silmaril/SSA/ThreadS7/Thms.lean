@@ -13,6 +13,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Cells
 import Silmaril.Proofs.SSA.ThreadS7.Actions
 import Silmaril.Proofs.SSA.ThreadS7.Values
 import Silmaril.Proofs.SSA.ThreadS7.Allocation
+import Silmaril.Proofs.SSA.ThreadS7.Writes
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -99,6 +100,15 @@ theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
     CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε) :=
   Arguments.havoc_contract env d
+
+/-- A body typed at the whole refill domain admits a havoc prefix. -/
+theorem havoc_frame {r : CTm T Γ l .reg} {Q : Assn I Γ} {F : CAssn T Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r ((liftA T Q).star F) ε)) :
+    CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) ((liftA T Q).star F)
+      (E.seq E.exhale (E.seq E.inhale ε))) :=
+  Arguments.havoc_frame hd ha d
 
 /-- Reintroduce a terminating read-only computation whose result is
 unused. Read-only invariance carries the original input to the continuation.
@@ -674,5 +684,93 @@ theorem alloc_free_contract {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr �
   Arguments.alloc_free_contract d
 
 end Allocation
+
+section Writes
+
+open Nom SepAlg Ref SSA.Std
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
+  {μ : Mode} {L : LTyR (thr 𝔸).parts Γ l} {P F : CAssn (thr 𝔸) Γ} {ε : Fx}
+  {r : CTm (thr 𝔸) Γ l .reg} {a : Tm sig .pure Γ (.base .loc)} {v w : Tm sig .pure Γ (.base .val)}
+
+/-- Factor an unused-result write through a residual frame. The
+continuation accepts the replacement cell beside every such frame. -/
+theorem write_body (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+    (.reg μ L (.op SEOp.write (.pair a v) r.wk) P ε)) :
+    ∃ F, P.Entails ((liftA (thr 𝔸) (ptAny a)).star F) ∧
+      CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L r ((liftA (thr 𝔸) (pt a v)).star F) ε) :=
+  Arguments.write_body d
+
+/-- Remove a write before a second write at the same address. -/
+theorem write_write_contract
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.write (.pair a v) (.op SEOp.write (.pair a.wk w.wk) r.wk.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.write (.pair a w) r.wk) P ε) :=
+  Arguments.write_write_contract d
+
+/-- Insert a write before a second write at the same address. -/
+theorem write_write_expand (v : Tm sig .pure Γ (.base .val))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.write (.pair a w) r.wk) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.write (.pair a v) (.op SEOp.write (.pair a.wk w.wk) r.wk.wk)) P ε) :=
+  Arguments.write_write_expand v d
+
+/-- Remove a write before free at the same address. -/
+theorem write_free_contract
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.write (.pair a v) (.op SEOp.free a.wk r.wk.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.free a r.wk) P ε) :=
+  Arguments.write_free_contract d
+
+/-- Insert a write before free at the same address. -/
+theorem write_free_expand (v : Tm sig .pure Γ (.base .val))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.free a r.wk) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.write (.pair a v) (.op SEOp.free a.wk r.wk.wk)) P ε) :=
+  Arguments.write_free_expand v d
+
+/-- Remove a write before cell havoc at the same address. -/
+theorem write_havoc_contract
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.write (.pair a v) (CTm.havoc (ptAny a.wk) r.wk)) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (CTm.havoc (ptAny a) r) P ε) :=
+  Arguments.write_havoc_contract d
+
+/-- Insert a write before cell havoc at the same address. -/
+theorem write_havoc_expand (v : Tm sig .pure Γ (.base .val))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (CTm.havoc (ptAny a) r) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg μ L (.op SEOp.write (.pair a v) (CTm.havoc (ptAny a.wk) r.wk)) P ε) :=
+  Arguments.write_havoc_expand v d
+
+/-- A free tolerates any refill. Inserting the reset keeps the original
+effect but only promises partial mode. -/
+theorem havoc_free_expand
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.free a r.wk) P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg .part L (CTm.havoc (ptAny a) (.op SEOp.free a r.wk)) P ε) :=
+  Arguments.havoc_free_expand d
+
+/-- Contract a redundant write without regrading the result. -/
+theorem write_same_contract (owns : P.Entails ((liftA (thr 𝔸) (pt a v)).star .top))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.write (.pair a v) r.wk) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L r P ε) :=
+  Arguments.write_same_contract owns d
+
+/-- Introduce a redundant write from an unrestricted typing. The
+specified value uniquely determines the part to put back. -/
+theorem write_same_expand (owns : P.Entails ((liftA (thr 𝔸) (pt a v)).star .top))
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r P ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.write (.pair a v) r.wk) P ε) :=
+  Arguments.write_same_expand owns d
+
+end Writes
 
 end SSA.ThreadS7

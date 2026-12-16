@@ -295,17 +295,25 @@ times top. All continuations may use the threaded syntax.
 | Constructor | Left to right | Right to left | Conditions and proof handles |
 |---|---|---|---|
 | `read` | N | F | Initial ownership. `read_contract`, `read_expansion_fails`. The folded term observes the known value at grade `one.both one`. |
-| `writeSame` | ? | ? | Initial ownership of the same value. |
-| `writeWrite` | ? | ? | Two writes to the same address. |
+| `writeSame` | N | D | Initial ownership of the same value. `write_same_contract`, `write_same_expand`. |
+| `writeWrite` | N→D | N→D | Same address. `write_write_contract`, `write_write_expand`. |
 | `allocWrite` | ? | ? | The write targets the fresh address. |
 | `allocFree` | N | D | `alloc_free_contract`, `alloc_free_expand`. The returned address is unused after the free. |
-| `writeFree` | ? | ? | Write and free at the same address. |
+| `writeFree` | N→D | N→D | Same address. `write_free_contract`, `write_free_expand`. |
 | `commute` | ? | ? | Input entails the lift of the two instantiated, separated specification preconditions times top. Arguments independent, body swapped. |
 | `allocNew` | N→D to **partial** at the original effect. Total impossible on live input. | N→D | `alloc_new`, `new_alloc`, `no_total_alloc_new`. The reverse total case has impossible input. |
 | `freeExhale` | D and N | D and N | `free_exhale_iff`, `free_exhale_on`. The unit result can occur in the continuation. |
 | `readObserve` | D and N | D and N | `read_observe_iff`, `read_observe_on`. The cell contents are bound on both sides. |
-| `writeHavoc` | ? | ? | No live total typing of the right side by `no_total_cell_havoc`. |
-| `havocFree` | N | Total fails on live input. Partial ? | `havoc_contract` at `Std.eff_leEnv`, `no_total_cell_havoc`. |
+| `writeHavoc` | N→D | N→D | `write_havoc_contract`, `write_havoc_expand`. No live total N source in either direction, by contraction and `no_total_cell_havoc`. |
+| `havocFree` | N | N→D to partial at the original effect. Total fails on live input. | `havoc_contract` at `Std.eff_leEnv`, `havoc_free_expand`, `no_total_cell_havoc`. |
+
+`write_body` infers a residual frame from arbitrary N typings of
+a write with unused unit result. Krishnaswami’s determinate cell
+removal identifies that frame after a second access. The existing
+`ResourceLaws.cell_room` proof ensures the replacement fits
+where the original cell did. A subsequent write, free or reset
+tolerates any old contents of the cell. This proves the two
+directions independently, with regrading by the respective heap law.
 
 [Public examples][examples] type a real allocation and a free at
 `detNb.both one` in total mode. The impossibilities quantify over

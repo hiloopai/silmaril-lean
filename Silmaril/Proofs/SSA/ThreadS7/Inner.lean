@@ -202,7 +202,8 @@ theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
   obtain ⟨_, h, g⟩ := havoc_body env d
   exact .conseq (CRule.noRoInv_of_isGen _ rfl) μ g h
 
-private theorem wrap {r : CTm T Γ l .reg} {Q : Assn I Γ} {F : CAssn T Γ}
+/-- A body typed at the whole refill domain admits a havoc prefix. -/
+theorem havoc_frame {r : CTm T Γ l .reg} {Q : Assn I Γ} {F : CAssn T Γ}
     (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
     (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r ((liftA T Q).star F) ε)) :
@@ -238,9 +239,9 @@ theorem havoc_prepend {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
       (hd γ) hp (lift γ hp') j j'
     exact ⟨p', f', hp', e ▸ hf, j'⟩
   have k := CDerOn.conseq (CRule.noRoInv_of_isGen _ rfl) μ
-    (wrap hd avail g) (Std.star_mono lift (.refl _))
+    (havoc_frame hd avail g) (Std.star_mono lift (.refl _))
   exact exactLeft (.havocAbsorb r ent hd) d.toCDer
-    (.conseq μ (wrap (Assn.determinate_of_entails ent.wk hd) ha k).toCDer pre)
+    (.conseq μ (havoc_frame (Assn.determinate_of_entails ent.wk hd) ha k).toCDer pre)
 
 /-- Reintroduce a terminating read-only computation whose result is
 unused. Read-only invariance carries the original input to the continuation.
