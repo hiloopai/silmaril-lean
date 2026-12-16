@@ -195,8 +195,8 @@ both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-poo
 ## Preconditions and typing
 
 The [third path list](delta-typing.tsv) runs from `6f25f34` to
-`7c2ae0a87f4fb7670f38801690d18cbb088e7fb1`. In total since
-the pin, 18 Lean topics and one note were added. Another 87 Lean
+`87442f40a7048075efcd17119ceab49afbf1da04`. In total since
+the pin, 19 Lean topics and one note were added. Another 101 Lean
 files and seven notes changed. Two decisions affect (S7).
 
 - **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
@@ -221,7 +221,17 @@ still has the global side conditions and the `CEffAlg.le_bot`
 and guarded `pred_le` fields in `lean/SSA/Conc/EffAlg.lean`.
 `a07cd4110376371e62c806eceb828d0da7123a3c` implements decision
 42, including the revised proof of `SSA.Ref.CDerOn.arr_eta`.
-At `7c2ae0a` decision 41 still needs to be implemented.
+`7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` implements
+decision 41. `SSA.Ref.CDerOn.newlock_precise` now has a
+precondition-dependent conclusion. The Lean tree is unchanged
+at `87442f4`.
+
+- [ ] **Hand** At `87442f4` Krishnaswami identifies a further
+  obstruction in `notes/concurrent/theorems.md` (S7). At a fork,
+  a pure equality entailed by the parent’s frame may be absent
+  from the child's precondition. Construct the example on the
+  revised rules. **Open** Prove rewriting with unchanged fork
+  children or justify a rule passing pure facts to the child.
 
 For Krishnaswami’s independent approach to (P7) on the revised
 calculus, `3d176ca` adds `lean/SSA/Thread/PoolSloppy.lean` and
@@ -229,7 +239,11 @@ calculus, `3d176ca` adds `lean/SSA/Thread/PoolSloppy.lean` and
 `SSA.Sys.mark_inf_cases`, `SSA.Pool.GInv.move` and
 `SSA.Pool.Env.Named.sloppy` cover marked infinite runs, an
 invariant for exchanges and placing the pool beside an environment.
-Both topics are **outside the root** at `7c2ae0a`.
+`98ff9d0` accounts for moves charged to the budget and
+`daadfb9` adds `SSA.Pool.split_until` in
+`lean/SSA/Thread/PoolSloppySplit.lean`. At `87442f4`
+all three topics lie **outside the root**. The last imports
+the other two transitively.
 
 ## Proposed ghost calculus
 

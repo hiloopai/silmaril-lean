@@ -118,6 +118,13 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
 - [x] (K3h,i) **Negative** `bareLock_counterexample` refutes
   unrestricted forgetting for erased trees. With atoms as formulas
   and none known, there is no supported formula to choose.
+- [x] [Sharper transfer criteria](../../../../Silmaril/SSA/SafeTransfer/README.md).
+  Given base safety, `Safe.safeTot_iff` characterizes total
+  embedding by framed progress. `SafeTO.smul_iff` transports
+  levels along the permutation. `SafeTO.forget_names` accepts
+  a sufficient test on formula choices at fork and newlock.
+  `forget_total_false` refutes unrestricted forgetting even
+  with a name-free formula available.
 - [ ] (K4–K5) All seven node clauses, world preservation,
   `GoodPool.run_safe` and the postcondition with frame and residual
   resources. Retain (W1), support and registry hypotheses.
@@ -140,9 +147,15 @@ Combining the three non-exit observations can invalidate nonblocking.
   the reverse comparison.
 - [ ] (G4) First-segment bisimulation, uniformity, quotient of supported
   trees, `toRes`, `resLift`, `bisim_iff_segFam_cutCls` and `Bisim.tEq`.
-  **Negative** Unrestricted powersets obstruct the proposed greatest
-  fixed point. **Gap** Coalgebra comparison, finality or a bounded-ends
-  construction.
+- [x] (G4) [Bounded finality](../ssa-resumption-model.md).
+  `exists_image` identifies the quotient with the image of tree
+  denotations for a small separating family of tests.
+  `segment_final` uses actual segments for a single named
+  environment and bounds successful ends per position.
+  **Negative** `no_unbounded_final` gives the powerset
+  obstruction. `no_uniform_wait_bound` rules out one waiting
+  bound for every environment. A single environment need not
+  separate all the classes.
 - [x] (G4) New [interpretations in Silmaril](../../ssa-pool-bisim.md).
   At a fixed type `PoolBisim.safeResToPool_surjective` and
   `safeResToPool_eq_iff` map classes with a safe representative
@@ -187,7 +200,14 @@ the former table-only semantics does not settle a law in this model.
   projections of synchronizing runs (`split_run`, `local_runs`,
   `merge_run`). Splitting uses goodness and (W1).
 - [ ] (P4) Bind, node, fork and loop congruence, `Holed.le` and
-  `Holed.equiv`. **Gap** Arbitrary safe trees containing holes.
+  `Holed.equiv`. Compare the presentation of arbitrary typed contexts.
+- [x] (P4) [Recursive contexts](../../ssa-pool-contexts.md).
+  `plug_safe`, `plug_le` and `plug_equiv` allow infinitely
+  many addresses, with common finite support, known addresses,
+  monotone posts and a one-head typing certificate. The comparison
+  needs persistence, (W1), equivariance of the machine and
+  interpretation, and no invention. Repeated silent holes use
+  the least solution, hence can diverge.
 - [ ] (P5) `exitsTo_closed_iff_ends`, `diverges_closed_iff_divAt`.
   Keep a known main id, fresh-name renaming, silent steps, flush and
   the child stop postcondition. A child allowed to return breaks the
@@ -239,12 +259,16 @@ but does not compare their observations.
   preservation of the part by read-only code, discard with totality,
   duplication and read-only commutation. Check the difference between
   the state-based nonblocking predicate and the clause on names.
-- [ ] (L3d) **Negative** `DetCounter.det_false` and
+- [x] (L3d) **Negative** `DetCounter.det_false` and
   `DetCounter.det_nb_false` refute weaker forms. Keep nonblocking
   on both sides, determinism and totality on the right and the
-  refinement premise (`RefNom.agreeNom_of_det_total`,
-  `teqAt_det`). **Gap** Counterexample without left nonblocking,
-  inference rule in the derivation family and its pool interpretation.
+  refinement premise (`RefNom.agreeNom_of_det_total`, `teqAt_det`).
+  Silmaril’s [determinism rule](../ssa-deterministic-rule.md)
+  adds `det_without_left_nb_false` and interprets the extended
+  inner derivations by `Der.std_eq` at both typed and pool
+  equality. `sequential_det` accepts a pool-only premise for
+  embedded trees with a token-free witness for every input heap.
+  **Open** Pool-only premises at general thread nodes.
 - [ ] (L4) §§4.1–4.6, 4.11. Structural rules including disjunction and
   existence, all congruences, β, η, fix and uniqueness. Distinguish
   tree identities, derived rules and equality via `EqSem` instances.

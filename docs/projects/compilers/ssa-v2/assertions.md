@@ -62,9 +62,16 @@ tree calculus changes the semantics.
   `Heap.temporary_not_exact` show why allocation versus freeing
   and exactness of sequential composition need care. These are
   distinct from (M8/M12) for nominal trees below.
+- [x] [Powerset typing](../../../../Silmaril/SSA/AssertionPowerset.md#derivability-on-λ_lab-terms).
+  At fixed input with arbitrary predicates and semantic entailment,
+  `Spec.der_iff` characterizes derivability using the largest
+  derivable precondition. `typed_ssubst_iff`, `frame_free`,
+  `typed_eq` and `typed_sound` cover the typing parts of
+  (S1–S8) and (T1) on λ_lab terms.
 - [ ] Powerset §§6–8. Match the ghost operations to the syntax.
-  Check the refined rules and results (S1–S9), (T1–T3)
-  and (C0–C4). `sound_lab` covers unrefined equations.
+  Check equational derivability, (S9), (T2–T3) and (C0–C4).
+  Pointwise derivability need not produce a finitary derivation
+  with restricted assertion syntax.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
   representation and duality, faults as exits, fix, open/total versus
@@ -113,8 +120,12 @@ beside an environment.
   names and outcomes modulo restriction. In the shallow assertion
   interface equivariance is a hypothesis.
 - [ ] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
-  fusion, continuous monads, `Tree.indexedElgotFreyd`. **Gap** Freeness
-  of the resumption construction is a cited result.
+  fusion, continuous monads and `Tree.indexedElgotFreyd`.
+- [x] (M1) [Freeness on sets](../ssa-resumption-model.md).
+  `freeInstances` gives the unique iteration-preserving monad
+  morphism interpreting the actions in a complete Elgot monad.
+  `preserves_strength` covers the canonical strength. For the
+  named quotient, see [(G4)](concurrent.md#segments).
 - [ ] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
   bound names. **Negative** With unrestricted inhale, allocation followed
   by free can become observable after stoup substitution.

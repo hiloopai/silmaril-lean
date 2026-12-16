@@ -15,6 +15,7 @@ is required to build Silmaril.
 | `dc2923236a7349a66e9b3a9670d6590f23c112b5` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 508 | 26,152 | 15,873 |
 | `f28b28f2346deebf0906de388dd946181c52a194` | Combined import of `SSA`, `SSA.Std.EqPoolNoEff`, `SSA.Thread.PoolUnif` | 512 | 26,214 | 15,932 |
 | `5728aa744fb48b4b2819c589ea9debe88ba550fe` | Combined import of `SSA`, `SSA.Thread.PoolSloppy` | 513 | 26,314 | 15,972 |
+| `7c2ae0a87f4fb7670f38801690d18cbb088e7fb1` | Combined import of `SSA`, `SSA.Thread.PoolSloppyBeside` | 514 | 26,319 | 15,967 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -117,20 +118,28 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `lab-assertions-*.md` notes. Other entries refer to the
 [Silmaril comparisons](integration.md).
 
-Checked at Silmaril `610948c2072b4b8e7109baf38331112c738bc41f`.
-Separate clients resolved all **194 names** through their **66 public
-imports**. The index contains 190 theorems and four definitions.
-The headers and their dependencies passed warning-as-error builds,
-fresh replay and transitive axiom checks in two batches.
+Separate clients resolved all **307 names** through **100 public
+imports** at `45584be641aa49ab4aad5b7355e93a3a74fa8671`. The index
+contains 302 theorems and five definitions. The last column identifies
+the version of the proofs and dependencies checked by fresh kernel
+replay and transitive axiom collection. All four batches passed
+warning-as-error builds and used only the three permitted axioms.
 
-| Batch | Lean roots | Silmaril modules | Constant entries | Theorem entries |
-| --- | ---: | ---: | ---: | ---: |
-| Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
-| Additional purity, powerset heap and spawn proofs | 6 | 379 | 11,736 | 8,189 |
+| Replay version | Batch | Lean roots | Silmaril modules | Constant entries | Theorem entries |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `610948c` | Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
+| `610948c` | Purity, powerset heap and spawn | 6 | 379 | 11,736 | 8,189 |
+| `45584be` | Revised umbrella, concurrent syntax and safety, SSA, assertion completeness, raw RA and CAS contracts | 17 | 1,958 | 51,925 | 37,231 |
+| `45584be` | Determinism, resumptions, substitution and contexts, metalanguage, whole cells and separation logic | 13 | 1,118 | 29,036 | 19,537 |
 
-The first batch ran at `b99de2d8a811badc06341b3d41d8047ae1c082ee`.
-Its modules and package manifest were unchanged at the second revision.
-The batches overlap. They include proof modules and worked examples.
+The first 194 results were checked at
+`610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
+`b99de2d8a811badc06341b3d41d8047ae1c082ee`. The other 113 were
+checked at `45584be`, including a replay at
+`db41427714f28ccb77a03f6f437131224660cdb3`. Within each pair the
+earlier batch’s modules, toolchain and manifest were unchanged at
+the later revision. Both scoped `make check` runs passed.
+The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)

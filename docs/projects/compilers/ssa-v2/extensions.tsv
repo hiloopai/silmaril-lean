@@ -1,195 +1,308 @@
-claim	basis	import	kind	declaration
-G4	new	Silmaril.SSA.PoolBisimCounter.Thms	theorem	Silmaril.SSA.PoolBisimCounter.no_divAt_on_res
-G4	new	Silmaril.SSA.PoolBisimCounter.Thms	theorem	Silmaril.SSA.PoolBisimCounter.not_safe
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.Bisim.equivS
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.Bisim.showsLeS
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.observations_all_safe
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.safeResToPool_eq_iff
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.safeResToPool_surjective
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resObservations_toRes
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_bind
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_dagger
-G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_surjective
-G5	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.TEqUnif.Thms	theorem	SSA.Machine.TEq.unif
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDRev.toPinned
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDTORev.toPinned
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDTotRev.toPinned
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.TEqRev.toPinned
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.TEqRev.iff_pinned
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.releaseThenStop_separates_safety
-G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.releaseThenStop_separates_tEq
-G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.TEqUnif.Thms	theorem	SSA.Machine.TEqRev.unif
-G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.PiSafeTEq.Thms	theorem	SSA.Machine.PiSafeRev.of_teq
-G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.TEqRefl.Thms	theorem	SSA.Machine.Bisim.tEqRev
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_joinJoin
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachJoin
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachDetach
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachFork
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachNewlock
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachAcquire
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachRelease
-L2	new	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Std.poolLaw_detachRelease
-L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachDestroy
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.not_poolThreadLaws
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.not_forkJoin
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.safe_parallel
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.safe_serial
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.parallel_diverges
-L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.serial_not_diverges
-Let family	new	Silmaril.Calculi.SSABridge.Ghosts.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_den
-Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_subst
-Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_ssubst
-Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.holds_iff
-Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.holds_of_der
-Let family	new	Silmaril.Calculi.SSABridge.Equations.Thms	theorem	Silmaril.Calculi.SSABridge.toIter_eqv
-Let family	new	Silmaril.Calculi.SSABridge.Labels.Thms	theorem	Silmaril.Calculi.SSABridge.labelCode_eqv
-Let family	new	Silmaril.Calculi.SSABridge.Trees.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.lower_den
-P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.equiv_iff
-P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.split_run
-P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.local_runs
-P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.merge_run
-P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.TEq.equivS
-P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.TEq.showsInf
-P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.observations_all_tEq
-P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Ref.poolBridgeT
-P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.Le.refNom
-P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.Equiv.agreeNom
-P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.equiv_thrF_iff
-P9b	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.equiv_thrF_iffRev
-S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.SubDRev.iff_subRev
-S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.SubD.incomplete_zero
-S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.Der.toRevised
-S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.DerS.toRevised
-SQLite	new	Silmaril.SSA.MLIR.SQLite.Nominal.Thms	theorem	Silmaril.MLIR.SQLite.Nominal.request_iff
-SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.catalog_coverage
-SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.translate_correct
-SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.roundup_needs_guard
-SQLite	new	Silmaril.SSA.MLIR.SQLite.Pure.Thms	theorem	Silmaril.MLIR.SQLite.Pure.check_ssa
-SQLite	new	Silmaril.SSA.MLIR.SQLite.Thms	theorem	Silmaril.MLIR.SQLite.copyOut_run
-SQLite	new	Silmaril.SSA.MLIR.SQLite.Thms	theorem	Silmaril.MLIR.SQLite.discard_calls
-SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.check_erased
-SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.erase_bind
-SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.member_within
-SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Examples	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.Examples.first_field_call
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Body.lower_correct
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.version_tree
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.length_tree
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.fileSize_tree
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.enter_tree
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.catalog_coverage
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.length_of_live
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.fileSize_of_live
-SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.enter_of_live
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.runs_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.block_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.fence_gap
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.clean_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.first_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Mutex.ww_ladder
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Mutex.protected_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Futex.drf_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Futex.conflict_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.AtomicWord.ww_ladder
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.WithFutex.ww_ladder
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Litmus.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Litmus.wait_checked_gap
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.runs
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.correct_iff
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.exit_post
-Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.read_exits
-cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.CF.Thms	theorem	Silmaril.MLIRSSA.CF.native_returns
-cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.CF.Thms	theorem	Silmaril.MLIRSSA.CF.diverges_iff
-equations	new	Silmaril.SSA.CalculusInstitution.ModelIso	theorem	Silmaril.SSA.CalculusInstitution.Freyd.ModelIso.map_iter
-equations	new	Silmaril.SSA.CalculusInstitution.IndexedAmbient	theorem	Silmaril.SSA.CalculusInstitution.IndexedAmbient.expand_compile
-equations	new	Silmaril.SSA.CalculusInstitution.IndexedAmbient	theorem	Silmaril.SSA.CalculusInstitution.IndexedAmbient.entails_compile
-equations	new	Silmaril.SSA.CalculusInstitution.ModelTransport	theorem	Silmaril.SSA.CalculusInstitution.Freyd.ModelIso.sat_lab
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.probe_machine
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.put_machine
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.run_iff
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.exits_iff
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.faults_iff
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.completion
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.diverges_iff
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.no_fair_path
-fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.poll_diverges
-indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact	def	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact.algebraIso
-indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact	def	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact.relationalIso
-indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.SCF.Validation	theorem	Silmaril.SSA.IndexedLambdaSSA.SCF.validateRegion_sound
-indexed MLIR	new	Silmaril.Calculi.IndexedKrishnaswami.Thms	theorem	SSA.Indexed.MLIR.exits_iff
-indexed MLIR	new	Silmaril.Calculi.IndexedKrishnaswami.Thms	theorem	SSA.Indexed.MLIR.valid_iff
-indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Nesting	theorem	SSA.Indexed.Flat.region_flat
-indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Nesting	theorem	SSA.Indexed.Region.flat_region
-indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.SSA	theorem	SSA.Indexed.Provable.graph_eq_valid_iff
-indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Validation	theorem	SSA.Indexed.tree_valid_iff
-indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Validation	theorem	SSA.Indexed.flat_valid_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.rename_exit
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.rename_div_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_inter_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_race_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_close_spawn_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.exitsTo_race_iff
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.close_spawn_inter
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.spawn_ro
-par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.inter_not_monotone
-par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_reg
-par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_lab
-par 10	new	Silmaril.SSA.SpawnLaws.Image.Defs	def	Silmaril.SSA.SpawnLaws.serialS
-par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.par_total
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.readLoop_typed
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.startLoop_typed
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.heap_counterexample
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.not_valid_inv
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_badProgram
-par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.concurrent_badProgram
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.publish_fork
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.collect_join
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.raW_step_iff
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.run_certified
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.certified_current
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.out_eq
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.typed_correct
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.typed_total
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.part_sc
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.free_lock
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.fork_join_value
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.lock_total
-par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.stale_read
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_bot_iff
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_iSup_left
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_iSup_right
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Strong.Thms	def	Silmaril.SSA.AssertionPowerset.strongElgot
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Iteration.Thms	theorem	Silmaril.SSA.AssertionPowerset.iter_eq_dagger
-powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Iteration.Thms	theorem	Silmaril.SSA.AssertionPowerset.sound_lab
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Framed.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_iff_tests
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Framed.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_frame
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.triple_dagger
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_dagger
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_simulation
-powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.simulation_needs_safety
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.op_exact
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.op_commutes
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Independence.Thms	theorem	Silmaril.SSA.AssertionPowerset.regions_commute
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.alloc_free_dependent
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.temporary_not_exact
-powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Exact.Thms	theorem	Silmaril.SSA.AssertionPowerset.exact_seq
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.fundamental
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.good_lab
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.good_ret
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.val_agrees
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.cmp_agrees
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.pres_iff_pure
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.ceq_closure
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.veq_closure
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.rel_uniformity
-proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.not_inl_ceq_inr
-separation	new	Silmaril.SSA.SeparationInstitution.Native.Thms	theorem	Silmaril.SSA.SeparationInstitution.Native.sep_star
-separation	new	Silmaril.SSA.SeparationInstitution.Native.Refined	theorem	Silmaril.SSA.SeparationInstitution.Native.Refined.holds_iff
-separation	new	Silmaril.SSA.SeparationInstitution.Native.Threads	theorem	Silmaril.SSA.SeparationInstitution.Native.thread_iff
-separation	new	Silmaril.SSA.SeparationInstitution.Native.Threads	theorem	Silmaril.SSA.SeparationInstitution.Native.total_thread_iff
-separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Equations	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.sem_iff
-separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Equations	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.soundOn
-separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Languages	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.ordinary_hom
-separation	new	Silmaril.SSA.SeparationInstitution.Dynamic.Thms	theorem	Silmaril.SSA.SeparationInstitution.Dynamic.exits
-separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.runs_iff_standard
-separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Contracts	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Runs.observations
-separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Languages	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.compiled_region
-separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Languages	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.compiled_label
+claim	basis	import	kind	declaration	replay_at
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.Bisim.equivS	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.Bisim.showsLeS	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.observations_all_safe	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resObservations_toRes	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_bind	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_dagger	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.resToPool_surjective	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.safeResToPool_eq_iff	610948c
+G4	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.safeResToPool_surjective	610948c
+G4	new	Silmaril.SSA.PoolBisimCounter.Thms	theorem	Silmaril.SSA.PoolBisimCounter.no_divAt_on_res	610948c
+G4	new	Silmaril.SSA.PoolBisimCounter.Thms	theorem	Silmaril.SSA.PoolBisimCounter.not_safe	610948c
+G5	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.TEqUnif.Thms	theorem	SSA.Machine.TEq.unif	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDRev.toPinned	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDTORev.toPinned	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.SafeDTotRev.toPinned	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.TEqRev.iff_pinned	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.TEqRev.toPinned	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.releaseThenStop_separates_safety	610948c
+G5	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms	theorem	SSA.Machine.releaseThenStop_separates_tEq	610948c
+G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.PiSafeTEq.Thms	theorem	SSA.Machine.PiSafeRev.of_teq	610948c
+G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.TEqRefl.Thms	theorem	SSA.Machine.Bisim.tEqRev	610948c
+G5	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.TEqUnif.Thms	theorem	SSA.Machine.TEqRev.unif	610948c
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.bareLock_counterexample	45584be
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.partial_forget_names	45584be
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.partial_smul	45584be
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.total_forget_names	45584be
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.total_smul	45584be
+K3	new	Silmaril.SSA.ClosedPoolSafety.ThreadSafety.Thms	theorem	SSA.ClosedPoolSafety.triple_embed_total	45584be
+K3	new	Silmaril.SSA.SafeTransfer.Examples.Thms	theorem	SSA.Machine.SafeTransfer.Examples.forget_total_false	45584be
+K3	new	Silmaril.SSA.SafeTransfer.Thms	theorem	SSA.Machine.Safe.safeTot_iff	45584be
+K3	new	Silmaril.SSA.SafeTransfer.Thms	theorem	SSA.Machine.SafeTO.forget_names	45584be
+K3	new	Silmaril.SSA.SafeTransfer.Thms	theorem	SSA.Machine.SafeTO.smul_iff	45584be
+K3	new	Silmaril.SSA.SafeTransfer.Thms	theorem	SSA.Machine.framedProgress_iff	45584be
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachAcquire	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachDestroy	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachDetach	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachFork	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachJoin	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachNewlock	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_detachRelease	610948c
+L2	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Ref.poolLaw_joinJoin	610948c
+L2	new	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawGoals.Thms	theorem	SSA.Std.poolLaw_detachRelease	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.not_forkJoin	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.not_poolThreadLaws	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.parallel_diverges	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.safe_parallel	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.safe_serial	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.Nested.serial_not_diverges	610948c
+L2	new	Silmaril.SSA.ThreadLaws.Thms	theorem	Silmaril.SSA.ThreadLaws.forkFork	45584be
+L3d	new	Silmaril.SSA.DeterministicRule.Thms	theorem	SSA.DeterministicRule.Der.std_eq	45584be
+L3d	new	Silmaril.SSA.DeterministicRule.Thms	theorem	SSA.DeterministicRule.det_without_left_nb_false	45584be
+L3d	new	Silmaril.SSA.DeterministicRule.Thms	theorem	SSA.DeterministicRule.sequential_det	45584be
+Let family	new	Silmaril.Calculi.SSABridge.Equations.Thms	theorem	Silmaril.Calculi.SSABridge.toIter_eqv	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Ghosts.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_den	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Labels.Thms	theorem	Silmaril.Calculi.SSABridge.labelCode_eqv	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_ssubst	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.compile_subst	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.holds_iff	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Refinement.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.holds_of_der	610948c
+Let family	new	Silmaril.Calculi.SSABridge.Trees.Thms	theorem	Silmaril.Calculi.SSABridge.Parallel.lower_den	610948c
+M1/G4	new	Silmaril.SSA.ResumptionModel.Comparison.Thms	theorem	Silmaril.SSA.ResumptionModel.out_quotient	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Fixed.Thms	theorem	Silmaril.SSA.ResumptionModel.segment_final	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Free.Thms	theorem	Silmaril.SSA.ResumptionModel.freeInstances	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Free.Thms	theorem	Silmaril.SSA.ResumptionModel.preserves_strength	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Image.Thms	theorem	Silmaril.SSA.ResumptionModel.exists_image	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Machine.Thms	theorem	Silmaril.SSA.ResumptionModel.no_uniform_wait_bound	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Obstruction.Thms	theorem	Silmaril.SSA.ResumptionModel.no_unbounded_final	45584be
+M1/G4	new	Silmaril.SSA.ResumptionModel.Realizable.Thms	theorem	Silmaril.SSA.ResumptionModel.unrealizable	45584be
+P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.equiv_iff	610948c
+P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.local_runs	610948c
+P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.merge_run	610948c
+P1/P2	new	Silmaril.SSA.PoolTraces.Thms	theorem	SSA.Pool.PoolTraces.split_run	610948c
+P4	new	Silmaril.SSA.PoolTraces.Contexts.Thms	theorem	SSA.Pool.PoolTraces.plug_equiv	45584be
+P4	new	Silmaril.SSA.PoolTraces.Contexts.Thms	theorem	SSA.Pool.PoolTraces.plug_le	45584be
+P4	new	Silmaril.SSA.PoolTraces.Contexts.Thms	theorem	SSA.Pool.PoolTraces.plug_safe	45584be
+P4	new	Silmaril.SSA.PoolTraces.Contexts.Thms	theorem	SSA.Pool.PoolTraces.plug_silent	45584be
+P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.TEq.equivS	610948c
+P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Machine.TEq.showsInf	610948c
+P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.PoolBisim.observations_all_tEq	610948c
+P7	new	Silmaril.SSA.PoolBisim.Thms	theorem	SSA.Ref.poolBridgeT	610948c
+P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.Equiv.agreeNom	610948c
+P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.Le.refNom	610948c
+P9b	adapted	Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.equiv_thrF_iff	610948c
+P9b	adapted	Silmaril.SSA.KrishnaswamiRevised.Thread.PoolUnbridgeOrder.Thms	theorem	SSA.Pool.equiv_thrF_iffRev	610948c
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.arrow_eta	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.arrow_expand	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.erasable_iff	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.fix_diagonal	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.fix_natural	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.fork_join_expansion_fails	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.local_rewrite_fails	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.new_action	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.new_new	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.new_observe	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.product_eta	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.product_expansion_fails	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.sum_contraction_fails	45584be
+S1/S7	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.sum_expansion_fails	45584be
+S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.Der.toRevised	610948c
+S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.DerS.toRevised	610948c
+S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.SubD.incomplete_zero	610948c
+S7	new	Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms	theorem	SSA.Ref.SubDRev.iff_subRev	610948c
+S8/S9	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.lift_basic	45584be
+S8/S9	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.lift_full	45584be
+S8/S9	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.reflect_label	45584be
+S8/S9	new	Silmaril.SSA.ConcurrentSyntax.Thms	theorem	SSA.ConcurrentSyntax.reflect_region	45584be
+S8/S9/S12	new	Silmaril.SSA.Conservativity.Thms	theorem	SSA.Conservativity.Choice.nonconservative	45584be
+S8/S9/S12	new	Silmaril.SSA.Conservativity.Thms	theorem	SSA.Conservativity.Conway.cder	45584be
+S8/S9/S12	new	Silmaril.SSA.Conservativity.Thms	theorem	SSA.Conservativity.Removes.erasure	45584be
+S8/S9/S12	new	Silmaril.SSA.Conservativity.Thms	theorem	SSA.Conservativity.blocked_not_equal	45584be
+S8/S9/S12	new	Silmaril.SSA.Conservativity.Thms	theorem	SSA.Conservativity.probe_iff	45584be
+SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.catalog_coverage	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.roundup_needs_guard	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	theorem	Silmaril.MLIR.SQLite.ImportLLVM.translate_correct	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.Nominal.Thms	theorem	Silmaril.MLIR.SQLite.Nominal.request_iff	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.Pure.Thms	theorem	Silmaril.MLIR.SQLite.Pure.check_ssa	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.Thms	theorem	Silmaril.MLIR.SQLite.copyOut_run	610948c
+SQLite	new	Silmaril.SSA.MLIR.SQLite.Thms	theorem	Silmaril.MLIR.SQLite.discard_calls	610948c
+SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Examples	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.Examples.first_field_call	610948c
+SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.check_erased	610948c
+SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.erase_bind	610948c
+SQLite	new	Silmaril.SSA.SQLite.CallsABI.Nominal.Thms	theorem	Silmaril.SSA.SQLite.CallsABI.Nominal.member_within	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.catalog_coverage	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.enter_tree	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.fileSize_tree	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.length_tree	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Examples.version_tree	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.enter_of_live	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.fileSize_of_live	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Tagged.length_of_live	610948c
+SQLite	new	Silmaril.SSA.SQLite.LLVMLifting.Thms	theorem	Silmaril.SSA.SQLite.LLVMLifting.Body.lower_correct	610948c
+SQLite	new	Silmaril.SSA.SQLiteCSL.Thms	theorem	Silmaril.SSA.SQLiteCSL.status_fields	45584be
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.block_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.clean_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.fence_gap	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.first_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.DialectBridge.runs_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Litmus.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Litmus.wait_checked_gap	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.AtomicWord.ww_ladder	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Futex.conflict_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Futex.drf_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Mutex.protected_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Mutex.ww_ladder	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.WithFutex.ww_ladder	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.correct_iff	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.exit_post	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.read_exits	610948c
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.Thms	theorem	Silmaril.Machine.MemInterface.V2.Sail.SchedulerRA.runs	610948c
+T1	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_total_progress	45584be
+T1	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_triple	45584be
+T1	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_tripleTotal	45584be
+T1	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_valid	45584be
+T2	adapted	Silmaril.SSA.KrishnaswamiRevised.Std.EqPoolRoCut.Thms	theorem	SSA.Std.CEqRev.sound_std_inner_noEqEffect	45584be
+T2	adapted	Silmaril.SSA.KrishnaswamiRevised.Std.EqTEqEff.Thms	theorem	SSA.Std.CEqRev.sound_std_teq	45584be
+T5	new	Silmaril.SSA.ClosedPoolSafety.Conflict.Thms	theorem	SSA.ClosedPoolSafety.conflict_on_empty	45584be
+T5	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_blocked_iff	45584be
+T5	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_nonblocking	45584be
+T5	new	Silmaril.SSA.ClosedPoolSafety.Standard.Thms	theorem	SSA.ClosedPoolSafety.standard_progress	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Schema.Thms	theorem	Silmaril.SSA.AssertionCompleteness.Schema.effective_gap	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.Pointers.not_typical	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.Standard.derivable_not_re	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.flow_complete	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.jumps_complete	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.never_not_re	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.split_eq	45584be
+base C0-C3	new	Silmaril.SSA.AssertionCompleteness.Thms	theorem	Silmaril.SSA.AssertionCompleteness.unguarded_nonunique	45584be
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.CF.Thms	theorem	Silmaril.MLIRSSA.CF.diverges_iff	610948c
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.CF.Thms	theorem	Silmaril.MLIRSSA.CF.native_returns	610948c
+equations	new	Silmaril.SSA.CalculusInstitution.IndexedAmbient	theorem	Silmaril.SSA.CalculusInstitution.IndexedAmbient.entails_compile	610948c
+equations	new	Silmaril.SSA.CalculusInstitution.IndexedAmbient	theorem	Silmaril.SSA.CalculusInstitution.IndexedAmbient.expand_compile	610948c
+equations	new	Silmaril.SSA.CalculusInstitution.ModelIso	theorem	Silmaril.SSA.CalculusInstitution.Freyd.ModelIso.map_iter	610948c
+equations	new	Silmaril.SSA.CalculusInstitution.ModelTransport	theorem	Silmaril.SSA.CalculusInstitution.Freyd.ModelIso.sat_lab	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.completion	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.diverges_iff	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.exits_iff	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.faults_iff	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.no_fair_path	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.poll_diverges	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.probe_machine	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.put_machine	610948c
+fork 8	new	Silmaril.SSA.RAModelBridge.Spin.Thms	theorem	SSA.RAModelBridge.Spin.run_iff	610948c
+fork 8	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Spin.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.CAS.advancing_iff	45584be
+fork 8	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Spin.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.CAS.institution_eq	45584be
+fork 8	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Spin.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.CAS.partial_iff	45584be
+fork 8	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Spin.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.CAS.total_iff	45584be
+indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact	def	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact.algebraIso	610948c
+indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact	def	Silmaril.SSA.IndexedLambdaSSA.Institution.Exact.relationalIso	610948c
+indexed LambdaSSA	new	Silmaril.SSA.IndexedLambdaSSA.SCF.Validation	theorem	Silmaril.SSA.IndexedLambdaSSA.SCF.validateRegion_sound	610948c
+indexed MLIR	new	Silmaril.Calculi.IndexedKrishnaswami.Thms	theorem	SSA.Indexed.MLIR.exits_iff	610948c
+indexed MLIR	new	Silmaril.Calculi.IndexedKrishnaswami.Thms	theorem	SSA.Indexed.MLIR.valid_iff	610948c
+indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Nesting	theorem	SSA.Indexed.Flat.region_flat	610948c
+indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Nesting	theorem	SSA.Indexed.Region.flat_region	610948c
+indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.SSA	theorem	SSA.Indexed.Provable.graph_eq_valid_iff	610948c
+indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Validation	theorem	SSA.Indexed.flat_valid_iff	610948c
+indexed SSA	new	Silmaril.SSA.IndexedKrishnaswami.Validation	theorem	SSA.Indexed.tree_valid_iff	610948c
+lexical SSA	new	Silmaril.SSA.LexEquations.Finite.Thms	theorem	SSA.LexEquations.PureTree.inherited_iff	45584be
+lexical SSA	new	Silmaril.SSA.LexEquations.Finite.Thms	theorem	SSA.LexEquations.finite_value_iff	45584be
+lexical SSA	new	Silmaril.SSA.LexEquations.Reflection.Thms	theorem	SSA.LexEquations.inherited_iff_code	45584be
+lexical SSA	new	Silmaril.SSA.LexEquations.Reflection.Thms	theorem	SSA.LexEquations.reflection_iff	45584be
+lexical SSA	new	Silmaril.SSA.SSAReorder.Lexical.Thms	theorem	SSA.Rgn.tr_lren_of_lsubst	45584be
+lexical SSA	new	Silmaril.SSA.SSAReorder.Lexical.Thms	theorem	SSA.Rgn.wh_dc1_of_dead	45584be
+lexical SSA	new	Silmaril.SSA.SSAReorder.Lexical.Thms	theorem	SSA.Rgn.wh_fuse_b'	45584be
+ordinary SSA	new	Silmaril.SSA.SSAReorder.Examples.Thms	theorem	SSA.Ord.ReorderExamples.changed_eqv	45584be
+ordinary SSA	new	Silmaril.SSA.SSAReorder.Examples.Thms	theorem	SSA.Ord.ReorderExamples.changed_no_reorder	45584be
+ordinary SSA	new	Silmaril.SSA.SSAReorder.Thms	def	SSA.Ord.SRgn.reorderOfSameBlocks	45584be
+ordinary SSA	new	Silmaril.SSA.SSAReorder.Thms	theorem	SSA.Ord.SRgn.sameBlocks_iff_reorder	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.Image.Defs	def	Silmaril.SSA.SpawnLaws.serialS	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.par_total	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_lab	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Image.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_reg	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Iteration.Thms	theorem	Silmaril.SSA.SpawnLaws.choice_divergence	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.Iteration.Thms	theorem	Silmaril.SSA.SpawnLaws.equivalent_safe	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.Iteration.Thms	theorem	Silmaril.SSA.SpawnLaws.le_dagger	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.Iteration.Thms	theorem	Silmaril.SSA.SpawnLaws.shared_iter	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.Iteration.Thms	theorem	Silmaril.SSA.SpawnLaws.shared_spawn	45584be
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.concurrent_badProgram	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.heap_counterexample	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.not_valid_inv	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.readLoop_typed	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.serial_badProgram	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.ReadLoop.Thms	theorem	Silmaril.SSA.SpawnLaws.startLoop_typed	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.close_spawn_inter	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.exitsTo_race_iff	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_close_spawn_iff	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_inter_iff	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.faults_race_iff	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.inter_not_monotone	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.rename_div_iff	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.rename_exit	610948c
+par 10	new	Silmaril.SSA.SpawnLaws.Thms	theorem	Silmaril.SSA.SpawnLaws.spawn_ro	610948c
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.cells_par_start	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.dynamicRelease_not_par	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.free_not_exact	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.heap_par	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.heap_par_exact	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.heap_triple	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.heap_triple_exact	45584be
+par 9.4	new	Silmaril.SSA.RARawTriples.Thms	theorem	Silmaril.SSA.RARawTriples.raLocks_par	45584be
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.certified_current	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.collect_join	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.fork_join_value	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.free_lock	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.lock_total	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.out_eq	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.part_sc	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.publish_fork	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.raW_step_iff	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.run_certified	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.stale_read	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.typed_correct	610948c
+par 9.4/fork 7	new	Silmaril.SSA.RAModelBridge.Thms	theorem	SSA.RAModelBridge.typed_total	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Iteration.Thms	theorem	Silmaril.SSA.AssertionPowerset.iter_eq_dagger	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Iteration.Thms	theorem	Silmaril.SSA.AssertionPowerset.sound_lab	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Strong.Thms	def	Silmaril.SSA.AssertionPowerset.strongElgot	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_bot_iff	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_iSup_left	610948c
+powerset M1/M2	new	Silmaril.SSA.AssertionPowerset.Thms	theorem	Silmaril.SSA.AssertionPowerset.seq_iSup_right	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Framed.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_frame	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Framed.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_iff_tests	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_dagger	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.equal_simulation	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.simulation_needs_safety	610948c
+powerset M3-M6	new	Silmaril.SSA.AssertionPowerset.Simulation.Thms	theorem	Silmaril.SSA.AssertionPowerset.triple_dagger	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Exact.Thms	theorem	Silmaril.SSA.AssertionPowerset.exact_seq	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Independence.Thms	theorem	Silmaril.SSA.AssertionPowerset.regions_commute	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.alloc_free_dependent	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.op_commutes	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.op_exact	610948c
+powerset M7/M8	new	Silmaril.SSA.AssertionPowerset.Instructions.Thms	theorem	Silmaril.SSA.AssertionPowerset.Heap.temporary_not_exact	610948c
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Erasure.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.run_eq_erased	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.der_iff	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.frame_free	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.typed_commute	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.typed_eq	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.typed_sound	45584be
+powerset S1-S8	new	Silmaril.SSA.AssertionPowerset.Refinement.Thms	theorem	Silmaril.SSA.AssertionPowerset.Spec.typed_ssubst_iff	45584be
+proofs 10	new	Silmaril.SSA.ModelPurity.Metalanguage.Thms	theorem	Silmaril.SSA.ModelPurity.Metalanguage.Interp.sound_of_validates	45584be
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.fundamental	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.good_lab	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.PureInterp.good_ret	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.cmp_agrees	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.pres_iff_pure	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Thms	theorem	Silmaril.SSA.ModelPurity.val_agrees	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.ceq_closure	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.not_inl_ceq_inr	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.rel_uniformity	610948c
+proofs 8.12	new	Silmaril.SSA.ModelPurity.Uniformity.Thms	theorem	Silmaril.SSA.ModelPurity.veq_closure	610948c
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.DRF.observe_iff	45584be
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.Sound.owned	45584be
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.Sound.program	45584be
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.derived_label	45584be
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.derived_region	45584be
+separation	new	Silmaril.SSA.MemoryDialects.Typed.Thms	theorem	Silmaril.SSA.MemoryDialects.Typed.derived_total	45584be
+separation	new	Silmaril.SSA.RangeCSL.Thms	theorem	Silmaril.SSA.RangeCSL.nonalias	45584be
+separation	new	Silmaril.SSA.RangeCSL.Thms	theorem	Silmaril.SSA.RangeCSL.patch_frame	45584be
+separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Equations	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.sem_iff	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Equations	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.soundOn	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Concurrent.Languages	theorem	Silmaril.SSA.SeparationInstitution.Concurrent.ordinary_hom	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Dynamic.Thms	theorem	Silmaril.SSA.SeparationInstitution.Dynamic.exits	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Native.Refined	theorem	Silmaril.SSA.SeparationInstitution.Native.Refined.holds_iff	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Native.Thms	theorem	Silmaril.SSA.SeparationInstitution.Native.sep_star	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Native.Threads	theorem	Silmaril.SSA.SeparationInstitution.Native.thread_iff	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.Native.Threads	theorem	Silmaril.SSA.SeparationInstitution.Native.total_thread_iff	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Contracts	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Runs.observations	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Languages	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.compiled_label	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Languages	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.compiled_region	610948c
+separation	new	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Thms	theorem	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.runs_iff_standard	610948c

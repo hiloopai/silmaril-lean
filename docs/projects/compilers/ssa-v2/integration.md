@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`b99de2d8a811badc06341b3d41d8047ae1c082ee`. Its links identify
+`45584be641aa49ab4aad5b7355e93a3a74fa8671`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -135,6 +135,11 @@ with a shared invariant. Fork/join is structured and waits for two exits.
   required name set, `runs_iff_standard` identifies an RA contract
   with standard validity **and** certification at every admissible
   start, in both modes. Total mode accounts for stuck pools.
+- [x] [CAS contracts](../../../../Silmaril/SSA/SeparationInstitution/ReleaseAcquire/Spin/Thms.lean)
+  express total correctness using **advancing** divergence.
+  `CAS.partial_iff`, `total_iff` and `institution_eq` identify
+  these contracts with the lock-table contracts. For unrestricted
+  divergence, see the [retry counterexample](concurrent.md#fairness).
 - [ ] The native contracts name whole source terms.
   [Implementation morphisms](assertions.md#morphisms) require
   substitution through their binders and proofs about effects and
@@ -158,6 +163,7 @@ their observations matter even for loop-free programs.
 | [Sail race policies](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceLadder.md) | `ladder` compares write/write UB on each of SC, TSO and RA. Full conflict UB is common to the three bases. For the separate [whole-cell dialect](../../../../Silmaril/SSA/MemoryDialects/Thms.lean), see `ww_tso_le_ra`, `full_ra_iff`, `Owns.raceFree` and the separation triples. |
 | [Sail and the SSA dialect](../../../../Silmaril/Machine/MemInterface/V2/Sail/DialectBridge.md) | `runs_iff` and `block_iff` compare common successful byte words at mapped non-atomic cells. RA reflection is fence-free. `fence_gap` separates the two RA interpretations of MFENCE. For full conflict UB, check coverage and receptivity of control. |
 | [Source pool as Sail control](../../../../Silmaril/Machine/MemInterface/V2/Sail/SchedulerRA.md) | `SchedulerRA.runs`, `correct_iff` and `exit_post` lift finite data turns to the actual RA scheduler. Correctness of the source gives SC, drained TSO and RA agreement on ordinary one-byte loads and stores. Source completion can leave that fragment. |
+| [Typed pools and whole cells](../../ssa-typed-memory.md) | `derived_region`, `derived_label` and `derived_total` accept standard derivations. `Sound.program` uses SC prefix race freedom. `Sound.owned` uses a single-word certificate. Free writes a tombstone and disallows address reuse. Auxiliary CAS uses reserved cells. The schedule omits ghost steps. |
 | [Mixed synchronization requests](../../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionSimulation/README.md) | `ww_ladder`, `conflict_iff` and `drf_iff` cover mutex, futex, atomic word and combined clients. TSO to RA requires reservation for futex clients or separation for atomic and combined clients. The examples separate unrestricted waiting and updating. These interpretations have their own protocols. |
 | [Brookes RA](../../../../Silmaril/Semantics/BrookesRA/Coverage.md) | Rational intervals, RMWs, fork/join views and closure of traces. Review the failed closure and unit laws before using this as a monad. |
 | [Isotope undefined behavior](../ssa-ub.md) | Free addition of UB primitives and ordered axioms, literal-unit typed bridges, operational and selected-exit observations. Compiler refinement places the target below the source. |
@@ -179,7 +185,9 @@ their observations matter even for loop-free programs.
   protocols. A fault in one
   candidate and a reachable program fault have different quantifiers.
 - [ ] Transfer the CSL invariant to the issued requests and prove
-  race freedom for the chosen conflict policy. Supply progress, liveness
+  race freedom for the chosen conflict policy. For split byte ranges,
+  [`nonalias` and `patch_frame`](../../../../Silmaril/SSA/RangeCSL/README.md)
+  provide local disjointness and update lemmas. Supply progress, liveness
   or [fairness](concurrent.md#fairness) hypotheses separately.
 - [ ] Interpret UB and refinement at the level of terms and contexts.
   Check prefix composition after a race, unselected branches, loops
@@ -222,12 +230,14 @@ the BIR, integer, SIMD and scalar floating-point lanes. This is a
 decoder sweep. A function theorem needs a path through fetched slices,
 with the required memory and ABI hypotheses.
 
-| Evidence | Scope at this revision |
+| Evidence | Scope of the indicated comparison |
 | --- | --- |
 | [Nominal call sites](../../databases/sqlite-ssa-calls.md) | `check_erased`, `erase_bind` and `member_within` keep call identities and checked LP64 layouts until erasure. The caller supplies live objects, type and permissions. |
 | [Clang LLVM fixtures](../../databases/sqlite-llvm-lifting.md) | `Examples.catalog_coverage` identifies the one failure among 19 selected definitions when compiling to λ_iter. `sqlite3MemRoundup` needs bitwise AND. The LLVM and GCC compilations are independent. |
 | [Ordered MLIR](../../databases/sqlite-mlir.md) | `ImportLLVM.catalog_coverage` checks all 19 permission tests. `translate_correct` needs defined execution at the input. `roundup_needs_guard` exhibits a spurious return after signed overflow if that guard is dropped. |
 | [MLIR machine proofs](../../../../Silmaril/Machine/MachineIR/MLIRSQLite/Thms.lean) | `version_return`, `length_return` and `size_return` reach return on the stated code and memory assumptions. `mutex_at_plt` ends at a foreign transfer. Keep separate the two mapped-image comparisons in the LLVM guide. |
+| [C2, LLVM and fetched x86](../../databases/sqlite-c-lifting.md) | 11 C definitions have LLVM comparisons. Three returning leaves and one call boundary have fetched x86 comparisons. These overlap the preceding rows. |
+| [Status query in CSL](../../../../Silmaril/SSA/SQLiteCSL/README.md) | `status_fields` uses a selected initialized mutex and whole-word slots. This client models SQLite **3.50.4** at a valid opcode. It has no machine-code or ABI comparison with the 3.54.1 image. |
 
 The [additional checks](checks.md#additional-results) include the
 dialect and fixture theorems. The machine and ELF guides give their

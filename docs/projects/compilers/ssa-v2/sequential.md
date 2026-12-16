@@ -84,8 +84,11 @@ of a hypothesis. Checked items refer to the stated scope only.
   algebras, product with the dual, strength uniqueness and fragment
   interpretation (`KleisliModel.interp_direct`, `KleisliModel.interp_label_reg`,
   `KleisliModel.interp_label_lbl`). The identifications of powers and copowers are
-  isomorphisms. **Gap** General bases beyond Set, general cocompleteness
-  and the entire computational metalanguage theorem (§§0.4, 10).
+  isomorphisms. **Gap** General bases beyond Set and cocompleteness.
+- [x] §§0.4, 10(3). For [Moggi’s first-order do-notation with sums](../../../../Silmaril/SSA/ModelPurity/Metalanguage/README.md),
+  `Interp.sound_of_validates` covers any derivation over a strong
+  monad on a cartesian distributive base, given validity of the
+  extra primitive equations. Higher-order extensions are separate.
 - [x] §8.11. The [answer-object theorem](../../../../Silmaril/SSA/Krishnaswami/Model/AnswerObject/Thms.lean) preserves the noncommutative counterexample
   `evalBoth_not_mul_list` to using arbitrary answers.
 - [x] §8.12. The pinned `EEC.Interp.validates_pure` uses the full
