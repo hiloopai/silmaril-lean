@@ -101,4 +101,11 @@ theorem codes_distinct {p : Profile} {ver : Version} {xs : List Abbreviation}
     (ok : Read.abbreviations p ver c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
   Proofs.Dwarf.Info.Payload.codes_distinct ok
 
+/-- The opaque-name reader has exactly the same byte and code-uniqueness
+obligations as the strict reader. -/
+theorem table_with {vendor : Bool} {p : Profile} {ver : Version} {xs : List Abbreviation}
+    (ok : Read.abbreviationsWith vendor p ver c = .ok (xs, rest)) :
+    TableBytes c xs rest ∧ (xs.map Abbreviation.code).Nodup :=
+  ⟨Proofs.Dwarf.Info.Payload.table_with ok, Proofs.Dwarf.Info.Payload.codes_with ok⟩
+
 end Silmaril.Dwarf.Info.Payload

@@ -62,28 +62,38 @@ def declarations {α : Type} (item : List α → Parser (Option α)) : Parser (L
     | none => return .inl out.reverse
     | some x => return .inr (x :: out)) []
 
-def specError (p : Profile) (v : Version) (out : List Spec) (name form : Nat) : Option Error :=
+/-- User-defined names can be framed by their standard forms. This
+mode is confined to abbreviation reading and supplies no attribute class. -/
+def specErrorWith (vendor : Bool) (p : Profile) (v : Version) (out : List Spec) (name form : Nat) : Option Error :=
   if name == 0 || form == 0 then some (.invalid "attribute terminator")
   else if out.any (·.name == name) then some (.invalid "duplicate attribute")
+  else if vendor && 0x2000 ≤ name && name ≤ 0x3fff then
+    if form == 0x16 || !(formClasses v form).isEmpty then none else some (.unsupported "form" form)
   else if (classes p v name).isEmpty then some (.unsupported "attribute" name)
   else if form == 0x16 then none
   else if (formClasses v form).isEmpty then some (.unsupported "form" form)
   else if (attributeClass p v name form).isNone then some (.invalid "attribute class")
   else none
 
+def specError (p : Profile) (v : Version) (out : List Spec) (name form : Nat) : Option Error :=
+  specErrorWith false p v out name form
+
 /-- Zero is only legal as the paired (name, form) terminator. -/
-def spec (p : Profile) (v : Version) (out : List Spec) : Parser (Option Spec) := do
+def specWith (vendor : Bool) (p : Profile) (v : Version) (out : List Spec) : Parser (Option Spec) := do
   let name ← field Wire.uleb
   let form ← field Wire.uleb
   if name == 0 && form == 0 then return none
-  if let some err := specError p v out name form then throw err
+  if let some err := specErrorWith vendor p v out name form then throw err
   let ic ← if form == 0x21 then some <$> field Wire.sleb else pure none
   return some ⟨name, form, ic⟩
+
+def spec (p : Profile) (v : Version) (out : List Spec) : Parser (Option Spec) :=
+  specWith false p v out
 
 def specs (p : Profile) (v : Version) : Parser (List Spec) :=
   declarations (spec p v)
 
-def abbreviation (p : Profile) (v : Version) (out : List Abbreviation) :
+def abbreviationWith (vendor : Bool) (p : Profile) (v : Version) (out : List Abbreviation) :
     Parser (Option Abbreviation) := do
   let code ← field Wire.uleb
   if code == 0 then return none
@@ -92,7 +102,13 @@ def abbreviation (p : Profile) (v : Version) (out : List Abbreviation) :
   if !knownTag v tag then throw (.unsupported "tag" tag)
   let children ← field (Wire.uint .little 1)
   if children > 1 then throw (.invalid "children flag")
-  return some ⟨code, tag, children == 1, ← specs p v⟩
+  return some ⟨code, tag, children == 1, ← declarations (specWith vendor p v)⟩
+
+def abbreviation (p : Profile) (v : Version) (out : List Abbreviation) : Parser (Option Abbreviation) :=
+  abbreviationWith false p v out
+
+def abbreviationsWith (vendor : Bool) (p : Profile) (v : Version) : Parser (List Abbreviation) :=
+  declarations (abbreviationWith vendor p v)
 
 def abbreviations (p : Profile) (v : Version) : Parser (List Abbreviation) :=
   declarations (abbreviation p v)

@@ -27,28 +27,37 @@ inductive Run : Cursor → List Table → Prop where
 
 /-- Read each unversioned table under one supported version. Info.decode
 checks referenced tables under the version of each actual user. -/
-def readTable (p : Profile) (c : Cursor) : Except Error (List Abbreviation × Cursor) :=
-  match Read.abbreviations p .v5 c with
+def readTableWith (vendor : Bool) (p : Profile) (c : Cursor) : Except Error (List Abbreviation × Cursor) :=
+  match Read.abbreviationsWith vendor p .v5 c with
   | .ok pair => .ok pair
   | .error err =>
-    match Read.abbreviations p .v4 c with
+    match Read.abbreviationsWith vendor p .v4 c with
     | .ok pair => .ok pair
     | .error _ => .error err
 
+def readTable (p : Profile) (c : Cursor) : Except Error (List Abbreviation × Cursor) :=
+  readTableWith false p c
+
 /-- Scan every byte, including unreferenced tables. A bare terminator
 between tables is rejected, so padding cannot create new starts. -/
-def scan (p : Profile) (data : ByteArray) : Except Error (List Table) :=
+def scanWith (vendor : Bool) (p : Profile) (data : ByteArray) : Except Error (List Table) :=
   go (data.size + 1) (.ofBytes data) []
 where
   go : Nat → Cursor → List Table → Except Error (List Table)
     | 0, _, _ => .error (.wire .truncated)
     | n + 1, c, acc =>
       if c.pos = c.limit then .ok acc.reverse
-      else match readTable p c with
+      else match readTableWith vendor p c with
         | .error err => .error err
         | .ok (xs, mid) =>
           if xs.isEmpty then .error (.invalid "empty abbreviation table")
           else go n mid (⟨⟨c.pos, mid.pos⟩, xs⟩ :: acc)
+
+/-- Strict abbreviation traversal. -/
+def scan (p : Profile) (data : ByteArray) : Except Error (List Table) :=
+  go (data.size + 1) (.ofBytes data) []
+where
+  go := scanWith.go false p
 
 /-- One relocated section and its complete logical abbreviation section. -/
 structure Index where
