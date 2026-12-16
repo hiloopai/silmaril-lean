@@ -7,12 +7,12 @@ public section
 namespace SSA.RAF.Program.Proofs
 
 open Nom RAV
-variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
-  {D : Finset A} {J : Archive A} {m : Mem A} {c : Control A X × RAV.Views A}
-  {σ : Control A X} {U V : RAV.Views A}
+variable {l : Language} {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
+  {D : Finset A} {J : Archive A} {m : Mem A} {c : Control l A X × RAV.Views A}
+  {σ : Control l A X} {U V : RAV.Views A}
 
-private theorem rename_divergence (hd : RPoolDiverges (mach A) c m) (π : FinPerm A) :
-    RPoolDiverges (mach A) (π • c) (π • m) := by
+private theorem rename_divergence (hd : RPoolDiverges (l.machine A) c m) (π : FinPerm A) :
+    RPoolDiverges (l.machine A) (π • c) (π • m) := by
   obtain ⟨Q, start, next⟩ := hd
   refine ⟨fun f n => ∃ c m, Q c m ∧ π • c = f ∧ π • m = n, ⟨_, _, start, rfl, rfl⟩, ?_⟩
   rintro _ _ ⟨c, m, h, rfl, rfl⟩
@@ -21,13 +21,13 @@ private theorem rename_divergence (hd : RPoolDiverges (mach A) c m) (π : FinPer
     change (π • c.1).tree (π • i) = some ⊥
     rw [St.smul_tree, hi]
     exact congrArg some (Tree.smul_bot π)
-  · exact .inr ⟨_, _, _, step.smul equivariant π, _, _, rest, rfl, rfl⟩
+  · exact .inr ⟨_, _, _, step.smul machine_equivariant π, _, _, rest, rfl, rfl⟩
 
 theorem diverges_iff (h : Related D J m) (p : Paired J U V) :
-    RPoolDiverges (mach A) (σ, V) m ↔ Diverges D (σ, U) J := by
+    RPoolDiverges (l.machine A) (σ, V) m ↔ Diverges D (σ, U) J := by
   constructor
   · intro hd
-    refine ⟨fun D c J => ∃ m V, Related D J m ∧ Paired J c.2 V ∧ RPoolDiverges (mach A) (c.1, V) m,
+    refine ⟨fun D c J => ∃ m V, Related D J m ∧ Paired J c.2 V ∧ RPoolDiverges (l.machine A) (c.1, V) m,
       ⟨_, _, h, p, hd⟩, ?_⟩
     rintro E ⟨τ, U⟩ K ⟨n, V, r, q, Q, start, next⟩
     rcases next _ _ start with bot | ⟨_, c, m', st, rest⟩
@@ -44,7 +44,7 @@ theorem diverges_iff (h : Related D J m) (p : Paired J U V) :
     · obtain ⟨_, _, move, r', q'⟩ := compress_step r q st
       exact .inr ⟨_, _, _, move, _, _, _, r', q', rest⟩
 
-theorem program_agrees (t : Code A X) : Agree t t :=
+theorem program_agrees (t : Code l A X) : Agree t t :=
   ⟨faults_iff initial paired_init, fun _ hi => returns_iff initial paired_init hi,
     diverges_iff initial paired_init⟩
 
