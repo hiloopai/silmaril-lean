@@ -62,7 +62,7 @@ examples. For Wasm tools, see [WebAssembly](../wasm/README.md).
 The [IR registry](ir-registry.md) maps the representations. For a worked optimization, see
 [conditional constant propagation on a loop](rice-loop-sccp.md).
 
-- **[SSA calculi and λRTL](ssa.md)** — The let family, λSSA, λRTL with loops, versioning,
+- **[SSA calculi and λRTL](../../ssa/guides/ssa.md)** — The let family, λSSA, λRTL with loops, versioning,
   nameless presentations and institutions; a flat CFG with a sound validator; the SSA-form
   machine RTL with its λSSA translations.
 - **[RVSDG](rvsdg/README.md)** — Typed primitives and multi-way γ regions, numbered

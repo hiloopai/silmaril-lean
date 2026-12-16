@@ -67,13 +67,13 @@ try {
       await p.locator("#doc-content a[href='#/docs/projects/compilers/README.md']").click();
       await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
         window.explore.hash === location.hash && location.hash === "#/docs/projects/compilers/README.md", null, { timeout: 30000 });
-      const ssaLink = p.locator("#doc-content a[href='#/docs/projects/compilers/ssa.md']").first();
+      const ssaLink = p.locator("#doc-content a[href='#/docs/ssa/guides/ssa.md']").first();
       const hasSsaLink = (await ssaLink.count()) === 1;
-      check(hasSsaLink, "the compiler topic links to #/docs/projects/compilers/ssa.md");
+      check(hasSsaLink, "the compiler topic links to #/docs/ssa/guides/ssa.md");
       if (hasSsaLink) {
         await ssaLink.click();
         await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
-          window.explore.hash === location.hash && location.hash === "#/docs/projects/compilers/ssa.md", null, { timeout: 30000 });
+          window.explore.hash === location.hash && location.hash === "#/docs/ssa/guides/ssa.md", null, { timeout: 30000 });
         check(await p.evaluate(() => /SSA calculi/.test(document.querySelector("#doc-content h1")?.textContent || "") &&
           !!document.querySelector("#doc-content #the-calculi-and-translations")),
           "the inline SSA guide renders its heading and section anchor");

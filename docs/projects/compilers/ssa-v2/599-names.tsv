@@ -1,11 +1,1 @@
-source_prefix	public_prefix
-SSA.RAV.Atomic.ASafe	SSA.RAV.Atomic.ASafe599
-SSA.RAV.Atomic.aSafe_allocAt_iff	SSA.RAV.Atomic.aSafe_allocAt_iff599
-SSA.RAV.Atomic.aSafe_cas_iff	SSA.RAV.Atomic.aSafe_cas_iff599
-SSA.RAV.Atomic.aSafe_unshare_iff	SSA.RAV.Atomic.aSafe_unshare_iff599
-SSA.RAV.Atomic.aSafe_xchg_iff	SSA.RAV.Atomic.aSafe_xchg_iff599
-SSA.RAV.Atomic.allocAtCl	SSA.RAV.Atomic.allocAtCl599
-SSA.RAV.Atomic.allocAtHolds	SSA.RAV.Atomic.allocAtHolds599
-SSA.RAV.Atomic.atFam	SSA.RAV.Atomic.atFam599
-SSA.RAV.RSafeDF.above_map	SSA.RAV.RSafeDF.above_map599
-SSA.RAV.RSafeDF.rel_map	SSA.RAV.RSafeDF.rel_map599
+../../../ssa/ssa-v2/599-names.tsv
