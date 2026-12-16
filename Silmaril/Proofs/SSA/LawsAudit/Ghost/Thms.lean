@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Ghost.Triples.Thms
+public import Silmaril.SSA.Krishnaswami.Par.GhostOnly.Thms
 public import Silmaril.SSA.Krishnaswami.Std.Model.Thms
 public import Silmaril.SSA.Krishnaswami.Ref.Term.Thms
 public import Silmaril.SSA.AssertionPowerset.Framed.Thms
@@ -27,6 +28,18 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{0}}
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
   {M : Machine 𝔸 S W} {j : J} {F : Fam 𝔸 (El j) W}
   {P : Set W} {Q : Set (El j × W)} {D : Finset 𝔸}
+
+open Machine in
+/-- The single-step tests also apply to the restricted concurrent machine.
+Inhale is admitted unconditionally, exhale under determinacy and observe under functionality. -/
+theorem admitted {a : (ghostSig 𝔸 S El W).Act} (ha : TStep 𝔸 S El W a)
+    (Q : Set ((ghostSig 𝔸 S El W).R a × W)) :
+    (M.withGhostT El).Triple (Tree.op a) P Q ↔
+      (M.withGhost El).Triple (Tree.op a) P Q := by
+  refine ⟨fun h => (withGhostT_sub M).triple h, fun h => Triple.op ?_⟩
+  intro x hx g w hj
+  rw [withGhostT, only_step_of ha]
+  exact h.of_op x hx g w hj
 
 /-- Test extensions of the owned part alone. Names brought in privately must
 avoid the input and a support of the post. There is no nonemptiness test. -/
@@ -94,7 +107,7 @@ theorem wand_not_necessary (k : 𝔸) :
     let F := (Ref.Assn.emp : Ref.Assn I [.base .loc]).fam PUnit.unit
     let Q := {v : 𝔸 × Heap 𝔸 | v.1 ≠ k}
     I.M.Triple (I.inhale (.base .loc) F) {emp} Q ∧
-      emp ∉ wand (F.sat k) {w | (k, w) ∈ Q} := by
+      (∀ w, (inhaleSet F w).Nonempty) ∧ emp ∉ wand (F.sat k) {w | (k, w) ∈ Q} := by
   let I := Std.model 𝔸
   let F : Fam 𝔸 𝔸 (Heap 𝔸) := (Ref.Assn.emp : Ref.Assn I [.base .loc]).fam PUnit.unit
   have hf : supp (𝔸 := 𝔸) F = ∅ := by
@@ -118,7 +131,8 @@ theorem wand_not_necessary (k : 𝔸) :
     change Disjoint (supp (𝔸 := 𝔸) ((x : 𝔸), p) \ supp F) (supp h ∪ {x}) at hd
     rw [hf, Finset.sdiff_empty, supp_prod, supp_name] at hd
     exact Finset.disjoint_left.mp hd (by simp : x ∈ {x} ∪ supp p) (by simp)
-  · exact fun h => h emp rfl emp (join_emp emp) rfl
+  · exact ⟨fun w => inhaleSet_nonempty Std.w2 F (a := k) rfl ⟨w, join_emp w⟩,
+      fun h => h emp rfl emp (join_emp emp) rfl⟩
 
 private theorem nonempty_of_step {X : Type} {O O' : Set X} (h : orFault O = some O') :
     O.Nonempty := by

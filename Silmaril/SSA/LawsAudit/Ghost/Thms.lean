@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Ghost.Triples.Thms
+public import Silmaril.SSA.Krishnaswami.Par.GhostOnly.Thms
 public import Silmaril.SSA.Krishnaswami.Std.Model.Thms
 public import Silmaril.SSA.Krishnaswami.Ref.Term.Thms
 public import Silmaril.SSA.AssertionPowerset.Framed.Thms
@@ -29,6 +30,15 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{0}}
   {M : Machine 𝔸 S W} {j : J} {F : Fam 𝔸 (El j) W}
   {P : Set W} {Q : Set (El j × W)} {D : Finset 𝔸}
 
+open Machine in
+/-- The single-step tests also apply to the restricted concurrent machine.
+Inhale is admitted unconditionally, exhale under determinacy and observe under functionality. -/
+theorem admitted {a : (ghostSig 𝔸 S El W).Act} (ha : TStep 𝔸 S El W a)
+    (Q : Set ((ghostSig 𝔸 S El W).R a × W)) :
+    (M.withGhostT El).Triple (Tree.op a) P Q ↔
+      (M.withGhost El).Triple (Tree.op a) P Q :=
+  Proofs.admitted ha Q
+
 /-- Test extensions of the owned part alone. Names brought in privately must
 avoid the input and a support of the post. There is no nonemptiness test. -/
 theorem inhale_iff (hw : NomSepAlg.W1 𝔸 W) (hs : Supports (↑D : Set 𝔸) Q) :
@@ -51,7 +61,7 @@ theorem wand_not_necessary (k : 𝔸) :
     let F := (Ref.Assn.emp : Ref.Assn I [.base .loc]).fam PUnit.unit
     let Q := {v : 𝔸 × Heap 𝔸 | v.1 ≠ k}
     I.M.Triple (I.inhale (.base .loc) F) {emp} Q ∧
-      emp ∉ wand (F.sat k) {w | (k, w) ∈ Q} :=
+      (∀ w, (inhaleSet F w).Nonempty) ∧ emp ∉ wand (F.sat k) {w | (k, w) ∈ Q} :=
   Proofs.wand_not_necessary k
 
 /-- Determinate exhale tests the remainder at the unique witness. -/
