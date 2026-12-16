@@ -1,8 +1,9 @@
 # Floating-point summaries for SQLite machine SSA
 
-**Neel Krishnaswami** wrote [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
+**Neel Krishnaswami** wrote [*ssa-v2*](compilers/ssa-v2/README.md).
+This application uses revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 [MachineIR](../../tools/sqlite-machine-ir/README.md) uses his
-[intrinsically typed λ_iter syntax](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Iter/Syntax.lean),
+[intrinsically typed λ_iter syntax](../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean),
 published with his permission. See the [attribution and third-party notice](../../NOTICES/KrishnaswamiSSA/README.md).
 The summary language, backend, rewrite proofs and SQLite example here are
 new Silmaril work. They make no corrections to Krishnaswami's calculus.

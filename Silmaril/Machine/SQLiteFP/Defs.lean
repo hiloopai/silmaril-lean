@@ -5,8 +5,9 @@ public import Silmaril.Machine.MachineIR.Defs
 /-!
 # Floating-point summaries for MachineIR
 
-New Silmaril work for the SQLite application of **Neel Krishnaswami's**
-[typed SSA](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
+This is new Silmaril work using **Neel Krishnaswami’s** [SSA calculi](../../../docs/projects/compilers/ssa-v2/README.md)
+from *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
+
 A summary is first-order data. Its right-hand sides read the entry snapshot.
 They produce a fault or parallel assignments, with no instruction interpreter
 or scratch register in the summary. See `docs/projects/sqlite-fp.md`.

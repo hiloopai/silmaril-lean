@@ -1,8 +1,9 @@
 # SQLite machine SSA
 
-**Neel Krishnaswami** wrote [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
-This application uses his intrinsically typed λ_iter syntax, published with
-his permission. See [the attribution notice](../../NOTICES/KrishnaswamiSSA/README.md).
+**Neel Krishnaswami** wrote [*ssa-v2*](../../docs/projects/compilers/ssa-v2/README.md).
+The dialect uses his intrinsically typed λ_iter syntax at revision
+`80df7eaef18731316a51ccf036a32b6eb662b033`, published with his permission.
+See [the attribution notice](../../NOTICES/KrishnaswamiSSA/README.md).
 The pinned commit's root tree is `f608b75ea0f8c34a7a320e0a0e6316d376f73f3f`.
 The machine dialect, extra operands, monitors, translations and their proofs
 are new Silmaril work. They make no corrections to the upstream calculus.
@@ -154,7 +155,7 @@ import `Thms`, `Rewrite.Thms`, `External.Thms` or `SQLite`.
   CMOV reads even on a false condition. See the [Intel SDM](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html),
   vols. 1 and 2.
 * [`Iter.sig`](../../Silmaril/Machine/MachineIR/Iter.lean) instantiates
-  Krishnaswami's [`SSA.Sig`, `SSA.Tm`](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Iter/Syntax.lean).
+  Krishnaswami's [`SSA.Sig`, `SSA.Tm`](../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean).
   A pure PC test selects a branch. An effectful checked step produces
   a new state or a failure. `Iter.program_readback` identifies the bounded
   intrinsic term with the lambda-SSA export. `SSA.program_typed` proves
@@ -237,8 +238,8 @@ transfers the whole finite event trace with those same external witnesses.
   These finite checks can be expensive for large or hostile lengths.
 
 The lock, thread and allocation events correspond to Krishnaswami's
-[`ThrKind`](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Thread/Sig.lean)
-and [standard effects](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Std/Sig.lean).
+[`SSA.ThrKind`](../../Silmaril/SSA/Krishnaswami/Thread/Sig/Threads/Defs.lean)
+and [standard heap operations (`SSA.Std.SEOp`)](../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean).
 The monitor assumes a consistent initial world, distinct live generations,
 valid pthread layouts, ownership and a justified linearization point.
 A scheduler must supply actual child executions, nominal name relations

@@ -1,7 +1,8 @@
 # SQLite x86 leaves and shared SSA bodies
 
 These are new Silmaril proofs about **Neel Krishnaswami**’s
-[typed λ_iter](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Iter).
+[typed λ_iter](../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Thms.lean) in *ssa-v2*,
+revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution and permission notice](../../NOTICES/KrishnaswamiSSA/README.md)
 and [machine profile, pin and reproduction steps](README.md). The proofs
 specialize the [simple SSA profiles](../../docs/projects/databases/sqlite-ssa-simple-profiles.md)

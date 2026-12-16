@@ -1,7 +1,8 @@
 # SQLite integer summaries in Neel Krishnaswami’s typed SSA
 
-**Neel Krishnaswami** authored [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
-His [λ_iter syntax](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Iter/Syntax.lean)
+**Neel Krishnaswami** authored [*ssa-v2*](../compilers/ssa-v2/README.md).
+This application uses revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
+His [λ_iter syntax](../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean)
 is used with his permission. See the [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 [MachineIR](../../../tools/sqlite-machine-ir/README.md) instantiates his
 `SSA.Sig` and `SSA.Tm`, with a checked instruction transfer as an effectful

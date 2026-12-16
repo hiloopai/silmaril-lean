@@ -162,7 +162,8 @@ The two events remain visible when observed individually.
   and [internal one-size zero allocator](../../../../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L32406).
   The global client monitor, pins and checked two-factor array API
   are modeling choices. SQLite exposes no public two-factor calloc here.
-* **Neel Krishnaswami** authored [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033),
-  including the typed calculus, relational model and separation algebra.
+* **Neel Krishnaswami** authored the typed calculus, relational model and
+  separation algebra in [*ssa-v2*](../../../../../../docs/projects/compilers/ssa-v2/README.md),
+  revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
   See the [source notice](../../../../../../NOTICES/KrishnaswamiSSA/README.md).
   The mixed handlers, translations and proofs here are Silmaril extensions.

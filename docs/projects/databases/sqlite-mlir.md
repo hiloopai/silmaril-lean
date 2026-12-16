@@ -1,7 +1,8 @@
 # SQLite translation validation with MLIR and Neel Krishnaswami’s SSA
 
 **[Neel Krishnaswami](https://github.com/neel-krishnaswami)** authored
-[the intrinsic λ_iter calculus and metatheory in *ssa-v2*](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
+the [intrinsic λ_iter calculus and metatheory](../compilers/ssa-v2/README.md)
+in *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [source and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 These dialects, rewrites and comparisons are new Silmaril work. They make
 no changes to the upstream calculus. The examples come from the SQLite

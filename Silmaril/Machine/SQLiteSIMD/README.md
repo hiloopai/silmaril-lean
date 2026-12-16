@@ -1,7 +1,8 @@
 # SQLite SIMD summaries for Neel Krishnaswami’s SSA
 
-**Neel Krishnaswami** authored [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033)
-and its [intrinsically typed λ_iter syntax](https://github.com/neel-krishnaswami/ssa-v2/blob/80df7eaef18731316a51ccf036a32b6eb662b033/lean/SSA/Iter/Syntax.lean).
+**Neel Krishnaswami** authored the [intrinsically typed λ_iter syntax](../../SSA/Krishnaswami/Iter/Syntax/Defs.lean)
+in [*ssa-v2*](../../../docs/projects/compilers/ssa-v2/README.md),
+revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Silmaril publishes the adaptation with his permission. See the
 [attribution and third-party notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 The SIMD interpreter, equivalence proofs, lane projections and application

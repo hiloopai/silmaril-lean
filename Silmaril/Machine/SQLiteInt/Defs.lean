@@ -5,7 +5,9 @@ public import Silmaril.Machine.MachineIR.Defs
 /-!
 # Symbolic integer effects for SQLite on SysV AMD64
 
-This is a new application of [Neel Krishnaswami's SSA work](https://github.com/neel-krishnaswami/ssa-v2/tree/80df7eaef18731316a51ccf036a32b6eb662b033).
+This is new Silmaril work using **Neel Krishnaswami’s** [SSA calculi](../../../docs/projects/compilers/ssa-v2/README.md)
+from *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
+
 Registers and flags are Lean expressions over the entry core and bound load results.
 The plan is built without consulting memory. Only its interpreter touches memory.
 -/
