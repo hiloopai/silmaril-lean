@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.NonblockingPaths.Op.Thms
 public import Silmaril.SSA.ConcurrentAudit.Frame.Thms
 public import Silmaril.SSA.Krishnaswami.Par.Triple.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PsiAgree.Thms
@@ -104,5 +105,49 @@ theorem pool_fixed {F : Type u} [Nominal A F] {sem : F → Set (Part A W F)}
     rw [Tree.cut_thrF] at nf
     exact not_faults_of_bind he (Tree.funSupports_ret_inl (↑D : Set A)) nf
   exact (stationary_iff he hi sup sup' ag).mpr (iff_of_false (safe eq.1.safe) (safe eq.1.safe'))
+
+open NonblockingPaths.Op
+
+private theorem not_ends {a : S.Act} {k : S.R a → Tree S.R X} {g : W}
+    {q q' : (stationary A g).Q} (bad : ¬ ∃ w, Join h g w) (eq : Tree.node a k = c) :
+    ¬ M.AEnds (stationary A g) D c h q q' := by
+  rintro (⟨_, _, _, _, e⟩ | ⟨_, _, _, _, r, d⟩)
+  · cases e with
+    | ret => exact Tree.ret_ne_node _ _ _ eq.symm
+    | move m => exact m.elim
+    | step j => exact bad ⟨_, j⟩
+  · cases r with
+    | refl =>
+      rcases d.unfold with b | ⟨w, _, _, _, _, j, _⟩
+      · exact Tree.bot_ne_node _ _ (eq.trans b).symm
+      · exact bad ⟨w, j⟩
+    | step j => exact bad ⟨_, j⟩
+    | move m => exact m.elim
+
+/-- At a frame incompatible with the initial part, return can still exit.
+An action node can neither exit nor diverge there if the frame stands still. -/
+theorem incompatible_start {a : S.Act} {k : S.R a → Tree S.R X} {g : W}
+    (bad : ¬ ∃ w, Join h g w) :
+    (∀ x : X, M.AExits (stationary A g) D (Tree.ret x) h .unit ∅ ∅ x h .unit) ∧
+      ¬ M.AEnds (stationary A g) D (Tree.node a k) h .unit .unit := by
+  exact ⟨fun _ => .ret _ _ _ _, not_ends bad rfl⟩
+
+/-- Removing initial fit from `NbAt` adds exactly universal compatibility
+for any tree headed by an action. The empty part has that compatibility. -/
+theorem nb_without_fit_iff {a : S.Act} {k : S.R a → Tree S.R X} :
+    (∀ (E : Env A W) [MulAction (FinPerm A) E.Q] (G : Finset A) (q q' : E.Q),
+      D ∪ supp h ⊆ G → E.Named G → Supports (↑G : Set A) q →
+      ∀ B N c' h', M.ARuns E G (Tree.node a k) h q B N c' h' q' →
+        M.AEnds E G (Tree.node a k) h q q') ↔
+      M.NbAt D (Tree.node a k) h ∧ ∀ g, ∃ w, Join h g w := by
+  constructor
+  · intro all
+    refine ⟨fun E _ G q q' sub named sq _ => all E G q q' sub named sq, fun g => ?_⟩
+    by_contra bad
+    let G := D ∪ supp h ∪ supp g
+    exact (incompatible_start bad).2 (all (stationary A g) G .unit .unit Finset.subset_union_left
+      (stationary_named Finset.subset_union_right) (fun _ _ => rfl) ∅ ∅ _ _ (.refl _ _ _ _))
+  · rintro ⟨nb, compat⟩ E _ G q q' sub named sq
+    exact nb E G q q' sub named sq (compat _)
 
 end SSA.ConcurrentAudit.Proofs

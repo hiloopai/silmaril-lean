@@ -39,6 +39,15 @@ example {c d : Guess.T} {D : Finset ℕ} {h : Heap ℕ}
     Guess.M.Agree c d {h} :=
   pool_fixed mt_equivariant mt_noInvent Heap.w1 hs hc hd e
 
+-- A second copy of the occupied cell is an incompatible stationary frame.
+example (a : Guess.S.Act) (k : Guess.S.R a → Guess.T) :
+    let h := Heap.single (0 : ℕ) (.num 0)
+    ¬ Guess.M.AEnds (NonblockingPaths.Op.stationary ℕ h) {0} (Tree.node a k) h .unit .unit := by
+  dsimp only
+  refine (incompatible_start (a := a) (k := k) ?_).2
+  rintro ⟨_, j⟩
+  exact Heap.not_mem_right j (mem_dom_single _ _) (mem_dom_single _ _)
+
 open Observations in
 example : (Seg.Obs.dagger (fun _ _ => True) (feedback 1) ()).inf = False :=
   propext ((feedback_inf 1).trans (by decide))

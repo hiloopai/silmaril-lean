@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.NonblockingPaths.Op.Thms
 public import Silmaril.SSA.ConcurrentAudit.Frame.Thms
 public import Silmaril.SSA.Krishnaswami.Par.Triple.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PsiAgree.Thms
@@ -61,5 +62,25 @@ theorem pool_fixed {F : Type u} [Nominal A F] {sem : F → Set (Part A W F)}
     (eq : Pool.Equiv M sem D (Tree.thrF c) (Tree.thrF c') (h, emp)) :
     M.Agree c c' {h} :=
   Proofs.pool_fixed he hi w1 hs sc sc' eq
+
+open NonblockingPaths.Op
+
+/-- At a frame incompatible with the initial part, return can still exit.
+An action node can neither exit nor diverge there if the frame stands still. -/
+theorem incompatible_start {a : S.Act} {k : S.R a → Tree S.R X} {g : W}
+    (bad : ¬ ∃ w, Join h g w) :
+    (∀ x : X, M.AExits (stationary A g) D (Tree.ret x) h .unit ∅ ∅ x h .unit) ∧
+      ¬ M.AEnds (stationary A g) D (Tree.node a k) h .unit .unit :=
+  Proofs.incompatible_start bad
+
+/-- Removing initial fit from `NbAt` adds exactly universal compatibility
+for any tree headed by an action. The empty part has that compatibility. -/
+theorem nb_without_fit_iff {a : S.Act} {k : S.R a → Tree S.R X} :
+    (∀ (E : Env A W) [MulAction (FinPerm A) E.Q] (G : Finset A) (q q' : E.Q),
+      D ∪ supp h ⊆ G → E.Named G → Supports (↑G : Set A) q →
+      ∀ B N c' h', M.ARuns E G (Tree.node a k) h q B N c' h' q' →
+        M.AEnds E G (Tree.node a k) h q q') ↔
+      M.NbAt D (Tree.node a k) h ∧ ∀ g, ∃ w, Join h g w :=
+  Proofs.nb_without_fit_iff
 
 end SSA.ConcurrentAudit
