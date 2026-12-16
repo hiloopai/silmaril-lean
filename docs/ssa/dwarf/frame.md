@@ -32,7 +32,73 @@ prologue, epilogue and saved body state. The body recovers a saved frame pointer
 from memory even though the current frame pointer differs. Changing just the
 expected return address makes the comparison fail without changing the program.
 
-## What the theorems establish
+## Read a standard frame section
+
+[Decoder.Defs](../../../Silmaril/Dwarf/Frame/Decoder/Defs.lean) consumes a
+relocated, uncompressed `.debug_frame` section. The following client checks a single observation.
+
+```lean
+import Silmaril.Dwarf.Frame.Defs
+open Silmaril.Dwarf.Frame
+
+def checkFrame (bytes : ByteArray) (sample : Sample) :
+    Except DecodeError (Except CheckError Unit) :=
+  (decodeFrame .little bytes).map fun sectionData =>
+    sectionData.validateAt sample.pc sample.machine sample.caller
+```
+
+The outer result checks the supported frame structure and program. The inner
+result checks the caller. For a batch, decode once and call
+`validateSamples sectionData.table samples`. For diagnostics, inspect
+`sectionData.descriptions` for each FDE's offset, linked CIE offset, decoded
+program and table. Offsets are relative to the **start of the supplied section**.
+Pass the original section bytes starting at offset zero.
+
+| Feature | Accepted profile |
+| --- | --- |
+| §§6.4.1, 7.2, 7.4 | Both byte orders. DWARF32 or DWARF64 initial length and identifier per record. Each record starts and ends at a multiple of its target address size. |
+| CIE (§6.4.1) | All-ones identifier, version 4, empty augmentation, address size 4 or 8, no segment selector, code/data factors and unsigned return column. Checks even unused CIE initial programs. |
+| FDE (§6.4.1) | Absolute CIE section offset, flat initial address and byte range. Two passes permit forward references and reject pointers to FDEs, interior bytes or missing entries. |
+| Instructions (§6.4.2, DWARF 5 Table 7.29 / DWARF 4 Figure 40) | Three primary classes and extended opcodes 0x00–0x16. ULEB/SLEB operands use [Wire](wire.md). Data offsets are scaled only where specified, including signed forms. Expression blocks are bounded but opaque. |
+
+The empty section decodes to an empty catalog. No PC then has coverage.
+An unsupported opcode or truncated operand in any entry fails the entire
+decode. Nonempty augmentation strings and user-defined opcodes are rejected.
+
+### Optional legacy CIE headers
+
+Compilers can emit legacy CIEs even when their compilation units use DWARF 4
+or 5. By default, version 4 is required. If the target width is independently
+known, `decodeFrame .little bytes (some .w64)` also accepts the header layouts
+of [DWARF 2](https://dwarfstd.org/doc/dwarf-2.0.0.pdf) and
+[DWARF 3](https://dwarfstd.org/doc/Dwarf3.pdf) §§6.4.1 and 7.23.
+CIE version 1 uses a one-byte return column and version 3 uses ULEB.
+Neither includes the address and segment sizes. Only these legacy entries use
+the supplied width. Version 4 always reads its own size fields.
+
+This compatibility option retains modern record framing, alignment and
+instruction semantics. It neither infers a version from a compilation unit
+nor checks conformance to either older standard.
+
+### Guarantees for both modes
+
+`decodeFrame_linked` proves that each returned FDE links to exactly one
+returned CIE at its stated offset and that recompiling its program yields
+the stored table. `DebugFrame.Linked.partitions` gives coverage of each
+FDE. `DebugFrame.validateAt_iff` characterizes a successful check by
+`DebugFrame.CorrectAt` on the unique covering FDE's **original program**.
+`Decode.entry_iff` characterizes the identifier field and the bounded split
+after reading the length. `decodeFrame_spans` proves that those splits extend
+to the end of the input. These proofs rely on Wire's initial length reader.
+There is no full byte grammar theorem for field order, instruction operands
+or expression validity.
+
+[Decoder tests](../../../Silmaril/Dwarf/Frame/Decoder/Tests.lean) use synthetic
+byte lists and executable guards. The guards supply no proof terms. They cover
+both length formats, forward links, all standard
+CFI opcodes, malformed links and truncation at a contribution boundary.
+
+## What the IR theorems establish
 
 * `Fde.compile_partitions` gives adjacent nonempty intervals carrying the CIE's
   width and return column. `Fde.compile_lookup` relates unique in-range lookup
@@ -59,7 +125,7 @@ The common rules come from [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf)
 clarification. Remember and restore state include the CFA and all register rules.
 They never rewind the PC. Restoring one column uses the final CIE initial rule.
 
-* The input is decoded IR. CIE initialization starts with undefined rules and
+* In the decoded IR, CIE initialization starts with undefined rules and
   accepts edits and padding. The FDE supports location moves, edits, column
   restore and a state stack. CFA register-only and offset-only edits require a
   register-based CFA. A zero advance is inert. Other moves must strictly
@@ -76,13 +142,16 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
   as initial scalar for either register expression. The proof is relative to
   that evaluator. It must enforce §6.4.2 restrictions, including no circular
   CFA references or dependencies on other debug sections.
-* The IR checks do not certify DWARF byte syntax, relocations or binary layout.
+* The checks do not establish consistency with a compilation unit’s address
+  size, relocations or binary layout.
   The separate `.eh_frame` extension, pointer encodings, personality functions,
   signal frames and language-specific unwind data are outside this profile.
 
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Frame.Tests
+lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Frame.Decoder.Tests
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/dwarf/FrameAxioms.lean
 ```
