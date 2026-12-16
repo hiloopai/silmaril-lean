@@ -154,3 +154,9 @@ a word whose preflight will fail.
 make check CHECK_TARGETS='+Silmaril.Wasm.Execution.ForthEngine.Step.Correspondence.Thms'
 lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Step.Correspondence.Thms
 ```
+
+### Installed calls
+
+[Single](Single/README.md) proves both directions between finite Core
+invocations of all eight basic exports and the list machine with a
+provider world. The representation holds again after each reply.

@@ -44,6 +44,11 @@ def State.config (x : State W) : Machine.Config W := ⟨x.vm, x.pages, x.world�
 def Engine.initial (e : Engine) (w : W) : State W := ⟨Machine.reset, 1, !e.registered, w⟩
 
 def State.install (x : State W) : State W := { x with ready := true }
+/-- A local result retains registration, the provider world, and any previous allocation. -/
+def State.afterLocal (x : State W) (r : Machine.State × Status) : State W :=
+  { x with vm := r.1, pages := max x.pages (Memory.pagesFor r.1.size) }
+
+def emptyProvider : Machine.Provider Unit Nat := fun _ _ _ _ _ => False
 
 /-- One basic command makes at most one growth request for the private memory.
 The nondeterministic profile may refuse it. An oracle overrides this choice. -/
