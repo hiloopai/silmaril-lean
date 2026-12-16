@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Comparison
+public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Buffered
 public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Trace
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Source
 
