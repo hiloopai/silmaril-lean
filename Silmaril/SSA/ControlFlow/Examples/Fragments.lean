@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.ControlFlow.Examples.Defs
 public import Silmaril.SSA.ControlFlow.Hoare.Defs
 
-/-! Three native entry conventions for the same fragment interface.
+/-! Three entry conventions for the same fragment interface.
 The common boundary specifies which results escape. -/
 
 @[expose] public section

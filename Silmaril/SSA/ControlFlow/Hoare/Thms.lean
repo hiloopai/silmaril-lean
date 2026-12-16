@@ -86,4 +86,31 @@ theorem total_seq_iff (p : Set (F i)) (next : (Kernel.program F X).Code j k)
   rw [Typed.total_iff_le_wp, Interpretation.wp_seq, wp_fragment]
   rfl
 
+section Handlers
+variable {K : Type u} (dest : K → I)
+    (w : Window S L E H (F j ⊕ Jump (fun l => F (dest l)))) (enter : F i → w.Start)
+    (next : Kernel F X j k) (handle : ∀ l, Kernel F X (dest l) k)
+    (p : Set (F i)) (q : F i → Set (F k ⊕ X))
+
+/-- A typed jump has exactly the handler packet type. Discharge the
+entry condition of the selected handler with the original input fixed. -/
+theorem partial_link_iff :
+    Typed.PartialCorrectness (Kernel.semantics F X).logic p
+      (Kernel.link dest (w.fragment enter) next handle) q ↔
+    ∀ a ∈ p, w.pre (· ∈ Kernel.beforeLink dest next handle False True q a) (enter a).val := by
+  rw [Typed.partial_iff_le_wlp, Kernel.wlp_link, wlp_fragment]
+  rfl
+
+/-- Linking resumes a selected handler exactly once. In addition to
+the handler obligations, the region itself must finish on every path. -/
+theorem total_link_iff :
+    Typed.TotalCorrectness (Kernel.semantics F X).logic p
+      (Kernel.link dest (w.fragment enter) next handle) q ↔
+    ∀ a ∈ p, w.pre (· ∈ Kernel.beforeLink dest next handle False False q a) (enter a).val ∧
+      Finishes w.system w.support (enter a).val := by
+  rw [Typed.total_iff_le_wp, Kernel.wp_link, wp_fragment]
+  rfl
+
+end Handlers
+
 end Silmaril.SSA.ControlFlow.Window
