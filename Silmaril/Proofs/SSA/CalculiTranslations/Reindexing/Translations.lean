@@ -83,4 +83,13 @@ theorem control_Cren (a : Tm S ε Γ A) (ρ : Ren Γ Δ) (r : Reg S (A :: Δ) L)
     simp [Tm.Cren, direct, Operations.control, control_ren, control_subst, CTy.extRen, CTy.extSubst,
       Interp.interpP, K.reidx_bind, K.bind_assoc, K.case_pure, lift_fst_comp_snd, *]
 
+/-- The uniformity square of §1.6, before assuming any iterator. -/
+theorem carry_square (H : Freyd.{w} V) {G G' X Y : V} (u : G' ⟶ G) (g : H.Hom (G ⊗ X) (Y ⊕ₒ X)) :
+    H.comp (carry H (H.reidx (u ▷ X) g))
+      (H.J (Distributive.desc (Distributive.inl Y (G ⊗ X)) (u ▷ X ≫ Distributive.inr Y (G ⊗ X)))) =
+      H.comp (H.J (u ▷ X)) (carry H g) := by
+  rw [carry, H.bind_comp, ← H.J_comp, H.J_comp_eq_reidx, carry, H.reidx_bind, H.reidx_J]
+  congr 2
+  apply Distributive.case_ext <;> simp
+
 end SSA.CalculiTranslations.Reindexing.Proofs

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.Krishnaswami.Cat.FreydToIndexed.Thms
 public import Silmaril.SSA.Krishnaswami.Trans.Denot.Thms
 public import Silmaril.SSA.Krishnaswami.Trans.DSubst.Thms
 
@@ -70,6 +71,16 @@ structure Operations (I : Interp S J) (K : IndexedFreyd.{w} V) where
 /-- Specialize to the original pair of interpreters. -/
 def original (I : Interp S J) : Operations I J.toIndexedFreyd :=
   ⟨I.eop, J.iter, fun u g => (J.reidx_iter u g).symm⟩
+
+/-- Krishnaswami's `hat` on the underlying Freyd category. Preserve
+the ambient parameter when taking a feedback edge. -/
+def carry (H : Freyd.{w} V) {Δ A B : V} (g : H.Hom (Δ ⊗ A) (B ⊕ₒ A)) :
+    H.Hom (Δ ⊗ A) (B ⊕ₒ (Δ ⊗ A)) :=
+  H.bind g (H.J (Distributive.case (snd (Δ ⊗ A) B ≫ Distributive.inl B (Δ ⊗ A))
+    (fst Δ A ▷ A ≫ Distributive.inr B (Δ ⊗ A))))
+
+theorem carry_eq_hat (H : ElgotFreyd.{w} V) {Δ A B : V} (g : H.Hom (Δ ⊗ A) (B ⊕ₒ A)) :
+    carry H.toFreyd g = H.hat g := rfl
 
 namespace Operations
 

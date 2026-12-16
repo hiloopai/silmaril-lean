@@ -24,6 +24,30 @@ variable {V : Type u} [Category.{v} V] [CartesianMonoidalCategory V] [Distributi
   {S : Sig} {J : IndexedElgotFreyd.{w'} V} {I : Interp S J} {K : IndexedFreyd.{w} V}
   {Γ Δ : Ctx S} {ε : Eff} {A : S.Ty} {L : S.LTy} {P : S.CTy}
 
+/-- The uniformity square of §1.6, before assuming any iterator. -/
+theorem carry_square (H : Freyd.{w} V) {G G' X Y : V} (u : G' ⟶ G) (g : H.Hom (G ⊗ X) (Y ⊕ₒ X)) :
+    H.comp (carry H (H.reidx (u ▷ X) g))
+      (H.J (Distributive.desc (Distributive.inl Y (G ⊗ X)) (u ▷ X ≫ Distributive.inr Y (G ⊗ X)))) =
+      H.comp (H.J (u ▷ X)) (carry H g) :=
+  Proofs.carry_square H u g
+
+/-- Uniformity of an ordinary operator implies (F5) when carrying the
+parameter. The computation category and the operator need no Elgot laws
+besides this implication for pure changes of state. -/
+@[expose] def ofUniform (H : Freyd.{w} V)
+    (op : ∀ f, H.Hom (I.ty (S.esrc f)) (I.ty (S.etrg f)))
+    (dagger : ∀ {X Y}, H.Hom X (Y ⊕ₒ X) → H.Hom X Y)
+    (uniform : ∀ {X X' Y} (f : H.Hom X (Y ⊕ₒ X)) (g : H.Hom X' (Y ⊕ₒ X')) (h : X ⟶ X'),
+      H.comp f (H.J (Distributive.desc (Distributive.inl Y X') (h ≫ Distributive.inr Y X'))) =
+        H.comp (H.J h) g → dagger f = H.comp (H.J h) (dagger g)) : Operations I H.toIndexed where
+  op := op
+  loop g := dagger (carry H g)
+  pull_loop u g := uniform _ _ _ (carry_square H u g)
+
+/-- With the original dagger the construction agrees literally. -/
+theorem ofUniform_original (H : ElgotFreyd.{w} V) (i : Interp S H.toIndexed) :
+    ofUniform (I := i) H.toFreyd i.eop H.dagger H.uniformity = original i := rfl
+
 namespace Operations
 
 variable (F : Operations I K)
