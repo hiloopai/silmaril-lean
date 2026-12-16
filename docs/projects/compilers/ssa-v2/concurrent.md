@@ -69,6 +69,8 @@ a separate interpretation of that relation.
   on the pinned rules.
   [Decision 41](corrections.md#preconditions-and-typing) changes the
   premises that made the examples work.
+  See [Krishnaswami’s later η proofs](corrections.md#rewriting-under-the-precondition)
+  with the restrictions on inhale and the effect rules.
 - [ ] (S7) Observe, discard-new, inhale/exhale cancellation, exhale
   weakening and widening, and four ghost commutations. **Negative**
   `not_inhale_jump_fresh` refutes forward typing for new-inhale.
@@ -93,6 +95,10 @@ a separate interpretation of that relation.
   derivation for any effect algebra. The separating marker tests
   derivability. It is absent from the actual machine outcomes.
   `Uniformity.sequential` gives a proof using base simulation.
+  `Uniformity.equation_iff` characterizes inner derivability
+  of this example by impossibility of the input assertion.
+  `extension_iff` permits the equation also when the extra
+  uniformity rule is enabled.
 - [ ] (S8) **Open** Lift the fragment without uniformity using
   endpoint typings alone at restrictive exits. Check the standard
   heap and outer thread rules separately from the independence proof.
@@ -183,7 +189,11 @@ Combining the three non-exit observations can invalidate nonblocking.
   `resToPool_surjective` works on all finitely supported trees.
   `resObservations_toRes` computes all four observations at a
   fitting start. The computation rules for bind and iteration use
-  admissible tree lifts. They leave open a monad on the pool quotient.
+  admissible tree lifts. See also the later
+  [operations on safe classes](https://github.com/hiloopai/silmaril-lean/pull/12362).
+  They admit uniformity for injections and for lifts factoring
+  through the state map. General quotient squares need a
+  separate argument.
 - [x] (G4) **Negative** The [Silmaril counterexample](../ssa-pool-bisim.md)
   `no_divAt_on_res` excludes even a divergence test on the
   unrestricted quotient in general. Its two trees are unsafe.
@@ -424,10 +434,14 @@ before composing them.
 - [ ] (T4) Identify replacement predicates for general thread nodes.
   Compare [Krishnaswami’s later counterexamples](corrections.md#beyond-dc29232)
   and the earlier proposal of a deterministic fork effect.
-- [ ] **Gap** (T5) Prove or refute separately that nonblocking gives
-  nonfaulting nonempty outcomes, determinism gives exactly one
-  outcome including possible divergence, and read-only excludes
-  reaching thread nodes.
+- [ ] (T5) Include the later
+  [closed-program effects theorem](https://github.com/hiloopai/silmaril-lean/pull/12378)
+  in the replay. `SSA.EffectResults.standard` takes a closed
+  single-exit typing and starts with empty lock and thread tokens.
+  In any compatible frame `nb` gives nonfaulting nonempty
+  outcomes. `det` gives a singleton, possibly divergence.
+  `ro` gives divergence or an exit with unchanged heap and
+  no bound names. Both `det` and `ro` exclude reachable thread nodes.
 - [x] **Negative** `concurrent/lean.md` §7 item 7(c)(xi).
   `Conflict.conflict_on_empty` gives a closed partial program
   with the effect of return and a reachable blocked inhale.
@@ -435,7 +449,7 @@ before composing them.
   `nb`. `standard_progress` excludes effect transfer and
   `standard_nonblocking` requires uniformly available inhales.
   A blocked path can coexist with a successful path, so this
-  example leaves (T5) nonemptiness unsettled.
+  example is consistent with (T5).
 - [ ] Check `Std.prog1_returns` (cell transfer), `Std.prog2_runs`
   (shared lock) and `Std.prog3_ctxEq` (elimination of a heap round
   trip). Keep their derivations, schedules and observation scopes.

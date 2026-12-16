@@ -109,6 +109,13 @@ extends the standard relation.
   compare after erasing unused pure calls. `request_counterexample`
   refutes uniformity for an effectful change of state using one
   request before a silent loop.
+- [ ] Include the later [Freyd institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12377)
+  and [compiled institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12379)
+  in the replay. The first retains the λ_lab judgment index
+  to invert decoding on general exits. The second quotients
+  source equations by equal compiler outputs. Its LambdaSSA
+  target uses compiler images. An arbitrary typed region can
+  lie outside that image.
 - [ ] Check the entire path from each sequential fragment through λ_iter,
   λ_lab and the chosen LambdaSSA relation, including inverse/composition
   laws on the admitted image and a separating example outside it.

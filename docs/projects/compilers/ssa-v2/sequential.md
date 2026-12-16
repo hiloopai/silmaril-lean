@@ -147,7 +147,10 @@ of a hypothesis. Checked items refer to the stated scope only.
   two fragments with their indicated equations.
 - [ ] **Open** λ_iter §7. Compare purity for uniformity with the SSA paper,
   graded effects including loop effects, linear data and function
-  types beyond the stored procedures above. No full EEC completeness follows
+  types beyond the stored procedures above. Later work on
+  [graded iteration](https://github.com/hiloopai/silmaril-lean/pull/12371)
+  distinguishes structural inference in the two fragments from
+  semantic rules for EEC† loops. No full EEC completeness follows
   from §9.5.
 
 ## Lexical

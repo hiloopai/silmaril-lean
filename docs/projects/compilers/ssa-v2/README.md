@@ -100,9 +100,10 @@ and precision of newly created locks. Include all four in a release.
 
 ## Results beyond the pin
 
-The checklists cover additional Silmaril results through `0ade77f`.
-For each replayed declaration, [the index](extensions.tsv)
-gives the revision of that check.
+[The index](extensions.tsv) gives the replay revision of each
+selected Silmaril declaration through `0ade77f`. Links to later
+pull requests in the checklists identify further results for
+comparison, outside the replays described here.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -179,6 +180,8 @@ relational reasoning and keeps observation and choice.
 The [statement comparison through 28edfc9](delta-fork.tsv) includes
 [the new fork rules and decision 45](corrections.md#fork-preconditions-and-choice).
 See [decision 46 and the repaired aggregate](corrections.md#decision-46)
-for the last seven modified paths through `dd05345`.
+for the seven modifications through `dd05345` and
+[precondition rewriting](corrections.md#rewriting-under-the-precondition)
+for the next eleven paths through `eedafd0`.
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.

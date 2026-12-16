@@ -23,7 +23,10 @@ including the partial case.
   functions on compatible inputs. `adjunction` and `counit_eval`
   identify currying and evaluation. This part needs no infinite supply.
 - [ ] §2. Compare the cited convolution and truth-value descriptions
-  with these constructions.
+  with these constructions. See the later [subobject classifier
+  and separating predicates](https://github.com/hiloopai/silmaril-lean/pull/12370).
+  `heap_no_fiberwise_star` distinguishes a split over two
+  footprints from a Boolean operation at one footprint.
 - [x] §§4.1–4.5. [Local computations](../ssa-heap-local.md).
   In `HeapLocal.strongMonad`, `false` selects total computations
   and `true` adds a bottom at each footprint. `Out.bind_ok`
@@ -38,8 +41,11 @@ including the partial case.
   canonical realizers. Their identity checks the input footprint.
   General global computations need not commute.
 - [ ] **Open** §6. Algebra tensor and coequalizers, iteration,
-  noncartesian enrichment and the failed tensor on heap-indexed
-  partial equivalence relations. The single bottom above supplies
+  noncartesian enrichment and the interpretation of EEC†. The
+  [later iteration and counterexamples](https://github.com/hiloopai/silmaril-lean/pull/12382)
+  cover complete Elgot iteration for the partial monad, failure
+  of Cartesian strength and failure of transitivity for a split
+  tensor of partial equivalence relations. The single bottom supplies
   no separate observations of fault, blocking and divergence.
 
 ## Transformers
@@ -71,7 +77,8 @@ tree calculus changes the semantics.
   across a local call. `count_promoted` checks the loop.
 - [ ] **Sketch** Ideas §§5–7. Compare no-alias analysis and
   the three classes of models. Keep targets A and C separate
-  from B and D. A compiler from general label terms and preservation
+  from B and D. The later [abstract term model for A](https://github.com/hiloopai/silmaril-lean/pull/12373)
+  fixes a pure category and assertion oracle. A compiler from general label terms and preservation
   of infinite runs would go beyond the block transformation.
 - [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
   assume/choose, extensionality, refined typing, structural rules,
@@ -138,7 +145,11 @@ tree calculus changes the semantics.
   closed/partial correctness.
 - [ ] **Open** Dominance §§6–8. Identify the induced order and equations
   in each setting. Check least-fixpoint induction and the completeness
-  proposals for a specified category and polarity.
+  proposals for a specified category and polarity. The later
+  [observable answers](https://github.com/hiloopai/silmaril-lean/pull/12376)
+  characterize representation by relations on external tests and
+  by partial maps via coherent extensions in presheaves. Compare
+  computability and internal iteration separately.
 
 ## Refinement
 
