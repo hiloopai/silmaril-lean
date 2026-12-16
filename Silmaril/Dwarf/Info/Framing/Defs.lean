@@ -183,4 +183,20 @@ suffix and no arbitrary starting offset or candidate list. -/
 def Answered (s : Session) (goal : Nat) (result : Option Mark) : Prop :=
   ∃ ms last, Path s initial ms last ∧ (goal < last.pos ∨ s.finished last) ∧ atStart ms goal = result
 
+/-- Independent bytes underlying each emitted mark. The transition
+checks nesting depth, root kind and the unit end. It interprets no
+attribute values and can carry an open unit into the next chunk. -/
+inductive Frames (s : Session) : State → List Mark → State → Prop where
+  | nil (st) : Frames s st [] st
+  | header {pos h t ms last} :
+      h.id = ⟨s.objectId, s.space, pos⟩ → h.Encoded s.endian s.data → h.first < h.stop →
+      t ∈ s.tables → t.extent.start = h.abbrevOffset →
+      Frames s ⟨h.first, some ⟨h, t, 0⟩⟩ ms last →
+      Frames s ⟨pos, none⟩ (project (.header h) :: ms) last
+  | event {pos a c ev rest m mid ms last} :
+      c.data = s.data → c.pos = pos → c.limit = a.header.stop →
+      Payload.EventBytes s.endian a.header a.table.declarations c ev rest →
+      transition a ev = .ok (m, mid) → Frames s mid ms last →
+      Frames s ⟨pos, some a⟩ (m :: ms) last
+
 end Silmaril.Dwarf.Info.Framing

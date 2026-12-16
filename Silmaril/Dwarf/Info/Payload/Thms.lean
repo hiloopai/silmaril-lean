@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Info.Payload.Fields
 import Silmaril.Proofs.Dwarf.Info.Payload.Entries
 import Silmaril.Proofs.Dwarf.Info.Payload.Units
+import Silmaril.Proofs.Dwarf.Info.Payload.Header
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
 import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
 import Silmaril.Proofs.Dwarf.Info.Payload.Unique
@@ -124,5 +125,9 @@ theorem event_read {table : List Abbreviation} {parent : Option Nat} {ev : Event
 theorem event_source {table : List Abbreviation} {ev : Event} (b : EventBytes e h table c ev rest) :
     rest.data = c.data ∧ rest.limit = c.limit :=
   Proofs.Dwarf.Info.Payload.event_source b
+
+theorem header_id {fmt : Wire.Format} {id : UnitId}
+    (ok : Read.header e fmt id c = .ok (h, rest)) : h.id = id :=
+  (Proofs.Dwarf.Info.Payload.header_cursor ok).2.2.2
 
 end Silmaril.Dwarf.Info.Payload

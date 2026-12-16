@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Framing.Defs
 import Silmaril.Proofs.Dwarf.Info.Framing.Path
 import Silmaril.Proofs.Dwarf.Info.Framing.Bridge
 import Silmaril.Proofs.Dwarf.Info.Framing.Probe
+import Silmaril.Proofs.Dwarf.Info.Framing.Bytes
 
 /-! # Checked prefixes in the original section coordinates -/
 
@@ -89,5 +90,17 @@ theorem answer_strict {idx : Traversal.Index} (origin : start p e sec obj sp = .
     (answer : Answered s g ans) (ok : Traversal.decode p e sec obj sp = .ok idx) :
     ans = (idx.atStart g).map project :=
   Proofs.Dwarf.Info.Framing.answer_strict origin answer ok
+
+/-- Independent header and form bytes, also for opaque vendor names. -/
+theorem frames (h : Path s st xs last) : Frames s st xs last :=
+  Proofs.Dwarf.Info.Framing.frames h
+
+/-- Only the consumed prefix is certified. Pair with `start_sound` for
+the complete original abbreviation section. -/
+theorem answer_bytes (answer : Answered s g ans) :
+    ∃ ms last, Frames s initial ms last ∧ Tables.Tiling 0 last.pos (ms.map Mark.extent) ∧
+      (g < last.pos ∨ s.finished last) ∧ atStart ms g = ans := by
+  obtain ⟨ms, last, path, hi, eq⟩ := answer
+  exact ⟨ms, last, frames path, tiling path, hi, eq⟩
 
 end Silmaril.Dwarf.Info.Framing
