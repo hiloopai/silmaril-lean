@@ -75,12 +75,12 @@ private theorem shared_main (take : Bool) :
       erw [Tree.forget_node]
       rfl
 
-variable {w : Heap 𝔸} {σ : St 𝔸 (model 𝔸).sig PUnit} {ℓ b : 𝔸}
+variable {M : Machine 𝔸 (model 𝔸).sig (Heap 𝔸)} {w : Heap 𝔸} {σ : St 𝔸 (model 𝔸).sig PUnit} {ℓ b : 𝔸}
   {o : Outcome (Res 𝔸 (PUnit × Heap 𝔸))}
 
 private theorem clean_exit (ht : σ.tree Thr.main = some (cleanup ℓ))
     (hs : σ.threads = {Thr.main}) (hl : σ.lk.val ℓ = some .held)
-    (ho : o ∈ pool (model 𝔸).M σ w) : o = .exit (Res.mk ∅ (PUnit.unit, w)) := by
+    (ho : o ∈ pool M σ w) : o = .exit (Res.mk ∅ (PUnit.unit, w)) := by
   unfold cleanup at ht
   have ho' := forced ht (only_main hs) (.release ht hl)
     (turn_of_pos ht (stepNode_release _ _ _ _) hl) ho
@@ -100,7 +100,7 @@ private def expected (take : Bool) (w : Heap 𝔸) : Outcome (Res 𝔸 (PUnit ×
 
 private theorem after_fork (take : Bool)
     (h : Two σ b (branches take ℓ (.inl b)) (branches take ℓ (.inr PUnit.unit)))
-    (hl : σ.lk.val ℓ = some .held) (ho : o ∈ pool (model 𝔸).M σ w) :
+    (hl : σ.lk.val ℓ = some .held) (ho : o ∈ pool M σ w) :
     o = expected take w := by
   cases take
   · obtain ⟨τ, hs, ht, hlock, hr⟩ := h.joined ended_stopped ho
@@ -137,7 +137,7 @@ private theorem restrict_expected (take : Bool) (hb : b ∉ supp w) :
 
 private theorem after_newlock (take : Bool) (hs : σ.threads = {Thr.main})
     (ht : σ.tree Thr.main = some (start take ℓ)) (hl : σ.lk.val ℓ = some .free)
-    (ho : o ∈ pool (model 𝔸).M σ w) : o = expected take w := by
+    (ho : o ∈ pool M σ w) : o = expected take w := by
   unfold start at ht
   have ho' := forced ht (only_main hs) (.acquire ht hl)
     (turn_of_pos ht (stepNode_acquire _ _ _ _) hl) ho
@@ -152,20 +152,19 @@ private theorem after_newlock (take : Bool) (hs : σ.threads = {Thr.main})
     St.lk_setTree]) hr
   rw [he, restrict_expected take hw]
 
-public theorem shared_pool (take : Bool) (w : Heap 𝔸) :
-    pool (model 𝔸).M (closedPool (shared take)) w =
+public theorem shared_pool (hE : M.Equivariant) (hI : M.NoInvent) (take : Bool) (w : Heap 𝔸) :
+    pool M (closedPool (shared take)) w =
       {if take then .deadlock else .exit (Res.mk ∅ (PUnit.unit, w))} := by
   have ht := shared_main (𝔸 := 𝔸) take
   have hs : (closedPool (shared (𝔸 := 𝔸) take)).threads = {Thr.main} := St.threads_init _
-  have all : ∀ o ∈ pool (model 𝔸).M (closedPool (shared take)) w, o = expected take w := by
+  have all : ∀ o ∈ pool M (closedPool (shared take)) w, o = expected take w := by
     intro o ho
     obtain ⟨ℓ, _, hw, _, hr, rfl⟩ :=
       forced_fresh ht (St.enabledT_newlock _ _) (only_main hs) (turn_newlock ht) ho
     let τ := ((closedPool (shared take)).setTree Thr.main (start take ℓ)).setLock ℓ .free
     have he := after_newlock take (σ := τ) hs (set_cont ht ℓ) (by simp [τ, St.lk_setLock]) hr
     rw [he, restrict_expected take hw]
-  obtain ⟨o, ho⟩ := pool_nonempty (σ := closedPool (shared take)) (w := w)
-    (Machine.withGhost_equivariant equivariant) (Machine.withGhost_noInvent noInvent Heap.w1)
+  obtain ⟨o, ho⟩ := pool_nonempty (σ := closedPool (shared take)) (w := w) hE hI
   change _ = {expected take w}
   exact Set.Subset.antisymm all (Set.singleton_subset_iff.mpr (all o ho ▸ ho))
 
