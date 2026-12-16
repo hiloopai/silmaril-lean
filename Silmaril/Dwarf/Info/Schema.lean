@@ -15,9 +15,10 @@ inductive Version where
   | v4 | v5
   deriving DecidableEq, Repr
 
-/-- V4 GNU call-site flags and the v4/v5 GNU pubnames flag are opt-in. -/
+/-- GNU flags are opt-in. `gnuViews` additionally retains two v5 raw
+view attributes. Their applicability and destinations require separate checks. -/
 inductive Profile where
-  | standard | gnuFlags
+  | standard | gnuFlags | gnuViews
   deriving DecidableEq, Repr
 
 /-- Section pointers distinguish destination tables even when encoded by the same form. -/
@@ -33,7 +34,7 @@ def knownTag (v : Version) (tag : Nat) : Bool :=
 /-- Classes allowed by attribute number. V4 list pointers share the v5 list classes here. -/
 def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
   if v == .v4 && name > 0x6e then
-    if p == .gnuFlags && (name == 0x2116 || name == 0x2117 || name == 0x2134) then [.flag] else []
+    if p != .standard && (name == 0x2116 || name == 0x2117 || name == 0x2134) then [.flag] else []
   else match name with
   | 0x01 | 0x15 | 0x18 | 0x1a | 0x1d | 0x31 | 0x35 | 0x41 | 0x44 | 0x45 | 0x47
   | 0x49 | 0x54 | 0x5d | 0x64 | 0x69 | 0x7f | 0x80 => [.reference]
@@ -68,7 +69,9 @@ def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
   | 0x74 => [.rnglistsptr]
   | 0x79 => [.macptr]
   | 0x8c => [.loclistsptr]
-  | 0x2134 => if p == .gnuFlags then [.flag] else []
+  | 0x2134 => if p != .standard then [.flag] else []
+  | 0x2137 => if p == .gnuViews then [.loclistsptr] else []
+  | 0x2138 => if p == .gnuViews then [.constant] else []
   | _ => []
 
 /-- Actual forms, after resolving any `DW_FORM_indirect` selectors. -/
@@ -91,6 +94,8 @@ def formClasses (v : Version) (form : Nat) : List Class :=
 
 /-- Disambiguate a section offset using the attribute name. -/
 def attributeClass (p : Profile) (v : Version) (name form : Nat) : Option Class :=
-  (classes p v name).find? (formClasses v form).contains
+  if p == .gnuViews && ((name == 0x2137 && form != 0x17) || (name == 0x2138 && form != 0x0b)) then
+    none
+  else (classes p v name).find? (formClasses v form).contains
 
 end Silmaril.Dwarf.Info
