@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.ImplementationReset.Defs
+public import Silmaril.SSA.ImplementationReset.Recovery.Thms
 import Silmaril.Proofs.SSA.ImplementationReset.Composition
 import Silmaril.Proofs.SSA.ImplementationReset.Reader
 
