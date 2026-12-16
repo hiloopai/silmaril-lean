@@ -221,4 +221,66 @@ theorem move (z : Move m u t) (h : On G E NoInv (.reg m L u P ε)) :
     | newAlloc => exact .symmReg (derive (.allocNew _ _) b a)
   exact ⟨.eqEffectReg b (.symmReg eq) (toMode_reg a (Mode.Below.part _)), eq⟩
 
+private theorem same_gen {ε : (HeapTypicality.effects N).E Γ}
+    (h : GenReg G Regular (On G E Regular) m L u P ε) (ht : u = .op SEOp.write (.pair a v) t.wk) :
+    Der G E (.reg m L t (P.and ((pt a v).star .top)) Fx.none) := by
+  induction h with
+  | rule _ _ hc hs hm hl hp _ =>
+    subst_vars
+    obtain ⟨e, F, _, rfl, _, hd | ⟨hf, _⟩⟩ := op_inv hc hs
+    · rw [write_pre a v e] at hp
+      rw [write_post a v e] at hd
+      have d := unbind (P := (pt a v).star F) (loose (toDer hd))
+      refine .conseq (.narrowReg (toMode_reg d hm) hl) ?_
+      rintro γ w ⟨hw, p, f, hv, _, hj⟩
+      obtain ⟨q, g, hq, hg, hk⟩ := hp γ hw
+      have eq := det a γ (a₁ := PUnit.unit) (a₂ := PUnit.unit)
+        (join_comm hj) (join_comm hk) ⟨_, hv⟩ hq
+      exact ⟨p, f, hv, eq.2.symm ▸ hg, hj⟩
+    · cases hf
+  | or _ _ hp ih ik =>
+    refine .conseq (.or (ih a v ht) (ik a v ht)) ?_
+    exact fun γ _ h => (hp γ h.1).imp (fun x => ⟨x, h.2⟩) (fun x => ⟨x, h.2⟩)
+  | ex _ hp ih =>
+    subst_vars
+    have d := ih a.wk v.wk (put_wk a v t _)
+    rw [← val_wk] at d
+    refine .conseq (.exReg (𝓔 := E) (ε := Fx.none) d) ?_
+    intro γ w h
+    obtain ⟨x, hx⟩ := hp γ h.1
+    exact ⟨x, hx, h.2⟩
+  | bot hp => exact .conseq (loose .bot) (fun γ _ h => hp γ h.1)
+
+theorem write_same (hp : P.Entails ((pt a v).star .top))
+    (h : On G E NoInv (.reg m L (.op SEOp.write (.pair a v) t.wk) P ε)) :
+    Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L (.op SEOp.write (.pair a v) t.wk) t P) := by
+  obtain ⟨s⟩ := heap_structural N
+  have d := On.narrowReg (rules := Regular) ok (erase_reg h) (SubD.seq L .none)
+  have x := same_gen a v (regular_gen s d) rfl
+  have y := Der.conseq (P' := P) x (fun γ _ z => ⟨z, hp γ z⟩)
+  have e := derive (.writeSame a v t hp) (toDer h) y
+  exact ⟨.eqEffectReg y (.symmReg e) (toMode_reg (toDer h) (Mode.Below.part _)), e⟩
+
+theorem insert_write (hp : P.Entails ((pt a v).star .top)) (h : Der G E (.reg m L t P ε)) :
+    Der G E (.reg m L (.op SEOp.write (.pair a v) t.wk) P ε) ∧
+    Der G E (.eqReg L (.op SEOp.write (.pair a v) t.wk) t P) := by
+  obtain ⟨s⟩ := heap_structural N
+  let F := rest (pt a v) P
+  have post : ((pt a v).star F).Entails P := by
+    rintro γ w ⟨p, f, hp, ⟨q, z, hq, hz, hj⟩, hk⟩
+    have eq : p = q := hp.trans hq.symm
+    rw [← eq] at hj
+    rwa [join_func hk (join_comm hj)]
+  have y := unit_wk s (.conseq h post)
+  have x : Der G E (.reg m L (.op SEOp.write (.pair a v) t.wk) P Fx.none) := by
+    refine .conseq (loose (Der.op (𝓔 := E) (Sg := G) (f := SEOp.write) (F := F) (ε := ε)
+      (.pair a v) .unit ?_)) ?_
+    · rw [write_post a v .unit]; exact y
+    · rw [write_pre a v .unit]
+      intro γ w hw
+      obtain ⟨p, f, hq, _, hj⟩ := hp γ hw
+      exact ⟨p, f, ⟨_, hq⟩, ⟨p, w, hq, hw, join_comm hj⟩, hj⟩
+  have e := derive (.writeSame a v t hp) x h
+  exact ⟨.eqEffectReg x e (toMode_reg h (Mode.Below.part _)), e⟩
+
 end SSA.BaseS7.Proofs

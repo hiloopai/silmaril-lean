@@ -48,11 +48,6 @@ private theorem flexible (Q : Assn (model N) (A :: Γ)) (ha : Q.Avail) : Flexibl
   simp only [Assn.ren, Assn.map]
   rw [Model.renEnv_lift, Model.renEnv_lift, Model.renEnv_wk, Model.renEnv_wk]
 
-private def rest (Q P : Assn (model N) Γ) : Assn (model N) Γ :=
-  ⟨fun γ => {w | ∃ p z, p ∈ Q.sat γ ∧ z ∈ P.sat γ ∧ Join w p z},
-    fun π γ _ ⟨p, z, hp, hz, hj⟩ =>
-      ⟨π • p, π • z, Q.smul_mem π γ p hp, P.smul_mem π γ z hz, NomSepAlg.join_smul π hj⟩⟩
-
 private theorem give_step (Q : Assn (model N) Γ) {r : RTm (model N) (.unit :: Γ) l .reg}
     {c : Rule} (hc : c.isStr = false) (h : Step T E (On T E Regular) c (.reg m L (.exhale .unit Q.wk r) P ε))
     (hf : Flexible Q.wk r) :

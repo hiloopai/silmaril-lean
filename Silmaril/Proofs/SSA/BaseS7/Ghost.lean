@@ -33,6 +33,11 @@ theorem skip_pred {Δ : Ctx sig} (Q : Assn (model N) Γ) (ρ : Ren Γ Δ) :
   rw [Model.renEnv_lift]
   rfl
 
+@[expose] def rest (Q P : Assn (model N) Γ) : Assn (model N) Γ :=
+  ⟨fun γ => {w | ∃ p z, p ∈ Q.sat γ ∧ z ∈ P.sat γ ∧ Join w p z},
+    fun π γ _ ⟨p, z, hp, hz, hj⟩ =>
+      ⟨π • p, π • z, Q.smul_mem π γ p hp, P.smul_mem π γ z hz, NomSepAlg.join_smul π hj⟩⟩
+
 theorem loose (h : Der T E (.reg m L t P ε)) : Der T E (.reg m L t P Fx.none) :=
   .subEffectReg h (Fx.le_none ε)
 
@@ -138,5 +143,28 @@ theorem insert_havoc (Q F : Assn (model N) Γ) (he : ∀ γ, (Q.sat γ).Subsingl
   have y := toMode_reg h (Mode.Below.part _)
   have e := Der.exhaleInhale t he (toMode_reg x (Mode.Below.part _)) y
   exact ⟨.eqEffectReg x e y, e⟩
+
+theorem strip_havoc (Q : Assn (model N) Γ) (h : On T E NoInv (.reg m L (RTm.havoc Q t) P ε)) :
+    Der T E (.reg m L t P Fx.none) := by
+  obtain ⟨s⟩ := heap_structural N
+  have d := On.narrowReg (rules := Regular) ok (erase_reg h) (SubD.seq L .none)
+  exact havoc_gen s (regular_gen s d) Q rfl
+
+theorem absorb (Q U : Assn (model N) Γ) (he : Q.Entails U)
+    (hd : ∀ γ, ((U.wk (A := .unit)).fam γ).Determinate)
+    (h : On T E NoInv (.reg m L (RTm.havoc Q (RTm.havoc U t)) P ε)) :
+    Der T E (.reg m L (RTm.havoc U t) P ε) ∧
+    Der T E (.eqReg L (RTm.havoc Q (RTm.havoc U t)) (RTm.havoc U t) P) := by
+  have x := strip_havoc Q h
+  have y := toMode_reg (toDer h) (Mode.Below.part _)
+  have e := Der.havocAbsorb he hd y (toMode_reg x (Mode.Below.part _))
+  exact ⟨.eqEffectReg x (.symmReg e) y, e⟩
+
+theorem strip_cell (Q : Assn (model N) Γ) (rule : HeapRule P (RTm.havoc Q t) t)
+    (h : On G E NoInv (.reg m L (RTm.havoc Q t) P ε)) :
+    Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L (RTm.havoc Q t) t P) := by
+  have x := strip_havoc Q h
+  have e := derive rule (toDer h) x
+  exact ⟨.eqEffectReg x (.symmReg e) (toMode_reg (toDer h) (Mode.Below.part _)), e⟩
 
 end SSA.BaseS7.Proofs
