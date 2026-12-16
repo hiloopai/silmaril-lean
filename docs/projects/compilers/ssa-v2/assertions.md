@@ -674,9 +674,23 @@ beside an environment. See the [execution proofs and counterexamples](comparison
 - [ ] **Conjecture** (C3) Can the last result quantify over
   every bare `EffAlg`? An algebra violating an identity law
   only defeats this proof method.
-- [ ] **Conjecture** (C4) Relative completeness with extensionality and
-  an expressive assertion oracle. For threads even the model class and
-  observation matter. See the [refutation for closed contexts](concurrent.md#adequacy).
+- [x] (C4) [Nominal point tests](../ssa-morphism-oracle.md).
+  `eqReg_iff` and `eqLab_iff` test a whole framed input,
+  value environment and a single forbidden nominal outcome.
+  Include divergence. `fault_full` shows why safety must be
+  checked too. With sound rules, `extReg_iff` and `extLab_iff`
+  characterize a final extensionality step at derivably
+  typed endpoints. The required oracle can name the whole
+  state and outcome. Set inclusion need not be decidable.
+- [x] (C4) **Negative** Completeness by a final step is
+  equivalent to typing completeness (`complete_iff`).
+  Even interleaving the new **region** step arbitrarily
+  with the pinned rules fails on a closed allocation pair
+  in the standard heap (`not_C4`). This holds for every
+  sequential effect algebra there. No such conclusion
+  follows for a larger typing language or for interleaving
+  a primitive label rule. For threads see the separate
+  [refutation for closed contexts](concurrent.md#adequacy).
 
 ## Parallel
 

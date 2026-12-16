@@ -198,10 +198,19 @@ have separate checks outside the replay index.
 - [Heap completeness](assertions.md#morphisms). Unrestricted
   C2 is false even for one allocation. Two derivable
   endpoint typings give a distinct conjecture, equivalent
-  to one identity-effect exit with the universal post. The one-name and vector results
-  have different hypotheses and rule tables. For loop-free
+  to one identity-effect exit with the universal post.
+  One-name and vector results have different rule tables. For loop-free
   reads, writes and frees the [later theorem](../../../../Silmaril/SSA/TypedCompleteness/Existing/README.md)
   needs no typing premise or bound on input size.
+  [C4](../ssa-morphism-oracle.md) holds at derivably typed
+  endpoints with a full outcome oracle. Adding region
+  extensionality throughout a proof still fails to give
+  unrestricted completeness.
+- [Typed closure conversion](../ssa-closure.md) checks captures
+  at creation and compiles indirect calls to ordinary SSA.
+  [Ordered MLIR](../mlir-ssa-ordered-effects.md) compares
+  state and explicit fault exits of acyclic code, including
+  switches whose arms return no values.
 
 ## Outstanding comparisons
 
@@ -214,7 +223,7 @@ checklists also include reviews of already exported rules.
 | Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Standard base S8 is proved. |
 | Conjecture · [M9](assertions.md#ghosts) | Derive or separate the nondeterministic reset equation in the original loop rules beyond the decreasing and reset-prefix cases. |
 | Conjecture · [L1](concurrent.md#laws) | Semantic threaded and pool equality hold under the listed independence and ownership conditions. Can the original syntactic rules derive them? |
-| Conjecture · [C1–C4](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the model class for C1 and the assertion oracle for C4. |
+| Conjecture · [nominal C1–C3](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the class of varying models for C1. |
 | Conjecture · [lexical expressions](sequential.md#lexical) | Does λ_iter prove extra equations on standalone paper expressions? Region reflection is proved. |
 | Conjecture · [pool uniformity](corrections.md#pool-uniformity) | Transfer at a specified position holds with finite branching up to renaming. Test local actions with infinitely many successor classes. The full order already fails on infinite marked interaction. |
 | Comparison · [native languages and memory](integration.md) | Test faults under CFG padding, infinite behavior and generation of permitted byte requests. Finite mixed Sail replay works with the ownership or mutex discipline. The SQLite comparisons specify separate symbol, ABI and environment premises. |

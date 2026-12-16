@@ -127,11 +127,23 @@ also records the intermediate types chosen by that derivation.
   padding and pointwise paths after packing. The comparison
   above supplies no events from inside a divergent primitive.
   Selected nested regions still need their own adequacy test.
-- [ ] **Research** Give capturing or effectful MLIR regions a
-  sequencing semantics that counts callback evaluations, including
-  a zero-result operation. Compare the resulting traces with the
-  [ordered CF transfer test](../mlir-ssa-cf-indexed.md). Total
-  expression trees can duplicate work and omit unused results.
+- [x] [Ordered MLIR effects](../mlir-ssa-ordered-effects.md).
+  `eval_lower` returns either results or a fault, together
+  with the state reached. On acyclic code an isolated switch
+  executes one arm, including when it yields zero values.
+  `Exits.graph_satisfaction` compares the two explicit exits
+  at an ordinary graph. `Institution.entails_iff` transports
+  consequence with premises when structural wiring is fixed.
+  **Negative** `empty_yields_obstruction` separates write from
+  skip. `forward_validated` validates store-to-load forwarding
+  on initialized MemRef. `forwarding_not_provable` separates
+  unrestricted interpretations.
+- [ ] **Research** Extend the ordered test to feedback,
+  capturing regions, arbitrary invocation policies or
+  nondeterministic and divergent primitives. Compare actual
+  target faults and divergence. An explicit fault exit is
+  data, and a candidate with the right finite exits may
+  still have additional infinite executions.
 
 ### Equational theories
 

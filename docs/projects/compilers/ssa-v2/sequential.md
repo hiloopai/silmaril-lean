@@ -312,9 +312,18 @@ the effect on a term from the effect at which an equation is derived.
   an escaped closure from a jump to its code. `Table.pass_pack`
   validates finite tagged closures with first-order environments
   and targets visible at the receiver.
-- [ ] **Research** Extend the finite encoding to a general typed
-  closure conversion. Static nesting alone does not account for
-  dynamic call edges.
+- [x] §§3.6, 4, 5 item 8. [Typed closure conversion](../ssa-closure.md)
+  uses a finite code table and recursive environments.
+  `Scope.layout_iff_dominates` tests availability at **creation**
+  on a fully reachable parameter graph. With first-class
+  continuations, a caller can lie outside the subtree.
+  `Program.exact_jumps` and `derives_dominators` justify
+  the ordinary target. `ordinary_results` preserves and
+  reflects finite relational returns. `infinite_iff` compares
+  infinite calls at dispatcher boundaries. The signature has
+  two additional pure operations, for saving and requesting
+  a closure. These results leave observations inside an
+  individual primitive outside the comparison.
 - [x] [§5 item 6](comparisons/ordinary.md#scope-of-the-comparison).
   Ordinary blocks allow nested values, bind payloads and end
   at abort. Exact labels and minimal scopes eliminate unused
