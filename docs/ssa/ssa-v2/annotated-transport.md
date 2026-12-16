@@ -61,6 +61,8 @@ assertion is unchanged.
 
 This theorem concerns derivability. It proves no validity of new
 contracts and implements no renaming of base sorts or instructions.
+For the image of a term under a signature homomorphism, see
+[derivability across erased and annotated signatures](signature-transport.md).
 
 ## Public client
 

@@ -7,6 +7,10 @@ import all Silmaril.Dwarf.Info.Traversal.Tests
 import all Silmaril.Dwarf.Info.Traversal.Thms
 import all Silmaril.Dwarf.Info.Framing.Tests
 import all Silmaril.Dwarf.Info.Framing.Thms
+import all Silmaril.Dwarf.Info.Packed.Tests
+import all Silmaril.Dwarf.Info.Packed.Thms
+import all Silmaril.Dwarf.Info.Packed.DenseTests
+import all Silmaril.Dwarf.Info.Packed.BlockTests
 import all Silmaril.Dwarf.Info.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 meta import Lean.Elab.Command
