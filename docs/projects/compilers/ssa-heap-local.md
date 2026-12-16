@@ -281,8 +281,10 @@ The names remain in `Silmaril.SSA.HeapLocal.Algebra`.
 This comparison addresses Krishnaswami’s question in §6 about
 *λ_iter, EEC with iteration, and the label calculus*,
 `notes/lambda-iter-and-eec.md` at the same revision.
-It restricts duplication to external values. Accessibility of the
-local monads remains unproved and is unnecessary for the tensor.
+It restricts duplication to external values. The separate
+[accessibility proof](ssa-heap-accessible.md) shows that both local
+monads preserve small filtered colimits. The tensor construction
+is independent of that proof.
 
 ## Background and checks
 
