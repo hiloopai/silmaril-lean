@@ -47,7 +47,7 @@ private theorem successor (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t)
     (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (h : Protocols.AGood semR app Qm Spm g D cfg.1 cfg.2 m d z)
     (valid : r.Valid semR app d.x z.1) (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m')
-    (fresh : Disjoint B D) : Successor semR app Qm Spm g D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
+    (fresh : Disjoint B D) : Successor semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
   cases hs with
   | base ht ha _ _ => exact step_base hQ hSp h valid ht ha fresh
   | fork ht _ _ _ => exact step_fork hQ hSp h valid ht (Finset.disjoint_singleton_left.1 fresh)
@@ -60,12 +60,26 @@ private theorem successor (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t)
 
 /-- Every step fresh for the known names admits a compatible successor,
 for the given decomposition and the exact resulting pool and memory. -/
+theorem linked_step (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+    (fit : Fits semR app Qm Spm g w) (hs : RPoolStep (Atomic.mach A) w.cfg w.mem B cfg' m')
+    (fresh : Disjoint B w.known) :
+    ∃ u, Accounting.Linked semR app Qm Spm g w B u ∧ u.cfg = cfg' ∧ u.mem = m' := by
+  obtain ⟨D', d', z', r', known, good, valid, retained, flow, move⟩ := successor hQ hSp fit.1 fit.2 hs fresh
+  exact ⟨⟨cfg', m', D', d', z', r'⟩, ⟨⟨hs, fresh, known, ⟨good, valid⟩, move⟩, retained, flow⟩, rfl, rfl⟩
+
 theorem step (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (fit : Fits semR app Qm Spm g w) (hs : RPoolStep (Atomic.mach A) w.cfg w.mem B cfg' m')
     (fresh : Disjoint B w.known) :
     ∃ u, Edge semR app Qm Spm g w B u ∧ u.cfg = cfg' ∧ u.mem = m' := by
-  obtain ⟨D', d', z', r', known, good, valid, move⟩ := successor hQ hSp fit.1 fit.2 hs fresh
-  exact ⟨⟨cfg', m', D', d', z', r'⟩, ⟨hs, fresh, known, ⟨good, valid⟩, move⟩, rfl, rfl⟩
+  obtain ⟨u, e, ec, em⟩ := linked_step hQ hSp fit hs fresh
+  exact ⟨u, e.1, ec, em⟩
+
+/-- Forget the extra resource accounting without changing any endpoints or names. -/
+theorem forget_linked (path : Machine.Chain (Accounting.Linked semR app Qm Spm g) w B w') :
+    Machine.Chain (Edge semR app Qm Spm g) w B w' := by
+  induction path with
+  | refl => exact .refl _
+  | step e _ ih => exact .step e.1 ih
 
 /-- Along every compatible chain, the world fits, the names grow, and
 each live message retains a positive share at a sufficient view. -/
@@ -101,14 +115,14 @@ private theorem avoid (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m') (D : Fins
 /-- Every finite raw run admits a compatible chain from the given world.
 Freshen steps as necessary. The endpoint is a finite permutation of the
 given pool (including all views) and memory. -/
-theorem reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+theorem linked_reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (Atomic.mach A) w.cfg w.mem cfg' m') :
-    ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Edge semR app Qm Spm g) w B u ∧
+    ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Accounting.Linked semR app Qm Spm g) w B u ∧
       u.cfg = π • cfg' ∧ u.mem = π • m' := by
   suffices aux : ∀ {a b : St A (Atomic.asig A) X × Views A} {m n : Mem A},
       RPoolReaches (Atomic.mach A) a m b n → ∀ (π : FinPerm A) (v : World A Fam Fml X),
       Fits semR app Qm Spm g v → v.cfg = π • a → v.mem = π • m →
-      ∃ (ρ : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Edge semR app Qm Spm g) v B u ∧
+      ∃ (ρ : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Accounting.Linked semR app Qm Spm g) v B u ∧
         u.cfg = ρ • b ∧ u.mem = ρ • n from aux run 1 w fit (one_smul _ _).symm (one_smul _ _).symm
   intro a b m n path
   induction path with
@@ -117,27 +131,43 @@ theorem reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ 
     intro π v fv ec em
     obtain ⟨τ, hr, hd⟩ := avoid (hs.smul Atomic.equivariant π) v.known
     rw [← ec, ← em, ← mul_smul, ← mul_smul] at hr
-    obtain ⟨u, edge, eu, en⟩ := step hQ hSp fv hr hd
-    obtain ⟨ρ, B, u', tail, h₁, h₂⟩ := ih (τ * π) u edge.2.2.2.1 eu en
+    obtain ⟨u, edge, eu, en⟩ := linked_step hQ hSp fv hr hd
+    obtain ⟨ρ, B, u', tail, h₁, h₂⟩ := ih (τ * π) u edge.1.2.2.2.1 eu en
     exact ⟨ρ, _, u', .step edge tail, h₁, h₂⟩
+
+theorem reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+    (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (Atomic.mach A) w.cfg w.mem cfg' m') :
+    ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Edge semR app Qm Spm g) w B u ∧
+      u.cfg = π • cfg' ∧ u.mem = π • m' := by
+  obtain ⟨π, B, u, path, ec, em⟩ := linked_reaches hQ hSp fit run
+  exact ⟨π, B, u, forget_linked path, ec, em⟩
 
 /-- For a terminating run the renamed chain even preserves the original
 outcome modulo the pool's fresh-name binder. -/
+theorem linked_exits (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
+    (fit : Fits semR app Qm Spm g w) {x : X}
+    (run : RPoolExitsV (Atomic.mach A) w.cfg w.mem B x V m') :
+    ∃ B' y u, Machine.Chain (Accounting.Linked semR app Qm Spm g) w B' u ∧ u.cfg.1.Done y ∧
+      (y, u.cfg.2.view Thr.main, u.data.pt Thr.main) ∈ Qm u.known ∧
+      Res.mk B (x, V, m') = Res.mk B' (y, u.cfg.2.view Thr.main, u.mem) := by
+  obtain ⟨B', y, _, _, u, path, ⟨fu, rfl, rfl⟩, done, eq⟩ := RPoolExitsV.chain Atomic.equivariant
+    (fun c m u => Fits semR app Qm Spm g u ∧ u.cfg = c ∧ u.mem = m)
+    World.known (Accounting.Linked semR app Qm Spm g)
+    (fun c m u B c' m' ok hs fresh => by
+      obtain ⟨fu, rfl, rfl⟩ := ok
+      obtain ⟨u', e, ec, em⟩ := linked_step hQ hSp fu hs fresh
+      exact ⟨u', e, e.1.2.2.2.1, ec, em⟩)
+    run (a := w) ⟨fit, rfl, rfl⟩
+  exact ⟨B', y, u, path, done, (fu.1.done done).1, eq⟩
+
 theorem exits (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (fit : Fits semR app Qm Spm g w) {x : X}
     (run : RPoolExitsV (Atomic.mach A) w.cfg w.mem B x V m') :
     ∃ B' y u, Machine.Chain (Edge semR app Qm Spm g) w B' u ∧ u.cfg.1.Done y ∧
       (y, u.cfg.2.view Thr.main, u.data.pt Thr.main) ∈ Qm u.known ∧
       Res.mk B (x, V, m') = Res.mk B' (y, u.cfg.2.view Thr.main, u.mem) := by
-  obtain ⟨B', y, _, _, u, path, ⟨fu, rfl, rfl⟩, done, eq⟩ := RPoolExitsV.chain Atomic.equivariant
-    (fun c m u => Fits semR app Qm Spm g u ∧ u.cfg = c ∧ u.mem = m)
-    World.known (Edge semR app Qm Spm g)
-    (fun c m u B c' m' ok hs fresh => by
-      obtain ⟨fu, rfl, rfl⟩ := ok
-      obtain ⟨u', e, ec, em⟩ := step hQ hSp fu hs fresh
-      exact ⟨u', e, e.2.2.2.1, ec, em⟩)
-    run (a := w) ⟨fit, rfl, rfl⟩
-  exact ⟨B', y, u, path, done, (fu.1.done done).1, eq⟩
+  obtain ⟨B', y, u, path, rest⟩ := linked_exits hQ hSp fit run
+  exact ⟨B', y, u, forget_linked path, rest⟩
 
 /-- Erase the annotation of a completed chain, keeping even the bound names. -/
 theorem to_exits {x : X} (run : Machine.Chain (Edge semR app Qm Spm g) w B w')

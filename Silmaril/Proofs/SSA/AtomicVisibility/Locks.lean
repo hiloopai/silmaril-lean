@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.AtomicVisibility.Base
+public import Silmaril.Proofs.SSA.AtomicVisibility.Accounting.Locks
 
 /-!
 Neel Krishnaswami, *ssa-v2*, `lean/SSA/RA/Atomic/WorldStep.lean`
@@ -92,7 +93,7 @@ theorem step_newlock (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
     {i : Thr A}
     {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .newlock, PUnit.unit⟩ → Tree (thrSig A (Atomic.asig A)).R X} {ℓ : A}
     (ht : σ.tree i = some (Tree.node ⟨.inr .newlock, PUnit.unit⟩ κ')) (hℓ : ℓ ∉ D) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' ℓ)).setLock ℓ LockSt.free) (vs.setLock ℓ (vs.view i)) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
   obtain ⟨hi, v₁, κ, hc, -, rfl⟩ := h.node ht
@@ -111,7 +112,15 @@ theorem step_newlock (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
   have hsR : supp (𝔸 := A) Rf ⊆ D := supp_act_of_supports hs.supports
   have hDD : D ⊆ insert ℓ D := Finset.subset_insert ℓ D
   refine ⟨insert ℓ D, ((d.setThr i (κ ℓ) pp').setLp ℓ pR).setLf ℓ Rf,
-    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full false Rf), z.2.2.2), r, hDD, ?_, valid, .keep ?_⟩
+    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full false Rf), z.2.2.2), r, hDD, ?_, valid,
+    fun _ _ _ => rfl, ?_, .keep ?_⟩
+  swap
+  · refine .keep (Accounting.Proofs.put (d := d) (p := pp') (q := pR) (c := κ ℓ) hi ?_)
+    intro a ha u
+    have ne : a ≠ ℓ := fun e => hℓ (e ▸ ha)
+    rw [Accounting.Proofs.mass_add a u hp1, Accounting.Proofs.mass_add a u hjp,
+      Accounting.Proofs.cell_fresh a u ne]
+    simp [Accounting.right, ne, add_comm]
   swap
   · apply put_lock (fun mem => (hℓσ mem).elim)
     intro l share
@@ -190,7 +199,7 @@ theorem step_acquire (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
     {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .acquire, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .acquire, ℓ⟩ κ'))
     (hfree : σ.lk.val ℓ = some LockSt.free) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).setLock ℓ LockSt.held)
       ((vs.setView i (vs.view i ⊔ vs.lock ℓ)).dropLock ℓ) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
@@ -216,7 +225,15 @@ theorem step_acquire (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
   have hD : D ⊆ D ∪ supp (d.lp ℓ) ∪ supp (vs.lock ℓ) :=
     Finset.subset_union_left.trans Finset.subset_union_left
   refine ⟨_, (d.setThr i (κ PUnit.unit) p').setLp ℓ emp,
-    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full true (d.lf ℓ)), z.2.2.2), r, hD, ?_, valid, .keep ?_⟩
+    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full true (d.lf ℓ)), z.2.2.2), r, hD, ?_, valid,
+    fun _ _ _ => rfl, ?_, .keep ?_⟩
+  swap
+  · refine Accounting.Proofs.acquire hi hfree fun a _ u => ?_
+    have eq : cl.setHeld false = cl := LCell.ext rfl hcl.symm rfl
+    rw [Accounting.Proofs.mass_add a u hp2, Accounting.Proofs.mass_add a u hp1,
+      Accounting.Proofs.mass_add a u hjp, Accounting.Proofs.flag, eq]
+    simp only [WData.part]
+    linarith
   swap
   · refine take_lock (p := p') hi (by rw [St.threads_setLock, St.threads_setTree]) rfl ?_ ?_
     · intro k hk ne
@@ -296,7 +313,7 @@ theorem step_release (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
     {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .release, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .release, ℓ⟩ κ'))
     (hheld : σ.lk.val ℓ = some LockSt.held) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).setLock ℓ LockSt.free) (vs.setLock ℓ (vs.view i)) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
   obtain ⟨hi, v₁, κ, hc, hv, rfl⟩ := h.node ht
@@ -322,7 +339,16 @@ theorem step_release (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
   obtain ⟨E', hE1, hE2⟩ := join_assoc (join_comm hp2) hq2
   have hsafe := hgo p' hp1
   refine ⟨D, (d.setThr i (κ PUnit.unit) p').setLp ℓ pR,
-    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full false (d.lf ℓ)), z.2.2.2), r, subset_rfl, ?_, valid, .keep ?_⟩
+    (z.1, z.2.1, z.2.2.1.insert ℓ (LCell.full false (d.lf ℓ)), z.2.2.2), r, subset_rfl, ?_, valid,
+    fun _ _ _ => rfl, ?_, .keep ?_⟩
+  swap
+  · refine .keep (Accounting.Proofs.put hi fun a _ u => ?_)
+    have eq : cl.setHeld true = cl := LCell.ext rfl hcl.symm rfl
+    have f := Accounting.Proofs.flag a u (k := ℓ) cl
+    rw [eq] at f
+    rw [Accounting.Proofs.mass_add a u hp1, Accounting.Proofs.mass_add a u hjp,
+      Accounting.Proofs.mass_add a u hjR]
+    linarith
   swap
   · apply put_lock (fun _ => h.held ℓ hheld)
     intro l share
@@ -396,7 +422,7 @@ theorem step_destroy (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
     {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .destroy, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .destroy, ℓ⟩ κ'))
     (hfree : σ.lk.val ℓ = some LockSt.free) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).dropLock ℓ)
       ((vs.setView i (vs.view i ⊔ vs.lock ℓ)).dropLock ℓ) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
@@ -421,7 +447,13 @@ theorem step_destroy (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
   have hsafe := hgo _ _ hpR p' hp1
   have hD : D ⊆ D ∪ supp (d.lp ℓ) ∪ supp (vs.lock ℓ) :=
     Finset.subset_union_left.trans Finset.subset_union_left
-  refine ⟨_, d.setThr i (κ PUnit.unit) p', (z.1, z.2.1, z.2.2.1.erase ℓ, z.2.2.2), r, hD, ?_, valid, .keep ?_⟩
+  refine ⟨_, d.setThr i (κ PUnit.unit) p', (z.1, z.2.1, z.2.2.1.erase ℓ, z.2.2.2), r, hD, ?_, valid,
+    fun _ _ _ => rfl, ?_, .keep ?_⟩
+  swap
+  · refine .keep (Accounting.Proofs.take hi hfree fun a _ u => ?_)
+    rw [Accounting.Proofs.mass_add a u hp1]
+    exact add_le_add (Accounting.Proofs.mass_sub a u ⟨_, join_comm hjp⟩)
+      (le_add_of_nonneg_right (Accounting.Proofs.right_nonneg ..))
   swap
   · refine take_lock (p := p') hi (by rw [St.threads_dropLock, St.threads_setTree]) rfl ?_ ?_
     · intro k hk ne

@@ -64,8 +64,9 @@ theorem edited (hi : i ∈ σ.threads) (V : RA.View A) :
 
 theorem base (hi : i ∈ σ.threads) (grow : vs.view i ≤ V)
     (h : ∀ a ∈ D, ∀ u, mass a u p ≤ mass a u (d.pt i)) :
-    Flow D σ vs d r (σ.setTree i (Tree.forget c)) (vs.setView i V) (d.setThr i c p) r := by
-  refine .keep fun a ha u l t => ?_
+    ∀ a ∈ D, ∀ u l t, circulating a u l t (σ.setTree i (Tree.forget c)) (vs.setView i V)
+      (d.setThr i c p) ≤ circulating a u l t σ vs d := by
+  intro a ha u l t
   rw [edited a u l t hi]
   have le := below_le l t grow (mass_nonneg a u _) (h a ha u)
   linarith

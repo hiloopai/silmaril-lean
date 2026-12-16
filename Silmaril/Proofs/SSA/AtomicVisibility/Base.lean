@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.AtomicVisibility.Transport
 public import Silmaril.Proofs.SSA.AtomicVisibility.Extension
+public import Silmaril.Proofs.SSA.AtomicVisibility.Accounting.Ordinary
 
 public section
 
@@ -22,11 +23,12 @@ variable [Nominal A X]
 /-- The same conclusion in each case of the scheduler. -/
 @[expose] def Successor (semR : RSem A (CMem A Fam) Fml) (app : Fam → Val A → Fml)
     (Qm : RPostQ A (CMem A Fam) Fml X) (Spm : RPostS A (CMem A Fam) Fml)
-    (g : APart A Fam Fml) (D : Finset A) (σ : St A (Atomic.asig A) X) (vs : Views A)
+    (g z : APart A Fam Fml) (D : Finset A) (σ : St A (Atomic.asig A) X) (vs : Views A)
     (d : WData A (Atomic.asig A) (CMem A Fam) Fml X) (r : Reserve A Fam Fml)
     (σ' : St A (Atomic.asig A) X) (vs' : Views A) (m' : Mem A) : Prop :=
   ∃ D' d' z' r', D ⊆ D' ∧ Protocols.AGood semR app Qm Spm g D' σ' vs' m' d' z' ∧
-    Reserve.Valid r' semR app d'.x z'.1 ∧ Transport σ vs d r σ' vs' d' r'
+    Reserve.Valid r' semR app d'.x z'.1 ∧ Accounting.Retained D z.1.2 z'.1.2 ∧
+    Accounting.Flow D σ vs d r σ' vs' d' r' ∧ Transport σ vs d r σ' vs' d' r'
 
 theorem to_inv {x : APart A Fam Fml} {zm : CMem A Fam} (valid : r.Valid semR app x zm) :
     AtInv semR app x zm :=
@@ -42,7 +44,7 @@ theorem step_base (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     {B : Finset A} {b : (Atomic.asig A).Ret k} {V' : RA.View A}
     (ht : σ.tree i = some (Tree.node ⟨.inl k, v⟩ κ'))
     (hstep : (Atomic.mach A).ActStep ⟨k, (v, vs.view i)⟩ m B (b, V') m') (hB : Disjoint B D) :
-    Successor semR app Qm Spm g D σ vs d r (σ.setTree i (κ' b)) (vs.setView i V') m' := by
+    Successor semR app Qm Spm g z D σ vs d r (σ.setTree i (κ' b)) (vs.setView i V') m' := by
   obtain ⟨hi, v₁, κ, hc, hv, rfl⟩ := h.node ht
   have hv' : v₁ = v := hv
   subst hv'
@@ -66,10 +68,19 @@ theorem step_base (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     have eq : p'.2 = (d.pt i).1.2 := join_cancel (cells ▸ hj'.2) hj.1.2
     have e1 : supp (𝔸 := A) ((b, V'), zm') = supp b ∪ supp V' ∪ supp zm' := by
       rw [supp_prod, supp_prod]
+    have flow : Accounting.Flow D σ vs d r (σ.setTree i (Tree.forget (κ b)))
+        (vs.setView i V') (d.setThr i (κ b) (p', (d.pt i).2)) r := by
+      refine .keep (Accounting.Proofs.base hi grow fun a ha u =>
+        Accounting.Proofs.ordinary_mass hj hj' cells ?_ u)
+      intro hn
+      have e : zm'.1 = m' := hm'
+      rw [e] at hn
+      exact (Finset.mem_union.1 (Accounting.Proofs.ordinary hk hstep hn)).resolve_right
+        (fun hb => Finset.disjoint_left.1 hB hb ha)
     refine ⟨_, _, _, r, Finset.subset_union_left.trans Finset.subset_union_left,
       h.thr_step hQm hSpm hi (c' := κ b) (p' := (p', (d.pt i).2)) (x' := d.x)
         (Finset.subset_union_left.trans Finset.subset_union_left) ?_ (to_inv valid') hm' hr
-        ?_ ?_, valid', same_cells hi grow eq⟩
+        ?_ ?_, valid', fun a _ _ => congrArg (fun x => x.val a) cells, flow, same_cells hi grow eq⟩
     · rw [show (d.setThr i (κ b) (p', (d.pt i).2)).setX d.x = d.setThr i (κ b) (p', (d.pt i).2)
         from rfl, WData.part_setThr]
       exact BigJoin.replace (thr_mem_wslots.2 hi) hG ⟨hj', hj.2⟩
@@ -80,16 +91,17 @@ theorem step_base (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
         Finset.subset_union_right
   | some C =>
     obtain ⟨e, he, hxe⟩ := hG.take (Finset.mem_erase.2 ⟨by simp, ext_mem_wslots⟩)
-    obtain ⟨D', p', x', Gx', zm', hD, hK, hx', hp', hm', ⟨r', ch, valid'⟩, hz, hV⟩ :=
+    obtain ⟨D', p', x', Gx', zm', hD, hK, hx', hp', hm', retained, ⟨r', ch, valid'⟩, hz, hV⟩ :=
       extra hk valid hxe hj h.zD hs.supp_view (supp_act_of_supports hs.supports)
         (hs.unfold.extra k v₁ κ C rfl hk) B b V' m' hstep hB
     refine ⟨D', _, _, r', hD, h.thr_step hQm hSpm hi (c' := κ b) (p' := p') (x' := x')
-      hD ?_ (to_inv valid') hm' hK hz hV, valid', ?_⟩
+      hD ?_ (to_inv valid') hm' hK hz hV, valid', retained, ?_⟩
     · rw [WData.part_setX, WData.part_setThr,
         Function.update_comm (show WSlot.thr i ≠ WSlot.ext by simp)]
       exact BigJoin.keep2 (thr_mem_wslots.2 hi) ext_mem_wslots (by simp) he hx' hp'
     · rcases ch with ⟨rfl, rfl⟩ | update
-      · exact same_cells hi grow rfl
-      · exact .act hi grow update
+      · exact ⟨.keep (Accounting.Proofs.base (d := d) (c := κ b) (p := d.pt i) hi grow
+          (fun _ _ _ => le_rfl)), same_cells hi grow rfl⟩
+      · exact ⟨.act hi grow update, .act hi grow update⟩
 
 end SSA.AtomicVisibility.Proofs
