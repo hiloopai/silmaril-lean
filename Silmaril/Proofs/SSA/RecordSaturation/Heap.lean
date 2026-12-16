@@ -4,6 +4,7 @@ public import Silmaril.SSA.RecordSaturation.Heap.Defs
 public import Silmaril.Proofs.SSA.RecordSaturation.Records
 import Silmaril.SSA.BasePreservation.Tightening.Thms
 import Silmaril.SSA.TypedCompleteness.Complete.Thms
+import Silmaril.SSA.RuleCorrespondence.Labels
 
 public section
 
@@ -45,9 +46,9 @@ private theorem enter {P : Assn (model N) (A :: Γ)} {v : Lbl sig Γ l (.arr A)}
   rw [← embedded] at d
   have h := BasePreservation.Tightening.regular_lab d
   have h' := mono (R' := NoReplace) h (fun _ a => a.2)
-  have hw := toDer (weaken (heapSubst N) (by decide) (fun _ => by decide) (fun h => h rfl) h' A)
+  have hw := toDer (weaken (heapSubst N) (by simp [NoReplace]) (by simp [NoReplace]) (fun h => h rfl) h' A)
   rw [realized, ← embedded]
-  apply Der.conseq (Der.app hw (.var .z) (Fx.le_refl .none))
+  refine .conseq (.app hw (.var .z) (Fx.le_refl _)) ?_
   rintro ⟨γ, x⟩ w hx
   change w ∈ P.sat (γ, (model N).val (.var .z) (γ, x))
   rwa [Model.val_var]
@@ -73,9 +74,39 @@ theorem of_bare (ht : Straight t) (hu : Straight u)
     have e := (TypedCompleteness.Complete.bare_iff (r := jump t) (s := jump u)
       ((straight_ren t Ren.wk).mpr ht) ((straight_ren u Ren.wk).mpr hu) a b).mpr (by
         rintro ⟨γ, x⟩ w hw
-        simpa only [realized, RTm.den, Model.val_var, RTm.den_wk] using eq γ x w hw)
+        rw [realized, realized, RTm.den, RTm.den, RTm.den_wk, RTm.den_wk, Model.val_var]
+        exact eq γ x w hw)
     rw [realized] at a b
     rw [realized, realized] at e
     exact (arrow_ext dt du a b e).effEqLab rfl rfl
+
+theorem bare_iff (ht : Straight t) (hu : Straight u)
+    (dt : Der (specs N) (effects N) (.lab .part L (realize (model N) t) (M.set .none)))
+    (du : Der (specs N) (effects N) (.lab .part L (realize (model N) u) (M.set .none))) :
+    Der (specs N) (effects N) (.eqLab L (realize (model N) t) (realize (model N) u) M) ↔
+      ∀ γ x w, w ∈ M.at γ x →
+        (model N).M.out ((realize (model N) t).den γ x) w =
+          (model N).M.out ((realize (model N) u).den γ x) w :=
+  ⟨fun d γ x w hw => (sound d).2.2 γ x w hw _ w (SepAlg.join_emp w), of_bare ht hu dt du⟩
+
+theorem heap_complete (ht : Straight t) (hu : Straight u)
+    (dt : Der (specs N) (effects N) (.lab .part L (realize (model N) t) (M.set .none)))
+    (du : Der (specs N) (effects N) (.lab .part L (realize (model N) u) (M.set .none)))
+    (h : EqLab L (realize (model N) t) (realize (model N) u) M) :
+    TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) M :=
+  ⟨dt, du, of_bare ht hu dt du (fun γ x w hw => h.2.2 γ x w hw _ w (SepAlg.join_emp w))⟩
+
+theorem heap_meet {Y : LTyR (model N) Γ k} (ht : Straight t) (hu : Straight u)
+    (d : TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) M)
+    (e : TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) Y) :
+    TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) (M.meet Y) :=
+  heap_complete ht hu (meet_typed d.left e.left) (meet_typed d.right e.right)
+    (RuleCorrespondence.label_meet_iff.mpr ⟨sound d.equation, sound e.equation⟩)
+
+theorem heap_ex {B : LTyR (model N) (A :: Γ) k} (ht : Straight t) (hu : Straight u)
+    (d : TypedEquation (specs N) (effects N) L.wk (realize (model N) t).wk (realize (model N) u).wk B) :
+    TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) B.ex :=
+  heap_complete ht hu (ex_typed d.left) (ex_typed d.right)
+    (RuleCorrespondence.label_ex_iff.mpr (sound d.equation))
 
 end SSA.RecordSaturation.Proofs
