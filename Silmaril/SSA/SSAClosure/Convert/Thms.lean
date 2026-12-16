@@ -20,6 +20,22 @@ theorem derives : P.strict.blocksIface.Derives (fun _ => True) P.strict.par :=
 theorem exact_jumps : P.ordinary.Exact :=
   P.strict.blocks_exact
 
+/-- Every external assumption of a compiled block names an input or
+a definition at a strict dominator of that block in the actual graph. -/
+theorem uses_dominated :
+    let F := P.strict.blocksIface.flowOn (fun _ => True)
+    ∀ n x, x ∈ F.use n → x ∈ F.inp ∨ ∃ p, F.SDom p n ∧ x ∈ F.bound p :=
+  fun _ _ hx => (Iface.derives_iff.mp P.derives).use_sdom hx
+
+/-- After discarding the unreachable part, the immediate-dominator
+parent function always supports a typed derivation. -/
+theorem derives_dominators :
+    let Q := P.strict.blocksIface
+    Q.Derives (Q.reachKeep (fun _ => True)) (Q.domParents (fun _ => True)) :=
+  (show P.strict.blocksIface.Derives _ _ from ⟨P.strict.blocksDer.rooted_reachPar P.strict.rooted,
+    P.strict.blocksDer.exists_der_reachPar P.strict.rooted⟩).domTree
+      Iface.reach_reachKeep Iface.domParents_spec
+
 /-- Bound for the shared strictification, measured against the emitted loop. -/
 theorem strict_size : Sharing.rgnSize P.strict.rgn ≤ 64 * Sharing.rgnSize P.lexical :=
   Sharing.strict_size P.lexical
