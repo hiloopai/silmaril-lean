@@ -5,7 +5,7 @@ of *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 The [port][port] preserves that development. This supplement compares
 mathematical claims in six files of `notes/` at that pin. The discard,
 fractional inhale, segment coverage, single-cell, integer-loop and finite
-typing proofs below are new Silmaril work. See the [source credits][credits]
+derivation proofs below are new Silmaril work. See the [source credits][credits]
 for the background results.
 
 ## heap-monad
@@ -88,9 +88,15 @@ heaps in the precondition. **Powerset** compares all their extensions.
   continuation. An empty ghost sort forces empty input. For loops
   the oracle can name the greatest invariant. `heap_iff` proves
   completeness of finite typing for the four heap contracts, even with
-  finite address spaces. This gives S5 for finite typings. It does
-  not construct finite proofs of S5 and S8 for equations or normalize
-  derivations using only E1–5 in a restricted logical syntax.
+  finite address spaces. This gives S5 for finite typings.
+* **Powerset S8 (1371–1376).** [Finite lifting][lift] works under
+  the same oracle. Given a simple equation, `proof_iff_typing` needs
+  just one endpoint typing. For pure uniformity, pull the greatest
+  target invariant back along the change of state. Normal typings
+  give the premises of congruence under each binder and ghost.
+  No extra equations or computation extensionality are needed.
+  Frame elimination for **arbitrary finite equation proofs** and
+  normalization using only E1–5 in a restricted logic are separate.
 * **Ideas §§6–7, powerset §7.4–8.** The [integer template][integer]
   proves the §6.3 Π⁰₂ lower bound for both judgements. Three fixed
   pure symbols suffice. The varying unary numeral codes a machine.
@@ -214,9 +220,10 @@ heaps in the precondition. **Powerset** compares all their extensions.
 Save the Lean block as `Models.lean`. From the repository root run
 
 ```sh
-for m in HeapDiscard FractionalInhale SegmentCoverage PowersetLaws PowersetNormal PowersetObservation; do
-  lake build --wfail +Silmaril.SSA.$m.Thms
-  lake env leanchecker --fresh Silmaril.SSA.$m.Thms
+for m in HeapDiscard.Thms FractionalInhale.Thms SegmentCoverage.Thms \
+         PowersetLaws.Thms PowersetNormal.Lift PowersetObservation.Thms; do
+  lake build --wfail +Silmaril.SSA.$m
+  lake env leanchecker --fresh Silmaril.SSA.$m
 done
 lake build --wfail +Silmaril.SSA.RuleCorrespondence.Designs
 lake env lean -DwarningAsError=true Models.lean
@@ -228,7 +235,7 @@ import Silmaril.SSA.FractionalInhale.Thms
 import Silmaril.SSA.RuleCorrespondence.Designs
 import Silmaril.SSA.SegmentCoverage.Thms
 import Silmaril.SSA.PowersetLaws.Thms
-import Silmaril.SSA.PowersetNormal.Thms
+import Silmaril.SSA.PowersetNormal.Lift
 import Silmaril.SSA.PowersetObservation.Thms
 
 open Silmaril.SSA
@@ -247,11 +254,20 @@ example (n : ℕ) : Equation {Set.univ} n ↔ PowersetLaws.Valid n :=
 open PowersetObservation in
 example (n : ℕ) : Equation {∅} n := by simp [equation_iff]
 
+-- Unfold the search once, even for a code that can diverge.
 open PowersetLaws in
-example (n : ℕ) (h : Valid n) :
-    PowersetC1.Finite.Typing integers.spec (I := Unit) (search n)
-      (fun _ _ _ => Set.univ) (fun _ _ _ => Set.univ) :=
-  (PowersetNormal.heap_iff integers _ _ _).mpr fun _ γ x => (h γ x).1
+example (n : ℕ) :
+    PowersetC1.Finite.Proof integers.spec (fun _ _ _ _ => False) (I := Unit)
+      (search n) (.app ((round n).ssubst (.pair .stoup (.fix .stoup (round n)))) (numeral 0))
+      (fun _ _ _ => Set.univ) (fun _ _ _ => Set.univ) := by
+  apply (PowersetNormal.heap_lift_iff integers (a := search n)
+    (.app_congr (.fix_beta .stoup (round n)) (.refl (numeral 0))) _ _).mpr
+  rintro _ ⟨⟨⟩, x⟩ ⟨⟩
+  by_cases h : ((Denumerable.ofNat Nat.Partrec.Code n).eval x.toNat).Dom
+  · rw [halts h]
+    exact AssertionPowerset.triple_ret (fun _ => Set.univ) _
+  · rw [diverges h]
+    exact fun _ _ _ _ _ => Silmaril.Relational.UB.Catastrophic.wp_bot
 
 open FractionalInhale in
 example : SSA.inhaleSet (request 2) (half 2 7) = ∅ :=
@@ -281,6 +297,7 @@ example : Conditions finiteOnly ∧ bind (ret ()) (fun _ => finiteOnly) ≠ fini
 [exchange]: ../../../../../Silmaril/SSA/RegionExchange.md
 [integer]: ../../../../../Silmaril/SSA/PowersetLaws/Thms.lean
 [normal]: ../../../../../Silmaril/SSA/PowersetNormal/Thms.lean
+[lift]: ../../../../../Silmaril/SSA/PowersetNormal/Lift.lean
 [cell]: ../../../../../Silmaril/SSA/PowersetLaws/Heap.lean
 [sigma]: ../../../../../Silmaril/SSA/AssertionSigma/README.md
 [observation]: ../../../../../Silmaril/SSA/PowersetObservation/Thms.lean
