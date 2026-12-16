@@ -13,6 +13,7 @@ import Silmaril.Proofs.SSA.LocalOutcomes.Examples
 namespace SSA.LocalOutcomes
 
 open Nom SepAlg Machine Heap GhostHeap InhalePar
+open scoped Pointwise
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
@@ -57,5 +58,14 @@ theorem block_diverge (w : Heap 𝔸) :
       (HM 𝔸).out (d.bind fun _ => b) w = some {none} ∧
       (HM 𝔸).out (Tree.op faultA) w = none :=
   Proofs.block_diverge w
+
+/-- A local nondeterministic computation may both exit and diverge.
+Here the port's Boolean choice branches to a return and to bottom. -/
+theorem choice_may_diverge (w : Heap 𝔸) :
+    let a : (heapSig 𝔸).Act := ⟨HKind.ch, Tick.tick⟩
+    let c := (Tree.op a).bind fun b : Bool => if b then Tree.ret () else ⊥
+    Framed (heapMachine 𝔸) c w ∧ ∃ O, (heapMachine 𝔸).out c w = some O ∧
+      none ∈ O ∧ some (Res.mk ∅ ((), w)) ∈ O :=
+  Proofs.choice_may_diverge w
 
 end SSA.LocalOutcomes

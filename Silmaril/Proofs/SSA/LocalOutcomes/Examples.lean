@@ -12,6 +12,7 @@ public import Silmaril.SSA.Krishnaswami.Std.Model.Thms
 namespace SSA.LocalOutcomes
 
 open Nom SepAlg Machine Heap GhostHeap InhalePar
+open scoped Pointwise
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
@@ -150,5 +151,51 @@ theorem Proofs.block_diverge (w : Heap 𝔸) :
   · rw [Tree.bot_bind, out_bot]
   · have hf := faults_op_iff.mpr (step_faultA w)
     simp only [out, hf, ↓reduceIte]
+
+/-- A local nondeterministic computation may both exit and diverge.
+Here the port's Boolean choice branches to a return and to bottom. -/
+theorem Proofs.choice_may_diverge (w : Heap 𝔸) :
+    let a : (heapSig 𝔸).Act := ⟨HKind.ch, Tick.tick⟩
+    let c := (Tree.op a).bind fun b : Bool => if b then Tree.ret () else ⊥
+    Framed (heapMachine 𝔸) c w ∧ ∃ O, (heapMachine 𝔸).out c w = some O ∧
+      none ∈ O ∧ some (Res.mk ∅ ((), w)) ∈ O := by
+  let a : (heapSig 𝔸).Act := ⟨HKind.ch, Tick.tick⟩
+  let d : Bool → Tree (heapSig 𝔸).R Unit := fun b => if b then Tree.ret () else ⊥
+  have hd : FunSupports (↑(∅ : Finset 𝔸) : Set 𝔸) d := by
+    intro π _ b
+    cases b
+    · exact Tree.smul_bot π
+    · exact Tree.smul_ret π ()
+  have hQ : Supports (↑(∅ : Finset 𝔸) : Set 𝔸) (Set.univ : Set (Bool × Heap 𝔸)) :=
+    supports_set fun _ _ _ _ => trivial
+  have ht : (heapMachine 𝔸).Triple (Tree.op a) Set.univ Set.univ := by
+    apply Triple.op
+    intro h _ g u j
+    refine ⟨_, step_ch Tick.tick u, ?_⟩
+    rintro o (rfl | rfl)
+    all_goals exact ⟨∅, _, h, u, rfl, by simp, ⟨∅, hQ, by simp⟩, j, trivial⟩
+  have hl : Local (heapMachine 𝔸) ((Tree.op a).bind d) Set.univ := by
+    refine local_bind heap_equivariant heap_noInvent Heap.w1 (Tree.supports_op (supp_supports a))
+      hd hQ ht (fun p _ => of_localAct heap_equivariant (heap_localAct a) (by rw [step_ch]; simp)) ?_
+    intro b p _
+    cases b
+    · exact local_bot p
+    · exact local_ret () p
+  have hm := (localAt_iff_framed Heap.w1).mp (hl w trivial)
+  have hex : ∀ b : Bool, (heapMachine 𝔸).ExitsTo (Tree.op a) w (Res.mk ∅ (b, w)) := by
+    intro b
+    refine exitsTo_op_iff.mpr ⟨_, step_ch Tick.tick w, ?_⟩
+    cases b
+    · exact Or.inr rfl
+    · exact Or.inl rfl
+  refine ⟨hm, ?_⟩
+  obtain ⟨O, eq, _⟩ := hm
+  refine ⟨O, eq, ?_, ?_⟩
+  · exact (out_set.mp eq).2.1.mpr
+      ((hex false).diverges_bind heap_equivariant hd (by simp) (heapMachine 𝔸).diverges_bot)
+  · have h := (hex true).bind heap_equivariant heap_noInvent hd (by simp)
+      ⟨∅, (), w, .ret _ _, rfl⟩
+    rw [Res.nu_empty] at h
+    exact ((out_set.mp eq).2.2 _).mpr h
 
 end SSA.LocalOutcomes
