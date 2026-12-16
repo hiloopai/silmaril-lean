@@ -50,6 +50,13 @@ At [`1df3cb17`](krishnaswami-run-safety.md), import
 `Silmaril.SSA.KrishnaswamiRunSafety.Thms` for K3 and R0–R2.
 The [comparison through `da1f1f58`](comparisons/run-order-da1f1f58.md#what-the-later-source-proves)
 separates Krishnaswami’s later proofs from the APIs at this pin.
+For B3′ use [`KrishnaswamiDesignations`](krishnaswami-designations.md)
+at `311db28d`. Its conversions preserve the particular designation,
+machine and observation policy of each earlier model.
+At [`38a3f6c3`](krishnaswami-erasure.md), `KrishnaswamiErasure`
+adds R3–R4, R6, the order-based read-only and subsumption proofs,
+and RA safety through a memory erasure. The parameterized RA relation
+can be used without an SC action machine.
 
 These independent results use the released SC and RA interfaces.
 
@@ -57,10 +64,13 @@ These independent results use the released SC and RA interfaces.
 | --- | --- |
 | [Does SC fault freedom give run validity?](comparisons/run-domain.md) | Yes for region denotations under W1 with universal return post and empty principal stop post. The scheduler counterexample needs a child that returns into the outbox. No region denotes that tree. |
 | [Can I use a fault-free comparison in `Pool.LeR`?](comparisons/run-order-da1f1f58.md) | With a fixed stop post, validity of the upper tree suffices. For `LeRet` under W1 and formula equivariance it suffices to exclude returns from its children. R5 framing and forgetting apply directly to the released order. |
-| [Does the K3 read-only rule hold on runs?](run-invariance.md) | Yes with W1 and the original segment premise, even for assertions that inspect the lockset. The direct typing corollaries enable `roInv` at both flags and exclude the two typing-side equation-to-effect rules. |
+| [Does the K3 read-only rule hold on runs?](run-invariance.md) | Yes with W1 and the segment premise, even for assertions that inspect the lockset. [Direct typing](run-typing.md) includes both inner effect rules. For standard segment effects, check the machine and specification laws, `ActValid` and equality at the type for SC-valid input axioms. |
+| [Does preserving the pool part suffice for the same conclusion?](comparisons/partial-locksets.md) | No. Two valid exit assertions can require different locksets. Decision 69 requires the added assertion to ignore the lockset in partial mode. For uniform strengthening, it suffices to check every reset at each reachable result. |
+| [Can a run-valid base tree jointly deadlock?](comparisons/base-progress.md) | No under I0 (no defined action has an empty outcome set). This proves concurrent refinement §4.8 even for divergent trees. The premise excludes thread nodes such as lock acquisition. |
+| [When does SC refinement reverse?](comparisons/deterministic-pools.md) | §4.5(ii) holds below a run-total deterministic base tree, even with fresh allocation. Without termination, a divergent token example is strict. |
 | [Can two replacements ignore a third thread?](comparisons/intermediate-fault.md) | No. The §4.11 example proves both selected comparisons and exhibits a local fault in the intermediate pool. The final observation inclusion still holds. |
-| [Which SC axioms preserve joint deadlock?](comparisons/thread-axioms.md) | Fourteen retain their premises on the two-sided fault-free domain, including [all eight handle laws](comparisons/handle-order.md). In acquisition exchange, equal names or a full unheld share of either lock suffice. Two distinct half shares refute both directions. |
-| [Can a guarded typing establish atomic RA safety?](comparisons/mixed-derivations.md) | Yes for compatible instructions and observations. With `roInv`, universal typed safety requires `ReadOrbit`. Either typing mode gives partial safety. A fitting initial world gives fault freedom and the post on every exit up to renaming. |
+| [Which SC axioms preserve joint deadlock?](comparisons/thread-axioms.md) | Fourteen retain their premises on the two-sided fault-free domain, including [all eight handle laws](comparisons/handle-order.md). In acquisition exchange, equal names or a full unheld share of either lock suffice. Two distinct half shares refute both directions, even in typed syntax. The [guarded derivations](comparisons/guarded-equations.md) preserve all five observations. |
+| [Can a guarded typing establish atomic RA safety?](comparisons/mixed-derivations.md) | Yes, also for [independently designated signatures](comparisons/mixed-designations.md), given compatible instructions and observations. With `roInv`, universal typed safety requires `ReadOrbit`. Either typing mode gives partial safety. A fitting initial world gives fault freedom and the post on every exit up to renaming. |
 
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.

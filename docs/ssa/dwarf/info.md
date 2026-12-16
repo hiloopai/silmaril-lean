@@ -34,6 +34,46 @@ The [Wasm adapter](../../../Silmaril/Wasm/Tools/Dwarf/Info/Checked/Thms.lean)
 checks the existing addr2line section bundle. Empty buffers count as absent
 there because the bundle has no presence bits. No addr2line behavior changes.
 
+## Exact form payloads
+
+Use [Payload.Thms](../../../Silmaril/Dwarf/Info/Payload/Thms.lean) on its
+own or through `Info.Thms`. The [relations](../../../Silmaril/Dwarf/Info/Payload/Defs.lean)
+describe the original bounded section bytes. No second decode is needed.
+
+```lean
+open Silmaril.Dwarf Silmaril.Dwarf.Info
+
+example (p : Profile) (sections : Sections) (e : Wire.Endian) (us : List DebugUnit)
+    (ok : decode p e sections 0 .info = .ok us) (u : DebugUnit) (mem : u ∈ us) :
+    ∃ bs, sections .info = some bs ∧ Payload.UnitBytes sections e bs u := by
+  obtain ⟨bs, present, exactBytes⟩ := Payload.decode_payloads ok
+  exact ⟨bs, present, exactBytes u mem⟩
+```
+
+`UnitBytes` describes the abbreviation table at the header's offset in
+`.debug_abbrev`, including both kinds of terminator. Each entry or close
+event has its exact abbreviation code. A non-null code selects a table
+member with matching tag and children flag. Its specifications pair with the
+DIE's attributes in order. The end cursor of each field is the start cursor
+of the next. The last event reaches the contribution limit.
+
+| Contract under `Payload` | What occupies the bytes |
+| --- | --- |
+| `value_iff` | Fixed-width values have exact endian-specific digits. Address width and format-dependent offset width are separate. LEB fields retain the actual digit sequence, including padding. Blocks and expressions carry a length followed by the exact slice. Inline strings include the first NUL on the wire. `flag_present` consumes nothing. |
+| `actualForm_iff` | Only 0x16 consumes another ULEB selector. The first other form ends the chain. The grammar has no selector-count cap. Each ULEB is subject to Wire's ten-byte and 64-bit limits. |
+| `specs_sound`, `directImplicit` | A declared 0x21 has a signed LEB in the abbreviation and consumes zero DIE bytes. |
+| `indirectImplicit_iff` | A chain from 0x16 to 0x21 consumes a signed LEB in the DIE after the last selector. No abbreviation constant is available. |
+| `readAttribute_iff`, `attributes_iff` | Exact conditions for success at the given start and end cursors, including the version's actual forms. Malformed caller-built specifications with a missing or extraneous implicit constant fail. |
+
+These rules implement DWARF 4 §§7.5.2–4 and DWARF 5 §§7.5.2–5 including
+[erratum 221114.1](https://dwarfstd.org/issues/221114.1.html).
+`layout` is the numeric form-to-layout table used by both parser and
+contract. The lower-level `Read.value` takes an already selected form.
+Version checks belong to `Read.readAttribute`. Name and class compatibility
+are checked on the complete unit. Blocks, expressions and section indices
+require further interpretation. The format proofs make no claim about
+agreement with independent program state.
+
 ## Strings and independent compiler facts
 
 A `Context` associates the catalog with the same section functions, indexed
@@ -126,9 +166,10 @@ attributes reserved in v5 and unknown extensions are outside the profile.
 
 ## Open obligations
 
-The soundness theorem covers decoded structure. A relational proof that each
-payload denotes its exact source bytes and a decoder completeness proof remain
-open. A caller assembling a catalog manually must establish well-formedness
+Whole-section decoder completeness, including abbreviation selection,
+remains open. The byte proofs give witnesses for the actual LEB spelling
+and indirect selectors. The normalized IR does not retain those spellings
+for lossless serialization. A caller assembling a catalog manually must establish well-formedness
 and consistent object identities. Link checks do not validate target tag,
 sibling semantics, declaration requirements, cycles or attribute applicability
 by tag. Type offsets must identify a non-root DIE. The general type graph
@@ -156,10 +197,23 @@ signless. Signedness comes from the C declaration. Every build checks the
 expected signature and rejects an intentionally incorrect result size.
 No compiler binaries are bundled.
 
+The [payload vectors](../../../Silmaril/Dwarf/Info/Payload/Tests.lean)
+exercise every standard form number, malformed specifications, short
+slices and padded LEBs by kernel reduction. A separate
+[readelf comparison](../../../tests/dwarf/payload.py) uses the
+[position client](../../../examples/dwarf/Payload.lean) on linked GCC and
+Clang v4/v5 DWARF32 and DWARF64 examples. It compares ordered DIE
+and attribute positions, abbreviation codes, forms and implicit constants.
+The comparison requires a GNU readelf that prints form names under
+`--wide` and at least one compiler that emits implicit constants.
+
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
+lake build --wfail +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/InfoAxioms.lean
+lake env leanchecker --fresh Silmaril.Dwarf.Info.Payload.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Tests
 lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 bash tests/dwarf/info.sh
+python3 -I tests/dwarf/payload.py
+node tests/ssa/krishnaswami/check_docs.cjs
 ```
