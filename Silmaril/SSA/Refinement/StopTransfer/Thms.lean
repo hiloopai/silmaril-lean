@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.Refinement.StopTransfer.Transfer
 # Stop guarantees under open refinement
 
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/invariant-safety.md`
-§§1.1, 4, 6, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`.
+§§1.1, 4, 5, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`.
 Independent Silmaril solution for (R-s) after (O2). See
 `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/comparisons/stop-transfer.md`.
 
@@ -37,10 +37,13 @@ variable {E : Pool.Env A W F X} {D : Finset A} {q : E.Q} {T : Tbl A W F}
   {t : A} {o : Option F} {x y : RunValidity.State S E}
 
 /-- Match an actual principal stop above, with exactly the same part and
-token. The new observer has a handle for an id outside any given finite
+token formula. The new observer has a handle for an id outside any given finite
 set. Its start adds just that id and a running entry. The final knowledge
 and the rest of the pool need not match. Only finite coverage is used. -/
-theorem match_stop [MulAction (FinPerm A) E.Q] (h : ShowsFinS M sem Sp s c d p)
+theorem match_stop [MulAction (FinPerm A) E.Q]
+    (covers : ∀ (H : Pool.Env A W F X) [MulAction (FinPerm A) H.Q] B b i U o',
+      s ⊆ B → Start H B U i p o' b → StopOk sem Sp o' → Fits sem (Cfg.one U i c p o') (H.part b) →
+        ∀ b', Covers M sem H B (Cfg.one U i c p o') b b' → Covers M sem H B (Cfg.one U i d p o') b b')
     (hd : s ⊆ D) (hk : Start E D T t p o q) (ho : StopOk sem Sp o)
     (hf : Fits sem (Cfg.one T t c p o) (E.part q))
     (hr : (sys M sem E).Reach (D, Cfg.one T t c p o, q) x)
@@ -52,7 +55,7 @@ theorem match_stop [MulAction (FinPerm A) E.Q] (h : ShowsFinS M sem Sp s c d p)
         Fits sem (Cfg.one U a d p o) (H.part b) ∧
         ∃ x' y', (sys M sem H).Reach (insert a D, Cfg.one U a d p o, b) x' ∧
           RunValidity.StopStep M sem H a r x' y' :=
-  Proofs.match_stop h hd hk ho hf hr st avoid
+  Proofs.match_stop covers hd hk ho hf hr st avoid
 
 /-- Possible deposits increase along finite refinement. No safety, fault
 freedom, world law or equivariance hypothesis is needed on either tree. -/

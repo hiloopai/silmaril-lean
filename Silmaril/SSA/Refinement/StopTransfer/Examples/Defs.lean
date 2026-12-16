@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.NoFault.Examples.Thms
 
-/-! **Neel Krishnaswami**, *ssa-v2*, invariant-safety §§4, 6, (R-s) after (O2).
+/-! **Neel Krishnaswami**, *ssa-v2*, invariant-safety §§4, 5, (R-s) after (O2).
 New Silmaril example using his newlock–destroy law. -/
 
 @[expose] public section

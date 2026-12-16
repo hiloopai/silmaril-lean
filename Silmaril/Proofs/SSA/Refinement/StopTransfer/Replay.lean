@@ -3,8 +3,8 @@ module
 public import Silmaril.Proofs.SSA.Refinement.StopTransfer.Steps
 public import Silmaril.Proofs.SSA.Refinement.StopTransfer.Probe
 
-/-! A fresh, joinable id for a principal thread in Neel Krishnaswami's pool model.
-Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 6. -/
+/-! Finite replay and collection of a stopped part in Neel Krishnaswami's pool model.
+Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 5. -/
 
 @[expose] public section
 
@@ -97,7 +97,7 @@ private theorem collect (h : Fits sem σ (pad t a φ (E.part q)))
   have fit := ha.fitsAt_env trivial hf
   have mv := EMove.mk (part := (probe E t a φ).part)
     (mv := fun q B N l q' => (probe E t a φ).move q B N l false q')
-    (D := D) (q := .inl q) (q' := .inr (r,g)) hf (Record.collect hb hr) hm fit
+    (D := D) (q := .inl q) (q' := .inr (r, g)) hf (Record.collect hb hr) hm fit
     (Finset.disjoint_empty_left _)
   exact ⟨g, _, _, (Sys.Reach.refl _).tail (.inr ⟨false, mv⟩)⟩
 

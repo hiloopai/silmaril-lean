@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolCarry.Thms
 public import Mathlib.Order.Filter.Cofinite
 
 /-! A fresh, joinable id for a principal thread in Neel Krishnaswami's pool model.
-Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 6. -/
+Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 5. -/
 
 @[expose] public section
 

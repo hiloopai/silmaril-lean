@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.Refinement.StopTransfer.Replay
 import Silmaril.Proofs.SSA.Refinement.StopTransfer.Origin
 
 /-! Transport principal deposits using the coverage clause of
-Neel Krishnaswami's finite order (*ssa-v2*, invariant-safety §§1, 4, 6). -/
+Neel Krishnaswami's finite order (*ssa-v2*, invariant-safety §§1, 4, 5). -/
 
 public section
 
@@ -34,7 +34,10 @@ private theorem singleton (a : A) :
     FMap.ext_val (funext fun j => by simp [rekey, FMap.val_single, Equiv.swap_apply_eq_iff])
   simp only [relay, Cfg.one, tokOne, one]
 
-theorem match_stop [MulAction (FinPerm A) E.Q] (h : ShowsFinS M sem Sp s c d p)
+theorem match_stop [MulAction (FinPerm A) E.Q]
+    (covers : ∀ (H : Pool.Env A W F X) [MulAction (FinPerm A) H.Q] B b i U o',
+      s ⊆ B → Start H B U i p o' b → StopOk sem Sp o' → Fits sem (Cfg.one U i c p o') (H.part b) →
+        ∀ b', Covers M sem H B (Cfg.one U i c p o') b b' → Covers M sem H B (Cfg.one U i d p o') b b')
     (hd : s ⊆ D) (hk : Start E D T t p o q) (ho : StopOk sem Sp o)
     (hf : Fits sem (Cfg.one T t c p o) (E.part q))
     (hr : (sys M sem E).Reach (D, Cfg.one T t c p o, q) x)
@@ -66,10 +69,10 @@ theorem match_stop [MulAction (FinPerm A) E.Q] (h : ShowsFinS M sem Sp s c d p)
     have fits : Fits sem (Cfg.one U a c p (some φ)) (H.part (.inl q)) := by
       rw [← singleton a]
       exact ⟨_, init.1⟩
-    have seen : Covers M sem H (insert a D) (Cfg.one U a c p (some φ)) (.inl q) (.inr (r,g)) := by
+    have seen : Covers M sem H (insert a D) (Cfg.one U a c p (some φ)) (.inl q) (.inr (r, g)) := by
       rw [← singleton a]
       exact ⟨L, τ, run.trans last⟩
-    obtain ⟨_, _, other⟩ := h.covers H (insert a D) (.inl q) a U _ (hd.trans (Finset.subset_insert ..))
+    obtain ⟨_, _, other⟩ := covers H (insert a D) (.inl q) a U _ (hd.trans (Finset.subset_insert ..))
       begin ho fits _ seen
     exact ⟨a, φ, H, inferInstance, .inl q, fresh, rfl, begin, fits_one_iff.mp fits,
       origin (FMap.val_insert_self ..) other (.inr ⟨g, rfl⟩)⟩
@@ -78,7 +81,7 @@ theorem deposits_mono (h : ShowsFinS M sem Sp s c d p) :
     deposits M sem Sp s c p ⊆ deposits M sem Sp s d p := by
   rintro r ⟨E, act, D, q, t, T, o, hd, hk, ho, hf, x, y, hr, st⟩
   let _ := act
-  obtain ⟨a, φ, H, action, b, _, _, k, f, fired⟩ := match_stop h hd hk ho hf hr st ∅
+  obtain ⟨a, φ, H, action, b, _, _, k, f, fired⟩ := match_stop h.covers hd hk ho hf hr st ∅
   exact ⟨H, action, insert a D, b, a, _, o, hd.trans (Finset.subset_insert ..), k, ho, f, fired⟩
 
 omit [Nominal A X] in

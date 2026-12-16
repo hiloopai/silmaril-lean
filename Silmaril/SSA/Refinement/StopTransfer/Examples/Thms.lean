@@ -1,15 +1,14 @@
 module
 
 public import Silmaril.SSA.Refinement.StopTransfer.Examples.Defs
-public import Silmaril.SSA.Refinement.RunValidity.Runs
-public import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValidSafe.Thms
+public import Silmaril.SSA.Refinement.StopTransfer.Thms
 import Silmaril.Proofs.SSA.Refinement.StopTransfer.Examples
 
 /-! # Knowledge at stop need not be observable
 
 New Silmaril counterexample to unrestricted (R-s) transfer after (O2).
 See **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/invariant-safety.md`
-§§4, 6, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`,
+§§4, 5, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`,
 and NOTICES/KrishnaswamiSSA. The safety-based (H3) is unchanged.
 -/
 
@@ -22,7 +21,7 @@ open scoped ProdAlg
 attribute [local instance] Observations.Examples.parts Observations.Examples.tokens
 
 local notation "M" => mach ℕ
-local notation "D₀" => ({0,1} : Finset ℕ)
+local notation "D₀" => ({0, 1} : Finset ℕ)
 
 /-- Knowing more names preserves the stop post. -/
 theorem counted_mono : Monotone counted :=
@@ -55,6 +54,28 @@ theorem source_gap :
     NoFault.EquivS M sem counted D₀ deposit delayed emp ∧
     Pool.ValidRuns M sem (fun _ => Set.univ) counted D₀ delayed emp ∧
     ¬ Pool.ValidRuns M sem (fun _ => Set.univ) counted D₀ deposit emp :=
-  Proofs.source_gap
+  ⟨equiv, RunValidity.Bridge.of_outbox counted_gap.2.1,
+    fun h => counted_gap.2.2.2 (RunValidity.Bridge.to_event h)⟩
+
+/-- Both programs really stop. They have the same singleton set of possible deposits. -/
+theorem both_deposit :
+    deposits M sem counted D₀ deposit emp = {emp} ∧
+    deposits M sem counted D₀ delayed emp = {emp} :=
+  Proofs.both_deposit
+
+/-- The post is invariant under simultaneous renaming of knowledge and resources. -/
+theorem counted_equivariant (π : FinPerm ℕ) {K : Finset ℕ} {r : Part ℕ World PUnit}
+    (hr : r ∈ counted K) : π • r ∈ counted (K.map π.toEmbedding) :=
+  ⟨by simpa using hr.1, by rw [hr.2, NomSepAlg.smul_emp]⟩
+
+/-- Growth and equivariance do not imply reflection. -/
+theorem counted_not_reflects : ¬ Reflects D₀ counted :=
+  fun hi => counted_gap.2.2.1 (stops_down tok_w1 equiv.1 hi (NoFault.valid_iff.mp counted_gap.2.1).2.2)
+
+/-- With a universal token formula, leaving the owned part instead of the empty
+part precludes even four-clause refinement of any tree obeying the fixed bound. -/
+theorem separated {d : Program} (hv : NoFault.Stops M anyPart (fun _ => {emp}) ∅ d owned) :
+    ¬ NoFault.Order M anyPart ∅ (fun _ => {emp}) ∅ deposit d owned :=
+  fun h => stop_gap.2.2 (fixed_stops_down h hv)
 
 end SSA.Refinement.StopTransfer.Examples

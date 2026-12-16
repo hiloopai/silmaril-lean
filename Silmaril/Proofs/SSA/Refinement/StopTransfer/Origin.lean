@@ -3,8 +3,8 @@ module
 public import Silmaril.Proofs.SSA.Refinement.StopTransfer.Probe
 public import Silmaril.SSA.Refinement.RunValidity.Runs
 
-/-! A fresh, joinable id for a principal thread in Neel Krishnaswami's pool model.
-Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 6. -/
+/-! Tracing a join back to an actual stop in Neel Krishnaswami's pool model.
+Independent proof for *ssa-v2*, invariant-safety §§1.1, 4, 5. -/
 
 @[expose] public section
 

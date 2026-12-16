@@ -6,7 +6,7 @@ public import Silmaril.SSA.Refinement.RunValidity.Defs
 # What a principal can leave at stop
 
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/invariant-safety.md`
-§§1.1, 4, 6, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`.
+§§1.1, 4, 5, revision `5f29657e4c03b9bd407e591ba9a912bad3c82c35`.
 Independent Silmaril definitions for (R-s) after (O2). See `NOTICES/KrishnaswamiSSA`.
 -/
 

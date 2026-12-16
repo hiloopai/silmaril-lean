@@ -1,12 +1,11 @@
 module
 
 public import Silmaril.SSA.Refinement.StopTransfer.Examples.Defs
-public import Silmaril.SSA.Refinement.RunValidity.Runs
-public import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValidSafe.Thms
+public import Silmaril.SSA.Refinement.StopTransfer.Thms
 import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawNewlock.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolBridge.Thms
 
-/-! **Neel Krishnaswami**, *ssa-v2*, invariant-safety §§4, 6, (R-s) after (O2).
+/-! **Neel Krishnaswami**, *ssa-v2*, invariant-safety §§4, 5, (R-s) after (O2).
 New Silmaril example using his newlock–destroy law. -/
 
 public section
@@ -19,7 +18,7 @@ attribute [local instance] Observations.Examples.parts Observations.Examples.tok
 
 namespace Proofs
 
-local notation "D₀" => ({0,1} : Finset ℕ)
+local notation "D₀" => ({0, 1} : Finset ℕ)
 private noncomputable abbrev S₀ (_ : Finset ℕ) : Set (Part ℕ World PUnit) := {emp}
 local notation "M" => mach ℕ
 
@@ -62,7 +61,7 @@ private theorem token {o : Option PUnit} (ho : StopOk sem counted o) : StopOk se
   cases o with
   | some _ => exact fun _ => Set.Subset.rfl
   | none =>
-    have : (emp : Part ℕ World PUnit) ∈ counted {0,1,2} := ⟨by decide, rfl⟩
+    have : (emp : Part ℕ World PUnit) ∈ counted {0, 1, 2} := ⟨by decide, rfl⟩
     rw [ho _] at this
     exact this.elim
 
@@ -169,17 +168,19 @@ theorem counted_gap :
     exact no ((h.prefixes idle D₀ .unit 0 Tbl.nil _ (Finset.Subset.refl _) hk ho hf _ (.refl _)).2
       _ _ _ st (.refl _))
 
-theorem source_gap :
-    NoFault.EquivS M sem counted D₀ deposit delayed emp ∧
-    Pool.ValidRuns M sem (fun _ => Set.univ) counted D₀ delayed emp ∧
-    ¬ Pool.ValidRuns M sem (fun _ => Set.univ) counted D₀ deposit emp := by
-  have top := delayed_safe.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ h => counted_mono h)
-  refine ⟨equiv, top, ?_⟩
-  intro h
-  obtain ⟨start, tok, fit, _⟩ := witness
-  have ok := h.runs idle D₀ .unit 0 Tbl.nil _ (Finset.Subset.refl _) start tok fit _ _ _ (.refl _)
-  have bad := ok.stop _ _ (FMap.val_single_self 0 (deposit, emp))
-  simpa using bad.1
+theorem both_deposit :
+    deposits M sem counted D₀ deposit emp = {emp} ∧
+    deposits M sem counted D₀ delayed emp = {emp} := by
+  have same := deposits_eq equiv
+  rw [← same, and_self]
+  apply Set.Subset.antisymm
+  · rintro r ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _⟩, ⟨_, _, _⟩, _, st⟩
+    obtain ⟨_, _, _, hr, _⟩ := st.deposit
+    exact hr
+  · rintro _ rfl
+    obtain ⟨hk, ho, hf, τ, st⟩ := witness
+    exact ⟨idle, inferInstance, D₀, .unit, 0, Tbl.nil, _, Finset.Subset.refl _, hk, ho, hf,
+      _, _, .refl _, st⟩
 
 end Proofs
 end SSA.Refinement.StopTransfer.Examples
