@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformReserve.Repeat.Defs
+public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnbridgeNode.Thms
 
 /-!
 # The fixed-axiom square and its unbounded feedback
@@ -80,6 +81,22 @@ theorem square : Fixed ℕ (.eqLab true (.prod K K) left right M) := by
 theorem loop : Fixed ℕ (.eqLab true K loopL loopR M) :=
   feedback (s := exit) (t := source) (t' := target) indexed (.lam (.app .unit .stoup))
     (.stoup (.inr rfl) .part) stable (.snd (.inr rfl) .part (.stoup (.inr rfl) .part)) mapTy square
+
+theorem notTyped : ¬ CEqLab (teqEq ℕ) (.prod K K) left right M := by
+  intro h
+  let _ : Nominal ℕ (thr ℕ).Fml := (thr ℕ).nomF
+  let _ : NomSepAlg ℕ (Tok ℕ (thr ℕ).Fml) := inferInstance
+  let γ : (model ℕ).env [] := ()
+  let x : (model ℕ).lab loc := (0 : ℕ)
+  let q : LPart ℕ (Heap ℕ) (thr ℕ).Fml := ((emp, emp), Obs.none)
+  let D := supp (𝔸 := ℕ) γ ∪ supp x ∪ supp q.1
+  have hseg := (h γ x q trivial D Finset.subset_union_left Finset.subset_union_right).2.2.unfold.seg.left
+  let r := CTm.join (.var .z) jump.wk
+  have l : left.den γ x = (CTm.fork nothing nothing child r).den (γ, x) := rfl
+  have u : right.den γ x = Tree.ret (.inr ()) := rfl
+  rw [l, Ref.CTm.den_fork, u] at hseg
+  refine Machine.not_relHalf_cut_thr_ret ?_ .fork _ _ _ D _ hseg
+  exact fun _ _ _ _ => EndRel.not_inr_inl
 
 end Proofs
 
