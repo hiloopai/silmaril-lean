@@ -21,18 +21,16 @@ theorem postRA_iff {x : X} {V : RA.View 𝔸} {p : Mem 𝔸} :
   · rintro ⟨t, ht, r, hj⟩
     exact ⟨t.1.2, t.1, t.2, ht, (r, emp), hj, join_comm (join_emp _)⟩
 
-variable [Nominal 𝔸 X] [Nonempty Fml] {sem : RSem 𝔸 (CMem 𝔸 Fam) Fml} {app : Fam → Val 𝔸 → Fml}
+variable [Nominal 𝔸 X] {sem : RSem 𝔸 (CMem 𝔸 Fam) Fml} {app : Fam → Val 𝔸 → Fml}
   {c : SSA.Tree (thrSigF 𝔸 Fml (gsigW 𝔸 Fam)).R X} {PR : Set (RA.View 𝔸 × Mem 𝔸)}
 
-/-- A tree safe on each permitted initial holding has the full
-partial triple of the physical pool, beside every compatible
-memory frame. Safety may require finitely many known names. -/
-theorem safe_triple
-    (hs : ∀ V p, (V, p) ∈ PR → ∃ K : Finset 𝔸, ∀ D, K ⊆ D →
-      ASafeW sem app (fun _ => Q) (fun _ => ∅) D V c (bare Fam Fml p)) :
-    RPoolTripleV (machW 𝔸 Fam) (St.init (Tree.forget c)) PR (postRA Q) := by
-  intro V p g m hp hj
-  obtain ⟨K, hk⟩ := hs V p hp
+/-- Seed a framed physical world with no initial locks, handles
+or protocol shares. -/
+theorem bare_world [Nonempty Fml] {V : RA.View 𝔸} {p g m : Mem 𝔸} (hj : Join p g m)
+    {K : Finset 𝔸}
+    (hk : ∀ D, K ⊆ D → ASafeW sem app (fun _ => Q) (fun _ => ∅) D V c (bare Fam Fml p)) :
+    ∃ D d, AGoodW sem app (fun _ => Q) (fun _ => ∅) (bare Fam Fml g) D
+      (St.init (Tree.forget c)) (Views.init V) m d (bare Fam Fml m) := by
   let z := bare Fam Fml m
   let D := K ∪ supp (𝔸 := 𝔸) z
   let a : 𝔸 → Fml := fun _ => Classical.arbitrary Fml
@@ -40,6 +38,16 @@ theorem safe_triple
   have hi : (atExtW sem app).Inv emp z.1 := atInv_emp rfl
   have hw := Good.init a a (hk D Finset.subset_union_left) hi (join_comm (join_emp _)) hg
     rfl rfl Finset.subset_union_right
+  exact ⟨D, _, hw⟩
+
+/-- Uniform framed worlds give the physical RA pool triple. -/
+theorem world_triple
+    (hw : ∀ V p g m, (V, p) ∈ PR → Join p g m →
+      ∃ D d, AGoodW sem app (fun _ => Q) (fun _ => ∅) (bare Fam Fml g) D
+        (St.init (Tree.forget c)) (Views.init V) m d (bare Fam Fml m)) :
+    RPoolTripleV (machW 𝔸 Fam) (St.init (Tree.forget c)) PR (postRA Q) := by
+  intro V p g m hp hj
+  obtain ⟨D, d, hw⟩ := hw V p g m hp hj
   refine ⟨AGoodW.not_faults (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) hw, ?_⟩
   intro B x U n hx F
   obtain ⟨C, y, W, _, t, own, whole, eq, _, hf, hv, _, hj', ⟨r, hr⟩, hq⟩ :=

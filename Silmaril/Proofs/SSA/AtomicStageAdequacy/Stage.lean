@@ -38,22 +38,31 @@ variable {N : sig.ThrDes} {T : ThrModel (interp 𝔸 Fam) N} [Nonempty T.Fml]
   {s : Finset 𝔸} {c : T.Tr ((interp 𝔸 Fam).lab l)} {A : Set (LPart 𝔸 (StW 𝔸 Fam) T.Fml)}
   {Pre : Set (Heap 𝔸)} {o : Obs}
 
+/-- Obtain the world for framed_exit or matched_frame at a
+particular input. The frame need not be current. -/
+theorem valid_world (hv : (aPart T app).ValidAt Post s c A) {V : RA.View 𝔸} {p g m : Mem 𝔸}
+    (hp : (((erase p, emp), emp), o) ∈ A) (hc : Cur V p) (hj : Join p g m) :
+    ∃ D d, AGoodW ((erasure 𝔸 Fam).semUp T.sem) app
+      ((erasure 𝔸 Fam).upQ (fun _ => poolPost Post o)) (fun _ => ∅) (bare Fam T.Fml g) D
+      (St.init (Tree.forget c)) (Views.init V) m d (bare Fam T.Fml m) := by
+  let q := bare Fam T.Fml p
+  refine bare_world (Q := (erasure 𝔸 Fam).upQ (fun _ => poolPost Post o) ∅)
+    (K := s ∪ supp V ∪ supp q) hj ?_
+  intro D hd
+  obtain ⟨hsv, hq⟩ := Finset.union_subset_iff.mp hd
+  obtain ⟨hs, hV⟩ := Finset.union_subset_iff.mp hsv
+  have h := Silmaril.SSA.MixedSCBounds.stage_safe_iff.mp (hv (V, q, o) hp D hs ⟨curC_mem hc, hV, hq⟩)
+  rw [Silmaril.SSA.MixedDerivations.safe_eq] at h
+  exact h
+
 /-- From stage validity to the physical RA pool. The input holds
 heap only. There is no support or currentness test on its frame. -/
 theorem valid_ra (hv : (aPart T app).ValidAt Post s c A)
     (hp : ∀ h ∈ Pre, (((h, emp), emp), o) ∈ A) :
     RPoolTripleV (machW 𝔸 Fam) (St.init (Tree.forget c)) ((over 𝔸).upPre Pre)
       (postView (poolPost Post o)) := by
-  apply safe_triple (sem := (erasure 𝔸 Fam).semUp T.sem) (app := app)
-  rintro V p ⟨he, hc⟩
-  let q := bare Fam T.Fml p
-  refine ⟨s ∪ supp V ∪ supp q, ?_⟩
-  intro D hd
-  obtain ⟨hsv, hq⟩ := Finset.union_subset_iff.mp hd
-  obtain ⟨hs, hV⟩ := Finset.union_subset_iff.mp hsv
-  have h := Silmaril.SSA.MixedSCBounds.stage_safe_iff.mp (hv (V, q, o) (hp _ he) D hs ⟨curC_mem hc, hV, hq⟩)
-  rw [Silmaril.SSA.MixedDerivations.safe_eq] at h
-  exact h
+  apply world_triple (sem := (erasure 𝔸 Fam).semUp T.sem) (app := app)
+  exact fun _ _ _ _ h hj => valid_world hv (hp _ h.1) h.2 hj
 
 /-- Support of the logical return family suffices to give the
 strong SC triple as well. Typed stoups have this support. -/

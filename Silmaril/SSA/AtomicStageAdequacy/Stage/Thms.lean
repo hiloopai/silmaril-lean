@@ -37,6 +37,15 @@ variable {N : sig.ThrDes} {T : ThrModel (interp 𝔸 Fam) N} [Nonempty T.Fml]
   {s : Finset 𝔸} {c : T.Tr ((interp 𝔸 Fam).lab l)} {A : Set (LPart 𝔸 (StW 𝔸 Fam) T.Fml)}
   {Pre : Set (Heap 𝔸)} {o : Obs}
 
+/-- Obtain the world for framed_exit or matched_frame at a
+particular input. The frame need not be current. -/
+theorem valid_world (hv : (aPart T app).ValidAt Post s c A) {V : RA.View 𝔸} {p g m : Mem 𝔸}
+    (hp : (((erase p, emp), emp), o) ∈ A) (hc : Cur V p) (hj : Join p g m) :
+    ∃ D d, AGoodW ((erasure 𝔸 Fam).semUp T.sem) app
+      ((erasure 𝔸 Fam).upQ (fun _ => poolPost Post o)) (fun _ => ∅) (bare Fam T.Fml g) D
+      (St.init (Tree.forget c)) (Views.init V) m d (bare Fam T.Fml m) :=
+  Proofs.SSA.AtomicStageAdequacy.valid_world hv hp hc hj
+
 /-- From stage validity to the physical RA pool. The input holds
 heap only. There is no support or currentness test on its frame. -/
 theorem valid_ra (hv : (aPart T app).ValidAt Post s c A)
