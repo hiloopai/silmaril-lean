@@ -204,6 +204,42 @@ all returns when no exits are declared. There is no claim of operational
 completeness for arbitrary independently interpreted native code or
 equivalence of the rewrite calculi.
 
+### Direct instruction relabeling without a target link
+
+[`Inlined.institutions tree` and `Inlined.institutions graph`][inline]
+apply when a client needs code in the ambient signature. Both operands
+are compiled in their common local vocabulary. `Inlined.spell` then
+substitutes types into the input and exit contexts and maps each native
+instruction through the link. The target stores this interface, the two
+regions and propositional admission evidence. A witness must supply
+**one common source signature and link** for both sides. Identity
+links give the literal local outputs. The full image also allows
+arbitrary profile-preserving changes of vocabulary.
+
+[`Inlined.record_map`][relabel] commutes this transformation through
+direct-style compilation, tag repacking and exit dispatch.
+`mapped_typed` checks the relabeled code at the new interface.
+`adequate` compares evaluation in the ambient model with source
+equality in its reduct, even if two opcodes coincide or a base sort
+maps to a compound type. No equality of raw runtime values across
+differently typed models is presumed.
+
+[`Inlined.chain`][inlinecomparison] factors the translation through
+the linked target. `Inlined.class_eq` identifies source sentences
+exactly by equality of the ambient interface and both relabeled
+regions. The general `Image` equivalence supplies the two natural
+inverses. This construction reuses the same model category and
+preserves and reflects consequence with arbitrary premises.
+The [image equalities, strict inclusion and finite-return coverage][inlineimages]
+survive relabeling. The proofs do not require a dominance-preserving
+action on the graph’s local typing derivation.
+
+The [examples][inlineexamples] give different local links with the
+same emitted code. Another equation jumps to the same exit with
+the results of two distinct instructions. A Boolean interpretation
+separates them. After mapping both instructions to one, every
+interpretation satisfies the relabeled equation.
+
 ## Source correspondence and replay
 
 The inputs from the pin are `lean/SSA/Iter/{Syntax,Sem,Eqv,Sound}.lean`
@@ -216,7 +252,7 @@ adequacy][rel]. The institutions use Silmaril’s [room and corridor
 formalization][rooms] and [isomorphism constructors][iso].
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Calculi.CompiledInstitution.Examples +Silmaril.Calculi.CompiledInstitution.Exits.Examples"
+make check CHECK_TARGETS="+Silmaril.Calculi.CompiledInstitution.Examples +Silmaril.Calculi.CompiledInstitution.Exits.Inlined.Examples"
 SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
   lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
 ```
@@ -247,3 +283,8 @@ SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
 [exitexamples]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Examples.lean
 [labelmodel]: ../../../Silmaril/Calculi/SSABridge/LabelModel/Thms.lean
 [nesting]: ../../../Silmaril/SSA/IndexedKrishnaswami/Nesting.lean
+[inline]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Inlined/Thms.lean
+[relabel]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Inlined/Relabel.lean
+[inlinecomparison]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Inlined/Comparison.lean
+[inlineimages]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Inlined/Images.lean
+[inlineexamples]: ../../../Silmaril/Calculi/CompiledInstitution/Exits/Inlined/Examples.lean
