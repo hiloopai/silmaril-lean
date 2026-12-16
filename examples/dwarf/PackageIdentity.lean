@@ -61,7 +61,8 @@ private def check (pkg exe : Sections) (tu : Bool) : Except String Unit := do
       throw "incorrect abbreviation base"
     if (b.dir.translate? r.key ⟨.abbrev, x.size⟩ 1).isSome then throw "crossed partition"
   let some info := pkg .info | throw "missing info"
-  let replace := fun k bytes => { src with sections := fun s => if s == k then some bytes else pkg s }
+  let replace := fun k bytes =>
+    { src with sections := fun s => if s == k then some bytes else pkg s }
   if (directory (replace .info (info.push 0))).isOk then throw "accepted unindexed bytes"
   let some x := b.dir.cu.entries.find? (·.start.sectionId == .info) | throw "missing CU"
   let offset := x.start.value + 12

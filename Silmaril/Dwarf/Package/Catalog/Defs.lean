@@ -88,7 +88,8 @@ def Bundle.pair (b : Bundle) (exe : Executable) (offset id : Nat) : Except Fault
       if pair.Matches b exe us offset id then .ok pair else .error (.skeleton id)
 
 def Pair.Backed (pair : Pair) (b : Bundle) (exe : Executable) (offset id : Nat) : Prop :=
-  ∃ us data, exe.sections .info = some data ∧ pair.Matches b exe us offset id ∧
+  ∃ us data, Info.decode b.config.profile b.src.endian exe.sections exe.id .info = .ok us ∧
+    exe.sections .info = some data ∧ pair.Matches b exe us offset id ∧
     pair.skeleton.header.Encoded b.src.endian data ∧
     Info.Payload.UnitBytes exe.sections b.src.endian data pair.skeleton ∧
     Info.Selected (us ++ b.info.catalog.units) (·.header.kind == .skeleton id) pair.skeleton ∧

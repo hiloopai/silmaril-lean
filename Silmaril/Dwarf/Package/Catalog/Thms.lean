@@ -5,6 +5,7 @@ public import Silmaril.Dwarf.Package.Units.Thms
 public import Silmaril.Dwarf.Types.Entries.Closure.Thms
 public import Silmaril.Dwarf.Types.Signatures.Thms
 import Silmaril.Proofs.Dwarf.Package.Catalog.Check
+import Silmaril.Proofs.Dwarf.Package.Catalog.Identity
 
 public section
 namespace Silmaril.Dwarf.Package
@@ -23,7 +24,8 @@ theorem Bundle.pair_sound {exe : Executable} {pos id : Nat} {pair : Pair}
   Proofs.Dwarf.Package.Catalog.pairing ok
 
 /-- The selected source links to the root of an independently checked storage closure. -/
-theorem Bundle.verifyType_sound {source target : Info.Target} {expected : Nat} {origin : Types.BitOrigin}
+theorem Bundle.verifyType_sound {source target : Info.Target} {expected : Nat}
+    {origin : Types.BitOrigin}
     {key : Table → Nat → Nat} {ir : Compiler} {t : Table}
     (h : b.verifyType source expected origin key ir = .ok (target, t)) :
     source ∈ Types.Entries.Closure.catalogEntries b.info.catalog ∧
@@ -32,5 +34,32 @@ theorem Bundle.verifyType_sound {source target : Info.Target} {expected : Nat} {
     t.Complies b.info [target] origin b.config.profile ∧ t.Agrees (key t) ir ∧
     ∃ i : Nat, t.targets[i]? = some target ∧ t.graph.Correct i (key t) ir.shapes expected :=
   Proofs.Dwarf.Package.Catalog.storage h
+
+/-- A split unit keeps its physical object, partition base, extent and kind. -/
+theorem UnitRow.Backed.origin {r : UnitRow} {src : Input} {d : Directory} {p : Info.Profile}
+    (h : r.Backed src d p) :
+    ∃ x, d.cell? r.key .info = some x ∧
+      r.unit.header.id = ⟨src.objectId, .dwo, x.start.value⟩ ∧ r.unit.header.stop = x.stop ∧
+      r.unit.header.kind = r.raw.header.kind ∧ r.key.matches r.raw.header.kind :=
+  Proofs.Dwarf.Package.Catalog.origin h
+
+/-- Every TU index key identifies a recomputed primary at its exact package offset. -/
+theorem Bundle.Valid.primary {sig : Nat} (h : b.Valid) (hs : sig ∈ b.dir.tu.rows.toList) :
+    ∃ r ∈ b.rows, ∃ x n t, r.key = ⟨.tu, sig⟩ ∧ b.dir.cell? r.key .info = some x ∧
+      r.raw.header.kind = .splitType sig n ∧ r.unit.header.kind = .splitType sig n ∧
+      Types.Signatures.Primary b.types r.unit t ∧ t.die.pos = x.start.value + n :=
+  Proofs.Dwarf.Package.Catalog.primary h hs
+
+/-- Inherited attributes retain the skeleton identity and never fall back to the split unit. -/
+theorem Pair.inherits (pair : Pair) {name : Nat} (h : name ∈ inherited) :
+    pair.attribute? name = (pair.skeleton.root.attribute name).map
+      (fun a => (pair.skeleton.header.id, a)) := by
+  simp [Pair.attribute?, h]
+
+/-- Other attributes, including string and range bases, belong to the split unit alone. -/
+theorem Pair.owns (pair : Pair) {name : Nat} (h : name ∉ inherited) :
+    pair.attribute? name = (pair.split.root.attribute name).map
+      (fun a => (pair.split.header.id, a)) := by
+  simp [Pair.attribute?, h]
 
 end Silmaril.Dwarf.Package

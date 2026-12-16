@@ -56,7 +56,7 @@ theorem pairing {exe : Executable} {pos id : Nat} {pair : Pair}
     obtain ⟨bs, he, _, enc⟩ := Info.decode_sound hu
     obtain ⟨bs', he', payload⟩ := Info.Payload.decode_payloads hu
     cases Option.some.inj (he.symm.trans he')
-    refine ⟨us, bs, he, hm, enc sk hm.1, payload sk hm.1, hs, hc, ?_⟩
+    refine ⟨us, bs, hu, he, hm, enc sk hm.1, payload sk hm.1, hs, hc, ?_⟩
     have hx : sk.header.id = ⟨exe.id, .info, pos⟩ := hm.2.2.1
     have hy : cu.header.id.objectId = b.src.objectId := hm.2.2.2.2.2.1
     simpa [hx, hy] using ne

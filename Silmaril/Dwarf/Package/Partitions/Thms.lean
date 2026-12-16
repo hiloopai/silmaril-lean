@@ -33,7 +33,8 @@ theorem Directory.translate?_iff :
   Proofs.Dwarf.Package.Partitions.translate
 
 /-- Only the selected slice is visible to a contribution reader. -/
-theorem Directory.partition_iff {s : Wire.Section} {sections : Sections} {bs : ByteArray} (h : s ≠ .str) :
+theorem Directory.partition_iff {s : Wire.Section} {sections : Sections} {bs : ByteArray}
+    (h : s ≠ .str) :
     d.partition key sections s = some bs ↔ ∃ x data, d.cell? key s = some x ∧
       sections s = some data ∧ 0 < x.size ∧ x.stop ≤ data.size ∧
       bs = data.extract x.start.value x.stop :=

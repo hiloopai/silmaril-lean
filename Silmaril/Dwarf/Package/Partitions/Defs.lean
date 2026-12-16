@@ -49,10 +49,18 @@ def Directory.entries (d : Directory) : List Entry := d.cu.entries ++ d.tu.entri
 def Directory.units (d : Directory) : List Entry :=
   d.entries.filter (·.start.sectionId == .info)
 
-/-- All cells of both indexes are checked, including unused-by-client rows. -/
+/-- Auxiliary extents forget the row identity so exact sharing counts once. -/
+def Directory.extents (d : Directory) (s : Section) : List Entry :=
+  ((d.entries.filter (·.start.sectionId == s)).map fun x =>
+    { x with signature := 0 }).eraseDups
+
+/-- All cells of both indexes are checked. Require dense, unpadded auxiliary
+sections in this profile. The merged string pool is deliberately not a column. -/
 def Directory.Whole (d : Directory) (sections : Sections) : Prop :=
   (∀ x ∈ d.entries, x.Backed sections) ∧ d.entries.Pairwise Entry.Compatible ∧
-    Tiles d.units ((sections .info).map ByteArray.size |>.getD 0)
+    Tiles d.units ((sections .info).map ByteArray.size |>.getD 0) ∧
+    ∀ s ∈ Kind.cu.allowed, s ≠ .info →
+      Tiles (d.extents s) ((sections s).map ByteArray.size |>.getD 0)
   deriving Decidable
 
 /-- Supplied object and already located sections. Absence of a TU index

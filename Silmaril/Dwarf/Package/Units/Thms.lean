@@ -11,7 +11,8 @@ variable {l : Local} {a b : Info.Attribute} {u : Info.DebugUnit} {base : Nat}
   {src : Input} {d : Directory} {key : Key} {p : Info.Profile} {r : UnitRow}
 
 /-- Literalized strings denote exactly the bytes resolved inside the partition. -/
-theorem Local.attribute?_string (h : l.attribute? a = some b) (hs : (Info.formClasses .v5 a.form).contains .string)
+theorem Local.attribute?_string (h : l.attribute? a = some b)
+    (hs : (Info.formClasses .v5 a.form).contains .string)
     (hf : a.form ≠ 0x17) :
     ∃ bs, b = ⟨a.name, 0x08, .octets bs⟩ ∧ Info.StringValue l.info l.raw a bs :=
   Proofs.Dwarf.Package.Units.string h hs hf
