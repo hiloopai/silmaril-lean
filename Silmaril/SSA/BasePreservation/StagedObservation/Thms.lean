@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.StagedObservation.Defs
-import Silmaril.Proofs.SSA.BasePreservation.StagedObservation.Retain
+import Silmaril.Proofs.SSA.BasePreservation.StagedObservation.Barrier
 
 /-! # Staging observations at the original base contracts
 
@@ -63,6 +63,37 @@ theorem trial : On (specs N) (HeapTypicality.effects N) (fun a => a ≠ .opFresh
 /-- Keep the original observation immediately before free in the conclusion. -/
 theorem comparison : Proven (ProducerTest.fresh (code N k)) :=
   Proofs.Retain.comparison N k
+
+/-- Every derivable exit must allow the retained singleton at *any* chosen key,
+including names of parameters. The effect algebra is arbitrary. -/
+theorem forced {H : EffAlg (model N)} {ν : H.E Γ} {K : LTyR (model N) Γ (.arr .unit)}
+    {γ : (model N).env Γ} (d : Der (specs N) H (.reg m K (program N k Γ) P ν))
+    (hp : SepAlg.emp ∈ P.sat γ) (z : N) : Heap.single z (.num k) ∈ K.at γ () :=
+  Proofs.Retain.forced d hp z
+
+/-- The necessity result is tight, even for total deterministic nonblocking typing. -/
+theorem typed_iff (X : Assn (model N) (.unit :: Γ)) :
+    Proven (.reg .tot (.arr .unit X .one) (program N k Γ) .emp Fx.detNb) ↔
+      ∀ γ z, Heap.single z (.num k) ∈ X.sat (γ, ()) :=
+  Proofs.Retain.typed_iff X
+
+/-- Direct replacement in the larger context fails even if we drop totality
+and permit every effect. The comparison above has a different derivation. -/
+theorem no_target (H : EffAlg (model N)) (m : Mode) (ν : H.E [Addr]) :
+    let σ := Subst.ofRen (Ren.wk (A := Addr) (Γ := []))
+    ¬ Der (specs N) H (.reg m (.arr .unit (freshExit ((code N k).Q.substS σ.lift.lift)) .one)
+      (program N k []).wk (Assn.emp.and .fresh) ν) :=
+  Proofs.Retain.no_target N k H m ν
+
+/-- Both earlier code tests fail even after any disjoint edit. -/
+theorem resists {u : RTm (model N) [] (.arr .unit) .reg} (g : ChangeExits.Edit (program N k []) u) :
+    ¬ ProtectedNames.Check true u ∧ ¬ AllocationKeys.Check false u :=
+  Proofs.Retain.resists g
+
+/-- This live producer belongs to the isolated branch of the S2 residual. -/
+theorem remaining : ProducerTest.Escaping (code N k) ∧ IsolatedCell.Remaining (code N k) :=
+  ⟨IsolatedCell.allocation_live N k, fun _ f => (resists N k f).1,
+    .inl (fun γ _ => AllocationKeys.Overwrite.hidden N k γ)⟩
 
 end Retain
 
