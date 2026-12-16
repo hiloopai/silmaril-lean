@@ -1,5 +1,8 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiCAS.Cat.Types.Thms
+public import Silmaril.SSA.KrishnaswamiCAS.Nom.Restriction.Thms
+public import Silmaril.SSA.KrishnaswamiCAS.Run.Restrict.Thms
 public import Silmaril.SSA.KrishnaswamiSyntax.Compatibility.Thms
 public import Silmaril.SSA.KrishnaswamiSyntax.Ref.Spawn.Thms
 public import Silmaril.SSA.KrishnaswamiSyntax.Sig.ModelInterp.Thms
