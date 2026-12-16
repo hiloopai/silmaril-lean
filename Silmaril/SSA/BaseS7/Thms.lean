@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.BaseS7.Defs
 public import Silmaril.SSA.BasePreservation.Expansion.Value.Thms
+import Silmaril.Proofs.SSA.BaseS7.Control
 import Silmaril.Proofs.SSA.BaseS7.Observe
 import Silmaril.Proofs.SSA.BaseS7.Move
 import Silmaril.Proofs.SSA.BaseS7.Obstruction
@@ -25,6 +26,28 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
 
 local notation "E" => HeapTypicality.effects N
 local notation "G" => baseSpecs N
+
+section Control
+
+variable {T : Specs (model N)} {A : sig.Ty} {M : LTyR (model N) Γ k}
+
+/-- An unused label admits some entry type under any stoup. -/
+theorem unused (t : RTm (model N) Γ l (.lab k)) :
+    ∃ K, On T E Regular (.lab m L t K) :=
+  Proofs.unused t
+
+/-- Any region has the requested grade in an impossible value context. -/
+theorem zero (v : Tm sig .pure Γ .zero) (r : RTm (model N) Γ l .reg) :
+    On T E Regular (.reg m L r P ε) :=
+  Proofs.zero v r
+
+/-- Arrow eta expansion preserves a regular typing in both modes. -/
+theorem arrow_expand {t : RTm (model N) Γ l (.lab (.arr A))} {Q : Assn (model N) (A :: Γ)}
+    (h : On T E Regular (.lab m L t (.arr A Q ε))) :
+    On T E Regular (.lab m L (.lam (.app t.wk (.var .z))) (.arr A Q ε)) :=
+  Proofs.arrow_expand h
+
+end Control
 
 section Observe
 
@@ -60,7 +83,7 @@ end Observe
 section Move
 
 variable (a : Tm sig .pure Γ (.base .loc)) (v : Tm sig .pure Γ (.base .val))
-  {u t : RTm (model N) Γ l .reg} {μ : Mode} {c : Rule}
+  {u t : RTm (model N) Γ l .reg}
 
 /-- Transfer any directed §4.8 representation in Move at the original mode and effect. -/
 theorem move (z : Move m u t) (h : On G E NoInv (.reg m L u P ε)) :
@@ -103,7 +126,7 @@ end Obstruction
 
 section Ghost
 
-variable {T : Specs (model N)} {u t : RTm (model N) Γ l .reg} {B : sig.Ty}
+variable {T : Specs (model N)} {u t : RTm (model N) Γ l .reg}
 
 /-- Remove exact havoc at the original grade. -/
 theorem havoc (Q F : Assn (model N) Γ) (he : ∀ γ, (Q.sat γ).Subsingleton)
