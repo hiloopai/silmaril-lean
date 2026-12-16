@@ -49,6 +49,17 @@ example : ∃ i j B d, Path 0 (Workers.initial frame) backing (Workers.word 8 10
 
 example : (Handoff.result (Handoff.result backing)).table.next = 9 := rfl
 
+example {i j : Nat} {z : Cut (SSA.Val Nat)}
+    (go : Execution (Offer 0) (Workers.entry frame backing) (Workers.word 8 10 7 i j) z) :
+    [i, 8, 10, j].Nodup :=
+  (fresh_binders go).1
+
+example {i j : Nat} {z : Cut (SSA.Val Nat)} :
+    ¬ Execution (Offer 0) (Workers.entry frame backing) (Workers.word 8 8 7 i j) z := by
+  intro go
+  have dis : [i, 8, 8, j].Nodup := (fresh_binders go).1
+  simp at dis
+
 example {X : Type} [SSA.Nom.Nominal Nat X] {root : Nat} {q z : Cut X} {m n : Mem}
     {es : List LifetimeOwnership.Event} {o : MixedScheduler.Rights}
     (inv : RangeOwnership.At root q.site (q.ledger.heap m).bytes o)

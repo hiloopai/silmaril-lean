@@ -10,6 +10,12 @@ namespace Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership
 open MixedScheduler (site Source Both)
 variable {X : Type} [SSA.Nom.Nominal Nat X]
 
+/-- The shared nominal namespace binds byte addresses and child IDs. -/
+def Event.binder : Event → Option Nat
+  | .alloc _ c _ => some c.addr
+  | .sync _ (.spawn j) => some j
+  | _ => none
+
 /-- Source histories outside the finite reserve admit a timestamp-zero allocation. -/
 def FreshClock (c : Source X) : Prop := ∀ x, x ∉ c.known → c.mem.clock.ts x = 0
 

@@ -32,6 +32,16 @@ theorem erase (go : Path root c h es B d k) :
     Run root c B d ∧ agrees k.bytes d.mem.heap ∧ Execution Calls h es k :=
   Proofs.erase go
 
+/-- No binder reuses a name, even if a previous cell was freed or a child joined. -/
+theorem fresh_binders (go : Execution (Offer root) q es z) :
+    (es.filterMap Event.binder).Nodup ∧ Disjoint (es.filterMap Event.binder).toFinset q.site.known ∧
+      z.site.known = q.site.known ∪ (es.filterMap Event.binder).toFinset :=
+  Proofs.fresh_binders go
+
+/-- The pinned scheduler binds precisely these names, even ones no longer live. -/
+theorem path_binders (go : Path root c h es B d k) : B = (es.filterMap Event.binder).toFinset :=
+  Proofs.path_binders go
+
 /-- Produce a labelled path with agreement at every cut and a certified residual. -/
 theorem source (offers : Execution (Offer root) q es z)
     (sc : Execution Protocol.step m (es.map Event.action) n)

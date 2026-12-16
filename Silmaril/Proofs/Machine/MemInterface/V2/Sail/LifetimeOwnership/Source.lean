@@ -128,4 +128,52 @@ theorem source {q z : Cut X} (offers : Execution (Offer root) q es z)
       obtain ⟨_, _, path, out⟩ := ih rest keep.1 keep.2 he agree
       exact ⟨_, _, .cons eq turn call path, out⟩
 
+private theorem names_step {q z : Site X} (go : Issue root q e z) :
+    z.known = q.known ∪ e.binder.toList.toFinset ∧ Disjoint e.binder.toList.toFinset q.known := by
+  cases go with
+  | alloc _ fresh _ => simp [Event.binder, fresh]
+  | free => simp [Event.binder]
+  | read st | write st => cases st; simp [Event.binder]
+  | sync st => cases st <;> simp_all [Event.binder]
+
+theorem fresh_binders {q z : Cut X} (go : Execution (Offer root) q es z) :
+    (es.filterMap Event.binder).Nodup ∧ Disjoint (es.filterMap Event.binder).toFinset q.site.known ∧
+      z.site.known = q.site.known ∪ (es.filterMap Event.binder).toFinset := by
+  induction go with
+  | nil => simp
+  | @cons q y z a xs st _ ih =>
+    obtain ⟨eq, dis⟩ := names_step st.issue
+    rw [eq] at ih
+    cases hb : a.binder <;> simp [hb] at dis ih ⊢
+    · exact ih
+    · aesop
+
+private theorem issued (st : Turn root c e B d) : Issue root (site c) e (site d) := by
+  cases e with
+  | alloc | free => exact st.1
+  | read => exact .read st.1
+  | write => exact .write st.1
+  | sync => exact .sync st.1
+
+private theorem bound (st : Turn root c e B d) : B = e.binder.toList.toFinset := by
+  obtain ⟨eq, dis⟩ := names_step (issued st)
+  change d.known = c.known ∪ _ at eq
+  change Disjoint _ c.known at dis
+  have born : d.known = c.known ∪ B ∧ Disjoint B c.known := by
+    rcases cases_turn st with go | ⟨rfl, rfl⟩
+    · exact ⟨go.1.2.2, go.1.2.1⟩
+    · simp
+  ext x
+  by_cases hx : x ∈ c.known
+  · simp [Finset.disjoint_right.mp born.2 hx, Finset.disjoint_right.mp dis hx]
+  · have := congrArg (x ∈ ·) (born.1.symm.trans eq)
+    simpa [hx] using this
+
+theorem path_binders (go : Path root c h es B d k) : B = (es.filterMap Event.binder).toFinset := by
+  induction go with
+  | nil => rfl
+  | @cons _ _ _ _ _ _ a _ _ _ _ turn _ _ ih =>
+    rw [bound turn, ih]
+    cases hb : a.binder <;> simp [hb]
+
 end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Proofs
