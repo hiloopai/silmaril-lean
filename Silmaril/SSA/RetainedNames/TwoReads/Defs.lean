@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RetainedNames.Thms
+public import Silmaril.SSA.RetainedNames.RoundTrip.Thms
 public import Silmaril.SSA.Krishnaswami.Model.LockNames.Thms
 
 /-! # Neel Krishnaswami's two-read example, in the known-name signature -/

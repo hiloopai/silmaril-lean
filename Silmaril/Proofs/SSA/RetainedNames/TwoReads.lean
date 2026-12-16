@@ -131,4 +131,25 @@ theorem shared_faults (l a : 𝔸) :
     (bA := ()) (bR := ()) (v := Val.name a) rfl rfl rfl rfl rfl rfl
     (step_readT l a) rfl (step_faultA _) (Finset.mem_singleton_self ())
 
+open scoped Pointwise
+
+theorem two_roundTrips (l : 𝔸) :
+    let L := context l
+    let c := roundTrip (GS 𝔸) L ()
+    let σ := scheduler L (heapSched.ghost (fun _ : Unit => Unit))
+    let Q := restored L () {emp}
+    (shared (HM 𝔸) L).Triple (σ.inter c c)
+      (star (up Unit (star {emp} {emp})) (LockInv (locks (HM 𝔸) L)))
+      (starPost (upPost Unit (parPost 𝔸 Q Q)) (LockInv (locks (HM 𝔸) L))) := by
+  let L := context l
+  have he : (HM 𝔸).Equivariant := withGhost_equivariant heap_equivariant
+  have hi : (HM 𝔸).NoInvent := withGhost_noInvent heap_noInvent Heap.w1
+  have hf : ∀ i, Supports (↑({l} : Finset 𝔸) : Set 𝔸) (L.family i) :=
+    fun _ => supports_listFam l (by simp)
+  have ht := roundTrip_triple L () he Heap.w1 (listFam_determinate l) supports_emp
+  have hc := roundTrip_support (S := GS 𝔸) L ()
+  have ha := roundTrip_acts (M := HM 𝔸) L ()
+  have hq := restored_support L () supports_emp
+  exact inter_triple_supported _ he hi Heap.w1 hf ha ha hc hc ht ht hq hq
+
 end Silmaril.SSA.RetainedNames.TwoReads.Proofs

@@ -24,7 +24,8 @@ variable [DecidableEq ι] {F : Finset ι} {z : W × Free ι}
 
 /-- A shared head cannot fault when the local reading is safe. A held lock may block. -/
 theorem node_safe (hA : Acts (Allowed M L) c) (hn : ¬ (M.withKnown El).Faults c (h, Kn.some K))
-    (hj : Join h g w) (a : (knownSig 𝔸 S El W).Act) (κ : (knownSig 𝔸 S El W).R a → Tree (knownSig 𝔸 S El W).R X)
+    (hj : Join h g w) (a : (knownSig 𝔸 S El W).Act)
+    (κ : (knownSig 𝔸 S El W).R a → Tree (knownSig 𝔸 S El W).R X)
     (hc : c = Tree.node a κ) : (shared M L).step a (w, Free.some F) ≠ none :=
   Proofs.node_safe hA hn hj a κ hc
 

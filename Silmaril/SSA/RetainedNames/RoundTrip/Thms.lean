@@ -66,4 +66,11 @@ theorem roundTrip_ne_ret {r : W} (hr : r ∈ L.guard i) (hnew : ¬ supp r ⊆ K)
       (M.withKnown El).out (Tree.ret (L.reply i)) (emp, Kn.some K) :=
   Proofs.roundTrip_ne_ret L i hr hnew
 
+/-- Two threads on one initially free lock have a scheduled exit restoring the shared state. -/
+theorem inter_roundTrip_exits [DecidableEq ι] (σ : (shared M L).Sched) (hi : M.NoInvent)
+    (w : W) {F : Finset ι} (free : i ∈ F) :
+    (shared M L).Exits (σ.inter (roundTrip S L i) (roundTrip S L i)) (w, Free.some F)
+      ∅ (L.reply i, L.reply i) (w, Free.some F) :=
+  Proofs.inter_roundTrip_exits L i σ hi w free
+
 end Silmaril.SSA.RetainedNames

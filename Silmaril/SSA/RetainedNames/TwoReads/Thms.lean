@@ -53,4 +53,15 @@ theorem no_triple {l a : 𝔸} (ha : a ≠ l) (Q : Set (Unit × (Heap 𝔸 × Kn
     ¬ (reading 𝔸).Triple (thread l) (kn {emp}) Q :=
   fun t => (t (emp, Kn.some ∅) ⟨rfl, ∅, rfl⟩ _ _ (join_emp _)).1 (local_faults ha ∅)
 
+/-- Two well-behaved clients can share exactly the lock used in the counterexample. -/
+theorem two_roundTrips (l : 𝔸) :
+    let L := context l
+    let c := roundTrip (GS 𝔸) L ()
+    let σ := scheduler L (heapSched.ghost (fun _ : Unit => Unit))
+    let Q := restored L () {emp}
+    (shared (HM 𝔸) L).Triple (σ.inter c c)
+      (star (up Unit (star {emp} {emp})) (LockInv (locks (HM 𝔸) L)))
+      (starPost (upPost Unit (parPost 𝔸 Q Q)) (LockInv (locks (HM 𝔸) L))) :=
+  Proofs.two_roundTrips l
+
 end Silmaril.SSA.RetainedNames.TwoReads

@@ -101,4 +101,29 @@ theorem roundTrip_ne_ret {r : W} (hr : r ∈ L.guard i) (hnew : ¬ supp r ⊆ K)
   have hk : K ∪ supp r = K := Kn.some.inj (congrArg (fun p => p.2.2) hz)
   exact hnew (Finset.union_eq_left.1 hk)
 
+theorem inter_roundTrip_exits [DecidableEq ι] (σ : (shared M L).Sched) (hi : M.NoInvent)
+    (w : W) {F : Finset ι} (free : i ∈ F) :
+    (shared M L).Exits (σ.inter (roundTrip S L i) (roundTrip S L i)) (w, Free.some F)
+      ∅ (L.reply i, L.reply i) (w, Free.some F) := by
+  let c := roundTrip S L i
+  let z := (w, Free.some F)
+  let d : Tree (knownSig 𝔸 S El W).R (El i) :=
+    Tree.op (R := (knownSig 𝔸 S El W).R) ⟨.inr (.give i), L.family i⟩
+  have hs := roundTrip_support (S := S) L i
+  have h₁ : (shared M L).Step c z ∅ d (w, Free.some (F.erase i)) :=
+    step_node_empty hs (b := L.reply i) rfl ⟨_, F, rfl, free, rfl, rfl⟩
+  have hs' := Tree.supports_node_sub hs (L.reply i)
+  have h₂ : (shared M L).Step d (w, Free.some (F.erase i)) ∅ (Tree.ret (L.reply i)) z :=
+    step_node_empty hs' (b := L.reply i) rfl
+      ⟨_, F.erase i, rfl, rfl, by rw [Finset.insert_erase free]⟩
+  have ex (T : Finset 𝔸) : (shared M L).ExitsD T c z ∅ (L.reply i) z := by
+    have run := ExitsD.step h₁ (Finset.disjoint_empty_left T)
+      (ExitsD.step h₂ (Finset.disjoint_empty_left _) (.ret _ _ _))
+    simpa only [Finset.union_empty] using run
+  let T := supp (𝔸 := 𝔸) (L.family i) ∪ supp z
+  have ht : Supports (↑T : Set 𝔸) c := supports_mono Finset.subset_union_left hs
+  have run := PExits.of_seq (ex T) (ex (T ∪ ∅))
+  rw [Finset.union_empty] at run
+  exact (σ.exitsD_of_pExits (shared_noInvent hi) run ⟨ht, ht, Finset.subset_union_right⟩).exits
+
 end Silmaril.SSA.RetainedNames.Proofs

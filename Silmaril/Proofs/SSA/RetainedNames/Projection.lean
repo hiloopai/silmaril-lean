@@ -68,7 +68,8 @@ private theorem base_step (hW : NomSepAlg.W1 𝔸 W) (k : S.Kind) (v : S.Arg k)
 variable [DecidableEq ι] {F : Finset ι} {z : W × Free ι}
 
 theorem node_safe (hA : Acts (Allowed M L) c) (hn : ¬ (M.withKnown El).Faults c (h, Kn.some K))
-    (hj : Join h g w) (a : (knownSig 𝔸 S El W).Act) (κ : (knownSig 𝔸 S El W).R a → Tree (knownSig 𝔸 S El W).R X)
+    (hj : Join h g w) (a : (knownSig 𝔸 S El W).Act)
+    (κ : (knownSig 𝔸 S El W).R a → Tree (knownSig 𝔸 S El W).R X)
     (hc : c = Tree.node a κ) : (shared M L).step a (w, Free.some F) ≠ none := by
   subst c
   have h0 := hA.node.1
