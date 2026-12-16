@@ -16,7 +16,7 @@ theorem fixed (hy : y ∉ supp a) (hz : z ∉ supp a) : FinPerm.swap y z • a =
     FinPerm.swap_apply_of_ne_of_ne (fun e => hy (e ▸ hb)) (fun e => hz (e ▸ hb))
 
 omit [Infinite N] in
-private theorem stored : y ∈ w.rng ↔ ∃ b, w.val b = some (.name y) := by
+theorem stored : y ∈ w.rng ↔ ∃ b, w.val b = some (.name y) := by
   simp only [Heap.rng, Finset.mem_biUnion]
   constructor
   · rintro ⟨b, _, k⟩

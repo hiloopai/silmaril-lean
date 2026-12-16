@@ -39,6 +39,33 @@ theorem hidden_iff (q : NoChoice Q) (hy : y ∉ supp γ) (h : w ∈ Q.sat ((γ, 
   obtain ⟨rfl, rfl⟩ := q.eq k h
   exact j
 
+theorem visible_iff (q : NoChoice Q) (hy : y ∉ supp γ) (h : w ∈ Q.sat ((γ, y), a))
+    (live : y ∈ supp (a, w)) :
+    ¬ Hidden Q γ ↔ y ∈ supp (𝔸 := N) a ∨ ∃ b ∈ supp γ, w.val b = some (.name y) := by
+  rw [hidden_iff q hy h, isolated_iff]
+  constructor
+  · intro no
+    by_cases hv : y ∈ supp (𝔸 := N) a
+    · exact .inl hv
+    right
+    by_contra bad
+    have link (b : N) (e : b ≠ y) (v : w.val b = some (.name y)) : False := by
+      have k := Heap.dom_subset_supp w ((w.hdom b).mpr (by simp [v]))
+      have u : b ∈ supp (a, w) := by rw [supp_prod]; exact Finset.mem_union_right _ k
+      have hb := (Finset.mem_union.mp (q.supp_le h u)).resolve_right (fun r => e (Finset.mem_singleton.mp r))
+      exact bad ⟨b, hb, v⟩
+    apply no
+    refine ⟨?_, hv, link⟩
+    rw [supp_prod, Finset.mem_union, Heap.supp_eq, Finset.mem_union] at live
+    rcases live.resolve_left hv with k | k
+    · exact k
+    · obtain ⟨b, v⟩ := stored.mp k
+      have eq : b = y := Classical.byContradiction fun u => link b u v
+      exact eq ▸ (w.hdom b).mpr (by simp [v])
+  · rintro (hv | ⟨b, hb, v⟩) ⟨_, k, no⟩
+    · exact k hv
+    · exact no b (fun e => hy (e ▸ hb)) v
+
 variable (σ : Subst Γ Δ) (δ : (model N).env Δ)
 
 private theorem fresh :

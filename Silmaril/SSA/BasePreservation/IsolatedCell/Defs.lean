@@ -33,4 +33,13 @@ def Detects (Q : Assn (model N) (A :: Addr :: Γ)) (σ : Subst Γ Δ) (δ : (mod
     y ∈ ((freshExit Q).substS σ.lift).sat (δ, a) → Join u x w → Join v y w →
     y ∈ (freshExit (Q.substS σ.lift.lift)).sat (δ, a)
 
+/-- The two possible uniform cases for a remaining comparison. Neither
+admits an edit passing the nonblocking test. When there is no isolated
+return, the code must also resist the weaker confinement test. -/
+def Remaining (p : Parameters.Code N Γ) : Prop :=
+  (∀ v, ChangeExits.Edit p.c v → ¬ ProtectedNames.Check true v) ∧
+  ((∀ γ, (p.P.sat γ).Nonempty → Hidden p.Q γ) ∨
+    (∀ γ, (p.P.sat γ).Nonempty → ¬ Hidden p.Q γ) ∧
+      ∀ v, ChangeExits.Edit p.c v → ¬ ProtectedNames.Check false v)
+
 end SSA.BasePreservation.IsolatedCell
