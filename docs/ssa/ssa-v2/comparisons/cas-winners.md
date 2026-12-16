@@ -55,8 +55,10 @@ the count reaches zero. No fairness assumption is needed. This bound
 is for the closed pool, with no external threads or idle steps.
 
 The [pool client][pool] observes the number, then tests equality to
-1 and constructs both boolean exits in nine steps. No contextual
-equality with `flip` is claimed. The tree omits logical annotations.
+1 and constructs both boolean exits in nine steps. The tree omits
+logical annotations. [Choice in the source calculus](cas-choice.md)
+proves equality with `flip` for closed RA outcomes and gives a
+source context that distinguishes their physical histories.
 In the [caller rules](cas-stage.md) each CAS needs a
 positive token fraction and a valid resource exchange on success.
 Unshare needs the fractions reassembled into a whole token. No typing
