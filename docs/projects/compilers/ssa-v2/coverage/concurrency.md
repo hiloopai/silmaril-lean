@@ -25,6 +25,7 @@ The links give the full statements.
 Passage | Result and boundary
 ---|---
 M5, `proofs-machine` | [`Variant.total`, `no_nat_variant`][variant]. An inhale of the empty heap chooses any natural countdown. All runs of the loop terminate in every frame. **No** invariant for this body indexed by the usual order on ℕ contains the start and decreases at each return to the loop, even with partial body triples and an arbitrary exit post. This tests the need for more general well-founded orders.
+§5.1 D9, P4/P8 | [`bind_order_iff`, `bind_order`, `Ordered.bind_fails`][ordered]. For the non-stopping order `Pool.Le`, the **source post alone is insufficient**. The right prefix can return an extra bit by inhaling the empty heap. The same continuation reads an absent cell only at that extra result. All trees are embedded base trees. Under the P3 machine assumptions, support and monotonicity, sequencing as stated requires exactly **safety of the right composite**. A common safe post for the prefixes suffices. This preserves typed congruence and makes no claim against raw observation inclusion.
 A5, absorption | [`havoc_absorb_iff`, `havoc_idem`][havoc]. For determinate families P implying Q, doing both resets agrees along named frames with resetting Q alone **iff** ownership of some Q footprint implies ownership of some P footprint at the input. Assume equivariance, no invention, W1–2 and known family and part names. In particular idempotence needs no ownership for this observation. Failure of both first exhales gives no thread step. This gives neither a typing nor fault freedom. Compare the [three other ownership tests](../comparisons/heap-ownership.md).
 §5.8, `lean` §4 item 19 | [`incompatible_start`, `nb_without_fit_iff`][stationary]. A stationary incompatible frame admits immediate return but no completion of an action node. Dropping initial fit from `NbAt` for such a node adds **exactly** compatibility with every frame. The unit part already fits every frame.
 §5.8, G1–2 | [`Observations.guess_not_assoc`, `literal_not_assoc`][observations]. With minimal representatives, guessing an arbitrary free name or reporting a private name as a literal covered label can separate the two bracketings of the modified bind. [The variants][raw] use the original observation bind. For one repeated end, `feedback_dead` and `feedback_inf` recover the two mark bits separately. Returning to one position does not imply absence of movement.
@@ -147,6 +148,7 @@ import Silmaril.SSA.ConcurrentAudit.Thms
 
 open SSA.ConcurrentAudit
 
+#check bind_order_iff
 #check pool_fixed
 #check nb_without_fit_iff
 #check Witness.restored
@@ -168,6 +170,7 @@ lake env leanchecker --fresh Silmaril.SSA.ConcurrentAudit.Tests
 [tests]: ../../../../../Silmaril/SSA/ConcurrentAudit/Tests.lean
 [variant]: ../../../../../Silmaril/SSA/ConcurrentAudit/Variant/Thms.lean
 [havoc]: ../../../../../Silmaril/SSA/ConcurrentAudit/Havoc/Thms.lean
+[ordered]: ../../../../../Silmaril/SSA/ConcurrentAudit/Ordered/Thms.lean
 [stationary]: ../../../../../Silmaril/SSA/ConcurrentAudit/Stationary/Thms.lean
 [observations]: ../../../../../Silmaril/SSA/ConcurrentAudit/Observations/Thms.lean
 [raw]: ../../../../../Silmaril/SSA/ConcurrentAudit/Observations/Defs.lean
