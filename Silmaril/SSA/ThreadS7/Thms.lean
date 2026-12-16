@@ -1,7 +1,11 @@
 module
 
 public import Silmaril.SSA.ThreadS7.Defs
+public import Silmaril.SSA.ConcurrentSyntax.Thms
+public import Silmaril.SSA.OuterSoundness.Thms
 import Silmaril.Proofs.SSA.ThreadS7.Inner
+import Silmaril.Proofs.SSA.ThreadS7.Labels
+import Silmaril.Proofs.SSA.ThreadS7.Handles
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -90,5 +94,96 @@ theorem exhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
   Arguments.exhale_exchange_back env hq hr d
 
 end Inner
+
+section Labels
+
+open Nom SepAlg Ref
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Sg : Specs I} {E : CEffAlg T} {Ax : CAx T}
+  {Γ : Ctx S} {l k : S.LTy} {A B : S.Ty} {μ : Mode} {L : LTyR T.parts Γ l}
+  {P : CAssn T Γ} {ε : E.E Γ}
+
+open ConcurrentSyntax (dead)
+
+/-- Every threaded label admits a total typing with empty entry domains,
+even when it contains feedback. No uniform bound on live inputs follows. -/
+theorem dead_total (t : CTm T Γ l (.lab k)) : CDer Sg E Ax (.lab .tot L t (dead T Γ k)) :=
+  Arguments.dead_total t
+
+/-- The discarded branch needs no typing premise, in either mode. -/
+theorem and_beta1_expand {m : S.LTy} {t : CTm T Γ l (.lab k)} {M : LTyR T.parts Γ k}
+    (s : CTm T Γ l (.lab m)) (d : CDer Sg E Ax (.lab μ L t M)) :
+    CDer Sg E Ax (.lab μ L (.fst (.pair t s)) M) :=
+  Arguments.and_beta1_expand s d
+
+/-- Introduce an arbitrary first branch while projecting the second. -/
+theorem and_beta2_expand {m : S.LTy} {t : CTm T Γ l (.lab k)} {M : LTyR T.parts Γ k}
+    (s : CTm T Γ l (.lab m)) (d : CDer Sg E Ax (.lab μ L t M)) :
+    CDer Sg E Ax (.lab μ L (.snd (.pair s t)) M) :=
+  Arguments.and_beta2_expand s d
+
+/-- Either endpoint of top η is typable at every refinement of top. -/
+theorem top_any (t : CTm T Γ l (.lab .top)) (M : LTyR T.parts Γ .top) :
+    CDer Sg E Ax (.lab μ L t M) :=
+  Arguments.top_any t M
+
+/-- Arrow contraction at an arbitrary domain, including bottom, in either mode. -/
+theorem arrow_contract {t : CTm T Γ l (.lab (.arr A))} {Q : CAssn T (A :: Γ)} {φ : Fx}
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.lab μ L (.lam (.app t.wk (.var .z))) (.arr A Q φ))) :
+    CDer Sg E Ax (.lab μ L t (.arr A Q φ)) :=
+  Arguments.arrow_contract d
+
+/-- Expansion without a representing effect for the requested predicates.
+The input may use read-only invariance. -/
+theorem arrow_expand {t : CTm T Γ l (.lab (.arr A))} {Q : CAssn T (A :: Γ)} {φ : Fx}
+    (d : CDerOn Sg E Ax CRule.NoEqEffect (.lab μ L t (.arr A Q φ))) :
+    CDer Sg E Ax (.lab μ L (.lam (.app t.wk (.var .z))) (.arr A Q φ)) :=
+  Arguments.arrow_expand d
+
+end Labels
+
+section Handles
+
+open Nom SepAlg Ref SSA.Std
+open DeterministicRule (unitExit)
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
+  {μ : Mode} {L : LTyR (thr 𝔸).parts Γ l} {P : CAssn (thr 𝔸) Γ} {ε : Fx}
+  {v w : Tm sig .pure Γ (.base .tid)} {r : CTm (thr 𝔸) Γ l .reg}
+
+/-- No derivation can start with a join on a missing handle, even through effect transfer. -/
+theorem join_requires (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.join v r) P ε))
+    {γ : (model 𝔸).env Γ} {q : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml} (h : q ∈ P.sat γ) :
+    q.1.2.1.val ((model 𝔸).val v γ) ≠ none :=
+  Arguments.join_requires d h
+
+/-- Detach also needs the handle at the start. -/
+theorem detach_requires (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.detach v r) P ε))
+    {γ : (model 𝔸).env Γ} {q : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml} (h : q ∈ P.sat γ) :
+    q.1.2.1.val ((model 𝔸).val v γ) ≠ none :=
+  Arguments.detach_requires d h
+
+/-- The first join returns the second handle. Exchanging the joins loses
+typability at every grade, even if total mode is weakened to partial. -/
+theorem join_join_fails (γ : (model 𝔸).env Γ) (ne : (model 𝔸).val w γ ≠ (model 𝔸).val v γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.join v (.join w (CTm.retUnit (thr 𝔸) Γ))) (input v w) Fx.none) ∧
+    ∀ μ δ, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.join w (.join v (CTm.retUnit (thr 𝔸) Γ))) (input v w) δ) :=
+  Arguments.join_join_fails γ ne
+
+/-- Moving a detach to the left of the join returning its handle fails.
+This is right-to-left in the pinned `detachJoin` constructor. -/
+theorem detach_join_back_fails (γ : (model 𝔸).env Γ) (ne : (model 𝔸).val w γ ≠ (model 𝔸).val v γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.join v (.detach w (CTm.retUnit (thr 𝔸) Γ))) (input v w) Fx.none) ∧
+    ∀ μ δ, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.detach w (.join v (CTm.retUnit (thr 𝔸) Γ))) (input v w) δ) :=
+  Arguments.detach_join_back_fails γ ne
+
+end Handles
 
 end SSA.ThreadS7
