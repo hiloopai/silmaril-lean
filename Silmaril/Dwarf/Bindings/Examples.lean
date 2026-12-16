@@ -31,8 +31,14 @@ private def machine (r7 : Nat) (reg : Nat) : Result Nat :=
 
 deriving instance DecidableEq for Except
 
-private theorem bindingCorrect : Correct rows 72 key (recover (machine 9)) (reference 8) :=
-  (validate_iff ..).mp (by decide +kernel)
+private theorem selected : lookup rows 72 key = .ok inner := by decide +kernel
+
+/-- For all IR inputs and register states, this binding is truthful exactly on this invariant. -/
+private theorem bindingCorrect (arg reg : Nat) :
+    Correct rows 72 key (recover (machine reg)) (reference arg) ↔ arg + 1 = reg := by
+  have read : recover (machine reg) inner = .ok reg := by rfl
+  rw [correct_iff_of_lookup selected read]
+  simp [reference, Binding.observe, inner, block, inlineScope, mainScope, Scope.frames]
 
 example : validate rows 72 key (recover (machine 8)) (reference 8) = .error .mismatch :=
   by decide +kernel

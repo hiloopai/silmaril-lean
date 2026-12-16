@@ -30,6 +30,9 @@ inline expansion and a call whose return address is outside its block.
    establish independence of the reference, completeness of the input,
    identity translation or synchronization of snapshots. Checking one
    snapshot gives no guarantee for other PCs or executions.
+   For symbolic proofs, `correct_iff_of_lookup` reduces correctness to
+   agreement once the lookup and recovery are known. The client proves
+   exactly which register invariant suffices for every natural-number input.
 
 For calls, `lookupCall` searches a recorded instruction or return address.
 `call_active` proves scope membership for the instruction query. There is

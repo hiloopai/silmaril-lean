@@ -55,6 +55,15 @@ theorem validate_iff [DecidableEq α] (rows : Result (List Binding)) (pc : Nat) 
     validate rows pc key recover truth = .ok () ↔ Correct rows pc key recover truth :=
   Proofs.Dwarf.Bindings.validate_iff rows pc key recover truth
 
+/-- Discharge a symbolic execution obligation using a verified lookup and recovery. -/
+theorem correct_iff_of_lookup [DecidableEq α] {rows : Result (List Binding)} {pc : Nat}
+    {key : Key} {b : Binding} {recover : Binding → Result α} {v : α}
+    (found : lookup rows pc key = .ok b) (read : recover b = .ok v)
+    (truth : Result (Observation α)) :
+    Correct rows pc key recover truth ↔ truth = .ok (b.observe v) := by
+  rw [← validate_iff]
+  simp [validate, found, bind, Except.bind, read, compare_iff]
+
 theorem lookupCall_iff (rows : Result (List CallSite)) (key : CallKey) (s : CallSite) :
     lookupCall rows key = .ok s ↔
       ∃ xs, rows = .ok xs ∧ ValidCalls xs ∧ Unique xs (fun c => key.matches c = true) s :=
