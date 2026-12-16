@@ -246,8 +246,12 @@ with sqlite3.connect(db) as c:
   await settle(desktop, "docs");
   assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/logic/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32");
   assert.equal(await desktop.locator("#doc-content #word-carriers-listlists32-and-zero-terminated-lists32").count(), 1);
+  // Follow a previously shared section link to the canonical SSA guide.
+  await open(desktop, "docs/projects/compilers/ssa.md#the-calculi-and-translations", "docs");
+  await desktop.locator("#doc-content").getByRole("link", { name: "The calculi and translations", exact: true }).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/guides/ssa.md#the-calculi-and-translations");
   // Real document with parallel Mermaid edges (`ssa.md`): local Mermaid 11.17.2 renders distinct non-overlapping paths
-  await open(desktop, "docs/ssa/guides/ssa.md#the-calculi-and-translations", "docs");
   assert.equal(await desktop.locator("#doc-content figure.doc-mermaid[data-mermaid-engine='mermaid-11.17.2'] svg").count(), 1);
   const ssaEdgeCheck = await desktop.evaluate(() => {
     const svg = document.querySelector("#doc-content figure.doc-mermaid svg");

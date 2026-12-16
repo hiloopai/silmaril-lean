@@ -23,6 +23,8 @@ questions. The checklists track this larger scope. Additional imports
 give [Krishnaswami’s later proofs](../guides/ssa-krishnaswami-extensions.md)
 on the original judgments and [new Silmaril results](checks.md#additional-results).
 
+[All SSA revisions](../README.md#choose-a-source-revision) · [Topic guides](../guides/README.md) · [Detailed comparisons](comparisons/README.md)
+
 ## Find a result
 
 See [**current coverage**](current.md) for the latest decisions on the pinned claims.

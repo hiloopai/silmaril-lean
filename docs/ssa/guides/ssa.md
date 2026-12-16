@@ -17,6 +17,8 @@ the semantics comparisons and the forward flat SSA/RTL commuting square.
 The [LetIter heap reindexing note](../../projects/logic/letiter-heap-reindexing.md) describes the typed
 allocation dialect and its finite trace theorem.
 
+For Neel Krishnaswami’s *ssa-v2*, see the [source revision index](../README.md#choose-a-source-revision) and the [topic guides](README.md).
+
 ## The calculi and translations
 
 ```mermaid
