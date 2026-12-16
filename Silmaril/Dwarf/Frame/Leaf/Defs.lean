@@ -82,4 +82,18 @@ def Correct (src : Eh.Source) (caller : σ) (start stop : Nat) : Prop :=
     Execution m (m.site caller n entry) entry states ∧ src.Describes frames ∧
     frames.CorrectRange (m.site caller n entry) stop states (scalarEvaluator .little)
 
+/-- Reached by zero or more model retirements after the call. -/
+inductive Reached : σ → σ → Prop where
+  | here (s) : Reached s s
+  | next {s t u n} (step : m.step s = some (.advance n t)) (tail : Reached t u) :
+      Reached s u
+
+/-- Recovery at a byte of an instruction whose pre-state is reachable
+from the actual callee entry. An interior byte is never treated as a new RIP. -/
+def Recovers (frames : DebugFrame) (site : CallSite) (entry : σ) (pc : Nat) : Prop :=
+  ∃ s len t, Reached m entry s ∧
+    (m.step s = some (.advance len t) ∨ m.step s = some (.ret len t)) ∧
+    m.pc s ≤ pc ∧ pc < m.pc s + len ∧
+    frames.CorrectCall site pc (m.observe s) (scalarEvaluator .little)
+
 end Silmaril.Dwarf.Frame.Leaf

@@ -51,4 +51,28 @@ theorem sound {src : Eh.Source} {caller : σ} {start stop fuel : Nat}
     · contradiction
   · contradiction
 
+private theorem step_at {site : CallSite} {entry : σ} {states : List Interval} {i : Interval}
+    (exec : Execution m site entry states) (hi : i ∈ states) :
+    ∃ s n t, Reached m entry s ∧
+      (m.step s = some (.advance n t) ∨ m.step s = some (.ret n t)) ∧ i = m.interval s n := by
+  induction exec with
+  | ret step _ => exact ⟨_, _, _, .here _, .inr step, List.mem_singleton.mp hi⟩
+  | advance step _ ih =>
+    rcases List.mem_cons.mp hi with eq | mem
+    · exact ⟨_, _, _, .here _, .inl step, eq⟩
+    · obtain ⟨s, n, t, reached, taken, eq⟩ := ih mem
+      exact ⟨s, n, t, .next step reached, taken, eq⟩
+
+theorem throughout {src : Eh.Source} {caller : σ} {start stop : Nat}
+    (h : Correct m src caller start stop) :
+    ∃ n entry frames, m.step caller = some (.call n entry) ∧ m.pc entry = start ∧
+      src.Describes frames ∧ ∀ pc, start ≤ pc → pc < stop →
+        Recovers m frames (m.site caller n entry) entry pc := by
+  obtain ⟨n, entry, states, frames, call, rfl, exec, desc, good⟩ := h
+  refine ⟨n, entry, frames, call, rfl, desc, ?_⟩
+  intro pc lower upper
+  obtain ⟨i, hi, lo, endPc, correct⟩ := good.at_pc lower upper
+  obtain ⟨s, len, t, reached, step, rfl⟩ := step_at exec hi
+  exact ⟨s, len, t, reached, step, lo, endPc, correct⟩
+
 end Silmaril.Proofs.Dwarf.Frame.Leaf

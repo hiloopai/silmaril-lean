@@ -95,4 +95,31 @@ def interior : List UInt8 :=
 #guard check (cie ++ (fde.take 17 ++ [7, 6, 0])) ==
   .ok (.error (.failed 4080 (.frame (.recovery (.undefinedColumn 6)))))
 
+-- Positive displacement uses the virtual field address despite the file prefix.
+def ahead : List UInt8 :=
+  cie ++ fde.take 8 ++ [48, 0, 0, 0] ++ fde.drop 12
+
+#guard Eh.validateRange { src ahead with address := 4000 } site 4084 allStates == .ok (.ok ())
+#guard check (cie ++ cie ++ fde.set 8 184) == .ok (.ok ())
+#guard check (cie ++ fde ++ ((fde.set 4 48).set 8 188)) ==
+  .ok (.error (.failed 4080 (.frame .ambiguous)))
+
+def absolute : List UInt8 :=
+  (fde.set 0 24).take 17 ++ [1, 241, 15, 0, 0, 0, 0, 0, 0, 0, 0]
+
+#guard check (cie ++ absolute) == .error (.setLoc 41)
+
+-- A model can unwind correctly yet return to the wrong PC.
+def toy (resume : Nat) : Leaf.Model Nat := {
+  step := fun pc =>
+    if pc = 123 then some (.call 5 4080)
+    else if pc = 4080 then some (.advance 3 4083)
+    else if pc = 4083 then some (.ret 1 resume)
+    else none
+  pc := id, rsp := fun _ => 1024, preserved := fun _ => [(6, 85)], observe := fun _ => machine }
+
+example : Leaf.walk (toy 129) site 2 4080 = .error .badReturn := rfl
+example : Leaf.walk (toy 128) site 1 4080 = .error .budget := rfl
+#guard Leaf.validate (toy 128) (src (cie ++ fde)) 123 4080 4084 2 == .ok ()
+
 end Silmaril.Dwarf.Frame.EhTests
