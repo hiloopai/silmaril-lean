@@ -329,5 +329,127 @@ private theorem ordinary (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W) (hP : �
     · exact .inr ⟨i, hbase, (Function.update_self _ _ _).trans hr, hother⟩
 
 
+private theorem structural_step {B : Finset 𝔸} {σ' : St 𝔸 S X} {w' : W}
+    (hs : (turns M true).PoolStep σ w B σ' w') : M.PoolStep σ w B σ' w' := by
+  cases hs with
+  | base _ ha _ =>
+    obtain ⟨_, he, hx, _⟩ := ha
+    obtain rfl := Option.some.inj he
+    exact hx.elim
+  | fork h ha hw => exact .fork h ha hw
+  | join h ha => exact .join h ha
+  | detach h ha => exact .detach h ha
+  | newlock h ha hw => exact .newlock h ha hw
+  | acquire h ha => exact .acquire h ha
+  | release h ha => exact .release h ha
+  | destroy h ha => exact .destroy h ha
+
+private theorem structural (hW : NomSepAlg.W1 𝔸 W) (hP : ∀ a, M.PersAct a)
+    {μ : Multiset (Phase W)}
+    (hg : GoodPool False sem (fun _ => 0) (stage M sem true) 𝒬 μ D σ k) (hj : Join k g w)
+    (hb : ¬ ∃ i, Base σ i) :
+    (∃ x, σ.Done x) ∨ (∃ i, σ.tree i = some ⊥) ∨
+      ∃ B σ' w', M.PoolStep σ w B σ' w' ∧ Serial M sem 𝒬 σ' w' := by
+  have hSt := stages (X := X) (sem := sem) hW hP true
+  have he : (turns M true).Equivariant := by
+    intro π a w
+    simp [turns]
+  have hi : (turns M true).NoInvent := by
+    intro a w O h o ho
+    obtain rfl := Option.some.inj h
+    exact ho.elim
+  have hs := hg.body_safe hSt hW
+  have hnf := hs.not_faults (withSched_equivariant he) rfl (join_emp k) hj
+  have hnb : ¬ (turns M true).PoolStuck σ w := by
+    rintro (⟨hnd, hno⟩ | ⟨i, a, v, κ, ht, _⟩)
+    · obtain ⟨_, _, _, _, _, _, _, _, _, hG, _⟩ := hg
+      have hall : ∀ i t, σ.tree i = some t → Ended t := by
+        intro i t ht
+        by_contra hn
+        obtain ⟨_, _, _, _, _, rfl, _, _, hu, _⟩ := hG.safe i t ht
+        refine hno i ⟨_, ht, hn, ?_, ?_⟩
+        · intro ℓ κ e
+          obtain ⟨_, _, rfl, _, _⟩ := Tree.forget_eq_node e
+          exact (threadNode hu).1.elim
+        · intro a κ e
+          obtain ⟨_, _, rfl, _, _⟩ := Tree.forget_eq_node e
+          exact (threadNode hu).1.elim
+      rcases hall Thr.main _ (St.tree_main σ) with ⟨x, hx⟩ | ⟨κ, hκ⟩
+      · exact hnd ⟨x, St.done_iff.mpr ⟨by rw [St.tree_main, hx], hall⟩⟩
+      · obtain ⟨_, _, hF⟩ := hSt.unfold _ _ _ _ _ _ _ _ (hG.safe Thr.main _ (St.tree_main σ))
+        exact (hF.stop κ hκ).elim
+    · exact hb ⟨i, a, v, κ, ht⟩
+  rcases ClosedPoolSafety.progress he hi (mt body_faults_iff.mpr hnf) hnb with
+    hd | hd | ⟨_, σ₁, _, hstep⟩
+  · exact .inl hd
+  · exact .inr (.inl hd)
+  obtain ⟨B, y, w', ha, eq⟩ := hstep.exits_body.avoiding (withSched_equivariant he) D
+  obtain ⟨π, eh, _⟩ := Res.mk_eq_mk.mp eq
+  have ey : Sum.inr (π • σ₁) = y := congrArg Prod.fst eh
+  rw [← ey] at ha
+  have ht := body_exits_inr ha.exits (ha.disjoint.mono_right (supp_subset (hg.supports hSt)))
+  have hs' := hs.conseq (Q' := fun _ => {z | ∃ d,
+    z ∈ turnPost False sem (fun _ => 0) (stage M sem true) (fun _ _ => True) 𝒬 μ d})
+    fun d _ h => ⟨d, h⟩
+  obtain ⟨k', _, _, rfl, h1, h2, _, hpost⟩ := Safe.exitsAv ha hs' rfl (join_emp k) hj
+  obtain rfl := join_func (join_emp k') h1
+  obtain ⟨_, _, hG⟩ := hpost
+  exact .inr (.inr ⟨B, _, w', structural_step ht, serial_of_ready hG h2⟩)
+
+private theorem serial_step (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    (hP : ∀ a, M.PersAct a) (hs : Serial M sem 𝒬 σ w) :
+    (∃ x, σ.Done x) ∨ (∃ i, σ.tree i = some ⊥) ∨
+      ∃ B σ' w', M.PoolStep σ w B σ' w' ∧ Serial M sem 𝒬 σ' w' := by
+  obtain ⟨D, k, g, Qa, Rl, P, Rp, xT, xL, τ, Rk, Ob, hj, hG, hz⟩ := hs
+  rcases hz with hz | ⟨i, ht, ha, ho⟩
+  · by_cases hb : ∃ i, Base σ i
+    · obtain ⟨i, ht⟩ := hb
+      exact .inr (.inr (ordinary hE hW hP hG hj ht (.inl (hz i)) (fun j _ => hz j)))
+    have hh : GoodAt False sem (fun _ => 0) (stage M sem true) 𝒬 D σ k Qa Rl P Rp xT xL τ Rk Ob :=
+      { hG with
+        safe := fun i t ht => by
+          have hh := hG.safe i t ht
+          rw [hz i] at hh
+          exact hh }
+    exact structural hW hP ⟨Qa, Rl, P, Rp, xT, xL, τ, Rk, Ob, hh, rfl⟩ hj hb
+  · exact .inr (.inr (ordinary hE hW hP hG hj ht (.inr ha) ho))
+
+
+/-- If no pool exit exists, the serial states with no exit form a
+postfixed point of the pool-divergence operator. -/
+private theorem completes (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    (hP : ∀ a, M.PersAct a) (hs : Serial M sem 𝒬 σ w) :
+    M.PoolDiverges σ w ∨ ∃ B x w', M.PoolExits σ w B x w' := by
+  by_cases hx : ∃ B x w', M.PoolExits σ w B x w'
+  · exact .inr hx
+  left
+  refine ⟨fun σ w => Serial M sem 𝒬 σ w ∧ ¬ ∃ B x w', M.PoolExits σ w B x w',
+    ⟨hs, hx⟩, ?_⟩
+  rintro _ _ ⟨hh, hn⟩
+  rcases serial_step hE hW hP hh with ⟨x, hd⟩ | hb | ⟨B, σ', w', hu, hv⟩
+  · exact (hn ⟨_, x, _, .done hd⟩).elim
+  · exact .inl hb
+  · refine .inr ⟨B, σ', w', hu, hv, ?_⟩
+    rintro ⟨_, _, _, he⟩
+    exact hn ⟨_, _, _, .step hu he⟩
+
+theorem pool_nb [Nonempty Fml] (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    (hP : ∀ a, M.PersAct a) {c : Tree (thrSigF 𝔸 Fml S).R X}
+    (hn : M.PiSafe sem M.psiNb (thrGen .nb) (fun _ => 𝒬) (fun _ => ∅) D c (k, emp))
+    (hk : supp k ⊆ D) (hj : Join k g w) :
+    ¬ M.PoolFaults (St.init (Tree.forget c)) w ∧
+      (M.PoolDiverges (St.init (Tree.forget c)) w ∨ ∃ B x w', M.PoolExits (St.init (Tree.forget c)) w B x w') := by
+  have init : ∀ b, ∃ μ, GoodPool False sem (fun _ => 0) (stage M sem b) 𝒬 μ D (St.init (Tree.forget c)) k := by
+    intro b
+    have hs : stage M sem b .any (retPost False 𝒬) (fun _ _ => ∅) D (Tree.forget c) (k, emp) ⊤ ∅ :=
+      ⟨_, _, D, c, subset_rfl, rfl, fun _ _ _ _ _ hy => ⟨hy, False.elim⟩,
+        fun _ _ _ _ => Set.Subset.rfl, fresh b hn⟩
+    exact goodPool_init (stages hW hP b) hs hk
+  obtain ⟨_, hG⟩ := init false
+  obtain ⟨_, hR⟩ := init true
+  refine ⟨fun hf => ?_, completes hE hW hP (serial_of_ready hR hj)⟩
+  exact (hG.run_safe (stages hW hP false) hW).not_faults (withSched_equivariant hE)
+    rfl (join_emp k) hj (faults_of_poolFaults hE hf)
+
 end
 end SSA.EffectResults.Proofs
