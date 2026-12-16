@@ -32,7 +32,7 @@ a construction that **supplies** them.
 | Compare signatures, theories and models | [Institution atlas](../ssa-institution-atlas.md), [generic equation diagrams](../ssa-equations.md), [Kleisli image](../ssa-kleisli-image.md), [concrete contract adapters](../ssa-institution-adapters.md). | Satisfaction transports a sentence to a target model and tests the source in its reduct. Reflection of consequence needs enough expansions or a direct argument. Even [zero-premise Set validity differs](../ssa-unconditional-consequence.md). |
 | Prove CSL using either interface | [One join theorem in both APIs](clients.md#prove-a-join-contract), [direct and institutional contracts](../ssa-csl-audit.md), [generic shared-state CSL](../ssa-separation-institution.md). | `valid_iff` identifies validity of judgments. Use `sem_iff` for the relational reading of equations. Native total safety tracks levels and obligations. Process completion uses a separate must-terminate predicate. |
 | Compare the Let family and λSSA | [LetSeq, LetCase, LetIter and the three parallel forms](integration.md#let-family), [historical equations](../ssa-native-equations.md), [dataflow normal forms](../../../../Silmaril/Calculi/SSABridge/Dataflow/README.md). | Choose an equation theory, an execution test or a compiler image. The historical theories distinguish some categorically equal terms. Reflection for parallel dataflow uses pure fork operands. |
-| Use finite arities, blocks, feedback and MLIR | [Ordered products and sums](../ssa-indexed-krishnaswami.md), [parallel lowering](../ssa-indexed-parallel-lower.md), [nested λSSA](../indexed-lambda-ssa-nested.md), [flat padding](../indexed-lambda-ssa-flat-faults.md), [ordered loops](../mlir-ssa-ordered-traces.md) and [captures](../mlir-ssa-ordered-captures.md). | Use a candidate equivalence to test an independently supplied target. Canonical spelling, the legal padding domain, effects before divergence and the permitted capture grammar matter. |
+| Use finite arities, blocks, feedback and MLIR | [Ordered products and sums](../ssa-indexed-krishnaswami.md), [parallel lowering](../ssa-indexed-parallel-lower.md), [nested λSSA](../indexed-lambda-ssa-nested.md), [flat padding](../indexed-lambda-ssa-flat-faults.md), [ordered loops](../mlir-ssa-ordered-traces.md) and [recursive captures](../mlir-ssa-recursive-captures.md). | Use a candidate equivalence to test an independently supplied target. Canonical spelling, the legal padding domain, effects before divergence and the permitted capture grammar matter. |
 | Model memory, synchronization, allocation and bulk calls | [Sail selector](clients.md#choose-a-sail-model), [guarded calloc and futex client](clients.md#initialize-a-futex-word), [transferable byte permissions](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md). | SC, drained TSO and RA, both race policies, generic and recursive mutexes, atomic words, futex wait/wake/resume, allocator lifetimes and copy/move/fill have public APIs. [Mixed protocols](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) require their own invariants. |
 | Give the SQLite library a typed instruction dialect and relate representations | [Dialect and checks by level](#sqlite-dialect). | Symbolic instruction coverage, translation of a typed function and verification of a deployed binary are distinct claims. |
 
@@ -152,14 +152,14 @@ unrestricted statement. It need not decide all its special cases.
   the pinned kernel results.
 - [x] **Usable comparisons.** The [model and language index](#public-interfaces)
   identifies the input certificates, judgment and observations.
-  It covers direct and institutional CSL, both directions of the
-  specified translations and negative tests of stronger implications.
+  It covers direct and institutional CSL and distinguishes one-way
+  preservation from reflection for the specified translations.
 
 ### Outstanding statement checks
 
 | Item | Evidence needed before making the stronger statement |
 | --- | --- |
-| **Base S2, exact standard contracts** | Discharge the remaining replacement inference or exhibit a judgment with no weakened derivation. [Live exits](comparisons/base-live-names.md) rules out unbound producers, read-only producers and inputs where substitution preserves all visible names. Embedded code already has a producer certificate. |
+| **Base S2, exact standard contracts** | Discharge the remaining replacement inference or exhibit a judgment with no weakened derivation. [Live exits](comparisons/base-live-names.md) rules out unbound producers, read-only producers and inputs where substitution preserves all visible names. Embedded code already has a producer certificate. Even for live ghosts, [another producer can recover the equation](comparisons/base-inhale-new.md). |
 | **S7, preservation by schema** | For [the base and threaded rule indices](comparisons/rules.md#typing-preservation), record direction, mode and resulting grade. In particular, the projections of an equation requiring two typings cannot prove either one-sided test. [Embedded β](comparisons/base-total-exits.md) and [parallel-head rewriting](comparisons/base-par-beta.md) have decisions. Unrestricted ghost preservation fails. Completeness of the per-constructor and per-direction classification is unverified. |
 | **L1, derivability of the stated §4.8 equations** | Use the [remaining action/flag cases](concurrent.md#havoc-in-the-original-concurrent-table). Accept a single original-signature derivation or a separating invariant preserved by every original rule. Validity, proof for each size and derivation with added laws are different results. |
 | **Parallel §§8.7–8 and 9.4, breadth of lock transport** | Use the [whole-thread comparisons](../../../../Silmaril/SSA/RALockTranslation/README.md) under their registry, support, reservation and postcondition premises. The unrestricted all-initial-knowledge implication is false. No general construction here handles new lock families, arbitrary ghosts and knowledge-dependent posts together. Keep the partial contract result separate from equality of scheduler outcomes. |
@@ -169,7 +169,7 @@ unrestricted statement. It need not decide all its special cases.
 
 - **Conjectures with a specified test.** General threaded S8,
   uniform M9 derivability and I9-only M8 derivability have negative
-  answers. The [standard partial outer S8](../ssa-heap-total.md)
+  answers. The [standard partial outer S8](../ssa-heap-exchanges.md)
   and [fixed-table M9](comparisons/standard-reset.md)
   are narrower questions. [Restricted M8 validity](../ssa-finite-exchange.md)
   uses an ownership and exchange certificate. Other variations

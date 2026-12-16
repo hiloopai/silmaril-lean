@@ -111,3 +111,6 @@ UB	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder.Thms	Silmaril.Machine.MemInt
 12656	Silmaril.SSA.NonblockingPaths.Reset.Thms	SSA.NonblockingPaths	Op.psiNb_iff Reset.step_iff Reset.covered_without_end Reset.not_psiNb Reset.not_persistent
 12657	Silmaril.SSA.StandardReset.Thms	SSA.StandardReset	separation not_removal no_total_absorption absorption_forces_divergence
 12658	Silmaril.SSA.FreydAction.Thms	SSA.FreydAction	representable_iff roundTrip_eq ofNativeRepresentation comparisonEquiv
+12659	Silmaril.SSA.RestrictiveExits.Outer.Thms	Silmaril.SSA.RestrictiveExits.Outer	all_iff none_iff separate needs_cancellation below_exchanges_iff
+12660	Silmaril.SSA.BasePreservation.Generation.Thms	SSA.BasePreservation.Generation	head last_subst_iff interface call_interface Test.reverse Test.no_last Test.parallel
+12661	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Indexed.Thms	Silmaril.MLIRSSA.Ordered.Loops.Captures.Recursive	lower_iff infinite_iff candidate_iff Indexed.quote_decode Indexed.decode_quote Indexed.satisfaction Indexed.raw_iff Indexed.renamed_iff Indexed.presented_iff
