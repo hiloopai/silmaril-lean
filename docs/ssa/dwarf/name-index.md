@@ -75,11 +75,66 @@ folding, vendor fields and coverage of every required name are open.
 The checks favor small tables and can take quadratic or greater time.
 Bound inputs before processing untrusted files.
 
+## Check the DIE claims
+
+Use [Links.Defs](../../../Silmaril/Dwarf/Names/Links/Defs.lean) and
+[Links.Thms](../../../Silmaril/Dwarf/Names/Links/Thms.lean), in
+`Silmaril.Dwarf.Names.Links`. The inputs must have consistent object
+identities, section selection, relocation and byte order.
+
+1. Run `localObject profile endian obj sections` to get a context
+   whose units come from [Info](info.md)'s whole-section traversal of
+   the selected info and abbreviation bytes. For split objects, add
+   separately traversed DWO units and select their strings by object ID.
+2. Run `readChecked ctx obj cursor` for v5. Its error distinguishes an
+   index or missing string section (left) from a catalog or claim failure
+   (right). On success `readChecked_sound` supplies both the byte grammar
+   and `Linked`. For a previously read table, use `check` for linkage alone.
+3. For public sets, follow `readPublic` with
+   `checkPublic ctx obj .names set` or `checkPublic ctx obj .types set`.
+   This checks the exact CU extent, DIE start, tag category and spelling.
+   The version of the set is independent of the CU version.
+4. Use `Linked.lookup` and `AtDie.unique` for each hit. Ambiguous
+   *names* are normal. Ambiguous unit or DIE starts fail. The low-level
+   `target` and `checkEntry` alone omit whole-catalog validation.
+
+The whole-table checks require well-formed, pairwise disjoint units and
+listed headers even when unused. A skeleton and split CU must have one
+common DWO ID and distinct objects. For a foreign TU, an available CU
+locator restricts the signature search to that split object. Without one,
+the match must be unique across all supplied split objects. A TU entry
+can identify a DIE other than its primary. Signature **identity** is
+checked. Use [verifyCatalog](type-signatures.md) separately to verify
+the primary's digest.
+
+A numeric parent selects a unique entry, in the same resolved unit.
+`Nearest` follows the DIE parent chain across unindexed positions only.
+Every step decreases the DIE position, even for forward pool pointers.
+Absent parents and LLVM flags make no ancestry claim. Local names override
+a single specification or abstract origin at each hop. The terminal
+string is read in its owning unit. V5 includes linkage aliases for
+subprograms and inlines, and the anonymous namespace spelling.
+
+A present CU type hash must serialize to the last eight MD5 octets of
+a derivable type description (§§6.1.1.2 and 7.32). This uses the
+[signature profile](type-signatures.md), including its supported tags,
+attributes and digest implementation. TU type hashes are rejected.
+Name inheritance and type expansion default to 4096 steps. Exhaustion
+fails. A matching digest cannot establish semantic equivalence of types.
+
+The checks certify the claims of **present** entries. They do not
+enforce all inclusion, exclusion or deduplication rules of §6.1.1.1–3,
+reconstruct v4 qualified member names, validate every origin edge's
+language-specific semantics, or prove that DIEs describe the program.
+Check intended emissions against independent compiler facts as well.
+Object discovery, DWP slicing and DWO ID authenticity are external.
+
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Names.Index.Tests
+lake build --wfail +Silmaril.Dwarf.Names.Index.Tests +Silmaril.Dwarf.Names.Links.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Names.Index.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Names.Links.Tests
 lake env python3 docs/ssa/dwarf/name-index.py
 ```
 
@@ -92,4 +147,10 @@ LLD with `--debug-names` on little-endian x86-64 ELF. Set `CLANG` and
 `LLD` to select binaries. The [client](../../../examples/dwarf/NameIndex.lean)
 compares known names and CU-relative DIE positions with GNU readelf at
 `-O0` and `-O2`, including separate indexes and LLD's merged index.
-Execution of this checker supplies regression evidence only.
+Four C++ cases use local and foreign TUs, parent pointers and linkage
+aliases. They compare positions with `llvm-dwarfdump` (set `DWARFDUMP`
+to choose the binary). All cases validate claims against independent
+section traversal. The [linkage tests](../../../Silmaril/Dwarf/Names/Links/Tests.lean)
+also compare type hashes in both byte orders with an independent digest
+vector and mutate parents, offsets, tags, unit identities and names.
+Execution of these checks supplies regression evidence only.
