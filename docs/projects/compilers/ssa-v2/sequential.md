@@ -345,7 +345,7 @@ the effect on a term from the effect at which an equation is derived.
   a closure. These results leave observations inside an
   individual primitive outside the comparison. Parsing
   and elaborating a general source language are separate.
-- [x] [Infinite typed CPS calls on the emitted graph](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/ssa-closure-paths.md).
+- [x] [Infinite typed CPS calls on the emitted graph](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-closure-paths.md).
   `ordinary_infinite_iff` and `ordinary_history_iff` compare
   infinite paths on the ordinary register machine with the source
   calls and their ordered primitive replies, even on silent tails.

@@ -287,8 +287,21 @@ tree calculus changes the semantics.
   `Grades.scheduler_wk` still gives total nonblocking
   typings. Determinism fails. `loose_wk` drops the effect
   bound and excludes read-only invariance.
-- [ ] **Obligation** With the original contracts, test
-  producers that need both active `roInv` and effect transfer.
+- [x] (S2) [When a private name escapes](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/base-escape.md).
+  With `Std.specs` and the standard sequential effects,
+  `Site.valid_target` proves the stronger fresh exit
+  semantically, preserving the producer's totality and grade.
+  `commute_iff` detects exactly when a new argument can
+  collide with a witness in the **assertion**. A hidden
+  witness or a producer certificate suffices for arbitrary
+  nested substitutions. The escaping test needs both
+  `roInv` and effect transfer, yet retypes after substitution.
+- [ ] **Obligation** `weakening_iff` reduces unrestricted
+  syntactic S2 to excluding an obstruction at one replacement.
+  All three premises already transport. A failure requires
+  a collision, no producer certificate, no stronger total
+  nonblocking typing and **no** derivation of the transported
+  equation, including proofs with a different last rule.
 - [x] (S6–S7) `regular_iff_gen` allows the structural block
   and excludes `roInv` and the two effect-transfer rules.
   `op_generation` gives a finite cover by instruction instances.
@@ -467,6 +480,16 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   **Negative** Free can create space (`havoc_free`).
   Even idempotence fails for an imprecise part with both triples
   (`Balance.counterexample`).
+- [x] (I5, I7) [Individual calls](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/resources.md#i5-for-one-call).
+  Require separate ownership of the precise part and a valid
+  action precondition. With equivariance, no invention, W1
+  and locality **at this input**, `exchange_local` also needs
+  reflection of compatibility. With W2, `past_local` removes
+  the first of two surrounding resets even for free.
+  `standard_unbound` verifies the nonfresh name clause.
+  **Negative** `freshness_independent` clears the allocation
+  flag while preserving contracts and I9. These assumptions
+  alone cannot certify arbitrary signatures' freshness flags.
 - [x] [Witnesses and blocking](comparisons/resources.md#which-hypotheses-matter).
   **Negative** `Old.bind_fails` uses an equivariant step
   that can invent a free name. On the current machine
@@ -522,6 +545,14 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   `roInv`. `fix_address_free` uses two validated free schemas.
   `absorption_valid` proves the semantic removal law for
   precise parts under equivariance, no invention, W1 and W2.
+- [x] (M9) **Extended rule table** [Refill after removal or fresh generation](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/resources.md#a-sound-rule-for-refilling-vacated-space).
+  The vacated-space rule needs precision and room beside
+  every remainder. Fresh generation needs fresh availability.
+  `RefillCalculus.removal_absorbs` uses the first rule alone
+  for any precise part. `fix_ignores` derives the loop equation
+  in `extend Sg` with the other `fix_endpoints` premises still
+  in `Sg`. The new table is sound under the original soundness
+  assumptions. A smaller heap table derives six optimizations.
 - [ ] **Conjecture** Can `Ref.Der` prove (M9) for a precise
   part without additional cancellation or availability?
   **Negative** `Boundary.lost_divergence` refutes replacing
@@ -725,11 +756,19 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   a total deterministic nonblocking typing there.
   `one_iff` settles paths with at most one allocation on
   the left, even with unrestricted right-hand allocation.
-- [x] **Later** [Reservation](README.md#results-published-after-the-replay)
-  moves allocations to the front of each block separately.
-- [ ] **Conjecture** Test mixed blocks with multiple
-  allocations, updates and frees on exact inputs.
-  Require one derivation for all admitted input sizes.
+- [x] (C2) [Completeness at a common contract](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/Silmaril/SSA/TypedCompleteness/Complete/README.md).
+  `Complete.typedC2` settles the two-typing version for **all
+  real loop-free standard heap programs** in the pinned table.
+  Use derivable partial typings at the same input and refined
+  exits, possibly different grades. `bare_iff` needs only
+  nominal outcome equality on owned inputs. `typed_iff` tests
+  all frames. Reservation followed by alignment keeps private
+  names in payloads and stored pointers. No heap-size or
+  surviving-name bound is needed. For direct blocks an
+  unrestricted post or a uniform input-size bound can
+  dispense with the typing hypotheses. The validity-only
+  counterexample above still applies at unrestricted sizes
+  and arbitrary posts.
 - [x] (C3) [Varying actions and tests](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative** `ActiveLoop.not_C3` separates a loop that acts forever
   from silent divergence when the action always has an outcome.
@@ -775,13 +814,16 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   permits differing payloads on silent projection loops.
   `stable_control` handles updates stabilizing within a
   uniform bound, even without grade laws.
-- [x] **Limit of the method** For pure successor and unit
-  loops with no exits and the blind grade, `Counter.no_direct_simulation`
-  excludes both guards of a direct simulation to unit
-  under the given invariant. It leaves other derivations possible.
-- [ ] **Conjecture** Decide all-partial C3 for arbitrary
-  nested pure control under every bare `EffAlg`, including
-  algebras with no deterministic grade.
+- [x] (C3) **Negative** [No promising grade](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-morphism-grades.md).
+  A growing pure counter and a stationary silent loop agree
+  in every interpretation. In one with a single grade making
+  no promises, control derivations preserve finiteness of the
+  payload orbit. `Counter.not_C3At` excludes **every** such
+  derivation at the empty context and universal precondition.
+  Thus quantifying over every bare `EffAlg` fails. This
+  strengthens `no_direct_simulation`, which only tested the
+  two simulation guards. With a different grade family
+  `sparse_C3` recovers all-partial completeness.
 - [x] (C4) [Nominal point tests](../ssa-morphism-oracle.md).
   `eqReg_iff` and `eqLab_iff` test a whole framed input,
   value environment and a single forbidden nominal outcome.
@@ -1033,8 +1075,16 @@ for the later machine with faulting stale reads.
   `pointer_known` characterizes a possible pointer alias.
   `empty_known_insufficient` refutes testing just the
   empty known set.
+- [x] [Nested brackets](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/Silmaril/SSA/RALockTranslation/README.md).
+  `stack_iff` reduces a finite stack to a heap body with
+  a separate guard per entry. For fixed-domain registered
+  locks and supported body and post, `stack_exact` requires
+  no free. `stack_retired` admits free and keeps retired
+  keys private. Both restore every enclosing key. Its view
+  may advance. `enter_retired` lets the outer key change.
+  These partial triples permit repeated locks and blocking.
 - [ ] **Obligation** General compositional lock translation
-  still needs unbalanced transfers, nested acquisitions
+  still needs unbalanced transfers
   and knowledge-dependent posts (§8.8). Exact deletion, deadlock
   freedom and equality of outcomes require separate tests.
 - [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).
@@ -1105,11 +1155,33 @@ for the later machine with faulting stale reads.
   suffice for parallel composition. Sharing a history can
   defeat replacement. The same comparison list includes
   the converse for a bracketed read tested at all view keys.
-- [ ] **Research** Compare orders for other observations.
-  The [comparison with Dvir, Kammar and Lahav](comparisons/ra.md#what-the-orders-compare)
-  (§11.3) is explanatory. Adequacy for their finite closed
-  traces with interruptions would require a translation
-  specifying the treatment of allocation, faults and divergence.
+- [x] **Negative** [Overlapping peers on every store](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/ra-order.md#if-the-comparison-holds-on-every-store).
+  On supported unit-returning trees with infinite names,
+  `Global.strict_bound` puts any order preserving interleaved
+  contracts with individually safe peers strictly below
+  fixed-frame refinement on all stores. In `global_counterexample`
+  two opposite joins followed by divergence agree alone on
+  every store. An overlapping peer needs one of the consumed
+  view keys. Three zero views on an empty heap suffice.
+- [ ] **Research** Characterize the greatest order for
+  overlapping peers. The strict upper bound gives no
+  intrinsic characterization.
+- [x] §§9.5(a,b,g), 11.3. [Dvir, Kammar and Lahav's trace order](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md).
+  For finite decision trees of acquire reads at fixed
+  locations, `abstract_iff_log` identifies inclusion of
+  retroactively closed traces with log refinement at identity
+  clocks on **all** compatible stores. Exact fixed or moving
+  refinement implies inclusion. **Negative** `Boundary.abstract_strict`
+  uses a discarded read and a stale view to refute the converse.
+  `value_iff_exit` recovers possible values for a single
+  transition. `Boundary.dilute_return` corrects the summary
+  of Dilute. Even an environment message can be split.
+- [ ] **Research** Extend the trace comparison beyond reads.
+  `Boundary.interval_boundary` rules out using the same
+  timestamp packing unchanged for CAS. General writes,
+  shared parallel clients, allocation, faults and divergence
+  still need a translation. The read-only adequacy theorem
+  does not cover the full DKL language.
 - [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
   In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),
   `RAModelBridge.publish_fork` copies the view and `collect_join`

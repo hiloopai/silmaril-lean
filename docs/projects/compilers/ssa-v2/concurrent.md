@@ -694,8 +694,15 @@ before composing them.
   entry. An inhale returns the same unit but demands different
   obligation handling at the hole. `covered` gives the repair
   on equivariant, obligation-independent fillings.
-- [ ] **Conjecture** Is representation possible up to the
-  specified observations instead of literal tree equality?
+- [x] (P4/T3) [Observational repair](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/contexts.md#exact-trees-and-scheduler-outcomes).
+  `Observed.represents` covers the counterexample. Read
+  the known owned cell after the choice and select the
+  token at the call. This extra read changes the tree.
+  Scheduler outcomes agree for every valid equivariant
+  region filling and known compatible frame.
+- [ ] **Conjecture** Can every typed context be represented
+  up to these observations? The read construction needs
+  a selector and a readiness invariant for its prefix.
 - [x] (T4) [Effect transfer](../ssa-outer-soundness.md).
   Inner equality preserves all three predicates. `region_iff`
   and `label_iff` reflect pool equality into typed equality for

@@ -124,7 +124,7 @@ also records the intermediate types chosen by that derivation.
   path and `invocation_iff` compares the log immediately
   before a call. The typed, capture-free packing theorem
   transports existence of divergence.
-- [x] [Legal padding and packed paths](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md).
+- [x] [Legal padding and packed paths](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md).
   `Padding.obs` compares two paddings in every native instruction,
   fault and divergence model. A blocked request has no reply, fault
   or primitive divergence. `classified_exit_iff` lets the client
@@ -134,7 +134,7 @@ also records the intermediate types chosen by that derivation.
   dispatcher stream uniquely at **completed jumps**. Faults,
   blocked requests and classified returns also correspond. No
   individual steps inside a primitive or routing code are compared.
-- [x] **Negative** [Malformed targets](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md#malformed-targets-and-exception-conventions).
+- [x] **Negative** [Malformed targets](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md#malformed-targets-and-exception-conventions).
   From the entry, `no_invalid_exit`, `packed_decode` and
   `packed_eval_iff` exclude out-of-range exits and malformed
   dispatcher tags. Raw natural-number targets can escape at
@@ -159,7 +159,7 @@ also records the intermediate types chosen by that derivation.
   completed restarts. `Fill.run_fill` specifies a descending
   array write. **Negative** `Boundary.finite_eq` gives equal
   empty relations for a blocked and a productive loop.
-- [x] [Ordered MLIR traces](https://github.com/hiloopai/silmaril-lean/blob/7588d556d800c39afee0ca7764e434d8107241b2/docs/projects/compilers/mlir-ssa-ordered-traces.md).
+- [x] [Ordered MLIR traces](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/mlir-ssa-ordered-traces.md).
   `Traces.lower_iff` compares the native typed stack machine
   with the free tree of the emitted λ_iter term at any nesting
   depth. After a finite event list, distinguish a return, a tagged

@@ -479,12 +479,24 @@ followed by remapping its back edges with the second body at
   narrow a potential failure to infinitely many relevant
   nominal outcomes of one active instruction. Reachability
   starts at the switched pool in a source context.
-- [ ] **Conjecture** Under locality and the round equation,
-  does forward divergence transfer with infinitely many
-  successor classes? The first counterexample violates
-  locality. The second separates only infinite interaction.
-  To apply the finite result to a concrete machine, check
-  the actual successor classes, including ghost replies.
+- [x] **Negative** [Autonomous divergence with local actions](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/ssa-local-divergence.md#counterexample-with-a-shared-lock).
+  `SSA.LocalDivergence.Relay.counterexample` satisfies
+  `UnifHyp` and full two-way projected round equivalence.
+  A shared lock links workers using a key that the projection
+  drops. `source_growth` gives one infinite run with no
+  environment moves. `target_not_divAt` excludes every
+  target schedule there. `reverse_loop` still holds.
+  The local pick instruction offers infinitely many nominal
+  alternatives. This witness is a pool tree. The earlier
+  valid closed labels separate infinite marks only.
+- [ ] **Comparison** Test divergence transfer at directly
+  typed labels in the standard machine. The pool-tree witness
+  uses a new instruction and supplies no such typing.
+  To instantiate `transfer_divAt`, check finite alternatives
+  at live instructions, including ghost replies. The
+  [standard signature](../../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean)
+  itself has only the four heap operations and binary choice.
+
 Subsequently `3da96ed` imports the uniformity topics.
 `0d57e4e` gives Krishnaswami’s proof of
 `SSA.Ref.poolLaw_forkFork` with the revised safety rules via
