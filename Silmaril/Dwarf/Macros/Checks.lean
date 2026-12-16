@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Dwarf.Macros.Thms
+import Silmaril.Dwarf.Macros.HistoryChecks
 
 /-! # Macro byte grammar tests by kernel reduction -/
 
