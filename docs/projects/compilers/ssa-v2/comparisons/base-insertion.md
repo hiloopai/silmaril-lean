@@ -95,9 +95,9 @@ zero cell.
 **Scope.** Section 1.1 of `notes/lab-assertions.md` requires the
 four built-in heap contracts and heap equations. The examples above
 change allocation and use no equation schemas. They refute S4 for
-the parameterized base judgment. A [third example](base-extra-action.md)
-keeps all built-in contracts and typed heap equations, adding a
-distinct action with a weaker contract. S4 with only the standard
+the parameterized base judgment. [Two further examples](base-extra-action.md)
+keep all built-in contracts and the typed heap and general havoc
+equations, adding a distinct action with a weaker contract. S4 with only the standard
 instructions and `Std.specs` or the [richer heap table][heap] remains
 undecided here. The separate
 [active-stoup example](../../ssa-base-structure.md#why-the-local-restriction-matters)
