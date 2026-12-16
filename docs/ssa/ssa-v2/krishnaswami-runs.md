@@ -7,6 +7,8 @@ credits the original development at `80df7eaef18731316a51ccf036a32b6eb662b033`
 and its third-party sources. This release extends the
 [validity proofs](krishnaswami-validity.md) without changing earlier Lean imports.
 Silmaril supplied the layout, name tables, two compatibility lemmas and clients.
+The [next release](krishnaswami-pool-laws.md) proves the frame, fork and
+forgetting rules for partial validity and combines sound pools.
 
 Import [`Silmaril.SSA.KrishnaswamiRuns.Thms`](../../../Silmaril/SSA/KrishnaswamiRuns/Thms.lean)
 or choose `Generic.Thms`, `Models.Thms`, `SC.Thms` or `RA.Thms` under the same prefix.
