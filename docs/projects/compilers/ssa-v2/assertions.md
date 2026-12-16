@@ -82,6 +82,11 @@ including the partial case.
   both local monads and small filtered diagrams in universe zero.
   `reaches_support` and `restriction_lifts` account for bound
   names when comparing representatives at later stages.
+- [x] §6. [Local finite presentability](../ssa-heap-accessible.md#presentability-of-the-base-and-the-algebras).
+  `locallyFinitelyPresentable` covers every nominal slice over
+  infinite atoms. With a store, `locallyFinitelyPresentableAlgebras`
+  covers algebras for either local monad. The proof uses a small
+  strong generator of finite tuple orbits and their free algebras.
 - [ ] **Research** Extend the interpretation to contexts that
   themselves contain linear resources. The current value context
   is duplicable.
@@ -234,10 +239,17 @@ tree calculus changes the semantics.
   `active_invariant_needed` rules out another derivation avoiding
   `roInv` on the active stoup. Compare the
   [threaded read counterexample](concurrent.md#judgements).
-- [ ] **Obligation** (S2). Prove or delimit weakening through
+- [x] (S2) **Negative** `fresh₂_not_preserved` refutes
+  preservation of the intermediate freshness promise in
   `replace` when the extra variable carries names.
-  `fresh₂_not_preserved` refutes preservation of the intermediate
-  freshness promise. It leaves admissibility of the rule open.
+  [After batch X](https://github.com/hiloopai/silmaril-lean/pull/12479),
+  `SSA.BaseStructure.Weakening.open_equation_underivable`
+  refutes admissibility for equations under a valid weakening of
+  the allocation postcondition. The closed derivation requires
+  replacement. Adding a location variable preserves semantic
+  validity. This later result is outside the replay index.
+- [ ] **Obligation** (S2) Check weakening through replacement
+  with the original standard specifications and for typings alone.
 - [x] (S6–S7) `regular_iff_gen` allows the structural block
   and excludes `roInv` and the two effect-transfer rules.
   `op_generation` gives a finite cover by instruction instances.
@@ -396,7 +408,8 @@ beside an environment.
   separately requires safety of both fillings. For finite paths
   with deterministic updates in every frame and the stated
   compatibility or name bounds, `reduct_action_iff` compares
-  the atomic interpretation. `Splits.ctxEq` gives closed
+  a body with its atomic interpretation when the translation
+  keeps the scheduler. `Splits.ctxEq` gives closed
   contextual equality in a common runtime.
 - [x] **Negative** `Gap.peer_exit` and `Gap.no_peer_exit`
   separate a completed concurrent run even when fixed-frame
@@ -470,7 +483,7 @@ beside an environment.
   `Partial.C3_iff_pure` reduces the question to pure control.
   Unconditional safety even when every action faults forces
   silence. `cut_control` derives the action-free replacement.
-  The reduction leaves general nested pure control open.
+  See the nested control proof below.
 - [x] (C3) [Fixed framed specifications](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative**
   `not_C3At` separates an effect-free exit from one preceded by
@@ -485,10 +498,19 @@ beside an environment.
   derivability with control rules, given `PureJoin` and the
   soundness hypotheses. The exit postcondition is arbitrary.
   There is no bound on the number of silent transitions.
-- [ ] **Obligation** (C3) Prove normalization of nested pure
-  control into the single-fix grammar in the specified rule system,
-  or separate the two. This would address the remaining case of
-  `Partial.C3_iff_pure`.
+- [x] (C3) [Nested control](../../../../Silmaril/SSA/AssertionFlowcharts/Nested/README.md).
+  `Nested.C3` completes the all-partial case with trivial
+  assertions, no region axioms and the three `PureEffects` laws.
+  The identity grade has all three predicates, weakening preserves
+  it, and its join with itself is bounded by it at every input.
+  `Nested.observation_C3` uses an existing algebra satisfying
+  them. In a fixed model `complete` and `complete_lab` use
+  arbitrary semantic preconditions and unrestricted exits. The
+  proof derives equations for nested fixes and record labels
+  directly by splitting accessible and divergent inputs.
+- [ ] **Conjecture** (C3) Can the last result quantify over
+  every bare `EffAlg`? An algebra violating an identity law
+  only defeats this proof method.
 - [ ] **Conjecture** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
   observation matter. See the [refutation for closed contexts](concurrent.md#adequacy).

@@ -175,6 +175,35 @@ the [read](#testing-both-sides-of-stoup-substitution) and
 selected library APIs. The executable regressions are outside
 this scope.
 
+The later checks keep that snapshot fixed. Fresh replay, strict builds,
+scoped `make check` and the axiom audit passed on the separate roots
+below. Across batches N–X the transitive audit found only `propext`,
+`Classical.choice` and `Quot.sound`. The counts below include
+generated declarations. The number of entries is no measure of
+the number of claims settled.
+
+- [`f305511e4870f721cdef301df85d2f4093376bba`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba)
+  adds 84 names. Batches U–W cover 1,808 Silmaril modules. They
+  include 132 more modules and all four that changed from N–T.
+  U ran at [`0125b75`](https://github.com/hiloopai/silmaril-lean/commit/0125b75df83b26d4fba5a4e915daa157583b0f02),
+  V at [`b01d253`](https://github.com/hiloopai/silmaril-lean/commit/b01d253259d0abadbd18debbb93366519be63e69)
+  and W at `f305511`. The import closures and build inputs
+  for U and V matched those at `f305511` byte for byte.
+  All 1,184 names resolved through 476 individual imports.
+  The [two-sided lifting client](#testing-two-sided-lifting) passed.
+- [`75f1bf101953f45ca48c0a5700bc0108986a0070`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070)
+  adds ten names. Batch X includes 30 more modules and all
+  five that changed. Nine earlier names have changed dependencies.
+  The client below resolved all **1,194 names** through
+  **481 individual imports** at this revision.
+  Of the 977 outside the pin, 934 are theorems, 41 definitions
+  and two inductive types.
+
+At each later revision the module sources, Lake project, toolchain
+and manifest matched the respective build inputs. Earlier replays
+apply where the dependencies are unchanged. The union
+is **5,903 Silmaril modules** across the three snapshots.
+
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `610948c` | A · Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
@@ -197,6 +226,10 @@ this scope.
 | `85f8ee1` | R · Indexed LambdaSSA | 1 | 1,011 | 41,319 | 21,497 |
 | `85f8ee1` | S · Pinned aggregate and other SSA headers | 39 | 2,594 | 81,605 | 53,259 |
 | `85f8ee1` | T · Native calculi, machine and memory models | 15 | 1,867 | 101,944 | 58,622 |
+| `f305511` | U · Base stoup substitution, powers and copowers, restrictive exits | 3 | 1,127 | 32,979 | 22,533 |
+| `f305511` | V · C2, closed contexts, local label uniformity and structural EEC† | 5 | 1,329 | 30,440 | 21,070 |
+| `f305511` | W · Atomic implementations, heap accessibility, primitive exchange and thread counterexamples | 4 | 1,113 | 26,524 | 18,726 |
+| `75f1bf1` | X · Nested control for C3 and finite presentability of the heap categories | 3 | 510 | 13,314 | 9,097 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -222,50 +255,86 @@ and scoped `make check` passed with 154 public imports at
 The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the earlier replay used `SCF.Validation`
 and `Institution.Exact`. Batch R uses `IndexedLambdaSSA.Checks`
-after the [instance correction](https://github.com/hiloopai/silmaril-lean/pull/12443). The comparisons of instruction sites and
+after the [instance correction](https://github.com/hiloopai/silmaril-lean/pull/12443).
+The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
 have independent checks in the linked guides.
 The checklists link later pull requests to identify where to find
 results outside these replay batches.
 
-Run this from the repository root to build the indexed headers and
-inspect each type through the specified import alone. For fresh replay
-and a transitive audit use the procedure [below](#checking-a-silmaril-checkout)
-on the imports of interest. Absence of extra axioms does not establish
-that an interpretation meets a theorem's hypotheses.
+To reproduce an earlier result, keep a copy of this ledger **outside**
+the checkout. The archived library commits predate the updated indices.
+In a clean checkout at one of the three linked commits, set `LEDGER`
+to the absolute path of that copy and `SNAPSHOT` to the first seven
+characters of the commit. In a current checkout the defaults test
+all three sets together. The client builds the selected headers
+and inspects each name through its listed import alone. Set
+`JOBS` to run that many clients in parallel.
 
 ```sh
 set -eu
-list=docs/projects/compilers/ssa-v2/extensions.tsv
-lake --wfail build $(tail -n +2 "$list" | cut -f3 | sort -u | sed 's/^/+/')
-lake env python3 - "$list" <<'PY'
+ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
+snapshot=${SNAPSHOT:-75f1bf1}
+lake env python3 - "$ledger" "$snapshot" <<'PY'
 import csv
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
 import subprocess
 import sys
-from collections import defaultdict
 
+ledger, snapshot = Path(sys.argv[1]), sys.argv[2]
+counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194}
+earlier = {"610948c", "45584be", "ff56aab", "26f95f6", "dc94879",
+           "524346a", "0ade77f"}
+versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
 groups = defaultdict(list)
-with open(sys.argv[1]) as f:
-    for row in csv.DictReader(f, delimiter="\t"):
-        groups[row["import"]].append(row["declaration"])
-for header, names in groups.items():
+seen = set()
+for table in ("declarations.tsv", "extensions.tsv"):
+    with (ledger / table).open() as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            if table == "declarations.tsv":
+                header = "Silmaril.SSA.Krishnaswami." + row["topic"] + ".Thms"
+            elif row["replay_at"] in versions:
+                header = row["import"]
+            else:
+                continue
+            name = row["declaration"]
+            assert name not in seen, name
+            seen.add(name)
+            groups[header].append(name)
+
+assert len(seen) == counts[snapshot]
+subprocess.run(["lake", "--wfail", "build"] + ["+" + h for h in groups], check=True)
+
+def check(header):
+    names = groups[header]
     code = ["module", f"import {header}"]
     code.extend(f"#check @{name}" for name in names)
-    subprocess.run(["lean", "-DwarningAsError=true", "--stdin"],
-                   input="\n".join(code), text=True, check=True)
+    return subprocess.check_output(["lean", "-DwarningAsError=true", "--stdin"],
+                                   input="\n".join(code), text=True)
+
+with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
+    for signatures in pool.map(check, groups):
+        print(signatures, end="")
 PY
 ```
 
-For a combined replay, copy [roots.tsv](roots.tsv) to the root of
-a checkout at the indicated revision. For example the following
-checks batch N. The temporary import root goes outside the checkout.
+For replay, use the revision in [roots.tsv](roots.tsv) for the
+chosen batch. With the same `LEDGER` setting, the following
+checks batch N. Repeat per batch and use the
+[transitive audit](#checking-a-silmaril-checkout) on those roots.
+The audit checks the proofs. Checking that a model meets an
+individual theorem's premises is a separate step.
 
 ```sh
 set -eu
-batch=N
+batch=${BATCH:-N}
+ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-awk -v b="$batch" '$1 == b {print $3}' roots.tsv > "$tmp/roots"
+awk -v b="$batch" '$1 == b {print $3}' "$ledger/roots.tsv" > "$tmp/roots"
 test -s "$tmp/roots"
 lake --wfail build $(sed 's/^/+/' "$tmp/roots")
 sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.olean"

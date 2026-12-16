@@ -106,7 +106,12 @@ and precision of newly created locks. Include all four in a release.
 [The index](extensions.tsv) records the public import, exact name
 and replay revision for each selected result. See the
 [build and replay batches](checks.md#additional-results) for the
-review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee8dac14d677514b908480aaeb21eeccb).
+review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee8dac14d677514b908480aaeb21eeccb)
+and the separately checked additions at
+[`f305511`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba)
+and [`75f1bf1`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070).
+The checklists include all three snapshots. Explicitly marked
+later results link to their own evidence outside the replay index.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -114,6 +119,8 @@ review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee
   [Typed contexts](concurrent.md#adequacy) admit a common program
   on token-independent fillings. Inner equations give equal
   scheduler outcomes in these contexts, including divergence.
+  The converse of (P6) fails even for the original inductive
+  contexts. Open ends reveal a lock formula erased by the scheduler.
 - [Krishnaswami’s later proofs](concurrent.md#thread-laws) give eight
   more thread laws, a converse for embedded trees and uniformity
   for typed thread equality. The adaptations preserve the pinned
@@ -124,10 +131,17 @@ review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee
   [Standard soundness](concurrent.md#adequacy) covers **every**
   pinned concurrent derivation, including the 15 typed laws.
   Pool equality alone cannot preserve all three effect predicates.
+  [Unrestricted pool uniformity](corrections.md#pool-uniformity)
+  fails even for local actions and valid closed labels.
+  The separating run needs infinitely many environment moves.
 - The [heap slice](assertions.md#heaps) supports commutative strong
-  monads in both total and partial modes. [Local outcomes and
+  monads in both total and partial modes. Both are finitary.
+  Their algebra categories are locally finitely presentable
+  and symmetric monoidal closed. Partial heaps interpret both
+  feedback operators. [Local outcomes and
   independence](assertions.md#executions) (M12, M8) hold under
   the additional locality hypothesis on specified actions.
+  Primitive exchange alone fails to imply either result.
 - [Fair scheduling](concurrent.md#fairness) preserves finite exits
   and faults. Divergence can arise inside one turn or along a
   fair infinite path. Thread fairness alone cannot rule out
@@ -141,28 +155,29 @@ review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee
   [Historical assertion models](assertions.md#transformers)
   distinguish validity on the precondition from validity under
   all frames. See the [flowchart results](assertions.md#morphisms)
-  for the boundary between pure transitions and specified actions.
+  for the proofs of all-partial (C3) under identity effect laws
+  and the refutations for other classes of interpretations.
 - [Native equations](integration.md#let-family) separate historical
   LetIter and LambdaSSA rules from inherited λ_lab equality.
-  [Pure uniformity](concurrent.md#judgements) can yield an equation
-  underivable in the pinned inner concurrent calculus.
+  [Two-sided lifting](checks.md#testing-two-sided-lifting) can
+  fail in the pinned threaded calculus even when the λ_lab
+  equation uses no pure uniformity and the two trees coincide.
 
 ## Outstanding comparisons
 
-- [Concurrent effects](concurrent.md#adequacy) and
-  [deadlock observations](concurrent.md#pools). A law on the
-  four pool observations may identify programs with different
-  possibilities of blocking.
-- [Theory morphisms and completeness](assertions.md#morphisms)
-  beyond exact implementation maps, fixed heap models and
-  single-exit blocks. For earlier [assertion semantics](assertions.md#transformers),
-  distinguish equation validity on the precondition from validity
-  under every frame.
-- [Weak-memory refinements](assertions.md#ra) beyond a specified
-  history comparison and [fairness](concurrent.md#fairness)
-  of memory and lock acquisition.
-- [General models](sequential.md#models) and the precise relation
-  between [lexical SSA](sequential.md#lexical) and the paper calculus.
+The following tests would change a coverage judgment. The detailed
+checklists also include reviews of already exported rules.
+
+| Kind | Question and required evidence |
+| --- | --- |
+| Obligation · [base S2, S7](assertions.md#refinement) | Check weakening through replacement with the original standard allocation contract, or restrict to typings. Test preservation under contexts in each direction. |
+| Conjecture · [S8](concurrent.md#judgements) | For restrictive exits test standard specifications with unrestricted effect transfer, or two total typings. Treat sequential lifting as a separate question. |
+| Conjecture · [M8](assertions.md#executions), [M9](assertions.md#ghosts) | Derive the semantic exchange and loop equations in the original rules under their repaired premises, or separate derivability from validity. |
+| Conjecture · [C1–C4](assertions.md#morphisms) | For C2 require one derivation on the original syntax and all input sizes. Specify the rule table and the surviving private names. For all-partial C3 the remaining effect question concerns algebras without the identity laws. |
+| Obligation · [A4–A5](assertions.md#parallel), [H1–H4](assertions.md#morphisms) | Connect the merge criterion to actual executions. Distinguish step simulation of atomic actions from translating typings and equations under interference. |
+| Conjecture · [lexical SSA §5.3](sequential.md#lexical) | Reflect inherited equality beyond the finite, word and marked decision fragments into the paper rules. |
+| Comparison · [native calculi and memory](integration.md) | Compose the specific interpretations and check which observations survive, including faults, blocking and divergent runs. Identify the executable, ABI and environment for each machine claim. |
+| Research · [concurrent semantics](concurrent.md#adequacy) | Choose what an open end should reveal before proposing a different converse. Stronger orders observing deadlock and fairness of physical lock acquisition need separate semantics. |
 
 ## Later revisions
 
