@@ -24,6 +24,12 @@ concurrency:
 
 jobs:
   changes:
+    # Let an active Lake publisher finish before reading its receipt and starting
+    # the checks. Main CI and lake-publish.yml each admit one workflow at a time,
+    # so their jobs need only one pending slot. PRs and dispatches stay independent.
+    concurrency: &main-lake
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main-lake-worker' || format('ci-lake-{0}', github.run_id) }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -80,10 +86,16 @@ jobs:
         run: python3 tests/ci/wax-path-filter.py
 
   helpers:
+    # Start alongside the selected jobs, even when path selection failed.
+    needs: changes
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/ci-helpers.yml
 
   lean:
     needs: changes
+    # A publisher can arrive after changes releases the group. Hold it for
+    # the whole build and check, then release it before dispatching a publication.
+    concurrency: *main-lake
     if: >-
       !github.event.pull_request.draft &&
       (needs.changes.outputs.lean == 'true' || github.event_name == 'workflow_dispatch')
