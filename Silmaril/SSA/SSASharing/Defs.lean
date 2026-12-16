@@ -195,6 +195,10 @@ def rgnSize {Γ K : Ctx S} : Rgn S Γ K → Nat
   | .case a r s => 1 + tmSize a + rgnSize r + rgnSize s
   | .wh N r W => 1 + rgnSize r + blockSum N (fun _ x => 1 + rgnSize (W x))
 
+/-- Size of a declared family, including the declaration of each member. -/
+def groupSize {N : Ctx S} (W : Rgn.LSubst S Γ N K) : Nat :=
+  blockSum N (fun _ x => 1 + rgnSize (W x))
+
 /-- The exact syntax added by `bind`, independent of the continuation. -/
 def bindCost {Γ : Ctx S} {A : S.Ty} {ε : Eff} : Tm S ε Γ A → Nat
   | .var _ | .unit => 2

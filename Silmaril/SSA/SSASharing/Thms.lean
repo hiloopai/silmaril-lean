@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.SSASharing.Defs
+import Silmaril.Proofs.SSA.SSASharing.Copying
 import Silmaril.Proofs.SSA.SSASharing.Normalize
 import Silmaril.Proofs.SSA.SSASharing.Entries
 import Silmaril.Proofs.SSA.SSASharing.RoundTrip
@@ -99,6 +100,18 @@ number of entries of a label term appears here. -/
 theorem back_size (u : LTm S Γ L P) :
     rgnSize (back u).rgn ≤ 24 * labSize u + 6 * interfaceSize L :=
   Proofs.back_size u
+
+/-- The original fix clause copies both block groups at every entry. -/
+theorem fam_fix_size {L' : S.LTy} (s : Lbl S Γ L L') (t : Lbl S Γ (.prod L' M) M) :
+    groupSize (LTm.fix s t).fam =
+      (leaves M).length * (5 + groupSize t.fam + groupSize s.fam) :=
+  Proofs.fam_fix_size s t
+
+/-- The original label-valued stoup let copies its defining group at every entry. -/
+theorem fam_slet_size {L' : S.LTy} (s : Lbl S Γ L L') (t : Lbl S Γ L' M) :
+    groupSize (LTm.slet s t).fam =
+      groupSize t.fam + (leaves M).length * (1 + groupSize s.fam) :=
+  Proofs.fam_slet_size s t
 
 /-! ## Linking one body at multiple lexical entries -/
 
