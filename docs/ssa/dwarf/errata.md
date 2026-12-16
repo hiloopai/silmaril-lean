@@ -37,7 +37,7 @@ Later additions to the live page require a new inventory.
 | 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | Names, per-module indexes and augmented header bytes |
 | 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Names, folding and parent offsets relative to entry pool |
 | 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Line, matrix compression, register wording and directory count |
-| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Macros and Line, split file table |
+| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | [Macros](macros.md) and Line, split file table |
 | 6.4.2.4 | 230103.1 | Frame, save and restore CFA rule with register rules |
 | 7.3.1–3, B.2, F.1 | 211102.1 | Macros and Info, relocation and indirect split strings |
 | 7.3.2.2, B.2 | 181003.1, 220708.1 | Info and Location, split references and CU restriction |
