@@ -79,3 +79,33 @@ namespace SSA.SC.Pool.Waits
 export _root_.SSA.Pool.Waits (acquire act join not_step rec)
 
 end SSA.SC.Pool.Waits
+
+public section
+
+namespace SSA.Pool
+
+open Nom
+open scoped ProdAlg
+
+universe u
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W Fml X Y : Type u}
+  [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [Nominal 𝔸 X]
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
+  {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)}
+  {E : Env 𝔸 W Fml X} {s : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
+
+/-- Silmaril compatibility lemma. Specializing the continuation invariant to goodness
+recovers the earlier relation by reduction. -/
+theorem fRelGood_iff_rev {d : Y → Tree (thrSigF 𝔸 Fml S).R X}
+    {v : Finset 𝔸 × Cfg 𝔸 S W Fml Y × (Cfg 𝔸 S W Fml X × Part 𝔸 W Fml × E.Q)} :
+    FRelGood M sem E d s v ↔ FRelRev M sem E d s v := Iff.rfl
+
+/-- Silmaril compatibility lemma. The two inductive frame relations agree when the
+new invariant is safety with an empty stop post. -/
+theorem frRelSafe_iff_rev {t : 𝔸} {f : Part 𝔸 W Fml}
+    {v : Finset 𝔸 × Cfg 𝔸 S W Fml X × (E.Q × Option (Part 𝔸 W Fml))} :
+    FrRelSafe M sem E t f s v ↔ FrRelRev M sem E t f s v := by
+  constructor <;> intro h <;> cases h <;> constructor <;> assumption
+
+end SSA.Pool
