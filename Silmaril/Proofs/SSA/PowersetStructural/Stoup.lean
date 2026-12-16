@@ -68,7 +68,9 @@ theorem proof_ssubst (G : Ghosts C) (body : Proof C Ax r s U K) (labels : Proof 
     Proof C Ax (r.ssubst u) (s.ssubst v) U Q := by
   have h := Proof.slet labels body
   obtain ⟨a, b⟩ := endpoints h
-  exact .trans (.symm (PowersetNormal.lift_lab G (Spec.plain_lab (.slet_beta _ _)) a))
-    (.trans h (PowersetNormal.lift_lab G (Spec.plain_lab (.slet_beta _ _)) b))
+  have l := Spec.Plain.slet_beta u r
+  have t := Spec.Plain.slet_beta v s
+  exact .trans (.symm (.plain l a ((typing_eq G (Spec.plain_lab l)).mp a)))
+    (.trans h (.plain t b ((typing_eq G (Spec.plain_lab t)).mp b)))
 
 end Silmaril.SSA.PowersetStructural.Proofs

@@ -168,6 +168,14 @@ theorem known_read {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) (v : Tm D.sig
       (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}) :=
   Proofs.known_read D l v
 
+/-- A label that reads the cell again can pass on the received value instead. -/
+theorem read_label {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) :
+    Proof D.spec (fromSchemas D.spec (Law D)) (I := Unit)
+      (.lam (load D (l.wk (B := D.value)))) .stoup
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x})
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}) :=
+  Proofs.read_label D l
+
 end Leaves
 
 variable {H : Type} [SepAlg H] {S : Sig} {C : Spec H S} {I : Type}

@@ -127,5 +127,18 @@ theorem known_read {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) (v : Tm D.sig
     intro i γ x
     exact .conseq (load_typed D l γ x) (fun _ hw => ⟨_, hw.symm⟩) le_rfl
 
+/-- A label that reads the cell again can pass on the received value instead. -/
+theorem read_label {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) :
+    Proof D.spec (fromSchemas D.spec (Law D)) (I := Unit)
+      (.lam (load D (l.wk (B := D.value)))) .stoup
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x})
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}) := by
+  let Q : Pred D.spec Unit Γ (.lab (.arr D.value)) := fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}
+  have h := known_read D (l.wk (B := D.value)) (.var .z)
+  simp only [Tm.wk, Interp.interpP_ren, Interp.ren_wk, Interp.interpP, Interp.var] at h
+  have a : Proof D.spec (fromSchemas D.spec (Law D)) (.lam (load D l.wk)) (.lam (.app .stoup (.var .z))) Q Q :=
+    .lam (Q := Q) h
+  exact .trans a (.plain (.arr_eta .stoup) (endpoints a).2 (.stoup Q))
+
 end Heap
 end Silmaril.SSA.PowersetStructural.Proofs
