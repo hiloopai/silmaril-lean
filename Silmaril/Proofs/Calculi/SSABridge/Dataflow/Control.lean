@@ -87,7 +87,6 @@ private theorem par_loop :
   change once (fun x => parEval right (.branch l r) (PUnit.unit, x)) = _
   rw [once_eq, par_branch]
 
-
 variable {x y : Program P E Δ}
 
 private theorem iterEval_eq
