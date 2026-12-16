@@ -203,15 +203,45 @@ llvm-extract-19 -S sqlite3.ll --func=sqlite3_str_length --func=sqlite3_libversio
   --func=memjrnlFileSize --func=pthreadMutexEnter -o selected.ll
 mlir-translate-19 --import-llvm selected.ll -o selected.mlir
 mlir-opt-19 selected.mlir -o /dev/null
-sha256sum selected.mlir
 ```
 
-The selected MLIR hashed to
-`fe3bb300dedcf5c36eee3c4477d76afc33d40baa1f3460449d928ee5163d83ee`.
+MLIR 19 prints the data-layout entries in varying order. To compare
+the extracted modules across invocations, sort the 16 entries by
+their bytes and hash the result. This keeps each layout value and
+every byte outside that list. The snippet expects this specific MLIR
+printer and module header.
+
+```sh
+python3 -I - selected.mlir <<'PYTHON'
+import hashlib
+import pathlib
+import sys
+
+for name in sys.argv[1:]:
+    raw = pathlib.Path(name).read_bytes()
+    begin = b"module attributes {dlti.dl_spec = #dlti.dl_spec<"
+    end = b">} {\n"
+    head, layout = raw.split(begin)
+    spec, tail = layout.split(end, 1)
+    tag = b"#dlti.dl_entry<"
+    assert spec.startswith(tag)
+    entries = spec[len(tag):].split(b", " + tag)
+    assert len(entries) == 16 and all(e.endswith(b">") for e in entries)
+    ordered = tag + (b", " + tag).join(sorted(entries))
+    print(hashlib.sha256(head + begin + ordered + end + tail).hexdigest(), name)
+PYTHON
+```
+
 Repeating the extraction with a `--func` for each of the 19
 [catalog definitions](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
-also passed `mlir-opt-19` and gave
-`5baa2a4906c9f0904a88b22336965488aa8b1c9c8e0f9581d286fc31c0c2c6f4`.
+also passed `mlir-opt-19`. The hashes with sorted layout entries were
+stable over 20 imports of each extraction.
+
+| Extracted definitions | SHA-256 with sorted layout entries |
+|---|---|
+| Four machine examples | `bb022fc2a496c18d1a6d7c7e824f13ca503f9f010b41272e5e953b4bcee287f9` |
+| All 19 fixtures | `1a8f0aeb3d0b534f0935b151326a9181df2887ea75bd20eb0bccd61c4a0014f0` |
+
 The importer warned about layout tokens `m:e` and `n8:16:32:64`.
 Importing the complete module failed at `llvm.load.relative.i64`.
 This external inspection checks the printed forms. The Lean translation
