@@ -1,0 +1,97 @@
+test	import	namespace	names
+intrinsic	Silmaril.SSA.Krishnaswami.Thms	SSA	Tm LTm EEC.Val EEC.Cmp Rgn Ord.ARgn Ord.SRgn Ord.Blk Ord.WfProg Ref.RTm Ref.CTm
+categorical	Silmaril.SSA.Krishnaswami.Thms	SSA	Syn.interp IndexedElgotFreyd ElgotFreyd StrongElgotMonad.toIndexedElgotFreyd Interp EEC.Interp
+enriched	Silmaril.SSA.Krishnaswami.Thms	SSA	ElgotModel.dual ElgotModel.KD ElgotModel.KL KleisliModel.elgotModel
+relational	Silmaril.SSA.Krishnaswami.Thms	SSA.TypeModel	rel relEquiv relEquiv_iter
+machine	Silmaril.SSA.Krishnaswami.Thms	SSA	Ref.Der.sound Ref.CDerOn.sound Tree Machine.NbAt Machine.psiNb GhostHeap.HM Std.model Std.thr Std.specs raW raLocks
+native-action	Silmaril.SSA.SequentialFoundations.Thms	SSA.SequentialFoundations	nativeStrong iterate_feedback
+direct-and-label	Silmaril.SSA.StrongIndexed.Thms	Silmaril.SSA.StrongIndexed	directElgot_eq labelElgot_eq
+realization	Silmaril.SSA.StrongIndexed.Isomorphism.Characterization	Silmaril.SSA.StrongIndexed	exists_elgotModel_iff
+graded	Silmaril.SSA.GradedIteration.Exact	SSA.GradedIteration.Grades	directAt_iff_models regionAt_iff_models labelAt_iff_models
+heap	Silmaril.SSA.HeapLocal.Thms	Silmaril.SSA.HeapLocal	strongMonad
+partial-heap	Silmaril.SSA.HeapLocal.Complete.Thms	Silmaril.SSA.HeapLocal	completeElgot
+heap-algebras	Silmaril.SSA.HigherEEC.HeapModel	Silmaril.SSA.HigherEEC.Structural	heapModel
+transformer	Silmaril.SSA.AssertionIdeas.Thms	Silmaril.SSA.AssertionIdeas	local_iff
+dominance	Silmaril.SSA.AssertionSigma.Internal.Thms	Silmaril.SSA.AssertionSigma.Dominance	internal_representation
+powerset	Silmaril.SSA.AssertionPowerset.Strong.Thms	Silmaril.SSA.AssertionPowerset	strongElgot
+trees	Silmaril.SSA.ResumptionModel.Free.Thms	Silmaril.SSA.ResumptionModel	freeInstances
+segments	Silmaril.SSA.ResumptionModel.Fixed.Thms	Silmaril.SSA.ResumptionModel	segment_final
+pools	Silmaril.SSA.PoolBisim.Thms	SSA.PoolBisim	safeResToPool_eq_iff
+equations	Silmaril.SSA.CalculusInstitution.Thms	Silmaril.SSA.CalculusInstitution.Semantics	inst satisfaction comorphism entails_iff
+diagrams	Silmaril.SSA.CalculusInstitution.Diagram	Silmaril.SSA.CalculusInstitution.Diagram	categorical monadic
+small-models	Silmaril.SSA.CalculusInstitution.Provability	Silmaril.SSA.CalculusInstitution.Freyd	iter_linked_iff lab_linked_iff lexical_linked_iff ordinary_linked_iff
+Kleisli-image	Silmaril.SSA.CalculusInstitution.KleisliImageSatisfaction	Silmaril.SSA.CalculusInstitution.Freyd.KleisliImage	monadic_entails_iff
+independent	Silmaril.SSA.InstitutionAtlas.Independent	Silmaril.SSA.InstitutionAtlas.Independent	direct_test label_test
+C-D	Silmaril.SSA.FreydInstitution.Institutions	Silmaril.SSA.FreydInstitution.Models	equivalence
+arities	Silmaril.SSA.IndexedKrishnaswami.Thms	SSA.Indexed	expressions controls values computations expansionIso quotationIso
+CPS	Silmaril.SSA.SSAClosurePaths.Thms	SSA.Closure.Program	ordinary_history_iff
+MLIR	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	Silmaril.MLIRSSA.Ordered.Loops.Traces	candidate_iff validate
+CSL	Silmaril.SSA.CSLAudit.Rules	Silmaril.SSA.SeparationInstitution.Concurrent	region_tot join_tot
+process	Silmaril.SSA.CSLAudit.Process.Thms	Silmaril.SSA.SeparationInstitution	Process.Triple.sound Process.Total.completion satisfies_iff_must
+judgments	Silmaril.SSA.SeparationInstitution.Concurrent.Equations	Silmaril.SSA.SeparationInstitution.Concurrent	valid_iff sem_iff soundOn
+programs	Silmaril.SSA.SeparationInstitution.Concurrent.Languages	Silmaril.SSA.SeparationInstitution.Concurrent	ordinary_hom
+cells	Silmaril.SSA.SeparationInstitution.Dialects.Thms	Silmaril.SSA.SeparationInstitution.Dialects	institution_eq
+certified-RA	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Thms	Silmaril.SSA.SeparationInstitution.ReleaseAcquire	runs_iff_standard
+CAS	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.Spin.Thms	Silmaril.SSA.SeparationInstitution.ReleaseAcquire.CAS	institution_eq
+dual	Silmaril.SSA.CalculiTranslations.Thms	SSA.CalculiTranslations	dual_does_not_reflect_purity
+418a92e	Silmaril.SSA.KrishnaswamiDec16.Thms	SSA.RAV	Over.rSafeD_iff Over.rSafeDTot_iff safeRet_outR_erase
+b387723	Silmaril.SSA.KrishnaswamiB387.Thms	SSA.RAV	safeRet_poolTripleF run_triple_stdB387 rSafeD_write_write_iff
+RA-O	Silmaril.SSA.RAVPool.Thms	SSA.RAV.OpenPool	related_iff raw_publication_distinguishes
+RA-V	Silmaril.SSA.RAVLock.Thms	SSA.RAV.Lock	rinv_insufficient Tracked.reaches
+RA-F	Silmaril.SSA.RAPrograms.Thms	SSA.RAF.Program	region_agrees
+SQLite-ABI	Silmaril.SSA.SQLite.CallsABI.Thms	Silmaril.SSA.SQLite.CallsABI	check_spec lower_let_inline frames_bind
+SQLite-pointers	Silmaril.SSA.SQLite.CallsABI.Nominal.Views.Thms	Silmaril.SSA.SQLite.CallsABI.Nominal	Dialect.voidTerm check_void void_call
+SQLite-idioms	Silmaril.SSA.SimpleProfiles.Thms	Silmaril.SSA.SimpleProfiles	version_tree length_tree fileSize_tree enter_tree
+SQLite-LLVM	Silmaril.SSA.SQLite.LLVMLifting.Views.Translation	Silmaril.SSA.SQLite.LLVMLifting.Views	catalog_translated
+SQLite-MLIR	Silmaril.SSA.MLIR.SQLite.ImportLLVM.Thms	Silmaril.MLIR.SQLite.ImportLLVM	catalog_coverage
+SQLite-C	Silmaril.Compiler.C.CLifting.Views.Thms	Silmaril.Compiler.C.CLifting.Views	Checked.void
+SQLite-machine	Silmaril.Machine.MachineIR.Dispatch.Thms	Silmaril.Machine.MachineIR.Dispatch	fromBytes_sound step_eq program_iff
+SQLite-entries	Silmaril.Machine.MachineIR.Typed.Thms	Silmaril.Machine.MachineIR.Typed	version_views length_views size_views enter_views
+mixed	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Heap.Thms	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix	generic sqlite no_free bulk_frame
+native-let	Silmaril.Calculi.SSABridge.Fragments.Thms	Silmaril.Calculi.SSABridge	seq_representable case_representable toParIter_denote
+parallel	Silmaril.SSA.IndexedParallel.Lower.Institution	Silmaril.SSA.IndexedParallel.Lower	letParIso letParCaseIso
+dynamic	Silmaril.SSA.IndexedConcurrent.Institution	SSA.Indexed.CControl	equationIso
+SQLite-program	Silmaril.Machine.MachineIR.Rewrite.Thms	Silmaril.Machine.MachineIR	Iter.program_readback SSA.program_typed Rewrite.check_sound
+byte-memory	Silmaril.Machine.MemInterface.V2.Sail.BlockModels.Thms	Silmaril.Machine.MemInterface.V2.Sail.BlockModels	sc_to_tso tso_to_ra ra_to_sc_conflict
+tagged	Silmaril.Machine.MemInterface.V2.Sail.Extension.Thms	Silmaril.Machine.MemInterface.V2.Sail.Extension	run_translate
+races	Silmaril.Machine.MemInterface.V2.Sail.ExtensionRace.Thms	Silmaril.Machine.MemInterface.V2.Sail.ExtensionRace	checked_iff_of_no_fault fault_writesOnly_to_conflict
+finite	Silmaril.Machine.MemInterface.V2.Sail.MixedScheduler.Thms	Silmaril.Machine.MemInterface.V2.Sail.MixedScheduler	runs no_fault
+streams	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Thms	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler	replay prog2_drf prog2_no_infinite
+RAV	Silmaril.Machine.MemInterface.V2.Sail.RAVScheduler.Thms	Silmaril.Machine.MemInterface.V2.Sail.RAVScheduler	exits_iff diverges_iff
+mutex	Silmaril.Machine.MemInterface.V2.Sail.Mutex.Thms	Silmaril.Machine.MemInterface.V2.Sail.Mutex	forget_extend handoff_hb ownership
+recursive	Silmaril.Machine.MemInterface.V2.Sail.SQLiteMutex.Thms	Silmaril.Machine.MemInterface.V2.Sail.SQLiteMutex	forget_extend fresh persists
+atomic	Silmaril.Machine.MemInterface.V2.Sail.AtomicWord.Thms	Silmaril.Machine.MemInterface.V2.Sail.AtomicWord	Update.after Update.mismatch
+wait	Silmaril.Machine.MemInterface.V2.Sail.Futex.Thms	Silmaril.Machine.MemInterface.V2.Sail.Futex	forget_visible wait_eq wait_ne wake_count resume_selected
+syscall	Silmaril.Machine.MemInterface.V2.Sail.FutexABI.Thms	Silmaril.Machine.MemInterface.V2.Sail.FutexABI	decode_iff handler_sound
+protected	Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Thms	Silmaril.Machine.MemInterface.V2.Sail.FutexDRF	runs_iff checked_iff
+allocation	Silmaril.Machine.MemInterface.V2.Sail.Alloc.Thms	Silmaril.Machine.MemInterface.V2.Sail.Alloc	release_safe step_safe freed_dead resized_dead calloc_zeroed
+calloc	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Thms	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc	lower_eq success_path
+bulk	Silmaril.Machine.MemInterface.V2.Sail.Bulk.Thms	Silmaril.Machine.MemInterface.V2.Sail.Bulk	copy_via_move move_via_copies loop_eq_spec
+weak-bulk	Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Thms	Silmaril.Machine.MemInterface.V2.Sail.BulkWeak	ra_returns tso_drained
+reducts	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Thms	Silmaril.Machine.MemInterface.V2.Sail.ResourceMix	forget_square command_square perform_square
+UB	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder.Thms	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder	ladder checked_conflict_iff checked_iff_sc_of_no_conflict
+12624	Silmaril.SSA.FiniteConsequence.Principal.Thms	Silmaril.SSA.FiniteConsequence.Principal	eventually_refutes program_refutes
+12626	Silmaril.SSA.BasePreservation.Tightening.Thms	SSA.BasePreservation.Tightening	producer obstruction contract_reg contract_lab expand_reg expand_lab
+12627	Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Limits.Thms	Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Limits	earlier_store alias_gap issue_iff hole_checked_iff
+12628	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	response_iff read_any write_same empty_placement available_iff_emp
+12629	Silmaril.SSA.RALockTranslation.Thms	SSA.RALockTranslation	handoff_owned delivery_owned delivery_store compare_delivery
+12630	Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership.Adjacent.Thms	Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership.Adjacent	derived drf read_ordered exits
+12631	Silmaril.SSA.RARelease.Traces.Thms	SSA.RARelease	refines_iff one_packing_iff refines_concrete refines_abstract
+12631	Silmaril.SSA.RARelease.Boundary.Thms	SSA.RARelease.Boundary	abstract_strict clock_boundary histories_distinct
+12632	Silmaril.SSA.RefillCalculus.Separation.Thms	SSA.RefillCalculus.Separation	not_removal not_removal_bare removal_valid removal_extended loop_extended
+12633	Silmaril.SSA.UnconditionalConsequence.Thms	Silmaril.SSA.UnconditionalConsequence.Rescan	separation of_finite
+12634	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	cell_past cell_commute_of_ignores alloc_commute alloc_past
+12635	Silmaril.SSA.BasePreservation.Parallel.Thms	SSA.BasePreservation.Parallel	head_grade rewrite_iff pair_iff contraction expansion
+12636	Silmaril.SSA.RALockTranslation.Thms	SSA.RALockTranslation	plain_implies_tracked covered_iff covered_elim covered_plan
+12637	Silmaril.SSA.ContextsComparison.Opaque.Thms	SSA.ContextsComparison.Opaque	obstruction no_representative no_typed_representation
+12638	Silmaril.SSA.FiniteExchange.Thms	SSA.FiniteExchange	m8
+12638	Silmaril.SSA.FiniteExchange.Balance.Thms	SSA.FiniteExchange.Balance	loop_seal not_exchange not_separated
+12639	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Thms	Silmaril.MLIRSSA.Ordered.Loops.Captures	lower_iff returns_iff diverges_iff
+12640	Silmaril.Calculi.SSABridge.Dataflow.Thms	Silmaril.Calculi.SSABridge.Dataflow	Program.source_iff Program.region_iff Program.iter_iff Program.par_iff Counter.outside_image
+12641	Silmaril.SSA.PowersetC1.Thms	Silmaril.SSA.PowersetC1	counterexample in_every_model no_meet_completeness
+12642	Silmaril.SSA.LocalDivergence.Standard.Thms	SSA.LocalDivergence.Standard	typed_fix_divAt derived_fix arbitraryValue_typed not_finiteBranching
+12643	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	alloc_small small_exhale
+12644	Silmaril.SSA.IndexedLambdaSSA.Nested.Thms	Silmaril.SSA.IndexedLambdaSSA.Nested	canonical region_eq candidate_iff Trace.lower_iff Trace.candidate_iff region_tree tree_candidate_iff
+12645	Silmaril.SSA.RARelease.Sequence.Thms	SSA.RARelease.Sequence	refines_iff run_iff_exit
+12646	Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership.Copy.Thms	Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership.Copy	derived drf raw_result readback runs
+12647	Silmaril.SSA.RALockTranslation.Thms	SSA.RALockTranslation	allocation_known allocation_plain allocation_ra named_allocation_read binders_avoid_message
