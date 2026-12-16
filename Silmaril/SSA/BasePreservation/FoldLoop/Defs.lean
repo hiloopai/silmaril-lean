@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BasePreservation.ValueExpansion.Thms
+public import Silmaril.SSA.BaseStructure.Standard.Thms
 
 /-! # Folding a base loop from one typed unfolding
 

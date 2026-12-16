@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.BasePreservation.FoldLoop.Collect
 public import Silmaril.SSA.BasePreservation.FixBeta.Thms
+public import Silmaril.SSA.BasePreservation.Tightening.Thms
 
 /-! Separate the first round by factoring a stoup substitution. The
 other component of the label pair already checks every recursive call. -/
