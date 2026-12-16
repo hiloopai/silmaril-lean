@@ -20,7 +20,7 @@ open scoped Pointwise ProdAlg PoolTraces.Uniformity
 
 /-- The child keeps its ticket forever. Bottom denotes divergence. -/
 noncomputable def park {X} (k : ℤ) (next : Code X) : Code X :=
-  Tree.node ⟨.inr .fork, (k, 0)⟩ (Sum.elim (fun _ => next) (fun _ => ⊥))
+  Tree.node ⟨.inr .fork, (Sum.inr k, done)⟩ (Sum.elim (fun _ => next) (fun _ => ⊥))
 
 noncomputable def issue {X} (a : Unit ⊕ ℤ) (f : ℤ → Code X) : Code X :=
   Tree.node ⟨.inl (.inl true), a⟩ fun k => park k (f k)

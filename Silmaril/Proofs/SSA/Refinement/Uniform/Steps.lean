@@ -21,8 +21,8 @@ open scoped Pointwise ProdAlg PoolTraces.Uniformity
 
 namespace Proofs
 
-abbrev Config (X : Type) := Cfg ℤ sig World ℤ X
-abbrev States {X : Type} (E : Pool.Env ℤ World ℤ X) := Finset ℤ × Config X × E.Q
+abbrev Config (X : Type) := Cfg ℤ sig World Formula X
+abbrev States {X : Type} (E : Pool.Env ℤ World Formula X) := Finset ℤ × Config X × E.Q
 
 variable {X : Type} {t b k : ℤ} {σ τ : Config X} {c : Code X} {p g z : Share}
   {D B N : Finset ℤ} {f : ℤ → Code X} {i : ℕ} {a : Unit ⊕ ℤ} {v : Credit}
@@ -32,7 +32,7 @@ structure Active (σ : Config X) (t : ℤ) (c : Code X) (p : Share) : Prop where
   here : σ.pool.val t = some (c, p)
   rest : ∀ b ≠ t, ∀ d r, σ.pool.val b = some (d, r) → d = ⊥
 
-theorem Active.one {T : Tbl ℤ World ℤ} {o} : Active (Cfg.one T t c p o) t c p :=
+theorem Active.one {T : Tbl ℤ World Formula} {o} : Active (Cfg.one T t c p o) t c p :=
   ⟨FMap.val_single_self _ _, fun _ h _ _ he => by
     rw [show (Cfg.one T t c p o).pool.val _ = none from FMap.val_single_of_ne h _] at he
     cases he⟩
@@ -81,7 +81,7 @@ theorem issueStep (h : Active σ t (issue a f) p) (he : p.1 = writer i)
   exact Step.base h.here he' hj (act hw hv hk hu) (issuePart he hj.1 hw)
 
 noncomputable def spawned (σ : Config X) (t b : ℤ) (child : Share) (c : Code X) (p : Share) :=
-  ((((σ.setThr b ⊥ child).withTbl (σ.toTbl.thIns b (0, .running))).setThr t c p).setTok b 0)
+  ((((σ.setThr b ⊥ child).withTbl (σ.toTbl.thIns b (done, .running))).setThr t c p).setTok b done)
 
 theorem Active.spawn (h : Active σ t (park k c) p) (pc pp : Share) :
     Active (spawned σ t b pc c pp) t c pp := by
@@ -98,7 +98,7 @@ theorem Active.spawn (h : Active σ t (park k c) p) (pc pp : Share) :
 theorem parkInv {n : ℕ} (h : Active σ t (park k c) p) (hp : p.1 = bundle k v n)
     (hf : FitsAt sem σ g z) (hs : Step machine sem σ g b B N τ) :
     ∃ s pp z', B = {s} ∧ N = {s} ∧ s ∉ σ.pool.dom ∧ s ∉ σ.out.dom ∧ σ.th.val s = none ∧
-      s ∉ z.2.2.2.dom ∧ Join (parentPart p) (hdl World s 0) pp ∧
+      s ∉ z.2.2.2.dom ∧ Join (parentPart p) (hdl World s done) pp ∧
       τ = spawned σ t s (ticket k v, emp) c pp ∧ FitsAt sem τ g z' ∧ z'.1 = z.1 := by
   obtain rfl : b = t := h.only hs
   obtain ⟨z', hfit, he⟩ := hs.fitsAt_fst hf (fun k v κ p hh => by
@@ -107,7 +107,7 @@ theorem parkInv {n : ℕ} (h : Active σ t (park k c) p) (hp : p.1 = bundle k v 
   obtain ⟨pc, pp, pp', u, s, T, rfl, rfl, _, hc, hj, hp₁, hp₂, ht, hu, hz, hτ⟩ := hs.fork_inv h.here
   obtain ⟨hth, hdl, rfl⟩ := ht.fork_inv
   have hh : Join (ticket k v, emp) (parentPart p) p := splitPart hp
-  have eq := precise k _ _ _ hc ⟨v, rfl⟩ ⟨_, join_comm hj⟩ ⟨_, join_comm hh⟩
+  have eq := precise (.inr k) _ _ _ hc ⟨v, rfl⟩ ⟨_, join_comm hj⟩ ⟨_, join_comm hh⟩
   subst pc
   have eq := join_cancel (join_comm hj) (join_comm hh)
   subst pp
@@ -116,10 +116,10 @@ theorem parkInv {n : ℕ} (h : Active σ t (park k c) p) (hp : p.1 = bundle k v 
 
 theorem parkStep {n : ℕ} (h : Active σ t (park k c) p) (hp : p.1 = bundle k v n)
     (hf : FitsAt sem σ g z) (hb : b ∉ σ.pool.dom) (ho : b ∉ σ.out.dom) (ht : σ.th.val b = none)
-    (hz : b ∉ z.2.2.2.dom) {pp} (hj : Join (parentPart p) (hdl World b 0) pp) :
+    (hz : b ∉ z.2.2.2.dom) {pp} (hj : Join (parentPart p) (hdl World b done) pp) :
     Step machine sem σ g t {b} {b} (spawned σ t b (ticket k v, emp) c pp) := by
   have hh : Join (ticket k v, emp) (parentPart p) p := splitPart hp
-  exact Step.fork h.here (precise k) ⟨v, rfl⟩ hh hb ho (.fork _ _ ht hj) hf.prod hz
+  exact Step.fork h.here (precise (.inr k)) ⟨v, rfl⟩ hh hb ho (.fork _ _ ht hj) hf.prod hz
 
 end Proofs
 

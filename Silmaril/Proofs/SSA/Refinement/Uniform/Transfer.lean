@@ -49,7 +49,7 @@ theorem issueNames {w : World} {v : Rank ⊕ ℤ} (ha : canName a D) (hv : allow
 
 /-- Simulate a bounded run before and after its only machine action. -/
 inductive Compare (E : Obs) [MulAction (FinPerm ℤ) E.Q] (r : Rank) : St E → St E → Prop
-  | before {D σ q t i a b p : _} : 0 ∈ D → canName a D → canName b D → p.1 = writer i →
+  | before {D σ q t i a b p : _} : canName a D → canName b D → p.1 = writer i →
       Active σ t (request a) p → Known E D σ q →
       Compare E r (D, σ, q) (D, σ.setThr t (request b) p, q)
   | hidden {s u : _} : Hidden E r s u → Compare E r s u
@@ -62,7 +62,7 @@ theorem Compare.move (h : Compare E r s u) {acc} (hm : (limited E r).move s acc 
   | hidden h =>
     obtain ⟨_, hm, hh⟩ := h.move hm
     exact ⟨_, hm, .hidden hh⟩
-  | @before D σ q t i a b p h0 ha hb hp h hK =>
+  | @before D σ q t i a b p ha hb hp h hK =>
     have hK' := Known.reach w1 (Sys.Reach.move hm.1) hK
     have hD := reach_names (Sys.Reach.move hm.1)
     cases hm.1 with
@@ -70,7 +70,7 @@ theorem Compare.move (h : Compare E r s u) {acc} (hm : (limited E r).move s acc 
       have h' := h.ofPool hM.pool_eq
       obtain ⟨_, hf'⟩ := hf'
       exact ⟨_, .mk (fitsEdit hf h.here _) he (hM.setThr (FMap.mem_dom_of_eq_some h.here) _ _)
-        ⟨_, fitsEdit hf' h'.here _⟩ hd, .before (hD h0) (ha.trans hD) (hb.trans hD) hp h' hK'⟩
+        ⟨_, fitsEdit hf' h'.here _⟩ hd, .before (ha.trans hD) (hb.trans hD) hp h' hK'⟩
 
 theorem Compare.step (h : Compare E r s u) (hs : (limited E r).step s s') :
     ∃ u', (sys machine sem E).step u u' ∧ Compare E r s' u' := by
@@ -79,7 +79,7 @@ theorem Compare.step (h : Compare E r s u) (hs : (limited E r).step s s') :
   | hidden h =>
     obtain ⟨_, hs, hh⟩ := h.step hs
     exact ⟨_, hs, .hidden hh⟩
-  | @before D σ q t i a b p h0 ha hb hp h hK =>
+  | @before D σ q t i a b p ha hb hp h hK =>
     obtain ⟨hs, _, _⟩ := hs
     cases hs with
     | @mk _ _ τ _ _ B N z hf hs hd =>
@@ -106,7 +106,7 @@ theorem Compare.step (h : Compare E r s u) (hs : (limited E r).step s s') :
           have hs : Supports (↑D : Set ℤ) l := fun π hπ =>
             Sum.inr.inj (permitFix (a := a) hv π ((supports_iff_supp.2 ha) π hπ))
           exact supp_subset hs (by simp [supp_name])
-        have hh := Private.issue (c := park k finish) (i := i) hK h.here hl h0 hk
+        have hh := Private.issue (c := park k finish) (i := i) hK h.here hl hk
         refine ⟨_, copy r w' hw', .hidden ?_⟩
         have ht := Hidden.mk (r := r) hh (.inl ⟨rfl, h.set _ _⟩)
         unfold patched at ht
@@ -120,14 +120,14 @@ theorem compareSim : Sys.Sim (limited E r) (sys machine sem E) (Compare E r) whe
     exact ⟨b, _, hm, id, h'⟩
   bot _ _ h hb := by
     cases h with
-    | before _ _ _ _ h _ => exact keepBot h.here (fun e => (Tree.bot_ne_node _ _ e.symm).elim) _ hb
+    | before _ _ _ h _ => exact keepBot h.here (fun e => (Tree.bot_ne_node _ _ e.symm).elim) _ hb
     | hidden h => cases h with | mk h _ => exact keepBot h.here id _ hb
     | same => exact hb
 
 theorem Compare.observations (h : Compare E r s u) :
     u.2.2 = s.2.2 ∧ (s.2.1.pool.dom = ∅ → u.2.1 = s.2.1) := by
   cases h with
-  | before _ _ _ _ h _ =>
+  | before _ _ _ h _ =>
     exact ⟨rfl, fun he => (Finset.notMem_empty _ (he ▸ FMap.mem_dom_of_eq_some h.here)).elim⟩
   | hidden h =>
     cases h with

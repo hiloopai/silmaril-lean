@@ -31,7 +31,7 @@ def invariant : StInv ℤ State where
   smul_mem := checked_smul
 
 abbrev World := invariant.St
-abbrev Share := Part ℤ World ℤ
+abbrev Share := Part ℤ World Formula
 scoped instance worldAlg : SepAlg World := (inferInstance : NomSepAlg ℤ World).toSepAlg
 scoped instance shareAlg : SepAlg Share := (inferInstance : NomSepAlg ℤ Share).toSepAlg
 
@@ -46,7 +46,9 @@ def reader (m : ℕ) : World :=
 def ticket (k : ℤ) (v : Credit) : World :=
   ⟨(FMap.single k ⟨v⟩, ⟨0⟩, ⟨0⟩), .inl rfl, fun _ _ _ _ _ h => (Nat.not_lt_zero _ h).elim⟩
 
-def sem (a : ℤ) : Set Share := {p | ∃ v, p = (ticket a v, emp)}
+def sem : Formula → Set Share
+  | .inl _ => ∅
+  | .inr a => {p | ∃ v, p = (ticket a v, emp)}
 
 /-- Advance a present writer. Absent writers stay absent. -/
 def advance (w : World) : World :=

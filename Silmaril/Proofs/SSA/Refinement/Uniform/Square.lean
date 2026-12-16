@@ -49,18 +49,18 @@ private theorem showsRun (hc : ∀ r, Compare E r (D, σ, q) (D, τ, q)) :
     obtain ⟨r, hi⟩ := boundInf hi
     exact compareSim.inf (hc r) hi
 
-private theorem requestLe (h0 : 0 ∈ D) (ha : canName a D) (hb : canName b D)
+private theorem requestLe (ha : canName a D) (hb : canName b D)
     (he : p.1 = writer i) (hs : SafeRetRev machine sem D (request a) p)
     (ht : SafeRetRev machine sem D (request b) p) :
     Pool.LeRev machine sem D (request a) (request b) p ∧
       NoFault.LeS machine sem (fun _ => ∅) D (request a) (request b) p := by
   have h (E : Obs) [MulAction (FinPerm ℤ) E.Q] (G : Finset ℤ) (q : E.Q) (t : ℤ)
-      (T : Tbl ℤ World ℤ) (o : Option ℤ) (hD : D ⊆ G) (hK : Start E G T t p o q) :
+      (T : Tbl ℤ World Formula) (o : Option Formula) (hD : D ⊆ G) (hK : Start E G T t p o q) :
       PoolLe machine sem E G (Cfg.one T t (request a) p o) (Cfg.one T t (request b) p o) q := by
     apply showsRun
     intro r
     have hk := hK.known (hs.supports.mono (Finset.coe_subset.2 hD))
-    have h := Compare.before (r := r) (hD h0) (ha.trans hD) (hb.trans hD) he Active.one hk
+    have h := Compare.before (r := r) (ha.trans hD) (hb.trans hD) he Active.one hk
     simp only [Cfg.one, Cfg.setThr, fmap_single_insert] at h
     exact h
   refine ⟨⟨hs, ht, showsLeS_iff.mpr (fun E _ K q t T o sub st _ _ => h E K q t T o sub st)⟩,
@@ -70,40 +70,40 @@ private theorem requestLe (h0 : 0 ∈ D) (ha : canName a D) (hb : canName b D)
   rintro _ rfl
   exact requestStuck he hs E K q t T o sub st ok fit
 
-theorem safeLinked {Q : Finset ℤ → Set (Unit × Share)} {x : ℤ} (h0 : 0 ∈ D)
+theorem safeLinked {Q : Finset ℤ → Set (Unit × Share)} {x : ℤ}
     (hx : x ∈ D) (hm : (x, p) ∈ Machine.namesPost (entries ℤ) D) :
     machine.SafeDRev sem (fun D => sumPost (Q D) (Machine.namesPost (entries ℤ) D))
       (fun _ => ∅) D (linked x) p :=
-  safeIssue _ id (fun _ _ => rfl) h0 (fun _ h => congrArg Sum.inr (h _ hx)) hm.1 hm.2
+  safeIssue _ id (fun _ _ => rfl) (fun _ h => congrArg Sum.inr (h _ hx)) hm.1 hm.2
 
-theorem safeRanked {Q : Finset ℤ → Set (Unit × Share)} (h0 : 0 ∈ D)
+theorem safeRanked {Q : Finset ℤ → Set (Unit × Share)}
     (hm : ((), p) ∈ Machine.namesPost (entries Unit) D) :
     machine.SafeDRev sem (fun D => sumPost (Q D) (Machine.namesPost (entries Unit) D))
       (fun _ => ∅) D (ranked ()) p :=
-  safeIssue _ (fun _ => ()) (fun _ _ => rfl) h0 (fun _ _ => rfl) hm.1 hm.2
+  safeIssue _ (fun _ => ()) (fun _ _ => rfl) (fun _ _ => rfl) hm.1 hm.2
 
-theorem safeProjected {Q : Finset ℤ → Set (Unit × Share)} {x : ℤ} (h0 : 0 ∈ D)
+theorem safeProjected {Q : Finset ℤ → Set (Unit × Share)} {x : ℤ}
     (hx : x ∈ D) (hm : (x, p) ∈ Machine.namesPost (entries ℤ) D) :
     machine.SafeDRev sem (fun D => sumPost (Q D) (Machine.namesPost (entries Unit) D))
       (fun _ => ∅) D (projected x) p := by
   rw [projection]
-  exact safeIssue _ (fun _ => ()) (fun _ _ => rfl) h0
+  exact safeIssue _ (fun _ => ()) (fun _ _ => rfl)
     (fun _ h => congrArg Sum.inr (h _ hx)) hm.1 hm.2
 
-theorem square {x : ℤ} (h0 : 0 ∈ D) (hx : x ∈ D)
+theorem square {x : ℤ} (hx : x ∈ D)
     (hm : (x, p) ∈ Machine.namesPost (entries ℤ) D) :
     Pool.EquivRev machine sem D (projected x) (ranked ()) p ∧
       NoFault.EquivS machine sem (fun _ => ∅) D (projected x) (ranked ()) p := by
   have hs : SafeRetRev machine sem D (projected x) p :=
-    (safeProjected (Q := fun _ => Set.univ) h0 hx hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
+    (safeProjected (Q := fun _ => Set.univ) hx hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
   have ht : SafeRetRev machine sem D (ranked ()) p :=
-    (safeRanked (Q := fun _ => Set.univ) h0 hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
+    (safeRanked (Q := fun _ => Set.univ) hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
   have ha : canName (.inr x) D := supp_subset (fun _ h => congrArg Sum.inr (h _ hx))
   have hb : canName (.inl ()) D := supp_subset (fun _ _ => rfl)
   rw [projection] at hs ⊢
   obtain ⟨_, hi⟩ := hm.1
-  obtain ⟨f, f'⟩ := requestLe h0 ha hb hi hs ht
-  obtain ⟨g, g'⟩ := requestLe h0 hb ha hi ht hs
+  obtain ⟨f, f'⟩ := requestLe ha hb hi hs ht
+  obtain ⟨g, g'⟩ := requestLe hb ha hi ht hs
   exact ⟨⟨f, g⟩, f', g'⟩
 
 end Proofs

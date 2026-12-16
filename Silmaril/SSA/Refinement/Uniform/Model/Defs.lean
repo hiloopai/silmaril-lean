@@ -63,6 +63,6 @@ noncomputable abbrev sig := model.sig
 noncomputable abbrev machine := model.Mt
 
 noncomputable abbrev alloc (x : Unit ⊕ ℤ) : sig.Act := ⟨.inl true, x⟩
-abbrev Code (X : Type) := Tree (thrSigF ℤ ℤ sig).R X
+abbrev Code (X : Type) := Tree (thrSigF ℤ Formula sig).R X
 
 end SSA.Refinement.Uniform

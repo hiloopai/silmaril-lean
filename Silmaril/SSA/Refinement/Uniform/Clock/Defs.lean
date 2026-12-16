@@ -41,7 +41,12 @@ instance : NomSepAlg ℤ Clock where
 with clock m requires all consecutive pairs strictly below m to fit. -/
 abbrev State := Ledger × Clock × Clock
 scoped instance stateAlg : SepAlg State := (inferInstance : NomSepAlg ℤ State).toSepAlg
-scoped instance tokenAlg : SepAlg (Tok ℤ ℤ) := (inferInstance : NomSepAlg ℤ (Tok ℤ ℤ)).toSepAlg
+
+/-- The child owns one ticket. Its return postcondition is empty. -/
+abbrev Formula := Unit ⊕ ℤ
+abbrev done : Formula := .inl ()
+
+scoped instance tokenAlg : SepAlg (Tok ℤ Formula) := (inferInstance : NomSepAlg ℤ (Tok ℤ Formula)).toSepAlg
 
 def Checked (w : State) : Prop :=
   (w.2.1.n = 0 ∨ w.2.2.n < w.2.1.n) ∧

@@ -26,12 +26,16 @@ theorem renameTicket (π : FinPerm ℤ) (k : ℤ) (v : Credit) :
     π • ticket k v = ticket (π k) (π • v) :=
   Subtype.ext (Prod.ext (FMap.smul_single π k (Excl.mk v)) rfl)
 
-theorem equivSem (π : FinPerm ℤ) (k : ℤ) (p : Share) (h : p ∈ sem k) :
+theorem equivSem (π : FinPerm ℤ) (k : Formula) (p : Share) (h : p ∈ sem k) :
     π • p ∈ sem (π • k) := by
+  rcases k with _ | k
+  · exact h.elim
   obtain ⟨v, rfl⟩ := h
   exact ⟨_, Prod.ext (renameTicket π k v) (NomSepAlg.smul_emp π)⟩
 
-theorem precise (k : ℤ) : Precise sem k := by
+theorem precise (k : Formula) : Precise sem k := by
+  rcases k with _ | k
+  · exact fun _ _ _ h => h.elim
   rintro _ _ _ ⟨v, rfl⟩ ⟨u, rfl⟩ ⟨_, hj⟩ ⟨_, hh⟩
   have hv := extendsMap (join_comm hj).1.1 (FMap.val_single_self k (Excl.mk v))
   have hu := extendsMap (join_comm hh).1.1 (FMap.val_single_self k (Excl.mk u))

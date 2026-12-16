@@ -72,7 +72,7 @@ theorem changeLink {k l : ℤ} {i n : ℕ} {w z : World} {r : Rank}
 
 abbrev Output := Unit ⊕ Unit
 abbrev St := States (X := Output)
-abbrev Obs := Pool.Env ℤ World ℤ Output
+abbrev Obs := Pool.Env ℤ World Formula Output
 abbrev ConfigO := Config Output
 
 def Bounded (r : Rank) {E : Obs} (s : St E) : Prop :=
@@ -96,7 +96,6 @@ structure Private (E : Obs) [MulAction (FinPerm ℤ) E.Q] (D : Finset ℤ)
   held : p.1 = bundle k (i, .inr l) (count p)
   key : k ∈ D
   prev : l ∈ D
-  zero : 0 ∈ D.erase k
   known : Known E (D.erase k) (clean σ t p) q
 
 theorem suppBundle (k v n) :

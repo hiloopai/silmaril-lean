@@ -51,7 +51,7 @@ theorem issuePart {i} {p g z : World} {k v w}
 theorem ticketIn {k : ℤ} {v : Credit} {w z : World} (hj : Join (ticket k v) w z) :
     z.val.1.val k = some ⟨v⟩ := extendsMap hj.1 (FMap.val_single_self _ _)
 
-theorem keepWriter {p pp : Share} {b : ℤ} (hj : Join (parentPart p) (hdl World b 0) pp) :
+theorem keepWriter {p pp : Share} {b : ℤ} (hj : Join (parentPart p) (hdl World b done) pp) :
     pp.1 = slot (count p) := join_func hj.1 (join_emp _)
 
 end Proofs

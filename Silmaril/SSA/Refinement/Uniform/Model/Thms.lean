@@ -20,10 +20,10 @@ open scoped Pointwise ProdAlg PoolTraces.Uniformity
 
 theorem w1 : NomSepAlg.W1 ℤ World := Proofs.w1
 
-theorem equivSem (π : FinPerm ℤ) (k : ℤ) (p : Share) (h : p ∈ sem k) :
+theorem equivSem (π : FinPerm ℤ) (k : Formula) (p : Share) (h : p ∈ sem k) :
     π • p ∈ sem (π • k) := Proofs.equivSem π k p h
 
-theorem precise (k : ℤ) : Precise sem k := Proofs.precise k
+theorem precise (k : Formula) : Precise sem k := Proofs.precise k
 
 theorem equivariant : model.mach.Equivariant := Proofs.equivariant
 
@@ -38,7 +38,7 @@ theorem progress (a : sig.Act) (w : World) : machine.step a w ≠ some ∅ :=
 @[reducible] noncomputable def thr : Designated.Ref.ThrModel model.toInterpretation threads where
   tidN := ⟨id, id, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl⟩
   lckN := ⟨id, id, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl⟩
-  Fml := ℤ
+  Fml := Formula
   sem := sem
   sem_smul := equivSem
   lvl _ := 0

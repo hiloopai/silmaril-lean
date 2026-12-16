@@ -22,12 +22,12 @@ open scoped Pointwise ProdAlg PoolTraces.Uniformity
 namespace Proofs
 
 theorem nextParent {p pp : Share} {k b : ℤ} {i : ℕ} {v : Rank ⊕ ℤ}
-    (hp : p.1 = issued k (i, v)) (hj : Join (parentPart p) (hdl World b 0) pp) :
+    (hp : p.1 = issued k (i, v)) (hj : Join (parentPart p) (hdl World b done) pp) :
     pp.1 = writer (i + 1) := by
   rw [keepWriter hj, count, hp]
   rfl
 
-abbrev Tester := Pool.Env ℤ World ℤ Unit
+abbrev Tester := Pool.Env ℤ World Formula Unit
 noncomputable abbrev system (E : Tester) := sys machine sem E
 
 def input : Bool → ℤ → Unit ⊕ ℤ
@@ -80,7 +80,7 @@ theorem possiblePark (h : Active s.2.1 t (park k (loop b k)) p)
     ((D ∪ supp z.1) ∪ σ.pool.dom ∪ σ.out.dom ∪ σ.th.dom ∪ z.2.2.2.dom ∪ p.2.1.dom)
   simp only [Finset.mem_union, not_or] at ha
   obtain ⟨⟨⟨⟨⟨⟨hd, hu⟩, h₁⟩, h₂⟩, h₃⟩, h₄⟩, h₅⟩ := ha
-  have hj := join_hdl_of_not_mem (z := parentPart p) (0 : ℤ) h₅
+  have hj := join_hdl_of_not_mem (z := parentPart p) done h₅
   have hs := parkStep h hp hf h₁ h₂ (FMap.not_mem_dom_iff.1 h₃) h₄ hj
   obtain ⟨_, _, z', _, _, _, _, _, _, _, _, hf', he⟩ := parkInv h hp hf hs
   exact ⟨_, _, z', .mk hf hs (Finset.disjoint_singleton_left.2 (by simp [hd, hu])), rfl,

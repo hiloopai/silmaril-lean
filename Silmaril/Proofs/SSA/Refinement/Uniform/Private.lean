@@ -39,21 +39,20 @@ theorem Private.move (h : Private E D σ q t c p k l i)
       Finset.mem_erase.2 ⟨fun e => hk (e ▸ hx), ha hx⟩)) ((hc.given_subset h.known.pool).trans hd)
   obtain ⟨hs, hl⟩ := h.known.env.made _ _ _ _ _ _ _ subset_rfl h.known.state he
   have hK := h.known.mono hd
-  exact ⟨hm.pool_eq.symm ▸ h.here, h.held, hD h.key, hD h.prev, hd h.zero, hK.env,
+  exact ⟨hm.pool_eq.symm ▸ h.here, h.held, hD h.key, hD h.prev, hK.env,
     hc.supports hK.pool ((MvLbl.supports_iff.1 hl).trans hsmall), hs.mono (Finset.coe_subset.2 hsmall)⟩
 
 theorem clean_here (σ : ConfigO) (t : ℤ) (p : Share) :
     (clean σ t p).pool.val t = some (⊥, (emp, p.2)) := FMap.val_insert_self _ _ _
 
 theorem Private.issue {d : Code Output} (hK : Known E D σ q) (ht : σ.pool.val t = some (d, p))
-    (hl : l ∈ D) (h0 : 0 ∈ D) (hk : k ∉ D) :
+    (hl : l ∈ D) (hk : k ∉ D) :
     Private E (insert k D) (σ.setThr t c (issued k (i, .inr l), p.2)) q t c
       (issued k (i, .inr l), p.2) k l i := by
   have hc : clean (σ.setThr t c (issued k (i, .inr l), p.2)) t (issued k (i, .inr l), p.2) =
       σ.setThr t ⊥ (emp, p.2) := by rw [clean, Cfg.setThr_setThr]
   obtain ⟨hi, _, hpart⟩ := Cfg.supports_thr hK.pool ht
-  refine ⟨FMap.val_insert_self _ _ _, rfl, Finset.mem_insert_self _ _, Finset.mem_insert_of_mem hl, ?_, ?_⟩
-  · rwa [Finset.erase_insert hk]
+  refine ⟨FMap.val_insert_self _ _ _, rfl, Finset.mem_insert_self _ _, Finset.mem_insert_of_mem hl, ?_⟩
   rw [Finset.erase_insert hk, hc]
   exact ⟨hK.env, Cfg.supports_setThr hK.pool hi (fun _ _ => Tree.smul_bot _) (by
     intro π hπ
@@ -75,7 +74,7 @@ theorem spawned_edit (hne : b ≠ t) (d : Code Output) (s x y : Share) :
   simp [h₁, h₂]
 
 theorem Private.park (h : Private E D σ q t (park k finish) p k l i)
-    (hb : b ∉ D) (hj : Join (parentPart p) (hdl World b 0) pp) :
+    (hb : b ∉ D) (hj : Join (parentPart p) (hdl World b done) pp) :
     Private E (insert b D) (spawned σ t b (ticket k (i, .inr l), emp) finish pp)
       q b ⊥ (ticket k (i, .inr l), emp) k l i := by
   have hd : D.erase k ⊆ (insert b D).erase k := Finset.erase_subset_erase k (Finset.subset_insert _ _)
@@ -83,22 +82,22 @@ theorem Private.park (h : Private E D σ q t (park k finish) p k l i)
   have hbs : b ∈ s := Finset.mem_erase.2 ⟨fun e => hb (e.symm ▸ h.key), Finset.mem_insert_self _ _⟩
   obtain ⟨ht, _, hpt⟩ := Cfg.supports_thr h.known.pool (clean_here σ t p)
   have hne : b ≠ t := fun e => hb (e.symm ▸ Finset.mem_of_mem_erase ht)
-  have hz : Supports (↑s : Set ℤ) (0 : ℤ) := fun _ hp => hp _ (hd h.zero)
+  have hz : Supports (↑s : Set ℤ) done := fun _ _ => rfl
   have same : supp (𝔸 := ℤ) (parentPart p) = supp ((emp : World), p.2) := by
     simp only [parentPart, supp_prod, supp_world]
     rfl
   have hp : Supports (↑s : Set ℤ) pp := by
     apply supports_iff_supp.2
-    rw [part_W1 w1 _ _ _ hj, same, supp_hdl, supp_name]
-    exact Finset.union_subset (hpt.trans hd) (Finset.insert_subset hbs (Finset.singleton_subset_iff.2 (hd h.zero)))
+    rw [part_W1 w1 _ _ _ hj, same, supp_hdl]
+    exact Finset.union_subset (hpt.trans hd) (Finset.insert_subset hbs (supp_subset hz))
   have hK := h.known.mono hd
   have hc := Cfg.supports_setThr (c := ⊥) (p := emp) hK.pool hbs (fun _ _ => Tree.smul_bot _)
     (fun π _ => NomSepAlg.smul_emp π)
-  have hT := Tbl.supports_thIns (e := (0, ThrE.running)) (Cfg.supports_tbl hK.pool) hbs
+  have hT := Tbl.supports_thIns (e := (done, ThrE.running)) (Cfg.supports_tbl hK.pool) hbs
     (fun π hπ => Prod.ext (hz π hπ) rfl)
   have hnew : Supports (↑s : Set ℤ) (spawned (clean σ t p) t b emp finish pp) :=
     Cfg.supports_setTok (Cfg.supports_setThr (Cfg.supports_withTbl hc hT) (hd ht) supFinish hp) hbs hz
-  refine ⟨?_, rfl, Finset.mem_insert_of_mem h.key, Finset.mem_insert_of_mem h.prev, hd h.zero,
+  refine ⟨?_, rfl, Finset.mem_insert_of_mem h.key, Finset.mem_insert_of_mem h.prev,
     hK.env, ?_, hK.state⟩
   · simp [spawned, Cfg.setTok, Cfg.setThr, Cfg.withTbl, hne]
   unfold clean
@@ -116,7 +115,7 @@ theorem Private.ret (h : Private E D σ q t ⊥ p k l i) (hne : t ≠ b)
   have hb : (clean σ t p).pool.val b = some (finish, pp) :=
     (FMap.val_insert_of_ne _ hne.symm _).trans ht
   obtain ⟨hbs, _, hpart⟩ := Cfg.supports_thr h.known.pool hb
-  refine ⟨(FMap.val_erase_of_ne _ hne).trans h.here, h.held, h.key, h.prev, h.zero,
+  refine ⟨(FMap.val_erase_of_ne _ hne).trans h.here, h.held, h.key, h.prev,
     h.known.env, ?_, h.known.state⟩
   unfold clean
   rw [return_edit hne]
