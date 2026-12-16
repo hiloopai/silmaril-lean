@@ -17,7 +17,6 @@ open scoped ProdAlg
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy}
 
 local notation "G" => system N
-local notation "E" => effects N
 
 /-- The machine's two possible results both leave the input heap intact.
 Adapted from Krishnaswami's Std.chSpec_valid. -/

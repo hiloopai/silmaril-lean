@@ -17,7 +17,6 @@ open scoped ProdAlg
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy}
 
 local notation "G" => system N
-local notation "E" => effects N
 
 /-- A syntactic obstruction indexed by an upper bound on the owned keys.
 It survives passing to a subheap at frame or read-only invariance. -/
@@ -103,8 +102,8 @@ private def Necessary {H : EffAlg (model N)} : Judg (model N) H → Prop
   | .reg _ _ r P _ => Pass r P
   | _ => True
 
-private theorem necessary {H : EffAlg (model N)} {j : Judg (model N) H}
-    (d : Der G H j) : Necessary j := by
+private theorem necessary (T : Specs (model N)) {H : EffAlg (model N)} {j : Judg (model N) H}
+    (d : Der { contracts N with ax := T.ax } H j) : Necessary j := by
   induction d with
   | op v e _ ih => exact op v e (.inl ih)
   | opFresh v e hf _ ih => exact op v e (.inr ⟨hf, ih⟩)
@@ -123,12 +122,12 @@ private theorem necessary {H : EffAlg (model N)} {j : Judg (model N) H}
     exact ih (γ, x) w D hx hw (bad_ren hb Ren.wk (γ, x) (by rw [Model.renEnv_wk]))
   | _ => first | exact trivial | intro γ w D h hd bad; cases bad
 
-theorem no_typing {H : EffAlg (model N)} (μ : Mode) (L : LTyR (model N) [addr] (.arr .unit))
-    (ε : H.E [addr]) : ¬ Der G H (.reg μ L (chooseFirst N) (input N) ε) := by
+theorem no_typing (T : Specs (model N)) {H : EffAlg (model N)} (μ : Mode) (L : LTyR (model N) [addr] (.arr .unit))
+    (ε : H.E [addr]) : ¬ Der { contracts N with ax := T.ax } H (.reg μ L (chooseFirst N) (input N) ε) := by
   intro d
   obtain ⟨a⟩ := (inferInstance : Nonempty N)
   let γ : (model N).env [addr] := ((), a)
-  apply necessary d γ (Heap.single a (.num 0)) {a}
+  apply necessary T d γ (Heap.single a (.num 0)) {a}
   · rw [input, mem_pt, val_numT]
     simp only [γ, Model.val, Model.var]
   · rw [Heap.single_dom]

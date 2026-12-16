@@ -51,16 +51,18 @@ theorem orientations :
     CellRules.Rule.commute (I := standard N) (C := Allocation.standardCells N) (G := contracts N)
       .ch .alloc .unit (numT 0) (.inl (.var .z)) .unit (tail N addr bit) separate.2⟩
 
-theorem total : On S₀ E Regular (.reg .tot (finish N) (allocateFirst N) (input N) (actFx .ch)) := by
+theorem total (T : Specs (model N)) :
+    On { contracts N with ax := T.ax } E Regular (.reg .tot (finish N) (allocateFirst N) (input N) (actFx .ch)) := by
+  let D := { contracts N with ax := T.ax }
   let d := Fx.detNb.both Fx.one
   let e := (actFx .ch).both d
   refine .subEffectReg (𝓔 := E) (ε := Fx.detNb.both e) ok ?_ ⟨fun h => h.elim, fun h => h.elim,
     fun _ => ⟨trivial, trivial, trivial, trivial⟩⟩
-  refine .conseq ok (.op (Sg := S₀) (𝓔 := E) (f := SEOp.alloc) (F := input N) (ε := e) ok (numT 0) .unit ?_)
+  refine .conseq ok (.op (Sg := D) (𝓔 := E) (f := SEOp.alloc) (F := input N) (ε := e) ok (numT 0) .unit ?_)
     (fun _ w hw => ⟨emp, w, rfl, hw, join_comm (join_emp w)⟩)
-  refine .conseq ok (.op (Sg := S₀) (𝓔 := E) (f := SEOp.ch) (F := .emp) (ε := d) ok .unit
+  refine .conseq ok (.op (Sg := D) (𝓔 := E) (f := SEOp.ch) (F := .emp) (ε := d) ok .unit
     (.inr (.var (.s .z))) ?_) ?_
-  · refine .conseq ok (.op (Sg := S₀) (𝓔 := E) (f := SEOp.free) (F := .top) (ε := Fx.one) ok
+  · refine .conseq ok (.op (Sg := D) (𝓔 := E) (f := SEOp.free) (F := .top) (ε := Fx.one) ok
       (.var (.s (.s .z))) .unit ?_) ?_
     · exact .conseq ok (.app ok (.stoup ok) .unit (Fx.one_le _)) (fun _ _ _ => trivial)
     rintro ⟨⟨γ, x⟩, y⟩ w ⟨p, _, hp, rfl, hj⟩
@@ -103,7 +105,7 @@ theorem equation : Der S₀ E (.eqReg (finish N) (allocateFirst N) (chooseFirst 
   have h := Der.sound equivariant noInvent Heap.w1 SSA.Std.w2 specs_valid (fun _ _ _ _ h => h.elim)
     (original (N := N))
   have hx : (system N).ax (finish N) (allocateFirst N) (chooseFirst N) (input N) :=
-    ⟨orientations.1, ValidReg.typ (sound (toDer total)), ValidReg.typ h⟩
+    ⟨orientations.1, ValidReg.typ (sound (toDer (total S₀))), ValidReg.typ h⟩
   have eq := Der.ax (𝓔 := E) (Subst.id [addr]) Assn.emp hx
   simpa only [RuleCorrespondence.subst_identity, Assn.substS_id, LTyR.substS_id, LTyR.star_emp, SSA.Std.star_emp] using eq
 
