@@ -24,19 +24,35 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 private theorem noReg : ¬ CRule.NoRoInv .eqEffectReg := fun h => h.2.1 rfl
 private theorem noLab : ¬ CRule.NoRoInv .eqEffectLab := fun h => h.2.2 rfl
 
-private theorem exactRight {r s : CTm T Γ l .reg} {δ : E.E Γ}
+private theorem exactRight {r s : CTm T Γ l .reg} {ν : Mode} {δ : E.E Γ}
     (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
-    (d : CDer Sg E Ax (.reg μ L r P ε)) (g : CDer Sg E Ax (.reg μ L s P δ)) :
+    (d : CDer Sg E Ax (.reg ν L r P ε)) (g : CDer Sg E Ax (.reg μ L s P δ)) :
     CDer Sg E Ax (.reg μ L s P ε) :=
   .eqEffectReg μ g (.symmReg (.law law (fun _ t => t)
-    (d.toMode_reg (.part μ)) (g.toMode_reg (.part μ)))) (d.toMode_reg (.part μ))
+    (d.toMode_reg (.part ν)) (g.toMode_reg (.part μ)))) (d.toMode_reg (.part ν))
 
-private theorem exactLeft {r s : CTm T Γ l .reg} {δ : E.E Γ}
+private theorem exactLeft {r s : CTm T Γ l .reg} {ν : Mode} {δ : E.E Γ}
     (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
-    (d : CDer Sg E Ax (.reg μ L s P ε)) (g : CDer Sg E Ax (.reg μ L r P δ)) :
+    (d : CDer Sg E Ax (.reg ν L s P ε)) (g : CDer Sg E Ax (.reg μ L r P δ)) :
     CDer Sg E Ax (.reg μ L r P ε) :=
   .eqEffectReg μ g (.law law (fun _ t => t)
-    (g.toMode_reg (.part μ)) (d.toMode_reg (.part μ))) (d.toMode_reg (.part μ))
+    (g.toMode_reg (.part μ)) (d.toMode_reg (.part ν))) (d.toMode_reg (.part ν))
+
+/-- For an inner law and a typed left side, finding any typing of
+the right side in the desired mode suffices to recover the original
+effect. The source and target modes can differ. -/
+theorem inner_right_iff {r s : CTm T Γ l .reg} {ν : Mode}
+    (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
+    (d : CDer Sg E Ax (.reg ν L r P ε)) :
+    CDer Sg E Ax (.reg μ L s P ε) ↔ ∃ δ, CDer Sg E Ax (.reg μ L s P δ) :=
+  ⟨fun h => ⟨ε, h⟩, fun ⟨_, h⟩ => exactRight law d h⟩
+
+/-- The corresponding rewrite test starting on the right. -/
+theorem inner_left_iff {r s : CTm T Γ l .reg} {ν : Mode}
+    (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
+    (d : CDer Sg E Ax (.reg ν L s P ε)) :
+    CDer Sg E Ax (.reg μ L r P ε) ↔ ∃ δ, CDer Sg E Ax (.reg μ L r P δ) :=
+  ⟨fun h => ⟨ε, h⟩, fun ⟨_, h⟩ => exactLeft law d h⟩
 
 theorem arrow_beta {r : CTm T (A :: Γ) l .reg} {v : Tm S .pure Γ A}
     (bound : E.WkBound) (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.app (.lam r) v) P ε)) :

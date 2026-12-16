@@ -81,12 +81,15 @@ inhabited environments), and `ThreadCongr` (congruence of generators).
   witnesses can introduce names before a fresh binder. A construction
   from a common body under two binders does not invert an arbitrary
   typing of one composite.
-* Most pinned equation rules require both partial endpoint typings.
-  Projecting one of those premises proves no transport result. In
-  several N→D proofs we first **construct** the target typing at a
-  possibly weaker grade, derive the inner equation at flag `false`,
-  and only then use `eqEffectReg` or `eqEffectLab`. This order is
-  necessary. Outer equations alone cannot perform the last step.
+* For an **inner region law** with one endpoint typed, use
+  `inner_right_iff` or `inner_left_iff`. Fix the desired output
+  mode. Existence of *any* D typing of the other side in that mode
+  is equivalent to derivability at the original grade. The source
+  mode can differ. This reduces each inner D grade test to a mode
+  test. It does not supply the missing typing. In the N→D proofs
+  we first **construct** a typing, derive the equation at flag
+  `false` with both partial typings, and only then transfer effects.
+  The outer flag has no such transfer rule.
 
 The index below partitions the constructors of three inductive types.
 Names in the first column are constructors of the type in the heading.
@@ -355,7 +358,10 @@ For a derivable inner equation the pinned `eqEffectReg` or
 after erasing effects. The semantic question T4 asks whether the
 equality relation preserves the effect predicates.
 
-[OuterSoundness][outer] proves standard soundness for both flags.
+[Krishnaswami’s `Std.keepsEff_teqEq`][teq] proves T4 for typed
+tree equality on the standard heap. [OuterSoundness][outer] uses
+this relation for the inner flag and proves standard soundness
+for both flags.
 For semantic pool equality, `region_effects` and `label_effects`
 give transfer in both directions for sequential denotations with
 `AdmitsEmptyTokens` at every relevant input. `effect_region` and
@@ -423,6 +429,7 @@ for title, path, n in [
 [law]: ../../../Silmaril/SSA/Krishnaswami/Conc/EqLaw/Thms.lean
 [ax]: ../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
 [effect]: ../../../Silmaril/SSA/Krishnaswami/Std/Eff/Thms.lean
+[teq]: ../../../Silmaril/SSA/Krishnaswami/Std/EqTEqEff/Thms.lean
 [stdbeta]: ../../../Silmaril/SSA/Krishnaswami/Std/MetaBeta/Thms.lean
 [stdrewrite]: ../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean
 [alloc]: ../../../Silmaril/SSA/RestrictiveExits/Allocating.lean

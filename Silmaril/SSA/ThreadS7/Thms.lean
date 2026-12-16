@@ -38,6 +38,22 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
   {Γ : Ctx S} {l k : S.LTy} {A B : S.Ty} {μ : Mode} {L : LTyR T.parts Γ l}
   {P : CAssn T Γ} {ε : E.E Γ}
 
+/-- For an inner law and a typed left side, finding any typing of
+the right side in the desired mode suffices to recover the original
+effect. The source and target modes can differ. -/
+theorem inner_right_iff {r s : CTm T Γ l .reg} {ν : Mode}
+    (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
+    (d : CDer Sg E Ax (.reg ν L r P ε)) :
+    CDer Sg E Ax (.reg μ L s P ε) ↔ ∃ δ, CDer Sg E Ax (.reg μ L s P δ) :=
+  Arguments.inner_right_iff law d
+
+/-- The corresponding rewrite test starting on the right. -/
+theorem inner_left_iff {r s : CTm T Γ l .reg} {ν : Mode}
+    (law : CLaw E Ax (CDer Sg E Ax) false L r s P)
+    (d : CDer Sg E Ax (.reg ν L s P ε)) :
+    CDer Sg E Ax (.reg μ L r P ε) ↔ ∃ δ, CDer Sg E Ax (.reg μ L r P δ) :=
+  Arguments.inner_left_iff law d
+
 /-- Contract an arrow application with its exact original effect. -/
 theorem arrow_beta {r : CTm T (A :: Γ) l .reg} {v : Tm S .pure Γ A}
     (bound : E.WkBound) (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.app (.lam r) v) P ε)) :
