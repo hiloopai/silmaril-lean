@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Package.Defs
+public import Silmaril.Dwarf.Package.Original.Thms
 import Silmaril.Proofs.Dwarf.Package.Probe
 import Silmaril.Proofs.Dwarf.Package.Select
 

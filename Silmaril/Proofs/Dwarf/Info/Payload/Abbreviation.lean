@@ -10,7 +10,7 @@ namespace Silmaril.Proofs.Dwarf.Info.Payload
 open Silmaril.Dwarf Silmaril.Dwarf.Info Silmaril.Dwarf.Info.Payload
 open Wire (Cursor)
 
-variable {c rest : Cursor} {p : Profile} {v : Version}
+variable {c rest : Cursor} {p : Profile} {v : Version} {vendor : Bool}
 
 private theorem declarations_sound {α : Type} {r : List α → Read.Parser (Option α)}
     {P : Cursor → Option α → Cursor → Prop} {xs : List α}
@@ -61,8 +61,8 @@ theorem unsigned_field {n : Nat} (ok : Read.field Wire.uleb c = .ok (n, rest)) :
   (Wire.uleb_iff ..).mp (field_iff.mp ok)
 
 theorem spec_sound {out : List Spec} {s : Option Spec}
-    (ok : Read.spec p v out c = .ok (s, rest)) : SpecBytes c s rest := by
-  unfold Read.spec at ok
+    (ok : Read.specWith vendor p v out c = .ok (s, rest)) : SpecBytes c s rest := by
+  unfold Read.specWith at ok
   obtain ⟨name, mid, hn, tail⟩ := bind_iff.mp ok
   obtain ⟨form, stop, hf, eq⟩ := bind_iff.mp tail
   dsimp only at eq
@@ -72,7 +72,7 @@ theorem spec_sound {out : List Spec} {s : Option Spec}
     obtain ⟨rfl, rfl⟩ := zeros
     cases eq
     exact ⟨mid, unsigned_field hn, unsigned_field hf⟩
-  · cases hh : Read.specError p v out name form <;> simp only [hh] at eq
+  · cases hh : Read.specErrorWith vendor p v out name form <;> simp only [hh] at eq
     · split at eq
       · rename_i implicitForm
         obtain ⟨ic, last, hc, result⟩ := bind_iff.mp eq
@@ -86,16 +86,16 @@ theorem spec_sound {out : List Spec} {s : Option Spec}
     · contradiction
 
 private theorem spec_nonzero {out : List Spec} {s : Spec}
-    (ok : Read.spec p v out c = .ok (some s, rest)) : s.name ≠ 0 ∧ s.form ≠ 0 := by
-  unfold Read.spec at ok
+    (ok : Read.specWith vendor p v out c = .ok (some s, rest)) : s.name ≠ 0 ∧ s.form ≠ 0 := by
+  unfold Read.specWith at ok
   obtain ⟨name, mid, _, tail⟩ := bind_iff.mp ok
   obtain ⟨form, stop, _, eq⟩ := bind_iff.mp tail
   dsimp only at eq
   split at eq
   · cases eq
-  · cases hh : Read.specError p v out name form <;> simp only [hh] at eq
+  · cases hh : Read.specErrorWith vendor p v out name form <;> simp only [hh] at eq
     · have nz : name ≠ 0 ∧ form ≠ 0 := by
-        unfold Read.specError at hh
+        unfold Read.specErrorWith at hh
         split at hh
         · contradiction
         · rename_i nonzero
@@ -109,9 +109,9 @@ theorem specs_sound {xs : List Spec} (ok : Read.specs p v c = .ok (xs, rest)) :
   declarations_sound (fun _ _ _ _ => spec_sound) ok
 
 private theorem abbreviation_full {out : List Abbreviation} {a : Option Abbreviation}
-    (ok : Read.abbreviation p v out c = .ok (a, rest)) :
+    (ok : Read.abbreviationWith vendor p v out c = .ok (a, rest)) :
     AbbreviationBytes c a rest ∧ ∀ x, a = some x → ∀ s ∈ x.specs, s.name ≠ 0 ∧ s.form ≠ 0 := by
-  unfold Read.abbreviation at ok
+  unfold Read.abbreviationWith at ok
   obtain ⟨code, i, hc, tail⟩ := bind_iff.mp ok
   dsimp only at tail
   split at tail
@@ -135,7 +135,7 @@ private theorem abbreviation_full {out : List Abbreviation} {a : Option Abbrevia
               simp only [beq_iff_eq]
               split <;> omega
             refine ⟨i, j, k, by simpa using nonzero, unsigned_field hc, unsigned_field ht, ?_,
-                    specs_sound hs⟩
+                    declarations_sound (fun _ _ _ _ => spec_sound) hs⟩
             rw [flagEq]
             exact (Wire.uint_iff ..).mp (field_iff.mp hb)
           · intro x eq
@@ -143,21 +143,26 @@ private theorem abbreviation_full {out : List Abbreviation} {a : Option Abbrevia
             exact declarations_all (fun _ _ _ _ => spec_nonzero) hs
 
 theorem abbreviation_sound {out : List Abbreviation} {a : Option Abbreviation}
-    (ok : Read.abbreviation p v out c = .ok (a, rest)) : AbbreviationBytes c a rest :=
+    (ok : Read.abbreviationWith vendor p v out c = .ok (a, rest)) : AbbreviationBytes c a rest :=
   (abbreviation_full ok).1
 
 theorem abbreviations_sound {xs : List Abbreviation}
     (ok : Read.abbreviations p v c = .ok (xs, rest)) : Declarations AbbreviationBytes c xs rest :=
   declarations_sound (fun _ _ _ _ => abbreviation_sound) ok
 
+theorem table_with {xs : List Abbreviation}
+    (ok : Read.abbreviationsWith vendor p v c = .ok (xs, rest)) : TableBytes c xs rest :=
+  ⟨declarations_sound (fun _ _ _ _ => abbreviation_sound) ok,
+    declarations_all (fun _ _ _ _ h => (abbreviation_full h).2 _ rfl) ok⟩
+
 theorem table_sound {xs : List Abbreviation}
     (ok : Read.abbreviations p v c = .ok (xs, rest)) : TableBytes c xs rest :=
-  ⟨abbreviations_sound ok, declarations_all (fun _ _ _ _ h => (abbreviation_full h).2 _ rfl) ok⟩
+  table_with (vendor := false) ok
 
 private theorem code_fresh {out : List Abbreviation} {a : Abbreviation}
-    (ok : Read.abbreviation p v out c = .ok (some a, rest)) :
+    (ok : Read.abbreviationWith vendor p v out c = .ok (some a, rest)) :
     a.code ∉ out.map Abbreviation.code := by
-  unfold Read.abbreviation at ok
+  unfold Read.abbreviationWith at ok
   obtain ⟨code, _, _, tail⟩ := bind_iff.mp ok
   dsimp only at tail
   split at tail
@@ -201,8 +206,12 @@ private theorem declarations_distinct {α : Type} {key : α → Nat}
       | some a => cases eq; exact ih (a :: out) _ (List.nodup_cons.mpr ⟨fresh ha, prior⟩) tail
   exact aux (c.remaining + 1) [] c (by simp) ok
 
+theorem codes_with {xs : List Abbreviation}
+    (ok : Read.abbreviationsWith vendor p v c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
+  declarations_distinct code_fresh ok
+
 theorem codes_distinct {xs : List Abbreviation}
     (ok : Read.abbreviations p v c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
-  declarations_distinct code_fresh ok
+  codes_with (vendor := false) ok
 
 end Silmaril.Proofs.Dwarf.Info.Payload

@@ -152,7 +152,8 @@ The checks certify the claims of **present** entries. They do not
 enforce all inclusion, exclusion or deduplication rules of §6.1.1.1–3,
 reconstruct v4 qualified member names, validate every origin edge's
 language-specific semantics, or prove that DIEs describe the program.
-Check intended emissions against independent compiler facts as well.
+Use [inventory comparison](name-coverage.md) to check intended emissions
+against independent compiler facts.
 Object discovery, DWP slicing and DWO ID authenticity are external.
 
 ## Reproduce

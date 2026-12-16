@@ -142,3 +142,5 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 780 \
   Krishnaswami599 Krishnaswami9BA KrishnaswamiB387 KrishnaswamiDec16 \
   KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
 ```
+
+For the next release see [concrete formulas, typing validity and fork scheduling](krishnaswami-stage-sound.md).

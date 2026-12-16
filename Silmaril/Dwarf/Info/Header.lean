@@ -15,6 +15,11 @@ def Kind.number : Kind → Nat
   | .splitCompile _ => 5
   | .splitType .. => 6
 
+/-- DWARF 4 partial units share the compilation unit header layout. -/
+def Header.infer (h : Header) (tag : Nat) : Header :=
+  if h.version == .v4 && h.kind == .compile && tag == 0x3c then
+    { h with kind := .partialUnit } else h
+
 /-- Length from the end of the initial length field, in bytes. -/
 def Header.unitLength (h : Header) : Nat :=
   h.stop - (h.id.start + h.format.lengthSize)
