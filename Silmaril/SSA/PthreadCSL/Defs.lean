@@ -25,6 +25,8 @@ structure Share where
 def whole : Share := ⟨1, one_pos, le_refl 1⟩
 def half : Share := ⟨1 / 2, Std.half_pos', Std.half_le_one⟩
 
+theorem two_halves : whole.amount = half.amount + half.amount := by norm_num [whole, half]
+
 noncomputable section
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
