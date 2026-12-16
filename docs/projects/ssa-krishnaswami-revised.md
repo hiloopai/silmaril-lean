@@ -10,6 +10,8 @@ for the original source revision, `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Use the [extensions](ssa-krishnaswami-extensions.md) to apply later
 results directly to the pinned judgments. The revised topics below use the
 later definitions. Both sets of theorems can be imported in the same file.
+See the [source ledger](compilers/ssa-v2/corrections.md) for the original
+sequence of changes.
 
 ## Names and imports
 
@@ -158,7 +160,7 @@ In `Thread.PoolLawGoals`, the eleven theorems named
 `poolLaw_detachReleaseRev` uses the precision in revised safety.
 `newlockDestroy` and `acquireRelease` require equivariance and W1.
 The four fields `forkJoin`, `forkFork`, `forkFirst` and `forkPast`
-remain open in this revision. `Std.CEqRev.sound_std_of_thr` requires
+have no individual proofs in the source at this revision. `Std.CEqRev.sound_std_of_thr` requires
 all fifteen, plus effect transfer, determinism and uniformity of pool
 equality where the corresponding rules are enabled. The general
 unbounded case of (P7), closed-program effect claims (T5) and ghost
@@ -184,6 +186,29 @@ Import `Silmaril.SSA.KrishnaswamiRevised.Compatibility.Concurrent.Thms`.
   order. Silmaril corrected the comment on `Ref.CEffAlgRev.LeEnv`
   accordingly. The order can depend on whether the assertion has a state.
 
+### Further Silmaril results about the raw fork laws
+
+Import [`Silmaril.SSA.RevisedForkLaws.Thms`](../../Silmaril/SSA/RevisedForkLaws/Thms.lean)
+for two consequences of the independent
+[thread-law proofs](../../Silmaril/SSA/ThreadLaws/Thms.lean).
+
+- `SSA.Ref.poolLaw_forkForkRev` proves a twelfth field, exchange of
+  forks, under equivariance and W1. It applies `PoolEqT.toRevised` to
+  `Silmaril.SSA.ThreadLaws.forkFork`.
+- `Silmaril.SSA.RevisedForkLaws.not_forkJoin` lifts the nested-fork
+  counterexample. On the empty part both trees satisfy revised safety.
+  Substitution enters both branches of the raw inner fork. The parallel
+  tree can reach bottom. The serial tree stalls without reaching bottom.
+  Thus `Silmaril.SSA.RevisedForkLaws.not_poolThreadLaws` rules out the full
+  record in the standard heap model with integer names, for **every**
+  choice of effects. In particular the full-record premise of
+  `Std.CEqRev.sound_std_of_thr` cannot hold in that model.
+
+This distinction matters for the scope of the counterexample. In the
+denotation of a typed fork, the child is sequenced with stop. The example
+refutes the more general raw-tree field. It does not refute the typed
+equation. `forkFirst` and `forkPast` are separate claims.
+
 ## Checking the release
 
 The [regressions and audit](../../tests/ssa/krishnaswami/Revisions.lean)
@@ -193,7 +218,8 @@ coverage of all six source trees, and traces types and proof bodies to
 their axioms. Kernel replay also checks the imported dependencies.
 
 ```sh
-lake --wfail build +Silmaril.SSA.KrishnaswamiRevised.Thms
+lake --wfail build +Silmaril.SSA.KrishnaswamiRevised.Thms +Silmaril.SSA.RevisedForkLaws.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/Revisions.lean
 lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiRevised.Thms
+lake env leanchecker --fresh Silmaril.SSA.RevisedForkLaws.Thms
 ```
