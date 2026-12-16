@@ -257,3 +257,7 @@ round-maps	Silmaril.SSA.KrishnaswamiPoolContexts.Thread.PoolUnifR.Thms	SSA.Pool	
 single-cas	Silmaril.SSA.KrishnaswamiPoolContexts.RA.Atomic.StageExample.Thms	SSA.Designated.RAV.Atomic	aEff casOnce_der casOnce_run casOnce_returns
 physical-triples	Silmaril.SSA.AtomicStageAdequacy.Typing.Thms	Silmaril.SSA.AtomicStageAdequacy	region label closed valid_matched
 map-back	Silmaril.SSA.LoopRetraction.Thms	SSA.LoopRetraction	Steps.all cancel Composites.of_noRoInv derive onRuns
+cas-competition	Silmaril.SSA.CASWinners.Thms	SSA.CASWinners	Flip.counted_iff Flip.exactly_one Flip.exits_iff Flip.total Flip.length
+exclusive-unlock	Silmaril.SSA.CASWinners.Thms	SSA.CASWinners	owner_unlock tenure_after_take tenure_after_exchange triple_admits_miss
+initialized-ownership	Silmaril.SSA.AtomicVisibility.Thms	SSA.AtomicVisibility	reaches_visible reachable_visible exits_visible mismatch_iff Example.all_exits
+signature-map	Silmaril.SSA.SignatureTransport.Logic.Thms	SSA.SignatureTransport	Restriction.keepsNames LogicMap.transport

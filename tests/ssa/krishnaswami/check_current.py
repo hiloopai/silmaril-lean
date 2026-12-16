@@ -101,7 +101,7 @@ def examples():
         ("comparisons/base-address-test", 1),
         ("comparisons/revisions-dec16", 2),
         ("krishnaswami-pool-contexts", 1), ("comparisons/atomic-stage-adequacy", 1),
-        ("comparisons/loop-retraction", 1),
+        ("comparisons/loop-retraction", 1), ("comparisons/atomic-visibility", 1),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),

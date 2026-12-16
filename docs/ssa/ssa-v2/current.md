@@ -6,11 +6,13 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Current comparison.** [Public main at `13df5be6eb`](https://github.com/hiloopai/silmaril-lean/commit/13df5be6eb11f0e44357d4513dcbc76981fecb5d)
+**Current comparison.** [Public main at `352432de23`](https://github.com/hiloopai/silmaril-lean/commit/352432de23a1bbda397d06f20a77bd4e9f1c17df)
 includes [Krishnaswami’s R8 and typed CAS proofs](krishnaswami-pool-contexts.md)
 at `9daa368d952fdf2143a269b7e345d5d424755cbb`.
 The [45-note revision at `a441ece4`](#which-pool-equality) has the same
-Lean tree. Each guide states which rules and model its theorems use.
+Lean tree. The [loop comparison](comparisons/loop-retraction.md)
+covers the later argument at `160b1704`. Each guide states which
+rules and model its theorems use.
 
 - [Remaining proof questions](#remaining-proof-questions)
 - [Sequential consistency (SC), typing, equations and scheduler outcomes](#sc-typing-and-runs)
@@ -42,18 +44,20 @@ A [weaker allocator](comparisons/base-insertion.md) or an
 [extra action](comparisons/base-extra-action.md)
 refutes wider structural claims. A failed retyping under these five
 contracts can still [admit the equation](comparisons/stage-isolated-observations.md).
-The threaded calculus takes the record equations as rules.
+The [S2 reduction at `c0daf590`](https://github.com/hiloopai/silmaril-lean/blob/c0daf59066ee4490e31dc4d7aa3f9cb1daafd676/Silmaril/SSA/BasePreservation/IsolatedCell/Thms.lean#L91-L94)
+and [record corollaries at `77d14af9`](https://github.com/hiloopai/silmaril-lean/blob/77d14af9c8d888a964919257fd48093f1f2d4aa5/Silmaril/SSA/BaseRuleRepair/Protected/Thms.lean)
+give no converse from the records to S2. The threaded calculus
+takes the record equations as rules.
 
 **Later concurrent text.** The CAS claims are in `concurrent/ra/cas.md`.
 Signature transport and uniformity concern the concurrent calculus.
 
 | Source claim | What still needs proof or a corrected statement |
 | --- | --- |
-| CAS §6, two children | For the closed `flip_cas`, show exactly one of the two competing updates writes, both winners are possible and unshare returns 1 or 2. The empty-protocol triple alone cannot enforce that result. Equality with primitive choice is a further question. |
-| CAS §7.1, exclusive unlock | Can `cas(k,1,0)` ever mismatch on an initialized run while the caller holds the exclusive resource? The [proved unlock](comparisons/cas-use-23870e57.md) uses exchange. A proof for CAS must rule out a readable **older** 0. |
-| CAS §6, prior visibility | Show that each message still has a witness among the share holders on runs from allocation. [Whole ownership alone](#what-a-whole-atomic-token-proves) is insufficient. The [lock analogue](../../../Silmaril/SSA/RAVLock/README.md) concerns a different resource. |
+| CAS §6, annotated `flip_cas` | The [erased pool result](comparisons/cas-winners.md) settles the competition. The text also claims the whole block types from empty resources to empty resources. Supply the fork and join derivation and specify how to return the test `x = 1`. The [pure instructions](../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean) have no equality test on stored values. Contextual equality with primitive choice is a further question. |
+| CAS §7.1, exclusive unlock | [Continuous ownership after acquisition](comparisons/cas-winners.md#cas-unlock-in-71) suffices. The claim for **arbitrary typed owners** still needs a proof that all transfers carry enough of the acquisition view to exclude every older readable 0. The [exchange unlock](comparisons/cas-use-23870e57.md) needs no such argument. |
 | Signature transport, theorems §6.6 | X0 asks for annotated term denotations to commute with renaming. X2 asks that restriction preserve model laws and specification validity. X3 then follows by instantiation. X4 asks for correspondence of steps and reflection as well as preservation of safety, outcomes and pool order. [X5](comparisons/designations-311db28d.md) transports **erased** equations when both designations and axiom images match. |
-| Annotated derivations X1 | **False** for arbitrary rule sets with only a generator bound. [Changing just action grades](comparisons/action-grade-bound.md) works with exact agreement or permission for region effect weakening. At a fixed erased signature and thread model, [LogicMap.transport](annotated-transport.md) changes annotated contracts, grades and axioms. Check the enabled rules for consequence, exact predicate summaries and axiom images. Changing the erased signature remains separate. |
+| Annotated derivations X1 | **False** with only a generator bound and arbitrary unchanged rules. [One read](comparisons/action-grade-bound.md) separates the requested grades. [Signature transport](signature-transport.md) proves X1 with matching designations, a restricted observation policy and a logic map. Check consequence and effect weakening for inexact contracts and grades, exact predicate summaries where required, and axiom images. [Logic-only transport](annotated-transport.md) keeps the erased signature fixed. |
 | Outer loop uniformity | **False** as an unrestricted semantic principle even with progress. A pure map can forget private names needed by an infinite observer. [Name preservation suffices](comparisons/outer-uniformity.md). [On the standard heap](comparisons/uniform-derivations.md), given a typed outer square, only forward `DivAt` and `Infs` remain for the four-observation implication. An inner square or a source variant suffices. The history counterexample has no inner proof of the square. |
 
 Two further hand arguments need more precise premises.
@@ -133,6 +137,8 @@ extending contextual `outPlus` to RA are separate questions.
 | A region or label typed at the atomic stage | [Stage validity](krishnaswami-stage-sound.md) at either mode excludes `roInv`, `eqEffectReg` and `eqEffectLab` at flag `false`. [Generic safety](lockset-runs.md) needs only the first exclusion. Silmaril’s [physical RA and strong SC triples](comparisons/atomic-stage-adequacy.md) cover each region or label input from a heap precondition with empty cells and thread resources. RA requires a current owned part. The frame may be stale. Neither mode guarantees termination. |
 | A closed typed atomic region | Krishnaswami’s [framed run triples](krishnaswami-run-triples.md#a-closed-program-on-the-atomic-machine) use an arrow exit and a heap precondition with empty protocol cells, empty thread resources and the initial obligation. Start with a current owned part and any compatible frame. No reachable fault. Every nominal exit has a fresh representative preserving the frame. Currency is guaranteed on the returned main part. The three typing exclusions above still apply. |
 | Single CAS, §8.2 item 11 | [`casOnce_der`, `casOnce_run`, `casOnce_returns`](krishnaswami-pool-contexts.md#what-can-the-cas-program-return) cover the lock protocol with effect algebra `aEff`. The triple uses empty axioms. At **any** memory and view there is no RA fault. On exit the result is success or mismatch 1. The theorem neither forces an exit nor decides which branch is reachable. |
+| Two competing CAS operations, §6 | On the [closed erased RA pool](comparisons/cas-winners.md#the-two-forks-in-6) with a fresh zero, exactly one child writes, either can win and unshare returns 1 or 2. The pool finishes in nine steps without a fairness premise. On an existing history both comparisons can miss. |
+| A binary lock with a view-monotone, exclusive resource, §7.1 | [`owner_unlock`](comparisons/cas-winners.md#cas-unlock-in-71) gives a possible success. It is forced exactly when **every** free entry predates the owner’s view. A winning acquisition establishes this while the thread survives and owns the resource at every history change. The snapshot triple must allow a miss. |
 | Ghost observations or independent designations | [Decision 68](comparisons/interpreted-actions-2920f0f3.md) requires observable predicates at the atomic stage to survive dropping protocol cells. See Silmaril’s [guarded](comparisons/mixed-derivations.md) and [designated](comparisons/mixed-designations.md) proofs, including the additional `ReadOrbit` premise with `roInv`. |
 
 Earlier clients remain available for [marked terms](comparisons/revisions-dec16.md),
@@ -144,8 +150,15 @@ Earlier clients remain available for [marked terms](comparisons/revisions-dec16.
 
 ### What a whole atomic token proves
 
-CAS §6 sketches a property of **runs** in which each transfer carries
-the giver’s view. Silmaril’s [snapshot test](../../../Silmaril/SSA/WholeToken/Thms.lean)
+**Prior visibility (RA-V) holds on initialized runs.** Silmaril’s
+[proof of CAS §6](comparisons/atomic-visibility.md) starts in a fitting
+cell-free world with monotone posts. Every reachable physical pool has
+a compatible world up to renaming. Along any chain of the allowed
+ownership transfers, a thread with the whole token already sees
+every timestamp and publication in that location’s live history.
+For pre-existing cells supply the initial `Covered` invariant.
+
+The transfer history matters. Silmaril’s [snapshot test](../../../Silmaril/SSA/WholeToken/Thms.lean)
 uses the empty protocol. Currency of the owner, a whole token, a split
 and `AtInv` together require exactly a chain and visibility of its first
 timestamp. With messages 0 then 1, a CAS expecting 1 can still report 0.
@@ -421,7 +434,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1108 names, 229 individual imports, 79 worked examples**. Set `JOBS` to run
+Expect **1124 names, 232 individual imports, 80 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
