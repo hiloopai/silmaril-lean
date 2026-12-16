@@ -4,7 +4,7 @@ public import Silmaril.SSA.SSAClosurePaths.Registers.Defs
 
 /-! Global reads of an older activation survive writes in its strict descendants. -/
 
-public section
+@[expose] public section
 
 namespace SSA.Closure.Paths.Proofs
 
