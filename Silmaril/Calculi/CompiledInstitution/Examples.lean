@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Calculi.CompiledInstitution.Thms
+public import Silmaril.Calculi.CompiledInstitution.Annotated
 public import Silmaril.SSA.CalculusInstitution.Examples
 
 /-! Exact syntax collisions, a typed non-image and relational countermodels. -/
@@ -25,6 +25,11 @@ theorem erasure_collision (b : Backend) :
       b.compile (hidden S ε .unit) = b.compile (hidden S ε .zero) := by
   refine ⟨fun h => ?_, by cases b <;> rfl⟩
   cases h
+
+/-- Exactly the lost summand distinguishes the two native typing derivations. -/
+theorem annotated_separated :
+    Annotated.compile (hidden S ε .unit) ≠ Annotated.compile (hidden S ε .zero) :=
+  fun h => (erasure_collision S ε iter).1 ((Annotated.equations ε S).injective h)
 
 def nested : Source ε S := ⟨([], .unit), .let_ (.let_ .unit .unit) .unit, .unit⟩
 
