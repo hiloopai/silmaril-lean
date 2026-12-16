@@ -1,0 +1,70 @@
+module
+
+import Silmaril.SSA.ConcurrentAudit.Thms
+import Silmaril.SSA.HeapOwnership.Thms
+
+/-! Public clients of the new proofs for Neel Krishnaswami's concurrent *ssa-v2*. -/
+
+namespace SSA.ConcurrentAudit.Client
+
+open Nom SepAlg Machine SSA.Std
+open scoped ProdAlg
+
+open ExecutionComparison.Choice in
+example : M.TripleTotal (Tree.dagger Variant.body (.inl ())) {emp} (emptyPart Unit) ∧
+    ¬ ∃ (I : ℕ → Set (Variant.State × W)) (k : ℕ), (Sum.inl (), emp) ∈ I k ∧
+      ∀ x n, M.Triple (Variant.body x) {h | (x, h) ∈ I n}
+        (sumPost (emptyPart Unit) {p | ∃ j, j < n ∧ p ∈ I j}) := by
+  refine ⟨Variant.total _, ?_⟩
+  rintro ⟨I, k, mem, dec⟩
+  exact Variant.no_nat_variant I _ dec k mem
+
+-- The cell is absent. No valid typing of a first exhale is asserted.
+private noncomputable abbrev Q := ptF (0 : ℕ) (.num 1)
+
+example :
+    let take := (model ℕ).exhale .unit Q
+    let give := (model ℕ).inhale .unit Q
+    (model ℕ).Mt.AgreeNom {0} (take.bind fun _ => give.bind fun _ => take.bind fun _ => give)
+      (take.bind fun _ => give) emp := by
+  exact havoc_idem equivariant noInvent Heap.w1 Std.w2 (HeapOwnership.ptF_determinate ..)
+    ((supp_ptF 0 (.num 1)).trans (by simp [Val.supp_num])) (by simp [NomSepAlg.supp_emp])
+
+example {c d : Guess.T} {D : Finset ℕ} {h : Heap ℕ}
+    (hc : Supports (↑D : Set ℕ) c) (hd : Supports (↑D : Set ℕ) d)
+    (hs : ∀ (π : FinPerm ℕ) (φ : Guess.F) (p : Part ℕ (Heap ℕ) Guess.F),
+      p ∈ (thr ℕ).sem φ → π • p ∈ (thr ℕ).sem (π • φ))
+    (e : Pool.Equiv Guess.M (thr ℕ).sem D (Tree.thrF c) (Tree.thrF d)
+      (h, (Guess.observer.part false).2)) :
+    Guess.M.Agree c d {h} :=
+  pool_fixed mt_equivariant mt_noInvent Heap.w1 hs hc hd e
+
+open Observations in
+example : (Seg.Obs.dagger (fun _ _ => True) (feedback 1) ()).inf = False :=
+  propext ((feedback_inf 1).trans (by decide))
+
+open Guess in
+example : Pool.Ends M (thr ℕ).sem observer {0, 2} (one before emp) false (done 1) true ∧
+    ¬ Pool.Ends M (thr ℕ).sem observer {0, 2} (one after emp) false (done 1) true ∧
+    ¬ observer.Named {0, 2} :=
+  ⟨ends_before, not_ends_after _, not_named⟩
+
+open Ref DeterministicRule in
+example (ε : (eff ℕ).E Release.Γ) :
+    CValidRegT (unitExit (thr ℕ) Release.Γ) (Release.term ℕ) (Release.pre ℕ) ∧
+    ¬ CDer (specs ℕ) (eff ℕ) (ax ℕ) (.reg .tot (unitExit (thr ℕ) Release.Γ)
+      (Release.term ℕ) (Release.pre ℕ) ε) :=
+  ⟨Release.valid ℕ, Release.not_typed ℕ ε .tot⟩
+
+open Ref DeterministicRule in
+example (b : Bool) :
+    CDer (specs ℕ) (eff ℕ) (ax ℕ) (.eqReg b (unitExit (thr ℕ) [])
+      (Fork.parallel ℕ) (Fork.serial ℕ) (Fork.pre ℕ)) ↔ b = true := by
+  cases b
+  · exact iff_of_false (Fork.no_inner ℕ) (by decide)
+  · exact iff_of_true (Fork.outer ℕ) rfl
+
+example : (∀ a, Ends.M.PersAct a) ∧ ¬ Ends.M.KeepsSeg Ends.sem Ends.M.psiDet Ends.gen :=
+  ⟨fun a => (Ends.localAct a).persAct, Ends.not_keepsSeg⟩
+
+end SSA.ConcurrentAudit.Client
