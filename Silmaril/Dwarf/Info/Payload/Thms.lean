@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Info.Payload.Fields
 import Silmaril.Proofs.Dwarf.Info.Payload.Entries
+import Silmaril.Proofs.Dwarf.Info.Payload.Units
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
 import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
 
@@ -67,5 +68,12 @@ theorem attributes_iff {ss : List Spec} {attrs : List Attribute} :
 theorem event_sound {table : List Abbreviation} {parent : Option Nat} {ev : Event}
     (ok : Read.event e h table parent c = .ok (ev, rest)) : EventBytes e h table c ev rest :=
   Proofs.Dwarf.Info.Payload.event_sound ok
+
+/-- Every decoded DIE is backed by its exact payloads in the original
+section and by a terminated table at the declared abbreviation offset. -/
+theorem decode_payloads {p : Profile} {sections : Sections} {obj : Nat} {s : Space}
+    {us : List DebugUnit} (ok : decode p e sections obj s = .ok us) :
+    ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitBytes sections e data u :=
+  Proofs.Dwarf.Info.Payload.decode_payloads ok
 
 end Silmaril.Dwarf.Info.Payload

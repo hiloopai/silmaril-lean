@@ -92,4 +92,21 @@ def EventBytes (e : Endian) (h : Header) (table : List Abbreviation)
     ∃ decl ∈ table, decl.code = d.code ∧ decl.tag = d.tag ∧ decl.children = d.children ∧
       ∃ mid, Unsigned c d.code mid ∧ Attributes e h decl.specs mid d.attrs rest
 
+/-- A contiguous sequence of entry and close events ending exactly at
+the contribution limit. -/
+inductive Events (e : Endian) (h : Header) (table : List Abbreviation) :
+    Cursor → List Event → Cursor → Prop
+  | done {c} (finished : c.pos = c.limit) : Events e h table c [] c
+  | cons {c ev mid es rest} (head : EventBytes e h table c ev mid)
+      (tail : Events e h table mid es rest) : Events e h table c (ev :: es) rest
+
+/-- A complete unit's DIE bytes and the abbreviation table they use,
+starting at the declared offset in the caller's original section. -/
+def UnitBytes (sections : Sections) (e : Endian) (data : ByteArray) (u : DebugUnit) : Prop :=
+  ∃ (abbr endAbbr start stop : Cursor) (table : List Abbreviation),
+    sections .abbrev = some abbr.data ∧ abbr.pos = u.header.abbrevOffset ∧
+    abbr.limit = abbr.data.size ∧ Declarations AbbreviationBytes abbr table endAbbr ∧
+    start.data = data ∧ start.pos = u.root.pos ∧ start.limit = u.header.stop ∧
+    Events e u.header table start (.entry u.root :: u.body) stop
+
 end Silmaril.Dwarf.Info.Payload

@@ -228,23 +228,28 @@ def unit (p : Profile) (e : Wire.Endian) (sections : Sections) (fmt : Wire.Forma
   let .entry root ← event e h table none | throw (.invalid "null root")
   let h := if h.version == .v4 && h.kind == .compile && root.tag == 0x3c then
       { h with kind := .partialUnit } else h
-  let body ← scan (fun (st : List Nat × List Event) => do
+  let body ← scan (step e h table) (root.opens [], [])
+  return ⟨h, root, body⟩
+where
+  step (e : Wire.Endian) (h : Header) (table : List Abbreviation)
+      (st : List Nat × List Event) : Parser (List Event ⊕ (List Nat × List Event)) := do
     if (← get).remaining == 0 then return .inl st.2.reverse
     let ev ← event e h table st.1.head?
     let stack := match ev with
       | .entry d => d.opens st.1
       | .close .. => st.1.drop 1
-    return .inr (stack, ev :: st.2)) (root.opens [], [])
-  return ⟨h, root, body⟩
+    return .inr (stack, ev :: st.2)
 
 def units (p : Profile) (e : Wire.Endian) (sections : Sections)
     (objectId : Nat) (space : Space) : Parser (List DebugUnit) :=
-  scan (fun (out : List DebugUnit) => do
+  scan step []
+where
+  step (out : List DebugUnit) : Parser (List DebugUnit ⊕ List DebugUnit) := do
     if (← get).remaining == 0 then return .inl out.reverse
     let start := (← get).pos
     let (fmt, body) ← field (Wire.contribution e)
     let (u, _) ← unit p e sections fmt ⟨objectId, space, start⟩ body
-    return .inr (u :: out)) []
+    return .inr (u :: out)
 
 end Read
 
