@@ -6,6 +6,9 @@ the kernel-checked contracts. [The client](../../../examples/dwarf/Types.lean)
 constructs a recursive LP64 record and a visitor prototype.
 The [entry checker](#check-decoded-type-entries) connects a narrower profile
 to Info and Location. Its client runs on real linked images.
+For sized C and C++ objects, the [static layout extractor](type-layout.md)
+builds the graph from DIEs and checks alignment, nonvirtual bases, access,
+bit fields and fixed arrays against independent compiler facts.
 
 ## What success means
 
@@ -119,7 +122,7 @@ missing size of a complete object or unsupported expression must fail
 normalization. Do not turn it into void, an anonymous member, an incomplete
 declaration or zero. A declaration is evidence of an incomplete type only.
 
-The model omits type names and alignment, base bit padding, address classes,
+The core graph omits type names and alignment, base bit padding, address classes,
 endianness overrides, calling conventions, parameter passing, inheritance,
 static members, member functions and variants. It does not check enum value
 ranges, scalar representation or which member types a language allows as

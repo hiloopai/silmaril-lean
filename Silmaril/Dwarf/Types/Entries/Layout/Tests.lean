@@ -64,3 +64,22 @@ example : probe { start := 10 } = some (.inl (.graph .mismatch)) := by decide +k
 example : Compatible 24 12 6 3 := by decide +kernel
 example : ¬Compatible 16 4 8 4 := by decide +kernel
 example : ¬Compatible 4 0 8 4 := by decide +kernel
+
+-- Transform a leaf to test the bound predicate in isolation. The owning CU
+-- has no language default, so an omitted lower bound must fail.
+private def bounds (attrs : List Info.Attribute) : Option Bool := do
+  let us ← (Info.decode .standard .little (sections {}) 0 .info).toOption
+  let cat : Info.Catalog := { units := us }
+  let d ← (cat.resolve src (.unitRelative 13)).toOption
+  let r := { d with die.tag := 0x21, die.attrs := attrs }
+  let c := context ⟨cat, fun _ => sections {}, .little⟩ #[] .low
+  return decide (Bounds c ⟨#[]⟩ r 3)
+
+private def value (code n : Nat) : Info.Attribute := ⟨code, 0x0b, .unsigned n⟩
+
+example : bounds [value 0x22 0, value 0x2f 2] = some true := by decide +kernel
+example : bounds [value 0x22 0, value 0x37 3] = some true := by decide +kernel
+example : bounds [value 0x37 3] = some false := by decide +kernel
+example : bounds [value 0x22 1, value 0x37 3] = some false := by decide +kernel
+example : bounds [value 0x22 0, value 0x2f 2, value 0x37 3] = some false := by decide +kernel
+example : bounds [value 0x22 0, ⟨0x37, 0x18, .octets [0x33]⟩] = some false := by decide +kernel
