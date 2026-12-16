@@ -157,5 +157,45 @@ def CompactFault (m : RAV.Mem A) (V : RA.View A) : Event A → Prop
   | .alloc _ v => (RAV.mach A).step ⟨SEOpD16.alloc, (v, V)⟩ m = none
   | .free x => (RAV.mach A).step ⟨SEOpD16.free, (x, V)⟩ m = none
 
+/-! ## Finite schedules of memory actions -/
+
+variable {I : Type} [DecidableEq I]
+
+/-- A fork only copies the view to a fresh thread ID. There is no program syntax. -/
+inductive Label (I A : Type) where
+  | act (i : I) (e : Event A)
+  | fork (parent child : I)
+
+/-- A condition on the observed list, independent of either execution. -/
+inductive FreshTrace : Finset A → List (Label I A) → Finset A → Prop where
+  | nil {D} : FreshTrace D [] D
+  | act {D E i e es} : Event.allowed D e → FreshTrace (e.reserve D) es E →
+      FreshTrace D (.act i e :: es) E
+  | fork {D E i j es} : FreshTrace D es E → FreshTrace D (.fork i j :: es) E
+
+abbrev Table (I A : Type) := FMap I (RA.View A)
+
+/-- The two tables have the same thread IDs and related views at each ID. -/
+structure Tables (J : Archive A) (T S : Table I A) : Prop where
+  absent : ∀ i, T.val i = none ↔ S.val i = none
+  present : ∀ {i U V}, T.val i = some U → S.val i = some V → Views J U V
+
+/-- Schedule memory actions by thread ID. Each action uses the saved view,
+and updates just that entry. Fork is the view rule of Fig. 2. -/
+inductive Trace {M : Type} (step : M → RA.View A → Event A → M → RA.View A → Prop) :
+    M → Table I A → List (Label I A) → M → Table I A → Prop where
+  | nil {m T} : Trace step m T [] m T
+  | act {m T i V e n W es r R} : T.val i = some V → step m V e n W →
+      Trace step n (T.insert i W) es r R → Trace step m T (.act i e :: es) r R
+  | fork {m T i j V es r R} : T.val i = some V → T.val j = none →
+      Trace step m (T.insert j V) es r R → Trace step m T (.fork i j :: es) r R
+
+/-- An existential successful prefix followed by the specified faulting access.
+A read's value field is ignored by both fault predicates. -/
+def ReachesFault {M : Type} (step : M → RA.View A → Event A → M → RA.View A → Prop)
+    (fault : M → RA.View A → Event A → Prop) (m : M) (T : Table I A)
+    (es : List (Label I A)) (i : I) (e : Event A) : Prop :=
+  ∃ n S V, Trace step m T es n S ∧ S.val i = some V ∧ fault n V e
+
 end
 end SSA.RAF
