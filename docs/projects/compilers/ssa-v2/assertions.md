@@ -587,7 +587,8 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   heaps and extensions of local-state completeness to deallocation
   and preconditions. `Pointers.not_typical` distinguishes models
   with infinite data but different pointer laws. Fix the data laws
-  before comparing the heap models.
+  before comparing the heap models. The [subsequent C1 and C2 results](README.md#results-published-after-the-replay)
+  narrow these questions.
 - [x] (C1) [Fixed heap class](../../ssa-heap-typicality.md).
   `typical` transfers validity of real regions including recursion
   with fixed finite-map heaps, data laws and singleton points-to.

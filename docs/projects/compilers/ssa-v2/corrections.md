@@ -475,6 +475,7 @@ followed by remapping its back edges with the second body at
   feedback type. No uniform bound on successors, branching
   restriction on environment moves, locality or name retention
   is required.
+  See also the [results published after the replay](README.md#results-published-after-the-replay).
 - [ ] **Conjecture** Under locality and the round equation,
   does forward divergence transfer with infinitely many
   successor classes? The first counterexample violates

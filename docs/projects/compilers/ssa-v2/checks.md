@@ -227,6 +227,53 @@ The other 174 are Silmaril additions. See the
   687 declarations. This last file runs an audit. The ordinary
   proofs are replayed in Y6.
 
+At [`654d69e`](https://github.com/hiloopai/silmaril-lean/commit/654d69ec2182eaddc8021c1593cd33d2847fe366)
+the client checked **1,644 names through 691 imports**. Batches
+Z1–Z13 add 269 theorems and one definition. Of these, 56
+are adaptations of Krishnaswami’s later proofs. The
+[16 December changes](corrections.md#source-changes-of-16-december-2026)
+explain how to resolve paths and names for the two newer versions.
+
+- Strict builds, fresh kernel replay and the transitive axiom
+  audit passed for each batch. Only `propext`, `Classical.choice`
+  and `Quot.sound` occurred. Scoped `make check` passed with
+  the 35 roots. The local sources in each replay, toolchain
+  and Lake configuration matched this commit byte for byte.
+- Z1–Z13 cover 4,214 distinct Silmaril modules, including
+  all ten changed modules from the earlier replays and the
+  imports of all 18 affected selections. The union with
+  N–Y9 contains 7,576 modules. The pinned umbrella and
+  its dependency sources are unchanged.
+- Every one of the 576 and 583 distinct topic headers in
+  the respective version maps belongs to the corresponding
+  umbrella’s imports. The [December audit](../../../../tests/ssa/krishnaswami/Dec16.lean)
+  checked 56,971 constants across four versioned trees.
+  The [second audit](../../../../tests/ssa/krishnaswami/B387.lean)
+  checked 57,445 across five. Each also covers eight
+  retained topics absent from the corresponding source.
+  These checks concern the public port. The linked port
+  guides report the comparisons to the original types.
+- All 16 self-contained Lean blocks with imports in the
+  comparison guides passed with warnings as errors.
+  The [mixed Sail audit](../../../../tests/ssa/sail-mixed-scheduler/Audit.lean)
+  and [client](../../../../tests/ssa/sail-mixed-scheduler/Client.lean)
+  passed. Building `+Silmaril.Proofs.SSA.SSAClosure.Axioms`
+  separately checked 943 declarations.
+
+**Amendment of 16 December.** At [`07f231d`](https://github.com/hiloopai/silmaril-lean/commit/07f231d054939f326e6fb13b756ca89370a31833)
+the same client checked **1,676 names through 700 imports**.
+Batch Z14 adds 32 new Silmaril theorems concerning
+[bracketed locks](../../../../Silmaril/SSA/RALockTranslation/README.md),
+[two total typings](../ssa-total-exits.md),
+[expression separation](../ssa-expression-reflection.md) and
+[threaded derivations](comparisons/contexts.md#laws).
+Strict builds, scoped `make check`, fresh replay and the same
+axiom audit passed for its four roots. This batch includes
+the five changed dependencies and every import of the 11
+affected selections. The union with N–Z13 is **7,629**
+modules. All 16 comparison clients passed again, as did
+the standalone examples for the first three additions above.
+
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `610948c` | A · Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
@@ -262,6 +309,20 @@ The other 174 are Silmaril additions. See the
 | `d490c20` | Y7 · Executions, segments and pool feedback | 2 | 660 | 15,196 | 10,783 |
 | `d490c20` | Y8 · MLIR graph classes, arity checks, lexical reduction and nonrefinement | 4 | 1,594 | 60,092 | 34,470 |
 | `d490c20` | Y9 · Base weakening, reset laws, pool observations and RA | 10 | 1,138 | 30,474 | 21,267 |
+| `654d69e` | Z1 · Native and extrinsic MLIR regions | 2 | 496 | 23,926 | 13,880 |
+| `654d69e` | Z2 · Flat paths, divergence and invocation histories | 1 | 582 | 18,414 | 10,135 |
+| `654d69e` | Z3 · Base and threaded rules, sequential lifting and existing-cell completeness | 4 | 1,057 | 31,103 | 22,734 |
+| `654d69e` | Z4 · Moving frames, shared histories, stores and stationary cuts | 5 | 861 | 21,688 | 15,528 |
+| `654d69e` | Z5 · Powerset completeness tests | 1 | 378 | 10,203 | 6,736 |
+| `654d69e` | Z6 · Lexical region reflection and allocation chains | 2 | 745 | 24,383 | 17,223 |
+| `654d69e` | Z7 · December calculus, weakening, loop counterexamples and finite branching | 5 | 2,520 | 63,418 | 45,004 |
+| `654d69e` | Z8 · Ghost witnesses and blocking | 1 | 391 | 8,945 | 6,062 |
+| `654d69e` | Z9 · Mixed Sail turns, exact stores and arbitrary exit refinements | 3 | 1,345 | 50,020 | 33,079 |
+| `654d69e` | Z10 · Extensionality and typing | 1 | 911 | 27,588 | 19,653 |
+| `654d69e` | Z11 · Ordered MLIR effects and closure conversion | 4 | 515 | 26,105 | 15,381 |
+| `654d69e` | Z12 · Contextual β and vector refill | 3 | 1,078 | 33,018 | 23,383 |
+| `654d69e` | Z13 · Later RA frames and all thread laws, M9 and allocation exchange | 3 | 2,654 | 66,410 | 47,877 |
+| `07f231d` | Z14 · Total S8, lock translation, expressions and threaded receiver rules | 4 | 1,235 | 31,411 | 22,677 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -296,17 +357,17 @@ results outside these replay batches.
 
 To reproduce an earlier result, keep a copy of this ledger **outside**
 the checkout. The archived library commits predate the updated indices.
-In a clean checkout at one of the four linked commits, set `LEDGER`
+In a clean checkout at one of the six linked commits, set `LEDGER`
 to the absolute path of that copy and `SNAPSHOT` to the first seven
 characters of the commit. In a current checkout the defaults test
-all four sets together. The client builds the selected headers
+all six sets together. The client builds the selected headers
 and inspects each name through its listed import alone. Set
 `JOBS` to run that many clients in parallel.
 
 ```sh
 set -eu
 ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
-snapshot=${SNAPSHOT:-d490c20}
+snapshot=${SNAPSHOT:-07f231d}
 lake env python3 - "$ledger" "$snapshot" <<'PY'
 import csv
 from collections import defaultdict
@@ -317,7 +378,7 @@ import subprocess
 import sys
 
 ledger, snapshot = Path(sys.argv[1]), sys.argv[2]
-counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374}
+counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374, "654d69e": 1644, "07f231d": 1676}
 earlier = {"610948c", "45584be", "ff56aab", "26f95f6", "dc94879",
            "524346a", "0ade77f"}
 versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
@@ -375,10 +436,10 @@ lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh 
 
 ### Comparisons after the replay
 
-The cutoff for the **later** entries is
+The intermediate comparison following batch Y9 used
 [`a4489a66ac174443ec8fbebb048054921de668e5`](https://github.com/hiloopai/silmaril-lean/commit/a4489a66ac174443ec8fbebb048054921de668e5)
-(16 December 2026). The [indexed replays](roots.tsv) still end at
-`d490c20`. At the cutoff, strict builds passed for the following
+(16 December 2026). Z1–Z13 include these topics in a subsequent
+fresh replay. At the intermediate cutoff, strict builds passed for the following
 changes, as did the standalone Lean examples in the comparison
 guides. The client below checked the transitive axiom sets of eight
 selected declarations. All used only the three permitted axioms.
@@ -420,6 +481,36 @@ import Silmaril.SSA.KrishnaswamiDec16.RA.ViewMono.Thms
 #print axioms SSA.RAV.Over.rSafeDTot_iff
 #print axioms SSA.RAV.Over.ctxEq_iff
 #print axioms SSA.RAV.not_rSafeD_view_mono_write
+LEAN
+```
+
+### When a raw read preserves the entire store
+
+At the revision of Z9, the two moving-frame tests below agree
+for a read versus a constant return. Both are equivalent to
+[the same payload and view condition](comparisons/ra.md#the-six-heap-equations-at-exact-stores).
+The [failure of composition](assertions.md#parallel) for unrestricted
+environments concerns more general programs.
+
+```sh
+set -eu
+lake --wfail build +Silmaril.SSA.SeparationComparison.HeapLaws.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.SSA.SeparationComparison.HeapLaws.Thms
+
+open SSA SSA.RA SSA.SeparationComparison.HeapLaws
+open Silmaril.SSA.RARawTriples
+
+example {τ x : ℕ} {h : WStore ℕ (Val ℕ)} {u : View ℕ}
+    {hist : Hist ℕ (Val ℕ)} (v : Val ℕ) (names : Finset ℕ)
+    (key : h.val.val τ = some (.view u))
+    (cell : h.val.val x = some (.hist hist)) :
+    (raW ℕ (Val ℕ)).AgreeNom names (lower τ (read x)) (Tree.ret v) h ↔
+      (raW ℕ (Val ℕ)).AgreeAlong (lower τ (read x)) (Tree.ret v) h :=
+  (read_nom_iff key cell names v).trans (read_along_iff key cell v).symm
+
+#print axioms SSA.SeparationComparison.HeapLaws.six_fail
 LEAN
 ```
 

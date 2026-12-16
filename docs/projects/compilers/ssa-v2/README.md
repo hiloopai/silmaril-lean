@@ -126,9 +126,15 @@ and the separately checked additions at
 [`f305511`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba),
 [`75f1bf1`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070)
 and [`d490c20`](https://github.com/hiloopai/silmaril-lean/commit/d490c2024973cc59f4a0d483b8f3f92fe7385cf0).
-The last snapshot checks 1,374 selected public names. The
-[later comparisons through `a4489a6`](checks.md#comparisons-after-the-replay)
-have separate checks outside the replay index.
+
+The comparison of 16 December 2026 uses [`654d69e`](https://github.com/hiloopai/silmaril-lean/commit/654d69ec2182eaddc8021c1593cd33d2847fe366)
+for the two later calculi and the expanded comparisons. An
+amendment at [`07f231d`](https://github.com/hiloopai/silmaril-lean/commit/07f231d054939f326e6fb13b756ca89370a31833)
+covers total threaded S8, bracketed RA locks, expression tests
+and derived receiver laws. At the latter revision, **1,676
+selected names resolve through 700 individual public imports**.
+The [checklists](#reading-the-checklists) cover questions beyond
+these selections. “Open” below is relative to this revision.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -165,6 +171,14 @@ have separate checks outside the replay index.
   and faults. Divergence can arise inside one turn or along a
   fair infinite path. Thread fairness alone cannot rule out
   repeatedly reading a stale message.
+- [Moving frames](assertions.md#parallel) distinguish full
+  two-way agreement from agreement under nominally controlled
+  environments. Unrestricted (A3) fails for sequencing and
+  iteration on infinite marked interactions. For
+  [raw RA memory](assertions.md#ra), all six heap laws fail
+  together at one current part under exact observations.
+  [Erased action-tree outcomes](corrections.md#history-frames-and-erased-results-at-b387723)
+  in the later machine satisfy the six restricted laws.
 - [Certified RA pools](assertions.md#ra) agree with the standard
   scheduler on exits, faults and divergence. Replacing the abstract
   locks with private CAS words preserves exits and faults. Repeated
@@ -215,8 +229,9 @@ have separate checks outside the replay index.
 
 ## Outstanding comparisons
 
-The following tests would change a coverage judgment. The detailed
-checklists also include reviews of already exported rules.
+The following tests would change a coverage judgment at
+`07f231d`. For C1, C2 and divergence, also consult the
+[results published after the replay](#results-published-after-the-replay).
 
 | Kind | Question and required evidence |
 | --- | --- |
@@ -231,6 +246,30 @@ checklists also include reviews of already exported rules.
 | Comparison · [institutions](integration.md#which-models-does-a-comparison-quantify-over) | Compare consequence over all categorical and all monadic backgrounds on the same base. The image theorem covers representable backgrounds. A model outside the image can satisfy exactly the same equations. |
 | Research · [RA](assertions.md#ra) | Extend bracketed lock translation to nested or unbalanced operations. Maximality of a compositional order and adequacy for Dvir, Kammar and Lahav remain open. Separate the [later history questions](corrections.md#history-frames-and-erased-results-at-b387723). |
 | Research · [concurrent semantics](concurrent.md#adequacy) | Choose observations for escaping children, open deadlock and private spins. Treat a changed observer as a new question. |
+
+### Results published after the replay
+
+The guides below describe further proofs on 16 December 2026.
+These references point to `56a506b`. They are **outside** the
+replay and single-import counts above.
+
+- [Varying models](https://github.com/hiloopai/silmaril-lean/blob/56a506b23b78413488eeb198db9040783a128804/docs/projects/compilers/ssa-morphism-models.md).
+  `not_C1` uses one common allocation equation over a class
+  containing the standard heap. A standard typing obstruction
+  refutes completeness. Typicality asks the reverse question.
+  `Entailments.probe_iff` encodes an entailment as a pure
+  jump equation.
+- [Typed C2 for dependent allocation chains](https://github.com/hiloopai/silmaril-lean/blob/56a506b23b78413488eeb198db9040783a128804/Silmaril/SSA/TypedCompleteness/ChainEquations/README.md).
+  `typed_iff` handles different chains retaining every cell,
+  with no bound on live private names. Mixed programs that
+  can also read, update or free cells remain a separate test.
+- [Infinite branching](https://github.com/hiloopai/silmaril-lean/blob/56a506b23b78413488eeb198db9040783a128804/docs/projects/ssa-local-divergence.md).
+  `choices_at` tests unframed outcomes at active instructions.
+  `critical_choices` narrows a hypothetical failure to one
+  instruction with infinitely many relevant nominal outcomes.
+  Reachability starts at the switched pool in a source
+  context. Existence of such an obstruction under locality
+  remains open here.
 
 ## Later revisions
 
