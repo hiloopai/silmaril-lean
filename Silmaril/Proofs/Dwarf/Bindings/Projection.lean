@@ -162,9 +162,10 @@ theorem validateDie_sound {profile : Info.Profile}
     exact ⟨well, t, b, target_sound ht, Classical.byContradiction eq, desc,
       (validateLocal_iff ..).mp valid⟩
 
-theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+private theorem origin_ref {o : CallOrigin} (present : o ≠ .missing)
+    (ok : callOrigin cat t = .ok o) :
     ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
-      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id := by
+      Info.Resolved cat t.owner.header.id r s ∧ originKind s = .ok o := by
   unfold callOrigin at ok
   split at ok
   · contradiction
@@ -176,11 +177,28 @@ theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
       obtain ⟨u, hu, ok⟩ := ok
       split at ok
       · contradiction
-      refine ⟨a, r, u, ha, hr, Info.resolve_iff.mp hu, ?_⟩
-      unfold originKind at ok
-      split at ok <;> simp_all
+      split at ok
+      · contradiction
+      obtain ⟨_, _, kind⟩ := (bind_ok ..).mp ok
+      exact ⟨a, r, u, ha, hr, Info.resolve_iff.mp hu, kind⟩
     next => contradiction
-  next => cases ok
+  next => cases ok; contradiction
+
+theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id := by
+  obtain ⟨a, r, u, ha, hr, hu, kind⟩ := origin_ref (by simp) ok
+  refine ⟨a, r, u, ha, hr, hu, ?_⟩
+  unfold originKind at kind
+  split at kind <;> simp_all
+
+theorem indirect_origin {id : DieId} (ok : callOrigin cat t = .ok (.indirect id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag ∈ [0x34, 0x05, 0x0d] ∧ identity s = id := by
+  obtain ⟨a, r, u, ha, hr, hu, kind⟩ := origin_ref (by simp) ok
+  refine ⟨a, r, u, ha, hr, hu, ?_⟩
+  unfold originKind at kind
+  split at kind <;> simp_all
 
 theorem callAddress_sound {n pc : Nat} (ok : callAddress tables t n = .ok (some pc)) :
     ∃ a, t.die.attribute n = some a ∧ address tables t a = .ok pc ∧

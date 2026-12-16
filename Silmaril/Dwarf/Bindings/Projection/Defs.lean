@@ -189,12 +189,15 @@ def originKind (t : Info.Target) : Result CallOrigin :=
 
 /-- DW_AT_call_origin has reference class (DWARF 5 Table 7.5 erratum). -/
 def callOrigin (cat : Info.Catalog) (t : Info.Target) : Result CallOrigin :=
-  if (t.die.attribute 0x83).isSome ∨ (t.die.attribute 0x84).isSome then .error .unsupported
+  if (t.die.attribute 0x83).isSome ∧ (t.die.attribute 0x84).isSome then .error .conflict
   else do
     let some a := t.die.attribute 0x7f | return .missing
     let some r := a.reference? | throw .invalid
     let s ← (cat.resolve t.owner.header.id r).mapError problem
     if s.owner.header.id.space ≠ .info then throw .unsupported
+    if s.die.tag = 0x2e ∧ ((t.die.attribute 0x83).isSome ∨ (t.die.attribute 0x84).isSome) then
+      throw .conflict
+    let _ ← target cat (identity s)
     originKind s
 
 def callAddress (tables : LocalTables) (t : Info.Target) (attr : Nat) : Result (Option Nat) := do
