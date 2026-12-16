@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASStage.Defs
+import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageOps.Cases.Thms
 
 public section
 namespace SSA.CASStage.Proofs
@@ -28,23 +29,26 @@ theorem exchange_iff : OpSpec.Exch a v e F (rest F G) ↔ Transfer a v e F G := 
 theorem hit_iff (γ : (interp A Fam).env Γ) (p : LPart A (StW A Fam) T.Fml) :
     p ∈ ((OpSpec.postAt a v e).star (rest F G)).sat (γ, Sum.inr PUnit.unit) ↔
       p ∈ ((OpSpec.preAt a v e).star G).sat γ := by
+  let arg := (interp A Fam).val v γ
+  have post := casSpec_post_success_iff (T := T) ha (a.at γ) arg.1 arg.2.1 arg.2.2
   constructor
-  · rintro ⟨b, f, ⟨hb, _⟩, hf, j⟩
-    exact ⟨b, f, hb, hf, j⟩
   · rintro ⟨b, f, hb, hf, j⟩
-    exact ⟨b, f, ⟨hb, .inl rfl⟩, hf, j⟩
+    exact ⟨b, f, (post b).1 hb, hf, j⟩
+  · rintro ⟨b, f, hb, hf, j⟩
+    exact ⟨b, f, (post b).2 hb, hf, j⟩
 
 theorem miss_iff (γ : (interp A Fam).env Γ) (x : Val A) (p : LPart A (StW A Fam) T.Fml) :
     p ∈ ((OpSpec.postAt a v e).star (rest F G)).sat (γ, Sum.inl x) ↔
       p ∈ ((OpSpec.preAt a v e).star F).sat γ ∧ x ≠ ((interp A Fam).val v γ).2.1 ∧
         (T.sem (app (a.at γ).fam x)).Nonempty := by
+  let arg := (interp A Fam).val v γ
+  have post := casSpec_post_failure_iff (T := T) ha (a.at γ) arg.1 arg.2.1 arg.2.2
   constructor
-  · rintro ⟨b, f, ⟨hb, eq | ⟨y, eq, ne, sat⟩⟩, hf, j⟩
-    · cases eq
-    · cases Sum.inl.inj eq
-      exact ⟨⟨b, f, hb, hf, j⟩, ne, sat⟩
-  · rintro ⟨⟨b, f, hb, hf, j⟩, ne, sat⟩
-    exact ⟨b, f, ⟨hb, .inr ⟨x, rfl, ne, sat⟩⟩, hf, j⟩
+  · rintro ⟨b, f, hb, hf, j⟩
+    obtain ⟨token, ne, sat⟩ := (post b x).1 hb
+    exact ⟨⟨b, f, token, hf, j⟩, ne, sat⟩
+  · rintro ⟨⟨b, f, token, hf, j⟩, ne, sat⟩
+    exact ⟨b, f, (post b x).2 ⟨token, ne, sat⟩, hf, j⟩
 
 theorem branches_iff (B : CAssn T (trg .cas :: Γ)) :
     ((OpSpec.postAt a v e).star (rest F G)).Entails B ↔ Branches a v e F G B := by

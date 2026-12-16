@@ -33,8 +33,8 @@ example (st : R false .stoup) (br : R false .app) (op : R false .op)
   intro v L r P
   have h : Transfer a v.lg .unit F F := cas_preserve a v.lg .unit F (by
     intro γ
-    simp only [v, Tm.lg, Tm.ren, Designated.Ref.Interpretation.val]
-    exact subset_rfl)
+    simp only [v, Tm.lg, Tm.ren]
+    rw [Designated.Ref.Interpretation.val.eq_5, Designated.Ref.Interpretation.val.eq_5])
   exact return_op st br op .cas a v .unit (fun _ => trivial)
     ((exchange_iff ..).2 ((learn_iff ..).2 h))
 

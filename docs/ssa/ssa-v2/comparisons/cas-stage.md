@@ -51,8 +51,8 @@ over **every** result, even results that the postcondition rules out.
 
 ### Branch facts and a returning instruction
 
-`hit_iff` and `miss_iff` describe the postcondition with `rest F G`
-exactly. Use `branches_iff` to prove a continuation assertion by
+`hit_iff` and `miss_iff` extend the [unframed case lemmas][cases]
+to the postcondition with `rest F G`. Use `branches_iff` to prove a continuation assertion by
 checking only the hit and legal misses. `derive_cas` builds a derivation
 in `SSA.Lockset.Ref.CDerOn` with operation and consequence enabled.
 `valid_cas` proves the corresponding step of RA validity from the
@@ -155,3 +155,4 @@ lake env leanchecker --fresh "$root"
 [safety]: ../../../../Silmaril/SSA/KrishnaswamiStageClauses/RA/Atomic/StageSafety/Thms.lean
 [ops]: ../../../../Silmaril/SSA/KrishnaswamiStageClauses/RA/Atomic/StageOps/Thms.lean
 [alloc]: ../../../../Silmaril/SSA/KrishnaswamiStageClauses/RA/Atomic/StageAlloc/Thms.lean
+[cases]: ../../../../Silmaril/SSA/KrishnaswamiStageClauses/RA/Atomic/StageOps/Cases/Thms.lean
