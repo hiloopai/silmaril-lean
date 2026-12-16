@@ -1,0 +1,70 @@
+module
+
+public import Silmaril.SSA.OuterSoundness.RA.Defs
+public import Silmaril.SSA.Krishnaswami.Thread.PoolAdequacy.Thms
+
+import Silmaril.Proofs.SSA.OuterSoundness.RA.Observations
+
+/-! # From Krishnaswami's closed pool observations to RA executions -/
+
+public section
+
+namespace SSA.OuterSoundness.RA
+
+open Nom SepAlg RAModelBridge
+open scoped ProdAlg
+
+variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
+  {root : A} {m : Memory A} {h g : Heap A} {c d : Config A X}
+
+omit [Infinite A] in
+theorem Entry.initial (root : A) (g : Heap A) : Entry root (Memory.initial g) emp g :=
+  ⟨initial_wf _, join_comm (join_emp g), initial_visible⟩
+
+theorem Entry.known (e : Entry root m h g) :
+    supp (𝔸 := A) ((h, emp) : Part A (Heap A) (Std.thr A).Fml) ⊆ insert root (supp m.heap) := by
+  rw [supp_prod, NomSepAlg.supp_emp, Finset.union_empty, Heap.w1 _ _ _ e.split]
+  exact Finset.subset_union_left.trans (Finset.subset_insert _ _)
+
+theorem pool {a b : (Std.thr A).Tr X} (e : Entry root m h g)
+    (eq : Pool.Equiv (Std.model A).Mt (Std.thr A).sem (insert root (supp m.heap)) a b (h, emp)) :
+    Agreement root (startAt root a m) (startAt root b m) :=
+  Proofs.pool e eq
+
+theorem Agreement.symm (eq : Agreement root c d) : Agreement root d c :=
+  ⟨eq.right, eq.left, eq.safe', eq.safe, eq.outcomes.symm⟩
+
+theorem Agreement.returns (eq : Agreement root c d) (o : Res A (X × Heap A)) :
+    Returns root c o ↔ Returns root d o :=
+  Proofs.returns eq o
+
+theorem Agreement.diverges (eq : Agreement root c d) : Diverges root c ↔ Diverges root d :=
+  Proofs.diverges eq
+
+/-- Replay any actual finite exit up to renaming of private names. -/
+theorem Agreement.match_exit (eq : Agreement root c d) {B : Finset A} {x : X} {e : Config A X}
+    (run : Exits root c B x e) :
+    ∃ B' y f, Exits root d B' y f ∧ Res.mk B (x, e.mem.heap) = Res.mk B' (y, f.mem.heap) :=
+  (eq.returns _).mp ⟨_, _, _, run, rfl⟩
+
+variable {s t : Spin.State A X}
+
+theorem spinReturns_iff (s : Spin.State A X) (o : Res A (X × Heap A)) :
+    SpinReturns root s o ↔ Returns root s.decode o :=
+  Proofs.spinReturns_iff s o
+
+/-- All finite observations transfer even with unfair retries. -/
+theorem Agreement.spin (eq : Agreement root s.decode t.decode) :
+    ¬ Spin.Faults root s ∧ ¬ Spin.Faults root t ∧
+      ∀ o, SpinReturns root s o ↔ SpinReturns root t o :=
+  ⟨mt Spin.faults_iff.mp eq.safe, mt Spin.faults_iff.mp eq.safe', fun o =>
+    (spinReturns_iff s o).trans ((eq.returns o).trans (spinReturns_iff t o).symm)⟩
+
+/-- Necessary and sufficient additional condition for equality of unfair spin divergence. -/
+theorem Agreement.spin_divergence (eq : Agreement root s.decode t.decode) :
+    (Spin.Diverges root s ↔ Spin.Diverges root t) ↔
+      (Diverges root s.decode ∨ (CanRetry root s ↔ CanRetry root t)) := by
+  rw [Spin.diverges_iff, Spin.diverges_iff, ← eq.diverges]
+  by_cases hd : Diverges root s.decode <;> simp [hd, CanRetry]
+
+end SSA.OuterSoundness.RA
