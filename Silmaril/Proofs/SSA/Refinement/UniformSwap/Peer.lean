@@ -47,40 +47,42 @@ private theorem resplit {v : GState S E A} (no : v.2.1.out.dom = ∅)
   obtain rfl := un.func (Unret.refl _)
   exact ⟨r, pr, jr, Finset.Subset.refl _, fun _ _ => Finset.subset_union_left, good, ids⟩
 
-theorem reroute (H : Square M sem J J' sd c c' τ) {v w : GState S E A}
-    {R : Finset 𝔸} {x y : A} {r : Part 𝔸 W Fml}
-    (padEq : w.1 = v.1 ∪ R) (openGate : (F = fun _ => False) ∧ w.2.2.2 = true ∨ Halted E F ∧ F q)
-    (ht : σ.pool.val t = some (Tree.dagger c x, r)) (known : Known E v.1 σ q)
-    (good : GoodRev M sem v.1 σ (E.part q))
-    (le : LeRev M sem w.1 (Tree.dagger c x) (Tree.dagger c y) r)
+abbrev Enabled (E : Env 𝔸 W Fml Y) (F : E.Q → Prop) (q : E.Q) (flag : Bool) : Signal → Prop
+  | .autonomous => Halted E F ∧ F q
+  | .marked => (F = fun _ => False) ∧ flag = true
+
+omit [MulAction (FinPerm 𝔸) E.Q] in
+theorem merged_signal (H : Square M sem J J' sd c c' τ) {v : GState S E A} {flag : Bool}
+    (openGate : (F = fun _ => False) ∧ flag = true ∨ Halted E F ∧ F q)
     (br : BRel sem E (Tree.go c) (v.1, v.2.1, v.2.2.1) (v.1, σ, q))
-    (br' : BRel sem E (Tree.go c) (w.1, w.2.1, w.2.2.1) (w.1, σ.setThr t (Tree.dagger c y) r, q))
-    (no : w.2.1.out.dom = ∅) (win : Goal F (sys M sem (E.loop M sem c F)) v) :
+    (win : Goal F (sys M sem (E.loop M sem c F)) v) :
+    ∃ z, Enabled E F q flag z ∧ z.holds M sem E q v.1 σ := by
+  rcases openGate with ⟨rfl, fl⟩ | ⟨stop, done⟩
+  · exact ⟨.marked, ⟨rfl, fl⟩, (resume_merge H.hW H.hM).inf br (goal_inf win)⟩
+  · exact ⟨.autonomous, ⟨stop, done⟩, stop.2 q done, DivF.div stop.2 ((goal_div stop win).divF H.hW H.hM br) done⟩
+
+omit [MulAction (FinPerm 𝔸) E.Q] in
+theorem split_signal (H : Square M sem J J' sd c c' τ) {w : GState S E A} {z : Signal}
+    (good : GoodRev M sem w.1 σ (E.part q))
+    (br : BRel sem E (Tree.go c) (w.1, w.2.1, w.2.2.1) (w.1, σ, q))
+    (no : w.2.1.out.dom = ∅) (enabled : Enabled E F q w.2.2.2 z)
+    (yes : z.holds M sem E q w.1 σ) :
     Goal F (sys M sem (E.loop M sem c F)) w := by
-  have sub : v.1 ⊆ w.1 := padEq.symm ▸ Finset.subset_union_left
-  have more := more_sim H.hW H.hE H.hsem known.env R
-  have rel : MoreRel E v.1 R (v.1, σ, q) (w.1, σ, q) := by
-    refine ⟨Finset.Subset.refl _, known, 1, fun _ _ => rfl, ?_⟩
-    change (w.1, σ, q) = (v.1.map (1 : FinPerm 𝔸).toEmbedding ∪ R, (1 : FinPerm 𝔸) • σ, (1 : FinPerm 𝔸) • q)
-    rw [FinPerm.map_eq_of_fixes fun _ _ => rfl, one_smul, one_smul, padEq]
-  have newGood := GoodRev.setThr (good.mono sub) ht le.safe' (Finset.Subset.refl _) (stopOk_empty _)
-  have split := resplit no br' newGood
-  have cmp := LeRev.poolLe H.hW H.hM H.hE H.hI H.hsem le (Finset.Subset.refl _) ht
-    (known.mono sub) (good.mono sub)
-  rcases openGate with ⟨rfl, flag⟩ | ⟨stop, done⟩
-  · have i := (resume_merge H.hW H.hM).inf br (goal_inf win)
-    have i' := (resume_splitRev H.hW).inf split (cmp.infs (more.inf rel i))
+  have split := resplit no br good
+  cases z with
+  | marked =>
+    obtain ⟨rfl, flag⟩ := enabled
+    have i := (resume_splitRev H.hW).inf split yes
     have j : (sys M sem (E.resume M sem (Tree.go c) fun _ => False)).Inf (w.1, w.2.1, w.2.2.1) :=
-      inf_resume_iff.mpr (Sys3.inf_apart_false_iff.mpr i')
+      inf_resume_iff.mpr (Sys3.inf_apart_false_iff.mpr i)
     obtain ⟨D', σ', x', fl⟩ := w
     change fl = true at flag
     subst fl
     exact .inl ((gate_open _).inf rfl j)
-  · have d := DivF.div stop.2 ((goal_div stop win).divF H.hW H.hM br) done
-    obtain ⟨Z, ρ, h, d'⟩ := cmp.divAt q ⟨w.1, σ, Sys.Reach.refl _, more.div rel d⟩
-    have dv : DivF M sem E F (w.1, σ.setThr t (Tree.dagger c y) r, q) := ⟨_, h, done, d'⟩
+  | autonomous =>
+    obtain ⟨stop, done⟩ := enabled
     have e : w.2.2.1.2.2 = q := split.q_eq
-    exact goal_of_div stop (e.symm ▸ done) ((resume_splitRev H.hW).div split (DivF.div stop.2 dv done))
+    exact goal_of_div stop (e.symm ▸ done) ((resume_splitRev H.hW).div split yes.2)
 
 end Proofs
 

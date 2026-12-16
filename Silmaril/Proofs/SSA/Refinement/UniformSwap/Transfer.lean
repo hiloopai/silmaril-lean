@@ -111,7 +111,7 @@ private theorem project (hF : Invariant sd F)
   rw [Cfg.setThr_oneD16] at second
   exact first.trans second.xleD16
 
-theorem transfer (fresh : Freshens M sem J sd c τ) (hF : Invariant sd F)
+theorem transfer (fresh : NoIsolation M sem J sd c τ) (hF : Invariant sd F)
     (mode : (F = fun _ => False) ∨ Halted E F)
     (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁) (m : ℕ)
     (win : Goal F (sys M sem (E.loop M sem c F)) (here E D σ t (Tree.rounds c m a) p g₁ q)) :

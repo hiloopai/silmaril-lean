@@ -59,24 +59,29 @@ theorem swap_entry (H : Square M sem J J' sd c c' τ) {x : A} {p : Part 𝔸 W F
   · rw [show π j = j from FinPerm.swap_apply_of_ne_of_ne h (fun e => hb (e ▸ hu hj))]
     exact Finset.mem_insert_of_mem (Finset.mem_erase.mpr ⟨h, hj⟩)
 
-private theorem avoid (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ)
+variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
+  {q : E.Q} {t : 𝔸} {z : Signal}
+
+private theorem avoid (H : Square M sem J J' sd c c' τ) (step : NoIsolation M sem J sd c τ)
     (F : Finset 𝔸) (x : A) (p : Part 𝔸 W Fml) (hx : (x, p) ∈ J) (D : Finset 𝔸)
-    (hd : sd ∪ supp x ∪ supp p ⊆ D) (hf : F ⊆ D) (hF : Disjoint F (sd ∪ supp (τ x) ∪ supp p)) :
+    (hd : sd ∪ supp x ∪ supp p ⊆ D) (hf : F ⊆ D) (hF : Disjoint F (sd ∪ supp (τ x) ∪ supp p))
+    (σ : Cfg 𝔸 S W Fml Y) (known : Known E D σ q) (good : GoodRev M sem D σ (E.part q))
+    (ready : σ.pool.val t = some (Tree.dagger c x, p)) (ok : z.holds M sem E q D σ) :
     ∃ R : Finset 𝔸, ∃ y, Disjoint R D ∧ (y, p) ∈ J ∧ τ y = τ x ∧
-      supp y ⊆ (supp x \ F) ∪ R ∧ LeRev M sem (D ∪ R) (Tree.dagger c x) (Tree.dagger c y) p := by
-  induction F using Finset.induction_on generalizing D x with
+      supp y ⊆ (supp x \ F) ∪ R ∧ z.holds M sem E q (D ∪ R) (σ.setThr t (Tree.dagger c y) p) := by
+  induction F using Finset.induction_on generalizing D x σ with
   | empty =>
     refine ⟨∅, x, by simp, hx, rfl, by simp, ?_⟩
-    rw [Finset.union_empty]
-    obtain ⟨⟨hs, hu⟩, hp⟩ := (Finset.union_subset_iff.trans
-      (and_congr Finset.union_subset_iff Iff.rfl)).mp hd
-    exact LeSRev.refl (Machine.SafeDRev.dagger H.hcs H.hc hs
-      (supports_ret_selfD16 (supports_iff_supp.mpr hu)) ⟨hx, hp⟩)
+    rw [Finset.union_empty, Cfg.setThr_self ready]
+    exact ok
   | @insert a F ha ih =>
     obtain ⟨ad, fd⟩ := Finset.insert_subset_iff.mp hf
     obtain ⟨ap, fp⟩ := Finset.disjoint_insert_left.mp hF
     by_cases ax : a ∈ supp x
-    · obtain ⟨b, hb⟩ := Infinite.exists_notMem_finset D
+    · have can : ∃ b ∉ D, z.holds M sem E q (insert b D) (σ.setThr t (Tree.dagger c (FinPerm.swap a b • x)) p) := by
+        by_contra! no
+        exact step x p hx a ax ap ⟨E, inferInstance, q, t, D, σ, z, hd, known, good, ready, ok, no⟩
+      obtain ⟨b, hb, yes⟩ := can
       let w := FinPerm.swap a b • x
       obtain ⟨hw, he, hs⟩ := swap_entry H hx hd ap hb
       have wa : sd ∪ supp w ∪ supp p ⊆ insert b D := by
@@ -88,8 +93,16 @@ private theorem avoid (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J s
           · exact Finset.mem_insert_self _ _
           · exact Finset.mem_insert_of_mem (hd (by simp [Finset.mem_of_mem_erase h]))
         · exact Finset.mem_insert_of_mem (hd (by simp [hi]))
-      obtain ⟨R, y, hR, hy, e, h, le⟩ :=
+      obtain ⟨⟨hsd, hw'⟩, hp⟩ := (Finset.union_subset_iff.trans
+        (and_congr Finset.union_subset_iff Iff.rfl)).mp wa
+      have safe := Machine.SafeDRev.dagger H.hcs H.hc hsd
+        (supports_ret_selfD16 (supports_iff_supp.mpr hw')) ⟨hw, hp⟩
+      have inc := Finset.subset_insert b D
+      obtain ⟨R, y, hR, hy, e, h, win⟩ :=
         ih w hw (insert b D) wa (fd.trans (Finset.subset_insert _ _)) (by rw [he]; exact fp)
+          (σ.setThr t (Tree.dagger c w) p) ((known.mono inc).setThr ready safe.supports)
+          (GoodRev.setThr (good.mono inc) ready safe (Finset.Subset.refl _) (stopOk_empty _))
+          (FMap.val_insert_self _ _ _) yes
       refine ⟨insert b R, y, Finset.disjoint_insert_left.mpr ⟨hb,
         hR.mono_right (Finset.subset_insert _ _)⟩, hy, e.trans he, ?_, ?_⟩
       · intro i hi
@@ -101,8 +114,9 @@ private theorem avoid (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J s
             simp [hi', hne, hn]
         · simp [hi]
       · rw [Finset.union_insert, ← Finset.insert_union]
-        exact ((step x p hx D hd a ax ap b hb).mono Finset.subset_union_left).trans le
-    · obtain ⟨R, y, hR, hy, e, h, le⟩ := ih x hx D hd fd fp
+        rw [Cfg.setThr_setThr] at win
+        exact win
+    · obtain ⟨R, y, hR, hy, e, h, le⟩ := ih x hx D hd fd fp σ known good ready ok
       refine ⟨R, y, hR, hy, e, ?_, le⟩
       intro i hi
       rcases Finset.mem_union.mp (h hi) with hi | hi
@@ -111,16 +125,42 @@ private theorem avoid (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J s
         simp [hi, ne, hn]
       · simp [hi]
 
-theorem freshens (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
-    Freshens M sem J sd c τ := by
-  intro x p hx D hd
+theorem reserve_at (H : Square M sem J J' sd c c' τ) (step : NoIsolation M sem J sd c τ)
+    {x : A} {p : Part 𝔸 W Fml} (hx : (x, p) ∈ J) {D : Finset 𝔸} (hd : sd ∪ supp x ∪ supp p ⊆ D)
+    {σ : Cfg 𝔸 S W Fml Y} (known : Known E D σ q) (good : GoodRev M sem D σ (E.part q))
+    (ready : σ.pool.val t = some (Tree.dagger c x, p)) (ok : z.holds M sem E q D σ) :
+    ∃ R : Finset 𝔸, ∃ y, Disjoint R D ∧ (y, p) ∈ J ∧ τ y = τ x ∧
+      supp y ⊆ sd ∪ supp (τ x) ∪ supp p ∪ R ∧ z.holds M sem E q (D ∪ R) (σ.setThr t (Tree.dagger c y) p) := by
   let V := sd ∪ supp (τ x) ∪ supp p
   obtain ⟨R, y, hR, hy, he, hs, le⟩ := avoid H step (D \ V) x p hx D hd Finset.sdiff_subset
-    (Finset.disjoint_left.mpr fun _ h => (Finset.mem_sdiff.mp h).2)
+    (Finset.disjoint_left.mpr fun _ h => (Finset.mem_sdiff.mp h).2) σ known good ready ok
   refine ⟨R, y, hR, hy, he, hs.trans (Finset.union_subset_union_left ?_), le⟩
   intro a h
   obtain ⟨ha, hv⟩ := Finset.mem_sdiff.mp h
   exact Classical.byContradiction fun hn => hv (Finset.mem_sdiff.mpr ⟨hd (by simp [ha]), hn⟩)
+
+theorem noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
+    NoIsolation M sem J sd c τ := by
+  rintro x p hx a ax privateName ⟨E, act, q, t, D, σ, z, hd, known, good, ht, yes, no⟩
+  let _ := act
+  obtain ⟨b, hb⟩ := Infinite.exists_notMem_finset D
+  have le := step x p hx D hd a ax privateName b hb
+  have sub := Finset.subset_insert b D
+  have cmp := LeRev.poolLe H.hW H.hM H.hE H.hI H.hsem le (Finset.Subset.refl _) ht
+    (known.mono sub) (good.mono sub)
+  have more := more_sim H.hW H.hE H.hsem known.env {b}
+  have rel : MoreRel E D {b} (D, σ, q) (insert b D, σ, q) := by
+    refine ⟨Finset.Subset.refl _, known, 1, fun _ _ => rfl, ?_⟩
+    change (insert b D, σ, q) = (D.map (1 : FinPerm 𝔸).toEmbedding ∪ {b}, (1 : FinPerm 𝔸) • σ, (1 : FinPerm 𝔸) • q)
+    rw [FinPerm.map_eq_of_fixes fun _ _ => rfl, one_smul, one_smul, Finset.union_singleton]
+  apply no b hb
+  cases z with
+  | marked => exact cmp.infs (more.inf rel yes)
+  | autonomous =>
+    obtain ⟨Z, ρ, h, d'⟩ := cmp.divAt q ⟨insert b D, σ, Sys.Reach.refl _, more.div rel yes.2⟩
+    have dv : DivF M sem E (· = q) (insert b D, σ.setThr t (Tree.dagger c (FinPerm.swap a b • x)) p, q) :=
+      ⟨_, h, rfl, d'⟩
+    exact ⟨yes.1, DivF.div (fun _ he => he.symm ▸ yes.1) dv rfl⟩
 
 end Proofs
 

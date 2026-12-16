@@ -37,8 +37,19 @@ theorem Square.swap_entry (H : Square M sem J J' sd c c' τ) {x : A} {p : Part �
     (y, p) ∈ J ∧ τ y = τ x ∧ supp y ⊆ insert b ((supp x).erase a) :=
   Proofs.swap_entry H hx hd ha hb
 
-/-- One-name tests suffice for a finite, cut-specific reserve. -/
-theorem Square.freshens (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
-    Freshens M sem J sd c τ := Proofs.freshens H step
+/-- A single-source test admitting a fresh replacement whenever it
+accepts admits an entire reserve, even in a pool with live siblings. -/
+theorem Square.reserve_at (H : Square M sem J J' sd c c' τ) (step : NoIsolation M sem J sd c τ)
+    {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {q : E.Q} {t : 𝔸} {z : Signal}
+    {x : A} {p : Part 𝔸 W Fml} (hx : (x, p) ∈ J) {D : Finset 𝔸} (hd : sd ∪ supp x ∪ supp p ⊆ D)
+    {σ : Cfg 𝔸 S W Fml Y} (known : Known E D σ q) (good : GoodRev M sem D σ (E.part q))
+    (ready : σ.pool.val t = some (Tree.dagger c x, p)) (ok : z.holds M sem E q D σ) :
+    ∃ R : Finset 𝔸, ∃ y, Disjoint R D ∧ (y, p) ∈ J ∧ τ y = τ x ∧
+      supp y ⊆ sd ∪ supp (τ x) ∪ supp p ∪ R ∧ z.holds M sem E q (D ∪ R) (σ.setThr t (Tree.dagger c y) p) :=
+  Proofs.reserve_at H step hx hd known good ready ok
+
+/-- Pointwise order under one swap excludes isolation, by P3. -/
+theorem Square.noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
+    NoIsolation M sem J sd c τ := Proofs.noIsolation H step
 
 end SSA.Pool.UniformSwap

@@ -37,7 +37,7 @@ variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop
 namespace Proofs
 
 theorem div_stage (H : Square M sem J J' sd c c' τ)
-    (fresh : Freshens M sem J sd c τ) {F : E.Q → Prop}
+    (fresh : NoIsolation M sem J sd c τ) {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q))
     (hmk : ∀ q B N l q', ¬ E.move q B N l true q')
     (hstuck : ∀ q, F q → ∀ B N l acc q', ¬ E.move q B N l acc q')
@@ -116,7 +116,7 @@ theorem div_stage (H : Square M sem J J' sd c c' τ)
       exact ⟨v', w₂.1, a₂, b₂, p₂, hr', hFv, hBd, hdc, fun h => absurd h hℓ⟩
 
 theorem divF_loop (H : Square M sem J J' sd c c' τ)
-    (fresh : Freshens M sem J sd c τ) {F : E.Q → Prop}
+    (fresh : NoIsolation M sem J sd c τ) {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q))
     (hmk : ∀ q B N l q', ¬ E.move q B N l true q')
     (hstuck : ∀ q, F q → ∀ B N l acc q', ¬ E.move q B N l acc q')
@@ -173,7 +173,7 @@ theorem divF_loop (H : Square M sem J J' sd c c' τ)
     · exact Or.inr ⟨s', hst, hstepF hst hFs, Or.inr ⟨s₃, _, _, _, _, hsr', hB₂, hd₂⟩⟩
 
 theorem divAt_loop (H : Square M sem J J' sd c c' τ)
-    (fresh : Freshens M sem J sd c τ) {T : Tbl 𝔸 W Fml}
+    (fresh : NoIsolation M sem J sd c τ) {T : Tbl 𝔸 W Fml}
     {o : Option Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))
     (hb : Supports (↑D : Set 𝔸) (Tree.ret b : Tree (thrSigF 𝔸 Fml S).R A'))
@@ -194,12 +194,11 @@ theorem divAt_loop (H : Square M sem J J' sd c c' τ)
   have HD : Square M sem J J' D c c' τ :=
     ⟨H.toUnifHypRev.mono hsd, fun π hπ => H.stable π (fun k hk => hπ k (hsd hk)),
       fun V a p h => H.round V a p (hsd.trans h)⟩
-  have freshD : Freshens M sem J D c τ := by
-    intro x p hx V hV
-    obtain ⟨R, y, hR, hy, e, sy, le⟩ := fresh x p hx V
-      ((Finset.union_subset_union_left (Finset.union_subset_union_left hsd)).trans hV)
-    exact ⟨R, y, hR, hy, e, sy.trans (Finset.union_subset_union_left
-      (Finset.union_subset_union_left (Finset.union_subset_union_left hsd))), le⟩
+  have freshD : NoIsolation M sem J D c τ := by
+    rintro x p hx k hk priv ⟨E', act, q, t, V, σ, z, hv, rest⟩
+    have inc {a b : Finset 𝔸} : sd ∪ a ∪ b ⊆ D ∪ a ∪ b :=
+      Finset.union_subset_union_left (Finset.union_subset_union_left hsd)
+    exact fresh x p hx k hk (fun h => priv (inc h)) ⟨E', act, q, t, V, σ, z, inc.trans hv, rest⟩
   have hKh : Start (E.halt Hh) D T t p o (q, bh) :=
     ⟨hK.env.halt hH, hK.id, hK.tbl, hK.part, hK.tok,
       fun π hπ => Prod.ext (hK.state π hπ) rfl⟩

@@ -37,7 +37,7 @@ namespace Proofs
 /-- Inspect just the first right take of a winning run. If it occurs,
 choose scratch names outside the *entire* prefix, and rekey the entry
 in the merged pool before splitting off the siblings again. -/
-theorem reserve (H : Square M sem J J' sd c c' τ) (fresh : Freshens M sem J sd c τ)
+theorem reserve (H : Square M sem J J' sd c c' τ) (fresh : NoIsolation M sem J sd c τ)
     (hB : BdryD16 M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
     (hF : Invariant sd F) (mode : (F = fun _ => False) ∨ Halted E F)
     (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁) (m : ℕ)
@@ -66,8 +66,31 @@ theorem reserve (H : Square M sem J J' sd c c' τ) (fresh : Freshens M sem J sd 
   have dv : D ⊆ v.1 := reach_names pre
   obtain ⟨_, hx, hr⟩ := Cfg.supports_out known.pool out
   have sx : supp x ⊆ v.1 := supp_subset fun π hπ => Sum.inr.inj ((supports_iff_supp.mpr hx) π hπ)
-  obtain ⟨R, y, avoid, hy, eq, sy, le⟩ := fresh x r mem.1 z.1
+  -- Recover the merged source pool at the cut.
+  have start := split_brelD16 (d := Tree.go c) hB.thr hB.good.fits side
+    (Finset.Subset.refl D) hB.ids (Tree.rounds c m a)
+  rw [Tree.rounds_go] at start
+  obtain ⟨⟨V, ρ, e⟩, run, br⟩ := (resume_merge H.hW H.hM).reach start (resumeReach pre)
+  have sub := (BRel.subD16 br).trans vz
+  have kg := GoodRev.reach run (good H hB)
+  have kn := Known.reach H.hW run ((hB.known.mono hB.sub).setThr hB.thr (safe H hB).supports)
+  obtain ⟨ht, qe, old⟩ := BRel.take (D₂ := z.1) (D_L := z.1) br out absent dom (sides (Tree.dagger c x))
+  change ρ.pool.val t = some (Tree.dagger c x, r) at ht
+  change e = v.2.2.1.2.2 at qe
+  subst e
+  rw [Cfg.setThr_self ht] at old
+  have br₀ : BRel sem E (Tree.go c) (z.1, z.2.1, z.2.2.1) (z.1, ρ, v.2.2.1.2.2) := by
+    rw [eqz]
+    exact old kg.fits vz (Finset.Subset.refl _)
+  have gate : (F = fun _ => False) ∧ (v.2.2.2 || acc) = true ∨ Halted E F ∧ F v.2.2.1.2.2 := by
+    rcases mode with rfl | stop
+    · have f : v.2.2.2 = true := fl.resolve_right id
+      exact .inl ⟨rfl, by rw [f, Bool.true_or]⟩
+    · exact .inr ⟨stop, fl.elim (loop_flag stop.1 stop.2 pre (fun h => by cases h)) id⟩
+  obtain ⟨test, enabled, yes⟩ := merged_signal H gate br₀ tail
+  obtain ⟨R, y, avoid, hy, eq, sy, success⟩ := H.reserve_at fresh mem.1
     ((Finset.union_subset (Finset.union_subset (hB.base.trans dv) sx) hr).trans vz)
+    (kn.mono sub) (kg.mono sub) ht yes
   let U := D ∪ R
   have allow : (y, r) ∈ Allowed J U τ := by
     refine ⟨hy, ?_⟩
@@ -97,31 +120,17 @@ theorem reserve (H : Square M sem J J' sd c c' τ) (fresh : Freshens M sem J sd 
     have h := alive.gone absent (fun i => FMap.not_mem_dom_iff.mp (by simp [no]))
     exact ⟨h.good.mono (fun _ _ _ _ => subset_rfl) Finset.subset_union_left, fun s u p h' => h.out s u p h'⟩
   apply choose_gone gone
-  -- Recover the merged source pool at the cut.
-  have start := split_brelD16 (d := Tree.go c) hB.thr hB.good.fits side
-    (Finset.Subset.refl D) hB.ids (Tree.rounds c m a)
-  rw [Tree.rounds_go] at start
-  obtain ⟨⟨V, ρ, e⟩, run, br⟩ := (resume_merge H.hW H.hM).reach start (resumeReach pre)
-  have sub := (BRel.subD16 br).trans vz
-  have kg := GoodRev.reach run (good H hB)
-  have kn := Known.reach H.hW run ((hB.known.mono hB.sub).setThr hB.thr (safe H hB).supports)
-  obtain ⟨ht, qe, old⟩ := BRel.take (D₂ := z.1) (D_L := z.1) br out absent dom (sides (Tree.dagger c x))
   obtain ⟨_, _, new⟩ := BRel.take (D₂ := w.1) (D_L := w.1) br out absent dom (sides (Tree.dagger c y))
-  change ρ.pool.val t = some (Tree.dagger c x, r) at ht
-  change e = v.2.2.1.2.2 at qe
-  subst e
-  rw [Cfg.setThr_self ht] at old
-  have br₀ : BRel sem E (Tree.go c) (z.1, z.2.1, z.2.2.1) (z.1, ρ, v.2.2.1.2.2) := by
-    rw [eqz]
-    exact old kg.fits vz (Finset.Subset.refl _)
-  have ng := GoodRev.setThr (kg.mono (sub.trans Finset.subset_union_left)) ht le.safe'
+  have pr : supp (τ x) ⊆ z.1 := supp_subset
+    (H.hτs.apply_of ((hB.base.trans dv).trans vz) (supports_iff_supp.mpr (sx.trans vz)))
+  have yr : supp y ⊆ z.1 ∪ R := sy.trans (Finset.union_subset_union_left
+    (Finset.union_subset (Finset.union_subset ((hB.base.trans dv).trans vz) pr) (hr.trans vz)))
+  have sy' := Machine.SafeDRev.dagger H.hcs H.hc (((hB.base.trans dv).trans vz).trans Finset.subset_union_left)
+    (supports_ret_selfD16 (supports_iff_supp.mpr yr)) ⟨hy, (hr.trans vz).trans Finset.subset_union_left⟩
+  have ng := GoodRev.setThr (kg.mono (sub.trans Finset.subset_union_left)) ht sy'
     (Finset.Subset.refl _) (stopOk_empty _)
   have br₁ := new ng.fits (vz.trans Finset.subset_union_left) (Finset.Subset.refl _)
-  refine reroute H (v := z) (w := w) (R := R) rfl ?_ ht (kn.mono sub) (kg.mono sub) le br₀ br₁ no tail
-  rcases mode with rfl | stop
-  · have f : v.2.2.2 = true := fl.resolve_right id
-    exact .inl ⟨rfl, by change (v.2.2.2 || acc) = true; rw [f, Bool.true_or]⟩
-  · exact .inr ⟨stop, fl.elim (loop_flag stop.1 stop.2 pre (fun h => by cases h)) id⟩
+  exact split_signal H (w := w) ng br₁ no enabled success
 
 end Proofs
 

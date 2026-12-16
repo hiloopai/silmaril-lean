@@ -44,13 +44,35 @@ def Swaps (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     ∀ a ∈ supp x, a ∉ sd ∪ supp (τ x) ∪ supp p → ∀ b ∉ D,
       LeRev M sem (insert b D) (Tree.dagger c x) (Tree.dagger c (FinPerm.swap a b • x)) p
 
-/-- At one cut we may replace the entry using a reserve chosen *after*
-the prefix. Different cuts need not use the same reserve. -/
-def Freshens (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+/-- Two tests at a cut. In the first the observer has halted. -/
+inductive Signal
+  | autonomous
+  | marked
+
+/-- The autonomous test starts *now*, without a search for a later
+observer state. The marked test requires a single infinite run. -/
+def Signal.holds (z : Signal) (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (E : Env 𝔸 W Fml Y) (q : E.Q) (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml Y) : Prop :=
+  match z with
+  | .autonomous => (∀ B N l b q', ¬ E.move q B N l b q') ∧ (sys M sem E).Div (D, σ, q)
+  | .marked => Infs M sem E D σ q
+
+/-- One fixed context accepts the source at x, but rejects it for
+*every* fresh replacement of a. Only the indicated input changes.
+The extra name is known, so subsequent allocations must avoid it. -/
+def Isolates (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (u : A → Tree (thrSigF 𝔸 Fml S).R Y) (sd : Finset 𝔸) (x : A) (p : Part 𝔸 W Fml) (a : 𝔸) : Prop :=
+  ∃ (E : Env 𝔸 W Fml Y) (_ : MulAction (FinPerm 𝔸) E.Q) (q : E.Q) (t : 𝔸)
+    (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml Y) (z : Signal),
+    sd ∪ supp x ∪ supp p ⊆ D ∧ Known E D σ q ∧ GoodRev M sem D σ (E.part q) ∧
+    σ.pool.val t = some (u x, p) ∧ z.holds M sem E q D σ ∧
+    ∀ b ∉ D, ¬ z.holds M sem E q (insert b D) (σ.setThr t (u (FinPerm.swap a b • x)) p)
+
+/-- No admitted private input atom can be isolated by either test. -/
+def NoIsolation (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (J : Set (A × Part 𝔸 W Fml)) (sd : Finset 𝔸)
     (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
-  ∀ x p, (x, p) ∈ J → ∀ D : Finset 𝔸, sd ∪ supp x ∪ supp p ⊆ D →
-    ∃ R : Finset 𝔸, ∃ y, Disjoint R D ∧ (y, p) ∈ J ∧ τ y = τ x ∧
-      supp y ⊆ sd ∪ supp (τ x) ∪ supp p ∪ R ∧ LeRev M sem (D ∪ R) (Tree.dagger c x) (Tree.dagger c y) p
+  ∀ x p, (x, p) ∈ J → ∀ a ∈ supp x, a ∉ sd ∪ supp (τ x) ∪ supp p →
+    ¬ Isolates M sem (Tree.dagger c) sd x p a
 
 end SSA.Pool.UniformSwap

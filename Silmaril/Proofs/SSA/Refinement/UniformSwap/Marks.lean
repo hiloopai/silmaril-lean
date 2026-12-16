@@ -37,7 +37,7 @@ variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop
 namespace Proofs
 
 theorem inf_stage (H : Square M sem J J' sd c c' τ)
-    (fresh : Freshens M sem J sd c τ) {D_R D : Finset 𝔸}
+    (fresh : NoIsolation M sem J sd c τ) {D_R D : Finset 𝔸}
     {σ : Cfg 𝔸 S W Fml Y} {q : E.Q} {a : A} {b : A'} {p : Part 𝔸 W Fml}
     (hB : BdryD16 M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
     (hi : (sys M sem E).Inf (D, σ.setThr t (Tree.dagger c a) p, q)) :
@@ -99,7 +99,7 @@ theorem inf_stage (H : Square M sem J J' sd c c' τ)
       (resume_merge H.hW H.hM).inf hBR (goal_inf (rest hKg))⟩
 
 theorem infs_loop (H : Square M sem J J' sd c c' τ)
-    (fresh : Freshens M sem J sd c τ) {D : Finset 𝔸} {a : A} {b : A'}
+    (fresh : NoIsolation M sem J sd c τ) {D : Finset 𝔸} {a : A} {b : A'}
     {p : Part 𝔸 W Fml} {q : E.Q} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))
     (hb : Supports (↑D : Set 𝔸) (Tree.ret b : Tree (thrSigF 𝔸 Fml S).R A'))
