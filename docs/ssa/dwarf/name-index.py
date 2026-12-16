@@ -84,6 +84,24 @@ def type_units(tmp, opt, split):
           "matched", len(expected), "index entries")
 
 
+def folded_collision(tmp):
+    tmp.mkdir()
+    src = tmp / "greek.c"
+    src.write_text("int Σ(void) { return 1; }\nint σ(void) { return 2; }\n", encoding="utf-8")
+    obj = tmp / "greek.o"
+    image = tmp / "image"
+    run(CLANG, "-gdwarf-5", "-gpubnames", "-c", src, "-o", obj)
+    run("ld", "-e", "Σ", obj, "-o", image)
+    for s in ["names", "info", "abbrev", "str", "str_offsets"]:
+        run("objcopy", "--dump-section", f".debug_{s}={tmp / s}", image)
+    names = run(DUMP, "--debug-names", image)
+    assert names.lower().count("hash: 0x598577") == 2
+    actual = run("lean", "-DwarningAsError=true", "--run", "examples/dwarf/NameIndex.lean",
+                 tmp, "5", "1").splitlines()
+    assert sorted(s.split()[0] for s in actual) == ["int", "Σ", "σ"]
+    print("Clang retained distinct Greek spellings under the same hash.")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         for opt in ["-O0", "-O2"]:
@@ -92,3 +110,4 @@ if __name__ == "__main__":
                 test(Path(d), cc, v, opt, merged)
             for split in [False, True]:
                 type_units(Path(d) / f"{opt}-{split}", opt, split)
+        folded_collision(Path(d) / "greek")

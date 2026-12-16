@@ -15,6 +15,9 @@ theorem simple_iff (ch : Char) (j : Nat) :
 theorem hash_sound {bs : List UInt8} {h : Nat} (ok : hash? bs = some h) : HasHash bs h :=
   Proofs.Dwarf.Names.Folding.hash ok
 
+theorem hash_iff (bs : List UInt8) (h : Nat) : hash? bs = some h ↔ HasHash bs h :=
+  ⟨hash_sound, Proofs.Dwarf.Names.Folding.complete⟩
+
 theorem HasHash.bound {bs : List UInt8} {h : Nat} (ok : HasHash bs h) : h < 2^32 := by
   obtain ⟨_, _, _, rfl⟩ := ok
   exact Nat.mod_lt _ (by decide)

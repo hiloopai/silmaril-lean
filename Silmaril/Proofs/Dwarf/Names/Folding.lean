@@ -95,4 +95,16 @@ theorem hash {bs : List UInt8} {h : Nat} (ok : hash? bs = some h) : HasHash bs h
       exact ⟨valid.1, s, valid.2, reduced _ 5381⟩
     next => cases ok
 
+theorem complete {bs : List UInt8} {h : Nat} (spec : HasHash bs h) : hash? bs = some h := by
+  obtain ⟨hz, s, eq, rfl⟩ := spec
+  have hs : String.fromUTF8? ⟨bs.toArray⟩ = some s := by
+    rw [← eq]
+    simp [String.fromUTF8?]
+    exact s.isValidUTF8
+  unfold hash?
+  rw [hs]
+  dsimp only
+  rw [ite_eq_left ⟨hz, eq⟩]
+  exact congrArg some (reduced _ 5381)
+
 end Silmaril.Proofs.Dwarf.Names.Folding

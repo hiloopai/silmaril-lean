@@ -70,10 +70,36 @@ there is no indexed parent pointer. See [LLVM's producer](https://github.com/llv
 The default profile rejects unknown augmentations, forms and tags.
 A DIE offset is required. An explicit CU with a local TU is outside
 this profile. ULEB and SLEB have [Wire's](wire.md) 64-bit bounds.
-Hashed names must be ASCII. Hashless names are bytes. Unicode simple
-folding, vendor fields and coverage of every required name are open.
+Hashed names must be UTF-8. Vendor fields and coverage of every
+required name are open.
 The checks favor small tables and can take quadratic or greater time.
 Bound inputs before processing untrusted files.
+
+## Unicode hashing
+
+[DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf) §§6.1.1.4.5 and 7.33
+use Unicode 9.0.0 common and simple mappings with U+0130 and U+0131
+both mapped to U+0069. Simple folding preserves scalar count, although
+UTF-8 byte length can change. It does not normalize strings or perform
+full or locale-dependent folding. Equality still compares original bytes.
+
+[Folding.hash?](../../../Silmaril/Dwarf/Names/Folding/Defs.lean) rejects
+embedded NUL and malformed UTF-8. The [proofs](../../../Silmaril/Dwarf/Names/Folding/Thms.lean)
+characterize the scalar mapping by interval membership and the word
+by the unbounded DJB polynomial on the folded octets, reduced modulo
+2³². The kernel checks disjoint intervals and valid target scalars.
+`Table.HashValid.hashAt` gives this hash at every position when buckets
+are present. Hashless indexes keep arbitrary string bytes.
+
+The [interval data](../../../Silmaril/Dwarf/Names/Folding/Ranges.lean)
+are derived from Unicode, Inc.'s
+[CaseFolding.txt, version 9.0.0](https://www.unicode.org/Public/9.0.0/ucd/CaseFolding.txt)
+under the [Unicode license](Unicode-LICENSE.txt). The offline
+[comparison](case-folding.py) requires SHA-256
+`37d40cf8c2c35637f4a04e746814e1fc4eb764c272bed9238a87ee96a4866857`.
+It compares all 1,327 mappings including both additions. The Lean
+proof is relative to the interval data and Lean's string operations.
+Correspondence to the external file is tested separately.
 
 ## Check the DIE claims
 
@@ -133,6 +159,9 @@ Object discovery, DWP slicing and DWO ID authenticity are external.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Names.Index.Tests +Silmaril.Dwarf.Names.Links.Tests
+lake build --wfail +Silmaril.Dwarf.Names.Folding.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Names.Folding.Tests
+python3 docs/ssa/dwarf/case-folding.py /path/to/CaseFolding.txt
 lake env leanchecker --fresh Silmaril.Dwarf.Names.Index.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Names.Links.Tests
 lake env python3 docs/ssa/dwarf/name-index.py
@@ -149,7 +178,8 @@ compares known names and CU-relative DIE positions with GNU readelf at
 `-O0` and `-O2`, including separate indexes and LLD's merged index.
 Four C++ cases use local and foreign TUs, parent pointers and linkage
 aliases. They compare positions with `llvm-dwarfdump` (set `DWARFDUMP`
-to choose the binary). All cases validate claims against independent
+to choose the binary). A Greek case checks a real hash
+collision between distinct spellings. All cases validate claims against independent
 section traversal. The [linkage tests](../../../Silmaril/Dwarf/Names/Links/Tests.lean)
 also compare type hashes in both byte orders with an independent digest
 vector and mutate parents, offsets, tags, unit identities and names.
