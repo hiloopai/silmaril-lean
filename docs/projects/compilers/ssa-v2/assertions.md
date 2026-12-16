@@ -923,7 +923,9 @@ for the later machine with faulting stale reads.
   Reading can change a view. Writing the same value, overwriting,
   writing before free, initializing by a second write, and freeing
   after allocation can change histories. Free here writes zero.
-  Reachability of the witness from initialization is unproved.
+  This theorem alone makes no reachability claim. See
+  [the initialized variant](README.md#results-published-after-the-replay)
+  for a locally current part in a reachable whole.
 - [x] **Exact read repair** `read_iff`, `read_nom_iff` and
   `read_along_iff` require **every** readable message to
   match the payload and publish a view dominated by the

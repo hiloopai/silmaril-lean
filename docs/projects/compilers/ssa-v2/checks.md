@@ -514,6 +514,23 @@ example {τ x : ℕ} {h : WStore ℕ (Val ℕ)} {u : View ℕ}
 LEAN
 ```
 
+**Separate check at [`0393f01`](https://github.com/hiloopai/silmaril-lean/commit/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8).**
+A strict build of `+Silmaril.SSA.SeparationComparison.Reachable.Thms`
+and the [initialized client](https://github.com/hiloopai/silmaril-lean/blob/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8/docs/projects/compilers/ssa-v2/comparisons/ra.md#from-one-view-and-an-empty-heap) passed.
+In `SSA.SeparationComparison.Reachable` the transitive
+axioms of `program_reaches`, `six_reachable`, `program_values`,
+`program_safe`, `program_not_refAt`, `backed_reaches`,
+`reachable_read` and `peer_iff` stayed in the permitted set.
+This was a targeted import and axiom check outside Z1–Z14.
+
+Positive view coordinates refer to histories in the initialized
+whole. For a globally current reader, `reachable_read` gives
+the read equation. If only locally current, `peer_iff` tests
+the other histories. The separating program uses a fixed raw
+action schedule and retains the effect of acquiring information
+from a discarded read. It makes no comparison of arbitrary
+schedulers or lock protocols.
+
 ### Testing exchange
 
 This [M8 example](comparisons/actions.md#m8-and-the-boundary-of-the-refutation)

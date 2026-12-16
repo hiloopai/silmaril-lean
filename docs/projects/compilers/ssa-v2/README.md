@@ -230,7 +230,7 @@ these selections. “Open” below is relative to this revision.
 ## Outstanding comparisons
 
 The following tests would change a coverage judgment at
-`07f231d`. For C1, C2 and divergence, also consult the
+`07f231d`. For C1–C3, S7, RA and divergence, also consult the
 [results published after the replay](#results-published-after-the-replay).
 
 | Kind | Question and required evidence |
@@ -250,8 +250,8 @@ The following tests would change a coverage judgment at
 ### Results published after the replay
 
 The guides below describe further proofs on 16 December 2026.
-These references point to `56a506b`. They are **outside** the
-replay and single-import counts above.
+These results are **outside** the replay and single-import
+counts above. The first three references point to `56a506b`.
 
 - [Varying models](https://github.com/hiloopai/silmaril-lean/blob/56a506b23b78413488eeb198db9040783a128804/docs/projects/compilers/ssa-morphism-models.md).
   `not_C1` uses one common allocation equation over a class
@@ -270,6 +270,28 @@ replay and single-import counts above.
   Reachability starts at the switched pool in a source
   context. Existence of such an obstruction under locality
   remains open here.
+
+Four more comparisons are available at `0393f01`.
+
+- [Initialized raw RA](https://github.com/hiloopai/silmaril-lean/blob/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8/docs/projects/compilers/ssa-v2/comparisons/ra.md#from-one-view-and-an-empty-heap).
+  `program_reaches` starts with one view and an empty heap.
+  `six_reachable` separates all six exact laws at a locally
+  current part and on a whole where the reader is stale on
+  another cell. Both variants are safe. Dropping the unused
+  acquire read adds reply 0 to the later read. See the
+  [public import test](checks.md#when-a-raw-read-preserves-the-entire-store).
+- [Lock handoff](https://github.com/hiloopai/silmaril-lean/blob/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8/Silmaril/SSA/RALockTranslation/README.md).
+  `handoff_store` tracks an adjacent fork, release, take and
+  join. An arbitrary intervening schedule needs its own proof.
+- [Base stoup expansion](https://github.com/hiloopai/silmaril-lean/blob/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8/docs/projects/compilers/ssa-v2/comparisons/base-stoup-expansion.md).
+  For embedded code, `Extract.real_reg` and `real_lab` give
+  reverse stoup β with exact mode and effects from typings
+  excluding `roInv`. A ghost observation defeats even
+  partial typing after a value-let expansion.
+- [All-partial C3](https://github.com/hiloopai/silmaril-lean/blob/0393f01bc8c7959fbbd5785dd75f4e6bcd6ccff8/docs/projects/compilers/ssa-morphism-grades.md).
+  Changing the designated identity alone preserves C3.
+  A context-indexed family with all three predicates,
+  weakening stability and a self-join bound suffices.
 
 ## Later revisions
 
