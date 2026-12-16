@@ -25,6 +25,10 @@ thread has an empty postcondition. -/
 def relay (w : Tm sig .pure Γ (.base .tid)) : FmlIn (thr 𝔸) Γ :=
   (BodyIn.emp.hdl w 0).fml 1
 
+/-- A whole level-one lock protecting a whole level-zero lock. -/
+def nestedLock (w : Tm sig .pure Γ (.base .lck)) : FmlIn (thr 𝔸) Γ :=
+  (BodyIn.emp.lock 1 one_pos (le_refl 1) w 0).fml 1
+
 /-- The caller initially owns just the first handle and its own level token. -/
 def input (v w : Tm sig .pure Γ (.base .tid)) : CAssn (thr 𝔸) Γ :=
   (Ref.obsA (thr 𝔸) Γ ⊤ ∅).star (handle v (relay w))

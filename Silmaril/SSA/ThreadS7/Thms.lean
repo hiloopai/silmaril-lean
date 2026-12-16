@@ -149,6 +149,7 @@ section Handles
 
 open Nom SepAlg Ref SSA.Std
 open DeterministicRule (unitExit)
+open OuterSoundness (whole roundTrip)
 open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
@@ -184,6 +185,46 @@ theorem detach_join_back_fails (γ : (model 𝔸).env Γ) (ne : (model 𝔸).val
     ∀ μ δ, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
       (.detach w (.join v (CTm.retUnit (thr 𝔸) Γ))) (input v w) δ) :=
   Arguments.detach_join_back_fails γ ne
+
+/-- A whole lock can protect a detachable handle. Neither acquisition
+nor destruction can be moved after the detach. -/
+theorem protected_handle (a : Tm sig .pure Γ (.base .lck)) (w : Tm sig .pure Γ (.base .tid))
+    (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.acquire a (.detach w (CTm.retUnit (thr 𝔸) Γ))) (whole a (relay w)) Fx.none) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.destroy a (.detach w (CTm.retUnit (thr 𝔸) Γ))) (whole a (relay w)) Fx.nbOnly) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.detach w s) (whole a (relay w)) δ) :=
+  Arguments.protected_handle a w γ
+
+/-- The first acquisition supplies the second lock, at a strictly
+lower level. Reversing the order even in partial mode loses ownership. -/
+theorem acquire_acquire_fails (a b : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ)
+    (ne : (model 𝔸).val b γ ≠ (model 𝔸).val a γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.acquire a (.acquire b (CTm.retUnit (thr 𝔸) Γ))) (whole a (nestedLock b)) Fx.none) ∧
+    ∀ μ δ, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.acquire b (.acquire a (CTm.retUnit (thr 𝔸) Γ))) (whole a (nestedLock b)) δ) :=
+  Arguments.acquire_acquire_fails a b γ ne
+
+/-- Admit a whole-lock round trip where the level is new to the lockset.
+In total mode it must also respect the caller's level bounds. -/
+theorem acquire_release_expand {a : Tm sig .pure Γ (.base .lck)} {R : FmlIn (thr 𝔸) Γ}
+    {m : WithTop ℕ} {O : Finset ℕ} {F : CAssn (thr 𝔸) Γ}
+    (fresh : R.lv ∉ O) (level : μ = .tot → Below R.lv m O)
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r
+      (((Ref.obsA (thr 𝔸) Γ m O).star (lockA 1 one_pos (le_refl 1) a R)).star F) ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.acquire a (.release a r))
+      (((Ref.obsA (thr 𝔸) Γ m O).star (lockA 1 one_pos (le_refl 1) a R)).star F) Fx.none) :=
+  Arguments.acquire_release_expand fresh level d
+
+/-- S7 grade classification for the S11 witness. In either mode the
+expanded return admits exactly the grades promising no predicate. -/
+theorem round_trip_iff (a : Tm sig .pure Γ (.base .lck)) (R : FmlIn (thr 𝔸) Γ) (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ) (roundTrip a) (whole a R) ε) ↔
+      Fx.none.le ε :=
+  Arguments.round_trip_iff a R γ
 
 end Handles
 

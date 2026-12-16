@@ -15,6 +15,7 @@ namespace SSA.ThreadS7.Arguments
 
 open Nom SepAlg Ref SSA.Std
 open DeterministicRule (unitExit)
+open OuterSoundness (whole roundTrip)
 open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
@@ -97,5 +98,91 @@ theorem detach_join_back_fails (γ : (model 𝔸).env Γ) (ne : (model 𝔸).val
     exact get_handle d
   · obtain ⟨_, h, e⟩ := missing γ ne
     exact fun _ _ d => detach_requires d h e
+
+private theorem whole_part (a : Tm sig .pure Γ (.base .lck)) (R : FmlIn (thr 𝔸) Γ)
+    (γ : (model 𝔸).env Γ) :
+    (cellAt 1 one_pos (le_refl 1) false a R γ, Obs.obs ⊤ ∅) ∈ (whole a R).sat γ := by
+  rw [whole, star_emp]
+  exact ⟨(emp, Obs.obs ⊤ ∅), (_, .none), ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, join_comm (join_emp _), join_emp _⟩
+
+private theorem protected_detach (F : CAssn (thr 𝔸) Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.detach w (CTm.retUnit (thr 𝔸) Γ)) ((relay w).assn.star F) (Fx.nbOnly.both Fx.one)) := by
+  rw [relay, fml_hdl_assn]
+  exact .detach .tot (fun _ _ h => h) (returns F)
+
+/-- A whole lock can protect a detachable handle. Neither acquisition
+nor destruction can be moved after the detach. -/
+theorem protected_handle (a : Tm sig .pure Γ (.base .lck)) (w : Tm sig .pure Γ (.base .tid))
+    (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.acquire a (.detach w (CTm.retUnit (thr 𝔸) Γ))) (whole a (relay w)) Fx.none) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.destroy a (.detach w (CTm.retUnit (thr 𝔸) Γ))) (whole a (relay w)) Fx.nbOnly) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.detach w s) (whole a (relay w)) δ) := by
+  refine ⟨?_, ?_, ?_⟩
+  · refine .subEffectReg .tot (.acquire1 .tot (ε := Fx.nbOnly.both Fx.one) (fun _ => below 1) ?_)
+      (Fx.le_none _)
+    rw [star_emp, star_comm (Ref.obsA ..), star_assoc]
+    exact protected_detach _
+  · rw [whole, star_emp, star_comm]
+    refine .subEffectReg .tot (.destroy .tot (protected_detach _)) ?_
+    exact ⟨False.elim, False.elim, fun _ => ⟨trivial, trivial, trivial⟩⟩
+  · intro _ _ _ d
+    exact detach_requires d (whole_part a (relay w) γ) rfl
+
+/-- The first acquisition supplies the second lock, at a strictly
+lower level. Reversing the order even in partial mode loses ownership. -/
+theorem acquire_acquire_fails (a b : Tm sig .pure Γ (.base .lck)) (γ : (model 𝔸).env Γ)
+    (ne : (model 𝔸).val b γ ≠ (model 𝔸).val a γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.acquire a (.acquire b (CTm.retUnit (thr 𝔸) Γ))) (whole a (nestedLock b)) Fx.none) ∧
+    ∀ μ δ, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.acquire b (.acquire a (CTm.retUnit (thr 𝔸) Γ))) (whole a (nestedLock b)) δ) := by
+  constructor
+  · refine .subEffectReg .tot (.acquire1 .tot (ε := Fx.none.both Fx.one) (fun _ => below 1) ?_)
+      (Fx.le_none _)
+    rw [star_emp, nestedLock, fml_lock_assn]
+    have h : Below 0 ⊤ (insert 1 ∅) := ⟨WithTop.coe_lt_top 0, by simp⟩
+    exact .acquire1 .tot (fun _ => h) (returns _)
+  · intro μ δ d
+    let q := (cellAt 1 one_pos (le_refl 1) false a (nestedLock b) γ, Obs.obs ⊤ ∅)
+    have s := safe d γ q (whole_part a (nestedLock b) γ) (supp γ ∪ supp q.1)
+      Finset.subset_union_left Finset.subset_union_right
+    rw [CTm.den_acquire] at s
+    obtain ⟨c, p, _, hj, _⟩ := (Machine.SafeD.unfold s).acquire _ _ rfl
+    obtain ⟨_, h, _⟩ := cell_sub ⟨p, hj⟩
+    exact Option.some_ne_none _ (h.symm.trans (FMap.val_single_of_ne ne _))
+
+/-- Admit a whole-lock round trip where the level is new to the lockset.
+In total mode it must also respect the caller's level bounds. -/
+theorem acquire_release_expand {a : Tm sig .pure Γ (.base .lck)} {R : FmlIn (thr 𝔸) Γ}
+    {m : WithTop ℕ} {O : Finset ℕ} {F : CAssn (thr 𝔸) Γ}
+    (fresh : R.lv ∉ O) (level : μ = .tot → Below R.lv m O)
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r
+      (((Ref.obsA (thr 𝔸) Γ m O).star (lockA 1 one_pos (le_refl 1) a R)).star F) ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.acquire a (.release a r))
+      (((Ref.obsA (thr 𝔸) Γ m O).star (lockA 1 one_pos (le_refl 1) a R)).star F) Fx.none) := by
+  refine .subEffectReg μ (.acquire1 μ level (.release μ (ε := ε) (fun _ _ => thr_noHeld _) ?_))
+    (Fx.le_none _)
+  rwa [Finset.erase_insert fresh]
+
+/-- S7 grade classification for the S11 witness. In either mode the
+expanded return admits exactly the grades promising no predicate. -/
+theorem round_trip_iff (a : Tm sig .pure Γ (.base .lck)) (R : FmlIn (thr 𝔸) Γ) (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ) (roundTrip a) (whole a R) ε) ↔
+      Fx.none.le ε := by
+  constructor
+  · intro d
+    obtain ⟨q, hq⟩ := OuterSoundness.whole_nonempty a R γ
+    have h := (OuterSoundness.standard (d.toMode_reg (.part μ))).2
+    apply Fx.le_iff.mpr
+    intro π promise
+    exact (OuterSoundness.roundTrip_no_effect a π γ _ q
+      (h π promise γ q hq (supp γ ∪ supp q.1) Finset.subset_union_left Finset.subset_union_right)).elim
+  · intro h
+    have d := acquire_release_expand (by simp) (fun _ => below _) (returns (whole a R))
+    exact .subEffectReg μ (d.toMode_reg (fun _ => rfl)) h
 
 end SSA.ThreadS7.Arguments
