@@ -27,7 +27,8 @@ the caller argument. The vector proof reconstructs the existential
 witness at each step, including pairwise distinctness. No producer is
 retyped at a stronger freshness contract. Once both sides type, the
 one-name equation transfers the composed grade by `eqEffectReg`.
-The unrestricted specification direction is outside these positive results.
+The [counterexample for general contracts](replace-failure.md) uses both
+nested replacement and read-only invariance in the caller.
 
 [Public clients](../../../../../Silmaril/SSA/ReplaceEndpoints/Examples.lean)
 use only the public theorem header.
