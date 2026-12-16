@@ -17,7 +17,7 @@ under each value binder by S2. It treats this as derivable.
 **That version of S4 fails for general valid action contracts.**
 Both receivers below are total. There are two insertions. One has a
 partial typing. The other has a **total** typing, so even two total
-premises fail to give a partial conclusion. In §1.6 both insertions
+premises fail to give a partial conclusion. In the pinned three-flag reading of §1.6 both insertions
 have effect 1. In §6.6 and `Ref.Der` the receiver's grade already
 includes its exits. At the specified assertions **every** result
 grade is excluded.
@@ -95,8 +95,11 @@ zero cell.
 **Scope.** Section 1.1 of `notes/lab-assertions.md` requires the
 four built-in heap contracts and heap equations. The examples above
 change allocation and use no equation schemas. They refute S4 for
-the parameterized base judgment, leaving S4 for the exact
-`Std.specs` and the [richer heap table][heap] undecided. The separate
+the parameterized base judgment. A [third example](base-extra-action.md)
+keeps all built-in contracts and typed heap equations, adding a
+distinct action with a weaker contract. S4 with only the standard
+instructions and `Std.specs` or the [richer heap table][heap] remains
+undecided here. The separate
 [active-stoup example](../../ssa-base-structure.md#why-the-local-restriction-matters)
 removes the receiver condition and uses `Std.specs`.
 
