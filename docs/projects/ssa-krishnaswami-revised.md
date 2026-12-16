@@ -13,13 +13,33 @@ later definitions. Both sets of theorems can be imported in the same file.
 
 ## Names and imports
 
-For a revised topic from `lean/SSA/X/Y.lean` import
-`Silmaril.SSA.KrishnaswamiRevised.X.Y.Thms`. Declarations remain in
+Import `Silmaril.SSA.KrishnaswamiRevised.Thms` for the complete
+development at this revision. The [umbrella](../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
+includes all 507 source topics, including the three `Thread.PoolUnbridge*`
+topics outside the later source umbrella. The root `Silmaril` still
+imports the pinned calculus.
+
+To choose a single import for `lean/SSA/X/Y.lean` use the first applicable
+row below.
+
+| Source topics | Import |
+| --- | --- |
+| 174 listed individually in the revised umbrella | `Silmaril.SSA.KrishnaswamiRevised.X.Y.Thms` |
+| `Thread.PoolLawAhead`, `Thread.PoolThSet`, `Thread.PoolUnbridge`, `Thread.PoolUnbridgeRun` | `Silmaril.SSA.KrishnaswamiExtensions.X.Y.Thms` |
+| 329 other topics | `Silmaril.SSA.Krishnaswami.X.Y.Thms` |
+
+Revised headers publicly import the shared declarations. Names remain in
 `SSA`. Changed names use `Rev` at the first component that must be
 distinguished. For example, `SSA.Machine.TEqRev.trans` concerns the revised
 predicate. `SSA.Machine.Bisim.tEqRev` starts from the shared definition of
 bisimulation. The original `TEq.trans` and `Bisim.tEq` keep their original
 types. Source comments may use Krishnaswami’s original spellings.
+
+Of 14,713 public source-associated names, 12,021 reuse existing declarations.
+Of the 2,692 names in the revised topics, 2,640 require a distinct spelling.
+New names such as `SSA.Std.arr_eta` keep their spelling where available.
+Silmaril’s `Compatibility` topics contain **new proofs** comparing the
+revisions. They have no counterpart in the source.
 
 ## Release safety and thread equality
 
@@ -89,8 +109,91 @@ Names below are under `SSA.Ref`.
 This completeness result concerns label subtyping. Completeness of the
 whole calculus with assertions remains open.
 
-## Building the comparisons
+## Concurrent derivations and models
+
+Numbers refer to `notes/concurrent/{syntax,equations,theorems}.md`.
+The four new rules in `Conc.Rules` are constructors of `SSA.Ref.CDerRev`.
+`Conc.MetaRules` uses the same derivation generators as the pin.
+`CRuleRev`, `CDerOnRev` and `CStepRev` have the revised set of 120 rules.
+
+- `eqMeet` and `eqExLab` give equations at intersections and existential
+  label types.
+- `fixUnif` relates two fixpoints through a pure label map and a commuting
+  equation for the bodies. See `Conc.TermPure`, `Conc.EqUnif` and
+  `Conc.EqTEqUnif`.
+- `det` turns refinement by ghost choice into equality. It requires
+  nonblocking on both sides and determinism and totality on the right.
+
+| Header | Result under `SSA` | Scope |
+| --- | --- | --- |
+| `Conc.Sound` | `Ref.CDerOnRev.sound` | Joint typing and equational soundness for the enabled rules and validated interpretations |
+| `Conc.EqTEqDetLe`, `Conc.EqTEqUnif` | `Ref.EqSemRev.ofTEq_detSound`, `Ref.EqSemRev.ofTEq_unif` | Proofs of the two new semantic conditions for equality at a type |
+| `Std.EqTEqEff` | `Std.CEqRev.sound_std_teq` | All rules of the standard interpretation with the thread and lock laws disabled |
+| `Std.MetaComm` | `Std.arr_eta`, `Std.arr_eta_invRev` | Arrow η typing in both directions for `CRuleRev.NoRoInv` (S7) |
+| `Std.MetaBeta`, `Std.MetaRewrite` | `Std.eff_leEnvRev`, `Std.eff_wkBoundRev`, `Std.eff_threadCongrRev` | Environment dependence of the order (F6), bounds under weakening (F10), and congruence of thread generators (F4) in the standard model |
+| `Std.Example`, `Std.ExampleLock`, `Std.EqExample` | `Std.prog1_derRev`, `Std.prog2_derRev`, `Std.prog3_eqRev` | Revised heap and lock typings and the program equation |
+| `Std.EqPoolRoCut` | `Std.prog3_pool_provedRev` | Pool equivalence for the program equation |
+
+The generic soundness proof retains equivariance, no invention, W1, W2,
+locality, specification validity and sound generators. In the standard
+typed model, `Std.keepsEff_teqEqRev`, `Std.detSound_teqEq` and
+`Std.unif_teqEq` discharge effect transfer, determinism and uniformity.
+For pool equality, `Std.CEqRev.sound_std_inner_noEqEffect` uses
+`CRuleRev.NoDet`, excluding **all three** rule families.
+`CRuleRev.NoRoInv` excludes read-only inversion and both effect-transfer
+rules. Check the restriction in the signature even where an older
+theorem name mentions only effect transfer.
+
+### Thread and lock laws (L2)
+
+In `Thread.PoolLawGoals`, the eleven theorems named
+`SSA.Ref.poolLaw_<field>Rev` prove the following fields of
+`SSA.Ref.PoolThreadLawsRev`.
+
+| Family | Fields |
+| --- | --- |
+| Lock and join | `newlockDestroy`, `acquireAcquire`, `acquireRelease`, `joinJoin` |
+| Detach | `detachJoin`, `detachDetach`, `detachFork`, `detachNewlock`, `detachAcquire`, `detachRelease`, `detachDestroy` |
+
+`poolLaw_detachReleaseRev` uses the precision in revised safety.
+`newlockDestroy` and `acquireRelease` require equivariance and W1.
+The four fields `forkJoin`, `forkFork`, `forkFirst` and `forkPast`
+remain open in this revision. `Std.CEqRev.sound_std_of_thr` requires
+all fifteen, plus effect transfer, determinism and uniformity of pool
+equality where the corresponding rules are enabled. The general
+unbounded case of (P7), closed-program effect claims (T5) and ghost
+erasure (S12) are also outside the results here.
+
+### New Silmaril proofs about concurrent judgments
+
+Import `Silmaril.SSA.KrishnaswamiRevised.Compatibility.Concurrent.Thms`.
+
+- `SSA.Ref.PoolEqT.toRevised` restricts the pinned pool equation to
+  parts satisfying the stronger safety test. Conversely,
+  `SSA.Ref.TEqAtRev.toPinned` forgets the extra safety condition in
+  the **conclusion** of equality at a type. Uniform formula precision
+  makes both comparisons and partial and total validity equivalent.
+  `SSA.Std.poolEqTRev_iff_pinned` specializes this to the standard heap.
+- `SSA.Ref.CEffAlgRev.pred_le_iff` proves that downward closure of
+  even one effect predicate holds exactly when the precondition does
+  not entail bottom. At bottom, (F9) places inhale below the unit
+  effect, which has every predicate. Inhale has none.
+  `SSA.Ref.CEffAlg.not_inhale_le_one` proves why the old unguarded
+  (F5) precludes (F9).
+- `SSA.Std.effRev_le_iff` characterizes the change in the standard
+  order. Silmaril corrected the comment on `Ref.CEffAlgRev.LeEnv`
+  accordingly. The order can depend on whether the assertion has a state.
+
+## Checking the release
+
+The [regressions and audit](../../tests/ssa/krishnaswami/Revisions.lean)
+test the revised rule restrictions, the standard interpretations and
+transport of concrete proofs. The audit loads private module data, checks
+coverage of all six source trees, and traces types and proof bodies to
+their axioms. Kernel replay also checks the imported dependencies.
 
 ```sh
-lake --wfail build +Silmaril.SSA.KrishnaswamiRevised.Compatibility.Safety.Thms +Silmaril.SSA.KrishnaswamiRevised.Compatibility.Subtyping.Thms
+lake --wfail build +Silmaril.SSA.KrishnaswamiRevised.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/Revisions.lean
+lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiRevised.Thms
 ```

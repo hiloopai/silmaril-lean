@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Calculi.MLIRSSA.CF.Scalar.Thms
 public import Silmaril.Calculi.MLIRSSA.CF.Validation
+public import Silmaril.Calculi.MLIRSSA.CF.WordModel.Thms
 
 /-! Argument order, same-typed destinations, capture, modular arithmetic and feedback. -/
 
@@ -84,5 +85,38 @@ example : Presentation.ordinary.observe (a := boundary) ⟨evalWord⟩ (ordinary
     Presentation.lambdaSSA.observe (a := boundary) ⟨evalWord⟩ (native (direct true)) :=
   Validation.checked (a := boundary) ⟨_, relay⟩ ⟨evalWord⟩
     .ordinary .lambdaSSA ⟨_, direct true⟩ cert
+
+/-- One edge sends three heterogeneous slots. The byte occurs twice. -/
+private abbrev triple := [byte, i1, byte]
+
+private def repeatByte : Graph WordOp [triple] [i1, byte] triple where
+  entry := .terminator (.br ⟨.head, .cons (.there .here) (.cons .here (.cons (.there .here) .nil))⟩)
+  block
+    | .head => .terminator (.ret (.cons .here (.cons (.there .here) (.cons (.there (.there .here)) .nil))))
+    | .tail l => nomatch l
+
+example : resultTag evalWord (.cons 7#8 (.cons 1#1 (.cons 7#8 .nil)) : Env triple) ∈
+    (interp evalWord).interpL (Indexed.tree .indexed repeatByte).expand.tr
+      (initial evalWord (.cons 1#1 (.cons 7#8 .nil) : Env [i1, byte])) :=
+  (Indexed.tree_returns _ _ _ _ _).2 ⟨2, _, rfl, rfl⟩
+
+example : (Indexed.flat .mixed spin).expand = ordinary spin :=
+  Indexed.flat_expand _ _
+
+example : (Presentation.forms .unaryBinary .flat).observe (a := boundary) ⟨evalWord⟩
+    (Indexed.flat .unaryBinary relay) = (Presentation.forms .mixed .lambdaSSA).observe
+      (a := boundary) ⟨evalWord⟩ (SSA.IndexedLambdaSSA.Region.quote .mixed (native (direct true))) :=
+  Validation.checked (a := boundary) ⟨_, relay⟩ ⟨evalWord⟩
+    (.forms .unaryBinary .flat) (.forms .mixed .lambdaSSA) ⟨_, direct true⟩ cert
+
+/-- A map into the same vocabulary may collapse two symbols. -/
+private abbrev twoOps : MLIR.Pure.OpSignature := fun _ _ => Bool
+
+open CategoryTheory
+
+private def collapse : twoOps ⟶ twoOps := fun _ _ => ↾fun _ => false
+
+example : (wordMaps twoOps twoOps).symm (toWordMap collapse) = collapse :=
+  (wordMaps twoOps twoOps).symm_apply_apply _
 
 end Silmaril.MLIRSSA.CF.Checks

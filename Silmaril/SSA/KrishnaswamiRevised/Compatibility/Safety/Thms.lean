@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.KrishnaswamiRevised.Compatibility.Safety.Release
 # Comparing Neel Krishnaswami's two safety relations
 
 These are new Silmaril results about `Thread/Parts.lean`, `Thread/PartsTot.lean`
-and `Thread/TEq.lean` in [ssa-v2](https://github.com/neel-krishnaswami/ssa-v2).
+and `Thread/TEq.lean` in *ssa-v2*.
 The names without a suffix refer to `80df7eaef18731316a51ccf036a32b6eb662b033`.
 At `dc2923236a7349a66e9b3a9670d6590f23c112b5` the release clause also
 requires precision of the formula on the held cell. We use the suffix `Rev`
