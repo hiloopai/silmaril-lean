@@ -5,6 +5,7 @@ public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageSafety.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Conc.MetaRules.Thms
 import Silmaril.Proofs.SSA.CASStage.Exchange
 import Silmaril.Proofs.SSA.CASStage.Funding
+import Silmaril.Proofs.SSA.CASStage.Return
 
 /-! Caller rules for Neel Krishnaswami's *ssa-v2* atomic stage. See
 `docs/ssa/ssa-v2/comparisons/cas-stage.md` for the scope of the results. -/
@@ -138,7 +139,39 @@ theorem derive_cas (op : R false .op) (conseq : R false .conseq)
     (hr : CDerOn (aSpecs T app ha) E Ax R (.reg μ L.wk r B (E.wk ε))) :
     CDerOn (aSpecs T app ha) E Ax R (.reg μ L (.op (.inr .cas) x r)
       ((OpSpec.preAt a x.lg e).star F) (E.seq (E.act (.inr .cas) x.lg) ε)) :=
-  CDerOn.op op μ a x e (fun _ => trivial) ((exchange_iff ..).2 h)
+  CDerOn.op (Sg := aSpecs T app ha) (f := .inr .cas) op μ a x e (fun _ => trivial) ((exchange_iff ..).2 h)
     (CDerOn.conseq conseq μ hr ((branches_iff ..).2 hb))
+
+/-! ## Returning the operation result -/
+
+/-- A single atomic operation followed by a jump with its result.
+Construct both the derivation and RA validity without any continuation premise. -/
+theorem return_op (st : R false .stoup) (br : R false .app) (op : R false .op)
+    (k : Op) (a : ((aSpecs T app ha).sp (.inr k)).AnnIn Γ)
+    (v : Tm sig .pure ξ.ctx (src k)) (e : Tm sig .pure Γ ((aSpecs T app ha).sp (.inr k)).G)
+    {F : CAssn T Γ} {F' : CAssn T (trg k :: Γ)}
+    (side : ∀ γ, ((aSpecs T app ha).sp (.inr k)).side (a.at γ))
+    (hex : OpSpec.Exch a v.lg e F F') :
+    let L : LTyR T.parts Γ (.arr (trg k)) :=
+      .arr _ ((OpSpec.postAt a v.lg e).star F') (E.fx (E.wk (A := trg k) ε))
+    let r : CTm T Γ ξ (.arr (trg k)) .reg := .op (.inr k) v (.app .stoup (.var .z))
+    let P := (OpSpec.preAt a v.lg e).star F
+    CDerOn (aSpecs T app ha) E Ax R (.reg μ L r P (E.seq (E.act (.inr k) v.lg) ε)) ∧
+      (aPart T app).ValidReg L r P :=
+  Proofs.return_op st br op k a v e side hex
+
+/-- The allocation-only rule also records freshness at the return label. -/
+theorem return_alloc (st : R false .stoup) (br : R false .app) (fresh : R false .opFresh)
+    (a : (allocAtSpec T app ha).AnnIn Γ) (v : Tm sig .pure ξ.ctx (src .allocAt))
+    (e : Tm sig .pure Γ .unit) {F : CAssn T Γ} {F' : CAssn T (trg .allocAt :: Γ)}
+    (precise : ∀ γ u, Precise T.sem (app (a.at γ) u)) (hex : OpSpec.Exch a v.lg e F F') :
+    let L : LTyR T.parts Γ (.arr (trg .allocAt)) :=
+      .arr _ (((OpSpec.postAt a v.lg e).star F').and .fresh) (E.fx (E.wk (A := trg .allocAt) ε))
+    let r : CTm T Γ ξ (.arr (trg .allocAt)) .reg :=
+      .op (.inr .allocAt) v (.app .stoup (.var .z))
+    let P := (OpSpec.preAt a v.lg e).star F
+    CDerOn (aSpecs T app ha) E Ax R (.reg μ L r P (E.seq (E.act (.inr .allocAt) v.lg) ε)) ∧
+      (aPart T app).ValidReg L r P :=
+  Proofs.return_alloc st br fresh a v e precise hex
 
 end SSA.CASStage
