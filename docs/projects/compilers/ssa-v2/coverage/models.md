@@ -63,10 +63,8 @@ heaps in the precondition. **Powerset** compares all their extensions.
   original typed syntax at each environment and input. Label
   subtyping reverses inclusion. The frame on an instruction can be
   consumed by its continuation. Contract ghosts precede the result.
-  S5 (`eq_remove_frame`) and S8 (`proves_lab`) eliminate framing
-  and lift simple equations **pointwise**, allowing arbitrary covers.
-  S9 reflection fails by effectful simulation, or by pure rewriting
-  when the fixed interpretation identifies two symbols. M1–6
+  `eq_remove_frame` and `proves_lab` work pointwise with arbitrary
+  covers. The finite proofs below use the same predicate oracle. M1–6
   give continuous bind, least iteration, composition and simulation.
   Bind preserves the empty right supremum only at safe inputs. This is
   why the simulation must be safe even at approximation depth zero.
@@ -95,8 +93,18 @@ heaps in the precondition. **Powerset** compares all their extensions.
   target invariant back along the change of state. Normal typings
   give the premises of congruence under each binder and ghost.
   No extra equations or computation extensionality are needed.
-  Frame elimination for **arbitrary finite equation proofs** and
-  normalization using only E1–5 in a restricted logic are separate.
+* **Powerset S5 and S9.** [`Free.frame`][frame] proves admissibility
+  in finite equations with normal typings, including the §4.6 rule
+  with an effectful state map. Signature leaves must allow framing.
+  `schemas_stable` proves this for the footprint test of §4.7.
+  With pure uniformity `finite_iff_free` also gives both translations
+  to the earlier `PowersetC1.Finite.Proof`. `Free.sound` specializes
+  to the pointwise model even with effectful simulation. Reflection
+  to simple λ_lab fails by **one** simulation. A separate finite proof
+  uses only rewriting when the fixed interpretation identifies two
+  symbols. Neither example needs instruction equations. These results
+  leave normalization in a restricted assertion syntax with only
+  entailment axioms E1–5 open.
 * **Ideas §§6–7, powerset §7.4–8.** The [integer template][integer]
   proves the §6.3 Π⁰₂ lower bound for both judgements. Three fixed
   pure symbols suffice. The varying unary numeral codes a machine.
@@ -221,7 +229,7 @@ Save the Lean block as `Models.lean`. From the repository root run
 
 ```sh
 for m in HeapDiscard.Thms FractionalInhale.Thms SegmentCoverage.Thms \
-         PowersetLaws.Thms PowersetNormal.Lift PowersetObservation.Thms; do
+         PowersetLaws.Thms PowersetFrame.Thms PowersetObservation.Thms; do
   lake build --wfail +Silmaril.SSA.$m
   lake env leanchecker --fresh Silmaril.SSA.$m
 done
@@ -235,7 +243,7 @@ import Silmaril.SSA.FractionalInhale.Thms
 import Silmaril.SSA.RuleCorrespondence.Designs
 import Silmaril.SSA.SegmentCoverage.Thms
 import Silmaril.SSA.PowersetLaws.Thms
-import Silmaril.SSA.PowersetNormal.Lift
+import Silmaril.SSA.PowersetFrame.Thms
 import Silmaril.SSA.PowersetObservation.Thms
 
 open Silmaril.SSA
@@ -246,6 +254,8 @@ open Silmaril.SSA
 #print axioms PowersetLaws.bare_pi2_hard
 #check PowersetNormal.finite_iff_pointwise
 #check PowersetNormal.op_inversion
+#check PowersetFrame.Free.frame
+#print axioms PowersetFrame.simulation_not_conservative
 
 open PowersetObservation in
 example (n : ℕ) : Equation {Set.univ} n ↔ PowersetLaws.Valid n :=
@@ -298,6 +308,7 @@ example : Conditions finiteOnly ∧ bind (ret ()) (fun _ => finiteOnly) ≠ fini
 [integer]: ../../../../../Silmaril/SSA/PowersetLaws/Thms.lean
 [normal]: ../../../../../Silmaril/SSA/PowersetNormal/Thms.lean
 [lift]: ../../../../../Silmaril/SSA/PowersetNormal/Lift.lean
+[frame]: ../../../../../Silmaril/SSA/PowersetFrame/Thms.lean
 [cell]: ../../../../../Silmaril/SSA/PowersetLaws/Heap.lean
 [sigma]: ../../../../../Silmaril/SSA/AssertionSigma/README.md
 [observation]: ../../../../../Silmaril/SSA/PowersetObservation/Thms.lean
