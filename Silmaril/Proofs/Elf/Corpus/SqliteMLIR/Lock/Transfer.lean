@@ -24,6 +24,13 @@ theorem code : CodeAt F 0xfae0 plt.bytes :=
   Staged.Reader.codeAt_of_kbytes K.wf_true K.toByteArray_eq parses (ph := ph1)
     (by decide +kernel) (by decide +kernel)
 
+theorem jumpEval (mid : State) (target off : Word)
+    (read : X86.Ext.loadN mid.memory (mid.cpu.core.rip + off) 8 = some target) :
+    (jumpOp off).eval mid = .ok (atPC mid target) := by
+  simp only [jumpOp, Op.eval, X86.Bir9.Block.run, X86.Bir9.runStmts, X86.Bir9.Stmt.run,
+    X86.Bir9.E.den, read]
+  rfl
+
 private theorem jump {base target : Word} (mid : State) (pc : mid.cpu.core.rip = base + 0xfae0)
     (fetched : X86.Ext.Loaded mid.memory mid.cpu.core.rip plt.bytes)
     (got : X86.Ext.loadN mid.memory (base + BitVec.ofNat 64 slot.off) 8 = some target) :
@@ -34,11 +41,8 @@ private theorem jump {base target : Word} (mid : State) (pc : mid.cpu.core.rip =
   have read : X86.Ext.loadN mid.memory (mid.cpu.core.rip + 0xffa78) 8 = some target := by
     rw [addr]
     exact got
-  have jump : plt.op.eval mid = .ok (atPC mid target) := by
-    simp only [plt, Op.eval, X86.Bir9.Block.run, X86.Bir9.runStmts, X86.Bir9.Stmt.run,
-      X86.Bir9.E.den, read]
-    rfl
-  exact (legacy_retirement (s := mid) plt (by decide +kernel) fetched jump).1
+  exact (legacy_retirement (s := mid) (t := atPC mid target) plt (by decide +kernel)
+    fetched (jumpEval mid target 0xffa78 read)).1
 
 theorem transfer {base : Word} (s : State) (pc : s.cpu.core.rip = base + 0x15590)
     (place : Placement F base.toNat) (image : RoLoaded F base s.memory) {target : Word}

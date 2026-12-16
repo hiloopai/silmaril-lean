@@ -10,15 +10,16 @@ corresponding versioned import. The dynamic loader supplies the slot value. -/
 namespace Silmaril.Elf.Corpus.SqliteMLIR.Lock
 
 open Silmaril.Elf.Link.DynElf
-open Silmaril.Machine.MachineIR (Row State)
+open Silmaril.Machine.MachineIR (Row Op State)
 open Silmaril.X86 (Word)
+
+def jumpOp (off : Word) : Op :=
+  .bir { stmts := [.load 8 (.add .rip (.imm off))], regs := [], flags := .entry, rip := .v 0 }
 
 /-- RIP-relative indirect jump at 0xfae0. The next instruction is six
 bytes ahead, giving an effective displacement of 0xffa78. -/
 def plt : Row :=
-  ⟨[0xff, 0x25, 0x72, 0xfa, 0x0f, 0x00], .bir {
-    stmts := [.load 8 (.add .rip (.imm 0xffa78))],
-    regs := [], flags := .entry, rip := .v 0 }⟩
+  ⟨[0xff, 0x25, 0x72, 0xfa, 0x0f, 0x00], jumpOp 0xffa78⟩
 
 def slot : Elf.Rela := ⟨0x10f558, 7, 66, 0⟩
 
