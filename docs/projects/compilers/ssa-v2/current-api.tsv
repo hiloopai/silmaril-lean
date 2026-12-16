@@ -109,8 +109,16 @@ UB	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder.Thms	Silmaril.Machine.MemInt
 12654	Silmaril.SSA.PoolNames.Thms	SSA.PoolNames	scheduler_iff pool_iff literal_iff collision renamed initial_collision
 12655	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	cover_iff keys_in_support chains_no_cover alloc_cover covers_input pools_of_cover
 12656	Silmaril.SSA.NonblockingPaths.Reset.Thms	SSA.NonblockingPaths	Op.psiNb_iff Reset.step_iff Reset.covered_without_end Reset.not_psiNb Reset.not_persistent
-12657	Silmaril.SSA.StandardReset.Thms	SSA.StandardReset	separation not_removal no_total_absorption absorption_forces_divergence
-12658	Silmaril.SSA.FreydAction.Thms	SSA.FreydAction	representable_iff roundTrip_eq ofNativeRepresentation comparisonEquiv
+12657	Silmaril.SSA.StandardReset.Thms	SSA.StandardReset	separation not_removal no_total_absorption absorption_forces_divergence cannot_separate
+12658	Silmaril.SSA.FreydAction.Thms	SSA.FreydAction	representable_iff roundTrip_eq ofNativeRepresentation nativeEquivalence comparisonEquiv not_all_distributive_representable not_all_centralUnit_associative
 12659	Silmaril.SSA.RestrictiveExits.Outer.Thms	Silmaril.SSA.RestrictiveExits.Outer	all_iff none_iff separate needs_cancellation below_exchanges_iff
 12660	Silmaril.SSA.BasePreservation.Generation.Thms	SSA.BasePreservation.Generation	head last_subst_iff interface call_interface Test.reverse Test.no_last Test.parallel
 12661	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Indexed.Thms	Silmaril.MLIRSSA.Ordered.Loops.Captures.Recursive	lower_iff infinite_iff candidate_iff Indexed.quote_decode Indexed.decode_quote Indexed.satisfaction Indexed.raw_iff Indexed.renamed_iff Indexed.presented_iff
+12662	Silmaril.Calculi.SSABridge.Reflection.Thms	Silmaril.Calculi.SSABridge	toIter_eqv_iff toIter_pEqv_iff toIter_D_eqv_iff sequenceAborts_eqv_iff toIter_valid_iff Reflection.classEquiv Reflection.interpret_termModel_injective Reflection.eval_termModel_eq_iff
+12663	Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Workers.Thms	Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership	ra_iff_calls tso_iff_calls program_drf ra_source post Handoff.reuse Workers.drf Workers.runs
+12665	Silmaril.SSA.BasePreservation.Coarse.Thms	SSA.BasePreservation.Coarse	contract contract_unit reverse last_iff no_last weaken call
+12666	Silmaril.SSA.RALockRegistry.Thms	SSA.RALockRegistry	family_map registration_bound exit_public allKeys_not_equivariant pairPost_no_exit returns_not_parallel
+native-validation	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms	Silmaril.MLIRSSA.Ordered.Loops.Captures.Recursive	validate_native native_observes_iff Indexed.holds_of_native
+ownership	Silmaril.SSA.Krishnaswami.Std.HeapAlong.Thms	SSA.Std	agreeNom_write_write write_stay
+ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongComm.Thms	SSA.Machine	agreeNom_exhale_exhale
+ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNom_havoc_exhale

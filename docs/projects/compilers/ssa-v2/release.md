@@ -31,7 +31,7 @@ a construction that **supplies** them.
 | Interpret state, assertions and threads | [Total and partial local heaps, global state, heap algebras](../ssa-heap-local.md), [predicate transformers, dominance and powerset](comparisons/transformers.md), [trees, segments and resumptions](../ssa-resumption-model.md), [pools](../../ssa-pool-bisim.md), [standard heap and RA](comparisons/ra.md). | The local strength uses separating tensor. A partial heap bottom collapses several failures. The scheduler can distinguish faults, blocking, exits and divergence. Some constructions are semantic and noncomputable. |
 | Compare signatures, theories and models | [Institution atlas](../ssa-institution-atlas.md), [generic equation diagrams](../ssa-equations.md), [Kleisli image](../ssa-kleisli-image.md), [concrete contract adapters](../ssa-institution-adapters.md). | Satisfaction transports a sentence to a target model and tests the source in its reduct. Reflection of consequence needs enough expansions or a direct argument. Even [zero-premise Set validity differs](../ssa-unconditional-consequence.md). |
 | Prove CSL using either interface | [One join theorem in both APIs](clients.md#prove-a-join-contract), [direct and institutional contracts](../ssa-csl-audit.md), [generic shared-state CSL](../ssa-separation-institution.md). | `valid_iff` identifies validity of judgments. Use `sem_iff` for the relational reading of equations. Native total safety tracks levels and obligations. Process completion uses a separate must-terminate predicate. |
-| Compare the Let family and λSSA | [LetSeq, LetCase, LetIter and the three parallel forms](integration.md#let-family), [historical equations](../ssa-native-equations.md), [dataflow normal forms](../../../../Silmaril/Calculi/SSABridge/Dataflow/README.md). | Choose an equation theory, an execution test or a compiler image. The historical theories distinguish some categorically equal terms. Reflection for parallel dataflow uses pure fork operands. |
+| Compare the Let family and λSSA | [LetSeq, LetCase, LetIter and the three parallel forms](integration.md#let-family), [historical equations](../ssa-native-equations.md), [dataflow normal forms](../../../../Silmaril/Calculi/SSABridge/Dataflow/README.md). [Positional LetIter](acceptance.md) reflects λ_iter and inherited λ_lab equations in the abort extension, also on open inputs. | Choose an equation theory, an execution test or a compiler image. The historical theories distinguish some categorically equal terms. Reflection for parallel dataflow uses pure fork operands. |
 | Use finite arities, blocks, feedback and MLIR | [Ordered products and sums](../ssa-indexed-krishnaswami.md), [parallel lowering](../ssa-indexed-parallel-lower.md), [nested λSSA](../indexed-lambda-ssa-nested.md), [flat padding](../indexed-lambda-ssa-flat-faults.md), [ordered loops](../mlir-ssa-ordered-traces.md) and [recursive captures](../mlir-ssa-recursive-captures.md). | Use a candidate equivalence to test an independently supplied target. Canonical spelling, the legal padding domain, effects before divergence and the permitted capture grammar matter. |
 | Model memory, synchronization, allocation and bulk calls | [Sail selector](clients.md#choose-a-sail-model), [guarded calloc and futex client](clients.md#initialize-a-futex-word), [transferable byte permissions](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md). | SC, drained TSO and RA, both race policies, generic and recursive mutexes, atomic words, futex wait/wake/resume, allocator lifetimes and copy/move/fill have public APIs. [Mixed protocols](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) require their own invariants. |
 | Give the SQLite library a typed instruction dialect and relate representations | [Dialect and checks by level](#sqlite-dialect). | Symbolic instruction coverage, translation of a typed function and verification of a deployed binary are distinct claims. |
@@ -40,6 +40,12 @@ a construction that **supplies** them.
 This is a representative test of intended usage. It neither checks
 every constructor in every extension nor turns a specification
 parameter into a verified concrete implementation.
+
+**End-to-end tests.** [Two runnable clients](acceptance.md) show how
+to use a native equation to validate recursive MLIR observations or
+transport a total threaded heap contract. The
+[Sail lifetime client](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client)
+uses the original scheduler across allocation, fork, join and free.
 
 ### SQLite dialect
 
@@ -159,11 +165,32 @@ unrestricted statement. It need not decide all its special cases.
 
 | Item | Evidence needed before making the stronger statement |
 | --- | --- |
-| **Base S2, exact standard contracts** | Discharge the remaining replacement inference or exhibit a judgment with no weakened derivation. [Live exits](comparisons/base-live-names.md) rules out unbound producers, read-only producers and inputs where substitution preserves all visible names. Embedded code already has a producer certificate. Even for live ghosts, [another producer can recover the equation](comparisons/base-inhale-new.md). |
-| **S7, preservation by schema** | For [the base and threaded rule indices](comparisons/rules.md#typing-preservation), record direction, mode and resulting grade. In particular, the projections of an equation requiring two typings cannot prove either one-sided test. [Embedded β](comparisons/base-total-exits.md) and [parallel-head rewriting](comparisons/base-par-beta.md) have decisions. Unrestricted ghost preservation fails. Completeness of the per-constructor and per-direction classification is unverified. |
+| **Base S2, exact standard contracts** | Show that weakening preserves the judgment when the last inference is replacement, or exhibit a judgment with no weakened derivation. [Live exits](comparisons/base-live-names.md) rules out unbound producers, read-only producers and inputs where substitution preserves all visible names. Embedded code already has a producer certificate. [Generation](comparisons/base-inhale-new.md) and [a coarse observation](comparisons/base-coarse-observe.md) illustrate how another derivation can recover the equation. |
+| **S7, preservation by schema** | For [the base and threaded rule indices](comparisons/rules.md#typing-preservation), record direction, mode and resulting grade. In particular, the projections of an equation requiring two typings cannot prove either one-sided test. [Embedded β](comparisons/base-total-exits.md), [parallel-head rewriting](comparisons/base-par-beta.md) and [head observation](comparisons/base-coarse-observe.md) have decisions. Unrestricted ghost preservation fails. Completeness of the per-constructor and per-direction classification is unverified. |
 | **L1, derivability of the stated §4.8 equations** | Use the [remaining action/flag cases](concurrent.md#havoc-in-the-original-concurrent-table). Accept a single original-signature derivation or a separating invariant preserved by every original rule. Validity, proof for each size and derivation with added laws are different results. |
-| **Parallel §§8.7–8 and 9.4, breadth of lock transport** | Use the [whole-thread comparisons](../../../../Silmaril/SSA/RALockTranslation/README.md) under their registry, support, reservation and postcondition premises. The unrestricted all-initial-knowledge implication is false. No general construction here handles new lock families, arbitrary ghosts and knowledge-dependent posts together. Keep the partial contract result separate from equality of scheduler outcomes. |
+| **A5, ownership in a moving frame** | Match the [three negative examples](#ownership-tests-in-the-standard-heap) to proofs at the original observation. The corresponding laws with their ownership premises are proved. |
 | **Completeness of the textual audit** | Verify any claim of exhaustive coverage by matching each assertion, including unnumbered directions, hypotheses and counterexamples, to a public theorem or explicit exception. The 1,009 indexed intervals cover 29,356 lines. A partition and a set of typechecked names cannot certify equivalence of every sentence to its Lean statement. |
+
+### Ownership tests in the standard heap
+
+Three comments in the pinned Lean development assert specific failures
+of A5 without ownership. The [positive laws](comparisons/parallel.md)
+are in the import test under `ownership`. This review has yet to
+identify a public theorem for each of the following **negative**
+tests. Use `(SSA.Std.model ℕ).Mt` and the named moving-frame
+observations. In each case refute `RefNom` in the indicated
+direction, which also refutes `AgreeNom`.
+
+| Source claim | Minimal test and observation |
+| --- | --- |
+| [Eliminate an unowned write](../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Defs.lean#L36-L41) | Start at the empty part with a stationary frame holding a cell at 1. Writing 1 can exit with the frame intact. Writing 0 then 1 cannot match the exit. `Std.write_stay` constrains the first step. |
+| [Exchange two exhales](../../../../Silmaril/SSA/Krishnaswami/Par/GhostAlongComm/Defs.lean#L33-L40) | Use exact cells at distinct keys and own only the first. After releasing it the environment can take that cell as its frame. Exhaling the absent cell first cannot cover the second observer state. Keep both families determinate. |
+| [Remove havoc before exhale](../../../../Silmaril/SSA/Krishnaswami/Par/GhostAlongHavoc/Thms.lean#L22-L26) | Start with a cell at 0. The weaker family accepts any contents and the stronger requires 1. Exhale of the weaker family permits the same frame change. Havoc of the stronger followed by exhale of the weaker cannot match it. Retain determinacy and entailment. |
+
+The [three release failures](../../../../Silmaril/SSA/SeparationComparison/Release/Thms.lean)
+use a similar observer for different equations. The [RA overwrite test](comparisons/ra-overwrite.md)
+observes histories. The [base exhale test](../../../../Silmaril/SSA/GhostWitnesses/Order/Thms.lean)
+observes escaping names. Neither test decides these moving-frame claims.
 
 ### Questions distinct from these obligations
 
@@ -186,6 +213,18 @@ unrestricted statement. It need not decide all its special cases.
   lifetimes, waits and schedules requires fresh progress and
   permission proofs. Agreement up to the first conflict leaves
   contextual refinement with reachable UB separate.
+- **Lock transport.** The [earlier checklist](assertions.md#ra)
+  grouped dynamic registration with §§8.7–8 and 9.4. Section 8.1
+  excludes creating, passing and hiding locks. For that finite
+  context use the [whole-thread proofs](../../../../Silmaril/SSA/RALockTranslation/README.md)
+  under their support, reservation and postcondition hypotheses.
+  The all-initial-knowledge converse can fail. The
+  [free-key obstruction](../../../../Silmaril/SSA/RALockRegistry/README.md)
+  rules out the proposed unrestricted registry with unchanged free
+  flags. The [later table](../../ssa-ra-model-bridge.md) represents
+  creation and destruction. Translating arbitrary ghosts or
+  knowledge-dependent posts and equating all scheduler outcomes
+  go beyond these partial correctness results.
 - **Future designs.** Divergence-sensitive equality with escaping
   children, an order exposing deadlock, a greatest order for
   overlapping peers, full DKL adequacy, linear value contexts,

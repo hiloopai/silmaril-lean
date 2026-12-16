@@ -11,10 +11,10 @@ heap calculus. The source pin is
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the original λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This supplement to the [release checklist](release.md#release-checklist)
-uses public main at [4c6ac49](https://github.com/hiloopai/silmaril-lean/commit/4c6ac49692f3abb026479e688f5dbbb0fdeed8a8),
+uses public main at [2c7bfbb](https://github.com/hiloopai/silmaril-lean/commit/2c7bfbb417cce71a874868981838356f0b540d16),
 16 December 2026, plus the [new MLIR validation theorems](../../../../Silmaril/Calculi/MLIRSSA/Ordered/Loops/Captures/Recursive/LetIter/Thms.lean).
-The [earlier import and replay counts](current.md#check-the-public-imports)
-retain their cutoffs.
+The [current import test](current.md#check-the-public-imports) includes
+both examples. See [earlier checks](checks.md) for dated replay counts.
 
 ## Which comparisons are complete?
 
@@ -49,8 +49,9 @@ module
 import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms
 import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms
 
-open Silmaril.Calculi.SSABridge (context toIter toIter_eqv_iff toIter_typed typeCode)
-open Silmaril.Isotope.LetIter.LocallyNameless (AbortEquiv)
+open Silmaril.Calculi.SSABridge (Op context toIter toIter_typed typeCode)
+open Silmaril.Calculi.SSABridge.Reflection (Typed eval)
+open Silmaril.Isotope.LetIter.LocallyNameless (AbortEquiv Tm)
 open Silmaril.MLIRSSA.Ordered (frame outcome)
 open Silmaril.MLIRSSA.Ordered.Loops
 open Captures Captures.Recursive
@@ -61,18 +62,20 @@ abbrev S := sig (Instr Walk.Op)
 abbrev inputs : SSA.Ctx S := [frame [row Chunks.Inputs]]
 abbrev result : S.Ty := outcome (row Chunks.Byte)
 abbrev source : SSA.Tm S .imp inputs result := Captures.Recursive.lower Chunks.program
-abbrev candidate : SSA.Tm S .imp inputs result := .let_ source (.var .z)
+abbrev candidate : Tm Empty (Op S) inputs.length := .let₁ (toIter source) (.bv 0)
+
+theorem typed : Typed inputs candidate result :=
+  .let₁ (toIter_typed source) .bv
 
 theorem accepted :
-    AbortEquiv false .nil (context inputs) (toIter candidate) (toIter source) (typeCode result) :=
-  toIter_eqv_iff.mpr (.let_eta source)
+    AbortEquiv false .nil (context inputs) candidate (toIter source) (typeCode result) :=
+  .equiv (.letEta (toIter_typed source))
 
 theorem runs (M : Model (Instr Walk.Op)) (x : Silmaril.MLIR.Arith.Env Chunks.Inputs)
     (s : M.State) (o : Traces.Observation M (row Chunks.Byte)) :
     Traces.observes (Traces.start M (Captures.Recursive.close Chunks.program) (input M x) s) o ↔
-      Traces.treeObserves (Silmaril.Calculi.SSABridge.Reflection.eval (Traces.free M).interp
-        (toIter_typed candidate) (.unit, (input M x, s))) o :=
-  native_observes_iff M Chunks.program (toIter_typed candidate) accepted x s o
+      Traces.treeObserves (eval (Traces.free M).interp typed (.unit, (input M x, s))) o :=
+  native_observes_iff M Chunks.program typed accepted x s o
 
 theorem rejected :
     ¬ AbortEquiv false .nil (context inputs) (toIter source)

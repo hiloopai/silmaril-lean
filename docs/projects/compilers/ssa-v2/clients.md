@@ -13,7 +13,10 @@ Silmaril examples. They use public imports and the original judgments.
 3. [Initialize a futex word](#initialize-a-futex-word) using a monitor, checked allocation and a bulk fill.
 
 [Run all three](#run-the-clients) from a checkout or copy one Lean
-block into its own file. For other compiler passes, start with the
+block into its own file. If your pass produces **native LetIter**
+code, [check a nested MLIR capture](acceptance.md#validate-a-nested-capture)
+or [transport a total threaded typing](acceptance.md#keep-a-threaded-heap-contract).
+For other compiler passes, start with the
 [language and validation index](#choose-the-language-and-test)
 or the [Sail model index](#choose-a-sail-model).
 
@@ -287,6 +290,7 @@ In the table, module suffixes follow
 | Model lock contention | [`Mutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
 | Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. [`FutexDRF.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) proves DRF–SC for payloads protected by the three-state lock protocol. |
 | Allocate, resize or free | [`Alloc.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
+| Transfer a live byte to a child | [`LifetimeOwnership.Workers.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client) replays a framed fork, join and free. Use `program_drf` on certified finite offers and `post` at a completed pool. Use a distinct address for each allocation within the word. |
 | Fill, copy or move | [`Bulk.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Bulk/README.md) selects a mask. Use move for overlap. [`RangeCSL`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md) checks byte shares. [`BulkWeak`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md) compares loop endpoints under restrictions on interference, pending stores and views. |
 
 ## Run the clients

@@ -16,15 +16,27 @@ and [kernel replay totals](checks.md) retain their original cutoffs.
   [the finite release checklist](release.md#release-checklist)
 - [Model and syntax APIs](release.md#public-interfaces),
   [three worked clients](clients.md) and [independent import tests](#check-the-public-imports)
+- [Validate a native rewrite](acceptance.md) for recursive MLIR or
+  a total threaded heap program
 
 ## Changes since the historical matrix
 
-Public main through [`4715d00`](https://github.com/hiloopai/silmaril-lean/commit/4715d0042b8088c565c68c8096426486aa3c88c7),
+Public main through [`2c7bfbb`](https://github.com/hiloopai/silmaril-lean/commit/2c7bfbb417cce71a874868981838356f0b540d16),
 16 December 2026. The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself. The numbered
-entries cover 37 merged proof PRs. The EEC† example below is an
-addition to this snapshot.
+entries cover 41 merged proof PRs. [The previous comparison](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md)
+checked 360 names through `4715d00` and added the EEC† example.
+This update adds the [native MLIR validation theorems](acceptance.md#validate-a-nested-capture).
+
+### Additions to the comparison in #12664
+
+| Claim and public proof | Decision | Boundary |
+| --- | --- | --- |
+| [Native LetIter · #12662](../../../../Silmaril/Calculi/SSABridge/Reflection/README.md) | **Equivalence at the translated signature.** The native abort extension preserves and reflects all intrinsic λ_iter equations for open terms and both endpoint bounds. It also tests λ_lab equality through `D`. | The historical test needs abort sequencing on both sides. The [worked examples](acceptance.md) combine the result with recursive MLIR (#12661) and total heap S8 (#12652). The partial separation (#12659) still applies. |
+| [Sail lifetimes · #12663](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md) | **Proved for finite admissible words.** CSL supplies exclusive byte permissions even across allocation and free. SC, synchronized RA and drained FIFO TSO agree on replies and the final heap. Both race checks pass. | Numeric single-byte tickets, successful fresh allocations and no reuse within the word. Replay gives a pinned path. It does not characterize all source schedules. |
+| [Base S2, S7 at an observation · #12665](comparisons/base-coarse-observe.md) | **Directional.** Under functionality and the required resource, eliminating a head observation preserves the exact typing and yields an equation. Insertion can lose every typing even for a unit reply. | In the forwarding example, replacement as a last rule requires all caller environments to have empty name support. A different derivation preserves the equation. This leaves S2 open. |
+| [Parallel §§8.1, 9.4(d) · #12666](../../../../Silmaril/SSA/RALockRegistry/README.md) | **Obstruction to a proposed extension.** A free lock's view key and guarded domain at exit must be public in the restricted outcome. Registering all legal keys can make the parallel post unsupported, excluding every exit. | The free flags carry the discrete action. The key-indexed family itself can respect permutations. The finite lock context of §8.1 excludes creation and hiding. See [the checklist](release.md#questions-distinct-from-these-obligations) for the later dynamic table. |
 
 ### Judgments and observations in the notes
 
@@ -53,7 +65,7 @@ addition to this snapshot.
 
 | Claim and public proof | Decision | Boundary |
 | --- | --- | --- |
-| [Freyd categories · #12658](../ssa-freyd-action.md) | **Both presentations over a fixed distributive base.** The action is recovered exactly. The native symmetric premonoidal category is recovered up to isomorphism respecting its comparisons and pure functor. | Requires central chosen tensor comparisons and preservation of finite coproducts. This comparison adds no iteration operator. |
+| [Freyd categories · #12658](../ssa-freyd-action.md) | **Both presentations over a fixed distributive base.** `roundTrip_eq` recovers the action exactly. `nativeEquivalence` and `comparisonEquiv` identify the native category up to isomorphism respecting its comparisons and pure functor. | `representable_iff` requires central tensor comparisons and preservation of finite coproducts. [Noncentral comparisons can fail](../ssa-freyd-action.md#limits) even for distributive models. This comparison adds no iteration operator. |
 | [Model classes · #12633](../ssa-unconditional-consequence.md) | **Premise-free validity differs over Set.** Removing a repeated scan is valid in every strong Elgot monad on Set. An indexed Elgot Freyd model on Set separates the open terms. Their only impure construct is iteration. | Finite input restores this rewrite. On the [ideal background · #12624](../ssa-principal-consequence.md), any unconditional counterexample transfers to a monadic model on the same base and signature. |
 | [RA and Dvir–Kammar–Lahav traces · #12631](comparisons/ra-release.md) | **Strict implication.** Exact framed refinement implies concrete and abstract trace inclusion for branching acquire reads followed by a reply-dependent finite list of release writes. Both converses fail, even hiding the final reader. | `one_packing_iff` quantifies over all admissible snapshots and starting views. A single compact clock packing at one state can miss a write. |
 | [Alternating reads and writes · #12645](comparisons/ra-sequence.md) | **Exact characterization.** On all compatible finite histories, framed refinement is inclusion of uninterrupted evaluations preserving the complete final memory, view and result. Write-read elimination also holds under interruptions. | Arbitrary packing per snapshot no longer suffices. Pad by the implementation’s write budget. The implication from exact refinement to general interrupted inclusion remains open. |
@@ -105,10 +117,12 @@ Python 3. The first build includes the SQLite C and machine libraries.
 Each test then starts a fresh Lean process. This catches missing exports
 that an umbrella import or a previous example could mask. The script
 checks transitive axioms of the selected declarations and named theorems
-in the [three worked clients](clients.md). It checks the partition of the 28 notes and runs the standalone
+in the [three worked clients](clients.md) and [two native clients](acceptance.md).
+It checks the partition of the 28 notes and runs the standalone
 examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.md),
 [institution](../ssa-institution-atlas.md), [Freyd](../ssa-freyd-action.md)
-and [recursive capture](../mlir-ssa-recursive-captures.md) guides.
+and [recursive capture](../mlir-ssa-recursive-captures.md) guides,
+as well as the four guides in [the latest comparison](#additions-to-the-comparison-in-12664).
 It uses the examples' own import lines. When moving the recursive
 capture example with `#guard` into a `module` file, also add
 `meta import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms`
@@ -149,12 +163,16 @@ for mod, ns in names.items():
         f"#check @{n}\n#print axioms {n}\n" for n in ns)
 for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
                     ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
-                    ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3)]:
+                    ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
+                    ("acceptance", 2), ("comparisons/base-coarse-observe", 1),
+                    ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
+                    ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
+                    ("../../../../Silmaril/SSA/RALockRegistry/README", 1)]:
     examples = re.findall(r"^```lean\n(.*?)^```$", (d / (page + ".md")).read_text(), re.M | re.S)
     examples = [s for s in examples if re.search(r"^(?:public )?import ", s, re.M)]
     assert len(examples) == count, page
     for i, s in enumerate(examples):
-        if page == "clients":
+        if page in ("clients", "acceptance"):
             ns = re.search(r"^namespace (\w+)", s, re.M)[1]
             for name in re.findall(r"^theorem (\w+)", s, re.M):
                 s += f"\n#print axioms {ns}.{name}\n"
@@ -169,14 +187,14 @@ def check(item):
     if result.returncode:
         raise RuntimeError(key + "\n" + result.stdout)
     deps = re.findall(r"depends on axioms: \[([^\]]*)\]", result.stdout)
-    if key in names or key.startswith("clients/"):
+    if key in names or key.startswith(("clients/", "acceptance/")):
         total = len(deps) + result.stdout.count("does not depend on any axioms")
         assert total == src.count("#print axioms") > 0, key
     for entry in deps:
         assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
     return key
 
-assert (sum(map(len, names.values())), len(names)) == (360, 103)
+assert (sum(map(len, names.values())), len(names)) == (400, 111)
 with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
     for key in pool.map(check, blocks.items()):
         print(key, "OK")
@@ -186,13 +204,16 @@ PY
 ```
 
 To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **360 names, 103 individual imports, 19 worked
+result for this version is **400 names, 111 individual imports, 25 worked
 examples**. The check establishes visibility, elaboration and axiom
-dependencies. For kernel replay of the new theorem run
+dependencies. For fresh kernel replay of the added theorems run
 
 ```sh
-lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms
+set -eu
+m=Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms
+lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms +$m
 lake env leanchecker --fresh Silmaril.SSA.CalculiTranslations.Purity
+lake env leanchecker --fresh $m
 ```
 
 ### Maintaining this guide
