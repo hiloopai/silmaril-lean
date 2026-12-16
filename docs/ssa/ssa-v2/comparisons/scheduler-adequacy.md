@@ -9,7 +9,8 @@ parts, open tests and [indexed run validity](run-validity-bridge.md).
 The [closed-outcome proof](closed-outcomes.md) gives the step and run
 correspondence. **W1 can be dropped.** For an order on fault-free trees,
 one can also replace validity of the upper tree by a restriction on *who*
-returns. In particular this restriction holds for region denotations.
+returns. This restriction holds for region denotations. **Local fault
+freedom alone does not suffice**, even on the standard heap with I0.
 
 ## From reachable states to scheduler outcomes
 
@@ -38,9 +39,53 @@ Under I0 (`M.step a w ≠ some ∅` everywhere), `inclusion` works beside
 any compatible heap frame from the upper principal-only outbox post.
 It uses no guarantee about stops in other environments.
 
-The [two-return example](no-fault.md) explains why principal-only
-returns cannot simply be read off local fault freedom. These are SC
-results. They make no fairness, program-context congruence or RA claim.
+## What goes wrong if a child returns?
+
+Section 4.6 uses safety. Section 4.11 proposes keeping just the
+no-fault clause (R-f) in the order, and §4.12 calls for P5 from run
+validity. The following independent example tests extending P5 and P6
+to **all** supported trees on that larger domain. It leaves the results
+for valid runs and for regions intact.
+
+The [two-return example](no-fault.md) separates two domains. Here
+the difference changes actual scheduler outcomes. In
+[`ReturningChild.spawn`][trees] the parent owns `l ↦ 0`, forks with
+precise annotations `emp` and `l ↦ 0`, and joins the child. The
+child returns unit with the empty part. Only the parent's continuation
+after the join varies.
+
+| Parent after the join | Erased scheduler on any heap `w` | [Evidence][child] |
+| --- | --- | --- |
+| Return unit | Exactly one exit, `Res.mk ∅ ((), w)` | `observed_once` |
+| Bottom | Only divergence | `observed_spin` |
+| Join the same id again | A fault is possible | `faults_twice` |
+
+In the annotated pool the return puts the child's id in the outbox and
+leaves its table entry running. Even a moving observer cannot enable
+the join. A stopped child would have to deposit the same exclusive
+cell the parent retained (`no_join`). `equivalence` matches all five
+tests for **any** two supported continuations of this form. In a
+fitting still frame, `child_result` gives a joint deadlock at the
+same endpoint as the nonprincipal return. There is no end, divergence
+or reachable empty base action (`no_end`, `no_div`, `no_empty`).
+
+The erased scheduler treats the child's return as an ended thread
+and consumes the handle. Thus `incomparable` refutes either inclusion
+even if both schedulers are fault-free. `fault_gap` refutes fault
+exclusion on the larger domain. The calculation requires only
+equivariance on the standard heap signature. The [clients][childtests]
+use the standard machine and its [I0 theorem](typed-endpoints.md).
+This obstruction is independent of the
+[empty-action example](closed-outcomes.md#why-i0-matters).
+
+`not_principal` fails the id restriction at **every** fitting still
+start. `not_returns`, `not_validRuns` and `not_safe` exclude the
+corresponding hypotheses with empty stop post, even allowing every
+return value. `not_childStops` excludes the region path property.
+No necessity of these sufficient conditions for an individual
+comparison is claimed. The results concern SC without fairness.
+See the separate proofs for [program contexts](context-order.md) and
+[release–acquire safety](closed-over.md).
 
 ## Use the public interface
 
@@ -56,12 +101,33 @@ open SSA.Refinement
 The [clients][tests] recover divergence from the indexed triple and
 apply `SSA.Ref.CTm9BA.den_childStops` to the upper region.
 
+The following client specializes the counterexample to a single cell.
+
+```lean
+import Silmaril.SSA.Refinement.SchedulerAdequacy.ReturningChild
+open SSA SSA.Refinement SchedulerAdequacy.ReturningChild ClosedOutcomes
+
+example (l : ℕ) :
+    let M := Ref.ModelD16.Mt (Std.modelD16 ℕ)
+    let h := Heap.single l (.num 0)
+    NoFault.EquivS M Std.Fml.sem (fun _ => ∅) {l} (once l) (spin l) (Outbox.N5.part l (.num 0)) ∧
+      ¬ observed M (once l) h ⊆ observed M (spin l) h := by
+  obtain ⟨eq, _, _, fail, _⟩ :=
+    incomparable Std.mt_equivariantD16 (Finset.mem_singleton_self l) (Heap.single l (.num 0))
+  exact ⟨eq, fail⟩
+```
+
 ```sh
-make check CHECK_TARGETS="+Silmaril.SSA.Refinement.SchedulerAdequacy.Tests"
-lake env leanchecker --fresh Silmaril.SSA.Refinement.SchedulerAdequacy.Tests
+m=Silmaril.SSA.Refinement.SchedulerAdequacy
+make check CHECK_TARGETS="+$m.Tests +$m.ReturningTests"
+lake env leanchecker --fresh "$m.Tests"
+lake env leanchecker --fresh "$m.ReturningTests"
 ```
 
 [defs]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/Defs.lean
 [heads]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/Prefixes.lean
 [api]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/Thms.lean
 [tests]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/Tests.lean
+[trees]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/ReturningDefs.lean
+[child]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/ReturningChild.lean
+[childtests]: ../../../../Silmaril/SSA/Refinement/SchedulerAdequacy/ReturningTests.lean
