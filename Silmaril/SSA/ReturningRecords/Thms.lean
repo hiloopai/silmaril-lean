@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.ReturningRecords.Defs
 public import Silmaril.SSA.BaseRuleRepair.Records.Defs
-import Silmaril.Proofs.SSA.ReturningRecords.Records
+import Silmaril.Proofs.SSA.ReturningRecords.Substitution
 
 /-! New normalization and record equations for Neel Krishnaswami's *ssa-v2*.
 See [the notice](../../../NOTICES/KrishnaswamiSSA/README.md). -/
@@ -68,5 +68,22 @@ theorem ex {A : sig.Ty} {B : LTyR (model N) (A :: Γ) k} (ht : HeapProgram t) (h
     (d : TypedEquation (specs N) (effects N) L.wk (realize (model N) t).wk (realize (model N) u).wk B) :
     TypedEquation (specs N) (effects N) L (realize (model N) t) (realize (model N) u) B.ex :=
   Proofs.ex ht hu ret d
+
+/-- Arbitrary simultaneous pure substitution, even if it drops names from the
+target environment. Only the endpoints are tested, never the transitivity path. -/
+theorem substitute_reg {r s : Reg sig Γ l} {P : Assn (model N) Γ} (σ : Subst Γ Δ)
+    (hr : HeapProgram r) (hs : HeapProgram s) (ret : ReturnsFrom r P)
+    (d : Der (specs N) (effects N) (.eqReg L (realize (model N) r) (realize (model N) s) P)) :
+    Der (specs N) (effects N)
+      (.eqReg (L.substS σ) ((realize (model N) r).subst σ) ((realize (model N) s).subst σ) (P.substS σ)) :=
+  Proofs.substitute_reg σ hr hs ret d
+
+/-- The record version of substitution. The equation supplies its own two
+partial typings under the original contracts. -/
+theorem substitute_lab (σ : Subst Γ Δ) (ht : HeapProgram t) (hu : HeapProgram u) (ret : ReturnsOn t M)
+    (d : Der (specs N) (effects N) (.eqLab L (realize (model N) t) (realize (model N) u) M)) :
+    TypedEquation (specs N) (effects N) (L.substS σ) ((realize (model N) t).subst σ)
+      ((realize (model N) u).subst σ) (M.substS σ) :=
+  Proofs.substitute_lab σ ht hu ret d
 
 end SSA.ReturningRecords
