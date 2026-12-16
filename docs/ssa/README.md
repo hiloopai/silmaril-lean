@@ -12,25 +12,34 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 
 | If you want to… | Read |
 | --- | --- |
-| Write a typed block or test a translation | [Runnable clients](ssa-v2/clients.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) |
+| Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Reason about shared memory | [Thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) · [compare-and-swap and locks](ssa-v2/krishnaswami-cas.md) |
+| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) |
+| Reason about shared memory | [Program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
 ## Choose a source revision
 
-For **compare-and-swap** at `bed92cca65c5cd18f093585f182c6932944f0ddc`,
-use [Krishnaswami’s CAS rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
-to track which resources the caller owns after success or mismatch.
-The [test-and-set example](ssa-v2/krishnaswami-cas.md#a-test-and-set-lock)
-shows how to carry a resource through a spin loop. The triple gives
-safety without guaranteeing termination.
+For `bed92cca65c5cd18f093585f182c6932944f0ddc`, import
+[`Silmaril.SSA.KrishnaswamiCAS.Thms`](../../Silmaril/SSA/KrishnaswamiCAS/Thms.lean).
+The [revision and name tables](ssa-v2/krishnaswami-cas.md#revision-and-name-tables)
+identify changed files and public names.
 
-For individual machine steps, see Silmaril’s [CAS outcomes](ssa-v2/comparisons/cas-outcomes.md)
-and [public theorems](../../Silmaril/SSA/CASOutcomes/Thms.lean).
-A mismatch can read an older value and still advance the caller’s view.
-For a whole execution, see the [hypotheses for fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools).
+- **Ownership.** [Krishnaswami’s compare-and-swap (CAS) rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
+  tracks the caller’s resources after success or mismatch. The
+  [test-and-set lock](ssa-v2/krishnaswami-cas.md#a-test-and-set-lock)
+  carries a resource through a spin loop without guaranteeing termination.
+- **Machine steps.** Silmaril’s [CAS outcomes](ssa-v2/comparisons/cas-outcomes.md)
+  show how a mismatch can read an older value and advance the caller’s view.
+  In [Krishnaswami’s two-message example](ssa-v2/comparisons/cas-discard.md#two-messages-one-location),
+  removing an ignored CAS changes the possible replies to the next CAS
+  even though the final memory is the same.
+- **Program equations.** [Erased equations](ssa-v2/krishnaswami-cas.md#from-erased-equations-to-observations)
+  can justify equal scheduler outcomes in typed contexts.
+  [Lock annotations](ssa-v2/comparisons/lock-annotations.md) can still differ.
+- **Safety.** Compare [release/acquire soundness for refined terms](ssa-v2/krishnaswami-cas.md#releaseacquire-soundness)
+  with the [conditions for fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools).
 
 The [original claim ledger](ssa-v2/README.md) uses
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Later revisions can change
@@ -39,7 +48,7 @@ imports, name translations and checks. Earlier headers remain available.
 
 | Source revision | Guide | Public import under `Silmaril.SSA` |
 | --- | --- | --- |
-| `bed92cca` | [Atomic triples, exchange and test-and-set locks](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
+| `bed92cca` | [Atomic triples, erased equations and release/acquire soundness](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
 | `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
 | `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
 | `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
@@ -49,6 +58,10 @@ imports, name translations and checks. Earlier headers remain available.
 | `dc29232` | [Revised judgements](guides/ssa-krishnaswami-revised.md) · [proofs for the original judgements](guides/ssa-krishnaswami-extensions.md) | `KrishnaswamiRevised.Thms` · `KrishnaswamiExtensions.Thms` |
 | `80df7ea` | [Original development](guides/ssa-krishnaswami.md) | `Krishnaswami.Thms` |
 
+For Krishnaswami’s subsequent [nominal models and interpretation along
+monad morphisms](ssa-v2/krishnaswami-protocols.md) at `1e57f9a6`, use
+the separate `Silmaril.SSA.KrishnaswamiProtocols.Thms` import.
+
 ## Check a result
 
 Start with the [source files](ssa-v2/files.tsv) and [note intervals](ssa-v2/sections.tsv)
@@ -57,11 +70,13 @@ and [additional results](ssa-v2/extensions.tsv) lead to public imports.
 For a later revision, use the tables in its own guide.
 
 Run the documentation and inventory checks from the repository root.
+When adding a guide, link it from this index or another indexed page.
 
 ```sh
 node tests/ssa/krishnaswami/check_docs.cjs
 python3 tests/ssa/krishnaswami/check_current.py --indices
 ```
 
-For theorem and client checks, follow the [public import test](ssa-v2/current.md#check-the-public-imports)
-or the [kernel replay instructions](ssa-v2/checks.md).
+For `bed92cca`, run the [CAS clients, kernel replay and axiom audit](ssa-v2/krishnaswami-cas.md#checking-this-import).
+For the original pin, use the [public import test](ssa-v2/current.md#check-the-public-imports)
+and [kernel replay instructions](ssa-v2/checks.md).

@@ -101,11 +101,33 @@ one continuation per label with its own argument type.
 `exitPost` and `all_bindExit` give the corresponding backward rule.
 Ordinary sequencing propagates all of these named exits unchanged.
 
+### Connect labels to blocks
+
+Use [`Kernel.link dest a b h`][link] when exits carry block arguments.
+Here `dest` maps each label to an entry index. The left fragment
+`a` can fall through to `b` or transfer a payload of type
+`State (dest l)` to the handler `h l`. All these continuations have
+the same output interface and may export a new family of exits.
+This operation connects one layer of blocks. It does not recursively
+resolve labels reached in the handlers.
+
+* `link_forward` recovers ordinary sequencing by passing each exit
+  and its arguments through unchanged. `link_assoc` permits connecting
+  the next layer either after the first dispatch or separately to
+  every first-layer continuation.
+* [`wlp_link`, `wp_link`][linkrules] hold the original input fixed
+  and propagate the final post backwards through the selected handler.
+  `partial_link_iff` and `total_link_iff` state the judgment forms.
+  `must_link_iff` restricts the progress obligation to reached
+  fallthroughs and reached label–argument pairs.
+
 ## Example
 
 [`Kernel`][kernel] represents a fragment by its evaluator. Here the
 intermediate state is a Boolean. The jump carries a Boolean and the
-return carries a natural number.
+return carries a natural number. The last example connects the jump
+to a handler and forwards the return. The fallback loops, but the
+jump never enters it.
 
 ```lean
 module
@@ -122,9 +144,11 @@ abbrev State : Port → Type
   | .entry => Nat
   | .block => Bool
 
-abbrev Args : Label → Type
-  | .jump => Bool
-  | .ret => Nat
+abbrev dest : Label → Port
+  | .jump => .block
+  | .ret => .entry
+
+abbrev Args (l : Label) := State (dest l)
 
 abbrev E := Sigma Args
 abbrev P := Kernel.program State E
@@ -155,6 +179,19 @@ example : TotalCorrectness M.logic Set.univ (Algebra.seq ret jump)
     (fun n => {Sum.inr ⟨.ret, n⟩}) :=
   (Kernel.total_leave_seq _ _ _ _).2 (fun _ _ => rfl)
 
+def handlers : (l : Label) → Kernel State E (dest l) .entry
+  | .jump => Kernel.next (fun b => if b then 1 else 0)
+  | .ret => Kernel.forward dest .ret
+
+def fallback : P.Code .entry .entry := ⟨fun _ => .spin⟩
+
+example : TotalCorrectness M.logic Set.univ (Kernel.link dest jump fallback handlers)
+    (fun (b : Bool) => {Sum.inl (if b then (1 : Nat) else 0)}) := by
+  apply (Kernel.total_link_iff dest jump fallback handlers _ _).2
+  apply (Kernel.total_leave _ _ _).2
+  intro b _
+  exact (Behavior.all_done _ _ _ _).2 rfl
+
 end Example
 ```
 
@@ -184,3 +221,5 @@ lake env leanchecker --fresh "$tests"
 [wrong]: ../../Silmaril/Logic/Hoare/Fragment/Exits.lean
 [tests]: ../../Silmaril/Proofs/Logic/Hoare/Fragment/Regression.lean
 [notice]: ../../NOTICES/KrishnaswamiSSA/README.md
+[link]: ../../Silmaril/Logic/Hoare/Fragment/Handlers.lean
+[linkrules]: ../../Silmaril/Logic/Hoare/Fragment/Link.lean

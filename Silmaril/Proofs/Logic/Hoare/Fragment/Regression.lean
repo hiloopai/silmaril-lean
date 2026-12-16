@@ -12,9 +12,11 @@ abbrev State : Port → Type
   | .entry => Nat
   | .block => Bool
 
-abbrev Args : Label → Type
-  | .jump => Bool
-  | .ret => Nat
+abbrev dest : Label → Port
+  | .jump => .block
+  | .ret => .entry
+
+abbrev Args (l : Label) := State (dest l)
 
 abbrev E := Sigma Args
 abbrev P := Kernel.program State E
@@ -101,5 +103,36 @@ example : both.liberal (· = 7) ∧ ¬ both.progress := by
 
 example : ¬ (Behavior.trap (X := Nat)).liberal (fun _ => True) :=
   fun h => (Behavior.all_trap _ _ _).mp h
+
+def handlers : (l : Label) → Kernel State E (dest l) .entry
+  | .jump => Kernel.next (fun b => if b then 1 else 0)
+  | .ret => Kernel.forward dest .ret
+
+def fallback : P.Code .entry .entry := ⟨fun _ => .spin⟩
+
+example : TotalCorrectness M.logic Set.univ (Kernel.link dest jump fallback handlers)
+    (fun (b : Bool) => {Sum.inl (if b then (1 : Nat) else 0)}) := by
+  apply (Kernel.total_link_iff dest jump fallback handlers _ _).2
+  apply (Kernel.total_leave _ _ _).2
+  intro b _
+  exact (Behavior.all_done _ _ _ _).2 rfl
+
+example (n : Nat) :
+    (Kernel.link dest ret jump handlers).run n = Behavior.done (.inr ⟨.ret, n⟩) :=
+  Kernel.link_exit dest ret jump handlers n .ret n rfl
+
+example : Kernel.link dest checkZero jump (Kernel.forward dest) = Algebra.seq checkZero jump :=
+  Kernel.link_forward _ _ _
+
+example (q : M.Post .block .entry) :
+    wlp M.logic (Kernel.link dest jump fallback handlers) q =
+      wlp M.logic jump (Kernel.beforeLink dest fallback handlers False True q) :=
+  Kernel.wlp_link _ _ _ _ _
+
+example :
+    Kernel.link dest (Kernel.link dest checkZero jump handlers) fallback handlers =
+      Kernel.link dest checkZero (Kernel.link dest jump fallback handlers)
+        (fun l => Kernel.link dest (handlers l) fallback handlers) :=
+  Kernel.link_assoc _ _ _ _ _ _ _
 
 end Example

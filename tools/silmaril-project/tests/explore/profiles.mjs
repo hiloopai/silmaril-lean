@@ -246,6 +246,16 @@ with sqlite3.connect(db) as c:
   await settle(desktop, "docs");
   assert.equal(await desktop.evaluate(() => location.hash), "#/docs/projects/logic/consequence.md#word-carriers-listlists32-and-zero-terminated-lists32");
   assert.equal(await desktop.locator("#doc-content #word-carriers-listlists32-and-zero-terminated-lists32").count(), 1);
+  // The Projects menu leaves docs/projects/ for the SSA index and its release guides.
+  await open(desktop, "docs/projects/README.md", "docs");
+  await desktop.locator("#doc-content").getByRole("link", { name: "Static single assignment", exact: true }).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/README.md");
+  const casRule = "#/docs/ssa/ssa-v2/krishnaswami-cas.md#compare-and-swap";
+  await desktop.locator(`#doc-content a[href='${casRule}']`).click();
+  await settle(desktop, "docs");
+  assert.equal(await desktop.evaluate(() => location.hash), casRule);
+  assert.equal(await desktop.locator("#doc-content #compare-and-swap").count(), 1);
   // Follow a previously shared section link to the canonical SSA guide.
   await open(desktop, "docs/projects/compilers/ssa.md#the-calculi-and-translations", "docs");
   await desktop.locator("#doc-content").getByRole("link", { name: "The calculi and translations", exact: true }).click();
