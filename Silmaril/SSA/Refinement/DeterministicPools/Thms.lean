@@ -39,6 +39,17 @@ variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivar
 
 variable {L : Set (Tree (thrSigF A F S).R X)}
 
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- A finite open run preserves fit. Until return the original id is
+the only live thread, still at a lifted machine tree with the same
+tokens. There is no assumption about outputs or termination. -/
+theorem reached_base {v : Finset A × Cfg A S W F X × E.Q}
+    (fit : Fits sem (Cfg.one T t (Tree.thrF b) p o) (E.part q))
+    (run : (sys M sem E).Reach (D, Cfg.one T t (Tree.thrF b) p o, q) v) :
+    Fits sem v.2.1 (E.part v.2.2) ∧ (v.2.1.pool.dom = ∅ ∨
+      ∃ (U : Tbl A W F) (d : Tree S.R X) (h : W), v.2.1 = Cfg.one U t (Tree.thrF d) (h, p.2) o) :=
+  ⟨Proofs.fits_reach run fit, (Proofs.shape run).imp_right And.right⟩
+
 omit [Infinite A] in
 /-- Support for the base program is already part of supporting its lift. -/
 theorem supports_base (hs : Supports (↑s : Set A) (Tree.thrF (𝔸 := A) (Fml := F) b)) :

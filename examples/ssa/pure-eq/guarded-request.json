@@ -1,0 +1,17 @@
+{
+  "format": "silmaril.ssa.pure-eq.request.v1",
+  "signature": {"width":8, "inputs":["a","b"], "unary":["scale"], "binary":["blend"]},
+  "nodes": [
+    {"input":{"slot":0}},
+    {"input":{"slot":1}},
+    {"xor":{"left":1,"right":1}},
+    {"add":{"left":0,"right":2}},
+    {"unary":{"slot":0,"arg":3}},
+    {"binary":{"slot":0,"left":4,"right":0}},
+    {"unary":{"slot":0,"arg":1}},
+    {"binary":{"slot":0,"left":6,"right":1}}
+  ],
+  "premises": [{"lhs":0,"rhs":1}],
+  "lhs": 5,
+  "rhs": 7
+}

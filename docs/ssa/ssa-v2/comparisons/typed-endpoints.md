@@ -43,6 +43,10 @@ result type. The conclusion concerns possible observations, with no
 fairness or termination requirement. The [fork-past law](reorder.md)
 separately requires totality of the region being moved.
 
+With no thread nodes at all, [run validity and I0 exclude every stuck
+endpoint](base-progress.md). This corollary of §§4.4 and 4.8 also covers
+divergent trees.
+
 ## The finite step in §4.4
 
 1. `stuck_through_end` splits the witnessing run at a first-segment
