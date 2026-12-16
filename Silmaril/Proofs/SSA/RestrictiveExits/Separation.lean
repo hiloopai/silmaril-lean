@@ -69,10 +69,9 @@ local instance : SepAlg (Tok ℕ T.Fml) := (inferInstance : NomSepAlg ℕ (Tok �
 
 theorem inhabited : ∃ w, w ∈ (input T).sat () := ⟨((full, emp), .none), rfl, rfl, rfl⟩
 
-theorem separate (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T) :
-    ¬ CDer specs E (noAx T) (.eqReg b (tight T) (direct.emb T) (bound.emb T) (input T)) := by
-  intro d
-  have h := test_rules ok (fun _ => id) (fun _ _ _ _ => id) d
+private theorem reject (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T) :
+    ¬ Holds o (𝓔 := E) (.eqReg b (tight T) (direct.emb T) (bound.emb T) (input T)) := by
+  intro h
   obtain ⟨w, hw⟩ := inhabited T
   have ha := (h active () w hw).2
   rw [direct_test, bound_test] at ha
@@ -83,5 +82,13 @@ theorem separate (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T)
     rcases hj.1.1 with ⟨hq, _⟩|⟨hfree, _⟩
     · exact hn hq
     · exact Sum.inr_ne_inl (e.symm.trans hfree)
+
+theorem separate (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T) :
+    ¬ CDer specs E (noAx T) (.eqReg b (tight T) (direct.emb T) (bound.emb T) (input T)) := by
+  exact fun d => reject T E active (test_rules ok (fun _ => id) (fun _ _ _ _ => id) d)
+
+theorem separate_det (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T) :
+    ¬ DeterministicRule.Der specs E (noAx T) (.eqReg b (tight T) (direct.emb T) (bound.emb T) (input T)) := by
+  exact fun d => reject T E active (test_det ok (fun _ => id) (fun _ _ _ _ => id) d)
 
 end Silmaril.SSA.RestrictiveExits.Witness.Proofs

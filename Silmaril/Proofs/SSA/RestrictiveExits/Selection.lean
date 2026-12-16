@@ -19,7 +19,7 @@ variable {A B : S.Ty} {P : Assn I (A :: Γ)} {γ : I.env Γ}
 
 theorem select_some (h : ∃ a, emp ∈ P.sat (γ,a)) (k) :
     ∃ x, emp ∈ P.sat (γ,x) ∧ select P γ k = ret x :=
-  ⟨h.choose, h.choose_spec, dite_eq_left h⟩
+  ⟨(chooseValue h).val, (chooseValue h).property, dite_eq_left h⟩
 
 theorem select_none (h : ¬ ∃ a, emp ∈ P.sat (γ,a)) (k) : select P γ k = k :=
   dite_eq_right h
@@ -133,7 +133,7 @@ theorem witness_fun [Peak 𝔸 W] {a : I.ty A} {q : W} (h : q ∈ P.sat (γ,a))
     (hf : (P.fam γ).Functional) : witness P γ = ret a := by
   have hp : ∃ b, (P.sat (γ,b)).Nonempty := ⟨a, q, h⟩
   rw [witness, pick, dite_eq_left hp]
-  obtain ⟨v, hv⟩ := hp.choose_spec
+  obtain ⟨v, hv⟩ := (chooseValue hp).property
   obtain ⟨_, j⟩ := Peak.covers (𝔸 := 𝔸) v
   obtain ⟨_, k⟩ := Peak.covers (𝔸 := 𝔸) q
   exact congrArg ret (hf j k hv h)

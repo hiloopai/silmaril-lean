@@ -20,8 +20,16 @@ abbrev Input (I : Model 𝔸 S W) : S.CTy → Type
   | .reg => Unit
 
 open Classical in
+/-- Resolve the unconstrained binary choice to the left. This also validates
+the determinism rule when added to the pinned judgement. -/
+noncomputable def chooseValue {α : Type} {P : α → Prop} (h : ∃ x, P x) : {x // P x} :=
+  if e : α = (PUnit ⊕ PUnit) ∧ ∀ a, P a then
+    ⟨cast e.1.symm (.inl ()), e.2 _⟩
+  else ⟨h.choose, h.choose_spec⟩
+
+open Classical in
 noncomputable def pick {α : Type} (P : α → Prop) (fallback : Answer α) : Answer α :=
-  if h : ∃ x, P x then ret h.choose else fallback
+  if h : ∃ x, P x then ret (chooseValue h).val else fallback
 
 noncomputable def select {A : S.Ty} (P : Assn I (A :: Γ)) (γ : I.env Γ)
     (fallback : Answer (I.ty A)) : Answer (I.ty A) :=

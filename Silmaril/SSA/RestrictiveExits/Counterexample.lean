@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RestrictiveExits.Formula
+public import Silmaril.SSA.DeterministicRule.Defs
 import Silmaril.Proofs.SSA.RestrictiveExits.Endpoints
 import Silmaril.Proofs.SSA.RestrictiveExits.Formula
 
@@ -36,6 +37,10 @@ theorem valid (f : Action) : (specs.sp f).Valid (specs.fresh f) := Proofs.valid 
 theorem read_only : model.ReadOnly .read := Proofs.read_only
 
 theorem read_det : model.Deterministic .read := Proofs.read_det
+
+theorem locks_precise {F : Type} [Nominal ℕ F] (p : Part ℕ State F) :
+    LocksPrecise (threads F).sem p :=
+  fun _ _ _ _ _ _ h k _ _ => h.trans k.symm
 
 theorem inhabited : ∃ w, w ∈ (input T).sat () := Proofs.inhabited T
 
@@ -78,6 +83,17 @@ theorem separate (b : Bool) (E : CEffAlg outer) :
       (.eqReg b (tight outer) (direct.emb outer) (bound.emb outer) (input outer)) :=
   Proofs.separate outer E (.inr Proofs.no_formula)
 
+/-- The conclusions persist when determinism is available at *every* premise. -/
+theorem separate_inner_det (E : CEffAlg T) :
+    ¬ DeterministicRule.Der specs E (noAx T)
+      (.eqReg false (tight T) (direct.emb T) (bound.emb T) (input T)) :=
+  Proofs.separate_det T E (.inl rfl)
+
+theorem separate_det (b : Bool) (E : CEffAlg outer) :
+    ¬ DeterministicRule.Der specs E (noAx outer)
+      (.eqReg b (tight outer) (direct.emb outer) (bound.emb outer) (input outer)) :=
+  Proofs.separate_det outer E (.inr Proofs.no_formula)
+
 /-- Negation of two-sided S8 even restricted to closed regions, without uniformity. -/
 theorem not_lifting (b : Bool) :
     ¬ (∀ r s : Reg sig [] ret, BasicEq r s →
@@ -93,5 +109,13 @@ theorem neither_admitted (B : sig.Ty) :
   have h := fun d : Admits specs B (tight T) (direct.emb T) (input T) =>
     separate_inner T (effects T) (lift calculation d)
   exact ⟨h, fun k => h ((admits_iff calculation).mpr k)⟩
+
+/-- No derivation of either typing, even with a different grade, can avoid the invariant rule. -/
+theorem requires_inv {E : CEffAlg T} {R : CRule → Prop} {μ : Mode}
+    (h : TypedOn specs E (noAx T) R μ (tight T) direct (input T) ∨
+         TypedOn specs E (noAx T) R μ (tight T) bound (input T)) : R .roInv := by
+  by_contra no
+  exact h.elim (fun d => (neither_admitted T _).1 (without_inv no d).choose_spec)
+    (fun d => (neither_admitted T _).2 (without_inv no d).choose_spec)
 
 end Silmaril.SSA.RestrictiveExits.Witness
